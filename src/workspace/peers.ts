@@ -32,9 +32,12 @@ export function peerFigures(financials: HistoricalFinancials, name: string, peri
   const income = financials.ltm.incomeStatement ?? latest(financials.annual.incomeStatements);
   const sheet = financials.ltm.balanceSheet ?? latest(financials.annual.balanceSheets);
 
+  // Cash and short-term investments are netted against debt, as for the company being valued.
+  const debt = finite(sheet?.totalDebt);
   const netDebt =
-    finite(sheet?.netDebt) ??
-    (finite(sheet?.totalDebt) !== null ? finite(sheet?.totalDebt)! - (finite(sheet?.cashAndCashEquivalents) ?? 0) : null);
+    debt !== null
+      ? debt - (finite(sheet?.cashAndCashEquivalents) ?? 0) - (finite(sheet?.shortTermInvestments) ?? 0)
+      : finite(sheet?.netDebt);
   const otherClaims = (finite(sheet?.minorityInterest) ?? 0) + (finite(sheet?.preferredStock) ?? 0);
 
   return {

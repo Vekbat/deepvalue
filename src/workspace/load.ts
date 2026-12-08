@@ -15,6 +15,8 @@ import {
   INDUSTRY_BETAS,
   RISK_FREE_RATE_SNAPSHOT,
   industryBetaForSic,
+  industryEvToEbitda,
+  INDUSTRY_MULTIPLES,
   riskFreeRate,
   localRiskFree,
 } from "@/data/reference";
@@ -83,11 +85,15 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
   const local = localRiskFree(company.currency);
   const riskFree = local ?? (sources.demoFinancials ? { ...RISK_FREE_RATE_SNAPSHOT, live: false } : await riskFreeRate());
   const industry = industryBetaForSic(company.identity.sic);
+  const multiple = industryEvToEbitda(industry.beta.industry);
   const reference = {
     riskFreeRate: riskFree.value,
     equityRiskPremium: EQUITY_RISK_PREMIUM.value,
     industryBeta: industry.beta.beta,
     industryDebtToEquity: industry.beta.debtToEquity,
+    industryUnleveredBeta: industry.beta.unleveredBetaCashCorrected,
+    industryTaxRate: industry.beta.effectiveTaxRate,
+    industryEvToEbitda: multiple.value,
   };
   const { inputs, notes, fieldNotes } = defaultInputs(toHistoricalFinancials(company), quote, reference);
   // A company with no saved set of its own (one read from its accounts) starts from the set nearest its industry.
@@ -112,6 +118,13 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
         asOf: INDUSTRY_BETAS.asOf,
         source: INDUSTRY_BETAS.source,
         url: INDUSTRY_BETAS.url,
+      },
+      {
+        label: `Industry EV / EBITDA (${multiple.industry})`,
+        value: multiple.value,
+        asOf: INDUSTRY_MULTIPLES.asOf,
+        source: INDUSTRY_MULTIPLES.source,
+        url: INDUSTRY_MULTIPLES.url,
       },
     ],
     industry: { name: industry.beta.industry, matched: industry.matched },

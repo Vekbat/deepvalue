@@ -111,6 +111,17 @@ export interface DCFAssumptions {
   terminalValueMethod: "perpetuity" | "exitMultiple" | "blended";
   /** Weight on perpetuity method when method = 'blended' (0–1, default 0.5) */
   blendWeight?: number;
+  /**
+   * If true, the perpetuity value grows a normalised final year: capex equal
+   * to D&A, and working capital growing with revenue at the terminal rate.
+   */
+  normaliseTerminalYear?: boolean;
+  /**
+   * Share of the first projection year already passed at the valuation date
+   * (0–1). That part of year one's cash flow is left out, and every cash flow
+   * is discounted that much less far.
+   */
+  stubFraction?: number;
 
   // ── Equity bridge ─────────────────────────────────────────────────────────
   netDebt: number;
@@ -146,7 +157,7 @@ export interface ProjectedYear {
   /** EBIT × (1 − taxRate) */
   nopat: number;
   capex: number;
-  /** ΔRevenue × nwcPercent */
+  /** ΔRevenue × nwcPercent: working capital held at nwcPercent of revenue. */
   deltaWC: number;
   ufcf: number;
   discountPeriod: number;

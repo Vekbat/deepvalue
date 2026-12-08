@@ -135,6 +135,35 @@ export function plain(value: number | null | undefined, decimals = 0): string {
 
 const LONG_DATE = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
+const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * Where the projection starts when that is not a fiscal year end: the end of
+ * the last twelve months, if later than the last annual report. Null when the
+ * projection starts at the fiscal year end.
+ */
+export function projectionStart(financials: {
+  annual: { incomeStatements: readonly { date: string }[] };
+  ltm: { incomeStatement: { date: string } | null };
+}): string | null {
+  const ltmEnd = financials.ltm.incomeStatement?.date ?? null;
+  const yearEnd = financials.annual.incomeStatements.at(-1)?.date ?? null;
+  return ltmEnd && (!yearEnd || ltmEnd.slice(0, 10) > yearEnd.slice(0, 10)) ? ltmEnd : null;
+}
+
+/**
+ * The heading of projection year i (from 0). From a fiscal year end: FY2026E.
+ * From the last twelve months: each year ends twelve months on, Sep 2027E.
+ */
+export function projectionYearLabel(i: number, lastFiscalYear: number, startsAt: string | null = null): string {
+  if (startsAt && /^\d{4}-\d{2}/.test(startsAt)) {
+    const year = Number(startsAt.slice(0, 4));
+    const month = Number(startsAt.slice(5, 7));
+    return `${MONTH_SHORT[month - 1]} ${year + i + 1}E`;
+  }
+  return `FY${lastFiscalYear + i + 1}E`;
+}
+
 /** A date as a reader sees it: "2026-12-07" is "Dec 7, 2026". Anything that is not an ISO date is shown as it is. */
 export function longDate(iso: string): string {
   return /^\d{4}-\d{2}-\d{2}/.test(iso) ? LONG_DATE.format(new Date(`${iso.slice(0, 10)}T00:00:00Z`)) : iso;

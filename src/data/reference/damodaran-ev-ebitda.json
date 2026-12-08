@@ -1,0 +1,488 @@
+{
+ "source": "Aswath Damodaran, NYU Stern: Enterprise Value Multiples by Sector (US), firms with positive EBITDA",
+ "url": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/vebitda.html",
+ "dataAsOf": "January 2026",
+ "retrieved": "2026-12-08",
+ "industries": [
+  {
+   "industry": "Advertising",
+   "firms": 52,
+   "evToEbitda": 12.0
+  },
+  {
+   "industry": "Aerospace/Defense",
+   "firms": 79,
+   "evToEbitda": 21.58
+  },
+  {
+   "industry": "Air Transport",
+   "firms": 23,
+   "evToEbitda": 7.58
+  },
+  {
+   "industry": "Apparel",
+   "firms": 35,
+   "evToEbitda": 10.3
+  },
+  {
+   "industry": "Auto & Truck",
+   "firms": 33,
+   "evToEbitda": 47.76
+  },
+  {
+   "industry": "Auto Parts",
+   "firms": 35,
+   "evToEbitda": 6.43
+  },
+  {
+   "industry": "Bank (Money Center)",
+   "firms": 15,
+   "evToEbitda": null
+  },
+  {
+   "industry": "Banks (Regional)",
+   "firms": 568,
+   "evToEbitda": null
+  },
+  {
+   "industry": "Beverage (Alcoholic)",
+   "firms": 14,
+   "evToEbitda": 8.61
+  },
+  {
+   "industry": "Beverage (Soft)",
+   "firms": 27,
+   "evToEbitda": 16.9
+  },
+  {
+   "industry": "Broadcasting",
+   "firms": 24,
+   "evToEbitda": 7.85
+  },
+  {
+   "industry": "Brokerage & Investment Banking",
+   "firms": 32,
+   "evToEbitda": null
+  },
+  {
+   "industry": "Building Materials",
+   "firms": 41,
+   "evToEbitda": 11.61
+  },
+  {
+   "industry": "Business & Consumer Services",
+   "firms": 155,
+   "evToEbitda": 14.26
+  },
+  {
+   "industry": "Cable TV",
+   "firms": 9,
+   "evToEbitda": 6.21
+  },
+  {
+   "industry": "Chemical (Basic)",
+   "firms": 29,
+   "evToEbitda": 8.57
+  },
+  {
+   "industry": "Chemical (Diversified)",
+   "firms": 4,
+   "evToEbitda": 8.39
+  },
+  {
+   "industry": "Chemical (Specialty)",
+   "firms": 59,
+   "evToEbitda": 13.36
+  },
+  {
+   "industry": "Coal & Related Energy",
+   "firms": 16,
+   "evToEbitda": 10.37
+  },
+  {
+   "industry": "Computer Services",
+   "firms": 64,
+   "evToEbitda": 14.1
+  },
+  {
+   "industry": "Computers/Peripherals",
+   "firms": 36,
+   "evToEbitda": 25.42
+  },
+  {
+   "industry": "Construction Supplies",
+   "firms": 40,
+   "evToEbitda": 16.82
+  },
+  {
+   "industry": "Diversified",
+   "firms": 20,
+   "evToEbitda": 11.42
+  },
+  {
+   "industry": "Drugs (Biotechnology)",
+   "firms": 496,
+   "evToEbitda": 15.78
+  },
+  {
+   "industry": "Drugs (Pharmaceutical)",
+   "firms": 228,
+   "evToEbitda": 15.25
+  },
+  {
+   "industry": "Education",
+   "firms": 32,
+   "evToEbitda": 9.26
+  },
+  {
+   "industry": "Electrical Equipment",
+   "firms": 112,
+   "evToEbitda": 24.59
+  },
+  {
+   "industry": "Electronics (Consumer & Office)",
+   "firms": 8,
+   "evToEbitda": 30.7
+  },
+  {
+   "industry": "Electronics (General)",
+   "firms": 114,
+   "evToEbitda": 19.99
+  },
+  {
+   "industry": "Engineering/Construction",
+   "firms": 48,
+   "evToEbitda": 17.18
+  },
+  {
+   "industry": "Entertainment",
+   "firms": 92,
+   "evToEbitda": 19.41
+  },
+  {
+   "industry": "Environmental & Waste Services",
+   "firms": 53,
+   "evToEbitda": 15.61
+  },
+  {
+   "industry": "Farming/Agriculture",
+   "firms": 35,
+   "evToEbitda": 16.04
+  },
+  {
+   "industry": "Financial Svcs. (Non-bank & Insurance)",
+   "firms": 176,
+   "evToEbitda": 57.52
+  },
+  {
+   "industry": "Food Processing",
+   "firms": 78,
+   "evToEbitda": 10.01
+  },
+  {
+   "industry": "Food Wholesalers",
+   "firms": 13,
+   "evToEbitda": 11.08
+  },
+  {
+   "industry": "Furn/Home Furnishings",
+   "firms": 27,
+   "evToEbitda": 11.27
+  },
+  {
+   "industry": "Green & Renewable Energy",
+   "firms": 15,
+   "evToEbitda": 13.44
+  },
+  {
+   "industry": "Healthcare Products",
+   "firms": 204,
+   "evToEbitda": 19.78
+  },
+  {
+   "industry": "Healthcare Support Services",
+   "firms": 104,
+   "evToEbitda": 11.17
+  },
+  {
+   "industry": "Healthcare Information and Technology",
+   "firms": 115,
+   "evToEbitda": 21.27
+  },
+  {
+   "industry": "Homebuilding",
+   "firms": 30,
+   "evToEbitda": 8.92
+  },
+  {
+   "industry": "Hospitals/Healthcare Facilities",
+   "firms": 31,
+   "evToEbitda": 8.86
+  },
+  {
+   "industry": "Hotel/Gaming",
+   "firms": 63,
+   "evToEbitda": 14.93
+  },
+  {
+   "industry": "Household Products",
+   "firms": 110,
+   "evToEbitda": 13.17
+  },
+  {
+   "industry": "Information Services",
+   "firms": 15,
+   "evToEbitda": 11.5
+  },
+  {
+   "industry": "Insurance (General)",
+   "firms": 21,
+   "evToEbitda": 15.76
+  },
+  {
+   "industry": "Insurance (Life)",
+   "firms": 20,
+   "evToEbitda": 12.52
+  },
+  {
+   "industry": "Insurance (Prop/Cas.)",
+   "firms": 57,
+   "evToEbitda": 8.44
+  },
+  {
+   "industry": "Investments & Asset Management",
+   "firms": 283,
+   "evToEbitda": 38.03
+  },
+  {
+   "industry": "Machinery",
+   "firms": 105,
+   "evToEbitda": 16.22
+  },
+  {
+   "industry": "Metals & Mining",
+   "firms": 73,
+   "evToEbitda": 11.39
+  },
+  {
+   "industry": "Office Equipment & Services",
+   "firms": 14,
+   "evToEbitda": 8.59
+  },
+  {
+   "industry": "Oil/Gas (Integrated)",
+   "firms": 4,
+   "evToEbitda": 8.16
+  },
+  {
+   "industry": "Oil/Gas (Production and Exploration)",
+   "firms": 142,
+   "evToEbitda": 5.15
+  },
+  {
+   "industry": "Oil/Gas Distribution",
+   "firms": 23,
+   "evToEbitda": 11.56
+  },
+  {
+   "industry": "Oilfield Svcs/Equip.",
+   "firms": 97,
+   "evToEbitda": 8.63
+  },
+  {
+   "industry": "Packaging & Container",
+   "firms": 19,
+   "evToEbitda": 9.71
+  },
+  {
+   "industry": "Paper/Forest Products",
+   "firms": 6,
+   "evToEbitda": 8.18
+  },
+  {
+   "industry": "Power",
+   "firms": 46,
+   "evToEbitda": 12.38
+  },
+  {
+   "industry": "Precious Metals",
+   "firms": 56,
+   "evToEbitda": 10.68
+  },
+  {
+   "industry": "Publishing & Newspapers",
+   "firms": 19,
+   "evToEbitda": 11.24
+  },
+  {
+   "industry": "R.E.I.T.",
+   "firms": 190,
+   "evToEbitda": 19.87
+  },
+  {
+   "industry": "Real Estate (Development)",
+   "firms": 14,
+   "evToEbitda": 10.23
+  },
+  {
+   "industry": "Real Estate (General/Diversified)",
+   "firms": 12,
+   "evToEbitda": 17.29
+  },
+  {
+   "industry": "Real Estate (Operations & Services)",
+   "firms": 54,
+   "evToEbitda": 21.95
+  },
+  {
+   "industry": "Recreation",
+   "firms": 49,
+   "evToEbitda": 10.39
+  },
+  {
+   "industry": "Reinsurance",
+   "firms": 1,
+   "evToEbitda": 8.67
+  },
+  {
+   "industry": "Restaurant/Dining",
+   "firms": 64,
+   "evToEbitda": 17.49
+  },
+  {
+   "industry": "Retail (Automotive)",
+   "firms": 34,
+   "evToEbitda": 14.79
+  },
+  {
+   "industry": "Retail (Building Supply)",
+   "firms": 14,
+   "evToEbitda": 14.42
+  },
+  {
+   "industry": "Retail (Distributors)",
+   "firms": 62,
+   "evToEbitda": 13.71
+  },
+  {
+   "industry": "Retail (General)",
+   "firms": 23,
+   "evToEbitda": 17.38
+  },
+  {
+   "industry": "Retail (Grocery and Food)",
+   "firms": 15,
+   "evToEbitda": 8.94
+  },
+  {
+   "industry": "Retail (REITs)",
+   "firms": 26,
+   "evToEbitda": 16.73
+  },
+  {
+   "industry": "Retail (Special Lines)",
+   "firms": 94,
+   "evToEbitda": 11.47
+  },
+  {
+   "industry": "Rubber& Tires",
+   "firms": 3,
+   "evToEbitda": 6.74
+  },
+  {
+   "industry": "Semiconductor",
+   "firms": 66,
+   "evToEbitda": 34.75
+  },
+  {
+   "industry": "Semiconductor Equip",
+   "firms": 31,
+   "evToEbitda": 24.74
+  },
+  {
+   "industry": "Shipbuilding & Marine",
+   "firms": 8,
+   "evToEbitda": 7.95
+  },
+  {
+   "industry": "Shoe",
+   "firms": 11,
+   "evToEbitda": 16.86
+  },
+  {
+   "industry": "Software (Entertainment)",
+   "firms": 77,
+   "evToEbitda": 22.01
+  },
+  {
+   "industry": "Software (Internet)",
+   "firms": 29,
+   "evToEbitda": 30.26
+  },
+  {
+   "industry": "Software (System & Application)",
+   "firms": 309,
+   "evToEbitda": 24.48
+  },
+  {
+   "industry": "Steel",
+   "firms": 19,
+   "evToEbitda": 11.59
+  },
+  {
+   "industry": "Telecom (Wireless)",
+   "firms": 12,
+   "evToEbitda": 8.97
+  },
+  {
+   "industry": "Telecom. Equipment",
+   "firms": 57,
+   "evToEbitda": 24.07
+  },
+  {
+   "industry": "Telecom. Services",
+   "firms": 39,
+   "evToEbitda": 6.54
+  },
+  {
+   "industry": "Tobacco",
+   "firms": 10,
+   "evToEbitda": 13.46
+  },
+  {
+   "industry": "Transportation",
+   "firms": 19,
+   "evToEbitda": 12.55
+  },
+  {
+   "industry": "Transportation (Railroads)",
+   "firms": 4,
+   "evToEbitda": 13.49
+  },
+  {
+   "industry": "Trucking",
+   "firms": 26,
+   "evToEbitda": 10.41
+  },
+  {
+   "industry": "Utility (General)",
+   "firms": 14,
+   "evToEbitda": 13.73
+  },
+  {
+   "industry": "Utility (Water)",
+   "firms": 14,
+   "evToEbitda": 14.14
+  },
+  {
+   "industry": "Total Market",
+   "firms": 5994,
+   "evToEbitda": 19.73
+  },
+  {
+   "industry": "Total Market (without financials)",
+   "firms": 4822,
+   "evToEbitda": 16.95
+  }
+ ]
+}

@@ -1,0 +1,98 @@
+{
+ "source": "Aswath Damodaran, NYU Stern: Ratings, Interest Coverage Ratios and Default Spread, large non-financial firms",
+ "url": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html",
+ "dataAsOf": "January 2026",
+ "retrieved": "2026-12-08",
+ "grades": [
+  {
+   "coverageAbove": -100000.0,
+   "coverageUpTo": 0.199999,
+   "rating": "D2/D",
+   "spread": 0.19
+  },
+  {
+   "coverageAbove": 0.2,
+   "coverageUpTo": 0.649999,
+   "rating": "C2/C",
+   "spread": 0.16
+  },
+  {
+   "coverageAbove": 0.65,
+   "coverageUpTo": 0.799999,
+   "rating": "Ca2/CC",
+   "spread": 0.1261
+  },
+  {
+   "coverageAbove": 0.8,
+   "coverageUpTo": 1.249999,
+   "rating": "Caa/CCC",
+   "spread": 0.0885
+  },
+  {
+   "coverageAbove": 1.25,
+   "coverageUpTo": 1.499999,
+   "rating": "B3/B-",
+   "spread": 0.0509
+  },
+  {
+   "coverageAbove": 1.5,
+   "coverageUpTo": 1.749999,
+   "rating": "B2/B",
+   "spread": 0.0321
+  },
+  {
+   "coverageAbove": 1.75,
+   "coverageUpTo": 1.999999,
+   "rating": "B1/B+",
+   "spread": 0.0275
+  },
+  {
+   "coverageAbove": 2.0,
+   "coverageUpTo": 2.2499999,
+   "rating": "Ba2/BB",
+   "spread": 0.0184
+  },
+  {
+   "coverageAbove": 2.25,
+   "coverageUpTo": 2.49999,
+   "rating": "Ba1/BB+",
+   "spread": 0.0138
+  },
+  {
+   "coverageAbove": 2.5,
+   "coverageUpTo": 2.999999,
+   "rating": "Baa2/BBB",
+   "spread": 0.0111
+  },
+  {
+   "coverageAbove": 3.0,
+   "coverageUpTo": 4.249999,
+   "rating": "A3/A-",
+   "spread": 0.0089
+  },
+  {
+   "coverageAbove": 4.25,
+   "coverageUpTo": 5.499999,
+   "rating": "A2/A",
+   "spread": 0.0078
+  },
+  {
+   "coverageAbove": 5.5,
+   "coverageUpTo": 6.499999,
+   "rating": "A1/A+",
+   "spread": 0.007
+  },
+  {
+   "coverageAbove": 6.5,
+   "coverageUpTo": 8.499999,
+   "rating": "Aa2/AA",
+   "spread": 0.0055
+  },
+  {
+   "coverageAbove": 8.5,
+   "coverageUpTo": 100000.0,
+   "rating": "Aaa/AAA",
+   "spread": 0.004
+  }
+ ]
+}

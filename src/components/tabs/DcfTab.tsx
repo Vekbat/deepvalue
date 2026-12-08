@@ -8,7 +8,7 @@ import { Segmented } from "@/components/ui/Segmented";
 import { Sheet } from "@/components/ui/Sheet";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { annotate, caveatsFor } from "@/workspace/caveats";
-import { longDate, millions, percent, perShare, priceAttribution, priceName, signedPercent, money, moneyMillions, moneyUnit } from "@/workspace/format";
+import { longDate, millions, percent, perShare, priceAttribution, priceName, projectionStart, signedPercent, money, moneyMillions, moneyUnit } from "@/workspace/format";
 import type { DcfSettings, WorkspaceResults } from "@/workspace/model";
 import { setDcfSetting } from "@/workspace/store";
 import {
@@ -56,7 +56,7 @@ export function DcfTab() {
       const o = r.dcf[i.activeCase];
       return {
         summary: dcfSummaryRows(r, marketPrice),
-        projection: dcfProjectionRows(o, r.dcfAssumptions[i.activeCase]),
+        projection: dcfProjectionRows(o, r.dcfAssumptions[i.activeCase], projectionStart(company)),
         wacc: waccRows(i, defaults, o, industry.name, edit),
         terminal: terminalRows(i, defaults, o, edit),
         growthGrid: sensitivityRows(o.sensitivityWACCvsTerminalGrowth, "percent", "Value per share at this WACC and terminal growth rate, with the other assumptions unchanged."),
@@ -72,7 +72,7 @@ export function DcfTab() {
       };
     };
     return { now: tables(results, inputs), before: previous && previousResults ? tables(previousResults, previous) : null };
-  }, [results, previousResults, inputs, previous, defaults, industry.name, edit, marketPrice]);
+  }, [results, previousResults, inputs, previous, defaults, industry.name, edit, marketPrice, company]);
   const { now, before } = build;
 
   // Rows that rest on an estimated or missing line carry a reference mark, with the note at the exhibit's foot.
@@ -235,6 +235,9 @@ export function DcfTab() {
             </Checkbox>
             <Checkbox checked={inputs.dcf.addBackSBC} onChange={(checked) => set("addBackSBC", checked)}>
               Add back stock-based compensation
+            </Checkbox>
+            <Checkbox checked={inputs.dcf.normaliseTerminalYear} onChange={(checked) => set("normaliseTerminalYear", checked)}>
+              Normalise the final year (capex equal to D&amp;A)
             </Checkbox>
           </div>
         </Exhibit>

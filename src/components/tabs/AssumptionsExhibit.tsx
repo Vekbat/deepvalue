@@ -9,7 +9,7 @@ import { useWorkspace, useWorkspaceState } from "@/components/workspace/Workspac
 import { projectionBaseRevenue } from "@/engines/dcf/engine";
 import type { OperatingField, ProjectionHorizon } from "@/engines/shared/projections";
 import { annotate, caveatsFor } from "@/workspace/caveats";
-import { percent, moneyUnit } from "@/workspace/format";
+import { percent, moneyUnit, projectionStart } from "@/workspace/format";
 import { clearOverride, setHorizon } from "@/workspace/store";
 import { assumptionTable, type AssumptionScope } from "@/workspace/tables/assumptions";
 
@@ -44,15 +44,16 @@ export function AssumptionsExhibit({ scope }: { scope: AssumptionScope }) {
   const edit = store.getState().edit;
 
   const lastFiscalYear = financials.annual.incomeStatements.at(-1)?.fiscalYear ?? new Date().getFullYear();
+  const startsAt = projectionStart(financials);
   const baseRevenue = projectionBaseRevenue(results.dcfHistoricals);
 
   const table = useMemo(
-    () => assumptionTable({ inputs, defaults, scope, baseRevenue, lastFiscalYear, edit }),
-    [inputs, defaults, scope, baseRevenue, lastFiscalYear, edit],
+    () => assumptionTable({ inputs, defaults, scope, baseRevenue, lastFiscalYear, startsAt, edit }),
+    [inputs, defaults, scope, baseRevenue, lastFiscalYear, startsAt, edit],
   );
   const previousTable = useMemo(
-    () => (previous && previousResults ? assumptionTable({ inputs: previous, defaults, scope, baseRevenue, lastFiscalYear, edit }) : null),
-    [previous, previousResults, defaults, scope, baseRevenue, lastFiscalYear, edit],
+    () => (previous && previousResults ? assumptionTable({ inputs: previous, defaults, scope, baseRevenue, lastFiscalYear, startsAt, edit }) : null),
+    [previous, previousResults, defaults, scope, baseRevenue, lastFiscalYear, startsAt, edit],
   );
 
   const marked = useMemo(() => annotate([table.rows], caveatsFor(company, fieldNotes)), [table.rows, company, fieldNotes]);

@@ -7,7 +7,7 @@ import type { SheetCell, SheetColumn, SheetRow } from "@/components/ui/Sheet";
 import type { DCFAssumptions, DCFOutput, SensitivityMatrix } from "@/engines/dcf";
 import { VALUATION_CASES, type ValuationCase } from "@/engines/shared/defaults";
 import { riskFreeBond } from "@/data/reference/local";
-import { displayCurrency, multiple, percent, type FigureKind, moneyMillions, moneyUnit } from "@/workspace/format";
+import { displayCurrency, longDate, multiple, percent, projectionYearLabel, type FigureKind, moneyMillions, moneyUnit } from "@/workspace/format";
 import type { DcfSettings, WorkspaceInputs, WorkspaceResults } from "@/workspace/model";
 import { setDcfSetting } from "@/workspace/store";
 import { tape, term, type Term } from "@/workspace/terms";
@@ -49,7 +49,7 @@ export function dcfSummaryRows(results: WorkspaceResults, marketPrice: number | 
         ),
       ),
     },
-    { key: "netDebt", label: "Less: net debt", cells: each((_, a) => model(a.netDebt, "millions", "Total debt less cash, from the latest balance sheet. Edit it under the equity bridge inputs.")) },
+    { key: "netDebt", label: "Less: net debt", cells: each((_, a) => model(a.netDebt, "millions", "Total debt less cash and short-term investments, from the latest balance sheet. Edit it under the equity bridge inputs.")) },
     { key: "minority", label: "Less: noncontrolling interests", cells: each((_, a) => model(a.minorityInterest, "millions", "From the latest balance sheet.")) },
     { key: "preferred", label: "Less: preferred stock", cells: each((_, a) => model(a.preferredEquity, "millions", "From the latest balance sheet.")) },
     {
@@ -106,9 +106,9 @@ export function dcfSummaryRows(results: WorkspaceResults, marketPrice: number | 
 }
 
 /** The projection that produces the cash flows, year by year, for one case. */
-export function dcfProjectionRows(output: DCFOutput, assumptions: DCFAssumptions): { columns: SheetColumn[]; rows: SheetRow[] } {
+export function dcfProjectionRows(output: DCFOutput, assumptions: DCFAssumptions, startsAt: string | null = null): { columns: SheetColumn[]; rows: SheetRow[] } {
   const years = output.projectedFinancials;
-  const columns: SheetColumn[] = years.map((year) => ({ key: String(year.year), label: `FY${year.year}E`, projected: true }));
+  const columns: SheetColumn[] = years.map((year, i) => ({ key: String(year.year), label: projectionYearLabel(i, year.year - i - 1, startsAt), projected: true }));
   const row = (
     key: string,
     label: string,
@@ -180,6 +180,17 @@ function settingRow(spec: SettingSpec, inputs: WorkspaceInputs, defaults: Worksp
   };
 }
 
+/** Where the starting cost of debt came from: the rating the company's interest cover earns. */
+function costOfDebtBasis(defaults: WorkspaceInputs): string {
+  const rating = defaults.dcf.creditRating;
+  if (!rating) return "Starting value: the risk-free rate plus a default spread from Damodaran.";
+  const cover =
+    rating.interestCover === null
+      ? "no interest expense"
+      : `interest cover (EBIT ÷ interest expense) of ${rating.interestCover.toFixed(1)}x`;
+  return `Starting value: the risk-free rate plus Damodaran's default spread for a ${rating.rating} rating, the grade ${cover} earns. What the company pays on old debt can sit well below what new debt would cost.`;
+}
+
 /** The build-up of the discount rate. */
 export function waccRows(inputs: WorkspaceInputs, defaults: WorkspaceInputs, output: DCFOutput, industry: string, edit: Edit): { columns: SheetColumn[]; rows: SheetRow[] } {
   const setting = (spec: SettingSpec): SheetRow => settingRow(spec, inputs, defaults, edit);
@@ -188,16 +199,16 @@ export function waccRows(inputs: WorkspaceInputs, defaults: WorkspaceInputs, out
     rows: [
       { key: "section-equity", label: "Cost of equity" },
       setting({ field: "riskFreeRate", label: "Risk-free rate", kind: "percent", decimals: 2, min: 0, max: 0.2, basis: `Starting value: the ${riskFreeBond(displayCurrency())}.` }),
-      setting({ field: "beta", label: "Beta", kind: "number", decimals: 2, min: 0, max: 4, basis: `Starting value: the average beta for the ${industry} industry, from Damodaran.` }),
+      setting({ field: "beta", label: "Beta", kind: "number", decimals: 2, min: 0, max: 4, basis: `Starting value: the ${industry} industry's beta from Damodaran with debt and cash taken out, relevered at this company's debt ÷ market value of equity (the industry's ratio when there is no share price).` }),
       setting({ field: "equityRiskPremium", label: "Equity risk premium", kind: "percent", decimals: 2, min: 0, max: 0.2, basis: "Starting value: Damodaran's implied equity risk premium for the US." }),
       setting({ field: "sizePremium", label: "Size premium", kind: "percent", decimals: 2, min: 0, max: 0.2, basis: "Starting value: none. Add one for a small company." }),
       setting({ field: "companySpecificPremium", label: "Company-specific premium", kind: "percent", decimals: 2, min: -0.1, max: 0.2, basis: "Starting value: none." }),
       { key: "costOfEquity", label: "Cost of equity", style: "total", cells: [model(output.wacc.costOfEquity, "percent", "Risk-free rate + beta × equity risk premium + size premium + company-specific premium.", 2)] },
       { key: "section-debt", label: "Cost of debt" },
-      setting({ field: "preTaxCostOfDebt", label: "Pre-tax cost of debt", kind: "percent", decimals: 2, min: 0, max: 0.3, basis: "Starting value: last year's interest expense ÷ total debt, kept between the risk-free rate plus half a point and 12%." }),
+      setting({ field: "preTaxCostOfDebt", label: "Pre-tax cost of debt", kind: "percent", decimals: 2, min: 0, max: 0.3, basis: costOfDebtBasis(defaults) }),
       { key: "afterTax", label: "After-tax cost of debt", style: "total", cells: [model(output.wacc.afterTaxCostOfDebt, "percent", "Pre-tax cost of debt × (1 − tax rate).", 2)] },
       { key: "section-weights", label: "Capital structure" },
-      setting({ field: "debtWeight", label: "Debt, % of capital", kind: "percent", min: 0, max: 1, basis: "Starting value: total debt ÷ (total debt + market value of equity), or the industry's ratio when there is no share price." }),
+      setting({ field: "debtWeight", label: "Debt, % of capital", kind: "percent", min: 0, max: 1, basis: "Starting value: total debt ÷ (total debt + market value of equity), or the industry's when there is no share price." }),
       setting({ field: "equityWeight", label: "Equity, % of capital", kind: "percent", min: 0, max: 1, basis: "Starting value: 100% less debt as a share of capital." }),
       { key: "wacc", label: "WACC", style: "total", cells: [model(output.wacc.wacc, "percent", output.wacc.isOverride ? "Set directly, replacing the build-up above." : "Equity share × cost of equity + debt share × after-tax cost of debt. Shares are rescaled if they do not add to 100%.", 2)] },
     ],
@@ -229,12 +240,18 @@ export function terminalRows(inputs: WorkspaceInputs, defaults: WorkspaceInputs,
         cells: [
           terminal.perpetuityGrowthTV === null
             ? { value: null, kind: "millions", source: { kind: "missing", reason: `Not computed: terminal growth (${percent(inputs.dcf.terminalGrowthRate, 2)}) is at or above WACC (${percent(output.wacc.wacc, 2)}), so the perpetuity method has no finite value.` } }
-            : model(terminal.perpetuityGrowthTV, "millions", "Final-year cash flow × (1 + terminal growth) ÷ (WACC − terminal growth)."),
+            : model(
+                terminal.perpetuityGrowthTV,
+                "millions",
+                inputs.dcf.normaliseTerminalYear
+                  ? "A normalised final year grown one year ÷ (WACC − terminal growth): after-tax operating profit with capital spending equal to depreciation, less the working capital growth ties up."
+                  : "Final-year cash flow × (1 + terminal growth) ÷ (WACC − terminal growth).",
+              ),
         ],
       },
       { key: "impliedMultiple", label: "Implied exit multiple", style: "ratio", cells: [model(terminal.impliedExitMultipleFromPerpetuit, "multiple", "Perpetuity terminal value ÷ final-year EBITDA. A cross-check on the growth rate.")] },
       { key: "section-multiple", label: "Exit multiple method" },
-      setting({ field: "exitMultiple", label: "Exit EV / EBITDA multiple", kind: "multiple", min: 1, max: 60, basis: "Starting value: where the company trades today, EV ÷ last-twelve-months EBITDA, or 12x when there is no share price." }),
+      setting({ field: "exitMultiple", label: "Exit EV / EBITDA multiple", kind: "multiple", min: 1, max: 60, basis: "Starting value: what companies in the industry trade at, EV ÷ EBITDA for those with positive EBITDA, from Damodaran. Not the company's own multiple, which would take today's price as right." }),
       { key: "multipleValue", label: "Terminal value", cells: [model(terminal.exitMultipleTV, "millions", "Final-year EBITDA × exit multiple.")] },
       { key: "impliedGrowth", label: "Implied terminal growth", style: "ratio", cells: [model(terminal.impliedGrowthFromExitMultiple, "percent", "The growth rate at which the perpetuity method gives the same terminal value. A cross-check on the multiple.", 2)] },
       { key: "section-used", label: "Used in the valuation" },
@@ -243,13 +260,25 @@ export function terminalRows(inputs: WorkspaceInputs, defaults: WorkspaceInputs,
         : []),
       { key: "used", label: "Terminal value", style: "total", cells: [model(terminal.blendedTV, "millions", terminal.method === "blended" ? "A weighted blend of the two methods." : terminal.method === "perpetuity" ? "The perpetuity growth method." : "The exit multiple method.")] },
       { key: "section-bridge", label: `Equity bridge inputs (${moneyUnit()})` },
-      setting({ field: "netDebt", label: "Net debt", kind: "millions", min: -5e6, max: 5e6, basis: "Starting value: total debt less cash, from the latest balance sheet." }),
+      setting({ field: "netDebt", label: "Net debt", kind: "millions", min: -5e6, max: 5e6, basis: "Starting value: total debt less cash and short-term investments, from the latest balance sheet." }),
       setting({ field: "minorityInterest", label: "Noncontrolling interests", kind: "millions", min: 0, max: 5e6, basis: "Starting value: from the latest balance sheet." }),
       setting({ field: "preferredEquity", label: "Preferred stock", kind: "millions", min: 0, max: 5e6, basis: "Starting value: from the latest balance sheet." }),
-      setting({ field: "otherAdjustments", label: "Other adjustments", kind: "millions", min: -5e6, max: 5e6, basis: "Starting value: none. Positive amounts add to equity value, for example investments not reflected in cash flow." }),
+      setting({ field: "otherAdjustments", label: "Long-term investments and other", kind: "millions", min: -5e6, max: 5e6, basis: "Starting value: long-term investments from the latest balance sheet, which earn nothing in the projected cash flows and so are added to equity value. Set it to zero if they support the business. Positive amounts add to equity value." }),
       setting({ field: "dilutedShares", label: "Diluted shares (millions)", kind: "shares", min: 0.001, max: 1e6, basis: "Starting value: weighted average diluted shares from the latest income statement." }),
+      { key: "section-date", label: "Valuation date" },
+      setting({ field: "stubFraction", label: "Part of year one already passed", kind: "percent", decimals: 1, min: 0, max: 0.99, basis: stubBasis(defaults) }),
     ],
   };
+}
+
+/** Where the starting stub came from: the days between the latest period end and the valuation date. */
+function stubBasis(defaults: WorkspaceInputs): string {
+  const { periodEnd, valuationDate } = defaults.dcf;
+  if (!periodEnd || !valuationDate) return "Starting value: none. The company is valued at the end of its latest period.";
+  if (periodEnd === valuationDate) {
+    return `Starting value: none. With no share price, the company is valued at the end of its latest period, ${longDate(periodEnd)}.`;
+  }
+  return `Starting value: the time from the end of the latest period, ${longDate(periodEnd)}, to the share price's date, ${longDate(valuationDate)}, as a share of a year. That part of year one's cash flow is already in the balance sheet, so it is left out and every cash flow is discounted that much less far.`;
 }
 
 /** A sensitivity grid as a table: one row per discount rate, one column per value of the other input. */

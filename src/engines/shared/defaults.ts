@@ -167,19 +167,27 @@ export function generateSharedOperatingDefaults(
     note("margins", "Operating income is not available for any recent year; margins are placeholders (22% EBITDA) and should be replaced.");
   }
 
-  // ── Working capital: change in working capital per unit of revenue growth ──
+  // ── Working capital: held at its recent share of revenue ──
+  // Holding working capital at a constant share of revenue means each dollar of
+  // new revenue ties up that share in working capital, which is how the
+  // projections apply the ratio. Measured as a level, it is stable from year to
+  // year, unlike the change in working capital over the change in revenue.
   const workingCapitalRatios: number[] = [];
-  for (let i = 1; i < income.length; i += 1) {
-    const now = operatingWorkingCapital(balanceByYear.get(income[i]!.fiscalYear));
-    const before = operatingWorkingCapital(balanceByYear.get(income[i - 1]!.fiscalYear));
-    const revenueChange = income[i]!.revenue! - income[i - 1]!.revenue!;
-    // A year with almost no revenue change says nothing reliable about the ratio.
-    if (now === null || before === null || Math.abs(revenueChange) < income[i]!.revenue! * 0.01) continue;
-    workingCapitalRatios.push((now - before) / revenueChange);
+  for (const statement of income) {
+    const level = operatingWorkingCapital(balanceByYear.get(statement.fiscalYear));
+    if (level === null || !(statement.revenue! > 0)) continue;
+    workingCapitalRatios.push(level / statement.revenue!);
   }
   let nwcPercent = 0;
   if (workingCapitalRatios.length > 0) {
-    nwcPercent = clamp(average(workingCapitalRatios.slice(-AVERAGING_YEARS)), -0.5, 0.5);
+    const measured = average(workingCapitalRatios.slice(-AVERAGING_YEARS));
+    nwcPercent = clamp(measured, -0.5, 0.5);
+    if (nwcPercent !== measured) {
+      note(
+        "nwcPercent",
+        `Operating working capital has averaged ${(measured * 100).toFixed(0)}% of revenue, outside the ±50% the projections allow, so ${(nwcPercent * 100).toFixed(0)}% is used. Check the balance sheets for an unusual item in current assets or liabilities.`,
+      );
+    }
   } else {
     note("nwcPercent", "Working capital cannot be measured from the balance sheets; it is held flat in the projections.");
   }

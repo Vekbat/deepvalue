@@ -15,6 +15,7 @@ import {
   type DCFOutput,
   type DcfHistoricals,
 } from "@/engines/dcf";
+import { ratingForInterestCover } from "@/data/reference";
 import { projectionBaseRevenue } from "@/engines/dcf/engine";
 import { toDcfHistoricals } from "@/engines/dcf/fromFinancials";
 import { applySharedOperating as applySharedToDcf } from "@/engines/dcf/fromShared";
@@ -58,6 +59,12 @@ export interface CostOfCapitalReference {
   industryBeta: number;
   /** Industry debt-to-equity ratio, used when the company has no market value to weigh. */
   industryDebtToEquity: number;
+  /** The industry's beta with debt and cash taken out, relevered at the company's own debt. */
+  industryUnleveredBeta?: number;
+  /** Tax rate the industry beta was unlevered at. */
+  industryTaxRate?: number;
+  /** What companies in the industry trade at, EV ÷ EBITDA: the exit multiple's starting value. */
+  industryEvToEbitda?: number;
 }
 
 /** DCF inputs other than the operating assumptions. Amounts in $ millions, shares in millions. */
@@ -84,6 +91,16 @@ export interface DcfSettings {
   preferredEquity: number;
   otherAdjustments: number;
   dilutedShares: number;
+  /** Grow a normalised final year into the perpetuity: capex equal to D&A. */
+  normaliseTerminalYear: boolean;
+  /** Share of the first projection year already passed at the valuation date. */
+  stubFraction: number;
+  /** The date the company is valued at, ISO: the share price's date, else the latest period end. */
+  valuationDate: string | null;
+  /** End of the period the projection starts from, ISO. */
+  periodEnd: string | null;
+  /** The credit rating the cost of debt was read from, and the interest cover that gave it. */
+  creditRating: { rating: string; interestCover: number | null } | null;
 }
 
 export interface DealTranche {
@@ -158,9 +175,13 @@ export interface WorkspaceInputs {
 export interface EntryFigures {
   ltmRevenue: number;
   ltmEbitda: number;
+  /** Total debt less cash and short-term investments. */
   netDebt: number;
   totalDebt: number;
+  /** Cash and cash equivalents plus short-term investments. */
   cash: number;
+  /** Long-term investments: marketable securities and stakes held outside the business's cash flow. */
+  longTermInvestments: number;
   dilutedShares: number;
 }
 
@@ -173,13 +194,15 @@ export function entryFigures(financials: HistoricalFinancials): EntryFigures {
   const annualIncome = latest(financials.annual.incomeStatements);
   const sheet = financials.ltm.balanceSheet ?? latest(financials.annual.balanceSheets);
   const totalDebt = finite(sheet?.totalDebt);
-  const cash = finite(sheet?.cashAndCashEquivalents);
+  // Short-term investments are as good as cash: bankers net them against debt.
+  const cash = finite(sheet?.cashAndCashEquivalents) + finite(sheet?.shortTermInvestments);
   return {
     ltmRevenue: finite(income?.revenue, finite(annualIncome?.revenue)),
     ltmEbitda: finite(income?.ebitda, finite(annualIncome?.ebitda)),
-    netDebt: finite(sheet?.netDebt, totalDebt - cash),
+    netDebt: totalDebt - cash,
     totalDebt,
     cash,
+    longTermInvestments: Math.max(0, finite(sheet?.longTermInvestments)),
     dilutedShares: finite(
       income?.weightedAverageSharesOutDiluted,
       finite(annualIncome?.weightedAverageSharesOutDiluted),
@@ -199,31 +222,44 @@ export function defaultDcfSettings(
   const entry = entryFigures(financials);
   const sheet = financials.ltm.balanceSheet ?? latest(financials.annual.balanceSheets);
   const annualIncome = latest(financials.annual.incomeStatements);
+  const income = financials.ltm.incomeStatement ?? annualIncome;
 
-  // Cost of debt: what the company actually pays, within sensible bounds.
-  const interest = finite(annualIncome?.interestExpense);
-  const impliedCostOfDebt = entry.totalDebt > 0 && interest > 0 ? interest / entry.totalDebt : null;
-  const preTaxCostOfDebt = clamp(
-    impliedCostOfDebt ?? reference.riskFreeRate + 0.02,
-    reference.riskFreeRate + 0.005,
-    0.12,
-  );
+  // Cost of debt: the risk-free rate plus the default spread for the rating the
+  // company's interest cover implies, not the coupon on debt raised years ago.
+  const interest = finite(income?.interestExpense, finite(annualIncome?.interestExpense));
+  const ebit = finite(income?.operatingIncome, finite(annualIncome?.operatingIncome));
+  const interestCover = interest > 0 ? ebit / interest : null;
+  // No interest paid: rated on its operating profit alone, top grade if it makes one.
+  const grade = ratingForInterestCover(interestCover ?? (ebit > 0 ? Number.POSITIVE_INFINITY : 0));
+  const preTaxCostOfDebt = clamp(reference.riskFreeRate + grade.spread, reference.riskFreeRate, 0.25);
 
   // Capital structure at market value when there is a price, else the industry's.
   const marketValue = quote && entry.dilutedShares > 0 ? quote.price * entry.dilutedShares : null;
-  const debtWeight =
-    marketValue !== null && marketValue + entry.totalDebt > 0
-      ? entry.totalDebt / (marketValue + entry.totalDebt)
-      : reference.industryDebtToEquity / (1 + reference.industryDebtToEquity);
+  const debtToEquity =
+    marketValue !== null && marketValue > 0 ? entry.totalDebt / marketValue : reference.industryDebtToEquity;
+  const debtWeight = debtToEquity / (1 + debtToEquity);
 
-  // Exit multiple: where the company trades today when known, else a generic 12x.
-  const enterpriseValue = marketValue !== null ? marketValue + entry.netDebt : null;
-  const tradingMultiple =
-    enterpriseValue !== null && entry.ltmEbitda > 0 ? enterpriseValue / entry.ltmEbitda : null;
+  // Beta: the industry's business risk, relevered at this company's own debt.
+  const beta =
+    reference.industryUnleveredBeta !== undefined
+      ? clamp(reference.industryUnleveredBeta * (1 + (1 - (reference.industryTaxRate ?? 0.25)) * debtToEquity), 0.3, 3)
+      : reference.industryBeta;
+
+  // Exit multiple: what the industry trades at. The company's own multiple would
+  // make the terminal value assume today's price is right.
+  const exitMultiple = clamp(reference.industryEvToEbitda ?? 12, 4, 30);
+
+  // Valuation date: the share price's date, else the end of the latest period.
+  // The projection's first year starts at that period end; the part already passed is the stub.
+  const periodEnd = income?.date ?? null;
+  const valuationDate = quote?.asOf ?? periodEnd;
+  const stubDays =
+    periodEnd && valuationDate ? (Date.parse(valuationDate) - Date.parse(periodEnd)) / 86_400_000 : 0;
+  const stubFraction = Number.isFinite(stubDays) ? clamp(stubDays / 365, 0, 0.99) : 0;
 
   return {
     riskFreeRate: reference.riskFreeRate,
-    beta: reference.industryBeta,
+    beta,
     equityRiskPremium: reference.equityRiskPremium,
     sizePremium: 0,
     companySpecificPremium: 0,
@@ -232,16 +268,23 @@ export function defaultDcfSettings(
     debtWeight,
     waccOverride: null,
     terminalGrowthRate: 0.025,
-    exitMultiple: tradingMultiple !== null ? clamp(tradingMultiple, 4, 30) : 12,
-    terminalValueMethod: "blended",
+    exitMultiple,
+    // The perpetuity method leads; the exit multiple is its cross-check.
+    terminalValueMethod: "perpetuity",
     blendWeight: 0.5,
     useMidYearConvention: true,
     addBackSBC: false,
     netDebt: entry.netDebt / MILLION,
     minorityInterest: finite(sheet?.minorityInterest) / MILLION,
     preferredEquity: finite(sheet?.preferredStock) / MILLION,
-    otherAdjustments: 0,
+    // Long-term investments earn nothing in the projected cash flows, so they are added to equity value.
+    otherAdjustments: entry.longTermInvestments / MILLION,
     dilutedShares: entry.dilutedShares / MILLION,
+    normaliseTerminalYear: true,
+    stubFraction: Math.round(stubFraction * 1000) / 1000,
+    valuationDate,
+    periodEnd,
+    creditRating: { rating: grade.rating, interestCover },
   };
 }
 
@@ -336,11 +379,11 @@ export interface DefaultInputs {
 
 /** The note a company opens with when no market data source has a price for it. */
 export const NO_PRICE_NOTE =
-  "No share price is available from a market data source. The buyout is priced off an EBITDA multiple, the DCF exit multiple is a generic 12x, and the capital structure uses the industry's. Enter a price in the bar at the top to compare the results with it.";
+  "No share price is available from a market data source. The buyout is priced off an EBITDA multiple, the capital structure and beta use the industry's debt, and the company is valued at its latest balance sheet date. Enter a price in the bar at the top to compare the results with it.";
 
 /** The same note once the analyst has entered a price. */
 export const ENTERED_PRICE_NOTE =
-  "The share price was entered by hand; no market data source supplied one. The starting assumptions were set without it: the buyout opens priced off an EBITDA multiple, the DCF exit multiple is a generic 12x, and the capital structure is the industry's.";
+  "The share price was entered by hand; no market data source supplied one. The starting assumptions were set without it: the buyout opens priced off an EBITDA multiple, and the capital structure and beta use the industry's debt.";
 
 export function defaultInputs(
   financials: HistoricalFinancials,
@@ -414,6 +457,8 @@ export function dcfAssumptionsFor(
     exitMultiple: settings.exitMultiple,
     terminalValueMethod: settings.terminalValueMethod,
     blendWeight: settings.blendWeight,
+    normaliseTerminalYear: settings.normaliseTerminalYear,
+    stubFraction: settings.stubFraction,
     netDebt: settings.netDebt,
     minorityInterest: settings.minorityInterest,
     preferredEquity: settings.preferredEquity,
@@ -562,6 +607,27 @@ export function quoteInUse(quote: MarketQuote | null, inputs: WorkspaceInputs, t
 /** The yearly returns a buyout fund typically underwrites to. */
 export const SPONSOR_RETURN_BAND = { demanding: 0.25, minimum: 0.2 } as const;
 
+/**
+ * The largest enterprise value, in US dollars, a sponsor range is shown for.
+ * The biggest buyouts agreed so far have been around $55 billion; well beyond
+ * that no group of funds and lenders could write the cheques, so a sponsor's
+ * price says nothing about the company's value.
+ */
+export const LARGEST_BUYOUT_USD = 75e9;
+
+/** Rough US dollars per unit of each reporting currency, enough to judge size and no more. */
+const ROUGH_USD: Record<string, number> = { USD: 1, EUR: 1.1, GBP: 1.3, CHF: 1.15, CAD: 0.72, AUD: 0.66, JPY: 0.0067 };
+
+/** Too large for a buyout: the reason no sponsor range is shown, or null. */
+export function tooLargeForBuyout(financials: HistoricalFinancials, deal: LboDeal): string | null {
+  const entry = entryFigures(financials);
+  const usdPerUnit = ROUGH_USD[financials.currency.toUpperCase()];
+  if (usdPerUnit === undefined || !(entry.ltmEbitda > 0)) return null;
+  const enterpriseValueUsd = entryEnterpriseValue(deal, entry) * usdPerUnit;
+  if (enterpriseValueUsd <= LARGEST_BUYOUT_USD) return null;
+  return `At about $${Math.round(enterpriseValueUsd / 1e9).toLocaleString("en-US")} billion of enterprise value on these terms, this would be far larger than any buyout done so far (the largest have been around $55 billion), so what a sponsor could pay is for reference only and is not weighed with the other methods.`;
+}
+
 export interface SponsorPrice {
   /** Value per share at which the buyout earns the demanding return: the least a sponsor would stretch to. */
   atDemandingReturn: number | null;
@@ -569,6 +635,8 @@ export interface SponsorPrice {
   atMinimumReturn: number | null;
   /** Why there is no range, in plain words. */
   reason: string | null;
+  /** Set when the company is too large for any sponsor: the range is then for reference only, and says why. */
+  tooLarge: string | null;
 }
 
 /**
@@ -580,11 +648,10 @@ export function sponsorPrice(
   inputs: WorkspaceInputs,
   valuationCase: ValuationCase = "base",
 ): SponsorPrice {
-  const none = (reason: string): SponsorPrice => ({ atDemandingReturn: null, atMinimumReturn: null, reason });
+  const none = (reason: string): SponsorPrice => ({ atDemandingReturn: null, atMinimumReturn: null, reason, tooLarge: null });
   const entry = entryFigures(financials);
   if (!(entry.ltmEbitda > 0)) return none("EBITDA is not positive, so a buyout cannot be sized.");
   if (!(entry.dilutedShares > 0)) return none("The diluted share count is not available, so no value per share can be stated.");
-
   const { deal } = inputs;
   const { operating, exit } = lboInputsFor(inputs, valuationCase);
   const debtRaised = deal.tranches.reduce((acc, t) => acc + t.multipleOfEbitda * entry.ltmEbitda, 0);
@@ -615,6 +682,7 @@ export function sponsorPrice(
     atDemandingReturn: perShare(demanding.value ?? lowest),
     atMinimumReturn: perShare(minimum.value),
     reason: null,
+    tooLarge: tooLargeForBuyout(financials, inputs.deal),
   };
 }
 

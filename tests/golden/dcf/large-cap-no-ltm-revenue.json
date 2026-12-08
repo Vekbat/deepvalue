@@ -416,5 +416,7 @@
     "fcffYieldOnEV": 0.04523072873813981
   },
   "errors": [],
-  "warnings": []
+  "warnings": [
+    "The exit multiple's terminal value is 98% above the perpetuity method's, which implies 12.7x EBITDA against the 25.1x used. Check the growth rate and the multiple against each other."
+  ]
 }

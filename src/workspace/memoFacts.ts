@@ -90,7 +90,7 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
   add(
     "Net debt plus noncontrolling interests and preferred stock, latest balance sheet",
     dollars(subject.netDebtAndOtherClaims),
-    filed?.netDebtAndOtherClaims ?? derivedFrom("Total debt − cash + noncontrolling interests + preferred stock."),
+    filed?.netDebtAndOtherClaims ?? derivedFrom("Total debt − cash − short-term investments + noncontrolling interests + preferred stock."),
   );
   if (quote) {
     add(
@@ -147,6 +147,7 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
       const paying = (rate: number): FigureSource => model(`The entry price at which the buyout returns ${percent(rate, 0)} a year, solved by search. See the LBO tab.`);
       add("Price per share a sponsor could pay for a " + percent(SPONSOR_RETURN_BAND.minimum, 0) + " yearly return, base case", perShare(price.atMinimumReturn), paying(SPONSOR_RETURN_BAND.minimum));
       add("Price per share a sponsor could pay for a " + percent(SPONSOR_RETURN_BAND.demanding, 0) + " yearly return, base case", perShare(price.atDemandingReturn), paying(SPONSOR_RETURN_BAND.demanding));
+      if (price.tooLarge) say("Caveat on the buyout", price.tooLarge);
     }
   } else {
     say("Leveraged buyout", "No result: " + lbo.error);

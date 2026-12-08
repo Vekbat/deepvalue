@@ -8,7 +8,7 @@ import { PageIndex } from "@/components/ui/PageIndex";
 import { Sheet } from "@/components/ui/Sheet";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { annotate, caveatsFor } from "@/workspace/caveats";
-import { multiple, percent, money, moneyMillions, moneyUnit } from "@/workspace/format";
+import { multiple, percent, money, moneyMillions, moneyUnit, projectionStart } from "@/workspace/format";
 import { entryExitGrid, entryFigures, type WorkspaceResults } from "@/workspace/model";
 import { setDeal } from "@/workspace/store";
 import { CASE_LABEL } from "@/workspace/tables/dcf";
@@ -31,6 +31,7 @@ export function LboTab() {
   const result = results.lbo[activeCase];
   const entry = useMemo(() => entryFigures(financials), [financials]);
   const lastFiscalYear = financials.annual.incomeStatements.at(-1)?.fiscalYear ?? new Date().getFullYear();
+  const startsAt = projectionStart(financials);
 
   const build = useMemo(() => {
     const tables = (r: WorkspaceResults, i: typeof inputs) => {
@@ -40,7 +41,7 @@ export function LboTab() {
         deal: dealRows(i, defaults, entry, r.transaction, edit),
         sourcesAndUses: sourcesAndUsesRows(r.transaction),
         tranches: trancheRows(i, defaults, r.transaction, edit),
-        projection: active.ok ? lboProjectionRows(active.output, i, lastFiscalYear, edit) : null,
+        projection: active.ok ? lboProjectionRows(active.output, i, lastFiscalYear, edit, startsAt) : null,
         exitGrid: active.ok
           ? lboSensitivityRows(
               active.output.sensitivity.exitMultipleByYear,
@@ -67,7 +68,7 @@ export function LboTab() {
       };
     };
     return { now: tables(results, inputs), before: previous && previousResults ? tables(previousResults, previous) : null };
-  }, [results, previousResults, inputs, previous, defaults, entry, edit, lastFiscalYear, financials]);
+  }, [results, previousResults, inputs, previous, defaults, entry, edit, lastFiscalYear, startsAt, financials]);
   const { now, before } = build;
 
   // Rows that rest on an estimated or missing line carry a reference mark, with the note at the exhibit's foot.

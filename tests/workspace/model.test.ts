@@ -27,6 +27,7 @@ import {
   SPONSOR_RETURN_BAND,
   sponsorPrice,
   transactionFor,
+  tooLargeForBuyout,
   type CostOfCapitalReference,
   type WorkspaceInputs,
 } from "@/workspace/model";
@@ -137,10 +138,10 @@ describe("default operating assumptions", () => {
     assumptions.revenueGrowth.forEach((rate, i, all) => i > 0 && expect(rate).toBeLessThan(all[i - 1]!));
   });
 
-  it("measure working capital against the change in revenue, with the sign of a cash use", () => {
-    // Working capital ex cash and debt: 70, 80, 90. It grows 10 for each 100 of revenue.
+  it("measure working capital as a share of revenue, averaged over the last three years", () => {
+    // Working capital ex cash and debt: 70, 80, 90, on revenue of 800, 900, 1,000.
     expect(operatingWorkingCapital(company().annual.balanceSheets[0])).toBe(70 * M);
-    expect(assumptions.nwcPercent[0]).toBeCloseTo(0.1, 12);
+    expect(assumptions.nwcPercent[0]).toBeCloseTo((70 / 800 + 80 / 900 + 90 / 1000) / 3, 12);
   });
 
   it("use the effective tax rate", () => {
@@ -235,10 +236,42 @@ describe("workspace defaults", () => {
     expect(inputs.deal.sharePrice).toBe(40);
     // 40 × 1.3 × 50m shares + 140m net debt = 2,740m, on 240m of EBITDA.
     expect(inputs.deal.entryMultiple).toBeCloseTo(2740 / 240, 10);
-    expect(inputs.dcf.exitMultiple).toBeCloseTo((2000 + 140) / 240, 10);
     // Debt 200 against equity 2,000 at market value.
     expect(inputs.dcf.debtWeight).toBeCloseTo(200 / 2200, 12);
     expect(notes).toEqual([]);
+  });
+
+  it("take the exit multiple from the industry, never the company's own price, and lead with the perpetuity method", () => {
+    // Trading at (2,000 + 140) ÷ 240 = 8.9x; the industry trades at 15x.
+    const withIndustry = defaultInputs(company(), quote, { ...reference, industryEvToEbitda: 15 }).inputs.dcf;
+    expect(withIndustry.exitMultiple).toBe(15);
+    expect(withIndustry.terminalValueMethod).toBe("perpetuity");
+    expect(withIndustry.normaliseTerminalYear).toBe(true);
+    // No industry figure: 12x, with or without a price.
+    expect(defaultInputs(company(), quote, reference).inputs.dcf.exitMultiple).toBe(12);
+    expect(defaultInputs(company(), null, reference).inputs.dcf.exitMultiple).toBe(12);
+  });
+
+  it("relever the industry's unlevered beta at the company's own debt", () => {
+    const relevering = { ...reference, industryUnleveredBeta: 0.8, industryTaxRate: 0.2 };
+    // Debt 200 ÷ equity 2,000 at market value.
+    expect(defaultInputs(company(), quote, relevering).inputs.dcf.beta).toBeCloseTo(0.8 * (1 + 0.8 * 0.1), 12);
+    // No price: the industry's debt to equity, 0.25.
+    expect(defaultInputs(company(), null, relevering).inputs.dcf.beta).toBeCloseTo(0.8 * (1 + 0.8 * 0.25), 12);
+    // No unlevered beta to work from: the industry's levered beta as it is.
+    expect(defaultInputs(company(), quote, reference).inputs.dcf.beta).toBe(1.1);
+  });
+
+  it("value the company at the share price's date, leaving out the part of year one already passed", () => {
+    const { dcf } = defaultInputs(company(), quote, reference).inputs;
+    // The projection starts at Dec 31, 2025; the price is Dec 7, 2026: 341 days.
+    expect(dcf.periodEnd).toBe("2025-12-31");
+    expect(dcf.valuationDate).toBe("2026-12-07");
+    expect(dcf.stubFraction).toBeCloseTo(Math.round((341 / 365) * 1000) / 1000, 12);
+    // No price: valued at the period end, with no stub.
+    const unpriced = defaultInputs(company(), null, reference).inputs.dcf;
+    expect(unpriced.valuationDate).toBe("2025-12-31");
+    expect(unpriced.stubFraction).toBe(0);
   });
 
   it("fall back to a multiple and the industry's capital structure with no price, and say so", () => {
@@ -250,12 +283,34 @@ describe("workspace defaults", () => {
     expect(notes.some((note) => note.includes("No share price is available"))).toBe(true);
   });
 
-  it("take the cost of debt from what the company pays, within bounds", () => {
-    // 12m of interest on 200m of debt.
-    expect(defaultInputs(company(), quote, reference).inputs.dcf.preTaxCostOfDebt).toBeCloseTo(0.06, 12);
+  it("take the cost of debt from the rating the company's interest cover earns", () => {
+    // EBIT 200m on 12m of interest: 16.7x cover, the top grade, 0.40% over the risk-free rate.
+    const covered = defaultInputs(company(), quote, reference).inputs.dcf;
+    expect(covered.preTaxCostOfDebt).toBeCloseTo(0.05 + 0.004, 12);
+    expect(covered.creditRating?.rating).toBe("Aaa/AAA");
+    expect(covered.creditRating?.interestCover).toBeCloseTo(200 / 12, 12);
+    // 100m of interest: 2.0x cover, rated Ba2/BB, 1.84% over.
+    const stretched = company();
+    stretched.annual.incomeStatements = stretched.annual.incomeStatements.map((s) => ({ ...s, interestExpense: 100 * M }));
+    const rated = defaultInputs(stretched, quote, reference).inputs.dcf;
+    expect(rated.creditRating?.rating).toBe("Ba2/BB");
+    expect(rated.preTaxCostOfDebt).toBeCloseTo(0.05 + 0.0184, 12);
+    // No interest paid and an operating profit: the top grade.
     const noInterest = company();
     noInterest.annual.incomeStatements = noInterest.annual.incomeStatements.map((s) => ({ ...s, interestExpense: null }));
-    expect(defaultInputs(noInterest, quote, reference).inputs.dcf.preTaxCostOfDebt).toBeCloseTo(0.07, 12);
+    expect(defaultInputs(noInterest, quote, reference).inputs.dcf.preTaxCostOfDebt).toBeCloseTo(0.054, 12);
+  });
+
+  it("mark a buyout larger than any done so far as for reference only", () => {
+    const financials = company();
+    const { deal } = defaultInputs(financials, quote, reference).inputs;
+    // About 2.7bn of enterprise value: an ordinary buyout.
+    expect(tooLargeForBuyout(financials, deal)).toBeNull();
+    // 400x EBITDA of 240m is 96bn: beyond any buyout yet.
+    const huge = { ...deal, entryMode: "multiple" as const, entryMultiple: 400 };
+    expect(tooLargeForBuyout(financials, huge)).toContain("$96 billion");
+    // The same size in yen is about $0.6bn: an ordinary buyout again.
+    expect(tooLargeForBuyout({ ...financials, currency: "JPY" }, huge)).toBeNull();
   });
 
   it("state the equity bridge in millions", () => {

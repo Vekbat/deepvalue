@@ -249,7 +249,7 @@ describe("DCF tables", () => {
 
   it("offer the blend weight only when the methods are blended", () => {
     const { inputs, results } = loaded.get("HCA")!;
-    const blended = terminalRows(inputs, inputs, results.dcf.base, noEdit);
+    const blended = terminalRows({ ...inputs, dcf: { ...inputs.dcf, terminalValueMethod: "blended" } }, inputs, results.dcf.base, noEdit);
     const single = terminalRows({ ...inputs, dcf: { ...inputs.dcf, terminalValueMethod: "perpetuity" } }, inputs, results.dcf.base, noEdit);
     expect(blended.rows.map((row) => row.key)).toContain("blendWeight");
     expect(single.rows.map((row) => row.key)).not.toContain("blendWeight");

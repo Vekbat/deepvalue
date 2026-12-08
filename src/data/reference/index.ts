@@ -9,12 +9,16 @@
 //                         government yield (local.ts)
 //   Equity risk premium   Aswath Damodaran, implied premium for the US
 //   Industry betas        Aswath Damodaran, betas by sector (US)
+//   Industry multiples    Aswath Damodaran, EV / EBITDA by sector (US)
+//   Default spreads       Aswath Damodaran, synthetic rating by interest cover
 //
 // The Treasury yield can be refreshed live (no key needed). The Damodaran
 // figures are published once a year and are held here as a dated snapshot.
 // =============================================================================
 
 import betaTable from "./damodaran-betas.json";
+import multipleTable from "./damodaran-ev-ebitda.json";
+import ratingTable from "./damodaran-ratings.json";
 import type { ReferenceValue } from "./types";
 
 export type { ReferenceValue } from "./types";
@@ -56,6 +60,20 @@ export const INDUSTRY_BETAS = {
   url: betaTable.url,
   asOf: betaTable.dataAsOf,
   industries: betaTable.industries as IndustryBeta[],
+};
+
+export const INDUSTRY_MULTIPLES = {
+  source: multipleTable.source,
+  url: multipleTable.url,
+  asOf: multipleTable.dataAsOf,
+  industries: multipleTable.industries as { industry: string; firms: number; evToEbitda: number | null }[],
+};
+
+export const CREDIT_RATINGS = {
+  source: ratingTable.source,
+  url: ratingTable.url,
+  asOf: ratingTable.dataAsOf,
+  grades: ratingTable.grades as { coverageAbove: number; coverageUpTo: number; rating: string; spread: number }[],
 };
 
 const MARKET_INDUSTRY = "Total Market (without financials)";
@@ -129,6 +147,26 @@ export interface IndustryBetaMatch {
   beta: IndustryBeta;
   /** False when the industry code had no entry and the whole market was used. */
   matched: boolean;
+}
+
+/** The rating and default spread Damodaran's table gives an interest cover (EBIT ÷ interest expense). */
+export function ratingForInterestCover(cover: number): { rating: string; spread: number } {
+  const grades = CREDIT_RATINGS.grades;
+  const grade =
+    grades.find((entry) => cover >= entry.coverageAbove && cover < entry.coverageUpTo) ??
+    (cover >= grades[grades.length - 1]!.coverageAbove ? grades[grades.length - 1]! : grades[0]!);
+  return { rating: grade.rating, spread: grade.spread };
+}
+
+/**
+ * Median-style EV / EBITDA for an industry (firms with positive EBITDA), or
+ * the whole market's when the industry has none.
+ */
+export function industryEvToEbitda(industry: string): { value: number; industry: string } {
+  const find = (name: string) => INDUSTRY_MULTIPLES.industries.find((entry) => entry.industry === name);
+  const own = find(industry);
+  if (own?.evToEbitda) return { value: own.evToEbitda, industry };
+  return { value: find(MARKET_INDUSTRY)!.evToEbitda!, industry: MARKET_INDUSTRY };
 }
 
 export function industryBetaForSic(sic: string | null): IndustryBetaMatch {

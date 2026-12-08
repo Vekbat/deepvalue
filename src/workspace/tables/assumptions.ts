@@ -15,7 +15,7 @@ import {
   type OperatingField,
   type SharedOperatingAssumptions,
 } from "@/engines/shared/projections";
-import { percent } from "@/workspace/format";
+import { percent, projectionYearLabel } from "@/workspace/format";
 import type { WorkspaceInputs } from "@/workspace/model";
 import { setOverride, setShared } from "@/workspace/store";
 
@@ -76,9 +76,9 @@ const DRIVERS: DriverSpec[] = [
   },
   {
     field: "nwcPercent",
-    label: "Working capital, % of revenue growth",
+    label: "Working capital, % of revenue",
     basis:
-      "Starting value: the average increase in operating working capital per dollar of revenue growth, measured from the company's balance sheets. Negative when growth releases cash.",
+      "Starting value: operating working capital as a share of revenue, averaged over the last three years of balance sheets. It is held at that share, so each dollar of new revenue ties up that much in working capital; negative when suppliers fund the business.",
     min: -2,
     max: 2,
   },
@@ -101,10 +101,12 @@ interface AssumptionTableOptions {
   baseRevenue: number;
   /** Fiscal year of the last reported year; projections are labelled from the next. */
   lastFiscalYear: number;
+  /** The end of the last twelve months, when the projection starts there rather than at a fiscal year end. */
+  startsAt?: string | null;
   edit: Edit;
 }
 
-export function assumptionTable({ inputs, defaults, scope, baseRevenue, lastFiscalYear, edit }: AssumptionTableOptions): AssumptionTable {
+export function assumptionTable({ inputs, defaults, scope, baseRevenue, lastFiscalYear, startsAt = null, edit }: AssumptionTableOptions): AssumptionTable {
   const years = inputs.shared.projectionYears;
   const activeCase = inputs.activeCase;
   const editable = activeCase === "base";
@@ -116,7 +118,7 @@ export function assumptionTable({ inputs, defaults, scope, baseRevenue, lastFisc
 
   const columns: SheetColumn[] = Array.from({ length: years }, (_, i) => ({
     key: `y${i + 1}`,
-    label: `FY${lastFiscalYear + i + 1}E`,
+    label: projectionYearLabel(i, lastFiscalYear, startsAt),
     projected: true,
   }));
 

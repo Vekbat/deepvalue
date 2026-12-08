@@ -48,10 +48,14 @@ export function useFootballField(): { field: FootballField; titleFor: (shown: Fo
         id: "lbo",
         method: "lbo",
         label: METHOD_LABEL.lbo,
-        basis: `What a sponsor can pay: for ${percent(SPONSOR_RETURN_BAND.demanding, 0)} a year at the low end, ${percent(SPONSOR_RETURN_BAND.minimum, 0)} at the high`,
+        // Too large for any sponsor: drawn hatched, for reference, and left out of the overlap and the title.
+        basis: sponsor.tooLarge
+          ? "For reference only: larger than any buyout done so far"
+          : `What a sponsor can pay: for ${percent(SPONSOR_RETURN_BAND.demanding, 0)} a year at the low end, ${percent(SPONSOR_RETURN_BAND.minimum, 0)} at the high`,
         low: sponsor.atDemandingReturn,
         mid: null,
         high: sponsor.atMinimumReturn,
+        ...(sponsor.tooLarge ? { illustrative: true } : {}),
       });
     } else {
       missing.push({ id: "lbo", method: "lbo", label: METHOD_LABEL.lbo, reason: sponsor.reason ?? "No price reaches the target return." });
@@ -63,7 +67,7 @@ export function useFootballField(): { field: FootballField; titleFor: (shown: Fo
   /** The takeaway for the bars on show: with more than two methods it speaks for all of them. Sample bars are not methods. */
   const titleFor = (shown: FootballField): string => {
     const dcfRange = field.ranges.find((range) => range.id === "dcf");
-    const lboRange = field.ranges.find((range) => range.id === "lbo");
+    const lboRange = field.ranges.find((range) => range.id === "lbo" && !range.illustrative);
     const against = quote ? `, against ${perShare(quote.price)} ${quote.manual ? "entered as the share price" : "in the market"}` : "";
     const weighed = shown.ranges.filter((range) => range.method !== "market" && !range.illustrative);
     const methodCount = new Set(weighed.map((range) => range.method)).size;

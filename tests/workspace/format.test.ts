@@ -13,8 +13,29 @@ import {
   parseFigure,
   percent,
   perShare,
+  projectionStart,
+  projectionYearLabel,
   signedPercent,
 } from "@/workspace/format";
+
+describe("projection year headings", () => {
+  const statements = (yearEnd: string, ltmEnd: string | null) => ({
+    annual: { incomeStatements: [{ date: "2024-12-31" }, { date: yearEnd }] },
+    ltm: { incomeStatement: ltmEnd ? { date: ltmEnd } : null },
+  });
+
+  it("run by fiscal year from a fiscal year end", () => {
+    expect(projectionStart(statements("2025-12-31", null))).toBeNull();
+    expect(projectionStart(statements("2025-12-31", "2025-12-31"))).toBeNull();
+    expect([0, 1].map((i) => projectionYearLabel(i, 2025, null))).toEqual(["FY2026E", "FY2027E"]);
+  });
+
+  it("run twelve months at a time from the end of the last twelve months", () => {
+    const start = projectionStart(statements("2025-12-31", "2026-09-30"));
+    expect(start).toBe("2026-09-30");
+    expect([0, 1, 4].map((i) => projectionYearLabel(i, 2025, start))).toEqual(["Sep 2027E", "Sep 2028E", "Sep 2031E"]);
+  });
+});
 
 describe("figures", () => {
   it("show amounts in millions with separators and negatives in parentheses", () => {

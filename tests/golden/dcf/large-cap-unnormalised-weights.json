@@ -417,6 +417,7 @@
   },
   "errors": [],
   "warnings": [
-    "Equity + debt weights sum to 110.0% (not 100%). Weights were normalized for WACC."
+    "Equity + debt weights sum to 110.0% (not 100%). Weights were normalized for WACC.",
+    "The exit multiple's terminal value is 99% above the perpetuity method's, which implies 12.6x EBITDA against the 25.1x used. Check the growth rate and the multiple against each other."
   ]
 }

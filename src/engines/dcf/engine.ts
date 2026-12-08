@@ -158,6 +158,50 @@ export function projectionBaseRevenue(historicals: DcfHistoricals): number {
   return historicals.ltmRevenue ?? historicals.revenue[n - 1] ?? 0;
 }
 
+/** The stub, kept within a year. */
+function stubOf(assumptions: Pick<DCFAssumptions, "stubFraction">): number {
+  return clamp(assumptions.stubFraction ?? 0, 0, 0.999);
+}
+
+/**
+ * Years from the valuation date to a projection year's cash flow. With a stub
+ * s, year one's remaining cash arrives over 1 − s years (mid-point (1 − s) / 2
+ * under the mid-year convention) and every later year is s years nearer.
+ */
+function discountPeriodFor(i: number, useMidYearConvention: boolean, stub: number): number {
+  if (useMidYearConvention) return i === 0 ? (1 - stub) / 2 : i + 0.5 - stub;
+  return i + 1 - stub;
+}
+
+/** Share of a projection year's cash flow still to come at the valuation date. */
+const cashShareFor = (i: number, stub: number): number => (i === 0 ? 1 - stub : 1);
+
+type TerminalBasis = Pick<
+  DCFAssumptions,
+  "normaliseTerminalYear" | "addBackSBC" | "nwcPercent" | "projectionYears"
+>;
+
+/**
+ * The parts of the first year after the projection, as a + b × g: the cash
+ * flow the perpetuity starts from is a × (1 + g) − c × g. Normalised, capex
+ * equals D&A, so a is NOPAT (plus SBC when added back) and c is the working
+ * capital revenue growth ties up. Otherwise a is the last year's UFCF.
+ */
+function terminalParts(last: ProjectedYear, basis: TerminalBasis): { a: number; c: number } {
+  if (!basis.normaliseTerminalYear) return { a: last.ufcf, c: 0 };
+  const sbc = basis.addBackSBC ? last.sbc : 0;
+  return {
+    a: last.nopat + sbc,
+    c: last.revenue * getYearVal(basis.nwcPercent, basis.projectionYears - 1),
+  };
+}
+
+/** The cash flow a perpetuity at growth g starts from, the year after the projection. */
+export function terminalCashFlow(last: ProjectedYear, g: number, basis: TerminalBasis): number {
+  const { a, c } = terminalParts(last, basis);
+  return a * (1 + g) - c * g;
+}
+
 function projectFinancials(
   historicals: DcfHistoricals,
   assumptions: DCFAssumptions,
@@ -228,10 +272,11 @@ function projectFinancials(
     const sbcAddBack = assumptions.addBackSBC ? sbc : 0;
     const ufcf = nopat + da - capex - deltaWC + sbcAddBack;
 
-    // Discount
-    const discountPeriod = assumptions.useMidYearConvention ? i + 0.5 : i + 1;
+    // Discount: from the valuation date, leaving out the part of year one already passed.
+    const stub = stubOf(assumptions);
+    const discountPeriod = discountPeriodFor(i, assumptions.useMidYearConvention, stub);
     const discountFactor = 1 / Math.pow(1 + wacc, discountPeriod);
-    const pvUFCF = ufcf * discountFactor;
+    const pvUFCF = ufcf * cashShareFor(i, stub) * discountFactor;
 
     projected.push({
       year,
@@ -297,12 +342,13 @@ function computeTerminalValue(
   lastProjectedYear: ProjectedYear,
   wacc: number,
   assumptions: DCFAssumptions,
-  errors: string[]
+  errors: string[],
+  warnings: string[]
 ): { tvOutput: TerminalValueOutput; pvTV: number } {
   const { terminalGrowthRate, exitMultiple, terminalValueMethod } = assumptions;
   const blendWeight = assumptions.blendWeight ?? 0.5;
 
-  // ── Perpetuity growth model: TV = UFCF_N × (1+g) / (WACC − g) ───────────
+  // ── Perpetuity growth model: TV = UFCF_N+1 / (WACC − g) ─────────────────
   let perpetuityGrowthTV: number | null = null;
   if (wacc <= terminalGrowthRate) {
     errors.push(
@@ -312,7 +358,7 @@ function computeTerminalValue(
     );
   } else {
     perpetuityGrowthTV =
-      (lastProjectedYear.ufcf * (1 + terminalGrowthRate)) /
+      terminalCashFlow(lastProjectedYear, terminalGrowthRate, assumptions) /
       (wacc - terminalGrowthRate);
   }
 
@@ -348,7 +394,7 @@ function computeTerminalValue(
     terminalValueMethod,
     blendWeight,
     wacc,
-    assumptions.projectionYears,
+    assumptions.projectionYears - stubOf(assumptions),
     assumptions.useMidYearConvention
   );
 
@@ -363,16 +409,26 @@ function computeTerminalValue(
   }
 
   // 2. What growth rate does the exit-multiple TV imply?
-  // Derived from: TV = UFCF × (1+g) / (WACC − g)
-  //   → g = (TV × WACC − UFCF) / (TV + UFCF)
+  // Derived from: TV = (a × (1+g) − c × g) / (WACC − g)
+  //   → g = (TV × WACC − a) / (TV + a − c)
   let impliedGrowthFromExitMultiple: number | null = null;
-  const ufcfLast = lastProjectedYear.ufcf;
-  const denomGrowth = exitMultipleTV + ufcfLast;
-  if (denomGrowth !== 0 && ufcfLast !== 0) {
-    impliedGrowthFromExitMultiple = safeDiv(
-      exitMultipleTV * wacc - ufcfLast,
-      denomGrowth
-    );
+  const { a, c } = terminalParts(lastProjectedYear, assumptions);
+  const denomGrowth = exitMultipleTV + a - c;
+  if (denomGrowth !== 0 && a !== 0) {
+    impliedGrowthFromExitMultiple = safeDiv(exitMultipleTV * wacc - a, denomGrowth);
+  }
+
+  // 3. The two methods should roughly agree; say so when they do not.
+  if (perpetuityGrowthTV !== null && perpetuityGrowthTV > 0 && exitMultipleTV > 0) {
+    const gap = exitMultipleTV / perpetuityGrowthTV - 1;
+    if (Math.abs(gap) > 0.25) {
+      const implied = impliedExitMultipleFromPerpetuit;
+      warnings.push(
+        `The exit multiple's terminal value is ${Math.round(Math.abs(gap) * 100)}% ${gap > 0 ? "above" : "below"} the perpetuity method's` +
+          (implied !== null ? `, which implies ${implied.toFixed(1)}x EBITDA against the ${exitMultiple.toFixed(1)}x used` : "") +
+          ". Check the growth rate and the multiple against each other."
+      );
+    }
   }
 
   return {
@@ -418,24 +474,27 @@ function valuationFromProjectedCFs(
     | "preferredEquity"
     | "otherAdjustments"
     | "dilutedShares"
-  >
+    | "stubFraction"
+  > &
+    TerminalBasis
 ): { ev: number; equityValue: number; sharePrice: number } | null {
   if (projectedYears.length === 0) return null;
 
   const lastYear = projectedYears[projectedYears.length - 1];
 
   // Recompute PV of UFCFs with the new WACC
+  const stub = stubOf(bridge);
   let sumPVUFCFs = 0;
   for (let i = 0; i < projectedYears.length; i++) {
-    const period = useMidYearConvention ? i + 0.5 : i + 1;
-    sumPVUFCFs += projectedYears[i].ufcf / Math.pow(1 + wacc, period);
+    const period = discountPeriodFor(i, useMidYearConvention, stub);
+    sumPVUFCFs += (projectedYears[i].ufcf * cashShareFor(i, stub)) / Math.pow(1 + wacc, period);
   }
 
   // Terminal value
   let perpetuityTV: number | null = null;
   if (wacc > terminalGrowthRate) {
     perpetuityTV =
-      (lastYear.ufcf * (1 + terminalGrowthRate)) / (wacc - terminalGrowthRate);
+      terminalCashFlow(lastYear, terminalGrowthRate, bridge) / (wacc - terminalGrowthRate);
   }
   const exitTV = lastYear.ebitda * exitMultiple;
 
@@ -447,7 +506,7 @@ function valuationFromProjectedCFs(
     terminalValueMethod,
     blendWeight,
     wacc,
-    projectionYears,
+    projectionYears - stub,
     useMidYearConvention
   );
 
@@ -808,7 +867,7 @@ export function calculateDCF(
 
   // ── TERMINAL VALUE ────────────────────────────────────────────────────────
   const lastYear = projectedYears[projectedYears.length - 1];
-  const { tvOutput, pvTV } = computeTerminalValue(lastYear, wacc, assumptions, errors);
+  const { tvOutput, pvTV } = computeTerminalValue(lastYear, wacc, assumptions, errors, warnings);
 
   // ── ENTERPRISE VALUE ──────────────────────────────────────────────────────
   const enterpriseValue = sumPVUFCFs + pvTV;

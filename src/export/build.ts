@@ -28,7 +28,7 @@ import {
 import { toHistoricalFinancials } from "@/data/model";
 import { valueForYear, type OperatingField, type OperatingOverrides } from "@/engines/shared/projections";
 import { annotate, caveatsFor, type ExhibitNote } from "@/workspace/caveats";
-import { dollarsBeside, money, moneyMillions, moneyUnit, setDisplayCurrency, type FigureKind } from "@/workspace/format";
+import { dollarsBeside, money, moneyMillions, moneyUnit, projectionStart, projectionYearLabel, setDisplayCurrency, type FigureKind } from "@/workspace/format";
 import { entryFigures, SPONSOR_RETURN_BAND, type WorkspaceInputs, type WorkspaceResults } from "@/workspace/model";
 import type { PrecedentsResult } from "@/engines/precedents/engine";
 import type { PeerFigures } from "@/workspace/peers";
@@ -152,7 +152,7 @@ const FIELDS: FieldSpec[] = [
   { field: "sbcPercent", label: "Stock-based compensation, % of revenue" },
   { field: "daPercent", label: "D&A, % of revenue" },
   { field: "capexPercent", label: "Capital expenditure, % of revenue" },
-  { field: "nwcPercent", label: "Working capital, % of revenue growth" },
+  { field: "nwcPercent", label: "Working capital, % of revenue" },
   { field: "taxRate", label: "Tax rate" },
 ];
 const fieldIndex = (field: FieldSpec["field"]): number => FIELDS.findIndex((entry) => entry.field === field);
@@ -228,32 +228,35 @@ export const DCF_ROW = {
   wacc: 57,
   terminalSection: 59,
   midYear: 60,
-  addBackSbc: 61,
-  terminalGrowth: 62,
-  exitMultiple: 63,
-  method: 64,
-  blendWeight: 65,
-  perpetuityValue: 66,
-  multipleValue: 67,
-  terminalValue: 68,
-  terminalPeriod: 69,
-  presentValueOfTerminal: 70,
-  valueSection: 72,
-  sumOfPresentValues: 73,
-  terminalPresentValue: 74,
-  enterpriseValue: 75,
-  netDebt: 76,
-  minorityInterest: 77,
-  preferredEquity: 78,
-  otherAdjustments: 79,
-  equityValue: 80,
-  dilutedShares: 81,
-  perShare: 82,
-  sharePrice: 83,
-  againstPrice: 84,
-  checkSection: 86,
-  appValue: 87,
-  difference: 88,
+  stub: 61,
+  addBackSbc: 62,
+  normalise: 63,
+  terminalGrowth: 64,
+  exitMultiple: 65,
+  method: 66,
+  blendWeight: 67,
+  terminalCashFlow: 68,
+  perpetuityValue: 69,
+  multipleValue: 70,
+  terminalValue: 71,
+  terminalPeriod: 72,
+  presentValueOfTerminal: 73,
+  valueSection: 75,
+  sumOfPresentValues: 76,
+  terminalPresentValue: 77,
+  enterpriseValue: 78,
+  netDebt: 79,
+  minorityInterest: 80,
+  preferredEquity: 81,
+  otherAdjustments: 82,
+  equityValue: 83,
+  dilutedShares: 84,
+  perShare: 85,
+  sharePrice: 86,
+  againstPrice: 87,
+  checkSection: 89,
+  appValue: 90,
+  difference: 91,
 } as const;
 
 const C = columnLetter(VALUE_COLUMN);
@@ -368,7 +371,7 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[]): Sh
   perYear(R.sbc, "Stock-based compensation, % of revenue", (column) => resolved("sbcPercent", column), { numFmt: percent });
   perYear(R.da, "D&A, % of revenue", (column) => resolved("daPercent", column), { numFmt: percent });
   perYear(R.capex, "Capital expenditure, % of revenue", (column) => resolved("capexPercent", column), { numFmt: percent });
-  perYear(R.nwc, "Working capital, % of revenue growth", (column) => resolved("nwcPercent", column), { numFmt: percent });
+  perYear(R.nwc, "Working capital, % of revenue", (column) => resolved("nwcPercent", column), { numFmt: percent });
   label(sheet, R.tax, "Tax rate");
   setFormula(sheet, `${C}${R.tax}`, resolved("taxRate", C), { role: "model", numFmt: percent });
   perYear(R.baseMargin, "EBITDA margin in the base case", (column) => `1-${column}${R.cogsBase}-${column}${R.sgaBase}-${column}${R.rndBase}-${column}${R.otherBase}-${column}${R.sbc}`, { numFmt: percent });
@@ -426,9 +429,21 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[]): Sh
     (column) => `${column}${R.nopat}+${column}${R.daAmount}-${column}${R.capexAmount}-${column}${R.changeInWorkingCapital}+${column}${R.sbcAddBack}`,
     { ...money, bold: true, ruleAbove: true },
   );
-  perYear(R.period, "Discount period (years)", (_, i) => `${i + 1}-IF($${C}$${R.midYear}=1,0.5,0)`, { numFmt: "0.0" });
+  // From the valuation date: year one's remaining cash arrives over (1 − stub) years, and every later year is the stub nearer.
+  const stub = `$${C}$${R.stub}`;
+  perYear(
+    R.period,
+    "Discount period from the valuation date (years)",
+    (_, i) => (i === 0 ? `IF($${C}$${R.midYear}=1,(1-${stub})/2,1-${stub})` : `${i + 1}-IF($${C}$${R.midYear}=1,0.5,0)-${stub}`),
+    { numFmt: "0.00" },
+  );
   perYear(R.factor, "Discount factor", (column) => `1/(1+$${C}$${R.wacc})^${column}${R.period}`, { numFmt: "0.000" });
-  perYear(R.presentValue, "Present value of cash flow", (column) => `${column}${R.cashFlow}*${column}${R.factor}`, { ...money, bold: true });
+  perYear(
+    R.presentValue,
+    "Present value of cash flow still to come",
+    (column, i) => (i === 0 ? `${column}${R.cashFlow}*(1-${stub})*${column}${R.factor}` : `${column}${R.cashFlow}*${column}${R.factor}`),
+    { ...money, bold: true },
+  );
 
   // ── Discount rate ─────────────────────────────────────────────────────────
   const single = (row: number, text: string, value: number | string | null, numFmt: string): void => {
@@ -466,14 +481,24 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[]): Sh
   // ── Terminal value ────────────────────────────────────────────────────────
   section(sheet, R.terminalSection, "Terminal value", VALUE_COLUMN);
   single(R.midYear, "Discount at mid-year (1 yes, 0 no)", settings.useMidYearConvention ? 1 : 0, "0");
+  single(R.stub, "Part of year one already passed at the valuation date", settings.stubFraction, FORMAT.percent(1));
   single(R.addBackSbc, "Add back stock-based compensation (1 yes, 0 no)", settings.addBackSBC ? 1 : 0, "0");
+  single(R.normalise, "Normalise the final year, capex equal to D&A (1 yes, 0 no)", settings.normaliseTerminalYear ? 1 : 0, "0");
   single(R.terminalGrowth, "Terminal growth rate", settings.terminalGrowthRate, rate);
   single(R.exitMultiple, "Exit EV / EBITDA multiple", settings.exitMultiple, FORMAT.multiple(1));
   single(R.method, "Method", METHOD_NAME[settings.terminalValueMethod], "@");
   sheet.lists = [{ address: `${C}${R.method}`, options: Object.values(METHOD_NAME) }];
   single(R.blendWeight, "Weight on the perpetuity method, when blended", settings.blendWeight, percent);
   // No perpetuity value exists unless WACC exceeds the growth rate; the exit multiple then stands alone.
-  computed(R.perpetuityValue, "Terminal value, perpetuity growth", `IF(${C}${R.wacc}>${C}${R.terminalGrowth},${lastYear}${R.cashFlow}*(1+${C}${R.terminalGrowth})/(${C}${R.wacc}-${C}${R.terminalGrowth}),"")`, FORMAT.millions);
+  // Normalised: after-tax operating profit (plus SBC when added back) grown a year, less the working capital that growth ties up.
+  const g = `${C}${R.terminalGrowth}`;
+  computed(
+    R.terminalCashFlow,
+    "Cash flow the year after the projection",
+    `IF(${C}${R.normalise}=1,(${lastYear}${R.nopat}+${lastYear}${R.sbcAddBack})*(1+${g})-${lastYear}${R.revenue}*${g}*${lastYear}${R.nwc},${lastYear}${R.cashFlow}*(1+${g}))`,
+    FORMAT.millions,
+  );
+  computed(R.perpetuityValue, "Terminal value, perpetuity growth", `IF(${C}${R.wacc}>${g},${C}${R.terminalCashFlow}/(${C}${R.wacc}-${g}),"")`, FORMAT.millions);
   computed(R.multipleValue, "Terminal value, exit multiple", `${lastYear}${R.ebitda}*${C}${R.exitMultiple}`, FORMAT.millions);
   computed(
     R.terminalValue,
@@ -483,8 +508,8 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[]): Sh
     true,
   );
   // The perpetuity value follows the cash flows' mid-year timing; the exit multiple is a price at the end of the last year.
-  computed(R.terminalPeriod, "Discount period of the perpetuity value (years)", `${years}-IF(${C}${R.midYear}=1,0.5,0)`, "0.0");
-  const pvExit = `${C}${R.multipleValue}/(1+${C}${R.wacc})^${years}`;
+  computed(R.terminalPeriod, "Discount period of the perpetuity value (years)", `${years}-${C}${R.stub}-IF(${C}${R.midYear}=1,0.5,0)`, "0.00");
+  const pvExit = `${C}${R.multipleValue}/(1+${C}${R.wacc})^(${years}-${C}${R.stub})`;
   const pvPerpetuity = `${C}${R.perpetuityValue}/(1+${C}${R.wacc})^${C}${R.terminalPeriod}`;
   computed(
     R.presentValueOfTerminal,
@@ -501,7 +526,7 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[]): Sh
   single(R.netDebt, "Less: net debt", settings.netDebt, FORMAT.millions);
   single(R.minorityInterest, "Less: noncontrolling interests", settings.minorityInterest, FORMAT.millions);
   single(R.preferredEquity, "Less: preferred stock", settings.preferredEquity, FORMAT.millions);
-  single(R.otherAdjustments, "Plus: other adjustments", settings.otherAdjustments, FORMAT.millions);
+  single(R.otherAdjustments, "Plus: long-term investments and other", settings.otherAdjustments, FORMAT.millions);
   computed(R.equityValue, "Equity value", `${C}${R.enterpriseValue}-${C}${R.netDebt}-${C}${R.minorityInterest}-${C}${R.preferredEquity}+${C}${R.otherAdjustments}`, FORMAT.millions, true);
   single(R.dilutedShares, "Diluted shares (millions)", settings.dilutedShares, FORMAT.shares);
   computed(R.perShare, "Value per share", `IF(${C}${R.dilutedShares}>0,${C}${R.equityValue}/${C}${R.dilutedShares},0)`, FORMAT.perShare(), true);
@@ -599,7 +624,7 @@ function buildLbo(input: WorkbookInput): SheetModel {
   const entry = entryFigures(financials);
   const lastFiscalYear = company.annual.incomeStatements.at(-1)?.fiscalYear ?? 0;
   const active = results.lbo[inputs.activeCase];
-  const projection = active.ok ? lboProjectionRows(active.output, inputs, lastFiscalYear, noEdit) : null;
+  const projection = active.ok ? lboProjectionRows(active.output, inputs, lastFiscalYear, noEdit, projectionStart(company)) : null;
   const widest = Math.max(4, (projection?.columns.length ?? 0) + 1);
   const sheet = createSheet(SHEET.lbo, [46, ...new Array<number>(widest).fill(13)]);
   sheet.frozen = { rows: 0, columns: 1 };
@@ -850,7 +875,7 @@ function buildNotes(input: WorkbookInput): SheetModel {
   }
   for (const reference of input.referenceNotes) {
     setValue(sheet, `A${row}`, reference.label, { role: "label" });
-    setValue(sheet, `B${row}`, reference.value, { role: "reported", numFmt: reference.label.toLowerCase().includes("beta") ? "0.00" : FORMAT.percent(2) });
+    setValue(sheet, `B${row}`, reference.value, { role: "reported", numFmt: reference.label.toLowerCase().includes("beta") ? "0.00" : reference.label.includes("EV / EBITDA") ? FORMAT.multiple(1) : FORMAT.percent(2) });
     setValue(sheet, `C${row}`, reference.asOf, { role: "note", align: "right" });
     setValue(sheet, `D${row}`, `${reference.source}. ${reference.url}`, { role: "note", wrap: true });
     row += 1;
@@ -896,7 +921,8 @@ export function buildWorkbook(input: WorkbookInput): WorkbookModel {
   setDisplayCurrency(input.company.currency);
   const years = input.inputs.shared.projectionYears;
   const lastFiscalYear = input.company.annual.incomeStatements.at(-1)?.fiscalYear ?? 0;
-  const yearLabels = Array.from({ length: years }, (_, i) => `FY${lastFiscalYear + i + 1}E`);
+  const startsAt = projectionStart(input.company);
+  const yearLabels = Array.from({ length: years }, (_, i) => projectionYearLabel(i, lastFiscalYear, startsAt));
   const baseRevenue = projectionBaseRevenue(input.results.dcfHistoricals);
 
   return evaluateWorkbook({

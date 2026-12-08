@@ -8,7 +8,7 @@ import type { SheetCell, SheetColumn, SheetRow } from "@/components/ui/Sheet";
 import type { LBOOutput, TransactionStructure } from "@/engines/lbo";
 import { VALUATION_CASES } from "@/engines/shared/defaults";
 import { riskFreeBond } from "@/data/reference/local";
-import { displayCurrency, multiple, percent, type FigureKind, moneyMillions } from "@/workspace/format";
+import { displayCurrency, multiple, percent, projectionYearLabel, type FigureKind, moneyMillions } from "@/workspace/format";
 import {
   entryEnterpriseValue,
   SPONSOR_RETURN_BAND,
@@ -87,7 +87,7 @@ export function sponsorPriceRows(results: WorkspaceResults): SheetRow[] {
       const price = results.sponsorPrice[c];
       const formula = `The price per share at which the buyout returns ${percent(target, 0)} a year to the sponsor, found by repricing the offer with the debt raised and the exit terms unchanged.`;
       return price.reason === null
-        ? model(price[pick], "perShare", formula)
+        ? model(price[pick], "perShare", price.tooLarge ? `${formula} ${price.tooLarge}` : formula)
         : { value: null, kind: "perShare", source: { kind: "missing", reason: price.reason } };
     });
   return [
@@ -277,12 +277,13 @@ export function lboProjectionRows(
   inputs: WorkspaceInputs,
   lastFiscalYear: number,
   edit: Edit,
+  startsAt: string | null = null,
 ): { columns: SheetColumn[]; rows: SheetRow[] } {
   const years = output.projectedFinancials.years;
   const waterfall = output.cashFlowWaterfall.years;
   const credit = output.creditMetrics.years;
   const editable = inputs.activeCase === "base";
-  const columns: SheetColumn[] = years.map((year) => ({ key: `y${year.year}`, label: `FY${lastFiscalYear + year.year}E`, projected: true }));
+  const columns: SheetColumn[] = years.map((year) => ({ key: `y${year.year}`, label: projectionYearLabel(year.year - 1, lastFiscalYear, startsAt), projected: true }));
   const perYear = (pick: (i: number) => number | null | undefined, formula: string): SheetCell[] => years.map((_, i) => dollars(pick(i), formula));
 
   return {
