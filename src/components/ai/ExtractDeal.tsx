@@ -7,7 +7,7 @@ import {
   STATUS_TEXT,
   type CheckedExtraction,
   type CheckedFigure,
-} from "@/ai/dealExtraction";
+} from "@/ai/dealResult";
 import { savedExtraction } from "@/ai/saved";
 import { modelName } from "@/ai/modelName";
 import { longDate } from "@/workspace/format";
@@ -200,7 +200,7 @@ export function ExtractDeal({ onAdd }: { onAdd: (deal: Deal) => void }) {
         readOnly={working}
         aria-invalid={fieldProblem !== null}
         aria-describedby={fieldProblem ? "announcement-problem announcement-help" : "announcement-help"}
-        className="block w-full max-w-[60rem] rounded-control border border-rule-strong bg-paper px-2 py-1.5 text-ink placeholder:text-ink-3 read-only:text-ink-2 aria-invalid:border-error aria-invalid:bg-error-tint"
+        className="block w-full max-w-[60rem] rounded-control border border-field-border bg-paper px-2 py-1.5 text-ink placeholder:text-ink-3 read-only:text-ink-2 aria-invalid:border-error aria-invalid:bg-error-tint"
       />
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <TextButton onClick={read} disabled={working}>

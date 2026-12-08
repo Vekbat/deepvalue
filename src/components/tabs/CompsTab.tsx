@@ -153,7 +153,7 @@ export function CompsTab() {
               spellCheck={false}
               aria-invalid={problem !== null}
               aria-describedby={problem ? "add-peer-problem" : undefined}
-              className="h-7 w-24 rounded-control border border-rule-strong bg-paper px-2 font-semibold text-ink uppercase placeholder:font-normal placeholder:text-ink-3 placeholder:normal-case aria-invalid:border-error aria-invalid:bg-error-tint"
+              className="h-7 w-24 rounded-control border border-field-border bg-paper px-2 font-semibold text-ink uppercase placeholder:font-normal placeholder:text-ink-3 placeholder:normal-case aria-invalid:border-error aria-invalid:bg-error-tint"
             />
             <datalist id="add-peer-suggestions">
               {suggestions.map((entry) => (

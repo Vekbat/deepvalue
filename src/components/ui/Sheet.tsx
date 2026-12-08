@@ -147,7 +147,7 @@ export function Sheet({ id, caption, unit, columns, rows, previousRows, compact,
   const opened = useRef(false);
   useEffect(() => {
     const box = scroller.current;
-    if (!box || !startAtEnd || !scroll.scrolls || opened.current || !window.matchMedia("(max-width: 760px)").matches) return;
+    if (!box || !startAtEnd || !scroll.scrolls || opened.current || !window.matchMedia("(max-width: 47.5rem)").matches) return;
     opened.current = true;
     box.scrollLeft = box.scrollWidth;
   }, [scroll.scrolls, startAtEnd]);
@@ -279,6 +279,8 @@ function FigureCell({ id, rowLabel, columnLabel, cell, row, column, selected, ta
 
   const select = (): void => {
     store.getState().select({ id, label: rowLabel, period: columnLabel, display, source: cell.source });
+    // A sheet may rise over the foot of the screen as the figure is chosen; once it has, keep the figure above it.
+    window.setTimeout(() => buttonRef.current?.scrollIntoView({ block: "nearest" }), 240);
   };
 
   // When the selected figure is recomputed or edited, the sources panel follows it.
@@ -329,6 +331,7 @@ function FigureCell({ id, rowLabel, columnLabel, cell, row, column, selected, ta
         );
         if (target) {
           target.focus();
+          target.scrollIntoView({ block: "nearest" });
           target.click();
           return;
         }

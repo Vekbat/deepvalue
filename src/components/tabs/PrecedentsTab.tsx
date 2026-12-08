@@ -25,7 +25,7 @@ const newDealId = (): string => {
   return `deal-${Date.now().toString(36)}-${dealCounter}`;
 };
 
-const FIELD = "h-7 w-full rounded-control border border-rule-strong bg-paper px-2 text-ink placeholder:text-ink-3 aria-invalid:border-error aria-invalid:bg-error-tint";
+const FIELD = "h-7 w-full rounded-control border border-field-border bg-paper px-2 text-ink placeholder:text-ink-3 aria-invalid:border-error aria-invalid:bg-error-tint";
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -258,7 +258,7 @@ export function PrecedentsTab() {
               <Notice tone="error">{problems.join(" ")}</Notice>
             </div>
           )}
-          <div className="grid grid-cols-4 gap-x-4 gap-y-3 max-[1180px]:grid-cols-2 max-[760px]:grid-cols-1">
+          <div className="grid grid-cols-4 gap-x-4 gap-y-3 max-[73.75rem]:grid-cols-2 max-[47.5rem]:grid-cols-1">
             <Field label="Target">
               <input value={entry.target} onChange={set("target")} className={FIELD} {...wrong("target")} />
             </Field>
@@ -289,7 +289,7 @@ export function PrecedentsTab() {
             <Field label="Premium paid" hint="percent">
               <input inputMode="decimal" value={entry.premium} onChange={set("premium")} className={`${FIELD} figures text-right`} {...wrong("premium")} />
             </Field>
-            <div className="col-span-3 max-[1180px]:col-span-2 max-[760px]:col-span-1">
+            <div className="col-span-3 max-[73.75rem]:col-span-2 max-[47.5rem]:col-span-1">
               <Field label="Where the terms come from" hint="a filing link or a note">
                 <input value={entry.source} onChange={set("source")} className={FIELD} />
               </Field>

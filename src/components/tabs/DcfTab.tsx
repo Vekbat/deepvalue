@@ -192,7 +192,7 @@ export function DcfTab() {
         <Sheet id={`dcf-projection-${activeCase}`} caption="DCF projections" unit="$ in millions" columns={now.projection.columns} rows={marked.projection.tables[0]!} previousRows={before?.projection.rows} />
       </Exhibit>
 
-      <div className="grid grid-cols-2 gap-x-8 max-[1320px]:grid-cols-1">
+      <div className="grid grid-cols-2 gap-x-8 max-[82.5rem]:grid-cols-1">
         <Exhibit id="dcf-wacc"
           title={waccTitle}
           source={

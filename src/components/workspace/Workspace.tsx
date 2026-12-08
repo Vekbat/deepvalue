@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CompanyBar } from "@/components/shell/CompanyBar";
 import { Rail, ShellFoot, type ViewLink } from "@/components/shell/Rail";
-import { Leader, SourcesDock, SourcesPanel } from "@/components/shell/SourcesPanel";
+import { Leader, SourcesColumn } from "@/components/shell/SourcesPanel";
 import { CompsTab } from "@/components/tabs/CompsTab";
 import { DcfTab } from "@/components/tabs/DcfTab";
 import { FinancialsTab } from "@/components/tabs/FinancialsTab";
@@ -45,7 +45,6 @@ function viewFromLocation(): string {
 
 function Frame({ initialView }: { initialView: string }) {
   const { company, quote, sources, store } = useWorkspace();
-  const hasSelection = useWorkspaceState((state) => state.selected !== null);
   const [view, setView] = useState(initialView);
   const scrollRef = useRef<HTMLElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
@@ -72,13 +71,31 @@ function Frame({ initialView }: { initialView: string }) {
 
   // The view lives in the address, so a view can be linked to and Back works,
   // but changing it never reloads the company.
+  const moveFocus = useRef(false);
   const selectView = useCallback((id: string) => {
     setView(id);
     const url = new URL(window.location.href);
     url.searchParams.set("view", id);
     window.history.pushState(null, "", url);
     window.scrollTo({ top: 0 });
+    moveFocus.current = true;
   }, []);
+
+  // The title names the view, and a view chosen from the rail takes the focus to its headline, so a keyboard or
+  // screen-reader user lands on what changed rather than staying on the rail.
+  const viewLabel = VIEWS.find((entry) => entry.id === view)?.label ?? "";
+  useEffect(() => {
+    document.title = `${company.identity.ticker} · ${viewLabel} · Valuation Toolkit`;
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    const frame = requestAnimationFrame(() => {
+      const heading = scrollRef.current?.querySelector<HTMLElement>("h2");
+      if (!heading) return;
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [view, viewLabel, company.identity.ticker]);
 
   useEffect(() => {
     const onPop = (): void => setView(viewFromLocation());
@@ -90,7 +107,7 @@ function Frame({ initialView }: { initialView: string }) {
   // so the line from a number to its source is drawn before anything is clicked.
   // A view whose rows arrive a moment later (Comps waits on its peers) is tried again for up to three seconds.
   useEffect(() => {
-    if (!window.matchMedia("(min-width: 1181px)").matches) return;
+    if (!window.matchMedia("(min-width: 73.8125rem)").matches) return;
     let frame = 0;
     let tries = 0;
     const attempt = (): void => {
@@ -132,16 +149,19 @@ function Frame({ initialView }: { initialView: string }) {
 
   return (
     // The page itself scrolls. The rail, the company bar and the sources panel stay in view beside it.
-    <div ref={rootRef} className="relative grid min-h-dvh grid-cols-[14.5rem_minmax(0,1fr)_18.75rem] max-[1180px]:grid-cols-[14.5rem_minmax(0,1fr)] max-[760px]:grid-cols-1">
-      <div className="sticky top-0 z-30 h-dvh max-[760px]:static max-[760px]:h-auto">
+    <div ref={rootRef} className="relative grid min-h-dvh grid-cols-[14.5rem_minmax(0,1fr)_18.75rem] max-[73.75rem]:grid-cols-[14.5rem_minmax(0,1fr)] max-[47.5rem]:grid-cols-1">
+      <a href="#work" className="sr-only z-50 rounded-control bg-paper px-3 py-2 font-semibold text-ink focus:not-sr-only focus:fixed focus:top-2 focus:left-2">
+        Skip to the work
+      </a>
+      <div className="sticky top-0 z-30 h-dvh max-[47.5rem]:static max-[47.5rem]:h-auto">
         <Rail views={VIEWS} current={view} onSelect={selectView} dataLines={dataLines} />
       </div>
 
       <div className="min-w-0">
-        <div ref={barRef} className="sticky top-0 z-20 max-[760px]:static">
+        <div ref={barRef} className="sticky top-0 z-20 max-[47.5rem]:static">
           <CompanyBar />
         </div>
-        <main ref={scrollRef} className="px-6 pt-5 pb-10 max-[1180px]:pb-16 max-[760px]:px-4 max-[760px]:pt-3">
+        <main id="work" ref={scrollRef} className="px-6 pt-5 pb-10 max-[73.75rem]:pb-[calc(max(var(--sheet-h,0px),2.5rem)+1.5rem)] max-[47.5rem]:px-4 max-[47.5rem]:pt-3">
           <RestoredNote />
           {view === "overview" && <OverviewTab onOpen={selectView} />}
           {view === "financials" && <FinancialsTab />}
@@ -152,22 +172,12 @@ function Frame({ initialView }: { initialView: string }) {
           {view === "memo" && <MemoTab />}
         </main>
         {/* On a phone the rail's foot moves to the foot of the page. */}
-        <footer className="on-shell hidden bg-shell px-2 py-4 text-shell-ink max-[760px]:block">
+        <footer className="on-shell hidden bg-shell px-2 py-4 text-shell-ink max-[47.5rem]:block">
           <ShellFoot dataLines={dataLines} />
         </footer>
       </div>
 
-      {/* Beside the work area when there is room; otherwise a sheet that rises when a figure is selected. */}
-      <div
-        data-open={hasSelection || undefined}
-        className={`sources-sheet sticky top-0 h-dvh max-[1180px]:fixed max-[1180px]:inset-x-0 max-[1180px]:top-auto max-[1180px]:bottom-0 max-[1180px]:z-40 max-[1180px]:h-auto max-[1180px]:max-h-[46dvh] max-[1180px]:border-t max-[1180px]:border-rule-strong max-[1180px]:shadow-[0_-12px_32px_-12px_oklch(0.2_0.05_14/0.4)] ${
-          hasSelection ? "" : "max-[1180px]:hidden"
-        }`}
-      >
-        <SourcesPanel />
-      </div>
-
-      {!hasSelection && <SourcesDock headline={HEADLINE_FIGURE[view] ?? null} />}
+      <SourcesColumn headline={HEADLINE_FIGURE[view] ?? null} />
       <Leader scrollContainer={scrollRef} view={view} />
     </div>
   );

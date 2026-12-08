@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef } from "react";
 import { CompanySearch, ThemeToggle } from "@/components/shell/Rail";
-import { Leader, SourcesDock, SourcesPanel } from "@/components/shell/SourcesPanel";
+import { Leader, SourcesColumn } from "@/components/shell/SourcesPanel";
 import { useFootballField } from "@/components/tabs/useFootballField";
 import { Exhibit } from "@/components/ui/Exhibit";
 import { RangeChart, type RangeRow } from "@/components/ui/RangeChart";
@@ -125,14 +125,14 @@ function TearSheet() {
 
   return (
     <section aria-labelledby="tear-title">
-      <h1 id="tear-title" className="max-w-[44ch] text-title leading-tight font-semibold text-balance max-[760px]:text-head max-[760px]:leading-snug">
+      <h1 id="tear-title" className="max-w-[44ch] text-title leading-tight font-semibold text-balance max-[47.5rem]:text-head max-[47.5rem]:leading-snug">
         {title}
       </h1>
       <p className="mt-2 max-w-[68ch] text-lead text-ink-2 [text-wrap:pretty]">
         A page from the app, working: {name} valued on its own SEC filings by a discounted cash flow, a leveraged buyout and
         its trading peers. Select any figure, or a bar, to see the filing or the formula behind it.
       </p>
-      <div className="mt-5 grid grid-cols-[minmax(0,1fr)_minmax(17rem,22rem)] items-start gap-8 max-[1100px]:grid-cols-1">
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)_minmax(17rem,22rem)] items-start gap-8 max-[68.75rem]:grid-cols-1">
         <div className="min-w-0 border-t border-ink pt-3">
           <RangeChart label={`Value per share of ${name} by method`} rows={chartRows} reference={quote ? { value: quote.price, label: "Market price" } : undefined} />
           {field.missing.length > 0 && (
@@ -266,13 +266,12 @@ const LEDGER: LedgerRow[] = [
 function LandingPage({ companies }: { companies: { ticker: string; name: string }[] }) {
   const { company, store } = useWorkspace();
   const ticker = company.identity.ticker;
-  const hasSelection = useWorkspaceState((state) => state.selected !== null);
   const scrollRef = useRef<HTMLElement>(null);
 
   // Where there is room for the sources panel, the page opens with the DCF's base case selected,
   // so the line from a number to its source is drawn before anything is clicked.
   useEffect(() => {
-    if (!window.matchMedia("(min-width: 1181px)").matches) return;
+    if (!window.matchMedia("(min-width: 73.8125rem)").matches) return;
     const frame = requestAnimationFrame(() => {
       if (!store.getState().selected) document.querySelector<HTMLButtonElement>(`[data-cell-id="${CELL.dcf}"]`)?.click();
     });
@@ -280,20 +279,22 @@ function LandingPage({ companies }: { companies: { ticker: string; name: string 
   }, [store, ticker]);
 
   return (
-    <div className="relative grid min-h-dvh grid-cols-[14.5rem_minmax(0,1fr)_18.75rem] max-[1180px]:grid-cols-[14.5rem_minmax(0,1fr)] max-[760px]:grid-cols-1">
-      <div className="sticky top-0 z-30 h-dvh max-[760px]:static max-[760px]:h-auto">
-        <nav aria-label="Valuation Toolkit" className="on-shell flex h-full flex-col bg-shell text-shell-ink max-[760px]:h-auto">
-          <div className="flex h-16 shrink-0 items-center px-4 max-[760px]:h-12">
+    <div className="relative grid min-h-dvh grid-cols-[14.5rem_minmax(0,1fr)_18.75rem] max-[73.75rem]:grid-cols-[14.5rem_minmax(0,1fr)] max-[47.5rem]:grid-cols-1">
+      <div className="sticky top-0 z-30 h-dvh max-[47.5rem]:static max-[47.5rem]:h-auto">
+        <nav aria-label="Valuation Toolkit" className="on-shell flex h-full flex-col bg-shell text-shell-ink max-[47.5rem]:h-auto">
+          <div className="flex h-16 shrink-0 items-center px-4 max-[47.5rem]:h-12">
             <Link href="/" className="text-lead font-semibold tracking-tight">
               Valuation Toolkit
             </Link>
           </div>
-          <div className="px-3 pb-4 max-[760px]:pb-2">
-            <CompanySearch autoFocus />
+          <div className="px-3 pb-4 max-[47.5rem]:pb-2">
+            <CompanySearch />
           </div>
-          <div className="px-3 max-[760px]:pb-3">
-            <h2 className="mb-1 px-2.5 text-note font-semibold text-shell-ink-2">Turn the tear sheet to</h2>
-            <ul className="max-[760px]:flex max-[760px]:flex-wrap max-[760px]:gap-1">
+          <div className="px-3 max-[47.5rem]:pb-3">
+            <p id="tear-sheet-companies" className="mb-1 px-2.5 text-note font-semibold text-shell-ink-2">
+              Turn the tear sheet to
+            </p>
+            <ul aria-labelledby="tear-sheet-companies" className="max-[47.5rem]:flex max-[47.5rem]:flex-wrap max-[47.5rem]:gap-1">
               {TEAR_SHEET_COMPANIES.map((entry) => {
                 const current = entry === ticker;
                 const label = companies.find((item) => item.ticker === entry)?.name ?? entry;
@@ -308,14 +309,14 @@ function LandingPage({ companies }: { companies: { ticker: string; name: string 
                       }`}
                     >
                       <span className="w-11 shrink-0 font-semibold">{entry}</span>
-                      <span className="truncate max-[760px]:hidden">{label}</span>
+                      <span className="truncate max-[47.5rem]:hidden">{label}</span>
                     </Link>
                   </li>
                 );
               })}
             </ul>
           </div>
-          <div className="mt-auto shrink-0 space-y-3 border-t border-shell-rule px-3 py-3 max-[760px]:hidden">
+          <div className="mt-auto shrink-0 space-y-3 border-t border-shell-rule px-3 py-3 max-[47.5rem]:hidden">
             <ThemeToggle />
             <p className="px-2 text-note leading-snug text-shell-ink-2 [text-wrap:pretty]">Educational tool. Not investment advice.</p>
           </div>
@@ -323,7 +324,7 @@ function LandingPage({ companies }: { companies: { ticker: string; name: string 
       </div>
 
       <div className="min-w-0">
-        <main ref={scrollRef} className="px-6 pt-6 pb-12 max-[1180px]:pb-16 max-[760px]:px-4 max-[760px]:pt-4">
+        <main ref={scrollRef} className="px-6 pt-6 pb-12 max-[73.75rem]:pb-[calc(max(var(--sheet-h,0px),2.5rem)+1.5rem)] max-[47.5rem]:px-4 max-[47.5rem]:pt-4">
           <TearSheet />
 
           <div className="mt-12">
@@ -339,10 +340,10 @@ function LandingPage({ companies }: { companies: { ticker: string; name: string 
                 <tbody className="[&>tr]:border-b [&>tr]:border-rule">
                   {LEDGER.map((row) => (
                     <tr key={row.claim} className="align-top">
-                      <th scope="row" className="w-[17rem] py-2 pr-6 font-semibold text-ink max-[760px]:block max-[760px]:w-auto max-[760px]:pb-0">
+                      <th scope="row" className="w-[17rem] py-2 pr-6 font-semibold text-ink max-[47.5rem]:block max-[47.5rem]:w-auto max-[47.5rem]:pb-0">
                         {row.claim}
                       </th>
-                      <td className="py-2 text-ink-2 [text-wrap:pretty] max-[760px]:block max-[760px]:pt-0.5">{row.evidence}</td>
+                      <td className="py-2 text-ink-2 [text-wrap:pretty] max-[47.5rem]:block max-[47.5rem]:pt-0.5">{row.evidence}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -353,7 +354,7 @@ function LandingPage({ companies }: { companies: { ticker: string; name: string 
               title="Built on public filings, with Claude where reading is the work"
               source="Source: the project's README and code."
             >
-              <div className="grid max-w-[68rem] grid-cols-3 gap-8 max-[1100px]:grid-cols-1 max-[1100px]:gap-4">
+              <div className="grid max-w-[68rem] grid-cols-3 gap-8 max-[68.75rem]:grid-cols-1 max-[68.75rem]:gap-4">
                 <div>
                   <h3 className="font-semibold text-ink">The figures</h3>
                   <p className="mt-1 leading-relaxed text-ink-2 [text-wrap:pretty]">
@@ -401,23 +402,13 @@ function LandingPage({ companies }: { companies: { ticker: string; name: string 
             filings before relying on them.
           </footer>
         </main>
-        <footer className="on-shell hidden bg-shell px-3 py-4 text-shell-ink max-[760px]:block">
+        <footer className="on-shell hidden bg-shell px-3 py-4 text-shell-ink max-[47.5rem]:block">
           <ThemeToggle />
           <p className="mt-2 px-2 text-note leading-snug text-shell-ink-2">Educational tool. Not investment advice.</p>
         </footer>
       </div>
 
-      {/* Beside the page when there is room; otherwise a sheet that rises when a figure is selected. */}
-      <div
-        data-open={hasSelection || undefined}
-        className={`sources-sheet sticky top-0 h-dvh max-[1180px]:fixed max-[1180px]:inset-x-0 max-[1180px]:top-auto max-[1180px]:bottom-0 max-[1180px]:z-40 max-[1180px]:h-auto max-[1180px]:max-h-[46dvh] max-[1180px]:border-t max-[1180px]:border-rule-strong max-[1180px]:shadow-[0_-12px_32px_-12px_oklch(0.2_0.05_14/0.4)] ${
-          hasSelection ? "" : "max-[1180px]:hidden"
-        }`}
-      >
-        <SourcesPanel />
-      </div>
-
-      {!hasSelection && <SourcesDock headline={CELL.dcf} />}
+      <SourcesColumn headline={CELL.dcf} />
       <Leader scrollContainer={scrollRef} view={`landing-${ticker}`} />
     </div>
   );

@@ -28,10 +28,11 @@ export function Exhibit({ title, description, actions, source, notes, lead, id, 
     <section id={id} className="scroll-mt-[calc(var(--sheet-sticky-top,0px)+1rem)] border-t border-ink pt-3 pb-8">
       <header className="mb-3 flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="max-w-[78ch]">
-          <h2 className={`${lead ? "text-title leading-tight max-[760px]:text-head max-[760px]:leading-snug" : "text-head leading-snug"} font-semibold text-balance text-ink`}>
+          <h2 className={`${lead ? "text-title leading-tight max-[47.5rem]:text-head max-[47.5rem]:leading-snug" : "text-head leading-snug"} font-semibold text-balance text-ink`}>
             {title}
           </h2>
-          {description && <p className="mt-1 text-ink-2">{description}</p>}
+          {/* About 75 characters a line: Archivo's "0", which ch measures, is wider than its average letter. */}
+          {description && <p className="mt-1 max-w-[62ch] text-ink-2">{description}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </header>

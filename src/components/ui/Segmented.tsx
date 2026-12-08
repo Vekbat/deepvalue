@@ -13,7 +13,7 @@ interface SegmentedProps<T extends string> {
 /** A choice between a few mutually exclusive options, all visible at once. */
 export function Segmented<T extends string>({ label, value, onChange, options }: SegmentedProps<T>) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-control border border-rule-strong p-0.5">
+    <div role="radiogroup" aria-label={label} className="inline-flex rounded-control border border-field-border p-0.5">
       {options.map((option, index) => {
         const checked = option.value === value;
         return (

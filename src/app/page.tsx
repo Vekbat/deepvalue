@@ -23,12 +23,12 @@ export default async function Home({ searchParams }: PageProps) {
 
   // The saved data always loads; this is the page if it somehow does not: the search and the list still work.
   return (
-    <div className="grid min-h-dvh grid-cols-[14.5rem_minmax(0,1fr)] max-[760px]:grid-cols-1">
+    <div className="grid min-h-dvh grid-cols-[14.5rem_minmax(0,1fr)] max-[47.5rem]:grid-cols-1">
       <div className="on-shell bg-shell px-3 py-4 text-shell-ink">
         <p className="mb-4 px-1 text-lead font-semibold tracking-tight">Valuation Toolkit</p>
         <CompanySearch autoFocus />
       </div>
-      <main className="px-8 py-12 max-[760px]:px-4">
+      <main className="px-8 py-12 max-[47.5rem]:px-4">
         <h1 className="text-title font-semibold text-balance">Open a company to value it by every core method</h1>
         <p className="mt-2 max-w-[62ch] text-ink-2">The example page could not be loaded: {loaded.failure.message}</p>
         <ul className="mt-6 grid max-w-[60rem] grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-x-8">

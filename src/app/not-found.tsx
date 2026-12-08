@@ -5,14 +5,14 @@ import { DEMO_TICKERS } from "@/data/demo/companies";
 /** A link that leads nowhere lands here: the search and the saved companies, in the app's own shell. */
 export default function NotFound() {
   return (
-    <div className="grid min-h-dvh grid-cols-[14.5rem_minmax(0,1fr)] max-[760px]:grid-cols-1">
-      <div className="on-shell bg-shell px-3 py-4 text-shell-ink max-[760px]:py-3">
+    <div className="grid min-h-dvh grid-cols-[14.5rem_minmax(0,1fr)] max-[47.5rem]:grid-cols-1">
+      <div className="on-shell bg-shell px-3 py-4 text-shell-ink max-[47.5rem]:py-3">
         <Link href="/" className="mb-4 block px-1 text-lead font-semibold tracking-tight">
           Valuation Toolkit
         </Link>
         <CompanySearch autoFocus />
       </div>
-      <main className="px-8 py-12 max-[760px]:px-4 max-[760px]:py-8">
+      <main className="px-8 py-12 max-[47.5rem]:px-4 max-[47.5rem]:py-8">
         <h1 className="text-title leading-tight font-semibold text-balance">There is no page at this address</h1>
         <p className="mt-2 max-w-[60ch] text-lead text-ink-2">
           The link may be old, or a company&apos;s address may have a typo in its ticker. Search for the company, open one of the saved

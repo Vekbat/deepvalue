@@ -11,7 +11,9 @@
 // =============================================================================
 
 import { z } from "zod";
-import type { ConsiderationType, Deal } from "@/engines/precedents/engine";
+import { FIGURE_FIELDS, type CheckedExtraction, type CheckedFigure, type FigureField, type FigureStatus } from "./dealResult";
+
+export * from "./dealResult";
 
 /** One figure read from the text: the value, the passage it was read from, and what it measures. */
 const Figure = z.object({
@@ -43,24 +45,6 @@ export const DealExtractionSchema = z.object({
 export type DealExtraction = z.infer<typeof DealExtractionSchema>;
 export type ExtractedFigure = z.infer<typeof Figure>;
 
-export const FIGURE_FIELDS = [
-  "enterpriseValueMillions",
-  "equityValueMillions",
-  "offerPricePerShare",
-  "premiumPercent",
-  "revenueMillions",
-  "ebitdaMillions",
-] as const;
-export type FigureField = (typeof FIGURE_FIELDS)[number];
-
-export const FIGURE_LABEL: Record<FigureField, string> = {
-  enterpriseValueMillions: "Enterprise value ($ millions)",
-  equityValueMillions: "Equity value ($ millions)",
-  offerPricePerShare: "Offer price per share ($)",
-  premiumPercent: "Premium paid (%)",
-  revenueMillions: "Target's revenue ($ millions)",
-  ebitdaMillions: "Target's EBITDA ($ millions)",
-};
 
 /** The standing instructions. Kept free of anything that changes between requests, so they can be cached. */
 export const EXTRACTION_SYSTEM = `You read announcements of company acquisitions (press releases, 8-K exhibits, merger proxy excerpts) and record the terms of the deal for an analyst building a table of precedent transactions.
@@ -81,34 +65,9 @@ export const extractionUserMessage = (text: string): string =>
   `Record the terms of the deal announced in the text between the markers.\n\n<<<TEXT\n${text}\nTEXT>>>`;
 
 /** The longest text accepted, in characters. A full merger proxy is longer; the announcement or its summary of terms is what is wanted. */
-export const MAX_SOURCE_CHARACTERS = 400_000;
 
 // ── Checking the answer against the text ────────────────────────────────────
 
-export type FigureStatus =
-  /** The passage is in the text and contains the figure. */
-  | "verified"
-  /** The passage is in the text, but the figure could not be found in it. */
-  | "number-not-in-quote"
-  /** The passage is not in the text. */
-  | "quote-not-found"
-  /** A figure with no passage to back it. */
-  | "no-quote"
-  /** The text does not state this figure. */
-  | "not-stated";
-
-export interface CheckedFigure extends ExtractedFigure {
-  field: FigureField;
-  status: FigureStatus;
-}
-
-export interface CheckedExtraction {
-  extraction: DealExtraction;
-  figures: CheckedFigure[];
-  /** How many figures were returned, and how many of those are verified. */
-  stated: number;
-  verified: number;
-}
 
 /** Text reduced to what matters for finding a passage: lower case, one space between words, plain quotes and dashes. */
 export function normalise(text: string): string {
@@ -172,39 +131,4 @@ export function checkExtraction(extraction: DealExtraction, sourceText: string):
   });
   const stated = figures.filter((figure) => figure.status !== "not-stated");
   return { extraction, figures, stated: stated.length, verified: stated.filter((figure) => figure.status === "verified").length };
-}
-
-export const STATUS_TEXT: Record<FigureStatus, string> = {
-  verified: "Found in the text",
-  "number-not-in-quote": "The passage is in the text, but this figure is not in it, so the figure is not added.",
-  "quote-not-found": "The passage given is not in the text, so the figure is not added.",
-  "no-quote": "No passage was given for this figure, so it is not added.",
-  "not-stated": "Not stated in the text",
-};
-
-/**
- * The deal an extraction describes, keeping only the figures that were found
- * in the text. A figure that failed its check is left empty, to be typed by the
- * analyst after reading the passage.
- */
-export function dealFromExtraction(checked: CheckedExtraction, id: string, sourceLabel: string): Deal {
-  const { extraction } = checked;
-  const verified = (field: FigureField): number | null => {
-    const figure = checked.figures.find((entry) => entry.field === field)!;
-    return figure.status === "verified" ? figure.value : null;
-  };
-  const premium = verified("premiumPercent");
-  return {
-    id,
-    target: extraction.target?.trim() || "Not named",
-    acquirer: extraction.acquirer?.trim() || "Not stated",
-    announced: extraction.announced && /^\d{4}-\d{2}-\d{2}$/.test(extraction.announced) ? extraction.announced : "",
-    enterpriseValue: verified("enterpriseValueMillions"),
-    equityValue: verified("equityValueMillions"),
-    revenue: verified("revenueMillions"),
-    ebitda: verified("ebitdaMillions"),
-    premium: premium === null ? null : premium / 100,
-    consideration: extraction.consideration as ConsiderationType,
-    source: sourceLabel,
-  };
 }

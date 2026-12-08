@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, type ReactNode } from "react";
-import { memoSegments, memoText, type Memo, type MemoCheck } from "@/ai/memo";
+import type { Memo } from "@/ai/memo";
+import { memoSegments, memoText, type MemoCheck } from "@/ai/memoText";
 import { savedMemo } from "@/ai/saved";
 import { modelName } from "@/ai/modelName";
 import { longDate } from "@/workspace/format";
@@ -252,7 +253,7 @@ export function MemoTab() {
   // Where there is room for the sources panel, its first headline figure is then selected, as each view's headline is.
   const shownHeadline = shown?.memo.headline ?? null;
   useEffect(() => {
-    if (!shownHeadline || !window.matchMedia("(min-width: 1181px)").matches) return;
+    if (!shownHeadline || !window.matchMedia("(min-width: 73.8125rem)").matches) return;
     const frame = requestAnimationFrame(() => {
       if (store.getState().selected) return;
       document.querySelector<HTMLButtonElement>('[data-cell-id^="memo/title/"]')?.click();

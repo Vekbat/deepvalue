@@ -64,6 +64,52 @@ function Tape({ terms, result, label }: { terms: Term[]; result: string; label: 
 const OP_WORD: Record<NonNullable<Term["op"]>, string> = { "+": "plus", "−": "minus", "×": "times", "÷": "divided by" };
 
 /**
+ * The sources panel in the page's shell: beside the work area where there is room, otherwise a sheet that rises from
+ * the foot when a figure is selected, with a bar naming it until then. While the sheet is open its height is given to
+ * the page as scroll padding, so a figure moved to by keyboard or chosen near the foot is never left under it.
+ */
+export function SourcesColumn({ headline }: { headline: string | null }) {
+  const hasSelection = useWorkspaceState((state) => state.selected !== null);
+  const sheet = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = sheet.current;
+    const root = document.documentElement;
+    if (!box) return;
+    const measure = (): void => {
+      const covering = hasSelection && getComputedStyle(box).position === "fixed";
+      const height = covering ? box.offsetHeight : 0;
+      root.style.scrollPaddingBottom = height ? `${height + 16}px` : "";
+      root.style.setProperty("--sheet-h", `${height}px`);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+      root.style.scrollPaddingBottom = "";
+      root.style.removeProperty("--sheet-h");
+    };
+  }, [hasSelection]);
+
+  return (
+    <>
+      <div
+        ref={sheet}
+        data-open={hasSelection || undefined}
+        className={`sources-sheet sticky top-0 h-dvh max-[73.75rem]:fixed max-[73.75rem]:inset-x-0 max-[73.75rem]:top-auto max-[73.75rem]:bottom-0 max-[73.75rem]:z-40 max-[73.75rem]:h-auto max-[73.75rem]:max-h-[46dvh] max-[73.75rem]:border-t max-[73.75rem]:border-rule-strong max-[73.75rem]:shadow-[0_-12px_32px_-12px_oklch(0.2_0.05_14/0.4)] ${
+          hasSelection ? "" : "max-[73.75rem]:hidden"
+        }`}
+      >
+        <SourcesPanel />
+      </div>
+      {!hasSelection && <SourcesDock headline={headline} />}
+    </>
+  );
+}
+
+/**
  * Below the width where the panel sits beside the page, it rises as a sheet only when a figure is selected.
  * Until then this bar at the foot of the screen says it is there, and opens it on the view's headline figure.
  */
@@ -79,7 +125,7 @@ export function SourcesDock({ headline }: { headline: string | null }) {
     <button
       type="button"
       onClick={open}
-      className="fixed inset-x-0 bottom-0 z-40 flex h-10 items-center justify-between border-t border-rule-strong bg-panel px-4 text-left min-[1181px]:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 flex h-10 items-center justify-between border-t border-rule-strong bg-panel px-4 text-left min-[73.8125rem]:hidden"
     >
       <span>
         <span className="font-semibold">Sources</span>
@@ -106,7 +152,7 @@ const PANEL_FORM: Record<FigureSource["kind"], string> = {
 function useWide(): boolean {
   const [wide, setWide] = useState(true);
   useEffect(() => {
-    const query = window.matchMedia("(min-width: 1181px)");
+    const query = window.matchMedia("(min-width: 73.8125rem)");
     const update = (): void => setWide(query.matches);
     update();
     query.addEventListener("change", update);
@@ -235,10 +281,14 @@ export function SourcesPanel() {
         )}
       </header>
 
+      {/* One region, always there, says in a line what was selected and where it comes from; the panel below it is not read out whole on every move. */}
+      <p aria-live="polite" className="sr-only">
+        {selected ? `${selected.label}${selected.period ? `, ${selected.period}` : ""}: ${selected.display}. ${KIND_LABEL[selected.source.kind]}.` : ""}
+      </p>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         {selected ? (
           // Filing tags and formulas can be one long unbroken word; they wrap wherever they must to stay in the panel.
-          <div key={selected.id} aria-live="polite" className="source-settle [overflow-wrap:anywhere]">
+          <div key={selected.id} className="source-settle [overflow-wrap:anywhere]">
             <p className="text-ink-2">
               {selected.label}
               {selected.period ? `, ${selected.period}` : ""}
@@ -261,9 +311,9 @@ export function SourcesPanel() {
 
       {/* Beside the page the legend is always open; as a sheet over the page it folds away behind its heading. */}
       <details open={wide} className="group shrink-0 border-t border-rule px-4 py-3">
-        <summary className="mb-1.5 cursor-pointer list-none text-note font-semibold text-ink-2 min-[1181px]:pointer-events-none min-[1181px]:cursor-default">
+        <summary className="mb-1.5 cursor-pointer list-none text-note font-semibold text-ink-2 min-[73.8125rem]:pointer-events-none min-[73.8125rem]:cursor-default">
           How figures are marked
-          <span aria-hidden className="ml-1 inline-block transition-transform group-open:rotate-90 min-[1181px]:hidden">›</span>
+          <span aria-hidden className="ml-1 inline-block transition-transform group-open:rotate-90 min-[73.8125rem]:hidden">›</span>
         </summary>
         <ul className="space-y-1 text-note">
           {LEGEND.map((entry) => (
@@ -283,7 +333,7 @@ export function SourcesPanel() {
             <span className="text-ink-2">Moved by your last edit</span>
           </li>
         </ul>
-        <p className="mt-2 text-note text-ink-3">Keys: arrows move between figures, Enter edits, Esc cancels or clears, ⌘Z undoes, / searches.</p>
+        <p className="mt-2 text-note text-ink-3">Keys: arrows move between figures, Enter edits, Esc cancels or clears, ⌘Z undoes, ⌘K searches.</p>
       </details>
     </aside>
   );
@@ -341,11 +391,13 @@ export function Leader({ scrollContainer, view }: { scrollContainer: React.RefOb
       const elbow = Math.round(bounds.right - 10 + dx) + 0.5;
       const startY = Math.floor(y1 + dy) + 0.5;
       if (openedOn.current?.view !== view) openedOn.current = { view, id: selectedId };
-      setGeometry({
+      const next = {
         path: `M${x1} ${startY}H${elbow}V${y2}H${x2}`,
         length: Math.abs(elbow - x1) + Math.abs(y2 - startY) + Math.abs(x2 - elbow),
         drawIn: selectedId !== openedOn.current.id,
-      });
+      };
+      // Scrolling re-measures every frame; the line is only redrawn when it has moved.
+      setGeometry((current) => (current && current.path === next.path && current.drawIn === next.drawIn ? current : next));
     };
 
     let frame = requestAnimationFrame(measure);

@@ -1067,7 +1067,15 @@ const marginAround = (base: number): number[] => {
   return [base - 0.02, base - 0.01, base, base + 0.01, base + 0.02];
 };
 
-const buildSensitivity = (inputs: EngineInputs, baseCore: CoreOutput): SensitivityOutputs => {
+/** Which sensitivity grids to build. Each grid is many full runs; a caller that shows one need not pay for three. */
+export interface SensitivityChoice {
+  entryByExit?: boolean;
+  growthByMargin?: boolean;
+}
+
+const buildSensitivity = (inputs: EngineInputs, baseCore: CoreOutput, choice: SensitivityChoice = {}): SensitivityOutputs => {
+  const wantEntryByExit = choice.entryByExit ?? true;
+  const wantGrowthByMargin = choice.growthByMargin ?? true;
   const baseExitMultiple = inputs.exit.exitMultiple;
   const baseEntryMultiple = baseCore.entryValuation.entryMultiple;
 
@@ -1104,7 +1112,7 @@ const buildSensitivity = (inputs: EngineInputs, baseCore: CoreOutput): Sensitivi
   }
 
   const matrix2: EntryExitMultipleSensitivityCell[] = [];
-  for (const em of entryMultiples) {
+  for (const em of wantEntryByExit ? entryMultiples : []) {
     for (const xm of exitMultiples) {
       const entryEbitda = baseCore.entryValuation.entryEbitda;
       const modifiedTransaction: TransactionStructure = {
@@ -1148,7 +1156,7 @@ const buildSensitivity = (inputs: EngineInputs, baseCore: CoreOutput): Sensitivi
   }
 
   const matrix3: GrowthMarginSensitivityCell[] = [];
-  for (const growth of growthAround(growthBase)) {
+  for (const growth of wantGrowthByMargin ? growthAround(growthBase) : []) {
     for (const margin of marginAround(exitMarginBase)) {
       const years = inputs.operating.projectionYears;
       const growthArray = new Array<number>(years).fill(growth);
@@ -1203,9 +1211,11 @@ export const calculateLBO = (
   transaction: TransactionStructure,
   operating: OperatingAssumptions,
   exit: ExitAssumptions,
+  /** Grids to leave out; every grid is built when omitted, as before. */
+  sensitivityChoice?: SensitivityChoice,
 ): LBOOutput => {
   const core = runCore({ historicals, transaction, operating, exit });
-  const sensitivity = buildSensitivity({ historicals, transaction, operating, exit }, core);
+  const sensitivity = buildSensitivity({ historicals, transaction, operating, exit }, core, sensitivityChoice);
 
   return {
     ...core,

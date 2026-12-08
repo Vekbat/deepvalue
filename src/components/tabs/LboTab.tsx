@@ -160,7 +160,7 @@ export function LboTab() {
         ]}
       />
 
-      <div className="grid grid-cols-2 gap-x-8 max-[1320px]:grid-cols-1">
+      <div className="grid grid-cols-2 gap-x-8 max-[82.5rem]:grid-cols-1">
         <Exhibit id="lbo-deal"
           title={dealTitle}
           actions={

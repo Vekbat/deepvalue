@@ -309,7 +309,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
         <Sheet id="overview-methods" caption="Valuation by method and case" columns={caseColumns} rows={methods} previousRows={previousMethods} />
       </Exhibit>
 
-      <div className="grid grid-cols-2 gap-x-8 max-[1320px]:grid-cols-1">
+      <div className="grid grid-cols-2 gap-x-8 max-[82.5rem]:grid-cols-1">
         <Exhibit
           title={figuresTitle}
           notes={figures.notes}

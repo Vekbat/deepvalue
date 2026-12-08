@@ -30,14 +30,14 @@ export function CompanySearch({ autoFocus = false }: { autoFocus?: boolean }) {
   const results = current?.results ?? [];
   const failed = current?.failed ?? false;
 
-  // "/" jumps to search from anywhere, as long as nothing else is being typed into.
+  // ⌘K (Ctrl K elsewhere) jumps to search from anywhere. A shortcut with a modifier never fires by accident,
+  // for a speech-input user dictating text or anyone typing into the page.
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent): void => {
-      const target = event.target as HTMLElement | null;
-      const typing = target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.isContentEditable;
-      if (event.key === "/" && !typing && !event.metaKey && !event.ctrlKey) {
+      if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) {
         event.preventDefault();
         inputRef.current?.focus();
+        inputRef.current?.select();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -88,8 +88,8 @@ export function CompanySearch({ autoFocus = false }: { autoFocus?: boolean }) {
       if (choice) go(choice.ticker);
       else if (/^[A-Za-z][A-Za-z0-9.-]{0,9}$/.test(query.trim())) go(query.trim().toUpperCase());
     } else if (event.key === "Escape") {
+      // The list closes; the focus stays in the field, where the reader left it.
       setOpen(false);
-      inputRef.current?.blur();
     }
   };
 
@@ -124,8 +124,8 @@ export function CompanySearch({ autoFocus = false }: { autoFocus?: boolean }) {
         onKeyDown={onKeyDown}
         className="h-9 w-full rounded-control border border-shell-rule bg-shell-raised pr-8 pl-8 text-shell-ink placeholder:text-shell-ink-2 focus:border-shell-ink"
       />
-      <kbd aria-hidden className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded-control border border-shell-rule px-1 text-note leading-4 text-shell-ink-2">
-        /
+      <kbd aria-hidden className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded-control border border-shell-rule px-1 text-note leading-4 text-shell-ink-2 [@media(pointer:coarse)]:hidden">
+        ⌘K
       </kbd>
 
       {showList && (
@@ -133,6 +133,8 @@ export function CompanySearch({ autoFocus = false }: { autoFocus?: boolean }) {
           id={listId}
           role="listbox"
           aria-label="Companies"
+          // The list is reached with the arrow keys from the field, never by Tab, so Tab moves on to the next control.
+          tabIndex={-1}
           className="absolute top-full right-0 left-0 z-40 mt-1 max-h-80 overflow-y-auto rounded-control border border-rule-strong bg-paper py-1 text-ink shadow-[0_8px_24px_-8px_oklch(0.2_0.05_14/0.35)]"
         >
           {suggesting && results.length > 0 && (
@@ -226,7 +228,9 @@ export function Rail({ views, current, onSelect, dataLines }: RailProps) {
     if (!list) return;
     const measure = (): void => {
       const scrollable = list.scrollWidth > list.clientWidth + 1;
-      setMore({ before: scrollable && list.scrollLeft > 1, after: scrollable && list.scrollLeft + list.clientWidth < list.scrollWidth - 1 });
+      const before = scrollable && list.scrollLeft > 1;
+      const after = scrollable && list.scrollLeft + list.clientWidth < list.scrollWidth - 1;
+      setMore((current) => (current.before === before && current.after === after ? current : { before, after }));
     };
     const active = list.querySelector<HTMLElement>('[aria-current="page"]');
     if (active && list.scrollWidth > list.clientWidth + 1) {
@@ -245,15 +249,15 @@ export function Rail({ views, current, onSelect, dataLines }: RailProps) {
   }, [current]);
 
   return (
-    <nav aria-label="Workspace" className="on-shell flex h-full flex-col bg-shell text-shell-ink max-[760px]:h-auto">
+    <nav aria-label="Workspace" className="on-shell flex h-full flex-col bg-shell text-shell-ink max-[47.5rem]:h-auto">
       {/* On a phone the name gives way to the search field; the start page carries it. */}
-      <div className="flex h-16 shrink-0 items-center px-4 max-[760px]:hidden">
+      <div className="flex h-16 shrink-0 items-center px-4 max-[47.5rem]:hidden">
         <Link href="/" className="text-lead font-semibold tracking-tight">
           Valuation Toolkit
         </Link>
       </div>
 
-      <div className="px-3 pb-4 max-[760px]:pt-3 max-[760px]:pb-2">
+      <div className="px-3 pb-4 max-[47.5rem]:pt-3 max-[47.5rem]:pb-2">
         <CompanySearch />
       </div>
 
@@ -261,12 +265,12 @@ export function Rail({ views, current, onSelect, dataLines }: RailProps) {
         ref={strip}
         data-more-before={more.before || undefined}
         data-more-after={more.after || undefined}
-        className="view-strip flex-1 overflow-y-auto px-3 max-[760px]:flex max-[760px]:gap-1 max-[760px]:overflow-x-auto max-[760px]:pb-2"
+        className="view-strip flex-1 overflow-y-auto px-3 max-[47.5rem]:flex max-[47.5rem]:gap-1 max-[47.5rem]:overflow-x-auto max-[47.5rem]:pb-2"
       >
         {views.map((view) => {
           const active = view.id === current;
           return (
-            <li key={view.id} className="max-[760px]:shrink-0">
+            <li key={view.id} className="max-[47.5rem]:shrink-0">
               <button
                 type="button"
                 aria-current={active ? "page" : undefined}
@@ -282,7 +286,7 @@ export function Rail({ views, current, onSelect, dataLines }: RailProps) {
         })}
       </ul>
 
-      <div className="shrink-0 border-t border-shell-rule px-3 py-3 max-[760px]:hidden">
+      <div className="shrink-0 border-t border-shell-rule px-3 py-3 max-[47.5rem]:hidden">
         <ShellFoot dataLines={dataLines} />
       </div>
     </nav>

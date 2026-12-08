@@ -35,14 +35,14 @@ const FAILURE_NEXT_STEP: Record<LoadFailure["kind"], string> = {
 
 function CompanyUnavailable({ failure }: { failure: LoadFailure }) {
   return (
-    <div className="grid min-h-dvh grid-cols-[14.5rem_minmax(0,1fr)] max-[760px]:grid-cols-1">
-      <div className="on-shell bg-shell px-3 py-4 text-shell-ink max-[760px]:py-3">
+    <div className="grid min-h-dvh grid-cols-[14.5rem_minmax(0,1fr)] max-[47.5rem]:grid-cols-1">
+      <div className="on-shell bg-shell px-3 py-4 text-shell-ink max-[47.5rem]:py-3">
         <Link href="/" className="mb-4 block px-1 text-lead font-semibold tracking-tight">
           Valuation Toolkit
         </Link>
         <CompanySearch autoFocus />
       </div>
-      <main className="px-8 py-12 max-[760px]:px-4 max-[760px]:py-8">
+      <main className="px-8 py-12 max-[47.5rem]:px-4 max-[47.5rem]:py-8">
         <h1 className="text-title font-semibold text-balance">{FAILURE_HEADING[failure.kind]}</h1>
         <p className="mt-2 max-w-[60ch] text-lead text-ink-2">{failure.message}</p>
         <p className="mt-1 max-w-[60ch] text-ink-2">{FAILURE_NEXT_STEP[failure.kind]}</p>

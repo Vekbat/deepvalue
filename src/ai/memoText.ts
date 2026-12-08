@@ -1,0 +1,95 @@
+// =============================================================================
+// READING A MEMO'S FIGURES
+// Finds every figure in a memo's prose and the fact it came from. Used by the
+// server's check and by the Memo view to trace and strike figures, so it is
+// kept apart from the schema and the instructions to the model (memo.ts): no
+// zod and no prompt reach the browser. Pure.
+// =============================================================================
+
+import type { Memo, MemoRequest } from "./memo";
+
+/** Numbers as they appear in text: digits with separators and decimals, without their sign or unit. */
+const NUMBER = /\d[\d,]*(?:\.\d+)?/g;
+
+/**
+ * A date (2026-12-07), or a figure as written in prose: a dollar sign before
+ * it, a % or x after it, when it has them. Dates are matched first so that
+ * their parts are never read as figures.
+ */
+const FIGURE = /(\d{4}-\d{2}-\d{2})|(\$)?(\d[\d,]*(?:\.\d+)?)(%|x(?![a-z]))?/gi;
+
+/** A year standing alone in a sentence ("in 2026", "FY2025"): words, not a figure. */
+const isYear = (digits: string, unit: boolean): boolean => !unit && /^(19|20)\d\d$/.test(digits);
+
+const numbersOf = (text: string): string[] => (text.match(NUMBER) ?? []).map((token) => token.replace(/,/g, "").replace(/\.$/, ""));
+
+/** The same number however it is written: "1,180" and "1180.0" are one figure. */
+const canonical = (token: string): string => String(Number(token.replace(/,/g, "")));
+
+export interface MemoCheck {
+  /** How many figures the memo states. */
+  figures: number;
+  /** Figures in the memo that are not in the facts, as written, with their sign and unit: "$726", "14.2x". */
+  unsupported: string[];
+}
+
+/** A run of the memo's prose: words, or a figure and the fact it was found in (null when it is in none). */
+export type MemoSegment = { kind: "text"; text: string } | { kind: "figure"; text: string; fact: number | null };
+
+/** All of the memo's prose, in reading order. */
+export function memoText(memo: Memo): string {
+  return [memo.headline, memo.summary, ...memo.sections.flatMap((section) => [section.heading, ...section.paragraphs]), ...memo.caveats].join("\n");
+}
+
+/**
+ * Splits prose into words and figures, and finds each figure among the facts:
+ * first in a fact's value, then in its label ("a 20% yearly return"). Small
+ * whole numbers used for counting ("three cases", "5 years") are words unless
+ * a fact states them, as are numbers from the company's name and the date,
+ * which the model is given outside the facts.
+ */
+export function memoSegments(text: string, request: Pick<MemoRequest, "company" | "asOf" | "facts">): MemoSegment[] {
+  const inValue = request.facts.map((fact) => new Set(numbersOf(fact.value).map(canonical)));
+  const inLabel = request.facts.map((fact) => new Set(numbersOf(fact.label).map(canonical)));
+  const outside = new Set([...numbersOf(request.asOf.replace(/-/g, " ")), ...numbersOf(request.company)].map(canonical));
+
+  const segments: MemoSegment[] = [];
+  const words = (piece: string): void => {
+    if (!piece) return;
+    const last = segments.at(-1);
+    if (last?.kind === "text") last.text += piece;
+    else segments.push({ kind: "text", text: piece });
+  };
+  let at = 0;
+  for (const match of text.matchAll(FIGURE)) {
+    const [written, date, dollar, digits, suffix] = match;
+    const start = match.index;
+    words(text.slice(at, start));
+    at = start + written.length;
+    const unit = Boolean(dollar || suffix);
+    if (date || isYear(digits!, unit)) {
+      words(written);
+      continue;
+    }
+    const value = canonical(digits!);
+    let fact = inValue.findIndex((numbers) => numbers.has(value));
+    // A label holds a figure only as part of what it names ("a 20% yearly return"), so only a figure with its unit is looked for there.
+    if (fact < 0 && unit) fact = inLabel.findIndex((numbers) => numbers.has(value));
+    const isCount = /^\d+$/.test(digits!) && Number(digits) <= 12 && !unit;
+    if (fact >= 0) segments.push({ kind: "figure", text: written, fact });
+    else if (outside.has(value) || isCount) words(written);
+    else segments.push({ kind: "figure", text: written, fact: null });
+  }
+  words(text.slice(at));
+  return segments;
+}
+
+/** Looks up every figure in the memo among the facts. */
+export function checkMemo(memo: Memo, request: MemoRequest): MemoCheck {
+  const figures = memoSegments(memoText(memo), request).filter((segment) => segment.kind === "figure");
+  const unsupported: string[] = [];
+  for (const figure of figures) {
+    if (figure.fact === null && !unsupported.includes(figure.text)) unsupported.push(figure.text);
+  }
+  return { figures: figures.length, unsupported };
+}

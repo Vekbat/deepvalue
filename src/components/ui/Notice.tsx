@@ -31,7 +31,7 @@ export function TextButton({ onClick, submit, disabled, children }: { onClick?: 
       onClick={onClick}
       disabled={disabled}
       aria-disabled={disabled || undefined}
-      className="h-7 rounded-control border border-rule-strong bg-paper px-2.5 font-semibold text-ink hover:bg-panel-strong active:bg-rule disabled:cursor-default disabled:border-rule disabled:text-ink-3 disabled:hover:bg-paper"
+      className="h-7 rounded-control border border-field-border bg-paper px-2.5 font-semibold text-ink hover:bg-panel-strong active:bg-rule disabled:cursor-default disabled:border-rule disabled:text-ink-3 disabled:hover:bg-paper"
     >
       {children}
     </button>

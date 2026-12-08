@@ -702,7 +702,9 @@ export function evaluate(
     lboOperating: forEachCase((c) => lboInputs[c].operating),
     lbo: forEachCase((c): LboResult => {
       try {
-        return { ok: true, output: calculateLBO(financials, transaction, lboInputs[c].operating, lboInputs[c].exit) };
+        // The app shows the exit grid from the engine and builds its own entry grid (entryExitGrid), so the engine's
+        // entry and growth grids are not built: fifty full runs a case saved on every edit.
+        return { ok: true, output: calculateLBO(financials, transaction, lboInputs[c].operating, lboInputs[c].exit, { entryByExit: false, growthByMargin: false }) };
       } catch (error) {
         return { ok: false, error: error instanceof Error ? error.message : "The buyout model could not be computed." };
       }

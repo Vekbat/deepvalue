@@ -75,10 +75,10 @@ function PriceEntry() {
 
   return (
     <label className="flex items-baseline gap-2 whitespace-nowrap">
-      <span className="text-note text-shell-ink-2 max-[760px]:hidden">
+      <span className="text-note text-shell-ink-2 max-[47.5rem]:hidden">
         {typed === null ? "Enter a share price" : "Share price, entered"}
       </span>
-      <span className="hidden text-note text-shell-ink-2 max-[760px]:inline">{typed === null ? "Enter a price" : "Price entered"}</span>
+      <span className="hidden text-note text-shell-ink-2 max-[47.5rem]:inline">{typed === null ? "Enter a price" : "Price entered"}</span>
       <span className="figures flex items-baseline text-lead leading-tight font-semibold">
         $
         <input
@@ -106,7 +106,7 @@ function PriceEntry() {
               event.currentTarget.blur();
             }
           }}
-          className={`figures w-[5.25rem] max-[760px]:w-16 border-b border-dotted bg-transparent px-0.5 text-right font-semibold caret-(--shell-ink) outline-none placeholder:font-normal placeholder:text-shell-ink-2 focus-visible:border-solid ${
+          className={`figures w-[5.25rem] max-[47.5rem]:w-16 border-b border-dotted bg-transparent px-0.5 text-right font-semibold caret-(--shell-ink) placeholder:font-normal placeholder:text-shell-ink-2 focus-visible:border-solid ${
             invalid ? "border-shell-ink" : "border-shell-ink-2 focus-visible:border-shell-ink"
           }`}
         />
@@ -145,30 +145,31 @@ export function CompanyBar() {
 
   return (
     // On a phone the bar folds to two rows: the name with undo, then the ticker and price with the case.
-    <header className="on-shell flex min-h-16 shrink-0 flex-wrap items-center gap-x-6 gap-y-1.5 bg-shell px-6 py-2 text-shell-ink max-[760px]:grid max-[760px]:min-h-0 max-[760px]:grid-cols-[minmax(0,1fr)_auto] max-[760px]:gap-x-3 max-[760px]:gap-y-1 max-[760px]:px-4 max-[760px]:pt-1 max-[760px]:pb-2.5">
+    <header className="on-shell flex min-h-16 shrink-0 flex-wrap items-center gap-x-6 gap-y-1.5 bg-shell px-6 py-2 text-shell-ink max-[47.5rem]:grid max-[47.5rem]:min-h-0 max-[47.5rem]:grid-cols-[minmax(0,1fr)_auto] max-[47.5rem]:gap-x-3 max-[47.5rem]:gap-y-1 max-[47.5rem]:px-4 max-[47.5rem]:pt-1 max-[47.5rem]:pb-2.5">
       {/* The name gives way before the controls wrap: it truncates down to twelve rems first. */}
-      <div className="min-w-0 flex-[1_1_12rem] max-[760px]:contents">
-        <h1 className="truncate text-head leading-tight font-semibold max-[760px]:col-start-1 max-[760px]:row-start-1 max-[760px]:text-lead">
+      <div className="min-w-0 flex-[1_1_12rem] max-[47.5rem]:contents">
+        <h1 className="truncate text-head leading-tight font-semibold max-[47.5rem]:col-start-1 max-[47.5rem]:row-start-1 max-[47.5rem]:text-lead">
           {identity.name}
         </h1>
-        <p className="truncate text-note text-shell-ink-2 max-[760px]:hidden">
+        <p className="truncate text-note text-shell-ink-2 max-[47.5rem]:hidden">
           {identity.ticker}
           {identity.exchange ? ` · ${identity.exchange}` : ""}
           {identity.sicDescription ? ` · ${industryName(identity.sicDescription)}` : ""}
         </p>
       </div>
 
-      <div className="ml-auto flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 max-[760px]:contents">
-        <div className="flex min-w-0 items-center gap-x-4 max-[760px]:col-start-1 max-[760px]:row-start-2 max-[760px]:gap-x-2.5">
-          <span className="hidden text-note text-shell-ink-2 max-[760px]:inline">{identity.ticker}</span>
+      {/* The controls wrap inside the bar rather than run off its edge, whatever the width between phone and desktop. */}
+      <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-5 gap-y-2 max-[47.5rem]:contents">
+        <div className="flex min-w-0 items-center gap-x-4 max-[47.5rem]:col-start-1 max-[47.5rem]:row-start-2 max-[47.5rem]:gap-x-2.5">
+          <span className="hidden text-note text-shell-ink-2 max-[47.5rem]:inline">{identity.ticker}</span>
           {hasMarketQuote && quote ? (
             <>
-              <div className="text-right max-[760px]:flex max-[760px]:items-baseline max-[760px]:gap-2">
+              <div className="text-right max-[47.5rem]:flex max-[47.5rem]:items-baseline max-[47.5rem]:gap-2">
                 <p className="figures text-lead leading-tight font-semibold">{perShare(quote.price)}</p>
                 <p className="text-note text-shell-ink-2">{dateFormat.format(new Date(`${quote.asOf}T00:00:00Z`))}</p>
               </div>
               {quote.yearLow !== null && quote.yearHigh !== null && (
-                <div className="max-[760px]:hidden">
+                <div className="max-[47.5rem]:hidden">
                   <RangeBar low={quote.yearLow} high={quote.yearHigh} price={quote.price} />
                 </div>
               )}
@@ -181,7 +182,7 @@ export function CompanyBar() {
         <div
           role="radiogroup"
           aria-label="Case"
-          className="flex rounded-control border border-shell-rule p-0.5 max-[760px]:col-start-2 max-[760px]:row-start-2"
+          className="flex rounded-control border border-shell-rule p-0.5 max-[47.5rem]:col-start-2 max-[47.5rem]:row-start-2"
         >
           {VALUATION_CASES.map((valuationCase, index) => {
             const checked = valuationCase === activeCase;
@@ -194,7 +195,7 @@ export function CompanyBar() {
                 tabIndex={checked ? 0 : -1}
                 onClick={() => store.getState().setCase(valuationCase)}
                 onKeyDown={radioKeys(index, VALUATION_CASES.length, (next) => store.getState().setCase(VALUATION_CASES[next]!))}
-                className={`h-7 rounded-[1px] px-2.5 max-[760px]:px-2 ${
+                className={`h-7 rounded-[1px] px-2.5 max-[47.5rem]:px-2 ${
                   checked ? "bg-shell-ink font-semibold text-shell" : "text-shell-ink-2 hover:text-shell-ink"
                 }`}
               >
@@ -204,7 +205,7 @@ export function CompanyBar() {
           })}
         </div>
 
-        <div className="flex items-center max-[760px]:col-start-2 max-[760px]:row-start-1 max-[760px]:justify-self-end">
+        <div className="flex items-center max-[47.5rem]:col-start-2 max-[47.5rem]:row-start-1 max-[47.5rem]:justify-self-end">
           <IconButton label="Undo (⌘Z)" onClick={() => store.getState().undo()} disabled={!canUndo}>
             <Undo2 aria-hidden size={16} strokeWidth={1.75} />
           </IconButton>

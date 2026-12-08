@@ -92,6 +92,23 @@ export interface PeerError {
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
+/** True when two sets of inputs value the company the same way: every part but the case in view is the same object. */
+function sameModel(a: WorkspaceInputs, b: WorkspaceInputs): boolean {
+  return (Object.keys(a) as (keyof WorkspaceInputs)[]).every((key) => key === "activeCase" || a[key] === b[key]);
+}
+
+/** The last few evaluations for each company, newest first. Results depend on the inputs and the price, not on the case in view. */
+const evaluated = new WeakMap<HistoricalFinancials, { inputs: WorkspaceInputs; price: number | null; results: WorkspaceResults }[]>();
+function resultsFor(financials: HistoricalFinancials, quote: MarketQuote | null, inputs: WorkspaceInputs): WorkspaceResults {
+  const entries = evaluated.get(financials) ?? [];
+  const price = quote?.price ?? null;
+  const hit = entries.find((entry) => entry.price === price && sameModel(entry.inputs, inputs));
+  if (hit) return hit.results;
+  const results = evaluate(financials, quote, inputs);
+  evaluated.set(financials, [{ inputs, price, results }, ...entries].slice(0, 4));
+  return results;
+}
+
 export function WorkspaceProvider({ data, persist = false, children }: { data: WorkspaceData; persist?: boolean; children: ReactNode }) {
   // Created once for this company; the provider is re-keyed when the company changes.
   const [store] = useState(() => createWorkspaceStore(data.defaults));
@@ -150,9 +167,10 @@ export function WorkspaceProvider({ data, persist = false, children }: { data: W
     () => quoteInUse(data.quote, { sharePrice: typedPrice } as WorkspaceInputs, ticker),
     [data.quote, typedPrice, ticker],
   );
-  const results = useMemo(() => evaluate(financials, quote, inputs), [financials, quote, inputs]);
+  // The previous inputs were evaluated one edit ago, and switching case changes no result: both come from the cache.
+  const results = useMemo(() => resultsFor(financials, quote, inputs), [financials, quote, inputs]);
   const previousResults = useMemo(
-    () => (previous ? evaluate(financials, quoteInUse(data.quote, previous, ticker), previous) : null),
+    () => (previous ? resultsFor(financials, quoteInUse(data.quote, previous, ticker), previous) : null),
     [financials, data.quote, previous, ticker],
   );
 
