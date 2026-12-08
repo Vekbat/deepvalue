@@ -73,7 +73,7 @@ async function main(): Promise<void> {
         compared += 1;
         const gap = Math.abs(ours.value - theirs) / Math.max(Math.abs(ours.value), Math.abs(theirs), 1);
         if (gap > TOLERANCE) {
-          const how = ours.source.kind === "reported" ? ours.source.tag : `derived: ${ours.source.formula}`;
+          const how = ours.source.kind === "reported" ? ours.source.tag : ours.source.kind === "derived" ? `derived: ${ours.source.formula}` : ours.source.location;
           differences.push(
             `${ticker} FY${statement.fiscalYear} ${label}: SEC ${billions(ours.value)} vs FMP ${billions(theirs)} (${(gap * 100).toFixed(1)}%) [${how}]`,
           );

@@ -313,7 +313,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
         <Exhibit
           title={figuresTitle}
           notes={figures.notes}
-          source={`Source: company filings on SEC EDGAR${sources.demoFinancials ? ", saved" : ""}. Select a figure to see its filing.${quote ? ` ${priceAttribution(quote)}` : ""}`}
+          source={`Source: ${company.report ? `${company.report.fileName}, read by Claude and checked against the report's text. Select a figure to see where it is in the report.` : `company filings on SEC EDGAR${sources.demoFinancials ? ", saved" : ""}. Select a figure to see its filing.`}${quote ? ` ${priceAttribution(quote)}` : ""}`}
         >
           <Sheet compact id="overview-figures" caption="Headline figures" unit="$ in millions" columns={[{ key: "period", label: period }]} rows={figures.tables[0]!} />
         </Exhibit>

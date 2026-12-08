@@ -516,6 +516,7 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[]): Sh
 
 const ROLE_BY_SOURCE: Record<SheetCell["source"]["kind"], CellRole> = {
   reported: "reported",
+  document: "reported",
   derived: "derived",
   market: "reported",
   estimated: "estimated",
@@ -784,9 +785,9 @@ function buildCover(input: WorkbookInput): SheetModel {
   row += 1;
   const key: [CellRole, string][] = [
     ["input", "An assumption you can change"],
-    ["reported", "Read from an SEC filing"],
-    ["derived", "Derived from the filings"],
-    ["estimated", "Estimated: not stated in the filings; see the note beside it"],
+    ["reported", company.report ? "Read from the uploaded report" : "Read from an SEC filing"],
+    ["derived", company.report ? "Derived from figures in the report" : "Derived from the filings"],
+    ["estimated", company.report ? "Estimated: not stated in the report; see the note beside it" : "Estimated: not stated in the filings; see the note beside it"],
     ["model", "Computed, by a formula here or by the app"],
   ];
   for (const [role, meaning] of key) {
@@ -805,7 +806,7 @@ function buildCover(input: WorkbookInput): SheetModel {
     [SHEET.lbo, `The leveraged buyout as the app computed it for the ${CASE_NAME[inputs.activeCase].toLowerCase()} case. Values.`],
     [SHEET.comps, "Trading comparables: the peers, their multiples and what they imply. Values."],
     [SHEET.precedents, "Precedent transactions: the deals entered and what they imply. Values."],
-    [SHEET.financials, "Five fiscal years and the last twelve months, from SEC filings. Values."],
+    [SHEET.financials, company.report ? "The fiscal years in the uploaded report. Values." : "Five fiscal years and the last twelve months, from SEC filings. Values."],
     [SHEET.notes, "Sources, and what to know about this company's data."],
   ];
   for (const [name, purpose] of sheets) {
@@ -827,7 +828,12 @@ function buildNotes(input: WorkbookInput): SheetModel {
   row += 1;
   const retrieved = company.source.retrievedAt.slice(0, 10);
   const lines: [string, string][] = [
-    ["Financial statements", `Company filings on SEC EDGAR, ${input.savedData ? "saved" : "retrieved"} ${retrieved}. CIK ${company.identity.cik}.`],
+    [
+      "Financial statements",
+      company.report
+        ? `Read by Claude (${company.report.model}) from the uploaded report ${company.report.fileName}, ${retrieved}. Each figure was checked against the report's text; the Financials sheet's sources give the page.`
+        : `Company filings on SEC EDGAR, ${input.savedData ? "saved" : "retrieved"} ${retrieved}. CIK ${company.identity.cik}.`,
+    ],
     ["Share price", quote ? (quote.manual ? "Entered by hand." : `${quote.source}, ${quote.asOf}.`) : "None available."],
   ];
   for (const [what, where] of lines) {

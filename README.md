@@ -15,6 +15,7 @@ It runs with no account and no API key, on saved data for 25 companies and the p
 ## What it does
 
 - **Financials.** Five fiscal years, eight quarters and the last twelve months, built from SEC EDGAR's XBRL data. Each figure is marked by where it came from: read from a filing, derived from filed figures, or estimated where a company does not report a line. Select any figure to see its filing, period and tag.
+- **Any listed company, from its annual report.** Upload a company's annual report or 10-K, from any exchange, as a PDF, web page, Excel workbook or CSV file. Claude reads the three statements out of it; the app checks every figure against the report's own text and opens the full workspace on the figures it found, each traced to its page and passage.
 - **Shared assumptions.** One set of operating assumptions drives every model. A model can take its own value for a line, and the page says where it has.
 - **Discounted cash flow.** Projections, WACC build-up, terminal value by perpetuity growth, exit multiple or a blend, sensitivity tables, and a reverse DCF against the share price. Under the mid-year convention the perpetuity value is discounted N − 0.5 years and the exit-multiple value, a price at the end of year N, a full N years.
 - **Leveraged buyout.** Sources and uses, a debt package set in turns of EBITDA, cash sweep, returns by case, and the price a sponsor could pay for a target return.
@@ -53,9 +54,10 @@ Companies tag their filings differently, so the mapping is tested on real data: 
 
 ## AI features
 
-Both run on the server, so the key never reaches the browser, and both are built so that the model's output is checked by code before it is shown.
+All three run on the server, so the key never reaches the browser, and each is built so that the model's output is checked by code before it is used.
 
 - **Reading a deal from its announcement.** Paste a press release; Claude returns the terms, each figure with the passage it was read from. The app then confirms the passage is in the text and contains the number. A figure that fails is shown struck through and is not added to the table.
+- **Reading a company's statements from its annual report.** Upload the report; the app turns it into text page by page, sends Claude the pages that hold the statements (the whole report when it fits), and gets back each line for each year with the row it was read from, copied as printed. Code then finds that row in the report, confirms the figure is in it, applies the report's scale and sign, and runs the same checks as for SEC data: the balance sheet balances, the cash flow sums. A figure that fails is struck through on the review screen with its reason and left out of the workspace. The workspace is kept in the browser; the server keeps nothing but a short-lived cache so the same file is not paid for twice.
 - **Valuation memo.** Claude writes a short note from a list of figures the app computed, and is given nothing else. Every figure in the note is then looked up in that list; one that is not there is flagged to the reader.
 
 The deal reader is evaluated on six real acquisition announcements filed with the SEC (Microsoft and Activision, Broadcom and VMware, Cisco and Splunk, Pfizer and Seagen, ExxonMobil and Pioneer, Chevron and Hess). On `claude-sonnet-5-5` it read 58 of 58 fields correctly and invented none, in 3 to 5 seconds a reading: see [`evals/RESULTS.md`](evals/RESULTS.md) and [`evals/`](evals/README.md). With no key, the app shows saved output of both features, real and unedited, for five of the saved companies.
@@ -77,7 +79,7 @@ Copy `.env.example` to `.env.local`. Every value is optional.
 |---|---|
 | `SEC_CONTACT_EMAIL` | Live statements for any US-listed company. The SEC asks automated clients to identify themselves with a contact address. |
 | `FMP_API_KEY` | Share prices and 52-week ranges from Financial Modeling Prep |
-| `ANTHROPIC_API_KEY` | The two Claude features |
+| `ANTHROPIC_API_KEY` | The three Claude features |
 | `ANTHROPIC_MODEL` | A Claude model other than the default |
 | `DATA_MODE=demo` | Saved data only, whatever else is set |
 
@@ -88,10 +90,11 @@ Next.js (App Router), React, TypeScript, Tailwind. No database: a company's page
 ```
 src/engines/     Pure calculation: DCF, LBO, comparables, precedents, football field.
                  No React, no network, no clock; a test enforces it.
-src/data/        SEC EDGAR client, the mapping from XBRL tags to statements, saved company data.
+src/data/        SEC EDGAR client, the mapping from XBRL tags to statements, saved company data,
+                 and reading uploaded reports (PDF, HTML, Excel, CSV) into text.
 src/workspace/   The inputs for one company, undo and redo, and the tables each screen shows.
 src/export/      The Excel workbook, described as data, with an evaluator for its formulas.
-src/ai/          The two Claude features and the checks on their output.
+src/ai/          The three Claude features and the checks on their output.
 src/components/  The screens.
 evals/           The evaluation set for deal extraction.
 ```
@@ -100,7 +103,7 @@ evals/           The evaluation set for deal extraction.
 
 The app was built with Claude Code, from a written plan, by merging two earlier single-purpose apps (a DCF and an LBO) into one. The plan set the order: capture each engine's output as golden files before touching it, merge the engines onto one statement model, build the SEC data layer, then the screens. Design ran through the Impeccable skill: a recorded direction, then independent review agents (a finish reviewer, a motion reviewer, an accessibility audit) that each returned a disposition of `fix` or `ship`, with every round fixed before moving on. Judgment calls the model made on its own, such as the terminal-value timing above, are recorded with their reasons so they can be overruled.
 
-The two Claude features inside the app were treated as untrusted output from the start: each has code that checks it against the source, and an evaluation set that measures it.
+The Claude features inside the app were treated as untrusted output from the start: each has code that checks it against its source, and the deal reader and memo have evaluation runs on real filings.
 
 ### Tests
 
@@ -129,6 +132,7 @@ The interface follows a recorded design system, [`DESIGN.md`](DESIGN.md): a bank
 - With no market data key, prices are the saved closes of Dec 7, 2026; a company outside the saved set needs its price typed.
 - The LBO sheet of the Excel export is values, not formulas: its debt schedule solves interest and repayment together.
 - Figures from the SEC are not yet checked against a second source; the free price plan does not serve statements.
+- A company read from an uploaded report keeps the report's currency, but the app's labels still read $ (a warning says so). Which year's column a figure belongs to is Claude's reading, checked only by the statements' own sums. Scanned reports with no text layer, and figures written in the European form (1.234,5), cannot be read. There is no market price for such a company: type one in. A copy of the app hosted on Vercel accepts uploads of at most 4.5 MB.
 
 ## Licence
 

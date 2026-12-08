@@ -1,0 +1,4 @@
+{
+  "about": "A real reading of a public annual report by Claude, with the app's check of each figure, saved so that a copy of the app with no API key can show what the report reader produces. Written by scripts/read-report.ts (npm run report:read -- <file> --save <url>); null until that has been run with a key.",
+  "reading": null
+}

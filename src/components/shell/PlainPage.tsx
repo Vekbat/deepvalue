@@ -1,13 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { CompanySearch, LegalLinks, ThemeToggle } from "@/components/shell/Rail";
+import { CompanySearch, LegalLinks, ThemeToggle, UploadLink } from "@/components/shell/Rail";
 import { Wordmark } from "@/components/shell/Wordmark";
 
 /**
  * A page outside the workspace (not found, privacy, terms): the rail as it is everywhere else,
  * with the name, the search, and at its foot the theme, the disclaimer and the legal links.
  */
-export function PlainPage({ children, searchFirst = false }: { children: ReactNode; searchFirst?: boolean }) {
+export function PlainPage({ children, searchFirst = false, uploadCurrent = false }: { children: ReactNode; searchFirst?: boolean; uploadCurrent?: boolean }) {
   return (
     <div className="grid min-h-dvh grid-cols-[14.5rem_minmax(0,1fr)] max-[47.5rem]:grid-cols-1">
       <nav aria-label="DeepValue" className="on-shell flex flex-col bg-shell text-shell-ink">
@@ -18,6 +18,7 @@ export function PlainPage({ children, searchFirst = false }: { children: ReactNo
         </div>
         <div className="px-3 pb-4 max-[47.5rem]:pb-3">
           <CompanySearch autoFocus={searchFirst} />
+          <UploadLink current={uploadCurrent} />
         </div>
         <div className="mt-auto space-y-3 border-t border-shell-rule px-3 py-3 max-[47.5rem]:hidden">
           <ThemeToggle />

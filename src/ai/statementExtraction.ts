@@ -1,0 +1,409 @@
+// =============================================================================
+// READING FINANCIAL STATEMENTS OUT OF A REPORT: WHAT IS ASKED, AND THE CHECKS
+// The schema Claude fills when it reads an annual report, the instructions it
+// is given, which pages it is sent, and the check that every figure it returns
+// is backed by a passage that is really in the report and states the figure.
+// Pure: no network, so all of it can be tested without a key.
+// =============================================================================
+
+import { z } from "zod";
+import type { ReportPart, ReportText } from "@/data/documents/text";
+import { normalise, numbersIn } from "./dealExtraction";
+
+// ── The lines asked for ─────────────────────────────────────────────────────
+
+type Statement = "income" | "balance" | "cashFlow";
+
+interface LineSpec {
+  statement: Statement;
+  /** The line in the app's statements. Lines starting "_" are used to derive or check others. */
+  line: string;
+  /** What the line is, as Claude is told. */
+  guide: string;
+}
+
+/**
+ * The lines Claude is asked to find. Lines the app computes itself (EBITDA,
+ * net debt, free cash flow, total debt) are not asked for: they are derived
+ * from these, with the formula shown, exactly as for a company read from the SEC.
+ */
+export const LINES: LineSpec[] = [
+  { statement: "income", line: "revenue", guide: "Total revenue: turnover, net sales, total revenues." },
+  { statement: "income", line: "costOfRevenue", guide: "Cost of sales, cost of revenue, cost of goods sold." },
+  { statement: "income", line: "grossProfit", guide: "Gross profit, when printed." },
+  { statement: "income", line: "researchAndDevelopmentExpenses", guide: "Research and development expense." },
+  { statement: "income", line: "sellingGeneralAndAdministrativeExpenses", guide: "Selling, general and administrative expense as one line; or administrative expenses when that is the report's only overhead line." },
+  { statement: "income", line: "_generalAndAdministrative", guide: "General and administrative expense, when printed apart from selling expense." },
+  { statement: "income", line: "_sellingAndMarketing", guide: "Selling, marketing or distribution expense, when printed apart from administrative expense." },
+  { statement: "income", line: "operatingExpenses", guide: "Total operating expenses excluding cost of sales, only when the statement prints such a total." },
+  { statement: "income", line: "operatingIncome", guide: "Operating profit or income (EBIT), as printed. Not an adjusted or underlying measure." },
+  { statement: "income", line: "depreciationAndAmortization", guide: "Depreciation and amortisation, when the income statement prints it." },
+  { statement: "income", line: "interestExpense", guide: "Interest expense or finance costs." },
+  { statement: "income", line: "interestIncome", guide: "Interest income or finance income." },
+  { statement: "income", line: "incomeBeforeTax", guide: "Profit or income before tax." },
+  { statement: "income", line: "incomeTaxExpense", guide: "Income tax expense or taxation." },
+  { statement: "income", line: "netIncome", guide: "Net income or profit attributable to the owners or shareholders of the parent." },
+  { statement: "income", line: "_profitLoss", guide: "Profit for the year including noncontrolling interests, when printed apart from the parent's share." },
+  { statement: "income", line: "eps", guide: "Basic earnings per share." },
+  { statement: "income", line: "epsDiluted", guide: "Diluted earnings per share." },
+  { statement: "income", line: "weightedAverageSharesOut", guide: "Weighted average number of shares, basic." },
+  { statement: "income", line: "weightedAverageSharesOutDiluted", guide: "Weighted average number of shares, diluted." },
+
+  { statement: "balance", line: "cashAndCashEquivalents", guide: "Cash and cash equivalents." },
+  { statement: "balance", line: "shortTermInvestments", guide: "Short-term investments, marketable securities or deposits held as current assets." },
+  { statement: "balance", line: "accountsReceivable", guide: "Trade receivables, or trade and other receivables, current." },
+  { statement: "balance", line: "inventory", guide: "Inventories." },
+  { statement: "balance", line: "totalCurrentAssets", guide: "Total current assets." },
+  { statement: "balance", line: "propertyPlantEquipmentNet", guide: "Property, plant and equipment, net." },
+  { statement: "balance", line: "goodwill", guide: "Goodwill." },
+  { statement: "balance", line: "intangibleAssets", guide: "Intangible assets other than goodwill." },
+  { statement: "balance", line: "longTermInvestments", guide: "Long-term investments, including investments in associates and joint ventures." },
+  { statement: "balance", line: "totalNonCurrentAssets", guide: "Total non-current assets." },
+  { statement: "balance", line: "totalAssets", guide: "Total assets." },
+  { statement: "balance", line: "accountsPayable", guide: "Trade payables, or trade and other payables, current." },
+  { statement: "balance", line: "shortTermDebt", guide: "Borrowings, loans, notes and bonds due within a year, including the current portion of long-term debt. Not lease liabilities." },
+  { statement: "balance", line: "deferredRevenue", guide: "Deferred revenue or contract liabilities, current." },
+  { statement: "balance", line: "totalCurrentLiabilities", guide: "Total current liabilities." },
+  { statement: "balance", line: "longTermDebt", guide: "Borrowings, loans, notes and bonds due after more than a year. Not lease liabilities." },
+  { statement: "balance", line: "totalNonCurrentLiabilities", guide: "Total non-current liabilities." },
+  { statement: "balance", line: "totalLiabilities", guide: "Total liabilities." },
+  { statement: "balance", line: "_liabilitiesAndEquity", guide: "Total liabilities and equity, when printed." },
+  { statement: "balance", line: "preferredStock", guide: "Preferred or preference shares held in equity." },
+  { statement: "balance", line: "retainedEarnings", guide: "Retained earnings or accumulated deficit." },
+  { statement: "balance", line: "totalStockholdersEquity", guide: "Equity attributable to the owners or shareholders of the parent." },
+  { statement: "balance", line: "minorityInterest", guide: "Noncontrolling or minority interests." },
+  { statement: "balance", line: "_equityIncludingNci", guide: "Total equity including noncontrolling interests." },
+
+  { statement: "cashFlow", line: "netIncome", guide: "The profit figure the operating section starts from." },
+  { statement: "cashFlow", line: "depreciationAndAmortization", guide: "Depreciation and amortisation added back, as one line." },
+  { statement: "cashFlow", line: "_depreciation", guide: "Depreciation added back, when printed apart from amortisation." },
+  { statement: "cashFlow", line: "_amortizationOfIntangibles", guide: "Amortisation of intangible assets added back, when printed apart from depreciation." },
+  { statement: "cashFlow", line: "stockBasedCompensation", guide: "Share-based payment or stock-based compensation expense added back." },
+  { statement: "cashFlow", line: "changeInWorkingCapital", guide: "The change in working capital, only when printed as one total." },
+  { statement: "cashFlow", line: "operatingCashFlow", guide: "Net cash from operating activities." },
+  { statement: "cashFlow", line: "capitalExpenditure", guide: "Purchases of property, plant and equipment." },
+  { statement: "cashFlow", line: "acquisitionsNet", guide: "Acquisitions of businesses or subsidiaries, net of cash acquired." },
+  { statement: "cashFlow", line: "investingCashFlow", guide: "Net cash from investing activities." },
+  { statement: "cashFlow", line: "debtIssued", guide: "Proceeds from borrowings or from issuing debt." },
+  { statement: "cashFlow", line: "debtRepayment", guide: "Repayment of borrowings or debt. Not lease payments." },
+  { statement: "cashFlow", line: "commonStockIssued", guide: "Proceeds from issuing shares." },
+  { statement: "cashFlow", line: "commonStockRepurchased", guide: "Purchase of own shares, share buybacks." },
+  { statement: "cashFlow", line: "dividendsPaid", guide: "Dividends paid to the company's shareholders." },
+  { statement: "cashFlow", line: "financingCashFlow", guide: "Net cash from financing activities." },
+  { statement: "cashFlow", line: "netChangeInCash", guide: "Net increase or decrease in cash and cash equivalents." },
+  { statement: "cashFlow", line: "_fxEffectOnCash", guide: "Effect of exchange rate changes on cash." },
+];
+
+const keyOf = (spec: LineSpec): string => `${spec.statement}.${spec.line}`;
+export const LINE_KEYS = LINES.map(keyOf) as [string, ...string[]];
+const SPEC_BY_KEY = new Map(LINES.map((spec) => [keyOf(spec), spec]));
+export const lineSpec = (key: string): LineSpec | undefined => SPEC_BY_KEY.get(key);
+
+/** Lines that are cash outflows, so negative in the app's convention. */
+const OUTFLOWS = new Set(["cashFlow.capitalExpenditure", "cashFlow.acquisitionsNet", "cashFlow.debtRepayment", "cashFlow.commonStockRepurchased", "cashFlow.dividendsPaid"]);
+export const isOutflow = (key: string): boolean => OUTFLOWS.has(key);
+
+// ── The schema ──────────────────────────────────────────────────────────────
+
+export const SCALES = ["units", "hundredths", "thousands", "millions", "billions"] as const;
+export type Scale = (typeof SCALES)[number];
+export const SCALE_FACTOR: Record<Scale, number> = { units: 1, hundredths: 0.01, thousands: 1e3, millions: 1e6, billions: 1e9 };
+
+const Row = z.object({
+  line: z.enum(LINE_KEYS).describe("Which line this row is."),
+  printedLabel: z.string().describe("The row's label as the report prints it."),
+  part: z.number().int().describe("The number in the PART marker the row sits under."),
+  quote: z
+    .string()
+    .describe("The row as it appears in the text, copied character for character: its label and its figures. At most 300 characters."),
+  scale: z
+    .enum(SCALES)
+    .describe('The unit the row\'s figures are printed in: "millions" when the statement is headed "in millions", "hundredths" for pence or cents, "units" for whole currency units or a per-share amount in whole units.'),
+  values: z
+    .array(
+      z.object({
+        fiscalYear: z.number().int().describe("One of the fiscal years listed in fiscalYears."),
+        value: z.number().describe("The figure as printed, in the row's scale, with its sign set by the convention in the instructions."),
+      }),
+    )
+    .describe("One entry for each fiscal year column the row has a figure in."),
+});
+
+export const StatementExtractionSchema = z.object({
+  companyName: z.string().nullable().describe("The company's name as the report gives it."),
+  ticker: z.string().nullable().describe("The company's share ticker, only when the report prints it. Null otherwise."),
+  exchange: z.string().nullable().describe("The stock exchange the shares are listed on, when the report says. Null otherwise."),
+  currency: z.string().nullable().describe("ISO 4217 code of the currency the statements are presented in, e.g. USD, GBP, EUR."),
+  business: z.string().describe('What the company does, in a few words, e.g. "Grocery retailer" or "Aircraft engine maker".'),
+  sic: z.string().nullable().describe("The four-digit US Standard Industrial Classification code that best fits the company's main business."),
+  fiscalYears: z
+    .array(
+      z.object({
+        fiscalYear: z.number().int().describe("The fiscal year as the report names it; if it does not, the calendar year the year ends in."),
+        start: z.string().nullable().describe("First day of the year, YYYY-MM-DD, when it can be told."),
+        end: z.string().describe("Last day of the year, YYYY-MM-DD: the balance sheet date."),
+      }),
+    )
+    .describe("The full fiscal years the primary statements show, latest first."),
+  rows: z.array(Row).describe("One entry for each line found on the primary statements, or in the notes where the statements do not print it."),
+  notes: z.string().describe("What the analyst should know before using these figures: restatements, discontinued operations, a figure found only in the notes, anything ambiguous. Empty when there is nothing."),
+});
+
+export type StatementExtraction = z.infer<typeof StatementExtractionSchema>;
+export type ExtractedRow = z.infer<typeof Row>;
+
+// ── The instructions ────────────────────────────────────────────────────────
+
+const lineList = LINES.map((spec) => `${keyOf(spec)}: ${spec.guide}`).join("\n");
+
+/** The standing instructions. Free of anything that changes between requests, so they are cached. */
+export const STATEMENT_SYSTEM = `You read company annual reports (10-K filings, IFRS annual reports, annual financial statements) and record the primary financial statements for an analyst, who will value the company on them.
+
+The analyst's models compute from your figures, so a wrong figure is worse than a missing one. Record only figures the report prints. Never compute one: no total added up from its parts, no gross profit worked out from revenue and cost of sales. The app derives such lines itself, and shows how.
+
+Read the consolidated statements: income statement (or statement of operations, or profit and loss account), balance sheet (or statement of financial position) and cash flow statement. Use the group's figures, not the parent company's own statements, and not a segment's. Where the statements do not print a line you need (diluted share count, depreciation, borrowings), you may take it from the notes to the accounts, and say so in the notes.
+
+Record every full fiscal year the primary statements show, usually two or three. Skip interim periods, quarters and pro forma columns. When a year is restated, use the figures as the latest report presents them.
+
+The lines, by key:
+${lineList}
+
+For each line you find, give one row: the label as printed, the number of the PART marker it sits under, and the row copied character for character from the text, label and figures together, so the analyst can find it. The figures you record must appear in the passage you copy. Copy the text exactly, including its spacing and the " | " that separates spreadsheet cells; do not tidy it.
+
+Figures: give each as printed, in the row's printed unit, and say the unit in the scale. A statement headed "in millions, except per share amounts" has amounts in millions and per-share figures in units; a share count stated in thousands has the scale thousands. Earnings per share printed in pence or cents has the scale hundredths.
+
+Signs, whatever the report's own convention:
+- Revenue, income and profit are positive; a loss is negative.
+- Costs and expenses are positive (cost of sales, operating expenses, interest expense, tax). A tax credit is negative.
+- Balance sheet amounts are positive, except an accumulated deficit, which is negative.
+- On the cash flow statement, cash coming in is positive and cash going out is negative: capital expenditure, acquisitions, debt repaid, shares bought back and dividends paid are negative. Section totals keep their sign.
+- A figure printed as a dash or "nil" is zero.
+
+Give the company's name, and its ticker and exchange only if the report states them. Give the currency the statements are presented in. Say in a few words what the business does, and give the US SIC code that best fits it: the analyst uses it to choose an industry beta, and it is the one thing here that is your judgement rather than the report's.
+
+If the text is not a company's annual report or annual financial statements, return no rows and say so in the notes.`;
+
+// ── What Claude is sent ─────────────────────────────────────────────────────
+
+/** The most report text sent in one request, in characters: about 100,000 tokens. */
+export const READ_BUDGET_CHARACTERS = 400_000;
+
+const STATEMENT_TITLES = [
+  "balance sheet",
+  "statement of financial position",
+  "statements of financial position",
+  "income statement",
+  "statement of income",
+  "statements of income",
+  "statement of operations",
+  "statements of operations",
+  "statement of earnings",
+  "statements of earnings",
+  "profit and loss",
+  "statement of comprehensive income",
+  "statement of cash flows",
+  "statements of cash flows",
+  "cash flow statement",
+];
+const LINE_WORDS = [
+  "revenue",
+  "turnover",
+  "cost of sales",
+  "gross profit",
+  "operating profit",
+  "operating income",
+  "before tax",
+  "earnings per share",
+  "diluted",
+  "weighted average",
+  "depreciation",
+  "amortisation",
+  "amortization",
+  "borrowings",
+  "total assets",
+  "total liabilities",
+  "total equity",
+  "operating activities",
+  "investing activities",
+  "financing activities",
+  "cash and cash equivalents",
+  "property, plant and equipment",
+];
+
+/** How strongly a part looks like it holds a primary statement or a note the statements need. */
+export function partScore(part: ReportPart): number {
+  const text = part.text.toLowerCase();
+  const titles = STATEMENT_TITLES.filter((title) => text.includes(title)).length;
+  const words = LINE_WORDS.filter((word) => text.includes(word)).length;
+  const lines = Math.max(1, text.split("\n").length);
+  const figures = text.match(/\(?\d{1,3}(?:,\d{3})+(?:\.\d+)?\)?|\b\d{4,}\b/g)?.length ?? 0;
+  return titles * 6 + words + Math.min(figures / lines, 4) * 3;
+}
+
+/**
+ * The parts sent to Claude. A report that fits the budget is sent whole.
+ * A longer one is sent its most statement-like pages, each with the pages
+ * either side, best first, until the budget is spent; always in page order.
+ */
+export function selectParts(report: ReportText, budget = READ_BUDGET_CHARACTERS): ReportPart[] {
+  const total = report.parts.reduce((sum, part) => sum + part.text.length, 0);
+  if (total <= budget) return report.parts;
+
+  const byNumber = new Map(report.parts.map((part) => [part.number, part]));
+  const chosen = new Set<number>();
+  let used = 0;
+  const take = (number: number): void => {
+    const part = byNumber.get(number);
+    if (!part || chosen.has(number) || used + part.text.length > budget) return;
+    chosen.add(number);
+    used += part.text.length;
+  };
+  const ranked = [...report.parts].filter((part) => partScore(part) > 4).sort((a, b) => partScore(b) - partScore(a) || a.number - b.number);
+  for (const part of ranked) {
+    take(part.number);
+    take(part.number + 1);
+    take(part.number - 1);
+    if (used >= budget) break;
+  }
+  return report.parts.filter((part) => chosen.has(part.number));
+}
+
+const marker = (part: ReportPart): string => `<<<PART ${part.number} | ${part.location}>>>`;
+
+export function statementUserMessage(report: ReportText, parts: ReportPart[]): string {
+  const coverage =
+    parts.length === report.parts.length
+      ? `The whole report is below: ${report.parts.length} ${report.parts.length === 1 ? "part" : "parts"}.`
+      : `The report has ${report.parts.length} parts; the ${parts.length} most likely to hold the financial statements and the notes they need are below.`;
+  return `Record the financial statements in this ${report.format === "PDF" ? "PDF" : report.format.toLowerCase()} report. ${coverage} Each part starts with a marker giving its number.\n\n${parts
+    .map((part) => `${marker(part)}\n${part.text}`)
+    .join("\n\n")}`;
+}
+
+// ── Checking the answer against the report ──────────────────────────────────
+
+export type RowValueStatus =
+  /** The passage is in the report and states this figure. */
+  | "verified"
+  /** The passage was not found in the report's text. */
+  | "quote-not-found"
+  /** The passage is in the report but this figure is not in it. */
+  | "number-not-in-quote"
+  /** The figure is for a year the answer did not list. */
+  | "year-unknown"
+  /** Another row already gave this line for this year. */
+  | "duplicate";
+
+export interface CheckedValue {
+  fiscalYear: number;
+  value: number;
+  status: RowValueStatus;
+}
+
+export interface CheckedRow {
+  key: string;
+  statement: Statement;
+  line: string;
+  printedLabel: string;
+  quote: string;
+  scale: Scale;
+  /** Where the passage was found, by code: the part's number, or null when it was not found. */
+  part: number | null;
+  location: string | null;
+  values: CheckedValue[];
+}
+
+export interface CheckedStatements {
+  companyName: string | null;
+  ticker: string | null;
+  exchange: string | null;
+  currency: string | null;
+  business: string;
+  sic: string | null;
+  fiscalYears: { fiscalYear: number; start: string | null; end: string }[];
+  rows: CheckedRow[];
+  notes: string;
+  /** Figures returned, and how many of them passed every check. */
+  figures: number;
+  verified: number;
+}
+
+/** Text as it is compared: folded, lower case, one space between words, plain quotes and dashes. */
+const matchable = (text: string): string => normalise(text.normalize("NFKC"));
+/** The same with no spaces and no cell separators, for a passage copied with its spacing changed. */
+const compact = (text: string): string => matchable(text).replace(/[\s|]/g, "");
+
+const ZERO_MARK = /(^|[\s|(])(?:-|–|—|nil)(?=$|[\s|)])/i;
+
+/** True when the passage states the figure: the number itself, or a dash or "nil" for zero. */
+export function passageStates(quote: string, value: number): boolean {
+  if (value === 0 && ZERO_MARK.test(matchable(quote))) return true;
+  const target = Math.abs(value);
+  return numbersIn(quote).some((n) => Math.abs(n.bare - target) <= Math.max(target * 1e-9, 1e-9));
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function checkStatementExtraction(answer: StatementExtraction, report: ReportText): CheckedStatements {
+  const indexed = report.parts.map((part) => ({ part, exact: matchable(part.text), squeezed: compact(part.text) }));
+  const findPart = (quote: string, hint: number): ReportPart | null => {
+    const exact = matchable(quote);
+    const squeezed = compact(quote);
+    if (squeezed.length < 4) return null;
+    const holds = (entry: (typeof indexed)[number]): boolean => entry.exact.includes(exact) || entry.squeezed.includes(squeezed);
+    const hinted = indexed.find((entry) => entry.part.number === hint);
+    if (hinted && holds(hinted)) return hinted.part;
+    return indexed.find(holds)?.part ?? null;
+  };
+
+  const fiscalYears = answer.fiscalYears
+    .filter((year) => ISO_DATE.test(year.end))
+    .filter((year, index, all) => all.findIndex((other) => other.fiscalYear === year.fiscalYear) === index)
+    .map((year) => ({ ...year, start: year.start && ISO_DATE.test(year.start) ? year.start : null }))
+    .sort((a, b) => a.end.localeCompare(b.end));
+  const knownYears = new Set(fiscalYears.map((year) => year.fiscalYear));
+
+  const taken = new Set<string>();
+  const rows: CheckedRow[] = [];
+  for (const row of answer.rows) {
+    const spec = lineSpec(row.line);
+    if (!spec) continue;
+    const found = findPart(row.quote, row.part);
+    const values = row.values.map((entry): CheckedValue => {
+      let status: RowValueStatus;
+      if (!knownYears.has(entry.fiscalYear)) status = "year-unknown";
+      else if (!found) status = "quote-not-found";
+      else if (!Number.isFinite(entry.value) || !passageStates(row.quote, entry.value)) status = "number-not-in-quote";
+      else if (taken.has(`${row.line}|${entry.fiscalYear}`)) status = "duplicate";
+      else status = "verified";
+      if (status === "verified") taken.add(`${row.line}|${entry.fiscalYear}`);
+      return { fiscalYear: entry.fiscalYear, value: entry.value, status };
+    });
+    rows.push({
+      key: row.line,
+      statement: spec.statement,
+      line: spec.line,
+      printedLabel: row.printedLabel,
+      quote: row.quote,
+      scale: row.scale,
+      part: found?.number ?? null,
+      location: found?.location ?? null,
+      values,
+    });
+  }
+
+  const all = rows.flatMap((row) => row.values).filter((value) => value.status !== "duplicate");
+  return {
+    companyName: answer.companyName,
+    ticker: answer.ticker,
+    exchange: answer.exchange,
+    currency: answer.currency && /^[A-Z]{3}$/.test(answer.currency.trim().toUpperCase()) ? answer.currency.trim().toUpperCase() : null,
+    business: answer.business,
+    sic: answer.sic && /^\d{4}$/.test(answer.sic.trim()) ? answer.sic.trim() : null,
+    fiscalYears,
+    rows,
+    notes: answer.notes,
+    figures: all.length,
+    verified: all.filter((value) => value.status === "verified").length,
+  };
+}

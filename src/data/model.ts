@@ -49,7 +49,20 @@ export interface DerivedSource {
   formula: string;
 }
 
-export type ValueSource = ReportedSource | DerivedSource;
+/** A figure read from a report the analyst uploaded, by Claude, and checked against the report's text by code. */
+export interface DocumentSource {
+  kind: "document";
+  /** Where in the report: "Page 87", or a worksheet's name. */
+  location: string;
+  /** The line as the report prints it, e.g. "Turnover" or "Purchase of property, plant and equipment". */
+  label: string;
+  /** The passage the figure was read from. Confirmed to be in the report and to contain the figure. */
+  quote: string;
+  /** Set when the figure is restated from how the report prints it, e.g. "stated in thousands; shown in whole units". */
+  note?: string;
+}
+
+export type ValueSource = ReportedSource | DerivedSource | DocumentSource;
 
 export interface SourcedValue {
   value: number;
@@ -75,7 +88,7 @@ export interface SourcedStatementSet {
 
 export interface CompanyIdentity {
   ticker: string;
-  /** SEC central index key, ten digits with leading zeros. */
+  /** SEC central index key, ten digits with leading zeros. Empty for a company read from an uploaded report. */
   cik: string;
   name: string;
   /** Standard Industrial Classification code, used to pick peers and to spot banks and insurers. */
@@ -99,8 +112,25 @@ export interface DataWarning {
   period?: string;
 }
 
+/** The report a company's statements were read from, when they came from an upload rather than the SEC. */
+export interface UploadedReport {
+  fileName: string;
+  /** "PDF", "Web page", "Spreadsheet" or "CSV". */
+  format: string;
+  /** Pages, or worksheets, in the file. */
+  parts: number;
+  /** How many of them were sent to Claude to read. */
+  partsRead: number;
+  /** SHA-256 of the file, so the same report is recognised again. */
+  sha256: string;
+  /** The model that read the statements. */
+  model: string;
+}
+
 export interface CompanyFinancials {
   identity: CompanyIdentity;
+  /** Set when the statements were read from an uploaded report. */
+  report?: UploadedReport;
   /** ISO 4217 code of the reporting currency. */
   currency: string;
   filings: FilingRef[];

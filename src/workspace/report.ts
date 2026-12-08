@@ -1,0 +1,35 @@
+// =============================================================================
+// OPENING A COMPANY FROM AN UPLOADED REPORT
+// Server-side: builds the workspace on statements read from a report. The
+// result goes to the browser, which keeps it; nothing about the report is
+// stored on the server beyond the reading cache.
+// =============================================================================
+
+import "server-only";
+import type { CheckedStatements } from "@/ai/statementExtraction";
+import type { WorkspaceData } from "@/components/workspace/WorkspaceProvider";
+import { companyFromReport, tickerFor } from "@/data/documents/build";
+import type { UploadedReport } from "@/data/model";
+import { resolveDataSources } from "@/data/sources";
+import { assembleWorkspace } from "./load";
+
+/** What the upload page receives: the reading, figure by figure, and the workspace built on it. */
+export interface OpenedReport {
+  checked: CheckedStatements;
+  report: UploadedReport;
+  workspace: WorkspaceData;
+}
+
+export async function openReport(checked: CheckedStatements, report: UploadedReport, readAt: string): Promise<OpenedReport> {
+  const company = companyFromReport({ checked, report, ticker: tickerFor(checked), readAt });
+  // There is no market price for a company read from a report: the analyst types one in.
+  const sources = resolveDataSources();
+  const workspace = await assembleWorkspace(company, null, {
+    financials: "Uploaded report",
+    prices: "Entered by hand",
+    // Whether reference rates are fetched live follows the rest of the app.
+    demoFinancials: sources.demoFinancials,
+    demoPrices: true,
+  });
+  return { checked, report, workspace };
+}

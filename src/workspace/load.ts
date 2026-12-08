@@ -5,9 +5,9 @@
 // =============================================================================
 
 import "server-only";
-import type { WorkspaceData } from "@/components/workspace/WorkspaceProvider";
+import type { DataSourceInfo, WorkspaceData } from "@/components/workspace/WorkspaceProvider";
 import { UnsupportedCompanyError } from "@/data/mapping/build";
-import { toHistoricalFinancials, unsupportedIndustry } from "@/data/model";
+import { toHistoricalFinancials, unsupportedIndustry, type CompanyFinancials } from "@/data/model";
 import { CompanyNotFoundError, ProviderUnavailableError, type MarketQuote } from "@/data/providers/types";
 import {
   EQUITY_RISK_PREMIUM,
@@ -48,53 +48,13 @@ export async function loadWorkspace(rawTicker: string): Promise<LoadResult> {
       quote = null;
     }
 
-    // On saved data nothing is fetched, the risk-free rate included.
-    const riskFree = sources.demoFinancials ? { ...RISK_FREE_RATE_SNAPSHOT, live: false } : await riskFreeRate();
-    const industry = industryBetaForSic(company.identity.sic);
-    const reference = {
-      riskFreeRate: riskFree.value,
-      equityRiskPremium: EQUITY_RISK_PREMIUM.value,
-      industryBeta: industry.beta.beta,
-      industryDebtToEquity: industry.beta.debtToEquity,
-    };
-    const { inputs, notes, fieldNotes } = defaultInputs(toHistoricalFinancials(company), quote, reference);
-
-    return {
-      ok: true,
-      data: {
-        company,
-        quote,
-        reference,
-        referenceNotes: [
-          { label: "Risk-free rate", value: riskFree.value, asOf: riskFree.asOf, source: riskFree.source, url: riskFree.url },
-          {
-            label: "Equity risk premium",
-            value: EQUITY_RISK_PREMIUM.value,
-            asOf: EQUITY_RISK_PREMIUM.asOf,
-            source: EQUITY_RISK_PREMIUM.source,
-            url: EQUITY_RISK_PREMIUM.url,
-          },
-          {
-            label: `Industry beta (${industry.beta.industry})`,
-            value: industry.beta.beta,
-            asOf: INDUSTRY_BETAS.asOf,
-            source: INDUSTRY_BETAS.source,
-            url: INDUSTRY_BETAS.url,
-          },
-        ],
-        industry: { name: industry.beta.industry, matched: industry.matched },
-        defaults: inputs,
-        notes,
-        fieldNotes,
-        sources: {
-          financials: sources.financials.name,
-          prices: sources.market.name,
-          demoFinancials: sources.demoFinancials,
-          demoPrices: sources.demoPrices,
-        },
-        unsupportedIndustry: unsupportedIndustry(company.identity.sic),
-      },
-    };
+    const data = await assembleWorkspace(company, quote, {
+      financials: sources.financials.name,
+      prices: sources.market.name,
+      demoFinancials: sources.demoFinancials,
+      demoPrices: sources.demoPrices,
+    });
+    return { ok: true, data };
   } catch (error) {
     if (error instanceof CompanyNotFoundError) {
       return { ok: false, failure: { kind: "not-found", message: error.message } };
@@ -108,4 +68,51 @@ export async function loadWorkspace(rawTicker: string): Promise<LoadResult> {
     console.error(`[company/${ticker}]`, error instanceof Error ? error.message : error);
     return { ok: false, failure: { kind: "error", message: "Something went wrong loading this company." } };
   }
+}
+
+/**
+ * Everything the workspace needs to open on a company's statements: reference
+ * rates, the industry beta, the starting assumptions and what they assumed.
+ * Used for a company read from the SEC and for one read from an uploaded report.
+ */
+export async function assembleWorkspace(company: CompanyFinancials, quote: MarketQuote | null, sources: DataSourceInfo): Promise<WorkspaceData> {
+  // On saved data nothing is fetched, the risk-free rate included.
+  const riskFree = sources.demoFinancials ? { ...RISK_FREE_RATE_SNAPSHOT, live: false } : await riskFreeRate();
+  const industry = industryBetaForSic(company.identity.sic);
+  const reference = {
+    riskFreeRate: riskFree.value,
+    equityRiskPremium: EQUITY_RISK_PREMIUM.value,
+    industryBeta: industry.beta.beta,
+    industryDebtToEquity: industry.beta.debtToEquity,
+  };
+  const { inputs, notes, fieldNotes } = defaultInputs(toHistoricalFinancials(company), quote, reference);
+
+  return {
+    company,
+    quote,
+    reference,
+    referenceNotes: [
+      { label: "Risk-free rate", value: riskFree.value, asOf: riskFree.asOf, source: riskFree.source, url: riskFree.url },
+      {
+        label: "Equity risk premium",
+        value: EQUITY_RISK_PREMIUM.value,
+        asOf: EQUITY_RISK_PREMIUM.asOf,
+        source: EQUITY_RISK_PREMIUM.source,
+        url: EQUITY_RISK_PREMIUM.url,
+      },
+      {
+        label: `Industry beta (${industry.beta.industry})`,
+        value: industry.beta.beta,
+        asOf: INDUSTRY_BETAS.asOf,
+        source: INDUSTRY_BETAS.source,
+        url: INDUSTRY_BETAS.url,
+      },
+    ],
+    industry: { name: industry.beta.industry, matched: industry.matched },
+    defaults: inputs,
+    notes,
+    fieldNotes,
+    sources,
+    unsupportedIndustry: unsupportedIndustry(company.identity.sic),
+  };
 }

@@ -83,6 +83,7 @@ function moved(now: number | string | null, before: number | string | null | und
 /** What a figure's form says, spoken: the forms are told by type and colour on screen, and in words here. */
 const SPOKEN_FORM: Record<FigureSource["kind"], string> = {
   reported: ", reported in a filing",
+  document: ", read from the uploaded report",
   market: ", a market price",
   derived: ", derived from filed figures",
   estimated: ", estimated",

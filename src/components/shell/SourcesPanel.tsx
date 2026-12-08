@@ -11,6 +11,7 @@ const formatDate = (iso: string): string => dateFormat.format(new Date(`${iso}T0
 
 const KIND_LABEL: Record<FigureSource["kind"], string> = {
   reported: "Reported in a filing",
+  document: "Read from the uploaded report",
   derived: "Derived from reported figures",
   market: "Market price",
   estimated: "Estimated: the filings do not state this line",
@@ -143,6 +144,7 @@ export function SourcesDock({ headline, covered = false }: { headline: string | 
 /** The selected figure in the panel, set in its table form. */
 const PANEL_FORM: Record<FigureSource["kind"], string> = {
   reported: "text-sourced",
+  document: "text-sourced",
   market: "text-sourced",
   derived: "italic",
   estimated: "italic",
@@ -197,6 +199,29 @@ function SourceDetail({ source, result, label }: { source: FigureSource; result:
             </a>
           </dd>
         </dl>
+      );
+    case "document":
+      return (
+        <>
+          <dl className="grid grid-cols-[4.5rem_1fr] gap-x-3 gap-y-1.5">
+            <dt className="text-ink-3">Report</dt>
+            <dd className="break-words">{source.fileName}</dd>
+            <dt className="text-ink-3">Where</dt>
+            <dd>{source.location}</dd>
+            <dt className="text-ink-3">Line</dt>
+            <dd>{source.label}</dd>
+            {source.note && (
+              <>
+                <dt className="text-ink-3">Note</dt>
+                <dd>{source.note[0]!.toUpperCase() + source.note.slice(1)}.</dd>
+              </>
+            )}
+          </dl>
+          <blockquote className="mt-3 border-l-2 border-rule pl-3 text-ink-2 break-words">{source.quote}</blockquote>
+          <p className="mt-2 text-ink-3">
+            Claude read this figure from the report. The passage was then found in the report&rsquo;s text and checked to contain the number.
+          </p>
+        </>
       );
     case "derived":
     case "model":

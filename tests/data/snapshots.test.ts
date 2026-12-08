@@ -99,7 +99,8 @@ describe.each(DEMO_TICKERS)("%s snapshot", (ticker) => {
           expect(filing!.accession).toMatch(/^\d{10}-\d{2}-\d{6}$/);
           expect(sourced.source.tag.length).toBeGreaterThan(2);
         } else {
-          expect(sourced.source.formula.length).toBeGreaterThan(5);
+          expect(sourced.source.kind).toBe("derived");
+          expect(sourced.source.kind === "derived" && sourced.source.formula.length).toBeGreaterThan(5);
         }
       }
     }

@@ -143,7 +143,11 @@ function Frame({ initialView }: { initialView: string }) {
 
   const retrieved = dateFormat.format(new Date(company.source.retrievedAt));
   const dataLines = [
-    sources.demoFinancials ? `Statements: saved data from SEC EDGAR, ${retrieved}` : `Statements: SEC EDGAR, live`,
+    company.report
+      ? `Statements: read from ${company.report.fileName}, ${retrieved}`
+      : sources.demoFinancials
+        ? `Statements: saved data from SEC EDGAR, ${retrieved}`
+        : `Statements: SEC EDGAR, live`,
     quote ? (quote.manual ? "Price: entered by hand" : `Price: ${quote.source}${sources.demoPrices ? ", saved" : ""}`) : "Price: none available",
   ];
 
@@ -199,11 +203,11 @@ function RestoredNote() {
   );
 }
 
-export function Workspace({ data, initialView }: { data: WorkspaceData; initialView: string }) {
+export function Workspace({ data, initialView, sessionKey }: { data: WorkspaceData; initialView: string; sessionKey?: string }) {
   const view = VIEWS.some((entry) => entry.id === initialView) ? initialView : VIEWS[0]!.id;
   return (
     // A new company gets a new store: nothing carries over from the last one.
-    <WorkspaceProvider key={data.company.identity.ticker} data={data} persist>
+    <WorkspaceProvider key={sessionKey ?? data.company.identity.ticker} data={data} sessionKey={sessionKey} persist>
       <Frame initialView={view} />
     </WorkspaceProvider>
   );

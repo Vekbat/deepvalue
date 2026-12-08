@@ -16,7 +16,8 @@
     "demo:quotes": "tsx --env-file=.env.local scripts/capture-quotes.ts",
     "demo:peers": "tsx --env-file=.env.local scripts/capture-peers.ts",
     "evals": "tsx --conditions=react-server --env-file=.env.local evals/run.ts",
-    "ai:capture": "tsx --conditions=react-server --env-file=.env.local scripts/capture-ai.ts"
+    "ai:capture": "tsx --conditions=react-server --env-file=.env.local scripts/capture-ai.ts",
+    "report:read": "tsx --conditions=react-server --env-file=.env.local scripts/read-report.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",
@@ -26,6 +27,7 @@
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "server-only": "^0.0.1",
+    "unpdf": "^3.0.0",
     "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },

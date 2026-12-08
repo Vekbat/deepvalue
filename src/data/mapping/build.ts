@@ -243,9 +243,9 @@ const quarterStart = (year: FiscalYear, quarter: Quarter): string | null => {
 
 // ── Reading values ──────────────────────────────────────────────────────────
 
-type Lines = Record<string, SourcedValue | null>;
+export type Lines = Record<string, SourcedValue | null>;
 
-const derived = (value: number, formula: string): SourcedValue => ({
+export const derived = (value: number, formula: string): SourcedValue => ({
   value,
   source: { kind: "derived", formula },
 });
@@ -362,12 +362,12 @@ class Resolver {
 
 // ── Derived lines ───────────────────────────────────────────────────────────
 
-type Warn = (code: string, severity: WarningSeverity, message: string, line?: string) => void;
+export type Warn = (code: string, severity: WarningSeverity, message: string, line?: string) => void;
 
-const num = (lines: Lines, key: string): number | null => lines[key]?.value ?? null;
+export const num = (lines: Lines, key: string): number | null => lines[key]?.value ?? null;
 
 /** Sets a line from a formula when it has no value and every required input does. */
-function fill(lines: Lines, key: string, formula: string, compute: () => number | null): boolean {
+export function fill(lines: Lines, key: string, formula: string, compute: () => number | null): boolean {
   if (lines[key]) return false;
   const value = compute();
   if (value === null || !Number.isFinite(value)) return false;
@@ -383,7 +383,7 @@ const less = (lines: Lines, from: string, ...subtract: string[]): number | null 
 };
 
 /** The factor a company's share counts are understated by in its filings, once known. */
-interface ShareScale {
+export interface ShareScale {
   factor: number | null;
 }
 
@@ -413,18 +413,18 @@ function normaliseShareCounts(lines: Lines, scale: ShareScale): void {
     if (!line) continue;
     lines[key] = {
       value: line.value * factor,
-      source: line.source.kind === "reported" ? { ...line.source, note: `stated in ${unit} in the filing; shown in whole shares` } : line.source,
+      source: line.source.kind !== "derived" ? { ...line.source, note: `stated in ${unit} in the ${line.source.kind === "document" ? "report" : "filing"}; shown in whole shares` } : line.source,
     };
   }
 }
 
-function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale): void {
+export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale): void {
   normaliseShareCounts(lines, shareScale);
 
   // Interest expense is a cost. A few companies tag it as a negative number;
   // the sign is flipped so the line means the same thing for every company.
   const interest = lines.interestExpense;
-  if (interest && interest.value < 0 && interest.source.kind === "reported") {
+  if (interest && interest.value < 0 && interest.source.kind !== "derived") {
     lines.interestExpense = {
       value: -interest.value,
       source: { ...interest.source, note: "reported as a negative number; shown as a positive expense" },
@@ -505,7 +505,7 @@ function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale): void {
   });
 }
 
-function deriveBalance(lines: Lines): void {
+export function deriveBalance(lines: Lines): void {
   fill(lines, "totalStockholdersEquity", "Total equity − noncontrolling interests", () =>
     less(lines, "_equityIncludingNci", "minorityInterest"),
   );
@@ -593,7 +593,7 @@ function operatingWorkingCapital(balance: Lines | null): number | null {
   return assets === null || liabilities === null ? null : assets - liabilities;
 }
 
-function deriveCashFlow(lines: Lines, balanceNow: Lines | null, balanceBefore: Lines | null): void {
+export function deriveCashFlow(lines: Lines, balanceNow: Lines | null, balanceBefore: Lines | null): void {
   fill(lines, "depreciationAndAmortization", "Depreciation + amortization of intangibles", () => {
     const depreciation = num(lines, "_depreciation");
     return depreciation === null ? null : depreciation + (num(lines, "_amortizationOfIntangibles") ?? 0);
@@ -639,7 +639,7 @@ function deriveCashFlow(lines: Lines, balanceNow: Lines | null, balanceBefore: L
 
 // ── Statement assembly ──────────────────────────────────────────────────────
 
-interface Header {
+export interface Header {
   date: string;
   period: StatementPeriod;
   fiscalYear: number;
@@ -648,12 +648,12 @@ interface Header {
 const HEADER: Header = { date: "", period: "FY", fiscalYear: 0 };
 const lineKeys = (statement: object): string[] =>
   Object.keys(statement).filter((key) => !(key in HEADER));
-const INCOME_KEYS = lineKeys(incomeStatement(HEADER));
-const BALANCE_KEYS = lineKeys(balanceSheet(HEADER));
-const CASH_FLOW_KEYS = lineKeys(cashFlowStatement(HEADER));
+export const INCOME_KEYS = lineKeys(incomeStatement(HEADER));
+export const BALANCE_KEYS = lineKeys(balanceSheet(HEADER));
+export const CASH_FLOW_KEYS = lineKeys(cashFlowStatement(HEADER));
 
 /** Keeps the canonical lines and drops the "_" working lines. */
-function finish<T>(header: Header, lines: Lines, keys: string[]): T {
+export function finish<T>(header: Header, lines: Lines, keys: string[]): T {
   const out: Record<string, unknown> = { ...header };
   for (const key of keys) out[key] = lines[key] ?? null;
   return out as T;
@@ -695,6 +695,129 @@ const MIXED_BASIS_TOLERANCE = 0.02;
  * the largest move was 3.3 points.
  */
 const FOURTH_QUARTER_SHARE_TOLERANCE = 0.06;
+
+/**
+ * Checks on one year's statements: the balance sheet balances, and the cash
+ * flow sections add up to the change in cash.
+ */
+export function checkStatements(balance: Lines, cashFlow: Lines, period: string): DataWarning[] {
+  const warnings: DataWarning[] = [];
+  const assets = num(balance, "totalAssets");
+  const liabilitiesAndEquity = num(balance, "_liabilitiesAndEquity");
+  if (assets !== null && liabilitiesAndEquity !== null) {
+    if (Math.abs(assets - liabilitiesAndEquity) > Math.abs(assets) * CHECK_TOLERANCE) {
+      warnings.push({
+        code: "balance-sheet-does-not-balance",
+        severity: "warning",
+        message: `Total assets (${assets}) differ from total liabilities and equity (${liabilitiesAndEquity}).`,
+        period,
+      });
+    }
+  } else {
+    warnings.push({
+      code: "balance-check-not-possible",
+      severity: "info",
+      message: "The balance sheet could not be checked: total assets or total liabilities and equity is not reported.",
+      period,
+    });
+  }
+
+  const operating = num(cashFlow, "operatingCashFlow");
+  const investing = num(cashFlow, "investingCashFlow");
+  const financing = num(cashFlow, "financingCashFlow");
+  const change = num(cashFlow, "netChangeInCash");
+  if (operating !== null && investing !== null && financing !== null && change !== null) {
+    const changeSource = cashFlow.netChangeInCash!.source;
+    const excludesFx = changeSource.kind === "reported" && changeSource.tag.includes("Excluding");
+    const fx = excludesFx ? 0 : (num(cashFlow, "_fxEffectOnCash") ?? 0);
+    const sum = operating + investing + financing + fx;
+    const scale = Math.max(Math.abs(operating), Math.abs(investing), Math.abs(financing), 1);
+    const withDisposalGroups = num(cashFlow, "_netChangeInCashWithDisposalGroups");
+    const matches = (total: number | null): boolean =>
+      total !== null && Math.abs(sum - total) <= scale * CHECK_TOLERANCE;
+    if (!matches(change) && !matches(withDisposalGroups)) {
+      warnings.push({
+        code: "cash-flow-does-not-sum",
+        severity: "warning",
+        message: `Operating, investing and financing cash flows plus currency effects (${sum}) differ from the change in cash (${change}).`,
+        period,
+      });
+    }
+  } else {
+    warnings.push({
+      code: "cash-flow-check-not-possible",
+      severity: "info",
+      message: "The cash flow statement could not be checked: a section total or the change in cash is not reported.",
+      period,
+    });
+  }
+  return warnings;
+}
+
+/** How the latest-year warnings name where the figures come from. */
+export interface WarningWording {
+  /** Follows a line's name: "Revenue is not available from the company's filings". */
+  lineMissing: string;
+  longTermDebtMissing: string;
+}
+
+const SEC_WORDING: WarningWording = {
+  lineMissing: "is not available from the company's filings",
+  longTermDebtMissing: "No long-term debt was found under a standard tag. Total debt shows short-term debt only and may be understated.",
+};
+
+/** Checks on the latest year: lines a valuation needs that are missing, and figures that do not agree with each other. */
+export function latestYearWarnings(
+  latestLines: Record<"income" | "balance" | "cashFlow", Lines>,
+  latestLabel: string,
+  wording: WarningWording,
+): DataWarning[] {
+  const warnings: DataWarning[] = [];
+// A reported operating income far from pre-tax income plus net interest
+// usually means the company's line is a segment measure or leaves items out.
+const reportedOperatingIncome = latestLines.income.operatingIncome;
+const pretaxIncome = num(latestLines.income, "incomeBeforeTax");
+if (reportedOperatingIncome && reportedOperatingIncome.source.kind !== "derived" && pretaxIncome !== null) {
+  const netInterestIncome = num(latestLines.income, "_netInterestIncome");
+  const implied =
+    num(latestLines.income, "interestExpense") === null && netInterestIncome !== null
+      ? pretaxIncome - netInterestIncome
+      : pretaxIncome + (num(latestLines.income, "interestExpense") ?? 0) - (num(latestLines.income, "interestIncome") ?? 0);
+  const reported = reportedOperatingIncome.value;
+  if (Math.abs(reported - implied) > 0.15 * Math.max(Math.abs(reported), Math.abs(implied))) {
+    warnings.push({
+      code: "operating-income-inconsistent",
+      severity: "info",
+      message: `Reported operating income (${reported}) is far from pre-tax income plus net interest (${implied}). The company's operating income line may be a segment measure, or sit above large other income or charges.`,
+      line: "operatingIncome",
+      period: latestLabel,
+    });
+  }
+}
+
+if (num(latestLines.balance, "totalDebt") !== null && num(latestLines.balance, "longTermDebt") === null) {
+  warnings.push({
+    code: "long-term-debt-missing",
+    severity: "warning",
+    message: wording.longTermDebtMissing,
+    line: "totalDebt",
+    period: latestLabel,
+  });
+}
+
+for (const required of REQUIRED_LINES) {
+  if (!latestLines[required.statement][required.line]) {
+    warnings.push({
+      code: "line-missing",
+      severity: "warning",
+      message: `${required.label} ${wording.lineMissing} for ${latestLabel}.`,
+      line: required.line,
+      period: latestLabel,
+    });
+  }
+}
+  return warnings;
+}
 
 export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials {
   const { identity, facts, retrievedAt } = options;
@@ -770,102 +893,10 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
 
     if (isLatest) Object.assign(latestLines, { income, balance, cashFlow });
 
-    // Checks on what was reported.
-    const period = `FY${year.label}`;
-    const assets = num(balance, "totalAssets");
-    const liabilitiesAndEquity = num(balance, "_liabilitiesAndEquity");
-    if (assets !== null && liabilitiesAndEquity !== null) {
-      if (Math.abs(assets - liabilitiesAndEquity) > Math.abs(assets) * CHECK_TOLERANCE) {
-        warnings.push({
-          code: "balance-sheet-does-not-balance",
-          severity: "warning",
-          message: `Total assets (${assets}) differ from total liabilities and equity (${liabilitiesAndEquity}).`,
-          period,
-        });
-      }
-    } else {
-      warnings.push({
-        code: "balance-check-not-possible",
-        severity: "info",
-        message: "The balance sheet could not be checked: total assets or total liabilities and equity is not reported.",
-        period,
-      });
-    }
-
-    const operating = num(cashFlow, "operatingCashFlow");
-    const investing = num(cashFlow, "investingCashFlow");
-    const financing = num(cashFlow, "financingCashFlow");
-    const change = num(cashFlow, "netChangeInCash");
-    if (operating !== null && investing !== null && financing !== null && change !== null) {
-      const changeSource = cashFlow.netChangeInCash!.source;
-      const excludesFx = changeSource.kind === "reported" && changeSource.tag.includes("Excluding");
-      const fx = excludesFx ? 0 : (num(cashFlow, "_fxEffectOnCash") ?? 0);
-      const sum = operating + investing + financing + fx;
-      const scale = Math.max(Math.abs(operating), Math.abs(investing), Math.abs(financing), 1);
-      const withDisposalGroups = num(cashFlow, "_netChangeInCashWithDisposalGroups");
-      const matches = (total: number | null): boolean =>
-        total !== null && Math.abs(sum - total) <= scale * CHECK_TOLERANCE;
-      if (!matches(change) && !matches(withDisposalGroups)) {
-        warnings.push({
-          code: "cash-flow-does-not-sum",
-          severity: "warning",
-          message: `Operating, investing and financing cash flows plus currency effects (${sum}) differ from the change in cash (${change}).`,
-          period,
-        });
-      }
-    } else {
-      warnings.push({
-        code: "cash-flow-check-not-possible",
-        severity: "info",
-        message: "The cash flow statement could not be checked: a section total or the change in cash is not reported.",
-        period,
-      });
-    }
+    warnings.push(...checkStatements(balance, cashFlow, `FY${year.label}`));
   }
 
-  // A reported operating income far from pre-tax income plus net interest
-  // usually means the company's line is a segment measure or leaves items out.
-  const reportedOperatingIncome = latestLines.income.operatingIncome;
-  const pretaxIncome = num(latestLines.income, "incomeBeforeTax");
-  if (reportedOperatingIncome?.source.kind === "reported" && pretaxIncome !== null) {
-    const netInterestIncome = num(latestLines.income, "_netInterestIncome");
-    const implied =
-      num(latestLines.income, "interestExpense") === null && netInterestIncome !== null
-        ? pretaxIncome - netInterestIncome
-        : pretaxIncome + (num(latestLines.income, "interestExpense") ?? 0) - (num(latestLines.income, "interestIncome") ?? 0);
-    const reported = reportedOperatingIncome.value;
-    if (Math.abs(reported - implied) > 0.15 * Math.max(Math.abs(reported), Math.abs(implied))) {
-      warnings.push({
-        code: "operating-income-inconsistent",
-        severity: "info",
-        message: `Reported operating income (${reported}) is far from pre-tax income plus net interest (${implied}). The company's operating income line may be a segment measure, or sit above large other income or charges.`,
-        line: "operatingIncome",
-        period: latestLabel,
-      });
-    }
-  }
-
-  if (num(latestLines.balance, "totalDebt") !== null && num(latestLines.balance, "longTermDebt") === null) {
-    warnings.push({
-      code: "long-term-debt-missing",
-      severity: "warning",
-      message: "No long-term debt was found under a standard tag. Total debt shows short-term debt only and may be understated.",
-      line: "totalDebt",
-      period: latestLabel,
-    });
-  }
-
-  for (const required of REQUIRED_LINES) {
-    if (!latestLines[required.statement][required.line]) {
-      warnings.push({
-        code: "line-missing",
-        severity: "warning",
-        message: `${required.label} is not available from the company's filings for ${latestLabel}.`,
-        line: required.line,
-        period: latestLabel,
-      });
-    }
-  }
+  warnings.push(...latestYearWarnings(latestLines, latestLabel, SEC_WORDING));
 
   // ── Quarterly ─────────────────────────────────────────────────────────────
   const slots: { year: FiscalYear; quarter: Quarter }[] = [];

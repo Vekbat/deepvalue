@@ -396,6 +396,7 @@ button.cell:hover {
 }
 
 .cell[data-source="reported"],
+.cell[data-source="document"],
 .cell[data-source="market"] {
   color: var(--sourced);
 }

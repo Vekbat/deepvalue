@@ -28,7 +28,12 @@ export function FinancialsTab() {
   }, [company, fieldNotes, view]);
 
   const retrieved = dateFormat.format(new Date(company.source.retrievedAt));
-  const sourceLine = (
+  const sourceLine = company.report ? (
+    <>
+      Source: {company.report.fileName}, read by Claude on {retrieved} and checked against the report&rsquo;s text. Figures in green
+      are read from the report; figures in italic are derived from them. Select a figure to see the page and passage it came from.
+    </>
+  ) : (
     <>
       Source: company filings on SEC EDGAR, {sources.demoFinancials ? "saved" : "retrieved"} {retrieved}. Figures in
       green are read from a filing; figures in italic are derived from them. Select a figure to see its filing.
@@ -67,7 +72,8 @@ export function FinancialsTab() {
       ? `Free cash flow is ${percent(conversion, 0)} of net income to shareholders over the latest twelve months`
       : "Cash flow statement";
 
-  const toggle = (
+  // A report gives full years only: there is no quarterly set to switch to.
+  const toggle = company.report ? undefined : (
     <Segmented
       label="Periods"
       value={view}

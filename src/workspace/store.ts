@@ -28,6 +28,8 @@ export type FigureSource =
       end: string;
       note?: string;
     }
+  /** Read from a report the analyst uploaded, and checked against its text. */
+  | { kind: "document"; fileName: string; location: string; label: string; quote: string; note?: string }
   | { kind: "derived"; formula: string; terms?: Term[] }
   /** A share price read from a market data source. */
   | { kind: "market"; source: string; asOf: string }

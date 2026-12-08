@@ -52,6 +52,16 @@ export function figureSource(
       ? { kind: "estimated", formula: value.source.formula, caveat: estimate }
       : { kind: "derived", formula: value.source.formula };
   }
+  if (value.source.kind === "document") {
+    return {
+      kind: "document",
+      fileName: company.report?.fileName ?? "the uploaded report",
+      location: value.source.location,
+      label: value.source.label,
+      quote: value.source.quote,
+      ...(value.source.note ? { note: value.source.note } : {}),
+    };
+  }
   const filing = company.filings[value.source.filing];
   return {
     kind: "reported",

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef } from "react";
-import { CompanySearch, LegalLinks, ThemeToggle } from "@/components/shell/Rail";
+import { CompanySearch, LegalLinks, ThemeToggle, UploadLink } from "@/components/shell/Rail";
 import { Wordmark } from "@/components/shell/Wordmark";
 import { Leader, SourcesColumn } from "@/components/shell/SourcesPanel";
 import { useFootballField } from "@/components/tabs/useFootballField";
@@ -292,6 +292,7 @@ function LandingPage({ companies }: { companies: { ticker: string; name: string 
           </div>
           <div className="px-3 pb-4 max-[47.5rem]:pb-2">
             <CompanySearch />
+            <UploadLink />
           </div>
           <div className="px-3 max-[47.5rem]:pb-3">
             <p id="tear-sheet-companies" className="mb-1 px-2.5 text-note font-semibold text-shell-ink-2">
@@ -375,8 +376,9 @@ function LandingPage({ companies }: { companies: { ticker: string; name: string 
                 <div>
                   <h3 className="font-semibold text-ink">Claude</h3>
                   <p className="mt-1 leading-relaxed text-ink-2 [text-wrap:pretty]">
-                    Claude reads deal terms from announcements and writes a memo from the model&apos;s results, on the server. Neither is trusted
-                    as given: code checks every figure against its source before it is shown.
+                    Claude reads a company&apos;s statements from its uploaded annual report, reads deal terms from announcements and writes a
+                    memo from the model&apos;s results, on the server. None is trusted as given: code checks every figure against its source
+                    before it is used.
                   </p>
                 </div>
               </div>
@@ -384,7 +386,16 @@ function LandingPage({ companies }: { companies: { ticker: string; name: string 
 
             <Exhibit
               title={`${companies.length} companies open at once, with no key and no connection to the SEC`}
-              description="Each has its statements, a starting set of five or six peers and a saved share price. Search above for any other US-listed company."
+              description={
+                <>
+                  Each has its statements, a starting set of five or six peers and a saved share price. Search above for any other US-listed
+                  company, or{" "}
+                  <Link href="/upload" className="text-claret underline underline-offset-2 hover:no-underline">
+                    value any listed company from its annual report
+                  </Link>
+                  .
+                </>
+              }
               source="Source: SEC EDGAR, saved Dec 8, 2026; prices of Dec 7, 2026."
             >
               <ul className="grid max-w-[60rem] grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-x-8">

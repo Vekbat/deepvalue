@@ -109,7 +109,18 @@ function resultsFor(financials: HistoricalFinancials, quote: MarketQuote | null,
   return results;
 }
 
-export function WorkspaceProvider({ data, persist = false, children }: { data: WorkspaceData; persist?: boolean; children: ReactNode }) {
+export function WorkspaceProvider({
+  data,
+  persist = false,
+  sessionKey,
+  children,
+}: {
+  data: WorkspaceData;
+  persist?: boolean;
+  /** What the saved session is filed under: the ticker, unless the company has none of its own (an uploaded report). */
+  sessionKey?: string;
+  children: ReactNode;
+}) {
   // Created once for this company; the provider is re-keyed when the company changes.
   const [store] = useState(() => createWorkspaceStore(data.defaults));
   const [kept] = useState(() => createStore<Record<string, unknown>>(() => ({})));
@@ -117,11 +128,12 @@ export function WorkspaceProvider({ data, persist = false, children }: { data: W
   // ── The session, kept in the browser ──────────────────────────────────────
   // Restored after the first paint (the server cannot see the browser's storage), then saved as it changes.
   const ticker = data.company.identity.ticker;
+  const sessionId = sessionKey ?? ticker;
   const dataAsOf = data.company.source.retrievedAt;
   const restoredAt = useStore(kept, (state) => (state["session/restoredAt"] as string | undefined) ?? null);
   useEffect(() => {
     if (!persist) return;
-    const saved = readSession(ticker, dataAsOf, data.defaults);
+    const saved = readSession(sessionId, dataAsOf, data.defaults);
     if (saved) {
       store.getState().restore(saved.inputs);
       kept.setState({ ...saved.kept, "session/restoredAt": saved.savedAt });
@@ -129,7 +141,7 @@ export function WorkspaceProvider({ data, persist = false, children }: { data: W
     let timer: ReturnType<typeof setTimeout> | null = null;
     const save = (): void => {
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => writeSession(ticker, dataAsOf, store.getState().inputs, data.defaults, kept.getState()), 300);
+      timer = setTimeout(() => writeSession(sessionId, dataAsOf, store.getState().inputs, data.defaults, kept.getState()), 300);
     };
     const restoredInputs = store.getState().inputs;
     const offInputs = store.subscribe((state) => {
@@ -145,16 +157,16 @@ export function WorkspaceProvider({ data, persist = false, children }: { data: W
       offKept();
       if (timer) {
         clearTimeout(timer);
-        writeSession(ticker, dataAsOf, store.getState().inputs, data.defaults, kept.getState());
+        writeSession(sessionId, dataAsOf, store.getState().inputs, data.defaults, kept.getState());
       }
     };
-  }, [persist, ticker, dataAsOf, data.defaults, store, kept]);
+  }, [persist, sessionId, dataAsOf, data.defaults, store, kept]);
 
   const startAgain = useCallback((): void => {
-    clearSession(ticker);
+    clearSession(sessionId);
     kept.setState({ ...Object.fromEntries(KEPT_KEYS.map((key) => [key, null])), "session/restoredAt": null });
     store.getState().edit(() => data.defaults);
-  }, [ticker, kept, store, data.defaults]);
+  }, [sessionId, kept, store, data.defaults]);
 
   const financials = useMemo(() => toHistoricalFinancials(data.company), [data.company]);
   const inputs = useStore(store, (state) => state.inputs);

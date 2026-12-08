@@ -1,6 +1,6 @@
 "use client";
 
-import { Moon, Search, Sun } from "lucide-react";
+import { FileUp, Moon, Search, Sun } from "lucide-react";
 import Link from "next/link";
 import { ExportButton } from "./ExportButton";
 import { Wordmark } from "@/components/shell/Wordmark";
@@ -181,6 +181,22 @@ export function CompanySearch({ autoFocus = false }: { autoFocus?: boolean }) {
  * label the control shows is decided in CSS from that attribute, so it is right
  * from the first frame and never waits for the page to become interactive.
  */
+/** The way in for a company that is not on the SEC: its own annual report, read by Claude. */
+export function UploadLink({ current = false }: { current?: boolean }) {
+  return (
+    <Link
+      href="/upload"
+      aria-current={current ? "page" : undefined}
+      className={`mt-1 flex h-8 w-full items-center gap-2 rounded-control px-2 ${
+        current ? "bg-shell-ink font-semibold text-shell" : "text-shell-ink-2 hover:bg-shell-raised hover:text-shell-ink"
+      }`}
+    >
+      <FileUp aria-hidden size={15} strokeWidth={1.75} />
+      Value from an annual report
+    </Link>
+  );
+}
+
 export function ThemeToggle() {
   const toggle = (): void => {
     const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
@@ -260,6 +276,9 @@ export function Rail({ views, current, onSelect, dataLines }: RailProps) {
 
       <div className="px-3 pb-4 max-[47.5rem]:pt-3 max-[47.5rem]:pb-2">
         <CompanySearch />
+        <div className="max-[47.5rem]:hidden">
+          <UploadLink />
+        </div>
       </div>
 
       <ul

@@ -17,7 +17,10 @@ const list = (items: string[]): string => (items.length <= 1 ? (items[0] ?? "") 
 
 /** Trading comparables: the peers, their multiples, and what those multiples make the company worth. */
 export function CompsTab() {
-  const { subject, comps, previousComps, peerErrors, retryPeer, quote, hasMarketQuote, store, sources } = useWorkspace();
+  const { subject, comps, previousComps, peerErrors, retryPeer, quote, hasMarketQuote, store, sources, company } = useWorkspace();
+  const filings = company.report
+    ? `${company.identity.name}'s uploaded report, read by Claude; each peer's filings on SEC EDGAR${sources.demoFinancials ? ", saved" : ""}`
+    : `each company's filings on SEC EDGAR${sources.demoFinancials ? ", saved" : ""}`;
   const inputs = useWorkspaceState((state) => state.inputs);
   const previous = useWorkspaceState((state) => state.previous);
   const edit = store.getState().edit;
@@ -163,7 +166,7 @@ export function CompsTab() {
             <TextButton submit>Add</TextButton>
           </form>
         }
-        source={`Source: each company's filings on SEC EDGAR${sources.demoFinancials ? ", saved" : ""}; share prices from ${comps.peers.some((peer) => peer.price !== null) ? "the market data source named on each" : "your entries"}. Amounts in $ millions. Enterprise value is equity market value plus net debt, noncontrolling interests and preferred stock.`}
+        source={`Source: ${filings}; share prices from ${comps.peers.some((peer) => peer.price !== null) ? "the market data source named on each" : "your entries"}. Amounts in $ millions. Enterprise value is equity market value plus net debt, noncontrolling interests and preferred stock.`}
       >
         {(problem || loading.length > 0 || failed.length > 0) && (
           <div className="mb-3 space-y-2">
@@ -195,7 +198,7 @@ export function CompsTab() {
       {comps.peers.length > 0 && (
         <Exhibit
           title="What the multiples are built from: each company's last twelve months"
-          source={`Source: each company's filings on SEC EDGAR${sources.demoFinancials ? ", saved" : ""}. Figures in green are read from a filing; figures in italic are derived from them. Select a figure to see its filing.`}
+          source={`Source: ${filings}. Figures in green are read from a filing or report; figures in italic are derived from them. Select a figure to see its filing.`}
         >
           <Sheet id="comps-figures" caption="Peer figures" unit="$ in millions" columns={tables.figures.columns} rows={tables.figures.rows} />
         </Exhibit>
