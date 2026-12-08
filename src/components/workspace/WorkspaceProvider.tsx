@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
+import { createStore, type StoreApi } from "zustand/vanilla";
 import { toHistoricalFinancials, type CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
 import type { PrecedentsResult } from "@/engines/precedents/engine";
@@ -59,6 +60,8 @@ interface WorkspaceContextValue extends WorkspaceData {
   /** False when no market data source supplied a price, so the analyst may type one. */
   hasMarketQuote: boolean;
   store: WorkspaceStore;
+  /** What a view has on its page that is not an input: a memo, a pasted announcement. Read it with useKept. */
+  kept: StoreApi<Record<string, unknown>>;
   /** The engine-facing statements: the same numbers without their sources. */
   financials: HistoricalFinancials;
   results: WorkspaceResults;
@@ -87,6 +90,7 @@ const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 export function WorkspaceProvider({ data, children }: { data: WorkspaceData; children: ReactNode }) {
   // Created once for this company; the provider is re-keyed when the company changes.
   const [store] = useState(() => createWorkspaceStore(data.defaults));
+  const [kept] = useState(() => createStore<Record<string, unknown>>(() => ({})));
 
   const financials = useMemo(() => toHistoricalFinancials(data.company), [data.company]);
   const inputs = useStore(store, (state) => state.inputs);
@@ -171,6 +175,7 @@ export function WorkspaceProvider({ data, children }: { data: WorkspaceData; chi
       quote,
       hasMarketQuote: data.quote !== null,
       store,
+      kept,
       financials,
       results,
       previousResults,
@@ -182,7 +187,7 @@ export function WorkspaceProvider({ data, children }: { data: WorkspaceData; chi
       precedents,
       previousPrecedents,
     }),
-    [data, quote, store, financials, results, previousResults, subject, peerErrors, retryPeer, comps, previousComps, precedents, previousPrecedents],
+    [data, quote, store, kept, financials, results, previousResults, subject, peerErrors, retryPeer, comps, previousComps, precedents, previousPrecedents],
   );
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
@@ -197,4 +202,18 @@ export function useWorkspace(): WorkspaceContextValue {
 /** Reads one slice of the workspace store, re-rendering only when it changes. */
 export function useWorkspaceState<T>(selector: (state: WorkspaceState) => T): T {
   return useStore(useWorkspace().store, selector);
+}
+
+/**
+ * State that belongs to one view but must outlive it. The workspace shows one
+ * view at a time, so a memo or a pasted announcement held in the view itself
+ * would be thrown away on the way to another tab and back. It lasts as long as
+ * the company stays open. `initial` must be a value that is the same on every
+ * render: a primitive or null.
+ */
+export function useKept<T>(key: string, initial: T): [T, (value: T) => void] {
+  const { kept } = useWorkspace();
+  const value = useStore(kept, (state) => (key in state ? (state[key] as T) : initial));
+  const set = useCallback((next: T) => kept.setState({ [key]: next }), [kept, key]);
+  return [value, set];
 }

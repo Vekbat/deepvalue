@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import {
   dealFromExtraction,
   FIGURE_LABEL,
@@ -11,6 +10,7 @@ import {
 } from "@/ai/dealExtraction";
 import { savedExtraction } from "@/ai/saved";
 import { Notice, TextButton } from "@/components/ui/Notice";
+import { useKept } from "@/components/workspace/WorkspaceProvider";
 import type { Deal } from "@/engines/precedents/engine";
 import { CONSIDERATION_LABEL } from "@/workspace/deals";
 import { useAiStatus } from "./useAiStatus";
@@ -94,11 +94,12 @@ let extractedCounter = 0;
  */
 export function ExtractDeal({ onAdd }: { onAdd: (deal: Deal) => void }) {
   const status = useAiStatus();
-  const [text, setText] = useState("");
-  const [working, setWorking] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [answer, setAnswer] = useState<Answer | null>(null);
-  const [added, setAdded] = useState(false);
+  // Kept by the workspace, so a pasted announcement and its reading survive a visit to another tab.
+  const [text, setText] = useKept("reader/text", "");
+  const [working, setWorking] = useKept("reader/working", false);
+  const [problem, setProblem] = useKept<string | null>("reader/problem", null);
+  const [answer, setAnswer] = useKept<Answer | null>("reader/answer", null);
+  const [added, setAdded] = useKept("reader/added", false);
   const example = savedExtraction();
 
   const read = async (): Promise<void> => {

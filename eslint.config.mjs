@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Review captures and the browser profile the capture tool keeps beside them.
+    ".impeccable/**",
+    "evals/.cache/**",
   ]),
 ]);
 

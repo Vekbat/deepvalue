@@ -1,12 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { Memo, MemoCheck } from "@/ai/memo";
 import { savedMemo } from "@/ai/saved";
 import { useAiStatus } from "@/components/ai/useAiStatus";
 import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice, TextButton } from "@/components/ui/Notice";
-import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
+import { useKept, useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { memoFacts } from "@/workspace/memoFacts";
 
 interface Written {
@@ -82,9 +82,11 @@ export function MemoTab() {
   const facts = useMemo(() => memoFacts({ company, subject, quote, inputs, results, comps, precedents, notes }), [company, subject, quote, inputs, results, comps, precedents, notes]);
   const factsKey = useMemo(() => JSON.stringify(facts), [facts]);
 
-  const [written, setWritten] = useState<Written | null>(null);
-  const [working, setWorking] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  // Kept by the workspace, not by this view: the memo has to be here still after a visit to another tab,
+  // which is when the model is most likely to have changed under it.
+  const [written, setWritten] = useKept<Written | null>("memo/written", null);
+  const [working, setWorking] = useKept("memo/working", false);
+  const [problem, setProblem] = useKept<string | null>("memo/problem", null);
 
   const write = async (): Promise<void> => {
     if (working) return;
