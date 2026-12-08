@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { memoSegments, memoText, type Memo, type MemoCheck } from "@/ai/memo";
 import { savedMemo } from "@/ai/saved";
 import { useAiStatus } from "@/components/ai/useAiStatus";
@@ -165,7 +165,7 @@ const plural = (count: number, one: string, many: string): string => (count === 
  * where it comes from; one the app cannot find is struck out.
  */
 export function MemoTab() {
-  const { company, subject, quote, results, comps, precedents, notes } = useWorkspace();
+  const { company, subject, quote, results, comps, precedents, notes, store } = useWorkspace();
   const inputs = useWorkspaceState((state) => state.inputs);
   const status = useAiStatus();
   const name = company.identity.name;
@@ -212,6 +212,18 @@ export function MemoTab() {
   const struck = figures.filter((segment) => segment.fact === null).map((segment) => segment.text);
   const unsupported = [...new Set(struck.filter((text) => reading?.unsupportedAtWriting.includes(text)))];
   const changed = [...new Set(struck.filter((text) => !reading?.unsupportedAtWriting.includes(text)))];
+
+  // A memo can arrive after the view opened (the saved one waits on the key check, a written one on Claude).
+  // Where there is room for the sources panel, its first headline figure is then selected, as each view's headline is.
+  const shownHeadline = shown?.memo.headline ?? null;
+  useEffect(() => {
+    if (!shownHeadline || !window.matchMedia("(min-width: 1181px)").matches) return;
+    const frame = requestAnimationFrame(() => {
+      if (store.getState().selected) return;
+      document.querySelector<HTMLButtonElement>('[data-cell-id^="memo/title/"]')?.click();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [shownHeadline, store]);
 
   const title: ReactNode =
     shown && reading ? (

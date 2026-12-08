@@ -13,7 +13,8 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod";
 
 /** The model used unless ANTHROPIC_MODEL names another. */
-export const DEFAULT_MODEL = "claude-opus-5-5";
+/** The model the evaluation in evals/RESULTS.md was run on, so a copy with only a key set uses what was tested. */
+export const DEFAULT_MODEL = "claude-sonnet-5-5";
 
 type Environment = Record<string, string | undefined>;
 
