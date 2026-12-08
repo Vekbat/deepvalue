@@ -24,12 +24,13 @@ export function CompanySearch({ autoFocus = false }: { autoFocus?: boolean }) {
   const listId = useId();
   const [query, setQuery] = useState("");
   // Results are kept with the query they answer, so a stale answer is never shown for a newer query.
-  const [answer, setAnswer] = useState<{ query: string; results: SearchResult[]; failed: boolean } | null>(null);
+  const [answer, setAnswer] = useState<{ query: string; results: SearchResult[]; failed: boolean; savedOnly?: boolean } | null>(null);
   const [active, setActive] = useState(0);
   const [open, setOpen] = useState(false);
   const current = answer?.query === query.trim() ? answer : null;
   const results = current?.results ?? [];
   const failed = current?.failed ?? false;
+  const savedOnly = current?.savedOnly ?? false;
 
   // ⌘K (Ctrl K elsewhere) jumps to search from anywhere. A shortcut with a modifier never fires by accident,
   // for a speech-input user dictating text or anyone typing into the page.
@@ -55,8 +56,8 @@ export function CompanySearch({ autoFocus = false }: { autoFocus?: boolean }) {
       try {
         const response = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, { signal: controller.signal });
         if (!response.ok) throw new Error(String(response.status));
-        const body = (await response.json()) as { results: SearchResult[] };
-        setAnswer({ query: trimmed, results: body.results, failed: false });
+        const body = (await response.json()) as { results: SearchResult[]; savedOnly?: boolean };
+        setAnswer({ query: trimmed, results: body.results, failed: false, savedOnly: body.savedOnly });
         setActive(0);
       } catch (error) {
         if ((error as Error).name !== "AbortError") setAnswer({ query: trimmed, results: [], failed: true });
@@ -167,7 +168,9 @@ export function CompanySearch({ autoFocus = false }: { autoFocus?: boolean }) {
                 ? "Searching"
                 : failed
                   ? "Search is unavailable. Type a ticker and press Enter."
-                  : "No company matches. Press Enter to try it as a ticker."}
+                  : savedOnly
+                    ? "Not one of the companies with saved data, the only ones this site opens. Clear the search to see them, or upload a company's accounts."
+                    : "No company matches. Press Enter to try it as a ticker."}
             </li>
           )}
         </ul>

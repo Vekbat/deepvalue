@@ -93,8 +93,12 @@ const SPOKEN_FORM: Record<FigureSource["kind"], string> = {
   missing: ", not available",
 };
 
-/** How far a table must overflow before it scrolls; less than this sits in the page's gutter. */
+/**
+ * How far a table must overflow before it scrolls; less than this sits in the page's gutter. A phone's
+ * gutter is too narrow for that, so there any overflow scrolls rather than widening the page.
+ */
 const SCROLL_THRESHOLD = 24;
+const PHONE = "(max-width: 47.5rem)";
 
 export function Sheet({ id, caption, unit, columns, rows, previousRows, compact, startAtEnd }: SheetProps) {
   const selectedId = useWorkspaceState((state) => state.selected?.id ?? null);
@@ -121,7 +125,8 @@ export function Sheet({ id, caption, unit, columns, rows, previousRows, compact,
     const box = scroller.current;
     if (!box) return;
     const measure = (): void => {
-      const scrolls = box.scrollWidth > box.clientWidth + SCROLL_THRESHOLD;
+      const threshold = window.matchMedia(PHONE).matches ? 1 : SCROLL_THRESHOLD;
+      const scrolls = box.scrollWidth > box.clientWidth + threshold;
       const labelWidth = box.querySelector("thead th")?.getBoundingClientRect().width ?? 0;
       const next = {
         scrolls,
@@ -148,7 +153,7 @@ export function Sheet({ id, caption, unit, columns, rows, previousRows, compact,
   const opened = useRef(false);
   useEffect(() => {
     const box = scroller.current;
-    if (!box || !startAtEnd || !scroll.scrolls || opened.current || !window.matchMedia("(max-width: 47.5rem)").matches) return;
+    if (!box || !startAtEnd || !scroll.scrolls || opened.current || !window.matchMedia(PHONE).matches) return;
     opened.current = true;
     box.scrollLeft = box.scrollWidth;
   }, [scroll.scrolls, startAtEnd]);

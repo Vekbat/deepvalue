@@ -9,6 +9,7 @@ import "server-only";
 import type { DataSourceInfo, WorkspaceData } from "@/components/workspace/WorkspaceProvider";
 import { UnsupportedCompanyError } from "@/data/mapping/build";
 import { toHistoricalFinancials, unsupportedIndustry, type CompanyFinancials } from "@/data/model";
+import { NotInDemoError } from "@/data/providers/demo";
 import { CompanyNotFoundError, ProviderUnavailableError, type MarketQuote } from "@/data/providers/types";
 import {
   equityRiskPremiumFor,
@@ -27,7 +28,7 @@ import { defaultInputs } from "./model";
 
 export type LoadFailure = {
   /** What went wrong, in a form the page can choose a response to. */
-  kind: "invalid-ticker" | "not-found" | "unsupported" | "rate-limited" | "unavailable" | "error";
+  kind: "invalid-ticker" | "not-found" | "not-saved" | "unsupported" | "rate-limited" | "unavailable" | "error";
   message: string;
 };
 
@@ -62,6 +63,9 @@ export async function loadWorkspace(rawTicker: string): Promise<LoadResult> {
     });
     return { ok: true, data };
   } catch (error) {
+    if (error instanceof NotInDemoError) {
+      return { ok: false, failure: { kind: "not-saved", message: error.message } };
+    }
     if (error instanceof CompanyNotFoundError) {
       return { ok: false, failure: { kind: "not-found", message: error.message } };
     }

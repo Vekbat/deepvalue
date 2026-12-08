@@ -19,6 +19,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 const FAILURE_HEADING: Record<LoadFailure["kind"], string> = {
   "invalid-ticker": "That is not a ticker symbol",
   "not-found": "No company with that ticker",
+  "not-saved": "This company is not saved on this site",
   unsupported: "This company cannot be loaded",
   "rate-limited": "The SEC is limiting requests",
   unavailable: "The data source could not be reached",
@@ -28,6 +29,7 @@ const FAILURE_HEADING: Record<LoadFailure["kind"], string> = {
 const FAILURE_NEXT_STEP: Record<LoadFailure["kind"], string> = {
   "invalid-ticker": "Search by ticker or by company name.",
   "not-found": "Check the symbol, or search by company name.",
+  "not-saved": "Open one of the saved companies below, or upload a company's annual report to value it.",
   unsupported: "Companies that file under US accounting rules with the SEC can be loaded. Try another.",
   "rate-limited": "Wait a minute and reload. The saved companies below open without the SEC.",
   unavailable: "Check the connection and reload. The saved companies below open without it.",
@@ -47,6 +49,13 @@ function CompanyUnavailable({ failure }: { failure: LoadFailure }) {
         <h1 className="text-title font-semibold text-balance">{FAILURE_HEADING[failure.kind]}</h1>
         <p className="mt-2 max-w-[60ch] text-lead text-ink-2">{failure.message}</p>
         <p className="mt-1 max-w-[60ch] text-ink-2">{FAILURE_NEXT_STEP[failure.kind]}</p>
+        {failure.kind === "not-saved" && (
+          <p className="mt-3">
+            <Link href="/upload" className="text-claret underline hover:no-underline">
+              Upload a company&rsquo;s annual report
+            </Link>
+          </p>
+        )}
 
         <h2 className="mt-10 mb-2 border-t border-ink pt-3 font-semibold">Companies with saved data</h2>
         <ul className="flex max-w-[44rem] flex-wrap gap-x-4 gap-y-1">

@@ -13,8 +13,13 @@ export async function GET(request: Request) {
   }
 
   try {
-    const matches = await resolveDataSources().financials.search(query, 8);
-    return NextResponse.json({ results: matches.map(({ ticker, name }) => ({ ticker, name })) });
+    const sources = resolveDataSources();
+    const matches = await sources.financials.search(query, 8);
+    return NextResponse.json({
+      results: matches.map(({ ticker, name }) => ({ ticker, name })),
+      // On saved data only, a company missing from the list cannot be opened by its ticker either.
+      savedOnly: sources.demoFinancials,
+    });
   } catch (error) {
     const rateLimited = error instanceof ProviderUnavailableError && error.rateLimited;
     return NextResponse.json({ error: "Search is unavailable right now." }, { status: rateLimited ? 429 : 503 });
