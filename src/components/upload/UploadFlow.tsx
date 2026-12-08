@@ -12,7 +12,7 @@ import type { WorkspaceData } from "@/components/workspace/WorkspaceProvider";
 import type { UploadedReport } from "@/data/model";
 import { longDate } from "@/workspace/format";
 import { ReportReview } from "./ReportReview";
-import { listUploads, newUploadId, onUploadsChange, saveUpload, uploadsText, type UploadEntry } from "./uploads";
+import { listUploads, newUploadId, onUploadsChange, saveUpload, uploadsText, yearsRead, type UploadEntry } from "./uploads";
 
 /** What the server sends back for a report: the reading, figure by figure, and the workspace built on it. */
 interface Reading {
@@ -33,12 +33,6 @@ const TICKER = /^[A-Z0-9][A-Z0-9.\-]{0,7}$/;
 
 const size = (bytes: number): string => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-const yearsRead = (checked: CheckedStatements): string => {
-  const years = checked.fiscalYears.map((entry) => entry.fiscalYear);
-  if (years.length === 0) return "no full years";
-  return years.length === 1 ? `FY${years[0]}` : `FY${years[0]} to FY${years.at(-1)}`;
-};
-
 /** The reading's headline: whose report, which years, and how many of its figures the app found in the text. */
 function reviewTitle(reading: Reading, name: string): string {
   const { figures, verified } = reading.checked;

@@ -7,6 +7,7 @@
 // id of its own, so it never takes the place of a listed company's session.
 // =============================================================================
 
+import type { CheckedStatements } from "@/ai/statementExtraction";
 import type { WorkspaceData } from "@/components/workspace/WorkspaceProvider";
 
 const PREFIX = "deepvalue:upload:";
@@ -31,6 +32,23 @@ export interface StoredUpload extends UploadEntry {
 }
 
 export const uploadSessionKey = (id: string): string => `upload-${id}`;
+
+/** The id the saved example is kept under. */
+export const EXAMPLE_ID = "example";
+
+/** The fiscal years a reading covers, as "FY2021 to FY2025". */
+export const yearsRead = (checked: CheckedStatements): string => {
+  const years = checked.fiscalYears.map((entry) => entry.fiscalYear);
+  if (years.length === 0) return "no full years";
+  return years.length === 1 ? `FY${years[0]}` : `FY${years[0]} to FY${years.at(-1)}`;
+};
+
+/**
+ * What the app would build the example's workspace from today: its reference
+ * rates and starting assumptions. A kept copy that differs was built by an
+ * earlier version of the app.
+ */
+export const exampleFingerprint = (workspace: WorkspaceData): string => JSON.stringify([workspace.referenceNotes, workspace.defaults, workspace.company.warnings]);
 
 export function listUploads(raw: string = uploadsText()): UploadEntry[] {
   try {
