@@ -160,12 +160,12 @@ interface LeaderGeometry {
  * The hairline from the selected figure to its entry in the sources panel.
  * Drawn only while both ends are on screen.
  */
-export function Leader({ scrollContainer }: { scrollContainer: React.RefObject<HTMLElement | null> }) {
+export function Leader({ scrollContainer, view }: { scrollContainer: React.RefObject<HTMLElement | null>; view: string }) {
   const selectedId = useWorkspaceState((state) => state.selected?.id ?? null);
   const { results } = useWorkspace();
   const [geometry, setGeometry] = useState<LeaderGeometry | null>(null);
-  // The first figure a line is drawn to is the one the view opened on.
-  const openedOn = useRef<string | null>(null);
+  // The first figure a line is drawn to in each view is the one that view opened on.
+  const openedOn = useRef<{ view: string; id: string | null } | null>(null);
 
   // Measured on the next frame after anything that can move either end: the
   // selection, a recompute, a resize, or scrolling inside any panel or table.
@@ -200,11 +200,11 @@ export function Leader({ scrollContainer }: { scrollContainer: React.RefObject<H
       const y2 = Math.round(to.top + to.height / 2 + dy) + 0.5;
       const elbow = Math.round(bounds.right - 10 + dx) + 0.5;
       const startY = Math.floor(y1 + dy) + 0.5;
-      openedOn.current ??= selectedId;
+      if (openedOn.current?.view !== view) openedOn.current = { view, id: selectedId };
       setGeometry({
         path: `M${x1} ${startY}H${elbow}V${y2}H${x2}`,
         length: Math.abs(elbow - x1) + Math.abs(y2 - startY) + Math.abs(x2 - elbow),
-        drawIn: selectedId !== openedOn.current,
+        drawIn: selectedId !== openedOn.current.id,
       });
     };
 
@@ -239,7 +239,7 @@ export function Leader({ scrollContainer }: { scrollContainer: React.RefObject<H
       window.removeEventListener("resize", schedule);
       window.removeEventListener("scroll", schedule, true);
     };
-  }, [selectedId, results, scrollContainer]);
+  }, [selectedId, results, scrollContainer, view]);
 
   if (!geometry) return null;
   return (

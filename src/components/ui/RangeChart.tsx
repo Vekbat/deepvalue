@@ -126,14 +126,14 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
                     {perShare(row.high)}
                   </span>
                 </>
-              ) : left < 14 ? (
+              ) : left < 9 ? (
                 <span
                   className="figures pointer-events-none absolute top-1/2 -translate-y-1/2 bg-paper pl-1.5 text-table leading-none whitespace-nowrap"
                   style={{ left: `${left + width}%` }}
                 >
                   {perShare(row.low)} to {perShare(row.high)}
                 </span>
-              ) : left + width > 86 ? (
+              ) : left + width > 91 ? (
                 <span
                   className="figures pointer-events-none absolute top-1/2 -translate-x-full -translate-y-1/2 bg-paper pr-1.5 text-table leading-none whitespace-nowrap"
                   style={{ left: `${left}%` }}

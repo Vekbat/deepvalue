@@ -107,7 +107,7 @@ function Frame({ initialView }: { initialView: string }) {
         <SourcesPanel />
       </div>
 
-      <Leader scrollContainer={scrollRef} />
+      <Leader scrollContainer={scrollRef} view={view} />
     </div>
   );
 }
