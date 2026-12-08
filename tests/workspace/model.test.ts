@@ -23,6 +23,9 @@ import {
   entryEnterpriseValue,
   entryFigures,
   evaluate,
+  quoteInUse,
+  SPONSOR_RETURN_BAND,
+  sponsorPrice,
   transactionFor,
   type CostOfCapitalReference,
   type WorkspaceInputs,
@@ -405,5 +408,107 @@ describe("every saved company", () => {
       });
     }
     expect(results.dcf.upside.enterpriseValue).toBeGreaterThan(results.dcf.downside.enterpriseValue);
+  });
+});
+
+describe("what a sponsor could pay", () => {
+  const financials = company();
+  const { inputs } = defaultInputs(financials, quote, reference);
+  const entry = entryFigures(financials);
+  const price = sponsorPrice(financials, inputs);
+
+  /** The base-case return of a buyout priced at this value per share. */
+  const returnAt = (perShare: number): number => {
+    const enterpriseValue = perShare * entry.dilutedShares + entry.netDebt;
+    const priced: WorkspaceInputs = {
+      ...inputs,
+      deal: { ...inputs.deal, entryMode: "multiple", entryMultiple: enterpriseValue / entry.ltmEbitda },
+    };
+    const result = evaluate(financials, quote, priced).lbo.base;
+    if (!result.ok) throw new Error(result.error);
+    return result.output.returns.grossIrr!;
+  };
+
+  it("is the price at which the buyout earns exactly the target return", () => {
+    expect(price.reason).toBeNull();
+    const atMinimum = returnAt(price.atMinimumReturn!);
+    const atDemanding = returnAt(price.atDemandingReturn!);
+    // The answer is a price that can be paid: it earns the target, and by no more than a rounding.
+    expect(atMinimum).toBeGreaterThanOrEqual(SPONSOR_RETURN_BAND.minimum);
+    expect(atMinimum).toBeLessThan(SPONSOR_RETURN_BAND.minimum + 0.002);
+    expect(atDemanding).toBeGreaterThanOrEqual(SPONSOR_RETURN_BAND.demanding);
+    expect(atDemanding).toBeLessThan(SPONSOR_RETURN_BAND.demanding + 0.002);
+  });
+
+  it("is lower for the more demanding return", () => {
+    expect(price.atDemandingReturn!).toBeLessThan(price.atMinimumReturn!);
+  });
+
+  it("rises from the downside case to the upside", () => {
+    const results = evaluate(financials, quote, inputs).sponsorPrice;
+    expect(results.downside.atMinimumReturn!).toBeLessThan(results.base.atMinimumReturn!);
+    expect(results.base.atMinimumReturn!).toBeLessThan(results.upside.atMinimumReturn!);
+  });
+
+  it("falls when the exit multiple is cut", () => {
+    const cheaperExit = sponsorPrice(financials, { ...inputs, deal: { ...inputs.deal, exitMultiple: inputs.deal.exitMultiple - 2 } });
+    expect(cheaperExit.atMinimumReturn!).toBeLessThan(price.atMinimumReturn!);
+  });
+
+  it("does not depend on how the offer itself is priced", () => {
+    const repriced = sponsorPrice(financials, { ...inputs, deal: { ...inputs.deal, premiumPct: 0.6 } });
+    // The exit multiple is an input of its own, so the answer moves only if that does.
+    expect(repriced.atMinimumReturn!).toBeCloseTo(price.atMinimumReturn!, 9);
+  });
+
+  it("says why when there is no EBITDA to size a buyout on", () => {
+    const lossMaking = company();
+    for (const statement of lossMaking.annual.incomeStatements) statement.ebitda = -1 * M;
+    const result = sponsorPrice(lossMaking, inputs);
+    expect(result.atMinimumReturn).toBeNull();
+    expect(result.reason).toContain("EBITDA");
+  });
+});
+
+describe("the share price in use", () => {
+  const { inputs } = defaultInputs(company(), null, reference);
+
+  it("is the market quote when there is one, whatever was typed", () => {
+    expect(quoteInUse(quote, { ...inputs, sharePrice: 55 }, "TEST")).toBe(quote);
+  });
+
+  it("is the typed price when there is no quote, marked as entered by hand", () => {
+    const typed = quoteInUse(null, { ...inputs, sharePrice: 55 }, "TEST")!;
+    expect(typed).toMatchObject({ ticker: "TEST", price: 55, manual: true, yearLow: null, yearHigh: null });
+  });
+
+  it("is nothing when neither exists", () => {
+    expect(quoteInUse(null, inputs, "TEST")).toBeNull();
+    expect(quoteInUse(null, { ...inputs, sharePrice: 0 }, "TEST")).toBeNull();
+  });
+
+  it("lets the DCF be compared with a typed price", () => {
+    const financials = company();
+    const typed = quoteInUse(null, { ...inputs, sharePrice: 40 }, "TEST");
+    const results = evaluate(financials, typed, inputs);
+    expect(results.dcf.base.reverseDCF.impliedRevenueCAGR).not.toBeNull();
+  });
+});
+
+describe("every saved company: what a sponsor could pay", () => {
+  const loaded = new Map<string, HistoricalFinancials>();
+  beforeAll(async () => {
+    for (const ticker of DEMO_TICKERS) loaded.set(ticker, toHistoricalFinancials((await loadSnapshot(ticker)).financials));
+  });
+
+  it.each(DEMO_TICKERS)("%s: a positive range, in dollars a share", (ticker) => {
+    const financials = loaded.get(ticker)!;
+    const { inputs } = defaultInputs(financials, null, reference);
+    const price = sponsorPrice(financials, inputs);
+    expect(price.reason, ticker).toBeNull();
+    expect(price.atDemandingReturn!, ticker).toBeGreaterThan(0);
+    expect(price.atDemandingReturn!, ticker).toBeLessThanOrEqual(price.atMinimumReturn!);
+    // A share price, not a share count gone wrong.
+    expect(price.atMinimumReturn!, ticker).toBeLessThan(10_000);
   });
 });

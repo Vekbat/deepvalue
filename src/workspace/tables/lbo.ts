@@ -10,6 +10,7 @@ import { VALUATION_CASES } from "@/engines/shared/defaults";
 import { multiple, percent, type FigureKind } from "@/workspace/format";
 import {
   entryEnterpriseValue,
+  SPONSOR_RETURN_BAND,
   type DealTranche,
   type EntryFigures,
   type LboDeal,
@@ -69,8 +70,30 @@ export function lboSummaryRows(results: WorkspaceResults): { columns: SheetColum
       row("exitEquity", "Sponsor proceeds at exit", (o) => dollars(o.returns.sponsorExitEquity, "Equity value at exit × the sponsor's share of the equity."), "total"),
       row("moic", "Multiple of money", (o) => model(o.returns.grossMoic, "multiple", "Sponsor proceeds, including any dividends, ÷ sponsor equity invested.", 2), "total"),
       row("irr", "Internal rate of return", (o) => model(o.returns.grossIrr, "percent", "The yearly rate at which the sponsor's proceeds, discounted, equal the equity invested."), "total"),
+      ...sponsorPriceRows(results),
     ],
   };
+}
+
+/**
+ * The price per share at which the buyout earns each end of a sponsor's target
+ * return, with the debt package and exit terms as entered. Shown on the LBO tab
+ * and beside the other methods on the Overview.
+ */
+export function sponsorPriceRows(results: WorkspaceResults): SheetRow[] {
+  const cells = (pick: "atMinimumReturn" | "atDemandingReturn", target: number): SheetCell[] =>
+    VALUATION_CASES.map((c): SheetCell => {
+      const price = results.sponsorPrice[c];
+      const formula = `The price per share at which the buyout returns ${percent(target, 0)} a year to the sponsor, found by repricing the offer with the debt raised and the exit terms unchanged.`;
+      return price.reason === null
+        ? model(price[pick], "perShare", formula)
+        : { value: null, kind: "perShare", source: { kind: "missing", reason: price.reason } };
+    });
+  return [
+    { key: "section-pay", label: "What a sponsor could pay, per share" },
+    { key: "payAtMinimum", label: `For a ${percent(SPONSOR_RETURN_BAND.minimum, 0)} yearly return`, style: "total", cells: cells("atMinimumReturn", SPONSOR_RETURN_BAND.minimum) },
+    { key: "payAtDemanding", label: `For a ${percent(SPONSOR_RETURN_BAND.demanding, 0)} yearly return`, cells: cells("atDemandingReturn", SPONSOR_RETURN_BAND.demanding) },
+  ];
 }
 
 interface DealSpec {
@@ -321,6 +344,8 @@ export function lboSensitivityRows<T extends { irr: number | null }>(
   rowLabel: (value: number) => string,
   columnLabel: (value: number) => string,
   formula: string,
+  /** The column value at the assumptions in use, when it is one of the columns. */
+  baseColumnValue?: number,
 ): { columns: SheetColumn[]; rows: SheetRow[] } {
   const unique = (values: number[]): number[] => [...new Set(values.map((value) => Number(value.toFixed(6))))];
   const rowValues = unique(cells.map(rowOf));
@@ -328,13 +353,15 @@ export function lboSensitivityRows<T extends { irr: number | null }>(
   const find = (row: number, column: number): T | undefined =>
     cells.find((cell) => Math.abs(rowOf(cell) - row) < 1e-5 && Math.abs(columnOf(cell) - column) < 1e-5);
   const middle = Math.floor(rowValues.length / 2);
+  // The column in use is named by the caller; the engine centres rows on the assumption in use.
+  const baseColumn = baseColumnValue === undefined ? -1 : columnValues.findIndex((value) => Math.abs(value - baseColumnValue) < 1e-5);
   return {
-    columns: columnValues.map((value, i) => ({ key: `c${i}`, label: columnLabel(value) })),
+    columns: columnValues.map((value, i) => ({ key: `c${i}`, label: columnLabel(value), base: i === baseColumn })),
     rows: rowValues.map((row, r) => ({
       key: `r${r}`,
       label: rowLabel(row),
       style: r === middle ? ("total" as const) : undefined,
-      cells: columnValues.map((column) => model(find(row, column)?.irr ?? null, "percent", formula)),
+      cells: columnValues.map((column, c) => ({ ...model(find(row, column)?.irr ?? null, "percent", formula), base: r === middle && c === baseColumn })),
     })),
   };
 }

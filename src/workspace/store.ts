@@ -27,6 +27,8 @@ export type FigureSource =
       note?: string;
     }
   | { kind: "derived"; formula: string }
+  /** Derived, but from a line the filings do not state, so it is an estimate. */
+  | { kind: "estimated"; formula: string; caveat: string }
   | { kind: "input"; basis: string; overrides?: "dcf" | "lbo" }
   | { kind: "model"; formula: string }
   | { kind: "missing"; reason: string };
@@ -95,7 +97,13 @@ export function createWorkspaceStore(defaults: WorkspaceInputs): WorkspaceStore 
     reset: () => {
       const { inputs, defaults: original, past } = get();
       if (inputs === original) return;
-      const restored = { ...original, activeCase: inputs.activeCase };
+      // The case in view and a typed share price are not assumptions of the model; they stay.
+      const restored = {
+        ...original,
+        activeCase: inputs.activeCase,
+        sharePrice: inputs.sharePrice,
+        deal: { ...original.deal, sharePrice: inputs.sharePrice ?? original.deal.sharePrice },
+      };
       set({ inputs: restored, previous: inputs, past: [...past, inputs].slice(-HISTORY_LIMIT), future: [] });
     },
 
@@ -188,6 +196,23 @@ export function setHorizon(inputs: WorkspaceInputs, years: SharedOperatingAssump
       ...inputs.deal,
       baseRateForecast: forYears(inputs.deal.baseRateForecast, years),
       exitYear: Math.min(inputs.deal.exitYear, years),
+    },
+  };
+}
+
+/**
+ * Sets the share price the analyst typed, for a company with no market quote.
+ * The buyout reads it too, so the offer can be priced at a premium to it.
+ */
+export function setSharePrice(inputs: WorkspaceInputs, price: number | null): WorkspaceInputs {
+  if (inputs.sharePrice === price) return inputs;
+  return {
+    ...inputs,
+    sharePrice: price,
+    deal: {
+      ...inputs.deal,
+      sharePrice: price,
+      entryMode: price === null ? "multiple" : inputs.deal.entryMode,
     },
   };
 }

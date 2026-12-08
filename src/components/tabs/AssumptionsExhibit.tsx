@@ -8,6 +8,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { projectionBaseRevenue } from "@/engines/dcf/engine";
 import type { OperatingField, ProjectionHorizon } from "@/engines/shared/projections";
+import { annotate, caveatsFor } from "@/workspace/caveats";
 import { percent } from "@/workspace/format";
 import { clearOverride, setHorizon } from "@/workspace/store";
 import { assumptionTable, type AssumptionScope } from "@/workspace/tables/assumptions";
@@ -37,7 +38,7 @@ const list = (items: string[]): string =>
  * edit there changes that model alone.
  */
 export function AssumptionsExhibit({ scope }: { scope: AssumptionScope }) {
-  const { store, results, previousResults, defaults, financials } = useWorkspace();
+  const { store, results, previousResults, defaults, financials, company, fieldNotes } = useWorkspace();
   const inputs = useWorkspaceState((state) => state.inputs);
   const previous = useWorkspaceState((state) => state.previous);
   const edit = store.getState().edit;
@@ -53,6 +54,8 @@ export function AssumptionsExhibit({ scope }: { scope: AssumptionScope }) {
     () => (previous && previousResults ? assumptionTable({ inputs: previous, defaults, scope, baseRevenue, lastFiscalYear, edit }) : null),
     [previous, previousResults, defaults, scope, baseRevenue, lastFiscalYear, edit],
   );
+
+  const marked = useMemo(() => annotate([table.rows], caveatsFor(company, fieldNotes)), [table.rows, company, fieldNotes]);
 
   const firstGrowth = table.rows.find((row) => row.key === "revenueGrowth")?.cells?.[0]?.value ?? null;
   const lastGrowth = table.rows.find((row) => row.key === "revenueGrowth")?.cells?.at(-1)?.value ?? null;
@@ -85,6 +88,7 @@ export function AssumptionsExhibit({ scope }: { scope: AssumptionScope }) {
           />
         ) : undefined
       }
+      notes={marked.notes}
       source={
         <>
           Source: starting values are derived from the company&apos;s filings; select a figure to see how.
@@ -115,7 +119,7 @@ export function AssumptionsExhibit({ scope }: { scope: AssumptionScope }) {
         caption="Operating assumptions"
         unit="$ in millions"
         columns={table.columns}
-        rows={table.rows}
+        rows={marked.tables[0]!}
         previousRows={previousTable?.rows}
       />
     </Exhibit>

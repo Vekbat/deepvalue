@@ -11,6 +11,7 @@ const formatDate = (iso: string): string => dateFormat.format(new Date(`${iso}T0
 const KIND_LABEL: Record<FigureSource["kind"], string> = {
   reported: "Reported in a filing",
   derived: "Derived from reported figures",
+  estimated: "Estimated: the filings do not state this line",
   input: "Assumption",
   model: "Computed by the model",
   missing: "Not available",
@@ -52,6 +53,13 @@ function SourceDetail({ source }: { source: FigureSource }) {
     case "derived":
     case "model":
       return <p>{source.formula}</p>;
+    case "estimated":
+      return (
+        <>
+          <p>{source.caveat}</p>
+          <p className="mt-2 text-ink-2">{source.formula}</p>
+        </>
+      );
     case "input":
       return (
         <>
@@ -68,9 +76,11 @@ function SourceDetail({ source }: { source: FigureSource }) {
   }
 }
 
-const LEGEND: { sample: string; className: string; meaning: string }[] = [
-  { sample: "1,234", className: "text-sourced", meaning: "Reported in an SEC filing" },
-  { sample: "1,234", className: "text-ink", meaning: "Computed" },
+const LEGEND: { sample: string; className: string; meaning: string; ring?: boolean }[] = [
+  { sample: "1,234", className: "text-sourced", meaning: "Read from an SEC filing" },
+  { sample: "1,234", className: "text-ink italic", meaning: "Derived from the filings" },
+  { sample: "1,234", className: "text-ink italic", meaning: "Estimated: not stated in the filings", ring: true },
+  { sample: "1,234", className: "text-ink", meaning: "Computed by a model" },
   { sample: "1,234", className: "text-input border-b border-dotted border-current", meaning: "An assumption you can edit" },
   { sample: "1,234", className: "text-input border-b border-solid border-current", meaning: "Changed for one model only" },
   { sample: "—", className: "text-ink-3", meaning: "Not available" },
@@ -125,9 +135,10 @@ export function SourcesPanel() {
         <h3 className="mb-1.5 text-note font-semibold text-ink-2">How figures are marked</h3>
         <ul className="space-y-1 text-note">
           {LEGEND.map((entry) => (
-            <li key={entry.meaning} className="grid grid-cols-[3rem_1fr] items-baseline gap-2">
-              <span className="figures text-right text-table">
+            <li key={entry.meaning} className="grid grid-cols-[3.25rem_1fr] items-baseline gap-2">
+              <span className="figures relative pr-2 text-right text-table">
                 <span className={entry.className}>{entry.sample}</span>
+                {entry.ring && <span aria-hidden className="absolute top-1/2 right-0 -mt-[0.15625rem] size-[0.3125rem] rounded-full border border-ink" />}
               </span>
               <span className="text-ink-2">{entry.meaning}</span>
             </li>

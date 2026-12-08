@@ -3,7 +3,7 @@
 import { Moon, Search, Sun } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 export interface ViewLink {
   id: string;
@@ -172,19 +172,14 @@ export function CompanySearch({ autoFocus = false }: { autoFocus?: boolean }) {
   );
 }
 
-/** The theme is an attribute on the document; this follows it wherever it is changed from. */
-function subscribeToTheme(onChange: () => void): () => void {
-  const observer = new MutationObserver(onChange);
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-  return () => observer.disconnect();
-}
-const currentTheme = (): "light" | "dark" => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
-
+/**
+ * The theme is an attribute on the document, set before the page paints. Which
+ * label the control shows is decided in CSS from that attribute, so it is right
+ * from the first frame and never waits for the page to become interactive.
+ */
 export function ThemeToggle() {
-  const theme = useSyncExternalStore(subscribeToTheme, currentTheme, () => "light" as const);
-
   const toggle = (): void => {
-    const next = theme === "dark" ? "light" : "dark";
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = next;
     try {
       localStorage.setItem("theme", next);
@@ -193,15 +188,20 @@ export function ThemeToggle() {
     }
   };
 
-  const Icon = theme === "dark" ? Sun : Moon;
   return (
     <button
       type="button"
       onClick={toggle}
       className="flex h-8 w-full items-center gap-2 rounded-control px-2 text-shell-ink-2 hover:bg-shell-raised hover:text-shell-ink"
     >
-      <Icon aria-hidden size={15} strokeWidth={1.75} />
-      {theme === "dark" ? "Light theme" : "Dark theme"}
+      <span className="when-light">
+        <Moon aria-hidden size={15} strokeWidth={1.75} />
+        Dark theme
+      </span>
+      <span className="when-dark">
+        <Sun aria-hidden size={15} strokeWidth={1.75} />
+        Light theme
+      </span>
     </button>
   );
 }
@@ -249,15 +249,24 @@ export function Rail({ views, current, onSelect, dataLines }: RailProps) {
         })}
       </ul>
 
-      <div className="shrink-0 space-y-3 border-t border-shell-rule px-3 py-3 max-[760px]:hidden">
-        <ul className="space-y-1 px-2 text-note leading-snug text-shell-ink-2">
-          {dataLines.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-        <ThemeToggle />
-        <p className="px-2 text-note leading-snug text-shell-ink-2">Educational tool. Not investment advice.</p>
+      <div className="shrink-0 border-t border-shell-rule px-3 py-3 max-[760px]:hidden">
+        <ShellFoot dataLines={dataLines} />
       </div>
     </nav>
+  );
+}
+
+/** Where the data comes from, the theme control and the disclaimer. At the foot of the rail, or of the page on a phone. */
+export function ShellFoot({ dataLines }: { dataLines: string[] }) {
+  return (
+    <div className="space-y-3">
+      <ul className="space-y-1 px-2 text-note leading-snug text-shell-ink-2">
+        {dataLines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      <ThemeToggle />
+      <p className="px-2 text-note leading-snug text-shell-ink-2">Educational tool. Not investment advice.</p>
+    </div>
   );
 }

@@ -25,6 +25,19 @@
     U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
+/* The italic, for figures this app computed from the filings rather than read from them.
+   Figures only, so the Latin range is enough. */
+@font-face {
+  font-family: "Archivo";
+  font-style: italic;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+  src: url("/fonts/archivo-italic-wdth-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 /* ── Colour ───────────────────────────────────────────────────────────────── */
 /* Roles, not swatches. Each theme assigns every role; components use roles only. */
 
@@ -74,22 +87,22 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  /* The shell stays claret after dark; the work area drops to a warm near-black beside it. */
+  /* The shell stays claret after dark; the work area drops to a wine-black of the same hue beside it. */
   --shell: oklch(0.255 0.078 14);
   --shell-raised: oklch(0.315 0.09 14);
   --shell-rule: oklch(0.37 0.08 14);
   --shell-ink: oklch(0.95 0.012 30);
   --shell-ink-2: oklch(0.79 0.04 20);
 
-  --paper: oklch(0.178 0.006 30);
-  --panel: oklch(0.212 0.008 30);
-  --panel-strong: oklch(0.255 0.012 30);
-  --rule: oklch(0.295 0.012 30);
-  --rule-strong: oklch(0.45 0.016 30);
+  --paper: oklch(0.172 0.02 14);
+  --panel: oklch(0.205 0.024 14);
+  --panel-strong: oklch(0.25 0.03 14);
+  --rule: oklch(0.3 0.03 14);
+  --rule-strong: oklch(0.46 0.035 14);
 
-  --ink: oklch(0.935 0.006 60);
-  --ink-2: oklch(0.78 0.01 50);
-  --ink-3: oklch(0.67 0.012 40);
+  --ink: oklch(0.935 0.008 30);
+  --ink-2: oklch(0.79 0.014 24);
+  --ink-3: oklch(0.68 0.018 20);
 
   --input: oklch(0.77 0.125 258);
   --input-tint: oklch(0.29 0.05 262);
@@ -104,8 +117,10 @@
   --error-tint: oklch(0.3 0.06 28);
   --moved: oklch(0.8 0.15 80);
 
-  --chart-range: oklch(0.66 0.13 14);
-  --chart-context: oklch(0.56 0.014 30);
+  /* The context bar is a cool grey here: a warm one sits too close to the claret bars for
+     red-weak vision on this ground. Checked with the dataviz palette validator. */
+  --chart-range: oklch(0.68 0.13 14);
+  --chart-context: oklch(0.5 0.02 250);
 }
 
 @theme inline {
@@ -263,7 +278,7 @@ textarea {
   background: var(--panel);
 }
 
-/* Section heading: reversed out. */
+/* Section heading: a tinted band. Reversal is kept for the one cell in a table that is the answer. */
 .sheet tr.section th,
 .sheet tr.section td {
   background: var(--panel-strong);
@@ -301,13 +316,38 @@ textarea {
   padding-left: 1.5rem;
 }
 
+/* On a phone the label column gives its width to the figures, and long labels wrap. */
+@media (max-width: 760px) {
+  .sheet tbody th,
+  .sheet thead th:first-child {
+    min-width: 7.5rem;
+    max-width: 42vw;
+    padding: 0.25rem 0.5rem 0.25rem 0;
+    white-space: normal;
+    line-height: 1.25;
+  }
+  .sheet tr.ratio th,
+  .sheet tr.indent th {
+    padding-left: 0.625rem;
+  }
+  .sheet thead th {
+    padding: 0 0.5rem;
+  }
+  .sheet .cell {
+    min-width: 3.5rem;
+    padding: 0 0.5rem;
+  }
+}
+
 /* ── Figure cells ─────────────────────────────────────────────────────────── */
 /* Where a figure comes from is told by form as well as colour:
-   sourced from a filing   green
-   computed                ink
-   the analyst's input     blue, dotted underline
-   a model's own override  blue, solid underline
-   not available           a dash, in the quietest ink */
+   read from a filing        green, upright
+   derived from the filings  ink, italic
+   estimated                 ink, italic, with a ring after it
+   computed by a model       ink, upright
+   the analyst's input       blue, dotted underline
+   a model's own override    blue, solid underline
+   not available             a dash, in the quietest ink */
 
 .cell {
   position: relative;
@@ -337,8 +377,53 @@ button.cell:hover {
 .cell[data-source="reported"] {
   color: var(--sourced);
 }
+.cell[data-source="derived"],
+.cell[data-source="estimated"] {
+  font-style: italic;
+}
+/* An estimate: a line the filings do not state, built from lines they do. */
+.cell[data-source="estimated"]::after {
+  content: "";
+  position: absolute;
+  right: 0.125rem;
+  top: 50%;
+  width: 0.3125rem;
+  height: 0.3125rem;
+  margin-top: -0.15625rem;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
 .cell[data-source="missing"] {
   color: var(--ink-3);
+}
+
+/* The base case in a sensitivity table: its column and row are weighted, and the cell where they meet is reversed out. */
+.sheet th.base,
+.sheet td.base .cell {
+  font-weight: 600;
+}
+.cell[data-base="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+button.cell[data-base="true"]:hover {
+  background: var(--ink-2);
+}
+.cell[data-base="true"][aria-pressed="true"] {
+  background: var(--claret);
+  color: var(--paper);
+  box-shadow: none;
+}
+
+/* A reference mark after a row label, keyed to a note at the foot of the exhibit. */
+.note-mark {
+  font-stretch: 100%;
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1;
+  vertical-align: 0.3em;
+  margin-left: 0.2em;
+  color: var(--claret);
 }
 .cell[data-source="input"] .cell-text {
   color: var(--input);
@@ -358,15 +443,19 @@ button.cell:hover {
   outline-offset: -2px;
 }
 
-/* A figure the last edit moved keeps a mark at its leading edge until the next edit. */
-.cell[data-moved="true"]::before {
+/* A figure the last edit moved keeps a mark just ahead of it until the next edit. */
+.cell-text {
+  position: relative;
+  display: inline-block;
+}
+.cell[data-moved="true"] .cell-text::before {
   content: "";
   position: absolute;
-  left: 0.125rem;
+  right: 100%;
   top: 50%;
   width: 0.25rem;
   height: 0.25rem;
-  margin-top: -0.125rem;
+  margin: -0.125rem 0.3125rem 0 0;
   background: var(--moved);
 }
 
@@ -387,6 +476,24 @@ button.cell:hover {
   color: var(--error);
   background: var(--error-tint);
   box-shadow: inset 0 0 0 1px var(--error);
+}
+
+/* What is wrong with an entry, said above the cell it was typed into. */
+.sheet td {
+  position: relative;
+}
+.cell-error {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  z-index: 4;
+  padding: 0.125rem 0.5rem;
+  font-stretch: 100%;
+  font-size: var(--text-note);
+  line-height: 1.4;
+  white-space: nowrap;
+  color: var(--paper);
+  background: var(--error);
 }
 
 /* ── Motion ───────────────────────────────────────────────────────────────── */
@@ -410,7 +517,7 @@ button.cell:hover {
   }
 }
 
-.cell[data-moved="true"]::before {
+.cell[data-moved="true"] .cell-text::before {
   animation: moved-settle 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -421,7 +528,21 @@ button.cell:hover {
 
 @media (prefers-reduced-motion: reduce) {
   .leader-path,
-  .cell[data-moved="true"]::before {
+  .cell[data-moved="true"] .cell-text::before {
     animation: none;
   }
+}
+
+/* ── Theme control ────────────────────────────────────────────────────────── */
+/* Which label shows is decided by the document's theme in CSS, so it is right from the first paint. */
+
+.when-dark,
+[data-theme="dark"] .when-light {
+  display: none;
+}
+[data-theme="dark"] .when-dark {
+  display: contents;
+}
+.when-light {
+  display: contents;
 }

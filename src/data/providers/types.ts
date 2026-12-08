@@ -32,6 +32,8 @@ export interface MarketQuote {
   asOf: string;
   /** Where the quote came from, for display. */
   source: string;
+  /** True when the price was typed by the person using the app rather than read from a market data source. */
+  manual?: boolean;
 }
 
 /** Price, market capitalisation and 52-week range. */

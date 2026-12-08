@@ -10,6 +10,8 @@ export interface SheetColumn {
   label: string;
   /** A projected period, as opposed to a reported one. */
   projected?: boolean;
+  /** The column of the assumption in use, in a sensitivity table. */
+  base?: boolean;
 }
 
 export interface SheetCell {
@@ -22,6 +24,8 @@ export interface SheetCell {
   /** Smallest and largest values the cell accepts, in the cell's own unit (0.05 for 5%). */
   min?: number;
   max?: number;
+  /** The cell at the assumptions in use, in a sensitivity table: the one the others are read against. */
+  base?: boolean;
 }
 
 export interface SheetRow {
@@ -32,6 +36,8 @@ export interface SheetRow {
   cells?: (SheetCell | null)[];
   /** Shown after the label, e.g. a tag saying the row is overridden. */
   labelExtra?: ReactNode;
+  /** Reference marks keyed to the notes at the foot of the exhibit. */
+  marks?: string[];
 }
 
 interface SheetProps {
@@ -48,6 +54,9 @@ interface SheetProps {
 }
 
 const cellId = (sheetId: string, rowKey: string, columnKey: string): string => `${sheetId}/${rowKey}/${columnKey}`;
+
+const columnClass = (column: SheetColumn): string | undefined =>
+  [column.projected ? "projected" : "", column.base ? "base" : ""].filter(Boolean).join(" ") || undefined;
 
 function moved(now: number | null, before: number | null | undefined): boolean {
   if (before === undefined) return false;
@@ -86,7 +95,7 @@ export function Sheet({ id, caption, unit, columns, rows, previousRows }: SheetP
               {unit}
             </th>
             {columns.map((column) => (
-              <th key={column.key} scope="col" className={column.projected ? "projected" : undefined}>
+              <th key={column.key} scope="col" className={columnClass(column)}>
                 {column.label}
               </th>
             ))}
@@ -108,13 +117,19 @@ export function Sheet({ id, caption, unit, columns, rows, previousRows }: SheetP
               <tr key={row.key} className={row.style}>
                 <th scope="row">
                   <span className="text">{row.label}</span>
+                  {row.marks && row.marks.length > 0 && (
+                    <sup className="note-mark">
+                      <span className="sr-only">See note </span>
+                      {row.marks.join(",")}
+                    </sup>
+                  )}
                   {row.labelExtra}
                 </th>
                 {columns.map((column, columnIndex) => {
                   const cell = row.cells?.[columnIndex] ?? null;
                   const identity = cellId(id, row.key, column.key);
                   return (
-                    <td key={column.key} className={column.projected ? "projected" : undefined}>
+                    <td key={column.key} className={columnClass(column)}>
                       {cell && (
                         <FigureCell
                           id={identity}
@@ -252,8 +267,20 @@ function FigureCell({ id, rowLabel, columnLabel, cell, row, column, selected, ta
   };
 
   if (editing) {
+    const range =
+      cell.min !== undefined && cell.max !== undefined
+        ? `Enter a number from ${formatFigure(cell.min, cell.kind, cell.decimals)} to ${formatFigure(cell.max, cell.kind, cell.decimals)}`
+        : "Enter a number";
+    const errorId = `${id}/error`;
     return (
-      <input
+      <>
+        {invalid && (
+          <span id={errorId} role="alert" className="cell-error">
+            {range}. Esc keeps the old value.
+          </span>
+        )}
+        <input
+          aria-describedby={invalid ? errorId : undefined}
         className="cell-input figures"
         autoFocus
         inputMode="decimal"
@@ -286,7 +313,8 @@ function FigureCell({ id, rowLabel, columnLabel, cell, row, column, selected, ta
             stopEditing();
           }
         }}
-      />
+        />
+      </>
     );
   }
 
@@ -302,8 +330,9 @@ function FigureCell({ id, rowLabel, columnLabel, cell, row, column, selected, ta
       data-source={cell.source.kind}
       data-override={cell.source.kind === "input" && cell.source.overrides ? "true" : undefined}
       data-moved={hasMoved ? "true" : undefined}
+      data-base={cell.base ? "true" : undefined}
       aria-pressed={selected}
-      aria-label={`${rowLabel}, ${columnLabel}: ${display}${editable ? ", editable" : ""}`}
+      aria-label={`${rowLabel}, ${columnLabel}: ${display}${cell.source.kind === "estimated" ? ", estimated" : ""}${cell.base ? ", the assumptions in use" : ""}${editable ? ", editable" : ""}`}
       onClick={select}
       onDoubleClick={() => startEditing()}
       onKeyDown={onKeyDown}

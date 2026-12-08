@@ -382,7 +382,45 @@ const less = (lines: Lines, from: string, ...subtract: string[]): number | null 
   return subtract.reduce((acc, key) => acc - (num(lines, key) ?? 0), base);
 };
 
-function deriveIncome(lines: Lines, warn: Warn): void {
+/** The factor a company's share counts are understated by in its filings, once known. */
+interface ShareScale {
+  factor: number | null;
+}
+
+/**
+ * Some filers state share counts in thousands or millions rather than in whole
+ * shares. Earnings per share is always per whole share, so net income ÷ EPS
+ * shows which, and the count is restated in whole shares. A period with no EPS
+ * to test against follows what the company's other periods showed.
+ */
+function normaliseShareCounts(lines: Lines, scale: ShareScale): void {
+  const diluted = num(lines, "weightedAverageSharesOutDiluted");
+  if (diluted === null || diluted <= 0) return;
+  const eps = num(lines, "epsDiluted");
+  const netIncome = num(lines, "netIncome");
+
+  let factor = scale.factor;
+  if (eps !== null && netIncome !== null && Math.abs(eps) >= 0.01 && netIncome / eps > 0) {
+    const understatedBy = netIncome / eps / diluted;
+    factor = [1_000, 1_000_000].find((f) => understatedBy > f * 0.8 && understatedBy < f * 1.25) ?? null;
+    if (factor !== null && scale.factor === null) scale.factor = factor;
+  }
+  if (factor === null) return;
+
+  const unit = factor === 1_000 ? "thousands" : "millions";
+  for (const key of ["weightedAverageSharesOutDiluted", "weightedAverageSharesOut"]) {
+    const line = lines[key];
+    if (!line) continue;
+    lines[key] = {
+      value: line.value * factor,
+      source: line.source.kind === "reported" ? { ...line.source, note: `stated in ${unit} in the filing; shown in whole shares` } : line.source,
+    };
+  }
+}
+
+function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale): void {
+  normaliseShareCounts(lines, shareScale);
+
   // Interest expense is a cost. A few companies tag it as a negative number;
   // the sign is flipped so the line means the same thing for every company.
   const interest = lines.interestExpense;
@@ -691,6 +729,7 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     warnings.push({ code, severity, message, ...(line ? { line } : {}), period });
   };
   const quiet: Warn = () => undefined;
+  const shareScale: ShareScale = { factor: null };
 
   const incomeRules = rulesFor("income");
   const balanceRules = rulesFor("balance");
@@ -719,7 +758,7 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     const warn = isLatest ? warnFor(latestLabel) : quiet;
 
     const income = read(incomeRules, (rule) => resolver.fullYear(rule, year));
-    deriveIncome(income, warn);
+    deriveIncome(income, warn, shareScale);
     annualIncome.push(finish(header, income, INCOME_KEYS));
 
     const balance = balanceAt(year.end)!;
@@ -848,7 +887,7 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     const header: Header = { date: end, period: quarterLabel(quarter), fiscalYear: year.label };
 
     const income = read(incomeRules, (rule) => resolver.quarter(rule, year, quarter));
-    deriveIncome(income, quiet);
+    deriveIncome(income, quiet, shareScale);
     quarterlyIncome.push(finish(header, income, INCOME_KEYS));
 
     const balance = balanceAt(end)!;
@@ -950,7 +989,7 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     // Per-share figures cannot be added across quarters; restate them on LTM net income.
     income.eps = null;
     income.epsDiluted = null;
-    deriveIncome(income, quiet);
+    deriveIncome(income, quiet, shareScale);
     fill(income, "epsDiluted", "LTM net income ÷ latest diluted share count", () => {
       const netIncome = num(income, "netIncome");
       const shares = num(income, "weightedAverageSharesOutDiluted");
@@ -1012,7 +1051,19 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
       cashFlowStatements: quarterlyCashFlow,
     },
     ltm: { incomeStatement: ltmIncome, balanceSheet: ltmBalance, cashFlowStatement: ltmCashFlow },
-    warnings,
+    warnings: [
+      ...warnings,
+      ...(shareScale.factor !== null
+        ? [
+            {
+              code: "share-count-rescaled",
+              severity: "info" as const,
+              message: `The filings state share counts in ${shareScale.factor === 1_000 ? "thousands" : "millions"}. They are shown here in whole shares, checked against net income ÷ earnings per share.`,
+              line: "weightedAverageSharesOutDiluted",
+            },
+          ]
+        : []),
+    ],
     source: { provider: "sec-edgar", retrievedAt },
   };
 }

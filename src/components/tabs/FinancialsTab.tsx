@@ -5,6 +5,7 @@ import { Exhibit } from "@/components/ui/Exhibit";
 import { Segmented } from "@/components/ui/Segmented";
 import { Sheet } from "@/components/ui/Sheet";
 import { useWorkspace } from "@/components/workspace/WorkspaceProvider";
+import { annotate, caveatsFor } from "@/workspace/caveats";
 import { percent } from "@/workspace/format";
 import { statementTables, type StatementView } from "@/workspace/tables/statements";
 import { AssumptionsExhibit } from "./AssumptionsExhibit";
@@ -12,15 +13,25 @@ import { AssumptionsExhibit } from "./AssumptionsExhibit";
 const dateFormat = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 export function FinancialsTab() {
-  const { company, financials, sources } = useWorkspace();
+  const { company, financials, sources, fieldNotes } = useWorkspace();
   const [view, setView] = useState<StatementView>("annual");
-  const tables = useMemo(() => statementTables(company, view), [company, view]);
+  // Each statement carries its own run of reference marks, with the notes at its foot.
+  const tables = useMemo(() => {
+    const caveats = caveatsFor(company, fieldNotes);
+    const built = statementTables(company, view, caveats);
+    return {
+      columns: built.columns,
+      income: annotate([built.income], caveats),
+      balance: annotate([built.balance], caveats),
+      cashFlow: annotate([built.cashFlow], caveats),
+    };
+  }, [company, fieldNotes, view]);
 
   const retrieved = dateFormat.format(new Date(company.source.retrievedAt));
   const sourceLine = (
     <>
       Source: company filings on SEC EDGAR, {sources.demoFinancials ? "saved" : "retrieved"} {retrieved}. Figures in
-      green are as reported; figures in black are derived. Select a figure to see its filing.
+      green are read from a filing; figures in italic are derived from them. Select a figure to see its filing.
     </>
   );
 
@@ -70,14 +81,14 @@ export function FinancialsTab() {
 
   return (
     <>
-      <Exhibit title={incomeTitle} actions={toggle} source={sourceLine}>
-        <Sheet id={`income-${view}`} caption="Income statement" unit="$ in millions" columns={tables.columns} rows={tables.income} />
+      <Exhibit lead title={incomeTitle} actions={toggle} notes={tables.income.notes} source={sourceLine}>
+        <Sheet id={`income-${view}`} caption="Income statement" unit="$ in millions" columns={tables.columns} rows={tables.income.tables[0]!} />
       </Exhibit>
-      <Exhibit title={balanceTitle} source={sourceLine}>
-        <Sheet id={`balance-${view}`} caption="Balance sheet" unit="$ in millions" columns={tables.columns} rows={tables.balance} />
+      <Exhibit title={balanceTitle} notes={tables.balance.notes} source={sourceLine}>
+        <Sheet id={`balance-${view}`} caption="Balance sheet" unit="$ in millions" columns={tables.columns} rows={tables.balance.tables[0]!} />
       </Exhibit>
-      <Exhibit title={cashFlowTitle} source={sourceLine}>
-        <Sheet id={`cashflow-${view}`} caption="Cash flow statement" unit="$ in millions" columns={tables.columns} rows={tables.cashFlow} />
+      <Exhibit title={cashFlowTitle} notes={tables.cashFlow.notes} source={sourceLine}>
+        <Sheet id={`cashflow-${view}`} caption="Cash flow statement" unit="$ in millions" columns={tables.columns} rows={tables.cashFlow.tables[0]!} />
       </Exhibit>
       <AssumptionsExhibit scope="shared" />
     </>

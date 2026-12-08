@@ -6,6 +6,7 @@ import { Notice } from "@/components/ui/Notice";
 import { Segmented } from "@/components/ui/Segmented";
 import { Sheet } from "@/components/ui/Sheet";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
+import { annotate, caveatsFor } from "@/workspace/caveats";
 import { multiple, percent } from "@/workspace/format";
 import { entryFigures, type WorkspaceResults } from "@/workspace/model";
 import { setDeal } from "@/workspace/store";
@@ -21,7 +22,7 @@ import {
 import { AssumptionsExhibit } from "./AssumptionsExhibit";
 
 export function LboTab() {
-  const { store, results, previousResults, defaults, financials, quote, company } = useWorkspace();
+  const { store, results, previousResults, defaults, financials, quote, company, fieldNotes } = useWorkspace();
   const inputs = useWorkspaceState((state) => state.inputs);
   const previous = useWorkspaceState((state) => state.previous);
   const edit = store.getState().edit;
@@ -47,6 +48,7 @@ export function LboTab() {
               (value) => `Exit at ${multiple(value)}`,
               (value) => `Year ${value}`,
               "Sponsor IRR at this exit multiple and exit year, with the other assumptions unchanged.",
+              active.output.exitAnalysis.exitYear,
             )
           : null,
         entryGrid: active.ok
@@ -57,6 +59,7 @@ export function LboTab() {
               (value) => `Entry at ${multiple(value)}`,
               (value) => `Exit ${multiple(value)}`,
               "Sponsor IRR at this entry and exit multiple, with the debt raised unchanged.",
+              active.output.exitAnalysis.exitMultiple,
             )
           : null,
       };
@@ -64,6 +67,16 @@ export function LboTab() {
     return { now: tables(results, inputs), before: previous && previousResults ? tables(previousResults, previous) : null };
   }, [results, previousResults, inputs, previous, defaults, entry, edit, lastFiscalYear]);
   const { now, before } = build;
+
+  // Rows that rest on an estimated or missing line carry a reference mark, with the note at the exhibit's foot.
+  const marked = useMemo(() => {
+    const caveats = caveatsFor(company, fieldNotes);
+    return {
+      summary: annotate([now.summary.rows], caveats, { entryMultiple: "ebitda", exitEbitda: "ebitda" }),
+      deal: annotate([now.deal.rows], caveats, { impliedMultiple: "ebitda", entryMultiple: "ebitda" }),
+      projection: now.projection ? annotate([now.projection.rows], caveats) : null,
+    };
+  }, [now, company, fieldNotes]);
 
   const base = results.lbo.base;
   const hold = inputs.deal.exitYear;
@@ -116,7 +129,7 @@ export function LboTab() {
 
   return (
     <>
-      <Exhibit title={summaryTitle} source="Source: model output for each case. The downside and upside also move the exit multiple one turn.">
+      <Exhibit lead title={summaryTitle} notes={marked.summary.notes} source="Source: model output for each case. The downside and upside also move the exit multiple one turn.">
         {!result.ok && (
           <div className="mb-3">
             <Notice tone="error">{result.error}</Notice>
@@ -131,9 +144,7 @@ export function LboTab() {
             ))}
           </div>
         )}
-        <div className="max-w-[46rem]">
-          <Sheet id="lbo-summary" caption="LBO returns by case" unit="$ in millions" columns={now.summary.columns} rows={now.summary.rows} previousRows={before?.summary.rows} />
-        </div>
+        <Sheet id="lbo-summary" caption="LBO returns by case" unit="$ in millions" columns={now.summary.columns} rows={marked.summary.tables[0]!} previousRows={before?.summary.rows} />
       </Exhibit>
 
       <div className="grid grid-cols-2 gap-x-8 max-[1320px]:grid-cols-1">
@@ -152,9 +163,10 @@ export function LboTab() {
               />
             ) : undefined
           }
+          notes={marked.deal.notes}
           source={modelSource}
         >
-          <Sheet id="lbo-deal" caption="Deal terms" unit="$ in millions" columns={now.deal.columns} rows={now.deal.rows} previousRows={before?.deal.rows} />
+          <Sheet id="lbo-deal" caption="Deal terms" unit="$ in millions" columns={now.deal.columns} rows={marked.deal.tables[0]!} previousRows={before?.deal.rows} />
         </Exhibit>
 
         <Exhibit title={structureTitle} source={modelSource}>
@@ -167,22 +179,20 @@ export function LboTab() {
         description="Amounts are set in turns of last-twelve-months EBITDA. Sponsor equity is whatever the debt does not cover."
         source={modelSource}
       >
-        <div className="max-w-[52rem]">
-          <Sheet id="lbo-tranches" caption="Debt tranches" columns={now.tranches.columns} rows={now.tranches.rows} previousRows={before?.tranches.rows} />
-        </div>
+        <Sheet id="lbo-tranches" caption="Debt tranches" columns={now.tranches.columns} rows={now.tranches.rows} previousRows={before?.tranches.rows} />
       </Exhibit>
 
       <AssumptionsExhibit scope="lbo" />
 
       {now.projection && (
-        <Exhibit title={projectionTitle} source={modelSource}>
-          <Sheet id={`lbo-projection-${activeCase}`} caption="LBO cash flow, debt and credit ratios" unit="$ in millions" columns={now.projection.columns} rows={now.projection.rows} previousRows={before?.projection?.rows} />
+        <Exhibit title={projectionTitle} notes={marked.projection?.notes} source={modelSource}>
+          <Sheet id={`lbo-projection-${activeCase}`} caption="LBO cash flow, debt and credit ratios" unit="$ in millions" columns={now.projection.columns} rows={marked.projection?.tables[0] ?? now.projection.rows} previousRows={before?.projection?.rows} />
         </Exhibit>
       )}
 
       {now.exitGrid && now.entryGrid && (
-        <Exhibit title={sensitivityTitle} description="Sponsor internal rate of return. The heavier row is the assumption in use." source={modelSource}>
-          <div className="max-w-[46rem] space-y-6">
+        <Exhibit title={sensitivityTitle} description="Sponsor internal rate of return. The heavier row and column are the assumptions in use, and the reversed cell is the return they give." source={modelSource}>
+          <div className="space-y-6">
             <div>
               <h3 className="mb-1.5 font-semibold">Exit multiple against exit year</h3>
               <Sheet id={`lbo-grid-exit-${activeCase}`} caption="IRR by exit multiple and exit year" columns={now.exitGrid.columns} rows={now.exitGrid.rows} previousRows={before?.exitGrid?.rows} />

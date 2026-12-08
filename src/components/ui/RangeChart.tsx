@@ -15,6 +15,8 @@ export interface RangeRow {
   midLabel?: string;
   /** Market context rather than a valuation: drawn in the neutral colour. */
   context?: boolean;
+  /** Called when the bar is activated, e.g. to select the figure behind it. */
+  onSelect?: () => void;
 }
 
 interface RangeChartProps {
@@ -53,8 +55,9 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
 
   return (
     <figure aria-label={label} className="grid grid-cols-[11rem_minmax(0,1fr)] gap-x-4 max-[760px]:grid-cols-[7.5rem_minmax(0,1fr)]">
-      {/* Plot area: gridlines and the reference rule run behind every row. */}
-      <div className="relative col-start-2 row-span-full row-start-1" aria-hidden>
+      {/* Plot area: gridlines and the reference rule run behind every row. The rows are implicit,
+          so the layer names how many it spans: the reference label, each bar, and the axis. */}
+      <div className="relative col-start-2" style={{ gridRow: `1 / span ${rows.length + 2}` }} aria-hidden>
         {ticks.map((tick) => (
           <span key={tick} className="absolute top-0 bottom-6 w-px bg-rule" style={{ left: `${position(tick)}%` }} />
         ))}
@@ -79,7 +82,7 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
         const width = Math.max(position(row.high) - left, 0.4);
         const isActive = active === row.key;
         return (
-          <div key={row.key} className="col-span-2 grid grid-cols-subgrid items-center" style={{ gridRowStart: i + 2 }}>
+          <div key={row.key} className="col-span-2 col-start-1 grid grid-cols-subgrid items-center" style={{ gridRowStart: i + 2 }}>
             <div className="py-2 pr-1 leading-tight">
               <p className="font-semibold">{row.label}</p>
               <p className="text-note text-ink-3">{row.basis}</p>
@@ -88,7 +91,8 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
               {/* The hit target is the whole row height, wider than the bar itself. */}
               <button
                 type="button"
-                className="absolute inset-y-0 cursor-default rounded-control"
+                className={`absolute inset-y-0 rounded-control ${row.onSelect ? "cursor-pointer" : "cursor-default"}`}
+                onClick={row.onSelect}
                 style={{ left: `${left}%`, width: `${width}%` }}
                 aria-label={`${row.label}: ${perShare(row.low)} to ${perShare(row.high)}${row.mid !== undefined ? `, ${row.midLabel ?? "middle"} ${perShare(row.mid)}` : ""}`}
                 onPointerEnter={() => setActive(row.key)}
@@ -109,11 +113,11 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
               </button>
               {/* Values at the bar's two ends, in text ink, set above the bar so they never run off the plot.
                   On a short bar the high value drops below, so the two cannot collide. */}
-              <span className="figures pointer-events-none absolute top-0 text-table leading-none" style={{ left: `${left}%` }}>
+              <span className="figures pointer-events-none absolute top-0 bg-paper pr-1 text-table leading-none" style={{ left: `${left}%` }}>
                 {perShare(row.low)}
               </span>
               <span
-                className={`figures pointer-events-none absolute -translate-x-full text-table leading-none ${width > 30 ? "top-0" : "bottom-0"}`}
+                className={`figures pointer-events-none absolute -translate-x-full bg-paper pl-1 text-table leading-none ${width > 30 ? "top-0" : "bottom-0"}`}
                 style={{ left: `${left + width}%` }}
               >
                 {perShare(row.high)}

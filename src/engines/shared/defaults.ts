@@ -13,12 +13,25 @@
 // =============================================================================
 
 import { latest, type Amount, type BalanceSheet, type HistoricalFinancials } from "./financials";
-import { ebitdaMarginForYear, type ProjectionHorizon, type SharedOperatingAssumptions } from "./projections";
+import {
+  ebitdaMarginForYear,
+  type OperatingField,
+  type ProjectionHorizon,
+  type SharedOperatingAssumptions,
+} from "./projections";
+
+/** A note about one assumption. "margins" stands for the whole cost structure. */
+export interface FieldNote {
+  field: OperatingField | "margins";
+  message: string;
+}
 
 export interface SharedDefaults {
   assumptions: SharedOperatingAssumptions;
   /** Plain statements of anything that had to be assumed for want of data. */
   notes: string[];
+  /** The same notes, each with the assumption it is about. */
+  fieldNotes: FieldNote[];
 }
 
 export interface SharedDefaultOptions {
@@ -63,6 +76,11 @@ export function generateSharedOperatingDefaults(
 ): SharedDefaults {
   const years = options.projectionYears ?? 5;
   const notes: string[] = [];
+  const fieldNotes: FieldNote[] = [];
+  const note = (field: FieldNote["field"], message: string): void => {
+    notes.push(message);
+    fieldNotes.push({ field, message });
+  };
 
   const income = financials.annual.incomeStatements.filter((statement) => isNumber(statement.revenue) && statement.revenue > 0);
   const cashFlowByYear = new Map(financials.annual.cashFlowStatements.map((s) => [s.fiscalYear, s]));
@@ -76,12 +94,13 @@ export function generateSharedOperatingDefaults(
     const compound = (last / first) ** (1 / (income.length - 1)) - 1;
     startGrowth = clamp(compound, GROWTH_FLOOR, GROWTH_CAP);
     if (compound > GROWTH_CAP) {
-      notes.push(
+      note(
+        "revenueGrowth",
         `Historical revenue growth of ${(compound * 100).toFixed(0)}% a year is capped at ${GROWTH_CAP * 100}% for the first projected year.`,
       );
     }
   } else {
-    notes.push("Fewer than two years of revenue history; first-year growth is assumed at 5%.");
+    note("revenueGrowth", "Fewer than two years of revenue history; first-year growth is assumed at 5%.");
   }
   const revenueGrowth = Array.from(
     { length: years },
@@ -145,7 +164,7 @@ export function generateSharedOperatingDefaults(
     };
   } else {
     margins = { cogs: 0.6, sga: 0.15, rnd: 0, other: 0, da: 0.03, sbc: 0, capex: 0.04 };
-    notes.push("Operating income is not available for any recent year; margins are placeholders (22% EBITDA) and should be replaced.");
+    note("margins", "Operating income is not available for any recent year; margins are placeholders (22% EBITDA) and should be replaced.");
   }
 
   // ── Working capital: change in working capital per unit of revenue growth ──
@@ -162,7 +181,7 @@ export function generateSharedOperatingDefaults(
   if (workingCapitalRatios.length > 0) {
     nwcPercent = clamp(average(workingCapitalRatios.slice(-AVERAGING_YEARS)), -0.5, 0.5);
   } else {
-    notes.push("Working capital cannot be measured from the balance sheets; it is held flat in the projections.");
+    note("nwcPercent", "Working capital cannot be measured from the balance sheets; it is held flat in the projections.");
   }
 
   // ── Tax rate: effective rate in profitable years ───────────────────────────
@@ -176,7 +195,7 @@ export function generateSharedOperatingDefaults(
   if (taxRates.length > 0) {
     taxRate = clamp(average(taxRates), 0.15, 0.35);
   } else {
-    notes.push("No profitable year to measure an effective tax rate from; 21% is assumed.");
+    note("taxRate", "No profitable year to measure an effective tax rate from; 21% is assumed.");
   }
 
   return {
@@ -194,6 +213,7 @@ export function generateSharedOperatingDefaults(
       taxRate,
     },
     notes,
+    fieldNotes,
   };
 }
 

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { ExhibitNote } from "@/workspace/caveats";
 
 interface ExhibitProps {
   /** The takeaway, as a sentence. It is computed from the exhibit's own data. */
@@ -9,6 +10,10 @@ interface ExhibitProps {
   actions?: ReactNode;
   /** Where the figures come from. Every exhibit states its sources at its foot. */
   source: ReactNode;
+  /** Notes keyed to the reference marks on the rows above, printed at the foot. */
+  notes?: ExhibitNote[];
+  /** The first exhibit of a view: its title is the view's headline. */
+  lead?: boolean;
   children: ReactNode;
 }
 
@@ -16,18 +21,32 @@ interface ExhibitProps {
  * One page of the book: a takeaway for a title, the evidence beneath it, and
  * its sources at the foot.
  */
-export function Exhibit({ title, description, actions, source, children }: ExhibitProps) {
+export function Exhibit({ title, description, actions, source, notes, lead, children }: ExhibitProps) {
   return (
     <section className="border-t border-ink pt-3 pb-8">
       <header className="mb-3 flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="max-w-[78ch]">
-          <h2 className="text-head leading-snug font-semibold text-balance text-ink">{title}</h2>
+          <h2 className={`${lead ? "text-title leading-tight max-[760px]:text-head max-[760px]:leading-snug" : "text-head leading-snug"} font-semibold text-balance text-ink`}>
+            {title}
+          </h2>
           {description && <p className="mt-1 text-ink-2">{description}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </header>
       {children}
-      <footer className="mt-2 text-note leading-normal text-ink-3">{source}</footer>
+      <footer className="mt-2 text-note leading-normal text-ink-3">
+        {notes && notes.length > 0 && (
+          <ol className="mb-1.5 max-w-[92ch] space-y-0.5 text-ink-2">
+            {notes.map((note) => (
+              <li key={note.mark} className="grid grid-cols-[0.875rem_1fr]">
+                <span className="font-semibold text-claret">{note.mark}</span>
+                <span>{note.text}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+        <p>{source}</p>
+      </footer>
     </section>
   );
 }

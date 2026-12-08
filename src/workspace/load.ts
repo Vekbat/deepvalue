@@ -57,7 +57,7 @@ export async function loadWorkspace(rawTicker: string): Promise<LoadResult> {
       industryBeta: industry.beta.beta,
       industryDebtToEquity: industry.beta.debtToEquity,
     };
-    const { inputs, notes } = defaultInputs(toHistoricalFinancials(company), quote, reference);
+    const { inputs, notes, fieldNotes } = defaultInputs(toHistoricalFinancials(company), quote, reference);
 
     return {
       ok: true,
@@ -85,6 +85,7 @@ export async function loadWorkspace(rawTicker: string): Promise<LoadResult> {
         industry: { name: industry.beta.industry, matched: industry.matched },
         defaults: inputs,
         notes,
+        fieldNotes,
         sources: {
           financials: sources.financials.name,
           prices: sources.market.name,

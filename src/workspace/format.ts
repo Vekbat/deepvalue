@@ -70,6 +70,14 @@ export function plain(value: number | null | undefined, decimals = 0): string {
   return isNumber(value) ? negative(grouped(value, decimals), value, decimals) : MISSING;
 }
 
+/** Where the share price in use came from, as a sentence for an exhibit's source line. */
+export function priceAttribution(quote: { source: string; asOf: string; manual?: boolean }): string {
+  return quote.manual ? "Share price entered by hand." : `Market price from ${quote.source}, ${quote.asOf}.`;
+}
+
+/** What to call the share price in a sentence: a market price, or the one the analyst typed. */
+export const priceName = (quote: { manual?: boolean }): string => (quote.manual ? "share price entered" : "market price");
+
 export type FigureKind = "millions" | "perShare" | "percent" | "multiple" | "shares" | "number";
 
 export function formatFigure(value: number | null | undefined, kind: FigureKind, decimals?: number): string {

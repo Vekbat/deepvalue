@@ -198,19 +198,20 @@ export function sensitivityRows(
   columnKind: "percent" | "multiple",
   formula: string,
 ): { columns: SheetColumn[]; rows: SheetRow[]; centre: string | null } {
+  const middleRow = Math.floor(matrix.rowValues.length / 2);
+  const middleColumn = Math.floor(matrix.colValues.length / 2);
   const columns: SheetColumn[] = matrix.colValues.map((value, i) => ({
     key: `c${i}`,
     label: columnKind === "percent" ? percent(value, 1) : multiple(value),
+    base: i === middleColumn,
   }));
-  const middleRow = Math.floor(matrix.rowValues.length / 2);
-  const middleColumn = Math.floor(matrix.colValues.length / 2);
   return {
     columns,
     rows: matrix.rowValues.map((wacc, r) => ({
       key: `r${r}`,
       label: `WACC ${percent(wacc, 1)}`,
       style: r === middleRow ? ("total" as const) : undefined,
-      cells: matrix.matrix[r]!.map((value) => model(value, "perShare", formula)),
+      cells: matrix.matrix[r]!.map((value, c) => ({ ...model(value, "perShare", formula), base: r === middleRow && c === middleColumn })),
     })),
     centre: matrix.rowValues.length > 0 ? `r${middleRow}/c${middleColumn}` : null,
   };

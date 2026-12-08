@@ -14,6 +14,7 @@ import {
   type SourcedIncomeStatement,
   type SourcedValue,
 } from "@/data/model";
+import { estimateCaveat, type Caveat } from "@/workspace/caveats";
 import type { FigureKind } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
 
@@ -42,9 +43,15 @@ export function figureSource(
   company: CompanyFinancials,
   value: SourcedValue | null,
   missingReason: string,
+  /** Set when the line rests on an estimate: what was estimated, and how. */
+  estimate: string | null = null,
 ): FigureSource {
   if (!value) return { kind: "missing", reason: missingReason };
-  if (value.source.kind === "derived") return { kind: "derived", formula: value.source.formula };
+  if (value.source.kind === "derived") {
+    return estimate
+      ? { kind: "estimated", formula: value.source.formula, caveat: estimate }
+      : { kind: "derived", formula: value.source.formula };
+  }
   const filing = company.filings[value.source.filing];
   return {
     kind: "reported",
@@ -168,6 +175,11 @@ const CASH_FLOW_ROWS: RowSpec[] = [
 
 type Statement = Record<string, unknown>;
 
+/** True when the period's operating income was estimated rather than read from a filing. */
+export function restsOnEstimate(statement: { operatingIncome?: unknown } | null | undefined): boolean {
+  return (statement?.operatingIncome as SourcedValue | null | undefined)?.source.kind === "derived";
+}
+
 const KIND: Record<Scale, FigureKind> = { millions: "millions", shares: "shares", perShare: "perShare" };
 const DIVISOR: Record<Scale, number> = { millions: MILLION, shares: MILLION, perShare: 1 };
 
@@ -176,6 +188,7 @@ function buildRows(
   statements: Statement[],
   specs: RowSpec[],
   warningsByLine: Map<string, DataWarning>,
+  caveats: Caveat[],
 ): SheetRow[] {
   const sourced = (statement: Statement, key: string): SourcedValue | null =>
     (statement[key] as SourcedValue | null | undefined) ?? null;
@@ -212,16 +225,17 @@ function buildRows(
     const warning = warningsByLine.get(spec.key);
     const reason =
       warning?.message ?? `${spec.label} is not reported in the company's filings for this period, and could not be derived.`;
+    const estimate = estimateCaveat(caveats, spec.key);
     rows.push({
       key: spec.key,
       label: spec.label,
       style: spec.style,
       cells: values.map(
-        (value): SheetCell => ({
+        (value, i): SheetCell => ({
           value: value ? value.value / DIVISOR[scale] : null,
           kind: KIND[scale],
           decimals: scale === "millions" ? 0 : undefined,
-          source: figureSource(company, value, reason),
+          source: figureSource(company, value, reason, estimate && restsOnEstimate(statements[i]!) ? estimate : null),
         }),
       ),
     });
@@ -238,7 +252,7 @@ export interface StatementTables {
   cashFlow: SheetRow[];
 }
 
-export function statementTables(company: CompanyFinancials, view: StatementView): StatementTables {
+export function statementTables(company: CompanyFinancials, view: StatementView, caveats: Caveat[] = []): StatementTables {
   const set = view === "annual" ? company.annual : company.quarterly;
   // The annual view ends with the last twelve months, unless that is the same period as the last year.
   const lastAnnual = company.annual.incomeStatements.at(-1);
@@ -258,8 +272,8 @@ export function statementTables(company: CompanyFinancials, view: StatementView)
 
   return {
     columns: income.map((statement) => ({ key: `${statement.period}-${statement.date}`, label: periodLabel(statement) })),
-    income: buildRows(company, income as unknown as Statement[], INCOME_ROWS, warningsByLine),
-    balance: buildRows(company, balance as unknown as Statement[], BALANCE_ROWS, warningsByLine),
-    cashFlow: buildRows(company, cashFlow as unknown as Statement[], CASH_FLOW_ROWS, warningsByLine),
+    income: buildRows(company, income as unknown as Statement[], INCOME_ROWS, warningsByLine, caveats),
+    balance: buildRows(company, balance as unknown as Statement[], BALANCE_ROWS, warningsByLine, caveats),
+    cashFlow: buildRows(company, cashFlow as unknown as Statement[], CASH_FLOW_ROWS, warningsByLine, caveats),
   };
 }

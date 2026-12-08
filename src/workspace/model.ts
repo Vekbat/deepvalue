@@ -18,8 +18,10 @@ import {
 import { projectionBaseRevenue } from "@/engines/dcf/engine";
 import { toDcfHistoricals } from "@/engines/dcf/fromFinancials";
 import { applySharedOperating as applySharedToDcf } from "@/engines/dcf/fromShared";
+import { solveAbilityToPay } from "@/engines/football/engine";
 import {
   calculateLBO,
+  calculateLBOCore,
   type DebtTrancheType,
   type ExitAssumptions,
   type LBOOutput,
@@ -31,6 +33,7 @@ import {
   applyCase,
   generateSharedOperatingDefaults,
   VALUATION_CASES,
+  type FieldNote,
   type ValuationCase,
 } from "@/engines/shared/defaults";
 import { latest, type HistoricalFinancials } from "@/engines/shared/financials";
@@ -137,6 +140,8 @@ export interface WorkspaceInputs {
   dcf: DcfSettings;
   deal: LboDeal;
   activeCase: ValuationCase;
+  /** A share price the analyst entered, used when no market data source supplies one. */
+  sharePrice: number | null;
 }
 
 // ── Reading the financials ──────────────────────────────────────────────────
@@ -316,6 +321,8 @@ export interface DefaultInputs {
   inputs: WorkspaceInputs;
   /** Anything that had to be assumed for want of data. */
   notes: string[];
+  /** The notes that are about one operating assumption, each with the assumption it is about. */
+  fieldNotes: FieldNote[];
 }
 
 export function defaultInputs(
@@ -323,10 +330,10 @@ export function defaultInputs(
   quote: MarketQuote | null,
   reference: CostOfCapitalReference,
 ): DefaultInputs {
-  const { assumptions: shared, notes } = generateSharedOperatingDefaults(financials);
+  const { assumptions: shared, notes, fieldNotes } = generateSharedOperatingDefaults(financials);
   if (!quote) {
     notes.push(
-      "No share price is available. The buyout is priced off an EBITDA multiple, the DCF exit multiple is a generic 12x, and the capital structure uses the industry's.",
+      "No share price is available from a market data source. The buyout is priced off an EBITDA multiple, the DCF exit multiple is a generic 12x, and the capital structure uses the industry's. Enter a price in the bar at the top to compare the results with it.",
     );
   }
   return {
@@ -336,8 +343,10 @@ export function defaultInputs(
       dcf: defaultDcfSettings(financials, quote, reference),
       deal: defaultDeal(financials, quote, reference, shared.projectionYears),
       activeCase: "base",
+      sharePrice: null,
     },
     notes,
+    fieldNotes,
   };
 }
 
@@ -512,6 +521,85 @@ export function lboInputsFor(
   };
 }
 
+// ── The share price in use ──────────────────────────────────────────────────
+
+/** The market quote when there is one; otherwise the price the analyst typed, if any. */
+export function quoteInUse(quote: MarketQuote | null, inputs: WorkspaceInputs, ticker: string): MarketQuote | null {
+  if (quote) return quote;
+  if (inputs.sharePrice === null || !(inputs.sharePrice > 0)) return null;
+  return {
+    ticker,
+    price: inputs.sharePrice,
+    marketCap: null,
+    yearHigh: null,
+    yearLow: null,
+    asOf: "",
+    source: "entered by hand",
+    manual: true,
+  };
+}
+
+// ── What a financial buyer could pay ────────────────────────────────────────
+
+/** The yearly returns a buyout fund typically underwrites to. */
+export const SPONSOR_RETURN_BAND = { demanding: 0.25, minimum: 0.2 } as const;
+
+export interface SponsorPrice {
+  /** Value per share at which the buyout earns the demanding return: the least a sponsor would stretch to. */
+  atDemandingReturn: number | null;
+  /** Value per share at which the buyout earns the minimum return: the most a sponsor could pay. */
+  atMinimumReturn: number | null;
+  /** Why there is no range, in plain words. */
+  reason: string | null;
+}
+
+/**
+ * The price per share a sponsor could pay and still earn its target return,
+ * for one case, with the debt package and exit terms as entered.
+ */
+export function sponsorPrice(
+  financials: HistoricalFinancials,
+  inputs: WorkspaceInputs,
+  valuationCase: ValuationCase = "base",
+): SponsorPrice {
+  const none = (reason: string): SponsorPrice => ({ atDemandingReturn: null, atMinimumReturn: null, reason });
+  const entry = entryFigures(financials);
+  if (!(entry.ltmEbitda > 0)) return none("EBITDA is not positive, so a buyout cannot be sized.");
+  if (!(entry.dilutedShares > 0)) return none("The diluted share count is not available, so no value per share can be stated.");
+
+  const { deal } = inputs;
+  const { operating, exit } = lboInputsFor(inputs, valuationCase);
+  const debtRaised = deal.tranches.reduce((acc, t) => acc + t.multipleOfEbitda * entry.ltmEbitda, 0);
+  // Search from the price at which the sponsor's cheque is a tenth of the debt raised, up to 80x EBITDA.
+  const lowest = Math.max(
+    ((debtRaised * 1.1 - entry.cash) / (1 + deal.feesPct)),
+    entry.ltmEbitda,
+    entry.netDebt > 0 ? entry.netDebt * 1.02 : 0,
+  );
+  const highest = entry.ltmEbitda * 80;
+
+  const returnAt = (enterpriseValue: number): number | null => {
+    try {
+      const priced: LboDeal = { ...deal, entryMode: "multiple", entryMultiple: enterpriseValue / entry.ltmEbitda };
+      return calculateLBOCore(financials, transactionFor(priced, financials), operating, exit).returns.grossIrr;
+    } catch {
+      return null;
+    }
+  };
+  const perShare = (enterpriseValue: number | null): number | null =>
+    enterpriseValue === null ? null : (enterpriseValue - entry.netDebt) / entry.dilutedShares;
+
+  const demanding = solveAbilityToPay({ returnAt, targetReturn: SPONSOR_RETURN_BAND.demanding, low: lowest, high: highest });
+  const minimum = solveAbilityToPay({ returnAt, targetReturn: SPONSOR_RETURN_BAND.minimum, low: lowest, high: highest });
+  if (minimum.value === null) return none(minimum.reason ?? "The buyout does not reach the target return.");
+  return {
+    // When even the cheapest deal searched misses the demanding return, the range starts there.
+    atDemandingReturn: perShare(demanding.value ?? lowest),
+    atMinimumReturn: perShare(minimum.value),
+    reason: null,
+  };
+}
+
 // ── Results ─────────────────────────────────────────────────────────────────
 
 export type LboResult = { ok: true; output: LBOOutput } | { ok: false; error: string };
@@ -524,6 +612,8 @@ export interface WorkspaceResults {
   transaction: TransactionStructure;
   lboOperating: Record<ValuationCase, OperatingAssumptions>;
   lbo: Record<ValuationCase, LboResult>;
+  /** What a sponsor could pay per share for its target return. */
+  sponsorPrice: Record<ValuationCase, SponsorPrice>;
   /** Operating inputs each model has replaced with its own value. */
   overridden: { dcf: OperatingField[]; lbo: OperatingField[] };
   /** Lines the DCF had to treat as zero because the filings do not carry them. */
@@ -563,6 +653,7 @@ export function evaluate(
         return { ok: false, error: error instanceof Error ? error.message : "The buyout model could not be computed." };
       }
     }),
+    sponsorPrice: forEachCase((c) => sponsorPrice(financials, inputs, c)),
     overridden: {
       dcf: operatingFor(inputs, "dcf", "base").overridden,
       lbo: operatingFor(inputs, "lbo", "base").overridden,

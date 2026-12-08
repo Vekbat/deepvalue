@@ -6,7 +6,8 @@ import { Notice } from "@/components/ui/Notice";
 import { Segmented } from "@/components/ui/Segmented";
 import { Sheet } from "@/components/ui/Sheet";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
-import { millions, percent, perShare, signedPercent } from "@/workspace/format";
+import { annotate, caveatsFor } from "@/workspace/caveats";
+import { millions, percent, perShare, priceAttribution, priceName, signedPercent } from "@/workspace/format";
 import type { DcfSettings, WorkspaceResults } from "@/workspace/model";
 import { setDcfSetting } from "@/workspace/store";
 import {
@@ -35,7 +36,7 @@ function Checkbox({ checked, onChange, children }: { checked: boolean; onChange:
 }
 
 export function DcfTab() {
-  const { store, results, previousResults, defaults, quote, company, industry, referenceNotes } = useWorkspace();
+  const { store, results, previousResults, defaults, quote, company, industry, referenceNotes, fieldNotes } = useWorkspace();
   const inputs = useWorkspaceState((state) => state.inputs);
   const previous = useWorkspaceState((state) => state.previous);
   const edit = store.getState().edit;
@@ -66,6 +67,15 @@ export function DcfTab() {
   }, [results, previousResults, inputs, previous, defaults, industry.name, edit, marketPrice]);
   const { now, before } = build;
 
+  // Rows that rest on an estimated or missing line carry a reference mark, with the note at the exhibit's foot.
+  const marked = useMemo(() => {
+    const caveats = caveatsFor(company, fieldNotes);
+    return {
+      summary: annotate([now.summary.rows], caveats, { evEbitda: "ebitda" }),
+      projection: annotate([now.projection.rows], caveats),
+    };
+  }, [now, company, fieldNotes]);
+
   if (output.projectedFinancials.length === 0) {
     return (
       <Exhibit title="The DCF cannot be computed with these assumptions" source="Change the assumptions below, or undo the last edit.">
@@ -85,7 +95,7 @@ export function DcfTab() {
   const high = results.dcf.upside.impliedSharePrice;
   const summaryTitle =
     marketPrice !== null && marketPrice > 0
-      ? `The DCF values ${name} at ${perShare(base)} a share in the base case, ${signedPercent(base / marketPrice - 1, 0).replace("+", "").replace("−", "")} ${base >= marketPrice ? "above" : "below"} the ${perShare(marketPrice)} market price`
+      ? `The DCF values ${name} at ${perShare(base)} a share in the base case, ${signedPercent(base / marketPrice - 1, 0).replace("+", "").replace("−", "")} ${base >= marketPrice ? "above" : "below"} the ${perShare(marketPrice)} ${priceName(quote!)}`
       : `The DCF values ${name} at ${perShare(base)} a share in the base case, in a range of ${perShare(low)} to ${perShare(high)}`;
 
   const years = output.projectedFinancials;
@@ -113,10 +123,10 @@ export function DcfTab() {
   const implied = output.reverseDCF.impliedRevenueCAGR;
   const reverseTitle =
     marketPrice === null
-      ? "With no share price, there is nothing to test the market's expectations against"
+      ? "Enter a share price in the bar above to see the growth it implies"
       : implied !== null
-        ? `The market price implies revenue growth of ${percent(implied)} a year`
-        : "No growth rate between −30% and 150% explains the market price on these assumptions";
+        ? `The ${priceName(quote!)} implies revenue growth of ${percent(implied)} a year`
+        : `No growth rate between −30% and 150% explains the ${priceName(quote!)} on these assumptions`;
 
   // With no share price the engine notes that it skipped the reverse DCF; that exhibit says so itself.
   const modelWarnings = output.warnings.filter((message) => !message.startsWith("Current price"));
@@ -128,7 +138,7 @@ export function DcfTab() {
 
   return (
     <>
-      <Exhibit title={summaryTitle} source={`Source: model output for each case. ${marketPrice === null ? "No share price is available to compare against." : `Market price from ${quote!.source}, ${quote!.asOf}.`}`}>
+      <Exhibit lead title={summaryTitle} notes={marked.summary.notes} source={`Source: model output for each case.${quote ? ` ${priceAttribution(quote)}` : ""}`}>
         {output.errors.length + modelWarnings.length > 0 && (
           <div className="mb-3 space-y-2">
             {output.errors.map((message) => (
@@ -151,15 +161,13 @@ export function DcfTab() {
             </Notice>
           </div>
         )}
-        <div className="max-w-[46rem]">
-          <Sheet id="dcf-summary" caption="DCF valuation by case" unit="$ in millions" columns={now.summary.columns} rows={now.summary.rows} previousRows={before?.summary.rows} />
-        </div>
+        <Sheet id="dcf-summary" caption="DCF valuation by case" unit="$ in millions" columns={now.summary.columns} rows={marked.summary.tables[0]!} previousRows={before?.summary.rows} />
       </Exhibit>
 
       <AssumptionsExhibit scope="dcf" />
 
-      <Exhibit title={projectionTitle} source={modelSource}>
-        <Sheet id={`dcf-projection-${activeCase}`} caption="DCF projections" unit="$ in millions" columns={now.projection.columns} rows={now.projection.rows} previousRows={before?.projection.rows} />
+      <Exhibit title={projectionTitle} notes={marked.projection.notes} source={modelSource}>
+        <Sheet id={`dcf-projection-${activeCase}`} caption="DCF projections" unit="$ in millions" columns={now.projection.columns} rows={marked.projection.tables[0]!} previousRows={before?.projection.rows} />
       </Exhibit>
 
       <div className="grid grid-cols-2 gap-x-8 max-[1320px]:grid-cols-1">
@@ -205,10 +213,10 @@ export function DcfTab() {
 
       <Exhibit
         title={sensitivityTitle}
-        description="Value per share. Rows are WACC; the heavier row is the WACC in use."
+        description="Value per share. Rows are WACC. The heavier row and column are the assumptions in use, and the reversed cell is the value they give."
         source={modelSource}
       >
-        <div className="max-w-[60rem] space-y-6">
+        <div className="space-y-6">
           <div>
             <h3 className="mb-1.5 font-semibold">Against terminal growth rate</h3>
             <Sheet id={`dcf-grid-growth-${activeCase}`} caption="Value per share by WACC and terminal growth" columns={now.growthGrid.columns} rows={now.growthGrid.rows} previousRows={before?.growthGrid.rows} />
@@ -220,10 +228,8 @@ export function DcfTab() {
         </div>
       </Exhibit>
 
-      <Exhibit title={reverseTitle} description="What would have to be true for the model to agree with the market." source={modelSource}>
-        <div className="max-w-[34rem]">
-          <Sheet id={`dcf-reverse-${activeCase}`} caption="Reverse DCF" columns={now.reverse.columns} rows={now.reverse.rows} previousRows={before?.reverse.rows} />
-        </div>
+      <Exhibit title={reverseTitle} description="What would have to be true for the model to agree with the share price." source={modelSource}>
+        <Sheet id={`dcf-reverse-${activeCase}`} caption="Reverse DCF" columns={now.reverse.columns} rows={now.reverse.rows} previousRows={before?.reverse.rows} />
       </Exhibit>
     </>
   );

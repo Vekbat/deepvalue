@@ -8,6 +8,7 @@ import {
   setHorizon,
   setOverride,
   setShared,
+  setSharePrice,
   setTranche,
 } from "@/workspace/store";
 
@@ -47,6 +48,7 @@ const inputs = (): WorkspaceInputs => ({
     ],
   },
   activeCase: "base",
+  sharePrice: null,
 });
 
 describe("edits", () => {
@@ -106,6 +108,37 @@ describe("edits", () => {
     expect(setDeal(inputs(), "premiumPct", 0.25).deal.premiumPct).toBe(0.25);
     expect(setTranche(inputs(), 0, "multipleOfEbitda", 5).deal.tranches[0]!.multipleOfEbitda).toBe(5);
     expect(setTranche(inputs(), 9, "multipleOfEbitda", 5).deal.tranches).toHaveLength(1);
+  });
+});
+
+describe("a typed share price", () => {
+  it("is read by the buyout too, so the offer can be priced off it", () => {
+    const next = setSharePrice(inputs(), 42);
+    expect(next.sharePrice).toBe(42);
+    expect(next.deal.sharePrice).toBe(42);
+  });
+
+  it("puts the buyout back on a multiple when it is cleared", () => {
+    const priced = { ...setSharePrice(inputs(), 42) };
+    priced.deal = { ...priced.deal, entryMode: "premium" };
+    const cleared = setSharePrice(priced, null);
+    expect(cleared.sharePrice).toBeNull();
+    expect(cleared.deal.entryMode).toBe("multiple");
+  });
+
+  it("changes nothing when the price is the same", () => {
+    const priced = setSharePrice(inputs(), 42);
+    expect(setSharePrice(priced, 42)).toBe(priced);
+  });
+
+  it("survives a reset, which is for assumptions", () => {
+    const store = createWorkspaceStore(inputs());
+    store.getState().edit((current) => setSharePrice(current, 42));
+    store.getState().edit((current) => setDcfSetting(current, "beta", 2));
+    store.getState().reset();
+    expect(store.getState().inputs.sharePrice).toBe(42);
+    expect(store.getState().inputs.deal.sharePrice).toBe(42);
+    expect(store.getState().inputs.dcf.beta).toBe(inputs().dcf.beta);
   });
 });
 

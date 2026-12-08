@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CompanyBar } from "@/components/shell/CompanyBar";
-import { Rail, type ViewLink } from "@/components/shell/Rail";
+import { Rail, ShellFoot, type ViewLink } from "@/components/shell/Rail";
 import { Leader, SourcesPanel } from "@/components/shell/SourcesPanel";
 import { DcfTab } from "@/components/tabs/DcfTab";
 import { FinancialsTab } from "@/components/tabs/FinancialsTab";
@@ -17,6 +17,14 @@ const VIEWS: ViewLink[] = [
   { id: "lbo", label: "LBO" },
 ];
 
+/** The figure each view opens on: its headline, selected so its source is on screen from the start. */
+const HEADLINE_FIGURE: Record<string, string> = {
+  overview: "overview-methods/dcfPerShare/base",
+  financials: "income-annual/revenue/",
+  dcf: "dcf-summary/perShare/base",
+  lbo: "lbo-summary/irr/base",
+};
+
 const dateFormat = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 function viewFromLocation(): string {
@@ -25,7 +33,7 @@ function viewFromLocation(): string {
 }
 
 function Frame({ initialView }: { initialView: string }) {
-  const { company, quote, sources } = useWorkspace();
+  const { company, quote, sources, store } = useWorkspace();
   const hasSelection = useWorkspaceState((state) => state.selected !== null);
   const [view, setView] = useState(initialView);
   const scrollRef = useRef<HTMLElement>(null);
@@ -46,10 +54,25 @@ function Frame({ initialView }: { initialView: string }) {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
+  // Where there is room for the sources panel, each view opens with its headline figure selected,
+  // so the line from a number to its source is drawn before anything is clicked.
+  useEffect(() => {
+    if (!window.matchMedia("(min-width: 1181px)").matches) return;
+    const frame = requestAnimationFrame(() => {
+      const current = store.getState().selected;
+      if (current && document.querySelector(`[data-cell-id="${CSS.escape(current.id)}"]`)) return;
+      const candidates = document.querySelectorAll<HTMLButtonElement>(`[data-cell-id^="${HEADLINE_FIGURE[view] ?? ""}"]`);
+      const headline = HEADLINE_FIGURE[view] ? candidates[candidates.length - 1] : undefined;
+      if (headline) headline.click();
+      else if (current) store.getState().select(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [view, store]);
+
   const retrieved = dateFormat.format(new Date(company.source.retrievedAt));
   const dataLines = [
     sources.demoFinancials ? `Statements: saved data from SEC EDGAR, ${retrieved}` : `Statements: SEC EDGAR, live`,
-    quote ? `Price: ${quote.source}${sources.demoPrices ? ", saved" : ""}` : "Price: none available",
+    quote ? (quote.manual ? "Price: entered by hand" : `Price: ${quote.source}${sources.demoPrices ? ", saved" : ""}`) : "Price: none available",
   ];
 
   return (
@@ -69,6 +92,10 @@ function Frame({ initialView }: { initialView: string }) {
           {view === "dcf" && <DcfTab />}
           {view === "lbo" && <LboTab />}
         </main>
+        {/* On a phone the rail's foot moves to the foot of the page. */}
+        <footer className="on-shell hidden bg-shell px-2 py-4 text-shell-ink max-[760px]:block">
+          <ShellFoot dataLines={dataLines} />
+        </footer>
       </div>
 
       {/* Beside the work area when there is room; otherwise a sheet that rises when a figure is selected. */}

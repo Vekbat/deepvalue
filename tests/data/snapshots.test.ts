@@ -233,6 +233,32 @@ describe("figures checked against the filings by hand", () => {
     }
   });
 
+  it("every share count is in whole shares: it agrees with net income ÷ earnings per share", () => {
+    // McDonald's files its share counts in millions; left alone, its value per share came out a million times too high.
+    for (const ticker of DEMO_TICKERS) {
+      const { annual: years, quarterly, ltm } = snapshots.get(ticker)!.financials;
+      const statements = [...years.incomeStatements, ...quarterly.incomeStatements, ...(ltm.incomeStatement ? [ltm.incomeStatement] : [])];
+      for (const statement of statements) {
+        const shares = value(statement.weightedAverageSharesOutDiluted);
+        const eps = value(statement.epsDiluted);
+        const netIncome = value(statement.netIncome);
+        if (shares === null || eps === null || netIncome === null || Math.abs(eps) < 0.05) continue;
+        const implied = netIncome / eps;
+        expect(shares / implied, `${ticker} ${statement.period} ${statement.fiscalYear}`).toBeGreaterThan(0.8);
+        expect(shares / implied, `${ticker} ${statement.period} ${statement.fiscalYear}`).toBeLessThan(1.25);
+      }
+    }
+  });
+
+  it("McDonald's share count is restated from millions, and says so", () => {
+    const { financials } = snapshots.get("MCD")!;
+    const shares = financials.annual.incomeStatements.at(-1)!.weightedAverageSharesOutDiluted!;
+    expect(shares.value).toBeGreaterThan(600_000_000);
+    expect(shares.value).toBeLessThan(900_000_000);
+    expect(shares.source.kind === "reported" && shares.source.note).toContain("stated in millions");
+    expect(financials.warnings.map((w) => w.code)).toContain("share-count-rescaled");
+  });
+
   it("Disney's interest expense is positive although it is tagged negative", () => {
     const interest = annual("DIS", 2026).income?.interestExpense;
     expect(interest!.value).toBeGreaterThan(0);
