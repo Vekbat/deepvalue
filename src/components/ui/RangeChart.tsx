@@ -29,15 +29,21 @@ interface RangeChartProps {
   reference?: { value: number; label: string };
 }
 
-/** Round axis values that span the data: about five ticks on 1, 2, 2.5 or 5 times a power of ten. */
-function axisTicks(min: number, max: number): number[] {
+/**
+ * Round axis values that span the data: about five ticks on 1, 2, 2.5 or 5 times
+ * a power of ten. The step is chosen from the data itself; `margin` then asks
+ * for that much clear axis beyond each end, so the axis grows by whole steps
+ * only as far as that needs.
+ */
+function axisTicks(min: number, max: number, margin = 0): number[] {
   const span = max - min || Math.abs(max) || 1;
   const rough = span / 5;
   const power = 10 ** Math.floor(Math.log10(rough));
   const step = [1, 2, 2.5, 5, 10].map((m) => m * power).find((candidate) => candidate >= rough) ?? rough;
-  const first = Math.floor(min / step) * step;
+  const first = Math.floor(Math.max(min - margin, 0) / step) * step;
+  const last = Math.ceil((max + margin) / step) * step;
   const ticks: number[] = [];
-  for (let value = first; value <= max + step * 0.999; value += step) ticks.push(Number(value.toFixed(6)));
+  for (let value = first; value <= last + step * 0.001; value += step) ticks.push(Number(value.toFixed(6)));
   return ticks;
 }
 
@@ -53,8 +59,7 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
   // The axis runs a little past the data on both sides, so a value set beside the end of a bar has room.
   const lowest = Math.min(...values);
   const highest = Math.max(...values);
-  const margin = (highest - lowest || Math.abs(highest) || 1) * 0.12;
-  const ticks = axisTicks(Math.max(lowest - margin, 0), highest + margin);
+  const ticks = axisTicks(lowest, highest, (highest - lowest || Math.abs(highest) || 1) * 0.09);
   const min = ticks[0]!;
   const max = ticks[ticks.length - 1]!;
   const position = (value: number): number => ((value - min) / (max - min)) * 100;
@@ -85,7 +90,8 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
 
       {rows.map((row, i) => {
         const left = position(row.low);
-        const width = Math.max(position(row.high) - left, 0.4);
+        // A very narrow range is still drawn wide enough to see and to point at.
+        const width = Math.max(position(row.high) - left, 1.5);
         const isActive = active === row.key;
         return (
           <div key={row.key} className="col-span-2 col-start-1 grid grid-cols-subgrid items-center" style={{ gridRowStart: i + 2 }}>
