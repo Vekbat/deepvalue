@@ -1,0 +1,5 @@
+{
+  "about": "Real outputs from Claude, saved so that a copy of the app with no API key can still show what these features produce. Written by scripts/capture-ai.ts; empty until that has been run with a key.",
+  "extraction": null,
+  "memos": {}
+}

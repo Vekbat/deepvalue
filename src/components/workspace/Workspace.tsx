@@ -8,6 +8,7 @@ import { CompsTab } from "@/components/tabs/CompsTab";
 import { DcfTab } from "@/components/tabs/DcfTab";
 import { FinancialsTab } from "@/components/tabs/FinancialsTab";
 import { LboTab } from "@/components/tabs/LboTab";
+import { MemoTab } from "@/components/tabs/MemoTab";
 import { OverviewTab } from "@/components/tabs/OverviewTab";
 import { PrecedentsTab } from "@/components/tabs/PrecedentsTab";
 import { WorkspaceProvider, useWorkspace, useWorkspaceState, type WorkspaceData } from "./WorkspaceProvider";
@@ -19,6 +20,7 @@ const VIEWS: ViewLink[] = [
   { id: "precedents", label: "Precedents" },
   { id: "dcf", label: "DCF" },
   { id: "lbo", label: "LBO" },
+  { id: "memo", label: "Memo" },
 ];
 
 /** The figure each view opens on: its headline, selected so its source is on screen from the start. */
@@ -109,6 +111,7 @@ function Frame({ initialView }: { initialView: string }) {
           {view === "precedents" && <PrecedentsTab />}
           {view === "dcf" && <DcfTab />}
           {view === "lbo" && <LboTab />}
+          {view === "memo" && <MemoTab />}
         </main>
         {/* On a phone the rail's foot moves to the foot of the page. */}
         <footer className="on-shell hidden bg-shell px-2 py-4 text-shell-ink max-[760px]:block">

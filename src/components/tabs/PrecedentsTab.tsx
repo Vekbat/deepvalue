@@ -2,6 +2,7 @@
 
 import { X } from "lucide-react";
 import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { ExtractDeal } from "@/components/ai/ExtractDeal";
 import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice, TextButton } from "@/components/ui/Notice";
 import { Sheet, type SheetRow } from "@/components/ui/Sheet";
@@ -279,6 +280,19 @@ export function PrecedentsTab() {
             </div>
           </div>
         </form>
+      </Exhibit>
+
+      <Exhibit
+        title="Read a deal from its announcement"
+        description="Paste the press release or the summary of terms. Claude reads out the terms and the passage each figure came from; the app keeps only figures it finds in the text."
+        source="Source: the text you paste, read by Claude through this app's server. How this reading is tested is described in the project's evals folder."
+      >
+        <ExtractDeal
+          onAdd={(deal) => {
+            setSamplesRemoved(sampleCount);
+            edit((current) => addDeals(current, [deal]));
+          }}
+        />
       </Exhibit>
     </>
   );
