@@ -6,7 +6,7 @@
       "ticker": null,
       "exchange": null,
       "currency": "GBP",
-      "business": "Retailer (Waitrose supermarkets and John Lewis department stores)",
+      "business": "Retailer: Waitrose supermarkets and John Lewis department stores",
       "sic": "5411",
       "fiscalYears": [
         {
@@ -220,6 +220,50 @@
           ]
         },
         {
+          "key": "income.leaseInterest",
+          "statement": "income",
+          "line": "leaseInterest",
+          "printedLabel": "Interest expense on lease liabilities",
+          "quote": "Interest expense on lease liabilities (see note 2.6) (93) (89)",
+          "scale": "millions",
+          "part": 74,
+          "location": "Page 74",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 93,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 89,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "income.rightOfUseDepreciation",
+          "statement": "income",
+          "line": "rightOfUseDepreciation",
+          "printedLabel": "Depreciation charge for right-of-use assets (excluding impairment)",
+          "quote": "Depreciation charge for right-of-use assets (excluding impairment) (see note 3.2) (151) (136)",
+          "scale": "millions",
+          "part": 74,
+          "location": "Page 74",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 151,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 136,
+              "status": "verified"
+            }
+          ]
+        },
+        {
           "key": "balance.cashAndCashEquivalents",
           "statement": "balance",
           "line": "cashAndCashEquivalents",
@@ -289,7 +333,7 @@
           "key": "balance.totalCurrentAssets",
           "statement": "balance",
           "line": "totalCurrentAssets",
-          "printedLabel": "Total current assets (subtotal)",
+          "printedLabel": "Current assets",
           "quote": "2,199 2,325",
           "scale": "millions",
           "part": 25,
@@ -352,10 +396,32 @@
           ]
         },
         {
+          "key": "balance.equityMethodInvestments",
+          "statement": "balance",
+          "line": "equityMethodInvestments",
+          "printedLabel": "Investment in and loans to joint venture",
+          "quote": "3.5 Investment in and loans to joint venture 6 5",
+          "scale": "millions",
+          "part": 25,
+          "location": "Page 25",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 6,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 5,
+              "status": "verified"
+            }
+          ]
+        },
+        {
           "key": "balance.totalNonCurrentAssets",
           "statement": "balance",
           "line": "totalNonCurrentAssets",
-          "printedLabel": "Non-current assets (subtotal)",
+          "printedLabel": "Non-current assets",
           "quote": "4,485 4,547",
           "scale": "millions",
           "part": 25,
@@ -418,10 +484,54 @@
           ]
         },
         {
+          "key": "balance.accountsPayable",
+          "statement": "balance",
+          "line": "accountsPayable",
+          "printedLabel": "Trade and other payables",
+          "quote": "5.2 Trade and other payables (1,762) (1,690)",
+          "scale": "millions",
+          "part": 25,
+          "location": "Page 25",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 1762,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 1690,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "balance._leaseLiabilitiesCurrent",
+          "statement": "balance",
+          "line": "_leaseLiabilitiesCurrent",
+          "printedLabel": "Lease liabilities",
+          "quote": "5.4, 5.5 Lease liabilities (152) (146)",
+          "scale": "millions",
+          "part": 25,
+          "location": "Page 25",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 152,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 146,
+              "status": "verified"
+            }
+          ]
+        },
+        {
           "key": "balance.totalCurrentLiabilities",
           "statement": "balance",
           "line": "totalCurrentLiabilities",
-          "printedLabel": "Current liabilities (subtotal)",
+          "printedLabel": "Current liabilities",
           "quote": "(2,014) (2,252)",
           "scale": "millions",
           "part": 25,
@@ -462,10 +572,54 @@
           ]
         },
         {
+          "key": "balance._leaseLiabilitiesNoncurrent",
+          "statement": "balance",
+          "line": "_leaseLiabilitiesNoncurrent",
+          "printedLabel": "Lease liabilities",
+          "quote": "5.4, 5.5 Lease liabilities (1,652) (1,703)",
+          "scale": "millions",
+          "part": 25,
+          "location": "Page 25",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 1652,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 1703,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "balance.pensionDeficit",
+          "statement": "balance",
+          "line": "pensionDeficit",
+          "printedLabel": "Retirement benefit obligations",
+          "quote": "6.4 Retirement benefit obligations (363) (287)",
+          "scale": "millions",
+          "part": 25,
+          "location": "Page 25",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 363,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 287,
+              "status": "verified"
+            }
+          ]
+        },
+        {
           "key": "balance.totalNonCurrentLiabilities",
           "statement": "balance",
           "line": "totalNonCurrentLiabilities",
-          "printedLabel": "Non-current liabilities (subtotal)",
+          "printedLabel": "Non-current liabilities",
           "quote": "(2,636) (2,625)",
           "scale": "millions",
           "part": 25,
@@ -553,7 +707,7 @@
           "key": "cashFlow.netIncome",
           "statement": "cashFlow",
           "line": "netIncome",
-          "printedLabel": "Profit before tax (reconciliation start)",
+          "printedLabel": "Profit before tax",
           "quote": "Profit before tax 98 59",
           "scale": "millions",
           "part": 51,
@@ -770,9 +924,9 @@
           ]
         }
       ],
-      "notes": "Wholly owned subsidiary of John Lewis Partnership plc; no ticker/exchange or EPS/share counts. Revenue excludes VAT. Cash flow starts from cash generated from operations, so profit and depreciation/amortisation are taken from note 2.10 (profit before tax, not profit after tax). Borrowings exclude lease liabilities. Subtotals for current/non-current assets and liabilities are unlabelled on the balance sheet face. Net income is group profit for the year; no minority interests. Company-only statements were ignored. The 2024 start date is approximate (52 weeks).",
-      "figures": 68,
-      "verified": 68
+      "notes": "Wholly owned subsidiary of John Lewis Partnership plc; no ticker or EPS. Group statements used (not Company-only). Net income is profit for the year (no minorities). Operating profit includes other operating income and share of JV profit. Amortisation and depreciation taken from the cash generated from operations reconciliation (note 2.10); depreciation includes net impairment release. Cash flow starts from cash generated from operations, so cashFlow.netIncome records profit before tax from the reconciliation. Capex excludes £133m (2024: £112m) purchases of intangibles. Cash flow statement prints lease capital payments (£141m) separately; not included as debt repayment. Equity share capital is deferred ordinary shares (6.75m); sharesOutstanding omitted. Financing cash flow 2024 printed as nil. Restructuring and impairment are within exceptional items (net charge £29m 2025, credit £14m 2024); not recorded separately as net figures mix items.",
+      "figures": 82,
+      "verified": 82
     },
     "report": {
       "fileName": "john-lewis-plc-ara-2025.pdf",

@@ -251,6 +251,8 @@ export const LINE_RULES: LineRule[] = [
       tag: "LongTermDebtAndCapitalLeaseObligationsCurrent",
       note: "includes finance lease obligations",
     },
+    "ConvertibleNotesPayableCurrent",
+    "ConvertibleDebtCurrent",
   ]),
   usd("balance", "longTermDebt", [
     "LongTermDebtNoncurrent",
@@ -260,6 +262,7 @@ export const LINE_RULES: LineRule[] = [
     },
     // Companies whose only borrowing is notes, often convertible, tag them on their own.
     "ConvertibleDebtNoncurrent",
+    "ConvertibleLongTermNotesPayable",
     "ConvertibleNotesPayable",
     "SeniorLongTermNotes",
     "LongTermNotesPayable",

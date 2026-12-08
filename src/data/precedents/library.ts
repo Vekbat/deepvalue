@@ -26,7 +26,7 @@ export function libraryDeal(entry: LibraryDeal): Deal {
     ebitda: entry.ebitda,
     premium: entry.premium,
     consideration: entry.consideration,
-    source: `${money(entry.offerPrice)} a share in cash, per the press release at ${entry.pressRelease}. Revenue, EBITDA and net debt: ${entry.targetName}'s ${entry.period} as filed before the announcement.${debt}`,
+    source: `${money(entry.offerPrice)} a share in cash, per the announcement filed with the SEC at ${entry.pressRelease}. Revenue, EBITDA and net debt: ${entry.targetName}'s ${entry.period} as filed before the announcement.${debt}`,
   };
 }
 

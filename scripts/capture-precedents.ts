@@ -239,7 +239,16 @@ async function main(): Promise<void> {
       const ticker = /\(([A-Z.]{1,6})\)/.exec(name)?.[1] ?? null;
       const releaseUrl = `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${adsh.replace(/-/g, "")}/${file}`;
       const releaseText = plain(await (await secFetch(releaseUrl, userAgent)).text());
-      if (!priceTexts(candidate.price).some((text) => releaseText.includes(`${text} per share`))) throw new Error("the release does not carry the offer price");
+      const lowerText = releaseText.toLowerCase();
+      if (!priceTexts(candidate.price).some((text) => lowerText.includes(`${text} per share`))) {
+        if (process.env.EXPLAIN) {
+          for (const text of priceTexts(candidate.price)) {
+            const at = releaseText.indexOf(text);
+            console.log(`    ${releaseUrl} ${text}: ${at < 0 ? "absent" : releaseText.slice(Math.max(at - 60, 0), at + 80)}`);
+          }
+        }
+        throw new Error("the release does not carry the offer price");
+      }
       const premium = statedPremium(releaseText);
 
       // 2. The target's statements as filed before the announcement.
@@ -273,6 +282,15 @@ async function main(): Promise<void> {
       }
       const figures = filedPeerFigures(historical, company.identity.name, income ? periodLabel(income) : "Latest", candidate.price);
       if (figures.dilutedShares === null || figures.netDebtAndOtherClaims === null || figures.revenue === null || figures.revenue <= 0) {
+        if (process.env.EXPLAIN) {
+          const gaap = asFiledBy(facts, candidate.announced).facts["us-gaap"] ?? {};
+          for (const [concept, body] of Object.entries(gaap)) {
+            if (!/Debt|Notes|Borrow|Convertible|Revenue|Loan/i.test(concept)) continue;
+            const values = Object.values(body.units ?? {}).flat() as { end?: string; val?: number; form?: string }[];
+            const last = values.filter((v) => v.end).sort((a, b) => (a.end! < b.end! ? 1 : -1))[0];
+            if (last && last.end! >= shift(candidate.announced, -400)) console.log(`    ${concept} ${last.end} ${last.val}`);
+          }
+        }
         const missing = [figures.dilutedShares === null && "shares", figures.netDebtAndOtherClaims === null && "net debt", (figures.revenue ?? 0) <= 0 && "revenue"].filter(Boolean).join(", ");
         throw new Error(`the filings before the deal lack ${missing}${figures.netDebtAndOtherClaims === null ? ` (interest expense ${(interest / 1e6).toFixed(0)}m on revenue ${(revenue / 1e6).toFixed(0)}m)` : ""}`);
       }
