@@ -54,7 +54,7 @@ export function CompsTab() {
               onClick={() => edit((current) => removePeer(current, row.key))}
               aria-label={`Remove ${row.label} from the peers`}
               title="Remove from the peers"
-              className="ml-1.5 inline-grid size-5 place-items-center rounded-control align-middle text-ink-3 hover:bg-panel-strong hover:text-ink"
+              className="grid size-5 shrink-0 place-items-center rounded-control text-ink-3 hover:bg-panel-strong hover:text-ink"
             >
               <X aria-hidden size={12} strokeWidth={2} />
             </button>

@@ -116,14 +116,19 @@ export function Sheet({ id, caption, unit, columns, rows, previousRows }: SheetP
             return (
               <tr key={row.key} className={row.style}>
                 <th scope="row">
-                  <span className="text">{row.label}</span>
-                  {row.marks && row.marks.length > 0 && (
-                    <sup className="note-mark">
-                      <span className="sr-only">See note </span>
-                      {row.marks.join(",")}
-                    </sup>
-                  )}
-                  {row.labelExtra}
+                  {/* A row with a control beside its label keeps the control on the label's first line when the label wraps. */}
+                  <span className={row.labelExtra ? "flex items-start justify-between gap-1" : undefined}>
+                    <span>
+                      <span className="text">{row.label}</span>
+                      {row.marks && row.marks.length > 0 && (
+                        <sup className="note-mark">
+                          <span className="sr-only">See note </span>
+                          {row.marks.join(",")}
+                        </sup>
+                      )}
+                    </span>
+                    {row.labelExtra}
+                  </span>
                 </th>
                 {columns.map((column, columnIndex) => {
                   const cell = row.cells?.[columnIndex] ?? null;

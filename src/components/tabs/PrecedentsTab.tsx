@@ -67,7 +67,7 @@ export function PrecedentsTab() {
             onClick={() => edit((current) => removeDeal(current, deal.id))}
             aria-label={`Remove the ${deal.target} deal`}
             title="Remove this deal"
-            className="ml-1.5 inline-grid size-5 place-items-center rounded-control align-middle text-ink-3 hover:bg-panel-strong hover:text-ink"
+            className="grid size-5 shrink-0 place-items-center rounded-control text-ink-3 hover:bg-panel-strong hover:text-ink"
           >
             <X aria-hidden size={12} strokeWidth={2} />
           </button>
