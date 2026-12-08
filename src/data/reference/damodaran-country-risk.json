@@ -1,0 +1,1254 @@
+{
+ "source": "Aswath Damodaran, NYU Stern: Country Default Spreads and Risk Premiums",
+ "url": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ctryprem.html",
+ "dataAsOf": "January 2026",
+ "retrieved": "2026-12-08",
+ "countries": [
+  {
+   "country": "Abu Dhabi",
+   "rating": "Aa2",
+   "defaultSpread": 0.0042,
+   "countryRiskPremium": 0.0064,
+   "equityRiskPremium": 0.0487
+  },
+  {
+   "country": "Albania",
+   "rating": "Ba3",
+   "defaultSpread": 0.0306,
+   "countryRiskPremium": 0.0466,
+   "equityRiskPremium": 0.0889
+  },
+  {
+   "country": "Algeria",
+   "rating": "NR",
+   "defaultSpread": 0.0383,
+   "countryRiskPremium": 0.0583,
+   "equityRiskPremium": 0.1006
+  },
+  {
+   "country": "Andorra (Principality of)",
+   "rating": "Baa1",
+   "defaultSpread": 0.0136,
+   "countryRiskPremium": 0.0207,
+   "equityRiskPremium": 0.063
+  },
+  {
+   "country": "Angola",
+   "rating": "B3",
+   "defaultSpread": 0.0552,
+   "countryRiskPremium": 0.0841,
+   "equityRiskPremium": 0.1264
+  },
+  {
+   "country": "Argentina",
+   "rating": "Caa1",
+   "defaultSpread": 0.0637,
+   "countryRiskPremium": 0.0971,
+   "equityRiskPremium": 0.1394
+  },
+  {
+   "country": "Armenia",
+   "rating": "Ba3",
+   "defaultSpread": 0.0306,
+   "countryRiskPremium": 0.0466,
+   "equityRiskPremium": 0.0889
+  },
+  {
+   "country": "Aruba",
+   "rating": "Baa3",
+   "defaultSpread": 0.0187,
+   "countryRiskPremium": 0.0285,
+   "equityRiskPremium": 0.0708
+  },
+  {
+   "country": "Australia",
+   "rating": "Aaa",
+   "defaultSpread": 0.0,
+   "countryRiskPremium": 0.0,
+   "equityRiskPremium": 0.0423
+  },
+  {
+   "country": "Austria",
+   "rating": "Aa1",
+   "defaultSpread": 0.0023,
+   "countryRiskPremium": 0.0036,
+   "equityRiskPremium": 0.0459
+  },
+  {
+   "country": "Azerbaijan",
+   "rating": "Baa3",
+   "defaultSpread": 0.0187,
+   "countryRiskPremium": 0.0285,
+   "equityRiskPremium": 0.0708
+  },
+  {
+   "country": "Bahamas",
+   "rating": "B1",
+   "defaultSpread": 0.0383,
+   "countryRiskPremium": 0.0583,
+   "equityRiskPremium": 0.1006
+  },
+  {
+   "country": "Bahrain",
+   "rating": "B2",
+   "defaultSpread": 0.0467,
+   "countryRiskPremium": 0.0712,
+   "equityRiskPremium": 0.1135
+  },
+  {
+   "country": "Bangladesh",
+   "rating": "B2",
+   "defaultSpread": 0.0467,
+   "countryRiskPremium": 0.0712,
+   "equityRiskPremium": 0.1135
+  },
+  {
+   "country": "Barbados",
+   "rating": "B2",
+   "defaultSpread": 0.0467,
+   "countryRiskPremium": 0.0712,
+   "equityRiskPremium": 0.1135
+  },
+  {
+   "country": "Belarus",
+   "rating": "C",
+   "defaultSpread": 0.175,
+   "countryRiskPremium": 0.2666,
+   "equityRiskPremium": 0.3089
+  },
+  {
+   "country": "Belgium",
+   "rating": "Aa3",
+   "defaultSpread": 0.0051,
+   "countryRiskPremium": 0.0078,
+   "equityRiskPremium": 0.0501
+  },
+  {
+   "country": "Belize",
+   "rating": "Caa1",
+   "defaultSpread": 0.0637,
+   "countryRiskPremium": 0.0971,
+   "equityRiskPremium": 0.1394
+  },
+  {
+   "country": "Benin",
+   "rating": "B1",
+   "defaultSpread": 0.0383,
+   "countryRiskPremium": 0.0583,
+   "equityRiskPremium": 0.1006
+  },
+  {
+   "country": "Bermuda",
+   "rating": "A2",
+   "defaultSpread": 0.0072,
+   "countryRiskPremium": 0.011,
+   "equityRiskPremium": 0.0533
+  },
+  {
+   "country": "Bolivia",
+   "rating": "Ca",
+   "defaultSpread": 0.102,
+   "countryRiskPremium": 0.1554,
+   "equityRiskPremium": 0.1977
+  },
+  {
+   "country": "Bosnia and Herzegovina",
+   "rating": "B3",
+   "defaultSpread": 0.0552,
+   "countryRiskPremium": 0.0841,
+   "equityRiskPremium": 0.1264
+  },
+  {
+   "country": "Botswana",
+   "rating": "Baa1",
+   "defaultSpread": 0.0136,
+   "countryRiskPremium": 0.0207,
+   "equityRiskPremium": 0.063
+  },
+  {
+   "country": "Brazil",
+   "rating": "Ba1",
+   "defaultSpread": 0.0213,
+   "countryRiskPremium": 0.0324,
+   "equityRiskPremium": 0.0747
+  },
+  {
+   "country": "Brunei",
+   "rating": "NR",
+   "defaultSpread": 0.0051,
+   "countryRiskPremium": 0.0078,
+   "equityRiskPremium": 0.0501
+  },
+  {
+   "country": "Bulgaria",
+   "rating": "Baa1",
+   "defaultSpread": 0.0136,
+   "countryRiskPremium": 0.0207,
+   "equityRiskPremium": 0.063
+  },
+  {
+   "country": "Burkina Faso",
+   "rating": "Caa1",
+   "defaultSpread": 0.0637,
+   "countryRiskPremium": 0.0971,
+   "equityRiskPremium": 0.1394
+  },
+  {
+   "country": "Cambodia",
+   "rating": "B2",
+   "defaultSpread": 0.0467,
+   "countryRiskPremium": 0.0712,
+   "equityRiskPremium": 0.1135
+  },
+  {
+   "country": "Cameroon",
+   "rating": "Caa1",
+   "defaultSpread": 0.0637,
+   "countryRiskPremium": 0.0971,
+   "equityRiskPremium": 0.1394
+  },
+  {
+   "country": "Canada",
+   "rating": "Aaa",
+   "defaultSpread": 0.0,
+   "countryRiskPremium": 0.0,
+   "equityRiskPremium": 0.0423
+  },
+  {
+   "country": "Cape Verde",
+   "rating": "B2",
+   "defaultSpread": 0.0467,
+   "countryRiskPremium": 0.0712,
+   "equityRiskPremium": 0.1135
+  },
+  {
+   "country": "Cayman Islands",
+   "rating": "Aa3",
+   "defaultSpread": 0.0051,
+   "countryRiskPremium": 0.0078,
+   "equityRiskPremium": 0.0501
+  },
+  {
+   "country": "Chile",
+   "rating": "A2",
+   "defaultSpread": 0.0072,
+   "countryRiskPremium": 0.011,
+   "equityRiskPremium": 0.0533
+  },
+  {
+   "country": "China",
+   "rating": "A1",
+   "defaultSpread": 0.006,
+   "countryRiskPremium": 0.0091,
+   "equityRiskPremium": 0.0514
+  },
+  {
+   "country": "Colombia",
+   "rating": "Baa3",
+   "defaultSpread": 0.0187,
+   "countryRiskPremium": 0.0285,
+   "equityRiskPremium": 0.0708
+  },
+  {
+   "country": "Congo (Democratic Republic of)",
+   "rating": "B3",
+   "defaultSpread": 0.0552,
+   "countryRiskPremium": 0.0841,
+   "equityRiskPremium": 0.1264
+  },
+  {
+   "country": "Congo (Republic of)",
+   "rating": "Caa2",
+   "defaultSpread": 0.0765,
+   "countryRiskPremium": 0.1166,
+   "equityRiskPremium": 0.1589
+  },
+  {
+   "country": "Cook Islands",
+   "rating": "B1",
+   "defaultSpread": 0.0383,
+   "countryRiskPremium": 0.0583,
+   "equityRiskPremium": 0.1006
+  },
+  {
+   "country": "Costa Rica",
+   "rating": "Ba2",
+   "defaultSpread": 0.0256,
+   "countryRiskPremium": 0.039,
+   "equityRiskPremium": 0.0813
+  },
+  {
+   "country": "Ivoire",
+   "rating": "Ba2",
+   "defaultSpread": 0.0256,
+   "countryRiskPremium": 0.039,
+   "equityRiskPremium": 0.0813
+  },
+  {
+   "country": "Croatia",
+   "rating": "A3",
+   "defaultSpread": 0.0102,
+   "countryRiskPremium": 0.0155,
+   "equityRiskPremium": 0.0578
+  },
+  {
+   "country": "Cuba",
+   "rating": "Ca",
+   "defaultSpread": 0.102,
+   "countryRiskPremium": 0.1554,
+   "equityRiskPremium": 0.1977
+  },
+  {
+   "country": "Curacao",
+   "rating": "Baa3",
+   "defaultSpread": 0.0187,
+   "countryRiskPremium": 0.0285,
+   "equityRiskPremium": 0.0708
+  },
+  {
+   "country": "Cyprus",
+   "rating": "A3",
+   "defaultSpread": 0.0102,
+   "countryRiskPremium": 0.0155,
+   "equityRiskPremium": 0.0578
+  },
+  {
+   "country": "Czech Republic",
+   "rating": "Aa3",
+   "defaultSpread": 0.0051,
+   "countryRiskPremium": 0.0078,
+   "equityRiskPremium": 0.0501
+  },
+  {
+   "country": "Denmark",
+   "rating": "Aaa",
+   "defaultSpread": 0.0,
+   "countryRiskPremium": 0.0,
+   "equityRiskPremium": 0.0423
+  },
+  {
+   "country": "Dominican Republic",
+   "rating": "Ba2",
+   "defaultSpread": 0.0256,
+   "countryRiskPremium": 0.039,
+   "equityRiskPremium": 0.0813
+  },
+  {
+   "country": "Ecuador",
+   "rating": "Caa3",
+   "defaultSpread": 0.085,
+   "countryRiskPremium": 0.1295,
+   "equityRiskPremium": 0.1718
+  },
+  {
+   "country": "Egypt",
+   "rating": "Caa1",
+   "defaultSpread": 0.0637,
+   "countryRiskPremium": 0.0971,
+   "equityRiskPremium": 0.1394
+  },
+  {
+   "country": "El Salvador",
+   "rating": "B3",
+   "defaultSpread": 0.0552,
+   "countryRiskPremium": 0.0841,
+   "equityRiskPremium": 0.1264
+  },
+  {
+   "country": "Estonia",
+   "rating": "A1",
+   "defaultSpread": 0.006,
+   "countryRiskPremium": 0.0091,
+   "equityRiskPremium": 0.0514
+  },
+  {
+   "country": "Ethiopia",
+   "rating": "Caa2",
+   "defaultSpread": 0.0765,
+   "countryRiskPremium": 0.1166,
+   "equityRiskPremium": 0.1589
+  },
+  {
+   "country": "Fiji",
+   "rating": "B1",
+   "defaultSpread": 0.0383,
+   "countryRiskPremium": 0.0583,
+   "equityRiskPremium": 0.1006
+  },
+  {
+   "country": "Finland",
+   "rating": "Aa1",
+   "defaultSpread": 0.0023,
+   "countryRiskPremium": 0.0036,
+   "equityRiskPremium": 0.0459
+  },
+  {
+   "country": "France",
+   "rating": "Aa3",
+   "defaultSpread": 0.0051,
+   "countryRiskPremium": 0.0078,
+   "equityRiskPremium": 0.0501
+  },
+  {
+   "country": "Gabon",
+   "rating": "Caa2",
+   "defaultSpread": 0.0765,
+   "countryRiskPremium": 0.1166,
+   "equityRiskPremium": 0.1589
+  },
+  {
+   "country": "Gambia",
+   "rating": "NR",
+   "defaultSpread": 0.0467,
+   "countryRiskPremium": 0.0712,
+   "equityRiskPremium": 0.1135
+  },
+  {
+   "country": "Georgia",
+   "rating": "Ba2",
+   "defaultSpread": 0.0256,
+   "countryRiskPremium": 0.039,
+   "equityRiskPremium": 0.0813
+  },
+  {
+   "country": "Germany",
+   "rating": "Aaa",
+   "defaultSpread": 0.0,
+   "countryRiskPremium": 0.0,
+   "equityRiskPremium": 0.0423
+  },
+  {
+   "country": "Ghana",
+   "rating": "Caa1",
+   "defaultSpread": 0.0637,
+   "countryRiskPremium": 0.0971,
+   "equityRiskPremium": 0.1394
+  },
+  {
+   "country": "Greece",
+   "rating": "Baa3",
+   "defaultSpread": 0.0187,
+   "countryRiskPremium": 0.0285,
+   "equityRiskPremium": 0.0708
+  },
+  {
+   "country": "Guatemala",
+   "rating": "Ba1",
+   "defaultSpread": 0.0213,
+   "countryRiskPremium": 0.0324,
+   "equityRiskPremium": 0.0747
+  },
+  {
+   "country": "Guernsey (States of)",
+   "rating": "A1",
+   "defaultSpread": 0.006,
+   "countryRiskPremium": 0.0091,
+   "equityRiskPremium": 0.0514
+  },
+  {
+   "country": "Guinea",
+   "rating": "NR",
+   "defaultSpread": 0.0765,
+   "countryRiskPremium": 0.1166,
+   "equityRiskPremium": 0.1589
+  },
+  {
+   "country": "Guinea-Bissau",
+   "rating": "NR",
+   "defaultSpread": 0.0637,
+   "countryRiskPremium": 0.0971,
+   "equityRiskPremium": 0.1394
+  },
+  {
+   "country": "Guyana",
+   "rating": "NR",
+   "defaultSpread": 0.0136,
+   "countryRiskPremium": 0.0207,
+   "equityRiskPremium": 0.063
+  },
+  {
+   "country": "Haiti",
+   "rating": "NR",
+   "defaultSpread": 0.085,
+   "countryRiskPremium": 0.1295,
+   "equityRiskPremium": 0.1718
+  },
+  {
+   "country": "Honduras",
+   "rating": "B1",
+   "defaultSpread": 0.0383,
+   "countryRiskPremium": 0.0583,
+   "equityRiskPremium": 0.1006
+  },
+  {
+   "country": "Hong Kong",
+   "rating": "Aa3",
+   "defaultSpread": 0.0051,
+   "countryRiskPremium": 0.0078,
+   "equityRiskPremium": 0.0501
+  },
+  {
+   "country": "Hungary",
+   "rating": "Baa2",
+   "defaultSpread": 0.0162,
+   "countryRiskPremium": 0.0246,
+   "equityRiskPremium": 0.0669
+  },
+  {
+   "country": "Iceland",
+   "rating": "A1",
+   "defaultSpread": 0.006,
+   "countryRiskPremium": 0.0091,
+   "equityRiskPremium": 0.0514
+  },
+  {
+   "country": "India",
+   "rating": "Baa3",
+   "defaultSpread": 0.0187,
+   "countryRiskPremium": 0.0285,
+   "equityRiskPremium": 0.0708
+  },
+  {
+   "country": "Indonesia",
+   "rating": "Baa2",
+   "defaultSpread": 0.0162,
+   "countryRiskPremium": 0.0246,
+   "equityRiskPremium": 0.0669
+  },
+  {
+   "country": "Iran",
+   "rating": "NR",
+   "defaultSpread": 0.0637,
+   "countryRiskPremium": 0.0971,
+   "equityRiskPremium": 0.1394
+  },
+  {
+   "country": "Iraq",
+   "rating": "Caa1",
+   "defaultSpread": 0.0637,
+   "countryRiskPremium": 0.0971,
+   "equityRiskPremium": 0.1394
+  },
+  {
+   "country": "Ireland",
+   "rating": "Aa3",
+   "defaultSpread": 0.0051,
+   "countryRiskPremium": 0.0078,
+   "equityRiskPremium": 0.0501
+  },
+  {
+   "country": "Isle of Man",
+   "rating": "Aa3",
+   "defaultSpread": 0.0051,
+   "countryRiskPremium": 0.0078,
+   "equityRiskPremium": 0.0501
+  },
+  {
+   "country": "Israel",
+   "rating": "Baa1",
+   "defaultSpread": 0.0136,
+   "countryRiskPremium": 0.0207,
+   "equityRiskPremium": 0.063
+  },
+  {
+   "country": "Italy",
+   "rating": "Baa2",
+   "defaultSpread": 0.0162,
+   "countryRiskPremium": 0.0246,
+   "equityRiskPremium": 0.0669
+  },
+  {
+   "country": "Jamaica",
+   "rating": "Ba3",
+   "defaultSpread": 0.0306,
+   "countryRiskPremium": 0.0466,
+   "equityRiskPremium": 0.0889
+  },
+  {
+   "country": "Japan",
+   "rating": "A1",
+   "defaultSpread": 0.006,
+   "countryRiskPremium": 0.0091,
+   "equityRiskPremium": 0.0514
+  },
+  {
+   "country": "Jersey (States of)",
+   "rating": "Aa3",
+   "defaultSpread": 0.0051,
+   "countryRiskPremium": 0.0078,
+   "equityRiskPremium": 0.0501
+  },
+  {
+   "country": "Jordan",
+   "rating": "Ba3",
+   "defaultSpread": 0.0306,
+   "countryRiskPremium": 0.0466,
+   "equityRiskPremium": 0.0889
+  },
+  {
+   "country": "Kazakhstan",
+   "rating": "Baa1",
+   "defaultSpread": 0.0136,
+   "countryRiskPremium": 0.0207,
+   "equityRiskPremium": 0.063
+  },
+  {
+   "country": "Kenya",
+   "rating": "Caa1",
+   "defaultSpread": 0.0637,
+   "countryRiskPremium": 0.0971,
+   "equityRiskPremium": 0.1394
+  },
+  {
+   "country": "Korea",
+   "rating": "Aa2",
+   "defaultSpread": 0.0042,
+   "countryRiskPremium": 0.0064,
+   "equityRiskPremium": 0.0487
+  },
+  {
+   "country": "Korea, D.P.R.",
+   "rating": "NR",
+   "defaultSpread": 0.102,
+   "countryRiskPremium": 0.1554,
+   "equityRiskPremium": 0.1977
+  },
+  {
+   "country": "Kuwait",
+   "rating": "A1",
+   "defaultSpread": 0.006,
+   "countryRiskPremium": 0.0091,
+   "equityRiskPremium": 0.0514
+  },
+  {
+   "country": "Kyrgyzstan",
+   "rating": "B3",
+   "defaultSpread": 0.0552,
+   "countryRiskPremium": 0.0841,
+   "equityRiskPremium": 0.1264
+  },
+  {
+   "country": "Laos",
+   "rating": "Caa2",
+   "defaultSpread": 0.0765,
+   "countryRiskPremium": 0.1166,
+   "equityRiskPremium": 0.1589
+  },
+  {
+   "country": "Latvia",
+   "rating": "A3",
+   "defaultSpread": 0.0102,
+   "countryRiskPremium": 0.0155,
+   "equityRiskPremium": 0.0578
+  },
+  {
+   "country": "Lebanon",
+   "rating": "C",
+   "defaultSpread": 0.175,
+   "countryRiskPremium": 0.2666,
+   "equityRiskPremium": 0.3089
+  },
+  {
+   "country": "Liberia",
+   "rating": "NR",
+   "defaultSpread": 0.0765,
+   "countryRiskPremium": 0.1166,
+   "equityRiskPremium": 0.1589
+  },
+  {
+   "country": "Libya",
+   "rating": "NR",
+   "defaultSpread": 0.0256,
+   "countryRiskPremium": 0.039,
+   "equityRiskPremium": 0.0813
+  },
+  {
+   "country": "Liechtenstein",
+   "rating": "Aaa",
+   "defaultSpread": 0.0,
+   "countryRiskPremium": 0.0,
+   "equityRiskPremium": 0.0423
+  },
+  {
+   "country": "Lithuania",
+   "rating": "A2",
+   "defaultSpread": 0.0072,
+   "countryRiskPremium": 0.011,
+   "equityRiskPremium": 0.0533
+  },
+  {
+   "country": "Luxembourg",
+   "rating": "Aaa",
+   "defaultSpread": 0.0,
+   "countryRiskPremium": 0.0,
+   "equityRiskPremium": 0.0423
+  },
+  {
+   "country": "Macao",
+   "rating": "Aa3",
+   "defaultSpread": 0.0051,
+   "countryRiskPremium": 0.0078,
+   "equityRiskPremium": 0.0501
+  },
+  {
+   "country": "Macedonia",
+   "rating": "Ba3",
+   "defaultSpread": 0.0306,
+   "countryRiskPremium": 0.0466,
+   "equityRiskPremium": 0.0889
+  },
+  {
+   "country": "Madagascar",
+   "rating": "NR",
+   "defaultSpread": 0.0552,
+   "countryRiskPremium": 0.0841,
+   "equityRiskPremium": 0.1264
+  },
+  {
+   "country": "Malawi",
+   "rating": "NR",
+   "defaultSpread": 0.085,
+   "countryRiskPremium": 0.1295,
+   "equityRiskPremium": 0.1718
+  },
+  {
+   "country": "Malaysia",
+   "rating": "A3",
+   "defaultSpread": 0.0102,
+   "countryRiskPremium": 0.0155,
+   "equityRiskPremium": 0.0578
+  },
+  {
+   "country": "Maldives",
+   "rating": "Caa2",
+   "defaultSpread": 0.0765,
+   "countryRiskPremium": 0.1166,
+   "equityRiskPremium": 0.1589
+  },
+  {
+   "country": "Mali",
+   "rating": "Caa2",
+   "defaultSpread": 0.0765,
+   "countryRiskPremium": 0.1166,
+   "equityRiskPremium": 0.1589
+  },
+  {
+   "country": "Malta",
+   "rating": "A2",
+   "defaultSpread": 0.0072,
+   "countryRiskPremium": 0.011,
+   "equityRiskPremium": 0.0533
+  },
+  {
+   "country": "Mauritius",
+   "rating": "Baa3",
+   "defaultSpread": 0.0187,
+   "countryRiskPremium": 0.0285,
+   "equityRiskPremium": 0.0708
+  },
+  {
+   "country": "Mexico",
+   "rating": "Baa2",
+   "defaultSpread": 0.0162,
+   "countryRiskPremium": 0.0246,
+   "equityRiskPremium": 0.0669
+  },
+  {
+   "country": "Moldova",
+   "rating": "B3",
+   "defaultSpread": 0.0552,
+   "countryRiskPremium": 0.0841,
+   "equityRiskPremium": 0.1264
+  },
+  {
+   "country": "Mongolia",
+   "rating": "B1",
+   "defaultSpread": 0.0383,
+   "countryRiskPremium": 0.0583,
+   "equityRiskPremium": 0.1006
+  },
+  {
+   "country": "Montenegro",
+   "rating": "B1",
+   "defaultSpread": 0.0383,
+   "countryRiskPremium": 0.0583,
+   "equityRiskPremium": 0.1006
+  },
+  {
+   "country": "Montserrat",
+   "rating": "Baa3",
+   "defaultSpread": 0.0187,
+   "countryRiskPremium": 0.0285,
+   "equityRiskPremium": 0.0708
+  },
+  {
+   "country": "Morocco",
+   "rating": "Ba1",
+   "defaultSpread": 0.0213,
+   "countryRiskPremium": 0.0324,
+   "equityRiskPremium": 0.0747
+  },
+  {
+   "country": "Mozambique",
+   "rating": "Caa3",
+   "defaultSpread": 0.085,
+   "countryRiskPremium": 0.1295,
+   "equityRiskPremium": 0.1718
+  },
+  {
+   "country": "Myanmar",
+   "rating": "NR",
+   "defaultSpread": 0.102,
+   "countryRiskPremium": 0.1554,
+   "equityRiskPremium": 0.1977
+  },
+  {
+   "country": "Namibia",
+   "rating": "B1",
+   "defaultSpread": 0.0383,
+   "countryRiskPremium": 0.0583,
+   "equityRiskPremium": 0.1006
+  },
+  {
+   "country": "Nepal",
+   "rating": "Ba3",
+   "defaultSpread": 0.0306,
+   "countryRiskPremium": 0.0466,
+   "equityRiskPremium": 0.0889
+  },
+  {
+   "country": "Netherlands",
+   "rating": "Aaa",
+   "defaultSpread": 0.0,
+   "countryRiskPremium": 0.0,
+   "equityRiskPremium": 0.0423
+  },
+  {
+   "country": "New Zealand",
+   "rating": "Aaa",
+   "defaultSpread": 0.0,
+   "countryRiskPremium": 0.0,
+   "equityRiskPremium": 0.0423
+  },
+  {
+   "country": "Nicaragua",
+   "rating": "B2",
+   "defaultSpread": 0.0467,
+   "countryRiskPremium": 0.0712,
+   "equityRiskPremium": 0.1135
+  },
+  {
+   "country": "Niger",
+   "rating": "Caa3",
+   "defaultSpread": 0.085,
+   "countryRiskPremium": 0.1295,
+   "equityRiskPremium": 0.1718
+  },
+  {
+   "country": "Nigeria",
+   "rating": "B3",
+   "defaultSpread": 0.0552,
+   "countryRiskPremium": 0.0841,
+   "equityRiskPremium": 0.1264
+  },
+  {
+   "country": "Norway",
+   "rating": "Aaa",
+   "defaultSpread": 0.0,
+   "countryRiskPremium": 0.0,
+   "equityRiskPremium": 0.0423
+  },
+  {
+   "country": "Oman",
+   "rating": "Baa3",
+   "defaultSpread": 0.0187,
+   "countryRiskPremium": 0.0285,
+   "equityRiskPremium": 0.0708
+  },
+  {
+   "country": "Pakistan",
+   "rating": "Caa1",
+   "defaultSpread": 0.0637,
+   "countryRiskPremium": 0.0971,
+   "equityRiskPremium": 0.1394
+  },
+  {
+   "country": "Panama",
+   "rating": "Baa3",
+   "defaultSpread": 0.0187,
+   "countryRiskPremium": 0.0285,
+   "equityRiskPremium": 0.0708
+  },
+  {
+   "country": "Papua New Guinea",
+   "rating": "B2",
+   "defaultSpread": 0.0467,
+   "countryRiskPremium": 0.0712,
+   "equityRiskPremium": 0.1135
+  },
+  {
+   "country": "Paraguay",
+   "rating": "Baa3",
+   "defaultSpread": 0.0187,
+   "countryRiskPremium": 0.0285,
+   "equityRiskPremium": 0.0708
+  },
+  {
+   "country": "Peru",
+   "rating": "Baa1",
+   "defaultSpread": 0.0136,
+   "countryRiskPremium": 0.0207,
+   "equityRiskPremium": 0.063
+  },
+  {
+   "country": "Philippines",
+   "rating": "Baa2",
+   "defaultSpread": 0.0162,
+   "countryRiskPremium": 0.0246,
+   "equityRiskPremium": 0.0669
+  },
+  {
+   "country": "Poland",
+   "rating": "A2",
+   "defaultSpread": 0.0072,
+   "countryRiskPremium": 0.011,
+   "equityRiskPremium": 0.0533
+  },
+  {
+   "country": "Portugal",
+   "rating": "A3",
+   "defaultSpread": 0.0102,
+   "countryRiskPremium": 0.0155,
+   "equityRiskPremium": 0.0578
+  },
+  {
+   "country": "Qatar",
+   "rating": "Aa2",
+   "defaultSpread": 0.0042,
+   "countryRiskPremium": 0.0064,
+   "equityRiskPremium": 0.0487
+  },
+  {
+   "country": "Ras Al Khaimah (Emirate of)",
+   "rating": "A3",
+   "defaultSpread": 0.0102,
+   "countryRiskPremium": 0.0155,
+   "equityRiskPremium": 0.0578
+  },
+  {
+   "country": "Romania",
+   "rating": "Baa3",
+   "defaultSpread": 0.0187,
+   "countryRiskPremium": 0.0285,
+   "equityRiskPremium": 0.0708
+  },
+  {
+   "country": "Russia",
+   "rating": "NR",
+   "defaultSpread": 0.0256,
+   "countryRiskPremium": 0.039,
+   "equityRiskPremium": 0.0813
+  },
+  {
+   "country": "Rwanda",
+   "rating": "B2",
+   "defaultSpread": 0.0467,
+   "countryRiskPremium": 0.0712,
+   "equityRiskPremium": 0.1135
+  },
+  {
+   "country": "Saudi Arabia",
+   "rating": "Aa3",
+   "defaultSpread": 0.0051,
+   "countryRiskPremium": 0.0078,
+   "equityRiskPremium": 0.0501
+  },
+  {
+   "country": "Senegal",
+   "rating": "Caa1",
+   "defaultSpread": 0.0637,
+   "countryRiskPremium": 0.0971,
+   "equityRiskPremium": 0.1394
+  },
+  {
+   "country": "Serbia",
+   "rating": "Ba2",
+   "defaultSpread": 0.0256,
+   "countryRiskPremium": 0.039,
+   "equityRiskPremium": 0.0813
+  },
+  {
+   "country": "Sharjah",
+   "rating": "Ba1",
+   "defaultSpread": 0.0213,
+   "countryRiskPremium": 0.0324,
+   "equityRiskPremium": 0.0747
+  },
+  {
+   "country": "Sierra Leone",
+   "rating": "NR",
+   "defaultSpread": 0.0552,
+   "countryRiskPremium": 0.0841,
+   "equityRiskPremium": 0.1264
+  },
+  {
+   "country": "Singapore",
+   "rating": "Aaa",
+   "defaultSpread": 0.0,
+   "countryRiskPremium": 0.0,
+   "equityRiskPremium": 0.0423
+  },
+  {
+   "country": "Slovakia",
+   "rating": "A3",
+   "defaultSpread": 0.0102,
+   "countryRiskPremium": 0.0155,
+   "equityRiskPremium": 0.0578
+  },
+  {
+   "country": "Slovenia",
+   "rating": "A3",
+   "defaultSpread": 0.0102,
+   "countryRiskPremium": 0.0155,
+   "equityRiskPremium": 0.0578
+  },
+  {
+   "country": "Solomon Islands",
+   "rating": "Caa1",
+   "defaultSpread": 0.0637,
+   "countryRiskPremium": 0.0971,
+   "equityRiskPremium": 0.1394
+  },
+  {
+   "country": "Somalia",
+   "rating": "NR",
+   "defaultSpread": 0.085,
+   "countryRiskPremium": 0.1295,
+   "equityRiskPremium": 0.1718
+  },
+  {
+   "country": "South Africa",
+   "rating": "Ba2",
+   "defaultSpread": 0.0256,
+   "countryRiskPremium": 0.039,
+   "equityRiskPremium": 0.0813
+  },
+  {
+   "country": "Spain",
+   "rating": "A3",
+   "defaultSpread": 0.0102,
+   "countryRiskPremium": 0.0155,
+   "equityRiskPremium": 0.0578
+  },
+  {
+   "country": "Sri Lanka",
+   "rating": "Ca",
+   "defaultSpread": 0.102,
+   "countryRiskPremium": 0.1554,
+   "equityRiskPremium": 0.1977
+  },
+  {
+   "country": "St. Maarten",
+   "rating": "Ba2",
+   "defaultSpread": 0.0256,
+   "countryRiskPremium": 0.039,
+   "equityRiskPremium": 0.0813
+  },
+  {
+   "country": "St. Vincent & the Grenadines",
+   "rating": "B3",
+   "defaultSpread": 0.0552,
+   "countryRiskPremium": 0.0841,
+   "equityRiskPremium": 0.1264
+  },
+  {
+   "country": "Sudan",
+   "rating": "NR",
+   "defaultSpread": 0.175,
+   "countryRiskPremium": 0.2666,
+   "equityRiskPremium": 0.3089
+  },
+  {
+   "country": "Suriname",
+   "rating": "Caa1",
+   "defaultSpread": 0.0637,
+   "countryRiskPremium": 0.0971,
+   "equityRiskPremium": 0.1394
+  },
+  {
+   "country": "Swaziland",
+   "rating": "B2",
+   "defaultSpread": 0.0467,
+   "countryRiskPremium": 0.0712,
+   "equityRiskPremium": 0.1135
+  },
+  {
+   "country": "Sweden",
+   "rating": "Aaa",
+   "defaultSpread": 0.0,
+   "countryRiskPremium": 0.0,
+   "equityRiskPremium": 0.0423
+  },
+  {
+   "country": "Switzerland",
+   "rating": "Aaa",
+   "defaultSpread": 0.0,
+   "countryRiskPremium": 0.0,
+   "equityRiskPremium": 0.0423
+  },
+  {
+   "country": "Syria",
+   "rating": "NR",
+   "defaultSpread": 0.102,
+   "countryRiskPremium": 0.1554,
+   "equityRiskPremium": 0.1977
+  },
+  {
+   "country": "Taiwan",
+   "rating": "Aa3",
+   "defaultSpread": 0.0051,
+   "countryRiskPremium": 0.0078,
+   "equityRiskPremium": 0.0501
+  },
+  {
+   "country": "Tajikistan",
+   "rating": "B3",
+   "defaultSpread": 0.0552,
+   "countryRiskPremium": 0.0841,
+   "equityRiskPremium": 0.1264
+  },
+  {
+   "country": "Tanzania",
+   "rating": "B1",
+   "defaultSpread": 0.0383,
+   "countryRiskPremium": 0.0583,
+   "equityRiskPremium": 0.1006
+  },
+  {
+   "country": "Thailand",
+   "rating": "Baa1",
+   "defaultSpread": 0.0136,
+   "countryRiskPremium": 0.0207,
+   "equityRiskPremium": 0.063
+  },
+  {
+   "country": "Togo",
+   "rating": "B3",
+   "defaultSpread": 0.0552,
+   "countryRiskPremium": 0.0841,
+   "equityRiskPremium": 0.1264
+  },
+  {
+   "country": "Trinidad and Tobago",
+   "rating": "Ba2",
+   "defaultSpread": 0.0256,
+   "countryRiskPremium": 0.039,
+   "equityRiskPremium": 0.0813
+  },
+  {
+   "country": "Tunisia",
+   "rating": "Caa1",
+   "defaultSpread": 0.0637,
+   "countryRiskPremium": 0.0971,
+   "equityRiskPremium": 0.1394
+  },
+  {
+   "country": "Turkey",
+   "rating": "Ba3",
+   "defaultSpread": 0.0306,
+   "countryRiskPremium": 0.0466,
+   "equityRiskPremium": 0.0889
+  },
+  {
+   "country": "Turks and Caicos Islands",
+   "rating": "Baa1",
+   "defaultSpread": 0.0136,
+   "countryRiskPremium": 0.0207,
+   "equityRiskPremium": 0.063
+  },
+  {
+   "country": "Uganda",
+   "rating": "B3",
+   "defaultSpread": 0.0552,
+   "countryRiskPremium": 0.0841,
+   "equityRiskPremium": 0.1264
+  },
+  {
+   "country": "Ukraine",
+   "rating": "Ca",
+   "defaultSpread": 0.102,
+   "countryRiskPremium": 0.1554,
+   "equityRiskPremium": 0.1977
+  },
+  {
+   "country": "United Arab Emirates",
+   "rating": "Aa2",
+   "defaultSpread": 0.0042,
+   "countryRiskPremium": 0.0064,
+   "equityRiskPremium": 0.0487
+  },
+  {
+   "country": "United Kingdom",
+   "rating": "Aa3",
+   "defaultSpread": 0.0051,
+   "countryRiskPremium": 0.0078,
+   "equityRiskPremium": 0.0501
+  },
+  {
+   "country": "United States",
+   "rating": "Aa1",
+   "defaultSpread": 0.0023,
+   "countryRiskPremium": 0.0023,
+   "equityRiskPremium": 0.0446
+  },
+  {
+   "country": "Uruguay",
+   "rating": "Baa1",
+   "defaultSpread": 0.0136,
+   "countryRiskPremium": 0.0207,
+   "equityRiskPremium": 0.063
+  },
+  {
+   "country": "Uzbekistan",
+   "rating": "Ba3",
+   "defaultSpread": 0.0306,
+   "countryRiskPremium": 0.0466,
+   "equityRiskPremium": 0.0889
+  },
+  {
+   "country": "Venezuela",
+   "rating": "C",
+   "defaultSpread": 0.175,
+   "countryRiskPremium": 0.2666,
+   "equityRiskPremium": 0.3089
+  },
+  {
+   "country": "Vietnam",
+   "rating": "Ba2",
+   "defaultSpread": 0.0256,
+   "countryRiskPremium": 0.039,
+   "equityRiskPremium": 0.0813
+  },
+  {
+   "country": "Yemen, Republic",
+   "rating": "NR",
+   "defaultSpread": 0.102,
+   "countryRiskPremium": 0.1554,
+   "equityRiskPremium": 0.1977
+  },
+  {
+   "country": "Zambia",
+   "rating": "Caa2",
+   "defaultSpread": 0.0765,
+   "countryRiskPremium": 0.1166,
+   "equityRiskPremium": 0.1589
+  },
+  {
+   "country": "Zimbabwe",
+   "rating": "NR",
+   "defaultSpread": 0.0765,
+   "countryRiskPremium": 0.1166,
+   "equityRiskPremium": 0.1589
+  }
+ ]
+}

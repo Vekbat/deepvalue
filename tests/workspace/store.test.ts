@@ -34,10 +34,11 @@ const inputs = (): WorkspaceInputs => ({
     preTaxCostOfDebt: 0.06, equityWeight: 0.9, debtWeight: 0.1, waccOverride: null, terminalGrowthRate: 0.025,
     exitMultiple: 9, terminalValueMethod: "blended", blendWeight: 0.5, useMidYearConvention: true, addBackSBC: false,
     netDebt: 140, minorityInterest: 5, preferredEquity: 0, otherAdjustments: 0, dilutedShares: 50,
+    equityInvestments: 0, pensionDeficit: 0, leaseLiabilities: 0, includeLeases: false, shareBasis: "",
     normaliseTerminalYear: true, stubFraction: 0, valuationDate: null, periodEnd: null, creditRating: null,
   },
   deal: {
-    entryMode: "premium", sharePrice: 40, premiumPct: 0.3, entryMultiple: 11, feesPct: 0.02, minimumCash: 0,
+    entryMode: "premium", sharePrice: 40, premiumPct: 0.3, entryMultiple: 11, feesPct: 0.02, financingFeesPct: 0, sizingNote: null, minimumCash: 0,
     managementRolloverPct: 0, exitYear: 5, exitMultiple: 11, exitCostsPct: 0.02, managementDilutionPct: 0,
     baseRateForecast: flat(0.045), managementFee: 0,
     tranches: [
@@ -53,6 +54,8 @@ const inputs = (): WorkspaceInputs => ({
   peers: [],
   peerPrices: {},
   deals: [],
+  investmentsAsCash: true,
+  ebitdaAdjustments: { apply: false, restructuring: 0, impairment: 0, disposalGains: 0, leaseCosts: 0, other: 0 },
 });
 
 describe("edits", () => {

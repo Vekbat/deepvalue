@@ -22,7 +22,8 @@ import { peerSources } from "../src/workspace/peerSources";
 import { EQUITY_RISK_PREMIUM, RISK_FREE_RATE_SNAPSHOT, industryBetaForSic } from "../src/data/reference";
 import { asSent, memoFacts } from "../src/workspace/memoFacts";
 import { defaultInputs, evaluate } from "../src/workspace/model";
-import { peerFigures } from "../src/workspace/peers";
+import { adjustedFinancials } from "../src/workspace/adjustments";
+import { filedPeerFigures, peerFigures } from "../src/workspace/peers";
 import { compsFor, precedentsFor, type PeerData } from "../src/workspace/relative";
 import { periodLabel } from "../src/workspace/tables/statements";
 
@@ -70,7 +71,7 @@ async function main(): Promise<void> {
     const snapshot = await loadSnapshot(peer);
     const income = snapshot.financials.ltm.incomeStatement ?? snapshot.financials.annual.incomeStatements.at(-1);
     return {
-      ...peerFigures(toHistoricalFinancials(snapshot.financials), snapshot.financials.identity.name, income ? periodLabel(income) : "Latest"),
+      ...filedPeerFigures(toHistoricalFinancials(snapshot.financials), snapshot.financials.identity.name, income ? periodLabel(income) : "Latest", snapshot.quote?.price ?? null),
       ticker: peer,
       price: snapshot.quote?.price ?? null,
       priceSource: snapshot.quote?.source ?? null,
@@ -92,7 +93,12 @@ async function main(): Promise<void> {
       industryDebtToEquity: industry.beta.debtToEquity,
     });
     const income = company.ltm.incomeStatement ?? company.annual.incomeStatements.at(-1);
-    const subject = { ...peerFigures(financials, company.identity.name, income ? periodLabel(income) : "Latest"), ticker, sources: peerSources(company) };
+    const adjusted = adjustedFinancials(financials, defaults.inputs.ebitdaAdjustments);
+    const subject = {
+      ...peerFigures(adjusted, company.identity.name, income ? periodLabel(income) : "Latest", quote?.price ?? null),
+      ticker,
+      sources: peerSources(company, adjusted, quote?.price ?? null),
+    };
     const peers = Object.fromEntries(await Promise.all(defaults.inputs.peers.map(async (peer) => [peer, await peerData(peer)] as const)));
     const facts = memoFacts({
       company,

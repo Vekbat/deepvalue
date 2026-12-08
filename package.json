@@ -15,6 +15,7 @@
     "data:reconcile": "tsx --env-file=.env.local scripts/reconcile-fmp.ts",
     "demo:quotes": "tsx --env-file=.env.local scripts/capture-quotes.ts",
     "demo:peers": "tsx --env-file=.env.local scripts/capture-peers.ts",
+    "precedents:capture": "tsx --env-file=.env.local scripts/capture-precedents.ts",
     "evals": "tsx --conditions=react-server --env-file=.env.local evals/run.ts",
     "ai:capture": "tsx --conditions=react-server --env-file=.env.local scripts/capture-ai.ts",
     "report:read": "tsx --conditions=react-server --env-file=.env.local scripts/read-report.ts"

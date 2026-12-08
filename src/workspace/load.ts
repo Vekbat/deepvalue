@@ -11,12 +11,14 @@ import { UnsupportedCompanyError } from "@/data/mapping/build";
 import { toHistoricalFinancials, unsupportedIndustry, type CompanyFinancials } from "@/data/model";
 import { CompanyNotFoundError, ProviderUnavailableError, type MarketQuote } from "@/data/providers/types";
 import {
+  equityRiskPremiumFor,
   EQUITY_RISK_PREMIUM,
-  INDUSTRY_BETAS,
+  COUNTRY_RISK,
+  industryTables,
+  regionForCurrency,
   RISK_FREE_RATE_SNAPSHOT,
   industryBetaForSic,
   industryEvToEbitda,
-  INDUSTRY_MULTIPLES,
   riskFreeRate,
   localRiskFree,
 } from "@/data/reference";
@@ -84,11 +86,16 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
   // A company reporting in another currency starts from its own government's ten-year yield, where there is one.
   const local = localRiskFree(company.currency);
   const riskFree = local ?? (sources.demoFinancials ? { ...RISK_FREE_RATE_SNAPSHOT, live: false } : await riskFreeRate());
-  const industry = industryBetaForSic(company.identity.sic);
-  const multiple = industryEvToEbitda(industry.beta.industry);
+  // Industry betas and multiples come from the region the reporting currency points to, and a
+  // company outside the US carries its country's risk premium on top of the mature-market premium.
+  const region = regionForCurrency(company.currency);
+  const tables = industryTables(region);
+  const premium = equityRiskPremiumFor(company.currency);
+  const industry = industryBetaForSic(company.identity.sic, region);
+  const multiple = industryEvToEbitda(industry.beta.industry, region);
   const reference = {
     riskFreeRate: riskFree.value,
-    equityRiskPremium: EQUITY_RISK_PREMIUM.value,
+    equityRiskPremium: premium.value,
     industryBeta: industry.beta.beta,
     industryDebtToEquity: industry.beta.debtToEquity,
     industryUnleveredBeta: industry.beta.unleveredBetaCashCorrected,
@@ -106,28 +113,35 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
     referenceNotes: [
       { label: "Risk-free rate", value: riskFree.value, asOf: riskFree.asOf, source: riskFree.source, url: riskFree.url },
       {
-        label: "Equity risk premium",
-        value: EQUITY_RISK_PREMIUM.value,
-        asOf: EQUITY_RISK_PREMIUM.asOf,
-        source: EQUITY_RISK_PREMIUM.source,
-        url: EQUITY_RISK_PREMIUM.url,
+        label: premium.country ? `Equity risk premium (${premium.country.country})` : "Equity risk premium",
+        value: premium.value,
+        asOf: premium.asOf,
+        source: premium.source,
+        url: premium.url,
       },
       {
-        label: `Industry beta (${industry.beta.industry})`,
+        label: `Industry beta (${industry.beta.industry}, ${tables.region})`,
         value: industry.beta.beta,
-        asOf: INDUSTRY_BETAS.asOf,
-        source: INDUSTRY_BETAS.source,
-        url: INDUSTRY_BETAS.url,
+        asOf: tables.betas.asOf,
+        source: tables.betas.source,
+        url: tables.betas.url,
       },
       {
-        label: `Industry EV / EBITDA (${multiple.industry})`,
+        label: `Industry EV / EBITDA (${multiple.industry}, ${tables.region})`,
         value: multiple.value,
-        asOf: INDUSTRY_MULTIPLES.asOf,
-        source: INDUSTRY_MULTIPLES.source,
-        url: INDUSTRY_MULTIPLES.url,
+        asOf: tables.multiples.asOf,
+        source: tables.multiples.source,
+        url: tables.multiples.url,
       },
     ],
-    industry: { name: industry.beta.industry, matched: industry.matched },
+    industry: {
+      name: industry.beta.industry,
+      matched: industry.matched,
+      region: tables.region,
+      premiumBasis: premium.country
+        ? `Damodaran's implied premium for a mature market (${(EQUITY_RISK_PREMIUM.value * 100).toFixed(2)}%) plus his country risk premium for ${premium.country.country} (${premium.country.rating}, ${(premium.country.countryRiskPremium * 100).toFixed(2)}%), ${COUNTRY_RISK.asOf}`
+        : "Damodaran's implied equity risk premium for the US",
+    },
     defaults: inputs,
     notes,
     fieldNotes,

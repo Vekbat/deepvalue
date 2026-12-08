@@ -12,6 +12,7 @@ import {
   type SharedOperatingAssumptions,
 } from "@/engines/shared/projections";
 import type { Deal } from "@/engines/precedents/engine";
+import type { EbitdaAdjustments } from "./adjustments";
 import type { DcfSettings, DealTranche, LboDeal, WorkspaceInputs } from "./model";
 import type { Term } from "./terms";
 
@@ -243,6 +244,22 @@ export function setDcfSetting<K extends keyof DcfSettings>(
   value: DcfSettings[K],
 ): WorkspaceInputs {
   return inputs.dcf[field] === value ? inputs : { ...inputs, dcf: { ...inputs.dcf, [field]: value } };
+}
+
+/** Long-term investments count as cash in every model's net debt, or stay in the business. */
+export function setInvestmentsAsCash(inputs: WorkspaceInputs, asCash: boolean): WorkspaceInputs {
+  return inputs.investmentsAsCash === asCash ? inputs : { ...inputs, investmentsAsCash: asCash };
+}
+
+/** One of the adjustments from reported to adjusted EBITDA. */
+export function setEbitdaAdjustment<K extends keyof EbitdaAdjustments>(
+  inputs: WorkspaceInputs,
+  field: K,
+  value: EbitdaAdjustments[K],
+): WorkspaceInputs {
+  return inputs.ebitdaAdjustments[field] === value
+    ? inputs
+    : { ...inputs, ebitdaAdjustments: { ...inputs.ebitdaAdjustments, [field]: value } };
 }
 
 export function setDeal<K extends keyof LboDeal>(inputs: WorkspaceInputs, field: K, value: LboDeal[K]): WorkspaceInputs {

@@ -1,3 +1,4 @@
+import { shareCount } from "@/workspace/capital";
 import { beforeAll, describe, expect, it } from "vitest";
 import { DEMO_TICKERS } from "@/data/demo/companies";
 import { toHistoricalFinancials } from "@/data/model";
@@ -19,14 +20,20 @@ describe("peer figures", () => {
     expect(figures.ticker).toBe("HCA");
     expect(figures.revenue).toBe(hca.ltm.incomeStatement!.revenue);
     expect(figures.ebit).toBe(hca.ltm.incomeStatement!.operatingIncome);
-    expect(figures.dilutedShares).toBe(hca.ltm.incomeStatement!.weightedAverageSharesOutDiluted);
+    // Shares outstanding at the latest filing, plus awards and options by the treasury method.
+    expect(figures.dilutedShares).toBe(shareCount(hca, null).shares);
+    expect(shareCount(hca, null).method).toBe("treasury");
   });
 
   it("count noncontrolling interests and preferred stock with net debt, since both rank ahead of the common equity", () => {
     const hca = loaded.get("HCA")!;
     const sheet = hca.ltm.balanceSheet!;
     const figures = peerFigures(hca, "HCA Healthcare", "LTM");
-    expect(figures.netDebtAndOtherClaims).toBe(sheet.netDebt! + (sheet.minorityInterest ?? 0) + (sheet.preferredStock ?? 0));
+    // Debt less cash and short- and long-term investments, plus what ranks ahead of the common
+    // equity (minority interests, preferred stock, the pension deficit), less equity-method stakes.
+    const netDebt = sheet.totalDebt! - (sheet.cashAndCashEquivalents ?? 0) - (sheet.shortTermInvestments ?? 0) - Math.max(sheet.longTermInvestments ?? 0, 0);
+    const claims = (sheet.minorityInterest ?? 0) + (sheet.preferredStock ?? 0) + (sheet.pensionDeficit ?? 0) - Math.max(sheet.equityMethodInvestments ?? 0, 0);
+    expect(figures.netDebtAndOtherClaims).toBeCloseTo(netDebt + claims, 0);
     expect(figures.netDebtAndOtherClaims!).toBeGreaterThan(sheet.netDebt!);
   });
 

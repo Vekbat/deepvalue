@@ -1,20 +1,34 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Checkbox } from "@/components/ui/Checkbox";
 import { Exhibit } from "@/components/ui/Exhibit";
 import { Segmented } from "@/components/ui/Segmented";
 import { Sheet } from "@/components/ui/Sheet";
-import { useWorkspace } from "@/components/workspace/WorkspaceProvider";
+import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
+import { toHistoricalFinancials } from "@/data/model";
 import { annotate, caveatsFor } from "@/workspace/caveats";
 import { percent, moneyUnit } from "@/workspace/format";
+import { setEbitdaAdjustment } from "@/workspace/store";
+import { ebitdaAdjustmentRows } from "@/workspace/tables/adjustments";
 import { statementTables, type StatementView } from "@/workspace/tables/statements";
 import { AssumptionsExhibit } from "./AssumptionsExhibit";
 
 const dateFormat = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 export function FinancialsTab() {
-  const { company, financials, sources, fieldNotes } = useWorkspace();
+  const { company, financials, sources, fieldNotes, store, defaults } = useWorkspace();
+  const inputs = useWorkspaceState((state) => state.inputs);
+  const previous = useWorkspaceState((state) => state.previous);
+  const edit = store.getState().edit;
   const [view, setView] = useState<StatementView>("annual");
+  const filed = useMemo(() => toHistoricalFinancials(company), [company]);
+  const bridge = useMemo(() => ebitdaAdjustmentRows(filed, inputs, defaults, edit), [filed, inputs, defaults, edit]);
+  const bridgeBefore = useMemo(() => (previous ? ebitdaAdjustmentRows(filed, previous, defaults, edit) : null), [filed, previous, defaults, edit]);
+  const bridgeTitle =
+    !inputs.ebitdaAdjustments.apply || bridge.reported === null || bridge.adjusted === null || Math.abs(bridge.adjusted - bridge.reported) < 0.5
+      ? "EBITDA is used as reported: the filings show no one-off items in the last twelve months"
+      : `Adjusted EBITDA is ${percent(Math.abs(bridge.adjusted / bridge.reported - 1))} ${bridge.adjusted > bridge.reported ? "above" : "below"} EBITDA as reported, once one-off items are taken out`;
   // Each statement carries its own run of reference marks, with the notes at its foot.
   const tables = useMemo(() => {
     const caveats = caveatsFor(company, fieldNotes);
@@ -89,6 +103,22 @@ export function FinancialsTab() {
     <>
       <Exhibit lead title={incomeTitle} actions={toggle} notes={tables.income.notes} source={sourceLine}>
         <Sheet startAtEnd id={`income-${view}`} caption="Income statement" unit={moneyUnit()} columns={tables.columns} rows={tables.income.tables[0]!} />
+      </Exhibit>
+      <Exhibit
+        id="ebitda-adjustments"
+        title={bridgeTitle}
+        description="Comparables, the buyout and the DCF's starting margins all read adjusted EBITDA. Each fiscal year is adjusted for the items it filed; the last twelve months use the figures below, which you can change."
+        source={sourceLine}
+      >
+        <Sheet id="ebitda-bridge" caption="Reported to adjusted EBITDA" unit={moneyUnit()} columns={bridge.columns} rows={bridge.rows} previousRows={bridgeBefore?.rows} />
+        <div className="mt-3">
+          <Checkbox
+            checked={inputs.ebitdaAdjustments.apply}
+            onChange={(checked) => edit((current) => setEbitdaAdjustment(current, "apply", checked))}
+          >
+            Adjust EBITDA for one-off items
+          </Checkbox>
+        </div>
       </Exhibit>
       <Exhibit title={balanceTitle} notes={tables.balance.notes} source={sourceLine}>
         <Sheet startAtEnd id={`balance-${view}`} caption="Balance sheet" unit={moneyUnit()} columns={tables.columns} rows={tables.balance.tables[0]!} />

@@ -29,7 +29,9 @@ import { toHistoricalFinancials } from "@/data/model";
 import { valueForYear, type OperatingField, type OperatingOverrides } from "@/engines/shared/projections";
 import { annotate, caveatsFor, type ExhibitNote } from "@/workspace/caveats";
 import { dollarsBeside, money, moneyMillions, moneyUnit, projectionStart, projectionYearLabel, setDisplayCurrency, type FigureKind } from "@/workspace/format";
-import { entryFigures, SPONSOR_RETURN_BAND, type WorkspaceInputs, type WorkspaceResults } from "@/workspace/model";
+import { adjustedFinancials } from "@/workspace/adjustments";
+import { ebitdaAdjustmentRows } from "@/workspace/tables/adjustments";
+import { entryFigures, entryOptions, offerPrice, SPONSOR_RETURN_BAND, type WorkspaceInputs, type WorkspaceResults } from "@/workspace/model";
 import type { PrecedentsResult } from "@/engines/precedents/engine";
 import type { PeerFigures } from "@/workspace/peers";
 import type { CompsView } from "@/workspace/relative";
@@ -249,14 +251,17 @@ export const DCF_ROW = {
   minorityInterest: 80,
   preferredEquity: 81,
   otherAdjustments: 82,
-  equityValue: 83,
-  dilutedShares: 84,
-  perShare: 85,
-  sharePrice: 86,
-  againstPrice: 87,
-  checkSection: 89,
-  appValue: 90,
-  difference: 91,
+  equityInvestments: 83,
+  pensionDeficit: 84,
+  leaseLiabilities: 85,
+  equityValue: 86,
+  dilutedShares: 87,
+  perShare: 88,
+  sharePrice: 89,
+  againstPrice: 90,
+  checkSection: 92,
+  appValue: 93,
+  difference: 94,
 } as const;
 
 const C = columnLetter(VALUE_COLUMN);
@@ -523,11 +528,30 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[]): Sh
   computed(R.sumOfPresentValues, "Present value of projected cash flows", `SUM(${first}${R.presentValue}:${lastYear}${R.presentValue})`, FORMAT.millions);
   computed(R.terminalPresentValue, "Present value of terminal value", `${C}${R.presentValueOfTerminal}`, FORMAT.millions);
   computed(R.enterpriseValue, "Enterprise value", `${C}${R.sumOfPresentValues}+${C}${R.terminalPresentValue}`, FORMAT.millions, true);
-  single(R.netDebt, "Less: net debt", settings.netDebt, FORMAT.millions);
+  single(R.netDebt, "Less: net debt, before long-term investments", settings.netDebt, FORMAT.millions);
   single(R.minorityInterest, "Less: noncontrolling interests", settings.minorityInterest, FORMAT.millions);
   single(R.preferredEquity, "Less: preferred stock", settings.preferredEquity, FORMAT.millions);
-  single(R.otherAdjustments, "Plus: long-term investments and other", settings.otherAdjustments, FORMAT.millions);
-  computed(R.equityValue, "Equity value", `${C}${R.enterpriseValue}-${C}${R.netDebt}-${C}${R.minorityInterest}-${C}${R.preferredEquity}+${C}${R.otherAdjustments}`, FORMAT.millions, true);
+  single(
+    R.otherAdjustments,
+    input.inputs.investmentsAsCash ? "Plus: long-term investments, counted as cash" : "Plus: long-term investments (left in the business, so nil)",
+    input.inputs.investmentsAsCash ? settings.otherAdjustments : 0,
+    FORMAT.millions,
+  );
+  single(R.equityInvestments, "Plus: equity-method stakes", settings.equityInvestments, FORMAT.millions);
+  single(R.pensionDeficit, "Less: pension deficit", settings.pensionDeficit, FORMAT.millions);
+  single(
+    R.leaseLiabilities,
+    settings.includeLeases ? "Less: lease liabilities" : "Less: lease liabilities (not taken off, so nil)",
+    settings.includeLeases ? settings.leaseLiabilities : 0,
+    FORMAT.millions,
+  );
+  computed(
+    R.equityValue,
+    "Equity value",
+    `${C}${R.enterpriseValue}-${C}${R.netDebt}-${C}${R.minorityInterest}-${C}${R.preferredEquity}+${C}${R.otherAdjustments}+${C}${R.equityInvestments}-${C}${R.pensionDeficit}-${C}${R.leaseLiabilities}`,
+    FORMAT.millions,
+    true,
+  );
   single(R.dilutedShares, "Diluted shares (millions)", settings.dilutedShares, FORMAT.shares);
   computed(R.perShare, "Value per share", `IF(${C}${R.dilutedShares}>0,${C}${R.equityValue}/${C}${R.dilutedShares},0)`, FORMAT.perShare(), true);
   single(R.sharePrice, input.quote?.manual ? "Share price (entered by hand)" : "Share price", input.quote?.price ?? null, FORMAT.perShare());
@@ -620,8 +644,8 @@ const noEdit = (): void => undefined;
 
 function buildLbo(input: WorkbookInput): SheetModel {
   const { inputs, defaults, results, company } = input;
-  const financials = toHistoricalFinancials(company);
-  const entry = entryFigures(financials);
+  const financials = adjustedFinancials(toHistoricalFinancials(company), inputs.ebitdaAdjustments);
+  const entry = entryFigures(financials, entryOptions(inputs, offerPrice(inputs.deal)));
   const lastFiscalYear = company.annual.incomeStatements.at(-1)?.fiscalYear ?? 0;
   const active = results.lbo[inputs.activeCase];
   const projection = active.ok ? lboProjectionRows(active.output, inputs, lastFiscalYear, noEdit, projectionStart(company)) : null;
@@ -761,6 +785,10 @@ function buildFinancials(input: WorkbookInput): SheetModel {
   ] as const) {
     const marked = annotate([rows], caveats);
     row = writeTable(sheet, row, heading, `${moneyUnit()}`, { columns: tables.columns, rows: marked.tables[0]! }, marked.notes);
+    if (heading === "Income statement") {
+      const bridge = ebitdaAdjustmentRows(toHistoricalFinancials(company), input.inputs, input.defaults, noEdit);
+      row = writeTable(sheet, row, "Reported to adjusted EBITDA, last twelve months", `${moneyUnit()}`, { columns: bridge.columns, rows: bridge.rows });
+    }
   }
   return sheet;
 }

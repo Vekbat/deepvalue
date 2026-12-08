@@ -44,6 +44,15 @@ export interface IncomeStatement extends StatementHeader {
   incomeBeforeTax: Amount;
   incomeTaxExpense: Amount;
   netIncome: Amount;
+  /** One-off items inside operating income: positive when a charge. */
+  restructuringCharges: Amount;
+  impairmentCharges: Amount;
+  /** Gains on selling assets, inside operating income: positive when a gain. */
+  gainOnDisposal: Amount;
+  /** IFRS 16: depreciation of right-of-use (leased) assets, inside D&A. */
+  rightOfUseDepreciation: Amount;
+  /** IFRS 16: interest on lease liabilities, inside interest expense. */
+  leaseInterest: Amount;
   eps: Amount;
   epsDiluted: Amount;
   weightedAverageSharesOut: Amount;
@@ -64,6 +73,8 @@ export interface BalanceSheet extends StatementHeader {
   goodwill: Amount;
   intangibleAssets: Amount;
   longTermInvestments: Amount;
+  /** Stakes accounted for by the equity method (associates and joint ventures). */
+  equityMethodInvestments: Amount;
   otherNonCurrentAssets: Amount;
   totalNonCurrentAssets: Amount;
   totalAssets: Amount;
@@ -91,6 +102,20 @@ export interface BalanceSheet extends StatementHeader {
   totalDebt: Amount;
   /** Total debt less cash and cash equivalents. */
   netDebt: Amount;
+
+  // Other claims and the share count
+  /** Pension and retiree medical obligations in excess of plan assets. */
+  pensionDeficit: Amount;
+  /** Lease liabilities not counted in debt: US GAAP operating leases, IFRS 16 leases. */
+  leaseLiabilities: Amount;
+  /** Common shares outstanding at the date stated, whole shares. */
+  sharesOutstanding: Amount;
+  /** Employee share options outstanding, whole shares. */
+  optionsOutstanding: Amount;
+  /** Their weighted average exercise price, per share. */
+  optionsExercisePrice: Amount;
+  /** Restricted stock units and other share awards not yet vested, whole shares. */
+  unvestedShareAwards: Amount;
 }
 
 export interface CashFlowStatement extends StatementHeader {
@@ -167,6 +192,11 @@ export function incomeStatement(lines: Lines<IncomeStatement>): IncomeStatement 
     incomeBeforeTax: null,
     incomeTaxExpense: null,
     netIncome: null,
+    restructuringCharges: null,
+    impairmentCharges: null,
+    gainOnDisposal: null,
+    rightOfUseDepreciation: null,
+    leaseInterest: null,
     eps: null,
     epsDiluted: null,
     weightedAverageSharesOut: null,
@@ -187,6 +217,7 @@ export function balanceSheet(lines: Lines<BalanceSheet>): BalanceSheet {
     goodwill: null,
     intangibleAssets: null,
     longTermInvestments: null,
+    equityMethodInvestments: null,
     otherNonCurrentAssets: null,
     totalNonCurrentAssets: null,
     totalAssets: null,
@@ -205,6 +236,12 @@ export function balanceSheet(lines: Lines<BalanceSheet>): BalanceSheet {
     minorityInterest: null,
     totalDebt: null,
     netDebt: null,
+    pensionDeficit: null,
+    leaseLiabilities: null,
+    sharesOutstanding: null,
+    optionsOutstanding: null,
+    optionsExercisePrice: null,
+    unvestedShareAwards: null,
     ...lines,
   };
 }

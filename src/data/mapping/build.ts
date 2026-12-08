@@ -84,6 +84,8 @@ class FactIndex {
   private readonly byTag = new Map<string, Map<string, RawFact[]>>();
   readonly filings: FilingRef[] = [];
   private readonly filingNumbers = new Map<string, number>();
+  /** Shares outstanding as the cover page of each filing states them (dei taxonomy). */
+  readonly coverPageShares: RawFact[];
 
   constructor(json: CompanyFactsJson) {
     for (const [tag, concept] of Object.entries(json.facts["us-gaap"] ?? {})) {
@@ -98,6 +100,9 @@ class FactIndex {
         this.byTag.set(`${tag}|${unit}`, byEnd);
       }
     }
+    this.coverPageShares = (json.facts.dei?.EntityCommonStockSharesOutstanding?.units?.shares ?? []).filter(
+      (row) => typeof row.val === "number" && row.val > 0 && Boolean(row.end) && Boolean(row.filed),
+    );
   }
 
   has(tag: string, unit: string): boolean {
@@ -344,6 +349,12 @@ class Resolver {
       const full = this.index.duration(candidate.tag, rule.unit, lastYear.start, lastEnd);
       const current = this.yearToDate(rule, candidate, currentYear, quarter);
       const prior = this.yearToDate(rule, candidate, lastYear, quarter);
+      if (full && rule.annualOnly && !current && !prior) {
+        return derived(
+          full.val * (candidate.sign ?? 1),
+          `Fiscal year to ${full.end}; the quarterly filings since do not report it, so nothing is added for them (${candidate.tag})`,
+        );
+      }
       if (!full || !current || !prior) return null;
       return derived(
         (full.val + current.val - prior.val) * (candidate.sign ?? 1),
@@ -532,6 +543,24 @@ export function deriveBalance(lines: Lines): void {
     return shortTerm === null && longTerm === null ? null : (shortTerm ?? 0) + (longTerm ?? 0);
   });
   fill(lines, "totalDebt", "Reported total debt", () => num(lines, "_debtCombined") ?? num(lines, "_longTermDebtTotal"));
+  fill(lines, "leaseLiabilities", "Operating lease liabilities, current + non-current", () => {
+    const current = num(lines, "_leaseLiabilitiesCurrent");
+    const noncurrent = num(lines, "_leaseLiabilitiesNoncurrent");
+    return current === null || noncurrent === null ? null : current + noncurrent;
+  });
+  // When the company reports one total for its long-term investments that is at least as
+  // large as its equity-method stakes, the stakes are part of it and are not counted twice.
+  const stakes = lines.equityMethodInvestments;
+  const investments = lines.longTermInvestments;
+  if (
+    stakes &&
+    investments &&
+    investments.source.kind === "reported" &&
+    investments.source.tag === "LongTermInvestments" &&
+    investments.value >= stakes.value
+  ) {
+    lines.equityMethodInvestments = derived(0, `Included in long-term investments (${stakes.value} of ${investments.value})`);
+  }
   fill(lines, "netDebt", "Total debt − cash and cash equivalents", () =>
     num(lines, "cashAndCashEquivalents") === null ? null : less(lines, "totalDebt", "cashAndCashEquivalents"),
   );
@@ -684,6 +713,16 @@ const REQUIRED_LINES: { statement: "income" | "balance" | "cashFlow"; line: stri
   { statement: "cashFlow", line: "capitalExpenditure", label: "Capital expenditure" },
   { statement: "cashFlow", line: "stockBasedCompensation", label: "Stock-based compensation" },
 ];
+
+/** Lines the latest balance sheet takes from the annual report when its quarterly filing does not state them. */
+const CARRIED_FORWARD_KEYS = [
+  "optionsOutstanding",
+  "optionsExercisePrice",
+  "unvestedShareAwards",
+  "pensionDeficit",
+  "leaseLiabilities",
+  "equityMethodInvestments",
+] as const;
 
 /** A difference smaller than this share of the total is treated as rounding. */
 const CHECK_TOLERANCE = 0.005;
@@ -1087,6 +1126,14 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
         period: "LTM",
       });
     }
+    // Share awards and pension and lease figures are often stated only in the annual report.
+    if (yearEnd) {
+      for (const key of CARRIED_FORWARD_KEYS) {
+        const annual = yearEnd[key];
+        if (balance[key] || !annual) continue;
+        balance[key] = derived(annual.value, `As at ${yearEnd.date}, from the annual report; the latest quarterly filing does not state it`);
+      }
+    }
     ltmBalance = finish(header, balance, BALANCE_KEYS);
 
     const cashFlow = read(cashFlowRules, ltm);
@@ -1112,6 +1159,31 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     ltmIncome = relabel(annualIncome[annualIncome.length - 1]!);
     ltmBalance = relabel(annualBalance[annualBalance.length - 1]!);
     ltmCashFlow = relabel(annualCashFlow[annualCashFlow.length - 1]!);
+  }
+
+  // Shares outstanding: the count on the cover page of the latest filing, which is
+  // later than the balance sheet date, when the filing states one figure for all classes.
+  if (ltmBalance) {
+    const cover = [...index.coverPageShares]
+      .filter((row) => row.end >= ltmBalance!.date && daysApart(ltmBalance!.date, row.end) <= 120)
+      .sort((a, b) => a.end.localeCompare(b.end) || a.filed.localeCompare(b.filed))
+      .at(-1);
+    if (cover) {
+      ltmBalance = {
+        ...ltmBalance,
+        sharesOutstanding: {
+          value: cover.val,
+          source: {
+            kind: "reported",
+            taxonomy: "dei",
+            tag: "EntityCommonStockSharesOutstanding",
+            filing: index.filingNumber(cover),
+            end: cover.end,
+            note: "the cover page of the filing",
+          },
+        },
+      };
+    }
   }
 
   const lastFourQuarters = quarterlyIncome.slice(-4);

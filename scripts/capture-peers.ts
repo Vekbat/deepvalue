@@ -17,7 +17,7 @@ import { toHistoricalFinancials, unsupportedIndustry } from "../src/data/model";
 import type { SavedPeers } from "../src/data/providers/demo";
 import { EdgarClient } from "../src/data/providers/edgar/client";
 import { EdgarProvider } from "../src/data/providers/edgar/provider";
-import { outsidePeers, peerFigures } from "../src/workspace/peers";
+import { filedPeerFigures, outsidePeers } from "../src/workspace/peers";
 import { peerSources } from "../src/workspace/peerSources";
 import { periodLabel } from "../src/workspace/tables/statements";
 
@@ -47,10 +47,11 @@ async function main(): Promise<void> {
       const industry = unsupportedIndustry(company.identity.sic);
       if (industry) throw new Error(`a ${industry}`);
       const income = company.ltm.incomeStatement ?? company.annual.incomeStatements.at(-1);
+      const price = saved.peers[ticker]?.quote?.price ?? null;
       const figures = {
-        ...peerFigures(toHistoricalFinancials(company), company.identity.name, income ? periodLabel(income) : "Latest"),
+        ...filedPeerFigures(toHistoricalFinancials(company), company.identity.name, income ? periodLabel(income) : "Latest", price),
         ticker: company.identity.ticker,
-        sources: peerSources(company),
+        sources: peerSources(company, undefined, price),
       };
       saved.peers[ticker] = { figures, quote: saved.peers[ticker]?.quote ?? null };
       console.log(

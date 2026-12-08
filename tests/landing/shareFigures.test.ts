@@ -5,7 +5,8 @@ import { toHistoricalFinancials } from "@/data/model";
 import { loadSavedPeers, loadSnapshot } from "@/data/providers/demo";
 import { loadWorkspace } from "@/workspace/load";
 import { evaluate } from "@/workspace/model";
-import { peerFigures } from "@/workspace/peers";
+import { adjustedFinancials } from "@/workspace/adjustments";
+import { filedPeerFigures, peerFigures } from "@/workspace/peers";
 import { compsFor, type PeerData } from "@/workspace/relative";
 
 // The loader is server-only; here it runs on saved data with no network.
@@ -24,7 +25,7 @@ describe("the share image's figures", () => {
   const bar = (label: string) => SHARE_BARS.find((entry) => entry.label === label)!;
 
   it("match the DCF and the LBO on HCA's saved data", () => {
-    const results = evaluate(toHistoricalFinancials(data.company), data.quote, data.defaults);
+    const results = evaluate(adjustedFinancials(toHistoricalFinancials(data.company), data.defaults.ebitdaAdjustments), data.quote, data.defaults);
     expect(SHARE_COMPUTED).toBe(Math.round(results.dcf.base.impliedSharePrice * 100) / 100);
     expect(bar("Discounted cash flow").low).toBe(Math.round(results.dcf.downside.impliedSharePrice));
     expect(bar("Discounted cash flow").high).toBe(Math.round(results.dcf.upside.impliedSharePrice));
@@ -40,11 +41,12 @@ describe("the share image's figures", () => {
     for (const ticker of data.defaults.peers) {
       const outside = saved.peers[ticker];
       const snapshot = outside ? null : await loadSnapshot(ticker);
-      const figures = outside ? outside.figures : peerFigures(toHistoricalFinancials(snapshot!.financials), ticker, "LTM");
       const price = outside ? (outside.quote?.price ?? null) : (snapshot!.quote?.price ?? null);
+      // As the app reads a peer: EBITDA adjusted for the one-offs it filed, shares at its price.
+      const figures = outside ? outside.figures : filedPeerFigures(toHistoricalFinancials(snapshot!.financials), ticker, "LTM", price);
       peerData[ticker] = { ...figures, price, priceSource: price === null ? null : "saved", priceAsOf: null };
     }
-    const subject = peerFigures(toHistoricalFinancials(data.company), "HCA", "LTM");
+    const subject = peerFigures(adjustedFinancials(toHistoricalFinancials(data.company), data.defaults.ebitdaAdjustments), "HCA", "LTM", data.quote?.price ?? null);
     const range = compsFor(subject, data.defaults, peerData).result.implied.find((entry) => entry.kind === "evEbitda")!;
     expect(bar("Comparables, EV / EBITDA").low).toBe(Math.round(range.low.perShare!));
     expect(bar("Comparables, EV / EBITDA").high).toBe(Math.round(range.high.perShare!));

@@ -7,10 +7,10 @@
 /** Rounded to the dollar: the same bars the app draws. */
 export const SHARE_BARS: { label: string; low: number; high: number; context?: boolean }[] = [
   { label: "52-week range", low: 354, high: 557, context: true },
-  { label: "Comparables, EV / EBITDA", low: 188, high: 422 },
-  { label: "Discounted cash flow", low: 593, high: 1070 },
-  { label: "Leveraged buyout", low: 416, high: 465 },
+  { label: "Comparables, EV / EBITDA", low: 220, high: 1127 },
+  { label: "Discounted cash flow", low: 620, high: 1117 },
+  { label: "Leveraged buyout", low: 401, high: 451 },
 ];
 
 /** The base-case DCF value per share, shown as the sample of a computed figure. */
-export const SHARE_COMPUTED = 815.08;
+export const SHARE_COMPUTED = 851.4;

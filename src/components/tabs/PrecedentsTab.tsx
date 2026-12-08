@@ -11,6 +11,7 @@ import { Sheet, type SheetRow } from "@/components/ui/Sheet";
 import type { ExhibitNote } from "@/workspace/caveats";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { MINIMUM_DEALS } from "@/engines/precedents/engine";
+import { libraryDealsFor, libraryDealsIn, PRECEDENT_LIBRARY } from "@/data/precedents/library";
 import { CONSIDERATION_LABEL, dealFromEntry, dealsFromCsv, dealsToCsv, SAMPLE_DEALS, type DealEntry } from "@/workspace/deals";
 import { dollarsBeside, multiple, percent, perShare } from "@/workspace/format";
 import { addDeals, clearDeals, removeDeal } from "@/workspace/store";
@@ -41,7 +42,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 
 /** Precedent transactions: the deals, what was paid in each, and what those prices make the company worth. */
 export function PrecedentsTab() {
-  const { subject, precedents, previousPrecedents, store, quote } = useWorkspace();
+  const { subject, precedents, previousPrecedents, store, quote, company } = useWorkspace();
   const aiStatus = useAiStatus();
   const reading = useReaderAnswer();
   const example = savedExtraction();
@@ -58,6 +59,19 @@ export function PrecedentsTab() {
   // How many sample deals the last entry or import took out of the table, to say so once.
   const [samplesRemoved, setSamplesRemoved] = useState(0);
   const sampleCount = deals.filter((deal) => deal.sample).length;
+  // Real deals from the library: those in the company's own sector, or every sector when its own has too few.
+  const library = useMemo(() => libraryDealsFor(company.identity.sic, company.identity.cik || null, MINIMUM_DEALS), [company.identity.sic, company.identity.cik]);
+  const libraryScope = (library.narrowed ? library.group : library.sector).toLowerCase();
+  // The company's own group had too few deals, so the sector's are offered: say they need sorting.
+  const broadSector = !library.narrowed && library.group !== library.sector;
+  const enoughInSector = library.deals.length >= MINIMUM_DEALS;
+  const libraryChoice = enoughInSector ? library.deals : libraryDealsIn("all", company.identity.cik || null);
+  const libraryLabel = enoughInSector ? `Load ${library.deals.length} real ${libraryScope} deals` : `Load all ${libraryChoice.length} real deals`;
+  const libraryLoaded = deals.some((deal) => deal.id.startsWith("lib-"));
+  const loadLibrary = (): void => {
+    setSamplesRemoved(sampleCount);
+    edit((current) => addDeals(current, libraryChoice));
+  };
 
   const tables = useMemo(() => ({ implied: precedentsImpliedTable(precedents), deals: dealTable(precedents, edit) }), [precedents, edit]);
   const before = useMemo(
@@ -183,7 +197,7 @@ export function PrecedentsTab() {
           <p className="max-w-[60ch] text-ink-2">
             Enter at least {MINIMUM_DEALS} comparable acquisitions below: what was paid for the business, and its revenue
             and EBITDA at the time. The multiples paid, applied to this company&apos;s figures, give a range of value.
-            {deals.length === 0 && " To see how the method works first, load the sample deals."}
+            {deals.length === 0 && " Or load real deals from the library, or the sample deals to see the method work."}
           </p>
         )}
         {tables.implied.rows.length > 0 && precedents.notes.length > 0 && (
@@ -200,7 +214,7 @@ export function PrecedentsTab() {
         lead={empty}
         title={
           empty
-            ? `No deals yet for ${name}: enter ${MINIMUM_DEALS} or more below, import a CSV file, or load the sample deals to see the method work`
+            ? `No deals yet for ${name}: load real ${enoughInSector ? `${libraryScope} ` : ""}deals from the library, enter your own, or import a CSV file`
             : `${deals.length} ${deals.length === 1 ? "deal" : "deals"}${allSample ? ", all samples" : ""}`
         }
         description={
@@ -211,6 +225,7 @@ export function PrecedentsTab() {
         notes={sourceNotes}
         actions={
           <>
+            {!libraryLoaded && <TextButton onClick={loadLibrary}>{libraryLabel}</TextButton>}
             {deals.length === 0 && <TextButton onClick={() => edit((current) => addDeals(current, SAMPLE_DEALS))}>Load the sample deals</TextButton>}
             <TextButton onClick={() => fileInput.current?.click()}>Import a CSV file</TextButton>
             <input ref={fileInput} type="file" accept=".csv,text/csv" onChange={importFile} className="sr-only" tabIndex={-1} aria-label="CSV file of deals to import" />
@@ -218,8 +233,17 @@ export function PrecedentsTab() {
             {deals.length > 0 && <TextButton onClick={() => edit(clearDeals)}>Remove all</TextButton>}
           </>
         }
-        source="Source: entered by hand or imported. A CSV file needs a first row naming its columns: target, acquirer, announced, enterprise_value_musd, revenue_musd, ebitda_musd, premium_pct, consideration, source."
+        source={`Source: entered by hand, imported, or taken from the library of ${PRECEDENT_LIBRARY.deals.length} cash acquisitions read from SEC filings (each offer price checked against the announcement press release; revenue, EBITDA and net debt are the target's own last twelve months as filed before the deal). A CSV file needs a first row naming its columns: target, acquirer, announced, enterprise_value_musd, revenue_musd, ebitda_musd, premium_pct, consideration, source.`}
       >
+        {libraryLoaded && (broadSector || !enoughInSector) && (
+          <div className="mb-3">
+            <Notice tone="warning">
+              The library has fewer than {MINIMUM_DEALS} {library.group.toLowerCase()} deals, so these are{" "}
+              {enoughInSector ? `${library.sector.toLowerCase()} deals of every kind` : "deals from every sector"}. Remove any that
+              do not resemble {name} before reading the range.
+            </Notice>
+          </div>
+        )}
         {samplesRemoved > 0 && sampleCount === 0 && (
           <div className="mb-3">
             <Notice>

@@ -6,6 +6,8 @@
 
 import type { Peer, Subject, TradingMetrics } from "@/engines/comps/engine";
 import { latest, type HistoricalFinancials } from "@/engines/shared/financials";
+import { adjustedFinancials, defaultEbitdaAdjustments } from "./adjustments";
+import { shareCount } from "./capital";
 import type { PeerSources } from "./peerSources";
 
 const finite = (value: number | null | undefined): number | null =>
@@ -21,24 +23,39 @@ export interface PeerFigures {
   ebitda: number | null;
   ebit: number | null;
   netIncome: number | null;
-  /** Net debt plus noncontrolling interests and preferred stock: what ranks ahead of the common equity. */
+  /**
+   * What ranks ahead of the common equity: net debt (long-term investments counted as cash),
+   * noncontrolling interests, preferred stock and any pension deficit, less equity-method stakes.
+   */
   netDebtAndOtherClaims: number | null;
+  /** Long-term investments inside that net debt, added back when they are not counted as cash. */
+  longTermInvestments?: number | null;
   dilutedShares: number | null;
   /** The filing or formula behind each figure, when it has been worked out. */
   sources?: PeerSources;
 }
 
-export function peerFigures(financials: HistoricalFinancials, name: string, period: string): PeerFigures {
+/**
+ * A company's figures as the comparables read them, from statements whose
+ * EBITDA is already adjusted. The share count is valued at the price given.
+ */
+export function peerFigures(financials: HistoricalFinancials, name: string, period: string, price: number | null = null): PeerFigures {
   const income = financials.ltm.incomeStatement ?? latest(financials.annual.incomeStatements);
   const sheet = financials.ltm.balanceSheet ?? latest(financials.annual.balanceSheets);
 
-  // Cash and short-term investments are netted against debt, as for the company being valued.
+  // Cash and short- and long-term investments are netted against debt, as for the company being valued.
   const debt = finite(sheet?.totalDebt);
+  const longTermInvestments = Math.max(finite(sheet?.longTermInvestments) ?? 0, 0);
   const netDebt =
     debt !== null
-      ? debt - (finite(sheet?.cashAndCashEquivalents) ?? 0) - (finite(sheet?.shortTermInvestments) ?? 0)
+      ? debt - (finite(sheet?.cashAndCashEquivalents) ?? 0) - (finite(sheet?.shortTermInvestments) ?? 0) - longTermInvestments
       : finite(sheet?.netDebt);
-  const otherClaims = (finite(sheet?.minorityInterest) ?? 0) + (finite(sheet?.preferredStock) ?? 0);
+  const otherClaims =
+    (finite(sheet?.minorityInterest) ?? 0) +
+    (finite(sheet?.preferredStock) ?? 0) +
+    (finite(sheet?.pensionDeficit) ?? 0) -
+    Math.max(finite(sheet?.equityMethodInvestments) ?? 0, 0);
+  const shares = shareCount(financials, price).shares;
 
   return {
     ticker: financials.symbol,
@@ -49,8 +66,20 @@ export function peerFigures(financials: HistoricalFinancials, name: string, peri
     ebit: finite(income?.operatingIncome),
     netIncome: finite(income?.netIncome),
     netDebtAndOtherClaims: netDebt === null ? null : netDebt + otherClaims,
-    dilutedShares: finite(income?.weightedAverageSharesOutDiluted),
+    longTermInvestments: debt !== null ? longTermInvestments : 0,
+    dilutedShares: shares > 0 ? shares : null,
   };
+}
+
+/** A peer's figures from its filings as they stand: EBITDA adjusted for the one-off items it filed. */
+export function filedPeerFigures(financials: HistoricalFinancials, name: string, period: string, price: number | null): PeerFigures {
+  return peerFigures(adjustedFinancials(financials, defaultEbitdaAdjustments(financials)), name, period, price);
+}
+
+/** What ranks ahead of the common equity, with long-term investments counted as cash or not. */
+export function claimsAhead(figures: PeerFigures, investmentsAsCash = true): number | null {
+  if (figures.netDebtAndOtherClaims === null) return null;
+  return figures.netDebtAndOtherClaims + (investmentsAsCash ? 0 : (figures.longTermInvestments ?? 0));
 }
 
 /** Equity market value at a share price. Null without a price or a share count. */
@@ -60,10 +89,10 @@ export function marketValue(figures: PeerFigures, price: number | null): number 
     : null;
 }
 
-export function tradingMetrics(figures: PeerFigures, price: number | null): TradingMetrics {
+export function tradingMetrics(figures: PeerFigures, price: number | null, investmentsAsCash = true): TradingMetrics {
   return {
     marketValue: marketValue(figures, price),
-    netDebtAndOtherClaims: figures.netDebtAndOtherClaims,
+    netDebtAndOtherClaims: claimsAhead(figures, investmentsAsCash),
     revenue: figures.revenue,
     ebitda: figures.ebitda,
     ebit: figures.ebit,
@@ -71,17 +100,17 @@ export function tradingMetrics(figures: PeerFigures, price: number | null): Trad
   };
 }
 
-export function asPeer(figures: PeerFigures, price: number | null): Peer {
-  return { ticker: figures.ticker, name: figures.name, ...tradingMetrics(figures, price) };
+export function asPeer(figures: PeerFigures, price: number | null, investmentsAsCash = true): Peer {
+  return { ticker: figures.ticker, name: figures.name, ...tradingMetrics(figures, price, investmentsAsCash) };
 }
 
-export function asSubject(figures: PeerFigures): Subject {
+export function asSubject(figures: PeerFigures, investmentsAsCash = true): Subject {
   return {
     revenue: figures.revenue,
     ebitda: figures.ebitda,
     ebit: figures.ebit,
     netIncome: figures.netIncome,
-    netDebtAndOtherClaims: figures.netDebtAndOtherClaims,
+    netDebtAndOtherClaims: claimsAhead(figures, investmentsAsCash),
     dilutedShares: figures.dilutedShares,
   };
 }

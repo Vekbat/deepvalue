@@ -178,6 +178,10 @@ export function companyFromReport(options: ReportCompanyOptions): CompanyFinanci
     income.push(finish(header, incomeLines, INCOME_KEYS));
 
     const balanceLines = balanceOf(year.fiscalYear) ?? {};
+    // A count entered on the upload page replaces the report's shares outstanding too, so every model uses it.
+    if (isLatest && shares && shares > 0) {
+      balanceLines.sharesOutstanding = derived(shares, "Entered on the upload page.");
+    }
     balance.push(finish(header, balanceLines, BALANCE_KEYS));
 
     const index = checked.fiscalYears.findIndex((entry) => entry.fiscalYear === year.fiscalYear);
@@ -231,7 +235,7 @@ export function companyFromReport(options: ReportCompanyOptions): CompanyFinanci
       severity: "warning",
       message: `The statements are in ${currency}. Every amount is shown in ${currency}, except the comparable companies' own figures and share prices, which are in US dollars (their multiples are unaffected). ${
         localRiskFree(currency)
-          ? `The risk-free rate starts from the ${localRiskFree(currency)!.bond}; the equity risk premium and industry beta are US figures from Damodaran, which you may want to change.`
+          ? `The risk-free rate starts from the ${localRiskFree(currency)!.bond}; the equity risk premium adds Damodaran's country risk premium, and the industry beta and multiple come from his regional tables. Check them against what you know of the company.`
           : "The cost of capital uses US reference rates (the Treasury yield and a US equity risk premium), which you may want to change for a company outside the US."
       }`,
     });

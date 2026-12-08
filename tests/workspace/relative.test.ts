@@ -115,7 +115,8 @@ describe("where a peer's figures come from", () => {
     // Apple's year ends in September, so its last twelve months are its fiscal year, read straight from the 10-K.
     expect(apple.revenue).toMatchObject({ kind: "reported", form: "10-K" });
     expect(apple.ebitda.kind).toBe("derived");
-    expect(apple.dilutedShares.kind).toBe("reported");
+    // Shares outstanding from the latest filing, plus awards and options: built, so derived.
+    expect(apple.dilutedShares.kind).toBe("derived");
     expect(apple.netDebtAndOtherClaims.kind).toBe("derived");
 
     const hca = peerSources((await loadSnapshot("HCA")).financials);
@@ -132,8 +133,8 @@ describe("where a peer's figures come from", () => {
     const peer: PeerData = { ...(await withSources("HCA")), price: null, priceSource: null, priceAsOf: null };
     const table = peerFiguresTable(compsFor(subject, choices(["HCA"]), { HCA: peer }), subject);
     const kinds = (row: number) => table.rows[row]!.cells!.map((cell) => cell!.source.kind);
-    expect(kinds(0)).toEqual(["derived", "estimated", "estimated", "derived", "derived", "reported"]);
-    expect(table.rows.at(-1)!.cells![5]!.source.kind).toBe("reported");
+    expect(kinds(0)).toEqual(["derived", "estimated", "estimated", "derived", "derived", "derived"]);
+    expect(table.rows.at(-1)!.cells![5]!.source.kind).toBe("derived");
     expect(new Set(table.rows.flatMap((row) => row.cells?.map((cell) => cell!.source.kind) ?? []))).not.toContain("model");
   });
 });

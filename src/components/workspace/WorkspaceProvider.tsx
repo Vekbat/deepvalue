@@ -15,6 +15,7 @@ import {
   type WorkspaceInputs,
   type WorkspaceResults,
 } from "@/workspace/model";
+import { adjustedFinancials } from "@/workspace/adjustments";
 import { peerFigures, type PeerFigures } from "@/workspace/peers";
 import { setDisplayCurrency } from "@/workspace/format";
 import { peerSources } from "@/workspace/peerSources";
@@ -44,8 +45,11 @@ export interface WorkspaceData {
   quote: MarketQuote | null;
   reference: CostOfCapitalReference;
   referenceNotes: ReferenceNote[];
-  /** The industry the beta was taken from, and whether it was an exact match. */
-  industry: { name: string; matched: boolean };
+  /**
+   * The industry the beta was taken from, whether it was an exact match, the
+   * region of Damodaran's tables it came from, and where the equity risk premium came from.
+   */
+  industry: { name: string; matched: boolean; region?: string; premiumBasis?: string };
   defaults: WorkspaceInputs;
   /** Anything the defaults had to assume for want of data. */
   notes: string[];
@@ -172,8 +176,11 @@ export function WorkspaceProvider({
     store.getState().edit(() => data.defaults);
   }, [sessionId, kept, store, data.defaults]);
 
-  const financials = useMemo(() => toHistoricalFinancials(data.company), [data.company]);
   const inputs = useStore(store, (state) => state.inputs);
+  const filed = useMemo(() => toHistoricalFinancials(data.company), [data.company]);
+  // Every model reads adjusted EBITDA: the one-off items out, as the analyst has set them.
+  const adjustments = inputs.ebitdaAdjustments;
+  const financials = useMemo(() => (adjustments ? adjustedFinancials(filed, adjustments) : filed), [filed, adjustments]);
   const previous = useStore(store, (state) => state.previous);
 
   // Every model, every case, recomputed on each edit. Nothing waits when moving between methods.
@@ -186,8 +193,15 @@ export function WorkspaceProvider({
   // The previous inputs were evaluated one edit ago, and switching case changes no result: both come from the cache.
   const results = useMemo(() => resultsFor(financials, quote, inputs), [financials, quote, inputs]);
   const previousResults = useMemo(
-    () => (previous ? resultsFor(financials, quoteInUse(data.quote, previous, ticker), previous) : null),
-    [financials, data.quote, previous, ticker],
+    () =>
+      previous
+        ? resultsFor(
+            previous.ebitdaAdjustments === adjustments ? financials : adjustedFinancials(filed, previous.ebitdaAdjustments),
+            quoteInUse(data.quote, previous, ticker),
+            previous,
+          )
+        : null,
+    [financials, filed, adjustments, data.quote, previous, ticker],
   );
 
   // ── Peers ─────────────────────────────────────────────────────────────────
@@ -195,8 +209,12 @@ export function WorkspaceProvider({
   // set of peers is an input (it can be undone); the figures are data.
   const subject = useMemo(() => {
     const income = data.company.ltm.incomeStatement ?? data.company.annual.incomeStatements.at(-1);
-    return { ...peerFigures(financials, data.company.identity.name, income ? periodLabel(income) : "Latest"), ticker, sources: peerSources(data.company) };
-  }, [financials, data.company, ticker]);
+    return {
+      ...peerFigures(financials, data.company.identity.name, income ? periodLabel(income) : "Latest", quote?.price ?? null),
+      ticker,
+      sources: peerSources(data.company, financials, quote?.price ?? null),
+    };
+  }, [financials, data.company, ticker, quote]);
 
   const [peerData, setPeerData] = useState<Record<string, PeerData>>({});
   const [peerErrors, setPeerErrors] = useState<Record<string, PeerError>>({});
@@ -243,9 +261,10 @@ export function WorkspaceProvider({
   const previousComps = useMemo(() => (previous ? compsFor(subject, previous, peerData) : null), [subject, previous, peerData]);
   const price = quote?.price ?? null;
   const deals = inputs.deals;
-  const precedents = useMemo(() => precedentsFor(subject, deals, price), [subject, deals, price]);
+  const asCash = inputs.investmentsAsCash;
+  const precedents = useMemo(() => precedentsFor(subject, deals, price, asCash), [subject, deals, price, asCash]);
   const previousPrecedents = useMemo(
-    () => (previous ? precedentsFor(subject, previous.deals, quoteInUse(data.quote, previous, ticker)?.price ?? null) : null),
+    () => (previous ? precedentsFor(subject, previous.deals, quoteInUse(data.quote, previous, ticker)?.price ?? null, previous.investmentsAsCash) : null),
     [subject, previous, data.quote, ticker],
   );
 

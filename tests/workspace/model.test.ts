@@ -335,7 +335,8 @@ describe("the buyout's sources and uses", () => {
     const sources = Object.fromEntries(transaction.sourcesAndUses.sources.map((s) => [s.name, s.amount / M]));
     expect(sources["Term loan B (debt)"]).toBeCloseTo(960, 6); // 4 × 240
     expect(sources["Senior notes (debt)"]).toBeCloseTo(480, 6); // 2 × 240
-    expect(sources["Sponsor equity"]).toBeCloseTo(2854.8 - 1440, 6);
+    // Uses include financing fees of 2.5% of the 1,440 of debt raised.
+    expect(sources["Sponsor equity"]).toBeCloseTo(2854.8 + 36 - 1440, 6);
     const total = transaction.sourcesAndUses.sources.reduce((acc, s) => acc + s.amount, 0);
     expect(total).toBeCloseTo(transaction.sourcesAndUses.totalUses, 3);
   });
@@ -343,8 +344,8 @@ describe("the buyout's sources and uses", () => {
   it("split the equity with management when there is a rollover", () => {
     const withRollover = transactionFor({ ...inputs.deal, managementRolloverPct: 0.1 }, financials);
     const sources = Object.fromEntries(withRollover.sourcesAndUses.sources.map((s) => [s.name, s.amount / M]));
-    expect(sources["Management rollover"]).toBeCloseTo(141.48, 6);
-    expect(sources["Sponsor equity"]).toBeCloseTo(1273.32, 6);
+    expect(sources["Management rollover"]).toBeCloseTo(145.08, 6);
+    expect(sources["Sponsor equity"]).toBeCloseTo(1305.72, 6);
   });
 
   it("size the entry off a multiple when asked to", () => {

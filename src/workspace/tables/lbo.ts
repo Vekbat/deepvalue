@@ -163,9 +163,10 @@ export function dealRows(
       ...pricing,
       { key: "enterpriseValue", label: "Enterprise value at entry", style: "total", cells: [dollars(enterpriseValue, byPremium ? "Offer price × diluted shares + net debt." : "Entry multiple × last-twelve-months EBITDA.")] },
       { key: "ltmEbitda", label: "Last-twelve-months EBITDA", cells: [dollars(entry.ltmEbitda, "From the company's filings; see the Financials tab.")] },
-      row({ field: "feesPct", label: "Transaction fees, % of enterprise value", kind: "percent", min: 0, max: 0.2, basis: "Starting value: 2%." }),
+      row({ field: "feesPct", label: "Transaction fees, % of enterprise value", kind: "percent", min: 0, max: 0.2, basis: "Starting value: 2%, for advisers, lawyers and accountants." }),
+      row({ field: "financingFeesPct", label: "Financing fees, % of debt raised", kind: "percent", decimals: 2, min: 0, max: 0.1, basis: "Starting value: 2.5%, a typical arrangement fee and original issue discount on buyout debt." }),
       row({ field: "managementRolloverPct", label: "Management rollover, % of equity", kind: "percent", min: 0, max: 0.9, basis: "Starting value: none." }),
-      row({ field: "minimumCash", label: "Minimum cash kept", kind: "millions", inDollars: true, min: 0, max: 1e6, basis: "Starting value: none. Cash below this is not used to repay debt early." }),
+      row({ field: "minimumCash", label: "Minimum cash kept", kind: "millions", inDollars: true, min: 0, max: 1e6, basis: "Starting value: 2% of last-twelve-months revenue, about what a business needs to run. Cash below this is not used to repay debt early." }),
       { key: "section-exit", label: "Exit" },
       row({ field: "exitYear", label: "Exit year", kind: "number", min: 1, max: inputs.shared.projectionYears, basis: "Starting value: year 5." }),
       row({ field: "exitMultiple", label: "Exit EV / EBITDA", kind: "multiple", min: 1, max: 60, basis: "Starting value: the same multiple as at entry, so returns do not depend on a re-rating." }),
@@ -222,7 +223,7 @@ interface TrancheSpec {
 }
 
 const TRANCHE_ROWS: TrancheSpec[] = [
-  { field: "multipleOfEbitda", label: "Amount, x EBITDA", kind: "multiple", min: 0, max: 15, basis: "Starting value: a typical structure of four turns of term loan and two of notes." },
+  { field: "multipleOfEbitda", label: "Amount, x EBITDA", kind: "multiple", min: 0, max: 15, basis: "Starting value: the debt the company can carry, two thirds term loan and one third notes." },
   { field: "commitmentMultiple", label: "Facility size, x EBITDA", kind: "multiple", min: 0, max: 5, basis: "Starting value: half a turn of EBITDA, undrawn at close.", when: (t) => t.type === "revolver" },
   { field: "spread", label: "Margin over base rate", kind: "percent", decimals: 2, min: 0, max: 0.2, basis: "Starting value: a typical margin for this kind of debt.", when: (t) => t.rateType === "floating" },
   { field: "fixedRate", label: "Fixed coupon", kind: "percent", decimals: 2, min: 0, max: 0.3, basis: "Starting value: 8%.", when: (t) => t.rateType === "fixed" },
@@ -263,7 +264,14 @@ export function trancheRows(
             min: spec.min,
             max: spec.max,
             onEdit: (next) => edit((current) => setTranche(current, i, spec.field, next as never)),
-            source: { kind: "input", basis: changed ? "Your assumption." : spec.basis },
+            source: {
+              kind: "input",
+              basis: changed
+                ? "Your assumption."
+                : spec.field === "multipleOfEbitda" && tranche.type !== "revolver" && defaults.deal.sizingNote
+                  ? defaults.deal.sizingNote
+                  : spec.basis,
+            },
           };
         }),
       })),

@@ -32,9 +32,26 @@ const caseColumns: SheetColumn[] = VALUATION_CASES.map((valuationCase) => ({
 }));
 
 /** Enterprise value to value per share, for each case side by side. */
-export function dcfSummaryRows(results: WorkspaceResults, marketPrice: number | null): { columns: SheetColumn[]; rows: SheetRow[] } {
+export function dcfSummaryRows(
+  results: WorkspaceResults,
+  marketPrice: number | null,
+  inputs?: Pick<WorkspaceInputs, "dcf" | "investmentsAsCash">,
+): { columns: SheetColumn[]; rows: SheetRow[] } {
   const each = (build: (output: DCFOutput, assumptions: DCFAssumptions) => SheetCell): SheetCell[] =>
     VALUATION_CASES.map((c) => build(results.dcf[c], results.dcfAssumptions[c]));
+  const settings = inputs?.dcf;
+  // The lines between net debt and equity value, each shown when it has an amount.
+  const bridgeLine = (key: string, label: string, amount: number, formula: string): SheetRow[] =>
+    Math.abs(amount) > 0.05 ? [{ key, label, cells: each(() => model(amount, "millions", formula)) }] : [];
+  const extras: SheetRow[] = settings
+    ? [
+        ...bridgeLine("equityInvestments", "Plus: equity-method stakes", settings.equityInvestments, "Stakes in associates and joint ventures, from the latest balance sheet. Their earnings are not in EBITDA, so they are valued apart."),
+        ...bridgeLine("pensionDeficit", "Less: pension deficit", settings.pensionDeficit, "Pension and retiree medical obligations in excess of plan assets, from the latest balance sheet: a debt-like claim."),
+        ...(settings.includeLeases
+          ? bridgeLine("leaseLiabilities", "Less: lease liabilities", settings.leaseLiabilities, "Lease liabilities from the latest balance sheet, taken off because EBITDA here is before rent.")
+          : []),
+      ]
+    : [];
 
   const rows: SheetRow[] = [
     { key: "pvCashFlows", label: "Present value of projected cash flows", cells: each((o) => model(o.sumPVUFCFs, "millions", "Each year's unlevered free cash flow, discounted at WACC, summed.")) },
@@ -49,27 +66,40 @@ export function dcfSummaryRows(results: WorkspaceResults, marketPrice: number | 
         ),
       ),
     },
-    { key: "netDebt", label: "Less: net debt", cells: each((_, a) => model(a.netDebt, "millions", "Total debt less cash and short-term investments, from the latest balance sheet. Edit it under the equity bridge inputs.")) },
+    {
+      key: "netDebt",
+      label: "Less: net debt",
+      cells: each((_, a) =>
+        model(
+          a.netDebt,
+          "millions",
+          inputs?.investmentsAsCash === false
+            ? "Total debt less cash and short-term investments, from the latest balance sheet. Long-term investments are left in the business. Edit both under the equity bridge inputs."
+            : "Total debt less cash and short- and long-term investments, from the latest balance sheet. Edit both under the equity bridge inputs.",
+        ),
+      ),
+    },
     { key: "minority", label: "Less: noncontrolling interests", cells: each((_, a) => model(a.minorityInterest, "millions", "From the latest balance sheet.")) },
     { key: "preferred", label: "Less: preferred stock", cells: each((_, a) => model(a.preferredEquity, "millions", "From the latest balance sheet.")) },
+    ...extras,
     {
       key: "equityValue",
       label: "Equity value",
       style: "total",
       cells: each((o, a) => {
         const other = o.equityValue - (o.enterpriseValue - a.netDebt - a.minorityInterest - a.preferredEquity);
-        return model(o.equityValue, "millions", "Enterprise value − net debt − noncontrolling interests − preferred stock + other adjustments.", undefined,
+        return model(o.equityValue, "millions", "Enterprise value − net debt − noncontrolling interests − preferred stock + equity-method stakes − pension deficit (− lease liabilities, when taken).", undefined,
           tape(
             term("Enterprise value", o.enterpriseValue, "millions", "model"),
             term("Net debt", a.netDebt, "millions", "derived", "−"),
             term("Noncontrolling interests", a.minorityInterest, "millions", "reported", "−"),
             term("Preferred stock", a.preferredEquity, "millions", "reported", "−"),
-            ...(Math.abs(other) > 0.5 ? [term("Other adjustments", other, "millions", "input", "+")] : []),
+            ...(Math.abs(other) > 0.5 ? [term("Stakes less pension deficit and leases", other, "millions", "input", "+")] : []),
           ),
         );
       }),
     },
-    { key: "shares", label: "Diluted shares (millions)", cells: each((_, a) => model(a.dilutedShares, "shares", "Weighted average diluted shares from the latest income statement.")) },
+    { key: "shares", label: "Diluted shares (millions)", cells: each((_, a) => model(a.dilutedShares, "shares", settings?.shareBasis ?? "The diluted share count. Edit it under the equity bridge inputs.")) },
     {
       key: "perShare",
       label: "Value per share",
@@ -192,15 +222,24 @@ function costOfDebtBasis(defaults: WorkspaceInputs): string {
 }
 
 /** The build-up of the discount rate. */
-export function waccRows(inputs: WorkspaceInputs, defaults: WorkspaceInputs, output: DCFOutput, industry: string, edit: Edit): { columns: SheetColumn[]; rows: SheetRow[] } {
+export function waccRows(
+  inputs: WorkspaceInputs,
+  defaults: WorkspaceInputs,
+  output: DCFOutput,
+  industry: string | { name: string; region?: string; premiumBasis?: string },
+  edit: Edit,
+): { columns: SheetColumn[]; rows: SheetRow[] } {
   const setting = (spec: SettingSpec): SheetRow => settingRow(spec, inputs, defaults, edit);
+  const info = typeof industry === "string" ? { name: industry } : industry;
+  const tableName = info.region && info.region !== "US" ? `${info.name} industry's beta from Damodaran's ${info.region} table` : `${info.name} industry's beta from Damodaran`;
+  const premiumBasis = info.premiumBasis ?? "Damodaran's implied equity risk premium for the US";
   return {
     columns: valueColumn,
     rows: [
       { key: "section-equity", label: "Cost of equity" },
       setting({ field: "riskFreeRate", label: "Risk-free rate", kind: "percent", decimals: 2, min: 0, max: 0.2, basis: `Starting value: the ${riskFreeBond(displayCurrency())}.` }),
-      setting({ field: "beta", label: "Beta", kind: "number", decimals: 2, min: 0, max: 4, basis: `Starting value: the ${industry} industry's beta from Damodaran with debt and cash taken out, relevered at this company's debt ÷ market value of equity (the industry's ratio when there is no share price).` }),
-      setting({ field: "equityRiskPremium", label: "Equity risk premium", kind: "percent", decimals: 2, min: 0, max: 0.2, basis: "Starting value: Damodaran's implied equity risk premium for the US." }),
+      setting({ field: "beta", label: "Beta", kind: "number", decimals: 2, min: 0, max: 4, basis: `Starting value: the ${tableName}, with debt and cash taken out, relevered at this company's debt ÷ market value of equity (the industry's ratio when there is no share price).` }),
+      setting({ field: "equityRiskPremium", label: "Equity risk premium", kind: "percent", decimals: 2, min: 0, max: 0.2, basis: `Starting value: ${premiumBasis}.` }),
       setting({ field: "sizePremium", label: "Size premium", kind: "percent", decimals: 2, min: 0, max: 0.2, basis: "Starting value: none. Add one for a small company." }),
       setting({ field: "companySpecificPremium", label: "Company-specific premium", kind: "percent", decimals: 2, min: -0.1, max: 0.2, basis: "Starting value: none." }),
       { key: "costOfEquity", label: "Cost of equity", style: "total", cells: [model(output.wacc.costOfEquity, "percent", "Risk-free rate + beta × equity risk premium + size premium + company-specific premium.", 2)] },
@@ -260,11 +299,30 @@ export function terminalRows(inputs: WorkspaceInputs, defaults: WorkspaceInputs,
         : []),
       { key: "used", label: "Terminal value", style: "total", cells: [model(terminal.blendedTV, "millions", terminal.method === "blended" ? "A weighted blend of the two methods." : terminal.method === "perpetuity" ? "The perpetuity growth method." : "The exit multiple method.")] },
       { key: "section-bridge", label: `Equity bridge inputs (${moneyUnit()})` },
-      setting({ field: "netDebt", label: "Net debt", kind: "millions", min: -5e6, max: 5e6, basis: "Starting value: total debt less cash and short-term investments, from the latest balance sheet." }),
+      setting({ field: "netDebt", label: "Net debt, before long-term investments", kind: "millions", min: -5e6, max: 5e6, basis: "Starting value: total debt less cash and short-term investments, from the latest balance sheet." }),
+      setting({
+        field: "otherAdjustments",
+        label: inputs.investmentsAsCash ? "Long-term investments, counted as cash" : "Long-term investments, left in the business",
+        kind: "millions",
+        min: -5e6,
+        max: 5e6,
+        basis: inputs.investmentsAsCash
+          ? "Starting value: long-term investments from the latest balance sheet. They earn nothing in the projected cash flows, so they are netted against debt like cash. Untick the switch below if they support the business."
+          : "Starting value: long-term investments from the latest balance sheet. The switch below leaves them in the business, so they add nothing to value.",
+      }),
       setting({ field: "minorityInterest", label: "Noncontrolling interests", kind: "millions", min: 0, max: 5e6, basis: "Starting value: from the latest balance sheet." }),
       setting({ field: "preferredEquity", label: "Preferred stock", kind: "millions", min: 0, max: 5e6, basis: "Starting value: from the latest balance sheet." }),
-      setting({ field: "otherAdjustments", label: "Long-term investments and other", kind: "millions", min: -5e6, max: 5e6, basis: "Starting value: long-term investments from the latest balance sheet, which earn nothing in the projected cash flows and so are added to equity value. Set it to zero if they support the business. Positive amounts add to equity value." }),
-      setting({ field: "dilutedShares", label: "Diluted shares (millions)", kind: "shares", min: 0.001, max: 1e6, basis: "Starting value: weighted average diluted shares from the latest income statement." }),
+      setting({ field: "equityInvestments", label: "Equity-method stakes, added", kind: "millions", min: 0, max: 5e6, basis: "Starting value: investments in associates and joint ventures from the latest balance sheet. Their share of profit is not in EBITDA, so they are added at book value; replace it with a market value where there is one." }),
+      setting({ field: "pensionDeficit", label: "Pension deficit, taken off", kind: "millions", min: -5e6, max: 5e6, basis: "Starting value: pension and retiree medical obligations in excess of plan assets, from the latest balance sheet, before tax. A surplus is negative." }),
+      setting({
+        field: "leaseLiabilities",
+        label: inputs.dcf.includeLeases ? "Lease liabilities, taken off" : "Lease liabilities, not taken off",
+        kind: "millions",
+        min: 0,
+        max: 5e6,
+        basis: "Starting value: lease liabilities outside debt, from the latest balance sheet. Not taken off by default: EBITDA here is after rent (US GAAP, or IFRS 16 adjusted), so the leases are already paid for in the cash flows. Taking them off as well would count them twice.",
+      }),
+      setting({ field: "dilutedShares", label: "Diluted shares (millions)", kind: "shares", min: 0.001, max: 1e6, basis: `Starting value: ${defaults.dcf.shareBasis ?? "weighted average diluted shares from the latest income statement."}` }),
       { key: "section-date", label: "Valuation date" },
       setting({ field: "stubFraction", label: "Part of year one already passed", kind: "percent", decimals: 1, min: 0, max: 0.99, basis: stubBasis(defaults) }),
     ],

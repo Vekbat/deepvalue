@@ -28,7 +28,7 @@ const FORMS: { sample: string; meaning: string; color: string; italic?: boolean;
   { sample: "$" + SHARE_COMPUTED.toFixed(2), meaning: "Computed by a model", color: INK },
 ];
 
-const AXIS = { min: 100, max: 1100 };
+const AXIS = { min: 100, max: 1200 };
 const at = (value: number): string => `${((value - AXIS.min) / (AXIS.max - AXIS.min)) * 100}%`;
 
 export default async function Image() {

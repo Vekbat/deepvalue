@@ -10,7 +10,7 @@ import { useWorkspace, useWorkspaceState } from "@/components/workspace/Workspac
 import { annotate, caveatsFor } from "@/workspace/caveats";
 import { longDate, millions, percent, perShare, priceAttribution, priceName, projectionStart, signedPercent, money, moneyMillions, moneyUnit } from "@/workspace/format";
 import type { DcfSettings, WorkspaceResults } from "@/workspace/model";
-import { setDcfSetting } from "@/workspace/store";
+import { setDcfSetting, setInvestmentsAsCash } from "@/workspace/store";
 import {
   CASE_LABEL,
   dcfProjectionRows,
@@ -20,21 +20,8 @@ import {
   terminalRows,
   waccRows,
 } from "@/workspace/tables/dcf";
+import { Checkbox } from "@/components/ui/Checkbox";
 import { AssumptionsExhibit } from "./AssumptionsExhibit";
-
-function Checkbox({ checked, onChange, children }: { checked: boolean; onChange: (checked: boolean) => void; children: React.ReactNode }) {
-  return (
-    <label className="flex cursor-pointer items-center gap-2">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-        className="size-3.5 accent-(--input)"
-      />
-      {children}
-    </label>
-  );
-}
 
 export function DcfTab() {
   const { store, results, previousResults, defaults, quote, company, industry, referenceNotes, fieldNotes } = useWorkspace();
@@ -55,9 +42,9 @@ export function DcfTab() {
     const tables = (r: WorkspaceResults, i: typeof inputs) => {
       const o = r.dcf[i.activeCase];
       return {
-        summary: dcfSummaryRows(r, marketPrice),
+        summary: dcfSummaryRows(r, marketPrice, i),
         projection: dcfProjectionRows(o, r.dcfAssumptions[i.activeCase], projectionStart(company)),
-        wacc: waccRows(i, defaults, o, industry.name, edit),
+        wacc: waccRows(i, defaults, o, industry, edit),
         terminal: terminalRows(i, defaults, o, edit),
         growthGrid: sensitivityRows(o.sensitivityWACCvsTerminalGrowth, "percent", "Value per share at this WACC and terminal growth rate, with the other assumptions unchanged."),
         // This grid values the terminal year on the exit multiple alone. Unless that is the method in use, its centre is
@@ -72,7 +59,7 @@ export function DcfTab() {
       };
     };
     return { now: tables(results, inputs), before: previous && previousResults ? tables(previousResults, previous) : null };
-  }, [results, previousResults, inputs, previous, defaults, industry.name, edit, marketPrice, company]);
+  }, [results, previousResults, inputs, previous, defaults, industry, edit, marketPrice, company]);
   const { now, before } = build;
 
   // Rows that rest on an estimated or missing line carry a reference mark, with the note at the exhibit's foot.
@@ -238,6 +225,12 @@ export function DcfTab() {
             </Checkbox>
             <Checkbox checked={inputs.dcf.normaliseTerminalYear} onChange={(checked) => set("normaliseTerminalYear", checked)}>
               Normalise the final year (capex equal to D&amp;A)
+            </Checkbox>
+            <Checkbox checked={inputs.investmentsAsCash} onChange={(checked) => edit((current) => setInvestmentsAsCash(current, checked))}>
+              Count long-term investments as cash
+            </Checkbox>
+            <Checkbox checked={inputs.dcf.includeLeases} onChange={(checked) => set("includeLeases", checked)}>
+              Take lease liabilities off equity value
             </Checkbox>
           </div>
         </Exhibit>

@@ -9,7 +9,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { annotate, caveatsFor } from "@/workspace/caveats";
 import { multiple, percent, money, moneyMillions, moneyUnit, projectionStart } from "@/workspace/format";
-import { entryExitGrid, entryFigures, type WorkspaceResults } from "@/workspace/model";
+import { entryExitGrid, entryFigures, offerPrice, type WorkspaceResults } from "@/workspace/model";
 import { setDeal } from "@/workspace/store";
 import { CASE_LABEL } from "@/workspace/tables/dcf";
 import {
@@ -29,7 +29,9 @@ export function LboTab() {
   const edit = store.getState().edit;
   const activeCase = inputs.activeCase;
   const result = results.lbo[activeCase];
-  const entry = useMemo(() => entryFigures(financials), [financials]);
+  const asCash = inputs.investmentsAsCash;
+  const offer = offerPrice(inputs.deal);
+  const entry = useMemo(() => entryFigures(financials, { price: offer, investmentsAsCash: asCash }), [financials, offer, asCash]);
   const lastFiscalYear = financials.annual.incomeStatements.at(-1)?.fiscalYear ?? new Date().getFullYear();
   const startsAt = projectionStart(financials);
 

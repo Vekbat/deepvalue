@@ -7,9 +7,13 @@
 //                         company reporting in pounds, euros, yen, Canadian or
 //                         Australian dollars or francs, that country's 10-year
 //                         government yield (local.ts)
-//   Equity risk premium   Aswath Damodaran, implied premium for the US
-//   Industry betas        Aswath Damodaran, betas by sector (US)
-//   Industry multiples    Aswath Damodaran, EV / EBITDA by sector (US)
+//   Equity risk premium   Aswath Damodaran, implied premium for the US; for a
+//                         company reporting in another currency, that premium
+//                         plus Damodaran's country risk premium for the country
+//   Industry betas        Aswath Damodaran, betas by sector, for the region
+//                         the reporting currency points to (US, Europe, Japan,
+//                         Australia/NZ/Canada, or global)
+//   Industry multiples    Aswath Damodaran, EV / EBITDA by sector, same regions
 //   Default spreads       Aswath Damodaran, synthetic rating by interest cover
 //
 // The Treasury yield can be refreshed live (no key needed). The Damodaran
@@ -19,6 +23,8 @@
 import betaTable from "./damodaran-betas.json";
 import multipleTable from "./damodaran-ev-ebitda.json";
 import ratingTable from "./damodaran-ratings.json";
+import regionalTable from "./damodaran-regional.json";
+import countryTable from "./damodaran-country-risk.json";
 import type { ReferenceValue } from "./types";
 
 export type { ReferenceValue } from "./types";
@@ -77,6 +83,108 @@ export const CREDIT_RATINGS = {
 };
 
 const MARKET_INDUSTRY = "Total Market (without financials)";
+
+/** The regions Damodaran publishes industry tables for. */
+export type Region = "us" | "europe" | "japan" | "rest" | "global";
+
+type MultipleRow = { industry: string; firms: number; evToEbitda: number | null };
+interface RegionTables {
+  region: string;
+  betas: { source: string; url: string; asOf: string; industries: IndustryBeta[] };
+  multiples: { source: string; url: string; asOf: string; industries: MultipleRow[] };
+}
+
+type RegionalFile = {
+  regions: Record<string, { region: string; betas: { source: string; url: string; dataAsOf: string; industries: IndustryBeta[] }; multiples: { source: string; url: string; dataAsOf: string; industries: MultipleRow[] } }>;
+};
+
+const REGIONAL: Record<Exclude<Region, "us">, RegionTables> = Object.fromEntries(
+  Object.entries((regionalTable as RegionalFile).regions).map(([key, entry]) => [
+    key,
+    {
+      region: entry.region,
+      betas: { source: entry.betas.source, url: entry.betas.url, asOf: entry.betas.dataAsOf, industries: entry.betas.industries },
+      multiples: { source: entry.multiples.source, url: entry.multiples.url, asOf: entry.multiples.dataAsOf, industries: entry.multiples.industries },
+    },
+  ]),
+) as Record<Exclude<Region, "us">, RegionTables>;
+
+/** Damodaran's industry tables for a region. */
+export function industryTables(region: Region = "us"): RegionTables {
+  if (region === "us") return { region: "US", betas: INDUSTRY_BETAS, multiples: INDUSTRY_MULTIPLES };
+  return REGIONAL[region];
+}
+
+const REGION_BY_CURRENCY: Record<string, Region> = {
+  USD: "us",
+  GBP: "europe",
+  EUR: "europe",
+  CHF: "europe",
+  SEK: "europe",
+  NOK: "europe",
+  DKK: "europe",
+  PLN: "europe",
+  JPY: "japan",
+  CAD: "rest",
+  AUD: "rest",
+  NZD: "rest",
+};
+
+/** The region whose industry tables suit a company reporting in a currency. Unknown currencies use the global tables. */
+export function regionForCurrency(currency: string | null | undefined): Region {
+  const code = (currency ?? "").trim().toUpperCase();
+  if (!code) return "us";
+  return REGION_BY_CURRENCY[code] ?? "global";
+}
+
+/** The country whose sovereign risk stands for a currency. Euro reporters take Germany, matching the AAA euro yield used for them. */
+const COUNTRY_BY_CURRENCY: Record<string, string> = {
+  GBP: "United Kingdom",
+  EUR: "Germany",
+  CHF: "Switzerland",
+  SEK: "Sweden",
+  NOK: "Norway",
+  DKK: "Denmark",
+  PLN: "Poland",
+  JPY: "Japan",
+  CAD: "Canada",
+  AUD: "Australia",
+  NZD: "New Zealand",
+};
+
+export interface CountryRisk {
+  country: string;
+  rating: string;
+  defaultSpread: number;
+  countryRiskPremium: number;
+  equityRiskPremium: number;
+}
+
+export const COUNTRY_RISK = {
+  source: countryTable.source,
+  url: countryTable.url,
+  asOf: countryTable.dataAsOf,
+  countries: countryTable.countries as CountryRisk[],
+};
+
+/**
+ * The equity risk premium for a company reporting in a currency: the implied
+ * US premium (Damodaran's mature-market premium) plus the country risk premium
+ * for the currency's country. US dollars and unknown currencies take the US premium.
+ */
+export function equityRiskPremiumFor(currency: string | null | undefined): ReferenceValue & { country: CountryRisk | null } {
+  const code = (currency ?? "").trim().toUpperCase();
+  const name = COUNTRY_BY_CURRENCY[code];
+  const country = name ? COUNTRY_RISK.countries.find((entry) => entry.country === name) : undefined;
+  if (!country) return { ...EQUITY_RISK_PREMIUM, country: null };
+  return {
+    value: Math.round((EQUITY_RISK_PREMIUM.value + country.countryRiskPremium) * 10000) / 10000,
+    asOf: COUNTRY_RISK.asOf,
+    source: `Aswath Damodaran, NYU Stern: mature-market premium ${(EQUITY_RISK_PREMIUM.value * 100).toFixed(2)}% plus the country risk premium for ${country.country} (${country.rating}), ${(country.countryRiskPremium * 100).toFixed(2)}%`,
+    url: COUNTRY_RISK.url,
+    country,
+  };
+}
 
 /**
  * Damodaran industry for an SEC industry code. Exact codes first, then the
@@ -162,16 +270,16 @@ export function ratingForInterestCover(cover: number): { rating: string; spread:
  * Median-style EV / EBITDA for an industry (firms with positive EBITDA), or
  * the whole market's when the industry has none.
  */
-export function industryEvToEbitda(industry: string): { value: number; industry: string } {
-  const find = (name: string) => INDUSTRY_MULTIPLES.industries.find((entry) => entry.industry === name);
+export function industryEvToEbitda(industry: string, region: Region = "us"): { value: number; industry: string } {
+  const find = (name: string) => industryTables(region).multiples.industries.find((entry) => entry.industry === name);
   const own = find(industry);
   if (own?.evToEbitda) return { value: own.evToEbitda, industry };
   return { value: find(MARKET_INDUSTRY)!.evToEbitda!, industry: MARKET_INDUSTRY };
 }
 
-export function industryBetaForSic(sic: string | null): IndustryBetaMatch {
+export function industryBetaForSic(sic: string | null, region: Region = "us"): IndustryBetaMatch {
   const find = (name: string): IndustryBeta | undefined =>
-    INDUSTRY_BETAS.industries.find((entry) => entry.industry === name);
+    industryTables(region).betas.industries.find((entry) => entry.industry === name);
   const name = sic ? (INDUSTRY_BY_SIC[sic] ?? INDUSTRY_BY_SIC[sic.slice(0, 2)]) : undefined;
   const beta = name ? find(name) : undefined;
   if (beta) return { beta, matched: true };

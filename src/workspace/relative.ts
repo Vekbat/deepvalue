@@ -9,7 +9,7 @@ import { calculateComps, MINIMUM_PEERS, MULTIPLE_LABEL, type CompsResult, type M
 import type { MissingRange, ValuationRange } from "@/engines/football/engine";
 import { calculatePrecedents, MINIMUM_DEALS, type Deal, type PrecedentsResult } from "@/engines/precedents/engine";
 import type { WorkspaceInputs } from "./model";
-import { asPeer, asSubject, type PeerFigures } from "./peers";
+import { asPeer, asSubject, claimsAhead, type PeerFigures } from "./peers";
 
 const MILLION = 1_000_000;
 
@@ -40,27 +40,28 @@ export interface CompsView {
 
 export function compsFor(
   subject: PeerFigures,
-  inputs: Pick<WorkspaceInputs, "peers" | "peerPrices">,
+  inputs: Pick<WorkspaceInputs, "peers" | "peerPrices"> & Partial<Pick<WorkspaceInputs, "investmentsAsCash">>,
   peerData: Record<string, PeerData | undefined>,
 ): CompsView {
+  const asCash = inputs.investmentsAsCash ?? true;
   const peers = inputs.peers.map((ticker) => peerData[ticker]).filter((peer): peer is PeerData => peer !== undefined);
   const waiting = inputs.peers.filter((ticker) => peerData[ticker] === undefined);
   const priced = peers.filter((peer) => peerPrice(peer, inputs).price !== null).length;
   const result = calculateComps(
-    asSubject(subject),
-    peers.map((peer) => asPeer(peer, peerPrice(peer, inputs).price)),
+    asSubject(subject, asCash),
+    peers.map((peer) => asPeer(peer, peerPrice(peer, inputs).price, asCash)),
   );
   return { result, peers, waiting, priced };
 }
 
 /** Deals are entered in $ millions, so the company's own figures are put in $ millions and millions of shares too. */
-export function precedentsFor(subject: PeerFigures, deals: Deal[], sharePrice: number | null): PrecedentsResult {
+export function precedentsFor(subject: PeerFigures, deals: Deal[], sharePrice: number | null, investmentsAsCash = true): PrecedentsResult {
   const inMillions = (value: number | null): number | null => (value === null ? null : value / MILLION);
   return calculatePrecedents(
     {
       revenue: inMillions(subject.revenue),
       ebitda: inMillions(subject.ebitda),
-      netDebtAndOtherClaims: inMillions(subject.netDebtAndOtherClaims),
+      netDebtAndOtherClaims: inMillions(claimsAhead(subject, investmentsAsCash)),
       dilutedShares: inMillions(subject.dilutedShares),
       sharePrice,
     },

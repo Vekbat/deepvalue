@@ -33,6 +33,12 @@ export interface LineRule {
   additive: boolean;
   candidates: TagCandidate[];
   /**
+   * For lines a company may report only in its annual report (one-off charges):
+   * when the quarterly filings carry no year-to-date figure, last twelve months
+   * is the fiscal year's figure plus nothing for the quarters since.
+   */
+  annualOnly?: boolean;
+  /**
    * "first" (the default) takes the first tag in the list that has a value.
    * "largest" takes the biggest, for lines where a company may use one tag for
    * the whole amount and another for a small part of it.
@@ -119,6 +125,37 @@ export const LINE_RULES: LineRule[] = [
     { tag: "ProfitLoss", note: "includes income attributable to noncontrolling interests" },
   ]),
   usd("income", "_profitLoss", ["ProfitLoss"]),
+  // One-off items inside operating income, taken out of adjusted EBITDA.
+  // Each is positive when it reduced profit (a charge) or, for disposals, a gain.
+  {
+    ...usd("income", "restructuringCharges", [
+      "RestructuringCharges",
+      "RestructuringCosts",
+      { tag: "RestructuringCostsAndAssetImpairmentCharges", note: "includes asset impairment" },
+    ]),
+    annualOnly: true,
+  },
+  {
+    ...usd("income", "impairmentCharges", [
+      "AssetImpairmentCharges",
+      "GoodwillAndIntangibleAssetImpairment",
+      "GoodwillImpairmentLoss",
+      "ImpairmentOfLongLivedAssetsHeldForUse",
+      "ImpairmentOfIntangibleAssetsExcludingGoodwill",
+      "OtherAssetImpairmentCharges",
+    ]),
+    // Companies tag the total and its parts differently; the largest is the total.
+    pick: "largest",
+    annualOnly: true,
+  },
+  {
+    ...usd("income", "gainOnDisposal", [
+      "GainLossOnDispositionOfAssets",
+      "GainLossOnSaleOfPropertyPlantEquipment",
+      "GainLossOnDispositionOfAssets1",
+    ]),
+    annualOnly: true,
+  },
   {
     line: "eps",
     statement: "income",
@@ -191,6 +228,7 @@ export const LINE_RULES: LineRule[] = [
     "AvailableForSaleSecuritiesDebtSecuritiesNoncurrent",
     "OtherLongTermInvestments",
   ]),
+  usd("balance", "equityMethodInvestments", ["EquityMethodInvestments"]),
   usd("balance", "totalAssets", ["Assets"]),
   usd("balance", "accountsPayable", [
     "AccountsPayableCurrent",
@@ -220,6 +258,11 @@ export const LINE_RULES: LineRule[] = [
       tag: "LongTermDebtAndCapitalLeaseObligations",
       note: "includes finance lease obligations",
     },
+    // Companies whose only borrowing is notes, often convertible, tag them on their own.
+    "ConvertibleDebtNoncurrent",
+    "ConvertibleNotesPayable",
+    "SeniorLongTermNotes",
+    "LongTermNotesPayable",
   ]),
   // Long-term debt including the portion due within a year.
   usd("balance", "_longTermDebtTotal", [
@@ -253,6 +296,45 @@ export const LINE_RULES: LineRule[] = [
   usd("balance", "_temporaryEquity", ["TemporaryEquityCarryingAmountAttributableToParent"]),
   usd("balance", "preferredStock", ["PreferredStockValue"]),
   usd("balance", "retainedEarnings", ["RetainedEarningsAccumulatedDeficit"]),
+  // Pension and retiree medical plans: the amount by which the obligation exceeds the plan's assets.
+  usd("balance", "pensionDeficit", [
+    "LiabilityDefinedBenefitPlanNoncurrent",
+    "DefinedBenefitPensionPlanLiabilitiesNoncurrent",
+    { tag: "DefinedBenefitPlanFundedStatusOfPlan", sign: -1, note: "the plans' funded status; a surplus shows as a negative deficit" },
+  ]),
+  // Operating leases: a liability on the balance sheet since 2019, but the rent is already inside EBITDA.
+  usd("balance", "leaseLiabilities", ["OperatingLeaseLiability"]),
+  usd("balance", "_leaseLiabilitiesCurrent", ["OperatingLeaseLiabilityCurrent"]),
+  usd("balance", "_leaseLiabilitiesNoncurrent", ["OperatingLeaseLiabilityNoncurrent"]),
+  // Shares and share awards, for the share count by the treasury stock method.
+  {
+    line: "sharesOutstanding",
+    statement: "balance",
+    unit: "shares",
+    additive: false,
+    candidates: [{ tag: "CommonStockSharesOutstanding" }],
+  },
+  {
+    line: "optionsOutstanding",
+    statement: "balance",
+    unit: "shares",
+    additive: false,
+    candidates: [{ tag: "ShareBasedCompensationArrangementByShareBasedPaymentAwardOptionsOutstandingNumber" }],
+  },
+  {
+    line: "optionsExercisePrice",
+    statement: "balance",
+    unit: "USD/shares",
+    additive: false,
+    candidates: [{ tag: "ShareBasedCompensationArrangementByShareBasedPaymentAwardOptionsOutstandingWeightedAverageExercisePrice" }],
+  },
+  {
+    line: "unvestedShareAwards",
+    statement: "balance",
+    unit: "shares",
+    additive: false,
+    candidates: [{ tag: "ShareBasedCompensationArrangementByShareBasedPaymentAwardEquityInstrumentsOtherThanOptionsNonvestedNumber" }],
+  },
 
   // ── Cash flow statement ───────────────────────────────────────────────────
   usd("cashFlow", "netIncome", ["ProfitLoss", "NetIncomeLoss"]),

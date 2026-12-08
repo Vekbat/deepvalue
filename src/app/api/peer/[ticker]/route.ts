@@ -4,7 +4,7 @@ import { toHistoricalFinancials, unsupportedIndustry } from "@/data/model";
 import { savedPeer } from "@/data/providers/demo";
 import { CompanyNotFoundError, ProviderUnavailableError } from "@/data/providers/types";
 import { resolveDataSources } from "@/data/sources";
-import { peerFigures } from "@/workspace/peers";
+import { filedPeerFigures } from "@/workspace/peers";
 import { peerSources } from "@/workspace/peerSources";
 import type { PeerData } from "@/workspace/relative";
 import { periodLabel } from "@/workspace/tables/statements";
@@ -59,9 +59,9 @@ export async function GET(_request: Request, context: { params: Promise<{ ticker
 
     const income = company.ltm.incomeStatement ?? company.annual.incomeStatements.at(-1);
     const peer: PeerData = {
-      ...peerFigures(toHistoricalFinancials(company), company.identity.name, income ? periodLabel(income) : "Latest"),
+      ...filedPeerFigures(toHistoricalFinancials(company), company.identity.name, income ? periodLabel(income) : "Latest", quote?.price ?? null),
       ticker: company.identity.ticker,
-      sources: peerSources(company),
+      sources: peerSources(company, undefined, quote?.price ?? null),
       price: quote?.price ?? null,
       priceSource: quote?.source ?? null,
       priceAsOf: quote?.asOf ?? null,

@@ -315,7 +315,8 @@ describe("LBO tables", () => {
     const table = dealRows(inputs, inputs, entry, results.transaction, noEdit);
     expect(table.rows.map((row) => row.key)).toContain("entryMultiple");
     expect(table.rows.map((row) => row.key)).not.toContain("premiumPct");
-    expect(cell(table.rows, "minimumCash")!.value).toBe(0);
+    // The buyout keeps 2% of last twelve months' revenue in cash, as lenders ask.
+    expect(cell(table.rows, "minimumCash")!.value).toBeCloseTo((entry.ltmRevenue * 0.02) / 1e6, 1);
   });
 
   it("price it off a premium when there is one", () => {
