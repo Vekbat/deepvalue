@@ -11,6 +11,8 @@ import { Notice, TextButton } from "@/components/ui/Notice";
 import type { WorkspaceData } from "@/components/workspace/WorkspaceProvider";
 import type { UploadedReport } from "@/data/model";
 import { longDate } from "@/workspace/format";
+import { UnreadableReportError } from "@/data/documents/text";
+import { readInBrowser, SEND_AS_FILE_BYTES } from "./readInBrowser";
 import { ReportReview } from "./ReportReview";
 import { listUploads, newUploadId, onUploadsChange, saveUpload, uploadsText, yearsRead, type UploadEntry } from "./uploads";
 
@@ -347,9 +349,28 @@ export function UploadFlow() {
     abortRef.current = controller;
     setPhase({ kind: "reading", file, started: Date.now() });
     try {
-      const form = new FormData();
-      form.append("report", file);
-      const response = await fetch("/api/report/read", { method: "POST", body: form, signal: controller.signal });
+      let request: RequestInit;
+      if (file.size > SEND_AS_FILE_BYTES) {
+        // Too large to send as it is: the browser reads the text and sends the parts the app reads.
+        let reading;
+        try {
+          reading = await readInBrowser(file);
+        } catch (error) {
+          setProblem(error instanceof UnreadableReportError ? error.message : "The file could not be read in this browser. Try again, or upload the financial statements section of the report.");
+          setPhase({ kind: "choose" });
+          return;
+        }
+        if (controller.signal.aborted) {
+          setPhase({ kind: "choose" });
+          return;
+        }
+        request = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(reading), signal: controller.signal };
+      } else {
+        const form = new FormData();
+        form.append("report", file);
+        request = { method: "POST", body: form, signal: controller.signal };
+      }
+      const response = await fetch("/api/report/read", request);
       const body = (await response.json().catch(() => ({}))) as Partial<Reading> & { error?: string };
       if (response.ok && body.checked && body.workspace && body.report) {
         setPhase({ kind: "review", reading: body as Reading });
@@ -543,7 +564,11 @@ export function UploadFlow() {
         )}
         <p id="upload-help" className="mt-3 text-note text-ink-3">
           A PDF, a web page (HTML), an Excel workbook or a CSV file, up to 40 MB. Scanned reports without a text layer cannot be read. The file is sent
-          to Claude through this app&rsquo;s server and is not kept there; the workspace built on it is kept in this browser only.
+          to Claude through this app&rsquo;s server and is not kept there; a file over 4 MB is read in this browser and only its text is sent. The
+          workspace built on it is kept in this browser only.
+          {status.reportsPerVisitor !== null && (
+            <> This copy of the app reads up to {status.reportsPerVisitor} reports a day for each visitor.</>
+          )}
         </p>
       </div>
       <p role="status" aria-live="polite" className={busy ? "mt-3 max-w-[78ch] text-ink-2" : "sr-only"}>

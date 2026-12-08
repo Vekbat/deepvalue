@@ -7,17 +7,12 @@
 import "server-only";
 import ExcelJS from "exceljs";
 import { extractTextItems, getDocumentProxy } from "unpdf";
-import { csvToText, gridToText, htmlToText, layoutPage, type ReportText } from "./text";
+import { csvToText, gridToText, htmlToText, pdfFailure, pdfToText, UnreadableReportError, type PositionedText, type ReportText } from "./text";
+
+export { UnreadableReportError } from "./text";
 
 /** The largest file accepted. An annual report with photographs can be large; its text is small. */
 export const MAX_FILE_BYTES = 40 * 1024 * 1024;
-
-export class UnreadableReportError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "UnreadableReportError";
-  }
-}
 
 type Format = "pdf" | "html" | "xlsx" | "csv";
 
@@ -33,27 +28,14 @@ export function formatOf(bytes: Uint8Array, fileName: string): Format | null {
 }
 
 async function readPdf(bytes: Uint8Array): Promise<ReportText> {
-  let pages: Awaited<ReturnType<typeof extractTextItems>>;
+  let pages: PositionedText[][];
   try {
     const document = await getDocumentProxy(bytes);
-    pages = await extractTextItems(document);
+    pages = (await extractTextItems(document)).items;
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (/password/i.test(message)) throw new UnreadableReportError("This PDF is protected by a password. Save a copy without one and upload that.");
-    throw new UnreadableReportError("This PDF could not be read. It may be damaged; try downloading it again.");
+    throw pdfFailure(error);
   }
-  const parts = pages.items.map((items, index) => ({
-    number: index + 1,
-    location: `Page ${index + 1}`,
-    text: layoutPage(items),
-  }));
-  const characters = parts.reduce((total, part) => total + part.text.length, 0);
-  if (characters < 200 * Math.max(1, Math.min(parts.length, 5))) {
-    throw new UnreadableReportError(
-      "This PDF has almost no text in it: it is probably a scan, a picture of each page. Upload the version the company publishes on its website, which has text you can select.",
-    );
-  }
-  return { format: "PDF", parts };
+  return pdfToText(pages);
 }
 
 /** A cell as the spreadsheet shows it: formatted where it has a number format. */

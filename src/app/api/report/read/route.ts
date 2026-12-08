@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
-import type { AiFailureKind } from "@/ai/client";
-import { readReportStatements } from "@/ai/extractStatements";
+import { takeAllowance, visitorOf } from "@/ai/allowance";
+import { aiConfigured, type AiFailureKind } from "@/ai/client";
+import { z } from "zod";
+import { readReportStatements, readReportTextStatements, type ReportReading } from "@/ai/extractStatements";
+import { READ_BUDGET_CHARACTERS } from "@/ai/statementExtraction";
 import { MAX_FILE_BYTES } from "@/data/documents/read";
 import { openReport } from "@/workspace/report";
 
@@ -18,8 +21,46 @@ const STATUS: Record<AiFailureKind, number> = {
   error: 502,
 };
 
+/** Text the browser read from a file too large for the host, already cut down to the parts the app reads. */
+const ReadTextSchema = z.object({
+  fileName: z.string().min(1).max(200),
+  format: z.enum(["PDF", "Web page", "CSV"]),
+  totalParts: z.number().int().min(1).max(20_000),
+  parts: z
+    .array(z.object({ number: z.number().int().min(1).max(20_000), location: z.string().min(1).max(200), text: z.string().max(READ_BUDGET_CHARACTERS) }))
+    .min(1)
+    .max(5_000)
+    .refine((parts) => parts.reduce((total, part) => total + part.text.length, 0) <= READ_BUDGET_CHARACTERS * 1.05, "The text is longer than the app reads."),
+});
+
+async function respond(result: Awaited<ReturnType<typeof readReportStatements>>): Promise<Response> {
+  if (!result.ok) return NextResponse.json({ error: result.message, kind: result.kind }, { status: STATUS[result.kind] });
+  const reading: ReportReading = result.value;
+  try {
+    const opened = await openReport(reading.checked, reading.report, new Date().toISOString());
+    return NextResponse.json({ ...opened, fromCache: reading.fromCache });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "The statements could not be assembled.", kind: "invalid" }, { status: 422 });
+  }
+}
+
 /** Reads the financial statements out of an uploaded report and builds the workspace on them. The key stays on the server. */
 export async function POST(request: Request) {
+  if (request.headers.get("content-type")?.includes("application/json")) {
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Send the report's text as JSON." }, { status: 400 });
+    }
+    const parsed = ReadTextSchema.safeParse(body);
+    if (!parsed.success) return NextResponse.json({ error: "The report's text is not in the form expected.", kind: "invalid" }, { status: 400 });
+    const allowance = aiConfigured() ? takeAllowance("report", visitorOf(request)) : { ok: true as const };
+    if (!allowance.ok) return NextResponse.json({ error: allowance.message, kind: "rate-limited" }, { status: 429 });
+    const { fileName, format, totalParts, parts } = parsed.data;
+    return respond(await readReportTextStatements({ format, parts }, fileName, totalParts));
+  }
+
   let file: FormDataEntryValue | null;
   try {
     file = (await request.formData()).get("report");
@@ -33,14 +74,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: `The file is ${(file.size / 1024 / 1024).toFixed(0)} MB; the limit is ${MAX_FILE_BYTES / 1024 / 1024} MB.` }, { status: 413 });
   }
 
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const result = await readReportStatements(bytes, file.name || "report");
-  if (!result.ok) return NextResponse.json({ error: result.message, kind: result.kind }, { status: STATUS[result.kind] });
+  const allowance = aiConfigured() ? takeAllowance("report", visitorOf(request)) : { ok: true as const };
+  if (!allowance.ok) return NextResponse.json({ error: allowance.message, kind: "rate-limited" }, { status: 429 });
 
-  try {
-    const opened = await openReport(result.value.checked, result.value.report, new Date().toISOString());
-    return NextResponse.json({ ...opened, fromCache: result.value.fromCache });
-  } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "The statements could not be assembled.", kind: "invalid" }, { status: 422 });
-  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  return respond(await readReportStatements(bytes, file.name || "report"));
 }

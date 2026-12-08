@@ -8,6 +8,14 @@
 // read.ts; turning HTML and CSV into text is here, so it can be tested.
 // =============================================================================
 
+/** A report the app cannot read, with the reason in plain words. */
+export class UnreadableReportError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "UnreadableReportError";
+  }
+}
+
 export interface ReportPart {
   /** 1-based position in the report. */
   number: number;
@@ -181,6 +189,25 @@ export function csvToText(csv: string): ReportText {
 }
 
 // ── PDF pages from positioned text ──────────────────────────────────────────
+
+/** A PDF's pages, each as its positioned text runs, as numbered parts; refuses a scan with almost no text. */
+export function pdfToText(pages: PositionedText[][]): ReportText {
+  const parts = pages.map((items, index) => ({ number: index + 1, location: `Page ${index + 1}`, text: layoutPage(items) }));
+  const characters = parts.reduce((total, part) => total + part.text.length, 0);
+  if (characters < 200 * Math.max(1, Math.min(parts.length, 5))) {
+    throw new UnreadableReportError(
+      "This PDF has almost no text in it: it is probably a scan, a picture of each page. Upload the version the company publishes on its website, which has text you can select.",
+    );
+  }
+  return { format: "PDF", parts };
+}
+
+/** What a PDF reader throws, said in plain words. */
+export function pdfFailure(error: unknown): UnreadableReportError {
+  const message = error instanceof Error ? error.message : String(error);
+  if (/password/i.test(message)) return new UnreadableReportError("This PDF is protected by a password. Save a copy without one and upload that.");
+  return new UnreadableReportError("This PDF could not be read. It may be damaged; try downloading it again.");
+}
 
 /** A run of text on a PDF page with its position, as a PDF reader reports it. */
 export interface PositionedText {

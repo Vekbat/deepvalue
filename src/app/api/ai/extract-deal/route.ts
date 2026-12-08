@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import type { AiFailureKind } from "@/ai/client";
+import { takeAllowance, visitorOf } from "@/ai/allowance";
+import { aiConfigured, type AiFailureKind } from "@/ai/client";
 import { extractDeal } from "@/ai/extractDeal";
 
 const STATUS: Record<AiFailureKind, number> = {
@@ -24,6 +25,9 @@ export async function POST(request: Request) {
   if (typeof text !== "string") {
     return NextResponse.json({ error: "Send the text as JSON: { \"text\": \"…\" }." }, { status: 400 });
   }
+
+  const allowance = aiConfigured() ? takeAllowance("other", visitorOf(request)) : { ok: true as const };
+  if (!allowance.ok) return NextResponse.json({ error: allowance.message, kind: "rate-limited" }, { status: 429 });
 
   const result = await extractDeal(text);
   if (!result.ok) return NextResponse.json({ error: result.message, kind: result.kind }, { status: STATUS[result.kind] });

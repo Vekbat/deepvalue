@@ -1,0 +1,51 @@
+// =============================================================================
+// READING A LARGE REPORT IN THE BROWSER
+// A hosted copy of the app accepts requests of at most 4.5 MB, and an annual
+// report with photographs is often larger. For such a file the browser turns
+// it into text itself, with the same code the server uses, keeps the parts the
+// app would read, and sends those: a few hundred kilobytes.
+// =============================================================================
+
+import { selectParts } from "@/ai/statementExtraction";
+import { csvToText, htmlToText, pdfFailure, pdfToText, UnreadableReportError, type PositionedText, type ReportPart } from "@/data/documents/text";
+
+/** Files up to this size are sent as they are; larger ones as text. Under the 4.5 MB a Vercel function accepts. */
+export const SEND_AS_FILE_BYTES = 4 * 1024 * 1024;
+
+export interface BrowserReading {
+  fileName: string;
+  format: "PDF" | "Web page" | "CSV";
+  /** Parts in the whole report. */
+  totalParts: number;
+  /** The parts the app reads. */
+  parts: ReportPart[];
+}
+
+async function pdfPages(bytes: Uint8Array): Promise<PositionedText[][]> {
+  // Loaded only when needed: the PDF reader is large.
+  const { extractTextItems, getDocumentProxy } = await import("unpdf");
+  try {
+    const document = await getDocumentProxy(bytes);
+    return (await extractTextItems(document)).items;
+  } catch (error) {
+    throw pdfFailure(error);
+  }
+}
+
+/** Reads a file into the parts the app would send to Claude, or throws UnreadableReportError. */
+export async function readInBrowser(file: File): Promise<BrowserReading> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const head = new TextDecoder("latin1").decode(bytes.subarray(0, 512)).trimStart().toLowerCase();
+  const name = file.name || "report";
+  let text;
+  if (head.startsWith("%pdf-")) text = pdfToText(await pdfPages(bytes));
+  else if (head.startsWith("<!doctype html") || head.startsWith("<html") || head.startsWith("<?xml") || /\.(x?html?)$/i.test(name)) text = htmlToText(new TextDecoder("utf-8").decode(bytes));
+  else if (/\.(csv|txt)$/i.test(name)) text = csvToText(new TextDecoder("utf-8").decode(bytes));
+  else if (/\.xlsx$/i.test(name)) {
+    throw new UnreadableReportError("This workbook is larger than this copy of the app accepts. Save the statement sheets as a smaller workbook, or each as a CSV file, and upload that.");
+  } else {
+    throw new UnreadableReportError("This file is not one the app can read. Upload the report as a PDF, a web page (.htm or .html), an Excel workbook (.xlsx) or a CSV file.");
+  }
+  if (text.parts.length === 0) throw new UnreadableReportError("No text was found in the file.");
+  return { fileName: name, format: text.format as BrowserReading["format"], totalParts: text.parts.length, parts: selectParts(text) };
+}

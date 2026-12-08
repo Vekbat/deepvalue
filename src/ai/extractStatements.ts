@@ -8,6 +8,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { readReport, UnreadableReportError } from "@/data/documents/read";
+import type { ReportText } from "@/data/documents/text";
 import type { UploadedReport } from "@/data/model";
 import { askStructured, modelInUse, type AiResult } from "./client";
 import {
@@ -49,7 +50,31 @@ export async function readReportStatements(bytes: Uint8Array, fileName: string):
     if (error instanceof UnreadableReportError) return { ok: false, kind: "invalid", message: error.message };
     throw error;
   }
+  return readStatements(text, fileName, sha256, key, text.parts.length);
+}
 
+/**
+ * Reads the statements from a report whose text the browser has already read:
+ * a file too large for the host to accept. It sends only the parts the app
+ * would read, so the answer is checked against those. Remembered under the
+ * text, not under a hash the browser states.
+ */
+export async function readReportTextStatements(text: ReportText, fileName: string, totalParts: number): Promise<AiResult<ReportReading>> {
+  const sha256 = createHash("sha256").update(JSON.stringify(text)).digest("hex");
+  const key = `${modelInUse()}\ntext:${sha256}`;
+  const remembered = cache.get(key);
+  if (remembered) {
+    return {
+      ok: true,
+      value: { ...remembered, report: { ...remembered.report, fileName }, fromCache: true },
+      model: remembered.report.model,
+      usage: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 },
+    };
+  }
+  return readStatements(text, fileName, sha256, key, Math.max(totalParts, text.parts.length));
+}
+
+async function readStatements(text: ReportText, fileName: string, sha256: string, key: string, totalParts: number): Promise<AiResult<ReportReading>> {
   const parts = selectParts(text);
   const answer = await askStructured({
     system: STATEMENT_SYSTEM,
@@ -71,7 +96,7 @@ export async function readReportStatements(bytes: Uint8Array, fileName: string):
     };
   }
 
-  const report: UploadedReport = { fileName, format: text.format, parts: text.parts.length, partsRead: parts.length, sha256, model: answer.model };
+  const report: UploadedReport = { fileName, format: text.format, parts: totalParts, partsRead: parts.length, sha256, model: answer.model };
   cache.set(key, { checked, report });
   if (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value!);
   return { ...answer, value: { checked, report, fromCache: false } };

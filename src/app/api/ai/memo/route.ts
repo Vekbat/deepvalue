@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import type { AiFailureKind } from "@/ai/client";
+import { takeAllowance, visitorOf } from "@/ai/allowance";
+import { aiConfigured, type AiFailureKind } from "@/ai/client";
 import { MemoRequestSchema } from "@/ai/memo";
 import { writeMemo } from "@/ai/writeMemo";
 
@@ -26,6 +27,9 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "The request is missing the company, the date or the facts, or one of them is not in the form expected." }, { status: 400 });
   }
+
+  const allowance = aiConfigured() ? takeAllowance("other", visitorOf(request)) : { ok: true as const };
+  if (!allowance.ok) return NextResponse.json({ error: allowance.message, kind: "rate-limited" }, { status: 429 });
 
   const result = await writeMemo(parsed.data);
   if (!result.ok) return NextResponse.json({ error: result.message, kind: result.kind }, { status: STATUS[result.kind] });
