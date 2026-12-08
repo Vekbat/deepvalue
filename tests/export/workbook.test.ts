@@ -174,7 +174,7 @@ describe("the rest of the workbook", () => {
   });
 
   it("says so on the sheet when a method has nothing to show", () => {
-    const workbook = buildWorkbook(inputFor("DIS"));
+    const workbook = buildWorkbook(inputFor("DIS", (inputs) => ({ ...inputs, peers: [] })));
     const text = (name: string): string => [...findSheet(workbook, name).cells.values()].map((cell) => String(cell.value ?? "")).join("\n");
     expect(text(SHEET.comps)).toContain("No peers were chosen");
     expect(text(SHEET.precedents)).toContain("No deals were entered");

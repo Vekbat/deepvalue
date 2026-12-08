@@ -1,10 +1,11 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { DEMO_TICKERS } from "@/data/demo/companies";
 import { toHistoricalFinancials } from "@/data/model";
-import { loadSnapshot } from "@/data/providers/demo";
+import { loadSavedPeers, loadSnapshot, type SavedPeers } from "@/data/providers/demo";
 import { calculateComps, tradingMultiples } from "@/engines/comps/engine";
 import type { HistoricalFinancials } from "@/engines/shared/financials";
-import { asPeer, asSubject, marketValue, peerFigures, SAVED_PEER_GROUPS, startingPeers, tradingMetrics } from "@/workspace/peers";
+import { asPeer, asSubject, marketValue, outsidePeers, peerFigures, startingPeers, STARTING_PEERS, tradingMetrics, type PeerFigures } from "@/workspace/peers";
+import { compsFor, precedentsFor, relativeRanges, type PeerData } from "@/workspace/relative";
 
 const loaded = new Map<string, HistoricalFinancials>();
 beforeAll(async () => {
@@ -47,25 +48,63 @@ describe("peer figures", () => {
 });
 
 describe("starting peer sets", () => {
-  it("place every saved company in at most one group, and only saved companies", () => {
-    const placed = SAVED_PEER_GROUPS.flatMap((group) => group.tickers);
-    expect(new Set(placed).size).toBe(placed.length);
-    for (const ticker of placed) expect(DEMO_TICKERS as readonly string[]).toContain(ticker);
+  let saved: SavedPeers;
+  const quotes = new Map<string, number | null>();
+  beforeAll(async () => {
+    saved = await loadSavedPeers();
+    for (const ticker of DEMO_TICKERS) quotes.set(ticker, (await loadSnapshot(ticker)).quote?.price ?? null);
   });
 
-  it("offer the rest of a company's group, never the company itself", () => {
-    const { group, tickers } = startingPeers("ko");
-    expect(group).toBe("Consumer staples");
-    expect(tickers).toEqual(["PG", "PEP"]);
+  /** A peer as the server sends it in demo mode: saved figures, saved price. */
+  const peerData = (ticker: string): PeerData => {
+    const outside = saved.peers[ticker];
+    const figures: PeerFigures = outside ? outside.figures : peerFigures(loaded.get(ticker)!, ticker, "LTM");
+    const price = outside ? (outside.quote?.price ?? null) : (quotes.get(ticker) ?? null);
+    return { ...figures, price, priceSource: price === null ? null : "saved", priceAsOf: null };
+  };
+
+  it.each(DEMO_TICKERS)("%s: starts with five or six peers, never itself, each one saved", (ticker) => {
+    const { group, tickers } = startingPeers(ticker);
+    expect(group).not.toBeNull();
+    expect(tickers.length).toBeGreaterThanOrEqual(5);
+    expect(new Set(tickers).size).toBe(tickers.length);
+    expect(tickers).not.toContain(ticker);
+    for (const peer of tickers) expect((DEMO_TICKERS as readonly string[]).includes(peer) || peer in saved.peers, `${ticker} → ${peer}`).toBe(true);
   });
 
-  it("offer nothing for a company outside every group", () => {
-    expect(startingPeers("DIS")).toEqual({ group: null, tickers: [] });
+  it("saves every outside peer the sets use, and none they do not", () => {
+    expect(Object.keys(saved.peers).sort()).toEqual(outsidePeers(DEMO_TICKERS));
+  });
+
+  it("is read case-blind, and offers nothing for a company with no saved set", () => {
+    expect(startingPeers("ko").tickers).toEqual([...STARTING_PEERS.KO!.tickers]);
     expect(startingPeers("ZZZZ")).toEqual({ group: null, tickers: [] });
   });
 
-  it("give a group large enough to take quartiles from, once prices are in", () => {
-    // Technology: seven peers for Apple, each at an arbitrary price, is enough for every multiple.
+  it("saves a price and a filing source for every outside peer", () => {
+    for (const [ticker, entry] of Object.entries(saved.peers)) {
+      expect(entry.quote?.price, ticker).toBeGreaterThan(0);
+      expect(entry.figures.ticker).toBe(ticker);
+      expect(entry.figures.sources?.revenue.kind, ticker).toBeDefined();
+    }
+  });
+
+  it.each(DEMO_TICKERS)("%s: its starting peers put both comparables bars on the football field with no keys", (ticker) => {
+    const subject = peerFigures(loaded.get(ticker)!, ticker, "LTM");
+    const peers = startingPeers(ticker).tickers;
+    const data = Object.fromEntries(peers.map((peer) => [peer, peerData(peer)]));
+    const comps = compsFor(subject, { peers, peerPrices: {} }, data);
+    expect(comps.priced).toBe(peers.length);
+    const { ranges } = relativeRanges(comps, precedentsFor(subject, [], null), []);
+    const bars = ranges.filter((range) => range.method === "comps");
+    expect(bars.map((range) => range.id).sort()).toEqual(["comps-evEbitda", "comps-priceEarnings"]);
+    for (const bar of bars) {
+      expect(bar.low).toBeGreaterThan(0);
+      expect(bar.low).toBeLessThanOrEqual(bar.high);
+    }
+  });
+
+  it("give a set large enough to take quartiles from for every multiple", () => {
     const subject = asSubject(peerFigures(loaded.get("AAPL")!, "Apple", "LTM"));
     const peers = startingPeers("AAPL").tickers.map((ticker) => asPeer(peerFigures(loaded.get(ticker)!, ticker, "LTM"), 100));
     const result = calculateComps(subject, peers);

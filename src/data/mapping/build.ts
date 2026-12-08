@@ -1031,12 +1031,17 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     ltmCashFlow = finish(header, cashFlow, CASH_FLOW_KEYS);
 
     if (!income.revenue) {
+      // Usually the company moved revenue to another tag part-way through the year. Every LTM line is then
+      // replaced by the latest fiscal year, so revenue and earnings are never read from different periods.
       warnings.push({
         code: "ltm-unavailable",
         severity: "warning",
-        message: "Last-twelve-months figures could not be built from the quarterly filings; the latest fiscal year is the most recent full period.",
+        message: `Last-twelve-months figures could not be built from the quarterly filings, so FY${latestYear.label} stands in for them throughout.`,
         period: "LTM",
       });
+      const relabel = <T extends Header>(statement: T): T => ({ ...statement, period: "LTM" });
+      ltmIncome = relabel(annualIncome[annualIncome.length - 1]!);
+      ltmCashFlow = relabel(annualCashFlow[annualCashFlow.length - 1]!);
     }
   } else {
     // The latest filing is an annual report, so the fiscal year is the last twelve months.

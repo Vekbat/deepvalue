@@ -2,7 +2,7 @@
 
 One web app that values a US-listed company by each of the core methods, on the same financial statements: discounted cash flow, trading comparables, precedent transactions and a leveraged buyout, drawn together on a football field chart. Every number on screen can be traced: to the SEC filing and tag it was read from, to the formula that derived it, or to the assumption behind it.
 
-It runs with no account and no API key, on saved data for 25 companies. With keys it works for any US-listed company and adds two features that use Claude.
+It runs with no account and no API key, on saved data for 25 companies and the peers each is compared with. With keys it works for any US-listed company and adds two features that use Claude.
 
 > An educational tool. Nothing here is investment advice.
 
@@ -12,7 +12,7 @@ It runs with no account and no API key, on saved data for 25 companies. With key
 - **Shared assumptions.** One set of operating assumptions drives every model. A model can take its own value for a line, and the page says where it has.
 - **Discounted cash flow.** Projections, WACC build-up, terminal value by perpetuity growth, exit multiple or a blend, sensitivity tables, and a reverse DCF against the share price.
 - **Leveraged buyout.** Sources and uses, a debt package set in turns of EBITDA, cash sweep, returns by case, and the price a sponsor could pay for a target return.
-- **Trading comparables.** A peer set you choose, four multiples with quartiles, and the value each implies. Peer figures carry their filing sources too.
+- **Trading comparables.** Each saved company opens with five or six peers in its own business (75 of them from outside the 25, saved with their figures), four multiples with quartiles, and the value each implies. The set is yours to change, and peer figures carry their filing sources too.
 - **Precedent transactions.** A deal table with entry, editing, CSV import and export.
 - **Football field.** A bar for every method on one axis, each with its figure in a table beneath it.
 - **Three cases.** Downside, base and upside for every model, from one set of base-case inputs.
@@ -24,7 +24,7 @@ It runs with no account and no API key, on saved data for 25 companies. With key
 | What | Source |
 |---|---|
 | Financial statements | SEC EDGAR `companyfacts` (XBRL), mapped to one statement model in `src/data/mapping/` |
-| Share prices | Financial Modeling Prep, when a key is set; otherwise typed by hand |
+| Share prices | Financial Modeling Prep, when a key is set. Without one, the closing prices saved with the demo data (Yahoo Finance, Dec 7, 2026), or a price typed by hand |
 | Risk-free rate | US Treasury 10-year par yield |
 | Equity risk premium, industry betas | Aswath Damodaran's published data sets, January 2026 |
 
@@ -99,7 +99,7 @@ The interface follows a recorded design system, [`DESIGN.md`](DESIGN.md): a bank
 
 - US companies that file with the SEC under US GAAP. Banks, insurers and REITs load, with a warning that these methods do not describe how they are valued.
 - Comparables use last-twelve-months figures; there are no forward estimates.
-- With no market data key, share prices are typed in.
+- With no market data key, prices are the saved closes of Dec 7, 2026; a company outside the saved set needs its price typed.
 - The LBO sheet of the Excel export is values, not formulas: its debt schedule solves interest and repayment together.
 
 ## Licence

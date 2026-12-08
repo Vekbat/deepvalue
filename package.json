@@ -14,6 +14,7 @@
     "demo:capture": "tsx --env-file=.env.local scripts/capture-demo.ts",
     "data:reconcile": "tsx --env-file=.env.local scripts/reconcile-fmp.ts",
     "demo:quotes": "tsx --env-file=.env.local scripts/capture-quotes.ts",
+    "demo:peers": "tsx --env-file=.env.local scripts/capture-peers.ts",
     "evals": "tsx --conditions=react-server --env-file=.env.local evals/run.ts",
     "ai:capture": "tsx --conditions=react-server --env-file=.env.local scripts/capture-ai.ts"
   },

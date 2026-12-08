@@ -84,22 +84,48 @@ export function asSubject(figures: PeerFigures): Subject {
 }
 
 /**
- * The saved companies, grouped as an analyst would start a peer set. A starting
- * point only: the peers are the analyst's to change.
+ * The peers each saved company starts with: five or six companies in the same
+ * business, chosen as an analyst would start a set. Where the closest peers are
+ * not among the 25 saved companies they are drawn from outside them, and their
+ * figures are saved too (src/data/demo/peers.json) so the set works with no
+ * keys. A starting point only: the peers are the analyst's to change.
  */
-export const SAVED_PEER_GROUPS: { name: string; tickers: readonly string[] }[] = [
-  { name: "Large technology platforms", tickers: ["AAPL", "MSFT", "GOOGL", "AMZN", "META", "NVDA", "NFLX", "CRM"] },
-  { name: "Retail and restaurants", tickers: ["WMT", "COST", "HD", "MCD", "SBUX", "NKE"] },
-  { name: "Consumer staples", tickers: ["PG", "KO", "PEP"] },
-  { name: "Health care", tickers: ["JNJ", "UNH", "HCA"] },
-  { name: "Industrials and transport", tickers: ["CAT", "ITW", "LMT", "UNP"] },
-];
+export const STARTING_PEERS: Record<string, { group: string; tickers: readonly string[] }> = {
+  AAPL: { group: "Large technology platforms", tickers: ["MSFT", "GOOGL", "META", "AMZN", "NVDA"] },
+  MSFT: { group: "Large technology platforms", tickers: ["AAPL", "GOOGL", "AMZN", "META", "ORCL", "CRM"] },
+  GOOGL: { group: "Large technology platforms", tickers: ["META", "MSFT", "AMZN", "AAPL", "NFLX"] },
+  AMZN: { group: "Large technology platforms", tickers: ["MSFT", "GOOGL", "META", "WMT", "COST"] },
+  META: { group: "Advertising-led platforms", tickers: ["GOOGL", "MSFT", "AMZN", "PINS", "NFLX"] },
+  NVDA: { group: "Semiconductors", tickers: ["AMD", "AVGO", "QCOM", "TXN", "MU"] },
+  NFLX: { group: "Media and streaming", tickers: ["DIS", "CMCSA", "FOXA", "GOOGL", "META"] },
+  CRM: { group: "Enterprise software", tickers: ["ORCL", "ADBE", "NOW", "WDAY", "INTU"] },
+  DIS: { group: "Media and entertainment", tickers: ["CMCSA", "NFLX", "FOXA", "LYV", "TKO"] },
+  COST: { group: "Mass merchants and grocers", tickers: ["WMT", "TGT", "BJ", "DG", "DLTR"] },
+  WMT: { group: "Mass merchants and grocers", tickers: ["COST", "TGT", "BJ", "DG", "AMZN"] },
+  HD: { group: "Home improvement and home goods", tickers: ["LOW", "TSCO", "FND", "BBY", "WSM"] },
+  MCD: { group: "Restaurants", tickers: ["SBUX", "YUM", "CMG", "DRI", "QSR"] },
+  SBUX: { group: "Restaurants", tickers: ["MCD", "CMG", "YUM", "DRI", "DPZ"] },
+  NKE: { group: "Footwear and apparel", tickers: ["LULU", "DECK", "UAA", "VFC", "CROX"] },
+  PG: { group: "Household and personal products", tickers: ["CL", "KMB", "CHD", "CLX", "KO"] },
+  KO: { group: "Beverages and snacks", tickers: ["PEP", "KDP", "MNST", "PG", "MDLZ"] },
+  PEP: { group: "Beverages and snacks", tickers: ["KO", "KDP", "MNST", "MDLZ", "MKC"] },
+  JNJ: { group: "Pharmaceuticals and medical products", tickers: ["PFE", "MRK", "ABBV", "BMY", "ABT"] },
+  UNH: { group: "Managed care", tickers: ["ELV", "CI", "HUM", "CVS", "CNC"] },
+  HCA: { group: "Hospital operators", tickers: ["THC", "UHS", "CYH", "ENSG", "ACHC"] },
+  CAT: { group: "Machinery", tickers: ["DE", "CMI", "PCAR", "ITW", "HON"] },
+  ITW: { group: "Diversified industrials", tickers: ["EMR", "DOV", "PH", "HON", "MMM"] },
+  LMT: { group: "Defence", tickers: ["NOC", "GD", "RTX", "LHX", "HII"] },
+  UNP: { group: "Railroads and freight", tickers: ["CSX", "NSC", "ODFL", "JBHT", "CHRW"] },
+};
 
-/** The saved companies that start as a company's peers: the rest of its group. Empty when it is in none. */
+/** The companies a starting set reaches outside the 25 saved ones: their figures are saved on their own. */
+export function outsidePeers(saved: readonly string[]): string[] {
+  const inside = new Set(saved);
+  return [...new Set(Object.values(STARTING_PEERS).flatMap((entry) => entry.tickers))].filter((ticker) => !inside.has(ticker)).sort();
+}
+
+/** The peers a company starts with. Empty for a company with no saved set. */
 export function startingPeers(ticker: string): { group: string | null; tickers: string[] } {
-  const symbol = ticker.toUpperCase();
-  const group = SAVED_PEER_GROUPS.find((entry) => entry.tickers.includes(symbol));
-  return group
-    ? { group: group.name, tickers: group.tickers.filter((entry) => entry !== symbol) }
-    : { group: null, tickers: [] };
+  const entry = STARTING_PEERS[ticker.toUpperCase()];
+  return entry ? { group: entry.group, tickers: [...entry.tickers] } : { group: null, tickers: [] };
 }

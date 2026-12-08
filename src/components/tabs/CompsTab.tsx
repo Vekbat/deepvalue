@@ -9,7 +9,7 @@ import { useWorkspace, useWorkspaceState } from "@/components/workspace/Workspac
 import { DEMO_TICKERS } from "@/data/demo/companies";
 import { MINIMUM_PEERS } from "@/engines/comps/engine";
 import { multiple, perShare } from "@/workspace/format";
-import { SAVED_PEER_GROUPS } from "@/workspace/peers";
+import { outsidePeers, startingPeers } from "@/workspace/peers";
 import { addPeer, removePeer } from "@/workspace/store";
 import { compsImpliedTable, peerFiguresTable, peerTable } from "@/workspace/tables/relative";
 
@@ -68,7 +68,9 @@ export function CompsTab() {
   // The count in a title is of the peers in the table beneath it, not of every ticker asked for.
   const chosen = comps.peers.length + loading.length;
   const unpriced = comps.peers.length - comps.priced;
-  const group = SAVED_PEER_GROUPS.find((entry) => entry.tickers.includes(subject.ticker));
+  // Named only while the set is still the one the company started with.
+  const start = startingPeers(subject.ticker);
+  const group = start.group && start.tickers.length === inputs.peers.length && start.tickers.every((entry) => inputs.peers.includes(entry)) ? start.group : null;
 
   const headline = comps.result.implied.find((range) => range.kind === "evEbitda") ?? comps.result.implied[0];
   const median = headline ? comps.result.statistics[headline.kind]?.median : null;
@@ -92,7 +94,8 @@ export function CompsTab() {
     setProblem(null);
   };
 
-  const suggestions = DEMO_TICKERS.filter((entry) => entry !== subject.ticker && !inputs.peers.includes(entry));
+  // Every company the app has saved figures for: the 25 and the peers saved beside them.
+  const suggestions = [...DEMO_TICKERS, ...outsidePeers(DEMO_TICKERS)].filter((entry) => entry !== subject.ticker && !inputs.peers.includes(entry));
   const priceNote = hasMarketQuote || comps.peers.some((peer) => peer.price !== null) ? "" : " No market data source is connected, so each peer's share price is yours to enter.";
 
   return (
@@ -129,7 +132,7 @@ export function CompsTab() {
         title={
           chosen === 0
             ? "The peer set is empty"
-            : `${chosen} ${chosen === 1 ? "peer" : "peers"}${group ? `, starting from the saved ${group.name.toLowerCase()}` : ""}${unpriced > 0 ? `; ${unpriced} still ${unpriced === 1 ? "needs" : "need"} a share price` : ""}`
+            : `${chosen} ${chosen === 1 ? "peer" : "peers"}${group ? `: ${group.toLowerCase()}, the starting set` : ""}${unpriced > 0 ? `; ${unpriced} still ${unpriced === 1 ? "needs" : "need"} a share price` : ""}`
         }
         description="Peers are yours to choose. A blue price is one to type; press Enter on it, or type over it."
         actions={

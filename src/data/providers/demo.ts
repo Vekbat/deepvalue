@@ -4,6 +4,7 @@
 // app works for anyone who opens it.
 // =============================================================================
 
+import type { PeerFigures } from "../../workspace/peers";
 import { DEMO_TICKERS, type DemoTicker } from "../demo/companies";
 import type { CompanyFinancials } from "../model";
 import {
@@ -27,6 +28,28 @@ export class NotInDemoError extends CompanyNotFoundError {
     this.name = "NotInDemoError";
     this.message = `"${ticker}" is not one of the ${DEMO_TICKERS.length} companies with saved data, and this copy of the app is running on saved data only.`;
   }
+}
+
+/**
+ * The starting peers that are not among the saved companies: only the figures
+ * the comparables read, with the filing behind each, and a price when one was
+ * saved. Written by scripts/capture-peers.ts.
+ */
+export interface SavedPeers {
+  savedOn: string;
+  peers: Record<string, { figures: PeerFigures; quote: MarketQuote | null }>;
+}
+
+let savedPeers: Promise<SavedPeers> | null = null;
+
+export function loadSavedPeers(): Promise<SavedPeers> {
+  savedPeers ??= import("../demo/peers.json").then((module) => module.default as unknown as SavedPeers);
+  return savedPeers;
+}
+
+/** A saved outside peer, or null when the ticker is not one. */
+export async function savedPeer(ticker: string): Promise<SavedPeers["peers"][string] | null> {
+  return (await loadSavedPeers()).peers[ticker.trim().toUpperCase()] ?? null;
 }
 
 export const isDemoTicker = (ticker: string): ticker is DemoTicker =>
@@ -71,6 +94,7 @@ export class DemoProvider implements FinancialsProvider, MarketDataProvider {
 
   async getQuote(ticker: string): Promise<MarketQuote | null> {
     const symbol = ticker.trim().toUpperCase();
-    return isDemoTicker(symbol) ? (await loadSnapshot(symbol)).quote : null;
+    if (isDemoTicker(symbol)) return (await loadSnapshot(symbol)).quote;
+    return (await savedPeer(symbol))?.quote ?? null;
   }
 }

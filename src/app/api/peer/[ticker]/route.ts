@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { UnsupportedCompanyError } from "@/data/mapping/build";
 import { toHistoricalFinancials, unsupportedIndustry } from "@/data/model";
+import { savedPeer } from "@/data/providers/demo";
 import { CompanyNotFoundError, ProviderUnavailableError } from "@/data/providers/types";
 import { resolveDataSources } from "@/data/sources";
 import { peerFigures } from "@/workspace/peers";
@@ -22,6 +23,23 @@ export async function GET(_request: Request, context: { params: Promise<{ ticker
 
   const sources = resolveDataSources();
   try {
+    // On saved data, a starting peer from outside the 25 saved companies is served from its saved figures.
+    if (sources.demoFinancials) {
+      const saved = await savedPeer(ticker);
+      if (saved) {
+        let quote = saved.quote;
+        if (!sources.demoPrices) {
+          try {
+            quote = (await sources.market.getQuote(ticker)) ?? quote;
+          } catch {
+            // Keep the saved price.
+          }
+        }
+        const peer: PeerData = { ...saved.figures, price: quote?.price ?? null, priceSource: quote?.source ?? null, priceAsOf: quote?.asOf ?? null };
+        return NextResponse.json({ peer });
+      }
+    }
+
     const company = await sources.financials.getFinancials(ticker);
     const industry = unsupportedIndustry(company.identity.sic);
     if (industry) {
