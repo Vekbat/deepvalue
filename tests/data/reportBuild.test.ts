@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { checkStatementExtraction, type CheckedStatements } from "@/ai/statementExtraction";
 import { companyFromReport, NOTIONAL_SHARES, tickerFor } from "@/data/documents/build";
 import { readReport } from "@/data/documents/read";
+import { LOCAL_RISK_FREE, localRiskFree, riskFreeBond } from "@/data/reference";
 import { toHistoricalFinancials, type CompanyFinancials, type SourcedValue, type UploadedReport } from "@/data/model";
 import { defaultInputs, evaluate } from "@/workspace/model";
 import { estimateNote, figureSource } from "@/workspace/tables/statements";
@@ -165,5 +166,35 @@ describe("debt printed only as a total", () => {
     expect(value(balance.netDebt)).toBe(value(balance.totalDebt)! - value(balance.cashAndCashEquivalents)!);
     expect(built.warnings.map((w) => w.code)).not.toContain("long-term-debt-missing");
     expect(built.warnings.filter((w) => w.code === "line-missing").map((w) => w.line)).not.toContain("totalDebt");
+  });
+});
+
+describe("the risk-free rate for a company outside the US", () => {
+  it("starts from the local ten-year government yield and says where it came from", async () => {
+    const { assembleWorkspace } = await import("@/workspace/load");
+    const workspace = await assembleWorkspace(company, null, {
+      financials: "Uploaded report",
+      prices: "Entered by hand",
+      demoFinancials: true,
+      demoPrices: true,
+    });
+    expect(workspace.reference.riskFreeRate).toBe(LOCAL_RISK_FREE.GBP!.value);
+    const note = workspace.referenceNotes.find((entry) => entry.label === "Risk-free rate")!;
+    expect(note.source).toContain("Bank of England");
+    expect(workspace.defaults.dcf.riskFreeRate).toBe(LOCAL_RISK_FREE.GBP!.value);
+  });
+
+  it("names the local bond in the currency warning", () => {
+    const warning = company.warnings.find((entry) => entry.code === "currency-not-usd")!;
+    expect(warning.message).toContain("ten-year UK gilt yield");
+    expect(warning.message).not.toContain("uses US reference rates");
+  });
+
+  it("keeps the Treasury for dollars and for currencies with no entry", () => {
+    expect(localRiskFree("USD")).toBeNull();
+    expect(localRiskFree("INR")).toBeNull();
+    expect(localRiskFree("eur")?.bond).toContain("euro area");
+    expect(riskFreeBond(null)).toBe("ten-year US Treasury yield");
+    expect(riskFreeBond("JPY")).toBe("ten-year Japanese government bond yield");
   });
 });

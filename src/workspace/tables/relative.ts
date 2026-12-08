@@ -267,9 +267,9 @@ interface DealField {
 }
 
 const DEAL_FIELDS: DealField[] = [
-  { field: "enterpriseValue", label: "EV", kind: "millions", get basis() { return `What the acquirer paid for the whole business, debt assumed included, in ${moneyMillions()}.`; }, min: 0, max: 5e6 },
-  { field: "revenue", label: "Revenue", kind: "millions", get basis() { return `The target's revenue over the twelve months before the deal, in ${moneyMillions()}.`; }, min: 0, max: 5e6 },
-  { field: "ebitda", label: "EBITDA", kind: "millions", get basis() { return `The target's EBITDA over the twelve months before the deal, in ${moneyMillions()}.`; }, min: -5e6, max: 5e6 },
+  { field: "enterpriseValue", label: "EV", kind: "millions", basis: "What the acquirer paid for the whole business, debt assumed included, in $ millions.", min: 0, max: 5e6 },
+  { field: "revenue", label: "Revenue", kind: "millions", basis: "The target's revenue over the twelve months before the deal, in $ millions.", min: 0, max: 5e6 },
+  { field: "ebitda", label: "EBITDA", kind: "millions", basis: "The target's EBITDA over the twelve months before the deal, in $ millions.", min: -5e6, max: 5e6 },
   { field: "premium", label: "Premium", kind: "percent", basis: "The offer price over the target's share price before the deal.", min: -0.9, max: 5 },
 ];
 

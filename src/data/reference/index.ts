@@ -3,7 +3,10 @@
 // Market-wide inputs to the cost of capital. Each carries the date it describes
 // and where it came from, so the interface can show both.
 //
-//   Risk-free rate        US Treasury daily par yield curve, 10-year
+//   Risk-free rate        US Treasury daily par yield curve, 10-year; for a
+//                         company reporting in pounds, euros, yen, Canadian or
+//                         Australian dollars or francs, that country's 10-year
+//                         government yield (local.ts)
 //   Equity risk premium   Aswath Damodaran, implied premium for the US
 //   Industry betas        Aswath Damodaran, betas by sector (US)
 //
@@ -12,14 +15,10 @@
 // =============================================================================
 
 import betaTable from "./damodaran-betas.json";
+import type { ReferenceValue } from "./types";
 
-export interface ReferenceValue {
-  value: number;
-  /** The date or period the value describes. */
-  asOf: string;
-  source: string;
-  url: string;
-}
+export type { ReferenceValue } from "./types";
+export { LOCAL_RISK_FREE, localRiskFree, riskFreeBond } from "./local";
 
 export interface IndustryBeta {
   industry: string;

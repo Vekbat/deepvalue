@@ -16,6 +16,7 @@ import {
   RISK_FREE_RATE_SNAPSHOT,
   industryBetaForSic,
   riskFreeRate,
+  localRiskFree,
 } from "@/data/reference";
 import { resolveDataSources } from "@/data/sources";
 import { defaultInputs } from "./model";
@@ -78,7 +79,9 @@ export async function loadWorkspace(rawTicker: string): Promise<LoadResult> {
  */
 export async function assembleWorkspace(company: CompanyFinancials, quote: MarketQuote | null, sources: DataSourceInfo): Promise<WorkspaceData> {
   // On saved data nothing is fetched, the risk-free rate included.
-  const riskFree = sources.demoFinancials ? { ...RISK_FREE_RATE_SNAPSHOT, live: false } : await riskFreeRate();
+  // A company reporting in another currency starts from its own government's ten-year yield, where there is one.
+  const local = localRiskFree(company.currency);
+  const riskFree = local ?? (sources.demoFinancials ? { ...RISK_FREE_RATE_SNAPSHOT, live: false } : await riskFreeRate());
   const industry = industryBetaForSic(company.identity.sic);
   const reference = {
     riskFreeRate: riskFree.value,

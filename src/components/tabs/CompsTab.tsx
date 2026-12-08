@@ -8,7 +8,7 @@ import { Sheet, type SheetRow } from "@/components/ui/Sheet";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { DEMO_TICKERS } from "@/data/demo/companies";
 import { MINIMUM_PEERS } from "@/engines/comps/engine";
-import { money, moneyMillions, multiple, perShare } from "@/workspace/format";
+import { dollarsBeside, multiple, perShare } from "@/workspace/format";
 import { outsidePeers, startingPeers } from "@/workspace/peers";
 import { addPeer, removePeer } from "@/workspace/store";
 import { compsImpliedTable, peerFiguresTable, peerTable } from "@/workspace/tables/relative";
@@ -74,7 +74,7 @@ export function CompsTab() {
   // Named only while the set is still the one the company started with.
   const start = startingPeers(subject.ticker, company.identity.sic);
   // Peers are US filers, so their figures are in dollars; this company's own row is in its own currency.
-  const peerUnit = money() === "$" ? "$ in millions" : `$ in millions; ${name}'s own row in ${moneyMillions()}`;
+  const peerUnit = dollarsBeside(name);
   const group = start.group && start.tickers.length === inputs.peers.length && start.tickers.every((entry) => inputs.peers.includes(entry)) ? start.group : null;
 
   const headline = comps.result.implied.find((range) => range.kind === "evEbitda") ?? comps.result.implied[0];
@@ -168,7 +168,7 @@ export function CompsTab() {
             <TextButton submit>Add</TextButton>
           </form>
         }
-        source={`Source: ${filings}; share prices from ${comps.peers.some((peer) => peer.price !== null) ? "the market data source named on each" : "your entries"}. Amounts in ${peerUnit.replace(" in millions", " millions")}. Enterprise value is equity market value plus net debt, noncontrolling interests and preferred stock.`}
+        source={`Source: ${filings}; share prices from ${comps.peers.some((peer) => peer.price !== null) ? "the market data source named on each" : "your entries"}. Amounts: ${peerUnit}. Enterprise value is equity market value plus net debt, noncontrolling interests and preferred stock.`}
       >
         {(problem || loading.length > 0 || failed.length > 0) && (
           <div className="mb-3 space-y-2">

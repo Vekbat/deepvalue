@@ -103,3 +103,26 @@ describe("checking a memo against its facts", () => {
     expect(check.unsupported).toEqual(["$49,585"]);
   });
 });
+
+describe("a memo on a company that reports in another currency", () => {
+  const pounds: MemoRequest = {
+    company: "John Lewis plc",
+    ticker: "JL",
+    asOf: "2026-12-08",
+    facts: [
+      { label: "DCF value per share, base case", value: "£7,772.49" },
+      { label: "WACC", value: "8.42%" },
+      { label: "Revenue, last twelve months", value: "£11,113 million" },
+    ],
+  };
+
+  it("finds pound figures among the facts and strikes out ones that are not there", () => {
+    const check = checkMemo(memo({ headline: "The DCF values John Lewis plc at £7,772.49 a share.", summary: "At a WACC of 8.42% the range is €12.50 wide.", sections: [], caveats: [] }), pounds);
+    expect(check.unsupported).toEqual(["€12.50"]);
+  });
+
+  it("accepts a ticker made from digits and dots, as on exchanges outside the US", () => {
+    expect(MemoRequestSchema.safeParse({ ...pounds, ticker: "7203.T" }).success).toBe(true);
+    expect(MemoRequestSchema.safeParse({ ...pounds, ticker: "ULVR.L" }).success).toBe(true);
+  });
+});

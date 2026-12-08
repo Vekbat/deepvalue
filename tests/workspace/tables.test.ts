@@ -12,6 +12,7 @@ import {
   type WorkspaceInputs,
   type WorkspaceResults,
 } from "@/workspace/model";
+import { setDisplayCurrency } from "@/workspace/format";
 import { setOverride, setShared } from "@/workspace/store";
 import { assumptionTable } from "@/workspace/tables/assumptions";
 import {
@@ -269,6 +270,22 @@ describe("DCF tables", () => {
     expectWellFormed(sensitivityRows(output.sensitivityWACCvsTerminalGrowth, "percent", "Value per share."), `${ticker} growth grid`);
     expectWellFormed(sensitivityRows(output.sensitivityWACCvsExitMultiple, "multiple", "Value per share."), `${ticker} multiple grid`);
     expectWellFormed(reverseRows(output), `${ticker} reverse`);
+  });
+
+  it("names the bond the risk-free rate starts from, in the company's currency", () => {
+    const { inputs, results } = loaded.get("KO")!;
+    const basis = () => {
+      const row = waccRows(inputs, inputs, results.dcf.base, "Test", noEdit).rows.find((entry) => entry.key === "riskFreeRate");
+      const source = row?.cells?.[0]?.source;
+      return source && "basis" in source ? source.basis : "";
+    };
+    try {
+      expect(basis()).toContain("US Treasury");
+      setDisplayCurrency("GBP");
+      expect(basis()).toContain("UK gilt");
+    } finally {
+      setDisplayCurrency("USD");
+    }
   });
 });
 

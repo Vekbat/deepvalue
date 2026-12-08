@@ -7,7 +7,8 @@
 import type { SheetCell, SheetColumn, SheetRow } from "@/components/ui/Sheet";
 import type { LBOOutput, TransactionStructure } from "@/engines/lbo";
 import { VALUATION_CASES } from "@/engines/shared/defaults";
-import { multiple, percent, type FigureKind, moneyMillions } from "@/workspace/format";
+import { riskFreeBond } from "@/data/reference/local";
+import { displayCurrency, multiple, percent, type FigureKind, moneyMillions } from "@/workspace/format";
 import {
   entryEnterpriseValue,
   SPONSOR_RETURN_BAND,
@@ -327,7 +328,7 @@ export function lboProjectionRows(
                 min: 0,
                 max: 0.25,
                 onEdit: (next) => edit((current) => setBaseRate(current, i, next)),
-                source: { kind: "input", basis: "Starting value: half a point below the ten-year Treasury yield, held flat." },
+                source: { kind: "input", basis: `Starting value: half a point below the ${riskFreeBond(displayCurrency())}, held flat.` },
               }
             : model(value, "percent", "The base rate forecast is the same in every case. Switch to Base to edit.", 2);
         }),

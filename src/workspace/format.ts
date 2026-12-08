@@ -34,6 +34,7 @@ const SIGNS: Record<string, string> = {
 };
 
 let currencySign = "$";
+let currencyCode = "USD";
 
 /** The sign for an ISO 4217 code: "£" for GBP, the code itself ("CHF") where there is no common sign. */
 export function signFor(code: string | null | undefined): string {
@@ -44,7 +45,11 @@ export function signFor(code: string | null | undefined): string {
 /** Sets the currency amounts are shown in. Called as a company's workspace renders. */
 export function setDisplayCurrency(code: string | null | undefined): void {
   currencySign = signFor(code);
+  currencyCode = (code ?? "USD").trim().toUpperCase() || "USD";
 }
+
+/** The ISO code amounts are shown in: "USD", "GBP". */
+export const displayCurrency = (): string => currencyCode;
 
 /** The sign amounts are shown with: "$", "£", "€", or a code such as "CHF". */
 export const money = (): string => currencySign;
@@ -54,6 +59,15 @@ export const moneyMillions = (): string => `${currencySign} millions`;
 
 /** The unit line above a table of amounts: "$ in millions". */
 export const moneyUnit = (): string => `${currencySign} in millions`;
+
+/**
+ * The unit line for a table of peers or deals, which are in US dollars (peers are
+ * SEC filers; deals are entered, read from SEC filings, or samples, all in dollars),
+ * when the company's own figures beside them are in its own currency.
+ */
+export function dollarsBeside(company: string): string {
+  return currencySign === "$" ? "$ in millions" : `$ in millions; ${company}'s own figures in ${moneyMillions()}`;
+}
 
 /** An amount with its sign in front: "$12.30", "£12.30", "CHF 12.30". */
 export function withSign(text: string): string {

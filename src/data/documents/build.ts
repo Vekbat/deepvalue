@@ -11,6 +11,7 @@
 
 import type { CheckedStatements } from "@/ai/statementExtraction";
 import { isOutflow, SCALE_FACTOR } from "@/ai/statementExtraction";
+import { localRiskFree } from "@/data/reference";
 import {
   BALANCE_KEYS,
   CASH_FLOW_KEYS,
@@ -228,7 +229,11 @@ export function companyFromReport(options: ReportCompanyOptions): CompanyFinanci
     warnings.push({
       code: "currency-not-usd",
       severity: "warning",
-      message: `The statements are in ${currency}. Every amount is shown in ${currency}, except the comparable companies' own figures and share prices, which are in US dollars (their multiples are unaffected). The cost of capital uses US reference rates (the Treasury yield and a US equity risk premium), which you may want to change for a company outside the US.`,
+      message: `The statements are in ${currency}. Every amount is shown in ${currency}, except the comparable companies' own figures and share prices, which are in US dollars (their multiples are unaffected). ${
+        localRiskFree(currency)
+          ? `The risk-free rate starts from the ${localRiskFree(currency)!.bond}; the equity risk premium and industry beta are US figures from Damodaran, which you may want to change.`
+          : "The cost of capital uses US reference rates (the Treasury yield and a US equity risk premium), which you may want to change for a company outside the US."
+      }`,
     });
   }
 

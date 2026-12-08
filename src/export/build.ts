@@ -28,7 +28,7 @@ import {
 import { toHistoricalFinancials } from "@/data/model";
 import { valueForYear, type OperatingField, type OperatingOverrides } from "@/engines/shared/projections";
 import { annotate, caveatsFor, type ExhibitNote } from "@/workspace/caveats";
-import { money, moneyMillions, moneyUnit, setDisplayCurrency, type FigureKind } from "@/workspace/format";
+import { dollarsBeside, money, moneyMillions, moneyUnit, setDisplayCurrency, type FigureKind } from "@/workspace/format";
 import { entryFigures, SPONSOR_RETURN_BAND, type WorkspaceInputs, type WorkspaceResults } from "@/workspace/model";
 import type { PrecedentsResult } from "@/engines/precedents/engine";
 import type { PeerFigures } from "@/workspace/peers";
@@ -656,7 +656,7 @@ function buildComps(input: WorkbookInput): SheetModel {
   const { comps, subject, inputs, quote } = input;
   const sheet = createSheet(SHEET.comps, [46, 13, 13, 15, 13, 13, 13, 13]);
   sheet.frozen = { rows: 0, columns: 1 };
-  title(sheet, `Trading comparables: ${subject.name}`, "$ in millions. Values as the app computed them; blue share prices were entered by hand.");
+  title(sheet, `Trading comparables: ${subject.name}`, `${dollarsBeside(subject.name)}. Values as the app computed them; blue share prices were entered by hand.`);
 
   let row = 4;
   const implied = compsImpliedTable(comps.result);
@@ -671,8 +671,8 @@ function buildComps(input: WorkbookInput): SheetModel {
     row += 1;
   }
   row += 1;
-  row = writeTable(sheet, row, "Peers, their value and their multiples", "$ in millions", peerTable(comps, inputs, subject, quote?.price ?? null, noEdit));
-  if (comps.peers.length > 0) writeTable(sheet, row, "What the multiples are built from: last twelve months", "$ in millions", peerFiguresTable(comps, subject));
+  row = writeTable(sheet, row, "Peers, their value and their multiples", dollarsBeside(subject.name), peerTable(comps, inputs, subject, quote?.price ?? null, noEdit));
+  if (comps.peers.length > 0) writeTable(sheet, row, "What the multiples are built from: last twelve months", dollarsBeside(subject.name), peerFiguresTable(comps, subject));
   return sheet;
 }
 
@@ -686,7 +686,7 @@ function buildPrecedents(input: WorkbookInput): SheetModel {
     `Precedent transactions: ${subject.name}`,
     sample
       ? "SAMPLE DEALS: invented illustrations, not real transactions. They show how the method works and say nothing about this company."
-      : `${moneyUnit()}. Values as the app computed them from the deals entered.`,
+      : `${dollarsBeside(subject.name)}. Values as the app computed them from the deals entered.`,
   );
 
   let row = 4;
@@ -705,7 +705,7 @@ function buildPrecedents(input: WorkbookInput): SheetModel {
   if (inputs.deals.length > 0) {
     const table = dealTable(precedents, noEdit);
     const byId = new Map(inputs.deals.map((deal) => [deal.id, deal]));
-    writeTable(sheet, row, "Deals", `${moneyUnit()}`, {
+    writeTable(sheet, row, "Deals", "$ in millions", {
       columns: table.columns,
       rows: table.rows.map((entry) => {
         const deal = byId.get(entry.key);

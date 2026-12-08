@@ -73,7 +73,7 @@ export const MAX_FACTS = 120;
 /** Checks a memo request arriving over the network before it is sent on. */
 export const MemoRequestSchema = z.object({
   company: z.string().min(1).max(120),
-  ticker: z.string().regex(/^[A-Z][A-Z0-9.-]{0,9}$/),
+  ticker: z.string().regex(/^[A-Z0-9][A-Z0-9.-]{0,9}$/),
   asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   facts: z
     .array(z.object({ label: z.string().min(1).max(200), value: z.string().min(1).max(600) }))

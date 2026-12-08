@@ -6,7 +6,8 @@
 import type { SheetCell, SheetColumn, SheetRow } from "@/components/ui/Sheet";
 import type { DCFAssumptions, DCFOutput, SensitivityMatrix } from "@/engines/dcf";
 import { VALUATION_CASES, type ValuationCase } from "@/engines/shared/defaults";
-import { multiple, percent, type FigureKind, moneyMillions, moneyUnit } from "@/workspace/format";
+import { riskFreeBond } from "@/data/reference/local";
+import { displayCurrency, multiple, percent, type FigureKind, moneyMillions, moneyUnit } from "@/workspace/format";
 import type { DcfSettings, WorkspaceInputs, WorkspaceResults } from "@/workspace/model";
 import { setDcfSetting } from "@/workspace/store";
 import { tape, term, type Term } from "@/workspace/terms";
@@ -186,7 +187,7 @@ export function waccRows(inputs: WorkspaceInputs, defaults: WorkspaceInputs, out
     columns: valueColumn,
     rows: [
       { key: "section-equity", label: "Cost of equity" },
-      setting({ field: "riskFreeRate", label: "Risk-free rate", kind: "percent", decimals: 2, min: 0, max: 0.2, basis: "Starting value: the ten-year US Treasury yield." }),
+      setting({ field: "riskFreeRate", label: "Risk-free rate", kind: "percent", decimals: 2, min: 0, max: 0.2, basis: `Starting value: the ${riskFreeBond(displayCurrency())}.` }),
       setting({ field: "beta", label: "Beta", kind: "number", decimals: 2, min: 0, max: 4, basis: `Starting value: the average beta for the ${industry} industry, from Damodaran.` }),
       setting({ field: "equityRiskPremium", label: "Equity risk premium", kind: "percent", decimals: 2, min: 0, max: 0.2, basis: "Starting value: Damodaran's implied equity risk premium for the US." }),
       setting({ field: "sizePremium", label: "Size premium", kind: "percent", decimals: 2, min: 0, max: 0.2, basis: "Starting value: none. Add one for a small company." }),
