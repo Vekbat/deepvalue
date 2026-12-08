@@ -6,7 +6,7 @@ const siteHost = process.env.SITE_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteHost),
-  title: "Valuation Toolkit",
+  title: "DeepValue",
   description:
     "DCF, trading comparables, precedent transactions and LBO on one set of financials, with every number traced to its source. Educational tool, not investment advice.",
 };

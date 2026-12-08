@@ -3,6 +3,7 @@ import { Landing } from "@/components/landing/Landing";
 import { CompanySearch } from "@/components/shell/Rail";
 import { demoIndex } from "@/data/providers/demo";
 import { loadWorkspace } from "@/workspace/load";
+import { Wordmark } from "@/components/shell/Wordmark";
 import Link from "next/link";
 
 interface PageProps {
@@ -25,7 +26,9 @@ export default async function Home({ searchParams }: PageProps) {
   return (
     <div className="grid min-h-dvh grid-cols-[14.5rem_minmax(0,1fr)] max-[47.5rem]:grid-cols-1">
       <div className="on-shell bg-shell px-3 py-4 text-shell-ink">
-        <p className="mb-4 px-1 text-lead font-semibold tracking-tight">Valuation Toolkit</p>
+        <p className="mb-4 px-1">
+          <Wordmark />
+        </p>
         <CompanySearch autoFocus />
       </div>
       <main className="px-8 py-12 max-[47.5rem]:px-4">

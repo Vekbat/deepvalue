@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef } from "react";
 import { CompanySearch, LegalLinks, ThemeToggle } from "@/components/shell/Rail";
+import { Wordmark } from "@/components/shell/Wordmark";
 import { Leader, SourcesColumn } from "@/components/shell/SourcesPanel";
 import { useFootballField } from "@/components/tabs/useFootballField";
 import { Exhibit } from "@/components/ui/Exhibit";
@@ -256,7 +257,7 @@ const LEDGER: LedgerRow[] = [
   },
   {
     claim: "The models do not drift",
-    evidence: "Golden files for the DCF and LBO engines are compared for exact equality, beside invariants such as sources equal uses and IRR setting the sponsor's cash flows to zero: 1,184 automated tests in all.",
+    evidence: "Golden files for the DCF and LBO engines are compared for exact equality, beside invariants such as sources equal uses and IRR setting the sponsor's cash flows to zero: 1,186 automated tests in all.",
   },
   {
     claim: "The Excel workbook agrees with the app",
@@ -283,10 +284,10 @@ function LandingPage({ companies }: { companies: { ticker: string; name: string 
   return (
     <div className="relative grid min-h-dvh grid-cols-[14.5rem_minmax(0,1fr)_18.75rem] max-[73.75rem]:grid-cols-[14.5rem_minmax(0,1fr)] max-[47.5rem]:grid-cols-1">
       <div className="sticky top-0 z-30 h-dvh max-[47.5rem]:static max-[47.5rem]:h-auto">
-        <nav aria-label="Valuation Toolkit" className="on-shell flex h-full flex-col bg-shell text-shell-ink max-[47.5rem]:h-auto">
+        <nav aria-label="DeepValue" className="on-shell flex h-full flex-col bg-shell text-shell-ink max-[47.5rem]:h-auto">
           <div className="flex h-16 shrink-0 items-center px-4 max-[47.5rem]:h-12">
-            <Link href="/" className="text-lead font-semibold tracking-tight">
-              Valuation Toolkit
+            <Link href="/" aria-label="DeepValue, the first page">
+              <Wordmark />
             </Link>
           </div>
           <div className="px-3 pb-4 max-[47.5rem]:pb-2">

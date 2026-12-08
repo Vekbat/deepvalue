@@ -8,7 +8,7 @@
 import type { WorkspaceInputs } from "./model";
 
 const VERSION = 1;
-const PREFIX = "valuation-toolkit:session:";
+const PREFIX = "deepvalue:session:";
 
 /** The work views own that is worth keeping; working flags and errors are not. */
 export const KEPT_KEYS = ["memo/written", "reader/text", "reader/answer", "reader/added"] as const;

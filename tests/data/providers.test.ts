@@ -63,7 +63,7 @@ describe("EDGAR client", () => {
 
   it("names the contact address on every request", async () => {
     await client([() => json({ ok: true })]).getJson("https://data.sec.gov/a.json", 0);
-    expect(calls[0]!.headers["User-Agent"]).toBe("valuation-toolkit someone@example.com");
+    expect(calls[0]!.headers["User-Agent"]).toBe("deepvalue someone@example.com");
   });
 
   it("spaces requests so it stays under ten a second", async () => {

@@ -70,7 +70,7 @@ Supporting facts, each true and each secondary to the above:
 
 **Undecided**
 
-- The product's name. "Valuation Toolkit" is a working name only; nothing should be designed around it.
+- The product's name is DeepValue, chosen by the user on 2026-12-08 (it was "Valuation Toolkit" until then). The mark is a plumb line dropped through a statement's lines to a weight: the value sounded beneath the price. It is drawn in `src/components/shell/Wordmark.tsx`.
 - Whether saved demo prices may be committed to a public repository, given the price provider's terms.
 
 ## Brand Commitments

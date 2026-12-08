@@ -47,8 +47,8 @@ export class EdgarClient {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       throw new Error("SEC_CONTACT_EMAIL must be an email address; the SEC requires one on every request.");
     }
-    this.userAgent = `valuation-toolkit ${email}`;
-    this.cacheDir = options.cacheDir ?? join(tmpdir(), "valuation-toolkit-edgar-cache");
+    this.userAgent = `deepvalue ${email}`;
+    this.cacheDir = options.cacheDir ?? join(tmpdir(), "deepvalue-edgar-cache");
     this.minIntervalMs = options.minIntervalMs ?? 125;
     this.maxAttempts = options.maxAttempts ?? 4;
     this.fetchImpl = options.fetchImpl ?? fetch;

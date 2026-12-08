@@ -3,7 +3,7 @@ import Link from "next/link";
 import { DraftNotice, LegalSection, PlainPage } from "@/components/shell/PlainPage";
 import { REPOSITORY_URL } from "@/site";
 
-export const metadata: Metadata = { title: "Privacy · Valuation Toolkit" };
+export const metadata: Metadata = { title: "Privacy · DeepValue" };
 
 const link = "text-claret underline underline-offset-2 hover:no-underline";
 

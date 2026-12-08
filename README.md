@@ -1,4 +1,6 @@
-# Valuation Toolkit
+<img src="src/app/icon.png" alt="" width="72" align="right">
+
+# DeepValue
 
 One web app that values a US-listed company by each of the core methods, on the same financial statements: discounted cash flow, trading comparables, precedent transactions and a leveraged buyout, drawn together on a football field chart. Every number on screen can be traced: to the SEC filing and tag it was read from, to the formula that derived it, or to the assumption behind it.
 

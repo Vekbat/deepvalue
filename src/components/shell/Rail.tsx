@@ -3,6 +3,7 @@
 import { Moon, Search, Sun } from "lucide-react";
 import Link from "next/link";
 import { ExportButton } from "./ExportButton";
+import { Wordmark } from "@/components/shell/Wordmark";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
@@ -252,8 +253,8 @@ export function Rail({ views, current, onSelect, dataLines }: RailProps) {
     <nav aria-label="Workspace" className="on-shell flex h-full flex-col bg-shell text-shell-ink max-[47.5rem]:h-auto">
       {/* On a phone the name gives way to the search field; the start page carries it. */}
       <div className="flex h-16 shrink-0 items-center px-4 max-[47.5rem]:hidden">
-        <Link href="/" className="text-lead font-semibold tracking-tight">
-          Valuation Toolkit
+        <Link href="/" aria-label="DeepValue, the first page">
+          <Wordmark />
         </Link>
       </div>
 

@@ -28,7 +28,7 @@ export function ExportButton() {
       const [{ buildWorkbook, workbookFileName }, { writeWorkbook }] = await Promise.all([import("@/export/build"), import("@/export/excel")]);
       const { inputs, defaults } = store.getState();
       const input = {
-        appName: "Valuation Toolkit",
+        appName: "DeepValue",
         company,
         quote,
         inputs,

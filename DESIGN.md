@@ -1,5 +1,5 @@
 ---
-name: Valuation Toolkit
+name: DeepValue
 description: A live banker's pitch book. Claret shell, cool-paper exhibits, and every figure marked by where it came from.
 colors:
   shell: "oklch(0.285 0.082 14)"
@@ -267,7 +267,7 @@ components:
     textColor: "{colors.error}"
 ---
 
-# Design System: Valuation Toolkit
+# Design System: DeepValue
 
 ## Overview
 

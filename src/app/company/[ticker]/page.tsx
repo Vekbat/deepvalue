@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Wordmark } from "@/components/shell/Wordmark";
 import { CompanySearch } from "@/components/shell/Rail";
 import { Workspace } from "@/components/workspace/Workspace";
 import { DEMO_TICKERS } from "@/data/demo/companies";
@@ -12,7 +13,7 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { ticker } = await params;
-  return { title: `${decodeURIComponent(ticker).toUpperCase()} · Valuation Toolkit` };
+  return { title: `${decodeURIComponent(ticker).toUpperCase()} · DeepValue` };
 }
 
 const FAILURE_HEADING: Record<LoadFailure["kind"], string> = {
@@ -37,8 +38,8 @@ function CompanyUnavailable({ failure }: { failure: LoadFailure }) {
   return (
     <div className="grid min-h-dvh grid-cols-[14.5rem_minmax(0,1fr)] max-[47.5rem]:grid-cols-1">
       <div className="on-shell bg-shell px-3 py-4 text-shell-ink max-[47.5rem]:py-3">
-        <Link href="/" className="mb-4 block px-1 text-lead font-semibold tracking-tight">
-          Valuation Toolkit
+        <Link href="/" aria-label="DeepValue, the first page" className="mb-4 block px-1">
+          <Wordmark />
         </Link>
         <CompanySearch autoFocus />
       </div>

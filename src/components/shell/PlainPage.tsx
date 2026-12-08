@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CompanySearch, LegalLinks, ThemeToggle } from "@/components/shell/Rail";
+import { Wordmark } from "@/components/shell/Wordmark";
 
 /**
  * A page outside the workspace (not found, privacy, terms): the rail as it is everywhere else,
@@ -9,10 +10,10 @@ import { CompanySearch, LegalLinks, ThemeToggle } from "@/components/shell/Rail"
 export function PlainPage({ children, searchFirst = false }: { children: ReactNode; searchFirst?: boolean }) {
   return (
     <div className="grid min-h-dvh grid-cols-[14.5rem_minmax(0,1fr)] max-[47.5rem]:grid-cols-1">
-      <nav aria-label="Valuation Toolkit" className="on-shell flex flex-col bg-shell text-shell-ink">
+      <nav aria-label="DeepValue" className="on-shell flex flex-col bg-shell text-shell-ink">
         <div className="flex h-16 shrink-0 items-center px-4 max-[47.5rem]:h-12">
-          <Link href="/" className="text-lead font-semibold tracking-tight">
-            Valuation Toolkit
+          <Link href="/" aria-label="DeepValue, the first page">
+            <Wordmark />
           </Link>
         </div>
         <div className="px-3 pb-4 max-[47.5rem]:pb-3">

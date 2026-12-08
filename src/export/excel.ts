@@ -81,7 +81,7 @@ function cellValue(model: CellModel): ExcelJS.CellValue {
 }
 
 /** Writes the workbook as an .xlsx file and returns its bytes. */
-export async function writeWorkbook(model: WorkbookModel, appName = "Valuation Toolkit"): Promise<ArrayBuffer> {
+export async function writeWorkbook(model: WorkbookModel, appName = "DeepValue"): Promise<ArrayBuffer> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = appName;
   workbook.title = model.title;

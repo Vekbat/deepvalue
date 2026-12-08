@@ -50,7 +50,7 @@ export async function sourceText(id: string, url: string, refresh = false): Prom
   const contact = process.env.SEC_CONTACT_EMAIL;
   if (!contact) throw new Error("Set SEC_CONTACT_EMAIL in .env.local: the SEC asks automated clients to identify themselves.");
   if (!url.startsWith("https://www.sec.gov/Archives/")) throw new Error(`Not an SEC archive address: ${url}`);
-  const response = await fetch(url, { headers: { "User-Agent": `ValuationToolkit ${contact}` } });
+  const response = await fetch(url, { headers: { "User-Agent": `DeepValue ${contact}` } });
   if (!response.ok) throw new Error(`${url} returned ${response.status}`);
   const text = htmlToText(await response.text());
   await mkdir(CACHE, { recursive: true });

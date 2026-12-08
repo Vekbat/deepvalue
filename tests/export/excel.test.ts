@@ -16,7 +16,7 @@ describe("the .xlsx file", () => {
     const defaults = defaultInputs(financials, null, reference);
     const results = evaluate(financials, null, defaults.inputs);
     const model = buildWorkbook({
-      appName: "Valuation Toolkit",
+      appName: "DeepValue",
       company,
       quote: null,
       inputs: defaults.inputs,
@@ -37,7 +37,7 @@ describe("the .xlsx file", () => {
     await read.xlsx.load(bytes);
 
     expect(read.worksheets.map((sheet) => sheet.name)).toEqual(["Cover", "Assumptions", "DCF", "LBO", "Comps", "Precedents", "Financials", "Notes"]);
-    expect(read.creator).toBe("Valuation Toolkit");
+    expect(read.creator).toBe("DeepValue");
 
     const dcf = read.getWorksheet(SHEET.dcf)!;
     const perShare = dcf.getCell(`C${DCF_ROW.perShare}`);

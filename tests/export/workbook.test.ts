@@ -35,7 +35,7 @@ function inputFor(ticker: string, change: (inputs: WorkspaceInputs) => Workspace
     subject,
     comps: compsFor(subject, inputs, peerData),
     precedents: precedentsFor(subject, inputs.deals, quote?.price ?? null),
-    appName: "Valuation Toolkit",
+    appName: "DeepValue",
     company,
     quote,
     inputs,

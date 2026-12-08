@@ -1,9 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
+import { SHARE_BARS as BARS, SHARE_COMPUTED } from "@/components/landing/shareFigures";
 
 // The image a link to the app shows when shared: the app's own page, in its own colours and type, drawn at build time.
-export const alt = "Valuation Toolkit: a US-listed company valued by every core method, with every number traced to its source";
+export const alt = "DeepValue: a US-listed company valued by every core method, with every number traced to its source";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -24,16 +25,9 @@ const FORMS: { sample: string; meaning: string; color: string; italic?: boolean;
   { sample: "78,701", meaning: "Read from an SEC filing", color: SOURCED },
   { sample: "20.2%", meaning: "Derived from filed figures", color: INK, italic: true },
   { sample: "2.50%", meaning: "An assumption you can change", color: INPUT, dotted: true },
-  { sample: "$622.08", meaning: "Computed by a model", color: INK },
+  { sample: "$" + SHARE_COMPUTED.toFixed(2), meaning: "Computed by a model", color: INK },
 ];
 
-// HCA Healthcare's ranges on the saved data, Dec 7, 2026, rounded to the dollar: the same bars the app draws.
-const BARS: { label: string; low: number; high: number; context?: boolean }[] = [
-  { label: "52-week range", low: 354, high: 557, context: true },
-  { label: "Comparables, EV / EBITDA", low: 188, high: 424 },
-  { label: "Discounted cash flow", low: 440, high: 831 },
-  { label: "Leveraged buyout", low: 417, high: 467 },
-];
 const AXIS = { min: 100, max: 900 };
 const at = (value: number): string => `${((value - AXIS.min) / (AXIS.max - AXIS.min)) * 100}%`;
 
@@ -48,7 +42,16 @@ export default async function Image() {
     (
       <div style={{ display: "flex", width: "100%", height: "100%", background: PAPER, fontFamily: "Archivo", color: INK }}>
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: 300, padding: "48px 36px", background: SHELL, color: SHELL_INK }}>
-          <div style={{ display: "flex", fontSize: 30, fontWeight: 600 }}>Valuation Toolkit</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 30, fontWeight: 600 }}>
+            <svg width="34" height="34" viewBox="0 0 24 24">
+              <rect x="3.6" y="5.6" width="16.8" height="1.6" fill={SHELL_INK} />
+              <rect x="3.6" y="9.3" width="16.8" height="1.6" fill={SHELL_INK} opacity="0.7" />
+              <rect x="3.6" y="13" width="16.8" height="1.6" fill={SHELL_INK} opacity="0.42" />
+              <rect x="11.2" y="3" width="1.6" height="12.6" fill={SHELL_INK} />
+              <path d="M12 21.8 8.9 17.3 12 14.6 15.1 17.3Z" fill="#e88f9e" />
+            </svg>
+            DeepValue
+          </div>
           <div style={{ display: "flex", flexDirection: "column", fontSize: 19, color: SHELL_INK_2, lineHeight: 1.4 }}>
             <div style={{ display: "flex" }}>Statements · Comps</div>
             <div style={{ display: "flex" }}>Precedents · DCF · LBO</div>

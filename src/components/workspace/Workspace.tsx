@@ -85,7 +85,7 @@ function Frame({ initialView }: { initialView: string }) {
   // screen-reader user lands on what changed rather than staying on the rail.
   const viewLabel = VIEWS.find((entry) => entry.id === view)?.label ?? "";
   useEffect(() => {
-    document.title = `${company.identity.ticker} · ${viewLabel} · Valuation Toolkit`;
+    document.title = `${company.identity.ticker} · ${viewLabel} · DeepValue`;
     if (!moveFocus.current) return;
     moveFocus.current = false;
     const frame = requestAnimationFrame(() => {
