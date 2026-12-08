@@ -127,7 +127,8 @@ function Prose({ id, text, reading }: { id: string; text: string; reading: Readi
   let carried = 0;
   segments.forEach((segment, i) => {
     if (segment.kind === "text") {
-      out.push(segment.text.slice(carried));
+      // A spaced ratio name ("P / E", "EV / EBITDA") is one term and never breaks across lines.
+      out.push(segment.text.slice(carried).replace(/\b([A-Z]{1,3}) \/ ([A-Z]{1,6})\b/g, "$1\u00a0/\u00a0$2"));
       carried = 0;
       return;
     }

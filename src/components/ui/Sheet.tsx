@@ -186,7 +186,8 @@ export function Sheet({ id, caption, unit, columns, rows, previousRows, compact,
               return (
                 <tr key={row.key} className="section">
                   <th scope="colgroup" colSpan={columns.length + 1}>
-                    {row.label}
+                    {/* The band's name stays with the pinned labels when the table scrolls sideways. */}
+                    <span className="sticky left-3 inline-block">{row.label}</span>
                   </th>
                 </tr>
               );
