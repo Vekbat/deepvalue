@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef } from "react";
-import { CompanySearch, ThemeToggle } from "@/components/shell/Rail";
+import { CompanySearch, LegalLinks, ThemeToggle } from "@/components/shell/Rail";
 import { Leader, SourcesColumn } from "@/components/shell/SourcesPanel";
 import { useFootballField } from "@/components/tabs/useFootballField";
 import { Exhibit } from "@/components/ui/Exhibit";
@@ -400,13 +400,17 @@ function LandingPage({ companies }: { companies: { ticker: string; name: string 
           </div>
 
           <footer className="mt-4 border-t border-rule pt-3 text-note text-ink-3">
-            An educational tool, not investment advice. Figures are from public filings and may contain errors; check them against the
-            filings before relying on them.
+            <p>
+              An educational tool, not investment advice. Figures are from public filings and may contain errors; check them against the
+              filings before relying on them.
+            </p>
+            <LegalLinks className="mt-2 text-ink-3" />
           </footer>
         </main>
         <footer className="on-shell hidden bg-shell px-3 py-4 text-shell-ink max-[47.5rem]:block">
           <ThemeToggle />
           <p className="mt-2 px-2 text-note leading-snug text-shell-ink-2">Educational tool. Not investment advice.</p>
+          <LegalLinks className="mt-2 px-2 text-shell-ink-2" />
         </footer>
       </div>
 

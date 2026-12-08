@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import "./globals.css";
 
+// Vercel sets the production host; share images need an absolute address to resolve against.
+const siteHost = process.env.SITE_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://127.0.0.1:3100");
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteHost),
   title: "Valuation Toolkit",
   description:
     "DCF, trading comparables, precedent transactions and LBO on one set of financials, with every number traced to its source. Educational tool, not investment advice.",

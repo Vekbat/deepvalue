@@ -307,6 +307,21 @@ export function ShellFoot({ dataLines }: { dataLines: string[] }) {
         <ThemeToggle />
       </div>
       <p className="px-2 text-note leading-snug text-shell-ink-2">Educational tool. Not investment advice.</p>
+      <LegalLinks />
     </div>
+  );
+}
+
+/** The privacy and terms pages, at the foot of every rail and page. */
+export function LegalLinks({ className = "px-2 text-shell-ink-2" }: { className?: string }) {
+  return (
+    <p className={`flex gap-3 text-note leading-snug ${className}`}>
+      <Link href="/privacy" className="underline underline-offset-2 hover:no-underline">
+        Privacy
+      </Link>
+      <Link href="/terms" className="underline underline-offset-2 hover:no-underline">
+        Terms
+      </Link>
+    </p>
   );
 }
