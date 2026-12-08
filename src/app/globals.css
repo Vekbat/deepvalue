@@ -616,8 +616,9 @@ input[list]::-webkit-calendar-picker-indicator {
 
 /* The source arrives once the line has reached the panel: one gesture, figure to line to filing. */
 @keyframes source-settle {
+  /* From partly there, never from nothing: a change of figure never shows an empty panel. */
   from {
-    opacity: 0;
+    opacity: 0.35;
     transform: translateY(3px);
   }
   to {
@@ -626,13 +627,14 @@ input[list]::-webkit-calendar-picker-indicator {
   }
 }
 .source-settle {
-  animation: source-settle 160ms cubic-bezier(0.16, 1, 0.3, 1) 60ms both;
+  animation: source-settle 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* Below the width where the panel sits beside the page, it rises from the foot as a sheet when a figure is chosen. */
 @keyframes sheet-rise {
+  /* From where the Sources bar sits, so the sheet grows out of it rather than arriving from off the screen. */
   from {
-    transform: translateY(100%);
+    transform: translateY(calc(100% - 2.5rem));
   }
   to {
     transform: none;

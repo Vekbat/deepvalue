@@ -104,7 +104,8 @@ export function SourcesColumn({ headline }: { headline: string | null }) {
       >
         <SourcesPanel />
       </div>
-      {!hasSelection && <SourcesDock headline={headline} />}
+      {/* The bar stays under the sheet, so the foot of the screen is never empty while the sheet arrives; covered, it is out of reach. */}
+      <SourcesDock headline={headline} covered={hasSelection} />
     </>
   );
 }
@@ -113,7 +114,7 @@ export function SourcesColumn({ headline }: { headline: string | null }) {
  * Below the width where the panel sits beside the page, it rises as a sheet only when a figure is selected.
  * Until then this bar at the foot of the screen says it is there, and opens it on the view's headline figure.
  */
-export function SourcesDock({ headline }: { headline: string | null }) {
+export function SourcesDock({ headline, covered = false }: { headline: string | null; covered?: boolean }) {
   const open = (): void => {
     // Cell ids hold only letters, digits, dashes and slashes, so they sit in a quoted attribute selector as they are.
     const cells = headline ? document.querySelectorAll<HTMLButtonElement>(`[data-cell-id^="${headline}"]`) : null;
@@ -125,7 +126,10 @@ export function SourcesDock({ headline }: { headline: string | null }) {
     <button
       type="button"
       onClick={open}
-      className="fixed inset-x-0 bottom-0 z-40 flex h-10 items-center justify-between border-t border-rule-strong bg-panel px-4 text-left min-[73.8125rem]:hidden"
+      aria-hidden={covered || undefined}
+      tabIndex={covered ? -1 : undefined}
+      inert={covered || undefined}
+      className="fixed inset-x-0 bottom-0 z-30 flex h-10 items-center justify-between border-t border-rule-strong bg-panel px-4 text-left min-[73.8125rem]:hidden"
     >
       <span>
         <span className="font-semibold">Sources</span>
@@ -361,19 +365,26 @@ export function Leader({ scrollContainer, view }: { scrollContainer: React.RefOb
   // selection, a recompute, a resize, or scrolling inside any panel or table.
   useEffect(() => {
     const measure = (): void => {
+      // A view's first measure records what it opened on, nothing included, so the first figure picked in a view
+      // that opened with no selection is drawn in like every later one.
+      if (openedOn.current?.view !== view) openedOn.current = { view, id: selectedId };
       const anchor = document.getElementById("source-anchor");
       const cell = selectedId ? document.querySelector(`[data-cell-id="${CSS.escape(selectedId)}"]`) : null;
       const container = scrollContainer.current;
       if (!anchor || !cell || !container) return setGeometry(null);
 
       const from = cell.getBoundingClientRect();
+      // Where the sources panel rises as a sheet, the line ends at the sheet's top edge, measured where the sheet
+      // comes to rest rather than wherever it is in its rise, and never runs under it.
+      const sheet = document.querySelector<HTMLElement>(".sources-sheet");
+      const sheetTop = sheet && getComputedStyle(sheet).position === "fixed" ? window.innerHeight - sheet.offsetHeight : null;
       const to = anchor.getBoundingClientRect();
-      // The visible part of the work area: below the company bar, which stays put, down to the foot of the window.
+      // The visible part of the work area: below the company bar, which stays put, down to the foot of the window or the sheet.
       const area = container.getBoundingClientRect();
       const barBottom = container.previousElementSibling?.getBoundingClientRect().bottom ?? 0;
-      const bounds = { top: Math.max(area.top, barBottom), bottom: window.innerHeight, left: area.left, right: area.right };
-      // No panel on screen (narrow layout), or the figure has scrolled out of view.
-      if (to.width === 0 || from.width === 0) return setGeometry(null);
+      const bounds = { top: Math.max(area.top, barBottom), bottom: sheetTop ?? window.innerHeight, left: area.left, right: area.right };
+      // No panel on screen, or the figure has scrolled out of view.
+      if ((sheetTop === null && to.width === 0) || from.width === 0) return setGeometry(null);
       // The line leaves along the rule under the row, so it never crosses the figures beside it.
       const y1 = from.bottom - 0.5;
       if (y1 < bounds.top + 4 || y1 > bounds.bottom - 4 || from.right < bounds.left || from.right > bounds.right + 1) {
@@ -390,12 +401,15 @@ export function Leader({ scrollContainer, view }: { scrollContainer: React.RefOb
       const y2 = Math.round(to.top + to.height / 2 + dy) + 0.5;
       const elbow = Math.round(bounds.right - 10 + dx) + 0.5;
       const startY = Math.floor(y1 + dy) + 0.5;
-      if (openedOn.current?.view !== view) openedOn.current = { view, id: selectedId };
-      const next = {
-        path: `M${x1} ${startY}H${elbow}V${y2}H${x2}`,
-        length: Math.abs(elbow - x1) + Math.abs(y2 - startY) + Math.abs(x2 - elbow),
-        drawIn: selectedId !== openedOn.current.id,
-      };
+      const end = sheetTop !== null ? Math.round(sheetTop + dy) - 0.5 : y2;
+      const next =
+        sheetTop !== null
+          ? { path: `M${x1} ${startY}H${elbow}V${end}`, length: Math.abs(elbow - x1) + Math.abs(end - startY), drawIn: selectedId !== openedOn.current.id }
+          : {
+              path: `M${x1} ${startY}H${elbow}V${y2}H${x2}`,
+              length: Math.abs(elbow - x1) + Math.abs(y2 - startY) + Math.abs(x2 - elbow),
+              drawIn: selectedId !== openedOn.current.id,
+            };
       // Scrolling re-measures every frame; the line is only redrawn when it has moved.
       setGeometry((current) => (current && current.path === next.path && current.drawIn === next.drawIn ? current : next));
     };
@@ -407,6 +421,7 @@ export function Leader({ scrollContainer, view }: { scrollContainer: React.RefOb
     };
     window.addEventListener("resize", schedule);
     window.addEventListener("scroll", schedule, true);
+    window.addEventListener("animationend", schedule, true);
 
     // Either end can settle after the selection is made: the panel fills in, fonts
     // arrive and widen a column, a table reflows. Each of those measures again.
@@ -430,6 +445,7 @@ export function Leader({ scrollContainer, view }: { scrollContainer: React.RefOb
       mutated.disconnect();
       window.removeEventListener("resize", schedule);
       window.removeEventListener("scroll", schedule, true);
+      window.removeEventListener("animationend", schedule, true);
     };
   }, [selectedId, results, scrollContainer, view]);
 
