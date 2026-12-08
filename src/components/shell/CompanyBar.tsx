@@ -147,7 +147,7 @@ export function CompanyBar() {
     <header className="on-shell flex min-h-16 shrink-0 flex-wrap items-center gap-x-6 gap-y-1.5 bg-shell px-6 py-2 text-shell-ink max-[760px]:grid max-[760px]:min-h-0 max-[760px]:grid-cols-[minmax(0,1fr)_auto] max-[760px]:gap-x-3 max-[760px]:gap-y-1 max-[760px]:px-4 max-[760px]:pt-1 max-[760px]:pb-2.5">
       {/* The name gives way before the controls wrap: it truncates down to twelve rems first. */}
       <div className="min-w-0 flex-[1_1_12rem] max-[760px]:contents">
-        <h1 className="truncate text-[1.25rem] leading-tight font-semibold max-[760px]:col-start-1 max-[760px]:row-start-1 max-[760px]:text-lead">
+        <h1 className="truncate text-head leading-tight font-semibold max-[760px]:col-start-1 max-[760px]:row-start-1 max-[760px]:text-lead">
           {identity.name}
         </h1>
         <p className="truncate text-note text-shell-ink-2 max-[760px]:hidden">

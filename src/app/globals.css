@@ -167,7 +167,6 @@
 
 html {
   font-family: var(--font-sans);
-  font-size: 16px;
   background: var(--paper);
   color: var(--ink);
   scrollbar-color: var(--rule-strong) transparent;
@@ -328,7 +327,7 @@ textarea {
     line-height: 1.5;
   }
   .note-mark {
-    font-size: 0.5625rem;
+    font-size: 0.72em;
     vertical-align: 0.25em;
   }
   .sheet tr.ratio th,
@@ -422,9 +421,10 @@ button.cell[data-base="true"]:hover {
 }
 
 /* A reference mark after a row label, keyed to a note at the foot of the exhibit. */
+/* Sized from the label it follows, as a superscript is. */
 .note-mark {
   font-stretch: 100%;
-  font-size: 0.625rem;
+  font-size: 0.8em;
   font-weight: 600;
   line-height: 1;
   vertical-align: 0.3em;
