@@ -1185,6 +1185,19 @@ const buildSensitivity = (inputs: EngineInputs, baseCore: CoreOutput): Sensitivi
   };
 };
 
+export type LBOCoreOutput = CoreOutput;
+
+/**
+ * The model without its sensitivity tables: a small fraction of the work.
+ * For callers that run it many times, such as solving for the price a buyer can pay.
+ */
+export const calculateLBOCore = (
+  historicals: HistoricalFinancials,
+  transaction: TransactionStructure,
+  operating: OperatingAssumptions,
+  exit: ExitAssumptions,
+): LBOCoreOutput => runCore({ historicals, transaction, operating, exit });
+
 export const calculateLBO = (
   historicals: HistoricalFinancials,
   transaction: TransactionStructure,

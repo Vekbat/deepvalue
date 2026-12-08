@@ -1,4 +1,5 @@
-export { calculateLBO } from "./engine";
+export { calculateLBO, calculateLBOCore } from "./engine";
+export type { LBOCoreOutput } from "./engine";
 export {
   generateDefaultExit,
   generateDefaultOperating,
