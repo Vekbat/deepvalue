@@ -35,4 +35,4 @@ FORM: Tear sheet (position 5 of 7 on my ranked list; the evidence ledger, positi
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
 
-Signature interaction: selecting any figure on the tear sheet moves the source note and its leader to that figure, as in the workspace. Motion grammar: the workspace's own, a 150 to 200 ms settle on state change, none on load, nothing under reduced motion.
+Signature interaction: selecting any figure on the tear sheet moves the source note and its leader to that figure, as in the workspace. Motion grammar: the workspace's own (see DESIGN.md's Motion): the line draws and the source settles on a selection, none on load; under reduced motion each change fades in rather than travels, so it is still marked.

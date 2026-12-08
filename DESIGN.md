@@ -12,6 +12,7 @@ colors:
   panel-strong: "oklch(0.935 0.009 250)"
   rule: "oklch(0.885 0.008 250)"
   rule-strong: "oklch(0.7 0.012 255)"
+  field-border: "oklch(0.62 0.012 255)"
   ink: "oklch(0.225 0.018 262)"
   ink-2: "oklch(0.4 0.018 262)"
   ink-3: "oklch(0.5 0.016 262)"
@@ -37,6 +38,7 @@ colors:
   panel-strong-dark: "oklch(0.25 0.03 14)"
   rule-dark: "oklch(0.3 0.03 14)"
   rule-strong-dark: "oklch(0.46 0.035 14)"
+  field-border-dark: "oklch(0.54 0.035 14)"
   ink-dark: "oklch(0.935 0.008 30)"
   ink-2-dark: "oklch(0.79 0.014 24)"
   ink-3-dark: "oklch(0.68 0.018 20)"
@@ -185,6 +187,19 @@ components:
     backgroundColor: "{colors.panel}"
     textColor: "{colors.ink}"
     width: "300px"
+  sources-bar:
+    backgroundColor: "{colors.panel}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    height: "40px"
+    padding: "0 16px"
+  page-index-link:
+    textColor: "{colors.claret}"
+    typography: "{typography.body}"
+  directory-link-ticker:
+    textColor: "{colors.claret}"
+    typography: "{typography.body}"
+    height: "32px"
   text-field:
     backgroundColor: "{colors.paper}"
     textColor: "{colors.ink}"
@@ -274,7 +289,9 @@ The dark theme is designed on its own: the shell stays claret and the work area 
 - Seven views in one world: Overview, Financials, Comps, Precedents, DCF, LBO, Memo. Comps and Precedents reuse the exhibit, the sheet and the figure cell; they add fields, text cells and sample data, not a new vocabulary. The two features that use Claude (reading a deal from an announcement on Precedents, and the Memo) stay inside the same world: they add a multi-line field, a result table of sentences and a page of prose, and every figure Claude returns is checked by the app and shown in the same source forms.
 - Sample data is always named as such and never drawn as a real method.
 - A figure Claude gives that the app cannot find is struck through where it stands, in a quiet or an error ink. It is never hidden, softened or counted.
-- What a view has made (a written memo, a pasted announcement and its reading) is kept while the company is open, so leaving a view to change an assumption does not discard it.
+- What a view has made (a written memo, a pasted announcement and its reading) is kept while the company is open, so leaving a view to change an assumption does not discard it. A session is also kept per company in the browser and offered back, with a way to start again.
+- The front door is the same world, not a marketing page: the landing page is a live tear sheet in the app's own shell (a real company's football field and key figures, one figure selected with its source beside it), then an evidence ledger, a plain account of how the app is built, and a directory of the saved companies. The 404 page and the share image are drawn from the same rail, rules and tokens.
+- Words are plain and exact: industries by their plain names, dates as "Dec 7, 2026" everywhere, models by their name ("Claude Sonnet 5.5"), and "DCF" and "LBO" spelled out in the lead titles that introduce them.
 
 ## Colors
 
@@ -295,7 +312,8 @@ A restrained palette in two halves: a claret shell that frames the work, and a c
 - **Cool Paper** (`paper`): the work area and the sticky table header ground.
 - **Cooler Panel** (`panel`): the sources panel, projected-year columns, the info notice. `panel-strong` is the section band and hover ground.
 - **Ink** (`ink`, `ink-2`, `ink-3`): text, computed figures and the heavy rule under table headers (`ink`); secondary labels (`ink-2`); quiet text, notes, not-available dashes (`ink-3`).
-- **Rule** (`rule`, `rule-strong`): the hairline under every table row; the stronger line under section bands and around controls.
+- **Rule** (`rule`, `rule-strong`): the hairline under every table row; the stronger line under section bands, the sources bar and the sheet's top edge. `rule-strong` stays a hairline colour and is not used to edge a control.
+- **Field Border** (`field-border`, light `oklch(0.62 0.012 255)`, dark `oklch(0.54 0.035 14)`): the edge of anything the reader types into or presses: text and date fields, selects, the multi-line field, the segmented control's frame and the text button. It is darker than `rule-strong` so the edge of a control holds at least 3:1 against paper and panel, where a hairline need not.
 
 ### State
 - **Warning** (`warning`, `warning-tint`), **Error** (`error`, `error-tint`): notices, a cell entry that failed validation, and a form field the last attempt found wrong (error border and tint). Always paired with an icon and words; a wrong field is tied to the message by `aria-invalid` and `aria-describedby`. Error ink is also the colour of a verdict in the reading table that says a figure was not found, and of a figure in the memo's prose that the app cannot find among the model's results; the figure is struck through in both, and a title, a tooltip and screen-reader text say why, so colour is not the only carrier.
@@ -318,12 +336,14 @@ A restrained palette in two halves: a claret shell that frames the work, and a c
 ### Hierarchy
 - **Title** (600, 22px, tight leading): the lead exhibit of each view and the selected figure in the sources panel. On a phone the lead title steps down to Head.
 - **Head** (600, 18px, snug): every other exhibit title, a full-sentence takeaway computed from its own data, balanced, at most 78ch wide.
-- **Lead** (600 in the shell wordmark and prices, 15px): the product name, the share price, the start-page intro, and the company name in the bar on a phone. On desktop the company bar's h1 is Head (18px), on the scale. The memo's summary paragraph is also set at this size, but at weight 400 with relaxed leading, because it is prose and not a label.
+- **Lead** (600 in the shell wordmark and prices, 15px): the product name, the share price, the landing page's one-paragraph intro and the 404's explanation (both 400, in `ink-2`), and the company name in the bar on a phone. On desktop the company bar's h1 is Head (18px), on the scale. The memo's summary paragraph is also set at this size, but at weight 400 with relaxed leading, because it is prose and not a label.
 - **Body** (400, 13px, 1.45): interface text, descriptions, controls, form fields. Descriptions sit in `ink-2`. In the memo the section headings are Body at 600 (not Head), and paragraphs are Body with relaxed leading.
 - **Table figure** (400, 12.5px, 1.3): all figures in a table, at one size per table. Width 82%, tabular lining digits. Row labels return to normal width.
 - **Note** (400, 11px): source lines, exhibit notes, shell data lines, the legend, axis ticks, chart basis lines, form field labels (with their unit hint in `ink-3` after a middle dot). The table section band uses this size at 600 weight, uppercase, with 0.02em tracking.
 
 ### Named Rules
+**The Pretty Wrap Rule.** Running text (`p`, `li`, `dd`) sets `text-wrap-style: pretty`, so a paragraph never ends on one short word; only the style is set, so text that must stay on one line keeps its no-wrap. Exhibit descriptions hold to 62ch, exhibit titles are balanced and at most 78ch, the landing intro is 68ch, and the 404's explanation 60ch.
+
 **The One Size Per Table Rule.** Inside a table every figure is 12.5px. Rank is carried by weight (600 on totals and the base case), the rule above a total, a tinted band, and reversal, not by size.
 
 **The Narrow Figures Rule.** Figures take the 82% width cut with tabular lining digits; text inside a table of figures goes back to 100%, and a column of words (target, acquirer, date) is set left at normal width, cut short with an ellipsis past 10rem. A figure outside a table (price, selected-figure display, chart values) uses the same `figures` treatment.
@@ -336,11 +356,11 @@ A restrained palette in two halves: a claret shell that frames the work, and a c
 
 A three-column shell: a 232px rail (14.5rem), a flexible work area, and a 300px sources panel (18.75rem). The page scrolls as a document; the rail, the company bar (min 64px) and the sources panel are sticky. The work area has 24px side padding, 20px top, and exhibits separated by a 32px foot. Where two exhibits sit side by side the column gap is 32px.
 
-Responsive behaviour is by max-width. Below 1320px side-by-side exhibits stack. Below 1180px the sources panel leaves its column and becomes a bottom sheet (max 46dvh) that rises only when a figure is selected. Below 760px the shell collapses to one column: the rail becomes a bar (search, then the views as one row that scrolls sideways with no scrollbar; the current view is scrolled into reach, and a 2.5rem fade marks whichever edge has more views beyond it, both edges when both do), the company bar folds to two rows, the rail's foot (data lines, theme, disclaimer) moves to the page foot, tables give their label column 7.5rem to 42vw and wrap, and the chart's label column narrows to 7.5rem.
+Breakpoints are written in rem, not px, so they follow the reader's text size: 47.5rem (760px), 73.75rem (1180px), 68.75rem (1100px) and 82.5rem (1320px), with 73.8125rem (1181px) as the min-width that is the far side of 73.75rem. Responsive behaviour is by max-width. Below 82.5rem side-by-side exhibits (Overview, DCF, LBO) stack. Below 73.75rem the sources panel leaves its column and becomes a bottom sheet (max 46dvh) that rises only when a figure is selected. Until then a persistent Sources bar, 40px high, sits at the foot of the screen (see Sources bar); the page keeps the sheet's height as bottom padding while it is open. Between 761px and 1180px the company bar's controls (price, case control, undo, redo, reset) take a full row under the name; the 52-week range hides below 56rem (896px). Below 47.5rem the shell collapses to one column: the rail becomes a bar (search, then the views as one row that scrolls sideways with no scrollbar; the current view is scrolled into reach, and a 2.5rem fade marks whichever edge has more views beyond it, both edges when both do), the company bar folds to two rows, the rail's foot (data lines, theme, disclaimer) moves to the page foot, tables give their label column 7.5rem to 42vw and wrap, and the chart's label column narrows to 7.5rem. The landing page's tear sheet is two columns (chart, then key figures at 17 to 22rem) and goes to one below 68.75rem; its three-column account of how the app is built does the same.
 
-The chart's own layout answers to its own width, not the window's: a container query at 34rem switches how values are placed (see the football field). A form's fields sit in a four-column grid (28px fields, 16px by 12px gaps) that goes to two columns below 1180px and one below 760px; a field's label sits above it, and a single field with a short label may sit inline beside its button in the exhibit's actions.
+The chart's own layout answers to its own width, not the window's: a container query at 34rem switches how values are placed (see the football field). A form's fields sit in a four-column grid (28px fields, 16px by 12px gaps) that goes to two columns below 73.75rem and one below 47.5rem; a field's label sits above it, and a single field with a short label may sit inline beside its button in the exhibit's actions.
 
-Table rhythm: rows are 26px (section bands 24px), cell padding 10px, row labels pinned left at a 13.5rem minimum on desktop (9rem in the compact form, for a table with many columns, such as the deal table), `nowrap` figures, one hairline under every row. Tables scroll sideways inside their own wrapper; their header sticks to that wrapper, not to the page. A table wider than its column fades at its right edge (3rem) for as long as columns lie beyond it, so it reads as one that scrolls; the fade goes when the last column is reached. In the compact form a long row label wraps at 11rem rather than pushing figures away.
+Table rhythm: rows are 26px (section bands 24px), cell padding 10px, row labels pinned left at a 13.5rem minimum on desktop (9rem minimum in the compact form, for a table with many columns, such as the deal table, where a long label wraps at 11rem), `nowrap` figures, one hairline under every row. A table's header sticks to the page, under the company bar, while the page scrolls; the shell measures the bar's height and hands it to the table as an offset (`--sheet-sticky-top`), and an exhibit's anchor scrolls to just below it. A table scrolls sideways only when it overflows its column by more than the 24px gutter; once it does, its header sticks to the table's own wrapper instead. It then fades at whichever edge has more columns beyond it (3rem on the right; 2.5rem on the left, starting after the pinned row labels so the labels are never faded), and the fade goes when the last or first column is reached. On a phone a statement opens scrolled to its latest columns, and the peer table to its rightmost columns.
 
 Text that is prose, not a table, is set to a measure: the memo page is 68ch wide and sits at the left of the work area, the announcement field and the reading table are at most 60rem, and a note under them 78ch. A view's own work (the memo, the pasted announcement and its reading, whether a deal was added) is held by the workspace and outlives the view: it is there when the reader comes back from another tab, and it goes when the company is closed.
 
@@ -353,7 +373,7 @@ Flat at rest. Depth is carried by tonal layering and rules: the shell is darker 
 ### Shadow Vocabulary
 - **Dropdown** (`box-shadow: 0 8px 24px -8px oklch(0.2 0.05 14 / 0.35)`): the company search list.
 - **Tooltip** (`box-shadow: 0 6px 18px -6px oklch(0.2 0.05 14 / 0.35)`): the chart bar's hover tooltip.
-- **Rising sheet** (`box-shadow: 0 -12px 32px -12px oklch(0.2 0.05 14 / 0.4)`): the sources sheet below 1180px.
+- **Rising sheet** (`box-shadow: 0 -12px 32px -12px oklch(0.2 0.05 14 / 0.4)`): the sources sheet below 73.75rem (1180px).
 - **Selection edge** (`box-shadow: inset 0 0 0 1px claret`): a selected cell. It is an outline, not a shadow.
 
 ### Named Rules
@@ -369,35 +389,35 @@ Square. One corner radius, 2px (`rounded.control`), on every control, text field
 The unit of the book. A 1px ink rule on top, a takeaway title (Title for the lead, Head otherwise), an optional `ink-2` description, optional actions to the right, the evidence, and a foot in `ink-3` Note type: numbered notes keyed to reference marks (the mark in claret, 600) above a single "Source:" line. Every exhibit states its sources. A title may be computed from a result (the reader exhibit's title names the target, the acquirer and how many figures were found) or be the memo's own headline, whose figures are selectable.
 
 ### Sheet (table of figures)
-- **Header:** sticky within its wrapper, paper ground, 1px ink rule beneath, 600 weight, figures right-aligned, first column left.
+- **Header:** sticky to the page under the company bar (to its own wrapper once the table scrolls sideways), paper ground, 1px ink rule beneath, 600 weight, figures right-aligned, first column left.
 - **Rows:** 26px with a hairline; label column pinned. `total` rows go 600 with a 1px ink rule above. `ratio` rows are indented and in `ink-2`. `indent` rows indent.
 - **Section band:** a `panel-strong` band, 11px, 600, uppercase with 0.02em tracking, `ink-2`, a `rule-strong` line beneath. The band is a table row label, not a standalone eyebrow.
 - **Projected columns:** `panel` ground.
 - **Reference mark:** a raised claret numeral after a row label, keyed to a note at the exhibit's foot. It is sized in em from the label it follows (0.8em, 0.72em on a phone), not from the scale. It also marks a deal's stated source: a letter (a, b, ...) keyed to a note "Target: source" at the foot of the deal table.
 - **Text cells:** words in a table of figures (a name, a date) are set left at normal width and carry their source kind as an entry; the column header is left too.
-- **Compact form:** a table with many columns gives its label column 9rem instead of 13.5rem.
+- **Compact form:** a table with many columns gives its label column 9rem instead of 13.5rem, and wraps a long label at 11rem.
 - **Row remove control:** a 20px, 2px-cornered icon button (a 12px cross in `ink-3`, `panel-strong` ground on hover) sitting beside the row's label, kept on the label's first line when the label wraps. It is the only per-row action.
 
 ### Figure cell
-A full-height button, right-aligned. States by source (see the Source Form Rule). **Hover:** `panel-strong` ground if it is a button. **Selected:** `claret-tint` ground with a 1px inset claret edge. **Base case** in a sensitivity table: reversed (ink ground, paper text), claret when also selected; its row and column headers go 600. **Moved:** a 4px `moved` square ahead of the figure that settles in from 2.2x over 200ms and stays until the next edit. **Editing:** an input on `input-tint` with a 1px inset blue edge. **Invalid:** `error-tint` with a 1px inset error edge and a small error flag above the cell. **Empty input:** an input with no value yet is shown as a field to fill: its dotted blue underline at least 3.25rem wide, so the cell reads as a place to type. **Focus:** keyboard focus ring inset by 2px.
+A full-height button, right-aligned. States by source (see the Source Form Rule). **Hover:** `panel-strong` ground if it is a button. **Selected:** `claret-tint` ground with a 1px inset claret edge. **Base case** in a sensitivity table: reversed (ink ground, paper text), claret when also selected; its row and column headers go 600. Reversal is kept for the cell that is the answer: the DCF's exit-multiple grid is not reversed out unless the exit multiple is the method in use, because the grid values the terminal year on the exit multiple alone, so its centre is the headline value only when that is the method in use. **Moved:** a 4px `moved` square ahead of the figure that settles in from 2.2x over 200ms and stays until the next edit. **Editing:** an input on `input-tint` with a 1px inset blue edge. **Invalid:** `error-tint` with a 1px inset error edge and a small error flag above the cell. **Empty input:** an input with no value yet is shown as a field to fill: its dotted blue underline at least 3.25rem wide, so the cell reads as a place to type. **Focus:** keyboard focus ring inset by 2px.
 
 ### Rail and company bar
-Claret shell. The rail lists views as 32px items: secondary text, hover raises to `shell-raised`, the current view reversed to `shell-ink` ground with shell text at 600. The company search is a 36px field on `shell-raised` with a `/` key hint; its results list is paper with the active row in `claret-tint`. The bar holds name and ticker, the price with its date and a 52-week range drawn as a hairline with a 2px tick, the Downside, Base, Upside case control (the current case reversed like a rail item), and undo, redo and reset as 32px icon buttons. Where no market source has a price, the bar holds a typed price field instead (an input: dotted underline in shell ink). The company name is Head size (Lead on a phone). The rail's foot, below the data lines, holds two 32px ghost controls in secondary shell ink: Export to Excel (download icon, label changes while it works or fails) and the theme control, then the disclaimer. On a phone the foot moves to the page foot.
+Claret shell. The rail lists views as 32px items: secondary text, hover raises to `shell-raised`, the current view reversed to `shell-ink` ground with shell text at 600. The company search is a 36px field on `shell-raised` with a ⌘K key hint (Ctrl K off a Mac; ⌘K or Ctrl K reaches it from anywhere, and the hint is hidden on a touch screen); its results list is paper with the active row in `claret-tint`. The bar holds name and ticker, the price with its date and a 52-week range drawn as a hairline with a 2px tick, the Downside, Base, Upside case control (the current case reversed like a rail item), and undo, redo and reset as 32px icon buttons. Where no market source has a price, the bar holds a typed price field instead (an input: dotted underline in shell ink). Between 761px and 1180px its controls take a full row under the name, and the 52-week range hides below 56rem. The company name is Head size (Lead on a phone). The rail's foot, below the data lines, holds two 32px ghost controls in secondary shell ink: Export to Excel (download icon, label changes while it works or fails) and the theme control, then the disclaimer. On a phone the foot moves to the page foot.
 
 ### Segmented control
-A 1px `rule-strong` frame around 26px options; the selected option is reversed (ink ground, paper text, 600). Used where an exhibit has a choice of a few visible options (projection horizon).
+A 1px `field-border` frame around 26px options; the selected option is reversed (ink ground, paper text, 600). Used where an exhibit has a choice of a few visible options (projection horizon).
 
 ### Notice
 A 2px-cornered box in `panel`, `warning-tint` or `error-tint` with a matching border and an icon (info, triangle, circle), so tone is carried by icon and wording as well as colour. An optional text button sits at the right.
 
 ### Text button
-A 28px, 2px-cornered, paper button with a `rule-strong` border and 600 text. Hover goes to `panel-strong`, press to `rule`. **Disabled** (while Claude is working): the border drops to `rule`, the text to `ink-3`, hover does nothing, and the cursor stays default; the label changes to the present tense ("Writing the memo", "Reading the text") and the button carries `aria-disabled`. It is the only text-bearing button style in the work area: view links, import and download, the form submits (Add a peer, Add the deal), the Claude actions (Read the terms, Add this deal to the table, Write the memo, Write it again) and a notice's action all use it. The work area's other buttons are icon-only (the row remove control) or are the figure cell (in a table or inline in prose), the chart bar and the segmented option; the shell's ghost buttons stay in the shell.
+A 28px, 2px-cornered, paper button with a `field-border` border and 600 text. Hover goes to `panel-strong`, press to `rule`. **Disabled** (while Claude is working): the border drops to `rule`, the text to `ink-3`, hover does nothing, and the cursor stays default; the label changes to the present tense ("Writing the memo", "Reading the text") and the button carries `aria-disabled`. It is the only text-bearing button style in the work area: view links, import and download, the form submits (Add a peer, Add the deal), the Claude actions (Read the terms, Add this deal to the table, Write the memo, Write it again), "Load the sample deals", the restored-session notice's "Start again" and a notice's action all use it. The work area's other buttons are icon-only (the row remove control) or are the figure cell (in a table or inline in prose), the chart bar and the segmented option; the shell's ghost buttons stay in the shell.
 
 ### Fields
-A labelled text field is a 28px, 2px-cornered paper field with a 1px `rule-strong` border, 8px side padding, `ink` text and `ink-3` placeholder. The label sits above it in Note type, `ink-2`, with an optional unit hint in `ink-3` after a middle dot ("Enterprise value · $ millions"); one short field may carry its label inline to its left. A figure field is right-aligned in the figure treatment (narrow, tabular). The date field and the select are the same 28px field around the browser's own picker; the select lists plain words. Focus is the global blue 2px ring. **Invalid:** the field takes an `error` border and `error-tint` ground and carries `aria-invalid`, tied by `aria-describedby` to an error notice placed above the fields, so the message is read before the fields it concerns. Changing any field clears the state. The ticker field uppercases as typed and suggests from a list without the browser's arrow.
+A labelled text field is a 28px, 2px-cornered paper field with a 1px `field-border` border, 8px side padding, `ink` text and `ink-3` placeholder. The label sits above it in Note type, `ink-2`, with an optional unit hint in `ink-3` after a middle dot ("Enterprise value · $ millions"); one short field may carry its label inline to its left. A figure field is right-aligned in the figure treatment (narrow, tabular). The date field and the select are the same 28px field around the browser's own picker; the select lists plain words. Focus is the global blue 2px ring. **Invalid:** the field takes an `error` border and `error-tint` ground and carries `aria-invalid`, tied by `aria-describedby` to an error notice placed above the fields, so the message is read before the fields it concerns. Changing any field clears the state. The ticker field uppercases as typed and suggests from a list without the browser's arrow.
 
 ### Multi-line field
-The announcement field on Precedents is the field recipe stretched to six rows: a 2px-cornered paper field, 1px `rule-strong` border, 8px by 6px padding, `ink` text, at most 60rem wide, global blue focus ring, no spell-check, and the browser's own resize handle. Its label sits above in Note type with the limit as a unit hint ("Announcement text · up to 400,000 characters"). **Read-only** while Claude is reading: the text drops to `ink-2` and the field stays in place (it is read-only, not disabled, so it keeps its place in the tab order and is still readable). **Invalid:** an `error` border and `error-tint` ground, `aria-invalid`, tied by `aria-describedby` to the error notice placed above the label, which states the problem (empty, or over the limit with the count); the hint under the button stays neutral (Note type, `ink-3`) and is also in the description, and typing clears the state. The button sits below the field with the hint beside it.
+The announcement field on Precedents is the field recipe stretched to six rows: a 2px-cornered paper field, 1px `field-border` border, 8px by 6px padding, `ink` text, at most 60rem wide, global blue focus ring, no spell-check, and the browser's own resize handle. Its label sits above in Note type with the limit as a unit hint ("Announcement text · up to 400,000 characters"). **Read-only** while Claude is reading: the text drops to `ink-2` and the field stays in place (it is read-only, not disabled, so it keeps its place in the tab order and is still readable). **Invalid:** an `error` border and `error-tint` ground, `aria-invalid`, tied by `aria-describedby` to the error notice placed above the label, which states the problem (empty, or over the limit with the count); the hint under the button stays neutral (Note type, `ink-3`) and is also in the description, and typing clears the state. The button sits below the field with the hint beside it.
 
 ### Reading result table (signature)
 The result of reading a deal from text is not a Sheet: its cells hold sentences and quoted passages, which a table of narrow figures would cut. It is a plain table at most 60rem wide under a 1px `ink` rule, one `rule` hairline under every row, rows top-aligned. Three columns: the figure's name in `ink-2` (with its unit), the figure itself right-aligned in the narrow tabular figure (600 and `ink` when found), and a text cell holding the app's verdict in words ("Found in the text"), the passage Claude read it from in curly quotes in `ink-2`, and a basis note in Note type, `ink-3`. A figure the app did not find in the text is struck through in `ink-3`, and its verdict is rewritten in `error` at 600 ("The passage is in the text, but this figure is not in it, so the figure is not added."); a figure the text does not state is a dash in `ink-3`. Under the table: any note from the reading, then the Add button beside a Note-type line saying who read it and that the app, not the model, checked it. A sentence above the table says what is known (announcement date, consideration) and how many figures are held back.
@@ -424,10 +444,17 @@ Where the app has no Anthropic key the action is not offered. An info notice say
 A native 14px checkbox accented in claret, with its label in body type to its right, in a "Show" row above the chart. It turns a method on or off in the chart only; the tables beneath do not change.
 
 ### Sources panel (signature)
-A 300px `panel` column at the right: a 44px header, the selected figure's label and period, its value at Title size, a rule, the origin in 600 ("Reported in a filing"), then details (filing, period, tag, link; or the formula; or the share price's source and date for a market price; or the stated assumption basis; or the note on an entry) in a two-column list. Long filing tags and formulas wrap anywhere to stay inside the panel. A footer legend shows each figure form with a sample. When nothing is selected it says how to select one.
+A 300px `panel` column at the right: a 44px header (with a clear control while a figure is selected), the selected figure's label and period, its value at Title size **in the source form it has in its table** (green, italic, blue dotted, ring and so on, so the panel never loses what the table said), a rule, the origin in 600 ("Reported in a filing"), then details (filing, period, tag, link; or the formula; or the share price's source and date for a market price; or the stated assumption basis; or the note on an entry) in a two-column list. Long filing tags and formulas wrap anywhere to stay inside the panel. Dates read "Dec 7, 2026".
+
+**The calculator's tape.** A computed figure (derived or model) shows the arithmetic behind it under its formula: one row per term, each term set in its own source form (a reported term green, a derived one italic, an assumption blue dotted), each with its operator (+, minus, times, divided by) in a narrow column at the left and the operator read out by a screen reader; each term is applied to the running result in turn; then a 1px `ink` rule and the result named, in 600, with an equals sign. It is a table of figures at the table size, with the figures right-aligned.
+
+**Legend and keys.** A footer legend, "How figures are marked", shows each figure form with a sample and ends with a keys line in Note type, `ink-3` ("Keys: arrows move between figures, Enter edits, Esc cancels or clears, ⌘Z undoes, ⌘K searches."). Beside the page the legend is always open. Where the panel is a sheet it folds behind its heading, which carries a ChevronRight icon that turns down when open. On a page where nothing can be edited (the landing page) the legend is read-only: it omits "Changed for one model only" and "Moved by your last edit", and the keys line names only arrows, Esc and ⌘K. **Esc** clears a selection (and with it the sheet), unless a field or a menu is taking the key. When nothing is selected the panel says how to select one. One polite live region, always present and hidden visually, announces a selection in a single line (label, period, value and origin), so the panel is not read out whole on every move.
+
+### Sources bar (signature of the narrow layout)
+Below 73.75rem the panel is not beside the page, so a persistent bar, 40px high, sits fixed at the foot of the screen: `panel` ground, a 1px `rule-strong` rule above, "Sources" in 600 and "· select any figure to see where it comes from" in `ink-2`, and an ArrowUp icon at the right. It opens the panel on the view's headline figure: it scrolls that figure into the middle of the screen and selects it. When a figure is selected the sheet rises from the bar and covers it (the bar is then inert and hidden from assistive technology). The sheet is at most 46dvh, edged by a 1px `rule-strong` rule, and while it is open its height is given to the page as scroll padding so a figure reached by keyboard is never left under it. Wide enough for the column, the bar is not shown.
 
 ### Leader (signature)
-A one-pixel claret hairline from the selected figure to its entry in the sources panel, drawn in the page's own coordinates on half pixels. It leaves along the rule under the row, runs to an elbow near the work area's right edge, then to the value in the panel. It draws in over 180ms when the reader picks a figure and is simply present for the figure a view opens on. It is shown only while both ends are on screen.
+A one-pixel claret hairline from the selected figure to its entry in the sources panel, drawn in the page's own coordinates on half pixels. It leaves along the rule under the row, runs to an elbow near the work area's right edge, then to the value in the panel. It draws in over 180ms when the reader picks a figure and is simply present for the figure a view opens on. It is shown only while both ends are on screen. Where the panel is a sheet, the line runs to the sheet's top edge (measured where the sheet comes to rest, never under it) instead of to a value in a column.
 
 ### Football field (range chart)
 One floating bar per method on a shared price axis with hairline gridlines and the market price as a vertical ink rule. Rows are labelled in text with a basis line beneath, so identity never depends on colour. Valuation bars are `chart-range`; market context is `chart-context`. The bar is a hit target the full row height and opens a tooltip. Values are in text ink, never inside the bar, and are placed one way for every bar of a chart, chosen by the chart's own width (container query at 34rem): on a wide chart the low value sits beside the bar's left end and the high value beside its right end; on a narrow one a single "low to high" label sits above the bar, centred and held inside the plot. The valuation methods (DCF, LBO, comps, precedents) each have their figure in a table beneath the chart, and the bar selects that figure; the chart never stands in for its table. Method toggles (checkboxes) refit the axis to the methods left on.
@@ -435,8 +462,38 @@ One floating bar per method on a shared price axis with hairline gridlines and t
 ### Sample data
 A method built on invented sample deals is never drawn as a real one: its bar is outlined (1.5px) and hatched at 135 degrees in `chart-range` on a transparent ground, a line under the chart says what the hatch means, and it takes no part in the title's count or overlap. Sample data is named as such in four places: the exhibit title, the table's section band, the bar's label and caption, and each figure's source text. A warning notice above the table says the deals are invented.
 
+### Landing page (signature surface)
+The first page is a live tear sheet, the app's own shell with a real company in it, not a pitch. The rail is the workspace rail (name, the company search, the disclaimer and theme at its foot) with, under the search, "Turn the tear sheet to" and five companies as 32px rail items (ticker at 600 and name; the current one reversed like the current view; on a phone the names drop and the tickers wrap as a row). The main column opens on a lead takeaway title at Title size (Head on a phone, at most 44ch) computed from that company's own results, a one-paragraph intro, then the tear sheet in two columns: the football field, and the key figures as selectable cells in their source forms, the headline figure selected with its source and the leader drawn. The sources panel sits in its usual place with the read-only legend and keys. The search is the primary action by its place at the head of the rail; it is not focused on load, because that would skip a screen-reader user past the headline.
+Below the tear sheet, in ordinary exhibits: how a number is traced (the source forms), the **evidence ledger**, a three-column account of how the app is built (three Body-size 600 headings over relaxed Body text in `ink-2`; one column below 68.75rem), and a 25-company directory. Nothing on this page is a card, a tile or a testimonial; proof is a count, a date and a source line.
+- **Evidence ledger:** a plain table at most 60rem wide under a 1px `ink` rule, one `rule` hairline under each row. Two columns: the claim in 600 `ink` in a 17rem column, and its evidence in `ink-2`. On a phone each row stacks, claim above evidence. It is not a Sheet (its cells are sentences) and it follows the reading table's recipe.
+- **Company directory:** a grid of rows 32px high, auto-filled at 17rem minimum, a `rule` hairline under each; ticker at 600 in claret, name in `ink-2` truncated; hover is a `panel` ground. It is the only place where claret marks a link that is not in running text.
+- **Open {company} in the app:** a link dressed as the text button (28px, `field-border` edge, paper ground, 600 text, `panel-strong` on hover), under the tear sheet, so it never outweighs the search; a line beside it counts the views.
+
+### Not found page
+A link that leads nowhere lands in the rail's shell: the name, the search (focused here, because the page's only job is to find a company), the theme and the disclaimer at the rail's foot. The main column has a Title heading ("There is no page at this address"), a 60ch explanation in Lead size, `ink-2`, with claret underlined links, and under a 1px `ink` rule the saved companies as a wrapping row of claret tickers. No illustration.
+
+### Share image
+The picture a shared link shows (1200 by 630) is drawn at build time from the app's own page: a 300px claret rail at the left with the name and the view names, paper at the right with a 2px `ink` rule and a computed-style takeaway title, four football-field bars of one saved company (the first the 52-week range in `chart-context`, the rest in `chart-range`), and the four source forms as samples (green, italic, blue dashed in place of dotted, ink) with their meanings. It uses Archivo instances (regular, 600, 600 italic) and the light theme's tokens converted to hex, since the image renderer reads no CSS and no OKLCH; hex is for this one file only, and its bar values are saved data typed into the file, not a read of the model.
+
+### Page index
+On a long view (DCF, LBO) an "On this page:" line sits under the lead title in `ink-2`, with the exhibits further down as claret links, underlined with a 40%-claret rule that goes to full claret on hover. It is a `nav` labelled "On this page", wraps rather than scrolls, and each target exhibit's scroll margin clears the sticky company bar.
+
+### Restored-session notice
+A session is kept per company in the browser. When work from an earlier visit is back on opening, one info notice at the head of the view (at most 68ch) says whose work it is and when it was left ("as you left it on Dec 7, 4:12 PM": assumptions, peers, deals and any memo), that it is kept in this browser only, and that Undo takes the assumptions back to where the page opens, with a "Start again" text button at its right. It goes once the analyst carries on, or on Start again.
+
+### Skip link
+"Skip to the work" is the first control on every workspace page: hidden until focused, then a paper box with a 600 label fixed at the top left, over the shell. It goes to the work area.
+
+### Not on the chart
+A method the chart cannot draw is named in a line above the chart, not left out silently: "Not on the chart: precedent transactions." in 600 `ink`, then the reason in `ink-2`. Where the cause is that there are no deals yet, a "Load the sample deals" text button sits beside it; the deals it loads are marked as samples throughout (see Sample data).
+
 ### Motion
-State changes only, 150 to 200ms. The leader draws, the change mark settles, the controls change ground. Reduced motion removes both animations. Nothing animates at rest or on load.
+State changes only, and each is a settle, not a flourish. Nothing animates at rest or on load, and the figure a view opens on is simply there. Tracing a figure is one gesture in three parts:
+- **The leader draws** from the figure to the panel over 180ms (`cubic-bezier(0.16, 1, 0.3, 1)`).
+- **The source settles into the panel** over 160ms, with no delay, from opacity 0.35 and a 3px rise, never from nothing, so a change of figure never shows an empty panel.
+- **Below 73.75rem the sheet rises** from the Sources bar over 220ms, from where the bar sits (a translate of the sheet's height less 2.5rem), so it grows out of the bar instead of arriving from off the screen.
+- **The change mark** settles in from 2.2x over 200ms, and stays until the next edit.
+The legend's chevron turns a quarter turn when its disclosure opens; nothing else transitions. **Reduced motion** keeps every change visible without travel: the leader, the moved mark, the source and the sheet each fade in instead (120ms, 160ms, 120ms and 140ms), and nothing slides, draws or scales.
 
 ## Do's and Don'ts
 
@@ -457,7 +514,13 @@ State changes only, 150 to 200ms. The leader draws, the change mark settles, the
 - **Do** strike through a figure Claude gave that the app cannot find, in place, in error ink with its unit, and say why in words; the check is the app's, and the page says so.
 - **Do** give every Claude request a visible status line that is a polite live region, and mark the result area `aria-busy`.
 - **Do** set prose at a 68ch measure, with caveats as numbered notes keyed in claret, and put figures in prose in their source form with proportional digits.
-- **Do** let a table wider than its column fade at its right edge while columns lie beyond it.
+- **Do** let a table that overflows its column by more than the 24px gutter fade at whichever edge has more columns, starting the left fade after the pinned labels, and let its header stick to the page under the company bar otherwise.
+- **Do** edge every field, segmented control and text button in `field-border`, and keep `rule-strong` for hairlines.
+- **Do** write breakpoints in rem, and give the narrow layout its Sources bar so the panel is never out of reach.
+- **Do** set a computed figure's arithmetic in the sources panel as a tape: each term in its own source form, applied in turn, a rule, then the result named.
+- **Do** keep every motion to a settle of 160 to 220ms (the leader 180, the source 160, the sheet 220, the moved mark 200) and give each a fade of 120 to 160ms under reduced motion.
+- **Do** write dates as "Dec 7, 2026", model names as "Claude Sonnet 5.5", industries by their plain names, and "DCF" and "LBO" spelled out in a lead title.
+- **Do** give the front door and the 404 the rail's own shell, and prove claims on the landing page with a count, a date and a source line.
 
 ### Don't:
 - **Don't** build a fintech dashboard of metric tiles, or a terminal costume (no monospace display, no phosphor greens on black).
@@ -473,3 +536,9 @@ State changes only, 150 to 200ms. The leader draws, the change mark settles, the
 - **Don't** put sentences or quoted passages into a Sheet; a result of words gets the plain reading table.
 - **Don't** hide, soften or silently drop a figure that failed the check, and don't show a second "Write it again".
 - **Don't** use bullets for caveats, or a figure's colour alone to say it failed.
+- **Don't** build the landing page as a headline over a button and a row of feature cards; the tear sheet is the page, and its legend is read-only.
+- **Don't** reverse out the DCF exit-multiple grid unless the exit multiple is the method in use.
+- **Don't** let a hairline colour (`rule-strong`) stand as the edge of something to type in or press.
+- **Don't** focus the search on load on the landing page, or leave a phone user with no way to reach the sources panel.
+- **Don't** travel or scale under reduced motion; fade.
+- **Don't** repeat the share image's hex values or its dashed stand-in for a dotted underline anywhere else; they exist because the image renderer reads no CSS.

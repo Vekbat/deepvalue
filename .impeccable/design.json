@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-08T18:00:00.000Z",
+  "generatedAt": "2026-12-08T09:39:59.000Z",
   "title": "Design System: Valuation Toolkit",
   "extensions": {
     "colorMeta": {
@@ -198,6 +198,21 @@
           "oklch(0.86 0.020 255)",
           "oklch(0.95 0.009 255)"
         ]
+      },
+      "field-border": {
+        "role": "neutral",
+        "displayName": "Field Border",
+        "canonical": "oklch(0.62 0.012 255)",
+        "tonalRamp": [
+          "oklch(0.2 0.005 255)",
+          "oklch(0.3 0.012 255)",
+          "oklch(0.4 0.012 255)",
+          "oklch(0.5 0.012 255)",
+          "oklch(0.62 0.012 255)",
+          "oklch(0.74 0.012 255)",
+          "oklch(0.86 0.012 255)",
+          "oklch(0.95 0.005 255)"
+        ]
       }
     },
     "typographyMeta": {
@@ -211,7 +226,7 @@
       },
       "lead": {
         "displayName": "Lead",
-        "purpose": "Product wordmark, share price, start-page intro. 15px. The memo's summary paragraph is also this size, at weight 400."
+        "purpose": "Product wordmark, share price, the landing intro and the 404 explanation (400), company name on a phone. 15px. The memo's summary paragraph is also this size, at weight 400."
       },
       "body": {
         "displayName": "Body",
@@ -240,7 +255,7 @@
       {
         "name": "rising-sheet",
         "value": "0 -12px 32px -12px oklch(0.2 0.05 14 / 0.4)",
-        "purpose": "The sources sheet below 1180px."
+        "purpose": "The sources sheet below 73.75rem."
       },
       {
         "name": "selection-edge",
@@ -252,26 +267,44 @@
       {
         "name": "leader-draw",
         "value": "180ms cubic-bezier(0.16, 1, 0.3, 1)",
-        "purpose": "The leader line draws from the figure to its source when the reader picks a figure."
+        "purpose": "The leader line draws from the figure to the panel when the reader picks a figure. Reduced motion: 120ms fade."
+      },
+      {
+        "name": "source-settle",
+        "value": "160ms cubic-bezier(0.16, 1, 0.3, 1), from opacity 0.35 and translateY(3px), no delay",
+        "purpose": "The source settles into the panel as the line arrives; never from empty. Reduced motion: 120ms fade."
+      },
+      {
+        "name": "sheet-rise",
+        "value": "220ms cubic-bezier(0.16, 1, 0.3, 1), from translateY(100% - 2.5rem)",
+        "purpose": "Below 73.75rem the sources sheet rises out of the Sources bar. Reduced motion: 140ms fade."
       },
       {
         "name": "moved-settle",
-        "value": "200ms cubic-bezier(0.16, 1, 0.3, 1)",
-        "purpose": "The change mark settles in from 2.2x scale. Both animations are removed under reduced motion."
+        "value": "200ms cubic-bezier(0.16, 1, 0.3, 1), from scale 2.2",
+        "purpose": "The change mark settles in. Reduced motion: 160ms fade."
       }
     ],
     "breakpoints": [
       {
         "name": "phone",
-        "value": "760px"
+        "value": "47.5rem (760px), max-width"
+      },
+      {
+        "name": "landing-stack",
+        "value": "68.75rem (1100px), max-width"
       },
       {
         "name": "sources-sheet",
-        "value": "1180px"
+        "value": "73.75rem (1180px), max-width; the panel is a column from 73.8125rem (1181px), min-width"
       },
       {
         "name": "exhibits-stack",
-        "value": "1320px"
+        "value": "82.5rem (1320px), max-width"
+      },
+      {
+        "name": "range-hidden",
+        "value": "56rem (896px), max-width: the 52-week range leaves the company bar"
       }
     ]
   },
@@ -312,8 +345,8 @@
       "name": "Company search",
       "kind": "input",
       "refersTo": "search-field",
-      "description": "The shell's search field with its slash key hint.",
-      "html": "<div class=\"ds-wrap\"><input class=\"ds-search\" placeholder=\"Ticker or company\"><kbd>/</kbd></div>",
+      "description": "The shell's search field with its ⌘K key hint (hidden on touch).",
+      "html": "<div class=\"ds-wrap\"><input class=\"ds-search\" placeholder=\"Ticker or company\"><kbd>⌘K</kbd></div>",
       "css": ".ds-wrap{position:relative;background:oklch(0.285 0.082 14);padding:12px;width:216px}.ds-search{box-sizing:border-box;width:100%;height:36px;padding:0 32px;border:1px solid oklch(0.4 0.08 14);border-radius:2px;background:oklch(0.345 0.092 14);color:oklch(0.965 0.012 30);font:13px Archivo, ui-sans-serif, system-ui, sans-serif;outline:none}.ds-search::placeholder{color:oklch(0.82 0.035 20)}.ds-search:focus{border-color:oklch(0.965 0.012 30)}.ds-wrap kbd{position:absolute;right:20px;top:50%;transform:translateY(-50%);border:1px solid oklch(0.4 0.08 14);border-radius:2px;padding:0 4px;font:11px/16px Archivo, ui-sans-serif, system-ui, sans-serif;color:oklch(0.82 0.035 20)}"
     },
     {
@@ -322,7 +355,7 @@
       "refersTo": "segmented-option-current",
       "description": "A few visible, mutually exclusive options; the selected one is reversed.",
       "html": "<div class=\"ds-seg\" role=\"radiogroup\"><button role=\"radio\" aria-checked=\"false\">5 years</button><button role=\"radio\" aria-checked=\"true\">7 years</button><button role=\"radio\" aria-checked=\"false\">10 years</button></div>",
-      "css": ".ds-seg{display:inline-flex;padding:2px;border:1px solid oklch(0.7 0.012 255);border-radius:2px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262);}.ds-seg button{height:26px;padding:0 10px;border:0;border-radius:1px;background:none;color:oklch(0.4 0.018 262);font:inherit;cursor:pointer}.ds-seg button:hover{background:oklch(0.935 0.009 250);color:oklch(0.225 0.018 262)}.ds-seg button[aria-checked=\"true\"]{background:oklch(0.225 0.018 262);color:oklch(0.988 0.003 250);font-weight:600}.ds-seg button:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:1px}"
+      "css": ".ds-seg{display:inline-flex;padding:2px;border:1px solid oklch(0.62 0.012 255);border-radius:2px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262);}.ds-seg button{height:26px;padding:0 10px;border:0;border-radius:1px;background:none;color:oklch(0.4 0.018 262);font:inherit;cursor:pointer}.ds-seg button:hover{background:oklch(0.935 0.009 250);color:oklch(0.225 0.018 262)}.ds-seg button[aria-checked=\"true\"]{background:oklch(0.225 0.018 262);color:oklch(0.988 0.003 250);font-weight:600}.ds-seg button:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:1px}"
     },
     {
       "name": "Text button",
@@ -330,7 +363,7 @@
       "refersTo": "text-button",
       "description": "The one text-bearing button style in the work area: view links, import and download, form submits, notice actions.",
       "html": "<button class=\"ds-btn\">Open the DCF</button>",
-      "css": ".ds-btn{height:28px;padding:0 10px;border:1px solid oklch(0.7 0.012 255);border-radius:2px;background:oklch(0.988 0.003 250);color:oklch(0.225 0.018 262);font:600 13px Archivo, ui-sans-serif, system-ui, sans-serif;cursor:pointer}.ds-btn:hover{background:oklch(0.935 0.009 250)}.ds-btn:active{background:oklch(0.885 0.008 250)}.ds-btn:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:1px}"
+      "css": ".ds-btn{height:28px;padding:0 10px;border:1px solid oklch(0.62 0.012 255);border-radius:2px;background:oklch(0.988 0.003 250);color:oklch(0.225 0.018 262);font:600 13px Archivo, ui-sans-serif, system-ui, sans-serif;cursor:pointer}.ds-btn:hover{background:oklch(0.935 0.009 250)}.ds-btn:active{background:oklch(0.885 0.008 250)}.ds-btn:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:1px}"
     },
     {
       "name": "Labelled text field",
@@ -338,7 +371,7 @@
       "refersTo": "text-field",
       "description": "A field with its label above and a unit hint; the same 28px field wraps the date picker and the select. Invalid takes an error border and tint and is tied to a message above the fields.",
       "html": "<div class=\"ds-form\"><div class=\"ds-err\" id=\"ds-msg\">Name the target.</div><label class=\"ds-f\"><span>Target</span><input aria-invalid=\"true\" aria-describedby=\"ds-msg\"></label><label class=\"ds-f\"><span>Announced</span><input type=\"date\"></label><label class=\"ds-f\"><span>Paid in</span><select><option>Cash</option><option>Stock</option></select></label><label class=\"ds-f\"><span>Enterprise value <i>· $ millions</i></span><input class=\"ds-fig\" value=\"4,200\"></label></div>",
-      "css": ".ds-form{display:grid;gap:10px;width:260px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262)}.ds-err{padding:8px 12px;border:1px solid oklch(0.47 0.18 28);border-radius:2px;background:oklch(0.955 0.03 28)}.ds-f{display:block}.ds-f span{display:block;margin-bottom:4px;font-size:11px;color:oklch(0.4 0.018 262)}.ds-f i{font-style:normal;color:oklch(0.5 0.016 262)}.ds-f input,.ds-f select{box-sizing:border-box;width:100%;height:28px;padding:0 8px;border:1px solid oklch(0.7 0.012 255);border-radius:2px;background:oklch(0.988 0.003 250);color:oklch(0.225 0.018 262);font:inherit}.ds-f input[aria-invalid=\"true\"]{border-color:oklch(0.47 0.18 28);background:oklch(0.955 0.03 28)}.ds-f input:focus-visible,.ds-f select:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:1px}.ds-fig{text-align:right;font-stretch:82%;font-variant-numeric:tabular-nums lining-nums}"
+      "css": ".ds-form{display:grid;gap:10px;width:260px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262)}.ds-err{padding:8px 12px;border:1px solid oklch(0.47 0.18 28);border-radius:2px;background:oklch(0.955 0.03 28)}.ds-f{display:block}.ds-f span{display:block;margin-bottom:4px;font-size:11px;color:oklch(0.4 0.018 262)}.ds-f i{font-style:normal;color:oklch(0.5 0.016 262)}.ds-f input,.ds-f select{box-sizing:border-box;width:100%;height:28px;padding:0 8px;border:1px solid oklch(0.62 0.012 255);border-radius:2px;background:oklch(0.988 0.003 250);color:oklch(0.225 0.018 262);font:inherit}.ds-f input[aria-invalid=\"true\"]{border-color:oklch(0.47 0.18 28);background:oklch(0.955 0.03 28)}.ds-f input:focus-visible,.ds-f select:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:1px}.ds-fig{text-align:right;font-stretch:82%;font-variant-numeric:tabular-nums lining-nums}"
     },
     {
       "name": "Sample-data chart bar",
@@ -370,7 +403,7 @@
       "refersTo": "text-button-disabled",
       "description": "While Claude is working the button is disabled and its label is in the present tense.",
       "html": "<button class=\"ds-btn\">Write the memo</button> <button class=\"ds-btn\" disabled aria-disabled=\"true\">Writing the memo</button>",
-      "css": ".ds-btn{height:28px;padding:0 10px;border:1px solid oklch(0.7 0.012 255);border-radius:2px;background:oklch(0.988 0.003 250);color:oklch(0.225 0.018 262);font:600 13px Archivo, ui-sans-serif, system-ui, sans-serif;cursor:pointer}.ds-btn:hover{background:oklch(0.935 0.009 250)}.ds-btn:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:1px}.ds-btn:disabled{cursor:default;border-color:oklch(0.885 0.008 250);color:oklch(0.5 0.016 262)}.ds-btn:disabled:hover{background:oklch(0.988 0.003 250)}"
+      "css": ".ds-btn{height:28px;padding:0 10px;border:1px solid oklch(0.62 0.012 255);border-radius:2px;background:oklch(0.988 0.003 250);color:oklch(0.225 0.018 262);font:600 13px Archivo, ui-sans-serif, system-ui, sans-serif;cursor:pointer}.ds-btn:hover{background:oklch(0.935 0.009 250)}.ds-btn:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:1px}.ds-btn:disabled{cursor:default;border-color:oklch(0.885 0.008 250);color:oklch(0.5 0.016 262)}.ds-btn:disabled:hover{background:oklch(0.988 0.003 250)}"
     },
     {
       "name": "Multi-line field",
@@ -378,7 +411,7 @@
       "refersTo": "text-area",
       "description": "The announcement field: six rows, read-only while Claude reads, invalid with an error border and tint tied to a notice above it. The hint beside the button stays neutral.",
       "html": "<div class=\"ds-ta\"><div class=\"ds-err\" id=\"ds-ta-msg\">Paste the announcement's text first.</div><label for=\"ds-ta-f\">Announcement text <i>· up to 400,000 characters</i></label><textarea id=\"ds-ta-f\" rows=\"4\" aria-invalid=\"true\" aria-describedby=\"ds-ta-msg\"></textarea><p><button class=\"ds-b\">Read the terms</button> <span>The text is sent to Claude through this app's server.</span></p></div>",
-      "css": ".ds-ta{width:340px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262)}.ds-err{padding:8px 12px;margin-bottom:10px;border:1px solid oklch(0.47 0.18 28);border-radius:2px;background:oklch(0.955 0.03 28)}.ds-ta label{display:block;margin-bottom:4px;font-size:11px;color:oklch(0.4 0.018 262)}.ds-ta i{font-style:normal;color:oklch(0.5 0.016 262)}.ds-ta textarea{box-sizing:border-box;display:block;width:100%;padding:6px 8px;border:1px solid oklch(0.7 0.012 255);border-radius:2px;background:oklch(0.988 0.003 250);color:oklch(0.225 0.018 262);font:inherit}.ds-ta textarea[aria-invalid=\"true\"]{border-color:oklch(0.47 0.18 28);background:oklch(0.955 0.03 28)}.ds-ta textarea:read-only{color:oklch(0.4 0.018 262)}.ds-ta textarea:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:1px}.ds-ta p{display:flex;gap:12px;align-items:center;margin:8px 0 0}.ds-ta p span{font-size:11px;color:oklch(0.5 0.016 262)}.ds-b{height:28px;padding:0 10px;border:1px solid oklch(0.7 0.012 255);border-radius:2px;background:oklch(0.988 0.003 250);color:oklch(0.225 0.018 262);font:600 13px Archivo, ui-sans-serif, system-ui, sans-serif}"
+      "css": ".ds-ta{width:340px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262)}.ds-err{padding:8px 12px;margin-bottom:10px;border:1px solid oklch(0.47 0.18 28);border-radius:2px;background:oklch(0.955 0.03 28)}.ds-ta label{display:block;margin-bottom:4px;font-size:11px;color:oklch(0.4 0.018 262)}.ds-ta i{font-style:normal;color:oklch(0.5 0.016 262)}.ds-ta textarea{box-sizing:border-box;display:block;width:100%;padding:6px 8px;border:1px solid oklch(0.62 0.012 255);border-radius:2px;background:oklch(0.988 0.003 250);color:oklch(0.225 0.018 262);font:inherit}.ds-ta textarea[aria-invalid=\"true\"]{border-color:oklch(0.47 0.18 28);background:oklch(0.955 0.03 28)}.ds-ta textarea:read-only{color:oklch(0.4 0.018 262)}.ds-ta textarea:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:1px}.ds-ta p{display:flex;gap:12px;align-items:center;margin:8px 0 0}.ds-ta p span{font-size:11px;color:oklch(0.5 0.016 262)}.ds-b{height:28px;padding:0 10px;border:1px solid oklch(0.62 0.012 255);border-radius:2px;background:oklch(0.988 0.003 250);color:oklch(0.225 0.018 262);font:600 13px Archivo, ui-sans-serif, system-ui, sans-serif}"
     },
     {
       "name": "Reading result table",
@@ -395,11 +428,43 @@
       "description": "A 68ch page: summary at the Lead size, a section heading, a paragraph with figures in their source forms (blue dotted input, green market, derived italic, model upright) and one the app cannot find, struck through in error colour; caveats as numbered notes keyed in claret; the attribution line in the note size.",
       "html": "<article class=\"ds-memo\"><p class=\"ds-sum\">Three methods have results, against a share price of <button class=\"ds-f ds-m\">$475.12</button>. A financial buyer could pay <button class=\"ds-f\">$466.54</button>.</p><h3>Discounted cash flow</h3><p>Cash flows are discounted at <s class=\"ds-un\">7.06%</s> over <button class=\"ds-f ds-i\">5</button> years, with an exit multiple of <button class=\"ds-f ds-i\">9.6x</button>.</p><div class=\"ds-cav\"><h3>Before relying on this</h3><ol><li><b>1</b><span>Operating income is estimated, so the margins are too.</span></li></ol></div><p class=\"ds-att\">Written by Claude from the results in this app. An educational tool, not investment advice.</p></article>",
       "css": ".ds-memo{width:420px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262)}.ds-memo p{margin:6px 0 0;line-height:1.625}.ds-memo .ds-sum{margin:0;font-size:15px}.ds-memo h3{margin:20px 0 0;font-size:13px;font-weight:600}.ds-f{display:inline;padding:0;border:0;border-radius:1px;background:none;font:inherit;font-stretch:82%;font-variant-numeric:proportional-nums lining-nums;color:oklch(0.225 0.018 262);cursor:pointer}.ds-f:hover{background:oklch(0.935 0.009 250)}.ds-f:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:1px}.ds-m{color:oklch(0.4 0.105 158)}.ds-i{color:oklch(0.44 0.2 264);text-decoration:underline dotted 1px;text-underline-offset:0.2em}.ds-un{font-stretch:82%;font-variant-numeric:proportional-nums lining-nums;color:oklch(0.47 0.18 28);text-decoration:line-through 1.5px}.ds-cav{margin-top:20px;padding-top:12px;border-top:1px solid oklch(0.885 0.008 250)}.ds-cav h3{margin:0}.ds-cav ol{margin:6px 0 0;padding:0;list-style:none;color:oklch(0.4 0.018 262);line-height:1.625}.ds-cav li{display:grid;grid-template-columns:1.25rem 1fr}.ds-cav b{font-weight:600;color:oklch(0.44 0.14 14)}.ds-att{margin-top:20px!important;font-size:11px;color:oklch(0.5 0.016 262)}"
+    },
+    {
+      "name": "Sources bar",
+      "kind": "nav",
+      "refersTo": "sources-bar",
+      "description": "Below 1181px a persistent 40px bar at the foot of the screen opens the panel on the view's headline figure; the sheet rises from it.",
+      "html": "<button class=\"ds-dock\"><span><b>Sources</b> · select any figure to see where it comes from</span><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" aria-hidden=\"true\"><path d=\"M12 19V5M5 12l7-7 7 7\"/></svg></button>",
+      "css": ".ds-dock{display:flex;align-items:center;justify-content:space-between;width:360px;height:40px;padding:0 16px;border:0;border-top:1px solid oklch(0.7 0.012 255);background:oklch(0.966 0.006 250);color:oklch(0.4 0.018 262);font:13px Archivo, ui-sans-serif, system-ui, sans-serif;text-align:left;cursor:pointer}.ds-dock b{color:oklch(0.225 0.018 262)}.ds-dock:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:-2px}"
+    },
+    {
+      "name": "Calculator's tape",
+      "kind": "custom",
+      "refersTo": "sources-panel",
+      "description": "The arithmetic behind a computed figure in the sources panel: terms in their own source forms, each applied in turn, a rule, then the result named.",
+      "html": "<table class=\"ds-tape\"><tbody><tr><td class=\"ds-op\"></td><th>Free cash flow, year 5</th><td class=\"ds-d\">2,214</td></tr><tr><td class=\"ds-op\">÷</td><th>WACC less growth</th><td class=\"ds-i\">5.8%</td></tr><tr class=\"ds-tot\"><td class=\"ds-op\">=</td><th>Terminal value</th><td>38,172</td></tr></tbody></table>",
+      "css": ".ds-tape{width:260px;border-collapse:collapse;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:12.5px;line-height:1.3;color:oklch(0.225 0.018 262);font-stretch:82%;font-variant-numeric:tabular-nums lining-nums}.ds-tape th{padding:2px 8px 2px 0;text-align:left;font-weight:400;font-stretch:100%;color:oklch(0.4 0.018 262)}.ds-tape td{padding:2px 0;text-align:right;white-space:nowrap}.ds-op{width:16px;padding-right:4px!important;text-align:left!important;color:oklch(0.4 0.018 262)}.ds-d{font-style:italic}.ds-i{color:oklch(0.44 0.2 264);text-decoration:underline dotted;text-underline-offset:3px}.ds-tot th,.ds-tot td{border-top:1px solid oklch(0.225 0.018 262);font-weight:600;color:oklch(0.225 0.018 262)}"
+    },
+    {
+      "name": "Evidence ledger",
+      "kind": "custom",
+      "refersTo": "exhibit-title",
+      "description": "Landing page: a plain table of claims and their evidence under an ink rule, claim in 600, evidence in ink-2.",
+      "html": "<table class=\"ds-led\"><tbody><tr><th>Every figure traces to a filing or a formula</th><td>Each statement line keeps its filing, tag and period; each model result keeps its formula.</td></tr><tr><th>The deal reader does not invent</th><td>58 of 58 fields were found in six SEC announcements.</td></tr></tbody></table>",
+      "css": ".ds-led{width:420px;border-collapse:collapse;border-top:1px solid oklch(0.225 0.018 262);font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;text-align:left;color:oklch(0.4 0.018 262)}.ds-led tr{border-bottom:1px solid oklch(0.885 0.008 250);vertical-align:top}.ds-led th{width:150px;padding:8px 20px 8px 0;font-weight:600;color:oklch(0.225 0.018 262)}.ds-led td{padding:8px 0}"
+    },
+    {
+      "name": "Page index",
+      "kind": "nav",
+      "refersTo": "page-index-link",
+      "description": "'On this page' links under a long view's lead title, claret and underlined.",
+      "html": "<nav class=\"ds-pi\"><span>On this page:</span> <a href=\"#a\">Sensitivities</a> <a href=\"#b\">Reverse DCF</a></nav>",
+      "css": ".ds-pi{display:flex;flex-wrap:wrap;gap:4px 16px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.4 0.018 262)}.ds-pi a{color:oklch(0.44 0.14 14);text-decoration:underline;text-decoration-color:oklch(0.44 0.14 14 / 0.4);text-underline-offset:0.18em}.ds-pi a:hover{text-decoration-color:oklch(0.44 0.14 14)}.ds-pi a:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:1px}"
     }
   ],
   "narrative": {
     "northStar": "The Live Pitch Book",
-    "overview": "Every screen is a page from a banker's pitch book that happens to be live: an exhibit with a takeaway for a title, the evidence beneath it, and its sources at its foot. The shell is a deep claret (the rail and the company bar); the work area is a cool paper-white with a second, slightly cooler neutral for panels. There are no cards, no metric tiles and no resting shadows. Hairline rules and tinted bands do the dividing, and the square 2px corner is the only corner.\n\nThe system exists to make a number defensible. Where a figure came from is told by form as well as colour. A selected figure draws a one-pixel claret leader to its entry in the sources panel. Density is high and the scale is fixed.\n\nThe dark theme is designed on its own: the shell stays claret and the work area drops to a wine-black of the same hue beside it.",
+    "overview": "Every screen is a page from a banker's pitch book that happens to be live: an exhibit with a takeaway for a title, the evidence beneath it, and its sources at its foot. The shell is a deep claret (the rail and the company bar); the work area is a cool paper-white with a second, slightly cooler neutral for panels. There are no cards, no metric tiles and no resting shadows. Hairline rules and tinted bands do the dividing, and the square 2px corner is the only corner.\n\nThe system exists to make a number defensible. Where a figure came from is told by form as well as colour: read from a filing or a market price is green and upright, derived is italic, estimated is italic with a ring after it, computed by a model is plain ink, the analyst's own input is blue with a dotted underline, and a model's override is blue with a solid one. Words the analyst typed (a deal's target, its acquirer) are an entry: plain ink, set left. A selected figure draws a one-pixel claret leader to its entry in the sources panel. Density is high and the scale is fixed: this is a tool read at one distance, at a desk, beside a spreadsheet.\n\nThe dark theme is designed on its own: the shell stays claret and the work area drops to a wine-black of the same hue (hue 14) beside it. It is not an inversion of the light theme.",
     "keyCharacteristics": [
       "One grotesque family (Archivo) with a width axis: normal width for text, a narrower cut (82%) for every figure.",
       "One figure size per table; rank is carried by weight, rule, band and reversal, never by size.",
@@ -410,7 +475,9 @@
       "Seven views in one world: Overview, Financials, Comps, Precedents, DCF, LBO, Memo. Comps and Precedents reuse the exhibit, the sheet and the figure cell; they add fields, text cells and sample data, not a new vocabulary. The two features that use Claude (reading a deal from an announcement on Precedents, and the Memo) stay inside the same world: they add a multi-line field, a result table of sentences and a page of prose, and every figure Claude returns is checked by the app and shown in the same source forms.",
       "Sample data is always named as such and never drawn as a real method.",
       "A figure Claude gives that the app cannot find is struck through where it stands, in a quiet or an error ink. It is never hidden, softened or counted.",
-      "What a view has made (a written memo, a pasted announcement and its reading) is kept while the company is open, so leaving a view to change an assumption does not discard it."
+      "What a view has made (a written memo, a pasted announcement and its reading) is kept while the company is open, so leaving a view to change an assumption does not discard it. A session is also kept per company in the browser and offered back, with a way to start again.",
+      "The front door is the same world, not a marketing page: the landing page is a live tear sheet in the app's own shell (a real company's football field and key figures, one figure selected with its source beside it), then an evidence ledger, a plain account of how the app is built, and a directory of the saved companies. The 404 page and the share image are drawn from the same rail, rules and tokens.",
+      "Words are plain and exact: industries by their plain names, dates as \"Dec 7, 2026\" everywhere, models by their name (\"Claude Sonnet 5.5\"), and \"DCF\" and \"LBO\" spelled out in the lead titles that introduce them."
     ],
     "rules": [
       {
@@ -427,6 +494,11 @@
         "name": "The Same Hue Dark Rule",
         "body": "The dark theme keeps the shell claret and moves the work area to hue 14 at low lightness. It is designed per role, not derived by inverting the light values.",
         "section": "colors"
+      },
+      {
+        "name": "The Pretty Wrap Rule",
+        "body": "Running text (p, li, dd) sets text-wrap-style: pretty, so a paragraph never ends on one short word; only the style is set, so text that must stay on one line keeps its no-wrap. Exhibit descriptions hold to 62ch, exhibit titles are balanced and at most 78ch, the landing intro is 68ch, and the 404's explanation 60ch.",
+        "section": "typography"
       },
       {
         "name": "The One Size Per Table Rule",
@@ -455,38 +527,50 @@
       }
     ],
     "dos": [
-      "Do give every exhibit a takeaway title computed from its data, and a \"Source:\" line at its foot.",
-      "Do mark each figure by its origin in form and colour together, and add a legend entry for any new form.",
-      "Do use one figure size per table (12.5px, 82% width, tabular lining digits) and carry rank with weight, rule, band or reversal.",
-      "Do show negatives in parentheses, percentages to one decimal, multiples to one decimal with an \"x\", per-share amounts to two decimals, and a missing value as an em dash with a stated reason.",
-      "Do keep claret for selection, the current item and the leader line; keep blue for editable inputs and green for filed figures.",
-      "Do design the dark theme per role on the hue-14 wine-black ground, and check chart colours against both grounds.",
-      "Do put text-bearing controls at 2px corners and 26px to 36px heights, with 1px hairline borders.",
-      "Do pair every status colour with an icon or words.",
-      "Do name sample data as sample in the title, the band label, the bar's caption and each figure's source text, and draw its bar hatched and outlined.",
-      "Do place chart values the same way for every bar of a chart, by the chart's own width.",
-      "Do tie an invalid field to an error message above the fields with `aria-invalid` and `aria-describedby`.",
-      "Do set words in a table of figures left at normal width, and put a row's remove control beside its label.",
-      "Do use the text button for every text-bearing action in the work area, and disable it with a present-tense label while the work is out.",
-      "Do strike through a figure Claude gave that the app cannot find, in place, in error ink with its unit, and say why in words; the check is the app's, and the page says so.",
-      "Do give every Claude request a visible status line that is a polite live region, and mark the result area `aria-busy`.",
-      "Do set prose at a 68ch measure, with caveats as numbered notes keyed in claret, and put figures in prose in their source form with proportional digits.",
-      "Do let a table wider than its column fade at its right edge while columns lie beyond it."
+      "**Do** give every exhibit a takeaway title computed from its data, and a \"Source:\" line at its foot.",
+      "**Do** mark each figure by its origin in form and colour together, and add a legend entry for any new form.",
+      "**Do** use one figure size per table (12.5px, 82% width, tabular lining digits) and carry rank with weight, rule, band or reversal.",
+      "**Do** show negatives in parentheses, percentages to one decimal, multiples to one decimal with an \"x\", per-share amounts to two decimals, and a missing value as an em dash with a stated reason.",
+      "**Do** keep claret for selection, the current item and the leader line; keep blue for editable inputs and green for filed figures.",
+      "**Do** design the dark theme per role on the hue-14 wine-black ground, and check chart colours against both grounds.",
+      "**Do** put text-bearing controls at 2px corners and 26px to 36px heights, with 1px hairline borders.",
+      "**Do** pair every status colour with an icon or words.",
+      "**Do** name sample data as sample in the title, the band label, the bar's caption and each figure's source text, and draw its bar hatched and outlined.",
+      "**Do** place chart values the same way for every bar of a chart, by the chart's own width.",
+      "**Do** tie an invalid field to an error message above the fields with `aria-invalid` and `aria-describedby`.",
+      "**Do** set words in a table of figures left at normal width, and put a row's remove control beside its label.",
+      "**Do** use the text button for every text-bearing action in the work area, and disable it with a present-tense label while the work is out.",
+      "**Do** strike through a figure Claude gave that the app cannot find, in place, in error ink with its unit, and say why in words; the check is the app's, and the page says so.",
+      "**Do** give every Claude request a visible status line that is a polite live region, and mark the result area `aria-busy`.",
+      "**Do** set prose at a 68ch measure, with caveats as numbered notes keyed in claret, and put figures in prose in their source form with proportional digits.",
+      "**Do** let a table that overflows its column by more than the 24px gutter fade at whichever edge has more columns, starting the left fade after the pinned labels, and let its header stick to the page under the company bar otherwise.",
+      "**Do** edge every field, segmented control and text button in `field-border`, and keep `rule-strong` for hairlines.",
+      "**Do** write breakpoints in rem, and give the narrow layout its Sources bar so the panel is never out of reach.",
+      "**Do** set a computed figure's arithmetic in the sources panel as a tape: each term in its own source form, applied in turn, a rule, then the result named.",
+      "**Do** keep every motion to a settle of 160 to 220ms (the leader 180, the source 160, the sheet 220, the moved mark 200) and give each a fade of 120 to 160ms under reduced motion.",
+      "**Do** write dates as \"Dec 7, 2026\", model names as \"Claude Sonnet 5.5\", industries by their plain names, and \"DCF\" and \"LBO\" spelled out in a lead title.",
+      "**Do** give the front door and the 404 the rail's own shell, and prove claims on the landing page with a count, a date and a source line."
     ],
     "donts": [
-      "Don't build a fintech dashboard of metric tiles, or a terminal costume (no monospace display, no phosphor greens on black).",
-      "Don't put shadows on surfaces at rest; use them only for things that float over the page.",
-      "Don't wrap content in cards or round the corners past 2px.",
-      "Don't vary figure size inside a table to show importance.",
-      "Don't let a chart replace the table it summarises; every chart value also appears in a figure cell that can be selected.",
-      "Don't use claret, blue or green for decoration, and don't carry meaning by colour alone.",
-      "Don't show zero for a missing line.",
-      "Don't draw sample data as a solid bar, or count it among the methods.",
-      "Don't size a reference mark from the scale; it follows its label in em.",
-      "Don't introduce a second typeface; width and weight are the system's range.",
-      "Don't put sentences or quoted passages into a Sheet; a result of words gets the plain reading table.",
-      "Don't hide, soften or silently drop a figure that failed the check, and don't show a second \"Write it again\".",
-      "Don't use bullets for caveats, or a figure's colour alone to say it failed."
+      "**Don't** build a fintech dashboard of metric tiles, or a terminal costume (no monospace display, no phosphor greens on black).",
+      "**Don't** put shadows on surfaces at rest; use them only for things that float over the page.",
+      "**Don't** wrap content in cards or round the corners past 2px.",
+      "**Don't** vary figure size inside a table to show importance.",
+      "**Don't** let a chart replace the table it summarises; every chart value also appears in a figure cell that can be selected.",
+      "**Don't** use claret, blue or green for decoration, and don't carry meaning by colour alone.",
+      "**Don't** show zero for a missing line.",
+      "**Don't** draw sample data as a solid bar, or count it among the methods.",
+      "**Don't** size a reference mark from the scale; it follows its label in em.",
+      "**Don't** introduce a second typeface; width and weight are the system's range.",
+      "**Don't** put sentences or quoted passages into a Sheet; a result of words gets the plain reading table.",
+      "**Don't** hide, soften or silently drop a figure that failed the check, and don't show a second \"Write it again\".",
+      "**Don't** use bullets for caveats, or a figure's colour alone to say it failed.",
+      "**Don't** build the landing page as a headline over a button and a row of feature cards; the tear sheet is the page, and its legend is read-only.",
+      "**Don't** reverse out the DCF exit-multiple grid unless the exit multiple is the method in use.",
+      "**Don't** let a hairline colour (`rule-strong`) stand as the edge of something to type in or press.",
+      "**Don't** focus the search on load on the landing page, or leave a phone user with no way to reach the sources panel.",
+      "**Don't** travel or scale under reduced motion; fade.",
+      "**Don't** repeat the share image's hex values or its dashed stand-in for a dotted underline anywhere else; they exist because the image renderer reads no CSS."
     ]
   }
 }
