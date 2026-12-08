@@ -281,6 +281,23 @@ describe("workspace defaults", () => {
     expect(inputs.dcf.exitMultiple).toBe(12);
     expect(inputs.dcf.debtWeight).toBeCloseTo(0.25 / 1.25, 12);
     expect(notes.some((note) => note.includes("No share price is available"))).toBe(true);
+    expect(inputs.dcf.capitalBasis).toBe("industry");
+  });
+
+  it("open a company holding net cash with no price at no debt, not the industry's borrowing", () => {
+    const cashRich = company();
+    cashRich.annual.balanceSheets = cashRich.annual.balanceSheets.map((s) => ({ ...s, cashAndCashEquivalents: 500 * M, netDebt: -300 * M }));
+    const relevering = { ...reference, industryUnleveredBeta: 0.8, industryTaxRate: 0.2 };
+    const unpriced = defaultInputs(cashRich, null, relevering).inputs.dcf;
+    expect(unpriced.capitalBasis).toBe("netCash");
+    expect(unpriced.debtWeight).toBe(0);
+    expect(unpriced.equityWeight).toBe(1);
+    // The industry's business risk, unlevered.
+    expect(unpriced.beta).toBeCloseTo(0.8, 12);
+    // With a price, its own gross debt at market value, as before.
+    const priced = defaultInputs(cashRich, quote, relevering).inputs.dcf;
+    expect(priced.capitalBasis).toBe("market");
+    expect(priced.debtWeight).toBeCloseTo(200 / 2200, 12);
   });
 
   it("take the cost of debt from the rating the company's interest cover earns", () => {

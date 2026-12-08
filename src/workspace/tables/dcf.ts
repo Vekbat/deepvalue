@@ -232,6 +232,29 @@ function costOfDebtBasis(defaults: WorkspaceInputs): string {
   return `Starting value: the risk-free rate plus Damodaran's default spread for a ${rating.rating} rating, the grade ${cover} earns. What the company pays on old debt can sit well below what new debt would cost.`;
 }
 
+/** What the beta was relevered at, as the starting capital structure was set. */
+function leverageBasis(defaults: WorkspaceInputs): string {
+  switch (defaults.dcf.capitalBasis) {
+    case "netCash":
+      return "no debt: with no share price, a company holding more cash than debt is taken as financed by its equity";
+    case "industry":
+      return "the industry's debt ÷ equity, as there is no share price";
+    default:
+      return "this company's debt ÷ market value of equity";
+  }
+}
+
+function debtWeightBasis(defaults: WorkspaceInputs): string {
+  switch (defaults.dcf.capitalBasis) {
+    case "netCash":
+      return "Starting value: none. There is no share price to weigh debt against, and the company holds more cash than debt, so it is taken as financed by its equity rather than at the industry's borrowing.";
+    case "industry":
+      return "Starting value: the industry's debt as a share of capital, as there is no share price to weigh the company's own debt against.";
+    default:
+      return "Starting value: total debt ÷ (total debt + market value of equity).";
+  }
+}
+
 /** The build-up of the discount rate. */
 export function waccRows(
   inputs: WorkspaceInputs,
@@ -249,7 +272,7 @@ export function waccRows(
     rows: [
       { key: "section-equity", label: "Cost of equity" },
       setting({ field: "riskFreeRate", label: "Risk-free rate", kind: "percent", decimals: 2, min: 0, max: 0.2, basis: riskFreeBasis(displayCurrency()) }),
-      setting({ field: "beta", label: "Beta", kind: "number", decimals: 2, min: 0, max: 4, basis: `Starting value: the ${tableName}, with debt and cash taken out, relevered at this company's debt ÷ market value of equity (the industry's ratio when there is no share price).` }),
+      setting({ field: "beta", label: "Beta", kind: "number", decimals: 2, min: 0, max: 4, basis: `Starting value: the ${tableName}, with debt and cash taken out, relevered at ${leverageBasis(defaults)}.` }),
       setting({ field: "equityRiskPremium", label: "Equity risk premium", kind: "percent", decimals: 2, min: 0, max: 0.2, basis: `Starting value: ${premiumBasis}.` }),
       setting({ field: "sizePremium", label: "Size premium", kind: "percent", decimals: 2, min: 0, max: 0.2, basis: "Starting value: none. Add one for a small company." }),
       setting({ field: "companySpecificPremium", label: "Company-specific premium", kind: "percent", decimals: 2, min: -0.1, max: 0.2, basis: "Starting value: none." }),
@@ -258,7 +281,7 @@ export function waccRows(
       setting({ field: "preTaxCostOfDebt", label: "Pre-tax cost of debt", kind: "percent", decimals: 2, min: 0, max: 0.3, basis: costOfDebtBasis(defaults) }),
       { key: "afterTax", label: "After-tax cost of debt", style: "total", cells: [model(output.wacc.afterTaxCostOfDebt, "percent", "Pre-tax cost of debt × (1 − tax rate).", 2)] },
       { key: "section-weights", label: "Capital structure" },
-      setting({ field: "debtWeight", label: "Debt, % of capital", kind: "percent", min: 0, max: 1, basis: "Starting value: total debt ÷ (total debt + market value of equity), or the industry's when there is no share price." }),
+      setting({ field: "debtWeight", label: "Debt, % of capital", kind: "percent", min: 0, max: 1, basis: debtWeightBasis(defaults) }),
       setting({ field: "equityWeight", label: "Equity, % of capital", kind: "percent", min: 0, max: 1, basis: "Starting value: 100% less debt as a share of capital." }),
       { key: "wacc", label: "WACC", style: "total", cells: [model(output.wacc.wacc, "percent", output.wacc.isOverride ? "Set directly, replacing the build-up above." : "Equity share × cost of equity + debt share × after-tax cost of debt. Shares are rescaled if they do not add to 100%.", 2)] },
     ],

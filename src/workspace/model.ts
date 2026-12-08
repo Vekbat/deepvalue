@@ -120,6 +120,8 @@ export interface DcfSettings {
   periodEnd: string | null;
   /** The credit rating the cost of debt was read from, and the interest cover that gave it. */
   creditRating: { rating: string; interestCover: number | null; netCash?: boolean } | null;
+  /** Where the debt weight and the beta's leverage came from: the market value of equity, the company's net cash, or the industry. */
+  capitalBasis?: "market" | "netCash" | "industry";
 }
 
 export interface DealTranche {
@@ -339,11 +341,16 @@ export function defaultDcfSettings(
   const grade = ratingForInterestCover(interestCover ?? (ebit > 0 ? Number.POSITIVE_INFINITY : 0));
   const preTaxCostOfDebt = clamp(reference.riskFreeRate + grade.spread, reference.riskFreeRate, 0.25);
 
-  // Capital structure at market value when there is a price, else the industry's.
+  // Capital structure at market value when there is a price. Without one, a company holding more
+  // cash than debt is financed by its equity: it opens with no debt, not the industry's borrowing,
+  // and its beta is the industry's business risk unlevered. Anything else takes the industry's.
   const marketValue = quote && entry.dilutedShares > 0 ? quote.price * entry.dilutedShares : null;
   const minorities = minorityClaim(financials, marketValue);
+  const holdsNetCash = entry.netDebt + entry.longTermInvestments < 0;
+  const capitalBasis: "market" | "netCash" | "industry" =
+    marketValue !== null && marketValue > 0 ? "market" : holdsNetCash ? "netCash" : "industry";
   const debtToEquity =
-    marketValue !== null && marketValue > 0 ? entry.totalDebt / marketValue : reference.industryDebtToEquity;
+    capitalBasis === "market" ? entry.totalDebt / marketValue! : capitalBasis === "netCash" ? 0 : reference.industryDebtToEquity;
   const debtWeight = debtToEquity / (1 + debtToEquity);
 
   // Beta: the industry's business risk, relevered at this company's own debt.
@@ -402,6 +409,7 @@ export function defaultDcfSettings(
     valuationDate,
     periodEnd,
     creditRating: { rating: grade.rating, interestCover, netCash },
+    capitalBasis,
   };
 }
 
@@ -576,11 +584,11 @@ export interface DefaultInputs {
 
 /** The note a company opens with when no market data source has a price for it. */
 export const NO_PRICE_NOTE =
-  "No share price is available from a market data source. The buyout is priced off an EBITDA multiple, the capital structure and beta use the industry's debt, and the company is valued at its latest balance sheet date. Enter a price in the bar at the top to compare the results with it.";
+  "No share price is available from a market data source. The buyout is priced off an EBITDA multiple, the capital structure and beta use the industry's debt (none for a company holding more cash than debt), and the company is valued at its latest balance sheet date. Enter a price in the bar at the top to compare the results with it.";
 
 /** The same note once the analyst has entered a price. */
 export const ENTERED_PRICE_NOTE =
-  "The share price was entered by hand; no market data source supplied one. The starting assumptions were set without it: the buyout opens priced off an EBITDA multiple, and the capital structure and beta use the industry's debt.";
+  "The share price was entered by hand; no market data source supplied one. The starting assumptions were set without it: the buyout opens priced off an EBITDA multiple, and the capital structure and beta use the industry's debt (none for a company holding more cash than debt).";
 
 export function defaultInputs(
   financials: HistoricalFinancials,
