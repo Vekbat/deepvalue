@@ -139,7 +139,9 @@ function TearSheet() {
             <ul className="mt-2 space-y-0.5 text-note text-ink-3">
               {field.missing.map((entry) => (
                 <li key={entry.id}>
-                  {entry.label}: {entry.reason}
+                  {entry.method === "precedents"
+                    ? "Precedent transactions are not on this chart: that method needs real deals, which the analyst enters, imports or has Claude read from an announcement in the app."
+                    : `${entry.label}: ${entry.reason}`}
                 </li>
               ))}
             </ul>
@@ -156,7 +158,7 @@ function TearSheet() {
       <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
         <Link
           href={`/company/${ticker}`}
-          className="inline-flex h-8 items-center rounded-control border border-ink bg-ink px-3 font-semibold text-paper hover:bg-ink-2"
+          className="inline-flex h-7 items-center rounded-control border border-field-border bg-paper px-2.5 font-semibold text-ink hover:bg-panel-strong"
         >
           Open {name} in the app
         </Link>
@@ -254,7 +256,7 @@ const LEDGER: LedgerRow[] = [
   },
   {
     claim: "The models do not drift",
-    evidence: "Golden files for the DCF and LBO engines are compared for exact equality, beside invariants such as sources equal uses and IRR setting the sponsor's cash flows to zero: 1,134 automated tests in all.",
+    evidence: "Golden files for the DCF and LBO engines are compared for exact equality, beside invariants such as sources equal uses and IRR setting the sponsor's cash flows to zero: 1,184 automated tests in all.",
   },
   {
     claim: "The Excel workbook agrees with the app",
@@ -408,7 +410,7 @@ function LandingPage({ companies }: { companies: { ticker: string; name: string 
         </footer>
       </div>
 
-      <SourcesColumn headline={CELL.dcf} />
+      <SourcesColumn headline={CELL.dcf} readOnly />
       <Leader scrollContainer={scrollRef} view={`landing-${ticker}`} />
     </div>
   );

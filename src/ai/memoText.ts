@@ -12,11 +12,11 @@ import type { Memo, MemoRequest } from "./memo";
 const NUMBER = /\d[\d,]*(?:\.\d+)?/g;
 
 /**
- * A date (2026-12-07), or a figure as written in prose: a dollar sign before
+ * A date (2026-12-07, or Dec 7, 2026), or a figure as written in prose: a dollar sign before
  * it, a % or x after it, when it has them. Dates are matched first so that
  * their parts are never read as figures.
  */
-const FIGURE = /(\d{4}-\d{2}-\d{2})|(\$)?(\d[\d,]*(?:\.\d+)?)(%|x(?![a-z]))?/gi;
+const FIGURE = /(\d{4}-\d{2}-\d{2}|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.? \d{1,2}, \d{4})|(\$)?(\d+(?:,\d{3})*(?:\.\d+)?)(%|x(?![a-z]))?/gi;
 
 /** A year standing alone in a sentence ("in 2026", "FY2025"): words, not a figure. */
 const isYear = (digits: string, unit: boolean): boolean => !unit && /^(19|20)\d\d$/.test(digits);

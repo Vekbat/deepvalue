@@ -60,7 +60,14 @@ export function DcfTab() {
         wacc: waccRows(i, defaults, o, industry.name, edit),
         terminal: terminalRows(i, defaults, o, edit),
         growthGrid: sensitivityRows(o.sensitivityWACCvsTerminalGrowth, "percent", "Value per share at this WACC and terminal growth rate, with the other assumptions unchanged."),
-        multipleGrid: sensitivityRows(o.sensitivityWACCvsExitMultiple, "multiple", "Value per share at this WACC and exit multiple, valuing the terminal year on the exit multiple alone."),
+        // This grid values the terminal year on the exit multiple alone. Unless that is the method in use, its centre is
+        // not the headline value, so it is not reversed out as if it were.
+        multipleGrid: sensitivityRows(
+          o.sensitivityWACCvsExitMultiple,
+          "multiple",
+          "Value per share at this WACC and exit multiple, valuing the terminal year on the exit multiple alone.",
+          i.dcf.terminalValueMethod === "exitMultiple",
+        ),
         reverse: reverseRows(o),
       };
     };
@@ -244,7 +251,12 @@ export function DcfTab() {
             <Sheet id={`dcf-grid-growth-${activeCase}`} caption="Value per share by WACC and terminal growth" columns={now.growthGrid.columns} rows={now.growthGrid.rows} previousRows={before?.growthGrid.rows} />
           </div>
           <div>
-            <h3 className="mb-1.5 font-semibold">Against exit multiple</h3>
+            <h3 className="mb-1.5 font-semibold">
+              Against exit multiple
+              {inputs.dcf.terminalValueMethod !== "exitMultiple" && (
+                <span className="font-normal text-ink-2"> · on the exit multiple alone, so its centre is not the value in use</span>
+              )}
+            </h3>
             <Sheet id={`dcf-grid-multiple-${activeCase}`} caption="Value per share by WACC and exit multiple" columns={now.multipleGrid.columns} rows={now.multipleGrid.rows} previousRows={before?.multipleGrid.rows} />
           </div>
         </div>

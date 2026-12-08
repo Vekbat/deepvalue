@@ -159,7 +159,9 @@ export function CompanyBar() {
       </div>
 
       {/* The controls wrap inside the bar rather than run off its edge, whatever the width between phone and desktop. */}
-      <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-5 gap-y-2 max-[47.5rem]:contents">
+      {/* Between phone and desktop the controls take a row of their own under the name, starting at its edge: the price
+          and range, the case, and undo with reset at the far end. */}
+      <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-5 gap-y-2 max-[73.75rem]:ml-0 max-[73.75rem]:basis-full max-[73.75rem]:justify-between max-[47.5rem]:contents">
         <div className="flex min-w-0 items-center gap-x-4 max-[47.5rem]:col-start-1 max-[47.5rem]:row-start-2 max-[47.5rem]:gap-x-2.5">
           <span className="hidden text-note text-shell-ink-2 max-[47.5rem]:inline">{identity.ticker}</span>
           {hasMarketQuote && quote ? (
@@ -169,7 +171,7 @@ export function CompanyBar() {
                 <p className="text-note text-shell-ink-2">{dateFormat.format(new Date(`${quote.asOf}T00:00:00Z`))}</p>
               </div>
               {quote.yearLow !== null && quote.yearHigh !== null && (
-                <div className="max-[47.5rem]:hidden">
+                <div className="max-[56rem]:hidden">
                   <RangeBar low={quote.yearLow} high={quote.yearHigh} price={quote.price} />
                 </div>
               )}

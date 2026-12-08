@@ -7,6 +7,7 @@
 // =============================================================================
 
 import { z } from "zod";
+import { longDate } from "@/workspace/format";
 
 /** One thing the memo may say: a label and the figure exactly as the app shows it. */
 export interface Fact {
@@ -63,7 +64,8 @@ Write in plain sentences. No bullet points inside paragraphs, no bold, no headin
 
 export function memoUserMessage(request: MemoRequest): string {
   const facts = request.facts.map((fact) => `- ${fact.label}: ${fact.value}`).join("\n");
-  return `Write the valuation note for ${request.company} (${request.ticker}), as of ${request.asOf}, from these facts.\n\n<<<FACTS\n${facts}\nFACTS>>>`;
+  // The date in the form the app shows dates in, so a note that mentions it reads like the rest of the page.
+  return `Write the valuation note for ${request.company} (${request.ticker}), as of ${longDate(request.asOf)}, from these facts. Write any date the way the facts and this line write them, as "Dec 7, 2026".\n\n<<<FACTS\n${facts}\nFACTS>>>`;
 }
 
 export const MAX_FACTS = 120;

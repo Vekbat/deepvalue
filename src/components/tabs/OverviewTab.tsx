@@ -315,7 +315,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
           notes={figures.notes}
           source={`Source: company filings on SEC EDGAR${sources.demoFinancials ? ", saved" : ""}. Select a figure to see its filing.${quote ? ` ${priceAttribution(quote)}` : ""}`}
         >
-          <Sheet id="overview-figures" caption="Headline figures" unit="$ in millions" columns={[{ key: "period", label: period }]} rows={figures.tables[0]!} />
+          <Sheet compact id="overview-figures" caption="Headline figures" unit="$ in millions" columns={[{ key: "period", label: period }]} rows={figures.tables[0]!} />
         </Exhibit>
 
         <Exhibit title={caveatTitle} source="Source: checks made when the filings were read, and when the starting assumptions were set.">

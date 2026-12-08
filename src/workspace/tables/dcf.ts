@@ -256,6 +256,8 @@ export function sensitivityRows(
   matrix: SensitivityMatrix,
   columnKind: "percent" | "multiple",
   formula: string,
+  /** False when the grid values the company on another basis than the headline, so its centre is not the value in use. */
+  centreIsValue = true,
 ): { columns: SheetColumn[]; rows: SheetRow[]; centre: string | null } {
   const middleRow = Math.floor(matrix.rowValues.length / 2);
   const middleColumn = Math.floor(matrix.colValues.length / 2);
@@ -270,7 +272,7 @@ export function sensitivityRows(
       key: `r${r}`,
       label: `WACC ${percent(wacc, 2)}`,
       style: r === middleRow ? ("total" as const) : undefined,
-      cells: matrix.matrix[r]!.map((value, c) => ({ ...model(value, "perShare", formula), base: r === middleRow && c === middleColumn })),
+      cells: matrix.matrix[r]!.map((value, c) => ({ ...model(value, "perShare", formula), base: centreIsValue && r === middleRow && c === middleColumn })),
     })),
     centre: matrix.rowValues.length > 0 ? `r${middleRow}/c${middleColumn}` : null,
   };

@@ -189,7 +189,7 @@ export function CompsTab() {
             ))}
           </div>
         )}
-        <Sheet id="comps-peers" caption="Peers, their value and their multiples" unit="$ in millions" columns={tables.peers.columns} rows={peerRows} previousRows={before?.peers.rows} />
+        <Sheet startAtEnd id="comps-peers" caption="Peers, their value and their multiples" unit="$ in millions" columns={tables.peers.columns} rows={peerRows} previousRows={before?.peers.rows} />
       </Exhibit>
 
       {comps.peers.length > 0 && (

@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, X } from "lucide-react";
+import { ArrowUp, ChevronRight, ExternalLink, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import type { FigureSource } from "@/workspace/store";
@@ -68,7 +68,7 @@ const OP_WORD: Record<NonNullable<Term["op"]>, string> = { "+": "plus", "−": "
  * the foot when a figure is selected, with a bar naming it until then. While the sheet is open its height is given to
  * the page as scroll padding, so a figure moved to by keyboard or chosen near the foot is never left under it.
  */
-export function SourcesColumn({ headline }: { headline: string | null }) {
+export function SourcesColumn({ headline, readOnly = false }: { headline: string | null; readOnly?: boolean }) {
   const hasSelection = useWorkspaceState((state) => state.selected !== null);
   const sheet = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -102,7 +102,7 @@ export function SourcesColumn({ headline }: { headline: string | null }) {
           hasSelection ? "" : "max-[73.75rem]:hidden"
         }`}
       >
-        <SourcesPanel />
+        <SourcesPanel readOnly={readOnly} />
       </div>
       {/* The bar stays under the sheet, so the foot of the screen is never empty while the sheet arrives; covered, it is out of reach. */}
       <SourcesDock headline={headline} covered={hasSelection} />
@@ -135,7 +135,7 @@ export function SourcesDock({ headline, covered = false }: { headline: string | 
         <span className="font-semibold">Sources</span>
         <span className="text-ink-2"> · select any figure to see where it comes from</span>
       </span>
-      <span aria-hidden className="text-ink-2">↑</span>
+      <ArrowUp aria-hidden size={15} strokeWidth={1.75} className="text-ink-2" />
     </button>
   );
 }
@@ -252,7 +252,8 @@ const LEGEND: { sample: string; className: string; meaning: string; ring?: boole
  * Where the selected figure comes from. A hairline runs from the figure to this
  * panel, so the link between a number and its source is drawn, not implied.
  */
-export function SourcesPanel() {
+/** `readOnly` is for a page where nothing can be edited: its legend and keys name only what occurs there. */
+export function SourcesPanel({ readOnly = false }: { readOnly?: boolean }) {
   const { store } = useWorkspace();
   const selected = useWorkspaceState((state) => state.selected);
   const wide = useWide();
@@ -317,10 +318,10 @@ export function SourcesPanel() {
       <details open={wide} className="group shrink-0 border-t border-rule px-4 py-3">
         <summary className="mb-1.5 cursor-pointer list-none text-note font-semibold text-ink-2 min-[73.8125rem]:pointer-events-none min-[73.8125rem]:cursor-default">
           How figures are marked
-          <span aria-hidden className="ml-1 inline-block transition-transform group-open:rotate-90 min-[73.8125rem]:hidden">›</span>
+          <ChevronRight aria-hidden size={13} strokeWidth={1.75} className="ml-0.5 inline-block align-[-2px] transition-transform group-open:rotate-90 min-[73.8125rem]:hidden" />
         </summary>
         <ul className="space-y-1 text-note">
-          {LEGEND.map((entry) => (
+          {LEGEND.filter((entry) => !readOnly || entry.meaning !== "Changed for one model only").map((entry) => (
             <li key={entry.meaning} className="grid grid-cols-[3.25rem_1fr] items-baseline gap-2">
               <span className="figures relative pr-2 text-right text-table">
                 <span className={entry.className}>{entry.sample}</span>
@@ -329,15 +330,21 @@ export function SourcesPanel() {
               <span className="text-ink-2">{entry.meaning}</span>
             </li>
           ))}
-          <li className="grid grid-cols-[3.25rem_1fr] items-baseline gap-2">
-            <span className="figures relative pr-2 text-right text-table">
-              <span aria-hidden className="mr-1 inline-block size-1 bg-moved align-middle" />
-              <span className="text-ink">1,234</span>
-            </span>
-            <span className="text-ink-2">Moved by your last edit</span>
-          </li>
+          {!readOnly && (
+            <li className="grid grid-cols-[3.25rem_1fr] items-baseline gap-2">
+              <span className="figures relative pr-2 text-right text-table">
+                <span aria-hidden className="mr-1 inline-block size-1 bg-moved align-middle" />
+                <span className="text-ink">1,234</span>
+              </span>
+              <span className="text-ink-2">Moved by your last edit</span>
+            </li>
+          )}
         </ul>
-        <p className="mt-2 text-note text-ink-3">Keys: arrows move between figures, Enter edits, Esc cancels or clears, ⌘Z undoes, ⌘K searches.</p>
+        <p className="mt-2 text-note text-ink-3">
+          {readOnly
+            ? "Keys: arrows move between figures, Esc clears, ⌘K searches."
+            : "Keys: arrows move between figures, Enter edits, Esc cancels or clears, ⌘Z undoes, ⌘K searches."}
+        </p>
       </details>
     </aside>
   );

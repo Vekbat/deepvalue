@@ -7,6 +7,12 @@ related_targets: []
 
 # Landing page
 
+Amendments after the build (2026-12-08), each a deliberate departure from the text below:
+
+- **The search is not focused on load.** The audit found that autofocus skips a screen-reader user past the headline. The search stays the primary action by its place at the head of the rail, with ⌘K to reach it from anywhere.
+- **"Open in the app" is a bordered text button**, the world's own control, so it never outweighs the search.
+- **The legend on this page is read-only:** it names only the forms and keys that occur on a page where nothing can be edited.
+
 Scope: the root route `/`, the first page a visitor sees. Visitor mode: **Persuade**. Build path: code-led (no image generation was used; the owner was away and asked not to be consulted, so the dealt lead of the structure roll was taken without a decision round).
 
 ## Job and audience

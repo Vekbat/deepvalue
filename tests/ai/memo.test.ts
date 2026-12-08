@@ -33,7 +33,7 @@ describe("the memo's instructions", () => {
     expect(MEMO_SYSTEM).toContain("Do not recommend buying, selling or holding");
     const message = memoUserMessage(request);
     expect(message).toContain("- WACC: 6.88%");
-    expect(message).toContain("Meridian Flow Systems (MFS), as of 2026-12-08");
+    expect(message).toContain("Meridian Flow Systems (MFS), as of Dec 8, 2026");
   });
 
   it("accept a well-formed memo and request, and reject malformed ones", () => {
@@ -89,8 +89,12 @@ describe("checking a memo against its facts", () => {
   });
 
   it("reads dates and years as words, never as figures", () => {
-    const segments = memoSegments("Priced on 2026-12-07, for FY2025 and 2026, at $725.58.", request);
-    expect(segments.filter((segment) => segment.kind === "figure")).toEqual([{ kind: "figure", text: "$725.58", fact: 0 }]);
+    const segments = memoSegments("Priced on 2026-12-07 (Dec 7, 2026), for FY2025 and 2026, at $725.58, 7, 1,180.", request);
+    // A comma after a number ends a clause; only one followed by three digits groups thousands.
+    expect(segments.filter((segment) => segment.kind === "figure")).toEqual([
+      { kind: "figure", text: "$725.58", fact: 0 },
+      { kind: "figure", text: "1,180", fact: null },
+    ]);
   });
 
   it("reads every part of the memo, caveats included", () => {
