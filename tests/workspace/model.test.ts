@@ -6,6 +6,7 @@ import type { MarketQuote } from "@/data/providers/types";
 import {
   applyCase,
   baseRevenue,
+  caseMarginStep,
   generateSharedOperatingDefaults,
   operatingWorkingCapital,
 } from "@/engines/shared/defaults";
@@ -202,6 +203,18 @@ describe("cases", () => {
     });
     expect(ebitdaMarginForYear(upside, 0)).toBeCloseTo(ebitdaMarginForYear(base, 0) + 0.02, 12);
     expect(ebitdaMarginForYear(downside, 0)).toBeCloseTo(ebitdaMarginForYear(base, 0) - 0.02, 12);
+  });
+
+  it("move a thin margin in proportion, not by a full two points", () => {
+    // A 5% EBITDA margin: 15% of it is three quarters of a point.
+    // 100% − 5% margin − 1.2% stock-based compensation leaves 93.8% for the cost lines.
+    const thin = { ...base, cogsPercent: base.cogsPercent.map(() => 0.938 - base.sgaPercent[0]! - base.rndPercent[0]!) };
+    expect(ebitdaMarginForYear(thin, 0)).toBeCloseTo(0.05, 12);
+    expect(caseMarginStep(thin)).toBeCloseTo(0.0075, 12);
+    expect(ebitdaMarginForYear(applyCase(thin, "downside"), 0)).toBeCloseTo(0.0425, 12);
+    expect(ebitdaMarginForYear(applyCase(thin, "upside"), 0)).toBeCloseTo(0.0575, 12);
+    // A healthy margin still moves the full two points.
+    expect(caseMarginStep(base)).toBe(0.02);
   });
 
   it("leave the base case and the original untouched", () => {

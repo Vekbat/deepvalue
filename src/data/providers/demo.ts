@@ -25,7 +25,7 @@ export class NotInDemoError extends CompanyNotFoundError {
   constructor(ticker: string) {
     super(ticker);
     this.name = "NotInDemoError";
-    this.message = `"${ticker}" is not one of the ${DEMO_TICKERS.length} companies with saved data. Add an SEC contact email to load any US-listed company.`;
+    this.message = `"${ticker}" is not one of the ${DEMO_TICKERS.length} companies with saved data, and this copy of the app is running on saved data only.`;
   }
 }
 

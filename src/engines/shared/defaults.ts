@@ -13,7 +13,7 @@
 // =============================================================================
 
 import { latest, type Amount, type BalanceSheet, type HistoricalFinancials } from "./financials";
-import type { ProjectionHorizon, SharedOperatingAssumptions } from "./projections";
+import { ebitdaMarginForYear, type ProjectionHorizon, type SharedOperatingAssumptions } from "./projections";
 
 export interface SharedDefaults {
   assumptions: SharedOperatingAssumptions;
@@ -212,17 +212,29 @@ export const VALUATION_CASES: readonly ValuationCase[] = ["downside", "base", "u
 
 /** Change in annual revenue growth between the base case and each side case. */
 export const CASE_GROWTH_STEP = 0.02;
-/** Change in EBITDA margin between the base case and each side case. */
+/** Largest change in EBITDA margin between the base case and each side case. */
 export const CASE_MARGIN_STEP = 0.02;
+/** The margin change is also held to this share of the base margin, so a thin-margin business is not swung out of all proportion. */
+export const CASE_MARGIN_SHARE = 0.15;
+
+/**
+ * How far the EBITDA margin moves between the base case and a side case: two
+ * points, or 15% of the base margin where that is less. A grocer on a 5%
+ * margin moves three quarters of a point, not two.
+ */
+export function caseMarginStep(base: SharedOperatingAssumptions): number {
+  return Math.min(CASE_MARGIN_STEP, Math.abs(ebitdaMarginForYear(base, 0)) * CASE_MARGIN_SHARE);
+}
 
 /**
  * The downside or upside version of a set of operating assumptions: growth two
- * points lower or higher in every year, and EBITDA margin two points lower or
- * higher. The margin change is applied to the largest cost line.
+ * points lower or higher in every year, and EBITDA margin lower or higher by
+ * `caseMarginStep`. The margin change is applied to the largest cost line.
  */
 export function applyCase(base: SharedOperatingAssumptions, valuationCase: ValuationCase): SharedOperatingAssumptions {
   if (valuationCase === "base") return base;
   const direction = valuationCase === "upside" ? 1 : -1;
+  const marginStep = caseMarginStep(base);
 
   const size = (values: number[]): number => Math.abs(values[0] ?? 0);
   const costLines = ["cogsPercent", "sgaPercent", "rndPercent", "otherOpexPercent"] as const;
@@ -232,6 +244,6 @@ export function applyCase(base: SharedOperatingAssumptions, valuationCase: Valua
     ...base,
     revenueGrowth: base.revenueGrowth.map((growth) => growth + direction * CASE_GROWTH_STEP),
     // A higher margin is a lower cost; never below zero.
-    [largest]: base[largest].map((cost) => Math.max(cost - direction * CASE_MARGIN_STEP, 0)),
+    [largest]: base[largest].map((cost) => Math.max(cost - direction * marginStep, 0)),
   };
 }

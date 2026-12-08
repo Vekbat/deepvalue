@@ -8,6 +8,7 @@ import {
   buildCompanyFinancials,
   type CompanyFactsJson,
 } from "../../mapping/build";
+import { displayName } from "../../companyName";
 import type { CompanyFinancials, CompanyIdentity } from "../../model";
 import {
   CompanyNotFoundError,
@@ -47,7 +48,7 @@ export class EdgarProvider implements FinancialsProvider {
     const file = await this.client.getJson<TickerFile>(TICKERS_URL, TICKERS_MAX_AGE);
     return Object.values(file).map((entry) => ({
       ticker: entry.ticker.toUpperCase(),
-      name: entry.title,
+      name: displayName(entry.ticker, entry.title),
       cik: String(entry.cik_str).padStart(10, "0"),
     }));
   }
@@ -78,7 +79,7 @@ export class EdgarProvider implements FinancialsProvider {
     const identity: CompanyIdentity = {
       ticker: symbol,
       cik: match.cik,
-      name: submissions.name ?? match.name,
+      name: displayName(symbol, submissions.name ?? match.name),
       sic: submissions.sic || null,
       sicDescription: submissions.sicDescription || null,
       exchange: submissions.exchanges?.[0] ?? null,

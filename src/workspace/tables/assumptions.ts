@@ -6,7 +6,7 @@
 // =============================================================================
 
 import type { SheetCell, SheetColumn, SheetRow } from "@/components/ui/Sheet";
-import { applyCase, CASE_GROWTH_STEP, CASE_MARGIN_STEP, type ValuationCase } from "@/engines/shared/defaults";
+import { applyCase, CASE_GROWTH_STEP, caseMarginStep, type ValuationCase } from "@/engines/shared/defaults";
 import {
   ebitdaMarginForYear,
   projectRevenueDrivenLines,
@@ -131,7 +131,7 @@ export function assumptionTable({ inputs, defaults, scope, baseRevenue, lastFisc
         kind: "percent",
         source: {
           kind: "model",
-          formula: `The ${CASE_NAME[activeCase]} case: growth is ${percent(CASE_GROWTH_STEP, 0)} ${activeCase === "upside" ? "higher" : "lower"} each year and the EBITDA margin ${percent(CASE_MARGIN_STEP, 0)} ${activeCase === "upside" ? "higher" : "lower"} than the base case. Switch to Base to edit.`,
+          formula: `The ${CASE_NAME[activeCase]} case: growth is ${percent(CASE_GROWTH_STEP, 0)} ${activeCase === "upside" ? "higher" : "lower"} each year and the EBITDA margin ${percent(caseMarginStep(resolved))} ${activeCase === "upside" ? "higher" : "lower"} than the base case. Switch to Base to edit.`,
         },
       };
     }

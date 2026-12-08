@@ -147,7 +147,9 @@ describe("EDGAR provider", () => {
   it("ranks an exact ticker first, then ticker prefixes, then names", async () => {
     expect((await provider().search("ko")).map((r) => r.ticker)).toEqual(["KO", "KOF"]);
     expect((await provider().search("coca")).map((r) => r.ticker)).toEqual(["KO", "KOF"]);
-    expect((await provider().search("hca"))[0]).toEqual({ ticker: "HCA", name: "HCA Healthcare, Inc.", cik: "0000860730" });
+    expect((await provider().search("hca"))[0]).toEqual({ ticker: "HCA", name: "HCA Healthcare", cik: "0000860730" });
+    // Names are shown as people write them, not as the SEC registers them.
+    expect((await provider().search("kof"))[0]!.name).toBe("Coca Cola Femsa");
   });
 
   it("says so when a ticker does not exist", async () => {

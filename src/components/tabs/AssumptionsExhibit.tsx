@@ -88,7 +88,7 @@ export function AssumptionsExhibit({ scope }: { scope: AssumptionScope }) {
       source={
         <>
           Source: starting values are derived from the company&apos;s filings; select a figure to see how.
-          {inputs.activeCase !== "base" && " The base case is edited; the downside and upside move growth and margin two points either way."}
+          {inputs.activeCase !== "base" && " The base case is the one edited; the downside and upside move growth two points and the EBITDA margin up to two points either way."}
         </>
       }
     >
