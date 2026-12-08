@@ -266,6 +266,33 @@ function projectFinancials(
 // 3. TERMINAL VALUE
 // =============================================================================
 
+/**
+ * Present value of the terminal value, each method discounted on its own clock.
+ *
+ * The perpetuity value capitalises a cash flow stream; under the mid-year
+ * convention those flows arrive mid-year, so it is discounted N − 0.5 years.
+ * The exit multiple value is a price paid at the END of year N, so it is
+ * discounted the full N years whatever the convention. A blend discounts
+ * each part on its own period before weighting.
+ */
+export function presentValueOfTerminal(
+  perpetuityTV: number | null,
+  exitMultipleTV: number,
+  method: "perpetuity" | "exitMultiple" | "blended",
+  blendWeight: number,
+  wacc: number,
+  projectionYears: number,
+  useMidYearConvention: boolean
+): number {
+  const perpetuityPeriod = useMidYearConvention ? projectionYears - 0.5 : projectionYears;
+  const pvExit = exitMultipleTV / Math.pow(1 + wacc, projectionYears);
+  // No perpetuity value (WACC ≤ g): the exit multiple stands alone.
+  if (method === "exitMultiple" || perpetuityTV === null) return pvExit;
+  const pvPerpetuity = perpetuityTV / Math.pow(1 + wacc, perpetuityPeriod);
+  if (method === "perpetuity") return pvPerpetuity;
+  return blendWeight * pvPerpetuity + (1 - blendWeight) * pvExit;
+}
+
 function computeTerminalValue(
   lastProjectedYear: ProjectedYear,
   wacc: number,
@@ -315,12 +342,15 @@ function computeTerminalValue(
   }
 
   // ── Discount the terminal value ───────────────────────────────────────────
-  // TV represents a stock value at the END of the last projection year.
-  // Mid-year convention is applied for consistency with the UFCF schedule.
-  const tvPeriod = assumptions.useMidYearConvention
-    ? assumptions.projectionYears - 0.5
-    : assumptions.projectionYears;
-  const pvTV = blendedTV / Math.pow(1 + wacc, tvPeriod);
+  const pvTV = presentValueOfTerminal(
+    perpetuityGrowthTV,
+    exitMultipleTV,
+    terminalValueMethod,
+    blendWeight,
+    wacc,
+    assumptions.projectionYears,
+    assumptions.useMidYearConvention
+  );
 
   // ── Cross-checks ──────────────────────────────────────────────────────────
   // 1. What exit multiple does the perpetuity TV imply?
@@ -409,25 +439,17 @@ function valuationFromProjectedCFs(
   }
   const exitTV = lastYear.ebitda * exitMultiple;
 
-  let blendedTV: number;
-  switch (terminalValueMethod) {
-    case "perpetuity":
-      if (perpetuityTV === null) return null;
-      blendedTV = perpetuityTV;
-      break;
-    case "exitMultiple":
-      blendedTV = exitTV;
-      break;
-    case "blended":
-      if (perpetuityTV === null) return null;
-      blendedTV = blendWeight * perpetuityTV + (1 - blendWeight) * exitTV;
-      break;
-    default:
-      blendedTV = exitTV;
-  }
+  if (terminalValueMethod !== "exitMultiple" && perpetuityTV === null) return null;
 
-  const tvPeriod = useMidYearConvention ? projectionYears - 0.5 : projectionYears;
-  const pvTV = blendedTV / Math.pow(1 + wacc, tvPeriod);
+  const pvTV = presentValueOfTerminal(
+    perpetuityTV,
+    exitTV,
+    terminalValueMethod,
+    blendWeight,
+    wacc,
+    projectionYears,
+    useMidYearConvention
+  );
 
   const ev = sumPVUFCFs + pvTV;
   const equityValue =

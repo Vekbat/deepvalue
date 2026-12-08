@@ -475,8 +475,16 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[]): Sh
     FORMAT.millions,
     true,
   );
-  computed(R.terminalPeriod, "Discount period of the terminal value (years)", `${years}-IF(${C}${R.midYear}=1,0.5,0)`, "0.0");
-  computed(R.presentValueOfTerminal, "Present value of terminal value", `${C}${R.terminalValue}/(1+${C}${R.wacc})^${C}${R.terminalPeriod}`, FORMAT.millions);
+  // The perpetuity value follows the cash flows' mid-year timing; the exit multiple is a price at the end of the last year.
+  computed(R.terminalPeriod, "Discount period of the perpetuity value (years)", `${years}-IF(${C}${R.midYear}=1,0.5,0)`, "0.0");
+  const pvExit = `${C}${R.multipleValue}/(1+${C}${R.wacc})^${years}`;
+  const pvPerpetuity = `${C}${R.perpetuityValue}/(1+${C}${R.wacc})^${C}${R.terminalPeriod}`;
+  computed(
+    R.presentValueOfTerminal,
+    "Present value of terminal value",
+    `IF(OR(${C}${R.method}="${METHOD_NAME.exitMultiple}",${C}${R.perpetuityValue}=""),${pvExit},IF(${C}${R.method}="${METHOD_NAME.perpetuity}",${pvPerpetuity},${C}${R.blendWeight}*${pvPerpetuity}+(1-${C}${R.blendWeight})*${pvExit}))`,
+    FORMAT.millions,
+  );
 
   // ── Value ─────────────────────────────────────────────────────────────────
   section(sheet, R.valueSection, "Value", VALUE_COLUMN);

@@ -59,7 +59,17 @@ describe("DCF invariants", () => {
     it("enterprise value is the discounted cash flows plus the discounted terminal value", () => {
       const sum = out.pvUFCFs.reduce((acc, value) => acc + value, 0);
       relativelyClose(out.sumPVUFCFs, sum);
-      relativelyClose(out.pvTerminalValue, out.terminalValue.blendedTV / (1 + wacc) ** tvPeriod(a));
+      const tv = out.terminalValue;
+      const pvExit = tv.exitMultipleTV / (1 + wacc) ** a.projectionYears;
+      const pvPerpetuity = tv.perpetuityGrowthTV === null ? null : tv.perpetuityGrowthTV / (1 + wacc) ** tvPeriod(a);
+      const weight = a.blendWeight ?? 0.5;
+      const expected =
+        a.terminalValueMethod === "exitMultiple" || pvPerpetuity === null
+          ? pvExit
+          : a.terminalValueMethod === "perpetuity"
+            ? pvPerpetuity
+            : weight * pvPerpetuity + (1 - weight) * pvExit;
+      relativelyClose(out.pvTerminalValue, expected);
       relativelyClose(out.enterpriseValue, out.sumPVUFCFs + out.pvTerminalValue);
       expect(out.terminalValue.pvTerminalValue).toBe(out.pvTerminalValue);
     });
