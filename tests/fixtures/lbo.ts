@@ -5,13 +5,18 @@ import {
   generateDefaultTransaction,
 } from "@/engines/lbo/defaults";
 import type { ExitAssumptions, OperatingAssumptions } from "@/engines/lbo/types/assumptions";
-import type {
-  BalanceSheet,
-  CashFlowStatement,
-  HistoricalFinancials,
-  IncomeStatement,
-} from "@/engines/lbo/types/financial";
 import type { TransactionStructure } from "@/engines/lbo/types/transaction";
+import {
+  balanceSheet,
+  cashFlowStatement,
+  emptyStatementSet,
+  incomeStatement,
+  latest,
+  type BalanceSheet,
+  type CashFlowStatement,
+  type HistoricalFinancials,
+  type IncomeStatement,
+} from "@/engines/shared/financials";
 
 /**
  * Inputs for the LBO engine.
@@ -70,91 +75,66 @@ interface CompanyFixture {
   ltmCashFlow: CashFlowRow | null;
 }
 
-const orNull = (value: number | undefined): number | null => value ?? null;
-
-function toIncomeStatement(symbol: string, row: IncomeRow): IncomeStatement {
-  return {
-    symbol,
+function toIncomeStatement(row: IncomeRow): IncomeStatement {
+  return incomeStatement({
     date: `${row.year}-12-31`,
-    calendarYear: row.year,
     period: row.period,
+    fiscalYear: row.year,
     revenue: row.revenue,
-    costOfRevenue: null,
-    grossProfit: null,
-    operatingExpenses: null,
     ebitda: row.ebitda,
     depreciationAndAmortization: row.da,
-    operatingIncome: orNull(row.operatingIncome),
-    interestExpense: orNull(row.interestExpense),
-    pretaxIncome: orNull(row.pretaxIncome),
-    incomeTaxExpense: orNull(row.incomeTaxExpense),
-    netIncome: orNull(row.netIncome),
-    weightedAverageShsOut: row.shares,
-    weightedAverageShsOutDil: row.shares,
-    eps: null,
-    epsDiluted: orNull(row.epsDiluted),
-  };
+    operatingIncome: row.operatingIncome,
+    interestExpense: row.interestExpense,
+    incomeBeforeTax: row.pretaxIncome,
+    incomeTaxExpense: row.incomeTaxExpense,
+    netIncome: row.netIncome,
+    weightedAverageSharesOut: row.shares,
+    weightedAverageSharesOutDiluted: row.shares,
+    epsDiluted: row.epsDiluted,
+  });
 }
 
-function toBalanceSheet(symbol: string, row: BalanceRow): BalanceSheet {
-  return {
-    symbol,
+function toBalanceSheet(row: BalanceRow): BalanceSheet {
+  return balanceSheet({
     date: `${row.year}-12-31`,
-    calendarYear: row.year,
     period: row.period,
+    fiscalYear: row.year,
     cashAndCashEquivalents: row.cash,
-    accountsReceivable: null,
-    inventory: null,
-    totalCurrentAssets: null,
-    propertyPlantEquipmentNet: null,
-    goodwillAndIntangibleAssets: null,
-    totalAssets: null,
-    accountsPayable: null,
-    totalCurrentLiabilities: null,
     shortTermDebt: row.shortTermDebt,
     longTermDebt: row.longTermDebt,
     totalDebt: row.totalDebt,
-    totalLiabilities: null,
-    totalStockholdersEquity: null,
     netDebt: row.netDebt,
-  };
+  });
 }
 
-function toCashFlowStatement(symbol: string, row: CashFlowRow): CashFlowStatement {
-  return {
-    symbol,
+function toCashFlowStatement(row: CashFlowRow): CashFlowStatement {
+  return cashFlowStatement({
     date: `${row.year}-12-31`,
-    calendarYear: row.year,
     period: row.period,
-    netIncome: orNull(row.netIncome),
+    fiscalYear: row.year,
+    netIncome: row.netIncome,
     depreciationAndAmortization: row.da,
     stockBasedCompensation: row.sbc,
     changeInWorkingCapital: row.changeInWorkingCapital,
-    netCashProvidedByOperatingActivities: null,
     capitalExpenditure: row.capex,
-    acquisitionsNet: null,
-    netCashUsedForInvestingActivities: null,
-    debtRepayment: null,
-    debtIssued: null,
-    dividendsPaid: null,
-    netCashUsedProvidedByFinancingActivities: null,
-    freeCashFlow: null,
-  };
+  });
 }
 
 function toHistoricals(company: CompanyFixture): HistoricalFinancials {
-  const { symbol } = company;
   return {
-    symbol,
-    annualIncomeStatements: company.income.map((row) => toIncomeStatement(symbol, row)),
-    annualBalanceSheets: company.balance.map((row) => toBalanceSheet(symbol, row)),
-    annualCashFlows: company.cashFlow.map((row) => toCashFlowStatement(symbol, row)),
-    quarterlyIncomeStatements: [],
-    quarterlyBalanceSheets: [],
-    quarterlyCashFlows: [],
-    ltmIncomeStatement: company.ltmIncome ? toIncomeStatement(symbol, company.ltmIncome) : null,
-    ltmBalanceSheet: company.ltmBalance ? toBalanceSheet(symbol, company.ltmBalance) : null,
-    ltmCashFlow: company.ltmCashFlow ? toCashFlowStatement(symbol, company.ltmCashFlow) : null,
+    symbol: company.symbol,
+    currency: "USD",
+    annual: {
+      incomeStatements: company.income.map(toIncomeStatement),
+      balanceSheets: company.balance.map(toBalanceSheet),
+      cashFlowStatements: company.cashFlow.map(toCashFlowStatement),
+    },
+    quarterly: emptyStatementSet(),
+    ltm: {
+      incomeStatement: company.ltmIncome ? toIncomeStatement(company.ltmIncome) : null,
+      balanceSheet: company.ltmBalance ? toBalanceSheet(company.ltmBalance) : null,
+      cashFlowStatement: company.ltmCashFlow ? toCashFlowStatement(company.ltmCashFlow) : null,
+    },
   };
 }
 
@@ -633,16 +613,15 @@ const ramp = (start: number, end: number, years: number): number[] => {
 
 /** Entry figures the two buyout structures below are sized from. */
 function entryFigures(historicals: HistoricalFinancials, quotePrice: number) {
-  const ltmIs = historicals.ltmIncomeStatement;
-  const ltmBs = historicals.ltmBalanceSheet;
-  const annualIs =
-    historicals.annualIncomeStatements[historicals.annualIncomeStatements.length - 1];
-  const annualBs = historicals.annualBalanceSheets[historicals.annualBalanceSheets.length - 1];
+  const ltmIs = historicals.ltm.incomeStatement;
+  const ltmBs = historicals.ltm.balanceSheet;
+  const annualIs = latest(historicals.annual.incomeStatements);
+  const annualBs = latest(historicals.annual.balanceSheets);
 
   const ltmEbitda = Math.max(safe(ltmIs?.ebitda, safe(annualIs?.ebitda, 0)), 1);
   const dilutedShares = safe(
-    ltmIs?.weightedAverageShsOutDil,
-    safe(annualIs?.weightedAverageShsOutDil, 0),
+    ltmIs?.weightedAverageSharesOutDiluted,
+    safe(annualIs?.weightedAverageSharesOutDiluted, 0),
   );
   const netDebt = safe(
     ltmBs?.netDebt,

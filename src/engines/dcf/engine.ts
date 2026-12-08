@@ -4,227 +4,17 @@
 // All monetary values are assumed to be in consistent units (e.g. millions).
 // =============================================================================
 
-// =============================================================================
-// TYPES
-// =============================================================================
-
-export interface HistoricalFinancials {
-  /** Calendar years, e.g. [2021, 2022, 2023] */
-  years: number[];
-  revenue: number[];
-  cogs: number[];
-  grossProfit: number[];
-  sga: number[];
-  rnd: number[];
-  /** Depreciation & Amortization */
-  da: number[];
-  /** Stock-based compensation */
-  sbc: number[];
-  ebit: number[];
-  ebitda: number[];
-  capex: number[];
-  /** Operating net working capital (ex-cash / ex-debt) used for FCFF context */
-  workingCapital: number[];
-  /** Optional explicit operating NWC series (kept for audit/reconciliation). */
-  operatingWorkingCapital?: number[];
-  /** Optional explicit Δoperating NWC series (same index as `years`). */
-  deltaOperatingWorkingCapital?: number[];
-  netIncome: number[];
-  taxExpense: number[];
-  /** Earnings before tax */
-  ebt: number[];
-  // ── Equity bridge inputs ──────────────────────────────────────────────────
-  /** Total debt − cash */
-  netDebt: number;
-  minorityInterest: number;
-  preferredEquity: number;
-  /** Diluted share count (millions) */
-  dilutedShares: number;
-  /** Current market price per share */
-  currentPrice: number;
-  /** Current enterprise value (optional; used to seed exit multiple default) */
-  currentEV?: number;
-  /**
-   * LTM (trailing twelve months) revenue in $M.
-   * When provided, used as the projection base instead of revenue[n-1].
-   * This keeps the Output table's LTM column consistent with Year 1 projections.
-   */
-  ltmRevenue?: number;
-  /** Optional LTM EBITDA in $M (for override/audit parity with UI). */
-  ltmEbitda?: number;
-  /** Optional LTM FCFF in $M (for override/audit parity with UI). */
-  ltmFcff?: number;
-}
-
-export interface DCFAssumptions {
-  // ── Horizon ───────────────────────────────────────────────────────────────
-  projectionYears: number;
-
-  // ── Revenue growth (one rate per projection year) ─────────────────────────
-  revenueGrowthRates: number[];
-
-  // ── P&L cost drivers (as % of revenue, one value per projection year) ────
-  cogsPercent: number[];
-  sgaPercent: number[];
-  rndPercent: number[];
-  daPercent: number[];
-  sbcPercent: number[];
-  /** Fixed dollar amount of other operating expenses per projection year */
-  otherExpenses: number[];
-
-  // ── Tax ───────────────────────────────────────────────────────────────────
-  taxRate: number[];
-
-  // ── Working capital & capex ───────────────────────────────────────────────
-  /** ΔWorking-capital as a fraction of ΔRevenue, one value per projection year */
-  nwcPercent: number[];
-  /** CapEx as % of revenue, one value per projection year */
-  capexPercent: number[];
-
-  // ── UFCF options ──────────────────────────────────────────────────────────
-  /** If true, SBC is added back to UFCF (treated as non-cash like D&A) */
-  addBackSBC: boolean;
-
-  // ── Discounting ───────────────────────────────────────────────────────────
-  /** If true, each year's UFCF is discounted at period = year − 0.5 */
-  useMidYearConvention: boolean;
-
-  // ── WACC build-up ─────────────────────────────────────────────────────────
-  riskFreeRate: number;
-  beta: number;
-  /** Equity risk premium */
-  erp: number;
-  sizePremium: number;
-  companySpecificPremium: number;
-  presTaxCostOfDebt: number;
-  /** Weight of equity in capital structure (0–1) */
-  equityWeight: number;
-  /** Weight of debt in capital structure (0–1) */
-  debtWeight: number;
-  /** Optional: if provided, skip WACC build-up and use this value directly */
-  waccOverride?: number;
-
-  // ── Terminal value ────────────────────────────────────────────────────────
-  terminalGrowthRate: number;
-  /** EV/EBITDA exit multiple for exit-multiple terminal value */
-  exitMultiple: number;
-  terminalValueMethod: "perpetuity" | "exitMultiple" | "blended";
-  /** Weight on perpetuity method when method = 'blended' (0–1, default 0.5) */
-  blendWeight?: number;
-
-  // ── Equity bridge ─────────────────────────────────────────────────────────
-  netDebt: number;
-  minorityInterest: number;
-  preferredEquity: number;
-  /** Positive = adds to equity value (e.g. associates); negative = subtracts */
-  otherAdjustments: number;
-  dilutedShares: number;
-
-  // ── Metadata ──────────────────────────────────────────────────────────────
-  scenario?: "bear" | "base" | "bull";
-}
-
-export interface ProjectedYear {
-  year: number;
-  revenueGrowthRate: number;
-  revenue: number;
-  cogs: number;
-  grossProfit: number;
-  /** grossProfit / revenue */
-  grossMargin: number;
-  sga: number;
-  rnd: number;
-  da: number;
-  sbc: number;
-  otherExpenses: number;
-  ebit: number;
-  /** ebit / revenue */
-  ebitMargin: number;
-  ebitda: number;
-  /** ebitda / revenue */
-  ebitdaMargin: number;
-  /** EBIT × (1 − taxRate) */
-  nopat: number;
-  capex: number;
-  /** ΔRevenue × nwcPercent */
-  deltaWC: number;
-  ufcf: number;
-  discountPeriod: number;
-  discountFactor: number;
-  pvUFCF: number;
-}
-
-export interface WACCOutput {
-  costOfEquity: number;
-  afterTaxCostOfDebt: number;
-  wacc: number;
-  isOverride: boolean;
-  equityWeightUsed: number;
-  debtWeightUsed: number;
-}
-
-export interface TerminalValueOutput {
-  /** null when WACC ≤ terminalGrowthRate */
-  perpetuityGrowthTV: number | null;
-  exitMultipleTV: number;
-  /** The TV actually used in valuation (depends on method) */
-  blendedTV: number;
-  method: "perpetuity" | "exitMultiple" | "blended";
-  pvTerminalValue: number;
-  /** pvTerminalValue / enterpriseValue — back-filled after EV is known */
-  tvAsPctOfEV: number;
-  /** Cross-check: what exit multiple does the perpetuity TV imply? */
-  impliedExitMultipleFromPerpetuit: number | null;
-  /** Cross-check: what growth rate does the exit-multiple TV imply? */
-  impliedGrowthFromExitMultiple: number | null;
-}
-
-export interface SensitivityMatrix {
-  rowLabel: string;
-  colLabel: string;
-  /** e.g. WACC values for each row */
-  rowValues: number[];
-  /** e.g. TGR or exit-multiple values for each column */
-  colValues: number[];
-  /** matrix[rowIdx][colIdx] = implied share price (NaN if invalid) */
-  matrix: number[][];
-}
-
-export interface ReverseDCFOutput {
-  /** Uniform revenue CAGR that equates DCF price to current market price */
-  impliedRevenueCAGR: number | null;
-  /** Terminal growth rate that equates DCF price to current market price */
-  impliedTerminalGrowthRate: number | null;
-}
-
-export interface ImpliedMultiples {
-  /** EV ÷ Year-1 NTM EBITDA */
-  evToNtmEbitda: number | null;
-  /** EV ÷ Year-1 NTM Revenue */
-  evToNtmRevenue: number | null;
-  /** Equity Value ÷ Year-1 NOPAT (explicitly not GAAP P/E) */
-  equityToNopat: number | null;
-  /** Year-1 FCFF ÷ EV */
-  fcffYieldOnEV: number | null;
-}
-
-export interface DCFOutput {
-  projectedFinancials: ProjectedYear[];
-  wacc: WACCOutput;
-  terminalValue: TerminalValueOutput;
-  pvUFCFs: number[];
-  sumPVUFCFs: number;
-  pvTerminalValue: number;
-  enterpriseValue: number;
-  equityValue: number;
-  impliedSharePrice: number;
-  sensitivityWACCvsTerminalGrowth: SensitivityMatrix;
-  sensitivityWACCvsExitMultiple: SensitivityMatrix;
-  reverseDCF: ReverseDCFOutput;
-  impliedMultiples: ImpliedMultiples;
-  errors: string[];
-  warnings: string[];
-}
+import type {
+  DCFAssumptions,
+  DCFOutput,
+  DcfHistoricals,
+  ImpliedMultiples,
+  ProjectedYear,
+  SensitivityMatrix,
+  TerminalValueOutput,
+  WACCOutput,
+} from "./types";
+import { projectRevenueDrivenLines } from "../shared/projections";
 
 // =============================================================================
 // UTILITY HELPERS
@@ -359,8 +149,17 @@ function buildWACC(assumptions: DCFAssumptions): WACCOutput {
 // 1. PROJECTED FINANCIALS
 // =============================================================================
 
+/**
+ * The revenue projections grow from. LTM revenue when the history carries it,
+ * so the LTM column and Year 1 stay consistent; otherwise the last fiscal year.
+ */
+export function projectionBaseRevenue(historicals: DcfHistoricals): number {
+  const n = historicals.revenue.length;
+  return historicals.ltmRevenue ?? historicals.revenue[n - 1] ?? 0;
+}
+
 function projectFinancials(
-  historicals: HistoricalFinancials,
+  historicals: DcfHistoricals,
   assumptions: DCFAssumptions,
   wacc: number
 ): { years: ProjectedYear[]; errors: string[]; warnings: string[] } {
@@ -373,10 +172,7 @@ function projectFinancials(
     return { years: [], errors, warnings };
   }
 
-  // Prefer LTM revenue as projection base (keeps Output table LTM column consistent
-  // with Year 1 projections). Fall back to the last annual figure when not set.
-  const lastRevenue =
-    historicals.ltmRevenue ?? historicals.revenue[n - 1] ?? 0;
+  const lastRevenue = projectionBaseRevenue(historicals);
   const lastCalYear = historicals.years[n - 1] ?? new Date().getFullYear();
 
   if (lastRevenue === 0) {
@@ -385,12 +181,22 @@ function projectFinancials(
     );
   }
 
+  // Revenue, D&A, SBC, capex and the change in working capital come from the
+  // projection core shared with the LBO engine.
+  const drivenLines = projectRevenueDrivenLines(lastRevenue, assumptions.projectionYears, {
+    growthRate: (i) => assumptions.revenueGrowthRates[i] ?? 0,
+    daPercent: (i) => getYearVal(assumptions.daPercent, i),
+    sbcPercent: (i) => getYearVal(assumptions.sbcPercent, i),
+    capexPercent: (i) => getYearVal(assumptions.capexPercent, i),
+    nwcPercent: (i) => getYearVal(assumptions.nwcPercent, i),
+  });
+
   const projected: ProjectedYear[] = [];
-  let prevRevenue = lastRevenue;
 
   for (let i = 0; i < assumptions.projectionYears; i++) {
     const year = lastCalYear + i + 1;
-    const growthRate = assumptions.revenueGrowthRates[i] ?? 0;
+    const line = drivenLines[i];
+    const growthRate = line.growthRate;
 
     if (assumptions.revenueGrowthRates[i] === undefined) {
       warnings.push(
@@ -398,13 +204,13 @@ function projectFinancials(
       );
     }
 
-    const revenue = prevRevenue * (1 + growthRate);
+    const revenue = line.revenue;
     const cogs = revenue * getYearVal(assumptions.cogsPercent, i);
     const grossProfit = revenue - cogs;
     const sga = revenue * getYearVal(assumptions.sgaPercent, i);
     const rnd = revenue * getYearVal(assumptions.rndPercent, i);
-    const da = revenue * getYearVal(assumptions.daPercent, i);
-    const sbc = revenue * getYearVal(assumptions.sbcPercent, i);
+    const da = line.depreciationAndAmortization;
+    const sbc = line.stockBasedCompensation;
     const otherExpenses = getYearVal(assumptions.otherExpenses, i);
 
     // EBIT = Gross Profit − SG&A − R&D − D&A − SBC − Other
@@ -414,10 +220,9 @@ function projectFinancials(
     // NOPAT = EBIT × (1 − t)
     const nopat = ebit * (1 - getYearVal(assumptions.taxRate, i));
 
-    const capex = revenue * getYearVal(assumptions.capexPercent, i);
+    const capex = line.capex;
     // ΔWC = ΔRevenue × NWC%
-    const deltaRevenue = revenue - prevRevenue;
-    const deltaWC = deltaRevenue * getYearVal(assumptions.nwcPercent, i);
+    const deltaWC = line.changeInNwc;
 
     // UFCF = NOPAT + D&A − CapEx − ΔWC [+ SBC if toggled]
     const sbcAddBack = assumptions.addBackSBC ? sbc : 0;
@@ -452,8 +257,6 @@ function projectFinancials(
       discountFactor,
       pvUFCF,
     });
-
-    prevRevenue = revenue;
   }
 
   return { years: projected, errors, warnings };
@@ -748,7 +551,7 @@ function computeSensitivityWACCvsExitMult(
  * Uses bisection over the range [−30%, +150%].
  */
 function reverseDCFImpliedCAGR(
-  historicals: HistoricalFinancials,
+  historicals: DcfHistoricals,
   assumptions: DCFAssumptions,
   wacc: number,
   targetPrice: number
@@ -921,7 +724,7 @@ function emptyOutput(
  *                     sensitivity tables, reverse-DCF, and implied multiples.
  */
 export function calculateDCF(
-  historicals: HistoricalFinancials,
+  historicals: DcfHistoricals,
   assumptions: DCFAssumptions
 ): DCFOutput {
   const errors: string[] = [];

@@ -1,5 +1,7 @@
 import { ExitAssumptions, OperatingAssumptions } from "./types/assumptions";
-import { HistoricalFinancials } from "./types/financial";
+import { solveIrr } from "../shared/financialMath";
+import { latest, type HistoricalFinancials } from "../shared/financials";
+import { projectRevenueDrivenLines } from "../shared/projections";
 import {
   CashFlowWaterfall,
   CircularityIterationSnapshot,
@@ -94,18 +96,16 @@ const oneTimeCostForYear = (oneTimeCosts: number, yearIdx: number): number =>
   yearIdx === 0 ? oneTimeCosts : 0;
 
 const getEntryReferenceValues = (historicals: HistoricalFinancials) => {
-  const latestAnnualIS =
-    historicals.annualIncomeStatements[historicals.annualIncomeStatements.length - 1];
-  const ltmIS = historicals.ltmIncomeStatement;
-  const latestAnnualBS =
-    historicals.annualBalanceSheets[historicals.annualBalanceSheets.length - 1];
-  const ltmBS = historicals.ltmBalanceSheet;
+  const latestAnnualIS = latest(historicals.annual.incomeStatements);
+  const ltmIS = historicals.ltm.incomeStatement;
+  const latestAnnualBS = latest(historicals.annual.balanceSheets);
+  const ltmBS = historicals.ltm.balanceSheet;
 
   const entryEbitda = safe(ltmIS?.ebitda, safe(latestAnnualIS?.ebitda, 0));
   const entryRevenue = safe(ltmIS?.revenue, safe(latestAnnualIS?.revenue, 0));
   const dilutedShares = safe(
-    ltmIS?.weightedAverageShsOutDil,
-    safe(latestAnnualIS?.weightedAverageShsOutDil, 0),
+    ltmIS?.weightedAverageSharesOutDiluted,
+    safe(latestAnnualIS?.weightedAverageSharesOutDiluted, 0),
   );
   const netDebtAtEntry = safe(
     ltmBS?.netDebt,
@@ -289,9 +289,18 @@ const projectFinancials = (
   const years = operating.projectionYears;
   const projected: ProjectedFinancialYear[] = [];
 
-  let priorRevenue = entryRevenue;
+  // Revenue, D&A, SBC, capex and the change in working capital come from the
+  // projection core shared with the DCF engine.
+  const drivenLines = projectRevenueDrivenLines(entryRevenue, years, {
+    growthRate: (i) => arrAt(operating.revenueGrowth, i),
+    daPercent: (i) => arrAt(operating.daPercent, i),
+    sbcPercent: (i) => arrAt(operating.sbcPercent, i),
+    capexPercent: (i) => arrAt(operating.capexPercent, i),
+    nwcPercent: (i) => arrAt(operating.nwcPercent, i),
+  });
+
   for (let i = 0; i < years; i += 1) {
-    const growth = arrAt(operating.revenueGrowth, i);
+    const line = drivenLines[i]!;
     const marginFromArray = arrAt(operating.ebitdaMargin, i);
     const detailed = operating.detailedCostBuild;
     const ebitdaMargin =
@@ -301,26 +310,22 @@ const projectFinancials = (
           arrAt(detailed.rdPercent, i) -
           arrAt(detailed.otherOpExPercent, i)
         : marginFromArray;
-    const daPct = arrAt(operating.daPercent, i);
-    const sbcPct = arrAt(operating.sbcPercent, i);
-    const capexPct = arrAt(operating.capexPercent, i);
-    const nwcPct = arrAt(operating.nwcPercent, i);
     const synergyPct = arrAt(operating.synergies.phaseInPct, i);
 
-    const revenue = priorRevenue * (1 + growth);
+    const revenue = line.revenue;
     const synergies = operating.synergies.total * synergyPct;
     const ebitda = revenue * ebitdaMargin + synergies;
-    const depreciationAndAmortization = revenue * daPct;
+    const depreciationAndAmortization = line.depreciationAndAmortization;
     const ebit = ebitda - depreciationAndAmortization;
-    const sbc = revenue * sbcPct;
+    const sbc = line.stockBasedCompensation;
 
     const taxInterest = i === 0 ? safe(interestForTaxes[0], 0) : safe(interestForTaxes[i], 0);
     const ebt = ebit - taxInterest;
     const cashTaxes = Math.max(ebt * operating.taxRate, 0);
     const netIncome = ebt - cashTaxes;
 
-    const capex = revenue * capexPct;
-    const changeInNwc = (revenue - priorRevenue) * nwcPct;
+    const capex = line.capex;
+    const changeInNwc = line.changeInNwc;
     const unleveredFreeCashFlow =
       ebit * (1 - operating.taxRate) +
       depreciationAndAmortization -
@@ -352,8 +357,6 @@ const projectFinancials = (
       unleveredFreeCashFlow,
       leveredFreeCashFlow,
     });
-
-    priorRevenue = revenue;
   }
 
   return projected;
@@ -713,61 +716,6 @@ const buildCreditMetrics = (
       };
     }),
   };
-};
-
-const npv = (rate: number, cashFlows: number[]): number => {
-  return cashFlows.reduce((acc, cf, t) => acc + cf / (1 + rate) ** t, 0);
-};
-
-const solveIrr = (cashFlows: number[], tolerance = 0.0001): number | null => {
-  if (!cashFlows.length) return null;
-  const hasPositive = cashFlows.some((cf) => cf > 0);
-  const hasNegative = cashFlows.some((cf) => cf < 0);
-  if (!hasPositive || !hasNegative) return null;
-
-  let low = -0.999;
-  let high = 10;
-  let lowNpv = npv(low, cashFlows);
-  let highNpv = npv(high, cashFlows);
-
-  if (Math.sign(lowNpv) === Math.sign(highNpv)) {
-    let guess = 0.2;
-    for (let i = 0; i < 100; i += 1) {
-      const value = npv(guess, cashFlows);
-      if (Math.abs(value) < tolerance) return guess;
-
-      const derivative = cashFlows.slice(1).reduce((acc, cf, t) => {
-        const period = t + 1;
-        return acc - (period * cf) / (1 + guess) ** (period + 1);
-      }, 0);
-
-      if (!Number.isFinite(derivative) || derivative === 0) break;
-      const next = guess - value / derivative;
-      if (!Number.isFinite(next) || next <= -0.999) break;
-      guess = next;
-    }
-    return null;
-  }
-
-  for (let i = 0; i < 200; i += 1) {
-    const mid = (low + high) / 2;
-    const midNpv = npv(mid, cashFlows);
-    if (Math.abs(midNpv) < tolerance) return mid;
-
-    if (Math.sign(midNpv) === Math.sign(lowNpv)) {
-      low = mid;
-      lowNpv = midNpv;
-    } else {
-      high = mid;
-      highNpv = midNpv;
-    }
-
-    if (Math.abs(high - low) < tolerance) {
-      return (high + low) / 2;
-    }
-  }
-
-  return null;
 };
 
 const buildExitAnalysis = (

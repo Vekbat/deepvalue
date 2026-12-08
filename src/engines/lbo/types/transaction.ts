@@ -1,3 +1,5 @@
+export type CompanyMode = "public" | "private";
+
 export interface EntryAssumptions {
   premiumPct: number | null;
   offerPrice: number | null;

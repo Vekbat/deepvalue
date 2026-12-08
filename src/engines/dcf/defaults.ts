@@ -4,7 +4,7 @@
 // In production, pass live riskFreeRate and beta via `options`.
 // =============================================================================
 
-import type { DCFAssumptions, HistoricalFinancials } from "./engine";
+import type { DCFAssumptions, DcfHistoricals } from "./types";
 
 // =============================================================================
 // TYPES
@@ -130,7 +130,7 @@ function buildTaperedGrowthRates(
  *   - Negative historical CAGR → allowed (no artificial floor beyond the cap)
  */
 export function generateDefaultAssumptions(
-  historicals: HistoricalFinancials,
+  historicals: DcfHistoricals,
   options?: GenerateDefaultOptions
 ): ScenarioAssumptions {
   const projectionYears = options?.projectionYears ?? 5;

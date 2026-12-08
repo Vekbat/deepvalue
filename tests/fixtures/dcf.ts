@@ -1,4 +1,4 @@
-import type { DCFAssumptions, HistoricalFinancials } from "@/engines/dcf/engine";
+import type { DCFAssumptions, DcfHistoricals } from "@/engines/dcf/types";
 import { generateDefaultAssumptions } from "@/engines/dcf/defaults";
 
 /**
@@ -23,7 +23,7 @@ const largeCapEbit = largeCapGrossProfit.map(
   (grossProfit, i) => grossProfit - largeCapSga[i] - largeCapRnd[i],
 );
 
-export const largeCapHistoricals: HistoricalFinancials = {
+export const largeCapHistoricals: DcfHistoricals = {
   years: [2021, 2022, 2023, 2024, 2025],
   revenue: largeCapRevenue,
   cogs: largeCapCogs,
@@ -49,7 +49,7 @@ export const largeCapHistoricals: HistoricalFinancials = {
 };
 
 /** Two years of history, negative EBIT, no enterprise value, no LTM revenue. */
-export const smallLossMakerHistoricals: HistoricalFinancials = {
+export const smallLossMakerHistoricals: DcfHistoricals = {
   years: [2024, 2025],
   revenue: [120, 180],
   cogs: [42, 58],
@@ -77,7 +77,7 @@ const base = largeCapDefaults.base;
 
 export interface DcfCase {
   name: string;
-  historicals: HistoricalFinancials;
+  historicals: DcfHistoricals;
   assumptions: DCFAssumptions;
 }
 

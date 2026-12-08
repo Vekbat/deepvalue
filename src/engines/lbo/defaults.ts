@@ -3,8 +3,8 @@ import {
   OperatingAssumptions,
   ScenarioAssumptions,
 } from "./types/assumptions";
-import { CompanyMode, HistoricalFinancials } from "./types/financial";
-import { TransactionStructure } from "./types/transaction";
+import type { HistoricalFinancials } from "../shared/financials";
+import { CompanyMode, TransactionStructure } from "./types/transaction";
 
 const safe = (value: number | null | undefined, fallback = 0): number =>
   typeof value === "number" && Number.isFinite(value) ? value : fallback;
@@ -28,48 +28,48 @@ const weightedAvg = (values: number[]): number => {
 
 const getLtmEbitda = (historicals: HistoricalFinancials): number => {
   return safe(
-    historicals.ltmIncomeStatement?.ebitda,
-    safe(historicals.annualIncomeStatements[historicals.annualIncomeStatements.length - 1]?.ebitda, 0),
+    historicals.ltm.incomeStatement?.ebitda,
+    safe(historicals.annual.incomeStatements[historicals.annual.incomeStatements.length - 1]?.ebitda, 0),
   );
 };
 
 const getLtmRevenue = (historicals: HistoricalFinancials): number => {
   return safe(
-    historicals.ltmIncomeStatement?.revenue,
-    safe(historicals.annualIncomeStatements[historicals.annualIncomeStatements.length - 1]?.revenue, 0),
+    historicals.ltm.incomeStatement?.revenue,
+    safe(historicals.annual.incomeStatements[historicals.annual.incomeStatements.length - 1]?.revenue, 0),
   );
 };
 
 const getEntryNetDebt = (historicals: HistoricalFinancials): number => {
-  const latestBS = historicals.annualBalanceSheets[historicals.annualBalanceSheets.length - 1];
+  const latestBS = historicals.annual.balanceSheets[historicals.annual.balanceSheets.length - 1];
   return safe(
-    historicals.ltmBalanceSheet?.netDebt,
+    historicals.ltm.balanceSheet?.netDebt,
     safe(latestBS?.netDebt, safe(latestBS?.totalDebt, 0) - safe(latestBS?.cashAndCashEquivalents, 0)),
   );
 };
 
 const getEntryTotalDebt = (historicals: HistoricalFinancials): number => {
-  const latestBS = historicals.annualBalanceSheets[historicals.annualBalanceSheets.length - 1];
+  const latestBS = historicals.annual.balanceSheets[historicals.annual.balanceSheets.length - 1];
   return safe(
-    historicals.ltmBalanceSheet?.totalDebt,
+    historicals.ltm.balanceSheet?.totalDebt,
     safe(latestBS?.totalDebt, 0),
   );
 };
 
 const getEntryCashBalance = (historicals: HistoricalFinancials): number => {
-  const latestBS = historicals.annualBalanceSheets[historicals.annualBalanceSheets.length - 1];
+  const latestBS = historicals.annual.balanceSheets[historicals.annual.balanceSheets.length - 1];
   return safe(
-    historicals.ltmBalanceSheet?.cashAndCashEquivalents,
+    historicals.ltm.balanceSheet?.cashAndCashEquivalents,
     safe(latestBS?.cashAndCashEquivalents, 0),
   );
 };
 
 const getDilutedShares = (historicals: HistoricalFinancials): number => {
   return safe(
-    historicals.ltmIncomeStatement?.weightedAverageShsOutDil,
+    historicals.ltm.incomeStatement?.weightedAverageSharesOutDiluted,
     safe(
-      historicals.annualIncomeStatements[historicals.annualIncomeStatements.length - 1]
-        ?.weightedAverageShsOutDil,
+      historicals.annual.incomeStatements[historicals.annual.incomeStatements.length - 1]
+        ?.weightedAverageSharesOutDiluted,
       0,
     ),
   );
@@ -97,8 +97,8 @@ export const generateDefaultTransaction = (
   const privateEntryEv = privateEntryMultiple * ltmEbitda;
 
   const publicSharePriceProxy =
-    safe(historicals.ltmIncomeStatement?.epsDiluted, 0) > 0
-      ? safe(historicals.ltmIncomeStatement?.epsDiluted, 0) * 15
+    safe(historicals.ltm.incomeStatement?.epsDiluted, 0) > 0
+      ? safe(historicals.ltm.incomeStatement?.epsDiluted, 0) * 15
       : 20;
   const publicPremium = 0.3;
   const publicEntryEv =
@@ -208,8 +208,8 @@ export const generateDefaultOperating = (
   historicals: HistoricalFinancials,
 ): OperatingAssumptions => {
   const years = 5;
-  const annualIS = historicals.annualIncomeStatements;
-  const annualCF = historicals.annualCashFlows;
+  const annualIS = historicals.annual.incomeStatements;
+  const annualCF = historicals.annual.cashFlowStatements;
 
   const hasHistory = annualIS.length >= 2;
   const latestRevenue = getLtmRevenue(historicals) || safe(annualIS[annualIS.length - 1]?.revenue, 0);
