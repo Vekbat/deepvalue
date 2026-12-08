@@ -325,6 +325,14 @@ export interface DefaultInputs {
   fieldNotes: FieldNote[];
 }
 
+/** The note a company opens with when no market data source has a price for it. */
+export const NO_PRICE_NOTE =
+  "No share price is available from a market data source. The buyout is priced off an EBITDA multiple, the DCF exit multiple is a generic 12x, and the capital structure uses the industry's. Enter a price in the bar at the top to compare the results with it.";
+
+/** The same note once the analyst has entered a price. */
+export const ENTERED_PRICE_NOTE =
+  "The share price was entered by hand; no market data source supplied one. The starting assumptions were set without it: the buyout opens priced off an EBITDA multiple, the DCF exit multiple is a generic 12x, and the capital structure is the industry's.";
+
 export function defaultInputs(
   financials: HistoricalFinancials,
   quote: MarketQuote | null,
@@ -332,9 +340,7 @@ export function defaultInputs(
 ): DefaultInputs {
   const { assumptions: shared, notes, fieldNotes } = generateSharedOperatingDefaults(financials);
   if (!quote) {
-    notes.push(
-      "No share price is available from a market data source. The buyout is priced off an EBITDA multiple, the DCF exit multiple is a generic 12x, and the capital structure uses the industry's. Enter a price in the bar at the top to compare the results with it.",
-    );
+    notes.push(NO_PRICE_NOTE);
   }
   return {
     inputs: {

@@ -238,6 +238,14 @@ describe("DCF tables", () => {
     expect(grid.rows[4]!.cells![4]!.value).toBeCloseTo(results.dcf.base.impliedSharePrice, 6);
   });
 
+  it("mark the one cell of the sensitivity grid that is the value at the assumptions in use", () => {
+    const { results } = loaded.get("HCA")!;
+    const grid = sensitivityRows(results.dcf.base.sensitivityWACCvsTerminalGrowth, "percent", "Value per share.");
+    expect(grid.columns.map((column) => column.base ?? false)).toEqual([false, false, false, false, true, false, false, false, false]);
+    const marked = grid.rows.flatMap((row, r) => row.cells!.flatMap((cell, c) => (cell?.base ? [`${r}/${c}`] : [])));
+    expect(marked).toEqual(["4/4"]);
+  });
+
   it("offer the blend weight only when the methods are blended", () => {
     const { inputs, results } = loaded.get("HCA")!;
     const blended = terminalRows(inputs, inputs, results.dcf.base, noEdit);
@@ -328,6 +336,20 @@ describe("LBO tables", () => {
     expect(grid.rows).toHaveLength(5);
     expect(grid.rows[2]!.style).toBe("total");
     expect(grid.rows[2]!.cells![2]!.value).toBeCloseTo(base.output.returns.grossIrr!, 9);
+
+    // Told which exit year is in use, the grid marks that column and the one cell where it meets the row in use.
+    const marked = lboSensitivityRows(
+      base.output.sensitivity.exitMultipleByYear,
+      (c) => c.exitMultiple,
+      (c) => c.exitYear,
+      (value) => `Exit at ${value}`,
+      (value) => `Year ${value}`,
+      "IRR.",
+      base.output.exitAnalysis.exitYear,
+    );
+    expect(marked.columns.map((column) => column.base ?? false)).toEqual([false, false, true, false, false]);
+    expect(marked.rows.flatMap((row, r) => row.cells!.flatMap((cell, c) => (cell?.base ? [`${r}/${c}`] : [])))).toEqual(["2/2"]);
+    expect(grid.columns.some((column) => column.base)).toBe(false);
   });
 
   it.each(DEMO_TICKERS)("%s: every LBO table is well formed", (ticker) => {

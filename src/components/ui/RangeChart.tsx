@@ -111,17 +111,51 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
                   />
                 )}
               </button>
-              {/* Values at the bar's two ends, in text ink, set above the bar so they never run off the plot.
-                  On a short bar the high value drops below, so the two cannot collide. */}
-              <span className="figures pointer-events-none absolute top-0 bg-paper pr-1 text-table leading-none" style={{ left: `${left}%` }}>
-                {perShare(row.low)}
-              </span>
-              <span
-                className={`figures pointer-events-none absolute -translate-x-full bg-paper pl-1 text-table leading-none ${width > 30 ? "top-0" : "bottom-0"}`}
-                style={{ left: `${left + width}%` }}
-              >
-                {perShare(row.high)}
-              </span>
+              {/* Values at the bar's two ends, in text ink. A long bar carries them above its ends. A short
+                  one has no room for that, so they sit on its own line: low to its left, high to its right.
+                  Hard against either edge of the plot, the pair moves inside so it never runs off. */}
+              {width > 30 ? (
+                <>
+                  <span className="figures pointer-events-none absolute top-0 bg-paper pr-1 text-table leading-none" style={{ left: `${left}%` }}>
+                    {perShare(row.low)}
+                  </span>
+                  <span
+                    className="figures pointer-events-none absolute top-0 -translate-x-full bg-paper pl-1 text-table leading-none"
+                    style={{ left: `${left + width}%` }}
+                  >
+                    {perShare(row.high)}
+                  </span>
+                </>
+              ) : left < 14 ? (
+                <span
+                  className="figures pointer-events-none absolute top-1/2 -translate-y-1/2 bg-paper pl-1.5 text-table leading-none whitespace-nowrap"
+                  style={{ left: `${left + width}%` }}
+                >
+                  {perShare(row.low)} to {perShare(row.high)}
+                </span>
+              ) : left + width > 86 ? (
+                <span
+                  className="figures pointer-events-none absolute top-1/2 -translate-x-full -translate-y-1/2 bg-paper pr-1.5 text-table leading-none whitespace-nowrap"
+                  style={{ left: `${left}%` }}
+                >
+                  {perShare(row.low)} to {perShare(row.high)}
+                </span>
+              ) : (
+                <>
+                  <span
+                    className="figures pointer-events-none absolute top-1/2 -translate-x-full -translate-y-1/2 bg-paper pr-1.5 text-table leading-none"
+                    style={{ left: `${left}%` }}
+                  >
+                    {perShare(row.low)}
+                  </span>
+                  <span
+                    className="figures pointer-events-none absolute top-1/2 -translate-y-1/2 bg-paper pl-1.5 text-table leading-none"
+                    style={{ left: `${left + width}%` }}
+                  >
+                    {perShare(row.high)}
+                  </span>
+                </>
+              )}
 
               {isActive && (
                 <div

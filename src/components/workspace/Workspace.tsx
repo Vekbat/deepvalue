@@ -77,7 +77,7 @@ function Frame({ initialView }: { initialView: string }) {
 
   return (
     // The page itself scrolls. The rail, the company bar and the sources panel stay in view beside it.
-    <div className="grid min-h-dvh grid-cols-[14.5rem_minmax(0,1fr)_18.75rem] max-[1180px]:grid-cols-[14.5rem_minmax(0,1fr)] max-[760px]:grid-cols-1">
+    <div className="relative grid min-h-dvh grid-cols-[14.5rem_minmax(0,1fr)_18.75rem] max-[1180px]:grid-cols-[14.5rem_minmax(0,1fr)] max-[760px]:grid-cols-1">
       <div className="sticky top-0 z-30 h-dvh max-[760px]:static max-[760px]:h-auto">
         <Rail views={VIEWS} current={view} onSelect={selectView} dataLines={dataLines} />
       </div>

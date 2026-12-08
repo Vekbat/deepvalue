@@ -75,14 +75,13 @@ function PriceEntry() {
   return (
     <label className="flex items-baseline gap-2 whitespace-nowrap">
       <span className="text-note text-shell-ink-2 max-[760px]:hidden">
-        {typed === null ? "No market price. Enter one" : "Share price, entered"}
+        {typed === null ? "Enter a share price" : "Share price, entered"}
       </span>
       <span className="hidden text-note text-shell-ink-2 max-[760px]:inline">{typed === null ? "Enter a price" : "Price entered"}</span>
       <span className="figures flex items-baseline text-lead leading-tight font-semibold">
         $
         <input
           inputMode="decimal"
-          placeholder="0.00"
           aria-label="Share price, in dollars"
           aria-invalid={invalid}
           aria-describedby={invalid ? "price-entry-error" : undefined}
@@ -146,7 +145,8 @@ export function CompanyBar() {
   return (
     // On a phone the bar folds to two rows: the name with undo, then the ticker and price with the case.
     <header className="on-shell flex min-h-16 shrink-0 flex-wrap items-center gap-x-6 gap-y-1.5 bg-shell px-6 py-2 text-shell-ink max-[760px]:grid max-[760px]:min-h-0 max-[760px]:grid-cols-[minmax(0,1fr)_auto] max-[760px]:gap-x-3 max-[760px]:gap-y-1 max-[760px]:px-4 max-[760px]:pt-1 max-[760px]:pb-2.5">
-      <div className="min-w-0 max-[760px]:contents">
+      {/* The name gives way before the controls wrap: it truncates down to twelve rems first. */}
+      <div className="min-w-0 flex-[1_1_12rem] max-[760px]:contents">
         <h1 className="truncate text-[1.25rem] leading-tight font-semibold max-[760px]:col-start-1 max-[760px]:row-start-1 max-[760px]:text-lead">
           {identity.name}
         </h1>
@@ -157,7 +157,7 @@ export function CompanyBar() {
         </p>
       </div>
 
-      <div className="ml-auto flex flex-wrap items-center gap-x-6 gap-y-2 max-[760px]:contents">
+      <div className="ml-auto flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 max-[760px]:contents">
         <div className="flex min-w-0 items-center gap-x-4 max-[760px]:col-start-1 max-[760px]:row-start-2 max-[760px]:gap-x-2.5">
           <span className="hidden text-note text-shell-ink-2 max-[760px]:inline">{identity.ticker}</span>
           {hasMarketQuote && quote ? (

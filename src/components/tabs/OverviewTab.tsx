@@ -9,12 +9,12 @@ import { useWorkspace } from "@/components/workspace/WorkspaceProvider";
 import type { SourcedValue } from "@/data/model";
 import { buildFootballField, METHOD_LABEL, type MissingRange, type ValuationRange } from "@/engines/football/engine";
 import { VALUATION_CASES } from "@/engines/shared/defaults";
-import { annotate, caveatsFor, estimateCaveat } from "@/workspace/caveats";
+import { annotate, caveatsFor } from "@/workspace/caveats";
 import { percent, perShare, priceAttribution, type FigureKind } from "@/workspace/format";
-import { SPONSOR_RETURN_BAND, type WorkspaceResults } from "@/workspace/model";
+import { ENTERED_PRICE_NOTE, NO_PRICE_NOTE, SPONSOR_RETURN_BAND, type WorkspaceResults } from "@/workspace/model";
 import { CASE_LABEL } from "@/workspace/tables/dcf";
 import { sponsorPriceRows } from "@/workspace/tables/lbo";
-import { figureSource, periodLabel, restsOnEstimate } from "@/workspace/tables/statements";
+import { estimateNote, figureSource, periodLabel } from "@/workspace/tables/statements";
 
 const MILLION = 1_000_000;
 
@@ -149,11 +149,14 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
         company,
         value ?? null,
         `${label} is not available from the company's filings for this period.`,
-        restsOnEstimate(income) ? estimateCaveat(caveats, line) : null,
+        estimateNote(caveats, line, value, income),
       ),
     });
-    const ratio = (top: SourcedValue | null | undefined, bottom: SourcedValue | null | undefined, kind: FigureKind, formula: string): SheetCell =>
-      computed(top && bottom && bottom.value !== 0 ? top.value / bottom.value : null, kind, formula);
+    // A ratio of two filed figures is derived from the filings, and is set as one, as on the Financials tab.
+    const ratio = (top: SourcedValue | null | undefined, bottom: SourcedValue | null | undefined, kind: FigureKind, formula: string): SheetCell => {
+      const cell = computed(top && bottom && bottom.value !== 0 ? top.value / bottom.value : null, kind, formula);
+      return cell.value === null ? cell : { ...cell, source: { kind: "derived", formula } };
+    };
 
     const rows: SheetRow[] = [
       { key: "revenue", label: "Revenue", cells: [sourced(income?.revenue, "Revenue", "revenue")] },
@@ -266,7 +269,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
               ))}
               {notes.map((note) => (
                 <li key={note}>
-                  <Notice>{note}</Notice>
+                  <Notice>{note === NO_PRICE_NOTE && quote?.manual ? ENTERED_PRICE_NOTE : note}</Notice>
                 </li>
               ))}
               {dataNotes.map((warning) => (

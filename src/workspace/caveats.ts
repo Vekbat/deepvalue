@@ -61,7 +61,12 @@ export function caveatsFor(company: CompanyFinancials, fieldNotes: FieldNote[]):
         "Cost of revenue is not reported in the company's filings. The projections start it at zero and carry those costs under other operating costs.";
     }
     // A note for information stays on its own line; a warning follows the line into everything built on it.
-    const builtOn = warning.severity === "warning" ? (BUILT_ON[warning.line] ?? []) : [];
+    const builtOn =
+      warning.code === "debt-carried-forward"
+        ? ["shortTermDebt", "longTermDebt", "netDebt", "leverage"]
+        : warning.severity === "warning"
+          ? (BUILT_ON[warning.line] ?? [])
+          : [];
     caveats.push({ id, lines: [warning.line, ...builtOn], message });
   }
 
@@ -75,6 +80,11 @@ export function caveatsFor(company: CompanyFinancials, fieldNotes: FieldNote[]):
 /** The estimate a line rests on, if any: the message to show beside a figure on that line. */
 export function estimateCaveat(caveats: Caveat[], line: string): string | null {
   return caveats.find((caveat) => caveat.id.startsWith("operating-income-derived:") && caveat.lines.includes(line))?.message ?? null;
+}
+
+/** The note on debt carried forward from the last annual report, when the latest quarter does not state it. */
+export function carriedDebtCaveat(caveats: Caveat[], line: string): string | null {
+  return caveats.find((caveat) => caveat.id.startsWith("debt-carried-forward:") && caveat.lines.includes(line))?.message ?? null;
 }
 
 export interface ExhibitNote {

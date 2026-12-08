@@ -259,6 +259,25 @@ describe("figures checked against the filings by hand", () => {
     expect(financials.warnings.map((w) => w.code)).toContain("share-count-rescaled");
   });
 
+  it("every latest balance sheet has a debt figure, so no company is valued as if it had none", () => {
+    for (const ticker of DEMO_TICKERS) {
+      const sheet = snapshots.get(ticker)!.financials.ltm.balanceSheet;
+      expect(value(sheet?.totalDebt), ticker).not.toBeNull();
+      expect(value(sheet?.netDebt), ticker).not.toBeNull();
+    }
+  });
+
+  it("Caterpillar's latest debt is carried forward from its annual report, and says so", () => {
+    // Its quarterly filings do not state debt under a standard tag. Left alone, net debt read as minus its cash.
+    const { financials } = snapshots.get("CAT")!;
+    const latest = financials.ltm.balanceSheet!;
+    const yearEnd = financials.annual.balanceSheets.at(-1)!;
+    expect(latest.totalDebt!.value).toBe(yearEnd.totalDebt!.value);
+    expect(latest.totalDebt!.source.kind === "derived" && latest.totalDebt!.source.formula).toContain("Carried forward");
+    expect(latest.netDebt!.value).toBe(yearEnd.totalDebt!.value - latest.cashAndCashEquivalents!.value);
+    expect(financials.warnings.map((w) => w.code)).toContain("debt-carried-forward");
+  });
+
   it("Disney's interest expense is positive although it is tagged negative", () => {
     const interest = annual("DIS", 2026).income?.interestExpense;
     expect(interest!.value).toBeGreaterThan(0);

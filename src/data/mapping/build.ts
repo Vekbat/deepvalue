@@ -1003,6 +1003,27 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     ltmIncome = finish(header, income, INCOME_KEYS);
 
     const balance = balanceAt(end)!;
+    // A few companies state their debt under standard tags only in the annual report.
+    // The latest balance sheet then carries the year-end debt forward, and says so.
+    const yearEnd = annualBalance[annualBalance.length - 1];
+    if (!balance.totalDebt && yearEnd?.totalDebt) {
+      const from = `the FY${latestYear.label} balance sheet`;
+      const carried = (value: SourcedValue | null): SourcedValue | null =>
+        value ? derived(value.value, `Carried forward from ${from}; the latest quarterly filing does not state it`) : null;
+      balance.shortTermDebt = carried(yearEnd.shortTermDebt);
+      balance.longTermDebt = carried(yearEnd.longTermDebt);
+      balance.totalDebt = carried(yearEnd.totalDebt);
+      const cash = num(balance, "cashAndCashEquivalents");
+      balance.netDebt =
+        cash === null ? null : derived(yearEnd.totalDebt.value - cash, `Total debt carried forward from ${from} − cash and cash equivalents`);
+      warnings.push({
+        code: "debt-carried-forward",
+        severity: "warning",
+        message: `The latest quarterly filing does not state debt under a standard tag. Total debt is carried forward from ${from}, so debt and net debt at ${end} are estimates.`,
+        line: "totalDebt",
+        period: "LTM",
+      });
+    }
     ltmBalance = finish(header, balance, BALANCE_KEYS);
 
     const cashFlow = read(cashFlowRules, ltm);

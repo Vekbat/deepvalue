@@ -14,7 +14,7 @@ import {
   type SourcedIncomeStatement,
   type SourcedValue,
 } from "@/data/model";
-import { estimateCaveat, type Caveat } from "@/workspace/caveats";
+import { carriedDebtCaveat, estimateCaveat, type Caveat } from "@/workspace/caveats";
 import type { FigureKind } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
 
@@ -175,6 +175,23 @@ const CASH_FLOW_ROWS: RowSpec[] = [
 
 type Statement = Record<string, unknown>;
 
+/**
+ * What makes a derived figure an estimate, if anything: it is built on an
+ * estimated operating income, or it is debt carried forward from an earlier
+ * balance sheet. Null for a figure that is simply derived from stated ones.
+ */
+export function estimateNote(
+  caveats: Caveat[],
+  line: string,
+  value: SourcedValue | null | undefined,
+  income: { operatingIncome?: unknown } | null | undefined,
+): string | null {
+  if (!value || value.source.kind !== "derived") return null;
+  if (/carried forward/i.test(value.source.formula)) return carriedDebtCaveat(caveats, line) ?? value.source.formula;
+  const estimate = estimateCaveat(caveats, line);
+  return estimate && restsOnEstimate(income) ? estimate : null;
+}
+
 /** True when the period's operating income was estimated rather than read from a filing. */
 export function restsOnEstimate(statement: { operatingIncome?: unknown } | null | undefined): boolean {
   return (statement?.operatingIncome as SourcedValue | null | undefined)?.source.kind === "derived";
@@ -225,7 +242,6 @@ function buildRows(
     const warning = warningsByLine.get(spec.key);
     const reason =
       warning?.message ?? `${spec.label} is not reported in the company's filings for this period, and could not be derived.`;
-    const estimate = estimateCaveat(caveats, spec.key);
     rows.push({
       key: spec.key,
       label: spec.label,
@@ -235,7 +251,7 @@ function buildRows(
           value: value ? value.value / DIVISOR[scale] : null,
           kind: KIND[scale],
           decimals: scale === "millions" ? 0 : undefined,
-          source: figureSource(company, value, reason, estimate && restsOnEstimate(statements[i]!) ? estimate : null),
+          source: figureSource(company, value, reason, estimateNote(caveats, spec.key, value, statements[i])),
         }),
       ),
     });

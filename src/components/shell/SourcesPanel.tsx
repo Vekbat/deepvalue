@@ -1,7 +1,7 @@
 "use client";
 
 import { ExternalLink, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import type { FigureSource } from "@/workspace/store";
 
@@ -152,6 +152,8 @@ export function SourcesPanel() {
 interface LeaderGeometry {
   path: string;
   length: number;
+  /** False for the figure a view opens on: that line is simply there. A figure the reader picks draws in. */
+  drawIn: boolean;
 }
 
 /**
@@ -162,6 +164,8 @@ export function Leader({ scrollContainer }: { scrollContainer: React.RefObject<H
   const selectedId = useWorkspaceState((state) => state.selected?.id ?? null);
   const { results } = useWorkspace();
   const [geometry, setGeometry] = useState<LeaderGeometry | null>(null);
+  // The first figure a line is drawn to is the one the view opened on.
+  const openedOn = useRef<string | null>(null);
 
   // Measured on the next frame after anything that can move either end: the
   // selection, a recompute, a resize, or scrolling inside any panel or table.
@@ -186,14 +190,21 @@ export function Leader({ scrollContainer }: { scrollContainer: React.RefObject<H
         return setGeometry(null);
       }
 
-      const x1 = Math.round(from.right);
-      const x2 = Math.round(to.left - 8);
-      const y2 = Math.round(to.top + to.height / 2);
-      const elbow = Math.round(bounds.right - 10);
-      const startY = Math.round(y1);
+      // The line is drawn in the page's own coordinates, so it is part of the page: it prints and
+      // captures with it. Each coordinate sits on a half pixel, so the one-pixel stroke fills one
+      // row or column of pixels exactly.
+      const dx = window.scrollX;
+      const dy = window.scrollY;
+      const x1 = Math.round(from.right + dx);
+      const x2 = Math.round(to.left - 8 + dx);
+      const y2 = Math.round(to.top + to.height / 2 + dy) + 0.5;
+      const elbow = Math.round(bounds.right - 10 + dx) + 0.5;
+      const startY = Math.floor(y1 + dy) + 0.5;
+      openedOn.current ??= selectedId;
       setGeometry({
         path: `M${x1} ${startY}H${elbow}V${y2}H${x2}`,
         length: Math.abs(elbow - x1) + Math.abs(y2 - startY) + Math.abs(x2 - elbow),
+        drawIn: selectedId !== openedOn.current,
       });
     };
 
@@ -204,8 +215,27 @@ export function Leader({ scrollContainer }: { scrollContainer: React.RefObject<H
     };
     window.addEventListener("resize", schedule);
     window.addEventListener("scroll", schedule, true);
+
+    // Either end can settle after the selection is made: the panel fills in, fonts
+    // arrive and widen a column, a table reflows. Each of those measures again.
+    const resized = new ResizeObserver(schedule);
+    if (scrollContainer.current) resized.observe(scrollContainer.current);
+    const panel = document.querySelector('aside[aria-label="Sources"]');
+    if (panel) resized.observe(panel);
+    const mutated = new MutationObserver(schedule);
+    if (panel) mutated.observe(panel, { childList: true, subtree: true, characterData: true });
+    let live = true;
+    void document.fonts?.ready.then(() => {
+      if (live) schedule();
+    });
+    const settle = window.setTimeout(schedule, 250);
+
     return () => {
+      live = false;
       cancelAnimationFrame(frame);
+      window.clearTimeout(settle);
+      resized.disconnect();
+      mutated.disconnect();
       window.removeEventListener("resize", schedule);
       window.removeEventListener("scroll", schedule, true);
     };
@@ -213,11 +243,11 @@ export function Leader({ scrollContainer }: { scrollContainer: React.RefObject<H
 
   if (!geometry) return null;
   return (
-    <svg aria-hidden className="pointer-events-none fixed inset-0 z-30 size-full">
+    <svg aria-hidden width={1} height={1} className="pointer-events-none absolute top-0 left-0 z-30 overflow-visible">
       <path
         key={`${selectedId}`}
         d={geometry.path}
-        className="leader-path"
+        className={geometry.drawIn ? "leader-path" : undefined}
         style={{ "--leader-length": geometry.length } as React.CSSProperties}
         fill="none"
         stroke="var(--claret)"
