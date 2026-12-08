@@ -1,18 +1,18 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useFootballField } from "./useFootballField";
 import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice, TextButton } from "@/components/ui/Notice";
 import { RangeChart, type RangeRow } from "@/components/ui/RangeChart";
 import { Sheet, type SheetCell, type SheetRow } from "@/components/ui/Sheet";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import type { SourcedValue } from "@/data/model";
-import { buildFootballField, METHOD_LABEL, METHOD_ORDER, type MissingRange, type ValuationMethod, type ValuationRange } from "@/engines/football/engine";
+import { buildFootballField, METHOD_LABEL, METHOD_ORDER, type ValuationMethod, type ValuationRange } from "@/engines/football/engine";
 import { VALUATION_CASES } from "@/engines/shared/defaults";
 import { annotate, caveatsFor } from "@/workspace/caveats";
-import { percent, perShare, priceAttribution, type FigureKind } from "@/workspace/format";
-import { ENTERED_PRICE_NOTE, NO_PRICE_NOTE, SPONSOR_RETURN_BAND, type WorkspaceResults } from "@/workspace/model";
-import { relativeRanges } from "@/workspace/relative";
+import { percent, priceAttribution, type FigureKind } from "@/workspace/format";
+import { ENTERED_PRICE_NOTE, NO_PRICE_NOTE, type WorkspaceResults } from "@/workspace/model";
 import { CASE_LABEL } from "@/workspace/tables/dcf";
 import { sponsorPriceRows } from "@/workspace/tables/lbo";
 import { relativeSummaryTable } from "@/workspace/tables/relative";
@@ -75,45 +75,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
   const caveats = useMemo(() => caveatsFor(company, fieldNotes), [company, fieldNotes]);
 
   // ── Value per share by method ─────────────────────────────────────────────
-  const base = results.dcf.base.impliedSharePrice;
-  const dcfWorks = results.dcf.base.projectedFinancials.length > 0 && Number.isFinite(base);
-  const sponsor = results.sponsorPrice.base;
-
-  const field = useMemo(() => {
-    const ranges: ValuationRange[] = [];
-    const missing: MissingRange[] = [];
-    if (quote && quote.yearLow !== null && quote.yearHigh !== null) {
-      ranges.push({ id: "market", method: "market", label: "52-week trading range", basis: "Low to high", low: quote.yearLow, mid: null, high: quote.yearHigh });
-    }
-    if (dcfWorks) {
-      ranges.push({
-        id: "dcf",
-        method: "dcf",
-        label: METHOD_LABEL.dcf,
-        basis: "Downside to upside case",
-        low: results.dcf.downside.impliedSharePrice,
-        mid: base,
-        high: results.dcf.upside.impliedSharePrice,
-      });
-    } else {
-      missing.push({ id: "dcf", method: "dcf", label: METHOD_LABEL.dcf, reason: "It cannot be computed on the current assumptions." });
-    }
-    if (sponsor.reason === null && sponsor.atDemandingReturn !== null && sponsor.atMinimumReturn !== null) {
-      ranges.push({
-        id: "lbo",
-        method: "lbo",
-        label: METHOD_LABEL.lbo,
-        basis: `What a sponsor can pay for a ${percent(SPONSOR_RETURN_BAND.demanding, 0)} to ${percent(SPONSOR_RETURN_BAND.minimum, 0)} return`,
-        low: sponsor.atDemandingReturn,
-        mid: null,
-        high: sponsor.atMinimumReturn,
-      });
-    } else {
-      missing.push({ id: "lbo", method: "lbo", label: METHOD_LABEL.lbo, reason: sponsor.reason ?? "No price reaches the target return." });
-    }
-    const relative = relativeRanges(comps, precedents, deals);
-    return buildFootballField({ ranges: [...ranges, ...relative.ranges], missing: [...missing, ...relative.missing], sharePrice: quote?.price ?? null });
-  }, [quote, dcfWorks, base, results.dcf.downside.impliedSharePrice, results.dcf.upside.impliedSharePrice, sponsor, comps, precedents, deals]);
+  const { field, titleFor } = useFootballField();
 
   // The chart is drawn from the methods left switched on; its axis is refitted to them.
   const onChart = METHOD_ORDER.filter((method) => field.ranges.some((range) => range.method === method));
@@ -148,22 +110,8 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
     [previousComps, previousPrecedents, previousDeals],
   );
 
+  const title = titleFor(shownField);
   const dcfRange = field.ranges.find((range) => range.id === "dcf");
-  const lboRange = field.ranges.find((range) => range.id === "lbo");
-  const against = quote ? `, against ${perShare(quote.price)} ${quote.manual ? "entered as the share price" : "in the market"}` : "";
-  // With more than two methods on the chart the title speaks for all of them. Sample bars are not methods.
-  const weighed = shownField.ranges.filter((range) => range.method !== "market" && !range.illustrative);
-  const methodCount = new Set(weighed.map((range) => range.method)).size;
-  const COUNT_WORD: Record<number, string> = { 3: "Three", 4: "Four" };
-  const title = !dcfRange
-    ? `The DCF for ${name} cannot be computed on the current assumptions`
-    : methodCount >= 3
-      ? `${COUNT_WORD[methodCount] ?? methodCount} methods put ${name} between ${perShare(Math.min(...weighed.map((range) => range.low)))} and ${perShare(Math.max(...weighed.map((range) => range.high)))} a share${
-          shownField.overlap ? `; every one of them covers ${perShare(shownField.overlap.low)} to ${perShare(shownField.overlap.high)}` : "; no single price sits inside every method's range"
-        }${against}`
-      : lboRange
-      ? `The DCF puts ${name} at ${perShare(dcfRange.low)} to ${perShare(dcfRange.high)} a share; a buyout supports ${perShare(lboRange.low)} to ${perShare(lboRange.high)}${against}`
-      : `The DCF puts ${name} at ${perShare(dcfRange.low)} to ${perShare(dcfRange.high)} a share${against || `, with ${perShare(base)} in the base case`}`;
 
   const caseColumns = VALUATION_CASES.map((c) => ({ key: c, label: CASE_LABEL[c] }));
   const methods = useMemo(() => methodRows(results), [results]);

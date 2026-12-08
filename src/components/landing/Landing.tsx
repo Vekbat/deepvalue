@@ -1,0 +1,413 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useRef } from "react";
+import { CompanySearch, ThemeToggle } from "@/components/shell/Rail";
+import { Leader, SourcesPanel } from "@/components/shell/SourcesPanel";
+import { useFootballField } from "@/components/tabs/useFootballField";
+import { Exhibit } from "@/components/ui/Exhibit";
+import { RangeChart, type RangeRow } from "@/components/ui/RangeChart";
+import { Sheet, type SheetCell, type SheetRow } from "@/components/ui/Sheet";
+import { useWorkspace, useWorkspaceState, WorkspaceProvider, type WorkspaceData } from "@/components/workspace/WorkspaceProvider";
+import type { SourcedValue } from "@/data/model";
+import { caveatsFor } from "@/workspace/caveats";
+import { multiple } from "@/workspace/format";
+import { estimateNote, figureSource, periodLabel } from "@/workspace/tables/statements";
+import { TEAR_SHEET_COMPANIES } from "./companies";
+
+const MILLION = 1_000_000;
+
+
+/** Where a tear sheet's figure lives on the page, so a chart bar can select it. */
+const CELL = {
+  dcf: "tear-figures/dcf/value",
+  lbo: "tear-figures/sponsor/value",
+  market: "tear-figures/price/value",
+  comps: "tear-figures/comps/value",
+} as const;
+
+const dateFormat = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const onDate = (iso: string): string => dateFormat.format(new Date(`${iso}T00:00:00Z`));
+
+/** Clicks the cell a chart bar stands for, so the bar's figure is selected like any other. */
+const selectCell = (id: string) => (): void => {
+  document.querySelector<HTMLButtonElement>(`[data-cell-id="${CSS.escape(id)}"]`)?.click();
+};
+
+const model = (value: number | null | undefined, kind: SheetCell["kind"], formula: string, decimals?: number): SheetCell =>
+  typeof value === "number" && Number.isFinite(value)
+    ? { value, kind, decimals, source: { kind: "model", formula } }
+    : { value: null, kind, source: { kind: "missing", reason: `Not available: ${formula.charAt(0).toLowerCase()}${formula.slice(1)}` } };
+
+/** One real company's valuation on a single page: the football field, the figures behind it, each traceable. */
+function TearSheet() {
+  const { company, quote, results, comps, fieldNotes } = useWorkspace();
+  const { field, titleFor } = useFootballField();
+  const name = company.identity.name;
+  const ticker = company.identity.ticker;
+  const caveats = useMemo(() => caveatsFor(company, fieldNotes), [company, fieldNotes]);
+  const income = company.ltm.incomeStatement ?? company.annual.incomeStatements.at(-1) ?? null;
+  const balance = company.ltm.balanceSheet ?? company.annual.balanceSheets.at(-1) ?? null;
+  const period = income ? periodLabel(income) : "Latest";
+
+  const title = `${titleFor(field)}${quote && !quote.manual ? ` on ${onDate(quote.asOf)}` : ""}`;
+
+  const chartRows: RangeRow[] = field.ranges.map((range) => {
+    const cell = range.method === "comps" ? (range.id === "comps-evEbitda" ? CELL.comps : undefined) : CELL[range.method as keyof typeof CELL];
+    return {
+      key: range.id,
+      label: range.label,
+      basis: range.basis,
+      low: range.low,
+      high: range.high,
+      ...(range.mid !== null ? { mid: range.mid, midLabel: range.method === "dcf" ? "Base case" : "Median" } : {}),
+      context: range.method === "market",
+      sample: range.illustrative,
+      onSelect: cell ? selectCell(cell) : undefined,
+    };
+  });
+
+  const rows = useMemo((): SheetRow[] => {
+    const filed = (value: SourcedValue | null | undefined, label: string, line: string): SheetCell => ({
+      value: value ? value.value / MILLION : null,
+      kind: "millions",
+      source: figureSource(company, value ?? null, `${label} is not available from the company's filings for this period.`, estimateNote(caveats, line, value, income)),
+    });
+    const evEbitda = comps.result.implied.find((range) => range.kind === "evEbitda");
+    const sponsor = results.sponsorPrice.base;
+    return [
+      { key: "band-company", label: `${name}, ${period}, $ millions` },
+      { key: "revenue", label: "Revenue", cells: [filed(income?.revenue, "Revenue", "revenue")] },
+      { key: "ebitda", label: "EBITDA", cells: [filed(income?.ebitda, "EBITDA", "ebitda")] },
+      { key: "netIncome", label: "Net income", cells: [filed(income?.netIncome, "Net income", "netIncome")] },
+      { key: "netDebt", label: "Net debt", cells: [filed(balance?.netDebt, "Net debt", "netDebt")] },
+      { key: "band-share", label: "Per share" },
+      {
+        key: "price",
+        label: "Share price",
+        cells: [
+          quote
+            ? { value: quote.price, kind: "perShare", source: quote.manual ? { kind: "input", basis: "Typed in the company bar." } : { kind: "market", source: quote.source, asOf: quote.asOf } }
+            : { value: null, kind: "perShare", source: { kind: "missing", reason: "No price source is connected." } },
+        ],
+      },
+      { key: "dcf", label: "DCF, base case", cells: [model(results.dcf.base.impliedSharePrice, "perShare", "Equity value ÷ diluted shares, in the base case of the discounted cash flow.")] },
+      {
+        key: "sponsor",
+        label: "What a sponsor pays for 20% a year",
+        cells: [model(sponsor.atMinimumReturn, "perShare", "The entry price at which the buyout returns 20% a year, solved by search.")],
+      },
+      {
+        key: "comps",
+        label: `Peers' median EV / EBITDA${evEbitda ? `, ${multiple(evEbitda.mid.multiple)}` : ""}`,
+        cells: [model(evEbitda?.mid.perShare, "perShare", "The peers' median EV / EBITDA applied to this company's EBITDA, less its net debt, over its diluted shares.")],
+      },
+    ];
+  }, [company, caveats, income, balance, comps, results, quote, name, period]);
+
+  return (
+    <section aria-labelledby="tear-title">
+      <h1 id="tear-title" className="max-w-[44ch] text-title leading-tight font-semibold text-balance max-[760px]:text-head max-[760px]:leading-snug">
+        {title}
+      </h1>
+      <p className="mt-2 max-w-[68ch] text-lead text-ink-2 [text-wrap:pretty]">
+        A page from the app, working: {name} valued on its own SEC filings by a discounted cash flow, a leveraged buyout and
+        its trading peers. Select any figure, or a bar, to see the filing or the formula behind it.
+      </p>
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)_minmax(17rem,22rem)] items-start gap-8 max-[1100px]:grid-cols-1">
+        <div className="min-w-0 border-t border-ink pt-3">
+          <RangeChart label={`Value per share of ${name} by method`} rows={chartRows} reference={quote ? { value: quote.price, label: "Market price" } : undefined} />
+          {field.missing.length > 0 && (
+            <ul className="mt-2 space-y-0.5 text-note text-ink-3">
+              {field.missing.map((entry) => (
+                <li key={entry.id}>
+                  {entry.label}: {entry.reason}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="min-w-0">
+          <Sheet id="tear-figures" caption={`Key figures for ${name}`} unit="" columns={[{ key: "value", label: ticker }]} rows={rows} />
+          <p className="mt-2 text-note text-ink-3">
+            Source: {name}&apos;s filings on SEC EDGAR; {quote ? `price from ${quote.source}, ${onDate(quote.asOf)}` : "no price"}; the app&apos;s
+            models on their starting assumptions.
+          </p>
+        </div>
+      </div>
+      <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Link
+          href={`/company/${ticker}`}
+          className="inline-flex h-8 items-center rounded-control border border-ink bg-ink px-3 font-semibold text-paper hover:bg-ink-2"
+        >
+          Open {name} in the app
+        </Link>
+        <span className="text-ink-2">Seven views: the statements, comps, precedents, DCF, LBO, a memo, and an Excel workbook of it all.</span>
+      </div>
+    </section>
+  );
+}
+
+/** How a figure's form says where it came from, with a real example of each from the open company. */
+function SourceForms() {
+  const { company, results, inputs, fieldNotes } = useWorkspaceAll();
+  const caveats = useMemo(() => caveatsFor(company, fieldNotes), [company, fieldNotes]);
+  const income = company.ltm.incomeStatement ?? company.annual.incomeStatements.at(-1) ?? null;
+  const latestYear = company.annual.incomeStatements.at(-1) ?? null;
+  const ebitdaMargin = income?.ebitda && income.revenue ? income.ebitda.value / income.revenue.value : null;
+
+  const rows: SheetRow[] = [
+    {
+      key: "reported",
+      label: `Read from a filing: revenue, FY${latestYear?.fiscalYear ?? ""}`,
+      cells: [
+        {
+          value: latestYear?.revenue ? latestYear.revenue.value / MILLION : null,
+          kind: "millions",
+          source: figureSource(company, latestYear?.revenue ?? null, "Revenue is not in the filings for this year."),
+        },
+      ],
+    },
+    {
+      key: "derived",
+      label: "Derived from filed figures: EBITDA margin",
+      cells: [{ value: ebitdaMargin, kind: "percent", source: { kind: "derived", formula: "EBITDA ÷ revenue, last twelve months." } }],
+    },
+    {
+      key: "estimated",
+      label: "Estimated where a line is not filed: operating income",
+      cells: [
+        {
+          value: income?.operatingIncome ? income.operatingIncome.value / MILLION : null,
+          kind: "millions",
+          source: figureSource(company, income?.operatingIncome ?? null, "Operating income is not available.", estimateNote(caveats, "operatingIncome", income?.operatingIncome, income)),
+        },
+      ],
+    },
+    {
+      key: "input",
+      label: "An assumption you can change: terminal growth",
+      cells: [{ value: inputs.dcf.terminalGrowthRate, kind: "percent", decimals: 2, source: { kind: "input", basis: "A starting assumption on the DCF tab, editable there." } }],
+    },
+    {
+      key: "model",
+      label: "Computed by a model: DCF enterprise value",
+      cells: [model(results.dcf.base.enterpriseValue, "millions", "Present value of the projected free cash flows + present value of the terminal value.")],
+    },
+  ];
+
+  return (
+    <Exhibit
+      title="Every figure shows where it came from, by its form"
+      description="Green is read from a filing or a market price; italic is derived from filed figures; a ring marks an estimate; blue is an assumption you can change; upright ink is a model's result. Select one to see its filing, tag and period, or its formula."
+      source="Source: the open company's filings on SEC EDGAR and the app's models."
+    >
+      <div className="max-w-[46rem]">
+        <Sheet id="tear-forms" caption="How a figure's source is shown" unit="$ millions, except where marked" columns={[{ key: "value", label: company.identity.ticker }]} rows={rows} />
+      </div>
+    </Exhibit>
+  );
+}
+
+/** The workspace values and the store's inputs together. */
+function useWorkspaceAll() {
+  const workspace = useWorkspace();
+  const inputs = useWorkspaceState((state) => state.inputs);
+  return { ...workspace, inputs };
+}
+
+interface LedgerRow {
+  claim: string;
+  evidence: string;
+}
+
+const LEDGER: LedgerRow[] = [
+  {
+    claim: "Deal terms read by Claude are found in the text",
+    evidence: "58 of 58 fields read correctly and none invented, on six acquisition announcements filed with the SEC (claude-sonnet-5-5, Dec 8, 2026). Each figure comes with the passage it was read from; the app keeps it only if that passage is in the text and holds the number.",
+  },
+  {
+    claim: "Every figure in a memo comes from the model",
+    evidence: "Claude is given only the figures the app computed. The app then finds every figure in the memo among them and strikes out any it cannot; the five saved memos check clean.",
+  },
+  {
+    claim: "The statements add up",
+    evidence: "For all 25 saved companies, every balance sheet balances and every cash flow statement sums to the change in cash. Lines a company does not file are estimated and marked as estimates.",
+  },
+  {
+    claim: "The models do not drift",
+    evidence: "Golden files for the DCF and LBO engines are compared for exact equality, beside invariants such as sources equal uses and IRR setting the sponsor's cash flows to zero: 1,134 automated tests in all.",
+  },
+  {
+    claim: "The Excel workbook agrees with the app",
+    evidence: "Its DCF sheet is live formulas. Opened in Excel, its own recalculation gives the app's value per share to the cent.",
+  },
+];
+
+/** The landing page: a working tear sheet in the app's own shell, then how it is traced, checked and built. */
+function LandingPage({ companies }: { companies: { ticker: string; name: string }[] }) {
+  const { company, store } = useWorkspace();
+  const ticker = company.identity.ticker;
+  const hasSelection = useWorkspaceState((state) => state.selected !== null);
+  const scrollRef = useRef<HTMLElement>(null);
+
+  // Where there is room for the sources panel, the page opens with the DCF's base case selected,
+  // so the line from a number to its source is drawn before anything is clicked.
+  useEffect(() => {
+    if (!window.matchMedia("(min-width: 1181px)").matches) return;
+    const frame = requestAnimationFrame(() => {
+      if (!store.getState().selected) document.querySelector<HTMLButtonElement>(`[data-cell-id="${CELL.dcf}"]`)?.click();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [store, ticker]);
+
+  return (
+    <div className="relative grid min-h-dvh grid-cols-[14.5rem_minmax(0,1fr)_18.75rem] max-[1180px]:grid-cols-[14.5rem_minmax(0,1fr)] max-[760px]:grid-cols-1">
+      <div className="sticky top-0 z-30 h-dvh max-[760px]:static max-[760px]:h-auto">
+        <nav aria-label="Valuation Toolkit" className="on-shell flex h-full flex-col bg-shell text-shell-ink max-[760px]:h-auto">
+          <div className="flex h-16 shrink-0 items-center px-4 max-[760px]:h-12">
+            <Link href="/" className="text-lead font-semibold tracking-tight">
+              Valuation Toolkit
+            </Link>
+          </div>
+          <div className="px-3 pb-4 max-[760px]:pb-2">
+            <CompanySearch autoFocus />
+          </div>
+          <div className="px-3 max-[760px]:pb-3">
+            <h2 className="mb-1 px-2.5 text-note font-semibold text-shell-ink-2">Turn the tear sheet to</h2>
+            <ul className="max-[760px]:flex max-[760px]:flex-wrap max-[760px]:gap-1">
+              {TEAR_SHEET_COMPANIES.map((entry) => {
+                const current = entry === ticker;
+                const label = companies.find((item) => item.ticker === entry)?.name ?? entry;
+                return (
+                  <li key={entry}>
+                    <Link
+                      href={entry === TEAR_SHEET_COMPANIES[0] ? "/" : `/?company=${entry}`}
+                      scroll={false}
+                      aria-current={current ? "page" : undefined}
+                      className={`flex h-8 items-center gap-2 rounded-control px-2.5 ${
+                        current ? "bg-shell-ink font-semibold text-shell" : "text-shell-ink-2 hover:bg-shell-raised hover:text-shell-ink"
+                      }`}
+                    >
+                      <span className="w-11 shrink-0 font-semibold">{entry}</span>
+                      <span className="truncate max-[760px]:hidden">{label}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+          <div className="mt-auto shrink-0 space-y-3 border-t border-shell-rule px-3 py-3 max-[760px]:hidden">
+            <ThemeToggle />
+            <p className="px-2 text-note leading-snug text-shell-ink-2 [text-wrap:pretty]">Educational tool. Not investment advice.</p>
+          </div>
+        </nav>
+      </div>
+
+      <div className="min-w-0">
+        <main ref={scrollRef} className="px-6 pt-6 pb-12 max-[760px]:px-4 max-[760px]:pt-4">
+          <TearSheet />
+
+          <div className="mt-12">
+            <SourceForms />
+
+            <Exhibit
+              title="What has been checked, and how"
+              description="Each claim the app makes about itself, and the evidence for it."
+              source="Source: the project's test suite, its evaluation set of SEC announcements, and a check of the workbook in Excel."
+            >
+              <table className="w-full max-w-[60rem] border-t border-ink text-left">
+                <caption className="sr-only">Claims and their evidence</caption>
+                <tbody className="[&>tr]:border-b [&>tr]:border-rule">
+                  {LEDGER.map((row) => (
+                    <tr key={row.claim} className="align-top">
+                      <th scope="row" className="w-[17rem] py-2 pr-6 font-semibold text-ink max-[760px]:block max-[760px]:w-auto max-[760px]:pb-0">
+                        {row.claim}
+                      </th>
+                      <td className="py-2 text-ink-2 [text-wrap:pretty] max-[760px]:block max-[760px]:pt-0.5">{row.evidence}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Exhibit>
+
+            <Exhibit
+              title="Built on public filings, with Claude where reading is the work"
+              source="Source: the project's README and code."
+            >
+              <div className="grid max-w-[68rem] grid-cols-3 gap-8 max-[1100px]:grid-cols-1 max-[1100px]:gap-4">
+                <div>
+                  <h3 className="font-semibold text-ink">The figures</h3>
+                  <p className="mt-1 leading-relaxed text-ink-2 [text-wrap:pretty]">
+                    Statements come from SEC EDGAR&apos;s XBRL data, mapped to one statement model with the filing, tag and period of every line
+                    kept. Reference rates come from the US Treasury and Aswath Damodaran&apos;s published data sets, each with its date.
+                  </p>
+                </div>
+                <div>
+                  <h3 className="font-semibold text-ink">The models</h3>
+                  <p className="mt-1 leading-relaxed text-ink-2 [text-wrap:pretty]">
+                    The DCF, buyout, comparables, precedents and football field are pure TypeScript functions with no network and no clock, so
+                    every result can be tested and every edit recomputes all of them at once, in all three cases.
+                  </p>
+                </div>
+                <div>
+                  <h3 className="font-semibold text-ink">Claude</h3>
+                  <p className="mt-1 leading-relaxed text-ink-2 [text-wrap:pretty]">
+                    Claude reads deal terms from announcements and writes a memo from the model&apos;s results, on the server. Neither is trusted
+                    as given: code checks every figure against its source before it is shown.
+                  </p>
+                </div>
+              </div>
+            </Exhibit>
+
+            <Exhibit
+              title={`${companies.length} companies open at once, with no key and no connection to the SEC`}
+              description="Each has its statements, a starting set of five or six peers and a saved share price. Search above for any other US-listed company."
+              source="Source: SEC EDGAR, saved Dec 8, 2026; prices of Dec 7, 2026."
+            >
+              <ul className="grid max-w-[60rem] grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-x-8">
+                {companies.map((entry) => (
+                  <li key={entry.ticker} className="border-b border-rule">
+                    <Link href={`/company/${entry.ticker}`} className="grid h-8 grid-cols-[3.75rem_1fr] items-center gap-2 hover:bg-panel">
+                      <span className="font-semibold text-claret">{entry.ticker}</span>
+                      <span className="truncate text-ink-2">{entry.name}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Exhibit>
+          </div>
+
+          <footer className="mt-4 border-t border-rule pt-3 text-note text-ink-3">
+            An educational tool, not investment advice. Figures are from public filings and may contain errors; check them against the
+            filings before relying on them.
+          </footer>
+        </main>
+        <footer className="on-shell hidden bg-shell px-3 py-4 text-shell-ink max-[760px]:block">
+          <ThemeToggle />
+          <p className="mt-2 px-2 text-note leading-snug text-shell-ink-2">Educational tool. Not investment advice.</p>
+        </footer>
+      </div>
+
+      {/* Beside the page when there is room; otherwise a sheet that rises when a figure is selected. */}
+      <div
+        className={`sticky top-0 h-dvh max-[1180px]:fixed max-[1180px]:inset-x-0 max-[1180px]:top-auto max-[1180px]:bottom-0 max-[1180px]:z-40 max-[1180px]:h-auto max-[1180px]:max-h-[46dvh] max-[1180px]:border-t max-[1180px]:border-rule-strong max-[1180px]:shadow-[0_-12px_32px_-12px_oklch(0.2_0.05_14/0.4)] ${
+          hasSelection ? "" : "max-[1180px]:hidden"
+        }`}
+      >
+        <SourcesPanel />
+      </div>
+
+      <Leader scrollContainer={scrollRef} view={`landing-${ticker}`} />
+    </div>
+  );
+}
+
+export function Landing({ data, companies }: { data: WorkspaceData; companies: { ticker: string; name: string }[] }) {
+  return (
+    <WorkspaceProvider key={data.company.identity.ticker} data={data}>
+      <LandingPage companies={companies} />
+    </WorkspaceProvider>
+  );
+}
+
