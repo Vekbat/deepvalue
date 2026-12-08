@@ -1,0 +1,215 @@
+"use client";
+
+import { ExternalLink, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
+import type { FigureSource } from "@/workspace/store";
+
+const dateFormat = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const formatDate = (iso: string): string => dateFormat.format(new Date(`${iso}T00:00:00Z`));
+
+const KIND_LABEL: Record<FigureSource["kind"], string> = {
+  reported: "Reported in a filing",
+  derived: "Derived from reported figures",
+  input: "Assumption",
+  model: "Computed by the model",
+  missing: "Not available",
+};
+
+function SourceDetail({ source }: { source: FigureSource }) {
+  switch (source.kind) {
+    case "reported":
+      return (
+        <dl className="grid grid-cols-[4.5rem_1fr] gap-x-3 gap-y-1.5">
+          <dt className="text-ink-3">Filing</dt>
+          <dd>
+            Form {source.form}, filed {formatDate(source.filed)}
+          </dd>
+          <dt className="text-ink-3">Period</dt>
+          <dd>{source.start ? `${formatDate(source.start)} to ${formatDate(source.end)}` : `At ${formatDate(source.end)}`}</dd>
+          <dt className="text-ink-3">Tag</dt>
+          <dd className="break-all">us-gaap:{source.tag}</dd>
+          {source.note && (
+            <>
+              <dt className="text-ink-3">Note</dt>
+              <dd>The tag {source.note}.</dd>
+            </>
+          )}
+          <dt className="sr-only">Link</dt>
+          <dd className="col-span-2 mt-1">
+            <a
+              href={source.url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 text-claret underline hover:no-underline"
+            >
+              Open the filing on sec.gov
+              <ExternalLink aria-hidden size={13} strokeWidth={1.75} />
+            </a>
+          </dd>
+        </dl>
+      );
+    case "derived":
+    case "model":
+      return <p>{source.formula}</p>;
+    case "input":
+      return (
+        <>
+          <p>{source.basis}</p>
+          {source.overrides && (
+            <p className="mt-2 text-ink-2">
+              This value applies to the {source.overrides === "dcf" ? "DCF" : "LBO"} only. The shared value is unchanged.
+            </p>
+          )}
+        </>
+      );
+    case "missing":
+      return <p>{source.reason}</p>;
+  }
+}
+
+const LEGEND: { sample: string; className: string; meaning: string }[] = [
+  { sample: "1,234", className: "text-sourced", meaning: "Reported in an SEC filing" },
+  { sample: "1,234", className: "text-ink", meaning: "Computed" },
+  { sample: "1,234", className: "text-input border-b border-dotted border-current", meaning: "An assumption you can edit" },
+  { sample: "1,234", className: "text-input border-b border-solid border-current", meaning: "Changed for one model only" },
+  { sample: "—", className: "text-ink-3", meaning: "Not available" },
+];
+
+/**
+ * Where the selected figure comes from. A hairline runs from the figure to this
+ * panel, so the link between a number and its source is drawn, not implied.
+ */
+export function SourcesPanel() {
+  const { store } = useWorkspace();
+  const selected = useWorkspaceState((state) => state.selected);
+
+  return (
+    <aside aria-label="Sources" className="flex h-full flex-col border-l border-rule bg-panel">
+      <header className="flex h-11 shrink-0 items-center justify-between border-b border-rule px-4">
+        <h2 className="text-ui font-semibold">Sources</h2>
+        {selected && (
+          <button
+            type="button"
+            onClick={() => store.getState().select(null)}
+            className="-mr-1.5 grid size-7 place-items-center rounded-control text-ink-2 hover:bg-panel-strong hover:text-ink"
+            aria-label="Clear the selected figure"
+          >
+            <X aria-hidden size={15} strokeWidth={1.75} />
+          </button>
+        )}
+      </header>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+        {selected ? (
+          <div aria-live="polite">
+            <p className="text-ink-2">
+              {selected.label}
+              {selected.period ? `, ${selected.period}` : ""}
+            </p>
+            <p id="source-anchor" className="figures mt-0.5 text-title leading-tight font-semibold">
+              {selected.display}
+            </p>
+            <p className="mt-4 mb-2 border-t border-rule-strong pt-2 font-semibold">{KIND_LABEL[selected.source.kind]}</p>
+            <SourceDetail source={selected.source} />
+          </div>
+        ) : (
+          <p className="max-w-[32ch] text-ink-2">
+            Select any figure to see where it comes from: the filing and tag it was reported under, or the formula
+            that produced it.
+          </p>
+        )}
+      </div>
+
+      <footer className="shrink-0 border-t border-rule px-4 py-3">
+        <h3 className="mb-1.5 text-note font-semibold text-ink-2">How figures are marked</h3>
+        <ul className="space-y-1 text-note">
+          {LEGEND.map((entry) => (
+            <li key={entry.meaning} className="grid grid-cols-[3rem_1fr] items-baseline gap-2">
+              <span className="figures text-right text-table">
+                <span className={entry.className}>{entry.sample}</span>
+              </span>
+              <span className="text-ink-2">{entry.meaning}</span>
+            </li>
+          ))}
+        </ul>
+      </footer>
+    </aside>
+  );
+}
+
+interface LeaderGeometry {
+  path: string;
+  length: number;
+}
+
+/**
+ * The hairline from the selected figure to its entry in the sources panel.
+ * Drawn only while both ends are on screen.
+ */
+export function Leader({ scrollContainer }: { scrollContainer: React.RefObject<HTMLElement | null> }) {
+  const selectedId = useWorkspaceState((state) => state.selected?.id ?? null);
+  const { results } = useWorkspace();
+  const [geometry, setGeometry] = useState<LeaderGeometry | null>(null);
+
+  // Measured on the next frame after anything that can move either end: the
+  // selection, a recompute, a resize, or scrolling inside any panel or table.
+  useEffect(() => {
+    const measure = (): void => {
+      const anchor = document.getElementById("source-anchor");
+      const cell = selectedId ? document.querySelector(`[data-cell-id="${CSS.escape(selectedId)}"]`) : null;
+      const container = scrollContainer.current;
+      if (!anchor || !cell || !container) return setGeometry(null);
+
+      const from = cell.getBoundingClientRect();
+      const to = anchor.getBoundingClientRect();
+      const bounds = container.getBoundingClientRect();
+      // No panel on screen (narrow layout), or the figure has scrolled out of view.
+      if (to.width === 0 || from.width === 0) return setGeometry(null);
+      // The line leaves along the rule under the row, so it never crosses the figures beside it.
+      const y1 = from.bottom - 0.5;
+      if (y1 < bounds.top + 4 || y1 > bounds.bottom - 4 || from.right < bounds.left || from.right > bounds.right + 1) {
+        return setGeometry(null);
+      }
+
+      const x1 = Math.round(from.right);
+      const x2 = Math.round(to.left - 8);
+      const y2 = Math.round(to.top + to.height / 2);
+      const elbow = Math.round(bounds.right - 10);
+      const startY = Math.round(y1);
+      setGeometry({
+        path: `M${x1} ${startY}H${elbow}V${y2}H${x2}`,
+        length: Math.abs(elbow - x1) + Math.abs(y2 - startY) + Math.abs(x2 - elbow),
+      });
+    };
+
+    let frame = requestAnimationFrame(measure);
+    const schedule = (): void => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    };
+    window.addEventListener("resize", schedule);
+    window.addEventListener("scroll", schedule, true);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("scroll", schedule, true);
+    };
+  }, [selectedId, results, scrollContainer]);
+
+  if (!geometry) return null;
+  return (
+    <svg aria-hidden className="pointer-events-none fixed inset-0 z-30 size-full">
+      <path
+        key={`${selectedId}`}
+        d={geometry.path}
+        className="leader-path"
+        style={{ "--leader-length": geometry.length } as React.CSSProperties}
+        fill="none"
+        stroke="var(--claret)"
+        strokeWidth={1}
+        shapeRendering="crispEdges"
+      />
+    </svg>
+  );
+}

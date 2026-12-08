@@ -39,18 +39,26 @@ export async function loadSnapshot(ticker: string): Promise<CompanySnapshot> {
   return snapshotModule.default;
 }
 
+let index: Promise<CompanySearchResult[]> | null = null;
+
+/** Ticker and name of every saved company. Read once and kept, since search runs on every keystroke. */
+export function demoIndex(): Promise<CompanySearchResult[]> {
+  index ??= Promise.all(
+    DEMO_TICKERS.map(async (ticker) => {
+      const { identity } = (await loadSnapshot(ticker)).financials;
+      return { ticker, name: identity.name, cik: identity.cik };
+    }),
+  );
+  return index;
+}
+
 export class DemoProvider implements FinancialsProvider, MarketDataProvider {
   readonly name = "Saved demo data";
 
   async search(query: string, limit = 10): Promise<CompanySearchResult[]> {
     const needle = query.trim().toUpperCase();
     if (!needle) return [];
-    const all = await Promise.all(
-      DEMO_TICKERS.map(async (ticker) => {
-        const { identity } = (await loadSnapshot(ticker)).financials;
-        return { ticker, name: identity.name, cik: identity.cik };
-      }),
-    );
+    const all = await demoIndex();
     return all
       .filter((entry) => entry.ticker.startsWith(needle) || entry.name.toUpperCase().includes(needle))
       .sort((a, b) => Number(b.ticker === needle) - Number(a.ticker === needle))

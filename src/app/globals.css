@@ -1,1 +1,417 @@
 @import "tailwindcss";
+
+/* ── Type ─────────────────────────────────────────────────────────────────── */
+
+/* Archivo, self-hosted, with its weight and width axes. One family carries the
+   whole interface: normal width for text, a narrower cut for table figures. */
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+  src: url("/fonts/archivo-wdth-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+  src: url("/fonts/archivo-wdth-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* ── Colour ───────────────────────────────────────────────────────────────── */
+/* Roles, not swatches. Each theme assigns every role; components use roles only. */
+
+:root {
+  color-scheme: light;
+
+  /* Shell: the rail and the company bar */
+  --shell: oklch(0.285 0.082 14);
+  --shell-raised: oklch(0.345 0.092 14);
+  --shell-rule: oklch(0.4 0.08 14);
+  --shell-ink: oklch(0.965 0.012 30);
+  --shell-ink-2: oklch(0.82 0.035 20);
+
+  /* Work area */
+  --paper: oklch(0.988 0.003 250);
+  --panel: oklch(0.966 0.006 250);
+  --panel-strong: oklch(0.935 0.009 250);
+  --rule: oklch(0.885 0.008 250);
+  --rule-strong: oklch(0.7 0.012 255);
+
+  --ink: oklch(0.225 0.018 262);
+  --ink-2: oklch(0.4 0.018 262);
+  --ink-3: oklch(0.5 0.016 262);
+
+  /* The modelling colour code */
+  --input: oklch(0.44 0.2 264);
+  --input-tint: oklch(0.955 0.025 264);
+  --sourced: oklch(0.4 0.105 158);
+
+  /* The house colour: selection, the current case, the leader line */
+  --claret: oklch(0.44 0.14 14);
+  --claret-tint: oklch(0.955 0.02 14);
+
+  /* States */
+  --warning: oklch(0.47 0.11 65);
+  --warning-tint: oklch(0.955 0.04 85);
+  --error: oklch(0.47 0.18 28);
+  --error-tint: oklch(0.955 0.03 28);
+  --moved: oklch(0.72 0.16 75);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* The shell stays claret after dark; the work area drops to a warm near-black beside it. */
+  --shell: oklch(0.255 0.078 14);
+  --shell-raised: oklch(0.315 0.09 14);
+  --shell-rule: oklch(0.37 0.08 14);
+  --shell-ink: oklch(0.95 0.012 30);
+  --shell-ink-2: oklch(0.79 0.04 20);
+
+  --paper: oklch(0.178 0.006 30);
+  --panel: oklch(0.212 0.008 30);
+  --panel-strong: oklch(0.255 0.012 30);
+  --rule: oklch(0.295 0.012 30);
+  --rule-strong: oklch(0.45 0.016 30);
+
+  --ink: oklch(0.935 0.006 60);
+  --ink-2: oklch(0.78 0.01 50);
+  --ink-3: oklch(0.67 0.012 40);
+
+  --input: oklch(0.77 0.125 258);
+  --input-tint: oklch(0.29 0.05 262);
+  --sourced: oklch(0.79 0.115 158);
+
+  --claret: oklch(0.74 0.115 14);
+  --claret-tint: oklch(0.29 0.05 14);
+
+  --warning: oklch(0.82 0.11 80);
+  --warning-tint: oklch(0.3 0.045 80);
+  --error: oklch(0.76 0.14 28);
+  --error-tint: oklch(0.3 0.06 28);
+  --moved: oklch(0.8 0.15 80);
+}
+
+@theme inline {
+  --color-shell: var(--shell);
+  --color-shell-raised: var(--shell-raised);
+  --color-shell-rule: var(--shell-rule);
+  --color-shell-ink: var(--shell-ink);
+  --color-shell-ink-2: var(--shell-ink-2);
+  --color-paper: var(--paper);
+  --color-panel: var(--panel);
+  --color-panel-strong: var(--panel-strong);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-input: var(--input);
+  --color-input-tint: var(--input-tint);
+  --color-sourced: var(--sourced);
+  --color-claret: var(--claret);
+  --color-claret-tint: var(--claret-tint);
+  --color-warning: var(--warning);
+  --color-warning-tint: var(--warning-tint);
+  --color-error: var(--error);
+  --color-error-tint: var(--error-tint);
+  --color-moved: var(--moved);
+
+  --font-sans: "Archivo", ui-sans-serif, system-ui, sans-serif;
+
+  /* A fixed scale: this is a tool, read at one distance. */
+  --text-note: 0.6875rem;
+  --text-table: 0.78125rem;
+  --text-ui: 0.8125rem;
+  --text-lead: 0.9375rem;
+  --text-head: 1.125rem;
+  --text-title: 1.375rem;
+
+  --radius-control: 2px;
+}
+
+/* ── Base ─────────────────────────────────────────────────────────────────── */
+
+html {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  scrollbar-color: var(--rule-strong) transparent;
+}
+
+body {
+  font-size: var(--text-ui);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--claret);
+  color: var(--paper);
+}
+
+:focus-visible {
+  outline: 2px solid var(--input);
+  outline-offset: 1px;
+}
+
+a {
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+}
+
+input,
+textarea {
+  caret-color: var(--input);
+}
+
+/* The shell sits on the house colour; its own selection and focus read against it. */
+.on-shell ::selection {
+  background: var(--shell-ink);
+  color: var(--shell);
+}
+.on-shell :focus-visible {
+  outline-color: var(--shell-ink);
+}
+
+/* ── Tables ───────────────────────────────────────────────────────────────── */
+/* One figure size per table. Rank is carried by weight, rule and reversal. */
+
+/* Figures: the narrow cut, with every digit the same width so columns align. */
+.figures {
+  font-stretch: 82%;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Text inside a table of figures goes back to the normal width. */
+.figures .text {
+  font-stretch: 100%;
+}
+
+.sheet {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--text-table);
+  line-height: 1.3;
+}
+
+.sheet th,
+.sheet td {
+  padding: 0;
+  height: 1.625rem;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--rule);
+}
+
+.sheet thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--paper);
+  border-bottom: 1px solid var(--ink);
+  font-weight: 600;
+  text-align: right;
+  padding: 0 0.625rem;
+  color: var(--ink);
+}
+
+.sheet thead th:first-child,
+.sheet tbody th {
+  text-align: left;
+}
+
+/* Row labels stay in view when a wide table scrolls sideways. */
+.sheet tbody th,
+.sheet thead th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--paper);
+  font-weight: 400;
+  padding: 0 0.875rem 0 0.75rem;
+  min-width: 13.5rem;
+}
+.sheet thead th:first-child {
+  z-index: 3;
+}
+
+.sheet .projected {
+  background: var(--panel);
+}
+.sheet thead th.projected {
+  background: var(--panel);
+}
+
+/* Section heading: reversed out. */
+.sheet tr.section th,
+.sheet tr.section td {
+  background: var(--panel-strong);
+  font-stretch: 100%;
+  font-weight: 600;
+  font-size: var(--text-note);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  border-bottom: 1px solid var(--rule-strong);
+  height: 1.5rem;
+}
+
+/* A total: heavier, with a rule above. */
+.sheet tr.total th,
+.sheet tr.total td {
+  font-weight: 600;
+  border-top: 1px solid var(--ink);
+}
+.sheet tr.total th,
+.sheet tr.total .cell {
+  font-weight: 600;
+}
+
+/* A ratio beneath its line: lighter and indented. */
+.sheet tr.ratio th {
+  padding-left: 1.5rem;
+  color: var(--ink-2);
+}
+.sheet tr.ratio .cell {
+  color: var(--ink-2);
+}
+
+.sheet tr.indent th {
+  padding-left: 1.5rem;
+}
+
+/* ── Figure cells ─────────────────────────────────────────────────────────── */
+/* Where a figure comes from is told by form as well as colour:
+   sourced from a filing   green
+   computed                ink
+   the analyst's input     blue, dotted underline
+   a model's own override  blue, solid underline
+   not available           a dash, in the quietest ink */
+
+.cell {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 4.5rem;
+  padding: 0 0.625rem;
+  text-align: right;
+  line-height: 1.625rem;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  font: inherit;
+  font-variant-numeric: inherit;
+  cursor: default;
+}
+
+button.cell {
+  cursor: pointer;
+}
+button.cell:hover {
+  background: var(--panel-strong);
+}
+
+.cell[data-source="reported"] {
+  color: var(--sourced);
+}
+.cell[data-source="missing"] {
+  color: var(--ink-3);
+}
+.cell[data-source="input"] .cell-text {
+  color: var(--input);
+  border-bottom: 1px dotted currentColor;
+}
+.cell[data-source="input"][data-override="true"] .cell-text {
+  border-bottom-style: solid;
+}
+
+.cell[aria-pressed="true"],
+.cell[data-selected="true"] {
+  background: var(--claret-tint);
+  box-shadow: inset 0 0 0 1px var(--claret);
+}
+
+.cell:focus-visible {
+  outline-offset: -2px;
+}
+
+/* A figure the last edit moved keeps a mark at its leading edge until the next edit. */
+.cell[data-moved="true"]::before {
+  content: "";
+  position: absolute;
+  left: 0.125rem;
+  top: 50%;
+  width: 0.25rem;
+  height: 0.25rem;
+  margin-top: -0.125rem;
+  background: var(--moved);
+}
+
+.cell-input {
+  width: 100%;
+  height: 100%;
+  padding: 0 0.625rem;
+  text-align: right;
+  font: inherit;
+  font-variant-numeric: inherit;
+  color: var(--input);
+  background: var(--input-tint);
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--input);
+  outline: none;
+}
+.cell-input[aria-invalid="true"] {
+  color: var(--error);
+  background: var(--error-tint);
+  box-shadow: inset 0 0 0 1px var(--error);
+}
+
+/* ── Motion ───────────────────────────────────────────────────────────────── */
+/* State changes only, 150 to 200ms. */
+
+@keyframes leader-draw {
+  from {
+    stroke-dashoffset: var(--leader-length);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes moved-settle {
+  from {
+    transform: scale(2.2);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.cell[data-moved="true"]::before {
+  animation: moved-settle 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.leader-path {
+  stroke-dasharray: var(--leader-length);
+  animation: leader-draw 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leader-path,
+  .cell[data-moved="true"]::before {
+    animation: none;
+  }
+}

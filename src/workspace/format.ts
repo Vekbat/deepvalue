@@ -1,0 +1,115 @@
+// =============================================================================
+// NUMBER FORMATTING
+// One form for each kind of figure, used everywhere:
+//   amounts        $ millions, thousands separators, negatives in parentheses
+//   per share      two decimals
+//   percentages    one decimal
+//   multiples      one decimal and an "x"
+// A figure that is not available is an em dash, never a zero.
+// =============================================================================
+
+export const MISSING = "—";
+const MILLION = 1_000_000;
+
+const isNumber = (value: number | null | undefined): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+
+function grouped(value: number, decimals: number): string {
+  return Math.abs(value).toLocaleString("en-US", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+}
+
+/** Wraps a negative in parentheses. A value that rounds to zero is shown as zero, not as "(0)". */
+const negative = (text: string, value: number, decimals: number): string =>
+  value < 0 && Number(Math.abs(value).toFixed(decimals)) !== 0 ? `(${text})` : text;
+
+/** An amount already in $ millions. */
+export function millions(value: number | null | undefined, decimals = 0): string {
+  if (!isNumber(value)) return MISSING;
+  return negative(grouped(value, decimals), value, decimals);
+}
+
+/** An amount in whole dollars, shown in $ millions. */
+export function dollarsAsMillions(value: number | null | undefined, decimals = 0): string {
+  return isNumber(value) ? millions(value / MILLION, decimals) : MISSING;
+}
+
+/** A per-share amount, with its currency sign. */
+export function perShare(value: number | null | undefined): string {
+  if (!isNumber(value)) return MISSING;
+  return negative(`$${grouped(value, 2)}`, value, 2);
+}
+
+/** A ratio such as 0.123 shown as 12.3%. */
+export function percent(value: number | null | undefined, decimals = 1): string {
+  if (!isNumber(value)) return MISSING;
+  return negative(`${grouped(value * 100, decimals)}%`, value * 100, decimals);
+}
+
+/** A change such as +9.4% or −3.1%, for a figure compared with another. */
+export function signedPercent(value: number | null | undefined, decimals = 1): string {
+  if (!isNumber(value)) return MISSING;
+  const rounded = Number((value * 100).toFixed(decimals));
+  const sign = rounded > 0 ? "+" : rounded < 0 ? "−" : "";
+  return `${sign}${grouped(value * 100, decimals)}%`;
+}
+
+export function multiple(value: number | null | undefined, decimals = 1): string {
+  if (!isNumber(value)) return MISSING;
+  return negative(`${grouped(value, decimals)}x`, value, decimals);
+}
+
+/** A share count in millions. */
+export function shares(value: number | null | undefined): string {
+  return isNumber(value) ? grouped(value, 1) : MISSING;
+}
+
+export function plain(value: number | null | undefined, decimals = 0): string {
+  return isNumber(value) ? negative(grouped(value, decimals), value, decimals) : MISSING;
+}
+
+export type FigureKind = "millions" | "perShare" | "percent" | "multiple" | "shares" | "number";
+
+export function formatFigure(value: number | null | undefined, kind: FigureKind, decimals?: number): string {
+  switch (kind) {
+    case "millions":
+      return millions(value, decimals ?? 0);
+    case "perShare":
+      return perShare(value);
+    case "percent":
+      return percent(value, decimals ?? 1);
+    case "multiple":
+      return multiple(value, decimals ?? 1);
+    case "shares":
+      return shares(value);
+    case "number":
+      return plain(value, decimals ?? 0);
+  }
+}
+
+/**
+ * Reads what a person typed into a cell back into a number of the cell's kind.
+ * "12.5", "12.5%" and "12.5 %" are all 0.125 in a percentage cell. Parentheses
+ * and a leading minus both mean negative. Returns null when it is not a number.
+ */
+export function parseFigure(text: string, kind: FigureKind): number | null {
+  const trimmed = text.trim();
+  if (trimmed === "") return null;
+  const isNegative = /^\(.*\)$/.test(trimmed) || /^[-−]/.test(trimmed);
+  const digits = trimmed.replace(/^[-−(]/, "").replace(/\)$/, "").replace(/[$,%x\s]/gi, "");
+  if (!/^(\d+\.?\d*|\.\d+)$/.test(digits)) return null;
+  const magnitude = Number(digits);
+  if (!Number.isFinite(magnitude)) return null;
+  const value = isNegative ? -magnitude : magnitude;
+  return kind === "percent" ? value / 100 : value;
+}
+
+/** The value as a person would type it into a cell of this kind. */
+export function editableText(value: number, kind: FigureKind, decimals?: number): string {
+  if (kind === "percent") return (value * 100).toFixed(decimals ?? 1);
+  if (kind === "millions" || kind === "number") return value.toFixed(decimals ?? 0);
+  if (kind === "perShare") return value.toFixed(2);
+  return value.toFixed(decimals ?? 1);
+}

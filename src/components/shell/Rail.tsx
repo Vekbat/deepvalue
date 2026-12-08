@@ -1,0 +1,254 @@
+"use client";
+
+import { Moon, Search, Sun } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+
+export interface ViewLink {
+  id: string;
+  label: string;
+}
+
+interface SearchResult {
+  ticker: string;
+  name: string;
+}
+
+/** Company search: type a ticker or a name, pick with the arrow keys, Enter to open. */
+export function CompanySearch({ autoFocus = false }: { autoFocus?: boolean }) {
+  const router = useRouter();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listId = useId();
+  const [query, setQuery] = useState("");
+  // Results are kept with the query they answer, so a stale answer is never shown for a newer query.
+  const [answer, setAnswer] = useState<{ query: string; results: SearchResult[]; failed: boolean } | null>(null);
+  const [active, setActive] = useState(0);
+  const [open, setOpen] = useState(false);
+  const current = answer?.query === query.trim() ? answer : null;
+  const results = current?.results ?? [];
+  const failed = current?.failed ?? false;
+
+  // "/" jumps to search from anywhere, as long as nothing else is being typed into.
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent): void => {
+      const target = event.target as HTMLElement | null;
+      const typing = target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.isContentEditable;
+      if (event.key === "/" && !typing && !event.metaKey && !event.ctrlKey) {
+        event.preventDefault();
+        inputRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (!trimmed) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, { signal: controller.signal });
+        if (!response.ok) throw new Error(String(response.status));
+        const body = (await response.json()) as { results: SearchResult[] };
+        setAnswer({ query: trimmed, results: body.results, failed: false });
+        setActive(0);
+      } catch (error) {
+        if ((error as Error).name !== "AbortError") setAnswer({ query: trimmed, results: [], failed: true });
+      }
+    }, 140);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query]);
+
+  const go = (ticker: string): void => {
+    setOpen(false);
+    setQuery("");
+    inputRef.current?.blur();
+    router.push(`/company/${encodeURIComponent(ticker)}`);
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setOpen(true);
+      setActive((i) => Math.min(i + 1, results.length - 1));
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setActive((i) => Math.max(i - 1, 0));
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      const choice = results[active];
+      if (choice) go(choice.ticker);
+      else if (/^[A-Za-z][A-Za-z0-9.-]{0,9}$/.test(query.trim())) go(query.trim().toUpperCase());
+    } else if (event.key === "Escape") {
+      setOpen(false);
+      inputRef.current?.blur();
+    }
+  };
+
+  const showList = open && query.trim() !== "";
+
+  return (
+    <div className="relative">
+      <label className="sr-only" htmlFor={`${listId}-input`}>
+        Search for a company
+      </label>
+      <Search aria-hidden size={15} strokeWidth={1.75} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-shell-ink-2" />
+      <input
+        ref={inputRef}
+        id={`${listId}-input`}
+        role="combobox"
+        aria-expanded={showList}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={showList && results[active] ? `${listId}-${active}` : undefined}
+        autoFocus={autoFocus}
+        autoComplete="off"
+        spellCheck={false}
+        placeholder="Ticker or company"
+        value={query}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onKeyDown={onKeyDown}
+        className="h-9 w-full rounded-control border border-shell-rule bg-shell-raised pr-8 pl-8 text-shell-ink placeholder:text-shell-ink-2 focus:border-shell-ink"
+      />
+      <kbd aria-hidden className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded-control border border-shell-rule px-1 text-note leading-4 text-shell-ink-2">
+        /
+      </kbd>
+
+      {showList && (
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label="Companies"
+          className="absolute top-full right-0 left-0 z-40 mt-1 max-h-80 overflow-y-auto rounded-control border border-rule-strong bg-paper py-1 text-ink shadow-[0_8px_24px_-8px_oklch(0.2_0.05_14/0.35)]"
+        >
+          {results.map((result, i) => (
+            <li
+              key={result.ticker}
+              id={`${listId}-${i}`}
+              role="option"
+              aria-selected={i === active}
+              // The input must keep focus, so the choice is taken before the blur.
+              onMouseDown={(event) => {
+                event.preventDefault();
+                go(result.ticker);
+              }}
+              onMouseEnter={() => setActive(i)}
+              className={`grid cursor-pointer grid-cols-[3.75rem_1fr] items-baseline gap-2 px-3 py-1.5 ${i === active ? "bg-claret-tint" : ""}`}
+            >
+              <span className="font-semibold">{result.ticker}</span>
+              <span className="truncate text-ink-2">{result.name}</span>
+            </li>
+          ))}
+          {results.length === 0 && (
+            <li className="px-3 py-1.5 text-ink-2">
+              {!current
+                ? "Searching"
+                : failed
+                  ? "Search is unavailable. Type a ticker and press Enter."
+                  : "No company matches. Press Enter to try it as a ticker."}
+            </li>
+          )}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** The theme is an attribute on the document; this follows it wherever it is changed from. */
+function subscribeToTheme(onChange: () => void): () => void {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  return () => observer.disconnect();
+}
+const currentTheme = (): "light" | "dark" => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+
+export function ThemeToggle() {
+  const theme = useSyncExternalStore(subscribeToTheme, currentTheme, () => "light" as const);
+
+  const toggle = (): void => {
+    const next = theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try {
+      localStorage.setItem("theme", next);
+    } catch {
+      // Private browsing: the choice lasts for this page only.
+    }
+  };
+
+  const Icon = theme === "dark" ? Sun : Moon;
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      className="flex h-8 w-full items-center gap-2 rounded-control px-2 text-shell-ink-2 hover:bg-shell-raised hover:text-shell-ink"
+    >
+      <Icon aria-hidden size={15} strokeWidth={1.75} />
+      {theme === "dark" ? "Light theme" : "Dark theme"}
+    </button>
+  );
+}
+
+interface RailProps {
+  views: ViewLink[];
+  current: string;
+  onSelect: (id: string) => void;
+  /** One line on where the statements come from, and one on prices. */
+  dataLines: string[];
+}
+
+/** The left rail: search, the methods for the open company, data source and theme. */
+export function Rail({ views, current, onSelect, dataLines }: RailProps) {
+  return (
+    <nav aria-label="Workspace" className="on-shell flex h-full flex-col bg-shell text-shell-ink max-[760px]:h-auto">
+      <div className="flex h-16 shrink-0 items-center px-4 max-[760px]:h-12">
+        <Link href="/" className="text-lead font-semibold tracking-tight">
+          Valuation Toolkit
+        </Link>
+      </div>
+
+      <div className="px-3 pb-4 max-[760px]:pb-2">
+        <CompanySearch />
+      </div>
+
+      <ul className="flex-1 overflow-y-auto px-3 max-[760px]:flex max-[760px]:gap-1 max-[760px]:overflow-x-auto max-[760px]:pb-2">
+        {views.map((view) => {
+          const active = view.id === current;
+          return (
+            <li key={view.id} className="max-[760px]:shrink-0">
+              <button
+                type="button"
+                aria-current={active ? "page" : undefined}
+                onClick={() => onSelect(view.id)}
+                className={`flex h-8 w-full items-center rounded-control px-2.5 text-left ${
+                  active ? "bg-shell-ink font-semibold text-shell" : "text-shell-ink-2 hover:bg-shell-raised hover:text-shell-ink"
+                }`}
+              >
+                {view.label}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="shrink-0 space-y-3 border-t border-shell-rule px-3 py-3 max-[760px]:hidden">
+        <ul className="space-y-1 px-2 text-note leading-snug text-shell-ink-2">
+          {dataLines.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+        <ThemeToggle />
+        <p className="px-2 text-note leading-snug text-shell-ink-2">Educational tool. Not investment advice.</p>
+      </div>
+    </nav>
+  );
+}

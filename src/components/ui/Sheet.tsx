@@ -1,0 +1,304 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
+import { editableText, formatFigure, parseFigure, type FigureKind } from "@/workspace/format";
+import type { FigureSource } from "@/workspace/store";
+
+export interface SheetColumn {
+  key: string;
+  label: string;
+  /** A projected period, as opposed to a reported one. */
+  projected?: boolean;
+}
+
+export interface SheetCell {
+  value: number | null;
+  kind: FigureKind;
+  decimals?: number;
+  source: FigureSource;
+  /** Present when the figure can be edited in place. */
+  onEdit?: (value: number) => void;
+  /** Smallest and largest values the cell accepts, in the cell's own unit (0.05 for 5%). */
+  min?: number;
+  max?: number;
+}
+
+export interface SheetRow {
+  key: string;
+  label: string;
+  style?: "section" | "total" | "ratio" | "indent";
+  /** One entry per column; null leaves the cell empty. Omitted for a section heading. */
+  cells?: (SheetCell | null)[];
+  /** Shown after the label, e.g. a tag saying the row is overridden. */
+  labelExtra?: ReactNode;
+}
+
+interface SheetProps {
+  /** Unique on the page; part of every cell's identity. */
+  id: string;
+  /** What the table is, for assistive technology. */
+  caption: string;
+  /** Shown above the row labels, e.g. "$ in millions". */
+  unit?: string;
+  columns: SheetColumn[];
+  rows: SheetRow[];
+  /** The same table on the inputs before the last edit. Cells that differ are marked as moved. */
+  previousRows?: SheetRow[] | null;
+}
+
+const cellId = (sheetId: string, rowKey: string, columnKey: string): string => `${sheetId}/${rowKey}/${columnKey}`;
+
+function moved(now: number | null, before: number | null | undefined): boolean {
+  if (before === undefined) return false;
+  if (now === null || before === null) return now !== before;
+  return Math.abs(now - before) > Math.max(Math.abs(before), 1e-9) * 1e-9;
+}
+
+export function Sheet({ id, caption, unit, columns, rows, previousRows }: SheetProps) {
+  const selectedId = useWorkspaceState((state) => state.selected?.id ?? null);
+  const selectionIsHere = selectedId?.startsWith(`${id}/`) ?? false;
+
+  const previousValues = useMemo(() => {
+    if (!previousRows) return null;
+    const values = new Map<string, number | null>();
+    for (const row of previousRows) {
+      row.cells?.forEach((cell, i) => {
+        const column = columns[i];
+        if (cell && column) values.set(cellId(id, row.key, column.key), cell.value);
+      });
+    }
+    return values;
+  }, [previousRows, columns, id]);
+
+  // Rows of figures are numbered for arrow-key movement; section headings are skipped.
+  const figureRowIndex: number[] = [];
+  for (let i = 0, next = 0; i < rows.length; i += 1) {
+    figureRowIndex.push(rows[i]!.cells ? next++ : -1);
+  }
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="sheet figures" aria-label={caption}>
+        <thead>
+          <tr>
+            <th scope="col" className="text text-ink-2 font-normal!">
+              {unit}
+            </th>
+            {columns.map((column) => (
+              <th key={column.key} scope="col" className={column.projected ? "projected" : undefined}>
+                {column.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, position) => {
+            if (!row.cells) {
+              return (
+                <tr key={row.key} className="section">
+                  <th scope="colgroup" colSpan={columns.length + 1}>
+                    {row.label}
+                  </th>
+                </tr>
+              );
+            }
+            const rowIndex = figureRowIndex[position]!;
+            return (
+              <tr key={row.key} className={row.style}>
+                <th scope="row">
+                  <span className="text">{row.label}</span>
+                  {row.labelExtra}
+                </th>
+                {columns.map((column, columnIndex) => {
+                  const cell = row.cells?.[columnIndex] ?? null;
+                  const identity = cellId(id, row.key, column.key);
+                  return (
+                    <td key={column.key} className={column.projected ? "projected" : undefined}>
+                      {cell && (
+                        <FigureCell
+                          id={identity}
+                          rowLabel={row.label}
+                          columnLabel={column.label}
+                          cell={cell}
+                          row={rowIndex}
+                          column={columnIndex}
+                          selected={selectedId === identity}
+                          tabbable={selectionIsHere ? selectedId === identity : rowIndex === 0 && columnIndex === 0}
+                          moved={previousValues ? moved(cell.value, previousValues.get(identity)) : false}
+                        />
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+interface FigureCellProps {
+  id: string;
+  rowLabel: string;
+  columnLabel: string;
+  cell: SheetCell;
+  row: number;
+  column: number;
+  selected: boolean;
+  tabbable: boolean;
+  moved: boolean;
+}
+
+const ARROWS: Record<string, [number, number]> = {
+  ArrowUp: [-1, 0],
+  ArrowDown: [1, 0],
+  ArrowLeft: [0, -1],
+  ArrowRight: [0, 1],
+};
+
+function FigureCell({ id, rowLabel, columnLabel, cell, row, column, selected, tabbable, moved: hasMoved }: FigureCellProps) {
+  const { store } = useWorkspace();
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [invalid, setInvalid] = useState(false);
+  const refocus = useRef(false);
+
+  const display = formatFigure(cell.value, cell.kind, cell.decimals);
+  const editable = cell.onEdit !== undefined;
+  const editing = draft !== null;
+
+  // After an edit closes, the cell takes focus back so the keyboard stays in the grid.
+  useEffect(() => {
+    if (!editing && refocus.current) {
+      refocus.current = false;
+      buttonRef.current?.focus();
+    }
+  }, [editing]);
+
+  const select = (): void => {
+    store.getState().select({ id, label: rowLabel, period: columnLabel, display, source: cell.source });
+  };
+
+  const startEditing = (initial?: string): void => {
+    if (!editable) return;
+    select();
+    setInvalid(false);
+    setDraft(initial ?? (cell.value === null ? "" : editableText(cell.value, cell.kind, cell.decimals)));
+  };
+
+  const stopEditing = (): void => {
+    refocus.current = true;
+    setDraft(null);
+    setInvalid(false);
+  };
+
+  const commit = (): void => {
+    if (draft === null) return;
+    const parsed = parseFigure(draft, cell.kind);
+    const outOfRange =
+      parsed !== null && ((cell.min !== undefined && parsed < cell.min) || (cell.max !== undefined && parsed > cell.max));
+    if (parsed === null || outOfRange) {
+      setInvalid(true);
+      return;
+    }
+    cell.onEdit?.(parsed);
+    stopEditing();
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>): void => {
+    const step = ARROWS[event.key];
+    if (step) {
+      event.preventDefault();
+      const table = event.currentTarget.closest("table");
+      // Skip over empty cells in the direction of travel.
+      for (let distance = 1; distance < 200; distance += 1) {
+        const target = table?.querySelector<HTMLButtonElement>(
+          `[data-row="${row + step[0] * distance}"][data-column="${column + step[1] * distance}"]`,
+        );
+        if (target) {
+          target.focus();
+          target.click();
+          return;
+        }
+        const anyInLine = table?.querySelector(
+          step[0] !== 0 ? `[data-row="${row + step[0] * distance}"]` : `[data-row="${row}"][data-column="${column + step[1] * distance}"]`,
+        );
+        if (!anyInLine && distance > 40) return;
+      }
+      return;
+    }
+    if (!editable) return;
+    if (event.key === "Enter" || event.key === "F2") {
+      event.preventDefault();
+      startEditing();
+    } else if (/^[\d.\-(]$/.test(event.key) && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      // Typing a number starts a fresh entry, as in a spreadsheet.
+      event.preventDefault();
+      startEditing(event.key);
+    }
+  };
+
+  if (editing) {
+    return (
+      <input
+        className="cell-input figures"
+        autoFocus
+        inputMode="decimal"
+        aria-label={`${rowLabel}, ${columnLabel}`}
+        aria-invalid={invalid}
+        value={draft}
+        onFocus={(event) => {
+          if (draft.length > 1) event.currentTarget.select();
+        }}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          setInvalid(false);
+        }}
+        onBlur={() => {
+          // Leaving the cell keeps a valid entry and drops an invalid one.
+          const parsed = parseFigure(draft, cell.kind);
+          const inRange =
+            parsed !== null && (cell.min === undefined || parsed >= cell.min) && (cell.max === undefined || parsed <= cell.max);
+          if (inRange) cell.onEdit?.(parsed);
+          refocus.current = false;
+          setDraft(null);
+          setInvalid(false);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            commit();
+          } else if (event.key === "Escape") {
+            event.preventDefault();
+            stopEditing();
+          }
+        }}
+      />
+    );
+  }
+
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      className="cell"
+      tabIndex={tabbable ? 0 : -1}
+      data-cell-id={id}
+      data-row={row}
+      data-column={column}
+      data-source={cell.source.kind}
+      data-override={cell.source.kind === "input" && cell.source.overrides ? "true" : undefined}
+      data-moved={hasMoved ? "true" : undefined}
+      aria-pressed={selected}
+      aria-label={`${rowLabel}, ${columnLabel}: ${display}${editable ? ", editable" : ""}`}
+      onClick={select}
+      onDoubleClick={() => startEditing()}
+      onKeyDown={onKeyDown}
+    >
+      <span className="cell-text">{display}</span>
+    </button>
+  );
+}

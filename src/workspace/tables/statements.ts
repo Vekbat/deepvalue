@@ -1,0 +1,265 @@
+// =============================================================================
+// STATEMENT TABLES
+// Turns a company's sourced statements into the rows the Financials tab shows.
+// Pure: the same input always gives the same table.
+// =============================================================================
+
+import type { SheetCell, SheetColumn, SheetRow } from "@/components/ui/Sheet";
+import {
+  filingUrl,
+  type CompanyFinancials,
+  type DataWarning,
+  type SourcedBalanceSheet,
+  type SourcedCashFlowStatement,
+  type SourcedIncomeStatement,
+  type SourcedValue,
+} from "@/data/model";
+import type { FigureKind } from "@/workspace/format";
+import type { FigureSource } from "@/workspace/store";
+
+const MILLION = 1_000_000;
+
+export type StatementView = "annual" | "quarterly";
+
+interface Header {
+  date: string;
+  period: string;
+  fiscalYear: number;
+}
+
+/** "FY2025", "Q3 FY26", or "LTM Sep 2026". */
+export function periodLabel(header: Header): string {
+  if (header.period === "FY") return `FY${header.fiscalYear}`;
+  if (header.period === "LTM") {
+    const date = new Date(`${header.date}T00:00:00Z`);
+    return `LTM ${date.toLocaleString("en-US", { month: "short", timeZone: "UTC" })} ${date.getUTCFullYear()}`;
+  }
+  return `${header.period} FY${String(header.fiscalYear).slice(2)}`;
+}
+
+/** What the sources panel shows for one sourced value. */
+export function figureSource(
+  company: CompanyFinancials,
+  value: SourcedValue | null,
+  missingReason: string,
+): FigureSource {
+  if (!value) return { kind: "missing", reason: missingReason };
+  if (value.source.kind === "derived") return { kind: "derived", formula: value.source.formula };
+  const filing = company.filings[value.source.filing];
+  return {
+    kind: "reported",
+    tag: value.source.tag,
+    form: filing?.form ?? "",
+    filed: filing?.filed ?? "",
+    accession: filing?.accession ?? "",
+    url: filing ? filingUrl(company.identity.cik, filing.accession) : "https://www.sec.gov/edgar/search/",
+    ...(value.source.start ? { start: value.source.start } : {}),
+    end: value.source.end,
+    ...(value.source.note ? { note: value.source.note } : {}),
+  };
+}
+
+type Scale = "millions" | "shares" | "perShare";
+
+interface LineSpec {
+  key: string;
+  label: string;
+  style?: SheetRow["style"];
+  scale?: Scale;
+  /** Shown even when no period has a value, so its absence is visible. */
+  always?: boolean;
+}
+
+interface RatioSpec {
+  ratio: true;
+  key: string;
+  label: string;
+  numerator: string;
+  denominator: string;
+  formula: string;
+}
+
+interface SectionSpec {
+  section: string;
+}
+
+type RowSpec = LineSpec | RatioSpec | SectionSpec;
+
+const INCOME_ROWS: RowSpec[] = [
+  { key: "revenue", label: "Revenue", always: true },
+  { key: "costOfRevenue", label: "Cost of revenue", always: true },
+  { key: "grossProfit", label: "Gross profit", style: "total" },
+  { ratio: true, key: "grossMargin", label: "Gross margin", numerator: "grossProfit", denominator: "revenue", formula: "Gross profit ÷ revenue" },
+  { key: "researchAndDevelopmentExpenses", label: "Research and development" },
+  { key: "sellingGeneralAndAdministrativeExpenses", label: "Selling, general and administrative" },
+  { key: "operatingIncome", label: "Operating income", style: "total", always: true },
+  { ratio: true, key: "operatingMargin", label: "Operating margin", numerator: "operatingIncome", denominator: "revenue", formula: "Operating income ÷ revenue" },
+  { key: "depreciationAndAmortization", label: "Depreciation and amortization", always: true },
+  { key: "ebitda", label: "EBITDA", style: "total", always: true },
+  { ratio: true, key: "ebitdaMargin", label: "EBITDA margin", numerator: "ebitda", denominator: "revenue", formula: "EBITDA ÷ revenue" },
+  { key: "interestExpense", label: "Interest expense" },
+  { key: "interestIncome", label: "Interest income" },
+  { key: "incomeBeforeTax", label: "Pre-tax income", always: true },
+  { key: "incomeTaxExpense", label: "Income tax expense", always: true },
+  { ratio: true, key: "effectiveTaxRate", label: "Effective tax rate", numerator: "incomeTaxExpense", denominator: "incomeBeforeTax", formula: "Income tax expense ÷ pre-tax income" },
+  { key: "netIncome", label: "Net income", style: "total", always: true },
+  { ratio: true, key: "netMargin", label: "Net margin", numerator: "netIncome", denominator: "revenue", formula: "Net income ÷ revenue" },
+  { key: "epsDiluted", label: "Diluted earnings per share ($)", scale: "perShare" },
+  { key: "weightedAverageSharesOutDiluted", label: "Diluted shares (millions)", scale: "shares", always: true },
+];
+
+const BALANCE_ROWS: RowSpec[] = [
+  { section: "Assets" },
+  { key: "cashAndCashEquivalents", label: "Cash and cash equivalents", always: true },
+  { key: "shortTermInvestments", label: "Short-term investments" },
+  { key: "accountsReceivable", label: "Accounts receivable" },
+  { key: "inventory", label: "Inventory" },
+  { key: "otherCurrentAssets", label: "Other current assets" },
+  { key: "totalCurrentAssets", label: "Total current assets", style: "total", always: true },
+  { key: "propertyPlantEquipmentNet", label: "Property, plant and equipment" },
+  { key: "goodwill", label: "Goodwill" },
+  { key: "intangibleAssets", label: "Intangible assets" },
+  { key: "longTermInvestments", label: "Long-term investments" },
+  { key: "otherNonCurrentAssets", label: "Other non-current assets" },
+  { key: "totalAssets", label: "Total assets", style: "total", always: true },
+  { section: "Liabilities" },
+  { key: "accountsPayable", label: "Accounts payable" },
+  { key: "shortTermDebt", label: "Short-term debt" },
+  { key: "deferredRevenue", label: "Deferred revenue" },
+  { key: "otherCurrentLiabilities", label: "Other current liabilities" },
+  { key: "totalCurrentLiabilities", label: "Total current liabilities", style: "total", always: true },
+  { key: "longTermDebt", label: "Long-term debt" },
+  { key: "otherNonCurrentLiabilities", label: "Other non-current liabilities" },
+  { key: "totalLiabilities", label: "Total liabilities", style: "total", always: true },
+  { section: "Equity" },
+  { key: "preferredStock", label: "Preferred stock" },
+  { key: "totalStockholdersEquity", label: "Shareholders' equity", always: true },
+  { key: "minorityInterest", label: "Noncontrolling interests" },
+  { section: "Debt" },
+  { key: "totalDebt", label: "Total debt", always: true },
+  { key: "netDebt", label: "Net debt", style: "total", always: true },
+];
+
+const CASH_FLOW_ROWS: RowSpec[] = [
+  { section: "Operating" },
+  { key: "netIncome", label: "Net income" },
+  { key: "depreciationAndAmortization", label: "Depreciation and amortization" },
+  { key: "stockBasedCompensation", label: "Stock-based compensation", always: true },
+  { key: "changeInWorkingCapital", label: "Change in working capital" },
+  { key: "otherOperatingActivities", label: "Other operating items" },
+  { key: "operatingCashFlow", label: "Operating cash flow", style: "total", always: true },
+  { section: "Investing" },
+  { key: "capitalExpenditure", label: "Capital expenditure", always: true },
+  { key: "acquisitionsNet", label: "Acquisitions" },
+  { key: "otherInvestingActivities", label: "Other investing items" },
+  { key: "investingCashFlow", label: "Investing cash flow", style: "total" },
+  { section: "Financing" },
+  { key: "debtIssued", label: "Debt issued" },
+  { key: "debtRepayment", label: "Debt repaid" },
+  { key: "commonStockIssued", label: "Stock issued" },
+  { key: "commonStockRepurchased", label: "Stock repurchased" },
+  { key: "dividendsPaid", label: "Dividends paid" },
+  { key: "otherFinancingActivities", label: "Other financing items" },
+  { key: "financingCashFlow", label: "Financing cash flow", style: "total" },
+  { section: "Summary" },
+  { key: "netChangeInCash", label: "Net change in cash" },
+  { key: "freeCashFlow", label: "Free cash flow", style: "total", always: true },
+];
+
+type Statement = Record<string, unknown>;
+
+const KIND: Record<Scale, FigureKind> = { millions: "millions", shares: "shares", perShare: "perShare" };
+const DIVISOR: Record<Scale, number> = { millions: MILLION, shares: MILLION, perShare: 1 };
+
+function buildRows(
+  company: CompanyFinancials,
+  statements: Statement[],
+  specs: RowSpec[],
+  warningsByLine: Map<string, DataWarning>,
+): SheetRow[] {
+  const sourced = (statement: Statement, key: string): SourcedValue | null =>
+    (statement[key] as SourcedValue | null | undefined) ?? null;
+  const rows: SheetRow[] = [];
+
+  for (const spec of specs) {
+    if ("section" in spec) {
+      rows.push({ key: `section-${spec.section}`, label: spec.section });
+      continue;
+    }
+
+    if ("ratio" in spec) {
+      const cells = statements.map((statement): SheetCell => {
+        const numerator = sourced(statement, spec.numerator)?.value ?? null;
+        const denominator = sourced(statement, spec.denominator)?.value ?? null;
+        const available = numerator !== null && denominator !== null && denominator !== 0;
+        return {
+          value: available ? numerator / denominator : null,
+          kind: "percent",
+          source: available
+            ? { kind: "derived", formula: spec.formula }
+            : { kind: "missing", reason: `${spec.formula} cannot be computed: one of the two figures is not available.` },
+        };
+      });
+      if (cells.every((cell) => cell.value === null)) continue;
+      rows.push({ key: spec.key, label: spec.label, style: "ratio", cells });
+      continue;
+    }
+
+    const scale = spec.scale ?? "millions";
+    const values = statements.map((statement) => sourced(statement, spec.key));
+    if (!spec.always && values.every((value) => value === null)) continue;
+
+    const warning = warningsByLine.get(spec.key);
+    const reason =
+      warning?.message ?? `${spec.label} is not reported in the company's filings for this period, and could not be derived.`;
+    rows.push({
+      key: spec.key,
+      label: spec.label,
+      style: spec.style,
+      cells: values.map(
+        (value): SheetCell => ({
+          value: value ? value.value / DIVISOR[scale] : null,
+          kind: KIND[scale],
+          decimals: scale === "millions" ? 0 : undefined,
+          source: figureSource(company, value, reason),
+        }),
+      ),
+    });
+  }
+
+  // A section heading with nothing under it is dropped.
+  return rows.filter((row, i) => row.cells || rows[i + 1]?.cells);
+}
+
+export interface StatementTables {
+  columns: SheetColumn[];
+  income: SheetRow[];
+  balance: SheetRow[];
+  cashFlow: SheetRow[];
+}
+
+export function statementTables(company: CompanyFinancials, view: StatementView): StatementTables {
+  const set = view === "annual" ? company.annual : company.quarterly;
+  // The annual view ends with the last twelve months, unless that is the same period as the last year.
+  const lastAnnual = company.annual.incomeStatements.at(-1);
+  const showLtm = view === "annual" && company.ltm.incomeStatement && company.ltm.incomeStatement.date !== lastAnnual?.date;
+
+  const income: SourcedIncomeStatement[] = [...set.incomeStatements, ...(showLtm ? [company.ltm.incomeStatement!] : [])];
+  const balance: SourcedBalanceSheet[] = [...set.balanceSheets, ...(showLtm ? [company.ltm.balanceSheet!] : [])];
+  const cashFlow: SourcedCashFlowStatement[] = [
+    ...set.cashFlowStatements,
+    ...(showLtm ? [company.ltm.cashFlowStatement!] : []),
+  ];
+
+  const warningsByLine = new Map<string, DataWarning>();
+  for (const warning of company.warnings) {
+    if (warning.line && warning.code === "line-missing") warningsByLine.set(warning.line, warning);
+  }
+
+  return {
+    columns: income.map((statement) => ({ key: `${statement.period}-${statement.date}`, label: periodLabel(statement) })),
+    income: buildRows(company, income as unknown as Statement[], INCOME_ROWS, warningsByLine),
+    balance: buildRows(company, balance as unknown as Statement[], BALANCE_ROWS, warningsByLine),
+    cashFlow: buildRows(company, cashFlow as unknown as Statement[], CASH_FLOW_ROWS, warningsByLine),
+  };
+}
