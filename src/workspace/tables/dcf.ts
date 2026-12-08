@@ -112,6 +112,7 @@ interface SettingSpec {
   min: number;
   max: number;
   decimals?: number;
+  rangeNote?: string;
 }
 
 const valueColumn: SheetColumn[] = [{ key: "value", label: "Value" }];
@@ -131,6 +132,7 @@ function settingRow(spec: SettingSpec, inputs: WorkspaceInputs, defaults: Worksp
         decimals: spec.decimals,
         min: spec.min,
         max: spec.max,
+        rangeNote: spec.rangeNote,
         onEdit: (next) => edit((current) => setDcfSetting(current, spec.field, next as never)),
         source: { kind: "input", basis: changed ? `Your assumption. The starting value was ${startText}.` : spec.basis },
       },
@@ -170,8 +172,26 @@ export function terminalRows(inputs: WorkspaceInputs, defaults: WorkspaceInputs,
     columns: valueColumn,
     rows: [
       { key: "section-perpetuity", label: "Perpetuity growth method" },
-      setting({ field: "terminalGrowthRate", label: "Terminal growth rate", kind: "percent", decimals: 2, min: -0.05, max: 0.08, basis: "Starting value: 2.5%, about long-run nominal growth. It must stay below WACC." }),
-      { key: "perpetuityValue", label: "Terminal value", cells: [model(terminal.perpetuityGrowthTV, "millions", "Final-year cash flow × (1 + terminal growth) ÷ (WACC − terminal growth).")] },
+      setting({
+        field: "terminalGrowthRate",
+        label: "Terminal growth rate",
+        kind: "percent",
+        decimals: 2,
+        min: -0.05,
+        // A growth rate at or above the discount rate has no finite value, so the entry stops a quarter point below WACC.
+        max: Math.min(0.08, Math.floor((output.wacc.wacc - 0.0025) * 10000) / 10000),
+        rangeNote: `it must stay below WACC, ${percent(output.wacc.wacc, 2)}`,
+        basis: "Starting value: 2.5%, about long-run nominal growth. It must stay below WACC.",
+      }),
+      {
+        key: "perpetuityValue",
+        label: "Terminal value",
+        cells: [
+          terminal.perpetuityGrowthTV === null
+            ? { value: null, kind: "millions", source: { kind: "missing", reason: `Not computed: terminal growth (${percent(inputs.dcf.terminalGrowthRate, 2)}) is at or above WACC (${percent(output.wacc.wacc, 2)}), so the perpetuity method has no finite value.` } }
+            : model(terminal.perpetuityGrowthTV, "millions", "Final-year cash flow × (1 + terminal growth) ÷ (WACC − terminal growth)."),
+        ],
+      },
       { key: "impliedMultiple", label: "Implied exit multiple", style: "ratio", cells: [model(terminal.impliedExitMultipleFromPerpetuit, "multiple", "Perpetuity terminal value ÷ final-year EBITDA. A cross-check on the growth rate.")] },
       { key: "section-multiple", label: "Exit multiple method" },
       setting({ field: "exitMultiple", label: "Exit EV / EBITDA multiple", kind: "multiple", min: 1, max: 60, basis: "Starting value: where the company trades today, EV ÷ last-twelve-months EBITDA, or 12x when there is no share price." }),

@@ -177,7 +177,7 @@ export function PrecedentsTab() {
         {tables.implied.rows.length > 0 ? (
           <Sheet id="precedents-implied" caption="Value implied by the deals" columns={tables.implied.columns} rows={tables.implied.rows} previousRows={before?.implied.rows} />
         ) : (
-          <p className="max-w-[70ch] text-ink-2">
+          <p className="max-w-[60ch] text-ink-2">
             Enter at least {MINIMUM_DEALS} comparable acquisitions below: what was paid for the business, and its revenue
             and EBITDA at the time. The multiples paid, applied to this company&apos;s figures, give a range of value.
             {deals.length === 0 && " To see how the method works first, load the sample deals."}

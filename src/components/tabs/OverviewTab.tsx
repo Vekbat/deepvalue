@@ -65,7 +65,7 @@ const selectCell = (id: string) => (): void => {
 };
 
 export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
-  const { company, quote, results, previousResults, notes, fieldNotes, unsupportedIndustry, sources, comps, precedents, previousComps, previousPrecedents } =
+  const { company, quote, results, previousResults, notes, fieldNotes, unsupportedIndustry, sources, comps, precedents, previousComps, previousPrecedents, subject } =
     useWorkspace();
   const deals = useWorkspaceState((state) => state.inputs.deals);
   const previousDeals = useWorkspaceState((state) => state.previous?.deals ?? null);
@@ -153,7 +153,10 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
     if (quote) {
       const shares = income?.weightedAverageSharesOutDiluted?.value ?? null;
       const marketValue = shares !== null ? quote.price * shares : null;
-      const enterpriseValue = marketValue !== null && balance?.netDebt ? marketValue + balance.netDebt.value : marketValue;
+      // One definition of enterprise value across the app, as on the Comps tab and in the DCF bridge:
+      // what ranks ahead of the common equity (net debt, noncontrolling interests, preferred stock) is added.
+      const claims = subject.netDebtAndOtherClaims;
+      const enterpriseValue = marketValue !== null && claims !== null ? marketValue + claims : null;
       rows.push(
         { key: "section-market", label: quote.manual ? "At the share price entered" : `Market, ${quote.asOf}` },
         {
@@ -172,12 +175,18 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
             ]
           : []),
         { key: "marketValue", label: "Equity market value", cells: [computed(marketValue !== null ? marketValue / MILLION : null, "millions", "Share price × diluted shares.")] },
-        { key: "enterpriseValue", label: "Enterprise value", cells: [computed(enterpriseValue !== null ? enterpriseValue / MILLION : null, "millions", "Equity market value + net debt.")] },
+        {
+          key: "claims",
+          label: "Plus net debt, noncontrolling interests and preferred stock",
+          style: "indent",
+          cells: [computed(claims !== null ? claims / MILLION : null, "millions", "Net debt + noncontrolling interests + preferred stock, from the latest balance sheet.")],
+        },
+        { key: "enterpriseValue", label: "Enterprise value", cells: [computed(enterpriseValue !== null ? enterpriseValue / MILLION : null, "millions", "Equity market value + net debt + noncontrolling interests + preferred stock, as on the Comps tab.")] },
         { key: "evEbitda", label: "EV / EBITDA", style: "ratio", cells: [computed(enterpriseValue !== null && income?.ebitda ? enterpriseValue / income.ebitda.value : null, "multiple", "Enterprise value ÷ EBITDA.")] },
       );
     }
     return annotate([rows], caveats);
-  }, [company, income, balance, cashFlow, quote, caveats]);
+  }, [company, income, balance, cashFlow, quote, caveats, subject]);
 
   const revenue = income?.revenue?.value ?? null;
   const margin = income?.ebitda && revenue ? income.ebitda.value / revenue : null;
@@ -277,7 +286,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
 
         <Exhibit title={caveatTitle} source="Source: checks made when the filings were read, and when the starting assumptions were set.">
           {caveatCount === 0 ? (
-            <p className="max-w-[70ch] text-ink-2">
+            <p className="max-w-[60ch] text-ink-2">
               Each balance sheet balances, each cash flow statement sums to the change in cash, and no line had to be
               estimated.
             </p>

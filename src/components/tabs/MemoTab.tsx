@@ -29,20 +29,48 @@ interface Reading {
   asOf: string;
   /** Figures that were not in the model's results even when the memo was written. */
   unsupportedAtWriting: string[];
+  /** The facts the memo was written from, when known, to say what a moved figure is now. */
+  given: ModelFact[] | null;
+}
+
+/** The number in a figure as written: "$1,180" and "1180" are one figure. */
+const numberIn = (text: string): string | null => {
+  const match = text.match(/\d[\d,]*(?:\.\d+)?/);
+  return match ? String(Number(match[0].replace(/,/g, ""))) : null;
+};
+
+/** What the model now says for a figure that has moved since the memo was written, found through the fact it came from. */
+function nowValue(text: string, reading: Reading): string | null {
+  const number = numberIn(text);
+  if (!number || !reading.given) return null;
+  const then = reading.given.find((fact) => (fact.value.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).some((token) => String(Number(token.replace(/,/g, ""))) === number));
+  return then ? (reading.facts.find((fact) => fact.label === then.label)?.value ?? null) : null;
 }
 
 const FIGURES_COLUMN: SheetColumn[] = [{ key: "value", label: "As given to Claude" }];
+/** Once the model has changed, what Claude was given and what the model says now stand side by side. */
+const STALE_COLUMNS: SheetColumn[] = [
+  { key: "given", label: "As given to Claude" },
+  { key: "now", label: "In the model now" },
+];
 const GROUPS: FactGroup[] = ["company", "dcf", "lbo", "comps", "precedents", "notes"];
 
 /** The figures in the list as a table, a band for each method. Words are listed apart, under it. */
-function factRows(facts: ModelFact[]): SheetRow[] {
+function factRows(facts: ModelFact[], given: ModelFact[] | null = null): SheetRow[] {
   const rows: SheetRow[] = [];
+  const cell = (fact: ModelFact) => ({ value: null, kind: "number" as const, display: fact.value, source: fact.source! });
+  const gone = (label: string) => ({ value: null, kind: "number" as const, source: { kind: "missing" as const, reason: `${label} was not among the figures when the memo was written.` } });
   for (const group of GROUPS) {
     const figures = facts.filter((fact) => fact.group === group && fact.source);
     if (figures.length === 0) continue;
     rows.push({ key: `band-${group}`, label: FACT_GROUP_LABEL[group] });
     for (const fact of figures) {
-      rows.push({ key: fact.label, label: fact.label, cells: [{ value: null, kind: "number", display: fact.value, source: fact.source! }] });
+      if (!given) {
+        rows.push({ key: fact.label, label: fact.label, cells: [cell(fact)] });
+        continue;
+      }
+      const then = given.find((entry) => entry.label === fact.label && entry.source);
+      rows.push({ key: fact.label, label: fact.label, cells: [then ? cell(then) : gone(fact.label), cell(fact)] });
     }
   }
   return rows;
@@ -54,16 +82,20 @@ function sourceOf(fact: ModelFact): FigureSource {
 }
 
 /** One figure in the memo's prose: selectable when it was found among the model's results, struck out when not. */
-function MemoFigure({ id, text, fact, wasUnsupported }: { id: string; text: string; fact: ModelFact | null; wasUnsupported: boolean }) {
+function MemoFigure({ id, text, fact, wasUnsupported, now }: { id: string; text: string; fact: ModelFact | null; wasUnsupported: boolean; now: string | null }) {
   const { store } = useWorkspace();
   const selected = useWorkspaceState((state) => state.selected?.id === id);
   if (!fact) {
     const why = wasUnsupported ? "not in the model's results" : "no longer in the model's results";
     return (
-      <s className="memo-unsupported figures" title={`This figure is ${why}.`}>
-        {text}
-        <span className="sr-only"> ({why})</span>
-      </s>
+      <>
+        <s className="memo-unsupported figures" title={`This figure is ${why}.`}>
+          {text}
+          <span className="sr-only"> ({why})</span>
+        </s>
+        {/* A moved figure says what the model says now, beside the struck one; the strike is never undone. */}
+        {now && <span className="figures text-[0.85em] text-ink-2"> now {now}</span>}
+      </>
     );
   }
   const source = sourceOf(fact);
@@ -107,6 +139,7 @@ function Prose({ id, text, reading }: { id: string; text: string; reading: Readi
           text={segment.text}
           fact={segment.fact === null ? null : reading.facts[segment.fact]!}
           wasUnsupported={reading.unsupportedAtWriting.includes(segment.text)}
+          now={segment.fact === null && !reading.unsupportedAtWriting.includes(segment.text) ? nowValue(segment.text, reading) : null}
         />
         {tail}
       </span>,
@@ -207,7 +240,7 @@ export function MemoTab() {
   const stale = written?.facts ? JSON.stringify(asSent(written.facts)) !== sentKey : false;
 
   // Every figure is read against the model as it stands, so a figure the model has moved away from is struck out.
-  const reading: Reading | null = shown ? { facts, company: name, asOf: shown.asOf, unsupportedAtWriting: shown.check.unsupported } : null;
+  const reading: Reading | null = shown ? { facts, company: name, asOf: shown.asOf, unsupportedAtWriting: shown.check.unsupported, given: shown.facts } : null;
   const figures = shown && reading ? memoSegments(memoText(shown.memo), reading).filter((segment) => segment.kind === "figure") : [];
   const struck = figures.filter((segment) => segment.fact === null).map((segment) => segment.text);
   const unsupported = [...new Set(struck.filter((text) => reading?.unsupportedAtWriting.includes(text)))];
@@ -288,8 +321,10 @@ export function MemoTab() {
     : "Source: the figures in this app's other tabs. Nothing is sent to Claude until you ask for the memo.";
 
   const words = facts.filter((fact) => !fact.source);
-  const rows = factRows(facts);
-  const before = stale && written?.facts ? factRows(written.facts) : null;
+  // Stale: two columns, what Claude was given and what the model says now. The Moved mark keeps its one meaning
+  // (moved by the last edit); a figure that differs between the columns is visible as two different figures.
+  const given = stale && written?.facts ? written.facts : null;
+  const rows = factRows(facts, given);
 
   return (
     <>
@@ -345,11 +380,11 @@ export function MemoTab() {
 
       <Exhibit
         title={`The ${facts.length} figures and notes a memo is written from`}
-        description={`This is everything Claude is given. Select a figure to see where it comes from; a figure in the memo that is not here is struck out.${before ? " A mark beside a figure means it has moved since the memo was written." : ""}`}
+        description={`This is everything Claude is given. Select a figure to see where it comes from; a figure in the memo that is not here is struck out.${given ? " The model has changed since the memo was written, so what Claude was given stands beside what the model says now." : ""}`}
         source="Source: computed by this app from the company's filings and the assumptions in each tab."
       >
         <div className="max-w-[60rem]">
-          <Sheet id="memo-facts" caption="The figures given to Claude" unit="Figure" columns={FIGURES_COLUMN} rows={rows} previousRows={before} />
+          <Sheet id="memo-facts" caption="The figures given to Claude" unit="Figure" columns={given ? STALE_COLUMNS : FIGURES_COLUMN} rows={rows} />
         </div>
         {words.length > 0 && (
           <div className="mt-5 max-w-[78ch]">

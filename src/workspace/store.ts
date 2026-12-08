@@ -63,6 +63,8 @@ export interface WorkspaceState {
   undo: () => void;
   redo: () => void;
   reset: () => void;
+  /** Puts back inputs saved from an earlier visit. Undo returns to the inputs the page opened with. */
+  restore: (inputs: WorkspaceInputs) => void;
   setCase: (valuationCase: ValuationCase) => void;
   select: (figure: SelectedFigure | null) => void;
 }
@@ -114,6 +116,12 @@ export function createWorkspaceStore(defaults: WorkspaceInputs): WorkspaceStore 
         deal: { ...original.deal, sharePrice: inputs.sharePrice ?? original.deal.sharePrice },
       };
       set({ inputs: restored, previous: inputs, past: [...past, inputs].slice(-HISTORY_LIMIT), future: [] });
+    },
+
+    restore: (saved) => {
+      const { inputs } = get();
+      // Restoring marks nothing as moved: the figures are as the analyst left them.
+      set({ inputs: saved, previous: null, past: [inputs], future: [] });
     },
 
     // Switching case is a change of view, not of the model: it is not undone and marks nothing as moved.

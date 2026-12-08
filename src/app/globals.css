@@ -179,6 +179,13 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* Running text never ends a paragraph on one short word. */
+p,
+li,
+dd {
+  text-wrap: pretty;
+}
+
 ::selection {
   background: var(--claret);
   color: var(--paper);

@@ -8,7 +8,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { annotate, caveatsFor } from "@/workspace/caveats";
 import { multiple, percent } from "@/workspace/format";
-import { entryFigures, type WorkspaceResults } from "@/workspace/model";
+import { entryExitGrid, entryFigures, type WorkspaceResults } from "@/workspace/model";
 import { setDeal } from "@/workspace/store";
 import { CASE_LABEL } from "@/workspace/tables/dcf";
 import {
@@ -53,10 +53,11 @@ export function LboTab() {
           : null,
         entryGrid: active.ok
           ? lboSensitivityRows(
-              active.output.sensitivity.entryByExitMultiple,
+              entryExitGrid(financials, i, i.activeCase, active.output.entryValuation.entryMultiple),
               (cell) => cell.entryMultiple,
               (cell) => cell.exitMultiple,
-              (value) => `Entry at ${multiple(value)}`,
+              // The row in use is labelled at the multiple actually paid, not a rounding of it.
+              (value) => `Entry at ${multiple(value, Math.abs(value * 2 - Math.round(value * 2)) < 1e-6 ? 1 : 2)}`,
               (value) => `Exit ${multiple(value)}`,
               "Sponsor IRR at this entry and exit multiple, with the debt raised unchanged.",
               active.output.exitAnalysis.exitMultiple,
@@ -65,7 +66,7 @@ export function LboTab() {
       };
     };
     return { now: tables(results, inputs), before: previous && previousResults ? tables(previousResults, previous) : null };
-  }, [results, previousResults, inputs, previous, defaults, entry, edit, lastFiscalYear]);
+  }, [results, previousResults, inputs, previous, defaults, entry, edit, lastFiscalYear, financials]);
   const { now, before } = build;
 
   // Rows that rest on an estimated or missing line carry a reference mark, with the note at the exhibit's foot.

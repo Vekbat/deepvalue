@@ -26,6 +26,8 @@ export interface SheetCell {
   /** Smallest and largest values the cell accepts, in the cell's own unit (0.05 for 5%). */
   min?: number;
   max?: number;
+  /** Why the range is what it is, when that is not obvious: "it must stay below WACC, 7.06%". */
+  rangeNote?: string;
   /** The cell at the assumptions in use, in a sensitivity table: the one the others are read against. */
   base?: boolean;
   /** Words to show in place of a figure: a name or a date. Set with a null value. */
@@ -65,6 +67,9 @@ const cellId = (sheetId: string, rowKey: string, columnKey: string): string => `
 
 const columnClass = (column: SheetColumn): string | undefined =>
   [column.projected ? "projected" : "", column.base ? "base" : "", column.text ? "text-column" : ""].filter(Boolean).join(" ") || undefined;
+
+/** A figure inside a sentence: a negative is written with a minus sign, not in accounting parentheses. */
+const inProse = (text: string): string => (/^\(.*\)$/.test(text) ? `−${text.slice(1, -1)}` : text);
 
 function moved(now: number | string | null, before: number | string | null | undefined): boolean {
   if (before === undefined) return false;
@@ -300,7 +305,7 @@ function FigureCell({ id, rowLabel, columnLabel, cell, row, column, selected, ta
   if (editing) {
     const range =
       cell.min !== undefined && cell.max !== undefined
-        ? `Enter a number from ${formatFigure(cell.min, cell.kind, cell.decimals)} to ${formatFigure(cell.max, cell.kind, cell.decimals)}`
+        ? `Enter a number from ${inProse(formatFigure(cell.min, cell.kind, cell.decimals))} to ${inProse(formatFigure(cell.max, cell.kind, cell.decimals))}${cell.rangeNote ? `; ${cell.rangeNote}` : ""}`
         : "Enter a number";
     const errorId = `${id}/error`;
     return (

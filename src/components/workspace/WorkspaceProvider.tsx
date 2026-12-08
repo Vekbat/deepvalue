@@ -19,6 +19,7 @@ import { peerFigures, type PeerFigures } from "@/workspace/peers";
 import { peerSources } from "@/workspace/peerSources";
 import { compsFor, precedentsFor, type CompsView, type PeerData } from "@/workspace/relative";
 import { createWorkspaceStore, type WorkspaceState, type WorkspaceStore } from "@/workspace/store";
+import { clearSession, KEPT_KEYS, readSession, writeSession } from "@/workspace/session";
 import { periodLabel } from "@/workspace/tables/statements";
 
 /** A reference figure with the date and source it carries, for display. */
@@ -62,6 +63,10 @@ interface WorkspaceContextValue extends WorkspaceData {
   store: WorkspaceStore;
   /** What a view has on its page that is not an input: a memo, a pasted announcement. Read it with useKept. */
   kept: StoreApi<Record<string, unknown>>;
+  /** When work from an earlier visit was restored on opening, ISO; null otherwise, or once the analyst carries on. */
+  restoredAt: string | null;
+  /** Clears the saved session and returns to the starting assumptions, peers, deals and an empty memo. */
+  startAgain: () => void;
   /** The engine-facing statements: the same numbers without their sources. */
   financials: HistoricalFinancials;
   results: WorkspaceResults;
@@ -87,10 +92,52 @@ export interface PeerError {
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
-export function WorkspaceProvider({ data, children }: { data: WorkspaceData; children: ReactNode }) {
+export function WorkspaceProvider({ data, persist = false, children }: { data: WorkspaceData; persist?: boolean; children: ReactNode }) {
   // Created once for this company; the provider is re-keyed when the company changes.
   const [store] = useState(() => createWorkspaceStore(data.defaults));
   const [kept] = useState(() => createStore<Record<string, unknown>>(() => ({})));
+
+  // ── The session, kept in the browser ──────────────────────────────────────
+  // Restored after the first paint (the server cannot see the browser's storage), then saved as it changes.
+  const ticker = data.company.identity.ticker;
+  const dataAsOf = data.company.source.retrievedAt;
+  const restoredAt = useStore(kept, (state) => (state["session/restoredAt"] as string | undefined) ?? null);
+  useEffect(() => {
+    if (!persist) return;
+    const saved = readSession(ticker, dataAsOf, data.defaults);
+    if (saved) {
+      store.getState().restore(saved.inputs);
+      kept.setState({ ...saved.kept, "session/restoredAt": saved.savedAt });
+    }
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const save = (): void => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => writeSession(ticker, dataAsOf, store.getState().inputs, data.defaults, kept.getState()), 300);
+    };
+    const restoredInputs = store.getState().inputs;
+    const offInputs = store.subscribe((state) => {
+      // The note about restored work goes once the analyst carries on.
+      if (state.inputs !== restoredInputs && kept.getState()["session/restoredAt"]) kept.setState({ "session/restoredAt": null });
+      save();
+    });
+    const offKept = kept.subscribe((state, before) => {
+      if (KEPT_KEYS.some((key) => state[key] !== before[key])) save();
+    });
+    return () => {
+      offInputs();
+      offKept();
+      if (timer) {
+        clearTimeout(timer);
+        writeSession(ticker, dataAsOf, store.getState().inputs, data.defaults, kept.getState());
+      }
+    };
+  }, [persist, ticker, dataAsOf, data.defaults, store, kept]);
+
+  const startAgain = useCallback((): void => {
+    clearSession(ticker);
+    kept.setState({ ...Object.fromEntries(KEPT_KEYS.map((key) => [key, null])), "session/restoredAt": null });
+    store.getState().edit(() => data.defaults);
+  }, [ticker, kept, store, data.defaults]);
 
   const financials = useMemo(() => toHistoricalFinancials(data.company), [data.company]);
   const inputs = useStore(store, (state) => state.inputs);
@@ -98,7 +145,6 @@ export function WorkspaceProvider({ data, children }: { data: WorkspaceData; chi
 
   // Every model, every case, recomputed on each edit. Nothing waits when moving between methods.
   // The price in use is the market quote, or failing that the one the analyst typed.
-  const ticker = data.company.identity.ticker;
   const typedPrice = inputs.sharePrice;
   const quote = useMemo(
     () => quoteInUse(data.quote, { sharePrice: typedPrice } as WorkspaceInputs, ticker),
@@ -176,6 +222,8 @@ export function WorkspaceProvider({ data, children }: { data: WorkspaceData; chi
       hasMarketQuote: data.quote !== null,
       store,
       kept,
+      restoredAt,
+      startAgain,
       financials,
       results,
       previousResults,
@@ -187,7 +235,7 @@ export function WorkspaceProvider({ data, children }: { data: WorkspaceData; chi
       precedents,
       previousPrecedents,
     }),
-    [data, quote, store, kept, financials, results, previousResults, subject, peerErrors, retryPeer, comps, previousComps, precedents, previousPrecedents],
+    [data, quote, store, kept, restoredAt, startAgain, financials, results, previousResults, subject, peerErrors, retryPeer, comps, previousComps, precedents, previousPrecedents],
   );
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;

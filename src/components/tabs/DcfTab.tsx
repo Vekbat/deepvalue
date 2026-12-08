@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { Exhibit } from "@/components/ui/Exhibit";
-import { Notice } from "@/components/ui/Notice";
+import { Notice, TextButton } from "@/components/ui/Notice";
 import { Segmented } from "@/components/ui/Segmented";
 import { Sheet } from "@/components/ui/Sheet";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
@@ -93,10 +93,20 @@ export function DcfTab() {
   const base = results.dcf.base.impliedSharePrice;
   const low = results.dcf.downside.impliedSharePrice;
   const high = results.dcf.upside.impliedSharePrice;
+  // When terminal growth reaches WACC the perpetuity method has no value, and a blend falls back to the exit multiple alone.
+  // The page says so in the title and in plain words, rather than showing a "blend" that is not one.
+  const fellBack = output.terminalValue.perpetuityGrowthTV === null && inputs.dcf.terminalValueMethod !== "exitMultiple";
+  const opening = fellBack ? `On the exit multiple alone, the discounted cash flow (DCF) values` : `A discounted cash flow (DCF) values`;
   const summaryTitle =
     marketPrice !== null && marketPrice > 0
-      ? `The DCF values ${name} at ${perShare(base)} a share in the base case, ${signedPercent(base / marketPrice - 1, 0).replace("+", "").replace("−", "")} ${base >= marketPrice ? "above" : "below"} the ${perShare(marketPrice)} ${priceName(quote!)}`
-      : `The DCF values ${name} at ${perShare(base)} a share in the base case, in a range of ${perShare(low)} to ${perShare(high)}`;
+      ? `${opening} ${name} at ${perShare(base)} a share in the base case, ${signedPercent(base / marketPrice - 1, 0).replace("+", "").replace("−", "")} ${base >= marketPrice ? "above" : "below"} the ${perShare(marketPrice)} ${priceName(quote!)}`
+      : `${opening} ${name} at ${perShare(base)} a share in the base case, in a range of ${perShare(low)} to ${perShare(high)}`;
+  const plainError = (message: string): string =>
+    /^WACC \(.*must exceed terminal growth/.test(message)
+      ? `Terminal growth (${percent(inputs.dcf.terminalGrowthRate, 2)}) is at or above WACC (${percent(output.wacc.wacc, 2)}), so the perpetuity method has no finite value${
+          fellBack ? " and the value below uses the exit multiple alone" : ""
+        }. Lower terminal growth or raise WACC, or undo the last edit.`
+      : message;
 
   const years = output.projectedFinancials;
   const firstCashFlow = years[0]!.ufcf;
@@ -142,8 +152,8 @@ export function DcfTab() {
         {output.errors.length + modelWarnings.length > 0 && (
           <div className="mb-3 space-y-2">
             {output.errors.map((message) => (
-              <Notice key={message} tone="error">
-                {message}
+              <Notice key={message} tone="error" action={<TextButton onClick={() => store.getState().undo()}>Undo</TextButton>}>
+                {plainError(message)}
               </Notice>
             ))}
             {modelWarnings.map((message) => (

@@ -618,6 +618,42 @@ export function sponsorPrice(
   };
 }
 
+/**
+ * Sponsor IRR by entry and exit multiple, built the way the deal in use is
+ * built (the same sources and uses, fees and refinancing), so the cell at the
+ * entry and exit multiples in use equals the headline IRR exactly. The engine's
+ * own grid rebuilds the purchase on a simpler basis and does not.
+ */
+export function entryExitGrid(
+  financials: HistoricalFinancials,
+  inputs: WorkspaceInputs,
+  valuationCase: ValuationCase,
+  entryMultipleInUse: number,
+): { entryMultiple: number; exitMultiple: number; irr: number | null }[] {
+  const entry = entryFigures(financials);
+  if (!(entry.ltmEbitda > 0)) return [];
+  const { operating, exit } = lboInputsFor(inputs, valuationCase);
+  const steps = [-1, -0.5, 0, 0.5, 1];
+  const cells: { entryMultiple: number; exitMultiple: number; irr: number | null }[] = [];
+  for (const entryStep of steps) {
+    const entryMultiple = entryMultipleInUse + entryStep;
+    // At the entry in use the deal is priced exactly as it is; elsewhere at the multiple.
+    const priced: LboDeal = entryStep === 0 ? inputs.deal : { ...inputs.deal, entryMode: "multiple", entryMultiple };
+    const transaction = transactionFor(priced, financials);
+    for (const exitStep of steps) {
+      const exitMultiple = exit.exitMultiple + exitStep;
+      let irr: number | null = null;
+      try {
+        irr = calculateLBOCore(financials, transaction, operating, { ...exit, exitMultiple }).returns.grossIrr;
+      } catch {
+        irr = null;
+      }
+      cells.push({ entryMultiple, exitMultiple, irr });
+    }
+  }
+  return cells;
+}
+
 // ── Results ─────────────────────────────────────────────────────────────────
 
 export type LboResult = { ok: true; output: LBOOutput } | { ok: false; error: string };

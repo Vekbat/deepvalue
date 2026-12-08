@@ -11,6 +11,7 @@ import { LboTab } from "@/components/tabs/LboTab";
 import { MemoTab } from "@/components/tabs/MemoTab";
 import { OverviewTab } from "@/components/tabs/OverviewTab";
 import { PrecedentsTab } from "@/components/tabs/PrecedentsTab";
+import { Notice, TextButton } from "@/components/ui/Notice";
 import { WorkspaceProvider, useWorkspace, useWorkspaceState, type WorkspaceData } from "./WorkspaceProvider";
 
 const VIEWS: ViewLink[] = [
@@ -108,6 +109,7 @@ function Frame({ initialView }: { initialView: string }) {
           <CompanyBar />
         </div>
         <main ref={scrollRef} className="px-6 pt-5 pb-10 max-[760px]:px-4 max-[760px]:pt-3">
+          <RestoredNote />
           {view === "overview" && <OverviewTab onOpen={selectView} />}
           {view === "financials" && <FinancialsTab />}
           {view === "comps" && <CompsTab />}
@@ -136,11 +138,27 @@ function Frame({ initialView }: { initialView: string }) {
   );
 }
 
+const restoredFormat = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
+/** Says that work from an earlier visit is back, and offers to start again. Gone once the analyst carries on. */
+function RestoredNote() {
+  const { restoredAt, startAgain, company } = useWorkspace();
+  if (!restoredAt) return null;
+  return (
+    <div className="mb-4 max-w-[68ch]">
+      <Notice action={<TextButton onClick={startAgain}>Start again</TextButton>}>
+        Your work on {company.identity.name} is as you left it on {restoredFormat.format(new Date(restoredAt))}: assumptions, peers, deals and any
+        memo. It is kept in this browser only. Undo takes the assumptions back to where the page opens.
+      </Notice>
+    </div>
+  );
+}
+
 export function Workspace({ data, initialView }: { data: WorkspaceData; initialView: string }) {
   const view = VIEWS.some((entry) => entry.id === initialView) ? initialView : VIEWS[0]!.id;
   return (
     // A new company gets a new store: nothing carries over from the last one.
-    <WorkspaceProvider key={data.company.identity.ticker} data={data}>
+    <WorkspaceProvider key={data.company.identity.ticker} data={data} persist>
       <Frame initialView={view} />
     </WorkspaceProvider>
   );

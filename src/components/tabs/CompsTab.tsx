@@ -113,7 +113,7 @@ export function CompsTab() {
         {tables.implied.rows.length > 0 ? (
           <Sheet id="comps-implied" caption="Value implied by the peers' multiples" columns={tables.implied.columns} rows={tables.implied.rows} previousRows={before?.implied.rows} />
         ) : (
-          <p className="max-w-[70ch] text-ink-2">
+          <p className="max-w-[60ch] text-ink-2">
             {chosen === 0
               ? "Add at least three companies in the same business below. Their trading multiples, applied to this company's figures, give a range of value."
               : `Multiples need a share price for each peer.${priceNote} Enter prices in the blue cells below; the range appears once ${MINIMUM_PEERS} peers have one.`}
