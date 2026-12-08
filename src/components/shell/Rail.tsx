@@ -2,6 +2,7 @@
 
 import { Moon, Search, Sun } from "lucide-react";
 import Link from "next/link";
+import { ExportButton } from "./ExportButton";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
@@ -265,7 +266,10 @@ export function ShellFoot({ dataLines }: { dataLines: string[] }) {
           <li key={line}>{line}</li>
         ))}
       </ul>
-      <ThemeToggle />
+      <div>
+        <ExportButton />
+        <ThemeToggle />
+      </div>
       <p className="px-2 text-note leading-snug text-shell-ink-2">Educational tool. Not investment advice.</p>
     </div>
   );

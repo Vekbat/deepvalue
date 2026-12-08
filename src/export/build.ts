@@ -1,0 +1,812 @@
+// =============================================================================
+// WORKBOOK BUILDER
+// Describes the export as a workbook model: a cover, the operating
+// assumptions, a DCF that recalculates, the LBO and the statements as the app
+// computed them, and the notes. Pure: the same inputs give the same workbook.
+//
+// The DCF sheet is written as formulas that read the Assumptions sheet, so
+// changing a blue cell or the case in Excel moves the valuation, as it does in
+// the app. Its formulas mirror src/engines/dcf/engine.ts line for line; a test
+// evaluates them for every saved company and case and compares the result with
+// the engine. The LBO sheet holds values: its debt schedule solves interest
+// and repayment together, which a spreadsheet can only do with iterative
+// calculation switched on.
+// =============================================================================
+
+import type { SheetCell, SheetColumn, SheetRow } from "@/components/ui/Sheet";
+import type { CompanyFinancials } from "@/data/model";
+import type { MarketQuote } from "@/data/providers/types";
+import { projectionBaseRevenue } from "@/engines/dcf/engine";
+import {
+  CASE_GROWTH_STEP,
+  CASE_MARGIN_SHARE,
+  CASE_MARGIN_STEP,
+  VALUATION_CASES,
+  type FieldNote,
+  type ValuationCase,
+} from "@/engines/shared/defaults";
+import { toHistoricalFinancials } from "@/data/model";
+import { valueForYear, type OperatingField, type OperatingOverrides } from "@/engines/shared/projections";
+import { annotate, caveatsFor, type ExhibitNote } from "@/workspace/caveats";
+import type { FigureKind } from "@/workspace/format";
+import { entryFigures, SPONSOR_RETURN_BAND, type WorkspaceInputs, type WorkspaceResults } from "@/workspace/model";
+import { dealRows, lboProjectionRows, lboSummaryRows, sourcesAndUsesRows, trancheRows } from "@/workspace/tables/lbo";
+import { statementTables } from "@/workspace/tables/statements";
+import { evaluateWorkbook } from "./formulas";
+import {
+  address,
+  columnLetter,
+  createSheet,
+  onSheet,
+  setFormula,
+  setValue,
+  type CellRole,
+  type CellStyle,
+  type SheetModel,
+  type WorkbookModel,
+} from "./model";
+
+export interface ReferenceLine {
+  label: string;
+  value: number;
+  asOf: string;
+  source: string;
+  url: string;
+}
+
+export interface WorkbookInput {
+  appName: string;
+  company: CompanyFinancials;
+  /** The share price in use, if any. */
+  quote: MarketQuote | null;
+  inputs: WorkspaceInputs;
+  defaults: WorkspaceInputs;
+  results: WorkspaceResults;
+  /** Notes on what the starting assumptions had to assume. */
+  notes: string[];
+  fieldNotes: FieldNote[];
+  referenceNotes: ReferenceLine[];
+  /** The date of the export, ISO format. Passed in so the builder stays pure. */
+  generatedOn: string;
+  /** True when the statements are saved data rather than a live read of SEC EDGAR. */
+  savedData: boolean;
+}
+
+export const SHEET = {
+  cover: "Cover",
+  assumptions: "Assumptions",
+  dcf: "DCF",
+  lbo: "LBO",
+  financials: "Financials",
+  notes: "Notes",
+} as const;
+
+export const CASE_NAME: Record<ValuationCase, string> = { downside: "Downside", base: "Base", upside: "Upside" };
+export const METHOD_NAME = { perpetuity: "Perpetuity", exitMultiple: "Exit multiple", blended: "Blend" } as const;
+
+// ── Number formats ──────────────────────────────────────────────────────────
+
+const decimals = (count: number): string => (count > 0 ? `.${"0".repeat(count)}` : "");
+const FORMAT = {
+  millions: "#,##0;(#,##0);0",
+  perShare: '"$"#,##0.00;("$"#,##0.00)',
+  percent: (places = 1): string => `0${decimals(places)}%;(0${decimals(places)}%)`,
+  multiple: (places = 1): string => `0${decimals(places)}"x"`,
+  shares: "#,##0.0",
+  number: (places = 0): string => `#,##0${decimals(places)};(#,##0${decimals(places)})`,
+};
+
+function formatFor(kind: FigureKind, places?: number): string {
+  switch (kind) {
+    case "millions":
+      return places ? FORMAT.number(places) : FORMAT.millions;
+    case "perShare":
+      return FORMAT.perShare;
+    case "percent":
+      return FORMAT.percent(places ?? 1);
+    case "multiple":
+      return FORMAT.multiple(places ?? 1);
+    case "shares":
+      return FORMAT.shares;
+    case "number":
+      return FORMAT.number(places ?? 0);
+  }
+}
+
+// ── Layout shared by the Assumptions and DCF sheets ─────────────────────────
+
+/** Column C holds single values; the projected years start in column D. */
+const VALUE_COLUMN = 3;
+const FIRST_YEAR_COLUMN = 4;
+const yearColumn = (index: number): string => columnLetter(FIRST_YEAR_COLUMN + index);
+
+interface FieldSpec {
+  field: Exclude<OperatingField, "projectionYears">;
+  label: string;
+}
+
+/** The operating assumptions, in the order both sheets list them. The tax rate is one value, held in column C. */
+const FIELDS: FieldSpec[] = [
+  { field: "revenueGrowth", label: "Revenue growth" },
+  { field: "cogsPercent", label: "Cost of revenue, % of revenue" },
+  { field: "sgaPercent", label: "SG&A, % of revenue" },
+  { field: "rndPercent", label: "R&D, % of revenue" },
+  { field: "otherOpexPercent", label: "Other operating costs, % of revenue" },
+  { field: "sbcPercent", label: "Stock-based compensation, % of revenue" },
+  { field: "daPercent", label: "D&A, % of revenue" },
+  { field: "capexPercent", label: "Capital expenditure, % of revenue" },
+  { field: "nwcPercent", label: "Working capital, % of revenue growth" },
+  { field: "taxRate", label: "Tax rate" },
+];
+const fieldIndex = (field: FieldSpec["field"]): number => FIELDS.findIndex((entry) => entry.field === field);
+
+/** Row numbers on the Assumptions sheet. Exported so the tests can find cells by meaning. */
+export const ASSUMPTION_ROW = {
+  case: 4,
+  casePosition: 5,
+  growthStep: 6,
+  marginStep: 7,
+  marginShare: 8,
+  baseRevenue: 9,
+  header: 11,
+  shared: 12,
+  dcfHeader: 23,
+  dcf: 24,
+  lboHeader: 35,
+  lbo: 36,
+} as const;
+
+/** Row numbers on the DCF sheet. */
+export const DCF_ROW = {
+  header: 4,
+  inUseSection: 5,
+  growth: 6,
+  cogsBase: 7,
+  sgaBase: 8,
+  rndBase: 9,
+  otherBase: 10,
+  sbc: 11,
+  da: 12,
+  capex: 13,
+  nwc: 14,
+  tax: 15,
+  baseMargin: 16,
+  marginStep: 17,
+  cogs: 19,
+  sga: 20,
+  rnd: 21,
+  other: 22,
+  projectionSection: 24,
+  revenue: 25,
+  costOfRevenue: 26,
+  sgaAmount: 27,
+  rndAmount: 28,
+  otherAmount: 29,
+  sbcAmount: 30,
+  ebitda: 31,
+  ebitdaMargin: 32,
+  daAmount: 33,
+  ebit: 34,
+  taxes: 35,
+  nopat: 36,
+  capexAmount: 37,
+  changeInWorkingCapital: 38,
+  sbcAddBack: 39,
+  cashFlow: 40,
+  period: 41,
+  factor: 42,
+  presentValue: 43,
+  rateSection: 45,
+  riskFree: 46,
+  beta: 47,
+  equityRiskPremium: 48,
+  sizePremium: 49,
+  specificPremium: 50,
+  costOfEquity: 51,
+  preTaxCostOfDebt: 52,
+  afterTaxCostOfDebt: 53,
+  debtWeight: 54,
+  equityWeight: 55,
+  waccOverride: 56,
+  wacc: 57,
+  terminalSection: 59,
+  midYear: 60,
+  addBackSbc: 61,
+  terminalGrowth: 62,
+  exitMultiple: 63,
+  method: 64,
+  blendWeight: 65,
+  perpetuityValue: 66,
+  multipleValue: 67,
+  terminalValue: 68,
+  terminalPeriod: 69,
+  presentValueOfTerminal: 70,
+  valueSection: 72,
+  sumOfPresentValues: 73,
+  terminalPresentValue: 74,
+  enterpriseValue: 75,
+  netDebt: 76,
+  minorityInterest: 77,
+  preferredEquity: 78,
+  otherAdjustments: 79,
+  equityValue: 80,
+  dilutedShares: 81,
+  perShare: 82,
+  sharePrice: 83,
+  againstPrice: 84,
+  checkSection: 86,
+  appValue: 87,
+  difference: 88,
+} as const;
+
+const C = columnLetter(VALUE_COLUMN);
+const label = (sheet: SheetModel, row: number, text: string, style: CellStyle = {}): void =>
+  setValue(sheet, `A${row}`, text, { role: "label", ...style });
+const section = (sheet: SheetModel, row: number, text: string, columns: number): void => {
+  for (let column = 1; column <= columns; column += 1) {
+    setValue(sheet, address(column, row), column === 1 ? text : null, { role: "section" });
+  }
+};
+const title = (sheet: SheetModel, heading: string, subtitle: string): void => {
+  setValue(sheet, "A1", heading, { role: "title" });
+  setValue(sheet, "A2", subtitle, { role: "subtitle" });
+};
+
+// ── Assumptions ─────────────────────────────────────────────────────────────
+
+function buildAssumptions(input: WorkbookInput, years: number, yearLabels: string[], baseRevenue: number): SheetModel {
+  const sheet = createSheet(SHEET.assumptions, [46, 4, 14, ...new Array<number>(years).fill(12)]);
+  sheet.frozen = { rows: 0, columns: 1 };
+  const { inputs } = input;
+  const R = ASSUMPTION_ROW;
+
+  title(sheet, "Operating assumptions", "Blue cells are inputs. Every model reads the shared values unless it has its own.");
+
+  label(sheet, R.case, "Case");
+  setValue(sheet, `${C}${R.case}`, CASE_NAME[inputs.activeCase], { role: "input", align: "right" });
+  sheet.lists = [{ address: `${C}${R.case}`, options: VALUATION_CASES.map((c) => CASE_NAME[c]) }];
+  label(sheet, R.casePosition, "Case position: −1 downside, 0 base, +1 upside");
+  setFormula(sheet, `${C}${R.casePosition}`, `IF(${C}${R.case}="${CASE_NAME.downside}",-1,IF(${C}${R.case}="${CASE_NAME.upside}",1,0))`, {
+    role: "model",
+    numFmt: "0",
+  });
+  label(sheet, R.growthStep, "Revenue growth moved by each side case");
+  setValue(sheet, `${C}${R.growthStep}`, CASE_GROWTH_STEP, { role: "input", numFmt: FORMAT.percent(1) });
+  label(sheet, R.marginStep, "EBITDA margin moved by each side case, at most");
+  setValue(sheet, `${C}${R.marginStep}`, CASE_MARGIN_STEP, { role: "input", numFmt: FORMAT.percent(1) });
+  label(sheet, R.marginShare, "…and no more than this share of the margin itself");
+  setValue(sheet, `${C}${R.marginShare}`, CASE_MARGIN_SHARE, { role: "input", numFmt: FORMAT.percent(0) });
+  label(sheet, R.baseRevenue, "Revenue the projections grow from ($ millions, last twelve months)");
+  setValue(sheet, `${C}${R.baseRevenue}`, baseRevenue, { role: "input", numFmt: FORMAT.millions });
+
+  const block = (headerRow: number, firstRow: number, heading: string, values: OperatingOverrides, showBlank: boolean): void => {
+    section(sheet, headerRow, heading, FIRST_YEAR_COLUMN + years - 1);
+    yearLabels.forEach((text, i) => setValue(sheet, `${yearColumn(i)}${headerRow}`, text, { role: "section", align: "right" }));
+    FIELDS.forEach((spec, index) => {
+      const row = firstRow + index;
+      label(sheet, row, spec.label);
+      const value = values[spec.field];
+      if (spec.field === "taxRate") {
+        const rate = typeof value === "number" ? value : null;
+        if (rate !== null || showBlank) setValue(sheet, `${C}${row}`, rate, { role: "input", numFmt: FORMAT.percent(1) });
+        return;
+      }
+      for (let i = 0; i < years; i += 1) {
+        const yearValue = Array.isArray(value) ? valueForYear(value, i) : null;
+        if (yearValue !== null || showBlank) {
+          setValue(sheet, `${yearColumn(i)}${row}`, yearValue, { role: "input", numFmt: FORMAT.percent(1) });
+        }
+      }
+    });
+  };
+
+  block(R.header, R.shared, "Shared by every model (base case)", inputs.shared, true);
+  block(R.dcfHeader, R.dcf, "DCF only: fill a cell to replace the shared value; leave it empty to use the shared value", inputs.overrides.dcf, true);
+  block(R.lboHeader, R.lbo, "LBO only: the values the LBO sheet was computed on, where they differ from the shared ones", inputs.overrides.lbo, true);
+  return sheet;
+}
+
+// ── DCF ─────────────────────────────────────────────────────────────────────
+
+function buildDcf(input: WorkbookInput, years: number, yearLabels: string[]): SheetModel {
+  const sheet = createSheet(SHEET.dcf, [46, 4, 14, ...new Array<number>(years).fill(12)]);
+  sheet.frozen = { rows: DCF_ROW.header, columns: 1 };
+  const R = DCF_ROW;
+  const A = ASSUMPTION_ROW;
+  const settings = input.inputs.dcf;
+  const assumptions = (cell: string): string => onSheet(SHEET.assumptions, cell);
+  const lastYear = yearColumn(years - 1);
+  const columns = FIRST_YEAR_COLUMN + years - 1;
+  const percent = FORMAT.percent(1);
+
+  title(sheet, `Discounted cash flow: ${input.company.identity.name}`, "$ in millions. This sheet recalculates: change a blue cell here or on the Assumptions sheet.");
+  setValue(sheet, `A${R.header}`, "Case", { role: "header" });
+  setFormula(sheet, `${C}${R.header}`, assumptions(`${C}${A.case}`), { role: "header", align: "right" });
+  yearLabels.forEach((text, i) => setValue(sheet, `${yearColumn(i)}${R.header}`, text, { role: "header", align: "right" }));
+
+  // The value a model runs on: its own where it has one, else the shared one.
+  const resolved = (field: FieldSpec["field"], column: string): string => {
+    const index = fieldIndex(field);
+    const own = assumptions(`${column}${A.dcf + index}`);
+    return `IF(${own}="",${assumptions(`${column}${A.shared + index}`)},${own})`;
+  };
+  const position = assumptions(`$${C}$${A.casePosition}`);
+  const perYear = (row: number, text: string, formula: (column: string, i: number) => string, style: CellStyle = {}): void => {
+    label(sheet, row, text, style.bold ? { bold: true } : {});
+    for (let i = 0; i < years; i += 1) {
+      setFormula(sheet, `${yearColumn(i)}${row}`, formula(yearColumn(i), i), { role: "model", ...style });
+    }
+  };
+
+  // ── Assumptions in use ────────────────────────────────────────────────────
+  section(sheet, R.inUseSection, "Assumptions in use, before the case is applied to costs", columns);
+  perYear(R.growth, "Revenue growth, in this case", (column) => `${resolved("revenueGrowth", column)}+${position}*${assumptions(`$${C}$${A.growthStep}`)}`, { numFmt: percent });
+  const baseCost: [number, FieldSpec["field"], string][] = [
+    [R.cogsBase, "cogsPercent", "Cost of revenue, % of revenue"],
+    [R.sgaBase, "sgaPercent", "SG&A, % of revenue"],
+    [R.rndBase, "rndPercent", "R&D, % of revenue"],
+    [R.otherBase, "otherOpexPercent", "Other operating costs, % of revenue"],
+  ];
+  for (const [row, field, text] of baseCost) perYear(row, text, (column) => resolved(field, column), { numFmt: percent });
+  perYear(R.sbc, "Stock-based compensation, % of revenue", (column) => resolved("sbcPercent", column), { numFmt: percent });
+  perYear(R.da, "D&A, % of revenue", (column) => resolved("daPercent", column), { numFmt: percent });
+  perYear(R.capex, "Capital expenditure, % of revenue", (column) => resolved("capexPercent", column), { numFmt: percent });
+  perYear(R.nwc, "Working capital, % of revenue growth", (column) => resolved("nwcPercent", column), { numFmt: percent });
+  label(sheet, R.tax, "Tax rate");
+  setFormula(sheet, `${C}${R.tax}`, resolved("taxRate", C), { role: "model", numFmt: percent });
+  perYear(R.baseMargin, "EBITDA margin in the base case", (column) => `1-${column}${R.cogsBase}-${column}${R.sgaBase}-${column}${R.rndBase}-${column}${R.otherBase}-${column}${R.sbc}`, { numFmt: percent });
+  label(sheet, R.marginStep, "Margin moved by a side case");
+  const first = yearColumn(0);
+  setFormula(sheet, `${C}${R.marginStep}`, `MIN(${assumptions(`${C}${A.marginStep}`)},ABS(${first}${R.baseMargin})*${assumptions(`${C}${A.marginShare}`)})`, { role: "model", numFmt: FORMAT.percent(2) });
+
+  // A side case moves the margin through the largest cost line. Column C flags which one that is: the
+  // largest in the first year, the earlier line winning a tie.
+  const size = (row: number): string => `ABS(${first}${row})`;
+  setFormula(sheet, `${C}${R.cogsBase}`, `IF(${size(R.cogsBase)}>=MAX(${size(R.sgaBase)},${size(R.rndBase)},${size(R.otherBase)}),1,0)`, { role: "note", numFmt: "0" });
+  setFormula(sheet, `${C}${R.sgaBase}`, `IF(AND(${size(R.sgaBase)}>${size(R.cogsBase)},${size(R.sgaBase)}>=MAX(${size(R.rndBase)},${size(R.otherBase)})),1,0)`, { role: "note", numFmt: "0" });
+  setFormula(sheet, `${C}${R.rndBase}`, `IF(AND(${size(R.rndBase)}>MAX(${size(R.cogsBase)},${size(R.sgaBase)}),${size(R.rndBase)}>=${size(R.otherBase)}),1,0)`, { role: "note", numFmt: "0" });
+  setFormula(sheet, `${C}${R.otherBase}`, `IF(${size(R.otherBase)}>MAX(${size(R.cogsBase)},${size(R.sgaBase)},${size(R.rndBase)}),1,0)`, { role: "note", numFmt: "0" });
+
+  section(sheet, R.cogs - 1, "Costs in this case (a side case moves the largest line; column C above marks it)", columns);
+  const inUse: [number, number, string][] = [
+    [R.cogs, R.cogsBase, "Cost of revenue, % of revenue"],
+    [R.sga, R.sgaBase, "SG&A, % of revenue"],
+    [R.rnd, R.rndBase, "R&D, % of revenue"],
+    [R.other, R.otherBase, "Other operating costs, % of revenue"],
+  ];
+  for (const [row, baseRow, text] of inUse) {
+    perYear(row, text, (column) => `IF(${position}=0,${column}${baseRow},MAX(${column}${baseRow}-${position}*$${C}$${R.marginStep}*$${C}${baseRow},0))`, { numFmt: percent });
+  }
+
+  // ── Projection ────────────────────────────────────────────────────────────
+  section(sheet, R.projectionSection, "Projection", columns);
+  const base = assumptions(`$${C}$${A.baseRevenue}`);
+  const previous = (i: number, row: number): string => (i === 0 ? base : `${yearColumn(i - 1)}${row}`);
+  const money = { numFmt: FORMAT.millions };
+  perYear(R.revenue, "Revenue", (column, i) => `${previous(i, R.revenue)}*(1+${column}${R.growth})`, { ...money, bold: true });
+  perYear(R.costOfRevenue, "Less: cost of revenue", (column) => `${column}${R.revenue}*${column}${R.cogs}`, money);
+  perYear(R.sgaAmount, "Less: SG&A", (column) => `${column}${R.revenue}*${column}${R.sga}`, money);
+  perYear(R.rndAmount, "Less: R&D", (column) => `${column}${R.revenue}*${column}${R.rnd}`, money);
+  perYear(R.otherAmount, "Less: other operating costs", (column) => `${column}${R.revenue}*${column}${R.other}`, money);
+  perYear(R.sbcAmount, "Less: stock-based compensation", (column) => `${column}${R.revenue}*${column}${R.sbc}`, money);
+  perYear(
+    R.ebitda,
+    "EBITDA",
+    (column) => `${column}${R.revenue}-${column}${R.costOfRevenue}-${column}${R.sgaAmount}-${column}${R.rndAmount}-${column}${R.otherAmount}-${column}${R.sbcAmount}`,
+    { ...money, bold: true, ruleAbove: true },
+  );
+  perYear(R.ebitdaMargin, "EBITDA margin", (column) => `IF(${column}${R.revenue}=0,0,${column}${R.ebitda}/${column}${R.revenue})`, { numFmt: percent, italic: true });
+  perYear(R.daAmount, "Less: depreciation and amortization", (column) => `${column}${R.revenue}*${column}${R.da}`, money);
+  perYear(R.ebit, "EBIT", (column) => `${column}${R.ebitda}-${column}${R.daAmount}`, { ...money, bold: true, ruleAbove: true });
+  perYear(R.taxes, "Less: taxes on EBIT", (column) => `${column}${R.ebit}*$${C}$${R.tax}`, money);
+  perYear(R.nopat, "Net operating profit after tax", (column) => `${column}${R.ebit}-${column}${R.taxes}`, money);
+  perYear(R.capexAmount, "Less: capital expenditure", (column) => `${column}${R.revenue}*${column}${R.capex}`, money);
+  perYear(R.changeInWorkingCapital, "Less: increase in working capital", (column, i) => `(${column}${R.revenue}-${previous(i, R.revenue)})*${column}${R.nwc}`, money);
+  perYear(R.sbcAddBack, "Plus: stock-based compensation, if added back", (column) => `IF($${C}$${R.addBackSbc}=1,${column}${R.sbcAmount},0)`, money);
+  perYear(
+    R.cashFlow,
+    "Unlevered free cash flow",
+    (column) => `${column}${R.nopat}+${column}${R.daAmount}-${column}${R.capexAmount}-${column}${R.changeInWorkingCapital}+${column}${R.sbcAddBack}`,
+    { ...money, bold: true, ruleAbove: true },
+  );
+  perYear(R.period, "Discount period (years)", (_, i) => `${i + 1}-IF($${C}$${R.midYear}=1,0.5,0)`, { numFmt: "0.0" });
+  perYear(R.factor, "Discount factor", (column) => `1/(1+$${C}$${R.wacc})^${column}${R.period}`, { numFmt: "0.000" });
+  perYear(R.presentValue, "Present value of cash flow", (column) => `${column}${R.cashFlow}*${column}${R.factor}`, { ...money, bold: true });
+
+  // ── Discount rate ─────────────────────────────────────────────────────────
+  const single = (row: number, text: string, value: number | string | null, numFmt: string): void => {
+    label(sheet, row, text);
+    setValue(sheet, `${C}${row}`, value, { role: "input", numFmt, ...(typeof value === "string" ? { align: "right" as const } : {}) });
+  };
+  const computed = (row: number, text: string, formula: string, numFmt: string, bold = false): void => {
+    label(sheet, row, text, bold ? { bold: true } : {});
+    setFormula(sheet, `${C}${row}`, formula, { role: "model", numFmt, bold, ruleAbove: bold });
+  };
+  const rate = FORMAT.percent(2);
+
+  section(sheet, R.rateSection, "Discount rate", VALUE_COLUMN);
+  single(R.riskFree, "Risk-free rate", settings.riskFreeRate, rate);
+  single(R.beta, "Beta", settings.beta, "0.00");
+  single(R.equityRiskPremium, "Equity risk premium", settings.equityRiskPremium, rate);
+  single(R.sizePremium, "Size premium", settings.sizePremium, rate);
+  single(R.specificPremium, "Company-specific premium", settings.companySpecificPremium, rate);
+  computed(R.costOfEquity, "Cost of equity", `${C}${R.riskFree}+${C}${R.beta}*${C}${R.equityRiskPremium}+${C}${R.sizePremium}+${C}${R.specificPremium}`, rate, true);
+  single(R.preTaxCostOfDebt, "Pre-tax cost of debt", settings.preTaxCostOfDebt, rate);
+  computed(R.afterTaxCostOfDebt, "After-tax cost of debt", `${C}${R.preTaxCostOfDebt}*(1-${C}${R.tax})`, rate);
+  single(R.debtWeight, "Debt, % of capital", settings.debtWeight, percent);
+  single(R.equityWeight, "Equity, % of capital", settings.equityWeight, percent);
+  single(R.waccOverride, "WACC set directly (leave empty to use the build-up)", settings.waccOverride, rate);
+  const debt = `MAX(${C}${R.debtWeight},0)`;
+  const equity = `MAX(${C}${R.equityWeight},0)`;
+  computed(
+    R.wacc,
+    "WACC",
+    `IF(AND(${C}${R.waccOverride}<>"",${C}${R.waccOverride}>0),${C}${R.waccOverride},IF(${debt}=0,${C}${R.costOfEquity},(${equity}*${C}${R.costOfEquity}+${debt}*${C}${R.afterTaxCostOfDebt})/(${equity}+${debt})))`,
+    rate,
+    true,
+  );
+
+  // ── Terminal value ────────────────────────────────────────────────────────
+  section(sheet, R.terminalSection, "Terminal value", VALUE_COLUMN);
+  single(R.midYear, "Discount at mid-year (1 yes, 0 no)", settings.useMidYearConvention ? 1 : 0, "0");
+  single(R.addBackSbc, "Add back stock-based compensation (1 yes, 0 no)", settings.addBackSBC ? 1 : 0, "0");
+  single(R.terminalGrowth, "Terminal growth rate", settings.terminalGrowthRate, rate);
+  single(R.exitMultiple, "Exit EV / EBITDA multiple", settings.exitMultiple, FORMAT.multiple(1));
+  single(R.method, "Method", METHOD_NAME[settings.terminalValueMethod], "@");
+  sheet.lists = [{ address: `${C}${R.method}`, options: Object.values(METHOD_NAME) }];
+  single(R.blendWeight, "Weight on the perpetuity method, when blended", settings.blendWeight, percent);
+  // No perpetuity value exists unless WACC exceeds the growth rate; the exit multiple then stands alone.
+  computed(R.perpetuityValue, "Terminal value, perpetuity growth", `IF(${C}${R.wacc}>${C}${R.terminalGrowth},${lastYear}${R.cashFlow}*(1+${C}${R.terminalGrowth})/(${C}${R.wacc}-${C}${R.terminalGrowth}),"")`, FORMAT.millions);
+  computed(R.multipleValue, "Terminal value, exit multiple", `${lastYear}${R.ebitda}*${C}${R.exitMultiple}`, FORMAT.millions);
+  computed(
+    R.terminalValue,
+    "Terminal value used",
+    `IF(${C}${R.method}="${METHOD_NAME.exitMultiple}",${C}${R.multipleValue},IF(${C}${R.perpetuityValue}="",${C}${R.multipleValue},IF(${C}${R.method}="${METHOD_NAME.perpetuity}",${C}${R.perpetuityValue},${C}${R.blendWeight}*${C}${R.perpetuityValue}+(1-${C}${R.blendWeight})*${C}${R.multipleValue})))`,
+    FORMAT.millions,
+    true,
+  );
+  computed(R.terminalPeriod, "Discount period of the terminal value (years)", `${years}-IF(${C}${R.midYear}=1,0.5,0)`, "0.0");
+  computed(R.presentValueOfTerminal, "Present value of terminal value", `${C}${R.terminalValue}/(1+${C}${R.wacc})^${C}${R.terminalPeriod}`, FORMAT.millions);
+
+  // ── Value ─────────────────────────────────────────────────────────────────
+  section(sheet, R.valueSection, "Value", VALUE_COLUMN);
+  computed(R.sumOfPresentValues, "Present value of projected cash flows", `SUM(${first}${R.presentValue}:${lastYear}${R.presentValue})`, FORMAT.millions);
+  computed(R.terminalPresentValue, "Present value of terminal value", `${C}${R.presentValueOfTerminal}`, FORMAT.millions);
+  computed(R.enterpriseValue, "Enterprise value", `${C}${R.sumOfPresentValues}+${C}${R.terminalPresentValue}`, FORMAT.millions, true);
+  single(R.netDebt, "Less: net debt", settings.netDebt, FORMAT.millions);
+  single(R.minorityInterest, "Less: noncontrolling interests", settings.minorityInterest, FORMAT.millions);
+  single(R.preferredEquity, "Less: preferred stock", settings.preferredEquity, FORMAT.millions);
+  single(R.otherAdjustments, "Plus: other adjustments", settings.otherAdjustments, FORMAT.millions);
+  computed(R.equityValue, "Equity value", `${C}${R.enterpriseValue}-${C}${R.netDebt}-${C}${R.minorityInterest}-${C}${R.preferredEquity}+${C}${R.otherAdjustments}`, FORMAT.millions, true);
+  single(R.dilutedShares, "Diluted shares (millions)", settings.dilutedShares, FORMAT.shares);
+  computed(R.perShare, "Value per share", `IF(${C}${R.dilutedShares}>0,${C}${R.equityValue}/${C}${R.dilutedShares},0)`, FORMAT.perShare, true);
+  single(R.sharePrice, input.quote?.manual ? "Share price (entered by hand)" : "Share price", input.quote?.price ?? null, FORMAT.perShare);
+  computed(R.againstPrice, "Value per share against the share price", `IF(AND(${C}${R.sharePrice}<>"",${C}${R.sharePrice}>0),${C}${R.perShare}/${C}${R.sharePrice}-1,"")`, percent);
+
+  // ── Check against the app ─────────────────────────────────────────────────
+  const exported = input.inputs.activeCase;
+  section(sheet, R.checkSection, "Check", VALUE_COLUMN);
+  label(sheet, R.appValue, `Value per share in the app when exported (${CASE_NAME[exported].toLowerCase()} case)`);
+  setValue(sheet, `${C}${R.appValue}`, input.results.dcf[exported].impliedSharePrice, { role: "model", numFmt: FORMAT.perShare });
+  label(sheet, R.difference, "This sheet less the app: zero until an input or the case is changed");
+  setFormula(sheet, `${C}${R.difference}`, `${C}${R.perShare}-${C}${R.appValue}`, { role: "model", numFmt: '"$"#,##0.00;("$"#,##0.00);"$"0.00' });
+
+  return sheet;
+}
+
+// ── Tables the app already builds, written as values ────────────────────────
+
+const ROLE_BY_SOURCE: Record<SheetCell["source"]["kind"], CellRole> = {
+  reported: "reported",
+  derived: "derived",
+  estimated: "estimated",
+  input: "input",
+  model: "model",
+  missing: "missing",
+};
+
+interface Table {
+  columns: SheetColumn[];
+  rows: SheetRow[];
+}
+
+/**
+ * Writes one of the app's tables as values, from `top` down, and returns the
+ * next free row. Labels go in column A and figures from column B.
+ */
+function writeTable(sheet: SheetModel, top: number, heading: string, unit: string, table: Table, notes: ExhibitNote[] = []): number {
+  let row = top;
+  const width = table.columns.length + 1;
+  setValue(sheet, `A${row}`, heading, { role: "subtitle", bold: true });
+  row += 1;
+  setValue(sheet, `A${row}`, unit, { role: "header" });
+  table.columns.forEach((column, i) => setValue(sheet, address(i + 2, row), column.label, { role: "header", align: "right" }));
+  row += 1;
+
+  for (const entry of table.rows) {
+    if (!entry.cells) {
+      section(sheet, row, entry.label, width);
+      row += 1;
+      continue;
+    }
+    const marks = entry.marks && entry.marks.length > 0 ? ` [${entry.marks.join(", ")}]` : "";
+    const isTotal = entry.style === "total";
+    label(sheet, row, `${entry.label}${marks}`, {
+      bold: isTotal,
+      indent: entry.style === "ratio" || entry.style === "indent" ? 1 : 0,
+      ruleAbove: isTotal,
+    });
+    entry.cells.forEach((cell, i) => {
+      if (!cell) return;
+      const target = address(i + 2, row);
+      if (cell.value === null) {
+        setValue(sheet, target, "—", { role: "missing", align: "right", ruleAbove: isTotal });
+        return;
+      }
+      setValue(sheet, target, cell.value, {
+        role: ROLE_BY_SOURCE[cell.source.kind],
+        numFmt: formatFor(cell.kind, cell.decimals),
+        bold: isTotal,
+        ruleAbove: isTotal,
+      });
+    });
+    row += 1;
+  }
+  for (const note of notes) {
+    setValue(sheet, `A${row}`, `[${note.mark}] ${String(note.text)}`, { role: "note", wrap: true });
+    row += 1;
+  }
+  return row + 1;
+}
+
+const noEdit = (): void => undefined;
+
+function buildLbo(input: WorkbookInput): SheetModel {
+  const { inputs, defaults, results, company } = input;
+  const financials = toHistoricalFinancials(company);
+  const entry = entryFigures(financials);
+  const lastFiscalYear = company.annual.incomeStatements.at(-1)?.fiscalYear ?? 0;
+  const active = results.lbo[inputs.activeCase];
+  const projection = active.ok ? lboProjectionRows(active.output, inputs, lastFiscalYear, noEdit) : null;
+  const widest = Math.max(4, (projection?.columns.length ?? 0) + 1);
+  const sheet = createSheet(SHEET.lbo, [46, ...new Array<number>(widest).fill(13)]);
+  sheet.frozen = { rows: 0, columns: 1 };
+
+  title(
+    sheet,
+    `Leveraged buyout: ${company.identity.name}`,
+    `$ in millions. Values as the app computed them for the ${CASE_NAME[inputs.activeCase].toLowerCase()} case; this sheet does not recalculate, except the returns check at its foot.`,
+  );
+
+  let row = 4;
+  row = writeTable(sheet, row, "Returns by case", "$ in millions", lboSummaryRows(results));
+  row = writeTable(sheet, row, "Deal terms", "$ in millions", dealRows(inputs, defaults, entry, results.transaction, noEdit));
+  row = writeTable(sheet, row, "Sources and uses of funds", "", sourcesAndUsesRows(results.transaction));
+  row = writeTable(sheet, row, "Debt package", "", trancheRows(inputs, defaults, results.transaction, noEdit));
+  if (projection) row = writeTable(sheet, row, `Cash flow, debt and credit ratios (${CASE_NAME[inputs.activeCase].toLowerCase()} case)`, "$ in millions", projection);
+
+  if (active.ok) {
+    // The sponsor's cash flows, with the returns recomputed from them by formula.
+    const flows = active.output.returns.cashFlows;
+    setValue(sheet, `A${row}`, "Returns check", { role: "subtitle", bold: true });
+    row += 1;
+    setValue(sheet, `A${row}`, "$ in millions", { role: "header" });
+    flows.forEach((_, i) => setValue(sheet, address(i + 2, row), i === 0 ? "Close" : `Year ${i}`, { role: "header", align: "right" }));
+    row += 1;
+    label(sheet, row, "Sponsor cash flows");
+    flows.forEach((flow, i) => setValue(sheet, address(i + 2, row), flow / 1_000_000, { role: "model", numFmt: FORMAT.millions }));
+    const flowsRow = row;
+    const last = columnLetter(flows.length + 1);
+    row += 1;
+    label(sheet, row, "Internal rate of return, from the cash flows", { bold: true });
+    setFormula(sheet, `B${row}`, `IRR(B${flowsRow}:${last}${flowsRow})`, { role: "model", numFmt: FORMAT.percent(1), bold: true });
+    row += 1;
+    label(sheet, row, "Multiple of money, from the cash flows", { bold: true });
+    setFormula(sheet, `B${row}`, `IF(B${flowsRow}<0,SUM(C${flowsRow}:${last}${flowsRow})/(0-B${flowsRow}),0)`, { role: "model", numFmt: FORMAT.multiple(2), bold: true });
+    row += 2;
+  } else {
+    setValue(sheet, `A${row}`, `The buyout could not be computed: ${active.error}`, { role: "note", wrap: true });
+    row += 2;
+  }
+
+  const sponsor = results.sponsorPrice[inputs.activeCase];
+  if (sponsor.reason === null) {
+    label(sheet, row, `What a sponsor could pay per share for a ${SPONSOR_RETURN_BAND.minimum * 100}% yearly return`);
+    setValue(sheet, `B${row}`, sponsor.atMinimumReturn, { role: "model", numFmt: FORMAT.perShare });
+    row += 1;
+    label(sheet, row, `What a sponsor could pay per share for a ${SPONSOR_RETURN_BAND.demanding * 100}% yearly return`);
+    setValue(sheet, `B${row}`, sponsor.atDemandingReturn, { role: "model", numFmt: FORMAT.perShare });
+  }
+  return sheet;
+}
+
+function buildFinancials(input: WorkbookInput): SheetModel {
+  const { company } = input;
+  const caveats = caveatsFor(company, input.fieldNotes);
+  const tables = statementTables(company, "annual", caveats);
+  const sheet = createSheet(SHEET.financials, [46, ...new Array<number>(tables.columns.length).fill(13)]);
+  sheet.frozen = { rows: 0, columns: 1 };
+  title(
+    sheet,
+    `Financial statements: ${company.identity.name}`,
+    "$ in millions. Green is read from an SEC filing, italic is derived from the filings, black italic with a note is an estimate.",
+  );
+
+  let row = 4;
+  for (const [heading, rows] of [
+    ["Income statement", tables.income],
+    ["Balance sheet", tables.balance],
+    ["Cash flow statement", tables.cashFlow],
+  ] as const) {
+    const marked = annotate([rows], caveats);
+    row = writeTable(sheet, row, heading, "$ in millions", { columns: tables.columns, rows: marked.tables[0]! }, marked.notes);
+  }
+  return sheet;
+}
+
+// ── Cover and notes ─────────────────────────────────────────────────────────
+
+function buildCover(input: WorkbookInput): SheetModel {
+  const { company, inputs, results, quote } = input;
+  const sheet = createSheet(SHEET.cover, [52, 16, 16, 16]);
+  const { identity } = company;
+
+  title(sheet, `${identity.name} (${identity.ticker})`, `${input.appName} · exported ${input.generatedOn} · $ in millions unless stated`);
+
+  let row = 4;
+  section(sheet, row, "Value per share", 4);
+  VALUATION_CASES.forEach((c, i) => setValue(sheet, address(i + 2, row), CASE_NAME[c], { role: "section", align: "right" }));
+  row += 1;
+  label(sheet, row, "Discounted cash flow, as exported", { bold: true });
+  VALUATION_CASES.forEach((c, i) => setValue(sheet, address(i + 2, row), results.dcf[c].impliedSharePrice, { role: "model", numFmt: FORMAT.perShare, bold: true }));
+  row += 1;
+  label(sheet, row, `What a sponsor could pay for a ${SPONSOR_RETURN_BAND.minimum * 100}% yearly return`);
+  VALUATION_CASES.forEach((c, i) => {
+    const price = results.sponsorPrice[c];
+    setValue(sheet, address(i + 2, row), price.reason === null ? price.atMinimumReturn : "—", { role: price.reason === null ? "model" : "missing", numFmt: FORMAT.perShare, align: "right" });
+  });
+  row += 1;
+  label(sheet, row, `What a sponsor could pay for a ${SPONSOR_RETURN_BAND.demanding * 100}% yearly return`);
+  VALUATION_CASES.forEach((c, i) => {
+    const price = results.sponsorPrice[c];
+    setValue(sheet, address(i + 2, row), price.reason === null ? price.atDemandingReturn : "—", { role: price.reason === null ? "model" : "missing", numFmt: FORMAT.perShare, align: "right" });
+  });
+  row += 1;
+  label(sheet, row, "Buyout return to the sponsor, on the deal terms in the LBO sheet");
+  VALUATION_CASES.forEach((c, i) => {
+    const result = results.lbo[c];
+    const irr = result.ok ? result.output.returns.grossIrr : null;
+    setValue(sheet, address(i + 2, row), irr ?? "—", { role: irr === null ? "missing" : "model", numFmt: FORMAT.percent(1), align: "right" });
+  });
+  row += 2;
+
+  section(sheet, row, "Live in this workbook", 4);
+  row += 1;
+  label(sheet, row, "Case selected on the Assumptions sheet");
+  setFormula(sheet, `B${row}`, onSheet(SHEET.assumptions, `${C}${ASSUMPTION_ROW.case}`), { role: "model", align: "right" });
+  row += 1;
+  label(sheet, row, "DCF value per share, recalculated", { bold: true });
+  setFormula(sheet, `B${row}`, onSheet(SHEET.dcf, `${C}${DCF_ROW.perShare}`), { role: "model", numFmt: FORMAT.perShare, bold: true });
+  row += 1;
+  label(sheet, row, quote?.manual ? "Share price (entered by hand)" : "Share price");
+  setValue(sheet, `B${row}`, quote?.price ?? "—", { role: quote ? "input" : "missing", numFmt: FORMAT.perShare, align: "right" });
+  row += 2;
+
+  section(sheet, row, "How figures are marked", 4);
+  row += 1;
+  const key: [CellRole, string][] = [
+    ["input", "An assumption you can change"],
+    ["reported", "Read from an SEC filing"],
+    ["derived", "Derived from the filings"],
+    ["estimated", "Estimated: not stated in the filings; see the note beside it"],
+    ["model", "Computed, by a formula here or by the app"],
+  ];
+  for (const [role, meaning] of key) {
+    setValue(sheet, `A${row}`, meaning, { role: "label" });
+    // A number, not text, so Excel does not flag the sample as a number stored as text.
+    setValue(sheet, `B${row}`, 1234, { role, numFmt: FORMAT.millions });
+    row += 1;
+  }
+  row += 1;
+
+  section(sheet, row, "Sheets", 4);
+  row += 1;
+  const sheets: [string, string][] = [
+    [SHEET.assumptions, "Operating assumptions for every model, and the case. Inputs."],
+    [SHEET.dcf, "The discounted cash flow, in formulas. Recalculates."],
+    [SHEET.lbo, `The leveraged buyout as the app computed it for the ${CASE_NAME[inputs.activeCase].toLowerCase()} case. Values.`],
+    [SHEET.financials, "Five fiscal years and the last twelve months, from SEC filings. Values."],
+    [SHEET.notes, "Sources, and what to know about this company's data."],
+  ];
+  for (const [name, purpose] of sheets) {
+    setValue(sheet, `A${row}`, `${name}: ${purpose}`, { role: "label" });
+    row += 1;
+  }
+  row += 1;
+  setValue(sheet, `A${row}`, "Educational tool. Not investment advice.", { role: "note", bold: true });
+  return sheet;
+}
+
+function buildNotes(input: WorkbookInput): SheetModel {
+  const { company, quote } = input;
+  const sheet = createSheet(SHEET.notes, [34, 16, 16, 70]);
+  title(sheet, "Sources and notes", `${company.identity.name} (${company.identity.ticker})`);
+
+  let row = 4;
+  section(sheet, row, "Sources", 4);
+  row += 1;
+  const retrieved = company.source.retrievedAt.slice(0, 10);
+  const lines: [string, string][] = [
+    ["Financial statements", `Company filings on SEC EDGAR, ${input.savedData ? "saved" : "retrieved"} ${retrieved}. CIK ${company.identity.cik}.`],
+    ["Share price", quote ? (quote.manual ? "Entered by hand." : `${quote.source}, ${quote.asOf}.`) : "None available."],
+  ];
+  for (const [what, where] of lines) {
+    setValue(sheet, `A${row}`, what, { role: "label" });
+    setValue(sheet, `D${row}`, where, { role: "note", wrap: true });
+    row += 1;
+  }
+  for (const reference of input.referenceNotes) {
+    setValue(sheet, `A${row}`, reference.label, { role: "label" });
+    setValue(sheet, `B${row}`, reference.value, { role: "reported", numFmt: reference.label.toLowerCase().includes("beta") ? "0.00" : FORMAT.percent(2) });
+    setValue(sheet, `C${row}`, reference.asOf, { role: "note", align: "right" });
+    setValue(sheet, `D${row}`, `${reference.source}. ${reference.url}`, { role: "note", wrap: true });
+    row += 1;
+  }
+  row += 1;
+
+  const things = [
+    ...company.warnings.filter((warning) => !warning.code.endsWith("-not-possible")).map((warning) => warning.message),
+    ...input.notes,
+  ];
+  section(sheet, row, "What to know about this company's data", 4);
+  row += 1;
+  if (things.length === 0) {
+    setValue(sheet, `A${row}`, "The filings supplied every line the models need.", { role: "note" });
+    row += 1;
+  }
+  for (const thing of things) {
+    setValue(sheet, `A${row}`, thing, { role: "note", wrap: true });
+    row += 1;
+  }
+  row += 1;
+
+  section(sheet, row, "Method", 4);
+  row += 1;
+  const method = [
+    "The DCF sheet is written in formulas that mirror the app's model. The Check block at its foot compares it with the app's own result at export.",
+    "The LBO sheet holds values. Its debt schedule solves interest and early repayment together, which a spreadsheet can only do with iterative calculation on.",
+    "A side case moves revenue growth by the step on the Assumptions sheet, and the EBITDA margin by the margin step through the largest cost line. The LBO's side cases also move the exit multiple one turn.",
+    "Educational tool. Not investment advice.",
+  ];
+  for (const line of method) {
+    setValue(sheet, `A${row}`, line, { role: "note", wrap: true });
+    row += 1;
+  }
+  return sheet;
+}
+
+// ── The workbook ────────────────────────────────────────────────────────────
+
+/** The export for one company, with every formula evaluated. */
+export function buildWorkbook(input: WorkbookInput): WorkbookModel {
+  const years = input.inputs.shared.projectionYears;
+  const lastFiscalYear = input.company.annual.incomeStatements.at(-1)?.fiscalYear ?? 0;
+  const yearLabels = Array.from({ length: years }, (_, i) => `FY${lastFiscalYear + i + 1}E`);
+  const baseRevenue = projectionBaseRevenue(input.results.dcfHistoricals);
+
+  return evaluateWorkbook({
+    title: `${input.company.identity.name} valuation`,
+    sheets: [
+      buildCover(input),
+      buildAssumptions(input, years, yearLabels, baseRevenue),
+      buildDcf(input, years, yearLabels),
+      buildLbo(input),
+      buildFinancials(input),
+      buildNotes(input),
+    ],
+  });
+}
+
+/** A file name for the export: the ticker and the date. */
+export const workbookFileName = (input: Pick<WorkbookInput, "company" | "generatedOn">): string =>
+  `${input.company.identity.ticker}-valuation-${input.generatedOn}.xlsx`;
