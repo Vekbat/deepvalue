@@ -16,12 +16,14 @@ import { aiConfigured } from "../src/ai/client";
 import { extractDeal } from "../src/ai/extractDeal";
 import { writeMemo } from "../src/ai/writeMemo";
 import { toHistoricalFinancials } from "../src/data/model";
-import { loadSnapshot } from "../src/data/providers/demo";
+import { loadSavedPeers, loadSnapshot } from "../src/data/providers/demo";
+import { Spend } from "../src/ai/spend";
+import { peerSources } from "../src/workspace/peerSources";
 import { EQUITY_RISK_PREMIUM, RISK_FREE_RATE_SNAPSHOT, industryBetaForSic } from "../src/data/reference";
-import { memoFacts } from "../src/workspace/memoFacts";
+import { asSent, memoFacts } from "../src/workspace/memoFacts";
 import { defaultInputs, evaluate } from "../src/workspace/model";
 import { peerFigures } from "../src/workspace/peers";
-import { compsFor, precedentsFor } from "../src/workspace/relative";
+import { compsFor, precedentsFor, type PeerData } from "../src/workspace/relative";
 import { periodLabel } from "../src/workspace/tables/statements";
 
 const FILE = fileURLToPath(new URL("../src/ai/saved/examples.json", import.meta.url));
@@ -46,10 +48,12 @@ async function main(): Promise<void> {
   const saved = JSON.parse(await readFile(FILE, "utf8")) as { about: string; extraction: unknown; memos: Record<string, unknown> };
   const requested = process.argv.slice(2).map((arg) => arg.toUpperCase());
   const tickers = requested.length > 0 ? requested : DEFAULT_TICKERS;
+  const spend = new Spend();
 
   if (requested.length === 0) {
     const extraction = await extractDeal(EXAMPLE_ANNOUNCEMENT);
     if (extraction.ok) {
+      spend.add(extraction.model, extraction.usage);
       saved.extraction = { text: EXAMPLE_ANNOUNCEMENT, checked: extraction.value.checked, model: extraction.value.model, savedOn: today };
       console.log(`extraction example: ${extraction.value.checked.verified} of ${extraction.value.checked.stated} figures found in the text`);
     } else {
@@ -58,31 +62,51 @@ async function main(): Promise<void> {
     }
   }
 
+  // The peers as the app loads them with no keys: saved figures and saved prices.
+  const savedPeers = await loadSavedPeers();
+  const peerData = async (peer: string): Promise<PeerData> => {
+    const outside = savedPeers.peers[peer];
+    if (outside) return { ...outside.figures, price: outside.quote?.price ?? null, priceSource: outside.quote?.source ?? null, priceAsOf: outside.quote?.asOf ?? null };
+    const snapshot = await loadSnapshot(peer);
+    const income = snapshot.financials.ltm.incomeStatement ?? snapshot.financials.annual.incomeStatements.at(-1);
+    return {
+      ...peerFigures(toHistoricalFinancials(snapshot.financials), snapshot.financials.identity.name, income ? periodLabel(income) : "Latest"),
+      ticker: peer,
+      price: snapshot.quote?.price ?? null,
+      priceSource: snapshot.quote?.source ?? null,
+      priceAsOf: snapshot.quote?.asOf ?? null,
+    };
+  };
+
   for (const ticker of tickers) {
-    const company = (await loadSnapshot(ticker)).financials;
+    const snapshot = await loadSnapshot(ticker);
+    const company = snapshot.financials;
+    const quote = snapshot.quote;
     const financials = toHistoricalFinancials(company);
     const industry = industryBetaForSic(company.identity.sic);
-    // What a stranger sees on opening the company: saved data, no price, starting assumptions.
-    const defaults = defaultInputs(financials, null, {
+    // What a stranger sees on opening the company: saved data and price, the starting peers, starting assumptions.
+    const defaults = defaultInputs(financials, quote, {
       riskFreeRate: RISK_FREE_RATE_SNAPSHOT.value,
       equityRiskPremium: EQUITY_RISK_PREMIUM.value,
       industryBeta: industry.beta.beta,
       industryDebtToEquity: industry.beta.debtToEquity,
     });
     const income = company.ltm.incomeStatement ?? company.annual.incomeStatements.at(-1);
-    const subject = peerFigures(financials, company.identity.name, income ? periodLabel(income) : "Latest");
+    const subject = { ...peerFigures(financials, company.identity.name, income ? periodLabel(income) : "Latest"), ticker, sources: peerSources(company) };
+    const peers = Object.fromEntries(await Promise.all(defaults.inputs.peers.map(async (peer) => [peer, await peerData(peer)] as const)));
     const facts = memoFacts({
       company,
       subject,
-      quote: null,
+      quote,
       inputs: defaults.inputs,
-      results: evaluate(financials, null, defaults.inputs),
-      comps: compsFor(subject, defaults.inputs, {}),
-      precedents: precedentsFor(subject, [], null),
+      results: evaluate(financials, quote, defaults.inputs),
+      comps: compsFor(subject, defaults.inputs, peers),
+      precedents: precedentsFor(subject, [], quote?.price ?? null),
       notes: defaults.notes,
     });
-    const memo = await writeMemo({ company: company.identity.name, ticker, asOf: today, facts });
+    const memo = await writeMemo({ company: company.identity.name, ticker, asOf: today, facts: asSent(facts) });
     if (memo.ok) {
+      spend.add(memo.model, memo.usage);
       saved.memos[ticker] = { memo: memo.value.memo, check: memo.value.check, model: memo.value.model, savedOn: today };
       const { figures, unsupported } = memo.value.check;
       console.log(`${ticker}: memo saved; ${figures} figures, ${unsupported.length} not in the facts${unsupported.length > 0 ? ` (${unsupported.join(", ")})` : ""}`);
@@ -93,6 +117,7 @@ async function main(): Promise<void> {
   }
 
   await writeFile(FILE, `${JSON.stringify(saved, null, 2)}\n`);
+  console.log(`\nSpent: ${spend.report()}`);
 }
 
 main().catch((error: unknown) => {

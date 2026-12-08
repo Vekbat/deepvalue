@@ -1,5 +1,327 @@
 {
   "about": "Real outputs from Claude, saved so that a copy of the app with no API key can still show what these features produce. Written by scripts/capture-ai.ts; empty until that has been run with a key.",
-  "extraction": null,
-  "memos": {}
+  "extraction": {
+    "text": "NORTHFIELD, Ill., March 4, 2025 - Harbor Industrial Corp. (\"Harbor\") today announced that it has entered into a definitive agreement to acquire Meridian Flow Systems, Inc. (\"Meridian\"), a maker of precision pumps and valves, for $42.50 per share in cash. The transaction represents a total enterprise value of approximately $3.2 billion, including the assumption of $410 million of net debt.\n\nThe offer represents a premium of 34% to Meridian's closing share price on March 3, 2025, the last trading day before this announcement.\n\nMeridian generated revenue of $1,180 million and adjusted EBITDA of $236 million in fiscal year 2024. Harbor expects the acquisition to add to its adjusted earnings per share in the first full year after closing and to yield annual cost savings of about $60 million by the third year.\n\nThe boards of directors of both companies have approved the transaction, which is expected to close in the third quarter of 2025, subject to approval by Meridian's shareholders and customary regulatory clearances.",
+    "checked": {
+      "extraction": {
+        "target": "Meridian Flow Systems, Inc.",
+        "acquirer": "Harbor Industrial Corp.",
+        "announced": "2025-03-04",
+        "consideration": "cash",
+        "enterpriseValueMillions": {
+          "value": 3200,
+          "quote": "The transaction represents a total enterprise value of approximately $3.2 billion, including the assumption of $410 million of net debt.",
+          "basis": "approximate; includes assumption of $410 million of net debt"
+        },
+        "equityValueMillions": {
+          "value": null,
+          "quote": null,
+          "basis": null
+        },
+        "offerPricePerShare": {
+          "value": 42.5,
+          "quote": "for $42.50 per share in cash",
+          "basis": null
+        },
+        "premiumPercent": {
+          "value": 34,
+          "quote": "The offer represents a premium of 34% to Meridian's closing share price on March 3, 2025",
+          "basis": "premium to closing price on March 3, 2025, the last trading day before announcement"
+        },
+        "revenueMillions": {
+          "value": 1180,
+          "quote": "Meridian generated revenue of $1,180 million and adjusted EBITDA of $236 million in fiscal year 2024.",
+          "basis": "fiscal year 2024"
+        },
+        "ebitdaMillions": {
+          "value": 236,
+          "quote": "Meridian generated revenue of $1,180 million and adjusted EBITDA of $236 million in fiscal year 2024.",
+          "basis": "adjusted EBITDA, fiscal year 2024"
+        },
+        "notes": "Equity value is not stated in the text; it was not computed. Enterprise value is described as approximate. EBITDA is adjusted, not reported GAAP-based."
+      },
+      "figures": [
+        {
+          "value": 3200,
+          "quote": "The transaction represents a total enterprise value of approximately $3.2 billion, including the assumption of $410 million of net debt.",
+          "basis": "approximate; includes assumption of $410 million of net debt",
+          "field": "enterpriseValueMillions",
+          "status": "verified"
+        },
+        {
+          "value": null,
+          "quote": null,
+          "basis": null,
+          "field": "equityValueMillions",
+          "status": "not-stated"
+        },
+        {
+          "value": 42.5,
+          "quote": "for $42.50 per share in cash",
+          "basis": null,
+          "field": "offerPricePerShare",
+          "status": "verified"
+        },
+        {
+          "value": 34,
+          "quote": "The offer represents a premium of 34% to Meridian's closing share price on March 3, 2025",
+          "basis": "premium to closing price on March 3, 2025, the last trading day before announcement",
+          "field": "premiumPercent",
+          "status": "verified"
+        },
+        {
+          "value": 1180,
+          "quote": "Meridian generated revenue of $1,180 million and adjusted EBITDA of $236 million in fiscal year 2024.",
+          "basis": "fiscal year 2024",
+          "field": "revenueMillions",
+          "status": "verified"
+        },
+        {
+          "value": 236,
+          "quote": "Meridian generated revenue of $1,180 million and adjusted EBITDA of $236 million in fiscal year 2024.",
+          "basis": "adjusted EBITDA, fiscal year 2024",
+          "field": "ebitdaMillions",
+          "status": "verified"
+        }
+      ],
+      "stated": 5,
+      "verified": 5
+    },
+    "model": "claude-sonnet-5-5",
+    "savedOn": "2026-12-08"
+  },
+  "memos": {
+    "HCA": {
+      "memo": {
+        "headline": "The base-case DCF gives $622.08 per share for HCA Healthcare against a share price of $475.12 on 2026-12-07, while trading comparables give lower values and the buyout case returns 9.7%.",
+        "summary": "Values per share run from $188.11 at the low end of the peers' EV / EBITDA range to $830.68 in the upside DCF. The DCF sits above the share price in the base and upside cases, while the comparables medians sit below it. The DCF depends heavily on terminal value, which is 80% of base-case enterprise value.",
+        "sections": [
+          {
+            "heading": "Discounted cash flow",
+            "paragraphs": [
+              "The base case gives an enterprise value of $188,187 million, or $622.08 per share. The downside case gives $439.63 and the upside case $830.68.",
+              "It projects 5 years, with revenue growth falling from 6.5% in the first year to 3.0% in the final year and a first-year EBITDA margin of 20.0%. The WACC is 7.06%, terminal growth is 2.50% and the exit multiple is 9.6x EBITDA, blended with perpetuity growth. On the DCF's other assumptions, the share price implies yearly revenue growth of 4.2%."
+            ]
+          },
+          {
+            "heading": "Buyout analysis",
+            "paragraphs": [
+              "A sponsor buying at 11.5x EBITDA and exiting at 11.5x after 5 years earns an IRR of 9.7% and a 1.59x multiple of money in the base case. The downside IRR is (2.8%) and the upside is 19.9%.",
+              "A sponsor seeking a 20% yearly return could pay $466.54 per share in the base case, and $417.15 for a 25% return. Both are below the share price of $475.12."
+            ]
+          },
+          {
+            "heading": "Trading comparables",
+            "paragraphs": [
+              "Peers are Tenet Healthcare Corp., Universal Health Services Inc., Community Health Systems Inc., Ensign Group, Inc. and Acadia Healthcare Company, Inc. The median EV / Revenue of 1.7x gives $367.07 per share, with a quartile range of $78.61 to $373.35.",
+              "The median EV / EBITDA of 6.1x gives $199.53, with a range of $188.11 to $423.70. The median EV / EBIT of 8.0x gives $203.82, with a range of $179.38 to $412.57. The median P / E of 7.6x gives $235.81, with a range of $207.52 to $406.36."
+            ]
+          },
+          {
+            "heading": "What the answer depends on",
+            "paragraphs": [
+              "Terminal value is 80% of base-case DCF enterprise value, so the result rests mostly on the terminal growth rate of 2.50% and the exit multiple of 9.6x. The gap between the downside and upside DCF values shows how much the operating assumptions matter. The peer multiples are well below the 11.5x EBITDA at which the buyout case enters and exits."
+            ]
+          }
+        ],
+        "caveats": [
+          "Precedent transactions have no result because too few real deals were entered.",
+          "Operating income is not reported and is estimated from pre-tax income plus interest expense less interest income, so it includes other non-operating items.",
+          "Cost of revenue is not available from the company's filings for FY2025.",
+          "Most of the DCF value is terminal value, so it depends mostly on the terminal growth rate and the exit multiple."
+        ]
+      },
+      "check": {
+        "figures": 54,
+        "unsupported": []
+      },
+      "model": "claude-sonnet-5-5",
+      "savedOn": "2026-12-08"
+    },
+    "AAPL": {
+      "memo": {
+        "headline": "Apple's base-case DCF gives $213.80 per share against a share price of $349.46 on 2026-12-07, and every method in the model values the shares below that price.",
+        "summary": "Value per share runs from $181.31 in the downside DCF to $250.22 in the upside DCF, with trading comparables between $147.95 and $319.05 across multiples. The market price is higher than all of the base-case figures. Terminal value, at 81% of base-case enterprise value, carries most of the DCF answer.",
+        "sections": [
+          {
+            "heading": "Discounted cash flow",
+            "paragraphs": [
+              "The base case projects 5 years of revenue growth, from 5.0% in the first year to 3.0% in the final year, with a first-year EBITDA margin of 35.0%. It uses a WACC of 10.64% and a terminal growth rate of 2.50%, and blends perpetuity growth with a 30.0x exit multiple of EBITDA. Base-case enterprise value is $3,190,972 million, or $213.80 per share, against $181.31 downside and $250.22 upside."
+            ]
+          },
+          {
+            "heading": "Trading comparables",
+            "paragraphs": [
+              "Peers are Microsoft, Alphabet, Meta Platforms, Amazon and NVIDIA. The median EV / Revenue of 7.7x gives $247.58 per share, with a quartile range of $232.16 to $319.05. The median EV / EBIT of 22.0x gives $233.27, and the median EV / EBITDA of 16.7x gives $191.27. The median P / E of 20.7x gives $185.85, with a range of $147.95 to $199.75."
+            ]
+          },
+          {
+            "heading": "Buyout analysis",
+            "paragraphs": [
+              "With entry and base-case exit both at 39.3x EBITDA over a 5-year hold, the base-case sponsor IRR is 4.6% and the multiple of money is 1.25x. The IRR is 0.2% in the downside and 8.9% in the upside. A sponsor targeting a 20% yearly return could pay $260.20 per share in the base case, and $223.81 for a 25% return."
+            ]
+          },
+          {
+            "heading": "What the answer depends on",
+            "paragraphs": [
+              "The terminal value share of 81% makes the DCF sensitive to the terminal growth rate, the exit multiple and the discount rate. Holding the DCF's other assumptions, the share price implies yearly revenue growth of 14.1%, which is well above the 5.0% first-year growth in the base case."
+            ]
+          }
+        ],
+        "caveats": [
+          "Precedent transactions have no result because too few real deals were entered, so that method is missing.",
+          "Most of the DCF value is terminal value, so it rests mainly on the terminal growth rate and the exit multiple.",
+          "The comparables are large technology companies with different business mixes from Apple, and the multiples give a wide spread of values.",
+          "The buyout analysis assumes the exit multiple equals the entry multiple of 39.3x, so the returns depend on that assumption."
+        ]
+      },
+      "check": {
+        "figures": 47,
+        "unsupported": []
+      },
+      "model": "claude-sonnet-5-5",
+      "savedOn": "2026-12-08"
+    },
+    "KO": {
+      "memo": {
+        "headline": "The DCF base case gives $59.94 per share, against a share price of $96.34 on 2026-12-07, with the downside and upside cases at $50.45 and $70.69.",
+        "summary": "Across the methods, value per share at the median multiples runs from $33.56 on EV / Revenue to $90.03 on P / E, and the DCF base case of $59.94 sits between them. All of these are below the share price of $96.34 except the upper end of the P / E range, $97.83. The DCF depends heavily on terminal value, which is 86% of enterprise value in the base case.",
+        "sections": [
+          {
+            "heading": "Discounted cash flow",
+            "paragraphs": [
+              "The base case enterprise value is $288,835 million, or $59.94 per share, using a 7.43% WACC over a 5-year horizon. Terminal value blends perpetuity growth at 2.50% with an exit multiple of 27.1x EBITDA.",
+              "Base case revenue growth starts at 5.5% and falls to 3.0% in the final year, with a first-year EBITDA margin of 27.2%. LTM EBITDA margin is 32.0%. On the DCF's other assumptions, the share price implies yearly revenue growth of 15.3%."
+            ]
+          },
+          {
+            "heading": "Trading comparables",
+            "paragraphs": [
+              "Peers are PepsiCo, Keurig Dr Pepper Inc., Monster Beverage Corp, Procter & Gamble and Mondelez International, Inc. The median EV / Revenue of 3.4x gives $33.56 per share, with a quartile range of $24.17 to $53.57. The median EV / EBITDA of 17.4x gives $58.81, range $51.12 to $67.05.",
+              "The median EV / EBIT of 22.0x gives $71.34, range $61.38 to $73.68. The median P / E of 26.6x gives $90.03, range $70.67 to $97.83."
+            ]
+          },
+          {
+            "heading": "Buyout analysis",
+            "paragraphs": [
+              "With entry and base case exit both at 34.8x EBITDA over 5 years, the sponsor IRR is 1.0% in the base case, with a multiple of money of 1.05x. The downside is (3.8%) and the upside 5.6%.",
+              "A sponsor seeking a 20% yearly return could pay $60.29 per share in the base case; for 25% it could pay $51.50."
+            ]
+          },
+          {
+            "heading": "What the value depends on",
+            "paragraphs": [
+              "The terminal value share of 86% means the result rests mostly on the terminal growth rate of 2.50%, the exit multiple of 27.1x and the 7.43% WACC. The exit multiple is well above the peer median EV / EBITDA of 17.4x. The P / E method is the only one near the share price."
+            ]
+          }
+        ],
+        "caveats": [
+          "Precedent transactions have no result because too few real deals were entered.",
+          "Reported operating income of 13762000000 is far from pre-tax income plus net interest of 16866000000, so the operating income line may be a segment measure or sit above large other income or charges, which affects EBIT-based values.",
+          "Most of the DCF value is terminal value, so it depends mostly on the terminal growth rate and the exit multiple.",
+          "The buyout case assumes exit at the same 34.8x multiple as entry, which carries the return."
+        ]
+      },
+      "check": {
+        "figures": 58,
+        "unsupported": []
+      },
+      "model": "claude-sonnet-5-5",
+      "savedOn": "2026-12-08"
+    },
+    "COST": {
+      "memo": {
+        "headline": "Costco's base-case DCF value is $629.07 per share, against a share price of $1,096.73 on 2026-12-07.",
+        "summary": "Every method gives a value per share below the share price. The DCF ranges from $466.82 in the downside case to $816.07 in the upside case, and the trading comparables range from $334.76 to $993.02 across their quartiles. Terminal value is 89% of base-case DCF enterprise value, so the long-term assumptions drive the result.",
+        "sections": [
+          {
+            "heading": "Discounted cash flow",
+            "paragraphs": [
+              "The base case gives an enterprise value of $265,529 million, or $629.07 per share. It uses a 5-year projection with revenue growth of 7.5% in the first year and 3.0% in the final year, and a first-year EBITDA margin of 4.6%. The discount rate (WACC) is 8.38%.",
+              "Terminal value blends perpetuity growth at 2.50% with an exit multiple of 30.0x EBITDA. The share price implies yearly revenue growth of 16.5% on the DCF's other assumptions."
+            ]
+          },
+          {
+            "heading": "Buyout analysis",
+            "paragraphs": [
+              "A sponsor buying at 43.2x EBITDA and exiting at 43.2x after 5 years earns an IRR of 4.9% in the base case, with a multiple of money of 1.27x. The downside IRR is (1.8%) and the upside IRR is 11.2%.",
+              "A sponsor could pay $815.62 per share for a 20% yearly return, or $697.74 for a 25% return, both in the base case. Both are below the share price."
+            ]
+          },
+          {
+            "heading": "Trading comparables",
+            "paragraphs": [
+              "The peers are Walmart, Target Corp., BJ's Wholesale Club Holdings, Inc., Dollar General Corp. and Dollar Tree, Inc. The median EV / Revenue of 0.8x gives $608.68 per share, with a quartile range of $554.76 to $993.02.",
+              "The median EV / EBITDA of 10.0x gives $356.06, the median EV / EBIT of 13.9x gives $397.34, and the median P / E of 17.6x gives $365.54. These earnings-based multiples give lower values than the revenue multiple."
+            ]
+          },
+          {
+            "heading": "What the value depends on",
+            "paragraphs": [
+              "Terminal value is 89% of base-case enterprise value, so the terminal growth rate of 2.50% and the 30.0x exit multiple matter most, along with the 8.38% discount rate. The gap between the downside and upside DCF values, $466.82 and $816.07, shows how far the answer moves with the operating assumptions."
+            ]
+          }
+        ],
+        "caveats": [
+          "Most of the DCF value is terminal value, so it depends mainly on the terminal growth rate and the exit multiple.",
+          "Precedent transactions produced no result because too few real deals were entered.",
+          "The buyout case assumes the exit multiple equals the entry multiple of 43.2x, so the return depends on the multiple holding.",
+          "The peer set is retail and discount chains, and its earnings multiples are well below the multiple used in the DCF exit and buyout."
+        ]
+      },
+      "check": {
+        "figures": 48,
+        "unsupported": []
+      },
+      "model": "claude-sonnet-5-5",
+      "savedOn": "2026-12-08"
+    },
+    "CAT": {
+      "memo": {
+        "headline": "The base-case DCF gives $536.46 per share for Caterpillar against a share price of $563.69 on 2026-12-07, with a downside to upside range of $428.00 to $659.39.",
+        "summary": "The DCF, buyout and trading comparables approaches give different answers. The base-case DCF and the peer P / E median sit near the share price, while peer EV-based medians sit well below it. The DCF leans heavily on terminal value, which carries 79% of base-case enterprise value.",
+        "sections": [
+          {
+            "heading": "Discounted cash flow",
+            "paragraphs": [
+              "The base case projects 5 years, with revenue growth falling from 7.3% in the first year to 3.0% in the final year and a first-year EBITDA margin of 22.0%. At a WACC of 8.63%, enterprise value is $275,533 million, or $536.46 per share. The share price is higher than this base-case value.",
+              "Terminal value blends perpetuity growth at 2.50% with an exit multiple of 17.3x EBITDA. On the DCF's other assumptions, the share price implies yearly revenue growth of 5.9%."
+            ]
+          },
+          {
+            "heading": "Buyout analysis",
+            "paragraphs": [
+              "The buyout case enters and exits at 21.9x EBITDA over 5 years. The sponsor IRR is 8.7% in the base case, 2.3% in the downside and 14.9% in the upside, and the base-case multiple of money is 1.52x.",
+              "A sponsor seeking a 20% yearly return could pay $500.26 per share in the base case, and $432.76 for a 25% return. Both are below the share price."
+            ]
+          },
+          {
+            "heading": "Trading comparables",
+            "paragraphs": [
+              "The peers are Deere & Co., Cummins Inc., Paccar Inc., Illinois Tool Works and Honeywell International Inc. The median EV / Revenue of 2.2x gives $317.01 per share, EV / EBITDA of 12.5x gives $392.73, EV / EBIT of 16.0x gives $433.27, and P / E of 21.3x gives $546.69.",
+              "The P / E range from lower to upper quartile is $539.89 to $640.49, which brackets the share price. The EV / EBITDA range of $354.82 to $518.35 lies below it."
+            ]
+          },
+          {
+            "heading": "What the answer depends on",
+            "paragraphs": [
+              "The DCF depends mostly on the terminal growth rate and the exit multiple, since 79% of enterprise value is terminal value. The discount rate of 8.63% also matters. The comparables vary widely by multiple, from $317.01 on EV / Revenue to $546.69 on P / E."
+            ]
+          }
+        ],
+        "caveats": [
+          "Precedent transactions give no result because too few real deals were entered.",
+          "The latest quarterly filing does not state debt under a standard tag, so total debt is carried forward from the FY2025 balance sheet and debt and net debt at 2026-09-30 are estimates.",
+          "Most of the DCF value is terminal value, so the result rests on the terminal growth rate and the exit multiple.",
+          "The buyout case assumes an exit multiple equal to the 21.9x entry multiple."
+        ]
+      },
+      "check": {
+        "figures": 49,
+        "unsupported": []
+      },
+      "model": "claude-sonnet-5-5",
+      "savedOn": "2026-12-08"
+    }
+  }
 }

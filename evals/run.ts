@@ -13,6 +13,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { aiConfigured, modelInUse } from "../src/ai/client";
 import { extractDeal } from "../src/ai/extractDeal";
+import { Spend } from "../src/ai/spend";
 import { scoreDeal, summarise, type DealScore, type EvalDeal } from "./score";
 import { sourceText } from "./sources";
 
@@ -36,15 +37,20 @@ async function main(): Promise<void> {
   console.log(`Model: ${modelInUse()}. ${chosen.length} deals.\n`);
   const scores: DealScore[] = [];
   const failures: string[] = [];
+  const spend = new Spend();
+  const seconds: Record<string, number> = {};
 
   for (const deal of chosen) {
     const text = await sourceText(deal.id, deal.url);
+    const started = Date.now();
     const result = await extractDeal(text);
+    seconds[deal.id] = (Date.now() - started) / 1000;
     if (!result.ok) {
       failures.push(`${deal.id}: ${result.kind}: ${result.message}`);
       console.log(`${deal.id.padEnd(30)} no answer (${result.kind})`);
       continue;
     }
+    spend.add(result.model, result.usage);
     const score = scoreDeal(deal, result.value.checked);
     scores.push(score);
     console.log(`${deal.id.padEnd(30)} ${score.correct}/${score.total} correct, ${score.invented} invented, ${score.verified}/${score.stated} figures found in the text`);
@@ -59,9 +65,12 @@ async function main(): Promise<void> {
   if (failures.length > 0) console.log(`${failures.length} deals had no answer:\n  ${failures.join("\n  ")}`);
 
   await mkdir(`${HERE}results`, { recursive: true });
-  await writeFile(`${HERE}results/latest.json`, `${JSON.stringify({ date: today, model: modelInUse(), summary, failures, scores }, null, 2)}\n`);
+  await writeFile(`${HERE}results/latest.json`, `${JSON.stringify({ date: today, model: modelInUse(), summary, failures, seconds, spend: spend.report(), scores }, null, 2)}\n`);
 
-  const rows = scores.map((score) => `| ${score.id} | ${score.correct} of ${score.total} | ${score.invented} | ${score.verified} of ${score.stated} |`);
+  console.log(`\nSpent: ${spend.report()}`);
+  const rows = scores.map((score) => `| ${score.id} | ${score.correct} of ${score.total} | ${score.invented} | ${score.verified} of ${score.stated} | ${(seconds[score.id] ?? 0).toFixed(0)} s |`);
+  const times = Object.values(seconds).sort((a, b) => a - b);
+  const cost = spend.dollars();
   const misses = scores.flatMap((score) => score.fields.filter((field) => field.verdict !== "correct").map((field) => `- ${score.id}, ${field.field}: ${field.verdict}. Expected ${field.expected}; got ${field.got}.`));
   await writeFile(
     `${HERE}RESULTS.md`,
@@ -74,8 +83,10 @@ async function main(): Promise<void> {
       `- **${summary.invented}** figures invented: returned although the text does not state them.`,
       `- **${summary.verified} of ${summary.stated}** returned figures were found in the text by the app's own check.`,
       "",
-      "| Announcement | Fields correct | Invented | Figures found in the text |",
-      "|---|---|---|---|",
+      times.length > 0 ? `- Each reading took ${times[0]!.toFixed(0)} to ${times.at(-1)!.toFixed(0)} seconds${cost === null ? "" : `; the run cost about $${cost.toFixed(2)} at list prices`}.` : "",
+      "",
+      "| Announcement | Fields correct | Invented | Figures found in the text | Time |",
+      "|---|---|---|---|---|",
       ...rows,
       "",
       misses.length > 0 ? "## What was not correct\n" : "Every field was correct.",

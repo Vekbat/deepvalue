@@ -494,7 +494,7 @@ input[list]::-webkit-calendar-picker-indicator {
   width: auto;
   height: auto;
   min-width: 0;
-  padding: 0 0.0625rem;
+  padding: 0;
   text-align: inherit;
   line-height: inherit;
   font-weight: inherit;
@@ -504,6 +504,11 @@ input[list]::-webkit-calendar-picker-indicator {
   color: var(--input);
   text-decoration: underline dotted 1px;
   text-underline-offset: 0.2em;
+}
+/* In running text the figures keep the narrow face but set proportional digits, so the punctuation after one sits against it. */
+.cell.cell-inline,
+.memo-unsupported {
+  font-variant-numeric: proportional-nums lining-nums;
 }
 /* A figure in prose the app could not find among the model's results: struck out, never trusted. */
 .memo-unsupported {

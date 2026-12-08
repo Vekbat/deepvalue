@@ -88,6 +88,11 @@ describe("checking a memo against its facts", () => {
     expect(segments.map((segment) => segment.text).join("")).toBe("The base case is $725.58. A 20% return pays $412.38, over 5 years; leverage is 3.1x.");
   });
 
+  it("reads dates and years as words, never as figures", () => {
+    const segments = memoSegments("Priced on 2026-12-07, for FY2025 and 2026, at $725.58.", request);
+    expect(segments.filter((segment) => segment.kind === "figure")).toEqual([{ kind: "figure", text: "$725.58", fact: 0 }]);
+  });
+
   it("reads every part of the memo, caveats included", () => {
     expect(memoText(memo())).toContain("Operating income is estimated");
     const check = checkMemo(memo({ caveats: ["Net debt of $49,585 million is carried forward."] }), request);

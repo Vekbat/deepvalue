@@ -27,7 +27,7 @@ export const modelInUse = (env: Environment = process.env): string => env.ANTHRO
 export type AiFailureKind = "not-configured" | "refused" | "truncated" | "invalid" | "auth" | "rate-limited" | "unreachable" | "error";
 
 export type AiResult<T> =
-  | { ok: true; value: T; model: string; usage: { inputTokens: number; outputTokens: number; cachedInputTokens: number } }
+  | { ok: true; value: T; model: string; usage: { inputTokens: number; outputTokens: number; cachedInputTokens: number; cacheWriteTokens: number } }
   | { ok: false; kind: AiFailureKind; message: string };
 
 const failure = (kind: AiFailureKind, message: string): AiResult<never> => ({ ok: false, kind, message });
@@ -100,6 +100,8 @@ export async function askStructured<T>(request: StructuredRequest<T>): Promise<A
         inputTokens: message.usage.input_tokens,
         outputTokens: message.usage.output_tokens,
         cachedInputTokens: message.usage.cache_read_input_tokens ?? 0,
+        // With caching on, most of the prompt is billed as a cache write, not as input.
+        cacheWriteTokens: message.usage.cache_creation_input_tokens ?? 0,
       },
     };
   } catch (error) {

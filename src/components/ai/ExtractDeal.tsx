@@ -176,10 +176,10 @@ export function ExtractDeal({ onAdd }: { onAdd: (deal: Deal) => void }) {
   const result = answer?.checked;
   return (
     <div>
-      {/* A failure is stated above the field it concerns, where it is read before the field is touched again. */}
-      {problem && (
-        <div className="mb-3 max-w-[60rem]">
-          <Notice tone="error">{problem}</Notice>
+      {/* A problem is stated above the field it concerns, in one form whether it is the reader's to fix or the server's. */}
+      {(fieldProblem ?? problem) && (
+        <div id="announcement-problem" className="mb-3 max-w-[60rem]">
+          <Notice tone="error">{fieldProblem ?? problem}</Notice>
         </div>
       )}
       <label htmlFor="announcement-text" className="mb-1 block text-note text-ink-2">
@@ -197,22 +197,22 @@ export function ExtractDeal({ onAdd }: { onAdd: (deal: Deal) => void }) {
         spellCheck={false}
         readOnly={working}
         aria-invalid={fieldProblem !== null}
-        aria-describedby="announcement-help"
-        className="block w-full max-w-[60rem] rounded-control border border-rule-strong bg-paper px-2 py-1.5 text-ink placeholder:text-ink-3 read-only:text-ink-2 aria-invalid:border-error"
+        aria-describedby={fieldProblem ? "announcement-problem announcement-help" : "announcement-help"}
+        className="block w-full max-w-[60rem] rounded-control border border-rule-strong bg-paper px-2 py-1.5 text-ink placeholder:text-ink-3 read-only:text-ink-2 aria-invalid:border-error aria-invalid:bg-error-tint"
       />
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <TextButton onClick={read} disabled={working}>
           {working ? "Reading the text" : "Read the terms"}
         </TextButton>
-        <p id="announcement-help" className={`text-note ${fieldProblem ? "font-semibold text-error" : "text-ink-3"}`}>
-          {fieldProblem ?? "The text is sent to Claude through this app's server. A figure is kept only if the passage it was read from is found in the text."}
+        <p id="announcement-help" className="text-note text-ink-3">
+          The text is sent to Claude through this app&apos;s server. A figure is kept only if the passage it was read from is found in the text.
         </p>
       </div>
       <div aria-busy={working}>
         {/* Read out when the state changes: reading started, the result arrived. */}
         <p role="status" aria-live="polite" className={working ? "mt-4 text-ink-2" : "sr-only"}>
           {working
-            ? "Claude is reading the text. This usually takes under a minute."
+            ? "Claude is reading the text. This usually takes a few seconds."
             : result
               ? `The reading is back: ${result.verified} of ${result.stated} figures found in the text.`
               : ""}

@@ -84,8 +84,15 @@ export const MemoRequestSchema = z.object({
 /** Numbers as they appear in text: digits with separators and decimals, without their sign or unit. */
 const NUMBER = /\d[\d,]*(?:\.\d+)?/g;
 
-/** A figure as written in prose: a dollar sign before it, a % or x after it, when it has them. */
-const FIGURE = /(\$)?(\d[\d,]*(?:\.\d+)?)(%|x(?![a-z]))?/gi;
+/**
+ * A date (2026-12-07), or a figure as written in prose: a dollar sign before
+ * it, a % or x after it, when it has them. Dates are matched first so that
+ * their parts are never read as figures.
+ */
+const FIGURE = /(\d{4}-\d{2}-\d{2})|(\$)?(\d[\d,]*(?:\.\d+)?)(%|x(?![a-z]))?/gi;
+
+/** A year standing alone in a sentence ("in 2026", "FY2025"): words, not a figure. */
+const isYear = (digits: string, unit: boolean): boolean => !unit && /^(19|20)\d\d$/.test(digits);
 
 const numbersOf = (text: string): string[] => (text.match(NUMBER) ?? []).map((token) => token.replace(/,/g, "").replace(/\.$/, ""));
 
@@ -128,18 +135,23 @@ export function memoSegments(text: string, request: Pick<MemoRequest, "company" 
   };
   let at = 0;
   for (const match of text.matchAll(FIGURE)) {
-    const [written, , digits] = match;
+    const [written, date, dollar, digits, suffix] = match;
     const start = match.index;
-    // A trailing full stop belongs to the sentence, not the figure.
-    const value = canonical(digits!.replace(/\.$/, ""));
-    let fact = inValue.findIndex((numbers) => numbers.has(value));
-    if (fact < 0) fact = inLabel.findIndex((numbers) => numbers.has(value));
-    const isCount = /^\d+$/.test(digits!) && Number(digits) <= 12 && !match[1] && !match[3];
     words(text.slice(at, start));
+    at = start + written.length;
+    const unit = Boolean(dollar || suffix);
+    if (date || isYear(digits!, unit)) {
+      words(written);
+      continue;
+    }
+    const value = canonical(digits!);
+    let fact = inValue.findIndex((numbers) => numbers.has(value));
+    // A label holds a figure only as part of what it names ("a 20% yearly return"), so only a figure with its unit is looked for there.
+    if (fact < 0 && unit) fact = inLabel.findIndex((numbers) => numbers.has(value));
+    const isCount = /^\d+$/.test(digits!) && Number(digits) <= 12 && !unit;
     if (fact >= 0) segments.push({ kind: "figure", text: written, fact });
     else if (outside.has(value) || isCount) words(written);
     else segments.push({ kind: "figure", text: written, fact: null });
-    at = start + written.length;
   }
   words(text.slice(at));
   return segments;

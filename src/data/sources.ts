@@ -13,7 +13,28 @@ import { DemoProvider } from "./providers/demo";
 import { EdgarClient } from "./providers/edgar/client";
 import { EdgarProvider } from "./providers/edgar/provider";
 import { FmpMarketDataProvider } from "./providers/fmp";
-import type { FinancialsProvider, MarketDataProvider } from "./providers/types";
+import type { FinancialsProvider, MarketDataProvider, MarketQuote } from "./providers/types";
+
+/**
+ * A live price source with the saved prices behind it. Some plans serve only a
+ * set of symbols; for any other company the price saved with the demo data is
+ * used, and its source says it is saved.
+ */
+class WithSavedPrices implements MarketDataProvider {
+  readonly name: string;
+  constructor(
+    private readonly live: MarketDataProvider,
+    private readonly saved: MarketDataProvider,
+  ) {
+    this.name = live.name;
+  }
+  async getQuote(ticker: string): Promise<MarketQuote | null> {
+    const quote = await this.live.getQuote(ticker);
+    if (quote) return quote;
+    const fallback = await this.saved.getQuote(ticker);
+    return fallback ? { ...fallback, source: `${fallback.source}, saved` } : null;
+  }
+}
 
 export interface DataSources {
   financials: FinancialsProvider;
@@ -38,7 +59,7 @@ export function resolveDataSources(env: Environment = process.env): DataSources 
     financials: liveFinancials
       ? new EdgarProvider(new EdgarClient({ contactEmail: env.SEC_CONTACT_EMAIL!, cacheDir: env.EDGAR_CACHE_DIR }))
       : demo,
-    market: livePrices ? new FmpMarketDataProvider(env.FMP_API_KEY!) : demo,
+    market: livePrices ? new WithSavedPrices(new FmpMarketDataProvider(env.FMP_API_KEY!), demo) : demo,
     demoFinancials: !liveFinancials,
     demoPrices: !livePrices,
   };

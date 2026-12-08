@@ -45,7 +45,7 @@ export async function extractDeal(rawText: string): Promise<AiResult<ExtractionA
   const key = createHash("sha256").update(`${modelInUse()}\n${text}`).digest("hex");
   const remembered = cache.get(key);
   if (remembered) {
-    return { ok: true, value: { ...remembered, fromCache: true }, model: remembered.model, usage: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0 } };
+    return { ok: true, value: { ...remembered, fromCache: true }, model: remembered.model, usage: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 } };
   }
 
   const answer = await askStructured({

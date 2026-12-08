@@ -1,0 +1,433 @@
+{
+  "date": "2026-12-08",
+  "model": "claude-sonnet-5-5",
+  "summary": {
+    "deals": 6,
+    "correct": 58,
+    "total": 58,
+    "accuracy": 1,
+    "invented": 0,
+    "stated": 17,
+    "verified": 17
+  },
+  "failures": [],
+  "seconds": {
+    "activision-microsoft-2022": 3.387,
+    "vmware-broadcom-2022": 4.586,
+    "splunk-cisco-2023": 2.544,
+    "seagen-pfizer-2023": 3.591,
+    "pioneer-exxon-2023": 5.258,
+    "hess-chevron-2023": 5.125
+  },
+  "spend": "claude-sonnet-5-5: 24 input tokens, 2,918 output tokens, 53,066 read from cache; about $0.03 at list prices",
+  "scores": [
+    {
+      "id": "activision-microsoft-2022",
+      "fields": [
+        {
+          "field": "target",
+          "verdict": "correct",
+          "expected": "Activision Blizzard",
+          "got": "Activision Blizzard Inc."
+        },
+        {
+          "field": "acquirer",
+          "verdict": "correct",
+          "expected": "Microsoft",
+          "got": "Microsoft Corp."
+        },
+        {
+          "field": "announced",
+          "verdict": "correct",
+          "expected": "2022-01-18",
+          "got": "2022-01-18"
+        },
+        {
+          "field": "consideration",
+          "verdict": "correct",
+          "expected": "cash",
+          "got": "cash"
+        },
+        {
+          "field": "offerPricePerShare",
+          "verdict": "correct",
+          "expected": "95",
+          "got": "95"
+        },
+        {
+          "field": "premiumPercent",
+          "verdict": "correct",
+          "expected": "not stated",
+          "got": "not stated"
+        },
+        {
+          "field": "revenueMillions",
+          "verdict": "correct",
+          "expected": "not stated",
+          "got": "not stated"
+        },
+        {
+          "field": "ebitdaMillions",
+          "verdict": "correct",
+          "expected": "not stated",
+          "got": "not stated"
+        },
+        {
+          "field": "transaction value (enterprise or equity, not both)",
+          "verdict": "correct",
+          "expected": "68700",
+          "got": "enterprise not stated, equity 68700"
+        }
+      ],
+      "correct": 9,
+      "total": 9,
+      "invented": 0,
+      "stated": 2,
+      "verified": 2
+    },
+    {
+      "id": "vmware-broadcom-2022",
+      "fields": [
+        {
+          "field": "target",
+          "verdict": "correct",
+          "expected": "VMware",
+          "got": "VMware, Inc."
+        },
+        {
+          "field": "acquirer",
+          "verdict": "correct",
+          "expected": "Broadcom",
+          "got": "Broadcom Inc."
+        },
+        {
+          "field": "announced",
+          "verdict": "correct",
+          "expected": "2022-05-26",
+          "got": "2022-05-26"
+        },
+        {
+          "field": "consideration",
+          "verdict": "correct",
+          "expected": "mixed",
+          "got": "mixed"
+        },
+        {
+          "field": "enterpriseValueMillions",
+          "verdict": "correct",
+          "expected": "not stated",
+          "got": "not stated"
+        },
+        {
+          "field": "equityValueMillions",
+          "verdict": "correct",
+          "expected": "61000",
+          "got": "61000"
+        },
+        {
+          "field": "offerPricePerShare",
+          "verdict": "correct",
+          "expected": "142.5 or 138.23",
+          "got": "138.23"
+        },
+        {
+          "field": "premiumPercent",
+          "verdict": "correct",
+          "expected": "44",
+          "got": "44"
+        },
+        {
+          "field": "revenueMillions",
+          "verdict": "correct",
+          "expected": "not stated",
+          "got": "not stated"
+        },
+        {
+          "field": "ebitdaMillions",
+          "verdict": "correct",
+          "expected": "not stated",
+          "got": "not stated"
+        }
+      ],
+      "correct": 10,
+      "total": 10,
+      "invented": 0,
+      "stated": 3,
+      "verified": 3
+    },
+    {
+      "id": "splunk-cisco-2023",
+      "fields": [
+        {
+          "field": "target",
+          "verdict": "correct",
+          "expected": "Splunk",
+          "got": "Splunk"
+        },
+        {
+          "field": "acquirer",
+          "verdict": "correct",
+          "expected": "Cisco",
+          "got": "Cisco"
+        },
+        {
+          "field": "announced",
+          "verdict": "correct",
+          "expected": "2023-09-21",
+          "got": "2023-09-21"
+        },
+        {
+          "field": "consideration",
+          "verdict": "correct",
+          "expected": "cash",
+          "got": "cash"
+        },
+        {
+          "field": "enterpriseValueMillions",
+          "verdict": "correct",
+          "expected": "not stated",
+          "got": "not stated"
+        },
+        {
+          "field": "equityValueMillions",
+          "verdict": "correct",
+          "expected": "28000",
+          "got": "28000"
+        },
+        {
+          "field": "offerPricePerShare",
+          "verdict": "correct",
+          "expected": "157",
+          "got": "157"
+        },
+        {
+          "field": "premiumPercent",
+          "verdict": "correct",
+          "expected": "not stated",
+          "got": "not stated"
+        },
+        {
+          "field": "revenueMillions",
+          "verdict": "correct",
+          "expected": "not stated",
+          "got": "not stated"
+        },
+        {
+          "field": "ebitdaMillions",
+          "verdict": "correct",
+          "expected": "not stated",
+          "got": "not stated"
+        }
+      ],
+      "correct": 10,
+      "total": 10,
+      "invented": 0,
+      "stated": 2,
+      "verified": 2
+    },
+    {
+      "id": "seagen-pfizer-2023",
+      "fields": [
+        {
+          "field": "target",
+          "verdict": "correct",
+          "expected": "Seagen",
+          "got": "Seagen Inc."
+        },
+        {
+          "field": "acquirer",
+          "verdict": "correct",
+          "expected": "Pfizer",
+          "got": "Pfizer Inc."
+        },
+        {
+          "field": "announced",
+          "verdict": "correct",
+          "expected": "2023-03-13",
+          "got": "2023-03-13"
+        },
+        {
+          "field": "consideration",
+          "verdict": "correct",
+          "expected": "cash",
+          "got": "cash"
+        },
+        {
+          "field": "enterpriseValueMillions",
+          "verdict": "correct",
+          "expected": "43000",
+          "got": "43000"
+        },
+        {
+          "field": "offerPricePerShare",
+          "verdict": "correct",
+          "expected": "229",
+          "got": "229"
+        },
+        {
+          "field": "premiumPercent",
+          "verdict": "correct",
+          "expected": "not stated",
+          "got": "not stated"
+        },
+        {
+          "field": "revenueMillions",
+          "verdict": "correct",
+          "expected": "not stated",
+          "got": "not stated"
+        },
+        {
+          "field": "ebitdaMillions",
+          "verdict": "correct",
+          "expected": "not stated",
+          "got": "not stated"
+        }
+      ],
+      "correct": 9,
+      "total": 9,
+      "invented": 0,
+      "stated": 2,
+      "verified": 2
+    },
+    {
+      "id": "pioneer-exxon-2023",
+      "fields": [
+        {
+          "field": "target",
+          "verdict": "correct",
+          "expected": "Pioneer",
+          "got": "Pioneer Natural Resources"
+        },
+        {
+          "field": "acquirer",
+          "verdict": "correct",
+          "expected": "ExxonMobil",
+          "got": "Exxon Mobil Corporation"
+        },
+        {
+          "field": "announced",
+          "verdict": "correct",
+          "expected": "2023-10-11",
+          "got": "2023-10-11"
+        },
+        {
+          "field": "consideration",
+          "verdict": "correct",
+          "expected": "stock",
+          "got": "stock"
+        },
+        {
+          "field": "enterpriseValueMillions",
+          "verdict": "correct",
+          "expected": "64500",
+          "got": "64500"
+        },
+        {
+          "field": "equityValueMillions",
+          "verdict": "correct",
+          "expected": "59500",
+          "got": "59500"
+        },
+        {
+          "field": "offerPricePerShare",
+          "verdict": "correct",
+          "expected": "253",
+          "got": "253"
+        },
+        {
+          "field": "premiumPercent",
+          "verdict": "correct",
+          "expected": "18",
+          "got": "18"
+        },
+        {
+          "field": "revenueMillions",
+          "verdict": "correct",
+          "expected": "not stated",
+          "got": "not stated"
+        },
+        {
+          "field": "ebitdaMillions",
+          "verdict": "correct",
+          "expected": "not stated",
+          "got": "not stated"
+        }
+      ],
+      "correct": 10,
+      "total": 10,
+      "invented": 0,
+      "stated": 4,
+      "verified": 4
+    },
+    {
+      "id": "hess-chevron-2023",
+      "fields": [
+        {
+          "field": "target",
+          "verdict": "correct",
+          "expected": "Hess",
+          "got": "Hess Corporation"
+        },
+        {
+          "field": "acquirer",
+          "verdict": "correct",
+          "expected": "Chevron",
+          "got": "Chevron Corporation"
+        },
+        {
+          "field": "announced",
+          "verdict": "correct",
+          "expected": "2023-10-23",
+          "got": "2023-10-23"
+        },
+        {
+          "field": "consideration",
+          "verdict": "correct",
+          "expected": "stock",
+          "got": "stock"
+        },
+        {
+          "field": "enterpriseValueMillions",
+          "verdict": "correct",
+          "expected": "60000",
+          "got": "60000"
+        },
+        {
+          "field": "equityValueMillions",
+          "verdict": "correct",
+          "expected": "53000",
+          "got": "53000"
+        },
+        {
+          "field": "offerPricePerShare",
+          "verdict": "correct",
+          "expected": "171",
+          "got": "171"
+        },
+        {
+          "field": "premiumPercent",
+          "verdict": "correct",
+          "expected": "10.3",
+          "got": "10.3"
+        },
+        {
+          "field": "revenueMillions",
+          "verdict": "correct",
+          "expected": "not stated",
+          "got": "not stated"
+        },
+        {
+          "field": "ebitdaMillions",
+          "verdict": "correct",
+          "expected": "not stated",
+          "got": "not stated"
+        }
+      ],
+      "correct": 10,
+      "total": 10,
+      "invented": 0,
+      "stated": 4,
+      "verified": 4
+    }
+  ]
+}

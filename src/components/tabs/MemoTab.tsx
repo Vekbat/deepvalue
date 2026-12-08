@@ -248,7 +248,7 @@ export function MemoTab() {
         `${unsupported.length === 1 ? "One figure" : `${unsupported.length} figures`}, ${unsupported.join(", ")}, ${plural(unsupported.length, "was", "were")} not in the model's results${stale ? " even when it was written" : ""}.`,
       );
     }
-    if (struck.length > 0) parts.push(`${plural(struck.length, "It is", "They are")} struck out below; do not rely on ${plural(struck.length, "it", "them")}.`);
+    if (struck.length > 0) parts.push(`${plural(struck.length, "It is", "They are")} struck out where ${plural(struck.length, "it appears", "they appear")}; do not rely on ${plural(struck.length, "it", "them")}.`);
     parts.push("Write the memo again to bring it up to date.");
     return (
       <div className="mb-4">
@@ -290,7 +290,7 @@ export function MemoTab() {
           {/* Read out when the state changes: writing started, the memo arrived, or it failed. */}
           <p role="status" aria-live="polite" className={working ? "mb-4 text-ink-2" : "sr-only"}>
             {working
-              ? `Claude is writing the memo from the ${facts.length} figures and notes below. This usually takes under a minute.`
+              ? `Claude is writing the memo from the ${facts.length} figures and notes below.`
               : written
                 ? `The memo is written: ${figures.length} figures, ${struck.length === 0 ? "all found in the model's results" : `${struck.length} not found`}.`
                 : ""}
