@@ -1,0 +1,959 @@
+// =============================================================================
+// SEC COMPANY FACTS → CANONICAL COMPANY FINANCIALS
+//
+// Pure: takes the JSON the SEC serves and returns the canonical model. No
+// network, no clock, no file access, so it can be tested on saved responses.
+//
+// What it does, in order:
+//   1. Works out the company's fiscal years and quarter ends from its filings.
+//   2. Reads each line for each period, trying the tags in lineItems.ts.
+//   3. Derives what is not reported: fourth quarters (full year less nine
+//      months), last twelve months, and lines such as EBITDA and net debt.
+//   4. Checks that each balance sheet balances and each cash flow statement
+//      sums to the change in cash, and lists every line it could not find.
+// =============================================================================
+
+import {
+  balanceSheet,
+  cashFlowStatement,
+  incomeStatement,
+  type StatementPeriod,
+} from "@/engines/shared/financials";
+import type {
+  CompanyFinancials,
+  CompanyIdentity,
+  DataWarning,
+  FilingRef,
+  SourcedBalanceSheet,
+  SourcedCashFlowStatement,
+  SourcedIncomeStatement,
+  SourcedValue,
+  WarningSeverity,
+} from "../model";
+import { CALENDAR_ANCHOR_TAGS, rulesFor, type LineRule, type TagCandidate } from "./lineItems";
+
+// ── SEC response shapes ─────────────────────────────────────────────────────
+
+export interface RawFact {
+  start?: string;
+  end: string;
+  val: number;
+  accn: string;
+  fy?: number | null;
+  fp?: string | null;
+  form?: string | null;
+  filed: string;
+}
+
+export interface CompanyFactsJson {
+  entityName?: string;
+  facts: Record<string, Record<string, { units?: Record<string, RawFact[]> }>>;
+}
+
+export class UnsupportedCompanyError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "UnsupportedCompanyError";
+  }
+}
+
+export interface BuildOptions {
+  identity: CompanyIdentity;
+  facts: CompanyFactsJson;
+  /** When the facts were fetched, ISO timestamp. */
+  retrievedAt: string;
+  /** Fiscal years to return. */
+  annualYears?: number;
+  /** Fiscal quarters to return. */
+  quarters?: number;
+}
+
+// ── Dates ───────────────────────────────────────────────────────────────────
+
+const DAY_MS = 86_400_000;
+const time = (date: string): number => Date.parse(`${date}T00:00:00Z`);
+const daysApart = (a: string, b: string): number => Math.round((time(b) - time(a)) / DAY_MS);
+const shiftDays = (date: string, days: number): string =>
+  new Date(time(date) + days * DAY_MS).toISOString().slice(0, 10);
+/** Period starts are matched with a little slack: 52/53-week years move by a few days. */
+const START_SLACK_DAYS = 10;
+
+// ── Fact lookup ─────────────────────────────────────────────────────────────
+
+class FactIndex {
+  private readonly byTag = new Map<string, Map<string, RawFact[]>>();
+  readonly filings: FilingRef[] = [];
+  private readonly filingNumbers = new Map<string, number>();
+
+  constructor(json: CompanyFactsJson) {
+    for (const [tag, concept] of Object.entries(json.facts["us-gaap"] ?? {})) {
+      for (const [unit, rows] of Object.entries(concept.units ?? {})) {
+        const byEnd = new Map<string, RawFact[]>();
+        for (const row of rows) {
+          if (typeof row.val !== "number" || !row.end || !row.filed) continue;
+          const list = byEnd.get(row.end);
+          if (list) list.push(row);
+          else byEnd.set(row.end, [row]);
+        }
+        this.byTag.set(`${tag}|${unit}`, byEnd);
+      }
+    }
+  }
+
+  has(tag: string, unit: string): boolean {
+    return this.byTag.has(`${tag}|${unit}`);
+  }
+
+  all(tag: string, unit: string): RawFact[] {
+    return [...(this.byTag.get(`${tag}|${unit}`)?.values() ?? [])].flat();
+  }
+
+  /** The value for a period. When a figure was restated, the most recently filed version wins. */
+  duration(tag: string, unit: string, start: string, end: string): RawFact | null {
+    const rows = this.byTag.get(`${tag}|${unit}`)?.get(end);
+    if (!rows) return null;
+    let best: RawFact | null = null;
+    for (const row of rows) {
+      if (!row.start || Math.abs(daysApart(row.start, start)) > START_SLACK_DAYS) continue;
+      if (!best || row.filed > best.filed) best = row;
+    }
+    return best;
+  }
+
+  /** The value at a date. */
+  instant(tag: string, unit: string, date: string): RawFact | null {
+    const rows = this.byTag.get(`${tag}|${unit}`)?.get(date);
+    if (!rows) return null;
+    let best: RawFact | null = null;
+    for (const row of rows) {
+      if (row.start) continue;
+      if (!best || row.filed > best.filed) best = row;
+    }
+    return best;
+  }
+
+  filingNumber(fact: RawFact): number {
+    const known = this.filingNumbers.get(fact.accn);
+    if (known !== undefined) return known;
+    const number = this.filings.length;
+    this.filings.push({ accession: fact.accn, form: fact.form ?? "", filed: fact.filed });
+    this.filingNumbers.set(fact.accn, number);
+    return number;
+  }
+}
+
+// ── Fiscal calendar ─────────────────────────────────────────────────────────
+
+interface FiscalYear {
+  label: number;
+  start: string;
+  /** Null for the fiscal year in progress. */
+  end: string | null;
+  /** End dates of the first three quarters; null where the filings do not show one. */
+  quarterEnds: (string | null)[];
+}
+
+type Quarter = 1 | 2 | 3 | 4;
+
+const isAnnualForm = (form: string | null | undefined): boolean => (form ?? "").startsWith("10-K");
+
+function mostCommon<T>(values: T[]): T | undefined {
+  const counts = new Map<T, number>();
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+}
+
+function buildCalendar(index: FactIndex): FiscalYear[] {
+  const anchorRows = CALENDAR_ANCHOR_TAGS.flatMap((tag) => index.all(tag, "USD")).filter(
+    (row): row is RawFact & { start: string } => Boolean(row.start),
+  );
+
+  // Fiscal years: twelve-month periods reported in annual filings.
+  const yearRows = anchorRows.filter((row) => {
+    const length = daysApart(row.start, row.end) + 1;
+    return isAnnualForm(row.form) && length >= 350 && length <= 380;
+  });
+  const byEnd = new Map<string, (RawFact & { start: string })[]>();
+  for (const row of yearRows) {
+    const list = byEnd.get(row.end);
+    if (list) list.push(row);
+    else byEnd.set(row.end, [row]);
+  }
+
+  const kept: { start: string; end: string; rows: RawFact[] }[] = [];
+  for (const end of [...byEnd.keys()].sort()) {
+    const rows = byEnd.get(end)!;
+    const candidate = { start: mostCommon(rows.map((row) => row.start))!, end, rows };
+    const previous = kept[kept.length - 1];
+    if (previous && daysApart(previous.end, end) < 300) {
+      // Two year-long periods ending close together: keep the better attested one.
+      if (rows.length > previous.rows.length) kept[kept.length - 1] = candidate;
+    } else {
+      kept.push(candidate);
+    }
+  }
+  if (kept.length === 0) return [];
+
+  // The company's own name for its latest fiscal year, from the filing that first reported it.
+  const latest = kept[kept.length - 1]!;
+  const original = [...latest.rows].sort((a, b) => a.filed.localeCompare(b.filed))[0];
+  const latestLabel = original?.fy ?? Number(latest.end.slice(0, 4));
+
+  const quarterEndsWithin = (start: string, end: string | null): (string | null)[] => {
+    const slots: string[][] = [[], [], []];
+    for (const row of anchorRows) {
+      if (end !== null && daysApart(row.end, end) < 20) continue;
+      if (daysApart(start, row.start) < -START_SLACK_DAYS || daysApart(start, row.end) < 60) continue;
+      const length = daysApart(row.start, row.end) + 1;
+      const fromYearStart = Math.abs(daysApart(start, row.start)) <= START_SLACK_DAYS;
+      const isQuarter = length >= 80 && length <= 100;
+      const isYearToDate = fromYearStart && ((length >= 170 && length <= 195) || (length >= 260 && length <= 290));
+      if (!isQuarter && !isYearToDate) continue;
+      const slot = Math.round((daysApart(start, row.end) + 1) / 91.31);
+      if (slot >= 1 && slot <= 3) slots[slot - 1]!.push(row.end);
+    }
+    return slots.map((ends) => mostCommon(ends) ?? null);
+  };
+
+  const years: FiscalYear[] = kept.map((year, i) => ({
+    label: latestLabel - (kept.length - 1 - i),
+    start: year.start,
+    end: year.end,
+    quarterEnds: quarterEndsWithin(year.start, year.end),
+  }));
+
+  // The fiscal year in progress, if any quarter of it has been filed.
+  const currentStart = shiftDays(latest.end, 1);
+  const currentQuarterEnds = quarterEndsWithin(currentStart, null);
+  if (currentQuarterEnds.some((end) => end !== null)) {
+    years.push({ label: latestLabel + 1, start: currentStart, end: null, quarterEnds: currentQuarterEnds });
+  }
+
+  return years;
+}
+
+const quarterEnd = (year: FiscalYear, quarter: Quarter): string | null =>
+  quarter === 4 ? year.end : (year.quarterEnds[quarter - 1] ?? null);
+
+const quarterStart = (year: FiscalYear, quarter: Quarter): string | null => {
+  if (quarter === 1) return year.start;
+  const previousEnd = quarterEnd(year, (quarter - 1) as Quarter);
+  return previousEnd ? shiftDays(previousEnd, 1) : null;
+};
+
+// ── Reading values ──────────────────────────────────────────────────────────
+
+type Lines = Record<string, SourcedValue | null>;
+
+const derived = (value: number, formula: string): SourcedValue => ({
+  value,
+  source: { kind: "derived", formula },
+});
+
+class Resolver {
+  constructor(private readonly index: FactIndex) {}
+
+  private reported(candidate: TagCandidate, fact: RawFact): SourcedValue {
+    return {
+      value: fact.val * (candidate.sign ?? 1),
+      source: {
+        kind: "reported",
+        taxonomy: "us-gaap",
+        tag: candidate.tag,
+        filing: this.index.filingNumber(fact),
+        ...(fact.start ? { start: fact.start } : {}),
+        end: fact.end,
+        ...(candidate.note ? { note: candidate.note } : {}),
+      },
+    };
+  }
+
+  /** Year-to-date value at the end of a quarter; the full year for quarter four. */
+  private yearToDate(rule: LineRule, candidate: TagCandidate, year: FiscalYear, quarter: Quarter): RawFact | null {
+    const end = quarterEnd(year, quarter);
+    return end ? this.index.duration(candidate.tag, rule.unit, year.start, end) : null;
+  }
+
+  private quarterFor(rule: LineRule, candidate: TagCandidate, year: FiscalYear, quarter: Quarter): SourcedValue | null {
+    const start = quarterStart(year, quarter);
+    const end = quarterEnd(year, quarter);
+    if (!end) return null;
+
+    if (start) {
+      const direct = this.index.duration(candidate.tag, rule.unit, start, end);
+      if (direct) return this.reported(candidate, direct);
+    }
+    if (!rule.additive || quarter === 1) return null;
+
+    const sign = candidate.sign ?? 1;
+    const cumulative = this.yearToDate(rule, candidate, year, quarter);
+    if (!cumulative) return null;
+    const span = quarter === 4 ? "Fiscal year" : "Year-to-date";
+
+    const priorCumulative = this.yearToDate(rule, candidate, year, (quarter - 1) as Quarter);
+    if (priorCumulative) {
+      return derived(
+        (cumulative.val - priorCumulative.val) * sign,
+        `${span} to ${cumulative.end} less year-to-date to ${priorCumulative.end} (${candidate.tag})`,
+      );
+    }
+
+    // No cumulative figure for the prior quarter: subtract the earlier quarters one by one.
+    let earlier = 0;
+    for (let q = 1; q < quarter; q += 1) {
+      const value = this.quarterFor(rule, candidate, year, q as Quarter);
+      if (!value) return null;
+      earlier += value.value;
+    }
+    return derived(
+      cumulative.val * sign - earlier,
+      `${span} to ${cumulative.end} less the earlier quarters (${candidate.tag})`,
+    );
+  }
+
+  /** Applies the rule's choice among its tags: the first with a value, or the largest. */
+  private pick(rule: LineRule, evaluate: (candidate: TagCandidate) => SourcedValue | null): SourcedValue | null {
+    let best: SourcedValue | null = null;
+    for (const candidate of rule.candidates) {
+      const value = evaluate(candidate);
+      if (!value) continue;
+      if (rule.pick !== "largest") return value;
+      if (!best || Math.abs(value.value) > Math.abs(best.value)) best = value;
+    }
+    return best;
+  }
+
+  fullYear(rule: LineRule, year: FiscalYear): SourcedValue | null {
+    const end = year.end;
+    if (!end) return null;
+    return this.pick(rule, (candidate) => {
+      const fact = this.index.duration(candidate.tag, rule.unit, year.start, end);
+      return fact ? this.reported(candidate, fact) : null;
+    });
+  }
+
+  quarter(rule: LineRule, year: FiscalYear, quarter: Quarter): SourcedValue | null {
+    return this.pick(rule, (candidate) => this.quarterFor(rule, candidate, year, quarter));
+  }
+
+  /** Last twelve months: the last full year, plus this year to date, less the same span a year earlier. */
+  lastTwelveMonths(rule: LineRule, lastYear: FiscalYear, currentYear: FiscalYear, quarter: Quarter): SourcedValue | null {
+    const lastEnd = lastYear.end;
+    if (!rule.additive || !lastEnd) return null;
+    return this.pick(rule, (candidate) => {
+      const full = this.index.duration(candidate.tag, rule.unit, lastYear.start, lastEnd);
+      const current = this.yearToDate(rule, candidate, currentYear, quarter);
+      const prior = this.yearToDate(rule, candidate, lastYear, quarter);
+      if (!full || !current || !prior) return null;
+      return derived(
+        (full.val + current.val - prior.val) * (candidate.sign ?? 1),
+        `Fiscal year to ${full.end} plus year-to-date to ${current.end} less year-to-date to ${prior.end} (${candidate.tag})`,
+      );
+    });
+  }
+
+  instant(rule: LineRule, date: string): SourcedValue | null {
+    return this.pick(rule, (candidate) => {
+      const fact = this.index.instant(candidate.tag, rule.unit, date);
+      return fact ? this.reported(candidate, fact) : null;
+    });
+  }
+}
+
+// ── Derived lines ───────────────────────────────────────────────────────────
+
+type Warn = (code: string, severity: WarningSeverity, message: string, line?: string) => void;
+
+const num = (lines: Lines, key: string): number | null => lines[key]?.value ?? null;
+
+/** Sets a line from a formula when it has no value and every required input does. */
+function fill(lines: Lines, key: string, formula: string, compute: () => number | null): boolean {
+  if (lines[key]) return false;
+  const value = compute();
+  if (value === null || !Number.isFinite(value)) return false;
+  lines[key] = derived(value, formula);
+  return true;
+}
+
+/** a − b − c …, treating a missing subtrahend as zero. Null when the minuend is missing. */
+const less = (lines: Lines, from: string, ...subtract: string[]): number | null => {
+  const base = num(lines, from);
+  if (base === null) return null;
+  return subtract.reduce((acc, key) => acc - (num(lines, key) ?? 0), base);
+};
+
+function deriveIncome(lines: Lines, warn: Warn): void {
+  // Interest expense is a cost. A few companies tag it as a negative number;
+  // the sign is flipped so the line means the same thing for every company.
+  const interest = lines.interestExpense;
+  if (interest && interest.value < 0 && interest.source.kind === "reported") {
+    lines.interestExpense = {
+      value: -interest.value,
+      source: { ...interest.source, note: "reported as a negative number; shown as a positive expense" },
+    };
+  }
+
+  fill(lines, "sellingGeneralAndAdministrativeExpenses", "General and administrative + selling and marketing", () => {
+    const general = num(lines, "_generalAndAdministrative");
+    return general === null ? null : general + (num(lines, "_sellingAndMarketing") ?? 0);
+  });
+
+  fill(lines, "grossProfit", "Revenue − cost of revenue", () =>
+    num(lines, "costOfRevenue") === null ? null : less(lines, "revenue", "costOfRevenue"),
+  );
+  fill(lines, "costOfRevenue", "Revenue − gross profit", () =>
+    num(lines, "grossProfit") === null ? null : less(lines, "revenue", "grossProfit"),
+  );
+
+  fill(lines, "depreciationAndAmortization", "Depreciation + amortization of intangibles", () => {
+    const depreciation = num(lines, "_depreciation");
+    return depreciation === null ? null : depreciation + (num(lines, "_amortizationOfIntangibles") ?? 0);
+  });
+
+  fill(lines, "incomeBeforeTax", "Net income including noncontrolling interests + income tax expense", () => {
+    const profit = num(lines, "_profitLoss") ?? num(lines, "netIncome");
+    const tax = num(lines, "incomeTaxExpense");
+    return profit === null || tax === null ? null : profit + tax;
+  });
+
+  if (fill(lines, "interestExpense", "Net interest expense (interest income is netted against it)", () => {
+    const net = num(lines, "_netInterestIncome");
+    return net === null || net >= 0 ? null : -net;
+  })) {
+    warn(
+      "interest-expense-net",
+      "info",
+      "Interest expense is reported net of interest income, so the figure shown understates gross interest expense.",
+      "interestExpense",
+    );
+  }
+
+  // Operating income, when the company does not report the line.
+  const viaOperatingExpenses = fill(lines, "operatingIncome", "Gross profit − operating expenses", () =>
+    num(lines, "operatingExpenses") === null ? null : less(lines, "grossProfit", "operatingExpenses"),
+  );
+  const viaCostLines =
+    !viaOperatingExpenses &&
+    fill(lines, "operatingIncome", "Gross profit − SG&A − R&D", () =>
+      num(lines, "sellingGeneralAndAdministrativeExpenses") === null
+        ? null
+        : less(lines, "grossProfit", "sellingGeneralAndAdministrativeExpenses", "researchAndDevelopmentExpenses"),
+    );
+  const viaPretax =
+    !viaOperatingExpenses &&
+    !viaCostLines &&
+    fill(lines, "operatingIncome", "Pre-tax income + interest expense − interest income", () => {
+      const pretax = num(lines, "incomeBeforeTax");
+      if (pretax === null) return null;
+      const netInterestIncome = num(lines, "_netInterestIncome");
+      if (num(lines, "interestExpense") === null && netInterestIncome !== null) return pretax - netInterestIncome;
+      return pretax + (num(lines, "interestExpense") ?? 0) - (num(lines, "interestIncome") ?? 0);
+    });
+  if (viaCostLines || viaPretax) {
+    warn(
+      "operating-income-derived",
+      "warning",
+      viaPretax
+        ? "Operating income is not reported. It is estimated as pre-tax income plus interest expense less interest income, so it includes any other non-operating items."
+        : "Operating income is not reported. It is estimated as gross profit less SG&A and R&D.",
+      "operatingIncome",
+    );
+  }
+
+  fill(lines, "ebitda", "Operating income + depreciation and amortization", () => {
+    const operatingIncome = num(lines, "operatingIncome");
+    const da = num(lines, "depreciationAndAmortization");
+    return operatingIncome === null || da === null ? null : operatingIncome + da;
+  });
+}
+
+function deriveBalance(lines: Lines): void {
+  fill(lines, "totalStockholdersEquity", "Total equity − noncontrolling interests", () =>
+    less(lines, "_equityIncludingNci", "minorityInterest"),
+  );
+  fill(lines, "minorityInterest", "Total equity − equity attributable to shareholders", () => {
+    const total = num(lines, "_equityIncludingNci");
+    const parent = num(lines, "totalStockholdersEquity");
+    return total === null || parent === null || total === parent ? null : total - parent;
+  });
+
+  // Debt due within a year: the reported total, or short-term borrowings plus
+  // the current portion of long-term debt.
+  fill(lines, "shortTermDebt", "Reported current debt", () => num(lines, "_debtCurrent"));
+  fill(lines, "shortTermDebt", "Short-term borrowings + current portion of long-term debt", () => {
+    const borrowings = num(lines, "_shortTermBorrowings");
+    const currentPortion = num(lines, "_longTermDebtCurrent");
+    return borrowings === null && currentPortion === null ? null : (borrowings ?? 0) + (currentPortion ?? 0);
+  });
+  fill(lines, "longTermDebt", "Long-term debt − current portion", () =>
+    less(lines, "_longTermDebtTotal", "_longTermDebtCurrent"),
+  );
+  fill(lines, "totalDebt", "Short-term debt + long-term debt", () => {
+    const shortTerm = num(lines, "shortTermDebt");
+    const longTerm = num(lines, "longTermDebt");
+    return shortTerm === null && longTerm === null ? null : (shortTerm ?? 0) + (longTerm ?? 0);
+  });
+  fill(lines, "totalDebt", "Reported total debt", () => num(lines, "_debtCombined") ?? num(lines, "_longTermDebtTotal"));
+  fill(lines, "netDebt", "Total debt − cash and cash equivalents", () =>
+    num(lines, "cashAndCashEquivalents") === null ? null : less(lines, "totalDebt", "cashAndCashEquivalents"),
+  );
+
+  fill(lines, "totalLiabilities", "Total liabilities and equity − total equity − temporary equity", () => {
+    const equity =
+      num(lines, "_equityIncludingNci") ??
+      (num(lines, "totalStockholdersEquity") === null
+        ? null
+        : num(lines, "totalStockholdersEquity")! + (num(lines, "minorityInterest") ?? 0));
+    const total = num(lines, "_liabilitiesAndEquity");
+    if (equity === null || total === null) return null;
+    return total - equity - (num(lines, "_redeemableNoncontrollingInterest") ?? 0) - (num(lines, "_temporaryEquity") ?? 0);
+  });
+
+  fill(lines, "totalNonCurrentAssets", "Total assets − current assets", () =>
+    num(lines, "totalCurrentAssets") === null ? null : less(lines, "totalAssets", "totalCurrentAssets"),
+  );
+  fill(lines, "totalNonCurrentLiabilities", "Reported non-current liabilities", () => num(lines, "_liabilitiesNoncurrent"));
+  fill(lines, "totalNonCurrentLiabilities", "Total liabilities − current liabilities", () =>
+    num(lines, "totalCurrentLiabilities") === null ? null : less(lines, "totalLiabilities", "totalCurrentLiabilities"),
+  );
+
+  // "Other" lines are what is left of each total, so the parts always add up.
+  fill(lines, "otherCurrentAssets", "Current assets − cash − short-term investments − receivables − inventory", () =>
+    less(lines, "totalCurrentAssets", "cashAndCashEquivalents", "shortTermInvestments", "accountsReceivable", "inventory"),
+  );
+  fill(lines, "otherCurrentLiabilities", "Current liabilities − payables − short-term debt − deferred revenue", () =>
+    less(lines, "totalCurrentLiabilities", "accountsPayable", "shortTermDebt", "deferredRevenue"),
+  );
+  fill(
+    lines,
+    "otherNonCurrentAssets",
+    "Non-current assets − property and equipment − goodwill − intangibles − long-term investments",
+    () =>
+      less(lines, "totalNonCurrentAssets", "propertyPlantEquipmentNet", "goodwill", "intangibleAssets", "longTermInvestments"),
+  );
+  fill(lines, "otherNonCurrentLiabilities", "Non-current liabilities − long-term debt", () =>
+    less(lines, "totalNonCurrentLiabilities", "longTermDebt"),
+  );
+
+  // Redeemable noncontrolling interests are claims on the business held by
+  // outside owners, the same as ordinary noncontrolling interests, so the two
+  // are shown together. Done last, after total liabilities is settled.
+  const redeemable = num(lines, "_redeemableNoncontrollingInterest");
+  if (redeemable) {
+    lines.minorityInterest = derived(
+      (num(lines, "minorityInterest") ?? 0) + redeemable,
+      "Noncontrolling interests + redeemable noncontrolling interests",
+    );
+  }
+}
+
+/** Working capital excluding cash, short-term investments and debt. */
+function operatingWorkingCapital(balance: Lines | null): number | null {
+  if (!balance) return null;
+  const assets = less(balance, "totalCurrentAssets", "cashAndCashEquivalents", "shortTermInvestments");
+  const liabilities = less(balance, "totalCurrentLiabilities", "shortTermDebt");
+  return assets === null || liabilities === null ? null : assets - liabilities;
+}
+
+function deriveCashFlow(lines: Lines, balanceNow: Lines | null, balanceBefore: Lines | null): void {
+  fill(lines, "depreciationAndAmortization", "Depreciation + amortization of intangibles", () => {
+    const depreciation = num(lines, "_depreciation");
+    return depreciation === null ? null : depreciation + (num(lines, "_amortizationOfIntangibles") ?? 0);
+  });
+
+  // Few companies report one total for the change in working capital, so it is
+  // measured from the balance sheet. Negative when working capital absorbed cash.
+  fill(
+    lines,
+    "changeInWorkingCapital",
+    "Decrease in operating working capital between the opening and closing balance sheets",
+    () => {
+      const now = operatingWorkingCapital(balanceNow);
+      const before = operatingWorkingCapital(balanceBefore);
+      return now === null || before === null ? null : before - now;
+    },
+  );
+
+  fill(lines, "freeCashFlow", "Operating cash flow + capital expenditure", () => {
+    const operating = num(lines, "operatingCashFlow");
+    const capex = num(lines, "capitalExpenditure");
+    return operating === null || capex === null ? null : operating + capex;
+  });
+
+  fill(
+    lines,
+    "otherOperatingActivities",
+    "Operating cash flow − net income − D&A − stock-based compensation − change in working capital",
+    () =>
+      less(lines, "operatingCashFlow", "netIncome", "depreciationAndAmortization", "stockBasedCompensation", "changeInWorkingCapital"),
+  );
+  fill(lines, "otherInvestingActivities", "Investing cash flow − capital expenditure − acquisitions", () =>
+    less(lines, "investingCashFlow", "capitalExpenditure", "acquisitionsNet"),
+  );
+  fill(
+    lines,
+    "otherFinancingActivities",
+    "Financing cash flow − debt issued − debt repaid − stock issued − stock repurchased − dividends",
+    () =>
+      less(lines, "financingCashFlow", "debtIssued", "debtRepayment", "commonStockIssued", "commonStockRepurchased", "dividendsPaid"),
+  );
+}
+
+// ── Statement assembly ──────────────────────────────────────────────────────
+
+interface Header {
+  date: string;
+  period: StatementPeriod;
+  fiscalYear: number;
+}
+
+const HEADER: Header = { date: "", period: "FY", fiscalYear: 0 };
+const lineKeys = (statement: object): string[] =>
+  Object.keys(statement).filter((key) => !(key in HEADER));
+const INCOME_KEYS = lineKeys(incomeStatement(HEADER));
+const BALANCE_KEYS = lineKeys(balanceSheet(HEADER));
+const CASH_FLOW_KEYS = lineKeys(cashFlowStatement(HEADER));
+
+/** Keeps the canonical lines and drops the "_" working lines. */
+function finish<T>(header: Header, lines: Lines, keys: string[]): T {
+  const out: Record<string, unknown> = { ...header };
+  for (const key of keys) out[key] = lines[key] ?? null;
+  return out as T;
+}
+
+const read = (rules: LineRule[], get: (rule: LineRule) => SourcedValue | null): Lines =>
+  Object.fromEntries(rules.map((rule) => [rule.line, get(rule)]));
+
+const quarterLabel = (quarter: Quarter): StatementPeriod => `Q${quarter}` as StatementPeriod;
+
+/** Lines a valuation cannot do without; each is reported when missing from the latest year. */
+const REQUIRED_LINES: { statement: "income" | "balance" | "cashFlow"; line: string; label: string }[] = [
+  { statement: "income", line: "revenue", label: "Revenue" },
+  { statement: "income", line: "costOfRevenue", label: "Cost of revenue" },
+  { statement: "income", line: "operatingIncome", label: "Operating income" },
+  { statement: "income", line: "depreciationAndAmortization", label: "Depreciation and amortization" },
+  { statement: "income", line: "incomeBeforeTax", label: "Pre-tax income" },
+  { statement: "income", line: "incomeTaxExpense", label: "Income tax expense" },
+  { statement: "income", line: "netIncome", label: "Net income" },
+  { statement: "income", line: "weightedAverageSharesOutDiluted", label: "Diluted share count" },
+  { statement: "balance", line: "cashAndCashEquivalents", label: "Cash and cash equivalents" },
+  { statement: "balance", line: "totalCurrentAssets", label: "Current assets" },
+  { statement: "balance", line: "totalCurrentLiabilities", label: "Current liabilities" },
+  { statement: "balance", line: "totalAssets", label: "Total assets" },
+  { statement: "balance", line: "totalDebt", label: "Total debt" },
+  { statement: "balance", line: "totalStockholdersEquity", label: "Shareholders' equity" },
+  { statement: "cashFlow", line: "operatingCashFlow", label: "Operating cash flow" },
+  { statement: "cashFlow", line: "capitalExpenditure", label: "Capital expenditure" },
+  { statement: "cashFlow", line: "stockBasedCompensation", label: "Stock-based compensation" },
+];
+
+/** A difference smaller than this share of the total is treated as rounding. */
+const CHECK_TOLERANCE = 0.005;
+
+export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials {
+  const { identity, facts, retrievedAt } = options;
+  const annualYears = options.annualYears ?? 5;
+  const quarterCount = options.quarters ?? 8;
+
+  const gaap = facts.facts["us-gaap"];
+  if (!gaap || Object.keys(gaap).length === 0) {
+    throw new UnsupportedCompanyError(
+      `${identity.name} does not file US GAAP financial data with the SEC, so it cannot be loaded.`,
+    );
+  }
+
+  const index = new FactIndex(facts);
+  const resolver = new Resolver(index);
+  const calendar = buildCalendar(index);
+  const completeYears = calendar.filter((year) => year.end !== null);
+  if (completeYears.length === 0) {
+    throw new UnsupportedCompanyError(`No annual reports with financial data were found for ${identity.name}.`);
+  }
+  const revenueRule = rulesFor("income").find((rule) => rule.line === "revenue")!;
+  if (!revenueRule.candidates.some((candidate) => index.has(candidate.tag, "USD"))) {
+    throw new UnsupportedCompanyError(`${identity.name} does not report revenue in US dollars.`);
+  }
+
+  const warnings: DataWarning[] = [];
+  const seen = new Set<string>();
+  const warnFor = (period: string): Warn => (code, severity, message, line) => {
+    const key = `${code}|${line ?? ""}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    warnings.push({ code, severity, message, ...(line ? { line } : {}), period });
+  };
+  const quiet: Warn = () => undefined;
+
+  const incomeRules = rulesFor("income");
+  const balanceRules = rulesFor("balance");
+  const cashFlowRules = rulesFor("cashFlow");
+
+  const balanceAt = (date: string | null): Lines | null => {
+    if (!date) return null;
+    const lines = read(balanceRules, (rule) => resolver.instant(rule, date));
+    deriveBalance(lines);
+    return lines;
+  };
+
+  // ── Annual ────────────────────────────────────────────────────────────────
+  const shownYears = completeYears.slice(-annualYears);
+  const latestYear = shownYears[shownYears.length - 1]!;
+  const latestLabel = `FY${latestYear.label}`;
+
+  const annualIncome: SourcedIncomeStatement[] = [];
+  const annualBalance: SourcedBalanceSheet[] = [];
+  const annualCashFlow: SourcedCashFlowStatement[] = [];
+  const latestLines: Record<"income" | "balance" | "cashFlow", Lines> = { income: {}, balance: {}, cashFlow: {} };
+
+  for (const year of shownYears) {
+    const header: Header = { date: year.end!, period: "FY", fiscalYear: year.label };
+    const isLatest = year === latestYear;
+    const warn = isLatest ? warnFor(latestLabel) : quiet;
+
+    const income = read(incomeRules, (rule) => resolver.fullYear(rule, year));
+    deriveIncome(income, warn);
+    annualIncome.push(finish(header, income, INCOME_KEYS));
+
+    const balance = balanceAt(year.end)!;
+    annualBalance.push(finish(header, balance, BALANCE_KEYS));
+
+    const cashFlow = read(cashFlowRules, (rule) => resolver.fullYear(rule, year));
+    deriveCashFlow(cashFlow, balance, balanceAt(shiftDays(year.start, -1)));
+    annualCashFlow.push(finish(header, cashFlow, CASH_FLOW_KEYS));
+
+    if (isLatest) Object.assign(latestLines, { income, balance, cashFlow });
+
+    // Checks on what was reported.
+    const period = `FY${year.label}`;
+    const assets = num(balance, "totalAssets");
+    const liabilitiesAndEquity = num(balance, "_liabilitiesAndEquity");
+    if (assets !== null && liabilitiesAndEquity !== null) {
+      if (Math.abs(assets - liabilitiesAndEquity) > Math.abs(assets) * CHECK_TOLERANCE) {
+        warnings.push({
+          code: "balance-sheet-does-not-balance",
+          severity: "warning",
+          message: `Total assets (${assets}) differ from total liabilities and equity (${liabilitiesAndEquity}).`,
+          period,
+        });
+      }
+    } else {
+      warnings.push({
+        code: "balance-check-not-possible",
+        severity: "info",
+        message: "The balance sheet could not be checked: total assets or total liabilities and equity is not reported.",
+        period,
+      });
+    }
+
+    const operating = num(cashFlow, "operatingCashFlow");
+    const investing = num(cashFlow, "investingCashFlow");
+    const financing = num(cashFlow, "financingCashFlow");
+    const change = num(cashFlow, "netChangeInCash");
+    if (operating !== null && investing !== null && financing !== null && change !== null) {
+      const changeSource = cashFlow.netChangeInCash!.source;
+      const excludesFx = changeSource.kind === "reported" && changeSource.tag.includes("Excluding");
+      const fx = excludesFx ? 0 : (num(cashFlow, "_fxEffectOnCash") ?? 0);
+      const sum = operating + investing + financing + fx;
+      const scale = Math.max(Math.abs(operating), Math.abs(investing), Math.abs(financing), 1);
+      const withDisposalGroups = num(cashFlow, "_netChangeInCashWithDisposalGroups");
+      const matches = (total: number | null): boolean =>
+        total !== null && Math.abs(sum - total) <= scale * CHECK_TOLERANCE;
+      if (!matches(change) && !matches(withDisposalGroups)) {
+        warnings.push({
+          code: "cash-flow-does-not-sum",
+          severity: "warning",
+          message: `Operating, investing and financing cash flows plus currency effects (${sum}) differ from the change in cash (${change}).`,
+          period,
+        });
+      }
+    } else {
+      warnings.push({
+        code: "cash-flow-check-not-possible",
+        severity: "info",
+        message: "The cash flow statement could not be checked: a section total or the change in cash is not reported.",
+        period,
+      });
+    }
+  }
+
+  // A reported operating income far from pre-tax income plus net interest
+  // usually means the company's line is a segment measure or leaves items out.
+  const reportedOperatingIncome = latestLines.income.operatingIncome;
+  const pretaxIncome = num(latestLines.income, "incomeBeforeTax");
+  if (reportedOperatingIncome?.source.kind === "reported" && pretaxIncome !== null) {
+    const netInterestIncome = num(latestLines.income, "_netInterestIncome");
+    const implied =
+      num(latestLines.income, "interestExpense") === null && netInterestIncome !== null
+        ? pretaxIncome - netInterestIncome
+        : pretaxIncome + (num(latestLines.income, "interestExpense") ?? 0) - (num(latestLines.income, "interestIncome") ?? 0);
+    const reported = reportedOperatingIncome.value;
+    if (Math.abs(reported - implied) > 0.15 * Math.max(Math.abs(reported), Math.abs(implied))) {
+      warnings.push({
+        code: "operating-income-inconsistent",
+        severity: "info",
+        message: `Reported operating income (${reported}) is far from pre-tax income plus net interest (${implied}). The company's operating income line may be a segment measure, or sit above large other income or charges.`,
+        line: "operatingIncome",
+        period: latestLabel,
+      });
+    }
+  }
+
+  if (num(latestLines.balance, "totalDebt") !== null && num(latestLines.balance, "longTermDebt") === null) {
+    warnings.push({
+      code: "long-term-debt-missing",
+      severity: "warning",
+      message: "No long-term debt was found under a standard tag. Total debt shows short-term debt only and may be understated.",
+      line: "totalDebt",
+      period: latestLabel,
+    });
+  }
+
+  for (const required of REQUIRED_LINES) {
+    if (!latestLines[required.statement][required.line]) {
+      warnings.push({
+        code: "line-missing",
+        severity: "warning",
+        message: `${required.label} is not available from the company's filings for ${latestLabel}.`,
+        line: required.line,
+        period: latestLabel,
+      });
+    }
+  }
+
+  // ── Quarterly ─────────────────────────────────────────────────────────────
+  const slots: { year: FiscalYear; quarter: Quarter }[] = [];
+  for (const year of calendar) {
+    for (const quarter of [1, 2, 3, 4] as Quarter[]) {
+      if (quarterEnd(year, quarter)) slots.push({ year, quarter });
+    }
+  }
+  slots.sort((a, b) => quarterEnd(a.year, a.quarter)!.localeCompare(quarterEnd(b.year, b.quarter)!));
+  const shownSlots = slots.slice(-quarterCount);
+
+  const quarterlyIncome: SourcedIncomeStatement[] = [];
+  const quarterlyBalance: SourcedBalanceSheet[] = [];
+  const quarterlyCashFlow: SourcedCashFlowStatement[] = [];
+
+  for (const { year, quarter } of shownSlots) {
+    const end = quarterEnd(year, quarter)!;
+    const start = quarterStart(year, quarter);
+    const header: Header = { date: end, period: quarterLabel(quarter), fiscalYear: year.label };
+
+    const income = read(incomeRules, (rule) => resolver.quarter(rule, year, quarter));
+    deriveIncome(income, quiet);
+    quarterlyIncome.push(finish(header, income, INCOME_KEYS));
+
+    const balance = balanceAt(end)!;
+    quarterlyBalance.push(finish(header, balance, BALANCE_KEYS));
+
+    const cashFlow = read(cashFlowRules, (rule) => resolver.quarter(rule, year, quarter));
+    deriveCashFlow(cashFlow, balance, balanceAt(start ? shiftDays(start, -1) : null));
+    quarterlyCashFlow.push(finish(header, cashFlow, CASH_FLOW_KEYS));
+  }
+
+  // When a business is sold or spun off, the next filing restates the periods
+  // it shows and leaves the others as they were, so a series can mix two bases.
+  // The quarters of the latest year should add up to the year; say so when they do not.
+  const latestYearQuarters = quarterlyIncome.filter((statement) => statement.fiscalYear === latestYear.label);
+  const latestYearRevenue = annualIncome[annualIncome.length - 1]!.revenue?.value ?? null;
+  if (latestYearQuarters.length === 4 && latestYearRevenue !== null && latestYearQuarters.every((q) => q.revenue)) {
+    const quarterSum = latestYearQuarters.reduce((acc, q) => acc + q.revenue!.value, 0);
+    if (Math.abs(quarterSum - latestYearRevenue) > Math.abs(latestYearRevenue) * CHECK_TOLERANCE) {
+      warnings.push({
+        code: "quarters-do-not-sum",
+        severity: "warning",
+        message: `The four quarters of ${latestLabel} revenue add up to ${quarterSum}, but the year is reported as ${latestYearRevenue}. A later filing restated some periods and not others, which happens when a business is sold or spun off, so quarterly figures mix two bases.`,
+        line: "revenue",
+        period: latestLabel,
+      });
+    }
+  }
+
+  // ── Last twelve months ────────────────────────────────────────────────────
+  const currentYear = calendar.find((year) => year.end === null) ?? null;
+  const latestQuarter = currentYear
+    ? ([3, 2, 1] as Quarter[]).find((quarter) => quarterEnd(currentYear, quarter) !== null)
+    : undefined;
+
+  let ltmIncome: SourcedIncomeStatement | null;
+  let ltmBalance: SourcedBalanceSheet | null;
+  let ltmCashFlow: SourcedCashFlowStatement | null;
+
+  if (currentYear && latestQuarter) {
+    const end = quarterEnd(currentYear, latestQuarter)!;
+    const header: Header = { date: end, period: "LTM", fiscalYear: currentYear.label };
+    const ltm = (rule: LineRule): SourcedValue | null =>
+      rule.additive
+        ? resolver.lastTwelveMonths(rule, latestYear, currentYear, latestQuarter)
+        : resolver.quarter(rule, currentYear, latestQuarter);
+
+    const income = read(incomeRules, ltm);
+    // Per-share figures cannot be added across quarters; restate them on LTM net income.
+    income.eps = null;
+    income.epsDiluted = null;
+    deriveIncome(income, quiet);
+    fill(income, "epsDiluted", "LTM net income ÷ latest diluted share count", () => {
+      const netIncome = num(income, "netIncome");
+      const shares = num(income, "weightedAverageSharesOutDiluted");
+      return netIncome === null || !shares ? null : netIncome / shares;
+    });
+    fill(income, "eps", "LTM net income ÷ latest basic share count", () => {
+      const netIncome = num(income, "netIncome");
+      const shares = num(income, "weightedAverageSharesOut");
+      return netIncome === null || !shares ? null : netIncome / shares;
+    });
+    ltmIncome = finish(header, income, INCOME_KEYS);
+
+    const balance = balanceAt(end)!;
+    ltmBalance = finish(header, balance, BALANCE_KEYS);
+
+    const cashFlow = read(cashFlowRules, ltm);
+    deriveCashFlow(cashFlow, balance, balanceAt(quarterEnd(latestYear, latestQuarter)));
+    ltmCashFlow = finish(header, cashFlow, CASH_FLOW_KEYS);
+
+    if (!income.revenue) {
+      warnings.push({
+        code: "ltm-unavailable",
+        severity: "warning",
+        message: "Last-twelve-months figures could not be built from the quarterly filings; the latest fiscal year is the most recent full period.",
+        period: "LTM",
+      });
+    }
+  } else {
+    // The latest filing is an annual report, so the fiscal year is the last twelve months.
+    const relabel = <T extends Header>(statement: T): T => ({ ...statement, period: "LTM" });
+    ltmIncome = relabel(annualIncome[annualIncome.length - 1]!);
+    ltmBalance = relabel(annualBalance[annualBalance.length - 1]!);
+    ltmCashFlow = relabel(annualCashFlow[annualCashFlow.length - 1]!);
+  }
+
+  const lastFourQuarters = quarterlyIncome.slice(-4);
+  const ltmRevenue = ltmIncome?.revenue?.value ?? null;
+  if (ltmRevenue !== null && lastFourQuarters.length === 4 && lastFourQuarters.every((q) => q.revenue)) {
+    const quarterSum = lastFourQuarters.reduce((acc, q) => acc + q.revenue!.value, 0);
+    if (Math.abs(quarterSum - ltmRevenue) > Math.abs(ltmRevenue) * CHECK_TOLERANCE) {
+      warnings.push({
+        code: "ltm-mixes-bases",
+        severity: "warning",
+        message: `Last-twelve-months revenue (${ltmRevenue}) differs from the last four quarters (${quarterSum}). A recent filing restated some periods and not others, so last-twelve-months figures are unreliable until the next annual report.`,
+        line: "revenue",
+        period: "LTM",
+      });
+    }
+  }
+
+  return {
+    identity,
+    currency: "USD",
+    filings: index.filings,
+    annual: { incomeStatements: annualIncome, balanceSheets: annualBalance, cashFlowStatements: annualCashFlow },
+    quarterly: {
+      incomeStatements: quarterlyIncome,
+      balanceSheets: quarterlyBalance,
+      cashFlowStatements: quarterlyCashFlow,
+    },
+    ltm: { incomeStatement: ltmIncome, balanceSheet: ltmBalance, cashFlowStatement: ltmCashFlow },
+    warnings,
+    source: { provider: "sec-edgar", retrievedAt },
+  };
+}

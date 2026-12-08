@@ -1,0 +1,329 @@
+// =============================================================================
+// SEC TAG → CANONICAL LINE ITEM
+// Companies report the same concept under different XBRL tags. This file is
+// the mapping, kept as data: for each line, the tags to try, in order. The
+// first tag that has a value for the period wins.
+//
+// Lines whose name starts with "_" are inputs to derivations and checks only;
+// they are not part of the statements the app shows.
+//
+// To support a company whose line comes back missing, find the tag it uses on
+// its filing and add it to the list here. Nothing else needs to change.
+// =============================================================================
+
+export type StatementKind = "income" | "balance" | "cashFlow";
+
+export interface TagCandidate {
+  /** us-gaap tag name. */
+  tag: string;
+  /** -1 when the tag reports the opposite sign to the canonical line (e.g. payments). */
+  sign?: -1;
+  /** Shown with the value when the tag is a near match, not an exact one. */
+  note?: string;
+}
+
+export interface LineRule {
+  line: string;
+  statement: StatementKind;
+  unit: "USD" | "shares" | "USD/shares";
+  /**
+   * True when a quarter can be found by subtracting cumulative periods
+   * (full year less nine months). False for averages and per-share figures.
+   */
+  additive: boolean;
+  candidates: TagCandidate[];
+  /**
+   * "first" (the default) takes the first tag in the list that has a value.
+   * "largest" takes the biggest, for lines where a company may use one tag for
+   * the whole amount and another for a small part of it.
+   */
+  pick?: "first" | "largest";
+}
+
+const usd = (
+  statement: StatementKind,
+  line: string,
+  tags: (string | TagCandidate)[],
+): LineRule => ({
+  line,
+  statement,
+  unit: "USD",
+  additive: true,
+  candidates: tags.map((tag) => (typeof tag === "string" ? { tag } : tag)),
+});
+
+const outflow = (tag: string): TagCandidate => ({ tag, sign: -1 });
+
+/** Depreciation and amortization is tagged on the cash flow statement; both statements read it. */
+const DEPRECIATION_AND_AMORTIZATION = [
+  "DepreciationDepletionAndAmortization",
+  "DepreciationAndAmortization",
+  "DepreciationAmortizationAndAccretionNet",
+  "DepreciationAmortizationAndOther",
+];
+
+export const LINE_RULES: LineRule[] = [
+  // ── Income statement ──────────────────────────────────────────────────────
+  usd("income", "revenue", [
+    "Revenues",
+    "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "RevenueFromContractWithCustomerIncludingAssessedTax",
+    "SalesRevenueNet",
+  ]),
+  usd("income", "costOfRevenue", [
+    "CostOfRevenue",
+    "CostOfGoodsAndServicesSold",
+    "CostOfGoodsSold",
+    "CostOfServices",
+  ]),
+  usd("income", "grossProfit", ["GrossProfit"]),
+  {
+    ...usd("income", "researchAndDevelopmentExpenses", [
+      "ResearchAndDevelopmentExpense",
+      "ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost",
+    ]),
+    pick: "largest",
+  },
+  usd("income", "sellingGeneralAndAdministrativeExpenses", ["SellingGeneralAndAdministrativeExpense"]),
+  usd("income", "_generalAndAdministrative", ["GeneralAndAdministrativeExpense"]),
+  usd("income", "_sellingAndMarketing", ["SellingAndMarketingExpense", "MarketingExpense"]),
+  usd("income", "operatingExpenses", ["OperatingExpenses"]),
+  usd("income", "operatingIncome", ["OperatingIncomeLoss"]),
+  usd("income", "depreciationAndAmortization", DEPRECIATION_AND_AMORTIZATION),
+  usd("income", "_depreciation", ["Depreciation"]),
+  usd("income", "_amortizationOfIntangibles", ["AmortizationOfIntangibleAssets"]),
+  usd("income", "interestExpense", [
+    "InterestExpense",
+    "InterestExpenseNonoperating",
+    "InterestExpenseDebt",
+    "InterestAndDebtExpense",
+  ]),
+  // Positive when interest income exceeds interest expense.
+  usd("income", "_netInterestIncome", [
+    "InterestIncomeExpenseNonoperatingNet",
+    "InterestIncomeExpenseNet",
+  ]),
+  usd("income", "interestIncome", [
+    "InvestmentIncomeInterest",
+    "InvestmentIncomeInterestAndDividend",
+    "InterestAndOtherIncome",
+  ]),
+  usd("income", "incomeBeforeTax", [
+    "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+    "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+  ]),
+  usd("income", "incomeTaxExpense", ["IncomeTaxExpenseBenefit"]),
+  usd("income", "netIncome", [
+    "NetIncomeLoss",
+    "NetIncomeLossAvailableToCommonStockholdersBasic",
+    { tag: "ProfitLoss", note: "includes income attributable to noncontrolling interests" },
+  ]),
+  usd("income", "_profitLoss", ["ProfitLoss"]),
+  {
+    line: "eps",
+    statement: "income",
+    unit: "USD/shares",
+    additive: false,
+    candidates: [{ tag: "EarningsPerShareBasic" }],
+  },
+  {
+    line: "epsDiluted",
+    statement: "income",
+    unit: "USD/shares",
+    additive: false,
+    candidates: [{ tag: "EarningsPerShareDiluted" }],
+  },
+  {
+    line: "weightedAverageSharesOut",
+    statement: "income",
+    unit: "shares",
+    additive: false,
+    candidates: [{ tag: "WeightedAverageNumberOfSharesOutstandingBasic" }],
+  },
+  {
+    line: "weightedAverageSharesOutDiluted",
+    statement: "income",
+    unit: "shares",
+    additive: false,
+    candidates: [{ tag: "WeightedAverageNumberOfDilutedSharesOutstanding" }],
+  },
+
+  // ── Balance sheet ─────────────────────────────────────────────────────────
+  usd("balance", "cashAndCashEquivalents", [
+    "CashAndCashEquivalentsAtCarryingValue",
+    {
+      tag: "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+      note: "includes restricted cash",
+    },
+    "Cash",
+  ]),
+  usd("balance", "shortTermInvestments", [
+    "ShortTermInvestments",
+    "MarketableSecuritiesCurrent",
+    "AvailableForSaleSecuritiesDebtSecuritiesCurrent",
+    "OtherShortTermInvestments",
+  ]),
+  usd("balance", "accountsReceivable", [
+    "AccountsReceivableNetCurrent",
+    "ReceivablesNetCurrent",
+    "AccountsNotesAndLoansReceivableNetCurrent",
+    "AccountsAndOtherReceivablesNetCurrent",
+    { tag: "AccountsReceivableNet", note: "balance sheet is not split into current and non-current" },
+  ]),
+  usd("balance", "inventory", ["InventoryNet"]),
+  usd("balance", "totalCurrentAssets", ["AssetsCurrent"]),
+  usd("balance", "propertyPlantEquipmentNet", [
+    "PropertyPlantAndEquipmentNet",
+    {
+      tag: "PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization",
+      note: "includes finance lease right-of-use assets",
+    },
+  ]),
+  usd("balance", "goodwill", ["Goodwill"]),
+  usd("balance", "intangibleAssets", [
+    "IntangibleAssetsNetExcludingGoodwill",
+    "FiniteLivedIntangibleAssetsNet",
+    { tag: "IntangibleAssetsNetIncludingGoodwill", note: "includes goodwill" },
+  ]),
+  usd("balance", "longTermInvestments", [
+    "LongTermInvestments",
+    "MarketableSecuritiesNoncurrent",
+    "AvailableForSaleSecuritiesDebtSecuritiesNoncurrent",
+    "OtherLongTermInvestments",
+  ]),
+  usd("balance", "totalAssets", ["Assets"]),
+  usd("balance", "accountsPayable", [
+    "AccountsPayableCurrent",
+    "AccountsPayableTradeCurrent",
+    { tag: "AccountsPayableAndAccruedLiabilitiesCurrent", note: "includes accrued liabilities" },
+    {
+      tag: "AccountsPayableAndOtherAccruedLiabilitiesCurrent",
+      note: "includes accrued liabilities",
+    },
+    {
+      tag: "AccountsPayableAndAccruedLiabilitiesCurrentAndNoncurrent",
+      note: "includes accrued liabilities; balance sheet is not split into current and non-current",
+    },
+  ]),
+  usd("balance", "_debtCurrent", ["DebtCurrent"]),
+  usd("balance", "_shortTermBorrowings", ["ShortTermBorrowings", "CommercialPaper"]),
+  usd("balance", "_longTermDebtCurrent", [
+    "LongTermDebtCurrent",
+    {
+      tag: "LongTermDebtAndCapitalLeaseObligationsCurrent",
+      note: "includes finance lease obligations",
+    },
+  ]),
+  usd("balance", "longTermDebt", [
+    "LongTermDebtNoncurrent",
+    {
+      tag: "LongTermDebtAndCapitalLeaseObligations",
+      note: "includes finance lease obligations",
+    },
+  ]),
+  // Long-term debt including the portion due within a year.
+  usd("balance", "_longTermDebtTotal", [
+    "LongTermDebt",
+    "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities",
+  ]),
+  usd("balance", "_debtCombined", [
+    "DebtLongtermAndShorttermCombinedAmount",
+    "DebtAndCapitalLeaseObligations",
+  ]),
+  usd("balance", "deferredRevenue", [
+    "ContractWithCustomerLiabilityCurrent",
+    "DeferredRevenueCurrent",
+  ]),
+  usd("balance", "totalCurrentLiabilities", ["LiabilitiesCurrent"]),
+  usd("balance", "totalLiabilities", ["Liabilities"]),
+  usd("balance", "_liabilitiesNoncurrent", ["LiabilitiesNoncurrent"]),
+  usd("balance", "_liabilitiesAndEquity", ["LiabilitiesAndStockholdersEquity"]),
+  usd("balance", "totalStockholdersEquity", ["StockholdersEquity"]),
+  usd("balance", "_equityIncludingNci", [
+    "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+  ]),
+  usd("balance", "minorityInterest", ["MinorityInterest"]),
+  // Interests in subsidiaries that the holder can require the company to buy.
+  // They sit between liabilities and equity on the balance sheet and are
+  // counted with noncontrolling interests here.
+  usd("balance", "_redeemableNoncontrollingInterest", [
+    "RedeemableNoncontrollingInterestEquityCarryingAmount",
+    "RedeemableNoncontrollingInterestEquityCommonCarryingAmount",
+  ]),
+  usd("balance", "_temporaryEquity", ["TemporaryEquityCarryingAmountAttributableToParent"]),
+  usd("balance", "preferredStock", ["PreferredStockValue"]),
+  usd("balance", "retainedEarnings", ["RetainedEarningsAccumulatedDeficit"]),
+
+  // ── Cash flow statement ───────────────────────────────────────────────────
+  usd("cashFlow", "netIncome", ["ProfitLoss", "NetIncomeLoss"]),
+  usd("cashFlow", "depreciationAndAmortization", DEPRECIATION_AND_AMORTIZATION),
+  usd("cashFlow", "_depreciation", ["Depreciation"]),
+  usd("cashFlow", "_amortizationOfIntangibles", ["AmortizationOfIntangibleAssets"]),
+  usd("cashFlow", "stockBasedCompensation", [
+    "ShareBasedCompensation",
+    "AllocatedShareBasedCompensationExpense",
+  ]),
+  // The tag is positive when working capital grew, which is a use of cash.
+  usd("cashFlow", "changeInWorkingCapital", [outflow("IncreaseDecreaseInOperatingCapital")]),
+  usd("cashFlow", "operatingCashFlow", [
+    "NetCashProvidedByUsedInOperatingActivities",
+    "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
+  ]),
+  usd("cashFlow", "capitalExpenditure", [
+    outflow("PaymentsToAcquirePropertyPlantAndEquipment"),
+    outflow("PaymentsToAcquireProductiveAssets"),
+    outflow("PaymentsToAcquireOtherPropertyPlantAndEquipment"),
+  ]),
+  usd("cashFlow", "acquisitionsNet", [outflow("PaymentsToAcquireBusinessesNetOfCashAcquired")]),
+  usd("cashFlow", "investingCashFlow", ["NetCashProvidedByUsedInInvestingActivities"]),
+  usd("cashFlow", "debtIssued", [
+    "ProceedsFromIssuanceOfLongTermDebt",
+    "ProceedsFromIssuanceOfDebt",
+    "ProceedsFromIssuanceOfSeniorLongTermDebt",
+    "ProceedsFromDebtNetOfIssuanceCosts",
+  ]),
+  usd("cashFlow", "debtRepayment", [
+    outflow("RepaymentsOfLongTermDebt"),
+    outflow("RepaymentsOfDebt"),
+    outflow("RepaymentsOfSeniorDebt"),
+  ]),
+  usd("cashFlow", "commonStockIssued", [
+    "ProceedsFromIssuanceOfCommonStock",
+    "ProceedsFromStockOptionsExercised",
+  ]),
+  usd("cashFlow", "commonStockRepurchased", [outflow("PaymentsForRepurchaseOfCommonStock")]),
+  usd("cashFlow", "dividendsPaid", [
+    outflow("PaymentsOfDividends"),
+    outflow("PaymentsOfDividendsCommonStock"),
+    outflow("PaymentsOfOrdinaryDividends"),
+  ]),
+  usd("cashFlow", "financingCashFlow", ["NetCashProvidedByUsedInFinancingActivities"]),
+  usd("cashFlow", "netChangeInCash", [
+    "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect",
+    "CashAndCashEquivalentsPeriodIncreaseDecrease",
+    "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseExcludingExchangeRateEffect",
+  ]),
+  // Some companies report the change in cash including cash held in businesses
+  // being sold; the cash flow check accepts either total.
+  usd("cashFlow", "_netChangeInCashWithDisposalGroups", [
+    "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffectDisposalGroupIncludingDiscontinuedOperations",
+  ]),
+  usd("cashFlow", "_fxEffectOnCash", [
+    "EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+    "EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations",
+    "EffectOfExchangeRateOnCashAndCashEquivalents",
+  ]),
+];
+
+/** Tags that every filer reports, used to find a company's fiscal years and quarters. */
+export const CALENDAR_ANCHOR_TAGS = [
+  "NetIncomeLoss",
+  "ProfitLoss",
+  "Revenues",
+  "RevenueFromContractWithCustomerExcludingAssessedTax",
+  "IncomeTaxExpenseBenefit",
+  "NetCashProvidedByUsedInOperatingActivities",
+];
+
+export const rulesFor = (statement: StatementKind): LineRule[] =>
+  LINE_RULES.filter((rule) => rule.statement === statement);

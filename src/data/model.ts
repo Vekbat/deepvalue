@@ -1,0 +1,193 @@
+// =============================================================================
+// CANONICAL COMPANY FINANCIALS
+// The data layer's model: the same statements the engines read, with every
+// number carrying where it came from.
+//
+// A value is either reported (a tag in a specific filing, for a specific
+// period) or derived (computed here from other values, with the formula
+// stated). That is what lets the interface answer "where does this number come
+// from" for any figure it shows.
+// =============================================================================
+
+import type {
+  BalanceSheet,
+  CashFlowStatement,
+  HistoricalFinancials,
+  IncomeStatement,
+  StatementSet,
+} from "@/engines/shared/financials";
+
+/** A filing a value was read from. Stored once per company and referenced by index. */
+export interface FilingRef {
+  /** SEC accession number, e.g. "0001193125-26-044769". */
+  accession: string;
+  /** Form type, e.g. "10-K" or "10-Q". */
+  form: string;
+  /** Date the filing was made, ISO format. */
+  filed: string;
+}
+
+export interface ReportedSource {
+  kind: "reported";
+  /** XBRL taxonomy, e.g. "us-gaap". */
+  taxonomy: string;
+  /** XBRL tag, e.g. "Revenues". */
+  tag: string;
+  /** Index into `CompanyFinancials.filings`. */
+  filing: number;
+  /** Period start, for values that cover a period. Absent for point-in-time values. */
+  start?: string;
+  /** Period end, or the date of a point-in-time value. */
+  end: string;
+  /** Set when the tag is a near match rather than an exact one, e.g. "includes restricted cash". */
+  note?: string;
+}
+
+export interface DerivedSource {
+  kind: "derived";
+  /** How the value was computed, in words a reader can check, e.g. "Operating income + D&A". */
+  formula: string;
+}
+
+export type ValueSource = ReportedSource | DerivedSource;
+
+export interface SourcedValue {
+  value: number;
+  source: ValueSource;
+}
+
+type HeaderKey = "date" | "period" | "fiscalYear";
+
+/** A statement with each amount replaced by the amount plus its source. */
+export type Sourced<T> = {
+  [K in keyof T]: K extends HeaderKey ? T[K] : SourcedValue | null;
+};
+
+export type SourcedIncomeStatement = Sourced<IncomeStatement>;
+export type SourcedBalanceSheet = Sourced<BalanceSheet>;
+export type SourcedCashFlowStatement = Sourced<CashFlowStatement>;
+
+export interface SourcedStatementSet {
+  incomeStatements: SourcedIncomeStatement[];
+  balanceSheets: SourcedBalanceSheet[];
+  cashFlowStatements: SourcedCashFlowStatement[];
+}
+
+export interface CompanyIdentity {
+  ticker: string;
+  /** SEC central index key, ten digits with leading zeros. */
+  cik: string;
+  name: string;
+  /** Standard Industrial Classification code, used to pick peers and to spot banks and insurers. */
+  sic: string | null;
+  sicDescription: string | null;
+  exchange: string | null;
+  /** Month and day the fiscal year ends, "MMDD". */
+  fiscalYearEnd: string | null;
+}
+
+export type WarningSeverity = "info" | "warning";
+
+export interface DataWarning {
+  /** Stable identifier, e.g. "line-missing" or "balance-sheet-does-not-balance". */
+  code: string;
+  severity: WarningSeverity;
+  message: string;
+  /** The line the warning is about, when it is about one. */
+  line?: string;
+  /** The period the warning is about, e.g. "FY2025". */
+  period?: string;
+}
+
+export interface CompanyFinancials {
+  identity: CompanyIdentity;
+  /** ISO 4217 code of the reporting currency. */
+  currency: string;
+  filings: FilingRef[];
+  /** Fiscal years, oldest first. */
+  annual: SourcedStatementSet;
+  /** Fiscal quarters, oldest first. */
+  quarterly: SourcedStatementSet;
+  ltm: {
+    incomeStatement: SourcedIncomeStatement | null;
+    balanceSheet: SourcedBalanceSheet | null;
+    cashFlowStatement: SourcedCashFlowStatement | null;
+  };
+  warnings: DataWarning[];
+  source: {
+    provider: string;
+    /** When the underlying data was fetched, ISO timestamp. */
+    retrievedAt: string;
+  };
+}
+
+// ── Reading values back out ─────────────────────────────────────────────────
+
+const HEADER_KEYS: readonly string[] = ["date", "period", "fiscalYear"];
+
+/** Strips the sources from one statement, leaving the plain amounts the engines read. */
+function plain<T>(statement: Sourced<T>): T {
+  const out: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(statement)) {
+    out[key] = HEADER_KEYS.includes(key) ? entry : ((entry as SourcedValue | null)?.value ?? null);
+  }
+  return out as T;
+}
+
+function plainSet(set: SourcedStatementSet): StatementSet {
+  return {
+    incomeStatements: set.incomeStatements.map((s) => plain<IncomeStatement>(s)),
+    balanceSheets: set.balanceSheets.map((s) => plain<BalanceSheet>(s)),
+    cashFlowStatements: set.cashFlowStatements.map((s) => plain<CashFlowStatement>(s)),
+  };
+}
+
+/** The engine-facing view of a company: the same statements without their sources. */
+export function toHistoricalFinancials(company: CompanyFinancials): HistoricalFinancials {
+  return {
+    symbol: company.identity.ticker,
+    currency: company.currency,
+    annual: plainSet(company.annual),
+    quarterly: plainSet(company.quarterly),
+    ltm: {
+      incomeStatement: company.ltm.incomeStatement
+        ? plain<IncomeStatement>(company.ltm.incomeStatement)
+        : null,
+      balanceSheet: company.ltm.balanceSheet ? plain<BalanceSheet>(company.ltm.balanceSheet) : null,
+      cashFlowStatement: company.ltm.cashFlowStatement
+        ? plain<CashFlowStatement>(company.ltm.cashFlowStatement)
+        : null,
+    },
+  };
+}
+
+/** The SEC page listing every document in a filing. */
+export function filingUrl(cik: string, accession: string): string {
+  const cikNumber = String(Number(cik));
+  return `https://www.sec.gov/Archives/edgar/data/${cikNumber}/${accession.replace(/-/g, "")}/`;
+}
+
+/** The filing a reported value came from, or null for a derived value. */
+export function filingFor(company: CompanyFinancials, value: SourcedValue): FilingRef | null {
+  return value.source.kind === "reported" ? (company.filings[value.source.filing] ?? null) : null;
+}
+
+// ── Companies the valuation methods here do not fit ─────────────────────────
+
+/**
+ * Banks, brokers, insurers and REITs are valued on different measures (book
+ * value, net interest margin, embedded value, funds from operations), so a
+ * DCF or LBO built on EBITDA and net debt does not apply to them. Returns the
+ * reason when a company falls in one of those groups, otherwise null.
+ */
+export function unsupportedIndustry(sic: string | null): string | null {
+  const code = Number(sic);
+  if (!sic || !Number.isFinite(code)) return null;
+  if (code >= 6000 && code <= 6199) return "bank or lender";
+  if (code >= 6200 && code <= 6299) return "broker, dealer or asset manager";
+  // 6324 is hospital and medical service plans (managed care), which run as
+  // operating businesses and are kept.
+  if (code >= 6300 && code <= 6411 && code !== 6324) return "insurer";
+  if (code === 6798) return "real estate investment trust";
+  return null;
+}

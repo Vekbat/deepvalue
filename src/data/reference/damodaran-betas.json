@@ -1,0 +1,968 @@
+{
+ "source": "Aswath Damodaran, NYU Stern: Betas by Sector (US)",
+ "url": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/Betas.html",
+ "dataAsOf": "January 2026",
+ "retrieved": "2026-12-07",
+ "industries": [
+  {
+   "industry": "Advertising",
+   "firms": 52,
+   "beta": 1.21,
+   "debtToEquity": 0.402,
+   "effectiveTaxRate": 0.0502,
+   "unleveredBeta": 0.93,
+   "cashToFirmValue": 0.0773,
+   "unleveredBetaCashCorrected": 1.01
+  },
+  {
+   "industry": "Aerospace/Defense",
+   "firms": 79,
+   "beta": 0.95,
+   "debtToEquity": 0.1556,
+   "effectiveTaxRate": 0.1158,
+   "unleveredBeta": 0.85,
+   "cashToFirmValue": 0.0261,
+   "unleveredBetaCashCorrected": 0.87
+  },
+  {
+   "industry": "Air Transport",
+   "firms": 23,
+   "beta": 1.19,
+   "debtToEquity": 0.9117,
+   "effectiveTaxRate": 0.0829,
+   "unleveredBeta": 0.7,
+   "cashToFirmValue": 0.0711,
+   "unleveredBetaCashCorrected": 0.76
+  },
+  {
+   "industry": "Apparel",
+   "firms": 35,
+   "beta": 0.94,
+   "debtToEquity": 0.3129,
+   "effectiveTaxRate": 0.0961,
+   "unleveredBeta": 0.76,
+   "cashToFirmValue": 0.046,
+   "unleveredBetaCashCorrected": 0.79
+  },
+  {
+   "industry": "Auto & Truck",
+   "firms": 33,
+   "beta": 1.46,
+   "debtToEquity": 0.197,
+   "effectiveTaxRate": 0.0374,
+   "unleveredBeta": 1.27,
+   "cashToFirmValue": 0.0299,
+   "unleveredBetaCashCorrected": 1.31
+  },
+  {
+   "industry": "Auto Parts",
+   "firms": 35,
+   "beta": 1.34,
+   "debtToEquity": 0.4146,
+   "effectiveTaxRate": 0.15,
+   "unleveredBeta": 1.02,
+   "cashToFirmValue": 0.0945,
+   "unleveredBetaCashCorrected": 1.13
+  },
+  {
+   "industry": "Bank (Money Center)",
+   "firms": 15,
+   "beta": 0.76,
+   "debtToEquity": 1.6419,
+   "effectiveTaxRate": 0.1843,
+   "unleveredBeta": 0.34,
+   "cashToFirmValue": 0.2317,
+   "unleveredBetaCashCorrected": 0.44
+  },
+  {
+   "industry": "Banks (Regional)",
+   "firms": 568,
+   "beta": 0.4,
+   "debtToEquity": 0.521,
+   "effectiveTaxRate": 0.1761,
+   "unleveredBeta": 0.29,
+   "cashToFirmValue": 0.2348,
+   "unleveredBetaCashCorrected": 0.37
+  },
+  {
+   "industry": "Beverage (Alcoholic)",
+   "firms": 14,
+   "beta": 0.81,
+   "debtToEquity": 0.4334,
+   "effectiveTaxRate": 0.1235,
+   "unleveredBeta": 0.61,
+   "cashToFirmValue": 0.0237,
+   "unleveredBetaCashCorrected": 0.63
+  },
+  {
+   "industry": "Beverage (Soft)",
+   "firms": 27,
+   "beta": 0.64,
+   "debtToEquity": 0.2059,
+   "effectiveTaxRate": 0.0685,
+   "unleveredBeta": 0.56,
+   "cashToFirmValue": 0.0344,
+   "unleveredBetaCashCorrected": 0.58
+  },
+  {
+   "industry": "Broadcasting",
+   "firms": 24,
+   "beta": 0.47,
+   "debtToEquity": 0.8585,
+   "effectiveTaxRate": 0.0773,
+   "unleveredBeta": 0.29,
+   "cashToFirmValue": 0.0918,
+   "unleveredBetaCashCorrected": 0.32
+  },
+  {
+   "industry": "Brokerage & Investment Banking",
+   "firms": 32,
+   "beta": 1.17,
+   "debtToEquity": 1.3557,
+   "effectiveTaxRate": 0.1527,
+   "unleveredBeta": 0.58,
+   "cashToFirmValue": 0.1451,
+   "unleveredBetaCashCorrected": 0.68
+  },
+  {
+   "industry": "Building Materials",
+   "firms": 41,
+   "beta": 1.11,
+   "debtToEquity": 0.26,
+   "effectiveTaxRate": 0.1802,
+   "unleveredBeta": 0.93,
+   "cashToFirmValue": 0.0316,
+   "unleveredBetaCashCorrected": 0.96
+  },
+  {
+   "industry": "Business & Consumer Services",
+   "firms": 155,
+   "beta": 0.89,
+   "debtToEquity": 0.1972,
+   "effectiveTaxRate": 0.1038,
+   "unleveredBeta": 0.77,
+   "cashToFirmValue": 0.0402,
+   "unleveredBetaCashCorrected": 0.81
+  },
+  {
+   "industry": "Cable TV",
+   "firms": 9,
+   "beta": 0.74,
+   "debtToEquity": 1.4694,
+   "effectiveTaxRate": 0.1064,
+   "unleveredBeta": 0.35,
+   "cashToFirmValue": 0.0289,
+   "unleveredBetaCashCorrected": 0.36
+  },
+  {
+   "industry": "Chemical (Basic)",
+   "firms": 29,
+   "beta": 1.01,
+   "debtToEquity": 0.9935,
+   "effectiveTaxRate": 0.0768,
+   "unleveredBeta": 0.58,
+   "cashToFirmValue": 0.0891,
+   "unleveredBetaCashCorrected": 0.64
+  },
+  {
+   "industry": "Chemical (Diversified)",
+   "firms": 4,
+   "beta": 0.85,
+   "debtToEquity": 1.7611,
+   "effectiveTaxRate": 0.0,
+   "unleveredBeta": 0.37,
+   "cashToFirmValue": 0.0975,
+   "unleveredBetaCashCorrected": 0.41
+  },
+  {
+   "industry": "Chemical (Specialty)",
+   "firms": 59,
+   "beta": 0.97,
+   "debtToEquity": 0.2988,
+   "effectiveTaxRate": 0.1368,
+   "unleveredBeta": 0.79,
+   "cashToFirmValue": 0.0391,
+   "unleveredBetaCashCorrected": 0.82
+  },
+  {
+   "industry": "Coal & Related Energy",
+   "firms": 16,
+   "beta": 1.07,
+   "debtToEquity": 0.0714,
+   "effectiveTaxRate": 0.0313,
+   "unleveredBeta": 1.02,
+   "cashToFirmValue": 0.1403,
+   "unleveredBetaCashCorrected": 1.18
+  },
+  {
+   "industry": "Computer Services",
+   "firms": 64,
+   "beta": 1.09,
+   "debtToEquity": 0.251,
+   "effectiveTaxRate": 0.1053,
+   "unleveredBeta": 0.92,
+   "cashToFirmValue": 0.048,
+   "unleveredBetaCashCorrected": 0.96
+  },
+  {
+   "industry": "Computers/Peripherals",
+   "firms": 36,
+   "beta": 1.35,
+   "debtToEquity": 0.0462,
+   "effectiveTaxRate": 0.0591,
+   "unleveredBeta": 1.31,
+   "cashToFirmValue": 0.0147,
+   "unleveredBetaCashCorrected": 1.32
+  },
+  {
+   "industry": "Construction Supplies",
+   "firms": 40,
+   "beta": 1.15,
+   "debtToEquity": 0.1762,
+   "effectiveTaxRate": 0.1604,
+   "unleveredBeta": 1.02,
+   "cashToFirmValue": 0.0294,
+   "unleveredBetaCashCorrected": 1.05
+  },
+  {
+   "industry": "Diversified",
+   "firms": 20,
+   "beta": 0.88,
+   "debtToEquity": 0.1555,
+   "effectiveTaxRate": 0.0276,
+   "unleveredBeta": 0.79,
+   "cashToFirmValue": 0.0642,
+   "unleveredBetaCashCorrected": 0.84
+  },
+  {
+   "industry": "Drugs (Biotechnology)",
+   "firms": 496,
+   "beta": 1.14,
+   "debtToEquity": 0.1304,
+   "effectiveTaxRate": 0.0108,
+   "unleveredBeta": 1.03,
+   "cashToFirmValue": 0.042,
+   "unleveredBetaCashCorrected": 1.08
+  },
+  {
+   "industry": "Drugs (Pharmaceutical)",
+   "firms": 228,
+   "beta": 0.98,
+   "debtToEquity": 0.1454,
+   "effectiveTaxRate": 0.0299,
+   "unleveredBeta": 0.89,
+   "cashToFirmValue": 0.0316,
+   "unleveredBetaCashCorrected": 0.92
+  },
+  {
+   "industry": "Education",
+   "firms": 32,
+   "beta": 0.78,
+   "debtToEquity": 0.2438,
+   "effectiveTaxRate": 0.1554,
+   "unleveredBeta": 0.66,
+   "cashToFirmValue": 0.0826,
+   "unleveredBetaCashCorrected": 0.72
+  },
+  {
+   "industry": "Electrical Equipment",
+   "firms": 112,
+   "beta": 1.25,
+   "debtToEquity": 0.12,
+   "effectiveTaxRate": 0.0482,
+   "unleveredBeta": 1.15,
+   "cashToFirmValue": 0.0353,
+   "unleveredBetaCashCorrected": 1.19
+  },
+  {
+   "industry": "Electronics (Consumer & Office)",
+   "firms": 8,
+   "beta": 0.87,
+   "debtToEquity": 0.058,
+   "effectiveTaxRate": 0.0,
+   "unleveredBeta": 0.83,
+   "cashToFirmValue": 0.1052,
+   "unleveredBetaCashCorrected": 0.93
+  },
+  {
+   "industry": "Electronics (General)",
+   "firms": 114,
+   "beta": 0.97,
+   "debtToEquity": 0.1101,
+   "effectiveTaxRate": 0.0804,
+   "unleveredBeta": 0.9,
+   "cashToFirmValue": 0.0428,
+   "unleveredBetaCashCorrected": 0.94
+  },
+  {
+   "industry": "Engineering/Construction",
+   "firms": 48,
+   "beta": 1.21,
+   "debtToEquity": 0.1401,
+   "effectiveTaxRate": 0.1364,
+   "unleveredBeta": 1.09,
+   "cashToFirmValue": 0.0374,
+   "unleveredBetaCashCorrected": 1.14
+  },
+  {
+   "industry": "Entertainment",
+   "firms": 92,
+   "beta": 0.83,
+   "debtToEquity": 0.1591,
+   "effectiveTaxRate": 0.033,
+   "unleveredBeta": 0.74,
+   "cashToFirmValue": 0.0336,
+   "unleveredBetaCashCorrected": 0.76
+  },
+  {
+   "industry": "Environmental & Waste Services",
+   "firms": 53,
+   "beta": 0.95,
+   "debtToEquity": 0.2145,
+   "effectiveTaxRate": 0.0427,
+   "unleveredBeta": 0.81,
+   "cashToFirmValue": 0.0125,
+   "unleveredBetaCashCorrected": 0.82
+  },
+  {
+   "industry": "Farming/Agriculture",
+   "firms": 35,
+   "beta": 1.13,
+   "debtToEquity": 0.5185,
+   "effectiveTaxRate": 0.0629,
+   "unleveredBeta": 0.81,
+   "cashToFirmValue": 0.0387,
+   "unleveredBetaCashCorrected": 0.85
+  },
+  {
+   "industry": "Financial Svcs. (Non-bank & Insurance)",
+   "firms": 176,
+   "beta": 0.97,
+   "debtToEquity": 2.7213,
+   "effectiveTaxRate": 0.1206,
+   "unleveredBeta": 0.32,
+   "cashToFirmValue": 0.0269,
+   "unleveredBetaCashCorrected": 0.33
+  },
+  {
+   "industry": "Food Processing",
+   "firms": 78,
+   "beta": 0.61,
+   "debtToEquity": 0.4373,
+   "effectiveTaxRate": 0.1037,
+   "unleveredBeta": 0.46,
+   "cashToFirmValue": 0.0256,
+   "unleveredBetaCashCorrected": 0.47
+  },
+  {
+   "industry": "Food Wholesalers",
+   "firms": 13,
+   "beta": 0.87,
+   "debtToEquity": 0.4697,
+   "effectiveTaxRate": 0.0915,
+   "unleveredBeta": 0.64,
+   "cashToFirmValue": 0.0106,
+   "unleveredBetaCashCorrected": 0.65
+  },
+  {
+   "industry": "Furn/Home Furnishings",
+   "firms": 27,
+   "beta": 0.82,
+   "debtToEquity": 0.4233,
+   "effectiveTaxRate": 0.1138,
+   "unleveredBeta": 0.62,
+   "cashToFirmValue": 0.0419,
+   "unleveredBetaCashCorrected": 0.65
+  },
+  {
+   "industry": "Green & Renewable Energy",
+   "firms": 15,
+   "beta": 0.86,
+   "debtToEquity": 1.1311,
+   "effectiveTaxRate": 0.0,
+   "unleveredBeta": 0.46,
+   "cashToFirmValue": 0.019,
+   "unleveredBetaCashCorrected": 0.47
+  },
+  {
+   "industry": "Healthcare Products",
+   "firms": 204,
+   "beta": 0.91,
+   "debtToEquity": 0.1279,
+   "effectiveTaxRate": 0.0485,
+   "unleveredBeta": 0.83,
+   "cashToFirmValue": 0.0325,
+   "unleveredBetaCashCorrected": 0.86
+  },
+  {
+   "industry": "Healthcare Support Services",
+   "firms": 104,
+   "beta": 0.87,
+   "debtToEquity": 0.3543,
+   "effectiveTaxRate": 0.098,
+   "unleveredBeta": 0.69,
+   "cashToFirmValue": 0.0751,
+   "unleveredBetaCashCorrected": 0.74
+  },
+  {
+   "industry": "Healthcare Information and Technology",
+   "firms": 115,
+   "beta": 1.11,
+   "debtToEquity": 0.1574,
+   "effectiveTaxRate": 0.0638,
+   "unleveredBeta": 0.99,
+   "cashToFirmValue": 0.0246,
+   "unleveredBetaCashCorrected": 1.02
+  },
+  {
+   "industry": "Homebuilding",
+   "firms": 30,
+   "beta": 0.91,
+   "debtToEquity": 0.2134,
+   "effectiveTaxRate": 0.1699,
+   "unleveredBeta": 0.78,
+   "cashToFirmValue": 0.08,
+   "unleveredBetaCashCorrected": 0.85
+  },
+  {
+   "industry": "Hospitals/Healthcare Facilities",
+   "firms": 31,
+   "beta": 0.8,
+   "debtToEquity": 0.5992,
+   "effectiveTaxRate": 0.1135,
+   "unleveredBeta": 0.55,
+   "cashToFirmValue": 0.0232,
+   "unleveredBetaCashCorrected": 0.56
+  },
+  {
+   "industry": "Hotel/Gaming",
+   "firms": 63,
+   "beta": 1.08,
+   "debtToEquity": 0.3975,
+   "effectiveTaxRate": 0.0831,
+   "unleveredBeta": 0.83,
+   "cashToFirmValue": 0.0496,
+   "unleveredBetaCashCorrected": 0.88
+  },
+  {
+   "industry": "Household Products",
+   "firms": 110,
+   "beta": 0.82,
+   "debtToEquity": 0.1815,
+   "effectiveTaxRate": 0.065,
+   "unleveredBeta": 0.72,
+   "cashToFirmValue": 0.0314,
+   "unleveredBetaCashCorrected": 0.74
+  },
+  {
+   "industry": "Information Services",
+   "firms": 15,
+   "beta": 0.92,
+   "debtToEquity": 0.3317,
+   "effectiveTaxRate": 0.1816,
+   "unleveredBeta": 0.74,
+   "cashToFirmValue": 0.0254,
+   "unleveredBetaCashCorrected": 0.76
+  },
+  {
+   "industry": "Insurance (General)",
+   "firms": 21,
+   "beta": 0.67,
+   "debtToEquity": 0.2563,
+   "effectiveTaxRate": 0.1277,
+   "unleveredBeta": 0.56,
+   "cashToFirmValue": 0.025,
+   "unleveredBetaCashCorrected": 0.58
+  },
+  {
+   "industry": "Insurance (Life)",
+   "firms": 20,
+   "beta": 0.64,
+   "debtToEquity": 0.6784,
+   "effectiveTaxRate": 0.1519,
+   "unleveredBeta": 0.43,
+   "cashToFirmValue": 0.1967,
+   "unleveredBetaCashCorrected": 0.53
+  },
+  {
+   "industry": "Insurance (Prop/Cas.)",
+   "firms": 57,
+   "beta": 0.48,
+   "debtToEquity": 0.1483,
+   "effectiveTaxRate": 0.1837,
+   "unleveredBeta": 0.44,
+   "cashToFirmValue": 0.0468,
+   "unleveredBetaCashCorrected": 0.46
+  },
+  {
+   "industry": "Investments & Asset Management",
+   "firms": 283,
+   "beta": 0.66,
+   "debtToEquity": 0.3269,
+   "effectiveTaxRate": 0.0353,
+   "unleveredBeta": 0.53,
+   "cashToFirmValue": 0.0992,
+   "unleveredBetaCashCorrected": 0.59
+  },
+  {
+   "industry": "Machinery",
+   "firms": 105,
+   "beta": 0.96,
+   "debtToEquity": 0.1469,
+   "effectiveTaxRate": 0.1337,
+   "unleveredBeta": 0.87,
+   "cashToFirmValue": 0.0291,
+   "unleveredBetaCashCorrected": 0.89
+  },
+  {
+   "industry": "Metals & Mining",
+   "firms": 73,
+   "beta": 1.04,
+   "debtToEquity": 0.1098,
+   "effectiveTaxRate": 0.0252,
+   "unleveredBeta": 0.96,
+   "cashToFirmValue": 0.0463,
+   "unleveredBetaCashCorrected": 1.01
+  },
+  {
+   "industry": "Office Equipment & Services",
+   "firms": 14,
+   "beta": 1.33,
+   "debtToEquity": 0.481,
+   "effectiveTaxRate": 0.123,
+   "unleveredBeta": 0.98,
+   "cashToFirmValue": 0.0555,
+   "unleveredBetaCashCorrected": 1.04
+  },
+  {
+   "industry": "Oil/Gas (Integrated)",
+   "firms": 4,
+   "beta": 0.3,
+   "debtToEquity": 0.1385,
+   "effectiveTaxRate": 0.2824,
+   "unleveredBeta": 0.27,
+   "cashToFirmValue": 0.0244,
+   "unleveredBetaCashCorrected": 0.28
+  },
+  {
+   "industry": "Oil/Gas (Production and Exploration)",
+   "firms": 142,
+   "beta": 0.72,
+   "debtToEquity": 0.3759,
+   "effectiveTaxRate": 0.0666,
+   "unleveredBeta": 0.56,
+   "cashToFirmValue": 0.0273,
+   "unleveredBetaCashCorrected": 0.58
+  },
+  {
+   "industry": "Oil/Gas Distribution",
+   "firms": 23,
+   "beta": 0.67,
+   "debtToEquity": 0.5853,
+   "effectiveTaxRate": 0.0917,
+   "unleveredBeta": 0.47,
+   "cashToFirmValue": 0.0089,
+   "unleveredBetaCashCorrected": 0.47
+  },
+  {
+   "industry": "Oilfield Svcs/Equip.",
+   "firms": 97,
+   "beta": 0.95,
+   "debtToEquity": 0.3736,
+   "effectiveTaxRate": 0.0875,
+   "unleveredBeta": 0.74,
+   "cashToFirmValue": 0.0559,
+   "unleveredBetaCashCorrected": 0.79
+  },
+  {
+   "industry": "Packaging & Container",
+   "firms": 19,
+   "beta": 1.02,
+   "debtToEquity": 0.5511,
+   "effectiveTaxRate": 0.1557,
+   "unleveredBeta": 0.72,
+   "cashToFirmValue": 0.0346,
+   "unleveredBetaCashCorrected": 0.75
+  },
+  {
+   "industry": "Paper/Forest Products",
+   "firms": 6,
+   "beta": 0.96,
+   "debtToEquity": 0.4369,
+   "effectiveTaxRate": 0.086,
+   "unleveredBeta": 0.72,
+   "cashToFirmValue": 0.0625,
+   "unleveredBetaCashCorrected": 0.77
+  },
+  {
+   "industry": "Power",
+   "firms": 46,
+   "beta": 0.48,
+   "debtToEquity": 0.7415,
+   "effectiveTaxRate": 0.1275,
+   "unleveredBeta": 0.31,
+   "cashToFirmValue": 0.0145,
+   "unleveredBetaCashCorrected": 0.31
+  },
+  {
+   "industry": "Precious Metals",
+   "firms": 56,
+   "beta": 0.84,
+   "debtToEquity": 0.0728,
+   "effectiveTaxRate": 0.0597,
+   "unleveredBeta": 0.79,
+   "cashToFirmValue": 0.0453,
+   "unleveredBetaCashCorrected": 0.83
+  },
+  {
+   "industry": "Publishing & Newspapers",
+   "firms": 19,
+   "beta": 0.56,
+   "debtToEquity": 0.2394,
+   "effectiveTaxRate": 0.1021,
+   "unleveredBeta": 0.48,
+   "cashToFirmValue": 0.0675,
+   "unleveredBetaCashCorrected": 0.51
+  },
+  {
+   "industry": "R.E.I.T.",
+   "firms": 190,
+   "beta": 0.64,
+   "debtToEquity": 0.8446,
+   "effectiveTaxRate": 0.0158,
+   "unleveredBeta": 0.39,
+   "cashToFirmValue": 0.0191,
+   "unleveredBetaCashCorrected": 0.4
+  },
+  {
+   "industry": "Real Estate (Development)",
+   "firms": 14,
+   "beta": 0.84,
+   "debtToEquity": 1.0183,
+   "effectiveTaxRate": 0.0491,
+   "unleveredBeta": 0.48,
+   "cashToFirmValue": 0.1521,
+   "unleveredBetaCashCorrected": 0.56
+  },
+  {
+   "industry": "Real Estate (General/Diversified)",
+   "firms": 12,
+   "beta": 0.81,
+   "debtToEquity": 0.5356,
+   "effectiveTaxRate": 0.0465,
+   "unleveredBeta": 0.58,
+   "cashToFirmValue": 0.0783,
+   "unleveredBetaCashCorrected": 0.63
+  },
+  {
+   "industry": "Real Estate (Operations & Services)",
+   "firms": 54,
+   "beta": 0.97,
+   "debtToEquity": 0.2464,
+   "effectiveTaxRate": 0.087,
+   "unleveredBeta": 0.81,
+   "cashToFirmValue": 0.0498,
+   "unleveredBetaCashCorrected": 0.86
+  },
+  {
+   "industry": "Recreation",
+   "firms": 49,
+   "beta": 1.02,
+   "debtToEquity": 0.6299,
+   "effectiveTaxRate": 0.1145,
+   "unleveredBeta": 0.7,
+   "cashToFirmValue": 0.0562,
+   "unleveredBetaCashCorrected": 0.74
+  },
+  {
+   "industry": "Reinsurance",
+   "firms": 1,
+   "beta": 0.58,
+   "debtToEquity": 0.4347,
+   "effectiveTaxRate": 0.3036,
+   "unleveredBeta": 0.44,
+   "cashToFirmValue": 0.2411,
+   "unleveredBetaCashCorrected": 0.58
+  },
+  {
+   "industry": "Restaurant/Dining",
+   "firms": 64,
+   "beta": 0.92,
+   "debtToEquity": 0.2722,
+   "effectiveTaxRate": 0.0992,
+   "unleveredBeta": 0.77,
+   "cashToFirmValue": 0.0199,
+   "unleveredBetaCashCorrected": 0.78
+  },
+  {
+   "industry": "Retail (Automotive)",
+   "firms": 34,
+   "beta": 0.94,
+   "debtToEquity": 0.4536,
+   "effectiveTaxRate": 0.1077,
+   "unleveredBeta": 0.7,
+   "cashToFirmValue": 0.0208,
+   "unleveredBetaCashCorrected": 0.71
+  },
+  {
+   "industry": "Retail (Building Supply)",
+   "firms": 14,
+   "beta": 1.54,
+   "debtToEquity": 0.2329,
+   "effectiveTaxRate": 0.1184,
+   "unleveredBeta": 1.31,
+   "cashToFirmValue": 0.0081,
+   "unleveredBetaCashCorrected": 1.32
+  },
+  {
+   "industry": "Retail (Distributors)",
+   "firms": 62,
+   "beta": 0.95,
+   "debtToEquity": 0.2824,
+   "effectiveTaxRate": 0.1459,
+   "unleveredBeta": 0.78,
+   "cashToFirmValue": 0.0236,
+   "unleveredBetaCashCorrected": 0.8
+  },
+  {
+   "industry": "Retail (General)",
+   "firms": 23,
+   "beta": 0.81,
+   "debtToEquity": 0.0794,
+   "effectiveTaxRate": 0.191,
+   "unleveredBeta": 0.76,
+   "cashToFirmValue": 0.0268,
+   "unleveredBetaCashCorrected": 0.78
+  },
+  {
+   "industry": "Retail (Grocery and Food)",
+   "firms": 15,
+   "beta": 1.12,
+   "debtToEquity": 0.5195,
+   "effectiveTaxRate": 0.1222,
+   "unleveredBeta": 0.8,
+   "cashToFirmValue": 0.0514,
+   "unleveredBetaCashCorrected": 0.85
+  },
+  {
+   "industry": "Retail (REITs)",
+   "firms": 26,
+   "beta": 0.62,
+   "debtToEquity": 0.5642,
+   "effectiveTaxRate": 0.016,
+   "unleveredBeta": 0.44,
+   "cashToFirmValue": 0.0148,
+   "unleveredBetaCashCorrected": 0.44
+  },
+  {
+   "industry": "Retail (Special Lines)",
+   "firms": 94,
+   "beta": 1.09,
+   "debtToEquity": 0.1976,
+   "effectiveTaxRate": 0.1007,
+   "unleveredBeta": 0.95,
+   "cashToFirmValue": 0.053,
+   "unleveredBetaCashCorrected": 1.0
+  },
+  {
+   "industry": "Rubber& Tires",
+   "firms": 3,
+   "beta": 0.53,
+   "debtToEquity": 3.5847,
+   "effectiveTaxRate": 0.0,
+   "unleveredBeta": 0.14,
+   "cashToFirmValue": 0.0701,
+   "unleveredBetaCashCorrected": 0.15
+  },
+  {
+   "industry": "Semiconductor",
+   "firms": 66,
+   "beta": 1.52,
+   "debtToEquity": 0.0259,
+   "effectiveTaxRate": 0.0511,
+   "unleveredBeta": 1.49,
+   "cashToFirmValue": 0.0102,
+   "unleveredBetaCashCorrected": 1.5
+  },
+  {
+   "industry": "Semiconductor Equip",
+   "firms": 31,
+   "beta": 1.4,
+   "debtToEquity": 0.0486,
+   "effectiveTaxRate": 0.0996,
+   "unleveredBeta": 1.35,
+   "cashToFirmValue": 0.0313,
+   "unleveredBetaCashCorrected": 1.39
+  },
+  {
+   "industry": "Shipbuilding & Marine",
+   "firms": 8,
+   "beta": 0.75,
+   "debtToEquity": 0.2255,
+   "effectiveTaxRate": 0.0526,
+   "unleveredBeta": 0.64,
+   "cashToFirmValue": 0.0254,
+   "unleveredBetaCashCorrected": 0.66
+  },
+  {
+   "industry": "Shoe",
+   "firms": 11,
+   "beta": 1.02,
+   "debtToEquity": 0.1194,
+   "effectiveTaxRate": 0.1186,
+   "unleveredBeta": 0.93,
+   "cashToFirmValue": 0.0665,
+   "unleveredBetaCashCorrected": 1.0
+  },
+  {
+   "industry": "Software (Entertainment)",
+   "firms": 77,
+   "beta": 1.03,
+   "debtToEquity": 0.0204,
+   "effectiveTaxRate": 0.0529,
+   "unleveredBeta": 1.01,
+   "cashToFirmValue": 0.0078,
+   "unleveredBetaCashCorrected": 1.02
+  },
+  {
+   "industry": "Software (Internet)",
+   "firms": 29,
+   "beta": 1.69,
+   "debtToEquity": 0.123,
+   "effectiveTaxRate": 0.0305,
+   "unleveredBeta": 1.55,
+   "cashToFirmValue": 0.028,
+   "unleveredBetaCashCorrected": 1.59
+  },
+  {
+   "industry": "Software (System & Application)",
+   "firms": 309,
+   "beta": 1.28,
+   "debtToEquity": 0.0558,
+   "effectiveTaxRate": 0.0551,
+   "unleveredBeta": 1.23,
+   "cashToFirmValue": 0.0183,
+   "unleveredBetaCashCorrected": 1.25
+  },
+  {
+   "industry": "Steel",
+   "firms": 19,
+   "beta": 1.06,
+   "debtToEquity": 0.2351,
+   "effectiveTaxRate": 0.0928,
+   "unleveredBeta": 0.9,
+   "cashToFirmValue": 0.0438,
+   "unleveredBetaCashCorrected": 0.94
+  },
+  {
+   "industry": "Telecom (Wireless)",
+   "firms": 12,
+   "beta": 0.54,
+   "debtToEquity": 0.5195,
+   "effectiveTaxRate": 0.0402,
+   "unleveredBeta": 0.39,
+   "cashToFirmValue": 0.0132,
+   "unleveredBetaCashCorrected": 0.39
+  },
+  {
+   "industry": "Telecom. Equipment",
+   "firms": 57,
+   "beta": 0.92,
+   "debtToEquity": 0.0922,
+   "effectiveTaxRate": 0.0706,
+   "unleveredBeta": 0.86,
+   "cashToFirmValue": 0.0268,
+   "unleveredBetaCashCorrected": 0.89
+  },
+  {
+   "industry": "Telecom. Services",
+   "firms": 39,
+   "beta": 0.63,
+   "debtToEquity": 0.9606,
+   "effectiveTaxRate": 0.034,
+   "unleveredBeta": 0.37,
+   "cashToFirmValue": 0.0421,
+   "unleveredBetaCashCorrected": 0.38
+  },
+  {
+   "industry": "Tobacco",
+   "firms": 10,
+   "beta": 0.79,
+   "debtToEquity": 0.2297,
+   "effectiveTaxRate": 0.1477,
+   "unleveredBeta": 0.68,
+   "cashToFirmValue": 0.0184,
+   "unleveredBetaCashCorrected": 0.69
+  },
+  {
+   "industry": "Transportation",
+   "firms": 19,
+   "beta": 0.86,
+   "debtToEquity": 0.3645,
+   "effectiveTaxRate": 0.0854,
+   "unleveredBeta": 0.68,
+   "cashToFirmValue": 0.0509,
+   "unleveredBetaCashCorrected": 0.71
+  },
+  {
+   "industry": "Transportation (Railroads)",
+   "firms": 4,
+   "beta": 0.98,
+   "debtToEquity": 0.2779,
+   "effectiveTaxRate": 0.1698,
+   "unleveredBeta": 0.81,
+   "cashToFirmValue": 0.0083,
+   "unleveredBetaCashCorrected": 0.81
+  },
+  {
+   "industry": "Trucking",
+   "firms": 26,
+   "beta": 1.01,
+   "debtToEquity": 0.2523,
+   "effectiveTaxRate": 0.126,
+   "unleveredBeta": 0.85,
+   "cashToFirmValue": 0.0212,
+   "unleveredBetaCashCorrected": 0.87
+  },
+  {
+   "industry": "Utility (General)",
+   "firms": 14,
+   "beta": 0.24,
+   "debtToEquity": 0.8148,
+   "effectiveTaxRate": 0.1277,
+   "unleveredBeta": 0.15,
+   "cashToFirmValue": 0.0033,
+   "unleveredBetaCashCorrected": 0.15
+  },
+  {
+   "industry": "Utility (Water)",
+   "firms": 14,
+   "beta": 0.41,
+   "debtToEquity": 0.6236,
+   "effectiveTaxRate": 0.1119,
+   "unleveredBeta": 0.28,
+   "cashToFirmValue": 0.0046,
+   "unleveredBetaCashCorrected": 0.28
+  },
+  {
+   "industry": "Total Market",
+   "firms": 5994,
+   "beta": 0.91,
+   "debtToEquity": 0.3517,
+   "effectiveTaxRate": 0.083,
+   "unleveredBeta": 0.72,
+   "cashToFirmValue": 0.045,
+   "unleveredBetaCashCorrected": 0.76
+  },
+  {
+   "industry": "Total Market (without financials)",
+   "firms": 4822,
+   "beta": 0.99,
+   "debtToEquity": 0.1729,
+   "effectiveTaxRate": 0.071,
+   "unleveredBeta": 0.88,
+   "cashToFirmValue": 0.026,
+   "unleveredBetaCashCorrected": 0.9
+  }
+ ]
+}

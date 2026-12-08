@@ -1,0 +1,430 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildCompanyFinancials,
+  UnsupportedCompanyError,
+  type CompanyFactsJson,
+  type RawFact,
+} from "@/data/mapping/build";
+import { toHistoricalFinancials, type CompanyIdentity, type SourcedValue } from "@/data/model";
+
+/**
+ * A made-up company with a calendar fiscal year, built fact by fact in the
+ * shape the SEC serves, so each mapping rule can be checked against numbers
+ * worked out by hand.
+ */
+
+const identity: CompanyIdentity = {
+  ticker: "TEST",
+  cik: "0000000001",
+  name: "Test Company",
+  sic: "3571",
+  sicDescription: "Electronic Computers",
+  exchange: "NYSE",
+  fiscalYearEnd: "1231",
+};
+
+type Facts = Record<string, RawFact[]>;
+
+/** Filing that reports a period: the 10-K for a full year, the 10-Q for anything shorter. */
+function filingFor(start: string | undefined, end: string): Pick<RawFact, "accn" | "form" | "filed" | "fy" | "fp"> {
+  const year = Number(end.slice(0, 4));
+  const month = end.slice(5, 7);
+  const fullYear = start !== undefined ? start.endsWith("-01-01") && month === "12" : month === "12";
+  if (fullYear) {
+    return { accn: `0000000001-${String(year + 1).slice(2)}-000001`, form: "10-K", filed: `${year + 1}-02-15`, fy: year, fp: "FY" };
+  }
+  const quarter = { "03": 1, "06": 2, "09": 3 }[month] ?? 4;
+  return {
+    accn: `0000000001-${String(year).slice(2)}-00001${quarter}`,
+    form: "10-Q",
+    filed: `${year}-${String(quarter * 3 + 2).padStart(2, "0")}-01`,
+    fy: year,
+    fp: `Q${quarter}`,
+  };
+}
+
+const period = (start: string, end: string, val: number): RawFact => ({ start, end, val, ...filingFor(start, end) });
+const at = (end: string, val: number): RawFact => ({ end, val, ...filingFor(undefined, end) });
+
+/** Full year, the three year-to-date periods and the three discrete quarters for a line. */
+function yearOf(year: number, quarters: [number, number, number, number]): RawFact[] {
+  const [q1, q2, q3, q4] = quarters;
+  return [
+    period(`${year}-01-01`, `${year}-03-31`, q1),
+    period(`${year}-04-01`, `${year}-06-30`, q2),
+    period(`${year}-01-01`, `${year}-06-30`, q1 + q2),
+    period(`${year}-07-01`, `${year}-09-30`, q3),
+    period(`${year}-01-01`, `${year}-09-30`, q1 + q2 + q3),
+    period(`${year}-01-01`, `${year}-12-31`, q1 + q2 + q3 + q4),
+  ];
+}
+
+/** The first three quarters of a year still in progress. */
+const partialYear = (year: number, quarters: [number, number, number]): RawFact[] =>
+  yearOf(year, [...quarters, 0]).slice(0, 5);
+
+/** A cash flow line: 10-Qs report it year-to-date only, never as a discrete quarter. */
+const yearToDateOnly = (rows: RawFact[]): RawFact[] =>
+  rows.filter((row) => row.start!.endsWith("-01-01"));
+
+function baseFacts(): Facts {
+  return {
+    Revenues: [...yearOf(2024, [200, 220, 240, 260]), ...yearOf(2025, [250, 270, 290, 310]), ...partialYear(2026, [300, 320, 340])],
+    CostOfRevenue: [...yearOf(2024, [120, 130, 140, 150]), ...yearOf(2025, [150, 160, 170, 180]), ...partialYear(2026, [180, 190, 200])],
+    OperatingIncomeLoss: [...yearOf(2024, [30, 34, 38, 42]), ...yearOf(2025, [40, 44, 48, 52]), ...partialYear(2026, [50, 54, 58])],
+    IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest: [
+      ...yearOf(2025, [36, 40, 44, 48]),
+    ],
+    InterestExpense: [...yearOf(2025, [4, 4, 4, 4])],
+    IncomeTaxExpenseBenefit: [...yearOf(2024, [6, 7, 8, 9]), ...yearOf(2025, [9, 10, 11, 12]), ...partialYear(2026, [11, 12, 13])],
+    NetIncomeLoss: [...yearOf(2024, [20, 23, 26, 29]), ...yearOf(2025, [27, 30, 33, 36]), ...partialYear(2026, [34, 37, 40])],
+    DepreciationDepletionAndAmortization: yearToDateOnly([
+      ...yearOf(2024, [8, 8, 8, 8]),
+      ...yearOf(2025, [10, 10, 10, 10]),
+      ...partialYear(2026, [12, 12, 12]),
+    ]),
+    NetCashProvidedByUsedInOperatingActivities: yearToDateOnly([
+      ...yearOf(2024, [25, 30, 35, 40]),
+      ...yearOf(2025, [35, 40, 45, 50]),
+      ...partialYear(2026, [45, 50, 55]),
+    ]),
+    PaymentsToAcquirePropertyPlantAndEquipment: yearToDateOnly([
+      ...yearOf(2025, [10, 12, 14, 16]),
+      ...partialYear(2026, [15, 17, 19]),
+    ]),
+    NetCashProvidedByUsedInInvestingActivities: yearToDateOnly(yearOf(2025, [-10, -12, -14, -16])),
+    NetCashProvidedByUsedInFinancingActivities: yearToDateOnly(yearOf(2025, [-20, -20, -20, -20])),
+    CashAndCashEquivalentsPeriodIncreaseDecrease: yearToDateOnly(yearOf(2025, [5, 8, 11, 14])),
+    Assets: [at("2024-12-31", 1000), at("2025-12-31", 1100), at("2026-09-30", 1180)],
+    LiabilitiesAndStockholdersEquity: [at("2024-12-31", 1000), at("2025-12-31", 1100), at("2026-09-30", 1180)],
+    AssetsCurrent: [at("2024-12-31", 400), at("2025-09-30", 440), at("2025-12-31", 450), at("2026-09-30", 500)],
+    LiabilitiesCurrent: [at("2024-12-31", 250), at("2025-09-30", 270), at("2025-12-31", 280), at("2026-09-30", 300)],
+    CashAndCashEquivalentsAtCarryingValue: [at("2024-12-31", 100), at("2025-09-30", 115), at("2025-12-31", 120), at("2026-09-30", 150)],
+    AccountsReceivableNetCurrent: [at("2025-12-31", 130)],
+    InventoryNet: [at("2025-12-31", 90)],
+    AccountsPayableCurrent: [at("2025-12-31", 110)],
+    LongTermDebtCurrent: [at("2024-12-31", 20), at("2025-09-30", 30), at("2025-12-31", 30), at("2026-09-30", 30)],
+    CommercialPaper: [at("2025-12-31", 10)],
+    LongTermDebtNoncurrent: [at("2025-12-31", 300)],
+    StockholdersEquity: [at("2025-12-31", 500)],
+    Liabilities: [at("2025-12-31", 600)],
+  };
+}
+
+function build(facts: Facts, extra: Record<string, Record<string, RawFact[]>> = {}) {
+  const gaap: CompanyFactsJson["facts"][string] = {};
+  for (const [tag, rows] of Object.entries(facts)) gaap[tag] = { units: { USD: rows } };
+  for (const [tag, units] of Object.entries(extra)) gaap[tag] = { units };
+  return buildCompanyFinancials({ identity, facts: { facts: { "us-gaap": gaap } }, retrievedAt: "2026-12-07T00:00:00.000Z" });
+}
+
+const value = (sourced: SourcedValue | null): number | null => sourced?.value ?? null;
+
+describe("fiscal calendar", () => {
+  const company = build(baseFacts());
+
+  it("finds the fiscal years, oldest first, labelled as the filing labels them", () => {
+    expect(company.annual.incomeStatements.map((s) => s.fiscalYear)).toEqual([2024, 2025]);
+    expect(company.annual.incomeStatements.map((s) => s.date)).toEqual(["2024-12-31", "2025-12-31"]);
+  });
+
+  it("lists quarters in order, including the fourth quarter and the year in progress", () => {
+    const labels = company.quarterly.incomeStatements.map((s) => `${s.period} ${s.fiscalYear}`);
+    expect(labels.slice(-7)).toEqual(["Q1 2025", "Q2 2025", "Q3 2025", "Q4 2025", "Q1 2026", "Q2 2026", "Q3 2026"]);
+  });
+
+  it("matches a period whose start is a few days off, as in a 52/53-week year", () => {
+    const facts = baseFacts();
+    facts.Revenues = facts.Revenues!.map((row) =>
+      row.start === "2025-01-01" && row.end === "2025-12-31" ? { ...row, start: "2024-12-29" } : row,
+    );
+    expect(value(build(facts).annual.incomeStatements[1]!.revenue)).toBe(1120);
+  });
+});
+
+describe("reading reported values", () => {
+  const company = build(baseFacts());
+  const fy2025 = company.annual.incomeStatements[1]!;
+
+  it("reads a full-year value and records the tag, period and filing it came from", () => {
+    expect(fy2025.revenue).toEqual({
+      value: 1120,
+      source: { kind: "reported", taxonomy: "us-gaap", tag: "Revenues", filing: expect.any(Number), start: "2025-01-01", end: "2025-12-31" },
+    });
+    const source = fy2025.revenue!.source;
+    const filing = source.kind === "reported" ? company.filings[source.filing] : undefined;
+    expect(filing).toEqual({ accession: "0000000001-26-000001", form: "10-K", filed: "2026-02-15" });
+  });
+
+  it("falls back to the next tag when the first has no value for the period", () => {
+    const facts = baseFacts();
+    facts.RevenueFromContractWithCustomerExcludingAssessedTax = facts.Revenues!.filter((row) => row.end.startsWith("2025"));
+    facts.Revenues = facts.Revenues!.filter((row) => !row.end.startsWith("2025"));
+    const rebuilt = build(facts);
+    const revenue = rebuilt.annual.incomeStatements[1]!.revenue!;
+    expect(revenue.value).toBe(1120);
+    expect(revenue.source).toMatchObject({ tag: "RevenueFromContractWithCustomerExcludingAssessedTax" });
+    expect(rebuilt.annual.incomeStatements[0]!.revenue!.source).toMatchObject({ tag: "Revenues" });
+  });
+
+  it("uses the most recently filed figure when a period was restated", () => {
+    const facts = baseFacts();
+    facts.Revenues!.push({
+      start: "2024-01-01", end: "2024-12-31", val: 925, accn: "0000000001-26-000001", form: "10-K", filed: "2026-02-15", fy: 2025, fp: "FY",
+    });
+    const restated = build(facts).annual.incomeStatements[0]!.revenue!;
+    expect(restated.value).toBe(925);
+  });
+
+  it("shows payments as negative cash flows", () => {
+    expect(value(company.annual.cashFlowStatements[1]!.capitalExpenditure)).toBe(-52);
+  });
+
+  it("takes the larger of two tags where one may hold only part of the amount", () => {
+    const facts = baseFacts();
+    facts.ResearchAndDevelopmentExpense = [period("2025-01-01", "2025-12-31", 2)];
+    facts.ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost = [period("2025-01-01", "2025-12-31", 90)];
+    expect(value(build(facts).annual.incomeStatements[1]!.researchAndDevelopmentExpenses)).toBe(90);
+  });
+
+  it("shows interest expense as a positive cost even when tagged negative", () => {
+    const facts = baseFacts();
+    facts.InterestExpense = [period("2025-01-01", "2025-12-31", -16)];
+    const interest = build(facts).annual.incomeStatements[1]!.interestExpense!;
+    expect(interest.value).toBe(16);
+    expect(interest.source).toMatchObject({ note: expect.stringContaining("negative") });
+  });
+});
+
+describe("quarters", () => {
+  const company = build(baseFacts());
+  const quarter = (label: string) => {
+    const i = company.quarterly.incomeStatements.findIndex((s) => `${s.period} ${s.fiscalYear}` === label);
+    return {
+      income: company.quarterly.incomeStatements[i]!,
+      cashFlow: company.quarterly.cashFlowStatements[i]!,
+      balance: company.quarterly.balanceSheets[i]!,
+    };
+  };
+
+  it("uses the reported quarter when there is one", () => {
+    expect(quarter("Q2 2025").income.revenue).toMatchObject({ value: 270, source: { kind: "reported", start: "2025-04-01" } });
+  });
+
+  it("derives the fourth quarter as the full year less nine months, and says so", () => {
+    const q4 = quarter("Q4 2025").income.revenue!;
+    expect(q4.value).toBe(310);
+    expect(q4.source).toEqual({
+      kind: "derived",
+      formula: "Fiscal year to 2025-12-31 less year-to-date to 2025-09-30 (Revenues)",
+    });
+  });
+
+  it("derives cash flow quarters by differencing year-to-date figures", () => {
+    expect(value(quarter("Q1 2025").cashFlow.operatingCashFlow)).toBe(35);
+    expect(value(quarter("Q2 2025").cashFlow.operatingCashFlow)).toBe(40);
+    expect(value(quarter("Q3 2025").cashFlow.operatingCashFlow)).toBe(45);
+    expect(value(quarter("Q4 2025").cashFlow.operatingCashFlow)).toBe(50);
+    expect(quarter("Q2 2025").cashFlow.operatingCashFlow!.source.kind).toBe("derived");
+  });
+
+  it("makes the four quarters add up to the year", () => {
+    const quarters = ["Q1 2025", "Q2 2025", "Q3 2025", "Q4 2025"].map((label) => quarter(label));
+    const sum = (pick: (q: ReturnType<typeof quarter>) => SourcedValue | null) =>
+      quarters.reduce((acc, q) => acc + value(pick(q))!, 0);
+    expect(sum((q) => q.income.revenue)).toBe(1120);
+    expect(sum((q) => q.income.netIncome)).toBe(126);
+    expect(sum((q) => q.cashFlow.operatingCashFlow)).toBe(170);
+    expect(sum((q) => q.cashFlow.capitalExpenditure)).toBe(-52);
+  });
+
+  it("uses the year-end balance sheet for the fourth quarter", () => {
+    expect(value(quarter("Q4 2025").balance.totalAssets)).toBe(1100);
+  });
+
+  it("leaves a quarter empty when it cannot be worked out", () => {
+    // Interest expense is reported for 2025 only, so 2024 has nothing to derive it from.
+    expect(quarter("Q4 2025").income.interestExpense!.value).toBe(4);
+    const q4of2024 = company.quarterly.incomeStatements.find((s) => s.period === "Q4" && s.fiscalYear === 2024)!;
+    expect(q4of2024.interestExpense).toBeNull();
+    // Pre-tax income is not reported for 2024 either, but it can be rebuilt from net income and tax.
+    expect(q4of2024.incomeBeforeTax).toMatchObject({ value: 38, source: { kind: "derived" } });
+  });
+});
+
+describe("last twelve months", () => {
+  const company = build(baseFacts());
+
+  it("is the last full year plus this year to date less the same months a year before", () => {
+    const ltm = company.ltm.incomeStatement!;
+    expect(ltm.period).toBe("LTM");
+    expect(ltm.date).toBe("2026-09-30");
+    // 1,120 + (300 + 320 + 340) − (250 + 270 + 290) = 1,270
+    expect(ltm.revenue!.value).toBe(1270);
+    expect(ltm.revenue!.source).toEqual({
+      kind: "derived",
+      formula: "Fiscal year to 2025-12-31 plus year-to-date to 2026-09-30 less year-to-date to 2025-09-30 (Revenues)",
+    });
+  });
+
+  it("equals the sum of the last four quarters", () => {
+    const lastFour = company.quarterly.incomeStatements.slice(-4);
+    expect(lastFour.reduce((acc, s) => acc + s.revenue!.value, 0)).toBe(1270);
+    const lastFourCash = company.quarterly.cashFlowStatements.slice(-4);
+    expect(lastFourCash.reduce((acc, s) => acc + s.operatingCashFlow!.value, 0)).toBe(
+      company.ltm.cashFlowStatement!.operatingCashFlow!.value,
+    );
+  });
+
+  it("takes the balance sheet at the latest quarter end", () => {
+    expect(company.ltm.balanceSheet!.date).toBe("2026-09-30");
+    expect(value(company.ltm.balanceSheet!.totalAssets)).toBe(1180);
+  });
+
+  it("is the fiscal year itself when no later quarter has been filed", () => {
+    const facts = baseFacts();
+    for (const tag of Object.keys(facts)) facts[tag] = facts[tag]!.filter((row) => !row.end.startsWith("2026"));
+    const company = build(facts);
+    expect(company.ltm.incomeStatement).toMatchObject({ period: "LTM", date: "2025-12-31", fiscalYear: 2025 });
+    expect(company.ltm.incomeStatement!.revenue!.value).toBe(1120);
+  });
+});
+
+describe("derived lines", () => {
+  const company = build(baseFacts());
+  const income = company.annual.incomeStatements[1]!;
+  const balance = company.annual.balanceSheets[1]!;
+  const cashFlow = company.annual.cashFlowStatements[1]!;
+
+  it("computes gross profit and EBITDA and labels them as derived", () => {
+    expect(income.grossProfit).toEqual({ value: 460, source: { kind: "derived", formula: "Revenue − cost of revenue" } });
+    expect(income.ebitda).toEqual({
+      value: 224,
+      source: { kind: "derived", formula: "Operating income + depreciation and amortization" },
+    });
+  });
+
+  it("builds debt from its parts and nets cash against it", () => {
+    expect(value(balance.shortTermDebt)).toBe(40); // 10 commercial paper + 30 current portion
+    expect(value(balance.longTermDebt)).toBe(300);
+    expect(value(balance.totalDebt)).toBe(340);
+    expect(value(balance.netDebt)).toBe(220);
+  });
+
+  it("fills the 'other' lines so the parts add up to each total", () => {
+    // 450 − 120 cash − 130 receivables − 90 inventory = 110
+    expect(value(balance.otherCurrentAssets)).toBe(110);
+    // 280 − 110 payables − 40 short-term debt = 130
+    expect(value(balance.otherCurrentLiabilities)).toBe(130);
+    expect(value(balance.totalNonCurrentAssets)).toBe(650);
+    expect(value(balance.totalNonCurrentLiabilities)).toBe(320);
+  });
+
+  it("measures the change in working capital from the balance sheets when no total is reported", () => {
+    // Operating working capital: 2024 (400 − 100) − (250 − 20) = 70; 2025 (450 − 120) − (280 − 40) = 90.
+    // It grew by 20, which used cash.
+    expect(cashFlow.changeInWorkingCapital).toMatchObject({ value: -20, source: { kind: "derived" } });
+  });
+
+  it("computes free cash flow", () => {
+    expect(value(cashFlow.freeCashFlow)).toBe(170 - 52);
+  });
+
+  it("derives total liabilities when the company does not report the line", () => {
+    const facts = baseFacts();
+    delete facts.Liabilities;
+    expect(value(build(facts).annual.balanceSheets[1]!.totalLiabilities)).toBe(600);
+  });
+});
+
+describe("operating income when the company does not report it", () => {
+  it("uses gross profit less SG&A and R&D, and warns", () => {
+    const facts = baseFacts();
+    delete facts.OperatingIncomeLoss;
+    facts.SellingGeneralAndAdministrativeExpense = [period("2025-01-01", "2025-12-31", 200)];
+    facts.ResearchAndDevelopmentExpense = [period("2025-01-01", "2025-12-31", 60)];
+    const company = build(facts);
+    expect(company.annual.incomeStatements[1]!.operatingIncome).toMatchObject({ value: 200, source: { kind: "derived" } });
+    expect(company.warnings).toContainEqual(
+      expect.objectContaining({ code: "operating-income-derived", severity: "warning", line: "operatingIncome", period: "FY2025" }),
+    );
+  });
+
+  it("falls back to pre-tax income plus interest, and says what that includes", () => {
+    const facts = baseFacts();
+    delete facts.OperatingIncomeLoss;
+    const company = build(facts);
+    // 168 pre-tax + 16 interest
+    expect(value(company.annual.incomeStatements[1]!.operatingIncome)).toBe(184);
+    expect(company.warnings.find((w) => w.code === "operating-income-derived")!.message).toContain("non-operating items");
+  });
+});
+
+describe("warnings", () => {
+  it("names every required line that is missing from the latest year", () => {
+    const facts = baseFacts();
+    delete facts.CostOfRevenue;
+    const missing = build(facts)
+      .warnings.filter((w) => w.code === "line-missing")
+      .map((w) => w.line);
+    expect(missing).toContain("costOfRevenue");
+    expect(missing).toContain("stockBasedCompensation");
+    expect(missing).toContain("weightedAverageSharesOutDiluted");
+    expect(missing).not.toContain("revenue");
+  });
+
+  it("flags a balance sheet that does not balance", () => {
+    const facts = baseFacts();
+    facts.LiabilitiesAndStockholdersEquity = [at("2024-12-31", 1000), at("2025-12-31", 1150)];
+    expect(build(facts).warnings).toContainEqual(
+      expect.objectContaining({ code: "balance-sheet-does-not-balance", period: "FY2025" }),
+    );
+  });
+
+  it("flags a cash flow statement whose sections do not sum to the change in cash", () => {
+    const facts = baseFacts();
+    facts.CashAndCashEquivalentsPeriodIncreaseDecrease = [period("2025-01-01", "2025-12-31", 60)];
+    expect(build(facts).warnings).toContainEqual(
+      expect.objectContaining({ code: "cash-flow-does-not-sum", period: "FY2025" }),
+    );
+  });
+
+  it("raises neither check when the statements tie", () => {
+    const codes = build(baseFacts()).warnings.map((w) => w.code);
+    expect(codes).not.toContain("balance-sheet-does-not-balance");
+    // 170 operating − 52 investing − 80 financing = 38, the reported change in cash.
+    expect(codes).not.toContain("cash-flow-does-not-sum");
+  });
+
+  it("warns when total debt rests on short-term debt alone", () => {
+    const facts = baseFacts();
+    delete facts.LongTermDebtNoncurrent;
+    expect(build(facts).warnings).toContainEqual(expect.objectContaining({ code: "long-term-debt-missing" }));
+  });
+});
+
+describe("companies that cannot be loaded", () => {
+  it("rejects a company with no US GAAP data", () => {
+    expect(() =>
+      buildCompanyFinancials({ identity, facts: { facts: { "ifrs-full": {} } }, retrievedAt: "2026-12-07T00:00:00.000Z" }),
+    ).toThrow(UnsupportedCompanyError);
+  });
+
+  it("rejects a company with no annual reports", () => {
+    const facts = baseFacts();
+    for (const tag of Object.keys(facts)) facts[tag] = facts[tag]!.filter((row) => row.form !== "10-K");
+    expect(() => build(facts)).toThrow(/No annual reports/);
+  });
+});
+
+describe("the engine-facing view", () => {
+  it("carries the same numbers without their sources", () => {
+    const company = build(baseFacts());
+    const plain = toHistoricalFinancials(company);
+    expect(plain.symbol).toBe("TEST");
+    expect(plain.annual.incomeStatements[1]).toMatchObject({ date: "2025-12-31", period: "FY", fiscalYear: 2025, revenue: 1120, grossProfit: 460, costOfRevenue: 660 });
+    expect(plain.annual.incomeStatements[1]!.researchAndDevelopmentExpenses).toBeNull();
+    expect(plain.ltm.incomeStatement!.revenue).toBe(1270);
+    expect(plain.quarterly.balanceSheets.at(-1)!.totalAssets).toBe(1180);
+  });
+});

@@ -10,7 +10,10 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "goldens:capture": "UPDATE_GOLDENS=1 vitest run tests/engines"
+    "goldens:capture": "UPDATE_GOLDENS=1 vitest run tests/engines",
+    "demo:capture": "tsx --env-file=.env.local scripts/capture-demo.ts",
+    "data:reconcile": "tsx --env-file=.env.local scripts/reconcile-fmp.ts",
+    "demo:quotes": "tsx --env-file=.env.local scripts/capture-quotes.ts"
   },
   "dependencies": {
     "next": "16.5.1",
@@ -25,6 +28,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.5.1",
     "tailwindcss": "^4",
+    "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^5.1.2"
   }
