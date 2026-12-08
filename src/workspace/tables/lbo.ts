@@ -161,7 +161,10 @@ export function dealRows(
     rows: [
       { key: "section-entry", label: "Entry" },
       ...pricing,
-      { key: "enterpriseValue", label: "Enterprise value at entry", style: "total", cells: [dollars(enterpriseValue, byPremium ? "Offer price × diluted shares + net debt." : "Entry multiple × last-twelve-months EBITDA.")] },
+      { key: "enterpriseValue", label: "Enterprise value at entry", style: "total", cells: [dollars(enterpriseValue, byPremium ? "Offer price × diluted shares + net debt + noncontrolling interests, preferred stock and pension deficit, less equity-method stakes, as in the DCF's equity bridge." : "Entry multiple × last-twelve-months EBITDA.")] },
+      ...(Math.abs(entry.otherClaims) > 0.5e6
+        ? [{ key: "otherClaims", label: "Claims that stay in place", cells: [dollars(entry.otherClaims, `Noncontrolling interests, preferred stock and the pension deficit, less equity-method stakes, from the DCF's equity bridge. The buyer does not pay them off: they are taken off the equity price at entry and off the sale proceeds at exit.${(inputs.dcf.minorityProfit ?? 0) > 0 ? ` Each year the noncontrolling interests are paid their share of profit, ${(inputs.dcf.minorityProfit ?? 0).toLocaleString("en-US", { maximumFractionDigits: 0 })} million, out of the buyout's cash flow.` : ""}`)] }]
+        : []),
       { key: "ltmEbitda", label: "Last-twelve-months EBITDA", cells: [dollars(entry.ltmEbitda, "From the company's filings; see the Financials tab.")] },
       row({ field: "feesPct", label: "Transaction fees, % of enterprise value", kind: "percent", min: 0, max: 0.2, basis: "Starting value: 2%, for advisers, lawyers and accountants." }),
       row({ field: "financingFeesPct", label: "Financing fees, % of debt raised", kind: "percent", decimals: 2, min: 0, max: 0.1, basis: "Starting value: 2.5%, a typical arrangement fee and original issue discount on buyout debt." }),
@@ -169,9 +172,11 @@ export function dealRows(
       row({ field: "minimumCash", label: "Minimum cash kept", kind: "millions", inDollars: true, min: 0, max: 1e6, basis: "Starting value: 2% of last-twelve-months revenue, about what a business needs to run. Cash below this is not used to repay debt early." }),
       { key: "section-exit", label: "Exit" },
       row({ field: "exitYear", label: "Exit year", kind: "number", min: 1, max: inputs.shared.projectionYears, basis: "Starting value: year 5." }),
-      row({ field: "exitMultiple", label: "Exit EV / EBITDA", kind: "multiple", min: 1, max: 60, basis: "Starting value: the same multiple as at entry, so returns do not depend on a re-rating." }),
+      row({ field: "exitMultiple", label: "Exit EV / EBITDA", kind: "multiple", min: 1, max: 60, basis: defaults.deal.exitNote ?? "Starting value: the same multiple as at entry, so returns do not depend on a re-rating." }),
       row({ field: "exitCostsPct", label: "Costs of sale, % of enterprise value", kind: "percent", min: 0, max: 0.2, basis: "Starting value: 2%." }),
       row({ field: "managementDilutionPct", label: "Management incentive pool, % of equity", kind: "percent", min: 0, max: 0.5, basis: "Starting value: none." }),
+      { key: "section-tax", label: "Tax" },
+      row({ field: "interestDeductionCap", label: "Interest deductible, most as % of EBITDA", kind: "percent", min: 0, max: 1, basis: "Starting value: 30%, the limit under the US rule (section 163(j)) and the UK and EU interest limits. Interest above it is paid but earns no tax relief, and is not carried forward here." }),
     ],
   };
 }
@@ -225,8 +230,8 @@ interface TrancheSpec {
 const TRANCHE_ROWS: TrancheSpec[] = [
   { field: "multipleOfEbitda", label: "Amount, x EBITDA", kind: "multiple", min: 0, max: 15, basis: "Starting value: the debt the company can carry, two thirds term loan and one third notes." },
   { field: "commitmentMultiple", label: "Facility size, x EBITDA", kind: "multiple", min: 0, max: 5, basis: "Starting value: half a turn of EBITDA, undrawn at close.", when: (t) => t.type === "revolver" },
-  { field: "spread", label: "Margin over base rate", kind: "percent", decimals: 2, min: 0, max: 0.2, basis: "Starting value: a typical margin for this kind of debt.", when: (t) => t.rateType === "floating" },
-  { field: "fixedRate", label: "Fixed coupon", kind: "percent", decimals: 2, min: 0, max: 0.3, basis: "Starting value: 8%.", when: (t) => t.rateType === "fixed" },
+  { field: "spread", label: "Margin over base rate", kind: "percent", decimals: 2, min: 0, max: 0.2, basis: "Starting value: a margin that widens with the deal's total leverage: 2.5% up to 4x EBITDA, 3% to 5x, 3.5% to 6x, 4.5% beyond.", when: (t) => t.rateType === "floating" },
+  { field: "fixedRate", label: "Fixed coupon", kind: "percent", decimals: 2, min: 0, max: 0.3, basis: "Starting value: the base rate plus a high-yield spread that widens with total leverage: 2.5% up to 4x EBITDA, 3.5% to 5x, 4.5% to 6x, 6% beyond.", when: (t) => t.rateType === "fixed" },
   { field: "amortizationPct", label: "Required repayment a year", kind: "percent", min: 0, max: 1, basis: "Starting value: 1% a year for a term loan B, none for notes." },
   { field: "cashSweepPct", label: "Share of excess cash swept", kind: "percent", min: 0, max: 1, basis: "Starting value: the term loan takes all excess cash; the notes cannot be repaid early." },
   { field: "maturityYears", label: "Maturity (years)", kind: "number", min: 1, max: 15, basis: "Starting value: five years for the revolver, seven for the term loan, eight for the notes." },

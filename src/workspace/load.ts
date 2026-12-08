@@ -22,6 +22,7 @@ import {
   industryEvToEbitda,
   riskFreeRate,
   localRiskFree,
+  risklessLocalRate,
 } from "@/data/reference";
 import { resolveDataSources } from "@/data/sources";
 import { defaultInputs } from "./model";
@@ -88,7 +89,8 @@ export async function loadWorkspace(rawTicker: string): Promise<LoadResult> {
 export async function assembleWorkspace(company: CompanyFinancials, quote: MarketQuote | null, sources: DataSourceInfo): Promise<WorkspaceData> {
   // On saved data nothing is fetched, the risk-free rate included.
   // A company reporting in another currency starts from its own government's ten-year yield, where there is one.
-  const local = localRiskFree(company.currency);
+  const localYield = localRiskFree(company.currency);
+  const local = localYield ? risklessLocalRate(company.currency, localYield) : null;
   const riskFree = local ?? (sources.demoFinancials ? { ...RISK_FREE_RATE_SNAPSHOT, live: false } : await riskFreeRate());
   // Industry betas and multiples come from the region the reporting currency points to, and a
   // company outside the US carries its country's risk premium on top of the mature-market premium.

@@ -27,6 +27,54 @@ export interface ShareCount {
   basis: string;
 }
 
+export interface MinorityClaim {
+  /** What the noncontrolling interests are taken off at, in the statements' unit. */
+  value: number;
+  /** Their book value from the balance sheet. */
+  book: number;
+  /** The P/E their share of profit was capitalised at, or null when book value was used. */
+  priceEarnings: number | null;
+  /** Their share of the last twelve months' profit, when positive: what they take out of the business each year. */
+  shareOfProfit: number;
+  basis: string;
+}
+
+/**
+ * Noncontrolling interests at what they earn, not what they were booked at:
+ * their share of profit capitalised at the company's own P/E, the way the market
+ * prices the parent's share of the same profit. Book value when there is no
+ * price, no profit to capitalise, or nothing booked.
+ */
+export function minorityClaim(financials: HistoricalFinancials, marketCap: number | null): MinorityClaim {
+  const income = financials.ltm.incomeStatement ?? latest(financials.annual.incomeStatements);
+  const annual = latest(financials.annual.incomeStatements);
+  const sheet = financials.ltm.balanceSheet ?? latest(financials.annual.balanceSheets);
+  const book = Math.max(finite(sheet?.minorityInterest) ?? 0, 0);
+  const share = finite(income?.minorityShareOfProfit) ?? finite(annual?.minorityShareOfProfit);
+  const netIncome = finite(income?.netIncome) ?? finite(annual?.netIncome);
+  const bookOnly = (why: string): MinorityClaim => ({
+    value: book,
+    book,
+    priceEarnings: null,
+    shareOfProfit: share !== null && share > 0 ? share : 0,
+    basis: `At book value from the latest balance sheet${why}.`,
+  });
+  if (!(book > 0) && !(share !== null && share > 0)) return bookOnly("");
+  if (marketCap === null || !(marketCap > 0)) return bookOnly(", as there is no share price to capitalise their profit at");
+  if (share === null || !(share > 0)) return bookOnly(", as the filings give no positive share of profit for them");
+  if (netIncome === null || !(netIncome > 0)) return bookOnly(", as the company has no profit to read a P/E from");
+  const priceEarnings = marketCap / netIncome;
+  const value = share * priceEarnings;
+  const m = (x: number): string => (x / 1e6).toLocaleString("en-US", { maximumFractionDigits: 0 });
+  return {
+    value,
+    book,
+    priceEarnings,
+    shareOfProfit: share,
+    basis: `Their ${m(share)} million share of the last twelve months' profit at the company's own P/E of ${priceEarnings.toFixed(1)}x, as the market values the parent's share of the same profit. Book value is ${m(book)} million.`,
+  };
+}
+
 const finite = (value: number | null | undefined): number | null =>
   typeof value === "number" && Number.isFinite(value) ? value : null;
 

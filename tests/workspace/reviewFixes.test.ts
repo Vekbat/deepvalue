@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { balanceSheet, cashFlowStatement, incomeStatement, type HistoricalFinancials } from "@/engines/shared/financials";
 import { libraryDealsFor, libraryDealsIn, PRECEDENT_LIBRARY } from "@/data/precedents/library";
-import { industryGroupForSic, sectorForSic } from "@/data/precedents/sectors";
+import { industryFamilyForSic, industryGroupForSic, sectorForSic } from "@/data/precedents/sectors";
 import {
   EQUITY_RISK_PREMIUM,
   equityRiskPremiumFor,
@@ -168,13 +168,14 @@ describe("precedents library", () => {
 
   it("offers a hospital operator healthcare services deals, not device makers or drug companies", () => {
     const hospitals = libraryDealsFor("8062");
-    expect(hospitals.group).toBe("Healthcare services");
+    // Hospital deals when there are enough of them, else healthcare services more widely.
+    expect(["Hospitals", "Healthcare services"]).toContain(hospitals.group);
     expect(hospitals.narrowed).toBe(true);
     const byId = new Map(PRECEDENT_LIBRARY.deals.map((deal) => [deal.id, deal]));
-    expect(hospitals.deals.every((deal) => industryGroupForSic(byId.get(deal.id)!.sic) === "Healthcare services")).toBe(true);
+    expect(hospitals.deals.every((deal) => industryFamilyForSic(byId.get(deal.id)!.sic) === "Healthcare services")).toBe(true);
     expect(industryGroupForSic("3841")).toBe("Medical devices");
     expect(industryGroupForSic("2834")).toBe("Pharmaceuticals and biotech");
-    expect(industryGroupForSic("2080")).toBe("Consumer");
+    expect(industryGroupForSic("2080")).toBe("Food and beverage");
   });
 
   it("sorts industry codes into broad sectors", () => {

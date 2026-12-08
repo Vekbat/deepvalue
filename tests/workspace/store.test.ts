@@ -35,7 +35,7 @@ const inputs = (): WorkspaceInputs => ({
     exitMultiple: 9, terminalValueMethod: "blended", blendWeight: 0.5, useMidYearConvention: true, addBackSBC: false,
     netDebt: 140, minorityInterest: 5, preferredEquity: 0, otherAdjustments: 0, dilutedShares: 50,
     equityInvestments: 0, pensionDeficit: 0, leaseLiabilities: 0, includeLeases: false, shareBasis: "",
-    normaliseTerminalYear: true, stubFraction: 0, valuationDate: null, periodEnd: null, creditRating: null,
+    normaliseTerminalYear: true, terminalFixedAssetPercent: 0, stubFraction: 0, valuationDate: null, periodEnd: null, creditRating: null,
   },
   deal: {
     entryMode: "premium", sharePrice: 40, premiumPct: 0.3, entryMultiple: 11, feesPct: 0.02, financingFeesPct: 0, sizingNote: null, minimumCash: 0,

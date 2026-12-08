@@ -10,7 +10,7 @@ import { useWorkspace, useWorkspaceState } from "@/components/workspace/Workspac
 import { annotate, caveatsFor } from "@/workspace/caveats";
 import { longDate, millions, percent, perShare, priceAttribution, priceName, projectionStart, signedPercent, money, moneyMillions, moneyUnit } from "@/workspace/format";
 import type { DcfSettings, WorkspaceResults } from "@/workspace/model";
-import { setDcfSetting, setInvestmentsAsCash } from "@/workspace/store";
+import { setDcfSetting, setInvestmentsAsCash, setValuationDate } from "@/workspace/store";
 import {
   CASE_LABEL,
   dcfProjectionRows,
@@ -22,6 +22,20 @@ import {
 } from "@/workspace/tables/dcf";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { AssumptionsExhibit } from "./AssumptionsExhibit";
+
+/** What the valuation date means against the accounts and the rates, in a line. */
+function staleValuation(periodEnd: string, valuationDate: string | null, ratesAsOf: string | null): string {
+  const at = valuationDate ?? periodEnd;
+  const years = (Date.parse(at) - Date.parse(periodEnd)) / (365 * 86_400_000);
+  const rates = ratesAsOf ? ` The rates are those of ${longDate(ratesAsOf)}.` : "";
+  if (years > 1) {
+    return `More than a year after the accounts' period end (${longDate(periodEnd)}): the first projected year has passed, so newer accounts would value it better.${rates}`;
+  }
+  if (ratesAsOf && Math.abs(Date.parse(ratesAsOf) - Date.parse(at)) > 180 * 86_400_000) {
+    return `Valued at ${longDate(at)}, the accounts' period end. The rates are those of ${longDate(ratesAsOf)}: set the date nearer to them, or the rates to that date.`;
+  }
+  return `The part of year one already passed follows from this date.${rates}`;
+}
 
 export function DcfTab() {
   const { store, results, previousResults, defaults, quote, company, industry, referenceNotes, fieldNotes } = useWorkspace();
@@ -224,7 +238,7 @@ export function DcfTab() {
               Add back stock-based compensation
             </Checkbox>
             <Checkbox checked={inputs.dcf.normaliseTerminalYear} onChange={(checked) => set("normaliseTerminalYear", checked)}>
-              Normalise the final year (capex equal to D&amp;A)
+              Normalise the final year (reinvest for growth)
             </Checkbox>
             <Checkbox checked={inputs.investmentsAsCash} onChange={(checked) => edit((current) => setInvestmentsAsCash(current, checked))}>
               Count long-term investments as cash
@@ -233,6 +247,26 @@ export function DcfTab() {
               Take lease liabilities off equity value
             </Checkbox>
           </div>
+          {inputs.dcf.periodEnd && (
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <label className="flex items-center gap-2">
+                <span>Valuation date</span>
+                <input
+                  type="date"
+                  className="h-8 rounded-control border border-rule-strong bg-paper px-2 tabular-nums"
+                  value={(inputs.dcf.valuationDate ?? inputs.dcf.periodEnd).slice(0, 10)}
+                  min={inputs.dcf.periodEnd.slice(0, 10)}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    if (value) edit((current) => setValuationDate(current, value));
+                  }}
+                />
+              </label>
+              <span className="text-note text-ink-2">
+                {staleValuation(inputs.dcf.periodEnd, inputs.dcf.valuationDate, riskFree?.asOf ?? null)}
+              </span>
+            </div>
+          )}
         </Exhibit>
       </div>
 

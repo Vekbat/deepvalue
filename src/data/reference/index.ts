@@ -172,6 +172,26 @@ export const COUNTRY_RISK = {
  * US premium (Damodaran's mature-market premium) plus the country risk premium
  * for the currency's country. US dollars and unknown currencies take the US premium.
  */
+/**
+ * A local government's ten-year yield with the sovereign's own default spread taken off: what is
+ * left is the riskless rate in that currency. The default risk is then counted once, in the
+ * country risk premium, not in both. The US Treasury yield is used as it is, as Damodaran does.
+ */
+export function risklessLocalRate<T extends ReferenceValue>(currency: string | null | undefined, local: T): T & { defaultSpread: number; country: string | null } {
+  const code = (currency ?? "").trim().toUpperCase();
+  const name = code === "USD" ? undefined : COUNTRY_BY_CURRENCY[code];
+  const country = name ? COUNTRY_RISK.countries.find((entry) => entry.country === name) : undefined;
+  if (!country || !(country.defaultSpread > 0)) return { ...local, defaultSpread: 0, country: country?.country ?? null };
+  const value = Math.round((local.value - country.defaultSpread) * 10000) / 10000;
+  return {
+    ...local,
+    value,
+    source: `${local.source}, less the default spread for ${country.country}'s ${country.rating} rating (${(country.defaultSpread * 100).toFixed(2)}%, Damodaran)`,
+    defaultSpread: country.defaultSpread,
+    country: country.country,
+  };
+}
+
 export function equityRiskPremiumFor(currency: string | null | undefined): ReferenceValue & { country: CountryRisk | null } {
   const code = (currency ?? "").trim().toUpperCase();
   const name = COUNTRY_BY_CURRENCY[code];

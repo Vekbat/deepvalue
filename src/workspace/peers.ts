@@ -7,7 +7,7 @@
 import type { Peer, Subject, TradingMetrics } from "@/engines/comps/engine";
 import { latest, type HistoricalFinancials } from "@/engines/shared/financials";
 import { adjustedFinancials, defaultEbitdaAdjustments } from "./adjustments";
-import { shareCount } from "./capital";
+import { minorityClaim, shareCount } from "./capital";
 import type { PeerSources } from "./peerSources";
 
 const finite = (value: number | null | undefined): number | null =>
@@ -23,6 +23,8 @@ export interface PeerFigures {
   ebitda: number | null;
   ebit: number | null;
   netIncome: number | null;
+  /** Stock-based compensation over the same period, positive: added back when multiples are read before it. */
+  stockCompensation?: number | null;
   /**
    * What ranks ahead of the common equity: net debt (long-term investments counted as cash),
    * noncontrolling interests, preferred stock and any pension deficit, less equity-method stakes.
@@ -42,6 +44,8 @@ export interface PeerFigures {
 export function peerFigures(financials: HistoricalFinancials, name: string, period: string, price: number | null = null): PeerFigures {
   const income = financials.ltm.incomeStatement ?? latest(financials.annual.incomeStatements);
   const sheet = financials.ltm.balanceSheet ?? latest(financials.annual.balanceSheets);
+  const cashFlow = financials.ltm.cashFlowStatement ?? latest(financials.annual.cashFlowStatements);
+  const stockCompensation = finite(cashFlow?.stockBasedCompensation);
 
   // Cash and short- and long-term investments are netted against debt, as for the company being valued.
   const debt = finite(sheet?.totalDebt);
@@ -50,12 +54,13 @@ export function peerFigures(financials: HistoricalFinancials, name: string, peri
     debt !== null
       ? debt - (finite(sheet?.cashAndCashEquivalents) ?? 0) - (finite(sheet?.shortTermInvestments) ?? 0) - longTermInvestments
       : finite(sheet?.netDebt);
+  const shares = shareCount(financials, price).shares;
+  const minorities = minorityClaim(financials, price !== null && shares > 0 ? price * shares : null);
   const otherClaims =
-    (finite(sheet?.minorityInterest) ?? 0) +
+    minorities.value +
     (finite(sheet?.preferredStock) ?? 0) +
     (finite(sheet?.pensionDeficit) ?? 0) -
     Math.max(finite(sheet?.equityMethodInvestments) ?? 0, 0);
-  const shares = shareCount(financials, price).shares;
 
   return {
     ticker: financials.symbol,
@@ -65,6 +70,7 @@ export function peerFigures(financials: HistoricalFinancials, name: string, peri
     ebitda: finite(income?.ebitda),
     ebit: finite(income?.operatingIncome),
     netIncome: finite(income?.netIncome),
+    stockCompensation: stockCompensation === null ? null : Math.abs(stockCompensation),
     netDebtAndOtherClaims: netDebt === null ? null : netDebt + otherClaims,
     longTermInvestments: debt !== null ? longTermInvestments : 0,
     dilutedShares: shares > 0 ? shares : null,

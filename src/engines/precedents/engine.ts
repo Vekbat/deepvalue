@@ -44,10 +44,24 @@ const finite = (value: number | null | undefined): value is number =>
 const ratio = (numerator: number | null, denominator: number | null): number | null =>
   finite(numerator) && finite(denominator) && denominator > 0 && numerator > 0 ? numerator / denominator : null;
 
+/**
+ * Above this, an EBITDA multiple says the target's EBITDA was thin (a business
+ * investing for growth, or one in a bad year), not what the buyer paid for its
+ * earnings. Bankers mark it NM, not meaningful, and leave it out of the range.
+ */
+export const NM_EBITDA_MULTIPLE = 35;
+
+/** True when a deal's EV / EBITDA is above the not-meaningful line. */
+export function ebitdaNotMeaningful(deal: Pick<Deal, "enterpriseValue" | "ebitda">): boolean {
+  const multiple = ratio(deal.enterpriseValue, deal.ebitda);
+  return multiple !== null && multiple > NM_EBITDA_MULTIPLE;
+}
+
 export function dealMultiples(deal: Deal): Record<DealMultipleKind, number | null> {
+  const evEbitda = ratio(deal.enterpriseValue, deal.ebitda);
   return {
     evRevenue: ratio(deal.enterpriseValue, deal.revenue),
-    evEbitda: ratio(deal.enterpriseValue, deal.ebitda),
+    evEbitda: evEbitda !== null && evEbitda > NM_EBITDA_MULTIPLE ? null : evEbitda,
   };
 }
 
@@ -72,7 +86,7 @@ export interface PrecedentRange {
 }
 
 export interface PrecedentsResult {
-  deals: (Deal & { multiples: Record<DealMultipleKind, number | null> })[];
+  deals: (Deal & { multiples: Record<DealMultipleKind, number | null>; ebitdaNotMeaningful: boolean })[];
   statistics: Record<DealMultipleKind | "premium", Statistics | null>;
   implied: PrecedentRange[];
   notes: string[];
@@ -82,7 +96,7 @@ export interface PrecedentsResult {
 export const MINIMUM_DEALS = 3;
 
 export function calculatePrecedents(subject: PrecedentSubject, deals: Deal[]): PrecedentsResult {
-  const withMultiples = deals.map((deal) => ({ ...deal, multiples: dealMultiples(deal) }));
+  const withMultiples = deals.map((deal) => ({ ...deal, multiples: dealMultiples(deal), ebitdaNotMeaningful: ebitdaNotMeaningful(deal) }));
   const stats = {
     evRevenue: statistics(withMultiples.map((deal) => deal.multiples.evRevenue)),
     evEbitda: statistics(withMultiples.map((deal) => deal.multiples.evEbitda)),
@@ -91,6 +105,10 @@ export function calculatePrecedents(subject: PrecedentSubject, deals: Deal[]): P
 
   const implied: PrecedentRange[] = [];
   const notes: string[] = [];
+  const notMeaningful = withMultiples.filter((deal) => deal.ebitdaNotMeaningful).length;
+  if (notMeaningful > 0) {
+    notes.push(`EV / EBITDA: ${notMeaningful} of ${deals.length} deals are above ${NM_EBITDA_MULTIPLE}x and are left out as not meaningful.`);
+  }
   const shares = finite(subject.dilutedShares) && subject.dilutedShares > 0 ? subject.dilutedShares : null;
   const otherClaims = finite(subject.netDebtAndOtherClaims) ? subject.netDebtAndOtherClaims : 0;
 
@@ -141,4 +159,17 @@ export function calculatePrecedents(subject: PrecedentSubject, deals: Deal[]): P
   }
 
   return { deals: withMultiples, statistics: stats, implied, notes };
+}
+
+/**
+ * The deal ranges for the football field. EV / Revenue joins EV / EBITDA when
+ * EBITDA multiples are thin: fewer than half the deals that state a revenue
+ * multiple state a meaningful EBITDA one, or there is no EBITDA range at all.
+ */
+export function chartedPrecedentRanges(result: PrecedentsResult): PrecedentRange[] {
+  const ebitdaCount = result.statistics.evEbitda?.count ?? 0;
+  const revenueCount = result.statistics.evRevenue?.count ?? 0;
+  const hasEbitda = result.implied.some((range) => range.method === "evEbitda");
+  const revenueToo = !hasEbitda || ebitdaCount < revenueCount / 2;
+  return result.implied.filter((range) => range.method !== "evRevenue" || revenueToo);
 }

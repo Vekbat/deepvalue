@@ -333,7 +333,10 @@ describe("LBO tables", () => {
     const table = trancheRows(inputs, inputs, results.transaction, noEdit);
     expect(table.columns.map((c) => c.label)).toEqual(["Revolver", "Term loan B", "Senior notes"]);
     const coupon = table.rows.find((row) => row.key === "fixedRate")!.cells!;
-    expect(coupon.map((entry) => entry?.value ?? null)).toEqual([null, null, 0.08]);
+    // The notes' coupon is the base rate plus a spread for the deal's leverage.
+    const notes = inputs.deal.tranches[2]!;
+    expect(coupon.map((entry) => entry?.value ?? null)).toEqual([null, null, notes.fixedRate]);
+    expect(notes.fixedRate).toBeGreaterThan(inputs.deal.baseRateForecast[0]!);
     const facility = table.rows.find((row) => row.key === "commitmentMultiple")!.cells!;
     expect(facility.map((entry) => entry?.value ?? null)).toEqual([0.5, null, null]);
   });

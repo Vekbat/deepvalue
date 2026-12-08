@@ -40,7 +40,7 @@ export function peerSources(company: CompanyFinancials, adjusted?: HistoricalFin
   const netDebt = sheet?.netDebt ?? null;
   const carried = estimateNote(caveats, "netDebt", netDebt, income);
   const claimsFormula =
-    "Total debt − cash and short- and long-term investments + noncontrolling interests + preferred stock + pension deficit − equity-method stakes, from the latest balance sheet.";
+    "Total debt − cash and short- and long-term investments + noncontrolling interests (their share of profit at the company's own P/E, else book value) + preferred stock + pension deficit − equity-method stakes, from the latest balance sheet.";
   const claims: FigureSource = !netDebt
     ? { kind: "missing", reason: `Net debt is not available from ${name}'s latest balance sheet.` }
     : carried

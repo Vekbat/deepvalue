@@ -2,6 +2,7 @@
 
 import { X } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
+import { Checkbox } from "@/components/ui/Checkbox";
 import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice, TextButton } from "@/components/ui/Notice";
 import { Sheet, type SheetRow } from "@/components/ui/Sheet";
@@ -195,6 +196,17 @@ export function CompsTab() {
           </div>
         )}
         <Sheet startAtEnd id="comps-peers" caption="Peers, their value and their multiples" unit={peerUnit} columns={tables.peers.columns} rows={peerRows} previousRows={before?.peers.rows} />
+        <div className="mt-3">
+          <Checkbox
+            checked={inputs.ebitdaBeforeStockComp ?? false}
+            onChange={(checked) => edit((current) => ({ ...current, ebitdaBeforeStockComp: checked }))}
+          >
+            EBITDA before stock-based compensation, for {name} and every peer
+          </Checkbox>
+          <p className="mt-1 max-w-[72ch] text-note text-ink-2">
+            The basis software and other companies that pay heavily in shares are quoted on. Off, EBITDA is after it for all of them, which treats share awards as the cost they are. The DCF and the buyout are unaffected; precedent deals stay on their filed basis.
+          </p>
+        </div>
       </Exhibit>
 
       {comps.peers.length > 0 && (

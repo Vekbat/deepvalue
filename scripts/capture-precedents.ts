@@ -2,18 +2,26 @@
  * Builds the precedent transactions library in src/data/precedents/library.json
  * from SEC filings alone.
  *
- * For each candidate deal below (target, buyer, announcement date, cash price
- * per share), the script:
+ * For each candidate deal below (target, buyer, announcement date, price per
+ * share: the cash price, or for a stock or mixed deal the value per share the
+ * announcement states), the script:
  *   1. finds the announcement press release with EDGAR full-text search, by the
  *      exact price ("$95.00 per share") filed within days of the date, and
  *      keeps the deal only if a filing by the target itself carries that price;
- *   2. reads the premium the release states, where it states one;
- *   3. rebuilds the target's statements from its XBRL facts as they stood on
+ *   2. finds the merger proxy (or, for a tender offer, the target's response to
+ *      it) and reads the deal's last-twelve-months EBITDA multiple as the
+ *      target's financial adviser states it, keeping the words it is stated in;
+ *   3. reads the premium over the one-day unaffected share price from the
+ *      release or the proxy; a premium over an average or a 52-week high is
+ *      not used;
+ *   4. rebuilds the target's statements from its XBRL facts as they stood on
  *      the announcement date (nothing filed later is used), with the app's own
  *      mapping, and takes the last twelve months' revenue and EBITDA (adjusted
  *      for the one-off items the target filed) and its net debt;
- *   4. prices the equity at the offer, with options and share awards counted by
- *      the treasury method at the offer price.
+ *   5. prices the equity at the offer, with options and share awards counted by
+ *      the treasury method at the offer price. Where the proxy states no EBITDA
+ *      multiple, EBITDA is the filed figure plus stock-based compensation, the
+ *      adjusted basis proxies use.
  *
  *   npm run precedents:capture
  *
@@ -24,7 +32,7 @@ import { fileURLToPath } from "node:url";
 import { buildCompanyFinancials, type CompanyFactsJson } from "../src/data/mapping/build";
 import { toHistoricalFinancials } from "../src/data/model";
 import { EdgarClient } from "../src/data/providers/edgar/client";
-import { sectorForSic } from "../src/data/precedents/sectors";
+import { industryGroupForSic, sectorForSic } from "../src/data/precedents/sectors";
 import type { LibraryDeal, PrecedentLibrary } from "../src/data/precedents/types";
 import { filedPeerFigures } from "../src/workspace/peers";
 import { periodLabel } from "../src/workspace/tables/statements";
@@ -37,9 +45,11 @@ interface Candidate {
   acquirer: string;
   announced: string;
   price: number;
+  /** Cash unless set. */
+  consideration?: "stock" | "mixed";
 }
 
-// Cash offers for US-listed companies that file US GAAP statements, 2019 to 2025.
+// Offers for US-listed companies that file US GAAP statements, 2015 to 2025: cash unless marked.
 // Every one is checked against the SEC before it is kept; one that fails is dropped and reported.
 // Twitter (2022) is left out: its notes are tagged in a way the mapping does not read, so its debt would be missed.
 const CANDIDATES: Candidate[] = [
@@ -121,7 +131,262 @@ const CANDIDATES: Candidate[] = [
   { target: "Maxar", acquirer: "Advent International", announced: "2022-12-16", price: 53 },
   { target: "Heritage-Crystal Clean", acquirer: "J.F. Lehman", announced: "2023-07-19", price: 45.5 },
   { target: "Kaman", acquirer: "Arcline", announced: "2024-01-19", price: 46 },
-  { target: "Triumph Group", acquirer: "Warburg Pincus and Berkshire Partners", announced: "2025-02-03", price: 26 },
+  { target: "Triumph Group", acquirer: "Warburg Pincus and Berkshire Partners", announced: "2025-02-03", price: 26 },  // Software and technology, 2015 to 2025
+  { target: "Red Hat", acquirer: "IBM", announced: "2018-10-28", price: 190 },
+  { target: "LinkedIn", acquirer: "Microsoft", announced: "2016-06-13", price: 196 },
+  { target: "Ellie Mae", acquirer: "Thoma Bravo", announced: "2019-02-12", price: 99 },
+  { target: "Ultimate Software", acquirer: "Hellman & Friedman", announced: "2019-02-04", price: 331.5 },
+  { target: "Cypress Semiconductor", acquirer: "Infineon", announced: "2019-06-03", price: 23.85 },
+  { target: "Mellanox", acquirer: "Nvidia", announced: "2019-03-11", price: 125 },
+  { target: "Fitbit", acquirer: "Google", announced: "2019-11-01", price: 7.35 },
+  { target: "LogMeIn", acquirer: "Francisco Partners and Evergreen Coast Capital", announced: "2019-12-17", price: 86.05 },
+  { target: "Instructure", acquirer: "Thoma Bravo", announced: "2019-12-04", price: 47.6 },
+  { target: "Carbonite", acquirer: "OpenText", announced: "2019-11-11", price: 23 },
+  { target: "Forescout", acquirer: "Advent International", announced: "2019-10-21", price: 33 },
+  { target: "Tech Data", acquirer: "Apollo", announced: "2019-11-13", price: 130 },
+  { target: "Presidio", acquirer: "BC Partners", announced: "2019-08-15", price: 16.6 },
+  { target: "Medidata", acquirer: "Dassault Systemes", announced: "2019-06-12", price: 92.25 },
+  { target: "Athenahealth", acquirer: "Veritas Capital and Elliott", announced: "2018-11-12", price: 135 },
+  { target: "MINDBODY", acquirer: "Vista Equity Partners", announced: "2018-12-24", price: 36.5 },
+  { target: "Apptio", acquirer: "Vista Equity Partners", announced: "2018-11-11", price: 38 },
+  { target: "Imperva", acquirer: "Thoma Bravo", announced: "2018-10-10", price: 55.75 },
+  { target: "CA, Inc", acquirer: "Broadcom", announced: "2018-07-11", price: 44.5 },
+  { target: "Syntel", acquirer: "Atos", announced: "2018-07-22", price: 41 },
+  { target: "Callidus", acquirer: "SAP", announced: "2018-01-30", price: 36 },
+  { target: "Integrated Device Technology", acquirer: "Renesas", announced: "2018-09-11", price: 49 },
+  { target: "Microsemi", acquirer: "Microchip", announced: "2018-03-01", price: 68.78 },
+  { target: "Barracuda", acquirer: "Thoma Bravo", announced: "2017-11-27", price: 27.55 },
+  { target: "Gigamon", acquirer: "Elliott", announced: "2017-10-26", price: 38.5 },
+  { target: "Xactly", acquirer: "Vista Equity Partners", announced: "2017-05-30", price: 15.65 },
+  { target: "Bazaarvoice", acquirer: "Marlin Equity Partners", announced: "2017-11-27", price: 5.5 },
+  { target: "Ixia", acquirer: "Keysight", announced: "2017-01-30", price: 19.65 },
+  { target: "Exar", acquirer: "MaxLinear", announced: "2017-03-29", price: 13 },
+  { target: "NetSuite", acquirer: "Oracle", announced: "2016-07-28", price: 109 },
+  { target: "Demandware", acquirer: "Salesforce", announced: "2016-06-01", price: 75 },
+  { target: "Marketo", acquirer: "Vista Equity Partners", announced: "2016-05-31", price: 35.25 },
+  { target: "Cvent", acquirer: "Vista Equity Partners", announced: "2016-04-18", price: 36 },
+  { target: "Qlik", acquirer: "Thoma Bravo", announced: "2016-06-02", price: 30.5 },
+  { target: "Imprivata", acquirer: "Thoma Bravo", announced: "2016-07-13", price: 19.25 },
+  { target: "Infoblox", acquirer: "Vista Equity Partners", announced: "2016-09-19", price: 26.5 },
+  { target: "Neustar", acquirer: "Golden Gate Capital", announced: "2016-12-14", price: 33.5 },
+  { target: "Riverbed", acquirer: "Thoma Bravo", announced: "2016-12-15", price: 47.5 },
+  { target: "Polycom", acquirer: "Siris Capital", announced: "2016-07-08", price: 12.5 },
+  { target: "Brocade", acquirer: "Broadcom", announced: "2016-11-02", price: 12.75 },
+  { target: "Intersil", acquirer: "Renesas", announced: "2016-02-24", price: 22.5 },
+  { target: "Fairchild", acquirer: "ON Semiconductor", announced: "2015-11-18", price: 20 },
+  { target: "Newport", acquirer: "MKS Instruments", announced: "2016-02-23", price: 23 },
+  { target: "Rofin-Sinar", acquirer: "Coherent", announced: "2016-03-16", price: 32.5 },
+  { target: "Electro Scientific", acquirer: "MKS Instruments", announced: "2018-10-30", price: 30 },
+  { target: "Electronics for Imaging", acquirer: "Siris Capital", announced: "2019-04-15", price: 37 },
+  { target: "Acacia Communications", acquirer: "Cisco", announced: "2019-07-09", price: 70 },
+  { target: "Virtusa", acquirer: "Baring Private Equity Asia", announced: "2020-09-09", price: 51.35 },
+  { target: "Pluralsight", acquirer: "Vista Equity Partners", announced: "2020-12-13", price: 20.26 },
+  { target: "Endurance International", acquirer: "Clearlake Capital", announced: "2020-11-02", price: 9.5 },
+  { target: "RealPage", acquirer: "Thoma Bravo", announced: "2020-12-21", price: 88.75 },
+  { target: "CoreLogic", acquirer: "Stone Point Capital and Insight Partners", announced: "2021-02-04", price: 80 },
+  { target: "Proofpoint", acquirer: "Thoma Bravo", announced: "2021-04-26", price: 176 },
+  { target: "Cloudera", acquirer: "KKR and Clayton, Dubilier & Rice", announced: "2021-06-01", price: 16 },
+  { target: "QAD", acquirer: "Thoma Bravo", announced: "2021-06-28", price: 87.5 },
+  { target: "Medallia", acquirer: "Thoma Bravo", announced: "2021-07-26", price: 34 },
+  { target: "Cornerstone OnDemand", acquirer: "Clearlake Capital", announced: "2021-08-05", price: 57.5 },
+  { target: "Inovalon", acquirer: "Nordic Capital", announced: "2021-08-19", price: 41 },
+  { target: "McAfee", acquirer: "Advent International", announced: "2021-11-08", price: 26 },
+  { target: "Zix", acquirer: "OpenText", announced: "2021-11-08", price: 8.5 },
+  { target: "Mimecast", acquirer: "Permira", announced: "2021-12-07", price: 80 },
+  { target: "Bottomline", acquirer: "Thoma Bravo", announced: "2021-12-17", price: 57 },
+  { target: "Vonage", acquirer: "Ericsson", announced: "2021-11-22", price: 21 },
+  { target: "Rogers Corp", acquirer: "DuPont", announced: "2021-11-02", price: 277 },
+  { target: "NeoPhotonics", acquirer: "Lumentum", announced: "2021-11-04", price: 16 },
+  { target: "Datto", acquirer: "Kaseya", announced: "2022-04-11", price: 35.5 },
+  { target: "Switch", acquirer: "DigitalBridge", announced: "2022-05-11", price: 34.25 },
+  { target: "Plantronics", acquirer: "HP", announced: "2022-03-28", price: 40 },
+  { target: "Ping Identity", acquirer: "Thoma Bravo", announced: "2022-08-03", price: 28.5 },
+  { target: "ChannelAdvisor", acquirer: "CommerceHub", announced: "2022-09-06", price: 23.1 },
+  { target: "UserTesting", acquirer: "Thoma Bravo", announced: "2022-10-27", price: 7.5 },
+  { target: "EngageSmart", acquirer: "Vista Equity Partners", announced: "2023-10-23", price: 23 },
+  { target: "Avid Technology", acquirer: "STG", announced: "2023-08-09", price: 27.05 },
+  { target: "Model N", acquirer: "Vista Equity Partners", announced: "2024-04-08", price: 30 },
+  { target: "Paycor", acquirer: "Paychex", announced: "2025-01-07", price: 22.5 },
+  { target: "SolarWinds", acquirer: "Turn/River Capital", announced: "2025-02-07", price: 18.5 },
+  { target: "Couchbase", acquirer: "Haveli Investments", announced: "2025-06-20", price: 24.5 },
+  { target: "Olo", acquirer: "Thoma Bravo", announced: "2025-07-03", price: 10.25 },
+  { target: "Dayforce", acquirer: "Thoma Bravo", announced: "2025-08-21", price: 70 },
+  { target: "Verint", acquirer: "Thoma Bravo", announced: "2025-08-25", price: 20.5 },
+  { target: "Infinera", acquirer: "Nokia", announced: "2024-06-27", price: 6.65 },
+  { target: "Black Knight", acquirer: "Intercontinental Exchange", announced: "2022-05-04", price: 85, consideration: "mixed" },
+  { target: "ANSYS", acquirer: "Synopsys", announced: "2024-01-16", price: 390.19, consideration: "mixed" },
+  // Healthcare, 2015 to 2025
+  { target: "Varian", acquirer: "Siemens Healthineers", announced: "2020-08-02", price: 177.5 },
+  { target: "Wright Medical", acquirer: "Stryker", announced: "2019-11-04", price: 30.75 },
+  { target: "K2M", acquirer: "Stryker", announced: "2018-08-30", price: 27.5 },
+  { target: "NxStage", acquirer: "Fresenius Medical Care", announced: "2017-08-07", price: 30 },
+  { target: "Kindred Healthcare", acquirer: "Humana, TPG and Welsh Carson", announced: "2017-12-19", price: 9 },
+  { target: "Envision Healthcare", acquirer: "KKR", announced: "2018-06-11", price: 46 },
+  { target: "LifePoint", acquirer: "Apollo", announced: "2018-07-23", price: 65 },
+  { target: "Change Healthcare", acquirer: "UnitedHealth Group", announced: "2021-01-06", price: 25.75 },
+  { target: "HMS Holdings", acquirer: "Veritas Capital", announced: "2021-01-07", price: 37 },
+  { target: "Civitas Solutions", acquirer: "Centerbridge Partners", announced: "2018-12-19", price: 17.75 },
+  { target: "Air Methods", acquirer: "American Securities", announced: "2017-03-14", price: 43 },
+  { target: "Akorn", acquirer: "Fresenius Kabi", announced: "2017-04-24", price: 34 },
+  { target: "Parexel", acquirer: "Pamplona Capital", announced: "2017-06-20", price: 88.1 },
+  { target: "PPD", acquirer: "Thermo Fisher", announced: "2021-04-15", price: 47.5 },
+  { target: "Cambrex", acquirer: "Permira", announced: "2019-08-07", price: 60 },
+  { target: "Albany Molecular", acquirer: "Carlyle and GTCR", announced: "2017-06-06", price: 21.75 },
+  { target: "Patheon", acquirer: "Thermo Fisher", announced: "2017-05-15", price: 35 },
+  { target: "1Life Healthcare", acquirer: "Amazon", announced: "2022-07-21", price: 18 },
+  { target: "NextGen Healthcare", acquirer: "Thoma Bravo", announced: "2023-09-06", price: 23.95 },
+  { target: "Vocera", acquirer: "Stryker", announced: "2022-01-06", price: 79.25 },
+  { target: "Cardiovascular Systems", acquirer: "Abbott", announced: "2023-02-09", price: 20 },
+  { target: "Intersect ENT", acquirer: "Medtronic", announced: "2021-08-06", price: 28.25 },
+  { target: "Heska", acquirer: "Mars", announced: "2023-04-03", price: 120 },
+  { target: "Inari Medical", acquirer: "Stryker", announced: "2025-01-06", price: 80 },
+  { target: "Surmodics", acquirer: "GTCR", announced: "2024-05-29", price: 43 },
+  { target: "PetIQ", acquirer: "Bansk Group", announced: "2024-08-07", price: 31 },
+  { target: "Spark Therapeutics", acquirer: "Roche", announced: "2019-02-25", price: 114.5 },
+  { target: "Array BioPharma", acquirer: "Pfizer", announced: "2019-06-17", price: 48 },
+  { target: "Medicines Co", acquirer: "Novartis", announced: "2019-11-24", price: 85 },
+  { target: "Immunomedics", acquirer: "Gilead", announced: "2020-09-13", price: 88 },
+  { target: "Arena Pharmaceuticals", acquirer: "Pfizer", announced: "2021-12-13", price: 100 },
+  { target: "Global Blood Therapeutics", acquirer: "Pfizer", announced: "2022-08-08", price: 68.5 },
+  { target: "ChemoCentryx", acquirer: "Amgen", announced: "2022-08-04", price: 52 },
+  { target: "Myovant", acquirer: "Sumitomo Pharma", announced: "2022-10-23", price: 27 },
+  { target: "Reata", acquirer: "Biogen", announced: "2023-07-28", price: 172.5 },
+  { target: "ImmunoGen", acquirer: "AbbVie", announced: "2023-11-30", price: 31.26 },
+  { target: "Intra-Cellular", acquirer: "Johnson & Johnson", announced: "2025-01-13", price: 132 },
+  { target: "SpringWorks", acquirer: "Merck KGaA", announced: "2025-04-28", price: 47 },
+  { target: "Deciphera", acquirer: "Ono Pharmaceutical", announced: "2024-04-29", price: 25.6 },
+  { target: "Allergan", acquirer: "AbbVie", announced: "2019-06-25", price: 188.24, consideration: "mixed" },
+  { target: "WellCare", acquirer: "Centene", announced: "2019-03-27", price: 305.39, consideration: "mixed" },
+  { target: "Aetna", acquirer: "CVS Health", announced: "2017-12-03", price: 207, consideration: "mixed" },
+  { target: "Express Scripts", acquirer: "Cigna", announced: "2018-03-08", price: 96.03, consideration: "mixed" },
+  // Consumer, 2015 to 2025
+  { target: "Whole Foods", acquirer: "Amazon", announced: "2017-06-16", price: 42 },
+  { target: "Panera", acquirer: "JAB Holding", announced: "2017-04-05", price: 315 },
+  { target: "Buffalo Wild Wings", acquirer: "Arby's", announced: "2017-11-28", price: 157 },
+  { target: "Sonic Corp", acquirer: "Inspire Brands", announced: "2018-09-25", price: 43.5 },
+  { target: "Bojangles", acquirer: "Durational Capital and TriArtisan", announced: "2019-07-24", price: 16.1 },
+  { target: "Del Frisco", acquirer: "L Catterton", announced: "2019-06-24", price: 8 },
+  { target: "Papa Murphy", acquirer: "MTY Food Group", announced: "2019-04-11", price: 6.45 },
+  { target: "Zoe's Kitchen", acquirer: "Cava", announced: "2018-08-17", price: 12.75 },
+  { target: "Del Taco", acquirer: "Jack in the Box", announced: "2021-12-06", price: 12.51 },
+  { target: "Ruth's Hospitality", acquirer: "Darden Restaurants", announced: "2023-05-03", price: 21.5 },
+  { target: "Fiesta Restaurant", acquirer: "Authentic Restaurant Brands", announced: "2023-08-08", price: 8.5 },
+  { target: "Bob Evans", acquirer: "Post Holdings", announced: "2017-09-19", price: 77 },
+  { target: "Snyder's-Lance", acquirer: "Campbell Soup", announced: "2017-12-18", price: 50 },
+  { target: "Blue Buffalo", acquirer: "General Mills", announced: "2018-02-23", price: 40 },
+  { target: "Kate Spade", acquirer: "Coach", announced: "2017-05-08", price: 18.5 },
+  { target: "Capri", acquirer: "Tapestry", announced: "2023-08-10", price: 57 },
+  { target: "Michaels", acquirer: "Apollo", announced: "2021-03-02", price: 22 },
+  { target: "At Home", acquirer: "Hellman & Friedman", announced: "2021-05-06", price: 36 },
+  { target: "Vitamin Shoppe", acquirer: "Franchise Group", announced: "2019-08-08", price: 6.5 },
+  { target: "Smart & Final", acquirer: "Apollo", announced: "2019-04-16", price: 6.5 },
+  { target: "SpartanNash", acquirer: "C&S Wholesale Grocers", announced: "2025-06-23", price: 26.9 },
+  { target: "Diplomat Pharmacy", acquirer: "UnitedHealth Group", announced: "2019-12-09", price: 4 },
+  { target: "Sotheby", acquirer: "BidFair USA", announced: "2019-06-17", price: 57 },
+  { target: "Elizabeth Arden", acquirer: "Revlon", announced: "2016-06-16", price: 14 },
+  { target: "Blue Apron", acquirer: "Wonder Group", announced: "2023-09-29", price: 13 },
+  { target: "ClubCorp", acquirer: "Apollo", announced: "2017-07-10", price: 17.12 },
+  { target: "Belmond", acquirer: "LVMH", announced: "2018-12-14", price: 25 },
+  { target: "Extended Stay", acquirer: "Blackstone and Starwood Capital", announced: "2021-03-15", price: 19.5 },
+  { target: "Bluegreen Vacations", acquirer: "Hilton Grand Vacations", announced: "2023-11-06", price: 75 },
+  { target: "Hibbett", acquirer: "JD Sports", announced: "2024-04-23", price: 87.5 },
+  { target: "Nordstrom", acquirer: "the Nordstrom family and El Puerto de Liverpool", announced: "2024-12-23", price: 24.25 },
+  { target: "Albertsons", acquirer: "Kroger", announced: "2022-10-14", price: 34.1 },
+  { target: "Everi", acquirer: "Apollo", announced: "2024-07-26", price: 14.25 },
+  { target: "SciPlay", acquirer: "Light & Wonder", announced: "2023-08-07", price: 22.95 },
+  { target: "Glu Mobile", acquirer: "Electronic Arts", announced: "2021-02-08", price: 12.5 },
+  { target: "Rover Group", acquirer: "Blackstone", announced: "2023-10-02", price: 11 },
+  { target: "Hostess", acquirer: "J.M. Smucker", announced: "2023-09-11", price: 34.25, consideration: "mixed" },
+  // Industrials, materials, energy and transport, 2015 to 2025
+  { target: "Esterline", acquirer: "TransDigm", announced: "2018-10-10", price: 122.5 },
+  { target: "KLX", acquirer: "Boeing", announced: "2018-05-01", price: 63 },
+  { target: "Orbital ATK", acquirer: "Northrop Grumman", announced: "2017-09-18", price: 134.5 },
+  { target: "Cubic", acquirer: "Veritas Capital and Evergreen Coast Capital", announced: "2021-02-08", price: 70 },
+  { target: "ManTech", acquirer: "Carlyle", announced: "2022-05-16", price: 96 },
+  { target: "Perspecta", acquirer: "Veritas Capital", announced: "2021-01-27", price: 29.35 },
+  { target: "KeyW", acquirer: "Jacobs", announced: "2019-04-22", price: 11.25 },
+  { target: "PAE", acquirer: "Amentum", announced: "2021-10-25", price: 10.05 },
+  { target: "Wesco Aircraft", acquirer: "Platinum Equity", announced: "2019-08-09", price: 11.05 },
+  { target: "Spirit AeroSystems", acquirer: "Boeing", announced: "2024-07-01", price: 37.25, consideration: "stock" },
+  { target: "Forterra", acquirer: "Quikrete", announced: "2022-02-22", price: 24 },
+  { target: "GCP Applied", acquirer: "Saint-Gobain", announced: "2021-12-06", price: 32 },
+  { target: "Ferro", acquirer: "Prince International", announced: "2021-05-11", price: 22 },
+  { target: "Kraton", acquirer: "DL Chemical", announced: "2021-09-27", price: 46.5 },
+  { target: "Innophos", acquirer: "One Rock Capital", announced: "2019-10-21", price: 32 },
+  { target: "W. R. Grace", acquirer: "Standard Industries", announced: "2021-04-26", price: 70 },
+  { target: "Chase Corp", acquirer: "KKR", announced: "2023-07-21", price: 127.5 },
+  { target: "Lydall", acquirer: "Unifrax", announced: "2021-06-21", price: 62.1 },
+  { target: "Calgon Carbon", acquirer: "Kuraray", announced: "2018-09-21", price: 21.5 },
+  { target: "OMNOVA", acquirer: "Synthomer", announced: "2019-07-03", price: 10.15 },
+  { target: "Verso", acquirer: "Billerud", announced: "2021-12-20", price: 27 },
+  { target: "Domtar", acquirer: "Paper Excellence", announced: "2021-05-11", price: 55.5 },
+  { target: "Multi-Color", acquirer: "Platinum Equity", announced: "2019-02-25", price: 50 },
+  { target: "Pactiv Evergreen", acquirer: "Novolex", announced: "2024-12-09", price: 18 },
+  { target: "Summit Materials", acquirer: "Quikrete", announced: "2024-11-25", price: 52.5 },
+  { target: "U.S. Concrete", acquirer: "Vulcan Materials", announced: "2021-06-07", price: 74 },
+  { target: "Continental Building Products", acquirer: "Saint-Gobain", announced: "2019-11-12", price: 37 },
+  { target: "PGT Innovations", acquirer: "MITER Brands", announced: "2024-01-17", price: 42 },
+  { target: "Masonite", acquirer: "Owens Corning", announced: "2024-02-09", price: 133 },
+  { target: "Haynes", acquirer: "Acerinox", announced: "2024-02-05", price: 61 },
+  { target: "Global Brass", acquirer: "Wieland", announced: "2019-04-15", price: 44 },
+  { target: "Navistar", acquirer: "Traton", announced: "2020-11-07", price: 44.5 },
+  { target: "Meritor", acquirer: "Cummins", announced: "2022-02-22", price: 36.5 },
+  { target: "Tenneco", acquirer: "Apollo", announced: "2022-02-23", price: 20 },
+  { target: "Veoneer", acquirer: "SSW Partners", announced: "2021-10-04", price: 37 },
+  { target: "Altra Industrial", acquirer: "Regal Rexnord", announced: "2022-10-27", price: 62 },
+  { target: "SPX FLOW", acquirer: "Lone Star Funds", announced: "2021-12-13", price: 86.5 },
+  { target: "CIRCOR", acquirer: "KKR", announced: "2023-06-05", price: 49 },
+  { target: "American Railcar", acquirer: "ITE Management", announced: "2018-10-22", price: 70 },
+  { target: "US Ecology", acquirer: "Republic Services", announced: "2022-02-09", price: 48 },
+  { target: "Advanced Disposal", acquirer: "Waste Management", announced: "2019-04-15", price: 33.15 },
+  { target: "Covanta", acquirer: "EQT Infrastructure", announced: "2021-07-14", price: 20.25 },
+  { target: "SP Plus", acquirer: "Metropolis", announced: "2023-10-05", price: 54 },
+  { target: "Echo Global Logistics", acquirer: "The Jordan Company", announced: "2021-09-10", price: 48.25 },
+  { target: "Daseke", acquirer: "TFI International", announced: "2023-12-22", price: 8.3 },
+  { target: "U.S. Xpress", acquirer: "Knight-Swift", announced: "2023-03-21", price: 6.15 },
+  { target: "Overseas Shipholding", acquirer: "Saltchuk", announced: "2024-05-20", price: 8.5 },
+  { target: "Kansas City Southern", acquirer: "Canadian Pacific", announced: "2021-09-15", price: 300, consideration: "mixed" },
+  { target: "Calpine", acquirer: "Energy Capital Partners", announced: "2017-08-18", price: 15.25 },
+  { target: "El Paso Electric", acquirer: "Infrastructure Investments Fund", announced: "2019-06-03", price: 68.25 },
+  { target: "Pattern Energy", acquirer: "Canada Pension Plan Investment Board", announced: "2019-11-04", price: 26.75 },
+  { target: "Avangrid", acquirer: "Iberdrola", announced: "2024-03-07", price: 35.75 },
+  { target: "South Jersey Industries", acquirer: "Infrastructure Investments Fund", announced: "2022-02-24", price: 36 },
+  { target: "Vectren", acquirer: "CenterPoint Energy", announced: "2018-04-23", price: 72 },
+  { target: "ALLETE", acquirer: "CPP Investments and Global Infrastructure Partners", announced: "2024-05-06", price: 67 },
+  { target: "WGL Holdings", acquirer: "AltaGas", announced: "2017-01-25", price: 88.25 },
+  { target: "Empire District", acquirer: "Algonquin", announced: "2016-02-09", price: 34 },
+  { target: "Questar", acquirer: "Dominion", announced: "2016-02-01", price: 25 },
+  { target: "Columbia Pipeline", acquirer: "TransCanada", announced: "2016-03-17", price: 25.5 },
+  { target: "PNM Resources", acquirer: "Avangrid", announced: "2020-10-21", price: 50.3 },
+  { target: "Tallgrass", acquirer: "Blackstone Infrastructure Partners", announced: "2019-12-17", price: 22.45 },
+  { target: "Anadarko", acquirer: "Occidental", announced: "2019-05-09", price: 76, consideration: "mixed" },
+  { target: "Pioneer Natural", acquirer: "ExxonMobil", announced: "2023-10-11", price: 253, consideration: "stock" },
+  { target: "Hess Corp", acquirer: "Chevron", announced: "2023-10-23", price: 171, consideration: "stock" },
+  { target: "Denbury", acquirer: "ExxonMobil", announced: "2023-07-13", price: 89.45, consideration: "stock" },
+  { target: "PDC Energy", acquirer: "Chevron", announced: "2023-05-22", price: 72, consideration: "stock" },
+  { target: "Rockwell Collins", acquirer: "United Technologies", announced: "2017-09-04", price: 140, consideration: "mixed" },
+  { target: "Andeavor", acquirer: "Marathon Petroleum", announced: "2018-04-30", price: 152.27, consideration: "mixed" },
+  // Media and telecom, 2015 to 2025
+  { target: "Tribune Media", acquirer: "Nexstar", announced: "2018-12-03", price: 46.5 },
+  { target: "TEGNA", acquirer: "Standard General", announced: "2022-02-22", price: 24 },
+  { target: "TEGNA", acquirer: "Nexstar", announced: "2025-08-19", price: 22 },
+  { target: "Time Inc", acquirer: "Meredith", announced: "2017-11-26", price: 18.5 },
+  { target: "Tribune Publishing", acquirer: "Alden Global Capital", announced: "2021-02-16", price: 17.25 },
+  { target: "Houghton Mifflin", acquirer: "Veritas Capital", announced: "2022-02-22", price: 21 },
+  { target: "DreamWorks Animation", acquirer: "Comcast", announced: "2016-04-28", price: 41 },
+  { target: "Regal Entertainment", acquirer: "Cineworld", announced: "2017-12-05", price: 23 },
+  { target: "Shutterfly", acquirer: "Apollo", announced: "2019-06-10", price: 51 },
+  { target: "Rosetta Stone", acquirer: "Cambium Learning", announced: "2020-08-30", price: 30 },
+  { target: "WebMD", acquirer: "KKR", announced: "2017-07-24", price: 66.5 },
+  { target: "Bankrate", acquirer: "Red Ventures", announced: "2017-07-03", price: 14 },
+  { target: "Nielsen", acquirer: "Evergreen Coast Capital and Brookfield", announced: "2022-03-29", price: 28 },
+  { target: "Zayo", acquirer: "Digital Colony and EQT", announced: "2019-05-08", price: 35 },
+  { target: "Consolidated Communications", acquirer: "Searchlight and BCI", announced: "2023-10-16", price: 4.7 },
+  { target: "Cincinnati Bell", acquirer: "Macquarie Infrastructure Partners", announced: "2020-03-13", price: 15.5 },
+  { target: "ORBCOMM", acquirer: "GI Partners", announced: "2021-04-08", price: 11.5 },
+  { target: "Frontier Communications", acquirer: "Verizon", announced: "2024-09-05", price: 38.5 },
+  { target: "Boingo", acquirer: "DigitalBridge", announced: "2021-03-01", price: 14 },
+  { target: "Telenav", acquirer: "V99", announced: "2020-11-02", price: 4.8 },
 ];
 
 const FORMS = "8-K,425,DEFA14A,SC14D9C,SC TO-C";
@@ -139,7 +404,7 @@ interface Hit {
 }
 
 let lastRequest = 0;
-async function secFetch(url: string, userAgent: string): Promise<Response> {
+export async function secFetch(url: string, userAgent: string): Promise<Response> {
   const wait = lastRequest + 200 - Date.now();
   if (wait > 0) await sleep(wait);
   lastRequest = Date.now();
@@ -151,7 +416,7 @@ async function secFetch(url: string, userAgent: string): Promise<Response> {
   throw new Error(`The SEC refused ${url}`);
 }
 
-const plain = (html: string): string =>
+export const plain = (html: string): string =>
   html
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;|&#160;|&#xa0;|\u00a0/gi, " ")
@@ -161,20 +426,88 @@ const plain = (html: string): string =>
     .replace(/&#\d+;|&[a-z]+;/gi, " ")
     .replace(/\s+/g, " ");
 
-/** The premium a press release states over the price before the deal, and the words it is stated in. */
-function statedPremium(text: string): { premium: number; words: string } | null {
+// Also a figure cut off by the end of the window ("and a 40"), or a footnote mark after "price".
+const TRAILING = /(?:[\s,;]+|\b(?:and|or|a|an|approximately|approximate|premium|premia|premiums|of|to|over)|\((?:\d|[ivx]+)\)|(?<=\b(?:a|an|of|approximately|price))\s+\d{1,3}(?:\.\d*)?)$/i;
+const UNAFFECTED_WORDS = /unaffected|undisturbed|speculation|media reports|press reports|rumou?rs|initial proposal/i;
+const AVERAGE_WORDS = /average|vwap|52-week|52 week|\d+-day|\d+ day|trading days|all-time|high/i;
+const ONE_DAY_WORDS = /unaffected|clos(?:e|ing)(?: share| stock)? price[^.]{0,90}?(?:on [A-Z][a-z]+\.? \d{1,2}, \d{4}|the last (?:full )?trading day|the day before|prior to (?:the )?(?:announcement|media reports|market speculation))/i;
+
+/**
+ * The premium a filing states over the one-day unaffected share price, and the
+ * words it is stated in. Premiums over an average price or a 52-week high are
+ * passed over: they are not comparable from deal to deal.
+ */
+export function statedPremium(text: string): { premium: number; words: string } | null {
   const patterns = [
-    /premium of (?:approximately |about |roughly )?(\d{1,3}(?:\.\d+)?)\s?(?:%|percent)[^.]{0,160}?(?:unaffected|closing|close|share price|stock price)/i,
-    /(\d{1,3}(?:\.\d+)?)\s?(?:%|percent) premium (?:to|over|above)[^.]{0,160}?(?:unaffected|closing|close|share price|stock price)/i,
+    /premium of (?:approximately |about |roughly )?(\d{1,3}(?:\.\d+)?)\s?(?:%|percent)((?:[^.]|\.(?=\d)){0,200})/gi,
+    /(\d{1,3}(?:\.\d+)?)\s?(?:%|percent) premium (?:to|over|above)((?:[^.]|\.(?=\d)){0,200})/gi,
   ];
-  let best: { premium: number; words: string; at: number } | null = null;
+  let best: { premium: number; words: string; at: number; rank: number } | null = null;
   for (const pattern of patterns) {
-    const match = pattern.exec(text);
-    if (match && (best === null || match.index < best.at)) {
-      best = { premium: Number(match[1]) / 100, words: match[0].trim().slice(0, 200), at: match.index };
+    for (const match of text.matchAll(pattern)) {
+      const after = match[2] ?? "";
+      // Only the words up to the next figure count, so "47% to the close on May 1 and 60% to the 30-day average" is read as one-day.
+      const own = after.split(/\d{1,3}(?:\.\d+)?\s?(?:%|percent)/)[0] ?? after;
+      if (!ONE_DAY_WORDS.test(own) || AVERAGE_WORDS.test(own)) continue;
+      const premium = Number(match[1]) / 100;
+      if (!(premium > 0 && premium < 3)) continue;
+      // The quote stops where the next premium starts, so it holds only the one-day figure.
+      const figure = match[0].indexOf(match[1]!) + match[1]!.length;
+      const next = match[0].slice(figure).search(/\d{1,3}(?:\.\d+)?\s?(?:%|percent)/);
+      let words = (next < 0 ? match[0] : match[0].slice(0, figure + next)).trim();
+      // Drop the words that led into the next figure: ", and a premium of approximately".
+      for (let tidy = words.replace(TRAILING, "").trim(); tidy !== words; tidy = words.replace(TRAILING, "").trim()) words = tidy;
+      const quoted = words.length <= 260 ? words : `${words.slice(0, words.lastIndexOf(" ", 257))}…`;
+      // A price stated as unaffected (before any rumour or approach) wins; else the first one-day premium.
+      const rank = UNAFFECTED_WORDS.test(own) ? 0 : 1;
+      if (best === null || rank < best.rank || (rank === best.rank && match.index < best.at)) best = { premium, words: quoted, at: match.index, rank };
     }
   }
-  return best && best.premium > 0 && best.premium < 3 ? { premium: best.premium, words: best.words } : null;
+  return best ? { premium: best.premium, words: best.words } : null;
+}
+
+/**
+ * The deal's last-twelve-months EBITDA multiple as the target's financial
+ * adviser states it in the proxy: the enterprise value the offer implies over
+ * LTM (adjusted) EBITDA. Ranges, medians and the multiples of other deals are
+ * passed over.
+ */
+function proxyLtmMultiple(text: string): { multiple: number; words: string } | null {
+  const pattern = /(?:LTM|last twelve months|last 12 months|trailing twelve months|trailing 12 months|twelve months ended|twelve month period ended)[^.]{0,120}?EBITDA[^.]{0,40}?(\d{1,3}\.\d{1,2})\s?x/gi;
+  for (const match of text.matchAll(pattern)) {
+    const multiple = Number(match[1]);
+    const before = text.slice(Math.max(0, match.index - 320), match.index);
+    const after = text.slice(match.index + match[0].length, match.index + match[0].length + 24);
+    if (!(multiple > 2 && multiple < 200)) continue;
+    if (/^\s*(?:to|-|–|—|and)\s*\d/.test(after)) continue;
+    if (!/implied/i.test(before + match[0])) continue;
+    // A table that also holds reference ranges, or a figure for an earlier proposal, is too easy to misread.
+    if (/\b(?:selected|median|mean|precedent|ranging|reference ranges?|ranges? of|peer|comparable|proposal|proposed)\b/i.test(before.slice(-200) + match[0])) continue;
+    const words = (before.slice(-140) + match[0]).replace(/^\S*\s/, "").trim();
+    return { multiple, words };
+  }
+  return null;
+}
+
+const PROXY_FORMS = "DEFM14A,DEFM14C,SC 14D9,PREM14A,PREM14C";
+const FINAL_PROXY = new Set(["DEFM14A", "DEFM14C", "SC 14D9"]);
+
+/** The target's merger proxy or tender offer response, as plain text, with its address. */
+async function findProxy(cik: string, announced: string, userAgent: string): Promise<{ url: string; text: string } | null> {
+  const query = new URLSearchParams({ q: "EBITDA", ciks: cik, dateRange: "custom", startdt: announced, enddt: shift(announced, 200), forms: PROXY_FORMS });
+  const response = await secFetch(`https://efts.sec.gov/LATEST/search-index?${query}`, userAgent);
+  if (!response.ok) return null;
+  const hits = ((await response.json()) as { hits: { hits: Hit[] } }).hits.hits;
+  const main = hits
+    .filter((entry) => !/ex-?\d|ex\d|dex\d/i.test(entry._id.split(":")[1] ?? ""))
+    .sort((a, b) => Number(!FINAL_PROXY.has(a._source.form ?? "")) - Number(!FINAL_PROXY.has(b._source.form ?? "")) || (a._source.file_date ?? "").localeCompare(b._source.file_date ?? ""));
+  for (const hit of main.slice(0, 2)) {
+    const [adsh, file] = hit._id.split(":") as [string, string];
+    const url = `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${adsh.replace(/-/g, "")}/${file}`;
+    const page = await secFetch(url, userAgent);
+    if (page.ok) return { url, text: plain(await page.text()) };
+  }
+  return null;
 }
 
 /** The facts as they stood on a date: every value filed after it is left out. */
@@ -249,7 +582,16 @@ async function main(): Promise<void> {
         }
         throw new Error("the release does not carry the offer price");
       }
-      const premium = statedPremium(releaseText);
+      const proxy = await findProxy(cik, candidate.announced, userAgent).catch(() => null);
+      const releasePremium = statedPremium(releaseText);
+      const proxyPremium = releasePremium ? null : proxy ? statedPremium(proxy.text) : null;
+      const premium = releasePremium ?? proxyPremium;
+      const premiumSource = releasePremium ? releaseUrl : proxyPremium ? proxy!.url : null;
+      const stated = proxy ? proxyLtmMultiple(proxy.text) : null;
+      if (process.env.EXPLAIN) {
+        console.log(`    proxy ${proxy?.url ?? "none"}`);
+        for (const match of proxy?.text.matchAll(/.{0,160}(?:LTM|twelve months|trailing)[^.]{0,80}EBITDA.{0,120}/gi) ?? []) console.log(`      ${match[0]}`);
+      }
 
       // 2. The target's statements as filed before the announcement.
       const [submissions, facts] = await Promise.all([
@@ -296,7 +638,11 @@ async function main(): Promise<void> {
       }
       const equityValue = (candidate.price * figures.dilutedShares) / 1e6;
       const enterpriseValue = equityValue + figures.netDebtAndOtherClaims / 1e6;
-      const ebitda = figures.ebitda === null ? null : figures.ebitda / 1e6;
+      const ebitdaAsFiled = figures.ebitda === null ? null : figures.ebitda / 1e6;
+      const stockCompensation = figures.stockCompensation == null ? null : figures.stockCompensation / 1e6;
+      // The banker's basis: the proxy's own multiple where it states one, else filed EBITDA before stock-based compensation.
+      const ebitda = stated ? enterpriseValue / stated.multiple : ebitdaAsFiled === null ? null : ebitdaAsFiled + (stockCompensation ?? 0);
+      const round1 = (value: number | null): number | null => (value === null ? null : Math.round(value * 10) / 10);
 
       deals.push({
         id: `lib-${cik}-${candidate.announced}`,
@@ -306,26 +652,32 @@ async function main(): Promise<void> {
         cik,
         sic: company.identity.sic,
         sector: sectorForSic(company.identity.sic),
+        industryGroup: industryGroupForSic(company.identity.sic),
         acquirer: candidate.acquirer,
         announced: candidate.announced,
         offerPrice: candidate.price,
-        consideration: "cash",
+        consideration: candidate.consideration ?? "cash",
         equityValue: Math.round(equityValue * 10) / 10,
         enterpriseValue: Math.round(enterpriseValue * 10) / 10,
         revenue: Math.round((figures.revenue / 1e6) * 10) / 10,
-        ebitda: ebitda === null ? null : Math.round(ebitda * 10) / 10,
+        ebitda: round1(ebitda),
+        ebitdaBasis: stated ? "proxy" : "filed",
+        ebitdaAsFiled: round1(ebitdaAsFiled),
+        stockCompensation: round1(stockCompensation),
+        ...(stated ? { ebitdaWords: stated.words, ebitdaSource: proxy!.url } : {}),
         dilutedShares: Math.round((figures.dilutedShares / 1e6) * 100) / 100,
         netDebtAndOtherClaims: Math.round((figures.netDebtAndOtherClaims / 1e6) * 10) / 10,
         ...(debtTakenAsNone ? { debtTakenAsNone: true } : {}),
         period: figures.period,
         premium: premium?.premium ?? null,
         premiumWords: premium?.words ?? null,
+        ...(premiumSource ? { premiumSource } : {}),
         pressRelease: releaseUrl,
         filedOn: hit._source.file_date ?? candidate.announced,
       });
       const multiple = ebitda && ebitda > 0 ? (enterpriseValue / ebitda).toFixed(1) + "x" : "n/m";
       console.log(
-        `kept  ${candidate.target.padEnd(24)} ${deals.at(-1)!.sector.padEnd(24)} EV ${enterpriseValue.toFixed(0).padStart(7)}  EV/EBITDA ${multiple.padStart(7)}  premium ${premium ? (premium.premium * 100).toFixed(0) + "%" : "n/a"}  ${figures.period}`,
+        `kept  ${candidate.target.padEnd(24)} ${deals.at(-1)!.industryGroup.padEnd(28)} EV ${enterpriseValue.toFixed(0).padStart(7)}  EV/EBITDA ${multiple.padStart(7)} ${stated ? "proxy" : "filed"}  premium ${premium ? (premium.premium * 100).toFixed(0) + "%" : "n/a"}  ${figures.period}`,
       );
     } catch (error) {
       dropped.push(`${label}: ${error instanceof Error ? error.message : String(error)}`);
@@ -336,7 +688,7 @@ async function main(): Promise<void> {
   const library: PrecedentLibrary = {
     builtOn: iso(new Date()),
     method:
-      "Offer price verified against the announcement press release filed with the SEC. Revenue, EBITDA (adjusted for one-off items the target filed) and net debt are the target's last twelve months as filed before the announcement, read from its XBRL facts. Equity value is the offer price times diluted shares (treasury method at the offer price); enterprise value adds net debt, minority interest, preferred stock and pension deficit, less long-term and equity-method investments.",
+      "Offer price verified against the announcement press release filed with the SEC (for stock and mixed deals, the value per share the release states). Revenue and net debt are the target's last twelve months as filed before the announcement, read from its XBRL facts. EBITDA is on the adjusted basis bankers use: where the merger proxy states the deal's multiple of last-twelve-months EBITDA, that multiple, quoted; otherwise the filed EBITDA before one-off items and stock-based compensation. Premiums are over the one-day unaffected share price, as the release or proxy states them. Equity value is the offer price times diluted shares (treasury method at the offer price); enterprise value adds net debt, minority interest, preferred stock and pension deficit, less long-term and equity-method investments.",
     deals: deals.sort((a, b) => b.announced.localeCompare(a.announced)),
   };
   if (only.length === 0) await writeFile(PATH, JSON.stringify(library, null, 1) + "\n");
@@ -345,7 +697,8 @@ async function main(): Promise<void> {
   for (const line of dropped) console.log(`  ${line}`);
 }
 
-main().catch((error) => {
+// Run when called as a script; importing it (to reuse the readers) does nothing.
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main().catch((error) => {
   console.error(error instanceof Error ? error.message : error);
   process.exit(1);
 });

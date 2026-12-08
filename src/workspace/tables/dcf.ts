@@ -7,6 +7,7 @@ import type { SheetCell, SheetColumn, SheetRow } from "@/components/ui/Sheet";
 import type { DCFAssumptions, DCFOutput, SensitivityMatrix } from "@/engines/dcf";
 import { VALUATION_CASES, type ValuationCase } from "@/engines/shared/defaults";
 import { riskFreeBond } from "@/data/reference/local";
+import { risklessLocalRate } from "@/data/reference";
 import { displayCurrency, longDate, multiple, percent, projectionYearLabel, type FigureKind, moneyMillions, moneyUnit } from "@/workspace/format";
 import type { DcfSettings, WorkspaceInputs, WorkspaceResults } from "@/workspace/model";
 import { setDcfSetting } from "@/workspace/store";
@@ -79,7 +80,7 @@ export function dcfSummaryRows(
         ),
       ),
     },
-    { key: "minority", label: "Less: noncontrolling interests", cells: each((_, a) => model(a.minorityInterest, "millions", "From the latest balance sheet.")) },
+    { key: "minority", label: "Less: noncontrolling interests", cells: each((_, a) => model(a.minorityInterest, "millions", settings?.minorityBasis ?? "From the latest balance sheet.")) },
     { key: "preferred", label: "Less: preferred stock", cells: each((_, a) => model(a.preferredEquity, "millions", "From the latest balance sheet.")) },
     ...extras,
     {
@@ -92,7 +93,7 @@ export function dcfSummaryRows(
           tape(
             term("Enterprise value", o.enterpriseValue, "millions", "model"),
             term("Net debt", a.netDebt, "millions", "derived", "−"),
-            term("Noncontrolling interests", a.minorityInterest, "millions", "reported", "−"),
+            term("Noncontrolling interests", a.minorityInterest, "millions", "derived", "−"),
             term("Preferred stock", a.preferredEquity, "millions", "reported", "−"),
             ...(Math.abs(other) > 0.5 ? [term("Stakes less pension deficit and leases", other, "millions", "input", "+")] : []),
           ),
@@ -211,13 +212,23 @@ function settingRow(spec: SettingSpec, inputs: WorkspaceInputs, defaults: Worksp
 }
 
 /** Where the starting cost of debt came from: the rating the company's interest cover earns. */
+function riskFreeBasis(currency: string): string {
+  const adjusted = risklessLocalRate(currency, { value: 0, asOf: "", source: "", url: "" });
+  if (!(adjusted.defaultSpread > 0)) return `Starting value: the ${riskFreeBond(currency)}.`;
+  return `Starting value: the ${riskFreeBond(currency)} less ${adjusted.country}'s sovereign default spread of ${(adjusted.defaultSpread * 100).toFixed(2)}% (Damodaran). The government's own credit risk is in the country risk premium, so it is taken out here rather than counted twice.`;
+}
+
 function costOfDebtBasis(defaults: WorkspaceInputs): string {
   const rating = defaults.dcf.creditRating;
   if (!rating) return "Starting value: the risk-free rate plus a default spread from Damodaran.";
   const cover =
     rating.interestCover === null
-      ? "no interest expense"
-      : `interest cover (EBIT ÷ interest expense) of ${rating.interestCover.toFixed(1)}x`;
+      ? rating.netCash
+        ? "net cash, with interest income covering interest expense"
+        : "no interest expense"
+      : rating.netCash
+        ? `interest cover on net interest (EBIT ÷ interest expense less interest income, as the company holds more cash than debt) of ${rating.interestCover.toFixed(1)}x`
+        : `interest cover (EBIT ÷ interest expense) of ${rating.interestCover.toFixed(1)}x`;
   return `Starting value: the risk-free rate plus Damodaran's default spread for a ${rating.rating} rating, the grade ${cover} earns. What the company pays on old debt can sit well below what new debt would cost.`;
 }
 
@@ -237,7 +248,7 @@ export function waccRows(
     columns: valueColumn,
     rows: [
       { key: "section-equity", label: "Cost of equity" },
-      setting({ field: "riskFreeRate", label: "Risk-free rate", kind: "percent", decimals: 2, min: 0, max: 0.2, basis: `Starting value: the ${riskFreeBond(displayCurrency())}.` }),
+      setting({ field: "riskFreeRate", label: "Risk-free rate", kind: "percent", decimals: 2, min: 0, max: 0.2, basis: riskFreeBasis(displayCurrency()) }),
       setting({ field: "beta", label: "Beta", kind: "number", decimals: 2, min: 0, max: 4, basis: `Starting value: the ${tableName}, with debt and cash taken out, relevered at this company's debt ÷ market value of equity (the industry's ratio when there is no share price).` }),
       setting({ field: "equityRiskPremium", label: "Equity risk premium", kind: "percent", decimals: 2, min: 0, max: 0.2, basis: `Starting value: ${premiumBasis}.` }),
       setting({ field: "sizePremium", label: "Size premium", kind: "percent", decimals: 2, min: 0, max: 0.2, basis: "Starting value: none. Add one for a small company." }),
@@ -271,8 +282,18 @@ export function terminalRows(inputs: WorkspaceInputs, defaults: WorkspaceInputs,
         // A growth rate at or above the discount rate has no finite value, so the entry stops a quarter point below WACC.
         max: Math.min(0.08, Math.floor((output.wacc.wacc - 0.0025) * 10000) / 10000),
         rangeNote: `it must stay below WACC, ${percent(output.wacc.wacc, 2)}`,
-        basis: "Starting value: 2.5%, about long-run nominal growth. It must stay below WACC.",
+        basis: `Starting value: ${percent(defaults.dcf.terminalGrowthRate, 2)}, long-run nominal growth of 2.5% capped at the risk-free rate in the company's currency (${percent(defaults.dcf.riskFreeRate, 2)}): no business outgrows its economy for ever. It must stay below WACC.`,
       }),
+      ...(inputs.dcf.normaliseTerminalYear
+        ? [setting({
+            field: "terminalFixedAssetPercent",
+            label: "Net fixed assets, % of revenue",
+            kind: "percent",
+            min: 0,
+            max: 3,
+            basis: "Starting value: net property, plant and equipment ÷ last-twelve-months revenue, from the latest balance sheet. Growing at the terminal rate takes capital spending of D&A plus growth × these assets, as it takes working capital. Set it to zero for capital spending equal to D&A.",
+          })]
+        : []),
       {
         key: "perpetuityValue",
         label: "Terminal value",
@@ -283,7 +304,7 @@ export function terminalRows(inputs: WorkspaceInputs, defaults: WorkspaceInputs,
                 terminal.perpetuityGrowthTV,
                 "millions",
                 inputs.dcf.normaliseTerminalYear
-                  ? "A normalised final year grown one year ÷ (WACC − terminal growth): after-tax operating profit with capital spending equal to depreciation, less the working capital growth ties up."
+                  ? "A normalised final year grown one year ÷ (WACC − terminal growth): after-tax operating profit, less the working capital and fixed assets growth ties up (capital spending of D&A plus growth × net fixed assets)."
                   : "Final-year cash flow × (1 + terminal growth) ÷ (WACC − terminal growth).",
               ),
         ],
@@ -310,7 +331,7 @@ export function terminalRows(inputs: WorkspaceInputs, defaults: WorkspaceInputs,
           ? "Starting value: long-term investments from the latest balance sheet. They earn nothing in the projected cash flows, so they are netted against debt like cash. Untick the switch below if they support the business."
           : "Starting value: long-term investments from the latest balance sheet. The switch below leaves them in the business, so they add nothing to value.",
       }),
-      setting({ field: "minorityInterest", label: "Noncontrolling interests", kind: "millions", min: 0, max: 5e6, basis: "Starting value: from the latest balance sheet." }),
+      setting({ field: "minorityInterest", label: "Noncontrolling interests", kind: "millions", min: 0, max: 5e6, basis: `Starting value: ${defaults.dcf.minorityBasis ?? "from the latest balance sheet."}` }),
       setting({ field: "preferredEquity", label: "Preferred stock", kind: "millions", min: 0, max: 5e6, basis: "Starting value: from the latest balance sheet." }),
       setting({ field: "equityInvestments", label: "Equity-method stakes, added", kind: "millions", min: 0, max: 5e6, basis: "Starting value: investments in associates and joint ventures from the latest balance sheet. Their share of profit is not in EBITDA, so they are added at book value; replace it with a market value where there is one." }),
       setting({ field: "pensionDeficit", label: "Pension deficit, taken off", kind: "millions", min: -5e6, max: 5e6, basis: "Starting value: pension and retiree medical obligations in excess of plan assets, from the latest balance sheet, before tax. A surplus is negative." }),

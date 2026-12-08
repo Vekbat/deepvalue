@@ -47,7 +47,7 @@ import {
 } from "@/engines/shared/projections";
 
 import { adjustedFinancials, defaultEbitdaAdjustments, type EbitdaAdjustments } from "./adjustments";
-import { shareCount, type ShareCount } from "./capital";
+import { minorityClaim, shareCount, type ShareCount } from "./capital";
 import { startingPeers } from "./peers";
 
 const MILLION = 1_000_000;
@@ -90,6 +90,10 @@ export interface DcfSettings {
   addBackSBC: boolean;
   netDebt: number;
   minorityInterest: number;
+  /** How the noncontrolling interests were valued, in words. */
+  minorityBasis?: string;
+  /** Their share of the last twelve months' profit: what a buyout pays out to them each year while their claim stays in place. */
+  minorityProfit?: number;
   preferredEquity: number;
   /** Long-term investments: counted as cash when the workspace treats investments as cash, else left out. */
   otherAdjustments: number;
@@ -106,6 +110,8 @@ export interface DcfSettings {
   shareBasis: string;
   /** Grow a normalised final year into the perpetuity: capex equal to D&A. */
   normaliseTerminalYear: boolean;
+  /** Net fixed assets as a share of revenue: the normalised final year reinvests growth × these, on top of D&A. */
+  terminalFixedAssetPercent: number;
   /** Share of the first projection year already passed at the valuation date. */
   stubFraction: number;
   /** The date the company is valued at, ISO: the share price's date, else the latest period end. */
@@ -113,7 +119,7 @@ export interface DcfSettings {
   /** End of the period the projection starts from, ISO. */
   periodEnd: string | null;
   /** The credit rating the cost of debt was read from, and the interest cover that gave it. */
-  creditRating: { rating: string; interestCover: number | null } | null;
+  creditRating: { rating: string; interestCover: number | null; netCash?: boolean } | null;
 }
 
 export interface DealTranche {
@@ -167,6 +173,10 @@ export interface LboDeal {
   baseRateForecast: number[];
   /** Yearly sponsor monitoring fee, in dollars. */
   managementFee: number;
+  /** The most interest deductible for tax in a year, as a share of EBITDA; null for no limit. */
+  interestDeductionCap?: number | null;
+  /** How the starting exit multiple was chosen, in words. */
+  exitNote?: string;
 }
 
 export interface WorkspaceInputs {
@@ -189,6 +199,11 @@ export interface WorkspaceInputs {
   investmentsAsCash: boolean;
   /** Reported to adjusted EBITDA for the last twelve months. */
   ebitdaAdjustments: EbitdaAdjustments;
+  /**
+   * Trading multiples on EBITDA before stock-based compensation, for the company and every peer
+   * alike: the basis software and other share-paying sectors are quoted on. Off, both are after it.
+   */
+  ebitdaBeforeStockComp?: boolean;
 }
 
 // ── Reading the financials ──────────────────────────────────────────────────
@@ -211,6 +226,11 @@ export interface EntryFigures {
   ltmCapex: number;
   dilutedShares: number;
   shareCount: ShareCount;
+  /**
+   * Claims that rank ahead of the common equity and stay in place through a buyout: noncontrolling
+   * interests, preferred stock and the pension deficit, less equity-method stakes. In dollars.
+   */
+  otherClaims: number;
 }
 
 export interface EntryOptions {
@@ -218,6 +238,8 @@ export interface EntryOptions {
   price?: number | null;
   /** Long-term investments count as cash in net debt. Default true. */
   investmentsAsCash?: boolean;
+  /** Claims ahead of the common equity other than net debt, in dollars. Default none. */
+  otherClaims?: number;
 }
 
 const finite = (value: number | null | undefined, fallback = 0): number =>
@@ -250,18 +272,47 @@ export function entryFigures(financials: HistoricalFinancials, options: EntryOpt
     ltmCapex: Math.abs(finite(cashFlow?.capitalExpenditure)),
     dilutedShares: count.shares,
     shareCount: count,
+    otherClaims: options.otherClaims ?? 0,
   };
 }
 
+/**
+ * Claims ahead of the common equity other than net debt, in dollars, as the DCF's equity bridge
+ * states them: the buyout prices and exits on the same claims, so its multiples tie to the comps.
+ */
+export const otherClaimsOf = (inputs: Partial<Pick<WorkspaceInputs, "dcf">>): number => {
+  const dcf = inputs.dcf;
+  if (!dcf) return 0;
+  const claims =
+    finite(dcf.minorityInterest) + finite(dcf.preferredEquity) + finite(dcf.pensionDeficit) - finite(dcf.equityInvestments) + (dcf.includeLeases ? finite(dcf.leaseLiabilities) : 0);
+  return claims * MILLION;
+};
+
 /** The options entryFigures takes, from the inputs and the share price in use. */
-export const entryOptions = (inputs: Pick<WorkspaceInputs, "investmentsAsCash">, price: number | null): EntryOptions => ({
+export const entryOptions = (inputs: Pick<WorkspaceInputs, "investmentsAsCash"> & Partial<Pick<WorkspaceInputs, "dcf">>, price: number | null): EntryOptions => ({
   price,
   investmentsAsCash: inputs.investmentsAsCash,
+  otherClaims: otherClaimsOf(inputs),
 });
 
 // ── Defaults ────────────────────────────────────────────────────────────────
 
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
+
+/** Long-run nominal growth, never above the risk-free rate of the company's currency: no business outgrows its economy for ever. */
+export const LONG_RUN_GROWTH = 0.025;
+export const defaultTerminalGrowth = (riskFreeRate: number): number =>
+  Math.round(clamp(Math.min(LONG_RUN_GROWTH, riskFreeRate), 0, LONG_RUN_GROWTH) * 10000) / 10000;
+
+/** Net property, plant and equipment ÷ last-twelve-months revenue, from the latest balance sheet. */
+export function fixedAssetPercent(financials: HistoricalFinancials): number {
+  const sheet = financials.ltm.balanceSheet ?? latest(financials.annual.balanceSheets);
+  const income = financials.ltm.incomeStatement ?? latest(financials.annual.incomeStatements);
+  const revenue = finite(income?.revenue);
+  const assets = finite(sheet?.propertyPlantEquipmentNet);
+  if (!(revenue > 0) || !(assets > 0)) return 0;
+  return Math.round(clamp(assets / revenue, 0, 3) * 1000) / 1000;
+}
 
 export function defaultDcfSettings(
   financials: HistoricalFinancials,
@@ -276,8 +327,13 @@ export function defaultDcfSettings(
 
   // Cost of debt: the risk-free rate plus the default spread for the rating the
   // company's interest cover implies, not the coupon on debt raised years ago.
-  const interest = finite(income?.interestExpense, finite(annualIncome?.interestExpense));
+  const grossInterest = finite(income?.interestExpense, finite(annualIncome?.interestExpense));
   const ebit = finite(income?.operatingIncome, finite(annualIncome?.operatingIncome));
+  // A company holding more cash than debt is rated on its interest net of what its cash earns:
+  // lenders look through gross interest to a borrower that could repay them from the bank.
+  const netCash = entry.totalDebt > 0 && entry.netDebt + entry.longTermInvestments < 0;
+  const interestIncome = Math.max(finite(income?.interestIncome, finite(annualIncome?.interestIncome)), 0);
+  const interest = netCash ? grossInterest - interestIncome : grossInterest;
   const interestCover = interest > 0 ? ebit / interest : null;
   // No interest paid: rated on its operating profit alone, top grade if it makes one.
   const grade = ratingForInterestCover(interestCover ?? (ebit > 0 ? Number.POSITIVE_INFINITY : 0));
@@ -285,6 +341,7 @@ export function defaultDcfSettings(
 
   // Capital structure at market value when there is a price, else the industry's.
   const marketValue = quote && entry.dilutedShares > 0 ? quote.price * entry.dilutedShares : null;
+  const minorities = minorityClaim(financials, marketValue);
   const debtToEquity =
     marketValue !== null && marketValue > 0 ? entry.totalDebt / marketValue : reference.industryDebtToEquity;
   const debtWeight = debtToEquity / (1 + debtToEquity);
@@ -317,7 +374,7 @@ export function defaultDcfSettings(
     equityWeight: 1 - debtWeight,
     debtWeight,
     waccOverride: null,
-    terminalGrowthRate: 0.025,
+    terminalGrowthRate: defaultTerminalGrowth(reference.riskFreeRate),
     exitMultiple,
     // The perpetuity method leads; the exit multiple is its cross-check.
     terminalValueMethod: "perpetuity",
@@ -325,7 +382,9 @@ export function defaultDcfSettings(
     useMidYearConvention: true,
     addBackSBC: false,
     netDebt: entry.netDebt / MILLION,
-    minorityInterest: finite(sheet?.minorityInterest) / MILLION,
+    minorityInterest: minorities.value / MILLION,
+    minorityBasis: minorities.basis,
+    minorityProfit: minorities.shareOfProfit / MILLION,
     preferredEquity: finite(sheet?.preferredStock) / MILLION,
     // Long-term investments earn nothing in the projected cash flows, so they count as cash.
     otherAdjustments: entry.longTermInvestments / MILLION,
@@ -338,10 +397,11 @@ export function defaultDcfSettings(
     dilutedShares: entry.dilutedShares / MILLION,
     shareBasis: entry.shareCount.basis,
     normaliseTerminalYear: true,
+    terminalFixedAssetPercent: fixedAssetPercent(financials),
     stubFraction: Math.round(stubFraction * 1000) / 1000,
     valuationDate,
     periodEnd,
-    creditRating: { rating: grade.rating, interestCover },
+    creditRating: { rating: grade.rating, interestCover, netCash },
   };
 }
 
@@ -379,6 +439,14 @@ export function defaultDeal(
   // Short rates sit a little under the ten-year yield.
   const baseRate = Math.max(reference.riskFreeRate - 0.005, 0.01);
   const sizing = debtCapacity(entry, baseRate);
+  const pricing = debtPricing(sizing.termLoan + sizing.notes);
+  // Exit: no higher than the industry trades at, so the return does not rest on selling at a takeover price.
+  const industry = reference.industryEvToEbitda;
+  const exitMultiple = industry !== undefined && industry > 0 ? Math.min(entryMultiple, industry) : entryMultiple;
+  const exitNote =
+    industry !== undefined && industry > 0 && industry < entryMultiple
+      ? `Starting value: ${industry.toFixed(1)}x, what the industry trades at (Damodaran), below the ${entryMultiple.toFixed(1)}x paid at entry: the entry price carries a takeover premium a later buyer need not pay.`
+      : "Starting value: the same multiple as at entry, which is no higher than the industry trades at, so returns do not depend on a re-rating.";
 
   return {
     entryMode: hasPrice ? "premium" : "multiple",
@@ -405,7 +473,7 @@ export function defaultDeal(
         name: "Term loan B",
         type: "TLB",
         multipleOfEbitda: sizing.termLoan,
-        spread: 0.03,
+        spread: pricing.termLoanSpread,
         amortizationPct: 0.01,
         cashSweepPct: 1,
         cashSweepPriority: 1,
@@ -416,13 +484,15 @@ export function defaultDeal(
         type: "seniorUnsecured",
         multipleOfEbitda: sizing.notes,
         rateType: "fixed",
-        fixedRate: 0.08,
+        fixedRate: Math.round((baseRate + pricing.notesSpread) * 10000) / 10000,
         maturityYears: 8,
         callProtectionYears: 2,
       }),
     ],
     exitYear: Math.min(5, projectionYears),
-    exitMultiple: entryMultiple,
+    exitMultiple,
+    exitNote,
+    interestDeductionCap: INTEREST_DEDUCTION_CAP,
     exitCostsPct: 0.02,
     managementDilutionPct: 0,
     baseRateForecast: new Array<number>(projectionYears).fill(baseRate),
@@ -436,9 +506,20 @@ export const LEVERAGE_CAP = 6;
 const MIN_INTEREST_COVER = 2;
 /** EBITDA less capital spending must cover cash interest at least this many times. */
 const MIN_CASH_COVER = 1.5;
-/** Spread over the base rate on the term loan, and the coupon on the notes, as in the default tranches. */
-const TERM_LOAN_SPREAD = 0.03;
-const NOTES_COUPON = 0.08;
+/** The most interest deductible for tax, as a share of EBITDA: the US, UK and EU limit. */
+export const INTEREST_DEDUCTION_CAP = 0.3;
+
+/**
+ * What buyout debt costs at a given total leverage, over the base rate: a rough grid of leveraged
+ * loan margins and high-yield spreads, which widen as a borrower carries more debt (BB-type credit
+ * up to 4x, single B to 6x, weaker beyond). A starting point, not a quote.
+ */
+export function debtPricing(totalTurns: number): { termLoanSpread: number; notesSpread: number; grade: string } {
+  if (totalTurns <= 4) return { termLoanSpread: 0.025, notesSpread: 0.025, grade: "BB" };
+  if (totalTurns <= 5) return { termLoanSpread: 0.03, notesSpread: 0.035, grade: "B+" };
+  if (totalTurns <= 6) return { termLoanSpread: 0.035, notesSpread: 0.045, grade: "B" };
+  return { termLoanSpread: 0.045, notesSpread: 0.06, grade: "B− or below" };
+}
 
 /**
  * How much debt the company can carry at entry, in turns of LTM EBITDA: the
@@ -451,26 +532,37 @@ export function debtCapacity(entry: Pick<EntryFigures, "ltmEbitda" | "ltmCapex">
   notes: number;
   note: string;
 } {
-  const rate = (2 / 3) * (baseRate + TERM_LOAN_SPREAD) + (1 / 3) * NOTES_COUPON;
   if (!(entry.ltmEbitda > 0)) {
     return { termLoan: 0, notes: 0, note: "No debt: EBITDA is not positive, so no lender would lend against it." };
   }
   const capexShare = Math.min(Math.max(entry.ltmCapex / entry.ltmEbitda, 0), 1);
-  const byCover = 1 / (MIN_INTEREST_COVER * rate);
-  const byCash = (1 - capexShare) / (MIN_CASH_COVER * rate);
-  const limits = [
+  // The rate depends on how much is borrowed, and how much can be borrowed on the rate: settle the two together.
+  const blended = (turns: number): number => {
+    const pricing = debtPricing(turns);
+    return (2 / 3) * (baseRate + pricing.termLoanSpread) + (1 / 3) * (baseRate + pricing.notesSpread);
+  };
+  const limitsAt = (rate: number) => [
     { turns: LEVERAGE_CAP, why: `the ${LEVERAGE_CAP}x lenders rarely go beyond` },
-    { turns: byCover, why: `EBITDA covering interest ${MIN_INTEREST_COVER} times` },
-    { turns: byCash, why: `EBITDA less capital spending (${Math.round(capexShare * 100)}% of EBITDA) covering interest ${MIN_CASH_COVER} times` },
+    { turns: 1 / (MIN_INTEREST_COVER * rate), why: `EBITDA covering interest ${MIN_INTEREST_COVER} times` },
+    { turns: (1 - capexShare) / (MIN_CASH_COVER * rate), why: `EBITDA less capital spending (${Math.round(capexShare * 100)}% of EBITDA) covering interest ${MIN_CASH_COVER} times` },
   ];
-  const binding = limits.reduce((a, b) => (b.turns < a.turns ? b : a));
-  const total = Math.max(Math.floor(binding.turns * 4) / 4, 0);
+  let total = LEVERAGE_CAP;
+  let rate = blended(total);
+  let binding = limitsAt(rate)[0]!;
+  for (let i = 0; i < 6; i += 1) {
+    binding = limitsAt(rate).reduce((a, b) => (b.turns < a.turns ? b : a));
+    const next = Math.max(Math.floor(binding.turns * 4) / 4, 0);
+    const nextRate = blended(next);
+    if (next === total && nextRate === rate) break;
+    total = next;
+    rate = nextRate;
+  }
   const termLoan = Math.round(((total * 2) / 3) * 4) / 4;
   const notes = Math.max(total - termLoan, 0);
   return {
     termLoan,
     notes,
-    note: `Starting value: ${total.toFixed(2)}x EBITDA in all, two thirds term loan and one third notes. That is the most the company can carry, set by ${binding.why}, at about ${(rate * 100).toFixed(1)}% interest.`,
+    note: `Starting value: ${total.toFixed(2)}x EBITDA in all, two thirds term loan and one third notes. That is the most the company can carry, set by ${binding.why}, at about ${(rate * 100).toFixed(1)}% interest, the cost of ${debtPricing(total).grade}-type debt at that leverage.`,
   };
 }
 
@@ -515,6 +607,7 @@ export function defaultInputs(
       deals: [],
       investmentsAsCash: true,
       ebitdaAdjustments,
+      ebitdaBeforeStockComp: false,
     },
     notes,
     fieldNotes,
@@ -568,6 +661,7 @@ export function dcfAssumptionsFor(
     terminalValueMethod: settings.terminalValueMethod,
     blendWeight: settings.blendWeight,
     normaliseTerminalYear: settings.normaliseTerminalYear,
+    terminalFixedAssetPercent: settings.terminalFixedAssetPercent,
     stubFraction: settings.stubFraction,
     // Long-term investments count as cash, or are left in the business.
     netDebt: settings.netDebt - (inputs.investmentsAsCash ? settings.otherAdjustments : 0),
@@ -591,7 +685,7 @@ export const isSenior = (type: DebtTrancheType): boolean => SENIOR_TYPES.include
 /** Enterprise value the deal implies at entry, in dollars. */
 export function entryEnterpriseValue(deal: LboDeal, entry: EntryFigures): number {
   if (deal.entryMode === "premium" && deal.sharePrice !== null) {
-    return deal.sharePrice * (1 + deal.premiumPct) * entry.dilutedShares + entry.netDebt;
+    return deal.sharePrice * (1 + deal.premiumPct) * entry.dilutedShares + entry.netDebt + entry.otherClaims;
   }
   return deal.entryMultiple * entry.ltmEbitda;
 }
@@ -604,11 +698,13 @@ export function transactionFor(
   deal: LboDeal,
   financials: HistoricalFinancials,
   investmentsAsCash = true,
+  otherClaims = 0,
 ): TransactionStructure {
-  const entry = entryFigures(financials, { price: offerPrice(deal), investmentsAsCash });
+  const entry = entryFigures(financials, { price: offerPrice(deal), investmentsAsCash, otherClaims });
   const ebitda = Math.max(entry.ltmEbitda, 0);
   const enterpriseValue = entryEnterpriseValue(deal, entry);
-  const equityPurchasePrice = enterpriseValue - entry.netDebt;
+  // Minorities, preferred stock and the pension deficit stay in place: the buyer pays for the common equity.
+  const equityPurchasePrice = enterpriseValue - entry.netDebt - entry.otherClaims;
   const debtRaised = deal.tranches.reduce((acc, t) => acc + t.multipleOfEbitda * ebitda, 0);
   const advisoryFees = enterpriseValue * deal.feesPct;
   const financingFees = debtRaised * (deal.financingFeesPct ?? 0);
@@ -699,6 +795,8 @@ export function lboInputsFor(
     managementFee: deal.managementFee,
     synergies: { total: 0, phaseInPct: [0] },
     oneTimeCosts: 0,
+    interestDeductionCap: deal.interestDeductionCap ?? null,
+    claimsPayout: Math.max(inputs.dcf.minorityProfit ?? 0, 0) * MILLION,
   };
   return {
     operating: applySharedToLbo(assumptions, template),
@@ -708,6 +806,7 @@ export function lboInputsFor(
       exitCostsPct: deal.exitCostsPct,
       mgmtDilutionPct: deal.managementDilutionPct,
       dividendRecaps: new Array<number>(years).fill(0),
+      otherClaims: otherClaimsOf(inputs),
     },
   };
 }
@@ -747,8 +846,8 @@ export const LARGEST_BUYOUT_USD = 75e9;
 const ROUGH_USD: Record<string, number> = { USD: 1, EUR: 1.1, GBP: 1.3, CHF: 1.15, CAD: 0.72, AUD: 0.66, JPY: 0.0067 };
 
 /** Too large for a buyout: the reason no sponsor range is shown, or null. */
-export function tooLargeForBuyout(financials: HistoricalFinancials, deal: LboDeal, investmentsAsCash = true): string | null {
-  const entry = entryFigures(financials, { price: offerPrice(deal), investmentsAsCash });
+export function tooLargeForBuyout(financials: HistoricalFinancials, deal: LboDeal, investmentsAsCash = true, otherClaims = 0): string | null {
+  const entry = entryFigures(financials, { price: offerPrice(deal), investmentsAsCash, otherClaims });
   const usdPerUnit = ROUGH_USD[financials.currency.toUpperCase()];
   if (usdPerUnit === undefined || !(entry.ltmEbitda > 0)) return null;
   const enterpriseValueUsd = entryEnterpriseValue(deal, entry) * usdPerUnit;
@@ -785,22 +884,22 @@ export function sponsorPrice(
   const debtRaised = deal.tranches.reduce((acc, t) => acc + t.multipleOfEbitda * entry.ltmEbitda, 0);
   // Search from the price at which the sponsor's cheque is a tenth of the debt raised, up to 80x EBITDA.
   const lowest = Math.max(
-    ((debtRaised * (1.1 - (deal.financingFeesPct ?? 0)) - entry.cash) / (1 + deal.feesPct)),
+    ((debtRaised * (1.1 - (deal.financingFeesPct ?? 0)) - entry.cash + entry.otherClaims) / (1 + deal.feesPct)),
     entry.ltmEbitda,
-    entry.netDebt > 0 ? entry.netDebt * 1.02 : 0,
+    entry.netDebt + entry.otherClaims > 0 ? (entry.netDebt + entry.otherClaims) * 1.02 : 0,
   );
   const highest = entry.ltmEbitda * 80;
 
   const returnAt = (enterpriseValue: number): number | null => {
     try {
       const priced: LboDeal = { ...deal, entryMode: "multiple", entryMultiple: enterpriseValue / entry.ltmEbitda };
-      return calculateLBOCore(financials, transactionFor(priced, financials, inputs.investmentsAsCash), operating, exit).returns.grossIrr;
+      return calculateLBOCore(financials, transactionFor(priced, financials, inputs.investmentsAsCash, entry.otherClaims), operating, exit).returns.grossIrr;
     } catch {
       return null;
     }
   };
   const perShare = (enterpriseValue: number | null): number | null =>
-    enterpriseValue === null ? null : (enterpriseValue - entry.netDebt) / entry.dilutedShares;
+    enterpriseValue === null ? null : (enterpriseValue - entry.netDebt - entry.otherClaims) / entry.dilutedShares;
 
   const demanding = solveAbilityToPay({ returnAt, targetReturn: SPONSOR_RETURN_BAND.demanding, low: lowest, high: highest });
   const minimum = solveAbilityToPay({ returnAt, targetReturn: SPONSOR_RETURN_BAND.minimum, low: lowest, high: highest });
@@ -810,7 +909,7 @@ export function sponsorPrice(
     atDemandingReturn: perShare(demanding.value ?? lowest),
     atMinimumReturn: perShare(minimum.value),
     reason: null,
-    tooLarge: tooLargeForBuyout(financials, inputs.deal, inputs.investmentsAsCash),
+    tooLarge: tooLargeForBuyout(financials, inputs.deal, inputs.investmentsAsCash, entry.otherClaims),
   };
 }
 
@@ -835,7 +934,7 @@ export function entryExitGrid(
     const entryMultiple = entryMultipleInUse + entryStep;
     // At the entry in use the deal is priced exactly as it is; elsewhere at the multiple.
     const priced: LboDeal = entryStep === 0 ? inputs.deal : { ...inputs.deal, entryMode: "multiple", entryMultiple };
-    const transaction = transactionFor(priced, financials, inputs.investmentsAsCash);
+    const transaction = transactionFor(priced, financials, inputs.investmentsAsCash, entry.otherClaims);
     for (const exitStep of steps) {
       const exitMultiple = exit.exitMultiple + exitStep;
       let irr: number | null = null;
@@ -848,6 +947,30 @@ export function entryExitGrid(
     }
   }
   return cells;
+}
+
+// ── The DCF's range ─────────────────────────────────────────────────────────
+
+/** How far either side of the base case the football field's DCF bar reaches, in WACC and in terminal growth. */
+export const DCF_RANGE_STEP = 0.005;
+
+/**
+ * The DCF's range as bankers draw it: the base case at WACC half a point either side and terminal
+ * growth half a point either side, read from the base case's own sensitivity grid. Null when the grid
+ * has no finite value near its centre.
+ */
+export function dcfRange(output: DCFOutput): { low: number; high: number } | null {
+  // The grid is built in half-point steps around the base case, so its centre and the cells beside it are the range.
+  const grid = output.sensitivityWACCvsTerminalGrowth;
+  const around = (length: number): number[] => {
+    const centre = Math.floor(length / 2);
+    return [centre - 1, centre, centre + 1].filter((i) => i >= 0 && i < length);
+  };
+  const cells = around(grid.rowValues.length)
+    .flatMap((r) => around(grid.colValues.length).map((c) => grid.matrix[r]?.[c]))
+    .filter((value): value is number => typeof value === "number" && Number.isFinite(value));
+  if (cells.length === 0) return null;
+  return { low: Math.min(...cells), high: Math.max(...cells) };
 }
 
 // ── Results ─────────────────────────────────────────────────────────────────
@@ -887,7 +1010,7 @@ export function evaluate(
   });
 
   const dcfAssumptions = forEachCase((c) => dcfAssumptionsFor(inputs, historicals, c));
-  const transaction = transactionFor(inputs.deal, financials, inputs.investmentsAsCash);
+  const transaction = transactionFor(inputs.deal, financials, inputs.investmentsAsCash, otherClaimsOf(inputs));
   const lboInputs = forEachCase((c) => lboInputsFor(inputs, c));
 
   return {

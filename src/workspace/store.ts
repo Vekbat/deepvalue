@@ -247,6 +247,26 @@ export function setDcfSetting<K extends keyof DcfSettings>(
 }
 
 /** Long-term investments count as cash in every model's net debt, or stay in the business. */
+/** Days in a year, for turning a date into a share of a year. */
+const YEAR_MS = 365 * 86_400_000;
+
+/**
+ * Value the company at another date: the part of year one already passed follows from it. A date
+ * before the end of the latest period is taken as that period end; one more than a year after it is
+ * kept, with year one counted as all but passed (the projection still starts from those accounts).
+ */
+export function setValuationDate(inputs: WorkspaceInputs, isoDate: string): WorkspaceInputs {
+  const { periodEnd } = inputs.dcf;
+  const at = Date.parse(isoDate);
+  if (!periodEnd || !Number.isFinite(at)) return inputs;
+  const start = Date.parse(periodEnd);
+  const date = at < start ? periodEnd : isoDate;
+  const stub = Math.min(Math.max((Date.parse(date) - start) / YEAR_MS, 0), 0.99);
+  const stubFraction = Math.round(stub * 1000) / 1000;
+  if (inputs.dcf.valuationDate === date && inputs.dcf.stubFraction === stubFraction) return inputs;
+  return { ...inputs, dcf: { ...inputs.dcf, valuationDate: date, stubFraction } };
+}
+
 export function setInvestmentsAsCash(inputs: WorkspaceInputs, asCash: boolean): WorkspaceInputs {
   return inputs.investmentsAsCash === asCash ? inputs : { ...inputs, investmentsAsCash: asCash };
 }

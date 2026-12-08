@@ -178,21 +178,23 @@ const cashShareFor = (i: number, stub: number): number => (i === 0 ? 1 - stub : 
 
 type TerminalBasis = Pick<
   DCFAssumptions,
-  "normaliseTerminalYear" | "addBackSBC" | "nwcPercent" | "projectionYears"
+  "normaliseTerminalYear" | "addBackSBC" | "nwcPercent" | "projectionYears" | "terminalFixedAssetPercent"
 >;
 
 /**
- * The parts of the first year after the projection, as a + b × g: the cash
- * flow the perpetuity starts from is a × (1 + g) − c × g. Normalised, capex
- * equals D&A, so a is NOPAT (plus SBC when added back) and c is the working
- * capital revenue growth ties up. Otherwise a is the last year's UFCF.
+ * The parts of the first year after the projection: the cash flow the
+ * perpetuity starts from is a × (1 + g) − c × g. Normalised, a is NOPAT (plus
+ * SBC when added back) and c is the capital growth ties up: working capital and
+ * net fixed assets, each held at its share of revenue. Capital spending is then
+ * D&A plus growth × fixed assets, not D&A alone, which would grow the business
+ * without investing in it. Otherwise a is the last year's UFCF.
  */
 function terminalParts(last: ProjectedYear, basis: TerminalBasis): { a: number; c: number } {
   if (!basis.normaliseTerminalYear) return { a: last.ufcf, c: 0 };
   const sbc = basis.addBackSBC ? last.sbc : 0;
   return {
     a: last.nopat + sbc,
-    c: last.revenue * getYearVal(basis.nwcPercent, basis.projectionYears - 1),
+    c: last.revenue * (getYearVal(basis.nwcPercent, basis.projectionYears - 1) + Math.max(basis.terminalFixedAssetPercent ?? 0, 0)),
   };
 }
 

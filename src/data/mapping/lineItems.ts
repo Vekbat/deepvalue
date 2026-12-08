@@ -125,6 +125,8 @@ export const LINE_RULES: LineRule[] = [
     { tag: "ProfitLoss", note: "includes income attributable to noncontrolling interests" },
   ]),
   usd("income", "_profitLoss", ["ProfitLoss"]),
+  // The minority holders' share of profit: what their stake is valued from.
+  usd("income", "minorityShareOfProfit", ["NetIncomeLossAttributableToNoncontrollingInterest"]),
   // One-off items inside operating income, taken out of adjusted EBITDA.
   // Each is positive when it reduced profit (a charge) or, for disposals, a gain.
   {

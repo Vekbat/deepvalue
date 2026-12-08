@@ -117,6 +117,11 @@ export interface DCFAssumptions {
    */
   normaliseTerminalYear?: boolean;
   /**
+   * Net fixed assets as a share of revenue, for the normalised final year: growing the business at
+   * the terminal rate takes capital spending of D&A plus growth × these assets, as it takes working capital.
+   */
+  terminalFixedAssetPercent?: number;
+  /**
    * Share of the first projection year already passed at the valuation date
    * (0–1). That part of year one's cash flow is left out, and every cash flow
    * is discounted that much less far.

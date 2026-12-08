@@ -49,6 +49,7 @@ export const LINES: LineSpec[] = [
   { statement: "income", line: "incomeTaxExpense", guide: "Income tax expense or taxation." },
   { statement: "income", line: "netIncome", guide: "Net income or profit attributable to the owners or shareholders of the parent." },
   { statement: "income", line: "_profitLoss", guide: "Profit for the year including noncontrolling interests, when printed apart from the parent's share." },
+  { statement: "income", line: "minorityShareOfProfit", guide: "Profit attributable to noncontrolling (minority) interests, when printed." },
   { statement: "income", line: "eps", guide: "Basic earnings per share." },
   { statement: "income", line: "epsDiluted", guide: "Diluted earnings per share." },
   { statement: "income", line: "weightedAverageSharesOut", guide: "Weighted average number of shares, basic." },

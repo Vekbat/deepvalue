@@ -4,7 +4,7 @@ import type { WorkspaceData } from "@/components/workspace/WorkspaceProvider";
 import { toHistoricalFinancials } from "@/data/model";
 import { loadSavedPeers, loadSnapshot } from "@/data/providers/demo";
 import { loadWorkspace } from "@/workspace/load";
-import { evaluate } from "@/workspace/model";
+import { dcfRange, evaluate } from "@/workspace/model";
 import { adjustedFinancials } from "@/workspace/adjustments";
 import { filedPeerFigures, peerFigures } from "@/workspace/peers";
 import { compsFor, type PeerData } from "@/workspace/relative";
@@ -27,8 +27,10 @@ describe("the share image's figures", () => {
   it("match the DCF and the LBO on HCA's saved data", () => {
     const results = evaluate(adjustedFinancials(toHistoricalFinancials(data.company), data.defaults.ebitdaAdjustments), data.quote, data.defaults);
     expect(SHARE_COMPUTED).toBe(Math.round(results.dcf.base.impliedSharePrice * 100) / 100);
-    expect(bar("Discounted cash flow").low).toBe(Math.round(results.dcf.downside.impliedSharePrice));
-    expect(bar("Discounted cash flow").high).toBe(Math.round(results.dcf.upside.impliedSharePrice));
+    // The bar is the base case at WACC and terminal growth half a point either side, as the app draws it.
+    const range = dcfRange(results.dcf.base)!;
+    expect(bar("Discounted cash flow").low).toBe(Math.round(range.low));
+    expect(bar("Discounted cash flow").high).toBe(Math.round(range.high));
     expect(bar("Leveraged buyout").low).toBe(Math.round(results.sponsorPrice.base.atDemandingReturn!));
     expect(bar("Leveraged buyout").high).toBe(Math.round(results.sponsorPrice.base.atMinimumReturn!));
   });

@@ -64,23 +64,9 @@ export interface SourcesAndUses {
   excessOrShortfall: number;
 }
 
-/** GP / Fund Economics for carried interest and management fee modeling */
-export interface GPEconomics {
-  /** Annual management fee as % of committed equity (e.g. 0.02 = 2%) */
-  managementFeePct: number;
-  /** Carried interest rate (e.g. 0.20 = 20%) */
-  carriedInterestPct: number;
-  /** Preferred return (hurdle rate) per year (e.g. 0.08 = 8%) */
-  preferredReturnPct: number;
-  /** GP catch-up percentage (e.g. 0.80 = 80% catch-up) */
-  catchUpPct: number;
-}
-
 export interface TransactionStructure {
   entry: EntryAssumptions;
   sourcesAndUses: SourcesAndUses;
   debtTranches: DebtTranche[];
   equityContribution: number;
-  /** Optional GP economics (management fee, carry, hurdle). Defaults applied if absent. */
-  gpEconomics?: GPEconomics | null;
 }

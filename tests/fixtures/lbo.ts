@@ -374,12 +374,6 @@ const stressTransaction: TransactionStructure = {
     excessOrShortfall: 0,
   },
   equityContribution: 295,
-  gpEconomics: {
-    managementFeePct: 0.015,
-    carriedInterestPct: 0.2,
-    preferredReturnPct: 0.08,
-    catchUpPct: 1,
-  },
 };
 
 const stressOperating: OperatingAssumptions = {

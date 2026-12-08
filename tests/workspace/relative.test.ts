@@ -161,7 +161,9 @@ describe("precedents in the workspace", () => {
     const subject = figures.get("KO")!;
     const result = precedentsFor(subject, SAMPLE_DEALS, 60);
     const ebitda = result.implied.find((range) => range.method === "evEbitda")!;
-    const expected = (subject.ebitda! * ebitda.applied.mid - subject.netDebtAndOtherClaims!) / subject.dilutedShares!;
+    // The deals' EBITDA is before stock-based compensation, so the company's is put on the same basis.
+    const adjusted = subject.ebitda! + Math.max(subject.stockCompensation ?? 0, 0);
+    const expected = (adjusted * ebitda.applied.mid - subject.netDebtAndOtherClaims!) / subject.dilutedShares!;
     expect(ebitda.mid).toBeCloseTo(expected, 6);
     const premium = result.implied.find((range) => range.method === "premium")!;
     expect(premium.mid).toBeCloseTo(60 * (1 + result.statistics.premium!.median), 9);

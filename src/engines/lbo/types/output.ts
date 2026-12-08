@@ -129,34 +129,16 @@ export interface ValueCreationBridgeItem {
   pct: number | null;
 }
 
-export interface GPEconomicsOutput {
-  /** Total management fees paid over holding period */
-  totalManagementFees: number;
-  /** Carried interest paid to GP */
-  carryPaid: number;
-  /** Preferred return threshold (accrued over holding period) */
-  preferredReturnAccrued: number;
-  /** GP IRR on carry + fees */
-  gpIrr: number | null;
-  /** LP net IRR after fees and carry */
-  lpNetIrr: number | null;
-  /** LP net MOIC after fees and carry */
-  lpNetMoic: number | null;
-}
-
 export interface ReturnsOutput {
   cashFlows: number[];
   totalDividends: number;
   grossIrr: number | null;
-  netIrr: number | null;
   grossMoic: number | null;
-  netMoic: number | null;
   entryEquityValue: number;
   exitEquityValue: number;
   sponsorEquityInvested: number;
   sponsorExitEquity: number;
   valueCreationBridge: ValueCreationBridgeItem[];
-  gpEconomics: GPEconomicsOutput;
 }
 
 export interface ExitMultipleYearSensitivityCell {

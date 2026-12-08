@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { buildFootballField, METHOD_LABEL, type FootballField, type MissingRange, type ValuationRange } from "@/engines/football/engine";
 import { percent, perShare } from "@/workspace/format";
-import { SPONSOR_RETURN_BAND } from "@/workspace/model";
+import { dcfRange, SPONSOR_RETURN_BAND } from "@/workspace/model";
 import { relativeRanges } from "@/workspace/relative";
 
 const COUNT_WORD: Record<number, string> = { 3: "Three", 4: "Four", 5: "Five" };
@@ -21,7 +21,8 @@ export function useFootballField(): { field: FootballField; titleFor: (shown: Fo
   const name = company.identity.name;
 
   const base = results.dcf.base.impliedSharePrice;
-  const dcfWorks = results.dcf.base.projectedFinancials.length > 0 && Number.isFinite(base);
+  const range = useMemo(() => dcfRange(results.dcf.base), [results.dcf.base]);
+  const dcfWorks = results.dcf.base.projectedFinancials.length > 0 && Number.isFinite(base) && range !== null;
   const sponsor = results.sponsorPrice.base;
 
   const field = useMemo(() => {
@@ -35,10 +36,10 @@ export function useFootballField(): { field: FootballField; titleFor: (shown: Fo
         id: "dcf",
         method: "dcf",
         label: METHOD_LABEL.dcf,
-        basis: "Downside to upside case",
-        low: results.dcf.downside.impliedSharePrice,
+        basis: "Base case, WACC and terminal growth each ±0.5%",
+        low: range!.low,
         mid: base,
-        high: results.dcf.upside.impliedSharePrice,
+        high: range!.high,
       });
     } else {
       missing.push({ id: "dcf", method: "dcf", label: METHOD_LABEL.dcf, reason: "It cannot be computed on the current assumptions." });
@@ -62,7 +63,7 @@ export function useFootballField(): { field: FootballField; titleFor: (shown: Fo
     }
     const relative = relativeRanges(comps, precedents, deals);
     return buildFootballField({ ranges: [...ranges, ...relative.ranges], missing: [...missing, ...relative.missing], sharePrice: quote?.price ?? null });
-  }, [quote, dcfWorks, base, results.dcf.downside.impliedSharePrice, results.dcf.upside.impliedSharePrice, sponsor, comps, precedents, deals]);
+  }, [quote, dcfWorks, base, range, sponsor, comps, precedents, deals]);
 
   /** The takeaway for the bars on show: with more than two methods it speaks for all of them. Sample bars are not methods. */
   const titleFor = (shown: FootballField): string => {

@@ -321,7 +321,9 @@ const projectFinancials = (
 
     const taxInterest = i === 0 ? safe(interestForTaxes[0], 0) : safe(interestForTaxes[i], 0);
     const ebt = ebit - taxInterest;
-    const cashTaxes = Math.max(ebt * operating.taxRate, 0);
+    const cap = operating.interestDeductionCap;
+    const deductible = cap !== null && cap !== undefined && cap >= 0 ? Math.min(taxInterest, Math.max(ebitda, 0) * cap) : taxInterest;
+    const cashTaxes = Math.max((ebit - deductible) * operating.taxRate, 0);
     const netIncome = ebt - cashTaxes;
 
     const capex = line.capex;
@@ -338,6 +340,7 @@ const projectFinancials = (
       changeInNwc +
       sbc -
       operating.managementFee -
+      Math.max(operating.claimsPayout ?? 0, 0) -
       oneTimeCostForYear(operating.oneTimeCosts, i);
 
     projected.push({
@@ -755,7 +758,8 @@ const buildExitAnalysis = (
   const netDebtAtExit = debtAtExit - cashAtExit;
   const exitCosts = exitEnterpriseValue * exit.exitCostsPct;
 
-  const preDilutionEquity = exitEnterpriseValue - netDebtAtExit - exitCosts;
+  // Claims that stayed in place through the buyout (minorities, preferred stock, pension deficit) are paid out of the exit value.
+  const preDilutionEquity = exitEnterpriseValue - netDebtAtExit - (exit.otherClaims ?? 0) - exitCosts;
   const managementDilution = Math.max(preDilutionEquity, 0) * exit.mgmtDilutionPct;
   const exitEquityValue = preDilutionEquity - managementDilution;
 
@@ -785,7 +789,6 @@ const buildReturns = (
   sourcesUses: SourcesAndUsesOutput,
   exitAnalysis: ExitAnalysisOutput,
   debt: DebtIterationOutput,
-  gpEcon?: import("./types/transaction").GPEconomics | null,
 ): ReturnsOutput => {
   const sponsorEquity = sourcesUses.sponsorEquity;
   const cashFlows: number[] = [-sponsorEquity];
@@ -802,78 +805,16 @@ const buildReturns = (
   const grossMoic = sponsorEquity > 0 ? (exitAnalysis.sponsorExitEquity + totalDividends) / sponsorEquity : null;
   const grossIrr = solveIrr(cashFlows);
 
-  // 3A: GP Economics — European waterfall
-  const mgmtFeePct = safe(gpEcon?.managementFeePct, 0.02);
-  const carryPct = safe(gpEcon?.carriedInterestPct, 0.20);
-  const hurdleRate = safe(gpEcon?.preferredReturnPct, 0.08);
-  const n = exitAnalysis.exitYear;
-
-  // Annual management fee (paid on committed equity each year)
-  const annualMgmtFee = sponsorEquity * mgmtFeePct;
-  const totalMgmtFees = annualMgmtFee * n;
-
-  // Total gross LP distributions (before carry)
-  const grossLpTotal = exitAnalysis.sponsorExitEquity + totalDividends;
-  // LP distributions net of management fees
-  const netLpTotal = grossLpTotal - totalMgmtFees;
-  // LP profit net of fees (above return of capital)
-  const netProfit = netLpTotal - sponsorEquity;
-
-  // Preferred return accrued over holding period
-  const preferredReturnAccrued = n > 0 ? sponsorEquity * (Math.pow(1 + hurdleRate, n) - 1) : 0;
-
-  // Carried interest: applies only to profits above preferred return
-  let carryPaid = 0;
-  if (netProfit > 0) {
-    const aboveHurdle = Math.max(0, netProfit - preferredReturnAccrued);
-    carryPaid = aboveHurdle * carryPct;
-  }
-
-  // LP net proceeds after carry
-  const lpNetExit = exitAnalysis.sponsorExitEquity - totalMgmtFees - carryPaid;
-
-  // LP net cash flows
-  const lpCashFlows: number[] = [-sponsorEquity];
-  for (let year = 1; year <= n; year += 1) {
-    const recap = safe(dividendsThroughExit[year - 1], 0);
-    lpCashFlows.push(recap - annualMgmtFee);
-  }
-  lpCashFlows[n]! += lpNetExit;
-
-  const netIrr = solveIrr(lpCashFlows);
-  const lpNetTotal = lpNetExit + totalDividends - totalMgmtFees;
-  const netMoic = sponsorEquity > 0 ? (lpNetTotal + sponsorEquity) / sponsorEquity : null;
-
-  // GP cash flows (receives fees + carry at exit)
-  const gpCashFlows: number[] = [0]; // GP doesn't invest equity
-  for (let year = 1; year <= n; year += 1) {
-    gpCashFlows.push(annualMgmtFee); // fees each year
-  }
-  gpCashFlows[n]! += carryPaid;
-  const gpIrr = solveIrr(gpCashFlows); // Note: may return null (no negative CF)
-
-  const gpEconomicsOutput: import("./types/output").GPEconomicsOutput = {
-    totalManagementFees: totalMgmtFees,
-    carryPaid,
-    preferredReturnAccrued,
-    gpIrr,
-    lpNetIrr: netIrr,
-    lpNetMoic: netMoic,
-  };
-
   return {
     cashFlows,
     totalDividends,
     grossIrr,
-    netIrr,
     grossMoic,
-    netMoic,
     entryEquityValue: entry.entryEquityValue,
     exitEquityValue: exitAnalysis.exitEquityValue,
     sponsorEquityInvested: sponsorEquity,
     sponsorExitEquity: exitAnalysis.sponsorExitEquity,
     valueCreationBridge: [],
-    gpEconomics: gpEconomicsOutput,
   };
 };
 
@@ -1032,7 +973,7 @@ const runCore = (inputs: EngineInputs): CoreOutput => {
   const waterfall = buildWaterfall(inputs.operating, projected, debt);
   const creditMetrics = buildCreditMetrics(projected, debt);
   const exitAnalysis = buildExitAnalysis(inputs.exit, sourcesUses, projected, debt);
-  const returns = buildReturns(entry, sourcesUses, exitAnalysis, debt, inputs.transaction.gpEconomics);
+  const returns = buildReturns(entry, sourcesUses, exitAnalysis, debt);
   returns.valueCreationBridge = buildValueCreationBridge(entry, exitAnalysis, debt, returns);
 
   return {

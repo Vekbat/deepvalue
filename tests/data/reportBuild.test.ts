@@ -170,7 +170,7 @@ describe("debt printed only as a total", () => {
 });
 
 describe("the risk-free rate for a company outside the US", () => {
-  it("starts from the local ten-year government yield and says where it came from", async () => {
+  it("starts from the local ten-year government yield less the sovereign default spread, and says where it came from", async () => {
     const { assembleWorkspace } = await import("@/workspace/load");
     const workspace = await assembleWorkspace(company, null, {
       financials: "Uploaded report",
@@ -178,10 +178,13 @@ describe("the risk-free rate for a company outside the US", () => {
       demoFinancials: true,
       demoPrices: true,
     });
-    expect(workspace.reference.riskFreeRate).toBe(LOCAL_RISK_FREE.GBP!.value);
+    // The UK is rated Aa3: Damodaran's default spread of 0.51% comes off the gilt yield, as it is in the country risk premium.
+    const riskless = Math.round((LOCAL_RISK_FREE.GBP!.value - 0.0051) * 10000) / 10000;
+    expect(workspace.reference.riskFreeRate).toBe(riskless);
     const note = workspace.referenceNotes.find((entry) => entry.label === "Risk-free rate")!;
     expect(note.source).toContain("Bank of England");
-    expect(workspace.defaults.dcf.riskFreeRate).toBe(LOCAL_RISK_FREE.GBP!.value);
+    expect(note.source).toContain("default spread for United Kingdom");
+    expect(workspace.defaults.dcf.riskFreeRate).toBe(riskless);
   });
 
   it("names the local bond in the currency warning", () => {

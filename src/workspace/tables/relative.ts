@@ -15,7 +15,7 @@ import {
   type CompsResult,
   type MultipleKind,
 } from "@/engines/comps/engine";
-import { DEAL_MULTIPLE_KINDS, DEAL_MULTIPLE_LABEL, type Deal, type PrecedentsResult } from "@/engines/precedents/engine";
+import { chartedPrecedentRanges, DEAL_MULTIPLE_KINDS, DEAL_MULTIPLE_LABEL, NM_EBITDA_MULTIPLE, type Deal, type PrecedentsResult } from "@/engines/precedents/engine";
 import type { Statistics } from "@/engines/shared/statistics";
 import { longDate, type FigureKind, moneyMillions } from "@/workspace/format";
 import type { WorkspaceInputs } from "@/workspace/model";
@@ -310,7 +310,9 @@ export function dealTable(result: PrecedentsResult, edit: Edit): Table {
       words(deal, deal.acquirer, "The acquirer"),
       ...DEAL_FIELDS.slice(0, 3).map((spec) => input(deal, spec)),
       figure(deal.multiples.evRevenue, "multiple", "Enterprise value ÷ the target's revenue.", "Needs an enterprise value and positive revenue."),
-      figure(deal.multiples.evEbitda, "multiple", "Enterprise value ÷ the target's EBITDA.", "Needs an enterprise value and positive EBITDA."),
+      deal.ebitdaNotMeaningful
+        ? { value: null, kind: "multiple", display: "NM", source: { kind: "missing", reason: `Not meaningful: above ${NM_EBITDA_MULTIPLE}x, the target's EBITDA was too thin for the multiple to say what was paid for its earnings. Left out of the quartiles.` } }
+        : figure(deal.multiples.evEbitda, "multiple", "Enterprise value ÷ the target's EBITDA, before stock-based compensation (the adjusted basis merger proxies use).", "Needs an enterprise value and positive EBITDA."),
       input(deal, DEAL_FIELDS[3]!),
     ],
   }));
@@ -352,7 +354,14 @@ export function precedentsImpliedTable(result: PrecedentsResult): Table {
         label: "Value per share",
         style: "total",
         cells: [range.low, range.mid, range.high].map((value) =>
-          figure(value, "perShare", isPremium ? "Share price × (1 + premium)." : "(The company's own figure × the deal multiple − net debt and other claims) ÷ diluted shares.", ""),
+          figure(
+            value,
+            "perShare",
+            isPremium
+              ? "Share price × (1 + premium)."
+              : `(The company's own ${range.method === "evEbitda" ? "EBITDA before stock-based compensation, the basis the deals are on," : "revenue"} × the deal multiple − net debt and other claims) ÷ diluted shares.`,
+            "",
+          ),
         ),
       },
     );
@@ -387,7 +396,7 @@ export function relativeSummaryTable(comps: CompsResult, precedents: PrecedentsR
   }
 
   const sample = deals.some((deal) => deal.sample);
-  const dealRanges = precedents.implied.filter((range) => range.method !== "evRevenue");
+  const dealRanges = chartedPrecedentRanges(precedents);
   if (dealRanges.length > 0) {
     rows.push({ key: "section-precedents", label: sample ? "Sample precedents (invented deals, not a valuation): value per share" : "Precedent transactions: value per share" });
     for (const range of dealRanges) {

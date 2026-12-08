@@ -32,17 +32,56 @@ export function sectorForSic(sic: string | null | undefined): Sector {
 
 /**
  * A narrower group inside a sector, where one sector holds businesses that
- * trade at very different multiples: a hospital operator is not a device maker.
- * Elsewhere the group is the sector.
+ * trade at very different multiples: a hospital operator is not a device maker,
+ * and a newspaper is not a phone company. From the SEC industry code.
  */
 export function industryGroupForSic(sic: string | null | undefined): string {
   const code = Number(sic);
   const sector = sectorForSic(sic);
   if (!sic || !Number.isFinite(code)) return sector;
-  if (within(code, 2830, 2836)) return "Pharmaceuticals and biotech";
-  if (within(code, 3840, 3851)) return "Medical devices";
-  if (sector === "Healthcare") return "Healthcare services";
-  if (within(code, 7370, 7379)) return "Software";
-  if (sector === "Software and technology") return "Hardware and semiconductors";
-  return sector;
+  switch (sector) {
+    case "Healthcare":
+      if (within(code, 2830, 2836)) return "Pharmaceuticals and biotech";
+      if (within(code, 3840, 3851)) return "Medical devices";
+      if (within(code, 8060, 8069)) return "Hospitals";
+      if (within(code, 8050, 8059) || code === 8082) return "Home health and care facilities";
+      if (code === 6324) return "Managed care";
+      if (code === 5047 || code === 5122) return "Healthcare distribution";
+      if (within(code, 8731, 8734)) return "Life science services";
+      return "Healthcare services";
+    case "Software and technology":
+      return within(code, 7370, 7379) ? "Software" : "Hardware and semiconductors";
+    case "Media and telecom":
+      return within(code, 4810, 4829) || within(code, 4890, 4899) ? "Telecom" : "Media";
+    case "Consumer":
+      if (within(code, 5812, 5813)) return "Restaurants";
+      if (within(code, 2000, 2099)) return "Food and beverage";
+      if (within(code, 2300, 2399) || within(code, 3140, 3199)) return "Apparel and footwear";
+      if (within(code, 5200, 5999)) return "Retail";
+      if (within(code, 7000, 7299) || within(code, 7900, 7999)) return "Leisure and hotels";
+      return "Consumer products";
+    case "Industrials and transport":
+      if (within(code, 3720, 3729) || within(code, 3760, 3769) || code === 3812) return "Aerospace and defense";
+      if (within(code, 4000, 4799)) return "Transport";
+      if (within(code, 4950, 4959)) return "Waste and environmental";
+      if (within(code, 7300, 7369) || within(code, 7380, 7399) || within(code, 8700, 8799)) return "Business services";
+      return "Industrial products";
+    case "Materials and energy":
+      if (within(code, 4900, 4999)) return "Utilities";
+      if (within(code, 1300, 1399) || within(code, 2900, 2999)) return "Oil and gas";
+      if (within(code, 1000, 1099) || within(code, 3300, 3399)) return "Metals and mining";
+      if (within(code, 2600, 2699)) return "Paper and packaging";
+      if (within(code, 2800, 2829) || within(code, 2850, 2899)) return "Chemicals";
+      return "Materials";
+    default:
+      return sector;
+  }
+}
+
+const HEALTHCARE_SERVICES = new Set(["Hospitals", "Home health and care facilities", "Managed care", "Healthcare distribution", "Healthcare services", "Life science services"]);
+
+/** The wider family an industry group belongs to: hospitals and home health are both healthcare services. */
+export function industryFamilyForSic(sic: string | null | undefined): string {
+  const group = industryGroupForSic(sic);
+  return HEALTHCARE_SERVICES.has(group) ? "Healthcare services" : group;
 }

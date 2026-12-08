@@ -746,9 +746,7 @@
     ],
     "totalDividends": 0,
     "grossIrr": 0.1479179725646972,
-    "netIrr": 0.11435168838500968,
     "grossMoic": 2.6259999067205366,
-    "netMoic": 3.1915647791323334,
     "entryEquityValue": 120163500000,
     "exitEquityValue": 176828289726.7934,
     "sponsorEquityInvested": 67337508000,
@@ -779,15 +777,7 @@
         "value": 0,
         "pct": 0
       }
-    ],
-    "gpEconomics": {
-      "totalManagementFees": 9427251120,
-      "carryPaid": 10399276639.451653,
-      "preferredReturnAccrued": 48067147409.53514,
-      "gpIrr": null,
-      "lpNetIrr": 0.11435168838500968,
-      "lpNetMoic": 3.1915647791323334
-    }
+    ]
   },
   "diagnostics": {
     "warnings": [

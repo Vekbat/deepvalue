@@ -233,7 +233,7 @@ export function PrecedentsTab() {
             {deals.length > 0 && <TextButton onClick={() => edit(clearDeals)}>Remove all</TextButton>}
           </>
         }
-        source={`Source: entered by hand, imported, or taken from the library of ${PRECEDENT_LIBRARY.deals.length} cash acquisitions read from SEC filings (each offer price checked against the announcement press release; revenue, EBITDA and net debt are the target's own last twelve months as filed before the deal). A CSV file needs a first row naming its columns: target, acquirer, announced, enterprise_value_musd, revenue_musd, ebitda_musd, premium_pct, consideration, source.`}
+        source={`Source: entered by hand, imported, or taken from the library of ${PRECEDENT_LIBRARY.deals.length} acquisitions read from SEC filings (each offer price checked against the announcement press release; revenue and net debt are the target's own last twelve months as filed before the deal; EBITDA is on the adjusted basis merger proxies use, before stock-based compensation and one-off items, and so is this company's when the deals are applied; premiums are over the one-day unaffected price). EBITDA multiples above 35x are marked NM and left out. A CSV file needs a first row naming its columns: target, acquirer, announced, enterprise_value_musd, revenue_musd, ebitda_musd, premium_pct, consideration, source.`}
       >
         {libraryLoaded && (broadSector || !enoughInSector) && (
           <div className="mb-3">

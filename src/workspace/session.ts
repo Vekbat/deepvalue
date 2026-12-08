@@ -8,7 +8,7 @@
 import type { WorkspaceInputs } from "./model";
 
 // 2: the DCF settings gained the valuation date, stub and normalised final year.
-const VERSION = 3;
+const VERSION = 4;
 const PREFIX = "deepvalue:session:";
 
 /** The work views own that is worth keeping; working flags and errors are not. */

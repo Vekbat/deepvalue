@@ -26,6 +26,7 @@ export const LINE_LABEL: Record<string, string> = {
   "income.incomeTaxExpense": "Income tax expense",
   "income.netIncome": "Net income",
   "income._profitLoss": "Profit including noncontrolling interests",
+  "income.minorityShareOfProfit": "Profit attributable to noncontrolling interests",
   "income.eps": "Basic earnings per share",
   "income.epsDiluted": "Diluted earnings per share",
   "income.weightedAverageSharesOut": "Basic shares",

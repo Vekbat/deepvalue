@@ -44,6 +44,8 @@ export interface IncomeStatement extends StatementHeader {
   incomeBeforeTax: Amount;
   incomeTaxExpense: Amount;
   netIncome: Amount;
+  /** Net income attributable to noncontrolling interests: outside net income above. */
+  minorityShareOfProfit: Amount;
   /** One-off items inside operating income: positive when a charge. */
   restructuringCharges: Amount;
   impairmentCharges: Amount;
@@ -192,6 +194,7 @@ export function incomeStatement(lines: Lines<IncomeStatement>): IncomeStatement 
     incomeBeforeTax: null,
     incomeTaxExpense: null,
     netIncome: null,
+    minorityShareOfProfit: null,
     restructuringCharges: null,
     impairmentCharges: null,
     gainOnDisposal: null,

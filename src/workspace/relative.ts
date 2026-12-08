@@ -7,7 +7,7 @@
 
 import { calculateComps, MINIMUM_PEERS, MULTIPLE_LABEL, type CompsResult, type MultipleKind } from "@/engines/comps/engine";
 import type { MissingRange, ValuationRange } from "@/engines/football/engine";
-import { calculatePrecedents, MINIMUM_DEALS, type Deal, type PrecedentsResult } from "@/engines/precedents/engine";
+import { calculatePrecedents, chartedPrecedentRanges, MINIMUM_DEALS, type Deal, type PrecedentsResult } from "@/engines/precedents/engine";
 import type { WorkspaceInputs } from "./model";
 import { asPeer, asSubject, claimsAhead, type PeerFigures } from "./peers";
 
@@ -38,13 +38,24 @@ export interface CompsView {
   priced: number;
 }
 
+/** EBITDA before stock-based compensation, when the multiples are read on that basis. */
+export function beforeStockComp<T extends PeerFigures>(figures: T, on: boolean): T {
+  if (!on || figures.ebitda === null) return figures;
+  return { ...figures, ebitda: figures.ebitda + Math.max(figures.stockCompensation ?? 0, 0) };
+}
+
 export function compsFor(
-  subject: PeerFigures,
-  inputs: Pick<WorkspaceInputs, "peers" | "peerPrices"> & Partial<Pick<WorkspaceInputs, "investmentsAsCash">>,
+  rawSubject: PeerFigures,
+  inputs: Pick<WorkspaceInputs, "peers" | "peerPrices"> & Partial<Pick<WorkspaceInputs, "investmentsAsCash" | "ebitdaBeforeStockComp">>,
   peerData: Record<string, PeerData | undefined>,
 ): CompsView {
   const asCash = inputs.investmentsAsCash ?? true;
-  const peers = inputs.peers.map((ticker) => peerData[ticker]).filter((peer): peer is PeerData => peer !== undefined);
+  const beforeSbc = inputs.ebitdaBeforeStockComp ?? false;
+  const subject = beforeStockComp(rawSubject, beforeSbc);
+  const peers = inputs.peers
+    .map((ticker) => peerData[ticker])
+    .filter((peer): peer is PeerData => peer !== undefined)
+    .map((peer) => beforeStockComp(peer, beforeSbc));
   const waiting = inputs.peers.filter((ticker) => peerData[ticker] === undefined);
   const priced = peers.filter((peer) => peerPrice(peer, inputs).price !== null).length;
   const result = calculateComps(
@@ -54,9 +65,15 @@ export function compsFor(
   return { result, peers, waiting, priced };
 }
 
-/** Deals are entered in $ millions, so the company's own figures are put in $ millions and millions of shares too. */
-export function precedentsFor(subject: PeerFigures, deals: Deal[], sharePrice: number | null, investmentsAsCash = true): PrecedentsResult {
+/**
+ * Deals are entered in $ millions, so the company's own figures are put in $
+ * millions and millions of shares too. Its EBITDA is taken before stock-based
+ * compensation, the adjusted basis the deals' EBITDA is on (as merger proxies
+ * state it), whatever the setting for the trading comparables.
+ */
+export function precedentsFor(rawSubject: PeerFigures, deals: Deal[], sharePrice: number | null, investmentsAsCash = true): PrecedentsResult {
   const inMillions = (value: number | null): number | null => (value === null ? null : value / MILLION);
+  const subject = beforeStockComp(rawSubject, true);
   return calculatePrecedents(
     {
       revenue: inMillions(subject.revenue),
@@ -110,7 +127,7 @@ export function relativeRanges(
 
   // One sample deal is enough to mark the set: a range that leans on any invented deal is not evidence.
   const sample = deals.some((deal) => deal.sample);
-  const dealRanges = precedents.implied.filter((range) => range.method !== "evRevenue");
+  const dealRanges = chartedPrecedentRanges(precedents);
   for (const range of dealRanges) {
     ranges.push({
       id: `precedents-${range.method}`,
@@ -118,7 +135,7 @@ export function relativeRanges(
       label: `${sample ? "Sample precedents" : "Precedents"}, ${range.method === "premium" ? "premium paid" : range.label}`,
       basis: sample
         ? `${precedents.statistics[range.method]?.count ?? 0} invented deals: shows the method, not a value`
-        : `Lower to upper quartile of ${precedents.statistics[range.method]?.count ?? 0} deals`,
+        : `Lower to upper quartile of ${precedents.statistics[range.method]?.count ?? 0} deals${range.method === "evRevenue" ? ", shown because few deals have a meaningful EBITDA multiple" : ""}`,
       ...(sample ? { illustrative: true } : {}),
       low: range.low,
       mid: range.mid,

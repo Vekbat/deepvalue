@@ -465,6 +465,12 @@ export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale): 
     return profit === null || tax === null ? null : profit + tax;
   });
 
+  fill(lines, "minorityShareOfProfit", "Net income including noncontrolling interests − net income", () => {
+    const profit = num(lines, "_profitLoss");
+    const parent = num(lines, "netIncome");
+    return profit === null || parent === null || profit === parent ? null : profit - parent;
+  });
+
   if (fill(lines, "interestExpense", "Net interest expense (interest income is netted against it)", () => {
     const net = num(lines, "_netInterestIncome");
     return net === null || net >= 0 ? null : -net;

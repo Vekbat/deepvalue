@@ -1,11 +1,13 @@
-// The precedent transactions library: cash acquisitions of US-listed companies,
-// each read from SEC filings by scripts/capture-precedents.ts. The offer price
-// is checked against the announcement press release; the target's revenue,
-// EBITDA and net debt are its own, as filed before the deal was announced.
+// The precedent transactions library: acquisitions of US-listed companies, for
+// cash, stock or both, each read from SEC filings by
+// scripts/capture-precedents.ts. The offer price is checked against the
+// announcement press release; the target's revenue and net debt are its own, as
+// filed before the deal was announced; its EBITDA is on the adjusted basis the
+// merger proxy uses.
 
 import type { Deal } from "@/engines/precedents/engine";
 import data from "./library.json";
-import { industryGroupForSic, sectorForSic, type Sector } from "./sectors";
+import { industryFamilyForSic, industryGroupForSic, sectorForSic, type Sector } from "./sectors";
 import type { LibraryDeal, PrecedentLibrary } from "./types";
 
 export const PRECEDENT_LIBRARY = data as PrecedentLibrary;
@@ -15,6 +17,15 @@ const money = (value: number): string => `$${value.toFixed(2)}`;
 /** A library entry as a deal in the precedents table, with where its figures came from. */
 export function libraryDeal(entry: LibraryDeal): Deal {
   const debt = entry.debtTakenAsNone ? " The target filed no debt, so none is counted." : "";
+  const paid =
+    entry.consideration === "cash"
+      ? `${money(entry.offerPrice)} a share in cash`
+      : `${money(entry.offerPrice)} a share in ${entry.consideration === "stock" ? "the acquirer's stock" : "cash and the acquirer's stock"}, as the announcement valued it`;
+  const ebitda =
+    entry.ebitdaBasis === "proxy"
+      ? ` EBITDA: the deal's multiple of last-twelve-months EBITDA as the merger proxy states it ("${entry.ebitdaWords}", ${entry.ebitdaSource}).`
+      : ` EBITDA: as filed, before one-off items and stock-based compensation${entry.stockCompensation ? ` (${money(entry.stockCompensation).replace(".00", "")}m added back)` : ""}, the adjusted basis merger proxies use.`;
+  const premium = entry.premium !== null && entry.premiumWords ? ` Premium over the one-day unaffected price: "${entry.premiumWords}"${entry.premiumSource && entry.premiumSource !== entry.pressRelease ? ` (${entry.premiumSource})` : ""}.` : "";
   return {
     id: entry.id,
     target: entry.target,
@@ -26,7 +37,7 @@ export function libraryDeal(entry: LibraryDeal): Deal {
     ebitda: entry.ebitda,
     premium: entry.premium,
     consideration: entry.consideration,
-    source: `${money(entry.offerPrice)} a share in cash, per the announcement filed with the SEC at ${entry.pressRelease}. Revenue, EBITDA and net debt: ${entry.targetName}'s ${entry.period} as filed before the announcement.${debt}`,
+    source: `${paid}, per the announcement filed with the SEC at ${entry.pressRelease}. Revenue and net debt: ${entry.targetName}'s ${entry.period} as filed before the announcement.${ebitda}${premium}${debt} Industry: ${entry.industryGroup}.`,
   };
 }
 
@@ -38,8 +49,9 @@ export function libraryDealsIn(sector: Sector | "all", excludeCik?: string | nul
 }
 
 /**
- * The library's deals closest to a company: those in its industry group when
- * there are at least `minimum` of them, otherwise every deal in its sector.
+ * The library's deals closest to a company: those in its industry group (say,
+ * hospitals) when there are at least `minimum` of them, else those in the
+ * group's wider family (healthcare services), else every deal in its sector.
  */
 export function libraryDealsFor(
   sic: string | null | undefined,
@@ -47,8 +59,13 @@ export function libraryDealsFor(
   minimum = 3,
 ): { sector: Sector; group: string; deals: Deal[]; narrowed: boolean } {
   const sector = sectorForSic(sic);
-  const group = industryGroupForSic(sic);
-  const inGroup = PRECEDENT_LIBRARY.deals.filter((entry) => entry.cik !== excludeCik && industryGroupForSic(entry.sic) === group).map(libraryDeal);
-  if (inGroup.length >= minimum) return { sector, group, deals: inGroup, narrowed: group !== sector };
-  return { sector, group, deals: libraryDealsIn(sector, excludeCik), narrowed: false };
+  const others = PRECEDENT_LIBRARY.deals.filter((entry) => entry.cik !== excludeCik);
+  for (const [group, of] of [
+    [industryGroupForSic(sic), industryGroupForSic],
+    [industryFamilyForSic(sic), industryFamilyForSic],
+  ] as const) {
+    const deals = others.filter((entry) => of(entry.sic) === group).map(libraryDeal);
+    if (deals.length >= minimum) return { sector, group, deals, narrowed: group !== sector };
+  }
+  return { sector, group: industryGroupForSic(sic), deals: libraryDealsIn(sector, excludeCik), narrowed: false };
 }
