@@ -1,17 +1,18 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice, TextButton } from "@/components/ui/Notice";
 import { RangeChart, type RangeRow } from "@/components/ui/RangeChart";
 import { Sheet, type SheetCell, type SheetRow } from "@/components/ui/Sheet";
-import { useWorkspace } from "@/components/workspace/WorkspaceProvider";
+import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import type { SourcedValue } from "@/data/model";
-import { buildFootballField, METHOD_LABEL, type MissingRange, type ValuationRange } from "@/engines/football/engine";
+import { buildFootballField, METHOD_LABEL, METHOD_ORDER, type MissingRange, type ValuationMethod, type ValuationRange } from "@/engines/football/engine";
 import { VALUATION_CASES } from "@/engines/shared/defaults";
 import { annotate, caveatsFor } from "@/workspace/caveats";
 import { percent, perShare, priceAttribution, type FigureKind } from "@/workspace/format";
 import { ENTERED_PRICE_NOTE, NO_PRICE_NOTE, SPONSOR_RETURN_BAND, type WorkspaceResults } from "@/workspace/model";
+import { relativeRanges } from "@/workspace/relative";
 import { CASE_LABEL } from "@/workspace/tables/dcf";
 import { sponsorPriceRows } from "@/workspace/tables/lbo";
 import { estimateNote, figureSource, periodLabel } from "@/workspace/tables/statements";
@@ -63,7 +64,10 @@ const selectCell = (id: string) => (): void => {
 };
 
 export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
-  const { company, quote, results, previousResults, notes, fieldNotes, unsupportedIndustry, sources } = useWorkspace();
+  const { company, quote, results, previousResults, notes, fieldNotes, unsupportedIndustry, sources, comps, precedents } = useWorkspace();
+  const deals = useWorkspaceState((state) => state.inputs.deals);
+  // Methods the reader has taken off the chart. A view of the chart, not part of the model.
+  const [hidden, setHidden] = useState<ValuationMethod[]>([]);
   const name = company.identity.name;
   const caveats = useMemo(() => caveatsFor(company, fieldNotes), [company, fieldNotes]);
 
@@ -104,22 +108,36 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
     } else {
       missing.push({ id: "lbo", method: "lbo", label: METHOD_LABEL.lbo, reason: sponsor.reason ?? "No price reaches the target return." });
     }
-    return buildFootballField({ ranges, missing, sharePrice: quote?.price ?? null });
-  }, [quote, dcfWorks, base, results.dcf.downside.impliedSharePrice, results.dcf.upside.impliedSharePrice, sponsor]);
+    const relative = relativeRanges(comps, precedents, deals);
+    return buildFootballField({ ranges: [...ranges, ...relative.ranges], missing: [...missing, ...relative.missing], sharePrice: quote?.price ?? null });
+  }, [quote, dcfWorks, base, results.dcf.downside.impliedSharePrice, results.dcf.upside.impliedSharePrice, sponsor, comps, precedents, deals]);
+
+  // The chart is drawn from the methods left switched on; its axis is refitted to them.
+  const onChart = METHOD_ORDER.filter((method) => field.ranges.some((range) => range.method === method));
+  const shownField = useMemo(
+    () => buildFootballField({ ranges: field.ranges.filter((range) => !hidden.includes(range.method)), sharePrice: field.sharePrice }),
+    [field, hidden],
+  );
 
   const CELL_BEHIND: Record<string, string> = {
     dcf: "overview-methods/dcfPerShare/base",
     lbo: "overview-methods/payAtMinimum/base",
   };
-  const chartRows: RangeRow[] = field.ranges.map((range) => ({
+  // A bar leads to its figure: the DCF and buyout bars select theirs in the table below, the others open their tab.
+  const TAB_BEHIND: Partial<Record<ValuationMethod, string>> = { comps: "comps", precedents: "precedents" };
+  const chartRows: RangeRow[] = shownField.ranges.map((range) => ({
     key: range.id,
     label: range.label,
     basis: range.basis,
     low: range.low,
     high: range.high,
-    ...(range.mid !== null ? { mid: range.mid, midLabel: "Base case" } : {}),
+    ...(range.mid !== null ? { mid: range.mid, midLabel: range.method === "dcf" ? "Base case" : "Median" } : {}),
     context: range.method === "market",
-    onSelect: CELL_BEHIND[range.id] ? selectCell(CELL_BEHIND[range.id]!) : undefined,
+    onSelect: CELL_BEHIND[range.id]
+      ? selectCell(CELL_BEHIND[range.id]!)
+      : TAB_BEHIND[range.method]
+        ? () => onOpen(TAB_BEHIND[range.method]!)
+        : undefined,
   }));
 
   const dcfRange = field.ranges.find((range) => range.id === "dcf");
@@ -205,7 +223,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
         title={title}
         description={
           chartRows.length > 0
-            ? `Value per share by method.${dcfRange ? " The tick marks the DCF base case." : ""} Select a bar to see how its figure is reached.`
+            ? `Value per share by method.${dcfRange ? " The tick marks the base case, or the median of the peers or deals." : ""} Select a bar to see how its figure is reached.`
             : undefined
         }
         actions={
@@ -216,6 +234,25 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
         }
         source={`Source: model output on the assumptions in each tab.${quote ? ` ${priceAttribution(quote)}` : ""}`}
       >
+        {onChart.length > 1 && (
+          <fieldset className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <legend className="sr-only">Methods shown on the chart</legend>
+            <span aria-hidden className="text-ink-2">
+              Show
+            </span>
+            {onChart.map((method) => (
+              <label key={method} className="flex cursor-pointer items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={!hidden.includes(method)}
+                  onChange={(event) => setHidden((current) => (event.target.checked ? current.filter((entry) => entry !== method) : [...current, method]))}
+                  className="size-3.5 accent-(--claret)"
+                />
+                {METHOD_LABEL[method]}
+              </label>
+            ))}
+          </fieldset>
+        )}
         {chartRows.length > 0 && (
           <div className="mb-5 pt-1">
             <RangeChart

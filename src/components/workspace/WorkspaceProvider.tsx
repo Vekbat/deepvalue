@@ -1,9 +1,10 @@
 "use client";
 
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { toHistoricalFinancials, type CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
+import type { PrecedentsResult } from "@/engines/precedents/engine";
 import type { FieldNote } from "@/engines/shared/defaults";
 import type { HistoricalFinancials } from "@/engines/shared/financials";
 import {
@@ -13,7 +14,10 @@ import {
   type WorkspaceInputs,
   type WorkspaceResults,
 } from "@/workspace/model";
+import { peerFigures, type PeerFigures } from "@/workspace/peers";
+import { compsFor, precedentsFor, type CompsView, type PeerData } from "@/workspace/relative";
 import { createWorkspaceStore, type WorkspaceState, type WorkspaceStore } from "@/workspace/store";
+import { periodLabel } from "@/workspace/tables/statements";
 
 /** A reference figure with the date and source it carries, for display. */
 export interface ReferenceNote {
@@ -59,6 +63,16 @@ interface WorkspaceContextValue extends WorkspaceData {
   results: WorkspaceResults;
   /** Results on the inputs as they were before the last edit, to mark what moved. */
   previousResults: WorkspaceResults | null;
+  /** The open company's own figures, in the form the comparables read. */
+  subject: PeerFigures;
+  /** Peers whose figures could not be loaded, with why, by ticker. */
+  peerErrors: Record<string, string>;
+  /** Tries again to load a peer that failed. */
+  retryPeer: (ticker: string) => void;
+  comps: CompsView;
+  previousComps: CompsView | null;
+  precedents: PrecedentsResult;
+  previousPrecedents: PrecedentsResult | null;
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
@@ -85,9 +99,82 @@ export function WorkspaceProvider({ data, children }: { data: WorkspaceData; chi
     [financials, data.quote, previous, ticker],
   );
 
+  // ── Peers ─────────────────────────────────────────────────────────────────
+  // Each chosen peer's figures are fetched once, when it is first chosen. The
+  // set of peers is an input (it can be undone); the figures are data.
+  const subject = useMemo(() => {
+    const income = data.company.ltm.incomeStatement ?? data.company.annual.incomeStatements.at(-1);
+    return { ...peerFigures(financials, data.company.identity.name, income ? periodLabel(income) : "Latest"), ticker };
+  }, [financials, data.company, ticker]);
+
+  const [peerData, setPeerData] = useState<Record<string, PeerData>>({});
+  const [peerErrors, setPeerErrors] = useState<Record<string, string>>({});
+  const requested = useRef(new Set<string>());
+
+  const loadPeer = useCallback((peer: string): void => {
+    requested.current.add(peer);
+    fetch(`/api/peer/${encodeURIComponent(peer)}`)
+      .then(async (response) => {
+        const body = (await response.json()) as { peer?: PeerData; error?: string };
+        if (response.ok && body.peer) {
+          const loaded = body.peer;
+          setPeerData((current) => ({ ...current, [peer]: loaded }));
+        } else {
+          setPeerErrors((current) => ({ ...current, [peer]: body.error ?? "This company could not be loaded." }));
+        }
+      })
+      .catch(() => {
+        setPeerErrors((current) => ({ ...current, [peer]: "This company could not be loaded. Check the connection and try again." }));
+      });
+  }, []);
+
+  const peers = inputs.peers;
+  useEffect(() => {
+    for (const peer of peers) {
+      if (!requested.current.has(peer)) loadPeer(peer);
+    }
+  }, [peers, loadPeer]);
+
+  const retryPeer = useCallback(
+    (peer: string): void => {
+      setPeerErrors((current) => {
+        const rest = { ...current };
+        delete rest[peer];
+        return rest;
+      });
+      loadPeer(peer);
+    },
+    [loadPeer],
+  );
+
+  const comps = useMemo(() => compsFor(subject, inputs, peerData), [subject, inputs, peerData]);
+  const previousComps = useMemo(() => (previous ? compsFor(subject, previous, peerData) : null), [subject, previous, peerData]);
+  const price = quote?.price ?? null;
+  const deals = inputs.deals;
+  const precedents = useMemo(() => precedentsFor(subject, deals, price), [subject, deals, price]);
+  const previousPrecedents = useMemo(
+    () => (previous ? precedentsFor(subject, previous.deals, quoteInUse(data.quote, previous, ticker)?.price ?? null) : null),
+    [subject, previous, data.quote, ticker],
+  );
+
   const value = useMemo(
-    () => ({ ...data, quote, hasMarketQuote: data.quote !== null, store, financials, results, previousResults }),
-    [data, quote, store, financials, results, previousResults],
+    () => ({
+      ...data,
+      quote,
+      hasMarketQuote: data.quote !== null,
+      store,
+      financials,
+      results,
+      previousResults,
+      subject,
+      peerErrors,
+      retryPeer,
+      comps,
+      previousComps,
+      precedents,
+      previousPrecedents,
+    }),
+    [data, quote, store, financials, results, previousResults, subject, peerErrors, retryPeer, comps, previousComps, precedents, previousPrecedents],
   );
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;

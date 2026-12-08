@@ -11,6 +11,7 @@ const formatDate = (iso: string): string => dateFormat.format(new Date(`${iso}T0
 const KIND_LABEL: Record<FigureSource["kind"], string> = {
   reported: "Reported in a filing",
   derived: "Derived from reported figures",
+  market: "Market price",
   estimated: "Estimated: the filings do not state this line",
   input: "Assumption",
   model: "Computed by the model",
@@ -53,6 +54,13 @@ function SourceDetail({ source }: { source: FigureSource }) {
     case "derived":
     case "model":
       return <p>{source.formula}</p>;
+    case "market":
+      return (
+        <p>
+          Share price from {source.source}
+          {source.asOf ? `, ${formatDate(source.asOf)}` : ""}.
+        </p>
+      );
     case "estimated":
       return (
         <>

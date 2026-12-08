@@ -5,6 +5,8 @@ import { loadSnapshot } from "@/data/providers/demo";
 import { buildWorkbook, DCF_ROW, SHEET } from "@/export/build";
 import { writeWorkbook } from "@/export/excel";
 import { defaultInputs, evaluate } from "@/workspace/model";
+import { peerFigures } from "@/workspace/peers";
+import { compsFor, precedentsFor } from "@/workspace/relative";
 
 describe("the .xlsx file", () => {
   it("reads back with its sheets, formulas, stored results, lists and number formats", async () => {
@@ -20,6 +22,9 @@ describe("the .xlsx file", () => {
       inputs: defaults.inputs,
       defaults: defaults.inputs,
       results,
+      subject: peerFigures(financials, company.identity.name, "LTM"),
+      comps: compsFor(peerFigures(financials, company.identity.name, "LTM"), defaults.inputs, {}),
+      precedents: precedentsFor(peerFigures(financials, company.identity.name, "LTM"), [], null),
       notes: defaults.notes,
       fieldNotes: defaults.fieldNotes,
       referenceNotes: [],
@@ -31,7 +36,7 @@ describe("the .xlsx file", () => {
     const read = new ExcelJS.Workbook();
     await read.xlsx.load(bytes);
 
-    expect(read.worksheets.map((sheet) => sheet.name)).toEqual(["Cover", "Assumptions", "DCF", "LBO", "Financials", "Notes"]);
+    expect(read.worksheets.map((sheet) => sheet.name)).toEqual(["Cover", "Assumptions", "DCF", "LBO", "Comps", "Precedents", "Financials", "Notes"]);
     expect(read.creator).toBe("Valuation Toolkit");
 
     const dcf = read.getWorksheet(SHEET.dcf)!;

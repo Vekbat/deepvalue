@@ -1,0 +1,250 @@
+"use client";
+
+import { X } from "lucide-react";
+import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { Exhibit } from "@/components/ui/Exhibit";
+import { Notice, TextButton } from "@/components/ui/Notice";
+import { Sheet, type SheetRow } from "@/components/ui/Sheet";
+import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
+import { MINIMUM_DEALS } from "@/engines/precedents/engine";
+import { CONSIDERATION_LABEL, dealFromEntry, dealsFromCsv, dealsToCsv, SAMPLE_DEALS, type DealEntry } from "@/workspace/deals";
+import { multiple, percent, perShare } from "@/workspace/format";
+import { addDeals, clearDeals, removeDeal } from "@/workspace/store";
+import { dealTable, precedentsImpliedTable } from "@/workspace/tables/relative";
+
+const EMPTY_ENTRY: DealEntry = { target: "", acquirer: "", announced: "", enterpriseValue: "", revenue: "", ebitda: "", premium: "", consideration: "cash", source: "" };
+
+let dealCounter = 0;
+/** An id for a deal made in this session. Called from event handlers only. */
+const newDealId = (): string => {
+  dealCounter += 1;
+  return `deal-${Date.now().toString(36)}-${dealCounter}`;
+};
+
+const FIELD = "h-7 w-full rounded-control border border-rule-strong bg-paper px-2 text-ink placeholder:text-ink-3";
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-note text-ink-2">
+        {label}
+        {hint && <span className="text-ink-3"> · {hint}</span>}
+      </span>
+      {children}
+    </label>
+  );
+}
+
+/** Precedent transactions: the deals, what was paid in each, and what those prices make the company worth. */
+export function PrecedentsTab() {
+  const { subject, precedents, previousPrecedents, store, quote } = useWorkspace();
+  const deals = useWorkspaceState((state) => state.inputs.deals);
+  const edit = store.getState().edit;
+  const name = subject.name;
+
+  const [entry, setEntry] = useState<DealEntry>(EMPTY_ENTRY);
+  const [problems, setProblems] = useState<string[]>([]);
+  const [imported, setImported] = useState<{ added: number; rejected: { line: number; problems: string[] }[]; error: string | null } | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const tables = useMemo(() => ({ implied: precedentsImpliedTable(precedents), deals: dealTable(precedents, edit) }), [precedents, edit]);
+  const before = useMemo(
+    () => (previousPrecedents ? { implied: precedentsImpliedTable(previousPrecedents), deals: dealTable(previousPrecedents, edit) } : null),
+    [previousPrecedents, edit],
+  );
+
+  const byId = new Map(deals.map((deal) => [deal.id, deal]));
+  const dealRows: SheetRow[] = tables.deals.rows.map((row) => {
+    const deal = byId.get(row.key);
+    if (!deal) return row;
+    return {
+      ...row,
+      label: `${deal.target}${deal.announced ? `, ${deal.announced.slice(0, 4)}` : ""}`,
+      labelExtra: (
+        <>
+          <button
+            type="button"
+            onClick={() => edit((current) => removeDeal(current, deal.id))}
+            aria-label={`Remove the ${deal.target} deal`}
+            title="Remove this deal"
+            className="ml-1.5 inline-grid size-5 place-items-center rounded-control align-middle text-ink-3 hover:bg-panel-strong hover:text-ink"
+          >
+            <X aria-hidden size={12} strokeWidth={2} />
+          </button>
+        </>
+      ),
+    };
+  });
+
+  const allSample = deals.length > 0 && deals.every((deal) => deal.sample);
+  const headline = precedents.implied.find((range) => range.method === "evEbitda") ?? precedents.implied[0];
+  const title =
+    deals.length === 0
+      ? `No precedent transactions are entered for ${name} yet`
+      : headline
+        ? `${allSample ? "The sample deals" : "The deals"} were struck at a median ${headline.method === "premium" ? `${percent(headline.applied.mid, 0)} premium` : `${multiple(headline.applied.mid)} ${headline.method === "evRevenue" ? "revenue" : "EBITDA"}`}, which puts ${name} at ${perShare(headline.low)} to ${perShare(headline.high)} a share`
+        : `${deals.length} ${deals.length === 1 ? "deal is" : "deals are"} entered; a method needs ${MINIMUM_DEALS} that state its figure`;
+
+  const submit = (event: FormEvent): void => {
+    event.preventDefault();
+    const result = dealFromEntry(entry, newDealId());
+    if ("problems" in result) return setProblems(result.problems);
+    edit((current) => addDeals(current, [result.deal]));
+    setEntry(EMPTY_ENTRY);
+    setProblems([]);
+  };
+
+  const importFile = async (event: ChangeEvent<HTMLInputElement>): Promise<void> => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    const result = dealsFromCsv(await file.text(), () => newDealId());
+    if (result.deals.length > 0) edit((current) => addDeals(current, result.deals));
+    setImported({ added: result.deals.length, rejected: result.rejected, error: result.error });
+  };
+
+  const download = (): void => {
+    const url = URL.createObjectURL(new Blob([dealsToCsv(deals)], { type: "text/csv" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${subject.ticker}-precedent-deals.csv`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const set = (field: keyof DealEntry) => (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    setEntry((current) => ({ ...current, [field]: event.target.value }));
+    setProblems([]);
+  };
+
+  return (
+    <>
+      <Exhibit
+        lead
+        title={title}
+        description={
+          tables.implied.rows.length > 0
+            ? "What acquirers paid in the deals below, applied to this company's own figures, at the lower quartile, median and upper quartile of the deals."
+            : undefined
+        }
+        source={`Source: the deals below, applied to ${name}'s last twelve months${quote ? ` and a share price of ${perShare(quote.price)}` : ""}.`}
+      >
+        {allSample && (
+          <div className="mb-3">
+            <Notice tone="warning">
+              These are sample deals: invented illustrations, not real transactions. The range they give shows how the
+              method works and says nothing about {name}. Replace them with deals you have checked.
+            </Notice>
+          </div>
+        )}
+        {tables.implied.rows.length > 0 ? (
+          <Sheet id="precedents-implied" caption="Value implied by the deals" columns={tables.implied.columns} rows={tables.implied.rows} previousRows={before?.implied.rows} />
+        ) : (
+          <p className="max-w-[70ch] text-ink-2">
+            Enter at least {MINIMUM_DEALS} comparable acquisitions below: what was paid for the business, and its revenue
+            and EBITDA at the time. The multiples paid, applied to this company&apos;s figures, give a range of value. To
+            see how the method works first, load the sample deals.
+          </p>
+        )}
+        {tables.implied.rows.length > 0 && precedents.notes.length > 0 && (
+          <ul className="mt-3 max-w-[78ch] space-y-1 text-ink-2">
+            {precedents.notes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        )}
+      </Exhibit>
+
+      <Exhibit
+        title={deals.length === 0 ? "The deal table is empty" : `${deals.length} ${deals.length === 1 ? "deal" : "deals"}${allSample ? ", all samples" : ""}`}
+        description="Amounts in $ millions. Figures in blue can be edited in place."
+        actions={
+          <>
+            {deals.length === 0 && <TextButton onClick={() => edit((current) => addDeals(current, SAMPLE_DEALS))}>Load the sample deals</TextButton>}
+            <TextButton onClick={() => fileInput.current?.click()}>Import a CSV file</TextButton>
+            <input ref={fileInput} type="file" accept=".csv,text/csv" onChange={importFile} className="sr-only" tabIndex={-1} aria-label="CSV file of deals to import" />
+            {deals.length > 0 && <TextButton onClick={download}>Download as CSV</TextButton>}
+            {deals.length > 0 && <TextButton onClick={() => edit(clearDeals)}>Remove all</TextButton>}
+          </>
+        }
+        source="Source: entered by hand or imported. A CSV file needs a first row naming its columns: target, acquirer, announced, enterprise_value_musd, revenue_musd, ebitda_musd, premium_pct, consideration, source."
+      >
+        {imported && (
+          <div className="mb-3 space-y-2">
+            {imported.error ? (
+              <Notice tone="error">{imported.error}</Notice>
+            ) : (
+              <Notice>
+                {imported.added === 0 ? "No deals were added." : `Added ${imported.added} ${imported.added === 1 ? "deal" : "deals"}.`}
+                {imported.rejected.length > 0 && ` ${imported.rejected.length} ${imported.rejected.length === 1 ? "row was" : "rows were"} skipped.`}
+              </Notice>
+            )}
+            {imported.rejected.map((row) => (
+              <Notice key={row.line} tone="warning">
+                Line {row.line}: {row.problems.join(" ")}
+              </Notice>
+            ))}
+          </div>
+        )}
+        {deals.length > 0 && (
+          <div className="mb-6">
+            <Sheet id="precedents-deals" caption="Precedent transactions" unit="$ in millions" columns={tables.deals.columns} rows={dealRows} previousRows={before?.deals.rows} />
+          </div>
+        )}
+
+        <form onSubmit={submit} aria-label="Add a deal" className="max-w-[60rem]">
+          <h3 className="mb-2 font-semibold">Add a deal</h3>
+          <div className="grid grid-cols-4 gap-x-4 gap-y-3 max-[1180px]:grid-cols-2 max-[760px]:grid-cols-1">
+            <Field label="Target">
+              <input value={entry.target} onChange={set("target")} className={FIELD} />
+            </Field>
+            <Field label="Acquirer">
+              <input value={entry.acquirer} onChange={set("acquirer")} className={FIELD} />
+            </Field>
+            <Field label="Announced">
+              <input type="date" value={entry.announced} onChange={set("announced")} className={FIELD} />
+            </Field>
+            <Field label="Paid in">
+              <select value={entry.consideration} onChange={set("consideration")} className={FIELD}>
+                {(Object.keys(CONSIDERATION_LABEL) as (keyof typeof CONSIDERATION_LABEL)[]).map((key) => (
+                  <option key={key} value={key}>
+                    {CONSIDERATION_LABEL[key]}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Enterprise value" hint="$ millions">
+              <input inputMode="decimal" value={entry.enterpriseValue} onChange={set("enterpriseValue")} className={`${FIELD} figures text-right`} />
+            </Field>
+            <Field label="Target's revenue" hint="$ millions">
+              <input inputMode="decimal" value={entry.revenue} onChange={set("revenue")} className={`${FIELD} figures text-right`} />
+            </Field>
+            <Field label="Target's EBITDA" hint="$ millions">
+              <input inputMode="decimal" value={entry.ebitda} onChange={set("ebitda")} className={`${FIELD} figures text-right`} />
+            </Field>
+            <Field label="Premium paid" hint="percent">
+              <input inputMode="decimal" value={entry.premium} onChange={set("premium")} className={`${FIELD} figures text-right`} />
+            </Field>
+            <div className="col-span-3 max-[1180px]:col-span-2 max-[760px]:col-span-1">
+              <Field label="Where the terms come from" hint="a filing link or a note">
+                <input value={entry.source} onChange={set("source")} className={FIELD} />
+              </Field>
+            </div>
+            <div className="flex items-end">
+              <button type="submit" className="h-7 rounded-control border border-ink bg-ink px-3 font-semibold text-paper hover:bg-ink-2 active:bg-ink-3">
+                Add the deal
+              </button>
+            </div>
+          </div>
+          {problems.length > 0 && (
+            <div className="mt-3">
+              <Notice tone="error">{problems.join(" ")}</Notice>
+            </div>
+          )}
+        </form>
+      </Exhibit>
+    </>
+  );
+}

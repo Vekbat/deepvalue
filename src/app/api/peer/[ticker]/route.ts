@@ -1,0 +1,59 @@
+import { NextResponse } from "next/server";
+import { UnsupportedCompanyError } from "@/data/mapping/build";
+import { toHistoricalFinancials, unsupportedIndustry } from "@/data/model";
+import { CompanyNotFoundError, ProviderUnavailableError } from "@/data/providers/types";
+import { resolveDataSources } from "@/data/sources";
+import { peerFigures } from "@/workspace/peers";
+import type { PeerData } from "@/workspace/relative";
+import { periodLabel } from "@/workspace/tables/statements";
+
+/**
+ * The figures a comparables table needs from one company: its last twelve
+ * months, its latest balance sheet, and its share price when a price source
+ * has one. Runs on the server so no key or contact address reaches the browser.
+ */
+export async function GET(_request: Request, context: { params: Promise<{ ticker: string }> }) {
+  const { ticker: rawTicker } = await context.params;
+  const ticker = rawTicker.trim().toUpperCase();
+  if (!/^[A-Z][A-Z0-9.-]{0,9}$/.test(ticker)) {
+    return NextResponse.json({ error: "That is not a ticker symbol." }, { status: 400 });
+  }
+
+  const sources = resolveDataSources();
+  try {
+    const company = await sources.financials.getFinancials(ticker);
+    const industry = unsupportedIndustry(company.identity.sic);
+    if (industry) {
+      return NextResponse.json(
+        { error: `${company.identity.name} is a ${industry}. Its multiples are not comparable with an operating company's.` },
+        { status: 422 },
+      );
+    }
+
+    // A missing or failed quote leaves the price to be typed.
+    let quote = null;
+    try {
+      quote = await sources.market.getQuote(ticker);
+    } catch {
+      quote = null;
+    }
+
+    const income = company.ltm.incomeStatement ?? company.annual.incomeStatements.at(-1);
+    const peer: PeerData = {
+      ...peerFigures(toHistoricalFinancials(company), company.identity.name, income ? periodLabel(income) : "Latest"),
+      ticker: company.identity.ticker,
+      price: quote?.price ?? null,
+      priceSource: quote?.source ?? null,
+      priceAsOf: quote?.asOf ?? null,
+    };
+    return NextResponse.json({ peer });
+  } catch (error) {
+    if (error instanceof CompanyNotFoundError) return NextResponse.json({ error: error.message }, { status: 404 });
+    if (error instanceof UnsupportedCompanyError) return NextResponse.json({ error: error.message }, { status: 422 });
+    if (error instanceof ProviderUnavailableError) {
+      return NextResponse.json({ error: error.message }, { status: error.rateLimited ? 429 : 503 });
+    }
+    console.error(`[api/peer/${ticker}]`, error instanceof Error ? error.message : error);
+    return NextResponse.json({ error: "Something went wrong loading this company." }, { status: 500 });
+  }
+}

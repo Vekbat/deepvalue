@@ -4,15 +4,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CompanyBar } from "@/components/shell/CompanyBar";
 import { Rail, ShellFoot, type ViewLink } from "@/components/shell/Rail";
 import { Leader, SourcesPanel } from "@/components/shell/SourcesPanel";
+import { CompsTab } from "@/components/tabs/CompsTab";
 import { DcfTab } from "@/components/tabs/DcfTab";
 import { FinancialsTab } from "@/components/tabs/FinancialsTab";
 import { LboTab } from "@/components/tabs/LboTab";
 import { OverviewTab } from "@/components/tabs/OverviewTab";
+import { PrecedentsTab } from "@/components/tabs/PrecedentsTab";
 import { WorkspaceProvider, useWorkspace, useWorkspaceState, type WorkspaceData } from "./WorkspaceProvider";
 
 const VIEWS: ViewLink[] = [
   { id: "overview", label: "Overview" },
   { id: "financials", label: "Financials" },
+  { id: "comps", label: "Comps" },
+  { id: "precedents", label: "Precedents" },
   { id: "dcf", label: "DCF" },
   { id: "lbo", label: "LBO" },
 ];
@@ -21,6 +25,8 @@ const VIEWS: ViewLink[] = [
 const HEADLINE_FIGURE: Record<string, string> = {
   overview: "overview-methods/dcfPerShare/base",
   financials: "income-annual/revenue/",
+  comps: "comps-implied/evEbitda-perShare/mid",
+  precedents: "precedents-implied/evEbitda-perShare/mid",
   dcf: "dcf-summary/perShare/base",
   lbo: "lbo-summary/irr/base",
 };
@@ -89,6 +95,8 @@ function Frame({ initialView }: { initialView: string }) {
         <main ref={scrollRef} className="px-6 pt-5 pb-10 max-[760px]:px-4 max-[760px]:pt-3">
           {view === "overview" && <OverviewTab onOpen={selectView} />}
           {view === "financials" && <FinancialsTab />}
+          {view === "comps" && <CompsTab />}
+          {view === "precedents" && <PrecedentsTab />}
           {view === "dcf" && <DcfTab />}
           {view === "lbo" && <LboTab />}
         </main>

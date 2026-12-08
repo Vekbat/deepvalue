@@ -1,0 +1,248 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { DEMO_TICKERS } from "@/data/demo/companies";
+import { toHistoricalFinancials } from "@/data/model";
+import { loadSnapshot } from "@/data/providers/demo";
+import { buildFootballField } from "@/engines/football/engine";
+import type { Deal } from "@/engines/precedents/engine";
+import { dealFromEntry, dealsFromCsv, dealsToCsv, SAMPLE_DEALS, type DealEntry } from "@/workspace/deals";
+import type { WorkspaceInputs } from "@/workspace/model";
+import { peerFigures, type PeerFigures } from "@/workspace/peers";
+import { compsFor, peerPrice, precedentsFor, relativeRanges, type PeerData } from "@/workspace/relative";
+import { addDeals, addPeer, clearDeals, removeDeal, removePeer, setPeerPrice, updateDeal } from "@/workspace/store";
+import { compsImpliedTable, dealTable, peerFiguresTable, peerTable, precedentsImpliedTable } from "@/workspace/tables/relative";
+
+const figures = new Map<string, PeerFigures>();
+beforeAll(async () => {
+  for (const ticker of DEMO_TICKERS) figures.set(ticker, peerFigures(toHistoricalFinancials((await loadSnapshot(ticker)).financials), ticker, "LTM"));
+});
+
+const peer = (ticker: string, price: number | null = null): PeerData => ({ ...figures.get(ticker)!, price, priceSource: price === null ? null : "test", priceAsOf: price === null ? null : "2026-12-07" });
+const peersOf = (tickers: string[], price: number | null = null): Record<string, PeerData> => Object.fromEntries(tickers.map((ticker) => [ticker, peer(ticker, price)]));
+const choices = (peers: string[], peerPrices: Record<string, number> = {}) => ({ peers, peerPrices });
+const noEdit = (): void => undefined;
+
+describe("the price a peer is valued at", () => {
+  it("is the market's when there is one, whatever was typed", () => {
+    expect(peerPrice(peer("KO", 60), { peerPrices: { KO: 99 } })).toEqual({ price: 60, typed: false });
+  });
+  it("is the one typed when the market has none", () => {
+    expect(peerPrice(peer("KO"), { peerPrices: { KO: 62 } })).toEqual({ price: 62, typed: true });
+  });
+  it("is nothing when neither exists", () => {
+    expect(peerPrice(peer("KO"), { peerPrices: {} })).toEqual({ price: null, typed: false });
+  });
+});
+
+describe("comparables in the workspace", () => {
+  const tech = ["MSFT", "GOOGL", "AMZN", "META"];
+
+  it("values the company once three peers have a price", () => {
+    const subject = figures.get("AAPL")!;
+    const none = compsFor(subject, choices(tech), peersOf(tech));
+    expect(none.priced).toBe(0);
+    expect(none.result.implied).toHaveLength(0);
+
+    const some = compsFor(subject, choices(tech, { MSFT: 420, GOOGL: 180, AMZN: 210 }), peersOf(tech));
+    expect(some.priced).toBe(3);
+    expect(some.result.implied.map((range) => range.kind)).toContain("evEbitda");
+    expect(some.result.statistics.evEbitda?.count).toBe(3);
+  });
+
+  it("keeps peers that have not arrived apart from those that have", () => {
+    const view = compsFor(figures.get("AAPL")!, choices(["MSFT", "ZZZZ"]), peersOf(["MSFT"]));
+    expect(view.peers.map((entry) => entry.ticker)).toEqual(["MSFT"]);
+    expect(view.waiting).toEqual(["ZZZZ"]);
+  });
+
+  it("gives a company valued on copies of itself its own price back", () => {
+    const subject = figures.get("KO")!;
+    const twins: Record<string, PeerData> = Object.fromEntries(["A", "B", "C"].map((ticker) => [ticker, { ...subject, ticker, price: 61.5, priceSource: "test", priceAsOf: "2026-12-07" }]));
+    const view = compsFor(subject, choices(["A", "B", "C"]), twins);
+    for (const range of view.result.implied) expect(range.mid.perShare!).toBeCloseTo(61.5, 6);
+  });
+
+  it("lays the peers out with a price to type, then statistics, then the company itself", () => {
+    const subject = figures.get("AAPL")!;
+    const inputs = choices(tech, { MSFT: 420 }) as WorkspaceInputs;
+    const table = peerTable(compsFor(subject, inputs, { ...peersOf(["GOOGL", "AMZN", "META"]), MSFT: peer("MSFT") }), inputs, subject, null, noEdit);
+    expect(table.rows.map((row) => row.key)).toEqual(["MSFT", "GOOGL", "AMZN", "META", "section-statistics", "stat-upperQuartile", "stat-median", "stat-lowerQuartile", "stat-mean", "section-subject", "subject"]);
+    const typed = table.rows[0]!.cells![0]!;
+    expect(typed.value).toBe(420);
+    expect(typed.source.kind).toBe("input");
+    expect(typed.onEdit).toBeTypeOf("function");
+    const empty = table.rows[1]!.cells![0]!;
+    expect(empty.value).toBeNull();
+    expect(empty.onEdit).toBeTypeOf("function");
+    // With no price the company's own row has no multiples, and says why.
+    expect(table.rows.at(-1)!.cells!.every((cell) => cell!.value === null)).toBe(true);
+  });
+
+  it("shows a market price as sourced, not as something to type", () => {
+    const subject = figures.get("AAPL")!;
+    const inputs = choices(["MSFT"]) as WorkspaceInputs;
+    const cell = peerTable(compsFor(subject, inputs, peersOf(["MSFT"], 420)), inputs, subject, 200, noEdit).rows[0]!.cells![0]!;
+    expect(cell.source).toEqual({ kind: "market", source: "test", asOf: "2026-12-07" });
+    expect(cell.onEdit).toBeUndefined();
+  });
+
+  it("shows what each multiple is built from, in millions", () => {
+    const subject = figures.get("AAPL")!;
+    const table = peerFiguresTable(compsFor(subject, choices(["MSFT"]), peersOf(["MSFT"])), subject);
+    expect(table.rows[0]!.cells![0]!.value).toBeCloseTo(figures.get("MSFT")!.revenue! / 1e6, 6);
+    expect(table.rows.at(-1)!.key).toBe("figures-subject");
+  });
+
+  it("states the implied value for each multiple, ending in value per share", () => {
+    const subject = figures.get("AAPL")!;
+    const view = compsFor(subject, choices(tech), peersOf(tech, 150));
+    const table = compsImpliedTable(view.result);
+    const perShare = table.rows.filter((row) => row.key.endsWith("-perShare"));
+    expect(perShare).toHaveLength(view.result.implied.length);
+    for (const row of perShare) {
+      const [low, mid, high] = row.cells!.map((cell) => cell!.value!);
+      expect(low).toBeLessThanOrEqual(mid!);
+      expect(mid).toBeLessThanOrEqual(high!);
+    }
+    // An earnings multiple values the equity directly: no enterprise value row.
+    expect(table.rows.map((row) => row.key)).not.toContain("priceEarnings-ev");
+  });
+});
+
+describe("precedents in the workspace", () => {
+  it("applies deals entered in $ millions to a company held in dollars", () => {
+    const subject = figures.get("KO")!;
+    const result = precedentsFor(subject, SAMPLE_DEALS, 60);
+    const ebitda = result.implied.find((range) => range.method === "evEbitda")!;
+    const expected = (subject.ebitda! * ebitda.applied.mid - subject.netDebtAndOtherClaims!) / subject.dilutedShares!;
+    expect(ebitda.mid).toBeCloseTo(expected, 6);
+    const premium = result.implied.find((range) => range.method === "premium")!;
+    expect(premium.mid).toBeCloseTo(60 * (1 + result.statistics.premium!.median), 9);
+  });
+
+  it("lays the deals out with editable figures and their statistics", () => {
+    const table = dealTable(precedentsFor(figures.get("KO")!, SAMPLE_DEALS, null), noEdit);
+    expect(table.rows.slice(0, 6).map((row) => row.key)).toEqual(SAMPLE_DEALS.map((deal) => deal.id));
+    expect(table.rows[0]!.cells![0]!.onEdit).toBeTypeOf("function");
+    expect(table.rows[0]!.cells![0]!.source).toMatchObject({ kind: "input" });
+    expect(JSON.stringify(table.rows[0]!.cells![0]!.source)).toContain("sample deal");
+    expect(table.rows.find((row) => row.key === "stat-median")!.cells![4]!.value).toBeGreaterThan(5);
+    expect(precedentsImpliedTable(precedentsFor(figures.get("KO")!, SAMPLE_DEALS, null)).rows.some((row) => row.key === "evEbitda-perShare")).toBe(true);
+  });
+});
+
+describe("bars for the football field", () => {
+  const subject = () => figures.get("AAPL")!;
+  const tech = ["MSFT", "GOOGL", "AMZN", "META"];
+
+  it("gives the comparables two bars and the precedents theirs, and they fit one field", () => {
+    const comps = compsFor(subject(), choices(tech), peersOf(tech, 150));
+    const precedents = precedentsFor(subject(), SAMPLE_DEALS, 200);
+    const { ranges, missing } = relativeRanges(comps, precedents, SAMPLE_DEALS);
+    expect(ranges.map((range) => range.id)).toEqual(["comps-evEbitda", "comps-priceEarnings", "precedents-evEbitda", "precedents-premium"]);
+    expect(missing).toEqual([]);
+    expect(ranges.find((range) => range.id === "precedents-evEbitda")!.basis).toContain("sample deals");
+    const field = buildFootballField({ ranges, sharePrice: 200 });
+    expect(field.ranges).toHaveLength(4);
+    expect(field.domain!.min).toBeLessThanOrEqual(Math.min(...ranges.map((range) => range.low)));
+  });
+
+  it("says what is needed when a method has no bar", () => {
+    const empty = relativeRanges(compsFor(subject(), choices([]), {}), precedentsFor(subject(), [], null), []);
+    expect(empty.ranges).toEqual([]);
+    expect(empty.missing.map((entry) => entry.reason)).toEqual([
+      "No peers are chosen yet. Add them on the Comps tab.",
+      "No deals are entered yet. Add them on the Precedents tab.",
+    ]);
+    const unpriced = relativeRanges(compsFor(subject(), choices(tech), peersOf(tech)), precedentsFor(subject(), SAMPLE_DEALS.slice(0, 2), null), SAMPLE_DEALS.slice(0, 2));
+    expect(unpriced.missing[0]!.reason).toContain("0 of 4 peers have a share price");
+    expect(unpriced.missing[1]!.reason).toContain("2 deals are entered");
+  });
+});
+
+describe("editing peers and deals", () => {
+  const base = { peers: ["KO"], peerPrices: { KO: 60 }, deals: [] as Deal[] } as unknown as WorkspaceInputs;
+
+  it("adds a peer once, in capitals", () => {
+    expect(addPeer(base, " pep ").peers).toEqual(["KO", "PEP"]);
+    expect(addPeer(base, "ko")).toBe(base);
+    expect(addPeer(base, "  ")).toBe(base);
+  });
+
+  it("forgets a removed peer's typed price", () => {
+    const next = removePeer(base, "KO");
+    expect(next.peers).toEqual([]);
+    expect(next.peerPrices).toEqual({});
+    expect(removePeer(base, "PEP")).toBe(base);
+  });
+
+  it("sets and clears a typed price", () => {
+    expect(setPeerPrice(base, "KO", 61).peerPrices).toEqual({ KO: 61 });
+    expect(setPeerPrice(base, "KO", null).peerPrices).toEqual({});
+    expect(setPeerPrice(base, "KO", 60)).toBe(base);
+  });
+
+  it("adds, changes and removes deals, never the same deal twice", () => {
+    const loaded = addDeals(base, SAMPLE_DEALS);
+    expect(loaded.deals).toHaveLength(6);
+    expect(addDeals(loaded, SAMPLE_DEALS)).toBe(loaded);
+    expect(updateDeal(loaded, "sample-1", "ebitda", 400).deals[0]!.ebitda).toBe(400);
+    expect(updateDeal(loaded, "sample-1", "ebitda", 380)).toBe(loaded);
+    expect(removeDeal(loaded, "sample-2").deals.map((deal) => deal.id)).not.toContain("sample-2");
+    expect(clearDeals(loaded).deals).toEqual([]);
+    expect(clearDeals(base)).toBe(base);
+  });
+});
+
+describe("entering and importing deals", () => {
+  const entry = (fields: Partial<DealEntry>): DealEntry => ({ target: "Target", acquirer: "Buyer", announced: "2025-06-17", enterpriseValue: "1,200", revenue: "600", ebitda: "100", premium: "30%", consideration: "cash", source: "", ...fields });
+
+  it("reads figures as a person types them", () => {
+    const result = dealFromEntry(entry({ enterpriseValue: "$1,200.5", ebitda: "(25)" }), "d1");
+    if (!("deal" in result)) throw new Error(result.problems.join(" "));
+    expect(result.deal).toMatchObject({ id: "d1", enterpriseValue: 1200.5, revenue: 600, ebitda: -25, premium: 0.3, consideration: "cash" });
+  });
+
+  it("says what to change when an entry cannot be a deal", () => {
+    const result = dealFromEntry(entry({ target: " ", announced: "17/06/2025", enterpriseValue: "lots", premium: "" }), "d1");
+    expect("problems" in result && result.problems).toEqual(["Name the target.", "Write the date as year-month-day, for example 2025-06-17.", "Enterprise value is not a number."]);
+    const empty = dealFromEntry(entry({ enterpriseValue: "", premium: "" }), "d1");
+    expect("problems" in empty && empty.problems[0]).toContain("enterprise value or a premium");
+  });
+
+  it("round-trips through CSV", () => {
+    const csv = dealsToCsv(SAMPLE_DEALS);
+    const back = dealsFromCsv(csv, (i) => `in-${i}`);
+    expect(back.error).toBeNull();
+    expect(back.rejected).toEqual([]);
+    expect(back.deals).toHaveLength(6);
+    back.deals.forEach((deal, i) => {
+      const original = SAMPLE_DEALS[i]!;
+      expect(deal).toMatchObject({ target: original.target, acquirer: original.acquirer, announced: original.announced, enterpriseValue: original.enterpriseValue, revenue: original.revenue, ebitda: original.ebitda, consideration: original.consideration });
+      expect(deal.premium!).toBeCloseTo(original.premium!, 9);
+      // What is imported is the analyst's own, not a sample.
+      expect(deal.sample).toBeUndefined();
+    });
+  });
+
+  it("reads quoted fields, columns in any order, and reports rows it cannot use", () => {
+    const csv = 'premium_pct,target,enterprise_value_musd\n25,"Widgets, Inc.",900\nabc,Gadgets,700\n,,\n40,,500\n';
+    const result = dealsFromCsv(csv, (i) => `in-${i}`);
+    expect(result.deals.map((deal) => deal.target)).toEqual(["Widgets, Inc."]);
+    expect(result.deals[0]).toMatchObject({ premium: 0.25, enterpriseValue: 900, acquirer: "Not stated" });
+    expect(result.rejected).toEqual([
+      { line: 3, problems: ["Premium is not a number."] },
+      { line: 5, problems: ["Name the target."] },
+    ]);
+  });
+
+  it("ignores the byte-order mark a spreadsheet program puts at the start of a file", () => {
+    const result = dealsFromCsv("\uFEFFtarget,enterprise_value_musd\nWidgets,900\n", () => "x");
+    expect(result.error).toBeNull();
+    expect(result.deals).toHaveLength(1);
+  });
+
+  it("refuses a file with no target column, and an empty one", () => {
+    expect(dealsFromCsv("name,value\nA,1\n", () => "x").error).toContain('"target"');
+    expect(dealsFromCsv("", () => "x").error).toBe("The file is empty.");
+  });
+});

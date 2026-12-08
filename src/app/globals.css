@@ -379,7 +379,8 @@ button.cell:hover {
   background: var(--panel-strong);
 }
 
-.cell[data-source="reported"] {
+.cell[data-source="reported"],
+.cell[data-source="market"] {
   color: var(--sourced);
 }
 .cell[data-source="derived"],

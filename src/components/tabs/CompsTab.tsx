@@ -1,0 +1,206 @@
+"use client";
+
+import { X } from "lucide-react";
+import { useMemo, useState, type FormEvent } from "react";
+import { Exhibit } from "@/components/ui/Exhibit";
+import { Notice, TextButton } from "@/components/ui/Notice";
+import { Sheet, type SheetRow } from "@/components/ui/Sheet";
+import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
+import { DEMO_TICKERS } from "@/data/demo/companies";
+import { MINIMUM_PEERS } from "@/engines/comps/engine";
+import { multiple, perShare } from "@/workspace/format";
+import { SAVED_PEER_GROUPS } from "@/workspace/peers";
+import { addPeer, removePeer } from "@/workspace/store";
+import { compsImpliedTable, peerFiguresTable, peerTable } from "@/workspace/tables/relative";
+
+const list = (items: string[]): string => (items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
+
+/** Trading comparables: the peers, their multiples, and what those multiples make the company worth. */
+export function CompsTab() {
+  const { subject, comps, previousComps, peerErrors, retryPeer, quote, hasMarketQuote, store, sources } = useWorkspace();
+  const inputs = useWorkspaceState((state) => state.inputs);
+  const previous = useWorkspaceState((state) => state.previous);
+  const edit = store.getState().edit;
+  const price = quote?.price ?? null;
+  const name = subject.name;
+
+  const [ticker, setTicker] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const tables = useMemo(
+    () => ({
+      implied: compsImpliedTable(comps.result),
+      peers: peerTable(comps, inputs, subject, price, edit),
+      figures: peerFiguresTable(comps, subject),
+    }),
+    [comps, inputs, subject, price, edit],
+  );
+  const before = useMemo(
+    () =>
+      previousComps && previous
+        ? { implied: compsImpliedTable(previousComps.result), peers: peerTable(previousComps, previous, subject, price, edit) }
+        : null,
+    [previousComps, previous, subject, price, edit],
+  );
+
+  // Each peer row can be taken out of the set from its own label.
+  const peerRows: SheetRow[] = tables.peers.rows.map((row) =>
+    inputs.peers.includes(row.key)
+      ? {
+          ...row,
+          labelExtra: (
+            <button
+              type="button"
+              onClick={() => edit((current) => removePeer(current, row.key))}
+              aria-label={`Remove ${row.label} from the peers`}
+              title="Remove from the peers"
+              className="ml-1.5 inline-grid size-5 place-items-center rounded-control align-middle text-ink-3 hover:bg-panel-strong hover:text-ink"
+            >
+              <X aria-hidden size={12} strokeWidth={2} />
+            </button>
+          ),
+        }
+      : row,
+  );
+
+  const loading = comps.waiting.filter((peer) => !(peer in peerErrors));
+  const failed = comps.waiting.filter((peer) => peer in peerErrors);
+  const chosen = inputs.peers.length;
+  const unpriced = comps.peers.length - comps.priced;
+  const group = SAVED_PEER_GROUPS.find((entry) => entry.tickers.includes(subject.ticker));
+
+  const headline = comps.result.implied.find((range) => range.kind === "evEbitda") ?? comps.result.implied[0];
+  const median = headline ? comps.result.statistics[headline.kind]?.median : null;
+  const title =
+    chosen === 0
+      ? `No peers are chosen for ${name} yet`
+      : headline && headline.low.perShare !== null && headline.high.perShare !== null && typeof median === "number"
+        ? `Peers trade at a median ${multiple(median)} ${headline.kind === "priceEarnings" ? "earnings" : headline.kind === "evRevenue" ? "revenue" : headline.kind === "evEbit" ? "operating income" : "EBITDA"}, which puts ${name} at ${perShare(headline.low.perShare)} to ${perShare(headline.high.perShare)} a share`
+        : comps.priced < MINIMUM_PEERS
+          ? `${comps.priced} of ${chosen} peers have a share price; ${MINIMUM_PEERS} are needed to value ${name} on their multiples`
+          : `The peers' multiples cannot be applied to ${name}'s figures`;
+
+  const add = (event: FormEvent): void => {
+    event.preventDefault();
+    const symbol = ticker.trim().toUpperCase();
+    if (!/^[A-Z][A-Z0-9.-]{0,9}$/.test(symbol)) return setProblem("Enter a ticker symbol, such as KO.");
+    if (symbol === subject.ticker) return setProblem(`${symbol} is the company being valued, so it cannot be its own peer.`);
+    if (inputs.peers.includes(symbol)) return setProblem(`${symbol} is already a peer.`);
+    edit((current) => addPeer(current, symbol));
+    setTicker("");
+    setProblem(null);
+  };
+
+  const suggestions = DEMO_TICKERS.filter((entry) => entry !== subject.ticker && !inputs.peers.includes(entry));
+  const priceNote = hasMarketQuote || comps.peers.some((peer) => peer.price !== null) ? "" : " No market data source is connected, so each peer's share price is yours to enter.";
+
+  return (
+    <>
+      <Exhibit
+        lead
+        title={title}
+        description={
+          tables.implied.rows.length > 0
+            ? "Each multiple the peers trade at, applied to this company's own figures, at the lower quartile, median and upper quartile of the peers."
+            : undefined
+        }
+        source={`Source: the peer table below, applied to ${name}'s last twelve months. Value per share is equity value over diluted shares.`}
+      >
+        {tables.implied.rows.length > 0 ? (
+          <Sheet id="comps-implied" caption="Value implied by the peers' multiples" columns={tables.implied.columns} rows={tables.implied.rows} previousRows={before?.implied.rows} />
+        ) : (
+          <p className="max-w-[70ch] text-ink-2">
+            {chosen === 0
+              ? "Add at least three companies in the same business below. Their trading multiples, applied to this company's figures, give a range of value."
+              : `Multiples need a share price for each peer.${priceNote} Enter prices in the blue cells below; the range appears once ${MINIMUM_PEERS} peers have one.`}
+          </p>
+        )}
+        {tables.implied.rows.length > 0 && comps.result.notes.length > 0 && (
+          <ul className="mt-3 max-w-[78ch] space-y-1 text-ink-2">
+            {comps.result.notes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        )}
+      </Exhibit>
+
+      <Exhibit
+        title={
+          chosen === 0
+            ? "The peer set is empty"
+            : `${chosen} ${chosen === 1 ? "peer" : "peers"}${group ? `, starting from the saved ${group.name.toLowerCase()}` : ""}${unpriced > 0 ? `; ${unpriced} still ${unpriced === 1 ? "needs" : "need"} a share price` : ""}`
+        }
+        description="Peers are yours to choose. A blue price is one to type; press Enter on it, or type over it."
+        actions={
+          <form onSubmit={add} className="flex items-center gap-2">
+            <label htmlFor="add-peer" className="text-ink-2">
+              Add a peer
+            </label>
+            <input
+              id="add-peer"
+              list="add-peer-suggestions"
+              value={ticker}
+              onChange={(event) => {
+                setTicker(event.target.value.toUpperCase());
+                setProblem(null);
+              }}
+              placeholder="Ticker"
+              autoComplete="off"
+              spellCheck={false}
+              aria-invalid={problem !== null}
+              aria-describedby={problem ? "add-peer-problem" : undefined}
+              className="h-7 w-24 rounded-control border border-rule-strong bg-paper px-2 font-semibold text-ink uppercase placeholder:font-normal placeholder:text-ink-3 placeholder:normal-case aria-invalid:border-error"
+            />
+            <datalist id="add-peer-suggestions">
+              {suggestions.map((entry) => (
+                <option key={entry} value={entry} />
+              ))}
+            </datalist>
+            <button
+              type="submit"
+              className="h-7 rounded-control border border-rule-strong bg-paper px-2.5 font-semibold text-ink hover:bg-panel-strong active:bg-rule"
+            >
+              Add
+            </button>
+          </form>
+        }
+        source={`Source: each company's filings on SEC EDGAR${sources.demoFinancials ? ", saved" : ""}; share prices from ${comps.peers.some((peer) => peer.price !== null) ? "the market data source named on each" : "your entries"}. Amounts in $ millions. Enterprise value is equity market value plus net debt, noncontrolling interests and preferred stock.`}
+      >
+        {(problem || loading.length > 0 || failed.length > 0) && (
+          <div className="mb-3 space-y-2">
+            {problem && (
+              <div id="add-peer-problem">
+                <Notice tone="error">{problem}</Notice>
+              </div>
+            )}
+            {loading.length > 0 && <Notice>Loading {list(loading)}.</Notice>}
+            {failed.map((peer) => (
+              <Notice
+                key={peer}
+                tone="warning"
+                action={
+                  <span className="flex gap-2">
+                    <TextButton onClick={() => retryPeer(peer)}>Try again</TextButton>
+                    <TextButton onClick={() => edit((current) => removePeer(current, peer))}>Remove</TextButton>
+                  </span>
+                }
+              >
+                {peer} is not in the table. {peerErrors[peer]}
+              </Notice>
+            ))}
+          </div>
+        )}
+        <Sheet id="comps-peers" caption="Peers, their value and their multiples" unit="$ in millions" columns={tables.peers.columns} rows={peerRows} previousRows={before?.peers.rows} />
+      </Exhibit>
+
+      {comps.peers.length > 0 && (
+        <Exhibit
+          title="What the multiples are built from: each company's last twelve months"
+          source={`Source: each company's filings on SEC EDGAR${sources.demoFinancials ? ", saved" : ""}. Open a company to see the filing behind each of its figures.`}
+        >
+          <Sheet id="comps-figures" caption="Peer figures" unit="$ in millions" columns={tables.figures.columns} rows={tables.figures.rows} />
+        </Exhibit>
+      )}
+    </>
+  );
+}

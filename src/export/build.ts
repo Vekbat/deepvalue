@@ -30,7 +30,11 @@ import { valueForYear, type OperatingField, type OperatingOverrides } from "@/en
 import { annotate, caveatsFor, type ExhibitNote } from "@/workspace/caveats";
 import type { FigureKind } from "@/workspace/format";
 import { entryFigures, SPONSOR_RETURN_BAND, type WorkspaceInputs, type WorkspaceResults } from "@/workspace/model";
+import type { PrecedentsResult } from "@/engines/precedents/engine";
+import type { PeerFigures } from "@/workspace/peers";
+import type { CompsView } from "@/workspace/relative";
 import { dealRows, lboProjectionRows, lboSummaryRows, sourcesAndUsesRows, trancheRows } from "@/workspace/tables/lbo";
+import { compsImpliedTable, dealTable, peerFiguresTable, peerTable, precedentsImpliedTable } from "@/workspace/tables/relative";
 import { statementTables } from "@/workspace/tables/statements";
 import { evaluateWorkbook } from "./formulas";
 import {
@@ -62,6 +66,10 @@ export interface WorkbookInput {
   inputs: WorkspaceInputs;
   defaults: WorkspaceInputs;
   results: WorkspaceResults;
+  /** The company's own figures as the comparables read them, and the comparables and precedents as they stand. */
+  subject: PeerFigures;
+  comps: CompsView;
+  precedents: PrecedentsResult;
   /** Notes on what the starting assumptions had to assume. */
   notes: string[];
   fieldNotes: FieldNote[];
@@ -77,6 +85,8 @@ export const SHEET = {
   assumptions: "Assumptions",
   dcf: "DCF",
   lbo: "LBO",
+  comps: "Comps",
+  precedents: "Precedents",
   financials: "Financials",
   notes: "Notes",
 } as const;
@@ -499,6 +509,7 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[]): Sh
 const ROLE_BY_SOURCE: Record<SheetCell["source"]["kind"], CellRole> = {
   reported: "reported",
   derived: "derived",
+  market: "reported",
   estimated: "estimated",
   input: "input",
   model: "model",
@@ -620,6 +631,70 @@ function buildLbo(input: WorkbookInput): SheetModel {
   return sheet;
 }
 
+function buildComps(input: WorkbookInput): SheetModel {
+  const { comps, subject, inputs, quote } = input;
+  const sheet = createSheet(SHEET.comps, [46, 13, 13, 15, 13, 13, 13, 13]);
+  sheet.frozen = { rows: 0, columns: 1 };
+  title(sheet, `Trading comparables: ${subject.name}`, "$ in millions. Values as the app computed them; blue share prices were entered by hand.");
+
+  let row = 4;
+  const implied = compsImpliedTable(comps.result);
+  if (implied.rows.length > 0) {
+    row = writeTable(sheet, row, "Value implied by the peers' multiples", "", implied);
+  } else {
+    setValue(sheet, `A${row}`, comps.peers.length === 0 ? "No peers were chosen when this was exported." : "Too few peers had a share price to value the company on their multiples.", { role: "note" });
+    row += 2;
+  }
+  for (const note of comps.result.notes) {
+    setValue(sheet, `A${row}`, note, { role: "note", wrap: true });
+    row += 1;
+  }
+  row += 1;
+  row = writeTable(sheet, row, "Peers, their value and their multiples", "$ in millions", peerTable(comps, inputs, subject, quote?.price ?? null, noEdit));
+  if (comps.peers.length > 0) writeTable(sheet, row, "What the multiples are built from: last twelve months", "$ in millions", peerFiguresTable(comps, subject));
+  return sheet;
+}
+
+function buildPrecedents(input: WorkbookInput): SheetModel {
+  const { precedents, subject, inputs } = input;
+  const sheet = createSheet(SHEET.precedents, [46, 15, 13, 13, 13, 13, 13]);
+  sheet.frozen = { rows: 0, columns: 1 };
+  const sample = inputs.deals.length > 0 && inputs.deals.every((deal) => deal.sample);
+  title(
+    sheet,
+    `Precedent transactions: ${subject.name}`,
+    sample
+      ? "SAMPLE DEALS: invented illustrations, not real transactions. They show how the method works and say nothing about this company."
+      : "$ in millions. Values as the app computed them from the deals entered.",
+  );
+
+  let row = 4;
+  const implied = precedentsImpliedTable(precedents);
+  if (implied.rows.length > 0) {
+    row = writeTable(sheet, row, "Value implied by the deals", "", implied);
+  } else {
+    setValue(sheet, `A${row}`, inputs.deals.length === 0 ? "No deals were entered when this was exported." : "Too few deals state the figures a method needs.", { role: "note" });
+    row += 2;
+  }
+  for (const note of precedents.notes) {
+    setValue(sheet, `A${row}`, note, { role: "note", wrap: true });
+    row += 1;
+  }
+  row += 1;
+  if (inputs.deals.length > 0) {
+    const table = dealTable(precedents, noEdit);
+    const byId = new Map(inputs.deals.map((deal) => [deal.id, deal]));
+    writeTable(sheet, row, "Deals", "$ in millions", {
+      columns: table.columns,
+      rows: table.rows.map((entry) => {
+        const deal = byId.get(entry.key);
+        return deal ? { ...entry, label: `${deal.target} / ${deal.acquirer}${deal.announced ? `, ${deal.announced}` : ""}` } : entry;
+      }),
+    });
+  }
+  return sheet;
+}
+
 function buildFinancials(input: WorkbookInput): SheetModel {
   const { company } = input;
   const caveats = caveatsFor(company, input.fieldNotes);
@@ -715,6 +790,8 @@ function buildCover(input: WorkbookInput): SheetModel {
     [SHEET.assumptions, "Operating assumptions for every model, and the case. Inputs."],
     [SHEET.dcf, "The discounted cash flow, in formulas. Recalculates."],
     [SHEET.lbo, `The leveraged buyout as the app computed it for the ${CASE_NAME[inputs.activeCase].toLowerCase()} case. Values.`],
+    [SHEET.comps, "Trading comparables: the peers, their multiples and what they imply. Values."],
+    [SHEET.precedents, "Precedent transactions: the deals entered and what they imply. Values."],
     [SHEET.financials, "Five fiscal years and the last twelve months, from SEC filings. Values."],
     [SHEET.notes, "Sources, and what to know about this company's data."],
   ];
@@ -801,6 +878,8 @@ export function buildWorkbook(input: WorkbookInput): WorkbookModel {
       buildAssumptions(input, years, yearLabels, baseRevenue),
       buildDcf(input, years, yearLabels),
       buildLbo(input),
+      buildComps(input),
+      buildPrecedents(input),
       buildFinancials(input),
       buildNotes(input),
     ],

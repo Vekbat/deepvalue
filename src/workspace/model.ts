@@ -19,6 +19,7 @@ import { projectionBaseRevenue } from "@/engines/dcf/engine";
 import { toDcfHistoricals } from "@/engines/dcf/fromFinancials";
 import { applySharedOperating as applySharedToDcf } from "@/engines/dcf/fromShared";
 import { solveAbilityToPay } from "@/engines/football/engine";
+import type { Deal } from "@/engines/precedents/engine";
 import {
   calculateLBO,
   calculateLBOCore,
@@ -43,6 +44,8 @@ import {
   type OperatingOverrides,
   type SharedOperatingAssumptions,
 } from "@/engines/shared/projections";
+
+import { startingPeers } from "./peers";
 
 const MILLION = 1_000_000;
 
@@ -142,6 +145,12 @@ export interface WorkspaceInputs {
   activeCase: ValuationCase;
   /** A share price the analyst entered, used when no market data source supplies one. */
   sharePrice: number | null;
+  /** Tickers of the companies the comparables are drawn from, in the order chosen. */
+  peers: string[];
+  /** Share prices the analyst entered for peers no market data source has a price for, by ticker. */
+  peerPrices: Record<string, number>;
+  /** The precedent transactions, amounts in $ millions. */
+  deals: Deal[];
 }
 
 // ── Reading the financials ──────────────────────────────────────────────────
@@ -350,6 +359,9 @@ export function defaultInputs(
       deal: defaultDeal(financials, quote, reference, shared.projectionYears),
       activeCase: "base",
       sharePrice: null,
+      peers: startingPeers(financials.symbol).tickers,
+      peerPrices: {},
+      deals: [],
     },
     notes,
     fieldNotes,

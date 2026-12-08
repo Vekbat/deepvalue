@@ -7,7 +7,10 @@ import { VALUATION_CASES, type ValuationCase } from "@/engines/shared/defaults";
 import { ASSUMPTION_ROW, buildWorkbook, CASE_NAME, DCF_ROW, METHOD_NAME, SHEET, workbookFileName, type WorkbookInput } from "@/export/build";
 import { evaluateWorkbook } from "@/export/formulas";
 import { findSheet, shown, type WorkbookModel } from "@/export/model";
+import { SAMPLE_DEALS } from "@/workspace/deals";
 import { defaultInputs, evaluate, type CostOfCapitalReference, type WorkspaceInputs } from "@/workspace/model";
+import { peerFigures } from "@/workspace/peers";
+import { compsFor, precedentsFor, type PeerData } from "@/workspace/relative";
 import { setDcfSetting, setOverride, setShared } from "@/workspace/store";
 
 const reference: CostOfCapitalReference = { riskFreeRate: 0.0501, equityRiskPremium: 0.0423, industryBeta: 1.05, industryDebtToEquity: 0.25 };
@@ -21,7 +24,17 @@ function inputFor(ticker: string, change: (inputs: WorkspaceInputs) => Workspace
   const financials = toHistoricalFinancials(company);
   const defaults = defaultInputs(financials, quote, reference);
   const inputs = change(defaults.inputs);
+  const subject = peerFigures(financials, company.identity.name, "LTM");
+  // Peers arrive priced, as they would from a market data source.
+  const peerData: Record<string, PeerData> = Object.fromEntries(
+    inputs.peers
+      .filter((peer) => companies.has(peer))
+      .map((peer) => [peer, { ...peerFigures(toHistoricalFinancials(companies.get(peer)!), peer, "LTM"), price: 100, priceSource: "test", priceAsOf: "2026-12-07" }]),
+  );
   return {
+    subject,
+    comps: compsFor(subject, inputs, peerData),
+    precedents: precedentsFor(subject, inputs.deals, quote?.price ?? null),
     appName: "Valuation Toolkit",
     company,
     quote,
@@ -141,7 +154,30 @@ describe("the DCF sheet's formulas say what the engine says", () => {
 describe("the rest of the workbook", () => {
   it("has the six sheets, cover first", () => {
     const workbook = buildWorkbook(inputFor("HCA"));
-    expect(workbook.sheets.map((sheet) => sheet.name)).toEqual(["Cover", "Assumptions", "DCF", "LBO", "Financials", "Notes"]);
+    expect(workbook.sheets.map((sheet) => sheet.name)).toEqual(["Cover", "Assumptions", "DCF", "LBO", "Comps", "Precedents", "Financials", "Notes"]);
+  });
+
+  it("carries the comparables and the precedents as the app shows them", () => {
+    const input = inputFor("AAPL", (inputs) => ({ ...inputs, deals: SAMPLE_DEALS }));
+    const workbook = buildWorkbook(input);
+    const text = (name: string): string[] => [...findSheet(workbook, name).cells.values()].map((cell) => String(cell.value ?? ""));
+    const numbers = (name: string): number[] => [...findSheet(workbook, name).cells.values()].map((cell) => cell.value).filter((value): value is number => typeof value === "number");
+
+    const evEbitda = input.comps.result.implied.find((range) => range.kind === "evEbitda")!;
+    expect(numbers(SHEET.comps)).toContain(evEbitda.mid.perShare);
+    expect(text(SHEET.comps)).toContain("MSFT (MSFT)");
+
+    const deals = input.precedents.implied.find((range) => range.method === "evEbitda")!;
+    expect(numbers(SHEET.precedents)).toContain(deals.mid);
+    // Sample deals are named as samples at the head of their sheet.
+    expect(text(SHEET.precedents).some((value) => value.startsWith("SAMPLE DEALS"))).toBe(true);
+  });
+
+  it("says so on the sheet when a method has nothing to show", () => {
+    const workbook = buildWorkbook(inputFor("DIS"));
+    const text = (name: string): string => [...findSheet(workbook, name).cells.values()].map((cell) => String(cell.value ?? "")).join("\n");
+    expect(text(SHEET.comps)).toContain("No peers were chosen");
+    expect(text(SHEET.precedents)).toContain("No deals were entered");
   });
 
   it("recomputes the buyout's returns from its cash flows, and agrees with the app", () => {

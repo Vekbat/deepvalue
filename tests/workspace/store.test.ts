@@ -49,6 +49,9 @@ const inputs = (): WorkspaceInputs => ({
   },
   activeCase: "base",
   sharePrice: null,
+  peers: [],
+  peerPrices: {},
+  deals: [],
 });
 
 describe("edits", () => {

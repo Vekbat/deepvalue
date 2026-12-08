@@ -11,6 +11,7 @@ import {
   type OperatingField,
   type SharedOperatingAssumptions,
 } from "@/engines/shared/projections";
+import type { Deal } from "@/engines/precedents/engine";
 import type { DcfSettings, DealTranche, LboDeal, WorkspaceInputs } from "./model";
 
 /** Where a figure on screen comes from. Shown in the sources panel when the figure is selected. */
@@ -27,6 +28,8 @@ export type FigureSource =
       note?: string;
     }
   | { kind: "derived"; formula: string }
+  /** A share price read from a market data source. */
+  | { kind: "market"; source: string; asOf: string }
   /** Derived, but from a line the filings do not state, so it is an estimate. */
   | { kind: "estimated"; formula: string; caveat: string }
   | { kind: "input"; basis: string; overrides?: "dcf" | "lbo" }
@@ -98,9 +101,13 @@ export function createWorkspaceStore(defaults: WorkspaceInputs): WorkspaceStore 
       const { inputs, defaults: original, past } = get();
       if (inputs === original) return;
       // The case in view and a typed share price are not assumptions of the model; they stay.
+      // Peers, typed prices and deals are evidence the analyst gathered, not assumptions; they stay too.
       const restored = {
         ...original,
         activeCase: inputs.activeCase,
+        peers: inputs.peers,
+        peerPrices: inputs.peerPrices,
+        deals: inputs.deals,
         sharePrice: inputs.sharePrice,
         deal: { ...original.deal, sharePrice: inputs.sharePrice ?? original.deal.sharePrice },
       };
@@ -244,4 +251,50 @@ export function setTranche<K extends keyof DealTranche>(
 export function setBaseRate(inputs: WorkspaceInputs, yearIndex: number, value: number): WorkspaceInputs {
   const next = withYearValue(inputs.deal.baseRateForecast, inputs.shared.projectionYears, yearIndex, value);
   return next === inputs.deal.baseRateForecast ? inputs : { ...inputs, deal: { ...inputs.deal, baseRateForecast: next } };
+}
+
+// ── Peers and deals ─────────────────────────────────────────────────────────
+
+/** Adds a company to the peer set. A ticker already there, or the company itself, changes nothing. */
+export function addPeer(inputs: WorkspaceInputs, ticker: string): WorkspaceInputs {
+  const symbol = ticker.trim().toUpperCase();
+  if (!symbol || inputs.peers.includes(symbol)) return inputs;
+  return { ...inputs, peers: [...inputs.peers, symbol] };
+}
+
+export function removePeer(inputs: WorkspaceInputs, ticker: string): WorkspaceInputs {
+  if (!inputs.peers.includes(ticker)) return inputs;
+  const peerPrices = { ...inputs.peerPrices };
+  delete peerPrices[ticker];
+  return { ...inputs, peers: inputs.peers.filter((peer) => peer !== ticker), peerPrices };
+}
+
+/** Sets, or with null clears, the share price typed for a peer. */
+export function setPeerPrice(inputs: WorkspaceInputs, ticker: string, price: number | null): WorkspaceInputs {
+  if ((inputs.peerPrices[ticker] ?? null) === price) return inputs;
+  const peerPrices = { ...inputs.peerPrices };
+  if (price === null) delete peerPrices[ticker];
+  else peerPrices[ticker] = price;
+  return { ...inputs, peerPrices };
+}
+
+export function addDeals(inputs: WorkspaceInputs, deals: Deal[]): WorkspaceInputs {
+  if (deals.length === 0) return inputs;
+  const taken = new Set(inputs.deals.map((deal) => deal.id));
+  const added = deals.filter((deal) => !taken.has(deal.id));
+  return added.length === 0 ? inputs : { ...inputs, deals: [...inputs.deals, ...added] };
+}
+
+export function updateDeal<K extends keyof Deal>(inputs: WorkspaceInputs, id: string, field: K, value: Deal[K]): WorkspaceInputs {
+  const current = inputs.deals.find((deal) => deal.id === id);
+  if (!current || current[field] === value) return inputs;
+  return { ...inputs, deals: inputs.deals.map((deal) => (deal.id === id ? { ...deal, [field]: value } : deal)) };
+}
+
+export function removeDeal(inputs: WorkspaceInputs, id: string): WorkspaceInputs {
+  return inputs.deals.some((deal) => deal.id === id) ? { ...inputs, deals: inputs.deals.filter((deal) => deal.id !== id) } : inputs;
+}
+
+export function clearDeals(inputs: WorkspaceInputs): WorkspaceInputs {
+  return inputs.deals.length === 0 ? inputs : { ...inputs, deals: [] };
 }

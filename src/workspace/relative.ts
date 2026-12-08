@@ -1,0 +1,135 @@
+// =============================================================================
+// RELATIVE VALUATION IN THE WORKSPACE
+// Joins the peers and deals the analyst has chosen to the comparables and
+// precedents engines, and turns their results into bars for the football
+// field. Pure.
+// =============================================================================
+
+import { calculateComps, MINIMUM_PEERS, MULTIPLE_LABEL, type CompsResult, type MultipleKind } from "@/engines/comps/engine";
+import type { MissingRange, ValuationRange } from "@/engines/football/engine";
+import { calculatePrecedents, MINIMUM_DEALS, type Deal, type PrecedentsResult } from "@/engines/precedents/engine";
+import type { WorkspaceInputs } from "./model";
+import { asPeer, asSubject, type PeerFigures } from "./peers";
+
+const MILLION = 1_000_000;
+
+/** A peer as it arrives from the server: its figures, and its share price when a market data source has one. */
+export interface PeerData extends PeerFigures {
+  price: number | null;
+  /** Where the price came from, for display. Null when there is none. */
+  priceSource: string | null;
+  priceAsOf: string | null;
+}
+
+/** The share price a peer is valued at: the market's when there is one, else the one typed. */
+export function peerPrice(peer: PeerData, inputs: Pick<WorkspaceInputs, "peerPrices">): { price: number | null; typed: boolean } {
+  if (peer.price !== null && peer.price > 0) return { price: peer.price, typed: false };
+  const typed = inputs.peerPrices[peer.ticker];
+  return typeof typed === "number" && typed > 0 ? { price: typed, typed: true } : { price: null, typed: false };
+}
+
+export interface CompsView {
+  result: CompsResult;
+  /** The chosen peers whose figures have arrived, in the order chosen. */
+  peers: PeerData[];
+  /** Chosen peers whose figures have not arrived (still loading, or failed). */
+  waiting: string[];
+  /** How many loaded peers have a share price to compute multiples from. */
+  priced: number;
+}
+
+export function compsFor(
+  subject: PeerFigures,
+  inputs: Pick<WorkspaceInputs, "peers" | "peerPrices">,
+  peerData: Record<string, PeerData | undefined>,
+): CompsView {
+  const peers = inputs.peers.map((ticker) => peerData[ticker]).filter((peer): peer is PeerData => peer !== undefined);
+  const waiting = inputs.peers.filter((ticker) => peerData[ticker] === undefined);
+  const priced = peers.filter((peer) => peerPrice(peer, inputs).price !== null).length;
+  const result = calculateComps(
+    asSubject(subject),
+    peers.map((peer) => asPeer(peer, peerPrice(peer, inputs).price)),
+  );
+  return { result, peers, waiting, priced };
+}
+
+/** Deals are entered in $ millions, so the company's own figures are put in $ millions and millions of shares too. */
+export function precedentsFor(subject: PeerFigures, deals: Deal[], sharePrice: number | null): PrecedentsResult {
+  const inMillions = (value: number | null): number | null => (value === null ? null : value / MILLION);
+  return calculatePrecedents(
+    {
+      revenue: inMillions(subject.revenue),
+      ebitda: inMillions(subject.ebitda),
+      netDebtAndOtherClaims: inMillions(subject.netDebtAndOtherClaims),
+      dilutedShares: inMillions(subject.dilutedShares),
+      sharePrice,
+    },
+    deals,
+  );
+}
+
+/** The comparables multiples shown on the football field; the Comps tab shows all four. */
+const CHART_MULTIPLES: readonly MultipleKind[] = ["evEbitda", "priceEarnings"];
+
+/** Bars for the football field from the comparables and the precedents, and why any is missing. */
+export function relativeRanges(
+  comps: CompsView,
+  precedents: PrecedentsResult,
+  deals: Deal[],
+): { ranges: ValuationRange[]; missing: MissingRange[] } {
+  const ranges: ValuationRange[] = [];
+  const missing: MissingRange[] = [];
+
+  const chosen = comps.peers.length + comps.waiting.length;
+  const usable = comps.result.implied.filter((range) => CHART_MULTIPLES.includes(range.kind) && range.low.perShare !== null);
+  for (const range of usable) {
+    ranges.push({
+      id: `comps-${range.kind}`,
+      method: "comps",
+      label: `Comparables, ${MULTIPLE_LABEL[range.kind]}`,
+      basis: `Lower to upper quartile of ${comps.result.statistics[range.kind]?.count ?? 0} peers`,
+      low: range.low.perShare!,
+      mid: range.mid.perShare,
+      high: range.high.perShare!,
+    });
+  }
+  if (usable.length === 0) {
+    missing.push({
+      id: "comps",
+      method: "comps",
+      label: "Trading comparables",
+      reason:
+        chosen === 0
+          ? "No peers are chosen yet. Add them on the Comps tab."
+          : comps.priced < MINIMUM_PEERS
+            ? `${comps.priced} of ${chosen} peers have a share price; at least ${MINIMUM_PEERS} are needed. Enter prices on the Comps tab.`
+            : "The peers' multiples cannot be applied to this company's figures. See the Comps tab.",
+    });
+  }
+
+  const sample = deals.length > 0 && deals.every((deal) => deal.sample);
+  const dealRanges = precedents.implied.filter((range) => range.method !== "evRevenue");
+  for (const range of dealRanges) {
+    ranges.push({
+      id: `precedents-${range.method}`,
+      method: "precedents",
+      label: `Precedents, ${range.method === "premium" ? "premium paid" : range.label}`,
+      basis: `Lower to upper quartile of ${precedents.statistics[range.method]?.count ?? 0} ${sample ? "sample deals" : "deals"}`,
+      low: range.low,
+      mid: range.mid,
+      high: range.high,
+    });
+  }
+  if (dealRanges.length === 0) {
+    missing.push({
+      id: "precedents",
+      method: "precedents",
+      label: "Precedent transactions",
+      reason:
+        deals.length === 0
+          ? "No deals are entered yet. Add them on the Precedents tab."
+          : `${deals.length} ${deals.length === 1 ? "deal is" : "deals are"} entered; a method needs at least ${MINIMUM_DEALS} that state its figure.`,
+    });
+  }
+  return { ranges, missing };
+}
