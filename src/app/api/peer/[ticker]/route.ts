@@ -4,6 +4,7 @@ import { toHistoricalFinancials, unsupportedIndustry } from "@/data/model";
 import { CompanyNotFoundError, ProviderUnavailableError } from "@/data/providers/types";
 import { resolveDataSources } from "@/data/sources";
 import { peerFigures } from "@/workspace/peers";
+import { peerSources } from "@/workspace/peerSources";
 import type { PeerData } from "@/workspace/relative";
 import { periodLabel } from "@/workspace/tables/statements";
 
@@ -42,12 +43,14 @@ export async function GET(_request: Request, context: { params: Promise<{ ticker
     const peer: PeerData = {
       ...peerFigures(toHistoricalFinancials(company), company.identity.name, income ? periodLabel(income) : "Latest"),
       ticker: company.identity.ticker,
+      sources: peerSources(company),
       price: quote?.price ?? null,
       priceSource: quote?.source ?? null,
       priceAsOf: quote?.asOf ?? null,
     };
     return NextResponse.json({ peer });
   } catch (error) {
+    // Not found is final: asking again will not find it. Only a failure of the source is worth another try.
     if (error instanceof CompanyNotFoundError) return NextResponse.json({ error: error.message }, { status: 404 });
     if (error instanceof UnsupportedCompanyError) return NextResponse.json({ error: error.message }, { status: 422 });
     if (error instanceof ProviderUnavailableError) {

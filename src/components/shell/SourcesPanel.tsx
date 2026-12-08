@@ -14,6 +14,7 @@ const KIND_LABEL: Record<FigureSource["kind"], string> = {
   market: "Market price",
   estimated: "Estimated: the filings do not state this line",
   input: "Assumption",
+  entry: "Entered by you",
   model: "Computed by the model",
   missing: "Not available",
 };
@@ -79,6 +80,8 @@ function SourceDetail({ source }: { source: FigureSource }) {
           )}
         </>
       );
+    case "entry":
+      return <p>{source.note}</p>;
     case "missing":
       return <p>{source.reason}</p>;
   }

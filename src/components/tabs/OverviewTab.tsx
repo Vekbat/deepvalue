@@ -15,6 +15,7 @@ import { ENTERED_PRICE_NOTE, NO_PRICE_NOTE, SPONSOR_RETURN_BAND, type WorkspaceR
 import { relativeRanges } from "@/workspace/relative";
 import { CASE_LABEL } from "@/workspace/tables/dcf";
 import { sponsorPriceRows } from "@/workspace/tables/lbo";
+import { relativeSummaryTable } from "@/workspace/tables/relative";
 import { estimateNote, figureSource, periodLabel } from "@/workspace/tables/statements";
 
 const MILLION = 1_000_000;
@@ -64,8 +65,10 @@ const selectCell = (id: string) => (): void => {
 };
 
 export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
-  const { company, quote, results, previousResults, notes, fieldNotes, unsupportedIndustry, sources, comps, precedents } = useWorkspace();
+  const { company, quote, results, previousResults, notes, fieldNotes, unsupportedIndustry, sources, comps, precedents, previousComps, previousPrecedents } =
+    useWorkspace();
   const deals = useWorkspaceState((state) => state.inputs.deals);
+  const previousDeals = useWorkspaceState((state) => state.previous?.deals ?? null);
   // Methods the reader has taken off the chart. A view of the chart, not part of the model.
   const [hidden, setHidden] = useState<ValuationMethod[]>([]);
   const name = company.identity.name;
@@ -123,8 +126,9 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
     dcf: "overview-methods/dcfPerShare/base",
     lbo: "overview-methods/payAtMinimum/base",
   };
-  // A bar leads to its figure: the DCF and buyout bars select theirs in the table below, the others open their tab.
-  const TAB_BEHIND: Partial<Record<ValuationMethod, string>> = { comps: "comps", precedents: "precedents" };
+  // Every bar has its figure in a table below, and selects it: the chart never stands in for the table.
+  const cellBehind = (range: ValuationRange): string | undefined =>
+    CELL_BEHIND[range.id] ?? (range.method === "comps" || range.method === "precedents" ? `overview-relative/${range.id}/mid` : undefined);
   const chartRows: RangeRow[] = shownField.ranges.map((range) => ({
     key: range.id,
     label: range.label,
@@ -133,19 +137,30 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
     high: range.high,
     ...(range.mid !== null ? { mid: range.mid, midLabel: range.method === "dcf" ? "Base case" : "Median" } : {}),
     context: range.method === "market",
-    onSelect: CELL_BEHIND[range.id]
-      ? selectCell(CELL_BEHIND[range.id]!)
-      : TAB_BEHIND[range.method]
-        ? () => onOpen(TAB_BEHIND[range.method]!)
-        : undefined,
+    sample: range.illustrative,
+    onSelect: cellBehind(range) ? selectCell(cellBehind(range)!) : undefined,
   }));
+
+  const relative = useMemo(() => relativeSummaryTable(comps.result, precedents, deals), [comps, precedents, deals]);
+  const previousRelative = useMemo(
+    () => (previousComps && previousPrecedents && previousDeals ? relativeSummaryTable(previousComps.result, previousPrecedents, previousDeals) : null),
+    [previousComps, previousPrecedents, previousDeals],
+  );
 
   const dcfRange = field.ranges.find((range) => range.id === "dcf");
   const lboRange = field.ranges.find((range) => range.id === "lbo");
   const against = quote ? `, against ${perShare(quote.price)} ${quote.manual ? "entered as the share price" : "in the market"}` : "";
+  // With more than two methods on the chart the title speaks for all of them. Sample bars are not methods.
+  const weighed = shownField.ranges.filter((range) => range.method !== "market" && !range.illustrative);
+  const methodCount = new Set(weighed.map((range) => range.method)).size;
+  const COUNT_WORD: Record<number, string> = { 3: "Three", 4: "Four" };
   const title = !dcfRange
     ? `The DCF for ${name} cannot be computed on the current assumptions`
-    : lboRange
+    : methodCount >= 3
+      ? `${COUNT_WORD[methodCount] ?? methodCount} methods put ${name} between ${perShare(Math.min(...weighed.map((range) => range.low)))} and ${perShare(Math.max(...weighed.map((range) => range.high)))} a share${
+          shownField.overlap ? `; every one of them covers ${perShare(shownField.overlap.low)} to ${perShare(shownField.overlap.high)}` : "; no single price sits inside every method's range"
+        }${against}`
+      : lboRange
       ? `The DCF puts ${name} at ${perShare(dcfRange.low)} to ${perShare(dcfRange.high)} a share; a buyout supports ${perShare(lboRange.low)} to ${perShare(lboRange.high)}${against}`
       : `The DCF puts ${name} at ${perShare(dcfRange.low)} to ${perShare(dcfRange.high)} a share${against || `, with ${perShare(base)} in the base case`}`;
 
@@ -228,6 +243,8 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
         }
         actions={
           <>
+            <TextButton onClick={() => onOpen("comps")}>Open the comps</TextButton>
+            <TextButton onClick={() => onOpen("precedents")}>Open the precedents</TextButton>
             <TextButton onClick={() => onOpen("dcf")}>Open the DCF</TextButton>
             <TextButton onClick={() => onOpen("lbo")}>Open the LBO</TextButton>
           </>
@@ -270,6 +287,17 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
               </li>
             ))}
           </ul>
+        )}
+        {chartRows.some((row) => row.sample) && (
+          <p className="mb-4 max-w-[78ch] text-ink-2">
+            The hatched bar is built on sample deals, which are invented. It shows how the method works and takes no part
+            in the comparison above.
+          </p>
+        )}
+        {relative.rows.length > 0 && (
+          <div className="mb-5">
+            <Sheet id="overview-relative" caption="Value per share on peers' and deals' multiples" columns={relative.columns} rows={relative.rows} previousRows={previousRelative?.rows} />
+          </div>
         )}
         <Sheet id="overview-methods" caption="Valuation by method and case" columns={caseColumns} rows={methods} previousRows={previousMethods} />
       </Exhibit>

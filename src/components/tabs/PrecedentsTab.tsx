@@ -5,6 +5,7 @@ import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "rea
 import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice, TextButton } from "@/components/ui/Notice";
 import { Sheet, type SheetRow } from "@/components/ui/Sheet";
+import type { ExhibitNote } from "@/workspace/caveats";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { MINIMUM_DEALS } from "@/engines/precedents/engine";
 import { CONSIDERATION_LABEL, dealFromEntry, dealsFromCsv, dealsToCsv, SAMPLE_DEALS, type DealEntry } from "@/workspace/deals";
@@ -21,7 +22,7 @@ const newDealId = (): string => {
   return `deal-${Date.now().toString(36)}-${dealCounter}`;
 };
 
-const FIELD = "h-7 w-full rounded-control border border-rule-strong bg-paper px-2 text-ink placeholder:text-ink-3";
+const FIELD = "h-7 w-full rounded-control border border-rule-strong bg-paper px-2 text-ink placeholder:text-ink-3 aria-invalid:border-error aria-invalid:bg-error-tint";
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -44,6 +45,7 @@ export function PrecedentsTab() {
 
   const [entry, setEntry] = useState<DealEntry>(EMPTY_ENTRY);
   const [problems, setProblems] = useState<string[]>([]);
+  const [problemFields, setProblemFields] = useState<(keyof DealEntry)[]>([]);
   const [imported, setImported] = useState<{ added: number; rejected: { line: number; problems: string[] }[]; error: string | null } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -53,13 +55,21 @@ export function PrecedentsTab() {
     [previousPrecedents, edit],
   );
 
+  // A deal that names where its terms come from carries a reference mark, with the source at the foot of the exhibit.
   const byId = new Map(deals.map((deal) => [deal.id, deal]));
+  const sourceNotes: ExhibitNote[] = [];
   const dealRows: SheetRow[] = tables.deals.rows.map((row) => {
     const deal = byId.get(row.key);
     if (!deal) return row;
+    let marks: string[] | undefined;
+    if (deal.source) {
+      const mark = "abcdefghijklmnopqrstuvwxyz"[sourceNotes.length % 26]!;
+      sourceNotes.push({ mark, text: `${deal.target}: ${deal.source}` });
+      marks = [mark];
+    }
     return {
       ...row,
-      label: `${deal.target}${deal.announced ? `, ${deal.announced.slice(0, 4)}` : ""}`,
+      marks,
       labelExtra: (
         <>
           <button
@@ -82,16 +92,23 @@ export function PrecedentsTab() {
     deals.length === 0
       ? `No precedent transactions are entered for ${name} yet`
       : headline
-        ? `${allSample ? "The sample deals" : "The deals"} were struck at a median ${headline.method === "premium" ? `${percent(headline.applied.mid, 0)} premium` : `${multiple(headline.applied.mid)} ${headline.method === "evRevenue" ? "revenue" : "EBITDA"}`}, which puts ${name} at ${perShare(headline.low)} to ${perShare(headline.high)} a share`
+        ? allSample
+          ? `${deals.length} sample deals are loaded to show the method; they are invented and say nothing about ${name}`
+          : `The deals were struck at a median ${headline.method === "premium" ? `${percent(headline.applied.mid, 0)} premium` : `${multiple(headline.applied.mid)} ${headline.method === "evRevenue" ? "revenue" : "EBITDA"}`}, which puts ${name} at ${perShare(headline.low)} to ${perShare(headline.high)} a share`
         : `${deals.length} ${deals.length === 1 ? "deal is" : "deals are"} entered; a method needs ${MINIMUM_DEALS} that state its figure`;
 
   const submit = (event: FormEvent): void => {
     event.preventDefault();
     const result = dealFromEntry(entry, newDealId());
-    if ("problems" in result) return setProblems(result.problems);
+    if ("problems" in result) {
+      setProblems(result.problems);
+      setProblemFields(result.fields);
+      return;
+    }
     edit((current) => addDeals(current, [result.deal]));
     setEntry(EMPTY_ENTRY);
     setProblems([]);
+    setProblemFields([]);
   };
 
   const importFile = async (event: ChangeEvent<HTMLInputElement>): Promise<void> => {
@@ -117,7 +134,11 @@ export function PrecedentsTab() {
   const set = (field: keyof DealEntry) => (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setEntry((current) => ({ ...current, [field]: event.target.value }));
     setProblems([]);
+    setProblemFields([]);
   };
+  /** Marks a field the last attempt found wrong, and ties it to the message that says why. */
+  const wrong = (field: keyof DealEntry) =>
+    problemFields.includes(field) ? ({ "aria-invalid": true, "aria-describedby": "add-deal-problems" } as const) : {};
 
   return (
     <>
@@ -160,6 +181,7 @@ export function PrecedentsTab() {
       <Exhibit
         title={deals.length === 0 ? "The deal table is empty" : `${deals.length} ${deals.length === 1 ? "deal" : "deals"}${allSample ? ", all samples" : ""}`}
         description="Amounts in $ millions. Figures in blue can be edited in place."
+        notes={sourceNotes}
         actions={
           <>
             {deals.length === 0 && <TextButton onClick={() => edit((current) => addDeals(current, SAMPLE_DEALS))}>Load the sample deals</TextButton>}
@@ -190,21 +212,26 @@ export function PrecedentsTab() {
         )}
         {deals.length > 0 && (
           <div className="mb-6">
-            <Sheet id="precedents-deals" caption="Precedent transactions" unit="$ in millions" columns={tables.deals.columns} rows={dealRows} previousRows={before?.deals.rows} />
+            <Sheet compact id="precedents-deals" caption="Precedent transactions" unit="$ in millions" columns={tables.deals.columns} rows={dealRows} previousRows={before?.deals.rows} />
           </div>
         )}
 
         <form onSubmit={submit} aria-label="Add a deal" className="max-w-[60rem]">
           <h3 className="mb-2 font-semibold">Add a deal</h3>
+          {problems.length > 0 && (
+            <div id="add-deal-problems" className="mb-3">
+              <Notice tone="error">{problems.join(" ")}</Notice>
+            </div>
+          )}
           <div className="grid grid-cols-4 gap-x-4 gap-y-3 max-[1180px]:grid-cols-2 max-[760px]:grid-cols-1">
             <Field label="Target">
-              <input value={entry.target} onChange={set("target")} className={FIELD} />
+              <input value={entry.target} onChange={set("target")} className={FIELD} {...wrong("target")} />
             </Field>
             <Field label="Acquirer">
               <input value={entry.acquirer} onChange={set("acquirer")} className={FIELD} />
             </Field>
             <Field label="Announced">
-              <input type="date" value={entry.announced} onChange={set("announced")} className={FIELD} />
+              <input type="date" value={entry.announced} onChange={set("announced")} className={FIELD} {...wrong("announced")} />
             </Field>
             <Field label="Paid in">
               <select value={entry.consideration} onChange={set("consideration")} className={FIELD}>
@@ -216,16 +243,16 @@ export function PrecedentsTab() {
               </select>
             </Field>
             <Field label="Enterprise value" hint="$ millions">
-              <input inputMode="decimal" value={entry.enterpriseValue} onChange={set("enterpriseValue")} className={`${FIELD} figures text-right`} />
+              <input inputMode="decimal" value={entry.enterpriseValue} onChange={set("enterpriseValue")} className={`${FIELD} figures text-right`} {...wrong("enterpriseValue")} />
             </Field>
             <Field label="Target's revenue" hint="$ millions">
-              <input inputMode="decimal" value={entry.revenue} onChange={set("revenue")} className={`${FIELD} figures text-right`} />
+              <input inputMode="decimal" value={entry.revenue} onChange={set("revenue")} className={`${FIELD} figures text-right`} {...wrong("revenue")} />
             </Field>
             <Field label="Target's EBITDA" hint="$ millions">
-              <input inputMode="decimal" value={entry.ebitda} onChange={set("ebitda")} className={`${FIELD} figures text-right`} />
+              <input inputMode="decimal" value={entry.ebitda} onChange={set("ebitda")} className={`${FIELD} figures text-right`} {...wrong("ebitda")} />
             </Field>
             <Field label="Premium paid" hint="percent">
-              <input inputMode="decimal" value={entry.premium} onChange={set("premium")} className={`${FIELD} figures text-right`} />
+              <input inputMode="decimal" value={entry.premium} onChange={set("premium")} className={`${FIELD} figures text-right`} {...wrong("premium")} />
             </Field>
             <div className="col-span-3 max-[1180px]:col-span-2 max-[760px]:col-span-1">
               <Field label="Where the terms come from" hint="a filing link or a note">
@@ -233,16 +260,11 @@ export function PrecedentsTab() {
               </Field>
             </div>
             <div className="flex items-end">
-              <button type="submit" className="h-7 rounded-control border border-ink bg-ink px-3 font-semibold text-paper hover:bg-ink-2 active:bg-ink-3">
+              <button type="submit" className="h-7 rounded-control border border-rule-strong bg-paper px-2.5 font-semibold text-ink hover:bg-panel-strong active:bg-rule">
                 Add the deal
               </button>
             </div>
           </div>
-          {problems.length > 0 && (
-            <div className="mt-3">
-              <Notice tone="error">{problems.join(" ")}</Notice>
-            </div>
-          )}
         </form>
       </Exhibit>
     </>

@@ -65,7 +65,8 @@ export function CompsTab() {
 
   const loading = comps.waiting.filter((peer) => !(peer in peerErrors));
   const failed = comps.waiting.filter((peer) => peer in peerErrors);
-  const chosen = inputs.peers.length;
+  // The count in a title is of the peers in the table beneath it, not of every ticker asked for.
+  const chosen = comps.peers.length + loading.length;
   const unpriced = comps.peers.length - comps.priced;
   const group = SAVED_PEER_GROUPS.find((entry) => entry.tickers.includes(subject.ticker));
 
@@ -180,12 +181,12 @@ export function CompsTab() {
                 tone="warning"
                 action={
                   <span className="flex gap-2">
-                    <TextButton onClick={() => retryPeer(peer)}>Try again</TextButton>
+                    {peerErrors[peer]?.retryable && <TextButton onClick={() => retryPeer(peer)}>Try again</TextButton>}
                     <TextButton onClick={() => edit((current) => removePeer(current, peer))}>Remove</TextButton>
                   </span>
                 }
               >
-                {peer} is not in the table. {peerErrors[peer]}
+                {peer} is not in the table. {peerErrors[peer]?.message}
               </Notice>
             ))}
           </div>
@@ -196,7 +197,7 @@ export function CompsTab() {
       {comps.peers.length > 0 && (
         <Exhibit
           title="What the multiples are built from: each company's last twelve months"
-          source={`Source: each company's filings on SEC EDGAR${sources.demoFinancials ? ", saved" : ""}. Open a company to see the filing behind each of its figures.`}
+          source={`Source: each company's filings on SEC EDGAR${sources.demoFinancials ? ", saved" : ""}. Figures in green are read from a filing; figures in italic are derived from them. Select a figure to see its filing.`}
         >
           <Sheet id="comps-figures" caption="Peer figures" unit="$ in millions" columns={tables.figures.columns} rows={tables.figures.rows} />
         </Exhibit>

@@ -9,7 +9,8 @@ import type { WorkspaceInputs } from "@/workspace/model";
 import { peerFigures, type PeerFigures } from "@/workspace/peers";
 import { compsFor, peerPrice, precedentsFor, relativeRanges, type PeerData } from "@/workspace/relative";
 import { addDeals, addPeer, clearDeals, removeDeal, removePeer, setPeerPrice, updateDeal } from "@/workspace/store";
-import { compsImpliedTable, dealTable, peerFiguresTable, peerTable, precedentsImpliedTable } from "@/workspace/tables/relative";
+import { peerSources } from "@/workspace/peerSources";
+import { compsImpliedTable, dealTable, peerFiguresTable, peerTable, precedentsImpliedTable, relativeSummaryTable } from "@/workspace/tables/relative";
 
 const figures = new Map<string, PeerFigures>();
 beforeAll(async () => {
@@ -108,6 +109,52 @@ describe("comparables in the workspace", () => {
   });
 });
 
+describe("where a peer's figures come from", () => {
+  it("names the filing behind each reported figure, and marks derived and estimated ones as such", async () => {
+    const apple = peerSources((await loadSnapshot("AAPL")).financials);
+    // Apple's year ends in September, so its last twelve months are its fiscal year, read straight from the 10-K.
+    expect(apple.revenue).toMatchObject({ kind: "reported", form: "10-K" });
+    expect(apple.ebitda.kind).toBe("derived");
+    expect(apple.dilutedShares.kind).toBe("reported");
+    expect(apple.netDebtAndOtherClaims.kind).toBe("derived");
+
+    const hca = peerSources((await loadSnapshot("HCA")).financials);
+    expect(hca.ebit.kind).toBe("estimated");
+    expect(hca.ebitda.kind).toBe("estimated");
+
+    const cat = peerSources((await loadSnapshot("CAT")).financials);
+    expect(cat.netDebtAndOtherClaims).toMatchObject({ kind: "estimated" });
+  });
+
+  it("shows those sources in the peer figures table, for the peers and for the company itself", async () => {
+    const withSources = async (ticker: string) => ({ ...figures.get(ticker)!, sources: peerSources((await loadSnapshot(ticker)).financials) });
+    const subject = await withSources("AAPL");
+    const peer: PeerData = { ...(await withSources("HCA")), price: null, priceSource: null, priceAsOf: null };
+    const table = peerFiguresTable(compsFor(subject, choices(["HCA"]), { HCA: peer }), subject);
+    const kinds = (row: number) => table.rows[row]!.cells!.map((cell) => cell!.source.kind);
+    expect(kinds(0)).toEqual(["derived", "estimated", "estimated", "derived", "derived", "reported"]);
+    expect(table.rows.at(-1)!.cells![5]!.source.kind).toBe("reported");
+    expect(new Set(table.rows.flatMap((row) => row.cells?.map((cell) => cell!.source.kind) ?? []))).not.toContain("model");
+  });
+});
+
+describe("the figures behind the chart's bars", () => {
+  it("gives every comparables and precedents bar a row, keyed by the bar's own id", () => {
+    const subject = figures.get("AAPL")!;
+    const tech = ["MSFT", "GOOGL", "AMZN", "META"];
+    const comps = compsFor(subject, choices(tech), peersOf(tech, 150));
+    const precedents = precedentsFor(subject, SAMPLE_DEALS, 200);
+    const { ranges } = relativeRanges(comps, precedents, SAMPLE_DEALS);
+    const table = relativeSummaryTable(comps.result, precedents, SAMPLE_DEALS);
+    for (const range of ranges) {
+      const row = table.rows.find((entry) => entry.key === range.id)!;
+      expect(row.cells!.map((cell) => cell!.value)).toEqual([range.low, range.mid, range.high]);
+    }
+    expect(table.rows.find((row) => row.key === "section-precedents")!.label).toContain("invented deals");
+    expect(relativeSummaryTable(compsFor(subject, choices([]), {}).result, precedentsFor(subject, [], null), []).rows).toEqual([]);
+  });
+});
+
 describe("precedents in the workspace", () => {
   it("applies deals entered in $ millions to a company held in dollars", () => {
     const subject = figures.get("KO")!;
@@ -122,10 +169,15 @@ describe("precedents in the workspace", () => {
   it("lays the deals out with editable figures and their statistics", () => {
     const table = dealTable(precedentsFor(figures.get("KO")!, SAMPLE_DEALS, null), noEdit);
     expect(table.rows.slice(0, 6).map((row) => row.key)).toEqual(SAMPLE_DEALS.map((deal) => deal.id));
-    expect(table.rows[0]!.cells![0]!.onEdit).toBeTypeOf("function");
-    expect(table.rows[0]!.cells![0]!.source).toMatchObject({ kind: "input" });
-    expect(JSON.stringify(table.rows[0]!.cells![0]!.source)).toContain("sample deal");
-    expect(table.rows.find((row) => row.key === "stat-median")!.cells![4]!.value).toBeGreaterThan(5);
+    expect(table.columns.map((column) => column.key)).toEqual(["announced", "acquirer", "enterpriseValue", "revenue", "ebitda", "evRevenue", "evEbitda", "premium"]);
+    // The date and the acquirer are words, shown as entered and not editable in place.
+    expect(table.rows[0]!.cells![0]).toMatchObject({ text: "2025-11-04", value: null, source: { kind: "entry" } });
+    expect(table.rows[0]!.cells![1]).toMatchObject({ text: "Sample strategic buyer" });
+    expect(table.rows[0]!.cells![1]!.onEdit).toBeUndefined();
+    expect(table.rows[0]!.cells![2]!.onEdit).toBeTypeOf("function");
+    expect(table.rows[0]!.cells![2]!.source).toMatchObject({ kind: "input" });
+    expect(JSON.stringify(table.rows[0]!.cells![2]!.source)).toContain("sample deal");
+    expect(table.rows.find((row) => row.key === "stat-median")!.cells![6]!.value).toBeGreaterThan(5);
     expect(precedentsImpliedTable(precedentsFor(figures.get("KO")!, SAMPLE_DEALS, null)).rows.some((row) => row.key === "evEbitda-perShare")).toBe(true);
   });
 });
@@ -140,9 +192,17 @@ describe("bars for the football field", () => {
     const { ranges, missing } = relativeRanges(comps, precedents, SAMPLE_DEALS);
     expect(ranges.map((range) => range.id)).toEqual(["comps-evEbitda", "comps-priceEarnings", "precedents-evEbitda", "precedents-premium"]);
     expect(missing).toEqual([]);
-    expect(ranges.find((range) => range.id === "precedents-evEbitda")!.basis).toContain("sample deals");
+    // Bars built on sample deals say so in their name, and are drawn but not weighed.
+    const sampleBar = ranges.find((range) => range.id === "precedents-evEbitda")!;
+    expect(sampleBar.label).toBe("Sample precedents, EV / EBITDA");
+    expect(sampleBar.basis).toContain("invented deals");
+    expect(sampleBar.illustrative).toBe(true);
+    expect(ranges.find((range) => range.id === "comps-evEbitda")!.illustrative).toBeUndefined();
     const field = buildFootballField({ ranges, sharePrice: 200 });
     expect(field.ranges).toHaveLength(4);
+    const realOnly = buildFootballField({ ranges: ranges.filter((range) => !range.illustrative), sharePrice: 200 });
+    expect(field.overlap).toEqual(realOnly.overlap);
+    expect(field.centralValue).toBe(realOnly.centralValue);
     expect(field.domain!.min).toBeLessThanOrEqual(Math.min(...ranges.map((range) => range.low)));
   });
 
@@ -205,8 +265,11 @@ describe("entering and importing deals", () => {
   it("says what to change when an entry cannot be a deal", () => {
     const result = dealFromEntry(entry({ target: " ", announced: "17/06/2025", enterpriseValue: "lots", premium: "" }), "d1");
     expect("problems" in result && result.problems).toEqual(["Name the target.", "Write the date as year-month-day, for example 2025-06-17.", "Enterprise value is not a number."]);
+    // Each problem names the fields it is about, so the form can mark them.
+    expect("problems" in result && result.fields).toEqual(["target", "announced", "enterpriseValue"]);
     const empty = dealFromEntry(entry({ enterpriseValue: "", premium: "" }), "d1");
     expect("problems" in empty && empty.problems[0]).toContain("enterprise value or a premium");
+    expect("problems" in empty && empty.fields).toEqual(["enterpriseValue", "premium"]);
   });
 
   it("round-trips through CSV", () => {

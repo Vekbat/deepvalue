@@ -33,6 +33,8 @@ export type FigureSource =
   /** Derived, but from a line the filings do not state, so it is an estimate. */
   | { kind: "estimated"; formula: string; caveat: string }
   | { kind: "input"; basis: string; overrides?: "dcf" | "lbo" }
+  /** Something the analyst entered that is not a figure: a name, a date. */
+  | { kind: "entry"; note: string }
   | { kind: "model"; formula: string }
   | { kind: "missing"; reason: string };
 

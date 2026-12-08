@@ -12,6 +12,8 @@ export interface SheetColumn {
   projected?: boolean;
   /** The column of the assumption in use, in a sensitivity table. */
   base?: boolean;
+  /** A column of words, not figures: set left. */
+  text?: boolean;
 }
 
 export interface SheetCell {
@@ -26,6 +28,8 @@ export interface SheetCell {
   max?: number;
   /** The cell at the assumptions in use, in a sensitivity table: the one the others are read against. */
   base?: boolean;
+  /** Words to show in place of a figure: a name or a date. Set with a null value. */
+  text?: string;
 }
 
 export interface SheetRow {
@@ -51,12 +55,14 @@ interface SheetProps {
   rows: SheetRow[];
   /** The same table on the inputs before the last edit. Cells that differ are marked as moved. */
   previousRows?: SheetRow[] | null;
+  /** For a table with many columns: gives less of the width to the row labels. */
+  compact?: boolean;
 }
 
 const cellId = (sheetId: string, rowKey: string, columnKey: string): string => `${sheetId}/${rowKey}/${columnKey}`;
 
 const columnClass = (column: SheetColumn): string | undefined =>
-  [column.projected ? "projected" : "", column.base ? "base" : ""].filter(Boolean).join(" ") || undefined;
+  [column.projected ? "projected" : "", column.base ? "base" : "", column.text ? "text-column" : ""].filter(Boolean).join(" ") || undefined;
 
 function moved(now: number | null, before: number | null | undefined): boolean {
   if (before === undefined) return false;
@@ -64,7 +70,7 @@ function moved(now: number | null, before: number | null | undefined): boolean {
   return Math.abs(now - before) > Math.max(Math.abs(before), 1e-9) * 1e-9;
 }
 
-export function Sheet({ id, caption, unit, columns, rows, previousRows }: SheetProps) {
+export function Sheet({ id, caption, unit, columns, rows, previousRows, compact }: SheetProps) {
   const selectedId = useWorkspaceState((state) => state.selected?.id ?? null);
   const selectionIsHere = selectedId?.startsWith(`${id}/`) ?? false;
 
@@ -88,7 +94,7 @@ export function Sheet({ id, caption, unit, columns, rows, previousRows }: SheetP
 
   return (
     <div className="overflow-x-auto">
-      <table className="sheet figures" aria-label={caption}>
+      <table className={`sheet figures${compact ? " compact" : ""}`} aria-label={caption}>
         <thead>
           <tr>
             <th scope="col" className="text text-ink-2 font-normal!">
@@ -186,7 +192,7 @@ function FigureCell({ id, rowLabel, columnLabel, cell, row, column, selected, ta
   const [invalid, setInvalid] = useState(false);
   const refocus = useRef(false);
 
-  const display = formatFigure(cell.value, cell.kind, cell.decimals);
+  const display = cell.text ?? formatFigure(cell.value, cell.kind, cell.decimals);
   const editable = cell.onEdit !== undefined;
   const editing = draft !== null;
 
@@ -336,6 +342,8 @@ function FigureCell({ id, rowLabel, columnLabel, cell, row, column, selected, ta
       data-override={cell.source.kind === "input" && cell.source.overrides ? "true" : undefined}
       data-moved={hasMoved ? "true" : undefined}
       data-base={cell.base ? "true" : undefined}
+      data-empty={editable && cell.value === null ? "true" : undefined}
+      data-text={cell.text !== undefined ? "true" : undefined}
       aria-pressed={selected}
       aria-label={`${rowLabel}, ${columnLabel}: ${display}${cell.source.kind === "estimated" ? ", estimated" : ""}${cell.base ? ", the assumptions in use" : ""}${editable ? ", editable" : ""}`}
       onClick={select}

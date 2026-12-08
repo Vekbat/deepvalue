@@ -438,6 +438,38 @@ button.cell[data-base="true"]:hover {
 .cell[data-source="input"][data-override="true"] .cell-text {
   border-bottom-style: solid;
 }
+/* An input with nothing in it yet is shown as a field to fill: an underline the width of a figure. */
+.cell[data-empty="true"] .cell-text {
+  min-width: 3.25rem;
+  color: var(--ink-3);
+  border-bottom-color: var(--input);
+}
+/* Words in a table of figures: left-aligned, at the normal width, cut short when long. */
+.cell[data-text="true"] {
+  text-align: left;
+  font-stretch: 100%;
+  max-width: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sheet th.text-column {
+  text-align: left;
+}
+/* A table with many columns gives less room to its labels. */
+.sheet.compact tbody th,
+.sheet.compact thead th:first-child {
+  min-width: 9rem;
+}
+/* The list of suggestions is kept; the browser's own arrow on the field is not. */
+input[list]::-webkit-calendar-picker-indicator {
+  display: none !important;
+}
+
+/* A chart bar built on sample data: outlined and hatched, never the solid strip of a real method. */
+.bar-sample {
+  background: repeating-linear-gradient(135deg, var(--chart-range) 0 1.5px, transparent 1.5px 5px);
+  box-shadow: inset 0 0 0 1.5px var(--chart-range);
+}
 
 .cell[aria-pressed="true"],
 .cell[data-selected="true"] {

@@ -17,6 +17,8 @@ export interface RangeRow {
   context?: boolean;
   /** Called when the bar is activated, e.g. to select the figure behind it. */
   onSelect?: () => void;
+  /** Built on sample data: drawn hatched and outlined, never as the solid strip of a real method. */
+  sample?: boolean;
 }
 
 interface RangeChartProps {
@@ -48,13 +50,17 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
   if (rows.length === 0) return null;
 
   const values = rows.flatMap((row) => [row.low, row.high]).concat(reference ? [reference.value] : []);
-  const ticks = axisTicks(Math.min(...values), Math.max(...values));
+  // The axis runs a little past the data on both sides, so a value set beside the end of a bar has room.
+  const lowest = Math.min(...values);
+  const highest = Math.max(...values);
+  const margin = (highest - lowest || Math.abs(highest) || 1) * 0.12;
+  const ticks = axisTicks(Math.max(lowest - margin, 0), highest + margin);
   const min = ticks[0]!;
   const max = ticks[ticks.length - 1]!;
   const position = (value: number): number => ((value - min) / (max - min)) * 100;
 
   return (
-    <figure aria-label={label} className="grid grid-cols-[11rem_minmax(0,1fr)] gap-x-4 max-[760px]:grid-cols-[7.5rem_minmax(0,1fr)]">
+    <figure aria-label={label} className="@container grid grid-cols-[11rem_minmax(0,1fr)] gap-x-4 max-[760px]:grid-cols-[7.5rem_minmax(0,1fr)]">
       {/* Plot area: gridlines and the reference rule run behind every row. The rows are implicit,
           so the layer names how many it spans: the reference label, each bar, and the axis. */}
       <div className="relative col-start-2" style={{ gridRow: `1 / span ${rows.length + 2}` }} aria-hidden>
@@ -101,7 +107,7 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
                 onBlur={() => setActive((current) => (current === row.key ? null : current))}
               >
                 <span
-                  className={`absolute inset-x-0 top-1/2 h-3.5 -translate-y-1/2 rounded-control ${row.context ? "bg-chart-context" : "bg-chart-range"} ${isActive ? "brightness-110" : ""}`}
+                  className={`absolute inset-x-0 top-1/2 h-3.5 -translate-y-1/2 rounded-control ${row.sample ? "bar-sample" : row.context ? "bg-chart-context" : "bg-chart-range"} ${isActive ? "brightness-110" : ""}`}
                 />
                 {row.mid !== undefined && (
                   // The marked point: an ink tick with a surface-coloured ring so it reads on the bar.
@@ -111,51 +117,27 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
                   />
                 )}
               </button>
-              {/* Values at the bar's two ends, in text ink. A long bar carries them above its ends. A short
-                  one has no room for that, so they sit on its own line: low to its left, high to its right.
-                  Hard against either edge of the plot, the pair moves inside so it never runs off. */}
-              {width > 30 ? (
-                <>
-                  <span className="figures pointer-events-none absolute top-0 bg-paper pr-1 text-table leading-none" style={{ left: `${left}%` }}>
-                    {perShare(row.low)}
-                  </span>
-                  <span
-                    className="figures pointer-events-none absolute top-0 -translate-x-full bg-paper pl-1 text-table leading-none"
-                    style={{ left: `${left + width}%` }}
-                  >
-                    {perShare(row.high)}
-                  </span>
-                </>
-              ) : left < 9 ? (
-                <span
-                  className="figures pointer-events-none absolute top-1/2 -translate-y-1/2 bg-paper pl-1.5 text-table leading-none whitespace-nowrap"
-                  style={{ left: `${left + width}%` }}
-                >
-                  {perShare(row.low)} to {perShare(row.high)}
-                </span>
-              ) : left + width > 91 ? (
-                <span
-                  className="figures pointer-events-none absolute top-1/2 -translate-x-full -translate-y-1/2 bg-paper pr-1.5 text-table leading-none whitespace-nowrap"
-                  style={{ left: `${left}%` }}
-                >
-                  {perShare(row.low)} to {perShare(row.high)}
-                </span>
-              ) : (
-                <>
-                  <span
-                    className="figures pointer-events-none absolute top-1/2 -translate-x-full -translate-y-1/2 bg-paper pr-1.5 text-table leading-none"
-                    style={{ left: `${left}%` }}
-                  >
-                    {perShare(row.low)}
-                  </span>
-                  <span
-                    className="figures pointer-events-none absolute top-1/2 -translate-y-1/2 bg-paper pl-1.5 text-table leading-none"
-                    style={{ left: `${left + width}%` }}
-                  >
-                    {perShare(row.high)}
-                  </span>
-                </>
-              )}
+              {/* Values at the bar's two ends, in text ink, placed the same way for every bar of a chart. On a
+                  wide chart the low value sits to the bar's left and the high value to its right. On a narrow
+                  one there is no room beside, so one label sits above the bar, centred and held inside the plot. */}
+              <span
+                className="figures pointer-events-none absolute top-1/2 hidden -translate-x-full -translate-y-1/2 bg-paper pr-1.5 text-table leading-none @[34rem]:block"
+                style={{ left: `${left}%` }}
+              >
+                {perShare(row.low)}
+              </span>
+              <span
+                className="figures pointer-events-none absolute top-1/2 hidden -translate-y-1/2 bg-paper pl-1.5 text-table leading-none @[34rem]:block"
+                style={{ left: `${left + width}%` }}
+              >
+                {perShare(row.high)}
+              </span>
+              <span
+                className="figures pointer-events-none absolute top-0 -translate-x-1/2 text-table leading-none whitespace-nowrap @[34rem]:hidden"
+                style={{ left: `clamp(3.75rem, ${left + width / 2}%, calc(100% - 3.75rem))` }}
+              >
+                {perShare(row.low)} to {perShare(row.high)}
+              </span>
 
               {isActive && (
                 <div

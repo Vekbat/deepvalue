@@ -9,6 +9,14 @@ related_targets: ["src/app/company/[ticker]/layout.tsx"]
 
 Scope: the workspace for one company and every tab inside it (Overview, Financials, DCF, Comps, Precedents, LBO, Football field). Visitor mode: **Operate**. Build path: code-led.
 
+Amendments after the build (2026-12-08), each a deliberate departure from the text below, which is kept as first written:
+
+- **Six views, not seven.** Overview, Financials, Comps, Precedents, DCF, LBO. The Overview is the football field: it leads with the chart of every method, so a separate view would repeat it.
+- **Export sits in the rail's foot**, with the theme control, not in the company bar. The bar has no room for it at the design width once the price, the case control and undo are in it.
+- **No units control.** Amounts are in $ millions throughout, stated in every table header.
+- **A share price can be typed** in the company bar, and peers' prices in the Comps table, when no market data source supplies them.
+- **Sample deals** on Precedents are invented, loaded only on request, and drawn on the chart as a hatched bar that takes no part in the comparison.
+
 Decisions in this brief were made without a decision round: the owner asked for no further questions and delegated the choices. Each is open to being overruled.
 
 ## Job and audience

@@ -512,6 +512,7 @@ const ROLE_BY_SOURCE: Record<SheetCell["source"]["kind"], CellRole> = {
   market: "reported",
   estimated: "estimated",
   input: "input",
+  entry: "label",
   model: "model",
   missing: "missing",
 };
@@ -550,6 +551,10 @@ function writeTable(sheet: SheetModel, top: number, heading: string, unit: strin
     entry.cells.forEach((cell, i) => {
       if (!cell) return;
       const target = address(i + 2, row);
+      if (cell.text !== undefined) {
+        setValue(sheet, target, cell.text, { role: "label", align: "left", ruleAbove: isTotal });
+        return;
+      }
       if (cell.value === null) {
         setValue(sheet, target, "—", { role: "missing", align: "right", ruleAbove: isTotal });
         return;

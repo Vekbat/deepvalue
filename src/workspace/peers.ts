@@ -6,6 +6,7 @@
 
 import type { Peer, Subject, TradingMetrics } from "@/engines/comps/engine";
 import { latest, type HistoricalFinancials } from "@/engines/shared/financials";
+import type { PeerSources } from "./peerSources";
 
 const finite = (value: number | null | undefined): number | null =>
   typeof value === "number" && Number.isFinite(value) ? value : null;
@@ -23,6 +24,8 @@ export interface PeerFigures {
   /** Net debt plus noncontrolling interests and preferred stock: what ranks ahead of the common equity. */
   netDebtAndOtherClaims: number | null;
   dilutedShares: number | null;
+  /** The filing or formula behind each figure, when it has been worked out. */
+  sources?: PeerSources;
 }
 
 export function peerFigures(financials: HistoricalFinancials, name: string, period: string): PeerFigures {

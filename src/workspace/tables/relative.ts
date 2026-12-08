@@ -19,7 +19,8 @@ import type { Statistics } from "@/engines/shared/statistics";
 import type { FigureKind } from "@/workspace/format";
 import type { WorkspaceInputs } from "@/workspace/model";
 import { marketValue, tradingMetrics, type PeerFigures } from "@/workspace/peers";
-import { peerPrice, type CompsView, type PeerData } from "@/workspace/relative";
+import type { PeerSourceField } from "@/workspace/peerSources";
+import { CHART_MULTIPLES, peerPrice, type CompsView, type PeerData } from "@/workspace/relative";
 import { setPeerPrice, updateDeal } from "@/workspace/store";
 
 type Edit = (change: (inputs: WorkspaceInputs) => WorkspaceInputs) => void;
@@ -146,20 +147,25 @@ export function peerFiguresTable(view: CompsView, subject: PeerFigures): Table {
     { key: "claims", label: "Net debt and other claims" },
     { key: "shares", label: "Diluted shares (m)" },
   ];
+  // Each figure carries the filing it was read from, or how it was derived, exactly as on the company's own pages.
   const row = (figures: PeerFigures): SheetRow => {
-    const from = `From ${figures.ticker}'s SEC filings, ${figures.period}. Open ${figures.ticker} to see the filing behind each figure.`;
+    const from = `From ${figures.ticker}'s SEC filings, ${figures.period}.`;
     const missing = `Not available from ${figures.ticker}'s filings.`;
-    const amount = (value: number | null): SheetCell => figure(value === null ? null : value / MILLION, "millions", from, missing);
+    const cell = (field: PeerSourceField, value: number | null, kind: FigureKind): SheetCell => {
+      const known = figures.sources?.[field];
+      if (value === null) return { value: null, kind, source: known?.kind === "missing" ? known : { kind: "missing", reason: missing } };
+      return { value: value / MILLION, kind, source: known && known.kind !== "missing" ? known : { kind: "derived", formula: from } };
+    };
     return {
       key: `figures-${figures.ticker}`,
       label: `${figures.name} (${figures.ticker})`,
       cells: [
-        amount(figures.revenue),
-        amount(figures.ebitda),
-        amount(figures.ebit),
-        amount(figures.netIncome),
-        figure(figures.netDebtAndOtherClaims === null ? null : figures.netDebtAndOtherClaims / MILLION, "millions", `Total debt − cash + noncontrolling interests + preferred stock. ${from}`, missing),
-        figure(figures.dilutedShares === null ? null : figures.dilutedShares / MILLION, "shares", from, missing),
+        cell("revenue", figures.revenue, "millions"),
+        cell("ebitda", figures.ebitda, "millions"),
+        cell("ebit", figures.ebit, "millions"),
+        cell("netIncome", figures.netIncome, "millions"),
+        cell("netDebtAndOtherClaims", figures.netDebtAndOtherClaims, "millions"),
+        cell("dilutedShares", figures.dilutedShares, "shares"),
       ],
     };
   };
@@ -223,19 +229,28 @@ interface DealField {
 }
 
 const DEAL_FIELDS: DealField[] = [
-  { field: "enterpriseValue", label: "Enterprise value", kind: "millions", basis: "What the acquirer paid for the whole business, debt assumed included, in $ millions.", min: 0, max: 5e6 },
+  { field: "enterpriseValue", label: "EV", kind: "millions", basis: "What the acquirer paid for the whole business, debt assumed included, in $ millions.", min: 0, max: 5e6 },
   { field: "revenue", label: "Revenue", kind: "millions", basis: "The target's revenue over the twelve months before the deal, in $ millions.", min: 0, max: 5e6 },
   { field: "ebitda", label: "EBITDA", kind: "millions", basis: "The target's EBITDA over the twelve months before the deal, in $ millions.", min: -5e6, max: 5e6 },
-  { field: "premium", label: "Premium paid", kind: "percent", basis: "The offer price over the target's share price before the deal.", min: -0.9, max: 5 },
+  { field: "premium", label: "Premium", kind: "percent", basis: "The offer price over the target's share price before the deal.", min: -0.9, max: 5 },
 ];
 
 /** One row per deal: what was paid and for what, the multiples that follow, then the statistics. */
 export function dealTable(result: PrecedentsResult, edit: Edit): Table {
   const columns: SheetColumn[] = [
+    { key: "announced", label: "Announced", text: true },
+    { key: "acquirer", label: "Acquirer", text: true },
     ...DEAL_FIELDS.slice(0, 3).map((spec) => ({ key: spec.field, label: spec.label })),
     ...DEAL_MULTIPLE_KINDS.map((kind) => ({ key: kind, label: DEAL_MULTIPLE_LABEL[kind] })),
-    { key: "premium", label: "Premium paid" },
+    { key: "premium", label: "Premium" },
   ];
+
+  const words = (deal: Deal, text: string, what: string): SheetCell => ({
+    value: null,
+    kind: "number",
+    text: text || "—",
+    source: { kind: "entry", note: `${what}, as entered with the deal. Paid in ${CONSIDERATION_WORDS[deal.consideration]}.${deal.sample ? " This is a sample deal: an illustration, not a real transaction." : deal.source ? ` Source: ${deal.source}.` : " No source was given for this deal."}` },
+  });
 
   const input = (deal: Deal, spec: DealField): SheetCell => ({
     value: deal[spec.field],
@@ -253,6 +268,8 @@ export function dealTable(result: PrecedentsResult, edit: Edit): Table {
     key: deal.id,
     label: deal.target,
     cells: [
+      words(deal, deal.announced, "The date the deal was announced"),
+      words(deal, deal.acquirer, "The acquirer"),
       ...DEAL_FIELDS.slice(0, 3).map((spec) => input(deal, spec)),
       figure(deal.multiples.evRevenue, "multiple", "Enterprise value ÷ the target's revenue.", "Needs an enterprise value and positive revenue."),
       figure(deal.multiples.evEbitda, "multiple", "Enterprise value ÷ the target's EBITDA.", "Needs an enterprise value and positive EBITDA."),
@@ -267,7 +284,7 @@ export function dealTable(result: PrecedentsResult, edit: Edit): Table {
       key: `stat-${row.key}`,
       label: row.label,
       style: row.key === "median" ? ("total" as const) : undefined,
-      cells: [null, null, null, cell(result.statistics.evRevenue, "multiple"), cell(result.statistics.evEbitda, "multiple"), cell(result.statistics.premium, "percent")],
+      cells: [null, null, null, null, null, cell(result.statistics.evRevenue, "multiple"), cell(result.statistics.evEbitda, "multiple"), cell(result.statistics.premium, "percent")],
     };
   });
 
@@ -304,3 +321,50 @@ export function precedentsImpliedTable(result: PrecedentsResult): Table {
   }
   return { columns: QUARTILE_COLUMNS, rows };
 }
+
+/**
+ * The comparables and precedents as they stand on the football field: the value
+ * per share behind each bar, at the lower quartile, median and upper quartile.
+ * Row keys are the bars' own ids, so a bar can select its figure.
+ */
+export function relativeSummaryTable(comps: CompsResult, precedents: PrecedentsResult, deals: Deal[]): Table {
+  const rows: SheetRow[] = [];
+  const value = (amount: number | null, formula: string): SheetCell => figure(amount, "perShare", formula, "The diluted share count is not available.");
+
+  const onChart = comps.implied.filter((range) => CHART_MULTIPLES.includes(range.kind) && range.low.perShare !== null);
+  if (onChart.length > 0) {
+    rows.push({ key: "section-comps", label: "Trading comparables: value per share" });
+    for (const range of onChart) {
+      const label = MULTIPLE_LABEL[range.kind];
+      const peers = comps.statistics[range.kind]?.count ?? 0;
+      rows.push({
+        key: `comps-${range.kind}`,
+        label: `On the peers' ${label}`,
+        style: range.kind === "evEbitda" ? "total" : undefined,
+        cells: [range.low, range.mid, range.high].map((end) =>
+          value(end.perShare, `This company's own figure at ${multipleText(end.multiple)} ${label}, the multiple at this point in the range of ${peers} peers, taken down to equity value per share. See the Comps tab.`),
+        ),
+      });
+    }
+  }
+
+  const sample = deals.length > 0 && deals.every((deal) => deal.sample);
+  const dealRanges = precedents.implied.filter((range) => range.method !== "evRevenue");
+  if (dealRanges.length > 0) {
+    rows.push({ key: "section-precedents", label: sample ? "Sample precedents (invented deals, not a valuation): value per share" : "Precedent transactions: value per share" });
+    for (const range of dealRanges) {
+      const count = precedents.statistics[range.method]?.count ?? 0;
+      rows.push({
+        key: `precedents-${range.method}`,
+        label: range.method === "premium" ? "On the premiums paid" : `On the deals' ${range.label}`,
+        style: range.method === "evEbitda" ? "total" : undefined,
+        cells: [range.low, range.mid, range.high].map((amount) =>
+          value(amount, `${sample ? "From sample deals, which are invented: this shows the method and is not a value for the company. " : ""}From ${count} deals. See the Precedents tab.`),
+        ),
+      });
+    }
+  }
+  return { columns: QUARTILE_COLUMNS, rows };
+}
+
+const multipleText = (value: number): string => `${value.toFixed(1)}x`;

@@ -69,7 +69,7 @@ export function precedentsFor(subject: PeerFigures, deals: Deal[], sharePrice: n
 }
 
 /** The comparables multiples shown on the football field; the Comps tab shows all four. */
-const CHART_MULTIPLES: readonly MultipleKind[] = ["evEbitda", "priceEarnings"];
+export const CHART_MULTIPLES: readonly MultipleKind[] = ["evEbitda", "priceEarnings"];
 
 /** Bars for the football field from the comparables and the precedents, and why any is missing. */
 export function relativeRanges(
@@ -113,8 +113,11 @@ export function relativeRanges(
     ranges.push({
       id: `precedents-${range.method}`,
       method: "precedents",
-      label: `Precedents, ${range.method === "premium" ? "premium paid" : range.label}`,
-      basis: `Lower to upper quartile of ${precedents.statistics[range.method]?.count ?? 0} ${sample ? "sample deals" : "deals"}`,
+      label: `${sample ? "Sample precedents" : "Precedents"}, ${range.method === "premium" ? "premium paid" : range.label}`,
+      basis: sample
+        ? `${precedents.statistics[range.method]?.count ?? 0} invented deals: shows the method, not a value`
+        : `Lower to upper quartile of ${precedents.statistics[range.method]?.count ?? 0} deals`,
+      ...(sample ? { illustrative: true } : {}),
       low: range.low,
       mid: range.mid,
       high: range.high,

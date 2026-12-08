@@ -32,6 +32,8 @@ export interface ValuationRange {
   /** The method's central value, when it has one. */
   mid: number | null;
   high: number;
+  /** Built on sample data, not on evidence: drawn, but left out of what the methods agree on. */
+  illustrative?: boolean;
 }
 
 /** A bar that could not be drawn, and why. */
@@ -114,7 +116,7 @@ export function buildFootballField(input: {
 
   // Agreement is judged between methods, so each method counts once: its
   // widest extent across its own bars.
-  const valuation = ranges.filter((range) => range.method !== "market");
+  const valuation = ranges.filter((range) => range.method !== "market" && !range.illustrative);
   const byMethod = new Map<ValuationMethod, { low: number; high: number }>();
   for (const range of valuation) {
     const extent = byMethod.get(range.method);

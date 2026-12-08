@@ -1,0 +1,123 @@
+// =============================================================================
+// CLAUDE, SERVER-SIDE
+// The one place the app calls Claude. It runs only on the server: the key is
+// read from the server's environment and never reaches the browser.
+//
+// Every call asks for an answer in a stated schema and checks the answer
+// against that schema before anything else sees it.
+// =============================================================================
+
+import "server-only";
+import Anthropic from "@anthropic-ai/sdk";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import type { z } from "zod";
+
+/** The model used unless ANTHROPIC_MODEL names another. */
+export const DEFAULT_MODEL = "claude-opus-5-5";
+
+type Environment = Record<string, string | undefined>;
+
+/** True when the server has a credential for the Claude API. Without one the AI features show saved examples. */
+export function aiConfigured(env: Environment = process.env): boolean {
+  return Boolean(env.ANTHROPIC_API_KEY?.trim() || env.ANTHROPIC_AUTH_TOKEN?.trim());
+}
+
+export const modelInUse = (env: Environment = process.env): string => env.ANTHROPIC_MODEL?.trim() || DEFAULT_MODEL;
+
+export type AiFailureKind = "not-configured" | "refused" | "truncated" | "invalid" | "auth" | "rate-limited" | "unreachable" | "error";
+
+export type AiResult<T> =
+  | { ok: true; value: T; model: string; usage: { inputTokens: number; outputTokens: number; cachedInputTokens: number } }
+  | { ok: false; kind: AiFailureKind; message: string };
+
+const failure = (kind: AiFailureKind, message: string): AiResult<never> => ({ ok: false, kind, message });
+
+let shared: Anthropic | null = null;
+/** One client for the server's lifetime. It reads its credential from the environment. */
+const client = (): Anthropic => (shared ??= new Anthropic());
+
+interface StructuredRequest<T> {
+  /** Standing instructions. Identical on every call of one feature, so they are cached. */
+  system: string;
+  /** What changes from call to call. */
+  user: string;
+  schema: z.ZodType<T>;
+  /** How hard the model should think. Set on every call: the model's own default is not assumed. */
+  effort: "low" | "medium" | "high";
+  maxTokens?: number;
+}
+
+/**
+ * Asks Claude for an answer in the given schema and returns it parsed and
+ * checked, or says in plain words why there is no answer.
+ */
+export async function askStructured<T>(request: StructuredRequest<T>): Promise<AiResult<T>> {
+  if (!aiConfigured()) {
+    return failure("not-configured", "No Anthropic API key is set on the server, so this feature is showing saved examples only.");
+  }
+
+  const model = modelInUse();
+  try {
+    // Streamed, because a long filing can keep a request open past an HTTP timeout; only the final message is used.
+    const message = await client()
+      .beta.messages.stream({
+        model,
+        max_tokens: request.maxTokens ?? 16_000,
+        // If the model declines on a safety classifier, the API re-runs the request on its default fallback model.
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        cache_control: { type: "ephemeral" },
+        system: request.system,
+        output_config: { effort: request.effort, format: zodOutputFormat(request.schema) },
+        messages: [{ role: "user", content: request.user }],
+      })
+      .finalMessage();
+
+    if (message.stop_reason === "refusal") {
+      return failure("refused", "Claude declined this request. Nothing was produced.");
+    }
+    if (message.stop_reason === "max_tokens") {
+      return failure("truncated", "The answer was cut off before it was complete. Try again with a shorter text.");
+    }
+
+    const text = message.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      return failure("invalid", "The answer was not in the form asked for. Try again.");
+    }
+    const checked = request.schema.safeParse(parsed);
+    if (!checked.success) {
+      return failure("invalid", "The answer did not match the form asked for. Try again.");
+    }
+
+    return {
+      ok: true,
+      value: checked.data,
+      model: message.model,
+      usage: {
+        inputTokens: message.usage.input_tokens,
+        outputTokens: message.usage.output_tokens,
+        cachedInputTokens: message.usage.cache_read_input_tokens ?? 0,
+      },
+    };
+  } catch (error) {
+    // Most specific first. The SDK has already retried what retrying can fix.
+    if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
+      return failure("auth", "The Anthropic API key on the server was not accepted. Check ANTHROPIC_API_KEY.");
+    }
+    if (error instanceof Anthropic.RateLimitError) {
+      return failure("rate-limited", "Claude is receiving too many requests right now. Wait a minute and try again.");
+    }
+    if (error instanceof Anthropic.APIConnectionError) {
+      return failure("unreachable", "The Claude API could not be reached. Check the server's connection and try again.");
+    }
+    if (error instanceof Anthropic.APIError) {
+      console.error("[ai]", error.status, error.message);
+      return failure("error", "The Claude API returned an error. Try again; if it repeats, the server log has the detail.");
+    }
+    console.error("[ai]", error instanceof Error ? error.message : error);
+    return failure("error", "Something went wrong asking Claude. Try again.");
+  }
+}

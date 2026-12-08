@@ -62,13 +62,18 @@ const consideration = (text: string): ConsiderationType => {
  * Checks an entry and turns it into a deal. Returns the problems instead when
  * it cannot be one, each in words that say what to change.
  */
-export function dealFromEntry(entry: DealEntry, id: string): { deal: Deal } | { problems: string[] } {
+export function dealFromEntry(entry: DealEntry, id: string): { deal: Deal } | { problems: string[]; fields: (keyof DealEntry)[] } {
   const problems: string[] = [];
+  const fields: (keyof DealEntry)[] = [];
+  const problem = (field: keyof DealEntry | (keyof DealEntry)[], message: string): void => {
+    problems.push(message);
+    for (const entry of [field].flat()) if (!fields.includes(entry)) fields.push(entry);
+  };
   const target = entry.target.trim();
-  if (!target) problems.push("Name the target.");
+  if (!target) problem("target", "Name the target.");
 
   const announced = entry.announced.trim();
-  if (announced && !/^\d{4}-\d{2}-\d{2}$/.test(announced)) problems.push("Write the date as year-month-day, for example 2025-06-17.");
+  if (announced && !/^\d{4}-\d{2}-\d{2}$/.test(announced)) problem("announced", "Write the date as year-month-day, for example 2025-06-17.");
 
   const figures = {
     enterpriseValue: amount(entry.enterpriseValue),
@@ -78,12 +83,12 @@ export function dealFromEntry(entry: DealEntry, id: string): { deal: Deal } | { 
   };
   const names: Record<keyof typeof figures, string> = { enterpriseValue: "Enterprise value", revenue: "Revenue", ebitda: "EBITDA", premium: "Premium" };
   for (const key of Object.keys(figures) as (keyof typeof figures)[]) {
-    if (Number.isNaN(figures[key])) problems.push(`${names[key]} is not a number.`);
+    if (Number.isNaN(figures[key])) problem(key, `${names[key]} is not a number.`);
   }
-  if (typeof figures.enterpriseValue === "number" && figures.enterpriseValue <= 0) problems.push("Enterprise value must be above zero.");
-  if (typeof figures.revenue === "number" && figures.revenue < 0) problems.push("Revenue cannot be negative.");
-  if (figures.enterpriseValue === null && figures.premium === null) problems.push("Give an enterprise value or a premium; a deal with neither adds nothing.");
-  if (problems.length > 0) return { problems };
+  if (typeof figures.enterpriseValue === "number" && figures.enterpriseValue <= 0) problem("enterpriseValue", "Enterprise value must be above zero.");
+  if (typeof figures.revenue === "number" && figures.revenue < 0) problem("revenue", "Revenue cannot be negative.");
+  if (figures.enterpriseValue === null && figures.premium === null) problem(["enterpriseValue", "premium"], "Give an enterprise value or a premium; a deal with neither adds nothing.");
+  if (problems.length > 0) return { problems, fields };
 
   return {
     deal: {

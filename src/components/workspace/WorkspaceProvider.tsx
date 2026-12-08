@@ -15,6 +15,7 @@ import {
   type WorkspaceResults,
 } from "@/workspace/model";
 import { peerFigures, type PeerFigures } from "@/workspace/peers";
+import { peerSources } from "@/workspace/peerSources";
 import { compsFor, precedentsFor, type CompsView, type PeerData } from "@/workspace/relative";
 import { createWorkspaceStore, type WorkspaceState, type WorkspaceStore } from "@/workspace/store";
 import { periodLabel } from "@/workspace/tables/statements";
@@ -65,14 +66,20 @@ interface WorkspaceContextValue extends WorkspaceData {
   previousResults: WorkspaceResults | null;
   /** The open company's own figures, in the form the comparables read. */
   subject: PeerFigures;
-  /** Peers whose figures could not be loaded, with why, by ticker. */
-  peerErrors: Record<string, string>;
+  /** Peers whose figures could not be loaded, by ticker: why, and whether trying again could help. */
+  peerErrors: Record<string, PeerError>;
   /** Tries again to load a peer that failed. */
   retryPeer: (ticker: string) => void;
   comps: CompsView;
   previousComps: CompsView | null;
   precedents: PrecedentsResult;
   previousPrecedents: PrecedentsResult | null;
+}
+
+export interface PeerError {
+  message: string;
+  /** False when the company simply is not there to load, so asking again cannot succeed. */
+  retryable: boolean;
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
@@ -104,11 +111,11 @@ export function WorkspaceProvider({ data, children }: { data: WorkspaceData; chi
   // set of peers is an input (it can be undone); the figures are data.
   const subject = useMemo(() => {
     const income = data.company.ltm.incomeStatement ?? data.company.annual.incomeStatements.at(-1);
-    return { ...peerFigures(financials, data.company.identity.name, income ? periodLabel(income) : "Latest"), ticker };
+    return { ...peerFigures(financials, data.company.identity.name, income ? periodLabel(income) : "Latest"), ticker, sources: peerSources(data.company) };
   }, [financials, data.company, ticker]);
 
   const [peerData, setPeerData] = useState<Record<string, PeerData>>({});
-  const [peerErrors, setPeerErrors] = useState<Record<string, string>>({});
+  const [peerErrors, setPeerErrors] = useState<Record<string, PeerError>>({});
   const requested = useRef(new Set<string>());
 
   const loadPeer = useCallback((peer: string): void => {
@@ -120,11 +127,12 @@ export function WorkspaceProvider({ data, children }: { data: WorkspaceData; chi
           const loaded = body.peer;
           setPeerData((current) => ({ ...current, [peer]: loaded }));
         } else {
-          setPeerErrors((current) => ({ ...current, [peer]: body.error ?? "This company could not be loaded." }));
+          const retryable = response.status === 429 || response.status >= 500;
+          setPeerErrors((current) => ({ ...current, [peer]: { message: body.error ?? "This company could not be loaded.", retryable } }));
         }
       })
       .catch(() => {
-        setPeerErrors((current) => ({ ...current, [peer]: "This company could not be loaded. Check the connection and try again." }));
+        setPeerErrors((current) => ({ ...current, [peer]: { message: "This company could not be loaded. Check the connection and try again.", retryable: true } }));
       });
   }, []);
 
