@@ -42,7 +42,8 @@ function axisTicks(min: number, max: number, margin = 0): number[] {
   const step = [1, 2, 2.5, 5, 10].map((m) => m * power).find((candidate) => candidate >= rough) ?? rough;
   // The axis starts at the tick below the lowest bar, by half steps where that saves an empty stretch, never at zero by habit.
   const first = Math.max(0, Math.floor((min - margin) / (step / 2)) * (step / 2));
-  const last = Math.ceil((max + margin) / step) * step;
+  // Counted in whole steps from the first tick, which may sit on a half step, so the last tick always clears the margin.
+  const last = first + Math.ceil((max + margin - first) / step) * step;
   const ticks: number[] = [];
   for (let value = first; value <= last + step * 0.001; value += step) ticks.push(Number(value.toFixed(6)));
   return ticks;
