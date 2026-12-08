@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import type { ExhibitNote } from "@/workspace/caveats";
 
 interface ExhibitProps {
-  /** The takeaway, as a sentence. It is computed from the exhibit's own data. */
-  title: string;
+  /** The takeaway, as a sentence. It is computed from the exhibit's own data; its figures may be selectable. */
+  title: ReactNode;
   /** What the exhibit shows, when the title alone does not say. */
   description?: ReactNode;
   /** Controls that act on this exhibit, set to the right of the title. */

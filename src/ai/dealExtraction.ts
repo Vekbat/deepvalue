@@ -176,9 +176,9 @@ export function checkExtraction(extraction: DealExtraction, sourceText: string):
 
 export const STATUS_TEXT: Record<FigureStatus, string> = {
   verified: "Found in the text",
-  "number-not-in-quote": "The passage is in the text, but this figure is not in the passage. Check it before using it.",
-  "quote-not-found": "The passage given is not in the text. Do not use this figure without finding it yourself.",
-  "no-quote": "No passage was given for this figure. Do not use it without finding it yourself.",
+  "number-not-in-quote": "The passage is in the text, but this figure is not in it, so the figure is not added.",
+  "quote-not-found": "The passage given is not in the text, so the figure is not added.",
+  "no-quote": "No passage was given for this figure, so it is not added.",
   "not-stated": "Not stated in the text",
 };
 

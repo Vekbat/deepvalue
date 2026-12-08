@@ -31,6 +31,8 @@ const HEADLINE_FIGURE: Record<string, string> = {
   precedents: "precedents-implied/evEbitda-perShare/mid",
   dcf: "dcf-summary/perShare/base",
   lbo: "lbo-summary/irr/base",
+  // The memo's first traced figure, in its headline. A view with no memo yet has none, and opens with nothing selected.
+  memo: "memo/title/",
 };
 
 const dateFormat = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -70,7 +72,8 @@ function Frame({ initialView }: { initialView: string }) {
       const current = store.getState().selected;
       if (current && document.querySelector(`[data-cell-id="${CSS.escape(current.id)}"]`)) return;
       const candidates = document.querySelectorAll<HTMLButtonElement>(`[data-cell-id^="${HEADLINE_FIGURE[view] ?? ""}"]`);
-      const headline = HEADLINE_FIGURE[view] ? candidates[candidates.length - 1] : undefined;
+      // Tables put their headline figure last in the selector's matches; the memo's headline reads left to right.
+      const headline = HEADLINE_FIGURE[view] ? (view === "memo" ? candidates[0] : candidates[candidates.length - 1]) : undefined;
       if (headline) headline.click();
       else if (current) store.getState().select(null);
     });

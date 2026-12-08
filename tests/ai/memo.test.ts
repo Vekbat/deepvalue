@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkMemo, MEMO_SYSTEM, MemoRequestSchema, MemoSchema, memoText, memoUserMessage, type Memo, type MemoRequest } from "@/ai/memo";
+import { checkMemo, MEMO_SYSTEM, MemoRequestSchema, memoSegments, MemoSchema, memoText, memoUserMessage, type Memo, type MemoRequest } from "@/ai/memo";
 
 const request: MemoRequest = {
   company: "Meridian Flow Systems",
@@ -61,7 +61,7 @@ describe("checking a memo against its facts", () => {
       }),
       request,
     );
-    expect(check.unsupported).toEqual(["726", "433.94", "14.2"]);
+    expect(check.unsupported).toEqual(["$726", "$433.94", "14.2x"]);
   });
 
   it("reads a figure the same however it is punctuated", () => {
@@ -73,12 +73,24 @@ describe("checking a memo against its facts", () => {
     const counts = checkMemo(memo({ summary: "Over 5 years and 3 cases, as of 8 December 2026." }), request);
     expect(counts.unsupported).toEqual([]);
     const decimal = checkMemo(memo({ summary: "Leverage is 3.1x." }), request);
-    expect(decimal.unsupported).toEqual(["3.1"]);
+    expect(decimal.unsupported).toEqual(["3.1x"]);
+  });
+
+  it("links each figure to the fact it was found in, and keeps a sentence's full stop out of it", () => {
+    const segments = memoSegments("The base case is $725.58. A 20% return pays $412.38, over 5 years; leverage is 3.1x.", request);
+    const figures = segments.filter((segment) => segment.kind === "figure");
+    expect(figures).toEqual([
+      { kind: "figure", text: "$725.58", fact: 0 },
+      { kind: "figure", text: "20%", fact: 5 },
+      { kind: "figure", text: "$412.38", fact: 5 },
+      { kind: "figure", text: "3.1x", fact: null },
+    ]);
+    expect(segments.map((segment) => segment.text).join("")).toBe("The base case is $725.58. A 20% return pays $412.38, over 5 years; leverage is 3.1x.");
   });
 
   it("reads every part of the memo, caveats included", () => {
     expect(memoText(memo())).toContain("Operating income is estimated");
     const check = checkMemo(memo({ caveats: ["Net debt of $49,585 million is carried forward."] }), request);
-    expect(check.unsupported).toEqual(["49585"]);
+    expect(check.unsupported).toEqual(["$49,585"]);
   });
 });

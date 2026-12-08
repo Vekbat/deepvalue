@@ -2,7 +2,9 @@
 
 import { X } from "lucide-react";
 import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { ExtractDeal } from "@/components/ai/ExtractDeal";
+import { savedExtraction } from "@/ai/saved";
+import { ExtractDeal, readerTitle, useReaderAnswer } from "@/components/ai/ExtractDeal";
+import { useAiStatus } from "@/components/ai/useAiStatus";
 import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice, TextButton } from "@/components/ui/Notice";
 import { Sheet, type SheetRow } from "@/components/ui/Sheet";
@@ -40,6 +42,10 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 /** Precedent transactions: the deals, what was paid in each, and what those prices make the company worth. */
 export function PrecedentsTab() {
   const { subject, precedents, previousPrecedents, store, quote } = useWorkspace();
+  const aiStatus = useAiStatus();
+  const reading = useReaderAnswer();
+  const example = savedExtraction();
+  const savedReading = example ? { checked: example.checked, model: example.model, savedOn: example.savedOn } : null;
   const deals = useWorkspaceState((state) => state.inputs.deals);
   const edit = store.getState().edit;
   const name = subject.name;
@@ -283,9 +289,14 @@ export function PrecedentsTab() {
       </Exhibit>
 
       <Exhibit
-        title="Read a deal from its announcement"
+        title={
+          readerTitle(reading, false) ??
+          (aiStatus.configured === false
+            ? (readerTitle(savedReading, true) ?? "Deals cannot be read from announcements in this copy of the app")
+            : "Claude can read a deal's terms from its announcement; only the figures found in the text are kept")
+        }
         description="Paste the press release or the summary of terms. Claude reads out the terms and the passage each figure came from; the app keeps only figures it finds in the text."
-        source="Source: the text you paste, read by Claude through this app's server. How this reading is tested is described in the project's evals folder."
+        source="Source: the text you paste, read by Claude through this app's server. The reading is measured against six real acquisition announcements filed with the SEC."
       >
         <ExtractDeal
           onAdd={(deal) => {

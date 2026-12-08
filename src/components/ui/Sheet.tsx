@@ -30,6 +30,8 @@ export interface SheetCell {
   base?: boolean;
   /** Words to show in place of a figure: a name or a date. Set with a null value. */
   text?: string;
+  /** A figure already written out, shown as a figure (right-aligned, narrow). Set with a null value. */
+  display?: string;
 }
 
 export interface SheetRow {
@@ -64,8 +66,9 @@ const cellId = (sheetId: string, rowKey: string, columnKey: string): string => `
 const columnClass = (column: SheetColumn): string | undefined =>
   [column.projected ? "projected" : "", column.base ? "base" : "", column.text ? "text-column" : ""].filter(Boolean).join(" ") || undefined;
 
-function moved(now: number | null, before: number | null | undefined): boolean {
+function moved(now: number | string | null, before: number | string | null | undefined): boolean {
   if (before === undefined) return false;
+  if (typeof now === "string" || typeof before === "string") return now !== before;
   if (now === null || before === null) return now !== before;
   return Math.abs(now - before) > Math.max(Math.abs(before), 1e-9) * 1e-9;
 }
@@ -76,15 +79,32 @@ export function Sheet({ id, caption, unit, columns, rows, previousRows, compact 
 
   const previousValues = useMemo(() => {
     if (!previousRows) return null;
-    const values = new Map<string, number | null>();
+    const values = new Map<string, number | string | null>();
     for (const row of previousRows) {
       row.cells?.forEach((cell, i) => {
         const column = columns[i];
-        if (cell && column) values.set(cellId(id, row.key, column.key), cell.value);
+        if (cell && column) values.set(cellId(id, row.key, column.key), cell.display ?? cell.value);
       });
     }
     return values;
   }, [previousRows, columns, id]);
+
+  // A table wider than the page scrolls sideways; its right edge fades while columns lie beyond it.
+  const scroller = useRef<HTMLDivElement>(null);
+  const [moreAfter, setMoreAfter] = useState(false);
+  useEffect(() => {
+    const box = scroller.current;
+    if (!box) return;
+    const measure = (): void => setMoreAfter(box.scrollWidth > box.clientWidth + 1 && box.scrollLeft + box.clientWidth < box.scrollWidth - 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    box.addEventListener("scroll", measure, { passive: true });
+    return () => {
+      observer.disconnect();
+      box.removeEventListener("scroll", measure);
+    };
+  }, [rows.length, columns.length]);
 
   // Rows of figures are numbered for arrow-key movement; section headings are skipped.
   const figureRowIndex: number[] = [];
@@ -93,7 +113,7 @@ export function Sheet({ id, caption, unit, columns, rows, previousRows, compact 
   }
 
   return (
-    <div className="overflow-x-auto">
+    <div ref={scroller} className="sheet-scroll overflow-x-auto" data-more-after={moreAfter || undefined}>
       <table className={`sheet figures${compact ? " compact" : ""}`} aria-label={caption}>
         <thead>
           <tr>
@@ -151,7 +171,7 @@ export function Sheet({ id, caption, unit, columns, rows, previousRows, compact 
                           column={columnIndex}
                           selected={selectedId === identity}
                           tabbable={selectionIsHere ? selectedId === identity : rowIndex === 0 && columnIndex === 0}
-                          moved={previousValues ? moved(cell.value, previousValues.get(identity)) : false}
+                          moved={previousValues ? moved(cell.display ?? cell.value, previousValues.get(identity)) : false}
                         />
                       )}
                     </td>
@@ -192,7 +212,7 @@ function FigureCell({ id, rowLabel, columnLabel, cell, row, column, selected, ta
   const [invalid, setInvalid] = useState(false);
   const refocus = useRef(false);
 
-  const display = cell.text ?? formatFigure(cell.value, cell.kind, cell.decimals);
+  const display = cell.text ?? cell.display ?? formatFigure(cell.value, cell.kind, cell.decimals);
   const editable = cell.onEdit !== undefined;
   const editing = draft !== null;
 

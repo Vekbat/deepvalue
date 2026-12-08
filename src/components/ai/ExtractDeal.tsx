@@ -48,21 +48,36 @@ function FigureRow({ figure }: { figure: CheckedFigure }) {
   );
 }
 
+/**
+ * The reader exhibit's title: what the reading found, once there is one. The
+ * reading is kept by the workspace, so the Precedents tab can title the exhibit
+ * from it.
+ */
+export function readerTitle(answer: Answer | null, saved: boolean): string | null {
+  if (!answer) return null;
+  const { extraction, stated, verified } = answer.checked;
+  const deal = `${extraction.target ?? "An unnamed target"}, acquired by ${extraction.acquirer ?? "an unnamed acquirer"}`;
+  const found =
+    stated === 0
+      ? "the text states none of the figures looked for"
+      : verified === stated
+        ? `all ${stated} figures read from the text were found in it`
+        : `${verified} of ${stated} figures read from the text were found in it`;
+  return `${saved ? "A saved example: " : ""}${deal}; ${found}`;
+}
+
+export const useReaderAnswer = (): Answer | null => useKept<Answer | null>("reader/answer", null)[0];
+
 function Reading({ answer, onAdd }: { answer: Answer; onAdd?: () => void }) {
   const { extraction, figures, stated, verified } = answer.checked;
   const failed = stated - verified;
+  // The deal and the count are the exhibit's title; this line says what else is known and what is held back.
+  const terms = [extraction.announced ? `Announced ${extraction.announced}` : "No announcement date stated", `paid in ${CONSIDERATION_LABEL[extraction.consideration].toLowerCase()}`].join("; ");
   return (
     <div className="mt-4">
-      <p className="font-semibold">
-        {extraction.target ?? "Target not named"}, acquired by {extraction.acquirer ?? "an acquirer not named"}
-        {extraction.announced ? `, announced ${extraction.announced}` : ""}; paid in {CONSIDERATION_LABEL[extraction.consideration].toLowerCase()}
-      </p>
-      <p className="mt-1 text-ink-2">
-        {stated === 0
-          ? "The text states none of the figures looked for."
-          : failed === 0
-            ? `All ${stated} figures returned were found in the text.`
-            : `${verified} of ${stated} figures returned were found in the text. The ${failed === 1 ? "one that was not is" : `${failed} that were not are`} struck through and will not be added.`}
+      <p className="text-ink-2">
+        {terms}.{" "}
+        {failed > 0 && `The ${failed === 1 ? "figure that was not found is" : `${failed} figures that were not found are`} struck through and will not be added.`}
       </p>
       <table className="mt-2 w-full max-w-[60rem] border-t border-ink text-table">
         <caption className="sr-only">Figures read from the text, each with the passage it was read from</caption>
@@ -98,12 +113,19 @@ export function ExtractDeal({ onAdd }: { onAdd: (deal: Deal) => void }) {
   const [text, setText] = useKept("reader/text", "");
   const [working, setWorking] = useKept("reader/working", false);
   const [problem, setProblem] = useKept<string | null>("reader/problem", null);
+  // An empty field is the reader's to fix, so it marks the field; a failure on the server's side does not.
+  const [empty, setEmpty] = useKept("reader/empty", false);
   const [answer, setAnswer] = useKept<Answer | null>("reader/answer", null);
   const [added, setAdded] = useKept("reader/added", false);
   const example = savedExtraction();
 
   const read = async (): Promise<void> => {
     if (working) return;
+    if (text.trim() === "") {
+      setEmpty(true);
+      return;
+    }
+    if (text.length > MAX_SOURCE_CHARACTERS) return;
     setWorking(true);
     setProblem(null);
     setAnswer(null);
@@ -146,10 +168,22 @@ export function ExtractDeal({ onAdd }: { onAdd: (deal: Deal) => void }) {
   }
 
   const tooLong = text.length > MAX_SOURCE_CHARACTERS;
+  const fieldProblem = tooLong
+    ? `That is ${text.length.toLocaleString("en-US")} characters; the limit is ${MAX_SOURCE_CHARACTERS.toLocaleString("en-US")}. Paste the announcement, not the whole filing.`
+    : empty
+      ? "Paste the announcement's text first."
+      : null;
+  const result = answer?.checked;
   return (
     <div>
+      {/* A failure is stated above the field it concerns, where it is read before the field is touched again. */}
+      {problem && (
+        <div className="mb-3 max-w-[60rem]">
+          <Notice tone="error">{problem}</Notice>
+        </div>
+      )}
       <label htmlFor="announcement-text" className="mb-1 block text-note text-ink-2">
-        Announcement text <span className="text-ink-3">· paste the press release or the summary of terms</span>
+        Announcement text <span className="text-ink-3">· up to {MAX_SOURCE_CHARACTERS.toLocaleString("en-US")} characters</span>
       </label>
       <textarea
         id="announcement-text"
@@ -157,27 +191,34 @@ export function ExtractDeal({ onAdd }: { onAdd: (deal: Deal) => void }) {
         onChange={(event) => {
           setText(event.target.value);
           setProblem(null);
+          setEmpty(false);
         }}
         rows={6}
         spellCheck={false}
-        aria-invalid={tooLong || problem !== null}
-        aria-describedby={problem ? "announcement-problem" : undefined}
-        className="block w-full max-w-[60rem] rounded-control border border-rule-strong bg-paper px-2 py-1.5 text-ink placeholder:text-ink-3 aria-invalid:border-error"
+        readOnly={working}
+        aria-invalid={fieldProblem !== null}
+        aria-describedby="announcement-help"
+        className="block w-full max-w-[60rem] rounded-control border border-rule-strong bg-paper px-2 py-1.5 text-ink placeholder:text-ink-3 read-only:text-ink-2 aria-invalid:border-error"
       />
       <div className="mt-2 flex flex-wrap items-center gap-3">
-        <TextButton onClick={read}>{working ? "Reading the text" : "Read the terms"}</TextButton>
-        <p className="text-note text-ink-3">
-          {tooLong
-            ? `That is ${text.length.toLocaleString("en-US")} characters; the limit is ${MAX_SOURCE_CHARACTERS.toLocaleString("en-US")}. Paste the announcement, not the whole filing.`
-            : "The text is sent to Claude through this app's server. A figure is kept only if the passage it was read from is found in the text."}
+        <TextButton onClick={read} disabled={working}>
+          {working ? "Reading the text" : "Read the terms"}
+        </TextButton>
+        <p id="announcement-help" className={`text-note ${fieldProblem ? "font-semibold text-error" : "text-ink-3"}`}>
+          {fieldProblem ?? "The text is sent to Claude through this app's server. A figure is kept only if the passage it was read from is found in the text."}
         </p>
       </div>
-      {problem && (
-        <div id="announcement-problem" className="mt-3 max-w-[60rem]">
-          <Notice tone="error">{problem}</Notice>
-        </div>
-      )}
-      {answer && <Reading answer={answer} onAdd={added ? undefined : add} />}
+      <div aria-busy={working}>
+        {/* Read out when the state changes: reading started, the result arrived. */}
+        <p role="status" aria-live="polite" className={working ? "mt-4 text-ink-2" : "sr-only"}>
+          {working
+            ? "Claude is reading the text. This usually takes under a minute."
+            : result
+              ? `The reading is back: ${result.verified} of ${result.stated} figures found in the text.`
+              : ""}
+        </p>
+        {answer && !working && <Reading answer={answer} onAdd={added ? undefined : add} />}
+      </div>
       {added && <p className="mt-2 text-ink-2">Added to the table above, with the figures that were found in the text. Fill in or correct the rest there.</p>}
     </div>
   );

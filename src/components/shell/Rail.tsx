@@ -217,6 +217,33 @@ interface RailProps {
 
 /** The left rail: search, the methods for the open company, data source and theme. */
 export function Rail({ views, current, onSelect, dataLines }: RailProps) {
+  // On a phone the views are one row that scrolls sideways. The current one is kept in view, and the
+  // row fades at an edge where more views lie beyond it, so it reads as a row that scrolls.
+  const strip = useRef<HTMLUListElement>(null);
+  const [more, setMore] = useState({ before: false, after: false });
+  useEffect(() => {
+    const list = strip.current;
+    if (!list) return;
+    const measure = (): void => {
+      const scrollable = list.scrollWidth > list.clientWidth + 1;
+      setMore({ before: scrollable && list.scrollLeft > 1, after: scrollable && list.scrollLeft + list.clientWidth < list.scrollWidth - 1 });
+    };
+    const active = list.querySelector<HTMLElement>('[aria-current="page"]');
+    if (active && list.scrollWidth > list.clientWidth + 1) {
+      const left = active.offsetLeft - list.offsetLeft;
+      if (left < list.scrollLeft || left + active.offsetWidth > list.scrollLeft + list.clientWidth) {
+        list.scrollTo({ left: Math.max(0, left - 24), behavior: "auto" });
+      }
+    }
+    measure();
+    list.addEventListener("scroll", measure, { passive: true });
+    window.addEventListener("resize", measure);
+    return () => {
+      list.removeEventListener("scroll", measure);
+      window.removeEventListener("resize", measure);
+    };
+  }, [current]);
+
   return (
     <nav aria-label="Workspace" className="on-shell flex h-full flex-col bg-shell text-shell-ink max-[760px]:h-auto">
       {/* On a phone the name gives way to the search field; the start page carries it. */}
@@ -230,7 +257,12 @@ export function Rail({ views, current, onSelect, dataLines }: RailProps) {
         <CompanySearch />
       </div>
 
-      <ul className="flex-1 overflow-y-auto px-3 max-[760px]:flex max-[760px]:gap-1 max-[760px]:overflow-x-auto max-[760px]:pb-2">
+      <ul
+        ref={strip}
+        data-more-before={more.before || undefined}
+        data-more-after={more.after || undefined}
+        className="view-strip flex-1 overflow-y-auto px-3 max-[760px]:flex max-[760px]:gap-1 max-[760px]:overflow-x-auto max-[760px]:pb-2"
+      >
         {views.map((view) => {
           const active = view.id === current;
           return (

@@ -455,10 +455,17 @@ button.cell[data-base="true"]:hover {
 .sheet th.text-column {
   text-align: left;
 }
-/* A table with many columns gives less room to its labels. */
+/* A table with many columns gives less room to its labels: a long name wraps rather than pushing figures off the page. */
 .sheet.compact tbody th,
 .sheet.compact thead th:first-child {
   min-width: 9rem;
+}
+.sheet.compact tbody th {
+  max-width: 11rem;
+  white-space: normal;
+  line-height: 1.25;
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
 }
 /* The list of suggestions is kept; the browser's own arrow on the field is not. */
 input[list]::-webkit-calendar-picker-indicator {
@@ -479,6 +486,29 @@ input[list]::-webkit-calendar-picker-indicator {
 
 .cell:focus-visible {
   outline-offset: -2px;
+}
+
+/* A figure inside prose: the same forms as in a table, set in the line of text. */
+.cell.cell-inline {
+  display: inline;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  padding: 0 0.0625rem;
+  text-align: inherit;
+  line-height: inherit;
+  font-weight: inherit;
+  border-radius: 1px;
+}
+.cell.cell-inline[data-source="input"] {
+  color: var(--input);
+  text-decoration: underline dotted 1px;
+  text-underline-offset: 0.2em;
+}
+/* A figure in prose the app could not find among the model's results: struck out, never trusted. */
+.memo-unsupported {
+  color: var(--error);
+  text-decoration: line-through 1.5px;
 }
 
 /* A figure the last edit moved keeps a mark just ahead of it until the next edit. */
@@ -585,4 +615,25 @@ input[list]::-webkit-calendar-picker-indicator {
 }
 .when-light {
   display: contents;
+}
+
+/* The views on a phone: one row that scrolls sideways, faded at an edge with more beyond it. */
+@media (max-width: 760px) {
+  .view-strip {
+    scrollbar-width: none;
+  }
+  .view-strip[data-more-after] {
+    mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+  }
+  .view-strip[data-more-before] {
+    mask-image: linear-gradient(to right, transparent, #000 2.5rem);
+  }
+  .view-strip[data-more-before][data-more-after] {
+    mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
+  }
+}
+
+/* A table wider than the page: its right edge fades while columns lie beyond it, so it reads as one that scrolls. */
+.sheet-scroll[data-more-after] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent);
 }
