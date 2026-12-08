@@ -1,0 +1,396 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { DEMO_TICKERS } from "@/data/demo/companies";
+import { toHistoricalFinancials } from "@/data/model";
+import { loadSnapshot } from "@/data/providers/demo";
+import type { MarketQuote } from "@/data/providers/types";
+import {
+  applyCase,
+  baseRevenue,
+  generateSharedOperatingDefaults,
+  operatingWorkingCapital,
+} from "@/engines/shared/defaults";
+import {
+  balanceSheet,
+  cashFlowStatement,
+  emptyStatementSet,
+  incomeStatement,
+  type HistoricalFinancials,
+} from "@/engines/shared/financials";
+import { ebitdaMarginForYear } from "@/engines/shared/projections";
+import {
+  defaultInputs,
+  entryEnterpriseValue,
+  entryFigures,
+  evaluate,
+  transactionFor,
+  type CostOfCapitalReference,
+  type WorkspaceInputs,
+} from "@/workspace/model";
+
+const M = 1_000_000;
+const reference: CostOfCapitalReference = {
+  riskFreeRate: 0.05,
+  equityRiskPremium: 0.0423,
+  industryBeta: 1.1,
+  industryDebtToEquity: 0.25,
+};
+
+const fy = (fiscalYear: number) => ({ date: `${fiscalYear}-12-31`, period: "FY", fiscalYear }) as const;
+
+/** Three years of a company whose every ratio is easy to check by hand. */
+function company(): HistoricalFinancials {
+  const years = [
+    { year: 2023, revenue: 800, receivables: 150, payables: 80 },
+    { year: 2024, revenue: 900, receivables: 170, payables: 90 },
+    { year: 2025, revenue: 1000, receivables: 190, payables: 100 },
+  ];
+  return {
+    symbol: "TEST",
+    currency: "USD",
+    annual: {
+      incomeStatements: years.map(({ year, revenue }) =>
+        incomeStatement({
+          ...fy(year),
+          revenue: revenue * M,
+          costOfRevenue: revenue * 0.6 * M,
+          grossProfit: revenue * 0.4 * M,
+          sellingGeneralAndAdministrativeExpenses: revenue * 0.15 * M,
+          researchAndDevelopmentExpenses: revenue * 0.05 * M,
+          operatingIncome: revenue * 0.2 * M,
+          ebitda: revenue * 0.24 * M,
+          interestExpense: 12 * M,
+          incomeBeforeTax: revenue * 0.18 * M,
+          incomeTaxExpense: revenue * 0.045 * M,
+          netIncome: revenue * 0.135 * M,
+          weightedAverageSharesOutDiluted: 50 * M,
+        }),
+      ),
+      balanceSheets: years.map(({ year, receivables, payables }) =>
+        balanceSheet({
+          ...fy(year),
+          cashAndCashEquivalents: 60 * M,
+          totalCurrentAssets: (60 + receivables) * M,
+          accountsReceivable: receivables * M,
+          accountsPayable: payables * M,
+          shortTermDebt: 20 * M,
+          totalCurrentLiabilities: (payables + 20) * M,
+          totalDebt: 200 * M,
+          netDebt: 140 * M,
+          minorityInterest: 5 * M,
+        }),
+      ),
+      cashFlowStatements: years.map(({ year, revenue }) =>
+        cashFlowStatement({
+          ...fy(year),
+          depreciationAndAmortization: revenue * 0.04 * M,
+          stockBasedCompensation: revenue * 0.012 * M,
+          capitalExpenditure: -revenue * 0.05 * M,
+        }),
+      ),
+    },
+    quarterly: emptyStatementSet(),
+    ltm: { incomeStatement: null, balanceSheet: null, cashFlowStatement: null },
+  };
+}
+
+const quote: MarketQuote = {
+  ticker: "TEST",
+  price: 40,
+  marketCap: 2_000 * M,
+  yearHigh: 46,
+  yearLow: 31,
+  asOf: "2026-12-07",
+  source: "test",
+};
+
+describe("default operating assumptions", () => {
+  const { assumptions, notes } = generateSharedOperatingDefaults(company());
+
+  it("reproduce the historical operating margin instead of counting D&A and SBC twice", () => {
+    // Reported: 60% + 15% + 5% of revenue in costs, 20% operating margin, of which
+    // 4 points are D&A and 1.2 points are SBC already inside those cost lines.
+    const ebitdaMargin = ebitdaMarginForYear(assumptions, 0);
+    expect(ebitdaMargin).toBeCloseTo(0.24, 12);
+    expect(ebitdaMargin - assumptions.daPercent[0]!).toBeCloseTo(0.2, 12);
+  });
+
+  it("scale each cost line by the overlap it carried", () => {
+    // Costs before D&A and SBC: 80% − 4% − 1.2% = 74.8%, shared out 60 : 15 : 5.
+    expect(assumptions.cogsPercent[0]).toBeCloseTo(0.6 * (0.748 / 0.8), 12);
+    expect(assumptions.sgaPercent[0]).toBeCloseTo(0.15 * (0.748 / 0.8), 12);
+    expect(assumptions.rndPercent[0]).toBeCloseTo(0.05 * (0.748 / 0.8), 12);
+    expect(assumptions.otherOpexPercent[0]).toBeCloseTo(0, 12);
+    expect(assumptions.sbcPercent[0]).toBeCloseTo(0.012, 12);
+    expect(assumptions.daPercent[0]).toBeCloseTo(0.04, 12);
+    expect(assumptions.capexPercent[0]).toBeCloseTo(0.05, 12);
+  });
+
+  it("taper growth from the historical rate to 3%", () => {
+    // 800 to 1,000 over two years is 11.8% a year.
+    expect(assumptions.revenueGrowth[0]).toBeCloseTo(Math.sqrt(1000 / 800) - 1, 12);
+    expect(assumptions.revenueGrowth.at(-1)).toBeCloseTo(0.03, 12);
+    expect(assumptions.revenueGrowth).toHaveLength(5);
+    assumptions.revenueGrowth.forEach((rate, i, all) => i > 0 && expect(rate).toBeLessThan(all[i - 1]!));
+  });
+
+  it("measure working capital against the change in revenue, with the sign of a cash use", () => {
+    // Working capital ex cash and debt: 70, 80, 90. It grows 10 for each 100 of revenue.
+    expect(operatingWorkingCapital(company().annual.balanceSheets[0])).toBe(70 * M);
+    expect(assumptions.nwcPercent[0]).toBeCloseTo(0.1, 12);
+  });
+
+  it("use the effective tax rate", () => {
+    expect(assumptions.taxRate).toBeCloseTo(0.25, 12);
+  });
+
+  it("need no notes when the history is complete", () => {
+    expect(notes).toEqual([]);
+  });
+
+  it("put unexplained operating costs in 'other' when cost of revenue is not reported", () => {
+    const financials = company();
+    financials.annual.incomeStatements = financials.annual.incomeStatements.map((s) => ({
+      ...s,
+      costOfRevenue: null,
+      grossProfit: null,
+    }));
+    const result = generateSharedOperatingDefaults(financials).assumptions;
+    expect(result.cogsPercent[0]).toBe(0);
+    expect(result.otherOpexPercent[0]).toBeCloseTo(0.6 * (0.748 / 0.8), 12);
+    // The margin is unchanged: it is anchored on operating income, not on the lines.
+    expect(ebitdaMarginForYear(result, 0)).toBeCloseTo(0.24, 12);
+  });
+
+  it("cap runaway historical growth and say so", () => {
+    const financials = company();
+    financials.annual.incomeStatements[0] = { ...financials.annual.incomeStatements[0]!, revenue: 100 * M };
+    const result = generateSharedOperatingDefaults(financials);
+    expect(result.assumptions.revenueGrowth[0]).toBe(0.3);
+    expect(result.notes.some((note) => note.includes("capped at 30%"))).toBe(true);
+  });
+
+  it("say what was assumed when the history cannot supply it", () => {
+    const financials = company();
+    financials.annual.balanceSheets = [];
+    financials.annual.incomeStatements = financials.annual.incomeStatements.map((s) => ({
+      ...s,
+      incomeBeforeTax: -1,
+    }));
+    const result = generateSharedOperatingDefaults(financials);
+    expect(result.assumptions.nwcPercent[0]).toBe(0);
+    expect(result.assumptions.taxRate).toBe(0.21);
+    expect(result.notes.join(" ")).toMatch(/Working capital cannot be measured/);
+    expect(result.notes.join(" ")).toMatch(/21% is assumed/);
+  });
+
+  it("stretch to a longer horizon", () => {
+    const result = generateSharedOperatingDefaults(company(), { projectionYears: 10 }).assumptions;
+    expect(result.revenueGrowth).toHaveLength(10);
+    expect(result.cogsPercent).toHaveLength(10);
+  });
+});
+
+describe("cases", () => {
+  const base = generateSharedOperatingDefaults(company()).assumptions;
+
+  it("move growth by two points and margin by two points, in opposite directions", () => {
+    const upside = applyCase(base, "upside");
+    const downside = applyCase(base, "downside");
+    base.revenueGrowth.forEach((growth, i) => {
+      expect(upside.revenueGrowth[i]).toBeCloseTo(growth + 0.02, 12);
+      expect(downside.revenueGrowth[i]).toBeCloseTo(growth - 0.02, 12);
+    });
+    expect(ebitdaMarginForYear(upside, 0)).toBeCloseTo(ebitdaMarginForYear(base, 0) + 0.02, 12);
+    expect(ebitdaMarginForYear(downside, 0)).toBeCloseTo(ebitdaMarginForYear(base, 0) - 0.02, 12);
+  });
+
+  it("leave the base case and the original untouched", () => {
+    const copy = structuredClone(base);
+    expect(applyCase(base, "base")).toBe(base);
+    applyCase(base, "upside");
+    expect(base).toEqual(copy);
+  });
+});
+
+describe("workspace defaults", () => {
+  it("price the buyout off the share price when there is one", () => {
+    const { inputs, notes } = defaultInputs(company(), quote, reference);
+    expect(inputs.deal.entryMode).toBe("premium");
+    expect(inputs.deal.sharePrice).toBe(40);
+    // 40 × 1.3 × 50m shares + 140m net debt = 2,740m, on 240m of EBITDA.
+    expect(inputs.deal.entryMultiple).toBeCloseTo(2740 / 240, 10);
+    expect(inputs.dcf.exitMultiple).toBeCloseTo((2000 + 140) / 240, 10);
+    // Debt 200 against equity 2,000 at market value.
+    expect(inputs.dcf.debtWeight).toBeCloseTo(200 / 2200, 12);
+    expect(notes).toEqual([]);
+  });
+
+  it("fall back to a multiple and the industry's capital structure with no price, and say so", () => {
+    const { inputs, notes } = defaultInputs(company(), null, reference);
+    expect(inputs.deal.entryMode).toBe("multiple");
+    expect(inputs.deal.entryMultiple).toBe(10);
+    expect(inputs.dcf.exitMultiple).toBe(12);
+    expect(inputs.dcf.debtWeight).toBeCloseTo(0.25 / 1.25, 12);
+    expect(notes.some((note) => note.includes("No share price is available"))).toBe(true);
+  });
+
+  it("take the cost of debt from what the company pays, within bounds", () => {
+    // 12m of interest on 200m of debt.
+    expect(defaultInputs(company(), quote, reference).inputs.dcf.preTaxCostOfDebt).toBeCloseTo(0.06, 12);
+    const noInterest = company();
+    noInterest.annual.incomeStatements = noInterest.annual.incomeStatements.map((s) => ({ ...s, interestExpense: null }));
+    expect(defaultInputs(noInterest, quote, reference).inputs.dcf.preTaxCostOfDebt).toBeCloseTo(0.07, 12);
+  });
+
+  it("state the equity bridge in millions", () => {
+    const { dcf } = defaultInputs(company(), quote, reference).inputs;
+    expect(dcf).toMatchObject({ netDebt: 140, minorityInterest: 5, preferredEquity: 0, dilutedShares: 50 });
+  });
+});
+
+describe("the buyout's sources and uses", () => {
+  const financials = company();
+  const { inputs } = defaultInputs(financials, quote, reference);
+  const transaction = transactionFor(inputs.deal, financials);
+
+  it("pay for the equity, the existing debt and the fees", () => {
+    const uses = Object.fromEntries(transaction.sourcesAndUses.uses.map((u) => [u.name, u.amount / M]));
+    expect(uses["Equity purchase price"]).toBeCloseTo(2600, 6); // 2,740 enterprise value − 140 net debt
+    expect(uses["Refinance existing debt"]).toBeCloseTo(200, 6);
+    expect(uses["Transaction fees"]).toBeCloseTo(54.8, 6); // 2% of 2,740
+  });
+
+  it("fund them with six turns of debt and sponsor equity for the rest", () => {
+    const sources = Object.fromEntries(transaction.sourcesAndUses.sources.map((s) => [s.name, s.amount / M]));
+    expect(sources["Term loan B (debt)"]).toBeCloseTo(960, 6); // 4 × 240
+    expect(sources["Senior notes (debt)"]).toBeCloseTo(480, 6); // 2 × 240
+    expect(sources["Sponsor equity"]).toBeCloseTo(2854.8 - 1440, 6);
+    const total = transaction.sourcesAndUses.sources.reduce((acc, s) => acc + s.amount, 0);
+    expect(total).toBeCloseTo(transaction.sourcesAndUses.totalUses, 3);
+  });
+
+  it("split the equity with management when there is a rollover", () => {
+    const withRollover = transactionFor({ ...inputs.deal, managementRolloverPct: 0.1 }, financials);
+    const sources = Object.fromEntries(withRollover.sourcesAndUses.sources.map((s) => [s.name, s.amount / M]));
+    expect(sources["Management rollover"]).toBeCloseTo(141.48, 6);
+    expect(sources["Sponsor equity"]).toBeCloseTo(1273.32, 6);
+  });
+
+  it("size the entry off a multiple when asked to", () => {
+    const entry = entryFigures(financials);
+    expect(entryEnterpriseValue({ ...inputs.deal, entryMode: "multiple", entryMultiple: 9 }, entry) / M).toBeCloseTo(2160, 6);
+  });
+});
+
+describe("evaluating a workspace", () => {
+  const financials = company();
+  const { inputs } = defaultInputs(financials, quote, reference);
+  const results = evaluate(financials, quote, inputs);
+
+  it("runs the DCF and the buyout for all three cases", () => {
+    for (const valuationCase of ["downside", "base", "upside"] as const) {
+      expect(results.dcf[valuationCase].errors).toEqual([]);
+      expect(results.dcf[valuationCase].projectedFinancials).toHaveLength(5);
+      expect(results.lbo[valuationCase].ok).toBe(true);
+    }
+  });
+
+  it("projects the first year at the historical operating margin", () => {
+    expect(results.dcf.base.projectedFinancials[0]!.ebitMargin).toBeCloseTo(0.2, 10);
+  });
+
+  it("orders the cases: upside worth most, downside least", () => {
+    expect(results.dcf.upside.impliedSharePrice).toBeGreaterThan(results.dcf.base.impliedSharePrice);
+    expect(results.dcf.base.impliedSharePrice).toBeGreaterThan(results.dcf.downside.impliedSharePrice);
+    const irr = (c: "downside" | "base" | "upside") => {
+      const result = results.lbo[c];
+      return result.ok ? result.output.returns.grossIrr! : NaN;
+    };
+    expect(irr("upside")).toBeGreaterThan(irr("base"));
+    expect(irr("base")).toBeGreaterThan(irr("downside"));
+  });
+
+  it("gives both models the same revenue, EBITDA and cash flow, year by year", () => {
+    const lbo = results.lbo.base;
+    if (!lbo.ok) throw new Error(lbo.error);
+    results.dcf.base.projectedFinancials.forEach((dcfYear, i) => {
+      const lboYear = lbo.output.projectedFinancials.years[i]!;
+      expect(lboYear.revenue / M).toBeCloseTo(dcfYear.revenue, 6);
+      expect(lboYear.ebitda / M).toBeCloseTo(dcfYear.ebitda, 6);
+      expect(lboYear.unleveredFreeCashFlow / M).toBeCloseTo(dcfYear.ufcf, 6);
+    });
+  });
+
+  it("lets one model override a shared input, and reports that it has", () => {
+    const overridden: WorkspaceInputs = {
+      ...inputs,
+      overrides: { dcf: { capexPercent: [0.08] }, lbo: {} },
+    };
+    const changed = evaluate(financials, quote, overridden);
+    expect(changed.overridden).toEqual({ dcf: ["capexPercent"], lbo: [] });
+    expect(changed.dcf.base.projectedFinancials[0]!.capex).toBeGreaterThan(results.dcf.base.projectedFinancials[0]!.capex);
+    // The buyout still runs on the shared value.
+    const before = results.lbo.base;
+    const after = changed.lbo.base;
+    if (!before.ok || !after.ok) throw new Error("buyout failed");
+    expect(after.output.projectedFinancials.years[0]!.capex).toBe(before.output.projectedFinancials.years[0]!.capex);
+  });
+
+  it("works without a price", () => {
+    const { inputs: noPriceInputs } = defaultInputs(financials, null, reference);
+    const noPrice = evaluate(financials, null, noPriceInputs);
+    expect(noPrice.dcf.base.projectedFinancials).toHaveLength(5);
+    expect(noPrice.dcf.base.reverseDCF.impliedRevenueCAGR).toBeNull();
+    expect(noPrice.lbo.base.ok).toBe(true);
+  });
+
+  it("reports a buyout that cannot be computed as an error, not a crash", () => {
+    const broken: WorkspaceInputs = {
+      ...inputs,
+      deal: { ...inputs.deal, tranches: inputs.deal.tranches.map((t) => ({ ...t, multipleOfEbitda: Number.NaN })) },
+    };
+    expect(() => evaluate(financials, quote, broken)).not.toThrow();
+  });
+});
+
+describe("every saved company", () => {
+  const loaded = new Map<string, HistoricalFinancials>();
+  beforeAll(async () => {
+    for (const ticker of DEMO_TICKERS) loaded.set(ticker, toHistoricalFinancials((await loadSnapshot(ticker)).financials));
+  });
+
+  it.each(DEMO_TICKERS)("%s: defaults reproduce its own operating margin", (ticker) => {
+    const financials = loaded.get(ticker)!;
+    const { assumptions } = generateSharedOperatingDefaults(financials);
+    const recent = financials.annual.incomeStatements.slice(-3);
+    const cashFlows = new Map(financials.annual.cashFlowStatements.map((s) => [s.fiscalYear, s]));
+    // Expected: the average of (operating income + D&A) / revenue over the last three years.
+    const expected =
+      recent.reduce((acc, s) => {
+        const da = cashFlows.get(s.fiscalYear)?.depreciationAndAmortization ?? s.depreciationAndAmortization ?? 0;
+        return acc + (s.operatingIncome! + da) / s.revenue!;
+      }, 0) / recent.length;
+    expect(ebitdaMarginForYear(assumptions, 0)).toBeCloseTo(expected, 9);
+  });
+
+  it.each(DEMO_TICKERS)("%s: both models run for every case and agree on the projections", (ticker) => {
+    const financials = loaded.get(ticker)!;
+    const { inputs } = defaultInputs(financials, null, reference);
+    const results = evaluate(financials, null, inputs);
+    expect(baseRevenue(financials)).toBeGreaterThan(0);
+
+    for (const valuationCase of ["downside", "base", "upside"] as const) {
+      const dcf = results.dcf[valuationCase];
+      const lbo = results.lbo[valuationCase];
+      expect(dcf.errors, `${ticker} ${valuationCase}`).toEqual([]);
+      expect(lbo.ok, `${ticker} ${valuationCase}`).toBe(true);
+      if (!lbo.ok) continue;
+      dcf.projectedFinancials.forEach((dcfYear, i) => {
+        const lboYear = lbo.output.projectedFinancials.years[i]!;
+        expect(Math.abs(lboYear.revenue / M - dcfYear.revenue)).toBeLessThan(Math.abs(dcfYear.revenue) * 1e-9);
+        expect(Math.abs(lboYear.ebitda / M - dcfYear.ebitda)).toBeLessThan(Math.abs(dcfYear.revenue) * 1e-9);
+      });
+    }
+    expect(results.dcf.upside.enterpriseValue).toBeGreaterThan(results.dcf.downside.enterpriseValue);
+  });
+});
