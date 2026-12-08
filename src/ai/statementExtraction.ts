@@ -157,7 +157,7 @@ export type ExtractedRow = z.infer<typeof Row>;
 const lineList = LINES.map((spec) => `${keyOf(spec)}: ${spec.guide}`).join("\n");
 
 /** The standing instructions. Free of anything that changes between requests, so they are cached. */
-export const STATEMENT_SYSTEM = `You read company annual reports (10-K filings, IFRS annual reports, annual financial statements) and record the primary financial statements for an analyst, who will value the company on them.
+export const STATEMENT_SYSTEM = `You read company annual reports and accounts (10-K filings, IFRS annual reports, a private company's statutory or audited accounts, annual financial statements) and record the primary financial statements for an analyst, who will value the company on them.
 
 The analyst's models compute from your figures, so a wrong figure is worse than a missing one. Record only figures the report prints. Never compute one: no total added up from its parts, no gross profit worked out from revenue and cost of sales. The app derives such lines itself, and shows how.
 
@@ -179,7 +179,7 @@ Signs, whatever the report's own convention:
 - On the cash flow statement, cash coming in is positive and cash going out is negative: capital expenditure, acquisitions, debt repaid, shares bought back and dividends paid are negative. Section totals keep their sign.
 - A figure printed as a dash or "nil" is zero.
 
-Give the company's name, and its ticker and exchange only if the report states them. Give the currency the statements are presented in. Say in a few words what the business does, and give the US SIC code that best fits it: the analyst uses it to choose an industry beta, and it is the one thing here that is your judgement rather than the report's.
+Give the company's name, and its ticker and exchange only if the report states them; a private company has neither. A private company's accounts often print no share count or earnings per share: leave those lines out rather than guess them. Give the currency the statements are presented in. Say in a few words what the business does, and give the US SIC code that best fits it: the analyst uses it to choose an industry beta, and it is the one thing here that is your judgement rather than the report's.
 
 If the text is not a company's annual report or annual financial statements, return no rows and say so in the notes.`;
 

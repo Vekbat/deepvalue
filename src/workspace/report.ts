@@ -20,8 +20,14 @@ export interface OpenedReport {
   workspace: WorkspaceData;
 }
 
-export async function openReport(checked: CheckedStatements, report: UploadedReport, readAt: string): Promise<OpenedReport> {
-  const company = companyFromReport({ checked, report, ticker: tickerFor(checked), readAt });
+export async function openReport(
+  checked: CheckedStatements,
+  report: UploadedReport,
+  readAt: string,
+  /** A diluted share count the analyst entered, in whole shares, in place of the report's. */
+  shares: number | null = null,
+): Promise<OpenedReport> {
+  const company = companyFromReport({ checked, report, ticker: tickerFor(checked), readAt, shares });
   // There is no market price for a company read from a report: the analyst types one in.
   const sources = resolveDataSources();
   const workspace = await assembleWorkspace(company, null, {

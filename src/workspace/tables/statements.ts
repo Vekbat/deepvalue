@@ -198,6 +198,8 @@ export function estimateNote(
 ): string | null {
   if (!value || value.source.kind !== "derived") return null;
   if (/carried forward/i.test(value.source.formula)) return carriedDebtCaveat(caveats, line) ?? value.source.formula;
+  // A share count the report does not state: notional, or entered by the analyst.
+  if (/^(Notional|Entered on the upload page)/.test(value.source.formula)) return value.source.formula;
   const estimate = estimateCaveat(caveats, line);
   return estimate && restsOnEstimate(income) ? estimate : null;
 }

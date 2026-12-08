@@ -26,6 +26,7 @@ import {
   type ShareScale,
   type Warn,
   type WarningWording,
+  derived,
 } from "../mapping/build";
 import type {
   CompanyFinancials,
@@ -52,7 +53,18 @@ export interface ReportCompanyOptions {
   ticker: string;
   /** When the report was read, ISO timestamp. */
   readAt: string;
+  /**
+   * A diluted share count the analyst entered, in whole shares, for the latest
+   * year. Null or absent: the report's own count, or notional shares when it
+   * states none (a private company).
+   */
+  shares?: number | null;
 }
+
+/** Shares used when a report states no share count, so a value per share reads as the equity value in millions. */
+export const NOTIONAL_SHARES = 1_000_000;
+const NOTIONAL_FORMULA =
+  "Notional: the report states no share count, so 1 million notional shares are used. A value per share reads as the equity value in millions.";
 
 /** A short code for a company that has no ticker in its report: the initials of its name. */
 export function tickerFor(checked: CheckedStatements): string {
@@ -67,7 +79,7 @@ export function tickerFor(checked: CheckedStatements): string {
 }
 
 export function companyFromReport(options: ReportCompanyOptions): CompanyFinancials {
-  const { checked, report, ticker, readAt } = options;
+  const { checked, report, ticker, readAt, shares } = options;
 
   // The confirmed figures, by year, statement and line, in whole currency units.
   const lines = new Map<number, Record<"income" | "balance" | "cashFlow", Lines>>();
@@ -146,6 +158,22 @@ export function companyFromReport(options: ReportCompanyOptions): CompanyFinanci
       if (!incomeLines[part] && own.cashFlow[part]) incomeLines[part] = own.cashFlow[part]!;
     }
     deriveIncome(incomeLines, isLatest ? warnLatest : quiet, shareScale);
+    // A report that gives only the basic count (common for a private company) is valued on it.
+    if (!incomeLines.weightedAverageSharesOutDiluted && incomeLines.weightedAverageSharesOut) {
+      incomeLines.weightedAverageSharesOutDiluted = derived(
+        incomeLines.weightedAverageSharesOut.value,
+        "Basic weighted average shares: the report states no diluted count.",
+      );
+    }
+    if (isLatest && shares && shares > 0) {
+      const read = incomeLines.weightedAverageSharesOutDiluted?.value;
+      incomeLines.weightedAverageSharesOutDiluted = derived(
+        shares,
+        read
+          ? `Entered on the upload page in place of the ${Math.round(read).toLocaleString("en-US")} shares read from the report.`
+          : "Entered on the upload page: the report states no share count.",
+      );
+    }
     income.push(finish(header, incomeLines, INCOME_KEYS));
 
     const balanceLines = balanceOf(year.fiscalYear) ?? {};
@@ -159,6 +187,19 @@ export function companyFromReport(options: ReportCompanyOptions): CompanyFinanci
 
     warnings.push(...checkStatements(balanceLines, cashFlowLines, `FY${year.fiscalYear}`));
     if (isLatest) latestLines = { income: incomeLines, balance: balanceLines, cashFlow: cashFlowLines };
+  }
+  // With no share count at all, the company is valued on notional shares rather than left with no value per share.
+  if (!latestLines.income.weightedAverageSharesOutDiluted) {
+    for (const statement of income) statement.weightedAverageSharesOutDiluted ??= derived(NOTIONAL_SHARES, NOTIONAL_FORMULA);
+    latestLines.income.weightedAverageSharesOutDiluted = derived(NOTIONAL_SHARES, NOTIONAL_FORMULA);
+    warnings.push({
+      code: "notional-shares",
+      severity: "warning",
+      message:
+        "The report states no share count, as is usual for a private company, so 1 million notional shares are used: every value per share reads as the equity value in millions. Enter the real count on the upload page to change it.",
+      line: "weightedAverageSharesOutDiluted",
+      period: latestLabel,
+    });
   }
   warnings.push(...latestYearWarnings(latestLines, latestLabel, REPORT_WORDING));
 

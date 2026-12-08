@@ -46,11 +46,37 @@ function reviewTitle(reading: Reading, name: string): string {
   return `${name}, ${yearsRead(reading.checked)}: ${found}`;
 }
 
-function Review({ reading, onOpen, onAgain }: { reading: Reading; onOpen: (name: string, ticker: string) => void; onAgain?: () => void }) {
+/** The latest diluted share count the workspace was built on, and whether it is notional (the report states none). */
+function sharesRead(workspace: WorkspaceData): { millions: number | null; notional: boolean } {
+  const shares = workspace.company.ltm.incomeStatement?.weightedAverageSharesOutDiluted;
+  if (!shares) return { millions: null, notional: true };
+  const notional = shares.source.kind === "derived" && shares.source.formula.startsWith("Notional");
+  return { millions: notional ? null : shares.value / 1_000_000, notional };
+}
+
+const PROBLEM: Record<"name" | "ticker" | "shares", string> = {
+  name: "Give the company a name of at least two characters.",
+  ticker: "A short name is one to eight letters or digits, with no spaces: a ticker such as SHEL or 7203.T, or any code for a private company.",
+  shares: "Enter the diluted share count in millions as a number above zero, for example 12.5, or leave it empty.",
+};
+
+function Review({
+  reading,
+  onOpen,
+  onAgain,
+  opening,
+}: {
+  reading: Reading;
+  onOpen: (name: string, ticker: string, sharesMillions: number | null) => void;
+  onAgain?: () => void;
+  opening: boolean;
+}) {
   const { checked, report, workspace } = reading;
+  const read = sharesRead(workspace);
   const [name, setName] = useState(workspace.company.identity.name);
   const [ticker, setTicker] = useState(workspace.company.identity.ticker);
-  const [problem, setProblem] = useState<"name" | "ticker" | null>(null);
+  const [shares, setShares] = useState(read.millions !== null ? String(Number(read.millions.toFixed(3))) : "");
+  const [problem, setProblem] = useState<"name" | "ticker" | "shares" | null>(null);
   const left = checked.figures - checked.verified;
   const warnings = workspace.company.warnings.filter((warning) => warning.severity !== "info");
   const unit = report.format === "pdf" ? "pages" : "parts";
@@ -61,7 +87,12 @@ function Review({ reading, onOpen, onAgain }: { reading: Reading; onOpen: (name:
     const cleanTicker = ticker.trim().toUpperCase();
     if (cleanName.length < 2) return setProblem("name");
     if (!TICKER.test(cleanTicker)) return setProblem("ticker");
-    onOpen(cleanName, cleanTicker);
+    const typed = shares.trim().replace(/,/g, "");
+    const millions = typed === "" ? null : Number(typed);
+    if (millions !== null && !(Number.isFinite(millions) && millions > 0 && millions < 1e7)) return setProblem("shares");
+    // Unchanged from what was read: the workspace already built is used.
+    const unchanged = millions === null || (read.millions !== null && Math.abs(millions - read.millions) < 0.0005);
+    onOpen(cleanName, cleanTicker, unchanged ? null : millions);
   };
 
   const about = [
@@ -115,9 +146,7 @@ function Review({ reading, onOpen, onAgain }: { reading: Reading; onOpen: (name:
       <form onSubmit={submit} noValidate className="mb-5 border-t border-rule pt-3">
         {problem && (
           <div id="open-problem" className="mb-3 max-w-[60rem]">
-            <Notice tone="error">
-              {problem === "name" ? "Give the company a name of at least two characters." : "A ticker is one to eight letters or digits, with no spaces, for example SHEL or 7203.T."}
-            </Notice>
+            <Notice tone="error">{PROBLEM[problem]}</Notice>
           </div>
         )}
         <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
@@ -140,7 +169,7 @@ function Review({ reading, onOpen, onAgain }: { reading: Reading; onOpen: (name:
           </div>
           <div>
             <label htmlFor="upload-ticker" className="mb-1 block text-note text-ink-2">
-              Ticker <span className="text-ink-3">· {checked.ticker ? "as printed in the report" : "not printed in the report; made from the name"}</span>
+              Ticker or short name <span className="text-ink-3">· {checked.ticker ? "as printed in the report" : "none printed; made from the name"}</span>
             </label>
             <input
               id="upload-ticker"
@@ -157,12 +186,33 @@ function Review({ reading, onOpen, onAgain }: { reading: Reading; onOpen: (name:
               className="h-7 w-[8rem] rounded-control border border-field-border bg-paper px-2 text-ink uppercase aria-invalid:border-error aria-invalid:bg-error-tint"
             />
           </div>
-          <TextButton submit>Open the workspace</TextButton>
+          <div>
+            <label htmlFor="upload-shares" className="mb-1 block text-note text-ink-2">
+              Diluted shares <span className="text-ink-3">· millions, {read.notional ? "none stated in the report" : "as read from the report"}</span>
+            </label>
+            <input
+              id="upload-shares"
+              value={shares}
+              inputMode="decimal"
+              placeholder={read.notional ? "1 (notional)" : undefined}
+              onChange={(event) => {
+                setShares(event.target.value);
+                setProblem(null);
+              }}
+              aria-invalid={problem === "shares" || undefined}
+              aria-describedby={problem === "shares" ? "open-problem shares-help" : "shares-help"}
+              className="figures h-7 w-[8rem] rounded-control border border-field-border bg-paper px-2 text-right text-ink placeholder:text-ink-3 aria-invalid:border-error aria-invalid:bg-error-tint"
+            />
+          </div>
+          <TextButton submit disabled={opening}>
+            {opening ? "Opening the workspace" : "Open the workspace"}
+          </TextButton>
           {onAgain && <TextButton onClick={onAgain}>Read another report</TextButton>}
         </div>
-        <p className="mt-2 max-w-[78ch] text-note text-ink-3">
-          The workspace opens on the figures that were found, with no share price: type one into the company bar. Peers start from the industry the
-          report describes; change them on Comps.
+        <p id="shares-help" className="mt-2 max-w-[78ch] text-note text-ink-3">
+          The workspace opens on the figures that were found, with no share price: type one into the company bar if the company is listed. For a
+          private company, enter the diluted share count from its cap table, or leave it empty to use 1 million notional shares, so that every value
+          per share reads as the equity value in millions. Peers start from the industry the report describes; change them on Comps.
         </p>
       </form>
 
@@ -214,7 +264,7 @@ const HOW: { claim: string; evidence: string }[] = [
   {
     claim: "What it cannot read",
     evidence:
-      "Scanned reports with no text layer, figures written in the European form (1.234,5), and files over 40 MB. Amounts stay in the report's currency, but the app's labels read $.",
+      "Scanned reports with no text layer, figures written in the European form (1.234,5), and files over 40 MB. Amounts stay in the report's currency, but the app's labels read $. A private company with no share count is valued on 1 million notional shares unless you enter its count.",
   },
 ];
 
@@ -329,9 +379,34 @@ export function UploadFlow() {
 
   const stop = (): void => abortRef.current?.abort();
 
-  const open = (result: Reading, name: string, ticker: string): void => {
-    const company = result.workspace.company;
-    const workspace: WorkspaceData = { ...result.workspace, company: { ...company, identity: { ...company.identity, name, ticker } } };
+  const [opening, setOpening] = useState(false);
+  const open = async (result: Reading, name: string, ticker: string, sharesMillions: number | null): Promise<void> => {
+    setProblem(null);
+    let built = result.workspace;
+    // A share count the analyst typed means building the workspace again on it: the app's own arithmetic, no model call.
+    if (sharesMillions !== null) {
+      setOpening(true);
+      try {
+        const response = await fetch("/api/report/open", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ checked: result.checked, report: result.report, readAt: result.workspace.company.source.retrievedAt, shares: sharesMillions * 1_000_000 }),
+        });
+        const body = (await response.json().catch(() => ({}))) as { workspace?: WorkspaceData; error?: string };
+        if (!response.ok || !body.workspace) {
+          setProblem(body.error ?? "The workspace could not be built on that share count. Try again.");
+          setOpening(false);
+          return;
+        }
+        built = body.workspace;
+      } catch {
+        setProblem("The server could not be reached. Check the connection and try again.");
+        setOpening(false);
+        return;
+      }
+    }
+    const company = built.company;
+    const workspace: WorkspaceData = { ...built, company: { ...company, identity: { ...company.identity, name, ticker } } };
     const id = result.savedOn ? "example" : newUploadId();
     const saved = saveUpload({
       id,
@@ -345,6 +420,7 @@ export function UploadFlow() {
     });
     if (!saved) {
       setProblem("This browser has no room left to keep the workspace. Clear this site's stored data and try again.");
+      setOpening(false);
       return;
     }
     router.push(`/upload/${id}`);
@@ -359,11 +435,11 @@ export function UploadFlow() {
 
   const heading = (
     <header className="mb-6 max-w-[68ch]">
-      <h1 className="text-title leading-tight font-semibold text-balance max-[47.5rem]:text-head">Value any public company from its annual report</h1>
+      <h1 className="text-title leading-tight font-semibold text-balance max-[47.5rem]:text-head">Value any company from its financial statements</h1>
       <p className="mt-2 text-lead text-ink-2 [text-wrap:pretty]">
-        Upload a company&rsquo;s annual report or 10-K, from anywhere it is listed. Claude reads the income statement, balance sheet and cash flow
-        statement out of it; the app then checks every figure against the report&rsquo;s own text, and opens the full workspace on the figures it
-        found, each traced to its page and passage.
+        Upload any company&rsquo;s accounts: a listed company&rsquo;s annual report or 10-K from any exchange, or a private company&rsquo;s
+        filed or audited accounts. Claude reads the income statement, balance sheet and cash flow statement out of it; the app then checks every
+        figure against the document&rsquo;s own text, and opens the full workspace on the figures it found, each traced to its page and passage.
       </p>
     </header>
   );
@@ -374,7 +450,7 @@ export function UploadFlow() {
         {heading}
         <div className="mb-6 max-w-[78ch]">
           <Notice>
-            Reading a report uses Claude, and this copy of the app has no Anthropic API key, so it cannot read an upload.{" "}
+            Reading a company&rsquo;s accounts uses Claude, and this copy of the app has no Anthropic API key, so it cannot read an upload.{" "}
             {phase.kind === "review"
               ? "Below is a saved reading of a real annual report, made the same way, and it opens into a workspace like any upload."
               : phase.kind === "example-missing"
@@ -382,7 +458,14 @@ export function UploadFlow() {
                 : "Loading the saved example."}
           </Notice>
         </div>
-        {phase.kind === "review" && <Review reading={phase.reading} onOpen={(name, ticker) => open(phase.reading, name, ticker)} />}
+        {problem && (
+          <div className="mb-3 max-w-[60rem]">
+            <Notice tone="error">{problem}</Notice>
+          </div>
+        )}
+        {phase.kind === "review" && (
+          <Review reading={phase.reading} opening={opening} onOpen={(name, ticker, shares) => void open(phase.reading, name, ticker, shares)} />
+        )}
         <Recent entries={recent} />
         <HowItWorks />
       </>
@@ -392,9 +475,15 @@ export function UploadFlow() {
   if (phase.kind === "review") {
     return (
       <>
+        {problem && (
+          <div className="mb-3 max-w-[60rem]">
+            <Notice tone="error">{problem}</Notice>
+          </div>
+        )}
         <Review
           reading={phase.reading}
-          onOpen={(name, ticker) => open(phase.reading, name, ticker)}
+          opening={opening}
+          onOpen={(name, ticker, shares) => void open(phase.reading, name, ticker, shares)}
           onAgain={() => {
             setPhase({ kind: "choose" });
             setProblem(null);

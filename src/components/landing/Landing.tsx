@@ -391,7 +391,7 @@ function LandingPage({ companies }: { companies: { ticker: string; name: string 
                   Each has its statements, a starting set of five or six peers and a saved share price. Search above for any other US-listed
                   company, or{" "}
                   <Link href="/upload" className="text-claret underline underline-offset-2 hover:no-underline">
-                    value any listed company from its annual report
+                    value any company, listed or private, from its accounts
                   </Link>
                   .
                 </>

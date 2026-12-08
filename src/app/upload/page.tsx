@@ -3,8 +3,8 @@ import { PlainPage } from "@/components/shell/PlainPage";
 import { UploadFlow } from "@/components/upload/UploadFlow";
 
 export const metadata: Metadata = {
-  title: "Value a company from its annual report · DeepValue",
-  description: "Upload any public company's annual report or 10-K. Claude reads the statements; the app checks every figure against the report and opens the workspace on them.",
+  title: "Value any company from its accounts · DeepValue",
+  description: "Upload any company's annual report, 10-K or accounts, listed or private. Claude reads the statements; the app checks every figure against the document and opens the workspace on them.",
 };
 
 export default function UploadPage() {

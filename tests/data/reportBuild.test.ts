@@ -1,10 +1,10 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { checkStatementExtraction, type CheckedStatements } from "@/ai/statementExtraction";
-import { companyFromReport, tickerFor } from "@/data/documents/build";
+import { companyFromReport, NOTIONAL_SHARES, tickerFor } from "@/data/documents/build";
 import { readReport } from "@/data/documents/read";
 import { toHistoricalFinancials, type CompanyFinancials, type SourcedValue, type UploadedReport } from "@/data/model";
 import { defaultInputs, evaluate } from "@/workspace/model";
-import { figureSource } from "@/workspace/tables/statements";
+import { estimateNote, figureSource } from "@/workspace/tables/statements";
 import { correctAnswer, reportPdf } from "../fixtures/report";
 
 vi.mock("server-only", () => ({}));
@@ -97,6 +97,51 @@ describe("a company built from a report", () => {
       const built = companyFromReport({ checked: partial, report: REPORT, ticker: "HF", readAt: "2026-12-08T10:00:00.000Z" });
       expect(latest(built.annual.incomeStatements).revenue).toBeNull();
       expect(built.warnings.find((warning) => warning.code === "figures-left-out")?.message).toMatch(/^2 of the/);
+    });
+  });
+
+  describe("a private company, with no share count", () => {
+    const withoutShares = (drop: string[]): Promise<CheckedStatements> => {
+      const answer = correctAnswer();
+      answer.rows = answer.rows.filter((row) => !drop.includes(row.line));
+      return readReport(reportPdf(), REPORT.fileName).then((text) => checkStatementExtraction(answer, text));
+    };
+    const ALL_SHARES = ["income.weightedAverageSharesOut", "income.weightedAverageSharesOutDiluted", "income.eps", "income.epsDiluted"];
+
+    it("is valued on 1 million notional shares, marked as an estimate, with a warning", async () => {
+      const built = companyFromReport({ checked: await withoutShares(ALL_SHARES), report: REPORT, ticker: "HF", readAt: "2026-12-08T10:00:00.000Z" });
+      for (const statement of built.annual.incomeStatements) expect(value(statement.weightedAverageSharesOutDiluted)).toBe(NOTIONAL_SHARES);
+      expect(built.warnings.some((warning) => warning.code === "notional-shares")).toBe(true);
+      expect(built.warnings.some((warning) => warning.code === "line-missing" && warning.line === "weightedAverageSharesOutDiluted")).toBe(false);
+      const shares = latest(built.annual.incomeStatements).weightedAverageSharesOutDiluted!;
+      expect(figureSource(built, shares, "", estimateNote([], "weightedAverageSharesOutDiluted", shares, null)).kind).toBe("estimated");
+
+      // A value per share is then the equity value in millions.
+      const financials = toHistoricalFinancials(built);
+      const reference = { riskFreeRate: 0.042, equityRiskPremium: 0.05, industryBeta: 1, industryDebtToEquity: 0.3 };
+      const results = evaluate(financials, null, defaultInputs(financials, null, reference).inputs);
+      expect(results.dcf.base.impliedSharePrice).toBeCloseTo(results.dcf.base.equityValue, 6);
+    });
+
+    it("uses the basic count when only that is stated", async () => {
+      const built = companyFromReport({
+        checked: await withoutShares(["income.weightedAverageSharesOutDiluted", "income.epsDiluted"]),
+        report: REPORT,
+        ticker: "HF",
+        readAt: "2026-12-08T10:00:00.000Z",
+      });
+      const shares = latest(built.annual.incomeStatements).weightedAverageSharesOutDiluted!;
+      expect(shares.value).toBe(500 * M);
+      expect(shares.source.kind).toBe("derived");
+      expect(built.warnings.some((warning) => warning.code === "notional-shares")).toBe(false);
+    });
+
+    it("takes a count the analyst entered, for the latest year only", () => {
+      const built = companyFromReport({ checked, report: REPORT, ticker: "HF", readAt: "2026-12-08T10:00:00.000Z", shares: 42 * M });
+      const income = built.annual.incomeStatements;
+      expect(value(latest(income).weightedAverageSharesOutDiluted)).toBe(42 * M);
+      expect(latest(income).weightedAverageSharesOutDiluted!.source).toMatchObject({ kind: "derived", formula: expect.stringMatching(/^Entered on the upload page in place of the 503,700,000 shares/) });
+      expect(value(income[0]!.weightedAverageSharesOutDiluted)).toBeCloseTo(504.5 * M, 0);
     });
   });
 });

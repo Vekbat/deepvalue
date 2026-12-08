@@ -192,7 +192,7 @@ export function UploadLink({ current = false }: { current?: boolean }) {
       }`}
     >
       <FileUp aria-hidden size={15} strokeWidth={1.75} />
-      Value from an annual report
+      Upload company accounts
     </Link>
   );
 }
