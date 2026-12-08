@@ -1,0 +1,421 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T06:28:03.476Z",
+  "title": "Design System: Valuation Toolkit",
+  "extensions": {
+    "colorMeta": {
+      "shell": {
+        "role": "primary",
+        "displayName": "Deep Claret Shell",
+        "canonical": "oklch(0.285 0.082 14)",
+        "tonalRamp": [
+          "oklch(0.2 0.041 14)",
+          "oklch(0.3 0.090 14)",
+          "oklch(0.4 0.090 14)",
+          "oklch(0.5 0.090 14)",
+          "oklch(0.62 0.090 14)",
+          "oklch(0.74 0.090 14)",
+          "oklch(0.86 0.090 14)",
+          "oklch(0.95 0.041 14)"
+        ]
+      },
+      "claret": {
+        "role": "primary",
+        "displayName": "House Claret",
+        "canonical": "oklch(0.44 0.14 14)",
+        "tonalRamp": [
+          "oklch(0.2 0.063 14)",
+          "oklch(0.3 0.140 14)",
+          "oklch(0.4 0.140 14)",
+          "oklch(0.5 0.140 14)",
+          "oklch(0.62 0.140 14)",
+          "oklch(0.74 0.140 14)",
+          "oklch(0.86 0.140 14)",
+          "oklch(0.95 0.063 14)"
+        ]
+      },
+      "claret-tint": {
+        "role": "primary",
+        "displayName": "Claret Tint",
+        "canonical": "oklch(0.955 0.02 14)",
+        "tonalRamp": [
+          "oklch(0.2 0.045 14)",
+          "oklch(0.3 0.100 14)",
+          "oklch(0.4 0.100 14)",
+          "oklch(0.5 0.100 14)",
+          "oklch(0.62 0.100 14)",
+          "oklch(0.74 0.100 14)",
+          "oklch(0.86 0.100 14)",
+          "oklch(0.95 0.045 14)"
+        ]
+      },
+      "input": {
+        "role": "tertiary",
+        "displayName": "Analyst Blue",
+        "canonical": "oklch(0.44 0.2 264)",
+        "tonalRamp": [
+          "oklch(0.2 0.090 264)",
+          "oklch(0.3 0.200 264)",
+          "oklch(0.4 0.200 264)",
+          "oklch(0.5 0.200 264)",
+          "oklch(0.62 0.200 264)",
+          "oklch(0.74 0.200 264)",
+          "oklch(0.86 0.200 264)",
+          "oklch(0.95 0.090 264)"
+        ]
+      },
+      "sourced": {
+        "role": "tertiary",
+        "displayName": "Filing Green",
+        "canonical": "oklch(0.4 0.105 158)",
+        "tonalRamp": [
+          "oklch(0.2 0.050 158)",
+          "oklch(0.3 0.110 158)",
+          "oklch(0.4 0.110 158)",
+          "oklch(0.5 0.110 158)",
+          "oklch(0.62 0.110 158)",
+          "oklch(0.74 0.110 158)",
+          "oklch(0.86 0.110 158)",
+          "oklch(0.95 0.050 158)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Cool Paper",
+        "canonical": "oklch(0.988 0.003 250)",
+        "tonalRamp": [
+          "oklch(0.2 0.005 250)",
+          "oklch(0.3 0.010 250)",
+          "oklch(0.4 0.010 250)",
+          "oklch(0.5 0.010 250)",
+          "oklch(0.62 0.010 250)",
+          "oklch(0.74 0.010 250)",
+          "oklch(0.86 0.010 250)",
+          "oklch(0.95 0.005 250)"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Cooler Panel",
+        "canonical": "oklch(0.966 0.006 250)",
+        "tonalRamp": [
+          "oklch(0.2 0.005 250)",
+          "oklch(0.3 0.010 250)",
+          "oklch(0.4 0.010 250)",
+          "oklch(0.5 0.010 250)",
+          "oklch(0.62 0.010 250)",
+          "oklch(0.74 0.010 250)",
+          "oklch(0.86 0.010 250)",
+          "oklch(0.95 0.005 250)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "oklch(0.225 0.018 262)",
+        "tonalRamp": [
+          "oklch(0.2 0.009 262)",
+          "oklch(0.3 0.020 262)",
+          "oklch(0.4 0.020 262)",
+          "oklch(0.5 0.020 262)",
+          "oklch(0.62 0.020 262)",
+          "oklch(0.74 0.020 262)",
+          "oklch(0.86 0.020 262)",
+          "oklch(0.95 0.009 262)"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "oklch(0.885 0.008 250)",
+        "tonalRamp": [
+          "oklch(0.2 0.005 250)",
+          "oklch(0.3 0.012 250)",
+          "oklch(0.4 0.012 250)",
+          "oklch(0.5 0.012 250)",
+          "oklch(0.62 0.012 250)",
+          "oklch(0.74 0.012 250)",
+          "oklch(0.86 0.012 250)",
+          "oklch(0.95 0.005 250)"
+        ]
+      },
+      "warning": {
+        "role": "state",
+        "displayName": "Warning",
+        "canonical": "oklch(0.47 0.11 65)",
+        "tonalRamp": [
+          "oklch(0.2 0.054 65)",
+          "oklch(0.3 0.120 65)",
+          "oklch(0.4 0.120 65)",
+          "oklch(0.5 0.120 65)",
+          "oklch(0.62 0.120 65)",
+          "oklch(0.74 0.120 65)",
+          "oklch(0.86 0.120 65)",
+          "oklch(0.95 0.054 65)"
+        ]
+      },
+      "error": {
+        "role": "state",
+        "displayName": "Error",
+        "canonical": "oklch(0.47 0.18 28)",
+        "tonalRamp": [
+          "oklch(0.2 0.081 28)",
+          "oklch(0.3 0.180 28)",
+          "oklch(0.4 0.180 28)",
+          "oklch(0.5 0.180 28)",
+          "oklch(0.62 0.180 28)",
+          "oklch(0.74 0.180 28)",
+          "oklch(0.86 0.180 28)",
+          "oklch(0.95 0.081 28)"
+        ]
+      },
+      "moved": {
+        "role": "state",
+        "displayName": "Moved Amber",
+        "canonical": "oklch(0.72 0.16 75)",
+        "tonalRamp": [
+          "oklch(0.2 0.072 75)",
+          "oklch(0.3 0.160 75)",
+          "oklch(0.4 0.160 75)",
+          "oklch(0.5 0.160 75)",
+          "oklch(0.62 0.160 75)",
+          "oklch(0.74 0.160 75)",
+          "oklch(0.86 0.160 75)",
+          "oklch(0.95 0.072 75)"
+        ]
+      },
+      "chart-context": {
+        "role": "neutral",
+        "displayName": "Chart Context",
+        "canonical": "oklch(0.6 0.014 255)",
+        "tonalRamp": [
+          "oklch(0.2 0.009 255)",
+          "oklch(0.3 0.020 255)",
+          "oklch(0.4 0.020 255)",
+          "oklch(0.5 0.020 255)",
+          "oklch(0.62 0.020 255)",
+          "oklch(0.74 0.020 255)",
+          "oklch(0.86 0.020 255)",
+          "oklch(0.95 0.009 255)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "title": {
+        "displayName": "Title",
+        "purpose": "Lead exhibit of each view; the selected figure in the sources panel. 22px, 600."
+      },
+      "head": {
+        "displayName": "Head",
+        "purpose": "Every other exhibit title, a computed takeaway sentence. 18px, 600."
+      },
+      "lead": {
+        "displayName": "Lead",
+        "purpose": "Product wordmark, share price, start-page intro. 15px."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Interface text, descriptions, controls. 13px, 1.45."
+      },
+      "table-figure": {
+        "displayName": "Table figure",
+        "purpose": "Every figure in a table, one size per table. 12.5px at 82% width, tabular lining digits."
+      },
+      "note": {
+        "displayName": "Note",
+        "purpose": "Source lines, notes, legend, axis ticks, section bands. 11px."
+      }
+    },
+    "shadows": [
+      {
+        "name": "dropdown",
+        "value": "0 8px 24px -8px oklch(0.2 0.05 14 / 0.35)",
+        "purpose": "The company search list floating over the page."
+      },
+      {
+        "name": "tooltip",
+        "value": "0 6px 18px -6px oklch(0.2 0.05 14 / 0.35)",
+        "purpose": "The chart bar tooltip."
+      },
+      {
+        "name": "rising-sheet",
+        "value": "0 -12px 32px -12px oklch(0.2 0.05 14 / 0.4)",
+        "purpose": "The sources sheet below 1180px."
+      },
+      {
+        "name": "selection-edge",
+        "value": "inset 0 0 0 1px oklch(0.44 0.14 14)",
+        "purpose": "A selected cell's edge. An outline, not a shadow."
+      }
+    ],
+    "motion": [
+      {
+        "name": "leader-draw",
+        "value": "180ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "The leader line draws from the figure to its source when the reader picks a figure."
+      },
+      {
+        "name": "moved-settle",
+        "value": "200ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "The change mark settles in from 2.2x scale. Both animations are removed under reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "760px"
+      },
+      {
+        "name": "sources-sheet",
+        "value": "1180px"
+      },
+      {
+        "name": "exhibits-stack",
+        "value": "1320px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Figure cells by source",
+      "kind": "custom",
+      "refersTo": "figure-reported",
+      "description": "One table row per figure origin: reported, derived, estimated, model, input, override, missing.",
+      "html": "<table class=\"ds-sheet\"><tbody><tr><th>Reported</th><td class=\"ds-reported\">1,234</td></tr><tr><th>Derived</th><td class=\"ds-derived\">1,234</td></tr><tr><th>Estimated</th><td class=\"ds-derived ds-est\">1,234<i></i></td></tr><tr><th>Model</th><td>1,234</td></tr><tr><th>Input</th><td class=\"ds-input\">1,234</td></tr><tr><th>Override</th><td class=\"ds-input ds-solid\">1,234</td></tr><tr><th>Missing</th><td class=\"ds-missing\">—</td></tr></tbody></table>",
+      "css": ".ds-sheet{border-collapse:separate;border-spacing:0;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262);font-size:12.5px;width:220px}.ds-sheet th,.ds-sheet td{height:26px;padding:0 10px;border-bottom:1px solid oklch(0.885 0.008 250);white-space:nowrap}.ds-sheet th{text-align:left;font-weight:400;color:oklch(0.4 0.018 262)}.ds-sheet td{text-align:right;position:relative;font-stretch:82%;font-variant-numeric:tabular-nums lining-nums}.ds-reported{color:oklch(0.4 0.105 158)}.ds-derived{font-style:italic}.ds-est i{position:absolute;right:2px;top:50%;width:5px;height:5px;margin-top:-2.5px;border:1px solid currentColor;border-radius:50%}.ds-input{color:oklch(0.44 0.2 264);text-decoration:underline dotted;text-underline-offset:3px}.ds-solid{text-decoration-style:solid}.ds-missing{color:oklch(0.5 0.016 262)}"
+    },
+    {
+      "name": "Figure cell, selected and base case",
+      "kind": "custom",
+      "refersTo": "figure-selected",
+      "description": "A selected cell takes the claret tint with a 1px inset edge; the base case of a sensitivity table is reversed.",
+      "html": "<div class=\"ds-row\"><button class=\"ds-cell\">14.2</button><button class=\"ds-cell ds-sel\">15.6</button><button class=\"ds-cell ds-base\">16.9</button></div>",
+      "css": ".ds-row{display:flex;gap:2px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262);font-size:12.5px}.ds-cell{width:72px;height:26px;border:0;background:none;text-align:right;padding:0 10px;font:inherit;font-stretch:82%;font-variant-numeric:tabular-nums lining-nums;color:oklch(0.225 0.018 262);cursor:pointer;border-radius:0}.ds-cell:hover{background:oklch(0.935 0.009 250)}.ds-cell:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:-2px}.ds-sel{background:oklch(0.955 0.02 14);box-shadow:inset 0 0 0 1px oklch(0.44 0.14 14)}.ds-base{background:oklch(0.225 0.018 262);color:oklch(0.988 0.003 250);font-weight:600}.ds-base:hover{background:oklch(0.4 0.018 262)}"
+    },
+    {
+      "name": "Table section band",
+      "kind": "custom",
+      "refersTo": "sheet-section-band",
+      "description": "A tinted band that labels a group of rows in a table.",
+      "html": "<div class=\"ds-band\">Discounted cash flow</div>",
+      "css": ".ds-band{background:oklch(0.935 0.009 250);color:oklch(0.4 0.018 262);font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:11px;font-weight:600;letter-spacing:0.02em;text-transform:uppercase;height:24px;line-height:24px;padding:0 12px;border-bottom:1px solid oklch(0.7 0.012 255);width:260px}"
+    },
+    {
+      "name": "Rail item",
+      "kind": "nav",
+      "refersTo": "rail-item-current",
+      "description": "Claret rail list; the current view is reversed out.",
+      "html": "<ul class=\"ds-rail\"><li><button class=\"ds-item\">Overview</button></li><li><button class=\"ds-item ds-cur\" aria-current=\"page\">DCF</button></li><li><button class=\"ds-item\">LBO</button></li></ul>",
+      "css": ".ds-rail{list-style:none;margin:0;padding:12px;background:oklch(0.285 0.082 14);width:200px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262);}.ds-item{display:flex;align-items:center;width:100%;height:32px;padding:0 10px;border:0;border-radius:2px;background:none;color:oklch(0.82 0.035 20);font:inherit;text-align:left;cursor:pointer}.ds-item:hover{background:oklch(0.345 0.092 14);color:oklch(0.965 0.012 30)}.ds-item:focus-visible{outline:2px solid oklch(0.965 0.012 30);outline-offset:1px}.ds-cur{background:oklch(0.965 0.012 30);color:oklch(0.285 0.082 14);font-weight:600}.ds-cur:hover{background:oklch(0.965 0.012 30);color:oklch(0.285 0.082 14)}"
+    },
+    {
+      "name": "Company search",
+      "kind": "input",
+      "refersTo": "search-field",
+      "description": "The shell's search field with its slash key hint.",
+      "html": "<div class=\"ds-wrap\"><input class=\"ds-search\" placeholder=\"Ticker or company\"><kbd>/</kbd></div>",
+      "css": ".ds-wrap{position:relative;background:oklch(0.285 0.082 14);padding:12px;width:216px}.ds-search{box-sizing:border-box;width:100%;height:36px;padding:0 32px;border:1px solid oklch(0.4 0.08 14);border-radius:2px;background:oklch(0.345 0.092 14);color:oklch(0.965 0.012 30);font:13px Archivo, ui-sans-serif, system-ui, sans-serif;outline:none}.ds-search::placeholder{color:oklch(0.82 0.035 20)}.ds-search:focus{border-color:oklch(0.965 0.012 30)}.ds-wrap kbd{position:absolute;right:20px;top:50%;transform:translateY(-50%);border:1px solid oklch(0.4 0.08 14);border-radius:2px;padding:0 4px;font:11px/16px Archivo, ui-sans-serif, system-ui, sans-serif;color:oklch(0.82 0.035 20)}"
+    },
+    {
+      "name": "Segmented control",
+      "kind": "chip",
+      "refersTo": "segmented-option-current",
+      "description": "A few visible, mutually exclusive options; the selected one is reversed.",
+      "html": "<div class=\"ds-seg\" role=\"radiogroup\"><button role=\"radio\" aria-checked=\"false\">5 years</button><button role=\"radio\" aria-checked=\"true\">7 years</button><button role=\"radio\" aria-checked=\"false\">10 years</button></div>",
+      "css": ".ds-seg{display:inline-flex;padding:2px;border:1px solid oklch(0.7 0.012 255);border-radius:2px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262);}.ds-seg button{height:26px;padding:0 10px;border:0;border-radius:1px;background:none;color:oklch(0.4 0.018 262);font:inherit;cursor:pointer}.ds-seg button:hover{background:oklch(0.935 0.009 250);color:oklch(0.225 0.018 262)}.ds-seg button[aria-checked=\"true\"]{background:oklch(0.225 0.018 262);color:oklch(0.988 0.003 250);font-weight:600}.ds-seg button:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:1px}"
+    },
+    {
+      "name": "Text button",
+      "kind": "button",
+      "refersTo": "text-button",
+      "description": "The one button style in the work area.",
+      "html": "<button class=\"ds-btn\">Open the DCF</button>",
+      "css": ".ds-btn{height:28px;padding:0 10px;border:1px solid oklch(0.7 0.012 255);border-radius:2px;background:oklch(0.988 0.003 250);color:oklch(0.225 0.018 262);font:600 13px Archivo, ui-sans-serif, system-ui, sans-serif;cursor:pointer}.ds-btn:hover{background:oklch(0.935 0.009 250)}.ds-btn:active{background:oklch(0.885 0.008 250)}.ds-btn:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:1px}"
+    },
+    {
+      "name": "Notice (warning)",
+      "kind": "card",
+      "refersTo": "notice-warning",
+      "description": "Tone is carried by an icon and wording as well as colour.",
+      "html": "<div class=\"ds-note\" role=\"note\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"oklch(0.47 0.11 65)\" stroke-width=\"1.75\" aria-label=\"Warning\"><path d=\"M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z\"/><path d=\"M12 9v4M12 17h.01\"/></svg><div>The balance sheet for FY2021 does not balance by $4 million.</div></div>",
+      "css": ".ds-note{display:flex;gap:10px;align-items:flex-start;width:300px;box-sizing:border-box;padding:8px 12px;border:1px solid oklch(0.47 0.11 65);border-radius:2px;background:oklch(0.955 0.04 85);font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262);}.ds-note svg{margin-top:2px;flex:none}"
+    },
+    {
+      "name": "Exhibit header and foot",
+      "kind": "custom",
+      "refersTo": "exhibit-title",
+      "description": "A takeaway title under a 1px ink rule, with its source line at the foot.",
+      "html": "<section class=\"ds-ex\"><h2>The DCF puts the company at $92.10 to $141.60 a share, against $118.40 in the market</h2><p class=\"ds-desc\">Value per share by method.</p><footer><p>Source: model output on the assumptions in each tab.</p></footer></section>",
+      "css": ".ds-ex{width:380px;border-top:1px solid oklch(0.225 0.018 262);padding-top:12px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262);}.ds-ex h2{margin:0;font-size:18px;line-height:1.375;font-weight:600;text-wrap:balance}.ds-desc{margin:4px 0 12px;color:oklch(0.4 0.018 262)}.ds-ex footer{font-size:11px;line-height:1.5;color:oklch(0.5 0.016 262);margin-top:8px}.ds-ex footer p{margin:0}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Live Pitch Book",
+    "overview": "Every screen is a page from a banker's pitch book that happens to be live: an exhibit with a takeaway for a title, the evidence beneath it, and its sources at its foot. The shell is a deep claret (the rail and the company bar); the work area is a cool paper-white with a second, slightly cooler neutral for panels. There are no cards, no metric tiles and no resting shadows. Hairline rules and tinted bands do the dividing, and the square 2px corner is the only corner.\n\nThe system exists to make a number defensible. Where a figure came from is told by form as well as colour. A selected figure draws a one-pixel claret leader to its entry in the sources panel. Density is high and the scale is fixed.\n\nThe dark theme is designed on its own: the shell stays claret and the work area drops to a wine-black of the same hue beside it.",
+    "keyCharacteristics": [
+      "One grotesque family (Archivo) with a width axis: normal width for text, a narrower cut (82%) for every figure.",
+      "One figure size per table; rank is carried by weight, rule, band and reversal, never by size.",
+      "Claret is the house colour: shell, selection, the current case, the leader line, reference marks.",
+      "Blue, green and ink are the modelling colour code and are never used for decoration.",
+      "Flat at rest. Shadow appears only on surfaces that float over the page.",
+      "Amounts are always $ millions; negatives are in parentheses; a missing figure is an em dash, never zero."
+    ],
+    "rules": [
+      {
+        "name": "The Source Form Rule",
+        "body": "A figure's origin is told by form and colour together: green upright (reported), ink italic (derived), ink italic with a ring (estimated), ink upright (model), blue dotted (input), blue solid (override), dash (missing). Colour is never the only carrier. A new kind of figure gets its own form, not a new hue.",
+        "section": "colors"
+      },
+      {
+        "name": "The House Colour Rule",
+        "body": "Claret means \"this is what you are looking at\": the selection, the current case, the leader, the reference mark. It does not decorate. Blue is only for what the analyst may change; green is only for what a filing states.",
+        "section": "colors"
+      },
+      {
+        "name": "The Same Hue Dark Rule",
+        "body": "The dark theme keeps the shell claret and moves the work area to hue 14 at low lightness. It is designed per role, not derived by inverting the light values.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Size Per Table Rule",
+        "body": "Inside a table every figure is 12.5px. Rank is carried by weight (600 on totals and the base case), the rule above a total, a tinted band, and reversal, not by size.",
+        "section": "typography"
+      },
+      {
+        "name": "The Narrow Figures Rule",
+        "body": "Figures take the 82% width cut with tabular lining digits; text inside a table of figures goes back to 100%. A figure outside a table (price, selected-figure display, chart values) uses the same figures treatment.",
+        "section": "typography"
+      },
+      {
+        "name": "The Takeaway Title Rule",
+        "body": "An exhibit title is a sentence stating what the exhibit shows, computed from the exhibit's own data. It is never a label such as \"Overview\".",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat At Rest Rule",
+        "body": "No resting surface has a shadow. A shadow means \"this sits over the page right now\", and a soft diffuse one at that.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do give every exhibit a takeaway title computed from its data, and a \"Source:\" line at its foot.",
+      "Do mark each figure by its origin in form and colour together, and add a legend entry for any new form.",
+      "Do use one figure size per table (12.5px, 82% width, tabular lining digits) and carry rank with weight, rule, band or reversal.",
+      "Do show negatives in parentheses, percentages to one decimal, multiples to one decimal with an \"x\", per-share amounts to two decimals, and a missing value as an em dash with a stated reason.",
+      "Do keep claret for selection, the current item and the leader line; keep blue for editable inputs and green for filed figures.",
+      "Do design the dark theme per role on the hue-14 wine-black ground, and check chart colours against both grounds.",
+      "Do put text-bearing controls at 2px corners and 26px to 36px heights, with 1px hairline borders.",
+      "Do pair every status colour with an icon or words."
+    ],
+    "donts": [
+      "Don't build a fintech dashboard of metric tiles, or a terminal costume (no monospace display, no phosphor greens on black).",
+      "Don't put shadows on surfaces at rest; use them only for things that float over the page.",
+      "Don't wrap content in cards or round the corners past 2px.",
+      "Don't vary figure size inside a table to show importance.",
+      "Don't let a chart replace the table it summarises; every chart value also appears in a figure cell that can be selected.",
+      "Don't use claret, blue or green for decoration, and don't carry meaning by colour alone.",
+      "Don't show zero for a missing line.",
+      "Don't introduce a second typeface; width and weight are the system's range."
+    ]
+  }
+}

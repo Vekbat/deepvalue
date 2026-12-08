@@ -143,6 +143,13 @@ export function SourcesPanel() {
               <span className="text-ink-2">{entry.meaning}</span>
             </li>
           ))}
+          <li className="grid grid-cols-[3.25rem_1fr] items-baseline gap-2">
+            <span className="figures relative pr-2 text-right text-table">
+              <span aria-hidden className="mr-1 inline-block size-1 bg-moved align-middle" />
+              <span className="text-ink">1,234</span>
+            </span>
+            <span className="text-ink-2">Moved by your last edit</span>
+          </li>
         </ul>
       </footer>
     </aside>
