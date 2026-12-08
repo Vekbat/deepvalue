@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildCompanyFinancials,
+  checkStatements,
   UnsupportedCompanyError,
   type CompanyFactsJson,
   type RawFact,
@@ -489,5 +490,36 @@ describe("the engine-facing view", () => {
     expect(plain.annual.incomeStatements[1]!.researchAndDevelopmentExpenses).toBeNull();
     expect(plain.ltm.incomeStatement!.revenue).toBe(1270);
     expect(plain.quarterly.balanceSheets.at(-1)!.totalAssets).toBe(1180);
+  });
+});
+
+describe("statement checks on the layouts annual reports use", () => {
+  const printed = (value: number): SourcedValue => ({
+    value,
+    source: { kind: "document", location: "p. 1", label: "printed", quote: String(value) },
+  });
+  const lines = (values: Record<string, number>) =>
+    Object.fromEntries(Object.entries(values).map(([key, value]) => [key, printed(value)]));
+  const codes = (balance: Record<string, number>, cashFlow: Record<string, number>) =>
+    checkStatements(lines(balance), lines(cashFlow), "FY2025").map((w) => w.code);
+
+  it("balances a sheet that prints total liabilities and total equity but not their sum", () => {
+    // John Lewis plc, 25 January 2025, £m.
+    const balance = { totalAssets: 6684, totalLiabilities: 4650, totalStockholdersEquity: 2034 };
+    expect(codes(balance, {})).not.toContain("balance-check-not-possible");
+    expect(codes(balance, {})).not.toContain("balance-sheet-does-not-balance");
+    expect(codes({ ...balance, totalLiabilities: 4000 }, {})).toContain("balance-sheet-does-not-balance");
+  });
+
+  it("says plainly when a year has no balance sheet at all", () => {
+    const warning = checkStatements({}, {}, "FY2022").find((w) => w.code === "balance-check-not-possible");
+    expect(warning?.message).toMatch(/no balance sheet for this year/);
+  });
+
+  it("accepts a change in cash printed before the currency effect", () => {
+    // Unilever 2024, €m: 9,519 − 625 − 6,941 = 1,953, then −48 of currency effects on the way to closing cash.
+    const cashFlow = { operatingCashFlow: 9519, investingCashFlow: -625, financingCashFlow: -6941, netChangeInCash: 1953, _fxEffectOnCash: -48 };
+    expect(codes({}, cashFlow)).not.toContain("cash-flow-does-not-sum");
+    expect(codes({}, { ...cashFlow, netChangeInCash: 1500 })).toContain("cash-flow-does-not-sum");
   });
 });

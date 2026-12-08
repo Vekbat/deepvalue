@@ -34,3 +34,31 @@ The scoring itself (`score.ts`) is covered by unit tests that run without a key.
 ## Valuation memo
 
 The memo is written from a list of facts the app computed, and every figure in it is then looked up in that list (`src/ai/memo.ts`, `checkMemo`). A figure that is not in the facts is flagged to the reader beside the memo. That check is deterministic and unit-tested; there is no separate scored set for the memo's prose.
+
+## Annual report reading
+
+The upload page reads a company's income statement, balance sheet and cash flow statement out of its annual report or accounts. As with deals, every figure Claude returns is kept only if the passage it quotes is in the report and contains the number; the statements' own checks (the balance sheet balances, the cash flow sections add up to the change in cash) then run on what was kept.
+
+**The set.** Three real reports, chosen to differ in what matters to the reader:
+
+| Report | Why it is in the set |
+|---|---|
+| Costco Wholesale, 10-K for fiscal 2026 (HTML, from SEC EDGAR) | A US filing, so every figure can be compared with the SEC's own XBRL figures |
+| Unilever PLC, Annual Report and Accounts 2024 (HTML, filed with the SEC as an exhibit to its 20-F) | IFRS, in euros, 77 parts: too long to send whole, so the parts holding the statements must be picked |
+| John Lewis plc, Annual Report and Accounts 2025 (PDF) | A private company: UK format, sterling, no share count, a cash flow statement that starts from cash generated from operations |
+
+**Results, 8 December 2026,** on `claude-sonnet-5-5`, run with `npm run report:read -- <file>`:
+
+| Report | Years | Figures found in the report | Agrees with the SEC | Time | Cost |
+|---|---|---|---|---|---|
+| Costco 10-K | 2024–2026 | 110 of 110 | 103 of 106 comparable; the 3 others are interest income, which Claude read from the MD&A as interest alone, where the SEC tag includes other income | 34 s | about $0.25 |
+| Unilever ARA 2024 | 2022–2024 | 127 of 127 | (not filed in XBRL) | 33 s | about $0.46 |
+| John Lewis plc ARA 2025 | 2024–2025 | 68 of 68, after the change below | (private company) | 21 s | about $0.33 |
+
+**What the run changed.**
+
+- Two of the app's checks were wrong about these layouts, not the readings. Unilever prints the change in cash before the currency effect, so the cash flow check now accepts a change printed either way. John Lewis prints total liabilities and total equity but not their sum, so the balance sheet check now adds them. A year with no balance sheet at all now says so, rather than that a total is missing.
+- The first reading of John Lewis found 54 figures and left out depreciation and amortisation and the current asset and liability totals: its cash flow statement leaves depreciation to a reconciliation note, and its current totals are printed without labels. The instructions now name that case and the case of borrowings printed together with leases. The second reading found 68, and those figures were checked by hand against page 25 and note 2.10.
+- Unilever's balance sheet prints borrowings and leases together as financial liabilities, and the reading left debt out; the new instruction on that case has not been run on Unilever again. Until it is, the workspace warns that total debt is missing.
+
+The John Lewis reading is the one a copy of the app with no API key shows on the upload page (`src/ai/saved/report.json`), saved as Claude returned it. The reports themselves are not committed.

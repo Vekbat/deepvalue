@@ -697,14 +697,41 @@ const MIXED_BASIS_TOLERANCE = 0.02;
 const FOURTH_QUARTER_SHARE_TOLERANCE = 0.06;
 
 /**
+ * Total liabilities plus total equity, for balance sheets that print both but
+ * not their sum (most UK and European ones).
+ */
+function liabilitiesPlusEquity(balance: Lines): number | null {
+  const liabilities = num(balance, "totalLiabilities");
+  if (liabilities === null || balance.totalLiabilities?.source.kind === "derived") return null;
+  const parent = num(balance, "totalStockholdersEquity");
+  const including = num(balance, "_equityIncludingNci");
+  // minorityInterest already holds any redeemable noncontrolling interests; the reported total equity does not.
+  const equity =
+    including !== null
+      ? including + (num(balance, "_redeemableNoncontrollingInterest") ?? 0)
+      : parent === null
+        ? null
+        : parent + (num(balance, "minorityInterest") ?? 0);
+  return equity === null ? null : liabilities + equity + (num(balance, "_temporaryEquity") ?? 0);
+}
+
+/**
  * Checks on one year's statements: the balance sheet balances, and the cash
  * flow sections add up to the change in cash.
  */
 export function checkStatements(balance: Lines, cashFlow: Lines, period: string): DataWarning[] {
   const warnings: DataWarning[] = [];
   const assets = num(balance, "totalAssets");
-  const liabilitiesAndEquity = num(balance, "_liabilitiesAndEquity");
-  if (assets !== null && liabilitiesAndEquity !== null) {
+  const liabilitiesAndEquity = num(balance, "_liabilitiesAndEquity") ?? liabilitiesPlusEquity(balance);
+  const hasBalanceSheet = Object.values(balance).some((line) => line !== null && line !== undefined);
+  if (!hasBalanceSheet) {
+    warnings.push({
+      code: "balance-check-not-possible",
+      severity: "info",
+      message: "There is no balance sheet for this year to check: annual reports usually print two years of it.",
+      period,
+    });
+  } else if (assets !== null && liabilitiesAndEquity !== null) {
     if (Math.abs(assets - liabilitiesAndEquity) > Math.abs(assets) * CHECK_TOLERANCE) {
       warnings.push({
         code: "balance-sheet-does-not-balance",
@@ -733,8 +760,10 @@ export function checkStatements(balance: Lines, cashFlow: Lines, period: string)
     const sum = operating + investing + financing + fx;
     const scale = Math.max(Math.abs(operating), Math.abs(investing), Math.abs(financing), 1);
     const withDisposalGroups = num(cashFlow, "_netChangeInCashWithDisposalGroups");
-    const matches = (total: number | null): boolean =>
-      total !== null && Math.abs(sum - total) <= scale * CHECK_TOLERANCE;
+    const close = (a: number, b: number | null): boolean => b !== null && Math.abs(a - b) <= scale * CHECK_TOLERANCE;
+    // Some statements (most IFRS ones) print the change in cash before the
+    // currency effect and add that effect on the way to closing cash.
+    const matches = (total: number | null): boolean => close(sum, total) || close(sum - fx, total);
     if (!matches(change) && !matches(withDisposalGroups)) {
       warnings.push({
         code: "cash-flow-does-not-sum",

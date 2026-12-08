@@ -1,4 +1,788 @@
 {
   "about": "A real reading of a public annual report by Claude, with the app's check of each figure, saved so that a copy of the app with no API key can show what the report reader produces. Written by scripts/read-report.ts (npm run report:read -- <file> --save <url>); null until that has been run with a key.",
-  "reading": null
+  "reading": {
+    "checked": {
+      "companyName": "John Lewis plc",
+      "ticker": null,
+      "exchange": null,
+      "currency": "GBP",
+      "business": "Retailer (Waitrose supermarkets and John Lewis department stores)",
+      "sic": "5411",
+      "fiscalYears": [
+        {
+          "fiscalYear": 2024,
+          "start": "2023-01-30",
+          "end": "2024-01-27"
+        },
+        {
+          "fiscalYear": 2025,
+          "start": "2024-01-28",
+          "end": "2025-01-25"
+        }
+      ],
+      "rows": [
+        {
+          "key": "income.revenue",
+          "statement": "income",
+          "line": "revenue",
+          "printedLabel": "Revenue",
+          "quote": "2.1, 2.2 Revenue 11,113 10,781",
+          "scale": "millions",
+          "part": 23,
+          "location": "Page 23",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 11113,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 10781,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "income.costOfRevenue",
+          "statement": "income",
+          "line": "costOfRevenue",
+          "printedLabel": "Cost of sales",
+          "quote": "Cost of sales (7,549) (7,391)",
+          "scale": "millions",
+          "part": 23,
+          "location": "Page 23",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 7549,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 7391,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "income.grossProfit",
+          "statement": "income",
+          "line": "grossProfit",
+          "printedLabel": "Gross profit",
+          "quote": "Gross profit 3,564 3,390",
+          "scale": "millions",
+          "part": 23,
+          "location": "Page 23",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 3564,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 3390,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "income.operatingIncome",
+          "statement": "income",
+          "line": "operatingIncome",
+          "printedLabel": "Operating profit",
+          "quote": "2.1 Operating profit 197 150",
+          "scale": "millions",
+          "part": 23,
+          "location": "Page 23",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 197,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 150,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "income.interestExpense",
+          "statement": "income",
+          "line": "interestExpense",
+          "printedLabel": "Finance costs",
+          "quote": "2.6 Finance costs (165) (138)",
+          "scale": "millions",
+          "part": 23,
+          "location": "Page 23",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 165,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 138,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "income.interestIncome",
+          "statement": "income",
+          "line": "interestIncome",
+          "printedLabel": "Finance income",
+          "quote": "2.6 Finance income 66 47",
+          "scale": "millions",
+          "part": 23,
+          "location": "Page 23",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 66,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 47,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "income.incomeBeforeTax",
+          "statement": "income",
+          "line": "incomeBeforeTax",
+          "printedLabel": "Profit before tax",
+          "quote": "2.7 Profit before tax 98 59",
+          "scale": "millions",
+          "part": 23,
+          "location": "Page 23",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 98,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 59,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "income.incomeTaxExpense",
+          "statement": "income",
+          "line": "incomeTaxExpense",
+          "printedLabel": "Taxation",
+          "quote": "2.8 Taxation (16) (15)",
+          "scale": "millions",
+          "part": 23,
+          "location": "Page 23",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 16,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 15,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "income.netIncome",
+          "statement": "income",
+          "line": "netIncome",
+          "printedLabel": "Profit for the financial year",
+          "quote": "Profit for the financial year 82 44",
+          "scale": "millions",
+          "part": 23,
+          "location": "Page 23",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 82,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 44,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "balance.cashAndCashEquivalents",
+          "statement": "balance",
+          "line": "cashAndCashEquivalents",
+          "printedLabel": "Cash and cash equivalents",
+          "quote": "4.3 Cash and cash equivalents 924 1,028",
+          "scale": "millions",
+          "part": 25,
+          "location": "Page 25",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 924,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 1028,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "balance.shortTermInvestments",
+          "statement": "balance",
+          "line": "shortTermInvestments",
+          "printedLabel": "Short-term investments",
+          "quote": "4.2 Short-term investments 153 260",
+          "scale": "millions",
+          "part": 25,
+          "location": "Page 25",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 153,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 260,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "balance.inventory",
+          "statement": "balance",
+          "line": "inventory",
+          "printedLabel": "Inventories",
+          "quote": "4.1 Inventories 722 678",
+          "scale": "millions",
+          "part": 25,
+          "location": "Page 25",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 722,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 678,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "balance.totalCurrentAssets",
+          "statement": "balance",
+          "line": "totalCurrentAssets",
+          "printedLabel": "Total current assets (subtotal)",
+          "quote": "2,199 2,325",
+          "scale": "millions",
+          "part": 25,
+          "location": "Page 25",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 2199,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 2325,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "balance.propertyPlantEquipmentNet",
+          "statement": "balance",
+          "line": "propertyPlantEquipmentNet",
+          "printedLabel": "Property, plant and equipment",
+          "quote": "3.2 Property, plant and equipment 2,766 2,762",
+          "scale": "millions",
+          "part": 25,
+          "location": "Page 25",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 2766,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 2762,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "balance.intangibleAssets",
+          "statement": "balance",
+          "line": "intangibleAssets",
+          "printedLabel": "Intangible assets",
+          "quote": "3.1 Intangible assets 371 405",
+          "scale": "millions",
+          "part": 25,
+          "location": "Page 25",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 371,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 405,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "balance.totalNonCurrentAssets",
+          "statement": "balance",
+          "line": "totalNonCurrentAssets",
+          "printedLabel": "Non-current assets (subtotal)",
+          "quote": "4,485 4,547",
+          "scale": "millions",
+          "part": 25,
+          "location": "Page 25",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 4485,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 4547,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "balance.totalAssets",
+          "statement": "balance",
+          "line": "totalAssets",
+          "printedLabel": "Total assets",
+          "quote": "Total assets 6,684 6,872",
+          "scale": "millions",
+          "part": 25,
+          "location": "Page 25",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 6684,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 6872,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "balance.shortTermDebt",
+          "statement": "balance",
+          "line": "shortTermDebt",
+          "printedLabel": "Borrowings and overdrafts",
+          "quote": "5.1 Borrowings and overdrafts - (296)",
+          "scale": "millions",
+          "part": 25,
+          "location": "Page 25",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 0,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 296,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "balance.totalCurrentLiabilities",
+          "statement": "balance",
+          "line": "totalCurrentLiabilities",
+          "printedLabel": "Current liabilities (subtotal)",
+          "quote": "(2,014) (2,252)",
+          "scale": "millions",
+          "part": 25,
+          "location": "Page 25",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 2014,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 2252,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "balance.longTermDebt",
+          "statement": "balance",
+          "line": "longTermDebt",
+          "printedLabel": "Borrowings",
+          "quote": "5.1 Borrowings (426) (425)",
+          "scale": "millions",
+          "part": 25,
+          "location": "Page 25",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 426,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 425,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "balance.totalNonCurrentLiabilities",
+          "statement": "balance",
+          "line": "totalNonCurrentLiabilities",
+          "printedLabel": "Non-current liabilities (subtotal)",
+          "quote": "(2,636) (2,625)",
+          "scale": "millions",
+          "part": 25,
+          "location": "Page 25",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 2636,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 2625,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "balance.totalLiabilities",
+          "statement": "balance",
+          "line": "totalLiabilities",
+          "printedLabel": "Total liabilities",
+          "quote": "Total liabilities (4,650) (4,877)",
+          "scale": "millions",
+          "part": 25,
+          "location": "Page 25",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 4650,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 4877,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "balance.retainedEarnings",
+          "statement": "balance",
+          "line": "retainedEarnings",
+          "printedLabel": "Retained earnings",
+          "quote": "Retained earnings 2,026 1,992",
+          "scale": "millions",
+          "part": 25,
+          "location": "Page 25",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 2026,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 1992,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "balance.totalStockholdersEquity",
+          "statement": "balance",
+          "line": "totalStockholdersEquity",
+          "printedLabel": "Total equity",
+          "quote": "Total equity 2,034 1,995",
+          "scale": "millions",
+          "part": 25,
+          "location": "Page 25",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 2034,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 1995,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "cashFlow.netIncome",
+          "statement": "cashFlow",
+          "line": "netIncome",
+          "printedLabel": "Profit before tax (reconciliation start)",
+          "quote": "Profit before tax 98 59",
+          "scale": "millions",
+          "part": 51,
+          "location": "Page 51",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 98,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 59,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "cashFlow._depreciation",
+          "statement": "cashFlow",
+          "line": "_depreciation",
+          "printedLabel": "Depreciation",
+          "quote": "Depreciation1 348 326",
+          "scale": "millions",
+          "part": 51,
+          "location": "Page 51",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 348,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 326,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "cashFlow._amortizationOfIntangibles",
+          "statement": "cashFlow",
+          "line": "_amortizationOfIntangibles",
+          "printedLabel": "Amortisation and write-offs of intangible assets",
+          "quote": "Amortisation and write-offs of intangible assets 163 155",
+          "scale": "millions",
+          "part": 51,
+          "location": "Page 51",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 163,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 155,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "cashFlow.operatingCashFlow",
+          "statement": "cashFlow",
+          "line": "operatingCashFlow",
+          "printedLabel": "Net cash generated from operating activities",
+          "quote": "Net cash generated from operating activities 492 393",
+          "scale": "millions",
+          "part": 27,
+          "location": "Page 27",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 492,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 393,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "cashFlow.capitalExpenditure",
+          "statement": "cashFlow",
+          "line": "capitalExpenditure",
+          "printedLabel": "Purchase of property, plant and equipment",
+          "quote": "Purchase of property, plant and equipment (190) (155)",
+          "scale": "millions",
+          "part": 27,
+          "location": "Page 27",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": -190,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": -155,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "cashFlow.investingCashFlow",
+          "statement": "cashFlow",
+          "line": "investingCashFlow",
+          "printedLabel": "Net cash used in investing activities",
+          "quote": "Net cash used in investing activities (153) (403)",
+          "scale": "millions",
+          "part": 27,
+          "location": "Page 27",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": -153,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": -403,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "cashFlow.debtIssued",
+          "statement": "cashFlow",
+          "line": "debtIssued",
+          "printedLabel": "Cash proceeds from borrowings",
+          "quote": "Cash proceeds from borrowings - 131",
+          "scale": "millions",
+          "part": 27,
+          "location": "Page 27",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": 0,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 131,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "cashFlow.debtRepayment",
+          "statement": "cashFlow",
+          "line": "debtRepayment",
+          "printedLabel": "Cash outflow from borrowings",
+          "quote": "Cash outflow from borrowings (300) (50)",
+          "scale": "millions",
+          "part": 27,
+          "location": "Page 27",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": -300,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": -50,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "cashFlow.financingCashFlow",
+          "statement": "cashFlow",
+          "line": "financingCashFlow",
+          "printedLabel": "Net cash used in financing activities",
+          "quote": "Net cash used in financing activities (443) -",
+          "scale": "millions",
+          "part": 27,
+          "location": "Page 27",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": -443,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": 0,
+              "status": "verified"
+            }
+          ]
+        },
+        {
+          "key": "cashFlow.netChangeInCash",
+          "statement": "cashFlow",
+          "line": "netChangeInCash",
+          "printedLabel": "Decrease in net cash and cash equivalents",
+          "quote": "Decrease in net cash and cash equivalents (104) (10)",
+          "scale": "millions",
+          "part": 27,
+          "location": "Page 27",
+          "values": [
+            {
+              "fiscalYear": 2025,
+              "value": -104,
+              "status": "verified"
+            },
+            {
+              "fiscalYear": 2024,
+              "value": -10,
+              "status": "verified"
+            }
+          ]
+        }
+      ],
+      "notes": "Wholly owned subsidiary of John Lewis Partnership plc; no ticker/exchange or EPS/share counts. Revenue excludes VAT. Cash flow starts from cash generated from operations, so profit and depreciation/amortisation are taken from note 2.10 (profit before tax, not profit after tax). Borrowings exclude lease liabilities. Subtotals for current/non-current assets and liabilities are unlabelled on the balance sheet face. Net income is group profit for the year; no minority interests. Company-only statements were ignored. The 2024 start date is approximate (52 weeks).",
+      "figures": 68,
+      "verified": 68
+    },
+    "report": {
+      "fileName": "john-lewis-plc-ara-2025.pdf",
+      "format": "PDF",
+      "parts": 119,
+      "partsRead": 119,
+      "sha256": "79b830887336d027a21cd2539f0a6a0f339cd6ac84106296ff98b85c4153b183",
+      "model": "claude-sonnet-5-5"
+    },
+    "url": "https://reports.ticker.app/213800JSUFNZLZLCVJ25/2025-04-25/NI-000118775.pdf",
+    "savedOn": "2026-12-08"
+  }
 }

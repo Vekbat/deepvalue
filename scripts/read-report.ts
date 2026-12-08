@@ -4,6 +4,7 @@
  *
  *   npm run report:read -- <file>                  read and report
  *   npm run report:read -- <file> --save <url>     and keep it as the saved example
+ *   npm run report:read -- <file> --out <json>     and write the checked reading to a file
  *
  * With --save, the reading goes into src/ai/saved/report.json, which a copy of
  * the app with no API key shows on the upload page; <url> is where the report
@@ -25,9 +26,12 @@ async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const saveAt = args.indexOf("--save");
   const url = saveAt >= 0 ? args[saveAt + 1] : undefined;
-  const file = args.find((arg, index) => !arg.startsWith("--") && index !== saveAt + 1);
-  if (!file || (saveAt >= 0 && !url)) {
-    console.log("Usage: npm run report:read -- <file> [--save <url of the report>]");
+  const outAt = args.indexOf("--out");
+  const out = outAt >= 0 ? args[outAt + 1] : undefined;
+  const values = new Set([saveAt, outAt].filter((at) => at >= 0).map((at) => at + 1));
+  const file = args.find((arg, index) => !arg.startsWith("--") && !values.has(index));
+  if (!file || (saveAt >= 0 && !url) || (outAt >= 0 && !out)) {
+    console.log("Usage: npm run report:read -- <file> [--save <url of the report>] [--out <json file>]");
     process.exitCode = 2;
     return;
   }
@@ -66,6 +70,11 @@ async function main(): Promise<void> {
   if (company.warnings.length === 0) console.log("  none");
   if (checked.notes) console.log(`\nClaude's note: ${checked.notes}`);
   console.log(`\nSpent: ${spend.report()}`);
+
+  if (out) {
+    await writeFile(out, `${JSON.stringify({ checked, report }, null, 2)}\n`);
+    console.log(`Reading written to ${out}.`);
+  }
 
   if (url) {
     const saved = JSON.parse(await readFile(SAVED, "utf8")) as { about: string; reading: unknown };

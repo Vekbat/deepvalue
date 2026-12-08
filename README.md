@@ -60,7 +60,7 @@ All three run on the server, so the key never reaches the browser, and each is b
 - **Reading a company's statements from its annual report.** Upload the report; the app turns it into text page by page, sends Claude the pages that hold the statements (the whole report when it fits), and gets back each line for each year with the row it was read from, copied as printed. Code then finds that row in the report, confirms the figure is in it, applies the report's scale and sign, and runs the same checks as for SEC data: the balance sheet balances, the cash flow sums. A figure that fails is struck through on the review screen with its reason and left out of the workspace. The workspace is kept in the browser; the server keeps nothing but a short-lived cache so the same file is not paid for twice.
 - **Valuation memo.** Claude writes a short note from a list of figures the app computed, and is given nothing else. Every figure in the note is then looked up in that list; one that is not there is flagged to the reader.
 
-The deal reader is evaluated on six real acquisition announcements filed with the SEC (Microsoft and Activision, Broadcom and VMware, Cisco and Splunk, Pfizer and Seagen, ExxonMobil and Pioneer, Chevron and Hess). On `claude-sonnet-5-5` it read 58 of 58 fields correctly and invented none, in 3 to 5 seconds a reading: see [`evals/RESULTS.md`](evals/RESULTS.md) and [`evals/`](evals/README.md). With no key, the app shows saved output of both features, real and unedited, for five of the saved companies.
+The deal reader is evaluated on six real acquisition announcements filed with the SEC (Microsoft and Activision, Broadcom and VMware, Cisco and Splunk, Pfizer and Seagen, ExxonMobil and Pioneer, Chevron and Hess). On `claude-sonnet-5-5` it read 58 of 58 fields correctly and invented none, in 3 to 5 seconds a reading: see [`evals/RESULTS.md`](evals/RESULTS.md) and [`evals/`](evals/README.md). The annual report reader was run on three real reports (a Costco 10-K, Unilever's IFRS report in euros, and the accounts of John Lewis plc, a private company): every figure it returned was found in the report, and 103 of Costco's 106 comparable figures match the SEC's own, the other three being interest income read on a narrower definition; see [`evals/`](evals/README.md#annual-report-reading). With no key, the app shows saved output, real and unedited: the deal reader and memo for five of the saved companies, and the John Lewis reading on the upload page.
 
 ## Run it
 
@@ -96,7 +96,7 @@ src/workspace/   The inputs for one company, undo and redo, and the tables each 
 src/export/      The Excel workbook, described as data, with an evaluator for its formulas.
 src/ai/          The three Claude features and the checks on their output.
 src/components/  The screens.
-evals/           The evaluation set for deal extraction.
+evals/           The evaluation sets for deal extraction and annual report reading.
 ```
 
 ### How it was built with AI
