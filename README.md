@@ -6,11 +6,13 @@ It runs with no account and no API key, on saved data for 25 companies and the p
 
 > An educational tool. Nothing here is investment advice.
 
+![The overview: HCA Healthcare valued by comparables, a DCF and an LBO on one axis, with the selected figure's source in the panel on the right](docs/screenshots/overview.png)
+
 ## What it does
 
 - **Financials.** Five fiscal years, eight quarters and the last twelve months, built from SEC EDGAR's XBRL data. Each figure is marked by where it came from: read from a filing, derived from filed figures, or estimated where a company does not report a line. Select any figure to see its filing, period and tag.
 - **Shared assumptions.** One set of operating assumptions drives every model. A model can take its own value for a line, and the page says where it has.
-- **Discounted cash flow.** Projections, WACC build-up, terminal value by perpetuity growth, exit multiple or a blend, sensitivity tables, and a reverse DCF against the share price.
+- **Discounted cash flow.** Projections, WACC build-up, terminal value by perpetuity growth, exit multiple or a blend, sensitivity tables, and a reverse DCF against the share price. Under the mid-year convention the perpetuity value is discounted N − 0.5 years and the exit-multiple value, a price at the end of year N, a full N years.
 - **Leveraged buyout.** Sources and uses, a debt package set in turns of EBITDA, cash sweep, returns by case, and the price a sponsor could pay for a target return.
 - **Trading comparables.** Each saved company opens with five or six peers in its own business (75 of them from outside the 25, saved with their figures), four multiples with quartiles, and the value each implies. The set is yours to change, and peer figures carry their filing sources too.
 - **Precedent transactions.** A deal table with entry, editing, CSV import and export.
@@ -18,6 +20,21 @@ It runs with no account and no API key, on saved data for 25 companies and the p
 - **Three cases.** Downside, base and upside for every model, from one set of base-case inputs.
 - **Excel export.** One workbook with every method. The DCF sheet is live formulas with a case selector; the rest are values, set in the app's colour code.
 - **Undo, everywhere.** Every edit can be undone, and the figures an edit moved are marked until the next one.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/dcf.png" alt="The DCF tab: a value per share selected, and its calculation shown as a tape in the sources panel"></td>
+    <td width="50%"><img src="docs/screenshots/comps.png" alt="Trading comparables: peers with their multiples, quartiles and the value each implies"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/lbo.png" alt="The LBO tab: sources and uses, the debt package and returns by case"></td>
+    <td><img src="docs/screenshots/memo.png" alt="A valuation memo written by Claude, every figure in it traced to the model"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/precedents.png" alt="Precedent transactions with the sample deals loaded"></td>
+    <td><img src="docs/screenshots/overview-dark.png" alt="Apple's overview in the dark theme"></td>
+  </tr>
+</table>
 
 ## Where the numbers come from
 
@@ -75,6 +92,12 @@ src/components/  The screens.
 evals/           The evaluation set for deal extraction.
 ```
 
+### How it was built with AI
+
+The app was built with Claude Code, from a written plan, by merging two earlier single-purpose apps (a DCF and an LBO) into one. The plan set the order: capture each engine's output as golden files before touching it, merge the engines onto one statement model, build the SEC data layer, then the screens. Design ran through the Impeccable skill: a recorded direction, then independent review agents (a finish reviewer, a motion reviewer, an accessibility audit) that each returned a disposition of `fix` or `ship`, with every round fixed before moving on. Judgment calls the model made on its own, such as the terminal-value timing above, are recorded with their reasons so they can be overruled.
+
+The two Claude features inside the app were treated as untrusted output from the start: each has code that checks it against the source, and an evaluation set that measures it.
+
 ### Tests
 
 ```bash
@@ -101,7 +124,8 @@ The interface follows a recorded design system, [`DESIGN.md`](DESIGN.md): a bank
 - Comparables use last-twelve-months figures; there are no forward estimates.
 - With no market data key, prices are the saved closes of Dec 7, 2026; a company outside the saved set needs its price typed.
 - The LBO sheet of the Excel export is values, not formulas: its debt schedule solves interest and repayment together.
+- Figures from the SEC are not yet checked against a second source; the free price plan does not serve statements.
 
 ## Licence
 
-MIT. See [`LICENSE`](LICENSE).
+MIT. See [`LICENSE`](LICENSE). The site's draft [privacy](src/app/privacy/page.tsx) and [terms](src/app/terms/page.tsx) pages say what it stores and what the figures are not.
