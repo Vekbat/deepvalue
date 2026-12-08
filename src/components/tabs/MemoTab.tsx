@@ -37,8 +37,8 @@ function MemoPage({ written, company }: { written: Written; company: string }) {
           </Notice>
         </div>
       )}
-      <p className="text-lead leading-snug font-semibold text-ink">{memo.headline}</p>
-      <p className="mt-2 leading-relaxed text-ink">{memo.summary}</p>
+      {/* The headline is the exhibit's title, so the page opens on the summary. */}
+      <p className="text-lead leading-relaxed text-ink">{memo.summary}</p>
       {memo.sections.map((section) => (
         <section key={section.heading} className="mt-5">
           <h3 className="font-semibold text-ink">{section.heading}</h3>
