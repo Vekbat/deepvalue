@@ -238,7 +238,7 @@ export function SourcesPanel() {
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         {selected ? (
           // Filing tags and formulas can be one long unbroken word; they wrap wherever they must to stay in the panel.
-          <div aria-live="polite" className="[overflow-wrap:anywhere]">
+          <div key={selected.id} aria-live="polite" className="source-settle [overflow-wrap:anywhere]">
             <p className="text-ink-2">
               {selected.label}
               {selected.period ? `, ${selected.period}` : ""}

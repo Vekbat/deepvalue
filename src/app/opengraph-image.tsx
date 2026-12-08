@@ -1,0 +1,106 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { ImageResponse } from "next/og";
+
+// The image a link to the app shows when shared: the app's own page, in its own colours and type, drawn at build time.
+export const alt = "Valuation Toolkit: a US-listed company valued by every core method, with every number traced to its source";
+export const size = { width: 1200, height: 630 };
+export const contentType = "image/png";
+
+// The light theme's tokens from globals.css, converted from OKLCH to hex (the image renderer reads no CSS).
+const SHELL = "#400e17";
+const SHELL_INK = "#f6ecea";
+const SHELL_INK_2 = "#d3b1b0";
+const PAPER = "#fafbfd";
+const INK = "#171c24";
+const INK_2 = "#424852";
+const RULE = "#d5dade";
+const SOURCED = "#005831";
+const INPUT = "#1442be";
+const RANGE = "#8f263a";
+const CONTEXT = "#7b8189";
+
+const FORMS: { sample: string; meaning: string; color: string; italic?: boolean; dotted?: boolean }[] = [
+  { sample: "78,701", meaning: "Read from an SEC filing", color: SOURCED },
+  { sample: "20.2%", meaning: "Derived from filed figures", color: INK, italic: true },
+  { sample: "2.50%", meaning: "An assumption you can change", color: INPUT, dotted: true },
+  { sample: "$622.08", meaning: "Computed by a model", color: INK },
+];
+
+// HCA Healthcare's ranges on the saved data, Dec 7, 2026, rounded to the dollar: the same bars the app draws.
+const BARS: { label: string; low: number; high: number; context?: boolean }[] = [
+  { label: "52-week range", low: 354, high: 557, context: true },
+  { label: "Comparables, EV / EBITDA", low: 188, high: 424 },
+  { label: "Discounted cash flow", low: 440, high: 831 },
+  { label: "Leveraged buyout", low: 417, high: 467 },
+];
+const AXIS = { min: 100, max: 900 };
+const at = (value: number): string => `${((value - AXIS.min) / (AXIS.max - AXIS.min)) * 100}%`;
+
+export default async function Image() {
+  const [regular, semibold, semiboldItalic] = await Promise.all([
+    readFile(join(process.cwd(), "src/assets/og/archivo-regular.ttf")),
+    readFile(join(process.cwd(), "src/assets/og/archivo-semibold.ttf")),
+    readFile(join(process.cwd(), "src/assets/og/archivo-semibold-italic.ttf")),
+  ]);
+
+  return new ImageResponse(
+    (
+      <div style={{ display: "flex", width: "100%", height: "100%", background: PAPER, fontFamily: "Archivo", color: INK }}>
+        <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: 300, padding: "48px 36px", background: SHELL, color: SHELL_INK }}>
+          <div style={{ display: "flex", fontSize: 30, fontWeight: 600 }}>Valuation Toolkit</div>
+          <div style={{ display: "flex", flexDirection: "column", fontSize: 19, color: SHELL_INK_2, lineHeight: 1.4 }}>
+            <div style={{ display: "flex" }}>Statements · Comps</div>
+            <div style={{ display: "flex" }}>Precedents · DCF · LBO</div>
+            <div style={{ display: "flex" }}>A memo by Claude</div>
+            <div style={{ display: "flex", marginTop: 24, fontSize: 16 }}>Educational tool. Not investment advice.</div>
+          </div>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", flex: 1, padding: "44px 56px 40px" }}>
+          <div style={{ display: "flex", borderTop: `2px solid ${INK}`, paddingTop: 18, fontSize: 44, fontWeight: 600, lineHeight: 1.15, letterSpacing: -0.5 }}>
+            Value a company by every core method, with every number traced to its source
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", marginTop: 34, gap: 14 }}>
+            {BARS.map((bar) => (
+              <div key={bar.label} style={{ display: "flex", alignItems: "center", height: 30 }}>
+                <div style={{ display: "flex", width: 260, fontSize: 19, fontWeight: 600 }}>{bar.label}</div>
+                <div style={{ display: "flex", position: "relative", flex: 1, height: 30, borderLeft: `1px solid ${RULE}` }}>
+                  <div style={{ position: "absolute", top: 8, left: at(bar.low), width: `${((bar.high - bar.low) / (AXIS.max - AXIS.min)) * 100}%`, height: 14, background: bar.context ? CONTEXT : RANGE, borderRadius: 2 }} />
+                </div>
+              </div>
+            ))}
+            <div style={{ display: "flex", marginLeft: 260, fontSize: 15, color: INK_2 }}>HCA Healthcare on its saved filings, prices of Dec 7, 2026</div>
+          </div>
+          <div style={{ display: "flex", marginTop: "auto", gap: 30, borderTop: `1px solid ${RULE}`, paddingTop: 18 }}>
+            {FORMS.map((form) => (
+              <div key={form.meaning} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <div
+                  style={{
+                    display: "flex",
+                    fontSize: 24,
+                    fontWeight: 600,
+                    color: form.color,
+                    fontStyle: form.italic ? "italic" : "normal",
+                    // The renderer has no dotted borders; a dashed one stands in for the dotted underline of an assumption.
+                    borderBottom: form.dotted ? `2px dashed ${form.color}` : "2px solid transparent",
+                  }}
+                >
+                  {form.sample}
+                </div>
+                <div style={{ display: "flex", fontSize: 15, color: INK_2 }}>{form.meaning}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    ),
+    {
+      ...size,
+      fonts: [
+        { name: "Archivo", data: regular, style: "normal", weight: 400 },
+        { name: "Archivo", data: semibold, style: "normal", weight: 600 },
+        { name: "Archivo", data: semiboldItalic, style: "italic", weight: 600 },
+      ],
+    },
+  );
+}

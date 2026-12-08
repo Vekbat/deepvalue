@@ -610,10 +610,58 @@ input[list]::-webkit-calendar-picker-indicator {
   animation: leader-draw 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* The source arrives once the line has reached the panel: one gesture, figure to line to filing. */
+@keyframes source-settle {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.source-settle {
+  animation: source-settle 160ms cubic-bezier(0.16, 1, 0.3, 1) 60ms both;
+}
+
+/* Below the width where the panel sits beside the page, it rises from the foot as a sheet when a figure is chosen. */
+@keyframes sheet-rise {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@media (max-width: 1180px) {
+  .sources-sheet[data-open] {
+    animation: sheet-rise 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Reduced motion keeps every change visible, without travel: the line, the mark, the source and the sheet fade in. */
 @media (prefers-reduced-motion: reduce) {
-  .leader-path,
+  .leader-path {
+    animation: fade-in 120ms ease-out;
+  }
   .cell[data-moved="true"] .cell-text::before {
-    animation: none;
+    animation: fade-in 160ms ease-out;
+  }
+  .source-settle {
+    animation: fade-in 120ms ease-out both;
+  }
+  .sources-sheet[data-open] {
+    animation: fade-in 140ms ease-out;
   }
 }
 

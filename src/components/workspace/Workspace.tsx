@@ -159,7 +159,8 @@ function Frame({ initialView }: { initialView: string }) {
 
       {/* Beside the work area when there is room; otherwise a sheet that rises when a figure is selected. */}
       <div
-        className={`sticky top-0 h-dvh max-[1180px]:fixed max-[1180px]:inset-x-0 max-[1180px]:top-auto max-[1180px]:bottom-0 max-[1180px]:z-40 max-[1180px]:h-auto max-[1180px]:max-h-[46dvh] max-[1180px]:border-t max-[1180px]:border-rule-strong max-[1180px]:shadow-[0_-12px_32px_-12px_oklch(0.2_0.05_14/0.4)] ${
+        data-open={hasSelection || undefined}
+        className={`sources-sheet sticky top-0 h-dvh max-[1180px]:fixed max-[1180px]:inset-x-0 max-[1180px]:top-auto max-[1180px]:bottom-0 max-[1180px]:z-40 max-[1180px]:h-auto max-[1180px]:max-h-[46dvh] max-[1180px]:border-t max-[1180px]:border-rule-strong max-[1180px]:shadow-[0_-12px_32px_-12px_oklch(0.2_0.05_14/0.4)] ${
           hasSelection ? "" : "max-[1180px]:hidden"
         }`}
       >
