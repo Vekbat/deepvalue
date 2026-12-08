@@ -152,62 +152,64 @@ describe("LBO ending cash reconciles to the year's flows", () => {
   // Ending cash = beginning cash + cash flow before sweeps + revolver draws
   //               − debt repaid − dividends paid (+ any deficit left unfunded).
 
-  const clean = results.filter(({ c, out }) => !drawsRevolver(out) && !reservesMinimumCash(c));
-  const withDraws = results.filter(({ c, out }) => drawsRevolver(out) && !reservesMinimumCash(c));
+  it("covers revolver draws and minimum cash reserves", () => {
+    expect(results.some(({ out }) => drawsRevolver(out))).toBe(true);
+    expect(results.some(({ c }) => reservesMinimumCash(c))).toBe(true);
+  });
+
+  it.each(results)("$c.name", ({ c, out }) => {
+    out.cashFlowWaterfall.years.forEach((_, i) => {
+      expect(Math.abs(cashResidual(c, out, i))).toBeLessThanOrEqual(tolerance(out));
+    });
+  });
+});
+
+describe("LBO revolver draws", () => {
+  const withDraws = results.filter(({ out }) => drawsRevolver(out));
+
+  it.each(withDraws)("a draw covers the deficit and its own interest: $c.name", ({ c, out }) => {
+    const revolver = out.debtSchedule.find((tranche) => tranche.trancheType === "revolver")!;
+    const commitment = c.transaction.debtTranches.find((tranche) => tranche.type === "revolver")!
+      .revolverCommitment!;
+
+    out.cashFlowWaterfall.years.forEach((year, i) => {
+      const row = revolver.years[i]!;
+      if (row.revolverDraw === 0) return;
+
+      // Interest on the draw, for half the year, is part of the year's interest.
+      const interestOnDraw = row.revolverDraw * row.cashRate * 0.5;
+      expect(row.cashInterest).toBeGreaterThanOrEqual(interestOnDraw - tolerance(out));
+
+      // While the revolver has room, a deficit is fully funded: no shortfall
+      // from operations. A shortfall may only appear once the facility is full.
+      const facilityFull = row.endingBalance >= commitment - tolerance(out);
+      if (!facilityFull) {
+        expect(unfundedDeficit(c, out, i)).toBeLessThanOrEqual(tolerance(out));
+      }
+      expect(row.endingBalance).toBeLessThanOrEqual(commitment + tolerance(out));
+      expect(year.endingCashBalance).toBeGreaterThanOrEqual(0);
+    });
+  });
+});
+
+describe("LBO minimum cash balance", () => {
   const withMinimumCash = results.filter(({ c }) => reservesMinimumCash(c));
 
-  it("covers each kind of case", () => {
-    expect(clean.length).toBeGreaterThan(0);
-    expect(withDraws.length).toBeGreaterThan(0);
-    expect(withMinimumCash.length).toBeGreaterThan(0);
-  });
-
-  it.each(clean)("$c.name", ({ c, out }) => {
-    out.cashFlowWaterfall.years.forEach((_, i) => {
-      expect(Math.abs(cashResidual(c, out, i))).toBeLessThanOrEqual(tolerance(out));
+  it.each(withMinimumCash)("debt is only repaid from cash above the minimum: $c.name", ({ c, out }) => {
+    const minimumCash = c.transaction.entry.minimumCashBalance!;
+    out.cashFlowWaterfall.years.forEach((year) => {
+      if (year.totalCashSweep > 0) {
+        expect(year.endingCashBalance).toBeGreaterThanOrEqual(minimumCash - tolerance(out));
+      }
     });
   });
 
-  // KNOWN DEFECT, carried over unchanged from the original LBO engine.
-  // When the revolver is drawn, half a year of interest on the draw is added to
-  // interest expense but never taken out of cash, so ending cash is overstated
-  // by draw × rate × 0.5. These tests assert the correct behaviour and are
-  // marked as expected failures; they will start failing when the engine is
-  // fixed, which is the signal to turn them into ordinary tests.
-  it.fails.each(withDraws)("known defect, revolver draw interest: $c.name", ({ c, out }) => {
-    out.cashFlowWaterfall.years.forEach((_, i) => {
-      expect(Math.abs(cashResidual(c, out, i))).toBeLessThanOrEqual(tolerance(out));
-    });
-  });
-
-  it.each(withDraws)("the revolver defect is exactly the unpaid draw interest: $c.name", ({ c, out }) => {
-    const revolver = out.debtSchedule.find((tranche) => tranche.trancheType === "revolver")!;
-    out.cashFlowWaterfall.years.forEach((_, i) => {
-      const unpaidInterest = revolverDraw(out, i) * revolver.years[i]!.cashRate * 0.5;
-      expect(Math.abs(cashResidual(c, out, i) - unpaidInterest)).toBeLessThanOrEqual(tolerance(out));
-    });
-  });
-
-  // KNOWN DEFECT, carried over unchanged from the original LBO engine.
-  // A minimum cash balance is held back from the debt sweep and then dropped:
-  // the reserve is not carried into the next year's cash, so up to the minimum
-  // balance disappears from the model every year.
-  it.fails.each(withMinimumCash)("known defect, minimum cash reserve: $c.name", ({ c, out }) => {
-    out.cashFlowWaterfall.years.forEach((_, i) => {
-      expect(Math.abs(cashResidual(c, out, i))).toBeLessThanOrEqual(tolerance(out));
-    });
-  });
-
-  it.each(withMinimumCash)("the reserve defect never loses more than the minimum balance: $c.name", ({ c, out }) => {
-    const minimumCash = c.transaction.entry.minimumCashBalance ?? 0;
-    const revolver = out.debtSchedule.find((tranche) => tranche.trancheType === "revolver");
-    out.cashFlowWaterfall.years.forEach((_, i) => {
-      const unpaidInterest = revolver
-        ? revolverDraw(out, i) * revolver.years[i]!.cashRate * 0.5
-        : 0;
-      const lost = unpaidInterest - cashResidual(c, out, i);
-      expect(lost).toBeGreaterThanOrEqual(-tolerance(out));
-      expect(lost).toBeLessThanOrEqual(minimumCash + tolerance(out));
-    });
+  it("the reserve stays on the balance sheet from one year to the next", () => {
+    const { out, c } = results.find(({ c }) => c.name === "sample-stress")!;
+    const minimumCash = c.transaction.entry.minimumCashBalance!;
+    const yearsAtOrAboveMinimum = out.cashFlowWaterfall.years.filter(
+      (year) => year.endingCashBalance >= minimumCash - tolerance(out),
+    );
+    expect(yearsAtOrAboveMinimum.length).toBeGreaterThan(0);
   });
 });

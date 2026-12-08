@@ -362,6 +362,15 @@ const projectFinancials = (
   return projected;
 };
 
+/**
+ * The revolver draw needed to net `cashNeeded` after paying the draw's own
+ * interest for the year, taken on half the amount as it is drawn through the year.
+ */
+const grossUpForDrawInterest = (cashNeeded: number, cashRate: number): number => {
+  const halfYearRate = cashRate * 0.5;
+  return halfYearRate > 0 && halfYearRate < 1 ? cashNeeded / (1 - halfYearRate) : cashNeeded;
+};
+
 const getCashRate = (
   tranche: DebtTranche,
   operating: OperatingAssumptions,
@@ -467,10 +476,16 @@ const runDebtSchedule = (
       const commitment = safe(revolver.revolverCommitment, safe(revolver.initialBalance, 0));
 
       // Draw only for true liquidity deficit after applying beginning cash.
+      // A draw is outstanding for half the year on average, and that interest
+      // is paid in cash, so the draw is sized to cover the deficit and its own
+      // interest.
       const deficitBeforeDraw = Math.max(-(cumulativeCash + preSweepCashFlow), 0);
       if (deficitBeforeDraw > 0) {
         const availableToDraw = Math.max(commitment - revolverRow.endingBalance, 0);
-        const draw = Math.min(deficitBeforeDraw, availableToDraw);
+        const draw = Math.min(
+          grossUpForDrawInterest(deficitBeforeDraw, revolverRow.cashRate),
+          availableToDraw,
+        );
 
         if (draw > 0) {
           revolverRow.revolverDraw = draw;
@@ -478,7 +493,7 @@ const runDebtSchedule = (
           const drawInterestAdj = draw * revolverRow.cashRate * 0.5;
           revolverRow.cashInterest += drawInterestAdj;
           yearlyInterest[yearIdx] += drawInterestAdj;
-          preSweepCashFlow += draw;
+          preSweepCashFlow += draw - drawInterestAdj;
           yearlyDrawOrRepay[yearIdx] += draw;
         }
       }
@@ -510,15 +525,20 @@ const runDebtSchedule = (
         const revolverRow = rowsByTranche[revolverIndex]![yearIdx]!;
         const commitment = safe(revolver.revolverCommitment, safe(revolver.initialBalance, 0));
         const availableToDraw = Math.max(commitment - revolverRow.endingBalance, 0);
-        const drawForRecap = Math.min(remaining, availableToDraw);
+        // The draw pays its own half-year of interest; the rest goes to the recap.
+        const drawTotal = Math.min(
+          grossUpForDrawInterest(remaining, revolverRow.cashRate),
+          availableToDraw,
+        );
 
-        if (drawForRecap > 0) {
-          revolverRow.revolverDraw += drawForRecap;
-          revolverRow.endingBalance += drawForRecap;
-          const drawInterestAdj = drawForRecap * revolverRow.cashRate * 0.5;
+        if (drawTotal > 0) {
+          const drawInterestAdj = drawTotal * revolverRow.cashRate * 0.5;
+          const drawForRecap = drawTotal - drawInterestAdj;
+          revolverRow.revolverDraw += drawTotal;
+          revolverRow.endingBalance += drawTotal;
           revolverRow.cashInterest += drawInterestAdj;
           yearlyInterest[yearIdx] += drawInterestAdj;
-          yearlyDrawOrRepay[yearIdx] += drawForRecap;
+          yearlyDrawOrRepay[yearIdx] += drawTotal;
           recapPaid += drawForRecap;
           remaining -= drawForRecap;
         }
@@ -534,7 +554,8 @@ const runDebtSchedule = (
     // Optional debt paydown (revolver repayment + cash sweep) from remaining cash only.
     // 3B: Reserve minimum cash balance before sweeping
     const minCashReserve = Math.max(safe(transaction.entry.minimumCashBalance, 0), 0);
-    let remainingOptionalCash = Math.max(cashAvailable - minCashReserve, 0);
+    const reservedCash = Math.min(cashAvailable, minCashReserve);
+    let remainingOptionalCash = cashAvailable - reservedCash;
 
     if (revolverIndex >= 0 && remainingOptionalCash > 0) {
       const revolverRow = rowsByTranche[revolverIndex]![yearIdx]!;
@@ -593,7 +614,8 @@ const runDebtSchedule = (
       remainingOptionalCash = remainingSweep;
     }
 
-    cumulativeCash = remainingOptionalCash;
+    // Cash carried forward: whatever the sweep left, plus the reserve it could not touch.
+    cumulativeCash = remainingOptionalCash + reservedCash;
     yearlyLiquidityShortfall[yearIdx] = liquidityShortfall;
     yearlyCashBuild[yearIdx] = cumulativeCash - beginningCash;
 

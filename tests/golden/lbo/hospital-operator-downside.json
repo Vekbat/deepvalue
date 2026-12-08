@@ -67,14 +67,14 @@
         "depreciationAndAmortization": 3939500803.398572,
         "ebit": 11063906466.478706,
         "sbc": 444463208.5123521,
-        "interestExpense": 7187894084.477003,
-        "ebt": 3876012382.0017033,
-        "cashTaxes": 969003095.5004258,
-        "netIncome": 2907009286.5012774,
+        "interestExpense": 7187894213.5087805,
+        "ebt": 3876012252.969926,
+        "cashTaxes": 969003063.2424815,
+        "netIncome": 2907009189.7274446,
         "capex": 5861918981.421863,
         "changeInNwc": -20861810.903794833,
         "unleveredFreeCashFlow": 6396373482.739535,
-        "leveredFreeCashFlow": 1449916127.8941333
+        "leveredFreeCashFlow": 1449916031.120301
       },
       {
         "year": 4,
@@ -84,14 +84,14 @@
         "depreciationAndAmortization": 4012045902.4937315,
         "ebit": 11267646034.26807,
         "sbc": 452647907.3142574,
-        "interestExpense": 7110152341.221928,
-        "ebt": 4157493693.0461426,
-        "cashTaxes": 1039373423.2615356,
-        "netIncome": 3118120269.784607,
+        "interestExpense": 7110153246.746604,
+        "ebt": 4157492787.5214663,
+        "cashTaxes": 1039373196.8803666,
+        "netIncome": 3118119590.6411,
         "capex": 5969865016.875945,
         "changeInNwc": -14702907.786572564,
         "unleveredFreeCashFlow": 6507618319.105412,
-        "leveredFreeCashFlow": 1627651970.5032232
+        "leveredFreeCashFlow": 1627651291.3597162
       },
       {
         "year": 5,
@@ -101,14 +101,14 @@
         "depreciationAndAmortization": 4052166361.5186687,
         "ebit": 11380322494.610752,
         "sbc": 457174386.3874,
-        "interestExpense": 7024344621.6013775,
-        "ebt": 4355977873.009375,
-        "cashTaxes": 1088994468.2523437,
-        "netIncome": 3266983404.757031,
+        "interestExpense": 7024347989.997021,
+        "ebt": 4355974504.613731,
+        "cashTaxes": 1088993626.1534328,
+        "netIncome": 3266980878.4602985,
         "capex": 6029563667.044704,
         "changeInNwc": -8131319.920382857,
         "unleveredFreeCashFlow": 6565975885.35241,
-        "leveredFreeCashFlow": 1754891805.538778
+        "leveredFreeCashFlow": 1754889279.242046
       }
     ]
   },
@@ -205,32 +205,32 @@
           "beginningBalance": 59172134658.26724,
           "pikInterest": 0,
           "mandatoryAmortization": 612000000,
-          "cashSweepRepayment": 360065994.67658603,
+          "cashSweepRepayment": 360066010.80555856,
           "revolverDraw": 0,
-          "endingBalance": 58200068663.59066,
+          "endingBalance": 58200068647.461685,
           "cashInterest": 4709290772.66138,
           "cashRate": 0.08
         },
         {
           "year": 4,
-          "beginningBalance": 58200068663.59066,
+          "beginningBalance": 58200068647.461685,
           "pikInterest": 0,
           "mandatoryAmortization": 612000000,
-          "cashSweepRepayment": 461548453.0001139,
+          "cashSweepRepayment": 461548574.9003436,
           "revolverDraw": 0,
-          "endingBalance": 57126520210.590546,
-          "cashInterest": 4631525493.087253,
+          "endingBalance": 57126520072.56134,
+          "cashInterest": 4631525491.796935,
           "cashRate": 0.08
         },
         {
           "year": 5,
-          "beginningBalance": 57126520210.590546,
+          "beginningBalance": 57126520072.56134,
           "pikInterest": 0,
           "mandatoryAmortization": 612000000,
-          "cashSweepRepayment": 573684438.4528136,
+          "cashSweepRepayment": 573684925.9735519,
           "revolverDraw": 0,
-          "endingBalance": 55940835772.13773,
-          "cashInterest": 4545641616.847243,
+          "endingBalance": 55940835146.58779,
+          "cashInterest": 4545641605.804907,
           "cashRate": 0.08
         }
       ]
@@ -339,55 +339,55 @@
         "year": 3,
         "ebitda": 15003407269.87728,
         "lessCashInterest": 7187890772.66138,
-        "lessCashTaxes": 969003095.5004258,
+        "lessCashTaxes": 969003063.2424815,
         "lessCapex": 5861918981.421863,
         "lessChangeInNwc": -20861810.903794833,
         "lessMandatoryAmortization": 612000000,
         "lessManagementFee": 0,
         "lessOneTimeCosts": 0,
-        "preSweepCashFlow": 393456231.19740546,
-        "totalCashSweep": 360065994.67658603,
+        "preSweepCashFlow": 393456263.4553505,
+        "totalCashSweep": 360066010.80555856,
         "dividendRecap": 0,
         "revolverDrawOrRepayment": 0,
-        "cashBuild": 33390236.520819426,
+        "cashBuild": 33390252.649791956,
         "liquidityShortfall": 0,
-        "endingCashBalance": 360065994.67658603
+        "endingCashBalance": 360066010.80555856
       },
       {
         "year": 4,
         "ebitda": 15279691936.761803,
-        "lessCashInterest": 7110125493.087253,
-        "lessCashTaxes": 1039373423.2615356,
+        "lessCashInterest": 7110125491.796935,
+        "lessCashTaxes": 1039373196.8803666,
         "lessCapex": 5969865016.875945,
         "lessChangeInNwc": -14702907.786572564,
         "lessMandatoryAmortization": 612000000,
         "lessManagementFee": 0,
         "lessOneTimeCosts": 0,
-        "preSweepCashFlow": 563030911.3236418,
-        "totalCashSweep": 461548453.0001139,
+        "preSweepCashFlow": 563031138.9951286,
+        "totalCashSweep": 461548574.9003436,
         "dividendRecap": 0,
         "revolverDrawOrRepayment": 0,
-        "cashBuild": 101482458.32352787,
+        "cashBuild": 101482564.09478503,
         "liquidityShortfall": 0,
-        "endingCashBalance": 461548453.0001139
+        "endingCashBalance": 461548574.9003436
       },
       {
         "year": 5,
         "ebitda": 15432488856.129421,
-        "lessCashInterest": 7024241616.847243,
-        "lessCashTaxes": 1088994468.2523437,
+        "lessCashInterest": 7024241605.804907,
+        "lessCashTaxes": 1088993626.1534328,
         "lessCapex": 6029563667.044704,
         "lessChangeInNwc": -8131319.920382857,
         "lessMandatoryAmortization": 612000000,
         "lessManagementFee": 0,
         "lessOneTimeCosts": 0,
-        "preSweepCashFlow": 685820423.9055133,
-        "totalCashSweep": 573684438.4528136,
+        "preSweepCashFlow": 685821277.0467601,
+        "totalCashSweep": 573684925.9735519,
         "dividendRecap": 0,
         "revolverDrawOrRepayment": 0,
-        "cashBuild": 112135985.45269972,
+        "cashBuild": 112136351.07320827,
         "liquidityShortfall": 0,
-        "endingCashBalance": 573684438.4528136
+        "endingCashBalance": 573684925.9735519
       }
     ]
   },
@@ -425,48 +425,48 @@
       },
       {
         "year": 3,
-        "totalDebt": 88800068663.59067,
-        "seniorDebt": 58200068663.59066,
-        "netDebt": 88440002668.91408,
+        "totalDebt": 88800068647.46169,
+        "seniorDebt": 58200068647.461685,
+        "netDebt": 88440002636.65613,
         "ebitda": 15003407269.87728,
-        "totalLeverage": 5.918660146077405,
-        "seniorLeverage": 3.8791234295452615,
-        "netLeverage": 5.894661197825197,
+        "totalLeverage": 5.918660145002384,
+        "seniorLeverage": 3.8791234284702405,
+        "netLeverage": 5.894661195675156,
         "cashInterestCoverage": 2.0873170926499953,
         "ebitdaLessCapexCoverage": 1.271790094978127,
-        "fixedChargeCoverage": 1.0477691843582677,
-        "dscr": 1.0015353544110888,
-        "cumulativeDebtPaydownPct": 0.03267899059269425
+        "fixedChargeCoverage": 1.0477691884939595,
+        "dscr": 1.0015353563846543,
+        "cumulativeDebtPaydownPct": 0.03267899076839123
       },
       {
         "year": 4,
-        "totalDebt": 87726520210.59055,
-        "seniorDebt": 57126520210.590546,
-        "netDebt": 87264971757.59044,
+        "totalDebt": 87726520072.56134,
+        "seniorDebt": 57126520072.56134,
+        "netDebt": 87264971497.661,
         "ebitda": 15279691936.761803,
-        "totalLeverage": 5.741380164840042,
-        "seniorLeverage": 3.738721987787488,
-        "netLeverage": 5.711173505248323,
-        "cashInterestCoverage": 2.1490045360827073,
-        "ebitdaLessCapexCoverage": 1.3093758934265283,
-        "fixedChargeCoverage": 1.0710073934990987,
-        "dscr": 1.0106039843606482,
-        "cumulativeDebtPaydownPct": 0.04437341818528817
+        "totalLeverage": 5.741380155806535,
+        "seniorLeverage": 3.7387219787539814,
+        "netLeverage": 5.7111734882368905,
+        "cashInterestCoverage": 2.1490045364727,
+        "ebitdaLessCapexCoverage": 1.3093758936641486,
+        "fixedChargeCoverage": 1.0710074229939714,
+        "dscr": 1.0106039971290344,
+        "cumulativeDebtPaydownPct": 0.04437341968887429
       },
       {
         "year": 5,
-        "totalDebt": 86540835772.13773,
-        "seniorDebt": 55940835772.13773,
-        "netDebt": 85967151333.6849,
+        "totalDebt": 86540835146.5878,
+        "seniorDebt": 55940835146.58779,
+        "netDebt": 85967150220.61424,
         "ebitda": 15432488856.129421,
-        "totalLeverage": 5.607704407171222,
-        "seniorLeverage": 3.6248745289013673,
-        "netLeverage": 5.570530595234532,
-        "cashInterestCoverage": 2.1970327471531554,
-        "ebitdaLessCapexCoverage": 1.3386392014950534,
-        "fixedChargeCoverage": 1.0887464197688554,
-        "dscr": 1.0126681610567216,
-        "cumulativeDebtPaydownPct": 0.057289370673880985
+        "totalLeverage": 5.607704366636612,
+        "seniorLeverage": 3.6248744883667556,
+        "netLeverage": 5.570530523109376,
+        "cashInterestCoverage": 2.1970327506069625,
+        "ebitdaLessCapexCoverage": 1.3386392035994379,
+        "fixedChargeCoverage": 1.0887465316198497,
+        "dscr": 1.0126682048554576,
+        "cumulativeDebtPaydownPct": 0.057289377488150335
       }
     ]
   },
@@ -477,12 +477,12 @@
     "exitEnterpriseValue": 138892399705.1648,
     "exitCosts": 2777847994.103296,
     "managementDilution": 0,
-    "debtAtExit": 86540835772.13773,
-    "cashAtExit": 573684438.4528136,
-    "netDebtAtExit": 85967151333.6849,
-    "exitEquityValue": 50147400377.376595,
+    "debtAtExit": 86540835146.5878,
+    "cashAtExit": 573684925.9735519,
+    "netDebtAtExit": 85967150220.61424,
+    "exitEquityValue": 50147401490.44726,
     "sponsorOwnershipPct": 1,
-    "sponsorExitEquity": 50147400377.376595
+    "sponsorExitEquity": 50147401490.44726
   },
   "returns": {
     "cashFlows": [
@@ -491,37 +491,37 @@
       0,
       0,
       0,
-      50147400377.376595
+      50147401490.44726
     ],
     "totalDividends": 0,
     "grossIrr": -0.13445839309692392,
     "netIrr": -0.20419234848022466,
-    "grossMoic": 0.4857908410775662,
-    "netMoic": 1.285790841077566,
+    "grossMoic": 0.4857908518601697,
+    "netMoic": 1.2857908518601697,
     "entryEquityValue": 146324880000,
-    "exitEquityValue": 50147400377.376595,
+    "exitEquityValue": 50147401490.44726,
     "sponsorEquityInvested": 103228377600,
-    "sponsorExitEquity": 50147400377.376595,
+    "sponsorExitEquity": 50147401490.44726,
     "valueCreationBridge": [
       {
         "label": "EBITDA Growth",
         "value": 1646800804.9509768,
-        "pct": -0.031024312119278415
+        "pct": -0.031024312769836377
       },
       {
         "label": "Multiple Expansion",
         "value": -52929281099.78619,
-        "pct": 0.9971421753936255
+        "pct": 0.9971421963029942
       },
       {
         "label": "Debt Paydown",
-        "value": 5259164227.862274,
-        "pct": -0.09907813501257075
+        "value": 5259164853.412201,
+        "pct": -0.09907814887499276
       },
       {
         "label": "Cash Generation",
-        "value": 573684438.4528136,
-        "pct": -0.0108077218708081
+        "value": 573684925.9735519,
+        "pct": -0.010807731281910402
       },
       {
         "label": "Dividends",
@@ -535,27 +535,27 @@
       "preferredReturnAccrued": 48447975930.19225,
       "gpIrr": null,
       "lpNetIrr": -0.20419234848022466,
-      "lpNetMoic": 1.285790841077566
+      "lpNetMoic": 1.2857908518601697
     }
   },
   "diagnostics": {
     "warnings": [],
     "circularity": {
       "converged": true,
-      "tolerance": 71870725.43181942,
+      "tolerance": 71870725.40715413,
       "iterations": [
         {
           "iteration": 0,
-          "year1Interest": 7383238156.231726,
+          "year1Interest": 7384528474.006988,
           "year1CashTaxes": 2601999721.8243628,
           "year1Lfcf": 6447083021.7547,
-          "maxInterestDelta": 7633094042.652601
+          "maxInterestDelta": 7646905890.361889
         },
         {
           "iteration": 1,
           "year1Interest": 7350120000,
-          "year1CashTaxes": 756190182.7664313,
-          "year1Lfcf": 909654404.5809051,
+          "year1CashTaxes": 755867603.3226159,
+          "year1Lfcf": 908686666.2494584,
           "maxInterestDelta": 7350120000
         },
         {
@@ -563,14 +563,14 @@
           "year1Interest": 7350120000,
           "year1CashTaxes": 764469721.8243628,
           "year1Lfcf": 934493021.7546998,
-          "maxInterestDelta": 608749421.0512238
+          "maxInterestDelta": 622557900.3648682
         },
         {
           "iteration": 3,
           "year1Interest": 7350120000,
           "year1CashTaxes": 764469721.8243628,
           "year1Lfcf": 934493021.7546998,
-          "maxInterestDelta": 13195659.242507935
+          "maxInterestDelta": 13628278.459939957
         }
       ]
     }
@@ -581,151 +581,151 @@
         "exitMultiple": 8,
         "exitYear": 3,
         "irr": -0.3436602592468262,
-        "moic": 0.2827392138237363
+        "moic": 0.2827392141362274
       },
       {
         "exitMultiple": 8,
         "exitYear": 4,
         "irr": -0.2507655677795411,
-        "moic": 0.3151053400515915
+        "moic": 0.31510534256959527
       },
       {
         "exitMultiple": 8,
         "exitYear": 5,
         "irr": -0.1943742103576661,
-        "moic": 0.3392822992344477
+        "moic": 0.33928231001705117
       },
       {
         "exitMultiple": 8,
         "exitYear": 6,
         "irr": -0.15468207931518563,
-        "moic": 0.36490095403806344
+        "moic": 0.36490098724920306
       },
       {
         "exitMultiple": 8,
         "exitYear": 7,
         "irr": -0.12522766494750986,
-        "moic": 0.3920415685261694
+        "moic": 0.3920416500347148
       },
       {
         "exitMultiple": 8.5,
         "exitYear": 3,
         "irr": -0.29263950729370125,
-        "moic": 0.35395673882182244
+        "moic": 0.3539567391343135
       },
       {
         "exitMultiple": 8.5,
         "exitYear": 4,
         "irr": -0.21098952102661142,
-        "moic": 0.38763432116204627
+        "moic": 0.38763432368005
       },
       {
         "exitMultiple": 8.5,
         "exitYear": 5,
         "irr": -0.16231840896606453,
-        "moic": 0.412536570156007
+        "moic": 0.41253658093861045
       },
       {
         "exitMultiple": 8.5,
         "exitYear": 6,
         "irr": -0.12824863052368174,
-        "moic": 0.4388877676688382
+        "moic": 0.43888780087997786
       },
       {
         "exitMultiple": 8.5,
         "exitYear": 7,
         "irr": -0.10315783309936531,
-        "moic": 0.4667682502932521
+        "moic": 0.4667683318017975
       },
       {
         "exitMultiple": 9,
         "exitYear": 3,
         "irr": -0.24808026504516612,
-        "moic": 0.42517426381990836
+        "moic": 0.42517426413239945
       },
       {
         "exitMultiple": 9,
         "exitYear": 4,
         "irr": -0.1764162483215333,
-        "moic": 0.46016330227250096
+        "moic": 0.4601633047905047
       },
       {
         "exitMultiple": 9,
         "exitYear": 5,
         "irr": -0.13445839309692392,
-        "moic": 0.4857908410775662
+        "moic": 0.4857908518601697
       },
       {
         "exitMultiple": 9,
         "exitYear": 6,
         "irr": -0.10533964157104499,
-        "moic": 0.5128745812996129
+        "moic": 0.5128746145107527
       },
       {
         "exitMultiple": 9,
         "exitYear": 7,
         "irr": -0.08394113540649423,
-        "moic": 0.5414949320603346
+        "moic": 0.5414950135688801
       },
       {
         "exitMultiple": 9.5,
         "exitYear": 3,
         "irr": -0.2082203025817872,
-        "moic": 0.4963917888179947
+        "moic": 0.49639178913048576
       },
       {
         "exitMultiple": 9.5,
         "exitYear": 4,
         "irr": -0.14570309829711925,
-        "moic": 0.5326922833829556
+        "moic": 0.5326922859009593
       },
       {
         "exitMultiple": 9.5,
         "exitYear": 5,
         "irr": -0.10978717422485361,
-        "moic": 0.5590451119991253
+        "moic": 0.5590451227817288
       },
       {
         "exitMultiple": 9.5,
         "exitYear": 6,
         "irr": -0.08503203964233406,
-        "moic": 0.5868613949303879
+        "moic": 0.5868614281415275
       },
       {
         "exitMultiple": 9.5,
         "exitYear": 7,
         "irr": -0.06682233047485363,
-        "moic": 0.616221613827417
+        "moic": 0.6162216953359624
       },
       {
         "exitMultiple": 10,
         "exitYear": 3,
         "irr": -0.17205263137817392,
-        "moic": 0.5676093138160806
+        "moic": 0.5676093141285716
       },
       {
         "exitMultiple": 10,
         "exitYear": 4,
         "irr": -0.11801091384887703,
-        "moic": 0.6052212644934104
+        "moic": 0.6052212670114141
       },
       {
         "exitMultiple": 10,
         "exitYear": 5,
         "irr": -0.08763342666625985,
-        "moic": 0.6322993829206847
+        "moic": 0.6322993937032881
       },
       {
         "exitMultiple": 10,
         "exitYear": 6,
         "irr": -0.06673841476440441,
-        "moic": 0.6608482085611628
+        "moic": 0.6608482417723025
       },
       {
         "exitMultiple": 10,
         "exitYear": 7,
         "irr": -0.051465755462646576,
-        "moic": 0.6909482955944997
+        "moic": 0.6909483771030451
       }
     ],
     "entryByExitMultiple": [
@@ -733,297 +733,297 @@
         "entryMultiple": 11.429730718954248,
         "exitMultiple": 8,
         "irr": -0.16072401046752938,
-        "moic": 0.41632821703127254
+        "moic": 0.4163282302624434
       },
       {
         "entryMultiple": 11.429730718954248,
         "exitMultiple": 8.5,
         "irr": -0.12732555770874032,
-        "moic": 0.5062174333903736
+        "moic": 0.5062174466215446
       },
       {
         "entryMultiple": 11.429730718954248,
         "exitMultiple": 9,
         "irr": -0.09829072189331063,
-        "moic": 0.5961066497494748
+        "moic": 0.5961066629806456
       },
       {
         "entryMultiple": 11.429730718954248,
         "exitMultiple": 9.5,
         "irr": -0.0726125144958497,
-        "moic": 0.6859958661085757
+        "moic": 0.6859958793397466
       },
       {
         "entryMultiple": 11.429730718954248,
         "exitMultiple": 10,
         "irr": -0.049451778411865335,
-        "moic": 0.775885082467677
+        "moic": 0.7758850956988479
       },
       {
         "entryMultiple": 11.929730718954248,
         "exitMultiple": 8,
         "irr": -0.1752414283752442,
-        "moic": 0.38162470273314175
+        "moic": 0.3816247148614133
       },
       {
         "entryMultiple": 11.929730718954248,
         "exitMultiple": 8.5,
         "irr": -0.1423464698791505,
-        "moic": 0.46402110073991026
+        "moic": 0.4640211128681818
       },
       {
         "entryMultiple": 11.929730718954248,
         "exitMultiple": 9,
         "irr": -0.11381512832641612,
-        "moic": 0.5464174987466788
+        "moic": 0.5464175108749503
       },
       {
         "entryMultiple": 11.929730718954248,
         "exitMultiple": 9.5,
         "irr": -0.08864041519165049,
-        "moic": 0.6288138967534471
+        "moic": 0.6288139088817186
       },
       {
         "entryMultiple": 11.929730718954248,
         "exitMultiple": 10,
         "irr": -0.06589925765991221,
-        "moic": 0.7112102947602158
+        "moic": 0.7112103068884873
       },
       {
         "entryMultiple": 12.429730718954248,
         "exitMultiple": 8,
         "irr": -0.18833227920532236,
-        "moic": 0.3522615395499573
+        "moic": 0.35226155074504917
       },
       {
         "entryMultiple": 12.429730718954248,
         "exitMultiple": 8.5,
         "irr": -0.1559408149719239,
-        "moic": 0.4283181517329785
+        "moic": 0.42831816292807035
       },
       {
         "entryMultiple": 12.429730718954248,
         "exitMultiple": 9,
         "irr": -0.12791296768188487,
-        "moic": 0.5043747639159997
+        "moic": 0.5043747751110915
       },
       {
         "entryMultiple": 12.429730718954248,
         "exitMultiple": 9.5,
         "irr": -0.1030739173889161,
-        "moic": 0.5804313760990206
+        "moic": 0.5804313872941125
       },
       {
         "entryMultiple": 12.429730718954248,
         "exitMultiple": 10,
         "irr": -0.08075233840942393,
-        "moic": 0.656487988282042
+        "moic": 0.6564879994771339
       },
       {
         "entryMultiple": 12.929730718954248,
         "exitMultiple": 8,
         "irr": -0.2002483100891114,
-        "moic": 0.3270940980589449
+        "moic": 0.32709410845419973
       },
       {
         "entryMultiple": 12.929730718954248,
         "exitMultiple": 8.5,
         "irr": -0.16836034011840834,
-        "moic": 0.3977168205826911
+        "moic": 0.3977168309779459
       },
       {
         "entryMultiple": 12.929730718954248,
         "exitMultiple": 9,
         "irr": -0.1407520713806153,
-        "moic": 0.4683395431064372
+        "moic": 0.46833955350169204
       },
       {
         "entryMultiple": 12.929730718954248,
         "exitMultiple": 9.5,
         "irr": -0.11624868392944346,
-        "moic": 0.5389622656301832
+        "moic": 0.5389622760254381
       },
       {
         "entryMultiple": 12.929730718954248,
         "exitMultiple": 10,
         "irr": -0.09426276779174812,
-        "moic": 0.6095849881539296
+        "moic": 0.6095849985491844
       },
       {
         "entryMultiple": 13.429730718954248,
         "exitMultiple": 8,
         "irr": -0.21124126815795907,
-        "moic": 0.30528305018379415
+        "moic": 0.3052830598858802
       },
       {
         "entryMultiple": 13.429730718954248,
         "exitMultiple": 8.5,
         "irr": -0.17977287673950204,
-        "moic": 0.37119656030909054
+        "moic": 0.3711965700111767
       },
       {
         "entryMultiple": 13.429730718954248,
         "exitMultiple": 9,
         "irr": -0.15250027084350593,
-        "moic": 0.437110070434387
+        "moic": 0.43711008013647307
       },
       {
         "entryMultiple": 13.429730718954248,
         "exitMultiple": 9.5,
         "irr": -0.12841646194458017,
-        "moic": 0.5030235805596833
+        "moic": 0.5030235902617693
       },
       {
         "entryMultiple": 13.429730718954248,
         "exitMultiple": 10,
         "irr": -0.10668229293823249,
-        "moic": 0.5689370906849799
+        "moic": 0.5689371003870659
       }
     ],
     "growthByExitMargin": [
       {
         "revenueGrowth": 0.023659179388997784,
         "exitEbitdaMargin": 0.15794113254010053,
-        "irr": -0.24422014236450207,
-        "moic": 0.24662210217485875
+        "irr": -0.2453949623107911,
+        "moic": 0.2446447089210318
       },
       {
         "revenueGrowth": 0.023659179388997784,
         "exitEbitdaMargin": 0.1679411325401005,
-        "irr": -0.18841619491577155,
-        "moic": 0.3521302432314636
+        "irr": -0.18866794204711923,
+        "moic": 0.351483276460241
       },
       {
         "revenueGrowth": 0.023659179388997784,
         "exitEbitdaMargin": 0.17794113254010052,
         "irr": -0.14478002548217783,
-        "moic": 0.4574793844985224
+        "moic": 0.45747939675198557
       },
       {
         "revenueGrowth": 0.023659179388997784,
         "exitEbitdaMargin": 0.18794113254010053,
         "irr": -0.10869626998901376,
-        "moic": 0.5625791500897823
+        "moic": 0.5625791564599699
       },
       {
         "revenueGrowth": 0.023659179388997784,
         "exitEbitdaMargin": 0.1979411325401005,
         "irr": -0.07764745712280284,
-        "moic": 0.6676789322789475
+        "moic": 0.6676789337377658
       },
       {
         "revenueGrowth": 0.03365917938899778,
         "exitEbitdaMargin": 0.15794113254010053,
-        "irr": -0.20771680831909184,
-        "moic": 0.3121298272358482
+        "irr": -0.20855596542358407,
+        "moic": 0.3104873704081205
       },
       {
         "revenueGrowth": 0.03365917938899778,
         "exitEbitdaMargin": 0.1679411325401005,
-        "irr": -0.15837437057495124,
-        "moic": 0.42222606351781095
+        "irr": -0.15854220199584967,
+        "moic": 0.42189246252583096
       },
       {
         "revenueGrowth": 0.03365917938899778,
         "exitEbitdaMargin": 0.17794113254010052,
         "irr": -0.11859832382202158,
-        "moic": 0.5320649527022313
+        "moic": 0.5320649641303187
       },
       {
         "revenueGrowth": 0.03365917938899778,
         "exitEbitdaMargin": 0.18794113254010053,
         "irr": -0.08486420822143563,
-        "moic": 0.6417398843778368
+        "moic": 0.6417398898480484
       },
       {
         "revenueGrowth": 0.03365917938899778,
         "exitEbitdaMargin": 0.1979411325401005,
         "irr": -0.0555776252746583,
-        "moic": 0.7514148408231273
+        "moic": 0.7514148417858757
       },
       {
         "revenueGrowth": 0.043659179388997785,
         "exitEbitdaMargin": 0.15794113254010053,
-        "irr": -0.17591275405883794,
-        "moic": 0.3801171214939933
+        "irr": -0.1764162483215333,
+        "moic": 0.3788181984468122
       },
       {
         "revenueGrowth": 0.043659179388997785,
         "exitEbitdaMargin": 0.1679411325401005,
-        "irr": -0.13118568038940437,
-        "moic": 0.4950038093728063
+        "irr": -0.1312695960998536,
+        "moic": 0.49485132030113754
       },
       {
         "revenueGrowth": 0.043659179388997785,
         "exitEbitdaMargin": 0.17794113254010052,
         "irr": -0.09426276779174812,
-        "moic": 0.6094650522572246
+        "moic": 0.6094650628557496
       },
       {
         "revenueGrowth": 0.043659179388997785,
         "exitEbitdaMargin": 0.18794113254010053,
         "irr": -0.06254262924194345,
-        "moic": 0.7238830113631075
+        "moic": 0.7238830159287832
       },
       {
         "revenueGrowth": 0.043659179388997785,
         "exitEbitdaMargin": 0.1979411325401005,
         "irr": -0.03468261337280282,
-        "moic": 0.8383010034104551
+        "moic": 0.8383010038722007
       },
       {
         "revenueGrowth": 0.05365917938899779,
         "exitEbitdaMargin": 0.15794113254010053,
-        "irr": -0.14738141250610365,
-        "moic": 0.45065510127641206
+        "irr": -0.14771707534790052,
+        "moic": 0.4497084972103818
       },
       {
         "revenueGrowth": 0.05365917938899779,
         "exitEbitdaMargin": 0.1679411325401005,
         "irr": -0.10617879867553719,
-        "moic": 0.5704317338300474
+        "moic": 0.5703986895664642
       },
       {
         "revenueGrowth": 0.05365917938899779,
         "exitEbitdaMargin": 0.17794113254010052,
         "irr": -0.07160552597045906,
-        "moic": 0.6897603277991303
+        "moic": 0.6897603375638931
       },
       {
         "revenueGrowth": 0.05365917938899779,
         "exitEbitdaMargin": 0.18794113254010053,
         "irr": -0.04147978591918955,
-        "moic": 0.8090939138252716
+        "moic": 0.8090939174818372
       },
       {
         "revenueGrowth": 0.05365917938899779,
         "exitEbitdaMargin": 0.1979411325401005,
         "irr": -0.014710674285888757,
-        "moic": 0.9284275432200537
+        "moic": 0.9284275432631905
       },
       {
         "revenueGrowth": 0.06365917938899779,
         "exitEbitdaMargin": 0.15794113254010053,
-        "irr": -0.12128362655639656,
-        "moic": 0.523839879664107
+        "irr": -0.12153537368774422,
+        "moic": 0.5231562550798388
       },
       {
         "revenueGrowth": 0.06365917938899779,
         "exitEbitdaMargin": 0.1679411325401005,
         "irr": -0.08293414688110361,
-        "moic": 0.6486063231434352
+        "moic": 0.6486063382541445
       },
       {
         "revenueGrowth": 0.06365917938899779,
         "exitEbitdaMargin": 0.17794113254010052,
         "irr": -0.050207019805908304,
-        "moic": 0.7730329633290155
+        "moic": 0.773032972255803
       },
       {
         "revenueGrowth": 0.06365917938899779,
         "exitEbitdaMargin": 0.18794113254010053,
         "irr": -0.021423931121826258,
-        "moic": 0.8974596035145962
+        "moic": 0.897459606257462
       },
       {
         "revenueGrowth": 0.06365917938899779,
