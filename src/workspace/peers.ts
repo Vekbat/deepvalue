@@ -124,8 +124,48 @@ export function outsidePeers(saved: readonly string[]): string[] {
   return [...new Set(Object.values(STARTING_PEERS).flatMap((entry) => entry.tickers))].filter((ticker) => !inside.has(ticker)).sort();
 }
 
-/** The peers a company starts with. Empty for a company with no saved set. */
-export function startingPeers(ticker: string): { group: string | null; tickers: string[] } {
+/** The industry (US SIC code) of each company with a starting set, from its SEC filings. */
+const STARTING_SIC: Record<string, number> = {
+  AAPL: 3571, AMZN: 5961, CAT: 3531, COST: 5331, CRM: 7372, DIS: 7990, GOOGL: 7370, HCA: 8062, HD: 5211, ITW: 3560,
+  JNJ: 2834, KO: 2080, LMT: 3760, MCD: 5812, META: 7370, MSFT: 7372, NFLX: 7841, NKE: 3021, NVDA: 3674, PEP: 2080,
+  PG: 2840, SBUX: 5810, UNH: 6324, UNP: 4011, WMT: 5331,
+};
+
+/**
+ * Industries with no saved company of their own, sent to the closest set: a
+ * grocer (54) or department store (53) to the mass merchants and grocers, and so on.
+ */
+const MAJOR_GROUP_SET: Record<string, string> = { "20": "KO", "28": "PG", "53": "COST", "54": "COST", "56": "NKE", "58": "MCD" };
+
+/**
+ * The saved set closest to an industry: the company with the nearest SIC code
+ * in the same major group (the first two digits), else the set named for that
+ * group. Null when there is none: a guess from another industry would mislead.
+ */
+function setForIndustry(sic: string | null | undefined): { ticker: string; group: string; tickers: readonly string[] } | null {
+  const code = Number(sic);
+  if (!sic || !Number.isInteger(code) || code <= 0) return null;
+  const group = sic.padStart(4, "0").slice(0, 2);
+  let best: { ticker: string; distance: number } | null = null;
+  for (const [ticker, other] of Object.entries(STARTING_SIC)) {
+    if (String(other).padStart(4, "0").slice(0, 2) !== group) continue;
+    const distance = Math.abs(other - code);
+    if (!best || distance < best.distance) best = { ticker, distance };
+  }
+  const ticker = best?.ticker ?? MAJOR_GROUP_SET[group];
+  const entry = ticker ? STARTING_PEERS[ticker] : undefined;
+  return ticker && entry ? { ticker, group: entry.group, tickers: entry.tickers } : null;
+}
+
+/**
+ * The peers a company starts with: its saved set, or for a company with none
+ * (one read from its accounts) the set of the saved company nearest its
+ * industry, that company included. Empty when no set is near.
+ */
+export function startingPeers(ticker: string, sic?: string | null): { group: string | null; tickers: string[] } {
   const entry = STARTING_PEERS[ticker.toUpperCase()];
-  return entry ? { group: entry.group, tickers: [...entry.tickers] } : { group: null, tickers: [] };
+  if (entry) return { group: entry.group, tickers: [...entry.tickers] };
+  const near = setForIndustry(sic);
+  if (!near) return { group: null, tickers: [] };
+  return { group: near.group, tickers: [near.ticker, ...near.tickers].filter((peer) => peer !== ticker.toUpperCase()).slice(0, 6) };
 }

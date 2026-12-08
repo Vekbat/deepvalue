@@ -8,7 +8,7 @@ import { PageIndex } from "@/components/ui/PageIndex";
 import { Sheet } from "@/components/ui/Sheet";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { annotate, caveatsFor } from "@/workspace/caveats";
-import { multiple, percent } from "@/workspace/format";
+import { multiple, percent, money, moneyMillions, moneyUnit } from "@/workspace/format";
 import { entryExitGrid, entryFigures, type WorkspaceResults } from "@/workspace/model";
 import { setDeal } from "@/workspace/store";
 import { CASE_LABEL } from "@/workspace/tables/dcf";
@@ -98,7 +98,7 @@ export function LboTab() {
   const dealTitle =
     inputs.deal.entryMode === "premium" && inputs.deal.sharePrice !== null
       ? `${priced}, the offer values the company at ${entryMultiple} last-twelve-months EBITDA`
-      : `The company is bought for $${(entryValue / 1e9).toFixed(1)} billion, ${entryMultiple} last-twelve-months EBITDA`;
+      : `The company is bought for ${money()}${(entryValue / 1e9).toFixed(1)} billion, ${entryMultiple} last-twelve-months EBITDA`;
 
   const totalDebt = results.transaction.debtTranches.reduce((acc, tranche) => acc + tranche.initialBalance, 0);
   const totalUses = results.transaction.sourcesAndUses.totalUses;
@@ -126,7 +126,7 @@ export function LboTab() {
   }
 
   const caseNote = `Showing the ${CASE_LABEL[activeCase].toLowerCase()} case.`;
-  const modelSource = `Source: model output on the terms shown. ${caseNote} Amounts in $ millions unless stated.`;
+  const modelSource = `Source: model output on the terms shown. ${caseNote} Amounts in ${moneyMillions()} unless stated.`;
   const canPriceOffPremium = quote !== null && entry.dilutedShares > 0;
 
   return (
@@ -146,7 +146,7 @@ export function LboTab() {
             ))}
           </div>
         )}
-        <Sheet id="lbo-summary" caption="LBO returns by case" unit="$ in millions" columns={now.summary.columns} rows={marked.summary.tables[0]!} previousRows={before?.summary.rows} />
+        <Sheet id="lbo-summary" caption="LBO returns by case" unit={moneyUnit()} columns={now.summary.columns} rows={marked.summary.tables[0]!} previousRows={before?.summary.rows} />
       </Exhibit>
 
       <PageIndex
@@ -179,7 +179,7 @@ export function LboTab() {
           notes={marked.deal.notes}
           source={modelSource}
         >
-          <Sheet id="lbo-deal" caption="Deal terms" unit="$ in millions" columns={now.deal.columns} rows={marked.deal.tables[0]!} previousRows={before?.deal.rows} />
+          <Sheet id="lbo-deal" caption="Deal terms" unit={moneyUnit()} columns={now.deal.columns} rows={marked.deal.tables[0]!} previousRows={before?.deal.rows} />
         </Exhibit>
 
         <Exhibit id="lbo-structure" title={structureTitle} source={modelSource}>
@@ -199,7 +199,7 @@ export function LboTab() {
 
       {now.projection && (
         <Exhibit id="lbo-projection" title={projectionTitle} notes={marked.projection?.notes} source={modelSource}>
-          <Sheet id={`lbo-projection-${activeCase}`} caption="LBO cash flow, debt and credit ratios" unit="$ in millions" columns={now.projection.columns} rows={marked.projection?.tables[0] ?? now.projection.rows} previousRows={before?.projection?.rows} />
+          <Sheet id={`lbo-projection-${activeCase}`} caption="LBO cash flow, debt and credit ratios" unit={moneyUnit()} columns={now.projection.columns} rows={marked.projection?.tables[0] ?? now.projection.rows} previousRows={before?.projection?.rows} />
         </Exhibit>
       )}
 

@@ -228,7 +228,7 @@ export function companyFromReport(options: ReportCompanyOptions): CompanyFinanci
     warnings.push({
       code: "currency-not-usd",
       severity: "warning",
-      message: `The statements are in ${currency}. Every amount is shown in ${currency}, including where a label says $. The cost of capital uses US reference rates (the Treasury yield and a US equity risk premium), which you may want to change for a company outside the US.`,
+      message: `The statements are in ${currency}. Every amount is shown in ${currency}, except the comparable companies' own figures and share prices, which are in US dollars (their multiples are unaffected). The cost of capital uses US reference rates (the Treasury yield and a US equity risk premium), which you may want to change for a company outside the US.`,
     });
   }
 

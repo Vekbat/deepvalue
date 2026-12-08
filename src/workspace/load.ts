@@ -4,6 +4,7 @@
 // are configured, and assembles everything the workspace needs to open.
 // =============================================================================
 
+import { startingPeers } from "./peers";
 import "server-only";
 import type { DataSourceInfo, WorkspaceData } from "@/components/workspace/WorkspaceProvider";
 import { UnsupportedCompanyError } from "@/data/mapping/build";
@@ -86,6 +87,8 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
     industryDebtToEquity: industry.beta.debtToEquity,
   };
   const { inputs, notes, fieldNotes } = defaultInputs(toHistoricalFinancials(company), quote, reference);
+  // A company with no saved set of its own (one read from its accounts) starts from the set nearest its industry.
+  if (inputs.peers.length === 0) inputs.peers = startingPeers(company.identity.ticker, company.identity.sic).tickers;
 
   return {
     company,

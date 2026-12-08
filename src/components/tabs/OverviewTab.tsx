@@ -11,7 +11,7 @@ import type { SourcedValue } from "@/data/model";
 import { buildFootballField, METHOD_LABEL, METHOD_ORDER, type ValuationMethod, type ValuationRange } from "@/engines/football/engine";
 import { VALUATION_CASES } from "@/engines/shared/defaults";
 import { annotate, caveatsFor } from "@/workspace/caveats";
-import { longDate, percent, priceAttribution, type FigureKind } from "@/workspace/format";
+import { longDate, percent, priceAttribution, type FigureKind, money, moneyMillions, moneyUnit } from "@/workspace/format";
 import { ENTERED_PRICE_NOTE, NO_PRICE_NOTE, type WorkspaceResults } from "@/workspace/model";
 import { SAMPLE_DEALS } from "@/workspace/deals";
 import { addDeals } from "@/workspace/store";
@@ -38,7 +38,7 @@ function methodRows(results: WorkspaceResults): SheetRow[] {
   return [
     { key: "section-dcf", label: "Discounted cash flow" },
     { key: "dcfPerShare", label: "Value per share", style: "total", cells: each((c) => computed(results.dcf[c].impliedSharePrice, "perShare", "Equity value ÷ diluted shares. See the DCF tab.")) },
-    { key: "dcfEv", label: "Enterprise value ($ millions)", cells: each((c) => computed(results.dcf[c].enterpriseValue, "millions", "Present value of projected cash flows + present value of terminal value.")) },
+    { key: "dcfEv", label: `Enterprise value (${moneyMillions()})`, cells: each((c) => computed(results.dcf[c].enterpriseValue, "millions", "Present value of projected cash flows + present value of terminal value.")) },
     { key: "dcfMultiple", label: "Implied EV / next-year EBITDA", cells: each((c) => computed(results.dcf[c].impliedMultiples.evToNtmEbitda, "multiple", "Enterprise value ÷ first projected year's EBITDA.")) },
     { key: "section-lbo", label: "Leveraged buyout, on the terms in the LBO tab" },
     {
@@ -220,7 +220,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
   const margin = income?.ebitda && revenue ? income.ebitda.value / revenue : null;
   const figuresTitle =
     revenue !== null && margin !== null
-      ? `${name} earned $${(revenue / 1e9).toFixed(1)} billion of revenue at a ${percent(margin)} EBITDA margin over ${period === "Latest" ? "the latest period" : period.startsWith("LTM") ? "the last twelve months" : period}`
+      ? `${name} earned ${money()}${(revenue / 1e9).toFixed(1)} billion of revenue at a ${percent(margin)} EBITDA margin over ${period === "Latest" ? "the latest period" : period.startsWith("LTM") ? "the last twelve months" : period}`
       : "Headline figures";
 
   // ── Everything the reader should know before trusting the numbers ─────────
@@ -315,7 +315,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
           notes={figures.notes}
           source={`Source: ${company.report ? `${company.report.fileName}, read by Claude and checked against the report's text. Select a figure to see where it is in the report.` : `company filings on SEC EDGAR${sources.demoFinancials ? ", saved" : ""}. Select a figure to see its filing.`}${quote ? ` ${priceAttribution(quote)}` : ""}`}
         >
-          <Sheet compact id="overview-figures" caption="Headline figures" unit="$ in millions" columns={[{ key: "period", label: period }]} rows={figures.tables[0]!} />
+          <Sheet compact id="overview-figures" caption="Headline figures" unit={moneyUnit()} columns={[{ key: "period", label: period }]} rows={figures.tables[0]!} />
         </Exhibit>
 
         <Exhibit title={caveatTitle} source="Source: checks made when the filings were read, and when the starting assumptions were set.">

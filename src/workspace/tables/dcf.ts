@@ -6,7 +6,7 @@
 import type { SheetCell, SheetColumn, SheetRow } from "@/components/ui/Sheet";
 import type { DCFAssumptions, DCFOutput, SensitivityMatrix } from "@/engines/dcf";
 import { VALUATION_CASES, type ValuationCase } from "@/engines/shared/defaults";
-import { multiple, percent, type FigureKind } from "@/workspace/format";
+import { multiple, percent, type FigureKind, moneyMillions, moneyUnit } from "@/workspace/format";
 import type { DcfSettings, WorkspaceInputs, WorkspaceResults } from "@/workspace/model";
 import { setDcfSetting } from "@/workspace/store";
 import { tape, term, type Term } from "@/workspace/terms";
@@ -75,7 +75,7 @@ export function dcfSummaryRows(results: WorkspaceResults, marketPrice: number | 
       style: "total",
       cells: each((o, a) =>
         model(o.impliedSharePrice, "perShare", "Equity value ÷ diluted shares.", undefined,
-          tape(term("Equity value, $ millions", o.equityValue, "millions", "model"), term("Diluted shares, millions", a.dilutedShares, "shares", "reported", "÷")),
+          tape(term(`Equity value, ${moneyMillions()}`, o.equityValue, "millions", "model"), term("Diluted shares, millions", a.dilutedShares, "shares", "reported", "÷")),
         ),
       ),
     },
@@ -241,7 +241,7 @@ export function terminalRows(inputs: WorkspaceInputs, defaults: WorkspaceInputs,
         ? [setting({ field: "blendWeight", label: "Weight on the perpetuity method", kind: "percent", min: 0, max: 1, basis: "Starting value: 50%, an even blend of the two methods." })]
         : []),
       { key: "used", label: "Terminal value", style: "total", cells: [model(terminal.blendedTV, "millions", terminal.method === "blended" ? "A weighted blend of the two methods." : terminal.method === "perpetuity" ? "The perpetuity growth method." : "The exit multiple method.")] },
-      { key: "section-bridge", label: "Equity bridge inputs ($ in millions)" },
+      { key: "section-bridge", label: `Equity bridge inputs (${moneyUnit()})` },
       setting({ field: "netDebt", label: "Net debt", kind: "millions", min: -5e6, max: 5e6, basis: "Starting value: total debt less cash, from the latest balance sheet." }),
       setting({ field: "minorityInterest", label: "Noncontrolling interests", kind: "millions", min: 0, max: 5e6, basis: "Starting value: from the latest balance sheet." }),
       setting({ field: "preferredEquity", label: "Preferred stock", kind: "millions", min: 0, max: 5e6, basis: "Starting value: from the latest balance sheet." }),

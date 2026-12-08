@@ -8,7 +8,7 @@ import { Segmented } from "@/components/ui/Segmented";
 import { Sheet } from "@/components/ui/Sheet";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { annotate, caveatsFor } from "@/workspace/caveats";
-import { longDate, millions, percent, perShare, priceAttribution, priceName, signedPercent } from "@/workspace/format";
+import { longDate, millions, percent, perShare, priceAttribution, priceName, signedPercent, money, moneyMillions, moneyUnit } from "@/workspace/format";
 import type { DcfSettings, WorkspaceResults } from "@/workspace/model";
 import { setDcfSetting } from "@/workspace/store";
 import {
@@ -119,7 +119,7 @@ export function DcfTab() {
   const years = output.projectedFinancials;
   const firstCashFlow = years[0]!.ufcf;
   const lastCashFlow = years.at(-1)!.ufcf;
-  const projectionTitle = `Unlevered free cash flow ${lastCashFlow >= firstCashFlow ? "grows" : "falls"} from $${millions(firstCashFlow)} million to $${millions(lastCashFlow)} million over ${years.length} years`;
+  const projectionTitle = `Unlevered free cash flow ${lastCashFlow >= firstCashFlow ? "grows" : "falls"} from ${money()}${millions(firstCashFlow)} million to ${money()}${millions(lastCashFlow)} million over ${years.length} years`;
 
   const waccTitle = output.wacc.isOverride
     ? `A ${percent(output.wacc.wacc, 2)} discount rate, set directly`
@@ -150,7 +150,7 @@ export function DcfTab() {
   const modelWarnings = output.warnings.filter((message) => !message.startsWith("Current price"));
 
   const caseNote = `Showing the ${CASE_LABEL[activeCase].toLowerCase()} case.`;
-  const modelSource = `Source: model output on the assumptions shown. ${caseNote} Amounts in $ millions unless stated.`;
+  const modelSource = `Source: model output on the assumptions shown. ${caseNote} Amounts in ${moneyMillions()} unless stated.`;
   const riskFree = referenceNotes.find((note) => note.label === "Risk-free rate");
   const premium = referenceNotes.find((note) => note.label === "Equity risk premium");
 
@@ -179,7 +179,7 @@ export function DcfTab() {
             </Notice>
           </div>
         )}
-        <Sheet id="dcf-summary" caption="DCF valuation by case" unit="$ in millions" columns={now.summary.columns} rows={marked.summary.tables[0]!} previousRows={before?.summary.rows} />
+        <Sheet id="dcf-summary" caption="DCF valuation by case" unit={moneyUnit()} columns={now.summary.columns} rows={marked.summary.tables[0]!} previousRows={before?.summary.rows} />
       </Exhibit>
 
       <PageIndex
@@ -196,7 +196,7 @@ export function DcfTab() {
       <AssumptionsExhibit scope="dcf" />
 
       <Exhibit id="dcf-projection" title={projectionTitle} notes={marked.projection.notes} source={modelSource}>
-        <Sheet id={`dcf-projection-${activeCase}`} caption="DCF projections" unit="$ in millions" columns={now.projection.columns} rows={marked.projection.tables[0]!} previousRows={before?.projection.rows} />
+        <Sheet id={`dcf-projection-${activeCase}`} caption="DCF projections" unit={moneyUnit()} columns={now.projection.columns} rows={marked.projection.tables[0]!} previousRows={before?.projection.rows} />
       </Exhibit>
 
       <div className="grid grid-cols-2 gap-x-8 max-[82.5rem]:grid-cols-1">
@@ -228,7 +228,7 @@ export function DcfTab() {
           }
           source={modelSource}
         >
-          <Sheet id="dcf-terminal" caption="Terminal value and equity bridge inputs" unit="$ in millions" columns={now.terminal.columns} rows={now.terminal.rows} previousRows={before?.terminal.rows} />
+          <Sheet id="dcf-terminal" caption="Terminal value and equity bridge inputs" unit={moneyUnit()} columns={now.terminal.columns} rows={now.terminal.rows} previousRows={before?.terminal.rows} />
           <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1.5">
             <Checkbox checked={inputs.dcf.useMidYearConvention} onChange={(checked) => set("useMidYearConvention", checked)}>
               Discount at mid-year

@@ -28,7 +28,7 @@ import {
 import { toHistoricalFinancials } from "@/data/model";
 import { valueForYear, type OperatingField, type OperatingOverrides } from "@/engines/shared/projections";
 import { annotate, caveatsFor, type ExhibitNote } from "@/workspace/caveats";
-import type { FigureKind } from "@/workspace/format";
+import { money, moneyMillions, moneyUnit, setDisplayCurrency, type FigureKind } from "@/workspace/format";
 import { entryFigures, SPONSOR_RETURN_BAND, type WorkspaceInputs, type WorkspaceResults } from "@/workspace/model";
 import type { PrecedentsResult } from "@/engines/precedents/engine";
 import type { PeerFigures } from "@/workspace/peers";
@@ -99,7 +99,12 @@ export const METHOD_NAME = { perpetuity: "Perpetuity", exitMultiple: "Exit multi
 const decimals = (count: number): string => (count > 0 ? `.${"0".repeat(count)}` : "");
 const FORMAT = {
   millions: "#,##0;(#,##0);0",
-  perShare: '"$"#,##0.00;("$"#,##0.00)',
+  /** In the company's currency: "£"#,##0.00, or "CHF "#,##0.00 where the sign is a code. */
+  perShare: (): string => {
+    const sign = /[A-Z]$/.test(money()) ? `${money()} ` : money();
+    return `"${sign}"#,##0.00;("${sign}"#,##0.00)`;
+  },
+  usdPerShare: '"$"#,##0.00;("$"#,##0.00)',
   percent: (places = 1): string => `0${decimals(places)}%;(0${decimals(places)}%)`,
   multiple: (places = 1): string => `0${decimals(places)}"x"`,
   shares: "#,##0.0",
@@ -111,7 +116,9 @@ function formatFor(kind: FigureKind, places?: number): string {
     case "millions":
       return places ? FORMAT.number(places) : FORMAT.millions;
     case "perShare":
-      return FORMAT.perShare;
+      return FORMAT.perShare();
+    case "usdPerShare":
+      return FORMAT.usdPerShare;
     case "percent":
       return FORMAT.percent(places ?? 1);
     case "multiple":
@@ -286,7 +293,7 @@ function buildAssumptions(input: WorkbookInput, years: number, yearLabels: strin
   setValue(sheet, `${C}${R.marginStep}`, CASE_MARGIN_STEP, { role: "input", numFmt: FORMAT.percent(1) });
   label(sheet, R.marginShare, "…and no more than this share of the margin itself");
   setValue(sheet, `${C}${R.marginShare}`, CASE_MARGIN_SHARE, { role: "input", numFmt: FORMAT.percent(0) });
-  label(sheet, R.baseRevenue, "Revenue the projections grow from ($ millions, last twelve months)");
+  label(sheet, R.baseRevenue, `Revenue the projections grow from (${moneyMillions()}, last twelve months)`);
   setValue(sheet, `${C}${R.baseRevenue}`, baseRevenue, { role: "input", numFmt: FORMAT.millions });
 
   const block = (headerRow: number, firstRow: number, heading: string, values: OperatingOverrides, showBlank: boolean): void => {
@@ -329,7 +336,7 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[]): Sh
   const columns = FIRST_YEAR_COLUMN + years - 1;
   const percent = FORMAT.percent(1);
 
-  title(sheet, `Discounted cash flow: ${input.company.identity.name}`, "$ in millions. This sheet recalculates: change a blue cell here or on the Assumptions sheet.");
+  title(sheet, `Discounted cash flow: ${input.company.identity.name}`, `${moneyUnit()}. This sheet recalculates: change a blue cell here or on the Assumptions sheet.`);
   setValue(sheet, `A${R.header}`, "Case", { role: "header" });
   setFormula(sheet, `${C}${R.header}`, assumptions(`${C}${A.case}`), { role: "header", align: "right" });
   yearLabels.forEach((text, i) => setValue(sheet, `${yearColumn(i)}${R.header}`, text, { role: "header", align: "right" }));
@@ -497,17 +504,17 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[]): Sh
   single(R.otherAdjustments, "Plus: other adjustments", settings.otherAdjustments, FORMAT.millions);
   computed(R.equityValue, "Equity value", `${C}${R.enterpriseValue}-${C}${R.netDebt}-${C}${R.minorityInterest}-${C}${R.preferredEquity}+${C}${R.otherAdjustments}`, FORMAT.millions, true);
   single(R.dilutedShares, "Diluted shares (millions)", settings.dilutedShares, FORMAT.shares);
-  computed(R.perShare, "Value per share", `IF(${C}${R.dilutedShares}>0,${C}${R.equityValue}/${C}${R.dilutedShares},0)`, FORMAT.perShare, true);
-  single(R.sharePrice, input.quote?.manual ? "Share price (entered by hand)" : "Share price", input.quote?.price ?? null, FORMAT.perShare);
+  computed(R.perShare, "Value per share", `IF(${C}${R.dilutedShares}>0,${C}${R.equityValue}/${C}${R.dilutedShares},0)`, FORMAT.perShare(), true);
+  single(R.sharePrice, input.quote?.manual ? "Share price (entered by hand)" : "Share price", input.quote?.price ?? null, FORMAT.perShare());
   computed(R.againstPrice, "Value per share against the share price", `IF(AND(${C}${R.sharePrice}<>"",${C}${R.sharePrice}>0),${C}${R.perShare}/${C}${R.sharePrice}-1,"")`, percent);
 
   // ── Check against the app ─────────────────────────────────────────────────
   const exported = input.inputs.activeCase;
   section(sheet, R.checkSection, "Check", VALUE_COLUMN);
   label(sheet, R.appValue, `Value per share in the app when exported (${CASE_NAME[exported].toLowerCase()} case)`);
-  setValue(sheet, `${C}${R.appValue}`, input.results.dcf[exported].impliedSharePrice, { role: "model", numFmt: FORMAT.perShare });
+  setValue(sheet, `${C}${R.appValue}`, input.results.dcf[exported].impliedSharePrice, { role: "model", numFmt: FORMAT.perShare() });
   label(sheet, R.difference, "This sheet less the app: zero until an input or the case is changed");
-  setFormula(sheet, `${C}${R.difference}`, `${C}${R.perShare}-${C}${R.appValue}`, { role: "model", numFmt: '"$"#,##0.00;("$"#,##0.00);"$"0.00' });
+  setFormula(sheet, `${C}${R.difference}`, `${C}${R.perShare}-${C}${R.appValue}`, { role: "model", numFmt: `${FORMAT.perShare()};${FORMAT.perShare().split(";")[0]!.replace("#,##0.00", "0.00")}` });
 
   return sheet;
 }
@@ -600,22 +607,22 @@ function buildLbo(input: WorkbookInput): SheetModel {
   title(
     sheet,
     `Leveraged buyout: ${company.identity.name}`,
-    `$ in millions. Values as the app computed them for the ${CASE_NAME[inputs.activeCase].toLowerCase()} case; this sheet does not recalculate, except the returns check at its foot.`,
+    `${moneyUnit()}. Values as the app computed them for the ${CASE_NAME[inputs.activeCase].toLowerCase()} case; this sheet does not recalculate, except the returns check at its foot.`,
   );
 
   let row = 4;
-  row = writeTable(sheet, row, "Returns by case", "$ in millions", lboSummaryRows(results));
-  row = writeTable(sheet, row, "Deal terms", "$ in millions", dealRows(inputs, defaults, entry, results.transaction, noEdit));
+  row = writeTable(sheet, row, "Returns by case", `${moneyUnit()}`, lboSummaryRows(results));
+  row = writeTable(sheet, row, "Deal terms", `${moneyUnit()}`, dealRows(inputs, defaults, entry, results.transaction, noEdit));
   row = writeTable(sheet, row, "Sources and uses of funds", "", sourcesAndUsesRows(results.transaction));
   row = writeTable(sheet, row, "Debt package", "", trancheRows(inputs, defaults, results.transaction, noEdit));
-  if (projection) row = writeTable(sheet, row, `Cash flow, debt and credit ratios (${CASE_NAME[inputs.activeCase].toLowerCase()} case)`, "$ in millions", projection);
+  if (projection) row = writeTable(sheet, row, `Cash flow, debt and credit ratios (${CASE_NAME[inputs.activeCase].toLowerCase()} case)`, `${moneyUnit()}`, projection);
 
   if (active.ok) {
     // The sponsor's cash flows, with the returns recomputed from them by formula.
     const flows = active.output.returns.cashFlows;
     setValue(sheet, `A${row}`, "Returns check", { role: "subtitle", bold: true });
     row += 1;
-    setValue(sheet, `A${row}`, "$ in millions", { role: "header" });
+    setValue(sheet, `A${row}`, `${moneyUnit()}`, { role: "header" });
     flows.forEach((_, i) => setValue(sheet, address(i + 2, row), i === 0 ? "Close" : `Year ${i}`, { role: "header", align: "right" }));
     row += 1;
     label(sheet, row, "Sponsor cash flows");
@@ -637,10 +644,10 @@ function buildLbo(input: WorkbookInput): SheetModel {
   const sponsor = results.sponsorPrice[inputs.activeCase];
   if (sponsor.reason === null) {
     label(sheet, row, `What a sponsor could pay per share for a ${SPONSOR_RETURN_BAND.minimum * 100}% yearly return`);
-    setValue(sheet, `B${row}`, sponsor.atMinimumReturn, { role: "model", numFmt: FORMAT.perShare });
+    setValue(sheet, `B${row}`, sponsor.atMinimumReturn, { role: "model", numFmt: FORMAT.perShare() });
     row += 1;
     label(sheet, row, `What a sponsor could pay per share for a ${SPONSOR_RETURN_BAND.demanding * 100}% yearly return`);
-    setValue(sheet, `B${row}`, sponsor.atDemandingReturn, { role: "model", numFmt: FORMAT.perShare });
+    setValue(sheet, `B${row}`, sponsor.atDemandingReturn, { role: "model", numFmt: FORMAT.perShare() });
   }
   return sheet;
 }
@@ -679,7 +686,7 @@ function buildPrecedents(input: WorkbookInput): SheetModel {
     `Precedent transactions: ${subject.name}`,
     sample
       ? "SAMPLE DEALS: invented illustrations, not real transactions. They show how the method works and say nothing about this company."
-      : "$ in millions. Values as the app computed them from the deals entered.",
+      : `${moneyUnit()}. Values as the app computed them from the deals entered.`,
   );
 
   let row = 4;
@@ -698,7 +705,7 @@ function buildPrecedents(input: WorkbookInput): SheetModel {
   if (inputs.deals.length > 0) {
     const table = dealTable(precedents, noEdit);
     const byId = new Map(inputs.deals.map((deal) => [deal.id, deal]));
-    writeTable(sheet, row, "Deals", "$ in millions", {
+    writeTable(sheet, row, "Deals", `${moneyUnit()}`, {
       columns: table.columns,
       rows: table.rows.map((entry) => {
         const deal = byId.get(entry.key);
@@ -718,7 +725,7 @@ function buildFinancials(input: WorkbookInput): SheetModel {
   title(
     sheet,
     `Financial statements: ${company.identity.name}`,
-    "$ in millions. Green is read from an SEC filing, italic is derived from the filings, black italic with a note is an estimate.",
+    `${moneyUnit()}. Green is read from an SEC filing, italic is derived from the filings, black italic with a note is an estimate.`,
   );
 
   let row = 4;
@@ -728,7 +735,7 @@ function buildFinancials(input: WorkbookInput): SheetModel {
     ["Cash flow statement", tables.cashFlow],
   ] as const) {
     const marked = annotate([rows], caveats);
-    row = writeTable(sheet, row, heading, "$ in millions", { columns: tables.columns, rows: marked.tables[0]! }, marked.notes);
+    row = writeTable(sheet, row, heading, `${moneyUnit()}`, { columns: tables.columns, rows: marked.tables[0]! }, marked.notes);
   }
   return sheet;
 }
@@ -740,25 +747,25 @@ function buildCover(input: WorkbookInput): SheetModel {
   const sheet = createSheet(SHEET.cover, [52, 16, 16, 16]);
   const { identity } = company;
 
-  title(sheet, `${identity.name} (${identity.ticker})`, `${input.appName} · exported ${input.generatedOn} · $ in millions unless stated`);
+  title(sheet, `${identity.name} (${identity.ticker})`, `${input.appName} · exported ${input.generatedOn} · ${moneyUnit()} unless stated`);
 
   let row = 4;
   section(sheet, row, "Value per share", 4);
   VALUATION_CASES.forEach((c, i) => setValue(sheet, address(i + 2, row), CASE_NAME[c], { role: "section", align: "right" }));
   row += 1;
   label(sheet, row, "Discounted cash flow, as exported", { bold: true });
-  VALUATION_CASES.forEach((c, i) => setValue(sheet, address(i + 2, row), results.dcf[c].impliedSharePrice, { role: "model", numFmt: FORMAT.perShare, bold: true }));
+  VALUATION_CASES.forEach((c, i) => setValue(sheet, address(i + 2, row), results.dcf[c].impliedSharePrice, { role: "model", numFmt: FORMAT.perShare(), bold: true }));
   row += 1;
   label(sheet, row, `What a sponsor could pay for a ${SPONSOR_RETURN_BAND.minimum * 100}% yearly return`);
   VALUATION_CASES.forEach((c, i) => {
     const price = results.sponsorPrice[c];
-    setValue(sheet, address(i + 2, row), price.reason === null ? price.atMinimumReturn : "—", { role: price.reason === null ? "model" : "missing", numFmt: FORMAT.perShare, align: "right" });
+    setValue(sheet, address(i + 2, row), price.reason === null ? price.atMinimumReturn : "—", { role: price.reason === null ? "model" : "missing", numFmt: FORMAT.perShare(), align: "right" });
   });
   row += 1;
   label(sheet, row, `What a sponsor could pay for a ${SPONSOR_RETURN_BAND.demanding * 100}% yearly return`);
   VALUATION_CASES.forEach((c, i) => {
     const price = results.sponsorPrice[c];
-    setValue(sheet, address(i + 2, row), price.reason === null ? price.atDemandingReturn : "—", { role: price.reason === null ? "model" : "missing", numFmt: FORMAT.perShare, align: "right" });
+    setValue(sheet, address(i + 2, row), price.reason === null ? price.atDemandingReturn : "—", { role: price.reason === null ? "model" : "missing", numFmt: FORMAT.perShare(), align: "right" });
   });
   row += 1;
   label(sheet, row, "Buyout return to the sponsor, on the deal terms in the LBO sheet");
@@ -775,10 +782,10 @@ function buildCover(input: WorkbookInput): SheetModel {
   setFormula(sheet, `B${row}`, onSheet(SHEET.assumptions, `${C}${ASSUMPTION_ROW.case}`), { role: "model", align: "right" });
   row += 1;
   label(sheet, row, "DCF value per share, recalculated", { bold: true });
-  setFormula(sheet, `B${row}`, onSheet(SHEET.dcf, `${C}${DCF_ROW.perShare}`), { role: "model", numFmt: FORMAT.perShare, bold: true });
+  setFormula(sheet, `B${row}`, onSheet(SHEET.dcf, `${C}${DCF_ROW.perShare}`), { role: "model", numFmt: FORMAT.perShare(), bold: true });
   row += 1;
   label(sheet, row, quote?.manual ? "Share price (entered by hand)" : "Share price");
-  setValue(sheet, `B${row}`, quote?.price ?? "—", { role: quote ? "input" : "missing", numFmt: FORMAT.perShare, align: "right" });
+  setValue(sheet, `B${row}`, quote?.price ?? "—", { role: quote ? "input" : "missing", numFmt: FORMAT.perShare(), align: "right" });
   row += 2;
 
   section(sheet, row, "How figures are marked", 4);
@@ -885,6 +892,8 @@ function buildNotes(input: WorkbookInput): SheetModel {
 
 /** The export for one company, with every formula evaluated. */
 export function buildWorkbook(input: WorkbookInput): WorkbookModel {
+  // Labels and per-share formats are in the currency the company reports in.
+  setDisplayCurrency(input.company.currency);
   const years = input.inputs.shared.projectionYears;
   const lastFiscalYear = input.company.annual.incomeStatements.at(-1)?.fiscalYear ?? 0;
   const yearLabels = Array.from({ length: years }, (_, i) => `FY${lastFiscalYear + i + 1}E`);

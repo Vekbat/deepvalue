@@ -12,7 +12,7 @@ import type { ExhibitNote } from "@/workspace/caveats";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { MINIMUM_DEALS } from "@/engines/precedents/engine";
 import { CONSIDERATION_LABEL, dealFromEntry, dealsFromCsv, dealsToCsv, SAMPLE_DEALS, type DealEntry } from "@/workspace/deals";
-import { multiple, percent, perShare } from "@/workspace/format";
+import { multiple, percent, perShare, moneyMillions, moneyUnit } from "@/workspace/format";
 import { addDeals, clearDeals, removeDeal } from "@/workspace/store";
 import { dealTable, precedentsImpliedTable } from "@/workspace/tables/relative";
 
@@ -205,8 +205,8 @@ export function PrecedentsTab() {
         }
         description={
           empty
-            ? "What acquirers paid for comparable businesses, as a multiple of their revenue and EBITDA, applied to this company's own figures, gives a range of value. Amounts in $ millions."
-            : "Amounts in $ millions. Figures in blue can be edited in place."
+            ? `What acquirers paid for comparable businesses, as a multiple of their revenue and EBITDA, applied to this company's own figures, gives a range of value. Amounts in ${moneyMillions()}.`
+            : `Amounts in ${moneyMillions()}. Figures in blue can be edited in place.`
         }
         notes={sourceNotes}
         actions={
@@ -247,7 +247,7 @@ export function PrecedentsTab() {
         )}
         {deals.length > 0 && (
           <div className="mb-6">
-            <Sheet compact id="precedents-deals" caption="Precedent transactions" unit="$ in millions" columns={tables.deals.columns} rows={dealRows} previousRows={before?.deals.rows} />
+            <Sheet compact id="precedents-deals" caption="Precedent transactions" unit={moneyUnit()} columns={tables.deals.columns} rows={dealRows} previousRows={before?.deals.rows} />
           </div>
         )}
 
@@ -277,13 +277,13 @@ export function PrecedentsTab() {
                 ))}
               </select>
             </Field>
-            <Field label="Enterprise value" hint="$ millions">
+            <Field label="Enterprise value" hint={moneyMillions()}>
               <input inputMode="decimal" value={entry.enterpriseValue} onChange={set("enterpriseValue")} className={`${FIELD} figures text-right`} {...wrong("enterpriseValue")} />
             </Field>
-            <Field label="Target's revenue" hint="$ millions">
+            <Field label="Target's revenue" hint={moneyMillions()}>
               <input inputMode="decimal" value={entry.revenue} onChange={set("revenue")} className={`${FIELD} figures text-right`} {...wrong("revenue")} />
             </Field>
-            <Field label="Target's EBITDA" hint="$ millions">
+            <Field label="Target's EBITDA" hint={moneyMillions()}>
               <input inputMode="decimal" value={entry.ebitda} onChange={set("ebitda")} className={`${FIELD} figures text-right`} {...wrong("ebitda")} />
             </Field>
             <Field label="Premium paid" hint="percent">

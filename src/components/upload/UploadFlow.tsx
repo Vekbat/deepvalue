@@ -212,7 +212,7 @@ function Review({
         <p id="shares-help" className="mt-2 max-w-[78ch] text-note text-ink-3">
           The workspace opens on the figures that were found, with no share price: type one into the company bar if the company is listed. For a
           private company, enter the diluted share count from its cap table, or leave it empty to use 1 million notional shares, so that every value
-          per share reads as the equity value in millions. Peers start from the industry the report describes; change them on Comps.
+          per share reads as the equity value in millions. Peers start from the saved set nearest the industry the report describes, where there is one; change them on Comps.
         </p>
       </form>
 

@@ -233,3 +233,20 @@ describe("the rest of the workbook", () => {
     expect(workbookFileName(inputFor("HCA"))).toBe("HCA-valuation-2026-12-08.xlsx");
   });
 });
+
+describe("a company that reports in another currency", () => {
+  it("labels the workbook's amounts and per-share formats in that currency", () => {
+    const usd = inputFor("HCA");
+    const workbook = buildWorkbook({ ...usd, company: { ...usd.company, currency: "GBP" } });
+    const dcf = findSheet(workbook, SHEET.dcf);
+    const texts = [...dcf.cells.values()].map((cell) => (typeof cell.value === "string" ? cell.value : ""));
+    expect(texts.some((text) => text.startsWith("£ in millions"))).toBe(true);
+    expect(texts.some((text) => text.includes("$ in millions"))).toBe(false);
+    const formats = [...dcf.cells.values()].map((cell) => cell.style?.numFmt ?? "");
+    expect(formats.some((format) => format.includes('"£"'))).toBe(true);
+    expect(formats.some((format) => format.includes('"$"'))).toBe(false);
+    // The next export of a dollar company is in dollars again.
+    const again = findSheet(buildWorkbook(usd), SHEET.dcf);
+    expect([...again.cells.values()].some((cell) => typeof cell.value === "string" && cell.value.startsWith("$ in millions"))).toBe(true);
+  });
+});

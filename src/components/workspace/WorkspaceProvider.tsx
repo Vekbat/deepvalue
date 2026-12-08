@@ -16,6 +16,7 @@ import {
   type WorkspaceResults,
 } from "@/workspace/model";
 import { peerFigures, type PeerFigures } from "@/workspace/peers";
+import { setDisplayCurrency } from "@/workspace/format";
 import { peerSources } from "@/workspace/peerSources";
 import { compsFor, precedentsFor, type CompsView, type PeerData } from "@/workspace/relative";
 import { createWorkspaceStore, type WorkspaceState, type WorkspaceStore } from "@/workspace/store";
@@ -121,6 +122,9 @@ export function WorkspaceProvider({
   sessionKey?: string;
   children: ReactNode;
 }) {
+  // Amounts are shown in the company's own currency. Set before anything below formats a figure.
+  setDisplayCurrency(data.company.currency);
+
   // Created once for this company; the provider is re-keyed when the company changes.
   const [store] = useState(() => createWorkspaceStore(data.defaults));
   const [kept] = useState(() => createStore<Record<string, unknown>>(() => ({})));

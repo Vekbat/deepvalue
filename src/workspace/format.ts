@@ -1,7 +1,7 @@
 // =============================================================================
 // NUMBER FORMATTING
 // One form for each kind of figure, used everywhere:
-//   amounts        $ millions, thousands separators, negatives in parentheses
+//   amounts        millions of the company's currency, thousands separators, negatives in parentheses
 //   per share      two decimals
 //   percentages    one decimal
 //   multiples      one decimal and an "x"
@@ -10,6 +10,55 @@
 
 export const MISSING = "—";
 const MILLION = 1_000_000;
+
+// ── Currency ────────────────────────────────────────────────────────────────
+// Amounts are shown in the currency the company reports in: dollars for an SEC
+// filer, and whatever an uploaded report is presented in. The workspace sets it
+// as it renders a company; everything formatted while it renders reads it.
+
+const SIGNS: Record<string, string> = {
+  USD: "$",
+  GBP: "£",
+  EUR: "€",
+  JPY: "¥",
+  CNY: "CN¥",
+  INR: "₹",
+  KRW: "₩",
+  CAD: "C$",
+  AUD: "A$",
+  NZD: "NZ$",
+  HKD: "HK$",
+  SGD: "S$",
+  MXN: "MX$",
+  BRL: "R$",
+};
+
+let currencySign = "$";
+
+/** The sign for an ISO 4217 code: "£" for GBP, the code itself ("CHF") where there is no common sign. */
+export function signFor(code: string | null | undefined): string {
+  const upper = (code ?? "USD").trim().toUpperCase();
+  return SIGNS[upper] ?? (/^[A-Z]{3}$/.test(upper) ? upper : "$");
+}
+
+/** Sets the currency amounts are shown in. Called as a company's workspace renders. */
+export function setDisplayCurrency(code: string | null | undefined): void {
+  currencySign = signFor(code);
+}
+
+/** The sign amounts are shown with: "$", "£", "€", or a code such as "CHF". */
+export const money = (): string => currencySign;
+
+/** The unit of a figure in millions, for labels: "$ millions", "£ millions", "CHF millions". */
+export const moneyMillions = (): string => `${currencySign} millions`;
+
+/** The unit line above a table of amounts: "$ in millions". */
+export const moneyUnit = (): string => `${currencySign} in millions`;
+
+/** An amount with its sign in front: "$12.30", "£12.30", "CHF 12.30". */
+export function withSign(text: string): string {
+  return /[A-Z]$/.test(currencySign) ? `${currencySign} ${text}` : `${currencySign}${text}`;
+}
 
 const isNumber = (value: number | null | undefined): value is number =>
   typeof value === "number" && Number.isFinite(value);
@@ -39,7 +88,7 @@ export function dollarsAsMillions(value: number | null | undefined, decimals = 0
 /** A per-share amount, with its currency sign. */
 export function perShare(value: number | null | undefined): string {
   if (!isNumber(value)) return MISSING;
-  return negative(`$${grouped(value, 2)}`, value, 2);
+  return negative(withSign(grouped(value, 2)), value, 2);
 }
 
 /** A ratio such as 0.123 shown as 12.3%. */
@@ -85,7 +134,8 @@ export function priceAttribution(quote: { source: string; asOf: string; manual?:
 /** What to call the share price in a sentence: a market price, or the one the analyst typed. */
 export const priceName = (quote: { manual?: boolean }): string => (quote.manual ? "share price entered" : "market price");
 
-export type FigureKind = "millions" | "perShare" | "percent" | "multiple" | "shares" | "number";
+/** "usdPerShare" is a per-share amount in US dollars whatever the company reports in: a US peer's share price. */
+export type FigureKind = "millions" | "perShare" | "usdPerShare" | "percent" | "multiple" | "shares" | "number";
 
 export function formatFigure(value: number | null | undefined, kind: FigureKind, decimals?: number): string {
   switch (kind) {
@@ -93,6 +143,8 @@ export function formatFigure(value: number | null | undefined, kind: FigureKind,
       return millions(value, decimals ?? 0);
     case "perShare":
       return perShare(value);
+    case "usdPerShare":
+      return isNumber(value) ? negative(`$${grouped(value, 2)}`, value, 2) : MISSING;
     case "percent":
       return percent(value, decimals ?? 1);
     case "multiple":
@@ -113,7 +165,11 @@ export function parseFigure(text: string, kind: FigureKind): number | null {
   const trimmed = text.trim();
   if (trimmed === "") return null;
   const isNegative = /^\(.*\)$/.test(trimmed) || /^[-−]/.test(trimmed);
-  const digits = trimmed.replace(/^[-−(]/, "").replace(/\)$/, "").replace(/[$,%x\s]/gi, "");
+  const digits = trimmed
+    .replace(/^[-−(]/, "")
+    .replace(/\)$/, "")
+    .replace(/^[A-Z]{1,3}(?=[$\s\d.])/i, "")
+    .replace(/[$£€¥₹₩,%x\s]/gi, "");
   if (!/^(\d+\.?\d*|\.\d+)$/.test(digits)) return null;
   const magnitude = Number(digits);
   if (!Number.isFinite(magnitude)) return null;

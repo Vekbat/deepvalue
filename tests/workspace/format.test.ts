@@ -1,7 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   dollarsAsMillions,
   editableText,
+  money,
+  moneyMillions,
+  moneyUnit,
+  setDisplayCurrency,
+  signFor,
   formatFigure,
   millions,
   multiple,
@@ -81,5 +86,43 @@ describe("typed values", () => {
     expect(parseFigure(editableText(0.1234, "percent"), "percent")).toBeCloseTo(0.123, 12);
     expect(parseFigure(editableText(11.46, "multiple"), "multiple")).toBe(11.5);
     expect(editableText(1500.4, "millions")).toBe("1500");
+  });
+});
+
+describe("the currency amounts are shown in", () => {
+  afterEach(() => setDisplayCurrency("USD"));
+
+  it("is dollars unless a company reports in something else", () => {
+    expect(money()).toBe("$");
+    expect(perShare(12.3)).toBe("$12.30");
+    expect(moneyMillions()).toBe("$ millions");
+  });
+
+  it("follows the company's reporting currency", () => {
+    setDisplayCurrency("GBP");
+    expect(perShare(12.3)).toBe("£12.30");
+    expect(perShare(-4)).toBe("(£4.00)");
+    expect(moneyUnit()).toBe("£ in millions");
+    setDisplayCurrency("eur");
+    expect(formatFigure(1.5, "perShare")).toBe("€1.50");
+  });
+
+  it("uses the code, with a space, where a currency has no common sign", () => {
+    expect(signFor("CHF")).toBe("CHF");
+    setDisplayCurrency("CHF");
+    expect(perShare(12.3)).toBe("CHF 12.30");
+    expect(moneyMillions()).toBe("CHF millions");
+  });
+
+  it("keeps a US peer's share price in dollars", () => {
+    setDisplayCurrency("GBP");
+    expect(formatFigure(250, "usdPerShare")).toBe("$250.00");
+  });
+
+  it("reads back what was typed with any of the signs", () => {
+    expect(parseFigure("£12.30", "perShare")).toBe(12.3);
+    expect(parseFigure("CHF 12.30", "perShare")).toBe(12.3);
+    expect(parseFigure("C$12", "perShare")).toBe(12);
+    expect(parseFigure("(€4)", "perShare")).toBe(-4);
   });
 });

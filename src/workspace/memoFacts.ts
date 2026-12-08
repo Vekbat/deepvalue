@@ -11,7 +11,7 @@ import type { MarketQuote } from "@/data/providers/types";
 import { MULTIPLE_LABEL } from "@/engines/comps/engine";
 import type { PrecedentsResult } from "@/engines/precedents/engine";
 import { VALUATION_CASES } from "@/engines/shared/defaults";
-import { industryName, longDate, millions, multiple, percent, perShare } from "./format";
+import { industryName, longDate, millions, multiple, percent, perShare, withSign } from "./format";
 import { SPONSOR_RETURN_BAND, type WorkspaceInputs, type WorkspaceResults } from "./model";
 import type { PeerFigures } from "./peers";
 import type { CompsView } from "./relative";
@@ -78,7 +78,7 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
     facts.push({ label, value, group });
   };
   const filed = subject.sources;
-  const dollars = (value: number | null): string | null => (value === null ? null : "$" + millions(value / MILLION) + " million");
+  const dollars = (value: number | null): string | null => (value === null ? null : withSign(millions(value / MILLION)) + " million");
 
   // ── The company ───────────────────────────────────────────────────────────
   if (company.identity.sicDescription) say("Industry", industryName(company.identity.sicDescription));
@@ -107,7 +107,7 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
     for (const c of VALUATION_CASES) {
       add("DCF value per share, " + CASE[c] + " case", perShare(results.dcf[c].impliedSharePrice), model(`Equity value ÷ diluted shares, in the ${CASE[c]} case. See the DCF tab.`));
     }
-    add("DCF enterprise value, base case", "$" + millions(base.enterpriseValue) + " million", model("Present value of the projected free cash flows + present value of the terminal value."));
+    add("DCF enterprise value, base case", withSign(millions(base.enterpriseValue)) + " million", model("Present value of the projected free cash flows + present value of the terminal value."));
     add("DCF discount rate (WACC)", percent(base.wacc.wacc, 2), model("Cost of equity and after-tax cost of debt, weighted by their shares of capital. See the DCF tab."));
     add("DCF terminal growth rate", percent(inputs.dcf.terminalGrowthRate, 2), input("An assumption on the DCF tab."));
     add("DCF exit multiple of EBITDA", multiple(inputs.dcf.exitMultiple), input("An assumption on the DCF tab."));

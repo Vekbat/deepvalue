@@ -7,7 +7,7 @@
 import type { SheetCell, SheetColumn, SheetRow } from "@/components/ui/Sheet";
 import type { LBOOutput, TransactionStructure } from "@/engines/lbo";
 import { VALUATION_CASES } from "@/engines/shared/defaults";
-import { multiple, percent, type FigureKind } from "@/workspace/format";
+import { multiple, percent, type FigureKind, moneyMillions } from "@/workspace/format";
 import {
   entryEnterpriseValue,
   SPONSOR_RETURN_BAND,
@@ -181,7 +181,7 @@ export function sourcesAndUsesRows(transaction: TransactionStructure): { columns
     model(total !== 0 ? amount / total : null, "percent", "This line ÷ the total.");
   return {
     columns: [
-      { key: "amount", label: "$ millions" },
+      { key: "amount", label: `${moneyMillions()}` },
       { key: "share", label: "% of total" },
     ],
     rows: [
@@ -243,7 +243,7 @@ export function trancheRows(
     rows: [
       {
         key: "amount",
-        label: "Amount at close ($ millions)",
+        label: `Amount at close (${moneyMillions()})`,
         style: "total",
         cells: tranches.map((_, i) => dollars(transaction.debtTranches[i]?.initialBalance, "Amount in turns of EBITDA × last-twelve-months EBITDA.")),
       },

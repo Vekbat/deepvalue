@@ -17,7 +17,7 @@ import {
 } from "@/engines/comps/engine";
 import { DEAL_MULTIPLE_KINDS, DEAL_MULTIPLE_LABEL, type Deal, type PrecedentsResult } from "@/engines/precedents/engine";
 import type { Statistics } from "@/engines/shared/statistics";
-import { longDate, type FigureKind } from "@/workspace/format";
+import { longDate, type FigureKind, moneyMillions } from "@/workspace/format";
 import type { WorkspaceInputs } from "@/workspace/model";
 import { marketValue, tradingMetrics, type PeerFigures } from "@/workspace/peers";
 import type { PeerSourceField } from "@/workspace/peerSources";
@@ -42,12 +42,12 @@ const figure = (value: number | null | undefined, kind: FigureKind, formula: str
   };
 };
 
-/** The company's own figure a multiple is applied to, in $ millions. */
+/** The company's own figure a multiple is applied to, in millions of its currency. Labels are getters so they show the currency in use. */
 const METRIC: Record<MultipleKind, { label: string; pick: (subject: PeerFigures) => number | null }> = {
-  evRevenue: { label: "Revenue, $ millions", pick: (subject) => subject.revenue },
-  evEbitda: { label: "EBITDA, $ millions", pick: (subject) => subject.ebitda },
-  evEbit: { label: "Operating income, $ millions", pick: (subject) => subject.ebit },
-  priceEarnings: { label: "Net income, $ millions", pick: (subject) => subject.netIncome },
+  evRevenue: { get label() { return `Revenue, ${moneyMillions()}`; }, pick: (subject) => subject.revenue },
+  evEbitda: { get label() { return `EBITDA, ${moneyMillions()}`; }, pick: (subject) => subject.ebitda },
+  evEbit: { get label() { return `Operating income, ${moneyMillions()}`; }, pick: (subject) => subject.ebit },
+  priceEarnings: { get label() { return `Net income, ${moneyMillions()}`; }, pick: (subject) => subject.netIncome },
 };
 const inMillions = (value: number | null | undefined): number | null => (typeof value === "number" ? value / MILLION : null);
 
@@ -97,10 +97,10 @@ export function peerTable(
     const { price } = peerPrice(peer, inputs);
     const priceCell: SheetCell =
       peer.price !== null && peer.price > 0
-        ? { value: peer.price, kind: "perShare", source: { kind: "market", source: peer.priceSource ?? "a market data source", asOf: peer.priceAsOf ?? "" } }
+        ? { value: peer.price, kind: "usdPerShare", source: { kind: "market", source: peer.priceSource ?? "a market data source", asOf: peer.priceAsOf ?? "" } }
         : {
             value: price,
-            kind: "perShare",
+            kind: "usdPerShare",
             min: 0.01,
             max: 1_000_000,
             onEdit: (next) => edit((current) => setPeerPrice(current, peer.ticker, next)),
@@ -209,7 +209,7 @@ export function compsImpliedTable(result: CompsResult, subject?: PeerFigures): T
         : [
             {
               key: `${range.kind}-ev`,
-              label: "Enterprise value ($ millions)",
+              label: `Enterprise value (${moneyMillions()})`,
               cells: ends.map((end) =>
                 figure(end.enterpriseValue === null ? null : end.enterpriseValue / MILLION, "millions", "The company's own figure × the peer multiple.", "", undefined, subject ? tape(metric, applied(end.multiple)) : undefined),
               ),
@@ -217,7 +217,7 @@ export function compsImpliedTable(result: CompsResult, subject?: PeerFigures): T
           ]),
       {
         key: `${range.kind}-equity`,
-        label: "Equity value ($ millions)",
+        label: `Equity value (${moneyMillions()})`,
         cells: ends.map((end) =>
           figure(
             end.equityValue / MILLION,
@@ -239,7 +239,7 @@ export function compsImpliedTable(result: CompsResult, subject?: PeerFigures): T
         style: "total",
         cells: ends.map((end) =>
           figure(end.perShare, "perShare", "Equity value ÷ diluted shares.", "The diluted share count is not available.", undefined,
-            subject ? tape(term("Equity value, $ millions", end.equityValue / MILLION, "millions", "model"), term("Diluted shares, millions", inMillions(subject.dilutedShares), "shares", "reported", "÷")) : undefined,
+            subject ? tape(term(`Equity value, ${moneyMillions()}`, end.equityValue / MILLION, "millions", "model"), term("Diluted shares, millions", inMillions(subject.dilutedShares), "shares", "reported", "÷")) : undefined,
           ),
         ),
       },
@@ -267,9 +267,9 @@ interface DealField {
 }
 
 const DEAL_FIELDS: DealField[] = [
-  { field: "enterpriseValue", label: "EV", kind: "millions", basis: "What the acquirer paid for the whole business, debt assumed included, in $ millions.", min: 0, max: 5e6 },
-  { field: "revenue", label: "Revenue", kind: "millions", basis: "The target's revenue over the twelve months before the deal, in $ millions.", min: 0, max: 5e6 },
-  { field: "ebitda", label: "EBITDA", kind: "millions", basis: "The target's EBITDA over the twelve months before the deal, in $ millions.", min: -5e6, max: 5e6 },
+  { field: "enterpriseValue", label: "EV", kind: "millions", get basis() { return `What the acquirer paid for the whole business, debt assumed included, in ${moneyMillions()}.`; }, min: 0, max: 5e6 },
+  { field: "revenue", label: "Revenue", kind: "millions", get basis() { return `The target's revenue over the twelve months before the deal, in ${moneyMillions()}.`; }, min: 0, max: 5e6 },
+  { field: "ebitda", label: "EBITDA", kind: "millions", get basis() { return `The target's EBITDA over the twelve months before the deal, in ${moneyMillions()}.`; }, min: -5e6, max: 5e6 },
   { field: "premium", label: "Premium", kind: "percent", basis: "The offer price over the target's share price before the deal.", min: -0.9, max: 5 },
 ];
 

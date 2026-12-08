@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { VALUATION_CASES, type ValuationCase } from "@/engines/shared/defaults";
 import { radioKeys } from "@/components/ui/radioKeys";
-import { industryName, perShare } from "@/workspace/format";
+import { industryName, money, perShare } from "@/workspace/format";
 import { setSharePrice } from "@/workspace/store";
 
 const CASE_LABEL: Record<ValuationCase, string> = { downside: "Downside", base: "Base", upside: "Upside" };
@@ -51,14 +51,14 @@ function IconButton({ label, onClick, disabled, children }: { label: string; onC
  * price for. It is an input like any other: underlined with dots, undone with undo.
  */
 function PriceEntry() {
-  const { store } = useWorkspace();
+  const { store, company } = useWorkspace();
   const typed = useWorkspaceState((state) => state.inputs.sharePrice);
   const [draft, setDraft] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
 
   const commit = (): void => {
     if (draft === null) return;
-    const text = draft.trim().replace(/[$,\s]/g, "");
+    const text = draft.trim().replace(/^[A-Z]{1,3}(?=[$\s\d.])/i, "").replace(/[$£€¥₹₩,\s]/g, "");
     if (text === "") {
       store.getState().edit((current) => setSharePrice(current, null));
     } else {
@@ -80,10 +80,10 @@ function PriceEntry() {
       </span>
       <span className="hidden text-note text-shell-ink-2 max-[47.5rem]:inline">{typed === null ? "Enter a price" : "Price entered"}</span>
       <span className="figures flex items-baseline text-lead leading-tight font-semibold">
-        $
+        {money()}
         <input
           inputMode="decimal"
-          aria-label="Share price, in dollars"
+          aria-label={`Share price, in ${company.currency ?? "USD"}`}
           aria-invalid={invalid}
           aria-describedby={invalid ? "price-entry-error" : undefined}
           value={draft ?? (typed === null ? "" : typed.toFixed(2))}

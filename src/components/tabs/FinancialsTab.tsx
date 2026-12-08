@@ -6,7 +6,7 @@ import { Segmented } from "@/components/ui/Segmented";
 import { Sheet } from "@/components/ui/Sheet";
 import { useWorkspace } from "@/components/workspace/WorkspaceProvider";
 import { annotate, caveatsFor } from "@/workspace/caveats";
-import { percent } from "@/workspace/format";
+import { percent, moneyUnit } from "@/workspace/format";
 import { statementTables, type StatementView } from "@/workspace/tables/statements";
 import { AssumptionsExhibit } from "./AssumptionsExhibit";
 
@@ -88,13 +88,13 @@ export function FinancialsTab() {
   return (
     <>
       <Exhibit lead title={incomeTitle} actions={toggle} notes={tables.income.notes} source={sourceLine}>
-        <Sheet startAtEnd id={`income-${view}`} caption="Income statement" unit="$ in millions" columns={tables.columns} rows={tables.income.tables[0]!} />
+        <Sheet startAtEnd id={`income-${view}`} caption="Income statement" unit={moneyUnit()} columns={tables.columns} rows={tables.income.tables[0]!} />
       </Exhibit>
       <Exhibit title={balanceTitle} notes={tables.balance.notes} source={sourceLine}>
-        <Sheet startAtEnd id={`balance-${view}`} caption="Balance sheet" unit="$ in millions" columns={tables.columns} rows={tables.balance.tables[0]!} />
+        <Sheet startAtEnd id={`balance-${view}`} caption="Balance sheet" unit={moneyUnit()} columns={tables.columns} rows={tables.balance.tables[0]!} />
       </Exhibit>
       <Exhibit title={cashFlowTitle} notes={tables.cashFlow.notes} source={sourceLine}>
-        <Sheet startAtEnd id={`cashflow-${view}`} caption="Cash flow statement" unit="$ in millions" columns={tables.columns} rows={tables.cashFlow.tables[0]!} />
+        <Sheet startAtEnd id={`cashflow-${view}`} caption="Cash flow statement" unit={moneyUnit()} columns={tables.columns} rows={tables.cashFlow.tables[0]!} />
       </Exhibit>
       <AssumptionsExhibit scope="shared" />
     </>

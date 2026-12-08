@@ -112,3 +112,27 @@ describe("starting peer sets", () => {
     for (const range of result.implied) expect(range.low.perShare!).toBeLessThanOrEqual(range.high.perShare!);
   });
 });
+
+describe("starting peers for a company read from its accounts", () => {
+  it("takes the saved set nearest its industry, that company included", () => {
+    // Unilever, household and personal products (SIC 2840): Procter & Gamble's set.
+    const { group, tickers } = startingPeers("UNILEV", "2840");
+    expect(group).toBe(STARTING_PEERS.PG!.group);
+    expect(tickers[0]).toBe("PG");
+    expect(tickers).toHaveLength(6);
+  });
+
+  it("sends an industry with no saved company to the closest set", () => {
+    // John Lewis, grocery stores (SIC 5411): the mass merchants and grocers.
+    expect(startingPeers("JL", "5411").tickers).toContain("WMT");
+  });
+
+  it("starts empty rather than guess from another industry", () => {
+    expect(startingPeers("XYZ", "9999")).toEqual({ group: null, tickers: [] });
+    expect(startingPeers("XYZ", null)).toEqual({ group: null, tickers: [] });
+  });
+
+  it("leaves a saved company's own set as it was", () => {
+    expect(startingPeers("KO", "2840").tickers).toEqual([...STARTING_PEERS.KO!.tickers]);
+  });
+});

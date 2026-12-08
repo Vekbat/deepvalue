@@ -84,8 +84,19 @@ function Frame({ initialView }: { initialView: string }) {
   // The title names the view, and a view chosen from the rail takes the focus to its headline, so a keyboard or
   // screen-reader user lands on what changed rather than staying on the rail.
   const viewLabel = VIEWS.find((entry) => entry.id === view)?.label ?? "";
+  // A company read from its accounts may have no ticker of its own, so it is named.
+  const pageTitle = `${company.report ? company.identity.name : company.identity.ticker} · ${viewLabel} · DeepValue`;
   useEffect(() => {
-    document.title = `${company.identity.ticker} · ${viewLabel} · DeepValue`;
+    // The route's own title can arrive after this runs (it is streamed); put this one back whenever the head changes.
+    const apply = (): void => {
+      if (document.title !== pageTitle) document.title = pageTitle;
+    };
+    apply();
+    const observer = new MutationObserver(apply);
+    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  }, [pageTitle]);
+  useEffect(() => {
     if (!moveFocus.current) return;
     moveFocus.current = false;
     const frame = requestAnimationFrame(() => {

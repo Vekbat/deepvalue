@@ -9,7 +9,7 @@ import { useWorkspace, useWorkspaceState } from "@/components/workspace/Workspac
 import { projectionBaseRevenue } from "@/engines/dcf/engine";
 import type { OperatingField, ProjectionHorizon } from "@/engines/shared/projections";
 import { annotate, caveatsFor } from "@/workspace/caveats";
-import { percent } from "@/workspace/format";
+import { percent, moneyUnit } from "@/workspace/format";
 import { clearOverride, setHorizon } from "@/workspace/store";
 import { assumptionTable, type AssumptionScope } from "@/workspace/tables/assumptions";
 
@@ -118,7 +118,7 @@ export function AssumptionsExhibit({ scope }: { scope: AssumptionScope }) {
       <Sheet
         id={`assumptions-${scope}`}
         caption="Operating assumptions"
-        unit="$ in millions"
+        unit={moneyUnit()}
         columns={table.columns}
         rows={marked.tables[0]!}
         previousRows={previousTable?.rows}
