@@ -9,7 +9,8 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "goldens:capture": "UPDATE_GOLDENS=1 vitest run tests/engines"
   },
   "dependencies": {
     "next": "16.5.1",

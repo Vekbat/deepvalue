@@ -1,0 +1,546 @@
+{
+  "transaction": {
+    "entry": {
+      "premiumPct": null,
+      "offerPrice": null,
+      "entryEnterpriseValue": 1000,
+      "entryEbitdaMultiple": 10,
+      "entryMethod": "multiple",
+      "dilutedShares": null,
+      "existingNetDebt": 250,
+      "transactionFees": 20,
+      "targetCashBalance": 50,
+      "cashUsedAtClose": 0
+    },
+    "debtTranches": [
+      {
+        "name": "Revolver (Undrawn at Close)",
+        "type": "revolver",
+        "initialBalance": 0,
+        "revolverCommitment": 50,
+        "interestRateType": "floating",
+        "fixedRate": null,
+        "baseRate": 0.05,
+        "spread": 0.025,
+        "mandatoryAmortPct": 0,
+        "cashSweepPct": 0,
+        "cashSweepPriority": 0,
+        "maturityYears": 5,
+        "callProtectionYears": 0,
+        "prepaymentPenaltyPct": 0,
+        "isPIK": false,
+        "pikRate": null,
+        "commitmentFeePct": 0.004
+      },
+      {
+        "name": "Term Loan B",
+        "type": "TLB",
+        "initialBalance": 400,
+        "interestRateType": "floating",
+        "fixedRate": null,
+        "baseRate": 0.05,
+        "spread": 0.03,
+        "mandatoryAmortPct": 0.01,
+        "cashSweepPct": 0.5,
+        "cashSweepPriority": 1,
+        "maturityYears": 7,
+        "callProtectionYears": 0,
+        "prepaymentPenaltyPct": 0,
+        "isPIK": false,
+        "pikRate": null,
+        "commitmentFeePct": null
+      },
+      {
+        "name": "Senior Notes",
+        "type": "seniorUnsecured",
+        "initialBalance": 200,
+        "interestRateType": "fixed",
+        "fixedRate": 0.08,
+        "baseRate": null,
+        "spread": null,
+        "mandatoryAmortPct": 0,
+        "cashSweepPct": 0,
+        "cashSweepPriority": 99,
+        "maturityYears": 8,
+        "callProtectionYears": 2,
+        "prepaymentPenaltyPct": 0,
+        "isPIK": false,
+        "pikRate": null,
+        "commitmentFeePct": null
+      }
+    ],
+    "sourcesAndUses": {
+      "uses": [
+        {
+          "name": "Equity Purchase Price",
+          "amount": 750
+        },
+        {
+          "name": "Refinance Existing Debt",
+          "amount": 300
+        },
+        {
+          "name": "Transaction Fees",
+          "amount": 20
+        }
+      ],
+      "sources": [
+        {
+          "name": "Revolver (Drawn at Close)",
+          "amount": 0
+        },
+        {
+          "name": "Term Loan B",
+          "amount": 400
+        },
+        {
+          "name": "Senior Notes",
+          "amount": 200
+        },
+        {
+          "name": "Sponsor Equity",
+          "amount": 470
+        }
+      ],
+      "totalSources": 1070,
+      "totalUses": 1070,
+      "excessOrShortfall": 0
+    },
+    "equityContribution": 470
+  },
+  "operating": {
+    "projectionYears": 5,
+    "revenueGrowth": [
+      0.05,
+      0.045,
+      0.04,
+      0.035,
+      0.03
+    ],
+    "ebitdaMargin": [
+      0.2,
+      0.2,
+      0.2,
+      0.2,
+      0.2
+    ],
+    "daPercent": [
+      0.04,
+      0.04,
+      0.04,
+      0.04,
+      0.04
+    ],
+    "sbcPercent": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "detailedCostBuild": {
+      "enabled": false,
+      "grossMargin": [
+        0.4,
+        0.4,
+        0.4,
+        0.4,
+        0.4
+      ],
+      "sgnaPercent": [
+        0.15,
+        0.15,
+        0.15,
+        0.15,
+        0.15
+      ],
+      "rdPercent": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "otherOpExPercent": [
+        0.05,
+        0.05,
+        0.05,
+        0.05,
+        0.05
+      ]
+    },
+    "taxRate": 0.25,
+    "capexPercent": [
+      0.03,
+      0.03,
+      0.03,
+      0.03,
+      0.03
+    ],
+    "nwcPercent": [
+      0.01,
+      0.01,
+      0.01,
+      0.01,
+      0.01
+    ],
+    "sofrForecast": [
+      0.045,
+      0.045,
+      0.045,
+      0.045,
+      0.045
+    ],
+    "sofrFlat": true,
+    "managementFee": 0,
+    "synergies": {
+      "total": 0,
+      "phaseInPct": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "oneTimeCosts": 0
+  },
+  "scenarios": {
+    "downside": {
+      "operating": {
+        "projectionYears": 5,
+        "revenueGrowth": [
+          0.030000000000000002,
+          0.024999999999999998,
+          0.02,
+          0.015000000000000003,
+          0.009999999999999998
+        ],
+        "ebitdaMargin": [
+          0.18000000000000002,
+          0.18000000000000002,
+          0.18000000000000002,
+          0.18000000000000002,
+          0.18000000000000002
+        ],
+        "daPercent": [
+          0.04,
+          0.04,
+          0.04,
+          0.04,
+          0.04
+        ],
+        "sbcPercent": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "detailedCostBuild": {
+          "enabled": false,
+          "grossMargin": [
+            0.4,
+            0.4,
+            0.4,
+            0.4,
+            0.4
+          ],
+          "sgnaPercent": [
+            0.15,
+            0.15,
+            0.15,
+            0.15,
+            0.15
+          ],
+          "rdPercent": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "otherOpExPercent": [
+            0.05,
+            0.05,
+            0.05,
+            0.05,
+            0.05
+          ]
+        },
+        "taxRate": 0.25,
+        "capexPercent": [
+          0.03,
+          0.03,
+          0.03,
+          0.03,
+          0.03
+        ],
+        "nwcPercent": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ],
+        "sofrForecast": [
+          0.045,
+          0.045,
+          0.045,
+          0.045,
+          0.045
+        ],
+        "sofrFlat": true,
+        "managementFee": 0,
+        "synergies": {
+          "total": 0,
+          "phaseInPct": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "oneTimeCosts": 0
+      },
+      "exit": {
+        "exitYear": 5,
+        "exitMultiple": 9,
+        "exitCostsPct": 0.02,
+        "mgmtDilutionPct": 0,
+        "dividendRecaps": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "base": {
+      "operating": {
+        "projectionYears": 5,
+        "revenueGrowth": [
+          0.05,
+          0.045,
+          0.04,
+          0.035,
+          0.03
+        ],
+        "ebitdaMargin": [
+          0.2,
+          0.2,
+          0.2,
+          0.2,
+          0.2
+        ],
+        "daPercent": [
+          0.04,
+          0.04,
+          0.04,
+          0.04,
+          0.04
+        ],
+        "sbcPercent": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "detailedCostBuild": {
+          "enabled": false,
+          "grossMargin": [
+            0.4,
+            0.4,
+            0.4,
+            0.4,
+            0.4
+          ],
+          "sgnaPercent": [
+            0.15,
+            0.15,
+            0.15,
+            0.15,
+            0.15
+          ],
+          "rdPercent": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "otherOpExPercent": [
+            0.05,
+            0.05,
+            0.05,
+            0.05,
+            0.05
+          ]
+        },
+        "taxRate": 0.25,
+        "capexPercent": [
+          0.03,
+          0.03,
+          0.03,
+          0.03,
+          0.03
+        ],
+        "nwcPercent": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ],
+        "sofrForecast": [
+          0.045,
+          0.045,
+          0.045,
+          0.045,
+          0.045
+        ],
+        "sofrFlat": true,
+        "managementFee": 0,
+        "synergies": {
+          "total": 0,
+          "phaseInPct": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "oneTimeCosts": 0
+      },
+      "exit": {
+        "exitYear": 5,
+        "exitMultiple": 10,
+        "exitCostsPct": 0.02,
+        "mgmtDilutionPct": 0,
+        "dividendRecaps": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "upside": {
+      "operating": {
+        "projectionYears": 5,
+        "revenueGrowth": [
+          0.07,
+          0.065,
+          0.06,
+          0.05500000000000001,
+          0.05
+        ],
+        "ebitdaMargin": [
+          0.22,
+          0.22,
+          0.22,
+          0.22,
+          0.22
+        ],
+        "daPercent": [
+          0.04,
+          0.04,
+          0.04,
+          0.04,
+          0.04
+        ],
+        "sbcPercent": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "detailedCostBuild": {
+          "enabled": false,
+          "grossMargin": [
+            0.4,
+            0.4,
+            0.4,
+            0.4,
+            0.4
+          ],
+          "sgnaPercent": [
+            0.15,
+            0.15,
+            0.15,
+            0.15,
+            0.15
+          ],
+          "rdPercent": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "otherOpExPercent": [
+            0.05,
+            0.05,
+            0.05,
+            0.05,
+            0.05
+          ]
+        },
+        "taxRate": 0.25,
+        "capexPercent": [
+          0.03,
+          0.03,
+          0.03,
+          0.03,
+          0.03
+        ],
+        "nwcPercent": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ],
+        "sofrForecast": [
+          0.045,
+          0.045,
+          0.045,
+          0.045,
+          0.045
+        ],
+        "sofrFlat": true,
+        "managementFee": 0,
+        "synergies": {
+          "total": 0,
+          "phaseInPct": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "oneTimeCosts": 0
+      },
+      "exit": {
+        "exitYear": 5,
+        "exitMultiple": 11,
+        "exitCostsPct": 0.02,
+        "mgmtDilutionPct": 0,
+        "dividendRecaps": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  }
+}
