@@ -1,8 +1,43 @@
 # Valuation Toolkit
 
-One web app for the core valuation methods, all running off the same company financials: discounted cash flow, trading comparables, precedent transactions, leveraged buyout, and a football field chart that summarizes them.
+One web app that values a US-listed company by each of the core methods, on the same financial statements: discounted cash flow, trading comparables, precedent transactions and a leveraged buyout, drawn together on a football field chart. Every number on screen can be traced: to the SEC filing and tag it was read from, to the formula that derived it, or to the assumption behind it.
 
-Work in progress. The full README arrives with the first public release.
+It runs with no account and no API key, on saved data for 25 companies. With keys it works for any US-listed company and adds two features that use Claude.
+
+> An educational tool. Nothing here is investment advice.
+
+## What it does
+
+- **Financials.** Five fiscal years, eight quarters and the last twelve months, built from SEC EDGAR's XBRL data. Each figure is marked by where it came from: read from a filing, derived from filed figures, or estimated where a company does not report a line. Select any figure to see its filing, period and tag.
+- **Shared assumptions.** One set of operating assumptions drives every model. A model can take its own value for a line, and the page says where it has.
+- **Discounted cash flow.** Projections, WACC build-up, terminal value by perpetuity growth, exit multiple or a blend, sensitivity tables, and a reverse DCF against the share price.
+- **Leveraged buyout.** Sources and uses, a debt package set in turns of EBITDA, cash sweep, returns by case, and the price a sponsor could pay for a target return.
+- **Trading comparables.** A peer set you choose, four multiples with quartiles, and the value each implies. Peer figures carry their filing sources too.
+- **Precedent transactions.** A deal table with entry, editing, CSV import and export.
+- **Football field.** A bar for every method on one axis, each with its figure in a table beneath it.
+- **Three cases.** Downside, base and upside for every model, from one set of base-case inputs.
+- **Excel export.** One workbook with every method. The DCF sheet is live formulas with a case selector; the rest are values, set in the app's colour code.
+- **Undo, everywhere.** Every edit can be undone, and the figures an edit moved are marked until the next one.
+
+## Where the numbers come from
+
+| What | Source |
+|---|---|
+| Financial statements | SEC EDGAR `companyfacts` (XBRL), mapped to one statement model in `src/data/mapping/` |
+| Share prices | Financial Modeling Prep, when a key is set; otherwise typed by hand |
+| Risk-free rate | US Treasury 10-year par yield |
+| Equity risk premium, industry betas | Aswath Damodaran's published data sets, January 2026 |
+
+Companies tag their filings differently, so the mapping is tested on real data: for all 25 saved companies every balance sheet balances and every cash flow statement sums to the change in cash, and where a line is missing or had to be estimated the app says so beside the number.
+
+## AI features
+
+Both run on the server, so the key never reaches the browser, and both are built so that the model's output is checked by code before it is shown.
+
+- **Reading a deal from its announcement.** Paste a press release; Claude returns the terms, each figure with the passage it was read from. The app then confirms the passage is in the text and contains the number. A figure that fails is shown struck through and is not added to the table.
+- **Valuation memo.** Claude writes a short note from a list of figures the app computed, and is given nothing else. Every figure in the note is then looked up in that list; one that is not there is flagged to the reader.
+
+How these are evaluated, on six real acquisition announcements filed with the SEC, is in [`evals/`](evals/README.md).
 
 ## Run it
 
@@ -11,21 +46,62 @@ npm install
 npm run dev
 ```
 
-Then open http://127.0.0.1:3000.
+Open http://127.0.0.1:3000. With nothing configured the app runs on its saved data.
 
-## Checks
+### Configuration
 
-```bash
-npm run typecheck
-npm run lint
-npm test
-npm run build
+Copy `.env.example` to `.env.local`. Every value is optional.
+
+| Variable | What it enables |
+|---|---|
+| `SEC_CONTACT_EMAIL` | Live statements for any US-listed company. The SEC asks automated clients to identify themselves with a contact address. |
+| `FMP_API_KEY` | Share prices and 52-week ranges from Financial Modeling Prep |
+| `ANTHROPIC_API_KEY` | The two Claude features |
+| `ANTHROPIC_MODEL` | A Claude model other than the default |
+| `DATA_MODE=demo` | Saved data only, whatever else is set |
+
+## How it is built
+
+Next.js (App Router), React, TypeScript, Tailwind. No database: a company's page is its statements plus the inputs you change, and every result is computed from those on each edit.
+
+```
+src/engines/     Pure calculation: DCF, LBO, comparables, precedents, football field.
+                 No React, no network, no clock; a test enforces it.
+src/data/        SEC EDGAR client, the mapping from XBRL tags to statements, saved company data.
+src/workspace/   The inputs for one company, undo and redo, and the tables each screen shows.
+src/export/      The Excel workbook, described as data, with an evaluator for its formulas.
+src/ai/          The two Claude features and the checks on their output.
+src/components/  The screens.
+evals/           The evaluation set for deal extraction.
 ```
 
-## Configuration
+### Tests
 
-Copy `.env.example` to `.env.local` and fill in the values. With no keys set, the app runs in demo mode on saved data.
+```bash
+npm test
+```
 
-## Disclaimer
+Over a thousand tests, all on saved data with the network switched off. Among them:
 
-This is an educational tool. Nothing in it is investment advice.
+- **Golden files** for the DCF and LBO engines, compared for exact equality, so a refactor cannot move a number unnoticed.
+- **Invariants**: sources equal uses, debt and cash never go negative, the IRR sets the sponsor's net present value to zero, the equity bridge reconciles to the share price, and the reverse DCF reproduces the market price it started from.
+- **The data mapping** against all 25 saved companies.
+- **The Excel export**: its formulas are evaluated for every saved company in every case and compared with the engine, line by line. The workbook has also been opened in Excel, where its own recalculation matches the app.
+- **The checks on Claude's output**, with answers that are right, wrong, invented and unsupported.
+
+Other checks: `npm run lint`, `npm run typecheck`, `npm run build`.
+
+## Design
+
+The interface follows a recorded design system, [`DESIGN.md`](DESIGN.md): a banker's pitch-book page made live. Its rules are few. Where a figure comes from is shown by its form, not by colour alone. Every exhibit has a title that states its finding and a source line at its foot. Nothing sits in a card.
+
+## Limits
+
+- US companies that file with the SEC under US GAAP. Banks, insurers and REITs load, with a warning that these methods do not describe how they are valued.
+- Comparables use last-twelve-months figures; there are no forward estimates.
+- With no market data key, share prices are typed in.
+- The LBO sheet of the Excel export is values, not formulas: its debt schedule solves interest and repayment together.
+
+## Licence
+
+MIT. See [`LICENSE`](LICENSE).

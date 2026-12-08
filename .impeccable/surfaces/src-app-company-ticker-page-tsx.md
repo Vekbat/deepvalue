@@ -11,7 +11,9 @@ Scope: the workspace for one company and every tab inside it (Overview, Financia
 
 Amendments after the build (2026-12-08), each a deliberate departure from the text below, which is kept as first written:
 
-- **Six views, not seven.** Overview, Financials, Comps, Precedents, DCF, LBO. The Overview is the football field: it leads with the chart of every method, so a separate view would repeat it.
+- **Seven views, and not the seven first listed.** Overview, Financials, Comps, Precedents, DCF, LBO, Memo. The Overview is the football field: it leads with the chart of every method, so a separate view would repeat it. Memo was added with the Claude features: a short note written from the model's results, with every figure in it checked against them by the app.
+- **Reading a deal from its announcement** is an exhibit on Precedents, under the deal form: pasted text in, the terms out, each figure beside the passage it was read from and struck through when the app cannot find it there.
+- **A view's own work outlives the view.** A written memo and a pasted announcement stay for as long as the company is open, so leaving a tab to change an assumption does not discard them.
 - **Export sits in the rail's foot**, with the theme control, not in the company bar. The bar has no room for it at the design width once the price, the case control and undo are in it.
 - **No units control.** Amounts are in $ millions throughout, stated in every table header.
 - **A share price can be typed** in the company bar, and peers' prices in the Comps table, when no market data source supplies them.
