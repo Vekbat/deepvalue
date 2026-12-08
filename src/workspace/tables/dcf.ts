@@ -261,14 +261,14 @@ export function sensitivityRows(
   const middleColumn = Math.floor(matrix.colValues.length / 2);
   const columns: SheetColumn[] = matrix.colValues.map((value, i) => ({
     key: `c${i}`,
-    label: columnKind === "percent" ? percent(value, 1) : multiple(value),
+    label: columnKind === "percent" ? percent(value, 2) : multiple(value),
     base: i === middleColumn,
   }));
   return {
     columns,
     rows: matrix.rowValues.map((wacc, r) => ({
       key: `r${r}`,
-      label: `WACC ${percent(wacc, 1)}`,
+      label: `WACC ${percent(wacc, 2)}`,
       style: r === middleRow ? ("total" as const) : undefined,
       cells: matrix.matrix[r]!.map((value, c) => ({ ...model(value, "perShare", formula), base: r === middleRow && c === middleColumn })),
     })),

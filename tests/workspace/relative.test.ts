@@ -66,7 +66,7 @@ describe("comparables in the workspace", () => {
     const subject = figures.get("AAPL")!;
     const inputs = choices(tech, { MSFT: 420 }) as WorkspaceInputs;
     const table = peerTable(compsFor(subject, inputs, { ...peersOf(["GOOGL", "AMZN", "META"]), MSFT: peer("MSFT") }), inputs, subject, null, noEdit);
-    expect(table.rows.map((row) => row.key)).toEqual(["MSFT", "GOOGL", "AMZN", "META", "section-statistics", "stat-upperQuartile", "stat-median", "stat-lowerQuartile", "stat-mean", "section-subject", "subject"]);
+    expect(table.rows.map((row) => row.key)).toEqual(["MSFT", "GOOGL", "AMZN", "META", "section-statistics", "stat-lowerQuartile", "stat-median", "stat-upperQuartile", "stat-mean", "section-subject", "subject"]);
     const typed = table.rows[0]!.cells![0]!;
     expect(typed.value).toBe(420);
     expect(typed.source.kind).toBe("input");

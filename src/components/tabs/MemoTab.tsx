@@ -3,6 +3,8 @@
 import { useEffect, useMemo, type ReactNode } from "react";
 import { memoSegments, memoText, type Memo, type MemoCheck } from "@/ai/memo";
 import { savedMemo } from "@/ai/saved";
+import { modelName } from "@/ai/modelName";
+import { longDate } from "@/workspace/format";
 import { useAiStatus } from "@/components/ai/useAiStatus";
 import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice, TextButton } from "@/components/ui/Notice";
@@ -182,7 +184,7 @@ function MemoPage({ written, reading, company }: { written: Written; reading: Re
         </section>
       )}
       <p className="mt-5 text-note text-ink-3">
-        Written by Claude ({written.model}){written.savedOn ? `, saved ${written.savedOn}` : ""} from {company}&apos;s results in this app. An
+        Written by {modelName(written.model)}{written.savedOn ? `, saved ${longDate(written.savedOn)}` : ""} from {company}&apos;s results in this app. An
         educational tool, not investment advice.
       </p>
     </article>

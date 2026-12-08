@@ -154,8 +154,11 @@ export function PrecedentsTab() {
   const wrong = (field: keyof DealEntry) =>
     problemFields.includes(field) ? ({ "aria-invalid": true, "aria-describedby": "add-deal-problems" } as const) : {};
 
+  // With no deals there is nothing to value yet: one exhibit says so and holds the ways to start, rather than two empty ones.
+  const empty = deals.length === 0;
   return (
     <>
+      {!empty && (
       <Exhibit
         lead
         title={title}
@@ -191,10 +194,20 @@ export function PrecedentsTab() {
           </ul>
         )}
       </Exhibit>
+      )}
 
       <Exhibit
-        title={deals.length === 0 ? "The deal table is empty" : `${deals.length} ${deals.length === 1 ? "deal" : "deals"}${allSample ? ", all samples" : ""}`}
-        description="Amounts in $ millions. Figures in blue can be edited in place."
+        lead={empty}
+        title={
+          empty
+            ? `No deals yet for ${name}: enter ${MINIMUM_DEALS} or more below, import a CSV file, or load the sample deals to see the method work`
+            : `${deals.length} ${deals.length === 1 ? "deal" : "deals"}${allSample ? ", all samples" : ""}`
+        }
+        description={
+          empty
+            ? "What acquirers paid for comparable businesses, as a multiple of their revenue and EBITDA, applied to this company's own figures, gives a range of value. Amounts in $ millions."
+            : "Amounts in $ millions. Figures in blue can be edited in place."
+        }
         notes={sourceNotes}
         actions={
           <>
@@ -296,7 +309,7 @@ export function PrecedentsTab() {
             : "Claude can read a deal's terms from its announcement; only the figures found in the text are kept")
         }
         description="Paste the press release or the summary of terms. Claude reads out the terms and the passage each figure came from; the app keeps only figures it finds in the text."
-        source="Source: the text you paste, read by Claude through this app's server. Tested on six real acquisition announcements filed with the SEC: 58 of 58 fields read correctly and none invented (claude-sonnet-5-5, Dec 8, 2026)."
+        source="Source: the text you paste, read by Claude through this app's server. Tested on six real acquisition announcements filed with the SEC: 58 of 58 fields read correctly and none invented (Claude Sonnet 5.5, Dec 8, 2026)."
       >
         <ExtractDeal
           onAdd={(deal) => {

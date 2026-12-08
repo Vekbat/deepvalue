@@ -14,6 +14,8 @@ interface ExhibitProps {
   notes?: ExhibitNote[];
   /** The first exhibit of a view: its title is the view's headline. */
   lead?: boolean;
+  /** An anchor, for a view's index of its exhibits. */
+  id?: string;
   children: ReactNode;
 }
 
@@ -21,9 +23,9 @@ interface ExhibitProps {
  * One page of the book: a takeaway for a title, the evidence beneath it, and
  * its sources at the foot.
  */
-export function Exhibit({ title, description, actions, source, notes, lead, children }: ExhibitProps) {
+export function Exhibit({ title, description, actions, source, notes, lead, id, children }: ExhibitProps) {
   return (
-    <section className="border-t border-ink pt-3 pb-8">
+    <section id={id} className="scroll-mt-[calc(var(--sheet-sticky-top,0px)+1rem)] border-t border-ink pt-3 pb-8">
       <header className="mb-3 flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="max-w-[78ch]">
           <h2 className={`${lead ? "text-title leading-tight max-[760px]:text-head max-[760px]:leading-snug" : "text-head leading-snug"} font-semibold text-balance text-ink`}>

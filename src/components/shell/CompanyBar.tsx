@@ -4,7 +4,8 @@ import { Redo2, RotateCcw, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { VALUATION_CASES, type ValuationCase } from "@/engines/shared/defaults";
-import { perShare } from "@/workspace/format";
+import { radioKeys } from "@/components/ui/radioKeys";
+import { industryName, perShare } from "@/workspace/format";
 import { setSharePrice } from "@/workspace/store";
 
 const CASE_LABEL: Record<ValuationCase, string> = { downside: "Downside", base: "Base", upside: "Upside" };
@@ -153,7 +154,7 @@ export function CompanyBar() {
         <p className="truncate text-note text-shell-ink-2 max-[760px]:hidden">
           {identity.ticker}
           {identity.exchange ? ` · ${identity.exchange}` : ""}
-          {identity.sicDescription ? ` · ${identity.sicDescription}` : ""}
+          {identity.sicDescription ? ` · ${industryName(identity.sicDescription)}` : ""}
         </p>
       </div>
 
@@ -182,7 +183,7 @@ export function CompanyBar() {
           aria-label="Case"
           className="flex rounded-control border border-shell-rule p-0.5 max-[760px]:col-start-2 max-[760px]:row-start-2"
         >
-          {VALUATION_CASES.map((valuationCase) => {
+          {VALUATION_CASES.map((valuationCase, index) => {
             const checked = valuationCase === activeCase;
             return (
               <button
@@ -190,7 +191,9 @@ export function CompanyBar() {
                 type="button"
                 role="radio"
                 aria-checked={checked}
+                tabIndex={checked ? 0 : -1}
                 onClick={() => store.getState().setCase(valuationCase)}
+                onKeyDown={radioKeys(index, VALUATION_CASES.length, (next) => store.getState().setCase(VALUATION_CASES[next]!))}
                 className={`h-7 rounded-[1px] px-2.5 max-[760px]:px-2 ${
                   checked ? "bg-shell-ink font-semibold text-shell" : "text-shell-ink-2 hover:text-shell-ink"
                 }`}

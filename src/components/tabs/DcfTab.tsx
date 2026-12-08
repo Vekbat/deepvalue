@@ -3,11 +3,12 @@
 import { useMemo } from "react";
 import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice, TextButton } from "@/components/ui/Notice";
+import { PageIndex } from "@/components/ui/PageIndex";
 import { Segmented } from "@/components/ui/Segmented";
 import { Sheet } from "@/components/ui/Sheet";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { annotate, caveatsFor } from "@/workspace/caveats";
-import { millions, percent, perShare, priceAttribution, priceName, signedPercent } from "@/workspace/format";
+import { longDate, millions, percent, perShare, priceAttribution, priceName, signedPercent } from "@/workspace/format";
 import type { DcfSettings, WorkspaceResults } from "@/workspace/model";
 import { setDcfSetting } from "@/workspace/store";
 import {
@@ -174,18 +175,29 @@ export function DcfTab() {
         <Sheet id="dcf-summary" caption="DCF valuation by case" unit="$ in millions" columns={now.summary.columns} rows={marked.summary.tables[0]!} previousRows={before?.summary.rows} />
       </Exhibit>
 
+      <PageIndex
+        items={[
+          { id: "assumptions", label: "Operating assumptions" },
+          { id: "dcf-projection", label: "Projection" },
+          { id: "dcf-wacc", label: "Discount rate" },
+          { id: "dcf-terminal", label: "Terminal value" },
+          { id: "dcf-sensitivity", label: "Sensitivity" },
+          { id: "dcf-reverse", label: "Reverse DCF" },
+        ]}
+      />
+
       <AssumptionsExhibit scope="dcf" />
 
-      <Exhibit title={projectionTitle} notes={marked.projection.notes} source={modelSource}>
+      <Exhibit id="dcf-projection" title={projectionTitle} notes={marked.projection.notes} source={modelSource}>
         <Sheet id={`dcf-projection-${activeCase}`} caption="DCF projections" unit="$ in millions" columns={now.projection.columns} rows={marked.projection.tables[0]!} previousRows={before?.projection.rows} />
       </Exhibit>
 
       <div className="grid grid-cols-2 gap-x-8 max-[1320px]:grid-cols-1">
-        <Exhibit
+        <Exhibit id="dcf-wacc"
           title={waccTitle}
           source={
             <>
-              Source: {riskFree ? `${riskFree.source}, ${riskFree.asOf}` : "US Treasury"}; {premium ? `${premium.source}, ${premium.asOf}` : "Damodaran"}.
+              Source: {riskFree ? `${riskFree.source}, ${longDate(riskFree.asOf)}` : "US Treasury"}; {premium ? `${premium.source}, ${premium.asOf}` : "Damodaran"}.
               {!industry.matched && " No industry match was found for this company, so the whole-market beta is the starting value."}
             </>
           }
@@ -193,7 +205,7 @@ export function DcfTab() {
           <Sheet id="dcf-wacc" caption="Cost of capital" columns={now.wacc.columns} rows={now.wacc.rows} previousRows={before?.wacc.rows} />
         </Exhibit>
 
-        <Exhibit
+        <Exhibit id="dcf-terminal"
           title={terminalTitle}
           actions={
             <Segmented
@@ -221,7 +233,7 @@ export function DcfTab() {
         </Exhibit>
       </div>
 
-      <Exhibit
+      <Exhibit id="dcf-sensitivity"
         title={sensitivityTitle}
         description="Value per share. Rows are WACC. The heavier row and column are the assumptions in use, and the reversed cell is the value they give."
         source={modelSource}
@@ -238,7 +250,7 @@ export function DcfTab() {
         </div>
       </Exhibit>
 
-      <Exhibit title={reverseTitle} description="What would have to be true for the model to agree with the share price." source={modelSource}>
+      <Exhibit id="dcf-reverse" title={reverseTitle} description="What would have to be true for the model to agree with the share price." source={modelSource}>
         <Sheet id={`dcf-reverse-${activeCase}`} caption="Reverse DCF" columns={now.reverse.columns} rows={now.reverse.rows} previousRows={before?.reverse.rows} />
       </Exhibit>
     </>

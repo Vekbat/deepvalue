@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef } from "react";
 import { CompanySearch, ThemeToggle } from "@/components/shell/Rail";
-import { Leader, SourcesPanel } from "@/components/shell/SourcesPanel";
+import { Leader, SourcesDock, SourcesPanel } from "@/components/shell/SourcesPanel";
 import { useFootballField } from "@/components/tabs/useFootballField";
 import { Exhibit } from "@/components/ui/Exhibit";
 import { RangeChart, type RangeRow } from "@/components/ui/RangeChart";
@@ -242,7 +242,7 @@ interface LedgerRow {
 const LEDGER: LedgerRow[] = [
   {
     claim: "Deal terms read by Claude are found in the text",
-    evidence: "58 of 58 fields read correctly and none invented, on six acquisition announcements filed with the SEC (claude-sonnet-5-5, Dec 8, 2026). Each figure comes with the passage it was read from; the app keeps it only if that passage is in the text and holds the number.",
+    evidence: "58 of 58 fields read correctly and none invented, on six acquisition announcements filed with the SEC (Claude Sonnet 5.5, Dec 8, 2026). Each figure comes with the passage it was read from; the app keeps it only if that passage is in the text and holds the number.",
   },
   {
     claim: "Every figure in a memo comes from the model",
@@ -323,7 +323,7 @@ function LandingPage({ companies }: { companies: { ticker: string; name: string 
       </div>
 
       <div className="min-w-0">
-        <main ref={scrollRef} className="px-6 pt-6 pb-12 max-[760px]:px-4 max-[760px]:pt-4">
+        <main ref={scrollRef} className="px-6 pt-6 pb-12 max-[1180px]:pb-16 max-[760px]:px-4 max-[760px]:pt-4">
           <TearSheet />
 
           <div className="mt-12">
@@ -416,6 +416,7 @@ function LandingPage({ companies }: { companies: { ticker: string; name: string 
         <SourcesPanel />
       </div>
 
+      {!hasSelection && <SourcesDock headline={CELL.dcf} />}
       <Leader scrollContainer={scrollRef} view={`landing-${ticker}`} />
     </div>
   );

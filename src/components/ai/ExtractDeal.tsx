@@ -9,6 +9,8 @@ import {
   type CheckedFigure,
 } from "@/ai/dealExtraction";
 import { savedExtraction } from "@/ai/saved";
+import { modelName } from "@/ai/modelName";
+import { longDate } from "@/workspace/format";
 import { Notice, TextButton } from "@/components/ui/Notice";
 import { useKept } from "@/components/workspace/WorkspaceProvider";
 import type { Deal } from "@/engines/precedents/engine";
@@ -72,7 +74,7 @@ function Reading({ answer, onAdd }: { answer: Answer; onAdd?: () => void }) {
   const { extraction, figures, stated, verified } = answer.checked;
   const failed = stated - verified;
   // The deal and the count are the exhibit's title; this line says what else is known and what is held back.
-  const terms = [extraction.announced ? `Announced ${extraction.announced}` : "No announcement date stated", `paid in ${CONSIDERATION_LABEL[extraction.consideration].toLowerCase()}`].join("; ");
+  const terms = [extraction.announced ? `Announced ${longDate(extraction.announced)}` : "No announcement date stated", `paid in ${CONSIDERATION_LABEL[extraction.consideration].toLowerCase()}`].join("; ");
   return (
     <div className="mt-4">
       <p className="text-ink-2">
@@ -91,7 +93,7 @@ function Reading({ answer, onAdd }: { answer: Answer; onAdd?: () => void }) {
       <div className="mt-3 flex flex-wrap items-center gap-3">
         {onAdd && <TextButton onClick={onAdd}>Add this deal to the table</TextButton>}
         <p className="text-note text-ink-3">
-          Read by Claude ({answer.model}){answer.savedOn ? `, saved ${answer.savedOn}` : ""}. Every figure was then checked against the text by
+          Read by {modelName(answer.model)}{answer.savedOn ? `, saved ${longDate(answer.savedOn)}` : ""}. Every figure was then checked against the text by
           the app, not by the model.
         </p>
       </div>
@@ -145,7 +147,7 @@ export function ExtractDeal({ onAdd }: { onAdd: (deal: Deal) => void }) {
   const add = (): void => {
     if (!answer) return;
     extractedCounter += 1;
-    onAdd(dealFromExtraction(answer.checked, `read-${Date.now().toString(36)}-${extractedCounter}`, `Read by Claude (${answer.model}) from pasted announcement text; each figure found in the text`));
+    onAdd(dealFromExtraction(answer.checked, `read-${Date.now().toString(36)}-${extractedCounter}`, `Read by ${modelName(answer.model)} from pasted announcement text; each figure found in the text`));
     setAdded(true);
   };
 

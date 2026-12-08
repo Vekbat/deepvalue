@@ -11,8 +11,10 @@ import type { SourcedValue } from "@/data/model";
 import { buildFootballField, METHOD_LABEL, METHOD_ORDER, type ValuationMethod, type ValuationRange } from "@/engines/football/engine";
 import { VALUATION_CASES } from "@/engines/shared/defaults";
 import { annotate, caveatsFor } from "@/workspace/caveats";
-import { percent, priceAttribution, type FigureKind } from "@/workspace/format";
+import { longDate, percent, priceAttribution, type FigureKind } from "@/workspace/format";
 import { ENTERED_PRICE_NOTE, NO_PRICE_NOTE, type WorkspaceResults } from "@/workspace/model";
+import { SAMPLE_DEALS } from "@/workspace/deals";
+import { addDeals } from "@/workspace/store";
 import { CASE_LABEL } from "@/workspace/tables/dcf";
 import { sponsorPriceRows } from "@/workspace/tables/lbo";
 import { relativeSummaryTable } from "@/workspace/tables/relative";
@@ -66,7 +68,7 @@ const selectCell = (id: string) => (): void => {
 };
 
 export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
-  const { company, quote, results, previousResults, notes, fieldNotes, unsupportedIndustry, sources, comps, precedents, previousComps, previousPrecedents, subject } =
+  const { company, quote, results, previousResults, notes, fieldNotes, unsupportedIndustry, sources, comps, precedents, previousComps, previousPrecedents, subject, store } =
     useWorkspace();
   const deals = useWorkspaceState((state) => state.inputs.deals);
   const previousDeals = useWorkspaceState((state) => state.previous?.deals ?? null);
@@ -159,7 +161,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
       const claims = subject.netDebtAndOtherClaims;
       const enterpriseValue = marketValue !== null && claims !== null ? marketValue + claims : null;
       rows.push(
-        { key: "section-market", label: quote.manual ? "At the share price entered" : `Market, ${quote.asOf}` },
+        { key: "section-market", label: quote.manual ? "At the share price entered" : `Market, ${longDate(quote.asOf)}` },
         {
           key: "sharePrice",
           label: "Share price ($)",
@@ -281,8 +283,14 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
         {field.missing.length > 0 && (
           <ul className="mb-4 space-y-1 text-ink-2">
             {field.missing.map((entry) => (
-              <li key={entry.id}>
-                <span className="font-semibold text-ink">{entry.label} is not on the chart.</span> {entry.reason}
+              <li key={entry.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span>
+                  <span className="font-semibold text-ink">Not on the chart: {entry.label.charAt(0).toLowerCase()}{entry.label.slice(1)}.</span> {entry.reason}
+                </span>
+                {/* With no deals yet, the method can still be seen at work on the sample deals, marked as samples throughout. */}
+                {entry.method === "precedents" && deals.length === 0 && (
+                  <TextButton onClick={() => store.getState().edit((current) => addDeals(current, SAMPLE_DEALS))}>Load the sample deals</TextButton>
+                )}
               </li>
             ))}
           </ul>

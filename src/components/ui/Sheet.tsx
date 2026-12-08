@@ -61,6 +61,8 @@ interface SheetProps {
   previousRows?: SheetRow[] | null;
   /** For a table with many columns: gives less of the width to the row labels. */
   compact?: boolean;
+  /** On a narrow screen, open scrolled to the last columns (the latest periods), with the labels kept in view. */
+  startAtEnd?: boolean;
 }
 
 const cellId = (sheetId: string, rowKey: string, columnKey: string): string => `${sheetId}/${rowKey}/${columnKey}`;
@@ -78,7 +80,22 @@ function moved(now: number | string | null, before: number | string | null | und
   return Math.abs(now - before) > Math.max(Math.abs(before), 1e-9) * 1e-9;
 }
 
-export function Sheet({ id, caption, unit, columns, rows, previousRows, compact }: SheetProps) {
+/** What a figure's form says, spoken: the forms are told by type and colour on screen, and in words here. */
+const SPOKEN_FORM: Record<FigureSource["kind"], string> = {
+  reported: ", reported in a filing",
+  market: ", a market price",
+  derived: ", derived from filed figures",
+  estimated: ", estimated",
+  input: ", an assumption",
+  entry: ", entered by you",
+  model: "",
+  missing: ", not available",
+};
+
+/** How far a table must overflow before it scrolls; less than this sits in the page's gutter. */
+const SCROLL_THRESHOLD = 24;
+
+export function Sheet({ id, caption, unit, columns, rows, previousRows, compact, startAtEnd }: SheetProps) {
   const selectedId = useWorkspaceState((state) => state.selected?.id ?? null);
   const selectionIsHere = selectedId?.startsWith(`${id}/`) ?? false;
 
@@ -94,13 +111,27 @@ export function Sheet({ id, caption, unit, columns, rows, previousRows, compact 
     return values;
   }, [previousRows, columns, id]);
 
-  // A table wider than the page scrolls sideways; its right edge fades while columns lie beyond it.
+  // A table that fits does not scroll, so its header sticks to the page under the company bar as the rows go by.
+  // A table much wider than the page scrolls sideways: its edges fade while columns lie beyond them, and the
+  // fade on the left starts after the row labels, which stay pinned.
   const scroller = useRef<HTMLDivElement>(null);
-  const [moreAfter, setMoreAfter] = useState(false);
+  const [scroll, setScroll] = useState({ scrolls: false, before: false, after: false, labelWidth: 0 });
   useEffect(() => {
     const box = scroller.current;
     if (!box) return;
-    const measure = (): void => setMoreAfter(box.scrollWidth > box.clientWidth + 1 && box.scrollLeft + box.clientWidth < box.scrollWidth - 1);
+    const measure = (): void => {
+      const scrolls = box.scrollWidth > box.clientWidth + SCROLL_THRESHOLD;
+      const labelWidth = box.querySelector("thead th")?.getBoundingClientRect().width ?? 0;
+      const next = {
+        scrolls,
+        before: scrolls && box.scrollLeft > 1,
+        after: scrolls && box.scrollLeft + box.clientWidth < box.scrollWidth - 1,
+        labelWidth: Math.round(labelWidth),
+      };
+      setScroll((current) =>
+        current.scrolls === next.scrolls && current.before === next.before && current.after === next.after && current.labelWidth === next.labelWidth ? current : next,
+      );
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(box);
@@ -111,6 +142,16 @@ export function Sheet({ id, caption, unit, columns, rows, previousRows, compact 
     };
   }, [rows.length, columns.length]);
 
+  // On a phone a statement opens on its latest periods. The wrapper only scrolls once it is known to overflow,
+  // so this waits for that, and happens once.
+  const opened = useRef(false);
+  useEffect(() => {
+    const box = scroller.current;
+    if (!box || !startAtEnd || !scroll.scrolls || opened.current || !window.matchMedia("(max-width: 760px)").matches) return;
+    opened.current = true;
+    box.scrollLeft = box.scrollWidth;
+  }, [scroll.scrolls, startAtEnd]);
+
   // Rows of figures are numbered for arrow-key movement; section headings are skipped.
   const figureRowIndex: number[] = [];
   for (let i = 0, next = 0; i < rows.length; i += 1) {
@@ -118,7 +159,14 @@ export function Sheet({ id, caption, unit, columns, rows, previousRows, compact 
   }
 
   return (
-    <div ref={scroller} className="sheet-scroll overflow-x-auto" data-more-after={moreAfter || undefined}>
+    <div
+      ref={scroller}
+      className={`sheet-scroll ${scroll.scrolls ? "overflow-x-auto" : "overflow-x-visible"}`}
+      data-scrolls={scroll.scrolls || undefined}
+      data-more-before={scroll.before || undefined}
+      data-more-after={scroll.after || undefined}
+      style={{ "--label-w": `${scroll.labelWidth}px` } as React.CSSProperties}
+    >
       <table className={`sheet figures${compact ? " compact" : ""}`} aria-label={caption}>
         <thead>
           <tr>
@@ -370,7 +418,7 @@ function FigureCell({ id, rowLabel, columnLabel, cell, row, column, selected, ta
       data-empty={editable && cell.value === null ? "true" : undefined}
       data-text={cell.text !== undefined ? "true" : undefined}
       aria-pressed={selected}
-      aria-label={`${rowLabel}, ${columnLabel}: ${display}${cell.source.kind === "estimated" ? ", estimated" : ""}${cell.base ? ", the assumptions in use" : ""}${editable ? ", editable" : ""}`}
+      aria-label={`${rowLabel}, ${columnLabel}: ${display}${SPOKEN_FORM[cell.source.kind]}${cell.source.kind === "input" && cell.source.overrides ? ", changed for one model only" : ""}${hasMoved ? ", moved by your last edit" : ""}${cell.base ? ", the assumptions in use" : ""}${editable ? ", editable" : ""}`}
       onClick={select}
       onDoubleClick={() => startEditing()}
       onKeyDown={onKeyDown}

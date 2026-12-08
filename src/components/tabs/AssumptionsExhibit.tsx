@@ -72,6 +72,7 @@ export function AssumptionsExhibit({ scope }: { scope: AssumptionScope }) {
 
   return (
     <Exhibit
+      id="assumptions"
       title={title}
       description={description}
       actions={

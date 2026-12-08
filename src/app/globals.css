@@ -179,11 +179,12 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* Running text never ends a paragraph on one short word. */
+/* Running text never ends a paragraph on one short word. Only the style is set, so text that must stay on one line
+   (a truncated name) keeps its no-wrap. */
 p,
 li,
 dd {
-  text-wrap: pretty;
+  text-wrap-style: pretty;
 }
 
 ::selection {
@@ -247,7 +248,8 @@ textarea {
 
 .sheet thead th {
   position: sticky;
-  top: 0;
+  /* Under the company bar while the page scrolls; a table that scrolls sideways keeps it at its own top. */
+  top: var(--sheet-sticky-top, 0px);
   z-index: 2;
   background: var(--paper);
   border-bottom: 1px solid var(--ink);
@@ -645,7 +647,24 @@ input[list]::-webkit-calendar-picker-indicator {
   }
 }
 
-/* A table wider than the page: its right edge fades while columns lie beyond it, so it reads as one that scrolls. */
+/* A table wider than the page: an edge fades while columns lie beyond it, so it reads as one that scrolls.
+   The left fade starts after the pinned row labels. */
+.sheet-scroll[data-scrolls] thead th {
+  top: 0;
+}
 .sheet-scroll[data-more-after] {
   mask-image: linear-gradient(to right, var(--ink) calc(100% - 3rem), transparent);
+}
+.sheet-scroll[data-more-before] {
+  mask-image: linear-gradient(to right, var(--ink) var(--label-w), transparent var(--label-w), var(--ink) calc(var(--label-w) + 2.5rem));
+}
+.sheet-scroll[data-more-before][data-more-after] {
+  mask-image: linear-gradient(
+    to right,
+    var(--ink) var(--label-w),
+    transparent var(--label-w),
+    var(--ink) calc(var(--label-w) + 2.5rem),
+    var(--ink) calc(100% - 3rem),
+    transparent
+  );
 }

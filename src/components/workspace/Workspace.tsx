@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CompanyBar } from "@/components/shell/CompanyBar";
 import { Rail, ShellFoot, type ViewLink } from "@/components/shell/Rail";
-import { Leader, SourcesPanel } from "@/components/shell/SourcesPanel";
+import { Leader, SourcesDock, SourcesPanel } from "@/components/shell/SourcesPanel";
 import { CompsTab } from "@/components/tabs/CompsTab";
 import { DcfTab } from "@/components/tabs/DcfTab";
 import { FinancialsTab } from "@/components/tabs/FinancialsTab";
@@ -48,6 +48,27 @@ function Frame({ initialView }: { initialView: string }) {
   const hasSelection = useWorkspaceState((state) => state.selected !== null);
   const [view, setView] = useState(initialView);
   const scrollRef = useRef<HTMLElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // Table headers stick under the company bar, whose height changes with the width (one row or two, or none on a phone).
+  useEffect(() => {
+    const bar = barRef.current;
+    const root = rootRef.current;
+    if (!bar || !root) return;
+    const measure = (): void => {
+      const sticks = getComputedStyle(bar).position === "sticky";
+      root.style.setProperty("--sheet-sticky-top", `${sticks ? bar.offsetHeight : 0}px`);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
 
   // The view lives in the address, so a view can be linked to and Back works,
   // but changing it never reloads the company.
@@ -67,18 +88,30 @@ function Frame({ initialView }: { initialView: string }) {
 
   // Where there is room for the sources panel, each view opens with its headline figure selected,
   // so the line from a number to its source is drawn before anything is clicked.
+  // A view whose rows arrive a moment later (Comps waits on its peers) is tried again for up to three seconds.
   useEffect(() => {
     if (!window.matchMedia("(min-width: 1181px)").matches) return;
-    const frame = requestAnimationFrame(() => {
+    let frame = 0;
+    let tries = 0;
+    const attempt = (): void => {
       const current = store.getState().selected;
       if (current && document.querySelector(`[data-cell-id="${CSS.escape(current.id)}"]`)) return;
       const candidates = document.querySelectorAll<HTMLButtonElement>(`[data-cell-id^="${HEADLINE_FIGURE[view] ?? ""}"]`);
       // Tables put their headline figure last in the selector's matches; the memo's headline reads left to right.
       const headline = HEADLINE_FIGURE[view] ? (view === "memo" ? candidates[0] : candidates[candidates.length - 1]) : undefined;
-      if (headline) headline.click();
-      else if (current) store.getState().select(null);
-    });
-    return () => cancelAnimationFrame(frame);
+      if (headline) {
+        headline.click();
+        return;
+      }
+      if (HEADLINE_FIGURE[view] && view !== "memo" && tries < 20) {
+        tries += 1;
+        frame = window.setTimeout(attempt, 150);
+        return;
+      }
+      if (current) store.getState().select(null);
+    };
+    frame = window.setTimeout(attempt, 0);
+    return () => window.clearTimeout(frame);
   }, [view, store]);
 
   // A figure that an edit has taken off the page is no longer selected: the panel never describes a number that is not there.
@@ -99,16 +132,16 @@ function Frame({ initialView }: { initialView: string }) {
 
   return (
     // The page itself scrolls. The rail, the company bar and the sources panel stay in view beside it.
-    <div className="relative grid min-h-dvh grid-cols-[14.5rem_minmax(0,1fr)_18.75rem] max-[1180px]:grid-cols-[14.5rem_minmax(0,1fr)] max-[760px]:grid-cols-1">
+    <div ref={rootRef} className="relative grid min-h-dvh grid-cols-[14.5rem_minmax(0,1fr)_18.75rem] max-[1180px]:grid-cols-[14.5rem_minmax(0,1fr)] max-[760px]:grid-cols-1">
       <div className="sticky top-0 z-30 h-dvh max-[760px]:static max-[760px]:h-auto">
         <Rail views={VIEWS} current={view} onSelect={selectView} dataLines={dataLines} />
       </div>
 
       <div className="min-w-0">
-        <div className="sticky top-0 z-20 max-[760px]:static">
+        <div ref={barRef} className="sticky top-0 z-20 max-[760px]:static">
           <CompanyBar />
         </div>
-        <main ref={scrollRef} className="px-6 pt-5 pb-10 max-[760px]:px-4 max-[760px]:pt-3">
+        <main ref={scrollRef} className="px-6 pt-5 pb-10 max-[1180px]:pb-16 max-[760px]:px-4 max-[760px]:pt-3">
           <RestoredNote />
           {view === "overview" && <OverviewTab onOpen={selectView} />}
           {view === "financials" && <FinancialsTab />}
@@ -133,6 +166,7 @@ function Frame({ initialView }: { initialView: string }) {
         <SourcesPanel />
       </div>
 
+      {!hasSelection && <SourcesDock headline={HEADLINE_FIGURE[view] ?? null} />}
       <Leader scrollContainer={scrollRef} view={view} />
     </div>
   );

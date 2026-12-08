@@ -70,9 +70,16 @@ export function plain(value: number | null | undefined, decimals = 0): string {
   return isNumber(value) ? negative(grouped(value, decimals), value, decimals) : MISSING;
 }
 
+const LONG_DATE = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+/** A date as a reader sees it: "2026-12-07" is "Dec 7, 2026". Anything that is not an ISO date is shown as it is. */
+export function longDate(iso: string): string {
+  return /^\d{4}-\d{2}-\d{2}/.test(iso) ? LONG_DATE.format(new Date(`${iso.slice(0, 10)}T00:00:00Z`)) : iso;
+}
+
 /** Where the share price in use came from, as a sentence for an exhibit's source line. */
 export function priceAttribution(quote: { source: string; asOf: string; manual?: boolean }): string {
-  return quote.manual ? "Share price entered by hand." : `Market price from ${quote.source}, ${quote.asOf}.`;
+  return quote.manual ? "Share price entered by hand." : `Market price from ${quote.source}, ${longDate(quote.asOf)}.`;
 }
 
 /** What to call the share price in a sentence: a market price, or the one the analyst typed. */
@@ -120,4 +127,19 @@ export function editableText(value: number, kind: FigureKind, decimals?: number)
   if (kind === "millions" || kind === "number") return value.toFixed(decimals ?? 0);
   if (kind === "perShare") return value.toFixed(2);
   return value.toFixed(decimals ?? 1);
+}
+
+/** SEC industry wording in plain words: "Services-General Medical & Surgical Hospitals, NEC" is "General medical and surgical hospitals". */
+export function industryName(sicDescription: string): string {
+  const cleaned = sicDescription
+    .replace(/^(Services|Retail|Wholesale)-/i, "")
+    .replace(/,?\s*(NEC|Etc\.?)$/i, "")
+    .replace(/\bEquip\b/g, "Equipment")
+    .replace(/\bCleang\b/g, "Cleaning")
+    .replace(/\s*&\s*/g, " and ")
+    .replace(/\s{2,}/g, " ")
+    .replace(/,\s*$/, "")
+    .trim();
+  const lower = cleaned.toLowerCase();
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
 }

@@ -40,7 +40,8 @@ function axisTicks(min: number, max: number, margin = 0): number[] {
   const rough = span / 5;
   const power = 10 ** Math.floor(Math.log10(rough));
   const step = [1, 2, 2.5, 5, 10].map((m) => m * power).find((candidate) => candidate >= rough) ?? rough;
-  const first = Math.floor(Math.max(min - margin, 0) / step) * step;
+  // The axis starts at the tick below the lowest bar, by half steps where that saves an empty stretch, never at zero by habit.
+  const first = Math.max(0, Math.floor((min - margin) / (step / 2)) * (step / 2));
   const last = Math.ceil((max + margin) / step) * step;
   const ticks: number[] = [];
   for (let value = first; value <= last + step * 0.001; value += step) ticks.push(Number(value.toFixed(6)));
@@ -118,7 +119,7 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
                 {row.mid !== undefined && (
                   // The marked point: an ink tick with a surface-coloured ring so it reads on the bar.
                   <span
-                    className="absolute top-1/2 h-5 w-0.5 -translate-x-1/2 -translate-y-1/2 bg-ink ring-2 ring-paper"
+                    className="absolute top-1/2 h-5 w-0.5 -translate-x-1/2 -translate-y-1/2 bg-ink ring-1 ring-paper"
                     style={{ left: `${((row.mid - row.low) / (row.high - row.low || 1)) * 100}%` }}
                   />
                 )}
@@ -139,7 +140,7 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
                 {perShare(row.high)}
               </span>
               <span
-                className="figures pointer-events-none absolute top-0 -translate-x-1/2 text-table leading-none whitespace-nowrap @[34rem]:hidden"
+                className="figures pointer-events-none absolute top-0 -translate-x-1/2 bg-paper px-0.5 text-table leading-none whitespace-nowrap @[34rem]:hidden"
                 style={{ left: `clamp(3.75rem, ${left + width / 2}%, calc(100% - 3.75rem))` }}
               >
                 {perShare(row.low)} to {perShare(row.high)}

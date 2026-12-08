@@ -149,7 +149,7 @@ const BALANCE_ROWS: RowSpec[] = [
 
 const CASH_FLOW_ROWS: RowSpec[] = [
   { section: "Operating" },
-  { key: "netIncome", label: "Net income" },
+  { key: "netIncome", label: "Net income, including noncontrolling interests" },
   { key: "depreciationAndAmortization", label: "Depreciation and amortization" },
   { key: "stockBasedCompensation", label: "Stock-based compensation", always: true },
   { key: "changeInWorkingCapital", label: "Change in working capital" },

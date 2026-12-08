@@ -48,7 +48,7 @@ export function useFootballField(): { field: FootballField; titleFor: (shown: Fo
         id: "lbo",
         method: "lbo",
         label: METHOD_LABEL.lbo,
-        basis: `What a sponsor can pay for a ${percent(SPONSOR_RETURN_BAND.demanding, 0)} to ${percent(SPONSOR_RETURN_BAND.minimum, 0)} return`,
+        basis: `What a sponsor can pay: for ${percent(SPONSOR_RETURN_BAND.demanding, 0)} a year at the low end, ${percent(SPONSOR_RETURN_BAND.minimum, 0)} at the high`,
         low: sponsor.atDemandingReturn,
         mid: null,
         high: sponsor.atMinimumReturn,
@@ -69,8 +69,18 @@ export function useFootballField(): { field: FootballField; titleFor: (shown: Fo
     const methodCount = new Set(weighed.map((range) => range.method)).size;
     if (!dcfRange) return `The DCF for ${name} cannot be computed on the current assumptions`;
     if (methodCount >= 3) {
-      return `${COUNT_WORD[methodCount] ?? methodCount} methods put ${name} between ${perShare(Math.min(...weighed.map((range) => range.low)))} and ${perShare(Math.max(...weighed.map((range) => range.high)))} a share${
-        shown.overlap ? `; every one of them covers ${perShare(shown.overlap.low)} to ${perShare(shown.overlap.high)}` : "; no single price sits inside every method's range"
+      const low = Math.min(...weighed.map((range) => range.low));
+      const high = Math.max(...weighed.map((range) => range.high));
+      const count = COUNT_WORD[methodCount] ?? String(methodCount);
+      // The analyst's question is where the price sits against value, so that leads when the methods agree on it.
+      if (quote && weighed.every((range) => range.high < quote.price)) {
+        return `Every method values ${name} below its ${perShare(quote.price)} ${quote.manual ? "entered price" : "share price"}, at ${perShare(low)} to ${perShare(high)} a share`;
+      }
+      if (quote && weighed.every((range) => range.low > quote.price)) {
+        return `Every method values ${name} above its ${perShare(quote.price)} ${quote.manual ? "entered price" : "share price"}, at ${perShare(low)} to ${perShare(high)} a share`;
+      }
+      return `${count} methods put ${name} at ${perShare(low)} to ${perShare(high)} a share${
+        shown.overlap ? `, and all of them cover ${perShare(shown.overlap.low)} to ${perShare(shown.overlap.high)}` : ""
       }${against}`;
     }
     if (lboRange) {

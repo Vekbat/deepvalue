@@ -63,6 +63,58 @@ function Tape({ terms, result, label }: { terms: Term[]; result: string; label: 
 
 const OP_WORD: Record<NonNullable<Term["op"]>, string> = { "+": "plus", "−": "minus", "×": "times", "÷": "divided by" };
 
+/**
+ * Below the width where the panel sits beside the page, it rises as a sheet only when a figure is selected.
+ * Until then this bar at the foot of the screen says it is there, and opens it on the view's headline figure.
+ */
+export function SourcesDock({ headline }: { headline: string | null }) {
+  const open = (): void => {
+    // Cell ids hold only letters, digits, dashes and slashes, so they sit in a quoted attribute selector as they are.
+    const cells = headline ? document.querySelectorAll<HTMLButtonElement>(`[data-cell-id^="${headline}"]`) : null;
+    const target = cells && cells.length > 0 ? cells[cells.length - 1] : document.querySelector<HTMLButtonElement>("button.cell[data-cell-id]");
+    target?.scrollIntoView({ block: "center" });
+    target?.click();
+  };
+  return (
+    <button
+      type="button"
+      onClick={open}
+      className="fixed inset-x-0 bottom-0 z-40 flex h-10 items-center justify-between border-t border-rule-strong bg-panel px-4 text-left min-[1181px]:hidden"
+    >
+      <span>
+        <span className="font-semibold">Sources</span>
+        <span className="text-ink-2"> · select any figure to see where it comes from</span>
+      </span>
+      <span aria-hidden className="text-ink-2">↑</span>
+    </button>
+  );
+}
+
+/** The selected figure in the panel, set in its table form. */
+const PANEL_FORM: Record<FigureSource["kind"], string> = {
+  reported: "text-sourced",
+  market: "text-sourced",
+  derived: "italic",
+  estimated: "italic",
+  input: "text-input border-b border-dotted border-current",
+  entry: "",
+  model: "",
+  missing: "text-ink-3",
+};
+
+/** True where the panel sits beside the page; false where it rises as a sheet. */
+function useWide(): boolean {
+  const [wide, setWide] = useState(true);
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 1181px)");
+    const update = (): void => setWide(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return wide;
+}
+
 function SourceDetail({ source, result, label }: { source: FigureSource; result: string; label: string }) {
   switch (source.kind) {
     case "reported":
@@ -153,6 +205,19 @@ const LEGEND: { sample: string; className: string; meaning: string; ring?: boole
 export function SourcesPanel() {
   const { store } = useWorkspace();
   const selected = useWorkspaceState((state) => state.selected);
+  const wide = useWide();
+
+  // Esc clears the selection, and with it the sheet on a narrow screen, unless a field or a menu is taking the key.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
+      if (store.getState().selected) store.getState().select(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [store]);
 
   return (
     <aside aria-label="Sources" className="flex h-full flex-col border-l border-rule bg-panel">
@@ -178,8 +243,10 @@ export function SourcesPanel() {
               {selected.label}
               {selected.period ? `, ${selected.period}` : ""}
             </p>
+            {/* The figure keeps the form it has in its table, so the panel never loses what the table said. */}
             <p id="source-anchor" className="figures mt-0.5 text-title leading-tight font-semibold">
-              {selected.display}
+              <span className={PANEL_FORM[selected.source.kind]}>{selected.display}</span>
+              {selected.source.kind === "estimated" && <span aria-hidden className="ml-1 inline-block size-2 rounded-full border border-current align-middle" />}
             </p>
             <p className="mt-4 mb-2 border-t border-rule-strong pt-2 font-semibold">{KIND_LABEL[selected.source.kind]}</p>
             <SourceDetail source={selected.source} result={selected.display} label={selected.label} />
@@ -192,8 +259,12 @@ export function SourcesPanel() {
         )}
       </div>
 
-      <footer className="shrink-0 border-t border-rule px-4 py-3">
-        <h3 className="mb-1.5 text-note font-semibold text-ink-2">How figures are marked</h3>
+      {/* Beside the page the legend is always open; as a sheet over the page it folds away behind its heading. */}
+      <details open={wide} className="group shrink-0 border-t border-rule px-4 py-3">
+        <summary className="mb-1.5 cursor-pointer list-none text-note font-semibold text-ink-2 min-[1181px]:pointer-events-none min-[1181px]:cursor-default">
+          How figures are marked
+          <span aria-hidden className="ml-1 inline-block transition-transform group-open:rotate-90 min-[1181px]:hidden">›</span>
+        </summary>
         <ul className="space-y-1 text-note">
           {LEGEND.map((entry) => (
             <li key={entry.meaning} className="grid grid-cols-[3.25rem_1fr] items-baseline gap-2">
@@ -212,7 +283,8 @@ export function SourcesPanel() {
             <span className="text-ink-2">Moved by your last edit</span>
           </li>
         </ul>
-      </footer>
+        <p className="mt-2 text-note text-ink-3">Keys: arrows move between figures, Enter edits, Esc cancels or clears, ⌘Z undoes, / searches.</p>
+      </details>
     </aside>
   );
 }

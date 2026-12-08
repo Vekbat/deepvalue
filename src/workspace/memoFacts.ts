@@ -11,7 +11,7 @@ import type { MarketQuote } from "@/data/providers/types";
 import { MULTIPLE_LABEL } from "@/engines/comps/engine";
 import type { PrecedentsResult } from "@/engines/precedents/engine";
 import { VALUATION_CASES } from "@/engines/shared/defaults";
-import { millions, multiple, percent, perShare } from "./format";
+import { industryName, longDate, millions, multiple, percent, perShare } from "./format";
 import { SPONSOR_RETURN_BAND, type WorkspaceInputs, type WorkspaceResults } from "./model";
 import type { PeerFigures } from "./peers";
 import type { CompsView } from "./relative";
@@ -81,7 +81,7 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
   const dollars = (value: number | null): string | null => (value === null ? null : "$" + millions(value / MILLION) + " million");
 
   // ── The company ───────────────────────────────────────────────────────────
-  if (company.identity.sicDescription) say("Industry", company.identity.sicDescription);
+  if (company.identity.sicDescription) say("Industry", industryName(company.identity.sicDescription));
   const derivedFrom = (formula: string): FigureSource => ({ kind: "derived", formula });
   add("Revenue, " + subject.period, dollars(subject.revenue), filed?.revenue ?? derivedFrom("From the company's filings."));
   add("EBITDA, " + subject.period, dollars(subject.ebitda), filed?.ebitda ?? derivedFrom("Operating income + depreciation and amortisation."));
@@ -94,7 +94,7 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
   );
   if (quote) {
     add(
-      quote.manual ? "Share price, entered by the analyst" : "Share price, " + quote.asOf,
+      quote.manual ? "Share price, entered by the analyst" : "Share price, " + longDate(quote.asOf),
       perShare(quote.price),
       quote.manual ? input("Typed in the company bar.") : { kind: "market", source: quote.source, asOf: quote.asOf },
     );

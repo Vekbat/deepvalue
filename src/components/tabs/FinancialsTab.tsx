@@ -64,7 +64,7 @@ export function FinancialsTab() {
   const conversion = cashFlow?.freeCashFlow !== null && cashFlow?.freeCashFlow !== undefined && netIncome ? cashFlow.freeCashFlow / netIncome : null;
   const cashFlowTitle =
     conversion !== null && netIncome !== null && netIncome > 0
-      ? `Free cash flow is ${percent(conversion, 0)} of net income over the latest twelve months`
+      ? `Free cash flow is ${percent(conversion, 0)} of net income to shareholders over the latest twelve months`
       : "Cash flow statement";
 
   const toggle = (
@@ -82,13 +82,13 @@ export function FinancialsTab() {
   return (
     <>
       <Exhibit lead title={incomeTitle} actions={toggle} notes={tables.income.notes} source={sourceLine}>
-        <Sheet id={`income-${view}`} caption="Income statement" unit="$ in millions" columns={tables.columns} rows={tables.income.tables[0]!} />
+        <Sheet startAtEnd id={`income-${view}`} caption="Income statement" unit="$ in millions" columns={tables.columns} rows={tables.income.tables[0]!} />
       </Exhibit>
       <Exhibit title={balanceTitle} notes={tables.balance.notes} source={sourceLine}>
-        <Sheet id={`balance-${view}`} caption="Balance sheet" unit="$ in millions" columns={tables.columns} rows={tables.balance.tables[0]!} />
+        <Sheet startAtEnd id={`balance-${view}`} caption="Balance sheet" unit="$ in millions" columns={tables.columns} rows={tables.balance.tables[0]!} />
       </Exhibit>
       <Exhibit title={cashFlowTitle} notes={tables.cashFlow.notes} source={sourceLine}>
-        <Sheet id={`cashflow-${view}`} caption="Cash flow statement" unit="$ in millions" columns={tables.columns} rows={tables.cashFlow.tables[0]!} />
+        <Sheet startAtEnd id={`cashflow-${view}`} caption="Cash flow statement" unit="$ in millions" columns={tables.columns} rows={tables.cashFlow.tables[0]!} />
       </Exhibit>
       <AssumptionsExhibit scope="shared" />
     </>

@@ -17,7 +17,7 @@ import {
 } from "@/engines/comps/engine";
 import { DEAL_MULTIPLE_KINDS, DEAL_MULTIPLE_LABEL, type Deal, type PrecedentsResult } from "@/engines/precedents/engine";
 import type { Statistics } from "@/engines/shared/statistics";
-import type { FigureKind } from "@/workspace/format";
+import { longDate, type FigureKind } from "@/workspace/format";
 import type { WorkspaceInputs } from "@/workspace/model";
 import { marketValue, tradingMetrics, type PeerFigures } from "@/workspace/peers";
 import type { PeerSourceField } from "@/workspace/peerSources";
@@ -60,9 +60,9 @@ const MULTIPLE_FORMULA: Record<MultipleKind, string> = {
 const NO_MULTIPLE = "No multiple: it needs a share price, and a positive figure to divide by.";
 
 const STATISTIC_ROWS: { key: keyof Statistics; label: string; meaning: string }[] = [
-  { key: "upperQuartile", label: "Upper quartile", meaning: "Three quarters of the peers are at or below this." },
-  { key: "median", label: "Median", meaning: "Half the peers are above this and half below." },
   { key: "lowerQuartile", label: "Lower quartile", meaning: "A quarter of the peers are at or below this." },
+  { key: "median", label: "Median", meaning: "Half the peers are above this and half below." },
+  { key: "upperQuartile", label: "Upper quartile", meaning: "Three quarters of the peers are at or below this." },
   { key: "mean", label: "Mean", meaning: "The simple average of the peers." },
 ];
 
@@ -298,7 +298,7 @@ export function dealTable(result: PrecedentsResult, edit: Edit): Table {
     onEdit: (next) => edit((current) => updateDeal(current, deal.id, spec.field, next)),
     source: {
       kind: "input",
-      basis: `${spec.basis} ${deal.target}, acquired by ${deal.acquirer}${deal.announced ? `, announced ${deal.announced}` : ""}; paid in ${CONSIDERATION_WORDS[deal.consideration]}.${deal.sample ? " This is a sample deal: an illustration, not a real transaction." : deal.source ? ` Source: ${deal.source}.` : ""}`,
+      basis: `${spec.basis} ${deal.target}, acquired by ${deal.acquirer}${deal.announced ? `, announced ${longDate(deal.announced)}` : ""}; paid in ${CONSIDERATION_WORDS[deal.consideration]}.${deal.sample ? " This is a sample deal: an illustration, not a real transaction." : deal.source ? ` Source: ${deal.source}.` : ""}`,
     },
   });
 

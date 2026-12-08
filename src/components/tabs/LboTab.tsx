@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice } from "@/components/ui/Notice";
 import { Segmented } from "@/components/ui/Segmented";
+import { PageIndex } from "@/components/ui/PageIndex";
 import { Sheet } from "@/components/ui/Sheet";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { annotate, caveatsFor } from "@/workspace/caveats";
@@ -87,10 +88,10 @@ export function LboTab() {
       : `At ${multiple(inputs.deal.entryMultiple)} EBITDA`;
   const summaryTitle =
     base.ok && base.output.returns.grossIrr !== null && base.output.returns.grossMoic !== null
-      ? `${priced}, a buyout of ${company.identity.name} returns ${percent(base.output.returns.grossIrr)} a year and ${multiple(base.output.returns.grossMoic)} the equity over ${hold} years in the base case`
+      ? `${priced}, a leveraged buyout (LBO) of ${company.identity.name} returns ${percent(base.output.returns.grossIrr)} a year and ${multiple(base.output.returns.grossMoic)} the equity over ${hold} years in the base case`
       : base.ok
-        ? `${priced}, the buyout does not return the sponsor's equity in the base case`
-        : "The buyout cannot be computed with these terms";
+        ? `${priced}, the leveraged buyout (LBO) does not return the sponsor's equity in the base case`
+        : "The leveraged buyout (LBO) cannot be computed with these terms";
 
   const entryValue = results.transaction.entry.entryEnterpriseValue ?? 0;
   const entryMultiple = multiple(results.transaction.entry.entryEbitdaMultiple ?? null);
@@ -148,8 +149,19 @@ export function LboTab() {
         <Sheet id="lbo-summary" caption="LBO returns by case" unit="$ in millions" columns={now.summary.columns} rows={marked.summary.tables[0]!} previousRows={before?.summary.rows} />
       </Exhibit>
 
+      <PageIndex
+        items={[
+          { id: "lbo-deal", label: "Deal terms" },
+          { id: "lbo-structure", label: "Sources and uses" },
+          { id: "lbo-debt", label: "Debt" },
+          { id: "assumptions", label: "Operating assumptions" },
+          { id: "lbo-projection", label: "Cash flow and debt" },
+          { id: "lbo-sensitivity", label: "Sensitivity" },
+        ]}
+      />
+
       <div className="grid grid-cols-2 gap-x-8 max-[1320px]:grid-cols-1">
-        <Exhibit
+        <Exhibit id="lbo-deal"
           title={dealTitle}
           actions={
             canPriceOffPremium ? (
@@ -170,12 +182,12 @@ export function LboTab() {
           <Sheet id="lbo-deal" caption="Deal terms" unit="$ in millions" columns={now.deal.columns} rows={marked.deal.tables[0]!} previousRows={before?.deal.rows} />
         </Exhibit>
 
-        <Exhibit title={structureTitle} source={modelSource}>
+        <Exhibit id="lbo-structure" title={structureTitle} source={modelSource}>
           <Sheet id="lbo-sources-uses" caption="Sources and uses of funds" columns={now.sourcesAndUses.columns} rows={now.sourcesAndUses.rows} previousRows={before?.sourcesAndUses.rows} />
         </Exhibit>
       </div>
 
-      <Exhibit
+      <Exhibit id="lbo-debt"
         title="The debt package, tranche by tranche"
         description="Amounts are set in turns of last-twelve-months EBITDA. Sponsor equity is whatever the debt does not cover."
         source={modelSource}
@@ -186,13 +198,13 @@ export function LboTab() {
       <AssumptionsExhibit scope="lbo" />
 
       {now.projection && (
-        <Exhibit title={projectionTitle} notes={marked.projection?.notes} source={modelSource}>
+        <Exhibit id="lbo-projection" title={projectionTitle} notes={marked.projection?.notes} source={modelSource}>
           <Sheet id={`lbo-projection-${activeCase}`} caption="LBO cash flow, debt and credit ratios" unit="$ in millions" columns={now.projection.columns} rows={marked.projection?.tables[0] ?? now.projection.rows} previousRows={before?.projection?.rows} />
         </Exhibit>
       )}
 
       {now.exitGrid && now.entryGrid && (
-        <Exhibit title={sensitivityTitle} description="Sponsor internal rate of return. The heavier row and column are the assumptions in use, and the reversed cell is the return they give." source={modelSource}>
+        <Exhibit id="lbo-sensitivity" title={sensitivityTitle} description="Sponsor internal rate of return. The heavier row and column are the assumptions in use, and the reversed cell is the return they give." source={modelSource}>
           <div className="space-y-6">
             <div>
               <h3 className="mb-1.5 font-semibold">Exit multiple against exit year</h3>
