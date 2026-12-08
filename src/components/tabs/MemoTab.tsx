@@ -248,6 +248,18 @@ export function MemoTab() {
       );
     }
     const parts: string[] = [];
+    // A saved memo is read against the model as it stands, like a written one; with no key it cannot be written again.
+    if (!written && changed.length > 0) {
+      parts.push(
+        `The model has changed since this memo was saved: ${changed.length} of its ${figures.length} figures no longer match the tabs and are struck out where they appear; do not rely on them.`,
+        "Writing a new memo needs an Anthropic API key. Reset the assumptions to see the memo as it was saved.",
+      );
+      return (
+        <div className="mb-4">
+          <Notice tone="warning">{parts.join(" ")}</Notice>
+        </div>
+      );
+    }
     if (stale) {
       parts.push(
         changed.length > 0

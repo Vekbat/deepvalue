@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-08T12:00:00.000Z",
+  "generatedAt": "2026-12-08T18:00:00.000Z",
   "title": "Design System: Valuation Toolkit",
   "extensions": {
     "colorMeta": {
@@ -211,11 +211,11 @@
       },
       "lead": {
         "displayName": "Lead",
-        "purpose": "Product wordmark, share price, start-page intro. 15px."
+        "purpose": "Product wordmark, share price, start-page intro. 15px. The memo's summary paragraph is also this size, at weight 400."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "Interface text, descriptions, controls. 13px, 1.45."
+        "purpose": "Interface text, descriptions, controls. 13px, 1.45. In the memo, section headings are Body at 600."
       },
       "table-figure": {
         "displayName": "Table figure",
@@ -363,6 +363,38 @@
       "description": "A takeaway title under a 1px ink rule, with its source line at the foot.",
       "html": "<section class=\"ds-ex\"><h2>The DCF puts the company at $92.10 to $141.60 a share, against $118.40 in the market</h2><p class=\"ds-desc\">Value per share by method.</p><footer><p>Source: model output on the assumptions in each tab.</p></footer></section>",
       "css": ".ds-ex{width:380px;border-top:1px solid oklch(0.225 0.018 262);padding-top:12px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262);}.ds-ex h2{margin:0;font-size:18px;line-height:1.375;font-weight:600;text-wrap:balance}.ds-desc{margin:4px 0 12px;color:oklch(0.4 0.018 262)}.ds-ex footer{font-size:11px;line-height:1.5;color:oklch(0.5 0.016 262);margin-top:8px}.ds-ex footer p{margin:0}"
+    },
+    {
+      "name": "Text button, disabled",
+      "kind": "button",
+      "refersTo": "text-button-disabled",
+      "description": "While Claude is working the button is disabled and its label is in the present tense.",
+      "html": "<button class=\"ds-btn\">Write the memo</button> <button class=\"ds-btn\" disabled aria-disabled=\"true\">Writing the memo</button>",
+      "css": ".ds-btn{height:28px;padding:0 10px;border:1px solid oklch(0.7 0.012 255);border-radius:2px;background:oklch(0.988 0.003 250);color:oklch(0.225 0.018 262);font:600 13px Archivo, ui-sans-serif, system-ui, sans-serif;cursor:pointer}.ds-btn:hover{background:oklch(0.935 0.009 250)}.ds-btn:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:1px}.ds-btn:disabled{cursor:default;border-color:oklch(0.885 0.008 250);color:oklch(0.5 0.016 262)}.ds-btn:disabled:hover{background:oklch(0.988 0.003 250)}"
+    },
+    {
+      "name": "Multi-line field",
+      "kind": "input",
+      "refersTo": "text-area",
+      "description": "The announcement field: six rows, read-only while Claude reads, invalid with an error border and tint tied to a notice above it. The hint beside the button stays neutral.",
+      "html": "<div class=\"ds-ta\"><div class=\"ds-err\" id=\"ds-ta-msg\">Paste the announcement's text first.</div><label for=\"ds-ta-f\">Announcement text <i>· up to 400,000 characters</i></label><textarea id=\"ds-ta-f\" rows=\"4\" aria-invalid=\"true\" aria-describedby=\"ds-ta-msg\"></textarea><p><button class=\"ds-b\">Read the terms</button> <span>The text is sent to Claude through this app's server.</span></p></div>",
+      "css": ".ds-ta{width:340px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262)}.ds-err{padding:8px 12px;margin-bottom:10px;border:1px solid oklch(0.47 0.18 28);border-radius:2px;background:oklch(0.955 0.03 28)}.ds-ta label{display:block;margin-bottom:4px;font-size:11px;color:oklch(0.4 0.018 262)}.ds-ta i{font-style:normal;color:oklch(0.5 0.016 262)}.ds-ta textarea{box-sizing:border-box;display:block;width:100%;padding:6px 8px;border:1px solid oklch(0.7 0.012 255);border-radius:2px;background:oklch(0.988 0.003 250);color:oklch(0.225 0.018 262);font:inherit}.ds-ta textarea[aria-invalid=\"true\"]{border-color:oklch(0.47 0.18 28);background:oklch(0.955 0.03 28)}.ds-ta textarea:read-only{color:oklch(0.4 0.018 262)}.ds-ta textarea:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:1px}.ds-ta p{display:flex;gap:12px;align-items:center;margin:8px 0 0}.ds-ta p span{font-size:11px;color:oklch(0.5 0.016 262)}.ds-b{height:28px;padding:0 10px;border:1px solid oklch(0.7 0.012 255);border-radius:2px;background:oklch(0.988 0.003 250);color:oklch(0.225 0.018 262);font:600 13px Archivo, ui-sans-serif, system-ui, sans-serif}"
+    },
+    {
+      "name": "Reading result table",
+      "kind": "custom",
+      "refersTo": "reading-row-failed-verdict",
+      "description": "The result of reading text: one hairline per row under an ink rule, a narrow figure, the app's verdict in words, the quoted passage, a basis note. A figure that fails the check is struck through in quiet ink and its verdict is in error colour.",
+      "html": "<table class=\"ds-rt\"><tbody><tr><th>Enterprise value ($ millions)</th><td class=\"ds-n\">3,200</td><td><p>Found in the text</p><p class=\"ds-q\">“a total enterprise value of approximately $3.2 billion”</p><p class=\"ds-basis\">includes assumed net debt</p></td></tr><tr><th>Equity value ($ millions)</th><td class=\"ds-n ds-x\">2,790</td><td><p class=\"ds-bad\">The passage is in the text, but this figure is not in it, so the figure is not added.</p><p class=\"ds-q\">“including the assumption of $410 million in net debt”</p></td></tr></tbody></table>",
+      "css": ".ds-rt{width:420px;border-collapse:collapse;border-top:1px solid oklch(0.225 0.018 262);font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:12.5px;line-height:1.3;color:oklch(0.225 0.018 262)}.ds-rt tr{border-bottom:1px solid oklch(0.885 0.008 250);vertical-align:top}.ds-rt th{padding:6px 16px 6px 0;text-align:left;font-weight:400;color:oklch(0.4 0.018 262)}.ds-rt td{padding:6px 0}.ds-rt .ds-n{padding-right:16px;text-align:right;font-weight:600;font-stretch:82%;font-variant-numeric:tabular-nums lining-nums}.ds-rt .ds-x{font-weight:400;color:oklch(0.5 0.016 262);text-decoration:line-through}.ds-rt p{margin:0}.ds-q{margin-top:2px!important;color:oklch(0.4 0.018 262)}.ds-basis{margin-top:2px!important;font-size:11px;color:oklch(0.5 0.016 262)}.ds-bad{font-weight:600;color:oklch(0.47 0.18 28)}"
+    },
+    {
+      "name": "Memo prose with figures",
+      "kind": "custom",
+      "refersTo": "memo-page",
+      "description": "A 68ch page: summary at the Lead size, a section heading, a paragraph with figures in their source forms (blue dotted input, green market, derived italic, model upright) and one the app cannot find, struck through in error colour; caveats as numbered notes keyed in claret; the attribution line in the note size.",
+      "html": "<article class=\"ds-memo\"><p class=\"ds-sum\">Three methods have results, against a share price of <button class=\"ds-f ds-m\">$475.12</button>. A financial buyer could pay <button class=\"ds-f\">$466.54</button>.</p><h3>Discounted cash flow</h3><p>Cash flows are discounted at <s class=\"ds-un\">7.06%</s> over <button class=\"ds-f ds-i\">5</button> years, with an exit multiple of <button class=\"ds-f ds-i\">9.6x</button>.</p><div class=\"ds-cav\"><h3>Before relying on this</h3><ol><li><b>1</b><span>Operating income is estimated, so the margins are too.</span></li></ol></div><p class=\"ds-att\">Written by Claude from the results in this app. An educational tool, not investment advice.</p></article>",
+      "css": ".ds-memo{width:420px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262)}.ds-memo p{margin:6px 0 0;line-height:1.625}.ds-memo .ds-sum{margin:0;font-size:15px}.ds-memo h3{margin:20px 0 0;font-size:13px;font-weight:600}.ds-f{display:inline;padding:0;border:0;border-radius:1px;background:none;font:inherit;font-stretch:82%;font-variant-numeric:proportional-nums lining-nums;color:oklch(0.225 0.018 262);cursor:pointer}.ds-f:hover{background:oklch(0.935 0.009 250)}.ds-f:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:1px}.ds-m{color:oklch(0.4 0.105 158)}.ds-i{color:oklch(0.44 0.2 264);text-decoration:underline dotted 1px;text-underline-offset:0.2em}.ds-un{font-stretch:82%;font-variant-numeric:proportional-nums lining-nums;color:oklch(0.47 0.18 28);text-decoration:line-through 1.5px}.ds-cav{margin-top:20px;padding-top:12px;border-top:1px solid oklch(0.885 0.008 250)}.ds-cav h3{margin:0}.ds-cav ol{margin:6px 0 0;padding:0;list-style:none;color:oklch(0.4 0.018 262);line-height:1.625}.ds-cav li{display:grid;grid-template-columns:1.25rem 1fr}.ds-cav b{font-weight:600;color:oklch(0.44 0.14 14)}.ds-att{margin-top:20px!important;font-size:11px;color:oklch(0.5 0.016 262)}"
     }
   ],
   "narrative": {
@@ -375,8 +407,10 @@
       "Blue, green and ink are the modelling colour code and are never used for decoration.",
       "Flat at rest. Shadow appears only on surfaces that float over the page.",
       "Amounts are always $ millions; negatives are in parentheses; a missing figure is an em dash, never zero.",
-      "Six views in one world: Overview, Financials, Comps, Precedents, DCF, LBO. Comps and Precedents reuse the exhibit, the sheet and the figure cell; they add fields, text cells and sample data, not a new vocabulary.",
-      "Sample data is always named as such and never drawn as a real method."
+      "Seven views in one world: Overview, Financials, Comps, Precedents, DCF, LBO, Memo. Comps and Precedents reuse the exhibit, the sheet and the figure cell; they add fields, text cells and sample data, not a new vocabulary. The two features that use Claude (reading a deal from an announcement on Precedents, and the Memo) stay inside the same world: they add a multi-line field, a result table of sentences and a page of prose, and every figure Claude returns is checked by the app and shown in the same source forms.",
+      "Sample data is always named as such and never drawn as a real method.",
+      "A figure Claude gives that the app cannot find is struck through where it stands, in a quiet or an error ink. It is never hidden, softened or counted.",
+      "What a view has made (a written memo, a pasted announcement and its reading) is kept while the company is open, so leaving a view to change an assumption does not discard it."
     ],
     "rules": [
       {
@@ -406,7 +440,12 @@
       },
       {
         "name": "The Takeaway Title Rule",
-        "body": "An exhibit title is a sentence stating what the exhibit shows, computed from the exhibit's own data. It is never a label such as \"Overview\".",
+        "body": "An exhibit title is a sentence stating what the exhibit shows, computed from the exhibit's own data. It is never a label such as \"Overview\". The reader exhibit's title is computed from its reading (the target, the acquirer, how many figures were found in the text); the memo's title is the memo's own headline, with its figures traced like any other in the memo. Before there is a reading or a memo, the title says what the exhibit will do or, in a copy with no key, that it cannot.",
+        "section": "typography"
+      },
+      {
+        "name": "The Prose Figures Rule",
+        "body": "A figure inside running text keeps the narrow face and its source form (market green, input blue with a dotted underline, derived italic, model upright) but sets proportional lining digits, no padding and no fixed width, so the sentence reads as a sentence. It stays on one line with the punctuation that follows it. A figure in prose is a control that opens the fact it was matched to in the sources panel.",
         "section": "typography"
       },
       {
@@ -428,7 +467,11 @@
       "Do place chart values the same way for every bar of a chart, by the chart's own width.",
       "Do tie an invalid field to an error message above the fields with `aria-invalid` and `aria-describedby`.",
       "Do set words in a table of figures left at normal width, and put a row's remove control beside its label.",
-      "Do use the text button for every text-bearing action in the work area."
+      "Do use the text button for every text-bearing action in the work area, and disable it with a present-tense label while the work is out.",
+      "Do strike through a figure Claude gave that the app cannot find, in place, in error ink with its unit, and say why in words; the check is the app's, and the page says so.",
+      "Do give every Claude request a visible status line that is a polite live region, and mark the result area `aria-busy`.",
+      "Do set prose at a 68ch measure, with caveats as numbered notes keyed in claret, and put figures in prose in their source form with proportional digits.",
+      "Do let a table wider than its column fade at its right edge while columns lie beyond it."
     ],
     "donts": [
       "Don't build a fintech dashboard of metric tiles, or a terminal costume (no monospace display, no phosphor greens on black).",
@@ -440,7 +483,10 @@
       "Don't show zero for a missing line.",
       "Don't draw sample data as a solid bar, or count it among the methods.",
       "Don't size a reference mark from the scale; it follows its label in em.",
-      "Don't introduce a second typeface; width and weight are the system's range."
+      "Don't introduce a second typeface; width and weight are the system's range.",
+      "Don't put sentences or quoted passages into a Sheet; a result of words gets the plain reading table.",
+      "Don't hide, soften or silently drop a figure that failed the check, and don't show a second \"Write it again\".",
+      "Don't use bullets for caveats, or a figure's colour alone to say it failed."
     ]
   }
 }

@@ -212,6 +212,44 @@ components:
   exhibit-title:
     textColor: "{colors.ink}"
     typography: "{typography.head}"
+  text-button-disabled:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink-3}"
+    rounded: "{rounded.control}"
+    height: "28px"
+    padding: "0 10px"
+  text-area:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.control}"
+    padding: "6px 8px"
+    width: "60rem"
+  text-area-read-only:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink-2}"
+    rounded: "{rounded.control}"
+    padding: "6px 8px"
+  text-area-invalid:
+    backgroundColor: "{colors.error-tint}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.control}"
+    padding: "6px 8px"
+  reading-row-failed-figure:
+    textColor: "{colors.ink-3}"
+    typography: "{typography.table-figure}"
+  reading-row-failed-verdict:
+    textColor: "{colors.error}"
+    typography: "{typography.body}"
+  memo-page:
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    width: "68ch"
+  memo-caveat-number:
+    textColor: "{colors.claret}"
+    typography: "{typography.body}"
+    width: "1.25rem"
+  memo-figure-unsupported:
+    textColor: "{colors.error}"
 ---
 
 # Design System: Valuation Toolkit
@@ -233,8 +271,10 @@ The dark theme is designed on its own: the shell stays claret and the work area 
 - Blue, green and ink are the modelling colour code and are never used for decoration.
 - Flat at rest. Shadow appears only on surfaces that float over the page.
 - Amounts are always $ millions; negatives are in parentheses; a missing figure is an em dash, never zero.
-- Six views in one world: Overview, Financials, Comps, Precedents, DCF, LBO. Comps and Precedents reuse the exhibit, the sheet and the figure cell; they add fields, text cells and sample data, not a new vocabulary.
+- Seven views in one world: Overview, Financials, Comps, Precedents, DCF, LBO, Memo. Comps and Precedents reuse the exhibit, the sheet and the figure cell; they add fields, text cells and sample data, not a new vocabulary. The two features that use Claude (reading a deal from an announcement on Precedents, and the Memo) stay inside the same world: they add a multi-line field, a result table of sentences and a page of prose, and every figure Claude returns is checked by the app and shown in the same source forms.
 - Sample data is always named as such and never drawn as a real method.
+- A figure Claude gives that the app cannot find is struck through where it stands, in a quiet or an error ink. It is never hidden, softened or counted.
+- What a view has made (a written memo, a pasted announcement and its reading) is kept while the company is open, so leaving a view to change an assumption does not discard it.
 
 ## Colors
 
@@ -258,7 +298,7 @@ A restrained palette in two halves: a claret shell that frames the work, and a c
 - **Rule** (`rule`, `rule-strong`): the hairline under every table row; the stronger line under section bands and around controls.
 
 ### State
-- **Warning** (`warning`, `warning-tint`), **Error** (`error`, `error-tint`): notices, a cell entry that failed validation, and a form field the last attempt found wrong (error border and tint). Always paired with an icon and words; a wrong field is tied to the message by `aria-invalid` and `aria-describedby`.
+- **Warning** (`warning`, `warning-tint`), **Error** (`error`, `error-tint`): notices, a cell entry that failed validation, and a form field the last attempt found wrong (error border and tint). Always paired with an icon and words; a wrong field is tied to the message by `aria-invalid` and `aria-describedby`. Error ink is also the colour of a verdict in the reading table that says a figure was not found, and of a figure in the memo's prose that the app cannot find among the model's results; the figure is struck through in both, and a title, a tooltip and screen-reader text say why, so colour is not the only carrier.
 - **Moved Amber** (`moved`): the 4px change mark ahead of a figure the last edit moved.
 - **Chart** (`chart-range`, `chart-context`): claret for valuation ranges, a neutral for market context. In dark the context bar is a cool grey (hue 250) because a warm one sits too close to the claret bars for red-weak vision.
 
@@ -278,8 +318,8 @@ A restrained palette in two halves: a claret shell that frames the work, and a c
 ### Hierarchy
 - **Title** (600, 22px, tight leading): the lead exhibit of each view and the selected figure in the sources panel. On a phone the lead title steps down to Head.
 - **Head** (600, 18px, snug): every other exhibit title, a full-sentence takeaway computed from its own data, balanced, at most 78ch wide.
-- **Lead** (600 in the shell wordmark and prices, 15px): the product name, the share price, the start-page intro, and the company name in the bar on a phone. On desktop the company bar's h1 is Head (18px), on the scale.
-- **Body** (400, 13px, 1.45): interface text, descriptions, controls, form fields. Descriptions sit in `ink-2`.
+- **Lead** (600 in the shell wordmark and prices, 15px): the product name, the share price, the start-page intro, and the company name in the bar on a phone. On desktop the company bar's h1 is Head (18px), on the scale. The memo's summary paragraph is also set at this size, but at weight 400 with relaxed leading, because it is prose and not a label.
+- **Body** (400, 13px, 1.45): interface text, descriptions, controls, form fields. Descriptions sit in `ink-2`. In the memo the section headings are Body at 600 (not Head), and paragraphs are Body with relaxed leading.
 - **Table figure** (400, 12.5px, 1.3): all figures in a table, at one size per table. Width 82%, tabular lining digits. Row labels return to normal width.
 - **Note** (400, 11px): source lines, exhibit notes, shell data lines, the legend, axis ticks, chart basis lines, form field labels (with their unit hint in `ink-3` after a middle dot). The table section band uses this size at 600 weight, uppercase, with 0.02em tracking.
 
@@ -288,17 +328,21 @@ A restrained palette in two halves: a claret shell that frames the work, and a c
 
 **The Narrow Figures Rule.** Figures take the 82% width cut with tabular lining digits; text inside a table of figures goes back to 100%, and a column of words (target, acquirer, date) is set left at normal width, cut short with an ellipsis past 10rem. A figure outside a table (price, selected-figure display, chart values) uses the same `figures` treatment.
 
-**The Takeaway Title Rule.** An exhibit title is a sentence stating what the exhibit shows, computed from the exhibit's own data. It is never a label such as "Overview".
+**The Takeaway Title Rule.** An exhibit title is a sentence stating what the exhibit shows, computed from the exhibit's own data. It is never a label such as "Overview". The reader exhibit's title is computed from its reading (the target, the acquirer, how many figures were found in the text); the memo's title is the memo's own headline, with its figures traced like any other in the memo. Before there is a reading or a memo, the title says what the exhibit will do or, in a copy with no key, that it cannot.
+
+**The Prose Figures Rule.** A figure inside running text keeps the narrow face and its source form (market green, input blue with a dotted underline, derived italic, model upright) but sets proportional lining digits, no padding and no fixed width, so the sentence reads as a sentence. It stays on one line with the punctuation that follows it. A figure in prose is a control that opens the fact it was matched to in the sources panel.
 
 ## Layout
 
 A three-column shell: a 232px rail (14.5rem), a flexible work area, and a 300px sources panel (18.75rem). The page scrolls as a document; the rail, the company bar (min 64px) and the sources panel are sticky. The work area has 24px side padding, 20px top, and exhibits separated by a 32px foot. Where two exhibits sit side by side the column gap is 32px.
 
-Responsive behaviour is by max-width. Below 1320px side-by-side exhibits stack. Below 1180px the sources panel leaves its column and becomes a bottom sheet (max 46dvh) that rises only when a figure is selected. Below 760px the shell collapses to one column: the rail becomes a bar (search, then the view list scrolling sideways), the company bar folds to two rows, the rail's foot (data lines, theme, disclaimer) moves to the page foot, tables give their label column 7.5rem to 42vw and wrap, and the chart's label column narrows to 7.5rem.
+Responsive behaviour is by max-width. Below 1320px side-by-side exhibits stack. Below 1180px the sources panel leaves its column and becomes a bottom sheet (max 46dvh) that rises only when a figure is selected. Below 760px the shell collapses to one column: the rail becomes a bar (search, then the views as one row that scrolls sideways with no scrollbar; the current view is scrolled into reach, and a 2.5rem fade marks whichever edge has more views beyond it, both edges when both do), the company bar folds to two rows, the rail's foot (data lines, theme, disclaimer) moves to the page foot, tables give their label column 7.5rem to 42vw and wrap, and the chart's label column narrows to 7.5rem.
 
 The chart's own layout answers to its own width, not the window's: a container query at 34rem switches how values are placed (see the football field). A form's fields sit in a four-column grid (28px fields, 16px by 12px gaps) that goes to two columns below 1180px and one below 760px; a field's label sits above it, and a single field with a short label may sit inline beside its button in the exhibit's actions.
 
-Table rhythm: rows are 26px (section bands 24px), cell padding 10px, row labels pinned left at a 13.5rem minimum on desktop (9rem in the compact form, for a table with many columns, such as the deal table), `nowrap` figures, one hairline under every row. Tables scroll sideways inside their own wrapper; their header sticks to that wrapper, not to the page.
+Table rhythm: rows are 26px (section bands 24px), cell padding 10px, row labels pinned left at a 13.5rem minimum on desktop (9rem in the compact form, for a table with many columns, such as the deal table), `nowrap` figures, one hairline under every row. Tables scroll sideways inside their own wrapper; their header sticks to that wrapper, not to the page. A table wider than its column fades at its right edge (3rem) for as long as columns lie beyond it, so it reads as one that scrolls; the fade goes when the last column is reached. In the compact form a long row label wraps at 11rem rather than pushing figures away.
+
+Text that is prose, not a table, is set to a measure: the memo page is 68ch wide and sits at the left of the work area, the announcement field and the reading table are at most 60rem, and a note under them 78ch. A view's own work (the memo, the pasted announcement and its reading, whether a deal was added) is held by the workspace and outlives the view: it is there when the reader comes back from another tab, and it goes when the company is closed.
 
 Density is deliberate and uniform. There are no card gutters, no hero spacing, and no whitespace used as decoration.
 
@@ -322,7 +366,7 @@ Square. One corner radius, 2px (`rounded.control`), on every control, text field
 ## Components
 
 ### Exhibit
-The unit of the book. A 1px ink rule on top, a takeaway title (Title for the lead, Head otherwise), an optional `ink-2` description, optional actions to the right, the evidence, and a foot in `ink-3` Note type: numbered notes keyed to reference marks (the mark in claret, 600) above a single "Source:" line. Every exhibit states its sources.
+The unit of the book. A 1px ink rule on top, a takeaway title (Title for the lead, Head otherwise), an optional `ink-2` description, optional actions to the right, the evidence, and a foot in `ink-3` Note type: numbered notes keyed to reference marks (the mark in claret, 600) above a single "Source:" line. Every exhibit states its sources. A title may be computed from a result (the reader exhibit's title names the target, the acquirer and how many figures were found) or be the memo's own headline, whose figures are selectable.
 
 ### Sheet (table of figures)
 - **Header:** sticky within its wrapper, paper ground, 1px ink rule beneath, 600 weight, figures right-aligned, first column left.
@@ -347,10 +391,34 @@ A 1px `rule-strong` frame around 26px options; the selected option is reversed (
 A 2px-cornered box in `panel`, `warning-tint` or `error-tint` with a matching border and an icon (info, triangle, circle), so tone is carried by icon and wording as well as colour. An optional text button sits at the right.
 
 ### Text button
-A 28px, 2px-cornered, paper button with a `rule-strong` border and 600 text. Hover goes to `panel-strong`, press to `rule`. It is the only text-bearing button style in the work area: view links, import and download, the form submits (Add a peer, Add the deal) and a notice's action all use it. The work area's other buttons are icon-only (the row remove control) or are the figure cell, the chart bar and the segmented option; the shell's ghost buttons stay in the shell.
+A 28px, 2px-cornered, paper button with a `rule-strong` border and 600 text. Hover goes to `panel-strong`, press to `rule`. **Disabled** (while Claude is working): the border drops to `rule`, the text to `ink-3`, hover does nothing, and the cursor stays default; the label changes to the present tense ("Writing the memo", "Reading the text") and the button carries `aria-disabled`. It is the only text-bearing button style in the work area: view links, import and download, the form submits (Add a peer, Add the deal), the Claude actions (Read the terms, Add this deal to the table, Write the memo, Write it again) and a notice's action all use it. The work area's other buttons are icon-only (the row remove control) or are the figure cell (in a table or inline in prose), the chart bar and the segmented option; the shell's ghost buttons stay in the shell.
 
 ### Fields
 A labelled text field is a 28px, 2px-cornered paper field with a 1px `rule-strong` border, 8px side padding, `ink` text and `ink-3` placeholder. The label sits above it in Note type, `ink-2`, with an optional unit hint in `ink-3` after a middle dot ("Enterprise value · $ millions"); one short field may carry its label inline to its left. A figure field is right-aligned in the figure treatment (narrow, tabular). The date field and the select are the same 28px field around the browser's own picker; the select lists plain words. Focus is the global blue 2px ring. **Invalid:** the field takes an `error` border and `error-tint` ground and carries `aria-invalid`, tied by `aria-describedby` to an error notice placed above the fields, so the message is read before the fields it concerns. Changing any field clears the state. The ticker field uppercases as typed and suggests from a list without the browser's arrow.
+
+### Multi-line field
+The announcement field on Precedents is the field recipe stretched to six rows: a 2px-cornered paper field, 1px `rule-strong` border, 8px by 6px padding, `ink` text, at most 60rem wide, global blue focus ring, no spell-check, and the browser's own resize handle. Its label sits above in Note type with the limit as a unit hint ("Announcement text · up to 400,000 characters"). **Read-only** while Claude is reading: the text drops to `ink-2` and the field stays in place (it is read-only, not disabled, so it keeps its place in the tab order and is still readable). **Invalid:** an `error` border and `error-tint` ground, `aria-invalid`, tied by `aria-describedby` to the error notice placed above the label, which states the problem (empty, or over the limit with the count); the hint under the button stays neutral (Note type, `ink-3`) and is also in the description, and typing clears the state. The button sits below the field with the hint beside it.
+
+### Reading result table (signature)
+The result of reading a deal from text is not a Sheet: its cells hold sentences and quoted passages, which a table of narrow figures would cut. It is a plain table at most 60rem wide under a 1px `ink` rule, one `rule` hairline under every row, rows top-aligned. Three columns: the figure's name in `ink-2` (with its unit), the figure itself right-aligned in the narrow tabular figure (600 and `ink` when found), and a text cell holding the app's verdict in words ("Found in the text"), the passage Claude read it from in curly quotes in `ink-2`, and a basis note in Note type, `ink-3`. A figure the app did not find in the text is struck through in `ink-3`, and its verdict is rewritten in `error` at 600 ("The passage is in the text, but this figure is not in it, so the figure is not added."); a figure the text does not state is a dash in `ink-3`. Under the table: any note from the reading, then the Add button beside a Note-type line saying who read it and that the app, not the model, checked it. A sentence above the table says what is known (announcement date, consideration) and how many figures are held back.
+
+### Memo page (signature)
+The memo is prose set on the page, not in cells. One column 68ch wide. The summary is at Lead size (15px, 400, relaxed leading, `ink`). Each section is a Body-size 600 heading and paragraphs of Body text with relaxed leading. The caveats come last, under a `rule` hairline, headed "Before relying on this", as numbered notes in `ink-2`: the number in claret at 600 in a 1.25rem gutter, never a bullet, matching the numbered notes at an exhibit's foot. The attribution line (who wrote it, from what, and that it is an educational tool) is in Note type, `ink-3`. Above the page, one plain line in `ink-2` says that all figures were found, and that the check is made by the app, not by Claude.
+
+### Figure in prose
+Each figure in the memo, in the title included, is a selectable figure (`button.cell.cell-inline`) in its source form: market green upright, input blue with a dotted underline, derived italic, model upright. It uses proportional lining digits and no padding, and the line may break after it but never between it and the full stop or comma that follows. Selecting it opens the fact it was matched to in the sources panel, with the leader; a figure that matched a fact given only in words opens that fact's wording. A figure the app cannot find among the model's results is struck through in `error` (`.memo-unsupported`), with its unit, is not a control, and says why in its title and to screen readers ("not in the model's results", or "no longer in the model's results"). The memo's first figure is selected when the view opens where there is room for the panel.
+
+### Stale memo
+When the model changes after a memo was written, the figures the model has moved away from are struck through in place, and one warning notice above the page says how many of the memo's figures no longer match (or that all still match but what it says may not). It also names any figure that was not in the results even at writing. It replaces the line that says all figures were found; the two are never shown together. There is exactly one "Write it again", a text button in the title row, and no second one in the notice. In the facts table beneath, a figure that moved since writing carries the Moved mark.
+
+### Facts list
+Beneath the memo, an exhibit titled with the count of figures and notes the memo is written from. A Sheet of one column ("As given to Claude"), with a section band for each method (company, DCF, LBO, comps, precedents, notes) and each figure a cell in its source form, selectable like any other. The facts that are words and not figures are listed under a "Given in words" heading in a two-column list of hairlined rows (label in `ink-2`, wording in `ink`), at most 78ch.
+
+### Claude at work
+Both features show the same three things while a request is out: the action button is disabled and in the present tense; a visible status line in `ink-2` says what is happening ("Claude is writing the memo from the 28 figures and notes below.", "Claude is reading the text. This usually takes a few seconds."); and the result area carries `aria-busy`. The status line is a polite live region (`role="status"`) that is hidden visually when idle but still announces the arrival ("The memo is written: 28 figures, all found in the model's results."). A failure is an error notice above the result, in one form whether the reader's to fix or the server's.
+
+### A copy with no key
+Where the app has no Anthropic key the action is not offered. An info notice says what a key enables and that what follows is saved real output; below it sits the saved result in the same recipes as live ones, with its attribution saying it was saved and on which date. On Precedents the saved announcement is a read-only bordered `panel` box (max 10rem tall, scrolling) headed by a line saying the text was invented for the example. A saved memo does not follow changes the reader makes.
 
 ### Checkbox
 A native 14px checkbox accented in claret, with its label in body type to its right, in a "Show" row above the chart. It turns a method on or off in the chart only; the tables beneath do not change.
@@ -385,7 +453,11 @@ State changes only, 150 to 200ms. The leader draws, the change mark settles, the
 - **Do** place chart values the same way for every bar of a chart, by the chart's own width.
 - **Do** tie an invalid field to an error message above the fields with `aria-invalid` and `aria-describedby`.
 - **Do** set words in a table of figures left at normal width, and put a row's remove control beside its label.
-- **Do** use the text button for every text-bearing action in the work area.
+- **Do** use the text button for every text-bearing action in the work area, and disable it with a present-tense label while the work is out.
+- **Do** strike through a figure Claude gave that the app cannot find, in place, in error ink with its unit, and say why in words; the check is the app's, and the page says so.
+- **Do** give every Claude request a visible status line that is a polite live region, and mark the result area `aria-busy`.
+- **Do** set prose at a 68ch measure, with caveats as numbered notes keyed in claret, and put figures in prose in their source form with proportional digits.
+- **Do** let a table wider than its column fade at its right edge while columns lie beyond it.
 
 ### Don't:
 - **Don't** build a fintech dashboard of metric tiles, or a terminal costume (no monospace display, no phosphor greens on black).
@@ -398,3 +470,6 @@ State changes only, 150 to 200ms. The leader draws, the change mark settles, the
 - **Don't** draw sample data as a solid bar, or count it among the methods.
 - **Don't** size a reference mark from the scale; it follows its label in em.
 - **Don't** introduce a second typeface; width and weight are the system's range.
+- **Don't** put sentences or quoted passages into a Sheet; a result of words gets the plain reading table.
+- **Don't** hide, soften or silently drop a figure that failed the check, and don't show a second "Write it again".
+- **Don't** use bullets for caveats, or a figure's colour alone to say it failed.

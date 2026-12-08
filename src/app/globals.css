@@ -498,7 +498,7 @@ input[list]::-webkit-calendar-picker-indicator {
   text-align: inherit;
   line-height: inherit;
   font-weight: inherit;
-  border-radius: 1px;
+  border-radius: 0;
 }
 .cell.cell-inline[data-source="input"] {
   color: var(--input);
@@ -628,17 +628,17 @@ input[list]::-webkit-calendar-picker-indicator {
     scrollbar-width: none;
   }
   .view-strip[data-more-after] {
-    mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+    mask-image: linear-gradient(to right, var(--ink) calc(100% - 2.5rem), transparent);
   }
   .view-strip[data-more-before] {
-    mask-image: linear-gradient(to right, transparent, #000 2.5rem);
+    mask-image: linear-gradient(to right, transparent, var(--ink) 2.5rem);
   }
   .view-strip[data-more-before][data-more-after] {
-    mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
+    mask-image: linear-gradient(to right, transparent, var(--ink) 2.5rem, var(--ink) calc(100% - 2.5rem), transparent);
   }
 }
 
 /* A table wider than the page: its right edge fades while columns lie beyond it, so it reads as one that scrolls. */
 .sheet-scroll[data-more-after] {
-  mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent);
+  mask-image: linear-gradient(to right, var(--ink) calc(100% - 3rem), transparent);
 }
