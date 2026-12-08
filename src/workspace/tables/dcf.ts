@@ -1,0 +1,228 @@
+// =============================================================================
+// DCF TABLES
+// The rows the DCF tab shows, built from the model's results. Pure.
+// =============================================================================
+
+import type { SheetCell, SheetColumn, SheetRow } from "@/components/ui/Sheet";
+import type { DCFAssumptions, DCFOutput, SensitivityMatrix } from "@/engines/dcf";
+import { VALUATION_CASES, type ValuationCase } from "@/engines/shared/defaults";
+import { multiple, percent, type FigureKind } from "@/workspace/format";
+import type { DcfSettings, WorkspaceInputs, WorkspaceResults } from "@/workspace/model";
+import { setDcfSetting } from "@/workspace/store";
+
+type Edit = (change: (inputs: WorkspaceInputs) => WorkspaceInputs) => void;
+
+export const CASE_LABEL: Record<ValuationCase, string> = { downside: "Downside", base: "Base", upside: "Upside" };
+
+const model = (value: number | null, kind: FigureKind, formula: string, decimals?: number): SheetCell => ({
+  value: value !== null && Number.isFinite(value) ? value : null,
+  kind,
+  decimals,
+  source:
+    value !== null && Number.isFinite(value)
+      ? { kind: "model", formula }
+      : { kind: "missing", reason: `Not available: ${formula.charAt(0).toLowerCase()}${formula.slice(1)}` },
+});
+
+const caseColumns: SheetColumn[] = VALUATION_CASES.map((valuationCase) => ({
+  key: valuationCase,
+  label: CASE_LABEL[valuationCase],
+}));
+
+/** Enterprise value to value per share, for each case side by side. */
+export function dcfSummaryRows(results: WorkspaceResults, marketPrice: number | null): { columns: SheetColumn[]; rows: SheetRow[] } {
+  const each = (build: (output: DCFOutput, assumptions: DCFAssumptions) => SheetCell): SheetCell[] =>
+    VALUATION_CASES.map((c) => build(results.dcf[c], results.dcfAssumptions[c]));
+
+  const rows: SheetRow[] = [
+    { key: "pvCashFlows", label: "Present value of projected cash flows", cells: each((o) => model(o.sumPVUFCFs, "millions", "Each year's unlevered free cash flow, discounted at WACC, summed.")) },
+    { key: "pvTerminal", label: "Present value of terminal value", cells: each((o) => model(o.pvTerminalValue, "millions", "Terminal value at the end of the projection, discounted at WACC.")) },
+    { key: "enterpriseValue", label: "Enterprise value", style: "total", cells: each((o) => model(o.enterpriseValue, "millions", "Present value of projected cash flows + present value of terminal value.")) },
+    { key: "netDebt", label: "Less: net debt", cells: each((_, a) => model(a.netDebt, "millions", "Total debt less cash, from the latest balance sheet. Edit it under the equity bridge inputs.")) },
+    { key: "minority", label: "Less: noncontrolling interests", cells: each((_, a) => model(a.minorityInterest, "millions", "From the latest balance sheet.")) },
+    { key: "preferred", label: "Less: preferred stock", cells: each((_, a) => model(a.preferredEquity, "millions", "From the latest balance sheet.")) },
+    { key: "equityValue", label: "Equity value", style: "total", cells: each((o) => model(o.equityValue, "millions", "Enterprise value − net debt − noncontrolling interests − preferred stock + other adjustments.")) },
+    { key: "shares", label: "Diluted shares (millions)", cells: each((_, a) => model(a.dilutedShares, "shares", "Weighted average diluted shares from the latest income statement.")) },
+    { key: "perShare", label: "Value per share", style: "total", cells: each((o) => model(o.impliedSharePrice, "perShare", "Equity value ÷ diluted shares.")) },
+  ];
+
+  if (marketPrice !== null && marketPrice > 0) {
+    rows.push({
+      key: "vsMarket",
+      label: "Against the market price",
+      style: "ratio",
+      cells: each((o) => model(o.impliedSharePrice / marketPrice - 1, "percent", "Value per share ÷ market price − 1.")),
+    });
+  }
+
+  rows.push(
+    { key: "section-checks", label: "Checks" },
+    { key: "wacc", label: "WACC", cells: each((o) => model(o.wacc.wacc, "percent", "Weighted average cost of capital.", 2)) },
+    { key: "terminalShare", label: "Terminal value, % of enterprise value", cells: each((o) => model(o.terminalValue.tvAsPctOfEV, "percent", "Present value of terminal value ÷ enterprise value. Above about 75%, the valuation rests mostly on the terminal assumptions.")) },
+    { key: "evEbitda", label: "Implied EV / next-year EBITDA", cells: each((o) => model(o.impliedMultiples.evToNtmEbitda, "multiple", "Enterprise value ÷ first projected year's EBITDA.")) },
+  );
+
+  return { columns: caseColumns, rows };
+}
+
+/** The projection that produces the cash flows, year by year, for one case. */
+export function dcfProjectionRows(output: DCFOutput, assumptions: DCFAssumptions): { columns: SheetColumn[]; rows: SheetRow[] } {
+  const years = output.projectedFinancials;
+  const columns: SheetColumn[] = years.map((year) => ({ key: String(year.year), label: `FY${year.year}E`, projected: true }));
+  const row = (
+    key: string,
+    label: string,
+    pick: (year: (typeof years)[number]) => number,
+    kind: FigureKind,
+    formula: string,
+    style?: SheetRow["style"],
+    decimals?: number,
+  ): SheetRow => ({ key, label, style, cells: years.map((year) => model(pick(year), kind, formula, decimals)) });
+
+  return {
+    columns,
+    rows: [
+      row("revenue", "Revenue", (y) => y.revenue, "millions", "Prior-year revenue × (1 + growth)."),
+      row("growth", "Growth", (y) => y.revenueGrowthRate, "percent", "The revenue growth assumption for the year.", "ratio"),
+      row("ebitda", "EBITDA", (y) => y.ebitda, "millions", "Revenue less cost of revenue, SG&A, R&D, other operating costs and stock-based compensation.", "total"),
+      row("ebitdaMargin", "EBITDA margin", (y) => y.ebitdaMargin, "percent", "EBITDA ÷ revenue.", "ratio"),
+      row("da", "Less: depreciation and amortization", (y) => y.da, "millions", "Revenue × D&A as a share of revenue."),
+      row("ebit", "EBIT", (y) => y.ebit, "millions", "EBITDA − depreciation and amortization.", "total"),
+      row("taxes", "Less: taxes on EBIT", (y) => y.ebit - y.nopat, "millions", "EBIT × tax rate."),
+      row("nopat", "Net operating profit after tax", (y) => y.nopat, "millions", "EBIT × (1 − tax rate)."),
+      row("daBack", "Plus: depreciation and amortization", (y) => y.da, "millions", "A non-cash charge, added back."),
+      ...(assumptions.addBackSBC
+        ? [row("sbcBack", "Plus: stock-based compensation", (y) => y.sbc, "millions", "Treated as a non-cash charge and added back, by the setting below.")]
+        : []),
+      row("capex", "Less: capital expenditure", (y) => y.capex, "millions", "Revenue × capital expenditure as a share of revenue."),
+      row("nwc", "Less: increase in working capital", (y) => y.deltaWC, "millions", "Change in revenue × working capital as a share of revenue growth."),
+      row("ufcf", "Unlevered free cash flow", (y) => y.ufcf, "millions", "Net operating profit after tax + D&A − capital expenditure − increase in working capital.", "total"),
+      row("period", "Discount period (years)", (y) => y.discountPeriod, "number", assumptions.useMidYearConvention ? "Mid-year convention: cash arrives halfway through each year." : "End-of-year convention: cash arrives at the end of each year.", undefined, 1),
+      row("factor", "Discount factor", (y) => y.discountFactor, "number", "1 ÷ (1 + WACC) to the power of the discount period.", undefined, 3),
+      row("pv", "Present value of cash flow", (y) => y.pvUFCF, "millions", "Unlevered free cash flow × discount factor.", "total"),
+    ],
+  };
+}
+
+interface SettingSpec {
+  field: keyof DcfSettings;
+  label: string;
+  kind: FigureKind;
+  basis: string;
+  min: number;
+  max: number;
+  decimals?: number;
+}
+
+const valueColumn: SheetColumn[] = [{ key: "value", label: "Value" }];
+
+function settingRow(spec: SettingSpec, inputs: WorkspaceInputs, defaults: WorkspaceInputs, edit: Edit): SheetRow {
+  const value = inputs.dcf[spec.field] as number;
+  const start = defaults.dcf[spec.field] as number;
+  const changed = Math.abs(value - start) > 1e-12;
+  const startText = spec.kind === "percent" ? percent(start, spec.decimals ?? 2) : spec.kind === "multiple" ? multiple(start) : start.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  return {
+    key: spec.field,
+    label: spec.label,
+    cells: [
+      {
+        value,
+        kind: spec.kind,
+        decimals: spec.decimals,
+        min: spec.min,
+        max: spec.max,
+        onEdit: (next) => edit((current) => setDcfSetting(current, spec.field, next as never)),
+        source: { kind: "input", basis: changed ? `Your assumption. The starting value was ${startText}.` : spec.basis },
+      },
+    ],
+  };
+}
+
+/** The build-up of the discount rate. */
+export function waccRows(inputs: WorkspaceInputs, defaults: WorkspaceInputs, output: DCFOutput, industry: string, edit: Edit): { columns: SheetColumn[]; rows: SheetRow[] } {
+  const setting = (spec: SettingSpec): SheetRow => settingRow(spec, inputs, defaults, edit);
+  return {
+    columns: valueColumn,
+    rows: [
+      { key: "section-equity", label: "Cost of equity" },
+      setting({ field: "riskFreeRate", label: "Risk-free rate", kind: "percent", decimals: 2, min: 0, max: 0.2, basis: "Starting value: the ten-year US Treasury yield." }),
+      setting({ field: "beta", label: "Beta", kind: "number", decimals: 2, min: 0, max: 4, basis: `Starting value: the average beta for the ${industry} industry, from Damodaran.` }),
+      setting({ field: "equityRiskPremium", label: "Equity risk premium", kind: "percent", decimals: 2, min: 0, max: 0.2, basis: "Starting value: Damodaran's implied equity risk premium for the US." }),
+      setting({ field: "sizePremium", label: "Size premium", kind: "percent", decimals: 2, min: 0, max: 0.2, basis: "Starting value: none. Add one for a small company." }),
+      setting({ field: "companySpecificPremium", label: "Company-specific premium", kind: "percent", decimals: 2, min: -0.1, max: 0.2, basis: "Starting value: none." }),
+      { key: "costOfEquity", label: "Cost of equity", style: "total", cells: [model(output.wacc.costOfEquity, "percent", "Risk-free rate + beta × equity risk premium + size premium + company-specific premium.", 2)] },
+      { key: "section-debt", label: "Cost of debt" },
+      setting({ field: "preTaxCostOfDebt", label: "Pre-tax cost of debt", kind: "percent", decimals: 2, min: 0, max: 0.3, basis: "Starting value: last year's interest expense ÷ total debt, kept between the risk-free rate plus half a point and 12%." }),
+      { key: "afterTax", label: "After-tax cost of debt", style: "total", cells: [model(output.wacc.afterTaxCostOfDebt, "percent", "Pre-tax cost of debt × (1 − tax rate).", 2)] },
+      { key: "section-weights", label: "Capital structure" },
+      setting({ field: "debtWeight", label: "Debt, % of capital", kind: "percent", min: 0, max: 1, basis: "Starting value: total debt ÷ (total debt + market value of equity), or the industry's ratio when there is no share price." }),
+      setting({ field: "equityWeight", label: "Equity, % of capital", kind: "percent", min: 0, max: 1, basis: "Starting value: 100% less debt as a share of capital." }),
+      { key: "wacc", label: "WACC", style: "total", cells: [model(output.wacc.wacc, "percent", output.wacc.isOverride ? "Set directly, replacing the build-up above." : "Equity share × cost of equity + debt share × after-tax cost of debt. Shares are rescaled if they do not add to 100%.", 2)] },
+    ],
+  };
+}
+
+/** Terminal value, by both methods, and the bridge inputs. */
+export function terminalRows(inputs: WorkspaceInputs, defaults: WorkspaceInputs, output: DCFOutput, edit: Edit): { columns: SheetColumn[]; rows: SheetRow[] } {
+  const setting = (spec: SettingSpec): SheetRow => settingRow(spec, inputs, defaults, edit);
+  const terminal = output.terminalValue;
+  return {
+    columns: valueColumn,
+    rows: [
+      { key: "section-perpetuity", label: "Perpetuity growth method" },
+      setting({ field: "terminalGrowthRate", label: "Terminal growth rate", kind: "percent", decimals: 2, min: -0.05, max: 0.08, basis: "Starting value: 2.5%, about long-run nominal growth. It must stay below WACC." }),
+      { key: "perpetuityValue", label: "Terminal value", cells: [model(terminal.perpetuityGrowthTV, "millions", "Final-year cash flow × (1 + terminal growth) ÷ (WACC − terminal growth).")] },
+      { key: "impliedMultiple", label: "Implied exit multiple", style: "ratio", cells: [model(terminal.impliedExitMultipleFromPerpetuit, "multiple", "Perpetuity terminal value ÷ final-year EBITDA. A cross-check on the growth rate.")] },
+      { key: "section-multiple", label: "Exit multiple method" },
+      setting({ field: "exitMultiple", label: "Exit EV / EBITDA multiple", kind: "multiple", min: 1, max: 60, basis: "Starting value: where the company trades today, EV ÷ last-twelve-months EBITDA, or 12x when there is no share price." }),
+      { key: "multipleValue", label: "Terminal value", cells: [model(terminal.exitMultipleTV, "millions", "Final-year EBITDA × exit multiple.")] },
+      { key: "impliedGrowth", label: "Implied terminal growth", style: "ratio", cells: [model(terminal.impliedGrowthFromExitMultiple, "percent", "The growth rate at which the perpetuity method gives the same terminal value. A cross-check on the multiple.", 2)] },
+      { key: "section-used", label: "Used in the valuation" },
+      ...(inputs.dcf.terminalValueMethod === "blended"
+        ? [setting({ field: "blendWeight", label: "Weight on the perpetuity method", kind: "percent", min: 0, max: 1, basis: "Starting value: 50%, an even blend of the two methods." })]
+        : []),
+      { key: "used", label: "Terminal value", style: "total", cells: [model(terminal.blendedTV, "millions", terminal.method === "blended" ? "A weighted blend of the two methods." : terminal.method === "perpetuity" ? "The perpetuity growth method." : "The exit multiple method.")] },
+      { key: "section-bridge", label: "Equity bridge inputs ($ in millions)" },
+      setting({ field: "netDebt", label: "Net debt", kind: "millions", min: -5e6, max: 5e6, basis: "Starting value: total debt less cash, from the latest balance sheet." }),
+      setting({ field: "minorityInterest", label: "Noncontrolling interests", kind: "millions", min: 0, max: 5e6, basis: "Starting value: from the latest balance sheet." }),
+      setting({ field: "preferredEquity", label: "Preferred stock", kind: "millions", min: 0, max: 5e6, basis: "Starting value: from the latest balance sheet." }),
+      setting({ field: "otherAdjustments", label: "Other adjustments", kind: "millions", min: -5e6, max: 5e6, basis: "Starting value: none. Positive amounts add to equity value, for example investments not reflected in cash flow." }),
+      setting({ field: "dilutedShares", label: "Diluted shares (millions)", kind: "shares", min: 0.001, max: 1e6, basis: "Starting value: weighted average diluted shares from the latest income statement." }),
+    ],
+  };
+}
+
+/** A sensitivity grid as a table: one row per discount rate, one column per value of the other input. */
+export function sensitivityRows(
+  matrix: SensitivityMatrix,
+  columnKind: "percent" | "multiple",
+  formula: string,
+): { columns: SheetColumn[]; rows: SheetRow[]; centre: string | null } {
+  const columns: SheetColumn[] = matrix.colValues.map((value, i) => ({
+    key: `c${i}`,
+    label: columnKind === "percent" ? percent(value, 1) : multiple(value),
+  }));
+  const middleRow = Math.floor(matrix.rowValues.length / 2);
+  const middleColumn = Math.floor(matrix.colValues.length / 2);
+  return {
+    columns,
+    rows: matrix.rowValues.map((wacc, r) => ({
+      key: `r${r}`,
+      label: `WACC ${percent(wacc, 1)}`,
+      style: r === middleRow ? ("total" as const) : undefined,
+      cells: matrix.matrix[r]!.map((value) => model(value, "perShare", formula)),
+    })),
+    centre: matrix.rowValues.length > 0 ? `r${middleRow}/c${middleColumn}` : null,
+  };
+}
+
+/** What the market price implies, if the model's other assumptions hold. */
+export function reverseRows(output: DCFOutput): { columns: SheetColumn[]; rows: SheetRow[] } {
+  return {
+    columns: valueColumn,
+    rows: [
+      { key: "impliedGrowth", label: "Revenue growth the price implies, every year", cells: [model(output.reverseDCF.impliedRevenueCAGR, "percent", "The single growth rate, applied to every projected year, at which the DCF value equals the market price.")] },
+      { key: "impliedTerminal", label: "Terminal growth the price implies", cells: [model(output.reverseDCF.impliedTerminalGrowthRate, "percent", "The terminal growth rate, under the perpetuity method, at which the DCF value equals the market price.", 2)] },
+    ],
+  };
+}

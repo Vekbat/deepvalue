@@ -7,6 +7,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { useWorkspace } from "@/components/workspace/WorkspaceProvider";
 import { percent } from "@/workspace/format";
 import { statementTables, type StatementView } from "@/workspace/tables/statements";
+import { AssumptionsExhibit } from "./AssumptionsExhibit";
 
 const dateFormat = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
@@ -78,6 +79,7 @@ export function FinancialsTab() {
       <Exhibit title={cashFlowTitle} source={sourceLine}>
         <Sheet id={`cashflow-${view}`} caption="Cash flow statement" unit="$ in millions" columns={tables.columns} rows={tables.cashFlow} />
       </Exhibit>
+      <AssumptionsExhibit scope="shared" />
     </>
   );
 }

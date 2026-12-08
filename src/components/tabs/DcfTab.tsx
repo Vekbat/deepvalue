@@ -1,0 +1,230 @@
+"use client";
+
+import { useMemo } from "react";
+import { Exhibit } from "@/components/ui/Exhibit";
+import { Notice } from "@/components/ui/Notice";
+import { Segmented } from "@/components/ui/Segmented";
+import { Sheet } from "@/components/ui/Sheet";
+import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
+import { millions, percent, perShare, signedPercent } from "@/workspace/format";
+import type { DcfSettings, WorkspaceResults } from "@/workspace/model";
+import { setDcfSetting } from "@/workspace/store";
+import {
+  CASE_LABEL,
+  dcfProjectionRows,
+  dcfSummaryRows,
+  reverseRows,
+  sensitivityRows,
+  terminalRows,
+  waccRows,
+} from "@/workspace/tables/dcf";
+import { AssumptionsExhibit } from "./AssumptionsExhibit";
+
+function Checkbox({ checked, onChange, children }: { checked: boolean; onChange: (checked: boolean) => void; children: React.ReactNode }) {
+  return (
+    <label className="flex cursor-pointer items-center gap-2">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        className="size-3.5 accent-(--input)"
+      />
+      {children}
+    </label>
+  );
+}
+
+export function DcfTab() {
+  const { store, results, previousResults, defaults, quote, company, industry, referenceNotes } = useWorkspace();
+  const inputs = useWorkspaceState((state) => state.inputs);
+  const previous = useWorkspaceState((state) => state.previous);
+  const edit = store.getState().edit;
+  const activeCase = inputs.activeCase;
+  const output = results.dcf[activeCase];
+  const marketPrice = quote?.price ?? null;
+  const name = company.identity.name;
+
+  const set = <K extends keyof DcfSettings>(field: K, value: DcfSettings[K]): void =>
+    edit((current) => setDcfSetting(current, field, value));
+
+  // Each table is built twice: on the current inputs, and on the inputs before
+  // the last edit, so the figures that moved can be marked.
+  const build = useMemo(() => {
+    const tables = (r: WorkspaceResults, i: typeof inputs) => {
+      const o = r.dcf[i.activeCase];
+      return {
+        summary: dcfSummaryRows(r, marketPrice),
+        projection: dcfProjectionRows(o, r.dcfAssumptions[i.activeCase]),
+        wacc: waccRows(i, defaults, o, industry.name, edit),
+        terminal: terminalRows(i, defaults, o, edit),
+        growthGrid: sensitivityRows(o.sensitivityWACCvsTerminalGrowth, "percent", "Value per share at this WACC and terminal growth rate, with the other assumptions unchanged."),
+        multipleGrid: sensitivityRows(o.sensitivityWACCvsExitMultiple, "multiple", "Value per share at this WACC and exit multiple, valuing the terminal year on the exit multiple alone."),
+        reverse: reverseRows(o),
+      };
+    };
+    return { now: tables(results, inputs), before: previous && previousResults ? tables(previousResults, previous) : null };
+  }, [results, previousResults, inputs, previous, defaults, industry.name, edit, marketPrice]);
+  const { now, before } = build;
+
+  if (output.projectedFinancials.length === 0) {
+    return (
+      <Exhibit title="The DCF cannot be computed with these assumptions" source="Change the assumptions below, or undo the last edit.">
+        <div className="space-y-2">
+          {output.errors.map((error) => (
+            <Notice key={error} tone="error">
+              {error}
+            </Notice>
+          ))}
+        </div>
+      </Exhibit>
+    );
+  }
+
+  const base = results.dcf.base.impliedSharePrice;
+  const low = results.dcf.downside.impliedSharePrice;
+  const high = results.dcf.upside.impliedSharePrice;
+  const summaryTitle =
+    marketPrice !== null && marketPrice > 0
+      ? `The DCF values ${name} at ${perShare(base)} a share in the base case, ${signedPercent(base / marketPrice - 1, 0).replace("+", "").replace("−", "")} ${base >= marketPrice ? "above" : "below"} the ${perShare(marketPrice)} market price`
+      : `The DCF values ${name} at ${perShare(base)} a share in the base case, in a range of ${perShare(low)} to ${perShare(high)}`;
+
+  const years = output.projectedFinancials;
+  const firstCashFlow = years[0]!.ufcf;
+  const lastCashFlow = years.at(-1)!.ufcf;
+  const projectionTitle = `Unlevered free cash flow ${lastCashFlow >= firstCashFlow ? "grows" : "falls"} from $${millions(firstCashFlow)} million to $${millions(lastCashFlow)} million over ${years.length} years`;
+
+  const waccTitle = output.wacc.isOverride
+    ? `A ${percent(output.wacc.wacc, 2)} discount rate, set directly`
+    : `A ${percent(output.wacc.wacc, 2)} discount rate, from a ${percent(output.wacc.costOfEquity, 2)} cost of equity and a ${percent(output.wacc.afterTaxCostOfDebt, 2)} after-tax cost of debt`;
+
+  const terminalShare = output.terminalValue.tvAsPctOfEV;
+  const terminalTitle = `Terminal value is ${percent(terminalShare, 0)} of enterprise value`;
+
+  const grid = output.sensitivityWACCvsTerminalGrowth;
+  const mid = Math.floor(grid.rowValues.length / 2);
+  const step = grid.matrix[mid - 1]?.[mid] !== undefined && grid.matrix[mid + 1]?.[mid] !== undefined
+    ? (grid.matrix[mid - 1]![mid]! - grid.matrix[mid + 1]![mid]!) / 2
+    : null;
+  const sensitivityTitle =
+    step !== null && Number.isFinite(step)
+      ? `Half a point of WACC moves the value by about ${perShare(Math.abs(step))} a share`
+      : "Value per share across WACC and terminal assumptions";
+
+  const implied = output.reverseDCF.impliedRevenueCAGR;
+  const reverseTitle =
+    marketPrice === null
+      ? "With no share price, there is nothing to test the market's expectations against"
+      : implied !== null
+        ? `The market price implies revenue growth of ${percent(implied)} a year`
+        : "No growth rate between −30% and 150% explains the market price on these assumptions";
+
+  // With no share price the engine notes that it skipped the reverse DCF; that exhibit says so itself.
+  const modelWarnings = output.warnings.filter((message) => !message.startsWith("Current price"));
+
+  const caseNote = `Showing the ${CASE_LABEL[activeCase].toLowerCase()} case.`;
+  const modelSource = `Source: model output on the assumptions shown. ${caseNote} Amounts in $ millions unless stated.`;
+  const riskFree = referenceNotes.find((note) => note.label === "Risk-free rate");
+  const premium = referenceNotes.find((note) => note.label === "Equity risk premium");
+
+  return (
+    <>
+      <Exhibit title={summaryTitle} source={`Source: model output for each case. ${marketPrice === null ? "No share price is available to compare against." : `Market price from ${quote!.source}, ${quote!.asOf}.`}`}>
+        {output.errors.length + modelWarnings.length > 0 && (
+          <div className="mb-3 space-y-2">
+            {output.errors.map((message) => (
+              <Notice key={message} tone="error">
+                {message}
+              </Notice>
+            ))}
+            {modelWarnings.map((message) => (
+              <Notice key={message} tone="warning">
+                {message}
+              </Notice>
+            ))}
+          </div>
+        )}
+        {terminalShare > 0.8 && (
+          <div className="mb-3">
+            <Notice tone="warning">
+              {percent(terminalShare, 0)} of the value comes from the terminal value, so the result depends mostly on the
+              terminal growth rate and exit multiple.
+            </Notice>
+          </div>
+        )}
+        <div className="max-w-[46rem]">
+          <Sheet id="dcf-summary" caption="DCF valuation by case" unit="$ in millions" columns={now.summary.columns} rows={now.summary.rows} previousRows={before?.summary.rows} />
+        </div>
+      </Exhibit>
+
+      <AssumptionsExhibit scope="dcf" />
+
+      <Exhibit title={projectionTitle} source={modelSource}>
+        <Sheet id={`dcf-projection-${activeCase}`} caption="DCF projections" unit="$ in millions" columns={now.projection.columns} rows={now.projection.rows} previousRows={before?.projection.rows} />
+      </Exhibit>
+
+      <div className="grid grid-cols-2 gap-x-8 max-[1320px]:grid-cols-1">
+        <Exhibit
+          title={waccTitle}
+          source={
+            <>
+              Source: {riskFree ? `${riskFree.source}, ${riskFree.asOf}` : "US Treasury"}; {premium ? `${premium.source}, ${premium.asOf}` : "Damodaran"}.
+              {!industry.matched && " No industry match was found for this company, so the whole-market beta is the starting value."}
+            </>
+          }
+        >
+          <Sheet id="dcf-wacc" caption="Cost of capital" columns={now.wacc.columns} rows={now.wacc.rows} previousRows={before?.wacc.rows} />
+        </Exhibit>
+
+        <Exhibit
+          title={terminalTitle}
+          actions={
+            <Segmented
+              label="Terminal value method"
+              value={inputs.dcf.terminalValueMethod}
+              onChange={(value) => set("terminalValueMethod", value)}
+              options={[
+                { value: "perpetuity", label: "Perpetuity" },
+                { value: "exitMultiple", label: "Exit multiple" },
+                { value: "blended", label: "Blend" },
+              ]}
+            />
+          }
+          source={modelSource}
+        >
+          <Sheet id="dcf-terminal" caption="Terminal value and equity bridge inputs" unit="$ in millions" columns={now.terminal.columns} rows={now.terminal.rows} previousRows={before?.terminal.rows} />
+          <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1.5">
+            <Checkbox checked={inputs.dcf.useMidYearConvention} onChange={(checked) => set("useMidYearConvention", checked)}>
+              Discount at mid-year
+            </Checkbox>
+            <Checkbox checked={inputs.dcf.addBackSBC} onChange={(checked) => set("addBackSBC", checked)}>
+              Add back stock-based compensation
+            </Checkbox>
+          </div>
+        </Exhibit>
+      </div>
+
+      <Exhibit
+        title={sensitivityTitle}
+        description="Value per share. Rows are WACC; the heavier row is the WACC in use."
+        source={modelSource}
+      >
+        <div className="max-w-[60rem] space-y-6">
+          <div>
+            <h3 className="mb-1.5 font-semibold">Against terminal growth rate</h3>
+            <Sheet id={`dcf-grid-growth-${activeCase}`} caption="Value per share by WACC and terminal growth" columns={now.growthGrid.columns} rows={now.growthGrid.rows} previousRows={before?.growthGrid.rows} />
+          </div>
+          <div>
+            <h3 className="mb-1.5 font-semibold">Against exit multiple</h3>
+            <Sheet id={`dcf-grid-multiple-${activeCase}`} caption="Value per share by WACC and exit multiple" columns={now.multipleGrid.columns} rows={now.multipleGrid.rows} previousRows={before?.multipleGrid.rows} />
+          </div>
+        </div>
+      </Exhibit>
+
+      <Exhibit title={reverseTitle} description="What would have to be true for the model to agree with the market." source={modelSource}>
+        <div className="max-w-[34rem]">
+          <Sheet id={`dcf-reverse-${activeCase}`} caption="Reverse DCF" columns={now.reverse.columns} rows={now.reverse.rows} previousRows={before?.reverse.rows} />
+        </div>
+      </Exhibit>
+    </>
+  );
+}

@@ -1,0 +1,199 @@
+"use client";
+
+import { useMemo } from "react";
+import { Exhibit } from "@/components/ui/Exhibit";
+import { Notice } from "@/components/ui/Notice";
+import { Segmented } from "@/components/ui/Segmented";
+import { Sheet } from "@/components/ui/Sheet";
+import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
+import { multiple, percent } from "@/workspace/format";
+import { entryFigures, type WorkspaceResults } from "@/workspace/model";
+import { setDeal } from "@/workspace/store";
+import { CASE_LABEL } from "@/workspace/tables/dcf";
+import {
+  dealRows,
+  lboProjectionRows,
+  lboSensitivityRows,
+  lboSummaryRows,
+  sourcesAndUsesRows,
+  trancheRows,
+} from "@/workspace/tables/lbo";
+import { AssumptionsExhibit } from "./AssumptionsExhibit";
+
+export function LboTab() {
+  const { store, results, previousResults, defaults, financials, quote, company } = useWorkspace();
+  const inputs = useWorkspaceState((state) => state.inputs);
+  const previous = useWorkspaceState((state) => state.previous);
+  const edit = store.getState().edit;
+  const activeCase = inputs.activeCase;
+  const result = results.lbo[activeCase];
+  const entry = useMemo(() => entryFigures(financials), [financials]);
+  const lastFiscalYear = financials.annual.incomeStatements.at(-1)?.fiscalYear ?? new Date().getFullYear();
+
+  const build = useMemo(() => {
+    const tables = (r: WorkspaceResults, i: typeof inputs) => {
+      const active = r.lbo[i.activeCase];
+      return {
+        summary: lboSummaryRows(r),
+        deal: dealRows(i, defaults, entry, r.transaction, edit),
+        sourcesAndUses: sourcesAndUsesRows(r.transaction),
+        tranches: trancheRows(i, defaults, r.transaction, edit),
+        projection: active.ok ? lboProjectionRows(active.output, i, lastFiscalYear, edit) : null,
+        exitGrid: active.ok
+          ? lboSensitivityRows(
+              active.output.sensitivity.exitMultipleByYear,
+              (cell) => cell.exitMultiple,
+              (cell) => cell.exitYear,
+              (value) => `Exit at ${multiple(value)}`,
+              (value) => `Year ${value}`,
+              "Sponsor IRR at this exit multiple and exit year, with the other assumptions unchanged.",
+            )
+          : null,
+        entryGrid: active.ok
+          ? lboSensitivityRows(
+              active.output.sensitivity.entryByExitMultiple,
+              (cell) => cell.entryMultiple,
+              (cell) => cell.exitMultiple,
+              (value) => `Entry at ${multiple(value)}`,
+              (value) => `Exit ${multiple(value)}`,
+              "Sponsor IRR at this entry and exit multiple, with the debt raised unchanged.",
+            )
+          : null,
+      };
+    };
+    return { now: tables(results, inputs), before: previous && previousResults ? tables(previousResults, previous) : null };
+  }, [results, previousResults, inputs, previous, defaults, entry, edit, lastFiscalYear]);
+  const { now, before } = build;
+
+  const base = results.lbo.base;
+  const hold = inputs.deal.exitYear;
+  const priced =
+    inputs.deal.entryMode === "premium" && inputs.deal.sharePrice !== null
+      ? `At a ${percent(inputs.deal.premiumPct, 0)} premium`
+      : `At ${multiple(inputs.deal.entryMultiple)} EBITDA`;
+  const summaryTitle =
+    base.ok && base.output.returns.grossIrr !== null && base.output.returns.grossMoic !== null
+      ? `${priced}, a buyout of ${company.identity.name} returns ${percent(base.output.returns.grossIrr)} a year and ${multiple(base.output.returns.grossMoic)} the equity over ${hold} years in the base case`
+      : base.ok
+        ? `${priced}, the buyout does not return the sponsor's equity in the base case`
+        : "The buyout cannot be computed with these terms";
+
+  const entryValue = results.transaction.entry.entryEnterpriseValue ?? 0;
+  const entryMultiple = multiple(results.transaction.entry.entryEbitdaMultiple ?? null);
+  const dealTitle =
+    inputs.deal.entryMode === "premium" && inputs.deal.sharePrice !== null
+      ? `${priced}, the offer values the company at ${entryMultiple} last-twelve-months EBITDA`
+      : `The company is bought for $${(entryValue / 1e9).toFixed(1)} billion, ${entryMultiple} last-twelve-months EBITDA`;
+
+  const totalDebt = results.transaction.debtTranches.reduce((acc, tranche) => acc + tranche.initialBalance, 0);
+  const totalUses = results.transaction.sourcesAndUses.totalUses;
+  const structureTitle =
+    totalUses > 0 && entry.ltmEbitda > 0
+      ? `Debt funds ${percent(totalDebt / totalUses, 0)} of the purchase, at ${multiple(totalDebt / entry.ltmEbitda)} EBITDA`
+      : "Sources and uses of funds";
+
+  let projectionTitle = "Cash flow and debt";
+  if (result.ok) {
+    const credit = result.output.creditMetrics.years;
+    const first = credit[0]?.totalLeverage;
+    const atExit = credit[Math.min(hold, credit.length) - 1]?.totalLeverage;
+    if (typeof first === "number" && typeof atExit === "number") {
+      projectionTitle = `Debt ${atExit <= first ? "falls" : "rises"} from ${multiple(first)} to ${multiple(atExit)} EBITDA by the exit year`;
+    }
+  }
+
+  let sensitivityTitle = "Returns across entry and exit assumptions";
+  if (result.ok) {
+    const returns = result.output.sensitivity.exitMultipleByYear.map((cell) => cell.irr).filter((irr): irr is number => irr !== null);
+    if (returns.length > 0) {
+      sensitivityTitle = `Returns run from ${percent(Math.min(...returns))} to ${percent(Math.max(...returns))} a year across exit multiples and exit years`;
+    }
+  }
+
+  const caseNote = `Showing the ${CASE_LABEL[activeCase].toLowerCase()} case.`;
+  const modelSource = `Source: model output on the terms shown. ${caseNote} Amounts in $ millions unless stated.`;
+  const canPriceOffPremium = quote !== null && entry.dilutedShares > 0;
+
+  return (
+    <>
+      <Exhibit title={summaryTitle} source="Source: model output for each case. The downside and upside also move the exit multiple one turn.">
+        {!result.ok && (
+          <div className="mb-3">
+            <Notice tone="error">{result.error}</Notice>
+          </div>
+        )}
+        {result.ok && result.output.diagnostics.warnings.length > 0 && (
+          <div className="mb-3 space-y-2">
+            {result.output.diagnostics.warnings.map((warning) => (
+              <Notice key={warning} tone="warning">
+                {warning}
+              </Notice>
+            ))}
+          </div>
+        )}
+        <div className="max-w-[46rem]">
+          <Sheet id="lbo-summary" caption="LBO returns by case" unit="$ in millions" columns={now.summary.columns} rows={now.summary.rows} previousRows={before?.summary.rows} />
+        </div>
+      </Exhibit>
+
+      <div className="grid grid-cols-2 gap-x-8 max-[1320px]:grid-cols-1">
+        <Exhibit
+          title={dealTitle}
+          actions={
+            canPriceOffPremium ? (
+              <Segmented
+                label="How the offer is priced"
+                value={inputs.deal.entryMode}
+                onChange={(value) => edit((current) => setDeal(current, "entryMode", value))}
+                options={[
+                  { value: "premium", label: "Premium to price" },
+                  { value: "multiple", label: "EBITDA multiple" },
+                ]}
+              />
+            ) : undefined
+          }
+          source={modelSource}
+        >
+          <Sheet id="lbo-deal" caption="Deal terms" unit="$ in millions" columns={now.deal.columns} rows={now.deal.rows} previousRows={before?.deal.rows} />
+        </Exhibit>
+
+        <Exhibit title={structureTitle} source={modelSource}>
+          <Sheet id="lbo-sources-uses" caption="Sources and uses of funds" columns={now.sourcesAndUses.columns} rows={now.sourcesAndUses.rows} previousRows={before?.sourcesAndUses.rows} />
+        </Exhibit>
+      </div>
+
+      <Exhibit
+        title="The debt package, tranche by tranche"
+        description="Amounts are set in turns of last-twelve-months EBITDA. Sponsor equity is whatever the debt does not cover."
+        source={modelSource}
+      >
+        <div className="max-w-[52rem]">
+          <Sheet id="lbo-tranches" caption="Debt tranches" columns={now.tranches.columns} rows={now.tranches.rows} previousRows={before?.tranches.rows} />
+        </div>
+      </Exhibit>
+
+      <AssumptionsExhibit scope="lbo" />
+
+      {now.projection && (
+        <Exhibit title={projectionTitle} source={modelSource}>
+          <Sheet id={`lbo-projection-${activeCase}`} caption="LBO cash flow, debt and credit ratios" unit="$ in millions" columns={now.projection.columns} rows={now.projection.rows} previousRows={before?.projection?.rows} />
+        </Exhibit>
+      )}
+
+      {now.exitGrid && now.entryGrid && (
+        <Exhibit title={sensitivityTitle} description="Sponsor internal rate of return. The heavier row is the assumption in use." source={modelSource}>
+          <div className="max-w-[46rem] space-y-6">
+            <div>
+              <h3 className="mb-1.5 font-semibold">Exit multiple against exit year</h3>
+              <Sheet id={`lbo-grid-exit-${activeCase}`} caption="IRR by exit multiple and exit year" columns={now.exitGrid.columns} rows={now.exitGrid.rows} previousRows={before?.exitGrid?.rows} />
+            </div>
+            <div>
+              <h3 className="mb-1.5 font-semibold">Entry multiple against exit multiple</h3>
+              <Sheet id={`lbo-grid-entry-${activeCase}`} caption="IRR by entry and exit multiple" columns={now.entryGrid.columns} rows={now.entryGrid.rows} previousRows={before?.entryGrid?.rows} />
+            </div>
+          </div>
+        </Exhibit>
+      )}
+    </>
+  );
+}

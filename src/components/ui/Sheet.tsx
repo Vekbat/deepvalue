@@ -182,6 +182,16 @@ function FigureCell({ id, rowLabel, columnLabel, cell, row, column, selected, ta
     store.getState().select({ id, label: rowLabel, period: columnLabel, display, source: cell.source });
   };
 
+  // When the selected figure is recomputed or edited, the sources panel follows it.
+  const sourceKey = JSON.stringify(cell.source);
+  useEffect(() => {
+    if (!selected) return;
+    const current = store.getState().selected;
+    if (current?.id === id && (current.display !== display || JSON.stringify(current.source) !== sourceKey)) {
+      store.getState().select({ id, label: rowLabel, period: columnLabel, display, source: JSON.parse(sourceKey) as FigureSource });
+    }
+  }, [selected, store, id, rowLabel, columnLabel, display, sourceKey]);
+
   const startEditing = (initial?: string): void => {
     if (!editable) return;
     select();

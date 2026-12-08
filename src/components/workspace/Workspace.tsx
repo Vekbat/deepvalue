@@ -4,10 +4,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CompanyBar } from "@/components/shell/CompanyBar";
 import { Rail, type ViewLink } from "@/components/shell/Rail";
 import { Leader, SourcesPanel } from "@/components/shell/SourcesPanel";
+import { DcfTab } from "@/components/tabs/DcfTab";
 import { FinancialsTab } from "@/components/tabs/FinancialsTab";
+import { LboTab } from "@/components/tabs/LboTab";
+import { OverviewTab } from "@/components/tabs/OverviewTab";
 import { WorkspaceProvider, useWorkspace, useWorkspaceState, type WorkspaceData } from "./WorkspaceProvider";
 
-const VIEWS: ViewLink[] = [{ id: "financials", label: "Financials" }];
+const VIEWS: ViewLink[] = [
+  { id: "overview", label: "Overview" },
+  { id: "financials", label: "Financials" },
+  { id: "dcf", label: "DCF" },
+  { id: "lbo", label: "LBO" },
+];
 
 const dateFormat = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
@@ -51,7 +59,10 @@ function Frame({ initialView }: { initialView: string }) {
       <div className="flex min-h-0 min-w-0 flex-col">
         <CompanyBar />
         <main ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-6 pt-5 pb-10 max-[760px]:px-4">
+          {view === "overview" && <OverviewTab onOpen={selectView} />}
           {view === "financials" && <FinancialsTab />}
+          {view === "dcf" && <DcfTab />}
+          {view === "lbo" && <LboTab />}
         </main>
       </div>
 

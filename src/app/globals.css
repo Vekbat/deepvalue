@@ -64,6 +64,11 @@
   --error: oklch(0.47 0.18 28);
   --error-tint: oklch(0.955 0.03 28);
   --moved: oklch(0.72 0.16 75);
+
+  /* Charts: one hue for valuation ranges, a neutral for market context.
+     Both pass the dataviz palette validator against this theme's surface. */
+  --chart-range: oklch(0.44 0.14 14);
+  --chart-context: oklch(0.6 0.014 255);
 }
 
 [data-theme="dark"] {
@@ -98,6 +103,9 @@
   --error: oklch(0.76 0.14 28);
   --error-tint: oklch(0.3 0.06 28);
   --moved: oklch(0.8 0.15 80);
+
+  --chart-range: oklch(0.66 0.13 14);
+  --chart-context: oklch(0.56 0.014 30);
 }
 
 @theme inline {
@@ -124,6 +132,8 @@
   --color-error: var(--error);
   --color-error-tint: var(--error-tint);
   --color-moved: var(--moved);
+  --color-chart-range: var(--chart-range);
+  --color-chart-context: var(--chart-context);
 
   --font-sans: "Archivo", ui-sans-serif, system-ui, sans-serif;
 
