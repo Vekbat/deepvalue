@@ -6,6 +6,8 @@ One web app that values a US-listed company by each of the core methods, on the 
 
 It runs with no account and no API key, on saved data for 25 companies and the peers each is compared with. With keys it works for any US-listed company and adds two features that use Claude.
 
+**Live demo: [deepvalue-app.vercel.app](https://deepvalue-app.vercel.app)**, no sign-up, no key: it runs on the saved data.
+
 > An educational tool. Nothing here is investment advice.
 
 ![The overview: HCA Healthcare valued by comparables, a DCF and an LBO on one axis, with the selected figure's source in the panel on the right](docs/screenshots/overview.png)
