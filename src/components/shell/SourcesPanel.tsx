@@ -163,7 +163,10 @@ export function Leader({ scrollContainer }: { scrollContainer: React.RefObject<H
 
       const from = cell.getBoundingClientRect();
       const to = anchor.getBoundingClientRect();
-      const bounds = container.getBoundingClientRect();
+      // The visible part of the work area: below the company bar, which stays put, down to the foot of the window.
+      const area = container.getBoundingClientRect();
+      const barBottom = container.previousElementSibling?.getBoundingClientRect().bottom ?? 0;
+      const bounds = { top: Math.max(area.top, barBottom), bottom: window.innerHeight, left: area.left, right: area.right };
       // No panel on screen (narrow layout), or the figure has scrolled out of view.
       if (to.width === 0 || from.width === 0) return setGeometry(null);
       // The line leaves along the rule under the row, so it never crosses the figures beside it.

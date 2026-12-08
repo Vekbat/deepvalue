@@ -43,9 +43,11 @@ export function CompanySearch({ autoFocus = false }: { autoFocus?: boolean }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // With nothing typed, the list offers the companies that open at once.
+  const needsAnswer = open && !current;
   useEffect(() => {
     const trimmed = query.trim();
-    if (!trimmed) return;
+    if (!needsAnswer) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
@@ -57,12 +59,12 @@ export function CompanySearch({ autoFocus = false }: { autoFocus?: boolean }) {
       } catch (error) {
         if ((error as Error).name !== "AbortError") setAnswer({ query: trimmed, results: [], failed: true });
       }
-    }, 140);
+    }, trimmed ? 140 : 0);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query]);
+  }, [query, needsAnswer]);
 
   const go = (ticker: string): void => {
     setOpen(false);
@@ -90,7 +92,8 @@ export function CompanySearch({ autoFocus = false }: { autoFocus?: boolean }) {
     }
   };
 
-  const showList = open && query.trim() !== "";
+  const showList = open;
+  const suggesting = query.trim() === "";
 
   return (
     <div className="relative">
@@ -131,6 +134,11 @@ export function CompanySearch({ autoFocus = false }: { autoFocus?: boolean }) {
           aria-label="Companies"
           className="absolute top-full right-0 left-0 z-40 mt-1 max-h-80 overflow-y-auto rounded-control border border-rule-strong bg-paper py-1 text-ink shadow-[0_8px_24px_-8px_oklch(0.2_0.05_14/0.35)]"
         >
+          {suggesting && results.length > 0 && (
+            <li role="presentation" className="px-3 pt-1 pb-1.5 text-note text-ink-3">
+              Companies with saved data
+            </li>
+          )}
           {results.map((result, i) => (
             <li
               key={result.ticker}
@@ -210,13 +218,14 @@ interface RailProps {
 export function Rail({ views, current, onSelect, dataLines }: RailProps) {
   return (
     <nav aria-label="Workspace" className="on-shell flex h-full flex-col bg-shell text-shell-ink max-[760px]:h-auto">
-      <div className="flex h-16 shrink-0 items-center px-4 max-[760px]:h-12">
+      {/* On a phone the name gives way to the search field; the start page carries it. */}
+      <div className="flex h-16 shrink-0 items-center px-4 max-[760px]:hidden">
         <Link href="/" className="text-lead font-semibold tracking-tight">
           Valuation Toolkit
         </Link>
       </div>
 
-      <div className="px-3 pb-4 max-[760px]:pb-2">
+      <div className="px-3 pb-4 max-[760px]:pt-3 max-[760px]:pb-2">
         <CompanySearch />
       </div>
 

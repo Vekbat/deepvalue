@@ -68,7 +68,7 @@ export function CompanyBar() {
   }, [store]);
 
   return (
-    <header className="on-shell flex min-h-16 shrink-0 flex-wrap items-center gap-x-6 gap-y-2 bg-shell px-6 py-2 text-shell-ink">
+    <header className="on-shell flex min-h-16 shrink-0 flex-wrap items-center gap-x-6 gap-y-1.5 bg-shell px-6 py-2 text-shell-ink max-[760px]:px-4">
       <div className="min-w-0">
         <h1 className="truncate text-[1.25rem] leading-tight font-semibold">{identity.name}</h1>
         <p className="truncate text-note text-shell-ink-2">
@@ -90,7 +90,7 @@ export function CompanyBar() {
             )}
           </div>
         ) : (
-          <p className="text-note text-shell-ink-2">No share price available</p>
+          <p className="text-note text-shell-ink-2 max-[760px]:hidden">No share price available</p>
         )}
 
         <div role="radiogroup" aria-label="Case" className="flex rounded-control border border-shell-rule p-0.5">

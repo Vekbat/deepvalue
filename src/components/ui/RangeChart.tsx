@@ -84,7 +84,7 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
               <p className="font-semibold">{row.label}</p>
               <p className="text-note text-ink-3">{row.basis}</p>
             </div>
-            <div className="relative h-10">
+            <div className="relative h-11">
               {/* The hit target is the whole row height, wider than the bar itself. */}
               <button
                 type="button"
@@ -107,11 +107,15 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
                   />
                 )}
               </button>
-              {/* Values at the bar's two ends, in text ink. */}
-              <span className="figures pointer-events-none absolute top-1/2 -translate-y-1/2 pr-1.5 text-table" style={{ right: `${100 - left}%` }}>
+              {/* Values at the bar's two ends, in text ink, set above the bar so they never run off the plot.
+                  On a short bar the high value drops below, so the two cannot collide. */}
+              <span className="figures pointer-events-none absolute top-0 text-table leading-none" style={{ left: `${left}%` }}>
                 {perShare(row.low)}
               </span>
-              <span className="figures pointer-events-none absolute top-1/2 -translate-y-1/2 pl-1.5 text-table" style={{ left: `${left + width}%` }}>
+              <span
+                className={`figures pointer-events-none absolute -translate-x-full text-table leading-none ${width > 30 ? "top-0" : "bottom-0"}`}
+                style={{ left: `${left + width}%` }}
+              >
                 {perShare(row.high)}
               </span>
 

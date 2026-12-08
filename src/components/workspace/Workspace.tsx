@@ -37,7 +37,7 @@ function Frame({ initialView }: { initialView: string }) {
     const url = new URL(window.location.href);
     url.searchParams.set("view", id);
     window.history.pushState(null, "", url);
-    scrollRef.current?.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0 });
   }, []);
 
   useEffect(() => {
@@ -53,12 +53,17 @@ function Frame({ initialView }: { initialView: string }) {
   ];
 
   return (
-    <div className="grid h-dvh grid-cols-[14.5rem_minmax(0,1fr)_18.75rem] max-[1180px]:grid-cols-[14.5rem_minmax(0,1fr)] max-[760px]:grid-cols-1 max-[760px]:grid-rows-[auto_minmax(0,1fr)]">
-      <Rail views={VIEWS} current={view} onSelect={selectView} dataLines={dataLines} />
+    // The page itself scrolls. The rail, the company bar and the sources panel stay in view beside it.
+    <div className="grid min-h-dvh grid-cols-[14.5rem_minmax(0,1fr)_18.75rem] max-[1180px]:grid-cols-[14.5rem_minmax(0,1fr)] max-[760px]:grid-cols-1">
+      <div className="sticky top-0 z-30 h-dvh max-[760px]:static max-[760px]:h-auto">
+        <Rail views={VIEWS} current={view} onSelect={selectView} dataLines={dataLines} />
+      </div>
 
-      <div className="flex min-h-0 min-w-0 flex-col">
-        <CompanyBar />
-        <main ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-6 pt-5 pb-10 max-[760px]:px-4">
+      <div className="min-w-0">
+        <div className="sticky top-0 z-20 max-[760px]:static">
+          <CompanyBar />
+        </div>
+        <main ref={scrollRef} className="px-6 pt-5 pb-10 max-[760px]:px-4 max-[760px]:pt-3">
           {view === "overview" && <OverviewTab onOpen={selectView} />}
           {view === "financials" && <FinancialsTab />}
           {view === "dcf" && <DcfTab />}
@@ -68,7 +73,7 @@ function Frame({ initialView }: { initialView: string }) {
 
       {/* Beside the work area when there is room; otherwise a sheet that rises when a figure is selected. */}
       <div
-        className={`min-h-0 max-[1180px]:fixed max-[1180px]:inset-x-0 max-[1180px]:bottom-0 max-[1180px]:z-40 max-[1180px]:max-h-[46dvh] max-[1180px]:border-t max-[1180px]:border-rule-strong max-[1180px]:shadow-[0_-12px_32px_-12px_oklch(0.2_0.05_14/0.4)] ${
+        className={`sticky top-0 h-dvh max-[1180px]:fixed max-[1180px]:inset-x-0 max-[1180px]:top-auto max-[1180px]:bottom-0 max-[1180px]:z-40 max-[1180px]:h-auto max-[1180px]:max-h-[46dvh] max-[1180px]:border-t max-[1180px]:border-rule-strong max-[1180px]:shadow-[0_-12px_32px_-12px_oklch(0.2_0.05_14/0.4)] ${
           hasSelection ? "" : "max-[1180px]:hidden"
         }`}
       >
