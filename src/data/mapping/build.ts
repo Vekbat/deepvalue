@@ -824,7 +824,10 @@ if (reportedOperatingIncome && reportedOperatingIncome.source.kind !== "derived"
   }
 }
 
-if (num(latestLines.balance, "totalDebt") !== null && num(latestLines.balance, "longTermDebt") === null) {
+const totalDebt = latestLines.balance.totalDebt;
+// Only a total built from short-term debt alone can be understated; a reported total is whole.
+const debtIsReportedTotal = totalDebt?.source.kind === "derived" && totalDebt.source.formula === "Reported total debt";
+if (totalDebt && !debtIsReportedTotal && num(latestLines.balance, "longTermDebt") === null) {
   warnings.push({
     code: "long-term-debt-missing",
     severity: "warning",

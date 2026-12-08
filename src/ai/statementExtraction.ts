@@ -65,6 +65,7 @@ export const LINES: LineSpec[] = [
   { statement: "balance", line: "deferredRevenue", guide: "Deferred revenue or contract liabilities, current." },
   { statement: "balance", line: "totalCurrentLiabilities", guide: "Total current liabilities." },
   { statement: "balance", line: "longTermDebt", guide: "Borrowings, loans, notes and bonds due after more than a year. Not lease liabilities." },
+  { statement: "balance", line: "_debtCombined", guide: "Total borrowings (loans, notes and bonds) excluding lease liabilities, when printed as one figure, often in a note on borrowings or net debt. Only when the current and non-current amounts are not each printed as one figure." },
   { statement: "balance", line: "totalNonCurrentLiabilities", guide: "Total non-current liabilities." },
   { statement: "balance", line: "totalLiabilities", guide: "Total liabilities." },
   { statement: "balance", line: "_liabilitiesAndEquity", guide: "Total liabilities and equity, when printed." },
@@ -75,7 +76,7 @@ export const LINES: LineSpec[] = [
   { statement: "balance", line: "_equityIncludingNci", guide: "Total equity including noncontrolling interests." },
 
   { statement: "cashFlow", line: "netIncome", guide: "The profit figure the operating section starts from." },
-  { statement: "cashFlow", line: "depreciationAndAmortization", guide: "Depreciation and amortisation added back, as one line." },
+  { statement: "cashFlow", line: "depreciationAndAmortization", guide: "Depreciation and amortisation added back, as one line; including impairment when the statement prints them together." },
   { statement: "cashFlow", line: "_depreciation", guide: "Depreciation added back, when printed apart from amortisation." },
   { statement: "cashFlow", line: "_amortizationOfIntangibles", guide: "Amortisation of intangible assets added back, when printed apart from depreciation." },
   { statement: "cashFlow", line: "stockBasedCompensation", guide: "Share-based payment or stock-based compensation expense added back." },
@@ -163,7 +164,9 @@ The analyst's models compute from your figures, so a wrong figure is worse than 
 
 Read the consolidated statements: income statement (or statement of operations, or profit and loss account), balance sheet (or statement of financial position) and cash flow statement. Use the group's figures, not the parent company's own statements, and not a segment's. Where the statements do not print a line you need (diluted share count, depreciation, borrowings), you may take it from the notes to the accounts, and say so in the notes. Two common cases:
 - A cash flow statement that starts from "cash generated from operations" leaves the profit, depreciation and amortisation it starts from to a reconciliation note. Record those lines from that note.
-- A balance sheet that prints borrowings and lease liabilities together (as "financial liabilities", say) leaves the split to a note. Record the borrowings from that note; if no note splits them, record the combined line as debt and say so.
+- A balance sheet that prints borrowings and lease liabilities together (as "financial liabilities", say) leaves the split to a note. Record the borrowings from that note: as shortTermDebt and longTermDebt when it prints each as one figure, or as balance._debtCombined when it prints only the total excluding leases. When no such note is in the text you have, record the combined lines as shortTermDebt and longTermDebt and say so: a valuation with no debt at all is further from the truth than one that counts leases as debt.
+
+A total printed without a label (a figure under a rule that closes a section, such as current assets) is printed all the same: record it, with the section's name as its label.
 
 Record every full fiscal year the primary statements show, usually two or three. Skip interim periods, quarters and pro forma columns. When a year is restated, use the figures as the latest report presents them.
 

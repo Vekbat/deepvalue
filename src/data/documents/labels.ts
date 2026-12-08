@@ -44,6 +44,7 @@ export const LINE_LABEL: Record<string, string> = {
   "balance.longTermDebt": "Long-term debt",
   "balance.totalNonCurrentLiabilities": "Total non-current liabilities",
   "balance.totalLiabilities": "Total liabilities",
+  "balance._debtCombined": "Total debt",
   "balance._liabilitiesAndEquity": "Total liabilities and equity",
   "balance.preferredStock": "Preferred stock",
   "balance.retainedEarnings": "Retained earnings",

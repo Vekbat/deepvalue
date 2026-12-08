@@ -145,3 +145,25 @@ describe("a company built from a report", () => {
     });
   });
 });
+
+describe("debt printed only as a total", () => {
+  it("takes total debt from the one figure a borrowings note prints", () => {
+    // As in Unilever's note 15C: borrowings excluding leases, printed as a total only.
+    const rows = checked.rows
+      .filter((row) => !(row.statement === "balance" && (row.line === "shortTermDebt" || row.line === "longTermDebt")))
+      .concat(
+        checked.rows
+          .filter((row) => row.statement === "balance" && row.line === "longTermDebt")
+          .map((row) => ({ ...row, line: "_debtCombined", key: "balance._debtCombined" })),
+      );
+    const built = companyFromReport({ checked: { ...checked, rows }, report: REPORT, ticker: "HF", readAt: "2026-12-08T10:00:00.000Z" });
+    const balance = latest(built.annual.balanceSheets);
+    const printed = value(latest(company.annual.balanceSheets).longTermDebt);
+    expect(printed).toBeGreaterThan(0);
+    expect(value(balance.totalDebt)).toBe(printed);
+    expect(balance.totalDebt?.source).toMatchObject({ kind: "derived", formula: "Reported total debt" });
+    expect(value(balance.netDebt)).toBe(value(balance.totalDebt)! - value(balance.cashAndCashEquivalents)!);
+    expect(built.warnings.map((w) => w.code)).not.toContain("long-term-debt-missing");
+    expect(built.warnings.filter((w) => w.code === "line-missing").map((w) => w.line)).not.toContain("totalDebt");
+  });
+});
