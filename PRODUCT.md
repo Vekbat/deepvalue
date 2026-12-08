@@ -50,12 +50,10 @@ Supporting facts, each true and each secondary to the above:
 - DCF engine: WACC build-up, perpetuity-growth and exit-multiple terminal value with blending, mid-year convention, stock-based compensation add-back, sensitivity tables, reverse DCF, implied multiples, bear/base/bull cases.
 - LBO engine: sources and uses, revolver, PIK interest, management rollover, interest and tax circularity, IRR and MOIC, three sensitivity grids.
 - Statements for any US-listed company that files US GAAP data with the SEC: five fiscal years, eight quarters and last twelve months, each number with its source.
-- Demo mode: 25 companies with saved data, used automatically when nothing is configured.
+- Demo mode: 25 companies with saved data and saved prices, each with a starting set of five or six peers saved beside it, used automatically when nothing is configured.
 - Data warnings for every line that is missing, estimated, or inconsistent.
-
-**Planned**
-
-- Trading comparables, precedent transactions (manual entry plus AI extraction from SEC filings), football field, one combined Excel export, an AI-written valuation memo.
+- Trading comparables, precedent transactions (entered by hand, imported from CSV, or read by Claude from pasted announcement text, keeping only figures found in the text), a football field of every method, and one combined Excel export.
+- A valuation memo written by Claude from the model's own results, with every figure in it traced to the result it came from.
 
 **Constraints**
 
