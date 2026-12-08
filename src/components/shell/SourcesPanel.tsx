@@ -4,6 +4,7 @@ import { ExternalLink, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import type { FigureSource } from "@/workspace/store";
+import type { Term } from "@/workspace/terms";
 
 const dateFormat = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const formatDate = (iso: string): string => dateFormat.format(new Date(`${iso}T00:00:00Z`));
@@ -19,7 +20,50 @@ const KIND_LABEL: Record<FigureSource["kind"], string> = {
   missing: "Not available",
 };
 
-function SourceDetail({ source }: { source: FigureSource }) {
+/** A term set in its own source form, as the same figure is in a table. */
+const TERM_FORM: Record<Term["form"], string> = {
+  reported: "text-sourced",
+  market: "text-sourced",
+  derived: "italic",
+  estimated: "italic",
+  input: "text-input border-b border-dotted border-current",
+  model: "",
+};
+
+/** The sum behind a figure, as a calculator's tape: each term applied to the running result, then the result. */
+function Tape({ terms, result, label }: { terms: Term[]; result: string; label: string }) {
+  return (
+    <table className="figures mt-3 w-full text-table">
+      <caption className="sr-only">How the figure is computed</caption>
+      <tbody>
+        {terms.map((entry, i) => (
+          <tr key={`${entry.label}-${i}`} className="align-baseline">
+            <td aria-hidden className="w-4 pr-1 text-ink-2">{entry.op ?? ""}</td>
+            <th scope="row" className="text pr-2 text-left font-normal text-ink-2">
+              {entry.op ? <span className="sr-only">{OP_WORD[entry.op]} </span> : null}
+              {entry.label}
+            </th>
+            <td className="text-right whitespace-nowrap">
+              <span className={TERM_FORM[entry.form]}>{entry.display}</span>
+            </td>
+          </tr>
+        ))}
+        <tr className="border-t border-ink align-baseline">
+          <td aria-hidden className="pr-1 text-ink-2">=</td>
+          <th scope="row" className="text pr-2 text-left font-semibold">
+            <span className="sr-only">equals </span>
+            {label}
+          </th>
+          <td className="text-right font-semibold whitespace-nowrap">{result}</td>
+        </tr>
+      </tbody>
+    </table>
+  );
+}
+
+const OP_WORD: Record<NonNullable<Term["op"]>, string> = { "+": "plus", "−": "minus", "×": "times", "÷": "divided by" };
+
+function SourceDetail({ source, result, label }: { source: FigureSource; result: string; label: string }) {
   switch (source.kind) {
     case "reported":
       return (
@@ -54,7 +98,12 @@ function SourceDetail({ source }: { source: FigureSource }) {
       );
     case "derived":
     case "model":
-      return <p>{source.formula}</p>;
+      return (
+        <>
+          <p>{source.formula}</p>
+          {source.terms && source.terms.length > 0 && <Tape terms={source.terms} result={result} label={label} />}
+        </>
+      );
     case "market":
       return (
         <p>
@@ -133,7 +182,7 @@ export function SourcesPanel() {
               {selected.display}
             </p>
             <p className="mt-4 mb-2 border-t border-rule-strong pt-2 font-semibold">{KIND_LABEL[selected.source.kind]}</p>
-            <SourceDetail source={selected.source} />
+            <SourceDetail source={selected.source} result={selected.display} label={selected.label} />
           </div>
         ) : (
           <p className="max-w-[32ch] text-ink-2">

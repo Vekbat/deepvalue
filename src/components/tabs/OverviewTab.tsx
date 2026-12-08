@@ -17,16 +17,17 @@ import { CASE_LABEL } from "@/workspace/tables/dcf";
 import { sponsorPriceRows } from "@/workspace/tables/lbo";
 import { relativeSummaryTable } from "@/workspace/tables/relative";
 import { estimateNote, figureSource, periodLabel } from "@/workspace/tables/statements";
+import { tape, term, type Term } from "@/workspace/terms";
 
 const MILLION = 1_000_000;
 
-const computed = (value: number | null | undefined, kind: FigureKind, formula: string, decimals?: number): SheetCell => {
+const computed = (value: number | null | undefined, kind: FigureKind, formula: string, decimals?: number, terms?: Term[]): SheetCell => {
   const available = typeof value === "number" && Number.isFinite(value);
   return {
     value: available ? value : null,
     kind,
     decimals,
-    source: available ? { kind: "model", formula } : { kind: "missing", reason: `Not available: ${formula.charAt(0).toLowerCase()}${formula.slice(1)}` },
+    source: available ? { kind: "model", formula, ...(terms ? { terms } : {}) } : { kind: "missing", reason: `Not available: ${formula.charAt(0).toLowerCase()}${formula.slice(1)}` },
   };
 };
 
@@ -174,15 +175,40 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
               { key: "yearHigh", label: "52-week high ($)", cells: [{ value: quote.yearHigh, kind: "perShare" as const, source: { kind: "market" as const, source: quote.source, asOf: quote.asOf } }] },
             ]
           : []),
-        { key: "marketValue", label: "Equity market value", cells: [computed(marketValue !== null ? marketValue / MILLION : null, "millions", "Share price × diluted shares.")] },
+        {
+          key: "marketValue",
+          label: "Equity market value",
+          cells: [
+            computed(marketValue !== null ? marketValue / MILLION : null, "millions", "Share price × diluted shares.", undefined,
+              tape(term("Share price", quote.price, "perShare", quote.manual ? "input" : "market"), term("Diluted shares, millions", shares !== null ? shares / MILLION : null, "shares", "reported", "×")),
+            ),
+          ],
+        },
         {
           key: "claims",
           label: "Plus net debt, noncontrolling interests and preferred stock",
           style: "indent",
           cells: [computed(claims !== null ? claims / MILLION : null, "millions", "Net debt + noncontrolling interests + preferred stock, from the latest balance sheet.")],
         },
-        { key: "enterpriseValue", label: "Enterprise value", cells: [computed(enterpriseValue !== null ? enterpriseValue / MILLION : null, "millions", "Equity market value + net debt + noncontrolling interests + preferred stock, as on the Comps tab.")] },
-        { key: "evEbitda", label: "EV / EBITDA", style: "ratio", cells: [computed(enterpriseValue !== null && income?.ebitda ? enterpriseValue / income.ebitda.value : null, "multiple", "Enterprise value ÷ EBITDA.")] },
+        {
+          key: "enterpriseValue",
+          label: "Enterprise value",
+          cells: [
+            computed(enterpriseValue !== null ? enterpriseValue / MILLION : null, "millions", "Equity market value + net debt + noncontrolling interests + preferred stock, as on the Comps tab.", undefined,
+              tape(term("Equity market value", marketValue !== null ? marketValue / MILLION : null, "millions", "model"), term("Net debt and other claims", claims !== null ? claims / MILLION : null, "millions", "derived", "+")),
+            ),
+          ],
+        },
+        {
+          key: "evEbitda",
+          label: "EV / EBITDA",
+          style: "ratio",
+          cells: [
+            computed(enterpriseValue !== null && income?.ebitda ? enterpriseValue / income.ebitda.value : null, "multiple", "Enterprise value ÷ EBITDA.", undefined,
+              tape(term("Enterprise value", enterpriseValue !== null ? enterpriseValue / MILLION : null, "millions", "model"), term("EBITDA, last twelve months", income?.ebitda ? income.ebitda.value / MILLION : null, "millions", income?.ebitda?.source.kind === "derived" ? "derived" : "reported", "÷")),
+            ),
+          ],
+        },
       );
     }
     return annotate([rows], caveats);

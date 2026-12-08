@@ -9,18 +9,19 @@ import { VALUATION_CASES, type ValuationCase } from "@/engines/shared/defaults";
 import { multiple, percent, type FigureKind } from "@/workspace/format";
 import type { DcfSettings, WorkspaceInputs, WorkspaceResults } from "@/workspace/model";
 import { setDcfSetting } from "@/workspace/store";
+import { tape, term, type Term } from "@/workspace/terms";
 
 type Edit = (change: (inputs: WorkspaceInputs) => WorkspaceInputs) => void;
 
 export const CASE_LABEL: Record<ValuationCase, string> = { downside: "Downside", base: "Base", upside: "Upside" };
 
-const model = (value: number | null, kind: FigureKind, formula: string, decimals?: number): SheetCell => ({
+const model = (value: number | null, kind: FigureKind, formula: string, decimals?: number, terms?: Term[]): SheetCell => ({
   value: value !== null && Number.isFinite(value) ? value : null,
   kind,
   decimals,
   source:
     value !== null && Number.isFinite(value)
-      ? { kind: "model", formula }
+      ? { kind: "model", formula, ...(terms ? { terms } : {}) }
       : { kind: "missing", reason: `Not available: ${formula.charAt(0).toLowerCase()}${formula.slice(1)}` },
 });
 
@@ -37,13 +38,47 @@ export function dcfSummaryRows(results: WorkspaceResults, marketPrice: number | 
   const rows: SheetRow[] = [
     { key: "pvCashFlows", label: "Present value of projected cash flows", cells: each((o) => model(o.sumPVUFCFs, "millions", "Each year's unlevered free cash flow, discounted at WACC, summed.")) },
     { key: "pvTerminal", label: "Present value of terminal value", cells: each((o) => model(o.pvTerminalValue, "millions", "Terminal value at the end of the projection, discounted at WACC.")) },
-    { key: "enterpriseValue", label: "Enterprise value", style: "total", cells: each((o) => model(o.enterpriseValue, "millions", "Present value of projected cash flows + present value of terminal value.")) },
+    {
+      key: "enterpriseValue",
+      label: "Enterprise value",
+      style: "total",
+      cells: each((o) =>
+        model(o.enterpriseValue, "millions", "Present value of projected cash flows + present value of terminal value.", undefined,
+          tape(term("Present value of projected cash flows", o.sumPVUFCFs, "millions", "model"), term("Present value of terminal value", o.pvTerminalValue, "millions", "model", "+")),
+        ),
+      ),
+    },
     { key: "netDebt", label: "Less: net debt", cells: each((_, a) => model(a.netDebt, "millions", "Total debt less cash, from the latest balance sheet. Edit it under the equity bridge inputs.")) },
     { key: "minority", label: "Less: noncontrolling interests", cells: each((_, a) => model(a.minorityInterest, "millions", "From the latest balance sheet.")) },
     { key: "preferred", label: "Less: preferred stock", cells: each((_, a) => model(a.preferredEquity, "millions", "From the latest balance sheet.")) },
-    { key: "equityValue", label: "Equity value", style: "total", cells: each((o) => model(o.equityValue, "millions", "Enterprise value − net debt − noncontrolling interests − preferred stock + other adjustments.")) },
+    {
+      key: "equityValue",
+      label: "Equity value",
+      style: "total",
+      cells: each((o, a) => {
+        const other = o.equityValue - (o.enterpriseValue - a.netDebt - a.minorityInterest - a.preferredEquity);
+        return model(o.equityValue, "millions", "Enterprise value − net debt − noncontrolling interests − preferred stock + other adjustments.", undefined,
+          tape(
+            term("Enterprise value", o.enterpriseValue, "millions", "model"),
+            term("Net debt", a.netDebt, "millions", "derived", "−"),
+            term("Noncontrolling interests", a.minorityInterest, "millions", "reported", "−"),
+            term("Preferred stock", a.preferredEquity, "millions", "reported", "−"),
+            ...(Math.abs(other) > 0.5 ? [term("Other adjustments", other, "millions", "input", "+")] : []),
+          ),
+        );
+      }),
+    },
     { key: "shares", label: "Diluted shares (millions)", cells: each((_, a) => model(a.dilutedShares, "shares", "Weighted average diluted shares from the latest income statement.")) },
-    { key: "perShare", label: "Value per share", style: "total", cells: each((o) => model(o.impliedSharePrice, "perShare", "Equity value ÷ diluted shares.")) },
+    {
+      key: "perShare",
+      label: "Value per share",
+      style: "total",
+      cells: each((o, a) =>
+        model(o.impliedSharePrice, "perShare", "Equity value ÷ diluted shares.", undefined,
+          tape(term("Equity value, $ millions", o.equityValue, "millions", "model"), term("Diluted shares, millions", a.dilutedShares, "shares", "reported", "÷")),
+        ),
+      ),
+    },
   ];
 
   if (marketPrice !== null && marketPrice > 0) {
@@ -51,7 +86,11 @@ export function dcfSummaryRows(results: WorkspaceResults, marketPrice: number | 
       key: "vsMarket",
       label: "Against the market price",
       style: "ratio",
-      cells: each((o) => model(o.impliedSharePrice / marketPrice - 1, "percent", "Value per share ÷ market price − 1.")),
+      cells: each((o) =>
+        model(o.impliedSharePrice / marketPrice - 1, "percent", "Value per share ÷ market price − 1.", undefined,
+          tape(term("Value per share", o.impliedSharePrice, "perShare", "model"), term("Market price", marketPrice, "perShare", "market", "÷"), term("Less one", 1, "number", "model", "−")),
+        ),
+      ),
     });
   }
 

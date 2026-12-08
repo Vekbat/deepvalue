@@ -5,6 +5,7 @@
 // shown in $ millions.
 // =============================================================================
 
+import { tape, term, type Term } from "../terms";
 import type { SheetCell, SheetColumn, SheetRow } from "@/components/ui/Sheet";
 import {
   enterpriseValue,
@@ -31,15 +32,24 @@ interface Table {
 
 const MILLION = 1_000_000;
 
-const figure = (value: number | null | undefined, kind: FigureKind, formula: string, why: string, decimals?: number): SheetCell => {
+const figure = (value: number | null | undefined, kind: FigureKind, formula: string, why: string, decimals?: number, terms?: Term[]): SheetCell => {
   const available = typeof value === "number" && Number.isFinite(value);
   return {
     value: available ? value : null,
     kind,
     decimals,
-    source: available ? { kind: "model", formula } : { kind: "missing", reason: why },
+    source: available ? { kind: "model", formula, ...(terms ? { terms } : {}) } : { kind: "missing", reason: why },
   };
 };
+
+/** The company's own figure a multiple is applied to, in $ millions. */
+const METRIC: Record<MultipleKind, { label: string; pick: (subject: PeerFigures) => number | null }> = {
+  evRevenue: { label: "Revenue, $ millions", pick: (subject) => subject.revenue },
+  evEbitda: { label: "EBITDA, $ millions", pick: (subject) => subject.ebitda },
+  evEbit: { label: "Operating income, $ millions", pick: (subject) => subject.ebit },
+  priceEarnings: { label: "Net income, $ millions", pick: (subject) => subject.netIncome },
+};
+const inMillions = (value: number | null | undefined): number | null => (typeof value === "number" ? value / MILLION : null);
 
 const MULTIPLE_FORMULA: Record<MultipleKind, string> = {
   evRevenue: "Enterprise value ÷ last-twelve-months revenue.",
@@ -182,28 +192,56 @@ const QUARTILE_COLUMNS: SheetColumn[] = [
 ];
 
 /** The value per share each multiple implies, at the peers' lower quartile, median and upper quartile. */
-export function compsImpliedTable(result: CompsResult): Table {
+export function compsImpliedTable(result: CompsResult, subject?: PeerFigures): Table {
   const rows: SheetRow[] = [];
   for (const range of result.implied) {
     const label = MULTIPLE_LABEL[range.kind];
     const ends = [range.low, range.mid, range.high];
     const onEquity = range.kind === "priceEarnings";
+    // With the company's figures at hand each result carries its sum: the company's figure × the multiple, less the claims, ÷ the shares.
+    const metric = subject ? term(METRIC[range.kind].label, inMillions(METRIC[range.kind].pick(subject)), "millions", "reported") : null;
+    const applied = (multipleValue: number | null) => term("Peer multiple", multipleValue, "multiple", "model", "×");
     rows.push(
       { key: `section-${range.kind}`, label },
       { key: `${range.kind}-multiple`, label: "Peer multiple applied", style: "ratio", cells: ends.map((end) => figure(end.multiple, "multiple", `The peers' ${label}, at this point in their range.`, "")) },
       ...(onEquity
         ? []
-        : [{ key: `${range.kind}-ev`, label: "Enterprise value ($ millions)", cells: ends.map((end) => figure(end.enterpriseValue === null ? null : end.enterpriseValue / MILLION, "millions", "The company's own figure × the peer multiple.", "")) }]),
+        : [
+            {
+              key: `${range.kind}-ev`,
+              label: "Enterprise value ($ millions)",
+              cells: ends.map((end) =>
+                figure(end.enterpriseValue === null ? null : end.enterpriseValue / MILLION, "millions", "The company's own figure × the peer multiple.", "", undefined, subject ? tape(metric, applied(end.multiple)) : undefined),
+              ),
+            },
+          ]),
       {
         key: `${range.kind}-equity`,
         label: "Equity value ($ millions)",
-        cells: ends.map((end) => figure(end.equityValue / MILLION, "millions", onEquity ? "The company's net income × the peer multiple." : "Enterprise value − net debt − noncontrolling interests − preferred stock.", "")),
+        cells: ends.map((end) =>
+          figure(
+            end.equityValue / MILLION,
+            "millions",
+            onEquity ? "The company's net income × the peer multiple." : "Enterprise value − net debt − noncontrolling interests − preferred stock.",
+            "",
+            undefined,
+            subject
+              ? onEquity
+                ? tape(metric, applied(end.multiple))
+                : tape(term("Enterprise value", inMillions(end.enterpriseValue), "millions", "model"), term("Net debt, noncontrolling interests and preferred stock", inMillions(subject.netDebtAndOtherClaims), "millions", "derived", "−"))
+              : undefined,
+          ),
+        ),
       },
       {
         key: `${range.kind}-perShare`,
         label: "Value per share",
         style: "total",
-        cells: ends.map((end) => figure(end.perShare, "perShare", "Equity value ÷ diluted shares.", "The diluted share count is not available.")),
+        cells: ends.map((end) =>
+          figure(end.perShare, "perShare", "Equity value ÷ diluted shares.", "The diluted share count is not available.", undefined,
+            subject ? tape(term("Equity value, $ millions", end.equityValue / MILLION, "millions", "model"), term("Diluted shares, millions", inMillions(subject.dilutedShares), "shares", "reported", "÷")) : undefined,
+          ),
+        ),
       },
     );
   }

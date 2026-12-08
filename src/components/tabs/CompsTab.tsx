@@ -29,7 +29,7 @@ export function CompsTab() {
 
   const tables = useMemo(
     () => ({
-      implied: compsImpliedTable(comps.result),
+      implied: compsImpliedTable(comps.result, subject),
       peers: peerTable(comps, inputs, subject, price, edit),
       figures: peerFiguresTable(comps, subject),
     }),
@@ -38,7 +38,7 @@ export function CompsTab() {
   const before = useMemo(
     () =>
       previousComps && previous
-        ? { implied: compsImpliedTable(previousComps.result), peers: peerTable(previousComps, previous, subject, price, edit) }
+        ? { implied: compsImpliedTable(previousComps.result, subject), peers: peerTable(previousComps, previous, subject, price, edit) }
         : null,
     [previousComps, previous, subject, price, edit],
   );

@@ -13,6 +13,7 @@ import {
 } from "@/engines/shared/projections";
 import type { Deal } from "@/engines/precedents/engine";
 import type { DcfSettings, DealTranche, LboDeal, WorkspaceInputs } from "./model";
+import type { Term } from "./terms";
 
 /** Where a figure on screen comes from. Shown in the sources panel when the figure is selected. */
 export type FigureSource =
@@ -27,7 +28,7 @@ export type FigureSource =
       end: string;
       note?: string;
     }
-  | { kind: "derived"; formula: string }
+  | { kind: "derived"; formula: string; terms?: Term[] }
   /** A share price read from a market data source. */
   | { kind: "market"; source: string; asOf: string }
   /** Derived, but from a line the filings do not state, so it is an estimate. */
@@ -35,7 +36,7 @@ export type FigureSource =
   | { kind: "input"; basis: string; overrides?: "dcf" | "lbo" }
   /** Something the analyst entered that is not a figure: a name, a date. */
   | { kind: "entry"; note: string }
-  | { kind: "model"; formula: string }
+  | { kind: "model"; formula: string; terms?: Term[] }
   | { kind: "missing"; reason: string };
 
 export interface SelectedFigure {

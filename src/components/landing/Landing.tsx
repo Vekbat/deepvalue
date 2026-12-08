@@ -13,6 +13,7 @@ import type { SourcedValue } from "@/data/model";
 import { caveatsFor } from "@/workspace/caveats";
 import { multiple } from "@/workspace/format";
 import { estimateNote, figureSource, periodLabel } from "@/workspace/tables/statements";
+import { tape, term, type Term } from "@/workspace/terms";
 import { TEAR_SHEET_COMPANIES } from "./companies";
 
 const MILLION = 1_000_000;
@@ -34,14 +35,14 @@ const selectCell = (id: string) => (): void => {
   document.querySelector<HTMLButtonElement>(`[data-cell-id="${CSS.escape(id)}"]`)?.click();
 };
 
-const model = (value: number | null | undefined, kind: SheetCell["kind"], formula: string, decimals?: number): SheetCell =>
+const model = (value: number | null | undefined, kind: SheetCell["kind"], formula: string, decimals?: number, terms?: Term[]): SheetCell =>
   typeof value === "number" && Number.isFinite(value)
-    ? { value, kind, decimals, source: { kind: "model", formula } }
+    ? { value, kind, decimals, source: { kind: "model", formula, ...(terms ? { terms } : {}) } }
     : { value: null, kind, source: { kind: "missing", reason: `Not available: ${formula.charAt(0).toLowerCase()}${formula.slice(1)}` } };
 
 /** One real company's valuation on a single page: the football field, the figures behind it, each traceable. */
 function TearSheet() {
-  const { company, quote, results, comps, fieldNotes } = useWorkspace();
+  const { company, quote, results, comps, fieldNotes, subject } = useWorkspace();
   const { field, titleFor } = useFootballField();
   const name = company.identity.name;
   const ticker = company.identity.ticker;
@@ -91,7 +92,15 @@ function TearSheet() {
             : { value: null, kind: "perShare", source: { kind: "missing", reason: "No price source is connected." } },
         ],
       },
-      { key: "dcf", label: "DCF, base case", cells: [model(results.dcf.base.impliedSharePrice, "perShare", "Equity value ÷ diluted shares, in the base case of the discounted cash flow.")] },
+      {
+        key: "dcf",
+        label: "DCF, base case",
+        cells: [
+          model(results.dcf.base.impliedSharePrice, "perShare", "Equity value ÷ diluted shares, in the base case of the discounted cash flow.", undefined,
+            tape(term("Equity value, $ millions", results.dcf.base.equityValue, "millions", "model"), term("Diluted shares, millions", results.dcfAssumptions.base.dilutedShares, "shares", "reported", "÷")),
+          ),
+        ],
+      },
       {
         key: "sponsor",
         label: "What a sponsor pays for 20% a year",
@@ -100,10 +109,19 @@ function TearSheet() {
       {
         key: "comps",
         label: `Peers' median EV / EBITDA${evEbitda ? `, ${multiple(evEbitda.mid.multiple)}` : ""}`,
-        cells: [model(evEbitda?.mid.perShare, "perShare", "The peers' median EV / EBITDA applied to this company's EBITDA, less its net debt, over its diluted shares.")],
+        cells: [
+          model(evEbitda?.mid.perShare, "perShare", "The peers' median EV / EBITDA applied to this company's EBITDA, less its net debt and other claims, over its diluted shares.", undefined,
+            tape(
+              term("Peers' median EV / EBITDA", evEbitda?.mid.multiple, "multiple", "model"),
+              term("EBITDA, $ millions", income?.ebitda ? income.ebitda.value / MILLION : null, "millions", income?.ebitda?.source.kind === "derived" ? "derived" : "reported", "×"),
+              term("Net debt and other claims", subject.netDebtAndOtherClaims !== null ? subject.netDebtAndOtherClaims / MILLION : null, "millions", "derived", "−"),
+              term("Diluted shares, millions", subject.dilutedShares !== null ? subject.dilutedShares / MILLION : null, "shares", "reported", "÷"),
+            ),
+          ),
+        ],
       },
     ];
-  }, [company, caveats, income, balance, comps, results, quote, name, period]);
+  }, [company, caveats, income, balance, comps, results, quote, name, period, subject]);
 
   return (
     <section aria-labelledby="tear-title">
