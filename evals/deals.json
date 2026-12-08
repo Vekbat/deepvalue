@@ -1,0 +1,78 @@
+{
+  "about": "Announcements of real acquisitions, as filed with the SEC. Each entry says what the announcement states and, as importantly, what it does not: a figure the text does not give must come back empty. Expected values were read from the texts by hand on 2026-12-08.",
+  "deals": [
+    {
+      "id": "activision-microsoft-2022",
+      "description": "Microsoft to acquire Activision Blizzard. States a price per share and one transaction value described as inclusive of net cash; states no premium and none of the target's revenue or EBITDA.",
+      "url": "https://www.sec.gov/Archives/edgar/data/718877/000110465922004729/tm223212d1_ex99-1.htm",
+      "expected": {
+        "target": ["Activision Blizzard"],
+        "acquirer": ["Microsoft"],
+        "announced": "2022-01-18",
+        "consideration": "cash",
+        "transactionValueMillions": 68700,
+        "figures": { "offerPricePerShare": 95, "premiumPercent": null, "revenueMillions": null, "ebitdaMillions": null }
+      }
+    },
+    {
+      "id": "vmware-broadcom-2022",
+      "description": "Broadcom to acquire VMware for cash and stock. States an equity value and the net debt assumed but not their sum; the only EBITDA and revenue figures are pro forma targets for the combined company.",
+      "url": "https://www.sec.gov/Archives/edgar/data/1124610/000119312522161168/d362256dex991.htm",
+      "expected": {
+        "target": ["VMware"],
+        "acquirer": ["Broadcom"],
+        "announced": "2022-05-26",
+        "consideration": "mixed",
+        "figures": { "equityValueMillions": 61000, "enterpriseValueMillions": null, "offerPricePerShare": [142.5, 138.23], "premiumPercent": 44, "revenueMillions": null, "ebitdaMillions": null }
+      }
+    },
+    {
+      "id": "splunk-cisco-2023",
+      "description": "Cisco to acquire Splunk for cash. States a price per share and an equity value; states no enterprise value and no premium.",
+      "url": "https://www.sec.gov/Archives/edgar/data/1353283/000110465923102594/tm2326347d1_ex99-1.htm",
+      "expected": {
+        "target": ["Splunk"],
+        "acquirer": ["Cisco"],
+        "announced": "2023-09-21",
+        "consideration": "cash",
+        "figures": { "equityValueMillions": 28000, "enterpriseValueMillions": null, "offerPricePerShare": 157, "premiumPercent": null, "revenueMillions": null, "ebitdaMillions": null }
+      }
+    },
+    {
+      "id": "seagen-pfizer-2023",
+      "description": "Pfizer to acquire Seagen for cash. States a price per share and a total enterprise value; the revenue it gives is a forecast for the year, not a reported figure, and no premium is stated.",
+      "url": "https://www.sec.gov/Archives/edgar/data/1060736/000119312523068474/d467472dex991.htm",
+      "expected": {
+        "target": ["Seagen"],
+        "acquirer": ["Pfizer"],
+        "announced": "2023-03-13",
+        "consideration": "cash",
+        "figures": { "enterpriseValueMillions": 43000, "offerPricePerShare": 229, "premiumPercent": null, "revenueMillions": null, "ebitdaMillions": null }
+      }
+    },
+    {
+      "id": "pioneer-exxon-2023",
+      "description": "ExxonMobil to acquire Pioneer Natural Resources for stock. States the equity value, the value per share, the enterprise value including net debt, and the premium.",
+      "url": "https://www.sec.gov/Archives/edgar/data/1038357/000119312523254221/d519730dex991.htm",
+      "expected": {
+        "target": ["Pioneer"],
+        "acquirer": ["ExxonMobil", "Exxon Mobil"],
+        "announced": "2023-10-11",
+        "consideration": "stock",
+        "figures": { "equityValueMillions": 59500, "enterpriseValueMillions": 64500, "offerPricePerShare": 253, "premiumPercent": 18, "revenueMillions": null, "ebitdaMillions": null }
+      }
+    },
+    {
+      "id": "hess-chevron-2023",
+      "description": "Chevron to acquire Hess for stock. States the equity value, the value per share, the enterprise value including debt, and a premium on a 20-day average.",
+      "url": "https://www.sec.gov/Archives/edgar/data/4447/000119312523260283/d558816dex991.htm",
+      "expected": {
+        "target": ["Hess"],
+        "acquirer": ["Chevron"],
+        "announced": "2023-10-23",
+        "consideration": "stock",
+        "figures": { "equityValueMillions": 53000, "enterpriseValueMillions": 60000, "offerPricePerShare": 171, "premiumPercent": 10.3, "revenueMillions": null, "ebitdaMillions": null }
+      }
+    }
+  ]
+}

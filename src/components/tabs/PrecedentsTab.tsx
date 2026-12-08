@@ -260,9 +260,7 @@ export function PrecedentsTab() {
               </Field>
             </div>
             <div className="flex items-end">
-              <button type="submit" className="h-7 rounded-control border border-rule-strong bg-paper px-2.5 font-semibold text-ink hover:bg-panel-strong active:bg-rule">
-                Add the deal
-              </button>
+              <TextButton submit>Add the deal</TextButton>
             </div>
           </div>
         </form>

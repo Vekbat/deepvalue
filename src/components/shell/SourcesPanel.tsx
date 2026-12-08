@@ -88,7 +88,7 @@ function SourceDetail({ source }: { source: FigureSource }) {
 }
 
 const LEGEND: { sample: string; className: string; meaning: string; ring?: boolean }[] = [
-  { sample: "1,234", className: "text-sourced", meaning: "Read from an SEC filing" },
+  { sample: "1,234", className: "text-sourced", meaning: "Read from a filing or a market data source" },
   { sample: "1,234", className: "text-ink italic", meaning: "Derived from the filings" },
   { sample: "1,234", className: "text-ink italic", meaning: "Estimated: not stated in the filings", ring: true },
   { sample: "1,234", className: "text-ink", meaning: "Computed by a model" },

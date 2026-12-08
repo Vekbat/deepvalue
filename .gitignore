@@ -49,3 +49,6 @@ yarn-error.log*
 # Finder / iCloud duplicate copies ("name 2.ext")
 * 2.*
 * 2
+
+# Texts fetched for evaluation runs
+evals/.cache/

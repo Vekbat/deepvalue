@@ -123,6 +123,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
   );
 
   const CELL_BEHIND: Record<string, string> = {
+    market: "overview-figures/yearHigh/period",
     dcf: "overview-methods/dcfPerShare/base",
     lbo: "overview-methods/payAtMinimum/base",
   };
@@ -207,6 +208,21 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
       const enterpriseValue = marketValue !== null && balance?.netDebt ? marketValue + balance.netDebt.value : marketValue;
       rows.push(
         { key: "section-market", label: quote.manual ? "At the share price entered" : `Market, ${quote.asOf}` },
+        {
+          key: "sharePrice",
+          label: "Share price ($)",
+          cells: [
+            quote.manual
+              ? { value: quote.price, kind: "perShare", source: { kind: "input", basis: "The share price you entered in the bar at the top. No market data source supplied one." } }
+              : { value: quote.price, kind: "perShare", source: { kind: "market", source: quote.source, asOf: quote.asOf } },
+          ],
+        },
+        ...(quote.yearLow !== null && quote.yearHigh !== null
+          ? [
+              { key: "yearLow", label: "52-week low ($)", cells: [{ value: quote.yearLow, kind: "perShare" as const, source: { kind: "market" as const, source: quote.source, asOf: quote.asOf } }] },
+              { key: "yearHigh", label: "52-week high ($)", cells: [{ value: quote.yearHigh, kind: "perShare" as const, source: { kind: "market" as const, source: quote.source, asOf: quote.asOf } }] },
+            ]
+          : []),
         { key: "marketValue", label: "Equity market value", cells: [computed(marketValue !== null ? marketValue / MILLION : null, "millions", "Share price × diluted shares.")] },
         { key: "enterpriseValue", label: "Enterprise value", cells: [computed(enterpriseValue !== null ? enterpriseValue / MILLION : null, "millions", "Equity market value + net debt.")] },
         { key: "evEbitda", label: "EV / EBITDA", style: "ratio", cells: [computed(enterpriseValue !== null && income?.ebitda ? enterpriseValue / income.ebitda.value : null, "multiple", "Enterprise value ÷ EBITDA.")] },

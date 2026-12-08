@@ -24,10 +24,10 @@ export function Notice({ tone = "info", children, action }: { tone?: Tone; child
 }
 
 /** A plain button for an action beside some text. */
-export function TextButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+export function TextButton({ onClick, submit, children }: { onClick?: () => void; submit?: boolean; children: ReactNode }) {
   return (
     <button
-      type="button"
+      type={submit ? "submit" : "button"}
       onClick={onClick}
       className="h-7 rounded-control border border-rule-strong bg-paper px-2.5 font-semibold text-ink hover:bg-panel-strong active:bg-rule"
     >

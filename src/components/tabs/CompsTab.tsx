@@ -150,19 +150,14 @@ export function CompsTab() {
               spellCheck={false}
               aria-invalid={problem !== null}
               aria-describedby={problem ? "add-peer-problem" : undefined}
-              className="h-7 w-24 rounded-control border border-rule-strong bg-paper px-2 font-semibold text-ink uppercase placeholder:font-normal placeholder:text-ink-3 placeholder:normal-case aria-invalid:border-error"
+              className="h-7 w-24 rounded-control border border-rule-strong bg-paper px-2 font-semibold text-ink uppercase placeholder:font-normal placeholder:text-ink-3 placeholder:normal-case aria-invalid:border-error aria-invalid:bg-error-tint"
             />
             <datalist id="add-peer-suggestions">
               {suggestions.map((entry) => (
                 <option key={entry} value={entry} />
               ))}
             </datalist>
-            <button
-              type="submit"
-              className="h-7 rounded-control border border-rule-strong bg-paper px-2.5 font-semibold text-ink hover:bg-panel-strong active:bg-rule"
-            >
-              Add
-            </button>
+            <TextButton submit>Add</TextButton>
           </form>
         }
         source={`Source: each company's filings on SEC EDGAR${sources.demoFinancials ? ", saved" : ""}; share prices from ${comps.peers.some((peer) => peer.price !== null) ? "the market data source named on each" : "your entries"}. Amounts in $ millions. Enterprise value is equity market value plus net debt, noncontrolling interests and preferred stock.`}

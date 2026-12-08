@@ -185,6 +185,27 @@ components:
     backgroundColor: "{colors.panel}"
     textColor: "{colors.ink}"
     width: "300px"
+  text-field:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.control}"
+    height: "28px"
+    padding: "0 8px"
+  text-field-invalid:
+    backgroundColor: "{colors.error-tint}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.control}"
+    height: "28px"
+    padding: "0 8px"
+  remove-control:
+    textColor: "{colors.ink-3}"
+    rounded: "{rounded.control}"
+    size: "20px"
+  rail-foot-control:
+    textColor: "{colors.shell-ink-2}"
+    rounded: "{rounded.control}"
+    height: "32px"
+    padding: "0 8px"
   exhibit-title-lead:
     textColor: "{colors.ink}"
     typography: "{typography.title}"
@@ -201,7 +222,7 @@ components:
 
 Every screen is a page from a banker's pitch book that happens to be live: an exhibit with a takeaway for a title, the evidence beneath it, and its sources at its foot. The shell is a deep claret (the rail and the company bar); the work area is a cool paper-white with a second, slightly cooler neutral for panels. There are no cards, no metric tiles and no resting shadows. Hairline rules and tinted bands do the dividing, and the square 2px corner is the only corner.
 
-The system exists to make a number defensible. Where a figure came from is told by form as well as colour: read from a filing is green and upright, derived is italic, estimated is italic with a ring after it, computed by a model is plain ink, the analyst's own input is blue with a dotted underline, and a model's override is blue with a solid one. A selected figure draws a one-pixel claret leader to its entry in the sources panel. Density is high and the scale is fixed: this is a tool read at one distance, at a desk, beside a spreadsheet.
+The system exists to make a number defensible. Where a figure came from is told by form as well as colour: read from a filing or a market price is green and upright, derived is italic, estimated is italic with a ring after it, computed by a model is plain ink, the analyst's own input is blue with a dotted underline, and a model's override is blue with a solid one. Words the analyst typed (a deal's target, its acquirer) are an entry: plain ink, set left. A selected figure draws a one-pixel claret leader to its entry in the sources panel. Density is high and the scale is fixed: this is a tool read at one distance, at a desk, beside a spreadsheet.
 
 The dark theme is designed on its own: the shell stays claret and the work area drops to a wine-black of the same hue (hue 14) beside it. It is not an inversion of the light theme.
 
@@ -212,6 +233,8 @@ The dark theme is designed on its own: the shell stays claret and the work area 
 - Blue, green and ink are the modelling colour code and are never used for decoration.
 - Flat at rest. Shadow appears only on surfaces that float over the page.
 - Amounts are always $ millions; negatives are in parentheses; a missing figure is an em dash, never zero.
+- Six views in one world: Overview, Financials, Comps, Precedents, DCF, LBO. Comps and Precedents reuse the exhibit, the sheet and the figure cell; they add fields, text cells and sample data, not a new vocabulary.
+- Sample data is always named as such and never drawn as a real method.
 
 ## Colors
 
@@ -226,7 +249,7 @@ A restrained palette in two halves: a claret shell that frames the work, and a c
 
 ### Tertiary (the modelling code)
 - **Analyst Blue** (`input`): the analyst's own assumptions, caret colour, the default focus ring. A dotted underline marks an editable input; a solid one marks a value overridden for one model only. `input-tint` is the field behind a cell being edited.
-- **Filing Green** (`sourced`): a figure read directly from an SEC filing. Upright, no underline.
+- **Filing Green** (`sourced`): a figure read directly from an SEC filing, and a share price taken from a market data source (the cell's source kind is "market"). Upright, no underline.
 
 ### Neutral
 - **Cool Paper** (`paper`): the work area and the sticky table header ground.
@@ -235,12 +258,12 @@ A restrained palette in two halves: a claret shell that frames the work, and a c
 - **Rule** (`rule`, `rule-strong`): the hairline under every table row; the stronger line under section bands and around controls.
 
 ### State
-- **Warning** (`warning`, `warning-tint`), **Error** (`error`, `error-tint`): notices and an entry that failed validation. Always paired with an icon and words.
+- **Warning** (`warning`, `warning-tint`), **Error** (`error`, `error-tint`): notices, a cell entry that failed validation, and a form field the last attempt found wrong (error border and tint). Always paired with an icon and words; a wrong field is tied to the message by `aria-invalid` and `aria-describedby`.
 - **Moved Amber** (`moved`): the 4px change mark ahead of a figure the last edit moved.
 - **Chart** (`chart-range`, `chart-context`): claret for valuation ranges, a neutral for market context. In dark the context bar is a cool grey (hue 250) because a warm one sits too close to the claret bars for red-weak vision.
 
 ### Named Rules
-**The Source Form Rule.** A figure's origin is told by form and colour together: green upright (reported), ink italic (derived), ink italic with a ring (estimated), ink upright (model), blue dotted (input), blue solid (override), dash (missing). Colour is never the only carrier. A new kind of figure gets its own form, not a new hue.
+**The Source Form Rule.** A figure's origin is told by form and colour together: green upright (reported, or a market price), ink italic (derived), ink italic with a ring (estimated), ink upright (model), blue dotted (input), blue solid (override), dash (missing). An entry (something typed that is not a figure, such as a name) is plain ink upright and set left as words. Colour is never the only carrier. A new kind of figure gets its own form, not a new hue.
 
 **The House Colour Rule.** Claret means "this is what you are looking at": the selection, the current case, the leader, the reference mark. It does not decorate. Blue is only for what the analyst may change; green is only for what a filing states.
 
@@ -255,16 +278,15 @@ A restrained palette in two halves: a claret shell that frames the work, and a c
 ### Hierarchy
 - **Title** (600, 22px, tight leading): the lead exhibit of each view and the selected figure in the sources panel. On a phone the lead title steps down to Head.
 - **Head** (600, 18px, snug): every other exhibit title, a full-sentence takeaway computed from its own data, balanced, at most 78ch wide.
-- **Company name** (600, 20px, tight): the company bar's h1. This size sits between Head and Title and is set in place rather than from the scale.
-- **Lead** (600 in the shell wordmark and prices, 15px): the product name, the share price, the start-page intro.
-- **Body** (400, 13px, 1.45): interface text, descriptions, controls. Descriptions sit in `ink-2`.
+- **Lead** (600 in the shell wordmark and prices, 15px): the product name, the share price, the start-page intro, and the company name in the bar on a phone. On desktop the company bar's h1 is Head (18px), on the scale.
+- **Body** (400, 13px, 1.45): interface text, descriptions, controls, form fields. Descriptions sit in `ink-2`.
 - **Table figure** (400, 12.5px, 1.3): all figures in a table, at one size per table. Width 82%, tabular lining digits. Row labels return to normal width.
-- **Note** (400, 11px): source lines, exhibit notes, shell data lines, the legend, axis ticks, chart basis lines. The table section band uses this size at 600 weight, uppercase, with 0.02em tracking.
+- **Note** (400, 11px): source lines, exhibit notes, shell data lines, the legend, axis ticks, chart basis lines, form field labels (with their unit hint in `ink-3` after a middle dot). The table section band uses this size at 600 weight, uppercase, with 0.02em tracking.
 
 ### Named Rules
 **The One Size Per Table Rule.** Inside a table every figure is 12.5px. Rank is carried by weight (600 on totals and the base case), the rule above a total, a tinted band, and reversal, not by size.
 
-**The Narrow Figures Rule.** Figures take the 82% width cut with tabular lining digits; text inside a table of figures goes back to 100%. A figure outside a table (price, selected-figure display, chart values) uses the same `figures` treatment.
+**The Narrow Figures Rule.** Figures take the 82% width cut with tabular lining digits; text inside a table of figures goes back to 100%, and a column of words (target, acquirer, date) is set left at normal width, cut short with an ellipsis past 10rem. A figure outside a table (price, selected-figure display, chart values) uses the same `figures` treatment.
 
 **The Takeaway Title Rule.** An exhibit title is a sentence stating what the exhibit shows, computed from the exhibit's own data. It is never a label such as "Overview".
 
@@ -274,7 +296,9 @@ A three-column shell: a 232px rail (14.5rem), a flexible work area, and a 300px 
 
 Responsive behaviour is by max-width. Below 1320px side-by-side exhibits stack. Below 1180px the sources panel leaves its column and becomes a bottom sheet (max 46dvh) that rises only when a figure is selected. Below 760px the shell collapses to one column: the rail becomes a bar (search, then the view list scrolling sideways), the company bar folds to two rows, the rail's foot (data lines, theme, disclaimer) moves to the page foot, tables give their label column 7.5rem to 42vw and wrap, and the chart's label column narrows to 7.5rem.
 
-Table rhythm: rows are 26px (section bands 24px), cell padding 10px, row labels pinned left at a 13.5rem minimum on desktop, `nowrap` figures, one hairline under every row. Tables scroll sideways inside their own wrapper; their header sticks to that wrapper, not to the page.
+The chart's own layout answers to its own width, not the window's: a container query at 34rem switches how values are placed (see the football field). A form's fields sit in a four-column grid (28px fields, 16px by 12px gaps) that goes to two columns below 1180px and one below 760px; a field's label sits above it, and a single field with a short label may sit inline beside its button in the exhibit's actions.
+
+Table rhythm: rows are 26px (section bands 24px), cell padding 10px, row labels pinned left at a 13.5rem minimum on desktop (9rem in the compact form, for a table with many columns, such as the deal table), `nowrap` figures, one hairline under every row. Tables scroll sideways inside their own wrapper; their header sticks to that wrapper, not to the page.
 
 Density is deliberate and uniform. There are no card gutters, no hero spacing, and no whitespace used as decoration.
 
@@ -293,7 +317,7 @@ Flat at rest. Depth is carried by tonal layering and rules: the shell is darker 
 
 ## Shapes
 
-Square. One corner radius, 2px (`rounded.control`), on every control, field, notice, tooltip and list. Inner options of a segmented control use 1px so they sit inside the 2px frame. The only round forms are the 5px ring that marks an estimated figure and the dots of marks. Borders are 1px hairlines; there are no cards, no pills and no clipped silhouettes. The football-field bar is a 14px-high rounded-control strip on a hairline grid, with an ink tick and a paper ring for the marked point.
+Square. One corner radius, 2px (`rounded.control`), on every control, text field, select, notice, tooltip and list (the native date picker and checkbox keep the browser's own form). Inner options of a segmented control use 1px so they sit inside the 2px frame. The only round forms are the 5px ring that marks an estimated figure and the dots of marks. Borders are 1px hairlines; there are no cards, no pills and no clipped silhouettes. The football-field bar is a 14px-high rounded-control strip on a hairline grid, with an ink tick and a paper ring for the marked point.
 
 ## Components
 
@@ -305,13 +329,16 @@ The unit of the book. A 1px ink rule on top, a takeaway title (Title for the lea
 - **Rows:** 26px with a hairline; label column pinned. `total` rows go 600 with a 1px ink rule above. `ratio` rows are indented and in `ink-2`. `indent` rows indent.
 - **Section band:** a `panel-strong` band, 11px, 600, uppercase with 0.02em tracking, `ink-2`, a `rule-strong` line beneath. The band is a table row label, not a standalone eyebrow.
 - **Projected columns:** `panel` ground.
-- **Reference mark:** a raised claret numeral after a row label, keyed to a note at the exhibit's foot.
+- **Reference mark:** a raised claret numeral after a row label, keyed to a note at the exhibit's foot. It is sized in em from the label it follows (0.8em, 0.72em on a phone), not from the scale. It also marks a deal's stated source: a letter (a, b, ...) keyed to a note "Target: source" at the foot of the deal table.
+- **Text cells:** words in a table of figures (a name, a date) are set left at normal width and carry their source kind as an entry; the column header is left too.
+- **Compact form:** a table with many columns gives its label column 9rem instead of 13.5rem.
+- **Row remove control:** a 20px, 2px-cornered icon button (a 12px cross in `ink-3`, `panel-strong` ground on hover) sitting beside the row's label, kept on the label's first line when the label wraps. It is the only per-row action.
 
 ### Figure cell
-A full-height button, right-aligned. States by source (see the Source Form Rule). **Hover:** `panel-strong` ground if it is a button. **Selected:** `claret-tint` ground with a 1px inset claret edge. **Base case** in a sensitivity table: reversed (ink ground, paper text), claret when also selected; its row and column headers go 600. **Moved:** a 4px `moved` square ahead of the figure that settles in from 2.2x over 200ms and stays until the next edit. **Editing:** an input on `input-tint` with a 1px inset blue edge. **Invalid:** `error-tint` with a 1px inset error edge and a small error flag above the cell. **Focus:** keyboard focus ring inset by 2px.
+A full-height button, right-aligned. States by source (see the Source Form Rule). **Hover:** `panel-strong` ground if it is a button. **Selected:** `claret-tint` ground with a 1px inset claret edge. **Base case** in a sensitivity table: reversed (ink ground, paper text), claret when also selected; its row and column headers go 600. **Moved:** a 4px `moved` square ahead of the figure that settles in from 2.2x over 200ms and stays until the next edit. **Editing:** an input on `input-tint` with a 1px inset blue edge. **Invalid:** `error-tint` with a 1px inset error edge and a small error flag above the cell. **Empty input:** an input with no value yet is shown as a field to fill: its dotted blue underline at least 3.25rem wide, so the cell reads as a place to type. **Focus:** keyboard focus ring inset by 2px.
 
 ### Rail and company bar
-Claret shell. The rail lists views as 32px items: secondary text, hover raises to `shell-raised`, the current view reversed to `shell-ink` ground with shell text at 600. The company search is a 36px field on `shell-raised` with a `/` key hint; its results list is paper with the active row in `claret-tint`. The bar holds name and ticker, the price with its date and a 52-week range drawn as a hairline with a 2px tick, the Downside, Base, Upside case control (the current case reversed like a rail item), and undo, redo and reset as 32px icon buttons.
+Claret shell. The rail lists views as 32px items: secondary text, hover raises to `shell-raised`, the current view reversed to `shell-ink` ground with shell text at 600. The company search is a 36px field on `shell-raised` with a `/` key hint; its results list is paper with the active row in `claret-tint`. The bar holds name and ticker, the price with its date and a 52-week range drawn as a hairline with a 2px tick, the Downside, Base, Upside case control (the current case reversed like a rail item), and undo, redo and reset as 32px icon buttons. Where no market source has a price, the bar holds a typed price field instead (an input: dotted underline in shell ink). The company name is Head size (Lead on a phone). The rail's foot, below the data lines, holds two 32px ghost controls in secondary shell ink: Export to Excel (download icon, label changes while it works or fails) and the theme control, then the disclaimer. On a phone the foot moves to the page foot.
 
 ### Segmented control
 A 1px `rule-strong` frame around 26px options; the selected option is reversed (ink ground, paper text, 600). Used where an exhibit has a choice of a few visible options (projection horizon).
@@ -320,16 +347,25 @@ A 1px `rule-strong` frame around 26px options; the selected option is reversed (
 A 2px-cornered box in `panel`, `warning-tint` or `error-tint` with a matching border and an icon (info, triangle, circle), so tone is carried by icon and wording as well as colour. An optional text button sits at the right.
 
 ### Text button
-A 28px, 2px-cornered, paper button with a `rule-strong` border and 600 text. Hover goes to `panel-strong`, press to `rule`. It is the only button style in the work area.
+A 28px, 2px-cornered, paper button with a `rule-strong` border and 600 text. Hover goes to `panel-strong`, press to `rule`. It is the only text-bearing button style in the work area: view links, import and download, the form submits (Add a peer, Add the deal) and a notice's action all use it. The work area's other buttons are icon-only (the row remove control) or are the figure cell, the chart bar and the segmented option; the shell's ghost buttons stay in the shell.
+
+### Fields
+A labelled text field is a 28px, 2px-cornered paper field with a 1px `rule-strong` border, 8px side padding, `ink` text and `ink-3` placeholder. The label sits above it in Note type, `ink-2`, with an optional unit hint in `ink-3` after a middle dot ("Enterprise value · $ millions"); one short field may carry its label inline to its left. A figure field is right-aligned in the figure treatment (narrow, tabular). The date field and the select are the same 28px field around the browser's own picker; the select lists plain words. Focus is the global blue 2px ring. **Invalid:** the field takes an `error` border and `error-tint` ground and carries `aria-invalid`, tied by `aria-describedby` to an error notice placed above the fields, so the message is read before the fields it concerns. Changing any field clears the state. The ticker field uppercases as typed and suggests from a list without the browser's arrow.
+
+### Checkbox
+A native 14px checkbox accented in claret, with its label in body type to its right, in a "Show" row above the chart. It turns a method on or off in the chart only; the tables beneath do not change.
 
 ### Sources panel (signature)
-A 300px `panel` column at the right: a 44px header, the selected figure's label and period, its value at Title size, a rule, the origin in 600 ("Reported in a filing"), then details (filing, period, tag, link; or the formula; or the stated assumption basis) in a two-column list. A footer legend shows each figure form with a sample. When nothing is selected it says how to select one.
+A 300px `panel` column at the right: a 44px header, the selected figure's label and period, its value at Title size, a rule, the origin in 600 ("Reported in a filing"), then details (filing, period, tag, link; or the formula; or the share price's source and date for a market price; or the stated assumption basis; or the note on an entry) in a two-column list. Long filing tags and formulas wrap anywhere to stay inside the panel. A footer legend shows each figure form with a sample. When nothing is selected it says how to select one.
 
 ### Leader (signature)
 A one-pixel claret hairline from the selected figure to its entry in the sources panel, drawn in the page's own coordinates on half pixels. It leaves along the rule under the row, runs to an elbow near the work area's right edge, then to the value in the panel. It draws in over 180ms when the reader picks a figure and is simply present for the figure a view opens on. It is shown only while both ends are on screen.
 
 ### Football field (range chart)
-One floating bar per method on a shared price axis with hairline gridlines and the market price as a vertical ink rule. Rows are labelled in text with a basis line beneath, so identity never depends on colour. Valuation bars are `chart-range`; market context is `chart-context`. Values at the bar ends are in text ink, never inside the bar. The bar is a hit target the full row height and opens a tooltip.
+One floating bar per method on a shared price axis with hairline gridlines and the market price as a vertical ink rule. Rows are labelled in text with a basis line beneath, so identity never depends on colour. Valuation bars are `chart-range`; market context is `chart-context`. The bar is a hit target the full row height and opens a tooltip. Values are in text ink, never inside the bar, and are placed one way for every bar of a chart, chosen by the chart's own width (container query at 34rem): on a wide chart the low value sits beside the bar's left end and the high value beside its right end; on a narrow one a single "low to high" label sits above the bar, centred and held inside the plot. The valuation methods (DCF, LBO, comps, precedents) each have their figure in a table beneath the chart, and the bar selects that figure; the chart never stands in for its table. Method toggles (checkboxes) refit the axis to the methods left on.
+
+### Sample data
+A method built on invented sample deals is never drawn as a real one: its bar is outlined (1.5px) and hatched at 135 degrees in `chart-range` on a transparent ground, a line under the chart says what the hatch means, and it takes no part in the title's count or overlap. Sample data is named as such in four places: the exhibit title, the table's section band, the bar's label and caption, and each figure's source text. A warning notice above the table says the deals are invented.
 
 ### Motion
 State changes only, 150 to 200ms. The leader draws, the change mark settles, the controls change ground. Reduced motion removes both animations. Nothing animates at rest or on load.
@@ -345,6 +381,11 @@ State changes only, 150 to 200ms. The leader draws, the change mark settles, the
 - **Do** design the dark theme per role on the hue-14 wine-black ground, and check chart colours against both grounds.
 - **Do** put text-bearing controls at 2px corners and 26px to 36px heights, with 1px hairline borders.
 - **Do** pair every status colour with an icon or words.
+- **Do** name sample data as sample in the title, the band label, the bar's caption and each figure's source text, and draw its bar hatched and outlined.
+- **Do** place chart values the same way for every bar of a chart, by the chart's own width.
+- **Do** tie an invalid field to an error message above the fields with `aria-invalid` and `aria-describedby`.
+- **Do** set words in a table of figures left at normal width, and put a row's remove control beside its label.
+- **Do** use the text button for every text-bearing action in the work area.
 
 ### Don't:
 - **Don't** build a fintech dashboard of metric tiles, or a terminal costume (no monospace display, no phosphor greens on black).
@@ -354,4 +395,6 @@ State changes only, 150 to 200ms. The leader draws, the change mark settles, the
 - **Don't** let a chart replace the table it summarises; every chart value also appears in a figure cell that can be selected.
 - **Don't** use claret, blue or green for decoration, and don't carry meaning by colour alone.
 - **Don't** show zero for a missing line.
+- **Don't** draw sample data as a solid bar, or count it among the methods.
+- **Don't** size a reference mark from the scale; it follows its label in em.
 - **Don't** introduce a second typeface; width and weight are the system's range.

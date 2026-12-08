@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-08T06:28:03.476Z",
+  "generatedAt": "2026-12-08T12:00:00.000Z",
   "title": "Design System: Valuation Toolkit",
   "extensions": {
     "colorMeta": {
@@ -207,7 +207,7 @@
       },
       "head": {
         "displayName": "Head",
-        "purpose": "Every other exhibit title, a computed takeaway sentence. 18px, 600."
+        "purpose": "Every other exhibit title, a computed takeaway sentence; also the company name in the bar. 18px, 600."
       },
       "lead": {
         "displayName": "Lead",
@@ -223,7 +223,7 @@
       },
       "note": {
         "displayName": "Note",
-        "purpose": "Source lines, notes, legend, axis ticks, section bands. 11px."
+        "purpose": "Source lines, notes, legend, axis ticks, section bands, form field labels. 11px."
       }
     },
     "shadows": [
@@ -328,9 +328,25 @@
       "name": "Text button",
       "kind": "button",
       "refersTo": "text-button",
-      "description": "The one button style in the work area.",
+      "description": "The one text-bearing button style in the work area: view links, import and download, form submits, notice actions.",
       "html": "<button class=\"ds-btn\">Open the DCF</button>",
       "css": ".ds-btn{height:28px;padding:0 10px;border:1px solid oklch(0.7 0.012 255);border-radius:2px;background:oklch(0.988 0.003 250);color:oklch(0.225 0.018 262);font:600 13px Archivo, ui-sans-serif, system-ui, sans-serif;cursor:pointer}.ds-btn:hover{background:oklch(0.935 0.009 250)}.ds-btn:active{background:oklch(0.885 0.008 250)}.ds-btn:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:1px}"
+    },
+    {
+      "name": "Labelled text field",
+      "kind": "input",
+      "refersTo": "text-field",
+      "description": "A field with its label above and a unit hint; the same 28px field wraps the date picker and the select. Invalid takes an error border and tint and is tied to a message above the fields.",
+      "html": "<div class=\"ds-form\"><div class=\"ds-err\" id=\"ds-msg\">Name the target.</div><label class=\"ds-f\"><span>Target</span><input aria-invalid=\"true\" aria-describedby=\"ds-msg\"></label><label class=\"ds-f\"><span>Announced</span><input type=\"date\"></label><label class=\"ds-f\"><span>Paid in</span><select><option>Cash</option><option>Stock</option></select></label><label class=\"ds-f\"><span>Enterprise value <i>· $ millions</i></span><input class=\"ds-fig\" value=\"4,200\"></label></div>",
+      "css": ".ds-form{display:grid;gap:10px;width:260px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262)}.ds-err{padding:8px 12px;border:1px solid oklch(0.47 0.18 28);border-radius:2px;background:oklch(0.955 0.03 28)}.ds-f{display:block}.ds-f span{display:block;margin-bottom:4px;font-size:11px;color:oklch(0.4 0.018 262)}.ds-f i{font-style:normal;color:oklch(0.5 0.016 262)}.ds-f input,.ds-f select{box-sizing:border-box;width:100%;height:28px;padding:0 8px;border:1px solid oklch(0.7 0.012 255);border-radius:2px;background:oklch(0.988 0.003 250);color:oklch(0.225 0.018 262);font:inherit}.ds-f input[aria-invalid=\"true\"]{border-color:oklch(0.47 0.18 28);background:oklch(0.955 0.03 28)}.ds-f input:focus-visible,.ds-f select:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:1px}.ds-fig{text-align:right;font-stretch:82%;font-variant-numeric:tabular-nums lining-nums}"
+    },
+    {
+      "name": "Sample-data chart bar",
+      "kind": "custom",
+      "refersTo": "figure-selected",
+      "description": "A bar for a method built on invented deals: outlined and hatched, never solid, with its caption naming the sample.",
+      "html": "<div class=\"ds-bars\"><p>Precedents, EV / EBITDA</p><span class=\"ds-solid\"></span><p>Sample precedents, EV / EBITDA <i>6 invented deals: shows the method, not a value</i></p><span class=\"ds-hatch\"></span></div>",
+      "css": ".ds-bars{width:280px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262)}.ds-bars p{margin:8px 0 4px;font-weight:600}.ds-bars i{display:block;font-style:normal;font-weight:400;font-size:11px;color:oklch(0.5 0.016 262)}.ds-bars span{display:block;height:14px;width:60%;margin-left:20%;border-radius:2px}.ds-solid{background:oklch(0.44 0.14 14)}.ds-hatch{background:repeating-linear-gradient(135deg,oklch(0.44 0.14 14) 0 1.5px,transparent 1.5px 5px);box-shadow:inset 0 0 0 1.5px oklch(0.44 0.14 14)}"
     },
     {
       "name": "Notice (warning)",
@@ -358,12 +374,14 @@
       "Claret is the house colour: shell, selection, the current case, the leader line, reference marks.",
       "Blue, green and ink are the modelling colour code and are never used for decoration.",
       "Flat at rest. Shadow appears only on surfaces that float over the page.",
-      "Amounts are always $ millions; negatives are in parentheses; a missing figure is an em dash, never zero."
+      "Amounts are always $ millions; negatives are in parentheses; a missing figure is an em dash, never zero.",
+      "Six views in one world: Overview, Financials, Comps, Precedents, DCF, LBO. Comps and Precedents reuse the exhibit, the sheet and the figure cell; they add fields, text cells and sample data, not a new vocabulary.",
+      "Sample data is always named as such and never drawn as a real method."
     ],
     "rules": [
       {
         "name": "The Source Form Rule",
-        "body": "A figure's origin is told by form and colour together: green upright (reported), ink italic (derived), ink italic with a ring (estimated), ink upright (model), blue dotted (input), blue solid (override), dash (missing). Colour is never the only carrier. A new kind of figure gets its own form, not a new hue.",
+        "body": "A figure's origin is told by form and colour together: green upright (reported, or a market price), ink italic (derived), ink italic with a ring (estimated), ink upright (model), blue dotted (input), blue solid (override), dash (missing). An entry (something typed that is not a figure, such as a name) is plain ink upright and set left as words. Colour is never the only carrier. A new kind of figure gets its own form, not a new hue.",
         "section": "colors"
       },
       {
@@ -383,7 +401,7 @@
       },
       {
         "name": "The Narrow Figures Rule",
-        "body": "Figures take the 82% width cut with tabular lining digits; text inside a table of figures goes back to 100%. A figure outside a table (price, selected-figure display, chart values) uses the same figures treatment.",
+        "body": "Figures take the 82% width cut with tabular lining digits; text inside a table of figures goes back to 100%, and a column of words (target, acquirer, date) is set left at normal width, cut short with an ellipsis past 10rem. A figure outside a table (price, selected-figure display, chart values) uses the same figures treatment.",
         "section": "typography"
       },
       {
@@ -405,7 +423,12 @@
       "Do keep claret for selection, the current item and the leader line; keep blue for editable inputs and green for filed figures.",
       "Do design the dark theme per role on the hue-14 wine-black ground, and check chart colours against both grounds.",
       "Do put text-bearing controls at 2px corners and 26px to 36px heights, with 1px hairline borders.",
-      "Do pair every status colour with an icon or words."
+      "Do pair every status colour with an icon or words.",
+      "Do name sample data as sample in the title, the band label, the bar's caption and each figure's source text, and draw its bar hatched and outlined.",
+      "Do place chart values the same way for every bar of a chart, by the chart's own width.",
+      "Do tie an invalid field to an error message above the fields with `aria-invalid` and `aria-describedby`.",
+      "Do set words in a table of figures left at normal width, and put a row's remove control beside its label.",
+      "Do use the text button for every text-bearing action in the work area."
     ],
     "donts": [
       "Don't build a fintech dashboard of metric tiles, or a terminal costume (no monospace display, no phosphor greens on black).",
@@ -415,6 +438,8 @@
       "Don't let a chart replace the table it summarises; every chart value also appears in a figure cell that can be selected.",
       "Don't use claret, blue or green for decoration, and don't carry meaning by colour alone.",
       "Don't show zero for a missing line.",
+      "Don't draw sample data as a solid bar, or count it among the methods.",
+      "Don't size a reference mark from the scale; it follows its label in em.",
       "Don't introduce a second typeface; width and weight are the system's range."
     ]
   }
