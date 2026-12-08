@@ -24,7 +24,7 @@ It runs with no account and no API key, on saved data for 25 companies and the p
 | What | Source |
 |---|---|
 | Financial statements | SEC EDGAR `companyfacts` (XBRL), mapped to one statement model in `src/data/mapping/` |
-| Share prices | Financial Modeling Prep, when a key is set. Without one, the closing prices saved with the demo data (Yahoo Finance, Dec 7, 2026), or a price typed by hand |
+| Share prices | Financial Modeling Prep, when a key is set, falling back to the saved price for a symbol the plan does not serve. Without a key, the closing prices saved with the demo data (Dec 7, 2026, from Financial Modeling Prep where its free plan serves the symbol, otherwise Yahoo Finance), or a price typed by hand |
 | Risk-free rate | US Treasury 10-year par yield |
 | Equity risk premium, industry betas | Aswath Damodaran's published data sets, January 2026 |
 
@@ -37,7 +37,7 @@ Both run on the server, so the key never reaches the browser, and both are built
 - **Reading a deal from its announcement.** Paste a press release; Claude returns the terms, each figure with the passage it was read from. The app then confirms the passage is in the text and contains the number. A figure that fails is shown struck through and is not added to the table.
 - **Valuation memo.** Claude writes a short note from a list of figures the app computed, and is given nothing else. Every figure in the note is then looked up in that list; one that is not there is flagged to the reader.
 
-How these are evaluated, on six real acquisition announcements filed with the SEC, is in [`evals/`](evals/README.md).
+The deal reader is evaluated on six real acquisition announcements filed with the SEC (Microsoft and Activision, Broadcom and VMware, Cisco and Splunk, Pfizer and Seagen, ExxonMobil and Pioneer, Chevron and Hess). On `claude-sonnet-5-5` it read 58 of 58 fields correctly and invented none, in 3 to 5 seconds a reading: see [`evals/RESULTS.md`](evals/RESULTS.md) and [`evals/`](evals/README.md). With no key, the app shows saved output of both features, real and unedited, for five of the saved companies.
 
 ## Run it
 
