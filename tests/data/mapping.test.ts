@@ -403,6 +403,69 @@ describe("warnings", () => {
   });
 });
 
+describe("a business sold or spun off after the annual report", () => {
+  const later = { accn: "0000000001-26-000013", form: "10-Q", filed: "2026-11-01", fy: 2026, fp: "Q3" };
+  const codes = (facts: Facts): string[] => build(facts).warnings.map((w) => w.code);
+
+  it("is flagged when the next 10-Q restates one quarter and not the year-to-date figure", () => {
+    const facts = baseFacts();
+    facts.Revenues!.push({ start: "2025-07-01", end: "2025-09-30", val: 145, ...later });
+    const warning = build(facts).warnings.find((w) => w.code === "mixed-reporting-basis");
+    expect(warning).toMatchObject({ severity: "warning", line: "revenue", period: "FY2025" });
+    // Nine months is still reported as 810; the quarters now add up to 250 + 270 + 145.
+    expect(warning!.message).toContain("reported as 810");
+    expect(warning!.message).toContain("add up to 665");
+  });
+
+  it("is flagged when the quarters agree with each other but no longer with the year", () => {
+    // The 10-Q restates the third quarter and the nine months together, at the
+    // new, smaller size. The 10-K's full year is left as it was.
+    const facts = baseFacts();
+    facts.Revenues!.push(
+      { start: "2025-07-01", end: "2025-09-30", val: 145, ...later },
+      { start: "2025-01-01", end: "2025-09-30", val: 665, ...later },
+    );
+    const company = build(facts);
+    const quarters = company.quarterly.incomeStatements.filter((s) => s.fiscalYear === 2025);
+    // 250 + 270 + 145 + (1,120 − 665) = 1,120: the sum ties, but the fourth quarter is wrong.
+    expect(quarters.reduce((acc, q) => acc + q.revenue!.value, 0)).toBe(1120);
+    expect(quarters.at(-1)!.revenue!.value).toBe(455);
+    expect(company.warnings.map((w) => w.code)).not.toContain("quarters-do-not-sum");
+
+    const warning = company.warnings.find((w) => w.code === "mixed-reporting-basis");
+    // Implied fourth quarter: 455 of 1,120 = 40.6%, against 260 of 920 = 28.3% the year before.
+    expect(warning!.message).toContain("40.6% of the year, against 28.3% the year before");
+  });
+
+  it("is not raised by a small revision", () => {
+    const facts = baseFacts();
+    facts.Revenues!.push({ start: "2025-07-01", end: "2025-09-30", val: 291, ...later });
+    expect(codes(facts)).not.toContain("mixed-reporting-basis");
+  });
+
+  it("is not raised by ordinary seasonality", () => {
+    // Fourth quarter 27.7% of 2025 against 28.3% of 2024.
+    expect(codes(baseFacts())).not.toContain("mixed-reporting-basis");
+  });
+});
+
+describe("quarters reported directly that do not add up to the year", () => {
+  it("are flagged", () => {
+    const facts = baseFacts();
+    // A discrete fourth quarter is reported, and it disagrees with the full year.
+    facts.Revenues!.push(period("2025-10-01", "2025-12-31", 400));
+    const codes = build(facts).warnings.map((w) => w.code);
+    expect(codes).toContain("quarters-do-not-sum");
+    expect(codes).toContain("ltm-mixes-bases");
+  });
+
+  it("are not flagged when they do add up", () => {
+    const codes = build(baseFacts()).warnings.map((w) => w.code);
+    expect(codes).not.toContain("quarters-do-not-sum");
+    expect(codes).not.toContain("ltm-mixes-bases");
+  });
+});
+
 describe("companies that cannot be loaded", () => {
   it("rejects a company with no US GAAP data", () => {
     expect(() =>

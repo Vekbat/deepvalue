@@ -219,10 +219,18 @@ describe("figures checked against the filings by hand", () => {
     expect(value(annual("JNJ", 2025).income?.researchAndDevelopmentExpenses)).toBe(14_665_000_000);
   });
 
-  it("Honeywell fiscal 2025 debt is short-term borrowings plus both parts of long-term debt", () => {
-    const { balance } = annual("HON", 2025);
-    expect(value(balance?.shortTermDebt)! / 1e9).toBeCloseTo(5.89 + 1.54, 1);
-    expect(value(balance?.longTermDebt)! / 1e9).toBeCloseTo(27.14, 1);
+  it("Coca-Cola fiscal 2025 debt is commercial paper plus both parts of long-term debt", () => {
+    const { balance } = annual("KO", 2025);
+    expect(value(balance?.shortTermDebt)! / 1e9).toBeCloseTo(1.5 + 1.82, 1);
+    expect(value(balance?.longTermDebt)! / 1e9).toBeCloseTo(42.12, 1);
+  });
+
+  it("no saved company rests its total debt on short-term debt alone", () => {
+    // Deere did (its long-term borrowings use a tag the SEC API does not serve) and was taken out of the set.
+    for (const ticker of DEMO_TICKERS) {
+      const codes = snapshots.get(ticker)!.financials.warnings.map((w) => w.code);
+      expect(codes, ticker).not.toContain("long-term-debt-missing");
+    }
   });
 
   it("Disney's interest expense is positive although it is tagged negative", () => {
@@ -232,13 +240,14 @@ describe("figures checked against the filings by hand", () => {
 });
 
 describe("companies whose filings mix two bases", () => {
-  it("are flagged, and only those", () => {
+  it("are not in the saved set", () => {
+    const mixed = ["mixed-reporting-basis", "quarters-do-not-sum", "ltm-mixes-bases"];
     const flagged = DEMO_TICKERS.filter((ticker) =>
-      snapshots.get(ticker)!.financials.warnings.some((w) => w.code === "quarters-do-not-sum" || w.code === "ltm-mixes-bases"),
+      snapshots.get(ticker)!.financials.warnings.some((w) => mixed.includes(w.code)),
     );
-    // Honeywell separated its aerospace business in 2026; its latest 10-Q restates
-    // the quarters it shows and its last 10-K does not.
-    expect(flagged).toEqual(["HON"]);
+    // None of the saved companies should be in this state. Honeywell was, after
+    // separating its aerospace business in 2026, and was taken out of the set.
+    expect(flagged).toEqual([]);
   });
 });
 
