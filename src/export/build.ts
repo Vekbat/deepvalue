@@ -664,7 +664,7 @@ function buildPrecedents(input: WorkbookInput): SheetModel {
   const { precedents, subject, inputs } = input;
   const sheet = createSheet(SHEET.precedents, [46, 15, 13, 13, 13, 13, 13]);
   sheet.frozen = { rows: 0, columns: 1 };
-  const sample = inputs.deals.length > 0 && inputs.deals.every((deal) => deal.sample);
+  const sample = inputs.deals.some((deal) => deal.sample);
   title(
     sheet,
     `Precedent transactions: ${subject.name}`,

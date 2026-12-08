@@ -251,6 +251,27 @@ describe("editing peers and deals", () => {
     expect(clearDeals(loaded).deals).toEqual([]);
     expect(clearDeals(base)).toBe(base);
   });
+
+  it("never mixes sample deals with the analyst's own", () => {
+    const own: Deal = { ...SAMPLE_DEALS[0]!, id: "own-1", target: "Real target", sample: undefined };
+    const loaded = addDeals(base, SAMPLE_DEALS);
+    // A deal of the analyst's own replaces the samples.
+    expect(addDeals(loaded, [own]).deals.map((deal) => deal.id)).toEqual(["own-1"]);
+    // Samples are not added beside deals already entered.
+    const entered = addDeals(base, [own]);
+    expect(addDeals(entered, SAMPLE_DEALS)).toBe(entered);
+    // A second deal of the analyst's own is simply added.
+    expect(addDeals(entered, [{ ...own, id: "own-2" }]).deals.map((deal) => deal.id)).toEqual(["own-1", "own-2"]);
+  });
+
+  it("marks a set as samples if even one sample is in it", () => {
+    // The store keeps the two apart, but a set that mixes them must still never read as evidence.
+    const subject = figures.get("AAPL")!;
+    const mixed: Deal[] = [...SAMPLE_DEALS, { ...SAMPLE_DEALS[0]!, id: "own-1", sample: undefined }];
+    const { ranges } = relativeRanges(compsFor(subject, choices([]), {}), precedentsFor(subject, mixed, null), mixed);
+    expect(ranges.every((range) => range.illustrative)).toBe(true);
+    expect(relativeSummaryTable(compsFor(subject, choices([]), {}).result, precedentsFor(subject, mixed, null), mixed).rows[0]!.label).toContain("invented deals");
+  });
 });
 
 describe("entering and importing deals", () => {

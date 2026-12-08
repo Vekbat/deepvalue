@@ -75,6 +75,16 @@ function Frame({ initialView }: { initialView: string }) {
     return () => cancelAnimationFrame(frame);
   }, [view, store]);
 
+  // A figure that an edit has taken off the page is no longer selected: the panel never describes a number that is not there.
+  const inputs = useWorkspaceState((state) => state.inputs);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const current = store.getState().selected;
+      if (current && !document.querySelector(`[data-cell-id="${CSS.escape(current.id)}"]`)) store.getState().select(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [inputs, view, store]);
+
   const retrieved = dateFormat.format(new Date(company.source.retrievedAt));
   const dataLines = [
     sources.demoFinancials ? `Statements: saved data from SEC EDGAR, ${retrieved}` : `Statements: SEC EDGAR, live`,

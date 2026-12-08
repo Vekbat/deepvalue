@@ -113,7 +113,7 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
   }
 
   // ── Precedent transactions ────────────────────────────────────────────────
-  const sample = inputs.deals.length > 0 && inputs.deals.every((deal) => deal.sample);
+  const sample = inputs.deals.some((deal) => deal.sample);
   if (sample || inputs.deals.length === 0 || precedents.implied.length === 0) {
     facts.push({
       label: "Precedent transactions",

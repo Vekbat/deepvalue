@@ -48,6 +48,9 @@ export function PrecedentsTab() {
   const [problemFields, setProblemFields] = useState<(keyof DealEntry)[]>([]);
   const [imported, setImported] = useState<{ added: number; rejected: { line: number; problems: string[] }[]; error: string | null } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  // How many sample deals the last entry or import took out of the table, to say so once.
+  const [samplesRemoved, setSamplesRemoved] = useState(0);
+  const sampleCount = deals.filter((deal) => deal.sample).length;
 
   const tables = useMemo(() => ({ implied: precedentsImpliedTable(precedents), deals: dealTable(precedents, edit) }), [precedents, edit]);
   const before = useMemo(
@@ -86,7 +89,7 @@ export function PrecedentsTab() {
     };
   });
 
-  const allSample = deals.length > 0 && deals.every((deal) => deal.sample);
+  const allSample = deals.some((deal) => deal.sample);
   const headline = precedents.implied.find((range) => range.method === "evEbitda") ?? precedents.implied[0];
   const title =
     deals.length === 0
@@ -105,6 +108,7 @@ export function PrecedentsTab() {
       setProblemFields(result.fields);
       return;
     }
+    setSamplesRemoved(sampleCount);
     edit((current) => addDeals(current, [result.deal]));
     setEntry(EMPTY_ENTRY);
     setProblems([]);
@@ -116,7 +120,10 @@ export function PrecedentsTab() {
     event.target.value = "";
     if (!file) return;
     const result = dealsFromCsv(await file.text(), () => newDealId());
-    if (result.deals.length > 0) edit((current) => addDeals(current, result.deals));
+    if (result.deals.length > 0) {
+      setSamplesRemoved(sampleCount);
+      edit((current) => addDeals(current, result.deals));
+    }
     setImported({ added: result.deals.length, rejected: result.rejected, error: result.error });
   };
 
@@ -165,8 +172,8 @@ export function PrecedentsTab() {
         ) : (
           <p className="max-w-[70ch] text-ink-2">
             Enter at least {MINIMUM_DEALS} comparable acquisitions below: what was paid for the business, and its revenue
-            and EBITDA at the time. The multiples paid, applied to this company&apos;s figures, give a range of value. To
-            see how the method works first, load the sample deals.
+            and EBITDA at the time. The multiples paid, applied to this company&apos;s figures, give a range of value.
+            {deals.length === 0 && " To see how the method works first, load the sample deals."}
           </p>
         )}
         {tables.implied.rows.length > 0 && precedents.notes.length > 0 && (
@@ -193,6 +200,14 @@ export function PrecedentsTab() {
         }
         source="Source: entered by hand or imported. A CSV file needs a first row naming its columns: target, acquirer, announced, enterprise_value_musd, revenue_musd, ebitda_musd, premium_pct, consideration, source."
       >
+        {samplesRemoved > 0 && sampleCount === 0 && (
+          <div className="mb-3">
+            <Notice>
+              The {samplesRemoved} sample deals were taken out when you added your own. The table holds samples or your
+              own deals, never both, so that no range mixes invented figures with real ones. Undo brings them back.
+            </Notice>
+          </div>
+        )}
         {imported && (
           <div className="mb-3 space-y-2">
             {imported.error ? (

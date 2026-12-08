@@ -107,7 +107,8 @@ export function relativeRanges(
     });
   }
 
-  const sample = deals.length > 0 && deals.every((deal) => deal.sample);
+  // One sample deal is enough to mark the set: a range that leans on any invented deal is not evidence.
+  const sample = deals.some((deal) => deal.sample);
   const dealRanges = precedents.implied.filter((range) => range.method !== "evRevenue");
   for (const range of dealRanges) {
     ranges.push({

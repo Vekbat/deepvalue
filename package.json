@@ -13,7 +13,8 @@
     "goldens:capture": "UPDATE_GOLDENS=1 vitest run tests/engines",
     "demo:capture": "tsx --env-file=.env.local scripts/capture-demo.ts",
     "data:reconcile": "tsx --env-file=.env.local scripts/reconcile-fmp.ts",
-    "demo:quotes": "tsx --env-file=.env.local scripts/capture-quotes.ts"
+    "demo:quotes": "tsx --env-file=.env.local scripts/capture-quotes.ts",
+    "evals": "tsx --conditions=react-server --env-file=.env.local evals/run.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",

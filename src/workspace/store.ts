@@ -280,11 +280,20 @@ export function setPeerPrice(inputs: WorkspaceInputs, ticker: string, price: num
   return { ...inputs, peerPrices };
 }
 
+/**
+ * Adds deals to the table. Sample deals and the analyst's own never share it:
+ * a range drawn from both would present invented figures as evidence. So a deal
+ * of the analyst's own replaces any samples, and samples are not added beside
+ * deals already entered.
+ */
 export function addDeals(inputs: WorkspaceInputs, deals: Deal[]): WorkspaceInputs {
   if (deals.length === 0) return inputs;
-  const taken = new Set(inputs.deals.map((deal) => deal.id));
-  const added = deals.filter((deal) => !taken.has(deal.id));
-  return added.length === 0 ? inputs : { ...inputs, deals: [...inputs.deals, ...added] };
+  const own = deals.filter((deal) => !deal.sample);
+  const kept = own.length > 0 ? inputs.deals.filter((deal) => !deal.sample) : inputs.deals;
+  const incoming = own.length > 0 ? own : kept.some((deal) => !deal.sample) ? [] : deals;
+  const taken = new Set(kept.map((deal) => deal.id));
+  const added = incoming.filter((deal) => !taken.has(deal.id));
+  return added.length === 0 && kept.length === inputs.deals.length ? inputs : { ...inputs, deals: [...kept, ...added] };
 }
 
 export function updateDeal<K extends keyof Deal>(inputs: WorkspaceInputs, id: string, field: K, value: Deal[K]): WorkspaceInputs {

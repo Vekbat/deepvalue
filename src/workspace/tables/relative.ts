@@ -348,7 +348,7 @@ export function relativeSummaryTable(comps: CompsResult, precedents: PrecedentsR
     }
   }
 
-  const sample = deals.length > 0 && deals.every((deal) => deal.sample);
+  const sample = deals.some((deal) => deal.sample);
   const dealRanges = precedents.implied.filter((range) => range.method !== "evRevenue");
   if (dealRanges.length > 0) {
     rows.push({ key: "section-precedents", label: sample ? "Sample precedents (invented deals, not a valuation): value per share" : "Precedent transactions: value per share" });
