@@ -321,7 +321,8 @@ function buildCalendar(index: FactIndex): FiscalYear[] {
       if (daysApart(start, row.start) < -START_SLACK_DAYS || daysApart(start, row.end) < 60) continue;
       const length = daysApart(row.start, row.end) + 1;
       const fromYearStart = Math.abs(daysApart(start, row.start)) <= START_SLACK_DAYS;
-      const isQuarter = length >= 80 && length <= 100;
+      // Thirteen weeks for most; a 16- or 17-week first quarter (Kroger) when it starts the year.
+      const isQuarter = (length >= 80 && length <= 100) || (fromYearStart && length >= 105 && length <= 120);
       const isYearToDate = fromYearStart && ((length >= 170 && length <= 195) || (length >= 260 && length <= 290));
       if (!isQuarter && !isYearToDate) continue;
       const slot = Math.round((daysApart(start, row.end) + 1) / 91.31);
@@ -434,6 +435,30 @@ class Resolver {
     );
   }
 
+  /**
+   * The prior year's year-to-date figure must cover the same months as this year's, a year earlier. When a
+   * company changes its quarter ends (FedEx's four-month period to September 2026), the prior year's own
+   * quarter end does not match, and the matching span is looked for; without one, nothing is returned.
+   */
+  private sameSpanAYearEarlier(rule: LineRule, candidate: TagCandidate, lastYear: FiscalYear, current: RawFact | null, prior: RawFact | null): RawFact | null {
+    if (!current || !prior || !current.start || !prior.start) return prior;
+    const span = (row: RawFact): number => daysApart(row.start!, row.end);
+    if (Math.abs(daysApart(prior.end, current.end) - 365) <= 10 && Math.abs(span(prior) - span(current)) <= 10) return prior;
+    const target = shiftDays(current.end, -365);
+    return (
+      this.index
+        .all(candidate.tag, rule.unit)
+        .filter(
+          (row) =>
+            row.start &&
+            Math.abs(daysApart(row.start, lastYear.start)) <= START_SLACK_DAYS &&
+            Math.abs(daysApart(row.end, target)) <= 10 &&
+            Math.abs(span(row) - span(current)) <= 10,
+        )
+        .sort((a, b) => b.filed.localeCompare(a.filed))[0] ?? null
+    );
+  }
+
   /** The year-to-date value at a quarter end, as reported; for share counts, the weighted average so far this year. */
   yearToDateValue(rule: LineRule, year: FiscalYear, quarter: Quarter): SourcedValue | null {
     return this.pick(rule, (candidate) => {
@@ -489,7 +514,7 @@ class Resolver {
       const fullFact = this.index.duration(candidate.tag, rule.unit, lastYear.start, lastEnd);
       if (!full && fullFact) full = { fact: fullFact, candidate };
       const current = this.yearToDate(rule, candidate, currentYear, quarter);
-      const prior = this.yearToDate(rule, candidate, lastYear, quarter);
+      const prior = this.sameSpanAYearEarlier(rule, candidate, lastYear, current, this.yearToDate(rule, candidate, lastYear, quarter));
       if (!ytd && current && prior) ytd = { current, prior, candidate };
     }
     if (!full || !ytd) return null;
@@ -504,7 +529,7 @@ class Resolver {
     return this.pick(rule, (candidate) => {
       const full = this.index.duration(candidate.tag, rule.unit, lastYear.start, lastEnd);
       const current = this.yearToDate(rule, candidate, currentYear, quarter);
-      const prior = this.yearToDate(rule, candidate, lastYear, quarter);
+      const prior = this.sameSpanAYearEarlier(rule, candidate, lastYear, current, this.yearToDate(rule, candidate, lastYear, quarter));
       if (full && rule.annualOnly && !current && !prior) {
         return derived(
           full.val * (candidate.sign ?? 1),

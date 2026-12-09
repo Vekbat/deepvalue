@@ -69,9 +69,9 @@ describe.each(DEMO_TICKERS)("%s snapshot", (ticker) => {
     quarterDates.forEach((date, i) => {
       if (i === 0) return;
       const days = (Date.parse(date) - Date.parse(quarterDates[i - 1]!)) / 86_400_000;
-      // Thirteen weeks for most; Costco and PepsiCo run 12-12-12-16 week years.
+      // Thirteen weeks for most; Costco and PepsiCo run 12-12-12-16 week years. Never a four-month period.
       expect(days).toBeGreaterThanOrEqual(77);
-      expect(days).toBeLessThanOrEqual(126);
+      expect(days).toBeLessThanOrEqual(120);
     });
     for (const set of [company().annual, company().quarterly]) {
       expect(set.balanceSheets).toHaveLength(set.incomeStatements.length);

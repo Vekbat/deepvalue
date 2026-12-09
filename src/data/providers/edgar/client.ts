@@ -64,7 +64,7 @@ export class EdgarClient {
     const cached = await this.readCache<T>(url, maxAgeMs);
     if (cached !== undefined) return cached;
 
-    const run = this.queue.then(() => this.fetchWithRetry<T>(url));
+    const run = this.queue.then(() => this.fetchWithRetry<T>(url, "application/json", (response) => response.json() as Promise<T>));
     // Keep the chain alive after a failure so later requests still run.
     this.queue = run.catch(() => undefined);
     const body = await run;
@@ -72,7 +72,19 @@ export class EdgarClient {
     return body;
   }
 
-  private async fetchWithRetry<T>(url: string): Promise<T> {
+  /** Fetches a text document (a filing's index or header page), through the same spacing and cache. */
+  async getText(url: string, maxAgeMs: number): Promise<string> {
+    const cached = await this.readCache<string>(url, maxAgeMs);
+    if (cached !== undefined) return cached;
+
+    const run = this.queue.then(() => this.fetchWithRetry<string>(url, "text/html, text/plain", (response) => response.text()));
+    this.queue = run.catch(() => undefined);
+    const body = await run;
+    await this.writeCache(url, body);
+    return body;
+  }
+
+  private async fetchWithRetry<T>(url: string, accept: string, parse: (response: Response) => Promise<T>): Promise<T> {
     let lastStatus = 0;
 
     for (let attempt = 1; attempt <= this.maxAttempts; attempt += 1) {
@@ -83,7 +95,7 @@ export class EdgarClient {
       let response: Response;
       try {
         response = await this.fetchImpl(url, {
-          headers: { "User-Agent": this.userAgent, Accept: "application/json" },
+          headers: { "User-Agent": this.userAgent, Accept: accept },
         });
       } catch {
         if (attempt === this.maxAttempts) {
@@ -93,7 +105,7 @@ export class EdgarClient {
         continue;
       }
 
-      if (response.ok) return (await response.json()) as T;
+      if (response.ok) return await parse(response);
       lastStatus = response.status;
 
       if (response.status === 404) {

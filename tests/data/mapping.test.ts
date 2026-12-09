@@ -1069,3 +1069,36 @@ describe("a restatement that only flips the sign", () => {
     expect(investing([{ val: -52, year: 2027 }, { val: -60, year: 2028 }])).toBe(-60);
   });
 });
+
+describe("a first quarter of sixteen weeks", () => {
+  // Kroger-style: quarter ends moved to 22 April (112 days), 15 July and 7 October; the dates only.
+  const moved: Record<string, string> = { "03-31": "04-22", "04-01": "04-23", "06-30": "07-15", "07-01": "07-16", "09-30": "10-07" };
+  const move = (date: string) => `${date.slice(0, 5)}${moved[date.slice(5)] ?? date.slice(5)}`;
+
+  it("is placed, so the quarters after it can be found", () => {
+    const facts = baseFacts();
+    for (const tag of Object.keys(facts)) {
+      facts[tag] = facts[tag]!.map((row) => ({ ...row, end: move(row.end), ...(row.start ? { start: move(row.start) } : {}) }));
+    }
+    const company = build(facts);
+    expect(quarterIncome(company, "Q1 2025").revenue).toMatchObject({ value: 250, source: { start: "2025-01-01", end: "2025-04-22" } });
+    expect(value(quarterIncome(company, "Q2 2025").revenue)).toBe(270);
+  });
+});
+
+describe("last twelve months after a change of quarter ends", () => {
+  it("takes last year's figure for the same months, not last year's quarter", () => {
+    // FedEx-style: 2026's first period runs four months to 30 April (430). The 10-Q also gives
+    // January to April 2025 (360); last year's first quarter ended 31 March (250).
+    const facts = baseFacts();
+    for (const tag of Object.keys(facts)) facts[tag] = facts[tag]!.filter((row) => !row.end.startsWith("2026"));
+    const tenQ = { accn: "0000000001-26-000011", form: "10-Q", filed: "2026-06-01", fy: 2026, fp: "Q1" };
+    facts.Revenues!.push(
+      { start: "2026-02-01", end: "2026-04-30", val: 330, ...tenQ },
+      { start: "2026-01-01", end: "2026-04-30", val: 430, ...tenQ },
+      { start: "2025-01-01", end: "2025-04-30", val: 360, ...tenQ },
+    );
+    // 1,120 + 430 − 360 = 1,190, not 1,120 + 430 − 250 = 1,300 (thirteen months).
+    expect(value(build(facts).ltm.incomeStatement!.revenue)).toBe(1190);
+  });
+});
