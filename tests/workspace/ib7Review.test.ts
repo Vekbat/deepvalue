@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { effectiveTaxRate, STATUTORY_TAX_RATE } from "@/engines/shared/defaults";
 import { incomeStatement, type HistoricalFinancials } from "@/engines/shared/financials";
 import { creditRatingFor, LOW_LEVERAGE } from "@/workspace/model";
 
@@ -54,5 +55,43 @@ describe("the rating floor on the latest period and on leverage (item 1)", () =>
     expect(rating.ebitdaCover).toBeCloseTo(6.0, 1);
     expect(rating.ebitdaCoverPeriod).toBeUndefined();
     expect(rating.leverage).toBeUndefined();
+  });
+});
+
+/** Five fiscal years' pre-tax income and tax, oldest first. */
+function taxed(years: { pretax: number; tax: number }[]): HistoricalFinancials {
+  return {
+    symbol: "TEST",
+    currency: "USD",
+    annual: {
+      incomeStatements: years.map((y, i) =>
+        incomeStatement({ date: `${2021 + i}-12-31`, fiscalYear: 2021 + i, period: "FY", revenue: 10_000 * M, incomeBeforeTax: y.pretax * M, incomeTaxExpense: y.tax * M }),
+      ),
+      balanceSheets: [],
+      cashFlowStatements: [],
+    },
+    quarterly: { incomeStatements: [], balanceSheets: [], cashFlowStatements: [] },
+    ltm: { incomeStatement: null, balanceSheet: null, cashFlowStatement: null },
+  };
+}
+
+describe("a distorted tax rate (item 2)", () => {
+  it("normalises on the clean years, not a 35% cap (General Mills: 102% in its latest year)", () => {
+    const rate = effectiveTaxRate(taxed([{ pretax: 1000, tax: 183 }, { pretax: 1000, tax: 195 }, { pretax: 1000, tax: 196 }, { pretax: 1000, tax: 202 }, { pretax: 1000, tax: 1022 }]));
+    expect(rate.rate).toBeCloseTo((0.195 + 0.196 + 0.202) / 3, 9);
+    expect(rate.distorted?.average).toBeCloseTo((0.196 + 0.202 + 1.022) / 3, 9);
+    expect(rate.distorted?.clean.map((y) => y.fiscalYear)).toEqual([2022, 2023, 2024]);
+  });
+
+  it("falls back to a statutory-style 25% when fewer than two of the last five years are clean (Viatris)", () => {
+    const rate = effectiveTaxRate(taxed([{ pretax: -100, tax: 10 }, { pretax: 1000, tax: 261 }, { pretax: 1000, tax: 730 }, { pretax: -500, tax: 30 }, { pretax: -200, tax: 50 }]));
+    expect(rate.rate).toBe(STATUTORY_TAX_RATE);
+    expect(rate.distorted?.clean).toHaveLength(1);
+  });
+
+  it("leaves an average of 35% or less as it was, a year above it included", () => {
+    const rate = effectiveTaxRate(taxed([{ pretax: 1000, tax: 213 }, { pretax: 1000, tax: 226 }, { pretax: 1000, tax: 483 }, { pretax: 1000, tax: 170 }, { pretax: 1000, tax: 254 }]));
+    expect(rate.rate).toBeCloseTo((0.483 + 0.17 + 0.254) / 3, 9);
+    expect(rate.distorted).toBeUndefined();
   });
 });

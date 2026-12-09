@@ -691,8 +691,17 @@ export function generateSharedOperatingDefaults(
   }
 
   // ── Tax rate: effective rate in profitable years ───────────────────────────
-  const { rate: taxRate, measured: taxMeasured } = effectiveTaxRate(financials);
+  const { rate: taxRate, measured: taxMeasured, distorted } = effectiveTaxRate(financials);
   if (!taxMeasured) note("taxRate", "No profitable year to measure an effective tax rate from; 21% is assumed.");
+  if (distorted) {
+    const years = distorted.years.map((y) => `FY${y.fiscalYear} ${(y.rate * 100).toFixed(0)}%`).join(", ");
+    note(
+      "taxRate",
+      distorted.clean.length >= MIN_CLEAN_TAX_YEARS
+        ? `The effective tax rate averaged ${(distorted.average * 100).toFixed(0)}% over ${years}: above ${TAX_RATE_CEILING * 100}%, a rate one-off charges that are not deductible, or tax on a separation, have distorted. The tax rate is the average of the years within the last five whose rate was not distorted (${distorted.clean.map((y) => `FY${y.fiscalYear} ${(y.rate * 100).toFixed(1)}%`).join(", ")}): ${(taxRate * 100).toFixed(1)}%.`
+        : `The effective tax rate averaged ${(distorted.average * 100).toFixed(0)}% over ${years}: above ${TAX_RATE_CEILING * 100}%, a rate one-off charges that are not deductible, or tax on a separation, have distorted, and fewer than ${MIN_CLEAN_TAX_YEARS} of the last five years had an undistorted rate to normalise on. The tax rate is ${STATUTORY_TAX_RATE * 100}%: the US federal rate of 21% plus about four points of state tax, net of its federal deduction.`,
+    );
+  }
 
   return {
     assumptions: {
@@ -713,19 +722,56 @@ export function generateSharedOperatingDefaults(
   };
 }
 
+/** The effective tax rate is held at no less than this. */
+export const TAX_RATE_FLOOR = 0.15;
+/** An averaged effective tax rate above this is distorted, and so is any one year's above it. */
+export const TAX_RATE_CEILING = 0.35;
 /**
- * The effective tax rate in the latest three profitable fiscal years with revenue, averaged and held between 15%
- * and 35%; 21%, the US federal rate, when no year can be measured.
+ * The statutory-style rate a distorted effective rate falls back to when too few years are clean: the US federal rate
+ * of 21% plus about four points of state tax net of its federal deduction (Damodaran's US marginal rate, 25%).
  */
-export function effectiveTaxRate(financials: HistoricalFinancials): { rate: number; measured: boolean } {
+export const STATUTORY_TAX_RATE = 0.25;
+/** Years looked back over for undistorted rates, and how many it takes to normalise on. */
+const CLEAN_TAX_YEARS = 5;
+export const MIN_CLEAN_TAX_YEARS = 2;
+
+/** A fiscal year's effective tax rate, where it made a pre-tax profit and did not book a tax credit. */
+function yearTaxRate(statement: HistoricalFinancials["annual"]["incomeStatements"][number]): number | null {
+  const pretax = statement.incomeBeforeTax;
+  const tax = statement.incomeTaxExpense;
+  return isNumber(pretax) && isNumber(tax) && pretax > 0 && tax >= 0 ? tax / pretax : null;
+}
+
+/**
+ * The effective tax rate in the latest three profitable fiscal years with revenue, averaged and held at no less than
+ * 15%; 21%, the US federal rate, when no year can be measured. An average above 35% is distorted, by one-off charges
+ * the tax authorities do not allow (an impairment of goodwill, a charge for acquired research) or by tax on a separation
+ * (General Mills' 102% in fiscal 2026, Vertex's 316% in 2024, DuPont's 182% and 51% around the Qnity spin-off): the rate
+ * is then the company's own normalised rate, the average of the latest three years within the last five whose rate was
+ * not distorted, and with fewer than two such years a statutory-style 25%, never a 35% cap.
+ */
+export function effectiveTaxRate(financials: HistoricalFinancials): {
+  rate: number;
+  measured: boolean;
+  /** Set when the three years' average was distorted: that average, its years, and the clean years used instead. */
+  distorted?: { average: number; years: { fiscalYear: number; rate: number }[]; clean: { fiscalYear: number; rate: number }[] };
+} {
   const income = financials.annual.incomeStatements.filter((statement) => isNumber(statement.revenue) && statement.revenue > 0);
-  const rates: number[] = [];
+  const years: { fiscalYear: number; rate: number }[] = [];
   for (const statement of income.slice(-AVERAGING_YEARS)) {
-    const pretax = statement.incomeBeforeTax;
-    const tax = statement.incomeTaxExpense;
-    if (isNumber(pretax) && isNumber(tax) && pretax > 0 && tax >= 0) rates.push(tax / pretax);
+    const rate = yearTaxRate(statement);
+    if (rate !== null) years.push({ fiscalYear: statement.fiscalYear, rate });
   }
-  return rates.length > 0 ? { rate: clamp(average(rates), 0.15, 0.35), measured: true } : { rate: 0.21, measured: false };
+  if (years.length === 0) return { rate: 0.21, measured: false };
+  const measured = average(years.map((y) => y.rate));
+  if (measured <= TAX_RATE_CEILING) return { rate: clamp(measured, TAX_RATE_FLOOR, TAX_RATE_CEILING), measured: true };
+  const clean = income
+    .slice(-CLEAN_TAX_YEARS)
+    .map((statement) => ({ fiscalYear: statement.fiscalYear, rate: yearTaxRate(statement) }))
+    .filter((y): y is { fiscalYear: number; rate: number } => y.rate !== null && y.rate <= TAX_RATE_CEILING)
+    .slice(-AVERAGING_YEARS);
+  const rate = clean.length >= MIN_CLEAN_TAX_YEARS ? clamp(average(clean.map((y) => y.rate)), TAX_RATE_FLOOR, TAX_RATE_CEILING) : STATUTORY_TAX_RATE;
+  return { rate, measured: true, distorted: { average: measured, years, clean } };
 }
 
 /** The revenue projections start from: last twelve months when available, else the last fiscal year. */
