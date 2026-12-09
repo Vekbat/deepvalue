@@ -105,6 +105,30 @@ function majoritySign(best: RawFact, rows: RawFact[]): RawFact {
   return opposite.reduce((latest, row) => (row.filed > latest.filed ? row : latest));
 }
 
+/** A restatement by one of these factors is a figure tagged in thousands (or millions) as dollars, or the reverse. */
+const SCALE_SLIPS = [1_000, 1_000_000, 1 / 1_000, 1 / 1_000_000] as const;
+
+/**
+ * A restatement that changes a figure by a factor of a thousand or a million exactly is a scale slip: Coherent's
+ * 10-K for fiscal 2025 re-tagged its fiscal 2023 D&A of 681.7m as 681,687m (the thousands it prints, tagged as
+ * millions). No business restates a figure a thousandfold, so when more filings state it on the other scale, the
+ * latest of those wins, with a note; a lone restatement against a lone original is left as filed.
+ */
+function majorityScale(best: RawFact, rows: RawFact[]): RawFact {
+  if (best.val === 0) return best;
+  const filings = (match: (row: RawFact) => boolean): Set<string> => new Set(rows.filter(match).map((row) => row.accn));
+  const same = filings((row) => row.val === best.val).size;
+  for (const factor of SCALE_SLIPS) {
+    const target = best.val / factor;
+    const isOther = (row: RawFact): boolean => Math.abs(row.val - target) <= 0.001 * Math.abs(target);
+    if (filings(isOther).size <= same) continue;
+    const latest = rows.filter(isOther).reduce((a, b) => (b.filed > a.filed ? b : a));
+    const note = `a later filing (${best.form ?? "report"} filed ${best.filed}) tagged it ${factor > 1 ? factor.toLocaleString("en-US") : (1 / factor).toLocaleString("en-US")} times ${factor > 1 ? "larger" : "smaller"}, a scale slip; the figure the other filings give is kept`;
+    return { ...latest, note: latest.note ? `${latest.note}; ${note}` : note };
+  }
+  return best;
+}
+
 /** A period this long is a fiscal year (52 or 53 weeks, less slack). */
 const FULL_YEAR_DAYS = 340;
 /** Forms that are annual reports. */
@@ -161,7 +185,7 @@ class FactIndex {
     const annual = daysApart(start, end) >= FULL_YEAR_DAYS ? matching.filter((row) => ANNUAL_REPORT.test(row.form ?? "")) : [];
     const pool = annual.length ? annual : matching;
     const best = pool.reduce<RawFact | null>((latest, row) => (!latest || row.filed > latest.filed ? row : latest), null);
-    return best ? majoritySign(best, pool) : null;
+    return best ? majorityScale(majoritySign(best, pool), pool) : null;
   }
 
   /** The most recently filed value for a period of `minDays` to `maxDays` ending on `end`, whatever its start. */
@@ -258,7 +282,7 @@ class FactIndex {
       matching.push(row);
       if (!best || row.filed > best.filed) best = row;
     }
-    return best ? majoritySign(best, matching) : null;
+    return best ? majorityScale(majoritySign(best, matching), matching) : null;
   }
 
   filingNumber(fact: RawFact): number {
@@ -875,7 +899,56 @@ const OPERATING_INCOME_AGREEMENT = 0.15;
 const millions = (value: number): string => `${Math.round(value / 1e6).toLocaleString("en-US")}m`;
 const operatingIncomeApart = (a: number, b: number): boolean => Math.abs(a - b) > OPERATING_INCOME_AGREEMENT * Math.max(Math.abs(a), Math.abs(b));
 
+/** Profit including the minorities may differ from net income plus their share by this much, as a share of profit. */
+const MINORITY_MISTAG = 0.1;
+/** ... and by more than this share of revenue: a quarter with net income near zero moves by a little. */
+const MINORITY_REVENUE = 0.02;
+/** A share equal to net income within this much is net income tagged again. */
+const MINORITY_TIE = 0.005;
+
+/**
+ * The minority holders' share of profit, tied out: profit including them is net income plus their share (plus any
+ * preferred dividends). A share that breaks the tie is a tag holding another line: Keurig Dr Pepper's 10-K for 2025
+ * tagged its 2023 net income of 2,181m again as the minorities' share, where its earlier 10-Ks (and its profit
+ * including minorities, 2,181m) give none. The share is then what the tie leaves; with no profit figure to tie to, a
+ * share equal to the whole of net income is dropped. Returns true when the share was corrected.
+ */
+export function tieMinorityShare(lines: Lines, warn: Warn): boolean {
+  const share = lines.minorityShareOfProfit;
+  const netIncome = num(lines, "netIncome");
+  if (!share || share.source.kind !== "reported" || netIncome === null || share.value === 0) return false;
+  const profit = num(lines, "_profitLoss");
+  const preferred = num(lines, "_preferredDividends") ?? 0;
+  let corrected: SourcedValue | undefined;
+  if (profit !== null) {
+    // Net income may be the parent's (before preferred dividends) or the common shareholders' (after them).
+    // Only a gap that matters is a mis-tag: a few millions are redeemable minorities or rounding (Aptiv, Jacobs).
+    const tolerance = Math.max(MINORITY_MISTAG * Math.max(Math.abs(profit), Math.abs(netIncome)), MINORITY_REVENUE * Math.abs(num(lines, "revenue") ?? 0), 1e6);
+    const left = profit - netIncome;
+    if (Math.abs(left - share.value) <= tolerance || (preferred !== 0 && Math.abs(left - preferred - share.value) <= tolerance)) return false;
+    const tag = lines.netIncome?.source.kind === "reported" ? lines.netIncome.source.tag : "";
+    const leftOver = tag === "NetIncomeLoss" ? left : left - preferred;
+    corrected = derived(
+      Math.abs(leftOver) <= tolerance ? 0 : leftOver,
+      `Net income including noncontrolling interests − net income: the minority share as tagged (${millions(share.value)}) does not tie to them`,
+    );
+  } else if (Math.abs(share.value - netIncome) <= MINORITY_TIE * Math.abs(netIncome)) {
+    corrected = derived(0, `None: the minority share as tagged (${millions(share.value)}) equals the whole of net income, a tag holding the parent's profit`);
+  }
+  if (corrected === undefined) return false;
+  lines.minorityShareOfProfit = corrected;
+  warn(
+    "minority-share-corrected",
+    "info",
+    `The minority holders' share of profit was tagged as ${millions(share.value)}, which ${profit !== null ? `does not tie to profit including them (${millions(profit)}) less net income (${millions(netIncome)})` : "equals the whole of net income"}; ${corrected.value !== 0 ? `it is taken as ${millions(corrected.value)}, what the tie leaves` : "it is taken as none"}.`,
+    "minorityShareOfProfit",
+  );
+  return true;
+}
+
 export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale, shareContext?: ShareContext): void {
+  // A minority share that does not tie to profit including the minorities, before anything is worked out from it.
+  if (lines.netIncome?.source.kind === "reported") tieMinorityShare(lines, warn);
   // A company that does not tag net income attributable to it (NetIncomeLoss) may have only profit including
   // noncontrolling interests (Bloom Energy), or only the two-class EPS numerator (Occidental). When the filing
   // tags the minority holders' share or preferred dividends, net income is profit less them, as printed.

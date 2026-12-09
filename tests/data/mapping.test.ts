@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   buildCompanyFinancials,
   checkStatements,
+  derived,
+  tieMinorityShare,
   UnsupportedCompanyError,
   type CompanyFactsJson,
   type RawFact,
@@ -1228,6 +1230,58 @@ describe("a restatement that only flips the sign", () => {
   it("wins when it is not outnumbered, and a real restatement always does", () => {
     expect(investing([{ val: 52, year: 2028 }])).toBe(52);
     expect(investing([{ val: -52, year: 2027 }, { val: -60, year: 2028 }])).toBe(-60);
+  });
+});
+
+describe("a restatement a thousand times larger", () => {
+  const filed = (year: number) => ({ accn: `0000000001-${String(year).slice(2)}-000001`, form: "10-K", filed: `${year}-02-15`, fy: year - 1, fp: "FY" });
+  const depreciation = (rows: { val: number; year: number }[]) => {
+    const facts = baseFacts();
+    facts.DepreciationDepletionAndAmortization!.push(...rows.map(({ val, year }) => ({ start: "2025-01-01", end: "2025-12-31", val, ...filed(year) })));
+    return build(facts).annual.cashFlowStatements[1]!.depreciationAndAmortization!;
+  };
+
+  it("is a scale slip when the other filings outnumber it (Coherent's fiscal 2023 D&A, 681.7m re-tagged as 681,687m)", () => {
+    // 40 in the 2026 and 2027 10-Ks; 40,000 in the 2028 10-K.
+    const da = depreciation([{ val: 40, year: 2027 }, { val: 40_000, year: 2028 }]);
+    expect(da.value).toBe(40);
+    expect(da.source.kind === "reported" && da.source.note).toMatch(/1,000 times larger, a scale slip/);
+  });
+
+  it("stands when it is not outnumbered, and a restatement by any other factor always does", () => {
+    expect(depreciation([{ val: 40_000, year: 2028 }]).value).toBe(40_000);
+    expect(depreciation([{ val: 40, year: 2027 }, { val: 400, year: 2028 }]).value).toBe(400);
+  });
+});
+
+describe("the minority holders' share of profit", () => {
+  const reported = (value: number, tag: string): SourcedValue => ({ value, source: { kind: "reported", taxonomy: "us-gaap", tag, filing: 0, start: "2023-01-01", end: "2023-12-31" } });
+  const lines = (share: number, profit: number | null, netIncome = 2_181e6) => ({
+    revenue: reported(14_814e6, "Revenues"),
+    netIncome: reported(netIncome, "NetIncomeLoss"),
+    minorityShareOfProfit: reported(share, "NetIncomeLossAttributableToNoncontrollingInterest"),
+    ...(profit === null ? {} : { _profitLoss: reported(profit, "ProfitLoss") }),
+  });
+  const warnings: string[] = [];
+  const warn = (code: string) => void warnings.push(code);
+
+  it("is none when the tag holds the whole of net income and profit including the minorities is net income (Keurig Dr Pepper's 2023)", () => {
+    const kdp = lines(2_181e6, 2_181e6);
+    expect(tieMinorityShare(kdp, warn)).toBe(true);
+    expect(kdp.minorityShareOfProfit).toMatchObject({ value: 0, source: { kind: "derived", formula: expect.stringContaining("(2,181m) does not tie") } });
+    expect(warnings).toContain("minority-share-corrected");
+  });
+
+  it("is none when it equals net income and there is no profit figure to tie to", () => {
+    const alone = lines(2_181e6, null);
+    expect(tieMinorityShare(alone, warn)).toBe(true);
+    expect(alone.minorityShareOfProfit.value).toBe(0);
+  });
+
+  it("is kept when it ties, or misses by a few millions (redeemable minorities, rounding)", () => {
+    expect(tieMinorityShare(lines(60e6, 2_241e6), warn)).toBe(false);
+    expect(tieMinorityShare(lines(60e6, 2_260e6), warn)).toBe(false);
+    expect(tieMinorityShare({ ...lines(60e6, 2_241e6), minorityShareOfProfit: derived(60e6, "worked out") }, warn)).toBe(false);
   });
 });
 
