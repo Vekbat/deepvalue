@@ -772,6 +772,19 @@ export function shortTermDebtFrom(lines: Lines): { value: number; formula: strin
 }
 
 export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale, shareContext?: ShareContext): void {
+  // A company that does not tag net income attributable to it (NetIncomeLoss) may have only profit including
+  // noncontrolling interests (Bloom Energy), or only the two-class EPS numerator (Occidental). When the filing
+  // tags the minority holders' share or preferred dividends, net income is profit less them, as printed.
+  const netIncome = lines.netIncome;
+  const profit = num(lines, "_profitLoss");
+  const nci = num(lines, "minorityShareOfProfit");
+  const preferred = num(lines, "_preferredDividends");
+  if (netIncome && netIncome.source.kind === "reported" && netIncome.source.tag !== "NetIncomeLoss" && profit !== null && (nci || preferred)) {
+    lines.netIncome = derived(
+      profit - (nci ?? 0) - (preferred ?? 0),
+      preferred ? "Net income − noncontrolling interests − preferred dividends (net income to common shareholders)" : "Net income − noncontrolling interests",
+    );
+  }
   if (shareContext) {
     // One weighted count serves both when the company states no separate diluted figure: it reports no
     // diluted EPS, a diluted EPS equal to basic, or a loss (when dilution would only reduce the loss per share).
@@ -795,6 +808,21 @@ export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale, s
       if (epsDiluted === null || numerator === null || Math.abs(epsDiluted) < 0.1) return null;
       const shares = numerator / epsDiluted;
       return shares > 0 ? Math.round(shares) : null;
+    });
+  }
+
+  // Diluted EPS, when the filing does not tag it (Monster tags its EPS under its own name): earnings to
+  // common shareholders ÷ the diluted share count. After the share counts are settled, so it cannot mask them.
+  if (shareContext) {
+    fill(lines, "epsDiluted", "Net income to common shareholders ÷ diluted shares: the filing tags no diluted EPS", () => {
+      const shares = num(lines, "weightedAverageSharesOutDiluted");
+      const numerator = num(lines, "_netIncomeToCommonDiluted") ?? num(lines, "_netIncomeToCommonBasic") ?? num(lines, "netIncome");
+      return shares === null || shares <= 0 || numerator === null ? null : numerator / shares;
+    });
+    fill(lines, "eps", "Net income to common shareholders ÷ basic shares: the filing tags no basic EPS", () => {
+      const shares = num(lines, "weightedAverageSharesOut");
+      const numerator = num(lines, "_netIncomeToCommonBasic") ?? num(lines, "netIncome");
+      return shares === null || shares <= 0 || numerator === null ? null : numerator / shares;
     });
   }
 
@@ -831,7 +859,9 @@ export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale, s
   fill(lines, "minorityShareOfProfit", "Net income including noncontrolling interests − net income", () => {
     const profit = num(lines, "_profitLoss");
     const parent = num(lines, "netIncome");
-    return profit === null || parent === null || profit === parent ? null : profit - parent;
+    if (profit === null || parent === null) return null;
+    const share = profit - parent - (num(lines, "_preferredDividends") ?? 0);
+    return share === 0 ? null : share;
   });
 
   if (fill(lines, "interestExpense", "Net interest expense (interest income is netted against it)", () => {

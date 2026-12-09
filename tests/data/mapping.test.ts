@@ -731,6 +731,14 @@ describe("utility revenue", () => {
     expect(company.annual.incomeStatements[1]!.revenue).toMatchObject({ value: 1120, source: { tag: "RegulatedAndUnregulatedOperatingRevenue" } });
     expect(value(company.ltm.incomeStatement!.revenue)).toBe(1270);
   });
+
+  it("prefers total operating revenues to contract revenue, which leaves out revenue not from contracts (Duke)", () => {
+    const facts = baseFacts();
+    facts.RevenueFromContractWithCustomerIncludingAssessedTax = facts.Revenues!.map((row) => ({ ...row, val: row.val - 10 }));
+    facts.RegulatedAndUnregulatedOperatingRevenue = facts.Revenues!;
+    delete facts.Revenues;
+    expect(value(build(facts).annual.incomeStatements[1]!.revenue)).toBe(1120);
+  });
 });
 
 describe("a quarter whose start is unknown", () => {
@@ -1234,3 +1242,77 @@ describe("short-term debt without counting anything twice", () => {
   });
 });
 
+describe("earnings per share when the filing does not tag it", () => {
+  it("is net income to common ÷ the share count (Monster tags its EPS under its own name)", () => {
+    const facts = baseFacts();
+    // 2025 net income is 27 + 30 + 33 + 36 = 126; 63 shares diluted, 60 basic.
+    const shares = (val: number) => [period("2025-01-01", "2025-12-31", val)];
+    const income = build(facts, {
+      WeightedAverageNumberOfDilutedSharesOutstanding: { shares: shares(63) },
+      WeightedAverageNumberOfSharesOutstandingBasic: { shares: shares(60) },
+    }).annual.incomeStatements[1]!;
+    expect(income.epsDiluted).toMatchObject({ value: 2, source: { kind: "derived" } });
+    expect(value(income.eps)).toBe(2.1);
+  });
+
+  it("is left as tagged when the filing tags it", () => {
+    const shares = (val: number) => [period("2025-01-01", "2025-12-31", val)];
+    const income = build(baseFacts(), {
+      WeightedAverageNumberOfDilutedSharesOutstanding: { shares: shares(63) },
+      EarningsPerShareDiluted: { "USD/shares": [period("2025-01-01", "2025-12-31", 1.99)] },
+    }).annual.incomeStatements[1]!;
+    expect(income.epsDiluted).toMatchObject({ value: 1.99, source: { kind: "reported" } });
+  });
+});
+
+describe("net income when NetIncomeLoss is not tagged", () => {
+  const income = (facts: Facts) => build(facts).annual.incomeStatements[1]!;
+  const fy = (val: number) => [period("2025-01-01", "2025-12-31", val)];
+
+  it("is profit less the minority holders' share (Bloom Energy)", () => {
+    const facts = baseFacts();
+    delete facts.NetIncomeLoss;
+    facts.ProfitLoss = fy(130);
+    facts.NetIncomeLossAttributableToNoncontrollingInterest = fy(4);
+    expect(income(facts).netIncome).toMatchObject({ value: 126, source: { kind: "derived" } });
+  });
+
+  it("is profit less minority holders and preferred dividends, not the two-class EPS numerator (Occidental)", () => {
+    const facts = baseFacts();
+    delete facts.NetIncomeLoss;
+    facts.ProfitLoss = fy(130);
+    facts.NetIncomeLossAttributableToNoncontrollingInterest = fy(4);
+    facts.PreferredStockDividendsAndOtherAdjustments = fy(20);
+    facts.NetIncomeLossAvailableToCommonStockholdersBasic = fy(103);
+    const statement = income(facts);
+    expect(value(statement.netIncome)).toBe(106);
+    expect(value(statement.minorityShareOfProfit)).toBe(4);
+  });
+});
+
+describe("other tags", () => {
+  it("reads capital expenditure tagged as capital improvements or construction (Corning, Consolidated Edison)", () => {
+    for (const tag of ["PaymentsForCapitalImprovements", "PaymentsForConstructionInProcess", "PaymentsToAcquireOtherProductiveAssets"]) {
+      const facts = baseFacts();
+      delete facts.PaymentsToAcquirePropertyPlantAndEquipment;
+      facts[tag] = yearToDateOnly(yearOf(2025, [10, 12, 14, 16]));
+      expect(value(build(facts).annual.cashFlowStatements[1]!.capitalExpenditure), tag).toBe(-52);
+    }
+  });
+
+  it("reads cash before restricted cash when that is the only cash tag on the balance sheet (Mondelez)", () => {
+    const facts = baseFacts();
+    delete facts.CashAndCashEquivalentsAtCarryingValue;
+    facts.CashAndCashEquivalentsAtCarryingValueIncludingDiscontinuedOperations = [at("2025-12-31", 120)];
+    facts.CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents = [at("2025-12-31", 125)];
+    expect(value(build(facts).annual.balanceSheets[1]!.cashAndCashEquivalents)).toBe(120);
+  });
+
+  it("takes shareholders' equity net of minority interests tagged as other minority interests (WEC)", () => {
+    const facts = baseFacts();
+    delete facts.StockholdersEquity;
+    facts.StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest = [at("2025-12-31", 520)];
+    facts.OtherMinorityInterests = [at("2025-12-31", 20)];
+    expect(value(build(facts).annual.balanceSheets[1]!.totalStockholdersEquity)).toBe(500);
+  });
+});

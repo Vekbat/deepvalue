@@ -93,12 +93,12 @@ export const LINE_RULES: LineRule[] = [
   // ── Income statement ──────────────────────────────────────────────────────
   usd("income", "revenue", [
     "Revenues",
+    // Utilities that split regulated and unregulated revenue tag their total operating revenues so. Ahead of
+    // the contract-revenue tags, which leave out revenue not from contracts (Duke: 31,741M of 32,237M).
+    "RegulatedAndUnregulatedOperatingRevenue",
     "RevenueFromContractWithCustomerExcludingAssessedTax",
     "RevenueFromContractWithCustomerIncludingAssessedTax",
     "SalesRevenueNet",
-    // Utilities that split regulated and unregulated revenue tag their total operating revenues so.
-    // Last, so no company that reports revenue under another tag changes.
-    "RegulatedAndUnregulatedOperatingRevenue",
   ]),
   usd("income", "costOfRevenue", [
     "CostOfRevenue",
@@ -151,6 +151,8 @@ export const LINE_RULES: LineRule[] = [
     { tag: "ProfitLoss", note: "includes income attributable to noncontrolling interests" },
   ]),
   usd("income", "_profitLoss", ["ProfitLoss"]),
+  // Preferred dividends taken off profit to reach net income to common (Occidental).
+  usd("income", "_preferredDividends", ["PreferredStockDividendsAndOtherAdjustments", "PreferredStockDividendsIncomeStatementImpact"]),
   // The numerator of earnings per share, where it differs from net income (preferred dividends,
   // accretion of redeemable noncontrolling interests, if-converted add-backs). Used by the share checks.
   usd("income", "_netIncomeToCommonDiluted", ["NetIncomeLossAvailableToCommonStockholdersDiluted"]),
@@ -226,6 +228,8 @@ export const LINE_RULES: LineRule[] = [
   // ── Balance sheet ─────────────────────────────────────────────────────────
   usd("balance", "cashAndCashEquivalents", [
     "CashAndCashEquivalentsAtCarryingValue",
+    // Cash and equivalents as the balance sheet shows them, before restricted cash (Mondelez).
+    "CashAndCashEquivalentsAtCarryingValueIncludingDiscontinuedOperations",
     {
       tag: "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
       note: "includes restricted cash",
@@ -344,7 +348,7 @@ export const LINE_RULES: LineRule[] = [
   usd("balance", "_equityIncludingNci", [
     "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
   ]),
-  usd("balance", "minorityInterest", ["MinorityInterest"]),
+  usd("balance", "minorityInterest", ["MinorityInterest", "OtherMinorityInterests"]),
   // Interests in subsidiaries that the holder can require the company to buy.
   // They sit between liabilities and equity on the balance sheet and are
   // counted with noncontrolling interests here.
@@ -440,6 +444,10 @@ export const LINE_RULES: LineRule[] = [
     outflow("PaymentsToAcquirePropertyPlantAndEquipment"),
     outflow("PaymentsToAcquireProductiveAssets"),
     outflow("PaymentsToAcquireOtherPropertyPlantAndEquipment"),
+    // Other names for the same line: Corning, Consolidated Edison's utility construction, Incyte.
+    outflow("PaymentsForCapitalImprovements"),
+    outflow("PaymentsForConstructionInProcess"),
+    outflow("PaymentsToAcquireOtherProductiveAssets"),
   ]),
   usd("cashFlow", "acquisitionsNet", [outflow("PaymentsToAcquireBusinessesNetOfCashAcquired")]),
   usd("cashFlow", "investingCashFlow", [
