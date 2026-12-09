@@ -577,6 +577,25 @@ describe("a business sold or spun off during the year in progress (the IB VP's s
   });
 });
 
+describe("years before the latest 10-K's restatement (the IB VP's sixth review, item 5)", () => {
+  it("marks the first year the latest 10-K restated for a business sold, when earlier years stay as first filed (DuPont)", () => {
+    const facts = baseFacts();
+    facts.Revenues!.push(...yearOf(2023, [180, 190, 200, 210]));
+    // The 2025 10-K gives 2024 as 600, first filed as 920: the business sold is out of it, and 2023 stays at 780.
+    facts.Revenues!.push({ start: "2024-01-01", end: "2024-12-31", val: 600, accn: "0000000001-26-000001", form: "10-K", filed: "2026-02-15", fy: 2025, fp: "FY" });
+    const warning = build(facts).warnings.find((w) => w.code === "history-restated");
+    expect(warning).toMatchObject({ severity: "info", period: "FY2024" });
+    expect(warning!.message).toMatch(/^FY2023 is as first filed: the FY2025 10-K restates FY2024 revenue/);
+    expect(warning!.message).toContain("for a business sold or spun off");
+  });
+
+  it("is not raised when the latest 10-K gives the earlier years as first filed", () => {
+    const facts = baseFacts();
+    facts.Revenues!.push(...yearOf(2023, [180, 190, 200, 210]));
+    expect(build(facts).warnings.map((w) => w.code)).not.toContain("history-restated");
+  });
+});
+
 describe("last twelve months read across a change of tag (Cummins) and against the right total (NetApp)", () => {
   it("adds the 10-Qs' year-to-date figures under a new tag to the 10-K's year under the old, when both give last year's span alike", () => {
     const facts = baseFacts();

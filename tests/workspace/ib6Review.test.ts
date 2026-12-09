@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ltmBasisChecks, outputChecks, type OutputCheckInput } from "@/data/universe/checks";
+import { generateSharedOperatingDefaults, growthSteps } from "@/engines/shared/defaults";
 import { adjustedFinancials, defaultEbitdaAdjustments, gainBorne, upsideQuarters } from "@/workspace/adjustments";
 import { creditRatingFor } from "@/workspace/model";
-import { incomeStatement, type HistoricalFinancials } from "@/engines/shared/financials";
+import { balanceSheet, incomeStatement, type HistoricalFinancials } from "@/engines/shared/financials";
 
 /** The fixes from the IB VP's sixth review, on made-up figures; the companies he named are checked on saved data in ib6Data.test.ts. */
 
@@ -155,6 +156,61 @@ describe("the rating before the amortisation of acquired intangibles (item 4)", 
   it("leaves a rating the EBIT cover sets above BBB alone", () => {
     const rating = creditRatingFor(rated([{ ebit: 3_000, ebitda: 4_000, interest: 500 }, { ebit: 3_000, ebitda: 4_000, interest: 500 }, { ebit: 3_000, ebitda: 4_000, interest: 500 }]), { netCash: false, hasDebt: true });
     expect(rating.rating).toBe("A1/A+");
+  });
+});
+
+/** Five fiscal years of revenue and goodwill, with total assets of 15bn a year. */
+function history(revenue: number[], goodwill: number[]): HistoricalFinancials {
+  const years = revenue.map((_, i) => 2021 + i);
+  return {
+    symbol: "TEST",
+    currency: "USD",
+    annual: {
+      incomeStatements: years.map((fiscalYear, i) =>
+        incomeStatement({ date: `${fiscalYear}-12-31`, fiscalYear, period: "FY", revenue: revenue[i]! * M, operatingIncome: revenue[i]! * 0.3 * M, ebitda: revenue[i]! * 0.35 * M }),
+      ),
+      balanceSheets: years.map((fiscalYear, i) => balanceSheet({ date: `${fiscalYear}-12-31`, fiscalYear, period: "FY", goodwill: goodwill[i]! * M, totalAssets: 15_000 * M })),
+      cashFlowStatements: [],
+    },
+    quarterly: { incomeStatements: [], balanceSheets: [], cashFlowStatements: [] },
+    ltm: { incomeStatement: null, balanceSheet: null, cashFlowStatement: null },
+  };
+}
+
+describe("acquisition steps out of the growth history (item 5)", () => {
+  it("leaves out the year an acquisition's revenue arrived (S&P Global's 2022, IHS Markit)", () => {
+    const financials = history([8_297, 11_181, 12_497, 14_208, 15_336], [3_506, 34_545, 34_850, 34_917, 36_475]);
+    const steps = growthSteps(financials);
+    expect(steps.map((s) => s.fiscalYear)).toEqual([2022]);
+    const defaults = generateSharedOperatingDefaults(financials);
+    // Growth over 2022 to 2025's steps: (15,336 ÷ 11,181)^(1/3) − 1 = 11.1%, not the 16.6% across the acquisition.
+    expect(defaults.assumptions.revenueGrowth[0]).toBeCloseTo((15_336 / 11_181) ** (1 / 3) - 1, 6);
+    expect(defaults.notes.join(" ")).toContain("FY2021 to FY2022, revenue up 35% as goodwill and intangibles rose by 31,039 million");
+  });
+
+  it("leaves out the acquired business's first full year too, when it is another step up (TKO's 2024, WWE)", () => {
+    const financials = history([1_032, 1_140, 3_225, 4_884, 4_735], [3_386, 3_388, 8_444, 8_442, 8_445]);
+    expect(growthSteps(financials).map((s) => [s.fiscalYear, s.kind])).toEqual([[2023, "acquisition"], [2024, "acquisition"]]);
+    const defaults = generateSharedOperatingDefaults(financials);
+    // FY2021 to FY2022 (+10.5%) and FY2024 to FY2025 (−3.1%): 3.5% a year, not the 30% cap.
+    expect(defaults.assumptions.revenueGrowth[0]).toBeCloseTo(Math.sqrt((1_140 / 1_032) * (4_735 / 4_884)) - 1, 6);
+    // With the years before a restatement out too, one step is left: too little, so growth starts at 5%.
+    const one = generateSharedOperatingDefaults(financials, { restatedFrom: { fiscalYear: 2023, why: "the FY2025 10-K's restatement of FY2023" } });
+    expect(one.assumptions.revenueGrowth[0]).toBeCloseTo(0.05, 9);
+    expect(one.notes.join(" ")).toContain("only FY2024 to FY2025 is left");
+  });
+
+  it("leaves out the steps up to the first year the latest 10-K restated, for a business spun off (DuPont, Qnity)", () => {
+    const financials = history([12_566, 13_017, 6_614, 6_719, 6_849], [25_000, 24_000, 16_000, 16_000, 9_000]);
+    const restatedFrom = { fiscalYear: 2023, why: "the FY2025 10-K's restatement of FY2023, which does not reach back to the years before it" };
+    expect(growthSteps(financials, restatedFrom).map((s) => [s.fiscalYear, s.kind])).toEqual([[2022, "restated"], [2023, "restated"]]);
+    const defaults = generateSharedOperatingDefaults(financials, { restatedFrom });
+    expect(defaults.assumptions.revenueGrowth[0]).toBeCloseTo(Math.sqrt(6_849 / 6_614) - 1, 6);
+    expect(defaults.notes.join(" ")).toContain("FY2021 to FY2022 and FY2022 to FY2023, before the FY2025 10-K's restatement of FY2023");
+  });
+
+  it("leaves ordinary growth, and growth with no acquisition behind it, alone", () => {
+    expect(growthSteps(history([1_000, 1_200, 1_440, 1_728, 2_074], [100, 100, 100, 100, 100]))).toEqual([]);
   });
 });
 

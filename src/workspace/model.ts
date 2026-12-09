@@ -917,7 +917,7 @@ export interface DefaultOptions {
   /** Long-term investments count as cash. Default true; false for a managed care insurer, whose investments back its reserves. */
   investmentsAsCash?: boolean;
   /** How the operating defaults read the history: a commodity company, no upward reversion, a pandemic-hit base. */
-  operating?: Pick<SharedDefaultOptions, "commodity" | "noUpwardReversion" | "prePandemic">;
+  operating?: Pick<SharedDefaultOptions, "commodity" | "noUpwardReversion" | "prePandemic" | "restatedFrom">;
 }
 
 export function defaultInputs(

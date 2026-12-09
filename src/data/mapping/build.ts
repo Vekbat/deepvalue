@@ -1892,6 +1892,10 @@ for (const required of REQUIRED_LINES) {
 
 /** The warning code for last twelve months built on a fiscal year the latest 10-Q has since restated. */
 export const LTM_RESTATED_BASIS = "ltm-restated-basis";
+/** The warning code for fiscal years before the first one the latest 10-K restated for a business sold, spun off or combined. */
+export const HISTORY_RESTATED = "history-restated";
+/** The latest 10-K's figure for an earlier year more than this far from the year's first-filed figure is a restatement. */
+const HISTORY_RESTATED_SHARE = 0.1;
 
 /** Discontinued operations, after tax, under the tags companies use for the total. */
 const DISCONTINUED_TAGS = [
@@ -2208,6 +2212,34 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
   }
 
   warnings.push(...latestYearWarnings(latestLines, latestLabel, SEC_WORDING, previousBalance));
+
+  // The years before the latest 10-K's restatement for a business sold or spun off: the 10-K restates the years it
+  // shows (three of income), and the years before them stay as first filed, with the business (DuPont's FY2025 10-K
+  // gives FY2023 revenue as 6,614m without Qnity, first filed as 12,068m; FY2021 and FY2022 are with it).
+  const latestRevenue = latestLines.income.revenue;
+  if (latestRevenue?.source.kind === "reported") {
+    const tag = latestRevenue.source.tag;
+    const accession = index.filings[latestRevenue.source.filing]?.accession;
+    const restated = accession
+      ? shownYears.slice(0, -1).find((year) => {
+          const asLatest = index.durationIn(tag, "USD", year.start, year.end!, accession);
+          const asFirst = index.durationsFor(tag, "USD", year.start, year.end!)[0];
+          return asLatest && asFirst && asFirst.val > 0 && Math.abs(asLatest.val / asFirst.val - 1) > HISTORY_RESTATED_SHARE;
+        })
+      : undefined;
+    if (restated && restated !== shownYears[0]) {
+      const asLatest = index.durationIn(tag, "USD", restated.start, restated.end!, accession!)!;
+      const asFirst = index.durationsFor(tag, "USD", restated.start, restated.end!)[0]!;
+      const before = shownYears.slice(0, shownYears.indexOf(restated)).map((year) => `FY${year.label}`);
+      warnings.push({
+        code: HISTORY_RESTATED,
+        severity: "info",
+        message: `${before.join(" and ")} ${before.length === 1 ? "is" : "are"} as first filed: the ${latestLabel} 10-K restates FY${restated.label} revenue to ${money(asLatest.val)} from ${money(asFirst.val)} as first filed, ${asLatest.val < asFirst.val ? "for a business sold or spun off" : "for a business combined with it"}, and does not reach back to ${before.length === 1 ? "it" : "them"}. Growth across FY${restated.label} measures that change, not the business.`,
+        line: "revenue",
+        period: `FY${restated.label}`,
+      });
+    }
+  }
   const latestDebt = latestLines.balance.totalDebt;
   const latestDebtFormula = latestDebt?.source.kind === "derived" ? latestDebt.source.formula : "";
   if (latestDebtFormula.startsWith(INTERIM_MARK) && latestDebtFormula.includes(INTERIM_TEST)) {

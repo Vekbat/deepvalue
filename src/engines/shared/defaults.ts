@@ -61,6 +61,12 @@ export interface SharedDefaultOptions {
    * (src/data/reference/pandemic.ts): years to 2022 still under 85% of it are left out of the growth base.
    */
   prePandemic?: { end: string; revenue: number } | null;
+  /**
+   * The first fiscal year the latest annual report restated, when it restated its years for a business sold or spun
+   * off (the mapping's "history-restated"): the years before it are as first filed, with the business, and growth is
+   * measured from this year on.
+   */
+  restatedFrom?: { fiscalYear: number; why: string } | null;
 }
 
 /** Years of history averaged for margins and ratios. */
@@ -101,6 +107,70 @@ export function growthCapForRevenue(revenueUsd: number): number {
 }
 /** A pandemic-hit year to 2022 stays out of the growth base until revenue is back to this share of the year before the pandemic. */
 export const PANDEMIC_RECOVERY_SHARE = 0.85;
+/**
+ * A year's revenue growth above this, in a year whose goodwill and intangibles rose by more than STEP_GOODWILL of the year before's total
+ * assets, is an acquisition's revenue added at once, not the business growing; the year after it too, when its growth is
+ * above this as well (the acquired business's first full year).
+ */
+export const STEP_GROWTH = 0.15;
+export const STEP_GOODWILL = 0.15;
+/** Fewer ordinary year-to-year steps than this left, and growth is not measured from them: one year is too little. */
+const MIN_GROWTH_STEPS = 2;
+
+/** A year-to-year step in the growth history that is not the business growing. */
+export interface GrowthStep {
+  /** The fiscal year the step ends in. */
+  fiscalYear: number;
+  growth: number;
+  kind: "acquisition" | "restated";
+  /** For an acquisition, what shows it. */
+  why: string;
+}
+
+/**
+ * The steps in the five fiscal years' revenue that are not the business growing: a completed acquisition's revenue added
+ * at once (S&P Global's 2022, IHS Markit's ten months; TKO's 2023 and 2024, WWE's first months and first full year),
+ * and every step up to the first year the latest annual report restated for a business sold, spun off or combined with
+ * it (DuPont's 2023, from which the years are without Qnity and before which they are with it).
+ */
+export function growthSteps(financials: HistoricalFinancials, restatedFrom: Pick<NonNullable<SharedDefaultOptions["restatedFrom"]>, "fiscalYear"> | null = null): GrowthStep[] {
+  const income = financials.annual.incomeStatements.filter((statement) => isNumber(statement.revenue) && statement.revenue > 0).slice(-CYCLE_YEARS);
+  const sheets = new Map(financials.annual.balanceSheets.map((sheet) => [sheet.fiscalYear, sheet]));
+  const steps: GrowthStep[] = [];
+  let acquiredBefore = false;
+  for (let i = 1; i < income.length; i += 1) {
+    const before = income[i - 1]!;
+    const year = income[i]!;
+    const growth = year.revenue! / before.revenue! - 1;
+    const label = `FY${before.fiscalYear} to FY${year.fiscalYear}`;
+    const opening = sheets.get(before.fiscalYear);
+    const closing = sheets.get(year.fiscalYear);
+    // Goodwill and acquired intangibles together: a deal for a capital-heavy business books more of its price to
+    // intangibles than to goodwill (International Paper's DS Smith: 2.3bn of goodwill, 4.0bn of intangibles).
+    const acquiredAssets = (sheet: typeof opening): number | null =>
+      isNumber(sheet?.goodwill) ? sheet.goodwill + (isNumber(sheet.intangibleAssets) ? sheet.intangibleAssets : 0) : null;
+    const held = acquiredAssets(opening);
+    const holds = acquiredAssets(closing);
+    const added = held !== null && holds !== null ? holds - held : null;
+    const assets = isNumber(opening?.totalAssets) && opening.totalAssets > 0 ? opening.totalAssets : null;
+    const acquired = added !== null && assets !== null && added > STEP_GOODWILL * assets && growth > STEP_GROWTH;
+    if (restatedFrom && year.fiscalYear <= restatedFrom.fiscalYear) {
+      steps.push({ fiscalYear: year.fiscalYear, growth, kind: "restated", why: label });
+    } else if (acquired) {
+      steps.push({
+        fiscalYear: year.fiscalYear,
+        growth,
+        kind: "acquisition",
+        why: `${label}, revenue up ${(growth * 100).toFixed(0)}% as goodwill and intangibles rose by ${Math.round(added! / 1e6).toLocaleString("en-US")} million, ${Math.round((added! / assets!) * 100)}% of the year before's total assets: an acquisition's revenue added at once`,
+      });
+    } else if (acquiredBefore && growth > STEP_GROWTH) {
+      steps.push({ fiscalYear: year.fiscalYear, growth, kind: "acquisition", why: `${label}, revenue up ${(growth * 100).toFixed(0)}%: the acquired business's first full year` });
+    }
+    acquiredBefore = acquired;
+  }
+  return steps;
+}
+
 /** Growth in the final projected year. */
 const TERMINAL_YEAR_GROWTH = 0.03;
 const GROWTH_FLOOR = -0.05;
@@ -329,12 +399,30 @@ export function generateSharedOperatingDefaults(
       `Growth is measured from FY${growthWindow[0]!.fiscalYear}, leaving out ${rebound.map((statement) => `FY${statement.fiscalYear}`).join(" and ")}: revenue fell by more than 15% in the pandemic's first year, and ${rebound.length === 1 ? "that year was" : "those years were"} still under 85% of the ${Math.round(pandemic!.revenue / 1e6).toLocaleString("en-US")} million of the year before it, so growth over ${rebound.length === 1 ? "it" : "them"} is a rebound, not the business growing.`,
     );
   }
-  if (income.length >= 2) {
+  // Steps that are not the business growing (an acquisition's revenue added at once, a restatement's break) are left
+  // out: growth is the compound rate over the other years' steps.
+  const steps = growthSteps(financials, options.restatedFrom ?? null).filter((step) => growthWindow.some((statement) => statement.fiscalYear === step.fiscalYear) && growthWindow[0]!.fiscalYear < step.fiscalYear);
+  const kept = growthWindow.slice(1).map((statement, i) => ({ statement, before: growthWindow[i]! })).filter(({ statement }) => !steps.some((step) => step.fiscalYear === statement.fiscalYear));
+  if (steps.length > 0) {
+    const restated = steps.filter((step) => step.kind === "restated");
+    const acquisitions = steps.filter((step) => step.kind === "acquisition");
+    const left = [
+      ...(restated.length ? [`${restated.map((step) => step.why).join(" and ")}, before ${options.restatedFrom!.why}`] : []),
+      ...acquisitions.map((step) => step.why),
+    ];
+    const ordinary = kept.map(({ statement, before }) => `FY${before.fiscalYear} to FY${statement.fiscalYear}`).join(", ");
+    note(
+      "revenueGrowth",
+      kept.length >= MIN_GROWTH_STEPS
+        ? `Growth is measured over ${ordinary}, leaving out ${left.join("; ")}. Those steps are not the business growing.`
+        : `First-year growth is assumed at 5%: leaving out ${left.join("; ")}, ${kept.length === 0 ? "no year's step is left" : `only ${ordinary} is left`}, too little to measure the business's growth by.`,
+    );
+  }
+  if (income.length >= 2 && (steps.length === 0 || kept.length >= MIN_GROWTH_STEPS)) {
     const window = growthWindow;
-    const first = window[0]!.revenue!;
-    const last = window[window.length - 1]!.revenue!;
-    const span = window.length - 1;
-    const compound = (last / first) ** (1 / span) - 1;
+    const span = steps.length > 0 ? kept.length : window.length - 1;
+    const factor = steps.length > 0 ? kept.reduce((acc, { statement, before }) => acc * (statement.revenue! / before.revenue!), 1) : window[window.length - 1]!.revenue! / window[0]!.revenue!;
+    const compound = factor ** (1 / span) - 1;
     const usdPerUnit = options.usdPerUnit === undefined ? 1 : options.usdPerUnit;
     const revenueUsd = usdPerUnit !== null ? baseRevenue(financials) * usdPerUnit : null;
     const sizeCap = revenueUsd !== null ? growthCapForRevenue(revenueUsd) : GROWTH_CAP;
@@ -351,7 +439,7 @@ export function generateSharedOperatingDefaults(
         `Historical revenue growth of ${rate} is capped at ${GROWTH_CAP * 100}% for the first projected year.`,
       );
     }
-  } else {
+  } else if (steps.length === 0) {
     note("revenueGrowth", "Fewer than two years of revenue history; first-year growth is assumed at 5%.");
   }
   let revenueGrowth = Array.from(

@@ -8,7 +8,7 @@ import { startingPeers } from "./peers";
 import { universeEntry } from "@/data/universe";
 import "server-only";
 import type { DataSourceInfo, WorkspaceData } from "@/components/workspace/WorkspaceProvider";
-import { UnsupportedCompanyError } from "@/data/mapping/build";
+import { HISTORY_RESTATED, UnsupportedCompanyError } from "@/data/mapping/build";
 import { toHistoricalFinancials, unsupportedIndustry, type CompanyFinancials } from "@/data/model";
 import { NotInDemoError } from "@/data/providers/demo";
 import { CompanyNotFoundError, ProviderUnavailableError, type MarketQuote } from "@/data/providers/types";
@@ -155,12 +155,18 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
   // A commodity producer's spike, managed care's squeezed margin and a pandemic-hit growth base are read their own way.
   const sector = entry?.gicsSector?.trim().toLowerCase() ?? "";
   const pandemic = pandemicRevenue(ticker);
+  // Years before the latest 10-K's restatement for a business sold, spun off or combined stay out of the growth history.
+  const restated = company.warnings.find((w) => w.code === HISTORY_RESTATED && /^FY\d{4}$/.test(w.period ?? ""));
+  const latestYear = company.annual.incomeStatements.at(-1)?.fiscalYear;
   const { inputs, notes, fieldNotes } = defaultInputs(financials, quote, reference, {
     ...(managedCare ? { investmentsAsCash: false } : {}),
     operating: {
       commodity: sector === "energy" || sector === "materials",
       noUpwardReversion: managedCare,
       prePandemic: pandemic ? pandemic.before : null,
+      restatedFrom: restated
+        ? { fiscalYear: Number(restated.period!.slice(2)), why: `the FY${latestYear} 10-K's restatement of ${restated.period}, which does not reach back to the years before it` }
+        : null,
     },
   });
   // Where a DCF is the wrong lens, or says little yet, the notes say so first.
