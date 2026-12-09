@@ -97,6 +97,11 @@ export interface DCFAssumptions {
   sizePremium: number;
   companySpecificPremium: number;
   presTaxCostOfDebt: number;
+  /**
+   * The least the cost of equity is, above the pre-tax cost of debt: equity ranks behind debt, so it never costs
+   * less than the company's debt plus this spread. Absent or null: no floor.
+   */
+  costOfEquityFloorSpread?: number | null;
   /** Weight of equity in capital structure (0–1) */
   equityWeight: number;
   /** Weight of debt in capital structure (0–1) */
@@ -178,6 +183,10 @@ export interface ProjectedYear {
 
 export interface WACCOutput {
   costOfEquity: number;
+  /** The cost of equity the build-up gives, before the floor at the cost of debt plus a spread. */
+  costOfEquityBuildUp?: number;
+  /** True when the floor set the cost of equity. */
+  costOfEquityFloored?: boolean;
   afterTaxCostOfDebt: number;
   wacc: number;
   isOverride: boolean;
@@ -217,6 +226,8 @@ export interface ReverseDCFOutput {
   impliedRevenueCAGR: number | null;
   /** Terminal growth rate that equates DCF price to current market price */
   impliedTerminalGrowthRate: number | null;
+  /** Uniform EBITDA margin, every projected year, that equates DCF price to current market price, growth as assumed */
+  impliedEbitdaMargin?: number | null;
 }
 
 export interface ImpliedMultiples {
