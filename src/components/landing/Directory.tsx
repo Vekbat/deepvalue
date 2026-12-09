@@ -1,0 +1,98 @@
+import { ChevronRight } from "lucide-react";
+import Link from "next/link";
+import { Exhibit } from "@/components/ui/Exhibit";
+import { hasSnapshot, type UniverseEntry } from "@/data/universe";
+import { availabilityNote, displayName, sectors, UNIVERSE_AS_OF, UNIVERSE_COUNTS, type UniverseCounts } from "@/data/universe/directory";
+
+/** The anchor the not-found and company pages link to. */
+export const DIRECTORY_ID = "directory";
+
+/** What a sector holds, in words: "77 companies: 3 open, 50 not covered, 24 being prepared". */
+function sectorCounts(counts: UniverseCounts): string {
+  const total = `${counts.total} ${counts.total === 1 ? "company" : "companies"}`;
+  if (counts.saved === counts.total) return counts.total === 1 ? `${total}, open` : `${total}, all open`;
+  const parts = [`${counts.saved} open`];
+  if (counts.notCovered > 0) parts.push(`${counts.notCovered} not covered`);
+  if (counts.pending > 0) parts.push(`${counts.pending} being prepared`);
+  return `${total}: ${parts.join(", ")}`;
+}
+
+function DirectoryRow({ entry }: { entry: UniverseEntry }) {
+  const name = displayName(entry.name);
+  if (hasSnapshot(entry)) {
+    return (
+      <li className="border-b border-rule">
+        <Link href={`/company/${entry.ticker}`} className="grid min-h-8 grid-cols-[3.75rem_minmax(0,1fr)] items-center gap-2 hover:bg-panel">
+          <span className="font-semibold text-claret">{entry.ticker}</span>
+          <span className="truncate text-ink-2">{name}</span>
+        </Link>
+      </li>
+    );
+  }
+  // Listed so the reader can find it, but not a link: the words say why it does not open.
+  return (
+    <li className="grid grid-cols-[3.75rem_minmax(0,1fr)] items-baseline gap-2 border-b border-rule py-1.5 text-ink-3">
+      <span className="font-semibold">{entry.ticker}</span>
+      <span className="min-w-0">
+        <span className="block truncate">{name}</span>
+        <span className="block text-note leading-snug">{availabilityNote(entry)}</span>
+      </span>
+    </li>
+  );
+}
+
+/**
+ * Every member of the index the app knows of, by sector: those that open are
+ * links, those that do not say why in words. Native disclosures, so it needs no
+ * script and the browser's find opens the sector a name is in.
+ */
+export function Directory() {
+  const counts = UNIVERSE_COUNTS;
+  const groups = sectors();
+  const opens =
+    counts.saved === counts.total
+      ? `All ${counts.total} members of the S&P\u00a0500 index open at once`
+      : `${counts.saved} of the ${counts.total} members of the S&P\u00a0500 index open at once`;
+  const rest = [
+    counts.pending > 0 ? `${counts.pending} are being prepared` : null,
+    counts.notCovered > 0 ? `${counts.notCovered} are not covered, each listed with the reason` : null,
+  ].filter((part): part is string => part !== null);
+
+  return (
+    <Exhibit
+      id={DIRECTORY_ID}
+      title={`${opens}, with no key and no connection to the SEC`}
+      description={
+        <>
+          By sector, as the index stood on {UNIVERSE_AS_OF}.{rest.length > 0 ? ` Of the rest, ${rest.join(" and ")}.` : ""} Each company that opens
+          has its statements and a saved share price. To value a company that is not here,{" "}
+          <Link href="/upload" className="text-claret underline underline-offset-2 hover:no-underline">
+            upload its accounts
+          </Link>
+          .
+        </>
+      }
+      source={`Source: members of the S&P 500 index on ${UNIVERSE_AS_OF}; each company's statements from SEC EDGAR and its share price, saved, with dates on its page. DeepValue is not affiliated with S&P Dow Jones Indices.`}
+    >
+      <div className="max-w-[60rem] border-t border-rule">
+        {groups.map((group) => (
+          <details key={group.sector} className="group border-b border-rule">
+            <summary className="flex min-h-8 cursor-pointer list-none items-baseline py-1.5 pr-2 hover:bg-panel [&::-webkit-details-marker]:hidden">
+              <ChevronRight aria-hidden size={13} strokeWidth={1.75} className="relative top-[2px] mr-1.5 shrink-0 text-ink-2 group-open:rotate-90" />
+              <span className="flex flex-wrap items-baseline gap-x-3">
+                <span className="font-semibold text-ink">{group.sector}</span>
+                <span className="text-ink-2">{sectorCounts(group.counts)}</span>
+              </span>
+            </summary>
+            {/* Columns, so the names run down in alphabetical order before they cross. */}
+            <ul className="columns-[17rem] gap-x-8 pb-4 pl-5 max-[47.5rem]:pl-0 [&>li]:break-inside-avoid">
+              {group.entries.map((entry) => (
+                <DirectoryRow key={entry.ticker} entry={entry} />
+              ))}
+            </ul>
+          </details>
+        ))}
+      </div>
+    </Exhibit>
+  );
+}

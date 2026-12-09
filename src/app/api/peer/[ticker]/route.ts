@@ -23,7 +23,7 @@ export async function GET(_request: Request, context: { params: Promise<{ ticker
 
   const sources = resolveDataSources();
   try {
-    // On saved data, a starting peer from outside the 25 saved companies is served from its saved figures.
+    // On saved data, a starting peer from outside the saved companies is served from its saved figures.
     if (sources.demoFinancials) {
       const saved = await savedPeer(ticker);
       if (saved) {

@@ -15,6 +15,8 @@ export interface ViewLink {
 interface SearchResult {
   ticker: string;
   name: string;
+  /** Set for a company that is listed but does not open: why, in a few words. */
+  note?: string;
 }
 
 /** Company search: type a ticker or a name, pick with the arrow keys, Enter to open. */
@@ -136,12 +138,13 @@ export function CompanySearch({ autoFocus = false }: { autoFocus?: boolean }) {
           role="listbox"
           aria-label="Companies"
           // The list is reached with the arrow keys from the field, never by Tab, so Tab moves on to the next control.
+          // It may reach past the rail, so a company's name and why it does not open are read whole.
           tabIndex={-1}
-          className="absolute top-full right-0 left-0 z-40 mt-1 max-h-80 overflow-y-auto rounded-control border border-rule-strong bg-paper py-1 text-ink shadow-[0_8px_24px_-8px_var(--float-shadow)]"
+          className="absolute top-full left-0 z-40 mt-1 w-[max(100%,21rem)] max-h-80 overflow-y-auto rounded-control border border-rule-strong bg-paper py-1 text-ink shadow-[0_8px_24px_-8px_var(--float-shadow)]"
         >
           {suggesting && results.length > 0 && (
             <li role="presentation" className="px-3 pt-1 pb-1.5 text-note text-ink-3">
-              Companies with saved data
+              Featured companies, with hand-picked peers
             </li>
           )}
           {results.map((result, i) => (
@@ -156,10 +159,14 @@ export function CompanySearch({ autoFocus = false }: { autoFocus?: boolean }) {
                 go(result.ticker);
               }}
               onMouseEnter={() => setActive(i)}
-              className={`grid cursor-pointer grid-cols-[3.75rem_1fr] items-baseline gap-2 px-3 py-1.5 ${i === active ? "bg-claret-tint" : ""}`}
+              className={`grid cursor-pointer grid-cols-[3.75rem_minmax(0,1fr)] items-baseline gap-2 px-3 py-1.5 ${i === active ? "bg-claret-tint" : ""}`}
             >
-              <span className="font-semibold">{result.ticker}</span>
-              <span className="truncate text-ink-2">{result.name}</span>
+              <span className={`font-semibold ${result.note ? "text-ink-2" : ""}`}>{result.ticker}</span>
+              <span className="min-w-0">
+                <span className="block truncate text-ink-2">{result.name}</span>
+                {/* A company that does not open says why; it still opens a page that explains. */}
+                {result.note && <span className={`block text-note leading-snug ${i === active ? "text-ink-2" : "text-ink-3"}`}>{result.note}</span>}
+              </span>
             </li>
           ))}
           {results.length === 0 && (
@@ -169,7 +176,7 @@ export function CompanySearch({ autoFocus = false }: { autoFocus?: boolean }) {
                 : failed
                   ? "Search is unavailable. Type a ticker and press Enter."
                   : savedOnly
-                    ? "Not one of the companies with saved data, the only ones this site opens. Clear the search to see them, or upload a company's accounts."
+                    ? "No member of the S&P 500 index matches, and this site opens only those with saved data. Upload a company's accounts to value any other."
                     : "No company matches. Press Enter to try it as a ticker."}
             </li>
           )}

@@ -7,12 +7,12 @@ import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice, TextButton } from "@/components/ui/Notice";
 import { Sheet, type SheetRow } from "@/components/ui/Sheet";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
-import { DEMO_TICKERS } from "@/data/demo/companies";
 import { MINIMUM_PEERS } from "@/engines/comps/engine";
 import { dollarsBeside, multiple, perShare } from "@/workspace/format";
-import { outsidePeers, startingPeers } from "@/workspace/peers";
+import { startingPeers } from "@/workspace/peers";
 import { addPeer, removePeer } from "@/workspace/store";
 import { compsImpliedTable, peerFiguresTable, peerTable } from "@/workspace/tables/relative";
+import { PeerField } from "./PeerField";
 
 const list = (items: string[]): string => (items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 
@@ -89,9 +89,8 @@ export function CompsTab() {
           ? `${comps.priced} of ${chosen} peers have a share price; ${MINIMUM_PEERS} are needed to value ${name} on their multiples`
           : `The peers' multiples cannot be applied to ${name}'s figures`;
 
-  const add = (event: FormEvent): void => {
-    event.preventDefault();
-    const symbol = ticker.trim().toUpperCase();
+  const addSymbol = (typed: string): void => {
+    const symbol = typed.trim().toUpperCase();
     if (!/^[A-Z][A-Z0-9.-]{0,9}$/.test(symbol)) return setProblem("Enter a ticker symbol, such as KO.");
     if (symbol === subject.ticker) return setProblem(`${symbol} is the company being valued, so it cannot be its own peer.`);
     if (inputs.peers.includes(symbol)) return setProblem(`${symbol} is already a peer.`);
@@ -99,9 +98,11 @@ export function CompsTab() {
     setTicker("");
     setProblem(null);
   };
+  const add = (event: FormEvent): void => {
+    event.preventDefault();
+    addSymbol(ticker);
+  };
 
-  // Every company the app has saved figures for: the 25 and the peers saved beside them.
-  const suggestions = [...DEMO_TICKERS, ...outsidePeers(DEMO_TICKERS)].filter((entry) => entry !== subject.ticker && !inputs.peers.includes(entry));
   const priceNote = hasMarketQuote || comps.peers.some((peer) => peer.price !== null) ? "" : " No market data source is connected, so each peer's share price is yours to enter.";
 
   return (
@@ -142,30 +143,23 @@ export function CompsTab() {
         }
         description="Peers are yours to choose. A blue price is one to type; press Enter on it, or type over it."
         actions={
-          <form onSubmit={add} className="flex items-center gap-2">
+          <form onSubmit={add} className="relative flex items-center gap-2">
             <label htmlFor="add-peer" className="text-ink-2">
               Add a peer
             </label>
-            <input
-              id="add-peer"
-              list="add-peer-suggestions"
+            {/* Suggests from every company with saved figures, a dozen at a time. */}
+            <PeerField
               value={ticker}
-              onChange={(event) => {
-                setTicker(event.target.value.toUpperCase());
+              onChange={(next) => {
+                setTicker(next);
                 setProblem(null);
               }}
-              placeholder="Ticker"
-              autoComplete="off"
-              spellCheck={false}
-              aria-invalid={problem !== null}
-              aria-describedby={problem ? "add-peer-problem" : undefined}
-              className="h-7 w-24 rounded-control border border-field-border bg-paper px-2 font-semibold text-ink uppercase placeholder:font-normal placeholder:text-ink-3 placeholder:normal-case aria-invalid:border-error aria-invalid:bg-error-tint"
+              onPick={addSymbol}
+              subject={subject.ticker}
+              exclude={inputs.peers}
+              invalid={problem !== null}
+              describedBy={problem ? "add-peer-problem" : undefined}
             />
-            <datalist id="add-peer-suggestions">
-              {suggestions.map((entry) => (
-                <option key={entry} value={entry} />
-              ))}
-            </datalist>
             <TextButton submit>Add</TextButton>
           </form>
         }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { CompanySearch, LegalLinks, ThemeToggle, UploadLink } from "@/components/shell/Rail";
 import { Wordmark } from "@/components/shell/Wordmark";
 import { Leader, SourcesColumn } from "@/components/shell/SourcesPanel";
@@ -242,7 +242,13 @@ interface LedgerRow {
   evidence: string;
 }
 
-const LEDGER: LedgerRow[] = [
+/** How many companies open, and how many of those with one stated exception to a check, from the universe index. */
+export interface Coverage {
+  saved: number;
+  withNotes: number;
+}
+
+const ledger = ({ saved, withNotes }: Coverage): LedgerRow[] => [
   {
     claim: "Deal terms read by Claude are found in the text",
     evidence: "58 of 58 fields read correctly and none invented, on six acquisition announcements filed with the SEC (Claude Sonnet 5.5, Dec 8, 2026). Each figure comes with the passage it was read from; the app keeps it only if that passage is in the text and holds the number.",
@@ -253,7 +259,7 @@ const LEDGER: LedgerRow[] = [
   },
   {
     claim: "The statements add up",
-    evidence: "For all 25 saved companies, every balance sheet balances and every cash flow statement sums to the change in cash. Lines a company does not file are estimated and marked as estimates.",
+    evidence: `A company opens here only once it passes the same checks, among them that every balance sheet balances and every cash flow statement sums to the change in cash: ${saved} ${saved === 1 ? "company does" : "companies do"}${withNotes > 0 ? `, ${withNotes} of them with one stated exception` : ""}. Lines a company does not file are estimated and marked as estimates.`,
   },
   {
     claim: "The models do not drift",
@@ -266,7 +272,7 @@ const LEDGER: LedgerRow[] = [
 ];
 
 /** The landing page: a working tear sheet in the app's own shell, then how it is traced, checked and built. */
-function LandingPage({ companies }: { companies: { ticker: string; name: string }[] }) {
+function LandingPage({ companies, coverage, directory }: LandingProps) {
   const { company, store } = useWorkspace();
   const ticker = company.identity.ticker;
   const scrollRef = useRef<HTMLElement>(null);
@@ -342,7 +348,7 @@ function LandingPage({ companies }: { companies: { ticker: string; name: string 
               <table className="w-full max-w-[60rem] border-t border-ink text-left">
                 <caption className="sr-only">Claims and their evidence</caption>
                 <tbody className="[&>tr]:border-b [&>tr]:border-rule">
-                  {LEDGER.map((row) => (
+                  {ledger(coverage).map((row) => (
                     <tr key={row.claim} className="align-top">
                       <th scope="row" className="w-[17rem] py-2 pr-6 font-semibold text-ink max-[47.5rem]:block max-[47.5rem]:w-auto max-[47.5rem]:pb-0">
                         {row.claim}
@@ -384,31 +390,7 @@ function LandingPage({ companies }: { companies: { ticker: string; name: string 
               </div>
             </Exhibit>
 
-            <Exhibit
-              title={`${companies.length} companies open at once, with no key and no connection to the SEC`}
-              description={
-                <>
-                  Each has its statements, a starting set of five or six peers and a saved share price. Search above for any other US-listed
-                  company, or{" "}
-                  <Link href="/upload" className="text-claret underline underline-offset-2 hover:no-underline">
-                    value any company, listed or private, from its accounts
-                  </Link>
-                  .
-                </>
-              }
-              source="Source: SEC EDGAR, saved Dec 8, 2026; prices of Dec 7, 2026."
-            >
-              <ul className="grid max-w-[60rem] grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-x-8">
-                {companies.map((entry) => (
-                  <li key={entry.ticker} className="border-b border-rule">
-                    <Link href={`/company/${entry.ticker}`} className="grid h-8 grid-cols-[3.75rem_1fr] items-center gap-2 hover:bg-panel">
-                      <span className="font-semibold text-claret">{entry.ticker}</span>
-                      <span className="truncate text-ink-2">{entry.name}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </Exhibit>
+            {directory}
           </div>
 
           <footer className="mt-4 border-t border-rule pt-3 text-note text-ink-3">
@@ -432,10 +414,18 @@ function LandingPage({ companies }: { companies: { ticker: string; name: string 
   );
 }
 
-export function Landing({ data, companies }: { data: WorkspaceData; companies: { ticker: string; name: string }[] }) {
+interface LandingProps {
+  /** The names of the companies the tear sheet can turn to. */
+  companies: { ticker: string; name: string }[];
+  coverage: Coverage;
+  /** The directory of every company, drawn on the server so the index is not sent to the browser. */
+  directory: ReactNode;
+}
+
+export function Landing({ data, ...props }: LandingProps & { data: WorkspaceData }) {
   return (
     <WorkspaceProvider key={data.company.identity.ticker} data={data}>
-      <LandingPage companies={companies} />
+      <LandingPage {...props} />
     </WorkspaceProvider>
   );
 }
