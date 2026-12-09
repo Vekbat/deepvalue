@@ -11,11 +11,15 @@ export const metadata: Metadata = {
     "DCF, trading comparables, precedent transactions and LBO on one set of financials, with every number traced to its source. Educational tool, not investment advice.",
 };
 
+// The shell colour of each theme as hex (globals.css `--shell`), for the browser's own bar on a phone.
+const SHELL_HEX = { light: "#f2dfce", dark: "#221e1c" };
+
 /**
  * Sets the theme before the first paint, so the page never flashes the wrong
- * one. A saved choice wins; otherwise the system setting is followed.
+ * one. A saved choice wins; otherwise the system setting is followed. It also
+ * keeps the browser's bar (theme-color) in the shell's colour as the theme changes.
  */
-const themeScript = `(function(){try{var q=new URLSearchParams(location.search).get("theme"),t=q==="light"||q==="dark"?q:localStorage.getItem("theme");if(t!=="light"&&t!=="dark"){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="light"}})()`;
+const themeScript = `(function(){try{var q=new URLSearchParams(location.search).get("theme"),t=q==="light"||q==="dark"?q:localStorage.getItem("theme");if(t!=="light"&&t!=="dark"){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.dataset.theme=t;var m=document.createElement("meta");m.name="theme-color";document.head.appendChild(m);var s=function(){m.content=document.documentElement.dataset.theme==="dark"?"${SHELL_HEX.dark}":"${SHELL_HEX.light}"};s();new MutationObserver(s).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]})}catch(e){document.documentElement.dataset.theme="light"}})()`;
 
 export default function RootLayout({
   children,

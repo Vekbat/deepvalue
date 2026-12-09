@@ -6,212 +6,212 @@
     "colorMeta": {
       "shell": {
         "role": "primary",
-        "displayName": "Vellum Shell",
-        "canonical": "oklch(0.947 0.013 82)",
+        "displayName": "Wheat Shell",
+        "canonical": "oklch(0.914 0.031 64)",
         "tonalRamp": [
-          "oklch(0.2 0.009 82)",
-          "oklch(0.3 0.020 82)",
-          "oklch(0.4 0.020 82)",
-          "oklch(0.5 0.020 82)",
-          "oklch(0.62 0.020 82)",
-          "oklch(0.74 0.020 82)",
-          "oklch(0.86 0.020 82)",
-          "oklch(0.95 0.009 82)"
+          "oklch(0.2 0.018 64)",
+          "oklch(0.3 0.040 64)",
+          "oklch(0.4 0.040 64)",
+          "oklch(0.5 0.040 64)",
+          "oklch(0.62 0.040 64)",
+          "oklch(0.74 0.040 64)",
+          "oklch(0.86 0.040 64)",
+          "oklch(0.95 0.018 64)"
         ]
       },
       "claret": {
         "role": "primary",
-        "displayName": "House Oxblood",
-        "canonical": "oklch(0.45 0.13 20)",
+        "displayName": "House Claret",
+        "canonical": "oklch(0.443 0.168 10)",
         "tonalRamp": [
-          "oklch(0.2 0.059 20)",
-          "oklch(0.3 0.130 20)",
-          "oklch(0.4 0.130 20)",
-          "oklch(0.5 0.130 20)",
-          "oklch(0.62 0.130 20)",
-          "oklch(0.74 0.130 20)",
-          "oklch(0.86 0.130 20)",
-          "oklch(0.95 0.059 20)"
+          "oklch(0.2 0.077 10)",
+          "oklch(0.3 0.170 10)",
+          "oklch(0.4 0.170 10)",
+          "oklch(0.5 0.170 10)",
+          "oklch(0.62 0.170 10)",
+          "oklch(0.74 0.170 10)",
+          "oklch(0.86 0.170 10)",
+          "oklch(0.95 0.077 10)"
         ]
       },
       "claret-tint": {
         "role": "primary",
-        "displayName": "Oxblood Tint",
-        "canonical": "oklch(0.952 0.022 30)",
+        "displayName": "Claret Tint",
+        "canonical": "oklch(0.925 0.04 20)",
         "tonalRamp": [
-          "oklch(0.2 0.045 30)",
-          "oklch(0.3 0.100 30)",
-          "oklch(0.4 0.100 30)",
-          "oklch(0.5 0.100 30)",
-          "oklch(0.62 0.100 30)",
-          "oklch(0.74 0.100 30)",
-          "oklch(0.86 0.100 30)",
-          "oklch(0.95 0.045 30)"
+          "oklch(0.2 0.045 20)",
+          "oklch(0.3 0.100 20)",
+          "oklch(0.4 0.100 20)",
+          "oklch(0.5 0.100 20)",
+          "oklch(0.62 0.100 20)",
+          "oklch(0.74 0.100 20)",
+          "oklch(0.86 0.100 20)",
+          "oklch(0.95 0.045 20)"
         ]
       },
       "input": {
         "role": "tertiary",
-        "displayName": "Analyst Blue",
-        "canonical": "oklch(0.47 0.18 262)",
+        "displayName": "Oxford Blue",
+        "canonical": "oklch(0.445 0.13 253)",
         "tonalRamp": [
-          "oklch(0.2 0.081 262)",
-          "oklch(0.3 0.180 262)",
-          "oklch(0.4 0.180 262)",
-          "oklch(0.5 0.180 262)",
-          "oklch(0.62 0.180 262)",
-          "oklch(0.74 0.180 262)",
-          "oklch(0.86 0.180 262)",
-          "oklch(0.95 0.081 262)"
+          "oklch(0.2 0.059 253)",
+          "oklch(0.3 0.130 253)",
+          "oklch(0.4 0.130 253)",
+          "oklch(0.5 0.130 253)",
+          "oklch(0.62 0.130 253)",
+          "oklch(0.74 0.130 253)",
+          "oklch(0.86 0.130 253)",
+          "oklch(0.95 0.059 253)"
         ]
       },
       "sourced": {
         "role": "tertiary",
-        "displayName": "Filing Green",
-        "canonical": "oklch(0.42 0.095 160)",
+        "displayName": "Jade Green",
+        "canonical": "oklch(0.46 0.11 155)",
         "tonalRamp": [
-          "oklch(0.2 0.045 160)",
-          "oklch(0.3 0.100 160)",
-          "oklch(0.4 0.100 160)",
-          "oklch(0.5 0.100 160)",
-          "oklch(0.62 0.100 160)",
-          "oklch(0.74 0.100 160)",
-          "oklch(0.86 0.100 160)",
-          "oklch(0.95 0.045 160)"
+          "oklch(0.2 0.050 155)",
+          "oklch(0.3 0.110 155)",
+          "oklch(0.4 0.110 155)",
+          "oklch(0.5 0.110 155)",
+          "oklch(0.62 0.110 155)",
+          "oklch(0.74 0.110 155)",
+          "oklch(0.86 0.110 155)",
+          "oklch(0.95 0.050 155)"
         ]
       },
       "paper": {
         "role": "neutral",
-        "displayName": "Ivory Paper",
-        "canonical": "oklch(0.988 0.006 85)",
+        "displayName": "Salmon Paper",
+        "canonical": "oklch(0.966 0.022 63)",
         "tonalRamp": [
-          "oklch(0.2 0.005 85)",
-          "oklch(0.3 0.010 85)",
-          "oklch(0.4 0.010 85)",
-          "oklch(0.5 0.010 85)",
-          "oklch(0.62 0.010 85)",
-          "oklch(0.74 0.010 85)",
-          "oklch(0.86 0.010 85)",
-          "oklch(0.95 0.005 85)"
+          "oklch(0.2 0.013 63)",
+          "oklch(0.3 0.030 63)",
+          "oklch(0.4 0.030 63)",
+          "oklch(0.5 0.030 63)",
+          "oklch(0.62 0.030 63)",
+          "oklch(0.74 0.030 63)",
+          "oklch(0.86 0.030 63)",
+          "oklch(0.95 0.013 63)"
         ]
       },
       "panel": {
         "role": "neutral",
-        "displayName": "Stone Panel",
-        "canonical": "oklch(0.967 0.01 82)",
+        "displayName": "Deeper Salmon Panel",
+        "canonical": "oklch(0.946 0.026 64)",
         "tonalRamp": [
-          "oklch(0.2 0.005 82)",
-          "oklch(0.3 0.010 82)",
-          "oklch(0.4 0.010 82)",
-          "oklch(0.5 0.010 82)",
-          "oklch(0.62 0.010 82)",
-          "oklch(0.74 0.010 82)",
-          "oklch(0.86 0.010 82)",
-          "oklch(0.95 0.005 82)"
+          "oklch(0.2 0.013 64)",
+          "oklch(0.3 0.030 64)",
+          "oklch(0.4 0.030 64)",
+          "oklch(0.5 0.030 64)",
+          "oklch(0.62 0.030 64)",
+          "oklch(0.74 0.030 64)",
+          "oklch(0.86 0.030 64)",
+          "oklch(0.95 0.013 64)"
         ]
       },
       "ink": {
         "role": "neutral",
-        "displayName": "Navy Ink",
-        "canonical": "oklch(0.245 0.045 258)",
+        "displayName": "Warm Black Ink",
+        "canonical": "oklch(0.29 0.006 56)",
         "tonalRamp": [
-          "oklch(0.2 0.023 258)",
-          "oklch(0.3 0.050 258)",
-          "oklch(0.4 0.050 258)",
-          "oklch(0.5 0.050 258)",
-          "oklch(0.62 0.050 258)",
-          "oklch(0.74 0.050 258)",
-          "oklch(0.86 0.050 258)",
-          "oklch(0.95 0.023 258)"
+          "oklch(0.2 0.005 56)",
+          "oklch(0.3 0.010 56)",
+          "oklch(0.4 0.010 56)",
+          "oklch(0.5 0.010 56)",
+          "oklch(0.62 0.010 56)",
+          "oklch(0.74 0.010 56)",
+          "oklch(0.86 0.010 56)",
+          "oklch(0.95 0.005 56)"
         ]
       },
       "rule": {
         "role": "neutral",
         "displayName": "Rule",
-        "canonical": "oklch(0.888 0.013 80)",
+        "canonical": "oklch(0.875 0.022 63)",
         "tonalRamp": [
-          "oklch(0.2 0.009 80)",
-          "oklch(0.3 0.020 80)",
-          "oklch(0.4 0.020 80)",
-          "oklch(0.5 0.020 80)",
-          "oklch(0.62 0.020 80)",
-          "oklch(0.74 0.020 80)",
-          "oklch(0.86 0.020 80)",
-          "oklch(0.95 0.009 80)"
+          "oklch(0.2 0.013 63)",
+          "oklch(0.3 0.030 63)",
+          "oklch(0.4 0.030 63)",
+          "oklch(0.5 0.030 63)",
+          "oklch(0.62 0.030 63)",
+          "oklch(0.74 0.030 63)",
+          "oklch(0.86 0.030 63)",
+          "oklch(0.95 0.013 63)"
         ]
       },
       "warning": {
         "role": "state",
         "displayName": "Warning",
-        "canonical": "oklch(0.48 0.105 65)",
+        "canonical": "oklch(0.5 0.12 55)",
         "tonalRamp": [
-          "oklch(0.2 0.050 65)",
-          "oklch(0.3 0.110 65)",
-          "oklch(0.4 0.110 65)",
-          "oklch(0.5 0.110 65)",
-          "oklch(0.62 0.110 65)",
-          "oklch(0.74 0.110 65)",
-          "oklch(0.86 0.110 65)",
-          "oklch(0.95 0.050 65)"
+          "oklch(0.2 0.054 55)",
+          "oklch(0.3 0.120 55)",
+          "oklch(0.4 0.120 55)",
+          "oklch(0.5 0.120 55)",
+          "oklch(0.62 0.120 55)",
+          "oklch(0.74 0.120 55)",
+          "oklch(0.86 0.120 55)",
+          "oklch(0.95 0.054 55)"
         ]
       },
       "error": {
         "role": "state",
         "displayName": "Error",
-        "canonical": "oklch(0.48 0.17 30)",
+        "canonical": "oklch(0.5 0.19 29)",
         "tonalRamp": [
-          "oklch(0.2 0.077 30)",
-          "oklch(0.3 0.170 30)",
-          "oklch(0.4 0.170 30)",
-          "oklch(0.5 0.170 30)",
-          "oklch(0.62 0.170 30)",
-          "oklch(0.74 0.170 30)",
-          "oklch(0.86 0.170 30)",
-          "oklch(0.95 0.077 30)"
+          "oklch(0.2 0.086 29)",
+          "oklch(0.3 0.190 29)",
+          "oklch(0.4 0.190 29)",
+          "oklch(0.5 0.190 29)",
+          "oklch(0.62 0.190 29)",
+          "oklch(0.74 0.190 29)",
+          "oklch(0.86 0.190 29)",
+          "oklch(0.95 0.086 29)"
         ]
       },
       "moved": {
         "role": "state",
-        "displayName": "Moved Amber",
-        "canonical": "oklch(0.72 0.15 75)",
+        "displayName": "Moved Mandarin",
+        "canonical": "oklch(0.746 0.171 52)",
         "tonalRamp": [
-          "oklch(0.2 0.068 75)",
-          "oklch(0.3 0.150 75)",
-          "oklch(0.4 0.150 75)",
-          "oklch(0.5 0.150 75)",
-          "oklch(0.62 0.150 75)",
-          "oklch(0.74 0.150 75)",
-          "oklch(0.86 0.150 75)",
-          "oklch(0.95 0.068 75)"
+          "oklch(0.2 0.081 52)",
+          "oklch(0.3 0.180 52)",
+          "oklch(0.4 0.180 52)",
+          "oklch(0.5 0.180 52)",
+          "oklch(0.62 0.180 52)",
+          "oklch(0.74 0.180 52)",
+          "oklch(0.86 0.180 52)",
+          "oklch(0.95 0.081 52)"
         ]
       },
       "chart-context": {
         "role": "neutral",
         "displayName": "Chart Context",
-        "canonical": "oklch(0.63 0.022 250)",
+        "canonical": "oklch(0.64 0.014 60)",
         "tonalRamp": [
-          "oklch(0.2 0.013 250)",
-          "oklch(0.3 0.030 250)",
-          "oklch(0.4 0.030 250)",
-          "oklch(0.5 0.030 250)",
-          "oklch(0.62 0.030 250)",
-          "oklch(0.74 0.030 250)",
-          "oklch(0.86 0.030 250)",
-          "oklch(0.95 0.013 250)"
+          "oklch(0.2 0.009 60)",
+          "oklch(0.3 0.020 60)",
+          "oklch(0.4 0.020 60)",
+          "oklch(0.5 0.020 60)",
+          "oklch(0.62 0.020 60)",
+          "oklch(0.74 0.020 60)",
+          "oklch(0.86 0.020 60)",
+          "oklch(0.95 0.009 60)"
         ]
       },
       "field-border": {
         "role": "neutral",
         "displayName": "Field Border",
-        "canonical": "oklch(0.6 0.02 72)",
+        "canonical": "oklch(0.6 0.016 58)",
         "tonalRamp": [
-          "oklch(0.2 0.009 72)",
-          "oklch(0.3 0.020 72)",
-          "oklch(0.4 0.020 72)",
-          "oklch(0.5 0.020 72)",
-          "oklch(0.62 0.020 72)",
-          "oklch(0.74 0.020 72)",
-          "oklch(0.86 0.020 72)",
-          "oklch(0.95 0.009 72)"
+          "oklch(0.2 0.009 58)",
+          "oklch(0.3 0.020 58)",
+          "oklch(0.4 0.020 58)",
+          "oklch(0.5 0.020 58)",
+          "oklch(0.62 0.020 58)",
+          "oklch(0.74 0.020 58)",
+          "oklch(0.86 0.020 58)",
+          "oklch(0.95 0.009 58)"
         ]
       }
     },
@@ -315,7 +315,7 @@
       "refersTo": "figure-reported",
       "description": "One table row per figure origin: reported, derived, estimated, model, input, override, missing.",
       "html": "<table class=\"ds-sheet\"><tbody><tr><th>Reported</th><td class=\"ds-reported\">1,234</td></tr><tr><th>Derived</th><td class=\"ds-derived\">1,234</td></tr><tr><th>Estimated</th><td class=\"ds-derived ds-est\">1,234<i></i></td></tr><tr><th>Model</th><td>1,234</td></tr><tr><th>Input</th><td class=\"ds-input\">1,234</td></tr><tr><th>Override</th><td class=\"ds-input ds-solid\">1,234</td></tr><tr><th>Missing</th><td class=\"ds-missing\">—</td></tr></tbody></table>",
-      "css": ".ds-sheet{border-collapse:separate;border-spacing:0;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262);font-size:12.5px;width:220px}.ds-sheet th,.ds-sheet td{height:26px;padding:0 10px;border-bottom:1px solid oklch(0.885 0.008 250);white-space:nowrap}.ds-sheet th{text-align:left;font-weight:400;color:oklch(0.4 0.018 262)}.ds-sheet td{text-align:right;position:relative;font-stretch:82%;font-variant-numeric:tabular-nums lining-nums}.ds-reported{color:oklch(0.4 0.105 158)}.ds-derived{font-style:italic}.ds-est i{position:absolute;right:2px;top:50%;width:5px;height:5px;margin-top:-2.5px;border:1px solid currentColor;border-radius:50%}.ds-input{color:oklch(0.44 0.2 264);text-decoration:underline dotted;text-underline-offset:3px}.ds-solid{text-decoration-style:solid}.ds-missing{color:oklch(0.5 0.016 262)}"
+      "css": ".ds-sheet{border-collapse:separate;border-spacing:0;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.29 0.006 56);font-size:12.5px;width:220px}.ds-sheet th,.ds-sheet td{height:26px;padding:0 10px;border-bottom:1px solid oklch(0.875 0.022 63);white-space:nowrap}.ds-sheet th{text-align:left;font-weight:400;color:oklch(0.45 0.01 56)}.ds-sheet td{text-align:right;position:relative;font-stretch:82%;font-variant-numeric:tabular-nums lining-nums}.ds-reported{color:oklch(0.46 0.11 155)}.ds-derived{font-style:italic}.ds-est i{position:absolute;right:2px;top:50%;width:5px;height:5px;margin-top:-2.5px;border:1px solid currentColor;border-radius:50%}.ds-input{color:oklch(0.445 0.13 253);text-decoration:underline dotted;text-underline-offset:3px}.ds-solid{text-decoration-style:solid}.ds-missing{color:oklch(0.51 0.012 56)}"
     },
     {
       "name": "Figure cell, selected and base case",
@@ -323,7 +323,7 @@
       "refersTo": "figure-selected",
       "description": "A selected cell takes the claret tint with a 1px inset edge; the base case of a sensitivity table is reversed.",
       "html": "<div class=\"ds-row\"><button class=\"ds-cell\">14.2</button><button class=\"ds-cell ds-sel\">15.6</button><button class=\"ds-cell ds-base\">16.9</button></div>",
-      "css": ".ds-row{display:flex;gap:2px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262);font-size:12.5px}.ds-cell{width:72px;height:26px;border:0;background:none;text-align:right;padding:0 10px;font:inherit;font-stretch:82%;font-variant-numeric:tabular-nums lining-nums;color:oklch(0.225 0.018 262);cursor:pointer;border-radius:0}.ds-cell:hover{background:oklch(0.935 0.009 250)}.ds-cell:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:-2px}.ds-sel{background:oklch(0.955 0.02 14);box-shadow:inset 0 0 0 1px oklch(0.44 0.14 14)}.ds-base{background:oklch(0.225 0.018 262);color:oklch(0.988 0.003 250);font-weight:600}.ds-base:hover{background:oklch(0.4 0.018 262)}"
+      "css": ".ds-row{display:flex;gap:2px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.29 0.006 56);font-size:12.5px}.ds-cell{width:72px;height:26px;border:0;background:none;text-align:right;padding:0 10px;font:inherit;font-stretch:82%;font-variant-numeric:tabular-nums lining-nums;color:oklch(0.29 0.006 56);cursor:pointer;border-radius:0}.ds-cell:hover{background:oklch(0.92 0.03 64)}.ds-cell:focus-visible{outline:2px solid oklch(0.445 0.13 253);outline-offset:-2px}.ds-sel{background:oklch(0.925 0.04 20);box-shadow:inset 0 0 0 1px oklch(0.443 0.168 10)}.ds-base{background:oklch(0.29 0.006 56);color:oklch(0.966 0.022 63);font-weight:600}.ds-base:hover{background:oklch(0.45 0.01 56)}"
     },
     {
       "name": "Table section band",
@@ -331,7 +331,7 @@
       "refersTo": "sheet-section-band",
       "description": "A tinted band that labels a group of rows in a table.",
       "html": "<div class=\"ds-band\">Discounted cash flow</div>",
-      "css": ".ds-band{background:oklch(0.935 0.009 250);color:oklch(0.4 0.018 262);font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:11px;font-weight:600;letter-spacing:0.02em;text-transform:uppercase;height:24px;line-height:24px;padding:0 12px;border-bottom:1px solid oklch(0.7 0.012 255);width:260px}"
+      "css": ".ds-band{background:oklch(0.92 0.03 64);color:oklch(0.45 0.01 56);font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:11px;font-weight:600;letter-spacing:0.02em;text-transform:uppercase;height:24px;line-height:24px;padding:0 12px;border-bottom:1px solid oklch(0.72 0.02 60);width:260px}"
     },
     {
       "name": "Rail item",
@@ -339,7 +339,7 @@
       "refersTo": "rail-item-current",
       "description": "Claret rail list; the current view is reversed out.",
       "html": "<ul class=\"ds-rail\"><li><button class=\"ds-item\">Overview</button></li><li><button class=\"ds-item ds-cur\" aria-current=\"page\">DCF</button></li><li><button class=\"ds-item\">LBO</button></li></ul>",
-      "css": ".ds-rail{list-style:none;margin:0;padding:12px;background:oklch(0.285 0.082 14);width:200px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262);}.ds-item{display:flex;align-items:center;width:100%;height:32px;padding:0 10px;border:0;border-radius:2px;background:none;color:oklch(0.82 0.035 20);font:inherit;text-align:left;cursor:pointer}.ds-item:hover{background:oklch(0.345 0.092 14);color:oklch(0.965 0.012 30)}.ds-item:focus-visible{outline:2px solid oklch(0.965 0.012 30);outline-offset:1px}.ds-cur{background:oklch(0.965 0.012 30);color:oklch(0.285 0.082 14);font-weight:600}.ds-cur:hover{background:oklch(0.965 0.012 30);color:oklch(0.285 0.082 14)}"
+      "css": ".ds-rail{list-style:none;margin:0;padding:12px;background:oklch(0.914 0.031 64);width:200px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.29 0.006 56);}.ds-item{display:flex;align-items:center;width:100%;height:32px;padding:0 10px;border:0;border-radius:2px;background:none;color:oklch(0.46 0.01 56);font:inherit;text-align:left;cursor:pointer}.ds-item:hover{background:oklch(0.958 0.024 63);color:oklch(0.29 0.006 56)}.ds-item:focus-visible{outline:2px solid oklch(0.29 0.006 56);outline-offset:1px}.ds-cur{background:oklch(0.29 0.006 56);color:oklch(0.914 0.031 64);font-weight:600}.ds-cur:hover{background:oklch(0.29 0.006 56);color:oklch(0.914 0.031 64)}"
     },
     {
       "name": "Company search",
@@ -347,7 +347,7 @@
       "refersTo": "search-field",
       "description": "The shell's search field with its ⌘K key hint (hidden on touch).",
       "html": "<div class=\"ds-wrap\"><input class=\"ds-search\" placeholder=\"Ticker or company\"><kbd>⌘K</kbd></div>",
-      "css": ".ds-wrap{position:relative;background:oklch(0.285 0.082 14);padding:12px;width:216px}.ds-search{box-sizing:border-box;width:100%;height:36px;padding:0 32px;border:1px solid oklch(0.4 0.08 14);border-radius:2px;background:oklch(0.345 0.092 14);color:oklch(0.965 0.012 30);font:13px Archivo, ui-sans-serif, system-ui, sans-serif;outline:none}.ds-search::placeholder{color:oklch(0.82 0.035 20)}.ds-search:focus{border-color:oklch(0.965 0.012 30)}.ds-wrap kbd{position:absolute;right:20px;top:50%;transform:translateY(-50%);border:1px solid oklch(0.4 0.08 14);border-radius:2px;padding:0 4px;font:11px/16px Archivo, ui-sans-serif, system-ui, sans-serif;color:oklch(0.82 0.035 20)}"
+      "css": ".ds-wrap{position:relative;background:oklch(0.914 0.031 64);padding:12px;width:216px}.ds-search{box-sizing:border-box;width:100%;height:36px;padding:0 32px;border:1px solid oklch(0.82 0.03 62);border-radius:2px;background:oklch(0.958 0.024 63);color:oklch(0.29 0.006 56);font:13px Archivo, ui-sans-serif, system-ui, sans-serif;outline:none}.ds-search::placeholder{color:oklch(0.46 0.01 56)}.ds-search:focus{border-color:oklch(0.29 0.006 56)}.ds-wrap kbd{position:absolute;right:20px;top:50%;transform:translateY(-50%);border:1px solid oklch(0.82 0.03 62);border-radius:2px;padding:0 4px;font:11px/16px Archivo, ui-sans-serif, system-ui, sans-serif;color:oklch(0.46 0.01 56)}"
     },
     {
       "name": "Segmented control",
@@ -355,7 +355,7 @@
       "refersTo": "segmented-option-current",
       "description": "A few visible, mutually exclusive options; the selected one is reversed.",
       "html": "<div class=\"ds-seg\" role=\"radiogroup\"><button role=\"radio\" aria-checked=\"false\">5 years</button><button role=\"radio\" aria-checked=\"true\">7 years</button><button role=\"radio\" aria-checked=\"false\">10 years</button></div>",
-      "css": ".ds-seg{display:inline-flex;padding:2px;border:1px solid oklch(0.62 0.012 255);border-radius:2px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262);}.ds-seg button{height:26px;padding:0 10px;border:0;border-radius:1px;background:none;color:oklch(0.4 0.018 262);font:inherit;cursor:pointer}.ds-seg button:hover{background:oklch(0.935 0.009 250);color:oklch(0.225 0.018 262)}.ds-seg button[aria-checked=\"true\"]{background:oklch(0.225 0.018 262);color:oklch(0.988 0.003 250);font-weight:600}.ds-seg button:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:1px}"
+      "css": ".ds-seg{display:inline-flex;padding:2px;border:1px solid oklch(0.6 0.016 58);border-radius:2px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.29 0.006 56);}.ds-seg button{height:26px;padding:0 10px;border:0;border-radius:1px;background:none;color:oklch(0.45 0.01 56);font:inherit;cursor:pointer}.ds-seg button:hover{background:oklch(0.92 0.03 64);color:oklch(0.29 0.006 56)}.ds-seg button[aria-checked=\"true\"]{background:oklch(0.29 0.006 56);color:oklch(0.966 0.022 63);font-weight:600}.ds-seg button:focus-visible{outline:2px solid oklch(0.445 0.13 253);outline-offset:1px}"
     },
     {
       "name": "Text button",
@@ -363,7 +363,7 @@
       "refersTo": "text-button",
       "description": "The one text-bearing button style in the work area: view links, import and download, form submits, notice actions.",
       "html": "<button class=\"ds-btn\">Open the DCF</button>",
-      "css": ".ds-btn{height:28px;padding:0 10px;border:1px solid oklch(0.62 0.012 255);border-radius:2px;background:oklch(0.988 0.003 250);color:oklch(0.225 0.018 262);font:600 13px Archivo, ui-sans-serif, system-ui, sans-serif;cursor:pointer}.ds-btn:hover{background:oklch(0.935 0.009 250)}.ds-btn:active{background:oklch(0.885 0.008 250)}.ds-btn:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:1px}"
+      "css": ".ds-btn{height:28px;padding:0 10px;border:1px solid oklch(0.6 0.016 58);border-radius:2px;background:oklch(0.966 0.022 63);color:oklch(0.29 0.006 56);font:600 13px Archivo, ui-sans-serif, system-ui, sans-serif;cursor:pointer}.ds-btn:hover{background:oklch(0.92 0.03 64)}.ds-btn:active{background:oklch(0.875 0.022 63)}.ds-btn:focus-visible{outline:2px solid oklch(0.445 0.13 253);outline-offset:1px}"
     },
     {
       "name": "Labelled text field",
@@ -371,7 +371,7 @@
       "refersTo": "text-field",
       "description": "A field with its label above and a unit hint; the same 28px field wraps the date picker and the select. Invalid takes an error border and tint and is tied to a message above the fields.",
       "html": "<div class=\"ds-form\"><div class=\"ds-err\" id=\"ds-msg\">Name the target.</div><label class=\"ds-f\"><span>Target</span><input aria-invalid=\"true\" aria-describedby=\"ds-msg\"></label><label class=\"ds-f\"><span>Announced</span><input type=\"date\"></label><label class=\"ds-f\"><span>Paid in</span><select><option>Cash</option><option>Stock</option></select></label><label class=\"ds-f\"><span>Enterprise value <i>· $ millions</i></span><input class=\"ds-fig\" value=\"4,200\"></label></div>",
-      "css": ".ds-form{display:grid;gap:10px;width:260px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262)}.ds-err{padding:8px 12px;border:1px solid oklch(0.47 0.18 28);border-radius:2px;background:oklch(0.955 0.03 28)}.ds-f{display:block}.ds-f span{display:block;margin-bottom:4px;font-size:11px;color:oklch(0.4 0.018 262)}.ds-f i{font-style:normal;color:oklch(0.5 0.016 262)}.ds-f input,.ds-f select{box-sizing:border-box;width:100%;height:28px;padding:0 8px;border:1px solid oklch(0.62 0.012 255);border-radius:2px;background:oklch(0.988 0.003 250);color:oklch(0.225 0.018 262);font:inherit}.ds-f input[aria-invalid=\"true\"]{border-color:oklch(0.47 0.18 28);background:oklch(0.955 0.03 28)}.ds-f input:focus-visible,.ds-f select:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:1px}.ds-fig{text-align:right;font-stretch:82%;font-variant-numeric:tabular-nums lining-nums}"
+      "css": ".ds-form{display:grid;gap:10px;width:260px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.29 0.006 56)}.ds-err{padding:8px 12px;border:1px solid oklch(0.5 0.19 29);border-radius:2px;background:oklch(0.93 0.045 30)}.ds-f{display:block}.ds-f span{display:block;margin-bottom:4px;font-size:11px;color:oklch(0.45 0.01 56)}.ds-f i{font-style:normal;color:oklch(0.51 0.012 56)}.ds-f input,.ds-f select{box-sizing:border-box;width:100%;height:28px;padding:0 8px;border:1px solid oklch(0.6 0.016 58);border-radius:2px;background:oklch(0.966 0.022 63);color:oklch(0.29 0.006 56);font:inherit}.ds-f input[aria-invalid=\"true\"]{border-color:oklch(0.5 0.19 29);background:oklch(0.93 0.045 30)}.ds-f input:focus-visible,.ds-f select:focus-visible{outline:2px solid oklch(0.445 0.13 253);outline-offset:1px}.ds-fig{text-align:right;font-stretch:82%;font-variant-numeric:tabular-nums lining-nums}"
     },
     {
       "name": "Sample-data chart bar",
@@ -379,15 +379,15 @@
       "refersTo": "figure-selected",
       "description": "A bar for a method built on invented deals: outlined and hatched, never solid, with its caption naming the sample.",
       "html": "<div class=\"ds-bars\"><p>Precedents, EV / EBITDA</p><span class=\"ds-solid\"></span><p>Sample precedents, EV / EBITDA <i>6 invented deals: shows the method, not a value</i></p><span class=\"ds-hatch\"></span></div>",
-      "css": ".ds-bars{width:280px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262)}.ds-bars p{margin:8px 0 4px;font-weight:600}.ds-bars i{display:block;font-style:normal;font-weight:400;font-size:11px;color:oklch(0.5 0.016 262)}.ds-bars span{display:block;height:14px;width:60%;margin-left:20%;border-radius:2px}.ds-solid{background:oklch(0.44 0.14 14)}.ds-hatch{background:repeating-linear-gradient(135deg,oklch(0.44 0.14 14) 0 1.5px,transparent 1.5px 5px);box-shadow:inset 0 0 0 1.5px oklch(0.44 0.14 14)}"
+      "css": ".ds-bars{width:280px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.29 0.006 56)}.ds-bars p{margin:8px 0 4px;font-weight:600}.ds-bars i{display:block;font-style:normal;font-weight:400;font-size:11px;color:oklch(0.51 0.012 56)}.ds-bars span{display:block;height:14px;width:60%;margin-left:20%;border-radius:2px}.ds-solid{background:oklch(0.443 0.168 10)}.ds-hatch{background:repeating-linear-gradient(135deg,oklch(0.443 0.168 10) 0 1.5px,transparent 1.5px 5px);box-shadow:inset 0 0 0 1.5px oklch(0.443 0.168 10)}"
     },
     {
       "name": "Notice (warning)",
       "kind": "card",
       "refersTo": "notice-warning",
       "description": "Tone is carried by an icon and wording as well as colour.",
-      "html": "<div class=\"ds-note\" role=\"note\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"oklch(0.47 0.11 65)\" stroke-width=\"1.75\" aria-label=\"Warning\"><path d=\"M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z\"/><path d=\"M12 9v4M12 17h.01\"/></svg><div>The balance sheet for FY2021 does not balance by $4 million.</div></div>",
-      "css": ".ds-note{display:flex;gap:10px;align-items:flex-start;width:300px;box-sizing:border-box;padding:8px 12px;border:1px solid oklch(0.47 0.11 65);border-radius:2px;background:oklch(0.955 0.04 85);font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262);}.ds-note svg{margin-top:2px;flex:none}"
+      "html": "<div class=\"ds-note\" role=\"note\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"oklch(0.5 0.12 55)\" stroke-width=\"1.75\" aria-label=\"Warning\"><path d=\"M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z\"/><path d=\"M12 9v4M12 17h.01\"/></svg><div>The balance sheet for FY2021 does not balance by $4 million.</div></div>",
+      "css": ".ds-note{display:flex;gap:10px;align-items:flex-start;width:300px;box-sizing:border-box;padding:8px 12px;border:1px solid oklch(0.5 0.12 55);border-radius:2px;background:oklch(0.93 0.05 70);font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.29 0.006 56);}.ds-note svg{margin-top:2px;flex:none}"
     },
     {
       "name": "Exhibit header and foot",
@@ -395,7 +395,7 @@
       "refersTo": "exhibit-title",
       "description": "A takeaway title under a 1px ink rule, with its source line at the foot.",
       "html": "<section class=\"ds-ex\"><h2>The DCF puts the company at $92.10 to $141.60 a share, against $118.40 in the market</h2><p class=\"ds-desc\">Value per share by method.</p><footer><p>Source: model output on the assumptions in each tab.</p></footer></section>",
-      "css": ".ds-ex{width:380px;border-top:1px solid oklch(0.225 0.018 262);padding-top:12px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262);}.ds-ex h2{margin:0;font-size:18px;line-height:1.375;font-weight:600;text-wrap:balance}.ds-desc{margin:4px 0 12px;color:oklch(0.4 0.018 262)}.ds-ex footer{font-size:11px;line-height:1.5;color:oklch(0.5 0.016 262);margin-top:8px}.ds-ex footer p{margin:0}"
+      "css": ".ds-ex{width:380px;border-top:1px solid oklch(0.29 0.006 56);padding-top:12px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.29 0.006 56);}.ds-ex h2{margin:0;font-size:18px;line-height:1.375;font-weight:600;text-wrap:balance}.ds-desc{margin:4px 0 12px;color:oklch(0.45 0.01 56)}.ds-ex footer{font-size:11px;line-height:1.5;color:oklch(0.51 0.012 56);margin-top:8px}.ds-ex footer p{margin:0}"
     },
     {
       "name": "Text button, disabled",
@@ -403,7 +403,7 @@
       "refersTo": "text-button-disabled",
       "description": "While Claude is working the button is disabled and its label is in the present tense.",
       "html": "<button class=\"ds-btn\">Write the memo</button> <button class=\"ds-btn\" disabled aria-disabled=\"true\">Writing the memo</button>",
-      "css": ".ds-btn{height:28px;padding:0 10px;border:1px solid oklch(0.62 0.012 255);border-radius:2px;background:oklch(0.988 0.003 250);color:oklch(0.225 0.018 262);font:600 13px Archivo, ui-sans-serif, system-ui, sans-serif;cursor:pointer}.ds-btn:hover{background:oklch(0.935 0.009 250)}.ds-btn:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:1px}.ds-btn:disabled{cursor:default;border-color:oklch(0.885 0.008 250);color:oklch(0.5 0.016 262)}.ds-btn:disabled:hover{background:oklch(0.988 0.003 250)}"
+      "css": ".ds-btn{height:28px;padding:0 10px;border:1px solid oklch(0.6 0.016 58);border-radius:2px;background:oklch(0.966 0.022 63);color:oklch(0.29 0.006 56);font:600 13px Archivo, ui-sans-serif, system-ui, sans-serif;cursor:pointer}.ds-btn:hover{background:oklch(0.92 0.03 64)}.ds-btn:focus-visible{outline:2px solid oklch(0.445 0.13 253);outline-offset:1px}.ds-btn:disabled{cursor:default;border-color:oklch(0.875 0.022 63);color:oklch(0.51 0.012 56)}.ds-btn:disabled:hover{background:oklch(0.966 0.022 63)}"
     },
     {
       "name": "Multi-line field",
@@ -411,7 +411,7 @@
       "refersTo": "text-area",
       "description": "The announcement field: six rows, read-only while Claude reads, invalid with an error border and tint tied to a notice above it. The hint beside the button stays neutral.",
       "html": "<div class=\"ds-ta\"><div class=\"ds-err\" id=\"ds-ta-msg\">Paste the announcement's text first.</div><label for=\"ds-ta-f\">Announcement text <i>· up to 400,000 characters</i></label><textarea id=\"ds-ta-f\" rows=\"4\" aria-invalid=\"true\" aria-describedby=\"ds-ta-msg\"></textarea><p><button class=\"ds-b\">Read the terms</button> <span>The text is sent to Claude through this app's server.</span></p></div>",
-      "css": ".ds-ta{width:340px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262)}.ds-err{padding:8px 12px;margin-bottom:10px;border:1px solid oklch(0.47 0.18 28);border-radius:2px;background:oklch(0.955 0.03 28)}.ds-ta label{display:block;margin-bottom:4px;font-size:11px;color:oklch(0.4 0.018 262)}.ds-ta i{font-style:normal;color:oklch(0.5 0.016 262)}.ds-ta textarea{box-sizing:border-box;display:block;width:100%;padding:6px 8px;border:1px solid oklch(0.62 0.012 255);border-radius:2px;background:oklch(0.988 0.003 250);color:oklch(0.225 0.018 262);font:inherit}.ds-ta textarea[aria-invalid=\"true\"]{border-color:oklch(0.47 0.18 28);background:oklch(0.955 0.03 28)}.ds-ta textarea:read-only{color:oklch(0.4 0.018 262)}.ds-ta textarea:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:1px}.ds-ta p{display:flex;gap:12px;align-items:center;margin:8px 0 0}.ds-ta p span{font-size:11px;color:oklch(0.5 0.016 262)}.ds-b{height:28px;padding:0 10px;border:1px solid oklch(0.62 0.012 255);border-radius:2px;background:oklch(0.988 0.003 250);color:oklch(0.225 0.018 262);font:600 13px Archivo, ui-sans-serif, system-ui, sans-serif}"
+      "css": ".ds-ta{width:340px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.29 0.006 56)}.ds-err{padding:8px 12px;margin-bottom:10px;border:1px solid oklch(0.5 0.19 29);border-radius:2px;background:oklch(0.93 0.045 30)}.ds-ta label{display:block;margin-bottom:4px;font-size:11px;color:oklch(0.45 0.01 56)}.ds-ta i{font-style:normal;color:oklch(0.51 0.012 56)}.ds-ta textarea{box-sizing:border-box;display:block;width:100%;padding:6px 8px;border:1px solid oklch(0.6 0.016 58);border-radius:2px;background:oklch(0.966 0.022 63);color:oklch(0.29 0.006 56);font:inherit}.ds-ta textarea[aria-invalid=\"true\"]{border-color:oklch(0.5 0.19 29);background:oklch(0.93 0.045 30)}.ds-ta textarea:read-only{color:oklch(0.45 0.01 56)}.ds-ta textarea:focus-visible{outline:2px solid oklch(0.445 0.13 253);outline-offset:1px}.ds-ta p{display:flex;gap:12px;align-items:center;margin:8px 0 0}.ds-ta p span{font-size:11px;color:oklch(0.51 0.012 56)}.ds-b{height:28px;padding:0 10px;border:1px solid oklch(0.6 0.016 58);border-radius:2px;background:oklch(0.966 0.022 63);color:oklch(0.29 0.006 56);font:600 13px Archivo, ui-sans-serif, system-ui, sans-serif}"
     },
     {
       "name": "Reading result table",
@@ -419,7 +419,7 @@
       "refersTo": "reading-row-failed-verdict",
       "description": "The result of reading text: one hairline per row under an ink rule, a narrow figure, the app's verdict in words, the quoted passage, a basis note. A figure that fails the check is struck through in quiet ink and its verdict is in error colour.",
       "html": "<table class=\"ds-rt\"><tbody><tr><th>Enterprise value ($ millions)</th><td class=\"ds-n\">3,200</td><td><p>Found in the text</p><p class=\"ds-q\">“a total enterprise value of approximately $3.2 billion”</p><p class=\"ds-basis\">includes assumed net debt</p></td></tr><tr><th>Equity value ($ millions)</th><td class=\"ds-n ds-x\">2,790</td><td><p class=\"ds-bad\">The passage is in the text, but this figure is not in it, so the figure is not added.</p><p class=\"ds-q\">“including the assumption of $410 million in net debt”</p></td></tr></tbody></table>",
-      "css": ".ds-rt{width:420px;border-collapse:collapse;border-top:1px solid oklch(0.225 0.018 262);font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:12.5px;line-height:1.3;color:oklch(0.225 0.018 262)}.ds-rt tr{border-bottom:1px solid oklch(0.885 0.008 250);vertical-align:top}.ds-rt th{padding:6px 16px 6px 0;text-align:left;font-weight:400;color:oklch(0.4 0.018 262)}.ds-rt td{padding:6px 0}.ds-rt .ds-n{padding-right:16px;text-align:right;font-weight:600;font-stretch:82%;font-variant-numeric:tabular-nums lining-nums}.ds-rt .ds-x{font-weight:400;color:oklch(0.5 0.016 262);text-decoration:line-through}.ds-rt p{margin:0}.ds-q{margin-top:2px!important;color:oklch(0.4 0.018 262)}.ds-basis{margin-top:2px!important;font-size:11px;color:oklch(0.5 0.016 262)}.ds-bad{font-weight:600;color:oklch(0.47 0.18 28)}"
+      "css": ".ds-rt{width:420px;border-collapse:collapse;border-top:1px solid oklch(0.29 0.006 56);font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:12.5px;line-height:1.3;color:oklch(0.29 0.006 56)}.ds-rt tr{border-bottom:1px solid oklch(0.875 0.022 63);vertical-align:top}.ds-rt th{padding:6px 16px 6px 0;text-align:left;font-weight:400;color:oklch(0.45 0.01 56)}.ds-rt td{padding:6px 0}.ds-rt .ds-n{padding-right:16px;text-align:right;font-weight:600;font-stretch:82%;font-variant-numeric:tabular-nums lining-nums}.ds-rt .ds-x{font-weight:400;color:oklch(0.51 0.012 56);text-decoration:line-through}.ds-rt p{margin:0}.ds-q{margin-top:2px!important;color:oklch(0.45 0.01 56)}.ds-basis{margin-top:2px!important;font-size:11px;color:oklch(0.51 0.012 56)}.ds-bad{font-weight:600;color:oklch(0.5 0.19 29)}"
     },
     {
       "name": "Memo prose with figures",
@@ -427,7 +427,7 @@
       "refersTo": "memo-page",
       "description": "A 68ch page: summary at the Lead size, a section heading, a paragraph with figures in their source forms (blue dotted input, green market, derived italic, model upright) and one the app cannot find, struck through in error colour; caveats as numbered notes keyed in claret; the attribution line in the note size.",
       "html": "<article class=\"ds-memo\"><p class=\"ds-sum\">Three methods have results, against a share price of <button class=\"ds-f ds-m\">$475.12</button>. A financial buyer could pay <button class=\"ds-f\">$466.54</button>.</p><h3>Discounted cash flow</h3><p>Cash flows are discounted at <s class=\"ds-un\">7.06%</s> over <button class=\"ds-f ds-i\">5</button> years, with an exit multiple of <button class=\"ds-f ds-i\">9.6x</button>.</p><div class=\"ds-cav\"><h3>Before relying on this</h3><ol><li><b>1</b><span>Operating income is estimated, so the margins are too.</span></li></ol></div><p class=\"ds-att\">Written by Claude from the results in this app. An educational tool, not investment advice.</p></article>",
-      "css": ".ds-memo{width:420px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.225 0.018 262)}.ds-memo p{margin:6px 0 0;line-height:1.625}.ds-memo .ds-sum{margin:0;font-size:15px}.ds-memo h3{margin:20px 0 0;font-size:13px;font-weight:600}.ds-f{display:inline;padding:0;border:0;border-radius:1px;background:none;font:inherit;font-stretch:82%;font-variant-numeric:proportional-nums lining-nums;color:oklch(0.225 0.018 262);cursor:pointer}.ds-f:hover{background:oklch(0.935 0.009 250)}.ds-f:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:1px}.ds-m{color:oklch(0.4 0.105 158)}.ds-i{color:oklch(0.44 0.2 264);text-decoration:underline dotted 1px;text-underline-offset:0.2em}.ds-un{font-stretch:82%;font-variant-numeric:proportional-nums lining-nums;color:oklch(0.47 0.18 28);text-decoration:line-through 1.5px}.ds-cav{margin-top:20px;padding-top:12px;border-top:1px solid oklch(0.885 0.008 250)}.ds-cav h3{margin:0}.ds-cav ol{margin:6px 0 0;padding:0;list-style:none;color:oklch(0.4 0.018 262);line-height:1.625}.ds-cav li{display:grid;grid-template-columns:1.25rem 1fr}.ds-cav b{font-weight:600;color:oklch(0.44 0.14 14)}.ds-att{margin-top:20px!important;font-size:11px;color:oklch(0.5 0.016 262)}"
+      "css": ".ds-memo{width:420px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.29 0.006 56)}.ds-memo p{margin:6px 0 0;line-height:1.625}.ds-memo .ds-sum{margin:0;font-size:15px}.ds-memo h3{margin:20px 0 0;font-size:13px;font-weight:600}.ds-f{display:inline;padding:0;border:0;border-radius:1px;background:none;font:inherit;font-stretch:82%;font-variant-numeric:proportional-nums lining-nums;color:oklch(0.29 0.006 56);cursor:pointer}.ds-f:hover{background:oklch(0.92 0.03 64)}.ds-f:focus-visible{outline:2px solid oklch(0.445 0.13 253);outline-offset:1px}.ds-m{color:oklch(0.46 0.11 155)}.ds-i{color:oklch(0.445 0.13 253);text-decoration:underline dotted 1px;text-underline-offset:0.2em}.ds-un{font-stretch:82%;font-variant-numeric:proportional-nums lining-nums;color:oklch(0.5 0.19 29);text-decoration:line-through 1.5px}.ds-cav{margin-top:20px;padding-top:12px;border-top:1px solid oklch(0.875 0.022 63)}.ds-cav h3{margin:0}.ds-cav ol{margin:6px 0 0;padding:0;list-style:none;color:oklch(0.45 0.01 56);line-height:1.625}.ds-cav li{display:grid;grid-template-columns:1.25rem 1fr}.ds-cav b{font-weight:600;color:oklch(0.443 0.168 10)}.ds-att{margin-top:20px!important;font-size:11px;color:oklch(0.51 0.012 56)}"
     },
     {
       "name": "Sources bar",
@@ -435,7 +435,7 @@
       "refersTo": "sources-bar",
       "description": "Below 1181px a persistent 40px bar at the foot of the screen opens the panel on the view's headline figure; the sheet rises from it.",
       "html": "<button class=\"ds-dock\"><span><b>Sources</b> · select any figure to see where it comes from</span><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" aria-hidden=\"true\"><path d=\"M12 19V5M5 12l7-7 7 7\"/></svg></button>",
-      "css": ".ds-dock{display:flex;align-items:center;justify-content:space-between;width:360px;height:40px;padding:0 16px;border:0;border-top:1px solid oklch(0.7 0.012 255);background:oklch(0.966 0.006 250);color:oklch(0.4 0.018 262);font:13px Archivo, ui-sans-serif, system-ui, sans-serif;text-align:left;cursor:pointer}.ds-dock b{color:oklch(0.225 0.018 262)}.ds-dock:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:-2px}"
+      "css": ".ds-dock{display:flex;align-items:center;justify-content:space-between;width:360px;height:40px;padding:0 16px;border:0;border-top:1px solid oklch(0.72 0.02 60);background:oklch(0.946 0.026 64);color:oklch(0.45 0.01 56);font:13px Archivo, ui-sans-serif, system-ui, sans-serif;text-align:left;cursor:pointer}.ds-dock b{color:oklch(0.29 0.006 56)}.ds-dock:focus-visible{outline:2px solid oklch(0.445 0.13 253);outline-offset:-2px}"
     },
     {
       "name": "Calculator's tape",
@@ -443,7 +443,7 @@
       "refersTo": "sources-panel",
       "description": "The arithmetic behind a computed figure in the sources panel: terms in their own source forms, each applied in turn, a rule, then the result named.",
       "html": "<table class=\"ds-tape\"><tbody><tr><td class=\"ds-op\"></td><th>Free cash flow, year 5</th><td class=\"ds-d\">2,214</td></tr><tr><td class=\"ds-op\">÷</td><th>WACC less growth</th><td class=\"ds-i\">5.8%</td></tr><tr class=\"ds-tot\"><td class=\"ds-op\">=</td><th>Terminal value</th><td>38,172</td></tr></tbody></table>",
-      "css": ".ds-tape{width:260px;border-collapse:collapse;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:12.5px;line-height:1.3;color:oklch(0.225 0.018 262);font-stretch:82%;font-variant-numeric:tabular-nums lining-nums}.ds-tape th{padding:2px 8px 2px 0;text-align:left;font-weight:400;font-stretch:100%;color:oklch(0.4 0.018 262)}.ds-tape td{padding:2px 0;text-align:right;white-space:nowrap}.ds-op{width:16px;padding-right:4px!important;text-align:left!important;color:oklch(0.4 0.018 262)}.ds-d{font-style:italic}.ds-i{color:oklch(0.44 0.2 264);text-decoration:underline dotted;text-underline-offset:3px}.ds-tot th,.ds-tot td{border-top:1px solid oklch(0.225 0.018 262);font-weight:600;color:oklch(0.225 0.018 262)}"
+      "css": ".ds-tape{width:260px;border-collapse:collapse;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:12.5px;line-height:1.3;color:oklch(0.29 0.006 56);font-stretch:82%;font-variant-numeric:tabular-nums lining-nums}.ds-tape th{padding:2px 8px 2px 0;text-align:left;font-weight:400;font-stretch:100%;color:oklch(0.45 0.01 56)}.ds-tape td{padding:2px 0;text-align:right;white-space:nowrap}.ds-op{width:16px;padding-right:4px!important;text-align:left!important;color:oklch(0.45 0.01 56)}.ds-d{font-style:italic}.ds-i{color:oklch(0.445 0.13 253);text-decoration:underline dotted;text-underline-offset:3px}.ds-tot th,.ds-tot td{border-top:1px solid oklch(0.29 0.006 56);font-weight:600;color:oklch(0.29 0.006 56)}"
     },
     {
       "name": "Evidence ledger",
@@ -451,7 +451,7 @@
       "refersTo": "exhibit-title",
       "description": "Landing page: a plain table of claims and their evidence under an ink rule, claim in 600, evidence in ink-2.",
       "html": "<table class=\"ds-led\"><tbody><tr><th>Every figure traces to a filing or a formula</th><td>Each statement line keeps its filing, tag and period; each model result keeps its formula.</td></tr><tr><th>The deal reader does not invent</th><td>58 of 58 fields were found in six SEC announcements.</td></tr></tbody></table>",
-      "css": ".ds-led{width:420px;border-collapse:collapse;border-top:1px solid oklch(0.225 0.018 262);font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;text-align:left;color:oklch(0.4 0.018 262)}.ds-led tr{border-bottom:1px solid oklch(0.885 0.008 250);vertical-align:top}.ds-led th{width:150px;padding:8px 20px 8px 0;font-weight:600;color:oklch(0.225 0.018 262)}.ds-led td{padding:8px 0}"
+      "css": ".ds-led{width:420px;border-collapse:collapse;border-top:1px solid oklch(0.29 0.006 56);font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;text-align:left;color:oklch(0.45 0.01 56)}.ds-led tr{border-bottom:1px solid oklch(0.875 0.022 63);vertical-align:top}.ds-led th{width:150px;padding:8px 20px 8px 0;font-weight:600;color:oklch(0.29 0.006 56)}.ds-led td{padding:8px 0}"
     },
     {
       "name": "Page index",
@@ -459,16 +459,16 @@
       "refersTo": "page-index-link",
       "description": "'On this page' links under a long view's lead title, claret and underlined.",
       "html": "<nav class=\"ds-pi\"><span>On this page:</span> <a href=\"#a\">Sensitivities</a> <a href=\"#b\">Reverse DCF</a></nav>",
-      "css": ".ds-pi{display:flex;flex-wrap:wrap;gap:4px 16px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.4 0.018 262)}.ds-pi a{color:oklch(0.44 0.14 14);text-decoration:underline;text-decoration-color:oklch(0.44 0.14 14 / 0.4);text-underline-offset:0.18em}.ds-pi a:hover{text-decoration-color:oklch(0.44 0.14 14)}.ds-pi a:focus-visible{outline:2px solid oklch(0.44 0.2 264);outline-offset:1px}"
+      "css": ".ds-pi{display:flex;flex-wrap:wrap;gap:4px 16px;font-family:Archivo, ui-sans-serif, system-ui, sans-serif;font-size:13px;line-height:1.45;color:oklch(0.45 0.01 56)}.ds-pi a{color:oklch(0.443 0.168 10);text-decoration:underline;text-decoration-color:oklch(0.443 0.168 10 / 0.4);text-underline-offset:0.18em}.ds-pi a:hover{text-decoration-color:oklch(0.443 0.168 10)}.ds-pi a:focus-visible{outline:2px solid oklch(0.445 0.13 253);outline-offset:1px}"
     }
   ],
   "narrative": {
     "northStar": "The Live Pitch Book",
-    "overview": "Every screen is a page from a banker's pitch book that happens to be live: an exhibit with a takeaway for a title, the evidence beneath it, and its sources at its foot. The palette is private-bank stationery: the work area is a warm ivory paper, the shell (the rail and the company bar) a vellum one shade deeper, the ink a deep navy, and oxblood is held back for what is selected. Nothing on the page is dark by default. There are no cards, no metric tiles and no resting shadows. Hairline rules and tinted bands do the dividing, and the square 2px corner is the only corner.\n\nThe system exists to make a number defensible. Where a figure came from is told by form as well as colour: read from a filing or a market price is green and upright, derived is italic, estimated is italic with a ring after it, computed by a model is plain ink, the analyst's own input is blue with a dotted underline, and a model's override is blue with a solid one. Words the analyst typed (a deal's target, its acquirer) are an entry: plain ink, set left. A selected figure draws a one-pixel claret leader to its entry in the sources panel. Density is high and the scale is fixed: this is a tool read at one distance, at a desk, beside a spreadsheet.\n\nThe dark theme is designed on its own: a navy slate lifted well off black (paper at L 0.27), the rail a step below it, ivory ink over both, and the oxblood turned to a dusty rose. It is not an inversion of the light theme.",
+    "overview": "Every screen is a page from a banker's pitch book that happens to be live: an exhibit with a takeaway for a title, the evidence beneath it, and its sources at its foot. The palette is the pink paper of the financial press: the work area is a salmon newsprint (`#fff1e5`), the shell (the rail and the company bar) a wheat one shade deeper, the ink a warm near-black, claret is held back for what is selected and for the valuation bars, and an oxford blue marks what the analyst may change. Nothing on the page is dark by default. There are no cards, no metric tiles and no resting shadows. Hairline rules and tinted bands do the dividing, and the square 2px corner is the only corner.\n\nThe system exists to make a number defensible. Where a figure came from is told by form as well as colour: read from a filing or a market price is green and upright, derived is italic, estimated is italic with a ring after it, computed by a model is plain ink, the analyst's own input is blue with a dotted underline, and a model's override is blue with a solid one. Words the analyst typed (a deal's target, its acquirer) are an entry: plain ink, set left. A selected figure draws a one-pixel claret leader to its entry in the sources panel. Density is high and the scale is fixed: this is a tool read at one distance, at a desk, beside a spreadsheet.\n\nThe dark theme is the same paper printed in negative: its ground is the light theme's warm ink (a charcoal at hue 56, never blue and never black), its ink is the salmon of the paper, and salmon also marks the current item, the selection and the valuation bars. It is designed per role, not derived by inverting values.",
     "keyCharacteristics": [
       "One grotesque family (Archivo) with a width axis: normal width for text, a narrower cut (82%) for every figure.",
       "One figure size per table; rank is carried by weight, rule, band and reversal, never by size.",
-      "Oxblood (the `claret` role) is the house colour: selection, the current case, the leader line, reference marks, the valuation bars. The shell is vellum, not claret.",
+      "Claret is the house colour: selection, the current case, the leader line, reference marks, the valuation bars (salmon in dark). The shell is wheat, not claret.",
       "Blue, green and ink are the modelling colour code and are never used for decoration.",
       "Flat at rest. Shadow appears only on surfaces that float over the page.",
       "Amounts are always $ millions; negatives are in parentheses; a missing figure is an em dash, never zero.",
@@ -491,8 +491,8 @@
         "section": "colors"
       },
       {
-        "name": "The Lifted Dark Rule",
-        "body": "The dark theme is a navy slate (hue 258) with its paper at L 0.27 or above, never near black; the rail sits a step below the paper and ivory ink carries the text. It is designed per role, not derived by inverting the light values.",
+        "name": "The Negative Print Rule",
+        "body": "The dark theme is the pink paper printed in negative: a warm charcoal ground at hue 56 (paper at L 0.285 or above, never blue, never near black), the rail a step below it, and the paper's salmon as the ink, the selection and the bars. It is designed per role, not derived by inverting the light values.",
         "section": "colors"
       },
       {
@@ -532,7 +532,7 @@
       "**Do** use one figure size per table (12.5px, 82% width, tabular lining digits) and carry rank with weight, rule, band or reversal.",
       "**Do** show negatives in parentheses, percentages to one decimal, multiples to one decimal with an \"x\", per-share amounts to two decimals, and a missing value as an em dash with a stated reason.",
       "**Do** keep claret for selection, the current item and the leader line; keep blue for editable inputs and green for filed figures.",
-      "**Do** design the dark theme per role on the lifted navy-slate ground (paper at L 0.27 or above, never near black), and check chart colours against both grounds.",
+      "**Do** design the dark theme per role on the warm charcoal ground (paper at L 0.285 or above, never blue, never near black), and check chart colours against both grounds.",
       "**Do** put text-bearing controls at 2px corners and 26px to 36px heights, with 1px hairline borders.",
       "**Do** pair every status colour with an icon or words.",
       "**Do** name sample data as sample in the title, the band label, the bar's caption and each figure's source text, and draw its bar hatched and outlined.",

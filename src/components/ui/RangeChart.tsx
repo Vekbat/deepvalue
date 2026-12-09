@@ -170,10 +170,11 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
       })}
 
       <div className="relative col-start-2 h-6" style={{ gridRowStart: rows.length + 2 }} aria-hidden>
+        {/* On a narrow chart there is no room for every label, so every other one is shown, counted back from the last. */}
         {ticks.map((tick, i) => (
           <span
             key={tick}
-            className={`figures absolute top-1.5 text-note text-ink-3 ${i === 0 ? "" : i === ticks.length - 1 ? "-translate-x-full" : "-translate-x-1/2"}`}
+            className={`figures absolute top-1.5 text-note text-ink-3 ${i === 0 ? "" : i === ticks.length - 1 ? "-translate-x-full" : "-translate-x-1/2"} ${(ticks.length - 1 - i) % 2 === 0 ? "" : "hidden @[34rem]:inline"}`}
             style={{ left: `${position(tick)}%` }}
           >
             {perShare(tick).replace(/\.00$/, "")}

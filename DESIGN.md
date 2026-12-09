@@ -1,59 +1,59 @@
 ---
 name: DeepValue
-description: A live banker's pitch book on private-bank stationery. Ivory paper, a vellum rail, navy ink, oxblood held back for selection, and every figure marked by where it came from.
+description: A live banker's pitch book on pink paper. Salmon newsprint, a wheat rail, warm black ink, claret held back for selection, and every figure marked by where it came from.
 colors:
-  shell: "oklch(0.947 0.013 82)"
-  shell-raised: "oklch(0.915 0.016 80)"
-  shell-rule: "oklch(0.86 0.016 78)"
-  shell-ink: "oklch(0.265 0.05 258)"
-  shell-ink-2: "oklch(0.44 0.035 258)"
-  paper: "oklch(0.988 0.006 85)"
-  panel: "oklch(0.967 0.01 82)"
-  panel-strong: "oklch(0.937 0.014 80)"
-  rule: "oklch(0.888 0.013 80)"
-  rule-strong: "oklch(0.72 0.016 75)"
-  field-border: "oklch(0.6 0.02 72)"
-  ink: "oklch(0.245 0.045 258)"
-  ink-2: "oklch(0.4 0.035 258)"
-  ink-3: "oklch(0.49 0.025 258)"
-  input: "oklch(0.47 0.18 262)"
-  input-tint: "oklch(0.955 0.025 262)"
-  sourced: "oklch(0.42 0.095 160)"
-  claret: "oklch(0.45 0.13 20)"
-  claret-tint: "oklch(0.952 0.022 30)"
-  warning: "oklch(0.48 0.105 65)"
-  warning-tint: "oklch(0.955 0.04 85)"
-  error: "oklch(0.48 0.17 30)"
-  error-tint: "oklch(0.955 0.03 30)"
-  moved: "oklch(0.72 0.15 75)"
-  chart-range: "oklch(0.53 0.115 20)"
-  chart-context: "oklch(0.63 0.022 250)"
-  shell-dark: "oklch(0.228 0.032 258)"
-  shell-raised-dark: "oklch(0.29 0.036 258)"
-  shell-rule-dark: "oklch(0.35 0.032 258)"
-  shell-ink-dark: "oklch(0.945 0.012 85)"
-  shell-ink-2-dark: "oklch(0.78 0.02 85)"
-  paper-dark: "oklch(0.268 0.028 258)"
-  panel-dark: "oklch(0.298 0.03 258)"
-  panel-strong-dark: "oklch(0.338 0.032 258)"
-  rule-dark: "oklch(0.378 0.03 258)"
-  rule-strong-dark: "oklch(0.52 0.03 258)"
-  field-border-dark: "oklch(0.64 0.03 258)"
-  ink-dark: "oklch(0.95 0.01 85)"
-  ink-2-dark: "oklch(0.82 0.016 85)"
-  ink-3-dark: "oklch(0.73 0.02 85)"
-  input-dark: "oklch(0.8 0.11 252)"
-  input-tint-dark: "oklch(0.37 0.06 258)"
-  sourced-dark: "oklch(0.82 0.11 158)"
-  claret-dark: "oklch(0.78 0.1 20)"
-  claret-tint-dark: "oklch(0.37 0.05 20)"
-  warning-dark: "oklch(0.84 0.11 80)"
-  warning-tint-dark: "oklch(0.37 0.045 75)"
-  error-dark: "oklch(0.78 0.13 28)"
-  error-tint-dark: "oklch(0.37 0.06 28)"
-  moved-dark: "oklch(0.82 0.15 80)"
-  chart-range-dark: "oklch(0.7 0.105 20)"
-  chart-context-dark: "oklch(0.55 0.02 250)"
+  shell: "oklch(0.914 0.031 64)"
+  shell-raised: "oklch(0.958 0.024 63)"
+  shell-rule: "oklch(0.82 0.03 62)"
+  shell-ink: "oklch(0.29 0.006 56)"
+  shell-ink-2: "oklch(0.46 0.01 56)"
+  paper: "oklch(0.966 0.022 63)"
+  panel: "oklch(0.946 0.026 64)"
+  panel-strong: "oklch(0.92 0.03 64)"
+  rule: "oklch(0.875 0.022 63)"
+  rule-strong: "oklch(0.72 0.02 60)"
+  field-border: "oklch(0.6 0.016 58)"
+  ink: "oklch(0.29 0.006 56)"
+  ink-2: "oklch(0.45 0.01 56)"
+  ink-3: "oklch(0.51 0.012 56)"
+  input: "oklch(0.445 0.13 253)"
+  input-tint: "oklch(0.935 0.03 245)"
+  sourced: "oklch(0.46 0.11 155)"
+  claret: "oklch(0.443 0.168 10)"
+  claret-tint: "oklch(0.925 0.04 20)"
+  warning: "oklch(0.5 0.12 55)"
+  warning-tint: "oklch(0.93 0.05 70)"
+  error: "oklch(0.5 0.19 29)"
+  error-tint: "oklch(0.93 0.045 30)"
+  moved: "oklch(0.746 0.171 52)"
+  chart-range: "oklch(0.5 0.15 10)"
+  chart-context: "oklch(0.64 0.014 60)"
+  shell-dark: "oklch(0.24 0.008 56)"
+  shell-raised-dark: "oklch(0.3 0.01 56)"
+  shell-rule-dark: "oklch(0.36 0.012 58)"
+  shell-ink-dark: "oklch(0.955 0.022 63)"
+  shell-ink-2-dark: "oklch(0.81 0.03 60)"
+  paper-dark: "oklch(0.285 0.009 56)"
+  panel-dark: "oklch(0.315 0.011 56)"
+  panel-strong-dark: "oklch(0.35 0.013 58)"
+  rule-dark: "oklch(0.39 0.015 58)"
+  rule-strong-dark: "oklch(0.53 0.02 60)"
+  field-border-dark: "oklch(0.65 0.024 60)"
+  ink-dark: "oklch(0.955 0.022 63)"
+  ink-2-dark: "oklch(0.85 0.03 60)"
+  ink-3-dark: "oklch(0.77 0.03 58)"
+  input-dark: "oklch(0.8 0.1 248)"
+  input-tint-dark: "oklch(0.38 0.055 250)"
+  sourced-dark: "oklch(0.82 0.12 155)"
+  claret-dark: "oklch(0.82 0.085 45)"
+  claret-tint-dark: "oklch(0.4 0.045 42)"
+  warning-dark: "oklch(0.86 0.12 80)"
+  warning-tint-dark: "oklch(0.39 0.05 80)"
+  error-dark: "oklch(0.79 0.15 25)"
+  error-tint-dark: "oklch(0.36 0.075 25)"
+  moved-dark: "oklch(0.82 0.15 70)"
+  chart-range-dark: "oklch(0.695 0.12 38)"
+  chart-context-dark: "oklch(0.56 0.01 60)"
 typography:
   title:
     fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
@@ -273,16 +273,16 @@ components:
 
 **Creative North Star: "The Live Pitch Book"**
 
-Every screen is a page from a banker's pitch book that happens to be live: an exhibit with a takeaway for a title, the evidence beneath it, and its sources at its foot. The palette is private-bank stationery: the work area is a warm ivory paper, the shell (the rail and the company bar) a vellum one shade deeper, the ink a deep navy, and oxblood is held back for what is selected. Nothing on the page is dark by default. There are no cards, no metric tiles and no resting shadows. Hairline rules and tinted bands do the dividing, and the square 2px corner is the only corner.
+Every screen is a page from a banker's pitch book that happens to be live: an exhibit with a takeaway for a title, the evidence beneath it, and its sources at its foot. The palette is the pink paper of the financial press: the work area is a salmon newsprint (`#fff1e5`), the shell (the rail and the company bar) a wheat one shade deeper, the ink a warm near-black, claret is held back for what is selected and for the valuation bars, and an oxford blue marks what the analyst may change. Nothing on the page is dark by default. There are no cards, no metric tiles and no resting shadows. Hairline rules and tinted bands do the dividing, and the square 2px corner is the only corner.
 
 The system exists to make a number defensible. Where a figure came from is told by form as well as colour: read from a filing or a market price is green and upright, derived is italic, estimated is italic with a ring after it, computed by a model is plain ink, the analyst's own input is blue with a dotted underline, and a model's override is blue with a solid one. Words the analyst typed (a deal's target, its acquirer) are an entry: plain ink, set left. A selected figure draws a one-pixel claret leader to its entry in the sources panel. Density is high and the scale is fixed: this is a tool read at one distance, at a desk, beside a spreadsheet.
 
-The dark theme is designed on its own: a navy slate lifted well off black (paper at L 0.27), the rail a step below it, ivory ink over both, and the oxblood turned to a dusty rose. It is not an inversion of the light theme.
+The dark theme is the same paper printed in negative: its ground is the light theme's warm ink (a charcoal at hue 56, never blue and never black), its ink is the salmon of the paper, and salmon also marks the current item, the selection and the valuation bars. It is designed per role, not derived by inverting values.
 
 **Key Characteristics:**
 - One grotesque family (Archivo) with a width axis: normal width for text, a narrower cut (82%) for every figure.
 - One figure size per table; rank is carried by weight, rule, band and reversal, never by size.
-- Oxblood (the `claret` role) is the house colour: selection, the current case, the leader line, reference marks, the valuation bars. The shell is vellum, not claret.
+- Claret is the house colour: selection, the current case, the leader line, reference marks, the valuation bars (salmon in dark). The shell is wheat, not claret.
 - Blue, green and ink are the modelling colour code and are never used for decoration.
 - Flat at rest. Shadow appears only on surfaces that float over the page.
 - Amounts are always $ millions; negatives are in parentheses; a missing figure is an em dash, never zero.
@@ -295,37 +295,37 @@ The dark theme is designed on its own: a navy slate lifted well off black (paper
 
 ## Colors
 
-A restrained palette on private-bank stationery: a vellum shell that frames the work, a warm ivory ground with navy ink, oxblood kept for selection, and three functional hues (blue, green, ink) that tell the reader where each figure came from. Values are OKLCH and are normative in the frontmatter; each theme assigns every role and components use roles only. Dark values carry a `-dark` suffix.
+A restrained palette on pink paper: a wheat shell that frames the work, a salmon ground with warm black ink, claret kept for selection, and three functional hues (oxford blue, jade green, ink) that tell the reader where each figure came from. Values are OKLCH and are normative in the frontmatter; each theme assigns every role and components use roles only. Dark values carry a `-dark` suffix.
 
 ### Primary
-- **House Oxblood** (`claret`, hue 20): selection, the current case on the bar, the leader line, reference marks after row labels, links to filings, the valuation bars in charts. Rendered as a dusty rose in dark (`claret-dark`) so it reads on the navy slate. The token keeps its old name so components need not change.
-- **Oxblood Tint** (`claret-tint`): the wash behind a selected figure and the active option in the company search list.
+- **House Claret** (`claret`, hue 10): selection, the current case on the bar, the leader line, reference marks after row labels, links to filings, the valuation bars in charts. In dark the role is the paper's salmon, deepened (`claret-dark`, hue 45), so the selection is salmon on the warm charcoal.
+- **Claret Tint** (`claret-tint`): the wash behind a selected figure and the active option in the company search list.
 
 ### Secondary (the shell)
-- **Vellum Shell** (`shell`): the rail and the company bar, a shade deeper and warmer than the paper, with navy ink (`shell-ink`); in dark, a navy a step below the paper with ivory ink. A `shell-rule` hairline edges the rail (its bottom on a phone) and the company bar, so the frame holds against a paper this close in tone. A paired set carries the chrome: `shell-raised` for fields and hover, `shell-rule` for hairlines, `shell-ink` for text and the reversed current item, `shell-ink-2` for secondary text.
+- **Wheat Shell** (`shell`): the rail and the company bar, a shade deeper than the paper, with warm black ink (`shell-ink`); in dark, a charcoal a step below the paper with salmon ink. `shell-raised` is lighter than the shell in both themes: a field or a hovered item is a well of the paper's own tone, never a darker tan. A `shell-rule` hairline edges the rail (its bottom on a phone) and the company bar, so the frame holds against a paper this close in tone. The browser's own bar on a phone (theme-color) takes the shell's colour in each theme. A paired set carries the chrome: `shell-raised` for fields and hover, `shell-rule` for hairlines, `shell-ink` for text and the reversed current item, `shell-ink-2` for secondary text.
 
 ### Tertiary (the modelling code)
 - **Analyst Blue** (`input`): the analyst's own assumptions, caret colour, the default focus ring. A dotted underline marks an editable input; a solid one marks a value overridden for one model only. `input-tint` is the field behind a cell being edited.
 - **Filing Green** (`sourced`): a figure read directly from an SEC filing, and a share price taken from a market data source (the cell's source kind is "market"). Upright, no underline.
 
 ### Neutral
-- **Ivory Paper** (`paper`): the work area and the sticky table header ground.
-- **Stone Panel** (`panel`): the sources panel, projected-year columns, the info notice. `panel-strong` is the section band and hover ground.
-- **Navy Ink** (`ink`, `ink-2`, `ink-3`; ivory in dark): text, computed figures and the heavy rule under table headers (`ink`); secondary labels (`ink-2`); quiet text, notes, not-available dashes (`ink-3`).
+- **Salmon Paper** (`paper`): the work area and the sticky table header ground.
+- **Deeper Salmon Panel** (`panel`): the sources panel, projected-year columns, the info notice. `panel-strong` is the section band and hover ground.
+- **Warm Black Ink** (`ink`, `ink-2`, `ink-3`; salmon in dark): text, computed figures and the heavy rule under table headers (`ink`); secondary labels (`ink-2`); quiet text, notes, not-available dashes (`ink-3`).
 - **Rule** (`rule`, `rule-strong`): the hairline under every table row; the stronger line under section bands, the sources bar and the sheet's top edge. `rule-strong` stays a hairline colour and is not used to edge a control.
-- **Field Border** (`field-border`, light `oklch(0.6 0.02 72)`, dark `oklch(0.64 0.03 258)`): the edge of anything the reader types into or presses: text and date fields, selects, the multi-line field, the segmented control's frame and the text button. It is darker than `rule-strong` so the edge of a control holds at least 3:1 against paper and panel, where a hairline need not.
+- **Field Border** (`field-border`, light `oklch(0.6 0.016 58)`, dark `oklch(0.65 0.024 60)`): the edge of anything the reader types into or presses: text and date fields, selects, the multi-line field, the segmented control's frame and the text button. It is darker than `rule-strong` so the edge of a control holds at least 3:1 against paper and panel, where a hairline need not.
 
 ### State
 - **Warning** (`warning`, `warning-tint`), **Error** (`error`, `error-tint`): notices, a cell entry that failed validation, and a form field the last attempt found wrong (error border and tint). Always paired with an icon and words; a wrong field is tied to the message by `aria-invalid` and `aria-describedby`. Error ink is also the colour of a verdict in the reading table that says a figure was not found, and of a figure in the memo's prose that the app cannot find among the model's results; the figure is struck through in both, and a title, a tooltip and screen-reader text say why, so colour is not the only carrier.
 - **Moved Amber** (`moved`): the 4px change mark ahead of a figure the last edit moved.
-- **Chart** (`chart-range`, `chart-context`): oxblood (dusty rose in dark) for valuation ranges, a slate grey for market context. The two are set apart in lightness so red-weak vision separates them; both pass the dataviz validator against their theme's paper.
+- **Chart** (`chart-range`, `chart-context`): claret (salmon in dark) for valuation ranges, a warm taupe grey for market context. The two are set apart in lightness so red-weak vision separates them; both pass the dataviz validator against their theme's paper.
 
 ### Named Rules
 **The Source Form Rule.** A figure's origin is told by form and colour together: green upright (reported, or a market price), ink italic (derived), ink italic with a ring (estimated), ink upright (model), blue dotted (input), blue solid (override), dash (missing). An entry (something typed that is not a figure, such as a name) is plain ink upright and set left as words. Colour is never the only carrier. A new kind of figure gets its own form, not a new hue.
 
-**The House Colour Rule.** Oxblood (the `claret` role) means "this is what you are looking at": the selection, the current case, the leader, the reference mark. It does not decorate. Blue is only for what the analyst may change; green is only for what a filing states.
+**The House Colour Rule.** Claret (salmon in dark) means "this is what you are looking at": the selection, the current case, the leader, the reference mark. It does not decorate. Blue is only for what the analyst may change; green is only for what a filing states.
 
-**The Lifted Dark Rule.** The dark theme is a navy slate (hue 258) with its paper at L 0.27 or above, never near black; the rail sits a step below the paper and ivory ink carries the text. It is designed per role, not derived by inverting the light values.
+**The Negative Print Rule.** The dark theme is the pink paper printed in negative: a warm charcoal ground at hue 56 (paper at L 0.285 or above, never blue, never near black), the rail a step below it, and the paper's salmon as the ink, the selection and the bars. It is designed per role, not derived by inverting the light values.
 
 ## Typography
 
@@ -371,7 +371,7 @@ Density is deliberate and uniform. There are no card gutters, no hero spacing, a
 Flat at rest. Depth is carried by tonal layering and rules: the shell is darker than the work area, the sources panel is a cooler tone with a hairline at its left edge, and each exhibit opens with a 1px ink rule. Shadow appears only on surfaces that float over the page.
 
 ### Shadow Vocabulary
-- **Dropdown** (`box-shadow: 0 8px 24px -8px var(--float-shadow)`, navy `oklch(0.25 0.05 258 / 0.28)`): the company search list.
+- **Dropdown** (`box-shadow: 0 8px 24px -8px var(--float-shadow)`, a warm `oklch(0.3 0.03 50 / 0.25)`): the company search list.
 - **Tooltip** (`box-shadow: 0 6px 18px -6px var(--float-shadow)`): the chart bar's hover tooltip.
 - **Rising sheet** (`box-shadow: 0 -12px 32px -12px var(--float-shadow)`): the sources sheet below 73.75rem (1180px).
 - **Selection edge** (`box-shadow: inset 0 0 0 1px claret`): a selected cell. It is an outline, not a shadow.
@@ -402,7 +402,7 @@ The unit of the book. A 1px ink rule on top, a takeaway title (Title for the lea
 A full-height button, right-aligned. States by source (see the Source Form Rule). **Hover:** `panel-strong` ground if it is a button. **Selected:** `claret-tint` ground with a 1px inset claret edge. **Base case** in a sensitivity table: reversed (ink ground, paper text), claret when also selected; its row and column headers go 600. Reversal is kept for the cell that is the answer: the DCF's exit-multiple grid is not reversed out unless the exit multiple is the method in use, because the grid values the terminal year on the exit multiple alone, so its centre is the headline value only when that is the method in use. **Moved:** a 4px `moved` square ahead of the figure that settles in from 2.2x over 200ms and stays until the next edit. **Editing:** an input on `input-tint` with a 1px inset blue edge. **Invalid:** `error-tint` with a 1px inset error edge and a small error flag above the cell. **Empty input:** an input with no value yet is shown as a field to fill: its dotted blue underline at least 3.25rem wide, so the cell reads as a place to type. **Focus:** keyboard focus ring inset by 2px.
 
 ### Rail and company bar
-Vellum shell. The rail lists views as 32px items: secondary text, hover raises to `shell-raised`, the current view reversed to `shell-ink` ground with shell text at 600. The company search is a 36px field on `shell-raised` with a ⌘K key hint (Ctrl K off a Mac; ⌘K or Ctrl K reaches it from anywhere, and the hint is hidden on a touch screen); its results list is paper with the active row in `claret-tint`. The bar holds name and ticker, the price with its date and a 52-week range drawn as a hairline with a 2px tick, the Downside, Base, Upside case control (the current case reversed like a rail item), and undo, redo and reset as 32px icon buttons. Where no market source has a price, the bar holds a typed price field instead (an input: dotted underline in shell ink). Between 761px and 1180px its controls take a full row under the name, and the 52-week range hides below 56rem. The company name is Head size (Lead on a phone). The rail's foot, below the data lines, holds two 32px ghost controls in secondary shell ink: Export to Excel (download icon, label changes while it works or fails) and the theme control, then the disclaimer. On a phone the foot moves to the page foot.
+Wheat shell. The rail lists views as 32px items: secondary text, hover raises to `shell-raised`, the current view reversed to `shell-ink` ground with shell text at 600. The company search is a 36px field on `shell-raised` with a ⌘K key hint (Ctrl K off a Mac; ⌘K or Ctrl K reaches it from anywhere, and the hint is hidden on a touch screen); its results list is paper with the active row in `claret-tint`. The bar holds name and ticker, the price with its date and a 52-week range drawn as a hairline with a 2px tick, the Downside, Base, Upside case control (the current case reversed like a rail item), and undo, redo and reset as 32px icon buttons. Where no market source has a price, the bar holds a typed price field instead (an input: dotted underline in shell ink). Between 761px and 1180px its controls take a full row under the name, and the 52-week range hides below 56rem. The company name is Head size (Lead on a phone). The rail's foot, below the data lines, holds two 32px ghost controls in secondary shell ink: Export to Excel (download icon, label changes while it works or fails) and the theme control, then the disclaimer. On a phone the foot moves to the page foot.
 
 ### Segmented control
 A 1px `field-border` frame around 26px options; the selected option is reversed (ink ground, paper text, 600). Used where an exhibit has a choice of a few visible options (projection horizon).
@@ -473,7 +473,7 @@ Below the tear sheet, in ordinary exhibits: how a number is traced (the source f
 A link that leads nowhere lands in the rail's shell: the name, the search (focused here, because the page's only job is to find a company), the theme and the disclaimer at the rail's foot. The main column has a Title heading ("There is no page at this address"), a 60ch explanation in Lead size, `ink-2`, with claret underlined links, and under a 1px `ink` rule the saved companies as a wrapping row of claret tickers. No illustration.
 
 ### Share image
-The picture a shared link shows (1200 by 630) is drawn at build time from the app's own page: a 300px vellum rail at the left with the name and the view names in navy, paper at the right with a 2px `ink` rule and a computed-style takeaway title, four football-field bars of one saved company (the first the 52-week range in `chart-context`, the rest in `chart-range`), and the four source forms as samples (green, italic, blue dashed in place of dotted, ink) with their meanings. It uses Archivo instances (regular, 600, 600 italic) and the light theme's tokens converted to hex, since the image renderer reads no CSS and no OKLCH; hex is for this one file only, and its bar values are saved data typed into the file, not a read of the model.
+The picture a shared link shows (1200 by 630) is drawn at build time from the app's own page: a 300px wheat rail at the left with the name and the view names in warm black, paper at the right with a 2px `ink` rule and a computed-style takeaway title, four football-field bars of one saved company (the first the 52-week range in `chart-context`, the rest in `chart-range`), and the four source forms as samples (green, italic, blue dashed in place of dotted, ink) with their meanings. It uses Archivo instances (regular, 600, 600 italic) and the light theme's tokens converted to hex, since the image renderer reads no CSS and no OKLCH; hex is for this one file only, and its bar values are saved data typed into the file, not a read of the model.
 
 ### Page index
 On a long view (DCF, LBO) an "On this page:" line sits under the lead title in `ink-2`, with the exhibits further down as claret links, underlined with a 40%-claret rule that goes to full claret on hover. It is a `nav` labelled "On this page", wraps rather than scrolls, and each target exhibit's scroll margin clears the sticky company bar.
@@ -503,7 +503,7 @@ The legend's chevron turns a quarter turn when its disclosure opens; nothing els
 - **Do** use one figure size per table (12.5px, 82% width, tabular lining digits) and carry rank with weight, rule, band or reversal.
 - **Do** show negatives in parentheses, percentages to one decimal, multiples to one decimal with an "x", per-share amounts to two decimals, and a missing value as an em dash with a stated reason.
 - **Do** keep claret for selection, the current item and the leader line; keep blue for editable inputs and green for filed figures.
-- **Do** design the dark theme per role on the lifted navy-slate ground (paper at L 0.27 or above, never near black), and check chart colours against both grounds.
+- **Do** design the dark theme per role on the warm charcoal ground (paper at L 0.285 or above, never blue, never near black), and check chart colours against both grounds.
 - **Do** put text-bearing controls at 2px corners and 26px to 36px heights, with 1px hairline borders.
 - **Do** pair every status colour with an icon or words.
 - **Do** name sample data as sample in the title, the band label, the bar's caption and each figure's source text, and draw its bar hatched and outlined.

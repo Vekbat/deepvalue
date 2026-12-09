@@ -41,100 +41,104 @@
 /* ── Colour ───────────────────────────────────────────────────────────────── */
 /* Roles, not swatches. Each theme assigns every role; components use roles only. */
 
-/* Private-bank stationery. Light: ivory paper, a vellum rail, navy ink, oxblood held back for
-   selection. Dark: a lifted navy slate with ivory ink, never black. */
+/* Pink paper. Light: a salmon newsprint ground, a wheat rail, warm near-black ink, claret for
+   selection and oxford blue for what the analyst may change. Dark: the paper's slate night edition,
+   with its salmon carried into the ink. */
 :root {
   color-scheme: light;
 
-  /* Shell: the rail and the company bar, a vellum a shade deeper than the paper */
-  --shell: oklch(0.947 0.013 82);
-  --shell-raised: oklch(0.915 0.016 80);
-  --shell-rule: oklch(0.86 0.016 78);
-  --shell-ink: oklch(0.265 0.05 258);
-  --shell-ink-2: oklch(0.44 0.035 258);
+  /* Shell: the rail and the company bar, in wheat a shade deeper than the paper */
+  --shell: oklch(0.914 0.031 64);
+  --shell-raised: oklch(0.958 0.024 63);
+  --shell-rule: oklch(0.82 0.03 62);
+  --shell-ink: oklch(0.29 0.006 56);
+  --shell-ink-2: oklch(0.46 0.01 56);
   /* The weight on the mark's sounding line; nothing else uses it. */
-  --shell-mark: oklch(0.47 0.125 20);
+  --shell-mark: oklch(0.443 0.168 10);
 
   /* Work area */
-  --paper: oklch(0.988 0.006 85);
-  --panel: oklch(0.967 0.01 82);
-  --panel-strong: oklch(0.937 0.014 80);
-  --rule: oklch(0.888 0.013 80);
-  --rule-strong: oklch(0.72 0.016 75);
+  --paper: oklch(0.966 0.022 63);
+  --panel: oklch(0.946 0.026 64);
+  --panel-strong: oklch(0.92 0.03 64);
+  --rule: oklch(0.875 0.022 63);
+  --rule-strong: oklch(0.72 0.02 60);
   /* The edge of something to type in or press: 3:1 against paper and panel, where a hairline need not be. */
-  --field-border: oklch(0.6 0.02 72);
+  --field-border: oklch(0.6 0.016 58);
 
-  --ink: oklch(0.245 0.045 258);
-  --ink-2: oklch(0.4 0.035 258);
-  --ink-3: oklch(0.49 0.025 258);
+  --ink: oklch(0.29 0.006 56);
+  --ink-2: oklch(0.45 0.01 56);
+  --ink-3: oklch(0.51 0.012 56);
 
   /* The modelling colour code */
-  --input: oklch(0.47 0.18 262);
-  --input-tint: oklch(0.955 0.025 262);
-  --sourced: oklch(0.42 0.095 160);
+  --input: oklch(0.445 0.13 253);
+  --input-tint: oklch(0.935 0.03 245);
+  --sourced: oklch(0.46 0.11 155);
 
   /* The house colour: selection, the current case, the leader line */
-  --claret: oklch(0.45 0.13 20);
-  --claret-tint: oklch(0.952 0.022 30);
+  --claret: oklch(0.443 0.168 10);
+  --claret-tint: oklch(0.925 0.04 20);
 
   /* States */
-  --warning: oklch(0.48 0.105 65);
-  --warning-tint: oklch(0.955 0.04 85);
-  --error: oklch(0.48 0.17 30);
-  --error-tint: oklch(0.955 0.03 30);
-  --moved: oklch(0.72 0.15 75);
+  --warning: oklch(0.5 0.12 55);
+  --warning-tint: oklch(0.93 0.05 70);
+  --error: oklch(0.5 0.19 29);
+  --error-tint: oklch(0.93 0.045 30);
+  --moved: oklch(0.746 0.171 52);
 
   /* Charts: one hue for valuation ranges, a neutral for market context. Both pass the dataviz
      palette validator against this theme's paper (the neutral is grey on purpose, below its chroma floor). */
-  --chart-range: oklch(0.53 0.115 20);
-  --chart-context: oklch(0.63 0.022 250);
+  --chart-range: oklch(0.5 0.15 10);
+  --chart-context: oklch(0.64 0.014 60);
 
-  /* What floats over the page casts a navy shadow */
-  --float-shadow: oklch(0.25 0.05 258 / 0.28);
+  /* What floats over the page casts a warm shadow */
+  --float-shadow: oklch(0.3 0.03 50 / 0.25);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
 
-  /* Navy slate, lifted well off black: the rail sits a step below the paper, ivory ink over both. */
-  --shell: oklch(0.228 0.032 258);
-  --shell-raised: oklch(0.29 0.036 258);
-  --shell-rule: oklch(0.35 0.032 258);
-  --shell-ink: oklch(0.945 0.012 85);
-  --shell-ink-2: oklch(0.78 0.02 85);
-  --shell-mark: oklch(0.75 0.1 22);
+  /* The pink paper printed in negative: the ground is the light theme's warm ink, the ink is its salmon
+     paper. Salmon also marks the current item, the selection and the valuation bars. */
+  --shell: oklch(0.24 0.008 56);
+  --shell-raised: oklch(0.3 0.01 56);
+  --shell-rule: oklch(0.36 0.012 58);
+  --shell-ink: oklch(0.955 0.022 63);
+  --shell-ink-2: oklch(0.81 0.03 60);
+  --shell-mark: oklch(0.8 0.09 45);
 
-  --paper: oklch(0.268 0.028 258);
-  --panel: oklch(0.298 0.03 258);
-  --panel-strong: oklch(0.338 0.032 258);
-  --rule: oklch(0.378 0.03 258);
-  --rule-strong: oklch(0.52 0.03 258);
-  --field-border: oklch(0.64 0.03 258);
+  --paper: oklch(0.285 0.009 56);
+  --panel: oklch(0.315 0.011 56);
+  --panel-strong: oklch(0.35 0.013 58);
+  --rule: oklch(0.39 0.015 58);
+  --rule-strong: oklch(0.53 0.02 60);
+  --field-border: oklch(0.65 0.024 60);
 
-  --ink: oklch(0.95 0.01 85);
-  --ink-2: oklch(0.82 0.016 85);
-  --ink-3: oklch(0.73 0.02 85);
+  --ink: oklch(0.955 0.022 63);
+  --ink-2: oklch(0.85 0.03 60);
+  --ink-3: oklch(0.77 0.03 58);
 
-  --input: oklch(0.8 0.11 252);
-  --input-tint: oklch(0.37 0.06 258);
-  --sourced: oklch(0.82 0.11 158);
+  --input: oklch(0.8 0.1 248);
+  --input-tint: oklch(0.38 0.055 250);
+  --sourced: oklch(0.82 0.12 155);
 
-  --claret: oklch(0.78 0.1 20);
-  --claret-tint: oklch(0.37 0.05 20);
+  /* The house colour after dark is the salmon itself, deepened enough to mark a selection. */
+  --claret: oklch(0.82 0.085 45);
+  --claret-tint: oklch(0.4 0.045 42);
 
-  --warning: oklch(0.84 0.11 80);
-  --warning-tint: oklch(0.37 0.045 75);
-  --error: oklch(0.78 0.13 28);
-  --error-tint: oklch(0.37 0.06 28);
-  --moved: oklch(0.82 0.15 80);
+  --warning: oklch(0.86 0.12 80);
+  --warning-tint: oklch(0.39 0.05 80);
+  --error: oklch(0.79 0.15 25);
+  --error-tint: oklch(0.36 0.075 25);
+  --moved: oklch(0.82 0.15 70);
 
-  /* A dusty rose for the ranges and a slate grey for market context, set apart in lightness so
-     red-weak vision still separates them (dataviz validator: protan ΔE 10.4, both 3:1 on the paper). */
-  --chart-range: oklch(0.7 0.105 20);
-  --chart-context: oklch(0.55 0.02 250);
+  /* Salmon for the ranges and a warm taupe for market context, set apart in lightness so
+     red-weak vision still separates them (dataviz validator: protan ΔE 10.8, both 3:1 on the paper). */
+  --chart-range: oklch(0.695 0.12 38);
+  --chart-context: oklch(0.56 0.01 60);
 
-  --float-shadow: oklch(0.12 0.03 258 / 0.5);
+  --float-shadow: oklch(0.12 0.02 40 / 0.5);
 }
+
 
 @theme inline {
   --color-shell: var(--shell);

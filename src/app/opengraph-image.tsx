@@ -9,17 +9,17 @@ export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 // The light theme's tokens from globals.css, converted from OKLCH to hex (the image renderer reads no CSS).
-const SHELL = "#f2ede4";
-const SHELL_INK = "#15253d";
-const SHELL_INK_2 = "#475366";
-const PAPER = "#fdfbf7";
-const INK = "#122136";
-const INK_2 = "#3c485b";
-const RULE = "#dfd9d1";
-const SOURCED = "#005c3b";
-const INPUT = "#1a51bd";
-const RANGE = "#a44d50";
-const CONTEXT = "#7f8a96";
+const SHELL = "#f2dfce";
+const SHELL_INK = "#2e2b28";
+const SHELL_INK_2 = "#5d5753";
+const PAPER = "#fff1e5";
+const INK = "#2e2b28";
+const INK_2 = "#5a5450";
+const RULE = "#e1d3c7";
+const SOURCED = "#0a693c";
+const INPUT = "#0c5499";
+const RANGE = "#a6344f";
+const CONTEXT = "#938a84";
 
 const FORMS: { sample: string; meaning: string; color: string; italic?: boolean; dotted?: boolean }[] = [
   { sample: "78,701", meaning: "Read from an SEC filing", color: SOURCED },
@@ -48,7 +48,7 @@ export default async function Image() {
               <rect x="3.6" y="9.3" width="16.8" height="1.6" fill={SHELL_INK} opacity="0.7" />
               <rect x="3.6" y="13" width="16.8" height="1.6" fill={SHELL_INK} opacity="0.42" />
               <rect x="11.2" y="3" width="1.6" height="12.6" fill={SHELL_INK} />
-              <path d="M12 21.8 8.9 17.3 12 14.6 15.1 17.3Z" fill="#94373d" />
+              <path d="M12 21.8 8.9 17.3 12 14.6 15.1 17.3Z" fill="#990f3d" />
             </svg>
             DeepValue
           </div>
