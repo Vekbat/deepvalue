@@ -10,7 +10,7 @@ import { toHistoricalFinancials } from "@/data/model";
 import { annotate, caveatsFor } from "@/workspace/caveats";
 import { percent, moneyUnit } from "@/workspace/format";
 import { setEbitdaAdjustment } from "@/workspace/store";
-import { ebitdaAdjustmentRows } from "@/workspace/tables/adjustments";
+import { ACQUISITION_WARNING, ebitdaAdjustmentRows } from "@/workspace/tables/adjustments";
 import { statementTables, type StatementView } from "@/workspace/tables/statements";
 import { AssumptionsExhibit } from "./AssumptionsExhibit";
 
@@ -23,12 +23,15 @@ export function FinancialsTab() {
   const edit = store.getState().edit;
   const [view, setView] = useState<StatementView>("annual");
   const filed = useMemo(() => toHistoricalFinancials(company), [company]);
-  const bridge = useMemo(() => ebitdaAdjustmentRows(filed, inputs, defaults, edit), [filed, inputs, defaults, edit]);
-  const bridgeBefore = useMemo(() => (previous ? ebitdaAdjustmentRows(filed, previous, defaults, edit) : null), [filed, previous, defaults, edit]);
+  // A company that has made an acquisition since its last year end takes the acquired business's EBITDA here too.
+  const proForma = company.warnings.some((warning) => warning.code === ACQUISITION_WARNING);
+  const bridge = useMemo(() => ebitdaAdjustmentRows(filed, inputs, defaults, edit, proForma), [filed, inputs, defaults, edit, proForma]);
+  const bridgeBefore = useMemo(() => (previous ? ebitdaAdjustmentRows(filed, previous, defaults, edit, proForma) : null), [filed, previous, defaults, edit, proForma]);
+  const withAcquired = Math.abs(inputs.ebitdaAdjustments.acquired ?? 0) > 1e-9;
   const bridgeTitle =
-    !inputs.ebitdaAdjustments.apply || bridge.reported === null || bridge.adjusted === null || Math.abs(bridge.adjusted - bridge.reported) < 0.5
+    (!inputs.ebitdaAdjustments.apply && !withAcquired) || bridge.reported === null || bridge.adjusted === null || Math.abs(bridge.adjusted - bridge.reported) < 0.5
       ? "EBITDA is used as reported: the filings show no one-off items in the last twelve months"
-      : `Adjusted EBITDA is ${percent(Math.abs(bridge.adjusted / bridge.reported - 1))} ${bridge.adjusted > bridge.reported ? "above" : "below"} EBITDA as reported, once one-off items are taken out`;
+      : `Adjusted EBITDA is ${percent(Math.abs(bridge.adjusted / bridge.reported - 1))} ${bridge.adjusted > bridge.reported ? "above" : "below"} EBITDA as reported, ${withAcquired ? "with the acquired business's EBITDA added pro forma" : "once one-off items are taken out"}`;
   // Each statement carries its own run of reference marks, with the notes at its foot.
   const tables = useMemo(() => {
     const caveats = caveatsFor(company, fieldNotes);

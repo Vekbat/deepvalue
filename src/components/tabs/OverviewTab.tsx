@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ProFormaNotice } from "./ProFormaNotice";
 import { useFootballField } from "./useFootballField";
 import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice, TextButton } from "@/components/ui/Notice";
@@ -16,6 +17,7 @@ import { ENTERED_PRICE_NOTE, NO_PRICE_NOTE, type WorkspaceResults } from "@/work
 import { SAMPLE_DEALS } from "@/workspace/deals";
 import { addDeals } from "@/workspace/store";
 import { CASE_LABEL } from "@/workspace/tables/dcf";
+import { ACQUISITION_WARNING } from "@/workspace/tables/adjustments";
 import { sponsorPriceRows } from "@/workspace/tables/lbo";
 import { relativeSummaryTable } from "@/workspace/tables/relative";
 import { estimateNote, figureSource, periodLabel } from "@/workspace/tables/statements";
@@ -68,7 +70,7 @@ const selectCell = (id: string) => (): void => {
 };
 
 export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
-  const { company, quote, results, previousResults, notes, fieldNotes, unsupportedIndustry, sources, comps, precedents, previousComps, previousPrecedents, subject, store } =
+  const { company, quote, results, previousResults, notes, fieldNotes, unsupportedIndustry, sources, comps, precedents, previousComps, previousPrecedents, subject, store, lens: companyLens } =
     useWorkspace();
   const deals = useWorkspaceState((state) => state.inputs.deals);
   const previousDeals = useWorkspaceState((state) => state.previous?.deals ?? null);
@@ -78,7 +80,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
   const caveats = useMemo(() => caveatsFor(company, fieldNotes), [company, fieldNotes]);
 
   // ── Value per share by method ─────────────────────────────────────────────
-  const { field, titleFor } = useFootballField();
+  const { field, titleFor, lens } = useFootballField();
 
   // The chart is drawn from the methods left switched on; its axis is refitted to them.
   const onChart = METHOD_ORDER.filter((method) => field.ranges.some((range) => range.method === method));
@@ -224,9 +226,11 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
       : "Headline figures";
 
   // ── Everything the reader should know before trusting the numbers ─────────
-  const dataWarnings = company.warnings.filter((warning) => warning.severity === "warning");
+  // An acquisition since the year end is set out at the head of the page, with the acquired EBITDA to enter.
+  const dataWarnings = company.warnings.filter((warning) => warning.severity === "warning" && warning.code !== ACQUISITION_WARNING);
   const dataNotes = company.warnings.filter((warning) => warning.severity === "info" && !warning.code.endsWith("-not-possible"));
-  const caveatCount = dataWarnings.length + dataNotes.length + notes.length + (unsupportedIndustry ? 1 : 0);
+  const review = companyLens?.review ?? null;
+  const caveatCount = dataWarnings.length + dataNotes.length + notes.length + (unsupportedIndustry ? 1 : 0) + (review ? 1 : 0);
   const caveatTitle =
     caveatCount === 0
       ? "The filings supplied every line the models need"
@@ -234,12 +238,13 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
 
   return (
     <>
+      <ProFormaNotice />
       <Exhibit
         lead
         title={title}
         description={
           chartRows.length > 0
-            ? `Value per share by method.${dcfRange ? " The tick marks the base case, or the median of the peers or deals." : ""} Select a bar to see how its figure is reached.`
+            ? `${lens.reason ? `${lens.reason} The DCF stays on the chart beside them. ` : ""}Value per share by method.${dcfRange ? " The tick marks the base case, or the median of the peers or deals." : ""} Select a bar to see how its figure is reached.`
             : undefined
         }
         actions={
@@ -326,6 +331,13 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
             </p>
           ) : (
             <ul className="max-w-[78ch] space-y-2">
+              {review && (
+                <li>
+                  <Notice tone="warning">
+                    <span className="font-semibold">Default figures under review.</span> {review}
+                  </Notice>
+                </li>
+              )}
               {unsupportedIndustry && (
                 <li>
                   <Notice tone="warning">

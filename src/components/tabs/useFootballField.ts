@@ -4,6 +4,9 @@ import { useMemo } from "react";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { buildFootballField, METHOD_LABEL, type FootballField, type MissingRange, type ValuationRange } from "@/engines/football/engine";
 import { percent, perShare } from "@/workspace/format";
+import { MULTIPLE_LABEL } from "@/engines/comps/engine";
+import { latest } from "@/engines/shared/financials";
+import { headlineLens, type HeadlineLens } from "@/workspace/lens";
 import { dcfRange, SPONSOR_RETURN_BAND } from "@/workspace/model";
 import { relativeRanges } from "@/workspace/relative";
 
@@ -15,8 +18,8 @@ const COUNT_WORD: Record<number, string> = { 3: "Three", 4: "Four", 5: "Five" };
  * says what the bars show. Shared by the Overview and the landing page's tear
  * sheet, so both say the same thing about the same numbers.
  */
-export function useFootballField(): { field: FootballField; titleFor: (shown: FootballField) => string } {
-  const { company, quote, results, comps, precedents } = useWorkspace();
+export function useFootballField(): { field: FootballField; titleFor: (shown: FootballField) => string; lens: HeadlineLens } {
+  const { company, quote, results, comps, precedents, lens: companyLens, financials } = useWorkspace();
   const deals = useWorkspaceState((state) => state.inputs.deals);
   const name = company.identity.name;
 
@@ -65,11 +68,30 @@ export function useFootballField(): { field: FootballField; titleFor: (shown: Fo
     return buildFootballField({ ranges: [...ranges, ...relative.ranges], missing: [...missing, ...relative.missing], sharePrice: quote?.price ?? null });
   }, [quote, dcfWorks, base, range, sponsor, comps, precedents, deals]);
 
+  // Where the headline leads: the comparables for a utility, managed care, a company under review, negative EBITDA
+  // or a DCF resting more than 90% on its terminal value; the DCF otherwise.
+  const ltmEbitda = (financials.ltm.incomeStatement ?? latest(financials.annual.incomeStatements))?.ebitda ?? null;
+  const terminalShare = results.dcf.base.terminalValue.tvAsPctOfEV;
+  const lens = useMemo(
+    () => headlineLens(companyLens, { ltmEbitda, terminalShare: Number.isFinite(terminalShare) ? terminalShare : null }),
+    [companyLens, ltmEbitda, terminalShare],
+  );
+
   /** The takeaway for the bars on show: with more than two methods it speaks for all of them. Sample bars are not methods. */
   const titleFor = (shown: FootballField): string => {
     const dcfRange = field.ranges.find((range) => range.id === "dcf");
     const lboRange = field.ranges.find((range) => range.id === "lbo" && !range.illustrative);
     const against = quote ? `, against ${perShare(quote.price)} ${quote.manual ? "entered as the share price" : "in the market"}` : "";
+    // The comparables lead: their multiple's range first, the DCF's beside it.
+    if (lens.lead === "comps") {
+      const comps =
+        field.ranges.find((range) => range.id === `comps-${lens.multiple}`) ?? field.ranges.find((range) => range.method === "comps");
+      if (comps) {
+        const kind = comps.id.replace(/^comps-/, "") as keyof typeof MULTIPLE_LABEL;
+        const dcf = dcfRange ? `; the DCF says ${perShare(dcfRange.low)} to ${perShare(dcfRange.high)}` : "";
+        return `On peers' ${MULTIPLE_LABEL[kind] ?? "multiples"}, ${name} is worth ${perShare(comps.low)} to ${perShare(comps.high)} a share${against}${dcf}`;
+      }
+    }
     const weighed = shown.ranges.filter((range) => range.method !== "market" && !range.illustrative);
     const methodCount = new Set(weighed.map((range) => range.method)).size;
     if (!dcfRange) return `The DCF for ${name} cannot be computed on the current assumptions`;
@@ -94,5 +116,5 @@ export function useFootballField(): { field: FootballField; titleFor: (shown: Fo
     return `The DCF puts ${name} at ${perShare(dcfRange.low)} to ${perShare(dcfRange.high)} a share${against || `, with ${perShare(base)} in the base case`}`;
   };
 
-  return { field, titleFor };
+  return { field, titleFor, lens };
 }
