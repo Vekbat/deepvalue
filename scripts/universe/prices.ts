@@ -6,6 +6,14 @@
  *   npm run universe:prices                    the latest close all companies share
  *   npm run universe:prices -- --date 2026-12-08
  *   npm run universe:prices -- --only HCA KO   only these
+ *   npm run universe:prices -- --date 2026-12-08 --keep-prices
+ *                                             keep every saved price; apply share splits only
+ *   npm run universe:prices -- --dry-run       report price changes and splits, write nothing
+ *
+ * Splits: the chart request asks for split events too. A split after a company's
+ * latest balance sheet and on or before the price date restates the share counts
+ * and per-share figures filed before it (src/data/mapping/splits.ts), so shares
+ * and price are on one basis. Applying a split twice does nothing.
  *
  * Source: the daily close and 52-week range from Yahoo Finance's public chart
  * data, one source for every company. With --fmp, Financial Modeling Prep is
@@ -21,6 +29,7 @@ import { fileURLToPath } from "node:url";
 import type { CompanySnapshot, SavedPeers } from "../../src/data/providers/demo";
 import { FmpMarketDataProvider } from "../../src/data/providers/fmp";
 import type { MarketQuote } from "../../src/data/providers/types";
+import { applySplit, splitsToApply, type StockSplit } from "../../src/data/mapping/splits";
 import { DEMO_DIR, readManifest } from "./manifest";
 
 const PEERS_PATH = `${DEMO_DIR}peers.json`;
@@ -33,18 +42,30 @@ interface Daily {
   low: number;
 }
 
-/** A year of daily bars from Yahoo Finance's chart endpoint, oldest first. */
-async function yahooYear(ticker: string): Promise<Daily[]> {
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?range=13mo&interval=1d`;
+/** A year of daily bars from Yahoo Finance's chart endpoint, oldest first, and the splits in it. */
+async function yahooYear(ticker: string): Promise<{ bars: Daily[]; splits: StockSplit[] }> {
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?range=13mo&interval=1d&events=split`;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const response = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (DeepValue price snapshot)" } });
     if (response.ok) {
       const body = (await response.json()) as {
-        chart?: { result?: { timestamp?: number[]; meta?: { exchangeTimezoneName?: string }; indicators?: { quote?: { close?: (number | null)[]; high?: (number | null)[]; low?: (number | null)[] }[] } }[] };
+        chart?: {
+          result?: {
+            timestamp?: number[];
+            meta?: { exchangeTimezoneName?: string };
+            indicators?: { quote?: { close?: (number | null)[]; high?: (number | null)[]; low?: (number | null)[] }[] };
+            events?: { splits?: Record<string, { date?: number; numerator?: number; denominator?: number }> };
+          }[];
+        };
       };
       const result = body.chart?.result?.[0];
       const quote = result?.indicators?.quote?.[0];
-      if (!result?.timestamp || !quote?.close) return [];
+      const zone = result?.meta?.exchangeTimezoneName ?? "America/New_York";
+      const dayOf = (ts: number): string => new Date(ts * 1000).toLocaleDateString("en-CA", { timeZone: zone });
+      const splits: StockSplit[] = Object.values(result?.events?.splits ?? {})
+        .filter((e) => typeof e.date === "number" && typeof e.numerator === "number" && typeof e.denominator === "number")
+        .map((e) => ({ date: dayOf(e.date!), numerator: e.numerator!, denominator: e.denominator! }));
+      if (!result?.timestamp || !quote?.close) return { bars: [], splits };
       const out: Daily[] = [];
       result.timestamp.forEach((ts, i) => {
         const close = quote.close?.[i];
@@ -52,12 +73,11 @@ async function yahooYear(ticker: string): Promise<Daily[]> {
         const low = quote.low?.[i];
         if (typeof close !== "number" || typeof high !== "number" || typeof low !== "number") return;
         // Bars are stamped at the exchange's open; the US date is the date in New York.
-        const date = new Date(ts * 1000).toLocaleDateString("en-CA", { timeZone: result.meta?.exchangeTimezoneName ?? "America/New_York" });
-        out.push({ date, close, high, low });
+        out.push({ date: dayOf(ts), close, high, low });
       });
-      return out;
+      return { bars: out, splits };
     }
-    if (response.status === 404) return [];
+    if (response.status === 404) return { bars: [], splits: [] };
     await sleep(1500 * (attempt + 1));
   }
   throw new Error(`Yahoo Finance did not answer for ${ticker}.`);
@@ -90,17 +110,22 @@ async function main(): Promise<void> {
   const all = [...companies, ...outside].filter((t) => !only || only.has(t));
 
   // The day: the latest close Apple has, unless one is given.
-  const date = args.includes("--date") ? args[args.indexOf("--date") + 1] : (await yahooYear("AAPL")).at(-1)!.date;
-  console.log(`Prices as at the close of ${date}; ${all.length} companies`);
+  const date = args.includes("--date") ? args[args.indexOf("--date") + 1]! : (await yahooYear("AAPL")).bars.at(-1)!.date;
+  const keepPrices = args.includes("--keep-prices");
+  const dryRun = args.includes("--dry-run");
+  console.log(`Prices as at the close of ${date}; ${all.length} companies${keepPrices ? "; saved prices kept, splits only" : ""}${dryRun ? "; dry run" : ""}`);
 
   // FMP's free plan allows about 250 requests a day and serves only some symbols, so it is used only when asked.
   const fmp = args.includes("--fmp") && process.env.FMP_API_KEY ? new FmpMarketDataProvider(process.env.FMP_API_KEY) : null;
   const missing: string[] = [];
+  const changed: string[] = [];
+  const split: string[] = [];
   let fromFmp = 0;
   let fromYahoo = 0;
   for (const ticker of all) {
     let quote: MarketQuote | null = null;
-    if (fmp) {
+    let splits: StockSplit[] = [];
+    if (fmp && !keepPrices) {
       try {
         const q = await fmp.getQuote(ticker);
         if (q && q.asOf === date) {
@@ -111,25 +136,38 @@ async function main(): Promise<void> {
         quote = null;
       }
     }
+    const year = await yahooYear(ticker);
+    await sleep(250);
+    splits = year.splits;
     if (!quote) {
-      quote = quoteFrom(ticker, await yahooYear(ticker), date);
+      quote = quoteFrom(ticker, year.bars, date);
       if (quote) fromYahoo += 1;
-      await sleep(250);
-    }
-    if (!quote) {
-      missing.push(ticker);
-      continue;
     }
     if (outside.includes(ticker) && !companies.includes(ticker)) {
-      peers.peers[ticker]!.quote = quote;
-    } else {
-      const path = `${DEMO_DIR}${ticker}.json`;
-      const snapshot = JSON.parse(await readFile(path, "utf8")) as CompanySnapshot;
-      await writeFile(path, `${JSON.stringify({ ...snapshot, quote })}\n`);
+      if (!quote) missing.push(ticker);
+      else if (!keepPrices) {
+        const saved = peers.peers[ticker]!.quote;
+        if (saved && saved.price !== quote.price) changed.push(`${ticker} ${saved.price} → ${quote.price}`);
+        peers.peers[ticker]!.quote = quote;
+      }
+      if (splits.some((s) => s.date <= date)) split.push(`${ticker} (outside peer, not restated): ${splits.map((s) => `${s.numerator}:${s.denominator} ${s.date}`).join(", ")}`);
+      continue;
     }
+    const path = `${DEMO_DIR}${ticker}.json`;
+    const snapshot = JSON.parse(await readFile(path, "utf8")) as CompanySnapshot;
+    const saved = snapshot.quote;
+    if (saved && quote && (saved.price !== quote.price || saved.asOf !== quote.asOf)) changed.push(`${ticker} ${saved.price} (${saved.asOf}) → ${quote.price} (${quote.asOf})`);
+    const kept = keepPrices ? saved : quote;
+    if (!kept) missing.push(ticker);
+    // Splits after the latest balance sheet, on or before the price date, restate the saved share data.
+    const due = splitsToApply(snapshot.financials, splits, kept?.asOf ?? date);
+    for (const s of due) split.push(`${ticker} ${s.numerator}:${s.denominator} effective ${s.date}: ${applySplit(snapshot.financials, s)} figures restated`);
+    if (!dryRun && (kept !== saved || due.length)) await writeFile(path, `${JSON.stringify({ ...snapshot, quote: kept })}\n`);
   }
-  await writeFile(PEERS_PATH, `${JSON.stringify(peers)}\n`);
+  if (!dryRun && !keepPrices) await writeFile(PEERS_PATH, `${JSON.stringify(peers)}\n`);
   console.log(`${fromFmp} from Financial Modeling Prep, ${fromYahoo} from Yahoo Finance; no price for ${missing.length}: ${missing.join(" ")}`);
+  console.log(`${changed.length} saved prices differ from the source's${changed.length ? `:\n  ${changed.join("\n  ")}` : ""}`);
+  console.log(`${split.length} splits${split.length ? `:\n  ${split.join("\n  ")}` : ""}`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
