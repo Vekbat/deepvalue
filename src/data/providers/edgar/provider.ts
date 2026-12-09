@@ -373,7 +373,8 @@ export class EdgarProvider implements FinancialsProvider {
       // The gates read this code: the years before the spin are a segment, not full statements.
       financials.warnings.push({ code: "segment-predecessor", severity: "info", message: segment.note });
     }
-    const acquisition = acquisitionSinceYearEnd(financials, submissions.filings?.recent);
+    // A company spun off from a segment completes its separation under the same 8-K item: that is not a deal.
+    const acquisition = financials.warnings.some((w) => w.code === "segment-predecessor") ? null : acquisitionSinceYearEnd(financials, submissions.filings?.recent);
     if (acquisition) financials.warnings.push(acquisition);
     const latestFiled = latestFiledPeriod(submissions);
     if (latestFiled) financials.source.latestFiledPeriod = latestFiled;
