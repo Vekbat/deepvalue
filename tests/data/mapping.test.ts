@@ -177,6 +177,16 @@ describe("reading reported values", () => {
     expect(restated.value).toBe(925);
   });
 
+  it("never reads a figure from a proxy statement, though it was filed later", () => {
+    // Proxies tag net income in their pay-versus-performance table, sometimes in whole millions without scaling.
+    const facts = baseFacts();
+    const tenK = facts.Revenues!.find((row) => row.start === "2025-01-01" && row.end === "2025-12-31")!;
+    facts.Revenues!.push({ ...tenK, val: 1, accn: "0000000001-26-000099", form: "DEF 14A", filed: "2026-04-10", fp: null, fy: null });
+    facts.Revenues!.push({ ...tenK, val: 2, accn: "0000000001-26-000098", form: "PRE 14A", filed: "2026-04-01", fp: null, fy: null });
+    const revenue = build(facts).annual.incomeStatements[1]!.revenue!;
+    expect(revenue.value).toBe(1120);
+  });
+
   it("shows payments as negative cash flows", () => {
     expect(value(company.annual.cashFlowStatements[1]!.capitalExpenditure)).toBe(-52);
   });

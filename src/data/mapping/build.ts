@@ -34,6 +34,9 @@ import { CALENDAR_ANCHOR_TAGS, rulesFor, type LineRule, type TagCandidate } from
 
 // ── SEC response shapes ─────────────────────────────────────────────────────
 
+/** Forms whose figures are never read: proxy and information statements. */
+const PROXY_FORM = /14[AC]$/;
+
 export interface RawFact {
   start?: string;
   end: string;
@@ -93,6 +96,10 @@ class FactIndex {
         const byEnd = new Map<string, RawFact[]>();
         for (const row of rows) {
           if (typeof row.val !== "number" || !row.end || !row.filed) continue;
+          // Proxy and information statements (DEF 14A, PRE 14A, DEFA14A, DEF 14C) tag net income in their
+          // pay-versus-performance tables, often rounded or unscaled, and are filed after the 10-K, so as the
+          // latest filing they would win. Arista's fiscal 2025 net income came out as 3,511 dollars this way.
+          if (row.form && PROXY_FORM.test(row.form)) continue;
           const list = byEnd.get(row.end);
           if (list) list.push(row);
           else byEnd.set(row.end, [row]);
