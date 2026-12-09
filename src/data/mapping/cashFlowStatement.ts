@@ -113,8 +113,9 @@ const withoutExclusions = (concept: string): string => localName(concept).replac
 
 const labelOf = (entry: { lang?: Record<string, { role?: Record<string, string> }> } | undefined): string => {
   const roles = entry?.lang?.["en-us"]?.role ?? Object.values(entry?.lang ?? {})[0]?.role ?? {};
-  // The standard label last: a company's own wording is in its terse or negated labels.
-  return roles.terseLabel ?? roles.negatedLabel ?? roles.negatedTerseLabel ?? roles.verboseLabel ?? roles.label ?? "";
+  // A company's own wording first: a terse or negated label that differs from the standard one.
+  const own = [roles.terseLabel, roles.negatedLabel, roles.negatedTerseLabel, roles.verboseLabel].find((text) => text && text !== roles.label);
+  return own ?? roles.label ?? "";
 };
 
 /** The cash flow statement's calculation structure in a filing's MetaLinks, or null when it has none. */
@@ -177,7 +178,8 @@ export function cashFlowStructure(meta: MetaLinks): CashFlowStructure | null {
   };
 
   const depreciation = collect(operatingTotals, (line) => DEPRECIATION.test(localName(line.concept)) && !NOT_DEPRECIATION.test(withoutExclusions(line.concept)));
-  const investingLines = collect(investingTotals, () => true);
+  // Every line of the section, subtotals opened up.
+  const investingLines = collect(investingTotals, (line) => !parents.has(line.concept));
   // A line the company calls an acquisition (American Electric Power's "Acquisitions of Generation Facilities", under
   // the productive-assets tag others use for capital expenditure) is buying a business's assets, not capital spending;
   // one it builds for others (Southwest's "Assets constructed for others") is not its own.
@@ -186,14 +188,16 @@ export function cashFlowStructure(meta: MetaLinks): CashFlowStructure | null {
     (line) =>
       CAPEX.test(localName(line.concept)) &&
       !NOT_CAPEX.test(withoutExclusions(line.concept)) &&
-      !(/acqui|for others|on behalf|reimburs/i.test(line.label) && !/capital|expenditure|property|plant|equipment/i.test(line.label)),
+      !(/acquisition|for others|on behalf|reimburs/i.test(line.label) && !/capital|expenditure|property|plant|equipment/i.test(line.label)),
   );
   // Where the statement has a line named for property, plant and equipment or capital spending, that is the line,
   // and lines under the broader productive-assets tags beside it are other purchases (Entergy's 822m for a plant in
   // 2024 beside 4,838m of construction expenditures); without one, every purchase line counts (Delta's flight and
   // ground equipment).
+  // A line beside it that the company itself calls capital spending counts too (Alliant's "Other construction and
+  // acquisition expenditures" beside its utility's).
   const primary = purchases.filter((line) => PRIMARY_CAPEX.test(localName(line.concept)));
-  const chosen = primary.length > 0 ? primary : purchases;
+  const chosen = primary.length > 0 ? purchases.filter((line) => primary.includes(line) || /expenditure|capital/i.test(line.label)) : purchases;
   const capitalExpenditure = chosen.length > 0 ? chosen : investingLines.filter((line) => SOFTWARE.test(localName(line.concept)));
   const noCapitalExpenditureLine =
     investingTotals.length > 0 && capitalExpenditure.length === 0 && !investingLines.some((line) => MAYBE_CAPEX.test(localName(line.concept)) && !/Proceeds|Sale|Dispos/i.test(localName(line.concept)));

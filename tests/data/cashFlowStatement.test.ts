@@ -113,6 +113,32 @@ describe("the cash flow statement's structure", () => {
     expect(southwest.capitalExpenditure.map((line) => line.concept)).toEqual(["us-gaap:PaymentsToAcquireProductiveAssets"]);
   });
 
+  it("reads a company's own label over the standard one, and counts a line beside the main one that it calls capital spending", () => {
+    // Trane: the productive-assets tag with the standard label as its terse label and "Capital expenditures" as its own.
+    const trane = metaLinks([
+      [OPERATING, CHANGE, 1],
+      [INVESTING, CHANGE, 1],
+      ["us-gaap_NetCashProvidedByUsedInInvestingActivitiesContinuingOperations", INVESTING, 1],
+      ["us-gaap_PaymentsToAcquireProductiveAssets", "us-gaap_NetCashProvidedByUsedInInvestingActivitiesContinuingOperations", -1],
+    ]);
+    trane.instance!["x.htm"]!.tag!["us-gaap_PaymentsToAcquireProductiveAssets"]!.lang = {
+      "en-us": { role: { label: "Payments to Acquire Productive Assets", terseLabel: "Payments to Acquire Productive Assets", negatedLabel: "Capital expenditures" } },
+    };
+    const structure = cashFlowStructure(trane)!;
+    expect(structure.capitalExpenditure.map((line) => line.label)).toEqual(["Capital expenditures"]);
+    expect(structure.noCapitalExpenditureLine).toBe(false);
+    // Alliant: utility construction under the property tag, other construction under the productive-assets tag.
+    const alliant = cashFlowStructure(
+      metaLinks([
+        [OPERATING, CHANGE, 1],
+        [INVESTING, CHANGE, 1],
+        ["us-gaap_PaymentsToAcquireOtherPropertyPlantAndEquipment", INVESTING, -1, "Utility construction and acquisition expenditures"],
+        ["us-gaap_PaymentsToAcquireOtherProductiveAssets", INVESTING, -1, "Other construction and acquisition expenditures"],
+      ]),
+    )!;
+    expect(alliant.capitalExpenditure).toHaveLength(2);
+  });
+
   it("sums a line split by one axis (CMS Energy), and an entity split only into the company without and with its VIEs (Valero)", () => {
     const structure = cashFlowStructure(
       metaLinks([
