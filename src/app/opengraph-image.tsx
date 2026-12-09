@@ -72,7 +72,7 @@ export default async function Image() {
                 </div>
               </div>
             ))}
-            <div style={{ display: "flex", marginLeft: 260, fontSize: 15, color: INK_2 }}>HCA Healthcare on its saved filings, prices of Dec 7, 2026</div>
+            <div style={{ display: "flex", marginLeft: 260, fontSize: 15, color: INK_2 }}>HCA Healthcare on its saved filings, prices of Dec 8, 2026</div>
           </div>
           <div style={{ display: "flex", marginTop: "auto", gap: 30, borderTop: `1px solid ${RULE}`, paddingTop: 18 }}>
             {FORMS.map((form) => (

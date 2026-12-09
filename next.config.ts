@@ -9,6 +9,11 @@ const SECURITY_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
+  // The saved company snapshots are read from disk at request time (src/data/providers/demo.ts), so every server
+  // function carries the folder; they are not imported, which would compile them into the bundle as well.
+  outputFileTracingIncludes: {
+    "/*": ["src/data/demo/*.json"],
+  },
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },

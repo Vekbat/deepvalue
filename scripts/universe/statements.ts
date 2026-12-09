@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { SourcedValue } from "../../src/data/model";
 import type { CompanySnapshot } from "../../src/data/providers/demo";
+import { PREDECESSOR_CIK } from "../../src/data/providers/edgar/provider";
 import { DEMO_DIR } from "./manifest";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -101,9 +102,19 @@ async function main(): Promise<void> {
       const cited = revenueSource && revenueSource.kind === "reported" ? financials.filings[revenueSource.filing] : undefined;
       const filing = cited?.form?.startsWith("10-K") ? cited : [...financials.filings].filter((f) => f.form.startsWith("10-K")).sort((a, b) => b.filed.localeCompare(a.filed))[0];
       if (!filing) throw new Error("no 10-K in the snapshot");
-      const cik = String(Number(financials.identity.cik));
-      const base = `https://www.sec.gov/Archives/edgar/data/${cik}/${filing.accession.replace(/-/g, "")}`;
-      const summary = await secText(`${base}/FilingSummary.xml`, userAgent);
+      // A filing made before a successor issuer took over sits under the predecessor's CIK.
+      const ciks = [financials.identity.cik, PREDECESSOR_CIK[financials.identity.cik]?.cik].filter((c): c is string => Boolean(c));
+      let base = "";
+      let summary = "";
+      for (const cik of ciks) {
+        base = `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${filing.accession.replace(/-/g, "")}`;
+        try {
+          summary = await secText(`${base}/FilingSummary.xml`, userAgent);
+          break;
+        } catch (error) {
+          if (cik === ciks.at(-1)) throw error;
+        }
+      }
       const reports = [...summary.matchAll(/<Report[^>]*>([\s\S]*?)<\/Report>/g)].map((m) => ({
         short: /<ShortName>([\s\S]*?)<\/ShortName>/.exec(m[1])?.[1] ?? "",
         file: /<HtmlFileName>([\s\S]*?)<\/HtmlFileName>/.exec(m[1])?.[1] ?? "",
@@ -113,9 +124,12 @@ async function main(): Promise<void> {
       await mkdir(dir, { recursive: true });
       const found: Record<string, string> = {};
       for (const s of STATEMENTS) {
+        // A statement titled "... Operations and Comprehensive Income" is the income statement when there is no other.
+        const loose = s.file === "income" ? /parenthetical|details|segment/i : s.avoid;
         const pick =
           reports.find((r) => r.category === "Statements" && s.match.test(r.short) && !s.avoid.test(r.short)) ??
-          reports.find((r) => s.match.test(r.short) && !s.avoid.test(r.short));
+          reports.find((r) => s.match.test(r.short) && !s.avoid.test(r.short)) ??
+          reports.find((r) => r.category === "Statements" && s.match.test(r.short) && !loose.test(r.short));
         if (!pick?.file) continue;
         const html = await secText(`${base}/${pick.file}`, userAgent);
         await writeFile(join(dir, `${s.file}.txt`), `${pick.short}\n${tableText(html)}\n`);

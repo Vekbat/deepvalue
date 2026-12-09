@@ -4,6 +4,8 @@
 // app works for anyone who opens it.
 // =============================================================================
 
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import type { PeerFigures } from "../../workspace/peers";
 import { isSavedTicker, SAVED_TICKERS, UNIVERSE, hasSnapshot } from "../universe";
 import { displayName, searchUniverse } from "../universe/directory";
@@ -59,8 +61,11 @@ export const isDemoTicker = (ticker: string): boolean => isSavedTicker(ticker);
 export async function loadSnapshot(ticker: string): Promise<CompanySnapshot> {
   const symbol = ticker.trim().toUpperCase();
   if (!isDemoTicker(symbol)) throw new NotInDemoError(symbol);
-  const snapshotModule = (await import(`../demo/${symbol}.json`)) as { default: CompanySnapshot };
-  return snapshotModule.default;
+  // Read from disk rather than imported: an import compiles every snapshot (about 60 MB for 400 companies)
+  // into the server bundle a second time. next.config.ts includes the folder in each server function.
+  if (!/^[A-Z][A-Z0-9-]{0,9}$/.test(symbol)) throw new NotInDemoError(symbol);
+  const text = await readFile(join(process.cwd(), "src", "data", "demo", `${symbol}.json`), "utf8");
+  return JSON.parse(text) as CompanySnapshot;
 }
 
 const savedIndex: CompanySearchResult[] = UNIVERSE.entries
