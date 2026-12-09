@@ -20,6 +20,8 @@ export interface TagCandidate {
   sign?: -1;
   /** Shown with the value when the tag is a near match, not an exact one. */
   note?: string;
+  /** Read only when no other tag of the line has a value for the period (a gross figure, say). */
+  fallback?: true;
 }
 
 export interface LineRule {
@@ -42,8 +44,18 @@ export interface LineRule {
    * "first" (the default) takes the first tag in the list that has a value.
    * "largest" takes the biggest, for lines where a company may use one tag for
    * the whole amount and another for a small part of it.
+   * "total" is for a total that other lines add up to (revenue): the tag that the
+   * filing's own figures tie to (see totalOf), else the largest when the first is
+   * plainly a part of it, else the first.
    */
-  pick?: "first" | "largest";
+  pick?: "first" | "largest" | "total";
+  /**
+   * For pick "total": sums that equal the total, each a list of parts, each part
+   * the tags that may carry it (the first with a value counts).
+   */
+  totalOf?: string[][][];
+  /** For pick "total": tags the total is not below (the cost of revenue, short of a gross loss). */
+  atLeast?: string[];
 }
 
 const usd = (
@@ -89,23 +101,36 @@ const amortizationRule = (statement: StatementKind): LineRule => ({
   pick: "largest",
 });
 
+const COST_OF_REVENUE = ["CostOfRevenue", "CostOfGoodsAndServicesSold", "CostOfGoodsSold", "CostOfServices"];
+
 export const LINE_RULES: LineRule[] = [
   // ── Income statement ──────────────────────────────────────────────────────
-  usd("income", "revenue", [
-    "Revenues",
-    // Utilities that split regulated and unregulated revenue tag their total operating revenues so. Ahead of
-    // the contract-revenue tags, which leave out revenue not from contracts (Duke: 31,741M of 32,237M).
-    "RegulatedAndUnregulatedOperatingRevenue",
-    "RevenueFromContractWithCustomerExcludingAssessedTax",
-    "RevenueFromContractWithCustomerIncludingAssessedTax",
-    "SalesRevenueNet",
-  ]),
-  usd("income", "costOfRevenue", [
-    "CostOfRevenue",
-    "CostOfGoodsAndServicesSold",
-    "CostOfGoodsSold",
-    "CostOfServices",
-  ]),
+  {
+    ...usd("income", "revenue", [
+      "Revenues",
+      // Utilities that split regulated and unregulated revenue tag their total operating revenues so. Ahead of
+      // the contract-revenue tags, which leave out revenue not from contracts (Duke: 31,741M of 32,237M).
+      "RegulatedAndUnregulatedOperatingRevenue",
+      "RevenueFromContractWithCustomerExcludingAssessedTax",
+      // Revenue before excise taxes (Philip Morris 82bn against 31bn net): only when nothing else is tagged.
+      { tag: "RevenueFromContractWithCustomerIncludingAssessedTax", fallback: true },
+      "SalesRevenueNet",
+    ]),
+    // A company may tag a part of its revenue with one of these and the total with another (General Mills'
+    // Revenues of 2.1bn against 19bn of contract revenue; NetApp, Emerson). The total is the one its cost of
+    // revenue and gross profit, or its operating income and total costs, add up to. Without those, the largest
+    // when the first is under half of it or below the cost of revenue; else the first. Contract revenue can
+    // exceed the total when the total takes off hedging losses or rebates (EQT, Mastercard), so the largest
+    // is not taken on its own.
+    pick: "total",
+    totalOf: [
+      [["GrossProfit"], COST_OF_REVENUE],
+      [["OperatingIncomeLoss"], ["CostsAndExpenses"]],
+      [["OperatingIncomeLoss"], ["OperatingExpenses"]],
+    ],
+    atLeast: COST_OF_REVENUE,
+  },
+  usd("income", "costOfRevenue", COST_OF_REVENUE),
   usd("income", "grossProfit", ["GrossProfit"]),
   {
     ...usd("income", "researchAndDevelopmentExpenses", [

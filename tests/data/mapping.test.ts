@@ -741,6 +741,49 @@ describe("utility revenue", () => {
   });
 });
 
+describe("revenue when a company tags a part of it and the total with different tags", () => {
+  const scaled = (rows: RawFact[], factor: number): RawFact[] => rows.map((row) => ({ ...row, val: Math.round(row.val * factor) }));
+
+  it("takes the larger when the first is below the cost of revenue, as General Mills' Revenues of 2.1bn against 19bn", () => {
+    const facts = baseFacts();
+    facts.RevenueFromContractWithCustomerExcludingAssessedTax = facts.Revenues!;
+    facts.Revenues = scaled(facts.Revenues!, 0.11);
+    const company = build(facts);
+    expect(company.annual.incomeStatements[1]!.revenue).toMatchObject({ value: 1120, source: { tag: "RevenueFromContractWithCustomerExcludingAssessedTax" } });
+    expect(value(company.ltm.incomeStatement!.revenue)).toBe(1270);
+    expect(value(company.quarterly.incomeStatements.at(-1)!.revenue)).toBe(340);
+  });
+
+  it("takes the tag that cost of revenue plus gross profit add up to, though the first is most of it (NetApp)", () => {
+    const facts = baseFacts();
+    facts.RevenueFromContractWithCustomerExcludingAssessedTax = facts.Revenues!;
+    facts.Revenues = scaled(facts.Revenues!, 0.9);
+    facts.GrossProfit = facts.Revenues.map((row, i) => ({ ...row, val: facts.RevenueFromContractWithCustomerExcludingAssessedTax![i]!.val - facts.CostOfRevenue![i]!.val }));
+    expect(build(facts).annual.incomeStatements[1]!.revenue).toMatchObject({ value: 1120, source: { tag: "RevenueFromContractWithCustomerExcludingAssessedTax" } });
+  });
+
+  it("keeps the total that operating income and total costs add up to when contract revenue is larger (EQT's hedging losses)", () => {
+    const facts = baseFacts();
+    facts.RevenueFromContractWithCustomerExcludingAssessedTax = scaled(facts.Revenues!, 1.6);
+    facts.CostsAndExpenses = facts.Revenues!.map((row, i) => ({ ...row, val: row.val - facts.OperatingIncomeLoss![i]!.val }));
+    expect(build(facts).annual.incomeStatements[1]!.revenue).toMatchObject({ value: 1120, source: { tag: "Revenues" } });
+  });
+
+  it("keeps the first when nothing shows it is a part and it is not far below the other", () => {
+    const facts = baseFacts();
+    facts.RevenueFromContractWithCustomerExcludingAssessedTax = scaled(facts.Revenues!, 1.2);
+    expect(build(facts).annual.incomeStatements[1]!.revenue).toMatchObject({ value: 1120, source: { tag: "Revenues" } });
+  });
+
+  it("reads revenue including excise taxes only when nothing else is tagged (Philip Morris)", () => {
+    const facts = baseFacts();
+    facts.RevenueFromContractWithCustomerIncludingAssessedTax = scaled(facts.Revenues!, 2.6);
+    expect(value(build(facts).annual.incomeStatements[1]!.revenue)).toBe(1120);
+    delete facts.Revenues;
+    expect(value(build(facts).annual.incomeStatements[1]!.revenue)).toBe(Math.round(1120 * 2.6));
+  });
+});
+
 describe("a quarter whose start is unknown", () => {
   // The second-quarter 10-Q is missing from the SEC's data, so the third quarter's start is not known.
   const withoutQ2 = (): Facts => {

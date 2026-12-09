@@ -467,16 +467,21 @@ class Resolver {
     });
   }
 
-  /** Applies the rule's choice among its tags: the first with a value, or the largest. */
+  /** Applies the rule's choice among its tags: the first with a value, the largest, or the total. */
   private pick(rule: LineRule, evaluate: (candidate: TagCandidate) => SourcedValue | null): SourcedValue | null {
-    let best: SourcedValue | null = null;
-    for (const candidate of rule.candidates) {
-      const value = evaluate(candidate);
-      if (!value) continue;
-      if (rule.pick !== "largest") return value;
-      if (!best || Math.abs(value.value) > Math.abs(best.value)) best = value;
-    }
-    return best;
+    const main = rule.candidates.filter((candidate) => !candidate.fallback);
+    const pickFrom = (candidates: TagCandidate[]): SourcedValue | null => {
+      if (rule.pick === "total") return pickTotal(rule, candidates, evaluate);
+      let best: SourcedValue | null = null;
+      for (const candidate of candidates) {
+        const value = evaluate(candidate);
+        if (!value) continue;
+        if (rule.pick !== "largest") return value;
+        if (!best || Math.abs(value.value) > Math.abs(best.value)) best = value;
+      }
+      return best;
+    };
+    return pickFrom(main) ?? (main.length < rule.candidates.length ? pickFrom(rule.candidates.filter((candidate) => candidate.fallback)) : null);
   }
 
   fullYear(rule: LineRule, year: FiscalYear): SourcedValue | null {
@@ -558,6 +563,47 @@ class Resolver {
       return fact ? this.reported(candidate, fact) : null;
     });
   }
+}
+
+/** How close a tag must come to a sum of the filing's other figures to be taken as the total they add up to. */
+const TOTAL_TIE = 0.01;
+
+/**
+ * The total among a line's tags, for one period: the tag that the period's own figures add up to (cost of
+ * revenue plus gross profit, say), else the largest when the first is plainly a part of it (under half of it,
+ * or below the cost of revenue the sums name), else the first.
+ */
+export function pickTotal(
+  rule: Pick<LineRule, "totalOf" | "atLeast">,
+  candidates: TagCandidate[],
+  evaluate: (candidate: TagCandidate) => SourcedValue | null,
+): SourcedValue | null {
+  const values = candidates.map(evaluate).filter((value): value is SourcedValue => value !== null);
+  if (values.length <= 1) return values[0] ?? null;
+  const part = (tags: string[]): number | null => {
+    for (const tag of tags) {
+      const value = evaluate({ tag });
+      if (value) return value.value;
+    }
+    return null;
+  };
+  let tied: { value: SourcedValue; gap: number } | null = null;
+  for (const sum of rule.totalOf ?? []) {
+    const parts = sum.map(part);
+    if (parts.some((value) => value === null)) continue;
+    const total = parts.reduce<number>((acc, value) => acc + value!, 0);
+    if (!(Math.abs(total) > 0)) continue;
+    for (const value of values) {
+      const gap = Math.abs(value.value - total) / Math.abs(total);
+      if (gap <= TOTAL_TIE && (!tied || gap < tied.gap)) tied = { value, gap };
+    }
+  }
+  if (tied) return tied.value;
+  const first = values[0]!;
+  const largest = values.reduce((a, b) => (b.value > a.value ? b : a));
+  const floor = rule.atLeast ? part(rule.atLeast) : null;
+  const partial = first.value < largest.value * 0.5 || (floor !== null && first.value < floor && largest.value >= floor);
+  return partial ? largest : first;
 }
 
 // ── Derived lines ───────────────────────────────────────────────────────────
