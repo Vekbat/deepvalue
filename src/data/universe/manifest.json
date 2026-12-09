@@ -781,9 +781,9 @@
    "state": "covered",
    "addedToIndex": "2017-03-20",
    "fiscalYearEnd": "1226",
-   "capturedAt": "2026-12-09T05:18:23.833Z",
+   "capturedAt": "2026-12-09T06:20:59.115Z",
    "flags": [
-    "DCF 0.17x the share price"
+    "DCF 0.18x the share price"
    ],
    "gates": {
     "history": {
@@ -1033,13 +1033,11 @@
    "sic": "1311",
    "group": "Oil & Gas Exploration & Production",
    "gicsSector": "Energy",
-   "state": "not-covered",
+   "state": "covered",
    "addedToIndex": "1997-07-28",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:44.820Z",
-   "flags": [
-    "DCF value per share -12.35"
-   ],
+   "capturedAt": "2026-12-09T06:20:59.475Z",
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -1051,8 +1049,7 @@
      "pass": true
     },
     "keyLines": {
-     "pass": false,
-     "detail": "missing: FY revenue, LTM revenue"
+     "pass": true
     },
     "shares": {
      "pass": true
@@ -1061,12 +1058,9 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
-   },
-   "reason": "Not covered yet: its revenue is filed only by product (oil, gas, natural gas liquids), which the SEC's structured data leaves out. Reading the filing itself is planned.",
-   "manual": true
+   }
   },
   {
    "ticker": "APD",
@@ -1903,10 +1897,10 @@
    "sic": "3533",
    "group": "Oil & Gas Equipment & Services",
    "gicsSector": "Energy",
-   "state": "not-covered",
+   "state": "covered",
    "addedToIndex": "2017-07-07",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:45.672Z",
+   "capturedAt": "2026-12-09T06:20:59.709Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -1921,8 +1915,7 @@
      "pass": true
     },
     "keyLines": {
-     "pass": false,
-     "detail": "missing: FY diluted shares, LTM diluted shares"
+     "pass": true
     },
     "shares": {
      "pass": true
@@ -1931,12 +1924,9 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
-   },
-   "reason": "Not covered yet: its share counts and earnings per share are filed only by share class, which the SEC's structured data leaves out. Reading them from the filing itself is planned.",
-   "manual": true
+   }
   },
   {
    "ticker": "BLK",
@@ -3512,7 +3502,7 @@
    "state": "covered",
    "addedToIndex": "1993-12-01",
    "fiscalYearEnd": "0731",
-   "capturedAt": "2026-12-09T05:18:26.561Z",
+   "capturedAt": "2026-12-09T06:21:00.120Z",
    "flags": [],
    "gates": {
     "history": {
@@ -3548,10 +3538,10 @@
    "state": "covered",
    "addedToIndex": "2022-09-19",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T05:18:26.598Z",
+   "capturedAt": "2026-12-09T06:21:00.383Z",
    "flags": [
     "tax rate 76.7%",
-    "terminal value 116.3% of EV"
+    "terminal value 129.4% of EV"
    ],
    "gates": {
     "history": {
@@ -3695,11 +3685,8 @@
    "state": "covered",
    "addedToIndex": "2025-12-22",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T05:18:26.748Z",
-   "flags": [
-    "no D&A found",
-    "DCF 0.19x the share price"
-   ],
+   "capturedAt": "2026-12-09T06:21:00.607Z",
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -3808,12 +3795,11 @@
    "state": "covered",
    "addedToIndex": "2016-11-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T05:18:26.911Z",
+   "capturedAt": "2026-12-09T06:21:02.300Z",
    "flags": [
-    "capex 76.7% of revenue",
-    "net debt 7.2x EBITDA",
-    "terminal value 183.1% of EV",
-    "DCF 0.02x the share price"
+    "capex 76.6% of revenue",
+    "terminal value 172.2% of EV",
+    "DCF 0.07x the share price"
    ],
    "gates": {
     "history": {
@@ -3995,10 +3981,10 @@
    "sic": "3523",
    "group": "Agricultural & Farm Machinery",
    "gicsSector": "Industrials",
-   "state": "not-covered",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1031",
-   "capturedAt": "2026-12-09T04:13:47.739Z",
+   "capturedAt": "2026-12-09T06:21:03.258Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -4013,8 +3999,7 @@
      "pass": true
     },
     "keyLines": {
-     "pass": false,
-     "detail": "missing: long-term debt (only short-term found)"
+     "pass": true
     },
     "shares": {
      "pass": true
@@ -4023,12 +4008,10 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    },
-   "reason": "Not covered yet: its debt is filed under finance-segment or company-specific tags that the SEC's structured data leaves out, so its enterprise value cannot be built reliably. Reading the filing itself is planned.",
-   "manual": true
+   "note": "Debt is the consolidated figure, John Deere Financial's borrowings included: Deere's filings do not separate equipment operations' debt from the finance arm's, so net debt is larger than a banker's industrial-only figure would be."
   },
   {
    "ticker": "DECK",
@@ -4501,8 +4484,10 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T05:18:27.581Z",
-   "flags": [],
+   "capturedAt": "2026-12-09T06:21:03.979Z",
+   "flags": [
+    "terminal value 110.6% of EV"
+   ],
    "gates": {
     "history": {
      "pass": true
@@ -5166,9 +5151,9 @@
    "state": "covered",
    "addedToIndex": "2009-07-24",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T05:18:28.774Z",
+   "capturedAt": "2026-12-09T06:21:04.714Z",
    "flags": [
-    "terminal value 103.5% of EV"
+    "terminal value 104.1% of EV"
    ],
    "gates": {
     "history": {
@@ -5526,10 +5511,10 @@
    "sic": "3711",
    "group": "Automobile Manufacturers",
    "gicsSector": "Consumer Discretionary",
-   "state": "not-covered",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:50.293Z",
+   "capturedAt": "2026-12-09T06:21:05.209Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5542,8 +5527,7 @@
      "pass": true
     },
     "keyLines": {
-     "pass": false,
-     "detail": "missing: total debt"
+     "pass": true
     },
     "shares": {
      "pass": true
@@ -5552,12 +5536,10 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    },
-   "reason": "Not covered yet: its debt is filed under finance-segment or company-specific tags that the SEC's structured data leaves out, so its enterprise value cannot be built reliably. Reading the filing itself is planned.",
-   "manual": true
+   "note": "Net debt counts the Company excluding Ford Credit's debt only: Ford Credit's borrowings fund its loans and leases and its interest is already in operating costs, so, as a banker would, they are left out (cash is the consolidated figure)."
   },
   {
    "ticker": "FANG",
@@ -5755,7 +5737,7 @@
    "state": "covered-with-notes",
    "addedToIndex": "2026-06-01",
    "fiscalYearEnd": "0531",
-   "capturedAt": "2026-12-09T05:18:29.650Z",
+   "capturedAt": "2026-12-09T06:21:05.239Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5979,7 +5961,7 @@
    "state": "covered",
    "addedToIndex": "2001-04-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T05:18:29.901Z",
+   "capturedAt": "2026-12-09T06:21:05.560Z",
    "flags": [
     "ltm-mixes-bases (LTM)"
    ],
@@ -6340,7 +6322,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T05:18:30.259Z",
+   "capturedAt": "2026-12-09T06:21:06.005Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -6615,7 +6597,7 @@
    "state": "covered",
    "addedToIndex": "2013-06-06",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T05:18:30.535Z",
+   "capturedAt": "2026-12-09T06:21:06.464Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7171,13 +7153,38 @@
    "sic": "3724",
    "group": "Aerospace & Defense",
    "gicsSector": "Industrials",
-   "state": "not-covered",
+   "state": "covered-with-notes",
    "addedToIndex": "2026-06-29",
    "fiscalYearEnd": "1231",
    "flags": [
-    "capture failed: No annual reports with financial data were found for Honeywell Aerospace."
+    "ltm-mixes-bases (LTM)"
    ],
-   "reason": "Too new: it has not yet filed an annual report, and the models start from at least three years of filed history."
+   "note": "Honeywell Aerospace was spun off from Honeywell in June 2026. Its years before then are Honeywell's Aerospace Technologies segment from Honeywell's 10-Ks (revenue, segment profit as operating income, D&A, capital expenditure), not full statements; its quarters, debt and share count are its own.",
+   "capturedAt": "2026-12-09T06:21:06.914Z",
+   "gates": {
+    "history": {
+     "pass": false,
+     "detail": "years before the spin-off are the parent's segment, not full statements; 5 fiscal years, 8 quarters (gaps)"
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "keyLines": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "HOOD",
@@ -7356,13 +7363,11 @@
    "sic": "2060",
    "group": "Packaged Foods & Meats",
    "gicsSector": "Consumer Staples",
-   "state": "not-covered",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:52.059Z",
-   "flags": [
-    "DCF value per share 0.00"
-   ],
+   "capturedAt": "2026-12-09T06:21:07.244Z",
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -7374,8 +7379,7 @@
      "pass": true
     },
     "keyLines": {
-     "pass": false,
-     "detail": "missing: FY diluted shares, LTM diluted shares"
+     "pass": true
     },
     "shares": {
      "pass": true
@@ -7384,12 +7388,9 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
-   },
-   "reason": "Not covered yet: its share counts and earnings per share are filed only by share class, which the SEC's structured data leaves out. Reading them from the filing itself is planned.",
-   "manual": true
+   }
   },
   {
    "ticker": "HUBB",
@@ -7965,7 +7966,7 @@
    "state": "covered",
    "addedToIndex": "2008-06-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T05:18:31.943Z",
+   "capturedAt": "2026-12-09T06:21:07.558Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8612,7 +8613,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "0130",
-   "capturedAt": "2026-12-09T05:18:32.710Z",
+   "capturedAt": "2026-12-09T06:21:07.886Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9216,7 +9217,7 @@
    "state": "covered",
    "addedToIndex": "2012-09-05",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T05:18:33.429Z",
+   "capturedAt": "2026-12-09T06:21:08.352Z",
    "flags": [
     "net debt 7.7x EBITDA"
    ],
@@ -10102,10 +10103,8 @@
    "state": "covered",
    "addedToIndex": "2026-06-22",
    "fiscalYearEnd": "0130",
-   "capturedAt": "2026-12-09T05:18:34.468Z",
-   "flags": [
-    "DCF 0.19x the share price"
-   ],
+   "capturedAt": "2026-12-09T06:21:08.624Z",
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -10893,10 +10892,10 @@
    "sic": "1531",
    "group": "Homebuilding",
    "gicsSector": "Consumer Discretionary",
-   "state": "not-covered",
+   "state": "covered",
    "addedToIndex": "2019-09-26",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:55.812Z",
+   "capturedAt": "2026-12-09T06:21:08.809Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -10911,8 +10910,7 @@
      "pass": true
     },
     "keyLines": {
-     "pass": false,
-     "detail": "missing: total debt"
+     "pass": true
     },
     "shares": {
      "pass": true
@@ -10921,12 +10919,10 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    },
-   "reason": "Not covered yet: its debt is filed under finance-segment or company-specific tags that the SEC's structured data leaves out, so its enterprise value cannot be built reliably. Reading the filing itself is planned.",
-   "manual": true
+   "note": "Net debt counts the homebuilding senior notes only: NVR's mortgage banking arm funds the mortgages it sells and its costs are in operating costs, so, as a banker would, its borrowings are left out (cash is the consolidated figure)."
   },
   {
    "ticker": "NWSA",
@@ -11469,10 +11465,10 @@
    "sic": "3711",
    "group": "Construction Machinery & Heavy Transportation Equipment",
    "gicsSector": "Industrials",
-   "state": "not-covered",
+   "state": "covered",
    "addedToIndex": "1980-12-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:56.368Z",
+   "capturedAt": "2026-12-09T06:21:09.736Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -11487,8 +11483,7 @@
      "pass": true
     },
     "keyLines": {
-     "pass": false,
-     "detail": "missing: total debt"
+     "pass": true
     },
     "shares": {
      "pass": true
@@ -11497,12 +11492,10 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    },
-   "reason": "Not covered yet: its debt is filed under finance-segment or company-specific tags that the SEC's structured data leaves out, so its enterprise value cannot be built reliably. Reading the filing itself is planned.",
-   "manual": true
+   "note": "Net debt counts Truck, Parts and Other's debt only, which is none: PACCAR Financial Services' borrowings fund its loans and leases and its interest is already in operating costs, so, as a banker would, they are left out (cash is the consolidated figure)."
   },
   {
    "ticker": "PCG",
@@ -11514,14 +11507,12 @@
    "state": "covered",
    "addedToIndex": "2022-10-03",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T05:18:36.378Z",
+   "capturedAt": "2026-12-09T06:21:10.189Z",
    "flags": [
-    "no D&A found",
     "capex 47.3% of revenue",
-    "net debt 12.7x EBITDA",
     "tax rate -11.6%",
-    "terminal value 5160.1% of EV",
-    "DCF value per share -29.61"
+    "terminal value 178.5% of EV",
+    "DCF value per share -20.11"
    ],
    "gates": {
     "history": {
@@ -12995,27 +12986,22 @@
    "sic": "4833",
    "group": "Movies & Entertainment",
    "gicsSector": "Communication Services",
-   "state": "not-covered",
+   "state": "covered",
    "addedToIndex": "1994-09-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:58.745Z",
+   "capturedAt": "2026-12-09T06:21:10.211Z",
    "flags": [
-    "EBITDA not positive",
-    "latest fiscal year ends 2024-12-31",
-    "ltm-mixes-bases (LTM)",
-    "DCF value per share -28.90"
+    "tax rate -425.0%"
    ],
    "gates": {
     "history": {
-     "pass": false,
-     "detail": "2 fiscal years, 5 quarters (gaps); latest filed period 2026-09-30 not in data (data ends 2025-06-30)"
+     "pass": true
     },
     "traceable": {
      "pass": true
     },
     "balance": {
-     "pass": false,
-     "detail": "1 balance sheets"
+     "pass": true
     },
     "keyLines": {
      "pass": true
@@ -13027,12 +13013,10 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    },
-   "reason": "Not covered yet: its 2025 is split between Paramount Global's filings (to August 6) and Skydance's (from August 7), so there is no full year of history to model.",
-   "manual": true
+   "note": "Skydance acquired Paramount Global on August 7, 2025. Its 2025 is Paramount Global's figures to August 6 plus Paramount Skydance's from August 7, both as its 10-K prints them; its years before are Paramount Global's."
   },
   {
    "ticker": "SLB",
@@ -13552,13 +13536,11 @@
    "sic": "2080",
    "group": "Distillers & Vintners",
    "gicsSector": "Consumer Staples",
-   "state": "not-covered",
+   "state": "covered",
    "addedToIndex": "2005-07-01",
    "fiscalYearEnd": "0228",
-   "capturedAt": "2026-12-09T04:13:59.267Z",
-   "flags": [
-    "DCF value per share 0.00"
-   ],
+   "capturedAt": "2026-12-09T06:21:10.556Z",
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -13570,8 +13552,7 @@
      "pass": true
     },
     "keyLines": {
-     "pass": false,
-     "detail": "missing: FY diluted shares, LTM diluted shares"
+     "pass": true
     },
     "shares": {
      "pass": true
@@ -13580,12 +13561,9 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
-   },
-   "reason": "Not covered yet: its share counts and earnings per share are filed only by share class, which the SEC's structured data leaves out. Reading them from the filing itself is planned.",
-   "manual": true
+   }
   },
   {
    "ticker": "SW",
@@ -14057,7 +14035,7 @@
    "state": "covered",
    "addedToIndex": "2025-03-24",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T05:18:38.997Z",
+   "capturedAt": "2026-12-09T06:21:10.905Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14165,7 +14143,7 @@
    "state": "covered",
    "addedToIndex": "2024-11-26",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T05:18:39.129Z",
+   "capturedAt": "2026-12-09T06:21:11.080Z",
    "flags": [
     "EBITDA margin 82.0%"
    ],
@@ -14589,10 +14567,10 @@
    "sic": "3720",
    "group": "Aerospace & Defense",
    "gicsSector": "Industrials",
-   "state": "not-covered",
+   "state": "covered",
    "addedToIndex": "1978-12-31",
    "fiscalYearEnd": "0102",
-   "capturedAt": "2026-12-09T04:14:00.316Z",
+   "capturedAt": "2026-12-09T06:21:11.373Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -14607,8 +14585,7 @@
      "pass": true
     },
     "keyLines": {
-     "pass": false,
-     "detail": "missing: total debt"
+     "pass": true
     },
     "shares": {
      "pass": true
@@ -14617,12 +14594,10 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    },
-   "reason": "Not covered yet: its debt is filed under finance-segment or company-specific tags that the SEC's structured data leaves out, so its enterprise value cannot be built reliably. Reading the filing itself is planned.",
-   "manual": true
+   "note": "Net debt counts the Manufacturing group's debt only: the Finance group's borrowings fund its loans and leases and its interest is already in operating costs, so, as a banker would, they are left out (cash is the consolidated figure)."
   },
   {
    "ticker": "TYL",
@@ -14940,7 +14915,7 @@
    "state": "covered",
    "addedToIndex": "2014-09-20",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T05:18:39.944Z",
+   "capturedAt": "2026-12-09T06:21:11.607Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14985,13 +14960,11 @@
    "sic": "7389",
    "group": "Transaction & Payment Processing Services",
    "gicsSector": "Financials",
-   "state": "not-covered",
+   "state": "covered",
    "addedToIndex": "2009-12-21",
    "fiscalYearEnd": "0930",
-   "capturedAt": "2026-12-09T04:14:00.698Z",
-   "flags": [
-    "DCF value per share 0.00"
-   ],
+   "capturedAt": "2026-12-09T06:21:11.951Z",
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -15003,8 +14976,7 @@
      "pass": true
     },
     "keyLines": {
-     "pass": false,
-     "detail": "missing: FY diluted shares, LTM diluted shares"
+     "pass": true
     },
     "shares": {
      "pass": true
@@ -15013,12 +14985,9 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
-   },
-   "reason": "Not covered yet: its share counts and earnings per share are filed only by share class, which the SEC's structured data leaves out. Reading them from the filing itself is planned.",
-   "manual": true
+   }
   },
   {
    "ticker": "VEEV",
@@ -15425,13 +15394,36 @@
    "sic": "0100",
    "group": "Agricultural Products & Services",
    "gicsSector": "Consumer Staples",
-   "state": "not-covered",
+   "state": "covered-with-notes",
    "addedToIndex": "2026-10-01",
    "fiscalYearEnd": "1231",
-   "flags": [
-    "capture failed: No annual reports with financial data were found for Vylor."
-   ],
-   "reason": "Too new: it has not yet filed an annual report, and the models start from at least three years of filed history."
+   "flags": [],
+   "note": "Vylor was spun off from Corteva in 2026. Its periods before its own first quarterly report are Corteva's Seed segment from Corteva's 10-Ks and 10-Qs (revenue, segment EBITDA less D&A as operating income, D&A, capital expenditure), not full statements; its debt and share count are its own.",
+   "capturedAt": "2026-12-09T06:21:12.547Z",
+   "gates": {
+    "history": {
+     "pass": false,
+     "detail": "years before the spin-off are the parent's segment, not full statements; 5 fiscal years, 8 quarters"
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "keyLines": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "VZ",
@@ -16130,7 +16122,7 @@
    "state": "covered",
    "addedToIndex": "2001-08-07",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T05:18:41.190Z",
+   "capturedAt": "2026-12-09T06:21:13.497Z",
    "flags": [],
    "gates": {
     "history": {

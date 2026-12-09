@@ -259,6 +259,18 @@
   ],
   "basis": "reviewed"
  },
+ "APA": {
+  "group": "Oil & Gas Exploration & Production",
+  "tickers": [
+   "EQT",
+   "EXE",
+   "FANG",
+   "DVN",
+   "OXY",
+   "EOG"
+  ],
+  "basis": "rule"
+ },
  "APD": {
   "group": "Industrial gases and specialty chemicals",
   "tickers": [
@@ -486,6 +498,18 @@
    "DASH"
   ],
   "basis": "reviewed"
+ },
+ "BKR": {
+  "group": "Oil & Gas Equipment & Services",
+  "tickers": [
+   "HAL",
+   "SLB",
+   "EOG",
+   "OXY",
+   "DVN"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Oil & Gas Equipment & Services; filled from the Energy sector by nearest industry code and size."
  },
  "BMY": {
   "group": "Large-cap pharmaceuticals",
@@ -1023,6 +1047,18 @@
   ],
   "basis": "reviewed"
  },
+ "DE": {
+  "group": "Agricultural & Farm Machinery",
+  "tickers": [
+   "CMI",
+   "ETN",
+   "CAT",
+   "JCI",
+   "CARR"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Agricultural & Farm Machinery; filled from the Industrials sector by nearest industry code and size."
+ },
  "DECK": {
   "group": "Footwear and apparel brands",
   "tickers": [
@@ -1153,7 +1189,7 @@
    "D",
    "SRE",
    "PCG",
-   "NEE"
+   "CNP"
   ],
   "basis": "rule"
  },
@@ -1439,6 +1475,18 @@
    "DASH"
   ],
   "basis": "reviewed"
+ },
+ "F": {
+  "group": "Automobile Manufacturers",
+  "tickers": [
+   "GM",
+   "TSLA",
+   "APTV",
+   "HD",
+   "LOW"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Automobile Manufacturers; filled from the Consumer Discretionary sector by nearest industry code and size."
  },
  "FANG": {
   "group": "Oil and gas producers",
@@ -1868,6 +1916,18 @@
   ],
   "basis": "reviewed"
  },
+ "HONA": {
+  "group": "Aerospace & Defense",
+  "tickers": [
+   "TXT",
+   "LHX",
+   "HII",
+   "TDG",
+   "HWM",
+   "NOC"
+  ],
+  "basis": "rule"
+ },
  "HPE": {
   "group": "Enterprise IT infrastructure",
   "tickers": [
@@ -1913,6 +1973,18 @@
   ],
   "basis": "reviewed",
   "note": "Dental and medical distribution has few listed peers, so large specialty distributors are included."
+ },
+ "HSY": {
+  "group": "Packaged Foods & Meats",
+  "tickers": [
+   "HRL",
+   "SJM",
+   "GIS",
+   "MKC",
+   "KHC",
+   "MDLZ"
+  ],
+  "basis": "rule"
  },
  "HUBB": {
   "group": "Electrical products",
@@ -2269,12 +2341,12 @@
  "LHX": {
   "group": "Aerospace & Defense",
   "tickers": [
+   "HONA",
+   "TXT",
    "HII",
    "NOC",
    "TDG",
-   "GE",
-   "HWM",
-   "GD"
+   "GE"
   ],
   "basis": "rule"
  },
@@ -2810,6 +2882,18 @@
   "basis": "reviewed",
   "note": "Steel Dynamics is the only other steel maker; others are cyclical metals and construction materials names."
  },
+ "NVR": {
+  "group": "Homebuilding",
+  "tickers": [
+   "PHM",
+   "LEN",
+   "DHI",
+   "YUM",
+   "NCLH"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Homebuilding; filled from the Consumer Discretionary sector by nearest industry code and size."
+ },
  "NWSA": {
   "group": "News and media publishing",
   "tickers": [
@@ -2965,6 +3049,18 @@
    "JKHY"
   ],
   "basis": "reviewed"
+ },
+ "PCAR": {
+  "group": "Construction Machinery & Heavy Transportation Equipment",
+  "tickers": [
+   "CMI",
+   "WAB",
+   "CAT",
+   "HON",
+   "HONA"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Construction Machinery & Heavy Transportation Equipment; filled from the Industrials sector by nearest industry code and size."
  },
  "PCG": {
   "group": "Regulated electric and gas utilities",
@@ -3337,6 +3433,18 @@
   ],
   "basis": "reviewed"
  },
+ "SKYD": {
+  "group": "Movies & Entertainment",
+  "tickers": [
+   "LYV",
+   "NFLX",
+   "DIS",
+   "TKO",
+   "FOXA"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Movies & Entertainment; filled from the Communication Services sector by nearest industry code and size."
+ },
  "SLB": {
   "group": "Oilfield services",
   "tickers": [
@@ -3482,6 +3590,18 @@
    "P"
   ],
   "basis": "reviewed"
+ },
+ "STZ": {
+  "group": "Distillers & Vintners",
+  "tickers": [
+   "BF-B",
+   "MNST",
+   "KDP",
+   "KO",
+   "PEP"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Distillers & Vintners; filled from the Consumer Staples sector by nearest industry code and size."
  },
  "SW": {
   "group": "Packaging",
@@ -3771,6 +3891,18 @@
   ],
   "basis": "reviewed"
  },
+ "TXT": {
+  "group": "Aerospace & Defense",
+  "tickers": [
+   "HII",
+   "HONA",
+   "TDG",
+   "LHX",
+   "HWM",
+   "NOC"
+  ],
+  "basis": "rule"
+ },
  "TYL": {
   "group": "Vertical and public-sector software",
   "tickers": [
@@ -3848,6 +3980,18 @@
   ],
   "basis": "reviewed",
   "note": "No listed equipment-rental peer is available; compared with distributors and equipment makers."
+ },
+ "V": {
+  "group": "Transaction & Payment Processing Services",
+  "tickers": [
+   "MA",
+   "PYPL",
+   "XYZ",
+   "FISV",
+   "FIS",
+   "GPN"
+  ],
+  "basis": "rule"
  },
  "VEEV": {
   "group": "Vertical and enterprise software",
@@ -3962,6 +4106,18 @@
    "ABBV"
   ],
   "basis": "reviewed"
+ },
+ "VYLR": {
+  "group": "Agricultural Products & Services",
+  "tickers": [
+   "ADM",
+   "BG",
+   "MNST",
+   "STZ",
+   "SJM"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Agricultural Products & Services; filled from the Consumer Staples sector by nearest industry code and size."
  },
  "VZ": {
   "group": "Telecom and cable",
@@ -4088,8 +4244,8 @@
  "XEL": {
   "group": "Multi-Utilities",
   "tickers": [
-   "DTE",
    "SRE",
+   "DTE",
    "ED",
    "D",
    "CNP",
