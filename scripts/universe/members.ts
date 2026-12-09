@@ -172,7 +172,7 @@ async function main(): Promise<void> {
     const unsupported = unsupportedIndustry(sic) ?? (/\bREITs?\b/.test(row.gicsSubIndustry) ? "real estate investment trust" : null);
     const before = kept.get(ticker);
     // A company marked not covered for its own reason (too new to have filed an annual report) stays so until captured again.
-    const keptReason = before?.state === "not-covered" && before.reason?.startsWith("Too new") ? before.reason : undefined;
+    const keptReason = before?.state === "not-covered" && (before.manual || before.reason?.startsWith("Too new")) ? before.reason : undefined;
     // The featured 25 keep their names; the rest take the name in common use from the table.
     const featured = (DEMO_TICKERS as readonly string[]).includes(ticker);
     const name = featured ? (before?.name ?? displayName(ticker, submissions.name ?? row.name)) : commonName(row.name) || displayName(ticker, submissions.name ?? row.name);

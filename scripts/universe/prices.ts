@@ -7,9 +7,9 @@
  *   npm run universe:prices -- --date 2026-12-08
  *   npm run universe:prices -- --only HCA KO   only these
  *
- * Sources: Financial Modeling Prep where the key's plan serves the ticker and
- * its quote is for that same day; otherwise the daily close and 52-week range
- * from Yahoo Finance's public chart data. Every price is saved with its source
+ * Source: the daily close and 52-week range from Yahoo Finance's public chart
+ * data, one source for every company. With --fmp, Financial Modeling Prep is
+ * tried first where the key's plan serves the ticker for that same day. Every price is saved with its source
  * and date. The 52-week range is the lowest low and highest high of the year
  * ending on that day. Market value is left to the app (price × diluted shares).
  *
@@ -93,7 +93,8 @@ async function main(): Promise<void> {
   const date = args.includes("--date") ? args[args.indexOf("--date") + 1] : (await yahooYear("AAPL")).at(-1)!.date;
   console.log(`Prices as at the close of ${date}; ${all.length} companies`);
 
-  const fmp = process.env.FMP_API_KEY ? new FmpMarketDataProvider(process.env.FMP_API_KEY) : null;
+  // FMP's free plan allows about 250 requests a day and serves only some symbols, so it is used only when asked.
+  const fmp = args.includes("--fmp") && process.env.FMP_API_KEY ? new FmpMarketDataProvider(process.env.FMP_API_KEY) : null;
   const missing: string[] = [];
   let fromFmp = 0;
   let fromYahoo = 0;

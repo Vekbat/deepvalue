@@ -117,6 +117,27 @@ async function main(): Promise<void> {
     }
   }
 
+  // A peer that has no model (not covered, or not captured) is dropped; a set left short is topped up by the rule.
+  for (const [ticker, set] of Object.entries(sets)) {
+    const subject = byTicker.get(ticker);
+    if (!subject) continue;
+    const kept = set.tickers.filter((t) => byTicker.has(t) && t !== ticker);
+    if (kept.length < Math.min(5, set.tickers.length)) {
+      // Fill first from the reviewed sets of its own peers (they stay in the same business), most named first,
+      // then by the rule.
+      const votes = new Map<string, number>();
+      for (const peer of kept) {
+        for (const candidate of sets[peer]?.tickers ?? []) {
+          if (candidate !== ticker && !kept.includes(candidate) && byTicker.has(candidate)) votes.set(candidate, (votes.get(candidate) ?? 0) + 1);
+        }
+      }
+      const fromPeers = [...votes].sort((a, b) => b[1] - a[1] || sizeGap(byTicker.get(a[0])!.revenue, subject.revenue) - sizeGap(byTicker.get(b[0])!.revenue, subject.revenue)).map(([t]) => t);
+      const fill = [...fromPeers, ...proposeSet(subject, all).tickers.filter((t) => !kept.includes(t) && !fromPeers.includes(t))];
+      set.tickers = [...kept, ...fill].slice(0, Math.max(5, Math.min(TARGET, set.tickers.length)));
+    } else {
+      set.tickers = kept;
+    }
+  }
   const sorted = Object.fromEntries(Object.entries(sets).filter(([t]) => byTicker.has(t)).sort(([a], [b]) => a.localeCompare(b)));
   await writeFile(PEERS_PATH, `${JSON.stringify(sorted, null, 1)}\n`);
   const short = Object.entries(sorted).filter(([, s]) => s.tickers.length < MINIMUM);

@@ -5,6 +5,7 @@
 // =============================================================================
 
 import { startingPeers } from "./peers";
+import { universeEntry } from "@/data/universe";
 import "server-only";
 import type { DataSourceInfo, WorkspaceData } from "@/components/workspace/WorkspaceProvider";
 import { UnsupportedCompanyError } from "@/data/mapping/build";
@@ -109,6 +110,9 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
     industryEvToEbitda: multiple.value,
   };
   const { inputs, notes, fieldNotes } = defaultInputs(toHistoricalFinancials(company), quote, reference);
+  // A company saved with one footnoted exception to the accuracy checks says what it is.
+  const coverageNote = universeEntry(company.identity.ticker)?.note;
+  if (coverageNote) notes.unshift(coverageNote);
   // A company with no saved set of its own (one read from its accounts) starts from the set nearest its industry.
   if (inputs.peers.length === 0) inputs.peers = startingPeers(company.identity.ticker, company.identity.sic).tickers;
 

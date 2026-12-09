@@ -30,8 +30,8 @@ export interface ManifestEntry extends UniverseEntry {
   gates?: Record<string, GateResult>;
   /** Anything the report flagged, in words. */
   flags?: string[];
-  /** The footnote that explains a covered-with-notes company. */
-  note?: string;
+  /** True when a person set this company's state and reason by hand, after review; a rebuild keeps them. */
+  manual?: boolean;
 }
 
 export interface Manifest {
@@ -55,7 +55,7 @@ export async function writeManifest(manifest: Manifest): Promise<void> {
   const index: UniverseIndex = {
     description: manifest.description,
     asOf: manifest.asOf,
-    entries: manifest.entries.map(({ ticker, name, cik, sic, group, gicsSector, state, reason, featured }) => ({
+    entries: manifest.entries.map(({ ticker, name, cik, sic, group, gicsSector, state, reason, note, featured }) => ({
       ticker,
       name,
       cik,
@@ -64,6 +64,7 @@ export async function writeManifest(manifest: Manifest): Promise<void> {
       ...(gicsSector ? { gicsSector } : {}),
       state,
       ...(reason ? { reason } : {}),
+      ...(note && state === "covered-with-notes" ? { note } : {}),
       ...(featured ? { featured } : {}),
     })),
   };
