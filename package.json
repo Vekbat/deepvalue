@@ -24,7 +24,8 @@
     "universe:report": "tsx --conditions=react-server --env-file=.env.local scripts/universe/report.ts",
     "universe:peers": "tsx scripts/universe/peers.ts",
     "universe:statements": "tsx --env-file=.env.local scripts/universe/statements.ts",
-    "universe:facts": "tsx --env-file=.env.local scripts/universe/facts.ts"
+    "universe:facts": "tsx --env-file=.env.local scripts/universe/facts.ts",
+    "universe:prices": "tsx --env-file=.env.local scripts/universe/prices.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",
