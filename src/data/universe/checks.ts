@@ -44,14 +44,15 @@ export type DcfDriver = "firstYearEbitda" | "marketMultiple" | "claims" | "disco
 
 /** A line as either a sourced value (saved statements) or a plain number (the workspace's statements). */
 type Line = number | { value: number } | null | undefined;
-type Statement = { [line: string]: unknown; fiscalYear?: number; date?: string };
+/** Any statement: the saved snapshots' sourced lines or the engines' plain numbers, read by line name. */
+type Statement = object & { fiscalYear?: number; date?: string };
 
 const num = (line: unknown): number | null => {
   if (typeof line === "number") return Number.isFinite(line) ? line : null;
   if (line && typeof line === "object" && "value" in line && typeof (line as { value: unknown }).value === "number") return (line as { value: number }).value;
   return null;
 };
-const get = (statement: Statement | null | undefined, key: string): number | null => (statement ? num(statement[key] as Line) : null);
+const get = (statement: Statement | null | undefined, key: string): number | null => (statement ? num((statement as Record<string, unknown>)[key] as Line) : null);
 
 /** An amount in dollars, as a reader writes it: "25.8bn", "681m". */
 export function amount(dollars: number): string {
@@ -236,7 +237,7 @@ function statementChecks(financials: CheckedFinancials): CheckFailure[] {
   ];
 
   for (const { label, income } of latest) {
-    const source = (income?.operatingIncome as { source?: { kind: string; formula?: string } } | null | undefined)?.source;
+    const source = ((income as Record<string, unknown> | undefined)?.operatingIncome as { source?: { kind: string; formula?: string } } | null | undefined)?.source;
     // Filed, or the twelve months summed from filed operating income: the company's own figure.
     if (!source || source.kind === "reported" || (source.kind === "derived" && /\(OperatingIncomeLoss\)/.test(source.formula ?? ""))) continue;
     const revenue = get(income, "revenue");
@@ -510,7 +511,9 @@ const CAPTIVE_TICKERS: readonly string[] = ["GM", "DE", "CAT"];
  */
 export function differentLens(entry: { ticker: string; group?: string | null; gicsSector?: string | null }): string | null {
   const ticker = entry.ticker.toUpperCase();
-  if (entry.gicsSector?.trim().toLowerCase() === "utilities") {
+  // Regulated utilities only: independent power producers (Constellation, Vistra, NRG) sell into markets, not on an allowed
+  // return, and are valued on EBITDA and cash flow like other energy companies.
+  if (entry.gicsSector?.trim().toLowerCase() === "utilities" && !/independent power|renewable electricity/i.test(entry.group ?? "")) {
     return "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them.";
   }
   if (entry.group?.trim().toLowerCase() === "managed health care" || MANAGED_CARE_TICKERS.includes(ticker)) {

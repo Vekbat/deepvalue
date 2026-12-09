@@ -165,7 +165,8 @@ describe("the review reason, recomputed on edit (item 2)", () => {
     expect(liveReview(lens, false, financials, results, data.quote)).toBe(lens);
     const edited = liveReview(lens, true, financials, results, data.quote);
     expect(edited.reviewEdited).toBe(true);
-    expect(edited.review).toContain("the share price on the assumptions in use");
+    expect(edited.review).toContain("The DCF on the assumptions in use is");
+    expect(edited.review).toContain("x the share price");
     // An edit that brings the DCF back in range clears it.
     const inRange = evaluate(financials, data.quote, { ...data.defaults, dcf: { ...data.defaults.dcf, waccOverride: 0.085 } });
     expect(liveReview(lens, true, financials, inRange, data.quote).review).toBeNull();
