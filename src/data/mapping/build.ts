@@ -31,6 +31,7 @@ import type {
   WarningSeverity,
 } from "../model";
 import { CALENDAR_ANCHOR_TAGS, rulesFor, type LineRule, type TagCandidate } from "./lineItems";
+import { separationFor } from "./separations";
 
 // ── SEC response shapes ─────────────────────────────────────────────────────
 
@@ -186,6 +187,19 @@ class FactIndex {
     const pool = annual.length ? annual : matching;
     const best = pool.reduce<RawFact | null>((latest, row) => (!latest || row.filed > latest.filed ? row : latest), null);
     return best ? majorityScale(majoritySign(best, pool), pool) : null;
+  }
+
+  /** The value for a period as one filing states it. */
+  durationIn(tag: string, unit: string, start: string, end: string, accession: string): RawFact | null {
+    const rows = this.byTag.get(`${tag}|${unit}`)?.get(end) ?? [];
+    return rows.find((row) => row.accn === accession && row.start && Math.abs(daysApart(row.start, start)) <= START_SLACK_DAYS) ?? null;
+  }
+
+  /** Every value filed for a period, oldest filing first. */
+  durationsFor(tag: string, unit: string, start: string, end: string): RawFact[] {
+    return (this.byTag.get(`${tag}|${unit}`)?.get(end) ?? [])
+      .filter((row) => row.start && Math.abs(daysApart(row.start, start)) <= START_SLACK_DAYS)
+      .sort((a, b) => a.filed.localeCompare(b.filed));
   }
 
   /** The most recently filed value for a period of `minDays` to `maxDays` ending on `end`, whatever its start. */
@@ -405,7 +419,28 @@ export const derived = (value: number, formula: string): SourcedValue => ({
 });
 
 class Resolver {
+  /** The fiscal years (by start date) whose first-quarter revenue a later filing restated: a business sold or spun off. */
+  private readonly restatedFirstQuarters = new Set<string>();
+
   constructor(private readonly index: FactIndex) {}
+
+  /**
+   * Marks the years whose first quarter a later filing restated, from revenue: only there are the other lines' first
+   * quarters put on the later basis too, so a rounding difference in a small line (a minority share of 1m against 0)
+   * never moves a quarter on its own.
+   */
+  findRestatedFirstQuarters(revenueRule: LineRule, years: FiscalYear[]): void {
+    for (const year of years) {
+      const start = quarterStart(year, 1);
+      const end = quarterEnd(year, 1);
+      if (!start || !end) continue;
+      const restated = revenueRule.candidates.some((candidate) => {
+        const direct = this.index.duration(candidate.tag, revenueRule.unit, start, end);
+        return direct !== null && direct.val > 0 && this.restatedFirstQuarter(revenueRule, candidate, year, direct, true) !== null;
+      });
+      if (restated) this.restatedFirstQuarters.add(year.start);
+    }
+  }
 
   private reported(candidate: TagCandidate, fact: RawFact): SourcedValue {
     return {
@@ -435,7 +470,7 @@ class Resolver {
 
     if (start) {
       const direct = this.index.duration(candidate.tag, rule.unit, start, end);
-      if (direct) return this.reported(candidate, direct);
+      if (direct) return (quarter === 1 && rule.additive ? this.restatedFirstQuarter(rule, candidate, year, direct) : null) ?? this.reported(candidate, direct);
     }
     // The quarter's start is unknown when the previous quarter's filing is missing from the SEC's data, or
     // the quarter does not begin where expected: a three-month figure ending on the quarter end will do.
@@ -470,6 +505,31 @@ class Resolver {
     return derived(
       cumulative.val * sign - earlier,
       `${span} to ${cumulative.end} less the earlier quarters (${candidate.tag})`,
+    );
+  }
+
+  /**
+   * A first quarter a later filing restated: when a business is sold or spun off, the next 10-Q restates its six months
+   * and its second quarter without it, but no filing restates the first quarter on its own. The six months less the
+   * second quarter, both from that later filing, put the first quarter on the same basis as the rest of the year, when
+   * they differ from the figure as first filed by more than 2% (Becton Dickinson's first quarter of fiscal 2026: 5,252m
+   * as filed, 4,486m once its 10-Q for the half year left out the biosciences and diagnostics business; Aptiv's first
+   * quarter of 2026, 5,086m as filed, 3,032m without its Electrical Distribution Systems).
+   */
+  private restatedFirstQuarter(rule: LineRule, candidate: TagCandidate, year: FiscalYear, direct: RawFact, finding = false): SourcedValue | null {
+    if (!finding && !this.restatedFirstQuarters.has(year.start)) return null;
+    const secondEnd = quarterEnd(year, 2);
+    const secondStart = quarterStart(year, 2);
+    if (!secondEnd || !secondStart) return null;
+    const half = this.index.duration(candidate.tag, rule.unit, year.start, secondEnd);
+    if (!half || half.filed <= direct.filed) return null;
+    const second = this.index.durationIn(candidate.tag, rule.unit, secondStart, secondEnd, half.accn);
+    if (!second) return null;
+    const value = half.val - second.val;
+    if (value === direct.val || (finding && Math.abs(value - direct.val) <= Math.abs(direct.val) * MIXED_BASIS_TOLERANCE)) return null;
+    return derived(
+      value * (candidate.sign ?? 1),
+      `Six months to ${half.end} less the second quarter, both as the later filing ${half.accn} restates them; the first quarter's own filing gave ${direct.val} (${candidate.tag})`,
     );
   }
 
@@ -540,7 +600,8 @@ class Resolver {
     const lastEnd = lastYear.end;
     if (!rule.additive || !lastEnd) return null;
     const single = this.lastTwelveMonthsOneTag(rule, lastYear, currentYear, quarter);
-    if (single || rule.line !== "netIncome") return single;
+    if (single) return single;
+    if (rule.line !== "netIncome") return this.lastTwelveMonthsAcrossTags(rule, lastYear, currentYear, quarter);
     // Net income when the 10-K and the 10-Qs use different tags: the year from one, the year-to-date
     // figures from the other. Only when no part of profit goes to noncontrolling interests, so the tags
     // (profit including them, profit to shareholders, profit to common) all measure the same thing.
@@ -567,15 +628,48 @@ class Resolver {
     );
   }
 
+  /**
+   * A line the 10-K tags one way and the 10-Qs since another (Cummins' revenue: Revenues in its 2025 10-K, contract
+   * revenue in its 2026 10-Qs): the year from the one tag, the year-to-date figures from the other. Only when the two
+   * tags measure the same thing: the year's tag gives last year's year-to-date span too, at the figure the other tag
+   * gives it now (Cummins' nine months to September 2025, 25,134m under both), so no restatement lies between them.
+   * Not for one-off lines read from the annual report alone, nor for lines whose tags are parts of one another.
+   */
+  private lastTwelveMonthsAcrossTags(rule: LineRule, lastYear: FiscalYear, currentYear: FiscalYear, quarter: Quarter): SourcedValue | null {
+    if (rule.pick === "largest" || rule.annualOnly || rule.fromQuarters) return null;
+    const full = this.fullYear(rule, lastYear);
+    const source = full?.source;
+    if (!full || source?.kind !== "reported") return null;
+    const fullTag = rule.candidates.find((candidate) => candidate.tag === source.tag) ?? null;
+    if (!fullTag) return null;
+    for (const candidate of rule.candidates) {
+      if (candidate.tag === fullTag.tag) continue;
+      const current = this.yearToDate(rule, candidate, currentYear, quarter);
+      const prior = this.sameSpanAYearEarlier(rule, candidate, lastYear, current, this.yearToDate(rule, candidate, lastYear, quarter));
+      if (!current || !prior || !prior.start) continue;
+      const sameSpan = this.index.duration(fullTag.tag, rule.unit, prior.start, prior.end);
+      const priorValue = prior.val * (candidate.sign ?? 1);
+      if (!sameSpan || Math.abs(sameSpan.val * (fullTag.sign ?? 1) - priorValue) > Math.abs(priorValue) * CHECK_TOLERANCE) continue;
+      return derived(
+        full.value + (current.val - prior.val) * (candidate.sign ?? 1),
+        `Fiscal year to ${source.end} (${fullTag.tag}) plus year-to-date to ${current.end} less year-to-date to ${prior.end} (${candidate.tag}, which gives that span as ${fullTag.tag} does)`,
+      );
+    }
+    return null;
+  }
+
   private lastTwelveMonthsOneTag(rule: LineRule, lastYear: FiscalYear, currentYear: FiscalYear, quarter: Quarter): SourcedValue | null {
     const lastEnd = lastYear.end!;
     // A tag whose fiscal year is far smaller than the line's own figure for that year is a part of the line, kept
     // in the 10-Qs after the main tag was dropped (Dow's oil and gas spending, 157M of 2,479M of capital spending).
-    // Not for lines that take the largest of their tags, whose other tags are parts by design (impairments).
+    // Not for lines that take the largest of their tags, whose other tags are parts by design (impairments), nor for
+    // the parts a total is tested against (cost of revenue and gross profit for revenue): NetApp's revenue took a part
+    // (7,220m against 7,986m) when its cost of revenue, under half the year's revenue, was dropped from the test.
     const yearFigure = rule.pick === "largest" ? 0 : Math.abs(this.fullYear(rule, lastYear)?.value ?? 0);
+    const own = new Set(rule.candidates.map((candidate) => candidate.tag));
     return this.pick(rule, (candidate) => {
       const full = this.index.duration(candidate.tag, rule.unit, lastYear.start, lastEnd);
-      if (full && yearFigure > 0 && Math.abs(full.val) < yearFigure * 0.5) return null;
+      if (full && own.has(candidate.tag) && yearFigure > 0 && Math.abs(full.val) < yearFigure * 0.5) return null;
       const current = this.yearToDate(rule, candidate, currentYear, quarter);
       const prior = this.sameSpanAYearEarlier(rule, candidate, lastYear, current, this.yearToDate(rule, candidate, lastYear, quarter));
       if (full && rule.annualOnly && !current && !prior) {
@@ -1794,6 +1888,102 @@ for (const required of REQUIRED_LINES) {
   return warnings;
 }
 
+// ── A business sold or spun off since the latest annual report ─────────────
+
+/** The warning code for last twelve months built on a fiscal year the latest 10-Q has since restated. */
+export const LTM_RESTATED_BASIS = "ltm-restated-basis";
+
+/** Discontinued operations, after tax, under the tags companies use for the total. */
+const DISCONTINUED_TAGS = [
+  "IncomeLossFromDiscontinuedOperationsNetOfTax",
+  "IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity",
+  "IncomeLossFromDiscontinuedOperationsNetOfTaxIncludingPortionAttributableToNoncontrollingInterest",
+  "DiscontinuedOperationIncomeLossFromDiscontinuedOperationNetOfTax",
+  "DiscontinuedOperationIncomeLossFromDiscontinuedOperationDuringPhaseOutPeriodNetOfTax",
+];
+/** A restatement of last year's year-to-date revenue by more than this share is a business taken out of it. */
+const RESTATEMENT_SHARE = 0.03;
+/** Last year's span restated again, beyond the 10-K's own restatement, by more than this (as a log ratio). */
+const RESTATED_AGAIN = 0.15;
+/** Discontinued operations newly reported for last year's span, above this share of its revenue, are a business taken out. */
+const DISCONTINUED_SHARE = 0.01;
+
+/** Dollars as a reader writes them: "37.7bn", "391m". */
+const money = (dollars: number): string =>
+  Math.abs(dollars) >= 1e9 ? `${(dollars / 1e9).toFixed(1)}bn` : `${Math.round(dollars / 1e6).toLocaleString("en-US")}m`;
+/** "2026-06-29" as "June 29, 2026". */
+const longDate = (iso: string): string =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+const spanText = (start: string, end: string): string => {
+  const months = Math.round((daysApart(start, end) + 1) / 30.44);
+  return months === 3 ? "three months" : months === 6 ? "six months" : months === 9 ? "nine months" : `${months} months`;
+};
+
+/**
+ * Whether the latest 10-Q restated last year for a business sold or spun off after the latest fiscal year end, and the
+ * figures that show it. Two signs, either enough:
+ *   - Last year's year-to-date revenue, as the latest 10-Q gives it, differs by more than 3% from the same span as an
+ *     earlier filing gave it, and the latest 10-K did not restate its own prior year in the same proportion (a business
+ *     separated before that 10-K, which restated everything it shows: Honeywell's Solstice).
+ *   - The latest 10-Q reports discontinued operations for last year's span that exceed, by more than 1% of that span's
+ *     revenue, what the latest 10-K reports for the whole fiscal year (FedEx Freight, spun off the day after FedEx's
+ *     fiscal year ended, its prior-year span new to the four-month transition period).
+ */
+function separationSinceYearEnd(
+  index: FactIndex,
+  revenueRule: LineRule,
+  latestYear: FiscalYear,
+  yearBefore: FiscalYear | null,
+  currentYear: FiscalYear,
+  ytdEnd: string,
+): { end: string; evidence: string } | null {
+  if (!latestYear.end) return null;
+  // The revenue tag the year to date is read from: the largest that gives this year's span and last year's.
+  let best: { tag: string; current: RawFact; prior: RawFact } | null = null;
+  for (const { tag } of revenueRule.candidates) {
+    const current = index.duration(tag, "USD", currentYear.start, ytdEnd);
+    if (!current?.start) continue;
+    const span = daysApart(current.start, current.end);
+    const prior = index
+      .all(tag, "USD")
+      .filter((row) => row.start && Math.abs(daysApart(row.start, latestYear.start)) <= START_SLACK_DAYS && Math.abs(daysApart(row.end, shiftDays(current.end, -365))) <= 10 && Math.abs(daysApart(row.start, row.end) - span) <= 10)
+      .sort((a, b) => b.filed.localeCompare(a.filed))[0];
+    if (!prior) continue;
+    if (!best || current.val > best.current.val) best = { tag, current, prior };
+  }
+  if (!best || !(best.prior.val > 0)) return null;
+  const { tag, prior } = best;
+  const span = `${spanText(prior.start!, prior.end)} to ${prior.end}`;
+
+  // Revenue for last year's span, restated since an earlier filing gave it.
+  const earlier = index.durationsFor(tag, "USD", prior.start!, prior.end).filter((row) => row.filed < prior.filed && row.accn !== prior.accn).at(-1);
+  if (earlier && earlier.val > 0) {
+    const ratio = prior.val / earlier.val;
+    let tenK = 1;
+    const yearFact = index.duration(tag, "USD", latestYear.start, latestYear.end);
+    if (yearBefore?.end && yearFact) {
+      const asRestated = index.durationIn(tag, "USD", yearBefore.start, yearBefore.end, yearFact.accn);
+      const asFirstFiled = index.durationsFor(tag, "USD", yearBefore.start, yearBefore.end)[0];
+      if (asRestated && asFirstFiled && asFirstFiled.val > 0) tenK = asRestated.val / asFirstFiled.val;
+    }
+    // Where the 10-K restated too, the 10-Q's restatement must go well beyond it: a separation's share of nine months
+    // differs a little from its share of the year (DuPont's Qnity: 60% of nine months kept, 55% of the year).
+    const beyondTenK = Math.abs(tenK - 1) <= RESTATEMENT_SHARE ? Math.abs(ratio - tenK) > RESTATEMENT_SHARE : Math.abs(Math.log(ratio / tenK)) > RESTATED_AGAIN;
+    if (Math.abs(ratio - 1) > RESTATEMENT_SHARE && beyondTenK) {
+      return { end: ytdEnd, evidence: `revenue for the ${span} is ${money(prior.val)} there, against ${money(earlier.val)} as first filed` };
+    }
+  }
+
+  // Discontinued operations for last year's span, new since the 10-K.
+  const largest = (facts: (RawFact | null)[]): number => Math.max(0, ...facts.map((fact) => (fact ? Math.abs(fact.val) : 0)));
+  const nowReported = largest(DISCONTINUED_TAGS.map((t) => index.durationIn(t, "USD", prior.start!, prior.end, prior.accn)));
+  const inTheYear = largest(DISCONTINUED_TAGS.map((t) => index.duration(t, "USD", latestYear.start, latestYear.end!)));
+  if (nowReported - inTheYear > DISCONTINUED_SHARE * prior.val) {
+    return { end: ytdEnd, evidence: `discontinued operations of ${money(nowReported)} for the ${span}, where FY${latestYear.label} reports ${inTheYear > 0 ? money(inTheYear) : "none"}` };
+  }
+  return null;
+}
+
 export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials {
   const { identity, facts, retrievedAt } = options;
   const annualYears = options.annualYears ?? 5;
@@ -1818,6 +2008,7 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
   if (!revenueRule.candidates.some((candidate) => index.has(candidate.tag, "USD"))) {
     throw new UnsupportedCompanyError(`${identity.name} does not report revenue in US dollars.`);
   }
+  resolver.findRestatedFirstQuarters(revenueRule, calendar);
 
   const warnings: DataWarning[] = [];
   const seen = new Set<string>();
@@ -2303,6 +2494,25 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
         code: "ltm-mixes-bases",
         severity: "warning",
         message: `Last-twelve-months revenue (${ltmRevenue}) differs from the last four quarters (${quarterSum}). A recent filing restated some periods and not others, so last-twelve-months figures are unreliable until the next annual report.`,
+        line: "revenue",
+        period: "LTM",
+      });
+    }
+  }
+
+  // A business sold or spun off since the latest annual report: the latest 10-Q restates last year's year-to-date
+  // figures without it, while the fiscal year the last twelve months are built on is not restated until the next 10-K.
+  if (currentYear && latestQuarter && ltmRevenue !== null) {
+    const separation = separationSinceYearEnd(index, revenueRule, latestYear, completeYears.at(-2) ?? null, currentYear, quarterEnd(currentYear, latestQuarter)!);
+    if (separation) {
+      const named = separationFor(identity.ticker, latestYear.end!, quarterEnd(currentYear, latestQuarter)!);
+      const what = named
+        ? `${named.business}, ${named.how} ${named.how === "held for sale" ? `from the quarter to ${named.date}` : `on ${longDate(named.date)}`}${named.into ? ` (${named.into})` : ""}`
+        : `a business sold or spun off since FY${latestYear.label}`;
+      warnings.push({
+        code: LTM_RESTATED_BASIS,
+        severity: "warning",
+        message: `The last twelve months include ${what}: the 10-Q for the period to ${separation.end} restates last year without it (${separation.evidence}), but FY${latestYear.label} is not restated until the next annual report, so last-twelve-months revenue of ${money(ltmRevenue)} mixes the two bases.`,
         line: "revenue",
         period: "LTM",
       });

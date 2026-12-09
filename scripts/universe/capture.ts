@@ -4,6 +4,10 @@
  *   npm run universe:capture                 every pending company not yet captured
  *   npm run universe:capture -- --force      every company with a model, again
  *   npm run universe:capture -- HCA KO       only these, again
+ *   npm run universe:capture -- --from-cache HCA KO
+ *                                            only these, from the SEC responses already cached: no new
+ *                                            requests where the cache has them, so a mapping change is
+ *                                            applied to the same filings the saved data was built from
  *
  * Resumes where it stopped: a company already captured is skipped unless it is
  * named or --force is given. The quote already saved with a company is kept.
@@ -18,6 +22,16 @@ import { EdgarClient } from "../../src/data/providers/edgar/client";
 import { EdgarProvider } from "../../src/data/providers/edgar/provider";
 import { DEMO_DIR, readManifest, writeManifest } from "./manifest";
 
+/** A client that serves every response already cached, whatever its age: a re-capture on the filings saved before. */
+class CachedClient extends EdgarClient {
+  override getJson<T>(url: string): Promise<T> {
+    return super.getJson<T>(url, Number.MAX_SAFE_INTEGER);
+  }
+  override getText(url: string): Promise<string> {
+    return super.getText(url, Number.MAX_SAFE_INTEGER);
+  }
+}
+
 async function main(): Promise<void> {
   const contactEmail = process.env.SEC_CONTACT_EMAIL;
   if (!contactEmail) throw new Error("Set SEC_CONTACT_EMAIL in .env.local first.");
@@ -26,7 +40,8 @@ async function main(): Promise<void> {
   const named = new Set(args.filter((a) => !a.startsWith("--")).map((a) => a.toUpperCase()));
 
   const manifest = await readManifest();
-  const provider = new EdgarProvider(new EdgarClient({ contactEmail, cacheDir: process.env.EDGAR_CACHE_DIR }));
+  const Client = args.includes("--from-cache") ? CachedClient : EdgarClient;
+  const provider = new EdgarProvider(new Client({ contactEmail, cacheDir: process.env.EDGAR_CACHE_DIR }));
   const todo = manifest.entries.filter((entry) => {
     if (named.size > 0) return named.has(entry.ticker);
     if (entry.state === "not-covered") return false;

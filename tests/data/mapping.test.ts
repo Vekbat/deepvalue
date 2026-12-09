@@ -509,6 +509,119 @@ describe("a business sold or spun off after the annual report", () => {
   });
 });
 
+describe("a business sold or spun off during the year in progress (the IB VP's sixth review, item 1)", () => {
+  // The 10-Q for the third quarter of 2026 restates 2025 without the business: nine months of 810 become 540.
+  const q3Filing = { accn: "0000000001-26-000013", form: "10-Q", filed: "2026-11-01", fy: 2026, fp: "Q3" };
+  const spunOff = (): Facts => {
+    const facts = baseFacts();
+    facts.Revenues!.push(
+      { start: "2025-01-01", end: "2025-09-30", val: 540, ...q3Filing },
+      { start: "2025-07-01", end: "2025-09-30", val: 190, ...q3Filing },
+    );
+    return facts;
+  };
+
+  it("is marked when the latest 10-Q restates last year and the fiscal year it builds on is not", () => {
+    const warning = build(spunOff()).warnings.find((w) => w.code === "ltm-restated-basis");
+    expect(warning).toMatchObject({ severity: "warning", line: "revenue", period: "LTM" });
+    expect(warning!.message).toContain("a business sold or spun off since FY2025");
+    expect(warning!.message).toContain("nine months to 2025-09-30");
+  });
+
+  it("names the business where the registry knows it (Honeywell's Aerospace Technologies)", () => {
+    const facts = spunOff();
+    const gaap: CompanyFactsJson["facts"][string] = {};
+    for (const [tag, rows] of Object.entries(facts)) gaap[tag] = { units: { USD: rows } };
+    const honeywell = buildCompanyFinancials({ identity: { ...identity, ticker: "HON" }, facts: { facts: { "us-gaap": gaap } }, retrievedAt: "2026-12-07T00:00:00.000Z" });
+    const warning = honeywell.warnings.find((w) => w.code === "ltm-restated-basis")!;
+    expect(warning.message).toMatch(/^The last twelve months include Aerospace Technologies, spun off on June 29, 2026 \(Honeywell Aerospace\)/);
+  });
+
+  it("is marked from discontinued operations newly reported for last year's span, when no earlier filing gave it", () => {
+    const facts = baseFacts();
+    // The latest 10-Q repeats last year's nine months unchanged, and newly reports 30 of discontinued operations in them.
+    facts.Revenues!.push({ start: "2025-01-01", end: "2025-09-30", val: 810, ...q3Filing });
+    facts.IncomeLossFromDiscontinuedOperationsNetOfTax = [{ start: "2025-01-01", end: "2025-09-30", val: 30, ...q3Filing }];
+    const warning = build(facts).warnings.find((w) => w.code === "ltm-restated-basis");
+    expect(warning!.message).toContain("discontinued operations of");
+    expect(warning!.message).toContain("where FY2025 reports none");
+  });
+
+  it("is not marked when the 10-K restated its own prior year the same way (a business separated before it)", () => {
+    const facts = spunOff();
+    // The 2025 10-K gave 2024 as 690 (of 920 first filed): the same two thirds the 10-Q now keeps of 2025.
+    facts.Revenues!.push({ start: "2024-01-01", end: "2024-12-31", val: 613, accn: "0000000001-26-000001", form: "10-K", filed: "2026-02-15", fy: 2025, fp: "FY" });
+    expect(build(facts).warnings.map((w) => w.code)).not.toContain("ltm-restated-basis");
+  });
+
+  it("is not marked on ordinary figures", () => {
+    expect(build(baseFacts()).warnings.map((w) => w.code)).not.toContain("ltm-restated-basis");
+  });
+
+  it("puts a first quarter on the basis of the later 10-Q that restated the half year (Aptiv, Becton Dickinson)", () => {
+    const facts = baseFacts();
+    // The second-quarter 10-Q gives the half year and the quarter without the business sold in the quarter.
+    const q2Filing = { accn: "0000000001-26-000012", form: "10-Q", filed: "2026-08-01", fy: 2026, fp: "Q2" };
+    facts.Revenues = facts.Revenues!.filter((row) => !(row.end === "2026-06-30" || row.end === "2026-09-30"));
+    facts.Revenues.push(
+      { start: "2026-01-01", end: "2026-06-30", val: 410, ...q2Filing },
+      { start: "2026-04-01", end: "2026-06-30", val: 210, ...q2Filing },
+      period("2026-07-01", "2026-09-30", 220),
+      period("2026-01-01", "2026-09-30", 630),
+    );
+    const q1 = build(facts).quarterly.incomeStatements.find((q) => q.date === "2026-03-31")!;
+    expect(q1.revenue!.value).toBe(200);
+    expect(q1.revenue!.source).toMatchObject({ kind: "derived", formula: expect.stringContaining("Six months to 2026-06-30 less the second quarter") });
+    // Without the restatement the first quarter stands as filed.
+    expect(build(baseFacts()).quarterly.incomeStatements.find((q) => q.date === "2026-03-31")!.revenue!.value).toBe(300);
+  });
+});
+
+describe("last twelve months read across a change of tag (Cummins) and against the right total (NetApp)", () => {
+  it("adds the 10-Qs' year-to-date figures under a new tag to the 10-K's year under the old, when both give last year's span alike", () => {
+    const facts = baseFacts();
+    const moved = facts.Revenues!.filter((row) => row.form === "10-Q");
+    facts.Revenues = facts.Revenues!.filter((row) => row.form !== "10-Q" || row.end < "2026-01-01");
+    // The 2026 10-Qs tag contract revenue, for 2026 and for 2025's comparatives.
+    const q3Filing = { accn: "0000000001-26-000013", form: "10-Q", filed: "2026-11-01", fy: 2026, fp: "Q3" };
+    facts.RevenueFromContractWithCustomerExcludingAssessedTax = [
+      ...moved.filter((row) => row.end >= "2026-01-01"),
+      { start: "2025-01-01", end: "2025-09-30", val: 810, ...q3Filing },
+    ];
+    const company = build(facts);
+    const ltm = company.ltm.incomeStatement!;
+    expect(ltm.date).toBe("2026-09-30");
+    // 1,120 + 960 − 810.
+    expect(ltm.revenue!.value).toBe(1270);
+    expect(company.warnings.map((w) => w.code)).not.toContain("ltm-unavailable");
+  });
+
+  it("does not add across tags that give last year's span differently", () => {
+    const facts = baseFacts();
+    facts.Revenues = facts.Revenues!.filter((row) => row.form !== "10-Q" || row.end < "2026-01-01");
+    const q3Filing = { accn: "0000000001-26-000013", form: "10-Q", filed: "2026-11-01", fy: 2026, fp: "Q3" };
+    facts.RevenueFromContractWithCustomerExcludingAssessedTax = [
+      ...partialYear(2026, [300, 320, 340]),
+      { start: "2025-01-01", end: "2025-09-30", val: 700, ...q3Filing },
+    ];
+    expect(build(facts).warnings.map((w) => w.code)).toContain("ltm-unavailable");
+  });
+
+  it("tests the total against its cost of revenue even when that cost is under half of revenue", () => {
+    const facts = baseFacts();
+    // Contract revenue is the total; Revenues a part of it (80%). Cost of revenue is 30% of the total.
+    const scale = (rows: RawFact[], factor: number): RawFact[] => rows.map((row) => ({ ...row, val: Math.round(row.val * factor) }));
+    facts.RevenueFromContractWithCustomerExcludingAssessedTax = facts.Revenues!;
+    facts.Revenues = scale(facts.Revenues!, 0.8);
+    facts.CostOfRevenue = scale(facts.RevenueFromContractWithCustomerExcludingAssessedTax, 0.3);
+    facts.GrossProfit = facts.RevenueFromContractWithCustomerExcludingAssessedTax.map((row, i) => ({ ...row, val: row.val - facts.CostOfRevenue![i]!.val }));
+    const company = build(facts);
+    expect(company.annual.incomeStatements[1]!.revenue!.value).toBe(1120);
+    // 1,120 + 960 − 810, the total; not the part's 1,016.
+    expect(company.ltm.incomeStatement!.revenue!.value).toBe(1270);
+  });
+});
+
 describe("quarters reported directly that do not add up to the year", () => {
   it("are flagged", () => {
     const facts = baseFacts();
