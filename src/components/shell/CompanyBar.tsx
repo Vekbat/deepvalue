@@ -129,7 +129,7 @@ export function CompanyBar() {
   const canRedo = useWorkspaceState((state) => state.future.length > 0);
   const isDefault = useWorkspaceState((state) => state.inputs === state.defaults || state.past.length === 0);
   const { identity } = company;
-  // A company valued on a different lens says so under its name, in words, with the reason in full on hover.
+  // A company valued on a different lens says so under its name, in words.
   const lens = useCoverage()?.lens ?? null;
 
   // Undo and redo on the usual keys, except while typing into a field (which has its own undo).
@@ -158,16 +158,16 @@ export function CompanyBar() {
           {identity.ticker}
           {identity.exchange ? ` · ${identity.exchange}` : ""}
           {identity.sicDescription ? ` · ${industryName(identity.sicDescription)}` : ""}
-          {lens && (
-            <>
-              {" · "}
-              <span title={lens.reason}>
-                <span className="font-semibold text-shell-ink">Different lens:</span> {lens.note.charAt(0).toLowerCase() + lens.note.slice(1)}
-              </span>
-            </>
-          )}
         </p>
-        {lens && <p className="sr-only">{lens.reason}</p>}
+        {lens && (
+          // Its own line, so a narrow bar never cuts it off: what the company is valued on, the reason in full on hover
+          // and to a screen reader.
+          <p title={lens.reason} className="text-note leading-snug text-shell-ink-2 max-[47.5rem]:hidden">
+            <span className="font-semibold text-shell-ink">Different lens:</span>{" "}
+            {lens.note.includes("valued on ") ? lens.note.slice(lens.note.indexOf("valued on ")) : lens.note.charAt(0).toLowerCase() + lens.note.slice(1)}
+            <span className="sr-only">. {lens.reason}</span>
+          </p>
+        )}
       </div>
 
       {/* The controls wrap inside the bar rather than run off its edge, whatever the width between phone and desktop. */}
