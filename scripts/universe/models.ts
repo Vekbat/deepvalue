@@ -8,6 +8,7 @@ import { toHistoricalFinancials } from "../../src/data/model";
 import type { CompanySnapshot } from "../../src/data/providers/demo";
 import { adjustedFinancials } from "../../src/workspace/adjustments";
 import { assembleWorkspace } from "../../src/workspace/load";
+import { headlineLens } from "../../src/workspace/lens";
 import { evaluate } from "../../src/workspace/model";
 import { DEMO_DIR } from "./manifest";
 
@@ -50,6 +51,11 @@ async function main(): Promise<void> {
       enterpriseValue: m(dcf.enterpriseValue),
       equityValue: m(dcf.equityValue),
       valuePerShare: r(dcf.impliedSharePrice, 2),
+      impliedGrowth: r((dcf.reverseDCF.impliedRevenueCAGR ?? Number.NaN) * 100, 1),
+      impliedEbitdaMargin: r((dcf.reverseDCF.impliedEbitdaMargin ?? Number.NaN) * 100, 1),
+      lboIrr: results.lbo.base.ok ? r((results.lbo.base.output.returns.grossIrr ?? Number.NaN) * 100, 1) : null,
+      lboNote: results.lbo.base.ok ? null : results.lbo.base.error.slice(0, 80),
+      headline: data.lens ? headlineLens(data.lens, { ltmEbitda: h.ltmEbitda ?? h.ebitda.at(-1) ?? null, terminalShare: dcf.terminalValue.tvAsPctOfEV }).lead : "dcf",
       warnings: [...dcf.warnings, ...results.dataWarnings].slice(0, 6),
       notes: data.notes.slice(0, 4),
     });

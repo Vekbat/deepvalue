@@ -15,6 +15,7 @@ import {
   CASE_LABEL,
   dcfProjectionRows,
   dcfSummaryRows,
+  impliedTitle,
   reverseRows,
   sensitivityRows,
   terminalRows,
@@ -69,11 +70,11 @@ export function DcfTab() {
           "Value per share at this WACC and exit multiple, valuing the terminal year on the exit multiple alone.",
           i.dcf.terminalValueMethod === "exitMultiple",
         ),
-        reverse: reverseRows(o),
+        reverse: reverseRows(o, i.dcf.terminalGrowthRate, quote),
       };
     };
     return { now: tables(results, inputs), before: previous && previousResults ? tables(previousResults, previous) : null };
-  }, [results, previousResults, inputs, previous, defaults, industry, edit, marketPrice, company]);
+  }, [results, previousResults, inputs, previous, defaults, industry, edit, marketPrice, company, quote]);
   const { now, before } = build;
 
   // Rows that rest on an estimated or missing line carry a reference mark, with the note at the exhibit's foot.
@@ -139,13 +140,7 @@ export function DcfTab() {
       ? `Half a point of WACC moves the value by about ${perShare(Math.abs(step))} a share`
       : "Value per share across WACC and terminal assumptions";
 
-  const implied = output.reverseDCF.impliedRevenueCAGR;
-  const reverseTitle =
-    marketPrice === null
-      ? "Enter a share price in the bar above to see the growth it implies"
-      : implied !== null
-        ? `The ${priceName(quote!)} implies revenue growth of ${percent(implied)} a year`
-        : `No growth rate between −30% and 150% explains the ${priceName(quote!)} on these assumptions`;
+  const reverseTitle = (marketPrice !== null ? impliedTitle(output, quote) : null) ?? "Enter a share price in the bar above to see the growth and margin it implies";
 
   // With no share price the engine notes that it skipped the reverse DCF; that exhibit says so itself.
   const modelWarnings = output.warnings.filter((message) => !message.startsWith("Current price"));
@@ -183,6 +178,15 @@ export function DcfTab() {
         <Sheet id="dcf-summary" caption="DCF valuation by case" unit={moneyUnit()} columns={now.summary.columns} rows={marked.summary.tables[0]!} previousRows={before?.summary.rows} />
       </Exhibit>
 
+      <Exhibit
+        id="dcf-reverse"
+        title={reverseTitle}
+        description="The market-implied view: what would have to be true for the DCF to agree with the share price. Each implied figure moves one assumption alone, the rest held as in the DCF."
+        source={`${modelSource}${quote ? ` ${priceAttribution(quote)}` : ""}`}
+      >
+        <Sheet id={`dcf-reverse-${activeCase}`} caption="The DCF beside what the share price implies" columns={now.reverse.columns} rows={now.reverse.rows} previousRows={before?.reverse.rows} />
+      </Exhibit>
+
       <PageIndex
         items={[
           { id: "assumptions", label: "Operating assumptions" },
@@ -190,7 +194,6 @@ export function DcfTab() {
           { id: "dcf-wacc", label: "Discount rate" },
           { id: "dcf-terminal", label: "Terminal value" },
           { id: "dcf-sensitivity", label: "Sensitivity" },
-          { id: "dcf-reverse", label: "Reverse DCF" },
         ]}
       />
 
@@ -292,9 +295,6 @@ export function DcfTab() {
         </div>
       </Exhibit>
 
-      <Exhibit id="dcf-reverse" title={reverseTitle} description="What would have to be true for the model to agree with the share price." source={modelSource}>
-        <Sheet id={`dcf-reverse-${activeCase}`} caption="Reverse DCF" columns={now.reverse.columns} rows={now.reverse.rows} previousRows={before?.reverse.rows} />
-      </Exhibit>
     </>
   );
 }

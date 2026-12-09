@@ -18,6 +18,7 @@ import {
   type HistoricalFinancials,
 } from "@/engines/shared/financials";
 import { ebitdaMarginForYear } from "@/engines/shared/projections";
+import { CAPTIVE_LBO_REASON, isConsolidatedCaptive } from "@/workspace/lens";
 import {
   defaultInputs,
   entryEnterpriseValue,
@@ -236,8 +237,9 @@ describe("workspace defaults", () => {
     expect(inputs.deal.sharePrice).toBe(40);
     // 40 × 1.3 × 50m shares + 140m net debt = 2,740m, on 240m of EBITDA.
     expect(inputs.deal.entryMultiple).toBeCloseTo(2740 / 240, 10);
-    // Debt 200 against equity 2,000 at market value.
-    expect(inputs.dcf.debtWeight).toBeCloseTo(200 / 2200, 12);
+    // A target structure: with no peers measured, the industry's debt ÷ equity of 0.25, as a share of capital.
+    expect(inputs.dcf.debtWeight).toBeCloseTo(0.25 / 1.25, 12);
+    expect(inputs.dcf.capitalBasis).toBe("industry");
     expect(notes).toEqual([]);
   });
 
@@ -252,10 +254,17 @@ describe("workspace defaults", () => {
     expect(defaultInputs(company(), null, reference).inputs.dcf.exitMultiple).toBe(12);
   });
 
-  it("relever the industry's unlevered beta at the company's own debt", () => {
+  it("relever the industry's unlevered beta at the target debt", () => {
     const relevering = { ...reference, industryUnleveredBeta: 0.8, industryTaxRate: 0.2 };
-    // Debt 200 ÷ equity 2,000 at market value.
-    expect(defaultInputs(company(), quote, relevering).inputs.dcf.beta).toBeCloseTo(0.8 * (1 + 0.8 * 0.1), 12);
+    // The industry's debt ÷ equity, 0.25, as there are no peers measured.
+    expect(defaultInputs(company(), quote, relevering).inputs.dcf.beta).toBeCloseTo(0.8 * (1 + 0.8 * 0.25), 12);
+    // The peers' median debt weight when three or more are measured: 30% of capital, debt ÷ equity 3/7.
+    const peers = { value: 0.3, median: 0.3, capped: false, peers: [{ ticker: "A", weight: 0.2 }, { ticker: "B", weight: 0.3 }, { ticker: "C", weight: 0.4 }] };
+    const target = defaultInputs(company(), quote, { ...relevering, peerDebtWeight: peers }).inputs.dcf;
+    expect(target.capitalBasis).toBe("peers");
+    expect(target.debtWeight).toBeCloseTo(0.3, 12);
+    expect(target.beta).toBeCloseTo(0.8 * (1 + 0.8 * (0.3 / 0.7)), 12);
+    expect(target.debtWeightBasis).toContain("A 20.0%, B 30.0%, C 40.0%");
     // No price: the industry's debt to equity, 0.25.
     expect(defaultInputs(company(), null, relevering).inputs.dcf.beta).toBeCloseTo(0.8 * (1 + 0.8 * 0.25), 12);
     // No unlevered beta to work from: the industry's levered beta as it is.
@@ -294,10 +303,10 @@ describe("workspace defaults", () => {
     expect(unpriced.equityWeight).toBe(1);
     // The industry's business risk, unlevered.
     expect(unpriced.beta).toBeCloseTo(0.8, 12);
-    // With a price, its own gross debt at market value, as before.
+    // With a price, a target structure: the industry's, as no peers are measured.
     const priced = defaultInputs(cashRich, quote, relevering).inputs.dcf;
-    expect(priced.capitalBasis).toBe("market");
-    expect(priced.debtWeight).toBeCloseTo(200 / 2200, 12);
+    expect(priced.capitalBasis).toBe("industry");
+    expect(priced.debtWeight).toBeCloseTo(0.25 / 1.25, 12);
   });
 
   it("take the cost of debt from the rating the company's interest cover earns", () => {
@@ -449,18 +458,28 @@ describe("every saved company", () => {
     for (const ticker of DEMO_TICKERS) loaded.set(ticker, toHistoricalFinancials((await loadSnapshot(ticker)).financials));
   });
 
-  it.each(DEMO_TICKERS)("%s: defaults reproduce its own operating margin", (ticker) => {
+  it.each(DEMO_TICKERS)("%s: defaults start at its last twelve months' margin and end at its three-year average", (ticker) => {
     const financials = loaded.get(ticker)!;
-    const { assumptions } = generateSharedOperatingDefaults(financials);
+    const { assumptions, notes } = generateSharedOperatingDefaults(financials);
     const recent = financials.annual.incomeStatements.slice(-3);
     const cashFlows = new Map(financials.annual.cashFlowStatements.map((s) => [s.fiscalYear, s]));
-    // Expected: the average of (operating income + D&A) / revenue over the last three years.
+    // The final year: the average of (operating income + D&A) / revenue over the last three years.
     const expected =
       recent.reduce((acc, s) => {
         const da = cashFlows.get(s.fiscalYear)?.depreciationAndAmortization ?? s.depreciationAndAmortization ?? 0;
         return acc + (s.operatingIncome! + da) / s.revenue!;
       }, 0) / recent.length;
-    expect(ebitdaMarginForYear(assumptions, 0)).toBeCloseTo(expected, 9);
+    const last = assumptions.projectionYears - 1;
+    expect(ebitdaMarginForYear(assumptions, last)).toBeCloseTo(expected, 9);
+    // The first year: the last twelve months', when they run past the latest fiscal year.
+    const ltm = financials.ltm.incomeStatement;
+    const fiscal = recent.at(-1)!;
+    if (ltm && ltm.date > fiscal.date && notes.some((note) => note.startsWith("Margins start at the last twelve months'"))) {
+      const da = financials.ltm.cashFlowStatement?.depreciationAndAmortization ?? ltm.depreciationAndAmortization ?? 0;
+      expect(ebitdaMarginForYear(assumptions, 0)).toBeCloseTo((ltm.operatingIncome! + da) / ltm.revenue!, 9);
+    } else {
+      expect(ebitdaMarginForYear(assumptions, 0)).toBeCloseTo(expected, 9);
+    }
   });
 
   it.each(DEMO_TICKERS)("%s: both models run for every case and agree on the projections", (ticker) => {
@@ -473,6 +492,11 @@ describe("every saved company", () => {
       const dcf = results.dcf[valuationCase];
       const lbo = results.lbo[valuationCase];
       expect(dcf.errors, `${ticker} ${valuationCase}`).toEqual([]);
+      // A captive finance company's buyout is not modelled, and says why.
+      if (isConsolidatedCaptive(ticker)) {
+        expect(lbo.ok).toBe(false);
+        continue;
+      }
       expect(lbo.ok, `${ticker} ${valuationCase}`).toBe(true);
       if (!lbo.ok) continue;
       dcf.projectedFinancials.forEach((dcfYear, i) => {
@@ -579,6 +603,10 @@ describe("every saved company: what a sponsor could pay", () => {
     const financials = loaded.get(ticker)!;
     const { inputs } = defaultInputs(financials, null, reference);
     const price = sponsorPrice(financials, inputs);
+    if (isConsolidatedCaptive(ticker)) {
+      expect(price.reason).toBe(CAPTIVE_LBO_REASON);
+      return;
+    }
     expect(price.reason, ticker).toBeNull();
     expect(price.atDemandingReturn!, ticker).toBeGreaterThan(0);
     expect(price.atDemandingReturn!, ticker).toBeLessThanOrEqual(price.atMinimumReturn!);

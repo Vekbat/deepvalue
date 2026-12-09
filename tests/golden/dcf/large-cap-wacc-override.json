@@ -407,7 +407,8 @@
   },
   "reverseDCF": {
     "impliedRevenueCAGR": 0.13499593734741208,
-    "impliedTerminalGrowthRate": 0.06563673744201659
+    "impliedTerminalGrowthRate": 0.06563673744201659,
+    "impliedEbitdaMargin": 0.4801420927047729
   },
   "impliedMultiples": {
     "evToNtmEbitda": 17.320424814198006,

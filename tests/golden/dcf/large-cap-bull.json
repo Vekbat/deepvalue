@@ -123,6 +123,8 @@
   ],
   "wacc": {
     "costOfEquity": 0.1,
+    "costOfEquityBuildUp": 0.1,
+    "costOfEquityFloored": false,
     "afterTaxCostOfDebt": 0.04487601990433735,
     "wacc": 0.08897520398086749,
     "isOverride": false,
@@ -407,7 +409,8 @@
   },
   "reverseDCF": {
     "impliedRevenueCAGR": 0.11980905532836914,
-    "impliedTerminalGrowthRate": 0.060799093484901506
+    "impliedTerminalGrowthRate": 0.060799093484901506,
+    "impliedEbitdaMargin": 0.45588452816009517
   },
   "impliedMultiples": {
     "evToNtmEbitda": 18.170714239615656,

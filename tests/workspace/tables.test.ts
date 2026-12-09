@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { SheetRow } from "@/components/ui/Sheet";
+import { isConsolidatedCaptive } from "@/workspace/lens";
 import { DEMO_TICKERS } from "@/data/demo/companies";
 import { toHistoricalFinancials, type CompanyFinancials } from "@/data/model";
 import { loadSnapshot } from "@/data/providers/demo";
@@ -257,7 +258,9 @@ describe("DCF tables", () => {
 
   it("say why the reverse DCF is empty when there is no price", () => {
     const { results } = loaded.get("HCA")!;
-    expect(cell(reverseRows(results.dcf.base).rows, "impliedGrowth")!.source.kind).toBe("missing");
+    const row = reverseRows(results.dcf.base, 0.025, null).rows.find((entry) => entry.key === "impliedGrowth")!;
+    expect(row.cells![0]!.source.kind).toBe("model");
+    expect(row.cells![1]!.source.kind).toBe("missing");
   });
 
   it.each(DEMO_TICKERS)("%s: every DCF table is well formed", (ticker) => {
@@ -269,7 +272,7 @@ describe("DCF tables", () => {
     expectWellFormed(terminalRows(inputs, inputs, output, noEdit), `${ticker} terminal`);
     expectWellFormed(sensitivityRows(output.sensitivityWACCvsTerminalGrowth, "percent", "Value per share."), `${ticker} growth grid`);
     expectWellFormed(sensitivityRows(output.sensitivityWACCvsExitMultiple, "multiple", "Value per share."), `${ticker} multiple grid`);
-    expectWellFormed(reverseRows(output), `${ticker} reverse`);
+    expectWellFormed(reverseRows(output, inputs.dcf.terminalGrowthRate, null), `${ticker} reverse`);
   });
 
   it("names the bond the risk-free rate starts from, in the company's currency", () => {
@@ -376,6 +379,8 @@ describe("LBO tables", () => {
   it.each(DEMO_TICKERS)("%s: every LBO table is well formed", (ticker) => {
     const { inputs, results, company } = loaded.get(ticker)!;
     const base = results.lbo.base;
+    // A captive finance company's buyout is not modelled; its LBO tab says why instead of showing tables.
+    if (!base.ok && isConsolidatedCaptive(ticker)) return;
     if (!base.ok) throw new Error(base.error);
     const entry = entryFigures(toHistoricalFinancials(company));
     expectWellFormed(lboSummaryRows(results), `${ticker} summary`);

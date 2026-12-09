@@ -16,7 +16,7 @@ import {
   type DcfHistoricals,
 } from "@/engines/dcf";
 import { ratingForInterestCover } from "@/data/reference";
-import type { PeerBeta } from "@/data/reference/betas";
+import { TARGET_DEBT_WEIGHT_CAP, type PeerBeta, type PeerDebtWeight } from "@/data/reference/betas";
 import { projectionBaseRevenue } from "@/engines/dcf/engine";
 import { toDcfHistoricals } from "@/engines/dcf/fromFinancials";
 import { applySharedOperating as applySharedToDcf } from "@/engines/dcf/fromShared";
@@ -37,6 +37,7 @@ import {
   effectiveTaxRate,
   generateSharedOperatingDefaults,
   VALUATION_CASES,
+  type SharedDefaultOptions,
   type FieldNote,
   type ValuationCase,
 } from "@/engines/shared/defaults";
@@ -50,7 +51,7 @@ import {
 
 import { adjustedFinancials, defaultEbitdaAdjustments, type EbitdaAdjustments } from "./adjustments";
 import { industrialDebt, minorityClaim, shareCount, type ShareCount } from "./capital";
-import { isCaptiveFinance } from "./lens";
+import { CAPTIVE_LBO_REASON, isCaptiveFinance, isConsolidatedCaptive } from "./lens";
 import { startingPeers } from "./peers";
 
 const MILLION = 1_000_000;
@@ -76,6 +77,8 @@ export interface CostOfCapitalReference {
   marketEvToEbitda?: number;
   /** The median of the peers' regression betas, unlevered, Blume-adjusted and floored: the beta's starting point when set. */
   peerBeta?: PeerBeta | null;
+  /** The median of the peers' debt ÷ capital at market value, held at no more than half: the target capital structure when set. */
+  peerDebtWeight?: PeerDebtWeight | null;
 }
 
 /** DCF inputs other than the operating assumptions. Amounts in $ millions, shares in millions. */
@@ -86,6 +89,11 @@ export interface DcfSettings {
   sizePremium: number;
   companySpecificPremium: number;
   preTaxCostOfDebt: number;
+  /**
+   * The least the cost of equity is, above the pre-tax cost of debt: equity ranks behind debt. Absent in sessions
+   * saved before it existed, which take the starting spread.
+   */
+  costOfEquityFloorSpread?: number;
   equityWeight: number;
   debtWeight: number;
   /** When set, replaces the built-up WACC. */
@@ -136,8 +144,13 @@ export interface DcfSettings {
   periodEnd: string | null;
   /** The credit rating the cost of debt was read from, and the interest cover that gave it. */
   creditRating: { rating: string; interestCover: number | null; netCash?: boolean; cappedAtEquity?: boolean } | null;
-  /** Where the debt weight and the beta's leverage came from: the market value of equity, the company's net cash, or the industry. */
-  capitalBasis?: "market" | "netCash" | "industry";
+  /**
+   * Where the debt weight and the beta's leverage came from: the peers' median at market value (a target structure),
+   * the company's own market value of equity, its net cash, or the industry.
+   */
+  capitalBasis?: "peers" | "market" | "netCash" | "industry";
+  /** How the starting debt weight was reached, in words. */
+  debtWeightBasis?: string;
   /** How the starting beta was reached, in words. Absent in sessions saved before it existed. */
   betaBasis?: string;
   /** How the starting exit multiple was chosen, in words. */
@@ -379,25 +392,29 @@ export function defaultDcfSettings(
   const grade = ratingForInterestCover(interestCover ?? (ebit > 0 ? Number.POSITIVE_INFINITY : 0));
   const ratedCostOfDebt = clamp(reference.riskFreeRate + grade.spread, reference.riskFreeRate, 0.25);
 
-  // Capital structure at market value when there is a price. Without one, a company holding more
-  // cash than debt is financed by its equity: it opens with no debt, not the industry's borrowing,
-  // and its beta is the industry's business risk unlevered. Anything else takes the industry's.
+  // Capital structure: a target, as bankers weigh a WACC, not one day's leverage. With a share price, the peers' median
+  // debt ÷ capital at market value (failing three peers with one, the industry's), held at no more than half. Without
+  // one, a company holding more cash than debt is financed by its equity, and anything else takes the industry's.
   const marketValue = quote && entry.dilutedShares > 0 ? quote.price * entry.dilutedShares : null;
   const minorities = minorityClaim(financials, marketValue);
   const holdsNetCash = entry.netDebt + entry.longTermInvestments < 0;
-  const capitalBasis: "market" | "netCash" | "industry" =
-    marketValue !== null && marketValue > 0 ? "market" : holdsNetCash ? "netCash" : "industry";
-  const debtToEquity =
-    capitalBasis === "market" ? entry.totalDebt / marketValue! : capitalBasis === "netCash" ? 0 : reference.industryDebtToEquity;
-  const debtWeight = debtToEquity / (1 + debtToEquity);
+  const peerWeight = reference.peerDebtWeight ?? null;
+  const capitalBasis: "peers" | "market" | "netCash" | "industry" =
+    marketValue !== null && marketValue > 0 && peerWeight ? "peers" : marketValue === null && holdsNetCash ? "netCash" : "industry";
+  const industryWeight = reference.industryDebtToEquity / (1 + reference.industryDebtToEquity);
+  const debtWeight =
+    capitalBasis === "peers" ? peerWeight!.value : capitalBasis === "netCash" ? 0 : Math.min(industryWeight, TARGET_DEBT_WEIGHT_CAP);
+  const debtToEquity = debtWeight / (1 - debtWeight);
+  const ownWeight = marketValue !== null && marketValue > 0 ? entry.totalDebt / (entry.totalDebt + marketValue) : null;
+  const debtWeightBasis = targetWeightBasis(capitalBasis, debtWeight, peerWeight, industryWeight, ownWeight, isCaptiveFinance(financials.symbol));
 
-  // Beta: the peers' business risk (their regression betas, unlevered), relevered at this company's own debt and
-  // tax rate; failing enough peers with one, the industry's from Damodaran's table.
+  // Beta: the peers' business risk (their regression betas, unlevered), relevered at the target debt and this
+  // company's tax rate; failing enough peers with one, the industry's from Damodaran's table.
   const { beta, basis: betaBasis } = startingBeta(financials, reference, debtToEquity, capitalBasis);
-  // Debt ranks ahead of the shares, so it never costs more than the equity: a rating read from a year of
-  // depressed operating profit would otherwise lift the WACC above the cost of equity.
-  const costOfEquity = reference.riskFreeRate + beta * reference.equityRiskPremium;
-  const preTaxCostOfDebt = Math.min(ratedCostOfDebt, Math.max(costOfEquity, reference.riskFreeRate));
+  // Debt ranks ahead of the shares, so the cost of equity is held at no less than the cost of debt plus two points
+  // (DcfSettings.costOfEquityFloorSpread): a low measured beta on a heavily indebted company would otherwise price its
+  // equity below its own bonds.
+  const preTaxCostOfDebt = ratedCostOfDebt;
 
   // Exit multiple: what the industry trades at, but no more than the whole market does. The company's own multiple
   // would make the terminal value assume today's price is right.
@@ -419,6 +436,7 @@ export function defaultDcfSettings(
     sizePremium: 0,
     companySpecificPremium: 0,
     preTaxCostOfDebt,
+    costOfEquityFloorSpread: COST_OF_EQUITY_FLOOR_SPREAD,
     equityWeight: 1 - debtWeight,
     debtWeight,
     waccOverride: null,
@@ -454,8 +472,9 @@ export function defaultDcfSettings(
     stubFraction: Math.round(stubFraction * 1000) / 1000,
     valuationDate,
     periodEnd,
-    creditRating: { rating: grade.rating, interestCover, netCash, ...(preTaxCostOfDebt < ratedCostOfDebt ? { cappedAtEquity: true } : {}) },
+    creditRating: { rating: grade.rating, interestCover, netCash },
     capitalBasis,
+    debtWeightBasis,
     betaBasis,
     exitMultipleBasis: exit.basis,
     ...(netDebtBasisFor(financials) ? { netDebtBasis: netDebtBasisFor(financials)! } : {}),
@@ -463,6 +482,37 @@ export function defaultDcfSettings(
 }
 
 const round2 = (x: number): string => x.toFixed(2);
+
+/** The cost of equity starts at no less than the pre-tax cost of debt plus this. */
+export const COST_OF_EQUITY_FLOOR_SPREAD = 0.02;
+
+const pct = (x: number): string => `${(x * 100).toFixed(1)}%`;
+
+/** How the target debt weight was reached, in words. */
+function targetWeightBasis(
+  capitalBasis: "peers" | "market" | "netCash" | "industry",
+  weight: number,
+  peers: PeerDebtWeight | null,
+  industryWeight: number,
+  ownWeight: number | null,
+  captive: boolean,
+): string {
+  const own =
+    ownWeight !== null
+      ? ` This company's own debt is ${pct(ownWeight)} of its capital at today's price${captive ? " (the industrial business's debt only: the finance arm's borrowing is matched by its lending)" : ""}; a WACC is weighed at the structure the business carries over time, not at one day's leverage.`
+      : "";
+  const cap = ` held at no more than ${pct(TARGET_DEBT_WEIGHT_CAP)}`;
+  switch (capitalBasis) {
+    case "peers":
+      return `Starting value: a target capital structure, the median debt ÷ (debt + market value of equity) of ${peers!.peers.length} peers (${peers!.peers.map((p) => `${p.ticker} ${pct(p.weight)}`).join(", ")}), ${pct(peers!.median)}${peers!.capped ? `,${cap}` : ""}: ${pct(weight)}.${own}`;
+    case "netCash":
+      return "Starting value: none. There is no share price to weigh debt against, and the company holds more cash than debt, so it is taken as financed by its equity rather than at the industry's borrowing.";
+    case "industry":
+      return `Starting value: a target capital structure, the industry's debt as a share of capital from Damodaran (${pct(industryWeight)})${industryWeight > TARGET_DEBT_WEIGHT_CAP ? `,${cap}` : ""}, as fewer than three peers have a measured one.${own}`;
+    default:
+      return "Starting value: total debt ÷ (total debt + market value of equity).";
+  }
+}
 
 /**
  * The starting beta and how it was reached. From the peers' regression betas when at least three have one: their
@@ -473,14 +523,16 @@ export function startingBeta(
   financials: HistoricalFinancials,
   reference: CostOfCapitalReference,
   debtToEquity: number,
-  capitalBasis: "market" | "netCash" | "industry",
+  capitalBasis: "peers" | "market" | "netCash" | "industry",
 ): { beta: number; basis: string } {
   const leverage =
-    capitalBasis === "market"
-      ? `this company's debt ÷ market value of equity (${round2(debtToEquity)}${isCaptiveFinance(financials.symbol) ? ", the industrial business's debt only: the finance arm's borrowing is matched by its lending" : ""})`
-      : capitalBasis === "netCash"
-        ? "no debt: with no share price, a company holding more cash than debt is taken as financed by its equity"
-        : `the industry's debt ÷ equity (${round2(debtToEquity)}), as there is no share price`;
+    capitalBasis === "peers"
+      ? `the target debt ÷ equity, the peers' median (${round2(debtToEquity)})`
+      : capitalBasis === "market"
+        ? `this company's debt ÷ market value of equity (${round2(debtToEquity)}${isCaptiveFinance(financials.symbol) ? ", the industrial business's debt only: the finance arm's borrowing is matched by its lending" : ""})`
+        : capitalBasis === "netCash"
+          ? "no debt: with no share price, a company holding more cash than debt is taken as financed by its equity"
+          : `the industry's debt ÷ equity (${round2(debtToEquity)})`;
   const industryName = reference.industryName ? `the ${reference.industryName} industry's` : "the industry's";
   const fallback = `Damodaran's ${industryName.replace(/^the /, "")} beta, ${round2(reference.industryBeta)}${reference.industryUnleveredBeta !== undefined ? ` (${round2(reference.industryUnleveredBeta)} unlevered)` : ""}`;
   const peers = reference.peerBeta;
@@ -489,12 +541,16 @@ export function startingBeta(
     const beta = clamp(peers.value * (1 + (1 - tax) * debtToEquity), 0.3, 3);
     const list = peers.peers.map((peer) => `${peer.ticker} ${round2(peer.unlevered)}`).join(", ");
     const window = peers.windowEnd ? ` to the week of ${longDay(peers.windowEnd)}` : "";
+    const blend =
+      peers.withMonthly !== undefined && peers.withMonthly > 0
+        ? `each the average of a regression on two years of weekly returns${window} and one on five years of monthly returns against the S&P 500${peers.withMonthly < peers.peers.length ? ` (weekly alone for the ${peers.peers.length - peers.withMonthly} listed for under three years)` : ""}, unlevered at its own debt`
+        : `each regressed on two years of weekly returns against the S&P 500${window} and unlevered at its own debt`;
     const floor = peers.floored
       ? ` That is held at ${round2(peers.value)}, the floor for an operating business: below it the business's own cost of capital would sit within about two points of the risk-free rate, under the returns regulators allow even utilities, so a lower measured beta says the stock had two quiet years against the index rather than that the business is nearly riskless.`
       : "";
     return {
       beta,
-      basis: `Starting value: the median unlevered beta of ${peers.peers.length} peers (${list}), each regressed on two years of weekly returns against the S&P 500${window} and unlevered at its own debt, is ${round2(peers.median)}; Blume-adjusted toward 1 (0.67 × β + 0.33), ${round2(peers.adjusted)}.${floor} Relevered at ${leverage} and a ${Math.round(tax * 100)}% tax rate: ${round2(beta)}. The fallback, without enough peer betas, is ${fallback}.`,
+      basis: `Starting value: the median unlevered beta of ${peers.peers.length} peers (${list}), ${blend}, is ${round2(peers.median)}; Blume-adjusted toward 1 (0.67 × β + 0.33), ${round2(peers.adjusted)}.${floor} Relevered at ${leverage} and a ${Math.round(tax * 100)}% tax rate: ${round2(beta)}. The fallback, without enough peer betas, is ${fallback}.`,
     };
   }
   const beta =
@@ -723,6 +779,8 @@ export const ENTERED_PRICE_NOTE =
 export interface DefaultOptions {
   /** Long-term investments count as cash. Default true; false for a managed care insurer, whose investments back its reserves. */
   investmentsAsCash?: boolean;
+  /** How the operating defaults read the history: a commodity company, no upward reversion, a pandemic-hit base. */
+  operating?: Pick<SharedDefaultOptions, "commodity" | "noUpwardReversion" | "prePandemic">;
 }
 
 export function defaultInputs(
@@ -735,7 +793,7 @@ export function defaultInputs(
   const ebitdaAdjustments = defaultEbitdaAdjustments(financials);
   const adjusted = adjustedFinancials(financials, ebitdaAdjustments);
   const usdPerUnit = ROUGH_USD[financials.currency.toUpperCase()] ?? null;
-  const { assumptions: shared, notes, fieldNotes } = generateSharedOperatingDefaults(adjusted, { usdPerUnit });
+  const { assumptions: shared, notes, fieldNotes } = generateSharedOperatingDefaults(adjusted, { usdPerUnit, ...(options.operating ?? {}) });
   if (!quote) {
     notes.push(NO_PRICE_NOTE);
   }
@@ -798,6 +856,7 @@ export function dcfAssumptionsFor(
     sizePremium: settings.sizePremium,
     companySpecificPremium: settings.companySpecificPremium,
     presTaxCostOfDebt: settings.preTaxCostOfDebt,
+    costOfEquityFloorSpread: settings.costOfEquityFloorSpread ?? COST_OF_EQUITY_FLOOR_SPREAD,
     equityWeight: settings.equityWeight,
     debtWeight: settings.debtWeight,
     ...(settings.waccOverride !== null ? { waccOverride: settings.waccOverride } : {}),
@@ -1022,6 +1081,7 @@ export function sponsorPrice(
   valuationCase: ValuationCase = "base",
 ): SponsorPrice {
   const none = (reason: string): SponsorPrice => ({ atDemandingReturn: null, atMinimumReturn: null, reason, tooLarge: null });
+  if (isConsolidatedCaptive(financials.symbol)) return none(CAPTIVE_LBO_REASON);
   const entry = entryFigures(financials, entryOptions(inputs, inputs.deal.sharePrice));
   if (!(entry.ltmEbitda > 0)) return none("EBITDA is not positive, so a buyout cannot be sized.");
   if (!(entry.dilutedShares > 0)) return none("The diluted share count is not available, so no value per share can be stated.");
@@ -1177,6 +1237,8 @@ export function evaluate(
     transaction,
     lboOperating: forEachCase((c) => lboInputs[c].operating),
     lbo: forEachCase((c): LboResult => {
+      // A captive finance company's buyout is not modelled: its finance arm's debt cannot be refinanced on EBITDA.
+      if (isConsolidatedCaptive(financials.symbol)) return { ok: false, error: CAPTIVE_LBO_REASON };
       try {
         // The app shows the exit grid from the engine and builds its own entry grid (entryExitGrid), so the engine's
         // entry and growth grids are not built: fifty full runs a case saved on every edit.

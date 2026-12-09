@@ -102,11 +102,19 @@ function buildWACC(assumptions: DCFAssumptions): WACCOutput {
     };
   }
 
-  const costOfEquity =
+  const costOfEquityBuildUp =
     assumptions.riskFreeRate +
     assumptions.beta * assumptions.erp +
     assumptions.sizePremium +
     assumptions.companySpecificPremium;
+  // Equity ranks behind debt, so it never costs less than the company's own debt plus a spread.
+  const floorSpread = assumptions.costOfEquityFloorSpread;
+  const floor =
+    typeof floorSpread === "number" && Number.isFinite(floorSpread) && assumptions.presTaxCostOfDebt > 0
+      ? assumptions.presTaxCostOfDebt + floorSpread
+      : Number.NEGATIVE_INFINITY;
+  const costOfEquity = Math.max(costOfEquityBuildUp, floor);
+  const floorParts = { costOfEquityBuildUp, costOfEquityFloored: floor > costOfEquityBuildUp };
 
   const afterTaxCostOfDebt =
     assumptions.presTaxCostOfDebt * (1 - (assumptions.taxRate[0] ?? 0.21));
@@ -123,6 +131,7 @@ function buildWACC(assumptions: DCFAssumptions): WACCOutput {
   if (debtWeightUsed === 0) {
     return {
       costOfEquity,
+      ...floorParts,
       afterTaxCostOfDebt,
       wacc: costOfEquity,
       isOverride: false,
@@ -137,6 +146,7 @@ function buildWACC(assumptions: DCFAssumptions): WACCOutput {
 
   return {
     costOfEquity,
+    ...floorParts,
     afterTaxCostOfDebt,
     wacc,
     isOverride: false,
@@ -667,6 +677,43 @@ function reverseDCFImpliedCAGR(
 }
 
 /**
+ * Finds the EBITDA margin, the same in every projected year, that makes the DCF-implied share price equal to the
+ * current market price, with revenue growth, D&A, capital spending and working capital as assumed. The margin is
+ * moved through the cost of revenue line. Bisection over [−50%, 95%].
+ */
+function reverseDCFImpliedMargin(
+  historicals: DcfHistoricals,
+  assumptions: DCFAssumptions,
+  wacc: number,
+  targetPrice: number
+): number | null {
+  const base = projectFinancials(historicals, assumptions, wacc).years;
+  if (base.length === 0) return null;
+  const f = (margin: number): number => {
+    const modAssumptions: DCFAssumptions = {
+      ...assumptions,
+      // Each year's cost of revenue moves by the gap between its margin and the one tried.
+      cogsPercent: base.map((year, i) => getYearVal(assumptions.cogsPercent, i) + (year.ebitdaMargin - margin)),
+    };
+    const { years: projYears } = projectFinancials(historicals, modAssumptions, wacc);
+    if (projYears.length === 0) return NaN;
+    const result = valuationFromProjectedCFs(
+      projYears,
+      wacc,
+      assumptions.terminalGrowthRate,
+      assumptions.exitMultiple,
+      assumptions.terminalValueMethod,
+      assumptions.blendWeight ?? 0.5,
+      assumptions.useMidYearConvention,
+      assumptions.projectionYears,
+      assumptions
+    );
+    return result ? result.sharePrice - targetPrice : NaN;
+  };
+  return bisection(f, -0.5, 0.95, 1e-6, 150);
+}
+
+/**
  * Finds the terminal growth rate that makes the DCF-implied share price equal
  * to the current market price.  Uses the perpetuity model regardless of the
  * base assumption's method (the implied TGR is only meaningful under perpetuity).
@@ -784,7 +831,7 @@ function emptyOutput(
       colValues: [],
       matrix: [],
     },
-    reverseDCF: { impliedRevenueCAGR: null, impliedTerminalGrowthRate: null },
+    reverseDCF: { impliedRevenueCAGR: null, impliedTerminalGrowthRate: null, impliedEbitdaMargin: null },
     impliedMultiples: {
       evToNtmEbitda: null,
       evToNtmRevenue: null,
@@ -901,6 +948,7 @@ export function calculateDCF(
   // ── REVERSE DCF ───────────────────────────────────────────────────────────
   let impliedRevenueCAGR: number | null = null;
   let impliedTerminalGrowthRate: number | null = null;
+  let impliedEbitdaMargin: number | null = null;
 
   const targetPrice = historicals.currentPrice;
   if (targetPrice > 0 && assumptions.dilutedShares > 0) {
@@ -916,6 +964,7 @@ export function calculateDCF(
       wacc,
       targetPrice
     );
+    impliedEbitdaMargin = reverseDCFImpliedMargin(historicals, assumptions, wacc, targetPrice);
   } else if (targetPrice <= 0) {
     warnings.push("Current price ≤ 0 — reverse DCF skipped.");
   }
@@ -936,7 +985,7 @@ export function calculateDCF(
     impliedSharePrice,
     sensitivityWACCvsTerminalGrowth,
     sensitivityWACCvsExitMultiple,
-    reverseDCF: { impliedRevenueCAGR, impliedTerminalGrowthRate },
+    reverseDCF: { impliedRevenueCAGR, impliedTerminalGrowthRate, impliedEbitdaMargin },
     impliedMultiples,
     errors,
     warnings,

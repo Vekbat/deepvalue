@@ -6,6 +6,7 @@
 // not give a count that can be trusted. Pure.
 // =============================================================================
 
+import { listedMinority } from "@/data/reference/listedMinorities";
 import { financeReceivablesFor, type FinanceReceivables } from "@/data/reference/receivables";
 import { latest, type HistoricalFinancials } from "@/engines/shared/financials";
 
@@ -132,6 +133,19 @@ export function minorityClaim(financials: HistoricalFinancials, marketCap: numbe
     shareOfProfit: share !== null && share > 0 ? share : 0,
     basis: `At book value from the latest balance sheet${why}.`,
   });
+  // A stake in a listed subsidiary (Sands China, MPLX, Imperial Oil) is worth what its shares trade at.
+  const listed = financials.currency.toUpperCase() === "USD" ? listedMinority(financials.symbol) : null;
+  if (listed) {
+    const day = new Date(`${listed.priceDate}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+    const fx = listed.currency === "USD" ? "" : ` at ${listed.usdPerUnit.toFixed(4)} US dollars per ${listed.currency}`;
+    return {
+      value: listed.minorityValueUsd,
+      book,
+      priceEarnings: null,
+      shareOfProfit: share !== null && share > 0 ? share : 0,
+      basis: `At market value: the ${((1 - listed.parentShare) * 100).toFixed(1)}% of ${listed.subsidiary} the company does not own (${listed.ownershipSource}), at its close of ${listed.price.toFixed(2)} ${listed.currency} on ${day} (Yahoo Finance, ${listed.symbol})${fx}, on ${(listed.shares / 1e6).toLocaleString("en-US", { maximumFractionDigits: 0 })} million shares (as of ${listed.sharesAsOf}): ${m(listed.minorityValueUsd)} million. The minority holders' stake trades, so its price is the claim. Book value is ${m(book)} million.`,
+    };
+  }
   if (exchangeableUnitsPerShare(financials) !== null) {
     return {
       value: 0,

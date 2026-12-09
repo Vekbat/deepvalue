@@ -1,10 +1,11 @@
 // =============================================================================
 // REGRESSION BETAS
-// Each saved company's and saved peer's beta: two years of weekly returns
-// regressed on the S&P 500, and that beta with the effect of the company's own
-// debt taken out. Written by scripts/universe/betas.ts. A company's starting
-// beta is the median of its peers', adjusted toward one, floored, and relevered
-// at its own debt (src/workspace/model.ts).
+// Each saved company's and saved peer's beta: two years of weekly returns and
+// five years of monthly returns regressed on the S&P 500, and each with the
+// effect of the company's own debt taken out. Written by
+// scripts/universe/betas.ts. A company's starting beta is the median of its
+// peers' blend of the two, adjusted toward one, floored, and relevered at its
+// target debt (src/workspace/model.ts).
 // =============================================================================
 
 import file from "./betas.json";
@@ -23,6 +24,18 @@ export interface RegressionBeta {
   taxRate: number;
   /** "net" for a saved outside peer, unlevered at its net claims ahead of the equity, as no gross debt is saved. */
   debtBasis?: "net";
+  /** Five years of monthly returns on the same index, unlevered at the same debt; absent with fewer than 36 months. */
+  monthly?: { raw: number; unlevered: number; observations: number; end: string };
+}
+
+/**
+ * The unlevered beta a company's peers are measured by: half the two-year weekly beta and half the five-year monthly
+ * one, or the weekly alone when there are not three years of months. Two years of weeks can catch one calm stretch
+ * (Exxon 0.08, Duke −0.13 against an index led by a few technology names); five years of months see a cycle, but
+ * fewer, noisier points. Bankers' services blend them for the same reason.
+ */
+export function blendedUnlevered(beta: RegressionBeta): number {
+  return beta.monthly && Number.isFinite(beta.monthly.unlevered) ? (beta.unlevered + beta.monthly.unlevered) / 2 : beta.unlevered;
 }
 
 interface BetaFile {
@@ -60,7 +73,10 @@ export interface PeerBeta {
   median: number;
   adjusted: number;
   floored: boolean;
-  peers: { ticker: string; unlevered: number }[];
+  /** Each peer's blended unlevered beta, with its weekly and monthly parts. */
+  peers: { ticker: string; unlevered: number; weekly?: number; monthly?: number | null }[];
+  /** How many of the peers have a five-year monthly beta in the blend. */
+  withMonthly?: number;
   /** The last week of the regression window, ISO. */
   windowEnd: string | null;
 }
@@ -77,7 +93,7 @@ export function peerBeta(peers: readonly string[], lookup: (ticker: string) => R
     .map((ticker) => ({ ticker, beta: lookup(ticker) }))
     .filter((entry): entry is { ticker: string; beta: RegressionBeta } => entry.beta !== null && Number.isFinite(entry.beta.unlevered));
   if (measured.length < MIN_PEER_BETAS) return null;
-  const mid = median(measured.map((entry) => entry.beta.unlevered));
+  const mid = median(measured.map((entry) => blendedUnlevered(entry.beta)));
   const adjusted = blume(mid);
   const value = Math.max(adjusted, UNLEVERED_BETA_FLOOR);
   const ends = measured.map((entry) => entry.beta.end).sort();
@@ -86,7 +102,47 @@ export function peerBeta(peers: readonly string[], lookup: (ticker: string) => R
     median: Math.round(mid * 1000) / 1000,
     adjusted: Math.round(adjusted * 1000) / 1000,
     floored: adjusted < UNLEVERED_BETA_FLOOR,
-    peers: measured.map((entry) => ({ ticker: entry.ticker, unlevered: entry.beta.unlevered })),
+    peers: measured.map((entry) => ({
+      ticker: entry.ticker,
+      unlevered: Math.round(blendedUnlevered(entry.beta) * 1000) / 1000,
+      weekly: entry.beta.unlevered,
+      monthly: entry.beta.monthly?.unlevered ?? null,
+    })),
+    withMonthly: measured.filter((entry) => entry.beta.monthly).length,
     windowEnd: ends.at(-1) ?? null,
+  };
+}
+
+/** The most debt a target capital structure starts with, as a share of capital: beyond it the weights are the business's leverage, not its industry's. */
+export const TARGET_DEBT_WEIGHT_CAP = 0.5;
+
+export interface PeerDebtWeight {
+  /** The starting debt weight: the median, held at no more than TARGET_DEBT_WEIGHT_CAP. */
+  value: number;
+  median: number;
+  capped: boolean;
+  /** Each peer's debt ÷ (debt + market value of equity), at the date its beta was measured. */
+  peers: { ticker: string; weight: number }[];
+}
+
+/**
+ * A target capital structure from the peers: the median of their debt ÷ (debt + market value of equity), measured
+ * with their regression betas at the saved price, held at no more than half. Bankers weigh a WACC at the structure
+ * the business would carry over time, not at one company's leverage on one day: Charter's 84% debt weight on a
+ * depressed share price would otherwise discount its cash flow at little more than the cost of its debt.
+ * Null when fewer than three peers have one.
+ */
+export function peerDebtWeight(peers: readonly string[], lookup: (ticker: string) => RegressionBeta | null = regressionBeta): PeerDebtWeight | null {
+  const measured = [...new Set(peers.map((ticker) => ticker.toUpperCase()))]
+    .map((ticker) => ({ ticker, beta: lookup(ticker) }))
+    .filter((entry): entry is { ticker: string; beta: RegressionBeta } => entry.beta !== null && Number.isFinite(entry.beta.debtToEquity) && entry.beta.debtToEquity >= 0);
+  if (measured.length < MIN_PEER_BETAS) return null;
+  const weights = measured.map((entry) => ({ ticker: entry.ticker, weight: Math.round((entry.beta.debtToEquity / (1 + entry.beta.debtToEquity)) * 1000) / 1000 }));
+  const mid = median(weights.map((entry) => entry.weight));
+  return {
+    value: Math.round(Math.min(mid, TARGET_DEBT_WEIGHT_CAP) * 1000) / 1000,
+    median: Math.round(mid * 1000) / 1000,
+    capped: mid > TARGET_DEBT_WEIGHT_CAP,
+    peers: weights,
   };
 }

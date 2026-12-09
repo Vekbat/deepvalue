@@ -8,7 +8,7 @@ import type { DCFAssumptions, DCFOutput, SensitivityMatrix } from "@/engines/dcf
 import { VALUATION_CASES, type ValuationCase } from "@/engines/shared/defaults";
 import { riskFreeBond } from "@/data/reference/local";
 import { risklessLocalRate } from "@/data/reference";
-import { displayCurrency, longDate, multiple, percent, projectionYearLabel, type FigureKind, moneyMillions, moneyUnit } from "@/workspace/format";
+import { displayCurrency, longDate, multiple, percent, perShare, projectionYearLabel, type FigureKind, moneyMillions, moneyUnit } from "@/workspace/format";
 import type { DcfSettings, WorkspaceInputs, WorkspaceResults } from "@/workspace/model";
 import { setDcfSetting } from "@/workspace/store";
 import { tape, term, type Term } from "@/workspace/terms";
@@ -189,8 +189,9 @@ interface SettingSpec {
 const valueColumn: SheetColumn[] = [{ key: "value", label: "Value" }];
 
 function settingRow(spec: SettingSpec, inputs: WorkspaceInputs, defaults: WorkspaceInputs, edit: Edit): SheetRow {
-  const value = inputs.dcf[spec.field] as number;
+  // A setting added after a session was saved takes its starting value.
   const start = defaults.dcf[spec.field] as number;
+  const value = (inputs.dcf[spec.field] ?? start) as number;
   const changed = Math.abs(value - start) > 1e-12;
   const startText = spec.kind === "percent" ? percent(start, spec.decimals ?? 2) : spec.kind === "multiple" ? multiple(start) : start.toLocaleString("en-US", { maximumFractionDigits: 2 });
   return {
@@ -238,6 +239,8 @@ function costOfDebtBasis(defaults: WorkspaceInputs): string {
 /** What the beta was relevered at, as the starting capital structure was set. */
 function leverageBasis(defaults: WorkspaceInputs): string {
   switch (defaults.dcf.capitalBasis) {
+    case "peers":
+      return "the target debt ÷ equity, the peers' median";
     case "netCash":
       return "no debt: with no share price, a company holding more cash than debt is taken as financed by its equity";
     case "industry":
@@ -248,6 +251,7 @@ function leverageBasis(defaults: WorkspaceInputs): string {
 }
 
 function debtWeightBasis(defaults: WorkspaceInputs): string {
+  if (defaults.dcf.debtWeightBasis) return defaults.dcf.debtWeightBasis;
   switch (defaults.dcf.capitalBasis) {
     case "netCash":
       return "Starting value: none. There is no share price to weigh debt against, and the company holds more cash than debt, so it is taken as financed by its equity rather than at the industry's borrowing.";
@@ -279,7 +283,30 @@ export function waccRows(
       setting({ field: "equityRiskPremium", label: "Equity risk premium", kind: "percent", decimals: 2, min: 0, max: 0.2, basis: `Starting value: ${premiumBasis}.` }),
       setting({ field: "sizePremium", label: "Size premium", kind: "percent", decimals: 2, min: 0, max: 0.2, basis: "Starting value: none. Add one for a small company." }),
       setting({ field: "companySpecificPremium", label: "Company-specific premium", kind: "percent", decimals: 2, min: -0.1, max: 0.2, basis: "Starting value: none." }),
-      { key: "costOfEquity", label: "Cost of equity", style: "total", cells: [model(output.wacc.costOfEquity, "percent", "Risk-free rate + beta × equity risk premium + size premium + company-specific premium.", 2)] },
+      setting({
+        field: "costOfEquityFloorSpread",
+        label: "Least cost of equity, over the cost of debt",
+        kind: "percent",
+        decimals: 2,
+        min: 0,
+        max: 0.1,
+        basis: `Starting value: ${percent(defaults.dcf.costOfEquityFloorSpread ?? 0.02, 2)}. Equity ranks behind debt, so the cost of equity is held at no less than the pre-tax cost of debt plus this spread: a low measured beta on an indebted company would otherwise price its shares below its own bonds. Set it to zero to leave the build-up alone.`,
+      }),
+      {
+        key: "costOfEquity",
+        label: "Cost of equity",
+        style: "total",
+        cells: [
+          model(
+            output.wacc.costOfEquity,
+            "percent",
+            output.wacc.costOfEquityFloored
+              ? `Pre-tax cost of debt + the least spread over it: the build-up (risk-free rate + beta × equity risk premium + size premium + company-specific premium) gives ${percent(output.wacc.costOfEquityBuildUp ?? Number.NaN, 2)}, below the floor.`
+              : "Risk-free rate + beta × equity risk premium + size premium + company-specific premium, and no less than the pre-tax cost of debt plus the least spread over it.",
+            2,
+          ),
+        ],
+      },
       { key: "section-debt", label: "Cost of debt" },
       setting({ field: "preTaxCostOfDebt", label: "Pre-tax cost of debt", kind: "percent", decimals: 2, min: 0, max: 0.3, basis: costOfDebtBasis(defaults) }),
       { key: "afterTax", label: "After-tax cost of debt", style: "total", cells: [model(output.wacc.afterTaxCostOfDebt, "percent", "Pre-tax cost of debt × (1 − tax rate).", 2)] },
@@ -421,13 +448,82 @@ export function sensitivityRows(
   };
 }
 
-/** What the market price implies, if the model's other assumptions hold. */
-export function reverseRows(output: DCFOutput): { columns: SheetColumn[]; rows: SheetRow[] } {
+/** The average of a projection's yearly figures. */
+const meanOf = (values: number[]): number | null => (values.length > 0 ? values.reduce((x, y) => x + y, 0) / values.length : null);
+
+/**
+ * What the market price implies beside what the DCF assumes: revenue growth with the DCF's margins held, the EBITDA
+ * margin with its growth held, and terminal growth with both held. Each implied figure moves one assumption alone
+ * until the DCF's value equals the price.
+ */
+export function reverseRows(
+  output: DCFOutput,
+  terminalGrowth: number,
+  quote: { price: number; source: string; asOf: string; manual?: boolean } | null,
+): { columns: SheetColumn[]; rows: SheetRow[] } {
+  const years = output.projectedFinancials;
+  const growth = meanOf(years.map((year) => year.revenueGrowthRate));
+  const margin = meanOf(years.map((year) => year.ebitdaMargin));
+  const implied = output.reverseDCF;
+  const price: SheetCell = quote
+    ? quote.manual
+      ? { value: quote.price, kind: "perShare", source: { kind: "input", basis: "The share price you entered in the bar at the top." } }
+      : { value: quote.price, kind: "perShare", source: { kind: "market", source: quote.source, asOf: quote.asOf } }
+    : model(null, "perShare", "The share price, when there is one.");
   return {
-    columns: valueColumn,
+    columns: [
+      { key: "dcf", label: "In the DCF" },
+      { key: "implied", label: "Implied by the price" },
+    ],
     rows: [
-      { key: "impliedGrowth", label: "Revenue growth the price implies, every year", cells: [model(output.reverseDCF.impliedRevenueCAGR, "percent", "The single growth rate, applied to every projected year, at which the DCF value equals the market price.")] },
-      { key: "impliedTerminal", label: "Terminal growth the price implies", cells: [model(output.reverseDCF.impliedTerminalGrowthRate, "percent", "The terminal growth rate, under the perpetuity method, at which the DCF value equals the market price.", 2)] },
+      {
+        key: "impliedGrowth",
+        label: "Revenue growth, a year",
+        cells: [
+          model(growth, "percent", "The average of the projected years' revenue growth."),
+          model(implied.impliedRevenueCAGR, "percent", "The single growth rate, applied to every projected year with the DCF's margins and other assumptions held, at which the DCF value equals the price."),
+        ],
+      },
+      {
+        key: "impliedMargin",
+        label: "EBITDA margin",
+        cells: [
+          model(margin, "percent", "The average of the projected years' EBITDA margin."),
+          model(implied.impliedEbitdaMargin ?? null, "percent", "The single EBITDA margin, in every projected year with the DCF's growth and other assumptions held, at which the DCF value equals the price."),
+        ],
+      },
+      {
+        key: "impliedTerminal",
+        label: "Terminal growth",
+        cells: [
+          model(terminalGrowth, "percent", "The terminal growth rate in use.", 2),
+          model(implied.impliedTerminalGrowthRate, "percent", "The terminal growth rate, under the perpetuity method with everything else held, at which the DCF value equals the price.", 2),
+        ],
+      },
+      {
+        key: "impliedValue",
+        label: "Value per share",
+        style: "total",
+        cells: [model(output.impliedSharePrice, "perShare", "Equity value ÷ diluted shares. See the DCF tab."), price],
+      },
     ],
   };
+}
+
+/** "a" or "an" before a percentage as it is read aloud: an 8.0%, an 11%, an 18%, a 12%. */
+const articleFor = (text: string): string => (/^(8|11|18)(?![0-9])|^8/.test(text) ? "an" : "a");
+
+/** The takeaway for the market-implied view, or null without a price. */
+export function impliedTitle(output: DCFOutput, quote: { price: number; manual?: boolean } | null): string | null {
+  if (!quote) return null;
+  const years = output.projectedFinancials;
+  const growth = meanOf(years.map((year) => year.revenueGrowthRate));
+  const margin = meanOf(years.map((year) => year.ebitdaMargin));
+  const { impliedRevenueCAGR: g, impliedEbitdaMargin: m } = output.reverseDCF;
+  const at = `At ${perShare(quote.price)} the ${quote.manual ? "price entered" : "market"}`;
+  const assumed = growth !== null && margin !== null ? `; the DCF assumes ${percent(growth)} and ${percent(margin)}` : "";
+  if (g !== null && m !== null && m !== undefined) return `${at} implies ${percent(g)} revenue growth a year, or ${articleFor(percent(m))} ${percent(m)} EBITDA margin${assumed}`;
+  if (g !== null) return `${at} implies ${percent(g)} revenue growth a year at the DCF's margins${growth !== null ? `, against ${percent(growth)} in the DCF` : ""}`;
+  if (m !== null && m !== undefined) return `${at} implies ${articleFor(percent(m))} ${percent(m)} EBITDA margin at the DCF's growth${margin !== null ? `, against ${percent(margin)} in the DCF` : ""}`;
+  return `${at} is beyond what any one growth rate or margin explains on the DCF's other assumptions`;
 }

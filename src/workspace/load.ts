@@ -27,12 +27,14 @@ import {
   risklessLocalRate,
 } from "@/data/reference";
 import { resolveDataSources } from "@/data/sources";
-import { peerBeta } from "@/data/reference/betas";
+import { peerBeta, peerDebtWeight } from "@/data/reference/betas";
+import { pandemicRevenue } from "@/data/reference/pandemic";
+import { seededPeers } from "@/data/reference/peerMultiples";
 import { libraryDealsFor } from "@/data/precedents/library";
 import { MINIMUM_DEALS } from "@/engines/precedents/engine";
 import { baseCaseDcf, defaultInputs, netDebtBasisFor } from "./model";
 import { adjustedFinancials, type EbitdaAdjustments } from "./adjustments";
-import { headlineLens, isManagedCare, isUtility, MANAGED_CARE_NOTE, type CompanyLens } from "./lens";
+import { CAPTIVE_NOTE, headlineLens, isConsolidatedCaptive, isManagedCare, isUtility, MANAGED_CARE_NOTE, type CompanyLens } from "./lens";
 import { latest, type HistoricalFinancials } from "@/engines/shared/financials";
 
 /** An ISO date as "Dec 7, 2026"; other wording ("January 2026") as it is. */
@@ -146,13 +148,26 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
     industryName: industry.beta.industry,
     marketEvToEbitda: market.value,
     peerBeta: region === "us" ? peerBeta(peers) : null,
+    peerDebtWeight: region === "us" ? peerDebtWeight(peers) : null,
   };
   const financials = toHistoricalFinancials(company);
   const managedCare = isManagedCare(ticker, entry?.group);
-  const { inputs, notes, fieldNotes } = defaultInputs(financials, quote, reference, managedCare ? { investmentsAsCash: false } : {});
+  // A commodity producer's spike, managed care's squeezed margin and a pandemic-hit growth base are read their own way.
+  const sector = entry?.gicsSector?.trim().toLowerCase() ?? "";
+  const pandemic = pandemicRevenue(ticker);
+  const { inputs, notes, fieldNotes } = defaultInputs(financials, quote, reference, {
+    ...(managedCare ? { investmentsAsCash: false } : {}),
+    operating: {
+      commodity: sector === "energy" || sector === "materials",
+      noUpwardReversion: managedCare,
+      prePandemic: pandemic ? pandemic.before : null,
+    },
+  });
   // Where a DCF is the wrong lens, or says little yet, the notes say so first.
   notes.unshift(...methodNotes(financials, entry?.gicsSector ?? null, inputs.ebitdaAdjustments));
   if (managedCare) notes.unshift(MANAGED_CARE_NOTE);
+  const captive = isConsolidatedCaptive(ticker);
+  if (captive) notes.unshift(CAPTIVE_NOTE);
   // A company saved with one footnoted exception to the accuracy checks says what it is. For a captive finance
   // company whose finance arm's receivables are now taken off its debt, the net debt's own basis says it instead.
   const receivablesNote = netDebtBasisFor(financials);
@@ -164,10 +179,16 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
 
   // The lens: where the headline leads. A company whose headline leads with the comparables opens with the library's
   // real deals in its own industry loaded too, when there are enough of them, so the precedents stand beside the comps.
+  // The universe report marks a company valued on a different lens (utilities, managed care, captives and any other it
+  // names): the headline leads with the comparables. The state is written by the gates (src/data/universe).
+  const state: string | undefined = entry?.state;
+  const kindKnown = isUtility(entry?.gicsSector) || managedCare || captive;
   const lens: CompanyLens = {
     utility: isUtility(entry?.gicsSector),
     managedCare,
-    review: entry?.state === "covered-with-review" ? (entry.review ?? null) : null,
+    review: state === "covered-with-review" ? (entry?.review ?? null) : null,
+    captiveFinance: captive,
+    differentLens: state === "covered-different-lens" && !kindKnown ? (entry?.review ?? entry?.reason ?? entry?.note ?? null) : null,
   };
   const adjusted = adjustedFinancials(financials, inputs.ebitdaAdjustments);
   const ltmEbitda = (adjusted.ltm.incomeStatement ?? latest(adjusted.annual.incomeStatements))?.ebitda ?? null;
@@ -217,6 +238,8 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
       }. The risk-free rate is from ${datedAs(riskFree.asOf)}: the two are not measured on the same date, as the premium is the latest of Damodaran's published here, and the premium implied at the rate's own date may differ`,
     },
     lens,
+    // On saved figures and saved prices the starting peers come with the page: the comparables are in the first paint.
+    ...(sources.demoFinancials && sources.demoPrices ? { peerSeed: seededPeers(inputs.peers) } : {}),
     defaults: inputs,
     notes,
     fieldNotes,
