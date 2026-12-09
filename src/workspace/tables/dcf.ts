@@ -510,6 +510,9 @@ export function reverseRows(
   };
 }
 
+/** "a" or "an" before a percentage as it is read aloud: an 8.0%, an 11%, an 18%, a 12%. */
+const articleFor = (text: string): string => (/^(8|11|18)(?![0-9])|^8/.test(text) ? "an" : "a");
+
 /** The takeaway for the market-implied view, or null without a price. */
 export function impliedTitle(output: DCFOutput, quote: { price: number; manual?: boolean } | null): string | null {
   if (!quote) return null;
@@ -519,8 +522,8 @@ export function impliedTitle(output: DCFOutput, quote: { price: number; manual?:
   const { impliedRevenueCAGR: g, impliedEbitdaMargin: m } = output.reverseDCF;
   const at = `At ${perShare(quote.price)} the ${quote.manual ? "price entered" : "market"}`;
   const assumed = growth !== null && margin !== null ? `; the DCF assumes ${percent(growth)} and ${percent(margin)}` : "";
-  if (g !== null && m !== null && m !== undefined) return `${at} implies ${percent(g)} revenue growth a year, or a ${percent(m)} EBITDA margin${assumed}`;
+  if (g !== null && m !== null && m !== undefined) return `${at} implies ${percent(g)} revenue growth a year, or ${articleFor(percent(m))} ${percent(m)} EBITDA margin${assumed}`;
   if (g !== null) return `${at} implies ${percent(g)} revenue growth a year at the DCF's margins${growth !== null ? `, against ${percent(growth)} in the DCF` : ""}`;
-  if (m !== null && m !== undefined) return `${at} implies a ${percent(m)} EBITDA margin at the DCF's growth${margin !== null ? `, against ${percent(margin)} in the DCF` : ""}`;
+  if (m !== null && m !== undefined) return `${at} implies ${articleFor(percent(m))} ${percent(m)} EBITDA margin at the DCF's growth${margin !== null ? `, against ${percent(margin)} in the DCF` : ""}`;
   return `${at} is beyond what any one growth rate or margin explains on the DCF's other assumptions`;
 }
