@@ -11,6 +11,7 @@ import {
 import { displayName } from "../../companyName";
 import type { CompanyFinancials, CompanyIdentity, SourcedCashFlowStatement } from "../../model";
 import { derived } from "../../mapping/build";
+import { acquisitionSinceYearEnd } from "../../mapping/acquisitions";
 import {
   CompanyNotFoundError,
   type CompanySearchResult,
@@ -119,6 +120,8 @@ interface SubmissionsJson {
       filingDate?: string[];
       reportDate?: string[];
       isXBRL?: (number | boolean)[];
+      items?: string[];
+      primaryDocDescription?: string[];
     };
   };
 }
@@ -370,6 +373,8 @@ export class EdgarProvider implements FinancialsProvider {
       // The gates read this code: the years before the spin are a segment, not full statements.
       financials.warnings.push({ code: "segment-predecessor", severity: "info", message: segment.note });
     }
+    const acquisition = acquisitionSinceYearEnd(financials, submissions.filings?.recent);
+    if (acquisition) financials.warnings.push(acquisition);
     const latestFiled = latestFiledPeriod(submissions);
     if (latestFiled) financials.source.latestFiledPeriod = latestFiled;
     return financials;
