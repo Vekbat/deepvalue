@@ -24,6 +24,11 @@ import {
 export interface FieldNote {
   field: OperatingField | "margins";
   message: string;
+  /**
+   * For a starting value the history could not set with confidence: the one line a covered-with-review company's page
+   * shows, naming the driver (the universe report reads it as a check on the statements).
+   */
+  review?: string;
 }
 
 export interface SharedDefaults {
@@ -195,6 +200,102 @@ function oneOffYears(years: YearRatios[], ltm: YearRatios | null): YearRatios[] 
   });
 }
 
+/** A starting period's EBITDA margin is an upside one-off above this multiple of the five fiscal years' median... */
+export const UPSIDE_MARGIN_MULTIPLE = 1.3;
+/** ...and at least this far above it, so a thin margin's small step is not one... */
+const UPSIDE_MARGIN_GAP = 0.05;
+/** ...with one quarter carrying at least this share of the EBITDA above the median margin, when the quarters show it. */
+const UPSIDE_QUARTER_SHARE = 2 / 3;
+
+/** A starting period whose EBITDA margin jumped above its record for a one-off: a gain the filings did not tag. */
+export interface UpsideOneOff {
+  /** "the last twelve months" or "FY2025". */
+  label: string;
+  margin: number;
+  ebitda: number;
+  revenue: number;
+  /** The five fiscal years' median EBITDA margin. */
+  median: number;
+  /** The period the projection starts from instead: the latest fiscal year, or the average. */
+  instead: string;
+  /** The quarter that carries the jump, when the quarters show one: its end date and EBITDA margin. */
+  quarter: { date: string; margin: number } | null;
+}
+
+const marginOf = (income: IncomeStatement): number | null =>
+  isNumber(income.revenue) && income.revenue > 0 && isNumber(income.ebitda) ? income.ebitda / income.revenue : null;
+
+/** A quarter's EBITDA margin with its own filed one-off items out, as the periods' adjusted margins are. */
+const quarterMargin = (income: IncomeStatement): number | null => {
+  const margin = marginOf(income);
+  if (margin === null) return null;
+  const items = (isNumber(income.restructuringCharges) ? income.restructuringCharges : 0) + (isNumber(income.impairmentCharges) ? income.impairmentCharges : 0) - (isNumber(income.gainOnDisposal) ? income.gainOnDisposal : 0);
+  return margin + items / income.revenue!;
+};
+
+/**
+ * The mirror of the collapse test (isOneOff): the period the projection would start from, the last twelve months or,
+ * when they do not run past it, the latest fiscal year, whose adjusted EBITDA margin is more than 1.3 times the five
+ * fiscal years' median (and five points above it), when the step does not persist: a one-off gain the filings did not
+ * tag (Yum! Brands' twelve months to September 2026, operating income of 4,354m against 2,574m in its fiscal 2025,
+ * 2,317m of it in one quarter). The step persists, and the business has moved up, when the latest fiscal year shares
+ * it (for the twelve months), or when no one quarter carries two thirds of the EBITDA above the median margin, each
+ * quarter measured against the same quarter a year earlier. Needs three fiscal years. Null when there is none.
+ */
+export function upsideOneOff(financials: HistoricalFinancials): UpsideOneOff | null {
+  const years = financials.annual.incomeStatements.slice(-CYCLE_YEARS).filter((income) => marginOf(income) !== null);
+  if (years.length < 3) return null;
+  const median = (() => {
+    const sorted = years.map((income) => marginOf(income)!).sort((a, b) => a - b);
+    const middle = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
+  })();
+  if (!(median > 0)) return null;
+  const threshold = Math.max(median * UPSIDE_MARGIN_MULTIPLE, median + UPSIDE_MARGIN_GAP);
+  const above = (margin: number | null): boolean => margin !== null && margin > threshold;
+  const latestYear = financials.annual.incomeStatements.at(-1)!;
+  const ltm = financials.ltm.incomeStatement;
+  const ltmLater = ltm && ltm.date > latestYear.date && marginOf(ltm) !== null ? ltm : null;
+  const start = ltmLater ?? latestYear;
+  const margin = marginOf(start);
+  if (!above(margin)) return null;
+  const neighbour = ltmLater ? latestYear : null;
+  if (neighbour !== null && above(marginOf(neighbour))) return null;
+  // The quarters within the period: a one-off sits in one of them. When the quarters spread the step (no one quarter
+  // carries two thirds of the EBITDA above the median margin), the business has moved up, and it is not one.
+  const quarters = financials.quarterly.incomeStatements
+    .filter((q) => q.date <= start.date && Date.parse(start.date) - Date.parse(q.date) < 350 * 86_400_000)
+    .map((q) => ({ date: q.date, margin: quarterMargin(q), revenue: q.revenue }))
+    .filter((q): q is { date: string; margin: number; revenue: number } => q.margin !== null && isNumber(q.revenue));
+  const excess = (margin! - median) * start.revenue!;
+  // A quarter's jump against the same quarter a year earlier, where there is one, so a seasonal peak (a travel
+  // company's summer) is not taken for a gain; else against the median margin.
+  const allQuarters = financials.quarterly.incomeStatements;
+  const yearEarlier = (date: string): number | null => {
+    const prior = allQuarters.find((q) => Math.abs(Date.parse(date) - Date.parse(q.date) - 365 * 86_400_000) <= 20 * 86_400_000);
+    return prior ? quarterMargin(prior) : null;
+  };
+  const excessOf = (q: { date: string; margin: number; revenue: number }): number => (q.margin - (yearEarlier(q.date) ?? median)) * q.revenue;
+  const peak = [...quarters].sort((a, b) => excessOf(b) - excessOf(a))[0];
+  if (quarters.length >= 3 && (!peak || excessOf(peak) < UPSIDE_QUARTER_SHARE * excess)) return null;
+  return {
+    label: ltmLater ? "the last twelve months" : `FY${latestYear.fiscalYear}`,
+    margin: margin!,
+    ebitda: start.ebitda!,
+    revenue: start.revenue!,
+    median,
+    instead: ltmLater ? `FY${latestYear.fiscalYear}` : "the average",
+    quarter: peak ? { date: peak.date, margin: peak.margin } : null,
+  };
+}
+
+/** The review line for an upside one-off: the period, its margin against the median, and where the jump sits. */
+export function upsideReview(u: UpsideOneOff): string {
+  const period = u.label === "the last twelve months" ? "The last twelve months'" : `${u.label}'s`;
+  const where = u.quarter ? `, ${(u.quarter.margin * 100).toFixed(0)}% in the quarter to ${u.quarter.date} alone` : "";
+  return `${period} EBITDA margin of ${(u.margin * 100).toFixed(1)}% (${Math.round(u.ebitda / 1e6).toLocaleString("en-US")}m on revenue of ${Math.round(u.revenue / 1e6).toLocaleString("en-US")}m) is ${(u.margin / u.median).toFixed(1)}x the five fiscal years' median of ${(u.median * 100).toFixed(1)}%${where}: a one-off gain the filings did not tag, kept out of the starting margin.`;
+}
+
 export function generateSharedOperatingDefaults(
   financials: HistoricalFinancials,
   options: SharedDefaultOptions = {},
@@ -202,9 +303,9 @@ export function generateSharedOperatingDefaults(
   const years = options.projectionYears ?? 5;
   const notes: string[] = [];
   const fieldNotes: FieldNote[] = [];
-  const note = (field: FieldNote["field"], message: string): void => {
+  const note = (field: FieldNote["field"], message: string, review?: string): void => {
     notes.push(message);
-    fieldNotes.push({ field, message });
+    fieldNotes.push({ field, message, ...(review ? { review } : {}) });
   };
 
   const income = financials.annual.incomeStatements.filter((statement) => isNumber(statement.revenue) && statement.revenue > 0);
@@ -337,19 +438,18 @@ export function generateSharedOperatingDefaults(
     );
   }
   const ltmOneOff = ltmRatios !== null && ratios.length >= 2 && isOneOff(ltmRatios, ratios.at(-1)!, ratios);
+  // The mirror: a starting period whose margin jumped for a one-off gain the filings did not tag (upsideOneOff).
+  const upside = upsideOneOff(financials);
+  let upsideApplied: UpsideOneOff | null = null;
 
   let start: YearRatios;
   let longRun: YearRatios;
   if (ratios.length > 0) {
-    const recent = ratios.slice(-AVERAGING_YEARS);
-    const threeYear = meanOf(recent);
+    let recent = ratios.slice(-AVERAGING_YEARS);
+    let threeYear = meanOf(recent);
     const fiveYear = meanOf(ratios);
     // The latest view of the business: the last twelve months, unless they carry a one-off.
-    const latestYear = ltmRatios && !ltmOneOff ? ltmRatios : ratios[ratios.length - 1]!;
-    const latestMargin = ratioEbitdaMargin(latestYear);
-    const averageMargin = ratioEbitdaMargin(threeYear);
-    longRun = threeYear;
-    start = latestYear;
+    let latestYear = ltmRatios && !ltmOneOff ? ltmRatios : ratios[ratios.length - 1]!;
 
     // A cyclical peak: the latest operating margin (the last twelve months', or the latest fiscal year's) is more than one
     // and a half times its five-year average. A business at the top of its cycle (memory chips, energy, building
@@ -390,6 +490,33 @@ export function generateSharedOperatingDefaults(
       averageEbitda > 0 &&
       ebitdaOf(ltmRatios) >= averageEbitda * COMMODITY_SPIKE_MULTIPLE &&
       ebitdaFall >= COMMODITY_CYCLE_FALL;
+
+    // An upside one-off, where no peak or price spike already keeps the starting period out: the twelve months give way
+    // to the latest fiscal year; a latest fiscal year with none past it leaves the averages, as a collapse year does.
+    if (upside && !(fiscalPeak || ltmPeak || spike)) {
+      if (upside.label === "the last twelve months" && latestYear === ltmRatios) {
+        latestYear = ratios[ratios.length - 1]!;
+        upsideApplied = upside;
+      } else if (ratios.length > 1 && latestYear === ratios[ratios.length - 1] && upside.label === latestYear.label) {
+        recent = ratios.slice(0, -1).slice(-AVERAGING_YEARS);
+        threeYear = meanOf(recent);
+        latestYear = threeYear;
+        upsideApplied = upside;
+      }
+    }
+    const latestMargin = ratioEbitdaMargin(latestYear);
+    const averageMargin = ratioEbitdaMargin(threeYear);
+    longRun = threeYear;
+    start = latestYear;
+    if (upsideApplied) {
+      const u = upsideApplied;
+      const quarter = u.quarter ? `; the quarter to ${u.quarter.date} alone ran at ${(u.quarter.margin * 100).toFixed(1)}%` : "";
+      note(
+        "margins",
+        `${u.label === "the last twelve months" ? "The last twelve months'" : `${u.label}'s`} EBITDA margin of ${(u.margin * 100).toFixed(1)}% is left out of the starting margin: it is ${(u.margin / u.median).toFixed(1)} times the five fiscal years' median of ${(u.median * 100).toFixed(1)}%, a step ${u.label === "the last twelve months" ? `${u.instead} did not share` : "with no later period to share it"}${quarter}. That is a one-off gain the filings did not tag, not the business's run rate, so the projection starts from the fiscal years' average margins${u.instead === "the average" ? ` before ${u.label}` : ""}.`,
+        upsideReview(u),
+      );
+    }
 
     if (fiscalPeak || ltmPeak || spike) {
       start = fiveYear;

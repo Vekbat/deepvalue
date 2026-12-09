@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { toHistoricalFinancials } from "@/data/model";
+import { differentLens, inputChecks, outputChecks, startingValueChecks } from "@/data/universe/checks";
+import { generateSharedOperatingDefaults, upsideOneOff } from "@/engines/shared/defaults";
+import { headlineLens, lowerFirst } from "@/workspace/lens";
 import { addOilAndGasProperties, derived, settleRestructuring, type Lines } from "@/data/mapping/build";
 import { loadSnapshot } from "@/data/providers/demo";
 import { adjustedFinancials, chargesOutsideOperatingIncome, defaultEbitdaAdjustments } from "@/workspace/adjustments";
@@ -190,5 +193,128 @@ describe("EOG's capital expenditure (item 4)", () => {
     const cashFlows = toHistoricalFinancials((await loadSnapshot("EOG")).financials).annual.cashFlowStatements;
     // 10-K filed 2026-02-24: 6,115m + 479m in 2025.
     expect(Math.abs(cashFlows.find((s) => s.fiscalYear === 2025)!.capitalExpenditure!)).toBeCloseTo(6594 * M, -6);
+  });
+});
+
+/** Five fiscal years at a steady margin, eight quarters, and twelve months whose margin a quarter lifts. */
+function spiking(quarterMargins: number[], ltmMargin: number): HistoricalFinancials {
+  const years = [2021, 2022, 2023, 2024, 2025].map((fiscalYear) =>
+    incomeStatement({ date: `${fiscalYear}-12-31`, fiscalYear, period: "FY", revenue: 4000 * M, operatingIncome: 1200 * M, ebitda: 1300 * M, depreciationAndAmortization: 100 * M }),
+  );
+  const ends = ["2024-12-31", "2025-03-31", "2025-06-30", "2025-09-30", "2025-12-31", "2026-03-31", "2026-06-30", "2026-09-30"];
+  const quarters = ends.map((date, i) => {
+    const margin = quarterMargins[i] ?? 0.325;
+    return incomeStatement({ date, fiscalYear: 2026, period: "Q1", revenue: 1000 * M, operatingIncome: (margin - 0.025) * 1000 * M, ebitda: margin * 1000 * M });
+  });
+  return {
+    symbol: "TEST",
+    currency: "USD",
+    annual: { incomeStatements: years, balanceSheets: [], cashFlowStatements: [] },
+    quarterly: { incomeStatements: quarters, balanceSheets: [], cashFlowStatements: [] },
+    ltm: {
+      incomeStatement: incomeStatement({ date: "2026-09-30", fiscalYear: 2026, period: "LTM", revenue: 4000 * M, operatingIncome: (ltmMargin - 0.025) * 4000 * M, ebitda: ltmMargin * 4000 * M, depreciationAndAmortization: 100 * M }),
+      balanceSheet: null,
+      cashFlowStatement: null,
+    },
+  };
+}
+
+describe("an upside one-off in the starting margin (item 3)", () => {
+  it("keeps a twelve months lifted by one quarter's gain out of the starting margin, and flags it for review", () => {
+    // 32.5% a year; the latest quarter at 120% lifts the twelve months to 54%.
+    const financials = spiking([0.325, 0.325, 0.325, 0.325, 0.325, 0.325, 0.325, 1.2], 0.54);
+    const found = upsideOneOff(financials)!;
+    expect(found.label).toBe("the last twelve months");
+    expect(found.quarter?.date).toBe("2026-09-30");
+    const defaults = generateSharedOperatingDefaults(financials);
+    const review = defaults.fieldNotes.find((note) => note.review);
+    expect(review?.review).toContain("one-off gain");
+    expect(startingValueChecks(defaults.fieldNotes).map((c) => c.code)).toEqual(["marginSpike"]);
+    // The projection starts from the fiscal years' margin, not the 54%.
+    expect(defaults.assumptions.cogsPercent[0]! + defaults.assumptions.sgaPercent[0]! + defaults.assumptions.otherOpexPercent[0]!).toBeGreaterThan(0.6);
+  });
+
+  it("leaves a step that persists alone: the quarters share it, or the latest fiscal year does", () => {
+    // Each of the last four quarters at 45%: the business has moved up.
+    expect(upsideOneOff(spiking([0.325, 0.325, 0.325, 0.325, 0.45, 0.45, 0.45, 0.45], 0.45))).toBeNull();
+    // A margin only a little above the median is not one.
+    expect(upsideOneOff(spiking([0.325, 0.325, 0.325, 0.325, 0.325, 0.325, 0.325, 0.5], 0.37))).toBeNull();
+  });
+
+  it("puts Yum! Brands under review, naming the quarter, and starts it from its fiscal years", async () => {
+    const { data, results } = await open("YUM");
+    expect(startingValueChecks(data.fieldNotes)[0]?.reason).toMatch(/52\.1%.*quarter to 2026-09-30/);
+    // Year one near FY2025's EBITDA (2,754m), not the twelve months' 4,581m.
+    expect(results.dcf.base.projectedFinancials[0]!.ebitda).toBeLessThan(3500);
+  });
+});
+
+describe("capex below depreciation at a capital-heavy business (item 4)", () => {
+  it("flags three years of capex under a quarter of depreciation, where D&A and net property are heavy", () => {
+    const years = [2023, 2024, 2025];
+    const financials = {
+      annual: {
+        incomeStatements: years.map((fiscalYear) => ({ fiscalYear, date: `${fiscalYear}-12-31`, revenue: 20000 * M })),
+        cashFlowStatements: years.map((fiscalYear) => ({ fiscalYear, date: `${fiscalYear}-12-31`, depreciationAndAmortization: 4000 * M, capitalExpenditure: -500 * M })),
+        balanceSheets: years.map((fiscalYear) => ({ fiscalYear, date: `${fiscalYear}-12-31`, propertyPlantEquipmentNet: 30000 * M })),
+      },
+      ltm: { incomeStatement: null, cashFlowStatement: null },
+    };
+    const found = inputChecks(financials).find((c) => c.code === "capexBelowDepreciation");
+    expect(found?.reason).toContain("13% of depreciation");
+    // A software company's D&A is its acquired intangibles: light property, no flag.
+    const light = { ...financials, annual: { ...financials.annual, balanceSheets: years.map((fiscalYear) => ({ fiscalYear, date: `${fiscalYear}-12-31`, propertyPlantEquipmentNet: 1000 * M })) } };
+    expect(inputChecks(light).some((c) => c.code === "capexBelowDepreciation")).toBe(false);
+  });
+});
+
+describe("CVS Health on the managed care treatment (item 5)", () => {
+  it("opens on a different lens, P/E-led, with Aetna's investments not counted as cash", async () => {
+    expect(differentLens({ ticker: "CVS", group: "Health Care Services", gicsSector: "Health Care" })).toMatch(/owns a managed care insurer/);
+    const { data } = await open("CVS");
+    expect(data.defaults.investmentsAsCash).toBe(false);
+    expect(data.lens?.managedCare).toBe(true);
+    expect(headlineLens(data.lens, { ltmEbitda: 1, terminalShare: 0.5 }).multiple).toBe("priceEarnings");
+  });
+});
+
+describe("the forecast's growth (item 6)", () => {
+  it("flags Diamondback, whose year-five EBITDA is more than twice its twelve months', naming the drivers", async () => {
+    const { data, results } = await open("FANG");
+    const found = outputChecks({ results, quote: data.quote }).find((c) => c.code === "forecastGrowth");
+    expect(found?.reason).toMatch(/^The forecast's year-5 EBITDA of .* is 2\.\dx the last twelve months'.*revenue grows.*EBITDA margin moves/);
+  });
+
+  it("leaves Gilead alone: its forecast starts at its fiscal years' level, its twelve months carrying a one-off charge", async () => {
+    const { data, results } = await open("GILD");
+    expect(outputChecks({ results, quote: data.quote }).some((c) => c.code === "forecastGrowth")).toBe(false);
+  });
+});
+
+describe("the reasons (item 7)", () => {
+  it("names Lennar's driver and Martin Marietta's debt", async () => {
+    const lennar = await open("LEN");
+    const reasons = outputChecks({ results: lennar.results, quote: lennar.data.quote });
+    expect(reasons[0]!.reason).toMatch(/EBITDA margin moves from/);
+    expect(reasons.find((c) => c.code === "dcfToPrice")?.driver).toBeDefined();
+    const mlm = await open("MLM");
+    const found = outputChecks({ results: mlm.results, quote: mlm.data.quote, acquisitionSinceYearEnd: true }).find((c) => c.code === "dcfToPrice")!;
+    expect(found.driver).toBe("claims");
+    expect(found.reason).toMatch(/net debt of 12\.\dbn is \d\.\dx the last twelve months' EBITDA.*acquisition/);
+  });
+
+  it("keeps an abbreviation's capitals when a reason runs on after a colon", () => {
+    expect(lowerFirst("EBITDA is negative in every projected year.")).toBe("EBITDA is negative in every projected year.");
+    expect(lowerFirst("The default DCF is 0.2x.")).toBe("the default DCF is 0.2x.");
+    expect(headlineLens({ utility: false, managedCare: false, review: "EBITDA is negative in every projected year." }, { ltmEbitda: 1, terminalShare: 0.5 }).reason).toContain("under review: EBITDA is negative");
+  });
+
+  it("never offers the discount rate as a finding without what drives it", async () => {
+    for (const ticker of ["GILD", "VTRS", "MOS", "BA", "TTWO", "BAX"]) {
+      const { data, results } = await open(ticker);
+      for (const check of outputChecks({ results, quote: data.quote })) {
+        if (check.driver === "discountRate") expect(check.reason, ticker).toMatch(/discount rate is [\d.]+%, /);
+      }
+    }
   });
 });

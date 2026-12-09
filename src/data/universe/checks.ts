@@ -31,14 +31,17 @@ export type CheckCode =
   | "minorityShare"
   | "operatingIncome"
   | "capexAndDa"
+  | "capexBelowDepreciation"
+  | "marginSpike"
   // Output checks: the default models.
+  | "forecastGrowth"
   | "cashFlowNegative"
   | "ufcfAboveEbitda"
   | "terminalShare"
   | "evToEbitda"
   | "dcfToPrice";
 
-export type DcfDriver = "firstYearEbitda" | "marketMultiple" | "claims" | "discountRate" | "debtWeight" | "cashConversion" | "growth";
+export type DcfDriver = "firstYearEbitda" | "marketMultiple" | "claims" | "discountRate" | "debtWeight" | "cashConversion" | "growth" | "margin";
 
 // ── Figures ─────────────────────────────────────────────────────────────────
 
@@ -218,8 +221,54 @@ export function inputChecks(financials: CheckedFinancials): CheckFailure[] {
     break;
   }
 
+  const capexGap = capexBelowDepreciation(periods);
+  if (capexGap) failures.push(capexGap);
+
   failures.push(...statementChecks(financials));
   return failures;
+}
+
+/** Capex under this share of depreciation... */
+export const CAPEX_DEPRECIATION_FLOOR = 0.25;
+/** ...at a capital-heavy business, whose D&A is above this share of revenue and net property this share of it... */
+const CAPITAL_HEAVY_DA = 0.05;
+const CAPITAL_HEAVY_PPE = 0.25;
+/** ...in each of this many fiscal years running. */
+const CAPEX_GAP_YEARS = 3;
+
+/**
+ * Capex under a quarter of depreciation in each of the last three fiscal years, at a business whose D&A is above 5% of
+ * revenue and net property, plant and equipment above a quarter of it: a capital-heavy business does not stop replacing its assets for three years, so the line read is a part of
+ * capital spending, not the whole (EOG's "other property, plant and equipment", 212m to 1,019m a year against D&A of
+ * 3.5bn to 4.5bn, before its oil and gas property additions were added). Depreciation is D&A less the amortization of
+ * acquired intangibles where the filings give it, as intangibles are not replaced.
+ */
+function capexBelowDepreciation(periods: Period[]): CheckFailure | null {
+  const years = periods.filter((p) => p.label.startsWith("FY")).slice(-CAPEX_GAP_YEARS);
+  if (years.length < CAPEX_GAP_YEARS) return null;
+  const measured = years.map((p) => {
+    const da = depreciation(p);
+    const amortization = get(p.income, "amortizationOfIntangibles") ?? 0;
+    const revenue = get(p.income, "revenue");
+    const spent = capex(p);
+    const assets = da === null ? null : da - Math.max(Math.min(amortization, da), 0);
+    // Net property, plant and equipment, where the caller has the balance sheets; a software company's D&A is mostly
+    // acquired intangibles (and capitalised software), whose replacement is not capital expenditure.
+    const property = p.balance === undefined ? undefined : get(p.balance, "propertyPlantEquipmentNet");
+    return { label: p.label, da, assets, revenue, spent, property };
+  });
+  const low = measured.every(
+    (y) =>
+      y.da !== null && y.assets !== null && y.assets > 0 && y.revenue !== null && y.revenue > 0 && y.da > CAPITAL_HEAVY_DA * y.revenue &&
+      (y.property === undefined || (y.property !== null && y.property > CAPITAL_HEAVY_PPE * y.revenue)) &&
+      y.spent !== null && y.spent < CAPEX_DEPRECIATION_FLOOR * y.assets,
+  );
+  if (!low) return null;
+  const last = measured.at(-1)!;
+  return {
+    code: "capexBelowDepreciation",
+    reason: `Capex of ${amount(last.spent!)} in ${last.label} is ${pct(last.spent! / last.assets!)} of depreciation (${amount(last.assets!)}), and under a quarter of it in each of the ${CAPEX_GAP_YEARS} years to ${last.label}, at a business whose D&A is ${pct(last.da! / last.revenue!)} of revenue${last.property ? ` and net property ${pct(last.property / last.revenue!)}` : ""}: the capital spending read from the filings is a part of it, not the whole.`,
+  };
 }
 
 /**
@@ -267,6 +316,14 @@ function statementChecks(financials: CheckedFinancials): CheckFailure[] {
   return failures;
 }
 
+/**
+ * The starting values the history could not set with confidence, as the operating defaults flagged them (a field note
+ * with a review line): an upside one-off in the starting margin, kept out of it (src/engines/shared/defaults.ts).
+ */
+export function startingValueChecks(fieldNotes: readonly { review?: string }[]): CheckFailure[] {
+  return fieldNotes.filter((note) => note.review).map((note) => ({ code: "marginSpike" as const, reason: note.review! }));
+}
+
 // ── Output checks ───────────────────────────────────────────────────────────
 
 /** Market EV ÷ EBITDA outside this range says EBITDA, the debt or the share count is wrong. */
@@ -279,7 +336,11 @@ export interface OutputCheckInput {
   results: {
     dcf: Record<string, Pick<DCFOutput, "projectedFinancials" | "terminalValue" | "enterpriseValue" | "equityValue" | "impliedSharePrice" | "wacc">>;
     dcfHistoricals: Pick<DcfHistoricals, "ltmEbitda" | "ltmRevenue" | "revenue" | "ebitda" | "dilutedShares" | "currentEV">;
-    dcfAssumptions: Record<string, Pick<DCFAssumptions, "terminalGrowthRate" | "netDebt" | "minorityInterest" | "preferredEquity" | "otherAdjustments">>;
+    dcfAssumptions: Record<
+      string,
+      Pick<DCFAssumptions, "terminalGrowthRate" | "netDebt" | "minorityInterest" | "preferredEquity" | "otherAdjustments"> &
+        Partial<Pick<DCFAssumptions, "beta" | "presTaxCostOfDebt" | "riskFreeRate" | "erp">>
+    >;
   };
   quote: { price: number } | null;
   /** The case to check; the base case by default. */
@@ -289,6 +350,8 @@ export interface OutputCheckInput {
    * shares plus every claim ahead of the equity). Otherwise worked out from the DCF's own view of the history.
    */
   evToEbitda?: number | null;
+  /** The filings show an acquisition since the last fiscal year end whose EBITDA the twelve months do not yet carry. */
+  acquisitionSinceYearEnd?: boolean;
 }
 
 /** A typical market multiple of EBITDA, against which a growth premium or a discount is measured. */
@@ -357,6 +420,11 @@ export function outputChecks(input: OutputCheckInput): CheckFailure[] {
   // The market's multiple of EBITDA.
   const price = input.quote?.price ?? null;
   const ltmEbitda = history.ltmEbitda ?? history.ebitda.at(-1) ?? null;
+
+  // The forecast's final year against the last twelve months: EBITDA more than doubled in five years is a forecast
+  // that needs a person to look, whether revenue growth or a margin returning to its average drives it.
+  const growth = forecastGrowth(projected, history, ltmEbitda);
+  if (growth) failures.push(growth);
   const marketEv = history.currentEV ?? null;
   const evToEbitda =
     input.evToEbitda !== undefined ? input.evToEbitda : marketEv !== null && ltmEbitda !== null && ltmEbitda > 0 ? marketEv / ltmEbitda : null;
@@ -371,7 +439,7 @@ export function outputChecks(input: OutputCheckInput): CheckFailure[] {
   if (price && price > 0 && Number.isFinite(dcf.impliedSharePrice)) {
     const ratio = dcf.impliedSharePrice / price;
     if (ratio < DCF_TO_PRICE_RANGE.low || ratio > DCF_TO_PRICE_RANGE.high) {
-      const found = dcfDriver({ ratio, dcf, assumptions, history, evToEbitda, ltmEbitda });
+      const found = dcfDriver({ ratio, dcf, assumptions, history, evToEbitda, ltmEbitda, acquisition: input.acquisitionSinceYearEnd ?? false });
       const head = ratio <= 0 ? "The default DCF gives no positive value for the shares" : `The default DCF is ${ratio.toFixed(2)}x the share price`;
       failures.push(
         found
@@ -383,6 +451,38 @@ export function outputChecks(input: OutputCheckInput): CheckFailure[] {
   return failures;
 }
 
+/** The forecast's final-year EBITDA above this multiple of the last twelve months' needs a look. */
+export const FORECAST_EBITDA_MULTIPLE = 2;
+
+/**
+ * Year-five EBITDA above twice the last twelve months', with what drives it: revenue compounding, or the margin moving
+ * (Diamondback's 41% margin returning to the 61% of its three-year average, on 12% a year of revenue growth). Not when
+ * the forecast's own first year already stands above half its final year: the twelve months then carry a one-off dip
+ * the starting margin leaves out (Gilead's, after a charge the filings did not tag), and the forecast itself does not
+ * double.
+ */
+function forecastGrowth(projected: OutputCheckInput["results"]["dcf"][string]["projectedFinancials"], history: OutputCheckInput["results"]["dcfHistoricals"], ltmEbitda: number | null): CheckFailure | null {
+  const last = projected.at(-1);
+  const first = projected[0];
+  const revenue = history.ltmRevenue ?? history.revenue.at(-1) ?? null;
+  if (!last || !first || ltmEbitda === null || !(ltmEbitda > 0) || revenue === null || !(revenue > 0)) return null;
+  const multiple = last.ebitda / ltmEbitda;
+  if (!(multiple > FORECAST_EBITDA_MULTIPLE) || !(last.ebitda > FORECAST_EBITDA_MULTIPLE * first.ebitda)) return null;
+  const m = (millions: number): string => amount(millions * 1e6);
+  const revenueFactor = last.revenue / revenue;
+  const marginNow = ltmEbitda / revenue;
+  const marginFactor = last.ebitdaMargin / marginNow;
+  const cagr = revenueFactor ** (1 / projected.length) - 1;
+  const revenueText = `revenue grows ${pct1(cagr)} a year, from ${m(revenue)} to ${m(last.revenue)}`;
+  const marginText = `the EBITDA margin moves from ${pct1(marginNow)} to ${pct1(last.ebitdaMargin)}`;
+  // A margin that barely moves is not a driver; the revenue growth is.
+  const parts = Math.abs(last.ebitdaMargin - marginNow) < 0.01 ? [revenueText] : marginFactor > revenueFactor ? [marginText, revenueText] : [revenueText, marginText];
+  return {
+    code: "forecastGrowth",
+    reason: `The forecast's year-${projected.length} EBITDA of ${m(last.ebitda)} is ${times(multiple)} the last twelve months' ${m(ltmEbitda)}: ${parts.join(", and ")}.`,
+  };
+}
+
 interface DriverInput {
   ratio: number;
   dcf: OutputCheckInput["results"]["dcf"][string];
@@ -390,6 +490,23 @@ interface DriverInput {
   history: OutputCheckInput["results"]["dcfHistoricals"];
   evToEbitda: number | null;
   ltmEbitda: number | null;
+  acquisition: boolean;
+}
+
+/** Net debt above this multiple of EBITDA is heavy: more than a buyout would put on (LEVERAGE_CAP, 6x) less a turn. */
+const HEAVY_LEVERAGE = 5;
+
+/**
+ * What lifts a high discount rate, in words: the cost of equity held at the cost of debt plus two points (a weak
+ * rating), or a high beta. Empty when neither stands out.
+ */
+function discountRateCause(dcf: DriverInput["dcf"], assumptions: DriverInput["assumptions"]): string {
+  const wacc = dcf.wacc;
+  if (wacc.costOfEquityFloored && assumptions.presTaxCostOfDebt !== undefined) {
+    return `, the cost of equity (${pct1(wacc.costOfEquity)}) held two points above a cost of debt of ${pct1(assumptions.presTaxCostOfDebt)} that its weak interest cover sets`;
+  }
+  if (assumptions.beta !== undefined && assumptions.beta > 1.3) return `, on a beta of ${assumptions.beta.toFixed(2)}`;
+  return "";
 }
 
 /**
@@ -399,7 +516,7 @@ interface DriverInput {
  * rate does not, claims that take most of enterprise value, a high discount rate, or cash conversion eaten by capex.
  * Above the price: the reverse, plus a discount rate held down by a heavy debt weight, and fast forecast growth.
  */
-function dcfDriver({ ratio, dcf, assumptions, history, evToEbitda, ltmEbitda }: DriverInput): { driver: DcfDriver; text: string } | null {
+function dcfDriver({ ratio, dcf, assumptions, history, evToEbitda, ltmEbitda, acquisition }: DriverInput): { driver: DcfDriver; text: string } | null {
   const m = (millions: number): string => amount(millions * 1e6);
   const projected = dcf.projectedFinancials;
   const first = projected[0];
@@ -437,10 +554,32 @@ function dcfDriver({ ratio, dcf, assumptions, history, evToEbitda, ltmEbitda }: 
     // Claims ahead of the equity magnify a low enterprise value; they drive the gap only for a company the market
     // itself sees as heavily geared (claims above half its enterprise value at the price).
     const marketEv = history.currentEV ?? null;
-    if (ev > 0 && claims > 0 && claims < ev && marketEv !== null && marketEv > 0 && claims > 0.5 * marketEv) {
-      candidates.push({ driver: "claims", factor: ev / (ev - claims) / 1.5, text: `net debt and other claims of ${m(claims)} take ${pct(claims / ev)} of the DCF's enterprise value of ${m(ev)}` });
+    // Or for one whose debt is a heavy multiple of the EBITDA the figures carry: debt raised for an acquisition whose
+    // earnings are not yet in the twelve months (Martin Marietta's 12.7bn of net debt against 2.1bn of EBITDA).
+    const leverage = ltmEbitda !== null && ltmEbitda > 0 ? assumptions.netDebt / ltmEbitda : null;
+    const geared = marketEv !== null && marketEv > 0 && claims > 0.5 * marketEv;
+    const heavy = leverage !== null && leverage > HEAVY_LEVERAGE;
+    if (ev > 0 && claims > 0 && claims < ev && (geared || heavy)) {
+      candidates.push({
+        driver: "claims",
+        factor: ev / (ev - claims) / 1.5,
+        text: heavy
+          ? `net debt of ${m(assumptions.netDebt)} is ${times(leverage!)} the last twelve months' EBITDA of ${m(ltmEbitda!)}${acquisition ? ", debt raised for an acquisition whose earnings are not yet in the twelve months," : ""} and with the other claims takes ${pct(claims / ev)} of the DCF's enterprise value of ${m(ev)}`
+          : `net debt and other claims of ${m(claims)} take ${pct(claims / ev)} of the DCF's enterprise value of ${m(ev)}`,
+      });
     }
-    if (wacc > TYPICAL_WACC) candidates.push({ driver: "discountRate", factor: (wacc / TYPICAL_WACC) ** 2, text: `the discount rate is ${pct1(wacc)}` });
+    if (wacc > TYPICAL_WACC) candidates.push({ driver: "discountRate", factor: (wacc / TYPICAL_WACC) ** 2, text: `the discount rate is ${pct1(wacc)}${discountRateCause(dcf, assumptions)}` });
+    // The margin the forecast fades to: a margin above its average falling back to it lowers every later year.
+    const lastYear = projected.at(-1);
+    const revenueNow = history.ltmRevenue ?? history.revenue.at(-1) ?? null;
+    if (lastYear && lastYear.ebitdaMargin > 0 && revenueNow && revenueNow > 0 && ltmEbitda && ltmEbitda > 0 && ltmEbitda / revenueNow > lastYear.ebitdaMargin) {
+      const now = ltmEbitda / revenueNow;
+      candidates.push({
+        driver: "margin",
+        factor: now / lastYear.ebitdaMargin,
+        text: `the forecast's EBITDA margin falls from ${pct1(now)} over the last twelve months to ${pct1(lastYear.ebitdaMargin)} by year ${projected.length}, the average of earlier years`,
+      });
+    }
     if (conversion !== null && conversion > 0 && conversion < 0.4 && capexShare !== null) {
       candidates.push({
         driver: "cashConversion",
@@ -474,6 +613,15 @@ function dcfDriver({ ratio, dcf, assumptions, history, evToEbitda, ltmEbitda }: 
     }
     const last = projected.at(-1);
     const base = history.ltmRevenue ?? history.revenue.at(-1) ?? null;
+    // The margin the forecast moves to: a margin below its average returning to it lifts every later year.
+    if (last && base && base > 0 && ltmEbitda && ltmEbitda > 0 && last.ebitdaMargin > ltmEbitda / base) {
+      const now = ltmEbitda / base;
+      candidates.push({
+        driver: "margin",
+        factor: last.ebitdaMargin / now,
+        text: `the forecast's EBITDA margin rises from ${pct1(now)} over the last twelve months to ${pct1(last.ebitdaMargin)} by year ${projected.length}, the average of earlier years`,
+      });
+    }
     if (last && base && base > 0 && projected.length > 0) {
       const cagr = (last.revenue / base) ** (1 / projected.length) - 1;
       if (cagr > 0.08) {
@@ -501,6 +649,8 @@ export function reviewReason(failures: readonly Pick<CheckFailure, "reason">[]):
 
 /** Managed care insurers outside GICS Managed Health Care (Cigna sits in Health Care Services). */
 const MANAGED_CARE_TICKERS: readonly string[] = ["UNH", "CI", "ELV", "HUM", "CNC"];
+/** Groups that own a managed care insurer (CVS Health and Aetna), valued the same way. */
+const OWNS_MANAGED_CARE: readonly string[] = ["CVS"];
 /** Industrials whose captive finance arm's debt and interest the consolidated filings do not separate. */
 const CAPTIVE_TICKERS: readonly string[] = ["GM", "DE", "CAT"];
 
@@ -521,6 +671,9 @@ export function differentLens(entry: { ticker: string; group?: string | null; gi
   // return, and are valued on EBITDA and cash flow like other energy companies.
   if (entry.gicsSector?.trim().toLowerCase() === "utilities" && !/independent power|renewable electricity/i.test(entry.group ?? "") && !MERCHANT_GENERATORS.includes(ticker)) {
     return "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them.";
+  }
+  if (OWNS_MANAGED_CARE.includes(ticker)) {
+    return "A pharmacy group that owns a managed care insurer: the insurer's investments back its medical reserves rather than serving as cash, and its margin is regulated, so it is valued mainly on P/E; the DCF is shown beside it.";
   }
   if (entry.group?.trim().toLowerCase() === "managed health care" || MANAGED_CARE_TICKERS.includes(ticker)) {
     return "A managed care insurer: its investments back medical reserves and its margin is regulated, so it is valued mainly on P/E; the DCF is shown beside it.";

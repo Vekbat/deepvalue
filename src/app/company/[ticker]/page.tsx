@@ -6,6 +6,7 @@ import { PlainPage } from "@/components/shell/PlainPage";
 import { Workspace } from "@/components/workspace/Workspace";
 import { universeEntry, type UniverseEntry } from "@/data/universe";
 import { displayName, lensNote, UNIVERSE_AS_OF } from "@/data/universe/directory";
+import { lowerFirst } from "@/workspace/lens";
 import { loadWorkspace, type LoadFailure } from "@/workspace/load";
 
 interface PageProps {
@@ -59,7 +60,7 @@ function CompanyUnavailable({ failure }: { failure: LoadFailure }) {
 }
 
 /** "A bank or lender: valued on ..." follows "JPMorgan Chase & Co. (JPM) is". */
-const asPredicate = (reason: string): string => reason.charAt(0).toLowerCase() + reason.slice(1);
+const asPredicate = (reason: string): string => lowerFirst(reason);
 
 /**
  * A member of the index that is listed but does not open: one these models do

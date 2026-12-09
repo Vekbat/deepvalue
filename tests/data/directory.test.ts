@@ -34,7 +34,7 @@ describe("a company valued on a different lens", () => {
 
 describe("the saved universe", () => {
   it("puts every regulated utility, managed care insurer and captive finance industrial that opens on a different lens, with its reason", () => {
-    // 27 regulated utilities (not the merchant generators CEG, VST and NRG), 5 managed care insurers, 3 captive finance industrials.
+    // 27 regulated utilities (not the merchant generators CEG, VST and NRG), 5 managed care insurers and CVS Health (Aetna), 3 captive finance industrials.
     expect(UNIVERSE.entries.filter((e) => e.state === "covered-different-lens").length).toBeGreaterThanOrEqual(35);
     for (const t of ["CEG", "VST", "NRG"]) expect(UNIVERSE.entries.find((e) => e.ticker === t)?.state).not.toBe("covered-different-lens");
     for (const e of UNIVERSE.entries) {

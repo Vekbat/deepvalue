@@ -20,7 +20,7 @@ import { adjustedFinancials } from "../../src/workspace/adjustments";
 import { assembleWorkspace } from "../../src/workspace/load";
 import { evaluate, type DcfSettings } from "../../src/workspace/model";
 import { claimsAhead, peerFigures } from "../../src/workspace/peers";
-import { differentLens } from "../../src/data/universe/checks";
+import { differentLens, startingValueChecks } from "../../src/data/universe/checks";
 import { dataGates, inputChecks, outputChecks, reviewReason, type CheckFailure } from "./gates";
 import { DEMO_DIR, readManifest, writeManifest, type GateResult, type ManifestEntry } from "./manifest";
 
@@ -92,7 +92,7 @@ export function bridgeFlag(enterpriseValue: number, equityValue: number, setting
 }
 
 /** Runs the default models: the DCF must compute, and the LBO solve or say why it cannot. Then the output checks. */
-async function modelChecks(snapshot: CompanySnapshot): Promise<{ gate: GateResult; flags: string[]; output: CheckFailure[] }> {
+async function modelChecks(snapshot: CompanySnapshot): Promise<{ gate: GateResult; flags: string[]; output: CheckFailure[]; statements: CheckFailure[] }> {
   const flags: string[] = [];
   try {
     const data = await assembleWorkspace(snapshot.financials, snapshot.quote, {
@@ -107,7 +107,7 @@ async function modelChecks(snapshot: CompanySnapshot): Promise<{ gate: GateResul
     const results = evaluate(financials, snapshot.quote, data.defaults);
     const dcf = results.dcf.base;
     if (!Number.isFinite(dcf.enterpriseValue) || !Number.isFinite(dcf.impliedSharePrice)) {
-      return { gate: fail(`DCF does not compute: ${dcf.errors.join("; ") || "not a number"}`), flags, output: [] };
+      return { gate: fail(`DCF does not compute: ${dcf.errors.join("; ") || "not a number"}`), flags, output: [], statements: [] };
     }
     const wacc = dcf.wacc.wacc;
     if (wacc < 0.05 || wacc > 0.14) flags.push(`WACC ${pct(wacc)}`);
@@ -131,15 +131,18 @@ async function modelChecks(snapshot: CompanySnapshot): Promise<{ gate: GateResul
       price && subject.dilutedShares && claims !== null && subject.ebitda !== null && subject.ebitda > 0
         ? (price * subject.dilutedShares + claims) / subject.ebitda
         : null;
-    const output = outputChecks({ results, quote: snapshot.quote, evToEbitda });
-    return { gate: pass, flags, output };
+    const acquisitionSinceYearEnd = snapshot.financials.warnings.some((w) => w.code === "acquisition-since-year-end");
+    const output = outputChecks({ results, quote: snapshot.quote, evToEbitda, acquisitionSinceYearEnd });
+    // A starting value the history could not set with confidence (an upside one-off in the starting margin).
+    const statements = startingValueChecks(data.fieldNotes);
+    return { gate: pass, flags, output, statements };
   } catch (error) {
-    return { gate: fail(`model error: ${error instanceof Error ? error.message.slice(0, 120) : String(error)}`), flags, output: [] };
+    return { gate: fail(`model error: ${error instanceof Error ? error.message.slice(0, 120) : String(error)}`), flags, output: [], statements: [] };
   }
 }
 
 /** The checks that read the statements rather than the models. */
-const INPUT_CODES = new Set<string>(["lineAboveRevenue", "lineJump", "minorityShare", "operatingIncome", "capexAndDa"]);
+const INPUT_CODES = new Set<string>(["lineAboveRevenue", "lineJump", "minorityShare", "operatingIncome", "capexAndDa", "capexBelowDepreciation", "marginSpike"]);
 
 export interface Finding {
   ticker: string;
@@ -187,7 +190,7 @@ async function main(): Promise<void> {
     // review, with the reason in one line naming the driver. A regulated utility, a managed care insurer or a captive
     // finance industrial is on a different lens for good: its state says so whatever its DCF does, and a fault in its
     // statements is still stated.
-    const checks = [...inputChecks(snapshot.financials), ...model.output];
+    const checks = [...inputChecks(snapshot.financials), ...model.statements, ...model.output];
     const lens = entry.lensOverride ?? differentLens(entry);
     const open = entry.state === "covered" || entry.state === "covered-with-notes";
     const statementFaults = checks.filter((c) => INPUT_CODES.has(c.code) && c.code !== "capexAndDa");

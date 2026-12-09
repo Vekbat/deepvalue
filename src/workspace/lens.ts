@@ -9,8 +9,11 @@
 
 import type { MultipleKind } from "@/engines/comps/engine";
 
-/** GICS Managed Health Care: insurers whose long-term investments back their medical reserves. */
-export const MANAGED_CARE: readonly string[] = ["UNH", "CI", "ELV", "HUM", "CNC"];
+/**
+ * GICS Managed Health Care: insurers whose long-term investments back their medical reserves; and CVS Health, which
+ * owns Aetna (its 34.1bn of long-term investments back Aetna's insurance reserves, not cash the group can use).
+ */
+export const MANAGED_CARE: readonly string[] = ["UNH", "CI", "ELV", "HUM", "CNC", "CVS"];
 
 /**
  * Industrial companies with a captive finance arm. For Ford, PACCAR and Textron the saved debt is the industrial
@@ -46,7 +49,7 @@ export const CAPTIVE_NOTE =
 
 /** The note a managed care company opens with. */
 export const MANAGED_CARE_NOTE =
-  "A managed care insurer: its long-term investments back its medical reserves and the capital regulators require, so they are not counted as cash, and net debt is debt less cash and short-term investments only. Bankers value managed care mainly on P/E, so the headline leads with the comparables' P/E. The DCF is shown beside it.";
+  "A managed care insurer, or a group that owns one: its long-term investments back its medical reserves and the capital regulators require, so they are not counted as cash, and net debt is debt less cash and short-term investments only. Bankers value managed care mainly on P/E, so the headline leads with the comparables' P/E. The DCF is shown beside it.";
 
 /** What the workspace knows of a company before any model is run: where its headline should lead. */
 export interface CompanyLens {
@@ -64,6 +67,12 @@ export interface CompanyLens {
    */
   differentLens?: string | null;
 }
+
+/**
+ * A sentence's first letter lowered to run on after a colon, unless the first word is an abbreviation ("EBITDA is
+ * negative", "DCF"), which keeps its capitals.
+ */
+export const lowerFirst = (text: string): string => (/^[A-Z][A-Z0-9&]/.test(text) ? text : `${text.charAt(0).toLowerCase()}${text.slice(1)}`);
 
 /** The headline leads with comps when the DCF's terminal value is more than this share of enterprise value. */
 export const TERMINAL_SHARE_LIMIT = 0.9;
@@ -87,8 +96,8 @@ export function headlineLens(lens: CompanyLens | null | undefined, figures: { lt
   if (lens?.utility) reasons.push("a regulated utility is valued mainly on earnings multiples, as its rate base grows ahead of its cash flow");
   if (lens?.managedCare) reasons.push("managed care is valued mainly on P/E");
   if (lens?.captiveFinance) reasons.push("a captive finance arm's lending and borrowing sit inside its consolidated figures, so its EBITDA is not the industrial business's alone");
-  if (lens?.differentLens) reasons.push(`it is valued on a different lens: ${lens.differentLens.charAt(0).toLowerCase()}${lens.differentLens.slice(1).replace(/\.$/, "")}`);
-  if (lens?.review) reasons.push(`its ${lens.reviewEdited ? "figures on the assumptions in use fail a check" : "default figures are under review"}: ${lens.review.charAt(0).toLowerCase()}${lens.review.slice(1).replace(/\.$/, "")}`);
+  if (lens?.differentLens) reasons.push(`it is valued on a different lens: ${lowerFirst(lens.differentLens).replace(/\.$/, "")}`);
+  if (lens?.review) reasons.push(`its ${lens.reviewEdited ? "figures on the assumptions in use fail a check" : "default figures are under review"}: ${lowerFirst(lens.review).replace(/\.$/, "")}`);
   if (figures.ltmEbitda !== null && figures.ltmEbitda < 0) reasons.push("EBITDA over the last twelve months is negative");
   if (figures.terminalShare !== null && figures.terminalShare > TERMINAL_SHARE_LIMIT) {
     reasons.push(`the DCF rests ${Math.round(figures.terminalShare * 100)}% on its terminal value`);

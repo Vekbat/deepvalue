@@ -10,7 +10,7 @@
 // =============================================================================
 
 import type { MarketQuote } from "@/data/providers/types";
-import { inputChecks, outputChecks } from "@/data/universe/checks";
+import { inputChecks, outputChecks, startingValueChecks } from "@/data/universe/checks";
 import type { HistoricalFinancials } from "@/engines/shared/financials";
 import type { CompanyLens } from "./lens";
 import type { WorkspaceResults } from "./model";
@@ -27,9 +27,10 @@ export function liveReview(
   financials: HistoricalFinancials,
   results: WorkspaceResults,
   quote: MarketQuote | null,
+  fieldNotes: readonly { review?: string }[] = [],
 ): CompanyLens {
   if (!lens.review || !edited) return lens;
-  const reasons = [...inputChecks(financials), ...outputChecks({ results, quote })]// The checks speak of "the default DCF"; once the analyst has edited, it is their DCF.
+  const reasons = [...inputChecks(financials), ...startingValueChecks(fieldNotes), ...outputChecks({ results, quote })]// The checks speak of "the default DCF"; once the analyst has edited, it is their DCF.
     .map((check) => check.reason.replace(/\.$/, "").replace(/\bThe default DCF\b/g, "The DCF on the assumptions in use"));
   const review = reasons.length > 0 ? `${reasons.join("; ")}.` : null;
   return review === lens.review ? lens : { ...lens, review, reviewEdited: true };
