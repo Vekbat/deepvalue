@@ -7,7 +7,7 @@
 import type { Peer, Subject, TradingMetrics } from "@/engines/comps/engine";
 import { latest, type HistoricalFinancials } from "@/engines/shared/financials";
 import { adjustedFinancials, defaultEbitdaAdjustments } from "./adjustments";
-import { minorityClaim, shareCount } from "./capital";
+import { industrialDebt, minorityClaim, shareCount } from "./capital";
 import type { PeerSources } from "./peerSources";
 import generatedPeers from "@/data/universe/peers.json";
 
@@ -51,8 +51,10 @@ export function peerFigures(financials: HistoricalFinancials, name: string, peri
   const cashFlow = financials.ltm.cashFlowStatement ?? latest(financials.annual.cashFlowStatements);
   const stockCompensation = finite(cashFlow?.stockBasedCompensation);
 
-  // Cash and short- and long-term investments are netted against debt, as for the company being valued.
-  const debt = finite(sheet?.totalDebt);
+  // Cash and short- and long-term investments are netted against debt, as for the company being valued. A captive
+  // finance arm's receivables come off its consolidated debt, as in the DCF's bridge, so the multiples tie to it.
+  const filedDebt = finite(sheet?.totalDebt);
+  const debt = filedDebt === null ? null : industrialDebt(financials, filedDebt).debt;
   const longTermInvestments = Math.max(finite(sheet?.longTermInvestments) ?? 0, 0);
   const netDebt =
     debt !== null

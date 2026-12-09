@@ -10,6 +10,7 @@ import { useWorkspace, useWorkspaceState } from "@/components/workspace/Workspac
 import { annotate, caveatsFor } from "@/workspace/caveats";
 import { multiple, percent, money, moneyMillions, moneyUnit, projectionStart } from "@/workspace/format";
 import { entryExitGrid, entryFigures, offerPrice, otherClaimsOf, type WorkspaceResults } from "@/workspace/model";
+import { CAPTIVE_LBO_REASON, isConsolidatedCaptive } from "@/workspace/lens";
 import { setDeal } from "@/workspace/store";
 import { CASE_LABEL } from "@/workspace/tables/dcf";
 import {
@@ -132,6 +133,17 @@ export function LboTab() {
   const caseNote = `Showing the ${CASE_LABEL[activeCase].toLowerCase()} case.`;
   const modelSource = `Source: model output on the terms shown. ${caseNote} Amounts in ${moneyMillions()} unless stated.`;
   const canPriceOffPremium = quote !== null && entry.dilutedShares > 0;
+
+  // A captive finance company: no buyout is modelled, and the page says why rather than showing a return that means nothing.
+  if (isConsolidatedCaptive(company.identity.ticker)) {
+    return (
+      <Exhibit lead title={`A leveraged buyout (LBO) does not fit ${company.identity.name}, a captive finance company`} source="Source: the company's consolidated filings on SEC EDGAR, which carry the finance arm's lending, borrowing and interest.">
+        <div className="max-w-[78ch]">
+          <Notice>{CAPTIVE_LBO_REASON}</Notice>
+        </div>
+      </Exhibit>
+    );
+  }
 
   return (
     <>

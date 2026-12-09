@@ -26,6 +26,24 @@ export const isUtility = (gicsSector: string | null | undefined): boolean => gic
 
 export const isCaptiveFinance = (ticker: string): boolean => CAPTIVE_FINANCE.includes(ticker.toUpperCase());
 
+/**
+ * The captive finance companies whose saved statements consolidate the finance arm (Deere, GM, Caterpillar): their
+ * EBITDA carries the arm's funding cost and, for GM, its leased vehicles' depreciation, which the filings' company
+ * facts do not separate from the industrial business's. They are valued on a different lens: the comparables lead,
+ * and no buyout is modelled.
+ */
+export const CONSOLIDATED_CAPTIVES: readonly string[] = ["DE", "GM", "CAT"];
+
+export const isConsolidatedCaptive = (ticker: string): boolean => CONSOLIDATED_CAPTIVES.includes(ticker.toUpperCase());
+
+/** Why no buyout is modelled for a consolidated captive finance company. */
+export const CAPTIVE_LBO_REASON =
+  "A buyout does not fit a captive finance company. Its finance arm borrows to lend, so its debt cannot be refinanced with buyout debt sized on EBITDA, and its EBITDA carries the arm's funding cost and leased assets' depreciation, which the filings do not separate from the industrial business's. Bankers value it as the industrial business on its multiples plus the finance arm at book equity; here the comparables lead.";
+
+/** The note a consolidated captive finance company opens with. */
+export const CAPTIVE_NOTE =
+  "A captive finance company: its finance arm's lending, borrowing, interest and leased assets sit inside its consolidated figures, and the filings' company facts do not separate them. Net debt takes off the arm's receivables, but EBITDA still carries the arm's results, so the DCF is shown for reference only, the headline leads with the comparables' P/E, and no buyout is modelled.";
+
 /** The note a managed care company opens with. */
 export const MANAGED_CARE_NOTE =
   "A managed care insurer: its long-term investments back its medical reserves and the capital regulators require, so they are not counted as cash, and net debt is debt less cash and short-term investments only. Bankers value managed care mainly on P/E, so the headline leads with the comparables' P/E. The DCF is shown beside it.";
@@ -36,6 +54,15 @@ export interface CompanyLens {
   managedCare: boolean;
   /** For a company whose default figures failed an output check: the reason, in one plain line. */
   review: string | null;
+  /** True once the analyst's edits have recomputed the review reason (src/workspace/review.ts). */
+  reviewEdited?: boolean;
+  /** A captive finance company whose statements consolidate the finance arm (Deere, GM, Caterpillar). */
+  captiveFinance?: boolean;
+  /**
+   * For a company the universe report marks as valued on a different lens (covered-different-lens), its reason when
+   * it is not one of the kinds above.
+   */
+  differentLens?: string | null;
 }
 
 /** The headline leads with comps when the DCF's terminal value is more than this share of enterprise value. */
@@ -50,21 +77,24 @@ export interface HeadlineLens {
 }
 
 /**
- * Where the headline leads: with the comparables for a regulated utility, a managed care insurer, a company whose
- * figures are under review, one with negative EBITDA over the last twelve months, or one whose DCF rests more than
- * 90% on its terminal value. The DCF leads otherwise. Managed care and utilities lead on P/E, the rest on EV / EBITDA.
+ * Where the headline leads: with the comparables for a regulated utility, a managed care insurer, a consolidated
+ * captive finance company, any company valued on a different lens, a company whose figures are under review, one with
+ * negative EBITDA over the last twelve months, or one whose DCF rests more than 90% on its terminal value. The DCF
+ * leads otherwise. Managed care, utilities and captives lead on P/E, the rest on EV / EBITDA.
  */
 export function headlineLens(lens: CompanyLens | null | undefined, figures: { ltmEbitda: number | null; terminalShare: number | null }): HeadlineLens {
   const reasons: string[] = [];
   if (lens?.utility) reasons.push("a regulated utility is valued mainly on earnings multiples, as its rate base grows ahead of its cash flow");
   if (lens?.managedCare) reasons.push("managed care is valued mainly on P/E");
-  if (lens?.review) reasons.push(`its default figures are under review: ${lens.review.charAt(0).toLowerCase()}${lens.review.slice(1).replace(/\.$/, "")}`);
+  if (lens?.captiveFinance) reasons.push("a captive finance arm's lending and borrowing sit inside its consolidated figures, so its EBITDA is not the industrial business's alone");
+  if (lens?.differentLens) reasons.push(`it is valued on a different lens: ${lens.differentLens.charAt(0).toLowerCase()}${lens.differentLens.slice(1).replace(/\.$/, "")}`);
+  if (lens?.review) reasons.push(`its ${lens.reviewEdited ? "figures on the assumptions in use fail a check" : "default figures are under review"}: ${lens.review.charAt(0).toLowerCase()}${lens.review.slice(1).replace(/\.$/, "")}`);
   if (figures.ltmEbitda !== null && figures.ltmEbitda < 0) reasons.push("EBITDA over the last twelve months is negative");
   if (figures.terminalShare !== null && figures.terminalShare > TERMINAL_SHARE_LIMIT) {
     reasons.push(`the DCF rests ${Math.round(figures.terminalShare * 100)}% on its terminal value`);
   }
   if (reasons.length === 0) return { lead: "dcf", multiple: "evEbitda", reason: null };
-  const onEarnings = Boolean(lens?.utility || lens?.managedCare);
+  const onEarnings = Boolean(lens?.utility || lens?.managedCare || lens?.captiveFinance);
   const sentence = `The comparables lead because ${reasons.join("; and ")}.`;
   return { lead: "comps", multiple: onEarnings ? "priceEarnings" : "evEbitda", reason: sentence };
 }

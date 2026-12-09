@@ -21,6 +21,7 @@ import { setDisplayCurrency } from "@/workspace/format";
 import { peerSources } from "@/workspace/peerSources";
 import { compsFor, precedentsFor, type CompsView, type PeerData } from "@/workspace/relative";
 import type { CompanyLens } from "@/workspace/lens";
+import { liveReview } from "@/workspace/review";
 import { createWorkspaceStore, type WorkspaceState, type WorkspaceStore } from "@/workspace/store";
 import { clearSession, KEPT_KEYS, readSession, writeSession } from "@/workspace/session";
 import { periodLabel } from "@/workspace/tables/statements";
@@ -61,6 +62,11 @@ export interface WorkspaceData {
   unsupportedIndustry: string | null;
   /** What decides where the headline leads: a utility, managed care, a company under review. Absent for an uploaded report. */
   lens?: CompanyLens;
+  /**
+   * The starting peers' figures at their saved prices, served with the page so the comparables are in the first paint
+   * (src/data/reference/peerMultiples.ts). Each peer is still fetched for its sources, with the same figures.
+   */
+  peerSeed?: Record<string, PeerData>;
 }
 
 interface WorkspaceContextValue extends WorkspaceData {
@@ -219,7 +225,7 @@ export function WorkspaceProvider({
     };
   }, [financials, data.company, ticker, quote]);
 
-  const [peerData, setPeerData] = useState<Record<string, PeerData>>({});
+  const [peerData, setPeerData] = useState<Record<string, PeerData>>(() => data.peerSeed ?? {});
   const [peerErrors, setPeerErrors] = useState<Record<string, PeerError>>({});
   const requested = useRef(new Set<string>());
 
@@ -271,9 +277,20 @@ export function WorkspaceProvider({
     [subject, previous, data.quote, ticker],
   );
 
+  // The review reason, recomputed from the figures in use once an assumption has changed (src/workspace/review.ts).
+  const edited = useMemo(
+    () => inputs !== data.defaults && JSON.stringify({ ...inputs, activeCase: null }) !== JSON.stringify({ ...data.defaults, activeCase: null }),
+    [inputs, data.defaults],
+  );
+  const lens = useMemo(
+    () => (data.lens ? liveReview(data.lens, edited, financials, results, quote) : undefined),
+    [data.lens, edited, financials, results, quote],
+  );
+
   const value = useMemo(
     () => ({
       ...data,
+      lens,
       quote,
       hasMarketQuote: data.quote !== null,
       store,
@@ -291,7 +308,7 @@ export function WorkspaceProvider({
       precedents,
       previousPrecedents,
     }),
-    [data, quote, store, kept, restoredAt, startAgain, financials, results, previousResults, subject, peerErrors, retryPeer, comps, previousComps, precedents, previousPrecedents],
+    [data, lens, quote, store, kept, restoredAt, startAgain, financials, results, previousResults, subject, peerErrors, retryPeer, comps, previousComps, precedents, previousPrecedents],
   );
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
