@@ -13,7 +13,7 @@
    "state": "covered",
    "addedToIndex": "2000-06-05",
    "fiscalYearEnd": "1031",
-   "capturedAt": "2026-12-09T04:13:43.773Z",
+   "capturedAt": "2026-12-09T04:49:11.341Z",
    "flags": [],
    "gates": {
     "history": {
@@ -50,7 +50,7 @@
    "fiscalYearEnd": "0925",
    "gicsSector": "Information Technology",
    "addedToIndex": "1982-11-30",
-   "capturedAt": "2026-12-09T04:13:43.822Z",
+   "capturedAt": "2026-12-09T04:49:11.394Z",
    "flags": [],
    "gates": {
     "history": {
@@ -86,7 +86,7 @@
    "state": "covered",
    "addedToIndex": "2012-12-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:43.861Z",
+   "capturedAt": "2026-12-09T04:49:11.436Z",
    "flags": [],
    "gates": {
     "history": {
@@ -122,7 +122,7 @@
    "state": "covered",
    "addedToIndex": "2023-09-18",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:43.885Z",
+   "capturedAt": "2026-12-09T04:49:11.461Z",
    "flags": [],
    "gates": {
     "history": {
@@ -158,7 +158,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:43.925Z",
+   "capturedAt": "2026-12-09T04:49:11.502Z",
    "flags": [],
    "gates": {
     "history": {
@@ -206,7 +206,7 @@
    "state": "covered",
    "addedToIndex": "2011-07-06",
    "fiscalYearEnd": "0831",
-   "capturedAt": "2026-12-09T04:13:43.970Z",
+   "capturedAt": "2026-12-09T04:49:11.552Z",
    "flags": [],
    "gates": {
     "history": {
@@ -242,7 +242,7 @@
    "state": "covered",
    "addedToIndex": "1997-05-05",
    "fiscalYearEnd": "1127",
-   "capturedAt": "2026-12-09T04:13:44.015Z",
+   "capturedAt": "2026-12-09T04:49:11.597Z",
    "flags": [],
    "gates": {
     "history": {
@@ -278,7 +278,7 @@
    "state": "covered",
    "addedToIndex": "1999-10-12",
    "fiscalYearEnd": "1031",
-   "capturedAt": "2026-12-09T04:13:44.063Z",
+   "capturedAt": "2026-12-09T04:49:11.643Z",
    "flags": [],
    "gates": {
     "history": {
@@ -314,7 +314,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:44.126Z",
+   "capturedAt": "2026-12-09T04:49:11.695Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -352,7 +352,7 @@
    "state": "covered",
    "addedToIndex": "1981-03-31",
    "fiscalYearEnd": "0630",
-   "capturedAt": "2026-12-09T04:13:44.174Z",
+   "capturedAt": "2026-12-09T04:49:11.760Z",
    "flags": [
     "operating-income-derived (FY2026)"
    ],
@@ -390,7 +390,7 @@
    "state": "covered",
    "addedToIndex": "1989-12-01",
    "fiscalYearEnd": "0131",
-   "capturedAt": "2026-12-09T04:13:44.217Z",
+   "capturedAt": "2026-12-09T04:49:11.808Z",
    "flags": [],
    "gates": {
     "history": {
@@ -426,7 +426,7 @@
    "state": "covered",
    "addedToIndex": "1991-09-19",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:44.268Z",
+   "capturedAt": "2026-12-09T04:49:11.863Z",
    "flags": [
     "capex 46.9% of revenue",
     "terminal value 125.5% of EV",
@@ -466,7 +466,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:44.326Z",
+   "capturedAt": "2026-12-09T04:49:11.924Z",
    "flags": [],
    "gates": {
     "history": {
@@ -550,7 +550,7 @@
    "state": "covered",
    "addedToIndex": "2007-07-12",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:44.368Z",
+   "capturedAt": "2026-12-09T04:49:11.968Z",
    "flags": [],
    "gates": {
     "history": {
@@ -586,7 +586,7 @@
    "state": "covered",
    "addedToIndex": "2016-07-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:44.413Z",
+   "capturedAt": "2026-12-09T04:49:12.019Z",
    "flags": [
     "DCF value per share -246.24"
    ],
@@ -624,7 +624,7 @@
    "state": "covered",
    "addedToIndex": "2017-06-19",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:44.460Z",
+   "capturedAt": "2026-12-09T04:49:12.070Z",
    "flags": [],
    "gates": {
     "history": {
@@ -672,7 +672,7 @@
    "state": "covered",
    "addedToIndex": "2013-12-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:44.494Z",
+   "capturedAt": "2026-12-09T04:49:12.105Z",
    "flags": [],
    "gates": {
     "history": {
@@ -708,7 +708,7 @@
    "state": "covered",
    "addedToIndex": "1995-03-16",
    "fiscalYearEnd": "1026",
-   "capturedAt": "2026-12-09T04:13:44.534Z",
+   "capturedAt": "2026-12-09T04:49:12.151Z",
    "flags": [],
    "gates": {
     "history": {
@@ -744,7 +744,7 @@
    "state": "covered",
    "addedToIndex": "2019-06-07",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:44.562Z",
+   "capturedAt": "2026-12-09T04:49:12.179Z",
    "flags": [],
    "gates": {
     "history": {
@@ -780,7 +780,7 @@
    "state": "covered",
    "addedToIndex": "2017-03-20",
    "fiscalYearEnd": "1226",
-   "capturedAt": "2026-12-09T04:13:44.602Z",
+   "capturedAt": "2026-12-09T04:49:12.221Z",
    "flags": [
     "DCF 0.09x the share price"
    ],
@@ -818,7 +818,7 @@
    "state": "covered",
    "addedToIndex": "2013-09-23",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:44.638Z",
+   "capturedAt": "2026-12-09T04:49:12.261Z",
    "flags": [],
    "gates": {
     "history": {
@@ -854,7 +854,7 @@
    "state": "covered",
    "addedToIndex": "1992-01-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:44.677Z",
+   "capturedAt": "2026-12-09T04:49:12.300Z",
    "flags": [],
    "gates": {
     "history": {
@@ -915,7 +915,7 @@
    "fiscalYearEnd": "1231",
    "gicsSector": "Consumer Discretionary",
    "addedToIndex": "2005-11-18",
-   "capturedAt": "2026-12-09T04:13:44.723Z",
+   "capturedAt": "2026-12-09T04:49:12.348Z",
    "flags": [],
    "gates": {
     "history": {
@@ -951,7 +951,7 @@
    "state": "covered",
    "addedToIndex": "2018-08-28",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:44.763Z",
+   "capturedAt": "2026-12-09T04:49:12.391Z",
    "flags": [],
    "gates": {
     "history": {
@@ -999,7 +999,7 @@
    "state": "covered",
    "addedToIndex": "2017-07-26",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:44.796Z",
+   "capturedAt": "2026-12-09T04:49:12.432Z",
    "flags": [],
    "gates": {
     "history": {
@@ -1077,7 +1077,7 @@
    "state": "covered",
    "addedToIndex": "1985-04-30",
    "fiscalYearEnd": "0930",
-   "capturedAt": "2026-12-09T04:13:44.870Z",
+   "capturedAt": "2026-12-09T04:49:12.485Z",
    "flags": [
     "net debt 10.6x EBITDA",
     "terminal value 115.6% of EV"
@@ -1116,7 +1116,7 @@
    "state": "covered",
    "addedToIndex": "2008-09-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:44.907Z",
+   "capturedAt": "2026-12-09T04:49:12.523Z",
    "flags": [],
    "gates": {
     "history": {
@@ -1164,7 +1164,7 @@
    "state": "covered",
    "addedToIndex": "2025-09-22",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:44.930Z",
+   "capturedAt": "2026-12-09T04:49:12.547Z",
    "flags": [
     "EBITDA margin 79.3%"
    ],
@@ -1202,7 +1202,7 @@
    "state": "covered",
    "addedToIndex": "2012-12-24",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:44.976Z",
+   "capturedAt": "2026-12-09T04:49:12.593Z",
    "flags": [
     "tax rate 76.2%",
     "quarters-do-not-sum (FY2025)",
@@ -1266,7 +1266,7 @@
    "state": "covered",
    "addedToIndex": "2019-02-15",
    "fiscalYearEnd": "0930",
-   "capturedAt": "2026-12-09T04:13:45.013Z",
+   "capturedAt": "2026-12-09T04:49:12.632Z",
    "flags": [
     "capex 83.8% of revenue",
     "terminal value 122.5% of EV"
@@ -1305,7 +1305,7 @@
    "state": "covered",
    "addedToIndex": "2014-05-08",
    "fiscalYearEnd": "1101",
-   "capturedAt": "2026-12-09T04:13:45.044Z",
+   "capturedAt": "2026-12-09T04:49:12.663Z",
    "flags": [],
    "gates": {
     "history": {
@@ -1341,7 +1341,7 @@
    "state": "covered",
    "addedToIndex": "1987-12-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:45.080Z",
+   "capturedAt": "2026-12-09T04:49:12.697Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -1379,10 +1379,10 @@
    "state": "covered",
    "addedToIndex": "2016-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:45.120Z",
+   "capturedAt": "2026-12-09T04:49:12.741Z",
    "flags": [
-    "capex 61.0% of revenue",
-    "terminal value 112.7% of EV"
+    "capex 60.8% of revenue",
+    "terminal value 112.8% of EV"
    ],
    "gates": {
     "history": {
@@ -1418,11 +1418,11 @@
    "state": "covered",
    "addedToIndex": "2023-05-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:45.160Z",
+   "capturedAt": "2026-12-09T04:49:12.785Z",
    "flags": [
     "tax rate -557.0%",
-    "terminal value 149.9% of EV",
-    "DCF value per share -2.77"
+    "terminal value 136.2% of EV",
+    "DCF value per share -1.57"
    ],
    "gates": {
     "history": {
@@ -1470,7 +1470,7 @@
    "state": "covered",
    "addedToIndex": "1997-01-02",
    "fiscalYearEnd": "0829",
-   "capturedAt": "2026-12-09T04:13:45.198Z",
+   "capturedAt": "2026-12-09T04:49:12.827Z",
    "flags": [],
    "gates": {
     "history": {
@@ -1506,7 +1506,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:45.278Z",
+   "capturedAt": "2026-12-09T04:49:12.875Z",
    "flags": [
     "DCF value per share -143.56"
    ],
@@ -1556,7 +1556,7 @@
    "state": "covered",
    "addedToIndex": "1984-10-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:45.317Z",
+   "capturedAt": "2026-12-09T04:49:12.915Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -1594,7 +1594,7 @@
    "state": "covered",
    "addedToIndex": "1972-09-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:45.364Z",
+   "capturedAt": "2026-12-09T04:49:12.965Z",
    "flags": [
     "net debt 11.2x EBITDA"
    ],
@@ -1632,7 +1632,7 @@
    "state": "covered",
    "addedToIndex": "1999-06-29",
    "fiscalYearEnd": "0130",
-   "capturedAt": "2026-12-09T04:13:45.408Z",
+   "capturedAt": "2026-12-09T04:49:13.013Z",
    "flags": [],
    "gates": {
     "history": {
@@ -1668,7 +1668,7 @@
    "state": "covered",
    "addedToIndex": "1972-09-30",
    "fiscalYearEnd": "0930",
-   "capturedAt": "2026-12-09T04:13:45.444Z",
+   "capturedAt": "2026-12-09T04:49:13.070Z",
    "flags": [
     "quarters-do-not-sum (FY2026)",
     "ltm-mixes-bases (LTM)"
@@ -1707,9 +1707,9 @@
    "state": "covered",
    "addedToIndex": "2026-09-21",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:45.475Z",
+   "capturedAt": "2026-12-09T04:49:13.103Z",
    "flags": [
-    "DCF value per share -7.64"
+    "DCF value per share -7.31"
    ],
    "gates": {
     "history": {
@@ -1757,7 +1757,7 @@
    "state": "covered",
    "addedToIndex": "1982-10-31",
    "fiscalYearEnd": "0430",
-   "capturedAt": "2026-12-09T04:13:45.510Z",
+   "capturedAt": "2026-12-09T04:49:13.139Z",
    "flags": [],
    "gates": {
     "history": {
@@ -1793,7 +1793,7 @@
    "state": "covered",
    "addedToIndex": "2023-03-15",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:45.562Z",
+   "capturedAt": "2026-12-09T04:49:13.197Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -1831,7 +1831,7 @@
    "state": "covered",
    "addedToIndex": "2003-11-13",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:45.607Z",
+   "capturedAt": "2026-12-09T04:49:13.250Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -1869,7 +1869,7 @@
    "state": "covered",
    "addedToIndex": "2009-11-06",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:45.642Z",
+   "capturedAt": "2026-12-09T04:49:13.290Z",
    "flags": [],
    "gates": {
     "history": {
@@ -1959,7 +1959,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:45.724Z",
+   "capturedAt": "2026-12-09T04:49:13.346Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -2009,7 +2009,7 @@
    "state": "covered",
    "addedToIndex": "2018-06-18",
    "fiscalYearEnd": "0630",
-   "capturedAt": "2026-12-09T04:13:45.762Z",
+   "capturedAt": "2026-12-09T04:49:13.389Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2069,7 +2069,7 @@
    "state": "covered",
    "addedToIndex": "1995-02-24",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:45.806Z",
+   "capturedAt": "2026-12-09T04:49:13.432Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2141,7 +2141,7 @@
    "state": "covered-with-notes",
    "addedToIndex": "1997-05-27",
    "fiscalYearEnd": "0630",
-   "capturedAt": "2026-12-09T04:13:45.851Z",
+   "capturedAt": "2026-12-09T04:49:13.476Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2179,7 +2179,7 @@
    "state": "covered",
    "addedToIndex": "2020-04-03",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:45.878Z",
+   "capturedAt": "2026-12-09T04:49:13.506Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2215,7 +2215,7 @@
    "state": "covered",
    "addedToIndex": "2026-04-09",
    "fiscalYearEnd": "0430",
-   "capturedAt": "2026-12-09T04:13:45.910Z",
+   "capturedAt": "2026-12-09T04:49:13.541Z",
    "flags": [
     "operating-income-derived (FY2026)"
    ],
@@ -2254,7 +2254,7 @@
    "fiscalYearEnd": "1231",
    "gicsSector": "Industrials",
    "addedToIndex": "1957-03-04",
-   "capturedAt": "2026-12-09T04:13:45.968Z",
+   "capturedAt": "2026-12-09T04:49:13.603Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2314,7 +2314,7 @@
    "state": "covered",
    "addedToIndex": "2006-11-10",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:46.010Z",
+   "capturedAt": "2026-12-09T04:49:13.650Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2362,7 +2362,7 @@
    "state": "covered",
    "addedToIndex": "1998-12-22",
    "fiscalYearEnd": "1130",
-   "capturedAt": "2026-12-09T04:13:46.044Z",
+   "capturedAt": "2026-12-09T04:49:13.684Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2398,7 +2398,7 @@
    "state": "covered",
    "addedToIndex": "2017-09-18",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:46.085Z",
+   "capturedAt": "2026-12-09T04:49:13.726Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2434,7 +2434,7 @@
    "state": "covered",
    "addedToIndex": "2019-09-23",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:46.118Z",
+   "capturedAt": "2026-12-09T04:49:13.763Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2470,7 +2470,7 @@
    "state": "covered",
    "addedToIndex": "2022-02-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:46.142Z",
+   "capturedAt": "2026-12-09T04:49:13.787Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2506,7 +2506,7 @@
    "state": "covered",
    "addedToIndex": "2008-08-27",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:46.180Z",
+   "capturedAt": "2026-12-09T04:49:13.831Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2554,7 +2554,7 @@
    "state": "covered",
    "addedToIndex": "2015-12-29",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:46.219Z",
+   "capturedAt": "2026-12-09T04:49:13.872Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2590,7 +2590,7 @@
    "state": "covered",
    "addedToIndex": "2007-03-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:46.258Z",
+   "capturedAt": "2026-12-09T04:49:13.909Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2626,7 +2626,7 @@
    "state": "covered",
    "addedToIndex": "2016-09-08",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:46.293Z",
+   "capturedAt": "2026-12-09T04:49:13.951Z",
    "flags": [
     "DCF value per share -66.44"
    ],
@@ -2664,7 +2664,7 @@
    "state": "covered",
    "addedToIndex": "1976-06-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:46.320Z",
+   "capturedAt": "2026-12-09T04:49:13.980Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2700,7 +2700,7 @@
    "state": "covered",
    "addedToIndex": "2026-02-09",
    "fiscalYearEnd": "1031",
-   "capturedAt": "2026-12-09T04:13:46.355Z",
+   "capturedAt": "2026-12-09T04:49:14.020Z",
    "flags": [
     "DCF 0.09x the share price"
    ],
@@ -2750,7 +2750,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:46.398Z",
+   "capturedAt": "2026-12-09T04:49:14.065Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2786,7 +2786,7 @@
    "state": "covered-with-notes",
    "addedToIndex": "1969-03-31",
    "fiscalYearEnd": "0630",
-   "capturedAt": "2026-12-09T04:17:05.036Z",
+   "capturedAt": "2026-12-09T04:49:14.103Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -2826,7 +2826,7 @@
    "state": "covered",
    "addedToIndex": "2002-11-19",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:46.483Z",
+   "capturedAt": "2026-12-09T04:49:14.150Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2874,7 +2874,7 @@
    "state": "covered",
    "addedToIndex": "2011-04-28",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:46.518Z",
+   "capturedAt": "2026-12-09T04:49:14.190Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2910,7 +2910,7 @@
    "state": "covered",
    "addedToIndex": "1965-03-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:46.562Z",
+   "capturedAt": "2026-12-09T04:49:14.236Z",
    "flags": [
     "ltm-mixes-bases (LTM)"
    ],
@@ -2948,7 +2948,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:46.609Z",
+   "capturedAt": "2026-12-09T04:49:14.283Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2984,7 +2984,7 @@
    "state": "covered",
    "addedToIndex": "2016-03-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:46.654Z",
+   "capturedAt": "2026-12-09T04:49:14.330Z",
    "flags": [
     "EBITDA not positive"
    ],
@@ -3022,7 +3022,7 @@
    "state": "covered",
    "addedToIndex": "1985-07-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:46.710Z",
+   "capturedAt": "2026-12-09T04:49:14.389Z",
    "flags": [
     "capex 52.0% of revenue",
     "terminal value 134.1% of EV",
@@ -3074,7 +3074,7 @@
    "state": "covered",
    "addedToIndex": "2026-03-23",
    "fiscalYearEnd": "0630",
-   "capturedAt": "2026-12-09T04:13:46.754Z",
+   "capturedAt": "2026-12-09T04:49:14.436Z",
    "flags": [
     "operating-income-derived (FY2026)",
     "DCF 0.13x the share price"
@@ -3125,7 +3125,7 @@
    "state": "covered",
    "addedToIndex": "2016-09-23",
    "fiscalYearEnd": "1031",
-   "capturedAt": "2026-12-09T04:13:46.795Z",
+   "capturedAt": "2026-12-09T04:49:14.478Z",
    "flags": [],
    "gates": {
     "history": {
@@ -3161,7 +3161,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:46.845Z",
+   "capturedAt": "2026-12-09T04:49:14.528Z",
    "flags": [
     "EBITDA margin 80.0%",
     "operating-income-derived (FY2025)",
@@ -3201,7 +3201,7 @@
    "state": "covered",
    "addedToIndex": "2001-08-30",
    "fiscalYearEnd": "0930",
-   "capturedAt": "2026-12-09T04:13:46.890Z",
+   "capturedAt": "2026-12-09T04:49:14.572Z",
    "flags": [],
    "gates": {
     "history": {
@@ -3238,7 +3238,7 @@
    "fiscalYearEnd": "0830",
    "gicsSector": "Consumer Staples",
    "addedToIndex": "1993-10-01",
-   "capturedAt": "2026-12-09T04:13:46.934Z",
+   "capturedAt": "2026-12-09T04:49:14.619Z",
    "flags": [],
    "gates": {
     "history": {
@@ -3274,7 +3274,7 @@
    "state": "covered",
    "addedToIndex": "2018-06-20",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:46.974Z",
+   "capturedAt": "2026-12-09T04:49:14.660Z",
    "flags": [],
    "gates": {
     "history": {
@@ -3310,7 +3310,7 @@
    "state": "covered",
    "addedToIndex": "2018-07-02",
    "fiscalYearEnd": "0731",
-   "capturedAt": "2026-12-09T04:13:47.016Z",
+   "capturedAt": "2026-12-09T04:49:14.704Z",
    "flags": [],
    "gates": {
     "history": {
@@ -3358,7 +3358,7 @@
    "state": "covered",
    "addedToIndex": "2025-12-22",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:47.037Z",
+   "capturedAt": "2026-12-09T04:49:14.725Z",
    "flags": [],
    "gates": {
     "history": {
@@ -3394,7 +3394,7 @@
    "state": "covered",
    "addedToIndex": "2021-05-14",
    "fiscalYearEnd": "1227",
-   "capturedAt": "2026-12-09T04:13:47.081Z",
+   "capturedAt": "2026-12-09T04:49:14.770Z",
    "flags": [
     "DCF 0.13x the share price"
    ],
@@ -3433,7 +3433,7 @@
    "fiscalYearEnd": "0131",
    "gicsSector": "Information Technology",
    "addedToIndex": "2008-09-15",
-   "capturedAt": "2026-12-09T04:13:47.128Z",
+   "capturedAt": "2026-12-09T04:49:14.819Z",
    "flags": [],
    "gates": {
     "history": {
@@ -3469,7 +3469,7 @@
    "state": "covered",
    "addedToIndex": "2024-06-24",
    "fiscalYearEnd": "0131",
-   "capturedAt": "2026-12-09T04:13:47.152Z",
+   "capturedAt": "2026-12-09T04:49:14.843Z",
    "flags": [
     "no D&A found",
     "EBITDA not positive",
@@ -3509,7 +3509,7 @@
    "state": "covered",
    "addedToIndex": "1993-12-01",
    "fiscalYearEnd": "0731",
-   "capturedAt": "2026-12-09T04:13:47.203Z",
+   "capturedAt": "2026-12-09T04:49:14.895Z",
    "flags": [],
    "gates": {
     "history": {
@@ -3545,7 +3545,7 @@
    "state": "covered",
    "addedToIndex": "2022-09-19",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:47.242Z",
+   "capturedAt": "2026-12-09T04:49:14.935Z",
    "flags": [
     "tax rate 76.7%",
     "terminal value 198.5% of EV",
@@ -3585,7 +3585,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:47.276Z",
+   "capturedAt": "2026-12-09T04:49:14.971Z",
    "flags": [],
    "gates": {
     "history": {
@@ -3621,7 +3621,7 @@
    "state": "covered",
    "addedToIndex": "2001-03-01",
    "fiscalYearEnd": "0531",
-   "capturedAt": "2026-12-09T04:13:47.315Z",
+   "capturedAt": "2026-12-09T04:49:15.011Z",
    "flags": [],
    "gates": {
     "history": {
@@ -3657,7 +3657,7 @@
    "state": "covered",
    "addedToIndex": "2006-11-17",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:47.363Z",
+   "capturedAt": "2026-12-09T04:49:15.053Z",
    "flags": [],
    "gates": {
     "history": {
@@ -3693,10 +3693,10 @@
    "state": "covered",
    "addedToIndex": "2025-12-22",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:47.412Z",
+   "capturedAt": "2026-12-09T04:49:15.078Z",
    "flags": [
     "no D&A found",
-    "DCF value per share -3.75"
+    "DCF value per share -5.35"
    ],
    "gates": {
     "history": {
@@ -3732,7 +3732,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:47.466Z",
+   "capturedAt": "2026-12-09T04:49:15.126Z",
    "flags": [],
    "gates": {
     "history": {
@@ -3768,7 +3768,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:47.514Z",
+   "capturedAt": "2026-12-09T04:49:15.175Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -3806,7 +3806,7 @@
    "state": "covered",
    "addedToIndex": "2016-11-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:47.573Z",
+   "capturedAt": "2026-12-09T04:49:15.237Z",
    "flags": [
     "net debt 7.2x EBITDA"
    ],
@@ -3844,7 +3844,7 @@
    "state": "covered",
    "addedToIndex": "2013-09-11",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:47.608Z",
+   "capturedAt": "2026-12-09T04:49:15.274Z",
    "flags": [],
    "gates": {
     "history": {
@@ -3880,7 +3880,7 @@
    "state": "covered",
    "addedToIndex": "2025-03-24",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:47.634Z",
+   "capturedAt": "2026-12-09T04:49:15.300Z",
    "flags": [
     "terminal value -8.9% of EV",
     "DCF 0.14x the share price"
@@ -3919,7 +3919,7 @@
    "state": "covered",
    "addedToIndex": "2019-06-03",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:47.668Z",
+   "capturedAt": "2026-12-09T04:49:15.335Z",
    "flags": [
     "tax rate 51.0%",
     "operating-income-derived (FY2025)"
@@ -3958,7 +3958,7 @@
    "state": "covered",
    "addedToIndex": "2025-07-09",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:47.690Z",
+   "capturedAt": "2026-12-09T04:49:15.358Z",
    "flags": [
     "DCF 0.07x the share price"
    ],
@@ -4038,7 +4038,7 @@
    "state": "covered",
    "addedToIndex": "2024-03-18",
    "fiscalYearEnd": "0331",
-   "capturedAt": "2026-12-09T04:13:47.779Z",
+   "capturedAt": "2026-12-09T04:49:15.401Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4074,7 +4074,7 @@
    "state": "covered",
    "addedToIndex": "2024-09-23",
    "fiscalYearEnd": "0129",
-   "capturedAt": "2026-12-09T04:13:47.812Z",
+   "capturedAt": "2026-12-09T04:49:15.438Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4110,7 +4110,7 @@
    "state": "covered",
    "addedToIndex": "2012-12-03",
    "fiscalYearEnd": "0129",
-   "capturedAt": "2026-12-09T04:13:47.843Z",
+   "capturedAt": "2026-12-09T04:49:15.467Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4146,7 +4146,7 @@
    "state": "covered",
    "addedToIndex": "2002-12-12",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:47.887Z",
+   "capturedAt": "2026-12-09T04:49:15.512Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4182,7 +4182,7 @@
    "state": "covered",
    "addedToIndex": "2005-06-22",
    "fiscalYearEnd": "0930",
-   "capturedAt": "2026-12-09T04:13:47.922Z",
+   "capturedAt": "2026-12-09T04:49:15.552Z",
    "flags": [
     "operating-income-derived (FY2026)"
    ],
@@ -4220,7 +4220,7 @@
    "state": "covered",
    "addedToIndex": "1998-11-18",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:47.966Z",
+   "capturedAt": "2026-12-09T04:49:15.596Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4257,7 +4257,7 @@
    "fiscalYearEnd": "1003",
    "gicsSector": "Communication Services",
    "addedToIndex": "1976-06-30",
-   "capturedAt": "2026-12-09T04:13:47.996Z",
+   "capturedAt": "2026-12-09T04:49:15.627Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4305,7 +4305,7 @@
    "state": "covered",
    "addedToIndex": "2011-12-19",
    "fiscalYearEnd": "0130",
-   "capturedAt": "2026-12-09T04:13:48.029Z",
+   "capturedAt": "2026-12-09T04:49:15.664Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4353,7 +4353,7 @@
    "state": "covered",
    "addedToIndex": "1985-10-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:48.073Z",
+   "capturedAt": "2026-12-09T04:49:15.706Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4389,7 +4389,7 @@
    "state": "covered",
    "addedToIndex": "2019-04-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:48.114Z",
+   "capturedAt": "2026-12-09T04:49:15.748Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -4427,7 +4427,7 @@
    "state": "covered",
    "addedToIndex": "2020-05-12",
    "fiscalYearEnd": "0102",
-   "capturedAt": "2026-12-09T04:13:48.152Z",
+   "capturedAt": "2026-12-09T04:49:15.787Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4463,7 +4463,7 @@
    "state": "covered",
    "addedToIndex": "1995-05-31",
    "fiscalYearEnd": "0530",
-   "capturedAt": "2026-12-09T04:13:48.189Z",
+   "capturedAt": "2026-12-09T04:49:15.829Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4499,7 +4499,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:48.243Z",
+   "capturedAt": "2026-12-09T04:49:15.886Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4535,9 +4535,9 @@
    "state": "covered",
    "addedToIndex": "1976-06-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:48.609Z",
+   "capturedAt": "2026-12-09T04:49:16.296Z",
    "flags": [
-    "capex 44.2% of revenue",
+    "capex 43.5% of revenue",
     "terminal value 99.1% of EV"
    ],
    "gates": {
@@ -4574,7 +4574,7 @@
    "state": "covered",
    "addedToIndex": "2008-07-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:48.654Z",
+   "capturedAt": "2026-12-09T04:49:16.342Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4610,7 +4610,7 @@
    "state": "covered",
    "addedToIndex": "2000-08-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:48.699Z",
+   "capturedAt": "2026-12-09T04:49:16.389Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -4648,7 +4648,7 @@
    "state": "covered",
    "addedToIndex": "2020-05-12",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:48.735Z",
+   "capturedAt": "2026-12-09T04:49:16.427Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4684,7 +4684,7 @@
    "state": "covered",
    "addedToIndex": "2002-07-22",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:48.776Z",
+   "capturedAt": "2026-12-09T04:49:16.470Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4720,7 +4720,7 @@
    "state": "covered",
    "addedToIndex": "2026-03-23",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:48.815Z",
+   "capturedAt": "2026-12-09T04:49:16.510Z",
    "flags": [
     "EBITDA margin -107.5%",
     "EBITDA not positive",
@@ -4760,7 +4760,7 @@
    "state": "covered",
    "addedToIndex": "1989-01-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:48.859Z",
+   "capturedAt": "2026-12-09T04:49:16.557Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4796,8 +4796,10 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:48.903Z",
-   "flags": [],
+   "capturedAt": "2026-12-09T04:49:16.604Z",
+   "flags": [
+    "terminal value 101.4% of EV"
+   ],
    "gates": {
     "history": {
      "pass": true
@@ -4832,7 +4834,7 @@
    "state": "covered",
    "addedToIndex": "1997-06-19",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:48.944Z",
+   "capturedAt": "2026-12-09T04:49:16.647Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4880,7 +4882,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:48.991Z",
+   "capturedAt": "2026-12-09T04:49:16.697Z",
    "flags": [
     "terminal value 96.9% of EV"
    ],
@@ -4918,7 +4920,7 @@
    "state": "covered",
    "addedToIndex": "2006-01-05",
    "fiscalYearEnd": "0630",
-   "capturedAt": "2026-12-09T04:13:49.027Z",
+   "capturedAt": "2026-12-09T04:49:16.734Z",
    "flags": [
     "tax rate 64.8%"
    ],
@@ -4956,7 +4958,7 @@
    "state": "covered",
    "addedToIndex": "2002-07-25",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:49.078Z",
+   "capturedAt": "2026-12-09T04:49:16.789Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4992,7 +4994,7 @@
    "state": "covered",
    "addedToIndex": "2025-09-22",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:49.121Z",
+   "capturedAt": "2026-12-09T04:49:16.834Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5028,7 +5030,7 @@
    "state": "covered",
    "addedToIndex": "1965-03-31",
    "fiscalYearEnd": "0930",
-   "capturedAt": "2026-12-09T04:13:49.399Z",
+   "capturedAt": "2026-12-09T04:49:16.879Z",
    "flags": [
     "operating-income-derived (FY2026)"
    ],
@@ -5066,7 +5068,7 @@
    "state": "covered",
    "addedToIndex": "2000-11-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:49.444Z",
+   "capturedAt": "2026-12-09T04:49:16.917Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5114,7 +5116,7 @@
    "state": "covered",
    "addedToIndex": "2022-10-03",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:49.486Z",
+   "capturedAt": "2026-12-09T04:49:16.961Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5162,7 +5164,7 @@
    "state": "covered",
    "addedToIndex": "2009-07-24",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:49.529Z",
+   "capturedAt": "2026-12-09T04:49:17.007Z",
    "flags": [
     "terminal value 104.8% of EV"
    ],
@@ -5212,7 +5214,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:49.561Z",
+   "capturedAt": "2026-12-09T04:49:17.042Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -5250,10 +5252,10 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:49.817Z",
+   "capturedAt": "2026-12-09T04:49:17.242Z",
    "flags": [
     "capex 59.4% of revenue",
-    "terminal value 110.3% of EV"
+    "terminal value 108.4% of EV"
    ],
    "gates": {
     "history": {
@@ -5289,7 +5291,7 @@
    "state": "covered",
    "addedToIndex": "2018-06-05",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:49.855Z",
+   "capturedAt": "2026-12-09T04:49:17.282Z",
    "flags": [
     "capex 46.9% of revenue",
     "terminal value 103.4% of EV"
@@ -5328,7 +5330,7 @@
    "state": "covered",
    "addedToIndex": "2011-04-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:49.895Z",
+   "capturedAt": "2026-12-09T04:49:17.323Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5364,7 +5366,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:50.113Z",
+   "capturedAt": "2026-12-09T04:49:17.475Z",
    "flags": [
     "capex 35.2% of revenue",
     "terminal value 102.4% of EV"
@@ -5403,7 +5405,7 @@
    "state": "covered",
    "addedToIndex": "2025-03-24",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:50.161Z",
+   "capturedAt": "2026-12-09T04:49:17.524Z",
    "flags": [
     "revenue growth 186.3%"
    ],
@@ -5441,7 +5443,7 @@
    "state": "covered",
    "addedToIndex": "2007-10-10",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:50.206Z",
+   "capturedAt": "2026-12-09T04:49:17.570Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5477,7 +5479,7 @@
    "state": "covered",
    "addedToIndex": "2007-10-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:50.242Z",
+   "capturedAt": "2026-12-09T04:49:17.608Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5565,7 +5567,7 @@
    "state": "covered",
    "addedToIndex": "2018-12-03",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:50.334Z",
+   "capturedAt": "2026-12-09T04:49:17.648Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5601,7 +5603,7 @@
    "state": "covered",
    "addedToIndex": "2008-09-15",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:50.369Z",
+   "capturedAt": "2026-12-09T04:49:17.685Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5637,7 +5639,7 @@
    "state": "covered",
    "addedToIndex": "2011-07-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:50.415Z",
+   "capturedAt": "2026-12-09T04:49:17.727Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5673,7 +5675,7 @@
    "state": "covered",
    "addedToIndex": "2021-12-20",
    "fiscalYearEnd": "0831",
-   "capturedAt": "2026-12-09T04:13:50.453Z",
+   "capturedAt": "2026-12-09T04:49:17.769Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5709,7 +5711,7 @@
    "state": "covered-with-notes",
    "addedToIndex": "1980-12-31",
    "fiscalYearEnd": "0531",
-   "capturedAt": "2026-12-09T04:13:50.496Z",
+   "capturedAt": "2026-12-09T04:49:17.813Z",
    "flags": [
     "ltm-mixes-bases (LTM)"
    ],
@@ -5749,7 +5751,7 @@
    "state": "covered-with-notes",
    "addedToIndex": "2026-06-01",
    "fiscalYearEnd": "0531",
-   "capturedAt": "2026-12-09T04:13:50.508Z",
+   "capturedAt": "2026-12-09T04:49:17.825Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5787,7 +5789,7 @@
    "state": "covered",
    "addedToIndex": "1997-11-28",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:50.558Z",
+   "capturedAt": "2026-12-09T04:49:17.877Z",
    "flags": [
     "terminal value 103.7% of EV"
    ],
@@ -5825,7 +5827,7 @@
    "state": "covered-with-notes",
    "addedToIndex": "2026-08-05",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:50.582Z",
+   "capturedAt": "2026-12-09T04:49:17.897Z",
    "flags": [
     "ltm-mixes-bases (LTM)"
    ],
@@ -5865,7 +5867,7 @@
    "state": "covered",
    "addedToIndex": "2010-12-20",
    "fiscalYearEnd": "0930",
-   "capturedAt": "2026-12-09T04:13:50.627Z",
+   "capturedAt": "2026-12-09T04:49:17.941Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5901,7 +5903,7 @@
    "state": "covered",
    "addedToIndex": "2023-03-20",
    "fiscalYearEnd": "0930",
-   "capturedAt": "2026-12-09T04:13:50.662Z",
+   "capturedAt": "2026-12-09T04:49:17.979Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5937,7 +5939,7 @@
    "state": "covered",
    "addedToIndex": "2006-11-10",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:50.707Z",
+   "capturedAt": "2026-12-09T04:49:18.025Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5973,7 +5975,7 @@
    "state": "covered",
    "addedToIndex": "2001-04-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:50.750Z",
+   "capturedAt": "2026-12-09T04:49:18.065Z",
    "flags": [
     "ltm-mixes-bases (LTM)"
    ],
@@ -6023,11 +6025,11 @@
    "state": "covered",
    "addedToIndex": "2025-12-22",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:50.785Z",
+   "capturedAt": "2026-12-09T04:49:18.112Z",
    "flags": [
     "revenue growth -73.9%",
     "tax rate 130.2%",
-    "DCF 0.16x the share price"
+    "DCF 0.17x the share price"
    ],
    "gates": {
     "history": {
@@ -6063,7 +6065,7 @@
    "state": "covered",
    "addedToIndex": "2026-06-22",
    "fiscalYearEnd": "0331",
-   "capturedAt": "2026-12-09T04:13:50.827Z",
+   "capturedAt": "2026-12-09T04:49:18.157Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6102,7 +6104,7 @@
    "otherClasses": [
     "FOX"
    ],
-   "capturedAt": "2026-12-09T04:13:50.849Z",
+   "capturedAt": "2026-12-09T04:49:18.197Z",
    "flags": [
     "operating-income-derived (FY2026)"
    ],
@@ -6152,7 +6154,7 @@
    "state": "covered",
    "addedToIndex": "2022-12-19",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:50.891Z",
+   "capturedAt": "2026-12-09T04:49:18.242Z",
    "flags": [
     "terminal value 98.0% of EV"
    ],
@@ -6190,7 +6192,7 @@
    "state": "covered",
    "addedToIndex": "2018-10-11",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:50.928Z",
+   "capturedAt": "2026-12-09T04:49:18.282Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6226,7 +6228,7 @@
    "state": "covered",
    "addedToIndex": "2016-07-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:50.956Z",
+   "capturedAt": "2026-12-09T04:49:18.314Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6262,7 +6264,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:50.995Z",
+   "capturedAt": "2026-12-09T04:49:18.355Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6298,7 +6300,7 @@
    "state": "covered",
    "addedToIndex": "2024-06-24",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:51.026Z",
+   "capturedAt": "2026-12-09T04:49:18.387Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6334,7 +6336,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:51.082Z",
+   "capturedAt": "2026-12-09T04:49:18.447Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -6372,7 +6374,7 @@
    "state": "covered",
    "addedToIndex": "2023-01-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:51.101Z",
+   "capturedAt": "2026-12-09T04:49:18.466Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6408,7 +6410,7 @@
    "state": "covered",
    "addedToIndex": "2003-03-25",
    "fiscalYearEnd": "0328",
-   "capturedAt": "2026-12-09T04:13:51.143Z",
+   "capturedAt": "2026-12-09T04:49:18.510Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6444,7 +6446,7 @@
    "state": "covered",
    "addedToIndex": "2024-04-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:51.161Z",
+   "capturedAt": "2026-12-09T04:49:18.528Z",
    "flags": [
     "tax rate -72.5%",
     "DCF 0.13x the share price"
@@ -6483,7 +6485,7 @@
    "state": "covered",
    "addedToIndex": "2004-07-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:51.209Z",
+   "capturedAt": "2026-12-09T04:49:18.576Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6519,7 +6521,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "0530",
-   "capturedAt": "2026-12-09T04:13:51.255Z",
+   "capturedAt": "2026-12-09T04:49:18.623Z",
    "flags": [
     "net debt 9.1x EBITDA",
     "tax rate 102.2%",
@@ -6571,9 +6573,9 @@
    "state": "covered",
    "addedToIndex": "1995-02-27",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:51.296Z",
+   "capturedAt": "2026-12-09T04:49:18.663Z",
    "flags": [
-    "DCF 0.18x the share price"
+    "DCF 0.10x the share price"
    ],
    "gates": {
     "history": {
@@ -6609,7 +6611,7 @@
    "state": "covered",
    "addedToIndex": "2013-06-06",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:51.340Z",
+   "capturedAt": "2026-12-09T04:49:18.708Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6645,7 +6647,7 @@
    "state": "covered",
    "addedToIndex": "2021-03-22",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:51.379Z",
+   "capturedAt": "2026-12-09T04:49:18.747Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6685,7 +6687,7 @@
    "otherClasses": [
     "GOOG"
    ],
-   "capturedAt": "2026-12-09T04:13:51.414Z",
+   "capturedAt": "2026-12-09T04:49:18.782Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6721,7 +6723,7 @@
    "state": "covered",
    "addedToIndex": "1973-12-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:51.447Z",
+   "capturedAt": "2026-12-09T04:49:18.817Z",
    "flags": [
     "tax rate -26.4%"
    ],
@@ -6759,7 +6761,7 @@
    "state": "covered",
    "addedToIndex": "2016-04-25",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:51.492Z",
+   "capturedAt": "2026-12-09T04:49:18.863Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6795,7 +6797,7 @@
    "state": "covered",
    "addedToIndex": "2012-12-12",
    "fiscalYearEnd": "1226",
-   "capturedAt": "2026-12-09T04:13:51.539Z",
+   "capturedAt": "2026-12-09T04:49:18.911Z",
    "flags": [
     "share-count-rescaled"
    ],
@@ -6845,7 +6847,7 @@
    "state": "covered",
    "addedToIndex": "1981-06-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:51.579Z",
+   "capturedAt": "2026-12-09T04:49:18.953Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6881,7 +6883,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:51.617Z",
+   "capturedAt": "2026-12-09T04:49:18.991Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6917,7 +6919,7 @@
    "state": "covered",
    "addedToIndex": "1984-09-30",
    "fiscalYearEnd": "1227",
-   "capturedAt": "2026-12-09T04:13:51.656Z",
+   "capturedAt": "2026-12-09T04:49:19.031Z",
    "flags": [
     "net debt 17.0x EBITDA",
     "ltm-mixes-bases (LTM)",
@@ -6970,7 +6972,7 @@
    "fiscalYearEnd": "1231",
    "gicsSector": "Health Care",
    "addedToIndex": "2015-01-27",
-   "capturedAt": "2026-12-09T04:13:51.695Z",
+   "capturedAt": "2026-12-09T04:49:19.072Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -7009,7 +7011,7 @@
    "fiscalYearEnd": "0131",
    "gicsSector": "Consumer Discretionary",
    "addedToIndex": "1988-03-31",
-   "capturedAt": "2026-12-09T04:13:51.732Z",
+   "capturedAt": "2026-12-09T04:49:19.110Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7057,7 +7059,7 @@
    "state": "covered",
    "addedToIndex": "2018-01-03",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:51.767Z",
+   "capturedAt": "2026-12-09T04:49:19.143Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7093,7 +7095,7 @@
    "state": "covered",
    "addedToIndex": "2017-06-19",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:51.804Z",
+   "capturedAt": "2026-12-09T04:49:19.181Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7129,7 +7131,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:51.852Z",
+   "capturedAt": "2026-12-09T04:49:19.227Z",
    "flags": [
     "quarters-do-not-sum (FY2025)",
     "ltm-mixes-bases (LTM)"
@@ -7195,7 +7197,7 @@
    "state": "covered",
    "addedToIndex": "2015-11-02",
    "fiscalYearEnd": "1031",
-   "capturedAt": "2026-12-09T04:13:51.885Z",
+   "capturedAt": "2026-12-09T04:49:19.260Z",
    "flags": [
     "net debt 7.2x EBITDA"
    ],
@@ -7233,7 +7235,7 @@
    "state": "covered",
    "addedToIndex": "1974-12-31",
    "fiscalYearEnd": "1031",
-   "capturedAt": "2026-12-09T04:13:51.930Z",
+   "capturedAt": "2026-12-09T04:49:19.309Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7269,7 +7271,7 @@
    "state": "covered",
    "addedToIndex": "2009-03-04",
    "fiscalYearEnd": "1025",
-   "capturedAt": "2026-12-09T04:13:51.972Z",
+   "capturedAt": "2026-12-09T04:49:19.350Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7305,7 +7307,7 @@
    "state": "covered",
    "addedToIndex": "2015-03-17",
    "fiscalYearEnd": "1226",
-   "capturedAt": "2026-12-09T04:13:52.018Z",
+   "capturedAt": "2026-12-09T04:49:19.395Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7395,7 +7397,7 @@
    "state": "covered",
    "addedToIndex": "2023-10-18",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:52.102Z",
+   "capturedAt": "2026-12-09T04:49:19.436Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7431,7 +7433,7 @@
    "state": "covered",
    "addedToIndex": "2012-12-10",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:52.148Z",
+   "capturedAt": "2026-12-09T04:49:19.484Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7467,7 +7469,7 @@
    "state": "covered",
    "addedToIndex": "2016-10-21",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:52.196Z",
+   "capturedAt": "2026-12-09T04:49:19.533Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7515,7 +7517,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:52.243Z",
+   "capturedAt": "2026-12-09T04:49:19.584Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -7565,7 +7567,7 @@
    "state": "covered",
    "addedToIndex": "2017-01-05",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:52.284Z",
+   "capturedAt": "2026-12-09T04:49:19.624Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7601,7 +7603,7 @@
    "state": "covered",
    "addedToIndex": "2019-08-09",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:52.328Z",
+   "capturedAt": "2026-12-09T04:49:19.666Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7637,7 +7639,7 @@
    "state": "covered",
    "addedToIndex": "1976-03-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:52.369Z",
+   "capturedAt": "2026-12-09T04:49:19.709Z",
    "flags": [
     "net debt 9.7x EBITDA",
     "quarters-do-not-sum (FY2025)",
@@ -7677,9 +7679,9 @@
    "state": "covered",
    "addedToIndex": "2026-09-21",
    "fiscalYearEnd": "0103",
-   "capturedAt": "2026-12-09T04:13:52.405Z",
+   "capturedAt": "2026-12-09T04:49:19.747Z",
    "flags": [
-    "DCF value per share -30.21"
+    "DCF value per share -30.99"
    ],
    "gates": {
     "history": {
@@ -7715,7 +7717,7 @@
    "state": "covered",
    "addedToIndex": "2017-02-28",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:52.450Z",
+   "capturedAt": "2026-12-09T04:49:19.794Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7751,7 +7753,7 @@
    "state": "covered",
    "addedToIndex": "1976-12-31",
    "fiscalYearEnd": "1226",
-   "capturedAt": "2026-12-09T04:13:52.488Z",
+   "capturedAt": "2026-12-09T04:49:19.833Z",
    "flags": [
     "tax rate 98.3%",
     "DCF value per share -16.56"
@@ -7790,7 +7792,7 @@
    "state": "covered",
    "addedToIndex": "2000-12-05",
    "fiscalYearEnd": "0731",
-   "capturedAt": "2026-12-09T04:13:52.531Z",
+   "capturedAt": "2026-12-09T04:49:19.879Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7838,7 +7840,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:52.579Z",
+   "capturedAt": "2026-12-09T04:49:19.929Z",
    "flags": [
     "operating-income-derived (FY2025)",
     "DCF 5.23x the share price"
@@ -7877,7 +7879,7 @@
    "state": "covered",
    "addedToIndex": "2017-08-29",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:52.618Z",
+   "capturedAt": "2026-12-09T04:49:19.970Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7913,7 +7915,7 @@
    "state": "covered",
    "addedToIndex": "2020-03-03",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:52.646Z",
+   "capturedAt": "2026-12-09T04:49:20.000Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7961,7 +7963,7 @@
    "state": "covered",
    "addedToIndex": "2008-06-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:52.699Z",
+   "capturedAt": "2026-12-09T04:49:20.057Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7997,7 +7999,7 @@
    "state": "covered",
    "addedToIndex": "2017-04-05",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:52.734Z",
+   "capturedAt": "2026-12-09T04:49:20.094Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8034,7 +8036,7 @@
    "fiscalYearEnd": "1231",
    "gicsSector": "Industrials",
    "addedToIndex": "1986-02-28",
-   "capturedAt": "2026-12-09T04:13:52.772Z",
+   "capturedAt": "2026-12-09T04:49:20.133Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8082,7 +8084,7 @@
    "state": "covered",
    "addedToIndex": "2007-10-26",
    "fiscalYearEnd": "1002",
-   "capturedAt": "2026-12-09T04:13:52.822Z",
+   "capturedAt": "2026-12-09T04:49:20.181Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8118,7 +8120,7 @@
    "state": "covered",
    "addedToIndex": "2015-07-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:52.854Z",
+   "capturedAt": "2026-12-09T04:49:20.212Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8154,7 +8156,7 @@
    "state": "covered",
    "addedToIndex": "2023-12-18",
    "fiscalYearEnd": "0831",
-   "capturedAt": "2026-12-09T04:13:52.895Z",
+   "capturedAt": "2026-12-09T04:49:20.254Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8190,7 +8192,7 @@
    "state": "covered",
    "addedToIndex": "2010-08-27",
    "fiscalYearEnd": "0930",
-   "capturedAt": "2026-12-09T04:13:52.943Z",
+   "capturedAt": "2026-12-09T04:49:20.304Z",
    "flags": [
     "operating-income-derived (FY2026)"
    ],
@@ -8228,7 +8230,7 @@
    "state": "covered",
    "addedToIndex": "2018-11-13",
    "fiscalYearEnd": "0630",
-   "capturedAt": "2026-12-09T04:13:52.981Z",
+   "capturedAt": "2026-12-09T04:49:20.343Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8265,7 +8267,7 @@
    "fiscalYearEnd": "0103",
    "gicsSector": "Health Care",
    "addedToIndex": "1973-06-30",
-   "capturedAt": "2026-12-09T04:13:53.022Z",
+   "capturedAt": "2026-12-09T04:49:20.389Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -8315,7 +8317,7 @@
    "state": "covered",
    "addedToIndex": "2022-06-21",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:53.069Z",
+   "capturedAt": "2026-12-09T04:49:20.439Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8363,7 +8365,7 @@
    "state": "covered",
    "addedToIndex": "2018-11-06",
    "fiscalYearEnd": "1031",
-   "capturedAt": "2026-12-09T04:13:53.104Z",
+   "capturedAt": "2026-12-09T04:49:20.478Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8399,7 +8401,7 @@
    "state": "covered",
    "addedToIndex": "2015-07-06",
    "fiscalYearEnd": "1226",
-   "capturedAt": "2026-12-09T04:13:53.137Z",
+   "capturedAt": "2026-12-09T04:49:20.514Z",
    "flags": [
     "EBITDA not positive"
    ],
@@ -8461,7 +8463,7 @@
    "state": "covered",
    "addedToIndex": "1997-09-30",
    "fiscalYearEnd": "0630",
-   "capturedAt": "2026-12-09T04:13:53.182Z",
+   "capturedAt": "2026-12-09T04:49:20.562Z",
    "flags": [
     "operating-income-derived (FY2026)"
    ],
@@ -8499,7 +8501,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:53.222Z",
+   "capturedAt": "2026-12-09T04:49:20.605Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8535,7 +8537,7 @@
    "state": "covered",
    "addedToIndex": "2012-05-25",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:53.262Z",
+   "capturedAt": "2026-12-09T04:49:20.646Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8572,7 +8574,7 @@
    "fiscalYearEnd": "1231",
    "gicsSector": "Consumer Staples",
    "addedToIndex": "1957-03-04",
-   "capturedAt": "2026-12-09T04:13:53.309Z",
+   "capturedAt": "2026-12-09T04:49:20.695Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8608,7 +8610,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "0130",
-   "capturedAt": "2026-12-09T04:13:53.353Z",
+   "capturedAt": "2026-12-09T04:49:20.742Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8656,7 +8658,7 @@
    "state": "covered",
    "addedToIndex": "2019-08-09",
    "fiscalYearEnd": "0101",
-   "capturedAt": "2026-12-09T04:13:53.398Z",
+   "capturedAt": "2026-12-09T04:49:20.786Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8692,7 +8694,7 @@
    "state": "covered",
    "addedToIndex": "2005-10-04",
    "fiscalYearEnd": "1130",
-   "capturedAt": "2026-12-09T04:13:53.435Z",
+   "capturedAt": "2026-12-09T04:49:20.826Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -8730,7 +8732,7 @@
    "state": "covered",
    "addedToIndex": "2004-11-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:53.480Z",
+   "capturedAt": "2026-12-09T04:49:20.876Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8766,7 +8768,7 @@
    "state": "covered",
    "addedToIndex": "2008-09-22",
    "fiscalYearEnd": "0102",
-   "capturedAt": "2026-12-09T04:13:53.523Z",
+   "capturedAt": "2026-12-09T04:49:20.923Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8802,7 +8804,7 @@
    "state": "covered",
    "addedToIndex": "2024-12-23",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:53.566Z",
+   "capturedAt": "2026-12-09T04:49:20.968Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8838,7 +8840,7 @@
    "state": "covered",
    "addedToIndex": "1992-07-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:53.592Z",
+   "capturedAt": "2026-12-09T04:49:20.996Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8874,9 +8876,9 @@
    "state": "covered",
    "addedToIndex": "2026-03-23",
    "fiscalYearEnd": "0627",
-   "capturedAt": "2026-12-09T04:13:53.626Z",
+   "capturedAt": "2026-12-09T04:49:21.033Z",
    "flags": [
-    "DCF value per share -65.48"
+    "DCF value per share -44.65"
    ],
    "gates": {
     "history": {
@@ -8912,7 +8914,7 @@
    "state": "covered",
    "addedToIndex": "1970-12-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:53.663Z",
+   "capturedAt": "2026-12-09T04:49:21.070Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -8951,7 +8953,7 @@
    "fiscalYearEnd": "1231",
    "gicsSector": "Industrials",
    "addedToIndex": "1957-03-04",
-   "capturedAt": "2026-12-09T04:13:53.700Z",
+   "capturedAt": "2026-12-09T04:49:21.110Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8987,7 +8989,7 @@
    "state": "covered",
    "addedToIndex": "2016-07-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:53.745Z",
+   "capturedAt": "2026-12-09T04:49:21.156Z",
    "flags": [
     "capex 52.2% of revenue",
     "tax rate -22.5%",
@@ -9028,7 +9030,7 @@
    "state": "covered",
    "addedToIndex": "1984-02-29",
    "fiscalYearEnd": "0131",
-   "capturedAt": "2026-12-09T04:13:53.783Z",
+   "capturedAt": "2026-12-09T04:49:21.199Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9064,7 +9066,7 @@
    "state": "covered",
    "addedToIndex": "2012-06-29",
    "fiscalYearEnd": "0627",
-   "capturedAt": "2026-12-09T04:13:53.826Z",
+   "capturedAt": "2026-12-09T04:49:21.236Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9100,7 +9102,7 @@
    "state": "covered",
    "addedToIndex": "2023-10-18",
    "fiscalYearEnd": "0131",
-   "capturedAt": "2026-12-09T04:13:53.869Z",
+   "capturedAt": "2026-12-09T04:49:21.283Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9136,7 +9138,7 @@
    "state": "covered",
    "addedToIndex": "1994-07-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:53.913Z",
+   "capturedAt": "2026-12-09T04:49:21.327Z",
    "flags": [
     "terminal value -38.9% of EV",
     "DCF value per share -7.47"
@@ -9175,7 +9177,7 @@
    "state": "covered",
    "addedToIndex": "2019-10-03",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:53.955Z",
+   "capturedAt": "2026-12-09T04:49:21.371Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9211,7 +9213,7 @@
    "state": "covered",
    "addedToIndex": "2012-09-05",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:53.991Z",
+   "capturedAt": "2026-12-09T04:49:21.415Z",
    "flags": [
     "net debt 7.7x EBITDA"
    ],
@@ -9249,9 +9251,9 @@
    "state": "covered",
    "addedToIndex": "2019-12-23",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:54.033Z",
+   "capturedAt": "2026-12-09T04:49:21.467Z",
    "flags": [
-    "DCF value per share -229.24"
+    "DCF value per share -230.27"
    ],
    "gates": {
     "history": {
@@ -9287,7 +9289,7 @@
    "state": "covered",
    "addedToIndex": "2008-07-18",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:54.078Z",
+   "capturedAt": "2026-12-09T04:49:21.510Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9335,7 +9337,7 @@
    "state": "covered",
    "addedToIndex": "1998-05-29",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:54.120Z",
+   "capturedAt": "2026-12-09T04:49:21.552Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9371,7 +9373,7 @@
    "state": "covered",
    "addedToIndex": "1981-06-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:54.162Z",
+   "capturedAt": "2026-12-09T04:49:21.599Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9408,7 +9410,7 @@
    "fiscalYearEnd": "1231",
    "gicsSector": "Consumer Discretionary",
    "addedToIndex": "1970-06-30",
-   "capturedAt": "2026-12-09T04:13:54.209Z",
+   "capturedAt": "2026-12-09T04:49:21.641Z",
    "flags": [
     "share-count-rescaled"
    ],
@@ -9446,7 +9448,7 @@
    "state": "covered",
    "addedToIndex": "2007-09-07",
    "fiscalYearEnd": "0331",
-   "capturedAt": "2026-12-09T04:13:54.251Z",
+   "capturedAt": "2026-12-09T04:49:21.682Z",
    "flags": [
     "DCF 0.12x the share price"
    ],
@@ -9484,7 +9486,7 @@
    "state": "covered",
    "addedToIndex": "1999-01-13",
    "fiscalYearEnd": "0331",
-   "capturedAt": "2026-12-09T04:13:54.298Z",
+   "capturedAt": "2026-12-09T04:49:21.727Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9520,7 +9522,7 @@
    "state": "covered",
    "addedToIndex": "1998-07-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:54.345Z",
+   "capturedAt": "2026-12-09T04:49:21.780Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9556,7 +9558,7 @@
    "state": "covered",
    "addedToIndex": "2012-10-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:54.394Z",
+   "capturedAt": "2026-12-09T04:49:21.833Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9592,7 +9594,7 @@
    "state": "covered",
    "addedToIndex": "1986-10-31",
    "fiscalYearEnd": "0424",
-   "capturedAt": "2026-12-09T04:13:54.432Z",
+   "capturedAt": "2026-12-09T04:49:21.867Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9641,7 +9643,7 @@
    "fiscalYearEnd": "1231",
    "gicsSector": "Communication Services",
    "addedToIndex": "2013-12-23",
-   "capturedAt": "2026-12-09T04:13:54.464Z",
+   "capturedAt": "2026-12-09T04:49:21.904Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9677,7 +9679,7 @@
    "state": "covered",
    "addedToIndex": "2017-07-26",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:54.508Z",
+   "capturedAt": "2026-12-09T04:49:21.948Z",
    "flags": [
     "tax rate -85.5%"
    ],
@@ -9715,7 +9717,7 @@
    "state": "covered",
    "addedToIndex": "2003-03-20",
    "fiscalYearEnd": "1130",
-   "capturedAt": "2026-12-09T04:13:54.545Z",
+   "capturedAt": "2026-12-09T04:49:21.984Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9751,7 +9753,7 @@
    "state": "covered",
    "addedToIndex": "2014-07-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:54.586Z",
+   "capturedAt": "2026-12-09T04:49:22.027Z",
    "flags": [
     "DCF value per share -47.30"
    ],
@@ -9789,7 +9791,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:54.636Z",
+   "capturedAt": "2026-12-09T04:49:22.080Z",
    "flags": [
     "terminal value 99.6% of EV",
     "DCF value per share -33.39"
@@ -9828,7 +9830,7 @@
    "state": "covered",
    "addedToIndex": "2012-06-28",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:54.676Z",
+   "capturedAt": "2026-12-09T04:49:22.122Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9864,7 +9866,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:54.719Z",
+   "capturedAt": "2026-12-09T04:49:22.165Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9900,10 +9902,10 @@
    "state": "covered",
    "addedToIndex": "2011-09-26",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:54.763Z",
+   "capturedAt": "2026-12-09T04:49:22.206Z",
    "flags": [
     "tax rate 52.7%",
-    "DCF value per share -2.13"
+    "DCF value per share -3.56"
    ],
    "gates": {
     "history": {
@@ -9939,7 +9941,7 @@
    "state": "covered",
    "addedToIndex": "2011-07-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:54.808Z",
+   "capturedAt": "2026-12-09T04:49:22.252Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9975,7 +9977,7 @@
    "state": "covered",
    "addedToIndex": "2021-02-12",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:54.854Z",
+   "capturedAt": "2026-12-09T04:49:22.300Z",
    "flags": [],
    "gates": {
     "history": {
@@ -10011,7 +10013,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:54.897Z",
+   "capturedAt": "2026-12-09T04:49:22.344Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -10049,11 +10051,11 @@
    "state": "covered",
    "addedToIndex": "2021-07-21",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:54.927Z",
+   "capturedAt": "2026-12-09T04:49:22.376Z",
    "flags": [
-    "EBITDA margin -147.3%",
+    "EBITDA margin -147.1%",
     "EBITDA not positive",
-    "DCF value per share -56.05"
+    "DCF value per share -56.03"
    ],
    "gates": {
     "history": {
@@ -10101,10 +10103,10 @@
    "state": "covered",
    "addedToIndex": "2026-06-22",
    "fiscalYearEnd": "0130",
-   "capturedAt": "2026-12-09T04:13:54.950Z",
+   "capturedAt": "2026-12-09T04:49:22.397Z",
    "flags": [
-    "terminal value -14.0% of EV",
-    "DCF 0.04x the share price"
+    "terminal value -12.8% of EV",
+    "DCF 0.05x the share price"
    ],
    "gates": {
     "history": {
@@ -10152,7 +10154,7 @@
    "state": "covered",
    "addedToIndex": "2018-04-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:54.990Z",
+   "capturedAt": "2026-12-09T04:49:22.443Z",
    "flags": [],
    "gates": {
     "history": {
@@ -10189,7 +10191,7 @@
    "fiscalYearEnd": "0630",
    "gicsSector": "Information Technology",
    "addedToIndex": "1994-06-01",
-   "capturedAt": "2026-12-09T04:13:55.035Z",
+   "capturedAt": "2026-12-09T04:49:22.503Z",
    "flags": [],
    "gates": {
     "history": {
@@ -10225,7 +10227,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:55.087Z",
+   "capturedAt": "2026-12-09T04:49:22.561Z",
    "flags": [],
    "gates": {
     "history": {
@@ -10273,7 +10275,7 @@
    "state": "covered",
    "addedToIndex": "2016-09-06",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:55.128Z",
+   "capturedAt": "2026-12-09T04:49:22.599Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -10311,7 +10313,7 @@
    "state": "covered",
    "addedToIndex": "1994-09-27",
    "fiscalYearEnd": "0902",
-   "capturedAt": "2026-12-09T04:13:55.170Z",
+   "capturedAt": "2026-12-09T04:49:22.644Z",
    "flags": [
     "EBITDA margin 81.7%",
     "revenue growth 256.3%"
@@ -10350,7 +10352,7 @@
    "state": "covered",
    "addedToIndex": "2017-10-13",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:55.205Z",
+   "capturedAt": "2026-12-09T04:49:22.680Z",
    "flags": [],
    "gates": {
     "history": {
@@ -10398,7 +10400,7 @@
    "state": "covered",
    "addedToIndex": "2022-02-15",
    "fiscalYearEnd": "1031",
-   "capturedAt": "2026-12-09T04:13:55.246Z",
+   "capturedAt": "2026-12-09T04:49:22.715Z",
    "flags": [],
    "gates": {
     "history": {
@@ -10434,7 +10436,7 @@
    "state": "covered",
    "addedToIndex": "1976-06-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:55.299Z",
+   "capturedAt": "2026-12-09T04:49:22.766Z",
    "flags": [
     "tax rate -17.7%"
    ],
@@ -10472,7 +10474,7 @@
    "state": "covered",
    "addedToIndex": "1969-06-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:55.350Z",
+   "capturedAt": "2026-12-09T04:49:22.822Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -10511,7 +10513,7 @@
    "fiscalYearEnd": "1231",
    "gicsSector": "Communication Services",
    "addedToIndex": "2010-12-20",
-   "capturedAt": "2026-12-09T04:13:55.398Z",
+   "capturedAt": "2026-12-09T04:49:22.868Z",
    "flags": [],
    "gates": {
     "history": {
@@ -10547,7 +10549,7 @@
    "state": "covered",
    "addedToIndex": "2000-11-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:55.448Z",
+   "capturedAt": "2026-12-09T04:49:22.913Z",
    "flags": [
     "capex 42.7% of revenue",
     "terminal value 104.9% of EV"
@@ -10587,7 +10589,7 @@
    "fiscalYearEnd": "0531",
    "gicsSector": "Consumer Discretionary",
    "addedToIndex": "1988-11-30",
-   "capturedAt": "2026-12-09T04:13:55.485Z",
+   "capturedAt": "2026-12-09T04:49:22.951Z",
    "flags": [
     "operating-income-derived (FY2026)"
    ],
@@ -10625,7 +10627,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:55.522Z",
+   "capturedAt": "2026-12-09T04:49:22.995Z",
    "flags": [],
    "gates": {
     "history": {
@@ -10661,7 +10663,7 @@
    "state": "covered",
    "addedToIndex": "2019-11-21",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:55.558Z",
+   "capturedAt": "2026-12-09T04:49:23.029Z",
    "flags": [],
    "gates": {
     "history": {
@@ -10697,7 +10699,7 @@
    "state": "covered",
    "addedToIndex": "2010-01-29",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:55.610Z",
+   "capturedAt": "2026-12-09T04:49:23.082Z",
    "flags": [],
    "gates": {
     "history": {
@@ -10733,7 +10735,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:55.645Z",
+   "capturedAt": "2026-12-09T04:49:23.124Z",
    "flags": [],
    "gates": {
     "history": {
@@ -10769,7 +10771,7 @@
    "state": "covered",
    "addedToIndex": "1999-06-25",
    "fiscalYearEnd": "0430",
-   "capturedAt": "2026-12-09T04:13:55.686Z",
+   "capturedAt": "2026-12-09T04:49:23.168Z",
    "flags": [
     "quarters-do-not-sum (FY2026)",
     "ltm-mixes-bases (LTM)"
@@ -10820,7 +10822,7 @@
    "state": "covered",
    "addedToIndex": "1985-04-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:55.732Z",
+   "capturedAt": "2026-12-09T04:49:23.211Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -10859,7 +10861,7 @@
    "fiscalYearEnd": "0131",
    "gicsSector": "Information Technology",
    "addedToIndex": "2001-11-30",
-   "capturedAt": "2026-12-09T04:13:55.777Z",
+   "capturedAt": "2026-12-09T04:49:23.255Z",
    "flags": [],
    "gates": {
     "history": {
@@ -10940,7 +10942,7 @@
    "otherClasses": [
     "NWS"
    ],
-   "capturedAt": "2026-12-09T04:13:55.847Z",
+   "capturedAt": "2026-12-09T04:49:23.295Z",
    "flags": [
     "operating-income-derived (FY2026)"
    ],
@@ -10978,7 +10980,7 @@
    "state": "covered",
    "addedToIndex": "2021-03-22",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:55.879Z",
+   "capturedAt": "2026-12-09T04:49:23.325Z",
    "flags": [],
    "gates": {
     "history": {
@@ -11026,7 +11028,7 @@
    "state": "covered",
    "addedToIndex": "2019-12-09",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:55.911Z",
+   "capturedAt": "2026-12-09T04:49:23.360Z",
    "flags": [],
    "gates": {
     "history": {
@@ -11062,7 +11064,7 @@
    "state": "covered",
    "addedToIndex": "2010-03-15",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:55.959Z",
+   "capturedAt": "2026-12-09T04:49:23.410Z",
    "flags": [],
    "gates": {
     "history": {
@@ -11098,7 +11100,7 @@
    "state": "covered",
    "addedToIndex": "2026-11-04",
    "fiscalYearEnd": "0131",
-   "capturedAt": "2026-12-09T04:13:55.987Z",
+   "capturedAt": "2026-12-09T04:49:23.437Z",
    "flags": [
     "terminal value 149.9% of EV",
     "DCF 0.03x the share price"
@@ -11137,7 +11139,7 @@
    "state": "covered",
    "addedToIndex": "1997-12-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:56.028Z",
+   "capturedAt": "2026-12-09T04:49:23.484Z",
    "flags": [
     "tax rate 87.1%"
    ],
@@ -11175,7 +11177,7 @@
    "state": "covered",
    "addedToIndex": "2022-06-21",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:56.073Z",
+   "capturedAt": "2026-12-09T04:49:23.534Z",
    "flags": [],
    "gates": {
     "history": {
@@ -11211,10 +11213,10 @@
    "state": "covered",
    "addedToIndex": "1989-08-31",
    "fiscalYearEnd": "0531",
-   "capturedAt": "2026-12-09T04:13:56.116Z",
+   "capturedAt": "2026-12-09T04:49:23.577Z",
    "flags": [
     "capex 82.6% of revenue",
-    "terminal value 107.0% of EV"
+    "terminal value 107.1% of EV"
    ],
    "gates": {
     "history": {
@@ -11250,7 +11252,7 @@
    "state": "covered",
    "addedToIndex": "2009-03-27",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:56.153Z",
+   "capturedAt": "2026-12-09T04:49:23.613Z",
    "flags": [],
    "gates": {
     "history": {
@@ -11286,7 +11288,7 @@
    "state": "covered",
    "addedToIndex": "2020-04-03",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:56.176Z",
+   "capturedAt": "2026-12-09T04:49:23.640Z",
    "flags": [],
    "gates": {
     "history": {
@@ -11322,7 +11324,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:56.217Z",
+   "capturedAt": "2026-12-09T04:49:23.680Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -11360,9 +11362,9 @@
    "state": "covered",
    "addedToIndex": "2026-09-21",
    "fiscalYearEnd": "0131",
-   "capturedAt": "2026-12-09T04:13:56.246Z",
+   "capturedAt": "2026-12-09T04:49:23.715Z",
    "flags": [
-    "terminal value 217.4% of EV",
+    "terminal value 182.3% of EV",
     "DCF 0.02x the share price"
    ],
    "gates": {
@@ -11399,7 +11401,7 @@
    "state": "covered",
    "addedToIndex": "2023-06-20",
    "fiscalYearEnd": "0731",
-   "capturedAt": "2026-12-09T04:13:56.283Z",
+   "capturedAt": "2026-12-09T04:49:23.753Z",
    "flags": [
     "DCF 0.08x the share price"
    ],
@@ -11437,7 +11439,7 @@
    "state": "covered",
    "addedToIndex": "1998-10-01",
    "fiscalYearEnd": "0531",
-   "capturedAt": "2026-12-09T04:13:56.324Z",
+   "capturedAt": "2026-12-09T04:49:23.791Z",
    "flags": [],
    "gates": {
     "history": {
@@ -11515,14 +11517,14 @@
    "state": "covered",
    "addedToIndex": "2022-10-03",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:56.405Z",
+   "capturedAt": "2026-12-09T04:49:23.838Z",
    "flags": [
     "no D&A found",
     "capex 47.3% of revenue",
     "net debt 12.7x EBITDA",
     "tax rate -11.6%",
     "terminal value -449.7% of EV",
-    "DCF value per share -33.44"
+    "DCF value per share -33.03"
    ],
    "gates": {
     "history": {
@@ -11558,11 +11560,9 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:56.449Z",
+   "capturedAt": "2026-12-09T04:49:23.885Z",
    "flags": [
-    "no D&A found",
-    "net debt 8.0x EBITDA",
-    "terminal value 105.9% of EV"
+    "terminal value 97.7% of EV"
    ],
    "gates": {
     "history": {
@@ -11599,7 +11599,7 @@
    "fiscalYearEnd": "1226",
    "gicsSector": "Consumer Staples",
    "addedToIndex": "1957-03-04",
-   "capturedAt": "2026-12-09T04:13:56.497Z",
+   "capturedAt": "2026-12-09T04:49:23.935Z",
    "flags": [],
    "gates": {
     "history": {
@@ -11635,7 +11635,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:56.545Z",
+   "capturedAt": "2026-12-09T04:49:23.980Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -11686,7 +11686,7 @@
    "fiscalYearEnd": "0630",
    "gicsSector": "Consumer Staples",
    "addedToIndex": "1957-03-04",
-   "capturedAt": "2026-12-09T04:13:56.584Z",
+   "capturedAt": "2026-12-09T04:49:24.025Z",
    "flags": [],
    "gates": {
     "history": {
@@ -11734,7 +11734,7 @@
    "state": "covered",
    "addedToIndex": "1985-11-30",
    "fiscalYearEnd": "0630",
-   "capturedAt": "2026-12-09T04:13:56.626Z",
+   "capturedAt": "2026-12-09T04:49:24.070Z",
    "flags": [],
    "gates": {
     "history": {
@@ -11770,7 +11770,7 @@
    "state": "covered",
    "addedToIndex": "1984-04-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:56.667Z",
+   "capturedAt": "2026-12-09T04:49:24.112Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -11808,7 +11808,7 @@
    "state": "covered",
    "addedToIndex": "2017-07-26",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:56.704Z",
+   "capturedAt": "2026-12-09T04:49:24.150Z",
    "flags": [],
    "gates": {
     "history": {
@@ -11856,7 +11856,7 @@
    "state": "covered",
    "addedToIndex": "2024-09-23",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:56.731Z",
+   "capturedAt": "2026-12-09T04:49:24.177Z",
    "flags": [
     "DCF 0.07x the share price"
    ],
@@ -11894,7 +11894,7 @@
    "state": "covered",
    "addedToIndex": "2008-03-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:56.777Z",
+   "capturedAt": "2026-12-09T04:49:24.222Z",
    "flags": [],
    "gates": {
     "history": {
@@ -11942,7 +11942,7 @@
    "state": "covered",
    "addedToIndex": "2012-10-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:56.824Z",
+   "capturedAt": "2026-12-09T04:49:24.267Z",
    "flags": [],
    "gates": {
     "history": {
@@ -11978,7 +11978,7 @@
    "state": "covered",
    "addedToIndex": "1999-10-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:56.872Z",
+   "capturedAt": "2026-12-09T04:49:24.311Z",
    "flags": [
     "capex 49.2% of revenue",
     "terminal value 122.0% of EV",
@@ -12018,7 +12018,7 @@
    "state": "covered",
    "addedToIndex": "2023-03-15",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:56.914Z",
+   "capturedAt": "2026-12-09T04:49:24.352Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12054,7 +12054,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:56.966Z",
+   "capturedAt": "2026-12-09T04:49:24.406Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -12092,10 +12092,10 @@
    "state": "covered",
    "addedToIndex": "2001-10-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:57.021Z",
+   "capturedAt": "2026-12-09T04:49:24.467Z",
    "flags": [
     "capex 44.6% of revenue",
-    "terminal value 106.0% of EV"
+    "terminal value 104.2% of EV"
    ],
    "gates": {
     "history": {
@@ -12155,7 +12155,7 @@
    "state": "covered",
    "addedToIndex": "2012-05-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:57.057Z",
+   "capturedAt": "2026-12-09T04:49:24.505Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -12193,7 +12193,7 @@
    "state": "covered",
    "addedToIndex": "2021-04-20",
    "fiscalYearEnd": "0930",
-   "capturedAt": "2026-12-09T04:13:57.096Z",
+   "capturedAt": "2026-12-09T04:49:24.548Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12229,7 +12229,7 @@
    "state": "covered",
    "addedToIndex": "2009-07-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:57.143Z",
+   "capturedAt": "2026-12-09T04:49:24.598Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12265,7 +12265,7 @@
    "state": "covered",
    "addedToIndex": "2015-07-20",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:57.173Z",
+   "capturedAt": "2026-12-09T04:49:24.630Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12301,7 +12301,7 @@
    "state": "covered",
    "addedToIndex": "2025-11-03",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:57.192Z",
+   "capturedAt": "2026-12-09T04:49:24.652Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -12339,7 +12339,7 @@
    "state": "covered",
    "addedToIndex": "1999-07-22",
    "fiscalYearEnd": "0927",
-   "capturedAt": "2026-12-09T04:13:57.236Z",
+   "capturedAt": "2026-12-09T04:49:24.697Z",
    "flags": [
     "tax rate -44.8%"
    ],
@@ -12377,7 +12377,7 @@
    "state": "covered",
    "addedToIndex": "2014-12-05",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:57.277Z",
+   "capturedAt": "2026-12-09T04:49:24.738Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12413,7 +12413,7 @@
    "state": "covered-with-notes",
    "addedToIndex": "2026-08-18",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:57.293Z",
+   "capturedAt": "2026-12-09T04:49:24.755Z",
    "flags": [
     "DCF value per share -41.78"
    ],
@@ -12465,7 +12465,7 @@
    "state": "covered",
    "addedToIndex": "2013-05-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:57.331Z",
+   "capturedAt": "2026-12-09T04:49:24.794Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12537,7 +12537,7 @@
    "state": "covered",
    "addedToIndex": "2007-02-02",
    "fiscalYearEnd": "0328",
-   "capturedAt": "2026-12-09T04:13:57.374Z",
+   "capturedAt": "2026-12-09T04:49:24.839Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12573,7 +12573,7 @@
    "state": "covered",
    "addedToIndex": "2017-07-26",
    "fiscalYearEnd": "0630",
-   "capturedAt": "2026-12-09T04:13:57.408Z",
+   "capturedAt": "2026-12-09T04:49:24.875Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12609,7 +12609,7 @@
    "state": "covered",
    "addedToIndex": "2000-03-12",
    "fiscalYearEnd": "0930",
-   "capturedAt": "2026-12-09T04:13:58.330Z",
+   "capturedAt": "2026-12-09T04:49:24.920Z",
    "flags": [
     "operating-income-derived (FY2026)"
    ],
@@ -12647,7 +12647,7 @@
    "state": "covered",
    "addedToIndex": "2018-10-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:58.377Z",
+   "capturedAt": "2026-12-09T04:49:24.959Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12683,7 +12683,7 @@
    "state": "covered",
    "addedToIndex": "2009-12-23",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:58.415Z",
+   "capturedAt": "2026-12-09T04:49:24.996Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12719,7 +12719,7 @@
    "state": "covered-with-notes",
    "addedToIndex": "2009-12-21",
    "fiscalYearEnd": "0201",
-   "capturedAt": "2026-12-09T04:17:05.369Z",
+   "capturedAt": "2026-12-09T04:49:25.035Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12757,7 +12757,7 @@
    "state": "covered",
    "addedToIndex": "2008-12-05",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:58.507Z",
+   "capturedAt": "2026-12-09T04:49:25.087Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12793,7 +12793,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:58.558Z",
+   "capturedAt": "2026-12-09T04:49:25.139Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12829,7 +12829,7 @@
    "state": "covered",
    "addedToIndex": "1985-05-31",
    "fiscalYearEnd": "1229",
-   "capturedAt": "2026-12-09T04:13:58.600Z",
+   "capturedAt": "2026-12-09T04:49:25.179Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12878,7 +12878,7 @@
    "fiscalYearEnd": "0928",
    "gicsSector": "Consumer Discretionary",
    "addedToIndex": "2000-06-07",
-   "capturedAt": "2026-12-09T04:13:58.646Z",
+   "capturedAt": "2026-12-09T04:49:25.227Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12926,7 +12926,7 @@
    "state": "covered",
    "addedToIndex": "1964-06-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:58.693Z",
+   "capturedAt": "2026-12-09T04:49:25.274Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -12964,7 +12964,7 @@
    "state": "covered",
    "addedToIndex": "2008-11-06",
    "fiscalYearEnd": "0430",
-   "capturedAt": "2026-12-09T04:13:58.732Z",
+   "capturedAt": "2026-12-09T04:49:25.312Z",
    "flags": [
     "net debt 7.5x EBITDA"
    ],
@@ -13048,7 +13048,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:58.790Z",
+   "capturedAt": "2026-12-09T04:49:25.354Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -13086,7 +13086,7 @@
    "state": "covered",
    "addedToIndex": "2024-03-18",
    "fiscalYearEnd": "0630",
-   "capturedAt": "2026-12-09T04:13:58.827Z",
+   "capturedAt": "2026-12-09T04:49:25.395Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13122,7 +13122,7 @@
    "state": "covered",
    "addedToIndex": "2026-12-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:58.844Z",
+   "capturedAt": "2026-12-09T04:49:25.409Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13158,7 +13158,7 @@
    "state": "covered",
    "addedToIndex": "1982-09-30",
    "fiscalYearEnd": "0102",
-   "capturedAt": "2026-12-09T04:13:58.886Z",
+   "capturedAt": "2026-12-09T04:49:25.456Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13194,7 +13194,7 @@
    "state": "covered",
    "addedToIndex": "2025-11-28",
    "fiscalYearEnd": "0702",
-   "capturedAt": "2026-12-09T04:13:58.905Z",
+   "capturedAt": "2026-12-09T04:49:25.477Z",
    "flags": [
     "revenue growth 175.3%",
     "DCF 11.70x the share price"
@@ -13233,7 +13233,7 @@
    "state": "covered",
    "addedToIndex": "2017-03-16",
    "fiscalYearEnd": "1031",
-   "capturedAt": "2026-12-09T04:13:58.944Z",
+   "capturedAt": "2026-12-09T04:49:25.519Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13269,7 +13269,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:58.999Z",
+   "capturedAt": "2026-12-09T04:49:25.577Z",
    "flags": [
     "capex 43.1% of revenue",
     "terminal value 97.4% of EV"
@@ -13308,7 +13308,7 @@
    "state": "covered",
    "addedToIndex": "2024-04-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:59.018Z",
+   "capturedAt": "2026-12-09T04:49:25.598Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13356,7 +13356,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:59.066Z",
+   "capturedAt": "2026-12-09T04:49:26.692Z",
    "flags": [
     "quarters-do-not-sum (FY2025)",
     "ltm-mixes-bases (LTM)"
@@ -13395,13 +13395,12 @@
    "state": "covered",
    "addedToIndex": "2017-03-17",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:59.122Z",
+   "capturedAt": "2026-12-09T04:49:26.757Z",
    "flags": [
     "capex 77.4% of revenue",
     "operating-income-derived (FY2025)",
-    "quarters-do-not-sum (FY2025)",
     "terminal value 151.3% of EV",
-    "DCF value per share -3.49"
+    "DCF 0.00x the share price"
    ],
    "gates": {
     "history": {
@@ -13437,7 +13436,7 @@
    "state": "covered",
    "addedToIndex": "2019-12-23",
    "fiscalYearEnd": "0331",
-   "capturedAt": "2026-12-09T04:13:59.149Z",
+   "capturedAt": "2026-12-09T04:49:26.796Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13473,7 +13472,7 @@
    "state": "covered",
    "addedToIndex": "2022-12-22",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:59.190Z",
+   "capturedAt": "2026-12-09T04:49:26.840Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13521,7 +13520,7 @@
    "state": "covered",
    "addedToIndex": "2012-07-02",
    "fiscalYearEnd": "0627",
-   "capturedAt": "2026-12-09T04:13:59.226Z",
+   "capturedAt": "2026-12-09T04:49:26.876Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13599,7 +13598,7 @@
    "state": "covered",
    "addedToIndex": "2024-07-08",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:59.283Z",
+   "capturedAt": "2026-12-09T04:49:26.898Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13635,7 +13634,7 @@
    "state": "covered",
    "addedToIndex": "1982-09-30",
    "fiscalYearEnd": "0102",
-   "capturedAt": "2026-12-09T04:13:59.331Z",
+   "capturedAt": "2026-12-09T04:49:26.948Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -13673,7 +13672,7 @@
    "state": "covered",
    "addedToIndex": "2015-03-12",
    "fiscalYearEnd": "1002",
-   "capturedAt": "2026-12-09T04:13:59.371Z",
+   "capturedAt": "2026-12-09T04:49:26.985Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13721,7 +13720,7 @@
    "state": "covered",
    "addedToIndex": "2000-12-12",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:59.412Z",
+   "capturedAt": "2026-12-09T04:49:27.029Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13757,7 +13756,7 @@
    "state": "covered",
    "addedToIndex": "1986-12-31",
    "fiscalYearEnd": "0703",
-   "capturedAt": "2026-12-09T04:13:59.450Z",
+   "capturedAt": "2026-12-09T04:49:27.073Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13793,7 +13792,7 @@
    "state": "covered",
    "addedToIndex": "1983-11-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:59.500Z",
+   "capturedAt": "2026-12-09T04:49:27.128Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13829,7 +13828,7 @@
    "state": "covered",
    "addedToIndex": "2016-06-03",
    "fiscalYearEnd": "0930",
-   "capturedAt": "2026-12-09T04:13:59.539Z",
+   "capturedAt": "2026-12-09T04:49:27.165Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13865,7 +13864,7 @@
    "state": "covered",
    "addedToIndex": "2020-06-22",
    "fiscalYearEnd": "0103",
-   "capturedAt": "2026-12-09T04:13:59.581Z",
+   "capturedAt": "2026-12-09T04:49:27.208Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13901,7 +13900,7 @@
    "state": "covered",
    "addedToIndex": "2011-10-17",
    "fiscalYearEnd": "0925",
-   "capturedAt": "2026-12-09T04:13:59.619Z",
+   "capturedAt": "2026-12-09T04:49:27.252Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13937,7 +13936,7 @@
    "state": "covered",
    "addedToIndex": "2020-09-21",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:59.675Z",
+   "capturedAt": "2026-12-09T04:49:27.311Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13985,7 +13984,7 @@
    "state": "covered",
    "addedToIndex": "1976-12-31",
    "fiscalYearEnd": "0201",
-   "capturedAt": "2026-12-09T04:13:59.711Z",
+   "capturedAt": "2026-12-09T04:49:27.353Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14021,7 +14020,7 @@
    "state": "covered",
    "addedToIndex": "1985-09-30",
    "fiscalYearEnd": "0201",
-   "capturedAt": "2026-12-09T04:13:59.752Z",
+   "capturedAt": "2026-12-09T04:49:27.391Z",
    "flags": [
     "operating-income-derived (FY2026)"
    ],
@@ -14059,7 +14058,7 @@
    "state": "covered",
    "addedToIndex": "2025-03-24",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:59.769Z",
+   "capturedAt": "2026-12-09T04:49:27.413Z",
    "flags": [
     "DCF value per share -159.84"
    ],
@@ -14097,7 +14096,7 @@
    "state": "covered",
    "addedToIndex": "2004-08-03",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:59.817Z",
+   "capturedAt": "2026-12-09T04:49:27.464Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14133,7 +14132,7 @@
    "state": "covered",
    "addedToIndex": "2019-07-15",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:59.862Z",
+   "capturedAt": "2026-12-09T04:49:27.506Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14169,7 +14168,7 @@
    "state": "covered",
    "addedToIndex": "2024-11-26",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:59.888Z",
+   "capturedAt": "2026-12-09T04:49:27.535Z",
    "flags": [
     "EBITDA margin 82.0%"
    ],
@@ -14207,7 +14206,7 @@
    "state": "covered",
    "addedToIndex": "2004-09-01",
    "fiscalYearEnd": "0627",
-   "capturedAt": "2026-12-09T04:13:59.925Z",
+   "capturedAt": "2026-12-09T04:49:27.578Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14243,7 +14242,7 @@
    "state": "covered",
    "addedToIndex": "2022-10-12",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:13:59.967Z",
+   "capturedAt": "2026-12-09T04:49:27.618Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14279,7 +14278,7 @@
    "state": "covered",
    "addedToIndex": "2021-01-21",
    "fiscalYearEnd": "0102",
-   "capturedAt": "2026-12-09T04:14:00.010Z",
+   "capturedAt": "2026-12-09T04:49:27.663Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14339,7 +14338,7 @@
    "state": "covered",
    "addedToIndex": "2014-01-24",
    "fiscalYearEnd": "1228",
-   "capturedAt": "2026-12-09T04:14:00.042Z",
+   "capturedAt": "2026-12-09T04:49:27.704Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14375,7 +14374,7 @@
    "state": "covered",
    "addedToIndex": "2020-12-21",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:00.083Z",
+   "capturedAt": "2026-12-09T04:49:27.746Z",
    "flags": [
     "terminal value 97.2% of EV",
     "DCF 0.05x the share price"
@@ -14414,7 +14413,7 @@
    "state": "covered",
    "addedToIndex": "2005-08-10",
    "fiscalYearEnd": "1003",
-   "capturedAt": "2026-12-09T04:14:00.125Z",
+   "capturedAt": "2026-12-09T04:49:27.791Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14450,7 +14449,7 @@
    "state": "covered",
    "addedToIndex": "2010-11-17",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:00.166Z",
+   "capturedAt": "2026-12-09T04:49:27.838Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14486,9 +14485,9 @@
    "state": "covered",
    "addedToIndex": "2018-03-19",
    "fiscalYearEnd": "0331",
-   "capturedAt": "2026-12-09T04:14:00.204Z",
+   "capturedAt": "2026-12-09T04:49:27.880Z",
    "flags": [
-    "DCF value per share -233.49"
+    "DCF value per share -202.03"
    ],
    "gates": {
     "history": {
@@ -14524,10 +14523,10 @@
    "state": "covered",
    "addedToIndex": "2026-10-06",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:00.234Z",
+   "capturedAt": "2026-12-09T04:49:27.908Z",
    "flags": [
-    "terminal value 127.6% of EV",
-    "DCF 0.01x the share price"
+    "terminal value 124.1% of EV",
+    "DCF 0.00x the share price"
    ],
    "gates": {
     "history": {
@@ -14563,7 +14562,7 @@
    "state": "covered",
    "addedToIndex": "2001-03-12",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:00.269Z",
+   "capturedAt": "2026-12-09T04:49:27.949Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14641,7 +14640,7 @@
    "state": "covered",
    "addedToIndex": "2020-06-22",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:00.352Z",
+   "capturedAt": "2026-12-09T04:49:27.985Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14677,7 +14676,7 @@
    "state": "covered",
    "addedToIndex": "2015-09-03",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:00.392Z",
+   "capturedAt": "2026-12-09T04:49:28.028Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14713,7 +14712,7 @@
    "state": "covered",
    "addedToIndex": "2023-12-18",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:00.416Z",
+   "capturedAt": "2026-12-09T04:49:28.059Z",
    "flags": [
     "tax rate -74.9%"
    ],
@@ -14763,7 +14762,7 @@
    "state": "covered",
    "addedToIndex": "2014-09-20",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:00.458Z",
+   "capturedAt": "2026-12-09T04:49:28.098Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14799,7 +14798,7 @@
    "state": "covered",
    "addedToIndex": "2016-04-18",
    "fiscalYearEnd": "0130",
-   "capturedAt": "2026-12-09T04:14:00.494Z",
+   "capturedAt": "2026-12-09T04:49:28.137Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14836,7 +14835,7 @@
    "fiscalYearEnd": "1231",
    "gicsSector": "Health Care",
    "addedToIndex": "1994-07-01",
-   "capturedAt": "2026-12-09T04:14:00.535Z",
+   "capturedAt": "2026-12-09T04:49:28.185Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14873,7 +14872,7 @@
    "fiscalYearEnd": "1231",
    "gicsSector": "Industrials",
    "addedToIndex": "1957-03-04",
-   "capturedAt": "2026-12-09T04:14:00.575Z",
+   "capturedAt": "2026-12-09T04:49:28.227Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14909,7 +14908,7 @@
    "state": "covered",
    "addedToIndex": "2002-07-22",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:00.618Z",
+   "capturedAt": "2026-12-09T04:49:28.268Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14945,7 +14944,7 @@
    "state": "covered",
    "addedToIndex": "2014-09-20",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:00.653Z",
+   "capturedAt": "2026-12-09T04:49:28.308Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15035,10 +15034,8 @@
    "state": "covered",
    "addedToIndex": "2026-05-07",
    "fiscalYearEnd": "0131",
-   "capturedAt": "2026-12-09T04:14:00.739Z",
-   "flags": [
-    "no D&A found"
-   ],
+   "capturedAt": "2026-12-09T04:49:28.351Z",
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -15085,7 +15082,7 @@
    "state": "covered",
    "addedToIndex": "2002-12-20",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:00.783Z",
+   "capturedAt": "2026-12-09T04:49:28.396Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15121,7 +15118,7 @@
    "state": "covered",
    "addedToIndex": "2023-10-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:00.799Z",
+   "capturedAt": "2026-12-09T04:49:28.413Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15157,7 +15154,7 @@
    "state": "covered",
    "addedToIndex": "1999-06-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:00.847Z",
+   "capturedAt": "2026-12-09T04:49:28.462Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15205,7 +15202,7 @@
    "state": "covered",
    "addedToIndex": "2015-10-08",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:00.890Z",
+   "capturedAt": "2026-12-09T04:49:28.509Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15241,7 +15238,7 @@
    "state": "covered",
    "addedToIndex": "2006-02-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:00.925Z",
+   "capturedAt": "2026-12-09T04:49:28.546Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15277,7 +15274,7 @@
    "state": "covered",
    "addedToIndex": "2026-03-23",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:00.953Z",
+   "capturedAt": "2026-12-09T04:49:28.576Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15313,7 +15310,7 @@
    "state": "covered",
    "addedToIndex": "2013-09-23",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:01.003Z",
+   "capturedAt": "2026-12-09T04:49:28.629Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15349,7 +15346,7 @@
    "state": "covered",
    "addedToIndex": "2024-05-08",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:01.034Z",
+   "capturedAt": "2026-12-09T04:49:28.663Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15397,7 +15394,7 @@
    "state": "covered",
    "addedToIndex": "2004-04-23",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:01.056Z",
+   "capturedAt": "2026-12-09T04:49:28.686Z",
    "flags": [
     "net debt 96.5x EBITDA",
     "terminal value -92.0% of EV",
@@ -15452,7 +15449,7 @@
    "state": "covered",
    "addedToIndex": "1983-11-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:01.103Z",
+   "capturedAt": "2026-12-09T04:49:28.739Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15488,7 +15485,7 @@
    "state": "covered",
    "addedToIndex": "2019-02-27",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:01.142Z",
+   "capturedAt": "2026-12-09T04:49:28.780Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15524,7 +15521,7 @@
    "state": "covered",
    "addedToIndex": "2002-01-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:01.184Z",
+   "capturedAt": "2026-12-09T04:49:28.826Z",
    "flags": [
     "share-count-rescaled"
    ],
@@ -15562,7 +15559,7 @@
    "state": "covered",
    "addedToIndex": "2024-12-23",
    "fiscalYearEnd": "0131",
-   "capturedAt": "2026-12-09T04:14:01.224Z",
+   "capturedAt": "2026-12-09T04:49:28.867Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15598,7 +15595,7 @@
    "state": "covered",
    "addedToIndex": "2009-07-01",
    "fiscalYearEnd": "0703",
-   "capturedAt": "2026-12-09T04:14:01.263Z",
+   "capturedAt": "2026-12-09T04:49:28.908Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15634,7 +15631,7 @@
    "state": "covered",
    "addedToIndex": "2008-10-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:01.307Z",
+   "capturedAt": "2026-12-09T04:49:28.954Z",
    "flags": [
     "capex 44.9% of revenue",
     "terminal value 99.8% of EV"
@@ -15697,7 +15694,7 @@
    "state": "covered",
    "addedToIndex": "1998-08-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:01.351Z",
+   "capturedAt": "2026-12-09T04:49:29.001Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15733,7 +15730,7 @@
    "state": "covered",
    "addedToIndex": "1975-03-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:01.410Z",
+   "capturedAt": "2026-12-09T04:49:29.063Z",
    "flags": [
     "capex 40.9% of revenue"
    ],
@@ -15772,7 +15769,7 @@
    "fiscalYearEnd": "0131",
    "gicsSector": "Consumer Staples",
    "addedToIndex": "1982-08-31",
-   "capturedAt": "2026-12-09T04:14:01.457Z",
+   "capturedAt": "2026-12-09T04:49:29.110Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15820,7 +15817,7 @@
    "state": "covered",
    "addedToIndex": "2025-03-24",
    "fiscalYearEnd": "0131",
-   "capturedAt": "2026-12-09T04:14:01.499Z",
+   "capturedAt": "2026-12-09T04:49:29.151Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15856,7 +15853,7 @@
    "state": "covered",
    "addedToIndex": "2020-05-22",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:01.537Z",
+   "capturedAt": "2026-12-09T04:49:29.191Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15916,7 +15913,7 @@
    "state": "covered",
    "addedToIndex": "2008-11-14",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:01.577Z",
+   "capturedAt": "2026-12-09T04:49:29.234Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15952,7 +15949,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:01.623Z",
+   "capturedAt": "2026-12-09T04:49:29.282Z",
    "flags": [
     "capex 74.4% of revenue",
     "tax rate -13.8%",
@@ -15996,7 +15993,7 @@
    "flags": [
     "operating-income-derived (FY2025)"
    ],
-   "capturedAt": "2026-12-09T04:14:01.664Z",
+   "capturedAt": "2026-12-09T04:49:29.324Z",
    "gates": {
     "history": {
      "pass": true
@@ -16031,7 +16028,7 @@
    "state": "covered",
    "addedToIndex": "2011-11-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:01.703Z",
+   "capturedAt": "2026-12-09T04:49:29.364Z",
    "flags": [],
    "gates": {
     "history": {
@@ -16067,7 +16064,7 @@
    "state": "covered",
    "addedToIndex": "2025-07-23",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:01.735Z",
+   "capturedAt": "2026-12-09T04:49:29.397Z",
    "flags": [],
    "gates": {
     "history": {
@@ -16103,7 +16100,7 @@
    "state": "covered",
    "addedToIndex": "1997-10-06",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:01.777Z",
+   "capturedAt": "2026-12-09T04:49:29.443Z",
    "flags": [],
    "gates": {
     "history": {
@@ -16139,7 +16136,7 @@
    "state": "covered",
    "addedToIndex": "2001-08-07",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:01.818Z",
+   "capturedAt": "2026-12-09T04:49:29.484Z",
    "flags": [],
    "gates": {
     "history": {
@@ -16175,7 +16172,7 @@
    "state": "covered",
    "addedToIndex": "2019-12-23",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:01.863Z",
+   "capturedAt": "2026-12-09T04:49:29.530Z",
    "flags": [],
    "gates": {
     "history": {
@@ -16211,7 +16208,7 @@
    "state": "covered",
    "addedToIndex": "2013-06-21",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T04:14:01.904Z",
+   "capturedAt": "2026-12-09T04:49:29.573Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
