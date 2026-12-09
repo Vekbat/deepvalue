@@ -13,11 +13,11 @@ import { buildFootballField, METHOD_LABEL, METHOD_ORDER, type ValuationMethod, t
 import { VALUATION_CASES } from "@/engines/shared/defaults";
 import { annotate, caveatsFor } from "@/workspace/caveats";
 import { longDate, percent, priceAttribution, type FigureKind, money, moneyMillions, moneyUnit } from "@/workspace/format";
-import { ENTERED_PRICE_NOTE, NO_PRICE_NOTE, type WorkspaceResults } from "@/workspace/model";
+import { ENTERED_PRICE_NOTE, netDebtBasisFor, NO_PRICE_NOTE, type WorkspaceResults } from "@/workspace/model";
 import { SAMPLE_DEALS } from "@/workspace/deals";
 import { claimsAhead } from "@/workspace/peers";
 import { addDeals } from "@/workspace/store";
-import { CASE_LABEL } from "@/workspace/tables/dcf";
+import { CASE_LABEL, impliedTitle, reverseRows } from "@/workspace/tables/dcf";
 import { ACQUISITION_WARNING } from "@/workspace/tables/adjustments";
 import { sponsorPriceRows } from "@/workspace/tables/lbo";
 import { relativeSummaryTable } from "@/workspace/tables/relative";
@@ -71,11 +71,13 @@ const selectCell = (id: string) => (): void => {
 };
 
 export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
-  const { company, quote, results, previousResults, notes, fieldNotes, unsupportedIndustry, sources, comps, precedents, previousComps, previousPrecedents, subject, store, lens: companyLens } =
+  const { company, quote, results, previousResults, notes, fieldNotes, unsupportedIndustry, sources, comps, precedents, previousComps, previousPrecedents, subject, store, lens: companyLens, financials } =
     useWorkspace();
   const deals = useWorkspaceState((state) => state.inputs.deals);
   const investmentsAsCash = useWorkspaceState((state) => state.inputs.investmentsAsCash);
   const previousDeals = useWorkspaceState((state) => state.previous?.deals ?? null);
+  const terminalGrowth = useWorkspaceState((state) => state.inputs.dcf.terminalGrowthRate);
+  const previousTerminalGrowth = useWorkspaceState((state) => state.previous?.dcf.terminalGrowthRate ?? null);
   // Methods the reader has taken off the chart. A view of the chart, not part of the model.
   const [hidden, setHidden] = useState<ValuationMethod[]>([]);
   const name = company.identity.name;
@@ -120,6 +122,14 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
   const title = titleFor(shownField);
   const dcfRange = field.ranges.find((range) => range.id === "dcf");
 
+  // The market-implied view beside the default DCF: the growth and margin the share price implies, base case.
+  const implied = useMemo(() => reverseRows(results.dcf.base, terminalGrowth, quote), [results, terminalGrowth, quote]);
+  const previousImplied = useMemo(
+    () => (previousResults && previousTerminalGrowth !== null ? reverseRows(previousResults.dcf.base, previousTerminalGrowth, quote) : null),
+    [previousResults, previousTerminalGrowth, quote],
+  );
+  const impliedHeading = impliedTitle(results.dcf.base, quote);
+
   const caseColumns = VALUATION_CASES.map((c) => ({ key: c, label: CASE_LABEL[c] }));
   const methods = useMemo(() => methodRows(results), [results]);
   const previousMethods = useMemo(() => (previousResults ? methodRows(previousResults) : null), [previousResults]);
@@ -154,6 +164,15 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
       { key: "netIncome", label: "Net income", cells: [sourced(income?.netIncome, "Net income", "netIncome")] },
       { key: "freeCashFlow", label: "Free cash flow", cells: [sourced(cashFlow?.freeCashFlow, "Free cash flow", "freeCashFlow")] },
       { key: "netDebt", label: "Net debt", cells: [sourced(balance?.netDebt, "Net debt", "netDebt")] },
+      // A captive finance company: the finance arm's receivables come off, as in the DCF bridge and the comparables.
+      ...(netDebtBasisFor(financials)
+        ? [{
+            key: "industrialNetDebt",
+            label: "Net debt less finance receivables",
+            style: "indent" as const,
+            cells: [computed(results.dcfAssumptions.base.netDebt, "millions", netDebtBasisFor(financials)!.replace(/^Starting value: /, ""))],
+          }]
+        : []),
       { key: "leverage", label: "Net debt / EBITDA", style: "ratio", cells: [ratio(balance?.netDebt, income?.ebitda, "multiple", "Net debt ÷ EBITDA.")] },
     ];
 
@@ -219,7 +238,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
       );
     }
     return annotate([rows], caveats);
-  }, [company, income, balance, cashFlow, quote, caveats, subject, investmentsAsCash]);
+  }, [company, income, balance, cashFlow, quote, caveats, subject, investmentsAsCash, financials, results]);
 
   const revenue = income?.revenue?.value ?? null;
   const margin = income?.ebitda && revenue ? income.ebitda.value / revenue : null;
@@ -317,6 +336,19 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
         <Sheet id="overview-methods" caption="Valuation by method and case" columns={caseColumns} rows={methods} previousRows={previousMethods} />
       </Exhibit>
 
+      {impliedHeading && results.dcf.base.projectedFinancials.length > 0 && (
+        <Exhibit
+          title={impliedHeading}
+          description="The market-implied view beside the default DCF, base case. Each implied figure moves one assumption alone, the rest held as in the DCF, until the DCF's value equals the share price."
+          actions={<TextButton onClick={() => onOpen("dcf")}>Open the DCF</TextButton>}
+          source={`Source: model output on the assumptions in the DCF tab. ${priceAttribution(quote!)}`}
+        >
+          <div className="max-w-[40rem]">
+            <Sheet id="overview-implied" caption="The DCF beside what the share price implies" columns={implied.columns} rows={implied.rows} previousRows={previousImplied?.rows} />
+          </div>
+        </Exhibit>
+      )}
+
       <div className="grid grid-cols-2 gap-x-8 max-[82.5rem]:grid-cols-1">
         <Exhibit
           title={figuresTitle}
@@ -337,7 +369,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
               {review && (
                 <li>
                   <Notice tone="warning">
-                    <span className="font-semibold">Default figures under review.</span> {review}
+                    <span className="font-semibold">{companyLens?.reviewEdited ? "Under review on the assumptions in use." : "Default figures under review."}</span> {review}
                   </Notice>
                 </li>
               )}
