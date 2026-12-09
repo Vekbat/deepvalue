@@ -20,10 +20,11 @@ import { adjustedFinancials } from "../../src/workspace/adjustments";
 import { assembleWorkspace } from "../../src/workspace/load";
 import { evaluate, type DcfSettings } from "../../src/workspace/model";
 import { claimsAhead, peerFigures } from "../../src/workspace/peers";
-import { dataGates, outputGates, reviewReason, type OutputGateFailure } from "./gates";
+import { differentLens } from "../../src/data/universe/checks";
+import { dataGates, inputChecks, outputChecks, reviewReason, type CheckFailure } from "./gates";
 import { DEMO_DIR, readManifest, writeManifest, type GateResult, type ManifestEntry } from "./manifest";
 
-export { dataGates, outputGates };
+export { dataGates, inputChecks, outputChecks };
 
 const value = (sourced: SourcedValue | null | undefined): number | null => sourced?.value ?? null;
 const pct = (x: number): string => `${(x * 100).toFixed(1)}%`;
@@ -90,8 +91,8 @@ export function bridgeFlag(enterpriseValue: number, equityValue: number, setting
   return `equity bridge deducts ${m(deductions)} against ${m(expected)} of net debt, minority book, preferred, pension and leases`;
 }
 
-/** Runs the default models: the DCF must compute, and the LBO solve or say why it cannot. Then the output gates. */
-async function modelChecks(snapshot: CompanySnapshot): Promise<{ gate: GateResult; flags: string[]; output: OutputGateFailure[] }> {
+/** Runs the default models: the DCF must compute, and the LBO solve or say why it cannot. Then the output checks. */
+async function modelChecks(snapshot: CompanySnapshot): Promise<{ gate: GateResult; flags: string[]; output: CheckFailure[] }> {
   const flags: string[] = [];
   try {
     const data = await assembleWorkspace(snapshot.financials, snapshot.quote, {
@@ -130,12 +131,15 @@ async function modelChecks(snapshot: CompanySnapshot): Promise<{ gate: GateResul
       price && subject.dilutedShares && claims !== null && subject.ebitda !== null && subject.ebitda > 0
         ? (price * subject.dilutedShares + claims) / subject.ebitda
         : null;
-    const output = outputGates(snapshot.financials, { evToEbitda, dcfToPrice: price ? dcf.impliedSharePrice / price : null });
+    const output = outputChecks({ results, quote: snapshot.quote, evToEbitda });
     return { gate: pass, flags, output };
   } catch (error) {
     return { gate: fail(`model error: ${error instanceof Error ? error.message.slice(0, 120) : String(error)}`), flags, output: [] };
   }
 }
+
+/** The checks that read the statements rather than the models. */
+const INPUT_CODES = new Set<string>(["lineAboveRevenue", "lineJump", "minorityShare", "operatingIncome", "capexAndDa"]);
 
 export interface Finding {
   ticker: string;
@@ -143,8 +147,10 @@ export interface Finding {
   group: string | null;
   failures: Record<string, string>;
   flags: string[];
-  /** The output gates failed, each with its reason: the company is covered-with-review. */
-  review?: OutputGateFailure[];
+  /** The input and output checks failed, each with its reason: the company is covered-with-review. */
+  review?: CheckFailure[];
+  /** Why the company is valued on a different lens, for a covered-different-lens company. */
+  lens?: string;
 }
 
 async function main(): Promise<void> {
@@ -177,13 +183,24 @@ async function main(): Promise<void> {
     else if (dataFailed.length === 1 && entry.note) entry.state = "covered-with-notes";
     else entry.state = "pending";
     if (entry.featured && entry.state === "pending" && dataFailed.length === 0) entry.state = "covered";
-    // An open company whose default answer fails an output gate stays open, under review, with the reason in one line.
-    const review = reviewReason(model.output);
-    if (review && (entry.state === "covered" || entry.state === "covered-with-notes")) {
+    // The statements' own checks, then the default answer's. An open company that fails one stays open, under
+    // review, with the reason in one line naming the driver. A regulated utility, a managed care insurer or a captive
+    // finance industrial is on a different lens for good: its state says so whatever its DCF does, and a fault in its
+    // statements is still stated.
+    const checks = [...inputChecks(snapshot.financials), ...model.output];
+    const lens = entry.lensOverride ?? differentLens(entry);
+    const open = entry.state === "covered" || entry.state === "covered-with-notes";
+    const statementFaults = checks.filter((c) => INPUT_CODES.has(c.code) && c.code !== "capexAndDa");
+    delete entry.review;
+    delete entry.lens;
+    if (open && lens) {
+      entry.state = "covered-different-lens";
+      entry.lens = lens;
+      const review = reviewReason(statementFaults);
+      if (review) entry.review = review;
+    } else if (open && checks.length > 0) {
       entry.state = "covered-with-review";
-      entry.review = review;
-    } else {
-      delete entry.review;
+      entry.review = reviewReason(checks)!;
     }
 
     for (const k of failed) gateFailures.set(k, (gateFailures.get(k) ?? 0) + 1);
@@ -191,8 +208,16 @@ async function main(): Promise<void> {
       const kind = f.replace(/\(.*?\)/g, "").replace(/(?<![a-z])-?\d[\d.,]*%?x?/g, "#").replace(/\s+/g, " ").trim();
       flagCounts.set(kind, (flagCounts.get(kind) ?? 0) + 1);
     }
-    if (failed.length || flags.length || model.output.length) {
-      findings.push({ ticker: entry.ticker, name: entry.name, group: entry.group, failures, flags, ...(model.output.length ? { review: model.output } : {}) });
+    if (failed.length || flags.length || checks.length || entry.lens) {
+      findings.push({
+        ticker: entry.ticker,
+        name: entry.name,
+        group: entry.group,
+        failures,
+        flags,
+        ...(checks.length ? { review: checks } : {}),
+        ...(entry.lens ? { lens: entry.lens } : {}),
+      });
     }
   }
 
@@ -204,10 +229,30 @@ async function main(): Promise<void> {
   console.log("\nFlags:");
   for (const [k, n] of [...flagCounts].sort((a, b) => b[1] - a[1])) console.log(`  ${String(n).padStart(4)}  ${k}`);
   const reviewed = findings.filter((f) => f.review);
-  const byGate = new Map<string, number>();
-  for (const f of reviewed) for (const r of f.review!) byGate.set(r.gate, (byGate.get(r.gate) ?? 0) + 1);
-  console.log(`\nOutput gates: ${reviewed.length} companies fail one (${[...byGate].map(([k, n]) => `${k} ${n}`).join(", ")})`);
-  for (const f of reviewed) console.log(`  ${f.ticker.padEnd(6)} ${f.review!.map((r) => r.gate).join(", ")}: ${f.review![0]!.reason}`);
+  const byCode = new Map<string, number>();
+  for (const f of reviewed) for (const r of f.review!) byCode.set(r.code, (byCode.get(r.code) ?? 0) + 1);
+  console.log(`\nChecks: ${reviewed.length} companies fail one (${[...byCode].map(([k, n]) => `${k} ${n}`).join(", ")})`);
+  const state = (t: string): string => manifest.entries.find((e) => e.ticker === t)?.state ?? "";
+  const underReview = reviewed.filter((f) => state(f.ticker) === "covered-with-review");
+  const dcfOnly = underReview.filter((f) => f.review![0]!.code === "dcfToPrice" && !f.review![0]!.driver);
+  console.log(`Under review: ${underReview.length}; the first reason names a driver for ${underReview.length - dcfOnly.length}, only "DCF outside range" for ${dcfOnly.length}`);
+  const drivers = new Map<string, number>();
+  for (const f of underReview) {
+    const first = f.review![0]!;
+    const key = first.code === "dcfToPrice" ? `dcfToPrice: ${first.driver ?? "no driver"}` : first.code;
+    drivers.set(key, (drivers.get(key) ?? 0) + 1);
+  }
+  for (const [k, n] of [...drivers].sort((a, b) => b[1] - a[1])) console.log(`  ${String(n).padStart(4)}  ${k}`);
+  console.log("\nInput checks (the statements):");
+  for (const f of reviewed) {
+    const input = f.review!.filter((r) => INPUT_CODES.has(r.code));
+    if (input.length) console.log(`  ${f.ticker.padEnd(6)} ${state(f.ticker).padEnd(22)} ${input.map((r) => `${r.code}: ${r.reason}`).join(" | ")}`);
+  }
+  console.log("\nUnder review:");
+  for (const f of underReview) console.log(`  ${f.ticker.padEnd(6)} ${f.review!.map((r) => r.code).join(", ")}: ${f.review![0]!.reason}`);
+  const lensed = findings.filter((f) => f.lens);
+  console.log(`\nOn a different lens: ${lensed.length}`);
+  for (const f of lensed) console.log(`  ${f.ticker.padEnd(6)} ${f.lens}${f.review?.length ? ` [checks: ${f.review.map((r) => r.code).join(", ")}]` : ""}`);
   console.log("\nCompanies failing a data gate:");
   for (const f of findings) {
     const data = Object.entries(f.failures).filter(([k]) => k !== "price");

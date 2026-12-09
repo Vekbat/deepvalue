@@ -30,6 +30,11 @@ export interface ManifestEntry extends UniverseEntry {
   gates?: Record<string, GateResult>;
   /** Anything the report flagged, in words. */
   flags?: string[];
+  /**
+   * Set by a person (or the models' notes) to put a company on a different lens than the DCF that the rule in
+   * src/data/universe/checks.ts does not catch: the reason, in a sentence.
+   */
+  lensOverride?: string;
   /** True when a person set this company's state and reason by hand, after review; a rebuild keeps them. */
   manual?: boolean;
 }
@@ -46,7 +51,7 @@ export async function readManifest(): Promise<Manifest> {
   return JSON.parse(await readFile(MANIFEST_PATH, "utf8")) as Manifest;
 }
 
-const STATE_ORDER: Record<CoverageState, number> = { covered: 0, "covered-with-notes": 1, "covered-with-review": 2, pending: 3, "not-covered": 4 };
+const STATE_ORDER: Record<CoverageState, number> = { covered: 0, "covered-with-notes": 1, "covered-with-review": 2, "covered-different-lens": 3, pending: 4, "not-covered": 5 };
 
 /** Writes the manifest, sorted by ticker, and the app's index from it. */
 export async function writeManifest(manifest: Manifest): Promise<void> {
@@ -55,7 +60,7 @@ export async function writeManifest(manifest: Manifest): Promise<void> {
   const index: UniverseIndex = {
     description: manifest.description,
     asOf: manifest.asOf,
-    entries: manifest.entries.map(({ ticker, name, cik, sic, group, gicsSector, state, reason, note, review, featured }) => ({
+    entries: manifest.entries.map(({ ticker, name, cik, sic, group, gicsSector, state, reason, note, review, lens, featured }) => ({
       ticker,
       name,
       cik,
@@ -65,9 +70,12 @@ export async function writeManifest(manifest: Manifest): Promise<void> {
       state,
       ...(reason ? { reason } : {}),
       // A covered company's note explains a treatment of its figures (a finance arm's debt left out).
-      ...(note && (state === "covered-with-notes" || state === "covered" || state === "covered-with-review") ? { note } : {}),
-      // Why a company's default figures need review, in one line.
-      ...(review && state === "covered-with-review" ? { review } : {}),
+      ...(note && (state === "covered-with-notes" || state === "covered" || state === "covered-with-review" || state === "covered-different-lens") ? { note } : {}),
+      // Why a company's figures need review, in one line naming the driver. A company on a different lens keeps the
+      // reason when its statements themselves failed a check.
+      ...(review && (state === "covered-with-review" || state === "covered-different-lens") ? { review } : {}),
+      // Why a company is valued on a different lens than the DCF.
+      ...(lens && state === "covered-different-lens" ? { lens } : {}),
       ...(featured ? { featured } : {}),
     })),
   };
@@ -75,7 +83,7 @@ export async function writeManifest(manifest: Manifest): Promise<void> {
 }
 
 export function countByState(manifest: Manifest): Record<CoverageState, number> {
-  const counts: Record<CoverageState, number> = { covered: 0, "covered-with-notes": 0, "covered-with-review": 0, pending: 0, "not-covered": 0 };
+  const counts: Record<CoverageState, number> = { covered: 0, "covered-with-notes": 0, "covered-with-review": 0, "covered-different-lens": 0, pending: 0, "not-covered": 0 };
   for (const entry of manifest.entries) counts[entry.state] += 1;
   return counts;
 }

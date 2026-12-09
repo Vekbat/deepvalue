@@ -1,0 +1,530 @@
+// =============================================================================
+// THE CHECKS
+// What a covered company's figures are held to before its default answer is
+// trusted, each failure with a plain sentence that names its driver. Input
+// checks read the statements (the five fiscal years and the last twelve
+// months); output checks read the default models' figures. A company that fails
+// one opens as covered-with-review, its page leading with the comparables and
+// saying why in one line. Pure: no server imports, so the workspace can run the
+// output checks again when the analyst edits an assumption.
+// =============================================================================
+
+import type { DCFAssumptions, DCFOutput, DcfHistoricals } from "@/engines/dcf/types";
+
+/** A check a company failed: a short code and the sentence a reader sees. */
+export interface CheckFailure {
+  code: CheckCode;
+  /** A plain sentence naming the driver, e.g. "Capex is above EBITDA in every projected year." */
+  reason: string;
+  /**
+   * For a DCF outside the range a default should land in: what drives it, when one stands out (the first year's
+   * EBITDA, the market's multiple, the claims ahead of the equity, the discount rate, cash conversion, growth).
+   * Absent when the check could name nothing more than the ratio itself.
+   */
+  driver?: DcfDriver;
+}
+
+export type CheckCode =
+  // Input checks: the statements.
+  | "lineAboveRevenue"
+  | "lineJump"
+  | "minorityShare"
+  | "operatingIncome"
+  | "capexAndDa"
+  // Output checks: the default models.
+  | "cashFlowNegative"
+  | "ufcfAboveEbitda"
+  | "terminalShare"
+  | "evToEbitda"
+  | "dcfToPrice";
+
+export type DcfDriver = "firstYearEbitda" | "marketMultiple" | "claims" | "discountRate" | "debtWeight" | "cashConversion" | "growth";
+
+// ── Figures ─────────────────────────────────────────────────────────────────
+
+/** A line as either a sourced value (saved statements) or a plain number (the workspace's statements). */
+type Line = number | { value: number } | null | undefined;
+type Statement = { [line: string]: unknown; fiscalYear?: number; date?: string };
+
+const num = (line: unknown): number | null => {
+  if (typeof line === "number") return Number.isFinite(line) ? line : null;
+  if (line && typeof line === "object" && "value" in line && typeof (line as { value: unknown }).value === "number") return (line as { value: number }).value;
+  return null;
+};
+const get = (statement: Statement | null | undefined, key: string): number | null => (statement ? num(statement[key] as Line) : null);
+
+/** An amount in dollars, as a reader writes it: "25.8bn", "681m". */
+export function amount(dollars: number): string {
+  const abs = Math.abs(dollars);
+  const sign = dollars < 0 ? "−" : "";
+  if (abs >= 1e9) return `${sign}${(abs / 1e9).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}bn`;
+  return `${sign}${Math.round(abs / 1e6).toLocaleString("en-US")}m`;
+}
+const times = (x: number): string => `${x >= 10 ? Math.round(x).toLocaleString("en-US") : x.toFixed(1)}x`;
+const pct = (x: number): string => `${x < 0 ? "−" : ""}${Math.abs(Math.round(x * 100)).toLocaleString("en-US")}%`;
+const pct1 = (x: number): string => `${(x * 100).toFixed(1)}%`;
+const sentence = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}${/[.!?]$/.test(text) ? "" : "."}`;
+
+// ── Input checks ────────────────────────────────────────────────────────────
+
+/** The statements the input checks read: any company's, saved (sourced values) or in the workspace (plain numbers). */
+export interface CheckedFinancials {
+  annual: { incomeStatements: readonly Statement[]; cashFlowStatements: readonly Statement[]; balanceSheets?: readonly Statement[] };
+  ltm: { incomeStatement: Statement | null; cashFlowStatement: Statement | null; balanceSheet?: Statement | null };
+}
+
+/** A line moving by more than this factor from one year to the next is a scale or tagging error until shown otherwise. */
+export const JUMP_FACTOR = 10;
+/** A jump counts only when the larger figure is at least this share of revenue: a line from 2m to 30m is noise. */
+const JUMP_MATERIALITY = 0.01;
+/** The minority holders' share of profit above this share of net income needs a look. */
+export const MINORITY_SHARE_LIMIT = 0.2;
+/** Operating income may sit this far, as a share of revenue, from pre-tax income plus net interest. */
+export const OPERATING_GAP_LIMIT = 0.08;
+
+interface Period {
+  label: string;
+  income: Statement | undefined;
+  cashFlow: Statement | undefined;
+  /** The balance sheet at the period's end, when the caller has one. */
+  balance?: Statement;
+}
+
+/** The last five fiscal years and the last twelve months, oldest first. */
+function periodsOf(financials: CheckedFinancials): Period[] {
+  const years = financials.annual.incomeStatements.slice(-5);
+  const sheets = financials.annual.balanceSheets ?? [];
+  const periods: Period[] = years.map((income) => ({
+    label: `FY${income.fiscalYear}`,
+    income,
+    cashFlow: financials.annual.cashFlowStatements.find((c) => c.fiscalYear === income.fiscalYear && c.date === income.date) ??
+      financials.annual.cashFlowStatements.find((c) => c.fiscalYear === income.fiscalYear),
+    ...(financials.annual.balanceSheets ? { balance: sheets.find((b) => b.date === income.date) ?? sheets.find((b) => b.fiscalYear === income.fiscalYear) } : {}),
+  }));
+  if (financials.ltm.incomeStatement || financials.ltm.cashFlowStatement) {
+    periods.push({
+      label: "the last twelve months",
+      income: financials.ltm.incomeStatement ?? undefined,
+      cashFlow: financials.ltm.cashFlowStatement ?? undefined,
+      ...(financials.ltm.balanceSheet !== undefined ? { balance: financials.ltm.balanceSheet ?? sheets.at(-1) } : {}),
+    });
+  }
+  return periods;
+}
+
+const depreciation = (p: Period): number | null => get(p.cashFlow, "depreciationAndAmortization") ?? get(p.income, "depreciationAndAmortization");
+const capex = (p: Period): number | null => {
+  const value = get(p.cashFlow, "capitalExpenditure");
+  return value === null ? null : Math.abs(value);
+};
+const sbc = (p: Period): number | null => get(p.cashFlow, "stockBasedCompensation");
+
+/** The cost lines held to revenue, each with the multiple of revenue it may not pass. */
+const COST_LINES: { label: string; read: (p: Period) => number | null; limit: number }[] = [
+  { label: "D&A", read: depreciation, limit: 1 },
+  { label: "Capex", read: capex, limit: 2 },
+  { label: "Stock-based compensation", read: sbc, limit: 1 },
+];
+/** A step by one of these factors is a figure tagged in thousands or millions as dollars, or the reverse. */
+const SCALE_FACTORS = [1_000, 1_000_000] as const;
+
+/**
+ * The statements' own sanity, across the last five fiscal years and the last twelve months: D&A, capex or stock-based
+ * compensation above revenue; a line moving more than tenfold from one year to the next; the minority holders' share
+ * of profit above a fifth of net income; operating income worked out by a route that does not tie to pre-tax income;
+ * capex or D&A missing in the latest year or the twelve months. Each failure says which line, which year and by how much.
+ */
+export function inputChecks(financials: CheckedFinancials): CheckFailure[] {
+  const failures: CheckFailure[] = [];
+  const periods = periodsOf(financials);
+
+  // A cost line above revenue: no business spends more on D&A or share awards than it sells, or more than twice its
+  // revenue on capex (a build-out at its height: Oracle's data centres, a utility's grid, run near one times), so a year
+  // of it is a figure tagged in the wrong scale. A year whose revenue collapsed (a cruise line's 2021, under half its
+  // best year's) is exempt, unless the line is ten times revenue or more, which no collapse explains.
+  const bestRevenue = Math.max(0, ...periods.map((p) => get(p.income, "revenue") ?? 0));
+  for (const { label, read, limit } of COST_LINES) {
+    for (const period of periods) {
+      const revenue = get(period.income, "revenue");
+      const value = read(period);
+      if (revenue === null || !(revenue > 0) || value === null || !(value > limit * revenue)) continue;
+      const ratio = value / revenue;
+      if (revenue < 0.5 * bestRevenue && ratio < 10) continue;
+      failures.push({
+        code: "lineAboveRevenue",
+        reason: `${label} of ${amount(value)} in ${period.label} is ${times(ratio)} revenue (${amount(revenue)})${ratio >= 50 ? ": a scale error in the filing" : ""}.`,
+      });
+      break;
+    }
+  }
+
+  // A line that moves more than tenfold in a year and back the next (a spike), or by a factor of a thousand or a
+  // million (a figure tagged in thousands as dollars, or the reverse). A step that stays is a business change (an
+  // acquisition's amortisation: AMD's after Xilinx; a listing's share awards) or a stock split, not a scale error.
+  const JUMP_LINES: { label: string; read: (p: Period) => number | null; flow: boolean }[] = [
+    { label: "Revenue", read: (p) => get(p.income, "revenue"), flow: false },
+    ...COST_LINES.map((line) => ({ ...line, flow: true })),
+    { label: "The diluted share count", read: (p) => get(p.income, "weightedAverageSharesOutDiluted"), flow: false },
+  ];
+  const step = (a: number | null, b: number | null): number | null =>
+    a === null || b === null || a === 0 || b === 0 || Math.sign(a) !== Math.sign(b) ? null : Math.max(Math.abs(b / a), Math.abs(a / b));
+  const scaleStep = (factor: number): boolean => SCALE_FACTORS.some((scale) => Math.abs(factor / scale - 1) <= 0.05);
+  jumps: for (const { label, read, flow } of JUMP_LINES) {
+    const values = periods.map(read);
+    for (let i = 1; i < periods.length; i += 1) {
+      const factor = step(values[i - 1]!, values[i]!);
+      if (factor === null || factor <= JUMP_FACTOR) continue;
+      const back = i + 1 < periods.length ? step(values[i]!, values[i + 1]!) : null;
+      const spike = back !== null && back > JUMP_FACTOR && Math.sign(values[i]! - values[i - 1]!) !== Math.sign(values[i + 1]! - values[i]!);
+      if (!spike && !scaleStep(factor)) continue;
+      if (flow) {
+        const revenue = Math.max(get(periods[i - 1]!.income, "revenue") ?? 0, get(periods[i]!.income, "revenue") ?? 0);
+        if (!(revenue > 0) || Math.max(Math.abs(values[i - 1]!), Math.abs(values[i]!)) < JUMP_MATERIALITY * revenue) continue;
+      }
+      const isShares = label.startsWith("The diluted");
+      const show = (x: number): string => (isShares ? `${(x / 1e6).toLocaleString("en-US", { maximumFractionDigits: 1 })}m shares` : amount(x));
+      failures.push({
+        code: "lineJump",
+        reason: spike
+          ? `${label} moves ${times(factor)} from ${show(values[i - 1]!)} in ${periods[i - 1]!.label} to ${show(values[i]!)} in ${periods[i]!.label}, then back to ${show(values[i + 1]!)} in ${periods[i + 1]!.label}: a figure in the wrong scale.`
+          : `${label} moves ${times(factor)} from ${show(values[i - 1]!)} in ${periods[i - 1]!.label} to ${show(values[i]!)} in ${periods[i]!.label}: a figure in the wrong scale.`,
+      });
+      break jumps;
+    }
+  }
+
+  // The minority holders' share of profit above a fifth of net income when the balance sheet carries no minority
+  // interest to earn it (none at the period's start or its end), or equal to the whole of net income: the tag holds the
+  // parent's profit or another line (Keurig Dr Pepper's 2023 net income of 2,181m, tagged again as the minority's share
+  // in its 2025 10-K). A large minority the balance sheet carries (HCA's partners, MPLX's unitholders at Marathon, a
+  // subsidiary spun off during the year) is real, and its value is the models' to weigh, not a fault in the filing.
+  for (let i = 0; i < periods.length; i += 1) {
+    const period = periods[i]!;
+    const netIncome = get(period.income, "netIncome");
+    const minority = get(period.income, "minorityShareOfProfit");
+    if (netIncome === null || !(netIncome > 0) || minority === null || !(Math.abs(minority) > MINORITY_SHARE_LIMIT * netIncome)) continue;
+    const whole = Math.abs(Math.abs(minority) - netIncome) <= 0.005 * netIncome;
+    const none = (sheet: Statement | undefined): boolean => sheet !== undefined && Math.abs(get(sheet, "minorityInterest") ?? 0) <= 0.05 * Math.abs(minority);
+    const opening = i > 0 ? periods[i - 1]!.balance : undefined;
+    const unsupported = minority > 0 && none(period.balance) && (opening === undefined || none(opening));
+    if (!whole && !unsupported) continue;
+    failures.push({
+      code: "minorityShare",
+      reason: whole
+        ? `The minority holders' share of profit in ${period.label} (${amount(minority)}) equals the whole of net income: the filing's tag holds the parent's profit, not the minority's.`
+        : `The minority holders' share of profit in ${period.label} (${amount(minority)}) is ${pct(minority / netIncome)} of net income, with no minority interest on the balance sheet to earn it.`,
+    });
+    break;
+  }
+
+  failures.push(...statementChecks(financials));
+  return failures;
+}
+
+/**
+ * Operating income against pre-tax income plus net interest, where operating income was worked out rather than filed
+ * (the two differ only by other non-operating items), and capex and D&A present in the latest year and the twelve
+ * months. A filed operating income that differs is explained by the company's own non-operating lines (Alphabet's
+ * and Amazon's gains on their stakes), so it is not held to this; on plain numbers, with no source, it is not checked.
+ */
+function statementChecks(financials: CheckedFinancials): CheckFailure[] {
+  const failures: CheckFailure[] = [];
+  const latestIncome = financials.annual.incomeStatements.at(-1);
+  const latest: Period[] = [
+    { label: latestIncome ? `FY${latestIncome.fiscalYear}` : "the latest year", income: latestIncome, cashFlow: financials.annual.cashFlowStatements.at(-1) },
+    { label: "the last twelve months", income: financials.ltm.incomeStatement ?? undefined, cashFlow: financials.ltm.cashFlowStatement ?? undefined },
+  ];
+
+  for (const { label, income } of latest) {
+    const source = (income?.operatingIncome as { source?: { kind: string; formula?: string } } | null | undefined)?.source;
+    // Filed, or the twelve months summed from filed operating income: the company's own figure.
+    if (!source || source.kind === "reported" || (source.kind === "derived" && /\(OperatingIncomeLoss\)/.test(source.formula ?? ""))) continue;
+    const revenue = get(income, "revenue");
+    const operating = get(income, "operatingIncome");
+    const pretax = get(income, "incomeBeforeTax");
+    const interest = get(income, "interestExpense");
+    if (revenue === null || !(revenue > 0) || operating === null || pretax === null || interest === null) continue;
+    const bridge = pretax + interest - (get(income, "interestIncome") ?? 0);
+    if (Math.abs(operating - bridge) > OPERATING_GAP_LIMIT * revenue) {
+      failures.push({
+        code: "operatingIncome",
+        reason: `Operating income for ${label} (${amount(operating)}) is ${amount(Math.abs(operating - bridge))} away from pre-tax income plus net interest (${amount(bridge)}), more than 8% of revenue.`,
+      });
+      break;
+    }
+  }
+
+  const missing: string[] = [];
+  for (const { label, income, cashFlow } of latest) {
+    if (!income && !cashFlow) continue;
+    const lines: string[] = [];
+    if (get(cashFlow, "capitalExpenditure") === null) lines.push("capital spending");
+    if (get(cashFlow, "depreciationAndAmortization") === null && get(income, "depreciationAndAmortization") === null) lines.push("D&A");
+    if (lines.length) missing.push(`${lines.join(" and ")} for ${label}`);
+  }
+  if (missing.length) failures.push({ code: "capexAndDa", reason: `The filings as read give no ${missing.join(", nor ")}, so the models take it as zero.` });
+  return failures;
+}
+
+// ── Output checks ───────────────────────────────────────────────────────────
+
+/** Market EV ÷ EBITDA outside this range says EBITDA, the debt or the share count is wrong. */
+export const EV_EBITDA_RANGE = { low: 2, high: 100 } as const;
+/** The default DCF ÷ the share price outside this range needs a person to look. */
+export const DCF_TO_PRICE_RANGE = { low: 0.33, high: 3 } as const;
+
+/** What the output checks read from a run of the models: the base case unless another is named. */
+export interface OutputCheckInput {
+  results: {
+    dcf: Record<string, Pick<DCFOutput, "projectedFinancials" | "terminalValue" | "enterpriseValue" | "equityValue" | "impliedSharePrice" | "wacc">>;
+    dcfHistoricals: Pick<DcfHistoricals, "ltmEbitda" | "ltmRevenue" | "revenue" | "ebitda" | "dilutedShares" | "currentEV">;
+    dcfAssumptions: Record<string, Pick<DCFAssumptions, "terminalGrowthRate" | "netDebt" | "minorityInterest" | "preferredEquity" | "otherAdjustments">>;
+  };
+  quote: { price: number } | null;
+  /** The case to check; the base case by default. */
+  valuationCase?: string;
+  /**
+   * The market's enterprise value ÷ LTM EBITDA as the Overview states it, when the caller has it (price × diluted
+   * shares plus every claim ahead of the equity). Otherwise worked out from the DCF's own view of the history.
+   */
+  evToEbitda?: number | null;
+}
+
+/** A typical market multiple of EBITDA, against which a growth premium or a discount is measured. */
+const TYPICAL_MULTIPLE = 12;
+/** A typical discount rate. */
+const TYPICAL_WACC = 0.09;
+/** A driver is named when it explains at least this factor of the gap between the DCF and the price. */
+const DRIVER_FACTOR = 1.5;
+
+/**
+ * The default answer's sanity: unlevered free cash flow negative in every projected year (capex above EBITDA) or above
+ * EBITDA in one; the terminal value below zero or above all of enterprise value; the market's EV ÷ EBITDA outside 2x to
+ * 100x; and the DCF outside a third to three times the share price, with what drives it. In $ millions, as the DCF reads.
+ */
+export function outputChecks(input: OutputCheckInput): CheckFailure[] {
+  const failures: CheckFailure[] = [];
+  const valuationCase = input.valuationCase ?? "base";
+  const dcf = input.results.dcf[valuationCase];
+  const assumptions = input.results.dcfAssumptions[valuationCase];
+  const history = input.results.dcfHistoricals;
+  if (!dcf || !assumptions) return failures;
+  const projected = dcf.projectedFinancials;
+  const m = (millions: number): string => amount(millions * 1e6);
+
+  // Unlevered free cash flow negative in every projected year: the DCF values only the terminal year.
+  if (projected.length > 0 && projected.every((year) => year.ufcf < 0)) {
+    const capexOver = projected.filter((year) => year.capex > year.ebitda).length;
+    const reason = projected.every((year) => year.ebitda <= 0)
+      ? "EBITDA is negative in every projected year, so unlevered free cash flow is too."
+      : capexOver === projected.length
+        ? `Capex is above EBITDA in every projected year (${m(projected[0]!.capex)} against ${m(projected[0]!.ebitda)} in the first), so unlevered free cash flow is negative throughout.`
+        : `Unlevered free cash flow is negative in every projected year (${m(projected[0]!.ufcf)} in the first): capex, tax and working capital take more than EBITDA of ${m(projected[0]!.ebitda)}.`;
+    failures.push({ code: "cashFlowNegative", reason });
+  }
+
+  // Unlevered free cash flow above EBITDA: cash the business does not earn, from working capital, a tax credit or share
+  // awards added back, carried into every later year.
+  const above = projected.find((year) => year.ebitda > 0 && year.ufcf > year.ebitda * 1.001);
+  if (above) {
+    const tax = above.ebit - above.nopat;
+    const sbcAddBack = above.ufcf - (above.nopat + above.da - above.capex - above.deltaWC);
+    const sources = [
+      { amount: -above.deltaWC, text: `working capital releases ${m(-above.deltaWC)}` },
+      { amount: sbcAddBack, text: `${m(sbcAddBack)} of stock-based compensation is added back` },
+      { amount: -tax, text: `tax is a credit of ${m(-tax)}` },
+    ].filter((source) => source.amount > 0.2 * (above.ufcf - above.ebitda)).sort((a, b) => b.amount - a.amount);
+    failures.push({
+      code: "ufcfAboveEbitda",
+      reason: `Unlevered free cash flow (${m(above.ufcf)}) is above EBITDA (${m(above.ebitda)}) in ${above.year}${sources.length ? `: ${sources.map((x) => x.text).join(" and ")}` : ""}.`,
+    });
+  }
+
+  // The terminal value as a share of enterprise value outside 0 to 100%: the forecast years have negative present value.
+  const tvShare = dcf.terminalValue.tvAsPctOfEV;
+  if (Number.isFinite(tvShare) && (tvShare < 0 || tvShare > 1)) {
+    const sumPv = dcf.enterpriseValue - dcf.terminalValue.pvTerminalValue;
+    failures.push({
+      code: "terminalShare",
+      reason:
+        dcf.enterpriseValue <= 0
+          ? `The terminal value is ${pct(tvShare)} of enterprise value: the projected years' cash flow (${m(sumPv)} in present value) outweighs it and enterprise value is ${m(dcf.enterpriseValue)}.`
+          : `The terminal value is ${pct(tvShare)} of enterprise value: the projected years' cash flow is ${m(sumPv)} in present value, so the whole value is the terminal year's.`,
+    });
+  }
+
+  // The market's multiple of EBITDA.
+  const price = input.quote?.price ?? null;
+  const ltmEbitda = history.ltmEbitda ?? history.ebitda.at(-1) ?? null;
+  const marketEv = history.currentEV ?? null;
+  const evToEbitda =
+    input.evToEbitda !== undefined ? input.evToEbitda : marketEv !== null && ltmEbitda !== null && ltmEbitda > 0 ? marketEv / ltmEbitda : null;
+  if (evToEbitda !== null && (evToEbitda < EV_EBITDA_RANGE.low || evToEbitda > EV_EBITDA_RANGE.high)) {
+    failures.push({
+      code: "evToEbitda",
+      reason: `Market value is ${times(evToEbitda)} EBITDA over the last twelve months, outside the ${EV_EBITDA_RANGE.low}x to ${EV_EBITDA_RANGE.high}x a correct EBITDA, debt and share count give.`,
+    });
+  }
+
+  // The DCF against the price, with what drives the gap.
+  if (price && price > 0 && Number.isFinite(dcf.impliedSharePrice)) {
+    const ratio = dcf.impliedSharePrice / price;
+    if (ratio < DCF_TO_PRICE_RANGE.low || ratio > DCF_TO_PRICE_RANGE.high) {
+      const found = dcfDriver({ ratio, dcf, assumptions, history, evToEbitda, ltmEbitda });
+      const head = ratio <= 0 ? "The default DCF gives no positive value for the shares" : `The default DCF is ${ratio.toFixed(2)}x the share price`;
+      failures.push(
+        found
+          ? { code: "dcfToPrice", reason: sentence(`${head}: ${found.text}`), driver: found.driver }
+          : { code: "dcfToPrice", reason: sentence(`${head}, outside the ${DCF_TO_PRICE_RANGE.low}x to ${DCF_TO_PRICE_RANGE.high}x a default should land in`) },
+      );
+    }
+  }
+  return failures;
+}
+
+interface DriverInput {
+  ratio: number;
+  dcf: OutputCheckInput["results"]["dcf"][string];
+  assumptions: OutputCheckInput["results"]["dcfAssumptions"][string];
+  history: OutputCheckInput["results"]["dcfHistoricals"];
+  evToEbitda: number | null;
+  ltmEbitda: number | null;
+}
+
+/**
+ * What drives a DCF far from the price: each candidate is scored by the factor of the gap it accounts for, and the
+ * largest names the driver, if it explains at least half as much again. A DCF below the price: a first year's EBITDA
+ * cut below the last twelve months', a market multiple that prices growth a five-year forecast fading to the terminal
+ * rate does not, claims that take most of enterprise value, a high discount rate, or cash conversion eaten by capex.
+ * Above the price: the reverse, plus a discount rate held down by a heavy debt weight, and fast forecast growth.
+ */
+function dcfDriver({ ratio, dcf, assumptions, history, evToEbitda, ltmEbitda }: DriverInput): { driver: DcfDriver; text: string } | null {
+  const m = (millions: number): string => amount(millions * 1e6);
+  const projected = dcf.projectedFinancials;
+  const first = projected[0];
+  const claims = assumptions.netDebt + Math.max(assumptions.minorityInterest, 0) + Math.max(assumptions.preferredEquity, 0) - (assumptions.otherAdjustments ?? 0);
+  const ev = dcf.enterpriseValue;
+  const wacc = dcf.wacc.wacc;
+
+  // No positive value: the claims ahead of the equity exceed enterprise value.
+  if (ratio <= 0) {
+    if (ev > 0 && claims > ev) return { driver: "claims", text: `net debt and other claims of ${m(claims)} exceed the DCF's enterprise value of ${m(ev)}` };
+    if (ev <= 0) return { driver: "cashConversion", text: `enterprise value comes out at ${m(ev)}, the projected cash flow negative` };
+    return null;
+  }
+
+  const candidates: { driver: DcfDriver; factor: number; text: string }[] = [];
+  const conversion = projected.length ? projected.reduce((s, y) => s + y.ufcf, 0) / Math.max(projected.reduce((s, y) => s + y.ebitda, 0), 1e-9) : null;
+  const capexShare = projected.length ? projected.reduce((s, y) => s + y.capex, 0) / Math.max(projected.reduce((s, y) => s + y.ebitda, 0), 1e-9) : null;
+
+  if (ratio < 1) {
+    if (first && ltmEbitda && ltmEbitda > 0 && first.ebitda < ltmEbitda) {
+      candidates.push({
+        driver: "firstYearEbitda",
+        factor: ltmEbitda / Math.max(first.ebitda, ltmEbitda * 0.05),
+        text: `the forecast's first-year EBITDA of ${m(first.ebitda)} is ${pct(first.ebitda / ltmEbitda)} of the last twelve months' ${m(ltmEbitda)}`,
+      });
+    }
+    if (evToEbitda !== null && evToEbitda > TYPICAL_MULTIPLE) {
+      const dcfMultiple = ltmEbitda && ltmEbitda > 0 ? ev / ltmEbitda : null;
+      candidates.push({
+        driver: "marketMultiple",
+        factor: evToEbitda / TYPICAL_MULTIPLE,
+        text: `market value is ${times(evToEbitda)} EBITDA${dcfMultiple !== null && dcfMultiple > 0 ? ` against the DCF's ${times(dcfMultiple)}` : ""}: the price holds growth beyond a five-year forecast fading to ${pct1(assumptions.terminalGrowthRate)}`,
+      });
+    }
+    // Claims ahead of the equity magnify a low enterprise value; they drive the gap only for a company the market
+    // itself sees as heavily geared (claims above half its enterprise value at the price).
+    const marketEv = history.currentEV ?? null;
+    if (ev > 0 && claims > 0 && claims < ev && marketEv !== null && marketEv > 0 && claims > 0.5 * marketEv) {
+      candidates.push({ driver: "claims", factor: ev / (ev - claims) / 1.5, text: `net debt and other claims of ${m(claims)} take ${pct(claims / ev)} of the DCF's enterprise value of ${m(ev)}` });
+    }
+    if (wacc > TYPICAL_WACC) candidates.push({ driver: "discountRate", factor: (wacc / TYPICAL_WACC) ** 2, text: `the discount rate is ${pct1(wacc)}` });
+    if (conversion !== null && conversion > 0 && conversion < 0.4 && capexShare !== null) {
+      candidates.push({
+        driver: "cashConversion",
+        factor: 0.6 / conversion,
+        text: `unlevered free cash flow is ${pct(conversion)} of EBITDA over the forecast, capex taking ${pct(capexShare)}`,
+      });
+    }
+  } else {
+    if (first && ltmEbitda && ltmEbitda > 0 && first.ebitda > ltmEbitda) {
+      candidates.push({
+        driver: "firstYearEbitda",
+        factor: first.ebitda / ltmEbitda,
+        text: `the forecast lifts EBITDA from ${m(ltmEbitda)} over the last twelve months to ${m(first.ebitda)} in its first year`,
+      });
+    }
+    if (evToEbitda !== null && evToEbitda > 0 && evToEbitda < TYPICAL_MULTIPLE) {
+      const dcfMultiple = ltmEbitda && ltmEbitda > 0 ? ev / ltmEbitda : null;
+      candidates.push({
+        driver: "marketMultiple",
+        factor: TYPICAL_MULTIPLE / evToEbitda,
+        text: `market value is ${times(evToEbitda)} EBITDA${dcfMultiple !== null ? ` against the DCF's ${times(dcfMultiple)}` : ""}: the price expects a decline the forecast does not`,
+      });
+    }
+    if (wacc < TYPICAL_WACC) {
+      const debtWeight = dcf.wacc.debtWeightUsed;
+      candidates.push(
+        debtWeight > 0.5
+          ? { driver: "debtWeight", factor: (TYPICAL_WACC / wacc) ** 2, text: `the discount rate of ${pct1(wacc)} rests on a ${pct(debtWeight)} debt weight` }
+          : { driver: "discountRate", factor: (TYPICAL_WACC / wacc) ** 2, text: `the discount rate is ${pct1(wacc)}, ${(wacc - assumptions.terminalGrowthRate) * 100 < 5 ? `${((wacc - assumptions.terminalGrowthRate) * 100).toFixed(1)} points above terminal growth` : "low"}` },
+      );
+    }
+    const last = projected.at(-1);
+    const base = history.ltmRevenue ?? history.revenue.at(-1) ?? null;
+    if (last && base && base > 0 && projected.length > 0) {
+      const cagr = (last.revenue / base) ** (1 / projected.length) - 1;
+      if (cagr > 0.08) {
+        candidates.push({
+          driver: "growth",
+          factor: (1 + cagr) ** projected.length / 1.4,
+          text: `the forecast grows revenue ${pct1(cagr)} a year, from ${m(base)} to ${m(last.revenue)} in year ${projected.length}`,
+        });
+      }
+    }
+  }
+
+  const best = candidates.sort((a, b) => b.factor - a.factor)[0];
+  return best && best.factor >= DRIVER_FACTOR ? { driver: best.driver, text: best.text } : null;
+}
+
+/** The one line a covered-with-review company's page shows: the first reason, and how many more checks it failed. */
+export function reviewReason(failures: readonly Pick<CheckFailure, "reason">[]): string | null {
+  if (failures.length === 0) return null;
+  const more = failures.length - 1;
+  return `${failures[0]!.reason}${more > 0 ? ` ${more === 1 ? "One more check" : `${more} more checks`} failed too.` : ""}`;
+}
+
+// ── A different lens ────────────────────────────────────────────────────────
+
+/** Managed care insurers outside GICS Managed Health Care (Cigna sits in Health Care Services). */
+const MANAGED_CARE_TICKERS: readonly string[] = ["UNH", "CI", "ELV", "HUM", "CNC"];
+/** Industrials whose captive finance arm's debt and interest the consolidated filings do not separate. */
+const CAPTIVE_TICKERS: readonly string[] = ["GM", "DE", "CAT"];
+
+/**
+ * Why a company is valued on a different lens, in a plain sentence; null for one the DCF fits. Permanent: a regulated
+ * utility, a managed care insurer, or an industrial with a captive finance arm the filings do not separate. Such a
+ * company opens, its headline leading with the comparables and the DCF shown beside them.
+ */
+export function differentLens(entry: { ticker: string; group?: string | null; gicsSector?: string | null }): string | null {
+  const ticker = entry.ticker.toUpperCase();
+  if (entry.gicsSector?.trim().toLowerCase() === "utilities") {
+    return "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them.";
+  }
+  if (entry.group?.trim().toLowerCase() === "managed health care" || MANAGED_CARE_TICKERS.includes(ticker)) {
+    return "A managed care insurer: its investments back medical reserves and its margin is regulated, so it is valued mainly on P/E; the DCF is shown beside it.";
+  }
+  if (CAPTIVE_TICKERS.includes(ticker)) {
+    return "An industrial with a captive finance arm: the filings mix the finance arm's debt and interest with the industrial business's, so it is valued mainly on the comparables; the DCF is shown beside them.";
+  }
+  return null;
+}
+
+/** The few words a directory row or a search result shows under a company valued on a different lens. */
+export function differentLensNote(entry: { ticker: string; group?: string | null; gicsSector?: string | null }): string | null {
+  const reason = differentLens(entry);
+  if (!reason) return null;
+  return `Opens; a different lens: ${reason.split(":")[0]!.replace(/^An? /, "").toLowerCase()}`;
+}

@@ -11,13 +11,16 @@ import indexFile from "./companies.json";
 /**
  * covered: saved, and every accuracy gate passed.
  * covered-with-notes: saved, with one footnoted exception to a gate.
- * covered-with-review: saved and open, but its default figures failed an output check (a DCF far from the price,
- *   EBITDA that does not tie to pre-tax income, a missing capex or D&A line): the page says why in one line and
- *   its headline leads with the comparables.
+ * covered-with-review: saved and open, but its statements or its default figures failed a check (src/data/universe/
+ *   checks.ts: a line in the wrong scale, capex above EBITDA, a DCF far from the price for a named reason): the page
+ *   says why in one line and its headline leads with the comparables.
+ * covered-different-lens: saved and open, and permanently valued on another lens than the DCF: a regulated utility,
+ *   a managed care insurer, an industrial with a captive finance arm the filings do not separate. The page says so
+ *   and its headline leads with the comparables, the DCF beside them.
  * not-covered: listed, with the reason; there is no saved model.
  * pending: on the list, not yet captured or checked.
  */
-export type CoverageState = "covered" | "covered-with-notes" | "covered-with-review" | "not-covered" | "pending";
+export type CoverageState = "covered" | "covered-with-notes" | "covered-with-review" | "covered-different-lens" | "not-covered" | "pending";
 
 export interface UniverseEntry {
   ticker: string;
@@ -37,8 +40,10 @@ export interface UniverseEntry {
    * covered company: a treatment of its figures a reader should know (a captive finance arm's debt left out).
    */
   note?: string;
-  /** For a covered-with-review company: why its default figures need review, in one plain sentence. */
+  /** For a covered-with-review company: why its figures need review, in one plain sentence naming the driver. */
   review?: string;
+  /** For a covered-different-lens company: why the DCF is not its main lens, in one plain sentence. */
+  lens?: string;
   /** One of the 25 companies with hand-picked peers and golden tests. */
   featured?: boolean;
 }
@@ -57,7 +62,10 @@ const bySymbol = new Map(UNIVERSE.entries.map((entry) => [entry.ticker, entry]))
 
 /** A company with a saved snapshot the app can open. */
 export const hasSnapshot = (entry: UniverseEntry): boolean =>
-  entry.state === "covered" || entry.state === "covered-with-notes" || entry.state === "covered-with-review";
+  entry.state === "covered" ||
+  entry.state === "covered-with-notes" ||
+  entry.state === "covered-with-review" ||
+  entry.state === "covered-different-lens";
 
 export function universeEntry(ticker: string): UniverseEntry | null {
   return bySymbol.get(ticker.trim().toUpperCase()) ?? null;

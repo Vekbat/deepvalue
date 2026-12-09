@@ -110,100 +110,19 @@ export function dataGates(company: CompanyFinancials): Record<string, GateResult
 }
 
 
-// ── Output gates ─────────────────────────────────────────────────────────────
-// The data gates test that the figures are there, traceable and balanced; these test that the answer is sane. A
-// company that fails one stays open, as covered-with-review: its page says why in one line, and its headline leads
-// with the comparables rather than a DCF built on a figure that needs checking.
+// ── Input and output checks ──────────────────────────────────────────────────
+// The data gates test that the figures are there, traceable and balanced; the checks (src/data/universe/checks.ts)
+// test that they are sane: the statements across five years and the twelve months, and the default answer. A company
+// that fails one stays open, as covered-with-review: its page says why in one line, naming the driver, and its
+// headline leads with the comparables rather than a DCF built on a figure that needs checking.
 
-/** Operating income may sit this far, as a share of revenue, from pre-tax income plus net interest. */
-export const OPERATING_GAP_LIMIT = 0.08;
-/** Market EV ÷ EBITDA outside this range says EBITDA, the debt or the share count is wrong. */
-export const EV_EBITDA_RANGE = { low: 2, high: 100 } as const;
-/** The default DCF ÷ the share price outside this range needs a person to look. */
-export const DCF_TO_PRICE_RANGE = { low: 0.33, high: 3 } as const;
-
-/** What the output gates read from the default models. */
-export interface OutputFigures {
-  /** Market enterprise value ÷ the EBITDA the models read, last twelve months; null without a price or with EBITDA not positive. */
-  evToEbitda: number | null;
-  /** Default base-case DCF value per share ÷ the share price; null without a price. */
-  dcfToPrice: number | null;
-}
-
-export interface OutputGateFailure {
-  gate: "operatingIncome" | "capexAndDa" | "evToEbitda" | "dcfToPrice";
-  /** A plain sentence a reader sees. */
-  reason: string;
-}
-
-const bn = (x: number): string => `${(x / 1e9).toLocaleString("en-US", { maximumFractionDigits: 1 })} billion`;
-
-/** The output gates a covered company is held to, from its statements and its default models' figures. */
-export function outputGates(company: CompanyFinancials, figures: OutputFigures): OutputGateFailure[] {
-  const failures: OutputGateFailure[] = [];
-  const latestIncome = company.annual.incomeStatements.at(-1);
-  const periods = [
-    { label: latestIncome ? `FY${latestIncome.fiscalYear}` : "the latest year", income: latestIncome, cashFlow: company.annual.cashFlowStatements.at(-1) },
-    { label: "the last twelve months", income: company.ltm.incomeStatement ?? undefined, cashFlow: company.ltm.cashFlowStatement ?? undefined },
-  ];
-
-  // Operating income against pre-tax income plus net interest, where operating income was worked out rather than
-  // filed: the two differ only by other non-operating items. A filed operating income that differs is explained by
-  // the company's own non-operating lines (Alphabet's and Amazon's gains on their stakes), so it is not held to this.
-  for (const { label, income } of periods) {
-    const source = income?.operatingIncome?.source;
-    // Filed, or the twelve months summed from filed operating income: the company's own figure.
-    if (!source || source.kind === "reported" || (source.kind === "derived" && /\(OperatingIncomeLoss\)/.test(source.formula))) continue;
-    const revenue = value(income?.revenue);
-    const operating = value(income?.operatingIncome);
-    const pretax = value(income?.incomeBeforeTax);
-    const interest = value(income?.interestExpense);
-    if (revenue === null || !(revenue > 0) || operating === null || pretax === null || interest === null) continue;
-    const bridge = pretax + interest - (value(income?.interestIncome) ?? 0);
-    if (Math.abs(operating - bridge) > OPERATING_GAP_LIMIT * revenue) {
-      failures.push({
-        gate: "operatingIncome",
-        reason: `Operating income for ${label} (${bn(operating)}) is ${bn(Math.abs(operating - bridge))} away from pre-tax income plus net interest (${bn(bridge)}), more than 8% of revenue.`,
-      });
-      break;
-    }
-  }
-
-  // Capital spending and D&A in the latest year and the last twelve months: a missing line is taken as zero.
-  const missing: string[] = [];
-  for (const { label, income, cashFlow } of periods) {
-    if (!income && !cashFlow) continue;
-    const lines: string[] = [];
-    if (value(cashFlow?.capitalExpenditure) === null) lines.push("capital spending");
-    if (value(cashFlow?.depreciationAndAmortization) === null && value(income?.depreciationAndAmortization) === null) lines.push("D&A");
-    if (lines.length) missing.push(`${lines.join(" and ")} for ${label}`);
-  }
-  if (missing.length) {
-    failures.push({ gate: "capexAndDa", reason: `The filings as read give no ${missing.join(", nor ")}, so the models take it as zero.` });
-  }
-
-  if (figures.evToEbitda !== null && (figures.evToEbitda < EV_EBITDA_RANGE.low || figures.evToEbitda > EV_EBITDA_RANGE.high)) {
-    failures.push({
-      gate: "evToEbitda",
-      reason: `The market values the company at ${figures.evToEbitda.toFixed(1)}x EBITDA, outside the ${EV_EBITDA_RANGE.low}x to ${EV_EBITDA_RANGE.high}x a correct EBITDA, debt and share count give.`,
-    });
-  }
-
-  if (figures.dcfToPrice !== null && (figures.dcfToPrice < DCF_TO_PRICE_RANGE.low || figures.dcfToPrice > DCF_TO_PRICE_RANGE.high)) {
-    failures.push({
-      gate: "dcfToPrice",
-      reason:
-        figures.dcfToPrice <= 0
-          ? "The default DCF gives no positive value for the shares."
-          : `The default DCF comes out at ${figures.dcfToPrice.toFixed(2)}x the share price, outside the ${DCF_TO_PRICE_RANGE.low}x to ${DCF_TO_PRICE_RANGE.high}x a default should land in.`,
-    });
-  }
-  return failures;
-}
-
-/** The one line a covered-with-review company's page shows: the first reason, and how many more checks it failed. */
-export function reviewReason(failures: OutputGateFailure[]): string | null {
-  if (failures.length === 0) return null;
-  const more = failures.length - 1;
-  return `${failures[0]!.reason}${more > 0 ? ` ${more === 1 ? "One more check" : `${more} more checks`} failed too.` : ""}`;
-}
+export {
+  DCF_TO_PRICE_RANGE,
+  EV_EBITDA_RANGE,
+  OPERATING_GAP_LIMIT,
+  inputChecks,
+  outputChecks,
+  reviewReason,
+  type CheckFailure,
+  type OutputCheckInput,
+} from "../../src/data/universe/checks";
