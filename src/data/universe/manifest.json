@@ -12961,7 +12961,7 @@
    "state": "pending",
    "addedToIndex": "2018-10-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T03:05:53.415Z",
+   "capturedAt": "2026-12-09T03:23:24.954Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12998,7 +12998,7 @@
    "state": "pending",
    "addedToIndex": "2009-12-23",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T03:06:02.358Z",
+   "capturedAt": "2026-12-09T03:23:25.748Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13035,7 +13035,7 @@
    "state": "pending",
    "addedToIndex": "2009-12-21",
    "fiscalYearEnd": "0201",
-   "capturedAt": "2026-12-09T03:06:03.204Z",
+   "capturedAt": "2026-12-09T03:23:26.042Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13283,7 +13283,7 @@
    "state": "pending",
    "addedToIndex": "2008-11-06",
    "fiscalYearEnd": "0430",
-   "capturedAt": "2026-12-09T03:06:18.422Z",
+   "capturedAt": "2026-12-09T03:23:27.019Z",
    "flags": [
     "net debt 7.5x EBITDA"
    ],
@@ -13516,7 +13516,7 @@
    "state": "pending",
    "addedToIndex": "2025-11-28",
    "fiscalYearEnd": "0702",
-   "capturedAt": "2026-12-09T03:06:19.469Z",
+   "capturedAt": "2026-12-09T03:23:27.313Z",
    "flags": [
     "revenue growth 175.3%"
    ],
@@ -13593,7 +13593,7 @@
    "state": "pending",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T03:06:19.796Z",
+   "capturedAt": "2026-12-09T03:23:27.582Z",
    "flags": [
     "capex 43.1% of revenue",
     "terminal value 97.2% of EV"
@@ -13928,7 +13928,7 @@
    "state": "pending",
    "addedToIndex": "2024-07-08",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T03:06:51.079Z",
+   "capturedAt": "2026-12-09T03:23:28.095Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14326,7 +14326,7 @@
    "state": "pending",
    "addedToIndex": "1976-12-31",
    "fiscalYearEnd": "0201",
-   "capturedAt": "2026-12-09T03:06:59.502Z",
+   "capturedAt": "2026-12-09T03:23:28.380Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14592,7 +14592,7 @@
    "state": "pending",
    "addedToIndex": "2022-10-12",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T03:07:02.346Z",
+   "capturedAt": "2026-12-09T03:23:28.597Z",
    "flags": [],
    "gates": {
     "history": {
