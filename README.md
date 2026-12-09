@@ -15,7 +15,7 @@ It runs with no account and no API key, on saved data for the members of the S&P
 
 ## The S&P 500 data
 
-On Dec 9, 2026: 408 of the index's 500 members open from saved data, and the other 92, banks, brokers, insurers and REITs, are listed with the reason these methods do not fit them. Of the 408, 321 pass every check, 9 carry a note the app shows, and 78 are marked for review: an output check failed (the default DCF lands outside a third to three times the share price, a key input is missing, or EBITDA does not reconcile), so their page leads with the comparables and says why. Every default DCF among the other 330 lands between 0.34 and 2.94 times the share price (median 0.87). Prices are the close of Dec 8, 2026.
+On Dec 9, 2026: 408 of the index's 500 members open from saved data, and the other 92, banks, brokers, insurers and REITs, are listed with the reason these methods do not fit them. Of the 408, 305 pass every check, 9 carry a note the app shows, 35 open on a different lens (regulated utilities, managed care insurers and the captive-finance industrials GM, Deere and Caterpillar, whose pages lead with the comparables), and 59 are marked for review with the driver named (a data check or an output check failed). Every default DCF sits beside the growth and margin the share price implies. Prices are the close of Dec 8, 2026.
 
 How it is built (`scripts/universe/`):
 
