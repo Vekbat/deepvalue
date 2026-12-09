@@ -48,6 +48,11 @@ export interface RawFact {
   filed: string;
   /** Set when a fact's period was corrected here, e.g. a full-year figure tagged with a fourth-quarter period. */
   note?: string;
+  /**
+   * Set when the fact was read from a filing's own XBRL instance rather than the SEC's company facts (see
+   * mapping/supplements.ts): the concept(s) it came from, which its source names instead of the tag it is filed under.
+   */
+  concept?: { taxonomy: string; tag: string };
 }
 
 export interface CompanyFactsJson {
@@ -374,8 +379,8 @@ class Resolver {
       value: fact.val * (candidate.sign ?? 1),
       source: {
         kind: "reported",
-        taxonomy: "us-gaap",
-        tag: candidate.tag,
+        taxonomy: fact.concept?.taxonomy ?? "us-gaap",
+        tag: fact.concept?.tag ?? candidate.tag,
         filing: this.index.filingNumber(fact),
         ...(fact.start ? { start: fact.start } : {}),
         end: fact.end,

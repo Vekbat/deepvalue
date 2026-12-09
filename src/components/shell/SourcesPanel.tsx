@@ -179,7 +179,8 @@ function SourceDetail({ source, result, label }: { source: FigureSource; result:
           <dt className="text-ink-3">Period</dt>
           <dd>{source.start ? `${formatDate(source.start)} to ${formatDate(source.end)}` : `At ${formatDate(source.end)}`}</dd>
           <dt className="text-ink-3">Tag</dt>
-          <dd className="break-all">us-gaap:{source.tag}</dd>
+          {/* A figure read from the filing's own XBRL names its concepts with their prefixes. */}
+          <dd className="break-all">{source.tag.includes(":") ? source.tag : `us-gaap:${source.tag}`}</dd>
           {source.note && (
             <>
               <dt className="text-ink-3">Note</dt>

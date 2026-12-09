@@ -65,7 +65,9 @@ export function figureSource(
   const filing = company.filings[value.source.filing];
   return {
     kind: "reported",
-    tag: value.source.tag,
+    // A standard tag by its name alone; another taxonomy's (dei) with its prefix. A figure from the filing's own
+    // XBRL already names its concepts with theirs.
+    tag: ["us-gaap", "filing"].includes(value.source.taxonomy) ? value.source.tag : `${value.source.taxonomy}:${value.source.tag}`,
     form: filing?.form ?? "",
     filed: filing?.filed ?? "",
     accession: filing?.accession ?? "",

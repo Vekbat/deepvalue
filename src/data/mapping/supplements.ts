@@ -1,0 +1,295 @@
+// =============================================================================
+// FILING SUPPLEMENTS: PER-COMPANY RULES, KEPT AS DATA
+// The SEC's company facts leave out every fact with a dimension (share class,
+// product, segment) and every company-specific (extension) tag. For the
+// companies below, a statement line is read instead from the filings' own XBRL
+// instances (providers/edgar/instance.ts). Each rule names the concepts and
+// dimensions it reads, how they combine, whether it fills a missing line or
+// replaces a known-wrong one, and why, citing a filing that shows it.
+//
+// Applied in the EDGAR provider after the company facts are read
+// (applySupplements.ts), so the mapping, checks and derivations run on the
+// result. A replace rule never overrides a figure that already matches.
+// =============================================================================
+
+/** The statement lines a rule can supply (see TARGETS in applySupplements.ts for the tag each is filed under). */
+export type SupplementLine =
+  | "revenue"
+  | "netIncome"
+  | "eps"
+  | "epsDiluted"
+  | "weightedAverageSharesOut"
+  | "weightedAverageSharesOutDiluted"
+  | "depreciationAndAmortization"
+  | "capitalExpenditure"
+  | "cashAndCashEquivalents"
+  | "operatingCashFlow"
+  | "shortTermDebt"
+  | "longTermDebt";
+
+/** One concept to read, with the dimensions it must carry (exactly these, no others; none when omitted). */
+export interface ConceptRead {
+  /**
+   * prefix:name, e.g. "us-gaap:EarningsPerShareDiluted" or "f:DebtPayableWithinOneYear"; or several, tried in order
+   * for each period, where filings name the same line differently (a quarterly report's tag, a changed prefix).
+   */
+  concept: string | string[];
+  /** Axis → member, each prefix:name. */
+  dimensions?: Record<string, string>;
+  /**
+   * Dimensions a filing may also put on the same fact without changing what it measures (some years add
+   * srt:ConsolidationItemsAxis = OperatingSegmentsMember to a segment's balance sheet).
+   */
+  mayAlsoCarry?: Record<string, string>;
+  /** -1 to subtract the part. */
+  sign?: -1;
+  /** For "sum": a part some periods do not report, counted as 0 there. */
+  optional?: true;
+}
+
+export interface SupplementRule {
+  ticker: string;
+  line: SupplementLine;
+  read: ConceptRead[];
+  /**
+   * "one": a single concept; "sum": the parts added; "first": the first part with a value; "none": the line is
+   * absent, so 0, shown by a total (the first part) that its other lines (the rest) add up to in full.
+   */
+  combine: "one" | "sum" | "first" | "none";
+  /** "fill": only where the line is missing; "replace": where the company facts' figure is known to be wrong. */
+  mode: "fill" | "replace";
+  /** What the figure is, in a few words; shown with the value's source. */
+  label: string;
+  /** Why the rule exists, citing the filing (form, date, accession) that shows it. */
+  why: string;
+}
+
+const CLASS = "us-gaap:StatementClassOfStockAxis";
+const SEGMENT = "us-gaap:StatementBusinessSegmentsAxis";
+const ENTITY = "srt:ConsolidatedEntitiesAxis";
+const LEGAL_ENTITY = "dei:LegalEntityAxis";
+const PRODUCT = "srt:ProductOrServiceAxis";
+/** Segment facts some filings also mark as the operating segments' (rather than eliminations or corporate). */
+const OPERATING_SEGMENTS = { "srt:ConsolidationItemsAxis": "us-gaap:OperatingSegmentsMember" };
+
+/** Earnings per share and share counts of one share class, the class the shares quoted are. */
+function shareClass(ticker: string, member: string, label: string, why: string, lines: SupplementLine[] = ["epsDiluted", "weightedAverageSharesOutDiluted", "eps"]): SupplementRule[] {
+  const concept: Record<string, string> = {
+    eps: "us-gaap:EarningsPerShareBasic",
+    epsDiluted: "us-gaap:EarningsPerShareDiluted",
+    weightedAverageSharesOut: "us-gaap:WeightedAverageNumberOfSharesOutstandingBasic",
+    weightedAverageSharesOutDiluted: "us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding",
+  };
+  return lines.map((line) => ({
+    ticker,
+    line,
+    read: [{ concept: concept[line]!, dimensions: { [CLASS]: member } }],
+    combine: "one",
+    mode: "fill",
+    label,
+    why,
+  }));
+}
+
+/** Debt due within a year and after it, read for one segment or group of the company. */
+function debt(ticker: string, short: ConceptRead[], long: ConceptRead[], label: string, why: string, combine: SupplementRule["combine"] = "first"): SupplementRule[] {
+  return [
+    { ticker, line: "shortTermDebt", read: short, combine, mode: "replace", label: `${label}, due within a year`, why },
+    { ticker, line: "longTermDebt", read: long, combine, mode: "replace", label: `${label}, due after a year`, why },
+  ];
+}
+
+const FINANCE_ARM =
+  "the finance arm's borrowings fund its loans and leases, and its interest is already inside operating costs, so, as a banker would, only the industrial business's debt is counted in net debt";
+
+export const SUPPLEMENTS: SupplementRule[] = [
+  // ── Share classes ──────────────────────────────────────────────────────────
+  ...shareClass(
+    "V",
+    "us-gaap:CommonClassAMember",
+    "Class A common stock, as-converted",
+    "Visa tags its earnings per share and diluted share counts only by class of stock. Class A is the listed class, and its diluted count is on an as-converted basis (classes B and C and the preferred converted into class A): 10-K filed 2026-11-05 (0001403161-26-000134), diluted EPS 12.32 on 1,907m shares, net income 23,504m.",
+  ),
+  ...shareClass(
+    "HSY",
+    "us-gaap:CommonStockMember",
+    "Common stock (the listed class; diluted assumes Class B converts)",
+    "Hershey tags its earnings per share and share counts only by class (Common Stock, Class B). The diluted Common Stock count assumes every Class B share converts: 10-K filed 2026-02-17 (0001628280-26-008586), diluted EPS 4.34 on 203.4m shares, net income 883.3m.",
+  ),
+  ...shareClass(
+    "STZ",
+    "us-gaap:CommonClassAMember",
+    "Class A common stock",
+    "Constellation Brands tags its earnings per share and share counts only by class; Class A is the only class outstanding since its 2022 reclassification: 10-K filed 2026-04-22 (0000016918-26-000011), diluted EPS 9.61 on 175.6m shares, net income 1,686.7m.",
+  ),
+  ...shareClass(
+    "BKR",
+    "us-gaap:CommonClassAMember",
+    "Class A common stock",
+    "Baker Hughes tags its earnings per share and share counts only by class; Class A is the only class outstanding: 10-K filed 2026-02-05 (0001701605-26-000007), diluted EPS 2.60 on 994m shares, net income 2,588m.",
+  ),
+
+  // ── Revenue by product ─────────────────────────────────────────────────────
+  {
+    ticker: "APA",
+    line: "revenue",
+    // The parent member only: its children (production revenues, purchased oil and gas sales) and the
+    // segment-by-product facts below them would count the same revenue again.
+    read: [{ concept: "us-gaap:Revenues", dimensions: { [PRODUCT]: "us-gaap:OilAndGasMember" } }],
+    combine: "one",
+    mode: "fill",
+    label: "Oil and gas revenues (production revenues + purchased oil and gas sales)",
+    why: "APA tags its revenues only by product (srt:ProductOrServiceAxis), so the SEC's data has no total. The statement's total oil and gas revenues is the parent member, OilAndGasMember: 10-K filed 2026-02-26 (0001841666-26-000015), 7,229m production revenues + 1,691m purchased oil and gas sales = 8,920m. Other revenues (derivative results, divestiture gains) are not revenue from customers and are left out.",
+  },
+
+  // ── Debt of the industrial business, without the finance arm's ─────────────
+  ...debt(
+    "F",
+    [{ concept: "us-gaap:DebtCurrent", dimensions: { [SEGMENT]: "f:CompanyExcludingFordCreditMember" }, mayAlsoCarry: OPERATING_SEGMENTS }],
+    [{ concept: "us-gaap:LongTermDebtAndCapitalLeaseObligations", dimensions: { [SEGMENT]: "f:CompanyExcludingFordCreditMember" }, mayAlsoCarry: OPERATING_SEGMENTS }],
+    "Debt of the Company excluding Ford Credit",
+    `Ford tags its debt only by segment (Company excluding Ford Credit, Ford Credit), so the SEC's data has none. ${FINANCE_ARM}: 10-K filed 2026-02-11 (0000037996-26-000015), Company excluding Ford Credit 5,550m within a year + 16,369m long-term = 21,919m (Ford Credit's 51,752m + 89,665m excluded).`,
+  ),
+  ...debt(
+    "TXT",
+    // The group is a consolidated-entity member until 2025 and a legal-entity member since.
+    ["us-gaap:LongTermDebtCurrent", "us-gaap:LongTermDebtAndCapitalLeaseObligationsCurrent"].flatMap((concept): ConceptRead[] => [
+      { concept, dimensions: { [ENTITY]: "txt:ManufacturingGroupMember" }, mayAlsoCarry: OPERATING_SEGMENTS },
+      { concept, dimensions: { [LEGAL_ENTITY]: "txt:ManufacturingGroupMember" } },
+    ]),
+    ["us-gaap:LongTermDebtNoncurrent", "us-gaap:LongTermDebtAndCapitalLeaseObligations"].flatMap((concept): ConceptRead[] => [
+      { concept, dimensions: { [ENTITY]: "txt:ManufacturingGroupMember" }, mayAlsoCarry: OPERATING_SEGMENTS },
+      { concept, dimensions: { [LEGAL_ENTITY]: "txt:ManufacturingGroupMember" } },
+    ]),
+    "Debt of the Manufacturing group",
+    `Textron tags its debt only by group (Manufacturing, Finance), so the SEC's data has none. ${FINANCE_ARM}: 10-K filed 2026-02-11 (0000217346-26-000006), Manufacturing group 5m current + 3,534m long-term = 3,539m (the Finance group's 339m excluded).`,
+  ),
+  {
+    ticker: "NVR",
+    line: "longTermDebt",
+    read: [{ concept: "us-gaap:SeniorNotes", dimensions: { [SEGMENT]: "nvr:HomeBuildingSegmentMember" }, mayAlsoCarry: OPERATING_SEGMENTS }],
+    combine: "one",
+    mode: "replace",
+    label: "Homebuilding senior notes (the balance sheet is unclassified)",
+    why: `NVR tags its senior notes only by segment, so the SEC's data has no debt. Its mortgage banking arm funds the mortgages it originates for sale; ${FINANCE_ARM}. 10-K filed 2026-02-11 (0000906163-26-000018): Homebuilding senior notes 909.2m; Mortgage Banking shows no borrowings at the year end.`,
+  },
+  ...debt(
+    "PCAR",
+    [
+      { concept: "us-gaap:Liabilities", dimensions: { [SEGMENT]: "pcar:TruckPartsAndOtherMember" }, mayAlsoCarry: OPERATING_SEGMENTS },
+      { concept: "us-gaap:LiabilitiesCurrent", dimensions: { [SEGMENT]: "pcar:TruckPartsAndOtherMember" }, mayAlsoCarry: OPERATING_SEGMENTS },
+      { concept: "us-gaap:OtherLiabilitiesNoncurrent", dimensions: { [SEGMENT]: "pcar:TruckPartsAndOtherMember" }, mayAlsoCarry: OPERATING_SEGMENTS },
+      // Shown on its own line until 2024.
+      { concept: "pcar:ResidualValueGuaranteesAndDeferredRevenuesNoncurrent", dimensions: { [SEGMENT]: "pcar:TruckPartsAndOtherMember" }, mayAlsoCarry: OPERATING_SEGMENTS, optional: true },
+    ],
+    [
+      { concept: "us-gaap:Liabilities", dimensions: { [SEGMENT]: "pcar:TruckPartsAndOtherMember" }, mayAlsoCarry: OPERATING_SEGMENTS },
+      { concept: "us-gaap:LiabilitiesCurrent", dimensions: { [SEGMENT]: "pcar:TruckPartsAndOtherMember" }, mayAlsoCarry: OPERATING_SEGMENTS },
+      { concept: "us-gaap:OtherLiabilitiesNoncurrent", dimensions: { [SEGMENT]: "pcar:TruckPartsAndOtherMember" }, mayAlsoCarry: OPERATING_SEGMENTS },
+      // Shown on its own line until 2024.
+      { concept: "pcar:ResidualValueGuaranteesAndDeferredRevenuesNoncurrent", dimensions: { [SEGMENT]: "pcar:TruckPartsAndOtherMember" }, mayAlsoCarry: OPERATING_SEGMENTS, optional: true },
+    ],
+    "Debt of Truck, Parts and Other: none (its liabilities are current liabilities and other liabilities only)",
+    `PACCAR's balance sheet is split into Truck, Parts and Other and Financial Services, and only Financial Services borrows (commercial paper, bank loans and term notes). ${FINANCE_ARM}. 10-K filed 2026-02-18 (0001193125-26-057025): Truck, Parts and Other liabilities 7,890.9m = current 5,612.1m + other 2,278.8m, with no debt line; Financial Services' 4,989.5m + 10,646.8m excluded.`,
+    "none",
+  ),
+  ...debt(
+    "DE",
+    [{ concept: "us-gaap:DebtCurrent" }, { concept: "us-gaap:SecuredDebt", optional: true }],
+    [{ concept: "de:LongTermDebtAndFinanceLeasesNoncurrent" }],
+    "Consolidated borrowings (equipment operations and financial services together)",
+    "Deere's balance sheet and its XBRL do not separate equipment operations' borrowings from John Deere Financial's, so the consolidated figure is taken, with the finance arm's debt in it. Its long-term borrowings carry Deere's own tag, which the SEC's data leaves out: 10-K filed 2025-12-18 (0001104659-25-122321), short-term borrowings 13,796m + short-term securitization borrowings 6,596m + long-term borrowings 43,544m = 63,936m.",
+    "sum",
+  ),
+  // ── Figures the company facts get wrong, settled by the filing's own XBRL ──
+  // Depreciation and amortization: the cash flow statement's add-back, as for every company (lineItems.ts).
+  ...[
+    ["AMD", ["us-gaap:OtherDepreciationAndAmortization", ["us-gaap:AdjustmentForAmortization", "us-gaap:AmortizationOfIntangibleAssets"]], "Depreciation and amortization + amortization of acquisition-related intangibles", "10-K filed 2026-02-04 (0000002488-26-000018): depreciation and amortization 750m + amortization of acquisition-related intangibles 2,254m = 3,004m; the company facts' D&A tags give 2,821m"],
+    ["CSCO", ["csco:DepreciationAmortizationAndOther"], "Depreciation, amortization and other (the cash flow add-back)", "10-K filed 2026-09-02 (0000858877-26-000132): the cash flow statement adds back depreciation, amortization and other of 2,540m under Cisco's own tag; the standard D&A tag (700m) is depreciation alone"],
+    ["MRVL", ["us-gaap:OtherDepreciationAndAmortization", "us-gaap:AmortizationOfIntangibleAssets"], "Depreciation and amortization + amortization of acquired intangibles", "10-K filed 2026-03-11 (0001835632-26-000011): depreciation and amortization 348.6m + amortization of acquired intangible assets 942.0m = 1,290.6m"],
+    ["D", ["d:DepreciationDepletionAndAmortizationIncludingNuclearFuel"], "Depreciation, depletion and amortization, including nuclear fuel (the cash flow add-back)", "10-K filed 2026-02-23 (0001193125-26-063120): the cash flow statement adds back 2,684m including nuclear fuel amortization, under Dominion's own tag; the income statement line (2,387m) leaves it out"],
+    ["PCG", ["pcg:DepreciationAmortizationDecommissioning"], "Depreciation, amortization and decommissioning", "10-K filed 2026-02-12 (0001004980-26-000009): depreciation, amortization and decommissioning 4,634m, tagged only under PG&E's own name"],
+    ["ISRG", ["isrg:DepreciationandGainLossonDispositionofPropertyPlantEquipment", "isrg:AmortizationOfIntangibleAssetsContractAcquisitionAndOtherAssets"], "Depreciation and loss on disposal of property + amortization of intangible and other assets", "10-K filed 2026-02-03 (0001035267-26-000010): 614.7m + 62.4m = 677.1m, both under Intuitive's own tags"],
+    ["FDXF", ["us-gaap:DepreciationAndAmortization"], "Depreciation and amortization (the cash flow add-back)", "10-K filed 2026-08-05 (0001628280-26-053359): the cash flow statement adds back 449m; the income statement's 512m includes depreciation charged to FedEx Freight by FedEx before the spin-off, which is not its own assets' (the largest-tag rule picked it)"],
+    ["GE", ["us-gaap:DepreciationAmortizationAndAccretionNet", "us-gaap:AmortizationOfIntangibleAssets"], "Depreciation and amortization of property + amortization of intangibles", "10-K filed 2026-01-29 (0000040545-26-000008): the cash flow statement adds back depreciation and amortization of property 863m and amortization of intangible assets 357m, 1,220m in all"],
+    ["CVNA", ["cvna:DepreciationAndAmortizationExcludingDebtIssuanceCosts"], "Depreciation and amortization, excluding debt issuance costs", "10-K filed 2026-02-18 (0001690820-26-000009): depreciation and amortization 275m, tagged only under Carvana's own name"],
+    ["FISV", ["us-gaap:OtherDepreciationAndAmortization", ["fi:AmortizationOfAcquisitionRelatedIntangibleAssets", "fisv:AmortizationOfAcquisitionRelatedIntangibleAssets"]], "Depreciation and other amortization + amortization of acquisition-related intangibles", "10-K filed 2026-02-19 (0000798354-26-000009): 1,857m + 1,304m = 3,161m; the company facts' D&A tag gives 2,969m"],
+  ].map(([ticker, concepts, label, cite]): SupplementRule => ({
+    ticker: ticker as string,
+    line: "depreciationAndAmortization",
+    read: (concepts as (string | string[])[]).map((concept) => ({ concept })),
+    combine: (concepts as (string | string[])[]).length > 1 ? "sum" : "one",
+    mode: "replace",
+    label: label as string,
+    why: `${cite as string}.`,
+  })),
+
+  // Capital expenditure: every line of the cash flow statement that buys property and equipment.
+  ...[
+    ["D", [["d:PaymentsToAcquirePropertyPlantAndEquipmentIncludingNuclearFuel"]], "Plant construction and other property additions, including nuclear fuel", "10-K filed 2026-02-23 (0001193125-26-063120): plant construction and other property additions (including nuclear fuel) 12,641m, under Dominion's own tag"],
+    ["DTE", [["dte:PlantAndEquipmentExpendituresUtility"], ["dte:PlantAndEquipmentExpendituresNonUtility"]], "Plant and equipment expenditures, utility + non-utility", "10-K filed 2026-02-17 (0000936340-26-000054): utility 4,343m + non-utility 86m = 4,429m, under DTE's own tags"],
+    ["ZBH", [["us-gaap:PaymentsToAcquirePropertyPlantAndEquipment"], ["zbh:AdditionsToInstruments"]], "Additions to other property + additions to instruments", "10-K filed 2026-02-20 (0001193125-26-059853): additions to other property, plant and equipment 224.5m + additions to instruments 300.5m = 525.0m; instruments are property, plant and equipment too"],
+    ["URI", [["uri:PaymentsToAcquirePropertyPlantAndEquipmentAndIntangibleAssets"], ["uri:PaymentsToAcquirePropertySubjectToOrAvailableForOperatingLease"]], "Purchases of non-rental equipment + rental equipment", "10-K filed 2026-01-28 (0001067701-26-000007): non-rental equipment and intangibles 379m + rental equipment 4,149m = 4,528m, under United Rentals' own tags"],
+    ["TKO", [["tko:PaymentsToAcquirePropertyPlantAndEquipmentAndOther"]], "Purchases of property, buildings and equipment and other assets", "10-K filed 2026-02-25 (0001193125-26-071651): 126.953m, under TKO's own tag"],
+    ["CSGP", [["us-gaap:PaymentsToAcquirePropertyPlantAndEquipment", "optional"], ["csgp:PaymentsToAcquirePropertyAndEquipmentAndOtherAssets", "optional"]], "Purchases of property for new campuses + other property and equipment", "10-K filed 2026-02-26 (0001057352-26-000020): new campuses 307m + other property, equipment and assets 82m = 389m"],
+    ["TPL", [["tpl:PaymentsToAcquireEquipmentAndOtherAcquisitionOfRealEstate"]], "Purchase of fixed assets", "10-K filed 2026-02-18 (0001811074-26-000018): purchase of fixed assets 59.531m, under Texas Pacific Land's own tag (royalty interest and real estate acquisitions are separate lines, not capital expenditure)"],
+  ].map(([ticker, parts, label, cite]): SupplementRule => ({
+    ticker: ticker as string,
+    line: "capitalExpenditure",
+    read: (parts as string[][]).map(([concept, optional]) => ({ concept: concept!, ...(optional ? { optional: true as const } : {}) })),
+    combine: (parts as string[][]).length > 1 ? "sum" : "one",
+    mode: "replace",
+    label: label as string,
+    why: `${cite as string}.`,
+  })),
+
+  // Debt: every borrowing line of the balance sheet.
+  ...debt(
+    "ES",
+    [{ concept: "us-gaap:NotesPayable" }, { concept: "us-gaap:LongTermDebtCurrent" }, { concept: "es:RateReductionBondsCurrent", optional: true }],
+    [{ concept: "us-gaap:LongTermDebtNoncurrent" }, { concept: "es:RateReductionBonds", optional: true }],
+    "Notes payable, long-term debt and rate reduction bonds",
+    "Eversource's rate reduction bonds carry its own tags, and its notes payable a tag the mapping reads only as a last resort: 10-K filed 2026-02-17 (0001628280-26-008461), notes payable 1,525.4m + current long-term debt 1,392.9m + current rate reduction bonds 43.2m + long-term debt 26,872.4m + rate reduction bonds 280.9m = 30,114.9m.",
+    "sum",
+  ),
+  ...debt(
+    "CVNA",
+    // The current portion is tagged NotesPayableCurrent; LongTermDebtCurrent is a note's figure (211m in 2025), not a balance sheet line.
+    [{ concept: "us-gaap:LinesOfCreditCurrent", optional: true }, { concept: "us-gaap:NotesPayableCurrent", optional: true }],
+    [{ concept: "us-gaap:LongTermDebtNoncurrent" }],
+    "Revolving facilities, current portion and long-term debt",
+    "10-K filed 2026-02-18 (0001690820-26-000009): short-term revolving facilities 58m + current portion of long-term debt 227m + long-term debt 4,830m = 5,115m; the company facts' figures added to 5,041m.",
+    "sum",
+  ),
+  ...debt(
+    "GM",
+    ["gm:AutomotiveMember", "gm:GmFinancialMember"].map((member) => ({ concept: "us-gaap:DebtCurrent", dimensions: { "gm:BusinessGroupAxis": member } })),
+    ["gm:AutomotiveMember", "gm:GmFinancialMember"].map((member) => ({ concept: "us-gaap:LongTermDebtAndCapitalLeaseObligations", dimensions: { "gm:BusinessGroupAxis": member } })),
+    "Automotive and GM Financial debt, as the balance sheet shows them",
+    "GM tags its balance sheet's debt lines only by business (Automotive, GM Financial); the company facts' total, 131,574m from a note, is not on the balance sheet. 10-K filed 2026-01-27 (0001467858-26-000013): Automotive 656m + 15,591m and GM Financial 35,012m + 79,018m = 130,277m. GM's treatment is unchanged: consolidated, GM Financial's debt included.",
+    "sum",
+  ),
+  ...debt(
+    "KR",
+    [{ concept: "kr:LongTermDebtAndFinanceLeaseCurrent" }],
+    [{ concept: "kr:LongTermDebtAndFinanceLease" }],
+    "Long-term debt including finance leases",
+    "Kroger tags its balance sheet's debt lines (including finance lease obligations) under its own names: 10-K filed 2026-03-31 (0001104659-26-037723), current 1,802m + long-term 15,764m = 17,566m; the company facts' long-term debt alone is 15,875m.",
+    "one",
+  ),
+
+  // Net income attributable to the company's shareholders.
+  {
+    ticker: "LYB",
+    line: "netIncome",
+    read: [{ concept: "lyb:NetIncomeAvailableToCompanyShareholders" }],
+    combine: "one",
+    mode: "replace",
+    label: "Net income attributable to the company's shareholders",
+    why: "LyondellBasell tags the income statement's net income attributable to its shareholders under its own name, after dividends to redeemable noncontrolling interests: 10-K filed 2026-02-20 (0001489393-26-000012), net loss (738)m, attributable to the company's shareholders (745)m.",
+  },
+
+];
+
+export const supplementsFor = (ticker: string): SupplementRule[] => SUPPLEMENTS.filter((rule) => rule.ticker === ticker.toUpperCase());
+export { CLASS as CLASS_OF_STOCK_AXIS };

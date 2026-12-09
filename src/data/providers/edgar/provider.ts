@@ -15,7 +15,10 @@ import {
   type CompanySearchResult,
   type FinancialsProvider,
 } from "../types";
+import { applySupplements, conceptsOf, type AppliedSupplement } from "../../mapping/applySupplements";
+import { supplementsFor, type SupplementRule } from "../../mapping/supplements";
 import type { EdgarClient } from "./client";
+import { FilingInstanceReader, type FilingFacts, type FilingToRead } from "./instance";
 
 const HOUR = 3_600_000;
 /** The ticker list changes rarely; filings arrive through the day. */
@@ -163,6 +166,36 @@ export function factsOfFiling(
   return { facts: part, compared, agreed };
 }
 
+/** Annual and quarterly reports read for a company's filing supplements: the years and quarters shown, and the comparatives they carry. */
+const SUPPLEMENT_ANNUAL_FILINGS = 5;
+const SUPPLEMENT_QUARTERLY_FILINGS = 8;
+
+/** The 10-K and 10-Q filings whose instances a company's supplements read: the latest five annual and eight quarterly. */
+export function filingsToRead(cik: string, submissions: SubmissionsJson): FilingToRead[] {
+  const recent = submissions.filings?.recent;
+  const rows = (recent?.accessionNumber ?? []).map((accession, i) => ({
+    cik,
+    accession,
+    form: recent?.form?.[i] ?? "",
+    filed: recent?.filingDate?.[i] ?? "",
+  }));
+  const newestFirst = rows.filter((row) => PERIODIC_FORM.test(row.form)).sort((a, b) => b.filed.localeCompare(a.filed));
+  return [
+    ...newestFirst.filter((row) => row.form !== "10-Q").slice(0, SUPPLEMENT_ANNUAL_FILINGS),
+    ...newestFirst.filter((row) => row.form === "10-Q").slice(0, SUPPLEMENT_QUARTERLY_FILINGS),
+  ];
+}
+
+/** The warning that says a line was read from the filings' own XBRL, and why. */
+function supplementWarning(applied: AppliedSupplement): { code: string; severity: "info"; message: string; line: string } {
+  return {
+    code: "filing-supplement",
+    severity: "info",
+    line: applied.rule.line,
+    message: `${applied.rule.label}, read from the filings' own XBRL for ${applied.periods.length} period${applied.periods.length === 1 ? "" : "s"}: ${applied.rule.why}`,
+  };
+}
+
 export class EdgarProvider implements FinancialsProvider {
   readonly name = "SEC EDGAR";
 
@@ -206,7 +239,8 @@ export class EdgarProvider implements FinancialsProvider {
     const withPredecessor = predecessor
       ? mergeFacts(await this.client.getJson<CompanyFactsJson>(companyFactsUrl(predecessor.cik), COMPANY_MAX_AGE), ownFacts)
       : ownFacts;
-    const { facts, recovered } = await this.recoverMisfiledFilings(match.cik, submissions, withPredecessor);
+    const { facts: companyFacts, recovered } = await this.recoverMisfiledFilings(match.cik, submissions, withPredecessor);
+    const { facts, applied } = await this.supplement(supplementsFor(symbol), match.cik, submissions, companyFacts);
 
     const identity: CompanyIdentity = {
       ticker: symbol,
@@ -227,9 +261,31 @@ export class EdgarProvider implements FinancialsProvider {
         message: `The SEC's data lists the facts of ${form} ${accession}, filed jointly with a subsidiary, under the subsidiary's CIK ${cik}. They are read from there; they include earnings per share and agree with the company's other filings.`,
       });
     }
+    for (const entry of applied) if (entry.periods.length) financials.warnings.push(supplementWarning(entry));
     const latestFiled = latestFiledPeriod(submissions);
     if (latestFiled) financials.source.latestFiledPeriod = latestFiled;
     return financials;
+  }
+
+  /**
+   * The registry's rules for the company (mapping/supplements.ts), applied to its facts from the filings' own XBRL
+   * instances. Only the concepts the rules name are kept from each instance.
+   */
+  private async supplement(
+    rules: SupplementRule[],
+    cik: string,
+    submissions: SubmissionsJson,
+    facts: CompanyFactsJson,
+  ): Promise<{ facts: CompanyFactsJson; applied: AppliedSupplement[] }> {
+    if (rules.length === 0) return { facts, applied: [] };
+    const concepts = new Set(rules.flatMap((rule) => rule.read.flatMap(conceptsOf)));
+    const reader = new FilingInstanceReader(this.client);
+    const filings: FilingFacts[] = [];
+    for (const filing of filingsToRead(cik, submissions)) {
+      const read = await reader.read(filing, (fact) => concepts.has(fact.concept));
+      if (read) filings.push(read);
+    }
+    return applySupplements(facts, rules, filings);
   }
 
   /**
