@@ -331,6 +331,17 @@ export const LINE_RULES: LineRule[] = [
   // All temporary equity, redeemable noncontrolling interests included.
   usd("balance", "_temporaryEquityTotal", ["TemporaryEquityCarryingAmountIncludingPortionAttributableToNoncontrollingInterests"]),
   usd("balance", "preferredStock", ["PreferredStockValue"]),
+  // For the cash flow check: cash including, and cash inside, businesses held for sale, and their assets.
+  usd("balance", "_cashIncludingDisposalGroup", [
+    "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations",
+  ]),
+  usd("balance", "_cashInDisposalGroup", [
+    "DisposalGroupIncludingDiscontinuedOperationCashAndCashEquivalents",
+    "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsDisposalGroupIncludingDiscontinuedOperations",
+  ]),
+  usd("balance", "_disposalGroupAssets", ["AssetsOfDisposalGroupIncludingDiscontinuedOperation"]),
+  usd("balance", "_disposalGroupAssetsCurrent", ["AssetsOfDisposalGroupIncludingDiscontinuedOperationCurrent"]),
+  usd("balance", "_disposalGroupAssetsNoncurrent", ["DisposalGroupIncludingDiscontinuedOperationAssetsNoncurrent"]),
   usd("balance", "retainedEarnings", ["RetainedEarningsAccumulatedDeficit"]),
   // Pension and retiree medical plans: the amount by which the obligation exceeds the plan's assets.
   usd("balance", "pensionDeficit", [
@@ -387,9 +398,11 @@ export const LINE_RULES: LineRule[] = [
   ]),
   // The tag is positive when working capital grew, which is a use of cash.
   usd("cashFlow", "changeInWorkingCapital", [outflow("IncreaseDecreaseInOperatingCapital")]),
+  // Section totals on a continuing-operations basis, like revenue and operating income after a recast:
+  // a business sold or held for sale will not produce these cash flows again.
   usd("cashFlow", "operatingCashFlow", [
-    "NetCashProvidedByUsedInOperatingActivities",
     "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
+    "NetCashProvidedByUsedInOperatingActivities",
   ]),
   usd("cashFlow", "capitalExpenditure", [
     outflow("PaymentsToAcquirePropertyPlantAndEquipment"),
@@ -397,7 +410,10 @@ export const LINE_RULES: LineRule[] = [
     outflow("PaymentsToAcquireOtherPropertyPlantAndEquipment"),
   ]),
   usd("cashFlow", "acquisitionsNet", [outflow("PaymentsToAcquireBusinessesNetOfCashAcquired")]),
-  usd("cashFlow", "investingCashFlow", ["NetCashProvidedByUsedInInvestingActivities"]),
+  usd("cashFlow", "investingCashFlow", [
+    "NetCashProvidedByUsedInInvestingActivitiesContinuingOperations",
+    "NetCashProvidedByUsedInInvestingActivities",
+  ]),
   usd("cashFlow", "debtIssued", [
     "ProceedsFromIssuanceOfLongTermDebt",
     "ProceedsFromIssuanceOfDebt",
@@ -419,7 +435,18 @@ export const LINE_RULES: LineRule[] = [
     outflow("PaymentsOfDividendsCommonStock"),
     outflow("PaymentsOfOrdinaryDividends"),
   ]),
-  usd("cashFlow", "financingCashFlow", ["NetCashProvidedByUsedInFinancingActivities"]),
+  usd("cashFlow", "financingCashFlow", [
+    "NetCashProvidedByUsedInFinancingActivitiesContinuingOperations",
+    "NetCashProvidedByUsedInFinancingActivities",
+  ]),
+  // For the cash flow check only: the totals including discontinued operations, and the discontinued parts.
+  usd("cashFlow", "_operatingCashFlowTotal", ["NetCashProvidedByUsedInOperatingActivities"]),
+  usd("cashFlow", "_investingCashFlowTotal", ["NetCashProvidedByUsedInInvestingActivities"]),
+  usd("cashFlow", "_financingCashFlowTotal", ["NetCashProvidedByUsedInFinancingActivities"]),
+  usd("cashFlow", "_discontinuedCashFlow", ["NetCashProvidedByUsedInDiscontinuedOperations"]),
+  usd("cashFlow", "_discontinuedOperating", ["CashProvidedByUsedInOperatingActivitiesDiscontinuedOperations"]),
+  usd("cashFlow", "_discontinuedInvesting", ["CashProvidedByUsedInInvestingActivitiesDiscontinuedOperations"]),
+  usd("cashFlow", "_discontinuedFinancing", ["CashProvidedByUsedInFinancingActivitiesDiscontinuedOperations"]),
   usd("cashFlow", "netChangeInCash", [
     "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect",
     "CashAndCashEquivalentsPeriodIncreaseDecrease",
@@ -433,7 +460,12 @@ export const LINE_RULES: LineRule[] = [
   usd("cashFlow", "_fxEffectOnCash", [
     "EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
     "EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations",
+    // Some filers tag the whole currency effect with this; others, only the discontinued operations' part.
+    "EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsDisposalGroupIncludingDiscontinuedOperations",
     "EffectOfExchangeRateOnCashAndCashEquivalents",
+  ]),
+  usd("cashFlow", "_fxEffectOnCashDisposalGroup", [
+    "EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsDisposalGroupIncludingDiscontinuedOperations",
   ]),
 ];
 

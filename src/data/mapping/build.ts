@@ -85,6 +85,19 @@ const START_SLACK_DAYS = 10;
 
 // ── Fact lookup ─────────────────────────────────────────────────────────────
 
+/**
+ * A restatement that flips only the sign of a figure is a tagging slip (AMD's 2023 10-K re-tagged its 2021
+ * investing and financing cash flows positive). When more filings state the opposite sign, with the same
+ * magnitude exactly, the latest of those wins; a real restatement changes the magnitude and is kept.
+ */
+function majoritySign(best: RawFact, rows: RawFact[]): RawFact {
+  if (best.val === 0) return best;
+  const same = rows.filter((row) => row.val === best.val).length;
+  const opposite = rows.filter((row) => row.val === -best.val);
+  if (opposite.length <= same) return best;
+  return opposite.reduce((latest, row) => (row.filed > latest.filed ? row : latest));
+}
+
 class FactIndex {
   private readonly byTag = new Map<string, Map<string, RawFact[]>>();
   readonly filings: FilingRef[] = [];
@@ -128,11 +141,13 @@ class FactIndex {
     const rows = this.byTag.get(`${tag}|${unit}`)?.get(end);
     if (!rows) return null;
     let best: RawFact | null = null;
+    const matching: RawFact[] = [];
     for (const row of rows) {
       if (!row.start || Math.abs(daysApart(row.start, start)) > START_SLACK_DAYS) continue;
+      matching.push(row);
       if (!best || row.filed > best.filed) best = row;
     }
-    return best;
+    return best ? majoritySign(best, matching) : null;
   }
 
   /** The most recently filed value for a period of `minDays` to `maxDays` ending on `end`, whatever its start. */
@@ -223,11 +238,13 @@ class FactIndex {
     const rows = this.byTag.get(`${tag}|${unit}`)?.get(date);
     if (!rows) return null;
     let best: RawFact | null = null;
+    const matching: RawFact[] = [];
     for (const row of rows) {
       if (row.start) continue;
+      matching.push(row);
       if (!best || row.filed > best.filed) best = row;
     }
-    return best;
+    return best ? majoritySign(best, matching) : null;
   }
 
   filingNumber(fact: RawFact): number {
@@ -1099,7 +1116,7 @@ function liabilitiesPlusEquity(balance: Lines): number | null {
  * Checks on one year's statements: the balance sheet balances, and the cash
  * flow sections add up to the change in cash.
  */
-export function checkStatements(balance: Lines, cashFlow: Lines, period: string): DataWarning[] {
+export function checkStatements(balance: Lines, cashFlow: Lines, period: string, openingBalance?: Lines | null): DataWarning[] {
   const warnings: DataWarning[] = [];
   const assets = num(balance, "totalAssets");
   const liabilitiesAndEquity = num(balance, "_liabilitiesAndEquity") ?? liabilitiesPlusEquity(balance);
@@ -1136,21 +1153,78 @@ export function checkStatements(balance: Lines, cashFlow: Lines, period: string)
   if (operating !== null && investing !== null && financing !== null && change !== null) {
     const changeSource = cashFlow.netChangeInCash!.source;
     const excludesFx = changeSource.kind === "reported" && changeSource.tag.includes("Excluding");
-    const fx = excludesFx ? 0 : (num(cashFlow, "_fxEffectOnCash") ?? 0);
+    const fxLine = cashFlow._fxEffectOnCash;
+    const fx = excludesFx ? 0 : (fxLine?.value ?? 0);
+    // A filer that splits the currency effect may tag the discontinued operations' part on its own.
+    const fxDisposalGroup =
+      excludesFx || (fxLine?.source.kind === "reported" && fxLine.source.tag.includes("DisposalGroupIncludingDiscontinued"))
+        ? null
+        : num(cashFlow, "_fxEffectOnCashDisposalGroup");
     const sum = operating + investing + financing + fx;
     const scale = Math.max(Math.abs(operating), Math.abs(investing), Math.abs(financing), 1);
     const withDisposalGroups = num(cashFlow, "_netChangeInCashWithDisposalGroups");
     const close = (a: number, b: number | null): boolean => b !== null && Math.abs(a - b) <= scale * CHECK_TOLERANCE;
-    // Some statements (most IFRS ones) print the change in cash before the
-    // currency effect and add that effect on the way to closing cash.
-    const matches = (total: number | null): boolean => close(sum, total) || close(sum - fx, total);
-    if (!matches(change) && !matches(withDisposalGroups)) {
-      warnings.push({
-        code: "cash-flow-does-not-sum",
-        severity: "warning",
-        message: `Operating, investing and financing cash flows plus currency effects (${sum}) differ from the change in cash (${change}).`,
-        period,
-      });
+
+    // The section totals are on a continuing basis; discontinued operations' cash flows add back to them.
+    const parts = ["_discontinuedOperating", "_discontinuedInvesting", "_discontinuedFinancing"].map((key) => num(cashFlow, key));
+    const discontinuedTotal =
+      num(cashFlow, "_discontinuedCashFlow") ??
+      (parts.some((part) => part !== null) ? parts.reduce<number>((acc, part) => acc + (part ?? 0), 0) : null);
+    const sums = new Set<number>();
+    for (const discontinued of [0, num(cashFlow, "_discontinuedOperating"), discontinuedTotal]) {
+      if (discontinued === null) continue;
+      for (const currency of [fx, ...(fxDisposalGroup !== null ? [fx + fxDisposalGroup] : [])]) {
+        const base = operating + investing + financing + discontinued;
+        // Some statements (most IFRS ones) print the change in cash before the currency effect.
+        sums.add(base + currency);
+        sums.add(base);
+      }
+    }
+    const totals = ["_operatingCashFlowTotal", "_investingCashFlowTotal", "_financingCashFlowTotal"].map((key) => num(cashFlow, key));
+    if (totals.every((total) => total !== null)) {
+      const base = totals.reduce<number>((acc, total) => acc + total!, 0);
+      sums.add(base + fx);
+      sums.add(base);
+    }
+    // Cash moved into or out of businesses held for sale is a line of its own on the way to closing cash.
+    const changes: (number | null)[] = [change, withDisposalGroups];
+    const opening = (key: string): number | null => (openingBalance ? num(openingBalance, key) : null);
+    const closingWith = num(balance, "_cashIncludingDisposalGroup");
+    const openingWith = opening("_cashIncludingDisposalGroup");
+    if (closingWith !== null && openingWith !== null) changes.push(closingWith - openingWith);
+    const closingHeld = num(balance, "_cashInDisposalGroup");
+    const openingHeld = opening("_cashInDisposalGroup");
+    if (closingHeld !== null || openingHeld !== null) {
+      for (const total of [...sums]) sums.add(total + (openingHeld ?? 0) - (closingHeld ?? 0));
+    }
+
+    const matched = [...sums].some((total) => changes.some((target) => close(total, target)));
+    if (!matched) {
+      const residual = Math.min(...[...sums].map((total) => Math.abs(change - total)));
+      const heldForSale = (lines: Lines | null | undefined): number | null => {
+        if (!lines) return null;
+        const total = num(lines, "_disposalGroupAssets");
+        if (total !== null) return total;
+        const current = num(lines, "_disposalGroupAssetsCurrent");
+        const noncurrent = num(lines, "_disposalGroupAssetsNoncurrent");
+        return current === null && noncurrent === null ? null : (current ?? 0) + (noncurrent ?? 0);
+      };
+      const held = Math.max(heldForSale(balance) ?? 0, heldForSale(openingBalance) ?? 0);
+      if (held > 0 && residual <= held) {
+        warnings.push({
+          code: "cash-flow-held-for-sale",
+          severity: "info",
+          message: `Cash flows differ from the change in cash by ${Math.round(residual)}; the company held assets for sale of ${held}, whose cash is reported on a separate line the filing tags in its own way.`,
+          period,
+        });
+      } else {
+        warnings.push({
+          code: "cash-flow-does-not-sum",
+          severity: "warning",
+          message: `Operating, investing and financing cash flows plus currency effects (${sum}) differ from the change in cash (${change}).`,
+          period,
+        });
+      }
     }
   } else {
     warnings.push({
@@ -1501,12 +1575,13 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     lastBalance = balance;
 
     const cashFlow = read(cashFlowRules, (rule) => resolver.fullYear(rule, year));
-    deriveCashFlow(cashFlow, balance, balanceAt(shiftDays(year.start, -1)));
+    const openingBalance = balanceAt(shiftDays(year.start, -1));
+    deriveCashFlow(cashFlow, balance, openingBalance);
     annualCashFlow.push(finish(header, cashFlow, CASH_FLOW_KEYS));
 
     if (isLatest) Object.assign(latestLines, { income, balance, cashFlow });
 
-    warnings.push(...checkStatements(balance, cashFlow, `FY${year.label}`));
+    warnings.push(...checkStatements(balance, cashFlow, `FY${year.label}`, openingBalance));
   }
 
   warnings.push(...latestYearWarnings(latestLines, latestLabel, SEC_WORDING, previousBalance));

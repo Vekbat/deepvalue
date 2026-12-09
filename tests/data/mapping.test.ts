@@ -982,3 +982,90 @@ describe("balance sheets", () => {
     expect(company.warnings).toContainEqual(expect.objectContaining({ code: "balance-check-not-possible", period: "FY2024" }));
   });
 });
+
+describe("the cash flow check", () => {
+  // 2025: operating 170, investing −52, financing −80: 38, the reported change in cash.
+  const fyOnly = (val: number) => [period("2025-01-01", "2025-12-31", val)];
+  const withChange = (change: number): Facts => {
+    const facts = baseFacts();
+    facts.CashAndCashEquivalentsPeriodIncreaseDecrease = fyOnly(change);
+    return facts;
+  };
+  const codes = (facts: Facts) => build(facts).warnings.filter((w) => w.period === "FY2025").map((w) => w.code);
+
+  it("reads the currency effect from the disposal-group tag when that is the only one", () => {
+    // CRH: 38 − 5 = 33
+    const facts = withChange(33);
+    facts.EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsDisposalGroupIncludingDiscontinuedOperations = fyOnly(-5);
+    expect(codes(facts)).not.toContain("cash-flow-does-not-sum");
+  });
+
+  it("adds the discontinued operations' currency effect to the continuing one", () => {
+    // FIS: −2 for continuing operations and −3 for discontinued ones.
+    const facts = withChange(33);
+    facts.EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents = fyOnly(-2);
+    expect(codes(facts)).toContain("cash-flow-does-not-sum");
+    facts.EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsDisposalGroupIncludingDiscontinuedOperations = fyOnly(-3);
+    expect(codes(facts)).not.toContain("cash-flow-does-not-sum");
+  });
+
+  it("shows operating cash flow from continuing operations and adds discontinued operations back in the check", () => {
+    // Continuing 160 + discontinued 10 = the total of 170.
+    const facts = baseFacts();
+    facts.NetCashProvidedByUsedInOperatingActivitiesContinuingOperations = fyOnly(160);
+    const company = build(facts);
+    expect(company.annual.cashFlowStatements[1]!.operatingCashFlow).toMatchObject({
+      value: 160,
+      source: { tag: "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations" },
+    });
+    // The plain totals (170 − 52 − 80) still tie, so the check passes on them.
+    expect(codes(facts)).not.toContain("cash-flow-does-not-sum");
+    delete facts.NetCashProvidedByUsedInOperatingActivities;
+    expect(codes(facts)).toContain("cash-flow-does-not-sum");
+    facts.NetCashProvidedByUsedInDiscontinuedOperations = fyOnly(10);
+    expect(codes(facts)).not.toContain("cash-flow-does-not-sum");
+  });
+
+  it("accepts cash moved into a business held for sale, when the filing tags it", () => {
+    // 8 of the 38 moved into the disposal group: the reported change in cash is 30.
+    const facts = withChange(30);
+    expect(codes(facts)).toContain("cash-flow-does-not-sum");
+    facts.DisposalGroupIncludingDiscontinuedOperationCashAndCashEquivalents = [at("2025-12-31", 8)];
+    expect(codes(facts)).not.toContain("cash-flow-does-not-sum");
+    // Or the change in cash including the disposal group, from the balance sheets: 138 − 100 = 38.
+    delete facts.DisposalGroupIncludingDiscontinuedOperationCashAndCashEquivalents;
+    facts.CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations = [at("2024-12-31", 100), at("2025-12-31", 138)];
+    expect(codes(facts)).not.toContain("cash-flow-does-not-sum");
+  });
+
+  it("notes, rather than warns, when assets held for sale are large enough to explain the gap", () => {
+    // The gap of 8 is cash moved into assets held for sale of 50 under a company-specific tag.
+    const facts = withChange(30);
+    facts.AssetsOfDisposalGroupIncludingDiscontinuedOperation = [at("2025-12-31", 50)];
+    expect(codes(facts)).toEqual(expect.arrayContaining(["cash-flow-held-for-sale"]));
+    expect(codes(facts)).not.toContain("cash-flow-does-not-sum");
+    facts.AssetsOfDisposalGroupIncludingDiscontinuedOperation = [at("2025-12-31", 5)];
+    expect(codes(facts)).toContain("cash-flow-does-not-sum");
+  });
+});
+
+describe("a restatement that only flips the sign", () => {
+  const filed = (year: number) => ({ accn: `0000000001-${String(year).slice(2)}-000001`, form: "10-K", filed: `${year}-02-15`, fy: year - 1, fp: "FY" });
+  const investing = (rows: { val: number; year: number }[]) => {
+    const facts = baseFacts();
+    facts.NetCashProvidedByUsedInInvestingActivities!.push(
+      ...rows.map(({ val, year }) => ({ start: "2025-01-01", end: "2025-12-31", val, ...filed(year) })),
+    );
+    return value(build(facts).annual.cashFlowStatements[1]!.investingCashFlow);
+  };
+
+  it("is outvoted by the filings that state the other sign", () => {
+    // −52 in the 2026 and 2027 10-Ks; +52 in the 2028 10-K.
+    expect(investing([{ val: -52, year: 2027 }, { val: 52, year: 2028 }])).toBe(-52);
+  });
+
+  it("wins when it is not outnumbered, and a real restatement always does", () => {
+    expect(investing([{ val: 52, year: 2028 }])).toBe(52);
+    expect(investing([{ val: -52, year: 2027 }, { val: -60, year: 2028 }])).toBe(-60);
+  });
+});
