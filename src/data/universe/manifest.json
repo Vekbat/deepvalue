@@ -594,8 +594,8 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:36.164Z",
    "flags": [
-    "terminal value 344.7% of EV",
-    "DCF value per share -9.64",
+    "terminal value -230.7% of EV",
+    "DCF value per share -23.72",
     "equity bridge deducts 2,126m against 1,686m of net debt, minority book, preferred, pension and leases"
    ],
    "gates": {
@@ -1277,7 +1277,7 @@
    "capturedAt": "2026-12-09T07:25:37.925Z",
    "flags": [
     "capex 83.8% of revenue",
-    "terminal value 131.5% of EV"
+    "terminal value 131.6% of EV"
    ],
    "gates": {
     "history": {
@@ -1433,9 +1433,8 @@
    "capturedAt": "2026-12-09T07:25:38.082Z",
    "flags": [
     "tax rate -557.0%",
-    "WACC 22.6%",
-    "terminal value 545.5% of EV",
-    "DCF value per share -13.65"
+    "terminal value 139.6% of EV",
+    "DCF value per share -1.36"
    ],
    "gates": {
     "history": {
@@ -1460,7 +1459,7 @@
      "pass": true
     }
    },
-   "review": "The terminal value is 546% of enterprise value: the projected years' cash flow is −387m in present value, so the whole value is the terminal year's. 2 more checks failed too."
+   "review": "The terminal value is 140% of enterprise value: the projected years' cash flow is −431m in present value, so the whole value is the terminal year's. 2 more checks failed too."
   },
   {
    "ticker": "AXP",
@@ -1522,8 +1521,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:38.176Z",
    "flags": [
-    "WACC 25.5%",
-    "DCF value per share -38.31"
+    "DCF value per share -39.85"
    ],
    "gates": {
     "history": {
@@ -1607,7 +1605,7 @@
    "sic": "3841",
    "group": "Health Care Equipment",
    "gicsSector": "Health Care",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1972-09-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:38.488Z",
@@ -1636,7 +1634,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF is 0.27x the share price: net debt of 7.5bn is 5.3x the last twelve months' EBITDA of 1.4bn and with the other claims takes 67% of the DCF's enterprise value of 11.1bn."
   },
   {
    "ticker": "BBY",
@@ -2668,7 +2667,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 4.74x the share price: market value is 6.4x EBITDA against the DCF's 10x: the price expects a decline the forecast does not."
+   "review": "The default DCF is 4.97x the share price: market value is 6.4x EBITDA against the DCF's 10x: the price expects a decline the forecast does not."
   },
   {
    "ticker": "CI",
@@ -2719,7 +2718,7 @@
    "fiscalYearEnd": "1031",
    "capturedAt": "2026-12-09T07:25:40.248Z",
    "flags": [
-    "DCF 0.13x the share price"
+    "DCF 0.12x the share price"
    ],
    "gates": {
     "history": {
@@ -2744,7 +2743,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.13x the share price: market value is 35x EBITDA against the DCF's 4.7x: the price holds growth beyond a five-year forecast fading to 2.5%."
+   "review": "The default DCF is 0.12x the share price: market value is 35x EBITDA against the DCF's 4.7x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "CINF",
@@ -2929,7 +2928,7 @@
    "state": "covered",
    "addedToIndex": "1965-03-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:40.630Z",
+   "capturedAt": "2026-12-09T09:21:49.028Z",
    "flags": [
     "ltm-mixes-bases (LTM)"
    ],
@@ -3495,8 +3494,7 @@
    "capturedAt": "2026-12-09T07:25:42.468Z",
    "flags": [
     "EBITDA not positive",
-    "WACC 26.0%",
-    "terminal value -13.1% of EV",
+    "terminal value -165.9% of EV",
     "DCF 0.02x the share price"
    ],
    "gates": {
@@ -3522,7 +3520,7 @@
      "pass": true
     }
    },
-   "review": "Unlevered free cash flow (672m) is above EBITDA (378m) in 2027: working capital releases 747m. 3 more checks failed too."
+   "review": "Unlevered free cash flow (672m) is above EBITDA (379m) in 2027: working capital releases 747m. 3 more checks failed too."
   },
   {
    "ticker": "CSCO",
@@ -3573,7 +3571,8 @@
    "capturedAt": "2026-12-09T07:25:43.095Z",
    "flags": [
     "tax rate 76.7%",
-    "terminal value 115.4% of EV"
+    "terminal value 128.0% of EV",
+    "DCF 0.10x the share price"
    ],
    "gates": {
     "history": {
@@ -3752,10 +3751,10 @@
    "sic": "5912",
    "group": "Health Care Services",
    "gicsSector": "Health Care",
-   "state": "covered",
+   "state": "covered-different-lens",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:43.472Z",
+   "capturedAt": "2026-12-09T09:21:49.152Z",
    "flags": [],
    "gates": {
     "history": {
@@ -3779,7 +3778,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "lens": "A pharmacy group that owns a managed care insurer: the insurer's investments back its medical reserves rather than serving as cash, and its margin is regulated, so it is valued mainly on P/E; the DCF is shown beside it."
   },
   {
    "ticker": "CVX",
@@ -3832,8 +3832,8 @@
    "capturedAt": "2026-12-09T07:25:45.194Z",
    "flags": [
     "capex 76.6% of revenue",
-    "terminal value 765.3% of EV",
-    "DCF value per share -44.00"
+    "terminal value 373.6% of EV",
+    "DCF value per share -34.00"
    ],
    "gates": {
     "history": {
@@ -3940,7 +3940,7 @@
    "sic": "2821",
    "group": "Industrial Conglomerates",
    "gicsSector": "Industrials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2019-06-03",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:45.418Z",
@@ -3970,7 +3970,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF is 0.32x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "DDOG",
@@ -4281,7 +4282,7 @@
    "fiscalYearEnd": "1003",
    "gicsSector": "Communication Services",
    "addedToIndex": "1976-06-30",
-   "capturedAt": "2026-12-09T07:25:46.720Z",
+   "capturedAt": "2026-12-09T09:21:54.287Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4410,13 +4411,14 @@
    "sic": "2821",
    "group": "Commodity Chemicals",
    "gicsSector": "Materials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2019-04-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:46.956Z",
+   "capturedAt": "2026-12-09T09:21:54.346Z",
    "flags": [
     "net debt 12.1x EBITDA",
-    "operating-income-derived (FY2025)"
+    "operating-income-derived (FY2025)",
+    "DCF 0.16x the share price"
    ],
    "gates": {
     "history": {
@@ -4440,7 +4442,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF is 0.16x the share price: unlevered free cash flow is 33% of EBITDA over the forecast, capex taking 58%."
   },
   {
    "ticker": "DPZ",
@@ -4526,8 +4529,8 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:47.704Z",
    "flags": [
-    "terminal value 132.0% of EV",
-    "DCF value per share -50.69"
+    "terminal value 125.6% of EV",
+    "DCF value per share -30.84"
    ],
    "gates": {
     "history": {
@@ -4567,7 +4570,7 @@
    "capturedAt": "2026-12-09T07:25:48.162Z",
    "flags": [
     "capex 43.5% of revenue",
-    "terminal value 98.0% of EV"
+    "terminal value 97.9% of EV"
    ],
    "gates": {
     "history": {
@@ -4754,7 +4757,7 @@
    "flags": [
     "EBITDA margin -107.5%",
     "EBITDA not positive",
-    "terminal value 122.6% of EV"
+    "terminal value 123.5% of EV"
    ],
    "gates": {
     "history": {
@@ -4829,8 +4832,8 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:48.776Z",
    "flags": [
-    "terminal value 106.3% of EV",
-    "DCF 0.07x the share price"
+    "terminal value 106.5% of EV",
+    "DCF 0.05x the share price"
    ],
    "gates": {
     "history": {
@@ -4979,7 +4982,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.22x the share price: market value is 25x EBITDA against the DCF's 7.3x: the price holds growth beyond a five-year forecast fading to 2.5%."
+   "review": "The default DCF is 0.21x the share price: market value is 25x EBITDA against the DCF's 7.0x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "ELV",
@@ -5102,7 +5105,7 @@
    "state": "covered",
    "addedToIndex": "2000-11-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:49.117Z",
+   "capturedAt": "2026-12-09T09:22:33.520Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5290,7 +5293,7 @@
    "capturedAt": "2026-12-09T07:25:51.904Z",
    "flags": [
     "capex 59.4% of revenue",
-    "terminal value 112.3% of EV"
+    "terminal value 111.1% of EV"
    ],
    "gates": {
     "history": {
@@ -5603,7 +5606,7 @@
    "sic": "1311",
    "group": "Oil & Gas Exploration & Production",
    "gicsSector": "Energy",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2018-12-03",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:52.808Z",
@@ -5630,7 +5633,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The forecast's year-5 EBITDA of 20.2bn is 2.6x the last twelve months' 7.6bn: revenue grows 12.3% a year, from 18.6bn to 33.2bn, and the EBITDA margin moves from 40.9% to 60.8%."
   },
   {
    "ticker": "FAST",
@@ -6046,7 +6050,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 4.77x the share price: market value is 6.0x EBITDA against the DCF's 18x: the price expects a decline the forecast does not."
+   "review": "The default DCF is 4.79x the share price: market value is 6.0x EBITDA against the DCF's 18x: the price expects a decline the forecast does not."
   },
   {
    "ticker": "FITB",
@@ -6106,7 +6110,7 @@
    "state": "covered",
    "addedToIndex": "2026-06-22",
    "fiscalYearEnd": "0331",
-   "capturedAt": "2026-12-09T07:25:54.161Z",
+   "capturedAt": "2026-12-09T09:21:54.476Z",
    "flags": [
     "equity bridge deducts 4,116m against 2,844m of net debt, minority book, preferred, pension and leases"
    ],
@@ -6527,14 +6531,11 @@
    "sic": "2836",
    "group": "Biotechnology",
    "gicsSector": "Health Care",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "2004-07-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:55.139Z",
-   "flags": [
-    "WACC 25.1%",
-    "DCF 0.14x the share price"
-   ],
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -6557,8 +6558,7 @@
     "price": {
      "pass": true
     }
-   },
-   "review": "The default DCF is 0.14x the share price: the discount rate is 25.1%."
+   }
   },
   {
    "ticker": "GIS",
@@ -6570,7 +6570,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "0530",
-   "capturedAt": "2026-12-09T07:25:55.188Z",
+   "capturedAt": "2026-12-09T09:21:54.560Z",
    "flags": [
     "net debt 9.1x EBITDA",
     "tax rate 102.2%"
@@ -6773,7 +6773,7 @@
    "sic": "5013",
    "group": "Distributors",
    "gicsSector": "Consumer Discretionary",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1973-12-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:55.789Z",
@@ -6803,7 +6803,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The forecast's year-5 EBITDA of 2.2bn is 2.7x the last twelve months' 844m: the EBITDA margin moves from 3.3% to 7.0%, and revenue grows 4.8% a year, from 25.3bn to 32.0bn."
   },
   {
    "ticker": "GPN",
@@ -6816,9 +6817,7 @@
    "addedToIndex": "2016-04-25",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:55.842Z",
-   "flags": [
-    "WACC 14.3%"
-   ],
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -7544,7 +7543,7 @@
    "state": "covered",
    "addedToIndex": "2016-10-21",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:57.351Z",
+   "capturedAt": "2026-12-09T09:21:54.672Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7678,7 +7677,7 @@
    "state": "covered",
    "addedToIndex": "2019-08-09",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:57.500Z",
+   "capturedAt": "2026-12-09T09:21:54.798Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7830,8 +7829,8 @@
    "capturedAt": "2026-12-09T07:25:58.091Z",
    "flags": [
     "tax rate 98.3%",
-    "terminal value -5.9% of EV",
-    "DCF value per share -7.75"
+    "terminal value -7.3% of EV",
+    "DCF value per share -7.64"
    ],
    "gates": {
     "history": {
@@ -7856,7 +7855,7 @@
      "pass": true
     }
    },
-   "review": "Capex is above EBITDA in every projected year (20.9bn against 13.6bn in the first), so unlevered free cash flow is negative throughout. 2 more checks failed too."
+   "review": "Capex is above EBITDA in every projected year (20.9bn against 13.7bn in the first), so unlevered free cash flow is negative throughout. 2 more checks failed too."
   },
   {
    "ticker": "INTU",
@@ -7920,8 +7919,7 @@
    "flags": [
     "EBITDA not positive",
     "operating-income-derived (FY2025)",
-    "WACC 14.6%",
-    "DCF value per share -7.49"
+    "DCF value per share -4.82"
    ],
    "gates": {
     "history": {
@@ -7946,7 +7944,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF gives no positive value for the shares: net debt and other claims of 9.2bn exceed the DCF's enterprise value of 5.2bn."
+   "review": "The default DCF gives no positive value for the shares: net debt and other claims of 9.2bn exceed the DCF's enterprise value of 6.6bn."
   },
   {
    "ticker": "IQV",
@@ -8800,7 +8798,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 3.02x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The forecast's year-5 EBITDA of 5.2bn is 2.7x the last twelve months' 1.9bn: the EBITDA margin moves from 5.9% to 13.0%, and revenue grows 4.5% a year, from 32.0bn to 39.8bn. One more check failed too."
   },
   {
    "ticker": "LH",
@@ -9074,8 +9072,8 @@
    "flags": [
     "capex 56.9% of revenue",
     "tax rate -22.5%",
-    "terminal value 154.5% of EV",
-    "DCF value per share -22.78"
+    "terminal value 142.3% of EV",
+    "DCF value per share -16.21"
    ],
    "gates": {
     "history": {
@@ -9184,7 +9182,7 @@
    "state": "covered-with-review",
    "addedToIndex": "2023-10-18",
    "fiscalYearEnd": "0131",
-   "capturedAt": "2026-12-09T07:26:00.669Z",
+   "capturedAt": "2026-12-09T09:21:54.951Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9223,7 +9221,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:00.860Z",
    "flags": [
-    "terminal value -19.9% of EV",
+    "terminal value -19.4% of EV",
     "DCF value per share -8.16"
    ],
    "gates": {
@@ -9249,7 +9247,7 @@
      "pass": true
     }
    },
-   "review": "The terminal value is −20% of enterprise value: the projected years' cash flow (−1.7bn in present value) outweighs it and enterprise value is −1.4bn. One more check failed too."
+   "review": "The terminal value is −19% of enterprise value: the projected years' cash flow (−1.7bn in present value) outweighs it and enterprise value is −1.4bn. One more check failed too."
   },
   {
    "ticker": "LVS",
@@ -9555,7 +9553,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.32x the share price: market value is 20x EBITDA against the DCF's 8.2x: the price holds growth beyond a five-year forecast fading to 2.5%."
+   "review": "The default DCF is 0.32x the share price: market value is 20x EBITDA against the DCF's 8.1x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "MCK",
@@ -9861,7 +9859,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.03x the share price: market value is 25x EBITDA against the DCF's 6.8x: the price holds growth beyond a five-year forecast fading to 2.5%."
+   "review": "The default DCF is 0.03x the share price: net debt of 12.7bn is 6.2x the last twelve months' EBITDA of 2.1bn, debt raised for an acquisition whose earnings are not yet in the twelve months, and with the other claims takes 91% of the DCF's enterprise value of 14.0bn."
   },
   {
    "ticker": "MMM",
@@ -9945,7 +9943,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:02.572Z",
+   "capturedAt": "2026-12-09T09:21:55.084Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9983,9 +9981,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:02.619Z",
    "flags": [
-    "tax rate 52.7%",
-    "WACC 23.9%",
-    "DCF value per share -7.88"
+    "tax rate 52.7%"
    ],
    "gates": {
     "history": {
@@ -10010,7 +10006,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF gives no positive value for the shares: net debt and other claims of 3.9bn exceed the DCF's enterprise value of 1.4bn."
+   "review": "The default DCF is 0.26x the share price: unlevered free cash flow is 14% of EBITDA over the forecast, capex taking 68%."
   },
   {
    "ticker": "MPC",
@@ -10092,7 +10088,7 @@
    "sic": "2834",
    "group": "Pharmaceuticals",
    "gicsSector": "Health Care",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:02.768Z",
@@ -10121,7 +10117,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The forecast's year-5 EBITDA of 36.1bn is 2.5x the last twelve months' 14.3bn: the EBITDA margin moves from 21.3% to 41.5%, and revenue grows 5.2% a year, from 67.4bn to 86.9bn."
   },
   {
    "ticker": "MRNA",
@@ -10137,8 +10134,7 @@
    "flags": [
     "EBITDA margin -147.1%",
     "EBITDA not positive",
-    "WACC 25.8%",
-    "DCF value per share -12.56"
+    "DCF value per share -78.24"
    ],
    "gates": {
     "history": {
@@ -10395,7 +10391,7 @@
    "state": "covered-with-review",
    "addedToIndex": "1994-09-27",
    "fiscalYearEnd": "0902",
-   "capturedAt": "2026-12-09T07:26:03.597Z",
+   "capturedAt": "2026-12-09T09:21:55.218Z",
    "flags": [
     "EBITDA margin 81.7%",
     "revenue growth 256.3%"
@@ -10432,12 +10428,12 @@
    "sic": "4400",
    "group": "Hotels, Resorts & Cruise Lines",
    "gicsSector": "Consumer Discretionary",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2017-10-13",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:03.633Z",
    "flags": [
-    "terminal value 96.5% of EV"
+    "terminal value 96.4% of EV"
    ],
    "gates": {
     "history": {
@@ -10461,7 +10457,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF is 0.28x the share price: unlevered free cash flow is 5% of EBITDA over the forecast, capex taking 92%."
   },
   {
    "ticker": "NDAQ",
@@ -10641,7 +10638,7 @@
    "capturedAt": "2026-12-09T07:26:04.265Z",
    "flags": [
     "capex 42.7% of revenue",
-    "terminal value 106.0% of EV"
+    "terminal value 105.9% of EV"
    ],
    "gates": {
     "history": {
@@ -11685,7 +11682,7 @@
    "fiscalYearEnd": "1226",
    "gicsSector": "Consumer Staples",
    "addedToIndex": "1957-03-04",
-   "capturedAt": "2026-12-09T07:26:07.312Z",
+   "capturedAt": "2026-12-09T09:21:55.367Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12068,8 +12065,8 @@
    "capturedAt": "2026-12-09T07:26:07.750Z",
    "flags": [
     "capex 49.2% of revenue",
-    "terminal value 122.4% of EV",
-    "DCF 0.02x the share price"
+    "terminal value 121.8% of EV",
+    "DCF 0.05x the share price"
    ],
    "gates": {
     "history": {
@@ -12283,7 +12280,7 @@
    "state": "covered",
    "addedToIndex": "2021-04-20",
    "fiscalYearEnd": "0930",
-   "capturedAt": "2026-12-09T07:26:08.240Z",
+   "capturedAt": "2026-12-09T09:21:55.465Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13630,7 +13627,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.14x the share price: the forecast's first-year EBITDA of 2.6bn is 46% of the last twelve months' 5.7bn."
+   "review": "The default DCF is 0.14x the share price: the forecast's EBITDA margin falls from 41.6% over the last twelve months to 19.0% by year 5, the average of earlier years."
   },
   {
    "ticker": "STZ",
@@ -13678,7 +13675,7 @@
    "state": "covered",
    "addedToIndex": "2024-07-08",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:10.458Z",
+   "capturedAt": "2026-12-09T09:21:55.506Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14417,7 +14414,7 @@
    "state": "covered",
    "addedToIndex": "2014-01-24",
    "fiscalYearEnd": "1228",
-   "capturedAt": "2026-12-09T07:26:12.841Z",
+   "capturedAt": "2026-12-09T09:21:55.578Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14567,8 +14564,7 @@
    "fiscalYearEnd": "0331",
    "capturedAt": "2026-12-09T07:26:13.184Z",
    "flags": [
-    "WACC 25.7%",
-    "DCF 0.07x the share price"
+    "DCF 0.18x the share price"
    ],
    "gates": {
     "history": {
@@ -14593,7 +14589,7 @@
      "pass": true
     }
    },
-   "review": "Unlevered free cash flow (843m) is above EBITDA (647m) in 2027: working capital releases 211m and tax is a credit of 188m. 2 more checks failed too."
+   "review": "Unlevered free cash flow (845m) is above EBITDA (649m) in 2027: working capital releases 211m and tax is a credit of 188m. 2 more checks failed too."
   },
   {
    "ticker": "TWLO",
@@ -14756,7 +14752,7 @@
    "state": "covered",
    "addedToIndex": "2015-09-03",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:13.742Z",
+   "capturedAt": "2026-12-09T09:21:55.654Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15446,7 +15442,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.21x the share price: the forecast's first-year EBITDA of 5.0bn is 65% of the last twelve months' 7.7bn."
+   "review": "The default DCF is 0.21x the share price: the forecast's EBITDA margin falls from 37.5% over the last twelve months to 22.1% by year 5, the average of earlier years."
   },
   {
    "ticker": "VTR",
@@ -15467,14 +15463,12 @@
    "sic": "2834",
    "group": "Pharmaceuticals",
    "gicsSector": "Health Care",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "2004-04-23",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:15.255Z",
    "flags": [
-    "net debt 96.5x EBITDA",
-    "WACC 24.6%",
-    "DCF 0.00x the share price"
+    "net debt 96.5x EBITDA"
    ],
    "gates": {
     "history": {
@@ -15498,8 +15492,7 @@
     "price": {
      "pass": true
     }
-   },
-   "review": "The default DCF is 0.00x the share price: the discount rate is 24.6%."
+   }
   },
   {
    "ticker": "VYLR",
@@ -16196,7 +16189,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.24x the share price: market value is 29x EBITDA against the DCF's 5.8x: the price holds growth beyond a five-year forecast fading to 2.5%."
+   "review": "The default DCF is 0.22x the share price: market value is 29x EBITDA against the DCF's 5.4x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "YUM",
@@ -16205,7 +16198,7 @@
    "sic": "5812",
    "group": "Restaurants",
    "gicsSector": "Consumer Discretionary",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1997-10-06",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:19.144Z",
@@ -16232,7 +16225,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The last twelve months' EBITDA margin of 52.1% (4,581m on revenue of 8,797m) is 1.5x the five fiscal years' median of 33.9%, 115% in the quarter to 2026-09-30 alone: a one-off gain the filings did not tag, kept out of the starting margin."
   },
   {
    "ticker": "ZBH",
