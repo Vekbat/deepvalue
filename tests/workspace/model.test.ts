@@ -319,9 +319,16 @@ describe("workspace defaults", () => {
     // The median of three years' cover: 13.3x, 15.0x and 16.7x.
     expect(covered.creditRating?.interestCover).toBeCloseTo(180 / 12, 12);
     expect(covered.creditRating?.periods?.map((p) => p.label)).toEqual(["FY2025", "FY2024", "FY2023"]);
-    // 100m of interest: 1.6x, 1.8x and 2.0x cover, a median of 1.8x, rated B1/B+, 2.75% over.
+    // 100m of interest: 1.6x, 1.8x and 2.0x cover, a median of 1.8x. On 140m of net debt, 0.6 times EBITDA, that is an
+    // investment-grade balance sheet: rated no lower than Baa2/BBB.
     const stretched = company();
     stretched.annual.incomeStatements = stretched.annual.incomeStatements.map((s) => ({ ...s, interestExpense: 100 * M }));
+    const lowLeverage = defaultInputs(stretched, quote, reference).inputs.dcf;
+    expect(lowLeverage.creditRating).toMatchObject({ rating: "Baa2/BBB", cappedFrom: "B1/B+" });
+    expect(lowLeverage.creditRating?.leverage).toBeCloseTo(140 / 240, 2);
+    // On 840m of net debt, 3.5 times EBITDA, the cover rates it: B1/B+, 2.75% over.
+    stretched.annual.balanceSheets = stretched.annual.balanceSheets.map((b) => ({ ...b, totalDebt: 900 * M, netDebt: 840 * M }));
+    if (stretched.ltm.balanceSheet) stretched.ltm.balanceSheet = { ...stretched.ltm.balanceSheet, totalDebt: 900 * M, netDebt: 840 * M };
     const rated = defaultInputs(stretched, quote, reference).inputs.dcf;
     expect(rated.creditRating?.rating).toBe("B1/B+");
     expect(rated.preTaxCostOfDebt).toBeCloseTo(0.05 + 0.0275, 12);

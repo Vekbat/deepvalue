@@ -9,7 +9,7 @@ import { VALUATION_CASES, type ValuationCase } from "@/engines/shared/defaults";
 import { riskFreeBond } from "@/data/reference/local";
 import { risklessLocalRate } from "@/data/reference";
 import { displayCurrency, longDate, multiple, percent, perShare, projectionYearLabel, type FigureKind, moneyMillions, moneyUnit } from "@/workspace/format";
-import type { DcfSettings, WorkspaceInputs, WorkspaceResults } from "@/workspace/model";
+import { LOW_LEVERAGE, type DcfSettings, type WorkspaceInputs, type WorkspaceResults } from "@/workspace/model";
 import { setDcfSetting } from "@/workspace/store";
 import { tape, term, type Term } from "@/workspace/terms";
 
@@ -240,6 +240,12 @@ function costOfDebtBasis(defaults: WorkspaceInputs): string {
   const tail = " What the company pays on old debt can sit well below what new debt would cost.";
   if (rating.cappedFrom && rating.heldForCash) {
     return `Starting value: the risk-free rate plus Damodaran's default spread for a ${rating.rating.replace("-", "−")} rating, the table's lowest investment grade. ${cover.charAt(0).toUpperCase()}${cover.slice(1)} alone earns ${rating.cappedFrom}, but the company holds more cash than debt and could repay its lenders from it, so its debt is not a junk credit.${tail}`;
+  }
+  if (rating.cappedFrom && rating.ebitdaCover !== undefined && rating.ebitdaCoverPeriod !== undefined) {
+    return `Starting value: the risk-free rate plus Damodaran's default spread for a ${rating.rating.replace("-", "−")} rating, the table's lowest investment grade. ${cover.charAt(0).toUpperCase()}${cover.slice(1)} alone earns ${rating.cappedFrom}, but EBITDA covers interest ${rating.ebitdaCover.toFixed(1)} times in ${rating.ebitdaCoverPeriod}, more than the four times an investment-grade borrower's does. The latest period carries the interest on the company's debt as it stands now; the years before it may carry debt since repaid.${tail}`;
+  }
+  if (rating.cappedFrom && rating.leverage !== undefined) {
+    return `Starting value: the risk-free rate plus Damodaran's default spread for a ${rating.rating.replace("-", "−")} rating, the table's lowest investment grade. ${cover.charAt(0).toUpperCase()}${cover.slice(1)} alone earns ${rating.cappedFrom}, but net debt is ${rating.leverage.toFixed(1)} times the last twelve months' EBITDA, under the ${LOW_LEVERAGE} times at the middle of what S&P's corporate method calls intermediate financial risk (2 to 3 times), which for a business of satisfactory risk anchors at bbb/bbb−.${tail}`;
   }
   if (rating.cappedFrom && rating.ebitdaCover !== undefined) {
     return `Starting value: the risk-free rate plus Damodaran's default spread for a ${rating.rating.replace("-", "−")} rating, the table's lowest investment grade. ${cover.charAt(0).toUpperCase()}${cover.slice(1)} alone earns ${rating.cappedFrom}, but EBIT is after depreciation and the amortisation of acquired intangibles, neither paid out in cash in the year: EBITDA covers interest ${rating.ebitdaCover.toFixed(1)} times over the same periods, more than the four times an investment-grade borrower's does.${tail}`;

@@ -155,8 +155,12 @@ export interface DcfSettings {
     cappedFrom?: string;
     /** True when the rating was held at Baa2/BBB because the company holds more cash than debt. */
     heldForCash?: boolean;
-    /** Set when the rating was held at Baa2/BBB because EBITDA covers interest more than four times: the median cover. */
+    /** Set when the rating was held at Baa2/BBB because EBITDA covers interest more than four times: the cover. */
     ebitdaCover?: number;
+    /** With ebitdaCover: the period whose cover it is, when the latest period's alone was above four times. */
+    ebitdaCoverPeriod?: string;
+    /** Set when the rating was held at Baa2/BBB because net debt is under 2.5 times the last twelve months' EBITDA. */
+    leverage?: number;
   } | null;
   /**
    * Where the debt weight and the beta's leverage came from: the peers' median at market value (a target structure),
@@ -400,7 +404,9 @@ export function defaultDcfSettings(
   // lenders look through gross interest to a borrower that could repay them from the bank.
   const netCash = entry.totalDebt > 0 && entry.netDebt + entry.longTermInvestments < 0;
   // Held at no lower than investment grade when cash and short-term investments alone exceed the debt.
-  const rating = creditRatingFor(financials, { netCash, hasDebt: entry.totalDebt > 0, holdsNetCash: entry.netDebt < 0 });
+  // Leverage on the latest balance sheet and the last twelve months' EBITDA (one-offs out), before long-term investments.
+  const netDebtToEbitda = entry.ltmEbitda > 0 ? entry.netDebt / entry.ltmEbitda : null;
+  const rating = creditRatingFor(financials, { netCash, hasDebt: entry.totalDebt > 0, holdsNetCash: entry.netDebt < 0, netDebtToEbitda });
   const grade = { rating: rating.rating, spread: rating.spread };
   const interestCover = rating.interestCover;
   const ratedCostOfDebt = clamp(reference.riskFreeRate + grade.spread, reference.riskFreeRate, 0.25);
@@ -497,6 +503,8 @@ export function defaultDcfSettings(
       ...(rating.cappedFrom ? { cappedFrom: rating.cappedFrom } : {}),
       ...(rating.heldForCash ? { heldForCash: true } : {}),
       ...(rating.ebitdaCover !== undefined ? { ebitdaCover: rating.ebitdaCover } : {}),
+      ...(rating.ebitdaCoverPeriod !== undefined ? { ebitdaCoverPeriod: rating.ebitdaCoverPeriod } : {}),
+      ...(rating.leverage !== undefined ? { leverage: rating.leverage } : {}),
     },
     capitalBasis,
     debtWeightBasis,
@@ -523,6 +531,13 @@ export const WEAKEST_RATING = "B3/B-";
 export const NET_CASH_RATING = "Baa2/BBB";
 /** EBITDA ÷ interest above which a company is rated no lower than NET_CASH_RATING, whatever its EBIT cover. */
 export const EBITDA_COVER_FLOOR = 4;
+/**
+ * Net debt ÷ the last twelve months' EBITDA below which a company is rated no lower than NET_CASH_RATING, whatever its
+ * interest cover. S&P's corporate method calls debt of 2 to 3 times EBITDA "intermediate" financial risk, which for a
+ * business of satisfactory risk anchors at bbb/bbb−; 2.5 times is the middle of that band. Interest cover alone reads a
+ * company that has just repaid debt, or pays a high coupon on a little of it, as a junk credit its balance sheet is not.
+ */
+export const LOW_LEVERAGE = 2.5;
 
 /**
  * The synthetic credit rating: the median of three years' interest cover (EBIT ÷ interest), each on the statements as
@@ -534,7 +549,7 @@ export const EBITDA_COVER_FLOOR = 4;
  */
 export function creditRatingFor(
   financials: HistoricalFinancials,
-  options: { netCash: boolean; hasDebt: boolean; holdsNetCash?: boolean },
+  options: { netCash: boolean; hasDebt: boolean; holdsNetCash?: boolean; netDebtToEbitda?: number | null },
 ): {
   rating: string;
   spread: number;
@@ -542,8 +557,12 @@ export function creditRatingFor(
   periods: { label: string; cover: number | null }[];
   cappedFrom?: string;
   heldForCash?: boolean;
-  /** Set when the rating was held at Baa2/BBB because EBITDA covers interest more than four times: that median cover. */
+  /** Set when the rating was held at Baa2/BBB because EBITDA covers interest more than four times: that cover. */
   ebitdaCover?: number;
+  /** With ebitdaCover: the latest period's cover, when it alone was above four times (the median of the three was not). */
+  ebitdaCoverPeriod?: string;
+  /** Set when the rating was held at Baa2/BBB because net debt is under 2.5 times EBITDA: that multiple. */
+  leverage?: number;
 } {
   const annual = financials.annual.incomeStatements;
   const latestYear = annual.at(-1);
@@ -593,8 +612,17 @@ export function creditRatingFor(
     ebitdaCovers.length === periods.length && ebitdaCovers.length > 0
       ? ebitdaCovers.length % 2 ? ebitdaCovers[ebitdaMid]! : (ebitdaCovers[ebitdaMid - 1]! + ebitdaCovers[ebitdaMid]!) / 2
       : null;
-  const earnsInvestmentGrade = ebitdaCover !== null && ebitdaCover > EBITDA_COVER_FLOOR;
-  const floor = CREDIT_RATINGS.grades.find((g) => g.rating === (cashCovers || earnsInvestmentGrade ? NET_CASH_RATING : WEAKEST_RATING))!;
+  // The latest period's cover as well as the median: it carries the interest on the debt as it stands now, where the
+  // fiscal years' carry debt since repaid (DuPont's 7.2bn before the Qnity spin-off, 3.1bn after: 1.7x in FY2025, 8.3x
+  // over the last twelve months). Both are on EBITDA with the one-off items out (the statements here are adjusted).
+  const latestCover = periods[0]?.ebitdaCover ?? null;
+  const medianEarns = ebitdaCover !== null && ebitdaCover > EBITDA_COVER_FLOOR;
+  const latestEarns = !medianEarns && latestCover !== null && latestCover > EBITDA_COVER_FLOOR;
+  const earnsInvestmentGrade = medianEarns || latestEarns;
+  // Low leverage: net debt under 2.5 times EBITDA is an investment-grade balance sheet whatever the interest cover says.
+  const leverage = options.netDebtToEbitda ?? null;
+  const lowLeverage = !earnsInvestmentGrade && leverage !== null && leverage > 0 && leverage < LOW_LEVERAGE;
+  const floor = CREDIT_RATINGS.grades.find((g) => g.rating === (cashCovers || earnsInvestmentGrade || lowLeverage ? NET_CASH_RATING : WEAKEST_RATING))!;
   const capped = grade.spread > floor.spread;
   const allNull = periods.length > 0 && periods.every((p) => p.cover === null);
   return {
@@ -604,7 +632,9 @@ export function creditRatingFor(
     periods: periods.map(({ label, cover }) => ({ label, cover })),
     ...(capped ? { cappedFrom: grade.rating } : {}),
     ...(capped && cashCovers ? { heldForCash: true } : {}),
-    ...(capped && !cashCovers && earnsInvestmentGrade ? { ebitdaCover: ebitdaCover! } : {}),
+    ...(capped && !cashCovers && medianEarns ? { ebitdaCover: ebitdaCover! } : {}),
+    ...(capped && !cashCovers && latestEarns ? { ebitdaCover: latestCover!, ebitdaCoverPeriod: periods[0]!.label } : {}),
+    ...(capped && !cashCovers && lowLeverage ? { leverage } : {}),
   };
 }
 
