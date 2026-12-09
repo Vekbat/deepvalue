@@ -1,185 +1,176 @@
 {
  "A": {
-  "group": "Life Sciences Tools & Services",
+  "group": "Life science tools and instruments",
   "tickers": [
    "WAT",
-   "ILMN",
    "MTD",
-   "CRL",
-   "IQV",
-   "DHR"
+   "TMO",
+   "DHR",
+   "RVTY"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "ABBV": {
-  "group": "Biotechnology",
+  "group": "Large-cap biopharma",
   "tickers": [
    "AMGN",
    "GILD",
+   "BMY",
    "REGN",
-   "VRTX",
-   "BIIB",
-   "INCY"
+   "VRTX"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "ABNB": {
-  "group": "Hotels, Resorts & Cruise Lines",
+  "group": "Online travel and lodging",
   "tickers": [
-   "HLT",
+   "BKNG",
    "EXPE",
-   "NCLH",
-   "RCL",
    "MAR",
-   "CCL"
+   "HLT",
+   "DASH"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "ABT": {
-  "group": "Health Care Equipment",
+  "group": "Diversified medical devices",
   "tickers": [
    "MDT",
    "SYK",
-   "GEHC",
    "BSX",
    "BDX",
-   "BAX"
+   "GEHC"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "ACN": {
-  "group": "IT Consulting & Other Services",
+  "group": "IT consulting and services",
   "tickers": [
-   "IBM",
    "CTSH",
+   "IBM",
    "IT",
-   "AKAM",
-   "FICO"
+   "LDOS",
+   "BR"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in IT Consulting & Other Services; filled from the Information Technology sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Gartner, Leidos and Broadridge stand in for the thin set of listed IT-services peers."
  },
  "ADBE": {
-  "group": "Application Software",
+  "group": "Application software",
   "tickers": [
-   "INTU",
    "CRM",
+   "INTU",
+   "ADSK",
    "WDAY",
-   "SNPS",
-   "ORCL",
-   "ADSK"
+   "NOW"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "ADI": {
-  "group": "Semiconductors",
+  "group": "Analog semiconductors",
   "tickers": [
-   "NXPI",
    "TXN",
-   "MRVL",
-   "ON",
+   "NXPI",
    "MCHP",
-   "QCOM"
+   "ON",
+   "MPWR"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "ADM": {
-  "group": "Agricultural Products & Services",
+  "group": "Agricultural processing and commodities",
   "tickers": [
    "BG",
-   "PEP",
    "TSN",
-   "KO",
-   "MDLZ"
+   "SYY",
+   "HRL",
+   "CF"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Agricultural Products & Services; filled from the Consumer Staples sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Compared with ag processors and low-margin food producers/distributors plus fertilizer for farm-cycle exposure."
  },
  "ADP": {
-  "group": "Human Resource & Employment Services",
+  "group": "Payroll and HR outsourcing",
   "tickers": [
    "PAYX",
-   "LDOS",
-   "VRSK",
-   "URI",
-   "UBER"
+   "WDAY",
+   "BR",
+   "CPAY",
+   "FIS"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Human Resource & Employment Services; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "ADSK": {
-  "group": "Application Software",
+  "group": "Design and engineering software",
   "tickers": [
-   "PLTR",
-   "SNPS",
-   "WDAY",
+   "PTC",
+   "TRMB",
+   "ADBE",
    "CDNS",
-   "DDOG",
-   "TRMB"
+   "SNPS"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "AEE": {
-  "group": "Multi-Utilities",
+  "group": "Regulated electric and gas utilities",
   "tickers": [
    "CMS",
-   "CNP",
-   "NI",
-   "SRE",
-   "PNW",
-   "D"
+   "WEC",
+   "LNT",
+   "EVRG",
+   "PNW"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "AEP": {
-  "group": "Electric Utilities",
+  "group": "Regulated electric utilities",
   "tickers": [
-   "VST",
-   "EXC",
-   "EIX",
+   "DUK",
    "SO",
-   "CEG",
-   "FE"
+   "ETR",
+   "WEC",
+   "D"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Merchant generators were dropped; AEP is a regulated, wires-heavy utility."
  },
  "AKAM": {
-  "group": "Internet Services & Infrastructure",
+  "group": "Internet infrastructure and security",
   "tickers": [
+   "FFIV",
    "GDDY",
    "VRSN",
-   "FICO",
-   "ACN",
+   "FTNT",
    "DDOG"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Internet Services & Infrastructure; filled from the Information Technology sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "ALB": {
-  "group": "Specialty Chemicals",
+  "group": "Commodity and specialty chemicals",
   "tickers": [
-   "IFF",
-   "PPG",
-   "ECL",
-   "SHW",
-   "LYB"
+   "LYB",
+   "DOW",
+   "MOS",
+   "CF",
+   "PPG"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "No lithium peers are in the data; compared with cyclical commodity chemical and fertilizer producers."
  },
  "ALGN": {
-  "group": "Health Care Supplies",
+  "group": "Mid-cap medical devices",
   "tickers": [
    "COO",
-   "WST",
    "DXCM",
    "PODD",
-   "RMD"
+   "RMD",
+   "EW"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Health Care Supplies; filled from the Health Care sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Dental aligners have no listed pure peer, so it is valued with growth medical device makers."
  },
  "ALLE": {
-  "group": "Building Products",
+  "group": "Building products",
   "tickers": [
    "AOS",
    "LII",
@@ -188,80 +179,76 @@
    "TT",
    "JCI"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "AMAT": {
-  "group": "Semiconductor Materials & Equipment",
+  "group": "Semiconductor equipment",
   "tickers": [
    "LRCX",
    "KLAC",
-   "Q",
    "TER",
-   "FLEX"
+   "Q"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Semiconductor Materials & Equipment; filled from the Information Technology sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Only four peers: few chip-equipment makers are in the data set."
  },
  "AMCR": {
-  "group": "Paper & Plastic Packaging Products & Materials",
+  "group": "Packaging",
   "tickers": [
    "IP",
    "SW",
    "PKG",
    "AVY",
-   "SHW"
+   "BALL"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Paper & Plastic Packaging Products & Materials; filled from the Materials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "AMD": {
-  "group": "Semiconductors",
+  "group": "Digital and AI chips",
   "tickers": [
-   "QCOM",
+   "NVDA",
    "INTC",
    "AVGO",
-   "TXN",
-   "MU",
-   "ADI"
+   "QCOM",
+   "MRVL"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "AME": {
-  "group": "Electrical Components & Equipment",
+  "group": "Electronic instruments and automation",
   "tickers": [
+   "ROP",
+   "TDY",
    "ROK",
-   "VRT",
-   "BE",
    "EMR",
-   "ETN"
+   "FTV"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "AMGN": {
-  "group": "Biotechnology",
+  "group": "Large-cap biotechnology",
   "tickers": [
    "GILD",
    "ABBV",
    "REGN",
    "VRTX",
-   "BIIB",
-   "INCY"
+   "BIIB"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "ANET": {
-  "group": "Communications Equipment",
+  "group": "Networking equipment",
   "tickers": [
-   "MSI",
+   "CSCO",
    "CIEN",
    "LITE",
-   "FFIV",
-   "CSCO"
+   "COHR",
+   "FFIV"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "AOS": {
-  "group": "Building Products",
+  "group": "Building products",
   "tickers": [
    "ALLE",
    "LII",
@@ -270,34 +257,33 @@
    "TT",
    "JCI"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "APD": {
-  "group": "Industrial Gases",
+  "group": "Industrial gases and specialty chemicals",
   "tickers": [
    "LIN",
-   "MOS",
-   "IFF",
+   "ECL",
    "PPG",
-   "ECL"
+   "IFF",
+   "SHW"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Industrial Gases; filled from the Materials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Linde is the only other industrial gas company; the rest are large specialty chemical groups."
  },
  "APH": {
-  "group": "Electronic Components",
+  "group": "Connectors and electronic components",
   "tickers": [
+   "TEL",
    "GLW",
-   "COHR",
-   "FLEX",
-   "AMAT",
-   "JBL"
+   "AME",
+   "HUBB",
+   "VRT"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Electronic Components; filled from the Information Technology sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "APP": {
-  "group": "Advertising",
+  "group": "Digital advertising and mobile games",
   "tickers": [
    "OMC",
    "TTWO",
@@ -305,274 +291,259 @@
    "META",
    "GOOGL"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Advertising; filled from the Communication Services sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "APTV": {
-  "group": "Automotive Parts & Equipment",
+  "group": "Auto parts and equipment",
   "tickers": [
-   "TSLA",
    "GM",
    "F",
-   "AZO",
-   "RCL"
+   "TSLA",
+   "CMI",
+   "PCAR"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Automotive Parts & Equipment; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Compared with automakers it supplies and other vehicle component makers."
  },
  "ATO": {
-  "group": "Gas Utilities",
+  "group": "Gas distribution utilities",
   "tickers": [
-   "AWK",
-   "LNT",
-   "PNW",
-   "EVRG",
-   "NI"
+   "NI",
+   "CNP",
+   "SRE",
+   "WEC",
+   "AEE"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Gas Utilities; filled from the Utilities sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "No other pure gas utility in the set, so peers are gas-heavy regulated utilities."
  },
  "AVGO": {
-  "group": "Semiconductors",
+  "group": "Large-cap semiconductors",
   "tickers": [
-   "INTC",
-   "MU",
+   "NVDA",
    "AMD",
    "QCOM",
-   "NVDA",
+   "MRVL",
    "TXN"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "AVY": {
-  "group": "Paper & Plastic Packaging Products & Materials",
+  "group": "Packaging",
   "tickers": [
    "PKG",
    "AMCR",
    "IP",
    "SW",
-   "IFF"
+   "BALL"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Paper & Plastic Packaging Products & Materials; filled from the Materials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "AWK": {
-  "group": "Water Utilities",
+  "group": "Regulated utilities",
   "tickers": [
    "ATO",
-   "PNW",
-   "EVRG",
-   "LNT",
-   "NI"
+   "ED",
+   "AEE",
+   "CMS",
+   "WEC"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Water Utilities; filled from the Utilities sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "No other water utility is in the data, so it is compared with low-risk, fully regulated utilities."
  },
  "AXON": {
-  "group": "Aerospace & Defense",
+  "group": "Public safety and defense technology",
   "tickers": [
-   "HWM",
-   "TDG",
-   "HII",
-   "TXT",
-   "NOC",
-   "GE"
+   "MSI",
+   "TDY",
+   "ZBRA",
+   "TYL",
+   "PLTR"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Axon is valued more like a high-growth technology company than a defense prime."
  },
  "AZO": {
-  "group": "Automotive Retail",
+  "group": "Auto parts retail",
   "tickers": [
    "ORLY",
-   "CVNA",
-   "APTV",
-   "RCL",
-   "MGM"
+   "GPC",
+   "TSCO",
+   "HD",
+   "LOW"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Automotive Retail; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "BA": {
-  "group": "Aerospace & Defense",
+  "group": "Aerospace and defense primes",
   "tickers": [
+   "GE",
    "RTX",
    "LMT",
    "GD",
-   "GE",
    "NOC",
-   "TXT"
+   "HWM"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Boeing EBITDA is depressed, so P/E and EV/Sales cross-checks matter more."
  },
  "BALL": {
-  "group": "Metal, Glass & Plastic Containers",
+  "group": "Packaging",
   "tickers": [
-   "PPG",
-   "ECL",
-   "APD",
-   "MOS",
-   "IFF"
+   "AMCR",
+   "SW",
+   "PKG",
+   "IP",
+   "AVY"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Metal, Glass & Plastic Containers; filled from the Materials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "BAX": {
-  "group": "Health Care Equipment",
+  "group": "Hospital products and medical devices",
   "tickers": [
-   "ISRG",
-   "ZBH",
    "BDX",
-   "EW",
-   "BSX",
+   "STE",
+   "MDT",
+   "ZBH",
    "GEHC"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "BBY": {
-  "group": "Computer & Electronics Retail",
+  "group": "Consumer electronics and big-box retail",
   "tickers": [
-   "WSM",
-   "NKE",
-   "SBUX",
-   "DHI",
-   "LEN"
+   "AMZN",
+   "WMT",
+   "TGT",
+   "COST",
+   "HD"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Computer & Electronics Retail; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "BDX": {
-  "group": "Health Care Equipment",
+  "group": "Medical technology and consumables",
   "tickers": [
-   "BSX",
-   "GEHC",
-   "SYK",
    "BAX",
-   "ISRG",
+   "STE",
+   "WST",
+   "ABT",
    "MDT"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "BE": {
-  "group": "Electrical Components & Equipment",
+  "group": "Power generation and electrification equipment",
   "tickers": [
-   "AME",
-   "ROK",
+   "GEV",
+   "GNRC",
+   "FSLR",
    "VRT",
-   "EMR",
    "ETN"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "BF-B": {
-  "group": "Distillers & Vintners",
+  "group": "Alcoholic and branded beverages",
   "tickers": [
    "STZ",
-   "MNST",
-   "KDP",
    "KO",
-   "PEP"
+   "PEP",
+   "KDP",
+   "MO"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Distillers & Vintners; filled from the Consumer Staples sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Spirits has only one listed peer, so branded beverage and premium-brand names fill out the set."
  },
  "BG": {
-  "group": "Agricultural Products & Services",
+  "group": "Agricultural processing and commodities",
   "tickers": [
    "ADM",
-   "PEP",
    "TSN",
-   "KO",
-   "MDLZ"
+   "SYY",
+   "HRL",
+   "CF"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Agricultural Products & Services; filled from the Consumer Staples sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "BIIB": {
-  "group": "Biotechnology",
+  "group": "Mid-cap biotechnology",
   "tickers": [
-   "VRTX",
-   "REGN",
-   "INCY",
-   "GILD",
    "AMGN",
-   "MRNA"
+   "GILD",
+   "REGN",
+   "VRTX",
+   "INCY"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "BKNG": {
-  "group": "Hotels, Resorts & Cruise Lines",
+  "group": "Online travel and lodging",
   "tickers": [
-   "CCL",
-   "MAR",
-   "RCL",
-   "EXPE",
    "ABNB",
-   "HLT"
+   "EXPE",
+   "MAR",
+   "HLT",
+   "DASH"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "BKR": {
-  "group": "Oil & Gas Equipment & Services",
+  "group": "Oilfield services and energy equipment",
   "tickers": [
-   "HAL",
    "SLB",
-   "EOG",
-   "OXY",
-   "DVN"
+   "HAL",
+   "GEV",
+   "EMR"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Oil & Gas Equipment & Services; filled from the Energy sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Only two other oilfield service firms are in the data, so industrial energy-equipment makers fill the set."
  },
  "BMY": {
-  "group": "Pharmaceuticals",
+  "group": "Large-cap pharmaceuticals",
   "tickers": [
    "PFE",
    "MRK",
    "LLY",
    "JNJ",
-   "VTRS",
-   "ZTS"
+   "ABBV"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "BR": {
-  "group": "Data Processing & Outsourced Services",
+  "group": "Fintech and data processing services",
   "tickers": [
-   "ALLE",
-   "UBER",
-   "EFX",
-   "ROL",
-   "URI"
+   "ADP",
+   "PAYX",
+   "JKHY",
+   "FIS",
+   "FISV"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Data Processing & Outsourced Services; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "BSX": {
-  "group": "Health Care Equipment",
+  "group": "Cardiovascular and medical devices",
   "tickers": [
-   "GEHC",
-   "BDX",
-   "SYK",
    "MDT",
-   "BAX",
+   "SYK",
+   "ABT",
+   "EW",
    "ISRG"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "CAH": {
-  "group": "Health Care Distributors",
+  "group": "Healthcare and wholesale distributors",
   "tickers": [
    "COR",
    "MCK",
    "HSIC",
-   "CI",
-   "CNC"
+   "SYY"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Health Care Distributors; filled from the Health Care sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Only three listed healthcare distributors exist, so Sysco is added as a thin-margin distribution peer."
  },
  "CARR": {
-  "group": "Building Products",
+  "group": "Building products",
   "tickers": [
    "TT",
    "JCI",
@@ -581,181 +552,178 @@
    "ALLE",
    "AOS"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "CASY": {
-  "group": "Food Retail",
+  "group": "Convenience and rural retail",
   "tickers": [
    "KR",
+   "DG",
    "DLTR",
-   "CL",
-   "GIS",
-   "KDP"
+   "TSCO",
+   "WMT"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Food Retail; filled from the Consumer Staples sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "CBRE": {
-  "group": "Real Estate Services",
+  "group": "Business and facilities services",
   "tickers": [
-   "CSGP"
+   "CSGP",
+   "J",
+   "ACN",
+   "CTAS",
+   "EME"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "No commercial real estate services peers beyond CoStar are in the data; used outsourced services and project management companies since CBRE is mostly leasing, facilities and project management."
  },
  "CCL": {
-  "group": "Hotels, Resorts & Cruise Lines",
+  "group": "Cruise lines",
   "tickers": [
-   "MAR",
-   "BKNG",
    "RCL",
-   "EXPE",
-   "ABNB",
-   "HLT"
+   "NCLH",
+   "BKNG",
+   "MAR",
+   "EXPE"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Only three cruise lines are in the S&P 500, so travel platforms and lodging fill the set."
  },
  "CDNS": {
-  "group": "Application Software",
+  "group": "Electronic design automation and engineering software",
   "tickers": [
-   "PLTR",
-   "ADSK",
-   "DDOG",
    "SNPS",
-   "TRMB",
-   "WDAY"
+   "ADSK",
+   "PTC",
+   "KEYS",
+   "TRMB"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "CDW": {
-  "group": "Technology Distributors",
+  "group": "IT distribution and resale",
   "tickers": [
-   "ADBE",
-   "LRCX",
-   "INTU",
-   "CTSH",
-   "TXN"
+   "DELL",
+   "HPQ",
+   "GWW",
+   "FAST",
+   "CTSH"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Technology Distributors; filled from the Information Technology sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "No IT distributors are in the data set, so it is compared with hardware vendors, industrial distributors and IT services."
  },
  "CEG": {
-  "group": "Electric Utilities",
+  "group": "Nuclear and merchant power generators",
   "tickers": [
-   "SO",
-   "DUK",
-   "EXC",
-   "AEP",
    "VST",
-   "EIX"
+   "NRG",
+   "PEG",
+   "SO",
+   "DUK"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Compared with merchant generators plus utilities with large nuclear fleets."
  },
  "CF": {
-  "group": "Fertilizers & Agricultural Chemicals",
+  "group": "Fertilizers and commodity chemicals",
   "tickers": [
    "MOS",
-   "ALB",
-   "IFF",
+   "LYB",
+   "DOW",
    "APD",
-   "PPG"
+   "ALB"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Fertilizers & Agricultural Chemicals; filled from the Materials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Mosaic is the only other fertilizer company; the rest are commodity chemical and ammonia-linked producers."
  },
  "CHD": {
-  "group": "Household Products",
+  "group": "Household and personal care",
   "tickers": [
    "CLX",
-   "KMB",
    "CL",
-   "EL",
-   "PG"
+   "KMB",
+   "PG",
+   "EL"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Household Products; filled from the Consumer Staples sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "CHRW": {
-  "group": "Air Freight & Logistics",
+  "group": "Freight brokerage and logistics",
   "tickers": [
    "EXPD",
+   "JBHT",
    "UPS",
    "FDX",
-   "LDOS",
-   "URI"
+   "ODFL"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Air Freight & Logistics; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "CHTR": {
-  "group": "Cable & Satellite",
+  "group": "Cable and broadband",
   "tickers": [
    "CMCSA",
-   "TMUS",
-   "SKYD",
    "T",
-   "VZ"
+   "VZ",
+   "TMUS"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Cable & Satellite; filled from the Communication Services sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Comcast is the only other cable company; telecom carriers complete the set."
  },
  "CI": {
-  "group": "Health Care Services",
+  "group": "Managed care and pharmacy benefits",
   "tickers": [
+   "UNH",
+   "ELV",
    "CVS",
-   "LH",
-   "DVA",
-   "DGX",
+   "HUM",
    "CNC"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Health Care Services; filled from the Health Care sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "CIEN": {
-  "group": "Communications Equipment",
+  "group": "Optical and networking equipment",
   "tickers": [
    "LITE",
-   "FFIV",
+   "COHR",
    "ANET",
-   "MSI",
-   "CSCO"
+   "CSCO",
+   "GLW"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "CL": {
-  "group": "Household Products",
+  "group": "Household and personal care",
   "tickers": [
    "KMB",
    "CLX",
    "CHD",
-   "EL",
-   "PG"
+   "PG",
+   "EL"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Household Products; filled from the Consumer Staples sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "CLX": {
-  "group": "Household Products",
+  "group": "Household and personal care",
   "tickers": [
    "CHD",
    "KMB",
    "CL",
-   "EL",
-   "PG"
+   "PG",
+   "EL"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Household Products; filled from the Consumer Staples sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "CMCSA": {
-  "group": "Cable & Satellite",
+  "group": "Cable and broadband",
   "tickers": [
    "CHTR",
    "T",
    "VZ",
    "TMUS",
-   "SKYD"
+   "DIS"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Cable & Satellite; filled from the Communication Services sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Compared mainly with cable and telecom carriers (largest segment); Disney added for the NBCUniversal media business."
  },
  "CMG": {
   "group": "Restaurants",
@@ -766,433 +734,417 @@
    "DPZ",
    "SBUX"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "CMI": {
-  "group": "Construction Machinery & Heavy Transportation Equipment",
+  "group": "Engines and heavy vehicle equipment",
   "tickers": [
    "PCAR",
    "CAT",
+   "DE",
    "WAB",
-   "ETN",
-   "JCI"
+   "ETN"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Construction Machinery & Heavy Transportation Equipment; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "CMS": {
-  "group": "Multi-Utilities",
+  "group": "Regulated electric and gas utilities",
   "tickers": [
    "AEE",
-   "CNP",
+   "WEC",
+   "LNT",
    "NI",
-   "SRE",
-   "PNW",
-   "D"
+   "EVRG"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "CNC": {
-  "group": "Managed Health Care",
+  "group": "Managed care",
   "tickers": [
    "ELV",
-   "HUM",
    "UNH",
+   "HUM",
    "CI",
-   "CAH"
+   "CVS"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Managed Health Care; filled from the Health Care sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "CNP": {
-  "group": "Multi-Utilities",
+  "group": "Regulated electric and gas utilities",
   "tickers": [
+   "NI",
    "CMS",
    "AEE",
    "SRE",
-   "NI",
-   "PNW",
-   "D"
+   "ETR"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "COHR": {
-  "group": "Electronic Components",
+  "group": "Photonics and optical components",
   "tickers": [
+   "LITE",
+   "CIEN",
    "GLW",
-   "APH",
-   "ROP",
-   "KEYS",
-   "TER"
+   "TDY",
+   "APH"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Electronic Components; filled from the Information Technology sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "COO": {
-  "group": "Health Care Supplies",
+  "group": "Eye care and medical devices",
   "tickers": [
    "ALGN",
-   "WST",
-   "MTD",
-   "ILMN",
-   "DXCM"
+   "EW",
+   "RMD",
+   "STE",
+   "ZBH"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Health Care Supplies; filled from the Health Care sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Compared with eye-care and mid-cap device makers because contact lenses and women's health have no listed pure peer."
  },
  "COP": {
-  "group": "Oil & Gas Exploration & Production",
+  "group": "Oil and gas producers",
   "tickers": [
    "EOG",
    "OXY",
    "DVN",
    "FANG",
-   "EXE",
-   "EQT"
+   "XOM"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Gas-weighted EXE and EQT were dropped; ConocoPhillips is oil-weighted."
  },
  "COR": {
-  "group": "Health Care Distributors",
+  "group": "Healthcare and wholesale distributors",
   "tickers": [
    "MCK",
    "CAH",
    "HSIC",
-   "CI",
-   "CVS"
+   "SYY"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Health Care Distributors; filled from the Health Care sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Only three listed healthcare distributors exist, so Sysco is added as a thin-margin distribution peer."
  },
  "CPAY": {
-  "group": "Transaction & Payment Processing Services",
+  "group": "Payments and processing",
   "tickers": [
-   "JKHY",
    "GPN",
    "FIS",
    "FISV",
-   "XYZ",
-   "PYPL"
+   "PYPL",
+   "MA"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "CPRT": {
-  "group": "Diversified Support Services",
+  "group": "Online auctions and marketplaces",
   "tickers": [
+   "EBAY",
+   "CSGP",
    "CTAS",
-   "LDOS",
-   "GNRC",
-   "FTV",
-   "ALLE"
+   "ROL",
+   "URI"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Diversified Support Services; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "No listed salvage-auction peer is available; compared with online marketplaces and asset-heavy recurring-service compounders."
  },
  "CRH": {
-  "group": "Construction Materials",
+  "group": "Construction materials and building products",
   "tickers": [
    "VMC",
    "MLM",
-   "NUE",
-   "LIN",
-   "DOW"
+   "MAS",
+   "CARR",
+   "FERG"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Construction Materials; filled from the Materials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Aggregates peers plus building products names, since CRH also sells building products."
  },
  "CRL": {
-  "group": "Life Sciences Tools & Services",
+  "group": "Contract research and life science tools",
   "tickers": [
-   "MTD",
-   "ILMN",
-   "WAT",
-   "A",
    "IQV",
-   "DHR"
+   "TMO",
+   "DHR",
+   "RVTY",
+   "A"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "CRWD": {
-  "group": "Systems Software",
+  "group": "Cybersecurity software",
   "tickers": [
-   "TWLO",
-   "GEN",
-   "FTNT",
    "PANW",
-   "NOW",
-   "MSFT"
+   "FTNT",
+   "OKTA",
+   "GEN",
+   "DDOG"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "CSCO": {
-  "group": "Communications Equipment",
+  "group": "Networking equipment",
   "tickers": [
-   "MSI",
    "ANET",
-   "CIEN",
-   "LITE",
-   "FFIV"
+   "HPE",
+   "FTNT",
+   "FFIV",
+   "CIEN"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "CSGP": {
-  "group": "Real Estate Services",
+  "group": "Information services and data",
   "tickers": [
-   "CBRE"
+   "VRSK",
+   "EFX",
+   "FDS",
+   "MSCI",
+   "IT"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "No other real estate data company is in the data; used subscription data and analytics providers."
  },
  "CSX": {
-  "group": "Rail Transportation",
+  "group": "Railroads and freight transport",
   "tickers": [
    "NSC",
    "UNP",
-   "OTIS",
-   "SWK",
-   "TXT"
+   "JBHT",
+   "ODFL",
+   "UPS"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Rail Transportation; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Only three listed railroads are available; filled with freight carriers."
  },
  "CTAS": {
-  "group": "Diversified Support Services",
+  "group": "Route-based business services",
   "tickers": [
-   "LDOS",
-   "CPRT",
-   "WAB",
-   "TDG",
-   "NSC"
+   "ROL",
+   "ECL",
+   "ADP",
+   "PAYX",
+   "FAST"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Diversified Support Services; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "No listed uniform-rental peer is available, so it is compared with recurring route-based service companies."
  },
  "CTSH": {
-  "group": "IT Consulting & Other Services",
+  "group": "IT consulting and services",
   "tickers": [
-   "IBM",
    "ACN",
+   "IBM",
    "IT",
-   "INTU",
-   "ADBE"
+   "LDOS",
+   "BR"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in IT Consulting & Other Services; filled from the Information Technology sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "CVNA": {
-  "group": "Automotive Retail",
+  "group": "Used vehicles and online marketplaces",
   "tickers": [
+   "CPRT",
+   "EBAY",
    "AZO",
    "ORLY",
-   "MAR",
-   "CCL",
-   "MCD"
+   "AMZN"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Automotive Retail; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "No listed used-car retail peer; set uses vehicle remarketing, online marketplaces and auto retail."
  },
  "CVS": {
-  "group": "Health Care Services",
+  "group": "Managed care and pharmacy benefits",
   "tickers": [
+   "UNH",
    "CI",
-   "LH",
-   "DVA",
-   "DGX",
-   "MCK"
+   "ELV",
+   "HUM",
+   "CNC"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Health Care Services; filled from the Health Care sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Compared with managed care peers because insurance and pharmacy benefits drive most of its value."
  },
  "CVX": {
-  "group": "Integrated Oil & Gas",
+  "group": "Integrated oil and gas",
   "tickers": [
    "XOM",
-   "MPC",
-   "PSX",
-   "VLO",
-   "COP"
+   "COP",
+   "OXY",
+   "EOG",
+   "DVN"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Integrated Oil & Gas; filled from the Energy sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Refiners were dropped; only ExxonMobil is a true integrated peer, so large producers fill the set."
  },
  "D": {
-  "group": "Multi-Utilities",
+  "group": "Regulated electric utilities",
   "tickers": [
+   "DUK",
+   "SO",
+   "AEP",
    "ED",
-   "SRE",
-   "PCG",
-   "NEE",
-   "CNP",
-   "CMS"
+   "SRE"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Southeast and mid-Atlantic regulated utilities with large capital programs."
  },
  "DAL": {
-  "group": "Passenger Airlines",
+  "group": "Passenger airlines and travel",
   "tickers": [
    "UAL",
    "LUV",
-   "FDX",
-   "FDXF",
-   "CAT"
+   "CCL",
+   "RCL",
+   "NCLH"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Passenger Airlines; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Only three US airlines are available, so the set is filled with cruise lines as capital-intensive travel-demand names."
  },
  "DASH": {
-  "group": "Specialized Consumer Services",
+  "group": "Online marketplaces and platforms",
   "tickers": [
+   "UBER",
+   "AMZN",
    "EBAY",
    "ABNB",
-   "MGM",
-   "EXPE",
-   "PHM"
+   "BKNG"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Specialized Consumer Services; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "DD": {
-  "group": "Industrial Conglomerates",
+  "group": "Specialty chemicals and materials",
   "tickers": [
-   "MMM",
-   "HON",
-   "PAYX",
-   "BR",
-   "HUBB"
+   "ECL",
+   "PPG",
+   "IFF",
+   "AVY",
+   "MMM"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Industrial Conglomerates; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "DDOG": {
-  "group": "Application Software",
+  "group": "Cloud infrastructure software",
   "tickers": [
-   "TRMB",
-   "OKTA",
-   "CDNS",
-   "PTC",
-   "FICO",
-   "PLTR"
+   "NOW",
+   "CRWD",
+   "PLTR",
+   "TWLO",
+   "OKTA"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "DE": {
-  "group": "Agricultural & Farm Machinery",
+  "group": "Heavy and agricultural machinery",
   "tickers": [
-   "CMI",
-   "ETN",
    "CAT",
-   "JCI",
-   "CARR"
+   "CMI",
+   "PCAR",
+   "WAB",
+   "PH"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Agricultural & Farm Machinery; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Deere is compared with heavy machinery and engine makers; no listed pure farm-equipment peer is available."
  },
  "DECK": {
-  "group": "Footwear",
+  "group": "Footwear and apparel brands",
   "tickers": [
    "NKE",
-   "HAS",
-   "DPZ",
-   "SN",
-   "WYNN"
+   "LULU",
+   "RL",
+   "TPR"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Footwear; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "DELL": {
-  "group": "Technology Hardware, Storage & Peripherals",
+  "group": "Computer and server hardware",
   "tickers": [
-   "AAPL",
    "HPQ",
-   "SMCI",
    "HPE",
-   "SNDK",
-   "WDC"
+   "SMCI",
+   "NTAP",
+   "CSCO"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "DG": {
-  "group": "Consumer Staples Merchandise Retail",
+  "group": "Discount and mass retail",
   "tickers": [
    "DLTR",
    "TGT",
    "COST",
    "WMT",
-   "PM"
+   "KR"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Consumer Staples Merchandise Retail; filled from the Consumer Staples sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "DGX": {
-  "group": "Health Care Services",
+  "group": "Clinical labs and healthcare services",
   "tickers": [
-   "DVA",
    "LH",
-   "CI",
-   "CVS",
-   "UHS"
+   "DVA",
+   "HCA",
+   "UHS",
+   "IQV"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Health Care Services; filled from the Health Care sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Labcorp is the only pure lab peer, so other healthcare services providers fill the set."
  },
  "DHI": {
-  "group": "Homebuilding",
+  "group": "Homebuilders",
   "tickers": [
    "LEN",
    "PHM",
    "NVR",
-   "SBUX",
-   "BKNG"
+   "MAS",
+   "HD"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Homebuilding; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Only four homebuilders in the S&P 500; building products and home improvement retail fill the set."
  },
  "DHR": {
-  "group": "Life Sciences Tools & Services",
+  "group": "Life science tools and diagnostics",
   "tickers": [
-   "IQV",
    "TMO",
    "A",
    "WAT",
-   "ILMN",
-   "MTD"
+   "MTD",
+   "RVTY"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "DLTR": {
-  "group": "Consumer Staples Merchandise Retail",
+  "group": "Discount and mass retail",
   "tickers": [
    "DG",
    "TGT",
    "COST",
    "WMT",
-   "CASY"
+   "KR"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Consumer Staples Merchandise Retail; filled from the Consumer Staples sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "DOV": {
-  "group": "Industrial Machinery & Supplies & Components",
+  "group": "Diversified industrial machinery",
   "tickers": [
-   "XYL",
+   "ITW",
+   "PH",
    "IR",
-   "HUBB",
-   "SNA",
-   "OTIS",
-   "SWK"
+   "IEX",
+   "XYL"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "DOW": {
-  "group": "Commodity Chemicals",
+  "group": "Commodity chemicals",
   "tickers": [
-   "ALB",
-   "LIN",
    "LYB",
-   "ECL",
-   "PPG"
+   "PPG",
+   "CF",
+   "MOS",
+   "ALB"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Commodity Chemicals; filled from the Materials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "DPZ": {
   "group": "Restaurants",
@@ -1203,7 +1155,7 @@
    "MCD",
    "SBUX"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "DRI": {
   "group": "Restaurants",
@@ -1214,618 +1166,587 @@
    "DPZ",
    "SBUX"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "DUK": {
-  "group": "Electric Utilities",
+  "group": "Regulated electric utilities",
   "tickers": [
-   "CEG",
    "SO",
-   "EXC",
    "AEP",
-   "VST",
-   "EIX"
+   "D",
+   "ETR",
+   "WEC"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Merchant generators were dropped in favour of regulated, vertically integrated utilities."
  },
  "DVA": {
-  "group": "Health Care Services",
+  "group": "Healthcare services providers",
   "tickers": [
+   "HCA",
+   "UHS",
    "LH",
-   "DGX",
-   "CI",
-   "CVS",
-   "UHS"
+   "DGX"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Health Care Services; filled from the Health Care sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "DVN": {
-  "group": "Oil & Gas Exploration & Production",
+  "group": "Oil and gas producers",
   "tickers": [
-   "OXY",
-   "FANG",
    "EOG",
-   "EXE",
-   "EQT",
-   "COP"
+   "FANG",
+   "OXY",
+   "COP",
+   "EXE"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "DXCM": {
-  "group": "Health Care Equipment",
+  "group": "Medical devices and diabetes technology",
   "tickers": [
-   "IDXX",
-   "RMD",
-   "STE",
-   "EW",
    "PODD",
-   "ZBH"
+   "ISRG",
+   "EW",
+   "RMD",
+   "ALGN"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "EBAY": {
-  "group": "Broadline Retail",
+  "group": "Online marketplaces",
   "tickers": [
    "AMZN",
    "DASH",
-   "ABNB",
-   "HLT",
-   "CMG"
+   "CPRT",
+   "BKNG",
+   "ABNB"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Broadline Retail; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "ECHO": {
-  "group": "Wireless Telecommunication Services",
+  "group": "Wireless and pay-TV carriers",
   "tickers": [
    "TMUS",
-   "FOXA",
-   "SKYD",
+   "T",
+   "VZ",
    "CHTR",
    "CMCSA"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Wireless Telecommunication Services; filled from the Communication Services sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "ECL": {
-  "group": "Specialty Chemicals",
+  "group": "Specialty chemicals and industrial gases",
   "tickers": [
-   "PPG",
+   "LIN",
+   "APD",
    "SHW",
-   "IFF",
-   "LYB",
-   "ALB"
+   "PPG",
+   "IFF"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "ED": {
-  "group": "Multi-Utilities",
+  "group": "Regulated electric and gas utilities",
   "tickers": [
-   "D",
-   "PCG",
-   "NEE",
-   "SRE",
-   "CNP",
-   "CMS"
-  ],
-  "basis": "rule"
- },
- "EFX": {
-  "group": "Research & Consulting Services",
-  "tickers": [
-   "VRSK",
-   "BR",
-   "ALLE",
-   "ROL",
-   "URI"
-  ],
-  "basis": "rule",
-  "note": "Fewer than five in Research & Consulting Services; filled from the Industrials sector by nearest industry code and size."
- },
- "EIX": {
-  "group": "Electric Utilities",
-  "tickers": [
-   "VST",
-   "FE",
-   "AEP",
+   "PEG",
    "ES",
    "EXC",
-   "ETR"
+   "AEE",
+   "D"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Wires-and-delivery focused utilities."
+ },
+ "EFX": {
+  "group": "Credit bureaus and data analytics",
+  "tickers": [
+   "VRSK",
+   "FICO",
+   "MCO",
+   "SPGI",
+   "MSCI"
+  ],
+  "basis": "reviewed"
+ },
+ "EIX": {
+  "group": "Regulated electric utilities",
+  "tickers": [
+   "PCG",
+   "SRE",
+   "ES",
+   "FE",
+   "PEG"
+  ],
+  "basis": "reviewed",
+  "note": "Includes wildfire-exposed PG&E and delivery-focused utilities."
  },
  "EL": {
-  "group": "Personal Care Products",
+  "group": "Beauty and personal care",
   "tickers": [
    "PG",
    "CL",
-   "CLX",
    "CHD",
-   "KMB"
+   "KMB",
+   "ULTA"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Personal Care Products; filled from the Consumer Staples sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Few prestige beauty peers are available, so household and personal care leaders plus Ulta are used."
  },
  "ELV": {
-  "group": "Managed Health Care",
+  "group": "Managed care",
   "tickers": [
-   "CNC",
-   "HUM",
    "UNH",
    "CI",
-   "CAH"
+   "HUM",
+   "CNC",
+   "CVS"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Managed Health Care; filled from the Health Care sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "EME": {
-  "group": "Construction & Engineering",
+  "group": "Specialty construction and engineering",
   "tickers": [
-   "J",
    "PWR",
    "FIX",
-   "RSG",
-   "GWW"
+   "J",
+   "JCI",
+   "TT"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Construction & Engineering; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "EMR": {
-  "group": "Electrical Components & Equipment",
+  "group": "Industrial automation and electrical equipment",
   "tickers": [
-   "VRT",
    "ETN",
    "ROK",
    "AME",
-   "BE"
+   "HON",
+   "PH"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "EOG": {
-  "group": "Oil & Gas Exploration & Production",
+  "group": "Oil and gas producers",
   "tickers": [
-   "OXY",
+   "COP",
    "DVN",
    "FANG",
-   "EXE",
-   "COP",
-   "EQT"
+   "OXY",
+   "EXE"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "EQT": {
-  "group": "Oil & Gas Exploration & Production",
+  "group": "Natural gas producers",
   "tickers": [
    "EXE",
-   "FANG",
-   "DVN",
-   "OXY",
+   "COP",
    "EOG",
-   "COP"
+   "DVN",
+   "FANG"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Expand Energy is the only pure gas peer; the rest are large producers with some gas exposure."
  },
  "ES": {
-  "group": "Electric Utilities",
+  "group": "Regulated electric and gas utilities",
   "tickers": [
-   "ETR",
-   "FE",
    "PEG",
-   "EIX",
-   "WEC",
-   "VST"
+   "FE",
+   "PPL",
+   "ED",
+   "WEC"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Northeast, delivery-focused utilities."
  },
  "ETN": {
-  "group": "Electrical Components & Equipment",
+  "group": "Electrical and power management equipment",
   "tickers": [
    "EMR",
+   "HUBB",
    "VRT",
-   "ROK",
-   "AME",
-   "BE"
+   "GEV",
+   "ROK"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "ETR": {
-  "group": "Electric Utilities",
+  "group": "Regulated electric utilities",
   "tickers": [
-   "ES",
-   "PEG",
-   "FE",
+   "SO",
+   "AEP",
+   "DUK",
    "WEC",
-   "EIX",
-   "PPL"
+   "EVRG"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "EVRG": {
-  "group": "Electric Utilities",
+  "group": "Regulated electric utilities",
   "tickers": [
    "LNT",
-   "PPL",
+   "AEE",
    "WEC",
-   "PEG",
-   "ETR",
-   "ES"
+   "PNW",
+   "CMS"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Mid-sized, vertically integrated utilities."
  },
  "EW": {
-  "group": "Health Care Equipment",
+  "group": "Cardiovascular and medical devices",
   "tickers": [
-   "STE",
-   "RMD",
-   "ZBH",
-   "DXCM",
-   "IDXX",
-   "ISRG"
+   "BSX",
+   "ISRG",
+   "MDT",
+   "ABT",
+   "DXCM"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "EXC": {
-  "group": "Electric Utilities",
+  "group": "Transmission and distribution utilities",
   "tickers": [
-   "AEP",
-   "VST",
-   "SO",
-   "CEG",
-   "DUK",
-   "EIX"
+   "ES",
+   "FE",
+   "PPL",
+   "PEG",
+   "ED"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Exelon is now a wires-only utility, so it is compared with delivery-focused utilities, not generators."
  },
  "EXE": {
-  "group": "Oil & Gas Exploration & Production",
+  "group": "Natural gas producers",
   "tickers": [
-   "FANG",
    "EQT",
-   "DVN",
-   "OXY",
    "EOG",
-   "COP"
+   "DVN",
+   "COP",
+   "FANG"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "EQT is the only pure gas peer; the rest are large producers with some gas exposure."
  },
  "EXPD": {
-  "group": "Air Freight & Logistics",
+  "group": "Freight forwarding and logistics",
   "tickers": [
    "CHRW",
    "UPS",
    "FDX",
    "JBHT",
-   "VRT"
+   "ODFL"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Air Freight & Logistics; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "EXPE": {
-  "group": "Hotels, Resorts & Cruise Lines",
+  "group": "Online travel and lodging",
   "tickers": [
+   "BKNG",
    "ABNB",
-   "RCL",
-   "HLT",
-   "NCLH",
    "MAR",
-   "CCL"
+   "HLT",
+   "DASH"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "F": {
-  "group": "Automobile Manufacturers",
+  "group": "Automobile manufacturers",
   "tickers": [
    "GM",
    "TSLA",
    "APTV",
-   "HD",
-   "LOW"
+   "PCAR",
+   "CMI"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Automobile Manufacturers; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Few listed automakers; truck and engine makers fill the set."
  },
  "FANG": {
-  "group": "Oil & Gas Exploration & Production",
+  "group": "Oil and gas producers",
   "tickers": [
-   "DVN",
-   "EXE",
-   "OXY",
    "EOG",
-   "EQT",
-   "COP"
+   "DVN",
+   "OXY",
+   "COP",
+   "EXE"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "FAST": {
-  "group": "Trading Companies & Distributors",
+  "group": "Industrial distributors",
   "tickers": [
-   "URI",
+   "GWW",
    "FERG",
-   "FDXF",
-   "XYL",
-   "ROK"
+   "URI",
+   "GPC",
+   "SNA"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Trading Companies & Distributors; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "FCX": {
-  "group": "Copper",
+  "group": "Metals and mining",
   "tickers": [
    "NEM",
-   "SHW",
-   "IP",
-   "AMCR",
-   "STLD"
+   "NUE",
+   "STLD",
+   "ALB",
+   "MOS"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Copper; filled from the Materials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "No other copper miner is in the data; compared with gold and steel producers and other mining-type commodity names."
  },
  "FDS": {
-  "group": "Financial Exchanges & Data",
+  "group": "Financial data and analytics",
   "tickers": [
    "MSCI",
-   "MCO",
    "SPGI",
-   "JKHY",
-   "XYZ"
+   "MCO",
+   "VRSK",
+   "EFX"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Financial Exchanges & Data; filled from the Financials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "FDX": {
-  "group": "Air Freight & Logistics",
+  "group": "Parcel and logistics",
   "tickers": [
    "UPS",
-   "CHRW",
    "EXPD",
-   "DAL",
-   "UAL"
+   "CHRW",
+   "JBHT",
+   "ODFL"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Air Freight & Logistics; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "FDXF": {
-  "group": "Cargo Ground Transportation",
+  "group": "Trucking and freight",
   "tickers": [
-   "JBHT",
    "ODFL",
-   "LUV",
-   "UAL",
-   "DAL"
+   "JBHT",
+   "UPS",
+   "CHRW",
+   "UNP"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Cargo Ground Transportation; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "FE": {
-  "group": "Electric Utilities",
+  "group": "Regulated electric utilities",
   "tickers": [
    "ES",
-   "ETR",
-   "EIX",
+   "PPL",
    "PEG",
-   "VST",
-   "AEP"
+   "AEP",
+   "WEC"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Delivery-focused utilities; merchant generators were dropped."
  },
  "FERG": {
-  "group": "Trading Companies & Distributors",
+  "group": "Building and industrial distributors",
   "tickers": [
-   "URI",
-   "FAST",
    "GWW",
-   "LUV",
-   "ETN"
+   "FAST",
+   "URI",
+   "GPC",
+   "HD"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Trading Companies & Distributors; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "FFIV": {
-  "group": "Communications Equipment",
+  "group": "Application delivery and network security",
   "tickers": [
-   "LITE",
-   "CIEN",
+   "CSCO",
    "ANET",
-   "MSI",
-   "CSCO"
+   "AKAM",
+   "FTNT",
+   "PANW"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "FICO": {
-  "group": "Application Software",
+  "group": "Credit and data analytics",
   "tickers": [
-   "TYL",
-   "PTC",
-   "OKTA",
-   "TRMB",
-   "DDOG",
-   "CDNS"
+   "EFX",
+   "VRSK",
+   "MSCI",
+   "SPGI",
+   "MCO"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "FIS": {
-  "group": "Transaction & Payment Processing Services",
+  "group": "Payments and bank technology",
   "tickers": [
    "GPN",
    "FISV",
-   "XYZ",
+   "JKHY",
    "CPAY",
-   "PYPL",
-   "MA"
+   "PYPL"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "FISV": {
-  "group": "Transaction & Payment Processing Services",
+  "group": "Payments and bank technology",
   "tickers": [
-   "XYZ",
-   "PYPL",
    "FIS",
-   "MA",
    "GPN",
-   "V"
+   "JKHY",
+   "PYPL",
+   "XYZ"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "FIX": {
-  "group": "Construction & Engineering",
+  "group": "Specialty construction and engineering",
   "tickers": [
-   "J",
    "EME",
    "PWR",
-   "SNA",
-   "LII"
+   "J",
+   "JCI",
+   "TT"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Construction & Engineering; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "FLEX": {
-  "group": "Electronic Manufacturing Services",
+  "group": "Electronics manufacturing services",
   "tickers": [
    "JBL",
    "TEL",
-   "AMAT",
    "APH",
-   "AMD"
+   "SMCI",
+   "GLW"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Electronic Manufacturing Services; filled from the Information Technology sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Jabil is the only direct peer in the data set; the rest are electronics hardware makers."
  },
  "FOXA": {
-  "group": "Broadcasting",
+  "group": "Broadcasting and media",
   "tickers": [
    "SKYD",
-   "ECHO",
-   "CHTR",
-   "TMUS",
-   "CMCSA"
+   "DIS",
+   "CMCSA",
+   "NWSA",
+   "NFLX"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Broadcasting; filled from the Communication Services sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "FSLR": {
-  "group": "Semiconductors",
+  "group": "Solar and power equipment",
   "tickers": [
-   "MCHP",
-   "SWKS",
+   "ETN",
+   "GNRC",
+   "HUBB",
    "ON",
-   "MPWR",
-   "MRVL",
-   "NXPI"
+   "EMR"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "No solar-module makers are in the data set, so it is compared with power and electrification equipment makers."
  },
  "FTNT": {
-  "group": "Systems Software",
+  "group": "Network security",
   "tickers": [
-   "TWLO",
-   "CRWD",
-   "GEN",
    "PANW",
-   "NOW",
-   "MSFT"
+   "CRWD",
+   "CSCO",
+   "GEN",
+   "ANET"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "FTV": {
-  "group": "Industrial Machinery & Supplies & Components",
+  "group": "Diversified industrial technology",
   "tickers": [
-   "PNR",
-   "SNA",
-   "IEX",
-   "NDSN",
-   "HUBB",
-   "IR"
+   "AME",
+   "ROP",
+   "KEYS",
+   "DOV",
+   "TDY"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "GD": {
-  "group": "Aerospace & Defense",
+  "group": "Aerospace and defense primes",
   "tickers": [
-   "GE",
-   "NOC",
    "LMT",
-   "BA",
+   "NOC",
    "RTX",
+   "HII",
+   "BA",
    "TXT"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "GDDY": {
-  "group": "Internet Services & Infrastructure",
+  "group": "Internet domains and web services",
   "tickers": [
-   "AKAM",
    "VRSN",
-   "GEN",
-   "CRWD",
-   "TWLO"
+   "AKAM",
+   "INTU",
+   "TWLO",
+   "ADBE"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Internet Services & Infrastructure; filled from the Information Technology sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "GE": {
-  "group": "Aerospace & Defense",
+  "group": "Commercial aerospace engines and components",
   "tickers": [
-   "GD",
-   "NOC",
-   "LMT",
-   "BA",
    "RTX",
-   "TXT"
+   "HWM",
+   "TDG",
+   "BA",
+   "HON"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "GEHC": {
-  "group": "Health Care Equipment",
+  "group": "Diversified medical devices",
   "tickers": [
-   "BSX",
-   "BDX",
-   "SYK",
    "MDT",
-   "BAX",
-   "ISRG"
+   "ABT",
+   "BSX",
+   "SYK",
+   "DHR"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Imaging peers Siemens Healthineers and Philips are not listed in the US, so large diversified device makers are used."
  },
  "GEN": {
-  "group": "Systems Software",
+  "group": "Cybersecurity software",
   "tickers": [
-   "CRWD",
-   "TWLO",
    "FTNT",
    "PANW",
-   "NOW",
-   "MSFT"
+   "CRWD",
+   "OKTA",
+   "AKAM"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "GEV": {
-  "group": "Heavy Electrical Equipment",
+  "group": "Power generation and grid equipment",
   "tickers": [
-   "GNRC",
-   "GE",
+   "ETN",
+   "VRT",
+   "HUBB",
    "EMR",
-   "OTIS",
-   "VRT"
+   "BE"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Heavy Electrical Equipment; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "No listed wind or gas-turbine peer is available; compared with electrification equipment makers."
  },
  "GILD": {
-  "group": "Biotechnology",
+  "group": "Large-cap biotechnology",
   "tickers": [
    "AMGN",
-   "REGN",
    "ABBV",
+   "REGN",
    "VRTX",
-   "BIIB",
-   "INCY"
+   "BMY"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "GIS": {
-  "group": "Packaged Foods & Meats",
+  "group": "Packaged foods",
   "tickers": [
    "KHC",
    "HSY",
@@ -1834,441 +1755,416 @@
    "MDLZ",
    "MKC"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "GLW": {
-  "group": "Electronic Components",
+  "group": "Optical and specialty materials",
   "tickers": [
    "APH",
-   "COHR",
    "TEL",
-   "NOW",
-   "ADI"
+   "COHR",
+   "LITE",
+   "Q"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Electronic Components; filled from the Information Technology sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "GM": {
-  "group": "Automobile Manufacturers",
+  "group": "Automobile manufacturers",
   "tickers": [
    "F",
    "TSLA",
    "APTV",
-   "HD",
-   "LOW"
+   "PCAR",
+   "CMI"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Automobile Manufacturers; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Few listed automakers; truck and engine makers fill the set."
  },
  "GNRC": {
-  "group": "Heavy Electrical Equipment",
+  "group": "Backup power and electrical equipment",
   "tickers": [
-   "GEV",
+   "CMI",
    "BE",
-   "AOS",
+   "ETN",
    "HUBB",
-   "VRT"
+   "GEV"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Heavy Electrical Equipment; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "GPC": {
-  "group": "Distributors",
+  "group": "Auto parts and industrial distribution",
   "tickers": [
-   "ROST",
-   "MAR",
-   "CVNA",
-   "CCL",
-   "MCD"
+   "AZO",
+   "ORLY",
+   "FAST",
+   "GWW",
+   "FERG"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Distributors; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Compared with auto parts retailers and industrial distributors, its two main businesses."
  },
  "GPN": {
-  "group": "Transaction & Payment Processing Services",
+  "group": "Payments and processing",
   "tickers": [
    "FIS",
    "FISV",
    "CPAY",
    "XYZ",
-   "PYPL",
-   "MA"
+   "PYPL"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "GRMN": {
-  "group": "Consumer Electronics",
+  "group": "Consumer devices and precision electronics",
   "tickers": [
-   "WSM",
-   "TPR",
-   "RL",
-   "WYNN",
+   "AAPL",
+   "TDY",
+   "ZBRA",
+   "KEYS",
    "SN"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Consumer Electronics; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Compared with consumer device and sensing-technology makers, as Garmin has no listed pure peer."
  },
  "GWW": {
-  "group": "Industrial Machinery & Supplies & Components",
+  "group": "Industrial distributors",
   "tickers": [
-   "PH",
-   "ITW",
-   "SWK",
-   "OTIS",
-   "XYL",
-   "DOV"
+   "FAST",
+   "FERG",
+   "URI",
+   "GPC",
+   "SNA"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "HAL": {
-  "group": "Oil & Gas Equipment & Services",
+  "group": "Oilfield services",
   "tickers": [
-   "BKR",
    "SLB",
-   "DVN",
-   "OXY",
-   "FANG"
+   "BKR",
+   "EMR",
+   "CMI"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Oil & Gas Equipment & Services; filled from the Energy sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Only two other oilfield service firms are in the data, so industrial equipment makers with energy exposure fill the set."
  },
  "HAS": {
-  "group": "Leisure Products",
+  "group": "Toys, games and consumer brands",
   "tickers": [
-   "DPZ",
-   "DECK",
    "SN",
-   "WYNN",
-   "GRMN"
+   "TTWO",
+   "DIS",
+   "NKE",
+   "DECK"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Leisure Products; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Compared with toy, games and entertainment-linked consumer brands."
  },
  "HII": {
-  "group": "Aerospace & Defense",
+  "group": "Defense primes and shipbuilders",
   "tickers": [
-   "TXT",
-   "TDG",
-   "HWM",
+   "GD",
    "NOC",
-   "GE",
-   "AXON"
+   "LMT",
+   "RTX",
+   "LDOS"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "HLT": {
-  "group": "Hotels, Resorts & Cruise Lines",
+  "group": "Hotels and lodging",
   "tickers": [
-   "ABNB",
-   "NCLH",
-   "EXPE",
-   "RCL",
    "MAR",
-   "CCL"
+   "ABNB",
+   "BKNG",
+   "EXPE"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "HON": {
-  "group": "Industrial Conglomerates",
+  "group": "Diversified industrials",
   "tickers": [
    "MMM",
-   "DD",
-   "TXT",
-   "BA",
-   "RTX"
+   "EMR",
+   "ETN",
+   "ROK",
+   "ITW"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Industrial Conglomerates; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "HPE": {
-  "group": "Technology Hardware, Storage & Peripherals",
+  "group": "Enterprise IT infrastructure",
   "tickers": [
+   "DELL",
    "SMCI",
-   "SNDK",
-   "HPQ",
-   "WDC",
-   "STX",
-   "DELL"
+   "CSCO",
+   "NTAP",
+   "IBM"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "HPQ": {
-  "group": "Technology Hardware, Storage & Peripherals",
+  "group": "PC and printer hardware",
   "tickers": [
-   "SMCI",
-   "HPE",
-   "SNDK",
    "DELL",
-   "WDC",
-   "STX"
+   "AAPL",
+   "HPE",
+   "SMCI",
+   "CDW"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "HRL": {
-  "group": "Packaged Foods & Meats",
+  "group": "Packaged foods and meats",
   "tickers": [
-   "HSY",
+   "TSN",
    "SJM",
    "GIS",
-   "MKC",
    "KHC",
-   "MDLZ"
+   "MKC"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Hormel is compared with meat and branded packaged-food companies; Hershey and Mondelez dropped as confectionery."
  },
  "HSIC": {
-  "group": "Health Care Distributors",
+  "group": "Healthcare and wholesale distributors",
   "tickers": [
    "CAH",
    "COR",
    "MCK",
-   "DVA",
-   "VRTX"
+   "GPC",
+   "FERG"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Health Care Distributors; filled from the Health Care sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Dental and medical distribution has few listed peers, so large specialty distributors are included."
  },
  "HSY": {
-  "group": "Packaged Foods & Meats",
+  "group": "Confectionery and snack foods",
   "tickers": [
-   "HRL",
-   "SJM",
+   "MDLZ",
    "GIS",
-   "MKC",
    "KHC",
-   "MDLZ"
+   "SJM",
+   "MKC"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "HUBB": {
-  "group": "Industrial Machinery & Supplies & Components",
+  "group": "Electrical products",
   "tickers": [
-   "IR",
-   "SNA",
-   "DOV",
-   "XYL",
-   "FTV",
-   "PNR"
+   "ETN",
+   "EMR",
+   "AME",
+   "ROK",
+   "GEV"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "HUM": {
-  "group": "Managed Health Care",
+  "group": "Managed care",
   "tickers": [
+   "UNH",
    "ELV",
    "CNC",
-   "UNH",
    "CI",
-   "JNJ"
+   "CVS"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Managed Health Care; filled from the Health Care sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "HWM": {
-  "group": "Aerospace & Defense",
+  "group": "Aerospace components",
   "tickers": [
    "TDG",
-   "HII",
-   "TXT",
-   "AXON",
-   "NOC",
-   "GE"
+   "GE",
+   "RTX",
+   "PH",
+   "TDY"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "IBM": {
-  "group": "IT Consulting & Other Services",
+  "group": "Enterprise IT, software and services",
   "tickers": [
+   "ORCL",
    "ACN",
    "CTSH",
-   "IT",
-   "CSCO",
-   "HPQ"
+   "HPE",
+   "CSCO"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in IT Consulting & Other Services; filled from the Information Technology sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Compared with enterprise software, consulting and infrastructure peers because IBM mixes all three."
  },
  "IDXX": {
-  "group": "Health Care Equipment",
+  "group": "Animal health and diagnostics",
   "tickers": [
-   "DXCM",
-   "RMD",
-   "STE",
-   "EW",
-   "PODD",
-   "RVTY"
+   "ZTS",
+   "MTD",
+   "A",
+   "RVTY",
+   "WAT"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "IEX": {
-  "group": "Industrial Machinery & Supplies & Components",
+  "group": "Flow and fluid-handling machinery",
   "tickers": [
-   "PNR",
-   "FTV",
+   "DOV",
+   "IR",
    "NDSN",
-   "SNA",
-   "HUBB",
-   "IR"
+   "XYL",
+   "ITW",
+   "PNR"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "IFF": {
-  "group": "Specialty Chemicals",
+  "group": "Specialty chemicals and ingredients",
   "tickers": [
    "PPG",
    "ECL",
-   "ALB",
    "SHW",
-   "LYB"
+   "APD",
+   "LIN"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Few flavor and fragrance peers exist in the data; large specialty chemical groups used instead."
  },
  "ILMN": {
-  "group": "Life Sciences Tools & Services",
+  "group": "Genomics and life science tools",
   "tickers": [
-   "MTD",
-   "CRL",
-   "WAT",
+   "TMO",
+   "DHR",
    "A",
-   "IQV",
-   "DHR"
+   "RVTY",
+   "WAT"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "INCY": {
-  "group": "Biotechnology",
+  "group": "Mid-cap biotechnology",
   "tickers": [
-   "BIIB",
    "VRTX",
-   "MRNA",
    "REGN",
+   "BIIB",
    "GILD",
    "AMGN"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "INTC": {
-  "group": "Semiconductors",
+  "group": "Digital and AI chips",
   "tickers": [
    "AMD",
+   "NVDA",
    "QCOM",
-   "AVGO",
-   "MU",
    "TXN",
-   "ADI"
+   "MU"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "INTU": {
-  "group": "Application Software",
+  "group": "Application software and payroll",
   "tickers": [
    "ADBE",
    "CRM",
-   "WDAY",
-   "SNPS",
-   "ADSK",
-   "PLTR"
+   "ADP",
+   "PAYX",
+   "WDAY"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "IP": {
-  "group": "Paper & Plastic Packaging Products & Materials",
+  "group": "Packaging",
   "tickers": [
    "AMCR",
    "SW",
    "PKG",
    "AVY",
-   "SHW"
+   "BALL"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Paper & Plastic Packaging Products & Materials; filled from the Materials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "IQV": {
-  "group": "Life Sciences Tools & Services",
+  "group": "Contract research and health data",
   "tickers": [
+   "CRL",
+   "TMO",
    "DHR",
    "A",
-   "TMO",
-   "WAT",
-   "ILMN",
-   "MTD"
+   "VEEV"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "IR": {
-  "group": "Industrial Machinery & Supplies & Components",
+  "group": "Industrial machinery",
   "tickers": [
    "DOV",
+   "PH",
+   "ITW",
    "XYL",
-   "HUBB",
-   "SNA",
-   "FTV",
-   "OTIS"
+   "IEX"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "ISRG": {
-  "group": "Health Care Equipment",
+  "group": "Medical devices and surgical technology",
   "tickers": [
-   "BAX",
-   "ZBH",
-   "BDX",
-   "EW",
    "BSX",
-   "GEHC"
+   "SYK",
+   "MDT",
+   "ABT",
+   "EW"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "IT": {
-  "group": "IT Consulting & Other Services",
+  "group": "Research, data and advisory subscriptions",
   "tickers": [
-   "CTSH",
-   "IBM",
-   "ACN",
-   "TDY",
-   "ON"
+   "FDS",
+   "VRSK",
+   "MSCI",
+   "EFX",
+   "ACN"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in IT Consulting & Other Services; filled from the Information Technology sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "J": {
-  "group": "Construction & Engineering",
+  "group": "Engineering and professional services",
   "tickers": [
-   "EME",
    "PWR",
+   "EME",
    "FIX",
-   "TXT",
-   "SWK"
+   "LDOS",
+   "ACN"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Construction & Engineering; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "JBHT": {
-  "group": "Cargo Ground Transportation",
+  "group": "Trucking, intermodal and freight",
   "tickers": [
-   "FDXF",
    "ODFL",
-   "UPS",
-   "EXPD",
-   "HII"
+   "FDXF",
+   "CHRW",
+   "UNP",
+   "CSX",
+   "UPS"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Cargo Ground Transportation; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "JBL": {
-  "group": "Electronic Manufacturing Services",
+  "group": "Electronics manufacturing services",
   "tickers": [
    "FLEX",
    "TEL",
    "APH",
-   "AMAT",
-   "AMD"
+   "SMCI",
+   "GLW"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Electronic Manufacturing Services; filled from the Information Technology sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Flex is the only direct peer in the data set; the rest are electronics hardware makers."
  },
  "JCI": {
-  "group": "Building Products",
+  "group": "Building products",
   "tickers": [
    "TT",
    "CARR",
@@ -2277,142 +2173,136 @@
    "ALLE",
    "AOS"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "JKHY": {
-  "group": "Transaction & Payment Processing Services",
+  "group": "Bank and financial software",
   "tickers": [
-   "CPAY",
-   "GPN",
    "FIS",
    "FISV",
-   "XYZ",
-   "PYPL"
+   "BR",
+   "TYL",
+   "GPN"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Core banking software peers plus Broadridge and Tyler as similar recurring-revenue software and services."
  },
  "KDP": {
-  "group": "Soft Drinks & Non-alcoholic Beverages",
+  "group": "Non-alcoholic beverages",
   "tickers": [
    "KO",
-   "MNST",
    "PEP",
-   "STZ",
-   "BF-B"
+   "MNST",
+   "STZ"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Soft Drinks & Non-alcoholic Beverages; filled from the Consumer Staples sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "KEYS": {
-  "group": "Electronic Equipment & Instruments",
+  "group": "Electronic test and measurement",
   "tickers": [
    "TDY",
-   "ZBRA",
-   "ROP",
-   "COHR",
-   "TER"
+   "AME",
+   "FTV",
+   "TER",
+   "ROP"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Electronic Equipment & Instruments; filled from the Information Technology sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "KHC": {
-  "group": "Packaged Foods & Meats",
+  "group": "Packaged foods",
   "tickers": [
    "GIS",
    "MDLZ",
    "HSY",
    "HRL",
-   "TSN",
-   "SJM"
+   "SJM",
+   "MKC"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Tyson dropped as it is mainly a meat processor."
  },
  "KLAC": {
-  "group": "Semiconductor Materials & Equipment",
+  "group": "Semiconductor equipment",
   "tickers": [
-   "LRCX",
    "AMAT",
-   "Q",
+   "LRCX",
    "TER",
-   "ROP"
+   "Q"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Semiconductor Materials & Equipment; filled from the Information Technology sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Only four peers: few chip-equipment makers are in the data set."
  },
  "KMB": {
-  "group": "Household Products",
+  "group": "Household and personal care",
   "tickers": [
    "CL",
    "CLX",
    "CHD",
-   "EL",
-   "GIS"
+   "PG",
+   "EL"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Household Products; filled from the Consumer Staples sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "KMI": {
-  "group": "Oil & Gas Storage & Transportation",
+  "group": "Natural gas pipelines and midstream",
   "tickers": [
-   "TRGP",
    "WMB",
    "OKE",
-   "FANG",
-   "DVN"
+   "TRGP",
+   "ATO"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Oil & Gas Storage & Transportation; filled from the Energy sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Only four midstream companies are in the data; a gas utility is added as a stable-cash-flow comparable."
  },
  "KR": {
-  "group": "Food Retail",
+  "group": "Grocery and mass retail",
   "tickers": [
-   "CASY",
+   "COST",
+   "WMT",
    "TGT",
-   "PEP",
-   "BG",
-   "PG"
+   "DG",
+   "CASY"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Food Retail; filled from the Consumer Staples sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Kroger is compared with grocery-heavy retailers rather than food and beverage makers."
  },
  "LDOS": {
-  "group": "Diversified Support Services",
+  "group": "Government and IT services",
   "tickers": [
-   "CTAS",
-   "CPRT",
-   "ADP",
-   "VRSK",
-   "URI"
+   "ACN",
+   "CTSH",
+   "IBM",
+   "GD",
+   "NOC"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Diversified Support Services; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "LEN": {
-  "group": "Homebuilding",
+  "group": "Homebuilders",
   "tickers": [
    "DHI",
    "PHM",
    "NVR",
-   "BKNG",
-   "MCD"
+   "MAS",
+   "HD"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Homebuilding; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Only four homebuilders in the S&P 500; building products and home improvement retail fill the set."
  },
  "LH": {
-  "group": "Health Care Services",
+  "group": "Clinical labs and healthcare services",
   "tickers": [
-   "DVA",
    "DGX",
-   "CI",
-   "CVS",
+   "DVA",
+   "IQV",
+   "HCA",
    "UHS"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Health Care Services; filled from the Health Care sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Quest is the only pure lab peer, so other healthcare services providers fill the set."
  },
  "LII": {
-  "group": "Building Products",
+  "group": "Building products",
   "tickers": [
    "ALLE",
    "MAS",
@@ -2421,164 +2311,156 @@
    "TT",
    "JCI"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "LIN": {
-  "group": "Industrial Gases",
+  "group": "Industrial gases and specialty chemicals",
   "tickers": [
    "APD",
-   "LYB",
-   "DOW",
    "ECL",
-   "PPG"
+   "PPG",
+   "SHW",
+   "IFF"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Industrial Gases; filled from the Materials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Air Products is the only other industrial gas company."
  },
  "LITE": {
-  "group": "Communications Equipment",
+  "group": "Optical components and networking",
   "tickers": [
-   "FFIV",
+   "COHR",
    "CIEN",
+   "GLW",
    "ANET",
-   "MSI",
-   "CSCO"
+   "MRVL"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "LLY": {
-  "group": "Pharmaceuticals",
+  "group": "Large-cap pharmaceuticals",
   "tickers": [
    "JNJ",
    "MRK",
+   "ABBV",
    "PFE",
-   "BMY",
-   "VTRS",
-   "ZTS"
+   "AMGN"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "LNT": {
-  "group": "Electric Utilities",
+  "group": "Regulated electric utilities",
   "tickers": [
-   "EVRG",
-   "PPL",
    "WEC",
-   "PEG",
-   "ETR",
-   "ES"
+   "AEE",
+   "CMS",
+   "EVRG",
+   "PNW"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Midwest regulated utilities."
  },
  "LOW": {
-  "group": "Home Improvement Retail",
+  "group": "Home improvement retail",
   "tickers": [
    "HD",
    "TSCO",
-   "TSLA",
-   "TJX",
-   "NKE"
+   "FERG",
+   "MAS",
+   "WSM"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Home Improvement Retail; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "LRCX": {
-  "group": "Semiconductor Materials & Equipment",
+  "group": "Semiconductor equipment",
   "tickers": [
    "AMAT",
    "KLAC",
-   "Q",
    "TER",
-   "SNDK"
+   "Q"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Semiconductor Materials & Equipment; filled from the Information Technology sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Only four peers: few chip-equipment makers are in the data set."
  },
  "LULU": {
-  "group": "Apparel, Accessories & Luxury Goods",
+  "group": "Apparel and footwear brands",
   "tickers": [
-   "RL",
-   "TPR",
    "NKE",
-   "NCLH",
-   "EBAY"
+   "DECK",
+   "RL",
+   "TPR"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Apparel, Accessories & Luxury Goods; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "LUV": {
-  "group": "Passenger Airlines",
+  "group": "Passenger airlines and travel",
   "tickers": [
-   "UAL",
    "DAL",
-   "FDX",
-   "FDXF",
-   "ETN"
+   "UAL",
+   "CCL",
+   "RCL",
+   "NCLH"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Passenger Airlines; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Only three US airlines are available, so the set is filled with cruise lines as capital-intensive travel-demand names."
  },
  "LVS": {
-  "group": "Casinos & Gaming",
+  "group": "Casinos and resorts",
   "tickers": [
    "MGM",
    "WYNN",
-   "HLT",
    "MAR",
-   "DRI"
+   "HLT",
+   "RCL"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Casinos & Gaming; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "LYB": {
-  "group": "Specialty Chemicals",
+  "group": "Commodity chemicals",
   "tickers": [
-   "SHW",
-   "ECL",
+   "DOW",
+   "CF",
+   "MOS",
    "PPG",
-   "IFF",
-   "ALB"
+   "APD"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "LYV": {
-  "group": "Movies & Entertainment",
+  "group": "Live entertainment",
   "tickers": [
+   "TKO",
+   "DIS",
    "SKYD",
    "NFLX",
-   "DIS",
-   "TKO",
-   "OMC"
+   "MGM"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Movies & Entertainment; filled from the Communication Services sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Few live-event peers exist in the data; media and venue-based entertainment companies used."
  },
  "MA": {
-  "group": "Transaction & Payment Processing Services",
+  "group": "Payment networks",
   "tickers": [
-   "PYPL",
    "V",
+   "PYPL",
    "XYZ",
    "FISV",
-   "FIS",
    "GPN"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Visa is the only other card network; other payments companies fill the set."
  },
  "MAR": {
-  "group": "Hotels, Resorts & Cruise Lines",
+  "group": "Hotels and lodging",
   "tickers": [
-   "CCL",
-   "BKNG",
-   "RCL",
-   "EXPE",
+   "HLT",
    "ABNB",
-   "HLT"
+   "BKNG",
+   "EXPE"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "MAS": {
-  "group": "Building Products",
+  "group": "Building products",
   "tickers": [
    "LII",
    "ALLE",
@@ -2587,776 +2469,730 @@
    "TT",
    "JCI"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "MCHP": {
-  "group": "Semiconductors",
+  "group": "Microcontrollers and analog semiconductors",
   "tickers": [
-   "FSLR",
+   "TXN",
+   "ADI",
+   "NXPI",
    "ON",
-   "SWKS",
-   "MPWR",
-   "MRVL",
-   "NXPI"
+   "SWKS"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "MCK": {
-  "group": "Health Care Distributors",
+  "group": "Healthcare and wholesale distributors",
   "tickers": [
    "COR",
    "CAH",
    "HSIC",
-   "CVS",
-   "UNH"
+   "SYY"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Health Care Distributors; filled from the Health Care sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Only three listed healthcare distributors exist, so Sysco is added as a thin-margin distribution peer."
  },
  "MCO": {
-  "group": "Financial Exchanges & Data",
+  "group": "Ratings and financial data",
   "tickers": [
    "SPGI",
    "MSCI",
    "FDS",
-   "GPN",
-   "CPAY"
+   "VRSK",
+   "EFX"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Financial Exchanges & Data; filled from the Financials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "MDLZ": {
-  "group": "Packaged Foods & Meats",
+  "group": "Snacks and packaged foods",
   "tickers": [
-   "TSN",
-   "KHC",
-   "GIS",
    "HSY",
-   "HRL",
-   "SJM"
+   "GIS",
+   "KHC",
+   "PEP",
+   "KO"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "MDT": {
-  "group": "Health Care Equipment",
+  "group": "Diversified medical devices",
   "tickers": [
    "ABT",
-   "SYK",
-   "GEHC",
    "BSX",
+   "SYK",
    "BDX",
-   "BAX"
+   "ZBH"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "MGM": {
-  "group": "Casinos & Gaming",
+  "group": "Casinos and resorts",
   "tickers": [
    "LVS",
    "WYNN",
-   "HLT",
    "MAR",
-   "DASH"
+   "HLT",
+   "RCL"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Casinos & Gaming; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "MKC": {
-  "group": "Packaged Foods & Meats",
+  "group": "Packaged foods",
   "tickers": [
-   "SJM",
-   "HRL",
-   "HSY",
    "GIS",
+   "SJM",
    "KHC",
+   "HSY",
    "MDLZ"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "MLM": {
-  "group": "Construction Materials",
+  "group": "Construction materials and building products",
   "tickers": [
    "VMC",
    "CRH",
-   "CF",
-   "ALB",
-   "AVY"
+   "MAS",
+   "CARR",
+   "FERG"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Construction Materials; filled from the Materials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Vulcan and CRH are the direct peers; others are building products names."
  },
  "MMM": {
-  "group": "Industrial Conglomerates",
+  "group": "Diversified industrials",
   "tickers": [
    "HON",
-   "DD",
-   "TT",
-   "NOC",
-   "ROK"
+   "ITW",
+   "EMR",
+   "DOV",
+   "PH"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Industrial Conglomerates; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "MNST": {
-  "group": "Soft Drinks & Non-alcoholic Beverages",
+  "group": "Non-alcoholic beverages",
   "tickers": [
-   "KDP",
    "KO",
    "PEP",
-   "STZ",
-   "BF-B"
+   "KDP",
+   "STZ"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Soft Drinks & Non-alcoholic Beverages; filled from the Consumer Staples sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "MO": {
-  "group": "Tobacco",
+  "group": "Tobacco and mature consumer brands",
   "tickers": [
    "PM",
-   "KDP",
-   "KHC",
-   "CL",
-   "DLTR"
+   "BF-B",
+   "STZ",
+   "KO",
+   "KHC"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Tobacco; filled from the Consumer Staples sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Only one listed tobacco peer, so high-yield mature consumer brands fill the set."
  },
  "MOS": {
-  "group": "Fertilizers & Agricultural Chemicals",
+  "group": "Fertilizers and commodity chemicals",
   "tickers": [
    "CF",
-   "APD",
-   "IFF",
-   "PPG",
-   "ECL"
+   "LYB",
+   "DOW",
+   "ALB",
+   "APD"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Fertilizers & Agricultural Chemicals; filled from the Materials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "CF Industries is the only other fertilizer company."
  },
  "MPC": {
-  "group": "Oil & Gas Refining & Marketing",
+  "group": "Refining and marketing",
   "tickers": [
    "PSX",
    "VLO",
    "CVX",
-   "XOM",
-   "COP"
+   "XOM"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Oil & Gas Refining & Marketing; filled from the Energy sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Only two other refiners are in the data; the integrated majors with big refining arms fill the set."
  },
  "MPWR": {
-  "group": "Semiconductors",
+  "group": "Power and analog semiconductors",
   "tickers": [
-   "SWKS",
-   "FSLR",
-   "MCHP",
+   "TXN",
+   "ADI",
    "ON",
-   "MRVL",
-   "NXPI"
+   "NXPI",
+   "MCHP"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "MRK": {
-  "group": "Pharmaceuticals",
+  "group": "Large-cap pharmaceuticals",
   "tickers": [
    "PFE",
    "LLY",
    "BMY",
    "JNJ",
-   "VTRS",
-   "ZTS"
+   "ABBV"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "MRNA": {
-  "group": "Biotechnology",
+  "group": "Mid-cap biotechnology",
   "tickers": [
    "INCY",
    "BIIB",
-   "VRTX",
    "REGN",
-   "GILD",
-   "AMGN"
+   "VRTX",
+   "GILD"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Moderna is loss-making, so profitable biotech peers are used."
  },
  "MRVL": {
-  "group": "Semiconductors",
-  "tickers": [
-   "NXPI",
-   "ADI",
-   "ON",
-   "MCHP",
-   "TXN",
-   "FSLR"
-  ],
-  "basis": "rule"
- },
- "MSCI": {
-  "group": "Financial Exchanges & Data",
-  "tickers": [
-   "FDS",
-   "MCO",
-   "SPGI",
-   "CPAY",
-   "GPN"
-  ],
-  "basis": "rule",
-  "note": "Fewer than five in Financial Exchanges & Data; filled from the Financials sector by nearest industry code and size."
- },
- "MSI": {
-  "group": "Communications Equipment",
-  "tickers": [
-   "ANET",
-   "CIEN",
-   "LITE",
-   "FFIV",
-   "CSCO"
-  ],
-  "basis": "rule"
- },
- "MTD": {
-  "group": "Life Sciences Tools & Services",
-  "tickers": [
-   "CRL",
-   "ILMN",
-   "WAT",
-   "A",
-   "IQV",
-   "DHR"
-  ],
-  "basis": "rule"
- },
- "MU": {
-  "group": "Semiconductors",
+  "group": "Data-center and networking semiconductors",
   "tickers": [
    "AVGO",
-   "INTC",
    "NVDA",
    "AMD",
    "QCOM",
-   "TXN"
+   "ADI"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
+ },
+ "MSCI": {
+  "group": "Financial data and analytics",
+  "tickers": [
+   "SPGI",
+   "MCO",
+   "FDS",
+   "VRSK",
+   "FICO"
+  ],
+  "basis": "reviewed"
+ },
+ "MSI": {
+  "group": "Public-safety and communications technology",
+  "tickers": [
+   "AXON",
+   "ZBRA",
+   "TDY",
+   "HON",
+   "CSCO"
+  ],
+  "basis": "reviewed"
+ },
+ "MTD": {
+  "group": "Life science tools and instruments",
+  "tickers": [
+   "WAT",
+   "A",
+   "TMO",
+   "DHR",
+   "RVTY"
+  ],
+  "basis": "reviewed"
+ },
+ "MU": {
+  "group": "Memory and storage semiconductors",
+  "tickers": [
+   "SNDK",
+   "WDC",
+   "STX",
+   "NVDA",
+   "INTC"
+  ],
+  "basis": "reviewed"
  },
  "NCLH": {
-  "group": "Hotels, Resorts & Cruise Lines",
+  "group": "Cruise lines",
   "tickers": [
-   "HLT",
-   "ABNB",
-   "EXPE",
+   "CCL",
    "RCL",
+   "BKNG",
    "MAR",
-   "CCL"
+   "HLT"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Only three cruise lines are in the S&P 500, so travel and lodging companies fill the set."
  },
  "NDSN": {
-  "group": "Industrial Machinery & Supplies & Components",
+  "group": "Precision industrial equipment",
   "tickers": [
    "IEX",
-   "PNR",
-   "FTV",
-   "SNA",
-   "HUBB",
-   "IR"
+   "DOV",
+   "ITW",
+   "IR",
+   "AME"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "NEE": {
-  "group": "Multi-Utilities",
+  "group": "Large electric utilities and renewables",
   "tickers": [
-   "PCG",
-   "ED",
+   "DUK",
+   "SO",
+   "AEP",
    "D",
-   "SRE",
-   "CNP",
-   "CMS"
+   "CEG"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Florida regulated utility plus the largest US renewables developer; compared with large regulated utilities and a clean-power generator."
  },
  "NEM": {
-  "group": "Gold",
+  "group": "Metals and mining",
   "tickers": [
    "FCX",
-   "SHW",
-   "IP",
-   "AMCR",
-   "SW"
+   "NUE",
+   "STLD",
+   "ALB",
+   "MOS"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Gold; filled from the Materials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "No other gold miner is in the data; compared with other metals and mining producers."
  },
  "NI": {
-  "group": "Multi-Utilities",
+  "group": "Regulated electric and gas utilities",
   "tickers": [
-   "PNW",
-   "AEE",
    "CMS",
    "CNP",
-   "SRE",
-   "D"
+   "AEE",
+   "ATO",
+   "WEC"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "NOC": {
-  "group": "Aerospace & Defense",
+  "group": "Defense primes",
   "tickers": [
-   "GE",
    "GD",
    "LMT",
-   "BA",
    "RTX",
-   "TXT"
+   "HII",
+   "LDOS"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "NOW": {
-  "group": "Systems Software",
+  "group": "Enterprise cloud software",
   "tickers": [
-   "PANW",
-   "FTNT",
-   "TWLO",
-   "CRWD",
-   "GEN",
-   "MSFT"
+   "CRM",
+   "WDAY",
+   "ADBE",
+   "ORCL",
+   "INTU"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "NRG": {
-  "group": "Independent Power Producers & Energy Traders",
+  "group": "Merchant power and retail energy",
   "tickers": [
+   "VST",
    "CEG",
-   "SO",
-   "NEE",
-   "AEP",
-   "VST"
+   "EXC",
+   "PEG",
+   "AEP"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Independent Power Producers & Energy Traders; filled from the Utilities sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Compared with the other power producers plus utilities with power-market exposure."
  },
  "NSC": {
-  "group": "Rail Transportation",
+  "group": "Railroads and freight transport",
   "tickers": [
    "CSX",
    "UNP",
-   "VRT",
-   "EXPD",
-   "JBHT"
+   "JBHT",
+   "ODFL",
+   "UPS"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Rail Transportation; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Only three listed railroads are available; filled with freight carriers."
  },
  "NTAP": {
-  "group": "Technology Hardware, Storage & Peripherals",
+  "group": "Data storage",
   "tickers": [
    "P",
-   "STX",
-   "WDC",
-   "SNDK",
    "HPE",
-   "SMCI"
+   "DELL",
+   "STX",
+   "WDC"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "NUE": {
-  "group": "Steel",
+  "group": "Steel and heavy materials",
   "tickers": [
    "STLD",
+   "FCX",
    "CRH",
-   "LIN",
-   "DOW",
-   "LYB"
+   "VMC",
+   "MLM"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Steel; filled from the Materials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Steel Dynamics is the only other steel maker; others are cyclical metals and construction materials names."
  },
  "NVR": {
-  "group": "Homebuilding",
+  "group": "Homebuilders",
   "tickers": [
-   "PHM",
-   "LEN",
    "DHI",
-   "YUM",
-   "NCLH"
+   "LEN",
+   "PHM",
+   "MAS"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Homebuilding; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Only four homebuilders in the S&P 500; Masco adds a housing-cycle building products comparison."
  },
  "NWSA": {
-  "group": "Publishing",
+  "group": "News and media publishing",
   "tickers": [
-   "APP",
-   "ECHO",
-   "TTWO",
-   "TKO",
-   "FOXA"
+   "FOXA",
+   "SKYD",
+   "DIS",
+   "CMCSA",
+   "OMC"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Publishing; filled from the Communication Services sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "No pure publishing peers are in the data; news and media companies used."
  },
  "NXPI": {
-  "group": "Semiconductors",
+  "group": "Automotive and embedded semiconductors",
   "tickers": [
-   "ADI",
-   "MRVL",
    "TXN",
-   "ON",
+   "ADI",
    "MCHP",
-   "FSLR"
+   "ON",
+   "SWKS"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "ODFL": {
-  "group": "Cargo Ground Transportation",
+  "group": "Trucking and freight",
   "tickers": [
    "FDXF",
    "JBHT",
    "UPS",
-   "VLTO",
-   "LII"
+   "CHRW",
+   "UNP"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Cargo Ground Transportation; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "OKE": {
-  "group": "Oil & Gas Storage & Transportation",
+  "group": "Natural gas liquids and midstream",
   "tickers": [
    "KMI",
-   "TRGP",
    "WMB",
-   "SLB",
-   "EOG"
+   "TRGP",
+   "ATO"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Oil & Gas Storage & Transportation; filled from the Energy sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Oilfield services were dropped; a gas utility is added as a stable-cash-flow comparable."
  },
  "OKTA": {
-  "group": "Application Software",
+  "group": "Cybersecurity and identity software",
   "tickers": [
-   "PTC",
-   "TRMB",
-   "FICO",
-   "TYL",
-   "DDOG",
-   "CDNS"
+   "CRWD",
+   "PANW",
+   "FTNT",
+   "GEN",
+   "NOW"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "OMC": {
-  "group": "Advertising",
+  "group": "Advertising and marketing services",
   "tickers": [
+   "ACN",
    "APP",
-   "TTWO",
-   "RDDT",
    "META",
-   "GOOGL"
+   "GOOGL",
+   "RDDT"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Advertising; filled from the Communication Services sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "No other agency holding company is in the data; marketing services and ad platforms used."
  },
  "ON": {
-  "group": "Semiconductors",
+  "group": "Power and automotive semiconductors",
   "tickers": [
+   "NXPI",
+   "TXN",
+   "ADI",
    "MCHP",
-   "FSLR",
-   "SWKS",
-   "MRVL",
-   "MPWR",
-   "NXPI"
+   "MPWR"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "ORCL": {
-  "group": "Application Software",
+  "group": "Enterprise software and cloud",
   "tickers": [
+   "MSFT",
    "CRM",
-   "ADBE",
-   "INTU",
-   "WDAY",
-   "SNPS",
-   "ADSK"
+   "IBM",
+   "NOW",
+   "ADBE"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "ORLY": {
-  "group": "Automotive Retail",
+  "group": "Auto parts retail",
   "tickers": [
    "AZO",
-   "CVNA",
-   "RCL",
-   "MGM",
-   "APTV"
+   "GPC",
+   "TSCO",
+   "HD",
+   "LOW"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Automotive Retail; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "OTIS": {
-  "group": "Industrial Machinery & Supplies & Components",
+  "group": "Elevators and building systems",
   "tickers": [
-   "SWK",
-   "ITW",
-   "GWW",
-   "PH",
-   "XYL",
+   "TT",
+   "CARR",
+   "JCI",
+   "ALLE",
    "DOV"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "OXY": {
-  "group": "Oil & Gas Exploration & Production",
+  "group": "Oil and gas producers",
   "tickers": [
-   "DVN",
+   "COP",
    "EOG",
+   "DVN",
    "FANG",
-   "EXE",
-   "EQT",
-   "COP"
+   "CVX"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "P": {
-  "group": "Technology Hardware, Storage & Peripherals",
+  "group": "Data storage",
   "tickers": [
    "NTAP",
-   "STX",
-   "WDC",
-   "SNDK",
+   "DELL",
    "HPE",
-   "SMCI"
+   "SMCI",
+   "WDC"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "PANW": {
-  "group": "Systems Software",
+  "group": "Cybersecurity",
   "tickers": [
-   "NOW",
-   "FTNT",
-   "TWLO",
    "CRWD",
-   "GEN",
-   "MSFT"
+   "FTNT",
+   "CSCO",
+   "OKTA",
+   "GEN"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "PAYX": {
-  "group": "Human Resource & Employment Services",
+  "group": "Payroll and HR outsourcing",
   "tickers": [
    "ADP",
-   "HUBB",
-   "EFX",
-   "DD",
-   "VLTO"
+   "WDAY",
+   "BR",
+   "CPAY",
+   "JKHY"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Human Resource & Employment Services; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "PCAR": {
-  "group": "Construction Machinery & Heavy Transportation Equipment",
+  "group": "Heavy trucks and machinery",
   "tickers": [
    "CMI",
-   "WAB",
    "CAT",
-   "HON",
-   "TXT"
+   "DE",
+   "WAB",
+   "PH"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Construction Machinery & Heavy Transportation Equipment; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "PCG": {
-  "group": "Multi-Utilities",
+  "group": "Regulated electric and gas utilities",
   "tickers": [
-   "NEE",
+   "EIX",
+   "SRE",
    "ED",
    "D",
-   "SRE",
-   "CNP",
-   "CMS"
+   "CNP"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "California-exposed and large multi-utilities; wildfire risk is shared with Edison."
  },
  "PEG": {
-  "group": "Electric Utilities",
+  "group": "Regulated electric and gas utilities",
   "tickers": [
-   "ETR",
    "ES",
-   "WEC",
    "FE",
+   "ED",
    "PPL",
-   "EIX"
+   "ETR"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Utility with a nuclear fleet; compared with Northeast wires-focused utilities."
  },
  "PFE": {
-  "group": "Pharmaceuticals",
+  "group": "Large-cap pharmaceuticals",
   "tickers": [
    "MRK",
-   "BMY",
    "LLY",
+   "BMY",
    "JNJ",
-   "VTRS",
-   "ZTS"
+   "ABBV"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "PH": {
-  "group": "Industrial Machinery & Supplies & Components",
+  "group": "Motion and industrial technologies",
   "tickers": [
-   "GWW",
    "ITW",
-   "SWK",
-   "OTIS",
-   "XYL",
-   "DOV"
+   "ETN",
+   "EMR",
+   "DOV",
+   "ROK"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "PHM": {
-  "group": "Homebuilding",
+  "group": "Homebuilders",
   "tickers": [
-   "NVR",
-   "LEN",
    "DHI",
-   "TSCO",
-   "EXPE"
+   "LEN",
+   "NVR",
+   "MAS",
+   "HD"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Homebuilding; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Only four homebuilders in the S&P 500; building products and home improvement retail fill the set."
  },
  "PKG": {
-  "group": "Paper & Plastic Packaging Products & Materials",
+  "group": "Packaging",
   "tickers": [
-   "AVY",
-   "AMCR",
    "IP",
    "SW",
-   "IFF"
+   "AMCR",
+   "AVY",
+   "BALL"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Paper & Plastic Packaging Products & Materials; filled from the Materials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "PLTR": {
-  "group": "Application Software",
+  "group": "Enterprise data and AI software",
   "tickers": [
-   "ADSK",
-   "CDNS",
-   "SNPS",
-   "WDAY",
+   "NOW",
+   "CRM",
    "DDOG",
-   "TRMB"
+   "CRWD",
+   "ORCL"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "PM": {
-  "group": "Tobacco",
+  "group": "Tobacco and global consumer brands",
   "tickers": [
    "MO",
-   "DG",
-   "MDLZ",
    "KO",
-   "TSN"
+   "PEP",
+   "MDLZ",
+   "STZ"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Tobacco; filled from the Consumer Staples sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Only one listed tobacco peer, so global consumer brands fill the set."
  },
  "PNR": {
-  "group": "Industrial Machinery & Supplies & Components",
+  "group": "Water and flow equipment",
   "tickers": [
+   "XYL",
+   "AOS",
    "IEX",
-   "FTV",
-   "SNA",
-   "NDSN",
-   "HUBB",
-   "IR"
+   "IR",
+   "DOV"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "PNW": {
-  "group": "Multi-Utilities",
+  "group": "Regulated electric utilities",
   "tickers": [
-   "NI",
+   "EVRG",
+   "LNT",
    "AEE",
-   "CMS",
-   "CNP",
-   "SRE",
-   "D"
+   "WEC",
+   "CMS"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Vertically integrated mid-cap utilities."
  },
  "PODD": {
-  "group": "Health Care Equipment",
+  "group": "Medical devices and diabetes technology",
   "tickers": [
-   "RVTY",
-   "IDXX",
    "DXCM",
+   "ISRG",
+   "EW",
    "RMD",
-   "STE",
-   "EW"
+   "ALGN"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "PPG": {
-  "group": "Specialty Chemicals",
+  "group": "Coatings and specialty chemicals",
   "tickers": [
-   "ECL",
    "SHW",
+   "ECL",
    "IFF",
    "LYB",
-   "ALB"
+   "APD"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "PPL": {
-  "group": "Electric Utilities",
+  "group": "Regulated electric utilities",
   "tickers": [
-   "WEC",
-   "PEG",
-   "ETR",
    "ES",
-   "EVRG",
-   "FE"
+   "FE",
+   "PEG",
+   "WEC",
+   "AEE"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "PSX": {
-  "group": "Oil & Gas Refining & Marketing",
+  "group": "Refining and marketing",
   "tickers": [
    "MPC",
    "VLO",
-   "CVX",
    "XOM",
-   "COP"
+   "CVX"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Oil & Gas Refining & Marketing; filled from the Energy sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Only two other refiners are in the data; the integrated majors fill the set. Phillips 66 also has midstream and chemicals."
  },
  "PTC": {
-  "group": "Application Software",
+  "group": "Industrial and engineering software",
   "tickers": [
-   "FICO",
-   "TYL",
-   "OKTA",
+   "ADSK",
+   "SNPS",
+   "CDNS",
    "TRMB",
-   "DDOG",
-   "CDNS"
+   "ROP"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "PWR": {
-  "group": "Construction & Engineering",
+  "group": "Electrical infrastructure construction",
   "tickers": [
    "EME",
-   "J",
    "FIX",
-   "HON",
-   "CMI"
+   "J",
+   "GEV",
+   "ETN"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Construction & Engineering; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "PYPL": {
-  "group": "Transaction & Payment Processing Services",
+  "group": "Payments and processing",
   "tickers": [
    "MA",
    "XYZ",
@@ -3365,644 +3201,598 @@
    "FIS",
    "GPN"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "Q": {
-  "group": "Semiconductor Materials & Equipment",
+  "group": "Semiconductor materials and equipment",
   "tickers": [
-   "TER",
-   "KLAC",
-   "LRCX",
    "AMAT",
-   "MCHP"
+   "LRCX",
+   "KLAC",
+   "TER",
+   "GLW"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Semiconductor Materials & Equipment; filled from the Information Technology sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "QCOM": {
-  "group": "Semiconductors",
+  "group": "Mobile and wireless chips",
   "tickers": [
+   "AVGO",
+   "NVDA",
    "AMD",
    "INTC",
-   "AVGO",
-   "TXN",
-   "ADI",
-   "MU"
+   "SWKS"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "RCL": {
-  "group": "Hotels, Resorts & Cruise Lines",
+  "group": "Cruise lines",
   "tickers": [
-   "EXPE",
-   "ABNB",
-   "MAR",
    "CCL",
+   "NCLH",
    "BKNG",
+   "MAR",
    "HLT"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Only three cruise lines are in the S&P 500, so travel and lodging companies fill the set."
  },
  "RDDT": {
-  "group": "Interactive Media & Services",
+  "group": "Ad-supported internet platforms",
   "tickers": [
    "META",
    "GOOGL",
-   "TTWO",
    "APP",
-   "OMC"
+   "NFLX",
+   "TTWO"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Interactive Media & Services; filled from the Communication Services sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "REGN": {
-  "group": "Biotechnology",
+  "group": "Large-cap biotechnology",
   "tickers": [
    "VRTX",
-   "BIIB",
-   "GILD",
    "AMGN",
-   "INCY",
+   "GILD",
+   "BIIB",
    "ABBV"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "RL": {
-  "group": "Apparel, Accessories & Luxury Goods",
+  "group": "Apparel and luxury brands",
   "tickers": [
    "TPR",
    "LULU",
    "NKE",
-   "YUM",
-   "WSM"
+   "DECK"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Apparel, Accessories & Luxury Goods; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "RMD": {
-  "group": "Health Care Equipment",
+  "group": "Medical devices",
   "tickers": [
-   "STE",
-   "DXCM",
    "EW",
-   "IDXX",
-   "ZBH",
-   "PODD"
+   "DXCM",
+   "PODD",
+   "ISRG",
+   "STE"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "ROK": {
-  "group": "Electrical Components & Equipment",
+  "group": "Industrial automation",
   "tickers": [
-   "AME",
-   "VRT",
    "EMR",
-   "BE",
-   "ETN"
+   "AME",
+   "ETN",
+   "HON",
+   "PH"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "ROL": {
-  "group": "Environmental & Facilities Services",
+  "group": "Route-based business services",
   "tickers": [
-   "VLTO",
+   "CTAS",
+   "ECL",
    "RSG",
    "WM",
-   "ALLE",
-   "VRSK"
+   "CPRT"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Environmental & Facilities Services; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "ROP": {
-  "group": "Electronic Equipment & Instruments",
+  "group": "Diversified technology and instruments",
   "tickers": [
-   "KEYS",
+   "AME",
+   "FTV",
    "TDY",
-   "ZBRA",
-   "COHR",
-   "TER"
+   "KEYS",
+   "HON"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Electronic Equipment & Instruments; filled from the Information Technology sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Roper is now mostly vertical software, but its multiple is usually read against diversified technology peers."
  },
  "ROST": {
-  "group": "Apparel Retail",
+  "group": "Off-price and discount retail",
   "tickers": [
    "TJX",
-   "GPC",
-   "MAR",
-   "CVNA",
-   "CCL"
+   "TGT",
+   "DG",
+   "DLTR",
+   "COST"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Apparel Retail; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "RSG": {
-  "group": "Environmental & Facilities Services",
+  "group": "Waste and environmental services",
   "tickers": [
    "WM",
-   "VLTO",
+   "ECL",
+   "CTAS",
    "ROL",
-   "EME",
-   "GWW"
+   "AWK"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Environmental & Facilities Services; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "RTX": {
-  "group": "Aerospace & Defense",
+  "group": "Aerospace and defense primes",
   "tickers": [
-   "BA",
-   "LMT",
-   "GD",
    "GE",
+   "LMT",
    "NOC",
-   "TXT"
+   "GD",
+   "BA",
+   "HWM"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "RVTY": {
-  "group": "Health Care Equipment",
+  "group": "Life science tools and instruments",
   "tickers": [
-   "PODD",
-   "IDXX",
-   "DXCM",
-   "RMD",
-   "STE",
-   "EW"
+   "A",
+   "WAT",
+   "MTD",
+   "TMO",
+   "DHR"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "SHW": {
-  "group": "Specialty Chemicals",
+  "group": "Coatings and specialty chemicals",
   "tickers": [
-   "LYB",
-   "ECL",
    "PPG",
-   "IFF",
-   "ALB"
+   "ECL",
+   "LIN",
+   "APD",
+   "MAS"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "PPG is the closest peer; others are large specialty chemical and building products groups."
  },
  "SJM": {
-  "group": "Packaged Foods & Meats",
+  "group": "Packaged foods",
   "tickers": [
    "MKC",
-   "HRL",
-   "HSY",
    "GIS",
    "KHC",
-   "MDLZ"
+   "HSY",
+   "HRL"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "SKYD": {
-  "group": "Movies & Entertainment",
+  "group": "Media and entertainment",
   "tickers": [
-   "LYV",
-   "NFLX",
    "DIS",
-   "TKO",
-   "FOXA"
+   "NFLX",
+   "CMCSA",
+   "FOXA",
+   "LYV"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Movies & Entertainment; filled from the Communication Services sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "SLB": {
-  "group": "Oil & Gas Equipment & Services",
+  "group": "Oilfield services",
   "tickers": [
-   "BKR",
    "HAL",
-   "EOG",
-   "OXY",
-   "DVN"
+   "BKR",
+   "EMR",
+   "GEV"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Oil & Gas Equipment & Services; filled from the Energy sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Only two other oilfield service firms are in the data, so industrial energy-equipment makers fill the set."
  },
  "SMCI": {
-  "group": "Technology Hardware, Storage & Peripherals",
+  "group": "Server and AI infrastructure hardware",
   "tickers": [
-   "HPQ",
-   "HPE",
-   "SNDK",
    "DELL",
-   "WDC",
-   "STX"
+   "HPE",
+   "NTAP",
+   "P",
+   "CSCO"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "SN": {
-  "group": "Household Appliances",
+  "group": "Small appliances and consumer products",
   "tickers": [
-   "WYNN",
    "GRMN",
    "WSM",
-   "TPR",
-   "RL"
+   "HAS",
+   "SWK"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Household Appliances; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "SNA": {
-  "group": "Industrial Machinery & Supplies & Components",
+  "group": "Tools and industrial products",
   "tickers": [
-   "FTV",
-   "HUBB",
-   "PNR",
-   "IEX",
-   "IR",
+   "SWK",
+   "ITW",
+   "FAST",
+   "GWW",
    "DOV"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "SNDK": {
-  "group": "Technology Hardware, Storage & Peripherals",
+  "group": "Flash and data storage",
   "tickers": [
-   "HPE",
-   "SMCI",
+   "MU",
    "WDC",
-   "HPQ",
    "STX",
-   "NTAP"
+   "INTC"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "SNPS": {
-  "group": "Application Software",
+  "group": "Electronic design automation and engineering software",
   "tickers": [
-   "WDAY",
-   "ADSK",
-   "PLTR",
    "CDNS",
-   "DDOG",
-   "INTU"
+   "ADSK",
+   "PTC",
+   "KEYS",
+   "TRMB"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "SO": {
-  "group": "Electric Utilities",
+  "group": "Regulated electric utilities",
   "tickers": [
-   "CEG",
    "DUK",
-   "EXC",
    "AEP",
-   "VST",
-   "EIX"
+   "D",
+   "ETR",
+   "WEC"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Merchant generators were dropped in favour of regulated, vertically integrated utilities."
  },
  "SOLV": {
-  "group": "Health Care Technology",
+  "group": "Medical technology and consumables",
   "tickers": [
-   "VEEV",
-   "ZBH",
-   "EW",
+   "BDX",
+   "BAX",
    "STE",
-   "ISRG"
+   "ZBH",
+   "WST"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Health Care Technology; filled from the Health Care sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Compared with medical technology makers, since most of its revenue is med-surg and dental products."
  },
  "SPGI": {
-  "group": "Financial Exchanges & Data",
+  "group": "Ratings and financial data",
   "tickers": [
    "MCO",
    "MSCI",
    "FDS",
-   "FIS",
-   "FISV"
+   "VRSK",
+   "EFX"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Financial Exchanges & Data; filled from the Financials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "SRE": {
-  "group": "Multi-Utilities",
+  "group": "Regulated electric and gas utilities",
   "tickers": [
-   "CNP",
-   "CMS",
-   "AEE",
    "D",
    "ED",
-   "NI"
+   "CNP",
+   "EIX",
+   "AEP"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Texas wires and California utilities are its main profit engines."
  },
  "STE": {
-  "group": "Health Care Equipment",
+  "group": "Infection prevention and medical technology",
   "tickers": [
-   "RMD",
-   "EW",
-   "DXCM",
-   "IDXX",
+   "BDX",
+   "BAX",
+   "WST",
    "ZBH",
-   "ISRG"
+   "MDT"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "STLD": {
-  "group": "Steel",
+  "group": "Steel and heavy materials",
   "tickers": [
    "NUE",
-   "AMCR",
-   "IP",
-   "SHW",
-   "FCX"
+   "FCX",
+   "CRH",
+   "VMC",
+   "MLM"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Steel; filled from the Materials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Nucor is the only other steel maker."
  },
  "STX": {
-  "group": "Technology Hardware, Storage & Peripherals",
+  "group": "Data storage devices",
   "tickers": [
    "WDC",
-   "NTAP",
    "SNDK",
-   "HPE",
-   "P",
-   "SMCI"
+   "MU",
+   "NTAP",
+   "P"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "STZ": {
-  "group": "Distillers & Vintners",
+  "group": "Alcoholic and branded beverages",
   "tickers": [
    "BF-B",
-   "MNST",
-   "KDP",
    "KO",
-   "PEP"
+   "PEP",
+   "KDP",
+   "MNST"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Distillers & Vintners; filled from the Consumer Staples sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "SW": {
-  "group": "Paper & Plastic Packaging Products & Materials",
+  "group": "Packaging",
   "tickers": [
    "IP",
    "AMCR",
    "PKG",
    "AVY",
-   "LYB"
+   "BALL"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Paper & Plastic Packaging Products & Materials; filled from the Materials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "SWK": {
-  "group": "Industrial Machinery & Supplies & Components",
+  "group": "Tools and industrial products",
   "tickers": [
-   "OTIS",
+   "SNA",
    "ITW",
-   "GWW",
-   "PH",
-   "XYL",
-   "DOV"
+   "DOV",
+   "MAS",
+   "IR"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "SWKS": {
-  "group": "Semiconductors",
+  "group": "RF and wireless semiconductors",
   "tickers": [
-   "MPWR",
-   "FSLR",
+   "QCOM",
+   "AVGO",
+   "NXPI",
    "MCHP",
-   "ON",
-   "MRVL",
-   "NXPI"
+   "TXN"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "SYK": {
-  "group": "Health Care Equipment",
+  "group": "Orthopedics and medical devices",
   "tickers": [
-   "GEHC",
    "BSX",
-   "BDX",
    "MDT",
+   "ZBH",
    "ABT",
-   "BAX"
+   "ISRG"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "SYY": {
-  "group": "Food Distributors",
+  "group": "Broadline distribution",
   "tickers": [
    "ADM",
-   "PG",
-   "BG",
-   "PEP",
-   "TGT"
+   "KR",
+   "GPC",
+   "COR",
+   "CAH"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Food Distributors; filled from the Consumer Staples sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "No listed foodservice distributor peers, so low-margin distributors and grocers are used."
  },
  "T": {
-  "group": "Integrated Telecommunication Services",
+  "group": "Telecom and cable",
   "tickers": [
    "VZ",
    "TMUS",
    "CMCSA",
-   "CHTR",
-   "SKYD"
-  ],
-  "basis": "rule",
-  "note": "Fewer than five in Integrated Telecommunication Services; filled from the Communication Services sector by nearest industry code and size."
- },
- "TDG": {
-  "group": "Aerospace & Defense",
-  "tickers": [
-   "HWM",
-   "HII",
-   "TXT",
-   "AXON",
-   "NOC",
-   "GE"
-  ],
-  "basis": "rule"
- },
- "TDY": {
-  "group": "Electronic Equipment & Instruments",
-  "tickers": [
-   "KEYS",
-   "ZBRA",
-   "ROP",
-   "COHR",
-   "TER"
-  ],
-  "basis": "rule",
-  "note": "Fewer than five in Electronic Equipment & Instruments; filled from the Information Technology sector by nearest industry code and size."
- },
- "TEL": {
-  "group": "Electronic Manufacturing Services",
-  "tickers": [
-   "FLEX",
-   "JBL",
-   "TXN",
-   "CTSH",
-   "INTU"
-  ],
-  "basis": "rule",
-  "note": "Fewer than five in Electronic Manufacturing Services; filled from the Information Technology sector by nearest industry code and size."
- },
- "TER": {
-  "group": "Semiconductor Materials & Equipment",
-  "tickers": [
-   "Q",
-   "KLAC",
-   "LRCX",
-   "AMAT",
-   "TRMB"
-  ],
-  "basis": "rule",
-  "note": "Fewer than five in Semiconductor Materials & Equipment; filled from the Information Technology sector by nearest industry code and size."
- },
- "TGT": {
-  "group": "Consumer Staples Merchandise Retail",
-  "tickers": [
-   "DG",
-   "COST",
-   "DLTR",
-   "WMT",
-   "PEP"
-  ],
-  "basis": "rule",
-  "note": "Fewer than five in Consumer Staples Merchandise Retail; filled from the Consumer Staples sector by nearest industry code and size."
- },
- "TJX": {
-  "group": "Apparel Retail",
-  "tickers": [
-   "ROST",
-   "NKE",
-   "LOW",
-   "BBY",
-   "TSLA"
-  ],
-  "basis": "rule",
-  "note": "Fewer than five in Apparel Retail; filled from the Consumer Discretionary sector by nearest industry code and size."
- },
- "TKO": {
-  "group": "Movies & Entertainment",
-  "tickers": [
-   "LYV",
-   "SKYD",
-   "NFLX",
-   "DIS",
-   "TTWO"
-  ],
-  "basis": "rule",
-  "note": "Fewer than five in Movies & Entertainment; filled from the Communication Services sector by nearest industry code and size."
- },
- "TMO": {
-  "group": "Life Sciences Tools & Services",
-  "tickers": [
-   "DHR",
-   "IQV",
-   "A",
-   "WAT",
-   "ILMN",
-   "MTD"
-  ],
-  "basis": "rule"
- },
- "TMUS": {
-  "group": "Wireless Telecommunication Services",
-  "tickers": [
-   "ECHO",
-   "T",
-   "VZ",
-   "CMCSA",
    "CHTR"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Wireless Telecommunication Services; filled from the Communication Services sector by nearest industry code and size."
+  "basis": "reviewed"
+ },
+ "TDG": {
+  "group": "Aerospace components and high-margin industrials",
+  "tickers": [
+   "HWM",
+   "GE",
+   "RTX",
+   "TDY",
+   "ROP"
+  ],
+  "basis": "reviewed"
+ },
+ "TDY": {
+  "group": "Instruments and defense electronics",
+  "tickers": [
+   "AME",
+   "ROP",
+   "KEYS",
+   "FTV",
+   "HON"
+  ],
+  "basis": "reviewed"
+ },
+ "TEL": {
+  "group": "Connectors and sensors",
+  "tickers": [
+   "APH",
+   "GLW",
+   "AME",
+   "HUBB",
+   "ETN"
+  ],
+  "basis": "reviewed"
+ },
+ "TER": {
+  "group": "Semiconductor and electronics test equipment",
+  "tickers": [
+   "AMAT",
+   "LRCX",
+   "KLAC",
+   "KEYS"
+  ],
+  "basis": "reviewed"
+ },
+ "TGT": {
+  "group": "Mass and discount retail",
+  "tickers": [
+   "WMT",
+   "COST",
+   "DG",
+   "DLTR",
+   "TJX"
+  ],
+  "basis": "reviewed"
+ },
+ "TJX": {
+  "group": "Off-price and discount retail",
+  "tickers": [
+   "ROST",
+   "TGT",
+   "COST",
+   "DG",
+   "WMT"
+  ],
+  "basis": "reviewed"
+ },
+ "TKO": {
+  "group": "Sports and live entertainment",
+  "tickers": [
+   "LYV",
+   "DIS",
+   "SKYD",
+   "NFLX",
+   "FOXA"
+  ],
+  "basis": "reviewed"
+ },
+ "TMO": {
+  "group": "Life science tools and instruments",
+  "tickers": [
+   "DHR",
+   "A",
+   "WAT",
+   "MTD",
+   "RVTY"
+  ],
+  "basis": "reviewed"
+ },
+ "TMUS": {
+  "group": "Telecom and cable",
+  "tickers": [
+   "VZ",
+   "T",
+   "CHTR",
+   "CMCSA"
+  ],
+  "basis": "reviewed"
  },
  "TPL": {
-  "group": "Oil & Gas Exploration & Production",
+  "group": "Oil and gas producers",
   "tickers": [
-   "EQT",
-   "EXE",
    "FANG",
+   "EOG",
    "DVN",
-   "OXY",
-   "EOG"
+   "COP",
+   "OXY"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Royalty and land owner in the Permian; compared with Permian-focused producers."
  },
  "TPR": {
-  "group": "Apparel, Accessories & Luxury Goods",
+  "group": "Apparel and luxury brands",
   "tickers": [
    "RL",
    "LULU",
    "NKE",
-   "WSM",
-   "GRMN"
+   "DECK"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Apparel, Accessories & Luxury Goods; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "TRGP": {
-  "group": "Oil & Gas Storage & Transportation",
+  "group": "Gathering, processing and midstream",
   "tickers": [
-   "KMI",
-   "WMB",
    "OKE",
-   "FANG",
-   "DVN"
+   "WMB",
+   "KMI",
+   "ATO"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Oil & Gas Storage & Transportation; filled from the Energy sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Producers were dropped; a gas utility is added as a stable-cash-flow comparable."
  },
  "TRMB": {
-  "group": "Application Software",
+  "group": "Positioning technology and engineering software",
   "tickers": [
-   "DDOG",
-   "OKTA",
    "PTC",
-   "FICO",
-   "TYL",
-   "CDNS"
+   "ADSK",
+   "ROP",
+   "ZBRA",
+   "KEYS"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "TSCO": {
-  "group": "Other Specialty Retail",
+  "group": "Rural and home improvement retail",
   "tickers": [
-   "ULTA",
-   "LOW",
    "HD",
-   "PHM",
-   "EXPE"
+   "LOW",
+   "DG",
+   "ORLY",
+   "TGT"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Other Specialty Retail; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "TSLA": {
-  "group": "Automobile Manufacturers",
+  "group": "Automobile manufacturers",
   "tickers": [
    "GM",
    "F",
    "APTV",
-   "LOW",
-   "TJX"
+   "PCAR",
+   "CMI"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Automobile Manufacturers; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Tesla has no close listed EV peer; set uses vehicle and powertrain makers."
  },
  "TSN": {
-  "group": "Packaged Foods & Meats",
+  "group": "Meat and protein processing",
   "tickers": [
-   "MDLZ",
-   "KHC",
-   "GIS",
-   "HSY",
    "HRL",
+   "ADM",
+   "BG",
+   "KHC",
    "SJM"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Compared with meat processors and commodity food processors."
  },
  "TT": {
-  "group": "Building Products",
+  "group": "Building products",
   "tickers": [
    "CARR",
    "JCI",
@@ -4011,118 +3801,111 @@
    "ALLE",
    "AOS"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "TTWO": {
-  "group": "Interactive Home Entertainment",
+  "group": "Interactive entertainment and media",
   "tickers": [
    "APP",
-   "RDDT",
+   "NFLX",
+   "DIS",
    "META",
-   "GOOGL",
-   "OMC"
+   "GOOGL"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Interactive Home Entertainment; filled from the Communication Services sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "No other video game publisher is in the data; used mobile games ad-tech and large media platforms."
  },
  "TWLO": {
-  "group": "Systems Software",
+  "group": "Cloud communications and developer software",
   "tickers": [
-   "CRWD",
-   "GEN",
-   "FTNT",
-   "PANW",
+   "DDOG",
+   "OKTA",
+   "AKAM",
    "NOW",
-   "MSFT"
+   "CRM"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "TXN": {
-  "group": "Semiconductors",
+  "group": "Analog semiconductors",
   "tickers": [
    "ADI",
    "NXPI",
-   "MRVL",
-   "QCOM",
-   "AMD",
-   "INTC"
+   "MCHP",
+   "ON",
+   "MPWR"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "TXT": {
-  "group": "Aerospace & Defense",
+  "group": "Aerospace and defense",
   "tickers": [
-   "HII",
-   "TDG",
-   "HWM",
+   "GD",
    "NOC",
-   "GE",
-   "GD"
+   "HII",
+   "RTX",
+   "HWM"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Textron is a multi-business group (business jets, Bell helicopters, industrial); compared with aerospace and defense."
  },
  "TYL": {
-  "group": "Application Software",
+  "group": "Vertical and public-sector software",
   "tickers": [
-   "FICO",
+   "ROP",
+   "JKHY",
+   "BR",
    "PTC",
-   "OKTA",
-   "TRMB",
-   "DDOG",
-   "CDNS"
+   "FICO"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "UAL": {
-  "group": "Passenger Airlines",
+  "group": "Passenger airlines and travel",
   "tickers": [
    "DAL",
    "LUV",
-   "FDX",
-   "FDXF",
-   "UBER"
+   "CCL",
+   "RCL",
+   "NCLH"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Passenger Airlines; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Only three US airlines are available, so the set is filled with cruise lines as capital-intensive travel-demand names."
  },
  "UBER": {
-  "group": "Passenger Ground Transportation",
+  "group": "Online marketplaces and mobility platforms",
   "tickers": [
-   "BR",
-   "ALLE",
-   "ADP",
-   "LDOS",
-   "URI"
+   "DASH",
+   "ABNB",
+   "BKNG",
+   "EXPE",
+   "EBAY"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Passenger Ground Transportation; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "UHS": {
-  "group": "Health Care Facilities",
+  "group": "Hospitals and healthcare services",
   "tickers": [
    "HCA",
-   "LH",
    "DVA",
-   "DGX",
-   "IQV"
+   "LH",
+   "DGX"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Health Care Facilities; filled from the Health Care sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "ULTA": {
-  "group": "Other Specialty Retail",
+  "group": "Beauty and specialty retail",
   "tickers": [
-   "TSCO",
-   "AMZN",
-   "DRI",
-   "LVS",
-   "CMG"
+   "EL",
+   "TJX",
+   "ROST",
+   "TGT",
+   "COST"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Other Specialty Retail; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "UPS": {
-  "group": "Air Freight & Logistics",
+  "group": "Parcel and logistics",
   "tickers": [
    "FDX",
    "CHRW",
@@ -4130,23 +3913,22 @@
    "JBHT",
    "ODFL"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Air Freight & Logistics; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "URI": {
-  "group": "Trading Companies & Distributors",
+  "group": "Equipment rental and distribution",
   "tickers": [
    "FERG",
+   "GWW",
    "FAST",
-   "LDOS",
-   "ADP",
-   "BR"
+   "CAT",
+   "DE"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Trading Companies & Distributors; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "No listed equipment-rental peer is available; compared with distributors and equipment makers."
  },
  "V": {
-  "group": "Transaction & Payment Processing Services",
+  "group": "Payment networks",
   "tickers": [
    "MA",
    "PYPL",
@@ -4155,294 +3937,278 @@
    "FIS",
    "GPN"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Mastercard is the only other card network; other payments companies fill the set."
  },
  "VEEV": {
-  "group": "Health Care Technology",
+  "group": "Vertical and enterprise software",
   "tickers": [
-   "SOLV",
-   "WST",
-   "CRL",
-   "PODD",
-   "ALGN"
+   "TYL",
+   "PTC",
+   "ADSK",
+   "WDAY",
+   "INTU"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Health Care Technology; filled from the Health Care sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Veeva is cloud software for life sciences, so software companies are better peers than healthcare names."
  },
  "VLO": {
-  "group": "Oil & Gas Refining & Marketing",
+  "group": "Refining and marketing",
   "tickers": [
    "PSX",
    "MPC",
-   "CVX",
-   "COP",
-   "XOM"
+   "XOM",
+   "CVX"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Oil & Gas Refining & Marketing; filled from the Energy sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Only two other refiners are in the data; the integrated majors fill the set."
  },
  "VLTO": {
-  "group": "Environmental & Facilities Services",
+  "group": "Water and product quality technology",
   "tickers": [
-   "ROL",
-   "RSG",
-   "WM",
+   "ECL",
+   "XYL",
    "FTV",
-   "AME"
+   "AME",
+   "ZBRA"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Environmental & Facilities Services; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "VMC": {
-  "group": "Construction Materials",
+  "group": "Construction materials and building products",
   "tickers": [
    "MLM",
    "CRH",
-   "CF",
-   "AVY",
-   "PKG"
+   "MAS",
+   "CARR",
+   "FERG"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Construction Materials; filled from the Materials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Martin Marietta and CRH are the direct peers; others are building products names."
  },
  "VRSK": {
-  "group": "Research & Consulting Services",
+  "group": "Data and risk analytics",
   "tickers": [
    "EFX",
-   "LDOS",
-   "ADP",
-   "ROL",
-   "ALLE"
+   "SPGI",
+   "MCO",
+   "MSCI",
+   "FDS"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Research & Consulting Services; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "VRSN": {
-  "group": "Internet Services & Infrastructure",
+  "group": "Internet domains and data subscriptions",
   "tickers": [
-   "AKAM",
    "GDDY",
-   "TYL",
-   "PTC",
-   "OKTA"
+   "AKAM",
+   "FICO",
+   "FDS",
+   "MSCI"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Internet Services & Infrastructure; filled from the Information Technology sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Compared with high-margin subscription and data franchises as well as domain companies."
  },
  "VRT": {
-  "group": "Electrical Components & Equipment",
+  "group": "Data center power and cooling",
   "tickers": [
-   "EMR",
-   "ROK",
-   "AME",
    "ETN",
-   "BE"
+   "GEV",
+   "HUBB",
+   "TT",
+   "EMR"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "VRTX": {
-  "group": "Biotechnology",
+  "group": "Large-cap biotechnology",
   "tickers": [
-   "BIIB",
    "REGN",
-   "INCY",
-   "GILD",
    "AMGN",
-   "ABBV"
+   "GILD",
+   "ABBV",
+   "BIIB"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "VST": {
-  "group": "Electric Utilities",
+  "group": "Merchant power generators",
   "tickers": [
-   "AEP",
-   "EIX",
-   "EXC",
-   "FE",
-   "SO",
-   "ES"
+   "CEG",
+   "NRG",
+   "PEG",
+   "DUK",
+   "SO"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Compared with independent power producers and utilities with nuclear fleets."
  },
  "VTRS": {
-  "group": "Pharmaceuticals",
+  "group": "Large-cap pharmaceuticals",
   "tickers": [
-   "ZTS",
-   "BMY",
    "PFE",
+   "BMY",
    "MRK",
-   "LLY",
-   "JNJ"
+   "JNJ",
+   "ABBV"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "VZ": {
-  "group": "Integrated Telecommunication Services",
+  "group": "Telecom and cable",
   "tickers": [
    "T",
    "TMUS",
    "CMCSA",
-   "CHTR",
-   "SKYD"
+   "CHTR"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Integrated Telecommunication Services; filled from the Communication Services sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "WAB": {
-  "group": "Construction Machinery & Heavy Transportation Equipment",
+  "group": "Rail and heavy equipment",
   "tickers": [
-   "PCAR",
-   "CMI",
    "CAT",
-   "HII",
-   "TDG"
+   "CMI",
+   "PCAR",
+   "PH",
+   "ITW"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Construction Machinery & Heavy Transportation Equipment; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "No listed rail-equipment peer is available; compared with heavy equipment and motion components."
  },
  "WAT": {
-  "group": "Life Sciences Tools & Services",
+  "group": "Life science tools and instruments",
   "tickers": [
-   "ILMN",
    "A",
    "MTD",
-   "CRL",
-   "IQV",
-   "DHR"
+   "TMO",
+   "DHR",
+   "RVTY"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "WDAY": {
-  "group": "Application Software",
+  "group": "HR and enterprise cloud software",
   "tickers": [
-   "SNPS",
-   "ADSK",
-   "PLTR",
-   "CDNS",
-   "INTU",
-   "DDOG"
+   "ADP",
+   "PAYX",
+   "CRM",
+   "NOW",
+   "INTU"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "WDC": {
-  "group": "Technology Hardware, Storage & Peripherals",
+  "group": "Data storage devices",
   "tickers": [
    "STX",
    "SNDK",
+   "MU",
    "NTAP",
-   "HPE",
-   "P",
-   "SMCI"
+   "P"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "WEC": {
-  "group": "Electric Utilities",
+  "group": "Regulated electric and gas utilities",
   "tickers": [
-   "PPL",
-   "PEG",
-   "ETR",
-   "ES",
-   "FE",
-   "EVRG"
+   "AEE",
+   "CMS",
+   "LNT",
+   "EVRG",
+   "PPL"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "WM": {
-  "group": "Environmental & Facilities Services",
+  "group": "Waste and environmental services",
   "tickers": [
    "RSG",
-   "VLTO",
+   "ECL",
+   "CTAS",
    "ROL",
-   "UNP",
-   "JCI"
+   "AWK"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Environmental & Facilities Services; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "WMB": {
-  "group": "Oil & Gas Storage & Transportation",
+  "group": "Natural gas pipelines and midstream",
   "tickers": [
-   "TRGP",
    "KMI",
    "OKE",
-   "EXE",
-   "EQT"
+   "TRGP",
+   "ATO"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Oil & Gas Storage & Transportation; filled from the Energy sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Producers were dropped; a gas utility is added as a stable-cash-flow comparable."
  },
  "WSM": {
-  "group": "Homefurnishing Retail",
+  "group": "Home furnishings retail",
   "tickers": [
-   "BBY",
-   "TPR",
-   "GRMN",
-   "RL",
-   "YUM"
+   "HD",
+   "LOW",
+   "TJX",
+   "TSCO",
+   "BBY"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Homefurnishing Retail; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "WST": {
-  "group": "Health Care Supplies",
+  "group": "Medical technology and consumables",
   "tickers": [
-   "ALGN",
-   "COO",
-   "PODD",
-   "DXCM",
-   "RMD"
+   "BDX",
+   "STE",
+   "MTD",
+   "TMO",
+   "DHR"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Health Care Supplies; filled from the Health Care sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Injectable packaging and containment are valued with medical consumables and tools makers."
  },
  "WYNN": {
-  "group": "Casinos & Gaming",
+  "group": "Casinos and resorts",
   "tickers": [
    "LVS",
    "MGM",
-   "HLT",
    "MAR",
-   "SN"
+   "HLT",
+   "RCL"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Casinos & Gaming; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "XOM": {
-  "group": "Integrated Oil & Gas",
+  "group": "Integrated oil and gas",
   "tickers": [
    "CVX",
-   "MPC",
-   "PSX",
-   "VLO",
-   "COP"
+   "COP",
+   "OXY",
+   "EOG",
+   "DVN"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Integrated Oil & Gas; filled from the Energy sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Refiners were dropped; only Chevron is a true integrated peer, so large producers fill the set."
  },
  "XYL": {
-  "group": "Industrial Machinery & Supplies & Components",
+  "group": "Water technology and flow equipment",
   "tickers": [
+   "PNR",
+   "IEX",
    "DOV",
-   "IR",
-   "HUBB",
-   "OTIS",
-   "SWK",
-   "SNA"
+   "AOS",
+   "ECL"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "XYZ": {
-  "group": "Transaction & Payment Processing Services",
+  "group": "Payments and processing",
   "tickers": [
-   "FISV",
    "PYPL",
-   "MA",
+   "FISV",
+   "GPN",
    "V",
-   "FIS",
-   "GPN"
+   "MA"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "YUM": {
   "group": "Restaurants",
@@ -4453,42 +4219,39 @@
    "MCD",
    "SBUX"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "ZBH": {
-  "group": "Health Care Equipment",
+  "group": "Orthopedics and medical devices",
   "tickers": [
-   "EW",
-   "ISRG",
-   "BAX",
-   "STE",
-   "RMD",
-   "DXCM"
+   "SYK",
+   "BSX",
+   "MDT",
+   "ABT",
+   "ISRG"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "ZBRA": {
-  "group": "Electronic Equipment & Instruments",
+  "group": "Automatic identification and mobile computing",
   "tickers": [
-   "TDY",
+   "TRMB",
+   "HON",
    "KEYS",
-   "ROP",
-   "NTAP",
-   "FTNT"
+   "TDY",
+   "MSI"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Electronic Equipment & Instruments; filled from the Information Technology sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "ZTS": {
-  "group": "Pharmaceuticals",
+  "group": "Animal health and pharmaceuticals",
   "tickers": [
-   "VTRS",
-   "BMY",
-   "PFE",
+   "IDXX",
    "MRK",
+   "PFE",
    "LLY",
    "JNJ"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  }
 }
