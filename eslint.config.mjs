@@ -16,6 +16,11 @@ const eslintConfig = defineConfig([
     ".impeccable/**",
     "evals/.cache/**",
   ]),
+  // The page checks are plain Node scripts run with `node`, so they load their modules with require().
+  {
+    files: ["scripts/check/**/*.cjs"],
+    rules: { "@typescript-eslint/no-require-imports": "off" },
+  },
 ]);
 
 export default eslintConfig;

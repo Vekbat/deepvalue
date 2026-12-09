@@ -1,22 +1,27 @@
 import { NextResponse } from "next/server";
-import { demoIndex } from "@/data/providers/demo";
 import { ProviderUnavailableError } from "@/data/providers/types";
 import { resolveDataSources } from "@/data/sources";
+import { universeEntry } from "@/data/universe";
+import { availabilityNote, displayName, FEATURED } from "@/data/universe/directory";
 
 /** Companies matching a ticker or a name, best match first. */
 export async function GET(request: Request) {
   const query = new URL(request.url).searchParams.get("q")?.slice(0, 60) ?? "";
-  // With nothing typed, suggest the companies that open at once from saved data.
+  // With nothing typed, suggest the featured companies: hand-picked peers, and they open at once.
   if (!query.trim()) {
-    const saved = await demoIndex();
-    return NextResponse.json({ results: saved.map(({ ticker, name }) => ({ ticker, name })) });
+    return NextResponse.json({ results: FEATURED.map(({ ticker, name }) => ({ ticker, name: displayName(name) })), featured: true });
   }
 
   try {
     const sources = resolveDataSources();
     const matches = await sources.financials.search(query, 8);
     return NextResponse.json({
-      results: matches.map(({ ticker, name }) => ({ ticker, name })),
+      results: matches.map(({ ticker, name }) => {
+        // On saved data, a company that is listed but does not open says why, in a few words.
+        const entry = sources.demoFinancials ? universeEntry(ticker) : null;
+        const note = entry ? availabilityNote(entry) : null;
+        return note ? { ticker, name, note } : { ticker, name };
+      }),
       // On saved data only, a company missing from the list cannot be opened by its ticker either.
       savedOnly: sources.demoFinancials,
     });

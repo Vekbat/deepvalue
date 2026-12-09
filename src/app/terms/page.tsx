@@ -41,6 +41,10 @@ export default function Terms() {
           Filings are public records from SEC EDGAR. Share prices come from Financial Modeling Prep and Yahoo Finance and remain theirs;
           they are shown for illustration. Do not use the site to send automated traffic to the SEC or to these providers.
         </p>
+        <p>
+          The companies listed are the members of the S&amp;P 500 index on a stated date. DeepValue is not affiliated with S&amp;P Dow Jones
+          Indices.
+        </p>
       </LegalSection>
 
       <LegalSection heading="No warranty">

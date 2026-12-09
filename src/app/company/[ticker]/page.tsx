@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Wordmark } from "@/components/shell/Wordmark";
-import { CompanySearch } from "@/components/shell/Rail";
+import { FeaturedCompanies } from "@/components/shell/FeaturedCompanies";
+import { PlainPage } from "@/components/shell/PlainPage";
 import { Workspace } from "@/components/workspace/Workspace";
-import { DEMO_TICKERS } from "@/data/demo/companies";
+import { universeEntry, type UniverseEntry } from "@/data/universe";
+import { displayName, UNIVERSE_AS_OF } from "@/data/universe/directory";
 import { loadWorkspace, type LoadFailure } from "@/workspace/load";
 
 interface PageProps {
@@ -29,52 +30,93 @@ const FAILURE_HEADING: Record<LoadFailure["kind"], string> = {
 const FAILURE_NEXT_STEP: Record<LoadFailure["kind"], string> = {
   "invalid-ticker": "Search by ticker or by company name.",
   "not-found": "Check the symbol, or search by company name.",
-  "not-saved": "Open one of the saved companies below, or upload a company's annual report to value it.",
+  "not-saved": "Open one of the featured companies below, or upload a company's annual report to value it.",
   unsupported: "Companies that file under US accounting rules with the SEC can be loaded. Try another.",
-  "rate-limited": "Wait a minute and reload. The saved companies below open without the SEC.",
-  unavailable: "Check the connection and reload. The saved companies below open without it.",
-  error: "Reload to try again, or open one of the saved companies below.",
+  "rate-limited": "Wait a minute and reload. The featured companies below open without the SEC.",
+  unavailable: "Check the connection and reload. The featured companies below open without it.",
+  error: "Reload to try again, or open one of the featured companies below.",
 };
+
+const link = "text-claret underline hover:no-underline";
 
 function CompanyUnavailable({ failure }: { failure: LoadFailure }) {
   return (
-    <div className="grid min-h-dvh grid-cols-[14.5rem_minmax(0,1fr)] max-[47.5rem]:grid-cols-1">
-      <div className="on-shell bg-shell px-3 py-4 text-shell-ink max-[47.5rem]:py-3">
-        <Link href="/" aria-label="DeepValue, the first page" className="mb-4 block px-1">
-          <Wordmark />
-        </Link>
-        <CompanySearch autoFocus />
-      </div>
-      <main className="px-8 py-12 max-[47.5rem]:px-4 max-[47.5rem]:py-8">
-        <h1 className="text-title font-semibold text-balance">{FAILURE_HEADING[failure.kind]}</h1>
-        <p className="mt-2 max-w-[60ch] text-lead text-ink-2">{failure.message}</p>
-        <p className="mt-1 max-w-[60ch] text-ink-2">{FAILURE_NEXT_STEP[failure.kind]}</p>
-        {failure.kind === "not-saved" && (
-          <p className="mt-3">
-            <Link href="/upload" className="text-claret underline hover:no-underline">
-              Upload a company&rsquo;s annual report
-            </Link>
-          </p>
-        )}
+    <PlainPage searchFirst>
+      <h1 className="text-title leading-tight font-semibold text-balance">{FAILURE_HEADING[failure.kind]}</h1>
+      <p className="mt-2 max-w-[60ch] text-lead text-ink-2">{failure.message}</p>
+      <p className="mt-1 max-w-[60ch] text-ink-2">{FAILURE_NEXT_STEP[failure.kind]}</p>
+      {failure.kind === "not-saved" && (
+        <p className="mt-3">
+          <Link href="/upload" className={link}>
+            Upload a company&rsquo;s annual report
+          </Link>
+        </p>
+      )}
+      <FeaturedCompanies />
+    </PlainPage>
+  );
+}
 
-        <h2 className="mt-10 mb-2 border-t border-ink pt-3 font-semibold">Companies with saved data</h2>
-        <ul className="flex max-w-[44rem] flex-wrap gap-x-4 gap-y-1">
-          {DEMO_TICKERS.map((ticker) => (
-            <li key={ticker}>
-              <Link href={`/company/${ticker}`} className="text-claret underline hover:no-underline">
-                {ticker}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </main>
-    </div>
+/** "A bank or lender: valued on ..." follows "JPMorgan Chase & Co. (JPM) is". */
+const asPredicate = (reason: string): string => reason.charAt(0).toLowerCase() + reason.slice(1);
+
+/**
+ * A member of the index that is listed but does not open: one these models do
+ * not fit, with the reason, or one whose data is still being saved and checked.
+ */
+function CompanyNotOpen({ entry }: { entry: UniverseEntry }) {
+  const name = displayName(entry.name);
+  const notCovered = entry.state === "not-covered";
+  const industry = [entry.group, entry.gicsSector].filter((part): part is string => Boolean(part)).join(", ");
+  const filings = `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${encodeURIComponent(entry.cik)}&type=10-K`;
+  return (
+    <PlainPage>
+      <h1 className="text-title leading-tight font-semibold text-balance">
+        {notCovered ? `There is no model for ${name}` : `${name} is not ready to open yet`}
+      </h1>
+      <p className="mt-2 max-w-[60ch] text-lead text-ink-2">
+        {notCovered
+          ? entry.reason
+            ? `${name} (${entry.ticker}) is ${asPredicate(entry.reason)}`
+            : `${name} (${entry.ticker}) is a member of the S&P 500 index that these models do not cover.`
+          : `${name} (${entry.ticker}) is a member of the S&P 500 index. Its data is being prepared: its statements are being saved from its SEC filings and checked, and it opens here once it passes the same checks as every other company.`}
+      </p>
+      <p className="mt-2 max-w-[60ch] text-ink-2">
+        {notCovered
+          ? "The DCF, the buyout and the comparables here value a company on its cash flow, EBITDA and net debt, so a value from them would mislead. It is listed so you can find it, and it does not open."
+          : "Until then, search for another company or open one of the featured ones below."}
+      </p>
+      <dl className="mt-4 grid max-w-[60ch] grid-cols-[7rem_minmax(0,1fr)] border-t border-rule text-ink-2 [&>dd]:border-b [&>dd]:border-rule [&>dd]:py-1.5 [&>dt]:border-b [&>dt]:border-rule [&>dt]:py-1.5">
+        <dt>Ticker</dt>
+        <dd className="font-semibold text-ink">{entry.ticker}</dd>
+        {industry && (
+          <>
+            <dt>Industry</dt>
+            <dd className="text-ink">{industry}</dd>
+          </>
+        )}
+        <dt>Index</dt>
+        <dd className="text-ink">A member of the S&amp;P&nbsp;500 index on <span className="whitespace-nowrap">{UNIVERSE_AS_OF}</span></dd>
+        <dt>Filings</dt>
+        <dd>
+          <a href={filings} className={link} rel="noopener noreferrer">
+            Its annual reports on SEC EDGAR
+          </a>
+        </dd>
+      </dl>
+      <FeaturedCompanies />
+    </PlainPage>
   );
 }
 
 export default async function CompanyPage({ params, searchParams }: PageProps) {
   const [{ ticker }, { view }] = await Promise.all([params, searchParams]);
   const result = await loadWorkspace(ticker);
-  if (!result.ok) return <CompanyUnavailable failure={result.failure} />;
+  if (!result.ok) {
+    // On saved data, a member of the index that does not open says why instead of failing.
+    const entry = result.failure.kind === "not-saved" ? universeEntry(decodeURIComponent(ticker)) : null;
+    if (entry && (entry.state === "not-covered" || entry.state === "pending")) return <CompanyNotOpen entry={entry} />;
+    return <CompanyUnavailable failure={result.failure} />;
+  }
   return <Workspace data={result.data} initialView={view ?? ""} />;
 }

@@ -50,7 +50,7 @@ Supporting facts, each true and each secondary to the above:
 - DCF engine: WACC build-up, perpetuity-growth and exit-multiple terminal value with blending, mid-year convention, stock-based compensation add-back, sensitivity tables, reverse DCF, implied multiples, bear/base/bull cases.
 - LBO engine: sources and uses, revolver, PIK interest, management rollover, interest and tax circularity, IRR and MOIC, three sensitivity grids.
 - Statements for any US-listed company that files US GAAP data with the SEC: five fiscal years, eight quarters and last twelve months, each number with its source.
-- Demo mode: 25 companies with saved data and saved prices, each with a starting set of five or six peers saved beside it, used automatically when nothing is configured.
+- Demo mode: the members of the S&P 500 index the app covers, with saved data and saved prices, used automatically when nothing is configured. The list and each company's state (covered, not covered with the reason, or being prepared) are in `src/data/universe/companies.json`; the 25 featured companies each have a hand-picked set of five or six peers saved beside them.
 - Data warnings for every line that is missing, estimated, or inconsistent.
 - Trading comparables, precedent transactions (entered by hand, imported from CSV, or read by Claude from pasted announcement text, keeping only figures found in the text), a football field of every method, and one combined Excel export.
 - A valuation memo written by Claude from the model's own results, with every figure in it traced to the result it came from.
@@ -79,7 +79,7 @@ None yet. There is no confirmed name, logo, or voice beyond what the terminology
 
 ## Evidence on Hand
 
-- Real financial statements for 25 companies in `src/data/demo/`, each number traced to an SEC filing.
+- Real financial statements for the covered members of the S&P 500 index in `src/data/demo/` (counted in `src/data/universe/companies.json`), each number traced to an SEC filing.
 - Reference data with publication dates in `src/data/reference/`.
 - Engine outputs for 21 fixed cases in `tests/golden/`.
 - A test suite of 595 tests covering the engines, the data mapping and the saved data.

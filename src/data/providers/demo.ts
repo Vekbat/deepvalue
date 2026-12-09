@@ -6,6 +6,7 @@
 
 import type { PeerFigures } from "../../workspace/peers";
 import { isSavedTicker, SAVED_TICKERS, UNIVERSE, hasSnapshot } from "../universe";
+import { displayName, searchUniverse } from "../universe/directory";
 import type { CompanyFinancials } from "../model";
 import {
   CompanyNotFoundError,
@@ -64,7 +65,7 @@ export async function loadSnapshot(ticker: string): Promise<CompanySnapshot> {
 
 const savedIndex: CompanySearchResult[] = UNIVERSE.entries
   .filter(hasSnapshot)
-  .map(({ ticker, name, cik }) => ({ ticker, name, cik }));
+  .map(({ ticker, name, cik }) => ({ ticker, name: displayName(name), cik }));
 
 /** Ticker and name of every saved company, from the small universe index (never the snapshots themselves). */
 export async function demoIndex(): Promise<CompanySearchResult[]> {
@@ -74,14 +75,12 @@ export async function demoIndex(): Promise<CompanySearchResult[]> {
 export class DemoProvider implements FinancialsProvider, MarketDataProvider {
   readonly name = "Saved demo data";
 
+  /**
+   * Every company in the universe index, not only those that open: one that is
+   * not covered, or not saved yet, is found so its page can say why.
+   */
   async search(query: string, limit = 10): Promise<CompanySearchResult[]> {
-    const needle = query.trim().toUpperCase();
-    if (!needle) return [];
-    const all = await demoIndex();
-    return all
-      .filter((entry) => entry.ticker.startsWith(needle) || entry.name.toUpperCase().includes(needle))
-      .sort((a, b) => Number(b.ticker === needle) - Number(a.ticker === needle))
-      .slice(0, limit);
+    return searchUniverse(query, limit).map(({ ticker, name, cik }) => ({ ticker, name: displayName(name), cik }));
   }
 
   async getFinancials(ticker: string): Promise<CompanyFinancials> {
