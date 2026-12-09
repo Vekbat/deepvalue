@@ -113,9 +113,15 @@ export interface DCFAssumptions {
   blendWeight?: number;
   /**
    * If true, the perpetuity value grows a normalised final year: capex equal
-   * to D&A, and working capital growing with revenue at the terminal rate.
+   * to depreciation (D&A less the amortization of intangibles), and working
+   * capital growing with revenue at the terminal rate.
    */
   normaliseTerminalYear?: boolean;
+  /**
+   * Share of D&A that is amortization of intangibles (0–1), for the normalised final year: acquired
+   * intangibles are not replaced, so only the rest of D&A, depreciation, is reinvested to stand still.
+   */
+  terminalAmortizationShare?: number;
   /**
    * Net fixed assets as a share of revenue, for the normalised final year: growing the business at
    * the terminal rate takes capital spending of D&A plus growth × these assets, as it takes working capital.

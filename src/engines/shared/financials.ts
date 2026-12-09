@@ -53,6 +53,8 @@ export interface IncomeStatement extends StatementHeader {
   gainOnDisposal: Amount;
   /** IFRS 16: depreciation of right-of-use (leased) assets, inside D&A. */
   rightOfUseDepreciation: Amount;
+  /** Amortization of intangible assets, inside D&A: mostly what acquisitions brought, which is never replaced. */
+  amortizationOfIntangibles: Amount;
   /** IFRS 16: interest on lease liabilities, inside interest expense. */
   leaseInterest: Amount;
   eps: Amount;
@@ -206,6 +208,7 @@ export function incomeStatement(lines: Lines<IncomeStatement>): IncomeStatement 
     impairmentCharges: null,
     gainOnDisposal: null,
     rightOfUseDepreciation: null,
+    amortizationOfIntangibles: null,
     leaseInterest: null,
     eps: null,
     epsDiluted: null,

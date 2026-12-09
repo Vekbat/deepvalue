@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { calculateDCF, type DCFAssumptions } from "@/engines/dcf";
 import {
   balanceSheet,
   cashFlowStatement,
@@ -7,11 +8,13 @@ import {
   type HistoricalFinancials,
 } from "@/engines/shared/financials";
 import { exchangeableUnitsPerShare, MINORITY_PE_CAP, minorityClaim, shareCount } from "@/workspace/capital";
-import { defaultDcfSettings, type CostOfCapitalReference } from "@/workspace/model";
+import { amortizationShareOfDa, defaultDcfSettings, type CostOfCapitalReference } from "@/workspace/model";
+import { dcfCases, largeCapHistoricals } from "../fixtures/dcf";
 
 /**
  * The changes from the third banker review: minorities at a capped P/E and Up-C
- * units in the share count, and the cost of debt no dearer than equity.
+ * units in the share count, the cost of debt no dearer than equity, and terminal
+ * reinvestment of depreciation only.
  */
 
 const M = 1_000_000;
@@ -117,5 +120,30 @@ describe("the cost of debt", () => {
     const settings = defaultDcfSettings(financials, quote, reference);
     expect(settings.preTaxCostOfDebt).toBeLessThan(reference.riskFreeRate + settings.beta * reference.equityRiskPremium);
     expect(settings.creditRating?.cappedAtEquity).toBeUndefined();
+  });
+});
+
+describe("the normalised final year", () => {
+  const base: DCFAssumptions = { ...dcfCases.find((c) => c.name === "large-cap-base")!.assumptions, terminalValueMethod: "perpetuity", normaliseTerminalYear: true };
+
+  it("reinvests depreciation, not the amortization of acquired intangibles (AMD, Marvell, Viatris)", () => {
+    const all = calculateDCF(largeCapHistoricals, { ...base, terminalAmortizationShare: 0 });
+    const half = calculateDCF(largeCapHistoricals, { ...base, terminalAmortizationShare: 0.5 });
+    const last = half.projectedFinancials.at(-1)!;
+    const g = base.terminalGrowthRate;
+    // Half of D&A is amortization, which the final year adds back and does not spend again.
+    expect(half.terminalValue.perpetuityGrowthTV! - all.terminalValue.perpetuityGrowthTV!).toBeCloseTo((last.da * 0.5 * (1 + g)) / (half.wacc.wacc - g), 3);
+    // The explicit years are untouched.
+    expect(half.sumPVUFCFs).toBeCloseTo(all.sumPVUFCFs, 9);
+  });
+
+  it("reads the amortization share of D&A from the latest fiscal year, and zero when it is not stated", () => {
+    const financials = company([
+      { income: { revenue: 1000 * M, amortizationOfIntangibles: 300 * M }, cashFlow: { depreciationAndAmortization: 400 * M } },
+    ]);
+    expect(amortizationShareOfDa(financials)).toBeCloseTo(0.75, 9);
+    expect(defaultDcfSettings(financials, null, reference).terminalAmortizationShare).toBeCloseTo(0.75, 9);
+    const unstated = company([{ income: { revenue: 1000 * M }, cashFlow: { depreciationAndAmortization: 400 * M } }]);
+    expect(amortizationShareOfDa(unstated)).toBe(0);
   });
 });

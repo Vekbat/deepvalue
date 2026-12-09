@@ -317,7 +317,15 @@ export function terminalRows(inputs: WorkspaceInputs, defaults: WorkspaceInputs,
             kind: "percent",
             min: 0,
             max: 3,
-            basis: "Starting value: net property, plant and equipment ÷ last-twelve-months revenue, from the latest balance sheet. Growing at the terminal rate takes capital spending of D&A plus growth × these assets, as it takes working capital. Set it to zero for capital spending equal to D&A.",
+            basis: "Starting value: net property, plant and equipment ÷ last-twelve-months revenue, from the latest balance sheet. Growing at the terminal rate takes capital spending of depreciation plus growth × these assets, as it takes working capital. Set it to zero for capital spending equal to depreciation.",
+          }),
+          setting({
+            field: "terminalAmortizationShare",
+            label: "Amortization of intangibles, % of D&A",
+            kind: "percent",
+            min: 0,
+            max: 1,
+            basis: "Starting value: amortization of intangibles ÷ D&A in the latest fiscal year, from the filings (zero when they do not state it). Intangibles that acquisitions brought are not bought again, so the final year spends only depreciation, the rest of D&A, to stand still. Set it to zero for capital spending equal to all of D&A.",
           })]
         : []),
       {
@@ -330,7 +338,7 @@ export function terminalRows(inputs: WorkspaceInputs, defaults: WorkspaceInputs,
                 terminal.perpetuityGrowthTV,
                 "millions",
                 inputs.dcf.normaliseTerminalYear
-                  ? "A normalised final year grown one year ÷ (WACC − terminal growth): after-tax operating profit, less the working capital and fixed assets growth ties up (capital spending of D&A plus growth × net fixed assets)."
+                  ? "A normalised final year grown one year ÷ (WACC − terminal growth): after-tax operating profit plus the amortization of intangibles, less the working capital and fixed assets growth ties up (capital spending of depreciation, D&A less that amortization, plus growth × net fixed assets)."
                   : "Final-year cash flow × (1 + terminal growth) ÷ (WACC − terminal growth).",
               ),
         ],

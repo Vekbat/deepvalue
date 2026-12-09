@@ -110,10 +110,15 @@ export interface DcfSettings {
   dilutedShares: number;
   /** How the starting share count was built. */
   shareBasis: string;
-  /** Grow a normalised final year into the perpetuity: capex equal to D&A. */
+  /** Grow a normalised final year into the perpetuity: capex equal to depreciation. */
   normaliseTerminalYear: boolean;
-  /** Net fixed assets as a share of revenue: the normalised final year reinvests growth × these, on top of D&A. */
+  /** Net fixed assets as a share of revenue: the normalised final year reinvests growth × these, on top of depreciation. */
   terminalFixedAssetPercent: number;
+  /**
+   * Share of D&A that is amortization of intangibles: the normalised final year reinvests only the rest,
+   * depreciation, as acquired intangibles are not replaced. Absent in sessions saved before it existed.
+   */
+  terminalAmortizationShare?: number;
   /** Share of the first projection year already passed at the valuation date. */
   stubFraction: number;
   /** The date the company is valued at, ISO: the share price's date, else the latest period end. */
@@ -308,6 +313,21 @@ export const LONG_RUN_GROWTH = 0.025;
 export const defaultTerminalGrowth = (riskFreeRate: number): number =>
   Math.round(clamp(Math.min(LONG_RUN_GROWTH, riskFreeRate), 0, LONG_RUN_GROWTH) * 10000) / 10000;
 
+/**
+ * Amortization of intangibles ÷ D&A, from the latest fiscal year: the part of D&A a business at a standstill
+ * need not spend again, as what acquisitions brought (customer lists, technology) is not replaced. The fiscal
+ * year rather than the last twelve months, as quarterly filings often tag only part of the amortization.
+ * Zero when the filings do not state it.
+ */
+export function amortizationShareOfDa(financials: HistoricalFinancials): number {
+  const income = latest(financials.annual.incomeStatements);
+  const cashFlow = financials.annual.cashFlowStatements.find((statement) => statement.date === income?.date);
+  const amortization = finite(income?.amortizationOfIntangibles);
+  const da = finite(cashFlow?.depreciationAndAmortization, finite(income?.depreciationAndAmortization));
+  if (!(amortization > 0) || !(da > 0)) return 0;
+  return Math.round(clamp(amortization / da, 0, 1) * 1000) / 1000;
+}
+
 /** Net property, plant and equipment ÷ last-twelve-months revenue, from the latest balance sheet. */
 export function fixedAssetPercent(financials: HistoricalFinancials): number {
   const sheet = financials.ltm.balanceSheet ?? latest(financials.annual.balanceSheets);
@@ -415,6 +435,7 @@ export function defaultDcfSettings(
     shareBasis: entry.shareCount.basis,
     normaliseTerminalYear: true,
     terminalFixedAssetPercent: fixedAssetPercent(financials),
+    terminalAmortizationShare: amortizationShareOfDa(financials),
     stubFraction: Math.round(stubFraction * 1000) / 1000,
     valuationDate,
     periodEnd,
@@ -680,6 +701,7 @@ export function dcfAssumptionsFor(
     blendWeight: settings.blendWeight,
     normaliseTerminalYear: settings.normaliseTerminalYear,
     terminalFixedAssetPercent: settings.terminalFixedAssetPercent,
+    terminalAmortizationShare: settings.terminalAmortizationShare ?? 0,
     stubFraction: settings.stubFraction,
     // Long-term investments count as cash, or are left in the business.
     netDebt: settings.netDebt - (inputs.investmentsAsCash ? settings.otherAdjustments : 0),

@@ -234,35 +234,36 @@ export const DCF_ROW = {
   addBackSbc: 62,
   normalise: 63,
   fixedAssets: 64,
-  terminalGrowth: 65,
-  exitMultiple: 66,
-  method: 67,
-  blendWeight: 68,
-  terminalCashFlow: 69,
-  perpetuityValue: 70,
-  multipleValue: 71,
-  terminalValue: 72,
-  terminalPeriod: 73,
-  presentValueOfTerminal: 74,
-  valueSection: 76,
-  sumOfPresentValues: 77,
-  terminalPresentValue: 78,
-  enterpriseValue: 79,
-  netDebt: 80,
-  minorityInterest: 81,
-  preferredEquity: 82,
-  otherAdjustments: 83,
-  equityInvestments: 84,
-  pensionDeficit: 85,
-  leaseLiabilities: 86,
-  equityValue: 87,
-  dilutedShares: 88,
-  perShare: 89,
-  sharePrice: 90,
-  againstPrice: 91,
-  checkSection: 93,
-  appValue: 94,
-  difference: 95,
+  amortizationShare: 65,
+  terminalGrowth: 66,
+  exitMultiple: 67,
+  method: 68,
+  blendWeight: 69,
+  terminalCashFlow: 70,
+  perpetuityValue: 71,
+  multipleValue: 72,
+  terminalValue: 73,
+  terminalPeriod: 74,
+  presentValueOfTerminal: 75,
+  valueSection: 77,
+  sumOfPresentValues: 78,
+  terminalPresentValue: 79,
+  enterpriseValue: 80,
+  netDebt: 81,
+  minorityInterest: 82,
+  preferredEquity: 83,
+  otherAdjustments: 84,
+  equityInvestments: 85,
+  pensionDeficit: 86,
+  leaseLiabilities: 87,
+  equityValue: 88,
+  dilutedShares: 89,
+  perShare: 90,
+  sharePrice: 91,
+  againstPrice: 92,
+  checkSection: 94,
+  appValue: 95,
+  difference: 96,
 } as const;
 
 const C = columnLetter(VALUE_COLUMN);
@@ -491,18 +492,22 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[]): Sh
   single(R.addBackSbc, "Add back stock-based compensation (1 yes, 0 no)", settings.addBackSBC ? 1 : 0, "0");
   single(R.normalise, "Normalise the final year, reinvesting for growth (1 yes, 0 no)", settings.normaliseTerminalYear ? 1 : 0, "0");
   single(R.fixedAssets, "Net fixed assets, % of revenue, grown at the terminal rate", settings.terminalFixedAssetPercent, percent);
+  single(R.amortizationShare, "Amortization of intangibles, % of D&A (not reinvested in the final year)", settings.terminalAmortizationShare ?? 0, percent);
   single(R.terminalGrowth, "Terminal growth rate", settings.terminalGrowthRate, rate);
   single(R.exitMultiple, "Exit EV / EBITDA multiple", settings.exitMultiple, FORMAT.multiple(1));
   single(R.method, "Method", METHOD_NAME[settings.terminalValueMethod], "@");
   sheet.lists = [{ address: `${C}${R.method}`, options: Object.values(METHOD_NAME) }];
   single(R.blendWeight, "Weight on the perpetuity method, when blended", settings.blendWeight, percent);
   // No perpetuity value exists unless WACC exceeds the growth rate; the exit multiple then stands alone.
-  // Normalised: after-tax operating profit (plus SBC when added back) grown a year, less the working capital that growth ties up.
+  // Normalised: after-tax operating profit (plus SBC when added back) plus the amortization of intangibles, grown a
+  // year, less the working capital and fixed assets that growth ties up: capital spending is depreciation (D&A less
+  // that amortization) plus growth × net fixed assets.
   const g = `${C}${R.terminalGrowth}`;
+  const amortization = `MAX(${lastYear}${R.daAmount},0)*MIN(MAX(${C}${R.amortizationShare},0),1)`;
   computed(
     R.terminalCashFlow,
     "Cash flow the year after the projection",
-    `IF(${C}${R.normalise}=1,(${lastYear}${R.nopat}+${lastYear}${R.sbcAddBack})*(1+${g})-${lastYear}${R.revenue}*${g}*(${lastYear}${R.nwc}+${C}${R.fixedAssets}),${lastYear}${R.cashFlow}*(1+${g}))`,
+    `IF(${C}${R.normalise}=1,(${lastYear}${R.nopat}+${lastYear}${R.sbcAddBack}+${amortization})*(1+${g})-${lastYear}${R.revenue}*${g}*(${lastYear}${R.nwc}+${C}${R.fixedAssets}),${lastYear}${R.cashFlow}*(1+${g}))`,
     FORMAT.millions,
   );
   computed(R.perpetuityValue, "Terminal value, perpetuity growth", `IF(${C}${R.wacc}>${g},${C}${R.terminalCashFlow}/(${C}${R.wacc}-${g}),"")`, FORMAT.millions);

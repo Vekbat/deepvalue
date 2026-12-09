@@ -8,7 +8,8 @@
 import type { WorkspaceInputs } from "./model";
 
 // 2: the DCF settings gained the valuation date, stub and normalised final year.
-const VERSION = 4;
+// 5: the DCF settings gained the share of D&A that is amortization of intangibles.
+const VERSION = 5;
 const PREFIX = "deepvalue:session:";
 
 /** The work views own that is worth keeping; working flags and errors are not. */

@@ -885,6 +885,9 @@ export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale, s
     });
   }
 
+  // Amortization of intangibles is shown with the statement: the terminal year does not reinvest it.
+  if (lines._amortizationOfIntangibles && !lines.amortizationOfIntangibles) lines.amortizationOfIntangibles = lines._amortizationOfIntangibles;
+
   // A gain on disposals that includes selling a discontinued business: that part never reached operating income.
   const gain = lines.gainOnDisposal;
   const discontinuedGain = num(lines, "_discontinuedDisposalGain");
