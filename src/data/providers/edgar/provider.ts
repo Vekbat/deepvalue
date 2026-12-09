@@ -9,13 +9,26 @@ import {
   type CompanyFactsJson,
 } from "../../mapping/build";
 import { displayName } from "../../companyName";
-import type { CompanyFinancials, CompanyIdentity } from "../../model";
+import type { CompanyFinancials, CompanyIdentity, SourcedCashFlowStatement } from "../../model";
+import { derived } from "../../mapping/build";
 import {
   CompanyNotFoundError,
   type CompanySearchResult,
   type FinancialsProvider,
 } from "../types";
-import { applySupplements, conceptsOf, type AppliedSupplement, type SupplementFiling } from "../../mapping/applySupplements";
+import { applySupplements, conceptsOf, TARGETS, type AppliedSupplement, type SupplementFiling } from "../../mapping/applySupplements";
+import {
+  applyCashFlowStatement,
+  cashFlowFigures,
+  cashFlowNeeds,
+  cashFlowStructure,
+  localName,
+  NO_CAPEX_TAG,
+  type AppliedCashFlowLine,
+  type CashFlowFiling,
+  type CashFlowNeeds,
+  type MetaLinks,
+} from "../../mapping/cashFlowStatement";
 import { joinStubs, type StubJoin } from "../../mapping/successions";
 import { SEGMENT_PREDECESSORS, supplementsFor, type SupplementRule } from "../../mapping/supplements";
 import type { EdgarClient } from "./client";
@@ -214,6 +227,60 @@ function supplementWarning(applied: AppliedSupplement): { code: string; severity
   };
 }
 
+/** Annual reports whose cash flow statements are read: three cover the five years shown. */
+const CASH_FLOW_ANNUAL_FILINGS = 3;
+const folderUrl = (cik: string, accession: string): string =>
+  `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${accession.replace(/-/g, "")}`;
+
+const LINE_NAMES = { depreciationAndAmortization: "Depreciation and amortization", capitalExpenditure: "Capital expenditure" } as const;
+
+/** What reading the cash flow statements changed, as warnings. */
+function cashFlowStatementWarnings(entry: AppliedCashFlowLine): { code: string; severity: "info"; message: string; line: string }[] {
+  const out: { code: string; severity: "info"; message: string; line: string }[] = [];
+  if (entry.periods.length) {
+    const lines = entry.labels.length ? ` (${entry.labels.map((label) => `"${label}"`).join(" + ")})` : "";
+    out.push({
+      code: "cash-flow-statement-read",
+      severity: "info",
+      line: entry.line,
+      message: `${LINE_NAMES[entry.line]} is read from the cash flow statement in the filings' own XBRL${lines} for ${entry.periods.length} period${entry.periods.length === 1 ? "" : "s"}: the SEC's company facts leave the line out, tag it differently from one filing to the next, or give only a note's rounded figures.`,
+    });
+  }
+  if (entry.zero.length) {
+    out.push({
+      code: "no-capital-expenditure-line",
+      severity: "info",
+      line: entry.line,
+      message: `The cash flow statement has no purchase of property and equipment for ${entry.zero.length} period${entry.zero.length === 1 ? "" : "s"} (${entry.zero.map((period) => period.split("..")[1]).join(", ")}), so capital expenditure is 0 there, not missing.`,
+    });
+  }
+  return out;
+}
+
+/** Capital expenditure of 0 where the statement has no purchase line: a derived 0 with the reason, as every statement shows it. */
+function markZeroCapitalExpenditure(financials: CompanyFinancials, applied: AppliedCashFlowLine[], filings: CashFlowFiling[]): void {
+  const capex = applied.find((entry) => entry.line === "capitalExpenditure");
+  if (!capex?.zero.length) return;
+  const ends = new Set(capex.zero.map((period) => period.split("..")[1]!));
+  const filingFor = (end: string): CashFlowFiling | undefined =>
+    [...filings].sort((a, b) => b.filed.localeCompare(a.filed)).find((filing) => filing.figures.noCapitalExpenditure.some((period) => period.end === end));
+  const mark = (statement: SourcedCashFlowStatement | null): void => {
+    if (!statement) return;
+    const value = statement.capitalExpenditure;
+    const fromZeroRow = value?.source.kind === "reported" && value.source.tag === NO_CAPEX_TAG;
+    // A quarter or twelve months worked out from zero rows is zero too.
+    const workedOutAsZero = value?.source.kind === "derived" && value.value === 0 && ends.has(statement.date);
+    if (!fromZeroRow && !workedOutAsZero) return;
+    const filing = filingFor(statement.date);
+    statement.capitalExpenditure = derived(
+      0,
+      `No purchase of property and equipment on the cash flow statement${filing ? ` (${filing.form} filed ${filing.filed}, ${filing.accession})` : ""}: capital expenditure is 0`,
+    );
+  };
+  for (const statement of [...financials.annual.cashFlowStatements, ...financials.quarterly.cashFlowStatements]) mark(statement);
+  mark(financials.ltm.cashFlowStatement);
+}
+
 export class EdgarProvider implements FinancialsProvider {
   readonly name = "SEC EDGAR";
 
@@ -272,7 +339,21 @@ export class EdgarProvider implements FinancialsProvider {
       fiscalYearEnd: submissions.fiscalYearEnd || null,
     };
 
-    const financials = buildCompanyFinancials({ identity, facts, retrievedAt: this.now().toISOString() });
+    const retrievedAt = this.now().toISOString();
+    let financials = buildCompanyFinancials({ identity, facts, retrievedAt });
+    // Capital expenditure or D&A the company facts leave out, or give from a note's rounded figures: read from the
+    // filings' own cash flow statements (mapping/cashFlowStatement.ts), unless a supplement already reads the line.
+    const needs = cashFlowNeeds(financials, new Set(applied.map((entry) => entry.rule.line)));
+    let fromStatements: { applied: AppliedCashFlowLine[]; filings: CashFlowFiling[] } = { applied: [], filings: [] };
+    if (needs.capitalExpenditure || needs.depreciation) {
+      const filings = await this.readCashFlowStatements(match.cik, submissions, needs);
+      const result = applyCashFlowStatement(facts, filings, needs, TARGETS);
+      if (result.applied.length) {
+        financials = buildCompanyFinancials({ identity, facts: result.facts, retrievedAt });
+        fromStatements = { applied: result.applied, filings };
+        markZeroCapitalExpenditure(financials, result.applied, filings);
+      }
+    }
     if (predecessor) financials.warnings.push({ code: "successor-issuer", severity: "info", message: predecessor.note });
     if (stubs) financials.warnings.push({ code: "successor-stubs-joined", severity: "info", message: stubs.note });
     for (const { accession, form, cik } of recovered) {
@@ -283,6 +364,7 @@ export class EdgarProvider implements FinancialsProvider {
       });
     }
     for (const entry of applied) if (entry.periods.length) financials.warnings.push(supplementWarning(entry));
+    for (const entry of fromStatements.applied) financials.warnings.push(...cashFlowStatementWarnings(entry));
     const segment = SEGMENT_PREDECESSORS[symbol];
     if (segment && applied.some((entry) => entry.rule.from && entry.periods.length)) {
       // The gates read this code: the years before the spin are a segment, not full statements.
@@ -319,6 +401,46 @@ export class EdgarProvider implements FinancialsProvider {
       }
     }
     return applySupplements(facts, rules, filings);
+  }
+
+  /**
+   * The cash flow statements of the company's latest three annual reports (five years) and of the quarterly reports
+   * since the latest (the year to date and the same span a year earlier): their structure from each filing's
+   * MetaLinks.json, their figures from its instance. A filing without either is skipped.
+   */
+  private async readCashFlowStatements(cik: string, submissions: SubmissionsJson, needs: CashFlowNeeds): Promise<CashFlowFiling[]> {
+    const reader = new FilingInstanceReader(this.client);
+    const all = filingsToRead(cik, submissions);
+    const annual = all.filter((filing) => filing.form !== "10-Q").slice(0, CASH_FLOW_ANNUAL_FILINGS);
+    const latestAnnual = annual[0]?.filed ?? "";
+    const quarterly = all.filter((filing) => filing.form === "10-Q" && filing.filed > latestAnnual).slice(0, 3);
+    const out: CashFlowFiling[] = [];
+    // A filing whose MetaLinks carries no calculations (some 2024 renderings) is read with the structure of the
+    // nearest later annual report of the same company: the statement's lines rarely change from year to year.
+    let later: ReturnType<typeof cashFlowStructure> = null;
+    for (const filing of [...annual, ...quarterly]) {
+      let meta: MetaLinks | null = null;
+      try {
+        meta = await this.client.getJson<MetaLinks>(`${folderUrl(cik, filing.accession)}/MetaLinks.json`, FILING_MAX_AGE);
+      } catch {
+        meta = null;
+      }
+      const own = meta && typeof meta === "object" ? cashFlowStructure(meta) : null;
+      if (own && filing.form !== "10-Q") later = own;
+      const structure = own ?? (filing.form !== "10-Q" ? later : null);
+      if (!structure) continue;
+      const lines = [
+        ...structure.operatingTotals,
+        ...structure.investingTotals,
+        ...(needs.depreciation ? structure.depreciation.map((line) => line.concept) : []),
+        ...(needs.capitalExpenditure ? structure.capitalExpenditure.map((line) => line.concept) : []),
+      ];
+      const keep = new Set(lines.map(localName));
+      const read = await reader.read(filing, (fact) => keep.has(localName(fact.concept)));
+      if (!read) continue;
+      out.push({ accession: filing.accession, form: filing.form, filed: filing.filed, figures: cashFlowFigures(structure, read.facts) });
+    }
+    return out;
   }
 
   /**

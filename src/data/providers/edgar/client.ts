@@ -27,6 +27,9 @@ export interface EdgarClientOptions {
   now?: () => number;
 }
 
+/** Texts longer than this (characters) are served from the disk cache only. */
+const MEMORY_TEXT_LIMIT = 1_000_000;
+
 const defaultSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class EdgarClient {
@@ -145,15 +148,21 @@ export class EdgarClient {
       const info = await stat(path);
       if (this.now() - info.mtimeMs > maxAgeMs) return undefined;
       const body = JSON.parse(await readFile(path, "utf8")) as T;
-      this.memory.set(url, { at: info.mtimeMs, body });
+      this.remember(url, info.mtimeMs, body);
       return body;
     } catch {
       return undefined;
     }
   }
 
+  /** Kept in memory too, unless a large text (a filing's instance): a run reading hundreds of filings would hold them all. */
+  private remember(url: string, at: number, body: unknown): void {
+    if (typeof body === "string" && body.length > MEMORY_TEXT_LIMIT) return;
+    this.memory.set(url, { at, body });
+  }
+
   private async writeCache(url: string, body: unknown): Promise<void> {
-    this.memory.set(url, { at: this.now(), body });
+    this.remember(url, this.now(), body);
     try {
       await mkdir(this.cacheDir, { recursive: true });
       const path = this.cachePath(url);
