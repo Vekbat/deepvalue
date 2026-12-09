@@ -34,16 +34,19 @@ export interface UniverseCounts {
   withNotes: number;
   /** Open, with their default figures under review. */
   underReview: number;
+  /** Open, and valued on a different lens than the DCF: regulated utilities, managed care, captive finance. */
+  differentLens: number;
   pending: number;
   notCovered: number;
 }
 
 export function countsOf(entries: readonly UniverseEntry[]): UniverseCounts {
-  const counts: UniverseCounts = { total: entries.length, saved: 0, withNotes: 0, underReview: 0, pending: 0, notCovered: 0 };
+  const counts: UniverseCounts = { total: entries.length, saved: 0, withNotes: 0, underReview: 0, differentLens: 0, pending: 0, notCovered: 0 };
   for (const entry of entries) {
     if (hasSnapshot(entry)) counts.saved += 1;
     if (entry.state === "covered-with-notes") counts.withNotes += 1;
     if (entry.state === "covered-with-review") counts.underReview += 1;
+    if (entry.state === "covered-different-lens") counts.differentLens += 1;
     if (entry.state === "pending") counts.pending += 1;
     if (entry.state === "not-covered") counts.notCovered += 1;
   }
@@ -75,6 +78,19 @@ export function availabilityNote(entry: Pick<UniverseEntry, "state" | "reason">)
 /** The muted line under a company that opens with its default figures under review; null for any other. */
 export function reviewNote(entry: Pick<UniverseEntry, "state">): string | null {
   return entry.state === "covered-with-review" ? "Opens; default figures under review" : null;
+}
+
+/**
+ * What a company valued on a different lens is, and what it is valued on, in a few words from its reason: "A
+ * regulated utility: ..., so it is valued mainly on earnings multiples; ..." is "A regulated utility, valued on
+ * earnings multiples". Null for a company the DCF fits.
+ */
+export function lensNote(entry: Pick<UniverseEntry, "state" | "lens">): string | null {
+  if (entry.state !== "covered-different-lens") return null;
+  const what = entry.lens?.split(":")[0]?.trim();
+  const on = /valued mainly on ([^;.]+)/.exec(entry.lens ?? "")?.[1]?.trim();
+  if (!what) return "Valued on a different lens";
+  return on ? `${what}, valued on ${on}` : what;
 }
 
 export interface SectorGroup {

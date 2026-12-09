@@ -2,16 +2,21 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { Exhibit } from "@/components/ui/Exhibit";
 import { hasSnapshot, type UniverseEntry } from "@/data/universe";
-import { availabilityNote, displayName, reviewNote, sectors, UNIVERSE_AS_OF, UNIVERSE_COUNTS, type UniverseCounts } from "@/data/universe/directory";
+import { availabilityNote, displayName, lensNote, reviewNote, sectors, UNIVERSE_AS_OF, UNIVERSE_COUNTS, type UniverseCounts } from "@/data/universe/directory";
 
 /** The anchor the not-found and company pages link to. */
 export const DIRECTORY_ID = "directory";
 
-/** What a sector holds, in words: "77 companies: 3 open, 50 not covered, 24 being prepared". */
+/**
+ * What a sector holds, in words: "77 companies: 3 open, 50 not covered, 24 being prepared", with how many of those
+ * that open are valued on a different lens: "30 companies, all open, 30 on a different lens".
+ */
 function sectorCounts(counts: UniverseCounts): string {
   const total = `${counts.total} ${counts.total === 1 ? "company" : "companies"}`;
-  if (counts.saved === counts.total) return counts.total === 1 ? `${total}, open` : `${total}, all open`;
+  const lens = counts.differentLens > 0 ? `${counts.differentLens} on a different lens` : null;
+  if (counts.saved === counts.total) return [counts.total === 1 ? `${total}, open` : `${total}, all open`, lens].filter(Boolean).join(", ");
   const parts = [`${counts.saved} open`];
+  if (lens) parts.push(lens);
   if (counts.notCovered > 0) parts.push(`${counts.notCovered} not covered`);
   if (counts.pending > 0) parts.push(`${counts.pending} being prepared`);
   return `${total}: ${parts.join(", ")}`;
@@ -20,7 +25,8 @@ function sectorCounts(counts: UniverseCounts): string {
 function DirectoryRow({ entry }: { entry: UniverseEntry }) {
   const name = displayName(entry.name);
   if (hasSnapshot(entry)) {
-    const review = reviewNote(entry);
+    // Under review, or valued on a different lens: a second line says which, in words.
+    const review = reviewNote(entry) ?? lensNote(entry);
     return (
       <li className="border-b border-rule">
         <Link href={`/company/${entry.ticker}`} className={`grid min-h-8 grid-cols-[3.75rem_minmax(0,1fr)] gap-2 hover:bg-panel ${review ? "items-baseline py-1.5" : "items-center"}`}>
@@ -50,6 +56,42 @@ function DirectoryRow({ entry }: { entry: UniverseEntry }) {
   );
 }
 
+const LIST = "columns-[17rem] gap-x-8 pl-5 max-[47.5rem]:pl-0 [&>li]:break-inside-avoid";
+
+/**
+ * A sector's companies in alphabetical order, in columns so the names run down before they cross. Those valued on a
+ * different lens (regulated utilities, managed care, captive finance) follow in a group of their own, under a heading
+ * that says what the lens is, each with what it is valued on.
+ */
+function SectorList({ entries }: { entries: readonly UniverseEntry[] }) {
+  const lensed = entries.filter((entry) => entry.state === "covered-different-lens");
+  const rest = entries.filter((entry) => entry.state !== "covered-different-lens");
+  return (
+    <div className="pb-4">
+      {rest.length > 0 && (
+        <ul className={LIST}>
+          {rest.map((entry) => (
+            <DirectoryRow key={entry.ticker} entry={entry} />
+          ))}
+        </ul>
+      )}
+      {lensed.length > 0 && (
+        <>
+          <p className={`pl-5 text-note leading-snug text-ink-2 max-[47.5rem]:pl-0 ${rest.length > 0 ? "mt-3" : "mt-1"} mb-1`}>
+            <span className="font-semibold text-ink">Valued on a different lens.</span> These open with the comparables leading and the DCF beside them: a
+            cash flow forecast is not how their value is set.
+          </p>
+          <ul className={LIST}>
+            {lensed.map((entry) => (
+              <DirectoryRow key={entry.ticker} entry={entry} />
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
 /**
  * Every member of the index the app knows of, by sector: those that open are
  * links, those that do not say why in words. Native disclosures, so it needs no
@@ -73,7 +115,11 @@ export function Directory() {
       title={`${opens}, with no key and no connection to the SEC`}
       description={
         <>
-          By sector, as the index stood on {UNIVERSE_AS_OF}.{rest.length > 0 ? ` Of the rest, ${rest.join(" and ")}.` : ""} Each company that opens
+          By sector, as the index stood on {UNIVERSE_AS_OF}.
+          {counts.differentLens > 0
+            ? ` ${counts.differentLens} of those that open are valued on a different lens (regulated utilities, managed care, captive finance), the comparables leading.`
+            : ""}
+          {rest.length > 0 ? ` Of the rest, ${rest.join(" and ")}.` : ""} Each company that opens
           has its statements and a saved share price. To value a company that is not here,{" "}
           <Link href="/upload" className="text-claret underline underline-offset-2 hover:no-underline">
             upload its accounts
@@ -93,12 +139,7 @@ export function Directory() {
                 <span className="text-ink-2">{sectorCounts(group.counts)}</span>
               </span>
             </summary>
-            {/* Columns, so the names run down in alphabetical order before they cross. */}
-            <ul className="columns-[17rem] gap-x-8 pb-4 pl-5 max-[47.5rem]:pl-0 [&>li]:break-inside-avoid">
-              {group.entries.map((entry) => (
-                <DirectoryRow key={entry.ticker} entry={entry} />
-              ))}
-            </ul>
+            <SectorList entries={group.entries} />
           </details>
         ))}
       </div>

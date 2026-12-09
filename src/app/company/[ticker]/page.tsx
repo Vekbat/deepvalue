@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CoverageProvider, type CompanyCoverage } from "@/components/shell/Coverage";
 import { FeaturedCompanies } from "@/components/shell/FeaturedCompanies";
 import { PlainPage } from "@/components/shell/PlainPage";
 import { Workspace } from "@/components/workspace/Workspace";
 import { universeEntry, type UniverseEntry } from "@/data/universe";
-import { displayName, UNIVERSE_AS_OF } from "@/data/universe/directory";
+import { displayName, lensNote, UNIVERSE_AS_OF } from "@/data/universe/directory";
 import { loadWorkspace, type LoadFailure } from "@/workspace/load";
 
 interface PageProps {
@@ -118,5 +119,13 @@ export default async function CompanyPage({ params, searchParams }: PageProps) {
     if (entry && (entry.state === "not-covered" || entry.state === "pending")) return <CompanyNotOpen entry={entry} />;
     return <CompanyUnavailable failure={result.failure} />;
   }
-  return <Workspace data={result.data} initialView={view ?? ""} />;
+  // A saved company valued on a different lens says so in the company bar, with why.
+  const entry = universeEntry(decodeURIComponent(ticker));
+  const note = entry ? lensNote(entry) : null;
+  const coverage: CompanyCoverage | null = entry ? { state: entry.state, lens: note && entry.lens ? { reason: entry.lens, note } : null } : null;
+  return (
+    <CoverageProvider coverage={coverage}>
+      <Workspace data={result.data} initialView={view ?? ""} />
+    </CoverageProvider>
+  );
 }

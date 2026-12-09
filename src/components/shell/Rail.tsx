@@ -19,6 +19,8 @@ interface SearchResult {
   note?: string;
   /** Set for a company that opens with its default figures under review: a few words saying so. */
   review?: string;
+  /** Set for a company valued on a different lens than the DCF: what it is and what it is valued on. */
+  lens?: string;
 }
 
 /** Company search: type a ticker or a name, pick with the arrow keys, Enter to open. */
@@ -170,6 +172,8 @@ export function CompanySearch({ autoFocus = false }: { autoFocus?: boolean }) {
                 {result.note && <span className={`block text-note leading-snug ${i === active ? "text-ink-2" : "text-ink-3"}`}>{result.note}</span>}
                 {/* A company that opens with its figures under review says so, and opens like any other. */}
                 {!result.note && result.review && <span className={`block text-note leading-snug ${i === active ? "text-ink-2" : "text-ink-3"}`}>{result.review}</span>}
+                {/* A company valued on a different lens says what it is valued on, and opens like any other. */}
+                {!result.note && !result.review && result.lens && <span className={`block text-note leading-snug ${i === active ? "text-ink-2" : "text-ink-3"}`}>{result.lens}</span>}
               </span>
             </li>
           ))}

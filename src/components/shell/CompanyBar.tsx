@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { VALUATION_CASES, type ValuationCase } from "@/engines/shared/defaults";
 import { radioKeys } from "@/components/ui/radioKeys";
+import { useCoverage } from "./Coverage";
 import { industryName, money, perShare } from "@/workspace/format";
 import { setSharePrice } from "@/workspace/store";
 
@@ -128,6 +129,8 @@ export function CompanyBar() {
   const canRedo = useWorkspaceState((state) => state.future.length > 0);
   const isDefault = useWorkspaceState((state) => state.inputs === state.defaults || state.past.length === 0);
   const { identity } = company;
+  // A company valued on a different lens says so under its name, in words, with the reason in full on hover.
+  const lens = useCoverage()?.lens ?? null;
 
   // Undo and redo on the usual keys, except while typing into a field (which has its own undo).
   useEffect(() => {
@@ -155,7 +158,16 @@ export function CompanyBar() {
           {identity.ticker}
           {identity.exchange ? ` · ${identity.exchange}` : ""}
           {identity.sicDescription ? ` · ${industryName(identity.sicDescription)}` : ""}
+          {lens && (
+            <>
+              {" · "}
+              <span title={lens.reason}>
+                <span className="font-semibold text-shell-ink">Different lens:</span> {lens.note.charAt(0).toLowerCase() + lens.note.slice(1)}
+              </span>
+            </>
+          )}
         </p>
+        {lens && <p className="sr-only">{lens.reason}</p>}
       </div>
 
       {/* The controls wrap inside the bar rather than run off its edge, whatever the width between phone and desktop. */}
