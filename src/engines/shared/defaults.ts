@@ -60,6 +60,12 @@ export function operatingWorkingCapital(sheet: BalanceSheet | null | undefined):
   return assets - liabilities;
 }
 
+/** The averaged margin counts as far below the latest year's when under this share of it. */
+const LATEST_MARGIN_SHARE = 0.25;
+
+/** EBITDA ÷ revenue a set of cost ratios gives: what the cost lines and stock-based compensation leave. */
+const ratioEbitdaMargin = (ratios: YearRatios): number => 1 - ratios.cogs - ratios.sga - ratios.rnd - ratios.other - ratios.sbc;
+
 interface YearRatios {
   cogs: number;
   sga: number;
@@ -162,6 +168,19 @@ export function generateSharedOperatingDefaults(
       sbc: mean((y) => y.sbc),
       capex: mean((y) => y.capex),
     };
+    // A company that has just turned profitable: the average carries the loss years into every projected
+    // year. When the averaged EBITDA margin is negative, or under a quarter of the latest year's, while the
+    // latest year's is positive, the cost structure is the latest year's (capital spending stays averaged).
+    const latestYear = ratios[ratios.length - 1]!;
+    const latestMargin = ratioEbitdaMargin(latestYear);
+    const averageMargin = ratioEbitdaMargin(margins);
+    if (ratios.length > 1 && latestMargin > 0 && (averageMargin <= 0 || averageMargin < latestMargin * LATEST_MARGIN_SHARE)) {
+      margins = { ...latestYear, capex: margins.capex };
+      note(
+        "margins",
+        `Margins are the latest year's (EBITDA ${(latestMargin * 100).toFixed(1)}% of revenue), not the ${ratios.length}-year average (${(averageMargin * 100).toFixed(1)}%): the company has turned profitable, and the average would carry its loss years into every projected year.`,
+      );
+    }
   } else {
     margins = { cogs: 0.6, sga: 0.15, rnd: 0, other: 0, da: 0.03, sbc: 0, capex: 0.04 };
     note("margins", "Operating income is not available for any recent year; margins are placeholders (22% EBITDA) and should be replaced.");

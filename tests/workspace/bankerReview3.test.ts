@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calculateDCF, type DCFAssumptions } from "@/engines/dcf";
+import { generateSharedOperatingDefaults } from "@/engines/shared/defaults";
 import {
   balanceSheet,
   cashFlowStatement,
@@ -7,14 +8,16 @@ import {
   incomeStatement,
   type HistoricalFinancials,
 } from "@/engines/shared/financials";
+import { ebitdaMarginForYear } from "@/engines/shared/projections";
 import { exchangeableUnitsPerShare, MINORITY_PE_CAP, minorityClaim, shareCount } from "@/workspace/capital";
 import { amortizationShareOfDa, defaultDcfSettings, type CostOfCapitalReference } from "@/workspace/model";
 import { dcfCases, largeCapHistoricals } from "../fixtures/dcf";
 
 /**
  * The changes from the third banker review: minorities at a capped P/E and Up-C
- * units in the share count, the cost of debt no dearer than equity, and terminal
- * reinvestment of depreciation only.
+ * units in the share count, the cost of debt no dearer than equity, terminal
+ * reinvestment of depreciation only, and the latest margin for a company that
+ * has just turned profitable.
  */
 
 const M = 1_000_000;
@@ -145,5 +148,35 @@ describe("the normalised final year", () => {
     expect(defaultDcfSettings(financials, null, reference).terminalAmortizationShare).toBeCloseTo(0.75, 9);
     const unstated = company([{ income: { revenue: 1000 * M }, cashFlow: { depreciationAndAmortization: 400 * M } }]);
     expect(amortizationShareOfDa(unstated)).toBe(0);
+  });
+});
+
+describe("the starting margin of a company that has just turned profitable", () => {
+  const year = (operatingMargin: number) => ({
+    income: { revenue: 1000 * M, costOfRevenue: 400 * M, operatingIncome: operatingMargin * 1000 * M },
+    cashFlow: { depreciationAndAmortization: 50 * M, capitalExpenditure: -60 * M },
+  });
+
+  it("is the latest year's when the average of losses and the latest profit is negative (Reddit, Albemarle)", () => {
+    const { assumptions, notes } = generateSharedOperatingDefaults(company([year(-0.4), year(-0.2), year(0.15)]));
+    // EBITDA margin: 15% operating margin plus 5% D&A.
+    expect(ebitdaMarginForYear(assumptions, 0)).toBeCloseTo(0.2, 9);
+    expect(assumptions.capexPercent[0]).toBeCloseTo(0.06, 9);
+    expect(notes.some((note) => note.startsWith("Margins are the latest year's"))).toBe(true);
+  });
+
+  it("is the latest year's when the average is under a quarter of it", () => {
+    const { assumptions } = generateSharedOperatingDefaults(company([year(-0.2), year(-0.02), year(0.25)]));
+    // Average EBITDA margin 6%, latest 30%.
+    expect(ebitdaMarginForYear(assumptions, 0)).toBeCloseTo(0.3, 9);
+  });
+
+  it("stays the average for every other company, the latest year higher or lower", () => {
+    for (const margins of [[0.1, 0.12, 0.2], [0.2, 0.15, 0.1], [-0.2, -0.15, -0.1]]) {
+      const { assumptions, notes } = generateSharedOperatingDefaults(company(margins.map(year)));
+      const average = margins.reduce((a, b) => a + b, 0) / margins.length + 0.05;
+      expect(ebitdaMarginForYear(assumptions, 0)).toBeCloseTo(average, 9);
+      expect(notes.some((note) => note.startsWith("Margins are the latest year's"))).toBe(false);
+    }
   });
 });
