@@ -86,7 +86,7 @@
 
   /* Charts: one hue for valuation ranges, a neutral for market context. Both pass the dataviz
      palette validator against this theme's paper (the neutral is grey on purpose, below its chroma floor). */
-  --chart-range: oklch(0.47 0.13 20);
+  --chart-range: oklch(0.53 0.115 20);
   --chart-context: oklch(0.63 0.022 250);
 
   /* What floats over the page casts a navy shadow */
@@ -129,9 +129,9 @@
   --moved: oklch(0.82 0.15 80);
 
   /* A dusty rose for the ranges and a slate grey for market context, set apart in lightness so
-     red-weak vision still separates them (dataviz validator: protan ΔE 9.6, both 3:1 on the paper). */
-  --chart-range: oklch(0.695 0.135 20);
-  --chart-context: oklch(0.545 0.022 250);
+     red-weak vision still separates them (dataviz validator: protan ΔE 10.4, both 3:1 on the paper). */
+  --chart-range: oklch(0.7 0.105 20);
+  --chart-context: oklch(0.55 0.02 250);
 
   --float-shadow: oklch(0.12 0.03 258 / 0.5);
 }

@@ -284,7 +284,7 @@ function LandingPage({ companies }: { companies: { ticker: string; name: string 
   return (
     <div className="relative grid min-h-dvh grid-cols-[14.5rem_minmax(0,1fr)_18.75rem] max-[73.75rem]:grid-cols-[14.5rem_minmax(0,1fr)] max-[47.5rem]:grid-cols-1">
       <div className="sticky top-0 z-30 h-dvh max-[47.5rem]:static max-[47.5rem]:h-auto">
-        <nav aria-label="DeepValue" className="on-shell flex h-full flex-col bg-shell text-shell-ink max-[47.5rem]:h-auto">
+        <nav aria-label="DeepValue" className="on-shell flex h-full flex-col bg-shell text-shell-ink max-[47.5rem]:h-auto border-r border-shell-rule max-[47.5rem]:border-r-0 max-[47.5rem]:border-b">
           <div className="flex h-16 shrink-0 items-center px-4 max-[47.5rem]:h-12">
             <Link href="/" aria-label="DeepValue, the first page">
               <Wordmark />

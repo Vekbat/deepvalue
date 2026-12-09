@@ -145,7 +145,7 @@ export function CompanyBar() {
 
   return (
     // On a phone the bar folds to two rows: the name with undo, then the ticker and price with the case.
-    <header className="on-shell flex min-h-16 shrink-0 flex-wrap items-center gap-x-6 gap-y-1.5 bg-shell px-6 py-2 text-shell-ink max-[47.5rem]:grid max-[47.5rem]:min-h-0 max-[47.5rem]:grid-cols-[minmax(0,1fr)_auto] max-[47.5rem]:gap-x-3 max-[47.5rem]:gap-y-1 max-[47.5rem]:px-4 max-[47.5rem]:pt-1 max-[47.5rem]:pb-2.5">
+    <header className="on-shell flex min-h-16 shrink-0 flex-wrap items-center gap-x-6 gap-y-1.5 border-b border-shell-rule bg-shell px-6 py-2 text-shell-ink max-[47.5rem]:grid max-[47.5rem]:min-h-0 max-[47.5rem]:grid-cols-[minmax(0,1fr)_auto] max-[47.5rem]:gap-x-3 max-[47.5rem]:gap-y-1 max-[47.5rem]:px-4 max-[47.5rem]:pt-1 max-[47.5rem]:pb-2.5">
       {/* The name gives way before the controls wrap: it truncates down to twelve rems first. */}
       <div className="min-w-0 flex-[1_1_12rem] max-[47.5rem]:contents">
         <h1 className="truncate text-head leading-tight font-semibold max-[47.5rem]:col-start-1 max-[47.5rem]:row-start-1 max-[47.5rem]:text-lead">

@@ -10,7 +10,7 @@ import { Wordmark } from "@/components/shell/Wordmark";
 export function PlainPage({ children, searchFirst = false, uploadCurrent = false }: { children: ReactNode; searchFirst?: boolean; uploadCurrent?: boolean }) {
   return (
     <div className="grid min-h-dvh grid-cols-[14.5rem_minmax(0,1fr)] max-[47.5rem]:grid-cols-1">
-      <nav aria-label="DeepValue" className="on-shell flex flex-col bg-shell text-shell-ink">
+      <nav aria-label="DeepValue" className="on-shell flex flex-col bg-shell text-shell-ink border-r border-shell-rule max-[47.5rem]:border-r-0 max-[47.5rem]:border-b">
         <div className="flex h-16 shrink-0 items-center px-4 max-[47.5rem]:h-12">
           <Link href="/" aria-label="DeepValue, the first page">
             <Wordmark />

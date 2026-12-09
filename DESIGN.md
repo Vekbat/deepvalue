@@ -26,7 +26,7 @@ colors:
   error: "oklch(0.48 0.17 30)"
   error-tint: "oklch(0.955 0.03 30)"
   moved: "oklch(0.72 0.15 75)"
-  chart-range: "oklch(0.47 0.13 20)"
+  chart-range: "oklch(0.53 0.115 20)"
   chart-context: "oklch(0.63 0.022 250)"
   shell-dark: "oklch(0.228 0.032 258)"
   shell-raised-dark: "oklch(0.29 0.036 258)"
@@ -52,8 +52,8 @@ colors:
   error-dark: "oklch(0.78 0.13 28)"
   error-tint-dark: "oklch(0.37 0.06 28)"
   moved-dark: "oklch(0.82 0.15 80)"
-  chart-range-dark: "oklch(0.695 0.135 20)"
-  chart-context-dark: "oklch(0.545 0.022 250)"
+  chart-range-dark: "oklch(0.7 0.105 20)"
+  chart-context-dark: "oklch(0.55 0.02 250)"
 typography:
   title:
     fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
@@ -302,7 +302,7 @@ A restrained palette on private-bank stationery: a vellum shell that frames the 
 - **Oxblood Tint** (`claret-tint`): the wash behind a selected figure and the active option in the company search list.
 
 ### Secondary (the shell)
-- **Vellum Shell** (`shell`): the rail and the company bar, a shade deeper and warmer than the paper, with navy ink (`shell-ink`); in dark, a navy a step below the paper with ivory ink. A paired set carries the chrome: `shell-raised` for fields and hover, `shell-rule` for hairlines, `shell-ink` for text and the reversed current item, `shell-ink-2` for secondary text.
+- **Vellum Shell** (`shell`): the rail and the company bar, a shade deeper and warmer than the paper, with navy ink (`shell-ink`); in dark, a navy a step below the paper with ivory ink. A `shell-rule` hairline edges the rail (its bottom on a phone) and the company bar, so the frame holds against a paper this close in tone. A paired set carries the chrome: `shell-raised` for fields and hover, `shell-rule` for hairlines, `shell-ink` for text and the reversed current item, `shell-ink-2` for secondary text.
 
 ### Tertiary (the modelling code)
 - **Analyst Blue** (`input`): the analyst's own assumptions, caret colour, the default focus ring. A dotted underline marks an editable input; a solid one marks a value overridden for one model only. `input-tint` is the field behind a cell being edited.
@@ -441,7 +441,7 @@ Both features show the same three things while a request is out: the action butt
 Where the app has no Anthropic key the action is not offered. An info notice says what a key enables and that what follows is saved real output; below it sits the saved result in the same recipes as live ones, with its attribution saying it was saved and on which date. On Precedents the saved announcement is a read-only bordered `panel` box (max 10rem tall, scrolling) headed by a line saying the text was invented for the example. A saved memo does not follow changes the reader makes.
 
 ### Checkbox
-A native 14px checkbox accented in claret, with its label in body type to its right, in a "Show" row above the chart. It turns a method on or off in the chart only; the tables beneath do not change.
+A native 14px checkbox accented in ink (a control, not a selection, so not the house colour), with its label in body type to its right, in a "Show" row above the chart. It turns a method on or off in the chart only; the tables beneath do not change.
 
 ### Sources panel (signature)
 A 300px `panel` column at the right: a 44px header (with a clear control while a figure is selected), the selected figure's label and period, its value at Title size **in the source form it has in its table** (green, italic, blue dotted, ring and so on, so the panel never loses what the table said), a rule, the origin in 600 ("Reported in a filing"), then details (filing, period, tag, link; or the formula; or the share price's source and date for a market price; or the stated assumption basis; or the note on an entry) in a two-column list. Long filing tags and formulas wrap anywhere to stay inside the panel. Dates read "Dec 7, 2026".

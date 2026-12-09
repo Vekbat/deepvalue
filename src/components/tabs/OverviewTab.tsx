@@ -264,7 +264,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
                   type="checkbox"
                   checked={!hidden.includes(method)}
                   onChange={(event) => setHidden((current) => (event.target.checked ? current.filter((entry) => entry !== method) : [...current, method]))}
-                  className="size-3.5 accent-(--claret)"
+                  className="size-3.5 accent-(--ink)"
                 />
                 {METHOD_LABEL[method]}
               </label>

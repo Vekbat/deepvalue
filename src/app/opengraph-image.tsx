@@ -18,7 +18,7 @@ const INK_2 = "#3c485b";
 const RULE = "#dfd9d1";
 const SOURCED = "#005c3b";
 const INPUT = "#1a51bd";
-const RANGE = "#96353b";
+const RANGE = "#a44d50";
 const CONTEXT = "#7f8a96";
 
 const FORMS: { sample: string; meaning: string; color: string; italic?: boolean; dotted?: boolean }[] = [

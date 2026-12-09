@@ -269,7 +269,7 @@ export function Rail({ views, current, onSelect, dataLines }: RailProps) {
   }, [current]);
 
   return (
-    <nav aria-label="Workspace" className="on-shell flex h-full flex-col bg-shell text-shell-ink max-[47.5rem]:h-auto">
+    <nav aria-label="Workspace" className="on-shell flex h-full flex-col bg-shell text-shell-ink max-[47.5rem]:h-auto border-r border-shell-rule max-[47.5rem]:border-r-0 max-[47.5rem]:border-b">
       {/* On a phone the name gives way to the search field; the start page carries it. */}
       <div className="flex h-16 shrink-0 items-center px-4 max-[47.5rem]:hidden">
         <Link href="/" aria-label="DeepValue, the first page">
