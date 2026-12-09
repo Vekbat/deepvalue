@@ -9,6 +9,10 @@ import { latest, type HistoricalFinancials } from "@/engines/shared/financials";
 import { adjustedFinancials, defaultEbitdaAdjustments } from "./adjustments";
 import { minorityClaim, shareCount } from "./capital";
 import type { PeerSources } from "./peerSources";
+import generatedPeers from "@/data/universe/peers.json";
+
+/** The generated sets, by ticker: { group, tickers, basis, note? }. */
+const GENERATED_PEERS = generatedPeers as Record<string, { group: string; tickers: string[]; basis: string; note?: string }>;
 
 const finite = (value: number | null | undefined): number | null =>
   typeof value === "number" && Number.isFinite(value) ? value : null;
@@ -203,6 +207,9 @@ function setForIndustry(sic: string | null | undefined): { ticker: string; group
 export function startingPeers(ticker: string, sic?: string | null): { group: string | null; tickers: string[] } {
   const entry = STARTING_PEERS[ticker.toUpperCase()];
   if (entry) return { group: entry.group, tickers: [...entry.tickers] };
+  // Every other S&P 500 company with a model has a set proposed by industry and size, and reviewed (scripts/universe/peers.ts).
+  const generated = GENERATED_PEERS[ticker.toUpperCase()];
+  if (generated) return { group: generated.group, tickers: [...generated.tickers] };
   const near = setForIndustry(sic);
   if (!near) return { group: null, tickers: [] };
   return { group: near.group, tickers: [near.ticker, ...near.tickers].filter((peer) => peer !== ticker.toUpperCase()).slice(0, 6) };

@@ -1,3 +1,5 @@
+import universeFile from "./universe/companies.json";
+
 // =============================================================================
 // COMPANY NAMES
 // The SEC's registrant names are written for filing, not for reading:
@@ -78,7 +80,11 @@ export function cleanCompanyName(name: string): string {
   return out.join(" ");
 }
 
+/** Names in common use for the S&P 500 members, from the universe list (scripts/universe/members.ts). */
+const UNIVERSE_NAMES = new Map((universeFile as { entries: { ticker: string; name: string }[] }).entries.map((e) => [e.ticker, e.name]));
+
 /** The name to show for a company: the one in common use when it is known, else the cleaned registrant name. */
 export function displayName(ticker: string, registrantName: string): string {
-  return COMMON_NAMES[ticker.toUpperCase()] ?? cleanCompanyName(registrantName);
+  const symbol = ticker.toUpperCase();
+  return COMMON_NAMES[symbol] ?? UNIVERSE_NAMES.get(symbol) ?? cleanCompanyName(registrantName);
 }

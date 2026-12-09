@@ -1,0 +1,153 @@
+/**
+ * Proposes a starting peer set for every company in the universe with a model.
+ *
+ *   npm run universe:peers                 propose and write src/data/universe/peers.json
+ *   npm run universe:peers -- --review DIR also write one file per GICS sector into DIR, for review
+ *   npm run universe:peers -- --apply FILE merge reviewed sets (JSON list of {ticker, peers, group, note}) and write
+ *
+ * The rule: companies in the same GICS sub-industry, closest in revenue first;
+ * where those are fewer than five, the nearest SIC codes within the same GICS
+ * sector fill the set. Only companies with saved figures are proposed. The 25
+ * featured companies keep their hand-picked sets (src/workspace/peers.ts).
+ */
+
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { CompanySnapshot } from "../../src/data/providers/demo";
+import { STARTING_PEERS } from "../../src/workspace/peers";
+import { DEMO_DIR, readManifest, type ManifestEntry } from "./manifest";
+
+export const PEERS_PATH = fileURLToPath(new URL("../../src/data/universe/peers.json", import.meta.url));
+
+export interface PeerSet {
+  group: string;
+  tickers: string[];
+  /** rule: proposed by the rule above; reviewed: checked or corrected by a reviewer. */
+  basis: "rule" | "reviewed";
+  note?: string;
+}
+
+const TARGET = 6;
+const MINIMUM = 4;
+
+interface Candidate {
+  ticker: string;
+  name: string;
+  sector: string;
+  subIndustry: string;
+  sic: number;
+  revenue: number;
+}
+
+async function candidates(entries: ManifestEntry[]): Promise<Candidate[]> {
+  const out: Candidate[] = [];
+  for (const entry of entries) {
+    if (entry.state === "not-covered" || !entry.capturedAt && !entry.featured) continue;
+    try {
+      const snapshot = JSON.parse(await readFile(`${DEMO_DIR}${entry.ticker}.json`, "utf8")) as CompanySnapshot;
+      const income = snapshot.financials.ltm.incomeStatement ?? snapshot.financials.annual.incomeStatements.at(-1);
+      const revenue = income?.revenue?.value ?? 0;
+      if (!(revenue > 0)) continue;
+      out.push({ ticker: entry.ticker, name: entry.name, sector: entry.gicsSector ?? "", subIndustry: entry.group ?? "", sic: Number(entry.sic ?? 0), revenue });
+    } catch {
+      // No snapshot.
+    }
+  }
+  return out;
+}
+
+/** Distance in size: how many times larger one revenue is than the other, on a log scale. */
+const sizeGap = (a: number, b: number): number => Math.abs(Math.log(a / b));
+
+export function proposeSet(subject: Candidate, all: Candidate[]): PeerSet {
+  const others = all.filter((c) => c.ticker !== subject.ticker);
+  const same = others.filter((c) => c.subIndustry === subject.subIndustry).sort((a, b) => sizeGap(a.revenue, subject.revenue) - sizeGap(b.revenue, subject.revenue));
+  let tickers = same.slice(0, TARGET).map((c) => c.ticker);
+  let note: string | undefined;
+  if (tickers.length < 5) {
+    const sicDistance = (c: Candidate): number => {
+      const a = String(c.sic).padStart(4, "0");
+      const b = String(subject.sic).padStart(4, "0");
+      return a.slice(0, 3) === b.slice(0, 3) ? 0 : a.slice(0, 2) === b.slice(0, 2) ? 1 : 2;
+    };
+    const fill = others
+      .filter((c) => c.sector === subject.sector && !tickers.includes(c.ticker) && c.subIndustry !== subject.subIndustry)
+      .sort((a, b) => sicDistance(a) - sicDistance(b) || sizeGap(a.revenue, subject.revenue) - sizeGap(b.revenue, subject.revenue));
+    const added = fill.slice(0, 5 - tickers.length);
+    if (added.length) note = `Fewer than five in ${subject.subIndustry}; filled from the ${subject.sector} sector by nearest industry code and size.`;
+    tickers = [...tickers, ...added.map((c) => c.ticker)];
+  }
+  return { group: subject.subIndustry || subject.sector, tickers, basis: "rule", ...(note ? { note } : {}) };
+}
+
+async function main(): Promise<void> {
+  const args = process.argv.slice(2);
+  const reviewDir = args.includes("--review") ? args[args.indexOf("--review") + 1] : null;
+  const applyFile = args.includes("--apply") ? args[args.indexOf("--apply") + 1] : null;
+  const manifest = await readManifest();
+  const all = await candidates(manifest.entries);
+  const byTicker = new Map(all.map((c) => [c.ticker, c]));
+
+  let sets: Record<string, PeerSet> = {};
+  try {
+    sets = JSON.parse(await readFile(PEERS_PATH, "utf8")) as Record<string, PeerSet>;
+  } catch {
+    sets = {};
+  }
+
+  if (applyFile) {
+    const reviewed = JSON.parse(await readFile(applyFile, "utf8")) as { ticker: string; peers: string[]; group?: string; note?: string }[];
+    let applied = 0;
+    for (const r of reviewed) {
+      const valid = r.peers.map((t) => t.toUpperCase()).filter((t) => byTicker.has(t) && t !== r.ticker);
+      if (valid.length < MINIMUM || !byTicker.has(r.ticker)) {
+        console.log(`  ${r.ticker}: reviewed set left out (${valid.length} usable peers)`);
+        continue;
+      }
+      sets[r.ticker] = { group: r.group ?? sets[r.ticker]?.group ?? byTicker.get(r.ticker)!.subIndustry, tickers: valid.slice(0, TARGET), basis: "reviewed", ...(r.note ? { note: r.note } : {}) };
+      applied += 1;
+    }
+    console.log(`${applied} reviewed sets applied`);
+  } else {
+    for (const subject of all) {
+      if (STARTING_PEERS[subject.ticker]) continue;
+      if (sets[subject.ticker]?.basis === "reviewed") continue;
+      sets[subject.ticker] = proposeSet(subject, all);
+    }
+  }
+
+  const sorted = Object.fromEntries(Object.entries(sets).filter(([t]) => byTicker.has(t)).sort(([a], [b]) => a.localeCompare(b)));
+  await writeFile(PEERS_PATH, `${JSON.stringify(sorted, null, 1)}\n`);
+  const short = Object.entries(sorted).filter(([, s]) => s.tickers.length < MINIMUM);
+  console.log(`${Object.keys(sorted).length} peer sets; ${short.length} with fewer than ${MINIMUM}: ${short.map(([t]) => t).join(", ")}`);
+
+  if (reviewDir) {
+    await mkdir(reviewDir, { recursive: true });
+    const bySector = new Map<string, unknown[]>();
+    for (const [ticker, set] of Object.entries(sorted)) {
+      const c = byTicker.get(ticker)!;
+      const row = {
+        ticker,
+        name: c.name,
+        subIndustry: c.subIndustry,
+        sic: c.sic,
+        revenueBn: Math.round(c.revenue / 1e8) / 10,
+        proposed: set.tickers.map((t) => ({ ticker: t, name: byTicker.get(t)?.name, subIndustry: byTicker.get(t)?.subIndustry, revenueBn: Math.round((byTicker.get(t)?.revenue ?? 0) / 1e8) / 10 })),
+        note: set.note,
+      };
+      bySector.set(c.sector, [...(bySector.get(c.sector) ?? []), row]);
+    }
+    const universe = all.map((c) => ({ ticker: c.ticker, name: c.name, sector: c.sector, subIndustry: c.subIndustry, revenueBn: Math.round(c.revenue / 1e8) / 10 }));
+    await writeFile(join(reviewDir, "universe.json"), JSON.stringify(universe));
+    for (const [sector, rows] of bySector) await writeFile(join(reviewDir, `${sector.replace(/\W+/g, "-").toLowerCase()}.json`), JSON.stringify(rows, null, 1));
+    console.log(`review files for ${bySector.size} sectors in ${reviewDir}`);
+  }
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  main().catch((error) => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  });
+}

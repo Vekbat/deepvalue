@@ -44,6 +44,11 @@ async function main(): Promise<void> {
       failed += 1;
       const message = error instanceof Error ? error.message : String(error);
       entry.flags = [...(entry.flags ?? []).filter((f) => !f.startsWith("capture failed")), `capture failed: ${message}`];
+      // A company listed so recently that it has filed no annual report yet has no history to model.
+      if (/No annual reports/.test(message)) {
+        entry.state = "not-covered";
+        entry.reason = "Too new: it has not yet filed an annual report, and the models start from at least three years of filed history.";
+      }
       console.log(`${entry.ticker.padEnd(6)} FAILED: ${message}`);
       continue;
     }

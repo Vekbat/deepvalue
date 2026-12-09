@@ -28,6 +28,35 @@ const companyFactsUrl = (cik: string): string => `https://data.sec.gov/api/xbrl/
 
 type TickerFile = Record<string, { cik_str: number; ticker: string; title: string }>;
 
+/**
+ * Companies that moved into a new holding company, which became the successor
+ * issuer (Form 8-K12B): the new registrant has only the filings made since, and
+ * the history is under the predecessor's CIK. Their filed facts are read together.
+ */
+export const PREDECESSOR_CIK: Record<string, { cik: string; note: string }> = {
+  "0002115436": {
+    cik: "0000034088",
+    note: "ExxonMobil Holdings Corporation became the successor issuer to Exxon Mobil Corporation on July 1, 2026 (Form 8-K12B). Figures before then are Exxon Mobil Corporation's, from its own filings.",
+  },
+};
+
+/** One set of company facts from two registrants: every filed value of both, so the latest filing for each period wins. */
+export function mergeFacts(predecessor: CompanyFactsJson, successor: CompanyFactsJson): CompanyFactsJson {
+  const facts: CompanyFactsJson["facts"] = {};
+  for (const source of [predecessor, successor]) {
+    for (const [taxonomy, tags] of Object.entries(source.facts ?? {})) {
+      facts[taxonomy] ??= {};
+      for (const [tag, entry] of Object.entries(tags)) {
+        const target = (facts[taxonomy][tag] ??= { ...entry, units: {} });
+        for (const [unit, rows] of Object.entries(entry.units ?? {})) {
+          target.units![unit] = [...(target.units![unit] ?? []), ...rows];
+        }
+      }
+    }
+  }
+  return { entityName: successor.entityName ?? predecessor.entityName, facts };
+}
+
 interface SubmissionsJson {
   name?: string;
   sic?: string;
@@ -71,10 +100,14 @@ export class EdgarProvider implements FinancialsProvider {
     const match = (await this.tickers()).find((entry) => entry.ticker === symbol);
     if (!match) throw new CompanyNotFoundError(symbol);
 
-    const [submissions, facts] = await Promise.all([
+    const [submissions, ownFacts] = await Promise.all([
       this.client.getJson<SubmissionsJson>(submissionsUrl(match.cik), COMPANY_MAX_AGE),
       this.client.getJson<CompanyFactsJson>(companyFactsUrl(match.cik), COMPANY_MAX_AGE),
     ]);
+    const predecessor = PREDECESSOR_CIK[match.cik];
+    const facts = predecessor
+      ? mergeFacts(await this.client.getJson<CompanyFactsJson>(companyFactsUrl(predecessor.cik), COMPANY_MAX_AGE), ownFacts)
+      : ownFacts;
 
     const identity: CompanyIdentity = {
       ticker: symbol,
@@ -86,6 +119,8 @@ export class EdgarProvider implements FinancialsProvider {
       fiscalYearEnd: submissions.fiscalYearEnd || null,
     };
 
-    return buildCompanyFinancials({ identity, facts, retrievedAt: this.now().toISOString() });
+    const financials = buildCompanyFinancials({ identity, facts, retrievedAt: this.now().toISOString() });
+    if (predecessor) financials.warnings.push({ code: "successor-issuer", severity: "info", message: predecessor.note });
+    return financials;
   }
 }

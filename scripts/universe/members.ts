@@ -70,10 +70,12 @@ export function parseConstituents(wikitext: string): Row[] {
   const table = wikitext.slice(start, end);
   const rows: Row[] = [];
   for (const chunk of table.split("\n|-").slice(1)) {
+    // A cell starts a line with "|" or "||", and several may share a line, separated by "||".
     const cells = chunk
       .split("\n")
       .filter((line) => line.startsWith("|"))
-      .map((line) => line.replace(/^\|\|?\s?/, ""));
+      .flatMap((line) => line.replace(/^\|\|?/, "").split("||"))
+      .map((cell) => cell.trim());
     if (cells.length < 7) continue;
     // The symbol is the last parameter of an exchange template: {{NyseSymbol|MMM}}, {{BZX link|CBOE}}.
     const symbol = /\{\{[^|}]*\|\s*([A-Za-z.]{1,6})\s*\}\}/.exec(cells[0])?.[1] ?? plain(cells[0]);
@@ -92,6 +94,17 @@ export function parseConstituents(wikitext: string): Row[] {
     });
   }
   return rows;
+}
+
+/** The name in common use, from the table's Security cell: "Alphabet Inc. (Class A)" becomes "Alphabet". */
+export function commonName(security: string): string {
+  return security
+    .replace(/\s*\((?:Class|Series) [A-Z]\)\s*$/i, "")
+    .replace(/^The\s+/, "")
+    .replace(/^(.*?)\s*\((The|Eli)\)\s*$/i, (_, rest: string, word: string) => (word.toLowerCase() === "the" ? rest : `${word} ${rest}`))
+    .replace(/,?\s+(Inc\.?|Incorporated|Corporation|Corp\.?|Company|Co\.|plc|PLC|N\.V\.|Ltd\.?|Limited|S\.A\.)$/, "")
+    .replace(/,\s*$/, "")
+    .trim();
 }
 
 /** Of two share classes, the one to keep: a saved one, else a class A, else the first listed. */
@@ -156,7 +169,11 @@ async function main(): Promise<void> {
     // The SIC code decides, as it does in the app; a GICS sub-industry naming a REIT catches a trust filed under a general code.
     const unsupported = unsupportedIndustry(sic) ?? (/\bREITs?\b/.test(row.gicsSubIndustry) ? "real estate investment trust" : null);
     const before = kept.get(ticker);
-    const name = before?.name ?? displayName(ticker, submissions.name ?? row.name);
+    // A company marked not covered for its own reason (too new to have filed an annual report) stays so until captured again.
+    const keptReason = before?.state === "not-covered" && before.reason?.startsWith("Too new") ? before.reason : undefined;
+    // The featured 25 keep their names; the rest take the name in common use from the table.
+    const featured = (DEMO_TICKERS as readonly string[]).includes(ticker);
+    const name = featured ? (before?.name ?? displayName(ticker, submissions.name ?? row.name)) : commonName(row.name) || displayName(ticker, submissions.name ?? row.name);
     const entry: ManifestEntry = {
       ...(before ?? {}),
       ticker,
@@ -165,14 +182,14 @@ async function main(): Promise<void> {
       sic,
       group: row.gicsSubIndustry || null,
       gicsSector: row.gicsSector,
-      state: unsupported ? "not-covered" : before && before.state !== "not-covered" ? before.state : "pending",
-      ...(unsupported ? { reason: NOT_COVERED_REASON[unsupported] ?? `A ${unsupported}, valued on measures these models do not use.` } : {}),
+      state: unsupported ? "not-covered" : keptReason ? "not-covered" : before && before.state !== "not-covered" ? before.state : "pending",
+      ...(unsupported ? { reason: NOT_COVERED_REASON[unsupported] ?? `A ${unsupported}, valued on measures these models do not use.` } : keptReason ? { reason: keptReason } : {}),
       addedToIndex: row.addedToIndex,
       fiscalYearEnd: submissions.fiscalYearEnd ?? before?.fiscalYearEnd ?? null,
       ...(group.length > 1 ? { otherClasses: group.map((r) => r.ticker).filter((t) => t !== ticker) } : {}),
       ...((DEMO_TICKERS as readonly string[]).includes(ticker) ? { featured: true } : {}),
     };
-    if (!unsupported) delete entry.reason;
+    if (!unsupported && !keptReason) delete entry.reason;
     entries.push(entry);
     if (++i % 50 === 0) console.log(`  ${i} companies read`);
   }

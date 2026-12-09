@@ -135,8 +135,9 @@ describe("starting peers for a company read from its accounts", () => {
   });
 
   it("starts empty rather than guess from another industry", () => {
-    expect(startingPeers("XYZ", "9999")).toEqual({ group: null, tickers: [] });
-    expect(startingPeers("XYZ", null)).toEqual({ group: null, tickers: [] });
+    // ZZZZ is in no saved set and not in the S&P 500 list (XYZ, used here before, is now Block's ticker).
+    expect(startingPeers("ZZZZ", "9999")).toEqual({ group: null, tickers: [] });
+    expect(startingPeers("ZZZZ", null)).toEqual({ group: null, tickers: [] });
   });
 
   it("leaves a saved company's own set as it was", () => {

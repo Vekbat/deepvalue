@@ -34,6 +34,8 @@ describe("company names", () => {
       expect(name, ticker).not.toMatch(/\b(INC|CORP|CO)\b/);
     }
     expect(displayName("cost", "COSTCO WHOLESALE CORP /NEW")).toBe("Costco");
-    expect(displayName("TSLA", "Tesla, Inc.")).toBe("Tesla, Inc.");
+    // An S&P 500 member takes its name in common use from the universe list; any other company keeps its registrant name.
+    expect(displayName("TSLA", "Tesla, Inc.")).toBe("Tesla");
+    expect(displayName("ZZZZ", "Example Holdings, Inc.")).toBe("Example Holdings, Inc.");
   });
 });
