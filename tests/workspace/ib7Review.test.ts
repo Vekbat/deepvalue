@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { effectiveTaxRate, STATUTORY_TAX_RATE } from "@/engines/shared/defaults";
-import { incomeStatement, type HistoricalFinancials } from "@/engines/shared/financials";
+import { effectiveTaxRate, generateSharedOperatingDefaults, operatingWorkingCapital, STATUTORY_TAX_RATE } from "@/engines/shared/defaults";
+import { balanceSheet, incomeStatement, type HistoricalFinancials } from "@/engines/shared/financials";
 import { creditRatingFor, LOW_LEVERAGE } from "@/workspace/model";
 
 /** The fixes from the IB VP's seventh review, on made-up figures; the companies he named are checked on saved data in ib7Data.test.ts. */
@@ -93,5 +93,60 @@ describe("a distorted tax rate (item 2)", () => {
     const rate = effectiveTaxRate(taxed([{ pretax: 1000, tax: 213 }, { pretax: 1000, tax: 226 }, { pretax: 1000, tax: 483 }, { pretax: 1000, tax: 170 }, { pretax: 1000, tax: 254 }]));
     expect(rate.rate).toBeCloseTo((0.483 + 0.17 + 0.254) / 3, 9);
     expect(rate.distorted).toBeUndefined();
+  });
+});
+
+/** Three fiscal years with DuPont's revenue and balance sheets: FY2023 as first filed with Qnity, FY2024 with it held for sale. */
+function separated(): HistoricalFinancials {
+  const sheets = [
+    { fiscalYear: 2023, current: 7_514, cash: 2_392, liabilities: 3_098, debt: 0, held: 0, heldLiabilities: 0 },
+    { fiscalYear: 2024, current: 20_775, cash: 1_792, liabilities: 5_496, debt: 1_848, held: 16_380, heldLiabilities: 1_731 },
+    { fiscalYear: 2025, current: 5_575, cash: 715, liabilities: 2_305, debt: 60, held: 1_856, heldLiabilities: 314 },
+  ];
+  const revenue = [6_614, 6_719, 6_849];
+  return {
+    symbol: "TEST",
+    currency: "USD",
+    annual: {
+      incomeStatements: sheets.map((s, i) =>
+        incomeStatement({ date: `${s.fiscalYear}-12-31`, fiscalYear: s.fiscalYear, period: "FY", revenue: revenue[i]! * M, operatingIncome: revenue[i]! * 0.1 * M, ebitda: revenue[i]! * 0.18 * M }),
+      ),
+      balanceSheets: sheets.map((s) =>
+        balanceSheet({
+          date: `${s.fiscalYear}-12-31`,
+          fiscalYear: s.fiscalYear,
+          period: "FY",
+          totalCurrentAssets: s.current * M,
+          cashAndCashEquivalents: s.cash * M,
+          totalCurrentLiabilities: s.liabilities * M,
+          shortTermDebt: s.debt * M,
+          assetsHeldForSale: s.held * M,
+          liabilitiesHeldForSale: s.heldLiabilities * M,
+        }),
+      ),
+      cashFlowStatements: [],
+    },
+    quarterly: { incomeStatements: [], balanceSheets: [], cashFlowStatements: [] },
+    ltm: { incomeStatement: null, balanceSheet: null, cashFlowStatement: null },
+  };
+}
+
+describe("working capital after a separation (item 2)", () => {
+  it("leaves a business held for sale out of working capital", () => {
+    const sheet = separated().annual.balanceSheets[1]!;
+    // 20,775 − 1,792 − 16,380 less (5,496 − 1,848 − 1,731): 686m, not 15,335m.
+    expect(operatingWorkingCapital(sheet)! / M).toBeCloseTo(686, 6);
+  });
+
+  it("leaves the years before the latest 10-K's restated balance sheets out of the average (DuPont's FY2023)", () => {
+    const restatedFrom = { fiscalYear: 2023, why: "the FY2025 10-K's restatement of FY2023" };
+    const defaults = generateSharedOperatingDefaults(separated(), { restatedFrom });
+    const fy2024 = 686 / 6_719;
+    const fy2025 = (5_575 - 715 - 1_856 - (2_305 - 60 - 314)) / 6_849;
+    expect(defaults.assumptions.nwcPercent[0]).toBeCloseTo((fy2024 + fy2025) / 2, 9);
+    expect(defaults.notes.join(" ")).toContain("Operating working capital is averaged over FY2024 and FY2025, leaving out FY2023");
+    // Without the restatement every year counts, as before (FY2023's as first filed).
+    const fy2023 = (7_514 - 2_392 - 3_098) / 6_614;
+    expect(generateSharedOperatingDefaults(separated()).assumptions.nwcPercent[0]).toBeCloseTo((fy2023 + fy2024 + fy2025) / 3, 9);
   });
 });

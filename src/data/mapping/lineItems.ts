@@ -431,6 +431,10 @@ export const LINE_RULES: LineRule[] = [
   usd("balance", "_disposalGroupAssets", ["AssetsOfDisposalGroupIncludingDiscontinuedOperation"]),
   usd("balance", "_disposalGroupAssetsCurrent", ["AssetsOfDisposalGroupIncludingDiscontinuedOperationCurrent"]),
   usd("balance", "_disposalGroupAssetsNoncurrent", ["DisposalGroupIncludingDiscontinuedOperationAssetsNoncurrent"]),
+  // The current assets and liabilities of a business held for sale: inside current assets and liabilities, but not the
+  // working capital of the business that stays (DuPont's Qnity, 16.4bn of current assets at the end of 2024).
+  usd("balance", "assetsHeldForSale", ["AssetsOfDisposalGroupIncludingDiscontinuedOperationCurrent"]),
+  usd("balance", "liabilitiesHeldForSale", ["LiabilitiesOfDisposalGroupIncludingDiscontinuedOperationCurrent"]),
   usd("balance", "retainedEarnings", ["RetainedEarningsAccumulatedDeficit"]),
   // Pension and retiree medical plans: the amount by which the obligation exceeds the plan's assets.
   usd("balance", "pensionDeficit", [

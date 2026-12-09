@@ -183,11 +183,15 @@ const average = (values: number[]): number =>
   values.length === 0 ? 0 : values.reduce((acc, value) => acc + value, 0) / values.length;
 const flat = (value: number, years: number): number[] => new Array<number>(years).fill(value);
 
-/** Working capital excluding cash, short-term investments and debt. Null when the balance sheet is not classified. */
+/**
+ * Working capital excluding cash, short-term investments and debt, and the current assets and liabilities of a business
+ * held for sale: they leave with it, and are not the working capital of the business that stays. Null when the balance
+ * sheet is not classified.
+ */
 export function operatingWorkingCapital(sheet: BalanceSheet | null | undefined): number | null {
   if (!sheet || !isNumber(sheet.totalCurrentAssets) || !isNumber(sheet.totalCurrentLiabilities)) return null;
-  const assets = sheet.totalCurrentAssets - (sheet.cashAndCashEquivalents ?? 0) - (sheet.shortTermInvestments ?? 0);
-  const liabilities = sheet.totalCurrentLiabilities - (sheet.shortTermDebt ?? 0);
+  const assets = sheet.totalCurrentAssets - (sheet.cashAndCashEquivalents ?? 0) - (sheet.shortTermInvestments ?? 0) - Math.max(sheet.assetsHeldForSale ?? 0, 0);
+  const liabilities = sheet.totalCurrentLiabilities - (sheet.shortTermDebt ?? 0) - Math.max(sheet.liabilitiesHeldForSale ?? 0, 0);
   return assets - liabilities;
 }
 
@@ -670,11 +674,27 @@ export function generateSharedOperatingDefaults(
   // new revenue ties up that share in working capital, which is how the
   // projections apply the ratio. Measured as a level, it is stable from year to
   // year, unlike the change in working capital over the change in revenue.
-  const workingCapitalRatios: number[] = [];
+  // A history the latest 10-K restated for a business sold or spun off: its income statements are without the business
+  // from the first restated year, but a 10-K restates only two balance sheets, so those before them are as first filed,
+  // with the business, against revenue restated without it (DuPont's FY2023: Qnity's working capital against revenue
+  // without Qnity). Those years are left out of the average; the restated ones have the business held for sale taken out.
+  const window = income.slice(-AVERAGING_YEARS);
+  const leftOut = options.restatedFrom ? window.filter((statement) => statement.fiscalYear <= options.restatedFrom!.fiscalYear) : [];
+  const leaveOut = leftOut.length > 0 && leftOut.length < window.length;
+  const measuredYears: { fiscalYear: number; ratio: number }[] = [];
   for (const statement of income) {
+    if (leaveOut && statement.fiscalYear <= options.restatedFrom!.fiscalYear) continue;
     const level = operatingWorkingCapital(balanceByYear.get(statement.fiscalYear));
     if (level === null || !(statement.revenue! > 0)) continue;
-    workingCapitalRatios.push(level / statement.revenue!);
+    measuredYears.push({ fiscalYear: statement.fiscalYear, ratio: level / statement.revenue! });
+  }
+  const workingCapitalRatios = measuredYears.map((year) => year.ratio);
+  if (leaveOut && measuredYears.length > 0) {
+    const years = (list: { fiscalYear: number }[]) => list.map((statement) => `FY${statement.fiscalYear}`).join(" and ");
+    note(
+      "nwcPercent",
+      `Operating working capital is averaged over ${years(measuredYears.slice(-AVERAGING_YEARS))}, leaving out ${years(leftOut)}: the latest 10-K restated ${leftOut.length === 1 ? "that year's" : "those years'"} revenue without a business sold or spun off, but a 10-K restates only its last two balance sheets, so ${leftOut.length === 1 ? "its balance sheet is" : "theirs are"} as first filed, with that business. The current assets and liabilities of a business held for sale are left out of every year's.`,
+    );
   }
   let nwcPercent = 0;
   if (workingCapitalRatios.length > 0) {

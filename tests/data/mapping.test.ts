@@ -1655,3 +1655,17 @@ describe("other tags", () => {
     expect(value(build(facts).annual.balanceSheets[1]!.totalStockholdersEquity)).toBe(500);
   });
 });
+
+describe("a business held for sale on the balance sheet", () => {
+  it("reads the current assets and liabilities of a business held for sale", () => {
+    const company = build({
+      ...baseFacts(),
+      AssetsOfDisposalGroupIncludingDiscontinuedOperationCurrent: [at("2025-12-31", 60), at("2026-09-30", 0)],
+      LiabilitiesOfDisposalGroupIncludingDiscontinuedOperationCurrent: [at("2025-12-31", 15)],
+    });
+    const year = company.annual.balanceSheets.at(-1)!;
+    expect(value(year.assetsHeldForSale)).toBe(60);
+    expect(value(year.liabilitiesHeldForSale)).toBe(15);
+    expect(value(company.ltm.balanceSheet!.assetsHeldForSale)).toBe(0);
+  });
+});

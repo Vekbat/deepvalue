@@ -119,6 +119,10 @@ export interface BalanceSheet extends StatementHeader {
   pensionDeficit: Amount;
   /** Lease liabilities not counted in debt: US GAAP operating leases, IFRS 16 leases. */
   leaseLiabilities: Amount;
+  /** Current assets of a business held for sale or discontinued, inside total current assets. */
+  assetsHeldForSale: Amount;
+  /** Current liabilities of a business held for sale or discontinued, inside total current liabilities. */
+  liabilitiesHeldForSale: Amount;
   /** Common shares outstanding at the date stated, whole shares. */
   sharesOutstanding: Amount;
   /** Employee share options outstanding, whole shares. */
@@ -252,6 +256,8 @@ export function balanceSheet(lines: Lines<BalanceSheet>): BalanceSheet {
     netDebt: null,
     pensionDeficit: null,
     leaseLiabilities: null,
+    assetsHeldForSale: null,
+    liabilitiesHeldForSale: null,
     sharesOutstanding: null,
     optionsOutstanding: null,
     optionsExercisePrice: null,
