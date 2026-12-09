@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ltmBasisChecks, outputChecks, type OutputCheckInput } from "@/data/universe/checks";
-import { incomeStatement } from "@/engines/shared/financials";
+import { adjustedFinancials, defaultEbitdaAdjustments, gainBorne, upsideQuarters } from "@/workspace/adjustments";
+import { incomeStatement, type HistoricalFinancials } from "@/engines/shared/financials";
 
 /** The fixes from the IB VP's sixth review, on made-up figures; the companies he named are checked on saved data in ib6Data.test.ts. */
 
@@ -33,6 +34,91 @@ describe("last twelve months on two bases (item 1)", () => {
     expect(ltmBasisChecks({ ...base, warnings: [] })).toEqual([]);
     const close = { ...base, ltm: { incomeStatement: quarter("2026-09-30", 34_500 * M) } };
     expect(ltmBasisChecks({ ...close, warnings: [{ code: "ltm-mixes-bases", message: "" }] })).toEqual([]);
+  });
+});
+
+/** Eight quarters at a steady operating margin, one of them lifted; the last twelve months are the last four. */
+function quarters(margins: number[], gain: (number | null)[] = []): HistoricalFinancials {
+  const ends = ["2024-12-31", "2025-03-31", "2025-06-30", "2025-09-30", "2025-12-31", "2026-03-31", "2026-06-30", "2026-09-30"];
+  const statements = ends.map((date, i) =>
+    incomeStatement({
+      date,
+      fiscalYear: Number(date.slice(0, 4)),
+      period: "Q1",
+      revenue: 2000 * M,
+      operatingIncome: margins[i]! * 2000 * M,
+      ebitda: (margins[i]! * 2000 + 100) * M,
+      gainOnDisposal: gain[i] === undefined || gain[i] === null ? null : gain[i]! * M,
+    }),
+  );
+  const last = statements.slice(-4);
+  const sum = (key: "revenue" | "operatingIncome" | "ebitda") => last.reduce((a, q) => a + (q[key] ?? 0), 0);
+  const gains = last.reduce((a, q) => a + (q.gainOnDisposal ?? 0), 0);
+  const years = [2022, 2023, 2024, 2025].map((fiscalYear) =>
+    incomeStatement({ date: `${fiscalYear}-12-31`, fiscalYear, period: "FY", revenue: 8000 * M, operatingIncome: 1520 * M, ebitda: 1920 * M }),
+  );
+  return {
+    symbol: "TEST",
+    currency: "USD",
+    annual: { incomeStatements: years, balanceSheets: [], cashFlowStatements: [] },
+    quarterly: { incomeStatements: statements, balanceSheets: [], cashFlowStatements: [] },
+    ltm: {
+      incomeStatement: incomeStatement({ date: "2026-09-30", fiscalYear: 2026, period: "LTM", revenue: sum("revenue"), operatingIncome: sum("operatingIncome"), ebitda: sum("ebitda"), gainOnDisposal: gains || null }),
+      balanceSheet: null,
+      cashFlowStatement: null,
+    },
+  };
+}
+
+describe("a gain on selling a business taken out of EBITDA where operating income bore it (item 3)", () => {
+  const year = (fiscalYear: number, operatingIncome: number, gain: number | null = null) =>
+    incomeStatement({ date: `${fiscalYear}-05-31`, fiscalYear, period: "FY", revenue: 19_000 * M, operatingIncome: operatingIncome * M, ebitda: (operatingIncome + 600) * M, gainOnDisposal: gain === null ? null : gain * M });
+  const others = [year(2022, 3_400), year(2023, 3_300), year(2024, 3_430), year(2025, 3_300)];
+
+  it("takes General Mills' 1,049m yogurt gain out of fiscal 2026, its operating income lifted by it", () => {
+    const fy2026 = year(2026, 3_350 + 1_049, 1_049);
+    expect(gainBorne(fy2026, [...others, fy2026])).toBe(1_049 * M);
+  });
+
+  it("leaves in a gain the year's operating income never held (Emerson's Copeland gain, in discontinued operations)", () => {
+    const fy2026 = year(2026, 3_350, 13_393);
+    expect(gainBorne(fy2026, [...others, fy2026])).toBe(0);
+  });
+
+  it("reads where the gain sits from pre-tax income, when the statements give it", () => {
+    const period = (operatingIncome: number, pretax: number, netIncome: number, gain: number) =>
+      incomeStatement({ date: "2026-01-31", fiscalYear: 2026, period: "FY", revenue: 8_195 * M, operatingIncome: operatingIncome * M, incomeBeforeTax: pretax * M, interestExpense: 190 * M, incomeTaxExpense: 300 * M, netIncome: netIncome * M, gainOnDisposal: gain * M });
+    // Marvell: operating income 1,323m, pre-tax 3,047m: the 1,830m gain sits below operating income.
+    expect(gainBorne(period(1_323, 3_047, 2_747, 1_830), [])).toBe(0);
+    // Discontinued operations carry it: net income 13.2bn on continuing income after tax of 1.9bn.
+    expect(gainBorne(period(2_300, 2_200, 13_200, 13_393), [])).toBe(0);
+    // Inside operating income: pre-tax is operating income less interest, and net income follows.
+    expect(gainBorne(period(3_000, 2_810, 2_510, 1_049), [])).toBe(1_049 * M);
+  });
+});
+
+describe("a quarter lifted by a gain (item 3)", () => {
+  it("takes a quarter's operating income above the other quarters' median margin off as a one-off (Ingersoll Rand)", () => {
+    // 19% a quarter; the latest at 38%, a recovery of acquisition losses tagged under no standard name.
+    const financials = quarters([0.19, 0.19, 0.19, 0.19, 0.19, 0.19, 0.19, 0.38]);
+    const found = upsideQuarters(financials);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.date).toBe("2026-09-30");
+    expect(found[0]!.amount).toBeCloseTo(0.19 * 2000 * M, 0);
+    const adjustments = defaultEbitdaAdjustments(financials);
+    expect(adjustments.other).toBeCloseTo(-380, 6);
+    expect(adjustments.upsideQuarters?.[0]).toMatchObject({ date: "2026-09-30" });
+    // Adjusted EBITDA for the twelve months: 4 × 480 (the 380 + 100 quarters, one at 860), less the 380.
+    expect(adjustedFinancials(financials, adjustments).ltm.incomeStatement!.ebitda).toBeCloseTo((480 * 3 + 860 - 380) * M, 0);
+  });
+
+  it("leaves a quarter whose gain the filings tag to the gain line, and a seasonal peak the year before shared", () => {
+    // The gain is tagged: the quarter's margin with it out is the usual 19%.
+    const tagged = quarters([0.19, 0.19, 0.19, 0.19, 0.19, 0.19, 0.19, 0.69], [null, null, null, null, null, null, null, 1000]);
+    expect(upsideQuarters(tagged)).toEqual([]);
+    expect(defaultEbitdaAdjustments(tagged).disposalGains).toBe(1000);
+    // The third quarter peaks every year.
+    expect(upsideQuarters(quarters([0.19, 0.19, 0.19, 0.38, 0.19, 0.19, 0.19, 0.38]))).toEqual([]);
   });
 });
 

@@ -258,9 +258,15 @@ describe("an upside one-off in the starting margin (item 3)", () => {
     expect(upsideOneOff(spiking([0.325, 0.325, 0.325, 0.325, 0.325, 0.325, 0.325, 0.5], 0.37))).toBeNull();
   });
 
-  it("puts Yum! Brands under review, naming the quarter, and starts it from its fiscal years", async () => {
+  it("keeps Yum! Brands' third-quarter gain out of its starting margin", async () => {
     const { data, results } = await open("YUM");
-    expect(startingValueChecks(data.fieldNotes)[0]?.reason).toMatch(/52\.1%.*quarter to 2026-09-30/);
+    // Since the sixth review the quarter's 1,683m gain is read from the filings as a gain on selling a business and taken
+    // out of the twelve months (src/data/mapping/lineItems.ts; on earlier data, the quarter's operating income above the
+    // other quarters' median margin was taken off as a one-off, src/workspace/adjustments.ts), so the margin starts
+    // clean and the starting-margin check has nothing left to flag.
+    const adjustments = data.defaults.ebitdaAdjustments;
+    expect(adjustments.disposalGains - adjustments.other).toBeGreaterThan(1500);
+    expect(startingValueChecks(data.fieldNotes)).toEqual([]);
     // Year one near FY2025's EBITDA (2,754m), not the twelve months' 4,581m.
     expect(results.dcf.base.projectedFinancials[0]!.ebitda).toBeLessThan(3500);
   });

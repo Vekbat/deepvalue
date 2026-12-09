@@ -45,6 +45,12 @@ export interface EbitdaAdjustments {
    * charges added back, and the other quarters' median.
    */
   outsideOperatingIncome?: { date: string; amount: number; margin: number; withCharges: number; typical: number }[];
+  /**
+   * Quarters in the last twelve months whose operating margin, one-off items out, jumped to more than one and a half
+   * times the other quarters' median with no gain the filings tag: the part above the median, in $ millions, is taken
+   * off as a one-off gain (inside "other"), each quarter with its margin and the median.
+   */
+  upsideQuarters?: { date: string; amount: number; margin: number; typical: number }[];
 }
 
 export const NO_ADJUSTMENTS: EbitdaAdjustments = {
@@ -59,9 +65,59 @@ export const NO_ADJUSTMENTS: EbitdaAdjustments = {
 const value = (amount: number | null | undefined): number =>
   typeof amount === "number" && Number.isFinite(amount) ? amount : 0;
 
-/** What one period's filed one-off items add to its EBITDA, in dollars. */
-const oneOffs = (income: IncomeStatement): number =>
-  value(income.restructuringCharges) + value(income.impairmentCharges) - value(income.gainOnDisposal);
+const usable = (income: IncomeStatement): boolean =>
+  typeof income.revenue === "number" && income.revenue > 0 && typeof income.operatingIncome === "number" && Number.isFinite(income.operatingIncome);
+/** Operating margin with the filed charges added back. */
+const marginBeforeCharges = (income: IncomeStatement): number =>
+  (income.operatingIncome! + value(income.restructuringCharges) + value(income.impairmentCharges)) / income.revenue!;
+
+const finiteOrNull = (amount: number | null | undefined): number | null => (typeof amount === "number" && Number.isFinite(amount) ? amount : null);
+
+/**
+ * A period's filed gain (or loss) on disposals, where its operating income bore it; zero where the filing presents it
+ * elsewhere. The gain on selling a business is tagged the same whether it sits inside operating income (General Mills'
+ * 1,049m on its yogurt business), below it (Marvell's 1.8bn on its automotive Ethernet business, fiscal 2026: operating
+ * income 1,323m, pre-tax income 3,047m), or in discontinued operations (Emerson's 13.4bn on Copeland in fiscal 2023):
+ * taking the last two off EBITDA would take off a gain it never held. Where the statements give pre-tax income, the gain
+ * is elsewhere when the items between operating and pre-tax income (interest aside) carry half of it, or discontinued
+ * operations (net income less continuing income after tax) are half its size or more. A gain above a tenth of revenue
+ * in a period whose margin sits within five points of its peers' median was never in it either (Fidelity National
+ * Information Services' 1.9bn tagged to 2024 on an operating margin of 17%). Otherwise, taking the gain out must bring the period's
+ * operating margin (charges added back) nearer the median of its peers' (the other fiscal years, or the other quarters)
+ * than it stands as filed; that needs two peers.
+ */
+export function gainBorne(income: IncomeStatement, peers: readonly IncomeStatement[]): number {
+  const gain = value(income.gainOnDisposal);
+  if (gain === 0 || !usable(income)) return gain;
+  const carries = (amount: number): boolean => Math.sign(amount) === Math.sign(gain) && Math.abs(amount) >= Math.abs(gain) / 2;
+  const margins = peers.filter((peer) => peer !== income && peer.date !== income.date && usable(peer)).map(marginBeforeCharges).sort((a, b) => a - b);
+  const mid = Math.floor(margins.length / 2);
+  const typical = margins.length < 2 ? null : margins.length % 2 ? margins[mid]! : (margins[mid - 1]! + margins[mid]!) / 2;
+  const margin = marginBeforeCharges(income);
+  // A gain above a tenth of revenue that leaves the margin where its peers' is was never in it.
+  if (typical !== null && Math.abs(gain) > LARGE_GAIN_SHARE * income.revenue! && Math.abs(margin - typical) <= UNMOVED_MARGIN) return 0;
+  const pretax = finiteOrNull(income.incomeBeforeTax);
+  if (pretax !== null) {
+    const belowOperating = pretax - income.operatingIncome! + value(income.interestExpense) - value(income.interestIncome);
+    if (carries(belowOperating)) return 0;
+    const netIncome = finiteOrNull(income.netIncome);
+    const tax = finiteOrNull(income.incomeTaxExpense);
+    // Either sign: a filing may tag a loss on a business held for sale as a gain (Fidelity National Information Services'
+    // 1.9bn write-down of Worldpay in 2023, in discontinued operations, tagged positive).
+    if (netIncome !== null && tax !== null && Math.abs(netIncome + value(income.minorityShareOfProfit) - (pretax - tax)) >= Math.abs(gain) / 2) return 0;
+    return gain;
+  }
+  if (typical === null) return gain;
+  return Math.abs(margin - gain / income.revenue! - typical) <= Math.abs(margin - typical) ? gain : 0;
+}
+/** A gain this large a share of revenue... */
+const LARGE_GAIN_SHARE = 0.1;
+/** ...with the period's margin this close to its peers' median was never inside operating income. */
+const UNMOVED_MARGIN = 0.05;
+
+/** What one period's filed one-off items add to its EBITDA, in dollars, among its peers (for whether it bore a gain). */
+const oneOffs = (income: IncomeStatement, peers: readonly IncomeStatement[]): number =>
+  value(income.restructuringCharges) + value(income.impairmentCharges) - gainBorne(income, peers);
 
 /** IFRS 16 rent left out of one period's EBITDA, in dollars, split as it sits in the statements. */
 const leaseCosts = (income: IncomeStatement): { depreciation: number; interest: number } => ({
@@ -103,7 +159,7 @@ export function chargesOutsideOperatingIncome(financials: HistoricalFinancials):
     (q) => typeof q.revenue === "number" && q.revenue > 0 && typeof q.operatingIncome === "number" && Number.isFinite(q.operatingIncome),
   );
   const charges = (q: IncomeStatement): number => Math.max(value(q.restructuringCharges), 0) + Math.max(value(q.impairmentCharges), 0);
-  const adjustedMargin = (q: IncomeStatement): number => (q.operatingIncome! + oneOffs(q)) / q.revenue!;
+  const adjustedMargin = (q: IncomeStatement): number => (q.operatingIncome! + oneOffs(q, quarters)) / q.revenue!;
   const found: ChargeOutsideOperatingIncome[] = [];
   for (const quarter of quarters) {
     const charge = charges(quarter);
@@ -132,6 +188,83 @@ export function chargesOutsideOperatingIncome(financials: HistoricalFinancials):
 
 const DAY = 86_400_000;
 
+/** A quarter's operating margin, one-off items out, above this multiple of the other quarters' median... */
+export const SPIKE_MARGIN_MULTIPLE = 1.5;
+/** ...and this many points above it, so a thin margin's wobble is not taken for a gain... */
+const SPIKE_MARGIN_GAP = 0.05;
+/** ...and above this multiple of the same quarter's a year earlier or later, so a seasonal peak (a retailer's holidays) is not. */
+const SPIKE_SEASONAL_MULTIPLE = 1.5;
+
+/** A quarter whose operating margin jumped for a gain the filings did not tag, in dollars. */
+export interface UpsideQuarter {
+  date: string;
+  /** The operating income above the other quarters' median margin: what is taken off as a one-off. */
+  amount: number;
+  /** Its operating margin, one-off items out, and the other quarters' median. */
+  margin: number;
+  typical: number;
+}
+
+/**
+ * The quarters whose operating margin, with the filed one-off items out, is more than one and a half times the median
+ * of the other quarters' and five points above it, and one and a half times the same quarter's a year earlier or later: a gain
+ * inside operating income the filings tag under no standard name (Ingersoll Rand's 380m recovery of losses on the ILC
+ * Dover acquisition in the third quarter of 2026, inside "other operating income", lifting operating income to 783m
+ * from a run of about 380m; Medtronic's 2.0bn gain on separating MiniMed in its second quarter of fiscal 2027). The part
+ * of operating income above the median margin is the one-off. Needs four other quarters to compare with.
+ */
+export function upsideQuarters(financials: HistoricalFinancials): UpsideQuarter[] {
+  const quarters = financials.quarterly.incomeStatements.filter(
+    (q) => typeof q.revenue === "number" && q.revenue > 0 && typeof q.operatingIncome === "number" && Number.isFinite(q.operatingIncome),
+  );
+  // Charges a quarter's operating income did not bear are not added back to it (Trimble's impairment below the line).
+  const outside = new Map(chargesOutsideOperatingIncome(financials).map((q) => [q.date, q.restructuring + q.impairment]));
+  const adjustedMargin = (q: IncomeStatement): number => (q.operatingIncome! + oneOffs(q, quarters) - (outside.get(q.date) ?? 0)) / q.revenue!;
+  const found: UpsideQuarter[] = [];
+  for (const quarter of quarters) {
+    const others = quarters.filter((q) => q !== quarter).map(adjustedMargin).sort((a, b) => a - b);
+    if (others.length < 4) continue;
+    const mid = Math.floor(others.length / 2);
+    const typical = others.length % 2 ? others[mid]! : (others[mid - 1]! + others[mid]!) / 2;
+    const margin = adjustedMargin(quarter);
+    if (!(typical > 0) || margin <= typical * SPIKE_MARGIN_MULTIPLE || margin - typical <= SPIKE_MARGIN_GAP) continue;
+    // The same quarter a year earlier or a year later: a peak the season brings back is not a gain.
+    const sameQuarter = quarters.filter((q) => Math.abs(Math.abs(Date.parse(quarter.date) - Date.parse(q.date)) - 365 * DAY) <= 20 * DAY);
+    if (sameQuarter.some((q) => margin <= adjustedMargin(q) * SPIKE_SEASONAL_MULTIPLE)) continue;
+    // A quarter beside it that shares half the step: the business moved up (DuPont's 2026 after Qnity), not a gain.
+    const index = quarters.indexOf(quarter);
+    const neighbours = [quarters[index - 1], quarters[index + 1]].filter((q): q is IncomeStatement => q !== undefined);
+    if (neighbours.some((q) => adjustedMargin(q) > typical + (margin - typical) / 2)) continue;
+    const amount = (margin - typical) * quarter.revenue!;
+    // The fiscal year the quarter falls in (or the last twelve months, for the year in progress) must show at least half
+    // the jump against the other fiscal years: a quarter derived as a year on one basis less nine months on another
+    // (Honeywell's fourth quarter of 2025, after its 10-Q restated 2025 without Aerospace) shows a jump its year does not.
+    if (!jumpShows(financials, quarter.date, amount)) continue;
+    found.push({ date: quarter.date, amount, margin, typical });
+  }
+  return found;
+}
+
+/** Whether the fiscal year a quarter falls in, or else the last twelve months, carries at least half of a quarter's jump. */
+function jumpShows(financials: HistoricalFinancials, date: string, amount: number): boolean {
+  const years = financials.annual.incomeStatements;
+  const within = (period: IncomeStatement): boolean => period.date >= date && Date.parse(period.date) - Date.parse(date) < 350 * DAY;
+  const ltm = financials.ltm.incomeStatement;
+  const container = years.find(within) ?? (ltm && within(ltm) ? ltm : null);
+  if (!container || !usable(container)) return true;
+  const margin = (income: IncomeStatement): number => (income.operatingIncome! + oneOffs(income, years)) / income.revenue!;
+  const others = years.filter((year) => year !== container && year.date !== container.date && usable(year)).map(margin).sort((a, b) => a - b);
+  if (others.length < 2) return true;
+  const mid = Math.floor(others.length / 2);
+  const typical = others.length % 2 ? others[mid]! : (others[mid - 1]! + others[mid]!) / 2;
+  return (margin(container) - typical) * container.revenue! >= amount / 2;
+}
+
+/** The one-off gains found in quarters ending within the year to a date, in dollars. */
+function upsideWithin(upside: UpsideQuarter[], end: string): number {
+  return upside.filter((q) => q.date <= end && Date.parse(end) - Date.parse(q.date) < 350 * DAY).reduce((a, q) => a + q.amount, 0);
+}
+
 /** The charges outside operating income in the year to a date, in dollars: the quarters ending within it. */
 function outsideWithin(outside: ChargeOutsideOperatingIncome[], end: string): { restructuring: number; impairment: number } {
   const within = outside.filter((q) => q.date <= end && Date.parse(end) - Date.parse(q.date) < 350 * DAY);
@@ -155,13 +288,15 @@ export function defaultEbitdaAdjustments(financials: HistoricalFinancials): Ebit
   const outside = chargesOutsideOperatingIncome(financials);
   const borne = chargesBorne(income, outside);
   const below = outsideWithin(outside, income.date);
+  const upside = upsideQuarters(financials).filter((q) => q.date <= income.date && Date.parse(income.date) - Date.parse(q.date) < 350 * DAY);
   const adjustments: EbitdaAdjustments = {
     apply: true,
     restructuring: borne.restructuring / MILLION,
     impairment: borne.impairment / MILLION,
-    disposalGains: value(income.gainOnDisposal) / MILLION,
+    disposalGains: gainBorne(income, financials.annual.incomeStatements) / MILLION,
     leaseCosts: (lease.depreciation + lease.interest) / MILLION,
-    other: 0,
+    other: -upside.reduce((a, q) => a + q.amount, 0) / MILLION,
+    ...(upside.length ? { upsideQuarters: upside.map((q) => ({ date: q.date, amount: q.amount / MILLION, margin: q.margin, typical: q.typical })) } : {}),
     ...(below.restructuring + below.impairment > 0
       ? {
           outsideOperatingIncome: outside
@@ -219,9 +354,9 @@ function adjustCashFlow(cashFlow: CashFlowStatement, change: PeriodChange): Cash
 }
 
 /** One fiscal year's change, from its own filed figures. Lease costs follow the analyst's choice for the latest period. */
-function filedChange(income: IncomeStatement, withLeases: boolean, outside: ChargeOutsideOperatingIncome[]): PeriodChange {
+function filedChange(income: IncomeStatement, years: readonly IncomeStatement[], withLeases: boolean, outside: ChargeOutsideOperatingIncome[], upside: UpsideQuarter[]): PeriodChange {
   const borne = chargesBorne(income, outside);
-  const items = borne.restructuring + borne.impairment - value(income.gainOnDisposal);
+  const items = borne.restructuring + borne.impairment - gainBorne(income, years) - upsideWithin(upside, income.date);
   const lease = withLeases ? leaseCosts(income) : { depreciation: 0, interest: 0 };
   return {
     ebitda: items - lease.depreciation - lease.interest,
@@ -244,7 +379,8 @@ export function adjustedFinancials(financials: HistoricalFinancials, adjustments
   // Each fiscal year takes out its own filed one-offs, whether or not the last twelve months have any: an
   // impairment two years ago (Take-Two's, Viatris') would otherwise stay in the margins the models start from.
   const outside = chargesOutsideOperatingIncome(financials);
-  const annualChanges = financials.annual.incomeStatements.map((income) => (adjustments.apply ? filedChange(income, withLeases, outside) : none));
+  const upside = upsideQuarters(financials);
+  const annualChanges = financials.annual.incomeStatements.map((income) => (adjustments.apply ? filedChange(income, financials.annual.incomeStatements, withLeases, outside, upside) : none));
   const ltmIncome = financials.ltm.incomeStatement;
   const changesNothing = (change: PeriodChange): boolean =>
     change.ebitda === 0 && change.operatingIncome === 0 && change.depreciation === 0 && change.interest === 0;

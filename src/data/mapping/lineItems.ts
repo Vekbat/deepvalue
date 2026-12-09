@@ -226,8 +226,18 @@ export const LINE_RULES: LineRule[] = [
       "GainLossOnDispositionOfAssets",
       "GainLossOnSaleOfPropertyPlantEquipment",
       "GainLossOnDispositionOfAssets1",
+      // The gain on selling a business that is not a discontinued operation, inside operating income (General Mills'
+      // 1,049m on its North American yogurt business in fiscal 2026, 1,054m of it in the first quarter).
+      "GainLossOnSaleOfBusiness",
+      "DisposalGroupNotDiscontinuedOperationGainLossOnDisposal",
     ]),
+    // A company may tag its gains on equipment and on a business sold apart; the larger is the one a year's EBITDA
+    // must not carry, and a total tagged beside its parts is the largest.
+    pick: "largest",
     annualOnly: true,
+    // A gain in the year in progress under a tag the last annual report did not use (Yum! Brands' 1,683m in the third
+    // quarter of 2026): the twelve months take the year to date.
+    fromQuarters: true,
   },
   // The gain on selling a discontinued business: inside the cash flow statement's gain on disposals, but never in
   // operating income, so it is not taken out of EBITDA (Martin Marietta's 1,962M in 2026).

@@ -25,7 +25,7 @@ const model = (value: number | null, kind: FigureKind, formula: string): SheetCe
 });
 
 interface AdjustmentSpec {
-  field: Exclude<keyof EbitdaAdjustments, "apply" | "outsideOperatingIncome">;
+  field: Exclude<keyof EbitdaAdjustments, "apply" | "outsideOperatingIncome" | "upsideQuarters">;
   label: string;
   /** Where the starting value came from. */
   basis: string;
@@ -38,7 +38,7 @@ const SPECS: AdjustmentSpec[] = [
   { field: "impairment", label: "Plus: impairment charges", basis: "Starting value: impairments of goodwill, intangibles or other assets in the last twelve months, from the filings (none when not reported)." },
   { field: "disposalGains", label: "Less: gains on disposals", basis: "Starting value: gains on selling assets or businesses in the last twelve months, from the filings. A loss is negative, and so is added back." },
   { field: "leaseCosts", label: "Less: lease costs (IFRS 16)", basis: "Starting value: depreciation of leased assets plus interest on lease liabilities, from the report. IFRS 16 moves rent below EBITDA; taking it off puts EBITDA after rent, as US GAAP peers report it.", optional: true },
-  { field: "other", label: "Plus: other adjustments", basis: "Starting value: none. Add any other one-off item you find in the filings; a negative amount is taken off." },
+  { field: "other", label: "Plus: other adjustments", basis: "Starting value: none, unless a quarter's margin jumped for an untagged gain (below). Add any other one-off item you find in the filings; a negative amount is taken off." },
 ];
 
 /** The acquired business's EBITDA, for a company that has made an acquisition since its last fiscal year end. */
@@ -54,6 +54,14 @@ export const ACQUISITION_WARNING = "acquisition-since-year-end";
 
 /** For the restructuring and impairment lines: the charges left out because a quarter's operating income did not bear them. */
 function belowTheLine(field: AdjustmentSpec["field"], defaults: EbitdaAdjustments): string {
+  const upside = defaults.upsideQuarters ?? [];
+  if (field === "other" && upside.length > 0) {
+    const pct = (x: number): string => `${(x * 100).toFixed(0)}%`;
+    const quarters = upside
+      .map((q) => `${q.amount.toLocaleString("en-US", { maximumFractionDigits: 0 })} million in the quarter to ${q.date}, whose operating margin of ${pct(q.margin)} (one-off items out) is ${(q.margin / q.typical).toFixed(1)} times the other quarters' median of ${pct(q.typical)}`)
+      .join("; ");
+    return ` Taken off: ${quarters}. A jump that size in one quarter, not shared by the same quarter a year earlier, is a gain the filings do not tag as one, not the business's run rate; set this to zero to keep it.`;
+  }
   const outside = defaults.outsideOperatingIncome ?? [];
   if (outside.length === 0 || (field !== "restructuring" && field !== "impairment")) return "";
   const pct = (x: number): string => `${(x * 100).toFixed(0)}%`;
