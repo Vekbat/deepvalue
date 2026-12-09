@@ -15,6 +15,7 @@ import { annotate, caveatsFor } from "@/workspace/caveats";
 import { longDate, percent, priceAttribution, type FigureKind, money, moneyMillions, moneyUnit } from "@/workspace/format";
 import { ENTERED_PRICE_NOTE, NO_PRICE_NOTE, type WorkspaceResults } from "@/workspace/model";
 import { SAMPLE_DEALS } from "@/workspace/deals";
+import { claimsAhead } from "@/workspace/peers";
 import { addDeals } from "@/workspace/store";
 import { CASE_LABEL } from "@/workspace/tables/dcf";
 import { ACQUISITION_WARNING } from "@/workspace/tables/adjustments";
@@ -73,6 +74,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
   const { company, quote, results, previousResults, notes, fieldNotes, unsupportedIndustry, sources, comps, precedents, previousComps, previousPrecedents, subject, store, lens: companyLens } =
     useWorkspace();
   const deals = useWorkspaceState((state) => state.inputs.deals);
+  const investmentsAsCash = useWorkspaceState((state) => state.inputs.investmentsAsCash);
   const previousDeals = useWorkspaceState((state) => state.previous?.deals ?? null);
   // Methods the reader has taken off the chart. A view of the chart, not part of the model.
   const [hidden, setHidden] = useState<ValuationMethod[]>([]);
@@ -160,7 +162,8 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
       const marketValue = shares !== null ? quote.price * shares : null;
       // One definition of enterprise value across the app, as on the Comps tab and in the DCF bridge:
       // what ranks ahead of the common equity (net debt, noncontrolling interests, preferred stock) is added.
-      const claims = subject.netDebtAndOtherClaims;
+      // Long-term investments are netted only where they count as cash (not for a managed care insurer).
+      const claims = claimsAhead(subject, investmentsAsCash);
       const enterpriseValue = marketValue !== null && claims !== null ? marketValue + claims : null;
       rows.push(
         { key: "section-market", label: quote.manual ? "At the share price entered" : `Market, ${longDate(quote.asOf)}` },
@@ -190,7 +193,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
         },
         {
           key: "claims",
-          label: "Plus net debt, noncontrolling interests and preferred stock",
+          label: investmentsAsCash ? "Plus net debt, noncontrolling interests and preferred stock" : "Plus net debt (long-term investments not counted as cash), noncontrolling interests and preferred stock",
           style: "indent",
           cells: [computed(claims !== null ? claims / MILLION : null, "millions", "Net debt + noncontrolling interests + preferred stock, from the latest balance sheet.")],
         },
@@ -216,7 +219,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
       );
     }
     return annotate([rows], caveats);
-  }, [company, income, balance, cashFlow, quote, caveats, subject]);
+  }, [company, income, balance, cashFlow, quote, caveats, subject, investmentsAsCash]);
 
   const revenue = income?.revenue?.value ?? null;
   const margin = income?.ebitda && revenue ? income.ebitda.value / revenue : null;
