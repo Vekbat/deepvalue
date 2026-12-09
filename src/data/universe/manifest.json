@@ -5682,7 +5682,7 @@
    "capturedAt": "2026-12-09T07:25:53.115Z",
    "flags": [
     "equity bridge deducts 37,077m against 18,808m of net debt, minority book, preferred, pension and leases",
-    "DCF 0.16x the share price"
+    "DCF 0.13x the share price"
    ],
    "gates": {
     "history": {
@@ -5707,7 +5707,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.16x the share price: unlevered free cash flow is 20% of EBITDA over the forecast, capex taking 54%."
+   "review": "The default DCF is 0.13x the share price: unlevered free cash flow is 18% of EBITDA over the forecast, capex taking 54%."
   },
   {
    "ticker": "FDS",
@@ -14557,7 +14557,7 @@
    "fiscalYearEnd": "0331",
    "capturedAt": "2026-12-09T07:26:13.184Z",
    "flags": [
-    "DCF 0.14x the share price"
+    "DCF 0.18x the share price"
    ],
    "gates": {
     "history": {
@@ -15678,7 +15678,7 @@
    "sic": "3572",
    "group": "Technology Hardware, Storage & Peripherals",
    "gicsSector": "Information Technology",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "2009-07-01",
    "fiscalYearEnd": "0703",
    "capturedAt": "2026-12-09T11:24:06.063Z",
@@ -15705,8 +15705,7 @@
     "price": {
      "pass": true
     }
-   },
-   "review": "The default DCF is 0.21x the share price: the forecast's EBITDA margin falls from 42.1% over the last twelve months to 18.3% by year 5, the average of earlier years."
+   }
   },
   {
    "ticker": "WEC",

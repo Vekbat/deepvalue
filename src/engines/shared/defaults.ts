@@ -57,6 +57,11 @@ export interface SharedDefaultOptions {
    */
   noUpwardReversion?: boolean;
   /**
+   * A chipmaker or chip-equipment maker (GICS Semiconductors, or Semiconductor Materials & Equipment): revenue well below
+   * the cycle's peak is a trough, and the growth note says the projection does not assume a recovery.
+   */
+  semiconductorCycle?: boolean;
+  /**
    * The fiscal year before the pandemic, for a company whose revenue fell by more than 15% in its first year
    * (src/data/reference/pandemic.ts): years to 2022 still under 85% of it are left out of the growth base.
    */
@@ -194,6 +199,12 @@ export function operatingWorkingCapital(sheet: BalanceSheet | null | undefined):
   const liabilities = sheet.totalCurrentLiabilities - (sheet.shortTermDebt ?? 0) - Math.max(sheet.liabilitiesHeldForSale ?? 0, 0);
   return assets - liabilities;
 }
+
+/** A chip business's revenue at least this share below the peak fiscal year within the five is at a trough. */
+export const TROUGH_REVENUE_FALL = 0.2;
+
+/** Year one's EBITDA at or above this multiple of the last twelve months', on a higher margin, is explained in a note. */
+export const FIRST_YEAR_EBITDA_MULTIPLE = 1.5;
 
 /** The averaged margin counts as far below the latest year's when under this share of it. */
 const LATEST_MARGIN_SHARE = 0.25;
@@ -504,8 +515,23 @@ export function generateSharedOperatingDefaults(
     };
   };
 
+  // A history the latest 10-K restated for a business sold, spun off or combined: the years before the first restated
+  // one are as first filed, with that business (GE's FY2021 and FY2022, with Healthcare and Vernova), so their margins
+  // are another business's. They are left out of the margins and the cycle tests, as they are of growth and working
+  // capital, unless fewer than two years would be left.
+  const marginWindow = income.slice(-CYCLE_YEARS);
+  const beforeRestated = options.restatedFrom ? marginWindow.filter((statement) => statement.fiscalYear < options.restatedFrom!.fiscalYear) : [];
+  const marginYears =
+    beforeRestated.length > 0 && marginWindow.length - beforeRestated.length >= 2 ? marginWindow.filter((statement) => !beforeRestated.includes(statement)) : marginWindow;
+  if (marginYears !== marginWindow) {
+    const list = (statements: typeof income): string => statements.map((statement) => `FY${statement.fiscalYear}`).join(" and ");
+    note(
+      "margins",
+      `Margins and the cycle tests use FY${marginYears[0]!.fiscalYear} to FY${marginYears.at(-1)!.fiscalYear}, leaving out ${list(beforeRestated)}: ${beforeRestated.length === 1 ? "that year is" : "those years are"} as first filed, with a business since sold, spun off or combined, before ${options.restatedFrom!.why}. Their margins are another business's.`,
+    );
+  }
   const measured: YearRatios[] = [];
-  for (const statement of income.slice(-CYCLE_YEARS)) {
+  for (const statement of marginYears) {
     const ratios = yearRatios(statement, cashFlowByYear.get(statement.fiscalYear));
     if (ratios) measured.push(ratios);
   }
@@ -665,6 +691,46 @@ export function generateSharedOperatingDefaults(
     longRun = start;
     note("margins", "Operating income is not available for any recent year; margins are placeholders (22% EBITDA) and should be replaced.");
   }
+  // Year one's EBITDA well above the last twelve months': the starting margin is not the twelve months'. Say why on the
+  // page (Mosaic's 16.0% against 5.6% after four quarters of operating losses; Gilead's twelve months after a charge for
+  // acquired research), so the step is not the first question a reader asks.
+  if (ltmRatios && ratios.length > 0) {
+    const ltmMargin = ratioEbitdaMargin(ltmRatios);
+    const startMargin = ratioEbitdaMargin(start);
+    const ltmEbitda = ltmRatios.revenue * ltmMargin;
+    const yearOneEbitda = baseRevenue(financials) * (1 + revenueGrowth[0]!) * startMargin;
+    const multiple = ltmEbitda > 0 ? yearOneEbitda / ltmEbitda : Number.POSITIVE_INFINITY;
+    if (startMargin > ltmMargin && yearOneEbitda > 0 && multiple >= FIRST_YEAR_EBITDA_MULTIPLE) {
+      const pct = (x: number): string => `${(x * 100).toFixed(1)}%`;
+      const millions = (x: number): string => `${Math.round(x / 1e6).toLocaleString("en-US")} million`;
+      const step = ltmEbitda > 0 ? `${multiple.toFixed(1)} times the last twelve months' ${millions(ltmEbitda)} (${pct(ltmMargin)})` : `against the last twelve months' ${millions(ltmEbitda)}`;
+      const others = ratios.map(ratioEbitdaMargin);
+      note(
+        "margins",
+        ltmOneOff
+          ? `Year one's EBITDA of about ${millions(yearOneEbitda)} (a ${pct(startMargin)} margin) is ${step}. The twelve months are left out of the starting margin: against a median of ${pct(median(others))} in the fiscal years, their margin collapsed while revenue held level, ${options.commodity ? "which for a commodity producer is the bottom of the price cycle or a charge the filings did not tag as one (a write-down, a settlement); the fiscal years' average is the margin across the cycle" : "which is a charge the filings did not tag as one (acquired research, a settlement, a write-down, or the costs of a separation booked in SG&A), not the business's run rate"}. Before relying on the default, find ${options.commodity ? "what lowered the twelve months" : "that charge"} in the latest 10-Q.`
+          : `Year one's EBITDA of about ${millions(yearOneEbitda)} (a ${pct(startMargin)} margin) is ${step}. The projection starts from the fiscal years for the reason above, and the twelve months carry a dip the starting margin does not. Before relying on the default, check the latest 10-Q for what lowered the twelve months.`,
+      );
+    }
+  }
+
+  // A chipmaker at the trough of its cycle: revenue a fifth or more below the peak fiscal year within the five. Growth
+  // follows the trend, so the projection does not return revenue to that peak; a price that looks across the cycle does,
+  // and the note says so (Microchip's 5.6bn of revenue against 8.4bn in FY2023).
+  if (options.semiconductorCycle) {
+    const peak = income.slice(-CYCLE_YEARS).reduce<(typeof income)[number] | null>((top, statement) => (top === null || statement.revenue! > top.revenue! ? statement : top), null);
+    const now = baseRevenue(financials);
+    if (peak && now > 0 && now <= peak.revenue! * (1 - TROUGH_REVENUE_FALL)) {
+      const finalRevenue = revenueGrowth.reduce((revenue, growth) => revenue * (1 + growth), now);
+      const millions = (x: number): string => `${Math.round(x / 1e6).toLocaleString("en-US")} million`;
+      const period = isNumber(financials.ltm.incomeStatement?.revenue) && financials.ltm.incomeStatement!.revenue! > 0 ? "over the last twelve months" : `in FY${income.at(-1)!.fiscalYear}`;
+      note(
+        "revenueGrowth",
+        `Revenue ${period} (${millions(now)}) is ${Math.round((1 - now / peak.revenue!) * 100)}% below FY${peak.fiscalYear}'s ${millions(peak.revenue!)}: a chip business in the down-leg of its cycle. Growth here follows the trend (${revenueGrowth[0]! < 0 ? "−" : ""}${Math.abs(revenueGrowth[0]! * 100).toFixed(1)}% in year one, moving to ${(revenueGrowth.at(-1)! * 100).toFixed(0)}%), so year ${years}'s revenue of about ${millions(finalRevenue)} stays ${finalRevenue < peak.revenue! ? "below that peak" : "near that peak"}: the default does not assume a recovery. A share price that looks across the cycle does, which is why a DCF on trough revenue can read well below it; the upside case, or growth set to recover toward the peak, shows that view.`,
+      );
+    }
+  }
+
   // From the starting cost structure to the long-run one in equal steps.
   const fade = (pick: (year: YearRatios) => number): number[] =>
     Array.from({ length: years }, (_, i) => pick(start) + (years > 1 ? i / (years - 1) : 1) * (pick(longRun) - pick(start)));
@@ -711,15 +777,22 @@ export function generateSharedOperatingDefaults(
   }
 
   // ── Tax rate: effective rate in profitable years ───────────────────────────
-  const { rate: taxRate, measured: taxMeasured, distorted } = effectiveTaxRate(financials);
+  const { rate: taxRate, measured: taxMeasured, distorted, structural } = effectiveTaxRate(financials, { structural: Boolean(options.commodity) });
   if (!taxMeasured) note("taxRate", "No profitable year to measure an effective tax rate from; 21% is assumed.");
+  if (structural) {
+    const years = structural.years.map((y) => `FY${y.fiscalYear} ${(y.rate * 100).toFixed(0)}%`).join(", ");
+    note(
+      "taxRate",
+      `The effective tax rate averaged ${(structural.average * 100).toFixed(0)}% over ${years}, and every one of those years was between ${STRUCTURAL_TAX_RANGE.low * 100}% and ${STRUCTURAL_TAX_RANGE.high * 100}%: a rate that stays high year after year is the company's own (royalties and taxes in the countries a miner or producer works in), not one year's charge. It is held at ${TAX_RATE_CEILING * 100}%, the most the default allows, rather than dropped to the statutory ${STATUTORY_TAX_RATE * 100}%.`,
+    );
+  }
   if (distorted) {
     const years = distorted.years.map((y) => `FY${y.fiscalYear} ${(y.rate * 100).toFixed(0)}%`).join(", ");
     note(
       "taxRate",
       distorted.clean.length >= MIN_CLEAN_TAX_YEARS
-        ? `The effective tax rate averaged ${(distorted.average * 100).toFixed(0)}% over ${years}: above ${TAX_RATE_CEILING * 100}%, a rate one-off charges that are not deductible, or tax on a separation, have distorted. The tax rate is the average of the years within the last five whose rate was not distorted (${distorted.clean.map((y) => `FY${y.fiscalYear} ${(y.rate * 100).toFixed(1)}%`).join(", ")}): ${(taxRate * 100).toFixed(1)}%.`
-        : `The effective tax rate averaged ${(distorted.average * 100).toFixed(0)}% over ${years}: above ${TAX_RATE_CEILING * 100}%, a rate one-off charges that are not deductible, or tax on a separation, have distorted, and fewer than ${MIN_CLEAN_TAX_YEARS} of the last five years had an undistorted rate to normalise on. The tax rate is ${STATUTORY_TAX_RATE * 100}%: the US federal rate of 21% plus about four points of state tax, net of its federal deduction.`,
+        ? `The effective tax rate averaged ${(distorted.average * 100).toFixed(0)}% over ${years}: above ${TAX_RATE_CEILING * 100}%, and not high in every year, a rate one-off items have distorted (a charge that is not deductible, tax on a separation, or a loss in one country that cannot offset profit in another). The tax rate is the average of the years within the last five whose rate was not distorted (${distorted.clean.map((y) => `FY${y.fiscalYear} ${(y.rate * 100).toFixed(1)}%`).join(", ")}): ${(taxRate * 100).toFixed(1)}%.`
+        : `The effective tax rate averaged ${(distorted.average * 100).toFixed(0)}% over ${years}: above ${TAX_RATE_CEILING * 100}%, and not high in every year, a rate one-off items have distorted (a charge that is not deductible, tax on a separation, or a loss in one country that cannot offset profit in another), and fewer than ${MIN_CLEAN_TAX_YEARS} of the last five years had an undistorted rate to normalise on. The tax rate is ${STATUTORY_TAX_RATE * 100}%: the US federal rate of 21% plus about four points of state tax, net of its federal deduction.`,
     );
   }
 
@@ -751,6 +824,13 @@ export const TAX_RATE_CEILING = 0.35;
  * of 21% plus about four points of state tax net of its federal deduction (Damodaran's US marginal rate, 25%).
  */
 export const STATUTORY_TAX_RATE = 0.25;
+/**
+ * Every measured year's effective rate within this range, with an average above the ceiling, at a commodity producer:
+ * a structurally high payer (Newmont's 31% and 41%, royalties and foreign mining taxes), held at the ceiling rather
+ * than dropped to the statutory rate. Elsewhere two high years are more often one-off items (Gen Digital's interest
+ * that is not deductible after its Avast deal), and the rate falls back as before.
+ */
+export const STRUCTURAL_TAX_RANGE = { low: 0.3, high: 0.45 } as const;
 /** Years looked back over for undistorted rates, and how many it takes to normalise on. */
 const CLEAN_TAX_YEARS = 5;
 export const MIN_CLEAN_TAX_YEARS = 2;
@@ -768,13 +848,20 @@ function yearTaxRate(statement: HistoricalFinancials["annual"]["incomeStatements
  * the tax authorities do not allow (an impairment of goodwill, a charge for acquired research) or by tax on a separation
  * (General Mills' 102% in fiscal 2026, Vertex's 316% in 2024, DuPont's 182% and 51% around the Qnity spin-off): the rate
  * is then the company's own normalised rate, the average of the latest three years within the last five whose rate was
- * not distorted, and with fewer than two such years a statutory-style 25%, never a 35% cap.
+ * not distorted, and with fewer than two such years a statutory-style 25%. Where every measured year sat between 30%
+ * and 45% at a commodity producer (Newmont's 31% and 41%), the rate is the company's own: it is held at the 35% ceiling.
  */
-export function effectiveTaxRate(financials: HistoricalFinancials): {
+export function effectiveTaxRate(
+  financials: HistoricalFinancials,
+  /** structural: a commodity producer (GICS Energy or Materials), whose rate may stay high year after year. */
+  options: { structural?: boolean } = {},
+): {
   rate: number;
   measured: boolean;
   /** Set when the three years' average was distorted: that average, its years, and the clean years used instead. */
   distorted?: { average: number; years: { fiscalYear: number; rate: number }[]; clean: { fiscalYear: number; rate: number }[] };
+  /** Set when the average was above the ceiling but every year sat in STRUCTURAL_TAX_RANGE: held at the ceiling. */
+  structural?: { average: number; years: { fiscalYear: number; rate: number }[] };
 } {
   const income = financials.annual.incomeStatements.filter((statement) => isNumber(statement.revenue) && statement.revenue > 0);
   const years: { fiscalYear: number; rate: number }[] = [];
@@ -785,6 +872,10 @@ export function effectiveTaxRate(financials: HistoricalFinancials): {
   if (years.length === 0) return { rate: 0.21, measured: false };
   const measured = average(years.map((y) => y.rate));
   if (measured <= TAX_RATE_CEILING) return { rate: clamp(measured, TAX_RATE_FLOOR, TAX_RATE_CEILING), measured: true };
+  // High in every year, not in one: the company's own rate, held at the ceiling.
+  if (options.structural && years.length >= MIN_CLEAN_TAX_YEARS && years.every((y) => y.rate >= STRUCTURAL_TAX_RANGE.low && y.rate <= STRUCTURAL_TAX_RANGE.high)) {
+    return { rate: TAX_RATE_CEILING, measured: true, structural: { average: measured, years } };
+  }
   const clean = income
     .slice(-CLEAN_TAX_YEARS)
     .map((statement) => ({ fiscalYear: statement.fiscalYear, rate: yearTaxRate(statement) }))

@@ -34,7 +34,9 @@ import {
 import { applySharedOperating as applySharedToLbo } from "@/engines/lbo/fromShared";
 import {
   applyCase,
+  baseRevenue,
   effectiveTaxRate,
+  FIRST_YEAR_EBITDA_MULTIPLE,
   generateSharedOperatingDefaults,
   VALUATION_CASES,
   type SharedDefaultOptions,
@@ -43,6 +45,7 @@ import {
 } from "@/engines/shared/defaults";
 import { latest, type HistoricalFinancials } from "@/engines/shared/financials";
 import {
+  ebitdaMarginForYear,
   resolveOperatingAssumptions,
   type OperatingField,
   type OperatingOverrides,
@@ -162,6 +165,11 @@ export interface DcfSettings {
     ebitdaCoverPeriod?: string;
     /** Set when the rating was held at Baa2/BBB because net debt is under 2.5 times the last twelve months' EBITDA. */
     leverage?: number;
+    /**
+     * Set when the rating is below investment grade and the forecast's year-one EBITDA is at least 1.5 times the last
+     * twelve months': that EBITDA (dollars), the twelve months', and net debt ÷ it and it ÷ interest. Shown, not applied.
+     */
+    yearOne?: { ebitda: number; ltmEbitda: number; leverage: number; ebitdaCover: number | null; applied: boolean };
   } | null;
   /**
    * Where the debt weight and the beta's leverage came from: the peers' median at market value (a target structure),
@@ -390,6 +398,8 @@ export function defaultDcfSettings(
   financials: HistoricalFinancials,
   quote: MarketQuote | null,
   reference: CostOfCapitalReference,
+  /** The starting operating assumptions, when set: the rating's floors are tested on their year-one EBITDA as well. */
+  shared?: SharedOperatingAssumptions,
 ): DcfSettings {
   // Net debt here is before long-term investments; they are their own line, counted as cash or not by a switch.
   const entry = entryFigures(financials, { price: quote?.price ?? null, investmentsAsCash: false });
@@ -408,8 +418,28 @@ export function defaultDcfSettings(
   // Leverage on the latest balance sheet and the last twelve months' EBITDA (one-offs out), before long-term investments.
   const netDebtToEbitda = entry.ltmEbitda > 0 ? entry.netDebt / entry.ltmEbitda : null;
   const rating = creditRatingFor(financials, { netCash, hasDebt: entry.totalDebt > 0, holdsNetCash: entry.netDebt < 0, netDebtToEbitda });
-  const grade = { rating: rating.rating, spread: rating.spread };
+  let grade = { rating: rating.rating, spread: rating.spread };
   const interestCover = rating.interestCover;
+  // A rating below investment grade, while the forecast's year-one EBITDA is well above the twelve months' (costs the
+  // filings do not tag as one-off, which the starting margin leaves out and the filed covers keep: Solventum's
+  // separation costs in SG&A). The floors' tests are rerun on the EBITDA the DCF values: where year one's leverage is
+  // under 2.5 times or its EBITDA covers interest more than four times, the rating is held at Baa2/BBB, as it is for
+  // the twelve months' (creditRatingFor), so the cost of debt matches the cash flows it discounts.
+  const investmentGrade = CREDIT_RATINGS.grades.find((g) => g.rating === NET_CASH_RATING)!;
+  const latestInterest = Math.max(finite(income?.interestExpense), 0);
+  const yearOneEbitda = shared ? baseRevenue(financials) * (1 + (shared.revenueGrowth[0] ?? 0)) * ebitdaMarginForYear(shared, 0) : 0;
+  const yearOne =
+    shared && !netCash && entry.netDebt > 0 && entry.ltmEbitda > 0 && grade.spread > investmentGrade.spread && yearOneEbitda >= entry.ltmEbitda * FIRST_YEAR_EBITDA_MULTIPLE
+      ? {
+          ebitda: yearOneEbitda,
+          ltmEbitda: entry.ltmEbitda,
+          leverage: entry.netDebt / yearOneEbitda,
+          ebitdaCover: latestInterest > 0 ? yearOneEbitda / latestInterest : null,
+        }
+      : null;
+  const yearOneHolds = yearOne !== null && (yearOne.leverage < LOW_LEVERAGE || (yearOne.ebitdaCover !== null && yearOne.ebitdaCover > EBITDA_COVER_FLOOR));
+  const yearOneFrom = yearOneHolds ? (rating.cappedFrom ?? grade.rating) : null;
+  if (yearOneHolds) grade = { rating: investmentGrade.rating, spread: investmentGrade.spread };
   const ratedCostOfDebt = clamp(reference.riskFreeRate + grade.spread, reference.riskFreeRate, 0.25);
 
   // Capital structure: a target, as bankers weigh a WACC, not one day's leverage. With a share price, the peers' median
@@ -434,7 +464,7 @@ export function defaultDcfSettings(
 
   // Beta: the peers' business risk (their regression betas, unlevered), relevered at the target debt and this
   // company's tax rate; failing enough peers with one, the industry's from Damodaran's table.
-  const { beta, basis: betaBasis } = startingBeta(financials, reference, debtToEquity, capitalBasis);
+  const { beta, basis: betaBasis } = startingBeta(financials, reference, debtToEquity, capitalBasis, shared?.taxRate);
   // Debt ranks ahead of the shares, so the cost of equity is held at no less than the cost of debt plus two points
   // (DcfSettings.costOfEquityFloorSpread): a low measured beta on a heavily indebted company would otherwise price its
   // equity below its own bonds.
@@ -506,6 +536,8 @@ export function defaultDcfSettings(
       ...(rating.ebitdaCover !== undefined ? { ebitdaCover: rating.ebitdaCover } : {}),
       ...(rating.ebitdaCoverPeriod !== undefined ? { ebitdaCoverPeriod: rating.ebitdaCoverPeriod } : {}),
       ...(rating.leverage !== undefined ? { leverage: rating.leverage } : {}),
+      ...(yearOne ? { yearOne: { ...yearOne, applied: yearOneHolds } } : {}),
+      ...(yearOneFrom ? { cappedFrom: yearOneFrom } : {}),
     },
     capitalBasis,
     debtWeightBasis,
@@ -692,6 +724,8 @@ export function startingBeta(
   reference: CostOfCapitalReference,
   debtToEquity: number,
   capitalBasis: "peers" | "market" | "netCash" | "industry",
+  /** The DCF's starting tax rate, when set, so the beta is relevered at the rate the cash flows are taxed at. */
+  taxRate?: number,
 ): { beta: number; basis: string } {
   const leverage =
     capitalBasis === "peers"
@@ -705,7 +739,7 @@ export function startingBeta(
   const fallback = `Damodaran's ${industryName.replace(/^the /, "")} beta, ${round2(reference.industryBeta)}${reference.industryUnleveredBeta !== undefined ? ` (${round2(reference.industryUnleveredBeta)} unlevered)` : ""}`;
   const peers = reference.peerBeta;
   if (peers) {
-    const tax = effectiveTaxRate(financials).rate;
+    const tax = taxRate ?? effectiveTaxRate(financials).rate;
     const beta = clamp(peers.value * (1 + (1 - tax) * debtToEquity), 0.3, 3);
     const list = peers.peers.map((peer) => `${peer.ticker} ${round2(peer.unlevered)}`).join(", ");
     const window = peers.windowEnd ? ` to the week of ${longDay(peers.windowEnd)}` : "";
@@ -978,7 +1012,7 @@ export interface DefaultOptions {
   /** Long-term investments count as cash. Default true; false for a managed care insurer, whose investments back its reserves. */
   investmentsAsCash?: boolean;
   /** How the operating defaults read the history: a commodity company, no upward reversion, a pandemic-hit base. */
-  operating?: Pick<SharedDefaultOptions, "commodity" | "noUpwardReversion" | "prePandemic" | "restatedFrom">;
+  operating?: Pick<SharedDefaultOptions, "commodity" | "noUpwardReversion" | "semiconductorCycle" | "prePandemic" | "restatedFrom">;
 }
 
 export function defaultInputs(
@@ -999,7 +1033,7 @@ export function defaultInputs(
     inputs: {
       shared,
       overrides: { dcf: {}, lbo: {} },
-      dcf: defaultDcfSettings(adjusted, quote, reference),
+      dcf: defaultDcfSettings(adjusted, quote, reference, shared),
       deal: defaultDeal(adjusted, quote, reference, shared.projectionYears),
       activeCase: "base",
       sharePrice: null,

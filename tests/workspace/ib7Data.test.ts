@@ -25,15 +25,17 @@ describe("the rating floor (item 1)", () => {
     expect(data.defaults.dcf.creditRating?.ebitdaCover).toBeGreaterThan(8);
   });
 
-  it("rates Stanley Black & Decker and Albemarle Baa2/BBB on the latest period's cover, and leaves Solventum at B1/B+", async () => {
+  it("rates Stanley Black & Decker and Albemarle Baa2/BBB on the latest period's cover, and Solventum on neither", async () => {
     for (const ticker of ["SWK", "ALB"]) {
       const { data } = await open(ticker);
       expect(data.defaults.dcf.creditRating?.rating, ticker).toBe("Baa2/BBB");
       expect(data.defaults.dcf.creditRating?.ebitdaCoverPeriod, ticker).toBe("the last twelve months");
     }
     // Solventum: EBITDA covers interest 3.8x over the twelve months, and net debt is 4.9 times it, on the figures filed.
+    // Neither floor holds on the twelve months; it is held at Baa2/BBB on the forecast's year one (ib8Improvements).
     const solventum = await open("SOLV");
-    expect(solventum.data.defaults.dcf.creditRating?.rating).toBe("B1/B+");
+    expect(solventum.data.defaults.dcf.creditRating?.cappedFrom).toBe("B1/B+");
+    expect(solventum.data.defaults.dcf.creditRating?.ebitdaCoverPeriod).toBeUndefined();
   });
 });
 

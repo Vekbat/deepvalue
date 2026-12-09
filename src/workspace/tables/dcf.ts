@@ -9,7 +9,7 @@ import { VALUATION_CASES, type ValuationCase } from "@/engines/shared/defaults";
 import { riskFreeBond } from "@/data/reference/local";
 import { risklessLocalRate } from "@/data/reference";
 import { displayCurrency, longDate, multiple, percent, perShare, projectionYearLabel, type FigureKind, moneyMillions, moneyUnit } from "@/workspace/format";
-import { LOW_LEVERAGE, type DcfSettings, type WorkspaceInputs, type WorkspaceResults } from "@/workspace/model";
+import { EBITDA_COVER_FLOOR, LOW_LEVERAGE, NET_CASH_RATING, type DcfSettings, type WorkspaceInputs, type WorkspaceResults } from "@/workspace/model";
 import { setDcfSetting } from "@/workspace/store";
 import { tape, term, type Term } from "@/workspace/terms";
 
@@ -219,6 +219,22 @@ function riskFreeBasis(currency: string): string {
   return `Starting value: the ${riskFreeBond(currency)} less ${adjusted.country}'s sovereign default spread of ${(adjusted.defaultSpread * 100).toFixed(2)}% (Damodaran). The government's own credit risk is in the country risk premium, so it is taken out here rather than counted twice.`;
 }
 
+/**
+ * For a rating below investment grade whose company's year-one EBITDA is well above the twelve months': the floors'
+ * tests on year one, and what they say. Empty otherwise.
+ */
+function yearOneBasis(yearOne: NonNullable<WorkspaceInputs["dcf"]["creditRating"]>["yearOne"]): string {
+  if (!yearOne) return "";
+  const millions = (x: number): string => `${Math.round(x / 1e6).toLocaleString("en-US")} million`;
+  const passes = yearOne.applied;
+  const cover = yearOne.ebitdaCover !== null ? ` and EBITDA would cover interest ${yearOne.ebitdaCover.toFixed(1)} times` : "";
+  return ` These covers are on the statements as filed. The forecast's year-one EBITDA (about ${millions(yearOne.ebitda)}) is ${(yearOne.ebitda / yearOne.ltmEbitda).toFixed(1)} times the last twelve months' (${millions(yearOne.ltmEbitda)}): the twelve months carry costs the filings do not tag as one-off (for a company newly separated, the separation's costs booked in SG&A), which the starting margin leaves out and these covers keep, so they understate the credit the forecast assumes. On year one's EBITDA, net debt would be ${yearOne.leverage.toFixed(1)} times EBITDA${cover}: ${
+    passes
+      ? `inside what holds a rating at ${NET_CASH_RATING} (net debt under ${LOW_LEVERAGE} times, or EBITDA cover above ${EBITDA_COVER_FLOOR} times), so it is held there, and the cost of debt matches the cash flows the DCF discounts.`
+      : `still outside the ${LOW_LEVERAGE} times leverage or ${EBITDA_COVER_FLOOR} times cover that would hold it at ${NET_CASH_RATING}, so the rating stands even on the forecast's EBITDA.`
+  }`;
+}
+
 function costOfDebtBasis(defaults: WorkspaceInputs): string {
   const rating = defaults.dcf.creditRating;
   if (!rating) return "Starting value: the risk-free rate plus a default spread from Damodaran.";
@@ -237,7 +253,10 @@ function costOfDebtBasis(defaults: WorkspaceInputs): string {
           ? "net cash, with interest income covering interest expense"
           : "no interest expense"
         : `interest cover (${measure}) of ${rating.interestCover.toFixed(1)}x`;
-  const tail = " What the company pays on old debt can sit well below what new debt would cost.";
+  const tail = `${yearOneBasis(rating.yearOne)} What the company pays on old debt can sit well below what new debt would cost.`;
+  if (rating.cappedFrom && rating.yearOne?.applied) {
+    return `Starting value: the risk-free rate plus Damodaran's default spread for a ${rating.rating.replace("-", "−")} rating, the table's lowest investment grade. ${cover.charAt(0).toUpperCase()}${cover.slice(1)} alone earns ${rating.cappedFrom.replace("-", "−")}.${tail}`;
+  }
   if (rating.cappedFrom && rating.heldForCash) {
     return `Starting value: the risk-free rate plus Damodaran's default spread for a ${rating.rating.replace("-", "−")} rating, the table's lowest investment grade. ${cover.charAt(0).toUpperCase()}${cover.slice(1)} alone earns ${rating.cappedFrom}, but the company holds more cash than debt and could repay its lenders from it, so its debt is not a junk credit.${tail}`;
   }

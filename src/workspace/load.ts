@@ -70,6 +70,9 @@ export type LoadResult = { ok: true; data: WorkspaceData } | { ok: false; failur
 
 const VALID_TICKER = /^[A-Z][A-Z0-9.-]{0,9}$/;
 
+/** GICS sub-industries whose revenue runs on the chip cycle: a trough's growth note applies to them. */
+const SEMICONDUCTOR_GROUPS: readonly string[] = ["Semiconductors", "Semiconductor Materials & Equipment"];
+
 export async function loadWorkspace(rawTicker: string): Promise<LoadResult> {
   const ticker = decodeURIComponent(rawTicker).trim().toUpperCase();
   if (!VALID_TICKER.test(ticker)) {
@@ -165,6 +168,7 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
     operating: {
       commodity: sector === "energy" || sector === "materials",
       noUpwardReversion: managedCare,
+      semiconductorCycle: SEMICONDUCTOR_GROUPS.includes(entry?.group ?? ""),
       prePandemic: pandemic ? pandemic.before : null,
       restatedFrom: restated
         ? { fiscalYear: Number(restated.period!.slice(2)), why: `the FY${latestYear} 10-K's restatement of ${restated.period}, which does not reach back to the years before it` }
