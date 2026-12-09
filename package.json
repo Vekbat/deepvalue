@@ -25,7 +25,8 @@
     "universe:peers": "tsx scripts/universe/peers.ts",
     "universe:statements": "tsx --env-file=.env.local scripts/universe/statements.ts",
     "universe:facts": "tsx --env-file=.env.local scripts/universe/facts.ts",
-    "universe:prices": "tsx --env-file=.env.local scripts/universe/prices.ts"
+    "universe:prices": "tsx --env-file=.env.local scripts/universe/prices.ts",
+    "universe:refresh": "npm run -s universe:members && npm run -s universe:capture -- --force && npm run -s universe:prices && npm run -s universe:peers && npm run -s universe:report"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",

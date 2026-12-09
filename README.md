@@ -4,13 +4,28 @@
 
 One web app that values a US-listed company by each of the core methods, on the same financial statements: discounted cash flow, trading comparables, precedent transactions and a leveraged buyout, drawn together on a football field chart. Every number on screen can be traced: to the SEC filing and tag it was read from, to the formula that derived it, or to the assumption behind it.
 
-It runs with no account and no API key, on saved data for the members of the S&P 500 index it covers and the peers each is compared with. Every member is listed, with its state, in [`src/data/universe/companies.json`](src/data/universe/companies.json): those saved open at once, banks, insurers, brokers and REITs are listed with the reason the methods do not fit them, and the rest say their data is being prepared. The landing page counts them from that file. With keys it works for any US-listed company and adds two features that use Claude.
+It runs with no account and no API key, on saved data for the members of the S&P 500 index it covers and the peers each is compared with. Every member is listed, with its state, in [`src/data/universe/companies.json`](src/data/universe/companies.json): those saved open at once, and the rest are listed with the reason they are not covered (banks, insurers, brokers and REITs, which these methods do not fit; companies too new to have filed an annual report; and a few whose figures the SEC's structured data does not carry). The landing page counts them from that file. With keys it works for any US-listed company and adds two features that use Claude.
 
 **Live demo: [deepvalue-app.vercel.app](https://deepvalue-app.vercel.app)**, no sign-up, no key: it runs on the saved data.
 
 > An educational tool. Nothing here is investment advice.
 
 ![The overview: HCA Healthcare valued by comparables, a DCF and an LBO on one axis, with the selected figure's source in the panel on the right](docs/screenshots/overview.png)
+
+
+## The S&P 500 data
+
+On Dec 9, 2026: 395 of the index's 500 members open from saved data (388 pass every accuracy check, 7 carry a note the app shows), and 105 are listed as not covered, each with its reason. Prices are the close of Dec 8, 2026.
+
+How it is built (`scripts/universe/`):
+
+1. `universe:members` reads the index's constituents, checks every row against the SEC's own ticker list, folds share classes and marks the companies these methods do not fit.
+2. `universe:capture` saves each company's statements from SEC EDGAR, with every figure traced to its filing. Companies that moved into a new holding company are read together with their predecessor; filings the SEC lists under a co-registrant subsidiary are recovered from it.
+3. `universe:report` checks every company against the accuracy gates (history, traceable figures, a balanced balance sheet and a cash flow that sums, key lines, share counts, recency, models that compute) and flags what a banker would question.
+4. `universe:peers` proposes peers by industry and size; each sector's sets were then reviewed by hand.
+5. `universe:prices` saves every price at one day's close.
+
+How it was checked: investigators traced each failed gate to its cause and the fixes are general mapping rules, each with a test; 137 companies' figures were compared with their own 10-K statements; and the 69 default models a banker would question were reviewed one by one. `universe:facts` and `universe:statements` are the read-only tools used for that. A scheduled job (`.github/workflows/refresh.yml`) re-captures the data every week and opens a pull request when anything changed.
 
 ## What it does
 

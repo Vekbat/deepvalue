@@ -1,0 +1,52 @@
+name: Refresh S&P 500 data
+
+# Re-captures every company from SEC EDGAR, prices them at the latest close,
+# re-runs the accuracy report and the tests, and opens a pull request when the
+# saved data changed. It never pushes to main: a person reviews the change.
+on:
+  schedule:
+    - cron: "0 12 * * 1" # Mondays 12:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: refresh-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # The SEC asks for a contact address in each request's User-Agent. It is a repository secret,
+      # written to a file the scripts read and never committed (.env* is ignored).
+      - name: Contact address for the SEC
+        env:
+          SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}
+        run: printf 'SEC_CONTACT_EMAIL=%s\n' "$SEC_CONTACT_EMAIL" > .env.local
+      - run: npm run universe:refresh
+      - run: npm test
+      - name: Open a pull request if the data changed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          rm -f .env.local
+          if git diff --quiet -- src/data; then echo "No change"; exit 0; fi
+          branch="data-refresh-$(date -u +%Y-%m-%d)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add src/data
+          git commit -m "Data refresh $(date -u +%Y-%m-%d)"
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" --title "Data refresh $(date -u +%Y-%m-%d)" --body "Weekly re-capture from SEC EDGAR, prices at the latest close, accuracy report re-run. Review the report output in the workflow log before merging." \
+            || echo "Branch $branch pushed. Open a pull request from it: this repository's settings may not allow Actions to create pull requests."
