@@ -509,11 +509,17 @@ const CAPTIVE_TICKERS: readonly string[] = ["GM", "DE", "CAT"];
  * utility, a managed care insurer, or an industrial with a captive finance arm the filings do not separate. Such a
  * company opens, its headline leading with the comparables and the DCF shown beside them.
  */
+/**
+ * Generators that sell power at market prices but that GICS files under Electric Utilities: Constellation's nuclear fleet
+ * and Vistra's are merchant businesses, valued on EBITDA and cash flow, not on an allowed return.
+ */
+const MERCHANT_GENERATORS = ["CEG", "VST"];
+
 export function differentLens(entry: { ticker: string; group?: string | null; gicsSector?: string | null }): string | null {
   const ticker = entry.ticker.toUpperCase();
   // Regulated utilities only: independent power producers (Constellation, Vistra, NRG) sell into markets, not on an allowed
   // return, and are valued on EBITDA and cash flow like other energy companies.
-  if (entry.gicsSector?.trim().toLowerCase() === "utilities" && !/independent power|renewable electricity/i.test(entry.group ?? "")) {
+  if (entry.gicsSector?.trim().toLowerCase() === "utilities" && !/independent power|renewable electricity/i.test(entry.group ?? "") && !MERCHANT_GENERATORS.includes(ticker)) {
     return "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them.";
   }
   if (entry.group?.trim().toLowerCase() === "managed health care" || MANAGED_CARE_TICKERS.includes(ticker)) {
