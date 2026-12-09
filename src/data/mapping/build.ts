@@ -706,6 +706,71 @@ export function settleDepreciation(lines: Lines): void {
   }
 }
 
+/** Two figures this close are one amount; a figure this close to the sum of others is their total. */
+const SAME_DEBT = { low: 0.995, high: 1.03, single: 1.015 };
+
+/**
+ * Debt due within a year from the figures tagged at the date, without counting any amount twice. Companies
+ * tag the same debt under two tags (AMD's current portion as both short-term borrowings and current
+ * long-term debt), or a total and its parts (Analog Devices' short-term borrowings are its commercial paper
+ * plus the current portion). So: equal figures count once; a figure equal to the sum of some others is
+ * their total and they are dropped; then the reported current-debt total stands if left, else short-term
+ * borrowings (whose own parts are dropped) plus the current portion, else the sum of what is left.
+ */
+export function shortTermDebtFrom(lines: Lines): { value: number; formula: string } | null {
+  const keys = ["_debtCurrent", "_shortTermBorrowings", "_commercialPaper", "_notesPayableCurrent", "_otherShortTermBorrowings", "_longTermDebtCurrent"];
+  const present = keys.filter((key) => lines[key]);
+  if (present.length === 0) return null;
+  // A reported current-debt total stands even at 0 (a company whose commercial paper is classed as long-term).
+  let figures = present
+    .map((key) => ({ key, value: num(lines, key)! }))
+    .filter((f) => f.value !== 0 || f.key === "_debtCurrent")
+    .sort((a, b) => b.value - a.value);
+  if (figures.length === 0) return { value: 0, formula: "Reported current debt" };
+  const notes: string[] = [];
+  const kept: typeof figures = [];
+  for (const figure of figures) {
+    const i = kept.findIndex((k) => k.value !== 0 && figure.value >= k.value * SAME_DEBT.low);
+    if (i < 0) {
+      kept.push(figure);
+      continue;
+    }
+    notes.push(`${figure.key} and ${kept[i]!.key} are the same amount`);
+    if (figure.key === "_debtCurrent") kept[i] = figure;
+  }
+  figures = kept;
+  for (let i = 0; i < figures.length; i += 1) {
+    const total = figures[i]!;
+    const rest = figures.slice(i + 1).filter((f) => f.value > 0);
+    for (let mask = 1; mask < 1 << rest.length; mask += 1) {
+      const subset = rest.filter((_, j) => mask & (1 << j));
+      // One figure a little larger than another is the same debt only between borrowings and the current
+      // portion (GE HealthCare's 508 against 502); a reported current-debt total is never set aside so.
+      const single = subset.length === 1;
+      if (single && (total.key === "_debtCurrent" || subset[0]!.key === "_debtCurrent")) continue;
+      const sum = subset.reduce((acc, f) => acc + f.value, 0);
+      if (total.value >= sum * SAME_DEBT.low && total.value <= sum * (single ? SAME_DEBT.single : SAME_DEBT.high)) {
+        notes.push(`${total.key} is the total of ${subset.map((f) => f.key).join(" + ")}`);
+        figures = figures.filter((f) => !subset.includes(f));
+        break;
+      }
+    }
+  }
+  const has = (key: string) => figures.find((f) => f.key === key);
+  const why = notes.length ? ` (${notes.join("; ")})` : "";
+  const debtCurrent = has("_debtCurrent");
+  if (debtCurrent) return { value: debtCurrent.value, formula: `Reported current debt${why}` };
+  const borrowings = has("_shortTermBorrowings");
+  if (borrowings) {
+    const current = has("_longTermDebtCurrent")?.value ?? 0;
+    return { value: borrowings.value + current, formula: `Short-term borrowings + current portion of long-term debt${why}` };
+  }
+  return {
+    value: figures.reduce((acc, f) => acc + f.value, 0),
+    formula: `Sum of short-term debt figures: ${figures.map((f) => f.key.replace(/^_/, "")).join(" + ")}${why}`,
+  };
+}
+
 export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale, shareContext?: ShareContext): void {
   if (shareContext) {
     // One weighted count serves both when the company states no separate diluted figure: it reports no
@@ -870,20 +935,29 @@ export function deriveBalance(lines: Lines, noDebt?: (lines: Lines) => NoDebtEvi
 
   // Debt due within a year: the reported total, or short-term borrowings plus
   // the current portion of long-term debt.
-  fill(lines, "shortTermDebt", "Reported current debt", () => num(lines, "_debtCurrent"));
-  fill(lines, "shortTermDebt", "Short-term borrowings + current portion of long-term debt", () => {
-    const borrowings = num(lines, "_shortTermBorrowings");
-    const currentPortion = num(lines, "_longTermDebtCurrent");
-    return borrowings === null && currentPortion === null ? null : (borrowings ?? 0) + (currentPortion ?? 0);
-  });
-  const bankLinesOnly = fill(lines, "shortTermDebt", "Bank loans and credit lines drawn (no other short-term debt is tagged)", () =>
-    num(lines, "_debtCurrent") === null && num(lines, "_shortTermBorrowings") === null && num(lines, "_longTermDebtCurrent") === null
-      ? num(lines, "_otherShortTermBorrowings")
-      : null,
-  );
+  const shortTerm = lines.shortTermDebt ? null : shortTermDebtFrom(lines);
+  if (shortTerm) lines.shortTermDebt = derived(shortTerm.value, shortTerm.formula);
+  const bankLinesOnly =
+    !!shortTerm && ["_debtCurrent", "_shortTermBorrowings", "_commercialPaper", "_notesPayableCurrent", "_longTermDebtCurrent"].every((key) => !lines[key]);
+  // Long-term debt including finance leases, when the balance sheet shows it so and it is not the total
+  // including the current portion.
+  const withLeases = num(lines, "_longTermDebtAndLeasesNoncurrent");
+  const reportedLong = num(lines, "longTermDebt");
+  const longTotal = num(lines, "_longTermDebtTotal");
+  if (withLeases !== null && reportedLong !== null && withLeases > reportedLong && !(longTotal !== null && num(lines, "shortTermDebt") && withLeases >= longTotal * SAME_DEBT.low)) {
+    lines.longTermDebt = derived(withLeases, "Long-term debt and finance lease obligations, non-current (larger than long-term debt alone)");
+  }
   fill(lines, "longTermDebt", "Long-term debt − current portion", () =>
     less(lines, "_longTermDebtTotal", "_longTermDebtCurrent"),
   );
+  // No current debt tagged at all, but the long-term total including its current portion exceeds the
+  // non-current figure: the difference is the current portion (Targa's current debt obligations).
+  fill(lines, "shortTermDebt", "Long-term debt including current portion − non-current long-term debt", () => {
+    const long = num(lines, "longTermDebt");
+    if (longTotal === null || long === null || lines.longTermDebt?.source.kind === "derived") return null;
+    const difference = longTotal - long;
+    return difference >= 0.01 * long ? difference : null;
+  });
   fill(lines, "totalDebt", "Short-term debt + long-term debt", () => {
     const shortTerm = num(lines, "shortTermDebt");
     const longTerm = num(lines, "longTermDebt");

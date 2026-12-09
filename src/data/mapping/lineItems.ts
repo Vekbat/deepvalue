@@ -286,11 +286,15 @@ export const LINE_RULES: LineRule[] = [
     },
   ]),
   usd("balance", "_debtCurrent", ["DebtCurrent"]),
-  usd("balance", "_shortTermBorrowings", ["ShortTermBorrowings", "CommercialPaper"]),
-  // Bank loans and credit lines some companies tag on their own. Read only when no other short-term
-  // debt is tagged at the date, as a note's figure can overlap the others.
-  usd("balance", "_otherShortTermBorrowings", ["ShortTermBankLoansAndNotesPayable", "LinesOfCreditCurrent"]),
-  usd("balance", "_longTermDebtCurrent", [
+  usd("balance", "_shortTermBorrowings", ["ShortTermBorrowings"]),
+  usd("balance", "_commercialPaper", ["CommercialPaper"]),
+  // Notes payable within a year (Consolidated Edison's commercial paper, Waters' notes).
+  { ...usd("balance", "_notesPayableCurrent", ["NotesPayableCurrent", "NotesAndLoansPayableCurrent"]), pick: "largest" },
+  // Bank loans and credit lines some companies tag on their own (Dow, Consolidated Edison's term loan).
+  { ...usd("balance", "_otherShortTermBorrowings", ["ShortTermBankLoansAndNotesPayable", "LoansPayableToBankCurrent", "LinesOfCreditCurrent"]), pick: "largest" },
+  {
+    // The larger, as the second includes finance leases where the balance sheet shows them with debt (Generac).
+    ...usd("balance", "_longTermDebtCurrent", [
     "LongTermDebtCurrent",
     {
       tag: "LongTermDebtAndCapitalLeaseObligationsCurrent",
@@ -299,6 +303,10 @@ export const LINE_RULES: LineRule[] = [
     "ConvertibleNotesPayableCurrent",
     "ConvertibleDebtCurrent",
   ]),
+    pick: "largest",
+  },
+  // The non-current figure including finance leases, taken when larger (Generac's balance sheet shows them so).
+  usd("balance", "_longTermDebtAndLeasesNoncurrent", ["LongTermDebtAndCapitalLeaseObligations"]),
   usd("balance", "longTermDebt", [
     "LongTermDebtNoncurrent",
     {

@@ -820,10 +820,10 @@ describe("debt", () => {
   };
   const fyOnly = (val: number) => [period("2025-01-01", "2025-12-31", val)];
 
-  it("reads bank loans tagged on their own when no other short-term debt is tagged", () => {
+  it("adds bank loans tagged on their own to the other short-term debt, as Dow's notes payable", () => {
     const facts = baseFacts();
     facts.ShortTermBankLoansAndNotesPayable = [at("2025-12-31", 25)];
-    expect(value(sheet(build(facts)).shortTermDebt)).toBe(40); // commercial paper and current portion win
+    expect(value(sheet(build(facts)).shortTermDebt)).toBe(65); // commercial paper 10 + current portion 30 + bank loans 25
     delete facts.CommercialPaper;
     delete facts.LongTermDebtCurrent;
     expect(sheet(build(facts)).shortTermDebt).toMatchObject({ value: 25, source: { kind: "derived" } });
@@ -1173,6 +1173,64 @@ describe("depreciation and amortization: the cash flow add-back", () => {
     delete facts.DepreciationDepletionAndAmortization;
     facts.OtherDepreciationAndAmortization = fy(36);
     expect(value(da(facts).cashFlow.depreciationAndAmortization)).toBe(36);
+  });
+});
+
+describe("short-term debt without counting anything twice", () => {
+  const sheet = (facts: Facts) => build(facts).annual.balanceSheets[1]!;
+  const debtFacts = (tags: Record<string, number>): Facts => {
+    const facts = baseFacts();
+    delete facts.CommercialPaper;
+    delete facts.LongTermDebtCurrent;
+    for (const [tag, val] of Object.entries(tags)) facts[tag] = [at("2025-12-31", val)];
+    return facts;
+  };
+
+  it("counts once a current portion also tagged as short-term borrowings (AMD, IBM, Marvell, Devon)", () => {
+    const balance = sheet(debtFacts({ ShortTermBorrowings: 30, LongTermDebtCurrent: 30 }));
+    expect(value(balance.shortTermDebt)).toBe(30);
+    expect(value(balance.totalDebt)).toBe(330);
+  });
+
+  it("takes short-term borrowings alone when they are commercial paper plus the current portion (Analog Devices)", () => {
+    // 40 against 10 + 30; within 3% counts as the total.
+    expect(value(sheet(debtFacts({ ShortTermBorrowings: 40, CommercialPaper: 10, LongTermDebtCurrent: 30 })).shortTermDebt)).toBe(40);
+    // One figure up to 1.5% above another is the same debt (GE HealthCare's 508 against 502).
+    expect(value(sheet(debtFacts({ ShortTermBorrowings: 40.5, LongTermDebtCurrent: 40 })).shortTermDebt)).toBe(40.5);
+  });
+
+  it("keeps borrowings and a current portion that are different debts, and the borrowings' parts once", () => {
+    expect(value(sheet(debtFacts({ ShortTermBorrowings: 50, CommercialPaper: 20, LongTermDebtCurrent: 45 })).shortTermDebt)).toBe(95);
+  });
+
+  it("takes the line that totals the others when the current-debt tag holds only a part (Parker-Hannifin)", () => {
+    // Current debt 70 is the current portion only; 175 = 70 + commercial paper 100 (within 3%).
+    const balance = sheet(debtFacts({ DebtCurrent: 70, CommercialPaper: 100, LongTermDebtAndCapitalLeaseObligationsCurrent: 175 }));
+    expect(value(balance.shortTermDebt)).toBe(175);
+  });
+
+  it("keeps a reported current-debt total, even 0, against a single figure near it (Illinois Tool Works, McDonald's)", () => {
+    expect(value(sheet(debtFacts({ DebtCurrent: 1267, CommercialPaper: 1300 })).shortTermDebt)).toBe(1267);
+    expect(value(sheet(debtFacts({ DebtCurrent: 0, CommercialPaper: 79 })).shortTermDebt)).toBe(0);
+  });
+
+  it("adds notes payable and bank loans to the current portion (Consolidated Edison, Waters)", () => {
+    expect(value(sheet(debtFacts({ NotesPayableCurrent: 150, LoansPayableToBankCurrent: 50, LongTermDebtCurrent: 25 })).shortTermDebt)).toBe(225);
+  });
+
+  it("takes the current portion from the long-term total when no current debt is tagged (Targa)", () => {
+    const facts = debtFacts({});
+    facts.LongTermDebt = [at("2025-12-31", 320)];
+    const balance = sheet(facts);
+    expect(value(balance.shortTermDebt)).toBe(20);
+    expect(value(balance.totalDebt)).toBe(320);
+  });
+
+  it("takes debt including finance leases when the balance sheet shows them with it (Generac)", () => {
+    const facts = debtFacts({ LongTermDebtCurrent: 12, LongTermDebtAndCapitalLeaseObligationsCurrent: 22, LongTermDebtAndCapitalLeaseObligations: 310 });
+    const balance = sheet(facts);
+    expect(value(balance.shortTermDebt)).toBe(22);
+    expect(value(balance.longTermDebt)).toBe(310);
   });
 });
 
