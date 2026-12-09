@@ -21,14 +21,23 @@ import {
   RISK_FREE_RATE_SNAPSHOT,
   industryBetaForSic,
   industryEvToEbitda,
+  marketEvToEbitda,
   riskFreeRate,
   localRiskFree,
   risklessLocalRate,
 } from "@/data/reference";
 import { resolveDataSources } from "@/data/sources";
-import { defaultInputs } from "./model";
+import { peerBeta } from "@/data/reference/betas";
+import { libraryDealsFor } from "@/data/precedents/library";
+import { MINIMUM_DEALS } from "@/engines/precedents/engine";
+import { baseCaseDcf, defaultInputs, netDebtBasisFor } from "./model";
 import { adjustedFinancials, type EbitdaAdjustments } from "./adjustments";
+import { headlineLens, isManagedCare, isUtility, MANAGED_CARE_NOTE, type CompanyLens } from "./lens";
 import { latest, type HistoricalFinancials } from "@/engines/shared/financials";
+
+/** An ISO date as "Dec 7, 2026"; other wording ("January 2026") as it is. */
+const datedAs = (asOf: string): string =>
+  /^\d{4}-\d{2}-\d{2}$/.test(asOf) ? new Date(`${asOf}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : asOf;
 
 /** The note for a regulated utility, whose value a DCF reads poorly. */
 export const UTILITY_NOTE =
@@ -121,6 +130,11 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
   const premium = equityRiskPremiumFor(company.currency);
   const industry = industryBetaForSic(company.identity.sic, region);
   const multiple = industryEvToEbitda(industry.beta.industry, region);
+  const market = marketEvToEbitda(region);
+  const ticker = company.identity.ticker;
+  const entry = universeEntry(ticker);
+  // The beta starts from the peers' regression betas, on saved data where they were measured (a US company's).
+  const peers = startingPeers(ticker, company.identity.sic).tickers;
   const reference = {
     riskFreeRate: riskFree.value,
     equityRiskPremium: premium.value,
@@ -129,16 +143,40 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
     industryUnleveredBeta: industry.beta.unleveredBetaCashCorrected,
     industryTaxRate: industry.beta.effectiveTaxRate,
     industryEvToEbitda: multiple.value,
+    industryName: industry.beta.industry,
+    marketEvToEbitda: market.value,
+    peerBeta: region === "us" ? peerBeta(peers) : null,
   };
   const financials = toHistoricalFinancials(company);
-  const { inputs, notes, fieldNotes } = defaultInputs(financials, quote, reference);
+  const managedCare = isManagedCare(ticker, entry?.group);
+  const { inputs, notes, fieldNotes } = defaultInputs(financials, quote, reference, managedCare ? { investmentsAsCash: false } : {});
   // Where a DCF is the wrong lens, or says little yet, the notes say so first.
-  notes.unshift(...methodNotes(financials, universeEntry(company.identity.ticker)?.gicsSector ?? null, inputs.ebitdaAdjustments));
-  // A company saved with one footnoted exception to the accuracy checks says what it is.
-  const coverageNote = universeEntry(company.identity.ticker)?.note;
-  if (coverageNote) notes.unshift(coverageNote);
+  notes.unshift(...methodNotes(financials, entry?.gicsSector ?? null, inputs.ebitdaAdjustments));
+  if (managedCare) notes.unshift(MANAGED_CARE_NOTE);
+  // A company saved with one footnoted exception to the accuracy checks says what it is. For a captive finance
+  // company whose finance arm's receivables are now taken off its debt, the net debt's own basis says it instead.
+  const receivablesNote = netDebtBasisFor(financials);
+  const coverageNote = entry?.note;
+  if (receivablesNote) notes.unshift(receivablesNote.replace(/^Starting value: /, "Net debt is "));
+  else if (coverageNote) notes.unshift(coverageNote);
   // A company with no saved set of its own (one read from its accounts) starts from the set nearest its industry.
-  if (inputs.peers.length === 0) inputs.peers = startingPeers(company.identity.ticker, company.identity.sic).tickers;
+  if (inputs.peers.length === 0) inputs.peers = peers;
+
+  // The lens: where the headline leads. A company whose headline leads with the comparables opens with the library's
+  // real deals in its own industry loaded too, when there are enough of them, so the precedents stand beside the comps.
+  const lens: CompanyLens = {
+    utility: isUtility(entry?.gicsSector),
+    managedCare,
+    review: entry?.state === "covered-with-review" ? (entry.review ?? null) : null,
+  };
+  const adjusted = adjustedFinancials(financials, inputs.ebitdaAdjustments);
+  const ltmEbitda = (adjusted.ltm.incomeStatement ?? latest(adjusted.annual.incomeStatements))?.ebitda ?? null;
+  const dcf = baseCaseDcf(adjusted, quote, inputs);
+  const terminalShare = Number.isFinite(dcf.terminalValue.tvAsPctOfEV) ? dcf.terminalValue.tvAsPctOfEV : null;
+  if (headlineLens(lens, { ltmEbitda, terminalShare }).lead === "comps") {
+    const library = libraryDealsFor(company.identity.sic, company.identity.cik || null, MINIMUM_DEALS);
+    if (library.deals.length >= MINIMUM_DEALS) inputs.deals = library.deals;
+  }
 
   return {
     company,
@@ -172,10 +210,13 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
       name: industry.beta.industry,
       matched: industry.matched,
       region: tables.region,
-      premiumBasis: premium.country
-        ? `Damodaran's implied premium for a mature market (${(EQUITY_RISK_PREMIUM.value * 100).toFixed(2)}%) plus his country risk premium for ${premium.country.country} (${premium.country.rating}, ${(premium.country.countryRiskPremium * 100).toFixed(2)}%), ${COUNTRY_RISK.asOf}`
-        : "Damodaran's implied equity risk premium for the US",
+      premiumBasis: `${
+        premium.country
+          ? `Damodaran's implied premium for a mature market (${(EQUITY_RISK_PREMIUM.value * 100).toFixed(2)}%) plus his country risk premium for ${premium.country.country} (${premium.country.rating}, ${(premium.country.countryRiskPremium * 100).toFixed(2)}%), ${COUNTRY_RISK.asOf}`
+          : `Damodaran's implied equity risk premium for the US, as at ${EQUITY_RISK_PREMIUM.asOf}`
+      }. The risk-free rate is from ${datedAs(riskFree.asOf)}: the two are not measured on the same date, as the premium is the latest of Damodaran's published here, and the premium implied at the rate's own date may differ`,
     },
+    lens,
     defaults: inputs,
     notes,
     fieldNotes,

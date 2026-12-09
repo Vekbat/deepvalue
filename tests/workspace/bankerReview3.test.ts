@@ -50,7 +50,7 @@ function company(years: { income: Partial<Income>; sheet?: Partial<Sheet>; cashF
 describe("noncontrolling interests", () => {
   it("are capitalised at no more than 25x, however thin the parent's own profit (Live Nation, CrowdStrike)", () => {
     // Market cap 2,000 on parent profit of 10 is 200x; minorities earning 20 would be worth 4,000 at that.
-    const financials = company([{ income: { revenue: 1000 * M, netIncome: 10 * M, minorityShareOfProfit: 20 * M }, sheet: { minorityInterest: 50 * M } }]);
+    const financials = company([{ income: { revenue: 1000 * M, netIncome: 10 * M, minorityShareOfProfit: 20 * M }, sheet: { minorityInterest: 200 * M } }]);
     const claim = minorityClaim(financials, 2000 * M);
     expect(claim.priceEarnings).toBe(MINORITY_PE_CAP);
     expect(claim.value).toBeCloseTo(20 * M * MINORITY_PE_CAP, 3);
@@ -58,7 +58,7 @@ describe("noncontrolling interests", () => {
   });
 
   it("keep the company's own P/E when it is below the cap", () => {
-    const financials = company([{ income: { revenue: 1000 * M, netIncome: 100 * M, minorityShareOfProfit: 10 * M }, sheet: { minorityInterest: 50 * M } }]);
+    const financials = company([{ income: { revenue: 1000 * M, netIncome: 100 * M, minorityShareOfProfit: 10 * M }, sheet: { minorityInterest: 100 * M } }]);
     expect(minorityClaim(financials, 2000 * M).value).toBeCloseTo(200 * M, 3);
   });
 

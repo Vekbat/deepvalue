@@ -17,6 +17,8 @@ interface SearchResult {
   name: string;
   /** Set for a company that is listed but does not open: why, in a few words. */
   note?: string;
+  /** Set for a company that opens with its default figures under review: a few words saying so. */
+  review?: string;
 }
 
 /** Company search: type a ticker or a name, pick with the arrow keys, Enter to open. */
@@ -166,6 +168,8 @@ export function CompanySearch({ autoFocus = false }: { autoFocus?: boolean }) {
                 <span className="block truncate text-ink-2">{result.name}</span>
                 {/* A company that does not open says why; it still opens a page that explains. */}
                 {result.note && <span className={`block text-note leading-snug ${i === active ? "text-ink-2" : "text-ink-3"}`}>{result.note}</span>}
+                {/* A company that opens with its figures under review says so, and opens like any other. */}
+                {!result.note && result.review && <span className={`block text-note leading-snug ${i === active ? "text-ink-2" : "text-ink-3"}`}>{result.review}</span>}
               </span>
             </li>
           ))}

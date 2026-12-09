@@ -246,9 +246,11 @@ interface LedgerRow {
 export interface Coverage {
   saved: number;
   withNotes: number;
+  /** Open, with their default figures failing an output check: each page says why and leads with the comparables. */
+  underReview?: number;
 }
 
-const ledger = ({ saved, withNotes }: Coverage): LedgerRow[] => [
+const ledger = ({ saved, withNotes, underReview = 0 }: Coverage): LedgerRow[] => [
   {
     claim: "Deal terms read by Claude are found in the text",
     evidence: "58 of 58 fields read correctly and none invented, on six acquisition announcements filed with the SEC (Claude Sonnet 5.5, Dec 8, 2026). Each figure comes with the passage it was read from; the app keeps it only if that passage is in the text and holds the number.",
@@ -259,7 +261,7 @@ const ledger = ({ saved, withNotes }: Coverage): LedgerRow[] => [
   },
   {
     claim: "The statements add up",
-    evidence: `A company opens here only once it passes the same checks, among them that every balance sheet balances and every cash flow statement sums to the change in cash: ${saved} ${saved === 1 ? "company does" : "companies do"}${withNotes > 0 ? `, ${withNotes} of them with one stated exception` : ""}. Lines a company does not file are estimated and marked as estimates.`,
+    evidence: `A company opens here only once it passes the same checks, among them that every balance sheet balances and every cash flow statement sums to the change in cash: ${saved} ${saved === 1 ? "company does" : "companies do"}${withNotes > 0 ? `, ${withNotes} of them with one stated exception` : ""}. Lines a company does not file are estimated and marked as estimates.${underReview > 0 ? ` The default answers are checked too: ${underReview} ${underReview === 1 ? "company opens" : "companies open"} with figures under review (a DCF far from the price, operating income that does not tie to pre-tax income, a missing capex or D&A line), the reason on the page and the comparables leading.` : ""}`,
   },
   {
     claim: "The models do not drift",

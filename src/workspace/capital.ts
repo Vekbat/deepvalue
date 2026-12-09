@@ -6,7 +6,22 @@
 // not give a count that can be trusted. Pure.
 // =============================================================================
 
+import { financeReceivablesFor, type FinanceReceivables } from "@/data/reference/receivables";
 import { latest, type HistoricalFinancials } from "@/engines/shared/financials";
+
+/**
+ * Debt with a captive finance arm's lending taken off: for Deere, GM and Caterpillar, whose saved debt includes
+ * what their finance arms borrow, total debt less the arm's finance receivables (current and non-current, net),
+ * read from the same filing as the balance sheet. The arm's borrowing is matched by its lending and its interest is
+ * already inside operating costs, so a banker leaves it out of net debt. Unchanged for any other company, and when
+ * the receivables were not read at the balance sheet's own date. Never below zero.
+ */
+export function industrialDebt(financials: HistoricalFinancials, totalDebt: number): { debt: number; receivables: FinanceReceivables | null } {
+  const receivables = financeReceivablesFor(financials.symbol);
+  const sheet = financials.ltm.balanceSheet ?? latest(financials.annual.balanceSheets);
+  if (!receivables || !sheet || receivables.date !== sheet.date) return { debt: totalDebt, receivables: null };
+  return { debt: Math.max(totalDebt - receivables.total, 0), receivables };
+}
 
 export interface ShareCount {
   /** Whole shares. */
@@ -39,8 +54,10 @@ export interface MinorityClaim {
   book: number;
   /** The P/E their share of profit was capitalised at, or null when book value was used. */
   priceEarnings: number | null;
-  /** Their share of the last twelve months' profit, when positive: what they take out of the business each year. */
+  /** Their share of profit, averaged over the last three fiscal years, when positive: what they take out of the business each year. */
   shareOfProfit: number;
+  /** True when the claim was held at the cap on book value. */
+  cappedAtBook?: boolean;
   basis: string;
 }
 
@@ -52,6 +69,27 @@ export interface MinorityClaim {
  * a share of profit is rarely bought for more.
  */
 export const MINORITY_PE_CAP = 25;
+
+/**
+ * The most the minority claim is taken off at, as a multiple of its book value. A stake with no control and no market
+ * of its own is rarely worth more to a buyer than the company's own shares are to the market, and the median S&P 500
+ * company trades at roughly three times book. Without the cap one quarter's outsized minority profit, capitalised at
+ * 25x, turned McKesson's 2.9 billion of book into an 18 billion claim, and Cigna's 0.3 billion into 8.5 billion.
+ */
+export const MINORITY_BOOK_CAP = 3;
+
+/** Years of the minorities' share of profit averaged: one quarter's swing should not set what the stake is worth. */
+export const MINORITY_PROFIT_YEARS = 3;
+
+/** The minorities' share of profit averaged over the last three fiscal years that state it; null when none does. */
+export function averageMinorityProfit(financials: HistoricalFinancials): { value: number; years: number } | null {
+  const shares = financials.annual.incomeStatements
+    .map((income) => finite(income.minorityShareOfProfit))
+    .filter((share): share is number => share !== null)
+    .slice(-MINORITY_PROFIT_YEARS);
+  if (shares.length === 0) return null;
+  return { value: shares.reduce((a, b) => a + b, 0) / shares.length, years: shares.length };
+}
 
 /**
  * An "Up-C": the noncontrolling holders own units of the operating company that they can exchange one for one
@@ -72,18 +110,19 @@ export function exchangeableUnitsPerShare(financials: HistoricalFinancials): num
 }
 
 /**
- * Noncontrolling interests at what they earn, not what they were booked at:
- * their share of profit capitalised at the company's own P/E, the way the market
- * prices the parent's share of the same profit, but at no more than 25x. Book value
- * when there is no price, no profit to capitalise, or nothing booked. Nothing for
- * an Up-C, whose minority holders are counted in the diluted shares instead.
+ * Noncontrolling interests at what they earn, not what they were booked at: their share of profit, averaged over
+ * the last three fiscal years, capitalised at the company's own P/E, the way the market prices the parent's share of
+ * the same profit, but at no more than 25x and no more than three times their book value. Book value when there is
+ * no price, no profit to capitalise, or nothing booked. Nothing for an Up-C, whose minority holders are counted in
+ * the diluted shares instead.
  */
 export function minorityClaim(financials: HistoricalFinancials, marketCap: number | null): MinorityClaim {
   const income = financials.ltm.incomeStatement ?? latest(financials.annual.incomeStatements);
   const annual = latest(financials.annual.incomeStatements);
   const sheet = financials.ltm.balanceSheet ?? latest(financials.annual.balanceSheets);
   const book = Math.max(finite(sheet?.minorityInterest) ?? 0, 0);
-  const share = finite(income?.minorityShareOfProfit) ?? finite(annual?.minorityShareOfProfit);
+  const averaged = averageMinorityProfit(financials);
+  const share = averaged?.value ?? finite(income?.minorityShareOfProfit) ?? finite(annual?.minorityShareOfProfit);
   const netIncome = finite(income?.netIncome) ?? finite(annual?.netIncome);
   const m = (x: number): string => (x / 1e6).toLocaleString("en-US", { maximumFractionDigits: 0 });
   const bookOnly = (why: string): MinorityClaim => ({
@@ -108,17 +147,24 @@ export function minorityClaim(financials: HistoricalFinancials, marketCap: numbe
   if (netIncome === null || !(netIncome > 0)) return bookOnly(", as the company has no profit to read a P/E from");
   const ownPriceEarnings = marketCap / netIncome;
   const priceEarnings = Math.min(ownPriceEarnings, MINORITY_PE_CAP);
-  const value = share * priceEarnings;
+  const earned = share * priceEarnings;
+  const cap = book > 0 ? book * MINORITY_BOOK_CAP : Number.POSITIVE_INFINITY;
+  const value = Math.min(earned, cap);
   const multiple =
     ownPriceEarnings > MINORITY_PE_CAP
       ? `${MINORITY_PE_CAP}x, the most a minority stake's profit is capitalised at here: the company's own P/E of ${ownPriceEarnings.toFixed(1)}x rests on a parent profit too thin to price it`
       : `the company's own P/E of ${priceEarnings.toFixed(1)}x, as the market values the parent's share of the same profit`;
+  const period = averaged ? `average yearly share of profit over the last ${averaged.years === 1 ? "fiscal year" : `${averaged.years} fiscal years`}` : "share of the last twelve months' profit";
+  const capped = earned > cap;
   return {
     value,
     book,
     priceEarnings,
     shareOfProfit: share,
-    basis: `Their ${m(share)} million share of the last twelve months' profit at ${multiple}. Book value is ${m(book)} million.`,
+    ...(capped ? { cappedAtBook: true } : {}),
+    basis: capped
+      ? `Held at ${MINORITY_BOOK_CAP} times their book value of ${m(book)} million: their ${m(share)} million ${period} at ${multiple} would be ${m(earned)} million, more than a stake with no control is worth to a buyer.`
+      : `Their ${m(share)} million ${period} at ${multiple}. Book value is ${m(book)} million.`,
   };
 }
 

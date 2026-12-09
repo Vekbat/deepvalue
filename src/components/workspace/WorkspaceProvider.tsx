@@ -20,6 +20,7 @@ import { peerFigures, type PeerFigures } from "@/workspace/peers";
 import { setDisplayCurrency } from "@/workspace/format";
 import { peerSources } from "@/workspace/peerSources";
 import { compsFor, precedentsFor, type CompsView, type PeerData } from "@/workspace/relative";
+import type { CompanyLens } from "@/workspace/lens";
 import { createWorkspaceStore, type WorkspaceState, type WorkspaceStore } from "@/workspace/store";
 import { clearSession, KEPT_KEYS, readSession, writeSession } from "@/workspace/session";
 import { periodLabel } from "@/workspace/tables/statements";
@@ -58,6 +59,8 @@ export interface WorkspaceData {
   sources: DataSourceInfo;
   /** Set when the company is a bank, insurer or REIT, which these methods do not fit. */
   unsupportedIndustry: string | null;
+  /** What decides where the headline leads: a utility, managed care, a company under review. Absent for an uploaded report. */
+  lens?: CompanyLens;
 }
 
 interface WorkspaceContextValue extends WorkspaceData {

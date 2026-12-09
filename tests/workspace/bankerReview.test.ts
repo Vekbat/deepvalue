@@ -47,11 +47,11 @@ function withMinorities(share: number | null, netIncome: number, book: number): 
 
 describe("noncontrolling interests", () => {
   it("are taken off at their share of profit times the company's own P/E", () => {
-    // Market cap 2,000 on profit of 100 is 20x; minorities earning 10 are worth 200, not their book of 50.
-    const claim = minorityClaim(withMinorities(10, 100, 50), 2000 * M);
+    // Market cap 2,000 on profit of 100 is 20x; minorities earning 10 are worth 200, not their book of 100.
+    const claim = minorityClaim(withMinorities(10, 100, 100), 2000 * M);
     expect(claim.priceEarnings).toBeCloseTo(20, 9);
     expect(claim.value).toBeCloseTo(200 * M, 3);
-    expect(claim.book).toBeCloseTo(50 * M, 3);
+    expect(claim.book).toBeCloseTo(100 * M, 3);
   });
 
   it("fall back to book value when there is no price, no profit or no share of it", () => {

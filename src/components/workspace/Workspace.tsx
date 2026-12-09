@@ -12,6 +12,8 @@ import { MemoTab } from "@/components/tabs/MemoTab";
 import { OverviewTab } from "@/components/tabs/OverviewTab";
 import { PrecedentsTab } from "@/components/tabs/PrecedentsTab";
 import { Notice, TextButton } from "@/components/ui/Notice";
+import { latest } from "@/engines/shared/financials";
+import { headlineLens } from "@/workspace/lens";
 import { WorkspaceProvider, useWorkspace, useWorkspaceState, type WorkspaceData } from "./WorkspaceProvider";
 
 const VIEWS: ViewLink[] = [
@@ -44,7 +46,12 @@ function viewFromLocation(): string {
 }
 
 function Frame({ initialView }: { initialView: string }) {
-  const { company, quote, sources, store } = useWorkspace();
+  const { company, quote, sources, store, lens, results, financials } = useWorkspace();
+  // The Overview's headline figure: the comparables' median where they lead (see useFootballField), else the DCF's.
+  const ltmEbitda = (financials.ltm.incomeStatement ?? latest(financials.annual.incomeStatements))?.ebitda ?? null;
+  const terminalShare = results.dcf.base.terminalValue.tvAsPctOfEV;
+  const headline = headlineLens(lens, { ltmEbitda, terminalShare: Number.isFinite(terminalShare) ? terminalShare : null });
+  const compsLead = headline.lead === "comps" ? `overview-relative/comps-${headline.multiple}/mid` : null;
   const [view, setView] = useState(initialView);
   const scrollRef = useRef<HTMLElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
@@ -124,10 +131,16 @@ function Frame({ initialView }: { initialView: string }) {
     const attempt = (): void => {
       const current = store.getState().selected;
       if (current && document.querySelector(`[data-cell-id="${CSS.escape(current.id)}"]`)) return;
+      // Where the comparables lead the Overview, it opens on their median once the peers have arrived.
+      const lead = view === "overview" && compsLead && tries < 20 ? document.querySelector<HTMLButtonElement>(`[data-cell-id="${CSS.escape(compsLead)}"]`) : null;
+      if (lead) {
+        lead.click();
+        return;
+      }
       const candidates = document.querySelectorAll<HTMLButtonElement>(`[data-cell-id^="${HEADLINE_FIGURE[view] ?? ""}"]`);
       // Tables put their headline figure last in the selector's matches; the memo's headline reads left to right.
       const headline = HEADLINE_FIGURE[view] ? (view === "memo" ? candidates[0] : candidates[candidates.length - 1]) : undefined;
-      if (headline) {
+      if (headline && !(view === "overview" && compsLead && tries < 20)) {
         headline.click();
         return;
       }
@@ -140,7 +153,7 @@ function Frame({ initialView }: { initialView: string }) {
     };
     frame = window.setTimeout(attempt, 0);
     return () => window.clearTimeout(frame);
-  }, [view, store]);
+  }, [view, store, compsLead]);
 
   // A figure that an edit has taken off the page is no longer selected: the panel never describes a number that is not there.
   const inputs = useWorkspaceState((state) => state.inputs);
