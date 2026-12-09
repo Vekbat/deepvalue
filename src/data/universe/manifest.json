@@ -5515,7 +5515,9 @@
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T06:31:11.472Z",
-   "flags": [],
+   "flags": [
+    "EBITDA not positive"
+   ],
    "gates": {
     "history": {
      "pass": true

@@ -15,7 +15,7 @@ It runs with no account and no API key, on saved data for the members of the S&P
 
 ## The S&P 500 data
 
-On Dec 9, 2026: 395 of the index's 500 members open from saved data (388 pass every accuracy check, 7 carry a note the app shows), and 105 are listed as not covered, each with its reason. Prices are the close of Dec 8, 2026.
+On Dec 9, 2026: 408 of the index's 500 members open from saved data (399 pass every accuracy check, 9 carry a note the app shows), and the other 92, banks, brokers, insurers and REITs, are listed with the reason these methods do not fit them. Prices are the close of Dec 8, 2026.
 
 How it is built (`scripts/universe/`):
 
@@ -25,7 +25,7 @@ How it is built (`scripts/universe/`):
 4. `universe:peers` proposes peers by industry and size; each sector's sets were then reviewed by hand.
 5. `universe:prices` saves every price at one day's close.
 
-How it was checked: investigators traced each failed gate to its cause and the fixes are general mapping rules, each with a test; 137 companies' figures were compared with their own 10-K statements; and the 69 default models a banker would question were reviewed one by one. `universe:facts` and `universe:statements` are the read-only tools used for that. A scheduled job (`.github/workflows/refresh.yml`) re-captures the data every week and opens a pull request when anything changed.
+How it was checked: investigators traced each failed gate to its cause and the fixes are general mapping rules, each with a test; 137 companies' figures were compared with their own 10-K statements; and the 69 default models a banker would question were reviewed one by one. `universe:facts` and `universe:statements` are the read-only tools used for that. Where the SEC's structured data leaves a figure out (a share class, a product line, a segment, a company's own tag), the filing's own XBRL is read instead, under a cited rule per company in `src/data/mapping/supplements.ts`: the eleven companies this covers include Visa, Hershey, Ford and Deere. Captive finance arms (Ford Credit, PACCAR Financial, Textron Financial, NVR's mortgage banking) are left out of debt, cash and D&A, where the filings separate them. Two 2026 spin-offs, Honeywell Aerospace and Vylor, open on their parents' segment history before the spin. A scheduled job (`.github/workflows/refresh.yml`) re-captures the data every week and opens a pull request when anything changed.
 
 ## What it does
 
