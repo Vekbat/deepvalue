@@ -1102,3 +1102,77 @@ describe("last twelve months after a change of quarter ends", () => {
     expect(value(build(facts).ltm.incomeStatement!.revenue)).toBe(1190);
   });
 });
+
+describe("depreciation and amortization: the cash flow add-back", () => {
+  // The base company tags DepreciationDepletionAndAmortization of 40 for 2025 (10 a quarter).
+  const fy = (val: number) => yearToDateOnly(yearOf(2025, [val / 4, val / 4, val / 4, val / 4]));
+  const da = (facts: Facts) => {
+    const company = build(facts);
+    return { income: company.annual.incomeStatements[1]!, cashFlow: company.annual.cashFlowStatements[1]! };
+  };
+
+  it("takes the largest D&A tag, as McDonald's tags its income statement line 457 and its add-back 2,199", () => {
+    const facts = baseFacts();
+    facts.DepreciationAndAmortization = fy(200);
+    const { income, cashFlow } = da(facts);
+    expect(value(cashFlow.depreciationAndAmortization)).toBe(200);
+    // Both statements read the add-back, so EBITDA is operating income 184 + 200.
+    expect(value(income.depreciationAndAmortization)).toBe(200);
+    expect(value(income.ebitda)).toBe(184 + 200);
+  });
+
+  it("adds depreciation and amortization of intangibles when together they exceed the tagged total", () => {
+    const facts = baseFacts();
+    facts.Depreciation = fy(36);
+    facts.AmortizationOfIntangibleAssets = fy(80);
+    expect(da(facts).cashFlow.depreciationAndAmortization).toMatchObject({ value: 116, source: { kind: "derived" } });
+    // Rounded parts a little above the total (Apple's 8.7 + 4.9 billion against 13.4) do not replace it.
+    facts.Depreciation = fy(32);
+    facts.AmortizationOfIntangibleAssets = fy(9.6);
+    expect(da(facts).cashFlow.depreciationAndAmortization).toMatchObject({ value: 40, source: { kind: "reported" } });
+  });
+
+  it("adds intangible amortization to a total smaller than it, which cannot include it (Jacobs)", () => {
+    const facts = baseFacts();
+    facts.AmortizationOfIntangibleAssets = fy(60);
+    expect(value(da(facts).cashFlow.depreciationAndAmortization)).toBe(40 + 60);
+    facts.AmortizationOfIntangibleAssets = fy(12); // smaller than the total: inside it
+    expect(value(da(facts).cashFlow.depreciationAndAmortization)).toBe(40);
+  });
+
+  it("adds depreciation in cost of sales larger than the total (United Rentals' rental fleet)", () => {
+    const facts = baseFacts();
+    facts.CostOfGoodsAndServicesSoldDepreciationAndAmortization = fy(240);
+    expect(value(da(facts).cashFlow.depreciationAndAmortization)).toBe(280);
+    // A little larger than the total (Home Depot's 4,059 against 3,514) is not taken as outside it.
+    facts.CostOfGoodsAndServicesSoldDepreciationAndAmortization = fy(48);
+    expect(value(da(facts).cashFlow.depreciationAndAmortization)).toBe(40);
+  });
+
+  it("takes the larger of the note's intangible amortization and the cash flow add-back (Garmin, Tyson, Intuit)", () => {
+    const facts = baseFacts();
+    facts.Depreciation = fy(36);
+    facts.AmortizationOfIntangibleAssets = fy(20);
+    facts.AdjustmentForAmortization = fy(24);
+    // 36 + 24 = 60, more than 5% above the tagged total of 40.
+    expect(value(da(facts).cashFlow.depreciationAndAmortization)).toBe(60);
+    facts.AmortizationOfIntangibleAssets = fy(28);
+    expect(value(da(facts).cashFlow.depreciationAndAmortization)).toBe(64);
+  });
+
+  it("reads D&A tagged only as charged to cost of sales as the total (PSEG)", () => {
+    const facts = baseFacts();
+    delete facts.DepreciationDepletionAndAmortization;
+    facts.CostOfGoodsAndServicesSoldDepreciationAndAmortization = fy(48);
+    expect(da(facts).cashFlow.depreciationAndAmortization).toMatchObject({ value: 48, source: { kind: "derived" } });
+    expect(value(da(facts).income.depreciationAndAmortization)).toBe(48);
+  });
+
+  it("reads D&A tagged only as not separately disclosed (Veeva)", () => {
+    const facts = baseFacts();
+    delete facts.DepreciationDepletionAndAmortization;
+    facts.OtherDepreciationAndAmortization = fy(36);
+    expect(value(da(facts).cashFlow.depreciationAndAmortization)).toBe(36);
+  });
+});
+

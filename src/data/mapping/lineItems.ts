@@ -60,13 +60,34 @@ const usd = (
 
 const outflow = (tag: string): TagCandidate => ({ tag, sign: -1 });
 
-/** Depreciation and amortization is tagged on the cash flow statement; both statements read it. */
+/**
+ * Depreciation and amortization: both statements read the cash flow statement's add-back, which is what
+ * the valuation and EBITDA need. A company may tag the income statement's line (often only part of it, as
+ * McDonald's 457M against a 2,199M add-back) with one of these tags and the add-back with another, so the
+ * largest is taken; the parts (depreciation, amortization) are checked against it in build.ts.
+ */
 const DEPRECIATION_AND_AMORTIZATION = [
   "DepreciationDepletionAndAmortization",
   "DepreciationAndAmortization",
   "DepreciationAmortizationAndAccretionNet",
   "DepreciationAmortizationAndOther",
+  // D&A "not separately disclosed": some companies' only D&A tag (Veeva).
+  "OtherDepreciationAndAmortization",
 ];
+const daRule = (statement: StatementKind): LineRule => ({
+  ...usd(statement, "depreciationAndAmortization", DEPRECIATION_AND_AMORTIZATION),
+  pick: "largest",
+});
+
+/**
+ * Amortization of intangibles: the note's figure (AmortizationOfIntangibleAssets) or the cash flow
+ * statement's add-back (AdjustmentForAmortization), whichever is larger. The add-back can include more than
+ * the note (Garmin 36.1M against 32.4M, Tyson 231M against 207M, Intuit 659M against 485M).
+ */
+const amortizationRule = (statement: StatementKind): LineRule => ({
+  ...usd(statement, "_amortizationOfIntangibles", ["AmortizationOfIntangibleAssets", "AdjustmentForAmortization"]),
+  pick: "largest",
+});
 
 export const LINE_RULES: LineRule[] = [
   // ── Income statement ──────────────────────────────────────────────────────
@@ -98,9 +119,11 @@ export const LINE_RULES: LineRule[] = [
   usd("income", "_sellingAndMarketing", ["SellingAndMarketingExpense", "MarketingExpense"]),
   usd("income", "operatingExpenses", ["OperatingExpenses"]),
   usd("income", "operatingIncome", ["OperatingIncomeLoss"]),
-  usd("income", "depreciationAndAmortization", DEPRECIATION_AND_AMORTIZATION),
+  daRule("income"),
   usd("income", "_depreciation", ["Depreciation"]),
-  usd("income", "_amortizationOfIntangibles", ["AmortizationOfIntangibleAssets"]),
+  amortizationRule("income"),
+  // Depreciation charged in cost of sales, which a rental company tags apart from the rest (United Rentals' fleet).
+  usd("income", "_depreciationInCostOfSales", ["CostOfGoodsAndServicesSoldDepreciationAndAmortization"]),
   usd("income", "interestExpense", [
     "InterestExpense",
     "InterestExpenseNonoperating",
@@ -389,9 +412,10 @@ export const LINE_RULES: LineRule[] = [
   usd("cashFlow", "netIncome", ["ProfitLoss"]),
   usd("cashFlow", "_netIncomeParent", ["NetIncomeLoss", "NetIncomeLossAvailableToCommonStockholdersBasic"]),
   usd("cashFlow", "_netIncomeNci", ["NetIncomeLossAttributableToNoncontrollingInterest"]),
-  usd("cashFlow", "depreciationAndAmortization", DEPRECIATION_AND_AMORTIZATION),
+  daRule("cashFlow"),
   usd("cashFlow", "_depreciation", ["Depreciation"]),
-  usd("cashFlow", "_amortizationOfIntangibles", ["AmortizationOfIntangibleAssets"]),
+  amortizationRule("cashFlow"),
+  usd("cashFlow", "_depreciationInCostOfSales", ["CostOfGoodsAndServicesSoldDepreciationAndAmortization"]),
   usd("cashFlow", "stockBasedCompensation", [
     "ShareBasedCompensation",
     "AllocatedShareBasedCompensationExpense",

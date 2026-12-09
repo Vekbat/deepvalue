@@ -667,6 +667,45 @@ function normaliseShareCounts(lines: Lines, scale: ShareScale, context?: ShareCo
   }
 }
 
+/**
+ * Depreciation and amortization as the cash flow statement adds it back. The tagged total (the largest of
+ * the D&A tags) is checked against its parts, as companies tag the parts and a partial total differently:
+ *   - depreciation plus amortization of intangibles, when more than 5% larger (Take-Two, MSCI);
+ *   - a total smaller than the intangible amortization alone cannot include it, so it is added (Jacobs);
+ *   - depreciation in cost of sales more than twice the total is not in it, so it is added (United Rentals'
+ *     fleet); Home Depot's is a little larger than its total and is not;
+ *   - with no other D&A tag at all, the cost-of-sales tag is the total (PSEG tags its add-back so).
+ */
+export function settleDepreciation(lines: Lines): void {
+  const depreciation = num(lines, "_depreciation");
+  const amortization = num(lines, "_amortizationOfIntangibles");
+  const inCostOfSales = num(lines, "_depreciationInCostOfSales");
+  if (!lines.depreciationAndAmortization && depreciation === null && inCostOfSales !== null) {
+    lines.depreciationAndAmortization = derived(inCostOfSales, "Depreciation and amortization tagged as charged to cost of sales (no other D&A tag)");
+    return;
+  }
+  if (depreciation !== null) {
+    const parts = depreciation + (amortization ?? 0);
+    const total = num(lines, "depreciationAndAmortization");
+    // More than 5% above the total: parts stated in rounded billions in a note (Apple's 8.7 + 4.9) are not.
+    if (total === null || parts > total * 1.05) lines.depreciationAndAmortization = derived(parts, "Depreciation + amortization of intangibles");
+  }
+  const total = lines.depreciationAndAmortization;
+  if (total && amortization !== null && depreciation === null && amortization > total.value) {
+    lines.depreciationAndAmortization = derived(
+      total.value + amortization,
+      "Depreciation and amortization of property + amortization of intangibles (the tagged total is smaller than the amortization alone, so it leaves it out)",
+    );
+  }
+  const settled = lines.depreciationAndAmortization;
+  if (settled && inCostOfSales !== null && inCostOfSales > 2 * settled.value) {
+    lines.depreciationAndAmortization = derived(
+      settled.value + inCostOfSales,
+      "Depreciation and amortization + depreciation in cost of sales (more than twice the total, so not inside it)",
+    );
+  }
+}
+
 export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale, shareContext?: ShareContext): void {
   if (shareContext) {
     // One weighted count serves both when the company states no separate diluted figure: it reports no
@@ -716,10 +755,7 @@ export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale, s
     num(lines, "grossProfit") === null ? null : less(lines, "revenue", "grossProfit"),
   );
 
-  fill(lines, "depreciationAndAmortization", "Depreciation + amortization of intangibles", () => {
-    const depreciation = num(lines, "_depreciation");
-    return depreciation === null ? null : depreciation + (num(lines, "_amortizationOfIntangibles") ?? 0);
-  });
+  settleDepreciation(lines);
 
   fill(lines, "incomeBeforeTax", "Net income including noncontrolling interests + income tax expense", () => {
     const profit = num(lines, "_profitLoss") ?? num(lines, "netIncome");
@@ -969,10 +1005,7 @@ export function deriveCashFlow(lines: Lines, balanceNow: Lines | null, balanceBe
     const parent = num(lines, "_netIncomeParent");
     return parent === null ? null : parent + (num(lines, "_netIncomeNci") ?? 0);
   });
-  fill(lines, "depreciationAndAmortization", "Depreciation + amortization of intangibles", () => {
-    const depreciation = num(lines, "_depreciation");
-    return depreciation === null ? null : depreciation + (num(lines, "_amortizationOfIntangibles") ?? 0);
-  });
+  settleDepreciation(lines);
 
   // Few companies report one total for the change in working capital, so it is
   // measured from the balance sheet. Negative when working capital absorbed cash.
