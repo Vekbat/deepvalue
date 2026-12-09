@@ -11,10 +11,13 @@ import indexFile from "./companies.json";
 /**
  * covered: saved, and every accuracy gate passed.
  * covered-with-notes: saved, with one footnoted exception to a gate.
+ * covered-with-review: saved and open, but its default figures failed an output check (a DCF far from the price,
+ *   EBITDA that does not tie to pre-tax income, a missing capex or D&A line): the page says why in one line and
+ *   its headline leads with the comparables.
  * not-covered: listed, with the reason; there is no saved model.
  * pending: on the list, not yet captured or checked.
  */
-export type CoverageState = "covered" | "covered-with-notes" | "not-covered" | "pending";
+export type CoverageState = "covered" | "covered-with-notes" | "covered-with-review" | "not-covered" | "pending";
 
 export interface UniverseEntry {
   ticker: string;
@@ -34,6 +37,8 @@ export interface UniverseEntry {
    * covered company: a treatment of its figures a reader should know (a captive finance arm's debt left out).
    */
   note?: string;
+  /** For a covered-with-review company: why its default figures need review, in one plain sentence. */
+  review?: string;
   /** One of the 25 companies with hand-picked peers and golden tests. */
   featured?: boolean;
 }
@@ -51,7 +56,8 @@ export const UNIVERSE = indexFile as UniverseIndex;
 const bySymbol = new Map(UNIVERSE.entries.map((entry) => [entry.ticker, entry]));
 
 /** A company with a saved snapshot the app can open. */
-export const hasSnapshot = (entry: UniverseEntry): boolean => entry.state === "covered" || entry.state === "covered-with-notes";
+export const hasSnapshot = (entry: UniverseEntry): boolean =>
+  entry.state === "covered" || entry.state === "covered-with-notes" || entry.state === "covered-with-review";
 
 export function universeEntry(ticker: string): UniverseEntry | null {
   return bySymbol.get(ticker.trim().toUpperCase()) ?? null;

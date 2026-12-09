@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { ProviderUnavailableError } from "@/data/providers/types";
 import { resolveDataSources } from "@/data/sources";
 import { universeEntry } from "@/data/universe";
-import { availabilityNote, displayName, FEATURED } from "@/data/universe/directory";
+import { availabilityNote, displayName, FEATURED, reviewNote } from "@/data/universe/directory";
 
 /** Companies matching a ticker or a name, best match first. */
 export async function GET(request: Request) {
@@ -20,7 +20,8 @@ export async function GET(request: Request) {
         // On saved data, a company that is listed but does not open says why, in a few words.
         const entry = sources.demoFinancials ? universeEntry(ticker) : null;
         const note = entry ? availabilityNote(entry) : null;
-        return note ? { ticker, name, note } : { ticker, name };
+        const review = entry ? reviewNote(entry) : null;
+        return note ? { ticker, name, note } : review ? { ticker, name, review } : { ticker, name };
       }),
       // On saved data only, a company missing from the list cannot be opened by its ticker either.
       savedOnly: sources.demoFinancials,

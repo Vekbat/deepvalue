@@ -2,7 +2,7 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { Exhibit } from "@/components/ui/Exhibit";
 import { hasSnapshot, type UniverseEntry } from "@/data/universe";
-import { availabilityNote, displayName, sectors, UNIVERSE_AS_OF, UNIVERSE_COUNTS, type UniverseCounts } from "@/data/universe/directory";
+import { availabilityNote, displayName, reviewNote, sectors, UNIVERSE_AS_OF, UNIVERSE_COUNTS, type UniverseCounts } from "@/data/universe/directory";
 
 /** The anchor the not-found and company pages link to. */
 export const DIRECTORY_ID = "directory";
@@ -20,11 +20,20 @@ function sectorCounts(counts: UniverseCounts): string {
 function DirectoryRow({ entry }: { entry: UniverseEntry }) {
   const name = displayName(entry.name);
   if (hasSnapshot(entry)) {
+    const review = reviewNote(entry);
     return (
       <li className="border-b border-rule">
-        <Link href={`/company/${entry.ticker}`} className="grid min-h-8 grid-cols-[3.75rem_minmax(0,1fr)] items-center gap-2 hover:bg-panel">
+        <Link href={`/company/${entry.ticker}`} className={`grid min-h-8 grid-cols-[3.75rem_minmax(0,1fr)] gap-2 hover:bg-panel ${review ? "items-baseline py-1.5" : "items-center"}`}>
           <span className="font-semibold text-claret">{entry.ticker}</span>
-          <span className="truncate text-ink-2">{name}</span>
+          {review ? (
+            // Opens like any other; the second line says its default figures are under review, in words.
+            <span className="min-w-0">
+              <span className="block truncate text-ink-2">{name}</span>
+              <span className="block text-note leading-snug text-ink-3">{review}</span>
+            </span>
+          ) : (
+            <span className="truncate text-ink-2">{name}</span>
+          )}
         </Link>
       </li>
     );

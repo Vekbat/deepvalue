@@ -19,10 +19,11 @@ import type { CompanySnapshot } from "../../src/data/providers/demo";
 import { adjustedFinancials } from "../../src/workspace/adjustments";
 import { assembleWorkspace } from "../../src/workspace/load";
 import { evaluate, type DcfSettings } from "../../src/workspace/model";
-import { dataGates } from "./gates";
+import { claimsAhead, peerFigures } from "../../src/workspace/peers";
+import { dataGates, outputGates, reviewReason, type OutputGateFailure } from "./gates";
 import { DEMO_DIR, readManifest, writeManifest, type GateResult, type ManifestEntry } from "./manifest";
 
-export { dataGates };
+export { dataGates, outputGates };
 
 const value = (sourced: SourcedValue | null | undefined): number | null => sourced?.value ?? null;
 const pct = (x: number): string => `${(x * 100).toFixed(1)}%`;
@@ -89,8 +90,8 @@ export function bridgeFlag(enterpriseValue: number, equityValue: number, setting
   return `equity bridge deducts ${m(deductions)} against ${m(expected)} of net debt, minority book, preferred, pension and leases`;
 }
 
-/** Runs the default models: the DCF must compute, and the LBO solve or say why it cannot. */
-async function modelChecks(snapshot: CompanySnapshot): Promise<{ gate: GateResult; flags: string[] }> {
+/** Runs the default models: the DCF must compute, and the LBO solve or say why it cannot. Then the output gates. */
+async function modelChecks(snapshot: CompanySnapshot): Promise<{ gate: GateResult; flags: string[]; output: OutputGateFailure[] }> {
   const flags: string[] = [];
   try {
     const data = await assembleWorkspace(snapshot.financials, snapshot.quote, {
@@ -105,7 +106,7 @@ async function modelChecks(snapshot: CompanySnapshot): Promise<{ gate: GateResul
     const results = evaluate(financials, snapshot.quote, data.defaults);
     const dcf = results.dcf.base;
     if (!Number.isFinite(dcf.enterpriseValue) || !Number.isFinite(dcf.impliedSharePrice)) {
-      return { gate: fail(`DCF does not compute: ${dcf.errors.join("; ") || "not a number"}`), flags };
+      return { gate: fail(`DCF does not compute: ${dcf.errors.join("; ") || "not a number"}`), flags, output: [] };
     }
     const wacc = dcf.wacc.wacc;
     if (wacc < 0.05 || wacc > 0.14) flags.push(`WACC ${pct(wacc)}`);
@@ -122,9 +123,17 @@ async function modelChecks(snapshot: CompanySnapshot): Promise<{ gate: GateResul
     }
     const lbo = results.lbo.base;
     if (!lbo.ok) flags.push(`LBO: ${lbo.error.slice(0, 80)}`);
-    return { gate: pass, flags };
+    // The market's EV ÷ EBITDA as the Overview states it: price × diluted shares plus every claim ahead of the equity.
+    const subject = peerFigures(financials, snapshot.financials.identity.name, "LTM", price ?? null);
+    const claims = claimsAhead(subject, data.defaults.investmentsAsCash);
+    const evToEbitda =
+      price && subject.dilutedShares && claims !== null && subject.ebitda !== null && subject.ebitda > 0
+        ? (price * subject.dilutedShares + claims) / subject.ebitda
+        : null;
+    const output = outputGates(snapshot.financials, { evToEbitda, dcfToPrice: price ? dcf.impliedSharePrice / price : null });
+    return { gate: pass, flags, output };
   } catch (error) {
-    return { gate: fail(`model error: ${error instanceof Error ? error.message.slice(0, 120) : String(error)}`), flags };
+    return { gate: fail(`model error: ${error instanceof Error ? error.message.slice(0, 120) : String(error)}`), flags, output: [] };
   }
 }
 
@@ -134,6 +143,8 @@ export interface Finding {
   group: string | null;
   failures: Record<string, string>;
   flags: string[];
+  /** The output gates failed, each with its reason: the company is covered-with-review. */
+  review?: OutputGateFailure[];
 }
 
 async function main(): Promise<void> {
@@ -166,13 +177,23 @@ async function main(): Promise<void> {
     else if (dataFailed.length === 1 && entry.note) entry.state = "covered-with-notes";
     else entry.state = "pending";
     if (entry.featured && entry.state === "pending" && dataFailed.length === 0) entry.state = "covered";
+    // An open company whose default answer fails an output gate stays open, under review, with the reason in one line.
+    const review = reviewReason(model.output);
+    if (review && (entry.state === "covered" || entry.state === "covered-with-notes")) {
+      entry.state = "covered-with-review";
+      entry.review = review;
+    } else {
+      delete entry.review;
+    }
 
     for (const k of failed) gateFailures.set(k, (gateFailures.get(k) ?? 0) + 1);
     for (const f of flags) {
       const kind = f.replace(/\(.*?\)/g, "").replace(/(?<![a-z])-?\d[\d.,]*%?x?/g, "#").replace(/\s+/g, " ").trim();
       flagCounts.set(kind, (flagCounts.get(kind) ?? 0) + 1);
     }
-    if (failed.length || flags.length) findings.push({ ticker: entry.ticker, name: entry.name, group: entry.group, failures, flags });
+    if (failed.length || flags.length || model.output.length) {
+      findings.push({ ticker: entry.ticker, name: entry.name, group: entry.group, failures, flags, ...(model.output.length ? { review: model.output } : {}) });
+    }
   }
 
   await writeManifest(manifest);
@@ -182,6 +203,11 @@ async function main(): Promise<void> {
   for (const [k, n] of [...gateFailures].sort((a, b) => b[1] - a[1])) console.log(`  ${k.padEnd(10)} ${n}`);
   console.log("\nFlags:");
   for (const [k, n] of [...flagCounts].sort((a, b) => b[1] - a[1])) console.log(`  ${String(n).padStart(4)}  ${k}`);
+  const reviewed = findings.filter((f) => f.review);
+  const byGate = new Map<string, number>();
+  for (const f of reviewed) for (const r of f.review!) byGate.set(r.gate, (byGate.get(r.gate) ?? 0) + 1);
+  console.log(`\nOutput gates: ${reviewed.length} companies fail one (${[...byGate].map(([k, n]) => `${k} ${n}`).join(", ")})`);
+  for (const f of reviewed) console.log(`  ${f.ticker.padEnd(6)} ${f.review!.map((r) => r.gate).join(", ")}: ${f.review![0]!.reason}`);
   console.log("\nCompanies failing a data gate:");
   for (const f of findings) {
     const data = Object.entries(f.failures).filter(([k]) => k !== "price");

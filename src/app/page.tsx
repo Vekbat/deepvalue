@@ -27,7 +27,7 @@ export default async function Home({ searchParams }: PageProps) {
       <Landing
         data={loaded.data}
         companies={companies}
-        coverage={{ saved: UNIVERSE_COUNTS.saved, withNotes: UNIVERSE_COUNTS.withNotes }}
+        coverage={{ saved: UNIVERSE_COUNTS.saved, withNotes: UNIVERSE_COUNTS.withNotes, underReview: UNIVERSE_COUNTS.underReview }}
         directory={<Directory />}
       />
     );

@@ -46,7 +46,7 @@ export async function readManifest(): Promise<Manifest> {
   return JSON.parse(await readFile(MANIFEST_PATH, "utf8")) as Manifest;
 }
 
-const STATE_ORDER: Record<CoverageState, number> = { covered: 0, "covered-with-notes": 1, pending: 2, "not-covered": 3 };
+const STATE_ORDER: Record<CoverageState, number> = { covered: 0, "covered-with-notes": 1, "covered-with-review": 2, pending: 3, "not-covered": 4 };
 
 /** Writes the manifest, sorted by ticker, and the app's index from it. */
 export async function writeManifest(manifest: Manifest): Promise<void> {
@@ -55,7 +55,7 @@ export async function writeManifest(manifest: Manifest): Promise<void> {
   const index: UniverseIndex = {
     description: manifest.description,
     asOf: manifest.asOf,
-    entries: manifest.entries.map(({ ticker, name, cik, sic, group, gicsSector, state, reason, note, featured }) => ({
+    entries: manifest.entries.map(({ ticker, name, cik, sic, group, gicsSector, state, reason, note, review, featured }) => ({
       ticker,
       name,
       cik,
@@ -65,7 +65,9 @@ export async function writeManifest(manifest: Manifest): Promise<void> {
       state,
       ...(reason ? { reason } : {}),
       // A covered company's note explains a treatment of its figures (a finance arm's debt left out).
-      ...(note && (state === "covered-with-notes" || state === "covered") ? { note } : {}),
+      ...(note && (state === "covered-with-notes" || state === "covered" || state === "covered-with-review") ? { note } : {}),
+      // Why a company's default figures need review, in one line.
+      ...(review && state === "covered-with-review" ? { review } : {}),
       ...(featured ? { featured } : {}),
     })),
   };
@@ -73,7 +75,7 @@ export async function writeManifest(manifest: Manifest): Promise<void> {
 }
 
 export function countByState(manifest: Manifest): Record<CoverageState, number> {
-  const counts: Record<CoverageState, number> = { covered: 0, "covered-with-notes": 0, pending: 0, "not-covered": 0 };
+  const counts: Record<CoverageState, number> = { covered: 0, "covered-with-notes": 0, "covered-with-review": 0, pending: 0, "not-covered": 0 };
   for (const entry of manifest.entries) counts[entry.state] += 1;
   return counts;
 }
