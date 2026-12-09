@@ -784,6 +784,31 @@ describe("revenue when a company tags a part of it and the total with different 
   });
 });
 
+describe("capital expenditure under other tags", () => {
+  const capexRows = (facts: Facts) => facts.PaymentsToAcquirePropertyPlantAndEquipment!;
+
+  it("reads a utility's plant additions net of disposals (Dominion) and an oil producer's drilling spend (Diamondback)", () => {
+    for (const tag of ["PaymentsForProceedsFromProductiveAssets", "PaymentsToExploreAndDevelopOilAndGasProperties"]) {
+      const facts = baseFacts();
+      facts[tag] = capexRows(facts);
+      delete facts.PaymentsToAcquirePropertyPlantAndEquipment;
+      const company = build(facts);
+      expect(company.annual.cashFlowStatements.at(-1)!.capitalExpenditure).toMatchObject({ value: -52, source: { tag } });
+      expect(value(company.ltm.cashFlowStatement!.capitalExpenditure)).toBe(-(52 + 51 - 36));
+    }
+  });
+
+  it("does not read the last twelve months from a tag that is a small part of the year's figure (Dow's 10-Qs)", () => {
+    const facts = baseFacts();
+    // The 10-Qs of the year in progress drop the main tag; a tag for a small part of the spending carries on.
+    facts.PaymentsToAcquirePropertyPlantAndEquipment = capexRows(facts).filter((row) => !row.end.startsWith("2026"));
+    facts.PaymentsToExploreAndDevelopOilAndGasProperties = yearToDateOnly([...yearOf(2025, [1, 1, 1, 1]), ...partialYear(2026, [1, 1, 1])]);
+    const company = build(facts);
+    expect(company.annual.cashFlowStatements.at(-1)!.capitalExpenditure).toMatchObject({ value: -52, source: { tag: "PaymentsToAcquirePropertyPlantAndEquipment" } });
+    expect(company.ltm.cashFlowStatement!.capitalExpenditure).toBeNull();
+  });
+});
+
 describe("a quarter whose start is unknown", () => {
   // The second-quarter 10-Q is missing from the SEC's data, so the third quarter's start is not known.
   const withoutQ2 = (): Facts => {

@@ -473,6 +473,13 @@ export const LINE_RULES: LineRule[] = [
     outflow("PaymentsForCapitalImprovements"),
     outflow("PaymentsForConstructionInProcess"),
     outflow("PaymentsToAcquireOtherProductiveAssets"),
+    // Oil and gas producers' drilling and development spending (Diamondback), and its broader name.
+    outflow("PaymentsToExploreAndDevelopOilAndGasProperties"),
+    outflow("PaymentsToAcquireOilAndGasPropertyAndEquipment"),
+    // Equipment bought (Ralph Lauren's capital expenditure since 2025).
+    outflow("PaymentsToAcquireMachineryAndEquipment"),
+    // Plant additions net of the little sold, a utility's construction line (Dominion since 2023).
+    { tag: "PaymentsForProceedsFromProductiveAssets", sign: -1, note: "net of proceeds from assets sold" },
   ]),
   usd("cashFlow", "acquisitionsNet", [outflow("PaymentsToAcquireBusinessesNetOfCashAcquired")]),
   usd("cashFlow", "investingCashFlow", [

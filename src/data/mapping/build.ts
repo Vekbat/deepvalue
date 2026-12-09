@@ -531,8 +531,13 @@ class Resolver {
 
   private lastTwelveMonthsOneTag(rule: LineRule, lastYear: FiscalYear, currentYear: FiscalYear, quarter: Quarter): SourcedValue | null {
     const lastEnd = lastYear.end!;
+    // A tag whose fiscal year is far smaller than the line's own figure for that year is a part of the line, kept
+    // in the 10-Qs after the main tag was dropped (Dow's oil and gas spending, 157M of 2,479M of capital spending).
+    // Not for lines that take the largest of their tags, whose other tags are parts by design (impairments).
+    const yearFigure = rule.pick === "largest" ? 0 : Math.abs(this.fullYear(rule, lastYear)?.value ?? 0);
     return this.pick(rule, (candidate) => {
       const full = this.index.duration(candidate.tag, rule.unit, lastYear.start, lastEnd);
+      if (full && yearFigure > 0 && Math.abs(full.val) < yearFigure * 0.5) return null;
       const current = this.yearToDate(rule, candidate, currentYear, quarter);
       const prior = this.sameSpanAYearEarlier(rule, candidate, lastYear, current, this.yearToDate(rule, candidate, lastYear, quarter));
       if (full && rule.annualOnly && !current && !prior) {
