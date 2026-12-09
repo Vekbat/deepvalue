@@ -1,0 +1,84 @@
+{
+ "source": "Yahoo Finance chart data (closes and currency rates) and fundamentals series (shares outstanding); ownership from the annual reports quoted",
+ "retrieved": "2026-12-09",
+ "parents": {
+  "LVS": {
+   "subsidiary": "Sands China",
+   "symbol": "1928.HK",
+   "currency": "HKD",
+   "price": 10.16,
+   "usdPerUnit": 0.12764,
+   "priceDate": "2026-12-08",
+   "shares": 8093379566,
+   "sharesAsOf": "2026-06-30",
+   "parentShare": 0.748,
+   "ownershipSource": "Las Vegas Sands 10-K for 2025: \"74.80% ownership of Sands China Ltd\"",
+   "minorityValueUsd": 2644908623
+  },
+  "WYNN": {
+   "subsidiary": "Wynn Macau",
+   "symbol": "1128.HK",
+   "currency": "HKD",
+   "price": 3.835,
+   "usdPerUnit": 0.12764,
+   "priceDate": "2026-12-08",
+   "shares": 5239417465,
+   "sharesAsOf": "2026-06-30",
+   "parentShare": 0.72,
+   "ownershipSource": "Wynn Resorts 10-K for 2025: \"owned approximately 72% of Wynn Macau, Limited\"",
+   "minorityValueUsd": 718113232
+  },
+  "MGM": {
+   "subsidiary": "MGM China",
+   "symbol": "2282.HK",
+   "currency": "HKD",
+   "price": 9.63,
+   "usdPerUnit": 0.12764,
+   "priceDate": "2026-12-08",
+   "shares": 3799703801,
+   "sharesAsOf": "2026-06-30",
+   "parentShare": 0.56,
+   "ownershipSource": "MGM Resorts 10-K for 2025: \"we own approximately 56% of MGM China\"",
+   "minorityValueUsd": 2055016124
+  },
+  "MPC": {
+   "subsidiary": "MPLX",
+   "symbol": "MPLX",
+   "currency": "USD",
+   "price": 59.09,
+   "usdPerUnit": 1,
+   "priceDate": "2026-12-08",
+   "shares": 1013208863,
+   "sharesAsOf": "2026-09-30",
+   "parentShare": 0.64,
+   "ownershipSource": "Marathon Petroleum 10-K for 2025: \"approximately 64 percent of the outstanding MPLX common units\"",
+   "minorityValueUsd": 21553384273
+  },
+  "XOM": {
+   "subsidiary": "Imperial Oil",
+   "symbol": "IMO",
+   "currency": "USD",
+   "price": 123.44,
+   "usdPerUnit": 1,
+   "priceDate": "2026-12-08",
+   "shares": 472011797,
+   "sharesAsOf": "2026-09-30",
+   "parentShare": 0.696,
+   "ownershipSource": "Imperial Oil 10-K for 2025: \"ExxonMobil owns approximately 69.6 percent of the outstanding shares\"",
+   "minorityValueUsd": 17712601762
+  },
+  "NWSA": {
+   "subsidiary": "REA Group",
+   "symbol": "REA.AX",
+   "currency": "AUD",
+   "price": 161.68,
+   "usdPerUnit": 0.658,
+   "priceDate": "2026-12-08",
+   "shares": 130859812,
+   "sharesAsOf": "2026-06-30",
+   "parentShare": 0.62,
+   "ownershipSource": "News Corp 10-K for fiscal 2026: \"its 62.0% interest in REA Group\"",
+   "minorityValueUsd": 5290199117
+  }
+ }
+}

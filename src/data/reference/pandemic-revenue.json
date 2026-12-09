@@ -1,0 +1,492 @@
+{
+ "source": "SEC EDGAR XBRL company facts, each company's latest 10-K stating the year",
+ "url": "https://www.sec.gov/edgar/sec-api-documentation",
+ "method": "Revenue in the fiscal year ending Apr 1, 2019 to Mar 31, 2020 and in the year after it; listed when it fell by more than 15%.",
+ "retrieved": "2026-12-09",
+ "companies": {
+  "ABNB": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 4805239000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 3378199000
+   },
+   "fall": 0.297
+  },
+  "BA": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 76559000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 58158000000
+   },
+   "fall": 0.24
+  },
+  "BKNG": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 15066000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 6796000000
+   },
+   "fall": 0.549
+  },
+  "CAT": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 53800000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 41748000000
+   },
+   "fall": 0.224
+  },
+  "CCL": {
+   "before": {
+    "end": "2019-11-30",
+    "revenue": 20825000000
+   },
+   "after": {
+    "end": "2020-11-30",
+    "revenue": 5595000000
+   },
+   "fall": 0.731
+  },
+  "CMI": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 23571000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 19811000000
+   },
+   "fall": 0.16
+  },
+  "COP": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 36670000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 19256000000
+   },
+   "fall": 0.475
+  },
+  "CVX": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 146516000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 94692000000
+   },
+   "fall": 0.354
+  },
+  "DAL": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 47007000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 17095000000
+   },
+   "fall": 0.636
+  },
+  "DVN": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 6674000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 4828000000
+   },
+   "fall": 0.277
+  },
+  "EOG": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 17380000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 11032000000
+   },
+   "fall": 0.365
+  },
+  "EQT": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 4416484000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 3058843000
+   },
+   "fall": 0.307
+  },
+  "ETN": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 21390000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 17858000000
+   },
+   "fall": 0.165
+  },
+  "EXE": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 8532000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 5240000000
+   },
+   "fall": 0.386
+  },
+  "EXPE": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 12067000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 5199000000
+   },
+   "fall": 0.569
+  },
+  "F": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 155900000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 127144000000
+   },
+   "fall": 0.184
+  },
+  "FANG": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 3964000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 2813000000
+   },
+   "fall": 0.29
+  },
+  "GE": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 90221000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 75833000000
+   },
+   "fall": 0.159
+  },
+  "HAL": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 22408000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 14445000000
+   },
+   "fall": 0.355
+  },
+  "HLT": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 9452000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 4307000000
+   },
+   "fall": 0.544
+  },
+  "HWM": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 7098000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 5259000000
+   },
+   "fall": 0.259
+  },
+  "LUV": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 22428000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 9048000000
+   },
+   "fall": 0.597
+  },
+  "LVS": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 12127000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 2940000000
+   },
+   "fall": 0.758
+  },
+  "LYB": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 34727000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 27753000000
+   },
+   "fall": 0.201
+  },
+  "LYV": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 11547969000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 1861178000
+   },
+   "fall": 0.839
+  },
+  "MAR": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 20972000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 10571000000
+   },
+   "fall": 0.496
+  },
+  "MGM": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 12899672000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 5162082000
+   },
+   "fall": 0.6
+  },
+  "MPC": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 111148000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 69779000000
+   },
+   "fall": 0.372
+  },
+  "NCLH": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 6462376000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 1279908000
+   },
+   "fall": 0.802
+  },
+  "OKE": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 10164367000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 8542242000
+   },
+   "fall": 0.16
+  },
+  "PCAR": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 25599700000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 18728500000
+   },
+   "fall": 0.268
+  },
+  "PSX": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 107293000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 64129000000
+   },
+   "fall": 0.402
+  },
+  "RCL": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 10950661000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 2208805000
+   },
+   "fall": 0.798
+  },
+  "RL": {
+   "before": {
+    "end": "2020-03-28",
+    "revenue": 6159800000
+   },
+   "after": {
+    "end": "2021-03-27",
+    "revenue": 4400800000
+   },
+   "fall": 0.286
+  },
+  "ROST": {
+   "before": {
+    "end": "2020-02-01",
+    "revenue": 16039073000
+   },
+   "after": {
+    "end": "2021-01-30",
+    "revenue": 12531565000
+   },
+   "fall": 0.219
+  },
+  "SLB": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 32917000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 23601000000
+   },
+   "fall": 0.283
+  },
+  "TJX": {
+   "before": {
+    "end": "2020-02-01",
+    "revenue": 41716977000
+   },
+   "after": {
+    "end": "2021-01-30",
+    "revenue": 32136962000
+   },
+   "fall": 0.23
+  },
+  "TPL": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 490496000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 302564000
+   },
+   "fall": 0.383
+  },
+  "TPR": {
+   "before": {
+    "end": "2019-06-29",
+    "revenue": 6027100000
+   },
+   "after": {
+    "end": "2020-06-27",
+    "revenue": 4961400000
+   },
+   "fall": 0.177
+  },
+  "UAL": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 43259000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 15355000000
+   },
+   "fall": 0.645
+  },
+  "ULTA": {
+   "before": {
+    "end": "2020-02-01",
+    "revenue": 7398068000
+   },
+   "after": {
+    "end": "2021-01-30",
+    "revenue": 6151953000
+   },
+   "fall": 0.168
+  },
+  "VLO": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 108324000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 64912000000
+   },
+   "fall": 0.401
+  },
+  "WYNN": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 6611099000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 2095861000
+   },
+   "fall": 0.683
+  },
+  "XOM": {
+   "before": {
+    "end": "2019-12-31",
+    "revenue": 264938000000
+   },
+   "after": {
+    "end": "2020-12-31",
+    "revenue": 181502000000
+   },
+   "fall": 0.315
+  }
+ }
+}
