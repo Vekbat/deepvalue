@@ -155,6 +155,8 @@ export interface DcfSettings {
     cappedFrom?: string;
     /** True when the rating was held at Baa2/BBB because the company holds more cash than debt. */
     heldForCash?: boolean;
+    /** Set when the rating was held at Baa2/BBB because EBITDA covers interest more than four times: the median cover. */
+    ebitdaCover?: number;
   } | null;
   /**
    * Where the debt weight and the beta's leverage came from: the peers' median at market value (a target structure),
@@ -494,6 +496,7 @@ export function defaultDcfSettings(
       periods: rating.periods,
       ...(rating.cappedFrom ? { cappedFrom: rating.cappedFrom } : {}),
       ...(rating.heldForCash ? { heldForCash: true } : {}),
+      ...(rating.ebitdaCover !== undefined ? { ebitdaCover: rating.ebitdaCover } : {}),
     },
     capitalBasis,
     debtWeightBasis,
@@ -518,6 +521,8 @@ export const RATING_YEARS = 3;
 export const WEAKEST_RATING = "B3/B-";
 /** The weakest grade for a company holding more cash than debt: Baa2/BBB, the lowest investment grade in the table. */
 export const NET_CASH_RATING = "Baa2/BBB";
+/** EBITDA ÷ interest above which a company is rated no lower than NET_CASH_RATING, whatever its EBIT cover. */
+export const EBITDA_COVER_FLOOR = 4;
 
 /**
  * The synthetic credit rating: the median of three years' interest cover (EBIT ÷ interest), each on the statements as
@@ -530,7 +535,16 @@ export const NET_CASH_RATING = "Baa2/BBB";
 export function creditRatingFor(
   financials: HistoricalFinancials,
   options: { netCash: boolean; hasDebt: boolean; holdsNetCash?: boolean },
-): { rating: string; spread: number; interestCover: number | null; periods: { label: string; cover: number | null }[]; cappedFrom?: string; heldForCash?: boolean } {
+): {
+  rating: string;
+  spread: number;
+  interestCover: number | null;
+  periods: { label: string; cover: number | null }[];
+  cappedFrom?: string;
+  heldForCash?: boolean;
+  /** Set when the rating was held at Baa2/BBB because EBITDA covers interest more than four times: that median cover. */
+  ebitdaCover?: number;
+} {
   const annual = financials.annual.incomeStatements;
   const latestYear = annual.at(-1);
   const ltm = financials.ltm.incomeStatement;
@@ -538,7 +552,7 @@ export function creditRatingFor(
     ...(ltm && (!latestYear || ltm.date > latestYear.date) ? [{ label: "the last twelve months", income: ltm }] : []),
     ...[...annual].reverse().map((income) => ({ label: `FY${income.fiscalYear}`, income })),
   ];
-  const periods: { label: string; cover: number | null; profit: number }[] = [];
+  const periods: { label: string; cover: number | null; profit: number; ebitdaCover: number | null }[] = [];
   // Interest the filings do not give, at a company with debt, in a year beside others of the three that do give it
   // (Genuine Parts' twelve months, its quarterly filings untagged): that year cannot be rated, so an older one is taken.
   // A company that gives interest in none of the three is rated as one with none to pay (DoorDash's notes carry none).
@@ -553,12 +567,11 @@ export function creditRatingFor(
     const gross = Math.max(finite(income.interestExpense), 0);
     const earned = Math.max(finite(income.interestIncome), 0);
     let cover: number | null;
+    const interest = options.netCash ? gross - earned : gross;
     if (options.netCash && earned >= gross && gross > 0) cover = (ebit + earned) / gross;
-    else {
-      const interest = options.netCash ? gross - earned : gross;
-      cover = interest > 0 ? ebit / interest : null;
-    }
-    periods.push({ label, cover, profit: options.netCash ? ebit + earned : ebit });
+    else cover = interest > 0 ? ebit / interest : null;
+    const ebitda = typeof income.ebitda === "number" && Number.isFinite(income.ebitda) ? income.ebitda : null;
+    periods.push({ label, cover, profit: options.netCash ? ebit + earned : ebit, ebitdaCover: ebitda !== null && interest > 0 ? ebitda / interest : null });
   }
   // A period with no interest to cover counts as the top grade if it made an operating profit, the bottom if not.
   const effective = periods.map((p) => p.cover ?? (p.profit > 0 ? Number.POSITIVE_INFINITY : 0));
@@ -570,7 +583,18 @@ export function creditRatingFor(
   // dip in its earnings says, so it is rated no lower than Baa2/BBB, the table's lowest investment grade. Any other is
   // held at no lower than B3/B−.
   const cashCovers = options.holdsNetCash ?? options.netCash;
-  const floor = CREDIT_RATINGS.grades.find((g) => g.rating === (cashCovers ? NET_CASH_RATING : WEAKEST_RATING))!;
+  // EBIT is after depreciation and the amortisation of acquired intangibles, neither paid out in cash in the year: a
+  // company whose EBITDA covers its interest more than four times over the same periods (Viatris' 6.0x, its EBIT almost all
+  // amortisation of the Mylan and Upjohn intangibles; Baxter's 4.6x; International Paper's 5.0x) services its debt like
+  // an investment-grade borrower, and is rated no lower than Baa2/BBB, the table's lowest investment grade.
+  const ebitdaCovers = periods.map((p) => p.ebitdaCover).filter((c): c is number => c !== null).sort((a, b) => a - b);
+  const ebitdaMid = Math.floor(ebitdaCovers.length / 2);
+  const ebitdaCover =
+    ebitdaCovers.length === periods.length && ebitdaCovers.length > 0
+      ? ebitdaCovers.length % 2 ? ebitdaCovers[ebitdaMid]! : (ebitdaCovers[ebitdaMid - 1]! + ebitdaCovers[ebitdaMid]!) / 2
+      : null;
+  const earnsInvestmentGrade = ebitdaCover !== null && ebitdaCover > EBITDA_COVER_FLOOR;
+  const floor = CREDIT_RATINGS.grades.find((g) => g.rating === (cashCovers || earnsInvestmentGrade ? NET_CASH_RATING : WEAKEST_RATING))!;
   const capped = grade.spread > floor.spread;
   const allNull = periods.length > 0 && periods.every((p) => p.cover === null);
   return {
@@ -580,6 +604,7 @@ export function creditRatingFor(
     periods: periods.map(({ label, cover }) => ({ label, cover })),
     ...(capped ? { cappedFrom: grade.rating } : {}),
     ...(capped && cashCovers ? { heldForCash: true } : {}),
+    ...(capped && !cashCovers && earnsInvestmentGrade ? { ebitdaCover: ebitdaCover! } : {}),
   };
 }
 

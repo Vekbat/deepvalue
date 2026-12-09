@@ -241,6 +241,9 @@ function costOfDebtBasis(defaults: WorkspaceInputs): string {
   if (rating.cappedFrom && rating.heldForCash) {
     return `Starting value: the risk-free rate plus Damodaran's default spread for a ${rating.rating.replace("-", "−")} rating, the table's lowest investment grade. ${cover.charAt(0).toUpperCase()}${cover.slice(1)} alone earns ${rating.cappedFrom}, but the company holds more cash than debt and could repay its lenders from it, so its debt is not a junk credit.${tail}`;
   }
+  if (rating.cappedFrom && rating.ebitdaCover !== undefined) {
+    return `Starting value: the risk-free rate plus Damodaran's default spread for a ${rating.rating.replace("-", "−")} rating, the table's lowest investment grade. ${cover.charAt(0).toUpperCase()}${cover.slice(1)} alone earns ${rating.cappedFrom}, but EBIT is after depreciation and the amortisation of acquired intangibles, neither paid out in cash in the year: EBITDA covers interest ${rating.ebitdaCover.toFixed(1)} times over the same periods, more than the four times an investment-grade borrower's does.${tail}`;
+  }
   if (rating.cappedFrom) {
     return `Starting value: the risk-free rate plus Damodaran's default spread for a B3/B− rating, the weakest single-B grade. ${cover.charAt(0).toUpperCase()}${cover.slice(1)} alone earns ${rating.cappedFrom}, but a member of the index is a going concern, and a CCC or lower spread prices a default the market expects, not what the company pays to borrow.${tail}`;
   }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ltmBasisChecks, outputChecks, type OutputCheckInput } from "@/data/universe/checks";
 import { adjustedFinancials, defaultEbitdaAdjustments, gainBorne, upsideQuarters } from "@/workspace/adjustments";
+import { creditRatingFor } from "@/workspace/model";
 import { incomeStatement, type HistoricalFinancials } from "@/engines/shared/financials";
 
 /** The fixes from the IB VP's sixth review, on made-up figures; the companies he named are checked on saved data in ib6Data.test.ts. */
@@ -119,6 +120,41 @@ describe("a quarter lifted by a gain (item 3)", () => {
     expect(defaultEbitdaAdjustments(tagged).disposalGains).toBe(1000);
     // The third quarter peaks every year.
     expect(upsideQuarters(quarters([0.19, 0.19, 0.19, 0.38, 0.19, 0.19, 0.19, 0.38]))).toEqual([]);
+  });
+});
+
+/** Three periods' EBIT, EBITDA and interest: two fiscal years and the last twelve months. */
+function rated(periods: { ebit: number; ebitda: number; interest: number }[]): HistoricalFinancials {
+  const income = (p: (typeof periods)[number], fiscalYear: number, date: string, period: "FY" | "LTM") =>
+    incomeStatement({ date, fiscalYear, period, revenue: 10_000 * M, operatingIncome: p.ebit * M, ebitda: p.ebitda * M, interestExpense: p.interest * M });
+  const years = periods.slice(0, -1);
+  return {
+    symbol: "TEST",
+    currency: "USD",
+    annual: { incomeStatements: years.map((p, i) => income(p, 2024 + i, `${2024 + i}-12-31`, "FY")), balanceSheets: [], cashFlowStatements: [] },
+    quarterly: { incomeStatements: [], balanceSheets: [], cashFlowStatements: [] },
+    ltm: { incomeStatement: income(periods.at(-1)!, 2026, "2026-09-30", "LTM"), balanceSheet: null, cashFlowStatement: null },
+  };
+}
+
+describe("the rating before the amortisation of acquired intangibles (item 4)", () => {
+  it("rates a company whose EBITDA covers interest more than four times no lower than Baa2/BBB (Viatris)", () => {
+    // EBIT after 2.4bn of amortisation covers interest under once; EBITDA, 5.2x to 6.0x.
+    const rating = creditRatingFor(rated([{ ebit: 331, ebitda: 3_224, interest: 550 }, { ebit: 274, ebitda: 3_072, interest: 471 }, { ebit: 26, ebitda: 2_838, interest: 473 }]), { netCash: false, hasDebt: true });
+    expect(rating.rating).toBe("Baa2/BBB");
+    expect(rating.cappedFrom).toBe("C2/C");
+    expect(rating.ebitdaCover).toBeCloseTo(6.0, 1);
+  });
+
+  it("holds a company whose EBITDA covers interest four times or less at B3/B− as before", () => {
+    const rating = creditRatingFor(rated([{ ebit: 100, ebitda: 1_500, interest: 500 }, { ebit: 100, ebitda: 1_900, interest: 500 }, { ebit: 100, ebitda: 2_000, interest: 500 }]), { netCash: false, hasDebt: true });
+    expect(rating.rating).toBe("B3/B-");
+    expect(rating.ebitdaCover).toBeUndefined();
+  });
+
+  it("leaves a rating the EBIT cover sets above BBB alone", () => {
+    const rating = creditRatingFor(rated([{ ebit: 3_000, ebitda: 4_000, interest: 500 }, { ebit: 3_000, ebitda: 4_000, interest: 500 }, { ebit: 3_000, ebitda: 4_000, interest: 500 }]), { netCash: false, hasDebt: true });
+    expect(rating.rating).toBe("A1/A+");
   });
 });
 
