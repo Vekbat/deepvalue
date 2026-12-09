@@ -128,11 +128,16 @@ function filedChange(income: IncomeStatement, withLeases: boolean): PeriodChange
  * Returns the same object when nothing changes, so results computed on it are reused.
  */
 export function adjustedFinancials(financials: HistoricalFinancials, adjustments: EbitdaAdjustments): HistoricalFinancials {
-  if (isUnadjusted(adjustments)) return financials;
+  if (!adjustments.apply) return financials;
   const withLeases = adjustments.leaseCosts > 0;
 
+  // Each fiscal year takes out its own filed one-offs, whether or not the last twelve months have any: an
+  // impairment two years ago (Take-Two's, Viatris') would otherwise stay in the margins the models start from.
   const annualChanges = financials.annual.incomeStatements.map((income) => filedChange(income, withLeases));
   const ltmIncome = financials.ltm.incomeStatement;
+  const changesNothing = (change: PeriodChange): boolean =>
+    change.ebitda === 0 && change.operatingIncome === 0 && change.depreciation === 0 && change.interest === 0;
+  if (isUnadjusted(adjustments) && annualChanges.every(changesNothing)) return financials;
   let ltmChange: PeriodChange | null = null;
   if (ltmIncome) {
     const filedLease = leaseCosts(ltmIncome);

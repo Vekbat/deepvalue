@@ -72,10 +72,23 @@ describe("EBITDA adjustments", () => {
     expect(adjusted.annual.incomeStatements[0]!.ebitda).toBe(200 * M);
   });
 
+  it("takes a fiscal year's own impairment out though the last twelve months have no one-offs (Take-Two, Viatris)", () => {
+    const financials = company({});
+    financials.annual.incomeStatements[0] = { ...financials.annual.incomeStatements[0]!, restructuringCharges: null, impairmentCharges: 300 * M, ebitda: -110 * M };
+    const adjustments = defaultEbitdaAdjustments(financials);
+    expect(adjustmentTotal(adjustments)).toBe(0);
+    const adjusted = adjustedFinancials(financials, adjustments);
+    expect(adjusted.annual.incomeStatements[0]!.ebitda).toBe(190 * M);
+    expect(adjusted.ltm.incomeStatement!.ebitda).toBe(200 * M);
+  });
+
   it("returns the very same statements when nothing is adjusted", () => {
     const financials = company({});
     expect(adjustedFinancials(financials, NO_ADJUSTMENTS)).toBe(financials);
     expect(adjustedFinancials(financials, { ...defaultEbitdaAdjustments(financials), apply: false })).toBe(financials);
+    const nothingFiled = company({});
+    nothingFiled.annual.incomeStatements[0] = { ...nothingFiled.annual.incomeStatements[0]!, restructuringCharges: null };
+    expect(adjustedFinancials(nothingFiled, defaultEbitdaAdjustments(nothingFiled))).toBe(nothingFiled);
   });
 
   it("puts IFRS 16 rent back into EBITDA, moving it out of depreciation and interest", () => {
