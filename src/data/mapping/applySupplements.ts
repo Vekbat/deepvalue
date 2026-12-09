@@ -121,6 +121,12 @@ export const TARGETS: Record<SupplementLine, Target> = {
     tags: ["CashAndCashEquivalentsAtCarryingValue", "CashAndCashEquivalentsAtCarryingValueIncludingDiscontinuedOperations", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents", "Cash"],
     pick: "first",
   },
+  shortTermInvestments: {
+    tag: "ShortTermInvestments",
+    unit: "USD",
+    tags: ["ShortTermInvestments", "MarketableSecuritiesCurrent", "AvailableForSaleSecuritiesDebtSecuritiesCurrent", "OtherShortTermInvestments"],
+    pick: "first",
+  },
   operatingCashFlow: {
     tag: "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
     unit: "USD",

@@ -261,3 +261,13 @@ describe("joining a predecessor's and a successor's stubs", () => {
     expect(year("NetIncomeLoss", "USD")).toBeUndefined();
   });
 });
+
+describe("a current portion larger than the long-term total it is tagged with", () => {
+  it("is not turned into negative long-term debt", () => {
+    const facts = companyFacts();
+    facts.facts["us-gaap"]!.LongTermDebtCurrent = { units: { USD: [row(K25, undefined, "2025-12-31", 1000 * M)] } };
+    const sheet = build(facts).annual.balanceSheets[1]!;
+    expect(sheet.longTermDebt?.value ?? 0).toBeGreaterThanOrEqual(0);
+    expect(sheet.totalDebt?.value ?? 0).toBeGreaterThanOrEqual(0);
+  });
+});

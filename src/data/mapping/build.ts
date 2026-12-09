@@ -1053,9 +1053,12 @@ export function deriveBalance(lines: Lines, noDebt?: (lines: Lines) => NoDebtEvi
   if (withLeases !== null && reportedLong !== null && withLeases > reportedLong && !(longTotal !== null && num(lines, "shortTermDebt") && withLeases >= longTotal * SAME_DEBT.low)) {
     lines.longTermDebt = derived(withLeases, "Long-term debt and finance lease obligations, non-current (larger than long-term debt alone)");
   }
-  fill(lines, "longTermDebt", "Long-term debt − current portion", () =>
-    less(lines, "_longTermDebtTotal", "_longTermDebtCurrent"),
-  );
+  // Never below zero: a current portion larger than the total tagged with it is two different figures (Vylor's
+  // carve-out balance sheet tags 782m due within a year against a long-term total of 0), not negative debt.
+  fill(lines, "longTermDebt", "Long-term debt − current portion", () => {
+    const difference = less(lines, "_longTermDebtTotal", "_longTermDebtCurrent");
+    return difference === null || difference < 0 ? null : difference;
+  });
   // A utility that shows long-term debt within its capitalization, untagged, but tags every other liability
   // (Consolidated Edison's 10-Qs): long-term debt is what the balance sheet leaves for it.
   fill(lines, "longTermDebt", "Total liabilities and equity − equity − temporary equity − current liabilities − non-current liabilities other than long-term debt", () => {

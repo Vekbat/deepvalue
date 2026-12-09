@@ -24,6 +24,7 @@ export type SupplementLine =
   | "depreciationAndAmortization"
   | "capitalExpenditure"
   | "cashAndCashEquivalents"
+  | "shortTermInvestments"
   | "totalAssets"
   | "operatingCashFlow"
   | "shortTermDebt"
@@ -107,6 +108,16 @@ function debt(ticker: string, short: ConceptRead[], long: ConceptRead[], label: 
   return [
     { ticker, line: "shortTermDebt", read: short, combine, mode: "replace", label: `${label}, due within a year`, why },
     { ticker, line: "longTermDebt", read: long, combine, mode: "replace", label: `${label}, due after a year`, why },
+  ];
+}
+
+/** Cash, and marketable securities where the company holds them, read for the same business as its debt. */
+function cash(ticker: string, reads: { cash: ConceptRead[]; securities?: ConceptRead[] }, label: string, why: string): SupplementRule[] {
+  return [
+    { ticker, line: "cashAndCashEquivalents", read: reads.cash, combine: "first", mode: "replace", label: `${label}: cash and cash equivalents`, why },
+    ...(reads.securities
+      ? [{ ticker, line: "shortTermInvestments" as const, read: reads.securities, combine: "first" as const, mode: "replace" as const, label: `${label}: marketable securities`, why }]
+      : []),
   ];
 }
 
@@ -212,6 +223,43 @@ export const SUPPLEMENTS: SupplementRule[] = [
     "Deere's balance sheet and its XBRL do not separate equipment operations' borrowings from John Deere Financial's, so the consolidated figure is taken, with the finance arm's debt in it. Its long-term borrowings carry Deere's own tag, which the SEC's data leaves out: 10-K filed 2025-12-18 (0001104659-25-122321), short-term borrowings 13,796m + short-term securitization borrowings 6,596m + long-term borrowings 43,544m = 63,936m.",
     "sum",
   ),
+  // ── Cash on the same basis as the debt: the industrial business's, without the finance arm's ──
+  ...cash(
+    "F",
+    {
+      cash: [{ concept: "us-gaap:CashAndCashEquivalentsFairValueDisclosure", dimensions: { [SEGMENT]: "f:CompanyExcludingFordCreditMember" }, mayAlsoCarry: OPERATING_SEGMENTS }],
+      securities: [{ concept: "us-gaap:InvestmentsFairValueDisclosure", dimensions: { [SEGMENT]: "f:CompanyExcludingFordCreditMember" }, mayAlsoCarry: OPERATING_SEGMENTS }],
+    },
+    "Company excluding Ford Credit",
+    "Ford's debt is read without Ford Credit's, so its cash and marketable securities are too, as Ford presents its liquidity. Its cash note (Note 9) tags them by segment: 10-K filed 2026-02-11 (0000037996-26-000015), Company excluding Ford Credit cash and cash equivalents 14,086m and marketable securities 14,347m (Ford Credit's 9,270m and 784m make up the consolidated 23,356m and 15,131m).",
+  ),
+  ...cash(
+    "TXT",
+    {
+      cash: [
+        { concept: "us-gaap:CashAndCashEquivalentsAtCarryingValue", dimensions: { [ENTITY]: "txt:ManufacturingGroupMember" }, mayAlsoCarry: OPERATING_SEGMENTS },
+        { concept: "us-gaap:CashAndCashEquivalentsAtCarryingValue", dimensions: { [LEGAL_ENTITY]: "txt:ManufacturingGroupMember" } },
+      ],
+    },
+    "Manufacturing group",
+    "Textron's debt is read without the Finance group's, so its cash is too: 10-K filed 2026-02-11 (0000217346-26-000006), Manufacturing group cash and equivalents 1,940m (the Finance group's 85m left out).",
+  ),
+  ...cash(
+    "PCAR",
+    {
+      cash: [{ concept: "us-gaap:CashAndCashEquivalentsAtCarryingValue", dimensions: { [SEGMENT]: "pcar:TruckPartsAndOtherMember" }, mayAlsoCarry: OPERATING_SEGMENTS }],
+      securities: [{ concept: "us-gaap:MarketableSecuritiesCurrent", dimensions: { [SEGMENT]: "pcar:TruckPartsAndOtherMember" }, mayAlsoCarry: OPERATING_SEGMENTS }],
+    },
+    "Truck, Parts and Other",
+    "PACCAR's debt is read without Financial Services', so its cash is too: 10-K filed 2026-02-18 (0001193125-26-057025), Truck, Parts and Other cash and cash equivalents 6,046.0m and marketable securities 3,207.7m (Financial Services' cash of 261.9m left out).",
+  ),
+  ...cash(
+    "NVR",
+    { cash: [{ concept: "us-gaap:CashAndCashEquivalentsAtCarryingValue", dimensions: { [SEGMENT]: "nvr:HomeBuildingSegmentMember" }, mayAlsoCarry: OPERATING_SEGMENTS }] },
+    "Homebuilding",
+    "NVR's debt is read without mortgage banking's, so its cash is too: 10-K filed 2026-02-11 (0000906163-26-000018), Homebuilding cash and cash equivalents 1,883.8m (Mortgage Banking's 32.6m left out).",
+  ),
+
   // ── Figures the company facts get wrong, settled by the filing's own XBRL ──
   // Depreciation and amortization: the cash flow statement's add-back, as for every company (lineItems.ts).
   ...[
