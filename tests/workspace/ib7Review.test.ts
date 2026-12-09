@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { effectiveTaxRate, generateSharedOperatingDefaults, operatingWorkingCapital, STATUTORY_TAX_RATE } from "@/engines/shared/defaults";
 import { balanceSheet, incomeStatement, type HistoricalFinancials } from "@/engines/shared/financials";
-import { creditRatingFor, LOW_LEVERAGE } from "@/workspace/model";
+import { insurancePortfolio } from "@/workspace/lens";
+import { creditRatingFor, LOW_LEVERAGE, netDebtAsValued } from "@/workspace/model";
 
 /** The fixes from the IB VP's seventh review, on made-up figures; the companies he named are checked on saved data in ib7Data.test.ts. */
 
@@ -148,5 +149,41 @@ describe("working capital after a separation (item 2)", () => {
     // Without the restatement every year counts, as before (FY2023's as first filed).
     const fy2023 = (7_514 - 2_392 - 3_098) / 6_614;
     expect(generateSharedOperatingDefaults(separated()).assumptions.nwcPercent[0]).toBeCloseTo((fy2023 + fy2024 + fy2025) / 3, 9);
+  });
+});
+
+describe("investments held against insurance reserves (item 3)", () => {
+  it("treats long-term investments as an insurance portfolio where the reserves are at least half of them (GE Aerospace)", () => {
+    expect(insurancePortfolio({ longTermInvestments: 35_949 * M, insuranceReserves: 34_123 * M })).toEqual({ investments: 35_949 * M, reserves: 34_123 * M });
+    // A self-insurance reserve beside a company's own securities is not.
+    expect(insurancePortfolio({ longTermInvestments: 5_000 * M, insuranceReserves: 850 * M })).toBeNull();
+    expect(insurancePortfolio({ longTermInvestments: 0, insuranceReserves: 850 * M })).toBeNull();
+    expect(insurancePortfolio({ longTermInvestments: 5_000 * M, insuranceReserves: null })).toBeNull();
+  });
+
+  it("gives the Overview the net debt the DCF's bridge takes off, with its arithmetic", () => {
+    const financials: HistoricalFinancials = {
+      symbol: "TEST",
+      currency: "USD",
+      annual: { incomeStatements: [], balanceSheets: [], cashFlowStatements: [] },
+      quarterly: { incomeStatements: [], balanceSheets: [], cashFlowStatements: [] },
+      ltm: {
+        incomeStatement: null,
+        balanceSheet: balanceSheet({ date: "2026-09-30", fiscalYear: 2026, period: "LTM", totalDebt: 19_326 * M, cashAndCashEquivalents: 8_764 * M, longTermInvestments: 35_949 * M }),
+        cashFlowStatement: null,
+      },
+    };
+    const dcf = { netDebt: 10_562, otherAdjustments: 35_949 };
+    // Left in the business: debt less cash, 10,562, as the bridge has it.
+    const left = netDebtAsValued(financials, { investmentsAsCash: false, dcf });
+    expect(left.value).toBe(10_562);
+    expect(left.terms?.map((t) => t.label)).toEqual(["Total debt", "Cash and short-term investments"]);
+    expect(left.formula).toContain("long-term investments are not counted as cash");
+    // Counted as cash: (25,387), and the tape nets them too.
+    const counted = netDebtAsValued(financials, { investmentsAsCash: true, dcf });
+    expect(counted.value).toBe(10_562 - 35_949);
+    expect(counted.terms?.map((t) => t.label)).toEqual(["Total debt", "Cash and short-term investments", "Long-term investments"]);
+    // An edited figure has no arithmetic from the balance sheet behind it.
+    expect(netDebtAsValued(financials, { investmentsAsCash: false, dcf: { ...dcf, netDebt: 9_000 } }).terms).toBeUndefined();
   });
 });

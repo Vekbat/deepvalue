@@ -123,6 +123,8 @@ export interface BalanceSheet extends StatementHeader {
   assetsHeldForSale: Amount;
   /** Current liabilities of a business held for sale or discontinued, inside total current liabilities. */
   liabilitiesHeldForSale: Amount;
+  /** Insurance reserves (future policy benefits, unpaid claims) that investments on the balance sheet are held against. */
+  insuranceReserves: Amount;
   /** Common shares outstanding at the date stated, whole shares. */
   sharesOutstanding: Amount;
   /** Employee share options outstanding, whole shares. */
@@ -258,6 +260,7 @@ export function balanceSheet(lines: Lines<BalanceSheet>): BalanceSheet {
     leaseLiabilities: null,
     assetsHeldForSale: null,
     liabilitiesHeldForSale: null,
+    insuranceReserves: null,
     sharesOutstanding: null,
     optionsOutstanding: null,
     optionsExercisePrice: null,

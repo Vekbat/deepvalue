@@ -435,6 +435,16 @@ export const LINE_RULES: LineRule[] = [
   // working capital of the business that stays (DuPont's Qnity, 16.4bn of current assets at the end of 2024).
   usd("balance", "assetsHeldForSale", ["AssetsOfDisposalGroupIncludingDiscontinuedOperationCurrent"]),
   usd("balance", "liabilitiesHeldForSale", ["LiabilitiesOfDisposalGroupIncludingDiscontinuedOperationCurrent"]),
+  // Insurance reserves an industrial company carries for an insurance business it runs off (GE Aerospace's long-term care
+  // and life reinsurance, 34.1bn in 2026): the investments held against them are not cash. The total where it is tagged.
+  {
+    ...usd("balance", "insuranceReserves", [
+      "LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense",
+      "LiabilityForFuturePolicyBenefits",
+      "LiabilityForUnpaidClaimsAndClaimsAdjustmentExpense",
+    ]),
+    pick: "largest",
+  },
   usd("balance", "retainedEarnings", ["RetainedEarningsAccumulatedDeficit"]),
   // Pension and retiree medical plans: the amount by which the obligation exceeds the plan's assets.
   usd("balance", "pensionDeficit", [

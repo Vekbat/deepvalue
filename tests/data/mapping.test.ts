@@ -1656,16 +1656,20 @@ describe("other tags", () => {
   });
 });
 
-describe("a business held for sale on the balance sheet", () => {
-  it("reads the current assets and liabilities of a business held for sale", () => {
+describe("a business held for sale and insurance reserves on the balance sheet", () => {
+  it("reads the current assets and liabilities of a business held for sale, and the largest insurance reserve tag", () => {
     const company = build({
       ...baseFacts(),
       AssetsOfDisposalGroupIncludingDiscontinuedOperationCurrent: [at("2025-12-31", 60), at("2026-09-30", 0)],
       LiabilitiesOfDisposalGroupIncludingDiscontinuedOperationCurrent: [at("2025-12-31", 15)],
+      LiabilityForFuturePolicyBenefits: [at("2025-12-31", 70), at("2026-09-30", 65)],
+      LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense: [at("2025-12-31", 75), at("2026-09-30", 68)],
     });
     const year = company.annual.balanceSheets.at(-1)!;
     expect(value(year.assetsHeldForSale)).toBe(60);
     expect(value(year.liabilitiesHeldForSale)).toBe(15);
+    expect(value(year.insuranceReserves)).toBe(75);
     expect(value(company.ltm.balanceSheet!.assetsHeldForSale)).toBe(0);
+    expect(value(company.ltm.balanceSheet!.insuranceReserves)).toBe(68);
   });
 });

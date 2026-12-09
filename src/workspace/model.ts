@@ -53,6 +53,7 @@ import { adjustedFinancials, defaultEbitdaAdjustments, type EbitdaAdjustments } 
 import { industrialDebt, minorityClaim, shareCount, type ShareCount } from "./capital";
 import { CAPTIVE_LBO_REASON, isCaptiveFinance, isConsolidatedCaptive } from "./lens";
 import { startingPeers } from "./peers";
+import { tape, term, type Term } from "./terms";
 
 const MILLION = 1_000_000;
 
@@ -754,6 +755,36 @@ export function exitMultipleFor(reference: Pick<CostOfCapitalReference, "industr
       ? `Starting value: ${value.toFixed(1)}x, what the whole US market without financials trades at (Damodaran), in place of the ${industry.toFixed(1)}x ${name} trade at. The exit comes once growth has faded to the long-run rate, so a mature business is sold then, and an industry priced above the market carries growth or a trough in EBITDA the final year has left behind. Not the company's own multiple, which would take today's price as right.`
       : `Starting value: what ${name} trade at, EV ÷ EBITDA for those with positive EBITDA, from Damodaran (${industry.toFixed(1)}x). Not the company's own multiple, which would take today's price as right.`;
   return { value, basis };
+}
+
+/**
+ * Net debt as the DCF's equity bridge takes it off enterprise value, and the market's enterprise value adds it, in
+ * millions: total debt (the industrial business's, for a captive finance company) less cash and short-term investments,
+ * and less long-term investments where they count as cash. With the arithmetic from the latest balance sheet, when the
+ * bridge's figure is still the one it gives (an edited figure has none).
+ */
+export function netDebtAsValued(
+  financials: HistoricalFinancials,
+  inputs: Pick<WorkspaceInputs, "investmentsAsCash"> & { dcf: Pick<DcfSettings, "netDebt" | "otherAdjustments"> },
+): { value: number; formula: string; terms?: Term[] } {
+  const value = inputs.dcf.netDebt - (inputs.investmentsAsCash ? inputs.dcf.otherAdjustments : 0);
+  const sheet = financials.ltm.balanceSheet ?? latest(financials.annual.balanceSheets);
+  const filedDebt = finite(sheet?.totalDebt);
+  const { debt, receivables } = industrialDebt(financials, filedDebt);
+  const cash = finite(sheet?.cashAndCashEquivalents) + finite(sheet?.shortTermInvestments);
+  const investments = inputs.investmentsAsCash ? inputs.dcf.otherAdjustments : 0;
+  const counted = Math.abs(investments) > 0.05;
+  const formula = `Total debt${receivables ? " less the finance arm's receivables" : ""} less cash and short-term investments${counted ? ", and long-term investments counted as cash" : inputs.investmentsAsCash ? "" : " (long-term investments are not counted as cash)"}, from the latest balance sheet: the net debt the DCF's equity bridge takes off and the enterprise value below adds.`;
+  const ties = Math.abs((debt - cash) / MILLION - investments - value) < 0.5;
+  const terms = ties
+    ? tape(
+        term("Total debt", filedDebt / MILLION, "millions", "reported"),
+        ...(receivables ? [term("Finance receivables", receivables.total / MILLION, "millions", "reported", "−")] : []),
+        term("Cash and short-term investments", cash / MILLION, "millions", "reported", "−"),
+        ...(counted ? [term("Long-term investments", investments, "millions", "reported", "−")] : []),
+      )
+    : undefined;
+  return { value, formula, ...(terms ? { terms } : {}) };
 }
 
 /** For a company whose finance arm's receivables are taken off its debt: how, in words. Null otherwise. */

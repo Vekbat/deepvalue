@@ -47,6 +47,30 @@ export const CAPTIVE_LBO_REASON =
 export const CAPTIVE_NOTE =
   "A captive finance company: its finance arm's lending, borrowing, interest and leased assets sit inside its consolidated figures, and the filings' company facts do not separate them. Net debt takes off the arm's receivables, but EBITDA still carries the arm's results, so the DCF is shown for reference only, the headline leads with the comparables' P/E, and no buyout is modelled.";
 
+/**
+ * Insurance reserves at or above this share of long-term investments make those investments an insurance portfolio:
+ * held against the reserves and the capital regulators require above them, as a managed care insurer's are.
+ */
+export const INSURANCE_PORTFOLIO_SHARE = 0.5;
+
+/**
+ * Long-term investments held against insurance reserves, from the latest balance sheet: an industrial company that runs
+ * off an insurance business (GE Aerospace's long-term care and life reinsurance, 34.1bn of reserves against 35.9bn of
+ * investments in 2026). Null where the balance sheet carries no such reserves, or reserves under half the investments.
+ */
+export function insurancePortfolio(sheet: { longTermInvestments?: number | null; insuranceReserves?: number | null } | null | undefined): { investments: number; reserves: number } | null {
+  const investments = sheet?.longTermInvestments ?? 0;
+  const reserves = sheet?.insuranceReserves ?? 0;
+  if (!(investments > 0) || !(reserves > 0) || reserves < INSURANCE_PORTFOLIO_SHARE * investments) return null;
+  return { investments, reserves };
+}
+
+/** The note a company whose long-term investments back insurance reserves opens with. */
+export const insuranceNote = (portfolio: { investments: number; reserves: number }): string => {
+  const m = (x: number): string => Math.round(x / 1e6).toLocaleString("en-US");
+  return `Its long-term investments of ${m(portfolio.investments)} million are held against insurance reserves of ${m(portfolio.reserves)} million, for an insurance business it runs off, and the capital regulators require above them, as a managed care insurer's back its medical reserves: they are not counted as cash, and net debt is debt less cash and short-term investments only.`;
+};
+
 /** The note a managed care company opens with. */
 export const MANAGED_CARE_NOTE =
   "A managed care insurer, or a group that owns one: its long-term investments back its medical reserves and the capital regulators require, so they are not counted as cash, and net debt is debt less cash and short-term investments only. Bankers value managed care mainly on P/E, so the headline leads with the comparables' P/E. The DCF is shown beside it.";

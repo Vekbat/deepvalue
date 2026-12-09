@@ -34,7 +34,7 @@ import { libraryDealsFor } from "@/data/precedents/library";
 import { MINIMUM_DEALS } from "@/engines/precedents/engine";
 import { baseCaseDcf, defaultInputs, netDebtBasisFor } from "./model";
 import { adjustedFinancials, type EbitdaAdjustments } from "./adjustments";
-import { CAPTIVE_NOTE, headlineLens, isConsolidatedCaptive, isManagedCare, isUtility, MANAGED_CARE_NOTE, type CompanyLens } from "./lens";
+import { CAPTIVE_NOTE, headlineLens, insuranceNote, insurancePortfolio, isConsolidatedCaptive, isManagedCare, isUtility, MANAGED_CARE_NOTE, type CompanyLens } from "./lens";
 import { latest, type HistoricalFinancials } from "@/engines/shared/financials";
 
 /** An ISO date as "Dec 7, 2026"; other wording ("January 2026") as it is. */
@@ -152,6 +152,8 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
   };
   const financials = toHistoricalFinancials(company);
   const managedCare = isManagedCare(ticker, entry?.group);
+  // Investments held against insurance reserves are not cash, for an industrial company running off an insurer as for managed care.
+  const insurance = managedCare ? null : insurancePortfolio(financials.ltm.balanceSheet ?? latest(financials.annual.balanceSheets));
   // A commodity producer's spike, managed care's squeezed margin and a pandemic-hit growth base are read their own way.
   const sector = entry?.gicsSector?.trim().toLowerCase() ?? "";
   const pandemic = pandemicRevenue(ticker);
@@ -159,7 +161,7 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
   const restated = company.warnings.find((w) => w.code === HISTORY_RESTATED && /^FY\d{4}$/.test(w.period ?? ""));
   const latestYear = company.annual.incomeStatements.at(-1)?.fiscalYear;
   const { inputs, notes, fieldNotes } = defaultInputs(financials, quote, reference, {
-    ...(managedCare ? { investmentsAsCash: false } : {}),
+    ...(managedCare || insurance ? { investmentsAsCash: false } : {}),
     operating: {
       commodity: sector === "energy" || sector === "materials",
       noUpwardReversion: managedCare,
@@ -172,6 +174,7 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
   // Where a DCF is the wrong lens, or says little yet, the notes say so first.
   notes.unshift(...methodNotes(financials, entry?.gicsSector ?? null, inputs.ebitdaAdjustments));
   if (managedCare) notes.unshift(MANAGED_CARE_NOTE);
+  if (insurance) notes.unshift(insuranceNote(insurance));
   const captive = isConsolidatedCaptive(ticker);
   if (captive) notes.unshift(CAPTIVE_NOTE);
   // A company saved with one footnoted exception to the accuracy checks says what it is. For a captive finance

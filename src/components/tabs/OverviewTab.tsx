@@ -13,7 +13,7 @@ import { buildFootballField, METHOD_LABEL, METHOD_ORDER, type ValuationMethod, t
 import { VALUATION_CASES } from "@/engines/shared/defaults";
 import { annotate, caveatsFor } from "@/workspace/caveats";
 import { longDate, percent, priceAttribution, type FigureKind, money, moneyMillions, moneyUnit } from "@/workspace/format";
-import { ENTERED_PRICE_NOTE, netDebtBasisFor, NO_PRICE_NOTE, type WorkspaceResults } from "@/workspace/model";
+import { ENTERED_PRICE_NOTE, netDebtAsValued, NO_PRICE_NOTE, type WorkspaceResults } from "@/workspace/model";
 import { SAMPLE_DEALS } from "@/workspace/deals";
 import { claimsAhead } from "@/workspace/peers";
 import { addDeals } from "@/workspace/store";
@@ -75,6 +75,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
     useWorkspace();
   const deals = useWorkspaceState((state) => state.inputs.deals);
   const investmentsAsCash = useWorkspaceState((state) => state.inputs.investmentsAsCash);
+  const dcfInputs = useWorkspaceState((state) => state.inputs.dcf);
   const previousDeals = useWorkspaceState((state) => state.previous?.deals ?? null);
   const terminalGrowth = useWorkspaceState((state) => state.inputs.dcf.terminalGrowthRate);
   const previousTerminalGrowth = useWorkspaceState((state) => state.previous?.dcf.terminalGrowthRate ?? null);
@@ -136,9 +137,10 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
 
   // ── Headline figures, each carrying the filing it came from ───────────────
   const income = company.ltm.incomeStatement ?? company.annual.incomeStatements.at(-1) ?? null;
-  const balance = company.ltm.balanceSheet ?? company.annual.balanceSheets.at(-1) ?? null;
   const cashFlow = company.ltm.cashFlowStatement ?? company.annual.cashFlowStatements.at(-1) ?? null;
   const period = income ? periodLabel(income) : "Latest";
+
+  const netDebt = useMemo(() => netDebtAsValued(financials, { investmentsAsCash, dcf: dcfInputs }), [financials, investmentsAsCash, dcfInputs]);
 
   const figures = useMemo(() => {
     const sourced = (value: SourcedValue | null | undefined, label: string, line: string): SheetCell => ({
@@ -163,17 +165,15 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
       { key: "ebitdaMargin", label: "EBITDA margin", style: "ratio", cells: [ratio(income?.ebitda, income?.revenue, "percent", "EBITDA ÷ revenue.")] },
       { key: "netIncome", label: "Net income", cells: [sourced(income?.netIncome, "Net income", "netIncome")] },
       { key: "freeCashFlow", label: "Free cash flow", cells: [sourced(cashFlow?.freeCashFlow, "Free cash flow", "freeCashFlow")] },
-      { key: "netDebt", label: "Net debt", cells: [sourced(balance?.netDebt, "Net debt", "netDebt")] },
-      // A captive finance company: the finance arm's receivables come off, as in the DCF bridge and the comparables.
-      ...(netDebtBasisFor(financials)
-        ? [{
-            key: "industrialNetDebt",
-            label: "Net debt less finance receivables",
-            style: "indent" as const,
-            cells: [computed(results.dcfAssumptions.base.netDebt, "millions", netDebtBasisFor(financials)!.replace(/^Starting value: /, ""))],
-          }]
-        : []),
-      { key: "leverage", label: "Net debt / EBITDA", style: "ratio", cells: [ratio(balance?.netDebt, income?.ebitda, "multiple", "Net debt ÷ EBITDA.")] },
+      // Net debt as the DCF's bridge and the enterprise value below take it: one figure in the panel, not the filed debt
+      // less cash beside a sum that also nets investments (GE Aerospace's 10,562 against (25,159)).
+      { key: "netDebt", label: "Net debt", cells: [computed(netDebt.value, "millions", netDebt.formula, undefined, netDebt.terms)] },
+      {
+        key: "leverage",
+        label: "Net debt / EBITDA",
+        style: "ratio",
+        cells: [computed(income?.ebitda && income.ebitda.value !== 0 ? (netDebt.value * MILLION) / income.ebitda.value : null, "multiple", "Net debt, as above, ÷ EBITDA.")],
+      },
     ];
 
     if (quote) {
@@ -238,7 +238,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
       );
     }
     return annotate([rows], caveats);
-  }, [company, income, balance, cashFlow, quote, caveats, subject, investmentsAsCash, financials, results]);
+  }, [company, income, cashFlow, quote, caveats, subject, investmentsAsCash, netDebt]);
 
   const revenue = income?.revenue?.value ?? null;
   const margin = income?.ebitda && revenue ? income.ebitda.value / revenue : null;
