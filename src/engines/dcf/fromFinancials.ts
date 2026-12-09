@@ -217,7 +217,8 @@ export function toDcfHistoricals(
       ebt,
       netDebt,
       minorityInterest: inMillions(latestSheet?.minorityInterest),
-      preferredEquity: inMillions(latestSheet?.preferredStock),
+      // Redeemable preferred and other temporary equity rank ahead of the common shares, like preferred stock.
+      preferredEquity: inMillions(latestSheet?.preferredStock) + inMillions(latestSheet?.temporaryEquity),
       dilutedShares,
       currentPrice: price,
       currentEV: enterpriseValue > 0 ? enterpriseValue : undefined,

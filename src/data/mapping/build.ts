@@ -46,6 +46,8 @@ export interface RawFact {
   fp?: string | null;
   form?: string | null;
   filed: string;
+  /** Set when a fact's period was corrected here, e.g. a full-year figure tagged with a fourth-quarter period. */
+  note?: string;
 }
 
 export interface CompanyFactsJson {
@@ -83,6 +85,19 @@ const START_SLACK_DAYS = 10;
 
 // ── Fact lookup ─────────────────────────────────────────────────────────────
 
+/**
+ * A restatement that flips only the sign of a figure is a tagging slip (AMD's 2023 10-K re-tagged its 2021
+ * investing and financing cash flows positive). When more filings state the opposite sign, with the same
+ * magnitude exactly, the latest of those wins; a real restatement changes the magnitude and is kept.
+ */
+function majoritySign(best: RawFact, rows: RawFact[]): RawFact {
+  if (best.val === 0) return best;
+  const same = rows.filter((row) => row.val === best.val).length;
+  const opposite = rows.filter((row) => row.val === -best.val);
+  if (opposite.length <= same) return best;
+  return opposite.reduce((latest, row) => (row.filed > latest.filed ? row : latest));
+}
+
 class FactIndex {
   private readonly byTag = new Map<string, Map<string, RawFact[]>>();
   readonly filings: FilingRef[] = [];
@@ -108,7 +123,8 @@ class FactIndex {
       }
     }
     this.coverPageShares = (json.facts.dei?.EntityCommonStockSharesOutstanding?.units?.shares ?? []).filter(
-      (row) => typeof row.val === "number" && row.val > 0 && Boolean(row.end) && Boolean(row.filed),
+      (row) =>
+        typeof row.val === "number" && row.val > 0 && Boolean(row.end) && Boolean(row.filed) && !(row.form && PROXY_FORM.test(row.form)),
     );
   }
 
@@ -125,8 +141,93 @@ class FactIndex {
     const rows = this.byTag.get(`${tag}|${unit}`)?.get(end);
     if (!rows) return null;
     let best: RawFact | null = null;
+    const matching: RawFact[] = [];
     for (const row of rows) {
       if (!row.start || Math.abs(daysApart(row.start, start)) > START_SLACK_DAYS) continue;
+      matching.push(row);
+      if (!best || row.filed > best.filed) best = row;
+    }
+    return best ? majoritySign(best, matching) : null;
+  }
+
+  /** The most recently filed value for a period of `minDays` to `maxDays` ending on `end`, whatever its start. */
+  endingAt(tag: string, unit: string, end: string, minDays: number, maxDays: number): RawFact | null {
+    let best: RawFact | null = null;
+    for (const row of this.byTag.get(`${tag}|${unit}`)?.get(end) ?? []) {
+      if (!row.start) continue;
+      const length = daysApart(row.start, end) + 1;
+      if (length < minDays || length > maxDays) continue;
+      if (!best || row.filed > best.filed) best = row;
+    }
+    return best;
+  }
+
+  /**
+   * A few 10-Ks give a full-year figure the fourth quarter's period (L3Harris's 2025 revenue). Where the
+   * same 10-K also tags the full year with the same value, the quarter fact is dropped, so the quarter is
+   * derived as the year less nine months. Where there is no full-year fact and the figure is 1.15 to 1.6
+   * times the nine months, it is taken as the year.
+   */
+  correctFourthQuarters(years: FiscalYear[]): void {
+    for (const [key, byEnd] of this.byTag) {
+      const [tag, unit] = key.split("|") as [string, string];
+      // Amounts only: a fourth quarter's average share count is rightly close to the year's.
+      if (unit !== "USD") continue;
+      for (const year of years) {
+        const nineMonthsEnd = year.quarterEnds[2];
+        if (!year.end || !nineMonthsEnd) continue;
+        const rows = byEnd.get(year.end);
+        if (!rows) continue;
+        const nineMonths = this.duration(tag, unit, year.start, nineMonthsEnd);
+        if (!nineMonths || nineMonths.val === 0) continue;
+        const full = this.duration(tag, unit, year.start, year.end);
+        for (let i = rows.length - 1; i >= 0; i -= 1) {
+          const row = rows[i]!;
+          if (!row.start || !isAnnualForm(row.form)) continue;
+          const length = daysApart(row.start, row.end) + 1;
+          if (length < 77 || length > 100) continue;
+          if (full) {
+            const sameAsYear = Math.abs(row.val - full.val) <= 0.005 * Math.abs(full.val);
+            if (sameAsYear && Math.abs(nineMonths.val) > 0.05 * Math.abs(full.val)) rows.splice(i, 1);
+          } else {
+            const ratio = row.val / nineMonths.val;
+            if (ratio >= 1.15 && ratio <= 1.6) {
+              rows[i] = { ...row, start: year.start, note: "the filing gave the full-year figure a fourth-quarter period" };
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /** Every point-in-time US dollar fact at a date, from every filing, with its tag. */
+  instantsAt(date: string, unit = "USD"): { tag: string; fact: RawFact }[] {
+    const out: { tag: string; fact: RawFact }[] = [];
+    for (const [key, byEnd] of this.byTag) {
+      const [tag, keyUnit] = key.split("|") as [string, string];
+      if (keyUnit !== unit) continue;
+      for (const fact of byEnd.get(date) ?? []) if (!fact.start) out.push({ tag, fact });
+    }
+    return out;
+  }
+
+  /** Point-in-time US dollar facts dated after a date, as [tag, fact]. */
+  *instantsAfter(date: string, unit = "USD"): Generator<{ tag: string; fact: RawFact }> {
+    for (const [key, byEnd] of this.byTag) {
+      const [tag, keyUnit] = key.split("|") as [string, string];
+      if (keyUnit !== unit) continue;
+      for (const [end, rows] of byEnd) {
+        if (end <= date) continue;
+        for (const fact of rows) if (!fact.start) yield { tag, fact };
+      }
+    }
+  }
+
+  /** The most recently filed value at a date among those that pass a test. */
+  instantWhere(tag: string, unit: string, date: string, accept: (fact: RawFact) => boolean): RawFact | null {
+    let best: RawFact | null = null;
+    for (const row of this.byTag.get(`${tag}|${unit}`)?.get(date) ?? []) {
+      if (row.start || !accept(row)) continue;
       if (!best || row.filed > best.filed) best = row;
     }
     return best;
@@ -137,11 +238,13 @@ class FactIndex {
     const rows = this.byTag.get(`${tag}|${unit}`)?.get(date);
     if (!rows) return null;
     let best: RawFact | null = null;
+    const matching: RawFact[] = [];
     for (const row of rows) {
       if (row.start) continue;
+      matching.push(row);
       if (!best || row.filed > best.filed) best = row;
     }
-    return best;
+    return best ? majoritySign(best, matching) : null;
   }
 
   filingNumber(fact: RawFact): number {
@@ -218,7 +321,8 @@ function buildCalendar(index: FactIndex): FiscalYear[] {
       if (daysApart(start, row.start) < -START_SLACK_DAYS || daysApart(start, row.end) < 60) continue;
       const length = daysApart(row.start, row.end) + 1;
       const fromYearStart = Math.abs(daysApart(start, row.start)) <= START_SLACK_DAYS;
-      const isQuarter = length >= 80 && length <= 100;
+      // Thirteen weeks for most; a 16- or 17-week first quarter (Kroger) when it starts the year.
+      const isQuarter = (length >= 80 && length <= 100) || (fromYearStart && length >= 105 && length <= 120);
       const isYearToDate = fromYearStart && ((length >= 170 && length <= 195) || (length >= 260 && length <= 290));
       if (!isQuarter && !isYearToDate) continue;
       const slot = Math.round((daysApart(start, row.end) + 1) / 91.31);
@@ -275,7 +379,7 @@ class Resolver {
         filing: this.index.filingNumber(fact),
         ...(fact.start ? { start: fact.start } : {}),
         end: fact.end,
-        ...(candidate.note ? { note: candidate.note } : {}),
+        ...(candidate.note || fact.note ? { note: [candidate.note, fact.note].filter(Boolean).join("; ") } : {}),
       },
     };
   }
@@ -295,7 +399,15 @@ class Resolver {
       const direct = this.index.duration(candidate.tag, rule.unit, start, end);
       if (direct) return this.reported(candidate, direct);
     }
-    if (!rule.additive || quarter === 1) return null;
+    // The quarter's start is unknown when the previous quarter's filing is missing from the SEC's data, or
+    // the quarter does not begin where expected: a three-month figure ending on the quarter end will do.
+    const threeMonths = (): SourcedValue | null => {
+      const fact = this.index.endingAt(candidate.tag, rule.unit, end, 77, 100);
+      return fact ? this.reported(candidate, fact) : null;
+    };
+    if (!rule.additive) return threeMonths();
+    if (quarter === 1) return null;
+    if (!start) return threeMonths();
 
     const sign = candidate.sign ?? 1;
     const cumulative = this.yearToDate(rule, candidate, year, quarter);
@@ -321,6 +433,38 @@ class Resolver {
       cumulative.val * sign - earlier,
       `${span} to ${cumulative.end} less the earlier quarters (${candidate.tag})`,
     );
+  }
+
+  /**
+   * The prior year's year-to-date figure must cover the same months as this year's, a year earlier. When a
+   * company changes its quarter ends (FedEx's four-month period to September 2026), the prior year's own
+   * quarter end does not match, and the matching span is looked for; without one, nothing is returned.
+   */
+  private sameSpanAYearEarlier(rule: LineRule, candidate: TagCandidate, lastYear: FiscalYear, current: RawFact | null, prior: RawFact | null): RawFact | null {
+    if (!current || !prior || !current.start || !prior.start) return prior;
+    const span = (row: RawFact): number => daysApart(row.start!, row.end);
+    if (Math.abs(daysApart(prior.end, current.end) - 365) <= 10 && Math.abs(span(prior) - span(current)) <= 10) return prior;
+    const target = shiftDays(current.end, -365);
+    return (
+      this.index
+        .all(candidate.tag, rule.unit)
+        .filter(
+          (row) =>
+            row.start &&
+            Math.abs(daysApart(row.start, lastYear.start)) <= START_SLACK_DAYS &&
+            Math.abs(daysApart(row.end, target)) <= 10 &&
+            Math.abs(span(row) - span(current)) <= 10,
+        )
+        .sort((a, b) => b.filed.localeCompare(a.filed))[0] ?? null
+    );
+  }
+
+  /** The year-to-date value at a quarter end, as reported; for share counts, the weighted average so far this year. */
+  yearToDateValue(rule: LineRule, year: FiscalYear, quarter: Quarter): SourcedValue | null {
+    return this.pick(rule, (candidate) => {
+      const fact = this.yearToDate(rule, candidate, year, quarter);
+      return fact ? this.reported(candidate, fact) : null;
+    });
   }
 
   /** Applies the rule's choice among its tags: the first with a value, or the largest. */
@@ -352,10 +496,40 @@ class Resolver {
   lastTwelveMonths(rule: LineRule, lastYear: FiscalYear, currentYear: FiscalYear, quarter: Quarter): SourcedValue | null {
     const lastEnd = lastYear.end;
     if (!rule.additive || !lastEnd) return null;
+    const single = this.lastTwelveMonthsOneTag(rule, lastYear, currentYear, quarter);
+    if (single || rule.line !== "netIncome") return single;
+    // Net income when the 10-K and the 10-Qs use different tags: the year from one, the year-to-date
+    // figures from the other. Only when no part of profit goes to noncontrolling interests, so the tags
+    // (profit including them, profit to shareholders, profit to common) all measure the same thing.
+    const nci = "NetIncomeLossAttributableToNoncontrollingInterest";
+    const spans: [string, string | null][] = [
+      [lastYear.start, lastEnd],
+      [currentYear.start, quarterEnd(currentYear, quarter)],
+      [lastYear.start, quarterEnd(lastYear, quarter)],
+    ];
+    if (spans.some(([start, end]) => end && (this.index.duration(nci, "USD", start, end)?.val ?? 0) !== 0)) return null;
+    let full: { fact: RawFact; candidate: TagCandidate } | null = null;
+    let ytd: { current: RawFact; prior: RawFact; candidate: TagCandidate } | null = null;
+    for (const candidate of rule.candidates) {
+      const fullFact = this.index.duration(candidate.tag, rule.unit, lastYear.start, lastEnd);
+      if (!full && fullFact) full = { fact: fullFact, candidate };
+      const current = this.yearToDate(rule, candidate, currentYear, quarter);
+      const prior = this.sameSpanAYearEarlier(rule, candidate, lastYear, current, this.yearToDate(rule, candidate, lastYear, quarter));
+      if (!ytd && current && prior) ytd = { current, prior, candidate };
+    }
+    if (!full || !ytd) return null;
+    return derived(
+      full.fact.val * (full.candidate.sign ?? 1) + (ytd.current.val - ytd.prior.val) * (ytd.candidate.sign ?? 1),
+      `Fiscal year to ${full.fact.end} (${full.candidate.tag}) plus year-to-date to ${ytd.current.end} less year-to-date to ${ytd.prior.end} (${ytd.candidate.tag})`,
+    );
+  }
+
+  private lastTwelveMonthsOneTag(rule: LineRule, lastYear: FiscalYear, currentYear: FiscalYear, quarter: Quarter): SourcedValue | null {
+    const lastEnd = lastYear.end!;
     return this.pick(rule, (candidate) => {
       const full = this.index.duration(candidate.tag, rule.unit, lastYear.start, lastEnd);
       const current = this.yearToDate(rule, candidate, currentYear, quarter);
-      const prior = this.yearToDate(rule, candidate, lastYear, quarter);
+      const prior = this.sameSpanAYearEarlier(rule, candidate, lastYear, current, this.yearToDate(rule, candidate, lastYear, quarter));
       if (full && rule.annualOnly && !current && !prior) {
         return derived(
           full.val * (candidate.sign ?? 1),
@@ -367,6 +541,14 @@ class Resolver {
         (full.val + current.val - prior.val) * (candidate.sign ?? 1),
         `Fiscal year to ${full.end} plus year-to-date to ${current.end} less year-to-date to ${prior.end} (${candidate.tag})`,
       );
+    });
+  }
+
+  /** The value at a date from the most recent filing whose fact passes a test. */
+  instantFrom(rule: LineRule, date: string, accept: (fact: RawFact) => boolean): SourcedValue | null {
+    return this.pick(rule, (candidate) => {
+      const fact = this.index.instantWhere(candidate.tag, rule.unit, date, accept);
+      return fact ? this.reported(candidate, fact) : null;
     });
   }
 
@@ -400,28 +582,77 @@ const less = (lines: Lines, from: string, ...subtract: string[]): number | null 
   return subtract.reduce((acc, key) => acc - (num(lines, key) ?? 0), base);
 };
 
-/** The factor a company's share counts are understated by in its filings, once known. */
+/** What is known about the scale of a company's share counts, gathered across its periods. */
 export interface ShareScale {
+  /** The factor the company's share counts are understated by in its filings, once known. */
   factor: number | null;
+  /** Periods whose share counts were tagged too large and divided down, that period only. */
+  downscaled?: { period: string; end: string; factor: number }[];
+  /** Periods where net income or EPS, not the share count, disagrees by a factor of 1,000 or more. */
+  netIncomeMismatch?: string[];
 }
+
+/** What the share-count test can compare a period with, beyond net income ÷ EPS. */
+export interface ShareContext {
+  /** The period's label, e.g. "FY2025" or "Q2 2026", for the warnings. */
+  period: string;
+  /** The period's end date. */
+  end: string;
+  /**
+   * Shares outstanding the company states near this period: the cover page of the filing
+   * that reported it, else its other periods' counts. Null when nothing can be compared.
+   */
+  anchor: number | null;
+}
+
+const within = (x: number, low: number, high: number): boolean => x >= low && x <= high;
+const SCALE_FACTORS = [1_000, 1_000_000] as const;
 
 /**
  * Some filers state share counts in thousands or millions rather than in whole
- * shares. Earnings per share is always per whole share, so net income ÷ EPS
- * shows which, and the count is restated in whole shares. A period with no EPS
- * to test against follows what the company's other periods showed.
+ * shares, and a few tag them a thousand times too large. Earnings per share is
+ * always per whole share, so net income ÷ EPS shows when the count is off; the
+ * shares outstanding on the filing's cover page then show whether the count or
+ * net income is the wrong one. A period with no EPS to test against follows what
+ * the company's other periods showed when they were understated; a count tagged
+ * too large is corrected for its own period only.
  */
-function normaliseShareCounts(lines: Lines, scale: ShareScale): void {
+function normaliseShareCounts(lines: Lines, scale: ShareScale, context?: ShareContext): void {
   const diluted = num(lines, "weightedAverageSharesOutDiluted");
   if (diluted === null || diluted <= 0) return;
   const eps = num(lines, "epsDiluted");
   const netIncome = num(lines, "netIncome");
+  const anchor = context?.anchor ?? null;
 
   let factor = scale.factor;
   if (eps !== null && netIncome !== null && Math.abs(eps) >= 0.01 && netIncome / eps > 0) {
-    const understatedBy = netIncome / eps / diluted;
-    factor = [1_000, 1_000_000].find((f) => understatedBy > f * 0.8 && understatedBy < f * 1.25) ?? null;
+    const ratio = diluted / (netIncome / eps);
+    const near = (x: number, f: number): boolean => x > f * 0.8 && x < f * 1.25;
+    factor = SCALE_FACTORS.find((f) => near(1 / ratio, f)) ?? null;
+    // With a cover page to compare, the count is restated only when the restated count agrees with it.
+    if (factor !== null && anchor !== null && !within((diluted * factor) / anchor, 0.5, 2)) factor = null;
     if (factor !== null && scale.factor === null) scale.factor = factor;
+
+    const over = context ? SCALE_FACTORS.find((f) => near(ratio, f)) : undefined;
+    if (over !== undefined && anchor !== null) {
+      if (within(diluted / anchor, 0.5 * over, 2 * over)) {
+        const label = over === 1_000 ? "1,000" : "1,000,000";
+        const note = `tagged ${label} times too large in the filing; restated in whole shares (net income ÷ EPS and the cover page agree)`;
+        const basic = lines.weightedAverageSharesOut;
+        for (const key of ["weightedAverageSharesOutDiluted", "weightedAverageSharesOut"]) {
+          const line = lines[key];
+          if (!line) continue;
+          if (key === "weightedAverageSharesOut" && !(basic && within(basic.value / diluted, 0.5, 1.5))) continue;
+          lines[key] = {
+            value: line.value / over,
+            source: line.source.kind === "derived" ? derived(line.value / over, `${line.source.formula}; ${note}`).source : { ...line.source, note },
+          };
+        }
+        (scale.downscaled ??= []).push({ period: context!.period, end: context!.end, factor: over });
+        return;
+      }
+      if (within(diluted / anchor, 0.5, 2)) (scale.netIncomeMismatch ??= []).push(context!.period);
+    }
   }
   if (factor === null) return;
 
@@ -436,8 +667,32 @@ function normaliseShareCounts(lines: Lines, scale: ShareScale): void {
   }
 }
 
-export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale): void {
-  normaliseShareCounts(lines, shareScale);
+export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale, shareContext?: ShareContext): void {
+  if (shareContext) {
+    // One weighted count serves both when the company states no separate diluted figure: it reports no
+    // diluted EPS, a diluted EPS equal to basic, or a loss (when dilution would only reduce the loss per share).
+    fill(lines, "weightedAverageSharesOutDiluted", "Basic weighted average shares: the filing states no separate diluted count", () => {
+      const basic = num(lines, "weightedAverageSharesOut");
+      const epsDiluted = num(lines, "epsDiluted");
+      const eps = num(lines, "eps");
+      const netIncome = num(lines, "netIncome");
+      const same = epsDiluted === null || (eps !== null && Math.abs(epsDiluted - eps) <= 0.005) || (netIncome !== null && netIncome < 0);
+      return basic !== null && same ? basic : null;
+    });
+  }
+  normaliseShareCounts(lines, shareScale, shareContext);
+  if (shareContext) {
+    // No share count tagged at all (it may be tagged only by share class or EPS method, which the SEC's
+    // data omits): the count is what each share earned, divided into the earnings. EPS is rounded to the
+    // cent, so it is used only when at least 10 cents.
+    fill(lines, "weightedAverageSharesOutDiluted", "Net income to common shareholders ÷ diluted EPS: the filing tags no share count", () => {
+      const epsDiluted = num(lines, "epsDiluted");
+      const numerator = num(lines, "_netIncomeToCommonDiluted") ?? num(lines, "_netIncomeToCommonBasic") ?? num(lines, "netIncome");
+      if (epsDiluted === null || numerator === null || Math.abs(epsDiluted) < 0.1) return null;
+      const shares = numerator / epsDiluted;
+      return shares > 0 ? Math.round(shares) : null;
+    });
+  }
 
   // Interest expense is a cost. A few companies tag it as a negative number;
   // the sign is flipped so the line means the same thing for every company.
@@ -529,7 +784,45 @@ export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale): 
   });
 }
 
-export function deriveBalance(lines: Lines): void {
+/**
+ * What the filings show when a balance sheet has no debt line: no borrowings at all,
+ * or finance lease liabilities only. Worked out in buildCompanyFinancials.
+ */
+export interface NoDebtEvidence {
+  kind: "none" | "financeLeasesOnly";
+  formula: string;
+  /** Finance lease liabilities, for kind "financeLeasesOnly". */
+  current?: number | null;
+  noncurrent?: number | null;
+  total?: number | null;
+}
+
+/**
+ * All temporary (mezzanine) equity: the reported total, or redeemable noncontrolling interests plus
+ * the parent's temporary equity when only the parts are tagged. The larger, so nothing is counted twice.
+ */
+const temporaryEquityTotal = (lines: Lines): number =>
+  Math.max(
+    num(lines, "_temporaryEquityTotal") ?? 0,
+    (num(lines, "_redeemableNoncontrollingInterest") ?? 0) + (num(lines, "_temporaryEquity") ?? 0),
+  );
+
+export function deriveBalance(lines: Lines, noDebt?: (lines: Lines) => NoDebtEvidence | null): void {
+  // A total-equity figure that contradicts the face balance sheet is set aside: a company may tag
+  // another column with it (Agilent its other comprehensive income), or the latest filing to state
+  // it at an old date may predate a restatement. Liabilities plus equity then settle which is right.
+  const andEquity = num(lines, "_liabilitiesAndEquity");
+  const reportedLiabilities = lines.totalLiabilities?.source.kind === "reported" ? lines.totalLiabilities.value : null;
+  const including = num(lines, "_equityIncludingNci");
+  const parentEquity = num(lines, "totalStockholdersEquity");
+  if (andEquity !== null && reportedLiabilities !== null && including !== null && parentEquity !== null) {
+    const implied = andEquity - reportedLiabilities - temporaryEquityTotal(lines);
+    const tolerance = Math.abs(andEquity) * CHECK_TOLERANCE;
+    if (Math.abs(including - implied) > tolerance && Math.abs(parentEquity + (num(lines, "minorityInterest") ?? 0) - implied) <= tolerance) {
+      lines._equityIncludingNci = null;
+    }
+  }
+
   fill(lines, "totalStockholdersEquity", "Total equity − noncontrolling interests", () =>
     less(lines, "_equityIncludingNci", "minorityInterest"),
   );
@@ -547,6 +840,11 @@ export function deriveBalance(lines: Lines): void {
     const currentPortion = num(lines, "_longTermDebtCurrent");
     return borrowings === null && currentPortion === null ? null : (borrowings ?? 0) + (currentPortion ?? 0);
   });
+  const bankLinesOnly = fill(lines, "shortTermDebt", "Bank loans and credit lines drawn (no other short-term debt is tagged)", () =>
+    num(lines, "_debtCurrent") === null && num(lines, "_shortTermBorrowings") === null && num(lines, "_longTermDebtCurrent") === null
+      ? num(lines, "_otherShortTermBorrowings")
+      : null,
+  );
   fill(lines, "longTermDebt", "Long-term debt − current portion", () =>
     less(lines, "_longTermDebtTotal", "_longTermDebtCurrent"),
   );
@@ -556,6 +854,24 @@ export function deriveBalance(lines: Lines): void {
     return shortTerm === null && longTerm === null ? null : (shortTerm ?? 0) + (longTerm ?? 0);
   });
   fill(lines, "totalDebt", "Reported total debt", () => num(lines, "_debtCombined") ?? num(lines, "_longTermDebtTotal"));
+  // No debt line at all (or only a short-term line reported as 0): when the filings show there are no
+  // borrowings, debt is 0, or the finance lease liabilities, rather than missing.
+  const noDebtLine = !lines.totalDebt || (num(lines, "shortTermDebt") === 0 && !lines.longTermDebt);
+  const evidence = noDebt && noDebtLine ? noDebt(lines) : null;
+  if (evidence?.kind === "none") {
+    if (num(lines, "shortTermDebt") === null) lines.shortTermDebt = derived(0, evidence.formula);
+    lines.longTermDebt = derived(0, evidence.formula);
+    lines.totalDebt = derived(0, evidence.formula);
+  } else if (!evidence && bankLinesOnly && num(lines, "shortTermDebt") === 0 && !lines.longTermDebt && lines.totalDebt?.source.kind === "derived" && lines.totalDebt.source.formula === "Short-term debt + long-term debt") {
+    // An undrawn credit line says nothing about other debt: without evidence of none, debt stays unknown.
+    lines.totalDebt = null;
+  } else if (evidence) {
+    const current = evidence.current ?? 0;
+    const noncurrent = evidence.noncurrent ?? (evidence.total ?? current) - current;
+    lines.shortTermDebt = derived(current, evidence.formula);
+    lines.longTermDebt = derived(noncurrent, evidence.formula);
+    lines.totalDebt = derived(evidence.total ?? current + noncurrent, evidence.formula);
+  }
   fill(lines, "leaseLiabilities", "Operating lease liabilities, current + non-current", () => {
     const current = num(lines, "_leaseLiabilitiesCurrent");
     const noncurrent = num(lines, "_leaseLiabilitiesNoncurrent");
@@ -586,7 +902,7 @@ export function deriveBalance(lines: Lines): void {
         : num(lines, "totalStockholdersEquity")! + (num(lines, "minorityInterest") ?? 0));
     const total = num(lines, "_liabilitiesAndEquity");
     if (equity === null || total === null) return null;
-    return total - equity - (num(lines, "_redeemableNoncontrollingInterest") ?? 0) - (num(lines, "_temporaryEquity") ?? 0);
+    return total - equity - temporaryEquityTotal(lines);
   });
 
   fill(lines, "totalNonCurrentAssets", "Total assets − current assets", () =>
@@ -615,6 +931,18 @@ export function deriveBalance(lines: Lines): void {
     less(lines, "totalNonCurrentLiabilities", "longTermDebt"),
   );
 
+  // Temporary equity that is not a redeemable noncontrolling interest: redeemable preferred stock and
+  // the like, a claim ahead of the common shareholders.
+  const redeemableNci = num(lines, "_redeemableNoncontrollingInterest") ?? 0;
+  const otherTemporary = temporaryEquityTotal(lines) - redeemableNci;
+  if (!lines.temporaryEquity && otherTemporary !== 0) {
+    const parentPart = lines._temporaryEquity;
+    lines.temporaryEquity =
+      parentPart && parentPart.value === otherTemporary
+        ? parentPart
+        : derived(otherTemporary, "Temporary equity − redeemable noncontrolling interests (redeemable preferred and other temporary equity)");
+  }
+
   // Redeemable noncontrolling interests are claims on the business held by
   // outside owners, the same as ordinary noncontrolling interests, so the two
   // are shown together. Done last, after total liabilities is settled.
@@ -636,6 +964,11 @@ function operatingWorkingCapital(balance: Lines | null): number | null {
 }
 
 export function deriveCashFlow(lines: Lines, balanceNow: Lines | null, balanceBefore: Lines | null): void {
+  // Profit including noncontrolling interests, when the filing tags only its two parts.
+  fill(lines, "netIncome", "Net income attributable to shareholders + noncontrolling interests", () => {
+    const parent = num(lines, "_netIncomeParent");
+    return parent === null ? null : parent + (num(lines, "_netIncomeNci") ?? 0);
+  });
   fill(lines, "depreciationAndAmortization", "Depreciation + amortization of intangibles", () => {
     const depreciation = num(lines, "_depreciation");
     return depreciation === null ? null : depreciation + (num(lines, "_amortizationOfIntangibles") ?? 0);
@@ -678,6 +1011,42 @@ export function deriveCashFlow(lines: Lines, balanceNow: Lines | null, balanceBe
       less(lines, "financingCashFlow", "debtIssued", "debtRepayment", "commonStockIssued", "commonStockRepurchased", "dividendsPaid"),
   );
 }
+
+
+// ── Companies with no borrowings ────────────────────────────────────────────
+
+/** Tags that state an amount borrowed. Maturity schedules, fair values and debt instrument amounts count. */
+const DEBT_LIKE = /Debt|Borrowing|NotesPayable|LoansPayable|LineOfCredit|LinesOfCredit|CommercialPaper|SeniorNotes|BankLoans|ConvertibleNotes|Mortgage|BondsPayable|FederalHomeLoanBankAdvances/i;
+const NOT_DEBT = /Securities|Receivable|Investment|OtherThan|Capacity|Maximum|Available|Remaining|Covenant|RightOfUse|Abstract|Asset/i;
+const FINANCE_LEASE = /FinanceLease|CapitalLease/i;
+const isDebtTag = (tag: string): boolean => DEBT_LIKE.test(tag) && !NOT_DEBT.test(tag) && !(FINANCE_LEASE.test(tag) && !/Debt|Borrowing/i.test(tag));
+/** Interest a company with debt would pay; a net interest line counts when it is an expense. */
+const INTEREST_TAGS = [
+  "InterestExpense",
+  "InterestExpenseNonoperating",
+  "InterestExpenseDebt",
+  "InterestAndDebtExpense",
+  "InterestExpenseOther",
+  "InterestPaidNet",
+  "InterestPaid",
+  "InterestCostsIncurred",
+];
+const NET_INTEREST_TAGS = ["InterestIncomeExpenseNonoperatingNet", "InterestIncomeExpenseNet"];
+const DEBT_PROCEEDS_TAGS = [
+  "ProceedsFromIssuanceOfLongTermDebt",
+  "ProceedsFromIssuanceOfDebt",
+  "ProceedsFromNotesPayable",
+  "ProceedsFromLinesOfCredit",
+  "ProceedsFromIssuanceOfLongTermDebtAndCapitalSecuritiesNet",
+];
+const DEBT_REPAYMENT_TAGS = ["RepaymentsOfLongTermDebt", "RepaymentsOfDebt", "RepaymentsOfNotesPayable", "RepaymentsOfLinesOfCredit"];
+/** Interest above this share of total assets suggests debt the standard tags do not show. */
+const NO_DEBT_INTEREST_SHARE = 0.001;
+const NO_DEBT_MARK = "No borrowings";
+const FINANCE_LEASES_MARK = "Finance lease liabilities only";
+const INTERIM_MARK = "No borrowings are reported on the balance sheet";
+/** In the formula of a debt figure set by the interim test (interest against liabilities, not assets). */
+const INTERIM_TEST = "under 0.5% of total liabilities";
 
 // ── Statement assembly ──────────────────────────────────────────────────────
 
@@ -758,20 +1127,21 @@ function liabilitiesPlusEquity(balance: Lines): number | null {
   const parent = num(balance, "totalStockholdersEquity");
   const including = num(balance, "_equityIncludingNci");
   // minorityInterest already holds any redeemable noncontrolling interests; the reported total equity does not.
+  const temporary = temporaryEquityTotal(balance);
   const equity =
     including !== null
-      ? including + (num(balance, "_redeemableNoncontrollingInterest") ?? 0)
+      ? including + temporary
       : parent === null
         ? null
-        : parent + (num(balance, "minorityInterest") ?? 0);
-  return equity === null ? null : liabilities + equity + (num(balance, "_temporaryEquity") ?? 0);
+        : parent + (num(balance, "minorityInterest") ?? 0) + temporary - (num(balance, "_redeemableNoncontrollingInterest") ?? 0);
+  return equity === null ? null : liabilities + equity;
 }
 
 /**
  * Checks on one year's statements: the balance sheet balances, and the cash
  * flow sections add up to the change in cash.
  */
-export function checkStatements(balance: Lines, cashFlow: Lines, period: string): DataWarning[] {
+export function checkStatements(balance: Lines, cashFlow: Lines, period: string, openingBalance?: Lines | null): DataWarning[] {
   const warnings: DataWarning[] = [];
   const assets = num(balance, "totalAssets");
   const liabilitiesAndEquity = num(balance, "_liabilitiesAndEquity") ?? liabilitiesPlusEquity(balance);
@@ -808,21 +1178,78 @@ export function checkStatements(balance: Lines, cashFlow: Lines, period: string)
   if (operating !== null && investing !== null && financing !== null && change !== null) {
     const changeSource = cashFlow.netChangeInCash!.source;
     const excludesFx = changeSource.kind === "reported" && changeSource.tag.includes("Excluding");
-    const fx = excludesFx ? 0 : (num(cashFlow, "_fxEffectOnCash") ?? 0);
+    const fxLine = cashFlow._fxEffectOnCash;
+    const fx = excludesFx ? 0 : (fxLine?.value ?? 0);
+    // A filer that splits the currency effect may tag the discontinued operations' part on its own.
+    const fxDisposalGroup =
+      excludesFx || (fxLine?.source.kind === "reported" && fxLine.source.tag.includes("DisposalGroupIncludingDiscontinued"))
+        ? null
+        : num(cashFlow, "_fxEffectOnCashDisposalGroup");
     const sum = operating + investing + financing + fx;
     const scale = Math.max(Math.abs(operating), Math.abs(investing), Math.abs(financing), 1);
     const withDisposalGroups = num(cashFlow, "_netChangeInCashWithDisposalGroups");
     const close = (a: number, b: number | null): boolean => b !== null && Math.abs(a - b) <= scale * CHECK_TOLERANCE;
-    // Some statements (most IFRS ones) print the change in cash before the
-    // currency effect and add that effect on the way to closing cash.
-    const matches = (total: number | null): boolean => close(sum, total) || close(sum - fx, total);
-    if (!matches(change) && !matches(withDisposalGroups)) {
-      warnings.push({
-        code: "cash-flow-does-not-sum",
-        severity: "warning",
-        message: `Operating, investing and financing cash flows plus currency effects (${sum}) differ from the change in cash (${change}).`,
-        period,
-      });
+
+    // The section totals are on a continuing basis; discontinued operations' cash flows add back to them.
+    const parts = ["_discontinuedOperating", "_discontinuedInvesting", "_discontinuedFinancing"].map((key) => num(cashFlow, key));
+    const discontinuedTotal =
+      num(cashFlow, "_discontinuedCashFlow") ??
+      (parts.some((part) => part !== null) ? parts.reduce<number>((acc, part) => acc + (part ?? 0), 0) : null);
+    const sums = new Set<number>();
+    for (const discontinued of [0, num(cashFlow, "_discontinuedOperating"), discontinuedTotal]) {
+      if (discontinued === null) continue;
+      for (const currency of [fx, ...(fxDisposalGroup !== null ? [fx + fxDisposalGroup] : [])]) {
+        const base = operating + investing + financing + discontinued;
+        // Some statements (most IFRS ones) print the change in cash before the currency effect.
+        sums.add(base + currency);
+        sums.add(base);
+      }
+    }
+    const totals = ["_operatingCashFlowTotal", "_investingCashFlowTotal", "_financingCashFlowTotal"].map((key) => num(cashFlow, key));
+    if (totals.every((total) => total !== null)) {
+      const base = totals.reduce<number>((acc, total) => acc + total!, 0);
+      sums.add(base + fx);
+      sums.add(base);
+    }
+    // Cash moved into or out of businesses held for sale is a line of its own on the way to closing cash.
+    const changes: (number | null)[] = [change, withDisposalGroups];
+    const opening = (key: string): number | null => (openingBalance ? num(openingBalance, key) : null);
+    const closingWith = num(balance, "_cashIncludingDisposalGroup");
+    const openingWith = opening("_cashIncludingDisposalGroup");
+    if (closingWith !== null && openingWith !== null) changes.push(closingWith - openingWith);
+    const closingHeld = num(balance, "_cashInDisposalGroup");
+    const openingHeld = opening("_cashInDisposalGroup");
+    if (closingHeld !== null || openingHeld !== null) {
+      for (const total of [...sums]) sums.add(total + (openingHeld ?? 0) - (closingHeld ?? 0));
+    }
+
+    const matched = [...sums].some((total) => changes.some((target) => close(total, target)));
+    if (!matched) {
+      const residual = Math.min(...[...sums].map((total) => Math.abs(change - total)));
+      const heldForSale = (lines: Lines | null | undefined): number | null => {
+        if (!lines) return null;
+        const total = num(lines, "_disposalGroupAssets");
+        if (total !== null) return total;
+        const current = num(lines, "_disposalGroupAssetsCurrent");
+        const noncurrent = num(lines, "_disposalGroupAssetsNoncurrent");
+        return current === null && noncurrent === null ? null : (current ?? 0) + (noncurrent ?? 0);
+      };
+      const held = Math.max(heldForSale(balance) ?? 0, heldForSale(openingBalance) ?? 0);
+      if (held > 0 && residual <= held) {
+        warnings.push({
+          code: "cash-flow-held-for-sale",
+          severity: "info",
+          message: `Cash flows differ from the change in cash by ${Math.round(residual)}; the company held assets for sale of ${held}, whose cash is reported on a separate line the filing tags in its own way.`,
+          period,
+        });
+      } else {
+        warnings.push({
+          code: "cash-flow-does-not-sum",
+          severity: "warning",
+          message: `Operating, investing and financing cash flows plus currency effects (${sum}) differ from the change in cash (${change}).`,
+          period,
+        });
+      }
     }
   } else {
     warnings.push({
@@ -833,6 +1260,54 @@ export function checkStatements(balance: Lines, cashFlow: Lines, period: string)
     });
   }
   return warnings;
+}
+
+/**
+ * Whether a period's diluted share count is in whole shares, tested against what
+ * the company says each share earned. Net income ÷ EPS is the first test; when the
+ * EPS numerator is not net income (preferred dividends, accretion of redeemable
+ * noncontrolling interests, if-converted add-backs), the numerator the company
+ * tags is tried, then basic shares and basic EPS, then EPS rounding to the cent.
+ * If none agrees, the count is compared with the shares outstanding on the cover
+ * page: agreeing, it is whole shares and the gap is in the numerator (an info
+ * note); disagreeing, the count is wrong (a warning).
+ */
+export function shareCountCheck(lines: Lines, anchor: number | null, period: string): DataWarning | null {
+  const diluted = num(lines, "weightedAverageSharesOutDiluted");
+  const eps = num(lines, "epsDiluted");
+  if (diluted === null || diluted <= 0 || eps === null || Math.abs(eps) < 0.05) return null;
+  // A count derived from net income ÷ EPS agrees with it by construction.
+  if (lines.weightedAverageSharesOutDiluted?.source.kind === "derived" && lines.weightedAverageSharesOutDiluted.source.formula.includes("÷ diluted EPS")) return null;
+  const netIncome = num(lines, "netIncome");
+  const toCommon = num(lines, "_netIncomeToCommonDiluted") ?? num(lines, "_netIncomeToCommonBasic");
+  const agrees = (shares: number, numerator: number | null, perShare: number | null): boolean =>
+    numerator !== null && perShare !== null && Math.abs(perShare) >= 0.01 && numerator / perShare > 0 && within(shares / (numerator / perShare), 0.8, 1.25);
+  if (agrees(diluted, netIncome, eps) || agrees(diluted, toCommon, eps)) return null;
+  const basic = num(lines, "weightedAverageSharesOut");
+  const basicEps = num(lines, "eps");
+  if (basic !== null && basic > 0 && within(diluted / basic, 0.995, 1.25) && (agrees(basic, toCommon, basicEps) || agrees(basic, netIncome, basicEps))) return null;
+  // EPS is printed to the cent, so a small EPS carries a large rounding error.
+  for (const numerator of [toCommon, netIncome]) {
+    if (numerator !== null && Math.abs(numerator / diluted - eps) <= 0.005 + 0.02 * Math.abs(eps)) return null;
+  }
+  const count = basic !== null && basic > 0 ? basic : diluted;
+  const implied = (toCommon ?? netIncome) === null ? null : (toCommon ?? netIncome)! / eps;
+  if (anchor !== null && within(count / anchor, 0.67, 1.5)) {
+    return {
+      code: "eps-numerator-differs",
+      severity: "info",
+      message: `Net income ÷ diluted EPS${implied === null ? "" : ` (${Math.round(implied)})`} differs from the diluted share count (${Math.round(diluted)}), but the count agrees with the ${Math.round(anchor)} shares outstanding the company states, so the count is in whole shares. Earnings per share is computed on a different numerator, such as income after preferred dividends or an adjustment to redeemable noncontrolling interests.`,
+      line: "weightedAverageSharesOutDiluted",
+      period,
+    };
+  }
+  return {
+    code: "share-count-inconsistent",
+    severity: "warning",
+    message: `The diluted share count (${Math.round(diluted)}) agrees neither with net income ÷ diluted EPS${implied === null ? "" : ` (${Math.round(implied)})`} nor with the shares outstanding the company states${anchor === null ? "" : ` (${Math.round(anchor)})`}. The count, EPS or net income is mis-scaled.`,
+    line: "weightedAverageSharesOutDiluted",
+    period,
+  };
 }
 
 /** How the latest-year warnings name where the figures come from. */
@@ -852,6 +1327,7 @@ export function latestYearWarnings(
   latestLines: Record<"income" | "balance" | "cashFlow", Lines>,
   latestLabel: string,
   wording: WarningWording,
+  previousBalance?: Lines,
 ): DataWarning[] {
   const warnings: DataWarning[] = [];
 // A reported operating income far from pre-tax income plus net interest
@@ -879,7 +1355,15 @@ if (reportedOperatingIncome && reportedOperatingIncome.source.kind !== "derived"
 const totalDebt = latestLines.balance.totalDebt;
 // Only a total built from short-term debt alone can be understated; a reported total is whole.
 const debtIsReportedTotal = totalDebt?.source.kind === "derived" && totalDebt.source.formula === "Reported total debt";
-if (totalDebt && !debtIsReportedTotal && num(latestLines.balance, "longTermDebt") === null) {
+// A company may simply have no long-term debt. Warn only on a sign of some we did not read: interest larger
+// than the short-term debt could carry, or long-term debt a year earlier that was not repaid.
+const interestPaid = num(latestLines.income, "interestExpense") ?? 0;
+const interestSuggestsMore =
+  interestPaid > Math.max(0.12 * (num(latestLines.balance, "shortTermDebt") ?? 0), 0.002 * (num(latestLines.balance, "totalLiabilities") ?? 0));
+const priorLongTermDebt = previousBalance ? num(previousBalance, "longTermDebt") : null;
+const notRepaid =
+  priorLongTermDebt !== null && priorLongTermDebt > 0 && Math.abs(num(latestLines.cashFlow, "debtRepayment") ?? 0) < priorLongTermDebt;
+if (totalDebt && !debtIsReportedTotal && num(latestLines.balance, "longTermDebt") === null && (interestSuggestsMore || notRepaid)) {
   warnings.push({
     code: "long-term-debt-missing",
     severity: "warning",
@@ -918,6 +1402,7 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
   const index = new FactIndex(facts);
   const resolver = new Resolver(index);
   const calendar = buildCalendar(index);
+  index.correctFourthQuarters(calendar);
   const completeYears = calendar.filter((year) => year.end !== null);
   if (completeYears.length === 0) {
     throw new UnsupportedCompanyError(`No annual reports with financial data were found for ${identity.name}.`);
@@ -942,10 +1427,146 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
   const balanceRules = rulesFor("balance");
   const cashFlowRules = rulesFor("cashFlow");
 
+  // Shares outstanding the company states near a period end, to tell a mis-scaled share count from a
+  // mis-scaled net income: the cover page of the next filing, else the counts its other years agree on.
+  const dilutedRule = incomeRules.find((rule) => rule.line === "weightedAverageSharesOutDiluted")!;
+  const epsDilutedRule = incomeRules.find((rule) => rule.line === "epsDiluted")!;
+  const netIncomeRule = incomeRules.find((rule) => rule.line === "netIncome")!;
+  let typicalShares: number | null | undefined;
+  const sharesNear = (end: string): number | null => {
+    const cover = index.coverPageShares
+      .filter((row) => row.end >= end && daysApart(end, row.end) <= 200)
+      .sort((a, b) => a.end.localeCompare(b.end) || b.filed.localeCompare(a.filed))[0];
+    if (cover) return cover.val;
+    if (typicalShares === undefined) {
+      const agreeing: number[] = [];
+      for (const year of completeYears) {
+        const shares = resolver.fullYear(dilutedRule, year)?.value;
+        const eps = resolver.fullYear(epsDilutedRule, year)?.value;
+        const income = resolver.fullYear(netIncomeRule, year)?.value;
+        if (!shares || !eps || !income || Math.abs(eps) < 0.01) continue;
+        if (within(shares / (income / eps), 0.8, 1.25)) agreeing.push(shares);
+      }
+      agreeing.sort((a, b) => a - b);
+      typicalShares = agreeing.length ? agreeing[Math.floor(agreeing.length / 2)]! : null;
+    }
+    return typicalShares;
+  };
+  const shareContext = (period: string, end: string): ShareContext => ({ period, end, anchor: sharesNear(end) });
+
+  // ── No borrowings ──
+  // A balance sheet with no debt line usually means no debt, but it can also mean debt under a tag the SEC's
+  // data does not serve (company-specific or segment-only). Debt is set to 0 only on evidence.
+  const yearEnds = new Set(completeYears.map((year) => year.end));
+  const yearMax = (tags: string[], year: FiscalYear, size: (value: number) => number = Math.abs): number | null => {
+    let best: number | null = null;
+    for (const tag of tags) {
+      const fact = index.duration(tag, "USD", year.start, year.end!);
+      if (fact && (best === null || size(fact.val) > best)) best = size(fact.val);
+    }
+    return best;
+  };
+  const interestIn = (year: FiscalYear): number =>
+    Math.max(yearMax(INTEREST_TAGS, year) ?? 0, yearMax(NET_INTEREST_TAGS, year, (v) => (v < 0 ? -v : 0)) ?? 0);
+  const noDebtCache = new Map<string, NoDebtEvidence | null>();
+  const noDebtAt = (date: string, lines: Lines): NoDebtEvidence | null => {
+    if (!noDebtCache.has(date)) noDebtCache.set(date, findNoDebtEvidence(date, lines));
+    return noDebtCache.get(date)!;
+  };
+  const findNoDebtEvidence = (date: string, lines: Lines): NoDebtEvidence | null => {
+    const assets = num(lines, "totalAssets");
+    if (assets === null || assets <= 0) return null;
+    const atDate = index.instantsAt(date);
+    const debtAtDate = atDate.filter(({ tag }) => isDebtTag(tag));
+    const borrowingAtDate = debtAtDate.some(({ fact }) => fact.val !== 0);
+    const zeroTag = debtAtDate.find(({ fact }) => fact.val === 0)?.tag;
+    const lease = (tag: string): number | null => index.instant(tag, "USD", date)?.val ?? null;
+    const leases = { current: lease("FinanceLeaseLiabilityCurrent"), noncurrent: lease("FinanceLeaseLiabilityNoncurrent"), total: lease("FinanceLeaseLiability") };
+    const kind: NoDebtEvidence["kind"] = leases.current || leases.noncurrent || leases.total ? "financeLeasesOnly" : "none";
+    const year = completeYears.find((y) => y.end! >= date) ?? completeYears.at(-1)!;
+    const interest = interestIn(year);
+
+    // The strict test: no borrowing tagged at the date or any later date, and interest under 0.1% of assets.
+    // Debt tagged at a later date suggests it existed now under a tag that cannot be seen.
+    let laterBorrowing = false;
+    for (const { tag, fact } of index.instantsAfter(date)) {
+      if (fact.val !== 0 && isDebtTag(tag)) {
+        laterBorrowing = true;
+        break;
+      }
+    }
+    const strict = !borrowingAtDate && !laterBorrowing && interest <= NO_DEBT_INTEREST_SHARE * assets;
+    const evidence = (): NoDebtEvidence =>
+      kind === "none"
+        ? {
+            kind,
+            formula: `${NO_DEBT_MARK} on the balance sheet: no debt tag is reported at ${date}${zeroTag ? `; ${zeroTag} is reported as 0` : ""}, and interest (${interest}) is under 0.1% of total assets`,
+          }
+        : {
+            kind,
+            formula: `${FINANCE_LEASES_MARK}; the company reports no borrowings (no debt tag at ${date}, interest under 0.1% of total assets)`,
+            ...leases,
+          };
+
+    if (!yearEnds.has(date)) {
+      // A quarter: the latest annual balance sheet before it must show the same.
+      const prior = [...completeYears].reverse().find((y) => y.end! <= date);
+      const annualDebt = prior ? balanceAt(prior.end)!.totalDebt : null;
+      if (!annualDebt) return null;
+      const formula = annualDebt.source.kind === "derived" ? annualDebt.source.formula : "";
+      const annualKind = formula.startsWith(FINANCE_LEASES_MARK) ? "financeLeasesOnly" : annualDebt.value === 0 ? "none" : null;
+      if (annualKind !== kind) return null;
+      if (strict) return evidence();
+      if (formula.includes(INTERIM_TEST) && !borrowingAtDate) {
+        const why = `no debt tag is reported at ${date}, as at the ${prior!.end} year end (interest ${INTERIM_TEST})`;
+        return kind === "none"
+          ? { kind, formula: `${INTERIM_MARK}: ${why}` }
+          : { kind, formula: `${FINANCE_LEASES_MARK}; ${why}`, ...leases };
+      }
+      return null;
+    }
+    if (strict) return evidence();
+
+    // The interim test, for a year end: interest under 0.5% of liabilities, and any borrowing in the year
+    // small and repaid within it (EMCOR drew and repaid its revolver).
+    if (num(lines, "totalDebt") !== null || laterBorrowing) return null;
+    const equity = num(lines, "_equityIncludingNci") ?? num(lines, "totalStockholdersEquity");
+    const andEquity = num(lines, "_liabilitiesAndEquity");
+    const liabilities = num(lines, "totalLiabilities") ?? (andEquity !== null && equity !== null ? andEquity - equity : null);
+    if (liabilities === null || liabilities <= 0) return null;
+    const proceeds = yearMax(DEBT_PROCEEDS_TAGS, year) ?? 0;
+    const repaid = yearMax(DEBT_REPAYMENT_TAGS, year) ?? 0;
+    const smallAndRepaid = proceeds < 0.1 * liabilities && Math.abs(proceeds - repaid) <= Math.max(0.005 * liabilities, 0.05 * proceeds);
+    if (interest < 0.005 * liabilities && smallAndRepaid) {
+      const why = `no debt tag is reported at ${date}, interest (${interest}) is ${INTERIM_TEST}, and borrowings drawn in the year (${proceeds}) were repaid within it`;
+      return kind === "none"
+        ? { kind, formula: `${INTERIM_MARK}: ${why}` }
+        : { kind, formula: `${FINANCE_LEASES_MARK}; ${why}`, ...leases };
+    }
+    return null;
+  };
+
+  const totalAssetsRule = balanceRules.find((rule) => rule.line === "totalAssets")!;
   const balanceAt = (date: string | null): Lines | null => {
     if (!date) return null;
     const lines = read(balanceRules, (rule) => resolver.instant(rule, date));
-    deriveBalance(lines);
+    // No liabilities side at all: the company printed no balance sheet for the date (a spin-off's
+    // first 10-K shows two years of balance sheets and three of equity). Figures from its notes or
+    // its statement of equity alone would mislead, so the sheet is left empty.
+    if (!lines._liabilitiesAndEquity && !lines.totalLiabilities && !lines.totalCurrentLiabilities) {
+      return Object.fromEntries(Object.keys(lines).map((key) => [key, null]));
+    }
+    // Total assets as the face balance sheet states them. A later filing may restate assets at an old date
+    // in a note (segment assets) or with a typo; total liabilities and equity appears only on the face.
+    const assets = lines.totalAssets;
+    const andEquity = lines._liabilitiesAndEquity;
+    if (assets && andEquity && andEquity.source.kind === "reported" && Math.abs(assets.value - andEquity.value) > Math.abs(andEquity.value) * CHECK_TOLERANCE) {
+      const accession = index.filings[andEquity.source.filing]!.accession;
+      const face = resolver.instantFrom(totalAssetsRule, date, (fact) => fact.accn === accession) ??
+        resolver.instantFrom(totalAssetsRule, date, (fact) => fact.val === andEquity.value);
+      if (face) lines.totalAssets = face;
+    }
+    deriveBalance(lines, (current) => noDebtAt(date, current));
     return lines;
   };
 
@@ -958,6 +1579,8 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
   const annualBalance: SourcedBalanceSheet[] = [];
   const annualCashFlow: SourcedCashFlowStatement[] = [];
   const latestLines: Record<"income" | "balance" | "cashFlow", Lines> = { income: {}, balance: {}, cashFlow: {} };
+  let previousBalance: Lines | undefined;
+  let lastBalance: Lines | undefined;
 
   for (const year of shownYears) {
     const header: Header = { date: year.end!, period: "FY", fiscalYear: year.label };
@@ -965,22 +1588,55 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     const warn = isLatest ? warnFor(latestLabel) : quiet;
 
     const income = read(incomeRules, (rule) => resolver.fullYear(rule, year));
-    deriveIncome(income, warn, shareScale);
+    const context = shareContext(`FY${year.label}`, year.end!);
+    deriveIncome(income, warn, shareScale, context);
+    const shareCheck = shareCountCheck(income, context.anchor, context.period);
+    if (shareCheck) warnings.push(shareCheck);
     annualIncome.push(finish(header, income, INCOME_KEYS));
 
     const balance = balanceAt(year.end)!;
     annualBalance.push(finish(header, balance, BALANCE_KEYS));
+    previousBalance = lastBalance;
+    lastBalance = balance;
 
     const cashFlow = read(cashFlowRules, (rule) => resolver.fullYear(rule, year));
-    deriveCashFlow(cashFlow, balance, balanceAt(shiftDays(year.start, -1)));
+    const openingBalance = balanceAt(shiftDays(year.start, -1));
+    deriveCashFlow(cashFlow, balance, openingBalance);
     annualCashFlow.push(finish(header, cashFlow, CASH_FLOW_KEYS));
 
     if (isLatest) Object.assign(latestLines, { income, balance, cashFlow });
 
-    warnings.push(...checkStatements(balance, cashFlow, `FY${year.label}`));
+    warnings.push(...checkStatements(balance, cashFlow, `FY${year.label}`, openingBalance));
   }
 
-  warnings.push(...latestYearWarnings(latestLines, latestLabel, SEC_WORDING));
+  warnings.push(...latestYearWarnings(latestLines, latestLabel, SEC_WORDING, previousBalance));
+  const latestDebt = latestLines.balance.totalDebt;
+  const latestDebtFormula = latestDebt?.source.kind === "derived" ? latestDebt.source.formula : "";
+  if (latestDebtFormula.startsWith(INTERIM_MARK) && latestDebtFormula.includes(INTERIM_TEST)) {
+    warnings.push({
+      code: "no-debt-reported",
+      severity: "info",
+      message: "No borrowings are reported on the balance sheet, interest expense is negligible and any borrowing in the year was repaid, so total debt is 0.",
+      line: "totalDebt",
+      period: latestLabel,
+    });
+  } else if (latestDebtFormula.startsWith(NO_DEBT_MARK)) {
+    warnings.push({
+      code: "no-borrowings",
+      severity: "info",
+      message: "The filings show no borrowings, so total debt is 0. Operating lease liabilities are shown separately and are not counted as debt.",
+      line: "totalDebt",
+      period: latestLabel,
+    });
+  } else if (latestDebtFormula.startsWith(FINANCE_LEASES_MARK)) {
+    warnings.push({
+      code: "debt-is-finance-leases",
+      severity: "info",
+      message: "Total debt is the company's finance lease liabilities; it reports no borrowings.",
+      line: "totalDebt",
+      period: latestLabel,
+    });
+  }
 
   // ── Quarterly ─────────────────────────────────────────────────────────────
   const slots: { year: FiscalYear; quarter: Quarter }[] = [];
@@ -1002,7 +1658,10 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     const header: Header = { date: end, period: quarterLabel(quarter), fiscalYear: year.label };
 
     const income = read(incomeRules, (rule) => resolver.quarter(rule, year, quarter));
-    deriveIncome(income, quiet, shareScale);
+    const context = shareContext(`${quarterLabel(quarter)} ${year.label}`, end);
+    deriveIncome(income, quiet, shareScale, context);
+    const shareCheck = shareCountCheck(income, context.anchor, context.period);
+    if (shareCheck) warnings.push(shareCheck);
     quarterlyIncome.push(finish(header, income, INCOME_KEYS));
 
     const balance = balanceAt(end)!;
@@ -1098,13 +1757,21 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     const ltm = (rule: LineRule): SourcedValue | null =>
       rule.additive
         ? resolver.lastTwelveMonths(rule, latestYear, currentYear, latestQuarter)
-        : resolver.quarter(rule, currentYear, latestQuarter);
+        : (resolver.quarter(rule, currentYear, latestQuarter) ??
+          (rule.unit === "shares" ? resolver.yearToDateValue(rule, currentYear, latestQuarter) : null));
 
     const income = read(incomeRules, ltm);
     // Per-share figures cannot be added across quarters; restate them on LTM net income.
     income.eps = null;
     income.epsDiluted = null;
     deriveIncome(income, quiet, shareScale);
+    // Share counts are not added up: they are the latest quarter's, as that quarter's statement shows them.
+    const latestQuarterIncome = quarterlyIncome.at(-1);
+    if (latestQuarterIncome?.date === end) {
+      for (const key of ["weightedAverageSharesOut", "weightedAverageSharesOutDiluted"] as const) {
+        if (latestQuarterIncome[key]) income[key] = latestQuarterIncome[key];
+      }
+    }
     fill(income, "epsDiluted", "LTM net income ÷ latest diluted share count", () => {
       const netIncome = num(income, "netIncome");
       const shares = num(income, "weightedAverageSharesOutDiluted");
@@ -1227,6 +1894,26 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     ltm: { incomeStatement: ltmIncome, balanceSheet: ltmBalance, cashFlowStatement: ltmCashFlow },
     warnings: [
       ...warnings,
+      ...(shareScale.downscaled?.length
+        ? [
+            {
+              code: "share-count-rescaled",
+              severity: "info" as const,
+              message: `The filings for ${shareScale.downscaled.map((d) => d.period).join(", ")} tag share counts ${shareScale.downscaled[0]!.factor === 1_000 ? "1,000" : "1,000,000"} times too large. They are shown here in whole shares, checked against net income ÷ earnings per share and the shares on the cover page.`,
+              line: "weightedAverageSharesOutDiluted",
+            },
+          ]
+        : []),
+      ...(shareScale.netIncomeMismatch?.length
+        ? [
+            {
+              code: "net-income-scale-mismatch",
+              severity: "warning" as const,
+              message: `For ${shareScale.netIncomeMismatch.join(", ")}, net income ÷ earnings per share is about 1,000 or more times the share count, while the share count agrees with the cover page: net income or EPS is mis-scaled in the filing.`,
+              line: "netIncome",
+            },
+          ]
+        : []),
       ...(shareScale.factor !== null
         ? [
             {

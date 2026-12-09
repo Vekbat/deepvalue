@@ -112,12 +112,16 @@ function baseFacts(): Facts {
   };
 }
 
-function build(facts: Facts, extra: Record<string, Record<string, RawFact[]>> = {}) {
+function build(facts: Facts, extra: Record<string, Record<string, RawFact[]>> = {}, coverShares: RawFact[] = []) {
   const gaap: CompanyFactsJson["facts"][string] = {};
   for (const [tag, rows] of Object.entries(facts)) gaap[tag] = { units: { USD: rows } };
   for (const [tag, units] of Object.entries(extra)) gaap[tag] = { units };
-  return buildCompanyFinancials({ identity, facts: { facts: { "us-gaap": gaap } }, retrievedAt: "2026-12-07T00:00:00.000Z" });
+  const dei = { EntityCommonStockSharesOutstanding: { units: { shares: coverShares } } };
+  return buildCompanyFinancials({ identity, facts: { facts: { "us-gaap": gaap, dei } }, retrievedAt: "2026-12-07T00:00:00.000Z" });
 }
+
+/** Shares outstanding as a filing's cover page states them, a few weeks after the period it reports. */
+const cover = (end: string, val: number, filedAs: string): RawFact => ({ end, val, ...filingFor(undefined, filedAs) });
 
 const value = (sourced: SourcedValue | null): number | null => sourced?.value ?? null;
 
@@ -531,5 +535,570 @@ describe("statement checks on the layouts annual reports use", () => {
     const cashFlow = { operatingCashFlow: 9519, investingCashFlow: -625, financingCashFlow: -6941, netChangeInCash: 1953, _fxEffectOnCash: -48 };
     expect(codes({}, cashFlow)).not.toContain("cash-flow-does-not-sum");
     expect(codes({}, { ...cashFlow, netChangeInCash: 1500 })).toContain("cash-flow-does-not-sum");
+  });
+});
+
+// ── Share counts ────────────────────────────────────────────────────────────
+
+/** Periods with a share count and EPS: the two years and every discrete quarter. */
+const SHARE_PERIODS: [string, string][] = [
+  ["2024-01-01", "2024-12-31"],
+  ["2025-01-01", "2025-12-31"],
+  ...[2024, 2025, 2026].flatMap((y): [string, string][] => [
+    [`${y}-01-01`, `${y}-03-31`],
+    [`${y}-04-01`, `${y}-06-30`],
+    [`${y}-07-01`, `${y}-09-30`],
+  ]),
+];
+const daysAfter = (date: string, days: number): string =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * The test company with net income in dollars (126 million for 2025), 10 million shares
+ * in every period, EPS of net income ÷ 10 million to the cent, and a cover page stating
+ * 10 million shares 25 days after each period. `diluted` and `adjust` break one thing.
+ */
+function shareCompany(
+  diluted: (start: string, end: string) => number = () => 10e6,
+  adjust: (facts: Facts, extra: Record<string, Record<string, RawFact[]>>) => void = () => undefined,
+) {
+  const facts = baseFacts();
+  facts.NetIncomeLoss = facts.NetIncomeLoss!.map((row) => ({ ...row, val: row.val * 1e6 }));
+  const income = (start: string, end: string) => facts.NetIncomeLoss!.find((r) => r.start === start && r.end === end)!.val;
+  const eps = SHARE_PERIODS.map(([start, end]) => period(start, end, Math.round((income(start, end) / 10e6) * 100) / 100));
+  const extra: Record<string, Record<string, RawFact[]>> = {
+    EarningsPerShareDiluted: { "USD/shares": eps },
+    EarningsPerShareBasic: { "USD/shares": eps },
+    WeightedAverageNumberOfDilutedSharesOutstanding: { shares: SHARE_PERIODS.map(([start, end]) => period(start, end, diluted(start, end))) },
+    WeightedAverageNumberOfSharesOutstandingBasic: { shares: SHARE_PERIODS.map(([start, end]) => period(start, end, diluted(start, end))) },
+  };
+  adjust(facts, extra);
+  return build(facts, extra, SHARE_PERIODS.map(([, end]) => cover(daysAfter(end, 25), 10e6, end)));
+}
+const shareCodes = (company: ReturnType<typeof build>) =>
+  company.warnings
+    .filter((w) => ["share-count-rescaled", "share-count-inconsistent", "eps-numerator-differs", "net-income-scale-mismatch"].includes(w.code))
+    .map((w) => `${w.code}${w.period ? ` ${w.period}` : ""}`);
+const quarterIncome = (company: ReturnType<typeof build>, label: string) =>
+  company.quarterly.incomeStatements.find((s) => `${s.period} ${s.fiscalYear}` === label)!;
+
+describe("share counts", () => {
+  it("raises nothing when the counts agree with net income ÷ EPS", () => {
+    expect(shareCodes(shareCompany())).toEqual([]);
+  });
+
+  it("divides down a count tagged 1,000 times too large, for that period only, when the cover page agrees", () => {
+    // Q1 2026: net income 34m ÷ EPS 3.40 = 10m shares; the filing tags 10bn; the cover page says 10m.
+    const company = shareCompany((start) => (start === "2026-01-01" ? 10e9 : 10e6));
+    const q1 = quarterIncome(company, "Q1 2026").weightedAverageSharesOutDiluted!;
+    expect(q1.value).toBe(10e6);
+    expect(q1.source).toMatchObject({ kind: "reported", note: expect.stringContaining("1,000 times too large") });
+    expect(value(quarterIncome(company, "Q1 2026").weightedAverageSharesOut)).toBe(10e6);
+    expect(value(quarterIncome(company, "Q2 2026").weightedAverageSharesOutDiluted)).toBe(10e6);
+    expect(shareCodes(company)).toEqual(["share-count-rescaled"]);
+    expect(company.warnings.find((w) => w.code === "share-count-rescaled")!.message).toContain("Q1 2026");
+  });
+
+  it("leaves a correct count alone when net income is the figure tagged without its scale", () => {
+    // FY2025 net income tagged 126 (unscaled millions): 126 ÷ 12.60 = 10 shares, a millionth of the
+    // count. The cover page's 10m agrees with the count, so net income is the wrong figure.
+    const company = shareCompany(undefined, (facts) => {
+      facts.NetIncomeLoss = facts.NetIncomeLoss!.map((row) => (row.start === "2025-01-01" && row.end === "2025-12-31" ? { ...row, val: 126 } : row));
+    });
+    expect(value(company.annual.incomeStatements[1]!.weightedAverageSharesOutDiluted)).toBe(10e6);
+    expect(company.warnings).toContainEqual(expect.objectContaining({ code: "net-income-scale-mismatch", message: expect.stringContaining("FY2025") }));
+    expect(shareCodes(company)).not.toContain("share-count-inconsistent");
+  });
+
+  it("restates counts stated in millions, as McDonald's does, when the cover page agrees", () => {
+    const company = shareCompany(() => 10);
+    const fy = company.annual.incomeStatements[1]!.weightedAverageSharesOutDiluted!;
+    expect(fy.value).toBe(10e6);
+    expect(fy.source).toMatchObject({ note: expect.stringContaining("stated in millions") });
+  });
+
+  it("does not multiply up a correct count when net income is tagged too large", () => {
+    // FY2025 net income tagged 126bn: 126bn ÷ 12.60 = 10bn, a thousand times the 10m count. The cover page
+    // says 10m, so the count is right and is left as it is.
+    const company = shareCompany(undefined, (facts) => {
+      facts.NetIncomeLoss = facts.NetIncomeLoss!.map((row) => (row.start === "2025-01-01" && row.end === "2025-12-31" ? { ...row, val: 126e9 } : row));
+    });
+    expect(value(company.annual.incomeStatements[1]!.weightedAverageSharesOutDiluted)).toBe(10e6);
+    expect(company.warnings.map((w) => w.code)).not.toContain("share-count-rescaled");
+  });
+
+  it("fails the share check for a count that agrees with neither net income ÷ EPS nor the cover page", () => {
+    const company = shareCompany((start, end) => (start === "2025-01-01" && end === "2025-12-31" ? 37e6 : 10e6));
+    expect(shareCodes(company)).toEqual(["share-count-inconsistent FY2025"]);
+  });
+
+  it("accepts EPS computed on income after preferred dividends, as the company tags it", () => {
+    // Net income 126m, preferred dividends 26m: EPS 100m ÷ 10m = 10.00, so net income ÷ EPS = 12.6m (0.79x).
+    const company = shareCompany(undefined, (facts, extra) => {
+      extra.EarningsPerShareDiluted!["USD/shares"] = extra.EarningsPerShareDiluted!["USD/shares"]!.map((row) =>
+        row.start === "2025-01-01" && row.end === "2025-12-31" ? { ...row, val: 10 } : row,
+      );
+      facts.NetIncomeLossAvailableToCommonStockholdersDiluted = [period("2025-01-01", "2025-12-31", 100e6)];
+    });
+    expect(shareCodes(company)).toEqual([]);
+  });
+
+  it("notes an EPS numerator it cannot see when the count agrees with the cover page", () => {
+    // Same EPS of 10.00, but the numerator is not tagged: basic EPS agrees no better, and the cover page says 10m.
+    const company = shareCompany(undefined, (_facts, extra) => {
+      for (const tag of ["EarningsPerShareDiluted", "EarningsPerShareBasic"]) {
+        extra[tag]!["USD/shares"] = extra[tag]!["USD/shares"]!.map((row) =>
+          row.start === "2025-01-01" && row.end === "2025-12-31" ? { ...row, val: 10 } : row,
+        );
+      }
+    });
+    expect(shareCodes(company)).toEqual(["eps-numerator-differs FY2025"]);
+  });
+});
+
+describe("cash flow net income", () => {
+  it("is profit including noncontrolling interests, rebuilt from its parts when that total is not tagged", () => {
+    const facts = baseFacts();
+    facts.NetIncomeLossAttributableToNoncontrollingInterest = [period("2025-01-01", "2025-12-31", 6)];
+    const netIncome = build(facts).annual.cashFlowStatements[1]!.netIncome!;
+    // 126 to shareholders + 6 to minority holders
+    expect(netIncome).toEqual({ value: 132, source: { kind: "derived", formula: "Net income attributable to shareholders + noncontrolling interests" } });
+  });
+
+  it("is the reported total when there is one", () => {
+    const facts = baseFacts();
+    facts.ProfitLoss = [period("2025-01-01", "2025-12-31", 133)];
+    facts.NetIncomeLossAttributableToNoncontrollingInterest = [period("2025-01-01", "2025-12-31", 6)];
+    expect(build(facts).annual.cashFlowStatements[1]!.netIncome).toMatchObject({ value: 133, source: { kind: "reported", tag: "ProfitLoss" } });
+  });
+});
+
+describe("share counts the filing does not tag as a diluted count", () => {
+  const fy = (rows: Record<string, number>) =>
+    Object.fromEntries(
+      Object.entries(rows).map(([tag, val]) => [tag, { [tag.startsWith("EarningsPerShare") ? "USD/shares" : "shares"]: [period("2025-01-01", "2025-12-31", val)] }]),
+    );
+  const diluted = (extra: Record<string, number>, facts = baseFacts()) =>
+    build(facts, fy(extra)).annual.incomeStatements[1]!.weightedAverageSharesOutDiluted;
+
+  it("reads one count tagged as both basic and diluted", () => {
+    expect(diluted({ WeightedAverageNumberOfShareOutstandingBasicAndDiluted: 10 })).toMatchObject({
+      value: 10,
+      source: { kind: "reported", tag: "WeightedAverageNumberOfShareOutstandingBasicAndDiluted" },
+    });
+  });
+
+  it("uses the basic count when diluted EPS equals basic EPS", () => {
+    // 126 net income, 10 shares: 12.60 a share, basic and diluted alike.
+    expect(diluted({ WeightedAverageNumberOfSharesOutstandingBasic: 10, EarningsPerShareBasic: 12.6, EarningsPerShareDiluted: 12.6 })).toEqual({
+      value: 10,
+      source: { kind: "derived", formula: "Basic weighted average shares: the filing states no separate diluted count" },
+    });
+  });
+
+  it("uses the basic count in a loss year, when dilution cannot apply", () => {
+    const facts = baseFacts();
+    facts.NetIncomeLoss = facts.NetIncomeLoss!.map((row) => ({ ...row, val: -row.val }));
+    expect(value(diluted({ WeightedAverageNumberOfSharesOutstandingBasic: 10, EarningsPerShareBasic: -12.6, EarningsPerShareDiluted: -12.5 }, facts))).toBe(10);
+  });
+
+  it("otherwise divides net income by diluted EPS", () => {
+    // Profitable, with diluted EPS 12.50 below basic 12.60, so the basic count is not used: 126 ÷ 12.50 = 10.08, or 10 whole shares.
+    expect(diluted({ WeightedAverageNumberOfSharesOutstandingBasic: 10, EarningsPerShareBasic: 12.6, EarningsPerShareDiluted: 12.5 })).toEqual({
+      value: 10,
+      source: { kind: "derived", formula: "Net income to common shareholders ÷ diluted EPS: the filing tags no share count" },
+    });
+  });
+
+  it("divides the EPS numerator the company tags, when it tags one", () => {
+    const facts = baseFacts();
+    facts.NetIncomeLossAvailableToCommonStockholdersDiluted = [period("2025-01-01", "2025-12-31", 100)];
+    // 100 to common ÷ 4.00 = 25, not 126 ÷ 4.00 = 31.5.
+    expect(value(diluted({ EarningsPerShareDiluted: 4 }, facts))).toBe(25);
+  });
+
+  it("does not divide by EPS under ten cents, where rounding to the cent is too coarse", () => {
+    expect(diluted({ EarningsPerShareDiluted: 0.05 })).toBeNull();
+  });
+});
+
+describe("utility revenue", () => {
+  it("reads regulated and unregulated operating revenue as the total when no other revenue tag is used", () => {
+    const facts = baseFacts();
+    facts.RegulatedAndUnregulatedOperatingRevenue = facts.Revenues!;
+    delete facts.Revenues;
+    const company = build(facts);
+    expect(company.annual.incomeStatements[1]!.revenue).toMatchObject({ value: 1120, source: { tag: "RegulatedAndUnregulatedOperatingRevenue" } });
+    expect(value(company.ltm.incomeStatement!.revenue)).toBe(1270);
+  });
+});
+
+describe("a quarter whose start is unknown", () => {
+  // The second-quarter 10-Q is missing from the SEC's data, so the third quarter's start is not known.
+  const withoutQ2 = (): Facts => {
+    const facts = baseFacts();
+    for (const tag of Object.keys(facts)) facts[tag] = facts[tag]!.filter((row) => row.end !== "2026-06-30");
+    return facts;
+  };
+
+  it("takes the three-month figure ending on the quarter end", () => {
+    const company = build(withoutQ2());
+    const q3 = company.quarterly.incomeStatements.find((s) => s.period === "Q3" && s.fiscalYear === 2026)!;
+    expect(q3.revenue).toMatchObject({ value: 340, source: { kind: "reported", start: "2026-07-01" } });
+  });
+
+  it("gives last twelve months the latest quarter's share count", () => {
+    const shares = { WeightedAverageNumberOfDilutedSharesOutstanding: { shares: [period("2026-07-01", "2026-09-30", 10)] } };
+    expect(value(build(withoutQ2(), shares).ltm.incomeStatement!.weightedAverageSharesOutDiluted)).toBe(10);
+  });
+
+  it("falls back to the year-to-date average count when no three-month count is tagged", () => {
+    const shares = { WeightedAverageNumberOfDilutedSharesOutstanding: { shares: [period("2026-01-01", "2026-09-30", 11)] } };
+    expect(build(baseFacts(), shares).ltm.incomeStatement!.weightedAverageSharesOutDiluted).toMatchObject({
+      value: 11,
+      source: { kind: "reported", start: "2026-01-01", end: "2026-09-30" },
+    });
+  });
+});
+
+describe("a full-year figure tagged with the fourth quarter's period", () => {
+  const tenK = { accn: "0000000001-26-000001", form: "10-K", filed: "2026-02-15", fy: 2025, fp: "FY" };
+
+  it("is read as the year when the 10-K tags no full-year figure", () => {
+    // L3Harris 2025: the 10-K's total revenue carries the dates of the fourth quarter only.
+    const facts = baseFacts();
+    facts.Revenues = facts.Revenues!.filter((row) => !(row.start === "2025-01-01" && row.end === "2025-12-31"));
+    facts.Revenues.push({ start: "2025-10-01", end: "2025-12-31", val: 1120, ...tenK });
+    const company = build(facts);
+    // 1,120 is 1.38 times the nine months' 810: a year, not a quarter.
+    expect(company.annual.incomeStatements[1]!.revenue).toMatchObject({
+      value: 1120,
+      source: { start: "2025-01-01", note: expect.stringContaining("fourth-quarter period") },
+    });
+    expect(value(quarterIncome(company, "Q4 2025").revenue)).toBe(310);
+  });
+
+  it("is not taken as the quarter when it repeats the 10-K's full-year figure", () => {
+    const facts = baseFacts();
+    facts.Revenues!.push({ start: "2025-10-01", end: "2025-12-31", val: 1120, ...tenK });
+    expect(quarterIncome(build(facts), "Q4 2025").revenue).toMatchObject({ value: 310, source: { kind: "derived" } });
+  });
+});
+
+describe("last twelve months' net income when the 10-K and the 10-Qs use different tags", () => {
+  const facts = (): Facts => {
+    const base = baseFacts();
+    base.ProfitLoss = base.NetIncomeLoss!.filter((row) => row.start === "2025-01-01" && row.end === "2025-12-31");
+    base.NetIncomeLossAvailableToCommonStockholdersBasic = base.NetIncomeLoss!.filter(
+      (row) => row.start!.endsWith("-01-01") && row.end.endsWith("-09-30"),
+    );
+    delete base.NetIncomeLoss;
+    return base;
+  };
+
+  it("takes the year from one and the year-to-date figures from the other", () => {
+    // 126 (ProfitLoss, 10-K) + 111 (nine months 2026) − 90 (nine months 2025) = 147
+    const netIncome = build(facts()).ltm.incomeStatement!.netIncome!;
+    expect(netIncome.value).toBe(147);
+    expect(netIncome.source.kind === "derived" && netIncome.source.formula).toContain("(ProfitLoss) plus year-to-date");
+  });
+
+  it("does not when part of the profit goes to noncontrolling interests", () => {
+    const base = facts();
+    base.NetIncomeLossAttributableToNoncontrollingInterest = [period("2025-01-01", "2025-12-31", 6)];
+    expect(build(base).ltm.incomeStatement!.netIncome).toBeNull();
+  });
+});
+
+describe("debt", () => {
+  const sheet = (company: ReturnType<typeof build>) => company.annual.balanceSheets[1]!;
+  /** The test company with every debt tag and its interest expense removed. */
+  const debtFree = (): Facts => {
+    const facts = baseFacts();
+    for (const tag of ["LongTermDebtCurrent", "CommercialPaper", "LongTermDebtNoncurrent", "InterestExpense"]) delete facts[tag];
+    return facts;
+  };
+  const fyOnly = (val: number) => [period("2025-01-01", "2025-12-31", val)];
+
+  it("reads bank loans tagged on their own when no other short-term debt is tagged", () => {
+    const facts = baseFacts();
+    facts.ShortTermBankLoansAndNotesPayable = [at("2025-12-31", 25)];
+    expect(value(sheet(build(facts)).shortTermDebt)).toBe(40); // commercial paper and current portion win
+    delete facts.CommercialPaper;
+    delete facts.LongTermDebtCurrent;
+    expect(sheet(build(facts)).shortTermDebt).toMatchObject({ value: 25, source: { kind: "derived" } });
+  });
+
+  it("does not take an undrawn credit line as proof of no debt", () => {
+    // Interest of 16 on assets of 1,100 says there is debt somewhere, so a credit line at 0 settles nothing.
+    const facts = debtFree();
+    facts.InterestExpense = fyOnly(16);
+    facts.LinesOfCreditCurrent = [at("2025-12-31", 0)];
+    const balance = sheet(build(facts));
+    expect(value(balance.shortTermDebt)).toBe(0);
+    expect(balance.totalDebt).toBeNull();
+  });
+
+  it("reads notes payable as long-term debt including its current portion", () => {
+    // A homebuilder's only debt line. 330 of notes less the 30 due within a year.
+    const facts = baseFacts();
+    delete facts.LongTermDebtNoncurrent;
+    facts.NotesPayable = [at("2025-12-31", 330)];
+    const balance = sheet(build(facts));
+    expect(value(balance.longTermDebt)).toBe(300);
+    expect(value(balance.totalDebt)).toBe(340);
+  });
+
+  it("is 0 when no debt is tagged at or after the date and interest is negligible", () => {
+    const company = build(debtFree());
+    const balance = sheet(company);
+    expect(balance.totalDebt).toMatchObject({ value: 0, source: { kind: "derived", formula: expect.stringMatching(/^No borrowings on the balance sheet/) } });
+    expect(value(balance.longTermDebt)).toBe(0);
+    expect(value(balance.netDebt)).toBe(-120);
+    // The latest quarter follows the year end, which showed the same.
+    expect(value(company.ltm.balanceSheet!.totalDebt)).toBe(0);
+    expect(company.warnings).toContainEqual(expect.objectContaining({ code: "no-borrowings", severity: "info", period: "FY2025" }));
+    expect(company.warnings.filter((w) => w.code === "line-missing").map((w) => w.line)).not.toContain("totalDebt");
+  });
+
+  it("stays missing when interest is above 0.1% of total assets", () => {
+    const facts = debtFree();
+    facts.InterestPaidNet = fyOnly(5); // 5 of 1,100 assets = 0.45%; of 600 liabilities = 0.83%
+    expect(sheet(build(facts)).totalDebt).toBeNull();
+  });
+
+  it("stays missing when debt is tagged at a later date", () => {
+    const facts = debtFree();
+    facts.LongTermDebtNoncurrent = [at("2026-09-30", 50)];
+    expect(sheet(build(facts)).totalDebt).toBeNull();
+  });
+
+  it("is the finance lease liabilities when they are the only obligations", () => {
+    const facts = debtFree();
+    facts.FinanceLeaseLiabilityCurrent = [at("2025-12-31", 3)];
+    facts.FinanceLeaseLiabilityNoncurrent = [at("2025-12-31", 12)];
+    const company = build(facts);
+    const balance = sheet(company);
+    expect([value(balance.shortTermDebt), value(balance.longTermDebt), value(balance.totalDebt)]).toEqual([3, 12, 15]);
+    expect(company.warnings).toContainEqual(expect.objectContaining({ code: "debt-is-finance-leases", severity: "info" }));
+  });
+
+  it("is 0 when interest is small against liabilities and a revolver drawn in the year was repaid", () => {
+    // EMCOR: interest 2 is 0.18% of assets (over 0.1%) but 0.33% of liabilities of 600 (under 0.5%);
+    // it drew 50 on its revolver (8% of liabilities) and repaid all 50.
+    const facts = debtFree();
+    facts.InterestExpense = fyOnly(2);
+    facts.ProceedsFromLinesOfCredit = fyOnly(50);
+    facts.RepaymentsOfLinesOfCredit = fyOnly(50);
+    const company = build(facts);
+    expect(sheet(company).totalDebt).toMatchObject({ value: 0, source: { formula: expect.stringContaining("were repaid within it") } });
+    expect(company.warnings).toContainEqual(expect.objectContaining({ code: "no-debt-reported", severity: "info" }));
+
+    facts.RepaymentsOfLinesOfCredit = fyOnly(10);
+    expect(sheet(build(facts)).totalDebt).toBeNull();
+  });
+
+  it("does not warn of missing long-term debt when interest is what the short-term debt alone would cost", () => {
+    // Short-term debt 40, interest 1: under 12% of 40 and under 0.2% of liabilities of 600.
+    const facts = baseFacts();
+    delete facts.LongTermDebtNoncurrent;
+    facts.InterestExpense = fyOnly(1);
+    expect(build(facts).warnings.map((w) => w.code)).not.toContain("long-term-debt-missing");
+  });
+
+  it("warns of missing long-term debt when last year's was not repaid", () => {
+    const facts = baseFacts();
+    facts.LongTermDebtNoncurrent = [at("2024-12-31", 300)];
+    facts.InterestExpense = fyOnly(1);
+    expect(build(facts).warnings.map((w) => w.code)).toContain("long-term-debt-missing");
+  });
+
+  it("reads cash including cash held for sale when that is the only cash tag", () => {
+    const facts = baseFacts();
+    facts.CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations = facts.CashAndCashEquivalentsAtCarryingValue!;
+    delete facts.CashAndCashEquivalentsAtCarryingValue;
+    expect(sheet(build(facts)).cashAndCashEquivalents).toMatchObject({ value: 120, source: { note: expect.stringContaining("held for sale") } });
+  });
+});
+
+describe("balance sheets", () => {
+  const sheet = (company: ReturnType<typeof build>, i = 1) => company.annual.balanceSheets[i]!;
+  const codes = (company: ReturnType<typeof build>) => company.warnings.map((w) => w.code);
+
+  it("shows redeemable preferred stock as temporary equity, outside liabilities and equity", () => {
+    // 1,100 = liabilities 550 + redeemable preferred 50 + equity 500.
+    const facts = baseFacts();
+    facts.Liabilities = [at("2025-12-31", 550)];
+    facts.TemporaryEquityCarryingAmountAttributableToParent = [at("2025-12-31", 50)];
+    const company = build(facts);
+    expect(sheet(company).temporaryEquity).toMatchObject({ value: 50, source: { kind: "reported", tag: "TemporaryEquityCarryingAmountAttributableToParent" } });
+    expect(codes(company)).not.toContain("balance-sheet-does-not-balance");
+    delete facts.Liabilities;
+    expect(value(sheet(build(facts)).totalLiabilities)).toBe(550);
+  });
+
+  it("splits a temporary equity total into redeemable noncontrolling interests and the rest", () => {
+    // Temporary equity 80, of which 30 redeemable noncontrolling interests: liabilities 1,100 − 500 − 80 = 520.
+    const facts = baseFacts();
+    delete facts.Liabilities;
+    facts.TemporaryEquityCarryingAmountIncludingPortionAttributableToNoncontrollingInterests = [at("2025-12-31", 80)];
+    facts.RedeemableNoncontrollingInterestEquityFairValue = [at("2025-12-31", 30)];
+    const balance = sheet(build(facts));
+    expect(value(balance.totalLiabilities)).toBe(520);
+    expect(value(balance.minorityInterest)).toBe(30);
+    expect(balance.temporaryEquity).toMatchObject({ value: 50, source: { kind: "derived" } });
+  });
+
+  it("sets aside a total-equity figure that contradicts the face balance sheet", () => {
+    // Agilent tags its other comprehensive income column as total equity: −226 against equity of 500.
+    // Liabilities and equity 1,100 − liabilities 600 = 500 agrees with equity attributable to shareholders.
+    const facts = baseFacts();
+    facts.StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest = [at("2025-12-31", -226)];
+    const balance = sheet(build(facts));
+    expect(balance.minorityInterest).toBeNull();
+    expect(value(balance.totalStockholdersEquity)).toBe(500);
+  });
+
+  it("takes total assets from the filing whose balance sheet it is", () => {
+    // A later 10-K restates 2024 assets in a note as 1,050; the face balance sheet said 1,000 = liabilities and equity.
+    const facts = baseFacts();
+    facts.Assets!.push({ end: "2024-12-31", val: 1050, accn: "0000000001-26-000001", form: "10-K", filed: "2026-02-15", fy: 2025, fp: "FY" });
+    const company = build(facts);
+    expect(sheet(company, 0).totalAssets).toMatchObject({ value: 1000, source: { filing: expect.any(Number) } });
+    expect(company.filings[(sheet(company, 0).totalAssets!.source as { filing: number }).filing]!.filed).toBe("2025-02-15");
+  });
+
+  it("leaves a year empty when the filings show no liabilities side for it", () => {
+    // A spin-off's first 10-K: three years of equity, two balance sheets. 2024 has a shell's equity of 0 and
+    // the predecessor's opening total equity of 480, which would otherwise read as 480 of noncontrolling interests.
+    const facts = baseFacts();
+    for (const tag of ["LiabilitiesAndStockholdersEquity", "LiabilitiesCurrent", "Assets", "AssetsCurrent"]) {
+      facts[tag] = facts[tag]!.filter((row) => row.end !== "2024-12-31");
+    }
+    facts.StockholdersEquity!.push(at("2024-12-31", 0));
+    facts.StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest = [at("2024-12-31", 480)];
+    const company = build(facts);
+    expect(Object.entries(sheet(company, 0)).filter(([key, entry]) => !["date", "period", "fiscalYear"].includes(key) && entry !== null)).toEqual([]);
+    expect(company.warnings).toContainEqual(expect.objectContaining({ code: "balance-check-not-possible", period: "FY2024" }));
+  });
+});
+
+describe("the cash flow check", () => {
+  // 2025: operating 170, investing −52, financing −80: 38, the reported change in cash.
+  const fyOnly = (val: number) => [period("2025-01-01", "2025-12-31", val)];
+  const withChange = (change: number): Facts => {
+    const facts = baseFacts();
+    facts.CashAndCashEquivalentsPeriodIncreaseDecrease = fyOnly(change);
+    return facts;
+  };
+  const codes = (facts: Facts) => build(facts).warnings.filter((w) => w.period === "FY2025").map((w) => w.code);
+
+  it("reads the currency effect from the disposal-group tag when that is the only one", () => {
+    // CRH: 38 − 5 = 33
+    const facts = withChange(33);
+    facts.EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsDisposalGroupIncludingDiscontinuedOperations = fyOnly(-5);
+    expect(codes(facts)).not.toContain("cash-flow-does-not-sum");
+  });
+
+  it("adds the discontinued operations' currency effect to the continuing one", () => {
+    // FIS: −2 for continuing operations and −3 for discontinued ones.
+    const facts = withChange(33);
+    facts.EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents = fyOnly(-2);
+    expect(codes(facts)).toContain("cash-flow-does-not-sum");
+    facts.EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsDisposalGroupIncludingDiscontinuedOperations = fyOnly(-3);
+    expect(codes(facts)).not.toContain("cash-flow-does-not-sum");
+  });
+
+  it("shows operating cash flow from continuing operations and adds discontinued operations back in the check", () => {
+    // Continuing 160 + discontinued 10 = the total of 170.
+    const facts = baseFacts();
+    facts.NetCashProvidedByUsedInOperatingActivitiesContinuingOperations = fyOnly(160);
+    const company = build(facts);
+    expect(company.annual.cashFlowStatements[1]!.operatingCashFlow).toMatchObject({
+      value: 160,
+      source: { tag: "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations" },
+    });
+    // The plain totals (170 − 52 − 80) still tie, so the check passes on them.
+    expect(codes(facts)).not.toContain("cash-flow-does-not-sum");
+    delete facts.NetCashProvidedByUsedInOperatingActivities;
+    expect(codes(facts)).toContain("cash-flow-does-not-sum");
+    facts.NetCashProvidedByUsedInDiscontinuedOperations = fyOnly(10);
+    expect(codes(facts)).not.toContain("cash-flow-does-not-sum");
+  });
+
+  it("accepts cash moved into a business held for sale, when the filing tags it", () => {
+    // 8 of the 38 moved into the disposal group: the reported change in cash is 30.
+    const facts = withChange(30);
+    expect(codes(facts)).toContain("cash-flow-does-not-sum");
+    facts.DisposalGroupIncludingDiscontinuedOperationCashAndCashEquivalents = [at("2025-12-31", 8)];
+    expect(codes(facts)).not.toContain("cash-flow-does-not-sum");
+    // Or the change in cash including the disposal group, from the balance sheets: 138 − 100 = 38.
+    delete facts.DisposalGroupIncludingDiscontinuedOperationCashAndCashEquivalents;
+    facts.CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations = [at("2024-12-31", 100), at("2025-12-31", 138)];
+    expect(codes(facts)).not.toContain("cash-flow-does-not-sum");
+  });
+
+  it("notes, rather than warns, when assets held for sale are large enough to explain the gap", () => {
+    // The gap of 8 is cash moved into assets held for sale of 50 under a company-specific tag.
+    const facts = withChange(30);
+    facts.AssetsOfDisposalGroupIncludingDiscontinuedOperation = [at("2025-12-31", 50)];
+    expect(codes(facts)).toEqual(expect.arrayContaining(["cash-flow-held-for-sale"]));
+    expect(codes(facts)).not.toContain("cash-flow-does-not-sum");
+    facts.AssetsOfDisposalGroupIncludingDiscontinuedOperation = [at("2025-12-31", 5)];
+    expect(codes(facts)).toContain("cash-flow-does-not-sum");
+  });
+});
+
+describe("a restatement that only flips the sign", () => {
+  const filed = (year: number) => ({ accn: `0000000001-${String(year).slice(2)}-000001`, form: "10-K", filed: `${year}-02-15`, fy: year - 1, fp: "FY" });
+  const investing = (rows: { val: number; year: number }[]) => {
+    const facts = baseFacts();
+    facts.NetCashProvidedByUsedInInvestingActivities!.push(
+      ...rows.map(({ val, year }) => ({ start: "2025-01-01", end: "2025-12-31", val, ...filed(year) })),
+    );
+    return value(build(facts).annual.cashFlowStatements[1]!.investingCashFlow);
+  };
+
+  it("is outvoted by the filings that state the other sign", () => {
+    // −52 in the 2026 and 2027 10-Ks; +52 in the 2028 10-K.
+    expect(investing([{ val: -52, year: 2027 }, { val: 52, year: 2028 }])).toBe(-52);
+  });
+
+  it("wins when it is not outnumbered, and a real restatement always does", () => {
+    expect(investing([{ val: 52, year: 2028 }])).toBe(52);
+    expect(investing([{ val: -52, year: 2027 }, { val: -60, year: 2028 }])).toBe(-60);
+  });
+});
+
+describe("a first quarter of sixteen weeks", () => {
+  // Kroger-style: quarter ends moved to 22 April (112 days), 15 July and 7 October; the dates only.
+  const moved: Record<string, string> = { "03-31": "04-22", "04-01": "04-23", "06-30": "07-15", "07-01": "07-16", "09-30": "10-07" };
+  const move = (date: string) => `${date.slice(0, 5)}${moved[date.slice(5)] ?? date.slice(5)}`;
+
+  it("is placed, so the quarters after it can be found", () => {
+    const facts = baseFacts();
+    for (const tag of Object.keys(facts)) {
+      facts[tag] = facts[tag]!.map((row) => ({ ...row, end: move(row.end), ...(row.start ? { start: move(row.start) } : {}) }));
+    }
+    const company = build(facts);
+    expect(quarterIncome(company, "Q1 2025").revenue).toMatchObject({ value: 250, source: { start: "2025-01-01", end: "2025-04-22" } });
+    expect(value(quarterIncome(company, "Q2 2025").revenue)).toBe(270);
+  });
+});
+
+describe("last twelve months after a change of quarter ends", () => {
+  it("takes last year's figure for the same months, not last year's quarter", () => {
+    // FedEx-style: 2026's first period runs four months to 30 April (430). The 10-Q also gives
+    // January to April 2025 (360); last year's first quarter ended 31 March (250).
+    const facts = baseFacts();
+    for (const tag of Object.keys(facts)) facts[tag] = facts[tag]!.filter((row) => !row.end.startsWith("2026"));
+    const tenQ = { accn: "0000000001-26-000011", form: "10-Q", filed: "2026-06-01", fy: 2026, fp: "Q1" };
+    facts.Revenues!.push(
+      { start: "2026-02-01", end: "2026-04-30", val: 330, ...tenQ },
+      { start: "2026-01-01", end: "2026-04-30", val: 430, ...tenQ },
+      { start: "2025-01-01", end: "2025-04-30", val: 360, ...tenQ },
+    );
+    // 1,120 + 430 − 360 = 1,190, not 1,120 + 430 − 250 = 1,300 (thirteen months).
+    expect(value(build(facts).ltm.incomeStatement!.revenue)).toBe(1190);
   });
 });

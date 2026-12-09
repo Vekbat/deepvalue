@@ -148,6 +148,8 @@ export interface CompanyFinancials {
     provider: string;
     /** When the underlying data was fetched, ISO timestamp. */
     retrievedAt: string;
+    /** The latest period end of the company's own 10-K and 10-Q filings, from the SEC's list of them. */
+    latestFiledPeriod?: string;
   };
 }
 

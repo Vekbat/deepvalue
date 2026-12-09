@@ -154,6 +154,7 @@ const BALANCE_ROWS: RowSpec[] = [
   { key: "longTermDebt", label: "Long-term debt" },
   { key: "otherNonCurrentLiabilities", label: "Other non-current liabilities" },
   { key: "totalLiabilities", label: "Total liabilities", style: "total", always: true },
+  { key: "temporaryEquity", label: "Redeemable preferred and other temporary equity" },
   { section: "Equity" },
   { key: "preferredStock", label: "Preferred stock" },
   { key: "totalStockholdersEquity", label: "Shareholders' equity", always: true },

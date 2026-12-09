@@ -75,6 +75,9 @@ export const LINE_RULES: LineRule[] = [
     "RevenueFromContractWithCustomerExcludingAssessedTax",
     "RevenueFromContractWithCustomerIncludingAssessedTax",
     "SalesRevenueNet",
+    // Utilities that split regulated and unregulated revenue tag their total operating revenues so.
+    // Last, so no company that reports revenue under another tag changes.
+    "RegulatedAndUnregulatedOperatingRevenue",
   ]),
   usd("income", "costOfRevenue", [
     "CostOfRevenue",
@@ -125,6 +128,10 @@ export const LINE_RULES: LineRule[] = [
     { tag: "ProfitLoss", note: "includes income attributable to noncontrolling interests" },
   ]),
   usd("income", "_profitLoss", ["ProfitLoss"]),
+  // The numerator of earnings per share, where it differs from net income (preferred dividends,
+  // accretion of redeemable noncontrolling interests, if-converted add-backs). Used by the share checks.
+  usd("income", "_netIncomeToCommonDiluted", ["NetIncomeLossAvailableToCommonStockholdersDiluted"]),
+  usd("income", "_netIncomeToCommonBasic", ["NetIncomeLossAvailableToCommonStockholdersBasic"]),
   // The minority holders' share of profit: what their stake is valued from.
   usd("income", "minorityShareOfProfit", ["NetIncomeLossAttributableToNoncontrollingInterest"]),
   // One-off items inside operating income, taken out of adjusted EBITDA.
@@ -177,14 +184,20 @@ export const LINE_RULES: LineRule[] = [
     statement: "income",
     unit: "shares",
     additive: false,
-    candidates: [{ tag: "WeightedAverageNumberOfSharesOutstandingBasic" }],
+    candidates: [
+      { tag: "WeightedAverageNumberOfSharesOutstandingBasic" },
+      { tag: "WeightedAverageNumberOfShareOutstandingBasicAndDiluted" },
+    ],
   },
   {
     line: "weightedAverageSharesOutDiluted",
     statement: "income",
     unit: "shares",
     additive: false,
-    candidates: [{ tag: "WeightedAverageNumberOfDilutedSharesOutstanding" }],
+    candidates: [
+      { tag: "WeightedAverageNumberOfDilutedSharesOutstanding" },
+      { tag: "WeightedAverageNumberOfShareOutstandingBasicAndDiluted" },
+    ],
   },
 
   // ── Balance sheet ─────────────────────────────────────────────────────────
@@ -195,6 +208,10 @@ export const LINE_RULES: LineRule[] = [
       note: "includes restricted cash",
     },
     "Cash",
+    {
+      tag: "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations",
+      note: "includes restricted cash and cash of businesses held for sale",
+    },
   ]),
   usd("balance", "shortTermInvestments", [
     "ShortTermInvestments",
@@ -247,6 +264,9 @@ export const LINE_RULES: LineRule[] = [
   ]),
   usd("balance", "_debtCurrent", ["DebtCurrent"]),
   usd("balance", "_shortTermBorrowings", ["ShortTermBorrowings", "CommercialPaper"]),
+  // Bank loans and credit lines some companies tag on their own. Read only when no other short-term
+  // debt is tagged at the date, as a note's figure can overlap the others.
+  usd("balance", "_otherShortTermBorrowings", ["ShortTermBankLoansAndNotesPayable", "LinesOfCreditCurrent"]),
   usd("balance", "_longTermDebtCurrent", [
     "LongTermDebtCurrent",
     {
@@ -273,6 +293,9 @@ export const LINE_RULES: LineRule[] = [
   usd("balance", "_longTermDebtTotal", [
     "LongTermDebt",
     "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities",
+    // All notes payable, current and non-current: the only debt line of homebuilders' unclassified balance
+    // sheets. Last, so it is read only by a company that has no other long-term debt tag.
+    "NotesPayable",
   ]),
   usd("balance", "_debtCombined", [
     "DebtLongtermAndShorttermCombinedAmount",
@@ -297,9 +320,28 @@ export const LINE_RULES: LineRule[] = [
   usd("balance", "_redeemableNoncontrollingInterest", [
     "RedeemableNoncontrollingInterestEquityCarryingAmount",
     "RedeemableNoncontrollingInterestEquityCommonCarryingAmount",
+    "RedeemableNoncontrollingInterestEquityPreferredCarryingAmount",
+    "RedeemableNoncontrollingInterestEquityOtherCarryingAmount",
+    "RedeemableNoncontrollingInterestEquityFairValue",
+    "RedeemableNoncontrollingInterestEquityOtherFairValue",
+    "RedeemableNoncontrollingInterestEquityRedemptionValue",
   ]),
+  // Temporary (mezzanine) equity: redeemable preferred stock and the like, outside shareholders' equity.
   usd("balance", "_temporaryEquity", ["TemporaryEquityCarryingAmountAttributableToParent"]),
+  // All temporary equity, redeemable noncontrolling interests included.
+  usd("balance", "_temporaryEquityTotal", ["TemporaryEquityCarryingAmountIncludingPortionAttributableToNoncontrollingInterests"]),
   usd("balance", "preferredStock", ["PreferredStockValue"]),
+  // For the cash flow check: cash including, and cash inside, businesses held for sale, and their assets.
+  usd("balance", "_cashIncludingDisposalGroup", [
+    "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations",
+  ]),
+  usd("balance", "_cashInDisposalGroup", [
+    "DisposalGroupIncludingDiscontinuedOperationCashAndCashEquivalents",
+    "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsDisposalGroupIncludingDiscontinuedOperations",
+  ]),
+  usd("balance", "_disposalGroupAssets", ["AssetsOfDisposalGroupIncludingDiscontinuedOperation"]),
+  usd("balance", "_disposalGroupAssetsCurrent", ["AssetsOfDisposalGroupIncludingDiscontinuedOperationCurrent"]),
+  usd("balance", "_disposalGroupAssetsNoncurrent", ["DisposalGroupIncludingDiscontinuedOperationAssetsNoncurrent"]),
   usd("balance", "retainedEarnings", ["RetainedEarningsAccumulatedDeficit"]),
   // Pension and retiree medical plans: the amount by which the obligation exceeds the plan's assets.
   usd("balance", "pensionDeficit", [
@@ -342,7 +384,11 @@ export const LINE_RULES: LineRule[] = [
   },
 
   // ── Cash flow statement ───────────────────────────────────────────────────
-  usd("cashFlow", "netIncome", ["ProfitLoss", "NetIncomeLoss"]),
+  // The cash flow statement starts from profit including noncontrolling interests. When the filing
+  // does not tag that total, it is rebuilt from the parent's net income and the minority holders' share.
+  usd("cashFlow", "netIncome", ["ProfitLoss"]),
+  usd("cashFlow", "_netIncomeParent", ["NetIncomeLoss", "NetIncomeLossAvailableToCommonStockholdersBasic"]),
+  usd("cashFlow", "_netIncomeNci", ["NetIncomeLossAttributableToNoncontrollingInterest"]),
   usd("cashFlow", "depreciationAndAmortization", DEPRECIATION_AND_AMORTIZATION),
   usd("cashFlow", "_depreciation", ["Depreciation"]),
   usd("cashFlow", "_amortizationOfIntangibles", ["AmortizationOfIntangibleAssets"]),
@@ -352,9 +398,11 @@ export const LINE_RULES: LineRule[] = [
   ]),
   // The tag is positive when working capital grew, which is a use of cash.
   usd("cashFlow", "changeInWorkingCapital", [outflow("IncreaseDecreaseInOperatingCapital")]),
+  // Section totals on a continuing-operations basis, like revenue and operating income after a recast:
+  // a business sold or held for sale will not produce these cash flows again.
   usd("cashFlow", "operatingCashFlow", [
-    "NetCashProvidedByUsedInOperatingActivities",
     "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
+    "NetCashProvidedByUsedInOperatingActivities",
   ]),
   usd("cashFlow", "capitalExpenditure", [
     outflow("PaymentsToAcquirePropertyPlantAndEquipment"),
@@ -362,7 +410,10 @@ export const LINE_RULES: LineRule[] = [
     outflow("PaymentsToAcquireOtherPropertyPlantAndEquipment"),
   ]),
   usd("cashFlow", "acquisitionsNet", [outflow("PaymentsToAcquireBusinessesNetOfCashAcquired")]),
-  usd("cashFlow", "investingCashFlow", ["NetCashProvidedByUsedInInvestingActivities"]),
+  usd("cashFlow", "investingCashFlow", [
+    "NetCashProvidedByUsedInInvestingActivitiesContinuingOperations",
+    "NetCashProvidedByUsedInInvestingActivities",
+  ]),
   usd("cashFlow", "debtIssued", [
     "ProceedsFromIssuanceOfLongTermDebt",
     "ProceedsFromIssuanceOfDebt",
@@ -384,7 +435,18 @@ export const LINE_RULES: LineRule[] = [
     outflow("PaymentsOfDividendsCommonStock"),
     outflow("PaymentsOfOrdinaryDividends"),
   ]),
-  usd("cashFlow", "financingCashFlow", ["NetCashProvidedByUsedInFinancingActivities"]),
+  usd("cashFlow", "financingCashFlow", [
+    "NetCashProvidedByUsedInFinancingActivitiesContinuingOperations",
+    "NetCashProvidedByUsedInFinancingActivities",
+  ]),
+  // For the cash flow check only: the totals including discontinued operations, and the discontinued parts.
+  usd("cashFlow", "_operatingCashFlowTotal", ["NetCashProvidedByUsedInOperatingActivities"]),
+  usd("cashFlow", "_investingCashFlowTotal", ["NetCashProvidedByUsedInInvestingActivities"]),
+  usd("cashFlow", "_financingCashFlowTotal", ["NetCashProvidedByUsedInFinancingActivities"]),
+  usd("cashFlow", "_discontinuedCashFlow", ["NetCashProvidedByUsedInDiscontinuedOperations"]),
+  usd("cashFlow", "_discontinuedOperating", ["CashProvidedByUsedInOperatingActivitiesDiscontinuedOperations"]),
+  usd("cashFlow", "_discontinuedInvesting", ["CashProvidedByUsedInInvestingActivitiesDiscontinuedOperations"]),
+  usd("cashFlow", "_discontinuedFinancing", ["CashProvidedByUsedInFinancingActivitiesDiscontinuedOperations"]),
   usd("cashFlow", "netChangeInCash", [
     "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect",
     "CashAndCashEquivalentsPeriodIncreaseDecrease",
@@ -398,7 +460,12 @@ export const LINE_RULES: LineRule[] = [
   usd("cashFlow", "_fxEffectOnCash", [
     "EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
     "EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations",
+    // Some filers tag the whole currency effect with this; others, only the discontinued operations' part.
+    "EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsDisposalGroupIncludingDiscontinuedOperations",
     "EffectOfExchangeRateOnCashAndCashEquivalents",
+  ]),
+  usd("cashFlow", "_fxEffectOnCashDisposalGroup", [
+    "EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsDisposalGroupIncludingDiscontinuedOperations",
   ]),
 ];
 
@@ -408,6 +475,7 @@ export const CALENDAR_ANCHOR_TAGS = [
   "ProfitLoss",
   "Revenues",
   "RevenueFromContractWithCustomerExcludingAssessedTax",
+  "RegulatedAndUnregulatedOperatingRevenue",
   "IncomeTaxExpenseBenefit",
   "NetCashProvidedByUsedInOperatingActivities",
 ];

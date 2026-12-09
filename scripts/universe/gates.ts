@@ -1,0 +1,103 @@
+/**
+ * The accuracy gates a covered company must pass, from its saved statements alone. Kept apart from the
+ * report script so they can be tested without the workspace (which is server-only).
+ */
+
+import type { CompanyFinancials, SourcedValue } from "../../src/data/model";
+import type { GateResult } from "./manifest";
+
+const value = (sourced: SourcedValue | null | undefined): number | null => sourced?.value ?? null;
+const close = (a: number, b: number, relative: number): boolean => Math.abs(a - b) <= Math.max(Math.abs(a), Math.abs(b), 1) * relative;
+const pass: GateResult = { pass: true };
+const fail = (detail: string): GateResult => ({ pass: false, detail });
+
+/** The gates a covered company must pass. Price and peers are added once those phases have run. */
+export function dataGates(company: CompanyFinancials): Record<string, GateResult> {
+  const gates: Record<string, GateResult> = {};
+  const { annual, quarterly, ltm, filings, warnings } = company;
+
+  // History: three consecutive fiscal years and four consecutive quarters at least, quarters 77 to 120 days
+  // apart (13 weeks for most; 12 and 16 weeks for some retailers; 17 at most), and up to date: the latest
+  // statement is the latest period the company has filed a 10-K or 10-Q for.
+  const years = annual.incomeStatements.map((s) => s.fiscalYear);
+  const consecutive = years.every((y, i) => i === 0 || y === years[i - 1]! + 1);
+  const quarterDates = quarterly.incomeStatements.map((s) => s.date);
+  const quartersInStep = quarterDates.every((d, i) => {
+    if (i === 0) return true;
+    const days = (Date.parse(d) - Date.parse(quarterDates[i - 1]!)) / 86_400_000;
+    return days >= 77 && days <= 120;
+  });
+  const latestDate = [quarterDates.at(-1), annual.incomeStatements.at(-1)?.date].filter(Boolean).sort().at(-1) ?? "";
+  const filedPeriod = company.source.latestFiledPeriod;
+  const upToDate = !filedPeriod || !latestDate || Date.parse(filedPeriod) - Date.parse(latestDate) <= 7 * 86_400_000;
+  gates.history =
+    years.length >= 3 && consecutive && quarterDates.length >= 4 && quartersInStep && upToDate
+      ? pass
+      : fail(
+          `${years.length} fiscal years${consecutive ? "" : " (not consecutive)"}, ${quarterDates.length} quarters${quartersInStep ? "" : " (gaps)"}` +
+            (upToDate ? "" : `; latest filed period ${filedPeriod} not in data (data ends ${latestDate})`),
+        );
+
+  // Traceable: every reported number names a filing that exists; every derived one, its formula.
+  const statements: object[] = [
+    ...annual.incomeStatements, ...annual.balanceSheets, ...annual.cashFlowStatements,
+    ...quarterly.incomeStatements, ...quarterly.balanceSheets, ...quarterly.cashFlowStatements,
+    ...(ltm.incomeStatement ? [ltm.incomeStatement] : []), ...(ltm.balanceSheet ? [ltm.balanceSheet] : []), ...(ltm.cashFlowStatement ? [ltm.cashFlowStatement] : []),
+  ];
+  const untraced: string[] = [];
+  for (const statement of statements) {
+    for (const [line, entry] of Object.entries(statement)) {
+      if (entry === null || typeof entry !== "object") continue;
+      const sourced = entry as SourcedValue;
+      if (!Number.isFinite(sourced.value)) untraced.push(`${line} not a number`);
+      else if (sourced.source.kind === "reported" && !filings[sourced.source.filing]) untraced.push(`${line} names a missing filing`);
+      else if (sourced.source.kind === "derived" && !(sourced.source.formula?.length > 5)) untraced.push(`${line} has no formula`);
+    }
+  }
+  gates.traceable = untraced.length === 0 ? pass : fail(untraced.slice(0, 3).join("; "));
+
+  // Balance: assets equal liabilities plus equity, temporary equity included, in every year the company
+  // printed a balance sheet for; the mapping's own checks passed. A spin-off's or new listing's first
+  // 10-K prints two balance sheets and three years of everything else, so a year with neither total
+  // assets nor a liabilities total is not counted; at least two years must be.
+  const presented = annual.balanceSheets.filter(
+    (sheet) => value(sheet.totalAssets) !== null && (value(sheet.totalLiabilities) !== null || value(sheet.totalCurrentLiabilities) !== null),
+  );
+  const unbalanced = presented.filter((sheet) => {
+    const assets = value(sheet.totalAssets)!;
+    const liabilities = value(sheet.totalLiabilities);
+    const equity = value(sheet.totalStockholdersEquity);
+    if (liabilities === null || equity === null) return true;
+    return !close(assets, liabilities + equity + (value(sheet.minorityInterest) ?? 0) + (value(sheet.temporaryEquity) ?? 0), 0.005);
+  });
+  const mappingFailures = warnings.filter((w) => w.code === "balance-sheet-does-not-balance" || w.code === "cash-flow-does-not-sum");
+  const tooFew = presented.length < 2 ? [`${presented.length} balance sheets`] : [];
+  gates.balance =
+    unbalanced.length === 0 && mappingFailures.length === 0 && tooFew.length === 0
+      ? pass
+      : fail([...tooFew, ...unbalanced.map((s) => `FY${s.fiscalYear} does not balance`), ...mappingFailures.map((w) => `${w.period ?? ""} ${w.code}`)].join("; "));
+
+  // Key lines in the latest year and the last twelve months.
+  const latestIncome = annual.incomeStatements.at(-1);
+  const latestBalance = annual.balanceSheets.at(-1);
+  const missing: string[] = [];
+  for (const [label, income] of [["FY", latestIncome], ["LTM", ltm.incomeStatement]] as const) {
+    if (!income) { missing.push(`${label} income statement`); continue; }
+    if (!(value(income.revenue)! > 0)) missing.push(`${label} revenue`);
+    if (value(income.operatingIncome) === null) missing.push(`${label} operating income`);
+    if (value(income.netIncome) === null) missing.push(`${label} net income`);
+    if (!(value(income.weightedAverageSharesOutDiluted)! > 0)) missing.push(`${label} diluted shares`);
+  }
+  if (!latestBalance || value(latestBalance.cashAndCashEquivalents) === null) missing.push("cash");
+  if (!latestBalance || value(latestBalance.totalDebt) === null) missing.push("total debt");
+  if (warnings.some((w) => w.code === "long-term-debt-missing")) missing.push("long-term debt (only short-term found)");
+  gates.keyLines = missing.length === 0 ? pass : fail(`missing: ${missing.join(", ")}`);
+
+  // Shares in whole shares. The mapping tests each period's diluted count against net income ÷ EPS (or the
+  // EPS numerator the company tags) and, failing that, against the shares on the cover page; a count off by
+  // a thousand or a million, or agreeing with nothing, is reported as share-count-inconsistent.
+  const badShares = warnings.filter((w) => w.code === "share-count-inconsistent").map((w) => w.period ?? "");
+  gates.shares = badShares.length === 0 ? pass : fail(`diluted shares agree neither with net income ÷ EPS nor with the cover page: ${badShares.slice(0, 3).join(", ")}`);
+  return gates;
+}
+

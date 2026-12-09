@@ -18,94 +18,15 @@ import { toHistoricalFinancials, type CompanyFinancials, type SourcedValue } fro
 import type { CompanySnapshot } from "../../src/data/providers/demo";
 import { assembleWorkspace } from "../../src/workspace/load";
 import { evaluate } from "../../src/workspace/model";
+import { dataGates } from "./gates";
 import { DEMO_DIR, readManifest, writeManifest, type GateResult, type ManifestEntry } from "./manifest";
 
+export { dataGates };
+
 const value = (sourced: SourcedValue | null | undefined): number | null => sourced?.value ?? null;
-const close = (a: number, b: number, relative: number): boolean => Math.abs(a - b) <= Math.max(Math.abs(a), Math.abs(b), 1) * relative;
 const pct = (x: number): string => `${(x * 100).toFixed(1)}%`;
 const pass: GateResult = { pass: true };
 const fail = (detail: string): GateResult => ({ pass: false, detail });
-
-/** The gates a covered company must pass. Price and peers are added once those phases have run. */
-export function dataGates(company: CompanyFinancials): Record<string, GateResult> {
-  const gates: Record<string, GateResult> = {};
-  const { annual, quarterly, ltm, filings, warnings } = company;
-
-  // History: three consecutive fiscal years and four consecutive quarters at least.
-  const years = annual.incomeStatements.map((s) => s.fiscalYear);
-  const consecutive = years.every((y, i) => i === 0 || y === years[i - 1]! + 1);
-  const quarterDates = quarterly.incomeStatements.map((s) => s.date);
-  const quartersInStep = quarterDates.every((d, i) => {
-    if (i === 0) return true;
-    const days = (Date.parse(d) - Date.parse(quarterDates[i - 1]!)) / 86_400_000;
-    return days >= 77 && days <= 126;
-  });
-  gates.history =
-    years.length >= 3 && consecutive && quarterDates.length >= 4 && quartersInStep
-      ? pass
-      : fail(`${years.length} fiscal years${consecutive ? "" : " (not consecutive)"}, ${quarterDates.length} quarters${quartersInStep ? "" : " (gaps)"}`);
-
-  // Traceable: every reported number names a filing that exists; every derived one, its formula.
-  const statements: object[] = [
-    ...annual.incomeStatements, ...annual.balanceSheets, ...annual.cashFlowStatements,
-    ...quarterly.incomeStatements, ...quarterly.balanceSheets, ...quarterly.cashFlowStatements,
-    ...(ltm.incomeStatement ? [ltm.incomeStatement] : []), ...(ltm.balanceSheet ? [ltm.balanceSheet] : []), ...(ltm.cashFlowStatement ? [ltm.cashFlowStatement] : []),
-  ];
-  const untraced: string[] = [];
-  for (const statement of statements) {
-    for (const [line, entry] of Object.entries(statement)) {
-      if (entry === null || typeof entry !== "object") continue;
-      const sourced = entry as SourcedValue;
-      if (!Number.isFinite(sourced.value)) untraced.push(`${line} not a number`);
-      else if (sourced.source.kind === "reported" && !filings[sourced.source.filing]) untraced.push(`${line} names a missing filing`);
-      else if (sourced.source.kind === "derived" && !(sourced.source.formula?.length > 5)) untraced.push(`${line} has no formula`);
-    }
-  }
-  gates.traceable = untraced.length === 0 ? pass : fail(untraced.slice(0, 3).join("; "));
-
-  // Balance: assets equal liabilities plus equity every year; the mapping's own checks passed.
-  const unbalanced = annual.balanceSheets.filter((sheet) => {
-    const assets = value(sheet.totalAssets);
-    const liabilities = value(sheet.totalLiabilities);
-    const equity = value(sheet.totalStockholdersEquity);
-    if (assets === null || liabilities === null || equity === null) return true;
-    return !close(assets, liabilities + equity + (value(sheet.minorityInterest) ?? 0), 0.005);
-  });
-  const mappingFailures = warnings.filter((w) => w.code === "balance-sheet-does-not-balance" || w.code === "cash-flow-does-not-sum");
-  gates.balance =
-    unbalanced.length === 0 && mappingFailures.length === 0
-      ? pass
-      : fail([...unbalanced.map((s) => `FY${s.fiscalYear} does not balance`), ...mappingFailures.map((w) => `${w.period ?? ""} ${w.code}`)].join("; "));
-
-  // Key lines in the latest year and the last twelve months.
-  const latestIncome = annual.incomeStatements.at(-1);
-  const latestBalance = annual.balanceSheets.at(-1);
-  const missing: string[] = [];
-  for (const [label, income] of [["FY", latestIncome], ["LTM", ltm.incomeStatement]] as const) {
-    if (!income) { missing.push(`${label} income statement`); continue; }
-    if (!(value(income.revenue)! > 0)) missing.push(`${label} revenue`);
-    if (value(income.operatingIncome) === null) missing.push(`${label} operating income`);
-    if (value(income.netIncome) === null) missing.push(`${label} net income`);
-    if (!(value(income.weightedAverageSharesOutDiluted)! > 0)) missing.push(`${label} diluted shares`);
-  }
-  if (!latestBalance || value(latestBalance.cashAndCashEquivalents) === null) missing.push("cash");
-  if (!latestBalance || value(latestBalance.totalDebt) === null) missing.push("total debt");
-  if (warnings.some((w) => w.code === "long-term-debt-missing")) missing.push("long-term debt (only short-term found)");
-  gates.keyLines = missing.length === 0 ? pass : fail(`missing: ${missing.join(", ")}`);
-
-  // Shares in whole shares: diluted shares agree with net income ÷ diluted EPS.
-  const badShares: string[] = [];
-  for (const statement of [...annual.incomeStatements, ...quarterly.incomeStatements, ...(ltm.incomeStatement ? [ltm.incomeStatement] : [])]) {
-    const shares = value(statement.weightedAverageSharesOutDiluted);
-    const eps = value(statement.epsDiluted);
-    const netIncome = value(statement.netIncome);
-    if (shares === null || eps === null || netIncome === null || Math.abs(eps) < 0.05) continue;
-    const ratio = shares / (netIncome / eps);
-    if (ratio < 0.8 || ratio > 1.25) badShares.push(`${statement.period} ${statement.fiscalYear} ${ratio.toFixed(2)}x`);
-  }
-  gates.shares = badShares.length === 0 ? pass : fail(`diluted shares ÷ (net income ÷ EPS): ${badShares.slice(0, 3).join(", ")}`);
-  return gates;
-}
 
 /** What a banker would question, from the statements alone. */
 export function dataFlags(company: CompanyFinancials): string[] {

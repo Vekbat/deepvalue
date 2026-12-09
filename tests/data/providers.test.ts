@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { unsupportedIndustry, filingUrl } from "@/data/model";
 import { EdgarClient } from "@/data/providers/edgar/client";
-import { EdgarProvider } from "@/data/providers/edgar/provider";
+import { EdgarProvider, factsOfFiling, latestFiledPeriod } from "@/data/providers/edgar/provider";
 import { FmpMarketDataProvider } from "@/data/providers/fmp";
 import { CompanyNotFoundError, ProviderUnavailableError } from "@/data/providers/types";
 import {
@@ -83,6 +83,15 @@ describe("EDGAR client", () => {
     const second = client([() => json({ value: 2 })]);
     expect(await second.getJson("https://data.sec.gov/a.json", 60_000)).toEqual({ value: 1 });
     expect(calls).toHaveLength(1);
+  });
+
+  it("fetches a filing's header page as text, in the same queue and cache", async () => {
+    const edgar = client([() => new Response("FILER: CENTRAL INDEX KEY: 0000092103", { status: 200 })]);
+    const url = "https://www.sec.gov/Archives/edgar/data/827052/000082705226000059/0000827052-26-000059-index-headers.html";
+    await Promise.all([edgar.getJson("https://data.sec.gov/a.json", 0).catch(() => undefined), edgar.getText(url, 60_000)]);
+    expect(await edgar.getText(url, 60_000)).toContain("0000092103");
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.at - calls[0]!.at).toBeGreaterThanOrEqual(125);
   });
 
   it("backs off and retries when the SEC says to slow down", async () => {
@@ -314,5 +323,48 @@ describe("filing links", () => {
     expect(filingUrl("0000860730", "0001193125-26-044769")).toBe(
       "https://www.sec.gov/Archives/edgar/data/860730/000119312526044769/",
     );
+  });
+});
+
+describe("filings the SEC lists under a co-registrant", () => {
+  const row = (accn: string, val: number, start = "2026-04-01", end = "2026-06-30") => ({ start, end, val, accn, form: "10-Q", filed: "2026-07-30" });
+  const facts = (tags: Record<string, { unit?: string; rows: ReturnType<typeof row>[] }>, dei = false) => ({
+    facts: {
+      "us-gaap": Object.fromEntries(Object.entries(tags).map(([tag, { unit, rows }]) => [tag, { units: { [unit ?? "USD"]: rows } }])),
+      ...(dei ? { dei: { EntityCommonStockSharesOutstanding: { units: { shares: [{ end: "2026-07-20", val: 1, accn: "A", form: "10-Q", filed: "2026-07-30" }] } } } } : {}),
+    },
+  });
+  // The parent's own facts: last year's second quarter, as its own 10-Q stated it.
+  const own = facts({ Revenues: { rows: [row("OWN", 4_103_400_000, "2025-04-01", "2025-06-30")] } });
+
+  it("takes only that filing's statement facts when they are the parent's: EPS present, figures agree", () => {
+    const coFiler = facts(
+      {
+        Revenues: { rows: [row("A", 4_357_000_000), row("A", 4_103_000_000, "2025-04-01", "2025-06-30"), row("SUB", 9)] },
+        EarningsPerShareDiluted: { unit: "USD/shares", rows: [row("A", 1.38)] },
+      },
+      true,
+    );
+    // 4,103 to the million agrees with 4,103.4 within rounding.
+    const found = factsOfFiling("A", coFiler, own)!;
+    expect(found).toMatchObject({ compared: 1, agreed: 1 });
+    expect(found.facts.facts["us-gaap"]!.Revenues!.units!.USD!.map((r) => r.val)).toEqual([4_357_000_000, 4_103_000_000]);
+    expect(found.facts.facts.dei).toBeUndefined();
+  });
+
+  it("refuses a subsidiary's own figures: no EPS, or figures that disagree", () => {
+    const noEps = facts({ Revenues: { rows: [row("A", 4_357_000_000), row("A", 4_103_000_000, "2025-04-01", "2025-06-30")] } });
+    expect(factsOfFiling("A", noEps, own)).toBeNull();
+    const disagree = facts({
+      Revenues: { rows: [row("A", 3_000_000_000), row("A", 2_900_000_000, "2025-04-01", "2025-06-30")] },
+      EarningsPerShareDiluted: { unit: "USD/shares", rows: [row("A", 1.38)] },
+    });
+    expect(factsOfFiling("A", disagree, own)).toBeNull();
+  });
+
+  it("reads the latest period the company filed a 10-K or 10-Q for", () => {
+    expect(
+      latestFiledPeriod({ filings: { recent: { form: ["8-K", "10-Q", "10-K", "DEF 14A"], reportDate: ["2026-11-01", "2026-09-30", "2025-12-31", "2026-04-01"] } } }),
+    ).toBe("2026-09-30");
   });
 });

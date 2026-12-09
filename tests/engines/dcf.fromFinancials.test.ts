@@ -142,6 +142,16 @@ describe("toDcfHistoricals", () => {
     expect(historicals.dilutedShares).toBe(48);
   });
 
+  it("counts redeemable preferred and other temporary equity with preferred stock", () => {
+    const sheets = company.annual.balanceSheets;
+    const withTemporary: HistoricalFinancials = {
+      ...company,
+      annual: { ...company.annual, balanceSheets: [...sheets.slice(0, -1), { ...sheets.at(-1)!, temporaryEquity: 20 * M }] },
+    };
+    // 5 of preferred stock + 20 of redeemable preferred
+    expect(toDcfHistoricals(withTemporary, market).historicals.preferredEquity).toBe(25);
+  });
+
   it("carries market data through", () => {
     expect(historicals.currentPrice).toBe(40);
     expect(historicals.currentEV).toBe(2220);
