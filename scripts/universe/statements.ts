@@ -3,6 +3,7 @@
  * cite, so a reader who did not write the mapping can check them.
  *
  *   npm run universe:statements -- --out DIR HCA KO ...
+ *   npm run universe:statements -- --out DIR --year 2023 COHR   an earlier year, from the 10-K its revenue cites
  *
  * For each company it writes DIR/TICKER/: income.txt, balance.txt, cashflow.txt
  * (the statements as the filing renders them, as plain text) and ours.json (the
@@ -67,15 +68,17 @@ async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const out = args.includes("--out") ? args[args.indexOf("--out") + 1] : null;
   if (!out) throw new Error("Give --out DIR.");
-  const tickers = args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--out").map((a) => a.toUpperCase());
+  const year = args.includes("--year") ? Number(args[args.indexOf("--year") + 1]) : null;
+  const tickers = args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--out" && args[i - 1] !== "--year").map((a) => a.toUpperCase());
 
   for (const ticker of tickers) {
     try {
       const snapshot = JSON.parse(await readFile(`${DEMO_DIR}${ticker}.json`, "utf8")) as CompanySnapshot;
       const { financials } = snapshot;
-      const income = financials.annual.incomeStatements.at(-1)!;
-      const balance = financials.annual.balanceSheets.at(-1)!;
-      const cash = financials.annual.cashFlowStatements.at(-1)!;
+      const pick = <T extends { fiscalYear: number }>(list: T[]): T => (year ? list.find((s) => s.fiscalYear === year) : list.at(-1)) ?? list.at(-1)!;
+      const income = pick(financials.annual.incomeStatements);
+      const balance = pick(financials.annual.balanceSheets);
+      const cash = pick(financials.annual.cashFlowStatements);
       const cite = (v: SourcedValue | null | undefined) =>
         v ? { value: v.value, source: v.source.kind === "reported" ? `${v.source.tag}, ${v.source.end}` : "formula" in v.source ? `derived: ${v.source.formula}` : v.source.kind } : null;
       const ours = {
@@ -88,6 +91,7 @@ async function main(): Promise<void> {
         operatingIncome: cite(income.operatingIncome),
         netIncome: cite(income.netIncome),
         depreciationAndAmortization: cite(cash.depreciationAndAmortization ?? income.depreciationAndAmortization),
+        minorityShareOfProfit: cite(income.minorityShareOfProfit),
         dilutedShares: cite(income.weightedAverageSharesOutDiluted),
         epsDiluted: cite(income.epsDiluted),
         totalAssets: cite(balance.totalAssets),
@@ -120,7 +124,7 @@ async function main(): Promise<void> {
         file: /<HtmlFileName>([\s\S]*?)<\/HtmlFileName>/.exec(m[1])?.[1] ?? "",
         category: /<MenuCategory>([\s\S]*?)<\/MenuCategory>/.exec(m[1])?.[1] ?? "",
       }));
-      const dir = join(out, ticker);
+      const dir = join(out, year ? `${ticker}-FY${year}` : ticker);
       await mkdir(dir, { recursive: true });
       const found: Record<string, string> = {};
       for (const s of STATEMENTS) {
