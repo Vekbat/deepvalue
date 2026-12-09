@@ -119,7 +119,7 @@
    "sic": "7340",
    "group": "Hotels, Resorts & Cruise Lines",
    "gicsSector": "Consumer Discretionary",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2023-09-18",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:23.060Z",
@@ -146,7 +146,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The filings as read give no capital spending for FY2025, nor capital spending and D&A for the last twelve months, so the models take it as zero."
   },
   {
    "ticker": "ABT",
@@ -423,14 +424,14 @@
    "sic": "4931",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1991-09-19",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:23.459Z",
    "flags": [
     "capex 46.9% of revenue",
-    "terminal value 125.5% of EV",
-    "DCF 0.08x the share price"
+    "terminal value 140.1% of EV",
+    "DCF value per share -24.20"
    ],
    "gates": {
     "history": {
@@ -454,7 +455,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF gives no positive value for the shares."
   },
   {
    "ticker": "AEP",
@@ -463,7 +465,7 @@
    "sic": "4911",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:23.518Z",
@@ -490,7 +492,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The filings as read give no D&A for the last twelve months, so the models take it as zero."
   },
   {
    "ticker": "AFL",
@@ -583,13 +586,13 @@
    "sic": "2821",
    "group": "Specialty Chemicals",
    "gicsSector": "Materials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2016-07-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:23.614Z",
    "flags": [
-    "DCF value per share -147.85",
-    "equity bridge deducts 2,139m against 1,686m of net debt, minority book, preferred, pension and leases"
+    "DCF value per share -129.92",
+    "equity bridge deducts 2,126m against 1,686m of net debt, minority book, preferred, pension and leases"
    ],
    "gates": {
     "history": {
@@ -613,7 +616,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF gives no positive value for the shares."
   },
   {
    "ticker": "ALGN",
@@ -778,12 +782,12 @@
    "sic": "3674",
    "group": "Semiconductors",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2017-03-20",
    "fiscalYearEnd": "1226",
    "capturedAt": "2026-12-09T06:20:59.115Z",
    "flags": [
-    "DCF 0.18x the share price"
+    "DCF 0.14x the share price"
    ],
    "gates": {
     "history": {
@@ -807,7 +811,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.14x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "AME",
@@ -911,7 +916,7 @@
    "cik": "0001018724",
    "sic": "5961",
    "group": "Broadline Retail",
-   "state": "covered",
+   "state": "covered-with-review",
    "featured": true,
    "fiscalYearEnd": "1231",
    "gicsSector": "Consumer Discretionary",
@@ -940,7 +945,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.30x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "ANET",
@@ -949,7 +955,7 @@
    "sic": "3576",
    "group": "Communications Equipment",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2018-08-28",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:24.014Z",
@@ -976,7 +982,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The filings as read give no capital spending for the last twelve months, so the models take it as zero."
   },
   {
    "ticker": "AON",
@@ -1033,7 +1040,7 @@
    "sic": "1311",
    "group": "Oil & Gas Exploration & Production",
    "gicsSector": "Energy",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1997-07-28",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T06:20:59.475Z",
@@ -1060,7 +1067,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 3.76x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "APD",
@@ -1069,13 +1077,13 @@
    "sic": "2810",
    "group": "Industrial Gases",
    "gicsSector": "Materials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1985-04-30",
    "fiscalYearEnd": "0930",
    "capturedAt": "2026-12-09T05:18:24.102Z",
    "flags": [
     "net debt 10.6x EBITDA",
-    "terminal value 115.4% of EV"
+    "terminal value 120.7% of EV"
    ],
    "gates": {
     "history": {
@@ -1099,7 +1107,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.22x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "APH",
@@ -1156,7 +1165,7 @@
    "sic": "7370",
    "group": "Advertising",
    "gicsSector": "Communication Services",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2025-09-22",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:24.168Z",
@@ -1185,7 +1194,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The filings as read give no capital spending for FY2025, nor capital spending for the last twelve months, so the models take it as zero."
   },
   {
    "ticker": "APTV",
@@ -1194,7 +1204,7 @@
    "sic": "3714",
    "group": "Automotive Parts & Equipment",
    "gicsSector": "Consumer Discretionary",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2012-12-24",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:24.217Z",
@@ -1225,7 +1235,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 3.41x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "ARE",
@@ -1264,7 +1275,7 @@
    "capturedAt": "2026-12-09T05:18:24.259Z",
    "flags": [
     "capex 83.8% of revenue",
-    "terminal value 122.5% of EV"
+    "terminal value 133.1% of EV"
    ],
    "gates": {
     "history": {
@@ -1371,13 +1382,14 @@
    "sic": "4941",
    "group": "Water Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2016-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:24.370Z",
    "flags": [
     "capex 60.8% of revenue",
-    "terminal value 112.8% of EV"
+    "terminal value 118.5% of EV",
+    "DCF 0.17x the share price"
    ],
    "gates": {
     "history": {
@@ -1401,7 +1413,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.17x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "AXON",
@@ -1410,13 +1423,13 @@
    "sic": "3480",
    "group": "Aerospace & Defense",
    "gicsSector": "Industrials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2023-05-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:24.412Z",
    "flags": [
     "tax rate -557.0%",
-    "terminal value 119.2% of EV",
+    "terminal value 118.8% of EV",
     "DCF 0.03x the share price"
    ],
    "gates": {
@@ -1441,7 +1454,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The market values the company at 175.7x EBITDA, outside the 2x to 100x a correct EBITDA, debt and share count give. One more check failed too."
   },
   {
    "ticker": "AXP",
@@ -1498,12 +1512,12 @@
    "sic": "3721",
    "group": "Aerospace & Defense",
    "gicsSector": "Industrials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:24.500Z",
    "flags": [
-    "DCF value per share -186.29"
+    "DCF value per share -205.59"
    ],
    "gates": {
     "history": {
@@ -1527,7 +1541,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF gives no positive value for the shares."
   },
   {
    "ticker": "BAC",
@@ -1586,7 +1601,7 @@
    "sic": "3841",
    "group": "Health Care Equipment",
    "gicsSector": "Health Care",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1972-09-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:24.593Z",
@@ -1615,7 +1630,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The filings as read give no capital spending for the last twelve months, so the models take it as zero."
   },
   {
    "ticker": "BBY",
@@ -1699,12 +1715,12 @@
    "sic": "3620",
    "group": "Electrical Components & Equipment",
    "gicsSector": "Industrials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2026-09-21",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:24.708Z",
    "flags": [
-    "DCF value per share -6.03"
+    "DCF value per share -5.90"
    ],
    "gates": {
     "history": {
@@ -1728,7 +1744,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF gives no positive value for the shares."
   },
   {
    "ticker": "BEN",
@@ -1823,7 +1840,7 @@
    "sic": "2836",
    "group": "Biotechnology",
    "gicsSector": "Health Care",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2003-11-13",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:24.854Z",
@@ -1852,7 +1869,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "Operating income for FY2025 (3.3 billion) is 1.6 billion away from pre-tax income plus net interest (1.7 billion), more than 8% of revenue."
   },
   {
    "ticker": "BKNG",
@@ -1947,7 +1965,7 @@
    "sic": "2834",
    "group": "Pharmaceuticals",
    "gicsSector": "Health Care",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:24.948Z",
@@ -1976,7 +1994,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "Operating income for FY2025 (17 billion) is 6.4 billion away from pre-tax income plus net interest (10.6 billion), more than 8% of revenue. One more check failed too."
   },
   {
    "ticker": "BNY",
@@ -2614,12 +2633,12 @@
    "sic": "4841",
    "group": "Cable & Satellite",
    "gicsSector": "Communication Services",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2016-09-08",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:25.556Z",
    "flags": [
-    "DCF 6.51x the share price"
+    "DCF 5.28x the share price"
    ],
    "gates": {
     "history": {
@@ -2643,7 +2662,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 5.28x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "CI",
@@ -2652,13 +2672,11 @@
    "sic": "6324",
    "group": "Health Care Services",
    "gicsSector": "Health Care",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1976-06-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:25.585Z",
-   "flags": [
-    "equity bridge deducts 13,256m against 5,143m of net debt, minority book, preferred, pension and leases"
-   ],
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -2681,7 +2699,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The filings as read give no capital spending for FY2025, nor capital spending for the last twelve months, so the models take it as zero. One more check failed too."
   },
   {
    "ticker": "CIEN",
@@ -2690,12 +2709,12 @@
    "sic": "3661",
    "group": "Communications Equipment",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2026-02-09",
    "fiscalYearEnd": "1031",
    "capturedAt": "2026-12-09T05:18:25.625Z",
    "flags": [
-    "DCF 0.12x the share price"
+    "DCF 0.09x the share price"
    ],
    "gates": {
     "history": {
@@ -2719,7 +2738,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.09x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "CINF",
@@ -2744,9 +2764,7 @@
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:25.665Z",
-   "flags": [
-    "equity bridge deducts 9,182m against 7,107m of net debt, minority book, preferred, pension and leases"
-   ],
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -2778,7 +2796,7 @@
    "sic": "2842",
    "group": "Household Products",
    "gicsSector": "Consumer Staples",
-   "state": "covered-with-notes",
+   "state": "covered-with-review",
    "addedToIndex": "1969-03-31",
    "fiscalYearEnd": "0630",
    "capturedAt": "2026-12-09T05:18:25.707Z",
@@ -2809,7 +2827,8 @@
      "pass": true
     }
    },
-   "note": "The SEC's structured data does not yet include Clorox's reports after March 2026, so its figures end there."
+   "note": "The SEC's structured data does not yet include Clorox's reports after March 2026, so its figures end there.",
+   "review": "Operating income for FY2025 (2 billion) is 0.8 billion away from pre-tax income plus net interest (1.2 billion), more than 8% of revenue."
   },
   {
    "ticker": "CMCSA",
@@ -2818,12 +2837,12 @@
    "sic": "4841",
    "group": "Cable & Satellite",
    "gicsSector": "Communication Services",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2002-11-19",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:25.753Z",
    "flags": [
-    "DCF 5.74x the share price"
+    "DCF 5.05x the share price"
    ],
    "gates": {
     "history": {
@@ -2847,7 +2866,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 5.05x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "CME",
@@ -2942,7 +2962,7 @@
    "sic": "4931",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:25.888Z",
@@ -2969,7 +2989,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The filings as read give no capital spending for FY2025, nor capital spending for the last twelve months, so the models take it as zero. One more check failed too."
   },
   {
    "ticker": "CNC",
@@ -2978,7 +2999,7 @@
    "sic": "6324",
    "group": "Managed Health Care",
    "gicsSector": "Health Care",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2016-03-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:25.946Z",
@@ -3007,7 +3028,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 3.15x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "CNP",
@@ -3016,13 +3038,14 @@
    "sic": "4911",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1985-07-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:26.014Z",
    "flags": [
     "capex 52.0% of revenue",
-    "terminal value 125.4% of EV"
+    "terminal value 140.9% of EV",
+    "DCF value per share -7.55"
    ],
    "gates": {
     "history": {
@@ -3046,7 +3069,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF gives no positive value for the shares."
   },
   {
    "ticker": "COF",
@@ -3067,7 +3091,7 @@
    "sic": "3827",
    "group": "Electronic Components",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2026-03-23",
    "fiscalYearEnd": "0630",
    "capturedAt": "2026-12-09T05:18:26.077Z",
@@ -3096,7 +3120,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.22x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "COIN",
@@ -3153,14 +3178,13 @@
    "sic": "2911",
    "group": "Oil & Gas Exploration & Production",
    "gicsSector": "Energy",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:26.168Z",
    "flags": [
     "EBITDA margin 80.0%",
-    "operating-income-derived (FY2025)",
-    "DCF 5.55x the share price"
+    "operating-income-derived (FY2025)"
    ],
    "gates": {
     "history": {
@@ -3184,7 +3208,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "Operating income for FY2025 (35.6 billion) is 22.1 billion away from pre-tax income plus net interest (13.5 billion), more than 8% of revenue. 2 more checks failed too."
   },
   {
    "ticker": "COR",
@@ -3350,7 +3375,7 @@
    "sic": "3241",
    "group": "Construction Materials",
    "gicsSector": "Materials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2025-12-22",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:26.371Z",
@@ -3377,7 +3402,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The filings as read give no capital spending for the last twelve months, so the models take it as zero."
   },
   {
    "ticker": "CRL",
@@ -3459,7 +3485,7 @@
    "sic": "7372",
    "group": "Systems Software",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2024-06-24",
    "fiscalYearEnd": "0131",
    "capturedAt": "2026-12-09T05:18:26.507Z",
@@ -3490,7 +3516,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The filings as read give no D&A for FY2026, nor D&A for the last twelve months, so the models take it as zero. One more check failed too."
   },
   {
    "ticker": "CSCO",
@@ -3535,13 +3562,13 @@
    "sic": "7389",
    "group": "Real Estate Services",
    "gicsSector": "Real Estate",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2022-09-19",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T06:21:00.383Z",
    "flags": [
     "tax rate 76.7%",
-    "terminal value 129.4% of EV"
+    "terminal value 128.1% of EV"
    ],
    "gates": {
     "history": {
@@ -3565,7 +3592,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.21x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "CSX",
@@ -3682,11 +3710,14 @@
    "sic": "5500",
    "group": "Automotive Retail",
    "gicsSector": "Consumer Discretionary",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2025-12-22",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T06:21:00.607Z",
-   "flags": [],
+   "flags": [
+    "terminal value 37848.1% of EV",
+    "DCF value per share -1.82"
+   ],
    "gates": {
     "history": {
      "pass": true
@@ -3709,7 +3740,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF gives no positive value for the shares."
   },
   {
    "ticker": "CVS",
@@ -3718,7 +3750,7 @@
    "sic": "5912",
    "group": "Health Care Services",
    "gicsSector": "Health Care",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:26.797Z",
@@ -3745,7 +3777,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 3.03x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "CVX",
@@ -3754,7 +3787,7 @@
    "sic": "2911",
    "group": "Integrated Oil & Gas",
    "gicsSector": "Energy",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:26.847Z",
@@ -3783,7 +3816,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "Operating income for FY2025 (75.3 billion) is 54.3 billion away from pre-tax income plus net interest (21 billion), more than 8% of revenue. One more check failed too."
   },
   {
    "ticker": "D",
@@ -3792,14 +3826,14 @@
    "sic": "4911",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2016-11-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T06:21:02.300Z",
    "flags": [
     "capex 76.6% of revenue",
-    "terminal value 172.2% of EV",
-    "DCF 0.07x the share price"
+    "terminal value 313.9% of EV",
+    "DCF value per share -31.11"
    ],
    "gates": {
     "history": {
@@ -3823,7 +3857,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF gives no positive value for the shares."
   },
   {
    "ticker": "DAL",
@@ -3832,7 +3867,7 @@
    "sic": "4512",
    "group": "Passenger Airlines",
    "gicsSector": "Industrials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2013-09-11",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:26.948Z",
@@ -3859,7 +3894,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The filings as read give no capital spending for the last twelve months, so the models take it as zero."
   },
   {
    "ticker": "DASH",
@@ -3868,11 +3904,13 @@
    "sic": "7389",
    "group": "Specialized Consumer Services",
    "gicsSector": "Consumer Discretionary",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2025-03-24",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:26.976Z",
-   "flags": [],
+   "flags": [
+    "DCF 0.19x the share price"
+   ],
    "gates": {
     "history": {
      "pass": true
@@ -3895,7 +3933,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.19x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "DD",
@@ -3904,7 +3943,7 @@
    "sic": "2821",
    "group": "Industrial Conglomerates",
    "gicsSector": "Industrials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2019-06-03",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:27.011Z",
@@ -3934,7 +3973,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "Operating income for FY2025 (1.2 billion) is 0.7 billion away from pre-tax income plus net interest (0.4 billion), more than 8% of revenue."
   },
   {
    "ticker": "DDOG",
@@ -3943,7 +3983,7 @@
    "sic": "7372",
    "group": "Application Software",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2025-07-09",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:27.035Z",
@@ -3972,7 +4012,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The market values the company at 381.4x EBITDA, outside the 2x to 100x a correct EBITDA, debt and share count give. One more check failed too."
   },
   {
    "ticker": "DE",
@@ -4011,7 +4052,7 @@
      "pass": true
     }
    },
-   "note": "Debt is the consolidated figure, John Deere Financial's borrowings included: Deere's filings do not separate equipment operations' debt from the finance arm's, so net debt is larger than a banker's industrial-only figure would be."
+   "note": "Deere's filings do not separate equipment operations' debt from John Deere Financial's, so net debt is consolidated debt less John Deere Financial's financing receivables, read from the latest 10-Q: the finance arm's borrowing funds its lending."
   },
   {
    "ticker": "DECK",
@@ -4287,7 +4328,7 @@
    "sic": "5331",
    "group": "Consumer Staples Merchandise Retail",
    "gicsSector": "Consumer Staples",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2011-12-19",
    "fiscalYearEnd": "0130",
    "capturedAt": "2026-12-09T05:18:27.349Z",
@@ -4314,7 +4355,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The filings as read give no D&A for the last twelve months, so the models take it as zero."
   },
   {
    "ticker": "DOC",
@@ -4481,12 +4523,13 @@
    "sic": "4911",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T06:21:03.979Z",
    "flags": [
-    "terminal value 110.6% of EV"
+    "terminal value 118.7% of EV",
+    "DCF value per share -31.80"
    ],
    "gates": {
     "history": {
@@ -4510,7 +4553,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF gives no positive value for the shares."
   },
   {
    "ticker": "DUK",
@@ -4525,7 +4569,7 @@
    "capturedAt": "2026-12-09T05:18:28.053Z",
    "flags": [
     "capex 43.5% of revenue",
-    "terminal value 99.1% of EV"
+    "terminal value 98.7% of EV"
    ],
    "gates": {
     "history": {
@@ -4558,7 +4602,7 @@
    "sic": "8090",
    "group": "Health Care Services",
    "gicsSector": "Health Care",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2008-07-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:28.101Z",
@@ -4585,7 +4629,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 3.01x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "DVN",
@@ -4704,14 +4749,14 @@
    "sic": "4899",
    "group": "Wireless Telecommunication Services",
    "gicsSector": "Communication Services",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2026-03-23",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:28.276Z",
    "flags": [
     "EBITDA margin -107.5%",
     "EBITDA not positive",
-    "DCF value per share -121.80"
+    "DCF value per share -109.31"
    ],
    "gates": {
     "history": {
@@ -4735,7 +4780,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF gives no positive value for the shares."
   },
   {
    "ticker": "ECL",
@@ -4780,12 +4826,13 @@
    "sic": "4931",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:28.368Z",
    "flags": [
-    "terminal value 104.4% of EV"
+    "terminal value 106.3% of EV",
+    "DCF 0.06x the share price"
    ],
    "gates": {
     "history": {
@@ -4809,7 +4856,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.06x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "EFX",
@@ -4871,7 +4919,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:28.462Z",
    "flags": [
-    "terminal value 96.9% of EV"
+    "terminal value 95.5% of EV"
    ],
    "gates": {
     "history": {
@@ -4904,7 +4952,7 @@
    "sic": "2844",
    "group": "Personal Care Products",
    "gicsSector": "Consumer Staples",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2006-01-05",
    "fiscalYearEnd": "0630",
    "capturedAt": "2026-12-09T05:18:28.500Z",
@@ -4933,7 +4981,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.27x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "ELV",
@@ -5153,7 +5202,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T06:21:04.714Z",
    "flags": [
-    "terminal value 104.1% of EV"
+    "terminal value 106.5% of EV"
    ],
    "gates": {
     "history": {
@@ -5242,7 +5291,7 @@
    "capturedAt": "2026-12-09T05:18:29.012Z",
    "flags": [
     "capex 59.4% of revenue",
-    "terminal value 107.9% of EV"
+    "terminal value 111.9% of EV"
    ],
    "gates": {
     "history": {
@@ -5275,13 +5324,14 @@
    "sic": "4931",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2018-06-05",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:29.053Z",
    "flags": [
     "capex 46.9% of revenue",
-    "terminal value 103.4% of EV"
+    "terminal value 104.8% of EV",
+    "DCF value per share -1.51"
    ],
    "gates": {
     "history": {
@@ -5305,7 +5355,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF gives no positive value for the shares."
   },
   {
    "ticker": "EW",
@@ -5350,13 +5401,14 @@
    "sic": "4931",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:29.294Z",
    "flags": [
     "capex 35.2% of revenue",
-    "terminal value 102.3% of EV"
+    "terminal value 103.6% of EV",
+    "DCF 0.04x the share price"
    ],
    "gates": {
     "history": {
@@ -5380,7 +5432,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.04x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "EXE",
@@ -5622,12 +5675,13 @@
    "sic": "1000",
    "group": "Copper",
    "gicsSector": "Materials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2011-07-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:29.557Z",
    "flags": [
-    "equity bridge deducts 29,009m against 18,808m of net debt, minority book, preferred, pension and leases"
+    "equity bridge deducts 37,077m against 18,808m of net debt, minority book, preferred, pension and leases",
+    "DCF 0.18x the share price"
    ],
    "gates": {
     "history": {
@@ -5651,7 +5705,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The filings as read give no capital spending for the last twelve months, so the models take it as zero. One more check failed too."
   },
   {
    "ticker": "FDS",
@@ -5779,7 +5834,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:29.704Z",
    "flags": [
-    "terminal value 103.4% of EV"
+    "terminal value 105.4% of EV"
    ],
    "gates": {
     "history": {
@@ -5924,7 +5979,7 @@
    "sic": "7389",
    "group": "Transaction & Payment Processing Services",
    "gicsSector": "Financials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2006-11-10",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:29.858Z",
@@ -5951,7 +6006,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 3.03x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "FISV",
@@ -5960,7 +6016,7 @@
    "sic": "7389",
    "group": "Transaction & Payment Processing Services",
    "gicsSector": "Financials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2001-04-02",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T06:21:05.560Z",
@@ -5989,7 +6045,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 4.80x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "FITB",
@@ -6010,14 +6067,14 @@
    "sic": "1731",
    "group": "Construction & Engineering",
    "gicsSector": "Industrials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2025-12-22",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:29.942Z",
    "flags": [
     "revenue growth -73.9%",
     "tax rate 130.2%",
-    "DCF 0.18x the share price"
+    "DCF 0.17x the share price"
    ],
    "gates": {
     "history": {
@@ -6041,7 +6098,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.17x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "FLEX",
@@ -6054,7 +6112,9 @@
    "addedToIndex": "2026-06-22",
    "fiscalYearEnd": "0331",
    "capturedAt": "2026-12-09T05:18:29.983Z",
-   "flags": [],
+   "flags": [
+    "equity bridge deducts 4,116m against 2,844m of net debt, minority book, preferred, pension and leases"
+   ],
    "gates": {
     "history": {
      "pass": true
@@ -6144,7 +6204,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:30.051Z",
    "flags": [
-    "terminal value 98.0% of EV"
+    "terminal value 98.4% of EV"
    ],
    "gates": {
     "history": {
@@ -6431,7 +6491,7 @@
    "sic": "3600",
    "group": "Heavy Electrical Equipment",
    "gicsSector": "Industrials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2024-04-02",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:30.349Z",
@@ -6461,7 +6521,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.15x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "GILD",
@@ -6506,7 +6567,7 @@
    "sic": "2040",
    "group": "Packaged Foods & Meats",
    "gicsSector": "Consumer Staples",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "0530",
    "capturedAt": "2026-12-09T05:18:30.446Z",
@@ -6536,7 +6597,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 3.21x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "GL",
@@ -6557,13 +6619,12 @@
    "sic": "3357",
    "group": "Electronic Components",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1995-02-27",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:30.489Z",
    "flags": [
-    "equity bridge deducts 10,986m against 7,876m of net debt, minority book, preferred, pension and leases",
-    "DCF 0.16x the share price"
+    "DCF 0.15x the share price"
    ],
    "gates": {
     "history": {
@@ -6587,7 +6648,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.15x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "GM",
@@ -6624,7 +6686,7 @@
      "pass": true
     }
    },
-   "note": "Debt and cash are the consolidated figures, GM Financial's borrowings included: GM's filings separate the two businesses' debt but not their cash, so net debt is larger than a banker's automotive-only figure would be."
+   "note": "GM's filings separate the two businesses' debt but not their cash, so net debt is consolidated debt less GM Financial's receivables, read from the latest 10-Q: the finance arm's borrowing funds its lending. GM Financial's leased vehicles and their depreciation remain in the consolidated figures."
   },
   {
    "ticker": "GNRC",
@@ -6837,9 +6899,7 @@
    "addedToIndex": "1981-06-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:30.791Z",
-   "flags": [
-    "equity bridge deducts 4,742m against 2,697m of net debt, minority book, preferred, pension and leases"
-   ],
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -6907,7 +6967,7 @@
    "sic": "3944",
    "group": "Leisure Products",
    "gicsSector": "Consumer Discretionary",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1984-09-30",
    "fiscalYearEnd": "1227",
    "capturedAt": "2026-12-09T05:18:30.879Z",
@@ -6936,7 +6996,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.30x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "HBAN",
@@ -7684,7 +7745,7 @@
    "sic": "3826",
    "group": "Life Sciences Tools & Services",
    "gicsSector": "Health Care",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2026-09-21",
    "fiscalYearEnd": "0103",
    "capturedAt": "2026-12-09T05:18:31.631Z",
@@ -7711,7 +7772,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.28x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "INCY",
@@ -7756,13 +7818,13 @@
    "sic": "3674",
    "group": "Semiconductors",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1976-12-31",
    "fiscalYearEnd": "1226",
    "capturedAt": "2026-12-09T05:18:31.722Z",
    "flags": [
     "tax rate 98.3%",
-    "DCF value per share -15.22"
+    "DCF value per share -15.02"
    ],
    "gates": {
     "history": {
@@ -7786,7 +7848,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF gives no positive value for the shares."
   },
   {
    "ticker": "INTU",
@@ -7843,13 +7906,13 @@
    "sic": "2621",
    "group": "Paper & Plastic Packaging Products & Materials",
    "gicsSector": "Materials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:31.817Z",
    "flags": [
     "operating-income-derived (FY2025)",
-    "DCF 5.41x the share price"
+    "DCF 6.27x the share price"
    ],
    "gates": {
     "history": {
@@ -7873,7 +7936,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "Operating income for FY2025 (4.9 billion) is 7.9 billion away from pre-tax income plus net interest (-3 billion), more than 8% of revenue. One more check failed too."
   },
   {
    "ticker": "IQV",
@@ -8697,7 +8761,7 @@
    "sic": "1520",
    "group": "Homebuilding",
    "gicsSector": "Consumer Discretionary",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2005-10-04",
    "fiscalYearEnd": "1130",
    "capturedAt": "2026-12-09T05:18:32.802Z",
@@ -8726,7 +8790,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 3.71x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "LH",
@@ -8879,13 +8944,13 @@
    "sic": "3669",
    "group": "Communications Equipment",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2026-03-23",
    "fiscalYearEnd": "0627",
    "capturedAt": "2026-12-09T05:18:33.009Z",
    "flags": [
-    "terminal value -49.5% of EV",
-    "DCF value per share -1.99"
+    "terminal value -33.1% of EV",
+    "DCF value per share -2.65"
    ],
    "gates": {
     "history": {
@@ -8909,7 +8974,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF gives no positive value for the shares."
   },
   {
    "ticker": "LLY",
@@ -8993,15 +9059,15 @@
    "sic": "4931",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2016-07-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:33.150Z",
    "flags": [
     "capex 52.2% of revenue",
     "tax rate -22.5%",
-    "terminal value 116.2% of EV",
-    "DCF 0.13x the share price"
+    "terminal value 127.6% of EV",
+    "DCF value per share -13.73"
    ],
    "gates": {
     "history": {
@@ -9025,7 +9091,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The filings as read give no capital spending for the last twelve months, so the models take it as zero. One more check failed too."
   },
   {
    "ticker": "LOW",
@@ -9106,7 +9173,7 @@
    "sic": "2300",
    "group": "Apparel, Accessories & Luxury Goods",
    "gicsSector": "Consumer Discretionary",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2023-10-18",
    "fiscalYearEnd": "0131",
    "capturedAt": "2026-12-09T05:18:33.292Z",
@@ -9133,7 +9200,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 3.61x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "LUV",
@@ -9142,13 +9210,13 @@
    "sic": "4512",
    "group": "Passenger Airlines",
    "gicsSector": "Industrials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1994-07-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:33.335Z",
    "flags": [
-    "terminal value -38.9% of EV",
-    "DCF value per share -7.47"
+    "terminal value -33.0% of EV",
+    "DCF value per share -7.50"
    ],
    "gates": {
     "history": {
@@ -9172,7 +9240,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF gives no positive value for the shares."
   },
   {
    "ticker": "LVS",
@@ -9259,9 +9328,7 @@
    "addedToIndex": "2019-12-23",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:33.478Z",
-   "flags": [
-    "equity bridge deducts 9,052m against 5,574m of net debt, minority book, preferred, pension and leases"
-   ],
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -9341,7 +9408,7 @@
    "sic": "7011",
    "group": "Hotels, Resorts & Cruise Lines",
    "gicsSector": "Consumer Discretionary",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1998-05-29",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:33.565Z",
@@ -9368,7 +9435,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The filings as read give no capital spending and D&A for the last twelve months, so the models take it as zero."
   },
   {
    "ticker": "MAS",
@@ -9452,7 +9520,7 @@
    "sic": "3674",
    "group": "Semiconductors",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2007-09-07",
    "fiscalYearEnd": "0331",
    "capturedAt": "2026-12-09T05:18:33.712Z",
@@ -9479,7 +9547,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.32x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "MCK",
@@ -9492,9 +9561,7 @@
    "addedToIndex": "1999-01-13",
    "fiscalYearEnd": "0331",
    "capturedAt": "2026-12-09T05:18:33.762Z",
-   "flags": [
-    "equity bridge deducts 21,005m against 7,571m of net debt, minority book, preferred, pension and leases"
-   ],
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -9683,7 +9750,7 @@
    "sic": "7011",
    "group": "Casinos & Gaming",
    "gicsSector": "Consumer Discretionary",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2017-07-26",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:33.990Z",
@@ -9712,7 +9779,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 3.64x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "MKC",
@@ -9721,7 +9789,7 @@
    "sic": "2090",
    "group": "Packaged Foods & Meats",
    "gicsSector": "Consumer Staples",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2003-03-20",
    "fiscalYearEnd": "1130",
    "capturedAt": "2026-12-09T05:18:34.031Z",
@@ -9748,7 +9816,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The filings as read give no capital spending for the last twelve months, so the models take it as zero."
   },
   {
    "ticker": "MLM",
@@ -9757,7 +9826,7 @@
    "sic": "1400",
    "group": "Construction Materials",
    "gicsSector": "Materials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2014-07-02",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:34.073Z",
@@ -9786,7 +9855,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.05x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "MMM",
@@ -9795,11 +9865,13 @@
    "sic": "3841",
    "group": "Industrial Conglomerates",
    "gicsSector": "Industrials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:34.126Z",
-   "flags": [],
+   "flags": [
+    "DCF 0.10x the share price"
+   ],
    "gates": {
     "history": {
      "pass": true
@@ -9822,7 +9894,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.10x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "MNST",
@@ -9903,12 +9976,13 @@
    "sic": "2870",
    "group": "Fertilizers & Agricultural Chemicals",
    "gicsSector": "Materials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2011-09-26",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:34.270Z",
    "flags": [
-    "tax rate 52.7%"
+    "tax rate 52.7%",
+    "DCF 0.18x the share price"
    ],
    "gates": {
     "history": {
@@ -9932,7 +10006,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.18x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "MPC",
@@ -9977,7 +10052,7 @@
    "sic": "3674",
    "group": "Semiconductors",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2021-02-12",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:34.365Z",
@@ -10004,7 +10079,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.25x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "MRK",
@@ -10051,14 +10127,14 @@
    "sic": "2836",
    "group": "Biotechnology",
    "gicsSector": "Health Care",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2021-07-21",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:34.443Z",
    "flags": [
     "EBITDA margin -147.1%",
     "EBITDA not positive",
-    "DCF value per share -58.66"
+    "DCF value per share -88.90"
    ],
    "gates": {
     "history": {
@@ -10082,7 +10158,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF gives no positive value for the shares."
   },
   {
    "ticker": "MRSH",
@@ -10103,11 +10180,13 @@
    "sic": "3674",
    "group": "Semiconductors",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2026-06-22",
    "fiscalYearEnd": "0130",
    "capturedAt": "2026-12-09T06:21:08.624Z",
-   "flags": [],
+   "flags": [
+    "DCF 0.19x the share price"
+   ],
    "gates": {
     "history": {
      "pass": true
@@ -10130,7 +10209,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.19x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "MS",
@@ -10310,7 +10390,7 @@
    "sic": "3674",
    "group": "Semiconductors",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1994-09-27",
    "fiscalYearEnd": "0902",
    "capturedAt": "2026-12-09T05:18:34.703Z",
@@ -10340,7 +10420,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.33x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "NCLH",
@@ -10433,7 +10514,7 @@
    "sic": "4911",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1976-06-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:35.272Z",
@@ -10462,7 +10543,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The filings as read give no capital spending for FY2025, nor capital spending for the last twelve months, so the models take it as zero."
   },
   {
    "ticker": "NEM",
@@ -10476,8 +10558,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:35.326Z",
    "flags": [
-    "operating-income-derived (FY2025)",
-    "equity bridge deducts -5,268m against -7,489m of net debt, minority book, preferred, pension and leases"
+    "operating-income-derived (FY2025)"
    ],
    "gates": {
     "history": {
@@ -10553,7 +10634,7 @@
    "capturedAt": "2026-12-09T05:18:35.419Z",
    "flags": [
     "capex 42.7% of revenue",
-    "terminal value 104.8% of EV"
+    "terminal value 107.1% of EV"
    ],
    "gates": {
     "history": {
@@ -10825,7 +10906,7 @@
    "capturedAt": "2026-12-09T05:18:35.739Z",
    "flags": [
     "operating-income-derived (FY2025)",
-    "equity bridge deducts 10,445m against 4,861m of net debt, minority book, preferred, pension and leases"
+    "equity bridge deducts 6,820m against 4,861m of net debt, minority book, preferred, pension and leases"
    ],
    "gates": {
     "history": {
@@ -10943,7 +11024,7 @@
    "capturedAt": "2026-12-09T05:18:35.827Z",
    "flags": [
     "operating-income-derived (FY2026)",
-    "equity bridge deducts 3,578m against 837m of net debt, minority book, preferred, pension and leases"
+    "equity bridge deducts 1,309m against 837m of net debt, minority book, preferred, pension and leases"
    ],
    "gates": {
     "history": {
@@ -11096,7 +11177,7 @@
    "sic": "7372",
    "group": "Application Software",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2026-11-04",
    "fiscalYearEnd": "0131",
    "capturedAt": "2026-12-09T05:18:35.969Z",
@@ -11123,7 +11204,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.21x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "OMC",
@@ -11212,7 +11294,7 @@
    "capturedAt": "2026-12-09T05:18:36.105Z",
    "flags": [
     "capex 82.6% of revenue",
-    "terminal value 106.3% of EV"
+    "terminal value 105.6% of EV"
    ],
    "gates": {
     "history": {
@@ -11355,13 +11437,13 @@
    "sic": "3572",
    "group": "Technology Hardware, Storage & Peripherals",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2026-09-21",
    "fiscalYearEnd": "0131",
    "capturedAt": "2026-12-09T05:18:36.251Z",
    "flags": [
-    "terminal value 139.2% of EV",
-    "DCF 0.04x the share price"
+    "terminal value 182.0% of EV",
+    "DCF 0.02x the share price"
    ],
    "gates": {
     "history": {
@@ -11385,7 +11467,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.02x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "PANW",
@@ -11394,12 +11477,12 @@
    "sic": "3577",
    "group": "Systems Software",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2023-06-20",
    "fiscalYearEnd": "0731",
    "capturedAt": "2026-12-09T05:18:36.294Z",
    "flags": [
-    "DCF 0.11x the share price"
+    "DCF 0.10x the share price"
    ],
    "gates": {
     "history": {
@@ -11423,7 +11506,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The market values the company at 238.0x EBITDA, outside the 2x to 100x a correct EBITDA, debt and share count give. One more check failed too."
   },
   {
    "ticker": "PAYX",
@@ -11507,15 +11591,15 @@
    "sic": "4931",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2022-10-03",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T06:21:10.189Z",
    "flags": [
     "capex 47.3% of revenue",
     "tax rate -11.6%",
-    "terminal value 178.5% of EV",
-    "DCF value per share -20.11"
+    "terminal value 371.1% of EV",
+    "DCF value per share -27.22"
    ],
    "gates": {
     "history": {
@@ -11539,7 +11623,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF gives no positive value for the shares."
   },
   {
    "ticker": "PEG",
@@ -11553,7 +11638,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:36.424Z",
    "flags": [
-    "terminal value 97.7% of EV"
+    "terminal value 96.8% of EV"
    ],
    "gates": {
     "history": {
@@ -11623,7 +11708,7 @@
    "sic": "2834",
    "group": "Pharmaceuticals",
    "gicsSector": "Health Care",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:36.526Z",
@@ -11652,7 +11737,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "Operating income for FY2025 (22.3 billion) is 12.7 billion away from pre-tax income plus net interest (9.6 billion), more than 8% of revenue."
   },
   {
    "ticker": "PFG",
@@ -11844,7 +11930,7 @@
    "sic": "7372",
    "group": "Application Software",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2024-09-23",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:36.729Z",
@@ -11873,7 +11959,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The market values the company at 137.0x EBITDA, outside the 2x to 100x a correct EBITDA, debt and share count give. One more check failed too."
   },
   {
    "ticker": "PM",
@@ -11886,9 +11973,7 @@
    "addedToIndex": "2008-03-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:36.774Z",
-   "flags": [
-    "equity bridge deducts 54,654m against 41,629m of net debt, minority book, preferred, pension and leases"
-   ],
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -11968,13 +12053,14 @@
    "sic": "4911",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1999-10-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:36.869Z",
    "flags": [
     "capex 49.2% of revenue",
-    "terminal value 115.3% of EV"
+    "terminal value 123.7% of EV",
+    "DCF 0.01x the share price"
    ],
    "gates": {
     "history": {
@@ -11998,7 +12084,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.01x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "PODD",
@@ -12081,13 +12168,14 @@
    "sic": "4911",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2001-10-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:37.026Z",
    "flags": [
     "capex 44.6% of revenue",
-    "terminal value 103.7% of EV"
+    "terminal value 105.4% of EV",
+    "DCF 0.15x the share price"
    ],
    "gates": {
     "history": {
@@ -12111,7 +12199,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.15x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "PRU",
@@ -12144,7 +12233,7 @@
    "sic": "2911",
    "group": "Oil & Gas Refining & Marketing",
    "gicsSector": "Energy",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2012-05-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:37.069Z",
@@ -12173,7 +12262,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The filings as read give no capital spending for FY2025, nor capital spending for the last twelve months, so the models take it as zero. One more check failed too."
   },
   {
    "ticker": "PTC",
@@ -12524,7 +12614,7 @@
    "sic": "2320",
    "group": "Apparel, Accessories & Luxury Goods",
    "gicsSector": "Consumer Discretionary",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2007-02-02",
    "fiscalYearEnd": "0328",
    "capturedAt": "2026-12-09T05:18:37.415Z",
@@ -12551,7 +12641,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The filings as read give no capital spending for the last twelve months, so the models take it as zero."
   },
   {
    "ticker": "RMD",
@@ -13066,7 +13157,7 @@
    "sic": "3571",
    "group": "Technology Hardware, Storage & Peripherals",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2024-03-18",
    "fiscalYearEnd": "0630",
    "capturedAt": "2026-12-09T05:18:37.998Z",
@@ -13093,7 +13184,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 3.07x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "SN",
@@ -13142,9 +13234,7 @@
    "addedToIndex": "1982-09-30",
    "fiscalYearEnd": "0102",
    "capturedAt": "2026-12-09T05:18:38.061Z",
-   "flags": [
-    "equity bridge deducts -309m against -638m of net debt, minority book, preferred, pension and leases"
-   ],
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -13176,13 +13266,13 @@
    "sic": "3572",
    "group": "Technology Hardware, Storage & Peripherals",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2025-11-28",
    "fiscalYearEnd": "0702",
    "capturedAt": "2026-12-09T05:18:38.079Z",
    "flags": [
     "revenue growth 175.3%",
-    "DCF 11.70x the share price"
+    "DCF 5.63x the share price"
    ],
    "gates": {
     "history": {
@@ -13206,7 +13296,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The market values the company at 0.4x EBITDA, outside the 2x to 100x a correct EBITDA, debt and share count give. One more check failed too."
   },
   {
    "ticker": "SNPS",
@@ -13257,7 +13348,7 @@
    "capturedAt": "2026-12-09T05:18:38.184Z",
    "flags": [
     "capex 43.1% of revenue",
-    "terminal value 97.5% of EV"
+    "terminal value 96.5% of EV"
    ],
    "gates": {
     "history": {
@@ -13344,8 +13435,7 @@
    "capturedAt": "2026-12-09T05:18:38.256Z",
    "flags": [
     "quarters-do-not-sum (FY2025)",
-    "ltm-mixes-bases (LTM)",
-    "equity bridge deducts 20,946m against 16,610m of net debt, minority book, preferred, pension and leases"
+    "ltm-mixes-bases (LTM)"
    ],
    "gates": {
     "history": {
@@ -13378,15 +13468,15 @@
    "sic": "4932",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2017-03-17",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:38.316Z",
    "flags": [
     "capex 77.4% of revenue",
     "operating-income-derived (FY2025)",
-    "terminal value 150.6% of EV",
-    "DCF 0.01x the share price"
+    "terminal value 189.4% of EV",
+    "DCF value per share -16.89"
    ],
    "gates": {
     "history": {
@@ -13410,7 +13500,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF gives no positive value for the shares."
   },
   {
    "ticker": "STE",
@@ -13503,11 +13594,13 @@
    "sic": "3572",
    "group": "Technology Hardware, Storage & Peripherals",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2012-07-02",
    "fiscalYearEnd": "0627",
    "capturedAt": "2026-12-09T05:18:38.428Z",
-   "flags": [],
+   "flags": [
+    "DCF 0.14x the share price"
+   ],
    "gates": {
     "history": {
      "pass": true
@@ -13530,7 +13623,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.14x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "STZ",
@@ -13913,7 +14007,7 @@
    "sic": "3825",
    "group": "Semiconductor Materials & Equipment",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2020-09-21",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:38.893Z",
@@ -13940,7 +14034,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.28x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "TFC",
@@ -14349,12 +14444,12 @@
    "sic": "3711",
    "group": "Automobile Manufacturers",
    "gicsSector": "Consumer Discretionary",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2020-12-21",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:39.359Z",
    "flags": [
-    "terminal value 97.2% of EV",
+    "terminal value 98.7% of EV",
     "DCF 0.07x the share price"
    ],
    "gates": {
@@ -14379,7 +14474,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The market values the company at 147.6x EBITDA, outside the 2x to 100x a correct EBITDA, debt and share count give. One more check failed too."
   },
   {
    "ticker": "TSN",
@@ -14424,7 +14520,7 @@
    "sic": "3822",
    "group": "Building Products",
    "gicsSector": "Industrials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2010-11-17",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:39.457Z",
@@ -14451,7 +14547,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The filings as read give no capital spending for the last twelve months, so the models take it as zero."
   },
   {
    "ticker": "TTWO",
@@ -14460,7 +14557,7 @@
    "sic": "7372",
    "group": "Interactive Home Entertainment",
    "gicsSector": "Communication Services",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2018-03-19",
    "fiscalYearEnd": "0331",
    "capturedAt": "2026-12-09T05:18:39.500Z",
@@ -14487,7 +14584,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The market values the company at 1163.5x EBITDA, outside the 2x to 100x a correct EBITDA, debt and share count give. One more check failed too."
   },
   {
    "ticker": "TWLO",
@@ -14496,12 +14594,12 @@
    "sic": "7372",
    "group": "Systems Software",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2026-10-06",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:39.529Z",
    "flags": [
-    "DCF 0.13x the share price"
+    "DCF 0.14x the share price"
    ],
    "gates": {
     "history": {
@@ -14525,7 +14623,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.14x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "TXN",
@@ -14534,7 +14633,7 @@
    "sic": "3674",
    "group": "Semiconductors",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2001-03-12",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:39.572Z",
@@ -14561,7 +14660,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.21x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "TXT",
@@ -14808,9 +14908,7 @@
    "gicsSector": "Health Care",
    "addedToIndex": "1994-07-01",
    "capturedAt": "2026-12-09T05:18:39.815Z",
-   "flags": [
-    "equity bridge deducts 3,730m against -218m of net debt, minority book, preferred, pension and leases"
-   ],
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -14999,7 +15097,7 @@
    "sic": "7372",
    "group": "Health Care Technology",
    "gicsSector": "Health Care",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2026-05-07",
    "fiscalYearEnd": "0131",
    "capturedAt": "2026-12-09T05:18:39.997Z",
@@ -15026,7 +15124,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The filings as read give no capital spending for FY2026, nor capital spending for the last twelve months, so the models take it as zero."
   },
   {
    "ticker": "VICI",
@@ -15047,7 +15146,7 @@
    "sic": "2911",
    "group": "Oil & Gas Refining & Marketing",
    "gicsSector": "Energy",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2002-12-20",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:40.043Z",
@@ -15074,7 +15173,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The filings as read give no capital spending for FY2025, nor capital spending for the last twelve months, so the models take it as zero."
   },
   {
    "ticker": "VLTO",
@@ -15581,49 +15681,12 @@
    "sic": "3572",
    "group": "Technology Hardware, Storage & Peripherals",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2009-07-01",
    "fiscalYearEnd": "0703",
    "capturedAt": "2026-12-09T05:18:40.584Z",
-   "flags": [],
-   "gates": {
-    "history": {
-     "pass": true
-    },
-    "traceable": {
-     "pass": true
-    },
-    "balance": {
-     "pass": true
-    },
-    "keyLines": {
-     "pass": true
-    },
-    "shares": {
-     "pass": true
-    },
-    "models": {
-     "pass": true
-    },
-    "price": {
-     "pass": true
-    }
-   }
-  },
-  {
-   "ticker": "WEC",
-   "name": "WEC Energy Group",
-   "cik": "0000783325",
-   "sic": "4931",
-   "group": "Electric Utilities",
-   "gicsSector": "Utilities",
-   "state": "covered",
-   "addedToIndex": "2008-10-31",
-   "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T05:18:40.634Z",
    "flags": [
-    "capex 44.9% of revenue",
-    "terminal value 99.8% of EV"
+    "DCF 0.11x the share price"
    ],
    "gates": {
     "history": {
@@ -15647,7 +15710,49 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.11x the share price, outside the 0.33x to 3x a default should land in."
+  },
+  {
+   "ticker": "WEC",
+   "name": "WEC Energy Group",
+   "cik": "0000783325",
+   "sic": "4931",
+   "group": "Electric Utilities",
+   "gicsSector": "Utilities",
+   "state": "covered-with-review",
+   "addedToIndex": "2008-10-31",
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-09T05:18:40.634Z",
+   "flags": [
+    "capex 44.9% of revenue",
+    "terminal value 99.7% of EV",
+    "DCF 0.19x the share price"
+   ],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "keyLines": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   },
+   "review": "The filings as read give no capital spending for the last twelve months, so the models take it as zero. One more check failed too."
   },
   {
    "ticker": "WELL",
@@ -15935,15 +16040,15 @@
    "sic": "4931",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:40.976Z",
    "flags": [
     "capex 74.4% of revenue",
     "tax rate -13.8%",
-    "terminal value 224.9% of EV",
-    "DCF value per share -38.80"
+    "terminal value 857.4% of EV",
+    "DCF value per share -55.36"
    ],
    "gates": {
     "history": {
@@ -15967,7 +16072,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF gives no positive value for the shares."
   },
   {
    "ticker": "XOM",
@@ -16050,7 +16156,7 @@
    "sic": "7372",
    "group": "Transaction & Payment Processing Services",
    "gicsSector": "Financials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2025-07-23",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T05:18:41.102Z",
@@ -16077,7 +16183,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF comes out at 0.21x the share price, outside the 0.33x to 3x a default should land in."
   },
   {
    "ticker": "YUM",

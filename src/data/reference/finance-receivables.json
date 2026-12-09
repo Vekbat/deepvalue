@@ -1,0 +1,39 @@
+{
+ "source": "Each company's latest 10-Q or 10-K, its own XBRL instance",
+ "retrieved": "2026-12-09",
+ "companies": {
+  "DE": {
+   "date": "2026-08-02",
+   "current": 49176000000,
+   "nonCurrent": 0,
+   "total": 49176000000,
+   "label": "Financing receivables – net plus financing receivables securitized – net (John Deere Financial)",
+   "form": "10-Q",
+   "filed": "2026-08-27",
+   "accession": "0001104659-26-102213",
+   "url": "https://www.sec.gov/Archives/edgar/data/315189/000110465926102213/"
+  },
+  "GM": {
+   "date": "2026-09-30",
+   "current": 46453000000,
+   "nonCurrent": 44979000000,
+   "total": 91432000000,
+   "label": "GM Financial receivables, net, current and non-current",
+   "form": "10-Q",
+   "filed": "2026-10-20",
+   "accession": "0001467858-26-000059",
+   "url": "https://www.sec.gov/Archives/edgar/data/1467858/000146785826000059/"
+  },
+  "CAT": {
+   "date": "2026-09-30",
+   "current": 11051000000,
+   "nonCurrent": 14402000000,
+   "total": 25453000000,
+   "label": "Receivables – finance and long-term receivables – finance (Cat Financial)",
+   "form": "10-Q",
+   "filed": "2026-11-04",
+   "accession": "0000018230-26-000057",
+   "url": "https://www.sec.gov/Archives/edgar/data/18230/000001823026000057/"
+  }
+ }
+}
