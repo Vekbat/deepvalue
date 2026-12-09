@@ -13,7 +13,7 @@
    "state": "covered",
    "addedToIndex": "2000-06-05",
    "fiscalYearEnd": "1031",
-   "capturedAt": "2026-12-09T07:25:34.351Z",
+   "capturedAt": "2026-12-09T10:21:28.679Z",
    "flags": [],
    "gates": {
     "history": {
@@ -207,7 +207,7 @@
    "state": "covered",
    "addedToIndex": "2011-07-06",
    "fiscalYearEnd": "0831",
-   "capturedAt": "2026-12-09T07:25:34.712Z",
+   "capturedAt": "2026-12-09T10:21:28.847Z",
    "flags": [],
    "gates": {
     "history": {
@@ -279,7 +279,7 @@
    "state": "covered",
    "addedToIndex": "1999-10-12",
    "fiscalYearEnd": "1031",
-   "capturedAt": "2026-12-09T07:25:34.813Z",
+   "capturedAt": "2026-12-09T10:21:28.986Z",
    "flags": [],
    "gates": {
     "history": {
@@ -468,10 +468,10 @@
    "state": "covered-different-lens",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:36.067Z",
+   "capturedAt": "2026-12-09T10:21:31.128Z",
    "flags": [
     "capex 38.6% of revenue",
-    "terminal value 103.7% of EV"
+    "terminal value 103.5% of EV"
    ],
    "gates": {
     "history": {
@@ -592,10 +592,10 @@
    "state": "covered-with-review",
    "addedToIndex": "2016-07-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:36.164Z",
+   "capturedAt": "2026-12-09T10:21:31.243Z",
    "flags": [
-    "terminal value -230.7% of EV",
-    "DCF value per share -23.72",
+    "terminal value -49.5% of EV",
+    "DCF value per share -32.29",
     "equity bridge deducts 2,126m against 1,686m of net debt, minority book, preferred, pension and leases"
    ],
    "gates": {
@@ -621,7 +621,7 @@
      "pass": true
     }
    },
-   "review": "Capex is above EBITDA in every projected year (1.3bn against 982m in the first), so unlevered free cash flow is negative throughout. 2 more checks failed too."
+   "review": "Capex is above EBITDA in every projected year (1.3bn against 880m in the first), so unlevered free cash flow is negative throughout. 2 more checks failed too."
   },
   {
    "ticker": "ALGN",
@@ -681,7 +681,7 @@
    "state": "covered",
    "addedToIndex": "2013-12-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:36.398Z",
+   "capturedAt": "2026-12-09T10:21:31.659Z",
    "flags": [],
    "gates": {
     "history": {
@@ -753,7 +753,7 @@
    "state": "covered",
    "addedToIndex": "2019-06-07",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:36.475Z",
+   "capturedAt": "2026-12-09T10:21:31.733Z",
    "flags": [],
    "gates": {
     "history": {
@@ -816,7 +816,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.15x the share price: market value is 61x EBITDA against the DCF's 8.7x: the price holds growth beyond a five-year forecast fading to 2.5%."
+   "review": "The default DCF is 0.15x the share price: market value is 67x EBITDA against the DCF's 9.6x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "AME",
@@ -828,7 +828,7 @@
    "state": "covered",
    "addedToIndex": "2013-09-23",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:36.708Z",
+   "capturedAt": "2026-12-09T10:21:31.822Z",
    "flags": [],
    "gates": {
     "history": {
@@ -1046,7 +1046,7 @@
    "state": "covered-with-review",
    "addedToIndex": "1997-07-28",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:37.325Z",
+   "capturedAt": "2026-12-09T10:21:32.494Z",
    "flags": [],
    "gates": {
     "history": {
@@ -1071,7 +1071,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 3.81x the share price: market value is 3.1x EBITDA against the DCF's 9.6x: the price expects a decline the forecast does not."
+   "review": "The default DCF is 3.60x the share price: market value is 3.1x EBITDA against the DCF's 9.1x: the price expects a decline the forecast does not."
   },
   {
    "ticker": "APD",
@@ -1083,11 +1083,11 @@
    "state": "covered-with-review",
    "addedToIndex": "1985-04-30",
    "fiscalYearEnd": "0930",
-   "capturedAt": "2026-12-09T07:25:37.379Z",
+   "capturedAt": "2026-12-09T10:21:32.619Z",
    "flags": [
     "net debt 10.6x EBITDA",
-    "terminal value 122.6% of EV",
-    "DCF 0.18x the share price"
+    "terminal value 141.6% of EV",
+    "DCF 0.05x the share price"
    ],
    "gates": {
     "history": {
@@ -1112,7 +1112,7 @@
      "pass": true
     }
    },
-   "review": "Capex is above EBITDA in every projected year (6.4bn against 5.3bn in the first), so unlevered free cash flow is negative throughout. 2 more checks failed too."
+   "review": "Capex is above EBITDA in every projected year (6.4bn against 4.8bn in the first), so unlevered free cash flow is negative throughout. 2 more checks failed too."
   },
   {
    "ticker": "APH",
@@ -1172,7 +1172,7 @@
    "state": "covered",
    "addedToIndex": "2025-09-22",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:37.590Z",
+   "capturedAt": "2026-12-09T10:21:32.847Z",
    "flags": [
     "EBITDA margin 79.3%"
    ],
@@ -1207,10 +1207,10 @@
    "sic": "3714",
    "group": "Automotive Parts & Equipment",
    "gicsSector": "Consumer Discretionary",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2012-12-24",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:37.885Z",
+   "capturedAt": "2026-12-09T10:21:33.466Z",
    "flags": [
     "tax rate 76.2%",
     "quarters-do-not-sum (FY2025)",
@@ -1238,7 +1238,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The last twelve months include Electrical Distribution Systems, spun off on April 1, 2026 (Versigent): the 10-Q for the period to 2026-09-30 restates last year without it (revenue for the nine months to 2025-09-30 is 9.3bn there, against 15.2bn as first filed), but FY2025 is not restated until the next annual report, so last-twelve-months revenue of 20.6bn mixes the two bases."
   },
   {
    "ticker": "ARE",
@@ -1351,7 +1352,7 @@
    "state": "covered",
    "addedToIndex": "1987-12-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:37.996Z",
+   "capturedAt": "2026-12-09T10:21:33.548Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -1389,7 +1390,7 @@
    "state": "covered-different-lens",
    "addedToIndex": "2016-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:38.042Z",
+   "capturedAt": "2026-12-09T10:21:33.640Z",
    "flags": [
     "capex 60.8% of revenue",
     "terminal value 117.4% of EV",
@@ -1570,7 +1571,7 @@
    "state": "covered",
    "addedToIndex": "1984-10-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:38.220Z",
+   "capturedAt": "2026-12-09T10:21:33.730Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -1605,10 +1606,10 @@
    "sic": "3841",
    "group": "Health Care Equipment",
    "gicsSector": "Health Care",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "1972-09-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:38.488Z",
+   "capturedAt": "2026-12-09T10:21:34.315Z",
    "flags": [
     "net debt 11.2x EBITDA"
    ],
@@ -1634,8 +1635,7 @@
     "price": {
      "pass": true
     }
-   },
-   "review": "The default DCF is 0.27x the share price: net debt of 7.5bn is 5.3x the last twelve months' EBITDA of 1.4bn and with the other claims takes 67% of the DCF's enterprise value of 11.1bn."
+   }
   },
   {
    "ticker": "BBY",
@@ -1647,7 +1647,7 @@
    "state": "covered",
    "addedToIndex": "1999-06-29",
    "fiscalYearEnd": "0130",
-   "capturedAt": "2026-12-09T07:25:38.532Z",
+   "capturedAt": "2026-12-09T10:21:34.415Z",
    "flags": [],
    "gates": {
     "history": {
@@ -1683,11 +1683,8 @@
    "state": "covered",
    "addedToIndex": "1972-09-30",
    "fiscalYearEnd": "0930",
-   "capturedAt": "2026-12-09T07:25:38.572Z",
-   "flags": [
-    "quarters-do-not-sum (FY2026)",
-    "ltm-mixes-bases (LTM)"
-   ],
+   "capturedAt": "2026-12-09T10:21:34.500Z",
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -1773,7 +1770,7 @@
    "state": "covered",
    "addedToIndex": "1982-10-31",
    "fiscalYearEnd": "0430",
-   "capturedAt": "2026-12-09T07:25:38.642Z",
+   "capturedAt": "2026-12-09T10:21:34.578Z",
    "flags": [],
    "gates": {
     "history": {
@@ -1811,8 +1808,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:38.701Z",
    "flags": [
-    "operating-income-derived (FY2025)",
-    "terminal value 95.2% of EV"
+    "operating-income-derived (FY2025)"
    ],
    "gates": {
     "history": {
@@ -1886,7 +1882,7 @@
    "state": "covered",
    "addedToIndex": "2009-11-06",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:38.801Z",
+   "capturedAt": "2026-12-09T10:21:34.659Z",
    "flags": [],
    "gates": {
     "history": {
@@ -1922,7 +1918,7 @@
    "state": "covered",
    "addedToIndex": "2017-07-07",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:39.015Z",
+   "capturedAt": "2026-12-09T10:21:35.079Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -1972,7 +1968,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:39.070Z",
+   "capturedAt": "2026-12-09T10:21:35.197Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -2082,7 +2078,7 @@
    "state": "covered",
    "addedToIndex": "1995-02-24",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:39.161Z",
+   "capturedAt": "2026-12-09T10:21:35.295Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2192,7 +2188,7 @@
    "state": "covered",
    "addedToIndex": "2020-04-03",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:39.239Z",
+   "capturedAt": "2026-12-09T10:21:35.356Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2267,7 +2263,7 @@
    "fiscalYearEnd": "1231",
    "gicsSector": "Industrials",
    "addedToIndex": "1957-03-04",
-   "capturedAt": "2026-12-09T07:25:39.340Z",
+   "capturedAt": "2026-12-09T10:21:35.494Z",
    "flags": [
     "LBO: A buyout does not fit a captive finance company. Its finance arm borrows to lend"
    ],
@@ -2522,7 +2518,7 @@
    "state": "covered",
    "addedToIndex": "2008-08-27",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:39.801Z",
+   "capturedAt": "2026-12-09T10:21:35.605Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2570,7 +2566,7 @@
    "state": "covered",
    "addedToIndex": "2015-12-29",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:39.845Z",
+   "capturedAt": "2026-12-09T10:21:35.696Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2642,7 +2638,7 @@
    "state": "covered-with-review",
    "addedToIndex": "2016-09-08",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:39.925Z",
+   "capturedAt": "2026-12-09T10:21:35.785Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2667,7 +2663,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 4.97x the share price: market value is 6.4x EBITDA against the DCF's 10x: the price expects a decline the forecast does not."
+   "review": "The default DCF is 4.94x the share price: market value is 6.4x EBITDA against the DCF's 10x: the price expects a decline the forecast does not."
   },
   {
    "ticker": "CI",
@@ -2679,7 +2675,7 @@
    "state": "covered-different-lens",
    "addedToIndex": "1976-06-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:40.208Z",
+   "capturedAt": "2026-12-09T10:21:36.360Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2803,7 +2799,7 @@
    "state": "covered-with-notes",
    "addedToIndex": "1969-03-31",
    "fiscalYearEnd": "0630",
-   "capturedAt": "2026-12-09T07:25:40.499Z",
+   "capturedAt": "2026-12-09T10:21:36.458Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -2928,10 +2924,8 @@
    "state": "covered",
    "addedToIndex": "1965-03-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T09:21:49.028Z",
-   "flags": [
-    "ltm-mixes-bases (LTM)"
-   ],
+   "capturedAt": "2026-12-09T10:21:36.561Z",
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -3007,7 +3001,7 @@
    "state": "covered-different-lens",
    "addedToIndex": "2016-03-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:41.111Z",
+   "capturedAt": "2026-12-09T10:21:36.661Z",
    "flags": [
     "EBITDA not positive"
    ],
@@ -3046,11 +3040,11 @@
    "state": "covered-different-lens",
    "addedToIndex": "1985-07-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:41.454Z",
+   "capturedAt": "2026-12-09T10:21:37.454Z",
    "flags": [
     "capex 52.0% of revenue",
-    "terminal value 135.9% of EV",
-    "DCF value per share -6.53"
+    "terminal value 133.8% of EV",
+    "DCF value per share -4.96"
    ],
    "gates": {
     "history": {
@@ -3099,10 +3093,10 @@
    "state": "covered-with-review",
    "addedToIndex": "2026-03-23",
    "fiscalYearEnd": "0630",
-   "capturedAt": "2026-12-09T08:19:04.808Z",
+   "capturedAt": "2026-12-09T10:21:37.558Z",
    "flags": [
     "operating-income-derived (FY2026)",
-    "DCF 0.19x the share price"
+    "DCF 0.14x the share price"
    ],
    "gates": {
     "history": {
@@ -3127,7 +3121,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.19x the share price: unlevered free cash flow is 13% of EBITDA over the forecast, capex taking 56%."
+   "review": "The default DCF is 0.14x the share price: unlevered free cash flow is 18% of EBITDA over the forecast, capex taking 57%."
   },
   {
    "ticker": "COIN",
@@ -3225,7 +3219,7 @@
    "state": "covered",
    "addedToIndex": "2001-08-30",
    "fiscalYearEnd": "0930",
-   "capturedAt": "2026-12-09T07:25:41.846Z",
+   "capturedAt": "2026-12-09T10:21:37.646Z",
    "flags": [],
    "gates": {
     "history": {
@@ -3298,7 +3292,7 @@
    "state": "covered",
    "addedToIndex": "2018-06-20",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:41.937Z",
+   "capturedAt": "2026-12-09T10:21:37.724Z",
    "flags": [],
    "gates": {
     "history": {
@@ -3382,7 +3376,7 @@
    "state": "covered",
    "addedToIndex": "2025-12-22",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:42.222Z",
+   "capturedAt": "2026-12-09T10:21:38.097Z",
    "flags": [],
    "gates": {
     "history": {
@@ -3418,7 +3412,7 @@
    "state": "covered",
    "addedToIndex": "2021-05-14",
    "fiscalYearEnd": "1227",
-   "capturedAt": "2026-12-09T07:25:42.273Z",
+   "capturedAt": "2026-12-09T10:28:23.817Z",
    "flags": [],
    "gates": {
     "history": {
@@ -3455,7 +3449,7 @@
    "fiscalYearEnd": "0131",
    "gicsSector": "Information Technology",
    "addedToIndex": "2008-09-15",
-   "capturedAt": "2026-12-09T07:25:42.326Z",
+   "capturedAt": "2026-12-09T10:21:38.294Z",
    "flags": [],
    "gates": {
     "history": {
@@ -3571,8 +3565,7 @@
    "capturedAt": "2026-12-09T07:25:43.095Z",
    "flags": [
     "tax rate 76.7%",
-    "terminal value 128.0% of EV",
-    "DCF 0.10x the share price"
+    "terminal value 115.9% of EV"
    ],
    "gates": {
     "history": {
@@ -3597,7 +3590,7 @@
      "pass": true
     }
    },
-   "review": "Unlevered free cash flow is negative in every projected year (−27m in the first): capex, tax and working capital take more than EBITDA of 639m. 2 more checks failed too."
+   "review": "Unlevered free cash flow is negative in every projected year (−31m in the first): capex, tax and working capital take more than EBITDA of 630m. 2 more checks failed too."
   },
   {
    "ticker": "CSX",
@@ -3754,7 +3747,7 @@
    "state": "covered-different-lens",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T09:21:49.152Z",
+   "capturedAt": "2026-12-09T10:21:38.436Z",
    "flags": [],
    "gates": {
     "history": {
@@ -3791,7 +3784,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:43.522Z",
+   "capturedAt": "2026-12-09T10:21:38.583Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -3829,11 +3822,11 @@
    "state": "covered-different-lens",
    "addedToIndex": "2016-11-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:45.194Z",
+   "capturedAt": "2026-12-09T10:21:41.747Z",
    "flags": [
     "capex 76.6% of revenue",
-    "terminal value 373.6% of EV",
-    "DCF value per share -34.00"
+    "terminal value 369.2% of EV",
+    "DCF value per share -33.73"
    ],
    "gates": {
     "history": {
@@ -3907,7 +3900,9 @@
    "addedToIndex": "2025-03-24",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:45.384Z",
-   "flags": [],
+   "flags": [
+    "DCF 0.17x the share price"
+   ],
    "gates": {
     "history": {
      "pass": true
@@ -3931,7 +3926,7 @@
      "pass": true
     }
    },
-   "review": "Unlevered free cash flow (2.9bn) is above EBITDA (2.6bn) in 2026: working capital releases 879m. One more check failed too."
+   "review": "The default DCF is 0.17x the share price: market value is 35x EBITDA against the DCF's 4.2x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "DD",
@@ -3940,10 +3935,10 @@
    "sic": "2821",
    "group": "Industrial Conglomerates",
    "gicsSector": "Industrials",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "2019-06-03",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:45.418Z",
+   "capturedAt": "2026-12-09T10:21:41.808Z",
    "flags": [
     "tax rate 51.0%",
     "operating-income-derived (FY2025)"
@@ -3970,8 +3965,7 @@
     "price": {
      "pass": true
     }
-   },
-   "review": "The default DCF is 0.32x the share price, outside the 0.33x to 3x a default should land in."
+   }
   },
   {
    "ticker": "DDOG",
@@ -4010,7 +4004,7 @@
      "pass": true
     }
    },
-   "review": "Unlevered free cash flow (382m) is above EBITDA (227m) in 2026: working capital releases 248m. 2 more checks failed too."
+   "review": "Unlevered free cash flow (305m) is above EBITDA (136m) in 2026: working capital releases 248m. 2 more checks failed too."
   },
   {
    "ticker": "DE",
@@ -4245,7 +4239,7 @@
    "state": "covered",
    "addedToIndex": "1998-11-18",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:46.687Z",
+   "capturedAt": "2026-12-09T10:21:41.896Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4330,7 +4324,7 @@
    "state": "covered",
    "addedToIndex": "2011-12-19",
    "fiscalYearEnd": "0130",
-   "capturedAt": "2026-12-09T07:25:46.861Z",
+   "capturedAt": "2026-12-09T10:21:42.128Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4378,7 +4372,7 @@
    "state": "covered",
    "addedToIndex": "1985-10-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:46.909Z",
+   "capturedAt": "2026-12-09T10:21:42.218Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4414,11 +4408,11 @@
    "state": "covered-with-review",
    "addedToIndex": "2019-04-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T09:21:54.346Z",
+   "capturedAt": "2026-12-09T10:21:42.293Z",
    "flags": [
     "net debt 12.1x EBITDA",
     "operating-income-derived (FY2025)",
-    "DCF 0.16x the share price"
+    "DCF 0.18x the share price"
    ],
    "gates": {
     "history": {
@@ -4443,7 +4437,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.16x the share price: unlevered free cash flow is 33% of EBITDA over the forecast, capex taking 58%."
+   "review": "The default DCF is 0.18x the share price: unlevered free cash flow is 34% of EBITDA over the forecast, capex taking 58%."
   },
   {
    "ticker": "DPZ",
@@ -4455,7 +4449,7 @@
    "state": "covered",
    "addedToIndex": "2020-05-12",
    "fiscalYearEnd": "0102",
-   "capturedAt": "2026-12-09T07:25:46.993Z",
+   "capturedAt": "2026-12-09T10:21:42.366Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4491,7 +4485,7 @@
    "state": "covered",
    "addedToIndex": "1995-05-31",
    "fiscalYearEnd": "0530",
-   "capturedAt": "2026-12-09T07:25:47.037Z",
+   "capturedAt": "2026-12-09T10:21:42.446Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4607,7 +4601,7 @@
    "state": "covered",
    "addedToIndex": "2008-07-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:48.210Z",
+   "capturedAt": "2026-12-09T10:21:42.543Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4717,7 +4711,7 @@
    "state": "covered",
    "addedToIndex": "2002-07-22",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:48.356Z",
+   "capturedAt": "2026-12-09T10:21:42.646Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4757,7 +4751,7 @@
    "flags": [
     "EBITDA margin -107.5%",
     "EBITDA not positive",
-    "terminal value 123.5% of EV"
+    "terminal value 122.7% of EV"
    ],
    "gates": {
     "history": {
@@ -4794,7 +4788,7 @@
    "state": "covered",
    "addedToIndex": "1989-01-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:48.454Z",
+   "capturedAt": "2026-12-09T10:21:42.742Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4830,10 +4824,9 @@
    "state": "covered-different-lens",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:48.776Z",
+   "capturedAt": "2026-12-09T10:21:43.306Z",
    "flags": [
-    "terminal value 106.5% of EV",
-    "DCF 0.05x the share price"
+    "terminal value 103.2% of EV"
    ],
    "gates": {
     "history": {
@@ -4870,7 +4863,7 @@
    "state": "covered",
    "addedToIndex": "1997-06-19",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:48.820Z",
+   "capturedAt": "2026-12-09T10:21:43.379Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4919,7 +4912,10 @@
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:48.873Z",
-   "flags": [],
+   "flags": [
+    "terminal value 103.4% of EV",
+    "DCF value per share -15.04"
+   ],
    "gates": {
     "history": {
      "pass": true
@@ -4943,7 +4939,8 @@
      "pass": true
     }
    },
-   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them.",
+   "review": "The last twelve months' EBITDA margin of 41.9% (7,780m on revenue of 18,559m) is 1.3x the five fiscal years' median of 32.2%, 68% in the quarter to 2025-12-31 alone: a one-off gain the filings did not tag, kept out of the starting margin."
   },
   {
    "ticker": "EL",
@@ -4994,7 +4991,7 @@
    "state": "covered-different-lens",
    "addedToIndex": "2002-07-25",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:48.980Z",
+   "capturedAt": "2026-12-09T10:21:43.476Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5031,7 +5028,7 @@
    "state": "covered",
    "addedToIndex": "2025-09-22",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:49.027Z",
+   "capturedAt": "2026-12-09T10:21:43.561Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5067,7 +5064,7 @@
    "state": "covered",
    "addedToIndex": "1965-03-31",
    "fiscalYearEnd": "0930",
-   "capturedAt": "2026-12-09T07:25:49.071Z",
+   "capturedAt": "2026-12-09T10:21:43.646Z",
    "flags": [
     "operating-income-derived (FY2026)"
    ],
@@ -5201,9 +5198,9 @@
    "state": "covered-different-lens",
    "addedToIndex": "2009-07-24",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:49.864Z",
+   "capturedAt": "2026-12-09T10:21:45.158Z",
    "flags": [
-    "terminal value 105.9% of EV"
+    "terminal value 105.5% of EV"
    ],
    "gates": {
     "history": {
@@ -5252,7 +5249,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:49.901Z",
+   "capturedAt": "2026-12-09T10:21:45.241Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -5293,7 +5290,7 @@
    "capturedAt": "2026-12-09T07:25:51.904Z",
    "flags": [
     "capex 59.4% of revenue",
-    "terminal value 111.1% of EV"
+    "terminal value 110.7% of EV"
    ],
    "gates": {
     "history": {
@@ -5371,7 +5368,7 @@
    "state": "covered",
    "addedToIndex": "2011-04-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:51.987Z",
+   "capturedAt": "2026-12-09T10:21:45.324Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5407,7 +5404,7 @@
    "state": "covered-different-lens",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:52.142Z",
+   "capturedAt": "2026-12-09T10:28:24.415Z",
    "flags": [
     "capex 35.2% of revenue",
     "terminal value 103.2% of EV",
@@ -5522,7 +5519,7 @@
    "state": "covered",
    "addedToIndex": "2007-10-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:52.284Z",
+   "capturedAt": "2026-12-09T10:21:45.398Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5570,7 +5567,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:52.768Z",
+   "capturedAt": "2026-12-09T10:21:46.086Z",
    "flags": [
     "EBITDA not positive"
    ],
@@ -5722,7 +5719,7 @@
    "state": "covered",
    "addedToIndex": "2021-12-20",
    "fiscalYearEnd": "0831",
-   "capturedAt": "2026-12-09T07:25:53.241Z",
+   "capturedAt": "2026-12-09T10:21:46.282Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5755,10 +5752,10 @@
    "sic": "4513",
    "group": "Air Freight & Logistics",
    "gicsSector": "Industrials",
-   "state": "covered-with-notes",
+   "state": "covered-with-review",
    "addedToIndex": "1980-12-31",
    "fiscalYearEnd": "0531",
-   "capturedAt": "2026-12-09T07:25:53.286Z",
+   "capturedAt": "2026-12-09T10:21:46.357Z",
    "flags": [
     "ltm-mixes-bases (LTM)"
    ],
@@ -5786,7 +5783,8 @@
      "pass": true
     }
    },
-   "note": "FedEx is moving its fiscal year end to December; the four-month transition period is not shown as a quarter."
+   "note": "FedEx is moving its fiscal year end to December; the four-month transition period is not shown as a quarter.",
+   "review": "The last twelve months include FedEx Freight, spun off on June 1, 2026 (FedEx Freight Holding Company): the 10-Q for the period to 2026-09-30 restates last year without it (discontinued operations of 391m for the 4 months to 2025-09-30, where FY2026 reports none), but FY2026 is not restated until the next annual report, so last-twelve-months revenue of 98.5bn mixes the two bases."
   },
   {
    "ticker": "FDXF",
@@ -5836,7 +5834,7 @@
    "state": "covered-different-lens",
    "addedToIndex": "1997-11-28",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:53.369Z",
+   "capturedAt": "2026-12-09T10:21:46.450Z",
    "flags": [
     "terminal value 106.9% of EV"
    ],
@@ -5872,7 +5870,7 @@
    "sic": "5070",
    "group": "Trading Companies & Distributors",
    "gicsSector": "Industrials",
-   "state": "covered-with-notes",
+   "state": "covered-with-review",
    "addedToIndex": "2026-08-05",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:53.502Z",
@@ -5903,7 +5901,8 @@
      "pass": true
     }
    },
-   "note": "Ferguson moved its fiscal year end from July to December in 2025; the transition period is not shown as a quarter, and the latest quarters await its first December-year 10-K."
+   "note": "Ferguson moved its fiscal year end from July to December in 2025; the transition period is not shown as a quarter, and the latest quarters await its first December-year 10-K.",
+   "review": "The last twelve months end on 2025-07-31, the latest fiscal year, not with the latest quarter to 2026-03-31: the quarterly filings since could not be added to the year, so the twelve months are out of date."
   },
   {
    "ticker": "FFIV",
@@ -5951,7 +5950,7 @@
    "state": "covered",
    "addedToIndex": "2023-03-20",
    "fiscalYearEnd": "0930",
-   "capturedAt": "2026-12-09T07:25:53.589Z",
+   "capturedAt": "2026-12-09T10:21:46.522Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5987,7 +5986,7 @@
    "state": "covered",
    "addedToIndex": "2006-11-10",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:53.638Z",
+   "capturedAt": "2026-12-09T10:21:46.611Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6023,10 +6022,8 @@
    "state": "covered-with-review",
    "addedToIndex": "2001-04-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:53.939Z",
-   "flags": [
-    "ltm-mixes-bases (LTM)"
-   ],
+   "capturedAt": "2026-12-09T10:21:47.185Z",
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -6050,7 +6047,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 4.79x the share price: market value is 6.0x EBITDA against the DCF's 18x: the price expects a decline the forecast does not."
+   "review": "The default DCF is 4.44x the share price: market value is 7.1x EBITDA against the DCF's 20x: the price expects a decline the forecast does not."
   },
   {
    "ticker": "FITB",
@@ -6110,7 +6107,7 @@
    "state": "covered",
    "addedToIndex": "2026-06-22",
    "fiscalYearEnd": "0331",
-   "capturedAt": "2026-12-09T09:21:54.476Z",
+   "capturedAt": "2026-12-09T10:21:47.260Z",
    "flags": [
     "equity bridge deducts 4,116m against 2,844m of net debt, minority book, preferred, pension and leases"
    ],
@@ -6201,9 +6198,9 @@
    "state": "covered-with-review",
    "addedToIndex": "2022-12-19",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:54.232Z",
+   "capturedAt": "2026-12-09T10:21:47.336Z",
    "flags": [
-    "terminal value 108.3% of EV"
+    "terminal value 118.9% of EV"
    ],
    "gates": {
     "history": {
@@ -6228,7 +6225,7 @@
      "pass": true
     }
    },
-   "review": "Unlevered free cash flow is negative in every projected year (−296m in the first): capex, tax and working capital take more than EBITDA of 1.9bn. One more check failed too."
+   "review": "Capex is above EBITDA in every projected year (1.7bn against 1.7bn in the first), so unlevered free cash flow is negative throughout. One more check failed too."
   },
   {
    "ticker": "FTNT",
@@ -6276,7 +6273,7 @@
    "state": "covered",
    "addedToIndex": "2016-07-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:54.304Z",
+   "capturedAt": "2026-12-09T10:21:47.390Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6312,7 +6309,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:54.349Z",
+   "capturedAt": "2026-12-09T10:21:47.457Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6348,7 +6345,7 @@
    "state": "covered",
    "addedToIndex": "2024-06-24",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:54.385Z",
+   "capturedAt": "2026-12-09T10:21:47.507Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6384,7 +6381,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:54.998Z",
+   "capturedAt": "2026-12-09T10:21:48.462Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -6422,7 +6419,7 @@
    "state": "covered",
    "addedToIndex": "2023-01-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:55.022Z",
+   "capturedAt": "2026-12-09T10:21:48.508Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6522,7 +6519,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.17x the share price: market value is 43x EBITDA against the DCF's 4.7x: the price holds growth beyond a five-year forecast fading to 2.5%."
+   "review": "The default DCF is 0.17x the share price: market value is 53x EBITDA against the DCF's 5.4x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "GILD",
@@ -6570,7 +6567,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "0530",
-   "capturedAt": "2026-12-09T09:21:54.560Z",
+   "capturedAt": "2026-12-09T10:21:48.593Z",
    "flags": [
     "net debt 9.1x EBITDA",
     "tax rate 102.2%"
@@ -6700,7 +6697,7 @@
    "state": "covered",
    "addedToIndex": "2021-03-22",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:55.715Z",
+   "capturedAt": "2026-12-09T10:21:48.662Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6740,7 +6737,7 @@
    "otherClasses": [
     "GOOG"
    ],
-   "capturedAt": "2026-12-09T07:25:55.750Z",
+   "capturedAt": "2026-12-09T10:21:48.724Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6816,7 +6813,7 @@
    "state": "covered",
    "addedToIndex": "2016-04-25",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:55.842Z",
+   "capturedAt": "2026-12-09T10:21:48.803Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6938,7 +6935,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:55.994Z",
+   "capturedAt": "2026-12-09T10:28:24.530Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6971,10 +6968,10 @@
    "sic": "3944",
    "group": "Leisure Products",
    "gicsSector": "Consumer Discretionary",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "1984-09-30",
    "fiscalYearEnd": "1227",
-   "capturedAt": "2026-12-09T07:25:56.038Z",
+   "capturedAt": "2026-12-09T10:21:48.944Z",
    "flags": [
     "net debt 17.0x EBITDA"
    ],
@@ -7000,8 +6997,7 @@
     "price": {
      "pass": true
     }
-   },
-   "review": "The default DCF is 0.29x the share price: the forecast's first-year EBITDA of 741m is 51% of the last twelve months' 1.5bn."
+   }
   },
   {
    "ticker": "HBAN",
@@ -7182,10 +7178,10 @@
    "sic": "3724",
    "group": "Industrial Conglomerates",
    "gicsSector": "Industrials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:56.259Z",
+   "capturedAt": "2026-12-09T10:21:49.026Z",
    "flags": [
     "quarters-do-not-sum (FY2025)",
     "ltm-mixes-bases (LTM)"
@@ -7212,7 +7208,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The last twelve months include Aerospace Technologies, spun off on June 29, 2026 (Honeywell Aerospace): the 10-Q for the period to 2026-09-30 restates last year without it (revenue for the nine months to 2025-09-30 is 14.7bn there, against 30.6bn as first filed), but FY2025 is not restated until the next annual report, so last-twelve-months revenue of 37.7bn mixes the two bases."
   },
   {
    "ticker": "HONA",
@@ -7276,7 +7273,7 @@
    "state": "covered",
    "addedToIndex": "2015-11-02",
    "fiscalYearEnd": "1031",
-   "capturedAt": "2026-12-09T07:25:56.745Z",
+   "capturedAt": "2026-12-09T10:21:49.090Z",
    "flags": [
     "net debt 7.2x EBITDA"
    ],
@@ -7350,7 +7347,7 @@
    "state": "covered",
    "addedToIndex": "2009-03-04",
    "fiscalYearEnd": "1025",
-   "capturedAt": "2026-12-09T07:25:56.839Z",
+   "capturedAt": "2026-12-09T10:21:49.157Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7470,7 +7467,7 @@
    "state": "covered",
    "addedToIndex": "2023-10-18",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:57.253Z",
+   "capturedAt": "2026-12-09T10:21:49.234Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7506,7 +7503,7 @@
    "state": "covered-different-lens",
    "addedToIndex": "2012-12-10",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:57.299Z",
+   "capturedAt": "2026-12-09T10:21:49.315Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7677,7 +7674,7 @@
    "state": "covered",
    "addedToIndex": "2019-08-09",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T09:21:54.798Z",
+   "capturedAt": "2026-12-09T10:21:49.393Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7710,14 +7707,12 @@
    "sic": "2860",
    "group": "Specialty Chemicals",
    "gicsSector": "Materials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1976-03-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:57.790Z",
+   "capturedAt": "2026-12-09T10:21:49.466Z",
    "flags": [
-    "net debt 9.7x EBITDA",
-    "quarters-do-not-sum (FY2025)",
-    "ltm-mixes-bases (LTM)"
+    "net debt 9.7x EBITDA"
    ],
    "gates": {
     "history": {
@@ -7741,7 +7736,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The last twelve months include Food Ingredients, held for sale from the quarter to 2026-06-30: the 10-Q for the period to 2026-09-30 restates last year without it (revenue for the nine months to 2025-09-30 is 5.8bn there, against 8.3bn as first filed), but FY2025 is not restated until the next annual report, so last-twelve-months revenue of 10.9bn mixes the two bases."
   },
   {
    "ticker": "ILMN",
@@ -7826,7 +7822,7 @@
    "state": "covered-with-review",
    "addedToIndex": "1976-12-31",
    "fiscalYearEnd": "1226",
-   "capturedAt": "2026-12-09T07:25:58.091Z",
+   "capturedAt": "2026-12-09T10:21:49.542Z",
    "flags": [
     "tax rate 98.3%",
     "terminal value -7.3% of EV",
@@ -7915,11 +7911,11 @@
    "state": "covered-with-review",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:58.188Z",
+   "capturedAt": "2026-12-09T10:21:49.624Z",
    "flags": [
     "EBITDA not positive",
     "operating-income-derived (FY2025)",
-    "DCF value per share -4.82"
+    "DCF 0.07x the share price"
    ],
    "gates": {
     "history": {
@@ -7944,7 +7940,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF gives no positive value for the shares: net debt and other claims of 9.2bn exceed the DCF's enterprise value of 6.6bn."
+   "review": "The default DCF is 0.07x the share price: unlevered free cash flow is 31% of EBITDA over the forecast, capex taking 61%."
   },
   {
    "ticker": "IQV",
@@ -7992,7 +7988,7 @@
    "state": "covered",
    "addedToIndex": "2020-03-03",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:58.268Z",
+   "capturedAt": "2026-12-09T10:21:49.680Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8040,7 +8036,7 @@
    "state": "covered",
    "addedToIndex": "2008-06-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:58.569Z",
+   "capturedAt": "2026-12-09T10:21:50.185Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8076,7 +8072,7 @@
    "state": "covered",
    "addedToIndex": "2017-04-05",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:58.610Z",
+   "capturedAt": "2026-12-09T10:21:50.259Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8113,7 +8109,7 @@
    "fiscalYearEnd": "1231",
    "gicsSector": "Industrials",
    "addedToIndex": "1986-02-28",
-   "capturedAt": "2026-12-09T07:25:58.650Z",
+   "capturedAt": "2026-12-09T10:21:50.327Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8233,7 +8229,7 @@
    "state": "covered",
    "addedToIndex": "2023-12-18",
    "fiscalYearEnd": "0831",
-   "capturedAt": "2026-12-09T07:25:58.784Z",
+   "capturedAt": "2026-12-09T10:21:50.399Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8269,7 +8265,7 @@
    "state": "covered",
    "addedToIndex": "2010-08-27",
    "fiscalYearEnd": "0930",
-   "capturedAt": "2026-12-09T07:25:58.833Z",
+   "capturedAt": "2026-12-09T10:21:50.482Z",
    "flags": [
     "operating-income-derived (FY2026)"
    ],
@@ -8394,7 +8390,7 @@
    "state": "covered",
    "addedToIndex": "2022-06-21",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T08:19:04.871Z",
+   "capturedAt": "2026-12-09T10:21:50.562Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8478,7 +8474,7 @@
    "state": "covered",
    "addedToIndex": "2015-07-06",
    "fiscalYearEnd": "1226",
-   "capturedAt": "2026-12-09T07:25:59.055Z",
+   "capturedAt": "2026-12-09T10:21:50.624Z",
    "flags": [
     "EBITDA not positive"
    ],
@@ -8540,7 +8536,7 @@
    "state": "covered",
    "addedToIndex": "1997-09-30",
    "fiscalYearEnd": "0630",
-   "capturedAt": "2026-12-09T07:25:59.108Z",
+   "capturedAt": "2026-12-09T10:21:50.714Z",
    "flags": [
     "operating-income-derived (FY2026)"
    ],
@@ -8578,7 +8574,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:59.153Z",
+   "capturedAt": "2026-12-09T10:21:50.793Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8651,7 +8647,7 @@
    "fiscalYearEnd": "1231",
    "gicsSector": "Consumer Staples",
    "addedToIndex": "1957-03-04",
-   "capturedAt": "2026-12-09T07:25:59.247Z",
+   "capturedAt": "2026-12-09T10:21:50.900Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8687,7 +8683,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "0130",
-   "capturedAt": "2026-12-09T07:25:59.563Z",
+   "capturedAt": "2026-12-09T10:21:51.504Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8735,7 +8731,7 @@
    "state": "covered",
    "addedToIndex": "2019-08-09",
    "fiscalYearEnd": "0101",
-   "capturedAt": "2026-12-09T07:25:59.607Z",
+   "capturedAt": "2026-12-09T10:21:51.590Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8771,7 +8767,7 @@
    "state": "covered-with-review",
    "addedToIndex": "2005-10-04",
    "fiscalYearEnd": "1130",
-   "capturedAt": "2026-12-09T07:25:59.651Z",
+   "capturedAt": "2026-12-09T10:21:51.670Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -8798,7 +8794,7 @@
      "pass": true
     }
    },
-   "review": "The forecast's year-5 EBITDA of 5.2bn is 2.7x the last twelve months' 1.9bn: the EBITDA margin moves from 5.9% to 13.0%, and revenue grows 4.5% a year, from 32.0bn to 39.8bn. One more check failed too."
+   "review": "The forecast's year-5 EBITDA of 5.3bn is 2.5x the last twelve months' 2.1bn: the EBITDA margin moves from 6.6% to 13.2%, and revenue grows 4.5% a year, from 32.0bn to 39.8bn. One more check failed too."
   },
   {
    "ticker": "LH",
@@ -8810,7 +8806,7 @@
    "state": "covered",
    "addedToIndex": "2004-11-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:59.701Z",
+   "capturedAt": "2026-12-09T10:21:51.760Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8846,7 +8842,7 @@
    "state": "covered",
    "addedToIndex": "2008-09-22",
    "fiscalYearEnd": "0102",
-   "capturedAt": "2026-12-09T07:25:59.749Z",
+   "capturedAt": "2026-12-09T10:21:51.843Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8882,7 +8878,7 @@
    "state": "covered",
    "addedToIndex": "2024-12-23",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:59.796Z",
+   "capturedAt": "2026-12-09T10:21:51.925Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8918,7 +8914,7 @@
    "state": "covered",
    "addedToIndex": "1992-07-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:59.825Z",
+   "capturedAt": "2026-12-09T10:21:51.983Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8954,7 +8950,7 @@
    "state": "covered-with-review",
    "addedToIndex": "2026-03-23",
    "fiscalYearEnd": "0627",
-   "capturedAt": "2026-12-09T07:25:59.863Z",
+   "capturedAt": "2026-12-09T10:21:52.061Z",
    "flags": [
     "DCF 0.03x the share price"
    ],
@@ -8981,7 +8977,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.03x the share price: unlevered free cash flow is 15% of EBITDA over the forecast, capex taking 69%."
+   "review": "The default DCF is 0.03x the share price: unlevered free cash flow is 15% of EBITDA over the forecast, capex taking 70%."
   },
   {
    "ticker": "LLY",
@@ -8993,7 +8989,7 @@
    "state": "covered",
    "addedToIndex": "1970-12-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:59.906Z",
+   "capturedAt": "2026-12-09T10:21:52.149Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -9032,7 +9028,7 @@
    "fiscalYearEnd": "1231",
    "gicsSector": "Industrials",
    "addedToIndex": "1957-03-04",
-   "capturedAt": "2026-12-09T07:25:59.945Z",
+   "capturedAt": "2026-12-09T10:21:52.235Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9068,7 +9064,7 @@
    "state": "covered-different-lens",
    "addedToIndex": "2016-07-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:00.531Z",
+   "capturedAt": "2026-12-09T10:21:53.421Z",
    "flags": [
     "capex 56.9% of revenue",
     "tax rate -22.5%",
@@ -9110,7 +9106,7 @@
    "state": "covered",
    "addedToIndex": "1984-02-29",
    "fiscalYearEnd": "0131",
-   "capturedAt": "2026-12-09T07:26:00.575Z",
+   "capturedAt": "2026-12-09T10:21:53.515Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9219,10 +9215,10 @@
    "state": "covered-with-review",
    "addedToIndex": "1994-07-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:00.860Z",
+   "capturedAt": "2026-12-09T10:28:25.001Z",
    "flags": [
-    "terminal value -19.4% of EV",
-    "DCF value per share -8.16"
+    "terminal value -14.5% of EV",
+    "DCF value per share -9.12"
    ],
    "gates": {
     "history": {
@@ -9247,7 +9243,7 @@
      "pass": true
     }
    },
-   "review": "The terminal value is −19% of enterprise value: the projected years' cash flow (−1.7bn in present value) outweighs it and enterprise value is −1.4bn. One more check failed too."
+   "review": "Capex is above EBITDA in every projected year (3.4bn against 2.9bn in the first), so unlevered free cash flow is negative throughout. 2 more checks failed too."
   },
   {
    "ticker": "LVS",
@@ -9259,7 +9255,7 @@
    "state": "covered",
    "addedToIndex": "2019-10-03",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:00.905Z",
+   "capturedAt": "2026-12-09T10:21:53.605Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9295,7 +9291,7 @@
    "state": "covered",
    "addedToIndex": "2012-09-05",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:01.306Z",
+   "capturedAt": "2026-12-09T10:21:54.360Z",
    "flags": [
     "net debt 7.7x EBITDA"
    ],
@@ -9333,7 +9329,7 @@
    "state": "covered",
    "addedToIndex": "2019-12-23",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:01.353Z",
+   "capturedAt": "2026-12-09T10:21:54.455Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9453,7 +9449,7 @@
    "state": "covered",
    "addedToIndex": "1981-06-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:01.602Z",
+   "capturedAt": "2026-12-09T10:21:54.556Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9490,7 +9486,7 @@
    "fiscalYearEnd": "1231",
    "gicsSector": "Consumer Discretionary",
    "addedToIndex": "1970-06-30",
-   "capturedAt": "2026-12-09T08:19:04.917Z",
+   "capturedAt": "2026-12-09T10:21:54.648Z",
    "flags": [
     "share-count-rescaled"
    ],
@@ -9553,7 +9549,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.32x the share price: market value is 20x EBITDA against the DCF's 8.1x: the price holds growth beyond a five-year forecast fading to 2.5%."
+   "review": "The default DCF is 0.32x the share price: market value is 20x EBITDA against the DCF's 8.2x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "MCK",
@@ -9601,7 +9597,7 @@
    "state": "covered",
    "addedToIndex": "1998-07-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:01.794Z",
+   "capturedAt": "2026-12-09T10:21:54.749Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9637,7 +9633,7 @@
    "state": "covered",
    "addedToIndex": "2012-10-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:01.846Z",
+   "capturedAt": "2026-12-09T10:28:25.184Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9796,7 +9792,7 @@
    "state": "covered",
    "addedToIndex": "2003-03-20",
    "fiscalYearEnd": "1130",
-   "capturedAt": "2026-12-09T07:26:02.170Z",
+   "capturedAt": "2026-12-09T10:28:25.873Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9832,9 +9828,9 @@
    "state": "covered-with-review",
    "addedToIndex": "2014-07-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:02.216Z",
+   "capturedAt": "2026-12-09T10:21:55.327Z",
    "flags": [
-    "DCF 0.03x the share price"
+    "DCF 0.04x the share price"
    ],
    "gates": {
     "history": {
@@ -9859,7 +9855,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.03x the share price: net debt of 12.7bn is 6.2x the last twelve months' EBITDA of 2.1bn, debt raised for an acquisition whose earnings are not yet in the twelve months, and with the other claims takes 91% of the DCF's enterprise value of 14.0bn."
+   "review": "The default DCF is 0.04x the share price: net debt of 12.7bn is 6.1x the last twelve months' EBITDA of 2.1bn, debt raised for an acquisition whose earnings are not yet in the twelve months, and with the other claims takes 90% of the DCF's enterprise value of 14.1bn."
   },
   {
    "ticker": "MMM",
@@ -9871,7 +9867,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:02.271Z",
+   "capturedAt": "2026-12-09T10:21:55.438Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9943,7 +9939,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T09:21:55.084Z",
+   "capturedAt": "2026-12-09T10:21:55.535Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9979,7 +9975,7 @@
    "state": "covered-with-review",
    "addedToIndex": "2011-09-26",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:02.619Z",
+   "capturedAt": "2026-12-09T10:28:26.010Z",
    "flags": [
     "tax rate 52.7%"
    ],
@@ -10006,7 +10002,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.26x the share price: unlevered free cash flow is 14% of EBITDA over the forecast, capex taking 68%."
+   "review": "The default DCF is 0.25x the share price: unlevered free cash flow is 14% of EBITDA over the forecast, capex taking 68%."
   },
   {
    "ticker": "MPC",
@@ -10018,7 +10014,7 @@
    "state": "covered",
    "addedToIndex": "2011-07-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:02.667Z",
+   "capturedAt": "2026-12-09T10:21:56.075Z",
    "flags": [],
    "gates": {
     "history": {
@@ -10183,7 +10179,7 @@
    "state": "covered-with-review",
    "addedToIndex": "2026-06-22",
    "fiscalYearEnd": "0130",
-   "capturedAt": "2026-12-09T07:26:03.061Z",
+   "capturedAt": "2026-12-09T10:21:56.748Z",
    "flags": [],
    "gates": {
     "history": {
@@ -10518,12 +10514,12 @@
    "state": "covered-different-lens",
    "addedToIndex": "1976-06-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:04.120Z",
+   "capturedAt": "2026-12-09T10:21:57.749Z",
    "flags": [
     "capex 87.7% of revenue",
     "tax rate -17.7%",
-    "terminal value 186.5% of EV",
-    "DCF value per share -15.97"
+    "terminal value 183.8% of EV",
+    "DCF value per share -15.43"
    ],
    "gates": {
     "history": {
@@ -10560,7 +10556,7 @@
    "state": "covered",
    "addedToIndex": "1969-06-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:04.174Z",
+   "capturedAt": "2026-12-09T10:21:57.875Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -10714,7 +10710,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:04.352Z",
+   "capturedAt": "2026-12-09T10:21:57.962Z",
    "flags": [],
    "gates": {
     "history": {
@@ -10822,7 +10818,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:04.487Z",
+   "capturedAt": "2026-12-09T10:21:58.043Z",
    "flags": [],
    "gates": {
     "history": {
@@ -10858,10 +10854,8 @@
    "state": "covered",
    "addedToIndex": "1999-06-25",
    "fiscalYearEnd": "0430",
-   "capturedAt": "2026-12-09T07:26:04.537Z",
-   "flags": [
-    "ltm-mixes-bases (LTM)"
-   ],
+   "capturedAt": "2026-12-09T10:21:58.126Z",
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -11026,7 +11020,7 @@
    "otherClasses": [
     "NWS"
    ],
-   "capturedAt": "2026-12-09T07:26:04.868Z",
+   "capturedAt": "2026-12-09T10:28:26.132Z",
    "flags": [
     "operating-income-derived (FY2026)",
     "equity bridge deducts 4,415m against 837m of net debt, minority book, preferred, pension and leases"
@@ -11149,7 +11143,7 @@
    "state": "covered",
    "addedToIndex": "2010-03-15",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:04.986Z",
+   "capturedAt": "2026-12-09T10:21:58.287Z",
    "flags": [],
    "gates": {
     "history": {
@@ -11222,7 +11216,7 @@
    "state": "covered",
    "addedToIndex": "1997-12-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:05.060Z",
+   "capturedAt": "2026-12-09T10:21:58.364Z",
    "flags": [
     "tax rate 87.1%"
    ],
@@ -11260,7 +11254,7 @@
    "state": "covered",
    "addedToIndex": "2022-06-21",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:05.111Z",
+   "capturedAt": "2026-12-09T10:21:58.447Z",
    "flags": [],
    "gates": {
     "history": {
@@ -11408,7 +11402,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:05.264Z",
+   "capturedAt": "2026-12-09T10:21:58.526Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -11513,7 +11507,7 @@
      "pass": true
     }
    },
-   "review": "Unlevered free cash flow (2.0bn) is above EBITDA (1.9bn) in 2027: working capital releases 879m. 2 more checks failed too."
+   "review": "Market value is 238x EBITDA over the last twelve months, outside the 2x to 100x a correct EBITDA, debt and share count give. One more check failed too."
   },
   {
    "ticker": "PAYX",
@@ -11682,7 +11676,7 @@
    "fiscalYearEnd": "1226",
    "gicsSector": "Consumer Staples",
    "addedToIndex": "1957-03-04",
-   "capturedAt": "2026-12-09T09:21:55.367Z",
+   "capturedAt": "2026-12-09T10:21:58.617Z",
    "flags": [],
    "gates": {
     "history": {
@@ -11718,7 +11712,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:07.368Z",
+   "capturedAt": "2026-12-09T10:21:58.712Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -11817,7 +11811,7 @@
    "state": "covered",
    "addedToIndex": "1985-11-30",
    "fiscalYearEnd": "0630",
-   "capturedAt": "2026-12-09T07:26:07.470Z",
+   "capturedAt": "2026-12-09T10:21:58.789Z",
    "flags": [],
    "gates": {
     "history": {
@@ -11891,7 +11885,7 @@
    "state": "covered",
    "addedToIndex": "2017-07-26",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:07.568Z",
+   "capturedAt": "2026-12-09T10:21:58.861Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12026,7 +12020,7 @@
    "state": "covered",
    "addedToIndex": "2012-10-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:07.697Z",
+   "capturedAt": "2026-12-09T10:21:58.951Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12062,7 +12056,7 @@
    "state": "covered-different-lens",
    "addedToIndex": "1999-10-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:07.750Z",
+   "capturedAt": "2026-12-09T10:21:59.048Z",
    "flags": [
     "capex 49.2% of revenue",
     "terminal value 121.8% of EV",
@@ -12139,7 +12133,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:07.847Z",
+   "capturedAt": "2026-12-09T10:21:59.159Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -12177,7 +12171,7 @@
    "state": "covered-different-lens",
    "addedToIndex": "2001-10-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:07.918Z",
+   "capturedAt": "2026-12-09T10:21:59.288Z",
    "flags": [
     "capex 44.6% of revenue",
     "terminal value 102.7% of EV",
@@ -12242,7 +12236,7 @@
    "state": "covered",
    "addedToIndex": "2012-05-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:08.200Z",
+   "capturedAt": "2026-12-09T10:21:59.816Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -12280,7 +12274,7 @@
    "state": "covered",
    "addedToIndex": "2021-04-20",
    "fiscalYearEnd": "0930",
-   "capturedAt": "2026-12-09T09:21:55.465Z",
+   "capturedAt": "2026-12-09T10:21:59.895Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12352,7 +12346,7 @@
    "state": "covered",
    "addedToIndex": "2015-07-20",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:08.330Z",
+   "capturedAt": "2026-12-09T10:21:59.962Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12658,7 +12652,7 @@
    "state": "covered",
    "addedToIndex": "2017-07-26",
    "fiscalYearEnd": "0630",
-   "capturedAt": "2026-12-09T07:26:08.725Z",
+   "capturedAt": "2026-12-09T10:28:26.254Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12694,7 +12688,7 @@
    "state": "covered",
    "addedToIndex": "2000-03-12",
    "fiscalYearEnd": "0930",
-   "capturedAt": "2026-12-09T07:26:08.774Z",
+   "capturedAt": "2026-12-09T10:22:00.115Z",
    "flags": [
     "operating-income-derived (FY2026)"
    ],
@@ -12732,7 +12726,7 @@
    "state": "covered",
    "addedToIndex": "2018-10-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:08.813Z",
+   "capturedAt": "2026-12-09T10:28:26.393Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12768,7 +12762,7 @@
    "state": "covered",
    "addedToIndex": "2009-12-23",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:08.851Z",
+   "capturedAt": "2026-12-09T10:22:00.265Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12878,7 +12872,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:09.000Z",
+   "capturedAt": "2026-12-09T10:22:00.361Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12914,7 +12908,7 @@
    "state": "covered",
    "addedToIndex": "1985-05-31",
    "fiscalYearEnd": "1229",
-   "capturedAt": "2026-12-09T07:26:09.045Z",
+   "capturedAt": "2026-12-09T10:28:26.559Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12963,7 +12957,7 @@
    "fiscalYearEnd": "0928",
    "gicsSector": "Consumer Discretionary",
    "addedToIndex": "2000-06-07",
-   "capturedAt": "2026-12-09T07:26:09.090Z",
+   "capturedAt": "2026-12-09T10:22:00.532Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13011,7 +13005,7 @@
    "state": "covered",
    "addedToIndex": "1964-06-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:09.138Z",
+   "capturedAt": "2026-12-09T10:22:00.625Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -13049,7 +13043,7 @@
    "state": "covered",
    "addedToIndex": "2008-11-06",
    "fiscalYearEnd": "0430",
-   "capturedAt": "2026-12-09T07:26:09.187Z",
+   "capturedAt": "2026-12-09T10:22:00.700Z",
    "flags": [
     "net debt 7.5x EBITDA"
    ],
@@ -13237,7 +13231,7 @@
    "state": "covered",
    "addedToIndex": "1982-09-30",
    "fiscalYearEnd": "0102",
-   "capturedAt": "2026-12-09T07:26:09.509Z",
+   "capturedAt": "2026-12-09T10:28:26.709Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13273,7 +13267,7 @@
    "state": "covered",
    "addedToIndex": "2025-11-28",
    "fiscalYearEnd": "0702",
-   "capturedAt": "2026-12-09T07:26:09.527Z",
+   "capturedAt": "2026-12-09T10:22:00.733Z",
    "flags": [
     "revenue growth 175.3%"
    ],
@@ -13311,7 +13305,7 @@
    "state": "covered",
    "addedToIndex": "2017-03-16",
    "fiscalYearEnd": "1031",
-   "capturedAt": "2026-12-09T07:26:09.576Z",
+   "capturedAt": "2026-12-09T10:22:00.818Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13350,7 +13344,7 @@
    "capturedAt": "2026-12-09T07:26:09.652Z",
    "flags": [
     "capex 43.1% of revenue",
-    "terminal value 96.2% of EV"
+    "terminal value 96.3% of EV"
    ],
    "gates": {
     "history": {
@@ -13387,7 +13381,7 @@
    "state": "covered",
    "addedToIndex": "2024-04-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:09.670Z",
+   "capturedAt": "2026-12-09T10:22:00.854Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13432,10 +13426,10 @@
    "sic": "7320",
    "group": "Financial Exchanges & Data",
    "gicsSector": "Financials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:09.933Z",
+   "capturedAt": "2026-12-09T10:22:01.290Z",
    "flags": [
     "quarters-do-not-sum (FY2025)",
     "ltm-mixes-bases (LTM)"
@@ -13462,7 +13456,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The last twelve months include Mobility, spun off on July 1, 2026 (Mobility Global): the 10-Q for the period to 2026-09-30 restates last year without it (revenue for the nine months to 2025-09-30 is 10.1bn there, against 11.4bn as first filed), but FY2025 is not restated until the next annual report, so last-twelve-months revenue of 16.3bn mixes the two bases."
   },
   {
    "ticker": "SRE",
@@ -13474,12 +13469,12 @@
    "state": "covered-different-lens",
    "addedToIndex": "2017-03-17",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:09.991Z",
+   "capturedAt": "2026-12-09T10:28:26.907Z",
    "flags": [
     "capex 77.4% of revenue",
     "operating-income-derived (FY2025)",
     "terminal value 180.5% of EV",
-    "DCF value per share -15.34"
+    "DCF value per share -15.33"
    ],
    "gates": {
     "history": {
@@ -13600,7 +13595,7 @@
    "state": "covered-with-review",
    "addedToIndex": "2012-07-02",
    "fiscalYearEnd": "0627",
-   "capturedAt": "2026-12-09T07:26:10.104Z",
+   "capturedAt": "2026-12-09T10:22:01.494Z",
    "flags": [
     "DCF 0.14x the share price"
    ],
@@ -13627,7 +13622,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.14x the share price: the forecast's EBITDA margin falls from 41.6% over the last twelve months to 19.0% by year 5, the average of earlier years."
+   "review": "The default DCF is 0.14x the share price: the forecast's EBITDA margin falls from 41.6% over the last twelve months to 18.9% by year 5, the average of earlier years."
   },
   {
    "ticker": "STZ",
@@ -13639,7 +13634,7 @@
    "state": "covered",
    "addedToIndex": "2005-07-01",
    "fiscalYearEnd": "0228",
-   "capturedAt": "2026-12-09T07:26:10.440Z",
+   "capturedAt": "2026-12-09T10:22:02.106Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13711,7 +13706,7 @@
    "state": "covered",
    "addedToIndex": "1982-09-30",
    "fiscalYearEnd": "0102",
-   "capturedAt": "2026-12-09T07:26:10.508Z",
+   "capturedAt": "2026-12-09T10:22:02.204Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -13833,7 +13828,7 @@
    "state": "covered",
    "addedToIndex": "1986-12-31",
    "fiscalYearEnd": "0703",
-   "capturedAt": "2026-12-09T07:26:10.643Z",
+   "capturedAt": "2026-12-09T10:22:02.293Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13869,7 +13864,7 @@
    "state": "covered",
    "addedToIndex": "1983-11-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:10.697Z",
+   "capturedAt": "2026-12-09T10:22:02.404Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13905,7 +13900,7 @@
    "state": "covered",
    "addedToIndex": "2016-06-03",
    "fiscalYearEnd": "0930",
-   "capturedAt": "2026-12-09T07:26:10.739Z",
+   "capturedAt": "2026-12-09T10:22:02.489Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13977,7 +13972,7 @@
    "state": "covered",
    "addedToIndex": "2011-10-17",
    "fiscalYearEnd": "0925",
-   "capturedAt": "2026-12-09T07:26:10.830Z",
+   "capturedAt": "2026-12-09T10:22:02.569Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14013,7 +14008,7 @@
    "state": "covered-with-review",
    "addedToIndex": "2020-09-21",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:10.889Z",
+   "capturedAt": "2026-12-09T10:22:02.672Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14038,7 +14033,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.32x the share price: market value is 19x EBITDA against the DCF's 5.7x: the price holds growth beyond a five-year forecast fading to 2.5%."
+   "review": "The default DCF is 0.31x the share price: market value is 19x EBITDA against the DCF's 5.5x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "TFC",
@@ -14062,7 +14057,7 @@
    "state": "covered",
    "addedToIndex": "1976-12-31",
    "fiscalYearEnd": "0201",
-   "capturedAt": "2026-12-09T07:26:10.934Z",
+   "capturedAt": "2026-12-09T10:22:02.749Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14136,7 +14131,7 @@
    "state": "covered",
    "addedToIndex": "2025-03-24",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:11.283Z",
+   "capturedAt": "2026-12-09T10:22:03.269Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14172,7 +14167,7 @@
    "state": "covered",
    "addedToIndex": "2004-08-03",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:11.336Z",
+   "capturedAt": "2026-12-09T10:22:03.377Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14208,7 +14203,7 @@
    "state": "covered",
    "addedToIndex": "2019-07-15",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:12.093Z",
+   "capturedAt": "2026-12-09T10:22:03.469Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14354,7 +14349,7 @@
    "state": "covered",
    "addedToIndex": "2021-01-21",
    "fiscalYearEnd": "0102",
-   "capturedAt": "2026-12-09T07:26:12.801Z",
+   "capturedAt": "2026-12-09T10:22:03.553Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14490,7 +14485,7 @@
    "state": "covered",
    "addedToIndex": "2005-08-10",
    "fiscalYearEnd": "1003",
-   "capturedAt": "2026-12-09T07:26:12.929Z",
+   "capturedAt": "2026-12-09T10:22:03.636Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14564,7 +14559,7 @@
    "fiscalYearEnd": "0331",
    "capturedAt": "2026-12-09T07:26:13.184Z",
    "flags": [
-    "DCF 0.18x the share price"
+    "DCF 0.14x the share price"
    ],
    "gates": {
     "history": {
@@ -14589,7 +14584,7 @@
      "pass": true
     }
    },
-   "review": "Unlevered free cash flow (845m) is above EBITDA (649m) in 2027: working capital releases 211m and tax is a credit of 188m. 2 more checks failed too."
+   "review": "Unlevered free cash flow (672m) is above EBITDA (594m) in 2027: tax is a credit of 172m and working capital releases 92m. 2 more checks failed too."
   },
   {
    "ticker": "TWLO",
@@ -14601,7 +14596,7 @@
    "state": "covered-with-review",
    "addedToIndex": "2026-10-06",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:13.337Z",
+   "capturedAt": "2026-12-09T10:22:03.903Z",
    "flags": [
     "DCF 0.16x the share price"
    ],
@@ -14665,7 +14660,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.21x the share price: unlevered free cash flow is 28% of EBITDA over the forecast, capex taking 59%."
+   "review": "The default DCF is 0.21x the share price: unlevered free cash flow is 29% of EBITDA over the forecast, capex taking 59%."
   },
   {
    "ticker": "TXT",
@@ -14677,7 +14672,7 @@
    "state": "covered",
    "addedToIndex": "1978-12-31",
    "fiscalYearEnd": "0102",
-   "capturedAt": "2026-12-09T07:26:13.660Z",
+   "capturedAt": "2026-12-09T10:22:04.392Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -14788,7 +14783,7 @@
    "state": "covered",
    "addedToIndex": "2023-12-18",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:13.770Z",
+   "capturedAt": "2026-12-09T10:22:04.443Z",
    "flags": [
     "tax rate -74.9%"
    ],
@@ -14911,7 +14906,7 @@
    "fiscalYearEnd": "1231",
    "gicsSector": "Health Care",
    "addedToIndex": "1994-07-01",
-   "capturedAt": "2026-12-09T07:26:13.906Z",
+   "capturedAt": "2026-12-09T10:22:04.530Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14985,7 +14980,7 @@
    "state": "covered",
    "addedToIndex": "2002-07-22",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:13.999Z",
+   "capturedAt": "2026-12-09T10:22:04.613Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15021,7 +15016,7 @@
    "state": "covered",
    "addedToIndex": "2014-09-20",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:14.242Z",
+   "capturedAt": "2026-12-09T10:28:27.520Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15189,7 +15184,7 @@
    "state": "covered",
    "addedToIndex": "2023-10-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:14.945Z",
+   "capturedAt": "2026-12-09T10:22:05.052Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15309,7 +15304,7 @@
    "state": "covered",
    "addedToIndex": "2006-02-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:15.089Z",
+   "capturedAt": "2026-12-09T10:22:05.123Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15442,7 +15437,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.21x the share price: the forecast's EBITDA margin falls from 37.5% over the last twelve months to 22.1% by year 5, the average of earlier years."
+   "review": "The default DCF is 0.23x the share price: the forecast's EBITDA margin falls from 34.0% over the last twelve months to 22.2% by year 5, the average of earlier years."
   },
   {
    "ticker": "VTR",
@@ -15466,7 +15461,7 @@
    "state": "covered",
    "addedToIndex": "2004-04-23",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:15.255Z",
+   "capturedAt": "2026-12-09T10:22:05.173Z",
    "flags": [
     "net debt 96.5x EBITDA"
    ],
@@ -15506,7 +15501,7 @@
    "fiscalYearEnd": "1231",
    "flags": [],
    "note": "Vylor was spun off from Corteva in 2026. Its periods before its own first quarterly report are Corteva's Seed segment from Corteva's 10-Ks and 10-Qs (revenue, segment EBITDA less D&A as operating income, D&A, capital expenditure), not full statements; its debt and share count are its own.",
-   "capturedAt": "2026-12-09T07:26:15.697Z",
+   "capturedAt": "2026-12-09T10:28:28.636Z",
    "gates": {
     "history": {
      "pass": false,
@@ -15542,7 +15537,7 @@
    "state": "covered",
    "addedToIndex": "1983-11-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:15.751Z",
+   "capturedAt": "2026-12-09T10:28:28.750Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15578,7 +15573,7 @@
    "state": "covered",
    "addedToIndex": "2019-02-27",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:15.798Z",
+   "capturedAt": "2026-12-09T10:22:05.343Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15688,9 +15683,9 @@
    "state": "covered-with-review",
    "addedToIndex": "2009-07-01",
    "fiscalYearEnd": "0703",
-   "capturedAt": "2026-12-09T07:26:16.271Z",
+   "capturedAt": "2026-12-09T10:22:05.426Z",
    "flags": [
-    "DCF 0.11x the share price"
+    "DCF 0.19x the share price"
    ],
    "gates": {
     "history": {
@@ -15715,7 +15710,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.11x the share price: the forecast's first-year EBITDA of 2.5bn is 41% of the last twelve months' 6.1bn."
+   "review": "The default DCF is 0.19x the share price: the forecast's EBITDA margin falls from 42.1% over the last twelve months to 18.3% by year 5, the average of earlier years."
   },
   {
    "ticker": "WEC",
@@ -15730,8 +15725,7 @@
    "capturedAt": "2026-12-09T07:26:16.669Z",
    "flags": [
     "capex 44.9% of revenue",
-    "terminal value 99.3% of EV",
-    "DCF 0.20x the share price"
+    "terminal value 99.3% of EV"
    ],
    "gates": {
     "history": {
@@ -15792,7 +15786,7 @@
    "state": "covered",
    "addedToIndex": "1998-08-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:16.910Z",
+   "capturedAt": "2026-12-09T10:22:05.850Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15828,7 +15822,7 @@
    "state": "covered-with-review",
    "addedToIndex": "1975-03-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:16.974Z",
+   "capturedAt": "2026-12-09T10:28:28.879Z",
    "flags": [
     "capex 40.9% of revenue"
    ],
@@ -15868,7 +15862,7 @@
    "fiscalYearEnd": "0131",
    "gicsSector": "Consumer Staples",
    "addedToIndex": "1982-08-31",
-   "capturedAt": "2026-12-09T07:26:18.720Z",
+   "capturedAt": "2026-12-09T10:22:06.074Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15952,7 +15946,7 @@
    "state": "covered",
    "addedToIndex": "2020-05-22",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:18.859Z",
+   "capturedAt": "2026-12-09T10:28:28.985Z",
    "flags": [],
    "gates": {
     "history": {
@@ -16128,7 +16122,7 @@
    "state": "covered",
    "addedToIndex": "2011-11-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:19.060Z",
+   "capturedAt": "2026-12-09T10:22:06.236Z",
    "flags": [],
    "gates": {
     "history": {
@@ -16164,7 +16158,7 @@
    "state": "covered-with-review",
    "addedToIndex": "2025-07-23",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T08:19:05.253Z",
+   "capturedAt": "2026-12-09T10:22:06.298Z",
    "flags": [],
    "gates": {
     "history": {
@@ -16198,10 +16192,10 @@
    "sic": "5812",
    "group": "Restaurants",
    "gicsSector": "Consumer Discretionary",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "1997-10-06",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:19.144Z",
+   "capturedAt": "2026-12-09T10:28:29.109Z",
    "flags": [],
    "gates": {
     "history": {
@@ -16225,8 +16219,7 @@
     "price": {
      "pass": true
     }
-   },
-   "review": "The last twelve months' EBITDA margin of 52.1% (4,581m on revenue of 8,797m) is 1.5x the five fiscal years' median of 33.9%, 115% in the quarter to 2026-09-30 alone: a one-off gain the filings did not tag, kept out of the starting margin."
+   }
   },
   {
    "ticker": "ZBH",
@@ -16274,7 +16267,7 @@
    "state": "covered",
    "addedToIndex": "2019-12-23",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:19.786Z",
+   "capturedAt": "2026-12-09T10:28:29.236Z",
    "flags": [],
    "gates": {
     "history": {
@@ -16310,7 +16303,7 @@
    "state": "covered",
    "addedToIndex": "2013-06-21",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:19.827Z",
+   "capturedAt": "2026-12-09T10:22:06.516Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
