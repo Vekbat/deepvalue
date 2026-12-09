@@ -116,8 +116,11 @@ describe("the cost of debt", () => {
     ]);
     const settings = defaultDcfSettings(financials, quote, reference);
     expect(settings.creditRating?.interestCover).toBeCloseTo(0.2, 9);
-    // Junk: the risk-free rate plus the widest default spread, not capped at the cost of equity.
-    expect(settings.preTaxCostOfDebt).toBeGreaterThan(reference.riskFreeRate + settings.beta * reference.equityRiskPremium);
+    // Junk: 0.2x earns C2/C, but the spread is held at the weakest single B's (B3/B−, 5.09%), not capped at the cost
+    // of equity; the cost of equity is held at least two points above it.
+    expect(settings.creditRating?.cappedFrom).toBe("C2/C");
+    expect(settings.creditRating?.rating).toBe("B3/B-");
+    expect(settings.preTaxCostOfDebt).toBeCloseTo(reference.riskFreeRate + 0.0509, 12);
     expect(settings.costOfEquityFloorSpread).toBe(0.02);
   });
 

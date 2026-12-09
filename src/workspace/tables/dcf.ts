@@ -222,18 +222,27 @@ function riskFreeBasis(currency: string): string {
 function costOfDebtBasis(defaults: WorkspaceInputs): string {
   const rating = defaults.dcf.creditRating;
   if (!rating) return "Starting value: the risk-free rate plus a default spread from Damodaran.";
+  const measure = rating.netCash
+    ? "EBIT ÷ interest expense less interest income, as the company holds more cash than debt (EBIT plus interest income ÷ interest expense once its interest income covers its interest)"
+    : "EBIT ÷ interest expense";
+  const periods = rating.periods ?? [];
+  const covers = periods.map((p) => `${p.cover === null ? "no interest" : `${p.cover.toFixed(1)}x`} in ${p.label}`).join(", ");
   const cover =
-    rating.interestCover === null
-      ? rating.netCash
-        ? "net cash, with interest income covering interest expense"
-        : "no interest expense"
-      : rating.netCash
-        ? `interest cover on net interest (EBIT ÷ interest expense less interest income, as the company holds more cash than debt) of ${rating.interestCover.toFixed(1)}x`
-        : `interest cover (EBIT ÷ interest expense) of ${rating.interestCover.toFixed(1)}x`;
+    periods.length > 1
+      ? `a median interest cover (${measure}, on EBIT with one-off items out) of ${rating.interestCover === null ? "no interest to cover" : `${rating.interestCover.toFixed(1)}x`} over ${covers}`
+      : rating.interestCover === null
+        ? rating.netCash
+          ? "net cash, with interest income covering interest expense"
+          : "no interest expense"
+        : `interest cover (${measure}) of ${rating.interestCover.toFixed(1)}x`;
+  const tail = " What the company pays on old debt can sit well below what new debt would cost.";
+  if (rating.cappedFrom) {
+    return `Starting value: the risk-free rate plus Damodaran's default spread for a B3/B− rating, the weakest single-B grade. ${cover.charAt(0).toUpperCase()}${cover.slice(1)} alone earns ${rating.cappedFrom}, but a member of the index is a going concern, and a CCC or lower spread prices a default the market expects, not what the company pays to borrow.${tail}`;
+  }
   const capped = rating.cappedAtEquity
     ? " That came out above the cost of equity, so it is held at the cost of equity: debt ranks ahead of the shares and does not cost more."
     : "";
-  return `Starting value: the risk-free rate plus Damodaran's default spread for a ${rating.rating} rating, the grade ${cover} earns.${capped} What the company pays on old debt can sit well below what new debt would cost.`;
+  return `Starting value: the risk-free rate plus Damodaran's default spread for a ${rating.rating} rating, the grade ${cover} earns.${capped}${tail}`;
 }
 
 /** What the beta was relevered at, as the starting capital structure was set. */

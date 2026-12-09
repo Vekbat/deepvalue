@@ -15,7 +15,7 @@ import {
   type DCFOutput,
   type DcfHistoricals,
 } from "@/engines/dcf";
-import { ratingForInterestCover } from "@/data/reference";
+import { CREDIT_RATINGS, ratingForInterestCover } from "@/data/reference";
 import { TARGET_DEBT_WEIGHT_CAP, type PeerBeta, type PeerDebtWeight } from "@/data/reference/betas";
 import { projectionBaseRevenue } from "@/engines/dcf/engine";
 import { toDcfHistoricals } from "@/engines/dcf/fromFinancials";
@@ -143,7 +143,17 @@ export interface DcfSettings {
   /** End of the period the projection starts from, ISO. */
   periodEnd: string | null;
   /** The credit rating the cost of debt was read from, and the interest cover that gave it. */
-  creditRating: { rating: string; interestCover: number | null; netCash?: boolean; cappedAtEquity?: boolean } | null;
+  creditRating: {
+    rating: string;
+    /** The median of the periods' covers; null when no period has interest to cover (rated on operating profit alone). */
+    interestCover: number | null;
+    netCash?: boolean;
+    cappedAtEquity?: boolean;
+    /** The periods the median was taken over, newest first, each with its own cover (null: no interest). */
+    periods?: { label: string; cover: number | null }[];
+    /** The rating the cover earned when its spread was held at the most a single B pays (B3/B−). */
+    cappedFrom?: string;
+  } | null;
   /**
    * Where the debt weight and the beta's leverage came from: the peers' median at market value (a target structure),
    * the company's own market value of equity, its net cash, or the industry.
@@ -378,18 +388,16 @@ export function defaultDcfSettings(
   const annualIncome = latest(financials.annual.incomeStatements);
   const income = financials.ltm.incomeStatement ?? annualIncome;
 
-  // Cost of debt: the risk-free rate plus the default spread for the rating the
-  // company's interest cover implies, not the coupon on debt raised years ago.
-  const grossInterest = finite(income?.interestExpense, finite(annualIncome?.interestExpense));
-  const ebit = finite(income?.operatingIncome, finite(annualIncome?.operatingIncome));
+  // Cost of debt: the risk-free rate plus the default spread for the rating the company's interest cover implies,
+  // not the coupon on debt raised years ago. The cover is the median of three years' (rated on adjusted EBIT: the
+  // statements here already have the one-off items out), so one year's charge or gain does not set the rating, and
+  // the spread is held at no more than a single B's (creditRatingFor).
   // A company holding more cash than debt is rated on its interest net of what its cash earns:
   // lenders look through gross interest to a borrower that could repay them from the bank.
   const netCash = entry.totalDebt > 0 && entry.netDebt + entry.longTermInvestments < 0;
-  const interestIncome = Math.max(finite(income?.interestIncome, finite(annualIncome?.interestIncome)), 0);
-  const interest = netCash ? grossInterest - interestIncome : grossInterest;
-  const interestCover = interest > 0 ? ebit / interest : null;
-  // No interest paid: rated on its operating profit alone, top grade if it makes one.
-  const grade = ratingForInterestCover(interestCover ?? (ebit > 0 ? Number.POSITIVE_INFINITY : 0));
+  const rating = creditRatingFor(financials, { netCash, hasDebt: entry.totalDebt > 0 });
+  const grade = { rating: rating.rating, spread: rating.spread };
+  const interestCover = rating.interestCover;
   const ratedCostOfDebt = clamp(reference.riskFreeRate + grade.spread, reference.riskFreeRate, 0.25);
 
   // Capital structure: a target, as bankers weigh a WACC, not one day's leverage. With a share price, the peers' median
@@ -402,10 +410,14 @@ export function defaultDcfSettings(
   const capitalBasis: "peers" | "market" | "netCash" | "industry" =
     marketValue !== null && marketValue > 0 && peerWeight ? "peers" : marketValue === null && holdsNetCash ? "netCash" : "industry";
   const industryWeight = reference.industryDebtToEquity / (1 + reference.industryDebtToEquity);
-  const debtWeight =
-    capitalBasis === "peers" ? peerWeight!.value : capitalBasis === "netCash" ? 0 : Math.min(industryWeight, TARGET_DEBT_WEIGHT_CAP);
-  const debtToEquity = debtWeight / (1 - debtWeight);
   const ownWeight = marketValue !== null && marketValue > 0 ? entry.totalDebt / (entry.totalDebt + marketValue) : null;
+  // The peers' median, but no more than this company's own debt weight plus fifteen points: peers whose shares have
+  // fallen (PayPal's, at 49% against its own 22%) carry a weight the company does not, and would lend it leverage.
+  const ownCeiling = ownWeight !== null ? Math.round((ownWeight + OWN_WEIGHT_HEADROOM) * 1000) / 1000 : null;
+  const peerTarget = peerWeight ? (ownCeiling !== null ? Math.min(peerWeight.value, ownCeiling) : peerWeight.value) : null;
+  const debtWeight =
+    capitalBasis === "peers" ? peerTarget! : capitalBasis === "netCash" ? 0 : Math.min(industryWeight, TARGET_DEBT_WEIGHT_CAP);
+  const debtToEquity = debtWeight / (1 - debtWeight);
   const debtWeightBasis = targetWeightBasis(capitalBasis, debtWeight, peerWeight, industryWeight, ownWeight, isCaptiveFinance(financials.symbol));
 
   // Beta: the peers' business risk (their regression betas, unlevered), relevered at the target debt and this
@@ -472,7 +484,13 @@ export function defaultDcfSettings(
     stubFraction: Math.round(stubFraction * 1000) / 1000,
     valuationDate,
     periodEnd,
-    creditRating: { rating: grade.rating, interestCover, netCash },
+    creditRating: {
+      rating: grade.rating,
+      interestCover,
+      netCash,
+      periods: rating.periods,
+      ...(rating.cappedFrom ? { cappedFrom: rating.cappedFrom } : {}),
+    },
     capitalBasis,
     debtWeightBasis,
     betaBasis,
@@ -482,6 +500,82 @@ export function defaultDcfSettings(
 }
 
 const round2 = (x: number): string => x.toFixed(2);
+
+/** The years of interest cover the synthetic rating takes the median of. */
+export const RATING_YEARS = 3;
+
+/**
+ * The weakest grade a starting cost of debt is rated at: B3/B−, the last single-B grade of Damodaran's table before
+ * CCC. An S&P 500 member is a going concern by the index's own rule (it must have earned a profit over its last four
+ * quarters to join), and the index's weakest credits are rated single B; a CCC or lower spread (8.9% to 19% over
+ * Treasuries) prices a default the market expects, which is a distressed bond's yield, not what such a company pays
+ * to borrow. A cover below B's (1.25x) says the year's EBIT is depressed, not that the company cannot borrow.
+ */
+export const WEAKEST_RATING = "B3/B-";
+
+/**
+ * The synthetic credit rating: the median of three years' interest cover (EBIT ÷ interest), each on the statements as
+ * given (adjusted EBIT when the caller has taken the one-off items out), read against Damodaran's table, with the
+ * spread held at no more than a B3/B−'s. The years are the last twelve months, when they run past the latest fiscal
+ * year, and the fiscal years before them, newest first; a year whose interest the filings do not give is passed over
+ * for an older one while the company has debt. A company holding more cash than debt is rated on net interest, and on
+ * EBIT plus interest income against gross interest once its interest income covers its interest.
+ */
+export function creditRatingFor(
+  financials: HistoricalFinancials,
+  options: { netCash: boolean; hasDebt: boolean },
+): { rating: string; spread: number; interestCover: number | null; periods: { label: string; cover: number | null }[]; cappedFrom?: string } {
+  const annual = financials.annual.incomeStatements;
+  const latestYear = annual.at(-1);
+  const ltm = financials.ltm.incomeStatement;
+  const candidates: { label: string; income: (typeof annual)[number] }[] = [
+    ...(ltm && (!latestYear || ltm.date > latestYear.date) ? [{ label: "the last twelve months", income: ltm }] : []),
+    ...[...annual].reverse().map((income) => ({ label: `FY${income.fiscalYear}`, income })),
+  ];
+  const periods: { label: string; cover: number | null; profit: number }[] = [];
+  // Interest the filings do not give, at a company with debt: the year cannot be rated, so an older one is taken. A
+  // company that gives interest in none of its years is rated as one with none to pay, as before.
+  const anyInterest = candidates.some(({ income }) => typeof income.interestExpense === "number" && Number.isFinite(income.interestExpense));
+  for (const { label, income } of candidates) {
+    if (periods.length >= RATING_YEARS) break;
+    if (typeof income.operatingIncome !== "number" || !Number.isFinite(income.operatingIncome)) continue;
+    const ebit = income.operatingIncome;
+    const reported = typeof income.interestExpense === "number" && Number.isFinite(income.interestExpense);
+    if (!reported && options.hasDebt && anyInterest) continue;
+    const gross = Math.max(finite(income.interestExpense), 0);
+    const earned = Math.max(finite(income.interestIncome), 0);
+    let cover: number | null;
+    if (options.netCash && earned >= gross && gross > 0) cover = (ebit + earned) / gross;
+    else {
+      const interest = options.netCash ? gross - earned : gross;
+      cover = interest > 0 ? ebit / interest : null;
+    }
+    periods.push({ label, cover, profit: options.netCash ? ebit + earned : ebit });
+  }
+  // A period with no interest to cover counts as the top grade if it made an operating profit, the bottom if not.
+  const effective = periods.map((p) => p.cover ?? (p.profit > 0 ? Number.POSITIVE_INFINITY : 0));
+  const sorted = [...effective].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  const median = sorted.length === 0 ? 0 : sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
+  const grade = ratingForInterestCover(median);
+  const floor = CREDIT_RATINGS.grades.find((g) => g.rating === WEAKEST_RATING)!;
+  const capped = grade.spread > floor.spread;
+  const allNull = periods.length > 0 && periods.every((p) => p.cover === null);
+  return {
+    rating: capped ? floor.rating : grade.rating,
+    spread: capped ? floor.spread : grade.spread,
+    interestCover: allNull || !Number.isFinite(median) ? null : median,
+    periods: periods.map(({ label, cover }) => ({ label, cover })),
+    ...(capped ? { cappedFrom: grade.rating } : {}),
+  };
+}
+
+/**
+ * The most the peers' target debt weight may sit above the company's own, in points of capital: a target is a structure
+ * the company could carry over time, and fifteen points is about two turns of EBITDA more debt for a typical member,
+ * more than a recapitalisation usually adds.
+ */
+export const OWN_WEIGHT_HEADROOM = 0.15;
 
 /** The cost of equity starts at no less than the pre-tax cost of debt plus this. */
 export const COST_OF_EQUITY_FLOOR_SPREAD = 0.02;
@@ -503,8 +597,13 @@ function targetWeightBasis(
       : "";
   const cap = ` held at no more than ${pct(TARGET_DEBT_WEIGHT_CAP)}`;
   switch (capitalBasis) {
-    case "peers":
-      return `Starting value: a target capital structure, the median debt ÷ (debt + market value of equity) of ${peers!.peers.length} peers (${peers!.peers.map((p) => `${p.ticker} ${pct(p.weight)}`).join(", ")}), ${pct(peers!.median)}${peers!.capped ? `,${cap}` : ""}: ${pct(weight)}.${own}`;
+    case "peers": {
+      const median = `the median debt ÷ (debt + market value of equity) of ${peers!.peers.length} peers (${peers!.peers.map((p) => `${p.ticker} ${pct(p.weight)}`).join(", ")}), ${pct(peers!.median)}${peers!.capped ? `,${cap}` : ""}`;
+      if (ownWeight !== null && weight < peers!.value - 1e-9) {
+        return `Starting value: a target capital structure, ${median}, held at this company's own debt weight plus ${Math.round(OWN_WEIGHT_HEADROOM * 100)} points: ${pct(weight)}. Its own debt is ${pct(ownWeight)} of its capital at today's price${captive ? " (the industrial business's debt only)" : ""}; peers whose shares have fallen carry more debt for their size than this company does, and a target is a structure it could carry over time.`;
+      }
+      return `Starting value: a target capital structure, ${median}: ${pct(weight)}.${own}`;
+    }
     case "netCash":
       return "Starting value: none. There is no share price to weigh debt against, and the company holds more cash than debt, so it is taken as financed by its equity rather than at the industry's borrowing.";
     case "industry":
@@ -527,7 +626,7 @@ export function startingBeta(
 ): { beta: number; basis: string } {
   const leverage =
     capitalBasis === "peers"
-      ? `the target debt ÷ equity, the peers' median (${round2(debtToEquity)})`
+      ? `the target debt ÷ equity (${round2(debtToEquity)})`
       : capitalBasis === "market"
         ? `this company's debt ÷ market value of equity (${round2(debtToEquity)}${isCaptiveFinance(financials.symbol) ? ", the industrial business's debt only: the finance arm's borrowing is matched by its lending" : ""})`
         : capitalBasis === "netCash"

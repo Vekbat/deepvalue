@@ -260,7 +260,9 @@ describe("workspace defaults", () => {
     expect(defaultInputs(company(), quote, relevering).inputs.dcf.beta).toBeCloseTo(0.8 * (1 + 0.8 * 0.25), 12);
     // The peers' median debt weight when three or more are measured: 30% of capital, debt ÷ equity 3/7.
     const peers = { value: 0.3, median: 0.3, capped: false, peers: [{ ticker: "A", weight: 0.2 }, { ticker: "B", weight: 0.3 }, { ticker: "C", weight: 0.4 }] };
-    const target = defaultInputs(company(), quote, { ...relevering, peerDebtWeight: peers }).inputs.dcf;
+    // At a price where the company's own debt is a quarter of its capital, the peers' 30% is within fifteen points of it.
+    const geared = { ...quote, price: 12 };
+    const target = defaultInputs(company(), geared, { ...relevering, peerDebtWeight: peers }).inputs.dcf;
     expect(target.capitalBasis).toBe("peers");
     expect(target.debtWeight).toBeCloseTo(0.3, 12);
     expect(target.beta).toBeCloseTo(0.8 * (1 + 0.8 * (0.3 / 0.7)), 12);
@@ -314,13 +316,15 @@ describe("workspace defaults", () => {
     const covered = defaultInputs(company(), quote, reference).inputs.dcf;
     expect(covered.preTaxCostOfDebt).toBeCloseTo(0.05 + 0.004, 12);
     expect(covered.creditRating?.rating).toBe("Aaa/AAA");
-    expect(covered.creditRating?.interestCover).toBeCloseTo(200 / 12, 12);
-    // 100m of interest: 2.0x cover, rated Ba2/BB, 1.84% over.
+    // The median of three years' cover: 13.3x, 15.0x and 16.7x.
+    expect(covered.creditRating?.interestCover).toBeCloseTo(180 / 12, 12);
+    expect(covered.creditRating?.periods?.map((p) => p.label)).toEqual(["FY2025", "FY2024", "FY2023"]);
+    // 100m of interest: 1.6x, 1.8x and 2.0x cover, a median of 1.8x, rated B1/B+, 2.75% over.
     const stretched = company();
     stretched.annual.incomeStatements = stretched.annual.incomeStatements.map((s) => ({ ...s, interestExpense: 100 * M }));
     const rated = defaultInputs(stretched, quote, reference).inputs.dcf;
-    expect(rated.creditRating?.rating).toBe("Ba2/BB");
-    expect(rated.preTaxCostOfDebt).toBeCloseTo(0.05 + 0.0184, 12);
+    expect(rated.creditRating?.rating).toBe("B1/B+");
+    expect(rated.preTaxCostOfDebt).toBeCloseTo(0.05 + 0.0275, 12);
     // No interest paid and an operating profit: the top grade.
     const noInterest = company();
     noInterest.annual.incomeStatements = noInterest.annual.incomeStatements.map((s) => ({ ...s, interestExpense: null }));
