@@ -672,3 +672,140 @@ describe("cash flow net income", () => {
     expect(build(facts).annual.cashFlowStatements[1]!.netIncome).toMatchObject({ value: 133, source: { kind: "reported", tag: "ProfitLoss" } });
   });
 });
+
+describe("share counts the filing does not tag as a diluted count", () => {
+  const fy = (rows: Record<string, number>) =>
+    Object.fromEntries(
+      Object.entries(rows).map(([tag, val]) => [tag, { [tag.startsWith("EarningsPerShare") ? "USD/shares" : "shares"]: [period("2025-01-01", "2025-12-31", val)] }]),
+    );
+  const diluted = (extra: Record<string, number>, facts = baseFacts()) =>
+    build(facts, fy(extra)).annual.incomeStatements[1]!.weightedAverageSharesOutDiluted;
+
+  it("reads one count tagged as both basic and diluted", () => {
+    expect(diluted({ WeightedAverageNumberOfShareOutstandingBasicAndDiluted: 10 })).toMatchObject({
+      value: 10,
+      source: { kind: "reported", tag: "WeightedAverageNumberOfShareOutstandingBasicAndDiluted" },
+    });
+  });
+
+  it("uses the basic count when diluted EPS equals basic EPS", () => {
+    // 126 net income, 10 shares: 12.60 a share, basic and diluted alike.
+    expect(diluted({ WeightedAverageNumberOfSharesOutstandingBasic: 10, EarningsPerShareBasic: 12.6, EarningsPerShareDiluted: 12.6 })).toEqual({
+      value: 10,
+      source: { kind: "derived", formula: "Basic weighted average shares: the filing states no separate diluted count" },
+    });
+  });
+
+  it("uses the basic count in a loss year, when dilution cannot apply", () => {
+    const facts = baseFacts();
+    facts.NetIncomeLoss = facts.NetIncomeLoss!.map((row) => ({ ...row, val: -row.val }));
+    expect(value(diluted({ WeightedAverageNumberOfSharesOutstandingBasic: 10, EarningsPerShareBasic: -12.6, EarningsPerShareDiluted: -12.5 }, facts))).toBe(10);
+  });
+
+  it("otherwise divides net income by diluted EPS", () => {
+    // Profitable, with diluted EPS 12.50 below basic 12.60, so the basic count is not used: 126 ÷ 12.50 = 10.08, or 10 whole shares.
+    expect(diluted({ WeightedAverageNumberOfSharesOutstandingBasic: 10, EarningsPerShareBasic: 12.6, EarningsPerShareDiluted: 12.5 })).toEqual({
+      value: 10,
+      source: { kind: "derived", formula: "Net income to common shareholders ÷ diluted EPS: the filing tags no share count" },
+    });
+  });
+
+  it("divides the EPS numerator the company tags, when it tags one", () => {
+    const facts = baseFacts();
+    facts.NetIncomeLossAvailableToCommonStockholdersDiluted = [period("2025-01-01", "2025-12-31", 100)];
+    // 100 to common ÷ 4.00 = 25, not 126 ÷ 4.00 = 31.5.
+    expect(value(diluted({ EarningsPerShareDiluted: 4 }, facts))).toBe(25);
+  });
+
+  it("does not divide by EPS under ten cents, where rounding to the cent is too coarse", () => {
+    expect(diluted({ EarningsPerShareDiluted: 0.05 })).toBeNull();
+  });
+});
+
+describe("utility revenue", () => {
+  it("reads regulated and unregulated operating revenue as the total when no other revenue tag is used", () => {
+    const facts = baseFacts();
+    facts.RegulatedAndUnregulatedOperatingRevenue = facts.Revenues!;
+    delete facts.Revenues;
+    const company = build(facts);
+    expect(company.annual.incomeStatements[1]!.revenue).toMatchObject({ value: 1120, source: { tag: "RegulatedAndUnregulatedOperatingRevenue" } });
+    expect(value(company.ltm.incomeStatement!.revenue)).toBe(1270);
+  });
+});
+
+describe("a quarter whose start is unknown", () => {
+  // The second-quarter 10-Q is missing from the SEC's data, so the third quarter's start is not known.
+  const withoutQ2 = (): Facts => {
+    const facts = baseFacts();
+    for (const tag of Object.keys(facts)) facts[tag] = facts[tag]!.filter((row) => row.end !== "2026-06-30");
+    return facts;
+  };
+
+  it("takes the three-month figure ending on the quarter end", () => {
+    const company = build(withoutQ2());
+    const q3 = company.quarterly.incomeStatements.find((s) => s.period === "Q3" && s.fiscalYear === 2026)!;
+    expect(q3.revenue).toMatchObject({ value: 340, source: { kind: "reported", start: "2026-07-01" } });
+  });
+
+  it("gives last twelve months the latest quarter's share count", () => {
+    const shares = { WeightedAverageNumberOfDilutedSharesOutstanding: { shares: [period("2026-07-01", "2026-09-30", 10)] } };
+    expect(value(build(withoutQ2(), shares).ltm.incomeStatement!.weightedAverageSharesOutDiluted)).toBe(10);
+  });
+
+  it("falls back to the year-to-date average count when no three-month count is tagged", () => {
+    const shares = { WeightedAverageNumberOfDilutedSharesOutstanding: { shares: [period("2026-01-01", "2026-09-30", 11)] } };
+    expect(build(baseFacts(), shares).ltm.incomeStatement!.weightedAverageSharesOutDiluted).toMatchObject({
+      value: 11,
+      source: { kind: "reported", start: "2026-01-01", end: "2026-09-30" },
+    });
+  });
+});
+
+describe("a full-year figure tagged with the fourth quarter's period", () => {
+  const tenK = { accn: "0000000001-26-000001", form: "10-K", filed: "2026-02-15", fy: 2025, fp: "FY" };
+
+  it("is read as the year when the 10-K tags no full-year figure", () => {
+    // L3Harris 2025: the 10-K's total revenue carries the dates of the fourth quarter only.
+    const facts = baseFacts();
+    facts.Revenues = facts.Revenues!.filter((row) => !(row.start === "2025-01-01" && row.end === "2025-12-31"));
+    facts.Revenues.push({ start: "2025-10-01", end: "2025-12-31", val: 1120, ...tenK });
+    const company = build(facts);
+    // 1,120 is 1.38 times the nine months' 810: a year, not a quarter.
+    expect(company.annual.incomeStatements[1]!.revenue).toMatchObject({
+      value: 1120,
+      source: { start: "2025-01-01", note: expect.stringContaining("fourth-quarter period") },
+    });
+    expect(value(quarterIncome(company, "Q4 2025").revenue)).toBe(310);
+  });
+
+  it("is not taken as the quarter when it repeats the 10-K's full-year figure", () => {
+    const facts = baseFacts();
+    facts.Revenues!.push({ start: "2025-10-01", end: "2025-12-31", val: 1120, ...tenK });
+    expect(quarterIncome(build(facts), "Q4 2025").revenue).toMatchObject({ value: 310, source: { kind: "derived" } });
+  });
+});
+
+describe("last twelve months' net income when the 10-K and the 10-Qs use different tags", () => {
+  const facts = (): Facts => {
+    const base = baseFacts();
+    base.ProfitLoss = base.NetIncomeLoss!.filter((row) => row.start === "2025-01-01" && row.end === "2025-12-31");
+    base.NetIncomeLossAvailableToCommonStockholdersBasic = base.NetIncomeLoss!.filter(
+      (row) => row.start!.endsWith("-01-01") && row.end.endsWith("-09-30"),
+    );
+    delete base.NetIncomeLoss;
+    return base;
+  };
+
+  it("takes the year from one and the year-to-date figures from the other", () => {
+    // 126 (ProfitLoss, 10-K) + 111 (nine months 2026) − 90 (nine months 2025) = 147
+    const netIncome = build(facts()).ltm.incomeStatement!.netIncome!;
+    expect(netIncome.value).toBe(147);
+    expect(netIncome.source.kind === "derived" && netIncome.source.formula).toContain("(ProfitLoss) plus year-to-date");
+  });
+
+  it("does not when part of the profit goes to noncontrolling interests", () => {
+    const base = facts();
+    base.NetIncomeLossAttributableToNoncontrollingInterest = [period("2025-01-01", "2025-12-31", 6)];
+    expect(build(base).ltm.incomeStatement!.netIncome).toBeNull();
+  });
+});

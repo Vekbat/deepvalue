@@ -46,6 +46,8 @@ export interface RawFact {
   fp?: string | null;
   form?: string | null;
   filed: string;
+  /** Set when a fact's period was corrected here, e.g. a full-year figure tagged with a fourth-quarter period. */
+  note?: string;
 }
 
 export interface CompanyFactsJson {
@@ -131,6 +133,56 @@ class FactIndex {
       if (!best || row.filed > best.filed) best = row;
     }
     return best;
+  }
+
+  /** The most recently filed value for a period of `minDays` to `maxDays` ending on `end`, whatever its start. */
+  endingAt(tag: string, unit: string, end: string, minDays: number, maxDays: number): RawFact | null {
+    let best: RawFact | null = null;
+    for (const row of this.byTag.get(`${tag}|${unit}`)?.get(end) ?? []) {
+      if (!row.start) continue;
+      const length = daysApart(row.start, end) + 1;
+      if (length < minDays || length > maxDays) continue;
+      if (!best || row.filed > best.filed) best = row;
+    }
+    return best;
+  }
+
+  /**
+   * A few 10-Ks give a full-year figure the fourth quarter's period (L3Harris's 2025 revenue). Where the
+   * same 10-K also tags the full year with the same value, the quarter fact is dropped, so the quarter is
+   * derived as the year less nine months. Where there is no full-year fact and the figure is 1.15 to 1.6
+   * times the nine months, it is taken as the year.
+   */
+  correctFourthQuarters(years: FiscalYear[]): void {
+    for (const [key, byEnd] of this.byTag) {
+      const [tag, unit] = key.split("|") as [string, string];
+      // Amounts only: a fourth quarter's average share count is rightly close to the year's.
+      if (unit !== "USD") continue;
+      for (const year of years) {
+        const nineMonthsEnd = year.quarterEnds[2];
+        if (!year.end || !nineMonthsEnd) continue;
+        const rows = byEnd.get(year.end);
+        if (!rows) continue;
+        const nineMonths = this.duration(tag, unit, year.start, nineMonthsEnd);
+        if (!nineMonths || nineMonths.val === 0) continue;
+        const full = this.duration(tag, unit, year.start, year.end);
+        for (let i = rows.length - 1; i >= 0; i -= 1) {
+          const row = rows[i]!;
+          if (!row.start || !isAnnualForm(row.form)) continue;
+          const length = daysApart(row.start, row.end) + 1;
+          if (length < 77 || length > 100) continue;
+          if (full) {
+            const sameAsYear = Math.abs(row.val - full.val) <= 0.005 * Math.abs(full.val);
+            if (sameAsYear && Math.abs(nineMonths.val) > 0.05 * Math.abs(full.val)) rows.splice(i, 1);
+          } else {
+            const ratio = row.val / nineMonths.val;
+            if (ratio >= 1.15 && ratio <= 1.6) {
+              rows[i] = { ...row, start: year.start, note: "the filing gave the full-year figure a fourth-quarter period" };
+            }
+          }
+        }
+      }
+    }
   }
 
   /** The value at a date. */
@@ -276,7 +328,7 @@ class Resolver {
         filing: this.index.filingNumber(fact),
         ...(fact.start ? { start: fact.start } : {}),
         end: fact.end,
-        ...(candidate.note ? { note: candidate.note } : {}),
+        ...(candidate.note || fact.note ? { note: [candidate.note, fact.note].filter(Boolean).join("; ") } : {}),
       },
     };
   }
@@ -296,7 +348,15 @@ class Resolver {
       const direct = this.index.duration(candidate.tag, rule.unit, start, end);
       if (direct) return this.reported(candidate, direct);
     }
-    if (!rule.additive || quarter === 1) return null;
+    // The quarter's start is unknown when the previous quarter's filing is missing from the SEC's data, or
+    // the quarter does not begin where expected: a three-month figure ending on the quarter end will do.
+    const threeMonths = (): SourcedValue | null => {
+      const fact = this.index.endingAt(candidate.tag, rule.unit, end, 77, 100);
+      return fact ? this.reported(candidate, fact) : null;
+    };
+    if (!rule.additive) return threeMonths();
+    if (quarter === 1) return null;
+    if (!start) return threeMonths();
 
     const sign = candidate.sign ?? 1;
     const cumulative = this.yearToDate(rule, candidate, year, quarter);
@@ -322,6 +382,14 @@ class Resolver {
       cumulative.val * sign - earlier,
       `${span} to ${cumulative.end} less the earlier quarters (${candidate.tag})`,
     );
+  }
+
+  /** The year-to-date value at a quarter end, as reported; for share counts, the weighted average so far this year. */
+  yearToDateValue(rule: LineRule, year: FiscalYear, quarter: Quarter): SourcedValue | null {
+    return this.pick(rule, (candidate) => {
+      const fact = this.yearToDate(rule, candidate, year, quarter);
+      return fact ? this.reported(candidate, fact) : null;
+    });
   }
 
   /** Applies the rule's choice among its tags: the first with a value, or the largest. */
@@ -353,6 +421,36 @@ class Resolver {
   lastTwelveMonths(rule: LineRule, lastYear: FiscalYear, currentYear: FiscalYear, quarter: Quarter): SourcedValue | null {
     const lastEnd = lastYear.end;
     if (!rule.additive || !lastEnd) return null;
+    const single = this.lastTwelveMonthsOneTag(rule, lastYear, currentYear, quarter);
+    if (single || rule.line !== "netIncome") return single;
+    // Net income when the 10-K and the 10-Qs use different tags: the year from one, the year-to-date
+    // figures from the other. Only when no part of profit goes to noncontrolling interests, so the tags
+    // (profit including them, profit to shareholders, profit to common) all measure the same thing.
+    const nci = "NetIncomeLossAttributableToNoncontrollingInterest";
+    const spans: [string, string | null][] = [
+      [lastYear.start, lastEnd],
+      [currentYear.start, quarterEnd(currentYear, quarter)],
+      [lastYear.start, quarterEnd(lastYear, quarter)],
+    ];
+    if (spans.some(([start, end]) => end && (this.index.duration(nci, "USD", start, end)?.val ?? 0) !== 0)) return null;
+    let full: { fact: RawFact; candidate: TagCandidate } | null = null;
+    let ytd: { current: RawFact; prior: RawFact; candidate: TagCandidate } | null = null;
+    for (const candidate of rule.candidates) {
+      const fullFact = this.index.duration(candidate.tag, rule.unit, lastYear.start, lastEnd);
+      if (!full && fullFact) full = { fact: fullFact, candidate };
+      const current = this.yearToDate(rule, candidate, currentYear, quarter);
+      const prior = this.yearToDate(rule, candidate, lastYear, quarter);
+      if (!ytd && current && prior) ytd = { current, prior, candidate };
+    }
+    if (!full || !ytd) return null;
+    return derived(
+      full.fact.val * (full.candidate.sign ?? 1) + (ytd.current.val - ytd.prior.val) * (ytd.candidate.sign ?? 1),
+      `Fiscal year to ${full.fact.end} (${full.candidate.tag}) plus year-to-date to ${ytd.current.end} less year-to-date to ${ytd.prior.end} (${ytd.candidate.tag})`,
+    );
+  }
+
+  private lastTwelveMonthsOneTag(rule: LineRule, lastYear: FiscalYear, currentYear: FiscalYear, quarter: Quarter): SourcedValue | null {
+    const lastEnd = lastYear.end!;
     return this.pick(rule, (candidate) => {
       const full = this.index.duration(candidate.tag, rule.unit, lastYear.start, lastEnd);
       const current = this.yearToDate(rule, candidate, currentYear, quarter);
@@ -487,7 +585,31 @@ function normaliseShareCounts(lines: Lines, scale: ShareScale, context?: ShareCo
 }
 
 export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale, shareContext?: ShareContext): void {
+  if (shareContext) {
+    // One weighted count serves both when the company states no separate diluted figure: it reports no
+    // diluted EPS, a diluted EPS equal to basic, or a loss (when dilution would only reduce the loss per share).
+    fill(lines, "weightedAverageSharesOutDiluted", "Basic weighted average shares: the filing states no separate diluted count", () => {
+      const basic = num(lines, "weightedAverageSharesOut");
+      const epsDiluted = num(lines, "epsDiluted");
+      const eps = num(lines, "eps");
+      const netIncome = num(lines, "netIncome");
+      const same = epsDiluted === null || (eps !== null && Math.abs(epsDiluted - eps) <= 0.005) || (netIncome !== null && netIncome < 0);
+      return basic !== null && same ? basic : null;
+    });
+  }
   normaliseShareCounts(lines, shareScale, shareContext);
+  if (shareContext) {
+    // No share count tagged at all (it may be tagged only by share class or EPS method, which the SEC's
+    // data omits): the count is what each share earned, divided into the earnings. EPS is rounded to the
+    // cent, so it is used only when at least 10 cents.
+    fill(lines, "weightedAverageSharesOutDiluted", "Net income to common shareholders ÷ diluted EPS: the filing tags no share count", () => {
+      const epsDiluted = num(lines, "epsDiluted");
+      const numerator = num(lines, "_netIncomeToCommonDiluted") ?? num(lines, "_netIncomeToCommonBasic") ?? num(lines, "netIncome");
+      if (epsDiluted === null || numerator === null || Math.abs(epsDiluted) < 0.1) return null;
+      const shares = numerator / epsDiluted;
+      return shares > 0 ? Math.round(shares) : null;
+    });
+  }
 
   // Interest expense is a cost. A few companies tag it as a negative number;
   // the sign is flipped so the line means the same thing for every company.
@@ -1021,6 +1143,7 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
   const index = new FactIndex(facts);
   const resolver = new Resolver(index);
   const calendar = buildCalendar(index);
+  index.correctFourthQuarters(calendar);
   const completeYears = calendar.filter((year) => year.end !== null);
   if (completeYears.length === 0) {
     throw new UnsupportedCompanyError(`No annual reports with financial data were found for ${identity.name}.`);
@@ -1234,7 +1357,8 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     const ltm = (rule: LineRule): SourcedValue | null =>
       rule.additive
         ? resolver.lastTwelveMonths(rule, latestYear, currentYear, latestQuarter)
-        : resolver.quarter(rule, currentYear, latestQuarter);
+        : (resolver.quarter(rule, currentYear, latestQuarter) ??
+          (rule.unit === "shares" ? resolver.yearToDateValue(rule, currentYear, latestQuarter) : null));
 
     const income = read(incomeRules, ltm);
     // Per-share figures cannot be added across quarters; restate them on LTM net income.

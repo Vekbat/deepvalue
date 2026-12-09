@@ -75,6 +75,9 @@ export const LINE_RULES: LineRule[] = [
     "RevenueFromContractWithCustomerExcludingAssessedTax",
     "RevenueFromContractWithCustomerIncludingAssessedTax",
     "SalesRevenueNet",
+    // Utilities that split regulated and unregulated revenue tag their total operating revenues so.
+    // Last, so no company that reports revenue under another tag changes.
+    "RegulatedAndUnregulatedOperatingRevenue",
   ]),
   usd("income", "costOfRevenue", [
     "CostOfRevenue",
@@ -181,14 +184,20 @@ export const LINE_RULES: LineRule[] = [
     statement: "income",
     unit: "shares",
     additive: false,
-    candidates: [{ tag: "WeightedAverageNumberOfSharesOutstandingBasic" }],
+    candidates: [
+      { tag: "WeightedAverageNumberOfSharesOutstandingBasic" },
+      { tag: "WeightedAverageNumberOfShareOutstandingBasicAndDiluted" },
+    ],
   },
   {
     line: "weightedAverageSharesOutDiluted",
     statement: "income",
     unit: "shares",
     additive: false,
-    candidates: [{ tag: "WeightedAverageNumberOfDilutedSharesOutstanding" }],
+    candidates: [
+      { tag: "WeightedAverageNumberOfDilutedSharesOutstanding" },
+      { tag: "WeightedAverageNumberOfShareOutstandingBasicAndDiluted" },
+    ],
   },
 
   // ── Balance sheet ─────────────────────────────────────────────────────────
@@ -416,6 +425,7 @@ export const CALENDAR_ANCHOR_TAGS = [
   "ProfitLoss",
   "Revenues",
   "RevenueFromContractWithCustomerExcludingAssessedTax",
+  "RegulatedAndUnregulatedOperatingRevenue",
   "IncomeTaxExpenseBenefit",
   "NetCashProvidedByUsedInOperatingActivities",
 ];
