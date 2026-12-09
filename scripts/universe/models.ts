@@ -1,0 +1,53 @@
+/**
+ * Prints the default models' key inputs and outputs for a list of companies, for review.
+ *   npx tsx --conditions=react-server scripts/universe/models.ts --out FILE TICKER ...
+ */
+import { readFile, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { toHistoricalFinancials } from "../../src/data/model";
+import type { CompanySnapshot } from "../../src/data/providers/demo";
+import { assembleWorkspace } from "../../src/workspace/load";
+import { evaluate } from "../../src/workspace/model";
+import { DEMO_DIR } from "./manifest";
+
+const r = (x: number | null | undefined, d = 1) => (x === null || x === undefined || !Number.isFinite(x) ? null : Math.round(x * 10 ** d) / 10 ** d);
+
+async function main(): Promise<void> {
+  const args = process.argv.slice(2);
+  const out = args[args.indexOf("--out") + 1]!;
+  const tickers = args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--out");
+  const rows: unknown[] = [];
+  for (const ticker of tickers) {
+    const snapshot = JSON.parse(await readFile(`${DEMO_DIR}${ticker}.json`, "utf8")) as CompanySnapshot;
+    const data = await assembleWorkspace(snapshot.financials, snapshot.quote, { financials: "saved", prices: "saved", demoFinancials: true, demoPrices: true });
+    const results = evaluate(toHistoricalFinancials(snapshot.financials), snapshot.quote, data.defaults);
+    const dcf = results.dcf.base;
+    const h = results.dcfHistoricals;
+    const p = dcf.projectedFinancials;
+    const m = (x: number) => r(x / 1, 0);
+    rows.push({
+      ticker,
+      name: snapshot.financials.identity.name,
+      price: snapshot.quote?.price,
+      historicals_millions: { years: h.years, revenue: h.revenue.map(m), ebitda: h.ebitda.map(m), capex: h.capex.map(m), da: h.da.map(m), netDebt: m(h.netDebt), dilutedShares: r(h.dilutedShares, 1) },
+      projection: p.map((y) => ({ year: y.year, revenue: m(y.revenue), ebitda: m(y.ebitda), capex: m(y.capex), ufcf: m(y.ufcf) })),
+      wacc: r(dcf.wacc.wacc * 100, 2),
+      costOfEquity: r(dcf.wacc.costOfEquity * 100, 2),
+      debtWeight: r(dcf.wacc.debtWeightUsed * 100, 1),
+      terminalGrowth: r((data.defaults.dcf.terminalGrowthRate ?? 0) * 100, 2),
+      terminalShareOfEV: r(dcf.terminalValue.tvAsPctOfEV * 100, 1),
+      impliedExitMultiple: r(dcf.terminalValue.impliedExitMultipleFromPerpetuit, 1),
+      enterpriseValue: m(dcf.enterpriseValue),
+      equityValue: m(dcf.equityValue),
+      valuePerShare: r(dcf.impliedSharePrice, 2),
+      warnings: [...dcf.warnings, ...results.dataWarnings].slice(0, 6),
+      notes: data.notes.slice(0, 4),
+    });
+  }
+  await writeFile(out, JSON.stringify(rows, null, 1));
+  console.log(`${rows.length} companies`);
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  main().catch((e) => { console.error(e instanceof Error ? e.stack : e); process.exit(1); });
+}
