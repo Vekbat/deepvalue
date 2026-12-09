@@ -10,7 +10,7 @@
    "sic": "3826",
    "group": "Life Sciences Tools & Services",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2000-06-05",
    "fiscalYearEnd": "1031",
    "capturedAt": "2026-12-09T04:13:43.773Z",
@@ -35,8 +35,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -84,7 +83,7 @@
    "sic": "2834",
    "group": "Biotechnology",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2012-12-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:43.861Z",
@@ -109,8 +108,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -121,7 +119,7 @@
    "sic": "7340",
    "group": "Hotels, Resorts & Cruise Lines",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2023-09-18",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:43.885Z",
@@ -146,8 +144,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -158,7 +155,7 @@
    "sic": "2834",
    "group": "Health Care Equipment",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:43.925Z",
@@ -183,8 +180,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -207,7 +203,7 @@
    "sic": "7389",
    "group": "IT Consulting & Other Services",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2011-07-06",
    "fiscalYearEnd": "0831",
    "capturedAt": "2026-12-09T04:13:43.970Z",
@@ -232,8 +228,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -244,7 +239,7 @@
    "sic": "7372",
    "group": "Application Software",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1997-05-05",
    "fiscalYearEnd": "1127",
    "capturedAt": "2026-12-09T04:13:44.015Z",
@@ -269,8 +264,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -281,7 +275,7 @@
    "sic": "3674",
    "group": "Semiconductors",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1999-10-12",
    "fiscalYearEnd": "1031",
    "capturedAt": "2026-12-09T04:13:44.063Z",
@@ -306,8 +300,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -318,7 +311,7 @@
    "sic": "2070",
    "group": "Agricultural Products & Services",
    "gicsSector": "Consumer Staples",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:44.126Z",
@@ -345,8 +338,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -357,7 +349,7 @@
    "sic": "7374",
    "group": "Human Resource & Employment Services",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1981-03-31",
    "fiscalYearEnd": "0630",
    "capturedAt": "2026-12-09T04:13:44.174Z",
@@ -384,8 +376,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -396,7 +387,7 @@
    "sic": "7372",
    "group": "Application Software",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1989-12-01",
    "fiscalYearEnd": "0131",
    "capturedAt": "2026-12-09T04:13:44.217Z",
@@ -421,8 +412,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -433,13 +423,14 @@
    "sic": "4931",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1991-09-19",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:44.268Z",
    "flags": [
     "capex 46.9% of revenue",
-    "terminal value 126.5% of EV"
+    "terminal value 125.5% of EV",
+    "DCF 0.08x the share price"
    ],
    "gates": {
     "history": {
@@ -461,8 +452,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -473,7 +463,7 @@
    "sic": "4911",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:44.326Z",
@@ -498,8 +488,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -558,7 +547,7 @@
    "sic": "7389",
    "group": "Internet Services & Infrastructure",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2007-07-12",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:44.368Z",
@@ -583,8 +572,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -595,12 +583,12 @@
    "sic": "2821",
    "group": "Specialty Chemicals",
    "gicsSector": "Materials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2016-07-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:44.413Z",
    "flags": [
-    "DCF value per share -272.84"
+    "DCF value per share -246.24"
    ],
    "gates": {
     "history": {
@@ -622,8 +610,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -634,7 +621,7 @@
    "sic": "3842",
    "group": "Health Care Supplies",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2017-06-19",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:44.460Z",
@@ -659,8 +646,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -683,7 +669,7 @@
    "sic": "7381",
    "group": "Building Products",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2013-12-02",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:44.494Z",
@@ -708,8 +694,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -720,7 +705,7 @@
    "sic": "3674",
    "group": "Semiconductor Materials & Equipment",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1995-03-16",
    "fiscalYearEnd": "1026",
    "capturedAt": "2026-12-09T04:13:44.534Z",
@@ -745,8 +730,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -757,7 +741,7 @@
    "sic": "3990",
    "group": "Paper & Plastic Packaging Products & Materials",
    "gicsSector": "Materials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2019-06-07",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:44.562Z",
@@ -782,8 +766,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -794,11 +777,13 @@
    "sic": "3674",
    "group": "Semiconductors",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2017-03-20",
    "fiscalYearEnd": "1226",
    "capturedAt": "2026-12-09T04:13:44.602Z",
-   "flags": [],
+   "flags": [
+    "DCF 0.09x the share price"
+   ],
    "gates": {
     "history": {
      "pass": true
@@ -819,8 +804,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -831,7 +815,7 @@
    "sic": "3823",
    "group": "Electrical Components & Equipment",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2013-09-23",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:44.638Z",
@@ -856,8 +840,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -868,7 +851,7 @@
    "sic": "2836",
    "group": "Biotechnology",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1992-01-02",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:44.677Z",
@@ -893,8 +876,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -966,7 +948,7 @@
    "sic": "3576",
    "group": "Communications Equipment",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2018-08-28",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:44.763Z",
@@ -991,8 +973,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -1015,7 +996,7 @@
    "sic": "3630",
    "group": "Building Products",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2017-07-26",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:44.796Z",
@@ -1040,8 +1021,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -1052,7 +1032,7 @@
    "sic": "1311",
    "group": "Oil & Gas Exploration & Production",
    "gicsSector": "Energy",
-   "state": "pending",
+   "state": "not-covered",
    "addedToIndex": "1997-07-28",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:44.820Z",
@@ -1083,7 +1063,9 @@
      "pass": false,
      "detail": "no saved price"
     }
-   }
+   },
+   "reason": "Not covered yet: its revenue is filed only by product (oil, gas, natural gas liquids), which the SEC's structured data leaves out. Reading the filing itself is planned.",
+   "manual": true
   },
   {
    "ticker": "APD",
@@ -1092,7 +1074,7 @@
    "sic": "2810",
    "group": "Industrial Gases",
    "gicsSector": "Materials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1985-04-30",
    "fiscalYearEnd": "0930",
    "capturedAt": "2026-12-09T04:13:44.870Z",
@@ -1120,8 +1102,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -1132,7 +1113,7 @@
    "sic": "3678",
    "group": "Electronic Components",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2008-09-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:44.907Z",
@@ -1157,8 +1138,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -1181,7 +1161,7 @@
    "sic": "7370",
    "group": "Advertising",
    "gicsSector": "Communication Services",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2025-09-22",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:44.930Z",
@@ -1208,8 +1188,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -1220,7 +1199,7 @@
    "sic": "3714",
    "group": "Automotive Parts & Equipment",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2012-12-24",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:44.976Z",
@@ -1249,8 +1228,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -1285,13 +1263,13 @@
    "sic": "4924",
    "group": "Gas Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2019-02-15",
    "fiscalYearEnd": "0930",
    "capturedAt": "2026-12-09T04:13:45.013Z",
    "flags": [
     "capex 83.8% of revenue",
-    "terminal value 120.5% of EV"
+    "terminal value 122.5% of EV"
    ],
    "gates": {
     "history": {
@@ -1313,8 +1291,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -1325,7 +1302,7 @@
    "sic": "3674",
    "group": "Semiconductors",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2014-05-08",
    "fiscalYearEnd": "1101",
    "capturedAt": "2026-12-09T04:13:45.044Z",
@@ -1350,8 +1327,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -1362,7 +1338,7 @@
    "sic": "2670",
    "group": "Paper & Plastic Packaging Products & Materials",
    "gicsSector": "Materials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1987-12-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:45.080Z",
@@ -1389,8 +1365,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -1401,13 +1376,13 @@
    "sic": "4941",
    "group": "Water Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2016-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:45.120Z",
    "flags": [
     "capex 61.0% of revenue",
-    "terminal value 112.5% of EV"
+    "terminal value 112.7% of EV"
    ],
    "gates": {
     "history": {
@@ -1429,8 +1404,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -1441,14 +1415,14 @@
    "sic": "3480",
    "group": "Aerospace & Defense",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2023-05-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:45.160Z",
    "flags": [
     "tax rate -557.0%",
-    "terminal value 169.2% of EV",
-    "DCF value per share -5.68"
+    "terminal value 149.9% of EV",
+    "DCF value per share -2.77"
    ],
    "gates": {
     "history": {
@@ -1470,8 +1444,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -1494,7 +1467,7 @@
    "sic": "5531",
    "group": "Automotive Retail",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1997-01-02",
    "fiscalYearEnd": "0829",
    "capturedAt": "2026-12-09T04:13:45.198Z",
@@ -1519,8 +1492,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -1531,12 +1503,12 @@
    "sic": "3721",
    "group": "Aerospace & Defense",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:45.278Z",
    "flags": [
-    "DCF value per share -166.47"
+    "DCF value per share -143.56"
    ],
    "gates": {
     "history": {
@@ -1558,8 +1530,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -1582,7 +1553,7 @@
    "sic": "3411",
    "group": "Metal, Glass & Plastic Containers",
    "gicsSector": "Materials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1984-10-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:45.317Z",
@@ -1609,8 +1580,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -1621,7 +1591,7 @@
    "sic": "3841",
    "group": "Health Care Equipment",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1972-09-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:45.364Z",
@@ -1648,8 +1618,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -1660,7 +1629,7 @@
    "sic": "5731",
    "group": "Computer & Electronics Retail",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1999-06-29",
    "fiscalYearEnd": "0130",
    "capturedAt": "2026-12-09T04:13:45.408Z",
@@ -1685,8 +1654,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -1697,7 +1665,7 @@
    "sic": "3841",
    "group": "Health Care Equipment",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1972-09-30",
    "fiscalYearEnd": "0930",
    "capturedAt": "2026-12-09T04:13:45.444Z",
@@ -1725,8 +1693,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -1737,12 +1704,12 @@
    "sic": "3620",
    "group": "Electrical Components & Equipment",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2026-09-21",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:45.475Z",
    "flags": [
-    "DCF value per share -6.25"
+    "DCF value per share -7.64"
    ],
    "gates": {
     "history": {
@@ -1764,8 +1731,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -1788,7 +1754,7 @@
    "sic": "2080",
    "group": "Distillers & Vintners",
    "gicsSector": "Consumer Staples",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1982-10-31",
    "fiscalYearEnd": "0430",
    "capturedAt": "2026-12-09T04:13:45.510Z",
@@ -1813,8 +1779,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -1825,7 +1790,7 @@
    "sic": "2070",
    "group": "Agricultural Products & Services",
    "gicsSector": "Consumer Staples",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2023-03-15",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:45.562Z",
@@ -1852,8 +1817,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -1864,7 +1828,7 @@
    "sic": "2836",
    "group": "Biotechnology",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2003-11-13",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:45.607Z",
@@ -1891,8 +1855,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -1903,7 +1866,7 @@
    "sic": "4700",
    "group": "Hotels, Resorts & Cruise Lines",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2009-11-06",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:45.642Z",
@@ -1928,8 +1891,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -1940,7 +1902,7 @@
    "sic": "3533",
    "group": "Oil & Gas Equipment & Services",
    "gicsSector": "Energy",
-   "state": "pending",
+   "state": "not-covered",
    "addedToIndex": "2017-07-07",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:45.672Z",
@@ -1971,7 +1933,9 @@
      "pass": false,
      "detail": "no saved price"
     }
-   }
+   },
+   "reason": "Not covered yet: its share counts and earnings per share are filed only by share class, which the SEC's structured data leaves out. Reading them from the filing itself is planned.",
+   "manual": true
   },
   {
    "ticker": "BLK",
@@ -1992,7 +1956,7 @@
    "sic": "2834",
    "group": "Pharmaceuticals",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:45.724Z",
@@ -2019,8 +1983,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -2043,7 +2006,7 @@
    "sic": "7389",
    "group": "Data Processing & Outsourced Services",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2018-06-18",
    "fiscalYearEnd": "0630",
    "capturedAt": "2026-12-09T04:13:45.762Z",
@@ -2068,8 +2031,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -2104,7 +2066,7 @@
    "sic": "3841",
    "group": "Health Care Equipment",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1995-02-24",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:45.806Z",
@@ -2129,8 +2091,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -2177,7 +2138,7 @@
    "sic": "5122",
    "group": "Health Care Distributors",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered-with-notes",
    "addedToIndex": "1997-05-27",
    "fiscalYearEnd": "0630",
    "capturedAt": "2026-12-09T04:13:45.851Z",
@@ -2203,10 +2164,10 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
-   }
+   },
+   "note": "The SEC's structured data lacks Cardinal Health's March 2026 quarterly report, so that quarter is missing."
   },
   {
    "ticker": "CARR",
@@ -2215,7 +2176,7 @@
    "sic": "3585",
    "group": "Building Products",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2020-04-03",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:45.878Z",
@@ -2240,8 +2201,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -2252,7 +2212,7 @@
    "sic": "5500",
    "group": "Food Retail",
    "gicsSector": "Consumer Staples",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2026-04-09",
    "fiscalYearEnd": "0430",
    "capturedAt": "2026-12-09T04:13:45.910Z",
@@ -2279,8 +2239,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -2352,7 +2311,7 @@
    "sic": "6500",
    "group": "Real Estate Services",
    "gicsSector": "Real Estate",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2006-11-10",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:46.010Z",
@@ -2377,8 +2336,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -2401,7 +2359,7 @@
    "sic": "4400",
    "group": "Hotels, Resorts & Cruise Lines",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1998-12-22",
    "fiscalYearEnd": "1130",
    "capturedAt": "2026-12-09T04:13:46.044Z",
@@ -2426,8 +2384,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -2438,7 +2395,7 @@
    "sic": "7372",
    "group": "Application Software",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2017-09-18",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:46.085Z",
@@ -2463,8 +2420,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -2475,7 +2431,7 @@
    "sic": "5961",
    "group": "Technology Distributors",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2019-09-23",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:46.118Z",
@@ -2500,8 +2456,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -2512,7 +2467,7 @@
    "sic": "4911",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2022-02-02",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:46.142Z",
@@ -2537,8 +2492,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -2549,7 +2503,7 @@
    "sic": "2870",
    "group": "Fertilizers & Agricultural Chemicals",
    "gicsSector": "Materials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2008-08-27",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:46.180Z",
@@ -2574,8 +2528,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -2598,7 +2551,7 @@
    "sic": "2840",
    "group": "Household Products",
    "gicsSector": "Consumer Staples",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2015-12-29",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:46.219Z",
@@ -2623,8 +2576,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -2635,7 +2587,7 @@
    "sic": "4731",
    "group": "Air Freight & Logistics",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2007-03-02",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:46.258Z",
@@ -2660,8 +2612,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -2672,12 +2623,12 @@
    "sic": "4841",
    "group": "Cable & Satellite",
    "gicsSector": "Communication Services",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2016-09-08",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:46.293Z",
    "flags": [
-    "DCF value per share -27.95"
+    "DCF value per share -66.44"
    ],
    "gates": {
     "history": {
@@ -2699,8 +2650,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -2711,7 +2661,7 @@
    "sic": "6324",
    "group": "Health Care Services",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1976-06-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:46.320Z",
@@ -2736,8 +2686,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -2748,11 +2697,13 @@
    "sic": "3661",
    "group": "Communications Equipment",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2026-02-09",
    "fiscalYearEnd": "1031",
    "capturedAt": "2026-12-09T04:13:46.355Z",
-   "flags": [],
+   "flags": [
+    "DCF 0.09x the share price"
+   ],
    "gates": {
     "history": {
      "pass": true
@@ -2773,8 +2724,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -2797,7 +2747,7 @@
    "sic": "2844",
    "group": "Household Products",
    "gicsSector": "Consumer Staples",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:46.398Z",
@@ -2822,8 +2772,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -2834,10 +2783,10 @@
    "sic": "2842",
    "group": "Household Products",
    "gicsSector": "Consumer Staples",
-   "state": "pending",
+   "state": "covered-with-notes",
    "addedToIndex": "1969-03-31",
    "fiscalYearEnd": "0630",
-   "capturedAt": "2026-12-09T04:13:46.439Z",
+   "capturedAt": "2026-12-09T04:17:05.036Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -2862,10 +2811,10 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
-   }
+   },
+   "note": "The SEC's structured data does not yet include Clorox's reports after March 2026, so its figures end there."
   },
   {
    "ticker": "CMCSA",
@@ -2874,7 +2823,7 @@
    "sic": "4841",
    "group": "Cable & Satellite",
    "gicsSector": "Communication Services",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2002-11-19",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:46.483Z",
@@ -2899,8 +2848,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -2923,7 +2871,7 @@
    "sic": "5812",
    "group": "Restaurants",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2011-04-28",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:46.518Z",
@@ -2948,8 +2896,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -2960,7 +2907,7 @@
    "sic": "3510",
    "group": "Construction Machinery & Heavy Transportation Equipment",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1965-03-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:46.562Z",
@@ -2987,8 +2934,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -2999,7 +2945,7 @@
    "sic": "4931",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:46.609Z",
@@ -3024,8 +2970,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -3036,7 +2981,7 @@
    "sic": "6324",
    "group": "Managed Health Care",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2016-03-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:46.654Z",
@@ -3063,8 +3008,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -3075,14 +3019,14 @@
    "sic": "4911",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1985-07-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:46.710Z",
    "flags": [
     "capex 52.0% of revenue",
-    "terminal value 136.3% of EV",
-    "DCF value per share -2.26"
+    "terminal value 134.1% of EV",
+    "DCF value per share -1.23"
    ],
    "gates": {
     "history": {
@@ -3104,8 +3048,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -3128,12 +3071,13 @@
    "sic": "3827",
    "group": "Electronic Components",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2026-03-23",
    "fiscalYearEnd": "0630",
    "capturedAt": "2026-12-09T04:13:46.754Z",
    "flags": [
-    "operating-income-derived (FY2026)"
+    "operating-income-derived (FY2026)",
+    "DCF 0.13x the share price"
    ],
    "gates": {
     "history": {
@@ -3155,8 +3099,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -3179,7 +3122,7 @@
    "sic": "3851",
    "group": "Health Care Supplies",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2016-09-23",
    "fiscalYearEnd": "1031",
    "capturedAt": "2026-12-09T04:13:46.795Z",
@@ -3204,8 +3147,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -3216,13 +3158,14 @@
    "sic": "2911",
    "group": "Oil & Gas Exploration & Production",
    "gicsSector": "Energy",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:46.845Z",
    "flags": [
     "EBITDA margin 80.0%",
-    "operating-income-derived (FY2025)"
+    "operating-income-derived (FY2025)",
+    "DCF 5.55x the share price"
    ],
    "gates": {
     "history": {
@@ -3244,8 +3187,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -3256,7 +3198,7 @@
    "sic": "5122",
    "group": "Health Care Distributors",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2001-08-30",
    "fiscalYearEnd": "0930",
    "capturedAt": "2026-12-09T04:13:46.890Z",
@@ -3281,8 +3223,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -3330,7 +3271,7 @@
    "sic": "7389",
    "group": "Transaction & Payment Processing Services",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2018-06-20",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:46.974Z",
@@ -3355,8 +3296,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -3367,7 +3307,7 @@
    "sic": "5500",
    "group": "Diversified Support Services",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2018-07-02",
    "fiscalYearEnd": "0731",
    "capturedAt": "2026-12-09T04:13:47.016Z",
@@ -3392,8 +3332,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -3416,7 +3355,7 @@
    "sic": "3241",
    "group": "Construction Materials",
    "gicsSector": "Materials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2025-12-22",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:47.037Z",
@@ -3441,8 +3380,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -3453,11 +3391,13 @@
    "sic": "8731",
    "group": "Life Sciences Tools & Services",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2021-05-14",
    "fiscalYearEnd": "1227",
    "capturedAt": "2026-12-09T04:13:47.081Z",
-   "flags": [],
+   "flags": [
+    "DCF 0.13x the share price"
+   ],
    "gates": {
     "history": {
      "pass": true
@@ -3478,8 +3418,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -3527,13 +3466,14 @@
    "sic": "7372",
    "group": "Systems Software",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2024-06-24",
    "fiscalYearEnd": "0131",
    "capturedAt": "2026-12-09T04:13:47.152Z",
    "flags": [
     "no D&A found",
-    "EBITDA not positive"
+    "EBITDA not positive",
+    "DCF value per share -50.56"
    ],
    "gates": {
     "history": {
@@ -3555,8 +3495,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -3567,7 +3506,7 @@
    "sic": "3576",
    "group": "Communications Equipment",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1993-12-01",
    "fiscalYearEnd": "0731",
    "capturedAt": "2026-12-09T04:13:47.203Z",
@@ -3592,8 +3531,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -3604,13 +3542,14 @@
    "sic": "7389",
    "group": "Real Estate Services",
    "gicsSector": "Real Estate",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2022-09-19",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:47.242Z",
    "flags": [
     "tax rate 76.7%",
-    "terminal value 198.9% of EV"
+    "terminal value 198.5% of EV",
+    "DCF 0.01x the share price"
    ],
    "gates": {
     "history": {
@@ -3632,8 +3571,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -3644,7 +3582,7 @@
    "sic": "4011",
    "group": "Rail Transportation",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:47.276Z",
@@ -3669,8 +3607,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -3681,7 +3618,7 @@
    "sic": "2320",
    "group": "Diversified Support Services",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2001-03-01",
    "fiscalYearEnd": "0531",
    "capturedAt": "2026-12-09T04:13:47.315Z",
@@ -3706,8 +3643,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -3718,7 +3654,7 @@
    "sic": "7371",
    "group": "IT Consulting & Other Services",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2006-11-17",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:47.363Z",
@@ -3743,8 +3679,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -3755,12 +3690,13 @@
    "sic": "5500",
    "group": "Automotive Retail",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2025-12-22",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:47.412Z",
    "flags": [
-    "no D&A found"
+    "no D&A found",
+    "DCF value per share -3.75"
    ],
    "gates": {
     "history": {
@@ -3782,8 +3718,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -3794,7 +3729,7 @@
    "sic": "5912",
    "group": "Health Care Services",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:47.466Z",
@@ -3819,8 +3754,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -3831,7 +3765,7 @@
    "sic": "2911",
    "group": "Integrated Oil & Gas",
    "gicsSector": "Energy",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:47.514Z",
@@ -3858,8 +3792,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -3870,7 +3803,7 @@
    "sic": "4911",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2016-11-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:47.573Z",
@@ -3897,8 +3830,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -3909,7 +3841,7 @@
    "sic": "4512",
    "group": "Passenger Airlines",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2013-09-11",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:47.608Z",
@@ -3934,8 +3866,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -3946,12 +3877,13 @@
    "sic": "7389",
    "group": "Specialized Consumer Services",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2025-03-24",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:47.634Z",
    "flags": [
-    "terminal value -8.4% of EV"
+    "terminal value -8.9% of EV",
+    "DCF 0.14x the share price"
    ],
    "gates": {
     "history": {
@@ -3973,8 +3905,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -3985,7 +3916,7 @@
    "sic": "2821",
    "group": "Industrial Conglomerates",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2019-06-03",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:47.668Z",
@@ -4013,8 +3944,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -4025,11 +3955,13 @@
    "sic": "7372",
    "group": "Application Software",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2025-07-09",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:47.690Z",
-   "flags": [],
+   "flags": [
+    "DCF 0.07x the share price"
+   ],
    "gates": {
     "history": {
      "pass": true
@@ -4050,8 +3982,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -4062,7 +3993,7 @@
    "sic": "3523",
    "group": "Agricultural & Farm Machinery",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "not-covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1031",
    "capturedAt": "2026-12-09T04:13:47.739Z",
@@ -4093,7 +4024,9 @@
      "pass": false,
      "detail": "no saved price"
     }
-   }
+   },
+   "reason": "Not covered yet: its debt is filed under finance-segment or company-specific tags that the SEC's structured data leaves out, so its enterprise value cannot be built reliably. Reading the filing itself is planned.",
+   "manual": true
   },
   {
    "ticker": "DECK",
@@ -4102,7 +4035,7 @@
    "sic": "3021",
    "group": "Footwear",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2024-03-18",
    "fiscalYearEnd": "0331",
    "capturedAt": "2026-12-09T04:13:47.779Z",
@@ -4127,8 +4060,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -4139,7 +4071,7 @@
    "sic": "3571",
    "group": "Technology Hardware, Storage & Peripherals",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2024-09-23",
    "fiscalYearEnd": "0129",
    "capturedAt": "2026-12-09T04:13:47.812Z",
@@ -4164,8 +4096,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -4176,7 +4107,7 @@
    "sic": "5331",
    "group": "Consumer Staples Merchandise Retail",
    "gicsSector": "Consumer Staples",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2012-12-03",
    "fiscalYearEnd": "0129",
    "capturedAt": "2026-12-09T04:13:47.843Z",
@@ -4201,8 +4132,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -4213,7 +4143,7 @@
    "sic": "8071",
    "group": "Health Care Services",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2002-12-12",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:47.887Z",
@@ -4238,8 +4168,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -4250,7 +4179,7 @@
    "sic": "1531",
    "group": "Homebuilding",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2005-06-22",
    "fiscalYearEnd": "0930",
    "capturedAt": "2026-12-09T04:13:47.922Z",
@@ -4277,8 +4206,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -4289,7 +4217,7 @@
    "sic": "3823",
    "group": "Life Sciences Tools & Services",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1998-11-18",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:47.966Z",
@@ -4314,8 +4242,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -4375,7 +4302,7 @@
    "sic": "5331",
    "group": "Consumer Staples Merchandise Retail",
    "gicsSector": "Consumer Staples",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2011-12-19",
    "fiscalYearEnd": "0130",
    "capturedAt": "2026-12-09T04:13:48.029Z",
@@ -4400,8 +4327,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -4424,7 +4350,7 @@
    "sic": "3530",
    "group": "Industrial Machinery & Supplies & Components",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1985-10-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:48.073Z",
@@ -4449,8 +4375,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -4461,7 +4386,7 @@
    "sic": "2821",
    "group": "Commodity Chemicals",
    "gicsSector": "Materials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2019-04-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:48.114Z",
@@ -4488,8 +4413,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -4500,7 +4424,7 @@
    "sic": "5140",
    "group": "Restaurants",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2020-05-12",
    "fiscalYearEnd": "0102",
    "capturedAt": "2026-12-09T04:13:48.152Z",
@@ -4525,8 +4449,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -4537,7 +4460,7 @@
    "sic": "5812",
    "group": "Restaurants",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1995-05-31",
    "fiscalYearEnd": "0530",
    "capturedAt": "2026-12-09T04:13:48.189Z",
@@ -4562,8 +4485,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -4574,7 +4496,7 @@
    "sic": "4911",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:48.243Z",
@@ -4599,8 +4521,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -4611,7 +4532,7 @@
    "sic": "4931",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1976-06-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:48.609Z",
@@ -4639,8 +4560,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -4651,7 +4571,7 @@
    "sic": "8090",
    "group": "Health Care Services",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2008-07-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:48.654Z",
@@ -4676,8 +4596,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -4688,7 +4607,7 @@
    "sic": "1311",
    "group": "Oil & Gas Exploration & Production",
    "gicsSector": "Energy",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2000-08-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:48.699Z",
@@ -4715,8 +4634,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -4727,7 +4645,7 @@
    "sic": "3841",
    "group": "Health Care Equipment",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2020-05-12",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:48.735Z",
@@ -4752,8 +4670,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -4764,7 +4681,7 @@
    "sic": "7389",
    "group": "Broadline Retail",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2002-07-22",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:48.776Z",
@@ -4789,8 +4706,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -4801,14 +4717,14 @@
    "sic": "4899",
    "group": "Wireless Telecommunication Services",
    "gicsSector": "Communication Services",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2026-03-23",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:48.815Z",
    "flags": [
     "EBITDA margin -107.5%",
     "EBITDA not positive",
-    "DCF value per share -228.65"
+    "DCF value per share -240.08"
    ],
    "gates": {
     "history": {
@@ -4830,8 +4746,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -4842,7 +4757,7 @@
    "sic": "2840",
    "group": "Specialty Chemicals",
    "gicsSector": "Materials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1989-01-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:48.859Z",
@@ -4867,8 +4782,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -4879,7 +4793,7 @@
    "sic": "4931",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:48.903Z",
@@ -4904,8 +4818,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -4916,7 +4829,7 @@
    "sic": "7320",
    "group": "Research & Consulting Services",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1997-06-19",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:48.944Z",
@@ -4941,8 +4854,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -4965,12 +4877,12 @@
    "sic": "4911",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:48.991Z",
    "flags": [
-    "terminal value 96.6% of EV"
+    "terminal value 96.9% of EV"
    ],
    "gates": {
     "history": {
@@ -4992,8 +4904,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -5004,7 +4915,7 @@
    "sic": "2844",
    "group": "Personal Care Products",
    "gicsSector": "Consumer Staples",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2006-01-05",
    "fiscalYearEnd": "0630",
    "capturedAt": "2026-12-09T04:13:49.027Z",
@@ -5031,8 +4942,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -5043,7 +4953,7 @@
    "sic": "6324",
    "group": "Managed Health Care",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2002-07-25",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:49.078Z",
@@ -5068,8 +4978,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -5080,7 +4989,7 @@
    "sic": "1731",
    "group": "Construction & Engineering",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2025-09-22",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:49.121Z",
@@ -5105,8 +5014,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -5117,7 +5025,7 @@
    "sic": "3600",
    "group": "Electrical Components & Equipment",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1965-03-31",
    "fiscalYearEnd": "0930",
    "capturedAt": "2026-12-09T04:13:49.399Z",
@@ -5144,8 +5052,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -5156,7 +5063,7 @@
    "sic": "1311",
    "group": "Oil & Gas Exploration & Production",
    "gicsSector": "Energy",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2000-11-02",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:49.444Z",
@@ -5181,8 +5088,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -5205,7 +5111,7 @@
    "sic": "1311",
    "group": "Oil & Gas Exploration & Production",
    "gicsSector": "Energy",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2022-10-03",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:49.486Z",
@@ -5230,8 +5136,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -5254,12 +5159,12 @@
    "sic": "4911",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2009-07-24",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:49.529Z",
    "flags": [
-    "terminal value 105.1% of EV"
+    "terminal value 104.8% of EV"
    ],
    "gates": {
     "history": {
@@ -5281,8 +5186,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -5305,7 +5209,7 @@
    "sic": "3590",
    "group": "Electrical Components & Equipment",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:49.561Z",
@@ -5332,8 +5236,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -5344,13 +5247,13 @@
    "sic": "4911",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:49.817Z",
    "flags": [
     "capex 59.4% of revenue",
-    "terminal value 110.6% of EV"
+    "terminal value 110.3% of EV"
    ],
    "gates": {
     "history": {
@@ -5372,8 +5275,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -5384,13 +5286,13 @@
    "sic": "4931",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2018-06-05",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:49.855Z",
    "flags": [
     "capex 46.9% of revenue",
-    "terminal value 103.5% of EV"
+    "terminal value 103.4% of EV"
    ],
    "gates": {
     "history": {
@@ -5412,8 +5314,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -5424,7 +5325,7 @@
    "sic": "3842",
    "group": "Health Care Equipment",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2011-04-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:49.895Z",
@@ -5449,8 +5350,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -5461,13 +5361,13 @@
    "sic": "4931",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:50.113Z",
    "flags": [
     "capex 35.2% of revenue",
-    "terminal value 102.6% of EV"
+    "terminal value 102.4% of EV"
    ],
    "gates": {
     "history": {
@@ -5489,8 +5389,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -5501,7 +5400,7 @@
    "sic": "1311",
    "group": "Oil & Gas Exploration & Production",
    "gicsSector": "Energy",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2025-03-24",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:50.161Z",
@@ -5528,8 +5427,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -5540,7 +5438,7 @@
    "sic": "4731",
    "group": "Air Freight & Logistics",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2007-10-10",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:50.206Z",
@@ -5565,8 +5463,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -5577,7 +5474,7 @@
    "sic": "4700",
    "group": "Hotels, Resorts & Cruise Lines",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2007-10-02",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:50.242Z",
@@ -5602,8 +5499,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -5626,7 +5522,7 @@
    "sic": "3711",
    "group": "Automobile Manufacturers",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "not-covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:50.293Z",
@@ -5655,7 +5551,9 @@
      "pass": false,
      "detail": "no saved price"
     }
-   }
+   },
+   "reason": "Not covered yet: its debt is filed under finance-segment or company-specific tags that the SEC's structured data leaves out, so its enterprise value cannot be built reliably. Reading the filing itself is planned.",
+   "manual": true
   },
   {
    "ticker": "FANG",
@@ -5664,7 +5562,7 @@
    "sic": "1311",
    "group": "Oil & Gas Exploration & Production",
    "gicsSector": "Energy",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2018-12-03",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:50.334Z",
@@ -5689,8 +5587,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -5701,7 +5598,7 @@
    "sic": "5200",
    "group": "Trading Companies & Distributors",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2008-09-15",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:50.369Z",
@@ -5726,8 +5623,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -5738,7 +5634,7 @@
    "sic": "1000",
    "group": "Copper",
    "gicsSector": "Materials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2011-07-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:50.415Z",
@@ -5763,8 +5659,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -5775,7 +5670,7 @@
    "sic": "7370",
    "group": "Financial Exchanges & Data",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2021-12-20",
    "fiscalYearEnd": "0831",
    "capturedAt": "2026-12-09T04:13:50.453Z",
@@ -5800,8 +5695,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -5812,7 +5706,7 @@
    "sic": "4513",
    "group": "Air Freight & Logistics",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered-with-notes",
    "addedToIndex": "1980-12-31",
    "fiscalYearEnd": "0531",
    "capturedAt": "2026-12-09T04:13:50.496Z",
@@ -5840,10 +5734,10 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
-   }
+   },
+   "note": "FedEx is moving its fiscal year end to December; the four-month transition period is not shown as a quarter."
   },
   {
    "ticker": "FDXF",
@@ -5852,7 +5746,7 @@
    "sic": "4513",
    "group": "Cargo Ground Transportation",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered-with-notes",
    "addedToIndex": "2026-06-01",
    "fiscalYearEnd": "0531",
    "capturedAt": "2026-12-09T04:13:50.508Z",
@@ -5878,10 +5772,10 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
-   }
+   },
+   "note": "FedEx Freight was spun off from FedEx on June 1, 2026: its earlier years are carve-out figures, and it has filed one quarterly report."
   },
   {
    "ticker": "FE",
@@ -5890,12 +5784,12 @@
    "sic": "4911",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1997-11-28",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:50.558Z",
    "flags": [
-    "terminal value 104.0% of EV"
+    "terminal value 103.7% of EV"
    ],
    "gates": {
     "history": {
@@ -5917,8 +5811,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -5929,7 +5822,7 @@
    "sic": "5070",
    "group": "Trading Companies & Distributors",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered-with-notes",
    "addedToIndex": "2026-08-05",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:50.582Z",
@@ -5957,10 +5850,10 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
-   }
+   },
+   "note": "Ferguson moved its fiscal year end from July to December in 2025; the transition period is not shown as a quarter, and the latest quarters await its first December-year 10-K."
   },
   {
    "ticker": "FFIV",
@@ -5969,7 +5862,7 @@
    "sic": "3576",
    "group": "Communications Equipment",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2010-12-20",
    "fiscalYearEnd": "0930",
    "capturedAt": "2026-12-09T04:13:50.627Z",
@@ -5994,8 +5887,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -6006,7 +5898,7 @@
    "sic": "7389",
    "group": "Application Software",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2023-03-20",
    "fiscalYearEnd": "0930",
    "capturedAt": "2026-12-09T04:13:50.662Z",
@@ -6031,8 +5923,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -6043,7 +5934,7 @@
    "sic": "7389",
    "group": "Transaction & Payment Processing Services",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2006-11-10",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:50.707Z",
@@ -6068,8 +5959,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -6080,7 +5970,7 @@
    "sic": "7389",
    "group": "Transaction & Payment Processing Services",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2001-04-02",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:50.750Z",
@@ -6107,8 +5997,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -6131,13 +6020,14 @@
    "sic": "1731",
    "group": "Construction & Engineering",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2025-12-22",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:50.785Z",
    "flags": [
     "revenue growth -73.9%",
-    "tax rate 130.2%"
+    "tax rate 130.2%",
+    "DCF 0.16x the share price"
    ],
    "gates": {
     "history": {
@@ -6159,8 +6049,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -6171,7 +6060,7 @@
    "sic": "3672",
    "group": "Electronic Manufacturing Services",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2026-06-22",
    "fiscalYearEnd": "0331",
    "capturedAt": "2026-12-09T04:13:50.827Z",
@@ -6196,8 +6085,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -6208,7 +6096,7 @@
    "sic": "4833",
    "group": "Broadcasting",
    "gicsSector": "Communication Services",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2019-03-19",
    "fiscalYearEnd": "0630",
    "otherClasses": [
@@ -6238,8 +6126,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -6262,12 +6149,12 @@
    "sic": "3674",
    "group": "Semiconductors",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2022-12-19",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:50.891Z",
    "flags": [
-    "terminal value 98.1% of EV"
+    "terminal value 98.0% of EV"
    ],
    "gates": {
     "history": {
@@ -6289,8 +6176,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -6301,7 +6187,7 @@
    "sic": "3577",
    "group": "Systems Software",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2018-10-11",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:50.928Z",
@@ -6326,8 +6212,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -6338,7 +6223,7 @@
    "sic": "3823",
    "group": "Industrial Machinery & Supplies & Components",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2016-07-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:50.956Z",
@@ -6363,8 +6248,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -6375,7 +6259,7 @@
    "sic": "3730",
    "group": "Aerospace & Defense",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:50.995Z",
@@ -6400,8 +6284,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -6412,7 +6295,7 @@
    "sic": "7373",
    "group": "Internet Services & Infrastructure",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2024-06-24",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:51.026Z",
@@ -6437,8 +6320,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -6449,7 +6331,7 @@
    "sic": "3600",
    "group": "Aerospace & Defense",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:51.082Z",
@@ -6476,8 +6358,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -6488,7 +6369,7 @@
    "sic": "3844",
    "group": "Health Care Equipment",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2023-01-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:51.101Z",
@@ -6513,8 +6394,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -6525,7 +6405,7 @@
    "sic": "7372",
    "group": "Systems Software",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2003-03-25",
    "fiscalYearEnd": "0328",
    "capturedAt": "2026-12-09T04:13:51.143Z",
@@ -6550,8 +6430,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -6562,12 +6441,13 @@
    "sic": "3600",
    "group": "Heavy Electrical Equipment",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2024-04-02",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:51.161Z",
    "flags": [
-    "tax rate -72.5%"
+    "tax rate -72.5%",
+    "DCF 0.13x the share price"
    ],
    "gates": {
     "history": {
@@ -6589,8 +6469,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -6601,7 +6480,7 @@
    "sic": "2836",
    "group": "Biotechnology",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2004-07-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:51.209Z",
@@ -6626,8 +6505,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -6638,13 +6516,14 @@
    "sic": "2040",
    "group": "Packaged Foods & Meats",
    "gicsSector": "Consumer Staples",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "0530",
    "capturedAt": "2026-12-09T04:13:51.255Z",
    "flags": [
     "net debt 9.1x EBITDA",
-    "tax rate 102.2%"
+    "tax rate 102.2%",
+    "DCF 12.71x the share price"
    ],
    "gates": {
     "history": {
@@ -6666,8 +6545,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -6690,11 +6568,13 @@
    "sic": "3357",
    "group": "Electronic Components",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1995-02-27",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:51.296Z",
-   "flags": [],
+   "flags": [
+    "DCF 0.18x the share price"
+   ],
    "gates": {
     "history": {
      "pass": true
@@ -6715,8 +6595,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -6727,7 +6606,7 @@
    "sic": "3711",
    "group": "Automobile Manufacturers",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2013-06-06",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:51.340Z",
@@ -6752,8 +6631,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -6764,7 +6642,7 @@
    "sic": "3621",
    "group": "Heavy Electrical Equipment",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2021-03-22",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:51.379Z",
@@ -6789,8 +6667,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -6841,7 +6718,7 @@
    "sic": "5013",
    "group": "Distributors",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1973-12-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:51.447Z",
@@ -6868,8 +6745,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -6880,7 +6756,7 @@
    "sic": "7389",
    "group": "Transaction & Payment Processing Services",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2016-04-25",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:51.492Z",
@@ -6905,8 +6781,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -6917,7 +6792,7 @@
    "sic": "3812",
    "group": "Consumer Electronics",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2012-12-12",
    "fiscalYearEnd": "1226",
    "capturedAt": "2026-12-09T04:13:51.539Z",
@@ -6944,8 +6819,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -6968,7 +6842,7 @@
    "sic": "5000",
    "group": "Industrial Machinery & Supplies & Components",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1981-06-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:51.579Z",
@@ -6993,8 +6867,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -7005,7 +6878,7 @@
    "sic": "1389",
    "group": "Oil & Gas Equipment & Services",
    "gicsSector": "Energy",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:51.617Z",
@@ -7030,8 +6903,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -7042,14 +6914,14 @@
    "sic": "3944",
    "group": "Leisure Products",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1984-09-30",
    "fiscalYearEnd": "1227",
    "capturedAt": "2026-12-09T04:13:51.656Z",
    "flags": [
     "net debt 17.0x EBITDA",
     "ltm-mixes-bases (LTM)",
-    "DCF value per share -36.19"
+    "DCF value per share -36.69"
    ],
    "gates": {
     "history": {
@@ -7071,8 +6943,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -7183,7 +7054,7 @@
    "sic": "3730",
    "group": "Aerospace & Defense",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2018-01-03",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:51.767Z",
@@ -7208,8 +7079,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -7220,7 +7090,7 @@
    "sic": "7011",
    "group": "Hotels, Resorts & Cruise Lines",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2017-06-19",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:51.804Z",
@@ -7245,8 +7115,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -7257,7 +7126,7 @@
    "sic": "3724",
    "group": "Industrial Conglomerates",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:51.852Z",
@@ -7285,8 +7154,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -7324,7 +7192,7 @@
    "sic": "3570",
    "group": "Technology Hardware, Storage & Peripherals",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2015-11-02",
    "fiscalYearEnd": "1031",
    "capturedAt": "2026-12-09T04:13:51.885Z",
@@ -7351,8 +7219,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -7363,7 +7230,7 @@
    "sic": "3570",
    "group": "Technology Hardware, Storage & Peripherals",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1974-12-31",
    "fiscalYearEnd": "1031",
    "capturedAt": "2026-12-09T04:13:51.930Z",
@@ -7388,8 +7255,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -7400,7 +7266,7 @@
    "sic": "2011",
    "group": "Packaged Foods & Meats",
    "gicsSector": "Consumer Staples",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2009-03-04",
    "fiscalYearEnd": "1025",
    "capturedAt": "2026-12-09T04:13:51.972Z",
@@ -7425,8 +7291,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -7437,7 +7302,7 @@
    "sic": "5047",
    "group": "Health Care Distributors",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2015-03-17",
    "fiscalYearEnd": "1226",
    "capturedAt": "2026-12-09T04:13:52.018Z",
@@ -7462,8 +7327,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -7486,7 +7350,7 @@
    "sic": "2060",
    "group": "Packaged Foods & Meats",
    "gicsSector": "Consumer Staples",
-   "state": "pending",
+   "state": "not-covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:52.059Z",
@@ -7517,7 +7381,9 @@
      "pass": false,
      "detail": "no saved price"
     }
-   }
+   },
+   "reason": "Not covered yet: its share counts and earnings per share are filed only by share class, which the SEC's structured data leaves out. Reading them from the filing itself is planned.",
+   "manual": true
   },
   {
    "ticker": "HUBB",
@@ -7526,7 +7392,7 @@
    "sic": "3670",
    "group": "Industrial Machinery & Supplies & Components",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2023-10-18",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:52.102Z",
@@ -7551,8 +7417,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -7563,7 +7428,7 @@
    "sic": "6324",
    "group": "Managed Health Care",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2012-12-10",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:52.148Z",
@@ -7588,8 +7453,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -7600,7 +7464,7 @@
    "sic": "3350",
    "group": "Aerospace & Defense",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2016-10-21",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:52.196Z",
@@ -7625,8 +7489,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -7649,7 +7512,7 @@
    "sic": "3570",
    "group": "IT Consulting & Other Services",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:52.243Z",
@@ -7676,8 +7539,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -7700,7 +7562,7 @@
    "sic": "2835",
    "group": "Health Care Equipment",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2017-01-05",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:52.284Z",
@@ -7725,8 +7587,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -7737,7 +7598,7 @@
    "sic": "3561",
    "group": "Industrial Machinery & Supplies & Components",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2019-08-09",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:52.328Z",
@@ -7762,8 +7623,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -7774,7 +7634,7 @@
    "sic": "2860",
    "group": "Specialty Chemicals",
    "gicsSector": "Materials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1976-03-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:52.369Z",
@@ -7803,8 +7663,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -7815,12 +7674,12 @@
    "sic": "3826",
    "group": "Life Sciences Tools & Services",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2026-09-21",
    "fiscalYearEnd": "0103",
    "capturedAt": "2026-12-09T04:13:52.405Z",
    "flags": [
-    "DCF value per share -30.19"
+    "DCF value per share -30.21"
    ],
    "gates": {
     "history": {
@@ -7842,8 +7701,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -7854,7 +7712,7 @@
    "sic": "8731",
    "group": "Biotechnology",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2017-02-28",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:52.450Z",
@@ -7879,8 +7737,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -7891,13 +7748,13 @@
    "sic": "3674",
    "group": "Semiconductors",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1976-12-31",
    "fiscalYearEnd": "1226",
    "capturedAt": "2026-12-09T04:13:52.488Z",
    "flags": [
     "tax rate 98.3%",
-    "DCF value per share -16.49"
+    "DCF value per share -16.56"
    ],
    "gates": {
     "history": {
@@ -7919,8 +7776,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -7931,7 +7787,7 @@
    "sic": "7372",
    "group": "Application Software",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2000-12-05",
    "fiscalYearEnd": "0731",
    "capturedAt": "2026-12-09T04:13:52.531Z",
@@ -7956,8 +7812,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -7980,12 +7835,13 @@
    "sic": "2621",
    "group": "Paper & Plastic Packaging Products & Materials",
    "gicsSector": "Materials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:52.579Z",
    "flags": [
-    "operating-income-derived (FY2025)"
+    "operating-income-derived (FY2025)",
+    "DCF 5.23x the share price"
    ],
    "gates": {
     "history": {
@@ -8007,8 +7863,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -8019,7 +7874,7 @@
    "sic": "8731",
    "group": "Life Sciences Tools & Services",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2017-08-29",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:52.618Z",
@@ -8044,8 +7899,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -8056,7 +7910,7 @@
    "sic": "3560",
    "group": "Industrial Machinery & Supplies & Components",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2020-03-03",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:52.646Z",
@@ -8081,8 +7935,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -8105,7 +7958,7 @@
    "sic": "3842",
    "group": "Health Care Equipment",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2008-06-02",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:52.699Z",
@@ -8130,8 +7983,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -8142,7 +7994,7 @@
    "sic": "8741",
    "group": "IT Consulting & Other Services",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2017-04-05",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:52.734Z",
@@ -8167,8 +8019,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -8228,7 +8079,7 @@
    "sic": "1600",
    "group": "Construction & Engineering",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2007-10-26",
    "fiscalYearEnd": "1002",
    "capturedAt": "2026-12-09T04:13:52.822Z",
@@ -8253,8 +8104,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -8265,7 +8115,7 @@
    "sic": "4213",
    "group": "Cargo Ground Transportation",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2015-07-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:52.854Z",
@@ -8290,8 +8140,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -8302,7 +8151,7 @@
    "sic": "3672",
    "group": "Electronic Manufacturing Services",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2023-12-18",
    "fiscalYearEnd": "0831",
    "capturedAt": "2026-12-09T04:13:52.895Z",
@@ -8327,8 +8176,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -8339,7 +8187,7 @@
    "sic": "3585",
    "group": "Building Products",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2010-08-27",
    "fiscalYearEnd": "0930",
    "capturedAt": "2026-12-09T04:13:52.943Z",
@@ -8366,8 +8214,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -8378,7 +8225,7 @@
    "sic": "7373",
    "group": "Transaction & Payment Processing Services",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2018-11-13",
    "fiscalYearEnd": "0630",
    "capturedAt": "2026-12-09T04:13:52.981Z",
@@ -8403,8 +8250,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -8466,7 +8312,7 @@
    "sic": "2080",
    "group": "Soft Drinks & Non-alcoholic Beverages",
    "gicsSector": "Consumer Staples",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2022-06-21",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:53.069Z",
@@ -8491,8 +8337,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -8515,7 +8360,7 @@
    "sic": "3823",
    "group": "Electronic Equipment & Instruments",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2018-11-06",
    "fiscalYearEnd": "1031",
    "capturedAt": "2026-12-09T04:13:53.104Z",
@@ -8540,8 +8385,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -8552,7 +8396,7 @@
    "sic": "2030",
    "group": "Packaged Foods & Meats",
    "gicsSector": "Consumer Staples",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2015-07-06",
    "fiscalYearEnd": "1226",
    "capturedAt": "2026-12-09T04:13:53.137Z",
@@ -8579,8 +8423,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -8615,7 +8458,7 @@
    "sic": "3827",
    "group": "Semiconductor Materials & Equipment",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1997-09-30",
    "fiscalYearEnd": "0630",
    "capturedAt": "2026-12-09T04:13:53.182Z",
@@ -8642,8 +8485,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -8654,7 +8496,7 @@
    "sic": "2670",
    "group": "Household Products",
    "gicsSector": "Consumer Staples",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:53.222Z",
@@ -8679,8 +8521,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -8691,7 +8532,7 @@
    "sic": "4922",
    "group": "Oil & Gas Storage & Transportation",
    "gicsSector": "Energy",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2012-05-25",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:53.262Z",
@@ -8716,8 +8557,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -8765,7 +8605,7 @@
    "sic": "5411",
    "group": "Food Retail",
    "gicsSector": "Consumer Staples",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "0130",
    "capturedAt": "2026-12-09T04:13:53.353Z",
@@ -8790,8 +8630,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -8814,7 +8653,7 @@
    "sic": "7373",
    "group": "Diversified Support Services",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2019-08-09",
    "fiscalYearEnd": "0101",
    "capturedAt": "2026-12-09T04:13:53.398Z",
@@ -8839,8 +8678,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -8851,7 +8689,7 @@
    "sic": "1520",
    "group": "Homebuilding",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2005-10-04",
    "fiscalYearEnd": "1130",
    "capturedAt": "2026-12-09T04:13:53.435Z",
@@ -8878,8 +8716,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -8890,7 +8727,7 @@
    "sic": "8071",
    "group": "Health Care Services",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2004-11-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:53.480Z",
@@ -8915,8 +8752,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -8927,7 +8763,7 @@
    "sic": "3812",
    "group": "Aerospace & Defense",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2008-09-22",
    "fiscalYearEnd": "0102",
    "capturedAt": "2026-12-09T04:13:53.523Z",
@@ -8952,8 +8788,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -8964,7 +8799,7 @@
    "sic": "3585",
    "group": "Building Products",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2024-12-23",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:53.566Z",
@@ -8989,8 +8824,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -9001,7 +8835,7 @@
    "sic": "2810",
    "group": "Industrial Gases",
    "gicsSector": "Materials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1992-07-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:53.592Z",
@@ -9026,8 +8860,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -9038,12 +8871,12 @@
    "sic": "3669",
    "group": "Communications Equipment",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2026-03-23",
    "fiscalYearEnd": "0627",
    "capturedAt": "2026-12-09T04:13:53.626Z",
    "flags": [
-    "DCF value per share -65.69"
+    "DCF value per share -65.48"
    ],
    "gates": {
     "history": {
@@ -9065,8 +8898,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -9077,7 +8909,7 @@
    "sic": "2834",
    "group": "Pharmaceuticals",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1970-12-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:53.663Z",
@@ -9104,8 +8936,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -9153,15 +8984,15 @@
    "sic": "4931",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2016-07-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:53.745Z",
    "flags": [
     "capex 52.2% of revenue",
     "tax rate -22.5%",
-    "terminal value 122.3% of EV",
-    "DCF value per share -2.71"
+    "terminal value 121.0% of EV",
+    "DCF value per share -1.58"
    ],
    "gates": {
     "history": {
@@ -9183,8 +9014,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -9195,7 +9025,7 @@
    "sic": "5211",
    "group": "Home Improvement Retail",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1984-02-29",
    "fiscalYearEnd": "0131",
    "capturedAt": "2026-12-09T04:13:53.783Z",
@@ -9220,8 +9050,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -9232,7 +9061,7 @@
    "sic": "3559",
    "group": "Semiconductor Materials & Equipment",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2012-06-29",
    "fiscalYearEnd": "0627",
    "capturedAt": "2026-12-09T04:13:53.826Z",
@@ -9257,8 +9086,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -9269,7 +9097,7 @@
    "sic": "2300",
    "group": "Apparel, Accessories & Luxury Goods",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2023-10-18",
    "fiscalYearEnd": "0131",
    "capturedAt": "2026-12-09T04:13:53.869Z",
@@ -9294,8 +9122,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -9306,13 +9133,13 @@
    "sic": "4512",
    "group": "Passenger Airlines",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1994-07-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:53.913Z",
    "flags": [
-    "terminal value -43.8% of EV",
-    "DCF value per share -7.30"
+    "terminal value -38.9% of EV",
+    "DCF value per share -7.47"
    ],
    "gates": {
     "history": {
@@ -9334,8 +9161,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -9346,7 +9172,7 @@
    "sic": "7011",
    "group": "Casinos & Gaming",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2019-10-03",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:53.955Z",
@@ -9371,8 +9197,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -9383,7 +9208,7 @@
    "sic": "2860",
    "group": "Specialty Chemicals",
    "gicsSector": "Materials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2012-09-05",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:53.991Z",
@@ -9410,8 +9235,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -9422,11 +9246,13 @@
    "sic": "7900",
    "group": "Movies & Entertainment",
    "gicsSector": "Communication Services",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2019-12-23",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:54.033Z",
-   "flags": [],
+   "flags": [
+    "DCF value per share -229.24"
+   ],
    "gates": {
     "history": {
      "pass": true
@@ -9447,8 +9273,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -9459,7 +9284,7 @@
    "sic": "7389",
    "group": "Transaction & Payment Processing Services",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2008-07-18",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:54.078Z",
@@ -9484,8 +9309,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -9508,7 +9332,7 @@
    "sic": "7011",
    "group": "Hotels, Resorts & Cruise Lines",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1998-05-29",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:54.120Z",
@@ -9533,8 +9357,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -9545,7 +9368,7 @@
    "sic": "3430",
    "group": "Building Products",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1981-06-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:54.162Z",
@@ -9570,8 +9393,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -9621,11 +9443,13 @@
    "sic": "3674",
    "group": "Semiconductors",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2007-09-07",
    "fiscalYearEnd": "0331",
    "capturedAt": "2026-12-09T04:13:54.251Z",
-   "flags": [],
+   "flags": [
+    "DCF 0.12x the share price"
+   ],
    "gates": {
     "history": {
      "pass": true
@@ -9646,8 +9470,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -9658,7 +9481,7 @@
    "sic": "5122",
    "group": "Health Care Distributors",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1999-01-13",
    "fiscalYearEnd": "0331",
    "capturedAt": "2026-12-09T04:13:54.298Z",
@@ -9683,8 +9506,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -9695,7 +9517,7 @@
    "sic": "7320",
    "group": "Financial Exchanges & Data",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1998-07-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:54.345Z",
@@ -9720,8 +9542,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -9732,7 +9553,7 @@
    "sic": "2000",
    "group": "Packaged Foods & Meats",
    "gicsSector": "Consumer Staples",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2012-10-02",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:54.394Z",
@@ -9757,8 +9578,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -9769,7 +9589,7 @@
    "sic": "3845",
    "group": "Health Care Equipment",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1986-10-31",
    "fiscalYearEnd": "0424",
    "capturedAt": "2026-12-09T04:13:54.432Z",
@@ -9794,8 +9614,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -9855,7 +9674,7 @@
    "sic": "7011",
    "group": "Casinos & Gaming",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2017-07-26",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:54.508Z",
@@ -9882,8 +9701,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -9894,7 +9712,7 @@
    "sic": "2090",
    "group": "Packaged Foods & Meats",
    "gicsSector": "Consumer Staples",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2003-03-20",
    "fiscalYearEnd": "1130",
    "capturedAt": "2026-12-09T04:13:54.545Z",
@@ -9919,8 +9737,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -9931,12 +9748,12 @@
    "sic": "1400",
    "group": "Construction Materials",
    "gicsSector": "Materials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2014-07-02",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:54.586Z",
    "flags": [
-    "DCF value per share -27.16"
+    "DCF value per share -47.30"
    ],
    "gates": {
     "history": {
@@ -9958,8 +9775,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -9970,13 +9786,13 @@
    "sic": "3841",
    "group": "Industrial Conglomerates",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:54.636Z",
    "flags": [
-    "terminal value 99.7% of EV",
-    "DCF value per share -32.95"
+    "terminal value 99.6% of EV",
+    "DCF value per share -33.39"
    ],
    "gates": {
     "history": {
@@ -9998,8 +9814,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -10010,7 +9825,7 @@
    "sic": "2086",
    "group": "Soft Drinks & Non-alcoholic Beverages",
    "gicsSector": "Consumer Staples",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2012-06-28",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:54.676Z",
@@ -10035,8 +9850,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -10047,7 +9861,7 @@
    "sic": "2111",
    "group": "Tobacco",
    "gicsSector": "Consumer Staples",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:54.719Z",
@@ -10072,8 +9886,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -10084,13 +9897,13 @@
    "sic": "2870",
    "group": "Fertilizers & Agricultural Chemicals",
    "gicsSector": "Materials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2011-09-26",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:54.763Z",
    "flags": [
     "tax rate 52.7%",
-    "DCF value per share -3.53"
+    "DCF value per share -2.13"
    ],
    "gates": {
     "history": {
@@ -10112,8 +9925,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -10124,7 +9936,7 @@
    "sic": "2911",
    "group": "Oil & Gas Refining & Marketing",
    "gicsSector": "Energy",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2011-07-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:54.808Z",
@@ -10149,8 +9961,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -10161,7 +9972,7 @@
    "sic": "3674",
    "group": "Semiconductors",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2021-02-12",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:54.854Z",
@@ -10186,8 +9997,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -10198,7 +10008,7 @@
    "sic": "2834",
    "group": "Pharmaceuticals",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:54.897Z",
@@ -10225,8 +10035,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -10237,14 +10046,14 @@
    "sic": "2836",
    "group": "Biotechnology",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2021-07-21",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:54.927Z",
    "flags": [
     "EBITDA margin -147.3%",
     "EBITDA not positive",
-    "DCF value per share -49.56"
+    "DCF value per share -56.05"
    ],
    "gates": {
     "history": {
@@ -10266,8 +10075,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -10290,12 +10098,13 @@
    "sic": "3674",
    "group": "Semiconductors",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2026-06-22",
    "fiscalYearEnd": "0130",
    "capturedAt": "2026-12-09T04:13:54.950Z",
    "flags": [
-    "terminal value -13.6% of EV"
+    "terminal value -14.0% of EV",
+    "DCF 0.04x the share price"
    ],
    "gates": {
     "history": {
@@ -10317,8 +10126,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -10341,7 +10149,7 @@
    "sic": "7389",
    "group": "Financial Exchanges & Data",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2018-04-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:54.990Z",
@@ -10366,8 +10174,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -10415,7 +10222,7 @@
    "sic": "3663",
    "group": "Communications Equipment",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:55.087Z",
@@ -10440,8 +10247,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -10464,7 +10270,7 @@
    "sic": "3826",
    "group": "Life Sciences Tools & Services",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2016-09-06",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:55.128Z",
@@ -10491,8 +10297,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -10503,7 +10308,7 @@
    "sic": "3674",
    "group": "Semiconductors",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1994-09-27",
    "fiscalYearEnd": "0902",
    "capturedAt": "2026-12-09T04:13:55.170Z",
@@ -10531,8 +10336,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -10543,7 +10347,7 @@
    "sic": "4400",
    "group": "Hotels, Resorts & Cruise Lines",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2017-10-13",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:55.205Z",
@@ -10568,8 +10372,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -10592,7 +10395,7 @@
    "sic": "3569",
    "group": "Industrial Machinery & Supplies & Components",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2022-02-15",
    "fiscalYearEnd": "1031",
    "capturedAt": "2026-12-09T04:13:55.246Z",
@@ -10617,8 +10420,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -10629,7 +10431,7 @@
    "sic": "4911",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1976-06-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:55.299Z",
@@ -10656,8 +10458,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -10668,7 +10469,7 @@
    "sic": "1040",
    "group": "Gold",
    "gicsSector": "Materials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1969-06-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:55.350Z",
@@ -10695,8 +10496,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -10744,13 +10544,13 @@
    "sic": "4931",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2000-11-02",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:55.448Z",
    "flags": [
     "capex 42.7% of revenue",
-    "terminal value 105.1% of EV"
+    "terminal value 104.9% of EV"
    ],
    "gates": {
     "history": {
@@ -10772,8 +10572,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -10823,7 +10622,7 @@
    "sic": "3812",
    "group": "Aerospace & Defense",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:55.522Z",
@@ -10848,8 +10647,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -10860,7 +10658,7 @@
    "sic": "7372",
    "group": "Systems Software",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2019-11-21",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:55.558Z",
@@ -10885,8 +10683,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -10897,7 +10694,7 @@
    "sic": "4911",
    "group": "Independent Power Producers & Energy Traders",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2010-01-29",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:55.610Z",
@@ -10922,8 +10719,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -10934,7 +10730,7 @@
    "sic": "4011",
    "group": "Rail Transportation",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:55.645Z",
@@ -10959,8 +10755,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -10971,7 +10766,7 @@
    "sic": "3572",
    "group": "Technology Hardware, Storage & Peripherals",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1999-06-25",
    "fiscalYearEnd": "0430",
    "capturedAt": "2026-12-09T04:13:55.686Z",
@@ -10999,8 +10794,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -11023,7 +10817,7 @@
    "sic": "3312",
    "group": "Steel",
    "gicsSector": "Materials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1985-04-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:55.732Z",
@@ -11050,8 +10844,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -11099,7 +10892,7 @@
    "sic": "1531",
    "group": "Homebuilding",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "not-covered",
    "addedToIndex": "2019-09-26",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:55.812Z",
@@ -11130,7 +10923,9 @@
      "pass": false,
      "detail": "no saved price"
     }
-   }
+   },
+   "reason": "Not covered yet: its debt is filed under finance-segment or company-specific tags that the SEC's structured data leaves out, so its enterprise value cannot be built reliably. Reading the filing itself is planned.",
+   "manual": true
   },
   {
    "ticker": "NWSA",
@@ -11139,7 +10934,7 @@
    "sic": "2711",
    "group": "Publishing",
    "gicsSector": "Communication Services",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2013-08-01",
    "fiscalYearEnd": "0630",
    "otherClasses": [
@@ -11169,8 +10964,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -11181,7 +10975,7 @@
    "sic": "3674",
    "group": "Semiconductors",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2021-03-22",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:55.879Z",
@@ -11206,8 +11000,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -11230,7 +11023,7 @@
    "sic": "4213",
    "group": "Cargo Ground Transportation",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2019-12-09",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:55.911Z",
@@ -11255,8 +11048,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -11267,7 +11059,7 @@
    "sic": "4923",
    "group": "Oil & Gas Storage & Transportation",
    "gicsSector": "Energy",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2010-03-15",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:55.959Z",
@@ -11292,8 +11084,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -11304,12 +11095,13 @@
    "sic": "7372",
    "group": "Application Software",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2026-11-04",
    "fiscalYearEnd": "0131",
    "capturedAt": "2026-12-09T04:13:55.987Z",
    "flags": [
-    "terminal value 153.1% of EV"
+    "terminal value 149.9% of EV",
+    "DCF 0.03x the share price"
    ],
    "gates": {
     "history": {
@@ -11331,8 +11123,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -11343,7 +11134,7 @@
    "sic": "7311",
    "group": "Advertising",
    "gicsSector": "Communication Services",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1997-12-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:56.028Z",
@@ -11370,8 +11161,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -11382,7 +11172,7 @@
    "sic": "3674",
    "group": "Semiconductors",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2022-06-21",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:56.073Z",
@@ -11407,8 +11197,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -11419,13 +11208,13 @@
    "sic": "7372",
    "group": "Application Software",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1989-08-31",
    "fiscalYearEnd": "0531",
    "capturedAt": "2026-12-09T04:13:56.116Z",
    "flags": [
     "capex 82.6% of revenue",
-    "terminal value 107.5% of EV"
+    "terminal value 107.0% of EV"
    ],
    "gates": {
     "history": {
@@ -11447,8 +11236,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -11459,7 +11247,7 @@
    "sic": "5531",
    "group": "Automotive Retail",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2009-03-27",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:56.153Z",
@@ -11484,8 +11272,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -11496,7 +11283,7 @@
    "sic": "3600",
    "group": "Industrial Machinery & Supplies & Components",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2020-04-03",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:56.176Z",
@@ -11521,8 +11308,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -11533,7 +11319,7 @@
    "sic": "1311",
    "group": "Oil & Gas Exploration & Production",
    "gicsSector": "Energy",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:56.217Z",
@@ -11560,8 +11346,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -11572,12 +11357,13 @@
    "sic": "3572",
    "group": "Technology Hardware, Storage & Peripherals",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2026-09-21",
    "fiscalYearEnd": "0131",
    "capturedAt": "2026-12-09T04:13:56.246Z",
    "flags": [
-    "terminal value 245.5% of EV"
+    "terminal value 217.4% of EV",
+    "DCF 0.02x the share price"
    ],
    "gates": {
     "history": {
@@ -11599,8 +11385,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -11611,11 +11396,13 @@
    "sic": "3577",
    "group": "Systems Software",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2023-06-20",
    "fiscalYearEnd": "0731",
    "capturedAt": "2026-12-09T04:13:56.283Z",
-   "flags": [],
+   "flags": [
+    "DCF 0.08x the share price"
+   ],
    "gates": {
     "history": {
      "pass": true
@@ -11636,8 +11423,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -11648,7 +11434,7 @@
    "sic": "8700",
    "group": "Human Resource & Employment Services",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1998-10-01",
    "fiscalYearEnd": "0531",
    "capturedAt": "2026-12-09T04:13:56.324Z",
@@ -11673,8 +11459,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -11685,7 +11470,7 @@
    "sic": "3711",
    "group": "Construction Machinery & Heavy Transportation Equipment",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "not-covered",
    "addedToIndex": "1980-12-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:56.368Z",
@@ -11716,7 +11501,9 @@
      "pass": false,
      "detail": "no saved price"
     }
-   }
+   },
+   "reason": "Not covered yet: its debt is filed under finance-segment or company-specific tags that the SEC's structured data leaves out, so its enterprise value cannot be built reliably. Reading the filing itself is planned.",
+   "manual": true
   },
   {
    "ticker": "PCG",
@@ -11725,7 +11512,7 @@
    "sic": "4931",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2022-10-03",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:56.405Z",
@@ -11734,8 +11521,8 @@
     "capex 47.3% of revenue",
     "net debt 12.7x EBITDA",
     "tax rate -11.6%",
-    "terminal value -493.2% of EV",
-    "DCF value per share -32.90"
+    "terminal value -449.7% of EV",
+    "DCF value per share -33.44"
    ],
    "gates": {
     "history": {
@@ -11757,8 +11544,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -11769,14 +11555,14 @@
    "sic": "4931",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:56.449Z",
    "flags": [
     "no D&A found",
     "net debt 8.0x EBITDA",
-    "terminal value 106.1% of EV"
+    "terminal value 105.9% of EV"
    ],
    "gates": {
     "history": {
@@ -11798,8 +11584,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -11847,7 +11632,7 @@
    "sic": "2834",
    "group": "Pharmaceuticals",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:56.545Z",
@@ -11874,8 +11659,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -11947,7 +11731,7 @@
    "sic": "3490",
    "group": "Industrial Machinery & Supplies & Components",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1985-11-30",
    "fiscalYearEnd": "0630",
    "capturedAt": "2026-12-09T04:13:56.626Z",
@@ -11972,8 +11756,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -11984,7 +11767,7 @@
    "sic": "1531",
    "group": "Homebuilding",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1984-04-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:56.667Z",
@@ -12011,8 +11794,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -12023,7 +11805,7 @@
    "sic": "2650",
    "group": "Paper & Plastic Packaging Products & Materials",
    "gicsSector": "Materials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2017-07-26",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:56.704Z",
@@ -12048,8 +11830,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -12072,11 +11853,13 @@
    "sic": "7372",
    "group": "Application Software",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2024-09-23",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:56.731Z",
-   "flags": [],
+   "flags": [
+    "DCF 0.07x the share price"
+   ],
    "gates": {
     "history": {
      "pass": true
@@ -12097,8 +11880,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -12109,7 +11891,7 @@
    "sic": "2111",
    "group": "Tobacco",
    "gicsSector": "Consumer Staples",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2008-03-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:56.777Z",
@@ -12134,8 +11916,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -12158,7 +11939,7 @@
    "sic": "3550",
    "group": "Industrial Machinery & Supplies & Components",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2012-10-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:56.824Z",
@@ -12183,8 +11964,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -12195,13 +11975,14 @@
    "sic": "4911",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1999-10-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:56.872Z",
    "flags": [
     "capex 49.2% of revenue",
-    "terminal value 123.4% of EV"
+    "terminal value 122.0% of EV",
+    "DCF 0.11x the share price"
    ],
    "gates": {
     "history": {
@@ -12223,8 +12004,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -12235,7 +12015,7 @@
    "sic": "3841",
    "group": "Health Care Equipment",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2023-03-15",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:56.914Z",
@@ -12260,8 +12040,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -12272,7 +12051,7 @@
    "sic": "2851",
    "group": "Specialty Chemicals",
    "gicsSector": "Materials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:56.966Z",
@@ -12299,8 +12078,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -12311,13 +12089,13 @@
    "sic": "4911",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2001-10-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:57.021Z",
    "flags": [
     "capex 44.6% of revenue",
-    "terminal value 106.2% of EV"
+    "terminal value 106.0% of EV"
    ],
    "gates": {
     "history": {
@@ -12339,8 +12117,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -12375,7 +12152,7 @@
    "sic": "2911",
    "group": "Oil & Gas Refining & Marketing",
    "gicsSector": "Energy",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2012-05-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:57.057Z",
@@ -12402,8 +12179,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -12414,7 +12190,7 @@
    "sic": "7372",
    "group": "Application Software",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2021-04-20",
    "fiscalYearEnd": "0930",
    "capturedAt": "2026-12-09T04:13:57.096Z",
@@ -12439,8 +12215,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -12451,7 +12226,7 @@
    "sic": "1731",
    "group": "Construction & Engineering",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2009-07-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:57.143Z",
@@ -12476,8 +12251,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -12488,7 +12262,7 @@
    "sic": "7389",
    "group": "Transaction & Payment Processing Services",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2015-07-20",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:57.173Z",
@@ -12513,8 +12287,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -12525,7 +12298,7 @@
    "sic": "3674",
    "group": "Semiconductor Materials & Equipment",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2025-11-03",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:57.192Z",
@@ -12552,8 +12325,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -12564,7 +12336,7 @@
    "sic": "3663",
    "group": "Semiconductors",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1999-07-22",
    "fiscalYearEnd": "0927",
    "capturedAt": "2026-12-09T04:13:57.236Z",
@@ -12591,8 +12363,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -12603,7 +12374,7 @@
    "sic": "4400",
    "group": "Hotels, Resorts & Cruise Lines",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2014-12-05",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:57.277Z",
@@ -12628,8 +12399,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -12640,12 +12410,12 @@
    "sic": "7374",
    "group": "Interactive Media & Services",
    "gicsSector": "Communication Services",
-   "state": "pending",
+   "state": "covered-with-notes",
    "addedToIndex": "2026-08-18",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:57.293Z",
    "flags": [
-    "DCF value per share -41.43"
+    "DCF value per share -41.78"
    ],
    "gates": {
     "history": {
@@ -12668,10 +12438,10 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
-   }
+   },
+   "note": "Reddit reports no borrowings, but its filings carry no debt line to confirm a zero, so total debt is shown as not reported."
   },
   {
    "ticker": "REG",
@@ -12692,7 +12462,7 @@
    "sic": "2834",
    "group": "Biotechnology",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2013-05-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:57.331Z",
@@ -12717,8 +12487,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -12765,7 +12534,7 @@
    "sic": "2320",
    "group": "Apparel, Accessories & Luxury Goods",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2007-02-02",
    "fiscalYearEnd": "0328",
    "capturedAt": "2026-12-09T04:13:57.374Z",
@@ -12790,8 +12559,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -12802,7 +12570,7 @@
    "sic": "3841",
    "group": "Health Care Equipment",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2017-07-26",
    "fiscalYearEnd": "0630",
    "capturedAt": "2026-12-09T04:13:57.408Z",
@@ -12827,8 +12595,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -12839,7 +12606,7 @@
    "sic": "3829",
    "group": "Electrical Components & Equipment",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2000-03-12",
    "fiscalYearEnd": "0930",
    "capturedAt": "2026-12-09T04:13:58.330Z",
@@ -12866,8 +12633,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -12878,7 +12644,7 @@
    "sic": "7340",
    "group": "Environmental & Facilities Services",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2018-10-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:58.377Z",
@@ -12903,8 +12669,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -12915,7 +12680,7 @@
    "sic": "3823",
    "group": "Electronic Equipment & Instruments",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2009-12-23",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:58.415Z",
@@ -12940,8 +12705,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -12952,10 +12716,10 @@
    "sic": "5651",
    "group": "Apparel Retail",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered-with-notes",
    "addedToIndex": "2009-12-21",
    "fiscalYearEnd": "0201",
-   "capturedAt": "2026-12-09T04:13:58.456Z",
+   "capturedAt": "2026-12-09T04:17:05.369Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12978,10 +12742,10 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
-   }
+   },
+   "note": "The SEC's structured data does not yet include Ross Stores' October 2026 quarterly report, so its figures end in August."
   },
   {
    "ticker": "RSG",
@@ -12990,7 +12754,7 @@
    "sic": "4953",
    "group": "Environmental & Facilities Services",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2008-12-05",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:58.507Z",
@@ -13015,8 +12779,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13027,7 +12790,7 @@
    "sic": "3724",
    "group": "Aerospace & Defense",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:58.558Z",
@@ -13052,8 +12815,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13064,7 +12826,7 @@
    "sic": "3826",
    "group": "Health Care Equipment",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1985-05-31",
    "fiscalYearEnd": "1229",
    "capturedAt": "2026-12-09T04:13:58.600Z",
@@ -13089,8 +12851,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13162,7 +12923,7 @@
    "sic": "5200",
    "group": "Specialty Chemicals",
    "gicsSector": "Materials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1964-06-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:58.693Z",
@@ -13189,8 +12950,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13201,7 +12961,7 @@
    "sic": "2033",
    "group": "Packaged Foods & Meats",
    "gicsSector": "Consumer Staples",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2008-11-06",
    "fiscalYearEnd": "0430",
    "capturedAt": "2026-12-09T04:13:58.732Z",
@@ -13228,8 +12988,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13240,7 +12999,7 @@
    "sic": "4833",
    "group": "Movies & Entertainment",
    "gicsSector": "Communication Services",
-   "state": "pending",
+   "state": "not-covered",
    "addedToIndex": "1994-09-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:58.745Z",
@@ -13275,7 +13034,9 @@
      "pass": false,
      "detail": "no saved price"
     }
-   }
+   },
+   "reason": "Not covered yet: its 2025 is split between Paramount Global's filings (to August 6) and Skydance's (from August 7), so there is no full year of history to model.",
+   "manual": true
   },
   {
    "ticker": "SLB",
@@ -13284,7 +13045,7 @@
    "sic": "1389",
    "group": "Oil & Gas Equipment & Services",
    "gicsSector": "Energy",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:58.790Z",
@@ -13311,8 +13072,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13323,7 +13083,7 @@
    "sic": "3571",
    "group": "Technology Hardware, Storage & Peripherals",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2024-03-18",
    "fiscalYearEnd": "0630",
    "capturedAt": "2026-12-09T04:13:58.827Z",
@@ -13348,8 +13108,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13360,7 +13119,7 @@
    "sic": "3630",
    "group": "Household Appliances",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2026-12-02",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:58.844Z",
@@ -13385,8 +13144,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13397,7 +13155,7 @@
    "sic": "3420",
    "group": "Industrial Machinery & Supplies & Components",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1982-09-30",
    "fiscalYearEnd": "0102",
    "capturedAt": "2026-12-09T04:13:58.886Z",
@@ -13422,8 +13180,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13434,12 +13191,13 @@
    "sic": "3572",
    "group": "Technology Hardware, Storage & Peripherals",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2025-11-28",
    "fiscalYearEnd": "0702",
    "capturedAt": "2026-12-09T04:13:58.905Z",
    "flags": [
-    "revenue growth 175.3%"
+    "revenue growth 175.3%",
+    "DCF 11.70x the share price"
    ],
    "gates": {
     "history": {
@@ -13461,8 +13219,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13473,7 +13230,7 @@
    "sic": "7372",
    "group": "Application Software",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2017-03-16",
    "fiscalYearEnd": "1031",
    "capturedAt": "2026-12-09T04:13:58.944Z",
@@ -13498,8 +13255,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13510,7 +13266,7 @@
    "sic": "4911",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:58.999Z",
@@ -13538,8 +13294,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13550,7 +13305,7 @@
    "sic": "3841",
    "group": "Health Care Technology",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2024-04-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:59.018Z",
@@ -13575,8 +13330,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13599,7 +13353,7 @@
    "sic": "7320",
    "group": "Financial Exchanges & Data",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:59.066Z",
@@ -13627,8 +13381,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13639,7 +13392,7 @@
    "sic": "4932",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2017-03-17",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:59.122Z",
@@ -13647,7 +13400,8 @@
     "capex 77.4% of revenue",
     "operating-income-derived (FY2025)",
     "quarters-do-not-sum (FY2025)",
-    "terminal value 153.4% of EV"
+    "terminal value 151.3% of EV",
+    "DCF value per share -3.49"
    ],
    "gates": {
     "history": {
@@ -13669,8 +13423,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13681,7 +13434,7 @@
    "sic": "3842",
    "group": "Health Care Equipment",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2019-12-23",
    "fiscalYearEnd": "0331",
    "capturedAt": "2026-12-09T04:13:59.149Z",
@@ -13706,8 +13459,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13718,7 +13470,7 @@
    "sic": "3312",
    "group": "Steel",
    "gicsSector": "Materials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2022-12-22",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:59.190Z",
@@ -13743,8 +13495,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13767,7 +13518,7 @@
    "sic": "3572",
    "group": "Technology Hardware, Storage & Peripherals",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2012-07-02",
    "fiscalYearEnd": "0627",
    "capturedAt": "2026-12-09T04:13:59.226Z",
@@ -13792,8 +13543,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13804,7 +13554,7 @@
    "sic": "2080",
    "group": "Distillers & Vintners",
    "gicsSector": "Consumer Staples",
-   "state": "pending",
+   "state": "not-covered",
    "addedToIndex": "2005-07-01",
    "fiscalYearEnd": "0228",
    "capturedAt": "2026-12-09T04:13:59.267Z",
@@ -13835,7 +13585,9 @@
      "pass": false,
      "detail": "no saved price"
     }
-   }
+   },
+   "reason": "Not covered yet: its share counts and earnings per share are filed only by share class, which the SEC's structured data leaves out. Reading them from the filing itself is planned.",
+   "manual": true
   },
   {
    "ticker": "SW",
@@ -13844,7 +13596,7 @@
    "sic": "2650",
    "group": "Paper & Plastic Packaging Products & Materials",
    "gicsSector": "Materials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2024-07-08",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:59.283Z",
@@ -13869,8 +13621,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13881,7 +13632,7 @@
    "sic": "3420",
    "group": "Industrial Machinery & Supplies & Components",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1982-09-30",
    "fiscalYearEnd": "0102",
    "capturedAt": "2026-12-09T04:13:59.331Z",
@@ -13908,8 +13659,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13920,7 +13670,7 @@
    "sic": "3674",
    "group": "Semiconductors",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2015-03-12",
    "fiscalYearEnd": "1002",
    "capturedAt": "2026-12-09T04:13:59.371Z",
@@ -13945,8 +13695,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13969,7 +13718,7 @@
    "sic": "3841",
    "group": "Health Care Equipment",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2000-12-12",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:59.412Z",
@@ -13994,8 +13743,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14006,7 +13754,7 @@
    "sic": "5140",
    "group": "Food Distributors",
    "gicsSector": "Consumer Staples",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1986-12-31",
    "fiscalYearEnd": "0703",
    "capturedAt": "2026-12-09T04:13:59.450Z",
@@ -14031,8 +13779,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14043,7 +13790,7 @@
    "sic": "4813",
    "group": "Integrated Telecommunication Services",
    "gicsSector": "Communication Services",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1983-11-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:59.500Z",
@@ -14068,8 +13815,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14080,7 +13826,7 @@
    "sic": "3728",
    "group": "Aerospace & Defense",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2016-06-03",
    "fiscalYearEnd": "0930",
    "capturedAt": "2026-12-09T04:13:59.539Z",
@@ -14105,8 +13851,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14117,7 +13862,7 @@
    "sic": "3812",
    "group": "Electronic Equipment & Instruments",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2020-06-22",
    "fiscalYearEnd": "0103",
    "capturedAt": "2026-12-09T04:13:59.581Z",
@@ -14142,8 +13887,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14154,7 +13898,7 @@
    "sic": "5065",
    "group": "Electronic Manufacturing Services",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2011-10-17",
    "fiscalYearEnd": "0925",
    "capturedAt": "2026-12-09T04:13:59.619Z",
@@ -14179,8 +13923,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14191,7 +13934,7 @@
    "sic": "3825",
    "group": "Semiconductor Materials & Equipment",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2020-09-21",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:59.675Z",
@@ -14216,8 +13959,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14240,7 +13982,7 @@
    "sic": "5331",
    "group": "Consumer Staples Merchandise Retail",
    "gicsSector": "Consumer Staples",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1976-12-31",
    "fiscalYearEnd": "0201",
    "capturedAt": "2026-12-09T04:13:59.711Z",
@@ -14265,8 +14007,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14277,7 +14018,7 @@
    "sic": "5651",
    "group": "Apparel Retail",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1985-09-30",
    "fiscalYearEnd": "0201",
    "capturedAt": "2026-12-09T04:13:59.752Z",
@@ -14304,8 +14045,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14316,11 +14056,13 @@
    "sic": "7900",
    "group": "Movies & Entertainment",
    "gicsSector": "Communication Services",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2025-03-24",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:59.769Z",
-   "flags": [],
+   "flags": [
+    "DCF value per share -159.84"
+   ],
    "gates": {
     "history": {
      "pass": true
@@ -14341,8 +14083,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14353,7 +14094,7 @@
    "sic": "3829",
    "group": "Life Sciences Tools & Services",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2004-08-03",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:59.817Z",
@@ -14378,8 +14119,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14390,7 +14130,7 @@
    "sic": "4812",
    "group": "Wireless Telecommunication Services",
    "gicsSector": "Communication Services",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2019-07-15",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:59.862Z",
@@ -14415,8 +14155,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14427,7 +14166,7 @@
    "sic": "6792",
    "group": "Oil & Gas Exploration & Production",
    "gicsSector": "Energy",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2024-11-26",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:59.888Z",
@@ -14454,8 +14193,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14466,7 +14204,7 @@
    "sic": "3100",
    "group": "Apparel, Accessories & Luxury Goods",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2004-09-01",
    "fiscalYearEnd": "0627",
    "capturedAt": "2026-12-09T04:13:59.925Z",
@@ -14491,8 +14229,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14503,7 +14240,7 @@
    "sic": "4922",
    "group": "Oil & Gas Storage & Transportation",
    "gicsSector": "Energy",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2022-10-12",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:13:59.967Z",
@@ -14528,8 +14265,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14540,7 +14276,7 @@
    "sic": "3829",
    "group": "Application Software",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2021-01-21",
    "fiscalYearEnd": "0102",
    "capturedAt": "2026-12-09T04:14:00.010Z",
@@ -14565,8 +14301,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14601,7 +14336,7 @@
    "sic": "5200",
    "group": "Other Specialty Retail",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2014-01-24",
    "fiscalYearEnd": "1228",
    "capturedAt": "2026-12-09T04:14:00.042Z",
@@ -14626,8 +14361,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14638,12 +14372,13 @@
    "sic": "3711",
    "group": "Automobile Manufacturers",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2020-12-21",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:00.083Z",
    "flags": [
-    "terminal value 97.0% of EV"
+    "terminal value 97.2% of EV",
+    "DCF 0.05x the share price"
    ],
    "gates": {
     "history": {
@@ -14665,8 +14400,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14677,7 +14411,7 @@
    "sic": "2015",
    "group": "Packaged Foods & Meats",
    "gicsSector": "Consumer Staples",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2005-08-10",
    "fiscalYearEnd": "1003",
    "capturedAt": "2026-12-09T04:14:00.125Z",
@@ -14702,8 +14436,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14714,7 +14447,7 @@
    "sic": "3822",
    "group": "Building Products",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2010-11-17",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:00.166Z",
@@ -14739,8 +14472,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14751,12 +14483,12 @@
    "sic": "7372",
    "group": "Interactive Home Entertainment",
    "gicsSector": "Communication Services",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2018-03-19",
    "fiscalYearEnd": "0331",
    "capturedAt": "2026-12-09T04:14:00.204Z",
    "flags": [
-    "DCF value per share -231.95"
+    "DCF value per share -233.49"
    ],
    "gates": {
     "history": {
@@ -14778,8 +14510,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14790,12 +14521,13 @@
    "sic": "7372",
    "group": "Systems Software",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2026-10-06",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:00.234Z",
    "flags": [
-    "terminal value 129.3% of EV"
+    "terminal value 127.6% of EV",
+    "DCF 0.01x the share price"
    ],
    "gates": {
     "history": {
@@ -14817,8 +14549,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14829,7 +14560,7 @@
    "sic": "3674",
    "group": "Semiconductors",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2001-03-12",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:00.269Z",
@@ -14854,8 +14585,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14866,7 +14596,7 @@
    "sic": "3720",
    "group": "Aerospace & Defense",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "not-covered",
    "addedToIndex": "1978-12-31",
    "fiscalYearEnd": "0102",
    "capturedAt": "2026-12-09T04:14:00.316Z",
@@ -14897,7 +14627,9 @@
      "pass": false,
      "detail": "no saved price"
     }
-   }
+   },
+   "reason": "Not covered yet: its debt is filed under finance-segment or company-specific tags that the SEC's structured data leaves out, so its enterprise value cannot be built reliably. Reading the filing itself is planned.",
+   "manual": true
   },
   {
    "ticker": "TYL",
@@ -14906,7 +14638,7 @@
    "sic": "7372",
    "group": "Application Software",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2020-06-22",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:00.352Z",
@@ -14931,8 +14663,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14943,7 +14674,7 @@
    "sic": "4512",
    "group": "Passenger Airlines",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2015-09-03",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:00.392Z",
@@ -14968,8 +14699,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14980,7 +14710,7 @@
    "sic": "7389",
    "group": "Passenger Ground Transportation",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2023-12-18",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:00.416Z",
@@ -15007,8 +14737,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -15031,7 +14760,7 @@
    "sic": "8062",
    "group": "Health Care Facilities",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2014-09-20",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:00.458Z",
@@ -15056,8 +14785,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -15068,7 +14796,7 @@
    "sic": "5990",
    "group": "Other Specialty Retail",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2016-04-18",
    "fiscalYearEnd": "0130",
    "capturedAt": "2026-12-09T04:14:00.494Z",
@@ -15093,8 +14821,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -15179,7 +14906,7 @@
    "sic": "4210",
    "group": "Air Freight & Logistics",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2002-07-22",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:00.618Z",
@@ -15204,8 +14931,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -15216,7 +14942,7 @@
    "sic": "7359",
    "group": "Trading Companies & Distributors",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2014-09-20",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:00.653Z",
@@ -15241,8 +14967,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -15265,7 +14990,7 @@
    "sic": "7389",
    "group": "Transaction & Payment Processing Services",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "not-covered",
    "addedToIndex": "2009-12-21",
    "fiscalYearEnd": "0930",
    "capturedAt": "2026-12-09T04:14:00.698Z",
@@ -15296,7 +15021,9 @@
      "pass": false,
      "detail": "no saved price"
     }
-   }
+   },
+   "reason": "Not covered yet: its share counts and earnings per share are filed only by share class, which the SEC's structured data leaves out. Reading them from the filing itself is planned.",
+   "manual": true
   },
   {
    "ticker": "VEEV",
@@ -15305,7 +15032,7 @@
    "sic": "7372",
    "group": "Health Care Technology",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2026-05-07",
    "fiscalYearEnd": "0131",
    "capturedAt": "2026-12-09T04:14:00.739Z",
@@ -15332,8 +15059,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -15356,7 +15082,7 @@
    "sic": "2911",
    "group": "Oil & Gas Refining & Marketing",
    "gicsSector": "Energy",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2002-12-20",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:00.783Z",
@@ -15381,8 +15107,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -15393,7 +15118,7 @@
    "sic": "3825",
    "group": "Environmental & Facilities Services",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2023-10-02",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:00.799Z",
@@ -15418,8 +15143,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -15430,7 +15154,7 @@
    "sic": "1400",
    "group": "Construction Materials",
    "gicsSector": "Materials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1999-06-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:00.847Z",
@@ -15455,8 +15179,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -15479,7 +15202,7 @@
    "sic": "7374",
    "group": "Research & Consulting Services",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2015-10-08",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:00.890Z",
@@ -15504,8 +15227,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -15516,7 +15238,7 @@
    "sic": "7371",
    "group": "Internet Services & Infrastructure",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2006-02-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:00.925Z",
@@ -15541,8 +15263,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -15553,7 +15274,7 @@
    "sic": "3679",
    "group": "Electrical Components & Equipment",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2026-03-23",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:00.953Z",
@@ -15578,8 +15299,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -15590,7 +15310,7 @@
    "sic": "2834",
    "group": "Biotechnology",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2013-09-23",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:01.003Z",
@@ -15615,8 +15335,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -15627,7 +15346,7 @@
    "sic": "4911",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2024-05-08",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:01.034Z",
@@ -15652,8 +15371,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -15676,14 +15394,14 @@
    "sic": "2834",
    "group": "Pharmaceuticals",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2004-04-23",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:01.056Z",
    "flags": [
     "net debt 96.5x EBITDA",
-    "terminal value -171.0% of EV",
-    "DCF value per share -7.95"
+    "terminal value -92.0% of EV",
+    "DCF value per share -7.22"
    ],
    "gates": {
     "history": {
@@ -15705,8 +15423,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -15732,7 +15449,7 @@
    "sic": "4813",
    "group": "Integrated Telecommunication Services",
    "gicsSector": "Communication Services",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1983-11-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:01.103Z",
@@ -15757,8 +15474,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -15769,7 +15485,7 @@
    "sic": "3743",
    "group": "Construction Machinery & Heavy Transportation Equipment",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2019-02-27",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:01.142Z",
@@ -15794,8 +15510,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -15806,7 +15521,7 @@
    "sic": "3826",
    "group": "Life Sciences Tools & Services",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2002-01-02",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:01.184Z",
@@ -15833,8 +15548,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -15845,7 +15559,7 @@
    "sic": "7374",
    "group": "Application Software",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2024-12-23",
    "fiscalYearEnd": "0131",
    "capturedAt": "2026-12-09T04:14:01.224Z",
@@ -15870,8 +15584,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -15882,7 +15595,7 @@
    "sic": "3572",
    "group": "Technology Hardware, Storage & Peripherals",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2009-07-01",
    "fiscalYearEnd": "0703",
    "capturedAt": "2026-12-09T04:14:01.263Z",
@@ -15907,8 +15620,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -15919,7 +15631,7 @@
    "sic": "4931",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2008-10-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:01.307Z",
@@ -15947,8 +15659,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -15983,7 +15694,7 @@
    "sic": "4953",
    "group": "Environmental & Facilities Services",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1998-08-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:01.351Z",
@@ -16008,8 +15719,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -16020,7 +15730,7 @@
    "sic": "4922",
    "group": "Oil & Gas Storage & Transportation",
    "gicsSector": "Energy",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1975-03-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:01.410Z",
@@ -16047,8 +15757,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -16108,7 +15817,7 @@
    "sic": "5700",
    "group": "Homefurnishing Retail",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2025-03-24",
    "fiscalYearEnd": "0131",
    "capturedAt": "2026-12-09T04:14:01.499Z",
@@ -16133,8 +15842,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -16145,7 +15853,7 @@
    "sic": "3841",
    "group": "Health Care Supplies",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2020-05-22",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:01.537Z",
@@ -16170,8 +15878,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -16206,7 +15913,7 @@
    "sic": "7011",
    "group": "Casinos & Gaming",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2008-11-14",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:01.577Z",
@@ -16231,8 +15938,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -16243,15 +15949,15 @@
    "sic": "4931",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:01.623Z",
    "flags": [
     "capex 74.4% of revenue",
     "tax rate -13.8%",
-    "terminal value 311.9% of EV",
-    "DCF value per share -46.65"
+    "terminal value 286.9% of EV",
+    "DCF value per share -45.48"
    ],
    "gates": {
     "history": {
@@ -16273,8 +15979,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -16285,7 +15990,7 @@
    "sic": "2911",
    "group": "Integrated Oil & Gas",
    "gicsSector": "Energy",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "flags": [
@@ -16312,8 +16017,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -16324,7 +16028,7 @@
    "sic": "3561",
    "group": "Industrial Machinery & Supplies & Components",
    "gicsSector": "Industrials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2011-11-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:01.703Z",
@@ -16349,8 +16053,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -16361,7 +16064,7 @@
    "sic": "7372",
    "group": "Transaction & Payment Processing Services",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2025-07-23",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:01.735Z",
@@ -16386,8 +16089,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -16398,7 +16100,7 @@
    "sic": "5812",
    "group": "Restaurants",
    "gicsSector": "Consumer Discretionary",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1997-10-06",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:01.777Z",
@@ -16423,8 +16125,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -16435,7 +16136,7 @@
    "sic": "3842",
    "group": "Health Care Equipment",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2001-08-07",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:01.818Z",
@@ -16460,8 +16161,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -16472,7 +16172,7 @@
    "sic": "3560",
    "group": "Electronic Equipment & Instruments",
    "gicsSector": "Information Technology",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2019-12-23",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:01.863Z",
@@ -16497,8 +16197,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -16509,7 +16208,7 @@
    "sic": "2834",
    "group": "Pharmaceuticals",
    "gicsSector": "Health Care",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2013-06-21",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T04:14:01.904Z",
@@ -16536,8 +16235,7 @@
      "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   }

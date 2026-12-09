@@ -297,10 +297,10 @@
   "group": "Auto parts and equipment",
   "tickers": [
    "GM",
-   "F",
    "TSLA",
    "CMI",
-   "PCAR"
+   "ETN",
+   "WAB"
   ],
   "basis": "reviewed",
   "note": "Compared with automakers it supplies and other vehicle component makers."
@@ -445,11 +445,11 @@
  "BF-B": {
   "group": "Alcoholic and branded beverages",
   "tickers": [
-   "STZ",
    "KO",
    "PEP",
    "KDP",
-   "MO"
+   "MO",
+   "MNST"
   ],
   "basis": "reviewed",
   "note": "Spirits has only one listed peer, so branded beverage and premium-brand names fill out the set."
@@ -486,17 +486,6 @@
    "DASH"
   ],
   "basis": "reviewed"
- },
- "BKR": {
-  "group": "Oilfield services and energy equipment",
-  "tickers": [
-   "SLB",
-   "HAL",
-   "GEV",
-   "EMR"
-  ],
-  "basis": "reviewed",
-  "note": "Only two other oilfield service firms are in the data, so industrial energy-equipment makers fill the set."
  },
  "BMY": {
   "group": "Large-cap pharmaceuticals",
@@ -739,11 +728,11 @@
  "CMI": {
   "group": "Engines and heavy vehicle equipment",
   "tickers": [
-   "PCAR",
    "CAT",
-   "DE",
    "WAB",
-   "ETN"
+   "ETN",
+   "GEV",
+   "PH"
   ],
   "basis": "reviewed"
  },
@@ -1034,18 +1023,6 @@
   ],
   "basis": "reviewed"
  },
- "DE": {
-  "group": "Heavy and agricultural machinery",
-  "tickers": [
-   "CAT",
-   "CMI",
-   "PCAR",
-   "WAB",
-   "PH"
-  ],
-  "basis": "reviewed",
-  "note": "Deere is compared with heavy machinery and engine makers; no listed pure farm-equipment peer is available."
- },
  "DECK": {
   "group": "Footwear and apparel brands",
   "tickers": [
@@ -1095,9 +1072,9 @@
   "tickers": [
    "LEN",
    "PHM",
-   "NVR",
    "MAS",
-   "HD"
+   "HD",
+   "JCI"
   ],
   "basis": "reviewed",
   "note": "Only four homebuilders in the S&P 500; building products and home improvement retail fill the set."
@@ -1167,6 +1144,18 @@
    "SBUX"
   ],
   "basis": "reviewed"
+ },
+ "DTE": {
+  "group": "Multi-Utilities",
+  "tickers": [
+   "ED",
+   "XEL",
+   "D",
+   "SRE",
+   "PCG",
+   "NEE"
+  ],
+  "basis": "rule"
  },
  "DUK": {
   "group": "Regulated electric utilities",
@@ -1451,18 +1440,6 @@
   ],
   "basis": "reviewed"
  },
- "F": {
-  "group": "Automobile manufacturers",
-  "tickers": [
-   "GM",
-   "TSLA",
-   "APTV",
-   "PCAR",
-   "CMI"
-  ],
-  "basis": "reviewed",
-  "note": "Few listed automakers; truck and engine makers fill the set."
- },
  "FANG": {
   "group": "Oil and gas producers",
   "tickers": [
@@ -1623,11 +1600,11 @@
  "FOXA": {
   "group": "Broadcasting and media",
   "tickers": [
-   "SKYD",
    "DIS",
    "CMCSA",
    "NWSA",
-   "NFLX"
+   "NFLX",
+   "OMC"
   ],
   "basis": "reviewed"
  },
@@ -1672,8 +1649,7 @@
    "NOC",
    "RTX",
    "HII",
-   "BA",
-   "TXT"
+   "BA"
   ],
   "basis": "reviewed"
  },
@@ -1749,7 +1725,6 @@
   "group": "Packaged foods",
   "tickers": [
    "KHC",
-   "HSY",
    "HRL",
    "SJM",
    "MDLZ",
@@ -1771,11 +1746,11 @@
  "GM": {
   "group": "Automobile manufacturers",
   "tickers": [
-   "F",
    "TSLA",
    "APTV",
-   "PCAR",
-   "CMI"
+   "CMI",
+   "ETN",
+   "WAB"
   ],
   "basis": "reviewed",
   "note": "Few listed automakers; truck and engine makers fill the set."
@@ -1841,9 +1816,10 @@
   "group": "Oilfield services",
   "tickers": [
    "SLB",
-   "BKR",
    "EMR",
-   "CMI"
+   "CMI",
+   "PH",
+   "ETN"
   ],
   "basis": "reviewed",
   "note": "Only two other oilfield service firms are in the data, so industrial equipment makers with energy exposure fill the set."
@@ -1937,17 +1913,6 @@
   ],
   "basis": "reviewed",
   "note": "Dental and medical distribution has few listed peers, so large specialty distributors are included."
- },
- "HSY": {
-  "group": "Confectionery and snack foods",
-  "tickers": [
-   "MDLZ",
-   "GIS",
-   "KHC",
-   "SJM",
-   "MKC"
-  ],
-  "basis": "reviewed"
  },
  "HUBB": {
   "group": "Electrical products",
@@ -2193,7 +2158,8 @@
    "KO",
    "PEP",
    "MNST",
-   "STZ"
+   "BF-B",
+   "KHC"
   ],
   "basis": "reviewed"
  },
@@ -2213,7 +2179,6 @@
   "tickers": [
    "GIS",
    "MDLZ",
-   "HSY",
    "HRL",
    "SJM",
    "MKC"
@@ -2282,9 +2247,9 @@
   "tickers": [
    "DHI",
    "PHM",
-   "NVR",
    "MAS",
-   "HD"
+   "HD",
+   "JCI"
   ],
   "basis": "reviewed",
   "note": "Only four homebuilders in the S&P 500; building products and home improvement retail fill the set."
@@ -2300,6 +2265,18 @@
   ],
   "basis": "reviewed",
   "note": "Quest is the only pure lab peer, so other healthcare services providers fill the set."
+ },
+ "LHX": {
+  "group": "Aerospace & Defense",
+  "tickers": [
+   "HII",
+   "NOC",
+   "TDG",
+   "GE",
+   "HWM",
+   "GD"
+  ],
+  "basis": "rule"
  },
  "LII": {
   "group": "Building products",
@@ -2430,9 +2407,9 @@
   "tickers": [
    "TKO",
    "DIS",
-   "SKYD",
    "NFLX",
-   "MGM"
+   "MGM",
+   "MAR"
   ],
   "basis": "reviewed",
   "note": "Few live-event peers exist in the data; media and venue-based entertainment companies used."
@@ -2440,11 +2417,11 @@
  "MA": {
   "group": "Payment networks",
   "tickers": [
-   "V",
    "PYPL",
    "XYZ",
    "FISV",
-   "GPN"
+   "GPN",
+   "FIS"
   ],
   "basis": "reviewed",
   "note": "Visa is the only other card network; other payments companies fill the set."
@@ -2507,11 +2484,11 @@
  "MDLZ": {
   "group": "Snacks and packaged foods",
   "tickers": [
-   "HSY",
    "GIS",
    "KHC",
    "PEP",
-   "KO"
+   "KO",
+   "HRL"
   ],
   "basis": "reviewed"
  },
@@ -2543,8 +2520,8 @@
    "GIS",
    "SJM",
    "KHC",
-   "HSY",
-   "MDLZ"
+   "MDLZ",
+   "HRL"
   ],
   "basis": "reviewed"
  },
@@ -2577,7 +2554,8 @@
    "KO",
    "PEP",
    "KDP",
-   "STZ"
+   "BF-B",
+   "KHC"
   ],
   "basis": "reviewed"
  },
@@ -2586,9 +2564,9 @@
   "tickers": [
    "PM",
    "BF-B",
-   "STZ",
    "KO",
-   "KHC"
+   "KHC",
+   "MDLZ"
   ],
   "basis": "reviewed",
   "note": "Only one listed tobacco peer, so high-yield mature consumer brands fill the set."
@@ -2832,25 +2810,14 @@
   "basis": "reviewed",
   "note": "Steel Dynamics is the only other steel maker; others are cyclical metals and construction materials names."
  },
- "NVR": {
-  "group": "Homebuilders",
-  "tickers": [
-   "DHI",
-   "LEN",
-   "PHM",
-   "MAS"
-  ],
-  "basis": "reviewed",
-  "note": "Only four homebuilders in the S&P 500; Masco adds a housing-cycle building products comparison."
- },
  "NWSA": {
   "group": "News and media publishing",
   "tickers": [
    "FOXA",
-   "SKYD",
    "DIS",
    "CMCSA",
-   "OMC"
+   "OMC",
+   "APP"
   ],
   "basis": "reviewed",
   "note": "No pure publishing peers are in the data; news and media companies used."
@@ -2999,17 +2966,6 @@
   ],
   "basis": "reviewed"
  },
- "PCAR": {
-  "group": "Heavy trucks and machinery",
-  "tickers": [
-   "CMI",
-   "CAT",
-   "DE",
-   "WAB",
-   "PH"
-  ],
-  "basis": "reviewed"
- },
  "PCG": {
   "group": "Regulated electric and gas utilities",
   "tickers": [
@@ -3061,9 +3017,9 @@
   "tickers": [
    "DHI",
    "LEN",
-   "NVR",
    "MAS",
-   "HD"
+   "HD",
+   "JCI"
   ],
   "basis": "reviewed",
   "note": "Only four homebuilders in the S&P 500; building products and home improvement retail fill the set."
@@ -3097,7 +3053,7 @@
    "KO",
    "PEP",
    "MDLZ",
-   "STZ"
+   "KHC"
   ],
   "basis": "reviewed",
   "note": "Only one listed tobacco peer, so global consumer brands fill the set."
@@ -3196,7 +3152,6 @@
   "tickers": [
    "MA",
    "XYZ",
-   "V",
    "FISV",
    "FIS",
    "GPN"
@@ -3377,19 +3332,8 @@
    "MKC",
    "GIS",
    "KHC",
-   "HSY",
-   "HRL"
-  ],
-  "basis": "reviewed"
- },
- "SKYD": {
-  "group": "Media and entertainment",
-  "tickers": [
-   "DIS",
-   "NFLX",
-   "CMCSA",
-   "FOXA",
-   "LYV"
+   "HRL",
+   "MDLZ"
   ],
   "basis": "reviewed"
  },
@@ -3397,9 +3341,10 @@
   "group": "Oilfield services",
   "tickers": [
    "HAL",
-   "BKR",
    "EMR",
-   "GEV"
+   "GEV",
+   "ETN",
+   "PH"
   ],
   "basis": "reviewed",
   "note": "Only two other oilfield service firms are in the data, so industrial energy-equipment makers fill the set."
@@ -3535,17 +3480,6 @@
    "MU",
    "NTAP",
    "P"
-  ],
-  "basis": "reviewed"
- },
- "STZ": {
-  "group": "Alcoholic and branded beverages",
-  "tickers": [
-   "BF-B",
-   "KO",
-   "PEP",
-   "KDP",
-   "MNST"
   ],
   "basis": "reviewed"
  },
@@ -3685,9 +3619,9 @@
   "tickers": [
    "LYV",
    "DIS",
-   "SKYD",
    "NFLX",
-   "FOXA"
+   "FOXA",
+   "NWSA"
   ],
   "basis": "reviewed"
  },
@@ -3771,10 +3705,10 @@
   "group": "Automobile manufacturers",
   "tickers": [
    "GM",
-   "F",
    "APTV",
-   "PCAR",
-   "CMI"
+   "CMI",
+   "ETN",
+   "WAB"
   ],
   "basis": "reviewed",
   "note": "Tesla has no close listed EV peer; set uses vehicle and powertrain makers."
@@ -3836,18 +3770,6 @@
    "MPWR"
   ],
   "basis": "reviewed"
- },
- "TXT": {
-  "group": "Aerospace and defense",
-  "tickers": [
-   "GD",
-   "NOC",
-   "HII",
-   "RTX",
-   "HWM"
-  ],
-  "basis": "reviewed",
-  "note": "Textron is a multi-business group (business jets, Bell helicopters, industrial); compared with aerospace and defense."
  },
  "TYL": {
   "group": "Vertical and public-sector software",
@@ -3922,23 +3844,10 @@
    "GWW",
    "FAST",
    "CAT",
-   "DE"
+   "GPC"
   ],
   "basis": "reviewed",
   "note": "No listed equipment-rental peer is available; compared with distributors and equipment makers."
- },
- "V": {
-  "group": "Payment networks",
-  "tickers": [
-   "MA",
-   "PYPL",
-   "XYZ",
-   "FISV",
-   "FIS",
-   "GPN"
-  ],
-  "basis": "reviewed",
-  "note": "Mastercard is the only other card network; other payments companies fill the set."
  },
  "VEEV": {
   "group": "Vertical and enterprise software",
@@ -4069,9 +3978,9 @@
   "tickers": [
    "CAT",
    "CMI",
-   "PCAR",
    "PH",
-   "ITW"
+   "ITW",
+   "ETN"
   ],
   "basis": "reviewed",
   "note": "No listed rail-equipment peer is available; compared with heavy equipment and motion components."
@@ -4176,6 +4085,18 @@
   ],
   "basis": "reviewed"
  },
+ "XEL": {
+  "group": "Multi-Utilities",
+  "tickers": [
+   "DTE",
+   "SRE",
+   "ED",
+   "D",
+   "CNP",
+   "CMS"
+  ],
+  "basis": "rule"
+ },
  "XOM": {
   "group": "Integrated oil and gas",
   "tickers": [
@@ -4205,8 +4126,8 @@
    "PYPL",
    "FISV",
    "GPN",
-   "V",
-   "MA"
+   "MA",
+   "FIS"
   ],
   "basis": "reviewed"
  },
