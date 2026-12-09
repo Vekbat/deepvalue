@@ -5514,7 +5514,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T06:21:05.209Z",
+   "capturedAt": "2026-12-09T06:26:38.116Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5539,7 +5539,7 @@
      "pass": true
     }
    },
-   "note": "Net debt counts the Company excluding Ford Credit's debt only: Ford Credit's borrowings fund its loans and leases and its interest is already in operating costs, so, as a banker would, they are left out (cash is the consolidated figure)."
+   "note": "Net debt is the Company excluding Ford Credit's: its debt, cash and marketable securities, as Ford presents its liquidity. Ford Credit's borrowings fund its loans and leases and its interest is already in operating costs, so, as a banker would, they are left out. Ford's filings separate the cash only from the 2024 year end on; earlier years show consolidated cash."
   },
   {
    "ticker": "FANG",
@@ -6597,7 +6597,7 @@
    "state": "covered",
    "addedToIndex": "2013-06-06",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T06:21:06.464Z",
+   "capturedAt": "2026-12-09T06:26:38.562Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6621,7 +6621,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "note": "Debt and cash are the consolidated figures, GM Financial's borrowings included: GM's filings separate the two businesses' debt but not their cash, so net debt is larger than a banker's automotive-only figure would be."
   },
   {
    "ticker": "GNRC",
@@ -10895,7 +10896,7 @@
    "state": "covered",
    "addedToIndex": "2019-09-26",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T06:21:08.809Z",
+   "capturedAt": "2026-12-09T06:26:38.740Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -10922,7 +10923,7 @@
      "pass": true
     }
    },
-   "note": "Net debt counts the homebuilding senior notes only: NVR's mortgage banking arm funds the mortgages it sells and its costs are in operating costs, so, as a banker would, its borrowings are left out (cash is the consolidated figure)."
+   "note": "Net debt is homebuilding's senior notes less homebuilding's cash: NVR's mortgage banking arm funds the mortgages it sells and its costs are in operating costs, so, as a banker would, it is left out."
   },
   {
    "ticker": "NWSA",
@@ -11468,7 +11469,7 @@
    "state": "covered",
    "addedToIndex": "1980-12-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T06:21:09.736Z",
+   "capturedAt": "2026-12-09T06:26:39.581Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -11495,7 +11496,7 @@
      "pass": true
     }
    },
-   "note": "Net debt counts Truck, Parts and Other's debt only, which is none: PACCAR Financial Services' borrowings fund its loans and leases and its interest is already in operating costs, so, as a banker would, they are left out (cash is the consolidated figure)."
+   "note": "Net debt is Truck, Parts and Other's, which has no debt, less its cash and marketable securities: PACCAR Financial Services' borrowings fund its loans and leases and its interest is already in operating costs, so, as a banker would, it is left out."
   },
   {
    "ticker": "PCG",
@@ -14570,7 +14571,7 @@
    "state": "covered",
    "addedToIndex": "1978-12-31",
    "fiscalYearEnd": "0102",
-   "capturedAt": "2026-12-09T06:21:11.373Z",
+   "capturedAt": "2026-12-09T06:26:39.877Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -14597,7 +14598,7 @@
      "pass": true
     }
    },
-   "note": "Net debt counts the Manufacturing group's debt only: the Finance group's borrowings fund its loans and leases and its interest is already in operating costs, so, as a banker would, they are left out (cash is the consolidated figure)."
+   "note": "Net debt is the Manufacturing group's debt less its cash: the Finance group's borrowings fund its loans and its interest is already in operating costs, so, as a banker would, it is left out."
   },
   {
    "ticker": "TYL",
@@ -15399,7 +15400,7 @@
    "fiscalYearEnd": "1231",
    "flags": [],
    "note": "Vylor was spun off from Corteva in 2026. Its periods before its own first quarterly report are Corteva's Seed segment from Corteva's 10-Ks and 10-Qs (revenue, segment EBITDA less D&A as operating income, D&A, capital expenditure), not full statements; its debt and share count are its own.",
-   "capturedAt": "2026-12-09T06:21:12.547Z",
+   "capturedAt": "2026-12-09T06:26:40.296Z",
    "gates": {
     "history": {
      "pass": false,

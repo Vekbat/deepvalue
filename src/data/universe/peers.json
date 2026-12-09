@@ -260,16 +260,15 @@
   "basis": "reviewed"
  },
  "APA": {
-  "group": "Oil & Gas Exploration & Production",
+  "group": "Oil and gas exploration and production",
   "tickers": [
-   "EQT",
-   "EXE",
-   "FANG",
    "DVN",
+   "FANG",
    "OXY",
+   "COP",
    "EOG"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "APD": {
   "group": "Industrial gases and specialty chemicals",
@@ -500,16 +499,15 @@
   "basis": "reviewed"
  },
  "BKR": {
-  "group": "Oil & Gas Equipment & Services",
+  "group": "Oilfield services and energy equipment",
   "tickers": [
-   "HAL",
    "SLB",
-   "EOG",
-   "OXY",
-   "DVN"
+   "HAL",
+   "GEV",
+   "DOV"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Oil & Gas Equipment & Services; filled from the Energy sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "SLB and Halliburton are the index's only other oilfield service companies; GE Vernova (gas turbines) and Dover (compressors and pumps) stand in for Baker Hughes' energy equipment business."
  },
  "BMY": {
   "group": "Large-cap pharmaceuticals",
@@ -1048,16 +1046,15 @@
   "basis": "reviewed"
  },
  "DE": {
-  "group": "Agricultural & Farm Machinery",
+  "group": "Agricultural, construction and heavy equipment",
   "tickers": [
-   "CMI",
-   "ETN",
    "CAT",
-   "JCI",
-   "CARR"
+   "CMI",
+   "PCAR",
+   "WAB"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Agricultural & Farm Machinery; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Deere is the index's only farm machinery maker; heavy equipment and engine makers stand in."
  },
  "DECK": {
   "group": "Footwear and apparel brands",
@@ -1477,16 +1474,15 @@
   "basis": "reviewed"
  },
  "F": {
-  "group": "Automobile Manufacturers",
+  "group": "Automobile manufacturers",
   "tickers": [
    "GM",
    "TSLA",
    "APTV",
-   "HD",
-   "LOW"
+   "PCAR"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Automobile Manufacturers; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "GM and Tesla are the index's only other carmakers; Aptiv (parts) and PACCAR (commercial vehicles) fill the set."
  },
  "FANG": {
   "group": "Oil and gas producers",
@@ -1917,16 +1913,16 @@
   "basis": "reviewed"
  },
  "HONA": {
-  "group": "Aerospace & Defense",
+  "group": "Aerospace systems and components",
   "tickers": [
-   "TXT",
-   "LHX",
-   "HII",
-   "TDG",
+   "GE",
+   "RTX",
    "HWM",
-   "NOC"
+   "TDG",
+   "LHX",
+   "GD"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "HPE": {
   "group": "Enterprise IT infrastructure",
@@ -1975,16 +1971,16 @@
   "note": "Dental and medical distribution has few listed peers, so large specialty distributors are included."
  },
  "HSY": {
-  "group": "Packaged Foods & Meats",
+  "group": "Confectionery, snacks and packaged food",
   "tickers": [
+   "MDLZ",
+   "GIS",
+   "KHC",
    "HRL",
    "SJM",
-   "GIS",
-   "MKC",
-   "KHC",
-   "MDLZ"
+   "MKC"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "HUBB": {
   "group": "Electrical products",
@@ -2883,16 +2879,15 @@
   "note": "Steel Dynamics is the only other steel maker; others are cyclical metals and construction materials names."
  },
  "NVR": {
-  "group": "Homebuilding",
+  "group": "Homebuilders",
   "tickers": [
-   "PHM",
-   "LEN",
    "DHI",
-   "YUM",
-   "NCLH"
+   "LEN",
+   "PHM",
+   "MAS"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Homebuilding; filled from the Consumer Discretionary sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "D.R. Horton, Lennar and PulteGroup are the index's only other homebuilders; Masco (building products) fills the set."
  },
  "NWSA": {
   "group": "News and media publishing",
@@ -3051,16 +3046,15 @@
   "basis": "reviewed"
  },
  "PCAR": {
-  "group": "Construction Machinery & Heavy Transportation Equipment",
+  "group": "Heavy trucks and engines",
   "tickers": [
    "CMI",
-   "WAB",
    "CAT",
-   "HON",
-   "HONA"
+   "DE",
+   "WAB"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Construction Machinery & Heavy Transportation Equipment; filled from the Industrials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "PACCAR is the index's only truck maker; Cummins (truck engines) and heavy equipment makers stand in."
  },
  "PCG": {
   "group": "Regulated electric and gas utilities",
@@ -3434,16 +3428,14 @@
   "basis": "reviewed"
  },
  "SKYD": {
-  "group": "Movies & Entertainment",
+  "group": "Media and entertainment",
   "tickers": [
-   "LYV",
-   "NFLX",
    "DIS",
-   "TKO",
-   "FOXA"
+   "NFLX",
+   "FOXA",
+   "CMCSA"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Movies & Entertainment; filled from the Communication Services sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "SLB": {
   "group": "Oilfield services",
@@ -3592,16 +3584,16 @@
   "basis": "reviewed"
  },
  "STZ": {
-  "group": "Distillers & Vintners",
+  "group": "Beer, wine and spirits; beverages",
   "tickers": [
    "BF-B",
-   "MNST",
    "KDP",
+   "MNST",
    "KO",
    "PEP"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Distillers & Vintners; filled from the Consumer Staples sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Brown-Forman is the index's only other alcohol maker; the soft-drink companies stand in for brewers."
  },
  "SW": {
   "group": "Packaging",
@@ -3892,16 +3884,15 @@
   "basis": "reviewed"
  },
  "TXT": {
-  "group": "Aerospace & Defense",
+  "group": "Aerospace and defense",
   "tickers": [
-   "HII",
-   "HONA",
-   "TDG",
+   "GD",
    "LHX",
-   "HWM",
-   "NOC"
+   "HII",
+   "NOC",
+   "HWM"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "TYL": {
   "group": "Vertical and public-sector software",
@@ -3982,16 +3973,16 @@
   "note": "No listed equipment-rental peer is available; compared with distributors and equipment makers."
  },
  "V": {
-  "group": "Transaction & Payment Processing Services",
+  "group": "Payment networks and processors",
   "tickers": [
    "MA",
    "PYPL",
-   "XYZ",
    "FISV",
    "FIS",
-   "GPN"
+   "GPN",
+   "CPAY"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "VEEV": {
   "group": "Vertical and enterprise software",
@@ -4108,16 +4099,15 @@
   "basis": "reviewed"
  },
  "VYLR": {
-  "group": "Agricultural Products & Services",
+  "group": "Agricultural inputs",
   "tickers": [
+   "CF",
+   "MOS",
    "ADM",
-   "BG",
-   "MNST",
-   "STZ",
-   "SJM"
+   "BG"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Agricultural Products & Services; filled from the Consumer Staples sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "No other seed or crop protection company is in the index; fertilizer makers and crop merchants stand in."
  },
  "VZ": {
   "group": "Telecom and cable",
