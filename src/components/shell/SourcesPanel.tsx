@@ -99,7 +99,7 @@ export function SourcesColumn({ headline, readOnly = false }: { headline: string
       <div
         ref={sheet}
         data-open={hasSelection || undefined}
-        className={`sources-sheet sticky top-0 h-dvh max-[73.75rem]:fixed max-[73.75rem]:inset-x-0 max-[73.75rem]:top-auto max-[73.75rem]:bottom-0 max-[73.75rem]:z-40 max-[73.75rem]:h-auto max-[73.75rem]:max-h-[46dvh] max-[73.75rem]:border-t max-[73.75rem]:border-rule-strong max-[73.75rem]:shadow-[0_-12px_32px_-12px_oklch(0.2_0.05_14/0.4)] ${
+        className={`sources-sheet sticky top-0 h-dvh max-[73.75rem]:fixed max-[73.75rem]:inset-x-0 max-[73.75rem]:top-auto max-[73.75rem]:bottom-0 max-[73.75rem]:z-40 max-[73.75rem]:h-auto max-[73.75rem]:max-h-[46dvh] max-[73.75rem]:border-t max-[73.75rem]:border-rule-strong max-[73.75rem]:shadow-[0_-12px_32px_-12px_var(--float-shadow)] ${
           hasSelection ? "" : "max-[73.75rem]:hidden"
         }`}
       >

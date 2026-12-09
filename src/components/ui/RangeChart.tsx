@@ -150,7 +150,7 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
               {isActive && (
                 <div
                   role="tooltip"
-                  className="pointer-events-none absolute bottom-full z-10 mb-0.5 -translate-x-1/2 rounded-control border border-rule-strong bg-paper px-2.5 py-1.5 whitespace-nowrap shadow-[0_6px_18px_-6px_oklch(0.2_0.05_14/0.35)]"
+                  className="pointer-events-none absolute bottom-full z-10 mb-0.5 -translate-x-1/2 rounded-control border border-rule-strong bg-paper px-2.5 py-1.5 whitespace-nowrap shadow-[0_6px_18px_-6px_var(--float-shadow)]"
                   style={{ left: `clamp(5rem, ${left + width / 2}%, calc(100% - 5rem))` }}
                 >
                   <p className="figures font-semibold">

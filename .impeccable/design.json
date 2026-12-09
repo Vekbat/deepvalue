@@ -6,212 +6,212 @@
     "colorMeta": {
       "shell": {
         "role": "primary",
-        "displayName": "Deep Claret Shell",
-        "canonical": "oklch(0.285 0.082 14)",
+        "displayName": "Vellum Shell",
+        "canonical": "oklch(0.947 0.013 82)",
         "tonalRamp": [
-          "oklch(0.2 0.041 14)",
-          "oklch(0.3 0.090 14)",
-          "oklch(0.4 0.090 14)",
-          "oklch(0.5 0.090 14)",
-          "oklch(0.62 0.090 14)",
-          "oklch(0.74 0.090 14)",
-          "oklch(0.86 0.090 14)",
-          "oklch(0.95 0.041 14)"
+          "oklch(0.2 0.009 82)",
+          "oklch(0.3 0.020 82)",
+          "oklch(0.4 0.020 82)",
+          "oklch(0.5 0.020 82)",
+          "oklch(0.62 0.020 82)",
+          "oklch(0.74 0.020 82)",
+          "oklch(0.86 0.020 82)",
+          "oklch(0.95 0.009 82)"
         ]
       },
       "claret": {
         "role": "primary",
-        "displayName": "House Claret",
-        "canonical": "oklch(0.44 0.14 14)",
+        "displayName": "House Oxblood",
+        "canonical": "oklch(0.45 0.13 20)",
         "tonalRamp": [
-          "oklch(0.2 0.063 14)",
-          "oklch(0.3 0.140 14)",
-          "oklch(0.4 0.140 14)",
-          "oklch(0.5 0.140 14)",
-          "oklch(0.62 0.140 14)",
-          "oklch(0.74 0.140 14)",
-          "oklch(0.86 0.140 14)",
-          "oklch(0.95 0.063 14)"
+          "oklch(0.2 0.059 20)",
+          "oklch(0.3 0.130 20)",
+          "oklch(0.4 0.130 20)",
+          "oklch(0.5 0.130 20)",
+          "oklch(0.62 0.130 20)",
+          "oklch(0.74 0.130 20)",
+          "oklch(0.86 0.130 20)",
+          "oklch(0.95 0.059 20)"
         ]
       },
       "claret-tint": {
         "role": "primary",
-        "displayName": "Claret Tint",
-        "canonical": "oklch(0.955 0.02 14)",
+        "displayName": "Oxblood Tint",
+        "canonical": "oklch(0.952 0.022 30)",
         "tonalRamp": [
-          "oklch(0.2 0.045 14)",
-          "oklch(0.3 0.100 14)",
-          "oklch(0.4 0.100 14)",
-          "oklch(0.5 0.100 14)",
-          "oklch(0.62 0.100 14)",
-          "oklch(0.74 0.100 14)",
-          "oklch(0.86 0.100 14)",
-          "oklch(0.95 0.045 14)"
+          "oklch(0.2 0.045 30)",
+          "oklch(0.3 0.100 30)",
+          "oklch(0.4 0.100 30)",
+          "oklch(0.5 0.100 30)",
+          "oklch(0.62 0.100 30)",
+          "oklch(0.74 0.100 30)",
+          "oklch(0.86 0.100 30)",
+          "oklch(0.95 0.045 30)"
         ]
       },
       "input": {
         "role": "tertiary",
         "displayName": "Analyst Blue",
-        "canonical": "oklch(0.44 0.2 264)",
+        "canonical": "oklch(0.47 0.18 262)",
         "tonalRamp": [
-          "oklch(0.2 0.090 264)",
-          "oklch(0.3 0.200 264)",
-          "oklch(0.4 0.200 264)",
-          "oklch(0.5 0.200 264)",
-          "oklch(0.62 0.200 264)",
-          "oklch(0.74 0.200 264)",
-          "oklch(0.86 0.200 264)",
-          "oklch(0.95 0.090 264)"
+          "oklch(0.2 0.081 262)",
+          "oklch(0.3 0.180 262)",
+          "oklch(0.4 0.180 262)",
+          "oklch(0.5 0.180 262)",
+          "oklch(0.62 0.180 262)",
+          "oklch(0.74 0.180 262)",
+          "oklch(0.86 0.180 262)",
+          "oklch(0.95 0.081 262)"
         ]
       },
       "sourced": {
         "role": "tertiary",
         "displayName": "Filing Green",
-        "canonical": "oklch(0.4 0.105 158)",
+        "canonical": "oklch(0.42 0.095 160)",
         "tonalRamp": [
-          "oklch(0.2 0.050 158)",
-          "oklch(0.3 0.110 158)",
-          "oklch(0.4 0.110 158)",
-          "oklch(0.5 0.110 158)",
-          "oklch(0.62 0.110 158)",
-          "oklch(0.74 0.110 158)",
-          "oklch(0.86 0.110 158)",
-          "oklch(0.95 0.050 158)"
+          "oklch(0.2 0.045 160)",
+          "oklch(0.3 0.100 160)",
+          "oklch(0.4 0.100 160)",
+          "oklch(0.5 0.100 160)",
+          "oklch(0.62 0.100 160)",
+          "oklch(0.74 0.100 160)",
+          "oklch(0.86 0.100 160)",
+          "oklch(0.95 0.045 160)"
         ]
       },
       "paper": {
         "role": "neutral",
-        "displayName": "Cool Paper",
-        "canonical": "oklch(0.988 0.003 250)",
+        "displayName": "Ivory Paper",
+        "canonical": "oklch(0.988 0.006 85)",
         "tonalRamp": [
-          "oklch(0.2 0.005 250)",
-          "oklch(0.3 0.010 250)",
-          "oklch(0.4 0.010 250)",
-          "oklch(0.5 0.010 250)",
-          "oklch(0.62 0.010 250)",
-          "oklch(0.74 0.010 250)",
-          "oklch(0.86 0.010 250)",
-          "oklch(0.95 0.005 250)"
+          "oklch(0.2 0.005 85)",
+          "oklch(0.3 0.010 85)",
+          "oklch(0.4 0.010 85)",
+          "oklch(0.5 0.010 85)",
+          "oklch(0.62 0.010 85)",
+          "oklch(0.74 0.010 85)",
+          "oklch(0.86 0.010 85)",
+          "oklch(0.95 0.005 85)"
         ]
       },
       "panel": {
         "role": "neutral",
-        "displayName": "Cooler Panel",
-        "canonical": "oklch(0.966 0.006 250)",
+        "displayName": "Stone Panel",
+        "canonical": "oklch(0.967 0.01 82)",
         "tonalRamp": [
-          "oklch(0.2 0.005 250)",
-          "oklch(0.3 0.010 250)",
-          "oklch(0.4 0.010 250)",
-          "oklch(0.5 0.010 250)",
-          "oklch(0.62 0.010 250)",
-          "oklch(0.74 0.010 250)",
-          "oklch(0.86 0.010 250)",
-          "oklch(0.95 0.005 250)"
+          "oklch(0.2 0.005 82)",
+          "oklch(0.3 0.010 82)",
+          "oklch(0.4 0.010 82)",
+          "oklch(0.5 0.010 82)",
+          "oklch(0.62 0.010 82)",
+          "oklch(0.74 0.010 82)",
+          "oklch(0.86 0.010 82)",
+          "oklch(0.95 0.005 82)"
         ]
       },
       "ink": {
         "role": "neutral",
-        "displayName": "Ink",
-        "canonical": "oklch(0.225 0.018 262)",
+        "displayName": "Navy Ink",
+        "canonical": "oklch(0.245 0.045 258)",
         "tonalRamp": [
-          "oklch(0.2 0.009 262)",
-          "oklch(0.3 0.020 262)",
-          "oklch(0.4 0.020 262)",
-          "oklch(0.5 0.020 262)",
-          "oklch(0.62 0.020 262)",
-          "oklch(0.74 0.020 262)",
-          "oklch(0.86 0.020 262)",
-          "oklch(0.95 0.009 262)"
+          "oklch(0.2 0.023 258)",
+          "oklch(0.3 0.050 258)",
+          "oklch(0.4 0.050 258)",
+          "oklch(0.5 0.050 258)",
+          "oklch(0.62 0.050 258)",
+          "oklch(0.74 0.050 258)",
+          "oklch(0.86 0.050 258)",
+          "oklch(0.95 0.023 258)"
         ]
       },
       "rule": {
         "role": "neutral",
         "displayName": "Rule",
-        "canonical": "oklch(0.885 0.008 250)",
+        "canonical": "oklch(0.888 0.013 80)",
         "tonalRamp": [
-          "oklch(0.2 0.005 250)",
-          "oklch(0.3 0.012 250)",
-          "oklch(0.4 0.012 250)",
-          "oklch(0.5 0.012 250)",
-          "oklch(0.62 0.012 250)",
-          "oklch(0.74 0.012 250)",
-          "oklch(0.86 0.012 250)",
-          "oklch(0.95 0.005 250)"
+          "oklch(0.2 0.009 80)",
+          "oklch(0.3 0.020 80)",
+          "oklch(0.4 0.020 80)",
+          "oklch(0.5 0.020 80)",
+          "oklch(0.62 0.020 80)",
+          "oklch(0.74 0.020 80)",
+          "oklch(0.86 0.020 80)",
+          "oklch(0.95 0.009 80)"
         ]
       },
       "warning": {
         "role": "state",
         "displayName": "Warning",
-        "canonical": "oklch(0.47 0.11 65)",
+        "canonical": "oklch(0.48 0.105 65)",
         "tonalRamp": [
-          "oklch(0.2 0.054 65)",
-          "oklch(0.3 0.120 65)",
-          "oklch(0.4 0.120 65)",
-          "oklch(0.5 0.120 65)",
-          "oklch(0.62 0.120 65)",
-          "oklch(0.74 0.120 65)",
-          "oklch(0.86 0.120 65)",
-          "oklch(0.95 0.054 65)"
+          "oklch(0.2 0.050 65)",
+          "oklch(0.3 0.110 65)",
+          "oklch(0.4 0.110 65)",
+          "oklch(0.5 0.110 65)",
+          "oklch(0.62 0.110 65)",
+          "oklch(0.74 0.110 65)",
+          "oklch(0.86 0.110 65)",
+          "oklch(0.95 0.050 65)"
         ]
       },
       "error": {
         "role": "state",
         "displayName": "Error",
-        "canonical": "oklch(0.47 0.18 28)",
+        "canonical": "oklch(0.48 0.17 30)",
         "tonalRamp": [
-          "oklch(0.2 0.081 28)",
-          "oklch(0.3 0.180 28)",
-          "oklch(0.4 0.180 28)",
-          "oklch(0.5 0.180 28)",
-          "oklch(0.62 0.180 28)",
-          "oklch(0.74 0.180 28)",
-          "oklch(0.86 0.180 28)",
-          "oklch(0.95 0.081 28)"
+          "oklch(0.2 0.077 30)",
+          "oklch(0.3 0.170 30)",
+          "oklch(0.4 0.170 30)",
+          "oklch(0.5 0.170 30)",
+          "oklch(0.62 0.170 30)",
+          "oklch(0.74 0.170 30)",
+          "oklch(0.86 0.170 30)",
+          "oklch(0.95 0.077 30)"
         ]
       },
       "moved": {
         "role": "state",
         "displayName": "Moved Amber",
-        "canonical": "oklch(0.72 0.16 75)",
+        "canonical": "oklch(0.72 0.15 75)",
         "tonalRamp": [
-          "oklch(0.2 0.072 75)",
-          "oklch(0.3 0.160 75)",
-          "oklch(0.4 0.160 75)",
-          "oklch(0.5 0.160 75)",
-          "oklch(0.62 0.160 75)",
-          "oklch(0.74 0.160 75)",
-          "oklch(0.86 0.160 75)",
-          "oklch(0.95 0.072 75)"
+          "oklch(0.2 0.068 75)",
+          "oklch(0.3 0.150 75)",
+          "oklch(0.4 0.150 75)",
+          "oklch(0.5 0.150 75)",
+          "oklch(0.62 0.150 75)",
+          "oklch(0.74 0.150 75)",
+          "oklch(0.86 0.150 75)",
+          "oklch(0.95 0.068 75)"
         ]
       },
       "chart-context": {
         "role": "neutral",
         "displayName": "Chart Context",
-        "canonical": "oklch(0.6 0.014 255)",
+        "canonical": "oklch(0.63 0.022 250)",
         "tonalRamp": [
-          "oklch(0.2 0.009 255)",
-          "oklch(0.3 0.020 255)",
-          "oklch(0.4 0.020 255)",
-          "oklch(0.5 0.020 255)",
-          "oklch(0.62 0.020 255)",
-          "oklch(0.74 0.020 255)",
-          "oklch(0.86 0.020 255)",
-          "oklch(0.95 0.009 255)"
+          "oklch(0.2 0.013 250)",
+          "oklch(0.3 0.030 250)",
+          "oklch(0.4 0.030 250)",
+          "oklch(0.5 0.030 250)",
+          "oklch(0.62 0.030 250)",
+          "oklch(0.74 0.030 250)",
+          "oklch(0.86 0.030 250)",
+          "oklch(0.95 0.013 250)"
         ]
       },
       "field-border": {
         "role": "neutral",
         "displayName": "Field Border",
-        "canonical": "oklch(0.62 0.012 255)",
+        "canonical": "oklch(0.6 0.02 72)",
         "tonalRamp": [
-          "oklch(0.2 0.005 255)",
-          "oklch(0.3 0.012 255)",
-          "oklch(0.4 0.012 255)",
-          "oklch(0.5 0.012 255)",
-          "oklch(0.62 0.012 255)",
-          "oklch(0.74 0.012 255)",
-          "oklch(0.86 0.012 255)",
-          "oklch(0.95 0.005 255)"
+          "oklch(0.2 0.009 72)",
+          "oklch(0.3 0.020 72)",
+          "oklch(0.4 0.020 72)",
+          "oklch(0.5 0.020 72)",
+          "oklch(0.62 0.020 72)",
+          "oklch(0.74 0.020 72)",
+          "oklch(0.86 0.020 72)",
+          "oklch(0.95 0.009 72)"
         ]
       }
     },
@@ -464,11 +464,11 @@
   ],
   "narrative": {
     "northStar": "The Live Pitch Book",
-    "overview": "Every screen is a page from a banker's pitch book that happens to be live: an exhibit with a takeaway for a title, the evidence beneath it, and its sources at its foot. The shell is a deep claret (the rail and the company bar); the work area is a cool paper-white with a second, slightly cooler neutral for panels. There are no cards, no metric tiles and no resting shadows. Hairline rules and tinted bands do the dividing, and the square 2px corner is the only corner.\n\nThe system exists to make a number defensible. Where a figure came from is told by form as well as colour: read from a filing or a market price is green and upright, derived is italic, estimated is italic with a ring after it, computed by a model is plain ink, the analyst's own input is blue with a dotted underline, and a model's override is blue with a solid one. Words the analyst typed (a deal's target, its acquirer) are an entry: plain ink, set left. A selected figure draws a one-pixel claret leader to its entry in the sources panel. Density is high and the scale is fixed: this is a tool read at one distance, at a desk, beside a spreadsheet.\n\nThe dark theme is designed on its own: the shell stays claret and the work area drops to a wine-black of the same hue (hue 14) beside it. It is not an inversion of the light theme.",
+    "overview": "Every screen is a page from a banker's pitch book that happens to be live: an exhibit with a takeaway for a title, the evidence beneath it, and its sources at its foot. The palette is private-bank stationery: the work area is a warm ivory paper, the shell (the rail and the company bar) a vellum one shade deeper, the ink a deep navy, and oxblood is held back for what is selected. Nothing on the page is dark by default. There are no cards, no metric tiles and no resting shadows. Hairline rules and tinted bands do the dividing, and the square 2px corner is the only corner.\n\nThe system exists to make a number defensible. Where a figure came from is told by form as well as colour: read from a filing or a market price is green and upright, derived is italic, estimated is italic with a ring after it, computed by a model is plain ink, the analyst's own input is blue with a dotted underline, and a model's override is blue with a solid one. Words the analyst typed (a deal's target, its acquirer) are an entry: plain ink, set left. A selected figure draws a one-pixel claret leader to its entry in the sources panel. Density is high and the scale is fixed: this is a tool read at one distance, at a desk, beside a spreadsheet.\n\nThe dark theme is designed on its own: a navy slate lifted well off black (paper at L 0.27), the rail a step below it, ivory ink over both, and the oxblood turned to a dusty rose. It is not an inversion of the light theme.",
     "keyCharacteristics": [
       "One grotesque family (Archivo) with a width axis: normal width for text, a narrower cut (82%) for every figure.",
       "One figure size per table; rank is carried by weight, rule, band and reversal, never by size.",
-      "Claret is the house colour: shell, selection, the current case, the leader line, reference marks.",
+      "Oxblood (the `claret` role) is the house colour: selection, the current case, the leader line, reference marks, the valuation bars. The shell is vellum, not claret.",
       "Blue, green and ink are the modelling colour code and are never used for decoration.",
       "Flat at rest. Shadow appears only on surfaces that float over the page.",
       "Amounts are always $ millions; negatives are in parentheses; a missing figure is an em dash, never zero.",
@@ -491,8 +491,8 @@
         "section": "colors"
       },
       {
-        "name": "The Same Hue Dark Rule",
-        "body": "The dark theme keeps the shell claret and moves the work area to hue 14 at low lightness. It is designed per role, not derived by inverting the light values.",
+        "name": "The Lifted Dark Rule",
+        "body": "The dark theme is a navy slate (hue 258) with its paper at L 0.27 or above, never near black; the rail sits a step below the paper and ivory ink carries the text. It is designed per role, not derived by inverting the light values.",
         "section": "colors"
       },
       {
@@ -532,7 +532,7 @@
       "**Do** use one figure size per table (12.5px, 82% width, tabular lining digits) and carry rank with weight, rule, band or reversal.",
       "**Do** show negatives in parentheses, percentages to one decimal, multiples to one decimal with an \"x\", per-share amounts to two decimals, and a missing value as an em dash with a stated reason.",
       "**Do** keep claret for selection, the current item and the leader line; keep blue for editable inputs and green for filed figures.",
-      "**Do** design the dark theme per role on the hue-14 wine-black ground, and check chart colours against both grounds.",
+      "**Do** design the dark theme per role on the lifted navy-slate ground (paper at L 0.27 or above, never near black), and check chart colours against both grounds.",
       "**Do** put text-bearing controls at 2px corners and 26px to 36px heights, with 1px hairline borders.",
       "**Do** pair every status colour with an icon or words.",
       "**Do** name sample data as sample in the title, the band label, the bar's caption and each figure's source text, and draw its bar hatched and outlined.",

@@ -41,92 +41,99 @@
 /* ── Colour ───────────────────────────────────────────────────────────────── */
 /* Roles, not swatches. Each theme assigns every role; components use roles only. */
 
+/* Private-bank stationery. Light: ivory paper, a vellum rail, navy ink, oxblood held back for
+   selection. Dark: a lifted navy slate with ivory ink, never black. */
 :root {
   color-scheme: light;
 
-  /* Shell: the rail and the company bar */
-  --shell: oklch(0.285 0.082 14);
-  --shell-raised: oklch(0.345 0.092 14);
-  --shell-rule: oklch(0.4 0.08 14);
-  --shell-ink: oklch(0.965 0.012 30);
-  --shell-ink-2: oklch(0.82 0.035 20);
+  /* Shell: the rail and the company bar, a vellum a shade deeper than the paper */
+  --shell: oklch(0.947 0.013 82);
+  --shell-raised: oklch(0.915 0.016 80);
+  --shell-rule: oklch(0.86 0.016 78);
+  --shell-ink: oklch(0.265 0.05 258);
+  --shell-ink-2: oklch(0.44 0.035 258);
   /* The weight on the mark's sounding line; nothing else uses it. */
-  --shell-mark: oklch(0.75 0.1 8);
+  --shell-mark: oklch(0.47 0.125 20);
 
   /* Work area */
-  --paper: oklch(0.988 0.003 250);
-  --panel: oklch(0.966 0.006 250);
-  --panel-strong: oklch(0.935 0.009 250);
-  --rule: oklch(0.885 0.008 250);
-  --rule-strong: oklch(0.7 0.012 255);
+  --paper: oklch(0.988 0.006 85);
+  --panel: oklch(0.967 0.01 82);
+  --panel-strong: oklch(0.937 0.014 80);
+  --rule: oklch(0.888 0.013 80);
+  --rule-strong: oklch(0.72 0.016 75);
   /* The edge of something to type in or press: 3:1 against paper and panel, where a hairline need not be. */
-  --field-border: oklch(0.62 0.012 255);
+  --field-border: oklch(0.6 0.02 72);
 
-  --ink: oklch(0.225 0.018 262);
-  --ink-2: oklch(0.4 0.018 262);
-  --ink-3: oklch(0.5 0.016 262);
+  --ink: oklch(0.245 0.045 258);
+  --ink-2: oklch(0.4 0.035 258);
+  --ink-3: oklch(0.49 0.025 258);
 
   /* The modelling colour code */
-  --input: oklch(0.44 0.2 264);
-  --input-tint: oklch(0.955 0.025 264);
-  --sourced: oklch(0.4 0.105 158);
+  --input: oklch(0.47 0.18 262);
+  --input-tint: oklch(0.955 0.025 262);
+  --sourced: oklch(0.42 0.095 160);
 
   /* The house colour: selection, the current case, the leader line */
-  --claret: oklch(0.44 0.14 14);
-  --claret-tint: oklch(0.955 0.02 14);
+  --claret: oklch(0.45 0.13 20);
+  --claret-tint: oklch(0.952 0.022 30);
 
   /* States */
-  --warning: oklch(0.47 0.11 65);
+  --warning: oklch(0.48 0.105 65);
   --warning-tint: oklch(0.955 0.04 85);
-  --error: oklch(0.47 0.18 28);
-  --error-tint: oklch(0.955 0.03 28);
-  --moved: oklch(0.72 0.16 75);
+  --error: oklch(0.48 0.17 30);
+  --error-tint: oklch(0.955 0.03 30);
+  --moved: oklch(0.72 0.15 75);
 
-  /* Charts: one hue for valuation ranges, a neutral for market context.
-     Both pass the dataviz palette validator against this theme's surface. */
-  --chart-range: oklch(0.44 0.14 14);
-  --chart-context: oklch(0.6 0.014 255);
+  /* Charts: one hue for valuation ranges, a neutral for market context. Both pass the dataviz
+     palette validator against this theme's paper (the neutral is grey on purpose, below its chroma floor). */
+  --chart-range: oklch(0.47 0.13 20);
+  --chart-context: oklch(0.63 0.022 250);
+
+  /* What floats over the page casts a navy shadow */
+  --float-shadow: oklch(0.25 0.05 258 / 0.28);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
 
-  /* The shell stays claret after dark; the work area drops to a wine-black of the same hue beside it. */
-  --shell: oklch(0.255 0.078 14);
-  --shell-raised: oklch(0.315 0.09 14);
-  --shell-rule: oklch(0.37 0.08 14);
-  --shell-ink: oklch(0.95 0.012 30);
-  --shell-ink-2: oklch(0.79 0.04 20);
-  --shell-mark: oklch(0.74 0.1 8);
+  /* Navy slate, lifted well off black: the rail sits a step below the paper, ivory ink over both. */
+  --shell: oklch(0.228 0.032 258);
+  --shell-raised: oklch(0.29 0.036 258);
+  --shell-rule: oklch(0.35 0.032 258);
+  --shell-ink: oklch(0.945 0.012 85);
+  --shell-ink-2: oklch(0.78 0.02 85);
+  --shell-mark: oklch(0.75 0.1 22);
 
-  --paper: oklch(0.172 0.02 14);
-  --panel: oklch(0.205 0.024 14);
-  --panel-strong: oklch(0.25 0.03 14);
-  --rule: oklch(0.3 0.03 14);
-  --rule-strong: oklch(0.46 0.035 14);
-  --field-border: oklch(0.54 0.035 14);
+  --paper: oklch(0.268 0.028 258);
+  --panel: oklch(0.298 0.03 258);
+  --panel-strong: oklch(0.338 0.032 258);
+  --rule: oklch(0.378 0.03 258);
+  --rule-strong: oklch(0.52 0.03 258);
+  --field-border: oklch(0.64 0.03 258);
 
-  --ink: oklch(0.935 0.008 30);
-  --ink-2: oklch(0.79 0.014 24);
-  --ink-3: oklch(0.68 0.018 20);
+  --ink: oklch(0.95 0.01 85);
+  --ink-2: oklch(0.82 0.016 85);
+  --ink-3: oklch(0.73 0.02 85);
 
-  --input: oklch(0.77 0.125 258);
-  --input-tint: oklch(0.29 0.05 262);
-  --sourced: oklch(0.79 0.115 158);
+  --input: oklch(0.8 0.11 252);
+  --input-tint: oklch(0.37 0.06 258);
+  --sourced: oklch(0.82 0.11 158);
 
-  --claret: oklch(0.74 0.115 14);
-  --claret-tint: oklch(0.29 0.05 14);
+  --claret: oklch(0.78 0.1 20);
+  --claret-tint: oklch(0.37 0.05 20);
 
-  --warning: oklch(0.82 0.11 80);
-  --warning-tint: oklch(0.3 0.045 80);
-  --error: oklch(0.76 0.14 28);
-  --error-tint: oklch(0.3 0.06 28);
-  --moved: oklch(0.8 0.15 80);
+  --warning: oklch(0.84 0.11 80);
+  --warning-tint: oklch(0.37 0.045 75);
+  --error: oklch(0.78 0.13 28);
+  --error-tint: oklch(0.37 0.06 28);
+  --moved: oklch(0.82 0.15 80);
 
-  /* The context bar is a cool grey here: a warm one sits too close to the claret bars for
-     red-weak vision on this ground. Checked with the dataviz palette validator. */
-  --chart-range: oklch(0.68 0.13 14);
-  --chart-context: oklch(0.5 0.02 250);
+  /* A dusty rose for the ranges and a slate grey for market context, set apart in lightness so
+     red-weak vision still separates them (dataviz validator: protan ΔE 9.6, both 3:1 on the paper). */
+  --chart-range: oklch(0.695 0.135 20);
+  --chart-context: oklch(0.545 0.022 250);
+
+  --float-shadow: oklch(0.12 0.03 258 / 0.5);
 }
 
 @theme inline {
@@ -157,6 +164,7 @@
   --color-moved: var(--moved);
   --color-chart-range: var(--chart-range);
   --color-chart-context: var(--chart-context);
+  --color-float-shadow: var(--float-shadow);
 
   --font-sans: "Archivo", ui-sans-serif, system-ui, sans-serif;
 

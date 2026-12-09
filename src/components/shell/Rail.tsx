@@ -137,7 +137,7 @@ export function CompanySearch({ autoFocus = false }: { autoFocus?: boolean }) {
           aria-label="Companies"
           // The list is reached with the arrow keys from the field, never by Tab, so Tab moves on to the next control.
           tabIndex={-1}
-          className="absolute top-full right-0 left-0 z-40 mt-1 max-h-80 overflow-y-auto rounded-control border border-rule-strong bg-paper py-1 text-ink shadow-[0_8px_24px_-8px_oklch(0.2_0.05_14/0.35)]"
+          className="absolute top-full right-0 left-0 z-40 mt-1 max-h-80 overflow-y-auto rounded-control border border-rule-strong bg-paper py-1 text-ink shadow-[0_8px_24px_-8px_var(--float-shadow)]"
         >
           {suggesting && results.length > 0 && (
             <li role="presentation" className="px-3 pt-1 pb-1.5 text-note text-ink-3">
