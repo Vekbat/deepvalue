@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { calculateDCF, type DCFAssumptions } from "@/engines/dcf";
 import { generateSharedOperatingDefaults } from "@/engines/shared/defaults";
 import {
@@ -9,15 +9,20 @@ import {
   type HistoricalFinancials,
 } from "@/engines/shared/financials";
 import { ebitdaMarginForYear } from "@/engines/shared/projections";
+import { NO_ADJUSTMENTS } from "@/workspace/adjustments";
 import { exchangeableUnitsPerShare, MINORITY_PE_CAP, minorityClaim, shareCount } from "@/workspace/capital";
 import { amortizationShareOfDa, defaultDcfSettings, type CostOfCapitalReference } from "@/workspace/model";
 import { dcfCases, largeCapHistoricals } from "../fixtures/dcf";
 
+// The loader is server-only; its note rules are pure and run here on plain statements.
+vi.mock("server-only", () => ({}));
+const { methodNotes, NEGATIVE_EBITDA_NOTE, UTILITY_NOTE } = await import("@/workspace/load");
+
 /**
  * The changes from the third banker review: minorities at a capped P/E and Up-C
  * units in the share count, the cost of debt no dearer than equity, terminal
- * reinvestment of depreciation only, and the latest margin for a company that
- * has just turned profitable.
+ * reinvestment of depreciation only, the latest margin for a company that has
+ * just turned profitable, and the notes on where a DCF fits poorly.
  */
 
 const M = 1_000_000;
@@ -178,5 +183,21 @@ describe("the starting margin of a company that has just turned profitable", () 
       expect(ebitdaMarginForYear(assumptions, 0)).toBeCloseTo(average, 9);
       expect(notes.some((note) => note.startsWith("Margins are the latest year's"))).toBe(false);
     }
+  });
+});
+
+describe("notes on where a DCF fits poorly", () => {
+  const profitable = company([{ income: { revenue: 1000 * M, ebitda: 200 * M } }]);
+  const lossMaking = company([{ income: { revenue: 1000 * M, ebitda: -50 * M } }]);
+
+  it("tell a utility's user to read the comparables", () => {
+    expect(methodNotes(profitable, "Utilities", NO_ADJUSTMENTS)).toEqual([UTILITY_NOTE]);
+    expect(methodNotes(profitable, "Industrials", NO_ADJUSTMENTS)).toEqual([]);
+    expect(methodNotes(profitable, null, NO_ADJUSTMENTS)).toEqual([]);
+  });
+
+  it("say a DCF says little while the last twelve months' EBITDA is negative", () => {
+    expect(methodNotes(lossMaking, "Health Care", NO_ADJUSTMENTS)).toEqual([NEGATIVE_EBITDA_NOTE]);
+    expect(methodNotes(lossMaking, "Utilities", NO_ADJUSTMENTS)).toEqual([UTILITY_NOTE, NEGATIVE_EBITDA_NOTE]);
   });
 });

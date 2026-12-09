@@ -27,6 +27,27 @@ import {
 } from "@/data/reference";
 import { resolveDataSources } from "@/data/sources";
 import { defaultInputs } from "./model";
+import { adjustedFinancials, type EbitdaAdjustments } from "./adjustments";
+import { latest, type HistoricalFinancials } from "@/engines/shared/financials";
+
+/** The note for a regulated utility, whose value a DCF reads poorly. */
+export const UTILITY_NOTE =
+  "Regulated utilities invest more than they earn while their rate base grows, so an unlevered DCF often comes out low or negative. Bankers value them mainly on P/E, EV / EBITDA and dividends: see the comparables.";
+
+/** The note for a company whose last twelve months' EBITDA is negative. */
+export const NEGATIVE_EBITDA_NOTE =
+  "EBITDA over the last twelve months is negative. A DCF built on today's figures says little about the value until the company is profitable, so weigh it lightly against the other methods.";
+
+/** Notes on where a DCF fits a company poorly: a utility (by its GICS sector), or EBITDA below zero. */
+export function methodNotes(financials: HistoricalFinancials, gicsSector: string | null, adjustments: EbitdaAdjustments): string[] {
+  const notes: string[] = [];
+  if (gicsSector?.trim().toLowerCase() === "utilities") notes.push(UTILITY_NOTE);
+  // On EBITDA as every model reads it: one-off items out.
+  const adjusted = adjustedFinancials(financials, adjustments);
+  const ebitda = (adjusted.ltm.incomeStatement ?? latest(adjusted.annual.incomeStatements))?.ebitda;
+  if (typeof ebitda === "number" && Number.isFinite(ebitda) && ebitda < 0) notes.push(NEGATIVE_EBITDA_NOTE);
+  return notes;
+}
 
 export type LoadFailure = {
   /** What went wrong, in a form the page can choose a response to. */
@@ -109,7 +130,10 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
     industryTaxRate: industry.beta.effectiveTaxRate,
     industryEvToEbitda: multiple.value,
   };
-  const { inputs, notes, fieldNotes } = defaultInputs(toHistoricalFinancials(company), quote, reference);
+  const financials = toHistoricalFinancials(company);
+  const { inputs, notes, fieldNotes } = defaultInputs(financials, quote, reference);
+  // Where a DCF is the wrong lens, or says little yet, the notes say so first.
+  notes.unshift(...methodNotes(financials, universeEntry(company.identity.ticker)?.gicsSector ?? null, inputs.ebitdaAdjustments));
   // A company saved with one footnoted exception to the accuracy checks says what it is.
   const coverageNote = universeEntry(company.identity.ticker)?.note;
   if (coverageNote) notes.unshift(coverageNote);
