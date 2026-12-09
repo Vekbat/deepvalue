@@ -33,6 +33,7 @@ export type CheckCode =
   | "capexAndDa"
   | "capexBelowDepreciation"
   | "marginSpike"
+  | "ltmBasis"
   // Output checks: the default models.
   | "forecastGrowth"
   | "cashFlowNegative"
@@ -316,6 +317,61 @@ function statementChecks(financials: CheckedFinancials): CheckFailure[] {
   return failures;
 }
 
+// ── The last twelve months' basis ───────────────────────────────────────────
+
+/** Last-twelve-months revenue may differ from the last four quarters' by this share before the twelve months are held unreliable. */
+export const LTM_QUARTERS_GAP = 0.05;
+
+/** What the twelve months' check reads: the mapping's warnings and the statements, saved (sourced) or plain. */
+export interface LtmBasisInput {
+  warnings: readonly { code: string; message: string }[];
+  ltm: { incomeStatement: Statement | null };
+  quarterly: { incomeStatements: readonly Statement[] };
+}
+
+/**
+ * Last twelve months that mix two bases, or that stop short of the latest quarter, are no starting point for the models:
+ *   - a business sold or spun off since the latest annual report, which the latest 10-Q restated last year without while
+ *     the fiscal year the twelve months build on still holds it (the mapping's "ltm-restated-basis", naming the business
+ *     where the registry knows it: Honeywell's Aerospace Technologies);
+ *   - twelve months that end before the latest quarter, the fiscal year standing in because the quarterly filings since
+ *     could not be added to it;
+ *   - twelve months whose revenue differs from the last four quarters' by more than 5%, after a filing restated some
+ *     periods and not others.
+ * The models stay open on them, under review, with the reason naming the driver.
+ */
+export function ltmBasisChecks(company: LtmBasisInput): CheckFailure[] {
+  const restated = company.warnings.find((w) => w.code === "ltm-restated-basis");
+  if (restated) return [{ code: "ltmBasis", reason: restated.message }];
+  const ltm = company.ltm.incomeStatement;
+  const quarters = company.quarterly.incomeStatements;
+  const latestQuarter = quarters.at(-1);
+  if (!ltm) return [];
+  if (latestQuarter?.date && ltm.date && ltm.date < latestQuarter.date) {
+    return [
+      {
+        code: "ltmBasis",
+        reason: `The last twelve months end on ${ltm.date}, the latest fiscal year, not with the latest quarter to ${latestQuarter.date}: the quarterly filings since could not be added to the year, so the twelve months are out of date.`,
+      },
+    ];
+  }
+  const lastFour = quarters.slice(-4).map((q) => get(q, "revenue"));
+  const revenue = get(ltm, "revenue");
+  if (company.warnings.some((w) => w.code === "ltm-mixes-bases") && lastFour.length === 4 && lastFour.every((x) => x !== null) && revenue !== null && revenue > 0) {
+    const sum = lastFour.reduce<number>((a, b) => a + b!, 0);
+    const gap = sum / revenue - 1;
+    if (Math.abs(gap) > LTM_QUARTERS_GAP) {
+      return [
+        {
+          code: "ltmBasis",
+          reason: `Last-twelve-months revenue of ${amount(revenue)} differs from the last four quarters' ${amount(sum)} by ${pct(Math.abs(gap))}: a filing restated some periods and not others, so the twelve months mix two bases.`,
+        },
+      ];
+    }
+  }
+  return [];
+}
+
 /**
  * The starting values the history could not set with confidence, as the operating defaults flagged them (a field note
  * with a review line): an upside one-off in the starting margin, kept out of it (src/engines/shared/defaults.ts).
@@ -360,6 +416,8 @@ const TYPICAL_MULTIPLE = 12;
 const TYPICAL_WACC = 0.09;
 /** A driver is named when it explains at least this factor of the gap between the DCF and the price. */
 const DRIVER_FACTOR = 1.5;
+/** Short of one such driver, two are named together when each explains at least this factor of the gap. */
+const DRIVER_PART_FACTOR = 1.1;
 
 /**
  * The default answer's sanity: unlevered free cash flow negative in every projected year (capex above EBITDA) or above
@@ -634,8 +692,14 @@ function dcfDriver({ ratio, dcf, assumptions, history, evToEbitda, ltmEbitda, ac
     }
   }
 
-  const best = candidates.sort((a, b) => b.factor - a.factor)[0];
-  return best && best.factor >= DRIVER_FACTOR ? { driver: best.driver, text: best.text } : null;
+  const sorted = candidates.sort((a, b) => b.factor - a.factor);
+  const best = sorted[0];
+  if (best && best.factor >= DRIVER_FACTOR) return { driver: best.driver, text: best.text };
+  // No one driver explains half as much again on its own: the two that explain most, together, when each explains a
+  // tenth or more (DuPont at 0.32x: a market multiple of 14.7x, and a margin falling from 21.4% to the 17.7% average).
+  const parts = sorted.filter((c) => c.factor >= DRIVER_PART_FACTOR).slice(0, 2);
+  if (parts.length < 2) return null;
+  return { driver: parts[0]!.driver, text: `${parts[0]!.text}; and ${parts[1]!.text}` };
 }
 
 /** The one line a covered-with-review company's page shows: the first reason, and how many more checks it failed. */

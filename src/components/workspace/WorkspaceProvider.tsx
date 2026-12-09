@@ -283,8 +283,8 @@ export function WorkspaceProvider({
     [inputs, data.defaults],
   );
   const lens = useMemo(
-    () => (data.lens ? liveReview(data.lens, edited, financials, results, quote, data.fieldNotes) : undefined),
-    [data.lens, data.fieldNotes, edited, financials, results, quote],
+    () => (data.lens ? liveReview(data.lens, edited, financials, results, quote, data.fieldNotes, data.company.warnings) : undefined),
+    [data.lens, data.fieldNotes, data.company.warnings, edited, financials, results, quote],
   );
 
   const value = useMemo(

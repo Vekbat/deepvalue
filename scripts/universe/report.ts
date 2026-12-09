@@ -20,7 +20,7 @@ import { adjustedFinancials } from "../../src/workspace/adjustments";
 import { assembleWorkspace } from "../../src/workspace/load";
 import { evaluate, type DcfSettings } from "../../src/workspace/model";
 import { claimsAhead, peerFigures } from "../../src/workspace/peers";
-import { differentLens, startingValueChecks } from "../../src/data/universe/checks";
+import { differentLens, ltmBasisChecks, startingValueChecks } from "../../src/data/universe/checks";
 import { dataGates, inputChecks, outputChecks, reviewReason, type CheckFailure } from "./gates";
 import { DEMO_DIR, readManifest, writeManifest, type GateResult, type ManifestEntry } from "./manifest";
 
@@ -142,7 +142,7 @@ async function modelChecks(snapshot: CompanySnapshot): Promise<{ gate: GateResul
 }
 
 /** The checks that read the statements rather than the models. */
-const INPUT_CODES = new Set<string>(["lineAboveRevenue", "lineJump", "minorityShare", "operatingIncome", "capexAndDa", "capexBelowDepreciation", "marginSpike"]);
+const INPUT_CODES = new Set<string>(["ltmBasis", "lineAboveRevenue", "lineJump", "minorityShare", "operatingIncome", "capexAndDa", "capexBelowDepreciation", "marginSpike"]);
 
 export interface Finding {
   ticker: string;
@@ -190,7 +190,7 @@ async function main(): Promise<void> {
     // review, with the reason in one line naming the driver. A regulated utility, a managed care insurer or a captive
     // finance industrial is on a different lens for good: its state says so whatever its DCF does, and a fault in its
     // statements is still stated.
-    const checks = [...inputChecks(snapshot.financials), ...model.statements, ...model.output];
+    const checks = [...ltmBasisChecks(snapshot.financials), ...inputChecks(snapshot.financials), ...model.statements, ...model.output];
     const lens = entry.lensOverride ?? differentLens(entry);
     const open = entry.state === "covered" || entry.state === "covered-with-notes";
     const statementFaults = checks.filter((c) => INPUT_CODES.has(c.code) && c.code !== "capexAndDa");
