@@ -542,7 +542,7 @@
   },
   {
    "ticker": "AJG",
-   "name": "Arthur J. Gallagher &",
+   "name": "Arthur J. Gallagher",
    "cik": "0000354190",
    "sic": "6411",
    "group": "Insurance Brokers",
@@ -4078,7 +4078,7 @@
   },
   {
    "ticker": "DE",
-   "name": "Deere &",
+   "name": "Deere",
    "cik": "0000315189",
    "sic": "3523",
    "group": "Agricultural & Farm Machinery",
@@ -8649,7 +8649,7 @@
   },
   {
    "ticker": "KKR",
-   "name": "KKR &",
+   "name": "KKR",
    "cik": "0001404912",
    "sic": "6282",
    "group": "Asset Management & Custody Banks",
@@ -9954,7 +9954,7 @@
   },
   {
    "ticker": "MKC",
-   "name": "McCormick &",
+   "name": "McCormick",
    "cik": "0000063754",
    "sic": "2090",
    "group": "Packaged Foods & Meats",
@@ -10260,7 +10260,7 @@
   },
   {
    "ticker": "MRK",
-   "name": "Merck &",
+   "name": "Merck",
    "cik": "0000310158",
    "sic": "2834",
    "group": "Pharmaceuticals",

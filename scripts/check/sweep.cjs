@@ -54,9 +54,14 @@ function findChrome() {
         if (!r || r.status() >= 400) bad.push("status " + (r && r.status()));
         await page.waitForTimeout(800);
         const text = await page.evaluate(() => document.body.innerText);
+        // Table cells, figures, headings and labels: where a leaked null or undefined would show. Prose such as a
+        // quoted Claude reading ("...so it is left null") may use the words.
+        const cells = await page.evaluate(() =>
+          [...document.querySelectorAll("td, th, .figures, h1, h2, h3, label, button, [role=cell], [role=option]")].map((e) => e.innerText).join("\n"),
+        );
         if (/Application error/.test(text)) bad.push("Application error");
-        for (const re of [/\bNaN\b/, /\bInfinity\b/, /\bundefined\b/, /\[object Object\]/, /\bnull\b/]) {
-          const m = text.match(new RegExp(".{0,60}" + re.source + ".{0,60}"));
+        for (const [re, where] of [[/\bNaN\b/, text], [/\bInfinity\b/, text], [/\[object Object\]/, text], [/\bundefined\b/, cells], [/\bnull\b/, cells]]) {
+          const m = where.match(new RegExp(".{0,60}" + re.source + ".{0,60}"));
           if (m) bad.push("text: " + m[0]);
         }
         if (text.trim().length < 200) bad.push("near-empty page (" + text.trim().length + " chars)");

@@ -104,6 +104,8 @@ export function commonName(security: string): string {
     .replace(/^(.*?)\s*\((The|Eli)\)\s*$/i, (_, rest: string, word: string) => (word.toLowerCase() === "the" ? rest : `${word} ${rest}`))
     .replace(/,?\s+(Inc\.?|Incorporated|Corporation|Corp\.?|Company|Co\.|plc|PLC|N\.V\.|Ltd\.?|Limited|S\.A\.)$/, "")
     .replace(/,\s*$/, "")
+    // "Deere & Company", "Merck & Co." and "KKR & Co." are called Deere, Merck and KKR.
+    .replace(/\s*&\s*$/, "")
     .trim();
 }
 

@@ -317,6 +317,7 @@ describe("demo mode", () => {
 
   it("says plainly when a company is outside the saved set", async () => {
     const { financials } = resolveDataSources({});
-    await expect(financials.getFinancials("TSLA")).rejects.toThrow(/not one of the 25 companies with saved data/);
+    // ZZZZ is not an S&P 500 member; the count in the message is read from the universe list.
+    await expect(financials.getFinancials("ZZZZ")).rejects.toThrow(/not one of the \d+ companies with saved data/);
   });
 });
