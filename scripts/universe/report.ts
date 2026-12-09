@@ -93,17 +93,11 @@ export function dataGates(company: CompanyFinancials): Record<string, GateResult
   if (warnings.some((w) => w.code === "long-term-debt-missing")) missing.push("long-term debt (only short-term found)");
   gates.keyLines = missing.length === 0 ? pass : fail(`missing: ${missing.join(", ")}`);
 
-  // Shares in whole shares: diluted shares agree with net income ÷ diluted EPS.
-  const badShares: string[] = [];
-  for (const statement of [...annual.incomeStatements, ...quarterly.incomeStatements, ...(ltm.incomeStatement ? [ltm.incomeStatement] : [])]) {
-    const shares = value(statement.weightedAverageSharesOutDiluted);
-    const eps = value(statement.epsDiluted);
-    const netIncome = value(statement.netIncome);
-    if (shares === null || eps === null || netIncome === null || Math.abs(eps) < 0.05) continue;
-    const ratio = shares / (netIncome / eps);
-    if (ratio < 0.8 || ratio > 1.25) badShares.push(`${statement.period} ${statement.fiscalYear} ${ratio.toFixed(2)}x`);
-  }
-  gates.shares = badShares.length === 0 ? pass : fail(`diluted shares ÷ (net income ÷ EPS): ${badShares.slice(0, 3).join(", ")}`);
+  // Shares in whole shares. The mapping tests each period's diluted count against net income ÷ EPS (or the
+  // EPS numerator the company tags) and, failing that, against the shares on the cover page; a count off by
+  // a thousand or a million, or agreeing with nothing, is reported as share-count-inconsistent.
+  const badShares = warnings.filter((w) => w.code === "share-count-inconsistent").map((w) => w.period ?? "");
+  gates.shares = badShares.length === 0 ? pass : fail(`diluted shares agree neither with net income ÷ EPS nor with the cover page: ${badShares.slice(0, 3).join(", ")}`);
   return gates;
 }
 

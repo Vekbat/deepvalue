@@ -108,7 +108,8 @@ class FactIndex {
       }
     }
     this.coverPageShares = (json.facts.dei?.EntityCommonStockSharesOutstanding?.units?.shares ?? []).filter(
-      (row) => typeof row.val === "number" && row.val > 0 && Boolean(row.end) && Boolean(row.filed),
+      (row) =>
+        typeof row.val === "number" && row.val > 0 && Boolean(row.end) && Boolean(row.filed) && !(row.form && PROXY_FORM.test(row.form)),
     );
   }
 
@@ -400,28 +401,77 @@ const less = (lines: Lines, from: string, ...subtract: string[]): number | null 
   return subtract.reduce((acc, key) => acc - (num(lines, key) ?? 0), base);
 };
 
-/** The factor a company's share counts are understated by in its filings, once known. */
+/** What is known about the scale of a company's share counts, gathered across its periods. */
 export interface ShareScale {
+  /** The factor the company's share counts are understated by in its filings, once known. */
   factor: number | null;
+  /** Periods whose share counts were tagged too large and divided down, that period only. */
+  downscaled?: { period: string; end: string; factor: number }[];
+  /** Periods where net income or EPS, not the share count, disagrees by a factor of 1,000 or more. */
+  netIncomeMismatch?: string[];
 }
+
+/** What the share-count test can compare a period with, beyond net income ÷ EPS. */
+export interface ShareContext {
+  /** The period's label, e.g. "FY2025" or "Q2 2026", for the warnings. */
+  period: string;
+  /** The period's end date. */
+  end: string;
+  /**
+   * Shares outstanding the company states near this period: the cover page of the filing
+   * that reported it, else its other periods' counts. Null when nothing can be compared.
+   */
+  anchor: number | null;
+}
+
+const within = (x: number, low: number, high: number): boolean => x >= low && x <= high;
+const SCALE_FACTORS = [1_000, 1_000_000] as const;
 
 /**
  * Some filers state share counts in thousands or millions rather than in whole
- * shares. Earnings per share is always per whole share, so net income ÷ EPS
- * shows which, and the count is restated in whole shares. A period with no EPS
- * to test against follows what the company's other periods showed.
+ * shares, and a few tag them a thousand times too large. Earnings per share is
+ * always per whole share, so net income ÷ EPS shows when the count is off; the
+ * shares outstanding on the filing's cover page then show whether the count or
+ * net income is the wrong one. A period with no EPS to test against follows what
+ * the company's other periods showed when they were understated; a count tagged
+ * too large is corrected for its own period only.
  */
-function normaliseShareCounts(lines: Lines, scale: ShareScale): void {
+function normaliseShareCounts(lines: Lines, scale: ShareScale, context?: ShareContext): void {
   const diluted = num(lines, "weightedAverageSharesOutDiluted");
   if (diluted === null || diluted <= 0) return;
   const eps = num(lines, "epsDiluted");
   const netIncome = num(lines, "netIncome");
+  const anchor = context?.anchor ?? null;
 
   let factor = scale.factor;
   if (eps !== null && netIncome !== null && Math.abs(eps) >= 0.01 && netIncome / eps > 0) {
-    const understatedBy = netIncome / eps / diluted;
-    factor = [1_000, 1_000_000].find((f) => understatedBy > f * 0.8 && understatedBy < f * 1.25) ?? null;
+    const ratio = diluted / (netIncome / eps);
+    const near = (x: number, f: number): boolean => x > f * 0.8 && x < f * 1.25;
+    factor = SCALE_FACTORS.find((f) => near(1 / ratio, f)) ?? null;
+    // With a cover page to compare, the count is restated only when the restated count agrees with it.
+    if (factor !== null && anchor !== null && !within((diluted * factor) / anchor, 0.5, 2)) factor = null;
     if (factor !== null && scale.factor === null) scale.factor = factor;
+
+    const over = context ? SCALE_FACTORS.find((f) => near(ratio, f)) : undefined;
+    if (over !== undefined && anchor !== null) {
+      if (within(diluted / anchor, 0.5 * over, 2 * over)) {
+        const label = over === 1_000 ? "1,000" : "1,000,000";
+        const note = `tagged ${label} times too large in the filing; restated in whole shares (net income ÷ EPS and the cover page agree)`;
+        const basic = lines.weightedAverageSharesOut;
+        for (const key of ["weightedAverageSharesOutDiluted", "weightedAverageSharesOut"]) {
+          const line = lines[key];
+          if (!line) continue;
+          if (key === "weightedAverageSharesOut" && !(basic && within(basic.value / diluted, 0.5, 1.5))) continue;
+          lines[key] = {
+            value: line.value / over,
+            source: line.source.kind === "derived" ? derived(line.value / over, `${line.source.formula}; ${note}`).source : { ...line.source, note },
+          };
+        }
+        (scale.downscaled ??= []).push({ period: context!.period, end: context!.end, factor: over });
+        return;
+      }
+      if (within(diluted / anchor, 0.5, 2)) (scale.netIncomeMismatch ??= []).push(context!.period);
+    }
   }
   if (factor === null) return;
 
@@ -436,8 +486,8 @@ function normaliseShareCounts(lines: Lines, scale: ShareScale): void {
   }
 }
 
-export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale): void {
-  normaliseShareCounts(lines, shareScale);
+export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale, shareContext?: ShareContext): void {
+  normaliseShareCounts(lines, shareScale, shareContext);
 
   // Interest expense is a cost. A few companies tag it as a negative number;
   // the sign is flipped so the line means the same thing for every company.
@@ -636,6 +686,11 @@ function operatingWorkingCapital(balance: Lines | null): number | null {
 }
 
 export function deriveCashFlow(lines: Lines, balanceNow: Lines | null, balanceBefore: Lines | null): void {
+  // Profit including noncontrolling interests, when the filing tags only its two parts.
+  fill(lines, "netIncome", "Net income attributable to shareholders + noncontrolling interests", () => {
+    const parent = num(lines, "_netIncomeParent");
+    return parent === null ? null : parent + (num(lines, "_netIncomeNci") ?? 0);
+  });
   fill(lines, "depreciationAndAmortization", "Depreciation + amortization of intangibles", () => {
     const depreciation = num(lines, "_depreciation");
     return depreciation === null ? null : depreciation + (num(lines, "_amortizationOfIntangibles") ?? 0);
@@ -835,6 +890,54 @@ export function checkStatements(balance: Lines, cashFlow: Lines, period: string)
   return warnings;
 }
 
+/**
+ * Whether a period's diluted share count is in whole shares, tested against what
+ * the company says each share earned. Net income ÷ EPS is the first test; when the
+ * EPS numerator is not net income (preferred dividends, accretion of redeemable
+ * noncontrolling interests, if-converted add-backs), the numerator the company
+ * tags is tried, then basic shares and basic EPS, then EPS rounding to the cent.
+ * If none agrees, the count is compared with the shares outstanding on the cover
+ * page: agreeing, it is whole shares and the gap is in the numerator (an info
+ * note); disagreeing, the count is wrong (a warning).
+ */
+export function shareCountCheck(lines: Lines, anchor: number | null, period: string): DataWarning | null {
+  const diluted = num(lines, "weightedAverageSharesOutDiluted");
+  const eps = num(lines, "epsDiluted");
+  if (diluted === null || diluted <= 0 || eps === null || Math.abs(eps) < 0.05) return null;
+  // A count derived from net income ÷ EPS agrees with it by construction.
+  if (lines.weightedAverageSharesOutDiluted?.source.kind === "derived" && lines.weightedAverageSharesOutDiluted.source.formula.includes("÷ diluted EPS")) return null;
+  const netIncome = num(lines, "netIncome");
+  const toCommon = num(lines, "_netIncomeToCommonDiluted") ?? num(lines, "_netIncomeToCommonBasic");
+  const agrees = (shares: number, numerator: number | null, perShare: number | null): boolean =>
+    numerator !== null && perShare !== null && Math.abs(perShare) >= 0.01 && numerator / perShare > 0 && within(shares / (numerator / perShare), 0.8, 1.25);
+  if (agrees(diluted, netIncome, eps) || agrees(diluted, toCommon, eps)) return null;
+  const basic = num(lines, "weightedAverageSharesOut");
+  const basicEps = num(lines, "eps");
+  if (basic !== null && basic > 0 && within(diluted / basic, 0.995, 1.25) && (agrees(basic, toCommon, basicEps) || agrees(basic, netIncome, basicEps))) return null;
+  // EPS is printed to the cent, so a small EPS carries a large rounding error.
+  for (const numerator of [toCommon, netIncome]) {
+    if (numerator !== null && Math.abs(numerator / diluted - eps) <= 0.005 + 0.02 * Math.abs(eps)) return null;
+  }
+  const count = basic !== null && basic > 0 ? basic : diluted;
+  const implied = (toCommon ?? netIncome) === null ? null : (toCommon ?? netIncome)! / eps;
+  if (anchor !== null && within(count / anchor, 0.67, 1.5)) {
+    return {
+      code: "eps-numerator-differs",
+      severity: "info",
+      message: `Net income ÷ diluted EPS${implied === null ? "" : ` (${Math.round(implied)})`} differs from the diluted share count (${Math.round(diluted)}), but the count agrees with the ${Math.round(anchor)} shares outstanding the company states, so the count is in whole shares. Earnings per share is computed on a different numerator, such as income after preferred dividends or an adjustment to redeemable noncontrolling interests.`,
+      line: "weightedAverageSharesOutDiluted",
+      period,
+    };
+  }
+  return {
+    code: "share-count-inconsistent",
+    severity: "warning",
+    message: `The diluted share count (${Math.round(diluted)}) agrees neither with net income ÷ diluted EPS${implied === null ? "" : ` (${Math.round(implied)})`} nor with the shares outstanding the company states${anchor === null ? "" : ` (${Math.round(anchor)})`}. The count, EPS or net income is mis-scaled.`,
+    line: "weightedAverageSharesOutDiluted",
+    period,
+  };
+}
+
 /** How the latest-year warnings name where the figures come from. */
 export interface WarningWording {
   /** Follows a line's name: "Revenue is not available from the company's filings". */
@@ -942,6 +1045,33 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
   const balanceRules = rulesFor("balance");
   const cashFlowRules = rulesFor("cashFlow");
 
+  // Shares outstanding the company states near a period end, to tell a mis-scaled share count from a
+  // mis-scaled net income: the cover page of the next filing, else the counts its other years agree on.
+  const dilutedRule = incomeRules.find((rule) => rule.line === "weightedAverageSharesOutDiluted")!;
+  const epsDilutedRule = incomeRules.find((rule) => rule.line === "epsDiluted")!;
+  const netIncomeRule = incomeRules.find((rule) => rule.line === "netIncome")!;
+  let typicalShares: number | null | undefined;
+  const sharesNear = (end: string): number | null => {
+    const cover = index.coverPageShares
+      .filter((row) => row.end >= end && daysApart(end, row.end) <= 200)
+      .sort((a, b) => a.end.localeCompare(b.end) || b.filed.localeCompare(a.filed))[0];
+    if (cover) return cover.val;
+    if (typicalShares === undefined) {
+      const agreeing: number[] = [];
+      for (const year of completeYears) {
+        const shares = resolver.fullYear(dilutedRule, year)?.value;
+        const eps = resolver.fullYear(epsDilutedRule, year)?.value;
+        const income = resolver.fullYear(netIncomeRule, year)?.value;
+        if (!shares || !eps || !income || Math.abs(eps) < 0.01) continue;
+        if (within(shares / (income / eps), 0.8, 1.25)) agreeing.push(shares);
+      }
+      agreeing.sort((a, b) => a - b);
+      typicalShares = agreeing.length ? agreeing[Math.floor(agreeing.length / 2)]! : null;
+    }
+    return typicalShares;
+  };
+  const shareContext = (period: string, end: string): ShareContext => ({ period, end, anchor: sharesNear(end) });
+
   const balanceAt = (date: string | null): Lines | null => {
     if (!date) return null;
     const lines = read(balanceRules, (rule) => resolver.instant(rule, date));
@@ -965,7 +1095,10 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     const warn = isLatest ? warnFor(latestLabel) : quiet;
 
     const income = read(incomeRules, (rule) => resolver.fullYear(rule, year));
-    deriveIncome(income, warn, shareScale);
+    const context = shareContext(`FY${year.label}`, year.end!);
+    deriveIncome(income, warn, shareScale, context);
+    const shareCheck = shareCountCheck(income, context.anchor, context.period);
+    if (shareCheck) warnings.push(shareCheck);
     annualIncome.push(finish(header, income, INCOME_KEYS));
 
     const balance = balanceAt(year.end)!;
@@ -1002,7 +1135,10 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     const header: Header = { date: end, period: quarterLabel(quarter), fiscalYear: year.label };
 
     const income = read(incomeRules, (rule) => resolver.quarter(rule, year, quarter));
-    deriveIncome(income, quiet, shareScale);
+    const context = shareContext(`${quarterLabel(quarter)} ${year.label}`, end);
+    deriveIncome(income, quiet, shareScale, context);
+    const shareCheck = shareCountCheck(income, context.anchor, context.period);
+    if (shareCheck) warnings.push(shareCheck);
     quarterlyIncome.push(finish(header, income, INCOME_KEYS));
 
     const balance = balanceAt(end)!;
@@ -1105,6 +1241,13 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     income.eps = null;
     income.epsDiluted = null;
     deriveIncome(income, quiet, shareScale);
+    // Share counts are not added up: they are the latest quarter's, as that quarter's statement shows them.
+    const latestQuarterIncome = quarterlyIncome.at(-1);
+    if (latestQuarterIncome?.date === end) {
+      for (const key of ["weightedAverageSharesOut", "weightedAverageSharesOutDiluted"] as const) {
+        if (latestQuarterIncome[key]) income[key] = latestQuarterIncome[key];
+      }
+    }
     fill(income, "epsDiluted", "LTM net income ÷ latest diluted share count", () => {
       const netIncome = num(income, "netIncome");
       const shares = num(income, "weightedAverageSharesOutDiluted");
@@ -1227,6 +1370,26 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     ltm: { incomeStatement: ltmIncome, balanceSheet: ltmBalance, cashFlowStatement: ltmCashFlow },
     warnings: [
       ...warnings,
+      ...(shareScale.downscaled?.length
+        ? [
+            {
+              code: "share-count-rescaled",
+              severity: "info" as const,
+              message: `The filings for ${shareScale.downscaled.map((d) => d.period).join(", ")} tag share counts ${shareScale.downscaled[0]!.factor === 1_000 ? "1,000" : "1,000,000"} times too large. They are shown here in whole shares, checked against net income ÷ earnings per share and the shares on the cover page.`,
+              line: "weightedAverageSharesOutDiluted",
+            },
+          ]
+        : []),
+      ...(shareScale.netIncomeMismatch?.length
+        ? [
+            {
+              code: "net-income-scale-mismatch",
+              severity: "warning" as const,
+              message: `For ${shareScale.netIncomeMismatch.join(", ")}, net income ÷ earnings per share is about 1,000 or more times the share count, while the share count agrees with the cover page: net income or EPS is mis-scaled in the filing.`,
+              line: "netIncome",
+            },
+          ]
+        : []),
       ...(shareScale.factor !== null
         ? [
             {

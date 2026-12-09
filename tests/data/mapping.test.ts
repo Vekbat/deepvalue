@@ -112,12 +112,16 @@ function baseFacts(): Facts {
   };
 }
 
-function build(facts: Facts, extra: Record<string, Record<string, RawFact[]>> = {}) {
+function build(facts: Facts, extra: Record<string, Record<string, RawFact[]>> = {}, coverShares: RawFact[] = []) {
   const gaap: CompanyFactsJson["facts"][string] = {};
   for (const [tag, rows] of Object.entries(facts)) gaap[tag] = { units: { USD: rows } };
   for (const [tag, units] of Object.entries(extra)) gaap[tag] = { units };
-  return buildCompanyFinancials({ identity, facts: { facts: { "us-gaap": gaap } }, retrievedAt: "2026-12-07T00:00:00.000Z" });
+  const dei = { EntityCommonStockSharesOutstanding: { units: { shares: coverShares } } };
+  return buildCompanyFinancials({ identity, facts: { facts: { "us-gaap": gaap, dei } }, retrievedAt: "2026-12-07T00:00:00.000Z" });
 }
+
+/** Shares outstanding as a filing's cover page states them, a few weeks after the period it reports. */
+const cover = (end: string, val: number, filedAs: string): RawFact => ({ end, val, ...filingFor(undefined, filedAs) });
 
 const value = (sourced: SourcedValue | null): number | null => sourced?.value ?? null;
 
@@ -531,5 +535,140 @@ describe("statement checks on the layouts annual reports use", () => {
     const cashFlow = { operatingCashFlow: 9519, investingCashFlow: -625, financingCashFlow: -6941, netChangeInCash: 1953, _fxEffectOnCash: -48 };
     expect(codes({}, cashFlow)).not.toContain("cash-flow-does-not-sum");
     expect(codes({}, { ...cashFlow, netChangeInCash: 1500 })).toContain("cash-flow-does-not-sum");
+  });
+});
+
+// ── Share counts ────────────────────────────────────────────────────────────
+
+/** Periods with a share count and EPS: the two years and every discrete quarter. */
+const SHARE_PERIODS: [string, string][] = [
+  ["2024-01-01", "2024-12-31"],
+  ["2025-01-01", "2025-12-31"],
+  ...[2024, 2025, 2026].flatMap((y): [string, string][] => [
+    [`${y}-01-01`, `${y}-03-31`],
+    [`${y}-04-01`, `${y}-06-30`],
+    [`${y}-07-01`, `${y}-09-30`],
+  ]),
+];
+const daysAfter = (date: string, days: number): string =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * The test company with net income in dollars (126 million for 2025), 10 million shares
+ * in every period, EPS of net income ÷ 10 million to the cent, and a cover page stating
+ * 10 million shares 25 days after each period. `diluted` and `adjust` break one thing.
+ */
+function shareCompany(
+  diluted: (start: string, end: string) => number = () => 10e6,
+  adjust: (facts: Facts, extra: Record<string, Record<string, RawFact[]>>) => void = () => undefined,
+) {
+  const facts = baseFacts();
+  facts.NetIncomeLoss = facts.NetIncomeLoss!.map((row) => ({ ...row, val: row.val * 1e6 }));
+  const income = (start: string, end: string) => facts.NetIncomeLoss!.find((r) => r.start === start && r.end === end)!.val;
+  const eps = SHARE_PERIODS.map(([start, end]) => period(start, end, Math.round((income(start, end) / 10e6) * 100) / 100));
+  const extra: Record<string, Record<string, RawFact[]>> = {
+    EarningsPerShareDiluted: { "USD/shares": eps },
+    EarningsPerShareBasic: { "USD/shares": eps },
+    WeightedAverageNumberOfDilutedSharesOutstanding: { shares: SHARE_PERIODS.map(([start, end]) => period(start, end, diluted(start, end))) },
+    WeightedAverageNumberOfSharesOutstandingBasic: { shares: SHARE_PERIODS.map(([start, end]) => period(start, end, diluted(start, end))) },
+  };
+  adjust(facts, extra);
+  return build(facts, extra, SHARE_PERIODS.map(([, end]) => cover(daysAfter(end, 25), 10e6, end)));
+}
+const shareCodes = (company: ReturnType<typeof build>) =>
+  company.warnings
+    .filter((w) => ["share-count-rescaled", "share-count-inconsistent", "eps-numerator-differs", "net-income-scale-mismatch"].includes(w.code))
+    .map((w) => `${w.code}${w.period ? ` ${w.period}` : ""}`);
+const quarterIncome = (company: ReturnType<typeof build>, label: string) =>
+  company.quarterly.incomeStatements.find((s) => `${s.period} ${s.fiscalYear}` === label)!;
+
+describe("share counts", () => {
+  it("raises nothing when the counts agree with net income ÷ EPS", () => {
+    expect(shareCodes(shareCompany())).toEqual([]);
+  });
+
+  it("divides down a count tagged 1,000 times too large, for that period only, when the cover page agrees", () => {
+    // Q1 2026: net income 34m ÷ EPS 3.40 = 10m shares; the filing tags 10bn; the cover page says 10m.
+    const company = shareCompany((start) => (start === "2026-01-01" ? 10e9 : 10e6));
+    const q1 = quarterIncome(company, "Q1 2026").weightedAverageSharesOutDiluted!;
+    expect(q1.value).toBe(10e6);
+    expect(q1.source).toMatchObject({ kind: "reported", note: expect.stringContaining("1,000 times too large") });
+    expect(value(quarterIncome(company, "Q1 2026").weightedAverageSharesOut)).toBe(10e6);
+    expect(value(quarterIncome(company, "Q2 2026").weightedAverageSharesOutDiluted)).toBe(10e6);
+    expect(shareCodes(company)).toEqual(["share-count-rescaled"]);
+    expect(company.warnings.find((w) => w.code === "share-count-rescaled")!.message).toContain("Q1 2026");
+  });
+
+  it("leaves a correct count alone when net income is the figure tagged without its scale", () => {
+    // FY2025 net income tagged 126 (unscaled millions): 126 ÷ 12.60 = 10 shares, a millionth of the
+    // count. The cover page's 10m agrees with the count, so net income is the wrong figure.
+    const company = shareCompany(undefined, (facts) => {
+      facts.NetIncomeLoss = facts.NetIncomeLoss!.map((row) => (row.start === "2025-01-01" && row.end === "2025-12-31" ? { ...row, val: 126 } : row));
+    });
+    expect(value(company.annual.incomeStatements[1]!.weightedAverageSharesOutDiluted)).toBe(10e6);
+    expect(company.warnings).toContainEqual(expect.objectContaining({ code: "net-income-scale-mismatch", message: expect.stringContaining("FY2025") }));
+    expect(shareCodes(company)).not.toContain("share-count-inconsistent");
+  });
+
+  it("restates counts stated in millions, as McDonald's does, when the cover page agrees", () => {
+    const company = shareCompany(() => 10);
+    const fy = company.annual.incomeStatements[1]!.weightedAverageSharesOutDiluted!;
+    expect(fy.value).toBe(10e6);
+    expect(fy.source).toMatchObject({ note: expect.stringContaining("stated in millions") });
+  });
+
+  it("does not multiply up a correct count when net income is tagged too large", () => {
+    // FY2025 net income tagged 126bn: 126bn ÷ 12.60 = 10bn, a thousand times the 10m count. The cover page
+    // says 10m, so the count is right and is left as it is.
+    const company = shareCompany(undefined, (facts) => {
+      facts.NetIncomeLoss = facts.NetIncomeLoss!.map((row) => (row.start === "2025-01-01" && row.end === "2025-12-31" ? { ...row, val: 126e9 } : row));
+    });
+    expect(value(company.annual.incomeStatements[1]!.weightedAverageSharesOutDiluted)).toBe(10e6);
+    expect(company.warnings.map((w) => w.code)).not.toContain("share-count-rescaled");
+  });
+
+  it("fails the share check for a count that agrees with neither net income ÷ EPS nor the cover page", () => {
+    const company = shareCompany((start, end) => (start === "2025-01-01" && end === "2025-12-31" ? 37e6 : 10e6));
+    expect(shareCodes(company)).toEqual(["share-count-inconsistent FY2025"]);
+  });
+
+  it("accepts EPS computed on income after preferred dividends, as the company tags it", () => {
+    // Net income 126m, preferred dividends 26m: EPS 100m ÷ 10m = 10.00, so net income ÷ EPS = 12.6m (0.79x).
+    const company = shareCompany(undefined, (facts, extra) => {
+      extra.EarningsPerShareDiluted!["USD/shares"] = extra.EarningsPerShareDiluted!["USD/shares"]!.map((row) =>
+        row.start === "2025-01-01" && row.end === "2025-12-31" ? { ...row, val: 10 } : row,
+      );
+      facts.NetIncomeLossAvailableToCommonStockholdersDiluted = [period("2025-01-01", "2025-12-31", 100e6)];
+    });
+    expect(shareCodes(company)).toEqual([]);
+  });
+
+  it("notes an EPS numerator it cannot see when the count agrees with the cover page", () => {
+    // Same EPS of 10.00, but the numerator is not tagged: basic EPS agrees no better, and the cover page says 10m.
+    const company = shareCompany(undefined, (_facts, extra) => {
+      for (const tag of ["EarningsPerShareDiluted", "EarningsPerShareBasic"]) {
+        extra[tag]!["USD/shares"] = extra[tag]!["USD/shares"]!.map((row) =>
+          row.start === "2025-01-01" && row.end === "2025-12-31" ? { ...row, val: 10 } : row,
+        );
+      }
+    });
+    expect(shareCodes(company)).toEqual(["eps-numerator-differs FY2025"]);
+  });
+});
+
+describe("cash flow net income", () => {
+  it("is profit including noncontrolling interests, rebuilt from its parts when that total is not tagged", () => {
+    const facts = baseFacts();
+    facts.NetIncomeLossAttributableToNoncontrollingInterest = [period("2025-01-01", "2025-12-31", 6)];
+    const netIncome = build(facts).annual.cashFlowStatements[1]!.netIncome!;
+    // 126 to shareholders + 6 to minority holders
+    expect(netIncome).toEqual({ value: 132, source: { kind: "derived", formula: "Net income attributable to shareholders + noncontrolling interests" } });
+  });
+
+  it("is the reported total when there is one", () => {
+    const facts = baseFacts();
+    facts.ProfitLoss = [period("2025-01-01", "2025-12-31", 133)];
+    facts.NetIncomeLossAttributableToNoncontrollingInterest = [period("2025-01-01", "2025-12-31", 6)];
+    expect(build(facts).annual.cashFlowStatements[1]!.netIncome).toMatchObject({ value: 133, source: { kind: "reported", tag: "ProfitLoss" } });
   });
 });

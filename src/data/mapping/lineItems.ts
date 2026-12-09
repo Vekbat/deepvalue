@@ -125,6 +125,10 @@ export const LINE_RULES: LineRule[] = [
     { tag: "ProfitLoss", note: "includes income attributable to noncontrolling interests" },
   ]),
   usd("income", "_profitLoss", ["ProfitLoss"]),
+  // The numerator of earnings per share, where it differs from net income (preferred dividends,
+  // accretion of redeemable noncontrolling interests, if-converted add-backs). Used by the share checks.
+  usd("income", "_netIncomeToCommonDiluted", ["NetIncomeLossAvailableToCommonStockholdersDiluted"]),
+  usd("income", "_netIncomeToCommonBasic", ["NetIncomeLossAvailableToCommonStockholdersBasic"]),
   // The minority holders' share of profit: what their stake is valued from.
   usd("income", "minorityShareOfProfit", ["NetIncomeLossAttributableToNoncontrollingInterest"]),
   // One-off items inside operating income, taken out of adjusted EBITDA.
@@ -342,7 +346,11 @@ export const LINE_RULES: LineRule[] = [
   },
 
   // ── Cash flow statement ───────────────────────────────────────────────────
-  usd("cashFlow", "netIncome", ["ProfitLoss", "NetIncomeLoss"]),
+  // The cash flow statement starts from profit including noncontrolling interests. When the filing
+  // does not tag that total, it is rebuilt from the parent's net income and the minority holders' share.
+  usd("cashFlow", "netIncome", ["ProfitLoss"]),
+  usd("cashFlow", "_netIncomeParent", ["NetIncomeLoss", "NetIncomeLossAvailableToCommonStockholdersBasic"]),
+  usd("cashFlow", "_netIncomeNci", ["NetIncomeLossAttributableToNoncontrollingInterest"]),
   usd("cashFlow", "depreciationAndAmortization", DEPRECIATION_AND_AMORTIZATION),
   usd("cashFlow", "_depreciation", ["Depreciation"]),
   usd("cashFlow", "_amortizationOfIntangibles", ["AmortizationOfIntangibleAssets"]),

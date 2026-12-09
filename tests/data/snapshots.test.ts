@@ -251,6 +251,13 @@ describe("figures checked against the filings by hand", () => {
     }
   });
 
+  it("no saved company has a share count the mapping found inconsistent", () => {
+    for (const ticker of DEMO_TICKERS) {
+      const codes = snapshots.get(ticker)!.financials.warnings.map((w) => w.code);
+      expect(codes, ticker).not.toContain("share-count-inconsistent");
+    }
+  });
+
   it("McDonald's share count is restated from millions, and says so", () => {
     const { financials } = snapshots.get("MCD")!;
     const shares = financials.annual.incomeStatements.at(-1)!.weightedAverageSharesOutDiluted!;
