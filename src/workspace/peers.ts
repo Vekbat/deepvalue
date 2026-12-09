@@ -63,6 +63,7 @@ export function peerFigures(financials: HistoricalFinancials, name: string, peri
   const otherClaims =
     minorities.value +
     (finite(sheet?.preferredStock) ?? 0) +
+    (finite(sheet?.temporaryEquity) ?? 0) +
     (finite(sheet?.pensionDeficit) ?? 0) -
     Math.max(finite(sheet?.equityMethodInvestments) ?? 0, 0);
 

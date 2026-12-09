@@ -320,8 +320,16 @@ export const LINE_RULES: LineRule[] = [
   usd("balance", "_redeemableNoncontrollingInterest", [
     "RedeemableNoncontrollingInterestEquityCarryingAmount",
     "RedeemableNoncontrollingInterestEquityCommonCarryingAmount",
+    "RedeemableNoncontrollingInterestEquityPreferredCarryingAmount",
+    "RedeemableNoncontrollingInterestEquityOtherCarryingAmount",
+    "RedeemableNoncontrollingInterestEquityFairValue",
+    "RedeemableNoncontrollingInterestEquityOtherFairValue",
+    "RedeemableNoncontrollingInterestEquityRedemptionValue",
   ]),
+  // Temporary (mezzanine) equity: redeemable preferred stock and the like, outside shareholders' equity.
   usd("balance", "_temporaryEquity", ["TemporaryEquityCarryingAmountAttributableToParent"]),
+  // All temporary equity, redeemable noncontrolling interests included.
+  usd("balance", "_temporaryEquityTotal", ["TemporaryEquityCarryingAmountIncludingPortionAttributableToNoncontrollingInterests"]),
   usd("balance", "preferredStock", ["PreferredStockValue"]),
   usd("balance", "retainedEarnings", ["RetainedEarningsAccumulatedDeficit"]),
   // Pension and retiree medical plans: the amount by which the obligation exceeds the plan's assets.

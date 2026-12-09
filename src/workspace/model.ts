@@ -95,6 +95,8 @@ export interface DcfSettings {
   /** Their share of the last twelve months' profit: what a buyout pays out to them each year while their claim stays in place. */
   minorityProfit?: number;
   preferredEquity: number;
+  /** What the preferred figure includes, in words. */
+  preferredBasis?: string;
   /** Long-term investments: counted as cash when the workspace treats investments as cash, else left out. */
   otherAdjustments: number;
   /** Equity-method stakes (associates, joint ventures): their earnings are outside EBITDA, so they add to equity value. */
@@ -392,7 +394,11 @@ export function defaultDcfSettings(
     minorityInterest: minorities.value / MILLION,
     minorityBasis: minorities.basis,
     minorityProfit: minorities.shareOfProfit / MILLION,
-    preferredEquity: finite(sheet?.preferredStock) / MILLION,
+    // Redeemable preferred and other temporary equity rank ahead of the common shares, like preferred stock.
+    preferredEquity: (finite(sheet?.preferredStock) + finite(sheet?.temporaryEquity)) / MILLION,
+    preferredBasis: finite(sheet?.temporaryEquity)
+      ? "From the latest balance sheet: preferred stock plus redeemable preferred and other temporary equity, which sits between liabilities and equity."
+      : "From the latest balance sheet.",
     // Long-term investments earn nothing in the projected cash flows, so they count as cash.
     otherAdjustments: entry.longTermInvestments / MILLION,
     equityInvestments: entry.equityInvestments / MILLION,

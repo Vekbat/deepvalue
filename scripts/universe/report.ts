@@ -63,19 +63,26 @@ export function dataGates(company: CompanyFinancials): Record<string, GateResult
   }
   gates.traceable = untraced.length === 0 ? pass : fail(untraced.slice(0, 3).join("; "));
 
-  // Balance: assets equal liabilities plus equity every year; the mapping's own checks passed.
-  const unbalanced = annual.balanceSheets.filter((sheet) => {
-    const assets = value(sheet.totalAssets);
+  // Balance: assets equal liabilities plus equity, temporary equity included, in every year the company
+  // printed a balance sheet for; the mapping's own checks passed. A spin-off's or new listing's first
+  // 10-K prints two balance sheets and three years of everything else, so a year with neither total
+  // assets nor a liabilities total is not counted; at least two years must be.
+  const presented = annual.balanceSheets.filter(
+    (sheet) => value(sheet.totalAssets) !== null && (value(sheet.totalLiabilities) !== null || value(sheet.totalCurrentLiabilities) !== null),
+  );
+  const unbalanced = presented.filter((sheet) => {
+    const assets = value(sheet.totalAssets)!;
     const liabilities = value(sheet.totalLiabilities);
     const equity = value(sheet.totalStockholdersEquity);
-    if (assets === null || liabilities === null || equity === null) return true;
-    return !close(assets, liabilities + equity + (value(sheet.minorityInterest) ?? 0), 0.005);
+    if (liabilities === null || equity === null) return true;
+    return !close(assets, liabilities + equity + (value(sheet.minorityInterest) ?? 0) + (value(sheet.temporaryEquity) ?? 0), 0.005);
   });
   const mappingFailures = warnings.filter((w) => w.code === "balance-sheet-does-not-balance" || w.code === "cash-flow-does-not-sum");
+  const tooFew = presented.length < 2 ? [`${presented.length} balance sheets`] : [];
   gates.balance =
-    unbalanced.length === 0 && mappingFailures.length === 0
+    unbalanced.length === 0 && mappingFailures.length === 0 && tooFew.length === 0
       ? pass
-      : fail([...unbalanced.map((s) => `FY${s.fiscalYear} does not balance`), ...mappingFailures.map((w) => `${w.period ?? ""} ${w.code}`)].join("; "));
+      : fail([...tooFew, ...unbalanced.map((s) => `FY${s.fiscalYear} does not balance`), ...mappingFailures.map((w) => `${w.period ?? ""} ${w.code}`)].join("; "));
 
   // Key lines in the latest year and the last twelve months.
   const latestIncome = annual.incomeStatements.at(-1);

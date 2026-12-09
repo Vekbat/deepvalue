@@ -94,6 +94,13 @@ export interface BalanceSheet extends StatementHeader {
   totalNonCurrentLiabilities: Amount;
   totalLiabilities: Amount;
 
+  /**
+   * Redeemable preferred stock and other temporary (mezzanine) equity, between liabilities and
+   * equity; a claim ahead of the common shareholders. Redeemable noncontrolling interests are
+   * counted in minorityInterest instead.
+   */
+  temporaryEquity: Amount;
+
   // Equity
   preferredStock: Amount;
   retainedEarnings: Amount;
@@ -233,6 +240,7 @@ export function balanceSheet(lines: Lines<BalanceSheet>): BalanceSheet {
     otherNonCurrentLiabilities: null,
     totalNonCurrentLiabilities: null,
     totalLiabilities: null,
+    temporaryEquity: null,
     preferredStock: null,
     retainedEarnings: null,
     totalStockholdersEquity: null,

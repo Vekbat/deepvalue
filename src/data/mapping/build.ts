@@ -208,6 +208,16 @@ class FactIndex {
     }
   }
 
+  /** The most recently filed value at a date among those that pass a test. */
+  instantWhere(tag: string, unit: string, date: string, accept: (fact: RawFact) => boolean): RawFact | null {
+    let best: RawFact | null = null;
+    for (const row of this.byTag.get(`${tag}|${unit}`)?.get(date) ?? []) {
+      if (row.start || !accept(row)) continue;
+      if (!best || row.filed > best.filed) best = row;
+    }
+    return best;
+  }
+
   /** The value at a date. */
   instant(tag: string, unit: string, date: string): RawFact | null {
     const rows = this.byTag.get(`${tag}|${unit}`)?.get(date);
@@ -492,6 +502,14 @@ class Resolver {
     });
   }
 
+  /** The value at a date from the most recent filing whose fact passes a test. */
+  instantFrom(rule: LineRule, date: string, accept: (fact: RawFact) => boolean): SourcedValue | null {
+    return this.pick(rule, (candidate) => {
+      const fact = this.index.instantWhere(candidate.tag, rule.unit, date, accept);
+      return fact ? this.reported(candidate, fact) : null;
+    });
+  }
+
   instant(rule: LineRule, date: string): SourcedValue | null {
     return this.pick(rule, (candidate) => {
       const fact = this.index.instant(candidate.tag, rule.unit, date);
@@ -737,7 +755,32 @@ export interface NoDebtEvidence {
   total?: number | null;
 }
 
+/**
+ * All temporary (mezzanine) equity: the reported total, or redeemable noncontrolling interests plus
+ * the parent's temporary equity when only the parts are tagged. The larger, so nothing is counted twice.
+ */
+const temporaryEquityTotal = (lines: Lines): number =>
+  Math.max(
+    num(lines, "_temporaryEquityTotal") ?? 0,
+    (num(lines, "_redeemableNoncontrollingInterest") ?? 0) + (num(lines, "_temporaryEquity") ?? 0),
+  );
+
 export function deriveBalance(lines: Lines, noDebt?: (lines: Lines) => NoDebtEvidence | null): void {
+  // A total-equity figure that contradicts the face balance sheet is set aside: a company may tag
+  // another column with it (Agilent its other comprehensive income), or the latest filing to state
+  // it at an old date may predate a restatement. Liabilities plus equity then settle which is right.
+  const andEquity = num(lines, "_liabilitiesAndEquity");
+  const reportedLiabilities = lines.totalLiabilities?.source.kind === "reported" ? lines.totalLiabilities.value : null;
+  const including = num(lines, "_equityIncludingNci");
+  const parentEquity = num(lines, "totalStockholdersEquity");
+  if (andEquity !== null && reportedLiabilities !== null && including !== null && parentEquity !== null) {
+    const implied = andEquity - reportedLiabilities - temporaryEquityTotal(lines);
+    const tolerance = Math.abs(andEquity) * CHECK_TOLERANCE;
+    if (Math.abs(including - implied) > tolerance && Math.abs(parentEquity + (num(lines, "minorityInterest") ?? 0) - implied) <= tolerance) {
+      lines._equityIncludingNci = null;
+    }
+  }
+
   fill(lines, "totalStockholdersEquity", "Total equity − noncontrolling interests", () =>
     less(lines, "_equityIncludingNci", "minorityInterest"),
   );
@@ -817,7 +860,7 @@ export function deriveBalance(lines: Lines, noDebt?: (lines: Lines) => NoDebtEvi
         : num(lines, "totalStockholdersEquity")! + (num(lines, "minorityInterest") ?? 0));
     const total = num(lines, "_liabilitiesAndEquity");
     if (equity === null || total === null) return null;
-    return total - equity - (num(lines, "_redeemableNoncontrollingInterest") ?? 0) - (num(lines, "_temporaryEquity") ?? 0);
+    return total - equity - temporaryEquityTotal(lines);
   });
 
   fill(lines, "totalNonCurrentAssets", "Total assets − current assets", () =>
@@ -845,6 +888,18 @@ export function deriveBalance(lines: Lines, noDebt?: (lines: Lines) => NoDebtEvi
   fill(lines, "otherNonCurrentLiabilities", "Non-current liabilities − long-term debt", () =>
     less(lines, "totalNonCurrentLiabilities", "longTermDebt"),
   );
+
+  // Temporary equity that is not a redeemable noncontrolling interest: redeemable preferred stock and
+  // the like, a claim ahead of the common shareholders.
+  const redeemableNci = num(lines, "_redeemableNoncontrollingInterest") ?? 0;
+  const otherTemporary = temporaryEquityTotal(lines) - redeemableNci;
+  if (!lines.temporaryEquity && otherTemporary !== 0) {
+    const parentPart = lines._temporaryEquity;
+    lines.temporaryEquity =
+      parentPart && parentPart.value === otherTemporary
+        ? parentPart
+        : derived(otherTemporary, "Temporary equity − redeemable noncontrolling interests (redeemable preferred and other temporary equity)");
+  }
 
   // Redeemable noncontrolling interests are claims on the business held by
   // outside owners, the same as ordinary noncontrolling interests, so the two
@@ -1030,13 +1085,14 @@ function liabilitiesPlusEquity(balance: Lines): number | null {
   const parent = num(balance, "totalStockholdersEquity");
   const including = num(balance, "_equityIncludingNci");
   // minorityInterest already holds any redeemable noncontrolling interests; the reported total equity does not.
+  const temporary = temporaryEquityTotal(balance);
   const equity =
     including !== null
-      ? including + (num(balance, "_redeemableNoncontrollingInterest") ?? 0)
+      ? including + temporary
       : parent === null
         ? null
-        : parent + (num(balance, "minorityInterest") ?? 0);
-  return equity === null ? null : liabilities + equity + (num(balance, "_temporaryEquity") ?? 0);
+        : parent + (num(balance, "minorityInterest") ?? 0) + temporary - (num(balance, "_redeemableNoncontrollingInterest") ?? 0);
+  return equity === null ? null : liabilities + equity;
 }
 
 /**
@@ -1391,9 +1447,26 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     return null;
   };
 
+  const totalAssetsRule = balanceRules.find((rule) => rule.line === "totalAssets")!;
   const balanceAt = (date: string | null): Lines | null => {
     if (!date) return null;
     const lines = read(balanceRules, (rule) => resolver.instant(rule, date));
+    // No liabilities side at all: the company printed no balance sheet for the date (a spin-off's
+    // first 10-K shows two years of balance sheets and three of equity). Figures from its notes or
+    // its statement of equity alone would mislead, so the sheet is left empty.
+    if (!lines._liabilitiesAndEquity && !lines.totalLiabilities && !lines.totalCurrentLiabilities) {
+      return Object.fromEntries(Object.keys(lines).map((key) => [key, null]));
+    }
+    // Total assets as the face balance sheet states them. A later filing may restate assets at an old date
+    // in a note (segment assets) or with a typo; total liabilities and equity appears only on the face.
+    const assets = lines.totalAssets;
+    const andEquity = lines._liabilitiesAndEquity;
+    if (assets && andEquity && andEquity.source.kind === "reported" && Math.abs(assets.value - andEquity.value) > Math.abs(andEquity.value) * CHECK_TOLERANCE) {
+      const accession = index.filings[andEquity.source.filing]!.accession;
+      const face = resolver.instantFrom(totalAssetsRule, date, (fact) => fact.accn === accession) ??
+        resolver.instantFrom(totalAssetsRule, date, (fact) => fact.val === andEquity.value);
+      if (face) lines.totalAssets = face;
+    }
     deriveBalance(lines, (current) => noDebtAt(date, current));
     return lines;
   };

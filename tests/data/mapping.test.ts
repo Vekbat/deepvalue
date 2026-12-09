@@ -920,3 +920,65 @@ describe("debt", () => {
     expect(sheet(build(facts)).cashAndCashEquivalents).toMatchObject({ value: 120, source: { note: expect.stringContaining("held for sale") } });
   });
 });
+
+describe("balance sheets", () => {
+  const sheet = (company: ReturnType<typeof build>, i = 1) => company.annual.balanceSheets[i]!;
+  const codes = (company: ReturnType<typeof build>) => company.warnings.map((w) => w.code);
+
+  it("shows redeemable preferred stock as temporary equity, outside liabilities and equity", () => {
+    // 1,100 = liabilities 550 + redeemable preferred 50 + equity 500.
+    const facts = baseFacts();
+    facts.Liabilities = [at("2025-12-31", 550)];
+    facts.TemporaryEquityCarryingAmountAttributableToParent = [at("2025-12-31", 50)];
+    const company = build(facts);
+    expect(sheet(company).temporaryEquity).toMatchObject({ value: 50, source: { kind: "reported", tag: "TemporaryEquityCarryingAmountAttributableToParent" } });
+    expect(codes(company)).not.toContain("balance-sheet-does-not-balance");
+    delete facts.Liabilities;
+    expect(value(sheet(build(facts)).totalLiabilities)).toBe(550);
+  });
+
+  it("splits a temporary equity total into redeemable noncontrolling interests and the rest", () => {
+    // Temporary equity 80, of which 30 redeemable noncontrolling interests: liabilities 1,100 − 500 − 80 = 520.
+    const facts = baseFacts();
+    delete facts.Liabilities;
+    facts.TemporaryEquityCarryingAmountIncludingPortionAttributableToNoncontrollingInterests = [at("2025-12-31", 80)];
+    facts.RedeemableNoncontrollingInterestEquityFairValue = [at("2025-12-31", 30)];
+    const balance = sheet(build(facts));
+    expect(value(balance.totalLiabilities)).toBe(520);
+    expect(value(balance.minorityInterest)).toBe(30);
+    expect(balance.temporaryEquity).toMatchObject({ value: 50, source: { kind: "derived" } });
+  });
+
+  it("sets aside a total-equity figure that contradicts the face balance sheet", () => {
+    // Agilent tags its other comprehensive income column as total equity: −226 against equity of 500.
+    // Liabilities and equity 1,100 − liabilities 600 = 500 agrees with equity attributable to shareholders.
+    const facts = baseFacts();
+    facts.StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest = [at("2025-12-31", -226)];
+    const balance = sheet(build(facts));
+    expect(balance.minorityInterest).toBeNull();
+    expect(value(balance.totalStockholdersEquity)).toBe(500);
+  });
+
+  it("takes total assets from the filing whose balance sheet it is", () => {
+    // A later 10-K restates 2024 assets in a note as 1,050; the face balance sheet said 1,000 = liabilities and equity.
+    const facts = baseFacts();
+    facts.Assets!.push({ end: "2024-12-31", val: 1050, accn: "0000000001-26-000001", form: "10-K", filed: "2026-02-15", fy: 2025, fp: "FY" });
+    const company = build(facts);
+    expect(sheet(company, 0).totalAssets).toMatchObject({ value: 1000, source: { filing: expect.any(Number) } });
+    expect(company.filings[(sheet(company, 0).totalAssets!.source as { filing: number }).filing]!.filed).toBe("2025-02-15");
+  });
+
+  it("leaves a year empty when the filings show no liabilities side for it", () => {
+    // A spin-off's first 10-K: three years of equity, two balance sheets. 2024 has a shell's equity of 0 and
+    // the predecessor's opening total equity of 480, which would otherwise read as 480 of noncontrolling interests.
+    const facts = baseFacts();
+    for (const tag of ["LiabilitiesAndStockholdersEquity", "LiabilitiesCurrent", "Assets", "AssetsCurrent"]) {
+      facts[tag] = facts[tag]!.filter((row) => row.end !== "2024-12-31");
+    }
+    facts.StockholdersEquity!.push(at("2024-12-31", 0));
+    facts.StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest = [at("2024-12-31", 480)];
+    const company = build(facts);
+    expect(Object.entries(sheet(company, 0)).filter(([key, entry]) => !["date", "period", "fiscalYear"].includes(key) && entry !== null)).toEqual([]);
+    expect(company.warnings).toContainEqual(expect.objectContaining({ code: "balance-check-not-possible", period: "FY2024" }));
+  });
+});

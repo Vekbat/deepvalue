@@ -38,6 +38,21 @@ export const PREDECESSOR_CIK: Record<string, { cik: string; note: string }> = {
     cik: "0000034088",
     note: "ExxonMobil Holdings Corporation became the successor issuer to Exxon Mobil Corporation on July 1, 2026 (Form 8-K12B). Figures before then are Exxon Mobil Corporation's, from its own filings.",
   },
+  // Bunge Global SA (BG). Bunge Limited (CIK 0001144519) redomiciled to Switzerland as Bunge Global SA in
+  // November 2023. Bunge Limited's 10-K filed 2023-02-24 holds the 2021 balance sheet the successor's
+  // filings lack: Assets 23,819m = liabilities and equity 23,819m, StockholdersEquity 7,669m.
+  "0001996862": {
+    cik: "0001144519",
+    note: "Bunge Global SA is the successor to Bunge Limited after its November 2023 redomiciliation to Switzerland. Figures before then are Bunge Limited's, from its own filings.",
+  },
+  // Ferguson Enterprises Inc. (FERG). Form 8-K12B 0001193125-24-190512, filed 2024-08-01, states it
+  // "became the successor issuer to Ferguson plc" (CIK 0001832433). Ferguson plc's 10-K filed 2023-09-26
+  // holds the 2022 balance sheet: Assets 15,661m = Liabilities 10,996m + StockholdersEquity 4,665m.
+  // (Skydance is not listed: adding Paramount Global's history makes its data stop at June 2025.)
+  "0002011641": {
+    cik: "0001832433",
+    note: "Ferguson Enterprises Inc. became the successor issuer to Ferguson plc on August 1, 2024 (Form 8-K12B). Figures before then are Ferguson plc's, from its own filings.",
+  },
 };
 
 /** One set of company facts from two registrants: every filed value of both, so the latest filing for each period wins. */

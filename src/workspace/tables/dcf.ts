@@ -81,7 +81,7 @@ export function dcfSummaryRows(
       ),
     },
     { key: "minority", label: "Less: noncontrolling interests", cells: each((_, a) => model(a.minorityInterest, "millions", settings?.minorityBasis ?? "From the latest balance sheet.")) },
-    { key: "preferred", label: "Less: preferred stock", cells: each((_, a) => model(a.preferredEquity, "millions", "From the latest balance sheet.")) },
+    { key: "preferred", label: "Less: preferred stock", cells: each((_, a) => model(a.preferredEquity, "millions", settings?.preferredBasis ?? "From the latest balance sheet.")) },
     ...extras,
     {
       key: "equityValue",
@@ -355,7 +355,7 @@ export function terminalRows(inputs: WorkspaceInputs, defaults: WorkspaceInputs,
           : "Starting value: long-term investments from the latest balance sheet. The switch below leaves them in the business, so they add nothing to value.",
       }),
       setting({ field: "minorityInterest", label: "Noncontrolling interests", kind: "millions", min: 0, max: 5e6, basis: `Starting value: ${defaults.dcf.minorityBasis ?? "from the latest balance sheet."}` }),
-      setting({ field: "preferredEquity", label: "Preferred stock", kind: "millions", min: 0, max: 5e6, basis: "Starting value: from the latest balance sheet." }),
+      setting({ field: "preferredEquity", label: "Preferred stock", kind: "millions", min: 0, max: 5e6, basis: `Starting value: ${defaults.dcf.preferredBasis ? defaults.dcf.preferredBasis.charAt(0).toLowerCase() + defaults.dcf.preferredBasis.slice(1) : "from the latest balance sheet."}` }),
       setting({ field: "equityInvestments", label: "Equity-method stakes, added", kind: "millions", min: 0, max: 5e6, basis: "Starting value: investments in associates and joint ventures from the latest balance sheet. Their share of profit is not in EBITDA, so they are added at book value; replace it with a market value where there is one." }),
       setting({ field: "pensionDeficit", label: "Pension deficit, taken off", kind: "millions", min: -5e6, max: 5e6, basis: "Starting value: pension and retiree medical obligations in excess of plan assets, from the latest balance sheet, before tax. A surplus is negative." }),
       setting({
