@@ -350,6 +350,21 @@ export const SUPPLEMENTS: SupplementRule[] = [
     why: "LyondellBasell tags the income statement's net income attributable to its shareholders under its own name, after dividends to redeemable noncontrolling interests: 10-K filed 2026-02-20 (0001489393-26-000012), net loss (738)m, attributable to the company's shareholders (745)m.",
   },
 
+  // Operating income on the consolidated statement, where the company facts carry a segment total.
+  {
+    ticker: "DIS",
+    line: "operatingIncome",
+    read: [
+      { concept: "us-gaap:Revenues" },
+      { concept: "us-gaap:CostsAndExpenses", sign: -1 },
+      { concept: "us-gaap:RestructuringSettlementAndImpairmentProvisions", sign: -1, optional: true },
+    ],
+    combine: "sum",
+    mode: "replace",
+    label: "Revenues − total costs and expenses − restructuring and impairment charges",
+    why: "Disney's income statement shows no operating income; the company facts' OperatingIncomeLoss is its total segment operating income, before corporate and unallocated shared expenses, restructuring and impairment charges and the amortization of acquired intangibles (which depreciation and amortization adds back), and after equity in the income of investees. 10-K filed 2026-11-17 (0001744489-26-000066): segment operating income 19,728m in fiscal 2026 against revenues 102,344m − total costs and expenses 85,847m − restructuring and impairment charges 1,456m = 15,041m on the consolidated statement; fiscal 2024 (10-K filed 2024-11-14, 0001744489-24-000276), 15,601m against 91,361m − 79,447m − 3,595m = 8,319m.",
+  },
+
 ];
 
 // ── Spin-offs: a parent's segment stands in for the years before the spin ────

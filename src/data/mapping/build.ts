@@ -899,6 +899,33 @@ const OPERATING_INCOME_AGREEMENT = 0.15;
 const millions = (value: number): string => `${Math.round(value / 1e6).toLocaleString("en-US")}m`;
 const operatingIncomeApart = (a: number, b: number): boolean => Math.abs(a - b) > OPERATING_INCOME_AGREEMENT * Math.max(Math.abs(a), Math.abs(b));
 
+/** The tag a line was read from: its own, or for a figure worked out from one tag's filings, the tag its formula names. */
+const tagOf = (value: SourcedValue): string =>
+  value.source.kind === "reported" ? value.source.tag : (/\((\w+)\)\s*$/.exec(value.source.kind === "derived" ? value.source.formula : "")?.[1] ?? "");
+
+/** A restructuring tag whose name already counts impairments (RestructuringCostsAndAssetImpairmentCharges). */
+const RESTRUCTURING_WITH_IMPAIRMENT = /Restructuring\w*Impairment|Impairment\w*Restructuring/;
+
+/**
+ * Restructuring read from a tag that already includes impairments, in a period that also tags an impairment line: the
+ * two overlap (Disney's restructuring and impairment charges of 3,595m in fiscal 2024 include its goodwill impairments;
+ * General Mills' 2,898m in fiscal 2026, its 1,750m), and adding both back counts the impairments twice. Restructuring
+ * keeps only what the impairment line does not cover, so the two together add back the larger of the two figures, not
+ * their sum. Exported for its tests.
+ */
+export function settleRestructuring(lines: Lines): void {
+  const restructuring = lines.restructuringCharges;
+  const impairment = num(lines, "impairmentCharges");
+  if (!restructuring || impairment === null || !(impairment > 0)) return;
+  const tag = tagOf(restructuring);
+  if (!RESTRUCTURING_WITH_IMPAIRMENT.test(tag)) return;
+  const filed = restructuring.value;
+  lines.restructuringCharges = derived(
+    Math.max(filed - impairment, 0),
+    `${tag} (${millions(filed)}) already includes impairments; less the impairment line (${millions(impairment)}), so the two together add back the larger, ${millions(Math.max(filed, impairment))}, not their sum`,
+  );
+}
+
 /** Profit including the minorities may differ from net income plus their share by this much, as a share of profit. */
 const MINORITY_MISTAG = 0.1;
 /** ... and by more than this share of revenue: a quarter with net income near zero moves by a little. */
@@ -949,6 +976,7 @@ export function tieMinorityShare(lines: Lines, warn: Warn): boolean {
 export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale, shareContext?: ShareContext): void {
   // A minority share that does not tie to profit including the minorities, before anything is worked out from it.
   if (lines.netIncome?.source.kind === "reported") tieMinorityShare(lines, warn);
+  settleRestructuring(lines);
   // A company that does not tag net income attributable to it (NetIncomeLoss) may have only profit including
   // noncontrolling interests (Bloom Energy), or only the two-class EPS numerator (Occidental). When the filing
   // tags the minority holders' share or preferred dividends, net income is profit less them, as printed.
@@ -1328,6 +1356,26 @@ function operatingWorkingCapital(balance: Lines | null): number | null {
   return assets === null || liabilities === null ? null : assets - liabilities;
 }
 
+/**
+ * Capital expenditure read from "other property, plant and equipment" when the same period files an oil and gas
+ * producer's additions to its oil and gas properties: the tag names the rest of the spending beside the main line, and
+ * the two together are the capital expenditure (EOG's 10-K filed 2026-02-24, 0000821189-26-000054: additions to oil and
+ * gas properties 6,115m + additions to other property, plant and equipment 479m in 2025, against D&A of 4,461m; the
+ * second alone left capex at a tenth of depreciation). Exported for its tests.
+ */
+export function addOilAndGasProperties(lines: Lines): void {
+  const capex = lines.capitalExpenditure;
+  const oilAndGas = lines._oilAndGasPropertyAdditions;
+  if (!capex || !oilAndGas) return;
+  const tag = tagOf(capex);
+  if (tag !== "PaymentsToAcquireOtherPropertyPlantAndEquipment") return;
+  const oilAndGasTag = tagOf(oilAndGas) || "oil and gas property additions";
+  lines.capitalExpenditure = derived(
+    capex.value + oilAndGas.value,
+    `Additions to oil and gas properties (${oilAndGasTag}, ${millions(Math.abs(oilAndGas.value))}) + additions to other property, plant and equipment (${tag}, ${millions(Math.abs(capex.value))})`,
+  );
+}
+
 export function deriveCashFlow(lines: Lines, balanceNow: Lines | null, balanceBefore: Lines | null): void {
   // Profit including noncontrolling interests, when the filing tags only its two parts.
   fill(lines, "netIncome", "Net income attributable to shareholders + noncontrolling interests", () => {
@@ -1335,6 +1383,7 @@ export function deriveCashFlow(lines: Lines, balanceNow: Lines | null, balanceBe
     return parent === null ? null : parent + (num(lines, "_netIncomeNci") ?? 0);
   });
   settleDepreciation(lines);
+  addOilAndGasProperties(lines);
 
   // Few companies report one total for the change in working capital, so it is
   // measured from the balance sheet. Negative when working capital absorbed cash.

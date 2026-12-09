@@ -500,6 +500,12 @@ export const LINE_RULES: LineRule[] = [
     // Plant additions net of the little sold, a utility's construction line (Dominion since 2023).
     { tag: "PaymentsForProceedsFromProductiveAssets", sign: -1, note: "net of proceeds from assets sold" },
   ]),
+  // An oil and gas producer's additions to its oil and gas properties, read beside "other property, plant and
+  // equipment" (EOG files the two as separate lines; see deriveCashFlow).
+  usd("cashFlow", "_oilAndGasPropertyAdditions", [
+    outflow("PaymentsToAcquireOilAndGasPropertyAndEquipment"),
+    outflow("PaymentsToExploreAndDevelopOilAndGasProperties"),
+  ]),
   usd("cashFlow", "acquisitionsNet", [outflow("PaymentsToAcquireBusinessesNetOfCashAcquired")]),
   usd("cashFlow", "investingCashFlow", [
     "NetCashProvidedByUsedInInvestingActivitiesContinuingOperations",

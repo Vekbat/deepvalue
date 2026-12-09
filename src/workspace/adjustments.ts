@@ -39,6 +39,12 @@ export interface EbitdaAdjustments {
    * millions; absent or zero leaves the figures as filed. It applies whether or not the one-off items are taken out.
    */
   acquired?: number;
+  /**
+   * Charges the filings tag in the last twelve months that a quarter's operating income did not bear (taken below it),
+   * and so are not added back: each quarter, the amount in $ millions, and its operating margin as filed, with the
+   * charges added back, and the other quarters' median.
+   */
+  outsideOperatingIncome?: { date: string; amount: number; margin: number; withCharges: number; typical: number }[];
 }
 
 export const NO_ADJUSTMENTS: EbitdaAdjustments = {
@@ -63,18 +69,106 @@ const leaseCosts = (income: IncomeStatement): { depreciation: number; interest: 
   interest: Math.max(value(income.leaseInterest), 0),
 });
 
+/**
+ * A quarter's charges sit outside its operating income when adding them back would lift its operating margin this
+ * far above the median of the other quarters' (each with its own one-off items out)...
+ */
+export const OUTSIDE_MARGIN_GAP = 0.25;
+/** ...while its margin as filed is no more than this above that median: the charges, not a gain, make the gap. */
+const FILED_MARGIN_SLACK = 0.1;
+
+/** A quarter whose restructuring or impairment charges its operating income did not bear, in dollars. */
+export interface ChargeOutsideOperatingIncome {
+  date: string;
+  restructuring: number;
+  impairment: number;
+  /** The quarter's operating margin as filed, and what adding the charges back would make it. */
+  margin: number;
+  withCharges: number;
+  /** The median of the other quarters' operating margins, one-off items out. */
+  typical: number;
+}
+
+/**
+ * The quarters whose charges were taken below operating income: added back, they would lift the quarter's operating
+ * margin more than 25 points above the other quarters' median, from a margin as filed no more than 10 points above it.
+ * A charge inside operating income leaves it depressed, and adding it back returns the margin to the usual; one
+ * presented below it (Trimble's 562m goodwill impairment in the second quarter of 2026, a non-operating line in its
+ * 10-Q filed 2026-08-12, beside operating income of 132m on revenue of 972m) would add back to EBITDA a cost EBITDA
+ * never carried. What is left out is the part of the charges above what returns the quarter to the median margin
+ * (impairments first), so a charge the quarter did bear is still added back. Needs four other quarters to compare with.
+ */
+export function chargesOutsideOperatingIncome(financials: HistoricalFinancials): ChargeOutsideOperatingIncome[] {
+  const quarters = financials.quarterly.incomeStatements.filter(
+    (q) => typeof q.revenue === "number" && q.revenue > 0 && typeof q.operatingIncome === "number" && Number.isFinite(q.operatingIncome),
+  );
+  const charges = (q: IncomeStatement): number => Math.max(value(q.restructuringCharges), 0) + Math.max(value(q.impairmentCharges), 0);
+  const adjustedMargin = (q: IncomeStatement): number => (q.operatingIncome! + oneOffs(q)) / q.revenue!;
+  const found: ChargeOutsideOperatingIncome[] = [];
+  for (const quarter of quarters) {
+    const charge = charges(quarter);
+    if (!(charge > 0)) continue;
+    const others = quarters.filter((q) => q !== quarter).map(adjustedMargin).sort((a, b) => a - b);
+    if (others.length < 4) continue;
+    const mid = Math.floor(others.length / 2);
+    const typical = others.length % 2 ? others[mid]! : (others[mid - 1]! + others[mid]!) / 2;
+    const margin = quarter.operatingIncome! / quarter.revenue!;
+    const withCharges = (quarter.operatingIncome! + charge) / quarter.revenue!;
+    if (withCharges <= typical + OUTSIDE_MARGIN_GAP || margin > typical + FILED_MARGIN_SLACK) continue;
+    // The quarter bore what brings it back to the median margin; the rest was taken below operating income.
+    const outside = Math.min(charge, quarter.operatingIncome! + charge - typical * quarter.revenue!);
+    const impairment = Math.min(Math.max(value(quarter.impairmentCharges), 0), outside);
+    found.push({
+      date: quarter.date,
+      restructuring: outside - impairment,
+      impairment,
+      margin,
+      withCharges,
+      typical,
+    });
+  }
+  return found;
+}
+
+const DAY = 86_400_000;
+
+/** The charges outside operating income in the year to a date, in dollars: the quarters ending within it. */
+function outsideWithin(outside: ChargeOutsideOperatingIncome[], end: string): { restructuring: number; impairment: number } {
+  const within = outside.filter((q) => q.date <= end && Date.parse(end) - Date.parse(q.date) < 350 * DAY);
+  return { restructuring: within.reduce((a, q) => a + q.restructuring, 0), impairment: within.reduce((a, q) => a + q.impairment, 0) };
+}
+
+/** A period's filed restructuring and impairment, less what its quarters took below operating income. */
+function chargesBorne(income: IncomeStatement, outside: ChargeOutsideOperatingIncome[]): { restructuring: number; impairment: number } {
+  const below = outsideWithin(outside, income.date);
+  return {
+    restructuring: Math.max(value(income.restructuringCharges) - below.restructuring, 0),
+    impairment: Math.max(value(income.impairmentCharges) - below.impairment, 0),
+  };
+}
+
 /** The starting adjustments: the company's own filed figures for the last twelve months. */
 export function defaultEbitdaAdjustments(financials: HistoricalFinancials): EbitdaAdjustments {
   const income = financials.ltm.incomeStatement ?? latest(financials.annual.incomeStatements);
   if (!income) return NO_ADJUSTMENTS;
   const lease = leaseCosts(income);
+  const outside = chargesOutsideOperatingIncome(financials);
+  const borne = chargesBorne(income, outside);
+  const below = outsideWithin(outside, income.date);
   const adjustments: EbitdaAdjustments = {
     apply: true,
-    restructuring: value(income.restructuringCharges) / MILLION,
-    impairment: value(income.impairmentCharges) / MILLION,
+    restructuring: borne.restructuring / MILLION,
+    impairment: borne.impairment / MILLION,
     disposalGains: value(income.gainOnDisposal) / MILLION,
     leaseCosts: (lease.depreciation + lease.interest) / MILLION,
     other: 0,
+    ...(below.restructuring + below.impairment > 0
+      ? {
+          outsideOperatingIncome: outside
+            .filter((q) => q.date <= income.date && Date.parse(income.date) - Date.parse(q.date) < 350 * DAY)
+            .map((q) => ({ date: q.date, amount: (q.restructuring + q.impairment) / MILLION, margin: q.margin, withCharges: q.withCharges, typical: q.typical })),
+        }
+      : {}),
   };
   return adjustments;
 }
@@ -125,8 +219,9 @@ function adjustCashFlow(cashFlow: CashFlowStatement, change: PeriodChange): Cash
 }
 
 /** One fiscal year's change, from its own filed figures. Lease costs follow the analyst's choice for the latest period. */
-function filedChange(income: IncomeStatement, withLeases: boolean): PeriodChange {
-  const items = oneOffs(income);
+function filedChange(income: IncomeStatement, withLeases: boolean, outside: ChargeOutsideOperatingIncome[]): PeriodChange {
+  const borne = chargesBorne(income, outside);
+  const items = borne.restructuring + borne.impairment - value(income.gainOnDisposal);
   const lease = withLeases ? leaseCosts(income) : { depreciation: 0, interest: 0 };
   return {
     ebitda: items - lease.depreciation - lease.interest,
@@ -148,7 +243,8 @@ export function adjustedFinancials(financials: HistoricalFinancials, adjustments
 
   // Each fiscal year takes out its own filed one-offs, whether or not the last twelve months have any: an
   // impairment two years ago (Take-Two's, Viatris') would otherwise stay in the margins the models start from.
-  const annualChanges = financials.annual.incomeStatements.map((income) => (adjustments.apply ? filedChange(income, withLeases) : none));
+  const outside = chargesOutsideOperatingIncome(financials);
+  const annualChanges = financials.annual.incomeStatements.map((income) => (adjustments.apply ? filedChange(income, withLeases, outside) : none));
   const ltmIncome = financials.ltm.incomeStatement;
   const changesNothing = (change: PeriodChange): boolean =>
     change.ebitda === 0 && change.operatingIncome === 0 && change.depreciation === 0 && change.interest === 0;

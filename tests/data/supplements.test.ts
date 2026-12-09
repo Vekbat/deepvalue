@@ -220,10 +220,16 @@ describe("the registry", () => {
     }
   });
 
-  it("has no rule for a featured company, so their figures cannot change", () => {
+  it("has no rule for a featured company but those named here, each replacing a figure checked against its 10-K", () => {
     const featured = (manifest.entries as { ticker: string; featured?: boolean }[]).filter((entry) => entry.featured).map((entry) => entry.ticker);
     expect(featured).toHaveLength(25);
-    for (const ticker of featured) expect(supplementsFor(ticker), ticker).toEqual([]);
+    // Disney's company facts carry total segment operating income as OperatingIncomeLoss (the fifth review, item 2).
+    const allowed: Record<string, string[]> = { DIS: ["operatingIncome"] };
+    for (const ticker of featured) {
+      const rules = supplementsFor(ticker);
+      expect(rules.map((rule) => rule.line), ticker).toEqual(allowed[ticker] ?? []);
+      for (const rule of rules) expect(rule.mode, ticker).toBe("replace");
+    }
   });
 });
 

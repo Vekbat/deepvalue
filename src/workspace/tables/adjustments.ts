@@ -25,7 +25,7 @@ const model = (value: number | null, kind: FigureKind, formula: string): SheetCe
 });
 
 interface AdjustmentSpec {
-  field: Exclude<keyof EbitdaAdjustments, "apply">;
+  field: Exclude<keyof EbitdaAdjustments, "apply" | "outsideOperatingIncome">;
   label: string;
   /** Where the starting value came from. */
   basis: string;
@@ -51,6 +51,17 @@ export const ACQUIRED_SPEC: AdjustmentSpec = {
 
 /** The code the data step writes when a company has made an acquisition since its last fiscal year end. */
 export const ACQUISITION_WARNING = "acquisition-since-year-end";
+
+/** For the restructuring and impairment lines: the charges left out because a quarter's operating income did not bear them. */
+function belowTheLine(field: AdjustmentSpec["field"], defaults: EbitdaAdjustments): string {
+  const outside = defaults.outsideOperatingIncome ?? [];
+  if (outside.length === 0 || (field !== "restructuring" && field !== "impairment")) return "";
+  const pct = (x: number): string => `${(x * 100).toFixed(0)}%`;
+  const quarters = outside
+    .map((q) => `${q.amount.toLocaleString("en-US", { maximumFractionDigits: 0 })} million in the quarter to ${q.date} (its operating margin ${pct(q.margin)} as filed, ${pct(q.withCharges)} with the charges added back, against ${pct(q.typical)} in the other quarters)`)
+    .join("; ");
+  return ` Left out: ${quarters}. Operating income did not bear these charges (the filing presents them below it), so adding them back would put into EBITDA a cost it never carried.`;
+}
 
 export function ebitdaAdjustmentRows(
   filed: HistoricalFinancials,
@@ -83,7 +94,7 @@ export function ebitdaAdjustmentRows(
           onEdit: (next) => edit((current) => setEbitdaAdjustment(current, spec.field, next)),
           source: {
             kind: "input",
-            basis: changed ? `Your assumption. The starting value was ${start.toLocaleString("en-US", { maximumFractionDigits: 1 })}.` : spec.basis,
+            basis: changed ? `Your assumption. The starting value was ${start.toLocaleString("en-US", { maximumFractionDigits: 1 })}.` : `${spec.basis}${belowTheLine(spec.field, defaults.ebitdaAdjustments)}`,
           },
         },
       ],
