@@ -15,6 +15,11 @@ const fail = (detail: string): GateResult => ({ pass: false, detail });
 export function dataGates(company: CompanyFinancials): Record<string, GateResult> {
   const gates: Record<string, GateResult> = {};
   const { annual, quarterly, ltm, filings, warnings } = company;
+  // A spin-off whose years before the spin are its parent's segment (mapping/supplements.ts): those years have
+  // revenue, operating income, D&A and capital expenditure only. That is its one exception, reported as the
+  // history gate's; the other gates are applied to what it has filed itself (its latest balance sheet and twelve
+  // months) and to the segment's lines.
+  const segmentHistory = warnings.find((w) => w.code === "segment-predecessor");
 
   // History: three consecutive fiscal years and four consecutive quarters at least, quarters 77 to 120 days
   // apart (13 weeks for most; 12 and 16 weeks for some retailers; 17 at most), and up to date: the latest
@@ -31,9 +36,10 @@ export function dataGates(company: CompanyFinancials): Record<string, GateResult
   const filedPeriod = company.source.latestFiledPeriod;
   const upToDate = !filedPeriod || !latestDate || Date.parse(filedPeriod) - Date.parse(latestDate) <= 7 * 86_400_000;
   gates.history =
-    years.length >= 3 && consecutive && quarterDates.length >= 4 && quartersInStep && upToDate
+    years.length >= 3 && consecutive && quarterDates.length >= 4 && quartersInStep && upToDate && !segmentHistory
       ? pass
       : fail(
+          (segmentHistory ? "years before the spin-off are the parent's segment, not full statements; " : "") +
           `${years.length} fiscal years${consecutive ? "" : " (not consecutive)"}, ${quarterDates.length} quarters${quartersInStep ? "" : " (gaps)"}` +
             (upToDate ? "" : `; latest filed period ${filedPeriod} not in data (data ends ${latestDate})`),
         );
@@ -71,7 +77,7 @@ export function dataGates(company: CompanyFinancials): Record<string, GateResult
     return !close(assets, liabilities + equity + (value(sheet.minorityInterest) ?? 0) + (value(sheet.temporaryEquity) ?? 0), 0.005);
   });
   const mappingFailures = warnings.filter((w) => w.code === "balance-sheet-does-not-balance" || w.code === "cash-flow-does-not-sum");
-  const tooFew = presented.length < 2 ? [`${presented.length} balance sheets`] : [];
+  const tooFew = presented.length < (segmentHistory ? 1 : 2) ? [`${presented.length} balance sheets`] : [];
   gates.balance =
     unbalanced.length === 0 && mappingFailures.length === 0 && tooFew.length === 0
       ? pass
@@ -85,11 +91,13 @@ export function dataGates(company: CompanyFinancials): Record<string, GateResult
     if (!income) { missing.push(`${label} income statement`); continue; }
     if (!(value(income.revenue)! > 0)) missing.push(`${label} revenue`);
     if (value(income.operatingIncome) === null) missing.push(`${label} operating income`);
-    if (value(income.netIncome) === null) missing.push(`${label} net income`);
-    if (!(value(income.weightedAverageSharesOutDiluted)! > 0)) missing.push(`${label} diluted shares`);
+    // A segment has no net income or share count of its own; the twelve months need only the share count.
+    if (value(income.netIncome) === null && !segmentHistory) missing.push(`${label} net income`);
+    if (!(value(income.weightedAverageSharesOutDiluted)! > 0) && !(segmentHistory && label === "FY")) missing.push(`${label} diluted shares`);
   }
-  if (!latestBalance || value(latestBalance.cashAndCashEquivalents) === null) missing.push("cash");
-  if (!latestBalance || value(latestBalance.totalDebt) === null) missing.push("total debt");
+  const debtSheet = segmentHistory ? ltm.balanceSheet : latestBalance;
+  if (!debtSheet || value(debtSheet.cashAndCashEquivalents) === null) missing.push("cash");
+  if (!debtSheet || value(debtSheet.totalDebt) === null) missing.push("total debt");
   if (warnings.some((w) => w.code === "long-term-debt-missing")) missing.push("long-term debt (only short-term found)");
   gates.keyLines = missing.length === 0 ? pass : fail(`missing: ${missing.join(", ")}`);
 

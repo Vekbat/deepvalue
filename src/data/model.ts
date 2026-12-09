@@ -25,6 +25,8 @@ export interface FilingRef {
   form: string;
   /** Date the filing was made, ISO format. */
   filed: string;
+  /** The registrant that made it, when not the company itself (a parent whose segment stands in for its history). */
+  cik?: string;
 }
 
 export interface ReportedSource {

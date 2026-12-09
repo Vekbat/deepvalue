@@ -71,7 +71,7 @@ export function figureSource(
     form: filing?.form ?? "",
     filed: filing?.filed ?? "",
     accession: filing?.accession ?? "",
-    url: filing ? filingUrl(company.identity.cik, filing.accession) : "https://www.sec.gov/edgar/search/",
+    url: filing ? filingUrl(filing.cik ?? company.identity.cik, filing.accession) : "https://www.sec.gov/edgar/search/",
     ...(value.source.start ? { start: value.source.start } : {}),
     end: value.source.end,
     ...(value.source.note ? { note: value.source.note } : {}),

@@ -114,3 +114,28 @@ describe("the equity bridge check", async () => {
     expect(bridgeFlag(-2323, -2323 + 4500, netCash, true, 41)).toBeNull();
   });
 });
+
+describe("a spin-off whose years before the spin are its parent's segment", () => {
+  const spinOff = (): CompanyFinancials => {
+    const base = company({ warnings: [{ code: "segment-predecessor", severity: "info", message: "Years before the spin are the parent's segment." }] });
+    // The segment's years have no net income, share count or balance sheet; the latest year end and the twelve months are the company's own.
+    base.annual.incomeStatements = base.annual.incomeStatements.map((s) => ({ ...s, netIncome: null, weightedAverageSharesOutDiluted: null }));
+    base.annual.balanceSheets = base.annual.balanceSheets.map((s, i) => (i < 4 ? sheet(s.date, s.fiscalYear, { totalAssets: null, totalLiabilities: null }) : s));
+    base.ltm = { ...base.ltm, incomeStatement: { ...base.ltm.incomeStatement!, netIncome: null }, balanceSheet: sheet("2025-12-31", 2025) };
+    return base;
+  };
+
+  it("fails only the history gate, saying why, so a note can explain it", () => {
+    const gates = dataGates(spinOff());
+    expect(gates.history).toMatchObject({ pass: false, detail: expect.stringContaining("parent's segment") });
+    expect(Object.entries(gates).filter(([, g]) => !g.pass).map(([k]) => k)).toEqual(["history"]);
+  });
+
+  it("still needs the company's own share count and balance sheet", () => {
+    const missing = spinOff();
+    missing.ltm.incomeStatement = { ...missing.ltm.incomeStatement!, weightedAverageSharesOutDiluted: null };
+    missing.ltm.balanceSheet = null;
+    expect(dataGates(missing).keyLines).toMatchObject({ pass: false, detail: expect.stringContaining("LTM diluted shares") });
+    expect(dataGates(missing).keyLines).toMatchObject({ pass: false, detail: expect.stringContaining("cash") });
+  });
+});

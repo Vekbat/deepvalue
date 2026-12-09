@@ -29,7 +29,10 @@ export interface UniverseEntry {
   state: CoverageState;
   /** Why a company is not covered, in a sentence. */
   reason?: string;
-  /** For a covered-with-notes company: the one exception to the accuracy gates, in a sentence a reader sees. */
+  /**
+   * For a covered-with-notes company: the one exception to the accuracy gates, in a sentence a reader sees. For a
+   * covered company: a treatment of its figures a reader should know (a captive finance arm's debt left out).
+   */
   note?: string;
   /** One of the 25 companies with hand-picked peers and golden tests. */
   featured?: boolean;

@@ -15,6 +15,7 @@
 /** The statement lines a rule can supply (see TARGETS in applySupplements.ts for the tag each is filed under). */
 export type SupplementLine =
   | "revenue"
+  | "operatingIncome"
   | "netIncome"
   | "eps"
   | "epsDiluted"
@@ -23,6 +24,7 @@ export type SupplementLine =
   | "depreciationAndAmortization"
   | "capitalExpenditure"
   | "cashAndCashEquivalents"
+  | "totalAssets"
   | "operatingCashFlow"
   | "shortTermDebt"
   | "longTermDebt";
@@ -62,6 +64,15 @@ export interface SupplementRule {
   label: string;
   /** Why the rule exists, citing the filing (form, date, accession) that shows it. */
   why: string;
+  /**
+   * Read from another registrant's filings instead of the company's own: the parent whose segment stands in for
+   * a spun-off company's years before the spin (see SEGMENT_PREDECESSORS).
+   */
+  from?: { cik: string; name: string };
+  /** Only periods ending on or before this date (a spin-off's history before it reported on its own). */
+  through?: string;
+  /** Read annual reports only (a parent whose quarters end on other days than the company's). */
+  annualOnly?: true;
 }
 
 const CLASS = "us-gaap:StatementClassOfStockAxis";
@@ -290,6 +301,100 @@ export const SUPPLEMENTS: SupplementRule[] = [
   },
 
 ];
+
+// ── Spin-offs: a parent's segment stands in for the years before the spin ────
+
+/**
+ * A company spun off so recently that it has filed no annual report of its own: the years before the spin are
+ * its parent's segment as the parent's 10-Ks (and, where the quarters match, 10-Qs) report it, by the segment's
+ * dimension. Revenue, segment profit (for operating income), D&A and capital expenditure only: no net
+ * income, debt or share count, which belonged to the parent; those come from the company's own filings since.
+ */
+export interface SegmentPredecessor {
+  parent: { cik: string; name: string };
+  /** The segment, as the parent names it. */
+  segment: string;
+  /** The last period end the parent's figures may fill. */
+  through: string;
+  /** Read the parent's 10-Ks only, when its quarters end on other days than the company's. */
+  annualOnly?: true;
+  /** Shown in the app with the company: what its years before the spin are. */
+  note: string;
+}
+
+export const SEGMENT_PREDECESSORS: Record<string, SegmentPredecessor> = {
+  HONA: {
+    parent: { cik: "0000773840", name: "Honeywell" },
+    segment: "Aerospace Technologies",
+    // Honeywell's quarters end on other days than Honeywell Aerospace's, so its 10-Ks only: years to 2025.
+    through: "2025-12-31",
+    annualOnly: true,
+    note: "Honeywell Aerospace was spun off from Honeywell in June 2026. Its years before then are Honeywell's Aerospace Technologies segment from Honeywell's 10-Ks (revenue, segment profit as operating income, D&A and capital expenditure), not full statements; its quarters, debt and share count are its own.",
+  },
+  VYLR: {
+    parent: { cik: "0001755672", name: "Corteva" },
+    segment: "Seed",
+    through: "2026-09-30",
+    note: "Vylor was spun off from Corteva in 2026. Its periods before its first quarterly report are Corteva's Seed segment from Corteva's 10-Ks and 10-Qs (revenue, segment operating EBITDA less D&A as operating income, D&A and capital expenditure), not full statements; its debt and share count are its own.",
+  },
+};
+
+/** The rules that read a parent's segment for each line, for the periods its spin-off has no figure of its own. */
+function segmentHistory(
+  ticker: string,
+  members: string[],
+  lines: Partial<Record<SupplementLine, { read: (dimensions: Record<string, string>) => ConceptRead[]; combine: SupplementRule["combine"]; label: string }>>,
+  why: string,
+): SupplementRule[] {
+  const predecessor = SEGMENT_PREDECESSORS[ticker]!;
+  // Segment facts may also be marked as the operating segments' and, for assets, the continuing operations'.
+  const mayAlsoCarry = { ...OPERATING_SEGMENTS, "us-gaap:StatementOperatingActivitiesSegmentAxis": "us-gaap:SegmentContinuingOperationsMember" };
+  return Object.entries(lines).map(([line, spec]) => ({
+    ticker,
+    line: line as SupplementLine,
+    // The members in order (a segment renamed): each period takes the first that reports it.
+    read: members.flatMap((member) => spec!.read({ [SEGMENT]: member }).map((read) => ({ ...read, mayAlsoCarry }))),
+    combine: spec!.combine,
+    mode: "fill",
+    label: `${predecessor.parent.name}'s ${predecessor.segment} segment: ${spec!.label}`,
+    why,
+    from: predecessor.parent,
+    through: predecessor.through,
+    ...(predecessor.annualOnly ? { annualOnly: true as const } : {}),
+  }));
+}
+
+SUPPLEMENTS.push(
+  ...segmentHistory(
+    "HONA",
+    ["hon:AerospaceTechnologiesMember", "hon:AerospaceMember"],
+    {
+      revenue: { read: (dimensions) => [{ concept: "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax", dimensions }], combine: "first", label: "net sales" },
+      operatingIncome: { read: (dimensions) => [{ concept: ["us-gaap:OperatingIncomeLoss", "hon:SegmentReportingSegmentProfitLoss"], dimensions }], combine: "first", label: "segment profit" },
+      depreciationAndAmortization: { read: (dimensions) => [{ concept: "us-gaap:DepreciationDepletionAndAmortization", dimensions }], combine: "first", label: "depreciation and amortization" },
+      capitalExpenditure: { read: (dimensions) => [{ concept: "us-gaap:SegmentExpenditureAdditionToLongLivedAssets", dimensions }], combine: "first", label: "capital expenditures" },
+    },
+    "Honeywell Aerospace has filed no annual report of its own; Honeywell's 10-K filed 2026-02-17 (0000773840-26-000013) reports the Aerospace Technologies segment for 2023 to 2025 by segment dimension: net sales 17,510m, segment profit 4,284m, depreciation and amortization 380m, capital expenditures 404m in 2025 (earlier 10-Ks name the segment Aerospace).",
+  ),
+  ...segmentHistory(
+    "VYLR",
+    ["ctva:SeedMember"],
+    {
+      revenue: { read: (dimensions) => [{ concept: "us-gaap:Revenues", dimensions }], combine: "first", label: "net sales" },
+      operatingIncome: {
+        read: (dimensions) => [
+          { concept: ["ctva:SegmentoperatingEBITDA", "ctva:SegmentOperatingEBITDA"], dimensions },
+          { concept: "us-gaap:DepreciationDepletionAndAmortization", dimensions, sign: -1 },
+        ],
+        combine: "sum",
+        label: "segment operating EBITDA less depreciation and amortization",
+      },
+      depreciationAndAmortization: { read: (dimensions) => [{ concept: "us-gaap:DepreciationDepletionAndAmortization", dimensions }], combine: "first", label: "depreciation and amortization" },
+      capitalExpenditure: { read: (dimensions) => [{ concept: "us-gaap:SegmentExpenditureAdditionToLongLivedAssets", dimensions }], combine: "first", label: "capital expenditures" },
+    },
+    "Vylor has filed one quarterly report of its own; Corteva's 10-K filed 2026-02-12 (0001755672-26-000004) reports the Seed segment by segment dimension: net sales 9,898m, segment operating EBITDA 2,636m, depreciation and amortization 780m, capital expenditures 377m in 2025. Corteva's Seed segment and Vylor's own 10-Q agree for 2025's nine months (net sales 8,161m in both).",
+  ),
+);
 
 export const supplementsFor = (ticker: string): SupplementRule[] => SUPPLEMENTS.filter((rule) => rule.ticker === ticker.toUpperCase());
 export { CLASS as CLASS_OF_STOCK_AXIS };

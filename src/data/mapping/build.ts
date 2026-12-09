@@ -53,6 +53,8 @@ export interface RawFact {
    * mapping/supplements.ts): the concept(s) it came from, which its source names instead of the tag it is filed under.
    */
   concept?: { taxonomy: string; tag: string };
+  /** The registrant whose filing it is, when not the company's own (a parent's segment figures). */
+  cik?: string;
 }
 
 export interface CompanyFactsJson {
@@ -256,7 +258,7 @@ class FactIndex {
     const known = this.filingNumbers.get(fact.accn);
     if (known !== undefined) return known;
     const number = this.filings.length;
-    this.filings.push({ accession: fact.accn, form: fact.form ?? "", filed: fact.filed });
+    this.filings.push({ accession: fact.accn, form: fact.form ?? "", filed: fact.filed, ...(fact.cik ? { cik: fact.cik } : {}) });
     this.filingNumbers.set(fact.accn, number);
     return number;
   }

@@ -15,10 +15,11 @@ import {
   type CompanySearchResult,
   type FinancialsProvider,
 } from "../types";
-import { applySupplements, conceptsOf, type AppliedSupplement } from "../../mapping/applySupplements";
-import { supplementsFor, type SupplementRule } from "../../mapping/supplements";
+import { applySupplements, conceptsOf, type AppliedSupplement, type SupplementFiling } from "../../mapping/applySupplements";
+import { joinStubs, type StubJoin } from "../../mapping/successions";
+import { SEGMENT_PREDECESSORS, supplementsFor, type SupplementRule } from "../../mapping/supplements";
 import type { EdgarClient } from "./client";
-import { FilingInstanceReader, type FilingFacts, type FilingToRead } from "./instance";
+import { FilingInstanceReader, type FilingToRead } from "./instance";
 
 const HOUR = 3_600_000;
 /** The ticker list changes rarely; filings arrive through the day. */
@@ -55,6 +56,23 @@ export const PREDECESSOR_CIK: Record<string, { cik: string; note: string }> = {
   "0002011641": {
     cik: "0001832433",
     note: "Ferguson Enterprises Inc. became the successor issuer to Ferguson plc on August 1, 2024 (Form 8-K12B). Figures before then are Ferguson plc's, from its own filings.",
+  },
+};
+
+/**
+ * Companies whose filings print the year of an acquisition as two stubs, the predecessor's and the successor's
+ * (see mapping/successions.ts). The stubs are joined into the year, its nine months and its quarter.
+ */
+export const SUCCESSOR_STUBS: Record<string, StubJoin & { note: string }> = {
+  // Paramount Skydance (SKYD). Its 10-K filed 2026-02-25 (0002041610-26-000011) prints 2025 as Paramount Global
+  // (predecessor) for the seven months to August 6 and Paramount Skydance (successor) for the five months from
+  // August 7: revenues 16,622m + 12,269m. Its XBRL tags the successor's stub from August 8.
+  "0002041610": {
+    predecessorEnd: "2025-08-06",
+    successorStart: "2025-08-08",
+    predecessor: "Paramount Global (predecessor)",
+    successor: "Paramount Skydance (successor)",
+    note: "Skydance acquired Paramount Global on August 7, 2025. Its 2025 is Paramount Global's figures to August 6 plus Paramount Skydance's from August 7, both as Paramount Skydance's 10-K prints them; years before are Paramount Global's.",
   },
 };
 
@@ -239,7 +257,9 @@ export class EdgarProvider implements FinancialsProvider {
     const withPredecessor = predecessor
       ? mergeFacts(await this.client.getJson<CompanyFactsJson>(companyFactsUrl(predecessor.cik), COMPANY_MAX_AGE), ownFacts)
       : ownFacts;
-    const { facts: companyFacts, recovered } = await this.recoverMisfiledFilings(match.cik, submissions, withPredecessor);
+    const stubs = SUCCESSOR_STUBS[match.cik];
+    const joined = stubs ? joinStubs(withPredecessor, stubs).facts : withPredecessor;
+    const { facts: companyFacts, recovered } = await this.recoverMisfiledFilings(match.cik, submissions, joined);
     const { facts, applied } = await this.supplement(supplementsFor(symbol), match.cik, submissions, companyFacts);
 
     const identity: CompanyIdentity = {
@@ -254,6 +274,7 @@ export class EdgarProvider implements FinancialsProvider {
 
     const financials = buildCompanyFinancials({ identity, facts, retrievedAt: this.now().toISOString() });
     if (predecessor) financials.warnings.push({ code: "successor-issuer", severity: "info", message: predecessor.note });
+    if (stubs) financials.warnings.push({ code: "successor-stubs-joined", severity: "info", message: stubs.note });
     for (const { accession, form, cik } of recovered) {
       financials.warnings.push({
         code: "filing-recovered",
@@ -262,6 +283,11 @@ export class EdgarProvider implements FinancialsProvider {
       });
     }
     for (const entry of applied) if (entry.periods.length) financials.warnings.push(supplementWarning(entry));
+    const segment = SEGMENT_PREDECESSORS[symbol];
+    if (segment && applied.some((entry) => entry.rule.from && entry.periods.length)) {
+      // The gates read this code: the years before the spin are a segment, not full statements.
+      financials.warnings.push({ code: "segment-predecessor", severity: "info", message: segment.note });
+    }
     const latestFiled = latestFiledPeriod(submissions);
     if (latestFiled) financials.source.latestFiledPeriod = latestFiled;
     return financials;
@@ -278,12 +304,19 @@ export class EdgarProvider implements FinancialsProvider {
     facts: CompanyFactsJson,
   ): Promise<{ facts: CompanyFactsJson; applied: AppliedSupplement[] }> {
     if (rules.length === 0) return { facts, applied: [] };
-    const concepts = new Set(rules.flatMap((rule) => rule.read.flatMap(conceptsOf)));
     const reader = new FilingInstanceReader(this.client);
-    const filings: FilingFacts[] = [];
-    for (const filing of filingsToRead(cik, submissions)) {
-      const read = await reader.read(filing, (fact) => concepts.has(fact.concept));
-      if (read) filings.push(read);
+    const filings: SupplementFiling[] = [];
+    // The company's own filings, and those of any parent a rule reads (its segment before a spin-off).
+    const sources = [...new Map(rules.map((rule) => [rule.from?.cik ?? cik, rule.from?.cik ?? null])).entries()];
+    for (const [sourceCik, parent] of sources) {
+      const concepts = new Set(rules.filter((rule) => (rule.from?.cik ?? cik) === sourceCik).flatMap((rule) => rule.read.flatMap(conceptsOf)));
+      const list = parent ? await this.client.getJson<SubmissionsJson>(submissionsUrl(sourceCik), COMPANY_MAX_AGE) : submissions;
+      for (const filing of filingsToRead(sourceCik, list)) {
+        const read = await reader.read(filing, (fact) => concepts.has(fact.concept));
+        if (!read) continue;
+        // A parent's filings are marked with its CIK, so their figures link to the parent's filing.
+        filings.push({ accession: read.accession, form: read.form, filed: read.filed, facts: read.facts, ...(parent ? { cik: parent } : {}) });
+      }
     }
     return applySupplements(facts, rules, filings);
   }

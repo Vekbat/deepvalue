@@ -64,7 +64,8 @@ export async function writeManifest(manifest: Manifest): Promise<void> {
       ...(gicsSector ? { gicsSector } : {}),
       state,
       ...(reason ? { reason } : {}),
-      ...(note && state === "covered-with-notes" ? { note } : {}),
+      // A covered company's note explains a treatment of its figures (a finance arm's debt left out).
+      ...(note && (state === "covered-with-notes" || state === "covered") ? { note } : {}),
       ...(featured ? { featured } : {}),
     })),
   };

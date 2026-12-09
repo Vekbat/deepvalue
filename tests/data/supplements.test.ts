@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applySupplements, type SupplementFiling } from "@/data/mapping/applySupplements";
 import { buildCompanyFinancials, type CompanyFactsJson, type RawFact } from "@/data/mapping/build";
+import { joinStubs } from "@/data/mapping/successions";
 import { SUPPLEMENTS, supplementsFor, type SupplementRule } from "@/data/mapping/supplements";
 import type { CompanyIdentity } from "@/data/model";
 import type { InstanceFact } from "@/data/providers/edgar/instance";
@@ -223,5 +224,40 @@ describe("the registry", () => {
     const featured = (manifest.entries as { ticker: string; featured?: boolean }[]).filter((entry) => entry.featured).map((entry) => entry.ticker);
     expect(featured).toHaveLength(25);
     for (const ticker of featured) expect(supplementsFor(ticker), ticker).toEqual([]);
+  });
+});
+
+describe("joining a predecessor's and a successor's stubs", () => {
+  const stub = (tag: string, unit: string, start: string, end: string, val: number, accn = "0000000002-26-000001"): [string, string, RawFact] => [
+    tag,
+    unit,
+    { start, end, val, accn, form: "10-K", filed: "2026-02-25", fy: 2025, fp: "FY" },
+  ];
+  const facts = (rows: [string, string, RawFact][]): CompanyFactsJson => {
+    const gaap: CompanyFactsJson["facts"][string] = {};
+    for (const [tag, unit, fact] of rows) ((gaap[tag] ??= { units: {} }).units![unit] ??= []).push(fact);
+    return { facts: { "us-gaap": gaap } };
+  };
+  const join = { predecessorEnd: "2025-08-06", successorStart: "2025-08-08", predecessor: "Old Co", successor: "New Co" };
+
+  it("adds amounts, averages share counts by days, and joins only stubs one filing prints side by side", () => {
+    const { facts: out, joined } = joinStubs(
+      facts([
+        stub("Revenues", "USD", "2025-01-01", "2025-08-06", 16_622),
+        stub("Revenues", "USD", "2025-08-08", "2025-12-31", 12_269),
+        stub("WeightedAverageNumberOfDilutedSharesOutstanding", "shares", "2025-01-01", "2025-08-06", 674),
+        stub("WeightedAverageNumberOfDilutedSharesOutstanding", "shares", "2025-08-08", "2025-12-31", 1_102),
+        // A successor stub from another filing is not joined to this one.
+        stub("NetIncomeLoss", "USD", "2025-01-01", "2025-08-06", -35),
+        stub("NetIncomeLoss", "USD", "2025-08-08", "2025-12-31", -586, "0000000002-26-000099"),
+      ]),
+      join,
+    );
+    expect(joined).toBe(2);
+    const year = (tag: string, unit: string) => out.facts["us-gaap"]![tag]!.units![unit]!.find((row) => row.start === "2025-01-01" && row.end === "2025-12-31");
+    expect(year("Revenues", "USD")).toMatchObject({ val: 28_891, accn: "0000000002-26-000001" });
+    expect(year("Revenues", "USD")!.note).toContain("Old Co");
+    expect(year("WeightedAverageNumberOfDilutedSharesOutstanding", "shares")!.val).toBe(Math.round((674 * 218 + 1_102 * 146) / 364));
+    expect(year("NetIncomeLoss", "USD")).toBeUndefined();
   });
 });

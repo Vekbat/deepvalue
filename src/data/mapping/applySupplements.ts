@@ -16,6 +16,8 @@ import type { ConceptRead, SupplementLine, SupplementRule } from "./supplements"
 
 /** A filing whose instance was read: the facts the rules may use, and the filing they came from. */
 export interface SupplementFiling {
+  /** The registrant; omitted for the company's own filings. */
+  cik?: string;
   accession: string;
   form: string;
   filed: string;
@@ -73,7 +75,9 @@ export const TARGETS: Record<SupplementLine, Target> = {
     tags: ["Revenues", "RegulatedAndUnregulatedOperatingRevenue", "RevenueFromContractWithCustomerExcludingAssessedTax", "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueNet"],
     pick: "first",
   },
+  operatingIncome: { tag: "OperatingIncomeLoss", unit: "USD", tags: ["OperatingIncomeLoss"], pick: "first" },
   netIncome: { tag: "NetIncomeLoss", unit: "USD", tags: ["NetIncomeLoss"], pick: "first" },
+  totalAssets: { tag: "Assets", unit: "USD", tags: ["Assets"], pick: "first" },
   eps: { tag: "EarningsPerShareBasic", unit: "USD/shares", tags: ["EarningsPerShareBasic"], pick: "first" },
   epsDiluted: { tag: "EarningsPerShareDiluted", unit: "USD/shares", tags: ["EarningsPerShareDiluted"], pick: "first" },
   weightedAverageSharesOut: {
@@ -249,24 +253,34 @@ export function applySupplements(
     // The rule's figure for each period, from every filing that reports it.
     const periods = new Map<string, { start?: string; end: string; rows: RawFact[] }>();
     for (const filing of filings) {
+      // A rule reads its own registrant's filings: the company's, or the parent's it names.
+      if ((filing.cik ?? null) !== (rule.from?.cik ?? null)) continue;
+      if (rule.annualOnly && !filing.form.startsWith("10-K")) continue;
       for (const [key, { start, end, value }] of ruleValues(rule, filing)) {
+        if (rule.through && end > rule.through) continue;
         const period = periods.get(key) ?? { ...(start ? { start } : {}), end, rows: [] };
         period.rows.push({
           ...(start ? { start } : {}),
           end,
           val: value,
           accn: filing.accession,
+          ...(filing.cik ? { cik: filing.cik } : {}),
           fy: null,
           fp: null,
           form: filing.form,
           filed: filing.filed,
-          note: `is read from the filing's own XBRL instance, which the SEC's company facts leave out: ${rule.label}`,
+          note: rule.from
+            ? `is ${rule.from.name}'s figure for the business before it was spun off, from ${rule.from.name}'s own XBRL: ${rule.label}`
+            : `is read from the filing's own XBRL instance, which the SEC's company facts leave out: ${rule.label}`,
           concept: { taxonomy: "filing", tag: rule.read.map(describeRead).join(" + ").replace("+ −", "−") },
         });
         periods.set(key, period);
       }
     }
 
+    // A filled figure goes under the line's tag the company's own filings use, so a quarter or twelve months worked
+    // out from it and the company's own figures (the year less nine months) subtracts like from like.
+    const fillTag = rule.mode === "fill" ? (target.tags.find((tag) => rowsOf(tag).length > 0) ?? target.tag) : target.tag;
     const record: AppliedSupplement = { rule, periods: [], alreadyRight: [] };
     for (const { start, end, rows } of periods.values()) {
       const label = start ? `${start}..${end}` : end;
@@ -301,7 +315,7 @@ export function applySupplements(
           if (units?.[target.unit]) units[target.unit] = units[target.unit]!.filter((row) => !samePeriod(row, start, end));
         }
       }
-      const entry = (gaap[target.tag] ??= { units: {} });
+      const entry = (gaap[fillTag] ??= { units: {} });
       entry.units ??= {};
       entry.units[target.unit] = [...(entry.units[target.unit] ?? []), ...rows];
       record.periods.push(label);
