@@ -165,6 +165,10 @@ export const LINE_RULES: LineRule[] = [
     "InterestIncomeExpenseNonoperatingNet",
     "InterestIncomeExpenseNet",
   ]),
+  // Other non-operating income (expense), net: positive when income. Below operating income on the face of the
+  // statement (Johnson & Johnson's 7,209m of other income in 2025), so taken out when operating income is worked
+  // back from pre-tax income.
+  usd("income", "_otherNonoperatingIncome", ["OtherNonoperatingIncomeExpense"]),
   usd("income", "interestIncome", [
     "InvestmentIncomeInterest",
     "InvestmentIncomeInterestAndDividend",

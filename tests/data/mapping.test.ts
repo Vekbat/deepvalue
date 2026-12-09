@@ -385,6 +385,20 @@ describe("operating income when the company does not report it", () => {
     expect(company.warnings.some((w) => w.code === "operating-income-inconsistent")).toBe(false);
   });
 
+  it("keeps the cost lines when pre-tax income is far off only through other non-operating income (Johnson & Johnson)", () => {
+    // Gross profit 460 less SG&A 260 and R&D 10 is 190; pre-tax income plus interest is 184 + 200 of other income
+    // = 384 here, half as much again, but 184 without it. The cost lines stand, and the check says why they differ.
+    const facts = baseFacts();
+    delete facts.OperatingIncomeLoss;
+    facts.SellingGeneralAndAdministrativeExpense = [period("2025-01-01", "2025-12-31", 260)];
+    facts.ResearchAndDevelopmentExpense = [period("2025-01-01", "2025-12-31", 10)];
+    facts.OtherNonoperatingIncomeExpense = [period("2025-01-01", "2025-12-31", 200)];
+    facts.IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest = [period("2025-01-01", "2025-12-31", 168 + 200)];
+    const company = build(facts);
+    expect(company.annual.incomeStatements[1]!.operatingIncome).toMatchObject({ value: 190, source: { kind: "derived", formula: "Gross profit − SG&A − R&D" } });
+    expect(company.warnings.find((w) => w.code === "operating-income-inconsistent")!.message).toContain("other non-operating income");
+  });
+
   it("takes the annual report's figure for a year a quarterly report also tags (Comfort Systems)", () => {
     // The 2026 first-quarter 10-Q gave the first quarter of 2025 (250) the dates of the whole of 2025, filed after
     // the 10-K: the year is still the 10-K's 1,120.

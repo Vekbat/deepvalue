@@ -856,6 +856,19 @@ export function pretaxOperatingIncome(lines: Lines): number | null {
   return pretax + (num(lines, "interestExpense") ?? 0) - (num(lines, "interestIncome") ?? 0);
 }
 
+/**
+ * What a cost-line operating income is checked against: pre-tax income plus net interest, and that less other
+ * non-operating income where the filing tags it (Johnson & Johnson's 7,209m of other income in 2025 puts the first
+ * 6.9bn above its cost lines, the second within 1%). Only for the check: the pre-tax route itself keeps the other
+ * items, as the one-off charges and gains among them are taken out of adjusted EBITDA on their own lines.
+ */
+function pretaxBenchmarks(lines: Lines): number[] {
+  const plain = pretaxOperatingIncome(lines);
+  if (plain === null) return [];
+  const other = num(lines, "_otherNonoperatingIncome");
+  return other === null || other === 0 ? [plain] : [plain, plain - other];
+}
+
 /** Share of the larger figure by which two operating income figures may differ and still be the same measure. */
 const OPERATING_INCOME_AGREEMENT = 0.15;
 /** A figure in dollars as millions for a message: 13,521m. */
@@ -999,7 +1012,8 @@ export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale, s
   ];
   if (!lines.operatingIncome) {
     const costLine = costLineRoutes.find((route) => route.value !== null && Number.isFinite(route.value));
-    if (costLine && (pretaxRoute === null || !operatingIncomeApart(costLine.value!, pretaxRoute))) {
+    const benchmarks = pretaxBenchmarks(lines);
+    if (costLine && (pretaxRoute === null || benchmarks.some((benchmark) => !operatingIncomeApart(costLine.value!, benchmark)))) {
       lines.operatingIncome = derived(costLine.value!, costLine.formula);
       // The first route is how a company that prints "total operating expenses" and no operating income reads.
       if (costLine.formula !== costLineRoutes[0]!.formula) {
@@ -1008,16 +1022,17 @@ export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale, s
           "warning",
           pretaxRoute === null
             ? `Operating income is not reported. It is estimated as gross profit less SG&A and R&D (${millions(costLine.value!)}); pre-tax income is not available to check it against.`
-            : `Operating income is not reported. It is estimated as gross profit less SG&A and R&D (${millions(costLine.value!)}), within 15% of pre-tax income plus net interest (${millions(pretaxRoute)}).`,
+            : !operatingIncomeApart(costLine.value!, pretaxRoute)
+              ? `Operating income is not reported. It is estimated as gross profit less SG&A and R&D (${millions(costLine.value!)}), within 15% of pre-tax income plus net interest (${millions(pretaxRoute)}).`
+              : `Operating income is not reported. It is estimated as gross profit less SG&A and R&D (${millions(costLine.value!)}), within 15% of pre-tax income plus net interest less other non-operating income (${millions(benchmarks[1]!)}; ${millions(pretaxRoute)} with it).`,
           "operatingIncome",
         );
       }
     } else if (pretaxRoute !== null) {
+      const route = "Pre-tax income + interest expense − interest income";
       lines.operatingIncome = derived(
         pretaxRoute,
-        costLine
-          ? `Pre-tax income + interest expense − interest income (${costLine.formula} gives ${millions(costLine.value!)}, more than 15% apart, so it leaves costs out)`
-          : "Pre-tax income + interest expense − interest income",
+        costLine ? `${route} (${costLine.formula} gives ${millions(costLine.value!)}, more than 15% apart, so it leaves costs out)` : route,
       );
       warn(
         "operating-income-derived",
@@ -1615,7 +1630,7 @@ if (operatingIncome && !viaPretax && implied !== null && operatingIncomeApart(op
     code: "operating-income-inconsistent",
     severity: isDerived ? "warning" : "info",
     message: isDerived
-      ? `Operating income estimated from the cost lines (${millions(operatingIncome.value)}) is far from pre-tax income plus net interest (${millions(implied)}).`
+      ? `Operating income estimated from the cost lines (${millions(operatingIncome.value)}) is far from pre-tax income plus net interest (${millions(implied)})${num(latestLines.income, "_otherNonoperatingIncome") ? `, which includes other non-operating income of ${millions(num(latestLines.income, "_otherNonoperatingIncome")!)}` : ""}.`
       : `Reported operating income (${operatingIncome.value}) is far from pre-tax income plus net interest (${implied}). The company's operating income line may be a segment measure, or sit above large other income or charges.`,
     line: "operatingIncome",
     period: latestLabel,
