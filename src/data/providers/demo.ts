@@ -5,7 +5,7 @@
 // =============================================================================
 
 import type { PeerFigures } from "../../workspace/peers";
-import { DEMO_TICKERS, type DemoTicker } from "../demo/companies";
+import { isSavedTicker, SAVED_TICKERS, UNIVERSE, hasSnapshot } from "../universe";
 import type { CompanyFinancials } from "../model";
 import {
   CompanyNotFoundError,
@@ -26,7 +26,7 @@ export class NotInDemoError extends CompanyNotFoundError {
   constructor(ticker: string) {
     super(ticker);
     this.name = "NotInDemoError";
-    this.message = `"${ticker}" is not one of the ${DEMO_TICKERS.length} companies with saved data, and this copy of the app is running on saved data only.`;
+    this.message = `"${ticker}" is not one of the ${SAVED_TICKERS.length} companies with saved data, and this copy of the app is running on saved data only.`;
   }
 }
 
@@ -52,8 +52,8 @@ export async function savedPeer(ticker: string): Promise<SavedPeers["peers"][str
   return (await loadSavedPeers()).peers[ticker.trim().toUpperCase()] ?? null;
 }
 
-export const isDemoTicker = (ticker: string): ticker is DemoTicker =>
-  (DEMO_TICKERS as readonly string[]).includes(ticker);
+/** A company with a saved snapshot. */
+export const isDemoTicker = (ticker: string): boolean => isSavedTicker(ticker);
 
 export async function loadSnapshot(ticker: string): Promise<CompanySnapshot> {
   const symbol = ticker.trim().toUpperCase();
@@ -62,17 +62,13 @@ export async function loadSnapshot(ticker: string): Promise<CompanySnapshot> {
   return snapshotModule.default;
 }
 
-let index: Promise<CompanySearchResult[]> | null = null;
+const savedIndex: CompanySearchResult[] = UNIVERSE.entries
+  .filter(hasSnapshot)
+  .map(({ ticker, name, cik }) => ({ ticker, name, cik }));
 
-/** Ticker and name of every saved company. Read once and kept, since search runs on every keystroke. */
-export function demoIndex(): Promise<CompanySearchResult[]> {
-  index ??= Promise.all(
-    DEMO_TICKERS.map(async (ticker) => {
-      const { identity } = (await loadSnapshot(ticker)).financials;
-      return { ticker, name: identity.name, cik: identity.cik };
-    }),
-  );
-  return index;
+/** Ticker and name of every saved company, from the small universe index (never the snapshots themselves). */
+export async function demoIndex(): Promise<CompanySearchResult[]> {
+  return savedIndex;
 }
 
 export class DemoProvider implements FinancialsProvider, MarketDataProvider {

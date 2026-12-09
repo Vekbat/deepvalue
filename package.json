@@ -18,7 +18,8 @@
     "precedents:capture": "tsx --env-file=.env.local scripts/capture-precedents.ts",
     "evals": "tsx --conditions=react-server --env-file=.env.local evals/run.ts",
     "ai:capture": "tsx --conditions=react-server --env-file=.env.local scripts/capture-ai.ts",
-    "report:read": "tsx --conditions=react-server --env-file=.env.local scripts/read-report.ts"
+    "report:read": "tsx --conditions=react-server --env-file=.env.local scripts/read-report.ts",
+    "universe:members": "tsx --env-file=.env.local scripts/universe/members.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",
@@ -39,6 +40,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.5.1",
+    "playwright-core": "^1.65.2",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5",

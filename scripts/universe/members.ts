@@ -1,0 +1,211 @@
+/**
+ * Builds the universe manifest from the current S&P 500 membership.
+ *
+ *   npm run universe:members
+ *
+ * The membership comes from the public constituents table on Wikipedia (ticker,
+ * name, GICS sector and sub-industry, date added, CIK). Every row is checked
+ * against the SEC's own ticker list: the ticker must resolve to the same CIK.
+ * Each company's SIC code is read from its SEC submissions file, and banks,
+ * brokers, insurers and REITs are marked not covered with the reason. Share
+ * classes of one company (one CIK) are folded into one entry.
+ *
+ * Existing manifest entries keep their state, gates and capture date; the
+ * featured 25 stay featured. Needs SEC_CONTACT_EMAIL in .env.local.
+ *
+ * The downloaded table is untrusted text: only the cells named above are read,
+ * and each is validated before use.
+ */
+
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
+import { displayName } from "../../src/data/companyName";
+import { DEMO_TICKERS } from "../../src/data/demo/companies";
+import { unsupportedIndustry } from "../../src/data/model";
+import { EdgarClient } from "../../src/data/providers/edgar/client";
+import { STARTING_PEERS } from "../../src/workspace/peers";
+import { readManifest, writeManifest, countByState, type Manifest, type ManifestEntry } from "./manifest";
+
+const WIKI_URL =
+  "https://en.wikipedia.org/w/api.php?action=parse&page=List_of_S%26P_500_companies&prop=wikitext&format=json&formatversion=2";
+const SEC_TICKERS_URL = "https://www.sec.gov/files/company_tickers.json";
+const submissionsUrl = (cik: string): string => `https://data.sec.gov/submissions/CIK${cik}.json`;
+const DAY = 86_400_000;
+
+/** Why each kind of financial company has no model here, in the measures a banker would use instead. */
+const NOT_COVERED_REASON: Record<string, string> = {
+  "bank or lender": "A bank or lender: valued on book value, return on equity and net interest margin, not on the cash flow and EBITDA these models use.",
+  "broker, dealer or asset manager": "A broker, exchange operator or asset manager whose balance sheet is mostly client and trading assets: valued on earnings and book value, not on EBITDA and net debt.",
+  insurer: "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
+  "real estate investment trust": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+};
+
+interface Row {
+  ticker: string;
+  name: string;
+  gicsSector: string;
+  gicsSubIndustry: string;
+  addedToIndex: string | null;
+  cik: string;
+}
+
+/** Plain text of a wikitext cell: links reduced to their label, templates and markup dropped. */
+function plain(cell: string): string {
+  return cell
+    .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1")
+    .replace(/\{\{[^}]*\}\}/g, "")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&amp;/g, "&")
+    .replace(/'''?/g, "")
+    .trim();
+}
+
+/** The rows of the constituents table, each validated. */
+export function parseConstituents(wikitext: string): Row[] {
+  const start = wikitext.indexOf('id="constituents"');
+  if (start < 0) throw new Error("The constituents table was not found.");
+  const end = wikitext.indexOf("\n|}", start);
+  const table = wikitext.slice(start, end);
+  const rows: Row[] = [];
+  for (const chunk of table.split("\n|-").slice(1)) {
+    const cells = chunk
+      .split("\n")
+      .filter((line) => line.startsWith("|"))
+      .map((line) => line.replace(/^\|\|?\s?/, ""));
+    if (cells.length < 7) continue;
+    // The symbol is the last parameter of an exchange template: {{NyseSymbol|MMM}}, {{BZX link|CBOE}}.
+    const symbol = /\{\{[^|}]*\|\s*([A-Za-z.]{1,6})\s*\}\}/.exec(cells[0])?.[1] ?? plain(cells[0]);
+    const ticker = symbol.toUpperCase().replace(".", "-");
+    const cik = plain(cells[6]).replace(/\D/g, "");
+    const added = plain(cells[5]).match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? null;
+    if (!/^[A-Z]{1,5}(-[A-Z])?$/.test(ticker)) throw new Error(`Unexpected ticker cell: ${cells[0].slice(0, 60)}`);
+    if (!/^\d{1,10}$/.test(cik)) throw new Error(`Unexpected CIK for ${ticker}: ${cells[6].slice(0, 40)}`);
+    rows.push({
+      ticker,
+      name: plain(cells[1]),
+      gicsSector: plain(cells[2]),
+      gicsSubIndustry: plain(cells[3]),
+      addedToIndex: added,
+      cik: cik.padStart(10, "0"),
+    });
+  }
+  return rows;
+}
+
+/** Of two share classes, the one to keep: a saved one, else a class A, else the first listed. */
+function preferredClass(tickers: string[], saved: Set<string>): string {
+  return tickers.find((t) => saved.has(t)) ?? tickers.find((t) => /A$|-A$/.test(t)) ?? tickers[0];
+}
+
+async function main(): Promise<void> {
+  const contactEmail = process.env.SEC_CONTACT_EMAIL;
+  if (!contactEmail) throw new Error("Set SEC_CONTACT_EMAIL in .env.local first.");
+  const client = new EdgarClient({ contactEmail, cacheDir: process.env.EDGAR_CACHE_DIR });
+
+  // 1. The membership table, kept as downloaded in its own scratch folder.
+  const response = await fetch(WIKI_URL, { headers: { "User-Agent": "DeepValue/1.0 (educational valuation app; index refresh)" } });
+  if (!response.ok) throw new Error(`Wikipedia answered ${response.status}.`);
+  const wikitext = ((await response.json()) as { parse: { wikitext: string } }).parse.wikitext;
+  const downloads = process.env.UNIVERSE_DOWNLOAD_DIR ?? join(tmpdir(), "deepvalue-universe-download");
+  await mkdir(downloads, { recursive: true });
+  await writeFile(join(downloads, "constituents.wikitext"), wikitext);
+  const rows = parseConstituents(wikitext);
+  console.log(`${rows.length} rows in the constituents table`);
+  if (rows.length < 495 || rows.length > 510) throw new Error(`Expected about 503 rows, found ${rows.length}.`);
+
+  // 2. Every row checked against the SEC's ticker list.
+  const secTickers = await client.getJson<Record<string, { cik_str: number; ticker: string; title: string }>>(SEC_TICKERS_URL, 7 * DAY);
+  const secByTicker = new Map(Object.values(secTickers).map((e) => [e.ticker.toUpperCase(), e]));
+  const problems: string[] = [];
+  // The SEC is the authority on CIKs: where the table disagrees, the SEC's is used and the row is reported.
+  for (const row of rows) {
+    const sec = secByTicker.get(row.ticker);
+    if (!sec) {
+      problems.push(`${row.ticker}: not in the SEC ticker list; the table's CIK ${row.cik} is used`);
+      continue;
+    }
+    const secCik = String(sec.cik_str).padStart(10, "0");
+    if (secCik !== row.cik) {
+      problems.push(`${row.ticker}: table CIK ${row.cik}, SEC CIK ${secCik}; the SEC's is used`);
+      row.cik = secCik;
+    }
+  }
+
+  // 3. One entry per company (CIK), keeping the preferred share class.
+  const saved = new Set<string>([...DEMO_TICKERS, ...Object.values(STARTING_PEERS).flatMap((e) => e.tickers)]);
+  const byCik = new Map<string, Row[]>();
+  for (const row of rows) byCik.set(row.cik, [...(byCik.get(row.cik) ?? []), row]);
+
+  let previous: Manifest | null = null;
+  try {
+    previous = await readManifest();
+  } catch {
+    previous = null;
+  }
+  const kept = new Map((previous?.entries ?? []).map((e) => [e.ticker, e]));
+
+  const entries: ManifestEntry[] = [];
+  let i = 0;
+  for (const group of byCik.values()) {
+    const ticker = preferredClass(group.map((r) => r.ticker), saved);
+    const row = group.find((r) => r.ticker === ticker)!;
+    const submissions = await client.getJson<{ name?: string; sic?: string; fiscalYearEnd?: string }>(submissionsUrl(row.cik), 30 * DAY);
+    const sic = submissions.sic ?? null;
+    // The SIC code decides, as it does in the app; a GICS sub-industry naming a REIT catches a trust filed under a general code.
+    const unsupported = unsupportedIndustry(sic) ?? (/\bREITs?\b/.test(row.gicsSubIndustry) ? "real estate investment trust" : null);
+    const before = kept.get(ticker);
+    const name = before?.name ?? displayName(ticker, submissions.name ?? row.name);
+    const entry: ManifestEntry = {
+      ...(before ?? {}),
+      ticker,
+      name,
+      cik: row.cik,
+      sic,
+      group: row.gicsSubIndustry || null,
+      gicsSector: row.gicsSector,
+      state: unsupported ? "not-covered" : before && before.state !== "not-covered" ? before.state : "pending",
+      ...(unsupported ? { reason: NOT_COVERED_REASON[unsupported] ?? `A ${unsupported}, valued on measures these models do not use.` } : {}),
+      addedToIndex: row.addedToIndex,
+      fiscalYearEnd: submissions.fiscalYearEnd ?? before?.fiscalYearEnd ?? null,
+      ...(group.length > 1 ? { otherClasses: group.map((r) => r.ticker).filter((t) => t !== ticker) } : {}),
+      ...((DEMO_TICKERS as readonly string[]).includes(ticker) ? { featured: true } : {}),
+    };
+    if (!unsupported) delete entry.reason;
+    entries.push(entry);
+    if (++i % 50 === 0) console.log(`  ${i} companies read`);
+  }
+
+  // The featured 25 stay in the universe even if one leaves the index.
+  for (const ticker of DEMO_TICKERS) {
+    if (!entries.some((e) => e.ticker === ticker)) {
+      const before = kept.get(ticker);
+      if (before) entries.push({ ...before, featured: true, inIndex: false });
+      problems.push(`${ticker}: featured but not in the index; kept`);
+    }
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  const manifest: Manifest = {
+    description: `Members of the S&P 500 index as listed on ${today}`,
+    asOf: today,
+    source: "Wikipedia, List of S&P 500 companies (constituents table), each row checked against the SEC's ticker list",
+    entries,
+  };
+  await writeManifest(manifest);
+
+  const counts = countByState(manifest);
+  console.log(`\n${entries.length} companies from ${rows.length} listings: ${JSON.stringify(counts)}`);
+  const classes = entries.filter((e) => e.otherClasses);
+  console.log(`share classes folded: ${classes.map((e) => `${e.ticker} (+${e.otherClasses!.join(", ")})`).join("; ") || "none"}`);
+  console.log(`\n${problems.length} problems:`);
+  for (const line of problems) console.log(`  ${line}`);
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  main().catch((error) => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  });
+}

@@ -1,0 +1,79 @@
+// =============================================================================
+// THE MANIFEST
+// One entry per company in the universe: its identity, its coverage state and
+// the checks behind that state. Scripts and tests read it; the app reads only
+// the small index written from it (src/data/universe/index.json).
+// =============================================================================
+
+import { readFile, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import type { CoverageState, UniverseEntry, UniverseIndex } from "../../src/data/universe";
+
+export const MANIFEST_PATH = fileURLToPath(new URL("../../src/data/universe/manifest.json", import.meta.url));
+export const INDEX_PATH = fileURLToPath(new URL("../../src/data/universe/index.json", import.meta.url));
+export const DEMO_DIR = fileURLToPath(new URL("../../src/data/demo/", import.meta.url));
+
+/** The result of one accuracy gate: passed, or failed with what was found. */
+export type GateResult = { pass: true } | { pass: false; detail: string };
+
+export interface ManifestEntry extends UniverseEntry {
+  /** False for a featured company that has left the index. */
+  inIndex?: boolean;
+  /** Date the company joined the index, where the source states it. */
+  addedToIndex?: string | null;
+  /** Other listed share classes of the same company, folded into this entry. */
+  otherClasses?: string[];
+  fiscalYearEnd?: string | null;
+  /** When the snapshot was last written. */
+  capturedAt?: string | null;
+  /** The accuracy gates, by name, from the last report. */
+  gates?: Record<string, GateResult>;
+  /** Anything the report flagged, in words. */
+  flags?: string[];
+  /** The footnote that explains a covered-with-notes company. */
+  note?: string;
+}
+
+export interface Manifest {
+  description: string;
+  asOf: string;
+  /** Where the membership list came from. */
+  source: string;
+  entries: ManifestEntry[];
+}
+
+export async function readManifest(): Promise<Manifest> {
+  return JSON.parse(await readFile(MANIFEST_PATH, "utf8")) as Manifest;
+}
+
+const STATE_ORDER: Record<CoverageState, number> = { covered: 0, "covered-with-notes": 1, pending: 2, "not-covered": 3 };
+
+/** Writes the manifest, sorted by ticker, and the app's index from it. */
+export async function writeManifest(manifest: Manifest): Promise<void> {
+  manifest.entries.sort((a, b) => a.ticker.localeCompare(b.ticker));
+  await writeFile(MANIFEST_PATH, `${JSON.stringify(manifest, null, 1)}\n`);
+  const index: UniverseIndex = {
+    description: manifest.description,
+    asOf: manifest.asOf,
+    entries: manifest.entries.map(({ ticker, name, cik, sic, group, gicsSector, state, reason, featured }) => ({
+      ticker,
+      name,
+      cik,
+      sic,
+      group,
+      ...(gicsSector ? { gicsSector } : {}),
+      state,
+      ...(reason ? { reason } : {}),
+      ...(featured ? { featured } : {}),
+    })),
+  };
+  await writeFile(INDEX_PATH, `${JSON.stringify(index)}\n`);
+}
+
+export function countByState(manifest: Manifest): Record<CoverageState, number> {
+  const counts: Record<CoverageState, number> = { covered: 0, "covered-with-notes": 0, pending: 0, "not-covered": 0 };
+  for (const entry of manifest.entries) counts[entry.state] += 1;
+  return counts;
+}
+
+export const byState = (a: ManifestEntry, b: ManifestEntry): number => STATE_ORDER[a.state] - STATE_ORDER[b.state];
