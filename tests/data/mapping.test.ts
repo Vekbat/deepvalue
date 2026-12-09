@@ -365,6 +365,35 @@ describe("operating income when the company does not report it", () => {
     );
   });
 
+  it("gives way to pre-tax income plus interest when the cost lines leave costs out (ConocoPhillips)", () => {
+    // Gross profit 460 less SG&A 100 and R&D 10 is 350, against 184 from pre-tax income plus interest: the cost lines
+    // leave out costs shown on their own lines (an oil producer's production costs and depreciation), so EBITDA
+    // would add depreciation to a figure it was never taken from.
+    const facts = baseFacts();
+    delete facts.OperatingIncomeLoss;
+    facts.SellingGeneralAndAdministrativeExpense = [period("2025-01-01", "2025-12-31", 100)];
+    facts.ResearchAndDevelopmentExpense = [period("2025-01-01", "2025-12-31", 10)];
+    const company = build(facts);
+    const income = company.annual.incomeStatements[1]!;
+    expect(income.operatingIncome).toMatchObject({ value: 184, source: { kind: "derived" } });
+    expect(income.operatingIncome!.source.kind === "derived" && income.operatingIncome!.source.formula).toContain("more than 15% apart");
+    expect(value(income.ebitda)).toBe(184 + value(income.depreciationAndAmortization)!);
+    const warning = company.warnings.find((w) => w.code === "operating-income-derived")!;
+    expect(warning).toMatchObject({ severity: "warning", line: "operatingIncome", period: "FY2025" });
+    expect(warning.message).toContain("more than 15% from pre-tax income plus net interest");
+    // The pre-tax route is the check itself: no inconsistency is reported against it.
+    expect(company.warnings.some((w) => w.code === "operating-income-inconsistent")).toBe(false);
+  });
+
+  it("takes the annual report's figure for a year a quarterly report also tags (Comfort Systems)", () => {
+    // The 2026 first-quarter 10-Q gave the first quarter of 2025 (250) the dates of the whole of 2025, filed after
+    // the 10-K: the year is still the 10-K's 1,120.
+    const facts = baseFacts();
+    facts.Revenues = [...facts.Revenues!, { ...period("2026-01-01", "2026-03-31", 0), start: "2025-01-01", end: "2025-12-31", val: 250 }];
+    const company = build(facts);
+    expect(company.annual.incomeStatements[1]!.revenue).toMatchObject({ value: 1120, source: { kind: "reported" } });
+  });
+
   it("falls back to pre-tax income plus interest, and says what that includes", () => {
     const facts = baseFacts();
     delete facts.OperatingIncomeLoss;

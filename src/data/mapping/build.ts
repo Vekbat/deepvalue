@@ -105,6 +105,11 @@ function majoritySign(best: RawFact, rows: RawFact[]): RawFact {
   return opposite.reduce((latest, row) => (row.filed > latest.filed ? row : latest));
 }
 
+/** A period this long is a fiscal year (52 or 53 weeks, less slack). */
+const FULL_YEAR_DAYS = 340;
+/** Forms that are annual reports. */
+const ANNUAL_REPORT = /^(10-K|20-F|40-F)/;
+
 class FactIndex {
   private readonly byTag = new Map<string, Map<string, RawFact[]>>();
   readonly filings: FilingRef[] = [];
@@ -143,18 +148,20 @@ class FactIndex {
     return [...(this.byTag.get(`${tag}|${unit}`)?.values() ?? [])].flat();
   }
 
-  /** The value for a period. When a figure was restated, the most recently filed version wins. */
+  /**
+   * The value for a period. When a figure was restated, the most recently filed version wins. A year's figure is
+   * the annual report's when there is one: a quarterly report's twelve-month figure is at most a repeat of it, and
+   * can be a quarter tagged with the year's dates (Comfort Systems' first-quarter 2026 10-Q gave the first quarter
+   * of 2025, revenue 1,831m, the context of the whole of 2025, against 9,102m in the 10-K).
+   */
   duration(tag: string, unit: string, start: string, end: string): RawFact | null {
     const rows = this.byTag.get(`${tag}|${unit}`)?.get(end);
     if (!rows) return null;
-    let best: RawFact | null = null;
-    const matching: RawFact[] = [];
-    for (const row of rows) {
-      if (!row.start || Math.abs(daysApart(row.start, start)) > START_SLACK_DAYS) continue;
-      matching.push(row);
-      if (!best || row.filed > best.filed) best = row;
-    }
-    return best ? majoritySign(best, matching) : null;
+    const matching = rows.filter((row) => row.start && Math.abs(daysApart(row.start, start)) <= START_SLACK_DAYS);
+    const annual = daysApart(start, end) >= FULL_YEAR_DAYS ? matching.filter((row) => ANNUAL_REPORT.test(row.form ?? "")) : [];
+    const pool = annual.length ? annual : matching;
+    const best = pool.reduce<RawFact | null>((latest, row) => (!latest || row.filed > latest.filed ? row : latest), null);
+    return best ? majoritySign(best, pool) : null;
   }
 
   /** The most recently filed value for a period of `minDays` to `maxDays` ending on `end`, whatever its start. */
@@ -743,6 +750,9 @@ function normaliseShareCounts(lines: Lines, scale: ShareScale, context?: ShareCo
  *   - with no other D&A tag at all, the cost-of-sales tag is the total (PSEG tags its add-back so).
  */
 export function settleDepreciation(lines: Lines): void {
+  // A figure read from the filing's own cash flow statement is the add-back itself: its parts are not re-checked.
+  const total0 = lines.depreciationAndAmortization;
+  if (total0?.source.kind === "reported" && total0.source.taxonomy === "filing") return;
   const depreciation = num(lines, "_depreciation");
   const amortization = num(lines, "_amortizationOfIntangibles");
   const inCostOfSales = num(lines, "_depreciationInCostOfSales");
@@ -836,6 +846,21 @@ export function shortTermDebtFrom(lines: Lines): { value: number; formula: strin
     formula: `Sum of short-term debt figures: ${figures.map((f) => f.key.replace(/^_/, "")).join(" + ")}${why}`,
   };
 }
+
+/** Pre-tax income plus net interest expense: operating income as the income statement's bottom half implies it. */
+export function pretaxOperatingIncome(lines: Lines): number | null {
+  const pretax = num(lines, "incomeBeforeTax");
+  if (pretax === null) return null;
+  const netInterestIncome = num(lines, "_netInterestIncome");
+  if (num(lines, "interestExpense") === null && netInterestIncome !== null) return pretax - netInterestIncome;
+  return pretax + (num(lines, "interestExpense") ?? 0) - (num(lines, "interestIncome") ?? 0);
+}
+
+/** Share of the larger figure by which two operating income figures may differ and still be the same measure. */
+const OPERATING_INCOME_AGREEMENT = 0.15;
+/** A figure in dollars as millions for a message: 13,521m. */
+const millions = (value: number): string => `${Math.round(value / 1e6).toLocaleString("en-US")}m`;
+const operatingIncomeApart = (a: number, b: number): boolean => Math.abs(a - b) > OPERATING_INCOME_AGREEMENT * Math.max(Math.abs(a), Math.abs(b));
 
 export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale, shareContext?: ShareContext): void {
   // A company that does not tag net income attributable to it (NetIncomeLoss) may have only profit including
@@ -952,36 +977,57 @@ export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale, s
     );
   }
 
-  // Operating income, when the company does not report the line.
-  const viaOperatingExpenses = fill(lines, "operatingIncome", "Gross profit − operating expenses", () =>
-    num(lines, "operatingExpenses") === null ? null : less(lines, "grossProfit", "operatingExpenses"),
-  );
-  const viaCostLines =
-    !viaOperatingExpenses &&
-    fill(lines, "operatingIncome", "Gross profit − SG&A − R&D", () =>
-      num(lines, "sellingGeneralAndAdministrativeExpenses") === null
-        ? null
-        : less(lines, "grossProfit", "sellingGeneralAndAdministrativeExpenses", "researchAndDevelopmentExpenses"),
-    );
-  const viaPretax =
-    !viaOperatingExpenses &&
-    !viaCostLines &&
-    fill(lines, "operatingIncome", "Pre-tax income + interest expense − interest income", () => {
-      const pretax = num(lines, "incomeBeforeTax");
-      if (pretax === null) return null;
-      const netInterestIncome = num(lines, "_netInterestIncome");
-      if (num(lines, "interestExpense") === null && netInterestIncome !== null) return pretax - netInterestIncome;
-      return pretax + (num(lines, "interestExpense") ?? 0) - (num(lines, "interestIncome") ?? 0);
-    });
-  if (viaCostLines || viaPretax) {
-    warn(
-      "operating-income-derived",
-      "warning",
-      viaPretax
-        ? "Operating income is not reported. It is estimated as pre-tax income plus interest expense less interest income, so it includes any other non-operating items."
-        : "Operating income is not reported. It is estimated as gross profit less SG&A and R&D.",
-      "operatingIncome",
-    );
+  // Operating income, when the company does not report the line. Three routes: gross profit less operating
+  // expenses, gross profit less SG&A and R&D, and pre-tax income plus net interest. The first two are only as good
+  // as the cost lines they take off: a company whose gross profit is revenue less purchased goods alone (an oil
+  // producer's purchased commodities) leaves production costs, exploration, depreciation and charges out of both,
+  // and EBITDA would then add depreciation back to a figure it was never taken from (ConocoPhillips 2025: 35.6bn
+  // against 13.5bn). So a cost-line figure more than 15% from the pre-tax route gives way to it.
+  const pretaxRoute = pretaxOperatingIncome(lines);
+  const costLineRoutes: { formula: string; value: number | null }[] = [
+    {
+      formula: "Gross profit − operating expenses",
+      value: num(lines, "operatingExpenses") === null ? null : less(lines, "grossProfit", "operatingExpenses"),
+    },
+    {
+      formula: "Gross profit − SG&A − R&D",
+      value:
+        num(lines, "sellingGeneralAndAdministrativeExpenses") === null
+          ? null
+          : less(lines, "grossProfit", "sellingGeneralAndAdministrativeExpenses", "researchAndDevelopmentExpenses"),
+    },
+  ];
+  if (!lines.operatingIncome) {
+    const costLine = costLineRoutes.find((route) => route.value !== null && Number.isFinite(route.value));
+    if (costLine && (pretaxRoute === null || !operatingIncomeApart(costLine.value!, pretaxRoute))) {
+      lines.operatingIncome = derived(costLine.value!, costLine.formula);
+      // The first route is how a company that prints "total operating expenses" and no operating income reads.
+      if (costLine.formula !== costLineRoutes[0]!.formula) {
+        warn(
+          "operating-income-derived",
+          "warning",
+          pretaxRoute === null
+            ? `Operating income is not reported. It is estimated as gross profit less SG&A and R&D (${millions(costLine.value!)}); pre-tax income is not available to check it against.`
+            : `Operating income is not reported. It is estimated as gross profit less SG&A and R&D (${millions(costLine.value!)}), within 15% of pre-tax income plus net interest (${millions(pretaxRoute)}).`,
+          "operatingIncome",
+        );
+      }
+    } else if (pretaxRoute !== null) {
+      lines.operatingIncome = derived(
+        pretaxRoute,
+        costLine
+          ? `Pre-tax income + interest expense − interest income (${costLine.formula} gives ${millions(costLine.value!)}, more than 15% apart, so it leaves costs out)`
+          : "Pre-tax income + interest expense − interest income",
+      );
+      warn(
+        "operating-income-derived",
+        "warning",
+        costLine
+          ? `Operating income is not reported. ${costLine.formula} gives ${millions(costLine.value!)}, more than 15% from pre-tax income plus net interest (${millions(pretaxRoute)}), so the cost lines leave costs out (depreciation, production costs or charges shown on their own lines); operating income is taken as pre-tax income plus interest expense less interest income, which includes any other non-operating items.`
+          : "Operating income is not reported. It is estimated as pre-tax income plus interest expense less interest income, so it includes any other non-operating items.",
+        "operatingIncome",
+      );
+    }
   }
 
   fill(lines, "ebitda", "Operating income + depreciation and amortization", () => {
@@ -1558,26 +1604,22 @@ export function latestYearWarnings(
   previousBalance?: Lines,
 ): DataWarning[] {
   const warnings: DataWarning[] = [];
-// A reported operating income far from pre-tax income plus net interest
-// usually means the company's line is a segment measure or leaves items out.
-const reportedOperatingIncome = latestLines.income.operatingIncome;
-const pretaxIncome = num(latestLines.income, "incomeBeforeTax");
-if (reportedOperatingIncome && reportedOperatingIncome.source.kind !== "derived" && pretaxIncome !== null) {
-  const netInterestIncome = num(latestLines.income, "_netInterestIncome");
-  const implied =
-    num(latestLines.income, "interestExpense") === null && netInterestIncome !== null
-      ? pretaxIncome - netInterestIncome
-      : pretaxIncome + (num(latestLines.income, "interestExpense") ?? 0) - (num(latestLines.income, "interestIncome") ?? 0);
-  const reported = reportedOperatingIncome.value;
-  if (Math.abs(reported - implied) > 0.15 * Math.max(Math.abs(reported), Math.abs(implied))) {
-    warnings.push({
-      code: "operating-income-inconsistent",
-      severity: "info",
-      message: `Reported operating income (${reported}) is far from pre-tax income plus net interest (${implied}). The company's operating income line may be a segment measure, or sit above large other income or charges.`,
-      line: "operatingIncome",
-      period: latestLabel,
-    });
-  }
+// Operating income far from pre-tax income plus net interest usually means the company's line is a segment
+// measure or leaves items out. A derived figure is checked too, unless it is the pre-tax route itself.
+const operatingIncome = latestLines.income.operatingIncome;
+const implied = pretaxOperatingIncome(latestLines.income);
+const viaPretax = operatingIncome?.source.kind === "derived" && operatingIncome.source.formula.startsWith("Pre-tax income");
+if (operatingIncome && !viaPretax && implied !== null && operatingIncomeApart(operatingIncome.value, implied)) {
+  const isDerived = operatingIncome.source.kind === "derived";
+  warnings.push({
+    code: "operating-income-inconsistent",
+    severity: isDerived ? "warning" : "info",
+    message: isDerived
+      ? `Operating income estimated from the cost lines (${millions(operatingIncome.value)}) is far from pre-tax income plus net interest (${millions(implied)}).`
+      : `Reported operating income (${operatingIncome.value}) is far from pre-tax income plus net interest (${implied}). The company's operating income line may be a segment measure, or sit above large other income or charges.`,
+    line: "operatingIncome",
+    period: latestLabel,
+  });
 }
 
 const totalDebt = latestLines.balance.totalDebt;
