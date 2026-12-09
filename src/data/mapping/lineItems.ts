@@ -208,6 +208,10 @@ export const LINE_RULES: LineRule[] = [
       note: "includes restricted cash",
     },
     "Cash",
+    {
+      tag: "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations",
+      note: "includes restricted cash and cash of businesses held for sale",
+    },
   ]),
   usd("balance", "shortTermInvestments", [
     "ShortTermInvestments",
@@ -260,6 +264,9 @@ export const LINE_RULES: LineRule[] = [
   ]),
   usd("balance", "_debtCurrent", ["DebtCurrent"]),
   usd("balance", "_shortTermBorrowings", ["ShortTermBorrowings", "CommercialPaper"]),
+  // Bank loans and credit lines some companies tag on their own. Read only when no other short-term
+  // debt is tagged at the date, as a note's figure can overlap the others.
+  usd("balance", "_otherShortTermBorrowings", ["ShortTermBankLoansAndNotesPayable", "LinesOfCreditCurrent"]),
   usd("balance", "_longTermDebtCurrent", [
     "LongTermDebtCurrent",
     {
@@ -286,6 +293,9 @@ export const LINE_RULES: LineRule[] = [
   usd("balance", "_longTermDebtTotal", [
     "LongTermDebt",
     "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities",
+    // All notes payable, current and non-current: the only debt line of homebuilders' unclassified balance
+    // sheets. Last, so it is read only by a company that has no other long-term debt tag.
+    "NotesPayable",
   ]),
   usd("balance", "_debtCombined", [
     "DebtLongtermAndShorttermCombinedAmount",

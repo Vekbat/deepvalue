@@ -185,6 +185,29 @@ class FactIndex {
     }
   }
 
+  /** Every point-in-time US dollar fact at a date, from every filing, with its tag. */
+  instantsAt(date: string, unit = "USD"): { tag: string; fact: RawFact }[] {
+    const out: { tag: string; fact: RawFact }[] = [];
+    for (const [key, byEnd] of this.byTag) {
+      const [tag, keyUnit] = key.split("|") as [string, string];
+      if (keyUnit !== unit) continue;
+      for (const fact of byEnd.get(date) ?? []) if (!fact.start) out.push({ tag, fact });
+    }
+    return out;
+  }
+
+  /** Point-in-time US dollar facts dated after a date, as [tag, fact]. */
+  *instantsAfter(date: string, unit = "USD"): Generator<{ tag: string; fact: RawFact }> {
+    for (const [key, byEnd] of this.byTag) {
+      const [tag, keyUnit] = key.split("|") as [string, string];
+      if (keyUnit !== unit) continue;
+      for (const [end, rows] of byEnd) {
+        if (end <= date) continue;
+        for (const fact of rows) if (!fact.start) yield { tag, fact };
+      }
+    }
+  }
+
   /** The value at a date. */
   instant(tag: string, unit: string, date: string): RawFact | null {
     const rows = this.byTag.get(`${tag}|${unit}`)?.get(date);
@@ -701,7 +724,20 @@ export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale, s
   });
 }
 
-export function deriveBalance(lines: Lines): void {
+/**
+ * What the filings show when a balance sheet has no debt line: no borrowings at all,
+ * or finance lease liabilities only. Worked out in buildCompanyFinancials.
+ */
+export interface NoDebtEvidence {
+  kind: "none" | "financeLeasesOnly";
+  formula: string;
+  /** Finance lease liabilities, for kind "financeLeasesOnly". */
+  current?: number | null;
+  noncurrent?: number | null;
+  total?: number | null;
+}
+
+export function deriveBalance(lines: Lines, noDebt?: (lines: Lines) => NoDebtEvidence | null): void {
   fill(lines, "totalStockholdersEquity", "Total equity − noncontrolling interests", () =>
     less(lines, "_equityIncludingNci", "minorityInterest"),
   );
@@ -719,6 +755,11 @@ export function deriveBalance(lines: Lines): void {
     const currentPortion = num(lines, "_longTermDebtCurrent");
     return borrowings === null && currentPortion === null ? null : (borrowings ?? 0) + (currentPortion ?? 0);
   });
+  const bankLinesOnly = fill(lines, "shortTermDebt", "Bank loans and credit lines drawn (no other short-term debt is tagged)", () =>
+    num(lines, "_debtCurrent") === null && num(lines, "_shortTermBorrowings") === null && num(lines, "_longTermDebtCurrent") === null
+      ? num(lines, "_otherShortTermBorrowings")
+      : null,
+  );
   fill(lines, "longTermDebt", "Long-term debt − current portion", () =>
     less(lines, "_longTermDebtTotal", "_longTermDebtCurrent"),
   );
@@ -728,6 +769,24 @@ export function deriveBalance(lines: Lines): void {
     return shortTerm === null && longTerm === null ? null : (shortTerm ?? 0) + (longTerm ?? 0);
   });
   fill(lines, "totalDebt", "Reported total debt", () => num(lines, "_debtCombined") ?? num(lines, "_longTermDebtTotal"));
+  // No debt line at all (or only a short-term line reported as 0): when the filings show there are no
+  // borrowings, debt is 0, or the finance lease liabilities, rather than missing.
+  const noDebtLine = !lines.totalDebt || (num(lines, "shortTermDebt") === 0 && !lines.longTermDebt);
+  const evidence = noDebt && noDebtLine ? noDebt(lines) : null;
+  if (evidence?.kind === "none") {
+    if (num(lines, "shortTermDebt") === null) lines.shortTermDebt = derived(0, evidence.formula);
+    lines.longTermDebt = derived(0, evidence.formula);
+    lines.totalDebt = derived(0, evidence.formula);
+  } else if (!evidence && bankLinesOnly && num(lines, "shortTermDebt") === 0 && !lines.longTermDebt && lines.totalDebt?.source.kind === "derived" && lines.totalDebt.source.formula === "Short-term debt + long-term debt") {
+    // An undrawn credit line says nothing about other debt: without evidence of none, debt stays unknown.
+    lines.totalDebt = null;
+  } else if (evidence) {
+    const current = evidence.current ?? 0;
+    const noncurrent = evidence.noncurrent ?? (evidence.total ?? current) - current;
+    lines.shortTermDebt = derived(current, evidence.formula);
+    lines.longTermDebt = derived(noncurrent, evidence.formula);
+    lines.totalDebt = derived(evidence.total ?? current + noncurrent, evidence.formula);
+  }
   fill(lines, "leaseLiabilities", "Operating lease liabilities, current + non-current", () => {
     const current = num(lines, "_leaseLiabilitiesCurrent");
     const noncurrent = num(lines, "_leaseLiabilitiesNoncurrent");
@@ -855,6 +914,42 @@ export function deriveCashFlow(lines: Lines, balanceNow: Lines | null, balanceBe
       less(lines, "financingCashFlow", "debtIssued", "debtRepayment", "commonStockIssued", "commonStockRepurchased", "dividendsPaid"),
   );
 }
+
+
+// ── Companies with no borrowings ────────────────────────────────────────────
+
+/** Tags that state an amount borrowed. Maturity schedules, fair values and debt instrument amounts count. */
+const DEBT_LIKE = /Debt|Borrowing|NotesPayable|LoansPayable|LineOfCredit|LinesOfCredit|CommercialPaper|SeniorNotes|BankLoans|ConvertibleNotes|Mortgage|BondsPayable|FederalHomeLoanBankAdvances/i;
+const NOT_DEBT = /Securities|Receivable|Investment|OtherThan|Capacity|Maximum|Available|Remaining|Covenant|RightOfUse|Abstract|Asset/i;
+const FINANCE_LEASE = /FinanceLease|CapitalLease/i;
+const isDebtTag = (tag: string): boolean => DEBT_LIKE.test(tag) && !NOT_DEBT.test(tag) && !(FINANCE_LEASE.test(tag) && !/Debt|Borrowing/i.test(tag));
+/** Interest a company with debt would pay; a net interest line counts when it is an expense. */
+const INTEREST_TAGS = [
+  "InterestExpense",
+  "InterestExpenseNonoperating",
+  "InterestExpenseDebt",
+  "InterestAndDebtExpense",
+  "InterestExpenseOther",
+  "InterestPaidNet",
+  "InterestPaid",
+  "InterestCostsIncurred",
+];
+const NET_INTEREST_TAGS = ["InterestIncomeExpenseNonoperatingNet", "InterestIncomeExpenseNet"];
+const DEBT_PROCEEDS_TAGS = [
+  "ProceedsFromIssuanceOfLongTermDebt",
+  "ProceedsFromIssuanceOfDebt",
+  "ProceedsFromNotesPayable",
+  "ProceedsFromLinesOfCredit",
+  "ProceedsFromIssuanceOfLongTermDebtAndCapitalSecuritiesNet",
+];
+const DEBT_REPAYMENT_TAGS = ["RepaymentsOfLongTermDebt", "RepaymentsOfDebt", "RepaymentsOfNotesPayable", "RepaymentsOfLinesOfCredit"];
+/** Interest above this share of total assets suggests debt the standard tags do not show. */
+const NO_DEBT_INTEREST_SHARE = 0.001;
+const NO_DEBT_MARK = "No borrowings";
+const FINANCE_LEASES_MARK = "Finance lease liabilities only";
+const INTERIM_MARK = "No borrowings are reported on the balance sheet";
+/** In the formula of a debt figure set by the interim test (interest against liabilities, not assets). */
+const INTERIM_TEST = "under 0.5% of total liabilities";
 
 // ── Statement assembly ──────────────────────────────────────────────────────
 
@@ -1077,6 +1172,7 @@ export function latestYearWarnings(
   latestLines: Record<"income" | "balance" | "cashFlow", Lines>,
   latestLabel: string,
   wording: WarningWording,
+  previousBalance?: Lines,
 ): DataWarning[] {
   const warnings: DataWarning[] = [];
 // A reported operating income far from pre-tax income plus net interest
@@ -1104,7 +1200,15 @@ if (reportedOperatingIncome && reportedOperatingIncome.source.kind !== "derived"
 const totalDebt = latestLines.balance.totalDebt;
 // Only a total built from short-term debt alone can be understated; a reported total is whole.
 const debtIsReportedTotal = totalDebt?.source.kind === "derived" && totalDebt.source.formula === "Reported total debt";
-if (totalDebt && !debtIsReportedTotal && num(latestLines.balance, "longTermDebt") === null) {
+// A company may simply have no long-term debt. Warn only on a sign of some we did not read: interest larger
+// than the short-term debt could carry, or long-term debt a year earlier that was not repaid.
+const interestPaid = num(latestLines.income, "interestExpense") ?? 0;
+const interestSuggestsMore =
+  interestPaid > Math.max(0.12 * (num(latestLines.balance, "shortTermDebt") ?? 0), 0.002 * (num(latestLines.balance, "totalLiabilities") ?? 0));
+const priorLongTermDebt = previousBalance ? num(previousBalance, "longTermDebt") : null;
+const notRepaid =
+  priorLongTermDebt !== null && priorLongTermDebt > 0 && Math.abs(num(latestLines.cashFlow, "debtRepayment") ?? 0) < priorLongTermDebt;
+if (totalDebt && !debtIsReportedTotal && num(latestLines.balance, "longTermDebt") === null && (interestSuggestsMore || notRepaid)) {
   warnings.push({
     code: "long-term-debt-missing",
     severity: "warning",
@@ -1195,10 +1299,102 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
   };
   const shareContext = (period: string, end: string): ShareContext => ({ period, end, anchor: sharesNear(end) });
 
+  // ── No borrowings ──
+  // A balance sheet with no debt line usually means no debt, but it can also mean debt under a tag the SEC's
+  // data does not serve (company-specific or segment-only). Debt is set to 0 only on evidence.
+  const yearEnds = new Set(completeYears.map((year) => year.end));
+  const yearMax = (tags: string[], year: FiscalYear, size: (value: number) => number = Math.abs): number | null => {
+    let best: number | null = null;
+    for (const tag of tags) {
+      const fact = index.duration(tag, "USD", year.start, year.end!);
+      if (fact && (best === null || size(fact.val) > best)) best = size(fact.val);
+    }
+    return best;
+  };
+  const interestIn = (year: FiscalYear): number =>
+    Math.max(yearMax(INTEREST_TAGS, year) ?? 0, yearMax(NET_INTEREST_TAGS, year, (v) => (v < 0 ? -v : 0)) ?? 0);
+  const noDebtCache = new Map<string, NoDebtEvidence | null>();
+  const noDebtAt = (date: string, lines: Lines): NoDebtEvidence | null => {
+    if (!noDebtCache.has(date)) noDebtCache.set(date, findNoDebtEvidence(date, lines));
+    return noDebtCache.get(date)!;
+  };
+  const findNoDebtEvidence = (date: string, lines: Lines): NoDebtEvidence | null => {
+    const assets = num(lines, "totalAssets");
+    if (assets === null || assets <= 0) return null;
+    const atDate = index.instantsAt(date);
+    const debtAtDate = atDate.filter(({ tag }) => isDebtTag(tag));
+    const borrowingAtDate = debtAtDate.some(({ fact }) => fact.val !== 0);
+    const zeroTag = debtAtDate.find(({ fact }) => fact.val === 0)?.tag;
+    const lease = (tag: string): number | null => index.instant(tag, "USD", date)?.val ?? null;
+    const leases = { current: lease("FinanceLeaseLiabilityCurrent"), noncurrent: lease("FinanceLeaseLiabilityNoncurrent"), total: lease("FinanceLeaseLiability") };
+    const kind: NoDebtEvidence["kind"] = leases.current || leases.noncurrent || leases.total ? "financeLeasesOnly" : "none";
+    const year = completeYears.find((y) => y.end! >= date) ?? completeYears.at(-1)!;
+    const interest = interestIn(year);
+
+    // The strict test: no borrowing tagged at the date or any later date, and interest under 0.1% of assets.
+    // Debt tagged at a later date suggests it existed now under a tag that cannot be seen.
+    let laterBorrowing = false;
+    for (const { tag, fact } of index.instantsAfter(date)) {
+      if (fact.val !== 0 && isDebtTag(tag)) {
+        laterBorrowing = true;
+        break;
+      }
+    }
+    const strict = !borrowingAtDate && !laterBorrowing && interest <= NO_DEBT_INTEREST_SHARE * assets;
+    const evidence = (): NoDebtEvidence =>
+      kind === "none"
+        ? {
+            kind,
+            formula: `${NO_DEBT_MARK} on the balance sheet: no debt tag is reported at ${date}${zeroTag ? `; ${zeroTag} is reported as 0` : ""}, and interest (${interest}) is under 0.1% of total assets`,
+          }
+        : {
+            kind,
+            formula: `${FINANCE_LEASES_MARK}; the company reports no borrowings (no debt tag at ${date}, interest under 0.1% of total assets)`,
+            ...leases,
+          };
+
+    if (!yearEnds.has(date)) {
+      // A quarter: the latest annual balance sheet before it must show the same.
+      const prior = [...completeYears].reverse().find((y) => y.end! <= date);
+      const annualDebt = prior ? balanceAt(prior.end)!.totalDebt : null;
+      if (!annualDebt) return null;
+      const formula = annualDebt.source.kind === "derived" ? annualDebt.source.formula : "";
+      const annualKind = formula.startsWith(FINANCE_LEASES_MARK) ? "financeLeasesOnly" : annualDebt.value === 0 ? "none" : null;
+      if (annualKind !== kind) return null;
+      if (strict) return evidence();
+      if (formula.includes(INTERIM_TEST) && !borrowingAtDate) {
+        const why = `no debt tag is reported at ${date}, as at the ${prior!.end} year end (interest ${INTERIM_TEST})`;
+        return kind === "none"
+          ? { kind, formula: `${INTERIM_MARK}: ${why}` }
+          : { kind, formula: `${FINANCE_LEASES_MARK}; ${why}`, ...leases };
+      }
+      return null;
+    }
+    if (strict) return evidence();
+
+    // The interim test, for a year end: interest under 0.5% of liabilities, and any borrowing in the year
+    // small and repaid within it (EMCOR drew and repaid its revolver).
+    if (num(lines, "totalDebt") !== null || laterBorrowing) return null;
+    const equity = num(lines, "_equityIncludingNci") ?? num(lines, "totalStockholdersEquity");
+    const andEquity = num(lines, "_liabilitiesAndEquity");
+    const liabilities = num(lines, "totalLiabilities") ?? (andEquity !== null && equity !== null ? andEquity - equity : null);
+    if (liabilities === null || liabilities <= 0) return null;
+    const proceeds = yearMax(DEBT_PROCEEDS_TAGS, year) ?? 0;
+    const repaid = yearMax(DEBT_REPAYMENT_TAGS, year) ?? 0;
+    const smallAndRepaid = proceeds < 0.1 * liabilities && Math.abs(proceeds - repaid) <= Math.max(0.005 * liabilities, 0.05 * proceeds);
+    if (interest < 0.005 * liabilities && smallAndRepaid) {
+      const why = `no debt tag is reported at ${date}, interest (${interest}) is ${INTERIM_TEST}, and borrowings drawn in the year (${proceeds}) were repaid within it`;
+      return kind === "none"
+        ? { kind, formula: `${INTERIM_MARK}: ${why}` }
+        : { kind, formula: `${FINANCE_LEASES_MARK}; ${why}`, ...leases };
+    }
+    return null;
+  };
+
   const balanceAt = (date: string | null): Lines | null => {
     if (!date) return null;
     const lines = read(balanceRules, (rule) => resolver.instant(rule, date));
-    deriveBalance(lines);
+    deriveBalance(lines, (current) => noDebtAt(date, current));
     return lines;
   };
 
@@ -1211,6 +1407,8 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
   const annualBalance: SourcedBalanceSheet[] = [];
   const annualCashFlow: SourcedCashFlowStatement[] = [];
   const latestLines: Record<"income" | "balance" | "cashFlow", Lines> = { income: {}, balance: {}, cashFlow: {} };
+  let previousBalance: Lines | undefined;
+  let lastBalance: Lines | undefined;
 
   for (const year of shownYears) {
     const header: Header = { date: year.end!, period: "FY", fiscalYear: year.label };
@@ -1226,6 +1424,8 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
 
     const balance = balanceAt(year.end)!;
     annualBalance.push(finish(header, balance, BALANCE_KEYS));
+    previousBalance = lastBalance;
+    lastBalance = balance;
 
     const cashFlow = read(cashFlowRules, (rule) => resolver.fullYear(rule, year));
     deriveCashFlow(cashFlow, balance, balanceAt(shiftDays(year.start, -1)));
@@ -1236,7 +1436,34 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     warnings.push(...checkStatements(balance, cashFlow, `FY${year.label}`));
   }
 
-  warnings.push(...latestYearWarnings(latestLines, latestLabel, SEC_WORDING));
+  warnings.push(...latestYearWarnings(latestLines, latestLabel, SEC_WORDING, previousBalance));
+  const latestDebt = latestLines.balance.totalDebt;
+  const latestDebtFormula = latestDebt?.source.kind === "derived" ? latestDebt.source.formula : "";
+  if (latestDebtFormula.startsWith(INTERIM_MARK) && latestDebtFormula.includes(INTERIM_TEST)) {
+    warnings.push({
+      code: "no-debt-reported",
+      severity: "info",
+      message: "No borrowings are reported on the balance sheet, interest expense is negligible and any borrowing in the year was repaid, so total debt is 0.",
+      line: "totalDebt",
+      period: latestLabel,
+    });
+  } else if (latestDebtFormula.startsWith(NO_DEBT_MARK)) {
+    warnings.push({
+      code: "no-borrowings",
+      severity: "info",
+      message: "The filings show no borrowings, so total debt is 0. Operating lease liabilities are shown separately and are not counted as debt.",
+      line: "totalDebt",
+      period: latestLabel,
+    });
+  } else if (latestDebtFormula.startsWith(FINANCE_LEASES_MARK)) {
+    warnings.push({
+      code: "debt-is-finance-leases",
+      severity: "info",
+      message: "Total debt is the company's finance lease liabilities; it reports no borrowings.",
+      line: "totalDebt",
+      period: latestLabel,
+    });
+  }
 
   // ── Quarterly ─────────────────────────────────────────────────────────────
   const slots: { year: FiscalYear; quarter: Quarter }[] = [];

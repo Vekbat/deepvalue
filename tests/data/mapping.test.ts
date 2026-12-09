@@ -809,3 +809,114 @@ describe("last twelve months' net income when the 10-K and the 10-Qs use differe
     expect(build(base).ltm.incomeStatement!.netIncome).toBeNull();
   });
 });
+
+describe("debt", () => {
+  const sheet = (company: ReturnType<typeof build>) => company.annual.balanceSheets[1]!;
+  /** The test company with every debt tag and its interest expense removed. */
+  const debtFree = (): Facts => {
+    const facts = baseFacts();
+    for (const tag of ["LongTermDebtCurrent", "CommercialPaper", "LongTermDebtNoncurrent", "InterestExpense"]) delete facts[tag];
+    return facts;
+  };
+  const fyOnly = (val: number) => [period("2025-01-01", "2025-12-31", val)];
+
+  it("reads bank loans tagged on their own when no other short-term debt is tagged", () => {
+    const facts = baseFacts();
+    facts.ShortTermBankLoansAndNotesPayable = [at("2025-12-31", 25)];
+    expect(value(sheet(build(facts)).shortTermDebt)).toBe(40); // commercial paper and current portion win
+    delete facts.CommercialPaper;
+    delete facts.LongTermDebtCurrent;
+    expect(sheet(build(facts)).shortTermDebt).toMatchObject({ value: 25, source: { kind: "derived" } });
+  });
+
+  it("does not take an undrawn credit line as proof of no debt", () => {
+    // Interest of 16 on assets of 1,100 says there is debt somewhere, so a credit line at 0 settles nothing.
+    const facts = debtFree();
+    facts.InterestExpense = fyOnly(16);
+    facts.LinesOfCreditCurrent = [at("2025-12-31", 0)];
+    const balance = sheet(build(facts));
+    expect(value(balance.shortTermDebt)).toBe(0);
+    expect(balance.totalDebt).toBeNull();
+  });
+
+  it("reads notes payable as long-term debt including its current portion", () => {
+    // A homebuilder's only debt line. 330 of notes less the 30 due within a year.
+    const facts = baseFacts();
+    delete facts.LongTermDebtNoncurrent;
+    facts.NotesPayable = [at("2025-12-31", 330)];
+    const balance = sheet(build(facts));
+    expect(value(balance.longTermDebt)).toBe(300);
+    expect(value(balance.totalDebt)).toBe(340);
+  });
+
+  it("is 0 when no debt is tagged at or after the date and interest is negligible", () => {
+    const company = build(debtFree());
+    const balance = sheet(company);
+    expect(balance.totalDebt).toMatchObject({ value: 0, source: { kind: "derived", formula: expect.stringMatching(/^No borrowings on the balance sheet/) } });
+    expect(value(balance.longTermDebt)).toBe(0);
+    expect(value(balance.netDebt)).toBe(-120);
+    // The latest quarter follows the year end, which showed the same.
+    expect(value(company.ltm.balanceSheet!.totalDebt)).toBe(0);
+    expect(company.warnings).toContainEqual(expect.objectContaining({ code: "no-borrowings", severity: "info", period: "FY2025" }));
+    expect(company.warnings.filter((w) => w.code === "line-missing").map((w) => w.line)).not.toContain("totalDebt");
+  });
+
+  it("stays missing when interest is above 0.1% of total assets", () => {
+    const facts = debtFree();
+    facts.InterestPaidNet = fyOnly(5); // 5 of 1,100 assets = 0.45%; of 600 liabilities = 0.83%
+    expect(sheet(build(facts)).totalDebt).toBeNull();
+  });
+
+  it("stays missing when debt is tagged at a later date", () => {
+    const facts = debtFree();
+    facts.LongTermDebtNoncurrent = [at("2026-09-30", 50)];
+    expect(sheet(build(facts)).totalDebt).toBeNull();
+  });
+
+  it("is the finance lease liabilities when they are the only obligations", () => {
+    const facts = debtFree();
+    facts.FinanceLeaseLiabilityCurrent = [at("2025-12-31", 3)];
+    facts.FinanceLeaseLiabilityNoncurrent = [at("2025-12-31", 12)];
+    const company = build(facts);
+    const balance = sheet(company);
+    expect([value(balance.shortTermDebt), value(balance.longTermDebt), value(balance.totalDebt)]).toEqual([3, 12, 15]);
+    expect(company.warnings).toContainEqual(expect.objectContaining({ code: "debt-is-finance-leases", severity: "info" }));
+  });
+
+  it("is 0 when interest is small against liabilities and a revolver drawn in the year was repaid", () => {
+    // EMCOR: interest 2 is 0.18% of assets (over 0.1%) but 0.33% of liabilities of 600 (under 0.5%);
+    // it drew 50 on its revolver (8% of liabilities) and repaid all 50.
+    const facts = debtFree();
+    facts.InterestExpense = fyOnly(2);
+    facts.ProceedsFromLinesOfCredit = fyOnly(50);
+    facts.RepaymentsOfLinesOfCredit = fyOnly(50);
+    const company = build(facts);
+    expect(sheet(company).totalDebt).toMatchObject({ value: 0, source: { formula: expect.stringContaining("were repaid within it") } });
+    expect(company.warnings).toContainEqual(expect.objectContaining({ code: "no-debt-reported", severity: "info" }));
+
+    facts.RepaymentsOfLinesOfCredit = fyOnly(10);
+    expect(sheet(build(facts)).totalDebt).toBeNull();
+  });
+
+  it("does not warn of missing long-term debt when interest is what the short-term debt alone would cost", () => {
+    // Short-term debt 40, interest 1: under 12% of 40 and under 0.2% of liabilities of 600.
+    const facts = baseFacts();
+    delete facts.LongTermDebtNoncurrent;
+    facts.InterestExpense = fyOnly(1);
+    expect(build(facts).warnings.map((w) => w.code)).not.toContain("long-term-debt-missing");
+  });
+
+  it("warns of missing long-term debt when last year's was not repaid", () => {
+    const facts = baseFacts();
+    facts.LongTermDebtNoncurrent = [at("2024-12-31", 300)];
+    facts.InterestExpense = fyOnly(1);
+    expect(build(facts).warnings.map((w) => w.code)).toContain("long-term-debt-missing");
+  });
+
+  it("reads cash including cash held for sale when that is the only cash tag", () => {
+    const facts = baseFacts();
+    facts.CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations = facts.CashAndCashEquivalentsAtCarryingValue!;
+    delete facts.CashAndCashEquivalentsAtCarryingValue;
+    expect(sheet(build(facts)).cashAndCashEquivalents).toMatchObject({ value: 120, source: { note: expect.stringContaining("held for sale") } });
+  });
+});
