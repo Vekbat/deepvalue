@@ -12,7 +12,7 @@
 // is handled the same way: whatever its lines do not explain goes to "other".
 // =============================================================================
 
-import { latest, type Amount, type BalanceSheet, type HistoricalFinancials } from "./financials";
+import { latest, type Amount, type BalanceSheet, type CashFlowStatement, type HistoricalFinancials, type IncomeStatement } from "./financials";
 import {
   ebitdaMarginForYear,
   type OperatingField,
@@ -41,12 +41,31 @@ export interface SharedDefaultOptions {
    * companies. Default 1 (US dollars); null when the currency is not known, and no size cap is applied.
    */
   usdPerUnit?: number | null;
+  /**
+   * A commodity producer or refiner (GICS Energy or Materials): when the last twelve months' EBITDA is well above the
+   * cycle's average after a fall within it, the projection starts from the latest fiscal year, not the price spike.
+   */
+  commodity?: boolean;
+  /**
+   * Margins never revert upward to a past average (managed care: a margin squeezed by medical costs is the business
+   * as it stands, and an insurer does not earn back a past year's margin by right).
+   */
+  noUpwardReversion?: boolean;
+  /**
+   * The fiscal year before the pandemic, for a company whose revenue fell by more than 15% in its first year
+   * (src/data/reference/pandemic.ts): years to 2022 still under 85% of it are left out of the growth base.
+   */
+  prePandemic?: { end: string; revenue: number } | null;
 }
 
 /** Years of history averaged for margins and ratios. */
 const AVERAGING_YEARS = 3;
 /** Years of history growth is compounded over (a four-year rate) and a peak margin is measured against. */
 const CYCLE_YEARS = 5;
+/** A commodity company's last twelve months' EBITDA is a price spike at this multiple of the five fiscal years' average... */
+export const COMMODITY_SPIKE_MULTIPLE = 1.25;
+/** ...after its EBITDA fell by at least this share from one fiscal year to a later one within them. */
+export const COMMODITY_CYCLE_FALL = 0.25;
 /** The latest operating margin counts as a cyclical peak when above this multiple of its five-year average. */
 export const PEAK_MARGIN_MULTIPLE = 1.5;
 /** ...and only when, within those years, the margin has fallen by at least this share of the latest margin: a cycle. */
@@ -75,6 +94,8 @@ export function growthCapForRevenue(revenueUsd: number): number {
   const position = Math.log(revenueUsd / MID_COMPANY_REVENUE) / Math.log(LARGE_COMPANY_REVENUE / MID_COMPANY_REVENUE);
   return GROWTH_CAP - position * (GROWTH_CAP - LARGE_COMPANY_GROWTH);
 }
+/** A pandemic-hit year to 2022 stays out of the growth base until revenue is back to this share of the year before the pandemic. */
+export const PANDEMIC_RECOVERY_SHARE = 0.85;
 /** Growth in the final projected year. */
 const TERMINAL_YEAR_GROWTH = 0.03;
 const GROWTH_FLOOR = -0.05;
@@ -111,6 +132,67 @@ interface YearRatios {
   da: number;
   sbc: number;
   capex: number;
+  /** Which period, in words ("FY2023", "the last twelve months"). */
+  label: string;
+  revenue: number;
+}
+
+/** The mean of each ratio over some years. */
+function meanOf(years: YearRatios[]): YearRatios {
+  const mean = (pick: (year: YearRatios) => number): number => average(years.map(pick));
+  return {
+    operating: mean((y) => y.operating),
+    cogs: mean((y) => y.cogs),
+    sga: mean((y) => y.sga),
+    rnd: mean((y) => y.rnd),
+    other: mean((y) => y.other),
+    da: mean((y) => y.da),
+    sbc: mean((y) => y.sbc),
+    capex: mean((y) => y.capex),
+    label: "average",
+    revenue: mean((y) => y.revenue),
+  };
+}
+
+const median = (values: number[]): number => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length === 0 ? 0 : sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
+};
+
+/** A one-off year's EBITDA margin sits this far below the other years' median at least (or half of it, if more)... */
+export const ONE_OFF_MARGIN_GAP = 0.1;
+/** ...while its revenue moved by less than this from the year before: a charge, not the cycle. */
+export const ONE_OFF_REVENUE_MOVE = 0.1;
+
+/**
+ * True when a period's EBITDA margin collapsed against the others' while its revenue held level with `prior`'s: a
+ * charge the filings did not tag as one (3M's 2023 litigation settlements), not a change in the business. A jump is not
+ * tested: a margin rising away from a pandemic or a launch looks the same as a gain, and is the business recovering.
+ */
+function isOneOff(year: YearRatios, prior: YearRatios, others: YearRatios[]): boolean {
+  if (others.length < 2 || !(prior.revenue > 0)) return false;
+  const typical = median(others.map(ratioEbitdaMargin));
+  const gap = Math.max(ONE_OFF_MARGIN_GAP, Math.abs(typical) * 0.5);
+  return ratioEbitdaMargin(year) < typical - gap && Math.abs(year.revenue / prior.revenue - 1) < ONE_OFF_REVENUE_MOVE;
+}
+
+/**
+ * The fiscal years that carried a one-off, among at least three: a collapse the periods either side of it do not share
+ * (the year before, and the year after or, for the latest, the last twelve months), so a downturn that lasts, or the
+ * trough of a cycle, is not mistaken for one. The latest fiscal year with no later period to judge it by is kept.
+ */
+function oneOffYears(years: YearRatios[], ltm: YearRatios | null): YearRatios[] {
+  if (years.length < 3) return [];
+  return years.filter((year, i) => {
+    const others = years.filter((other) => other !== year);
+    if (!isOneOff(year, years[i - 1] ?? years[i + 1]!, others)) return false;
+    const typical = median(others.map(ratioEbitdaMargin));
+    const near = (period: YearRatios): boolean => Math.abs(ratioEbitdaMargin(period) - typical) <= Math.max(ONE_OFF_MARGIN_GAP, Math.abs(typical) * 0.5);
+    const before = years[i - 1];
+    const after = years[i + 1] ?? ltm;
+    return after !== null && near(after) && (before === undefined || near(before));
+  });
 }
 
 export function generateSharedOperatingDefaults(
@@ -132,8 +214,22 @@ export function generateSharedOperatingDefaults(
   // ── Revenue growth: historical compound rate, tapering to a long-run rate ──
   // The rate over the last four years (five fiscal years), held to 30%, and for a large company less (growthCapForRevenue).
   let startGrowth = 0.05;
+  // A company the pandemic hit (revenue down more than 15% in its first year): the years to 2022 whose revenue had not
+  // regained 85% of the year before it are a rebound, not growth, and are left out of the base.
+  const pandemic = options.prePandemic ?? null;
+  const recovering = (statement: (typeof income)[number]): boolean =>
+    pandemic !== null && statement.date < "2023-01-01" && statement.revenue! < pandemic.revenue * PANDEMIC_RECOVERY_SHARE;
+  const growthBase = income.slice(-CYCLE_YEARS);
+  const rebound = growthBase.filter(recovering);
+  const growthWindow = rebound.length > 0 && growthBase.length - rebound.length >= 2 ? growthBase.filter((statement) => !recovering(statement)) : growthBase;
+  if (growthWindow !== growthBase) {
+    note(
+      "revenueGrowth",
+      `Growth is measured from FY${growthWindow[0]!.fiscalYear}, leaving out ${rebound.map((statement) => `FY${statement.fiscalYear}`).join(" and ")}: revenue fell by more than 15% in the pandemic's first year, and ${rebound.length === 1 ? "that year was" : "those years were"} still under 85% of the ${Math.round(pandemic!.revenue / 1e6).toLocaleString("en-US")} million of the year before it, so growth over ${rebound.length === 1 ? "it" : "them"} is a rebound, not the business growing.`,
+    );
+  }
   if (income.length >= 2) {
-    const window = income.slice(-CYCLE_YEARS);
+    const window = growthWindow;
     const first = window[0]!.revenue!;
     const last = window[window.length - 1]!.revenue!;
     const span = window.length - 1;
@@ -157,16 +253,15 @@ export function generateSharedOperatingDefaults(
   } else {
     note("revenueGrowth", "Fewer than two years of revenue history; first-year growth is assumed at 5%.");
   }
-  const revenueGrowth = Array.from(
+  let revenueGrowth = Array.from(
     { length: years },
     (_, i) => startGrowth + (i / (years - 1)) * (TERMINAL_YEAR_GROWTH - startGrowth),
   );
 
   // ── Margin structure, anchored on reported operating income ───────────────
-  const ratios: YearRatios[] = [];
-  for (const statement of income.slice(-CYCLE_YEARS)) {
-    const revenue = statement.revenue!;
-    const cashFlow = cashFlowByYear.get(statement.fiscalYear);
+  const yearRatios = (statement: IncomeStatement, cashFlow: CashFlowStatement | undefined): YearRatios | null => {
+    const revenue = statement.revenue;
+    if (!isNumber(revenue) || !(revenue > 0)) return null;
     const depreciation = cashFlow?.depreciationAndAmortization ?? statement.depreciationAndAmortization;
     const da = isNumber(depreciation) ? depreciation / revenue : 0;
     const sbc = isNumber(cashFlow?.stockBasedCompensation) ? cashFlow.stockBasedCompensation / revenue : 0;
@@ -177,7 +272,7 @@ export function generateSharedOperatingDefaults(
       : isNumber(statement.ebitda) && isNumber(depreciation)
         ? statement.ebitda - depreciation
         : null;
-    if (operatingIncome === null) continue;
+    if (operatingIncome === null) return null;
 
     // Everything between revenue and operating income, as reported.
     const totalCost = 1 - operatingIncome / revenue;
@@ -202,65 +297,158 @@ export function generateSharedOperatingDefaults(
     // Take out the D&A and SBC the reported lines already contain.
     const overlapFree = Math.max(totalCost - da - sbc, 0);
     const scale = totalCost > 0 ? overlapFree / totalCost : 0;
-    ratios.push({ operating: operatingIncome / revenue, cogs: cogs * scale, sga: sga * scale, rnd: rnd * scale, other: other * scale, da, sbc, capex });
-  }
-
-  let margins: YearRatios;
-  if (ratios.length > 0) {
-    const meanOf = (years: YearRatios[]): YearRatios => {
-      const mean = (pick: (year: YearRatios) => number): number => average(years.map(pick));
-      return {
-        operating: mean((y) => y.operating),
-        cogs: mean((y) => y.cogs),
-        sga: mean((y) => y.sga),
-        rnd: mean((y) => y.rnd),
-        other: mean((y) => y.other),
-        da: mean((y) => y.da),
-        sbc: mean((y) => y.sbc),
-        capex: mean((y) => y.capex),
-      };
+    return {
+      operating: operatingIncome / revenue,
+      cogs: cogs * scale,
+      sga: sga * scale,
+      rnd: rnd * scale,
+      other: other * scale,
+      da,
+      sbc,
+      capex,
+      label: `FY${statement.fiscalYear}`,
+      revenue,
     };
+  };
+
+  const measured: YearRatios[] = [];
+  for (const statement of income.slice(-CYCLE_YEARS)) {
+    const ratios = yearRatios(statement, cashFlowByYear.get(statement.fiscalYear));
+    if (ratios) measured.push(ratios);
+  }
+  // The last twelve months, when they run past the latest fiscal year.
+  const latestFiscal = income.at(-1);
+  const ltmIncome = financials.ltm.incomeStatement;
+  const ltmRatios =
+    ltmIncome && latestFiscal && ltmIncome.date > latestFiscal.date
+      ? yearRatios(ltmIncome, financials.ltm.cashFlowStatement ?? undefined)
+      : null;
+  if (ltmRatios) ltmRatios.label = "the last twelve months";
+
+  // A year whose EBITDA margin collapsed while its revenue held level carried a one-off charge the filings did not tag
+  // (3M's 2023 litigation settlements), not the business's run rate. It is left out of the averages and the cycle test.
+  const oneOffs = oneOffYears(measured, ltmRatios);
+  const ratios = measured.filter((year) => !oneOffs.includes(year));
+  if (oneOffs.length > 0) {
+    const others = ratios.map(ratioEbitdaMargin).sort((x, y) => x - y);
+    note(
+      "margins",
+      `${oneOffs.map((year) => `${year.label} (EBITDA margin ${(ratioEbitdaMargin(year) * 100).toFixed(1)}%)`).join(" and ")} ${oneOffs.length === 1 ? "is" : "are"} left out of the margins and the cycle test: against a median of ${(median(others) * 100).toFixed(1)}% in the other years, the margin collapsed while revenue held level, and came back where there is a later year: a one-off charge such as a settlement or a write-down the filings did not tag, not the business's run rate.`,
+    );
+  }
+  const ltmOneOff = ltmRatios !== null && ratios.length >= 2 && isOneOff(ltmRatios, ratios.at(-1)!, ratios);
+
+  let start: YearRatios;
+  let longRun: YearRatios;
+  if (ratios.length > 0) {
     const recent = ratios.slice(-AVERAGING_YEARS);
-    margins = meanOf(recent);
-    const latestYear = ratios[ratios.length - 1]!;
-    const latestMargin = ratioEbitdaMargin(latestYear);
-    const averageMargin = ratioEbitdaMargin(margins);
-    // A cyclical peak: the latest operating margin is more than one and a half times its five-year average. A
-    // business at the top of its cycle (memory chips, energy, building materials) would carry the peak into every
-    // projected year and into the terminal value, so the cost structure is the five-year average's.
-    // A peak needs a cycle: within the five years the margin has fallen, from one year to a later one, by at least half
-    // of where it stands now. A margin that has only climbed (a business growing into its costs) is not a peak.
+    const threeYear = meanOf(recent);
     const fiveYear = meanOf(ratios);
-    let fall = 0;
-    ratios.slice(0, -1).forEach((year, i) => {
-      for (const later of ratios.slice(i + 1, -1)) fall = Math.max(fall, year.operating - later.operating);
-    });
-    const atPeak =
-      ratios.length >= CYCLE_YEARS &&
+    // The latest view of the business: the last twelve months, unless they carry a one-off.
+    const latestYear = ltmRatios && !ltmOneOff ? ltmRatios : ratios[ratios.length - 1]!;
+    const latestMargin = ratioEbitdaMargin(latestYear);
+    const averageMargin = ratioEbitdaMargin(threeYear);
+    longRun = threeYear;
+    start = latestYear;
+
+    // A cyclical peak: the latest operating margin (the last twelve months', or the latest fiscal year's) is more than one
+    // and a half times its five-year average. A business at the top of its cycle (memory chips, energy, building
+    // materials) would carry the peak into every projected year and into the terminal value, so the cost structure is
+    // the five-year average's. A peak needs a cycle: within the five years the margin has fallen, from one year to a
+    // later one, by at least half of where it stands now. A margin that has only climbed is not a peak.
+    const fallWithin = (years: YearRatios[]): number => {
+      let fall = 0;
+      years.forEach((year, i) => {
+        for (const later of years.slice(i + 1)) fall = Math.max(fall, year.operating - later.operating);
+      });
+      return fall;
+    };
+    const peakOf = (year: YearRatios, fall: number): boolean =>
+      ratios.length + oneOffs.length >= CYCLE_YEARS &&
       fiveYear.operating > 0 &&
-      latestYear.operating > fiveYear.operating * PEAK_MARGIN_MULTIPLE &&
-      fall >= latestYear.operating * CYCLE_FALL_SHARE;
-    if (atPeak) {
-      margins = fiveYear;
-      note(
-        "margins",
-        `Margins are the ${ratios.length}-year average's (operating margin ${(fiveYear.operating * 100).toFixed(1)}%), not the latest year's (${(latestYear.operating * 100).toFixed(1)}%), which is more than ${PEAK_MARGIN_MULTIPLE} times that average after a fall of ${(fall * 100).toFixed(1)} points within the same years: a cyclical peak would otherwise be carried into every projected year and the terminal value.`,
-      );
+      year.operating > fiveYear.operating * PEAK_MARGIN_MULTIPLE &&
+      fall >= year.operating * CYCLE_FALL_SHARE;
+    const fiscalFall = fallWithin(ratios.slice(0, -1));
+    const fiscalPeak = peakOf(ratios[ratios.length - 1]!, fiscalFall);
+    const ltmFall = fallWithin(ratios);
+    const ltmPeak = !fiscalPeak && ltmRatios !== null && !ltmOneOff && peakOf(ltmRatios, ltmFall);
+
+    // A commodity price spike: the last twelve months' EBITDA is a quarter or more above the five fiscal years' average,
+    // after EBITDA fell by a quarter from one year to a later one within them. Year one starts from the latest fiscal
+    // year's revenue, and margins are the cycle's average: the spike is not capitalised.
+    const ebitdaOf = (year: YearRatios): number => year.revenue * ratioEbitdaMargin(year);
+    const averageEbitda = average(ratios.map(ebitdaOf));
+    let ebitdaFall = 0;
+    ratios.forEach((year, i) => {
+      for (const later of ratios.slice(i + 1)) if (ebitdaOf(year) > 0) ebitdaFall = Math.max(ebitdaFall, 1 - ebitdaOf(later) / ebitdaOf(year));
+    });
+    const spike =
+      Boolean(options.commodity) &&
+      ltmRatios !== null &&
+      !ltmOneOff &&
+      ratios.length + oneOffs.length >= CYCLE_YEARS &&
+      averageEbitda > 0 &&
+      ebitdaOf(ltmRatios) >= averageEbitda * COMMODITY_SPIKE_MULTIPLE &&
+      ebitdaFall >= COMMODITY_CYCLE_FALL;
+
+    if (fiscalPeak || ltmPeak || spike) {
+      start = fiveYear;
+      longRun = fiveYear;
+      if (spike) {
+        // Year one grows from the latest fiscal year, not from the spiked twelve months.
+        const fiscalRevenue = latestFiscal!.revenue!;
+        const base = baseRevenue(financials);
+        if (base > 0) revenueGrowth = [(fiscalRevenue * (1 + revenueGrowth[0]!)) / base - 1, ...revenueGrowth.slice(1)];
+        note(
+          "margins",
+          `The last twelve months' EBITDA (${Math.round(ebitdaOf(ltmRatios!) / 1e6).toLocaleString("en-US")} million) is ${(ebitdaOf(ltmRatios!) / averageEbitda).toFixed(1)} times the five fiscal years' average, after a fall of ${Math.round(ebitdaFall * 100)}% within them: a commodity price spike. Year one grows from the latest fiscal year's revenue (${Math.round(fiscalRevenue / 1e6).toLocaleString("en-US")} million) instead, and margins are the ${ratios.length}-year average's (operating margin ${(fiveYear.operating * 100).toFixed(1)}%), so the spike is not carried into every projected year and the terminal value.`,
+        );
+      } else {
+        const peak = ltmPeak ? ltmRatios! : ratios[ratios.length - 1]!;
+        note(
+          "margins",
+          `Margins are the ${ratios.length}-year average's (operating margin ${(fiveYear.operating * 100).toFixed(1)}%), not ${ltmPeak ? "the last twelve months'" : "the latest year's"} (${(peak.operating * 100).toFixed(1)}%), which is more than ${PEAK_MARGIN_MULTIPLE} times that average after a fall of ${((ltmPeak ? ltmFall : fiscalFall) * 100).toFixed(1)} points within the same years: a cyclical peak would otherwise be carried into every projected year and the terminal value.`,
+        );
+      }
     }
     // A company that has just turned profitable: the average carries the loss years into every projected
-    // year. When the averaged EBITDA margin is negative, or under a quarter of the latest year's, while the
-    // latest year's is positive, the cost structure is the latest year's (capital spending stays averaged).
+    // year. When the averaged EBITDA margin is negative, or under a quarter of the latest's, while the
+    // latest is positive, the cost structure is the latest's throughout (capital spending stays averaged).
     else if (recent.length > 1 && latestMargin > 0 && (averageMargin <= 0 || averageMargin < latestMargin * LATEST_MARGIN_SHARE)) {
-      margins = { ...latestYear, capex: margins.capex };
+      start = { ...latestYear, capex: threeYear.capex };
+      longRun = start;
       note(
         "margins",
-        `Margins are the latest year's (EBITDA ${(latestMargin * 100).toFixed(1)}% of revenue), not the ${recent.length}-year average (${(averageMargin * 100).toFixed(1)}%): the company has turned profitable, and the average would carry its loss years into every projected year.`,
+        `Margins are ${latestYear === ltmRatios ? "the last twelve months'" : "the latest year's"} (EBITDA ${(latestMargin * 100).toFixed(1)}% of revenue), not the ${recent.length}-year average (${(averageMargin * 100).toFixed(1)}%): the company has turned profitable, and the average would carry its loss years into every projected year.`,
       );
     }
+    // Managed care: no reversion upward to a past margin. A margin below the average stays where it is.
+    else if (options.noUpwardReversion && latestMargin < averageMargin) {
+      start = { ...latestYear, da: threeYear.da, capex: threeYear.capex };
+      longRun = start;
+      note(
+        "margins",
+        `Margins are ${latestYear === ltmRatios ? "the last twelve months'" : "the latest year's"} (EBITDA ${(latestMargin * 100).toFixed(1)}% of revenue) in every year, not rising back to the ${recent.length}-year average (${(averageMargin * 100).toFixed(1)}%): an insurer's margin squeezed by medical costs is the business as it stands, and is not earned back by right.`,
+      );
+    }
+    // Otherwise the projection starts at the latest margin and fades to the three-year average by the final year.
+    else if (latestYear === ltmRatios && Math.abs(latestMargin - averageMargin) >= 0.0005) {
+      start = { ...latestYear, da: threeYear.da, capex: threeYear.capex };
+      note(
+        "margins",
+        `Margins start at the last twelve months' (EBITDA ${(latestMargin * 100).toFixed(1)}% of revenue) and move in equal steps to the ${recent.length}-year average (${(averageMargin * 100).toFixed(1)}%) by the final year: the business as it stands now, reverting to its record.`,
+      );
+    } else {
+      start = threeYear;
+    }
   } else {
-    margins = { operating: 0.19, cogs: 0.6, sga: 0.15, rnd: 0, other: 0, da: 0.03, sbc: 0, capex: 0.04 };
+    start = { operating: 0.19, cogs: 0.6, sga: 0.15, rnd: 0, other: 0, da: 0.03, sbc: 0, capex: 0.04, label: "", revenue: 0 };
+    longRun = start;
     note("margins", "Operating income is not available for any recent year; margins are placeholders (22% EBITDA) and should be replaced.");
   }
+  // From the starting cost structure to the long-run one in equal steps.
+  const fade = (pick: (year: YearRatios) => number): number[] =>
+    Array.from({ length: years }, (_, i) => pick(start) + (years > 1 ? i / (years - 1) : 1) * (pick(longRun) - pick(start)));
 
   // ── Working capital: held at its recent share of revenue ──
   // Holding working capital at a constant share of revenue means each dollar of
@@ -295,13 +483,13 @@ export function generateSharedOperatingDefaults(
     assumptions: {
       projectionYears: years,
       revenueGrowth,
-      cogsPercent: flat(margins.cogs, years),
-      sgaPercent: flat(margins.sga, years),
-      rndPercent: flat(margins.rnd, years),
-      otherOpexPercent: flat(margins.other, years),
-      sbcPercent: flat(margins.sbc, years),
-      daPercent: flat(margins.da, years),
-      capexPercent: flat(margins.capex, years),
+      cogsPercent: fade((y) => y.cogs),
+      sgaPercent: fade((y) => y.sga),
+      rndPercent: fade((y) => y.rnd),
+      otherOpexPercent: fade((y) => y.other),
+      sbcPercent: fade((y) => y.sbc),
+      daPercent: fade((y) => y.da),
+      capexPercent: fade((y) => y.capex),
       nwcPercent: flat(nwcPercent, years),
       taxRate,
     },
