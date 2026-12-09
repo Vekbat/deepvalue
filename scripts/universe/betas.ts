@@ -1,13 +1,16 @@
 /**
- * Regression betas for every company with a model and every saved outside peer: two years of weekly returns
- * against the S&P 500 index, the slope of the one on the other, then unlevered at the company's own debt ÷ market
- * value of equity and tax rate. Written to src/data/reference/betas.json; the app takes a company's starting beta
- * from the median of its peers' (src/data/reference/betas.ts).
+ * Regression betas for every company with a model and every saved outside peer: two years of weekly returns and
+ * five years of monthly returns against the S&P 500 index, the slope of the one on the other in each, then
+ * unlevered at the company's own debt ÷ market value of equity and tax rate. Written to
+ * src/data/reference/betas.json; the app takes a company's starting beta from the median of its peers' blend of the
+ * two (src/data/reference/betas.ts). Two years of weekly returns alone put Exxon at 0.08 and Duke at −0.13: one
+ * calm stretch against an index driven by a few technology names. Five years of months see a whole cycle.
  *
  *   npx tsx scripts/universe/betas.ts                 every company and peer
  *   npx tsx scripts/universe/betas.ts --only HCA KO   only these, the rest kept
+ *   npx tsx scripts/universe/betas.ts --monthly-only  add the five-year monthly betas, every weekly one kept as saved
  *
- * Source: weekly closes, adjusted for dividends and splits, from Yahoo Finance's public chart data (the source
+ * Source: weekly and monthly closes, adjusted for dividends and splits, from Yahoo Finance's public chart data (the source
  * scripts/universe/prices.ts reads), at most about four requests a second. Downloaded data is parsed as JSON
  * numbers only.
  *
@@ -40,11 +43,14 @@ interface Weekly {
   close: number;
 }
 
-/** Two years of weekly closes, adjusted for dividends and splits, oldest first. */
-async function yahooWeekly(ticker: string): Promise<Weekly[]> {
+/** Fewer monthly returns than this and the five-year slope is not used. */
+export const MIN_MONTHS = 36;
+
+/** Two years of weekly closes (or five years of monthly ones), adjusted for dividends and splits, oldest first. */
+async function yahooWeekly(ticker: string, range: "2y" | "5y" = "2y", interval: "1wk" | "1mo" = "1wk"): Promise<Weekly[]> {
   // Yahoo writes a class of shares with a dash: BRK-B.
   const symbol = ticker.replace(/\./g, "-");
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=2y&interval=1wk`;
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=${interval}`;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const response = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (DeepValue beta snapshot)" } });
     if (response.ok) {
@@ -58,7 +64,10 @@ async function yahooWeekly(ticker: string): Promise<Weekly[]> {
       result.timestamp.forEach((ts, i) => {
         const close = closes[i];
         if (typeof close !== "number" || !Number.isFinite(close) || close <= 0) return;
-        const date = new Date(ts * 1000).toLocaleDateString("en-CA", { timeZone: result.meta?.exchangeTimezoneName ?? "America/New_York" });
+        const day = new Date(ts * 1000).toLocaleDateString("en-CA", { timeZone: result.meta?.exchangeTimezoneName ?? "America/New_York" });
+        // A monthly bar is matched to the index's by its month; the last bar of a series can carry the latest day.
+        const date = interval === "1mo" ? day.slice(0, 7) : day;
+        if (interval === "1mo" && out.at(-1)?.date === date) out.pop();
         out.push({ date, close });
       });
       return out;
@@ -123,7 +132,8 @@ function snapshotLeverage(snapshot: CompanySnapshot): Leverage | null {
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
-  const only = args.includes("--only") ? new Set(args.slice(args.indexOf("--only") + 1).map((a) => a.toUpperCase())) : null;
+  const only = args.includes("--only") ? new Set(args.slice(args.indexOf("--only") + 1).filter((a) => !a.startsWith("--")).map((a) => a.toUpperCase())) : null;
+  const monthlyOnly = args.includes("--monthly-only");
   const manifest = await readManifest();
   const companies = manifest.entries.filter((e) => e.state !== "not-covered" && (e.capturedAt || e.featured)).map((e) => e.ticker);
   const peers = JSON.parse(await readFile(PEERS_PATH, "utf8")) as SavedPeers;
@@ -136,15 +146,35 @@ async function main(): Promise<void> {
   } catch {
     existing = {};
   }
-  const betas: Record<string, RegressionBeta> = only ? { ...(existing.betas ?? {}) } : {};
+  const betas: Record<string, RegressionBeta> = only || monthlyOnly ? { ...(existing.betas ?? {}) } : {};
 
   const index = await yahooWeekly(INDEX);
   if (index.length < MIN_OBSERVATIONS) throw new Error("Too few weekly closes for the S&P 500 index.");
+  await sleep(250);
+  const indexMonthly = await yahooWeekly(INDEX, "5y", "1mo");
+  if (indexMonthly.length < MIN_MONTHS) throw new Error("Too few monthly closes for the S&P 500 index.");
   await sleep(250);
   console.log(`S&P 500: ${index.length} weekly closes, ${index[0]!.date} to ${index.at(-1)!.date}; ${all.length} companies`);
 
   const skipped: string[] = [];
   for (const ticker of all) {
+    // Monthly only: the saved weekly beta stays, and the monthly one is unlevered at the same debt and tax rate.
+    if (monthlyOnly) {
+      const saved = betas[ticker];
+      if (!saved) continue;
+      const months = await yahooWeekly(ticker, "5y", "1mo");
+      await sleep(250);
+      const monthly = pairedReturns(months, indexMonthly);
+      const rawMonthly = regressionSlope(monthly.stock, monthly.index);
+      const { monthly: _old, ...rest } = saved;
+      void _old;
+      betas[ticker] =
+        rawMonthly !== null && monthly.stock.length >= MIN_MONTHS && monthly.end
+          ? { ...rest, monthly: { raw: round(rawMonthly, 3), unlevered: round(unlever(rawMonthly, saved.debtToEquity, saved.taxRate), 3), observations: monthly.stock.length, end: monthly.end } }
+          : rest;
+      if (!betas[ticker]!.monthly) skipped.push(`${ticker} (${monthly.stock.length} months)`);
+      continue;
+    }
     let leverage: Leverage | null = null;
     if (companies.includes(ticker)) {
       leverage = snapshotLeverage(JSON.parse(await readFile(`${DEMO_DIR}${ticker}.json`, "utf8")) as CompanySnapshot);
@@ -162,11 +192,26 @@ async function main(): Promise<void> {
       skipped.push(`${ticker} (${paired.stock.length} weeks${leverage ? "" : ", no market value"})`);
       continue;
     }
+    // Five years of monthly returns beside the two of weekly ones: a company listed for less than three years has none.
+    const months = await yahooWeekly(ticker, "5y", "1mo");
+    await sleep(250);
+    const monthly = pairedReturns(months, indexMonthly);
+    const rawMonthly = regressionSlope(monthly.stock, monthly.index);
     betas[ticker] = {
       raw: round(raw, 3),
       unlevered: round(unlever(raw, leverage.debtToEquity, leverage.taxRate), 3),
       observations: paired.stock.length,
       end: paired.end,
+      ...(rawMonthly !== null && monthly.stock.length >= MIN_MONTHS && monthly.end
+        ? {
+            monthly: {
+              raw: round(rawMonthly, 3),
+              unlevered: round(unlever(rawMonthly, leverage.debtToEquity, leverage.taxRate), 3),
+              observations: monthly.stock.length,
+              end: monthly.end,
+            },
+          }
+        : {}),
       debtToEquity: round(leverage.debtToEquity, 3),
       taxRate: round(leverage.taxRate, 3),
       ...(leverage.basis === "net" ? { debtBasis: "net" as const } : {}),
@@ -178,9 +223,9 @@ async function main(): Promise<void> {
     OUT,
     `${JSON.stringify(
       {
-        source: "Yahoo Finance weekly closes, adjusted for dividends and splits; regressed on the S&P 500 index (^GSPC)",
+        source: "Yahoo Finance weekly and monthly closes, adjusted for dividends and splits; regressed on the S&P 500 index (^GSPC)",
         url: "https://finance.yahoo.com/quote/%5EGSPC/history/",
-        method: "Two years of weekly returns; raw beta = covariance with the index ÷ the index's variance; unlevered at the company's own debt ÷ market value of equity and average effective tax rate (Hamada).",
+        method: "Two years of weekly returns, and five years of monthly returns where a company has at least three years of them; raw beta = covariance with the index ÷ the index's variance; each unlevered at the company's own debt ÷ market value of equity and average effective tax rate (Hamada). The app blends the two unlevered betas half and half.",
         windowEnd: ends.at(-1) ?? null,
         retrieved: new Date().toISOString().slice(0, 10),
         betas: Object.fromEntries(Object.entries(betas).sort(([a], [b]) => a.localeCompare(b))),

@@ -110,15 +110,15 @@ const reference: CostOfCapitalReference = { riskFreeRate: 0.04, equityRiskPremiu
 const quote = { ticker: "TEST", price: 50, marketCap: null, yearHigh: null, yearLow: null, asOf: "2026-12-07", source: "test" };
 
 describe("the cost of debt", () => {
-  it("is never above the cost of equity, though a year of thin operating profit rates the company junk (Martin Marietta, Charter)", () => {
+  it("is the rated cost, and the cost of equity is held at least two points above it (Charter, Martin Marietta)", () => {
     const financials = company([
       { income: { revenue: 1000 * M, operatingIncome: 20 * M, interestExpense: 100 * M, weightedAverageSharesOutDiluted: 100 * M }, sheet: { totalDebt: 2000 * M, cashAndCashEquivalents: 100 * M } },
     ]);
     const settings = defaultDcfSettings(financials, quote, reference);
-    const costOfEquity = reference.riskFreeRate + settings.beta * reference.equityRiskPremium;
     expect(settings.creditRating?.interestCover).toBeCloseTo(0.2, 9);
-    expect(settings.preTaxCostOfDebt).toBeCloseTo(costOfEquity, 12);
-    expect(settings.creditRating?.cappedAtEquity).toBe(true);
+    // Junk: the risk-free rate plus the widest default spread, not capped at the cost of equity.
+    expect(settings.preTaxCostOfDebt).toBeGreaterThan(reference.riskFreeRate + settings.beta * reference.equityRiskPremium);
+    expect(settings.costOfEquityFloorSpread).toBe(0.02);
   });
 
   it("is the rated cost when that is below the cost of equity", () => {
