@@ -2,11 +2,11 @@
 // THE UNIVERSE
 // Every company the app knows of in saved data: the members of the S&P 500 it
 // covers, those it does not (with the reason), and the featured 25. Read from
-// index.json, a small file written by scripts/capture-universe.ts from the
+// companies.json, a small file written by scripts/capture-universe.ts from the
 // manifest; nothing else keeps a list of companies.
 // =============================================================================
 
-import indexFile from "./index.json";
+import indexFile from "./companies.json";
 
 /**
  * covered: saved, and every accuracy gate passed.

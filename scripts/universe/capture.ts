@@ -1,0 +1,77 @@
+/**
+ * Saves a snapshot of each company in the universe from SEC EDGAR.
+ *
+ *   npm run universe:capture                 every pending company not yet captured
+ *   npm run universe:capture -- --force      every company with a model, again
+ *   npm run universe:capture -- HCA KO       only these, again
+ *
+ * Resumes where it stopped: a company already captured is skipped unless it is
+ * named or --force is given. The quote already saved with a company is kept.
+ * The manifest records when each was captured; the report (universe:report)
+ * decides its state. Needs SEC_CONTACT_EMAIL in .env.local.
+ */
+
+import { readFile, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import type { CompanyFinancials } from "../../src/data/model";
+import { EdgarClient } from "../../src/data/providers/edgar/client";
+import { EdgarProvider } from "../../src/data/providers/edgar/provider";
+import { DEMO_DIR, readManifest, writeManifest } from "./manifest";
+
+async function main(): Promise<void> {
+  const contactEmail = process.env.SEC_CONTACT_EMAIL;
+  if (!contactEmail) throw new Error("Set SEC_CONTACT_EMAIL in .env.local first.");
+  const args = process.argv.slice(2);
+  const force = args.includes("--force");
+  const named = new Set(args.filter((a) => !a.startsWith("--")).map((a) => a.toUpperCase()));
+
+  const manifest = await readManifest();
+  const provider = new EdgarProvider(new EdgarClient({ contactEmail, cacheDir: process.env.EDGAR_CACHE_DIR }));
+  const todo = manifest.entries.filter((entry) => {
+    if (named.size > 0) return named.has(entry.ticker);
+    if (entry.state === "not-covered") return false;
+    return force || !entry.capturedAt;
+  });
+  console.log(`${todo.length} companies to capture`);
+
+  let done = 0;
+  let failed = 0;
+  for (const entry of todo) {
+    let financials: CompanyFinancials;
+    try {
+      financials = await provider.getFinancials(entry.ticker);
+    } catch (error) {
+      failed += 1;
+      const message = error instanceof Error ? error.message : String(error);
+      entry.flags = [...(entry.flags ?? []).filter((f) => !f.startsWith("capture failed")), `capture failed: ${message}`];
+      console.log(`${entry.ticker.padEnd(6)} FAILED: ${message}`);
+      continue;
+    }
+    const path = `${DEMO_DIR}${entry.ticker}.json`;
+    let quote: unknown = null;
+    try {
+      quote = (JSON.parse(await readFile(path, "utf8")) as { quote?: unknown }).quote ?? null;
+    } catch {
+      // No snapshot yet.
+    }
+    await writeFile(path, `${JSON.stringify({ financials, quote })}\n`);
+    entry.capturedAt = new Date().toISOString();
+    entry.fiscalYearEnd = financials.identity.fiscalYearEnd ?? entry.fiscalYearEnd ?? null;
+    entry.flags = (entry.flags ?? []).filter((f) => !f.startsWith("capture failed"));
+    done += 1;
+    // Save progress as it goes, so a stopped run resumes where it left off.
+    if (done % 25 === 0) {
+      await writeManifest(manifest);
+      console.log(`  ${done} captured`);
+    }
+  }
+  await writeManifest(manifest);
+  console.log(`\n${done} captured, ${failed} failed`);
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  main().catch((error) => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  });
+}

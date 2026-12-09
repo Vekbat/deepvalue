@@ -2,7 +2,7 @@
 // THE MANIFEST
 // One entry per company in the universe: its identity, its coverage state and
 // the checks behind that state. Scripts and tests read it; the app reads only
-// the small index written from it (src/data/universe/index.json).
+// the small index written from it (src/data/universe/companies.json).
 // =============================================================================
 
 import { readFile, writeFile } from "node:fs/promises";
@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import type { CoverageState, UniverseEntry, UniverseIndex } from "../../src/data/universe";
 
 export const MANIFEST_PATH = fileURLToPath(new URL("../../src/data/universe/manifest.json", import.meta.url));
-export const INDEX_PATH = fileURLToPath(new URL("../../src/data/universe/index.json", import.meta.url));
+export const INDEX_PATH = fileURLToPath(new URL("../../src/data/universe/companies.json", import.meta.url));
 export const DEMO_DIR = fileURLToPath(new URL("../../src/data/demo/", import.meta.url));
 
 /** The result of one accuracy gate: passed, or failed with what was found. */

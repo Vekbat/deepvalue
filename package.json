@@ -19,7 +19,9 @@
     "evals": "tsx --conditions=react-server --env-file=.env.local evals/run.ts",
     "ai:capture": "tsx --conditions=react-server --env-file=.env.local scripts/capture-ai.ts",
     "report:read": "tsx --conditions=react-server --env-file=.env.local scripts/read-report.ts",
-    "universe:members": "tsx --env-file=.env.local scripts/universe/members.ts"
+    "universe:members": "tsx --env-file=.env.local scripts/universe/members.ts",
+    "universe:capture": "tsx --env-file=.env.local scripts/universe/capture.ts",
+    "universe:report": "tsx --conditions=react-server --env-file=.env.local scripts/universe/report.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",
