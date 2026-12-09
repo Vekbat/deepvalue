@@ -147,7 +147,7 @@
      "pass": true
     }
    },
-   "review": "The filings as read give no D&A for the last twelve months, so the models take it as zero."
+   "review": "The filings as read give no D&A for the last twelve months, so the models take it as zero. One more check failed too."
   },
   {
    "ticker": "ABT",
@@ -424,7 +424,7 @@
    "sic": "4931",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "covered-with-review",
+   "state": "covered-different-lens",
    "addedToIndex": "1991-09-19",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:35.024Z",
@@ -456,7 +456,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF gives no positive value for the shares."
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "AEP",
@@ -465,7 +465,7 @@
    "sic": "4911",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-different-lens",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:36.067Z",
@@ -495,7 +495,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "AFL",
@@ -619,7 +620,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF gives no positive value for the shares."
+   "review": "Capex is above EBITDA in every projected year (1.5bn against 369m in the first), so unlevered free cash flow is negative throughout. One more check failed too."
   },
   {
    "ticker": "ALGN",
@@ -814,7 +815,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.14x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 0.14x the share price: market value is 61x EBITDA against the DCF's 7.8x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "AME",
@@ -948,7 +949,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.30x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 0.30x the share price: unlevered free cash flow is 21% of EBITDA over the forecast, capex taking 75%."
   },
   {
    "ticker": "ANET",
@@ -1069,7 +1070,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 3.76x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 3.76x the share price: market value is 3.1x EBITDA against the DCF's 9.4x: the price expects a decline the forecast does not."
   },
   {
    "ticker": "APD",
@@ -1109,7 +1110,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.22x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "Capex is above EBITDA in every projected year (6.4bn against 5.3bn in the first), so unlevered free cash flow is negative throughout. 2 more checks failed too."
   },
   {
    "ticker": "APH",
@@ -1236,7 +1237,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 3.41x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 3.41x the share price: market value is 3.6x EBITDA against the DCF's 9.4x: the price expects a decline the forecast does not."
   },
   {
    "ticker": "ARE",
@@ -1269,7 +1270,7 @@
    "sic": "4924",
    "group": "Gas Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-different-lens",
    "addedToIndex": "2019-02-15",
    "fiscalYearEnd": "0930",
    "capturedAt": "2026-12-09T07:25:37.925Z",
@@ -1299,7 +1300,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "AVGO",
@@ -1382,7 +1384,7 @@
    "sic": "4941",
    "group": "Water Utilities",
    "gicsSector": "Utilities",
-   "state": "covered-with-review",
+   "state": "covered-different-lens",
    "addedToIndex": "2016-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:38.042Z",
@@ -1414,7 +1416,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.17x the share price, outside the 0.33x to 3x a default should land in."
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "AXON",
@@ -1455,7 +1457,7 @@
      "pass": true
     }
    },
-   "review": "The market values the company at 175.7x EBITDA, outside the 2x to 100x a correct EBITDA, debt and share count give. One more check failed too."
+   "review": "The terminal value is 119% of enterprise value: the projected years' cash flow is −392m in present value, so the whole value is the terminal year's. 2 more checks failed too."
   },
   {
    "ticker": "AXP",
@@ -1542,7 +1544,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF gives no positive value for the shares."
+   "review": "EBITDA is negative in every projected year, so unlevered free cash flow is too. One more check failed too."
   },
   {
    "ticker": "BAC",
@@ -1744,7 +1746,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF gives no positive value for the shares."
+   "review": "Capex is above EBITDA in every projected year (201m against 175m in the first), so unlevered free cash flow is negative throughout. One more check failed too."
   },
   {
    "ticker": "BEN",
@@ -2256,7 +2258,7 @@
    "cik": "0000018230",
    "sic": "3531",
    "group": "Construction Machinery & Heavy Transportation Equipment",
-   "state": "covered",
+   "state": "covered-different-lens",
    "featured": true,
    "fiscalYearEnd": "1231",
    "gicsSector": "Industrials",
@@ -2285,7 +2287,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "lens": "An industrial with a captive finance arm: the filings mix the finance arm's debt and interest with the industrial business's, so it is valued mainly on the comparables; the DCF is shown beside them."
   },
   {
    "ticker": "CB",
@@ -2474,7 +2477,7 @@
    "sic": "4911",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-different-lens",
    "addedToIndex": "2022-02-02",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:39.756Z",
@@ -2501,7 +2504,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "CF",
@@ -2660,7 +2664,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 5.28x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 5.28x the share price: market value is 6.4x EBITDA against the DCF's 11x: the price expects a decline the forecast does not."
   },
   {
    "ticker": "CI",
@@ -2669,7 +2673,7 @@
    "sic": "6324",
    "group": "Health Care Services",
    "gicsSector": "Health Care",
-   "state": "covered-with-review",
+   "state": "covered-different-lens",
    "addedToIndex": "1976-06-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:40.208Z",
@@ -2697,7 +2701,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 4.14x the share price, outside the 0.33x to 3x a default should land in."
+   "lens": "A managed care insurer: its investments back medical reserves and its margin is regulated, so it is valued mainly on P/E; the DCF is shown beside it."
   },
   {
    "ticker": "CIEN",
@@ -2736,7 +2740,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.09x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 0.09x the share price: market value is 35x EBITDA against the DCF's 3.5x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "CINF",
@@ -2863,7 +2867,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 5.05x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 5.05x the share price: market value is 5.0x EBITDA against the DCF's 17x: the price expects a decline the forecast does not."
   },
   {
    "ticker": "CME",
@@ -2958,7 +2962,7 @@
    "sic": "4931",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "covered-with-review",
+   "state": "covered-different-lens",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:41.066Z",
@@ -2990,7 +2994,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF gives no positive value for the shares."
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "CNC",
@@ -2999,7 +3003,7 @@
    "sic": "6324",
    "group": "Managed Health Care",
    "gicsSector": "Health Care",
-   "state": "covered-with-review",
+   "state": "covered-different-lens",
    "addedToIndex": "2016-03-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:41.111Z",
@@ -3029,7 +3033,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 3.15x the share price, outside the 0.33x to 3x a default should land in."
+   "lens": "A managed care insurer: its investments back medical reserves and its margin is regulated, so it is valued mainly on P/E; the DCF is shown beside it."
   },
   {
    "ticker": "CNP",
@@ -3038,7 +3042,7 @@
    "sic": "4911",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "covered-with-review",
+   "state": "covered-different-lens",
    "addedToIndex": "1985-07-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:41.454Z",
@@ -3070,7 +3074,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF gives no positive value for the shares."
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "COF",
@@ -3091,13 +3095,13 @@
    "sic": "3827",
    "group": "Electronic Components",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2026-03-23",
    "fiscalYearEnd": "0630",
-   "capturedAt": "2026-12-09T07:25:41.502Z",
+   "capturedAt": "2026-12-09T08:19:04.808Z",
    "flags": [
     "operating-income-derived (FY2026)",
-    "terminal value -337.7% of EV"
+    "DCF 0.18x the share price"
    ],
    "gates": {
     "history": {
@@ -3121,7 +3125,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default DCF is 0.18x the share price: unlevered free cash flow is 13% of EBITDA over the forecast, capex taking 56%."
   },
   {
    "ticker": "COIN",
@@ -3514,7 +3519,7 @@
      "pass": true
     }
    },
-   "review": "The market values the company at 898.0x EBITDA, outside the 2x to 100x a correct EBITDA, debt and share count give. One more check failed too."
+   "review": "Unlevered free cash flow (544m) is above EBITDA (181m) in 2027: working capital releases 747m and tax is a credit of 76m. 3 more checks failed too."
   },
   {
    "ticker": "CSCO",
@@ -3590,7 +3595,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.21x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "Capex is above EBITDA in every projected year (573m against 386m in the first), so unlevered free cash flow is negative throughout. 2 more checks failed too."
   },
   {
    "ticker": "CSX",
@@ -3738,7 +3743,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF gives no positive value for the shares."
+   "review": "The terminal value is 37,848% of enterprise value: the projected years' cash flow is −852m in present value, so the whole value is the terminal year's. One more check failed too."
   },
   {
    "ticker": "CVS",
@@ -3775,7 +3780,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 3.03x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 3.03x the share price: market value is 6.1x EBITDA against the DCF's 17x: the price expects a decline the forecast does not."
   },
   {
    "ticker": "CVX",
@@ -3822,7 +3827,7 @@
    "sic": "4911",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "covered-with-review",
+   "state": "covered-different-lens",
    "addedToIndex": "2016-11-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:45.194Z",
@@ -3854,7 +3859,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF gives no positive value for the shares."
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "DAL",
@@ -3929,7 +3934,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.19x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "Unlevered free cash flow (1.6bn) is above EBITDA (1.0bn) in 2026: working capital releases 879m. One more check failed too."
   },
   {
    "ticker": "DD",
@@ -4007,7 +4012,7 @@
      "pass": true
     }
    },
-   "review": "The market values the company at 381.4x EBITDA, outside the 2x to 100x a correct EBITDA, debt and share count give. One more check failed too."
+   "review": "Unlevered free cash flow (269m) is above EBITDA (94m) in 2026: working capital releases 248m. 2 more checks failed too."
   },
   {
    "ticker": "DE",
@@ -4016,7 +4021,7 @@
    "sic": "3523",
    "group": "Agricultural & Farm Machinery",
    "gicsSector": "Industrials",
-   "state": "covered",
+   "state": "covered-different-lens",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1031",
    "capturedAt": "2026-12-09T07:25:46.435Z",
@@ -4046,7 +4051,8 @@
      "pass": true
     }
    },
-   "note": "Debt is the consolidated figure, John Deere Financial's borrowings included: Deere's filings do not separate equipment operations' debt from the finance arm's, so net debt is larger than a banker's industrial-only figure would be."
+   "note": "Debt is the consolidated figure, John Deere Financial's borrowings included: Deere's filings do not separate equipment operations' debt from the finance arm's, so net debt is larger than a banker's industrial-only figure would be.",
+   "lens": "An industrial with a captive finance arm: the filings mix the finance arm's debt and interest with the industrial business's, so it is valued mainly on the comparables; the DCF is shown beside them."
   },
   {
    "ticker": "DECK",
@@ -4437,7 +4443,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.33x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 0.33x the share price: unlevered free cash flow is 33% of EBITDA over the forecast, capex taking 59%."
   },
   {
    "ticker": "DPZ",
@@ -4518,7 +4524,7 @@
    "sic": "4911",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "covered-with-review",
+   "state": "covered-different-lens",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:47.704Z",
@@ -4549,7 +4555,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF gives no positive value for the shares."
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "DUK",
@@ -4558,7 +4564,7 @@
    "sic": "4931",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-different-lens",
    "addedToIndex": "1976-06-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:48.162Z",
@@ -4588,7 +4594,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "DVA",
@@ -4625,7 +4632,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 3.01x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 3.01x the share price: the discount rate of 6.8% rests on a 52% debt weight."
   },
   {
    "ticker": "DVN",
@@ -4776,7 +4783,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF gives no positive value for the shares."
+   "review": "EBITDA is negative in every projected year, so unlevered free cash flow is too. One more check failed too."
   },
   {
    "ticker": "ECL",
@@ -4821,7 +4828,7 @@
    "sic": "4931",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "covered-with-review",
+   "state": "covered-different-lens",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:48.776Z",
@@ -4852,7 +4859,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.05x the share price, outside the 0.33x to 3x a default should land in."
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "EFX",
@@ -4909,7 +4916,7 @@
    "sic": "4911",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-different-lens",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:48.873Z",
@@ -4938,7 +4945,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "EL",
@@ -4977,7 +4985,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.27x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 0.27x the share price: market value is 25x EBITDA against the DCF's 8.3x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "ELV",
@@ -4986,7 +4994,7 @@
    "sic": "6324",
    "group": "Managed Health Care",
    "gicsSector": "Health Care",
-   "state": "covered",
+   "state": "covered-different-lens",
    "addedToIndex": "2002-07-25",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:48.980Z",
@@ -5013,7 +5021,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "lens": "A managed care insurer: its investments back medical reserves and its margin is regulated, so it is valued mainly on P/E; the DCF is shown beside it."
   },
   {
    "ticker": "EME",
@@ -5192,7 +5201,7 @@
    "sic": "4911",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-different-lens",
    "addedToIndex": "2009-07-24",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:49.864Z",
@@ -5221,7 +5230,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "ESS",
@@ -5280,7 +5290,7 @@
    "sic": "4911",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-different-lens",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:51.904Z",
@@ -5310,7 +5320,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "EVRG",
@@ -5319,7 +5330,7 @@
    "sic": "4931",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "covered-with-review",
+   "state": "covered-different-lens",
    "addedToIndex": "2018-06-05",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:51.944Z",
@@ -5351,7 +5362,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF gives no positive value for the shares."
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "EW",
@@ -5396,7 +5407,7 @@
    "sic": "4931",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "covered-with-review",
+   "state": "covered-different-lens",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:52.142Z",
@@ -5428,7 +5439,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.04x the share price, outside the 0.33x to 3x a default should land in."
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "EXE",
@@ -5701,7 +5712,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.18x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 0.18x the share price: unlevered free cash flow is 18% of EBITDA over the forecast, capex taking 54%."
   },
   {
    "ticker": "FDS",
@@ -5824,7 +5835,7 @@
    "sic": "4911",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-different-lens",
    "addedToIndex": "1997-11-28",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:53.369Z",
@@ -5853,7 +5864,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "FERG",
@@ -6002,7 +6014,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 3.03x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 3.03x the share price: market value is 7.1x EBITDA against the DCF's 13x: the price expects a decline the forecast does not."
   },
   {
    "ticker": "FISV",
@@ -6041,7 +6053,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 4.80x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 4.80x the share price: market value is 6.0x EBITDA against the DCF's 18x: the price expects a decline the forecast does not."
   },
   {
    "ticker": "FITB",
@@ -6512,7 +6524,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.15x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 0.15x the share price: market value is 43x EBITDA against the DCF's 3.6x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "GILD",
@@ -6588,7 +6600,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 3.21x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 3.21x the share price: the discount rate is 6.2%, 3.7 points above terminal growth."
   },
   {
    "ticker": "GL",
@@ -6639,7 +6651,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.15x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 0.15x the share price: market value is 22x EBITDA against the DCF's 4.8x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "GM",
@@ -6648,7 +6660,7 @@
    "sic": "3711",
    "group": "Automobile Manufacturers",
    "gicsSector": "Consumer Discretionary",
-   "state": "covered",
+   "state": "covered-different-lens",
    "addedToIndex": "2013-06-06",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:55.673Z",
@@ -6676,7 +6688,8 @@
      "pass": true
     }
    },
-   "note": "Debt and cash are the consolidated figures, GM Financial's borrowings included: GM's filings separate the two businesses' debt but not their cash, so net debt is larger than a banker's automotive-only figure would be."
+   "note": "Debt and cash are the consolidated figures, GM Financial's borrowings included: GM's filings separate the two businesses' debt but not their cash, so net debt is larger than a banker's automotive-only figure would be.",
+   "lens": "An industrial with a captive finance arm: the filings mix the finance arm's debt and interest with the industrial business's, so it is valued mainly on the comparables; the DCF is shown beside them."
   },
   {
    "ticker": "GNRC",
@@ -6988,7 +7001,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.30x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 0.30x the share price: the forecast's first-year EBITDA of 741m is 51% of the last twelve months' 1.5bn."
   },
   {
    "ticker": "HBAN",
@@ -7490,7 +7503,7 @@
    "sic": "6324",
    "group": "Managed Health Care",
    "gicsSector": "Health Care",
-   "state": "covered",
+   "state": "covered-different-lens",
    "addedToIndex": "2012-12-10",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:57.299Z",
@@ -7517,7 +7530,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "lens": "A managed care insurer: its investments back medical reserves and its margin is regulated, so it is valued mainly on P/E; the DCF is shown beside it."
   },
   {
    "ticker": "HWM",
@@ -7764,7 +7778,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.28x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 0.28x the share price: market value is 26x EBITDA against the DCF's 7.6x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "INCY",
@@ -7840,7 +7854,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF gives no positive value for the shares."
+   "review": "Capex is above EBITDA in every projected year (22.8bn against 9.5bn in the first), so unlevered free cash flow is negative throughout. One more check failed too."
   },
   {
    "ticker": "INTU",
@@ -7929,7 +7943,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF gives no positive value for the shares."
+   "review": "The default DCF gives no positive value for the shares: net debt and other claims of 9.2bn exceed the DCF's enterprise value of 8.4bn."
   },
   {
    "ticker": "IQV",
@@ -8379,7 +8393,7 @@
    "state": "covered",
    "addedToIndex": "2022-06-21",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:58.978Z",
+   "capturedAt": "2026-12-09T08:19:04.871Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8783,7 +8797,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 3.71x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 3.71x the share price: the forecast lifts EBITDA from 1.9bn over the last twelve months to 4.4bn in its first year."
   },
   {
    "ticker": "LH",
@@ -8967,7 +8981,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF gives no positive value for the shares."
+   "review": "Capex is above EBITDA in every projected year (558m against 343m in the first), so unlevered free cash flow is negative throughout. 2 more checks failed too."
   },
   {
    "ticker": "LLY",
@@ -9051,7 +9065,7 @@
    "sic": "4931",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "covered-with-review",
+   "state": "covered-different-lens",
    "addedToIndex": "2016-07-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:00.531Z",
@@ -9084,7 +9098,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF gives no positive value for the shares."
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "LOW",
@@ -9193,7 +9207,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 3.61x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 3.61x the share price: market value is 3.7x EBITDA against the DCF's 15x: the price expects a decline the forecast does not."
   },
   {
    "ticker": "LUV",
@@ -9233,7 +9247,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF gives no positive value for the shares."
+   "review": "The terminal value is −33% of enterprise value: the projected years' cash flow (−1.4bn in present value) outweighs it and enterprise value is −1.1bn. One more check failed too."
   },
   {
    "ticker": "LVS",
@@ -9476,7 +9490,7 @@
    "fiscalYearEnd": "1231",
    "gicsSector": "Consumer Discretionary",
    "addedToIndex": "1970-06-30",
-   "capturedAt": "2026-12-09T07:26:01.646Z",
+   "capturedAt": "2026-12-09T08:19:04.917Z",
    "flags": [
     "share-count-rescaled"
    ],
@@ -9539,7 +9553,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.32x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 0.32x the share price: market value is 20x EBITDA against the DCF's 8.2x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "MCK",
@@ -9771,7 +9785,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 3.64x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 3.64x the share price: market value is 5.8x EBITDA against the DCF's 15x: the price expects a decline the forecast does not."
   },
   {
    "ticker": "MKC",
@@ -9846,7 +9860,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.05x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 0.05x the share price: market value is 25x EBITDA against the DCF's 7.2x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "MMM",
@@ -9885,7 +9899,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.10x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 0.10x the share price: the forecast's first-year EBITDA of 3.1bn is 50% of the last twelve months' 6.2bn."
   },
   {
    "ticker": "MNST",
@@ -9997,7 +10011,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.18x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 0.18x the share price: unlevered free cash flow is 14% of EBITDA over the forecast, capex taking 68%."
   },
   {
    "ticker": "MPC",
@@ -10070,7 +10084,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.25x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 0.25x the share price: market value is 53x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "MRK",
@@ -10149,7 +10163,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF gives no positive value for the shares."
+   "review": "EBITDA is negative in every projected year, so unlevered free cash flow is too. One more check failed too."
   },
   {
    "ticker": "MRSH",
@@ -10200,7 +10214,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.19x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 0.19x the share price: market value is 42x EBITDA against the DCF's 8.1x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "MS",
@@ -10411,7 +10425,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.33x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 0.33x the share price: unlevered free cash flow is 8% of EBITDA over the forecast, capex taking 80%."
   },
   {
    "ticker": "NCLH",
@@ -10504,7 +10518,7 @@
    "sic": "4911",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "covered-with-review",
+   "state": "covered-different-lens",
    "addedToIndex": "1976-06-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:04.120Z",
@@ -10537,7 +10551,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF gives no positive value for the shares."
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "NEM",
@@ -10621,7 +10635,7 @@
    "sic": "4931",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-different-lens",
    "addedToIndex": "2000-11-02",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:04.265Z",
@@ -10651,7 +10665,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "NKE",
@@ -10771,7 +10786,7 @@
    "sic": "4911",
    "group": "Independent Power Producers & Energy Traders",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-different-lens",
    "addedToIndex": "2010-01-29",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:04.445Z",
@@ -10798,7 +10813,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "NSC",
@@ -11198,7 +11214,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.21x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "Unlevered free cash flow (567m) is above EBITDA (330m) in 2027: working capital releases 297m. One more check failed too."
   },
   {
    "ticker": "OMC",
@@ -11281,7 +11297,7 @@
    "sic": "7372",
    "group": "Application Software",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1989-08-31",
    "fiscalYearEnd": "0531",
    "capturedAt": "2026-12-09T07:26:05.155Z",
@@ -11311,7 +11327,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "Capex is above EBITDA in every projected year (34.9bn against 34.3bn in the first), so unlevered free cash flow is negative throughout. One more check failed too."
   },
   {
    "ticker": "ORLY",
@@ -11461,7 +11478,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.02x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "Capex is above EBITDA in every projected year (344m against 338m in the first), so unlevered free cash flow is negative throughout. 2 more checks failed too."
   },
   {
    "ticker": "PANW",
@@ -11500,7 +11517,7 @@
      "pass": true
     }
    },
-   "review": "The market values the company at 238.0x EBITDA, outside the 2x to 100x a correct EBITDA, debt and share count give. One more check failed too."
+   "review": "Market value is 238x EBITDA over the last twelve months, outside the 2x to 100x a correct EBITDA, debt and share count give. One more check failed too."
   },
   {
    "ticker": "PAYX",
@@ -11584,7 +11601,7 @@
    "sic": "4931",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "covered-with-review",
+   "state": "covered-different-lens",
    "addedToIndex": "2022-10-03",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:07.202Z",
@@ -11617,7 +11634,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF gives no positive value for the shares."
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "PEG",
@@ -11626,7 +11643,7 @@
    "sic": "4931",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-different-lens",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:07.255Z",
@@ -11655,7 +11672,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "PEP",
@@ -11952,7 +11970,7 @@
      "pass": true
     }
    },
-   "review": "The market values the company at 137.0x EBITDA, outside the 2x to 100x a correct EBITDA, debt and share count give. One more check failed too."
+   "review": "Market value is 137x EBITDA over the last twelve months, outside the 2x to 100x a correct EBITDA, debt and share count give. One more check failed too."
   },
   {
    "ticker": "PM",
@@ -12045,7 +12063,7 @@
    "sic": "4911",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "covered-with-review",
+   "state": "covered-different-lens",
    "addedToIndex": "1999-10-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:07.750Z",
@@ -12077,7 +12095,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.01x the share price, outside the 0.33x to 3x a default should land in."
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "PODD",
@@ -12160,7 +12178,7 @@
    "sic": "4911",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "covered-with-review",
+   "state": "covered-different-lens",
    "addedToIndex": "2001-10-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:07.918Z",
@@ -12192,7 +12210,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.15x the share price, outside the 0.33x to 3x a default should land in."
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "PRU",
@@ -13175,7 +13193,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 3.07x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 3.07x the share price: market value is 2.6x EBITDA against the DCF's 9.1x: the price expects a decline the forecast does not."
   },
   {
    "ticker": "SN",
@@ -13330,7 +13348,7 @@
    "sic": "4911",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-different-lens",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:09.652Z",
@@ -13360,7 +13378,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "SOLV",
@@ -13456,7 +13475,7 @@
    "sic": "4932",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "covered-with-review",
+   "state": "covered-different-lens",
    "addedToIndex": "2017-03-17",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:09.991Z",
@@ -13489,7 +13508,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF gives no positive value for the shares."
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "STE",
@@ -13612,7 +13631,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.14x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 0.14x the share price: the forecast's first-year EBITDA of 2.6bn is 46% of the last twelve months' 5.7bn."
   },
   {
    "ticker": "STZ",
@@ -14023,7 +14042,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.28x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 0.28x the share price: the discount rate is 11.4%."
   },
   {
    "ticker": "TFC",
@@ -14463,7 +14482,7 @@
      "pass": true
     }
    },
-   "review": "The market values the company at 147.6x EBITDA, outside the 2x to 100x a correct EBITDA, debt and share count give. One more check failed too."
+   "review": "Market value is 148x EBITDA over the last twelve months, outside the 2x to 100x a correct EBITDA, debt and share count give. One more check failed too."
   },
   {
    "ticker": "TSN",
@@ -14572,7 +14591,7 @@
      "pass": true
     }
    },
-   "review": "The market values the company at 1163.5x EBITDA, outside the 2x to 100x a correct EBITDA, debt and share count give. One more check failed too."
+   "review": "Unlevered free cash flow (843m) is above EBITDA (647m) in 2027: working capital releases 211m and tax is a credit of 188m. 2 more checks failed too."
   },
   {
    "ticker": "TWLO",
@@ -14611,7 +14630,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.14x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "Unlevered free cash flow (178m) is above EBITDA (171m) in 2026: tax is a credit of 61m. One more check failed too."
   },
   {
    "ticker": "TXN",
@@ -14648,7 +14667,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.21x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 0.21x the share price: unlevered free cash flow is 25% of EBITDA over the forecast, capex taking 62%."
   },
   {
    "ticker": "TXT",
@@ -14889,7 +14908,7 @@
    "cik": "0000731766",
    "sic": "6324",
    "group": "Managed Health Care",
-   "state": "covered",
+   "state": "covered-different-lens",
    "featured": true,
    "fiscalYearEnd": "1231",
    "gicsSector": "Health Care",
@@ -14918,7 +14937,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "lens": "A managed care insurer: its investments back medical reserves and its margin is regulated, so it is valued mainly on P/E; the DCF is shown beside it."
   },
   {
    "ticker": "UNP",
@@ -15396,7 +15416,7 @@
    "sic": "4911",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "covered",
+   "state": "covered-different-lens",
    "addedToIndex": "2024-05-08",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:15.229Z",
@@ -15423,7 +15443,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "VTR",
@@ -15595,7 +15616,7 @@
    "state": "covered",
    "addedToIndex": "2002-01-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:16.045Z",
+   "capturedAt": "2026-12-09T08:19:05.211Z",
    "flags": [
     "share-count-rescaled"
    ],
@@ -15630,7 +15651,7 @@
    "sic": "7374",
    "group": "Application Software",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2024-12-23",
    "fiscalYearEnd": "0131",
    "capturedAt": "2026-12-09T07:26:16.217Z",
@@ -15657,7 +15678,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "Unlevered free cash flow (1.4bn) is above EBITDA (1.3bn) in 2027: working capital releases 650m."
   },
   {
    "ticker": "WDC",
@@ -15696,7 +15718,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.11x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 0.11x the share price: the forecast's first-year EBITDA of 2.5bn is 41% of the last twelve months' 6.1bn."
   },
   {
    "ticker": "WEC",
@@ -15705,7 +15727,7 @@
    "sic": "4931",
    "group": "Electric Utilities",
    "gicsSector": "Utilities",
-   "state": "covered-with-review",
+   "state": "covered-different-lens",
    "addedToIndex": "2008-10-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:16.669Z",
@@ -15737,7 +15759,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.19x the share price, outside the 0.33x to 3x a default should land in."
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "WELL",
@@ -16025,7 +16047,7 @@
    "sic": "4931",
    "group": "Multi-Utilities",
    "gicsSector": "Utilities",
-   "state": "covered-with-review",
+   "state": "covered-different-lens",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:18.956Z",
@@ -16058,7 +16080,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF gives no positive value for the shares."
+   "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
    "ticker": "XOM",
@@ -16144,7 +16166,7 @@
    "state": "covered-with-review",
    "addedToIndex": "2025-07-23",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:19.103Z",
+   "capturedAt": "2026-12-09T08:19:05.253Z",
    "flags": [],
    "gates": {
     "history": {
@@ -16169,7 +16191,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF comes out at 0.21x the share price, outside the 0.33x to 3x a default should land in."
+   "review": "The default DCF is 0.21x the share price: market value is 29x EBITDA against the DCF's 5.0x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "YUM",
