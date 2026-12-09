@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { balanceSheet, cashFlowStatement, incomeStatement } from "@/engines/shared/financials";
 import type { CompanyFinancials, DataWarning, SourcedBalanceSheet, SourcedIncomeStatement, SourcedValue } from "@/data/model";
 import { dataGates } from "../../scripts/universe/gates";
@@ -88,5 +88,29 @@ describe("shares gate", () => {
   it("fails only on a share count the mapping found inconsistent", () => {
     expect(dataGates(company({ warnings: [warning("eps-numerator-differs")] })).shares.pass).toBe(true);
     expect(dataGates(company({ warnings: [warning("share-count-inconsistent")] })).shares).toMatchObject({ pass: false, detail: expect.stringContaining("FY2025") });
+  });
+});
+
+// The report loads the workspace, which is server-only; the bridge check is pure.
+vi.mock("server-only", () => ({}));
+
+describe("the equity bridge check", async () => {
+  const { bridgeFlag } = await import("../../scripts/universe/report");
+  const settings = { netDebt: 1500, otherAdjustments: 0, preferredEquity: 0, pensionDeficit: 0, leaseLiabilities: 2200, minorityInterest: 0 } as Parameters<typeof bridgeFlag>[2];
+
+  it("flags a bridge that takes off far more than net debt and the claims on the balance sheet (Live Nation's minorities at 300x)", () => {
+    // Enterprise value 37,960 and equity value −54,274: 92,234 taken off against 1,500 + 1,878 + 2,200.
+    expect(bridgeFlag(37960, -54274, settings, true, 1878)).toBe("equity bridge deducts 92,234m against 5,578m of net debt, minority book, preferred, pension and leases");
+  });
+
+  it("passes a bridge within a quarter of them, and one that takes off less", () => {
+    expect(bridgeFlag(37960, 37960 - 6500, settings, true, 1878)).toBeNull();
+    expect(bridgeFlag(37960, 37960 - 1500, settings, true, 1878)).toBeNull();
+  });
+
+  it("measures a company holding net cash against the cash it holds (CrowdStrike)", () => {
+    const netCash = { ...settings, netDebt: -4620, leaseLiabilities: 77 };
+    expect(bridgeFlag(-2323, -52268, netCash, true, 41)).toMatch(/^equity bridge deducts 49,945m against -4,502m/);
+    expect(bridgeFlag(-2323, -2323 + 4500, netCash, true, 41)).toBeNull();
   });
 });

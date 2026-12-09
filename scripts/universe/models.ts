@@ -6,6 +6,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { toHistoricalFinancials } from "../../src/data/model";
 import type { CompanySnapshot } from "../../src/data/providers/demo";
+import { adjustedFinancials } from "../../src/workspace/adjustments";
 import { assembleWorkspace } from "../../src/workspace/load";
 import { evaluate } from "../../src/workspace/model";
 import { DEMO_DIR } from "./manifest";
@@ -20,7 +21,8 @@ async function main(): Promise<void> {
   for (const ticker of tickers) {
     const snapshot = JSON.parse(await readFile(`${DEMO_DIR}${ticker}.json`, "utf8")) as CompanySnapshot;
     const data = await assembleWorkspace(snapshot.financials, snapshot.quote, { financials: "saved", prices: "saved", demoFinancials: true, demoPrices: true });
-    const results = evaluate(toHistoricalFinancials(snapshot.financials), snapshot.quote, data.defaults);
+    // On adjusted EBITDA (one-offs out), as the app evaluates.
+    const results = evaluate(adjustedFinancials(toHistoricalFinancials(snapshot.financials), data.defaults.ebitdaAdjustments), snapshot.quote, data.defaults);
     const dcf = results.dcf.base;
     const h = results.dcfHistoricals;
     const p = dcf.projectedFinancials;
@@ -37,6 +39,14 @@ async function main(): Promise<void> {
       terminalGrowth: r((data.defaults.dcf.terminalGrowthRate ?? 0) * 100, 2),
       terminalShareOfEV: r(dcf.terminalValue.tvAsPctOfEV * 100, 1),
       impliedExitMultiple: r(dcf.terminalValue.impliedExitMultipleFromPerpetuit, 1),
+      bridge_millions: {
+        netDebt: m(data.defaults.dcf.netDebt - (data.defaults.investmentsAsCash ? data.defaults.dcf.otherAdjustments : 0)),
+        minorityClaim: m(data.defaults.dcf.minorityInterest),
+        preferred: m(data.defaults.dcf.preferredEquity),
+        pension: m(data.defaults.dcf.pensionDeficit),
+        equityInvestments: m(data.defaults.dcf.equityInvestments),
+      },
+      preTaxCostOfDebt: r(data.defaults.dcf.preTaxCostOfDebt * 100, 2),
       enterpriseValue: m(dcf.enterpriseValue),
       equityValue: m(dcf.equityValue),
       valuePerShare: r(dcf.impliedSharePrice, 2),

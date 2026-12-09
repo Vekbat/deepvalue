@@ -16,8 +16,9 @@ import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { toHistoricalFinancials, type CompanyFinancials, type SourcedValue } from "../../src/data/model";
 import type { CompanySnapshot } from "../../src/data/providers/demo";
+import { adjustedFinancials } from "../../src/workspace/adjustments";
 import { assembleWorkspace } from "../../src/workspace/load";
-import { evaluate } from "../../src/workspace/model";
+import { evaluate, type DcfSettings } from "../../src/workspace/model";
 import { dataGates } from "./gates";
 import { DEMO_DIR, readManifest, writeManifest, type GateResult, type ManifestEntry } from "./manifest";
 
@@ -69,6 +70,25 @@ export function dataFlags(company: CompanyFinancials): string[] {
   return [...new Set(flags)];
 }
 
+/** How far the equity bridge's deductions may exceed net debt and the claims on the balance sheet before it is flagged. */
+export const BRIDGE_TOLERANCE = 0.25;
+
+/**
+ * The equity bridge check: what the DCF takes off enterprise value to reach equity value, against net debt plus
+ * the minorities' book value, preferred stock, the pension deficit and lease liabilities, all in $ millions. A
+ * bridge that takes off more than a quarter beyond those has a claim valued out of all proportion (minorities at
+ * a P/E of hundreds, Live Nation's 92bn against 6bn). Null when it passes.
+ */
+export function bridgeFlag(enterpriseValue: number, equityValue: number, settings: DcfSettings, investmentsAsCash: boolean, minorityBook: number): string | null {
+  if (!Number.isFinite(enterpriseValue) || !Number.isFinite(equityValue)) return null;
+  const deductions = enterpriseValue - equityValue;
+  const netDebt = settings.netDebt - (investmentsAsCash ? settings.otherAdjustments : 0);
+  const expected = netDebt + Math.max(minorityBook, 0) + settings.preferredEquity + Math.max(settings.pensionDeficit, 0) + Math.max(settings.leaseLiabilities, 0);
+  if (deductions - expected <= BRIDGE_TOLERANCE * Math.abs(expected)) return null;
+  const m = (x: number): string => `${Math.round(x).toLocaleString("en-US")}m`;
+  return `equity bridge deducts ${m(deductions)} against ${m(expected)} of net debt, minority book, preferred, pension and leases`;
+}
+
 /** Runs the default models: the DCF must compute, and the LBO solve or say why it cannot. */
 async function modelChecks(snapshot: CompanySnapshot): Promise<{ gate: GateResult; flags: string[] }> {
   const flags: string[] = [];
@@ -79,7 +99,9 @@ async function modelChecks(snapshot: CompanySnapshot): Promise<{ gate: GateResul
       demoFinancials: true,
       demoPrices: true,
     });
-    const financials = toHistoricalFinancials(snapshot.financials);
+    // The app evaluates on adjusted EBITDA (one-offs out), so the checks do too.
+    const filed = toHistoricalFinancials(snapshot.financials);
+    const financials = adjustedFinancials(filed, data.defaults.ebitdaAdjustments);
     const results = evaluate(financials, snapshot.quote, data.defaults);
     const dcf = results.dcf.base;
     if (!Number.isFinite(dcf.enterpriseValue) || !Number.isFinite(dcf.impliedSharePrice)) {
@@ -90,6 +112,9 @@ async function modelChecks(snapshot: CompanySnapshot): Promise<{ gate: GateResul
     const tvShare = dcf.terminalValue.tvAsPctOfEV;
     if (tvShare > 0.95 || tvShare < 0) flags.push(`terminal value ${pct(tvShare)} of EV`);
     if (dcf.impliedSharePrice <= 0) flags.push(`DCF value per share ${dcf.impliedSharePrice.toFixed(2)}`);
+    const sheet = filed.ltm.balanceSheet ?? filed.annual.balanceSheets.at(-1);
+    const bridge = bridgeFlag(dcf.enterpriseValue, dcf.equityValue, data.defaults.dcf, data.defaults.investmentsAsCash, (sheet?.minorityInterest ?? 0) / 1e6);
+    if (bridge) flags.push(bridge);
     const price = snapshot.quote?.price;
     if (price && dcf.impliedSharePrice > 0) {
       const ratio = dcf.impliedSharePrice / price;
