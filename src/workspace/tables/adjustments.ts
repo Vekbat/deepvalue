@@ -41,11 +41,24 @@ const SPECS: AdjustmentSpec[] = [
   { field: "other", label: "Plus: other adjustments", basis: "Starting value: none. Add any other one-off item you find in the filings; a negative amount is taken off." },
 ];
 
+/** The acquired business's EBITDA, for a company that has made an acquisition since its last fiscal year end. */
+export const ACQUIRED_SPEC: AdjustmentSpec = {
+  field: "acquired",
+  label: "Plus: acquired business's EBITDA (pro forma)",
+  basis:
+    "Starting value: none. The filings show an acquisition since the last fiscal year end, whose debt is already on the balance sheet but whose earnings are not yet in the twelve months. Enter the acquired business's last-twelve-months EBITDA to value the company pro forma: it is added to EBITDA for the comparables, the buyout and the DCF, whose revenue grows from a base enlarged at the company's own margin.",
+};
+
+/** The code the data step writes when a company has made an acquisition since its last fiscal year end. */
+export const ACQUISITION_WARNING = "acquisition-since-year-end";
+
 export function ebitdaAdjustmentRows(
   filed: HistoricalFinancials,
   inputs: WorkspaceInputs,
   defaults: WorkspaceInputs,
   edit: Edit,
+  /** The company has made an acquisition since its last fiscal year end: the acquired EBITDA can be entered. */
+  proForma = false,
 ): { columns: SheetColumn[]; rows: SheetRow[]; reported: number | null; adjusted: number | null } {
   const income = filed.ltm.incomeStatement ?? latest(filed.annual.incomeStatements);
   const reported = typeof income?.ebitda === "number" ? income.ebitda / MILLION : null;
@@ -55,8 +68,8 @@ export function ebitdaAdjustmentRows(
   const adjusted = reported !== null ? reported + total : null;
 
   const editable = (spec: AdjustmentSpec): SheetRow => {
-    const value = adjustments[spec.field];
-    const start = defaults.ebitdaAdjustments[spec.field];
+    const value = adjustments[spec.field] ?? 0;
+    const start = defaults.ebitdaAdjustments[spec.field] ?? 0;
     const changed = Math.abs(value - start) > 1e-9;
     return {
       key: spec.field,
@@ -77,10 +90,12 @@ export function ebitdaAdjustmentRows(
     };
   };
 
-  const shown = SPECS.filter((spec) => !spec.optional || Math.abs(defaults.ebitdaAdjustments[spec.field]) > 1e-9 || Math.abs(adjustments[spec.field]) > 1e-9);
+  const shown = SPECS.filter((spec) => !spec.optional || Math.abs(defaults.ebitdaAdjustments[spec.field] ?? 0) > 1e-9 || Math.abs(adjustments[spec.field] ?? 0) > 1e-9);
+  const acquired = proForma || Math.abs(adjustments.acquired ?? 0) > 1e-9;
   const rows: SheetRow[] = [
     { key: "reported", label: "EBITDA as reported", cells: [model(reported, "millions", "Operating income + depreciation and amortization, last twelve months, from the filings.")] },
     ...(adjustments.apply ? shown.map(editable) : []),
+    ...(acquired ? [editable(ACQUIRED_SPEC)] : []),
     {
       key: "adjusted",
       label: adjustments.apply ? "Adjusted EBITDA" : "EBITDA used (no adjustments)",

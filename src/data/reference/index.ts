@@ -297,6 +297,11 @@ export function industryEvToEbitda(industry: string, region: Region = "us"): { v
   return { value: find(MARKET_INDUSTRY)!.evToEbitda!, industry: MARKET_INDUSTRY };
 }
 
+/** What the whole market without financials trades at, EV ÷ EBITDA, in a region's table. */
+export function marketEvToEbitda(region: Region = "us"): { value: number; industry: string } {
+  return industryEvToEbitda(MARKET_INDUSTRY, region);
+}
+
 export function industryBetaForSic(sic: string | null, region: Region = "us"): IndustryBetaMatch {
   const find = (name: string): IndustryBeta | undefined =>
     industryTables(region).betas.industries.find((entry) => entry.industry === name);

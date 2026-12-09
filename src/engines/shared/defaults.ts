@@ -36,10 +36,45 @@ export interface SharedDefaults {
 
 export interface SharedDefaultOptions {
   projectionYears?: ProjectionHorizon;
+  /**
+   * Rough US dollars per unit of the reporting currency, to judge the company's size for the growth cap on large
+   * companies. Default 1 (US dollars); null when the currency is not known, and no size cap is applied.
+   */
+  usdPerUnit?: number | null;
 }
 
 /** Years of history averaged for margins and ratios. */
 const AVERAGING_YEARS = 3;
+/** Years of history growth is compounded over (a four-year rate) and a peak margin is measured against. */
+const CYCLE_YEARS = 5;
+/** The latest operating margin counts as a cyclical peak when above this multiple of its five-year average. */
+export const PEAK_MARGIN_MULTIPLE = 1.5;
+/** ...and only when, within those years, the margin has fallen by at least this share of the latest margin: a cycle. */
+export const CYCLE_FALL_SHARE = 0.5;
+
+/** Revenue, in US dollars, above which first-year growth is held to LARGE_COMPANY_GROWTH. */
+export const LARGE_COMPANY_REVENUE = 50e9;
+/** Revenue, in US dollars, below which only the general cap (30%) applies; the cap slides between the two. */
+export const MID_COMPANY_REVENUE = 10e9;
+/**
+ * First-year growth for a company above $50 billion of revenue. Growing a business that size by more than a tenth
+ * a year means adding, every year, a business as large as a typical S&P 500 member, and few have kept that up;
+ * a four-year rate that high at that size is usually a cycle, an acquisition or one product's surge (NVIDIA's
+ * 68% a year would take 216bn of revenue to 394bn in the first projected year). The projection then fades to the
+ * long-run rate as before.
+ */
+export const LARGE_COMPANY_GROWTH = 0.1;
+
+/**
+ * The most first-year growth starts at for a company of a given revenue, in US dollars: 30% up to $10 billion,
+ * 10% from $50 billion, and between the two a straight line in the logarithm of revenue (20% at about $22 billion).
+ */
+export function growthCapForRevenue(revenueUsd: number): number {
+  if (!(revenueUsd > MID_COMPANY_REVENUE)) return GROWTH_CAP;
+  if (revenueUsd >= LARGE_COMPANY_REVENUE) return LARGE_COMPANY_GROWTH;
+  const position = Math.log(revenueUsd / MID_COMPANY_REVENUE) / Math.log(LARGE_COMPANY_REVENUE / MID_COMPANY_REVENUE);
+  return GROWTH_CAP - position * (GROWTH_CAP - LARGE_COMPANY_GROWTH);
+}
 /** Growth in the final projected year. */
 const TERMINAL_YEAR_GROWTH = 0.03;
 const GROWTH_FLOOR = -0.05;
@@ -67,6 +102,8 @@ const LATEST_MARGIN_SHARE = 0.25;
 const ratioEbitdaMargin = (ratios: YearRatios): number => 1 - ratios.cogs - ratios.sga - ratios.rnd - ratios.other - ratios.sbc;
 
 interface YearRatios {
+  /** Operating income ÷ revenue, as reported (or EBITDA less D&A). */
+  operating: number;
   cogs: number;
   sga: number;
   rnd: number;
@@ -93,16 +130,28 @@ export function generateSharedOperatingDefaults(
   const balanceByYear = new Map(financials.annual.balanceSheets.map((s) => [s.fiscalYear, s]));
 
   // ── Revenue growth: historical compound rate, tapering to a long-run rate ──
+  // The rate over the last four years (five fiscal years), held to 30%, and for a large company less (growthCapForRevenue).
   let startGrowth = 0.05;
   if (income.length >= 2) {
-    const first = income[0]!.revenue!;
-    const last = income[income.length - 1]!.revenue!;
-    const compound = (last / first) ** (1 / (income.length - 1)) - 1;
-    startGrowth = clamp(compound, GROWTH_FLOOR, GROWTH_CAP);
-    if (compound > GROWTH_CAP) {
+    const window = income.slice(-CYCLE_YEARS);
+    const first = window[0]!.revenue!;
+    const last = window[window.length - 1]!.revenue!;
+    const span = window.length - 1;
+    const compound = (last / first) ** (1 / span) - 1;
+    const usdPerUnit = options.usdPerUnit === undefined ? 1 : options.usdPerUnit;
+    const revenueUsd = usdPerUnit !== null ? baseRevenue(financials) * usdPerUnit : null;
+    const sizeCap = revenueUsd !== null ? growthCapForRevenue(revenueUsd) : GROWTH_CAP;
+    startGrowth = clamp(compound, GROWTH_FLOOR, sizeCap);
+    const rate = `${(compound * 100).toFixed(0)}% a year over the last ${span === 1 ? "year" : `${span} years`}`;
+    if (compound > sizeCap && sizeCap < GROWTH_CAP) {
       note(
         "revenueGrowth",
-        `Historical revenue growth of ${(compound * 100).toFixed(0)}% a year is capped at ${GROWTH_CAP * 100}% for the first projected year.`,
+        `Historical revenue growth of ${rate} is held to ${(sizeCap * 100).toFixed(0)}% for the first projected year, then fades to the long-run rate: at ${Math.round(revenueUsd! / 1e9).toLocaleString("en-US")} billion dollars of revenue, growing faster means adding a large company's worth of sales every year, which few companies that size have kept up.`,
+      );
+    } else if (compound > GROWTH_CAP) {
+      note(
+        "revenueGrowth",
+        `Historical revenue growth of ${rate} is capped at ${GROWTH_CAP * 100}% for the first projected year.`,
       );
     }
   } else {
@@ -115,7 +164,7 @@ export function generateSharedOperatingDefaults(
 
   // ── Margin structure, anchored on reported operating income ───────────────
   const ratios: YearRatios[] = [];
-  for (const statement of income.slice(-AVERAGING_YEARS)) {
+  for (const statement of income.slice(-CYCLE_YEARS)) {
     const revenue = statement.revenue!;
     const cashFlow = cashFlowByYear.get(statement.fiscalYear);
     const depreciation = cashFlow?.depreciationAndAmortization ?? statement.depreciationAndAmortization;
@@ -153,36 +202,63 @@ export function generateSharedOperatingDefaults(
     // Take out the D&A and SBC the reported lines already contain.
     const overlapFree = Math.max(totalCost - da - sbc, 0);
     const scale = totalCost > 0 ? overlapFree / totalCost : 0;
-    ratios.push({ cogs: cogs * scale, sga: sga * scale, rnd: rnd * scale, other: other * scale, da, sbc, capex });
+    ratios.push({ operating: operatingIncome / revenue, cogs: cogs * scale, sga: sga * scale, rnd: rnd * scale, other: other * scale, da, sbc, capex });
   }
 
   let margins: YearRatios;
   if (ratios.length > 0) {
-    const mean = (pick: (year: YearRatios) => number): number => average(ratios.map(pick));
-    margins = {
-      cogs: mean((y) => y.cogs),
-      sga: mean((y) => y.sga),
-      rnd: mean((y) => y.rnd),
-      other: mean((y) => y.other),
-      da: mean((y) => y.da),
-      sbc: mean((y) => y.sbc),
-      capex: mean((y) => y.capex),
+    const meanOf = (years: YearRatios[]): YearRatios => {
+      const mean = (pick: (year: YearRatios) => number): number => average(years.map(pick));
+      return {
+        operating: mean((y) => y.operating),
+        cogs: mean((y) => y.cogs),
+        sga: mean((y) => y.sga),
+        rnd: mean((y) => y.rnd),
+        other: mean((y) => y.other),
+        da: mean((y) => y.da),
+        sbc: mean((y) => y.sbc),
+        capex: mean((y) => y.capex),
+      };
     };
-    // A company that has just turned profitable: the average carries the loss years into every projected
-    // year. When the averaged EBITDA margin is negative, or under a quarter of the latest year's, while the
-    // latest year's is positive, the cost structure is the latest year's (capital spending stays averaged).
+    const recent = ratios.slice(-AVERAGING_YEARS);
+    margins = meanOf(recent);
     const latestYear = ratios[ratios.length - 1]!;
     const latestMargin = ratioEbitdaMargin(latestYear);
     const averageMargin = ratioEbitdaMargin(margins);
-    if (ratios.length > 1 && latestMargin > 0 && (averageMargin <= 0 || averageMargin < latestMargin * LATEST_MARGIN_SHARE)) {
+    // A cyclical peak: the latest operating margin is more than one and a half times its five-year average. A
+    // business at the top of its cycle (memory chips, energy, building materials) would carry the peak into every
+    // projected year and into the terminal value, so the cost structure is the five-year average's.
+    // A peak needs a cycle: within the five years the margin has fallen, from one year to a later one, by at least half
+    // of where it stands now. A margin that has only climbed (a business growing into its costs) is not a peak.
+    const fiveYear = meanOf(ratios);
+    let fall = 0;
+    ratios.slice(0, -1).forEach((year, i) => {
+      for (const later of ratios.slice(i + 1, -1)) fall = Math.max(fall, year.operating - later.operating);
+    });
+    const atPeak =
+      ratios.length >= CYCLE_YEARS &&
+      fiveYear.operating > 0 &&
+      latestYear.operating > fiveYear.operating * PEAK_MARGIN_MULTIPLE &&
+      fall >= latestYear.operating * CYCLE_FALL_SHARE;
+    if (atPeak) {
+      margins = fiveYear;
+      note(
+        "margins",
+        `Margins are the ${ratios.length}-year average's (operating margin ${(fiveYear.operating * 100).toFixed(1)}%), not the latest year's (${(latestYear.operating * 100).toFixed(1)}%), which is more than ${PEAK_MARGIN_MULTIPLE} times that average after a fall of ${(fall * 100).toFixed(1)} points within the same years: a cyclical peak would otherwise be carried into every projected year and the terminal value.`,
+      );
+    }
+    // A company that has just turned profitable: the average carries the loss years into every projected
+    // year. When the averaged EBITDA margin is negative, or under a quarter of the latest year's, while the
+    // latest year's is positive, the cost structure is the latest year's (capital spending stays averaged).
+    else if (recent.length > 1 && latestMargin > 0 && (averageMargin <= 0 || averageMargin < latestMargin * LATEST_MARGIN_SHARE)) {
       margins = { ...latestYear, capex: margins.capex };
       note(
         "margins",
-        `Margins are the latest year's (EBITDA ${(latestMargin * 100).toFixed(1)}% of revenue), not the ${ratios.length}-year average (${(averageMargin * 100).toFixed(1)}%): the company has turned profitable, and the average would carry its loss years into every projected year.`,
+        `Margins are the latest year's (EBITDA ${(latestMargin * 100).toFixed(1)}% of revenue), not the ${recent.length}-year average (${(averageMargin * 100).toFixed(1)}%): the company has turned profitable, and the average would carry its loss years into every projected year.`,
       );
     }
   } else {
-    margins = { cogs: 0.6, sga: 0.15, rnd: 0, other: 0, da: 0.03, sbc: 0, capex: 0.04 };
+    margins = { operating: 0.19, cogs: 0.6, sga: 0.15, rnd: 0, other: 0, da: 0.03, sbc: 0, capex: 0.04 };
     note("margins", "Operating income is not available for any recent year; margins are placeholders (22% EBITDA) and should be replaced.");
   }
 
@@ -212,18 +288,8 @@ export function generateSharedOperatingDefaults(
   }
 
   // ── Tax rate: effective rate in profitable years ───────────────────────────
-  const taxRates: number[] = [];
-  for (const statement of income.slice(-AVERAGING_YEARS)) {
-    const pretax = statement.incomeBeforeTax;
-    const tax = statement.incomeTaxExpense;
-    if (isNumber(pretax) && isNumber(tax) && pretax > 0 && tax >= 0) taxRates.push(tax / pretax);
-  }
-  let taxRate = 0.21;
-  if (taxRates.length > 0) {
-    taxRate = clamp(average(taxRates), 0.15, 0.35);
-  } else {
-    note("taxRate", "No profitable year to measure an effective tax rate from; 21% is assumed.");
-  }
+  const { rate: taxRate, measured: taxMeasured } = effectiveTaxRate(financials);
+  if (!taxMeasured) note("taxRate", "No profitable year to measure an effective tax rate from; 21% is assumed.");
 
   return {
     assumptions: {
@@ -242,6 +308,21 @@ export function generateSharedOperatingDefaults(
     notes,
     fieldNotes,
   };
+}
+
+/**
+ * The effective tax rate in the latest three profitable fiscal years with revenue, averaged and held between 15%
+ * and 35%; 21%, the US federal rate, when no year can be measured.
+ */
+export function effectiveTaxRate(financials: HistoricalFinancials): { rate: number; measured: boolean } {
+  const income = financials.annual.incomeStatements.filter((statement) => isNumber(statement.revenue) && statement.revenue > 0);
+  const rates: number[] = [];
+  for (const statement of income.slice(-AVERAGING_YEARS)) {
+    const pretax = statement.incomeBeforeTax;
+    const tax = statement.incomeTaxExpense;
+    if (isNumber(pretax) && isNumber(tax) && pretax > 0 && tax >= 0) rates.push(tax / pretax);
+  }
+  return rates.length > 0 ? { rate: clamp(average(rates), 0.15, 0.35), measured: true } : { rate: 0.21, measured: false };
 }
 
 /** The revenue projections start from: last twelve months when available, else the last fiscal year. */

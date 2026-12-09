@@ -16,6 +16,7 @@ import {
   type DcfHistoricals,
 } from "@/engines/dcf";
 import { ratingForInterestCover } from "@/data/reference";
+import type { PeerBeta } from "@/data/reference/betas";
 import { projectionBaseRevenue } from "@/engines/dcf/engine";
 import { toDcfHistoricals } from "@/engines/dcf/fromFinancials";
 import { applySharedOperating as applySharedToDcf } from "@/engines/dcf/fromShared";
@@ -33,6 +34,7 @@ import {
 import { applySharedOperating as applySharedToLbo } from "@/engines/lbo/fromShared";
 import {
   applyCase,
+  effectiveTaxRate,
   generateSharedOperatingDefaults,
   VALUATION_CASES,
   type FieldNote,
@@ -47,7 +49,8 @@ import {
 } from "@/engines/shared/projections";
 
 import { adjustedFinancials, defaultEbitdaAdjustments, type EbitdaAdjustments } from "./adjustments";
-import { minorityClaim, shareCount, type ShareCount } from "./capital";
+import { industrialDebt, minorityClaim, shareCount, type ShareCount } from "./capital";
+import { isCaptiveFinance } from "./lens";
 import { startingPeers } from "./peers";
 
 const MILLION = 1_000_000;
@@ -67,6 +70,12 @@ export interface CostOfCapitalReference {
   industryTaxRate?: number;
   /** What companies in the industry trade at, EV ÷ EBITDA: the exit multiple's starting value. */
   industryEvToEbitda?: number;
+  /** Damodaran's industry the beta and multiple come from, for the words that say so. */
+  industryName?: string;
+  /** What the whole market (without financials) trades at, EV ÷ EBITDA: the most an exit multiple starts at. */
+  marketEvToEbitda?: number;
+  /** The median of the peers' regression betas, unlevered, Blume-adjusted and floored: the beta's starting point when set. */
+  peerBeta?: PeerBeta | null;
 }
 
 /** DCF inputs other than the operating assumptions. Amounts in $ millions, shares in millions. */
@@ -129,6 +138,12 @@ export interface DcfSettings {
   creditRating: { rating: string; interestCover: number | null; netCash?: boolean; cappedAtEquity?: boolean } | null;
   /** Where the debt weight and the beta's leverage came from: the market value of equity, the company's net cash, or the industry. */
   capitalBasis?: "market" | "netCash" | "industry";
+  /** How the starting beta was reached, in words. Absent in sessions saved before it existed. */
+  betaBasis?: string;
+  /** How the starting exit multiple was chosen, in words. */
+  exitMultipleBasis?: string;
+  /** How the starting net debt was reached, when it is not simply debt less cash, in words. */
+  netDebtBasis?: string;
 }
 
 export interface DealTranche {
@@ -260,7 +275,8 @@ export function entryFigures(financials: HistoricalFinancials, options: EntryOpt
   const annualIncome = latest(financials.annual.incomeStatements);
   const sheet = financials.ltm.balanceSheet ?? latest(financials.annual.balanceSheets);
   const cashFlow = financials.ltm.cashFlowStatement ?? latest(financials.annual.cashFlowStatements);
-  const totalDebt = finite(sheet?.totalDebt);
+  // A captive finance arm's borrowing is matched by its lending: Deere's, GM's and Caterpillar's debt less its receivables.
+  const totalDebt = industrialDebt(financials, finite(sheet?.totalDebt)).debt;
   const longTermInvestments = Math.max(0, finite(sheet?.longTermInvestments));
   // Short-term investments are as good as cash: bankers net them against debt. Long-term ones too, by default.
   const cash =
@@ -375,19 +391,18 @@ export function defaultDcfSettings(
     capitalBasis === "market" ? entry.totalDebt / marketValue! : capitalBasis === "netCash" ? 0 : reference.industryDebtToEquity;
   const debtWeight = debtToEquity / (1 + debtToEquity);
 
-  // Beta: the industry's business risk, relevered at this company's own debt.
-  const beta =
-    reference.industryUnleveredBeta !== undefined
-      ? clamp(reference.industryUnleveredBeta * (1 + (1 - (reference.industryTaxRate ?? 0.25)) * debtToEquity), 0.3, 3)
-      : reference.industryBeta;
+  // Beta: the peers' business risk (their regression betas, unlevered), relevered at this company's own debt and
+  // tax rate; failing enough peers with one, the industry's from Damodaran's table.
+  const { beta, basis: betaBasis } = startingBeta(financials, reference, debtToEquity, capitalBasis);
   // Debt ranks ahead of the shares, so it never costs more than the equity: a rating read from a year of
   // depressed operating profit would otherwise lift the WACC above the cost of equity.
   const costOfEquity = reference.riskFreeRate + beta * reference.equityRiskPremium;
   const preTaxCostOfDebt = Math.min(ratedCostOfDebt, Math.max(costOfEquity, reference.riskFreeRate));
 
-  // Exit multiple: what the industry trades at. The company's own multiple would
-  // make the terminal value assume today's price is right.
-  const exitMultiple = clamp(reference.industryEvToEbitda ?? 12, 4, 30);
+  // Exit multiple: what the industry trades at, but no more than the whole market does. The company's own multiple
+  // would make the terminal value assume today's price is right.
+  const exit = exitMultipleFor(reference);
+  const exitMultiple = exit.value;
 
   // Valuation date: the share price's date, else the end of the latest period.
   // The projection's first year starts at that period end; the part already passed is the stub.
@@ -441,7 +456,90 @@ export function defaultDcfSettings(
     periodEnd,
     creditRating: { rating: grade.rating, interestCover, netCash, ...(preTaxCostOfDebt < ratedCostOfDebt ? { cappedAtEquity: true } : {}) },
     capitalBasis,
+    betaBasis,
+    exitMultipleBasis: exit.basis,
+    ...(netDebtBasisFor(financials) ? { netDebtBasis: netDebtBasisFor(financials)! } : {}),
   };
+}
+
+const round2 = (x: number): string => x.toFixed(2);
+
+/**
+ * The starting beta and how it was reached. From the peers' regression betas when at least three have one: their
+ * median unlevered beta, Blume-adjusted and floored (src/data/reference/betas.ts), relevered at this company's own
+ * debt ÷ equity and tax rate (Hamada). Otherwise Damodaran's industry beta, unlevered and relevered the same way.
+ */
+export function startingBeta(
+  financials: HistoricalFinancials,
+  reference: CostOfCapitalReference,
+  debtToEquity: number,
+  capitalBasis: "market" | "netCash" | "industry",
+): { beta: number; basis: string } {
+  const leverage =
+    capitalBasis === "market"
+      ? `this company's debt ÷ market value of equity (${round2(debtToEquity)}${isCaptiveFinance(financials.symbol) ? ", the industrial business's debt only: the finance arm's borrowing is matched by its lending" : ""})`
+      : capitalBasis === "netCash"
+        ? "no debt: with no share price, a company holding more cash than debt is taken as financed by its equity"
+        : `the industry's debt ÷ equity (${round2(debtToEquity)}), as there is no share price`;
+  const industryName = reference.industryName ? `the ${reference.industryName} industry's` : "the industry's";
+  const fallback = `Damodaran's ${industryName.replace(/^the /, "")} beta, ${round2(reference.industryBeta)}${reference.industryUnleveredBeta !== undefined ? ` (${round2(reference.industryUnleveredBeta)} unlevered)` : ""}`;
+  const peers = reference.peerBeta;
+  if (peers) {
+    const tax = effectiveTaxRate(financials).rate;
+    const beta = clamp(peers.value * (1 + (1 - tax) * debtToEquity), 0.3, 3);
+    const list = peers.peers.map((peer) => `${peer.ticker} ${round2(peer.unlevered)}`).join(", ");
+    const window = peers.windowEnd ? ` to the week of ${longDay(peers.windowEnd)}` : "";
+    const floor = peers.floored
+      ? ` That is held at ${round2(peers.value)}, the floor for an operating business: below it the business's own cost of capital would sit within about two points of the risk-free rate, under the returns regulators allow even utilities, so a lower measured beta says the stock had two quiet years against the index rather than that the business is nearly riskless.`
+      : "";
+    return {
+      beta,
+      basis: `Starting value: the median unlevered beta of ${peers.peers.length} peers (${list}), each regressed on two years of weekly returns against the S&P 500${window} and unlevered at its own debt, is ${round2(peers.median)}; Blume-adjusted toward 1 (0.67 × β + 0.33), ${round2(peers.adjusted)}.${floor} Relevered at ${leverage} and a ${Math.round(tax * 100)}% tax rate: ${round2(beta)}. The fallback, without enough peer betas, is ${fallback}.`,
+    };
+  }
+  const beta =
+    reference.industryUnleveredBeta !== undefined
+      ? clamp(reference.industryUnleveredBeta * (1 + (1 - (reference.industryTaxRate ?? 0.25)) * debtToEquity), 0.3, 3)
+      : reference.industryBeta;
+  return {
+    beta,
+    basis: `Starting value: ${fallback}, with debt and cash taken out, relevered at ${leverage}: ${round2(beta)}. Fewer than three of the peers have a regression beta to take a median of.`,
+  };
+}
+
+/** "2026-12-07" as "Dec 7, 2026". */
+const longDay = (iso: string): string =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+
+/** The most an exit multiple starts at when there is no market figure: about what the US market without financials trades at. */
+const DEFAULT_EXIT_CAP = 17;
+
+/**
+ * The starting exit multiple: what the industry trades at (Damodaran, EV ÷ EBITDA for firms with positive EBITDA),
+ * held at no more than what the whole market without financials trades at, and between 4x and 30x. The exit comes
+ * after five years in which growth has faded to the long-run rate, so the business sold then is a mature one: an
+ * industry priced above the market as a whole (semiconductors at 35x, Auto & Truck at 48x on a year of thin EBITDA)
+ * carries growth or a trough the terminal year has left behind.
+ */
+export function exitMultipleFor(reference: Pick<CostOfCapitalReference, "industryEvToEbitda" | "marketEvToEbitda" | "industryName">): { value: number; basis: string } {
+  const industry = reference.industryEvToEbitda ?? 12;
+  const cap = reference.marketEvToEbitda ?? DEFAULT_EXIT_CAP;
+  const value = clamp(Math.min(industry, cap), 4, 30);
+  const name = reference.industryName ? `${reference.industryName} companies` : "companies in the industry";
+  const basis =
+    industry > cap
+      ? `Starting value: ${value.toFixed(1)}x, what the whole US market without financials trades at (Damodaran), in place of the ${industry.toFixed(1)}x ${name} trade at. The exit comes once growth has faded to the long-run rate, so a mature business is sold then, and an industry priced above the market carries growth or a trough in EBITDA the final year has left behind. Not the company's own multiple, which would take today's price as right.`
+      : `Starting value: what ${name} trade at, EV ÷ EBITDA for those with positive EBITDA, from Damodaran (${industry.toFixed(1)}x). Not the company's own multiple, which would take today's price as right.`;
+  return { value, basis };
+}
+
+/** For a company whose finance arm's receivables are taken off its debt: how, in words. Null otherwise. */
+export function netDebtBasisFor(financials: HistoricalFinancials): string | null {
+  const sheet = financials.ltm.balanceSheet ?? latest(financials.annual.balanceSheets);
+  const { receivables } = industrialDebt(financials, finite(sheet?.totalDebt));
+  if (!receivables) return null;
+  const m = (x: number): string => Math.round(x / MILLION).toLocaleString("en-US");
+  return `Starting value: consolidated debt of ${m(finite(sheet?.totalDebt))} million less the finance arm's receivables of ${m(receivables.total)} million (${receivables.label}, ${receivables.form} filed ${longDay(receivables.filed)}), less cash and short-term investments. The finance arm's borrowing funds its lending, and its interest is already inside operating costs, so, as a banker would, only the industrial business's debt counts.`;
 }
 
 const tranche = (fields: Partial<DealTranche> & Pick<DealTranche, "name" | "type">): DealTranche => ({
@@ -479,12 +577,13 @@ export function defaultDeal(
   const baseRate = Math.max(reference.riskFreeRate - 0.005, 0.01);
   const sizing = debtCapacity(entry, baseRate);
   const pricing = debtPricing(sizing.termLoan + sizing.notes);
-  // Exit: no higher than the industry trades at, so the return does not rest on selling at a takeover price.
-  const industry = reference.industryEvToEbitda;
-  const exitMultiple = industry !== undefined && industry > 0 ? Math.min(entryMultiple, industry) : entryMultiple;
+  // Exit: no higher than the industry trades at (held at the whole market's, as for the DCF's exit), so the return
+  // does not rest on selling at a takeover price.
+  const industry = reference.industryEvToEbitda !== undefined && reference.industryEvToEbitda > 0 ? exitMultipleFor(reference).value : undefined;
+  const exitMultiple = industry !== undefined ? Math.min(entryMultiple, industry) : entryMultiple;
   const exitNote =
-    industry !== undefined && industry > 0 && industry < entryMultiple
-      ? `Starting value: ${industry.toFixed(1)}x, what the industry trades at (Damodaran), below the ${entryMultiple.toFixed(1)}x paid at entry: the entry price carries a takeover premium a later buyer need not pay.`
+    industry !== undefined && industry < entryMultiple
+      ? `Starting value: ${industry.toFixed(1)}x, what the industry trades at (Damodaran, held at no more than the whole market's multiple), below the ${entryMultiple.toFixed(1)}x paid at entry: the entry price carries a takeover premium a later buyer need not pay.`
       : "Starting value: the same multiple as at entry, which is no higher than the industry trades at, so returns do not depend on a re-rating.";
 
   return {
@@ -621,15 +720,22 @@ export const NO_PRICE_NOTE =
 export const ENTERED_PRICE_NOTE =
   "The share price was entered by hand; no market data source supplied one. The starting assumptions were set without it: the buyout opens priced off an EBITDA multiple, and the capital structure and beta use the industry's debt (none for a company holding more cash than debt).";
 
+export interface DefaultOptions {
+  /** Long-term investments count as cash. Default true; false for a managed care insurer, whose investments back its reserves. */
+  investmentsAsCash?: boolean;
+}
+
 export function defaultInputs(
   financials: HistoricalFinancials,
   quote: MarketQuote | null,
   reference: CostOfCapitalReference,
+  options: DefaultOptions = {},
 ): DefaultInputs {
   // Every starting value is set on adjusted EBITDA: one-off items out, and IFRS 16 rent back in.
   const ebitdaAdjustments = defaultEbitdaAdjustments(financials);
   const adjusted = adjustedFinancials(financials, ebitdaAdjustments);
-  const { assumptions: shared, notes, fieldNotes } = generateSharedOperatingDefaults(adjusted);
+  const usdPerUnit = ROUGH_USD[financials.currency.toUpperCase()] ?? null;
+  const { assumptions: shared, notes, fieldNotes } = generateSharedOperatingDefaults(adjusted, { usdPerUnit });
   if (!quote) {
     notes.push(NO_PRICE_NOTE);
   }
@@ -644,7 +750,7 @@ export function defaultInputs(
       peers: startingPeers(financials.symbol).tickers,
       peerPrices: {},
       deals: [],
-      investmentsAsCash: true,
+      investmentsAsCash: options.investmentsAsCash ?? true,
       ebitdaAdjustments,
       ebitdaBeforeStockComp: false,
     },
@@ -1036,18 +1142,29 @@ export interface WorkspaceResults {
 const forEachCase = <T>(build: (valuationCase: ValuationCase) => T): Record<ValuationCase, T> =>
   Object.fromEntries(VALUATION_CASES.map((c) => [c, build(c)])) as Record<ValuationCase, T>;
 
+/** The DCF engine's view of the history, as `evaluate` reads it. */
+function dcfHistoricalsFor(financials: HistoricalFinancials, quote: MarketQuote | null, inputs: WorkspaceInputs): ReturnType<typeof toDcfHistoricals> {
+  const entry = entryFigures(financials, entryOptions(inputs, quote?.price ?? null));
+  const marketValue = quote ? quote.price * entry.dilutedShares : null;
+  return toDcfHistoricals(financials, {
+    price: quote?.price ?? 0,
+    marketCap: quote?.marketCap ?? marketValue,
+    enterpriseValue: marketValue !== null ? marketValue + entry.netDebt : null,
+  });
+}
+
+/** The base case DCF alone, on statements already adjusted: for choosing a lens without running every model. */
+export function baseCaseDcf(financials: HistoricalFinancials, quote: MarketQuote | null, inputs: WorkspaceInputs): DCFOutput {
+  const { historicals } = dcfHistoricalsFor(financials, quote, inputs);
+  return calculateDCF(historicals, dcfAssumptionsFor(inputs, historicals, "base"));
+}
+
 export function evaluate(
   financials: HistoricalFinancials,
   quote: MarketQuote | null,
   inputs: WorkspaceInputs,
 ): WorkspaceResults {
-  const entry = entryFigures(financials, entryOptions(inputs, quote?.price ?? null));
-  const marketValue = quote ? quote.price * entry.dilutedShares : null;
-  const { historicals, warnings } = toDcfHistoricals(financials, {
-    price: quote?.price ?? 0,
-    marketCap: quote?.marketCap ?? marketValue,
-    enterpriseValue: marketValue !== null ? marketValue + entry.netDebt : null,
-  });
+  const { historicals, warnings } = dcfHistoricalsFor(financials, quote, inputs);
 
   const dcfAssumptions = forEachCase((c) => dcfAssumptionsFor(inputs, historicals, c));
   const transaction = transactionFor(inputs.deal, financials, inputs.investmentsAsCash, otherClaimsOf(inputs));
