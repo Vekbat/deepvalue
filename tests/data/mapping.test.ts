@@ -809,6 +809,48 @@ describe("capital expenditure under other tags", () => {
   });
 });
 
+describe("one-off items and debt the cost of capital is read from", () => {
+  it("does not count the gain on selling a discontinued business as a gain inside EBITDA (Martin Marietta)", () => {
+    const facts = baseFacts();
+    facts.GainLossOnDispositionOfAssets = [...yearOf(2025, [1, 1, 1, 1]), ...partialYear(2026, [200, 1, 1])];
+    facts.DiscontinuedOperationGainLossFromDisposalOfDiscontinuedOperationBeforeIncomeTax = [period("2025-01-01", "2025-12-31", 0), period("2025-01-01", "2025-09-30", 0), period("2026-01-01", "2026-09-30", 199)];
+    const company = build(facts);
+    // Gains on disposals in the last twelve months: 4 + 202 − 3 = 203, of which 199 came from the discontinued business.
+    expect(company.ltm.incomeStatement!.gainOnDisposal).toMatchObject({ value: 4, source: { kind: "derived" } });
+    expect(value(company.annual.incomeStatements[1]!.gainOnDisposal)).toBe(4);
+  });
+
+  it("counts an impairment the quarterly filings report though the annual report had none (Charter's franchise write-down)", () => {
+    const facts = baseFacts();
+    facts.ImpairmentOfIntangibleAssetsIndefinitelivedExcludingGoodwill = [period("2025-01-01", "2025-09-30", 0), period("2026-01-01", "2026-09-30", 60)];
+    const company = build(facts);
+    expect(company.ltm.incomeStatement!.impairmentCharges).toMatchObject({ value: 60, source: { kind: "derived" } });
+    expect(company.annual.incomeStatements[1]!.impairmentCharges).toBeNull();
+  });
+
+  it("reads long-term debt a utility leaves untagged in its capitalization from the rest of its balance sheet (Consolidated Edison)", () => {
+    const facts = baseFacts();
+    delete facts.LongTermDebtNoncurrent;
+    facts.LiabilitiesAndStockholdersEquity = [at("2025-12-31", 1100)];
+    facts.LiabilitiesOtherThanLongtermDebtNoncurrent = [at("2025-12-31", 20)];
+    delete facts.Liabilities;
+    const sheet = build(facts).annual.balanceSheets.at(-1)!;
+    // 1,100 − equity 500 − current liabilities 280 − other non-current 20 = 300.
+    expect(sheet.longTermDebt).toMatchObject({ value: 300, source: { kind: "derived" } });
+    expect(value(sheet.totalDebt)).toBe(340);
+  });
+
+  it("carries the year-end debt forward when the latest 10-Q tags only short-term debt (Oracle, T-Mobile)", () => {
+    const company = build(baseFacts());
+    const sheet = company.ltm.balanceSheet!;
+    // The year end had 30 + 10 short-term and 300 long-term; the 10-Q tags only the 30 current portion.
+    expect(value(sheet.totalDebt)).toBe(340);
+    expect(value(sheet.longTermDebt)).toBe(310);
+    expect(value(sheet.netDebt)).toBe(340 - 150);
+    expect(company.warnings.some((warning) => warning.code === "debt-carried-forward" && warning.period === "LTM")).toBe(true);
+  });
+});
+
 describe("a quarter whose start is unknown", () => {
   // The second-quarter 10-Q is missing from the SEC's data, so the third quarter's start is not known.
   const withoutQ2 = (): Facts => {

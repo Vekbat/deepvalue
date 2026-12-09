@@ -41,6 +41,11 @@ export interface LineRule {
    */
   annualOnly?: boolean;
   /**
+   * For one-off charges the year in progress may bring when the last annual report had none: with no
+   * fiscal-year figure, last twelve months is the year-to-date figure, nothing counted for the rest of last year.
+   */
+  fromQuarters?: boolean;
+  /**
    * "first" (the default) takes the first tag in the list that has a value.
    * "largest" takes the biggest, for lines where a company may use one tag for
    * the whole amount and another for a small part of it.
@@ -193,6 +198,7 @@ export const LINE_RULES: LineRule[] = [
       { tag: "RestructuringCostsAndAssetImpairmentCharges", note: "includes asset impairment" },
     ]),
     annualOnly: true,
+    fromQuarters: true,
   },
   {
     ...usd("income", "impairmentCharges", [
@@ -201,11 +207,15 @@ export const LINE_RULES: LineRule[] = [
       "GoodwillImpairmentLoss",
       "ImpairmentOfLongLivedAssetsHeldForUse",
       "ImpairmentOfIntangibleAssetsExcludingGoodwill",
+      // Write-downs of indefinite-lived licences and franchises (Charter's 6.3bn in 2026), and of finite-lived ones.
+      "ImpairmentOfIntangibleAssetsIndefinitelivedExcludingGoodwill",
+      "ImpairmentOfIntangibleAssetsFinitelived",
       "OtherAssetImpairmentCharges",
     ]),
     // Companies tag the total and its parts differently; the largest is the total.
     pick: "largest",
     annualOnly: true,
+    fromQuarters: true,
   },
   {
     ...usd("income", "gainOnDisposal", [
@@ -215,6 +225,9 @@ export const LINE_RULES: LineRule[] = [
     ]),
     annualOnly: true,
   },
+  // The gain on selling a discontinued business: inside the cash flow statement's gain on disposals, but never in
+  // operating income, so it is not taken out of EBITDA (Martin Marietta's 1,962M in 2026).
+  { ...usd("income", "_discontinuedDisposalGain", ["DiscontinuedOperationGainLossFromDisposalOfDiscontinuedOperationBeforeIncomeTax"]), annualOnly: true, fromQuarters: true },
   {
     line: "eps",
     statement: "income",
@@ -368,6 +381,8 @@ export const LINE_RULES: LineRule[] = [
   usd("balance", "totalCurrentLiabilities", ["LiabilitiesCurrent"]),
   usd("balance", "totalLiabilities", ["Liabilities"]),
   usd("balance", "_liabilitiesNoncurrent", ["LiabilitiesNoncurrent"]),
+  // Utilities that present long-term debt with equity as "capitalization" tag the other non-current liabilities so.
+  usd("balance", "_liabilitiesNoncurrentOtherThanDebt", ["LiabilitiesOtherThanLongtermDebtNoncurrent"]),
   usd("balance", "_liabilitiesAndEquity", ["LiabilitiesAndStockholdersEquity"]),
   usd("balance", "totalStockholdersEquity", ["StockholdersEquity"]),
   usd("balance", "_equityIncludingNci", [

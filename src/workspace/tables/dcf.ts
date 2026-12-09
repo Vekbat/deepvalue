@@ -229,7 +229,10 @@ function costOfDebtBasis(defaults: WorkspaceInputs): string {
       : rating.netCash
         ? `interest cover on net interest (EBIT ÷ interest expense less interest income, as the company holds more cash than debt) of ${rating.interestCover.toFixed(1)}x`
         : `interest cover (EBIT ÷ interest expense) of ${rating.interestCover.toFixed(1)}x`;
-  return `Starting value: the risk-free rate plus Damodaran's default spread for a ${rating.rating} rating, the grade ${cover} earns. What the company pays on old debt can sit well below what new debt would cost.`;
+  const capped = rating.cappedAtEquity
+    ? " That came out above the cost of equity, so it is held at the cost of equity: debt ranks ahead of the shares and does not cost more."
+    : "";
+  return `Starting value: the risk-free rate plus Damodaran's default spread for a ${rating.rating} rating, the grade ${cover} earns.${capped} What the company pays on old debt can sit well below what new debt would cost.`;
 }
 
 /** What the beta was relevered at, as the starting capital structure was set. */

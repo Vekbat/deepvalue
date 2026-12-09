@@ -23,6 +23,11 @@ export interface ShareCount {
   optionShares: number;
   /** The price the options were valued at, or null when there was none. */
   price: number | null;
+  /**
+   * Units of the operating company the noncontrolling holders can exchange one for one for shares (an
+   * "Up-C"), added to the count; zero for any other company.
+   */
+  exchangeableUnits: number;
   /** How the count was built, in words. */
   basis: string;
 }
@@ -40,10 +45,38 @@ export interface MinorityClaim {
 }
 
 /**
+ * The highest P/E the minority holders' profit is capitalised at. The company's own P/E is the market's price
+ * for the same profit, but when the parent's own profit is thin (Live Nation's 151M against 302M for its
+ * minorities, CrowdStrike's 97M) that P/E runs to hundreds and the claim to more than the whole company is worth.
+ * 25x is about the top of the US market's long-run range of earnings multiples: a stake that pays its holders
+ * a share of profit is rarely bought for more.
+ */
+export const MINORITY_PE_CAP = 25;
+
+/**
+ * An "Up-C": the noncontrolling holders own units of the operating company that they can exchange one for one
+ * for shares (TKO, Carvana). The sign in the filings is the latest annual diluted share count, which counts the
+ * units as if exchanged: far above the basic count, while the minorities take a large share of the profit.
+ * Returns the units per basic share, or null for any other company.
+ */
+export function exchangeableUnitsPerShare(financials: HistoricalFinancials): number | null {
+  const annual = latest(financials.annual.incomeStatements);
+  const basic = finite(annual?.weightedAverageSharesOut);
+  const diluted = finite(annual?.weightedAverageSharesOutDiluted);
+  const share = finite(annual?.minorityShareOfProfit);
+  const netIncome = finite(annual?.netIncome);
+  if (basic === null || diluted === null || !(basic > 0) || share === null || !(share > 0) || netIncome === null) return null;
+  const ratio = diluted / basic - 1;
+  const minorityPart = share / (share + Math.abs(netIncome));
+  return ratio >= 0.25 && minorityPart >= 0.2 ? ratio : null;
+}
+
+/**
  * Noncontrolling interests at what they earn, not what they were booked at:
  * their share of profit capitalised at the company's own P/E, the way the market
- * prices the parent's share of the same profit. Book value when there is no
- * price, no profit to capitalise, or nothing booked.
+ * prices the parent's share of the same profit, but at no more than 25x. Book value
+ * when there is no price, no profit to capitalise, or nothing booked. Nothing for
+ * an Up-C, whose minority holders are counted in the diluted shares instead.
  */
 export function minorityClaim(financials: HistoricalFinancials, marketCap: number | null): MinorityClaim {
   const income = financials.ltm.incomeStatement ?? latest(financials.annual.incomeStatements);
@@ -52,6 +85,7 @@ export function minorityClaim(financials: HistoricalFinancials, marketCap: numbe
   const book = Math.max(finite(sheet?.minorityInterest) ?? 0, 0);
   const share = finite(income?.minorityShareOfProfit) ?? finite(annual?.minorityShareOfProfit);
   const netIncome = finite(income?.netIncome) ?? finite(annual?.netIncome);
+  const m = (x: number): string => (x / 1e6).toLocaleString("en-US", { maximumFractionDigits: 0 });
   const bookOnly = (why: string): MinorityClaim => ({
     value: book,
     book,
@@ -59,19 +93,32 @@ export function minorityClaim(financials: HistoricalFinancials, marketCap: numbe
     shareOfProfit: share !== null && share > 0 ? share : 0,
     basis: `At book value from the latest balance sheet${why}.`,
   });
+  if (exchangeableUnitsPerShare(financials) !== null) {
+    return {
+      value: 0,
+      book,
+      priceEarnings: null,
+      shareOfProfit: 0,
+      basis: `None taken off: the noncontrolling holders own units of the operating company they can exchange one for one for shares (an Up-C), so they are counted in the diluted shares and share in the equity value like any shareholder. Their book value of ${m(book)} million is not taken off as well.`,
+    };
+  }
   if (!(book > 0) && !(share !== null && share > 0)) return bookOnly("");
   if (marketCap === null || !(marketCap > 0)) return bookOnly(", as there is no share price to capitalise their profit at");
   if (share === null || !(share > 0)) return bookOnly(", as the filings give no positive share of profit for them");
   if (netIncome === null || !(netIncome > 0)) return bookOnly(", as the company has no profit to read a P/E from");
-  const priceEarnings = marketCap / netIncome;
+  const ownPriceEarnings = marketCap / netIncome;
+  const priceEarnings = Math.min(ownPriceEarnings, MINORITY_PE_CAP);
   const value = share * priceEarnings;
-  const m = (x: number): string => (x / 1e6).toLocaleString("en-US", { maximumFractionDigits: 0 });
+  const multiple =
+    ownPriceEarnings > MINORITY_PE_CAP
+      ? `${MINORITY_PE_CAP}x, the most a minority stake's profit is capitalised at here: the company's own P/E of ${ownPriceEarnings.toFixed(1)}x rests on a parent profit too thin to price it`
+      : `the company's own P/E of ${priceEarnings.toFixed(1)}x, as the market values the parent's share of the same profit`;
   return {
     value,
     book,
     priceEarnings,
     shareOfProfit: share,
-    basis: `Their ${m(share)} million share of the last twelve months' profit at the company's own P/E of ${priceEarnings.toFixed(1)}x, as the market values the parent's share of the same profit. Book value is ${m(book)} million.`,
+    basis: `Their ${m(share)} million share of the last twelve months' profit at ${multiple}. Book value is ${m(book)} million.`,
   };
 }
 
@@ -91,17 +138,33 @@ export function shareCount(financials: HistoricalFinancials, price: number | nul
   const weighted = finite(income?.weightedAverageSharesOutDiluted) ?? 0;
   const outstanding = finite(sheet?.sharesOutstanding);
 
-  const fallback = (why: string): ShareCount => ({
-    shares: weighted,
-    method: "weighted",
-    outstanding: null,
-    awards: 0,
-    options: null,
-    exercisePrice: null,
-    optionShares: 0,
-    price,
-    basis: `Weighted average diluted shares from the latest income statement${why}.`,
-  });
+  // An Up-C's exchangeable units, when the count does not hold them already: the basic count times the units per share.
+  const unitsPerShare = exchangeableUnitsPerShare(financials);
+  const basic = finite(income?.weightedAverageSharesOut) ?? 0;
+  const withUnits = (count: ShareCount): ShareCount => {
+    if (unitsPerShare === null || !(basic > 0) || count.shares >= basic * (1 + unitsPerShare / 2)) return count;
+    const units = basic * unitsPerShare;
+    return {
+      ...count,
+      shares: count.shares + units,
+      exchangeableUnits: units,
+      basis: `${count.basis} Plus ${millions(units)} units of the operating company the noncontrolling holders can exchange one for one for shares (an Up-C): ${(unitsPerShare * 100).toFixed(0)}% of the basic count, as the latest annual diluted share count counts them. They share in the equity value like any shareholder, so they are not taken off as noncontrolling interests.`,
+    };
+  };
+
+  const fallback = (why: string): ShareCount =>
+    withUnits({
+      shares: weighted,
+      method: "weighted",
+      outstanding: null,
+      awards: 0,
+      options: null,
+      exercisePrice: null,
+      optionShares: 0,
+      price,
+      exchangeableUnits: 0,
+      basis: `Weighted average diluted shares from the latest income statement${why}.`,
+    });
 
   if (outstanding === null || outstanding <= 0) return fallback(": the filings state no current share count");
   // A count far from the weighted average is in other units or covers one class of several: not used.
@@ -136,7 +199,7 @@ export function shareCount(financials: HistoricalFinancials, price: number | nul
           : ` The ${millions(options)} options add nothing: at an average exercise price of $${exercisePrice.toFixed(2)} they are out of the money.`;
   }
 
-  return {
+  return withUnits({
     shares: outstanding + awards + optionShares,
     method: "treasury",
     outstanding,
@@ -145,6 +208,7 @@ export function shareCount(financials: HistoricalFinancials, price: number | nul
     exercisePrice,
     optionShares,
     price,
+    exchangeableUnits: 0,
     basis: `${parts.join(", plus ")} (the treasury stock method).${note}`,
-  };
+  });
 }

@@ -121,7 +121,7 @@ export interface DcfSettings {
   /** End of the period the projection starts from, ISO. */
   periodEnd: string | null;
   /** The credit rating the cost of debt was read from, and the interest cover that gave it. */
-  creditRating: { rating: string; interestCover: number | null; netCash?: boolean } | null;
+  creditRating: { rating: string; interestCover: number | null; netCash?: boolean; cappedAtEquity?: boolean } | null;
   /** Where the debt weight and the beta's leverage came from: the market value of equity, the company's net cash, or the industry. */
   capitalBasis?: "market" | "netCash" | "industry";
 }
@@ -341,7 +341,7 @@ export function defaultDcfSettings(
   const interestCover = interest > 0 ? ebit / interest : null;
   // No interest paid: rated on its operating profit alone, top grade if it makes one.
   const grade = ratingForInterestCover(interestCover ?? (ebit > 0 ? Number.POSITIVE_INFINITY : 0));
-  const preTaxCostOfDebt = clamp(reference.riskFreeRate + grade.spread, reference.riskFreeRate, 0.25);
+  const ratedCostOfDebt = clamp(reference.riskFreeRate + grade.spread, reference.riskFreeRate, 0.25);
 
   // Capital structure at market value when there is a price. Without one, a company holding more
   // cash than debt is financed by its equity: it opens with no debt, not the industry's borrowing,
@@ -360,6 +360,10 @@ export function defaultDcfSettings(
     reference.industryUnleveredBeta !== undefined
       ? clamp(reference.industryUnleveredBeta * (1 + (1 - (reference.industryTaxRate ?? 0.25)) * debtToEquity), 0.3, 3)
       : reference.industryBeta;
+  // Debt ranks ahead of the shares, so it never costs more than the equity: a rating read from a year of
+  // depressed operating profit would otherwise lift the WACC above the cost of equity.
+  const costOfEquity = reference.riskFreeRate + beta * reference.equityRiskPremium;
+  const preTaxCostOfDebt = Math.min(ratedCostOfDebt, Math.max(costOfEquity, reference.riskFreeRate));
 
   // Exit multiple: what the industry trades at. The company's own multiple would
   // make the terminal value assume today's price is right.
@@ -414,7 +418,7 @@ export function defaultDcfSettings(
     stubFraction: Math.round(stubFraction * 1000) / 1000,
     valuationDate,
     periodEnd,
-    creditRating: { rating: grade.rating, interestCover, netCash },
+    creditRating: { rating: grade.rating, interestCover, netCash, ...(preTaxCostOfDebt < ratedCostOfDebt ? { cappedAtEquity: true } : {}) },
     capitalBasis,
   };
 }

@@ -546,6 +546,14 @@ class Resolver {
           `Fiscal year to ${full.end}; the quarterly filings since do not report it, so nothing is added for them (${candidate.tag})`,
         );
       }
+      // A one-off the quarterly filings report and the annual report did not (an impairment this year): the
+      // year-to-date figure, with nothing counted for the rest of last year.
+      if (!full && rule.fromQuarters && current && prior) {
+        return derived(
+          current.val * (candidate.sign ?? 1),
+          `Year-to-date to ${current.end}; the annual report to ${lastEnd} does not report it, so nothing is counted for the rest of that year (${candidate.tag})`,
+        );
+      }
       if (!full || !current || !prior) return null;
       return derived(
         (full.val + current.val - prior.val) * (candidate.sign ?? 1),
@@ -877,6 +885,13 @@ export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale, s
     });
   }
 
+  // A gain on disposals that includes selling a discontinued business: that part never reached operating income.
+  const gain = lines.gainOnDisposal;
+  const discontinuedGain = num(lines, "_discontinuedDisposalGain");
+  if (gain && discontinuedGain) {
+    lines.gainOnDisposal = derived(gain.value - discontinuedGain, "Gain on disposals − gain on disposing of discontinued operations, which is outside operating income");
+  }
+
   // Interest expense is a cost. A few companies tag it as a negative number;
   // the sign is flipped so the line means the same thing for every company.
   const interest = lines.interestExpense;
@@ -1031,6 +1046,18 @@ export function deriveBalance(lines: Lines, noDebt?: (lines: Lines) => NoDebtEvi
   fill(lines, "longTermDebt", "Long-term debt − current portion", () =>
     less(lines, "_longTermDebtTotal", "_longTermDebtCurrent"),
   );
+  // A utility that shows long-term debt within its capitalization, untagged, but tags every other liability
+  // (Consolidated Edison's 10-Qs): long-term debt is what the balance sheet leaves for it.
+  fill(lines, "longTermDebt", "Total liabilities and equity − equity − temporary equity − current liabilities − non-current liabilities other than long-term debt", () => {
+    const total = num(lines, "_liabilitiesAndEquity");
+    const parent = num(lines, "totalStockholdersEquity");
+    const equity = num(lines, "_equityIncludingNci") ?? (parent === null ? null : parent + (num(lines, "minorityInterest") ?? 0));
+    const current = num(lines, "totalCurrentLiabilities");
+    const other = num(lines, "_liabilitiesNoncurrentOtherThanDebt");
+    if (total === null || equity === null || current === null || other === null) return null;
+    const debt = total - equity - temporaryEquityTotal(lines) - current - other;
+    return debt > 0 ? debt : null;
+  });
   // No current debt tagged at all, but the long-term total including its current portion exceeds the
   // non-current figure: the difference is the current portion (Targa's current debt obligations).
   fill(lines, "shortTermDebt", "Long-term debt including current portion − non-current long-term debt", () => {
@@ -1990,6 +2017,27 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
         code: "debt-carried-forward",
         severity: "warning",
         message: `The latest quarterly filing does not state debt under a standard tag. Total debt is carried forward from ${from}, so debt and net debt at ${end} are estimates.`,
+        line: "totalDebt",
+        period: "LTM",
+      });
+    }
+    // Long-term debt the latest quarterly filing no longer tags under a standard tag, though it tags some
+    // short-term debt (Oracle, T-Mobile, Baxter in 2026): the year-end total is carried forward, less what the
+    // quarter shows as due within a year, rather than leaving the debt at its short-term part alone.
+    const yearEndLong = yearEnd?.longTermDebt?.value ?? null;
+    const yearEndTotal = yearEnd?.totalDebt?.value ?? null;
+    if (balance.totalDebt && !balance.longTermDebt && yearEndLong !== null && yearEndLong > 0 && yearEndTotal !== null) {
+      const from = `the FY${latestYear.label} balance sheet`;
+      const shortTerm = num(balance, "shortTermDebt") ?? 0;
+      const total = Math.max(yearEndTotal, shortTerm);
+      balance.longTermDebt = derived(total - shortTerm, `Total debt carried forward from ${from} − short-term debt at ${end}; the latest quarterly filing does not state long-term debt`);
+      balance.totalDebt = derived(total, `Carried forward from ${from}; the latest quarterly filing states only short-term debt`);
+      const cash = num(balance, "cashAndCashEquivalents");
+      balance.netDebt = cash === null ? null : derived(total - cash, `Total debt carried forward from ${from} − cash and cash equivalents`);
+      warnings.push({
+        code: "debt-carried-forward",
+        severity: "warning",
+        message: `The latest quarterly filing does not state long-term debt under a standard tag. Total debt is carried forward from ${from}, so debt and net debt at ${end} are estimates.`,
         line: "totalDebt",
         period: "LTM",
       });
