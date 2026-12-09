@@ -228,7 +228,9 @@ function costOfDebtBasis(defaults: WorkspaceInputs): string {
   const periods = rating.periods ?? [];
   const covers = periods.map((p) => `${p.cover === null ? "no interest" : `${p.cover.toFixed(1)}x`} in ${p.label}`).join(", ");
   const cover =
-    periods.length > 1
+    periods.length > 1 && periods.every((p) => p.cover === null)
+      ? `no interest to cover in ${periods.map((p) => p.label).join(", ")}${rating.cappedFrom ? ", with an operating loss," : ""}`
+      : periods.length > 1
       ? `a median interest cover (${measure}, on EBIT with one-off items out) of ${rating.interestCover === null ? "no interest to cover" : `${rating.interestCover.toFixed(1)}x`} over ${covers}`
       : rating.interestCover === null
         ? rating.netCash
@@ -236,6 +238,9 @@ function costOfDebtBasis(defaults: WorkspaceInputs): string {
           : "no interest expense"
         : `interest cover (${measure}) of ${rating.interestCover.toFixed(1)}x`;
   const tail = " What the company pays on old debt can sit well below what new debt would cost.";
+  if (rating.cappedFrom && rating.heldForCash) {
+    return `Starting value: the risk-free rate plus Damodaran's default spread for a ${rating.rating.replace("-", "−")} rating, the table's lowest investment grade. ${cover.charAt(0).toUpperCase()}${cover.slice(1)} alone earns ${rating.cappedFrom}, but the company holds more cash than debt and could repay its lenders from it, so its debt is not a junk credit.${tail}`;
+  }
   if (rating.cappedFrom) {
     return `Starting value: the risk-free rate plus Damodaran's default spread for a B3/B− rating, the weakest single-B grade. ${cover.charAt(0).toUpperCase()}${cover.slice(1)} alone earns ${rating.cappedFrom}, but a member of the index is a going concern, and a CCC or lower spread prices a default the market expects, not what the company pays to borrow.${tail}`;
   }

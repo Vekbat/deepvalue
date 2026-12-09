@@ -87,6 +87,20 @@ describe("the cost of debt (item 1)", () => {
     expect(rating.rating).toBe("A2/A");
   });
 
+  it("rates a company holding more cash than debt no lower than Baa2/BBB, whatever a dip in its EBIT says (CoStar)", () => {
+    const rating = creditRatingFor(rated([{ ebit: 400, interest: 30 }, { ebit: 5, interest: 27 }, { ebit: -70, interest: 19 }, { ebit: 210, interest: 29 }]), { netCash: true, hasDebt: true });
+    // 7.2x, −3.7x and 0.19x: a median of 0.19x, D2/D on the table.
+    expect(rating.rating).toBe("Baa2/BBB");
+    expect(rating.cappedFrom).toBe("D2/D");
+  });
+
+  it("rates a company whose filings give no interest in any of the three years as one with none to pay (DoorDash)", () => {
+    // Interest only in an older year: the three years rated are the latest three, each with no interest and a profit but one.
+    const rating = creditRatingFor(rated([{ ebit: -1100, interest: 2 }, { ebit: -40, interest: null }, { ebit: 720, interest: null }, { ebit: 900, interest: null }]), { netCash: false, hasDebt: true });
+    expect(rating.periods.map((p) => p.label)).toEqual(["the last twelve months", "FY2025", "FY2024"]);
+    expect(rating.rating).toBe("Aaa/AAA");
+  });
+
   it("feeds the rating into the starting cost of debt, and so into the cost of equity's floor", () => {
     const reference: CostOfCapitalReference = { riskFreeRate: 0.04, equityRiskPremium: 0.05, industryBeta: 1, industryDebtToEquity: 0.3 };
     const settings = defaultDcfSettings(rated([{ ebit: 300, interest: 100 }, { ebit: 600, interest: 100 }, { ebit: 1000, interest: 100 }, { ebit: -10, interest: 100 }]), null, reference);
@@ -100,6 +114,9 @@ describe("the cost of debt (item 1)", () => {
       expect(data.defaults.dcf.preTaxCostOfDebt, ticker).toBeLessThanOrEqual(data.defaults.dcf.riskFreeRate + 0.0509 + 1e-9);
       expect(results.dcf.base.wacc.wacc, ticker).toBeLessThan(0.13);
     }
+    // Moderna holds more cash than debt: rated no lower than Baa2/BBB despite its losses.
+    const moderna = await open("MRNA");
+    expect(moderna.data.defaults.dcf.creditRating).toMatchObject({ rating: "Baa2/BBB", heldForCash: true });
     const gilead = await open("GILD");
     expect(gilead.results.dcf.base.wacc.wacc).toBeLessThan(0.09);
     expect(gilead.data.defaults.dcf.creditRating?.periods?.[0]?.cover).toBeLessThan(0);

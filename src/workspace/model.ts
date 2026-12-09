@@ -151,8 +151,10 @@ export interface DcfSettings {
     cappedAtEquity?: boolean;
     /** The periods the median was taken over, newest first, each with its own cover (null: no interest). */
     periods?: { label: string; cover: number | null }[];
-    /** The rating the cover earned when its spread was held at the most a single B pays (B3/B−). */
+    /** The rating the cover earned when its spread was held at the most a single B pays (B3/B−), or at BBB's for net cash. */
     cappedFrom?: string;
+    /** True when the rating was held at Baa2/BBB because the company holds more cash than debt. */
+    heldForCash?: boolean;
   } | null;
   /**
    * Where the debt weight and the beta's leverage came from: the peers' median at market value (a target structure),
@@ -395,7 +397,8 @@ export function defaultDcfSettings(
   // A company holding more cash than debt is rated on its interest net of what its cash earns:
   // lenders look through gross interest to a borrower that could repay them from the bank.
   const netCash = entry.totalDebt > 0 && entry.netDebt + entry.longTermInvestments < 0;
-  const rating = creditRatingFor(financials, { netCash, hasDebt: entry.totalDebt > 0 });
+  // Held at no lower than investment grade when cash and short-term investments alone exceed the debt.
+  const rating = creditRatingFor(financials, { netCash, hasDebt: entry.totalDebt > 0, holdsNetCash: entry.netDebt < 0 });
   const grade = { rating: rating.rating, spread: rating.spread };
   const interestCover = rating.interestCover;
   const ratedCostOfDebt = clamp(reference.riskFreeRate + grade.spread, reference.riskFreeRate, 0.25);
@@ -490,6 +493,7 @@ export function defaultDcfSettings(
       netCash,
       periods: rating.periods,
       ...(rating.cappedFrom ? { cappedFrom: rating.cappedFrom } : {}),
+      ...(rating.heldForCash ? { heldForCash: true } : {}),
     },
     capitalBasis,
     debtWeightBasis,
@@ -512,6 +516,8 @@ export const RATING_YEARS = 3;
  * to borrow. A cover below B's (1.25x) says the year's EBIT is depressed, not that the company cannot borrow.
  */
 export const WEAKEST_RATING = "B3/B-";
+/** The weakest grade for a company holding more cash than debt: Baa2/BBB, the lowest investment grade in the table. */
+export const NET_CASH_RATING = "Baa2/BBB";
 
 /**
  * The synthetic credit rating: the median of three years' interest cover (EBIT ÷ interest), each on the statements as
@@ -523,8 +529,8 @@ export const WEAKEST_RATING = "B3/B-";
  */
 export function creditRatingFor(
   financials: HistoricalFinancials,
-  options: { netCash: boolean; hasDebt: boolean },
-): { rating: string; spread: number; interestCover: number | null; periods: { label: string; cover: number | null }[]; cappedFrom?: string } {
+  options: { netCash: boolean; hasDebt: boolean; holdsNetCash?: boolean },
+): { rating: string; spread: number; interestCover: number | null; periods: { label: string; cover: number | null }[]; cappedFrom?: string; heldForCash?: boolean } {
   const annual = financials.annual.incomeStatements;
   const latestYear = annual.at(-1);
   const ltm = financials.ltm.incomeStatement;
@@ -533,14 +539,16 @@ export function creditRatingFor(
     ...[...annual].reverse().map((income) => ({ label: `FY${income.fiscalYear}`, income })),
   ];
   const periods: { label: string; cover: number | null; profit: number }[] = [];
-  // Interest the filings do not give, at a company with debt: the year cannot be rated, so an older one is taken. A
-  // company that gives interest in none of its years is rated as one with none to pay, as before.
-  const anyInterest = candidates.some(({ income }) => typeof income.interestExpense === "number" && Number.isFinite(income.interestExpense));
-  for (const { label, income } of candidates) {
+  // Interest the filings do not give, at a company with debt, in a year beside others of the three that do give it
+  // (Genuine Parts' twelve months, its quarterly filings untagged): that year cannot be rated, so an older one is taken.
+  // A company that gives interest in none of the three is rated as one with none to pay (DoorDash's notes carry none).
+  const withEbit = candidates.filter(({ income }) => typeof income.operatingIncome === "number" && Number.isFinite(income.operatingIncome));
+  const reports = (income: (typeof annual)[number]): boolean => typeof income.interestExpense === "number" && Number.isFinite(income.interestExpense);
+  const anyInterest = withEbit.slice(0, RATING_YEARS).some(({ income }) => reports(income));
+  for (const { label, income } of withEbit) {
     if (periods.length >= RATING_YEARS) break;
-    if (typeof income.operatingIncome !== "number" || !Number.isFinite(income.operatingIncome)) continue;
-    const ebit = income.operatingIncome;
-    const reported = typeof income.interestExpense === "number" && Number.isFinite(income.interestExpense);
+    const ebit = income.operatingIncome!;
+    const reported = reports(income);
     if (!reported && options.hasDebt && anyInterest) continue;
     const gross = Math.max(finite(income.interestExpense), 0);
     const earned = Math.max(finite(income.interestIncome), 0);
@@ -558,7 +566,11 @@ export function creditRatingFor(
   const middle = Math.floor(sorted.length / 2);
   const median = sorted.length === 0 ? 0 : sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
   const grade = ratingForInterestCover(median);
-  const floor = CREDIT_RATINGS.grades.find((g) => g.rating === WEAKEST_RATING)!;
+  // A company holding more cash than debt could repay its lenders from the bank: its debt is no junk credit whatever a
+  // dip in its earnings says, so it is rated no lower than Baa2/BBB, the table's lowest investment grade. Any other is
+  // held at no lower than B3/B−.
+  const cashCovers = options.holdsNetCash ?? options.netCash;
+  const floor = CREDIT_RATINGS.grades.find((g) => g.rating === (cashCovers ? NET_CASH_RATING : WEAKEST_RATING))!;
   const capped = grade.spread > floor.spread;
   const allNull = periods.length > 0 && periods.every((p) => p.cover === null);
   return {
@@ -567,6 +579,7 @@ export function creditRatingFor(
     interestCover: allNull || !Number.isFinite(median) ? null : median,
     periods: periods.map(({ label, cover }) => ({ label, cover })),
     ...(capped ? { cappedFrom: grade.rating } : {}),
+    ...(capped && cashCovers ? { heldForCash: true } : {}),
   };
 }
 
