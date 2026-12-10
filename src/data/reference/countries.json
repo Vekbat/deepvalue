@@ -1,0 +1,3006 @@
+{
+  "source": "SEC EDGAR submissions, business address",
+  "written": "2026-12-10",
+  "companies": {
+    "A": {
+      "city": "Santa Clara",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "AAPL": {
+      "city": "Cupertino",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ABBV": {
+      "city": "North Chicago",
+      "region": "IL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ABNB": {
+      "city": "San Francisco",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ABT": {
+      "city": "Abbott Park",
+      "region": "IL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ACGL": {
+      "city": "Pembroke",
+      "region": null,
+      "country": "Bermuda",
+      "countryCode": "BM"
+    },
+    "ACN": {
+      "city": "Dublin",
+      "region": null,
+      "country": "Ireland",
+      "countryCode": "IE"
+    },
+    "ADBE": {
+      "city": "San Jose",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ADI": {
+      "city": "Wilmington",
+      "region": "MA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ADM": {
+      "city": "Chicago",
+      "region": "IL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ADP": {
+      "city": "Roseland",
+      "region": "NJ",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ADSK": {
+      "city": "San Francisco",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "AEE": {
+      "city": "St Louis",
+      "region": "MO",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "AEP": {
+      "city": "Columbus",
+      "region": "OH",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "AFL": {
+      "city": "Columbus",
+      "region": "GA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "AIG": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "AIZ": {
+      "city": "Atlanta",
+      "region": "GA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "AJG": {
+      "city": "Rolling Meadows",
+      "region": "IL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "AKAM": {
+      "city": "Cambridge",
+      "region": "MA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ALB": {
+      "city": "Charlotte",
+      "region": "NC",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ALGN": {
+      "city": "Tempe",
+      "region": "AZ",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ALL": {
+      "city": "Northbrook",
+      "region": "IL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ALLE": {
+      "city": "Dublin 7",
+      "region": null,
+      "country": "Ireland",
+      "countryCode": "IE"
+    },
+    "AMAT": {
+      "city": "Santa Clara",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "AMCR": {
+      "city": "Warmley, Bristol",
+      "region": null,
+      "country": "United Kingdom",
+      "countryCode": "GB"
+    },
+    "AMD": {
+      "city": "Santa Clara",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "AME": {
+      "city": "Berwyn",
+      "region": "PA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "AMGN": {
+      "city": "Thousand Oaks",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "AMP": {
+      "city": "Minneapolis",
+      "region": "MN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "AMT": {
+      "city": "Boston",
+      "region": "MA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "AMZN": {
+      "city": "Seattle",
+      "region": "WA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ANET": {
+      "city": "Santa Clara",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "AON": {
+      "city": "Dublin 2",
+      "region": null,
+      "country": "Ireland",
+      "countryCode": "IE"
+    },
+    "AOS": {
+      "city": "Milwaukee",
+      "region": "WI",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "APA": {
+      "city": "Houston",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "APD": {
+      "city": "Allentown",
+      "region": "PA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "APH": {
+      "city": "Wallingford",
+      "region": "CT",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "APO": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "APP": {
+      "city": "Palo Alto",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "APTV": {
+      "city": "Schaffhausen",
+      "region": null,
+      "country": "Switzerland",
+      "countryCode": "CH"
+    },
+    "ARE": {
+      "city": "Pasadena",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ARES": {
+      "city": "Los Angeles",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ATO": {
+      "city": "Dallas",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "AVGO": {
+      "city": "Palo Alto",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "AVY": {
+      "city": "Mentor",
+      "region": "OH",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "AWK": {
+      "city": "Camden",
+      "region": "NJ",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "AXON": {
+      "city": "Scottsdale",
+      "region": "AZ",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "AXP": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "AZO": {
+      "city": "Memphis",
+      "region": "TN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "BA": {
+      "city": "Arlington",
+      "region": "VA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "BAC": {
+      "city": "Charlotte",
+      "region": "NC",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "BALL": {
+      "city": "Westminster",
+      "region": "CO",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "BAX": {
+      "city": "Deerfield",
+      "region": "IL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "BBY": {
+      "city": "Richfield",
+      "region": "MN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "BDX": {
+      "city": "Franklin Lakes",
+      "region": "NJ",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "BE": {
+      "city": "San Jose",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "BEN": {
+      "city": "San Mateo",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "BF-B": {
+      "city": "Louisville",
+      "region": "KY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "BG": {
+      "city": "Geneva",
+      "region": null,
+      "country": "Switzerland",
+      "countryCode": "CH"
+    },
+    "BIIB": {
+      "city": "Cambridge",
+      "region": "MA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "BKNG": {
+      "city": "Norwalk",
+      "region": "CT",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "BKR": {
+      "city": "Houston",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "BLK": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "BMY": {
+      "city": "Princeton",
+      "region": "NJ",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "BNY": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "BR": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "BRK-B": {
+      "city": "Omaha",
+      "region": "NE",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "BRO": {
+      "city": "Daytona Beach",
+      "region": "FL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "BSX": {
+      "city": "Marlborough",
+      "region": "MA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "BX": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "BXP": {
+      "city": "Boston",
+      "region": "MA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "C": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CAH": {
+      "city": "Dublin",
+      "region": "OH",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CARR": {
+      "city": "Palm Beach Gardens",
+      "region": "FL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CASY": {
+      "city": "Ankeny",
+      "region": "IA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CAT": {
+      "city": "Irving",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CB": {
+      "city": "Zurich",
+      "region": null,
+      "country": "Switzerland",
+      "countryCode": "CH"
+    },
+    "CBOE": {
+      "city": "Chicago",
+      "region": "IL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CBRE": {
+      "city": "Dallas",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CCI": {
+      "city": "Houston",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CCL": {
+      "city": "Miami",
+      "region": "FL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CDNS": {
+      "city": "San Jose",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CDW": {
+      "city": "Vernon Hills",
+      "region": "IL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CEG": {
+      "city": "Baltimore",
+      "region": "MD",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CF": {
+      "city": "Northbrook",
+      "region": "IL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CFG": {
+      "city": "Providence",
+      "region": "RI",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CHD": {
+      "city": "Ewing",
+      "region": "NJ",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CHRW": {
+      "city": "Eden Prairie",
+      "region": "MN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CHTR": {
+      "city": "Stamford",
+      "region": "CT",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CI": {
+      "city": "Bloomfield",
+      "region": "CT",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CIEN": {
+      "city": "Hanover",
+      "region": "MD",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CINF": {
+      "city": "Fairfield",
+      "region": "OH",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CL": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CLX": {
+      "city": "Oakland",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CMCSA": {
+      "city": "Philadelphia",
+      "region": "PA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CME": {
+      "city": "Chicago",
+      "region": "IL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CMG": {
+      "city": "Newport Beach",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CMI": {
+      "city": "Columbus",
+      "region": "IN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CMS": {
+      "city": "Jackson",
+      "region": "MI",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CNC": {
+      "city": "St Louis",
+      "region": "MO",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CNP": {
+      "city": "Houston",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "COF": {
+      "city": "Mclean",
+      "region": "VA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "COHR": {
+      "city": "Saxonburg",
+      "region": "PA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "COIN": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "COO": {
+      "city": "San Ramon",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "COP": {
+      "city": "Houston",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "COR": {
+      "city": "Conshohocken",
+      "region": "PA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "COST": {
+      "city": "Issaquah",
+      "region": "WA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CPAY": {
+      "city": "Atlanta",
+      "region": "GA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CPRT": {
+      "city": "Dallas",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CPT": {
+      "city": "Houston",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CRH": {
+      "city": "Dublin 16",
+      "region": null,
+      "country": "Ireland",
+      "countryCode": "IE"
+    },
+    "CRL": {
+      "city": "Wilmington",
+      "region": "MA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CRM": {
+      "city": "San Francisco",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CRWD": {
+      "city": "Austin",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CSCO": {
+      "city": "San Jose",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CSGP": {
+      "city": "Arlington",
+      "region": "VA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CSX": {
+      "city": "Jacksonville",
+      "region": "FL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CTAS": {
+      "city": "Cincinnati",
+      "region": "OH",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CTSH": {
+      "city": "Teaneck",
+      "region": "NJ",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CVNA": {
+      "city": "Tempe",
+      "region": "AZ",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CVS": {
+      "city": "Woonsocket",
+      "region": "RI",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "CVX": {
+      "city": "Houston",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "D": {
+      "city": "Richmond",
+      "region": "VA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "DAL": {
+      "city": "Atlanta",
+      "region": "GA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "DASH": {
+      "city": "San Francisco",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "DD": {
+      "city": "Wilmington",
+      "region": "DE",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "DDOG": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "DE": {
+      "city": "Moline",
+      "region": "IL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "DECK": {
+      "city": "Goleta",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "DELL": {
+      "city": "Round Rock",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "DG": {
+      "city": "Goodlettsville",
+      "region": "TN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "DGX": {
+      "city": "Secaucus",
+      "region": "NJ",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "DHI": {
+      "city": "Arlington",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "DHR": {
+      "city": "Washington",
+      "region": "DC",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "DIS": {
+      "city": "Burbank",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "DLR": {
+      "city": "Austin",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "DLTR": {
+      "city": "Chesapeake",
+      "region": "VA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "DOC": {
+      "city": "Denver",
+      "region": "CO",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "DOV": {
+      "city": "Downers Grove",
+      "region": "IL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "DOW": {
+      "city": "Midland",
+      "region": "MI",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "DPZ": {
+      "city": "Ann Arbor",
+      "region": "MI",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "DRI": {
+      "city": "Orlando",
+      "region": "FL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "DTE": {
+      "city": "Detroit",
+      "region": "MI",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "DUK": {
+      "city": "Charlotte",
+      "region": "NC",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "DVA": {
+      "city": "Denver",
+      "region": "CO",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "DVN": {
+      "city": "Houston",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "DXCM": {
+      "city": "San Diego",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "EBAY": {
+      "city": "San Jose",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ECHO": {
+      "city": "Englewood",
+      "region": "CO",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ECL": {
+      "city": "Saint Paul",
+      "region": "MN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ED": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "EFX": {
+      "city": "Atlanta",
+      "region": "GA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "EG": {
+      "city": "Hamilton",
+      "region": null,
+      "country": "Bermuda",
+      "countryCode": "BM"
+    },
+    "EIX": {
+      "city": "Rosemead",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "EL": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ELV": {
+      "city": "Indianapolis",
+      "region": "IN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "EME": {
+      "city": "Norwalk",
+      "region": "CT",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "EMR": {
+      "city": "St Louis",
+      "region": "MO",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "EOG": {
+      "city": "Houston",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "EQIX": {
+      "city": "Redwood City",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "EQT": {
+      "city": "Canonsburg",
+      "region": "PA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ERIE": {
+      "city": "Erie",
+      "region": "PA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ES": {
+      "city": "Springfield",
+      "region": "MA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ESS": {
+      "city": "San Mateo",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ETN": {
+      "city": "Dublin",
+      "region": null,
+      "country": "Ireland",
+      "countryCode": "IE"
+    },
+    "ETR": {
+      "city": "New Orleans",
+      "region": "LA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "EVRG": {
+      "city": "Kansas City",
+      "region": "MO",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "EW": {
+      "city": "Irvine",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "EXC": {
+      "city": "Chicago",
+      "region": "IL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "EXE": {
+      "city": "Spring",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "EXPD": {
+      "city": "Bellevue",
+      "region": "WA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "EXPE": {
+      "city": "Seattle",
+      "region": "WA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "EXR": {
+      "city": "Salt Lake City",
+      "region": "UT",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "F": {
+      "city": "Dearborn",
+      "region": "MI",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "FANG": {
+      "city": "Midland",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "FAST": {
+      "city": "Winona",
+      "region": "MN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "FCX": {
+      "city": "Phoenix",
+      "region": "AZ",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "FDS": {
+      "city": "Norwalk",
+      "region": "CT",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "FDX": {
+      "city": "Memphis",
+      "region": "TN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "FDXF": {
+      "city": "Memphis",
+      "region": "TN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "FE": {
+      "city": "Akron",
+      "region": "OH",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "FERG": {
+      "city": "Newport News",
+      "region": "VA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "FFIV": {
+      "city": "Seattle",
+      "region": "WA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "FICO": {
+      "city": "Bozeman",
+      "region": "MT",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "FIS": {
+      "city": "Jacksonville",
+      "region": "FL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "FISV": {
+      "city": "Milwaukee",
+      "region": "WI",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "FITB": {
+      "city": "Cincinnati",
+      "region": "OH",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "FIX": {
+      "city": "Houston",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "FLEX": {
+      "city": "Austin",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "FOXA": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "FRT": {
+      "city": "North Bethesda",
+      "region": "MD",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "FSLR": {
+      "city": "Phoenix",
+      "region": "AZ",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "FTNT": {
+      "city": "Sunnyvale",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "FTV": {
+      "city": "Everett",
+      "region": "WA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "GD": {
+      "city": "Reston",
+      "region": "VA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "GDDY": {
+      "city": "Tempe",
+      "region": "AZ",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "GE": {
+      "city": "Evendale",
+      "region": "OH",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "GEHC": {
+      "city": "Chicago",
+      "region": "IL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "GEN": {
+      "city": "Tempe",
+      "region": "AZ",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "GEV": {
+      "city": "Cambridge",
+      "region": "MA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "GILD": {
+      "city": "Foster City",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "GIS": {
+      "city": "Minneapolis",
+      "region": "MN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "GL": {
+      "city": "Mckinney",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "GLW": {
+      "city": "Corning",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "GM": {
+      "city": "Detroit",
+      "region": "MI",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "GNRC": {
+      "city": "Waukesha",
+      "region": "WI",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "GOOGL": {
+      "city": "Mountain View",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "GPC": {
+      "city": "Atlanta",
+      "region": "GA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "GPN": {
+      "city": "Atlanta",
+      "region": "GA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "GRMN": {
+      "city": "Schaffhausen",
+      "region": null,
+      "country": "Switzerland",
+      "countryCode": "CH"
+    },
+    "GS": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "GWW": {
+      "city": "Lake Forest",
+      "region": "IL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "HAL": {
+      "city": "Houston",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "HAS": {
+      "city": "Pawtucket",
+      "region": "RI",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "HBAN": {
+      "city": "Columbus",
+      "region": "OH",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "HCA": {
+      "city": "Nashville",
+      "region": "TN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "HD": {
+      "city": "Atlanta",
+      "region": "GA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "HIG": {
+      "city": "Hartford",
+      "region": "CT",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "HII": {
+      "city": "Newport News",
+      "region": "VA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "HLT": {
+      "city": "Mclean",
+      "region": "VA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "HON": {
+      "city": "Charlotte",
+      "region": "NC",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "HONA": {
+      "city": "Phoenix",
+      "region": "AZ",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "HOOD": {
+      "city": "Menlo Park",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "HPE": {
+      "city": "Spring",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "HPQ": {
+      "city": "Palo Alto",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "HRL": {
+      "city": "Austin",
+      "region": "MN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "HSIC": {
+      "city": "Melville",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "HST": {
+      "city": "Bethesda",
+      "region": "MD",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "HSY": {
+      "city": "Hershey",
+      "region": "PA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "HUBB": {
+      "city": "Shelton",
+      "region": "CT",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "HUM": {
+      "city": "Louisville",
+      "region": "KY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "HWM": {
+      "city": "Pittsburgh",
+      "region": "PA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "IBKR": {
+      "city": "Greenwich",
+      "region": "CT",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "IBM": {
+      "city": "Armonk",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ICE": {
+      "city": "Atlanta",
+      "region": "GA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "IDXX": {
+      "city": "Westbrook",
+      "region": "ME",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "IEX": {
+      "city": "Northbrook",
+      "region": "IL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "IFF": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ILMN": {
+      "city": "San Diego",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "INCY": {
+      "city": "Wilmington",
+      "region": "DE",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "INTC": {
+      "city": "Santa Clara",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "INTU": {
+      "city": "Mountain View",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "INVH": {
+      "city": "Dallas",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "IP": {
+      "city": "Memphis",
+      "region": "TN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "IQV": {
+      "city": "Durham",
+      "region": "NC",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "IR": {
+      "city": "Davidson",
+      "region": "NC",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "IRM": {
+      "city": "Portsmouth",
+      "region": "NH",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ISRG": {
+      "city": "Sunnyvale",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "IT": {
+      "city": "Stamford",
+      "region": "CT",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ITW": {
+      "city": "Glenview",
+      "region": "IL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "IVZ": {
+      "city": "Atlanta",
+      "region": "GA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "J": {
+      "city": "Dallas",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "JBHT": {
+      "city": "Lowell",
+      "region": "AR",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "JBL": {
+      "city": "St Petersburg",
+      "region": "FL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "JCI": {
+      "city": "Cork",
+      "region": null,
+      "country": "Ireland",
+      "countryCode": "IE"
+    },
+    "JKHY": {
+      "city": "Monett",
+      "region": "MO",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "JNJ": {
+      "city": "New Brunswick",
+      "region": "NJ",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "JPM": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "KDP": {
+      "city": "Frisco",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "KEY": {
+      "city": "Cleveland",
+      "region": "OH",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "KEYS": {
+      "city": "Santa Rosa",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "KHC": {
+      "city": "Pittsburgh",
+      "region": "PA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "KIM": {
+      "city": "Jericho",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "KKR": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "KLAC": {
+      "city": "Milpitas",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "KMB": {
+      "city": "Irving",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "KMI": {
+      "city": "Houston",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "KO": {
+      "city": "Atlanta",
+      "region": "GA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "KR": {
+      "city": "Cincinnati",
+      "region": "OH",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "L": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "LDOS": {
+      "city": "Reston",
+      "region": "VA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "LEN": {
+      "city": "Miami",
+      "region": "FL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "LH": {
+      "city": "Burlington",
+      "region": "NC",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "LHX": {
+      "city": "Melbourne",
+      "region": "FL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "LII": {
+      "city": "Richardson",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "LIN": {
+      "city": "Woking Surrey",
+      "region": null,
+      "country": "United Kingdom",
+      "countryCode": "GB"
+    },
+    "LITE": {
+      "city": "San Jose",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "LLY": {
+      "city": "Indianapolis",
+      "region": "IN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "LMT": {
+      "city": "Bethesda",
+      "region": "MD",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "LNT": {
+      "city": "Madison",
+      "region": "WI",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "LOW": {
+      "city": "Mooresville",
+      "region": "NC",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "LRCX": {
+      "city": "Fremont",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "LULU": {
+      "city": "Vancouver",
+      "region": null,
+      "country": "Canada",
+      "countryCode": "CA"
+    },
+    "LUV": {
+      "city": "Dallas",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "LVS": {
+      "city": "Las Vegas",
+      "region": "NV",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "LYB": {
+      "city": "Houston",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "LYV": {
+      "city": "Beverly Hills",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MA": {
+      "city": "Purchase",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MAA": {
+      "city": "Germantown",
+      "region": "TN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MAR": {
+      "city": "Bethesda",
+      "region": "MD",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MAS": {
+      "city": "Livonia",
+      "region": "MI",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MCD": {
+      "city": "Chicago",
+      "region": "IL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MCHP": {
+      "city": "Chandler",
+      "region": "AZ",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MCK": {
+      "city": "Irving",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MCO": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MDLZ": {
+      "city": "Chicago",
+      "region": "IL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MDT": {
+      "city": "Galway",
+      "region": null,
+      "country": "Ireland",
+      "countryCode": "IE"
+    },
+    "MET": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "META": {
+      "city": "Menlo Park",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MGM": {
+      "city": "Las Vegas",
+      "region": "NV",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MKC": {
+      "city": "Hunt Valley",
+      "region": "MD",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MLM": {
+      "city": "Raleigh",
+      "region": "NC",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MMM": {
+      "city": "St Paul",
+      "region": "MN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MNST": {
+      "city": "Corona",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MO": {
+      "city": "Richmond",
+      "region": "VA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MOS": {
+      "city": "Tampa",
+      "region": "FL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MPC": {
+      "city": "Findlay",
+      "region": "OH",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MPWR": {
+      "city": "West Palm Beach",
+      "region": "FL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MRK": {
+      "city": "Rahway",
+      "region": "NJ",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MRNA": {
+      "city": "Cambridge",
+      "region": "MA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MRSH": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MRVL": {
+      "city": "Wilmington",
+      "region": "DE",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MS": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MSCI": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MSFT": {
+      "city": "Redmond",
+      "region": "WA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MSI": {
+      "city": "Chicago",
+      "region": "IL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MTB": {
+      "city": "Buffalo",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MTD": {
+      "city": "Columbus",
+      "region": "OH",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "MU": {
+      "city": "Boise",
+      "region": "ID",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "NCLH": {
+      "city": "Miami",
+      "region": "FL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "NDAQ": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "NDSN": {
+      "city": "Westlake",
+      "region": "OH",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "NEE": {
+      "city": "Juno Beach",
+      "region": "FL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "NEM": {
+      "city": "Denver",
+      "region": "CO",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "NFLX": {
+      "city": "Los Gatos",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "NI": {
+      "city": "Merrillville",
+      "region": "IN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "NKE": {
+      "city": "Beaverton",
+      "region": "OR",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "NOC": {
+      "city": "Falls Church",
+      "region": "VA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "NOW": {
+      "city": "Santa Clara",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "NRG": {
+      "city": "Houston",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "NSC": {
+      "city": "Atlanta",
+      "region": "GA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "NTAP": {
+      "city": "San Jose",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "NTRS": {
+      "city": "Chicago",
+      "region": "IL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "NUE": {
+      "city": "Charlotte",
+      "region": "NC",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "NVDA": {
+      "city": "Santa Clara",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "NVR": {
+      "city": "Reston",
+      "region": "VA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "NWSA": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "NXPI": {
+      "city": "Eindhoven",
+      "region": null,
+      "country": "Netherlands",
+      "countryCode": "NL"
+    },
+    "O": {
+      "city": "San Diego",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ODFL": {
+      "city": "Thomasville",
+      "region": "NC",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "OKE": {
+      "city": "Tulsa",
+      "region": "OK",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "OKTA": {
+      "city": "San Francisco",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "OMC": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ON": {
+      "city": "Scottsdale",
+      "region": "AZ",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ORCL": {
+      "city": "Austin",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ORLY": {
+      "city": "Springfield",
+      "region": "MO",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "OTIS": {
+      "city": "Farmington",
+      "region": "CT",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "OXY": {
+      "city": "Houston",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "P": {
+      "city": "Santa Clara",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "PANW": {
+      "city": "Santa Clara",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "PAYX": {
+      "city": "Rochester",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "PCAR": {
+      "city": "Bellevue",
+      "region": "WA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "PCG": {
+      "city": "Oakland",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "PEG": {
+      "city": "Newark",
+      "region": "NJ",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "PEP": {
+      "city": "Purchase",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "PFE": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "PFG": {
+      "city": "Des Moines",
+      "region": "IA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "PG": {
+      "city": "Cincinnati",
+      "region": "OH",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "PGR": {
+      "city": "Mayfield Village",
+      "region": "OH",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "PH": {
+      "city": "Cleveland",
+      "region": "OH",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "PHM": {
+      "city": "Atlanta",
+      "region": "GA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "PKG": {
+      "city": "Lake Forest",
+      "region": "IL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "PLD": {
+      "city": "San Francisco",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "PLTR": {
+      "city": "Aventura",
+      "region": "FL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "PM": {
+      "city": "Stamford",
+      "region": "CT",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "PNC": {
+      "city": "Pittsburgh",
+      "region": "PA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "PNR": {
+      "city": "London",
+      "region": null,
+      "country": "United Kingdom",
+      "countryCode": "GB"
+    },
+    "PNW": {
+      "city": "Phoenix",
+      "region": "AZ",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "PODD": {
+      "city": "Acton",
+      "region": "MA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "PPG": {
+      "city": "Pittsburgh",
+      "region": "PA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "PPL": {
+      "city": "Allentown",
+      "region": "PA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "PRU": {
+      "city": "Newark",
+      "region": "NJ",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "PSA": {
+      "city": "Frisco",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "PSX": {
+      "city": "Houston",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "PTC": {
+      "city": "Boston",
+      "region": "MA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "PWR": {
+      "city": "Houston",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "PYPL": {
+      "city": "San Jose",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "Q": {
+      "city": "Wilmington",
+      "region": "DE",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "QCOM": {
+      "city": "San Diego",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "RCL": {
+      "city": "Miami",
+      "region": "FL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "RDDT": {
+      "city": "San Francisco",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "REG": {
+      "city": "Jacksonville",
+      "region": "FL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "REGN": {
+      "city": "Tarrytown",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "RF": {
+      "city": "Birmingham",
+      "region": "AL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "RJF": {
+      "city": "St Petersburg",
+      "region": "FL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "RKT": {
+      "city": "Detroit",
+      "region": "MI",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "RL": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "RMD": {
+      "city": "San Diego",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ROK": {
+      "city": "Milwaukee",
+      "region": "WI",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ROL": {
+      "city": "Atlanta",
+      "region": "GA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ROP": {
+      "city": "Sarasota",
+      "region": "FL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ROST": {
+      "city": "Dublin",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "RSG": {
+      "city": "Phoenix",
+      "region": "AZ",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "RTX": {
+      "city": "Arlington",
+      "region": "VA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "RVTY": {
+      "city": "Waltham",
+      "region": "MA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "SBAC": {
+      "city": "Boca Raton",
+      "region": "FL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "SBUX": {
+      "city": "Seattle",
+      "region": "WA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "SCHW": {
+      "city": "Westlake",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "SHW": {
+      "city": "Cleveland",
+      "region": "OH",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "SJM": {
+      "city": "Orrville",
+      "region": "OH",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "SKYD": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "SLB": {
+      "city": "Houston",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "SMCI": {
+      "city": "San Jose",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "SN": {
+      "city": "Needham",
+      "region": "MA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "SNA": {
+      "city": "Kenosha",
+      "region": "WI",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "SNDK": {
+      "city": "Milpitas",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "SNPS": {
+      "city": "Sunnyvale",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "SO": {
+      "city": "Atlanta",
+      "region": "GA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "SOLV": {
+      "city": "Eagan",
+      "region": "MN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "SPG": {
+      "city": "Indianapolis",
+      "region": "IN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "SPGI": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "SRE": {
+      "city": "San Diego",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "STE": {
+      "city": "Dublin",
+      "region": null,
+      "country": "Ireland",
+      "countryCode": "IE"
+    },
+    "STLD": {
+      "city": "Fort Wayne",
+      "region": "IN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "STT": {
+      "city": "Boston",
+      "region": "MA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "STX": {
+      "city": "Singapore",
+      "region": null,
+      "country": "Singapore",
+      "countryCode": "SG"
+    },
+    "STZ": {
+      "city": "Rochester",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "SW": {
+      "city": "Dublin 4",
+      "region": null,
+      "country": "Ireland",
+      "countryCode": "IE"
+    },
+    "SWK": {
+      "city": "New Britain",
+      "region": "CT",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "SWKS": {
+      "city": "Irvine",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "SYF": {
+      "city": "Stamford",
+      "region": "CT",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "SYK": {
+      "city": "Portage",
+      "region": "MI",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "SYY": {
+      "city": "Houston",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "T": {
+      "city": "Dallas",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "TDG": {
+      "city": "Cleveland",
+      "region": "OH",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "TDY": {
+      "city": "Thousand Oaks",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "TEL": {
+      "city": "Galway",
+      "region": null,
+      "country": "Ireland",
+      "countryCode": "IE"
+    },
+    "TER": {
+      "city": "North Reading",
+      "region": "MA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "TFC": {
+      "city": "Charlotte",
+      "region": "NC",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "TGT": {
+      "city": "Minneapolis",
+      "region": "MN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "TJX": {
+      "city": "Framingham",
+      "region": "MA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "TKO": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "TMO": {
+      "city": "Waltham",
+      "region": "MA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "TMUS": {
+      "city": "Bellevue",
+      "region": "WA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "TPL": {
+      "city": "Dallas",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "TPR": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "TRGP": {
+      "city": "Houston",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "TRMB": {
+      "city": "Westminster",
+      "region": "CO",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "TROW": {
+      "city": "Baltimore",
+      "region": "MD",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "TRV": {
+      "city": "Saint Paul",
+      "region": "MN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "TSCO": {
+      "city": "Brentwood",
+      "region": "TN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "TSLA": {
+      "city": "Austin",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "TSN": {
+      "city": "Springdale",
+      "region": "AR",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "TT": {
+      "city": "Co. Dublin",
+      "region": null,
+      "country": "Ireland",
+      "countryCode": "IE"
+    },
+    "TTWO": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "TWLO": {
+      "city": "San Francisco",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "TXN": {
+      "city": "Dallas",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "TXT": {
+      "city": "Providence",
+      "region": "RI",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "TYL": {
+      "city": "Plano",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "UAL": {
+      "city": "Chicago",
+      "region": "IL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "UBER": {
+      "city": "San Francisco",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "UDR": {
+      "city": "Highlands Ranch",
+      "region": "CO",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "UHS": {
+      "city": "King Of Prussia",
+      "region": "PA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ULTA": {
+      "city": "Bolingbrook",
+      "region": "IL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "UNH": {
+      "city": "Eden Prairie",
+      "region": "MN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "UNP": {
+      "city": "Omaha",
+      "region": "NE",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "UPS": {
+      "city": "Atlanta",
+      "region": "GA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "URI": {
+      "city": "Stamford",
+      "region": "CT",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "USB": {
+      "city": "Minneapolis",
+      "region": "MN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "V": {
+      "city": "San Francisco",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "VEEV": {
+      "city": "Pleasanton",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "VICI": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "VLO": {
+      "city": "San Antonio",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "VLTO": {
+      "city": "Waltham",
+      "region": "MA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "VMC": {
+      "city": "Birmingham",
+      "region": "AL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "VMRK": {
+      "city": "Chicago",
+      "region": "IL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "VRSK": {
+      "city": "Jersey City",
+      "region": "NJ",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "VRSN": {
+      "city": "Reston",
+      "region": "VA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "VRT": {
+      "city": "Westerville",
+      "region": "OH",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "VRTX": {
+      "city": "Boston",
+      "region": "MA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "VST": {
+      "city": "Irving",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "VTR": {
+      "city": "Chicago",
+      "region": "IL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "VTRS": {
+      "city": "Canonsburg",
+      "region": "PA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "VYLR": {
+      "city": "Johnston",
+      "region": "IA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "VZ": {
+      "city": "New York",
+      "region": "NY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "WAB": {
+      "city": "Pittsburgh",
+      "region": "PA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "WAT": {
+      "city": "Milford",
+      "region": "MA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "WDAY": {
+      "city": "Pleasanton",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "WDC": {
+      "city": "San Jose",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "WEC": {
+      "city": "Milwaukee",
+      "region": "WI",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "WELL": {
+      "city": "Toledo",
+      "region": "OH",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "WFC": {
+      "city": "San Francisco",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "WM": {
+      "city": "Houston",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "WMB": {
+      "city": "Tulsa",
+      "region": "OK",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "WMT": {
+      "city": "Bentonville",
+      "region": "AR",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "WRB": {
+      "city": "Greenwich",
+      "region": "CT",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "WSM": {
+      "city": "San Francisco",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "WST": {
+      "city": "Exton",
+      "region": "PA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "WTW": {
+      "city": "London England",
+      "region": null,
+      "country": "United Kingdom",
+      "countryCode": "GB"
+    },
+    "WY": {
+      "city": "Seattle",
+      "region": "WA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "WYNN": {
+      "city": "Las Vegas",
+      "region": "NV",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "XEL": {
+      "city": "Minneapolis",
+      "region": "MN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "XOM": {
+      "city": "Spring",
+      "region": "TX",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "XYL": {
+      "city": "Washington",
+      "region": "DC",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "XYZ": {
+      "city": "Oakland",
+      "region": "CA",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "YUM": {
+      "city": "Louisville",
+      "region": "KY",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ZBH": {
+      "city": "Warsaw",
+      "region": "IN",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ZBRA": {
+      "city": "Lincolnshire",
+      "region": "IL",
+      "country": "United States",
+      "countryCode": "US"
+    },
+    "ZTS": {
+      "city": "Parsippany",
+      "region": "NJ",
+      "country": "United States",
+      "countryCode": "US"
+    }
+  }
+}
