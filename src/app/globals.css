@@ -739,3 +739,264 @@ input[list]::-webkit-calendar-picker-indicator {
     transparent
   );
 }
+
+/* ── The landing page ─────────────────────────────────────────────────────── */
+/* A front page, wider and louder than the app: one display size used here only, the search first, then a live
+   valuation, the companies and the evidence, each band ruled off from the next. */
+
+.landing {
+  --landing-gutter: clamp(1rem, 4vw, 3.5rem);
+}
+.landing-inner {
+  max-width: 88rem;
+  margin-inline: auto;
+  padding-inline: var(--landing-gutter);
+}
+.landing-hero {
+  padding-block: clamp(2.5rem, 6vw, 5.5rem) clamp(2rem, 4vw, 3.5rem);
+  border-bottom: 1px solid var(--ink);
+}
+.landing-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 23rem;
+  gap: clamp(2rem, 4vw, 4rem);
+  align-items: end;
+}
+@media (max-width: 68.75rem) {
+  .landing-hero-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* The traced figure: a printed number with its footnote, ruled like an exhibit. */
+.landing-trace {
+  padding: 1.5rem;
+  border: 1px solid var(--rule-strong);
+  border-top: 3px solid var(--ink);
+  background: var(--panel);
+}
+.landing-trace-rule {
+  display: block;
+  margin-block: 1rem 0.875rem;
+  height: 1px;
+  background: linear-gradient(to right, var(--claret) 0 2.5rem, var(--rule) 2.5rem);
+}
+.landing-display {
+  font-size: clamp(2.375rem, 1.2rem + 4.6vw, 5.25rem);
+  line-height: 0.98;
+  font-weight: 700;
+  font-stretch: 92%;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  max-width: 18ch;
+}
+.landing-kicker {
+  font-size: var(--text-note);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.landing-h2 {
+  font-size: clamp(1.25rem, 1rem + 1vw, 1.75rem);
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.landing-sub {
+  margin-top: 0.5rem;
+  max-width: 68ch;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.landing-band {
+  padding-block: clamp(2.5rem, 5vw, 4.5rem);
+  border-bottom: 1px solid var(--rule-strong);
+}
+.landing-wordmark {
+  font-weight: 700;
+  font-stretch: 75%;
+  font-size: 1.125rem;
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+
+/* The search's companion and the example's buttons. */
+.landing-secondary {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 3.5rem;
+  padding-inline: 1.25rem;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  font-weight: 600;
+}
+.landing-secondary:hover {
+  background: var(--panel-strong);
+}
+.landing-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.25rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+}
+.landing-chip:hover {
+  border-color: var(--ink);
+}
+.landing-chip[aria-current] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.landing-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.75rem;
+  padding-inline: 1.125rem;
+  border-radius: var(--radius-control);
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+}
+.landing-cta:hover {
+  background: var(--claret);
+}
+
+/* The live valuation beside its sources: the panel is a card here, as tall as what it holds. */
+.landing-spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22rem;
+  max-width: 88rem;
+  margin-inline: auto;
+  border-bottom: 1px solid var(--rule-strong);
+}
+.landing-chart {
+  max-width: 56rem;
+}
+@media (min-width: 73.8125rem) {
+  .landing-sources .sources-sheet {
+    height: auto;
+    min-height: 100%;
+    position: relative;
+  }
+  .landing-sources .sources-sheet > aside {
+    position: sticky;
+    top: 0;
+    height: auto;
+    min-height: 100%;
+  }
+}
+@media (max-width: 73.75rem) {
+  .landing-spread {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The featured companies: a hairline grid of marks, each with its gauge, and one readout line above. */
+.landing-readout {
+  min-height: 2.5rem;
+  display: flex;
+  align-items: center;
+  padding-inline: 0.75rem;
+  border-top: 1px solid var(--ink);
+  background: var(--panel);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.landing-wall {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border-left: 1px solid var(--rule);
+  border-top: 1px solid var(--rule);
+}
+.landing-wall > li {
+  border-right: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+.landing-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  height: 100%;
+  min-height: 7.5rem;
+  padding: 1rem;
+  color: var(--ink);
+  transition: background-color 120ms ease-out;
+}
+.landing-cell:hover,
+.landing-cell:focus-visible {
+  background: var(--claret-tint);
+}
+.landing-cell:focus-visible {
+  outline: 2px solid var(--claret);
+  outline-offset: -2px;
+}
+@media (max-width: 68.75rem) {
+  .landing-wall {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 40rem) {
+  .landing-wall {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .landing-cell {
+    min-height: 6.25rem;
+    padding: 0.75rem;
+  }
+}
+
+/* The ledger: four counts set large, ruled between. */
+.landing-ledger > div {
+  padding-right: 1.5rem;
+}
+@media (min-width: 68.8125rem) {
+  .landing-ledger > div + div {
+    padding-left: 1.5rem;
+    border-left: 1px solid var(--rule);
+  }
+}
+
+/* The saved upload, as a card that opens it. */
+.landing-example {
+  display: block;
+  max-width: 28rem;
+  padding: 1.25rem;
+  border: 1px solid var(--rule-strong);
+  border-top: 2px solid var(--ink);
+  background: var(--panel);
+}
+.landing-example:hover {
+  border-color: var(--ink);
+}
+
+/* One motion on arrival: the gauges draw from their left ends. The hero does not move, so it paints at once. */
+@media (prefers-reduced-motion: no-preference) {
+  .landing-gauge-bar {
+    transform-origin: left center;
+    animation: landing-grow 220ms cubic-bezier(0.2, 0.7, 0.2, 1) 80ms both;
+  }
+}
+@keyframes landing-grow {
+  from {
+    transform: translateY(-50%) scaleX(0);
+  }
+  to {
+    transform: translateY(-50%) scaleX(1);
+  }
+}
+/* With no pointer to hover, the readout has nothing to read: each cell's figures are in its name for assistive technology. */
+@media (hover: none) {
+  .landing-readout {
+    display: none;
+  }
+}

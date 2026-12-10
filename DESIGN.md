@@ -521,6 +521,10 @@ The legend's chevron turns a quarter turn when its disclosure opens; nothing els
 - **Do** keep every motion to a settle of 160 to 220ms (the leader 180, the source 160, the sheet 220, the moved mark 200) and give each a fade of 120 to 160ms under reduced motion.
 - **Do** write dates as "Dec 7, 2026", model names as "Claude Sonnet 5.5", industries by their plain names, and "DCF" and "LBO" spelled out in a lead title.
 - **Do** give the front door and the 404 the rail's own shell, and prove claims on the landing page with a count, a date and a source line.
+- **Do** keep the landing page's display size (`.landing-display`, up to 84px) to its one headline; nothing in the app uses it.
+- **Do** draw company marks in the page's ink only, from Simple Icons' current release, and set a company it lacks in type (`.landing-wordmark`); say on the page that the marks imply no endorsement.
+- **Do** treat flags as the one colour on the landing page that carries no meaning of the app's own, at 12 to 16px with a hairline ring, beside words that say what they mark.
+- **Do** let the landing page move once on arrival, its wall's gauges drawing from the left in 220ms, and not at all under reduced motion.
 
 ### Don't:
 - **Don't** build a fintech dashboard of metric tiles, or a terminal costume (no monospace display, no phosphor greens on black).

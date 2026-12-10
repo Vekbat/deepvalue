@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { NextConfig } from "next";
 
 /** Sent with every page: no sniffing, no framing by other sites, and no referrer beyond the origin. */
@@ -14,10 +16,14 @@ const SECURITY_HEADERS = [
 const READS_SNAPSHOTS = ["/company/[ticker]", "/api/company/[ticker]", "/api/peer/[ticker]", "/api/peers", "/api/search"];
 
 /**
- * The home page reads only its example companies' snapshots. Next matches these keys as substrings of each route, so a
- * key of "/" is every route's: it carries these five files and nothing more, rather than the folder.
+ * The home page reads only the featured companies' snapshots: its example is one of them, and its wall values all 25
+ * (peers' figures come from one bundled file, not their snapshots). Next matches these keys as substrings of each route,
+ * so a key of "/" is every route's: it carries these files, about 4 MB, rather than the folder's 60.
  */
-const HOME_SNAPSHOTS = ["HCA", "AAPL", "KO", "CAT", "COST"].map((ticker) => `src/data/demo/${ticker}.json`);
+const universe = JSON.parse(readFileSync(join(process.cwd(), "src/data/universe/companies.json"), "utf8")) as {
+  entries: { ticker: string; featured?: boolean }[];
+};
+export const HOME_SNAPSHOTS = universe.entries.filter((entry) => entry.featured).map((entry) => `src/data/demo/${entry.ticker}.json`);
 
 const nextConfig: NextConfig = {
   // The saved company snapshots are read from disk at request time (src/data/providers/demo.ts), so the functions

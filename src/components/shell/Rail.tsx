@@ -24,7 +24,8 @@ interface SearchResult {
 }
 
 /** Company search: type a ticker or a name, pick with the arrow keys, Enter to open. */
-export function CompanySearch({ autoFocus = false }: { autoFocus?: boolean }) {
+export function CompanySearch({ autoFocus = false, variant = "rail" }: { autoFocus?: boolean; variant?: "rail" | "hero" }) {
+  const hero = variant === "hero";
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const listId = useId();
@@ -109,7 +110,12 @@ export function CompanySearch({ autoFocus = false }: { autoFocus?: boolean }) {
       <label className="sr-only" htmlFor={`${listId}-input`}>
         Search for a company
       </label>
-      <Search aria-hidden size={15} strokeWidth={1.75} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-shell-ink-2" />
+      <Search
+        aria-hidden
+        size={hero ? 19 : 15}
+        strokeWidth={1.75}
+        className={`pointer-events-none absolute top-1/2 -translate-y-1/2 ${hero ? "left-4 text-ink-2" : "left-2.5 text-shell-ink-2"}`}
+      />
       <input
         ref={inputRef}
         id={`${listId}-input`}
@@ -121,7 +127,7 @@ export function CompanySearch({ autoFocus = false }: { autoFocus?: boolean }) {
         autoFocus={autoFocus}
         autoComplete="off"
         spellCheck={false}
-        placeholder="Ticker or company"
+        placeholder={hero ? "Ticker or company, e.g. NVDA" : "Ticker or company"}
         value={query}
         onChange={(event) => {
           setQuery(event.target.value);
@@ -130,9 +136,18 @@ export function CompanySearch({ autoFocus = false }: { autoFocus?: boolean }) {
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={onKeyDown}
-        className="h-9 w-full rounded-control border border-shell-rule bg-shell-raised pr-8 pl-8 text-shell-ink placeholder:text-shell-ink-2 focus:border-shell-ink"
+        className={
+          hero
+            ? "h-14 w-full rounded-control border border-ink bg-paper pr-14 pl-12 text-[1.0625rem] text-ink shadow-[0_1px_0_var(--rule-strong)] placeholder:text-ink-3 focus:outline-2 focus:outline-offset-2 focus:outline-claret"
+            : "h-9 w-full rounded-control border border-shell-rule bg-shell-raised pr-8 pl-8 text-shell-ink placeholder:text-shell-ink-2 focus:border-shell-ink"
+        }
       />
-      <kbd aria-hidden className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded-control border border-shell-rule px-1 text-note leading-4 text-shell-ink-2 [@media(pointer:coarse)]:hidden">
+      <kbd
+        aria-hidden
+        className={`pointer-events-none absolute top-1/2 -translate-y-1/2 rounded-control border px-1 text-note leading-4 [@media(pointer:coarse)]:hidden ${
+          hero ? "right-4 border-rule-strong text-ink-2" : "right-2 border-shell-rule text-shell-ink-2"
+        }`}
+      >
         ⌘K
       </kbd>
 

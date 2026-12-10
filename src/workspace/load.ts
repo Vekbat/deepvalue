@@ -26,7 +26,7 @@ import {
   localRiskFree,
   risklessLocalRate,
 } from "@/data/reference";
-import { resolveDataSources } from "@/data/sources";
+import { resolveDataSources, type DataSources } from "@/data/sources";
 import { peerBeta, peerDebtWeight } from "@/data/reference/betas";
 import { pandemicRevenue } from "@/data/reference/pandemic";
 import { seededPeers } from "@/data/reference/peerMultiples";
@@ -73,7 +73,8 @@ const VALID_TICKER = /^[A-Z][A-Z0-9.-]{0,9}$/;
 /** GICS sub-industries whose revenue runs on the chip cycle: a trough's growth note applies to them. */
 const SEMICONDUCTOR_GROUPS: readonly string[] = ["Semiconductors", "Semiconductor Materials & Equipment"];
 
-export async function loadWorkspace(rawTicker: string): Promise<LoadResult> {
+/** `sources` defaults to the environment's; the landing page's wall passes the saved ones, so it makes no request. */
+export async function loadWorkspace(rawTicker: string, sources: DataSources = resolveDataSources()): Promise<LoadResult> {
   let decoded = rawTicker;
   try {
     decoded = decodeURIComponent(rawTicker);
@@ -84,8 +85,6 @@ export async function loadWorkspace(rawTicker: string): Promise<LoadResult> {
   if (!VALID_TICKER.test(ticker)) {
     return { ok: false, failure: { kind: "invalid-ticker", message: `"${rawTicker}" is not a ticker symbol.` } };
   }
-
-  const sources = resolveDataSources();
 
   try {
     const company = await sources.financials.getFinancials(ticker);

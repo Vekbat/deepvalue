@@ -1,9 +1,12 @@
+import { Suspense } from "react";
 import { TEAR_SHEET_COMPANIES } from "@/components/landing/companies";
 import { Directory } from "@/components/landing/Directory";
+import { FeaturedWall, UploadBand } from "@/components/landing/Featured";
 import { Landing } from "@/components/landing/Landing";
+import { localCurrencies } from "@/components/landing/featuredData";
 import { PlainPage } from "@/components/shell/PlainPage";
 import { universeEntry } from "@/data/universe";
-import { displayName, UNIVERSE_COUNTS } from "@/data/universe/directory";
+import { displayName, FEATURED, UNIVERSE_COUNTS } from "@/data/universe/directory";
 import { loadWorkspace } from "@/workspace/load";
 
 interface PageProps {
@@ -11,9 +14,9 @@ interface PageProps {
 }
 
 /**
- * The first page: a working tear sheet of one saved company in the app's own
- * shell, the search to open any other, how the numbers are traced and checked,
- * and the directory of every company.
+ * The first page: the search, a live valuation of one saved company with every
+ * figure traced, the featured companies, any annual report in its own currency,
+ * how the numbers are checked, and the directory of every company.
  */
 export default async function Home({ searchParams }: PageProps) {
   const { company } = await searchParams;
@@ -29,6 +32,14 @@ export default async function Home({ searchParams }: PageProps) {
         data={loaded.data}
         companies={companies}
         coverage={{ saved: UNIVERSE_COUNTS.saved, withNotes: UNIVERSE_COUNTS.withNotes, underReview: UNIVERSE_COUNTS.underReview, differentLens: UNIVERSE_COUNTS.differentLens }}
+        currencyFlags={localCurrencies().filter((entry) => entry.currency !== "USD")}
+        wall={
+          // Streamed: the featured companies are valued once per server process, after the first page is on its way.
+          <Suspense fallback={<div className="landing-band min-h-[40rem]" aria-busy="true" />}>
+            <FeaturedWall remaining={UNIVERSE_COUNTS.saved - FEATURED.length} />
+          </Suspense>
+        }
+        upload={<UploadBand />}
         directory={<Directory />}
       />
     );

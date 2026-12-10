@@ -126,10 +126,12 @@ describe("Reset", () => {
 });
 
 describe("snapshot tracing", () => {
-  it("names the home page's example companies, so the home page carries only their files", async () => {
+  it("carries the featured companies' snapshots on the home page, the example companies among them", async () => {
     const { TEAR_SHEET_COMPANIES } = await import("@/components/landing/companies");
+    const { FEATURED } = await import("@/data/universe/directory");
     const config = (await import("../../next.config")).default;
     const home = (config.outputFileTracingIncludes ?? {})["/"] ?? [];
-    expect(home.sort()).toEqual(TEAR_SHEET_COMPANIES.map((ticker) => `src/data/demo/${ticker}.json`).sort());
+    expect([...home].sort()).toEqual(FEATURED.map((entry) => `src/data/demo/${entry.ticker}.json`).sort());
+    for (const ticker of TEAR_SHEET_COMPANIES) expect(home).toContain(`src/data/demo/${ticker}.json`);
   });
 });
