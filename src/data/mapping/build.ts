@@ -1226,7 +1226,9 @@ export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale, s
     } else if (pretaxRoute !== null) {
       // Fair-value gains or losses on equity securities held are taken out: the value of shares owned, not the business.
       const securities = num(lines, "_equitySecuritiesGain") ?? 0;
-      const route = `Pre-tax income + interest expense − interest income${securities ? ` − gains on equity securities held (${millions(securities)})` : ""}`;
+      const securitiesRoute = securities > 0 ? ` − gains on equity securities held (${millions(securities)})` : securities < 0 ? ` + losses on equity securities held (${millions(-securities)})` : "";
+      const securitiesWords = securities > 0 ? `, less ${millions(securities)} of fair-value gains on equity securities held` : securities < 0 ? `, plus ${millions(-securities)} of fair-value losses on equity securities held` : "";
+      const route = `Pre-tax income + interest expense − interest income${securitiesRoute}`;
       lines.operatingIncome = derived(
         pretaxRoute - securities,
         costLine ? `${route} (${costLine.formula} gives ${millions(costLine.value!)}, more than 15% apart, so it leaves costs out)` : route,
@@ -1235,8 +1237,8 @@ export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale, s
         "operating-income-derived",
         "warning",
         costLine
-          ? `Operating income is not reported. ${costLine.formula} gives ${millions(costLine.value!)}, more than 15% from pre-tax income plus net interest (${millions(pretaxRoute)}), so the cost lines leave costs out (depreciation, production costs or charges shown on their own lines); operating income is taken as pre-tax income plus interest expense less interest income${securities ? `, less ${millions(securities)} of fair-value gains on equity securities held` : ""}, which includes any other non-operating items.`
-          : `Operating income is not reported. It is estimated as pre-tax income plus interest expense less interest income${securities ? `, less ${millions(securities)} of fair-value gains on equity securities held` : ""}, so it includes any other non-operating items.`,
+          ? `Operating income is not reported. ${costLine.formula} gives ${millions(costLine.value!)}, more than 15% from pre-tax income plus net interest (${millions(pretaxRoute)}), so the cost lines leave costs out (depreciation, production costs or charges shown on their own lines); operating income is taken as pre-tax income plus interest expense less interest income${securitiesWords}, which includes any other non-operating items.`
+          : `Operating income is not reported. It is estimated as pre-tax income plus interest expense less interest income${securitiesWords}, so it includes any other non-operating items.`,
         "operatingIncome",
       );
     }

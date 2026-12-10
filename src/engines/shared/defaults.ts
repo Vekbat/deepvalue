@@ -525,15 +525,24 @@ export function generateSharedOperatingDefaults(
   const beforeRestated = options.restatedFrom ? marginWindow.filter((statement) => statement.fiscalYear < options.restatedFrom!.fiscalYear) : [];
   const marginYears =
     beforeRestated.length > 0 && marginWindow.length - beforeRestated.length >= 2 ? marginWindow.filter((statement) => !beforeRestated.includes(statement)) : marginWindow;
-  // The cycle tests (a peak margin, a commodity price spike) need five years, or, on a restated history, the
-  // like-for-like years left, if at least three.
-  const cycleYears = marginYears !== marginWindow ? Math.min(CYCLE_YEARS, Math.max(MIN_CYCLE_YEARS, marginYears.length)) : CYCLE_YEARS;
-  if (marginYears !== marginWindow) {
+  // The cycle tests (a peak margin, a commodity price spike) need five years. On a restated history, a commodity
+  // producer's run on the like-for-like years left, if at least three: its price cycle shows within them (Occidental,
+  // LyondellBasell). Anyone else's do not: three years of a newly combined business show its deal costs, not a cycle
+  // (TKO's 2023 merger year would read as the fall before a peak).
+  const shortHistory = marginYears !== marginWindow;
+  const cycleTestsRun = !shortHistory || (Boolean(options.commodity) && marginYears.length >= MIN_CYCLE_YEARS);
+  const cycleYears = !shortHistory ? CYCLE_YEARS : cycleTestsRun ? Math.min(CYCLE_YEARS, marginYears.length) : Number.POSITIVE_INFINITY;
+  if (shortHistory) {
     const list = (statements: typeof income): string => statements.map((statement) => `FY${statement.fiscalYear}`).join(" and ");
-    const tests = marginYears.length >= MIN_CYCLE_YEARS ? "Margins and the cycle tests use" : `Margins use (the cycle tests need ${MIN_CYCLE_YEARS} like-for-like years, so do not run)`;
+    const tests = cycleTestsRun ? "Margins and the cycle tests use" : "Margins use";
+    const after = cycleTestsRun
+      ? ""
+      : options.commodity
+        ? ` The cycle tests need ${MIN_CYCLE_YEARS} like-for-like years, so do not run.`
+        : " The cycle tests (a peak margin after a fall) need five years, and do not run on fewer outside a commodity producer: a short history's fall is more often a deal's costs than a cycle.";
     note(
       "margins",
-      `${tests} FY${marginYears[0]!.fiscalYear} to FY${marginYears.at(-1)!.fiscalYear}, leaving out ${list(beforeRestated)}: ${beforeRestated.length === 1 ? "that year is" : "those years are"} as first filed, with a business since sold, spun off or combined, before ${options.restatedFrom!.why}. Their margins are another business's.`,
+      `${tests} FY${marginYears[0]!.fiscalYear} to FY${marginYears.at(-1)!.fiscalYear}, leaving out ${list(beforeRestated)}: ${beforeRestated.length === 1 ? "that year is" : "those years are"} as first filed, with a business since sold, spun off or combined, before ${options.restatedFrom!.why}. Their margins are another business's.${after}`,
     );
   }
   const measured: YearRatios[] = [];

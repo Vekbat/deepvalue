@@ -49,12 +49,21 @@ describe("the first restated year, from each year's own filing (item 1)", () => 
     expect(restatedFrom("DD")).toBe("FY2023");
   });
 
-  it("runs the cycle tests on the like-for-like years left, and says so", async () => {
+  it("runs a commodity producer's cycle tests on the like-for-like years left, and says so", async () => {
     for (const ticker of ["OXY", "LYB"]) {
       const text = notes((await open(ticker)).data, "margins");
       expect(text, ticker).toContain("Margins and the cycle tests use FY2023 to FY2025");
-      expect(text, ticker).not.toContain("need 3 like-for-like years");
+      expect(text, ticker).not.toContain("do not run");
     }
+  });
+
+  it("does not run them on a short history elsewhere: TKO's merger year is not a cycle", async () => {
+    const { data, results } = await open("TKO");
+    const text = notes(data, "margins");
+    expect(text).toContain("Margins use FY2023 to FY2025");
+    expect(text).toContain("do not run on fewer outside a commodity producer");
+    expect(text).not.toContain("cyclical peak");
+    expect(results.dcf.base.projectedFinancials[0]!.ebitda).toBeGreaterThan(results.dcfHistoricals.ltmEbitda! * 0.95);
     const ge = notes((await open("GE")).data, "margins");
     expect(ge).toContain("before the restatement for it, which FY2022 and later years carry and earlier years do not");
   });
@@ -67,6 +76,13 @@ describe("gains on equity securities held out of operating income (item 2)", () 
     expect(fy2023.operatingIncome!.source.kind === "derived" && fy2023.operatingIncome!.source.formula).toContain(
       "gains on equity securities held (5,846m)",
     );
+  });
+
+  it("adds back a loss on equity securities held, in words that say so", () => {
+    const ltm = snapshot("FOXA").financials.ltm.incomeStatement!;
+    const formula = ltm.operatingIncome!.source.kind === "derived" ? ltm.operatingIncome!.source.formula : "";
+    expect(formula).toContain("+ losses on equity securities held (781m)");
+    expect(formula).not.toContain("(-");
   });
 
   it("leaves a company that reports operating income alone", () => {

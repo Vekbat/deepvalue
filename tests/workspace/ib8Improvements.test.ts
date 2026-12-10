@@ -104,7 +104,7 @@ describe("chipmakers at the trough of the cycle (item 4)", () => {
 describe("GE's margins on the restated years only (item 5)", () => {
   it("leaves FY2021 out of GE Aerospace's margins (FY2022 is restated by the FY2024 10-K) and starts year one at the twelve months'", async () => {
     const { data, results } = await open("GE");
-    expect(notes(data, "margins")).toContain("Margins and the cycle tests use FY2022 to FY2025, leaving out FY2021");
+    expect(notes(data, "margins")).toContain("Margins use FY2022 to FY2025, leaving out FY2021");
     expect(notes(data, "margins")).not.toContain("cyclical peak");
     const yearOne = results.dcf.base.projectedFinancials[0]!.ebitda;
     expect(yearOne).toBeGreaterThan(results.dcfHistoricals.ltmEbitda!);
