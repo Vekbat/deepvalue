@@ -1071,7 +1071,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 3.60x the share price: market value is 3.1x EBITDA against the DCF's 9.1x: the price expects a decline the forecast does not."
+   "review": "The default DCF is 3.81x the share price: market value is 3.1x EBITDA against the DCF's 9.6x: the price expects a decline the forecast does not."
   },
   {
    "ticker": "APD",
@@ -1312,7 +1312,7 @@
    "sic": "3674",
    "group": "Semiconductors",
    "gicsSector": "Information Technology",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "2014-05-08",
    "fiscalYearEnd": "1101",
    "capturedAt": "2026-12-09T11:23:27.546Z",
@@ -1339,8 +1339,7 @@
     "price": {
      "pass": true
     }
-   },
-   "review": "The default DCF is 0.32x the share price: market value is 29x EBITDA against the DCF's 9.9x: the price holds growth beyond a five-year forecast fading to 2.5%."
+   }
   },
   {
    "ticker": "AVY",
@@ -4563,7 +4562,7 @@
    "capturedAt": "2026-12-09T11:23:39.133Z",
    "flags": [
     "capex 43.5% of revenue",
-    "terminal value 97.9% of EV"
+    "terminal value 97.4% of EV"
    ],
    "gates": {
     "history": {
@@ -6800,7 +6799,7 @@
      "pass": true
     }
    },
-   "review": "The forecast's year-5 EBITDA of 2.2bn is 2.7x the last twelve months' 844m: the EBITDA margin moves from 3.3% to 7.0%, and revenue grows 4.8% a year, from 25.3bn to 32.0bn."
+   "review": "The forecast's year-5 EBITDA of 2.2bn is 2.2x the last twelve months' 1.0bn: the EBITDA margin moves from 4.1% to 7.0%, and revenue grows 4.8% a year, from 25.3bn to 32.0bn."
   },
   {
    "ticker": "GPN",
@@ -8793,7 +8792,7 @@
      "pass": true
     }
    },
-   "review": "The forecast's year-5 EBITDA of 5.3bn is 2.5x the last twelve months' 2.1bn: the EBITDA margin moves from 6.6% to 13.4%, and revenue grows 4.5% a year, from 32.0bn to 39.8bn. One more check failed too."
+   "review": "The forecast's year-5 EBITDA of 5.3bn is 2.5x the last twelve months' 2.2bn: the EBITDA margin moves from 6.7% to 13.4%, and revenue grows 4.5% a year, from 32.0bn to 39.8bn. One more check failed too."
   },
   {
    "ticker": "LH",
@@ -10381,7 +10380,7 @@
    "sic": "3674",
    "group": "Semiconductors",
    "gicsSector": "Information Technology",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "1994-09-27",
    "fiscalYearEnd": "0902",
    "capturedAt": "2026-12-09T09:21:55.218Z",
@@ -10411,8 +10410,7 @@
     "price": {
      "pass": true
     }
-   },
-   "review": "The default DCF is 0.33x the share price: unlevered free cash flow is 8% of EBITDA over the forecast, capex taking 80%."
+   }
   },
   {
    "ticker": "NCLH",
@@ -11201,7 +11199,7 @@
      "pass": true
     }
    },
-   "review": "Unlevered free cash flow (673m) is above EBITDA (480m) in 2027: working capital releases 297m. One more check failed too."
+   "review": "Unlevered free cash flow (667m) is above EBITDA (480m) in 2027: working capital releases 297m. One more check failed too."
   },
   {
    "ticker": "OMC",
@@ -13470,8 +13468,8 @@
    "flags": [
     "capex 77.4% of revenue",
     "operating-income-derived (FY2025)",
-    "terminal value 164.4% of EV",
-    "DCF value per share -9.64"
+    "terminal value 156.6% of EV",
+    "DCF value per share -6.79"
    ],
    "gates": {
     "history": {
