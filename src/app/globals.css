@@ -92,6 +92,20 @@
 
   /* What floats over the page casts a warm shadow */
   --float-shadow: oklch(0.3 0.03 50 / 0.25);
+
+  /* The first page's map: a stepped diverging scale for a figure against its median, sienna below and teal above,
+     four steps each way. Steps 1 and 2 carry the ink; 3 and 4 are dark enough to carry the paper. Lightness skips the
+     band where neither would reach 4.5:1. */
+  --map-mid: oklch(0.915 0.022 63);
+  --map-lo-1: oklch(0.87 0.045 52);
+  --map-lo-2: oklch(0.77 0.085 47);
+  --map-lo-3: oklch(0.53 0.13 41);
+  --map-lo-4: oklch(0.43 0.12 37);
+  --map-hi-1: oklch(0.87 0.035 205);
+  --map-hi-2: oklch(0.76 0.065 208);
+  --map-hi-3: oklch(0.52 0.085 212);
+  --map-hi-4: oklch(0.42 0.08 216);
+  --map-on-strong: oklch(0.975 0.015 63);
 }
 
 [data-theme="dark"] {
@@ -137,6 +151,18 @@
   --chart-context: oklch(0.56 0.01 60);
 
   --float-shadow: oklch(0.12 0.02 40 / 0.5);
+
+  /* The map's scale in negative: the strong steps are light and carry the dark ground's own ink. */
+  --map-mid: oklch(0.35 0.012 58);
+  --map-lo-1: oklch(0.41 0.045 48);
+  --map-lo-2: oklch(0.49 0.08 45);
+  --map-lo-3: oklch(0.74 0.12 50);
+  --map-lo-4: oklch(0.83 0.095 58);
+  --map-hi-1: oklch(0.41 0.035 205);
+  --map-hi-2: oklch(0.49 0.06 207);
+  --map-hi-3: oklch(0.75 0.09 200);
+  --map-hi-4: oklch(0.84 0.075 196);
+  --map-on-strong: oklch(0.25 0.008 56);
 }
 
 
@@ -752,40 +778,11 @@ input[list]::-webkit-calendar-picker-indicator {
   margin-inline: auto;
   padding-inline: var(--landing-gutter);
 }
-.landing-hero {
-  padding-block: clamp(1.75rem, 3.5vw, 3rem) clamp(1.5rem, 2.5vw, 2.25rem);
-  border-bottom: 1px solid var(--rule-strong);
-}
-.landing-display {
-  font-size: clamp(1.625rem, 1.1rem + 2.1vw, 3rem);
-  line-height: 1.04;
-  font-weight: 700;
-  font-stretch: 92%;
-  letter-spacing: -0.03em;
-  text-wrap: balance;
-}
 .landing-band {
   padding-block: clamp(2.5rem, 5vw, 4.5rem);
   border-top: 1px solid var(--rule-strong);
 }
 /* The search's companion. */
-.landing-secondary {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  height: 3.5rem;
-  padding-inline: 1.25rem;
-  border: 1px solid var(--field-border);
-  border-radius: var(--radius-control);
-  background: var(--paper);
-  font-weight: 600;
-}
-.landing-secondary:hover {
-  background: var(--panel-strong);
-}
-
 /* ── Company logos ────────────────────────────────────────────────────────── */
 /* A logo on a small white tile, as logos are drawn for a white ground, in both themes; a hairline holds the tile's
    edge on the paper. Where there is no logo, the company's initial is set on the paper's own panel instead. */
@@ -1070,5 +1067,164 @@ input[list]::-webkit-calendar-picker-indicator {
 @media (hover: hover) {
   .screen-tip {
     pointer-events: none;
+  }
+}
+
+/* ── The map, the spread and the chart ─────────────────────────────────────── */
+/* One set of tiles, one a company, arranged three ways. Each tile is placed by transform and sized by width and
+   height, so moving between arrangements, filtering or zooming into a sector glides every tile to its new place. */
+.field {
+  --field-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --field-time: 640ms;
+  position: relative;
+  overflow: hidden;
+  transition: height var(--field-time) var(--field-ease);
+  touch-action: manipulation;
+}
+.field-tile {
+  position: absolute;
+  scroll-margin-block: 4.5rem 15rem;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--map-mid);
+  color: var(--ink);
+  text-align: center;
+  line-height: 1.15;
+  transition:
+    transform var(--field-time) var(--field-ease),
+    width var(--field-time) var(--field-ease),
+    height var(--field-time) var(--field-ease),
+    border-radius var(--field-time) var(--field-ease),
+    background-color 420ms ease-out,
+    opacity 320ms ease-out;
+}
+.field[data-still] .field-tile,
+.field[data-still] {
+  transition: none;
+}
+.field-tile[data-shape="round"] {
+  border-radius: 50%;
+}
+.field-tile[data-hidden] {
+  opacity: 0;
+  pointer-events: none;
+}
+.field-tile[data-step="-1"] { background: var(--map-lo-1); }
+.field-tile[data-step="-2"] { background: var(--map-lo-2); }
+.field-tile[data-step="-3"] { background: var(--map-lo-3); color: var(--map-on-strong); }
+.field-tile[data-step="-4"] { background: var(--map-lo-4); color: var(--map-on-strong); }
+.field-tile[data-step="1"] { background: var(--map-hi-1); }
+.field-tile[data-step="2"] { background: var(--map-hi-2); }
+.field-tile[data-step="3"] { background: var(--map-hi-3); color: var(--map-on-strong); }
+.field-tile[data-step="4"] { background: var(--map-hi-4); color: var(--map-on-strong); }
+/* No figure to colour by: hatched, so it never reads as the centre of the scale. */
+.field-tile[data-step="none"] {
+  background: repeating-linear-gradient(135deg, var(--panel) 0 5px, var(--rule) 5px 6px);
+  color: var(--ink-2);
+}
+.field-tile:hover,
+.field-tile[data-active] {
+  z-index: 3;
+  outline: 2px solid var(--ink);
+  outline-offset: -1px;
+}
+.field-tile[data-picked] {
+  z-index: 2;
+  outline: 2px solid var(--claret);
+  outline-offset: 1px;
+}
+.field-tile b {
+  max-width: 92%;
+  overflow: hidden;
+  font-weight: 650;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.field-tile small {
+  font-size: var(--text-note);
+  font-stretch: 88%;
+  font-variant-numeric: tabular-nums;
+}
+/* A round tile shows its logo filling the disc, inside a ring of its colour. */
+.field-tile[data-shape="round"] .logo {
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  box-shadow: none;
+}
+.field-tile[data-shape="round"] .logo > img {
+  padding: 14%;
+}
+.field-label,
+.field-overlay {
+  animation: field-in 360ms ease-out 220ms both;
+}
+.field-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  overflow: hidden;
+  padding-inline: 2px;
+  font-size: var(--text-note);
+  line-height: 1.25rem;
+  white-space: nowrap;
+  text-align: left;
+  color: var(--ink-2);
+}
+.field-label strong {
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  color: var(--ink);
+}
+.field-label:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.field-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+@keyframes field-in {
+  from {
+    opacity: 0;
+  }
+}
+.field-card {
+  position: absolute;
+  z-index: 6;
+  width: 16rem;
+  padding: 0.75rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  box-shadow: 0 10px 28px -10px var(--float-shadow);
+  animation: field-in 140ms ease-out both;
+}
+.field-swatch {
+  display: inline-block;
+  width: 1.375rem;
+  height: 0.625rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .field,
+  .field-tile {
+    transition: opacity 160ms ease-out;
+  }
+  .field-label,
+  .field-overlay,
+  .field-card {
+    animation: none;
   }
 }

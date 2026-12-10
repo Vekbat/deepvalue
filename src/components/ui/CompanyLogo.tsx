@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import saved from "@/data/reference/logos.json";
 
 /**
@@ -22,10 +23,10 @@ const failed = (image: HTMLImageElement): void => {
  * A company's logo on a small square tile, beside its name. Decorative: the name is always in words next to it, so
  * the image carries no text of its own. The tile is white in both themes, as logos are drawn for a white ground.
  */
-export function CompanyLogo({ ticker, name, className = "size-5" }: { ticker: string; name: string; className?: string }) {
+export function CompanyLogo({ ticker, name, className = "size-5", style }: { ticker: string; name: string; className?: string; style?: CSSProperties }) {
   const src = logoUrl(ticker);
   return (
-    <span aria-hidden className={`logo ${className}`} {...(src ? {} : { "data-failed": "" })}>
+    <span aria-hidden className={`logo ${className}`} style={style} {...(src ? {} : { "data-failed": "" })}>
       {src && (
         // eslint-disable-next-line @next/next/no-img-element -- a 64px file served as it is; Next's image optimiser would add a round trip
         <img

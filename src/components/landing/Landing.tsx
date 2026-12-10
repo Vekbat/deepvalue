@@ -1,4 +1,3 @@
-import { FileUp } from "lucide-react";
 import Link from "next/link";
 import { CompanySearch, LegalLinks, ThemeToggle } from "@/components/shell/Rail";
 import { Wordmark } from "@/components/shell/Wordmark";
@@ -44,6 +43,10 @@ function Colophon() {
             ; they identify the companies whose filings are read and imply no affiliation or endorsement.
           </p>
           <LegalLinks className="mt-2 text-ink-3" />
+          {/* On a phone the bar has no room for it. */}
+          <div className="on-shell mt-3 w-fit rounded-control bg-shell min-[40rem]:hidden">
+            <ThemeToggle />
+          </div>
         </div>
       </div>
     </footer>
@@ -59,54 +62,37 @@ interface LandingProps {
   saved: number;
 }
 
-/** The first page: the search, then every company the app values, to filter, sort and compare. */
+/** The first page: a bar with the search, then every company the app values, as a map to filter, zoom and compare. */
 export function Landing({ rows, priceDate, saved }: LandingProps) {
   return (
     <div className="landing min-h-dvh bg-paper text-ink">
       <a href="#main" className="sr-only z-50 rounded-control bg-paper px-3 py-2 font-semibold text-ink focus:not-sr-only focus:fixed focus:top-2 focus:left-2">
         Skip to the content
       </a>
-      <header className="on-shell border-b border-shell-rule bg-shell text-shell-ink">
-        <div className="landing-inner flex h-14 items-center gap-6 max-[30rem]:gap-3">
-          <Link href="/" aria-label="DeepValue, the first page" className="mr-auto">
+      <header className="on-shell sticky top-0 z-30 border-b border-shell-rule bg-shell text-shell-ink">
+        <div className="landing-inner flex h-14 items-center gap-6 max-[40rem]:gap-3">
+          <Link href="/" aria-label="DeepValue, the first page" className="shrink-0">
             <Wordmark />
           </Link>
-          <span className="flex items-center gap-2 text-shell-ink-2 max-[56rem]:hidden">
+          <div className="w-full max-w-[26rem] min-w-0 flex-1">
+            <CompanySearch />
+          </div>
+          <span className="ml-auto flex items-center gap-2 text-shell-ink-2 max-[68.75rem]:hidden">
             <Flag code="us" />
             {saved} S&amp;P 500 companies · SEC EDGAR
           </span>
-          <Link href="/upload" className="text-shell-ink-2 hover:text-shell-ink max-[30rem]:hidden">
-            Upload
+          <Link href="/upload" className="text-shell-ink-2 hover:text-shell-ink max-[40rem]:hidden max-[68.75rem]:ml-auto">
+            Upload a report
           </Link>
-          <div className="[&_button]:w-auto">
+          <div className="shrink-0 [&_button]:w-auto max-[40rem]:hidden">
             <ThemeToggle />
           </div>
         </div>
       </header>
 
       <main id="main" tabIndex={-1} className="outline-none">
-        <section aria-labelledby="landing-title" className="landing-hero">
-          <div className="landing-inner">
-            <h1 id="landing-title" className="landing-display">
-              Every S&amp;P 500 valuation, <span className="text-claret">traced to its filing.</span>
-            </h1>
-            <p className="mt-3 max-w-[78ch] text-lead leading-relaxed text-ink-2 [text-wrap:pretty]">
-              A discounted cash flow, comparables, precedents and a buyout for {saved} companies, on one set of financials from their SEC filings.
-              Open one to see where every figure comes from. No sign-up, no key.
-            </p>
-            <div className="landing-hero-search mt-5 flex max-w-[54rem] gap-3 max-[40rem]:flex-col">
-              <div className="min-w-0 flex-1">
-                <CompanySearch variant="hero" />
-              </div>
-              <Link href="/upload" className="landing-secondary">
-                <FileUp aria-hidden size={17} strokeWidth={1.75} />
-                Upload an annual report
-              </Link>
-            </div>
-          </div>
-        </section>
-
-        <div className="landing-inner pt-8">
+        <h1 className="sr-only">DeepValue: every S&amp;P 500 valuation, traced to its filing</h1>
+        <div className="landing-inner pt-6">
           <Screen rows={rows} priceDate={priceDate} />
         </div>
       </main>

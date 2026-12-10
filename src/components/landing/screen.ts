@@ -77,9 +77,20 @@ export interface ScreenQuery {
   /** The chart's axes. */
   x: Metric;
   y: Metric;
-  /** The companies as a table, or as a chart of two figures. */
-  view: "table" | "chart";
+  /** The companies as a map by sector, a spread along one figure, a chart of two, or a table. */
+  view: View;
+  /** The figure the map and spread colour by, and the spread lays out along. */
+  colour: ColourMetric;
+  /** Map tiles and spread bubbles in proportion to market value, or all the same size. */
+  size: "cap" | "equal";
 }
+
+export const VIEWS = ["map", "spread", "chart", "table"] as const;
+export type View = (typeof VIEWS)[number];
+
+/** The figures a map can be coloured by: each is spread around its median. */
+export const COLOUR_METRICS = ["gap", "growth", "margin", "evEbitda", "priceEarnings"] as const;
+export type ColourMetric = (typeof COLOUR_METRICS)[number];
 
 export const DEFAULT_QUERY: ScreenQuery = {
   sectors: [],
@@ -96,7 +107,9 @@ export const DEFAULT_QUERY: ScreenQuery = {
   compare: [],
   x: "growth",
   y: "evEbitda",
-  view: "table",
+  view: "map",
+  colour: "gap",
+  size: "cap",
 };
 
 /** The most companies that can be compared side by side. */
@@ -154,7 +167,9 @@ export function parseQuery(search: string): ScreenQuery {
     compare: [...new Set(list("compare").map((ticker) => ticker.toUpperCase()))].slice(0, COMPARE_LIMIT),
     x: metric("x", DEFAULT_QUERY.x),
     y: metric("y", DEFAULT_QUERY.y),
-    view: params.get("view") === "chart" ? "chart" : "table",
+    view: VIEWS.includes(params.get("view") as View) ? (params.get("view") as View) : DEFAULT_QUERY.view,
+    colour: COLOUR_METRICS.includes(params.get("colour") as ColourMetric) ? (params.get("colour") as ColourMetric) : DEFAULT_QUERY.colour,
+    size: params.get("size") === "equal" ? "equal" : "cap",
   };
 }
 
@@ -180,6 +195,8 @@ export function writeQuery(query: ScreenQuery): string {
   if (query.x !== DEFAULT_QUERY.x) params.set("x", query.x);
   if (query.y !== DEFAULT_QUERY.y) params.set("y", query.y);
   if (query.view !== DEFAULT_QUERY.view) params.set("view", query.view);
+  if (query.colour !== DEFAULT_QUERY.colour) params.set("colour", query.colour);
+  if (query.size !== DEFAULT_QUERY.size) params.set("size", query.size);
   return params.toString();
 }
 
@@ -209,6 +226,26 @@ export const clearFilters = (query: ScreenQuery): ScreenQuery => ({
   growthMin: null,
   review: true,
 });
+
+/**
+ * Ready-made screens, one press each: each clears the filters and sets its own. A screen is shown as on while the
+ * filters are exactly its own.
+ */
+export const SCREENS: { id: string; label: string; filters: Partial<ScreenQuery> }[] = [
+  { id: "dcf-above", label: "DCF above the price", filters: { dcf: "above" } },
+  { id: "growth-at-a-price", label: "Growing 20%+ under 20x EBITDA", filters: { growthMin: 0.2, evEbitda: { min: null, max: 20 } } },
+  { id: "low-pe", label: "Under 15x earnings", filters: { priceEarnings: { min: null, max: 15 } } },
+  { id: "mega", label: "Over $200bn", filters: { cap: "mega" } },
+];
+
+export const applyScreen = (query: ScreenQuery, id: string): ScreenQuery => ({ ...clearFilters(query), ...(SCREENS.find((screen) => screen.id === id)?.filters ?? {}) });
+
+/** The screen whose filters the view has, if any. */
+export function activeScreen(query: ScreenQuery): string | null {
+  const filters = (view: ScreenQuery): string => writeQuery({ ...DEFAULT_QUERY, ...view, sort: DEFAULT_QUERY.sort, descending: DEFAULT_QUERY.descending, compare: [], x: DEFAULT_QUERY.x, y: DEFAULT_QUERY.y, view: DEFAULT_QUERY.view, colour: DEFAULT_QUERY.colour, size: DEFAULT_QUERY.size, closed: false });
+  const mine = filters(query);
+  return SCREENS.find((screen) => filters(applyScreen(query, screen.id)) === mine)?.id ?? null;
+}
 
 const within = (value: number | null, range: Range): boolean =>
   (range.min === null && range.max === null) || (value !== null && (range.min === null || value >= range.min) && (range.max === null || value <= range.max));

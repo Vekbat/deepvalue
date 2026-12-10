@@ -106,6 +106,12 @@ export function CompanySearch({ autoFocus = false, variant = "rail" }: { autoFoc
   const showList = open;
   const suggesting = query.trim() === "";
 
+  // The company the list is on, announced for a page that can show it before it is opened (the first page's map).
+  const previewing = showList ? (results[active]?.ticker ?? null) : null;
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("company-preview", { detail: previewing }));
+  }, [previewing]);
+
   return (
     <div className="relative">
       <label className="sr-only" htmlFor={`${listId}-input`}>

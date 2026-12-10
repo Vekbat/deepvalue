@@ -9,6 +9,8 @@ related_targets: []
 
 **Superseded on 2026-12-10 by the owner's direction:** "Think of this page as a clean dashboard I should be able to filter and analyze the companies in some way", with logos for every company on every page, and the traced-figure panel removed as taking space without adding value. The first page is now the search and one table of all 408 companies (filters in the address, medians, compare up to four, a scatter of any two figures), described in DESIGN.md under "Landing page". The tear sheet, the logo wall, the upload band and the evidence ledger are gone from it; each company's own page still traces every figure. Visitor mode for this surface is now **Operate**. The text below records the earlier build.
 
+**Rebuilt again on 2026-12-10, at the owner's ask** ("this needs to be a visual spectacle first"): the first screen is now a market map of every company as a logo tile, sized by market value and coloured by a figure against its median. The same tiles glide into a spread (beeswarm), a logo chart and the table. The hero is gone, and the search sits in a slim sticky bar. DESIGN.md under "Landing page" describes it. Mode stays **Operate**: the spectacle is the data itself, at full density.
+
 Amendments after the build (2026-12-08), each a deliberate departure from the text below:
 
 - **The search is not focused on load.** The audit found that autofocus skips a screen-reader user past the headline. The search stays the primary action by its place at the head of the rail, with ⌘K to reach it from anywhere.

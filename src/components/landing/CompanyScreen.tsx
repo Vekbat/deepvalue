@@ -9,6 +9,8 @@ import { Exhibit } from "@/components/ui/Exhibit";
 import { Segmented } from "@/components/ui/Segmented";
 import { longDate } from "@/workspace/format";
 import {
+  activeScreen,
+  applyScreen,
   CAP_BANDS,
   clearFilters,
   COMPANIES_ID,
@@ -18,6 +20,7 @@ import {
   METRIC_INFO,
   METRICS,
   parseQuery,
+  SCREENS,
   slug,
   sortRows,
   summarise,
@@ -29,7 +32,7 @@ import {
   type ScreenRow,
   type SortKey,
 } from "./screen";
-import { ScreenChart } from "./ScreenChart";
+import { COLOUR_INFO, ScreenField } from "./ScreenField";
 
 const FIELD = "h-7 rounded-control border border-field-border bg-paper px-2 text-ink";
 const TEXT_BUTTON = "inline-flex h-7 items-center gap-1.5 rounded-control border border-field-border bg-paper px-2.5 font-semibold text-ink hover:bg-panel-strong active:bg-rule";
@@ -387,21 +390,33 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
 
   const what = industryName ?? (sectorNames.length === 1 ? sectorNames[0]! : null);
   const dated = priceDate ? ` of ${longDate(priceDate)}` : "";
+  const onScreen = activeScreen(query);
+  const colouring = COLOUR_INFO[query.colour].label;
+  const description =
+    query.view === "map"
+      ? `Each company ${query.size === "equal" ? "at one size" : "sized by its market value"}, grouped by sector and coloured by ${colouring} against the median of those shown, on the saved share prices${dated}. Select a sector to zoom into it, or a company to open its valuation.`
+      : query.view === "spread"
+        ? `Each company placed along ${colouring}${query.size === "equal" ? "" : " and sized by its market value"}, on the saved share prices${dated}. Each DCF is its base case on its starting assumptions. Select one to open its valuation.`
+        : query.view === "chart"
+          ? `Two figures against each other, on the saved share prices${dated}; with 60 companies or fewer in view, each point is its logo. Select one to open its valuation.`
+          : `On the saved share prices${dated}, with each DCF in its base case on its starting assumptions, the figure its own page opens on. Select a name to open its valuation, or tick up to ${COMPARE_LIMIT} to set side by side.`;
 
   return (
     <Exhibit
       id={COMPANIES_ID}
       lead
       title={title(filtered, what)}
-      description={`On the saved share prices${dated}, with each DCF in its base case on its starting assumptions, the figure its own page opens on. Select a name to open its valuation, or tick up to ${COMPARE_LIMIT} to set side by side.`}
+      description={description}
       actions={
         <Segmented
           label="Show the companies as"
           value={query.view}
           onChange={(view) => set({ view })}
           options={[
-            { value: "table", label: "Table" },
+            { value: "map", label: "Map" },
+            { value: "spread", label: "Spread" },
             { value: "chart", label: "Chart" },
+            { value: "table", label: "Table" },
           ]}
         />
       }
@@ -490,6 +505,23 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
         )}
       </div>
 
+      <div role="group" aria-label="Ready-made screens" className="mt-3 flex flex-wrap items-center gap-2">
+        {SCREENS.map((screen) => {
+          const on = onScreen === screen.id;
+          return (
+            <button
+              key={screen.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => setQuery(on ? clearFilters(query) : applyScreen(query, screen.id))}
+              className={`h-7 rounded-control border px-2.5 ${on ? "border-claret bg-claret-tint font-semibold text-ink" : "border-rule-strong text-ink-2 hover:border-field-border hover:text-ink"}`}
+            >
+              {screen.label}
+            </button>
+          );
+        })}
+      </div>
+
       <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-ink-2">
         <Checkbox checked={query.review} onChange={(review) => set({ review })}>
           With the {reviewCount} whose figures are under review
@@ -498,6 +530,7 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
           List the {closedCount} that do not open, and why
         </Checkbox>
         {/* Where most columns have given way, the column to sort by is chosen here; the one chosen is shown. */}
+{query.view === "table" && (
         <label className="screen-sort-select ml-auto flex items-center gap-2">
           Sort by
           <select value={query.sort} onChange={(event) => sortBy(event.target.value as SortKey)} className={FIELD}>
@@ -509,14 +542,17 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
             ))}
           </select>
         </label>
+        )}
       </div>
 
       <Medians rows={filtered} />
 
       {compared.length > 0 && <Compare rows={compared} onRemove={pick} onClear={() => set({ compare: [] })} />}
 
-      {query.view === "chart" ? (
-        <ScreenChart rows={filtered} x={query.x} y={query.y} picked={query.compare} onAxis={(axis, metric) => set({ [axis]: metric })} />
+      {query.view !== "table" ? (
+        <div className="mt-4">
+          <ScreenField universe={rows} rows={sorted} mode={query.view} query={query} onQuery={set} />
+        </div>
       ) : filtered.length > 0 ? (
         <Table rows={sorted} query={query} onSort={sortBy} onPick={pick} />
       ) : (

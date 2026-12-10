@@ -12,6 +12,10 @@ import type { LibraryDeal, PrecedentLibrary } from "./types";
 
 export const PRECEDENT_LIBRARY = data as PrecedentLibrary;
 
+/** The target's ticker for a deal taken from the library, by the deal's id, for its logo. Hand-entered deals have none. */
+const TARGET_TICKERS = new Map(PRECEDENT_LIBRARY.deals.flatMap((entry) => (entry.ticker ? [[entry.id, entry.ticker] as const] : [])));
+export const libraryTicker = (dealId: string): string | null => TARGET_TICKERS.get(dealId) ?? null;
+
 const money = (value: number): string => `$${value.toFixed(2)}`;
 
 /** A library entry as a deal in the precedents table, with where its figures came from. */

@@ -27,19 +27,31 @@ const readJson = async <T>(path: string): Promise<T> => JSON.parse(await readFil
 const exists = (path: string): Promise<boolean> => access(path).then(() => true, () => false);
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Every ticker the app may draw a logo for: the index's members, every peer list, and the saved peers outside it. */
+/** Deal targets whose ticker Logo.dev now answers with the acquirer's logo (J&J, HPE, Nokia): they show an initial. */
+const ACQUIRED = new Set(["INFN", "ITCI", "JNPR"]);
+
+/**
+ * Every ticker the app may draw a logo for: the index's members, every peer list, the saved peers outside it, and the
+ * targets in the library of precedent deals. A target's ticker can pass to a new company after the deal, so check those
+ * logos against the target's name before committing them.
+ */
 async function tickers(): Promise<string[]> {
   const universe = await readJson<{ entries: { ticker: string }[] }>("src/data/universe/companies.json");
   const peerLists = await readJson<Record<string, { tickers: string[] }>>("src/data/universe/peers.json");
   const multiples = await readJson<{ companies: Record<string, unknown> }>("src/data/reference/peer-multiples.json");
   const saved = await readJson<{ peers: Record<string, unknown> }>("src/data/demo/peers.json");
+  const deals = await readJson<{ deals: { ticker: string | null }[] }>("src/data/precedents/library.json");
   const all = new Set<string>([
     ...universe.entries.map((entry) => entry.ticker),
     ...Object.values(peerLists).flatMap((list) => list.tickers),
     ...Object.keys(multiples.companies),
     ...Object.keys(saved.peers),
+    ...deals.deals.flatMap((deal) => (deal.ticker ? [deal.ticker] : [])),
   ]);
-  return [...all].map((ticker) => ticker.toUpperCase()).filter((ticker) => TICKER.test(ticker)).sort();
+  return [...all]
+    .map((ticker) => ticker.toUpperCase())
+    .filter((ticker) => TICKER.test(ticker) && !ACQUIRED.has(ticker))
+    .sort();
 }
 
 /** A WebP file starts "RIFF", four bytes of length, then "WEBP". Anything else is not kept. */

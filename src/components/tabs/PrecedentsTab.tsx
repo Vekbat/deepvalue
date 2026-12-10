@@ -11,7 +11,7 @@ import { Sheet, type SheetRow } from "@/components/ui/Sheet";
 import type { ExhibitNote } from "@/workspace/caveats";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { MINIMUM_DEALS } from "@/engines/precedents/engine";
-import { libraryDealsFor, libraryDealsIn, PRECEDENT_LIBRARY } from "@/data/precedents/library";
+import { libraryDealsFor, libraryDealsIn, libraryTicker, PRECEDENT_LIBRARY } from "@/data/precedents/library";
 import { CONSIDERATION_LABEL, dealFromEntry, dealsFromCsv, dealsToCsv, SAMPLE_DEALS, type DealEntry } from "@/workspace/deals";
 import { dollarsBeside, multiple, percent, perShare } from "@/workspace/format";
 import { addDeals, clearDeals, removeDeal } from "@/workspace/store";
@@ -41,6 +41,12 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 }
 
 /** Precedent transactions: the deals, what was paid in each, and what those prices make the company worth. */
+/** Reference marks a to z, then aa, ab and on, so each deal's source keeps a mark of its own however many there are. */
+const noteMark = (index: number): string => {
+  const letters = "abcdefghijklmnopqrstuvwxyz";
+  return index < 26 ? letters[index]! : noteMark(Math.floor(index / 26) - 1) + letters[index % 26]!;
+};
+
 export function PrecedentsTab() {
   const { subject, precedents, previousPrecedents, store, quote, company } = useWorkspace();
   const aiStatus = useAiStatus();
@@ -87,13 +93,16 @@ export function PrecedentsTab() {
     if (!deal) return row;
     let marks: string[] | undefined;
     if (deal.source) {
-      const mark = "abcdefghijklmnopqrstuvwxyz"[sourceNotes.length % 26]!;
+      const mark = noteMark(sourceNotes.length);
       sourceNotes.push({ mark, text: `${deal.target}: ${deal.source}` });
       marks = [mark];
     }
+    // A library deal shows its target's logo; any other, its initial, so the names stay in line.
+    const ticker = libraryTicker(deal.id) ?? "";
     return {
       ...row,
       marks,
+      logo: { ticker, name: deal.target },
       labelExtra: (
         <>
           <button

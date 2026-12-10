@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clearFilters, DEFAULT_QUERY, filterRows, isFiltered, median, parseQuery, sortRows, summarise, writeQuery, type ScreenRow } from "@/components/landing/screen";
+import { activeScreen, applyScreen, clearFilters, DEFAULT_QUERY, filterRows, isFiltered, median, parseQuery, sortRows, summarise, writeQuery, type ScreenRow } from "@/components/landing/screen";
 
 const row = (ticker: string, change: Partial<ScreenRow> = {}): ScreenRow => ({
   ticker,
@@ -47,12 +47,14 @@ describe("the table's view in the address", () => {
       x: "margin" as const,
       y: "gap" as const,
       view: "chart" as const,
+      colour: "growth" as const,
+      size: "equal" as const,
     };
     expect(parseQuery(writeQuery(view))).toEqual(view);
   });
 
   it("leaves at its default what it cannot read, and keeps at most four to compare", () => {
-    const view = parseQuery("?sort=nonsense&cap=huge&dcf=sideways&ev=a-b&x=wrong&compare=a,b,c,d,e,a&view=pie");
+    const view = parseQuery("?sort=nonsense&cap=huge&dcf=sideways&ev=a-b&x=wrong&compare=a,b,c,d,e,a&view=pie&colour=hue&size=huge");
     expect(view).toEqual({ ...DEFAULT_QUERY, compare: ["A", "B", "C", "D"] });
   });
 
@@ -111,5 +113,18 @@ describe("sorting and the medians", () => {
     const summary = summarise(filterRows(ROWS, DEFAULT_QUERY));
     expect(summary).toMatchObject({ count: 4, withDcf: 3, dcfAbove: 2 });
     expect(summary.medians.evEbitda).toBe(15);
+  });
+});
+
+describe("ready-made screens", () => {
+  it("clear the other filters, set their own, and show as on until a filter changes", () => {
+    const start = { ...DEFAULT_QUERY, sectors: ["energy"], sort: "gap" as const, view: "spread" as const };
+    const screened = applyScreen(start, "growth-at-a-price");
+    expect(screened).toMatchObject({ sectors: [], growthMin: 0.2, evEbitda: { min: null, max: 20 }, sort: "gap", view: "spread" });
+    expect(activeScreen(screened)).toBe("growth-at-a-price");
+    expect(activeScreen({ ...screened, colour: "margin", compare: ["AAA"] })).toBe("growth-at-a-price");
+    expect(activeScreen({ ...screened, cap: "mega" })).toBeNull();
+    expect(activeScreen(DEFAULT_QUERY)).toBeNull();
+    expect(filterRows(ROWS, applyScreen(DEFAULT_QUERY, "dcf-above")).map((entry) => entry.ticker)).toEqual(["AAA", "DDD"]);
   });
 });
