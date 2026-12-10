@@ -3095,8 +3095,7 @@
    "fiscalYearEnd": "0630",
    "capturedAt": "2026-12-09T11:23:30.775Z",
    "flags": [
-    "operating-income-derived (FY2026)",
-    "DCF 0.18x the share price"
+    "operating-income-derived (FY2026)"
    ],
    "gates": {
     "history": {
@@ -3121,7 +3120,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.18x the share price: market value is 34x EBITDA against the DCF's 7.5x: the price holds growth beyond a five-year forecast fading to 2.5%."
+   "review": "The default DCF is 0.21x the share price: market value is 33x EBITDA against the DCF's 8.4x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "COIN",
@@ -4751,7 +4750,7 @@
    "flags": [
     "EBITDA margin -107.5%",
     "EBITDA not positive",
-    "terminal value 122.7% of EV"
+    "terminal value 125.4% of EV"
    ],
    "gates": {
     "history": {
@@ -4776,7 +4775,7 @@
      "pass": true
     }
    },
-   "review": "Unlevered free cash flow is negative in every projected year (−899m in the first): capex, tax and working capital take more than EBITDA of 865m. One more check failed too."
+   "review": "Unlevered free cash flow is negative in every projected year (−892m in the first): capex, tax and working capital take more than EBITDA of 865m. One more check failed too."
   },
   {
    "ticker": "ECL",
@@ -5407,8 +5406,8 @@
    "capturedAt": "2026-12-09T11:23:45.276Z",
    "flags": [
     "capex 35.2% of revenue",
-    "terminal value 103.2% of EV",
-    "DCF 0.02x the share price"
+    "terminal value 103.4% of EV",
+    "DCF value per share -2.61"
    ],
    "gates": {
     "history": {
@@ -8794,7 +8793,7 @@
      "pass": true
     }
    },
-   "review": "The forecast's year-5 EBITDA of 5.3bn is 2.5x the last twelve months' 2.1bn: the EBITDA margin moves from 6.6% to 13.2%, and revenue grows 4.5% a year, from 32.0bn to 39.8bn. One more check failed too."
+   "review": "The forecast's year-5 EBITDA of 5.3bn is 2.5x the last twelve months' 2.1bn: the EBITDA margin moves from 6.6% to 13.4%, and revenue grows 4.5% a year, from 32.0bn to 39.8bn. One more check failed too."
   },
   {
    "ticker": "LH",
@@ -8977,7 +8976,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.03x the share price: unlevered free cash flow is 15% of EBITDA over the forecast, capex taking 70%."
+   "review": "The default DCF is 0.03x the share price: the forecast's EBITDA margin falls from 30.8% over the last twelve months to 7.9% by year 5, the average of earlier years."
   },
   {
    "ticker": "LLY",
@@ -10128,7 +10127,7 @@
    "flags": [
     "EBITDA margin -147.1%",
     "EBITDA not positive",
-    "DCF value per share -78.24"
+    "DCF value per share -84.67"
    ],
    "gates": {
     "history": {
@@ -10516,8 +10515,8 @@
    "flags": [
     "capex 87.7% of revenue",
     "tax rate -17.7%",
-    "terminal value 183.8% of EV",
-    "DCF value per share -15.43"
+    "terminal value 188.1% of EV",
+    "DCF value per share -17.73"
    ],
    "gates": {
     "history": {
@@ -11596,8 +11595,8 @@
    "flags": [
     "capex 47.3% of revenue",
     "tax rate -11.6%",
-    "terminal value 332.5% of EV",
-    "DCF value per share -27.31"
+    "terminal value 580.2% of EV",
+    "DCF value per share -28.58"
    ],
    "gates": {
     "history": {
@@ -14557,7 +14556,7 @@
    "fiscalYearEnd": "0331",
    "capturedAt": "2026-12-09T07:26:13.184Z",
    "flags": [
-    "DCF 0.18x the share price"
+    "DCF 0.16x the share price"
    ],
    "gates": {
     "history": {
@@ -14582,7 +14581,7 @@
      "pass": true
     }
    },
-   "review": "Unlevered free cash flow (672m) is above EBITDA (594m) in 2027: tax is a credit of 172m and working capital releases 92m. 2 more checks failed too."
+   "review": "Unlevered free cash flow (623m) is above EBITDA (594m) in 2027: tax is a credit of 123m and working capital releases 92m. 2 more checks failed too."
   },
   {
    "ticker": "TWLO",
