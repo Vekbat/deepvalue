@@ -27,7 +27,11 @@ const nextConfig: NextConfig = {
     ...Object.fromEntries(READS_SNAPSHOTS.map((route) => [route, ["src/data/demo/*.json"]])),
   },
   async headers() {
-    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+    return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
+      // Saved company logos change only when `npm run logos:fetch` is run again, so browsers keep them a week.
+      { source: "/logos/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }] },
+    ];
   },
 };
 

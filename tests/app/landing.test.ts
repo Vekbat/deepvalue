@@ -71,28 +71,18 @@ describe("the first page's table of companies", () => {
 });
 
 describe("company logos", () => {
-  it("asks Logo.dev for a ticker's logo with the publishable key, and asks nothing without one", async () => {
-    vi.resetModules();
-    vi.stubEnv("NEXT_PUBLIC_LOGO_DEV_TOKEN", "");
-    const off = await import("@/components/ui/CompanyLogo");
-    expect(off.LOGOS_ON).toBe(false);
-    expect(off.logoUrl("AAPL")).toBeNull();
-
-    vi.resetModules();
-    vi.stubEnv("NEXT_PUBLIC_LOGO_DEV_TOKEN", "pk_test_not_real");
-    try {
-      const { logoUrl } = await import("@/components/ui/CompanyLogo");
-      const url = new URL(logoUrl("brk-b")!);
-      expect(url.origin).toBe("https://img.logo.dev");
-      expect(url.pathname).toBe("/ticker/BRK-B");
-      expect(url.searchParams.get("token")).toBe("pk_test_not_real");
-      // An error where there is no logo, so the tile shows its own initial.
-      expect(url.searchParams.get("fallback")).toBe("404");
-      expect(logoUrl("AAPL")).toBe(logoUrl("aapl"));
-      // Nothing that is not a ticker reaches the address.
-      expect(logoUrl("../x?y")).toBeNull();
-    } finally {
-      vi.unstubAllEnvs();
-    }
+  it("serves each saved logo from the site itself, and none for a ticker without one", async () => {
+    const { logoUrl } = await import("@/components/ui/CompanyLogo");
+    const { readdirSync } = await import("node:fs");
+    const saved = (await import("@/data/reference/logos.json")).default.tickers;
+    // Every listed ticker has its file, compared by name as the server's disk is case-sensitive.
+    const files = new Set(readdirSync("public/logos"));
+    expect(saved.filter((ticker) => !files.has(`${ticker}.webp`))).toEqual([]);
+    expect(saved.length).toBeGreaterThan(400);
+    expect(logoUrl("AAPL")).toBe("/logos/AAPL.webp");
+    expect(logoUrl("aapl")).toBe(logoUrl("AAPL"));
+    // Not a saved ticker, or not a ticker at all: no address, so the tile shows its initial.
+    expect(logoUrl("ZZZZ")).toBeNull();
+    expect(logoUrl("../x?y")).toBeNull();
   });
 });
