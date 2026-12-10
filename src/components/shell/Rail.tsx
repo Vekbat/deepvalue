@@ -4,6 +4,7 @@ import { FileUp, Moon, Search, Sun } from "lucide-react";
 import Link from "next/link";
 import { ExportButton } from "./ExportButton";
 import { Wordmark } from "@/components/shell/Wordmark";
+import { CompanyLogo } from "@/components/ui/CompanyLogo";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
@@ -181,8 +182,9 @@ export function CompanySearch({ autoFocus = false, variant = "rail" }: { autoFoc
                 go(result.ticker);
               }}
               onMouseEnter={() => setActive(i)}
-              className={`grid cursor-pointer grid-cols-[3.75rem_minmax(0,1fr)] items-baseline gap-2 px-3 py-1.5 ${i === active ? "bg-claret-tint" : ""}`}
+              className={`grid cursor-pointer grid-cols-[1rem_3.25rem_minmax(0,1fr)] items-baseline gap-2 px-3 py-1.5 ${i === active ? "bg-claret-tint" : ""}`}
             >
+              <CompanyLogo ticker={result.ticker} name={result.name} className="size-4 self-start mt-0.5" />
               <span className={`font-semibold ${result.note ? "text-ink-2" : ""}`}>{result.ticker}</span>
               <span className="min-w-0">
                 <span className="block truncate text-ink-2">{result.name}</span>

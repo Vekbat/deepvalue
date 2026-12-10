@@ -109,7 +109,7 @@ export function peerTable(
               basis: `No market data source has a price for ${peer.ticker}. ${price === null ? "Enter its share price to bring it into the multiples." : "This is the share price you entered."}`,
             },
           };
-    return { key: peer.ticker, label: `${peer.name} (${peer.ticker})`, cells: [priceCell, ...valuation(peer, price)] };
+    return { key: peer.ticker, label: `${peer.name} (${peer.ticker})`, logo: { ticker: peer.ticker, name: peer.name }, cells: [priceCell, ...valuation(peer, price)] };
   });
 
   const statistics: SheetRow[] = STATISTIC_ROWS.map((row) => ({
@@ -169,6 +169,8 @@ export function peerFiguresTable(view: CompsView, subject: PeerFigures): Table {
     return {
       key: `figures-${figures.ticker}`,
       label: `${figures.name} (${figures.ticker})`,
+      // The company itself may be an uploaded report under a made-up ticker: only a peer, which is always a listed company, carries a logo.
+      ...(figures.ticker !== subject.ticker ? { logo: { ticker: figures.ticker, name: figures.name } } : {}),
       cells: [
         cell("revenue", figures.revenue, "millions"),
         cell("ebitda", figures.ebitda, "millions"),

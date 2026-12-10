@@ -33,6 +33,11 @@ export default function Privacy() {
           a price provider is set up, its share price. Neither is told who you are. The public demo reads saved copies and asks no one.
         </p>
         <p>
+          Company logos are loaded by your browser from Logo.dev&apos;s image service, by ticker. Like any image from another site, that
+          request tells Logo.dev your IP address and that the image was asked for from this site; it is not told which page or company
+          you are looking at beyond the logo itself, and no cookie is set by this site for it.
+        </p>
+        <p>
           The host keeps ordinary request logs (address requested, time, IP address, browser) under its own privacy policy. The site
           keeps no logs of its own.
         </p>

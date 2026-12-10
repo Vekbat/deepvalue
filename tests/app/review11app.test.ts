@@ -92,12 +92,14 @@ describe("request bodies", () => {
   });
 });
 
-describe("the landing page's company field", () => {
-  it("falls back to the default when the field is repeated, rather than failing", async () => {
+describe("the first page", () => {
+  it("draws from the saved data alone, with no address to read", async () => {
     vi.resetModules();
     process.env.DATA_MODE = "demo";
     const { default: Home } = await import("@/app/page");
-    await expect(Home({ searchParams: Promise.resolve({ company: ["AAPL", "HCA"] }) })).resolves.toBeTruthy();
+    // It takes no search parameters, so it is drawn once when the site is built; a view in the address is read in the browser.
+    expect(Home.length).toBe(0);
+    await expect(Home()).resolves.toBeTruthy();
   });
 });
 

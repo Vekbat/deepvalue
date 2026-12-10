@@ -2,35 +2,57 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-describe("the landing page's featured data", () => {
-  it("values every featured company on its saved data, with a DCF range around its base case", async () => {
-    const { wallCompanies } = await import("@/components/landing/featuredData");
-    const { FEATURED } = await import("@/data/universe/directory");
-    const wall = await wallCompanies();
-    expect(wall.map((row) => row.ticker)).toEqual(FEATURED.map((entry) => entry.ticker));
-    for (const row of wall) {
-      expect(row.price).toBeGreaterThan(0);
-      expect(row.yearLow).toBeLessThanOrEqual(row.yearHigh);
-      expect(row.asOf).toMatch(/^\d{4}-\d{2}-\d{2}/);
-      if (row.dcf) {
-        expect(row.dcf.downside).toBeLessThanOrEqual(row.dcf.base);
-        expect(row.dcf.base).toBeLessThanOrEqual(row.dcf.upside);
+describe("the first page's table of companies", () => {
+  it("lists every company in the index once, with figures for each one that opens", async () => {
+    const { screenRows } = await import("@/components/landing/screenData");
+    const { UNIVERSE } = await import("@/data/universe");
+    const { UNIVERSE_COUNTS } = await import("@/data/universe/directory");
+    const rows = await screenRows();
+    expect(rows.map((row) => row.ticker)).toEqual(UNIVERSE.entries.map((entry) => entry.ticker));
+    expect(rows.filter((row) => row.state !== "closed").length).toBe(UNIVERSE_COUNTS.saved);
+    for (const row of rows) {
+      if (row.state === "closed") {
+        expect(row.price).toBeNull();
+        expect(row.note).toBeTruthy();
+        continue;
       }
+      expect(row.price).toBeGreaterThan(0);
+      expect(row.marketCap).toBeGreaterThan(0);
+      // A company valued on a different lens is not led by its DCF here, as on its own page.
+      if (row.state === "lens") expect(row.dcf).toBeNull();
+      if (row.dcf !== null) expect(row.gap).toBeCloseTo(row.dcf / row.price! - 1, 3);
     }
     // Valued once per process.
-    expect(await wallCompanies()).toBe(wall);
+    expect(await screenRows()).toBe(rows);
   });
 
-  it("makes no network request for the wall, whatever the deployment's keys", async () => {
+  it("gives each company the DCF its own page opens on", async () => {
+    process.env.DATA_MODE = "demo";
+    const { screenRows } = await import("@/components/landing/screenData");
+    const { loadWorkspace } = await import("@/workspace/load");
+    const { evaluate } = await import("@/workspace/model");
+    const { adjustedFinancials } = await import("@/workspace/adjustments");
+    const { toHistoricalFinancials } = await import("@/data/model");
+    const rows = await screenRows();
+    for (const ticker of ["NVDA", "NKE", "KO"]) {
+      const loaded = await loadWorkspace(ticker);
+      if (!loaded.ok) throw new Error(loaded.failure.message);
+      const { company, quote, defaults } = loaded.data;
+      const base = evaluate(adjustedFinancials(toHistoricalFinancials(company), defaults.ebitdaAdjustments), quote, defaults).dcf.base.impliedSharePrice;
+      expect(rows.find((row) => row.ticker === ticker)?.dcf, ticker).toBeCloseTo(base, 2);
+    }
+  });
+
+  it("makes no network request, whatever the deployment's keys", async () => {
     vi.resetModules();
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("no network in this test"));
     vi.stubEnv("DATA_MODE", "");
     vi.stubEnv("FMP_API_KEY", "test-key-not-real");
     vi.stubEnv("SEC_CONTACT_EMAIL", "test@example.com");
     try {
-      const { wallCompanies } = await import("@/components/landing/featuredData");
-      const wall = await wallCompanies();
-      expect(wall.length).toBe(25);
+      const { screenRows } = await import("@/components/landing/screenData");
+      const rows = await screenRows();
+      expect(rows.length).toBe(500);
       expect(fetchSpy).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllEnvs();
@@ -38,30 +60,36 @@ describe("the landing page's featured data", () => {
     }
   });
 
-  it("counts every company once by its home country, and lists the US dollar first among the currencies", async () => {
-    const { homeCountries, localCurrencies } = await import("@/components/landing/featuredData");
-    const countries = homeCountries();
-    expect(countries.reduce((sum, entry) => sum + entry.count, 0)).toBe(500);
-    expect(countries[0]).toMatchObject({ code: "us", country: "United States" });
-    const currencies = localCurrencies();
-    expect(currencies[0]?.currency).toBe("USD");
-    expect(new Set(currencies.map((entry) => entry.currency)).size).toBe(currencies.length);
-    for (const entry of currencies) expect(entry.value).toBeGreaterThan(0);
-  });
-
-  it("has a flag file for every flag the page draws", async () => {
+  it("has the flag file the page draws", async () => {
     // Compared by name, not by asking the disk: a Mac's disk finds US.svg as us.svg, the server's does not.
     const { readdirSync } = await import("node:fs");
-    const files = new Set(readdirSync("public/flags"));
-    const { homeCountries, localCurrencies } = await import("@/components/landing/featuredData");
-    for (const code of [...homeCountries().map((entry) => entry.code), ...localCurrencies().map((entry) => entry.flag), "us", "gb"]) {
-      expect(files.has(`${code}.svg`), code).toBe(true);
-    }
+    expect(new Set(readdirSync("public/flags")).has("us.svg")).toBe(true);
   });
+});
 
-  it("offers only example companies that are featured", async () => {
-    const { TEAR_SHEET_COMPANIES } = await import("@/components/landing/companies");
-    const { FEATURED } = await import("@/data/universe/directory");
-    for (const ticker of TEAR_SHEET_COMPANIES) expect(FEATURED.some((entry) => entry.ticker === ticker)).toBe(true);
+describe("company logos", () => {
+  it("asks Logo.dev for a ticker's logo with the publishable key, and asks nothing without one", async () => {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_LOGO_DEV_TOKEN", "");
+    const off = await import("@/components/ui/CompanyLogo");
+    expect(off.LOGOS_ON).toBe(false);
+    expect(off.logoUrl("AAPL")).toBeNull();
+
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_LOGO_DEV_TOKEN", "pk_test_not_real");
+    try {
+      const { logoUrl } = await import("@/components/ui/CompanyLogo");
+      const url = new URL(logoUrl("brk-b")!);
+      expect(url.origin).toBe("https://img.logo.dev");
+      expect(url.pathname).toBe("/ticker/BRK-B");
+      expect(url.searchParams.get("token")).toBe("pk_test_not_real");
+      // An error where there is no logo, so the tile shows its own initial.
+      expect(url.searchParams.get("fallback")).toBe("404");
+      expect(logoUrl("AAPL")).toBe(logoUrl("aapl"));
+      // Nothing that is not a ticker reaches the address.
+      expect(logoUrl("../x?y")).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

@@ -741,8 +741,8 @@ input[list]::-webkit-calendar-picker-indicator {
 }
 
 /* ── The landing page ─────────────────────────────────────────────────────── */
-/* A front page, wider and louder than the app: one display size used here only, the search first, then a live
-   valuation, the companies and the evidence, each band ruled off from the next. */
+/* A front page that is a working table: one display line used here only, the search, then every company the app
+   values, to filter, sort, chart and set side by side. */
 
 .landing {
   --landing-gutter: clamp(1rem, 4vw, 3.5rem);
@@ -753,96 +753,22 @@ input[list]::-webkit-calendar-picker-indicator {
   padding-inline: var(--landing-gutter);
 }
 .landing-hero {
-  padding-block: clamp(2.5rem, 6vw, 5.5rem) clamp(2rem, 4vw, 3.5rem);
-  border-bottom: 1px solid var(--ink);
-}
-.landing-hero-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 23rem;
-  gap: clamp(2rem, 4vw, 4rem);
-  align-items: end;
-}
-@media (max-width: 68.75rem) {
-  .landing-hero-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-/* A small phone: the search must clear the sources bar at the foot of the first screen. */
-@media (max-width: 22.5rem) {
-  .landing-hero {
-    padding-top: 1.5rem;
-  }
-  .landing-hero .landing-display {
-    margin-top: 1rem;
-  }
-  /* On a 320 × 568 phone the search has to clear the Sources dock in the first screen: the other currencies are named
-     again in the coverage section below, so their flags give way here. */
-  .landing-hero-currencies {
-    display: none;
-  }
-  .landing-hero-deck {
-    margin-top: 1rem;
-    line-height: 1.5;
-  }
-  .landing-hero-search {
-    margin-top: 1.25rem;
-  }
-}
-/* The traced figure: a printed number with its footnote, ruled like an exhibit. */
-.landing-trace {
-  padding: 1.5rem;
-  border: 1px solid var(--rule-strong);
-  border-top: 3px solid var(--ink);
-  background: var(--panel);
-}
-.landing-trace-rule {
-  display: block;
-  margin-block: 1rem 0.875rem;
-  height: 1px;
-  background: linear-gradient(to right, var(--claret) 0 2.5rem, var(--rule) 2.5rem);
+  padding-block: clamp(1.75rem, 3.5vw, 3rem) clamp(1.5rem, 2.5vw, 2.25rem);
+  border-bottom: 1px solid var(--rule-strong);
 }
 .landing-display {
-  font-size: clamp(2rem, 1.2rem + 4.6vw, 5.25rem);
-  line-height: 0.98;
+  font-size: clamp(1.625rem, 1.1rem + 2.1vw, 3rem);
+  line-height: 1.04;
   font-weight: 700;
   font-stretch: 92%;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.03em;
   text-wrap: balance;
-  max-width: 18ch;
-}
-.landing-kicker {
-  font-size: var(--text-note);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-.landing-h2 {
-  font-size: clamp(1.25rem, 1rem + 1vw, 1.75rem);
-  line-height: 1.15;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-}
-.landing-sub {
-  margin-top: 0.5rem;
-  max-width: 68ch;
-  color: var(--ink-2);
-  text-wrap: pretty;
 }
 .landing-band {
   padding-block: clamp(2.5rem, 5vw, 4.5rem);
-  border-bottom: 1px solid var(--rule-strong);
+  border-top: 1px solid var(--rule-strong);
 }
-.landing-wordmark {
-  font-weight: 700;
-  font-stretch: 75%;
-  font-size: 1.125rem;
-  letter-spacing: -0.01em;
-  line-height: 1;
-}
-
-/* The search's companion and the example's buttons. */
+/* The search's companion. */
 .landing-secondary {
   display: inline-flex;
   flex-shrink: 0;
@@ -859,181 +785,290 @@ input[list]::-webkit-calendar-picker-indicator {
 .landing-secondary:hover {
   background: var(--panel-strong);
 }
-.landing-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  height: 2.25rem;
-  padding-inline: 0.75rem;
-  border: 1px solid var(--field-border);
+
+/* ── Company logos ────────────────────────────────────────────────────────── */
+/* A logo on a small white tile, as logos are drawn for a white ground, in both themes; a hairline holds the tile's
+   edge on the paper. Where there is no logo, the company's initial is set on the paper's own panel instead. */
+.logo {
+  position: relative;
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.logo > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.logo > span {
+  display: none;
+  font-size: 0.6em;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink-2);
+}
+.logo[data-failed] {
+  background: var(--panel-strong);
+  container-type: size;
+}
+.logo[data-failed] > img {
+  display: none;
+}
+.logo[data-failed] > span {
+  display: block;
+  font-size: 55cqh;
+}
+
+/* ── The table of companies ───────────────────────────────────────────────── */
+.screen-pop {
+  position: relative;
+}
+.screen-pop > summary {
+  list-style: none;
+}
+.screen-pop > summary::-webkit-details-marker {
+  display: none;
+}
+.screen-pop[open] .screen-pop-chevron {
+  transform: rotate(180deg);
+}
+.screen-pop-panel {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 17rem;
+  padding: 0.75rem;
+  border: 1px solid var(--rule-strong);
   border-radius: var(--radius-control);
   background: var(--paper);
+  box-shadow: 0 8px 24px -8px var(--float-shadow);
 }
-.landing-chip:hover {
-  border-color: var(--ink);
+.screen-pop-panel label {
+  width: 100%;
 }
-.landing-chip[aria-current] {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
+
+.screen-medians {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.375rem 1.25rem;
+  margin-top: 1rem;
+  padding: 0.5rem 0.75rem;
+  border-top: 1px solid var(--rule-strong);
+  background: var(--panel);
 }
-.landing-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  height: 2.75rem;
-  padding-inline: 1.125rem;
-  border-radius: var(--radius-control);
-  background: var(--ink);
-  color: var(--paper);
+
+.screen-compare {
+  margin-top: 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--rule-strong);
+  border-top: 2px solid var(--claret);
+}
+.screen-side {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-table);
+}
+.screen-side th,
+.screen-side td {
+  height: 1.75rem;
+  padding-inline: 0.625rem;
+  border-bottom: 1px solid var(--rule);
+  text-align: right;
+  white-space: nowrap;
+}
+.screen-side tbody th {
+  text-align: left;
+  font-weight: 400;
+  font-stretch: 100%;
+  color: var(--ink-2);
+}
+.screen-side thead th {
+  max-width: 14rem;
+  border-bottom-color: var(--ink);
   font-weight: 600;
 }
-.landing-cta:hover {
-  background: var(--claret);
-}
 
-/* The live valuation beside its sources: the panel is a card here, as tall as what it holds. */
-.landing-spread {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 22rem;
-  max-width: 88rem;
-  margin-inline: auto;
-  border-bottom: 1px solid var(--rule-strong);
+.screen {
+  width: 100%;
+  margin-top: 1rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--text-table);
 }
-.landing-chart {
-  max-width: 56rem;
+.screen thead th {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  height: 2rem;
+  padding-inline: 0.625rem;
+  border-bottom: 1px solid var(--ink);
+  background: var(--paper);
+  text-align: right;
+  font-weight: 600;
+  white-space: nowrap;
 }
-@media (min-width: 73.8125rem) {
-  .landing-sources .sources-sheet {
-    height: auto;
-    min-height: 100%;
-    position: relative;
-  }
-  .landing-sources .sources-sheet > aside {
-    position: sticky;
-    top: 0;
-    height: auto;
-    min-height: 100%;
-  }
+.screen thead th.screen-company,
+.screen thead th.text-column {
+  text-align: left;
 }
-@media (max-width: 73.75rem) {
-  .landing-spread {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-/* The featured companies: a hairline grid of marks, each with its gauge, and one readout line above. */
-.landing-readout {
-  min-height: 2.5rem;
-  display: flex;
+.screen-sort {
+  display: inline-flex;
   align-items: center;
-  padding-inline: 0.75rem;
-  border-top: 1px solid var(--ink);
-  background: var(--panel);
-  color: var(--ink-2);
-  font-variant-numeric: tabular-nums;
-}
-.landing-wall {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  border-left: 1px solid var(--rule);
-  border-top: 1px solid var(--rule);
-}
-.landing-wall > li {
-  border-right: 1px solid var(--rule);
-  border-bottom: 1px solid var(--rule);
-}
-.landing-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
+  gap: 0.25rem;
   height: 100%;
-  min-height: 7.5rem;
-  padding: 1rem;
-  color: var(--ink);
-  transition: background-color 120ms ease-out;
+  font-weight: 600;
+  font-stretch: 100%;
+  color: var(--ink-2);
 }
-.landing-cell:hover,
-.landing-cell:focus-visible {
+.screen-sort:hover {
+  color: var(--ink);
+}
+.screen tbody th,
+.screen tbody td {
+  height: 2.75rem;
+  padding-inline: 0.625rem;
+  border-bottom: 1px solid var(--rule);
+  text-align: right;
+  white-space: nowrap;
+}
+.screen tbody th {
+  font-weight: 400;
+  text-align: left;
+}
+.screen .text-column {
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  font-stretch: 100%;
+}
+.screen-pick {
+  width: 2rem;
+  padding-inline: 0.5rem 0 !important;
+  text-align: center !important;
+}
+.screen-company {
+  width: 30%;
+  max-width: 0;
+}
+.screen-name {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.625rem;
+  font-stretch: 100%;
+}
+.screen-name:hover .font-semibold {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.screen tbody tr:hover > * {
+  background: var(--panel);
+}
+.screen tbody tr[aria-selected] > * {
   background: var(--claret-tint);
 }
-.landing-cell:focus-visible {
-  outline: 2px solid var(--claret);
-  outline-offset: -2px;
+.screen tbody tr[data-state="closed"] .font-semibold {
+  color: var(--ink-2);
+  font-weight: 400;
+}
+.screen-sort-select {
+  display: none;
+}
+/* The columns give way as the page narrows, the company and its price last; the column sorted on always stays. */
+@media (max-width: 82.5rem) {
+  .screen [data-col="sector"] {
+    display: none;
+  }
 }
 @media (max-width: 68.75rem) {
-  .landing-wall {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .screen [data-col="priceEarnings"],
+  .screen [data-col="margin"] {
+    display: none;
+  }
+}
+@media (max-width: 56rem) {
+  .screen [data-col="marketCap"],
+  .screen [data-col="growth"] {
+    display: none;
+  }
+  .screen-sort-select {
+    display: flex;
+  }
+}
+/* On a phone the name takes what the figures leave, the tick to compare gives way, and the price stays only where
+   there is room for it beside the column sorted on. */
+@media (max-width: 47.5rem) {
+  .screen [data-col="evEbitda"] {
+    display: none;
   }
 }
 @media (max-width: 40rem) {
-  .landing-wall {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .landing-cell {
-    min-height: 6.25rem;
-    padding: 0.75rem;
-  }
-}
-
-/* The ledger: four counts set large, ruled between. */
-.landing-ledger > div {
-  padding-right: 1.5rem;
-}
-@media (min-width: 68.8125rem) {
-  .landing-ledger > div + div {
-    padding-left: 1.5rem;
-    border-left: 1px solid var(--rule);
-  }
-}
-
-/* The saved upload, as a card that opens it. */
-.landing-example {
-  display: block;
-  max-width: 28rem;
-  padding: 1.25rem;
-  border: 1px solid var(--field-border);
-  border-top: 2px solid var(--ink);
-  background: var(--panel);
-}
-.landing-example:hover {
-  border-color: var(--ink);
-}
-
-/* One motion on arrival: the gauges draw from their left ends. The hero does not move, so it paints at once. */
-@media (prefers-reduced-motion: no-preference) {
-  .landing-gauge-bar {
-    transform-origin: left center;
-    animation: landing-grow 220ms cubic-bezier(0.2, 0.7, 0.2, 1) 80ms both;
-  }
-}
-@keyframes landing-grow {
-  from {
-    transform: translateY(-50%) scaleX(0);
-  }
-  to {
-    transform: translateY(-50%) scaleX(1);
-  }
-}
-/* With no pointer to hover, the readout has nothing to read: each cell's figures are in its name for assistive technology. */
-/* On a tinted cell the 52-week hairline takes the second ink, to keep 3:1 against the tint. */
-.landing-cell:hover .bg-chart-context,
-.landing-cell:focus-visible .bg-chart-context {
-  background: var(--ink-2);
-}
-/* Where nothing can be pointed at, each cell prints its price and base-case DCF instead of the readout above. */
-.landing-cell-figures {
-  display: none;
-}
-@media (hover: none) {
-  .landing-readout {
+  .screen [data-col="dcf"],
+  .screen .screen-pick {
     display: none;
   }
-  .landing-cell-figures {
-    display: block;
-    margin-top: -0.75rem;
-    font-size: var(--text-note);
-    font-variant-numeric: tabular-nums;
-    color: var(--ink-2);
+  .screen thead th,
+  .screen tbody th,
+  .screen tbody td {
+    padding-inline: 0.375rem;
+  }
+  .screen-company {
+    width: 100%;
+  }
+}
+@media (max-width: 30rem) {
+  .screen [data-col="price"] {
+    display: none;
+  }
+}
+.screen[data-sort="sector"] [data-col="sector"],
+.screen[data-sort="price"] [data-col="price"],
+.screen[data-sort="marketCap"] [data-col="marketCap"],
+.screen[data-sort="dcf"] [data-col="dcf"],
+.screen[data-sort="evEbitda"] [data-col="evEbitda"],
+.screen[data-sort="priceEarnings"] [data-col="priceEarnings"],
+.screen[data-sort="growth"] [data-col="growth"],
+.screen[data-sort="margin"] [data-col="margin"] {
+  display: table-cell;
+}
+
+/* The chart: one point a company, in the market's taupe; the ticked ones in claret, named. */
+.screen-chart {
+  margin-top: 1rem;
+}
+.screen-dot {
+  fill: var(--chart-context);
+  stroke: var(--paper);
+  stroke-width: 1;
+}
+.screen-dot[data-hovered] {
+  fill: var(--ink);
+  r: 5;
+}
+.screen-dot-picked {
+  fill: var(--chart-range);
+  stroke: var(--paper);
+  stroke-width: 1.5;
+}
+.screen-tip {
+  position: absolute;
+  z-index: 10;
+  width: 14rem;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  box-shadow: 0 6px 18px -6px var(--float-shadow);
+}
+@media (hover: hover) {
+  .screen-tip {
+    pointer-events: none;
   }
 }

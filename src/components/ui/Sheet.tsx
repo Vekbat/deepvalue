@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { editableText, formatFigure, parseFigure, type FigureKind } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
+import { CompanyLogo } from "./CompanyLogo";
 
 export interface SheetColumn {
   key: string;
@@ -44,6 +45,8 @@ export interface SheetRow {
   cells?: (SheetCell | null)[];
   /** Shown after the label, e.g. a tag saying the row is overridden. */
   labelExtra?: ReactNode;
+  /** A company the row stands for: its logo is drawn ahead of the label. */
+  logo?: { ticker: string; name: string };
   /** Reference marks keyed to the notes at the foot of the exhibit. */
   marks?: string[];
 }
@@ -211,7 +214,8 @@ export function Sheet({ id, caption, unit, columns, rows, previousRows, compact,
                 <th scope="row">
                   {/* A row with a control beside its label keeps the control on the label's first line when the label wraps. */}
                   <span className={row.labelExtra ? "flex items-start justify-between gap-1" : undefined}>
-                    <span>
+                    <span className={row.logo ? "flex items-center gap-2" : undefined}>
+                      {row.logo && <CompanyLogo ticker={row.logo.ticker} name={row.logo.name} className="size-4" />}
                       <span className="text">{row.label}</span>
                       {row.marks && row.marks.length > 0 && (
                         <sup className="note-mark">

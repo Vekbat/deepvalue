@@ -36,3 +36,11 @@ export function seededPeers(tickers: readonly string[]): Record<string, PeerData
   }
   return out;
 }
+
+/** A saved company's own comparables figures and the multiples they give at its saved price; null where it has none. */
+export function savedMultiples(ticker: string): SeededPeer | null {
+  return FILE.companies[ticker.toUpperCase()] ?? null;
+}
+
+/** The day the saved multiples' prices are from. */
+export const SAVED_MULTIPLES_PRICE_DATE = FILE.priceDate;

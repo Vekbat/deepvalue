@@ -126,13 +126,6 @@ describe("Reset", () => {
 });
 
 describe("snapshot tracing", () => {
-  it("lists the example companies among the featured snapshots", async () => {
-    const { TEAR_SHEET_COMPANIES } = await import("@/components/landing/companies");
-    const { HOME_SNAPSHOTS } = await import("../../next.config");
-    expect(HOME_SNAPSHOTS.length).toBe(25);
-    for (const ticker of TEAR_SHEET_COMPANIES) expect(HOME_SNAPSHOTS).toContain(`src/data/demo/${ticker}.json`);
-  });
-
   it("adds the snapshot folder only to the routes that read it, never under a key every route matches", async () => {
     const config = (await import("../../next.config")).default;
     const keys = Object.keys(config.outputFileTracingIncludes ?? {});
