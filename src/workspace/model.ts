@@ -169,7 +169,7 @@ export interface DcfSettings {
      * Set when the rating is below investment grade and the forecast's year-one EBITDA is at least 1.5 times the last
      * twelve months': that EBITDA (dollars), the twelve months', and net debt ÷ it and it ÷ interest. Shown, not applied.
      */
-    yearOne?: { ebitda: number; ltmEbitda: number; leverage: number; ebitdaCover: number | null; applied: boolean };
+    yearOne?: { ebitda: number; ltmEbitda: number; leverage: number; ebitdaCover: number | null; applied: boolean; floorsHeld?: number };
   } | null;
   /**
    * Where the debt weight and the beta's leverage came from: the peers' median at market value (a target structure),
@@ -424,7 +424,8 @@ export function defaultDcfSettings(
   // filings do not tag as one-off, which the starting margin leaves out and the filed covers keep: Solventum's
   // separation costs in SG&A). The floors' tests are rerun on the EBITDA the DCF values: where year one's leverage is
   // under 2.5 times or its EBITDA covers interest more than four times, the rating is held at Baa2/BBB, as it is for
-  // the twelve months' (creditRatingFor), so the cost of debt matches the cash flows it discounts.
+  // the twelve months' (creditRatingFor), so the cost of debt matches the cash flows it discounts; where only one of
+  // them holds, at Ba1/BB+.
   const investmentGrade = CREDIT_RATINGS.grades.find((g) => g.rating === NET_CASH_RATING)!;
   const latestInterest = Math.max(finite(income?.interestExpense), 0);
   const yearOneEbitda = shared ? baseRevenue(financials) * (1 + (shared.revenueGrowth[0] ?? 0)) * ebitdaMarginForYear(shared, 0) : 0;
@@ -437,9 +438,14 @@ export function defaultDcfSettings(
           ebitdaCover: latestInterest > 0 ? yearOneEbitda / latestInterest : null,
         }
       : null;
-  const yearOneHolds = yearOne !== null && (yearOne.leverage < LOW_LEVERAGE || (yearOne.ebitdaCover !== null && yearOne.ebitdaCover > EBITDA_COVER_FLOOR));
+  // A forecast is not a filed figure, so it earns less than the filed floors do: both floors held on year one's EBITDA
+  // hold the rating at Baa2/BBB; one alone, at Ba1/BB+, a notch below (Solventum: 6.7x cover, but 2.8x leverage).
+  const yearOneTests = yearOne === null ? 0 : Number(yearOne.leverage < LOW_LEVERAGE) + Number(yearOne.ebitdaCover !== null && yearOne.ebitdaCover > EBITDA_COVER_FLOOR);
+  const belowInvestmentGrade = CREDIT_RATINGS.grades.filter((g) => g.spread > investmentGrade.spread).sort((a, b) => a.spread - b.spread)[0]!;
+  const yearOneGrade = yearOneTests === 2 ? investmentGrade : yearOneTests === 1 ? belowInvestmentGrade : null;
+  const yearOneHolds = yearOneGrade !== null && grade.spread > yearOneGrade.spread;
   const yearOneFrom = yearOneHolds ? (rating.cappedFrom ?? grade.rating) : null;
-  if (yearOneHolds) grade = { rating: investmentGrade.rating, spread: investmentGrade.spread };
+  if (yearOneHolds) grade = { rating: yearOneGrade.rating, spread: yearOneGrade.spread };
   const ratedCostOfDebt = clamp(reference.riskFreeRate + grade.spread, reference.riskFreeRate, 0.25);
 
   // Capital structure: a target, as bankers weigh a WACC, not one day's leverage. With a share price, the peers' median
@@ -536,7 +542,7 @@ export function defaultDcfSettings(
       ...(rating.ebitdaCover !== undefined ? { ebitdaCover: rating.ebitdaCover } : {}),
       ...(rating.ebitdaCoverPeriod !== undefined ? { ebitdaCoverPeriod: rating.ebitdaCoverPeriod } : {}),
       ...(rating.leverage !== undefined ? { leverage: rating.leverage } : {}),
-      ...(yearOne ? { yearOne: { ...yearOne, applied: yearOneHolds } } : {}),
+      ...(yearOne ? { yearOne: { ...yearOne, applied: yearOneHolds, floorsHeld: yearOneTests } } : {}),
       ...(yearOneFrom ? { cappedFrom: yearOneFrom } : {}),
     },
     capitalBasis,

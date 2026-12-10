@@ -68,14 +68,15 @@ describe("structurally high tax at a commodity producer (item 2)", () => {
 });
 
 describe("Solventum's rating on the forecast's year one (item 3)", () => {
-  it("holds Solventum at Baa2/BBB on year one's leverage and cover, and says why on the cost of debt", async () => {
+  it("holds Solventum at Ba1/BB+ on year one's cover alone, and says why on the cost of debt", async () => {
     const { data, results } = await open("SOLV");
     const rating = data.defaults.dcf.creditRating!;
-    expect(rating).toMatchObject({ rating: "Baa2/BBB", cappedFrom: "B1/B+", yearOne: { applied: true } });
+    // Round 10: one floor held on a forecast (cover, not leverage) earns a notch below investment grade, not Baa2.
+    expect(rating).toMatchObject({ rating: "Ba1/BB+", cappedFrom: "B1/B+", yearOne: { applied: true, floorsHeld: 1 } });
     expect(rating.yearOne!.leverage).toBeGreaterThan(2.5);
     expect(rating.yearOne!.ebitdaCover).toBeGreaterThan(4);
     expect(rating.yearOne!.ebitda / rating.yearOne!.ltmEbitda).toBeGreaterThan(1.5);
-    expect(data.defaults.dcf.preTaxCostOfDebt).toBeLessThan(0.065);
+    expect(data.defaults.dcf.preTaxCostOfDebt).toBeLessThan(0.07);
     expect(results.dcf.base.impliedSharePrice / data.quote!.price).toBeGreaterThan(1);
     expect(results.dcf.base.impliedSharePrice / data.quote!.price).toBeLessThan(1.5);
   });
@@ -101,9 +102,9 @@ describe("chipmakers at the trough of the cycle (item 4)", () => {
 });
 
 describe("GE's margins on the restated years only (item 5)", () => {
-  it("leaves FY2021 and FY2022 out of GE Aerospace's margins and starts year one at the twelve months'", async () => {
+  it("leaves FY2021 out of GE Aerospace's margins (FY2022 is restated by the FY2024 10-K) and starts year one at the twelve months'", async () => {
     const { data, results } = await open("GE");
-    expect(notes(data, "margins")).toContain("Margins and the cycle tests use FY2023 to FY2025, leaving out FY2021 and FY2022");
+    expect(notes(data, "margins")).toContain("Margins and the cycle tests use FY2022 to FY2025, leaving out FY2021");
     expect(notes(data, "margins")).not.toContain("cyclical peak");
     const yearOne = results.dcf.base.projectedFinancials[0]!.ebitda;
     expect(yearOne).toBeGreaterThan(results.dcfHistoricals.ltmEbitda!);

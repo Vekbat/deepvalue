@@ -169,6 +169,10 @@ export const LINE_RULES: LineRule[] = [
   // statement (Johnson & Johnson's 7,209m of other income in 2025), so taken out when operating income is worked
   // back from pre-tax income.
   usd("income", "_otherNonoperatingIncome", ["OtherNonoperatingIncomeExpense"]),
+  // Gains (positive) or losses on equity securities held at fair value through net income: below operating income on
+  // the face of the statement (GE's 5,846m in 2023, mostly its retained GE HealthCare and AerCap stakes), and never
+  // the business's own earnings, so taken out when operating income is worked back from pre-tax income.
+  usd("income", "_equitySecuritiesGain", ["EquitySecuritiesFvNiGainLoss"]),
   usd("income", "interestIncome", [
     "InvestmentIncomeInterest",
     "InvestmentIncomeInterestAndDividend",

@@ -78,6 +78,8 @@ export interface SharedDefaultOptions {
 const AVERAGING_YEARS = 3;
 /** Years of history growth is compounded over (a four-year rate) and a peak margin is measured against. */
 const CYCLE_YEARS = 5;
+/** Where a restatement leaves fewer like-for-like years, the cycle tests run on the years left, if at least this many. */
+const MIN_CYCLE_YEARS = 3;
 /** A commodity company's last twelve months' EBITDA is a price spike at this multiple of the five fiscal years' average... */
 export const COMMODITY_SPIKE_MULTIPLE = 1.25;
 /** ...after its EBITDA fell by at least this share from one fiscal year to a later one within them. */
@@ -523,11 +525,15 @@ export function generateSharedOperatingDefaults(
   const beforeRestated = options.restatedFrom ? marginWindow.filter((statement) => statement.fiscalYear < options.restatedFrom!.fiscalYear) : [];
   const marginYears =
     beforeRestated.length > 0 && marginWindow.length - beforeRestated.length >= 2 ? marginWindow.filter((statement) => !beforeRestated.includes(statement)) : marginWindow;
+  // The cycle tests (a peak margin, a commodity price spike) need five years, or, on a restated history, the
+  // like-for-like years left, if at least three.
+  const cycleYears = marginYears !== marginWindow ? Math.min(CYCLE_YEARS, Math.max(MIN_CYCLE_YEARS, marginYears.length)) : CYCLE_YEARS;
   if (marginYears !== marginWindow) {
     const list = (statements: typeof income): string => statements.map((statement) => `FY${statement.fiscalYear}`).join(" and ");
+    const tests = marginYears.length >= MIN_CYCLE_YEARS ? "Margins and the cycle tests use" : `Margins use (the cycle tests need ${MIN_CYCLE_YEARS} like-for-like years, so do not run)`;
     note(
       "margins",
-      `Margins and the cycle tests use FY${marginYears[0]!.fiscalYear} to FY${marginYears.at(-1)!.fiscalYear}, leaving out ${list(beforeRestated)}: ${beforeRestated.length === 1 ? "that year is" : "those years are"} as first filed, with a business since sold, spun off or combined, before ${options.restatedFrom!.why}. Their margins are another business's.`,
+      `${tests} FY${marginYears[0]!.fiscalYear} to FY${marginYears.at(-1)!.fiscalYear}, leaving out ${list(beforeRestated)}: ${beforeRestated.length === 1 ? "that year is" : "those years are"} as first filed, with a business since sold, spun off or combined, before ${options.restatedFrom!.why}. Their margins are another business's.`,
     );
   }
   const measured: YearRatios[] = [];
@@ -582,7 +588,7 @@ export function generateSharedOperatingDefaults(
       return fall;
     };
     const peakOf = (year: YearRatios, fall: number): boolean =>
-      ratios.length + oneOffs.length >= CYCLE_YEARS &&
+      ratios.length + oneOffs.length >= cycleYears &&
       fiveYear.operating > 0 &&
       year.operating > fiveYear.operating * PEAK_MARGIN_MULTIPLE &&
       fall >= year.operating * CYCLE_FALL_SHARE;
@@ -604,7 +610,7 @@ export function generateSharedOperatingDefaults(
       Boolean(options.commodity) &&
       ltmRatios !== null &&
       !ltmOneOff &&
-      ratios.length + oneOffs.length >= CYCLE_YEARS &&
+      ratios.length + oneOffs.length >= cycleYears &&
       averageEbitda > 0 &&
       ebitdaOf(ltmRatios) >= averageEbitda * COMMODITY_SPIKE_MULTIPLE &&
       ebitdaFall >= COMMODITY_CYCLE_FALL;
@@ -646,7 +652,7 @@ export function generateSharedOperatingDefaults(
         if (base > 0) revenueGrowth = [(fiscalRevenue * (1 + revenueGrowth[0]!)) / base - 1, ...revenueGrowth.slice(1)];
         note(
           "margins",
-          `The last twelve months' EBITDA (${Math.round(ebitdaOf(ltmRatios!) / 1e6).toLocaleString("en-US")} million) is ${(ebitdaOf(ltmRatios!) / averageEbitda).toFixed(1)} times the five fiscal years' average, after a fall of ${Math.round(ebitdaFall * 100)}% within them: a commodity price spike. Year one grows from the latest fiscal year's revenue (${Math.round(fiscalRevenue / 1e6).toLocaleString("en-US")} million) instead, and margins are the ${ratios.length}-year average's (operating margin ${(fiveYear.operating * 100).toFixed(1)}%), so the spike is not carried into every projected year and the terminal value.`,
+          `The last twelve months' EBITDA (${Math.round(ebitdaOf(ltmRatios!) / 1e6).toLocaleString("en-US")} million) is ${(ebitdaOf(ltmRatios!) / averageEbitda).toFixed(1)} times the ${["", "one", "two", "three", "four", "five"][ratios.length] ?? ratios.length} fiscal years' average, after a fall of ${Math.round(ebitdaFall * 100)}% within them: a commodity price spike. Year one grows from the latest fiscal year's revenue (${Math.round(fiscalRevenue / 1e6).toLocaleString("en-US")} million) instead, and margins are the ${ratios.length}-year average's (operating margin ${(fiveYear.operating * 100).toFixed(1)}%), so the spike is not carried into every projected year and the terminal value.`,
         );
       } else {
         const peak = ltmPeak ? ltmRatios! : ratios[ratios.length - 1]!;
@@ -788,11 +794,20 @@ export function generateSharedOperatingDefaults(
   }
   if (distorted) {
     const years = distorted.years.map((y) => `FY${y.fiscalYear} ${(y.rate * 100).toFixed(0)}%`).join(", ");
+    // Why the high rate is read as distorted: in one year of several, or in the only year measured, or (outside the
+    // commodity producers, whose royalties and foreign taxes keep a rate high) in every one of them.
+    const items = "a charge that is not deductible, tax on a separation, or a loss in one country that cannot offset profit in another";
+    const why =
+      distorted.years.length === 1
+        ? `in the only profitable year of the last three: a single year's rate, which one-off items (${items}) can carry`
+        : distorted.years.every((y) => y.rate > TAX_RATE_CEILING)
+          ? `in every profitable year of the last three. Only a commodity producer's royalties and foreign taxes keep a rate that high as its own; at any other company it is one-off items (${items})`
+          : `and not high in every year, a rate one-off items have distorted (${items})`;
     note(
       "taxRate",
       distorted.clean.length >= MIN_CLEAN_TAX_YEARS
-        ? `The effective tax rate averaged ${(distorted.average * 100).toFixed(0)}% over ${years}: above ${TAX_RATE_CEILING * 100}%, and not high in every year, a rate one-off items have distorted (a charge that is not deductible, tax on a separation, or a loss in one country that cannot offset profit in another). The tax rate is the average of the years within the last five whose rate was not distorted (${distorted.clean.map((y) => `FY${y.fiscalYear} ${(y.rate * 100).toFixed(1)}%`).join(", ")}): ${(taxRate * 100).toFixed(1)}%.`
-        : `The effective tax rate averaged ${(distorted.average * 100).toFixed(0)}% over ${years}: above ${TAX_RATE_CEILING * 100}%, and not high in every year, a rate one-off items have distorted (a charge that is not deductible, tax on a separation, or a loss in one country that cannot offset profit in another), and fewer than ${MIN_CLEAN_TAX_YEARS} of the last five years had an undistorted rate to normalise on. The tax rate is ${STATUTORY_TAX_RATE * 100}%: the US federal rate of 21% plus about four points of state tax, net of its federal deduction.`,
+        ? `The effective tax rate averaged ${(distorted.average * 100).toFixed(0)}% over ${years}: above ${TAX_RATE_CEILING * 100}% ${why}. The tax rate is the average of the years within the last five whose rate was not distorted (${distorted.clean.map((y) => `FY${y.fiscalYear} ${(y.rate * 100).toFixed(1)}%`).join(", ")}): ${(taxRate * 100).toFixed(1)}%.`
+        : `The effective tax rate averaged ${(distorted.average * 100).toFixed(0)}% over ${years}: above ${TAX_RATE_CEILING * 100}% ${why}; and fewer than ${MIN_CLEAN_TAX_YEARS} of the last five years had an undistorted rate to normalise on. The tax rate is ${STATUTORY_TAX_RATE * 100}%: the US federal rate of 21% plus about four points of state tax, net of its federal deduction.`,
     );
   }
 

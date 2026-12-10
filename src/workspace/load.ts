@@ -162,7 +162,6 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
   const pandemic = pandemicRevenue(ticker);
   // Years before the latest 10-K's restatement for a business sold, spun off or combined stay out of the growth history.
   const restated = company.warnings.find((w) => w.code === HISTORY_RESTATED && /^FY\d{4}$/.test(w.period ?? ""));
-  const latestYear = company.annual.incomeStatements.at(-1)?.fiscalYear;
   const { inputs, notes, fieldNotes } = defaultInputs(financials, quote, reference, {
     ...(managedCare || insurance ? { investmentsAsCash: false } : {}),
     operating: {
@@ -171,7 +170,7 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
       semiconductorCycle: SEMICONDUCTOR_GROUPS.includes(entry?.group ?? ""),
       prePandemic: pandemic ? pandemic.before : null,
       restatedFrom: restated
-        ? { fiscalYear: Number(restated.period!.slice(2)), why: `the FY${latestYear} 10-K's restatement of ${restated.period}, which does not reach back to the years before it` }
+        ? { fiscalYear: Number(restated.period!.slice(2)), why: `the restatement for it, which ${restated.period} and later years carry and earlier years do not` }
         : null,
     },
   });

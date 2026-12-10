@@ -1224,17 +1224,19 @@ export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale, s
         );
       }
     } else if (pretaxRoute !== null) {
-      const route = "Pre-tax income + interest expense − interest income";
+      // Fair-value gains or losses on equity securities held are taken out: the value of shares owned, not the business.
+      const securities = num(lines, "_equitySecuritiesGain") ?? 0;
+      const route = `Pre-tax income + interest expense − interest income${securities ? ` − gains on equity securities held (${millions(securities)})` : ""}`;
       lines.operatingIncome = derived(
-        pretaxRoute,
+        pretaxRoute - securities,
         costLine ? `${route} (${costLine.formula} gives ${millions(costLine.value!)}, more than 15% apart, so it leaves costs out)` : route,
       );
       warn(
         "operating-income-derived",
         "warning",
         costLine
-          ? `Operating income is not reported. ${costLine.formula} gives ${millions(costLine.value!)}, more than 15% from pre-tax income plus net interest (${millions(pretaxRoute)}), so the cost lines leave costs out (depreciation, production costs or charges shown on their own lines); operating income is taken as pre-tax income plus interest expense less interest income, which includes any other non-operating items.`
-          : "Operating income is not reported. It is estimated as pre-tax income plus interest expense less interest income, so it includes any other non-operating items.",
+          ? `Operating income is not reported. ${costLine.formula} gives ${millions(costLine.value!)}, more than 15% from pre-tax income plus net interest (${millions(pretaxRoute)}), so the cost lines leave costs out (depreciation, production costs or charges shown on their own lines); operating income is taken as pre-tax income plus interest expense less interest income${securities ? `, less ${millions(securities)} of fair-value gains on equity securities held` : ""}, which includes any other non-operating items.`
+          : `Operating income is not reported. It is estimated as pre-tax income plus interest expense less interest income${securities ? `, less ${millions(securities)} of fair-value gains on equity securities held` : ""}, so it includes any other non-operating items.`,
         "operatingIncome",
       );
     }
@@ -2227,16 +2229,40 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
           return asLatest && asFirst && asFirst.val > 0 && Math.abs(asLatest.val / asFirst.val - 1) > HISTORY_RESTATED_SHARE;
         })
       : undefined;
-    if (restated && restated !== shownYears[0]) {
+    // The years before it that an earlier 10-K had already restated on the same basis: the 10-K a year's figure is
+    // read from states a later shown year as the latest 10-K does (GE's FY2022 revenue of 29,139m is from its FY2024
+    // 10-K, which gives FY2023 as 35,348m, the latest 10-K's figure; its FY2021 is from the FY2023 10-K, which gives
+    // FY2023 with Vernova). Those years are like-for-like, and the first restated year moves back to them.
+    let first = restated;
+    if (restated && accession) {
+      const at = shownYears.indexOf(restated);
+      const shownRevenue = (i: number): SourcedValue | null => annualIncome[i]?.revenue ?? null;
+      for (let i = at - 1; i >= 0; i -= 1) {
+        const own = shownRevenue(i);
+        if (!own || own.source.kind !== "reported") break;
+        const ownTag = own.source.tag;
+        const filing = index.filings[own.source.filing]?.accession;
+        if (!filing || filing === accession) break;
+        const sameBasis = shownYears.slice(at, -1).some((later, offset) => {
+          const shown = shownRevenue(at + offset);
+          const stated = index.durationIn(ownTag, "USD", later.start, later.end!, filing) ?? index.durationIn(tag, "USD", later.start, later.end!, filing);
+          return shown !== null && stated !== null && shown.value > 0 && Math.abs(stated.val / shown.value - 1) <= HISTORY_RESTATED_SHARE;
+        });
+        if (!sameBasis) break;
+        first = shownYears[i]!;
+      }
+    }
+    if (restated && first && first !== shownYears[0]) {
       const asLatest = index.durationIn(tag, "USD", restated.start, restated.end!, accession!)!;
       const asFirst = index.durationsFor(tag, "USD", restated.start, restated.end!)[0]!;
-      const before = shownYears.slice(0, shownYears.indexOf(restated)).map((year) => `FY${year.label}`);
+      const before = shownYears.slice(0, shownYears.indexOf(first)).map((year) => `FY${year.label}`);
+      const earlier = first === restated ? "" : `; FY${first.label}${first === shownYears[shownYears.indexOf(restated) - 1] ? "" : ` to FY${shownYears[shownYears.indexOf(restated) - 1]!.label}`} ${shownYears.indexOf(restated) - shownYears.indexOf(first) === 1 ? "is" : "are"} from an earlier 10-K already restated on the same basis`;
       warnings.push({
         code: HISTORY_RESTATED,
         severity: "info",
-        message: `${before.join(" and ")} ${before.length === 1 ? "is" : "are"} as first filed: the ${latestLabel} 10-K restates FY${restated.label} revenue to ${money(asLatest.val)} from ${money(asFirst.val)} as first filed, ${asLatest.val < asFirst.val ? "for a business sold or spun off" : "for a business combined with it"}, and does not reach back to ${before.length === 1 ? "it" : "them"}. Growth across FY${restated.label} measures that change, not the business.`,
+        message: `${before.join(" and ")} ${before.length === 1 ? "is" : "are"} as first filed: the ${latestLabel} 10-K restates FY${restated.label} revenue to ${money(asLatest.val)} from ${money(asFirst.val)} as first filed, ${asLatest.val < asFirst.val ? "for a business sold or spun off" : "for a business combined with it"}${earlier}, and no restatement reaches back to ${before.length === 1 ? "it" : "them"}. Growth across FY${first.label} measures that change, not the business.`,
         line: "revenue",
-        period: `FY${restated.label}`,
+        period: `FY${first.label}`,
       });
     }
   }
