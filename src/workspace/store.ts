@@ -75,6 +75,28 @@ export interface WorkspaceState {
 
 export type WorkspaceStore = StoreApi<WorkspaceState>;
 
+
+/**
+ * The inputs with every assumption at its starting value. The case in view and a typed share price are not
+ * assumptions of the model, and peers, typed prices and deals are evidence the analyst gathered: they stay.
+ */
+export function resetInputs(inputs: WorkspaceInputs, original: WorkspaceInputs): WorkspaceInputs {
+  return {
+    ...original,
+    activeCase: inputs.activeCase,
+    peers: inputs.peers,
+    peerPrices: inputs.peerPrices,
+    deals: inputs.deals,
+    sharePrice: inputs.sharePrice,
+    deal: { ...original.deal, sharePrice: inputs.sharePrice ?? original.deal.sharePrice },
+  };
+}
+
+/** True when a reset would change nothing: Reset is then disabled, and pressing it adds no step to undo. */
+export function atStartingValues(inputs: WorkspaceInputs, original: WorkspaceInputs): boolean {
+  return inputs === original || JSON.stringify(resetInputs(inputs, original)) === JSON.stringify(inputs);
+}
+
 export function createWorkspaceStore(defaults: WorkspaceInputs): WorkspaceStore {
   return createStore<WorkspaceState>((set, get) => ({
     inputs: defaults,
@@ -107,18 +129,8 @@ export function createWorkspaceStore(defaults: WorkspaceInputs): WorkspaceStore 
 
     reset: () => {
       const { inputs, defaults: original, past } = get();
-      if (inputs === original) return;
-      // The case in view and a typed share price are not assumptions of the model; they stay.
-      // Peers, typed prices and deals are evidence the analyst gathered, not assumptions; they stay too.
-      const restored = {
-        ...original,
-        activeCase: inputs.activeCase,
-        peers: inputs.peers,
-        peerPrices: inputs.peerPrices,
-        deals: inputs.deals,
-        sharePrice: inputs.sharePrice,
-        deal: { ...original.deal, sharePrice: inputs.sharePrice ?? original.deal.sharePrice },
-      };
+      if (atStartingValues(inputs, original)) return;
+      const restored = resetInputs(inputs, original);
       set({ inputs: restored, previous: inputs, past: [...past, inputs].slice(-HISTORY_LIMIT), future: [] });
     },
 

@@ -188,7 +188,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
         { key: "section-market", label: quote.manual ? "At the share price entered" : `Market, ${longDate(quote.asOf)}` },
         {
           key: "sharePrice",
-          label: "Share price ($)",
+          label: `Share price (${money()})`,
           cells: [
             quote.manual
               ? { value: quote.price, kind: "perShare", source: { kind: "input", basis: "The share price you entered in the bar at the top. No market data source supplied one." } }
@@ -197,8 +197,8 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
         },
         ...(quote.yearLow !== null && quote.yearHigh !== null
           ? [
-              { key: "yearLow", label: "52-week low ($)", cells: [{ value: quote.yearLow, kind: "perShare" as const, source: { kind: "market" as const, source: quote.source, asOf: quote.asOf } }] },
-              { key: "yearHigh", label: "52-week high ($)", cells: [{ value: quote.yearHigh, kind: "perShare" as const, source: { kind: "market" as const, source: quote.source, asOf: quote.asOf } }] },
+              { key: "yearLow", label: `52-week low (${money()})`, cells: [{ value: quote.yearLow, kind: "perShare" as const, source: { kind: "market" as const, source: quote.source, asOf: quote.asOf } }] },
+              { key: "yearHigh", label: `52-week high (${money()})`, cells: [{ value: quote.yearHigh, kind: "perShare" as const, source: { kind: "market" as const, source: quote.source, asOf: quote.asOf } }] },
             ]
           : []),
         {

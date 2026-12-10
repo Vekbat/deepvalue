@@ -6,6 +6,7 @@
 // =============================================================================
 
 import "server-only";
+import type { Allowance } from "./allowance";
 import { createHash } from "node:crypto";
 import { readReport, UnreadableReportError } from "@/data/documents/read";
 import type { ReportText } from "@/data/documents/text";
@@ -30,7 +31,11 @@ export interface ReportReading {
 const CACHE_LIMIT = 10;
 const cache = new Map<string, { checked: CheckedStatements; report: UploadedReport }>();
 
-export async function readReportStatements(bytes: Uint8Array, fileName: string): Promise<AiResult<ReportReading>> {
+/** Charged just before the paid call, after the cache and the file's own checks: see extractDeal. */
+type BeforeAsking = () => Allowance;
+const free: BeforeAsking = () => ({ ok: true });
+
+export async function readReportStatements(bytes: Uint8Array, fileName: string, beforeAsking: BeforeAsking = free): Promise<AiResult<ReportReading>> {
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const key = `${modelInUse()}\n${sha256}`;
   const remembered = cache.get(key);
@@ -50,7 +55,7 @@ export async function readReportStatements(bytes: Uint8Array, fileName: string):
     if (error instanceof UnreadableReportError) return { ok: false, kind: "invalid", message: error.message };
     throw error;
   }
-  return readStatements(text, fileName, sha256, key, text.parts.length);
+  return readStatements(text, fileName, sha256, key, text.parts.length, beforeAsking);
 }
 
 /**
@@ -59,7 +64,7 @@ export async function readReportStatements(bytes: Uint8Array, fileName: string):
  * would read, so the answer is checked against those. Remembered under the
  * text, not under a hash the browser states.
  */
-export async function readReportTextStatements(text: ReportText, fileName: string, totalParts: number): Promise<AiResult<ReportReading>> {
+export async function readReportTextStatements(text: ReportText, fileName: string, totalParts: number, beforeAsking: BeforeAsking = free): Promise<AiResult<ReportReading>> {
   const sha256 = createHash("sha256").update(JSON.stringify(text)).digest("hex");
   const key = `${modelInUse()}\ntext:${sha256}`;
   const remembered = cache.get(key);
@@ -71,11 +76,23 @@ export async function readReportTextStatements(text: ReportText, fileName: strin
       usage: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 },
     };
   }
-  return readStatements(text, fileName, sha256, key, Math.max(totalParts, text.parts.length));
+  return readStatements(text, fileName, sha256, key, Math.max(totalParts, text.parts.length), beforeAsking);
 }
 
-async function readStatements(text: ReportText, fileName: string, sha256: string, key: string, totalParts: number): Promise<AiResult<ReportReading>> {
+async function readStatements(text: ReportText, fileName: string, sha256: string, key: string, totalParts: number, beforeAsking: BeforeAsking): Promise<AiResult<ReportReading>> {
   const parts = selectParts(text);
+  // Nothing the app would read (one part longer than the whole reading budget, or no part that looks like a
+  // statement): said plainly, and Claude is not asked about no text.
+  if (parts.length === 0) {
+    return {
+      ok: false,
+      kind: "invalid",
+      message:
+        "No part of this file looks like a financial statement the app can read: a single page or sheet longer than the app reads at once, or no statement tables. Upload the annual report as a PDF, or its financial statements.",
+    };
+  }
+  const allowed = beforeAsking();
+  if (!allowed.ok) return { ok: false, kind: "rate-limited", message: allowed.message };
   const answer = await askStructured({
     system: STATEMENT_SYSTEM,
     user: statementUserMessage(text, parts),

@@ -342,7 +342,13 @@ export function SourcesPanel({ readOnly = false }: { readOnly?: boolean }) {
 
       {/* Beside the page the legend is always open; as a sheet over the page it folds away behind its heading. */}
       <details open={wide} className="group shrink-0 border-t border-rule px-4 py-3">
-        <summary className="mb-1.5 cursor-pointer list-none text-note font-semibold text-ink-2 min-[73.8125rem]:pointer-events-none min-[73.8125rem]:cursor-default">
+        {/* Beside the page the heading cannot fold the legend away: not by a key either, as nothing would reopen it. */}
+        <summary
+          tabIndex={wide ? -1 : undefined}
+          onClick={(event) => {
+            if (wide) event.preventDefault();
+          }}
+          className="mb-1.5 cursor-pointer list-none text-note font-semibold text-ink-2 min-[73.8125rem]:pointer-events-none min-[73.8125rem]:cursor-default">
           How figures are marked
           <ChevronRight aria-hidden size={13} strokeWidth={1.75} className="ml-0.5 inline-block align-[-2px] transition-transform group-open:rotate-90 min-[73.8125rem]:hidden" />
         </summary>

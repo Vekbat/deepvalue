@@ -123,13 +123,17 @@ describe("LBO invariants", () => {
 
     it("MOIC is total sponsor proceeds over sponsor equity invested", () => {
       const { grossMoic, cashFlows, sponsorEquityInvested } = out.returns;
-      expect(cashFlows[0]).toBe(-sponsorEquityInvested);
+      // Invested: the entry cheque plus any equity cure put in during the hold (shown in the year's cash flow).
+      const cures = sponsorEquityInvested + cashFlows[0]!;
+      expect(cures).toBeGreaterThanOrEqual(-1e-9);
       if (grossMoic === null) {
         expect(sponsorEquityInvested).toBeLessThanOrEqual(0);
         return;
       }
-      const proceeds = cashFlows.slice(1).reduce((acc, cf) => acc + cf, 0);
+      const proceeds = cashFlows.slice(1).reduce((acc, cf) => acc + cf, 0) + cures;
       expect(grossMoic).toBeCloseTo(proceeds / sponsorEquityInvested, 10);
+      // Equity is residual: the sponsor never pays in at exit.
+      expect(out.returns.sponsorExitEquity).toBeGreaterThanOrEqual(0);
     });
 
     it("the interest and tax circularity converges", () => {

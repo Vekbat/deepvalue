@@ -87,7 +87,16 @@ async function main(): Promise<void> {
   }
   await writeManifest(manifest);
   console.log(`\n${done} captured, ${failed} failed`);
+  // A few failures are a company's own filing; many are the source down or the mapping broken, and the refresh stops
+  // there instead of opening a pull request on data partly captured.
+  const attempted = done + failed;
+  if (attempted > 0 && failed > Math.max(3, attempted * MAX_FAILED_SHARE)) {
+    console.error(`${failed} of ${attempted} captures failed, more than ${MAX_FAILED_SHARE * 100}%: stopping.`);
+    process.exitCode = 1;
+  }
 }
+
+const MAX_FAILED_SHARE = 0.05;
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   main().catch((error) => {

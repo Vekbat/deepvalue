@@ -6,6 +6,7 @@
 // =============================================================================
 
 import "server-only";
+import type { Allowance } from "./allowance";
 import { createHash } from "node:crypto";
 import { askStructured, modelInUse, type AiResult } from "./client";
 import {
@@ -28,7 +29,11 @@ const MINIMUM_CHARACTERS = 200;
 const CACHE_LIMIT = 50;
 const cache = new Map<string, { checked: CheckedExtraction; model: string }>();
 
-export async function extractDeal(rawText: string): Promise<AiResult<ExtractionAnswer>> {
+/**
+ * @param beforeAsking Called once the text has passed its checks and is not already answered, just before the paid
+ *                     call: the allowance is charged there, so a refused or remembered text costs none of it.
+ */
+export async function extractDeal(rawText: string, beforeAsking: () => Allowance = () => ({ ok: true })): Promise<AiResult<ExtractionAnswer>> {
   const text = rawText.trim();
   if (text.length < MINIMUM_CHARACTERS) {
     return { ok: false, kind: "invalid", message: `Paste the announcement itself: at least ${MINIMUM_CHARACTERS} characters of it.` };
@@ -47,6 +52,8 @@ export async function extractDeal(rawText: string): Promise<AiResult<ExtractionA
   if (remembered) {
     return { ok: true, value: { ...remembered, fromCache: true }, model: remembered.model, usage: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 } };
   }
+  const allowed = beforeAsking();
+  if (!allowed.ok) return { ok: false, kind: "rate-limited", message: allowed.message };
 
   const answer = await askStructured({
     system: EXTRACTION_SYSTEM,

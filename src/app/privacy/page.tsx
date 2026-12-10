@@ -14,12 +14,13 @@ export default function Privacy() {
       <p className="mt-2 max-w-[68ch] text-lead text-ink-2">
         There are no accounts, no cookies, no analytics and no advertising. What you change stays in your browser.
       </p>
-      <DraftNotice updated="Dec 8, 2026" />
+      <DraftNotice updated="Dec 9, 2026" />
 
       <LegalSection heading="What stays in your browser">
         <p>
-          Your light or dark choice, and each company&apos;s model as you leave it (assumptions, peers, deals you add), are kept in your
-          browser&apos;s local storage so they are there when you come back. They are not sent anywhere. &ldquo;Start again&rdquo; in a
+          Your light or dark choice, each company&apos;s model as you leave it (assumptions, peers, deals you add), and the statements
+          read from a report you upload, are kept in your browser&apos;s local storage so they are there when you come back. They are not
+          sent anywhere. &ldquo;Start again&rdquo; in a
           company&apos;s workspace removes that company&apos;s copy; clearing this site&apos;s data in your browser removes all of it.
         </p>
       </LegalSection>
@@ -37,9 +38,10 @@ export default function Privacy() {
 
       <LegalSection heading="Claude">
         <p>
-          When the site is run with an Anthropic key, writing a memo sends the model&apos;s figures to Anthropic, and reading a deal sends
-          the announcement text you paste. Anthropic returns the text the app shows. The public demo has no key: it shows answers saved
-          in advance and sends nothing.
+          When the site is run with an Anthropic key, writing a memo sends the model&apos;s figures to Anthropic, reading a deal sends
+          the announcement text you paste, and reading a report you upload sends the parts of its text the app reads. Anthropic returns
+          the text the app shows. The statements read from a report are kept in the server&apos;s memory for a while, so the same file is
+          not sent twice; the report itself is not saved. Without a key the site shows answers saved in advance and sends nothing.
         </p>
       </LegalSection>
 

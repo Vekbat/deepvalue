@@ -348,16 +348,24 @@ export function parseTenYearYield(csv: string): ReferenceValue {
  * The latest ten-year Treasury yield. Falls back to the saved snapshot when
  * the Treasury cannot be reached, so a valuation never fails for want of it.
  */
+const TREASURY_CACHE_MS = 6 * 60 * 60 * 1000;
+const treasuryCache = new Map<string, { at: number; value: ReferenceValue & { live: boolean } }>();
+
 export async function riskFreeRate(
   fetchImpl: typeof fetch = fetch,
   today: Date = new Date(),
 ): Promise<ReferenceValue & { live: boolean }> {
   const year = today.getUTCFullYear();
   const url = `${TREASURY_URL}/${year}/all?type=daily_treasury_yield_curve&field_tdr_date_value=${year}&page&_format=csv`;
+  // The yield is published once a day: one read serves every page for six hours.
+  const cached = treasuryCache.get(url);
+  if (cached && fetchImpl === fetch && today.getTime() - cached.at < TREASURY_CACHE_MS) return cached.value;
   try {
-    const response = await fetchImpl(url);
+    const response = await fetchImpl(url, { signal: AbortSignal.timeout(10_000) });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return { ...parseTenYearYield(await response.text()), live: true };
+    const value = { ...parseTenYearYield(await response.text()), live: true };
+    if (fetchImpl === fetch) treasuryCache.set(url, { at: today.getTime(), value });
+    return value;
   } catch {
     return { ...RISK_FREE_RATE_SNAPSHOT, live: false };
   }

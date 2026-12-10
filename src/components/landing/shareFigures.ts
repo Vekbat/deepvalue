@@ -1,7 +1,7 @@
 /**
  * The figures the share image draws: HCA Healthcare on the saved data (prices of Dec 8, 2026).
- * The image renderer does not run the models, so they are written here, and
- * tests/landing/shareFigures.test.ts fails when the models no longer give them.
+ * The image renderer does not run the models, so they are written here, by
+ * scripts/universe/share-figures.ts, and tests/landing/shareFigures.test.ts fails when the models no longer give them.
  */
 
 /** Rounded to the dollar: the same bars the app draws. */

@@ -8,6 +8,7 @@
 // =============================================================================
 
 import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
@@ -31,6 +32,8 @@ export interface EdgarClientOptions {
 const MEMORY_TEXT_LIMIT = 1_000_000;
 
 const defaultSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+const FETCH_TIMEOUT_MS = 20_000;
 
 export class EdgarClient {
   private readonly userAgent: string;
@@ -99,6 +102,8 @@ export class EdgarClient {
       try {
         response = await this.fetchImpl(url, {
           headers: { "User-Agent": this.userAgent, Accept: accept },
+          // A request the SEC never answers is given up and retried, not left holding the page.
+          signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
         });
       } catch {
         if (attempt === this.maxAttempts) {
@@ -167,7 +172,8 @@ export class EdgarClient {
       await mkdir(this.cacheDir, { recursive: true });
       const path = this.cachePath(url);
       // Write to a temporary name first so a reader never sees half a file.
-      const temporary = `${path}.${process.pid}.tmp`;
+      // Unique per write: two requests in one process saving the same file do not share a temporary file.
+      const temporary = `${path}.${process.pid}.${randomUUID()}.tmp`;
       await writeFile(temporary, JSON.stringify(body));
       await rename(temporary, path);
     } catch {

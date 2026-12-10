@@ -174,6 +174,7 @@ function SourceForms() {
   const { company, results, inputs, fieldNotes } = useWorkspaceAll();
   const caveats = useMemo(() => caveatsFor(company, fieldNotes), [company, fieldNotes]);
   const income = company.ltm.incomeStatement ?? company.annual.incomeStatements.at(-1) ?? null;
+  const operatingEstimate = estimateNote(caveats, "operatingIncome", income?.operatingIncome, income);
   const latestYear = company.annual.incomeStatements.at(-1) ?? null;
   const ebitdaMargin = income?.ebitda && income.revenue ? income.ebitda.value / income.revenue.value : null;
 
@@ -196,12 +197,15 @@ function SourceForms() {
     },
     {
       key: "estimated",
-      label: "Estimated where a line is not filed: operating income",
+      // Only a company whose operating income is estimated shows the ring; the others say they have none to show.
+      label: operatingEstimate
+        ? "Estimated where a line is not filed: operating income"
+        : `Estimated where a line is not filed: none at ${company.identity.ticker}, whose operating income is not estimated`,
       cells: [
         {
           value: income?.operatingIncome ? income.operatingIncome.value / MILLION : null,
           kind: "millions",
-          source: figureSource(company, income?.operatingIncome ?? null, "Operating income is not available.", estimateNote(caveats, "operatingIncome", income?.operatingIncome, income)),
+          source: figureSource(company, income?.operatingIncome ?? null, "Operating income is not available.", operatingEstimate),
         },
       ],
     },
@@ -267,7 +271,7 @@ const ledger = ({ saved, withNotes, underReview = 0, differentLens = 0 }: Covera
   },
   {
     claim: "The models do not drift",
-    evidence: "Golden files for the DCF and LBO engines are compared for exact equality, beside invariants such as sources equal uses and IRR setting the sponsor's cash flows to zero: 1,186 automated tests in all.",
+    evidence: "Golden files for the DCF and LBO engines are compared for exact equality, beside invariants such as sources equal uses and IRR setting the sponsor's cash flows to zero: more than 1,600 automated tests in all.",
   },
   {
     claim: "The Excel workbook agrees with the app",

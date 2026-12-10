@@ -74,7 +74,13 @@ const VALID_TICKER = /^[A-Z][A-Z0-9.-]{0,9}$/;
 const SEMICONDUCTOR_GROUPS: readonly string[] = ["Semiconductors", "Semiconductor Materials & Equipment"];
 
 export async function loadWorkspace(rawTicker: string): Promise<LoadResult> {
-  const ticker = decodeURIComponent(rawTicker).trim().toUpperCase();
+  let decoded = rawTicker;
+  try {
+    decoded = decodeURIComponent(rawTicker);
+  } catch {
+    // A malformed escape: kept as typed, which the ticker check below refuses as invalid.
+  }
+  const ticker = decoded.trim().toUpperCase();
   if (!VALID_TICKER.test(ticker)) {
     return { ok: false, failure: { kind: "invalid-ticker", message: `"${rawTicker}" is not a ticker symbol.` } };
   }

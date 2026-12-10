@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { perShare } from "@/workspace/format";
 
 export interface RangeRow {
@@ -55,6 +55,7 @@ function axisTicks(min: number, max: number, margin = 0): number[] {
  */
 export function RangeChart({ label, rows, reference }: RangeChartProps) {
   const [active, setActive] = useState<string | null>(null);
+  const tipPrefix = useId();
   if (rows.length === 0) return null;
 
   const values = rows.flatMap((row) => [row.low, row.high]).concat(reference ? [reference.value] : []);
@@ -113,6 +114,11 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
                 onPointerLeave={() => setActive((current) => (current === row.key ? null : current))}
                 onFocus={() => setActive(row.key)}
                 onBlur={() => setActive((current) => (current === row.key ? null : current))}
+                // The tooltip is read with the bar, and Escape puts it away without moving focus.
+                aria-describedby={isActive ? `${tipPrefix}-tip-${row.key}` : undefined}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape" && isActive) setActive(null);
+                }}
               >
                 <span
                   className={`absolute inset-x-0 top-1/2 h-3.5 -translate-y-1/2 rounded-control ${row.sample ? "bar-sample" : row.context ? "bg-chart-context" : "bg-chart-range"} ${isActive ? "brightness-110" : ""}`}
@@ -149,6 +155,7 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
 
               {isActive && (
                 <div
+                  id={`${tipPrefix}-tip-${row.key}`}
                   role="tooltip"
                   className="pointer-events-none absolute bottom-full z-10 mb-0.5 -translate-x-1/2 rounded-control border border-rule-strong bg-paper px-2.5 py-1.5 whitespace-nowrap shadow-[0_6px_18px_-6px_var(--float-shadow)]"
                   style={{ left: `clamp(5rem, ${left + width / 2}%, calc(100% - 5rem))` }}

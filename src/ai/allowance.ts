@@ -39,7 +39,8 @@ const whole = (raw: string | undefined, fallback: number): number => {
 /** The limits for a use, or null when this copy is not limited. */
 export function limitsFor(use: AiUse, env: Environment = process.env): Limits | null {
   const setting = env.AI_LIMITS?.trim().toLowerCase();
-  const on = setting === "on" || (setting !== "off" && Boolean(env.VERCEL));
+  // On wherever the app is served for real: on Vercel, and in any production build elsewhere, unless turned off.
+  const on = setting === "on" || (setting !== "off" && (Boolean(env.VERCEL) || env.NODE_ENV === "production"));
   if (!on) return null;
   const defaults = DEFAULTS[use];
   return { perVisitor: whole(env[defaults.perVisitorEnv], defaults.perVisitor), perDay: whole(env[defaults.perDayEnv], defaults.perDay) };
@@ -60,6 +61,7 @@ interface Day {
 }
 
 let day: Day | null = null;
+const MAX_VISITORS = 10_000;
 
 const today = (now: Date): Day => {
   const date = now.toISOString().slice(0, 10);
@@ -78,7 +80,9 @@ export function takeAllowance(use: AiUse, visitor: string, env: Environment = pr
   const limits = limitsFor(use, env);
   if (!limits) return { ok: true };
   const current = today(now);
-  const mine = current.visitors.get(visitor) ?? { report: 0, other: 0 };
+  // Past this many visitors in a day, new ones share one allowance: the map cannot grow without bound.
+  const key = current.visitors.has(visitor) || current.visitors.size < MAX_VISITORS ? visitor : "overflow";
+  const mine = current.visitors.get(key) ?? { report: 0, other: 0 };
   if (current.total[use] >= limits.perDay) {
     return { ok: false, message: `This copy of the app has used today's allowance of ${limits.perDay} ${WHAT[use]}. It resets at midnight UTC.` };
   }
@@ -87,7 +91,7 @@ export function takeAllowance(use: AiUse, visitor: string, env: Environment = pr
   }
   mine[use] += 1;
   current.total[use] += 1;
-  current.visitors.set(visitor, mine);
+  current.visitors.set(key, mine);
   return { ok: true };
 }
 

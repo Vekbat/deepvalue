@@ -9,6 +9,7 @@
 //   DATA_MODE=demo          saved data only, whatever else is set
 // =============================================================================
 
+import "server-only";
 import { DemoProvider } from "./providers/demo";
 import { EdgarClient } from "./providers/edgar/client";
 import { EdgarProvider } from "./providers/edgar/provider";
@@ -47,6 +48,21 @@ export interface DataSources {
 
 type Environment = Record<string, string | undefined>;
 
+/**
+ * One SEC client per contact address and cache folder for the whole server process: its queue is what spaces
+ * requests under the SEC's fair-access limit, and its memory cache serves repeated reads, so every request shares it.
+ */
+const edgarClients = new Map<string, EdgarClient>();
+function edgarClient(contactEmail: string, cacheDir: string | undefined): EdgarClient {
+  const key = `${contactEmail}\n${cacheDir ?? ""}`;
+  let client = edgarClients.get(key);
+  if (!client) {
+    client = new EdgarClient({ contactEmail, cacheDir });
+    edgarClients.set(key, client);
+  }
+  return client;
+}
+
 const configured = (value: string | undefined): value is string => Boolean(value && value.trim());
 
 export function resolveDataSources(env: Environment = process.env): DataSources {
@@ -57,7 +73,7 @@ export function resolveDataSources(env: Environment = process.env): DataSources 
 
   return {
     financials: liveFinancials
-      ? new EdgarProvider(new EdgarClient({ contactEmail: env.SEC_CONTACT_EMAIL!, cacheDir: env.EDGAR_CACHE_DIR }))
+      ? new EdgarProvider(edgarClient(env.SEC_CONTACT_EMAIL!, env.EDGAR_CACHE_DIR))
       : demo,
     market: livePrices ? new WithSavedPrices(new FmpMarketDataProvider(env.FMP_API_KEY!), demo) : demo,
     demoFinancials: !liveFinancials,

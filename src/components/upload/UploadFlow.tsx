@@ -75,7 +75,7 @@ function Review({
   const [problem, setProblem] = useState<"name" | "ticker" | "shares" | null>(null);
   const left = checked.figures - checked.verified;
   const warnings = workspace.company.warnings.filter((warning) => warning.severity !== "info");
-  const unit = report.format === "pdf" ? "pages" : "parts";
+  const unit = report.format.toLowerCase() === "pdf" ? "pages" : "parts";
 
   const submit = (event: FormEvent): void => {
     event.preventDefault();
@@ -260,7 +260,7 @@ const HOW: { claim: string; evidence: string }[] = [
   {
     claim: "What it cannot read",
     evidence:
-      "Scanned reports with no text layer, figures written in the European form (1.234,5), and files over 40 MB. Amounts stay in the report's currency, but the app's labels read $. A private company with no share count is valued on 1 million notional shares unless you enter its count.",
+      "Scanned reports with no text layer, figures written in the European form (1.234,5), and files over 40 MB. Amounts stay in the report's currency and are labelled in it; they are not converted. A private company with no share count is valued on 1 million notional shares unless you enter its count.",
   },
 ];
 
@@ -536,6 +536,9 @@ export function UploadFlow() {
           type="file"
           accept={ACCEPT}
           className="sr-only"
+          // Opened by the "Choose the report" button and by a drop, not by Tab: one stop, and it has a name.
+          tabIndex={-1}
+          aria-label="Report file to upload"
           disabled={busy || status.configured !== true}
           aria-describedby={problem ? "upload-problem upload-help" : "upload-help"}
           onChange={(event) => {

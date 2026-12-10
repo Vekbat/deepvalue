@@ -26,10 +26,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Send the text as JSON: { \"text\": \"…\" }." }, { status: 400 });
   }
 
-  const allowance = aiConfigured() ? takeAllowance("other", visitorOf(request)) : { ok: true as const };
-  if (!allowance.ok) return NextResponse.json({ error: allowance.message, kind: "rate-limited" }, { status: 429 });
-
-  const result = await extractDeal(text);
+  // Charged only when Claude is about to be asked: not for a text refused by its checks or answered from memory.
+  const result = await extractDeal(text, () => (aiConfigured() ? takeAllowance("other", visitorOf(request)) : { ok: true as const }));
   if (!result.ok) return NextResponse.json({ error: result.message, kind: result.kind }, { status: STATUS[result.kind] });
   return NextResponse.json(result.value);
 }

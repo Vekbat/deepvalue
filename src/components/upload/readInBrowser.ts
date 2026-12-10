@@ -47,5 +47,12 @@ export async function readInBrowser(file: File): Promise<BrowserReading> {
     throw new UnreadableReportError("This file is not one the app can read. Upload the report as a PDF, a web page (.htm or .html), an Excel workbook (.xlsx) or a CSV file.");
   }
   if (text.parts.length === 0) throw new UnreadableReportError("No text was found in the file.");
-  return { fileName: name, format: text.format as BrowserReading["format"], totalParts: text.parts.length, parts: selectParts(text) };
+  const parts = selectParts(text);
+  // The same words the server gives: nothing is sent when no part is one the app would read.
+  if (parts.length === 0) {
+    throw new UnreadableReportError(
+      "No part of this file looks like a financial statement the app can read: a single page or sheet longer than the app reads at once, or no statement tables. Upload the annual report as a PDF, or its financial statements.",
+    );
+  }
+  return { fileName: name, format: text.format as BrowserReading["format"], totalParts: text.parts.length, parts };
 }

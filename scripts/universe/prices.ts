@@ -157,7 +157,9 @@ async function main(): Promise<void> {
     const snapshot = JSON.parse(await readFile(path, "utf8")) as CompanySnapshot;
     const saved = snapshot.quote;
     if (saved && quote && (saved.price !== quote.price || saved.asOf !== quote.asOf)) changed.push(`${ticker} ${saved.price} (${saved.asOf}) → ${quote.price} (${quote.asOf})`);
-    const kept = keepPrices ? saved : quote;
+    // No price from either source this time (a failed request, a ticker the source dropped): the saved one stays,
+    // named in the "no price" list, rather than the company losing its price.
+    const kept = keepPrices ? saved : (quote ?? saved);
     if (!kept) missing.push(ticker);
     // Splits after the latest balance sheet, on or before the price date, restate the saved share data.
     const due = splitsToApply(snapshot.financials, splits, kept?.asOf ?? date);

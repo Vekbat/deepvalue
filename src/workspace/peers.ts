@@ -60,7 +60,13 @@ export function peerFigures(financials: HistoricalFinancials, name: string, peri
     debt !== null
       ? debt - (finite(sheet?.cashAndCashEquivalents) ?? 0) - (finite(sheet?.shortTermInvestments) ?? 0) - longTermInvestments
       : finite(sheet?.netDebt);
-  const shares = shareCount(financials, price).shares;
+  const count = shareCount(financials, price);
+  const shares = count.shares;
+  // An Up-C's count holds the exchangeable units, whose holders' share of profit sits in noncontrolling interests: the
+  // earnings beside that count are the parent's grossed up to every share and unit, so P/E has one ownership basis.
+  const parentIncome = finite(income?.netIncome);
+  const units = count.exchangeableUnits ?? 0;
+  const netIncome = parentIncome !== null && units > 0 && shares > units ? parentIncome * (shares / (shares - units)) : parentIncome;
   const minorities = minorityClaim(financials, price !== null && shares > 0 ? price * shares : null);
   const otherClaims =
     minorities.value +
@@ -76,7 +82,7 @@ export function peerFigures(financials: HistoricalFinancials, name: string, peri
     revenue: finite(income?.revenue),
     ebitda: finite(income?.ebitda),
     ebit: finite(income?.operatingIncome),
-    netIncome: finite(income?.netIncome),
+    netIncome,
     stockCompensation: stockCompensation === null ? null : Math.abs(stockCompensation),
     netDebtAndOtherClaims: netDebt === null ? null : netDebt + otherClaims,
     longTermInvestments: debt !== null ? longTermInvestments : 0,

@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { unsupportedIndustry, filingUrl } from "@/data/model";
 import { EdgarClient } from "@/data/providers/edgar/client";
 import { EdgarProvider, factsOfFiling, latestFiledPeriod } from "@/data/providers/edgar/provider";
@@ -15,6 +15,8 @@ import {
   parseTenYearYield,
   riskFreeRate,
 } from "@/data/reference";
+
+vi.mock("server-only", () => ({}));
 import { resolveDataSources } from "@/data/sources";
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}): Response =>

@@ -52,22 +52,57 @@ function cellText(cell: ExcelJS.Cell): string {
   return String(value);
 }
 
+/** Limits on what a workbook may expand to: a statement fits well inside them, a crafted file does not. */
+const SPREADSHEET_LIMITS = { unzippedBytes: 200 * 1024 * 1024, sheets: 60, rows: 20_000, columns: 200, cells: 2_000_000 };
+
+/**
+ * The size the workbook's files unzip to, as its zip directory states it, read before anything is unzipped.
+ * Null when the directory cannot be read, which the spreadsheet reader then reports in its own words.
+ */
+export function unzippedSize(bytes: Uint8Array): number | null {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  // The end-of-directory record sits in the last 22 bytes plus a comment of at most 65,535.
+  for (let end = bytes.byteLength - 22; end >= Math.max(0, bytes.byteLength - 22 - 65_535); end -= 1) {
+    if (view.getUint32(end, true) !== 0x06054b50) continue;
+    const entries = view.getUint16(end + 10, true);
+    let at = view.getUint32(end + 16, true);
+    let total = 0;
+    for (let i = 0; i < entries; i += 1) {
+      if (at + 46 > bytes.byteLength || view.getUint32(at, true) !== 0x02014b50) return null;
+      total += view.getUint32(at + 24, true);
+      at += 46 + view.getUint16(at + 28, true) + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+    }
+    return total;
+  }
+  return null;
+}
+
 async function readSpreadsheet(bytes: Uint8Array): Promise<ReportText> {
+  const unzipped = unzippedSize(bytes);
+  if (unzipped !== null && unzipped > SPREADSHEET_LIMITS.unzippedBytes) {
+    throw new UnreadableReportError("This spreadsheet expands to more than the app reads. Save the financial statements on their own and try again.");
+  }
   const workbook = new ExcelJS.Workbook();
   try {
     await workbook.xlsx.load(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
   } catch {
     throw new UnreadableReportError("This spreadsheet could not be opened. Save it as .xlsx and try again.");
   }
+  // Past the limits, sheets, rows and columns are left unread: statements sit at the top left of the first sheets.
+  let cellsRead = 0;
   const parts = workbook.worksheets
     .filter((sheet) => sheet.state === "visible")
+    .slice(0, SPREADSHEET_LIMITS.sheets)
     .map((sheet, index) => {
       const rows: string[][] = [];
       sheet.eachRow({ includeEmpty: false }, (row) => {
+        if (rows.length >= SPREADSHEET_LIMITS.rows || cellsRead >= SPREADSHEET_LIMITS.cells) return;
         const cells: string[] = [];
-        row.eachCell({ includeEmpty: true }, (cell, column) => {
+        row.eachCell({ includeEmpty: false }, (cell, column) => {
+          if (column > SPREADSHEET_LIMITS.columns) return;
           cells[column - 1] = cellText(cell);
         });
+        cellsRead += cells.length;
         rows.push(Array.from(cells, (cell) => cell ?? ""));
       });
       return { number: index + 1, location: `Sheet: ${sheet.name}`, text: gridToText(rows) };

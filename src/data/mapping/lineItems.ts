@@ -159,7 +159,13 @@ export const LINE_RULES: LineRule[] = [
     "InterestExpenseNonoperating",
     "InterestExpenseDebt",
     "InterestAndDebtExpense",
+    // Exelon's utilities tag the interest on their borrowings under this one alone.
+    "InterestExpenseBorrowings",
   ]),
+  // Interest paid in cash, from the cash flow statement's supplemental lines: stands in for interest expense where the
+  // filing tags none (GE Aerospace, NextEra, Caterpillar and GM print interest on the income statement under their own
+  // tags, which the SEC's company facts do not carry). Net of interest capitalised, so close to the expense.
+  usd("income", "_interestPaid", ["InterestPaidNet", "InterestPaid"]),
   // Positive when interest income exceeds interest expense.
   usd("income", "_netInterestIncome", [
     "InterestIncomeExpenseNonoperatingNet",

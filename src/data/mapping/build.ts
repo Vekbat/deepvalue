@@ -965,12 +965,20 @@ export function shortTermDebtFrom(lines: Lines): { value: number; formula: strin
   };
 }
 
+/** Companies whose filings consolidate a captive finance arm (the workspace's CAPTIVE_FINANCE list). */
+export const CAPTIVE_FINANCE_FILERS = new Set(["DE", "GM", "CAT", "F", "PCAR", "TXT"]);
+
+const NET_INTEREST_FORMULA = "Net interest expense (interest income is netted against it)";
+
 /** Pre-tax income plus net interest expense: operating income as the income statement's bottom half implies it. */
 export function pretaxOperatingIncome(lines: Lines): number | null {
   const pretax = num(lines, "incomeBeforeTax");
   if (pretax === null) return null;
   const netInterestIncome = num(lines, "_netInterestIncome");
-  if (num(lines, "interestExpense") === null && netInterestIncome !== null) return pretax - netInterestIncome;
+  const expense = lines.interestExpense;
+  // Interest expense filled from the net figure already has interest income in it: take income off once, not twice.
+  const netted = expense?.source.kind === "derived" && expense.source.formula.startsWith(NET_INTEREST_FORMULA);
+  if ((expense === undefined || netted) && netInterestIncome !== null) return pretax - netInterestIncome;
   return pretax + (num(lines, "interestExpense") ?? 0) - (num(lines, "interestIncome") ?? 0);
 }
 
@@ -1173,7 +1181,7 @@ export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale, s
     return share === 0 ? null : share;
   });
 
-  if (fill(lines, "interestExpense", "Net interest expense (interest income is netted against it)", () => {
+  if (fill(lines, "interestExpense", NET_INTEREST_FORMULA, () => {
     const net = num(lines, "_netInterestIncome");
     return net === null || net >= 0 ? null : -net;
   })) {
@@ -1181,6 +1189,23 @@ export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale, s
       "interest-expense-net",
       "info",
       "Interest expense is reported net of interest income, so the figure shown understates gross interest expense.",
+      "interestExpense",
+    );
+  }
+  // No interest expense tagged at all, gross or net: the interest paid in cash in the same period stands in for it.
+  // Left unset, a company with debt would read as one with no interest to pay (rated Aaa/AAA), and operating income
+  // worked back from pre-tax income would leave its interest in.
+  if (
+    num(lines, "_netInterestIncome") === null &&
+    fill(lines, "interestExpense", "Interest paid in cash, from the cash flow statement: the filing tags no interest expense (InterestPaidNet)", () => {
+      const paid = num(lines, "_interestPaid");
+      return paid === null || paid <= 0 ? null : paid;
+    })
+  ) {
+    warn(
+      "interest-expense-paid",
+      "info",
+      "Interest expense is not tagged in the filings, so the interest paid in cash in the same period stands in for it. Interest paid is net of interest capitalised and can differ from the expense by the timing of coupons.",
       "interestExpense",
     );
   }
@@ -2029,7 +2054,9 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
   const quiet: Warn = () => undefined;
   const shareScale: ShareScale = { factor: null };
 
-  const incomeRules = rulesFor("income");
+  // At a company with a captive finance arm the interest paid is mostly the arm's, a cost of its lending business, not
+  // interest on the industrial company's debt: it does not stand in for interest expense there.
+  const incomeRules = rulesFor("income").filter((rule) => rule.line !== "_interestPaid" || !CAPTIVE_FINANCE_FILERS.has(identity.ticker.toUpperCase()));
   const balanceRules = rulesFor("balance");
   const cashFlowRules = rulesFor("cashFlow");
 

@@ -12,6 +12,9 @@ import {
   generateDefaultTransaction,
 } from "@/engines/lbo";
 
+// The data sources are server-only; here they run on saved data in the test process.
+vi.mock("server-only", () => ({}));
+
 /**
  * Checks on the saved company data in src/data/demo/. These run with the
  * network switched off: if anything here needed a request, it would fail.

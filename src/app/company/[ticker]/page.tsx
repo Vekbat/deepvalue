@@ -7,6 +7,15 @@ import { Workspace } from "@/components/workspace/Workspace";
 import { universeEntry, type UniverseEntry } from "@/data/universe";
 import { displayName, lensNote, UNIVERSE_AS_OF } from "@/data/universe/directory";
 import { lowerFirst } from "@/workspace/lens";
+
+/** The ticker in the address, decoded; a malformed escape ("%E0%A4%A") is kept as typed, for the invalid-ticker page. */
+function decodeTicker(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
 import { loadWorkspace, type LoadFailure } from "@/workspace/load";
 
 interface PageProps {
@@ -16,7 +25,7 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { ticker } = await params;
-  return { title: `${decodeURIComponent(ticker).toUpperCase()} · DeepValue` };
+  return { title: `${decodeTicker(ticker).toUpperCase()} · DeepValue` };
 }
 
 const FAILURE_HEADING: Record<LoadFailure["kind"], string> = {
@@ -116,12 +125,12 @@ export default async function CompanyPage({ params, searchParams }: PageProps) {
   const result = await loadWorkspace(ticker);
   if (!result.ok) {
     // On saved data, a member of the index that does not open says why instead of failing.
-    const entry = result.failure.kind === "not-saved" ? universeEntry(decodeURIComponent(ticker)) : null;
+    const entry = result.failure.kind === "not-saved" ? universeEntry(decodeTicker(ticker)) : null;
     if (entry && (entry.state === "not-covered" || entry.state === "pending")) return <CompanyNotOpen entry={entry} />;
     return <CompanyUnavailable failure={result.failure} />;
   }
   // A saved company valued on a different lens says so in the company bar, with why.
-  const entry = universeEntry(decodeURIComponent(ticker));
+  const entry = universeEntry(decodeTicker(ticker));
   const note = entry ? lensNote(entry) : null;
   const coverage: CompanyCoverage | null = entry ? { state: entry.state, lens: note && entry.lens ? { reason: entry.lens, note } : null } : null;
   return (

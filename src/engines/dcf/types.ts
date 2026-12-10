@@ -71,6 +71,11 @@ export interface DCFAssumptions {
   sbcPercent: number[];
   /** Fixed dollar amount of other operating expenses per projection year */
   otherExpenses: number[];
+  /**
+   * Other operating expenses as a share of each year's revenue. When set it replaces `otherExpenses`, so the cost
+   * moves with revenue wherever revenue does (the reverse DCF's growth solve among them).
+   */
+  otherExpensesPercent?: number[];
 
   // ── Tax ───────────────────────────────────────────────────────────────────
   taxRate: number[];

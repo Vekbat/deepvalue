@@ -72,7 +72,8 @@ describe("the first restated year, from each year's own filing (item 1)", () => 
 describe("gains on equity securities held out of operating income (item 2)", () => {
   it("takes GE's 5,846m of gains on its retained stakes out of FY2023 operating income", () => {
     const fy2023 = snapshot("GE").financials.annual.incomeStatements.find((s) => s.fiscalYear === 2023)!;
-    expect(fy2023.operatingIncome!.value).toBe(4_468_000_000);
+    // 4,468m before round ten's review; plus 1,067m of interest paid, which now stands in for the untagged interest expense.
+    expect(fy2023.operatingIncome!.value).toBe(5_535_000_000);
     expect(fy2023.operatingIncome!.source.kind === "derived" && fy2023.operatingIncome!.source.formula).toContain(
       "gains on equity securities held (5,846m)",
     );

@@ -46,6 +46,12 @@ async function respond(result: Awaited<ReturnType<typeof readReportStatements>>)
 
 /** Reads the financial statements out of an uploaded report and builds the workspace on them. The key stays on the server. */
 export async function POST(request: Request) {
+  // A body larger than the file limit is refused before it is read into memory.
+  const length = Number(request.headers.get("content-length"));
+  if (Number.isFinite(length) && length > MAX_FILE_BYTES + 1024 * 1024) {
+    return NextResponse.json({ error: `The upload is ${(length / 1024 / 1024).toFixed(0)} MB; the limit is ${MAX_FILE_BYTES / 1024 / 1024} MB.` }, { status: 413 });
+  }
+  const charge = () => (aiConfigured() ? takeAllowance("report", visitorOf(request)) : { ok: true as const });
   if (request.headers.get("content-type")?.includes("application/json")) {
     let body: unknown;
     try {
@@ -55,10 +61,8 @@ export async function POST(request: Request) {
     }
     const parsed = ReadTextSchema.safeParse(body);
     if (!parsed.success) return NextResponse.json({ error: "The report's text is not in the form expected.", kind: "invalid" }, { status: 400 });
-    const allowance = aiConfigured() ? takeAllowance("report", visitorOf(request)) : { ok: true as const };
-    if (!allowance.ok) return NextResponse.json({ error: allowance.message, kind: "rate-limited" }, { status: 429 });
     const { fileName, format, totalParts, parts } = parsed.data;
-    return respond(await readReportTextStatements({ format, parts }, fileName, totalParts));
+    return respond(await readReportTextStatements({ format, parts }, fileName, totalParts, charge));
   }
 
   let file: FormDataEntryValue | null;
@@ -74,9 +78,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: `The file is ${(file.size / 1024 / 1024).toFixed(0)} MB; the limit is ${MAX_FILE_BYTES / 1024 / 1024} MB.` }, { status: 413 });
   }
 
-  const allowance = aiConfigured() ? takeAllowance("report", visitorOf(request)) : { ok: true as const };
-  if (!allowance.ok) return NextResponse.json({ error: allowance.message, kind: "rate-limited" }, { status: 429 });
-
   const bytes = new Uint8Array(await file.arrayBuffer());
-  return respond(await readReportStatements(bytes, file.name || "report"));
+  return respond(await readReportStatements(bytes, file.name || "report", charge));
 }

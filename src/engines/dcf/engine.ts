@@ -269,7 +269,9 @@ function projectFinancials(
     const rnd = revenue * getYearVal(assumptions.rndPercent, i);
     const da = line.depreciationAndAmortization;
     const sbc = line.stockBasedCompensation;
-    const otherExpenses = getYearVal(assumptions.otherExpenses, i);
+    const otherExpenses = assumptions.otherExpensesPercent
+      ? revenue * getYearVal(assumptions.otherExpensesPercent, i)
+      : getYearVal(assumptions.otherExpenses, i);
 
     // EBIT = Gross Profit − SG&A − R&D − D&A − SBC − Other
     const ebit = grossProfit - sga - rnd - da - sbc - otherExpenses;
@@ -365,7 +367,8 @@ function computeTerminalValue(
   // ── Perpetuity growth model: TV = UFCF_N+1 / (WACC − g) ─────────────────
   let perpetuityGrowthTV: number | null = null;
   if (wacc <= terminalGrowthRate) {
-    errors.push(
+    // An error only where the method chosen uses the perpetuity: the exit multiple alone is valid at any growth.
+    if (terminalValueMethod !== "exitMultiple") errors.push(
       `WACC (${(wacc * 100).toFixed(2)}%) must exceed terminal growth rate ` +
         `(${(terminalGrowthRate * 100).toFixed(2)}%). ` +
         `Perpetuity terminal value cannot be computed — ∞ avoided.`
@@ -564,10 +567,10 @@ function computeSensitivityWACCvsTGR(
 
   const matrix: number[][] = waccValues.map((w) =>
     tgrValues.map((g) => {
-      const tgrForCell =
-        assumptions.terminalValueMethod === "exitMultiple"
-          ? g
-          : Math.min(g, w - 0.0005);
+      // A cell whose growth reaches its WACC has no perpetuity value: it is shown empty at its own inputs, not filled
+      // with the value at a growth lowered under the label.
+      if (assumptions.terminalValueMethod !== "exitMultiple" && g >= w) return NaN;
+      const tgrForCell = g;
       const result = valuationFromProjectedCFs(
         projectedYears,
         w,

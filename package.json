@@ -26,7 +26,10 @@
     "universe:statements": "tsx --env-file=.env.local scripts/universe/statements.ts",
     "universe:facts": "tsx --env-file=.env.local scripts/universe/facts.ts",
     "universe:prices": "tsx --env-file=.env.local scripts/universe/prices.ts",
-    "universe:refresh": "npm run -s universe:members && npm run -s universe:capture -- --force && npm run -s universe:prices && npm run -s universe:peers && npm run -s universe:report"
+    "universe:betas": "tsx scripts/universe/betas.ts",
+    "universe:multiples": "tsx --conditions=react-server scripts/universe/peer-multiples.ts",
+    "universe:share": "tsx --conditions=react-server scripts/universe/share-figures.ts",
+    "universe:refresh": "npm run -s universe:members && npm run -s universe:capture -- --force && npm run -s universe:prices && npm run -s universe:peers && npm run -s universe:betas && npm run -s universe:multiples && npm run -s universe:report && npm run -s universe:share"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",

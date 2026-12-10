@@ -87,16 +87,20 @@ export function DcfTab() {
   }, [now, company, fieldNotes]);
 
   if (output.projectedFinancials.length === 0) {
+    // The assumptions stay on screen below the error, with Undo beside it, so the edit that caused it can be changed.
     return (
-      <Exhibit title="The DCF cannot be computed with these assumptions" source="Change the assumptions below, or undo the last edit.">
-        <div className="space-y-2">
-          {output.errors.map((error) => (
-            <Notice key={error} tone="error">
-              {error}
-            </Notice>
-          ))}
-        </div>
-      </Exhibit>
+      <>
+        <Exhibit title="The DCF cannot be computed with these assumptions" source="Change the assumptions below, or undo the last edit.">
+          <div className="space-y-2">
+            {output.errors.map((error) => (
+              <Notice key={error} tone="error" action={<TextButton onClick={() => store.getState().undo()}>Undo</TextButton>}>
+                {error}
+              </Notice>
+            ))}
+          </div>
+        </Exhibit>
+        <AssumptionsExhibit scope="dcf" />
+      </>
     );
   }
 
@@ -148,7 +152,7 @@ export function DcfTab() {
   const caseNote = `Showing the ${CASE_LABEL[activeCase].toLowerCase()} case.`;
   const modelSource = `Source: model output on the assumptions shown. ${caseNote} Amounts in ${moneyMillions()} unless stated.`;
   const riskFree = referenceNotes.find((note) => note.label === "Risk-free rate");
-  const premium = referenceNotes.find((note) => note.label === "Equity risk premium");
+  const premium = referenceNotes.find((note) => note.label.startsWith("Equity risk premium"));
 
   return (
     <>

@@ -51,6 +51,7 @@ export function applySharedOperating(
     daPercent: forYears(shared.daPercent, years),
     sbcPercent: forYears(shared.sbcPercent, years),
     otherExpenses: revenue.map((value, i) => value * valueForYear(shared.otherOpexPercent, i)),
+    otherExpensesPercent: forYears(shared.otherOpexPercent, years),
     taxRate: new Array<number>(years).fill(shared.taxRate),
     nwcPercent: forYears(shared.nwcPercent, years),
     capexPercent: forYears(shared.capexPercent, years),

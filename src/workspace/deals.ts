@@ -115,9 +115,14 @@ const quote = (text: string): string => (/[",\n\r]/.test(text) ? `"${text.replac
 const number = (value: number | null, scale = 1): string => (value === null ? "" : String(Number((value * scale).toFixed(6))));
 
 /** The deals as a CSV file, one row each, amounts in $ millions and the premium in percent. */
+/** Text a spreadsheet would read as a formula ("=HYPERLINK(…)", "+1", "@SUM"), from an imported or extracted deal. */
+const FORMULA_START = /^[=+\-@\t\r]/;
+/** Text kept as text when the file opens in a spreadsheet: a leading apostrophe, which the spreadsheet does not show. */
+const inert = (text: string): string => (FORMULA_START.test(text) ? `'${text}` : text);
+
 export function dealsToCsv(deals: Deal[]): string {
   const rows = deals.map((deal) =>
-    [deal.target, deal.acquirer, deal.announced, number(deal.enterpriseValue), number(deal.revenue), number(deal.ebitda), number(deal.premium, 100), deal.consideration, deal.source ?? ""]
+    [inert(deal.target), inert(deal.acquirer), deal.announced, number(deal.enterpriseValue), number(deal.revenue), number(deal.ebitda), number(deal.premium, 100), inert(deal.consideration), inert(deal.source ?? "")]
       .map(quote)
       .join(","),
   );
@@ -188,7 +193,11 @@ export function dealsFromCsv(text: string, makeId: (index: number) => string): I
   rows.slice(1).forEach((row, i) => {
     // An empty line is skipped, but still counts, so a problem is reported against the line it is on.
     if (isBlank(row)) return;
-    const read = (name: (typeof CSV_COLUMNS)[number]): string => (column(name) >= 0 ? (row[column(name)] ?? "") : "");
+    // The apostrophe the export puts before formula-like text comes off again, so a file round-trips.
+    const read = (name: (typeof CSV_COLUMNS)[number]): string => {
+      const value = column(name) >= 0 ? (row[column(name)] ?? "") : "";
+      return /^'[=+\-@\t\r]/.test(value) ? value.slice(1) : value;
+    };
     const result = dealFromEntry(
       {
         target: read("target"),

@@ -146,7 +146,9 @@ async function main(): Promise<void> {
   } catch {
     existing = {};
   }
-  const betas: Record<string, RegressionBeta> = only || monthlyOnly ? { ...(existing.betas ?? {}) } : {};
+  // Every saved beta is the starting point, so one the source cannot measure this time (a failed request, too few
+  // weeks) stays as saved instead of being dropped; a company no longer listed loses its beta below.
+  const betas: Record<string, RegressionBeta> = { ...(existing.betas ?? {}) };
 
   const index = await yahooWeekly(INDEX);
   if (index.length < MIN_OBSERVATIONS) throw new Error("Too few weekly closes for the S&P 500 index.");
@@ -218,6 +220,7 @@ async function main(): Promise<void> {
     };
   }
 
+  if (!only && !monthlyOnly) for (const ticker of Object.keys(betas)) if (!all.includes(ticker)) delete betas[ticker];
   const ends = Object.values(betas).map((b) => b.end).sort();
   await writeFile(
     OUT,

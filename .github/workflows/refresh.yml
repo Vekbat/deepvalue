@@ -34,18 +34,29 @@ jobs:
           SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}
         run: printf 'SEC_CONTACT_EMAIL=%s\n' "$SEC_CONTACT_EMAIL" > .env.local
       - run: npm run universe:refresh
+      # The same checks as every push: a refresh that breaks the types, the lint or the build opens no pull request.
+      - run: npm run lint
+      - run: npm run typecheck
       - run: npm test
+      - run: npm run build
+        env:
+          DATA_MODE: demo
+      # The contact address is removed whatever happened above, before anything is committed or pushed.
+      - name: Remove the contact address file
+        if: always()
+        run: rm -f .env.local
       - name: Open a pull request if the data changed
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           rm -f .env.local
-          if git diff --quiet -- src/data; then echo "No change"; exit 0; fi
-          branch="data-refresh-$(date -u +%Y-%m-%d)"
+          if git diff --quiet -- src/data src/components/landing/shareFigures.ts; then echo "No change"; exit 0; fi
+          # The time as well as the day: a second run on one day gets its own branch.
+          branch="data-refresh-$(date -u +%Y-%m-%d-%H%M)"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$branch"
-          git add src/data
+          git add src/data src/components/landing/shareFigures.ts
           git commit -m "Data refresh $(date -u +%Y-%m-%d)"
           git push origin "$branch"
           gh pr create --base main --head "$branch" --title "Data refresh $(date -u +%Y-%m-%d)" --body "Weekly re-capture from SEC EDGAR, prices at the latest close, accuracy report re-run. Review the report output in the workflow log before merging." \

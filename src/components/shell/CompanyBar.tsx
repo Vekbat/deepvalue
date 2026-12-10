@@ -7,7 +7,7 @@ import { VALUATION_CASES, type ValuationCase } from "@/engines/shared/defaults";
 import { radioKeys } from "@/components/ui/radioKeys";
 import { useCoverage } from "./Coverage";
 import { industryName, money, perShare } from "@/workspace/format";
-import { setSharePrice } from "@/workspace/store";
+import { atStartingValues, setSharePrice } from "@/workspace/store";
 
 const CASE_LABEL: Record<ValuationCase, string> = { downside: "Downside", base: "Base", upside: "Upside" };
 
@@ -127,7 +127,7 @@ export function CompanyBar() {
   const activeCase = useWorkspaceState((state) => state.inputs.activeCase);
   const canUndo = useWorkspaceState((state) => state.past.length > 0);
   const canRedo = useWorkspaceState((state) => state.future.length > 0);
-  const isDefault = useWorkspaceState((state) => state.inputs === state.defaults || state.past.length === 0);
+  const isDefault = useWorkspaceState((state) => state.past.length === 0 || atStartingValues(state.inputs, state.defaults));
   const { identity } = company;
   // A company valued on a different lens says so under its name, in words.
   const lens = useCoverage()?.lens ?? null;

@@ -141,6 +141,9 @@ export function CompanySearch({ autoFocus = false }: { autoFocus?: boolean }) {
           id={listId}
           role="listbox"
           aria-label="Companies"
+          // Pressing on the list (its scrollbar, or a gap between rows) does not take focus from the field, so the
+          // list stays open to be scrolled.
+          onMouseDown={(event) => event.preventDefault()}
           // The list is reached with the arrow keys from the field, never by Tab, so Tab moves on to the next control.
           // It may reach past the rail, so a company's name and why it does not open are read whole.
           tabIndex={-1}
@@ -335,6 +338,13 @@ export function Rail({ views, current, onSelect, dataLines }: RailProps) {
 export function ShellFoot({ dataLines }: { dataLines: string[] }) {
   return (
     <div className="space-y-3">
+      {/* On a phone the rail's name and upload link are hidden, so the way back to both is here. */}
+      <div className="hidden max-[47.5rem]:block">
+        <Link href="/" className="flex h-8 items-center rounded-control px-2 text-shell-ink-2 hover:bg-shell-raised hover:text-shell-ink">
+          DeepValue home
+        </Link>
+        <UploadLink />
+      </div>
       <ul className="space-y-1 px-2 text-note leading-snug text-shell-ink-2">
         {dataLines.map((line) => (
           <li key={line}>{line}</li>

@@ -224,6 +224,8 @@ interface YearRatios {
   da: number;
   sbc: number;
   capex: number;
+  /** False when the year's cash flow gives no capital spending: its capex of 0 is unknown, not a figure, and is left out of averages. */
+  capexKnown?: boolean;
   /** Which period, in words ("FY2023", "the last twelve months"). */
   label: string;
   revenue: number;
@@ -240,7 +242,11 @@ function meanOf(years: YearRatios[]): YearRatios {
     other: mean((y) => y.other),
     da: mean((y) => y.da),
     sbc: mean((y) => y.sbc),
-    capex: mean((y) => y.capex),
+    // Only the years that give capital spending: a missing figure is not a year of none.
+    capex: (() => {
+      const known = years.filter((y) => y.capexKnown !== false);
+      return known.length > 0 ? average(known.map((y) => y.capex)) : 0;
+    })(),
     label: "average",
     revenue: mean((y) => y.revenue),
   };
@@ -471,7 +477,8 @@ export function generateSharedOperatingDefaults(
     const depreciation = cashFlow?.depreciationAndAmortization ?? statement.depreciationAndAmortization;
     const da = isNumber(depreciation) ? depreciation / revenue : 0;
     const sbc = isNumber(cashFlow?.stockBasedCompensation) ? cashFlow.stockBasedCompensation / revenue : 0;
-    const capex = isNumber(cashFlow?.capitalExpenditure) ? Math.abs(cashFlow.capitalExpenditure) / revenue : 0;
+    const capexKnown = isNumber(cashFlow?.capitalExpenditure);
+    const capex = capexKnown ? Math.abs(cashFlow!.capitalExpenditure!) / revenue : 0;
 
     const operatingIncome = isNumber(statement.operatingIncome)
       ? statement.operatingIncome
@@ -512,6 +519,7 @@ export function generateSharedOperatingDefaults(
       da,
       sbc,
       capex,
+      capexKnown,
       label: `FY${statement.fiscalYear}`,
       revenue,
     };
@@ -858,6 +866,8 @@ export const STRUCTURAL_TAX_RANGE = { low: 0.3, high: 0.45 } as const;
 /** Years looked back over for undistorted rates, and how many it takes to normalise on. */
 const CLEAN_TAX_YEARS = 5;
 export const MIN_CLEAN_TAX_YEARS = 2;
+/** How far back the tax rate looks for profitable years. */
+const TAX_LOOKBACK_YEARS = 5;
 
 /** A fiscal year's effective tax rate, where it made a pre-tax profit and did not book a tax credit. */
 function yearTaxRate(statement: HistoricalFinancials["annual"]["incomeStatements"][number]): number | null {
@@ -867,8 +877,8 @@ function yearTaxRate(statement: HistoricalFinancials["annual"]["incomeStatements
 }
 
 /**
- * The effective tax rate in the latest three profitable fiscal years with revenue, averaged and held at no less than
- * 15%; 21%, the US federal rate, when no year can be measured. An average above 35% is distorted, by one-off charges
+ * The effective tax rate in the profitable years among the latest three fiscal years with revenue (with none, the
+ * latest profitable years within five), averaged and held at no less than 15%; 21%, the US federal rate, when no year can be measured. An average above 35% is distorted, by one-off charges
  * the tax authorities do not allow (an impairment of goodwill, a charge for acquired research) or by tax on a separation
  * (General Mills' 102% in fiscal 2026, Vertex's 316% in 2024, DuPont's 182% and 51% around the Qnity spin-off): the rate
  * is then the company's own normalised rate, the average of the latest three years within the last five whose rate was
@@ -888,11 +898,15 @@ export function effectiveTaxRate(
   structural?: { average: number; years: { fiscalYear: number; rate: number }[] };
 } {
   const income = financials.annual.incomeStatements.filter((statement) => isNumber(statement.revenue) && statement.revenue > 0);
-  const years: { fiscalYear: number; rate: number }[] = [];
-  for (const statement of income.slice(-AVERAGING_YEARS)) {
-    const rate = yearTaxRate(statement);
-    if (rate !== null) years.push({ fiscalYear: statement.fiscalYear, rate });
-  }
+  // The profitable years among the latest three. With none, the latest profitable years within the last five: two
+  // clean years before three losses are still the company's rate, where the federal 21% would be no one's.
+  const ratesIn = (statements: typeof income) =>
+    statements.flatMap((statement) => {
+      const rate = yearTaxRate(statement);
+      return rate === null ? [] : [{ fiscalYear: statement.fiscalYear, rate }];
+    });
+  let years = ratesIn(income.slice(-AVERAGING_YEARS));
+  if (years.length === 0) years = ratesIn(income.slice(-TAX_LOOKBACK_YEARS)).slice(-AVERAGING_YEARS);
   if (years.length === 0) return { rate: 0.21, measured: false };
   const measured = average(years.map((y) => y.rate));
   if (measured <= TAX_RATE_CEILING) return { rate: clamp(measured, TAX_RATE_FLOOR, TAX_RATE_CEILING), measured: true };

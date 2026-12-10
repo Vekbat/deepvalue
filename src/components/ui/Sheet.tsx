@@ -163,6 +163,13 @@ export function Sheet({ id, caption, unit, columns, rows, previousRows, compact,
   for (let i = 0, next = 0; i < rows.length; i += 1) {
     figureRowIndex.push(rows[i]!.cells ? next++ : -1);
   }
+  // The cell Tab reaches first, until one is selected: the first that holds a figure, so a table whose first row
+  // has an empty first column is still reached.
+  let firstTabbable: { row: number; column: number } | null = null;
+  for (let i = 0; i < rows.length && !firstTabbable; i += 1) {
+    const column = columns.findIndex((_, index) => rows[i]!.cells?.[index]);
+    if (column >= 0) firstTabbable = { row: figureRowIndex[i]!, column };
+  }
 
   return (
     <div
@@ -191,7 +198,7 @@ export function Sheet({ id, caption, unit, columns, rows, previousRows, compact,
             if (!row.cells) {
               return (
                 <tr key={row.key} className="section">
-                  <th scope="colgroup" colSpan={columns.length + 1}>
+                  <th colSpan={columns.length + 1}>
                     {/* The band's name stays with the pinned labels when the table scrolls sideways. */}
                     <span className="sticky left-3 inline-block">{row.label}</span>
                   </th>
@@ -230,7 +237,7 @@ export function Sheet({ id, caption, unit, columns, rows, previousRows, compact,
                           row={rowIndex}
                           column={columnIndex}
                           selected={selectedId === identity}
-                          tabbable={selectionIsHere ? selectedId === identity : rowIndex === 0 && columnIndex === 0}
+                          tabbable={selectionIsHere ? selectedId === identity : firstTabbable?.row === rowIndex && firstTabbable.column === columnIndex}
                           moved={previousValues ? moved(cell.display ?? cell.value, previousValues.get(identity)) : false}
                         />
                       )}
@@ -291,7 +298,8 @@ function FigureCell({ id, rowLabel, columnLabel, cell, row, column, selected, ta
   };
 
   // When the selected figure is recomputed or edited, the sources panel follows it.
-  const sourceKey = JSON.stringify(cell.source);
+  // Serialized only for the selected cell, the one whose panel it keeps current; not for every cell on every render.
+  const sourceKey = selected ? JSON.stringify(cell.source) : "";
   useEffect(() => {
     if (!selected) return;
     const current = store.getState().selected;

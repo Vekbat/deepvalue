@@ -41,7 +41,7 @@ export class FmpMarketDataProvider implements MarketDataProvider {
 
     let response: Response;
     try {
-      response = await this.fetchImpl(url);
+      response = await this.fetchImpl(url, { signal: AbortSignal.timeout(10_000) });
     } catch {
       throw new ProviderUnavailableError("The price source could not be reached. Check the connection and try again.");
     }

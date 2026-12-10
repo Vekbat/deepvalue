@@ -62,6 +62,8 @@ type DebtIterationOutput = {
   yearlyDrawOrRepay: number[];
   yearlyCashBuild: number[];
   yearlyLiquidityShortfall: number[];
+  /** Operating and debt-service cash the facilities could not fund, which the sponsor puts in as further equity. */
+  yearlyEquityCure: number[];
   yearlyEndingCash: number[];
   yearlyDebtEnding: number[];
   yearlySeniorDebtEnding: number[];
@@ -411,6 +413,7 @@ const runDebtSchedule = (
   const yearlyDrawOrRepay = new Array<number>(years).fill(0);
   const yearlyCashBuild = new Array<number>(years).fill(0);
   const yearlyLiquidityShortfall = new Array<number>(years).fill(0);
+  const yearlyEquityCure = new Array<number>(years).fill(0);
   const yearlyEndingCash = new Array<number>(years).fill(0);
   const yearlyDebtEnding = new Array<number>(years).fill(0);
   const yearlySeniorDebtEnding = new Array<number>(years).fill(0);
@@ -506,7 +509,10 @@ const runDebtSchedule = (
     let cashAvailable = cumulativeCash + preSweepCashFlow;
     let liquidityShortfall = 0;
     if (cashAvailable < 0) {
+      // Operations and debt service the cash and the revolver cannot meet: the sponsor funds the gap (an equity cure),
+      // and the returns count it as money put in. An unfunded optional dividend below is not a cure: it is not paid.
       liquidityShortfall += -cashAvailable;
+      yearlyEquityCure[yearIdx] = -cashAvailable;
       cashAvailable = 0;
     }
 
@@ -660,6 +666,7 @@ const runDebtSchedule = (
     yearlyDrawOrRepay,
     yearlyCashBuild,
     yearlyLiquidityShortfall,
+    yearlyEquityCure,
     yearlyEndingCash,
     yearlyDebtEnding,
     yearlySeniorDebtEnding,
@@ -766,7 +773,9 @@ const buildExitAnalysis = (
   const totalEntryEquity = sourcesUses.sponsorEquity + sourcesUses.managementRollover;
   const sponsorOwnershipPct =
     totalEntryEquity > 0 ? sourcesUses.sponsorEquity / totalEntryEquity : 1;
-  const sponsorExitEquity = exitEquityValue * sponsorOwnershipPct;
+  // Equity is a residual claim: at an exit worth less than the debt and claims ahead of it, the shareholders receive
+  // nothing and the creditors bear the rest. The sponsor guarantees no debt, so it never pays in at exit.
+  const sponsorExitEquity = Math.max(exitEquityValue, 0) * sponsorOwnershipPct;
 
   return {
     exitYear,
@@ -790,14 +799,17 @@ const buildReturns = (
   exitAnalysis: ExitAnalysisOutput,
   debt: DebtIterationOutput,
 ): ReturnsOutput => {
-  const sponsorEquity = sourcesUses.sponsorEquity;
-  const cashFlows: number[] = [-sponsorEquity];
+  const entryEquity = sourcesUses.sponsorEquity;
+  const cashFlows: number[] = [-entryEquity];
   const dividendsThroughExit = debt.yearlyDividendRecap.slice(0, exitAnalysis.exitYear);
   const totalDividends = sum(dividendsThroughExit);
+  const curesThroughExit = debt.yearlyEquityCure.slice(0, exitAnalysis.exitYear);
+  // Equity the sponsor put in after the close to fund a cash shortfall: invested as surely as the entry cheque.
+  const sponsorEquity = entryEquity + sum(curesThroughExit);
 
   for (let year = 1; year <= exitAnalysis.exitYear; year += 1) {
     const recap = safe(dividendsThroughExit[year - 1], 0);
-    cashFlows.push(recap);
+    cashFlows.push(recap - safe(curesThroughExit[year - 1], 0));
   }
 
   cashFlows[exitAnalysis.exitYear]! += exitAnalysis.sponsorExitEquity;
@@ -935,7 +947,7 @@ const runCore = (inputs: EngineInputs): CoreOutput => {
   const maxLiquidityShortfall = Math.max(...debt.yearlyLiquidityShortfall, 0);
   if (maxLiquidityShortfall > 0) {
     warnings.push(
-      `Liquidity shortfall detected (max ${maxLiquidityShortfall.toFixed(2)}). Model assumes zero minimum cash and no additional financing beyond modeled facilities.`,
+      `Liquidity shortfall detected (max ${maxLiquidityShortfall.toFixed(2)}). Operating and debt-service shortfalls are funded by further sponsor equity (${sum(debt.yearlyEquityCure).toFixed(2)} in all), counted in the returns; an optional dividend the cash cannot fund is not paid.`,
     );
   }
   const effectiveExitYear = clamp(inputs.exit.exitYear, 1, projectionYears);
