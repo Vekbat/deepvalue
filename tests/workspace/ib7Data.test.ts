@@ -55,7 +55,7 @@ describe("DuPont's working capital and tax (item 2)", () => {
       const { data } = await open(ticker);
       expect(data.defaults.shared.taxRate, ticker).toBeGreaterThanOrEqual(low - 1e-9);
       expect(data.defaults.shared.taxRate, ticker).toBeLessThanOrEqual(high + 1e-9);
-      expect(data.notes.join(" "), ticker).toMatch(/The effective tax rate averaged \d+% over/);
+      expect(data.notes.join(" "), ticker).toMatch(/The effective tax rate averaged \d+(\.\d)?% over/);
     }
   });
 });

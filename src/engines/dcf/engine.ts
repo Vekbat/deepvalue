@@ -858,10 +858,22 @@ function emptyOutput(
  * @returns            Full DCF output including projected financials, valuation,
  *                     sensitivity tables, reverse-DCF, and implied multiples.
  */
+/**
+ * The terminal method a blend's weights leave in effect: a blend with all its weight on one method is that method, so
+ * it is validated, priced and given its sensitivity grid as that method is (no growth error at 0% perpetuity weight).
+ */
+export function effectiveTerminalMethod(assumptions: Pick<DCFAssumptions, "terminalValueMethod" | "blendWeight">): DCFAssumptions["terminalValueMethod"] {
+  if (assumptions.terminalValueMethod !== "blended") return assumptions.terminalValueMethod;
+  const weight = assumptions.blendWeight ?? 0.5;
+  return weight <= 0 ? "exitMultiple" : weight >= 1 ? "perpetuity" : "blended";
+}
+
 export function calculateDCF(
   historicals: DcfHistoricals,
-  assumptions: DCFAssumptions
+  given: DCFAssumptions
 ): DCFOutput {
+  const method = effectiveTerminalMethod(given);
+  const assumptions: DCFAssumptions = method === given.terminalValueMethod ? given : { ...given, terminalValueMethod: method };
   const errors: string[] = [];
   const warnings: string[] = [];
 

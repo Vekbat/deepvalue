@@ -772,6 +772,26 @@
         "pct": 0.17101645345914057
       },
       {
+        "label": "Fees and Other Claims",
+        "value": -15.000000000000114,
+        "pct": -0.17101645345914188
+      },
+      {
+        "label": "Costs of Sale",
+        "value": -16.196619758309996,
+        "pct": -0.18465923127282788
+      },
+      {
+        "label": "Management Incentive Pool",
+        "value": -20.768624031117294,
+        "pct": -0.23678509500186395
+      },
+      {
+        "label": "Management Rollover's Share",
+        "value": -7.116878398952666,
+        "pct": -0.0811402202325901
+      },
+      {
         "label": "Dividends",
         "value": 35.223880597014926,
         "pct": 0.4015908757846485

@@ -622,13 +622,25 @@ export function creditRatingFor(
   // the years being rated as if there were no interest to pay. The recent years stay the ones rated: an older year's
   // EBIT is not the business as it stands (DoorDash's losses before its zero-coupon notes).
   const carried = options.hasDebt && !anyInterest ? withEbit.slice(RATING_YEARS).find(({ income }) => reports(income) && income.interestExpense! > 0) : undefined;
+  // Carried at the debt as it stands: the older year's interest scaled by today's debt against that year's, where both
+  // are filed, so a company that has since repaid most of its debt is not rated on interest it no longer pays.
+  const debtIn = (sheet: { totalDebt: number | null } | null | undefined): number | null =>
+    sheet && typeof sheet.totalDebt === "number" && Number.isFinite(sheet.totalDebt) && sheet.totalDebt > 0 ? sheet.totalDebt : null;
+  const debtThen = carried ? debtIn(financials.annual.balanceSheets.find((sheet) => sheet.fiscalYear === carried.income.fiscalYear)) : null;
+  const debtNow = debtIn(financials.ltm.balanceSheet ?? financials.annual.balanceSheets.at(-1));
+  const carriedScale = debtThen !== null && debtNow !== null ? debtNow / debtThen : 1;
+  const carriedLabel = carried
+    ? carriedScale === 1
+      ? `against ${carried.label}'s interest, the latest the filings give`
+      : `against ${carried.label}'s interest, the latest the filings give, scaled to today's debt (${(carriedScale * 100).toFixed(0)}% of that year's)`
+    : "";
   for (const { label: periodLabel, income } of withEbit) {
     if (periods.length >= RATING_YEARS) break;
     const ebit = income.operatingIncome!;
     const reported = reports(income);
     if (!reported && options.hasDebt && anyInterest) continue;
-    const label = !reported && carried ? `${periodLabel}, against ${carried.label}'s interest, the latest the filings give` : periodLabel;
-    const gross = Math.max(finite(reported ? income.interestExpense : carried?.income.interestExpense), 0);
+    const label = !reported && carried ? `${periodLabel}, ${carriedLabel}` : periodLabel;
+    const gross = Math.max(reported ? finite(income.interestExpense) : finite(carried?.income.interestExpense) * carriedScale, 0);
     const earned = Math.max(finite(income.interestIncome), 0);
     let cover: number | null;
     const interest = options.netCash ? gross - earned : gross;
@@ -1401,6 +1413,15 @@ export function entryExitGrid(
 
 // ── The DCF's range ─────────────────────────────────────────────────────────
 
+/** Whether the DCF's range moves the exit multiple (the case is priced on one) rather than terminal growth. */
+const rangeOnMultiple = (output: DCFOutput): boolean =>
+  output.terminalValue.method === "exitMultiple" || output.terminalValue.perpetuityGrowthTV === null;
+
+/** What the DCF's bar on the football field moves, for its label. */
+export function dcfRangeBasis(output: DCFOutput): string {
+  return rangeOnMultiple(output) ? "Base case, WACC ±0.5% and the exit multiple ±1×" : "Base case, WACC and terminal growth each ±0.5%";
+}
+
 /** How far either side of the base case the football field's DCF bar reaches, in WACC and in terminal growth. */
 export const DCF_RANGE_STEP = 0.005;
 
@@ -1413,8 +1434,7 @@ export function dcfRange(output: DCFOutput): { low: number; high: number } | nul
   // The grid is built in half-point steps around the base case, so its centre and the cells beside it are the range.
   // The grid of the method that priced the case: on an exit multiple, or when the perpetuity could not be priced (WACC
   // at or below growth) and the exit multiple stood in for it, WACC against the multiple; growth would move nothing.
-  const onMultiple = output.terminalValue.method === "exitMultiple" || output.terminalValue.perpetuityGrowthTV === null;
-  const grid = onMultiple ? output.sensitivityWACCvsExitMultiple : output.sensitivityWACCvsTerminalGrowth;
+  const grid = rangeOnMultiple(output) ? output.sensitivityWACCvsExitMultiple : output.sensitivityWACCvsTerminalGrowth;
   const around = (length: number): number[] => {
     const centre = Math.floor(length / 2);
     return [centre - 1, centre, centre + 1].filter((i) => i >= 0 && i < length);

@@ -173,13 +173,14 @@ async function main(): Promise<void> {
         await sleep(250);
         const monthly = pairedReturns(months, indexMonthly);
         const rawMonthly = regressionSlope(monthly.stock, monthly.index);
-        const { monthly: _old, ...rest } = saved;
-        void _old;
-        betas[ticker] =
-          rawMonthly !== null && monthly.stock.length >= MIN_MONTHS && monthly.end
-            ? { ...rest, monthly: { raw: round(rawMonthly, 3), unlevered: round(unlever(rawMonthly, saved.debtToEquity, saved.taxRate), 3), observations: monthly.stock.length, end: monthly.end } }
-            : rest;
-        if (!betas[ticker]!.monthly) skipped.push(`${ticker} (${monthly.stock.length} months)`);
+        if (rawMonthly !== null && monthly.stock.length >= MIN_MONTHS && monthly.end) {
+          betas[ticker] = { ...saved, monthly: { raw: round(rawMonthly, 3), unlevered: round(unlever(rawMonthly, saved.debtToEquity, saved.taxRate), 3), observations: monthly.stock.length, end: monthly.end } };
+        } else if (saved.monthly) {
+          // Not measured this run (a 404, a short series): the saved monthly beta stays, as in a full run.
+          partial.push(`${ticker} (${monthly.stock.length} months)`);
+        } else {
+          skipped.push(`${ticker} (${monthly.stock.length} months)`);
+        }
         continue;
       }
       let leverage: Leverage | null = null;
@@ -235,9 +236,10 @@ async function main(): Promise<void> {
 
   if (failed.length > 0) console.warn(`Requests failed, saved betas kept: ${failed.join(", ")}`);
   if (partial.length > 0) console.warn(`Monthly series not measured this run, saved betas kept whole: ${partial.join(", ")}`);
-  // More than one company in twenty failing is the source failing, not those companies: nothing is written.
-  if (failed.length > all.length * 0.05) {
-    console.error(`${failed.length} of ${all.length} beta requests failed; the saved betas are left as they are.`);
+  // More than one company in twenty failing, or kept whole for a series that did not come back, is the source failing,
+  // not those companies: nothing is written, and no date is stamped on betas left as they were.
+  if (failed.length + partial.length > all.length * 0.05) {
+    console.error(`${failed.length + partial.length} of ${all.length} beta requests failed or came back short; the saved betas are left as they are.`);
     process.exitCode = 1;
     return;
   }

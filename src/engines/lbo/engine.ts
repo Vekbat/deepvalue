@@ -840,6 +840,7 @@ const buildReturns = (
 
 const buildValueCreationBridge = (
   entry: EntryValuationInternal,
+  sourcesUses: SourcesAndUsesOutput,
   exitAnalysis: ExitAnalysisOutput,
   debt: DebtIterationOutput,
   returns: ReturnsOutput,
@@ -848,41 +849,46 @@ const buildValueCreationBridge = (
     (acc, tranche) => acc + tranche.years[0]!.beginningBalance,
     0,
   );
-  const debtPaydown = openingDebt - exitAnalysis.debtAtExit;
-
-  // 2C: Use exitEquity - entryEquity as denominator so components sum to ~100%
+  // The sponsor's gain: what it takes out (exit proceeds and its share of dividends) less all it put in.
   const totalEquityChange = returns.sponsorExitEquity + returns.totalDividends - returns.sponsorEquityInvested;
   const pctOf = (v: number) => (totalEquityChange !== 0 ? v / totalEquityChange : null);
 
-  const items: { label: string; value: number }[] = [
-    {
-      label: "EBITDA Growth",
-      value: (exitAnalysis.exitEbitda - entry.entryEbitda) * entry.entryMultiple,
-    },
-    {
-      label: "Multiple Expansion",
-      value: (exitAnalysis.exitMultiple - entry.entryMultiple) * exitAnalysis.exitEbitda,
-    },
-    {
-      label: "Debt Paydown",
-      value: debtPaydown,
-    },
-    {
-      label: "Cash Generation",
-      value: exitAnalysis.cashAtExit,
-    },
-    {
-      label: "Dividends",
-      value: returns.totalDividends,
-    },
-  ];
-  // Equity put in after the close, and the part of an underwater exit the creditors bear rather than the sponsor: both
-  // between the operating items and the sponsor's gain, so the items still sum to it.
-  const cures = returns.sponsorEquityInvested + (returns.cashFlows[0] ?? 0);
-  if (cures > 1) items.push({ label: "Equity Cures", value: -cures });
-  if (exitAnalysis.exitEquityValue < -1) items.push({ label: "Loss Borne by Creditors", value: -exitAnalysis.exitEquityValue });
+  // The operating items, on the whole equity: enterprise value at exit against at entry, less the debt and costs
+  // between them. With fees and the claims left in place, they sum exactly to the equity's change in value.
+  const totalEntryEquity = sourcesUses.sponsorEquity + sourcesUses.managementRollover;
+  const growth = (exitAnalysis.exitEbitda - entry.entryEbitda) * entry.entryMultiple;
+  const expansion = (exitAnalysis.exitMultiple - entry.entryMultiple) * exitAnalysis.exitEbitda;
+  const paydown = openingDebt - exitAnalysis.debtAtExit;
+  const operating = growth + expansion + paydown + exitAnalysis.cashAtExit - exitAnalysis.exitCosts - exitAnalysis.managementDilution;
+  const feesAndClaims = exitAnalysis.exitEquityValue - totalEntryEquity - operating;
+  // The equity's change, from there to the sponsor's gain: the part of an underwater exit the creditors bear; the
+  // management rollover's share; a shortfall in the exit year settled from the sale; dividends; and equity put in after
+  // the close.
+  const flooredExit = Math.max(exitAnalysis.exitEquityValue, 0);
+  const share = exitAnalysis.sponsorOwnershipPct;
+  const creditors = flooredExit - exitAnalysis.exitEquityValue;
+  const rollover = -(1 - share) * (flooredExit - totalEntryEquity);
+  const settlement = returns.sponsorExitEquity - share * flooredExit;
+  const cures = returns.sponsorEquityInvested - sourcesUses.sponsorEquity;
 
-  return items.map((item) => ({ ...item, pct: pctOf(item.value) }));
+  const items: { label: string; value: number }[] = [
+    { label: "EBITDA Growth", value: growth },
+    { label: "Multiple Expansion", value: expansion },
+    { label: "Debt Paydown", value: paydown },
+    { label: "Cash Generation", value: exitAnalysis.cashAtExit },
+    { label: "Fees and Other Claims", value: feesAndClaims },
+    { label: "Costs of Sale", value: -exitAnalysis.exitCosts },
+    { label: "Management Incentive Pool", value: -exitAnalysis.managementDilution },
+    { label: "Loss Borne by Creditors", value: creditors },
+    { label: "Management Rollover's Share", value: rollover },
+    { label: "Exit-Year Shortfall Settled", value: settlement },
+    { label: "Dividends", value: returns.totalDividends },
+    { label: "Equity Cures", value: -cures },
+  ];
+  // The first four always show; the rest only where they carry an amount. All of them sum to the sponsor's gain.
+  return items
+    .filter((item, index) => index < 4 || Math.abs(item.value) > 1)
+    .map((item) => ({ ...item, pct: pctOf(item.value) }));
 };
 
 const runCore = (inputs: EngineInputs): CoreOutput => {
@@ -1000,7 +1006,7 @@ const runCore = (inputs: EngineInputs): CoreOutput => {
   const creditMetrics = buildCreditMetrics(projected, debt);
   const exitAnalysis = buildExitAnalysis(inputs.exit, sourcesUses, projected, debt);
   const returns = buildReturns(entry, sourcesUses, exitAnalysis, debt);
-  returns.valueCreationBridge = buildValueCreationBridge(entry, exitAnalysis, debt, returns);
+  returns.valueCreationBridge = buildValueCreationBridge(entry, sourcesUses, exitAnalysis, debt, returns);
 
   return {
     entryValuation: entry,

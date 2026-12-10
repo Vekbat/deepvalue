@@ -772,19 +772,29 @@
         "pct": 0
       },
       {
-        "label": "Dividends",
-        "value": 0,
-        "pct": 0
+        "label": "Fees and Other Claims",
+        "value": -14.999999999999943,
+        "pct": 0.044354055587479076
       },
       {
-        "label": "Equity Cures",
-        "value": -43.18778917331667,
-        "pct": 0.12770357344624148
+        "label": "Costs of Sale",
+        "value": -10.562934296745,
+        "pct": 0.031233931664314582
       },
       {
         "label": "Loss Borne by Creditors",
         "value": 40.59283599342487,
         "pct": -0.12003046027371968
+      },
+      {
+        "label": "Management Rollover's Share",
+        "value": 40.00000000000001,
+        "pct": -0.11827748156661134
+      },
+      {
+        "label": "Equity Cures",
+        "value": -43.18778917331667,
+        "pct": 0.12770357344624148
       }
     ]
   },

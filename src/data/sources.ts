@@ -40,7 +40,10 @@ class WithSavedPrices implements MarketDataProvider {
     if (hit && Date.now() - hit.at < QUOTE_REUSE_MS) return hit.quote;
     const quote = this.quoteOf(symbol);
     this.recent.set(symbol, { at: Date.now(), quote });
-    quote.catch(() => this.recent.delete(symbol));
+    // A failed request is forgotten, unless a newer one has taken its place since.
+    quote.catch(() => {
+      if (this.recent.get(symbol)?.quote === quote) this.recent.delete(symbol);
+    });
     if (this.recent.size > 500) this.recent.delete(this.recent.keys().next().value!);
     return quote;
   }
@@ -88,6 +91,20 @@ function edgarClient(contactEmail: string, cacheDir: string | undefined): EdgarC
   return client;
 }
 
+/**
+ * One live price source per key for the whole server process, as with the SEC client: its minute of reused quotes
+ * spans requests (a page, then its peers), which a source made per request would forget.
+ */
+const priceSources = new Map<string, WithSavedPrices>();
+function priceSource(apiKey: string): WithSavedPrices {
+  let source = priceSources.get(apiKey);
+  if (!source) {
+    source = new WithSavedPrices(new FmpMarketDataProvider(apiKey), new DemoProvider());
+    priceSources.set(apiKey, source);
+  }
+  return source;
+}
+
 const configured = (value: string | undefined): value is string => Boolean(value && value.trim());
 
 export function resolveDataSources(env: Environment = process.env): DataSources {
@@ -100,7 +117,7 @@ export function resolveDataSources(env: Environment = process.env): DataSources 
     financials: liveFinancials
       ? new EdgarProvider(edgarClient(env.SEC_CONTACT_EMAIL!, env.EDGAR_CACHE_DIR))
       : demo,
-    market: livePrices ? new WithSavedPrices(new FmpMarketDataProvider(env.FMP_API_KEY!), demo) : demo,
+    market: livePrices ? priceSource(env.FMP_API_KEY!) : demo,
     demoFinancials: !liveFinancials,
     demoPrices: !livePrices,
   };

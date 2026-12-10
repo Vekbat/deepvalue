@@ -30,8 +30,14 @@ async function pdfPages(bytes: Uint8Array, signal?: AbortSignal): Promise<Positi
     // Stop reading destroys the document, which ends the page reads still to run.
     stop = () => void (document as unknown as { destroy?: () => Promise<void> }).destroy?.();
     signal?.addEventListener("abort", stop, { once: true });
+    // Stopped while the document was opening: destroyed now, as the listener above will never fire.
+    if (signal?.aborted) {
+      stop();
+      throw new DOMException("Stopped", "AbortError");
+    }
+    const { items } = await extractTextItems(document);
     if (signal?.aborted) throw new DOMException("Stopped", "AbortError");
-    return (await extractTextItems(document)).items;
+    return items;
   } catch (error) {
     if (signal?.aborted) throw new DOMException("Stopped", "AbortError");
     throw pdfFailure(error);

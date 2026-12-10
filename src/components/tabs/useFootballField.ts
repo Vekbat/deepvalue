@@ -7,7 +7,7 @@ import { percent, perShare } from "@/workspace/format";
 import { MULTIPLE_LABEL } from "@/engines/comps/engine";
 import { latest } from "@/engines/shared/financials";
 import { headlineLens, type HeadlineLens } from "@/workspace/lens";
-import { dcfRange, SPONSOR_RETURN_BAND } from "@/workspace/model";
+import { dcfRange, dcfRangeBasis, SPONSOR_RETURN_BAND } from "@/workspace/model";
 import { relativeRanges } from "@/workspace/relative";
 
 const COUNT_WORD: Record<number, string> = { 3: "Three", 4: "Four", 5: "Five" };
@@ -25,6 +25,7 @@ export function useFootballField(): { field: FootballField; titleFor: (shown: Fo
 
   const base = results.dcf.base.impliedSharePrice;
   const range = useMemo(() => dcfRange(results.dcf.base), [results.dcf.base]);
+  const rangeBasis = useMemo(() => dcfRangeBasis(results.dcf.base), [results.dcf.base]);
   const dcfWorks = results.dcf.base.projectedFinancials.length > 0 && Number.isFinite(base) && range !== null;
   const sponsor = results.sponsorPrice.base;
 
@@ -39,7 +40,7 @@ export function useFootballField(): { field: FootballField; titleFor: (shown: Fo
         id: "dcf",
         method: "dcf",
         label: METHOD_LABEL.dcf,
-        basis: "Base case, WACC and terminal growth each ±0.5%",
+        basis: rangeBasis,
         low: range!.low,
         mid: base,
         high: range!.high,
@@ -66,7 +67,7 @@ export function useFootballField(): { field: FootballField; titleFor: (shown: Fo
     }
     const relative = relativeRanges(comps, precedents, deals);
     return buildFootballField({ ranges: [...ranges, ...relative.ranges], missing: [...missing, ...relative.missing], sharePrice: quote?.price ?? null });
-  }, [quote, dcfWorks, base, range, sponsor, comps, precedents, deals]);
+  }, [quote, dcfWorks, base, range, rangeBasis, sponsor, comps, precedents, deals]);
 
   // Where the headline leads: the comparables for a utility, managed care, a company under review, negative EBITDA
   // or a DCF resting more than 90% on its terminal value; the DCF otherwise.

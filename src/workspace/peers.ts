@@ -37,6 +37,11 @@ export interface PeerFigures {
   netDebtAndOtherClaims: number | null;
   /** Long-term investments inside that net debt, added back when they are not counted as cash. */
   longTermInvestments?: number | null;
+  /**
+   * Long-term investments that back insurance reserves, left out of that net debt: a peer never counts them as cash,
+   * and the company being valued only where its user has chosen to (GE's run-off reinsurance portfolio).
+   */
+  reserveInvestments?: number | null;
   dilutedShares: number | null;
   /** The filing or formula behind each figure, when it has been worked out. */
   sources?: PeerSources;
@@ -70,7 +75,16 @@ export function peerFigures(financials: HistoricalFinancials, name: string, peri
   // earnings beside that count are the parent's grossed up to every share and unit, so P/E has one ownership basis.
   const parentIncome = finite(income?.netIncome);
   const units = count.exchangeableUnits ?? 0;
-  const netIncome = parentIncome !== null && units > 0 && shares > units ? parentIncome * (shares / (shares - units)) : parentIncome;
+  // On a fiscal year's statements the filing's own diluted EPS has the units' profit in it on the company's own bridge
+  // (TKO's $2.26 for 2025, Carvana's $8.45): that is used, so P/E is the price over it; the twelve months, summed from
+  // quarters, are grossed up as above.
+  const filedEps = income?.period === "FY" ? finite(income.epsDiluted) : null;
+  const netIncome =
+    parentIncome !== null && units > 0 && shares > units
+      ? filedEps !== null && filedEps > 0 && parentIncome > 0
+        ? filedEps * shares
+        : parentIncome * (shares / (shares - units))
+      : parentIncome;
   const minorities = minorityClaim(financials, price !== null && shares > 0 ? price * shares : null);
   const otherClaims =
     minorities.value +
@@ -90,6 +104,7 @@ export function peerFigures(financials: HistoricalFinancials, name: string, peri
     stockCompensation: stockCompensation === null ? null : Math.abs(stockCompensation),
     netDebtAndOtherClaims: netDebt === null ? null : netDebt + otherClaims,
     longTermInvestments: debt !== null ? longTermInvestments : 0,
+    ...(backsReserves && debt !== null && (finite(sheet?.longTermInvestments) ?? 0) > 0 ? { reserveInvestments: finite(sheet?.longTermInvestments) } : {}),
     dilutedShares: shares > 0 ? shares : null,
   };
 }
@@ -97,6 +112,16 @@ export function peerFigures(financials: HistoricalFinancials, name: string, peri
 /** A peer's figures from its filings as they stand: EBITDA adjusted for the one-off items it filed. */
 export function filedPeerFigures(financials: HistoricalFinancials, name: string, period: string, price: number | null): PeerFigures {
   return peerFigures(adjustedFinancials(financials, defaultEbitdaAdjustments(financials)), name, period, price);
+}
+
+/**
+ * The company being valued, with its reserve-backed investments counted as cash where the user has chosen to count
+ * long-term investments so, as its DCF bridge then does: the comparables and precedents follow the same choice.
+ */
+export function subjectFigures(figures: PeerFigures, investmentsAsCash: boolean): PeerFigures {
+  const reserve = figures.reserveInvestments ?? 0;
+  if (!investmentsAsCash || reserve <= 0 || figures.netDebtAndOtherClaims === null) return figures;
+  return { ...figures, netDebtAndOtherClaims: figures.netDebtAndOtherClaims - reserve, longTermInvestments: (figures.longTermInvestments ?? 0) + reserve };
 }
 
 /** What ranks ahead of the common equity, with long-term investments counted as cash or not. */

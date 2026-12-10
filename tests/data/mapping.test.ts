@@ -1673,3 +1673,25 @@ describe("a business held for sale and insurance reserves on the balance sheet",
     expect(value(company.ltm.balanceSheet!.insuranceReserves)).toBe(68);
   });
 });
+
+describe("interest paid, its 10-Qs under another tag (round twelve)", () => {
+  const withPaid = (quarterlyTag: "InterestPaid" | "InterestPaidNet", comparative: boolean) => {
+    const facts = baseFacts();
+    delete facts.InterestExpense;
+    facts.InterestPaidNet = [period("2025-01-01", "2025-12-31", 100), period("2025-01-01", "2025-09-30", 70)];
+    const quarterly = [period("2026-01-01", "2026-09-30", 95), ...(comparative ? [period("2025-01-01", "2025-09-30", 70)] : [])];
+    facts[quarterlyTag] = [...(facts[quarterlyTag] ?? []), ...quarterly];
+    return build(facts);
+  };
+
+  it("rolls the twelve months forward across the tags where last year's nine months agree under both", () => {
+    const company = withPaid("InterestPaid", true);
+    expect(value(company.ltm.incomeStatement!.interestExpense)).toBe(125);
+  });
+
+  it("keeps the year's figure, labelled, where the quarters cannot be rolled forward on one basis", () => {
+    const company = withPaid("InterestPaid", false);
+    const interest = company.ltm.incomeStatement!.interestExpense;
+    expect(value(interest)).toBe(100);
+  });
+});

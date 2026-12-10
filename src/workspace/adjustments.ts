@@ -98,7 +98,9 @@ export function gainBorne(income: IncomeStatement, peers: readonly IncomeStateme
   if (typical !== null && Math.abs(gain) > LARGE_GAIN_SHARE * income.revenue! && Math.abs(margin - typical) <= UNMOVED_MARGIN) return 0;
   const pretax = finiteOrNull(income.incomeBeforeTax);
   if (pretax !== null) {
-    const belowOperating = pretax - income.operatingIncome! + value(income.interestExpense) - value(income.interestIncome);
+    // Interest expense filled from the net figure has interest income in it already (Newmont's 243m net beside 148m
+    // of interest income tagged on its own): not taken off a second time.
+    const belowOperating = pretax - income.operatingIncome! + value(income.interestExpense) - (income.interestExpenseNet ? 0 : value(income.interestIncome));
     if (carries(belowOperating)) return 0;
     const netIncome = finiteOrNull(income.netIncome);
     const tax = finiteOrNull(income.incomeTaxExpense);

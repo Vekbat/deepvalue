@@ -773,9 +773,14 @@
         "pct": 0.023010501304760116
       },
       {
-        "label": "Dividends",
-        "value": 0,
-        "pct": 0
+        "label": "Fees and Other Claims",
+        "value": -4330270000,
+        "pct": -0.03954917420176153
+      },
+      {
+        "label": "Costs of Sale",
+        "value": -5214792885.582957,
+        "pct": -0.04762768886421102
       }
     ]
   },

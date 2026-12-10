@@ -16,6 +16,7 @@ import type {
   IncomeStatement,
   StatementSet,
 } from "@/engines/shared/financials";
+import { NET_INTEREST_FORMULA } from "@/data/mapping/formulas";
 
 /** A filing a value was read from. Stored once per company and referenced by index. */
 export interface FilingRef {
@@ -168,9 +169,18 @@ function plain<T>(statement: Sourced<T>): T {
   return out as T;
 }
 
+/** An income statement's plain amounts, marking interest expense filled from a net figure. */
+function plainIncome(statement: Sourced<IncomeStatement>): IncomeStatement {
+  const out = plain<IncomeStatement>(statement);
+  delete (out as Partial<IncomeStatement>).interestExpenseNet;
+  const source = (statement.interestExpense as SourcedValue | null | undefined)?.source;
+  if (source?.kind === "derived" && source.formula.startsWith(NET_INTEREST_FORMULA)) out.interestExpenseNet = true;
+  return out;
+}
+
 function plainSet(set: SourcedStatementSet): StatementSet {
   return {
-    incomeStatements: set.incomeStatements.map((s) => plain<IncomeStatement>(s)),
+    incomeStatements: set.incomeStatements.map(plainIncome),
     balanceSheets: set.balanceSheets.map((s) => plain<BalanceSheet>(s)),
     cashFlowStatements: set.cashFlowStatements.map((s) => plain<CashFlowStatement>(s)),
   };
@@ -184,9 +194,7 @@ export function toHistoricalFinancials(company: CompanyFinancials): HistoricalFi
     annual: plainSet(company.annual),
     quarterly: plainSet(company.quarterly),
     ltm: {
-      incomeStatement: company.ltm.incomeStatement
-        ? plain<IncomeStatement>(company.ltm.incomeStatement)
-        : null,
+      incomeStatement: company.ltm.incomeStatement ? plainIncome(company.ltm.incomeStatement) : null,
       balanceSheet: company.ltm.balanceSheet ? plain<BalanceSheet>(company.ltm.balanceSheet) : null,
       cashFlowStatement: company.ltm.cashFlowStatement
         ? plain<CashFlowStatement>(company.ltm.cashFlowStatement)

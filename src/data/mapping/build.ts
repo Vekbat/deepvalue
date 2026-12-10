@@ -602,7 +602,20 @@ class Resolver {
     if (!rule.additive || !lastEnd) return null;
     const single = this.lastTwelveMonthsOneTag(rule, lastYear, currentYear, quarter);
     if (single) return single;
-    if (rule.line !== "netIncome") return this.lastTwelveMonthsAcrossTags(rule, lastYear, currentYear, quarter);
+    if (rule.line !== "netIncome") {
+      const across = this.lastTwelveMonthsAcrossTags(rule, lastYear, currentYear, quarter);
+      if (across || !rule.annualOnly || rule.fromQuarters || rule.pick === "largest") return across;
+      // A line read from the annual report whose quarters cannot be rolled forward on one basis (interest paid, its
+      // 10-Qs under another tag with no matching comparative): the year's figure stands for the twelve months, as it
+      // does where the 10-Qs give none.
+      const full = this.fullYear(rule, lastYear);
+      return full?.source.kind === "reported"
+        ? derived(
+            full.value,
+            `Fiscal year to ${full.source.end}; the quarterly filings since cannot be rolled forward on the same basis, so nothing is added for them (${full.source.tag})`,
+          )
+        : null;
+    }
     // Net income when the 10-K and the 10-Qs use different tags: the year from one, the year-to-date
     // figures from the other. Only when no part of profit goes to noncontrolling interests, so the tags
     // (profit including them, profit to shareholders, profit to common) all measure the same thing.
@@ -637,7 +650,9 @@ class Resolver {
    * Not for one-off lines read from the annual report alone, nor for lines whose tags are parts of one another.
    */
   private lastTwelveMonthsAcrossTags(rule: LineRule, lastYear: FiscalYear, currentYear: FiscalYear, quarter: Quarter): SourcedValue | null {
-    if (rule.pick === "largest" || rule.annualOnly || rule.fromQuarters) return null;
+    // A line read from the annual report alone may still roll forward across tags where the comparatives corroborate it
+    // (interest paid: InterestPaidNet in the 10-K, InterestPaid in the 10-Qs, both giving last year's nine months).
+    if (rule.pick === "largest" || rule.fromQuarters) return null;
     const full = this.fullYear(rule, lastYear);
     const source = full?.source;
     if (!full || source?.kind !== "reported") return null;

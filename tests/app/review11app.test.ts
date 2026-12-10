@@ -130,3 +130,38 @@ describe("a live price source that fails for a moment", () => {
     vi.doUnmock("@/data/providers/fmp");
   });
 });
+
+describe("the year-column check, round twelve", () => {
+  const one = (text: string, quote: string, values: { fiscalYear: number; value: number }[], years = [2025, 2024]) =>
+    checkStatementExtraction(
+      {
+        ...answer(values),
+        fiscalYears: years.map((fiscalYear) => ({ fiscalYear, start: null, end: `${fiscalYear}-12-31` })),
+        rows: [{ line: "income.revenue", printedLabel: "Row", part: 1, quote, scale: "millions", values }],
+      },
+      { format: "PDF", parts: [{ number: 1, location: "Page 1", text }] },
+    ).rows[0]!.values.map((v) => v.status);
+
+  it("keeps a correct row beneath a label that names two years, or a row whose figures look like years", () => {
+    const text = "Consolidated Statements of Income\n2025   2024\nRevenue   10,000   9,000\nRestructuring (2024 and 2025 plan)   100   50\nOperating income   3,900   3,450";
+    expect(one(text, "Operating income   3,900   3,450", [{ fiscalYear: 2025, value: 3900 }, { fiscalYear: 2024, value: 3450 }])).toEqual(["verified", "verified"]);
+    const years = "Consolidated Statements of Income\n2025   2024\nRevenue   8500   7900\nSG&A   2024   2025\nOperating income   1800   1500";
+    expect(one(years, "Operating income   1800   1500", [{ fiscalYear: 2025, value: 1800 }, { fiscalYear: 2024, value: 1500 }])).toEqual(["verified", "verified"]);
+  });
+
+  it("catches swapped years under FY25 headers, split headers, dated headers and passages over two lines", () => {
+    const swapped = [{ fiscalYear: 2025, value: 80 }, { fiscalYear: 2024, value: 125 }];
+    expect(one("FY25   FY24\nRevenue   125   80", "Revenue   125   80", swapped)).toEqual(["wrong-column", "wrong-column"]);
+    expect(one("2025\n2024\nRevenue   125   80", "Revenue   125   80", swapped)).toEqual(["wrong-column", "wrong-column"]);
+    expect(one("December 31, 2025   December 31, 2024\nRevenue   125   80", "Revenue   125   80", swapped)).toEqual(["wrong-column", "wrong-column"]);
+    expect(one("2025   2024\nTotal operating revenues\n125   80", "Total operating revenues\n125   80", swapped)).toEqual(["wrong-column", "wrong-column"]);
+  });
+
+  it("catches swaps beside a notes column, repeated figures and opposite signs", () => {
+    expect(one("Note   2025   2024\nIncome tax   12   12   15", "Income tax   12   12   15", [{ fiscalYear: 2025, value: 15 }, { fiscalYear: 2024, value: 12 }])).toEqual(["wrong-column", "wrong-column"]);
+    expect(
+      one("2025   2024   2023\nRevenue   100   100   80", "Revenue   100   100   80", [{ fiscalYear: 2025, value: 80 }, { fiscalYear: 2024, value: 100 }, { fiscalYear: 2023, value: 100 }], [2025, 2024, 2023]),
+    ).toEqual(["wrong-column", "verified", "wrong-column"]);
+    expect(one("2025   2024\nOperating income   (100)   100", "Operating income   (100)   100", [{ fiscalYear: 2025, value: 100 }, { fiscalYear: 2024, value: -100 }])).toEqual(["wrong-column", "wrong-column"]);
+  });
+});

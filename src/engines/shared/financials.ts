@@ -57,6 +57,11 @@ export interface IncomeStatement extends StatementHeader {
   amortizationOfIntangibles: Amount;
   /** IFRS 16: interest on lease liabilities, inside interest expense. */
   leaseInterest: Amount;
+  /**
+   * Set where interest expense was filled from a net interest figure, which has interest income in it already: interest
+   * income is then not taken off it a second time.
+   */
+  interestExpenseNet?: boolean;
   eps: Amount;
   epsDiluted: Amount;
   weightedAverageSharesOut: Amount;

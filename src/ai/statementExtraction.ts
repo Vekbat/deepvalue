@@ -364,47 +364,106 @@ export function passageStates(quote: string, value: number): boolean {
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** A year a header names: 2025, FY2025, or FY25 / FY 25. */
+const HEADER_YEAR = /(?<![\dA-Za-z])(?:FY\s?(\d{2})(?!\d)|(?:FY\s?)?((?:19|20)\d{2})(?!\d))/gi;
+
+/** The years a line names, in order, when every number on it is a year: a header row, not a figure row or prose. */
+function headerYears(text: string, low: number, high: number): number[] | null {
+  // A period end written out ("December 31, 2025", "31 Dec 2025", "2025-12-31") is a year in a header, not a figure.
+  const line = text
+    .replace(/\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+\d{1,2},?(?=\s+(?:19|20)\d{2})/gi, " ")
+    .replace(/\b\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?(?=\s+(?:19|20)\d{2})/gi, " ")
+    .replace(/\b((?:19|20)\d{2})-\d{2}-\d{2}\b/g, "$1");
+  const years: number[] = [];
+  let rest = line;
+  for (const match of line.matchAll(HEADER_YEAR)) {
+    const year = match[1] !== undefined ? 2000 + Number(match[1]) : Number(match[2]);
+    if (year < low || year > high) return null;
+    years.push(year);
+    rest = rest.replace(match[0], " ");
+  }
+  // Any other number on the line (a figure, a note) makes it a row of the statement, not its header.
+  if (years.length === 0 || /\d/.test(rest)) return null;
+  return years;
+}
+
 /**
- * Which way the statement's year columns run where a passage sits: the nearest line above it (or the passage's own
- * line) that names two or more of the report's years, read left to right. "newest" when the latest year comes first,
- * "oldest" when the earliest does, null when no such header is found.
+ * The statement's year columns where a passage sits, left to right: the header rows above it (or the passage's own
+ * first line) whose only numbers are years: "2025 2024", "FY25 FY24", or a header split one year to a line. Every such
+ * header within reach must agree, or none is taken (a label "2024 and 2025 plan" beneath the real header); null when
+ * none is found.
  */
-export function columnDirection(partText: string, quote: string, years: readonly number[]): "newest" | "oldest" | null {
+export function columnYears(partText: string, quote: string, years: readonly number[]): number[] | null {
   if (years.length < 2) return null;
   const low = Math.min(...years) - 1;
   const high = Math.max(...years) + 1;
   const lines = partText.split(/\r?\n/);
-  const probe = compact(quote).slice(0, 24);
+  // The passage's first line locates it: a passage copied across lines spans more than one.
+  const first = quote.split(/\r?\n/).find((line) => compact(line).length >= 4) ?? quote;
+  const probe = compact(first).slice(0, 24);
   const at = probe.length < 4 ? -1 : lines.findIndex((line) => compact(line).includes(probe));
   if (at < 0) return null;
+  const headers: number[][] = [];
   for (let index = at - 1; index >= Math.max(at - 80, 0); index -= 1) {
-    const named = [...lines[index]!.matchAll(/(?<!\d)(?:19|20)\d{2}(?!\d)/g)].map((match) => Number(match[0])).filter((year) => year >= low && year <= high);
-    const distinct = named.filter((year, i) => named.indexOf(year) === i);
-    if (distinct.length >= 2) return distinct[0]! > distinct[1]! ? "newest" : "oldest";
+    const named = headerYears(lines[index]!, low, high);
+    if (!named) continue;
+    if (named.length === 1) {
+      // A header split one year to a line: the run of such lines, read top to bottom.
+      const run = [named[0]!];
+      let above = index - 1;
+      for (let next = above >= 0 ? headerYears(lines[above]!, low, high) : null; next && next.length === 1; next = above >= 0 ? headerYears(lines[above]!, low, high) : null) {
+        run.unshift(next[0]!);
+        above -= 1;
+      }
+      index = above + 1;
+      if (run.length >= 2) headers.push(run);
+      continue;
+    }
+    headers.push(named);
   }
-  return null;
+  const distinct = headers.map((list) => list.filter((year, i) => list.indexOf(year) === i)).filter((list) => list.length >= 2);
+  if (distinct.length === 0) return null;
+  const runs = (list: number[]) => (list[0]! > list[1]! ? "newest" : "oldest");
+  if (distinct.some((list) => runs(list) !== runs(distinct[0]!))) return null;
+  return distinct[0]!;
+}
+
+/** Which way the year columns run where a passage sits: "newest" when the latest year comes first. */
+export function columnDirection(partText: string, quote: string, years: readonly number[]): "newest" | "oldest" | null {
+  const columns = columnYears(partText, quote, years);
+  return columns === null ? null : columns[0]! > columns[1]! ? "newest" : "oldest";
+}
+
+/** A figure's token in a statement row: 1,234, (1,234), -1,234, or a dash for nil; signed. */
+const FIGURE = /\(\s*\$?\s*\d[\d,]*(?:\.\d+)?\s*\)|-?\$?\d[\d,]*(?:\.\d+)?|(?<=^|[\s|])[-–—](?=$|[\s|])/g;
+function figuresIn(quote: string): number[] {
+  return [...quote.normalize("NFKC").matchAll(FIGURE)].map(([token]) => {
+    if (/^[-–—]$/.test(token)) return 0;
+    const bare = Number(token.replace(/[(),$\s-]/g, ""));
+    return token.startsWith("(") || token.startsWith("-") ? -bare : bare;
+  });
 }
 
 /**
- * The years of a row whose figures sit in an order its header contradicts. Only where each figure is found once in
- * the passage, so its column is certain; a row whose figures repeat is left to the other checks.
+ * The years of a row whose figures sit in columns its header gives other years. The row's last figures are its year
+ * columns, as many as the header names (a notes column, to their left, is passed over); each value must sit in its own
+ * year's column, sign and all. Left to the other checks where the row has too few figures, or a value is in no column.
  */
-function misplacedYears(quote: string, values: readonly { fiscalYear: number; value: number }[], direction: "newest" | "oldest" | null): Set<number> {
-  if (direction === null || values.length < 2) return new Set();
-  const numbers = numbersIn(quote);
-  const placed: { fiscalYear: number; at: number }[] = [];
+function misplacedYears(quote: string, values: readonly { fiscalYear: number; value: number }[], columns: number[] | null): Set<number> {
+  if (columns === null || values.length < 2) return new Set();
+  const figures = figuresIn(quote);
+  if (figures.length < columns.length) return new Set();
+  const row = figures.slice(-columns.length);
+  const same = (a: number, b: number): boolean => Math.abs(a - b) <= Math.max(Math.abs(b) * 1e-9, 1e-9);
+  const misplaced = new Set<number>();
   for (const entry of values) {
-    const target = Math.abs(entry.value);
-    const hits = numbers.flatMap((n, i) => (Math.abs(n.bare - target) <= Math.max(target * 1e-9, 1e-9) ? [i] : []));
-    if (hits.length !== 1) return new Set();
-    placed.push({ fiscalYear: entry.fiscalYear, at: hits[0]! });
+    const column = columns.indexOf(entry.fiscalYear);
+    if (column < 0) continue;
+    // Only signed matches count: a value found nowhere in the row (a scale, a rounding) is not this check's to judge.
+    if (!row.some((figure) => same(figure, entry.value))) return new Set();
+    if (!same(row[column]!, entry.value)) misplaced.add(entry.fiscalYear);
   }
-  if (new Set(placed.map((p) => p.at)).size !== placed.length) return new Set();
-  const byYear = [...placed].sort((a, b) => a.fiscalYear - b.fiscalYear);
-  const rising = byYear.every((p, i) => i === 0 || p.at > byYear[i - 1]!.at);
-  const falling = byYear.every((p, i) => i === 0 || p.at < byYear[i - 1]!.at);
-  const fits = direction === "oldest" ? rising : falling;
-  return fits ? new Set() : new Set(placed.map((p) => p.fiscalYear));
+  return misplaced;
 }
 
 export function checkStatementExtraction(answer: StatementExtraction, report: ReportText): CheckedStatements {
@@ -436,7 +495,7 @@ export function checkStatementExtraction(answer: StatementExtraction, report: Re
     const stated = found
       ? row.values.filter((entry) => knownYears.has(entry.fiscalYear) && Number.isFinite(entry.value) && passageStates(row.quote, entry.value))
       : [];
-    const misplaced = found ? misplacedYears(row.quote, stated, columnDirection(found.text, row.quote, [...knownYears])) : new Set<number>();
+    const misplaced = found ? misplacedYears(row.quote, stated, columnYears(found.text, row.quote, [...knownYears])) : new Set<number>();
     const values = row.values.map((entry): CheckedValue => {
       let status: RowValueStatus;
       if (!knownYears.has(entry.fiscalYear)) status = "year-unknown";

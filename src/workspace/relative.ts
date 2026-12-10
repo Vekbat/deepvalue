@@ -9,7 +9,7 @@ import { calculateComps, MINIMUM_PEERS, MULTIPLE_LABEL, type CompsResult, type M
 import type { MissingRange, ValuationRange } from "@/engines/football/engine";
 import { calculatePrecedents, chartedPrecedentRanges, MINIMUM_DEALS, type Deal, type PrecedentsResult } from "@/engines/precedents/engine";
 import type { WorkspaceInputs } from "./model";
-import { asPeer, asSubject, claimsAhead, type PeerFigures } from "./peers";
+import { asPeer, asSubject, claimsAhead, subjectFigures, type PeerFigures } from "./peers";
 
 const MILLION = 1_000_000;
 
@@ -51,7 +51,7 @@ export function compsFor(
 ): CompsView {
   const asCash = inputs.investmentsAsCash ?? true;
   const beforeSbc = inputs.ebitdaBeforeStockComp ?? false;
-  const subject = beforeStockComp(rawSubject, beforeSbc);
+  const subject = subjectFigures(beforeStockComp(rawSubject, beforeSbc), asCash);
   const peers = inputs.peers
     .map((ticker) => peerData[ticker])
     .filter((peer): peer is PeerData => peer !== undefined)
@@ -75,7 +75,7 @@ export function compsFor(
  */
 export function precedentsFor(rawSubject: PeerFigures, deals: Deal[], sharePrice: number | null, investmentsAsCash = true): PrecedentsResult {
   const inMillions = (value: number | null): number | null => (value === null ? null : value / MILLION);
-  const subject = beforeStockComp(rawSubject, true);
+  const subject = subjectFigures(beforeStockComp(rawSubject, true), investmentsAsCash);
   return calculatePrecedents(
     {
       revenue: inMillions(subject.revenue),

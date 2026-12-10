@@ -68,7 +68,7 @@ export function lboSummaryRows(results: WorkspaceResults): { columns: SheetColum
       row("exitEv", "Enterprise value at exit", (o) => dollars(o.exitAnalysis.exitEnterpriseValue, "Exit-year EBITDA × exit multiple.")),
       row("exitNetDebt", "Less: net debt at exit", (o) => dollars(o.exitAnalysis.netDebtAtExit, "Debt outstanding at exit less cash on the balance sheet.")),
       row("exitCosts", "Less: costs of sale", (o) => dollars(o.exitAnalysis.exitCosts + o.exitAnalysis.managementDilution, "Enterprise value at exit × exit costs, plus the management incentive pool's share of equity.")),
-      row("exitEquity", "Sponsor proceeds at exit", (o) => dollars(o.returns.sponsorExitEquity, "Equity value at exit × the sponsor's share of the equity."), "total"),
+      row("exitEquity", "Sponsor proceeds at exit", (o) => dollars(o.returns.sponsorExitEquity, "Equity value at exit, never below nothing, × the sponsor's share of the equity, less any shortfall in the exit year settled from the sale."), "total"),
       row("moic", "Multiple of money", (o) => model(o.returns.grossMoic, "multiple", "Sponsor proceeds, including any dividends, ÷ sponsor equity invested.", 2), "total"),
       row("irr", "Internal rate of return", (o) => model(o.returns.grossIrr, "percent", "The yearly rate at which the sponsor's proceeds, discounted, equal the equity invested."), "total"),
       ...sponsorPriceRows(results),
