@@ -710,7 +710,8 @@ export function generateSharedOperatingDefaults(
       start = threeYear;
     }
   } else {
-    start = { operating: 0.19, cogs: 0.6, sga: 0.15, rnd: 0, other: 0, da: 0.03, sbc: 0, capex: 0.04, label: "", revenue: 0 };
+    // 60% cost of revenue and 18% SG&A leave 22% EBITDA, and 3% depreciation 19% operating income, as the note says.
+    start = { operating: 0.19, cogs: 0.6, sga: 0.18, rnd: 0, other: 0, da: 0.03, sbc: 0, capex: 0.04, label: "", revenue: 0 };
     longRun = start;
     note("margins", "Operating income is not available for any recent year; margins are placeholders (22% EBITDA) and should be replaced.");
   }
@@ -814,17 +815,22 @@ export function generateSharedOperatingDefaults(
     // Why the high rate is read as distorted: in one year of several, or in the only year measured, or (outside the
     // commodity producers, whose royalties and foreign taxes keep a rate high) in every one of them.
     const items = "a charge that is not deductible, tax on a separation, or a loss in one country that cannot offset profit in another";
+    const high = distorted.years.filter((y) => y.rate > TAX_RATE_CEILING);
+    const spike = distorted.average <= TAX_RATE_CEILING;
     const why =
       distorted.years.length === 1
         ? `in the only profitable year of the last three: a single year's rate, which one-off items (${items}) can carry`
         : distorted.years.every((y) => y.rate > TAX_RATE_CEILING)
           ? `in every profitable year of the last three. Only a commodity producer's royalties and foreign taxes keep a rate that high as its own; at any other company it is one-off items (${items})`
           : `and not high in every year, a rate one-off items have distorted (${items})`;
+    const opening = spike
+      ? `The effective tax rate was above ${TAX_RATE_CEILING * 100}% in ${high.map((y) => `FY${y.fiscalYear} (${(y.rate * 100).toFixed(0)}%)`).join(" and ")}, of ${years}: a year one-off items have distorted (${items}), left out though the average is ${(distorted.average * 100).toFixed(0)}%`
+      : `The effective tax rate averaged ${(distorted.average * 100).toFixed(0)}% over ${years}: above ${TAX_RATE_CEILING * 100}% ${why}`;
     note(
       "taxRate",
       distorted.clean.length >= MIN_CLEAN_TAX_YEARS
-        ? `The effective tax rate averaged ${(distorted.average * 100).toFixed(0)}% over ${years}: above ${TAX_RATE_CEILING * 100}% ${why}. The tax rate is the average of the years within the last five whose rate was not distorted (${distorted.clean.map((y) => `FY${y.fiscalYear} ${(y.rate * 100).toFixed(1)}%`).join(", ")}): ${(taxRate * 100).toFixed(1)}%.`
-        : `The effective tax rate averaged ${(distorted.average * 100).toFixed(0)}% over ${years}: above ${TAX_RATE_CEILING * 100}% ${why}; and fewer than ${MIN_CLEAN_TAX_YEARS} of the last five years had an undistorted rate to normalise on. The tax rate is ${STATUTORY_TAX_RATE * 100}%: the US federal rate of 21% plus about four points of state tax, net of its federal deduction.`,
+        ? `${opening}. The tax rate is the average of the years within the last five whose rate was not distorted (${distorted.clean.map((y) => `FY${y.fiscalYear} ${(y.rate * 100).toFixed(1)}%`).join(", ")}): ${(taxRate * 100).toFixed(1)}%.`
+        : `${opening}; and fewer than ${MIN_CLEAN_TAX_YEARS} of the last five years had an undistorted rate to normalise on. The tax rate is ${STATUTORY_TAX_RATE * 100}%: the US federal rate of 21% plus about four points of state tax, net of its federal deduction.`,
     );
   }
 
@@ -909,7 +915,9 @@ export function effectiveTaxRate(
   if (years.length === 0) years = ratesIn(income.slice(-TAX_LOOKBACK_YEARS)).slice(-AVERAGING_YEARS);
   if (years.length === 0) return { rate: 0.21, measured: false };
   const measured = average(years.map((y) => y.rate));
-  if (measured <= TAX_RATE_CEILING) return { rate: clamp(measured, TAX_RATE_FLOOR, TAX_RATE_CEILING), measured: true };
+  // A single year above the ceiling is distorted even when the average is not (Qualcomm's 56% in FY2025 beside 2%):
+  // it is left out, and the clean years within the last five are averaged instead.
+  if (measured <= TAX_RATE_CEILING && years.every((y) => y.rate <= TAX_RATE_CEILING)) return { rate: clamp(measured, TAX_RATE_FLOOR, TAX_RATE_CEILING), measured: true };
   // High in every year, not in one: the company's own rate, held at the ceiling.
   if (options.structural && years.length >= MIN_CLEAN_TAX_YEARS && years.every((y) => y.rate >= STRUCTURAL_TAX_RANGE.low && y.rate <= STRUCTURAL_TAX_RANGE.high)) {
     return { rate: TAX_RATE_CEILING, measured: true, structural: { average: measured, years } };

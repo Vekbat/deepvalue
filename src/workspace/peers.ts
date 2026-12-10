@@ -10,6 +10,7 @@ import { adjustedFinancials, defaultEbitdaAdjustments } from "./adjustments";
 import { industrialDebt, minorityClaim, shareCount } from "./capital";
 import type { PeerSources } from "./peerSources";
 import generatedPeers from "@/data/universe/peers.json";
+import { insurancePortfolio, isManagedCare } from "./lens";
 
 /** The generated sets, by ticker: { group, tickers, basis, note? }. */
 const GENERATED_PEERS = generatedPeers as Record<string, { group: string; tickers: string[]; basis: string; note?: string }>;
@@ -55,7 +56,10 @@ export function peerFigures(financials: HistoricalFinancials, name: string, peri
   // finance arm's receivables come off its consolidated debt, as in the DCF's bridge, so the multiples tie to it.
   const filedDebt = finite(sheet?.totalDebt);
   const debt = filedDebt === null ? null : industrialDebt(financials, filedDebt).debt;
-  const longTermInvestments = Math.max(finite(sheet?.longTermInvestments) ?? 0, 0);
+  // Long-term investments that back insurance reserves (a managed-care insurer's, GE's run-off reinsurance) are not
+  // cash to pay down debt: they are never netted, whichever company the peer is compared with.
+  const backsReserves = isManagedCare(financials.symbol) || insurancePortfolio(sheet) !== null;
+  const longTermInvestments = backsReserves ? 0 : Math.max(finite(sheet?.longTermInvestments) ?? 0, 0);
   const netDebt =
     debt !== null
       ? debt - (finite(sheet?.cashAndCashEquivalents) ?? 0) - (finite(sheet?.shortTermInvestments) ?? 0) - longTermInvestments

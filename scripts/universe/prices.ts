@@ -83,6 +83,29 @@ async function yahooYear(ticker: string): Promise<{ bars: Daily[]; splits: Stock
   throw new Error(`Yahoo Finance did not answer for ${ticker}.`);
 }
 
+/** The New York date and minutes past midnight at an instant. */
+function newYorkClock(at: Date): { date: string; minutes: number } {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+      .formatToParts(at)
+      .map((part) => [part.type, part.value]),
+  );
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, minutes: Number(parts.hour) * 60 + Number(parts.minute) };
+}
+
+/** Closing bells are at 4 pm in New York; a bar for today is a close only some minutes after, once it has settled. */
+const SETTLED_AFTER_MINUTES = 16 * 60 + 30;
+
+/**
+ * The latest trading day whose session has ended, from the days a series has bars for (oldest first). A bar for
+ * today before the close settles is the session so far, not a close: the day before it is taken.
+ */
+export function lastClosedSession(days: readonly string[], now: Date = new Date()): string | null {
+  const clock = newYorkClock(now);
+  const closed = days.filter((day) => day < clock.date || (day === clock.date && clock.minutes >= SETTLED_AFTER_MINUTES));
+  return closed.at(-1) ?? null;
+}
+
 function quoteFrom(ticker: string, bars: Daily[], date: string): MarketQuote | null {
   const day = bars.find((b) => b.date === date);
   if (!day) return null;
@@ -109,8 +132,14 @@ async function main(): Promise<void> {
   const outside = Object.keys(peers.peers);
   const all = [...companies, ...outside].filter((t) => !only || only.has(t));
 
-  // The day: the latest close Apple has, unless one is given.
-  const date = args.includes("--date") ? args[args.indexOf("--date") + 1]! : (await yahooYear("AAPL")).bars.at(-1)!.date;
+  // The day: the latest completed session Apple has, unless one is given.
+  let date: string;
+  if (args.includes("--date")) date = args[args.indexOf("--date") + 1]!;
+  else {
+    const anchor = lastClosedSession((await yahooYear("AAPL")).bars.map((bar) => bar.date));
+    if (!anchor) throw new Error("Yahoo Finance returned no completed trading day for Apple; no prices were changed.");
+    date = anchor;
+  }
   const keepPrices = args.includes("--keep-prices");
   const dryRun = args.includes("--dry-run");
   console.log(`Prices as at the close of ${date}; ${all.length} companies${keepPrices ? "; saved prices kept, splits only" : ""}${dryRun ? "; dry run" : ""}`);

@@ -31,6 +31,7 @@ import type {
   WarningSeverity,
 } from "../model";
 import { CALENDAR_ANCHOR_TAGS, rulesFor, type LineRule, type TagCandidate } from "./lineItems";
+import { NET_INTEREST_FORMULA } from "./formulas";
 import { separationFor } from "./separations";
 
 // ── SEC response shapes ─────────────────────────────────────────────────────
@@ -968,7 +969,13 @@ export function shortTermDebtFrom(lines: Lines): { value: number; formula: strin
 /** Companies whose filings consolidate a captive finance arm (the workspace's CAPTIVE_FINANCE list). */
 export const CAPTIVE_FINANCE_FILERS = new Set(["DE", "GM", "CAT", "F", "PCAR", "TXT"]);
 
-const NET_INTEREST_FORMULA = "Net interest expense (interest income is netted against it)";
+/** The tag interest paid was read from, for the formula that names it. */
+function interestPaidTag(lines: Lines): string {
+  const source = lines._interestPaid?.source;
+  if (source?.kind === "reported") return source.tag;
+  return (source?.kind === "derived" && /\((InterestPaid\w*)\)$/.exec(source.formula)?.[1]) || "InterestPaidNet";
+}
+
 
 /** Pre-tax income plus net interest expense: operating income as the income statement's bottom half implies it. */
 export function pretaxOperatingIncome(lines: Lines): number | null {
@@ -1197,7 +1204,7 @@ export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale, s
   // worked back from pre-tax income would leave its interest in.
   if (
     num(lines, "_netInterestIncome") === null &&
-    fill(lines, "interestExpense", "Interest paid in cash, from the cash flow statement: the filing tags no interest expense (InterestPaidNet)", () => {
+    fill(lines, "interestExpense", `Interest paid in cash, from the cash flow statement: the filing tags no interest expense (${interestPaidTag(lines)})`, () => {
       const paid = num(lines, "_interestPaid");
       return paid === null || paid <= 0 ? null : paid;
     })
@@ -1561,6 +1568,7 @@ const INTEREST_TAGS = [
   "InterestExpenseDebt",
   "InterestAndDebtExpense",
   "InterestExpenseOther",
+  "InterestExpenseBorrowings",
   "InterestPaidNet",
   "InterestPaid",
   "InterestCostsIncurred",

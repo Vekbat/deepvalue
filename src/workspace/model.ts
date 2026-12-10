@@ -613,16 +613,22 @@ export function creditRatingFor(
   const periods: { label: string; cover: number | null; profit: number; ebitdaCover: number | null }[] = [];
   // Interest the filings do not give, at a company with debt, in a year beside others of the three that do give it
   // (Genuine Parts' twelve months, its quarterly filings untagged): that year cannot be rated, so an older one is taken.
-  // A company that gives interest in none of the three is rated as one with none to pay (DoorDash's notes carry none).
+  // A company that gives interest in none of its years is rated as one with none to pay.
   const withEbit = candidates.filter(({ income }) => typeof income.operatingIncome === "number" && Number.isFinite(income.operatingIncome));
   const reports = (income: (typeof annual)[number]): boolean => typeof income.interestExpense === "number" && Number.isFinite(income.interestExpense);
   const anyInterest = withEbit.slice(0, RATING_YEARS).some(({ income }) => reports(income));
-  for (const { label, income } of withEbit) {
+  // None of the three gives interest, but an older year does, at a company with debt (Apple's 3.9bn in FY2023, untagged
+  // since; News Corp's): the latest interest the filings give is carried against each recent year's EBIT, rather than
+  // the years being rated as if there were no interest to pay. The recent years stay the ones rated: an older year's
+  // EBIT is not the business as it stands (DoorDash's losses before its zero-coupon notes).
+  const carried = options.hasDebt && !anyInterest ? withEbit.slice(RATING_YEARS).find(({ income }) => reports(income) && income.interestExpense! > 0) : undefined;
+  for (const { label: periodLabel, income } of withEbit) {
     if (periods.length >= RATING_YEARS) break;
     const ebit = income.operatingIncome!;
     const reported = reports(income);
     if (!reported && options.hasDebt && anyInterest) continue;
-    const gross = Math.max(finite(income.interestExpense), 0);
+    const label = !reported && carried ? `${periodLabel}, against ${carried.label}'s interest, the latest the filings give` : periodLabel;
+    const gross = Math.max(finite(reported ? income.interestExpense : carried?.income.interestExpense), 0);
     const earned = Math.max(finite(income.interestIncome), 0);
     let cover: number | null;
     const interest = options.netCash ? gross - earned : gross;
@@ -1405,7 +1411,10 @@ export const DCF_RANGE_STEP = 0.005;
  */
 export function dcfRange(output: DCFOutput): { low: number; high: number } | null {
   // The grid is built in half-point steps around the base case, so its centre and the cells beside it are the range.
-  const grid = output.sensitivityWACCvsTerminalGrowth;
+  // The grid of the method that priced the case: on an exit multiple, or when the perpetuity could not be priced (WACC
+  // at or below growth) and the exit multiple stood in for it, WACC against the multiple; growth would move nothing.
+  const onMultiple = output.terminalValue.method === "exitMultiple" || output.terminalValue.perpetuityGrowthTV === null;
+  const grid = onMultiple ? output.sensitivityWACCvsExitMultiple : output.sensitivityWACCvsTerminalGrowth;
   const around = (length: number): number[] => {
     const centre = Math.floor(length / 2);
     return [centre - 1, centre, centre + 1].filter((i) => i >= 0 && i < length);

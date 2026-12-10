@@ -74,7 +74,11 @@ export const MAX_FACTS = 120;
 export const MemoRequestSchema = z.object({
   company: z.string().min(1).max(120),
   ticker: z.string().regex(/^[A-Z0-9][A-Z0-9.-]{0,9}$/),
-  asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  // A real calendar date, not only its shape: 2026-13-01 would pass the pattern and fail when the memo is prepared.
+  asOf: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine((date) => !Number.isNaN(Date.parse(`${date}T00:00:00Z`)) && new Date(`${date}T00:00:00Z`).toISOString().startsWith(date)),
   facts: z
     .array(z.object({ label: z.string().min(1).max(200), value: z.string().min(1).max(600) }))
     .min(3)

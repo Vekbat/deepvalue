@@ -21,6 +21,8 @@ import type { FinancialsProvider, MarketDataProvider, MarketQuote } from "./prov
  * set of symbols; for any other company the price saved with the demo data is
  * used, and its source says it is saved.
  */
+const QUOTE_REUSE_MS = 60_000;
+
 class WithSavedPrices implements MarketDataProvider {
   readonly name: string;
   constructor(
@@ -29,8 +31,31 @@ class WithSavedPrices implements MarketDataProvider {
   ) {
     this.name = live.name;
   }
+  /** Quotes asked for in the last minute, by ticker: a page and its peers ask again at once, and the price is the same. */
+  private readonly recent = new Map<string, { at: number; quote: Promise<MarketQuote | null> }>();
+
   async getQuote(ticker: string): Promise<MarketQuote | null> {
-    const quote = await this.live.getQuote(ticker);
+    const symbol = ticker.trim().toUpperCase();
+    const hit = this.recent.get(symbol);
+    if (hit && Date.now() - hit.at < QUOTE_REUSE_MS) return hit.quote;
+    const quote = this.quoteOf(symbol);
+    this.recent.set(symbol, { at: Date.now(), quote });
+    quote.catch(() => this.recent.delete(symbol));
+    if (this.recent.size > 500) this.recent.delete(this.recent.keys().next().value!);
+    return quote;
+  }
+
+  private async quoteOf(ticker: string): Promise<MarketQuote | null> {
+    let quote: MarketQuote | null;
+    try {
+      quote = await this.live.getQuote(ticker);
+    } catch (error) {
+      // A live source down for a moment: the saved price, labelled as such, rather than none. A key the plan refuses
+      // or a misconfiguration is not hidden: with no saved price either, the error stands.
+      const fallback = await this.saved.getQuote(ticker);
+      if (!fallback) throw error;
+      return { ...fallback, source: `${fallback.source}, saved (live price unavailable)` };
+    }
     if (quote) return quote;
     const fallback = await this.saved.getQuote(ticker);
     return fallback ? { ...fallback, source: `${fallback.source}, saved` } : null;

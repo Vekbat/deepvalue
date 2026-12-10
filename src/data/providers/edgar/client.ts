@@ -67,27 +67,37 @@ export class EdgarClient {
    * `maxAgeMs` exists.
    */
   async getJson<T>(url: string, maxAgeMs: number): Promise<T> {
-    const cached = await this.readCache<T>(url, maxAgeMs);
-    if (cached !== undefined) return cached;
-
-    const run = this.queue.then(() => this.fetchWithRetry<T>(url, "application/json", (response) => response.json() as Promise<T>));
-    // Keep the chain alive after a failure so later requests still run.
-    this.queue = run.catch(() => undefined);
-    const body = await run;
-    await this.writeCache(url, body);
-    return body;
+    return this.shared(url, maxAgeMs, "application/json", (response) => response.json() as Promise<T>);
   }
 
   /** Fetches a text document (a filing's index or header page), through the same spacing and cache. */
   async getText(url: string, maxAgeMs: number): Promise<string> {
-    const cached = await this.readCache<string>(url, maxAgeMs);
-    if (cached !== undefined) return cached;
+    return this.shared(url, maxAgeMs, "text/html, text/plain", (response) => response.text());
+  }
 
-    const run = this.queue.then(() => this.fetchWithRetry<string>(url, "text/html, text/plain", (response) => response.text()));
-    this.queue = run.catch(() => undefined);
-    const body = await run;
-    await this.writeCache(url, body);
-    return body;
+  /** Reads in progress, by URL: a second read of a document already being fetched waits for that fetch. */
+  private readonly inFlight = new Map<string, Promise<unknown>>();
+
+  private shared<T>(url: string, maxAgeMs: number, accept: string, parse: (response: Response) => Promise<T>): Promise<T> {
+    const key = `${accept}\n${maxAgeMs}\n${url}`;
+    const pending = this.inFlight.get(key);
+    if (pending) return pending as Promise<T>;
+    const work = (async () => {
+      const cached = await this.readCache<T>(url, maxAgeMs);
+      if (cached !== undefined) return cached;
+      const run = this.queue.then(() => this.fetchWithRetry<T>(url, accept, parse));
+      // Keep the chain alive after a failure so later requests still run.
+      this.queue = run.catch(() => undefined);
+      const body = await run;
+      await this.writeCache(url, body);
+      return body;
+    })();
+    this.inFlight.set(key, work);
+    void work.then(
+      () => this.inFlight.delete(key),
+      () => this.inFlight.delete(key),
+    );
+    return work;
   }
 
   private async fetchWithRetry<T>(url: string, accept: string, parse: (response: Response) => Promise<T>): Promise<T> {

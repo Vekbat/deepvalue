@@ -90,9 +90,16 @@ describe("a distorted tax rate (item 2)", () => {
     expect(rate.distorted?.clean).toHaveLength(1);
   });
 
-  it("leaves an average of 35% or less as it was, a year above it included", () => {
+  it("leaves one year above 35% out even when the average is not above it (Cummins, Qualcomm)", () => {
     const rate = effectiveTaxRate(taxed([{ pretax: 1000, tax: 213 }, { pretax: 1000, tax: 226 }, { pretax: 1000, tax: 483 }, { pretax: 1000, tax: 170 }, { pretax: 1000, tax: 254 }]));
-    expect(rate.rate).toBeCloseTo((0.483 + 0.17 + 0.254) / 3, 9);
+    // The clean years within the last five, latest three: 22.6%, 17.0% and 25.4%.
+    expect(rate.rate).toBeCloseTo((0.226 + 0.17 + 0.254) / 3, 9);
+    expect(rate.distorted?.average).toBeCloseTo((0.483 + 0.17 + 0.254) / 3, 9);
+  });
+
+  it("leaves an average of 35% or less as it was when no year is above it", () => {
+    const rate = effectiveTaxRate(taxed([{ pretax: 1000, tax: 213 }, { pretax: 1000, tax: 226 }, { pretax: 1000, tax: 340 }, { pretax: 1000, tax: 170 }, { pretax: 1000, tax: 254 }]));
+    expect(rate.rate).toBeCloseTo((0.34 + 0.17 + 0.254) / 3, 9);
     expect(rate.distorted).toBeUndefined();
   });
 });

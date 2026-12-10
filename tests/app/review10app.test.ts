@@ -124,3 +124,12 @@ describe("Reset", () => {
     expect(resetInputs(store.getState().inputs, store.getState().defaults).activeCase).toBe(store.getState().inputs.activeCase);
   });
 });
+
+describe("snapshot tracing", () => {
+  it("names the home page's example companies, so the home page carries only their files", async () => {
+    const { TEAR_SHEET_COMPANIES } = await import("@/components/landing/companies");
+    const config = (await import("../../next.config")).default;
+    const home = (config.outputFileTracingIncludes ?? {})["/"] ?? [];
+    expect(home.sort()).toEqual(TEAR_SHEET_COMPANIES.map((ticker) => `src/data/demo/${ticker}.json`).sort());
+  });
+});

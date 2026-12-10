@@ -165,7 +165,9 @@ export const LINE_RULES: LineRule[] = [
   // Interest paid in cash, from the cash flow statement's supplemental lines: stands in for interest expense where the
   // filing tags none (GE Aerospace, NextEra, Caterpillar and GM print interest on the income statement under their own
   // tags, which the SEC's company facts do not carry). Net of interest capitalised, so close to the expense.
-  usd("income", "_interestPaid", ["InterestPaidNet", "InterestPaid"]),
+  // Annual only: most companies tag interest paid in the 10-K's cash flow statement and not in the 10-Qs (GE), so the
+  // last twelve months carry the fiscal year's figure rather than none, and LTM sits on the same basis as the years.
+  { ...usd("income", "_interestPaid", ["InterestPaidNet", "InterestPaid"]), annualOnly: true },
   // Positive when interest income exceeds interest expense.
   usd("income", "_netInterestIncome", [
     "InterestIncomeExpenseNonoperatingNet",

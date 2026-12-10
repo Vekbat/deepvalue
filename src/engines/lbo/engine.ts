@@ -801,20 +801,28 @@ const buildReturns = (
 ): ReturnsOutput => {
   const entryEquity = sourcesUses.sponsorEquity;
   const cashFlows: number[] = [-entryEquity];
-  const dividendsThroughExit = debt.yearlyDividendRecap.slice(0, exitAnalysis.exitYear);
+  const exitYear = exitAnalysis.exitYear;
+  // The sponsor holds its share of the equity beside management's rollover: it receives that share of each dividend
+  // and funds that share of each cure, as shareholders funding a shortfall pro rata keep their stakes.
+  const share = exitAnalysis.sponsorOwnershipPct;
+  const dividendsThroughExit = debt.yearlyDividendRecap.slice(0, exitYear).map((value) => value * share);
   const totalDividends = sum(dividendsThroughExit);
-  const curesThroughExit = debt.yearlyEquityCure.slice(0, exitAnalysis.exitYear);
-  // Equity the sponsor put in after the close to fund a cash shortfall: invested as surely as the entry cheque.
-  const sponsorEquity = entryEquity + sum(curesThroughExit);
+  // Cures before the exit year are equity put in after the close, invested as surely as the entry cheque. A shortfall
+  // in the exit year itself is not paid in and then taken out again: it is settled from the sale, so it comes off the
+  // exit proceeds, and never below nothing (the sponsor guarantees no debt).
+  const curesBeforeExit = debt.yearlyEquityCure.slice(0, Math.max(exitYear - 1, 0)).map((value) => value * share);
+  const exitYearCure = safe(debt.yearlyEquityCure[exitYear - 1], 0) * share;
+  const sponsorEquity = entryEquity + sum(curesBeforeExit);
+  const sponsorExitEquity = Math.max(exitAnalysis.sponsorExitEquity - exitYearCure, 0);
 
-  for (let year = 1; year <= exitAnalysis.exitYear; year += 1) {
+  for (let year = 1; year <= exitYear; year += 1) {
     const recap = safe(dividendsThroughExit[year - 1], 0);
-    cashFlows.push(recap - safe(curesThroughExit[year - 1], 0));
+    cashFlows.push(recap - safe(curesBeforeExit[year - 1], 0));
   }
 
-  cashFlows[exitAnalysis.exitYear]! += exitAnalysis.sponsorExitEquity;
+  cashFlows[exitYear]! += sponsorExitEquity;
 
-  const grossMoic = sponsorEquity > 0 ? (exitAnalysis.sponsorExitEquity + totalDividends) / sponsorEquity : null;
+  const grossMoic = sponsorEquity > 0 ? (sponsorExitEquity + totalDividends) / sponsorEquity : null;
   const grossIrr = solveIrr(cashFlows);
 
   return {
@@ -825,7 +833,7 @@ const buildReturns = (
     entryEquityValue: entry.entryEquityValue,
     exitEquityValue: exitAnalysis.exitEquityValue,
     sponsorEquityInvested: sponsorEquity,
-    sponsorExitEquity: exitAnalysis.sponsorExitEquity,
+    sponsorExitEquity,
     valueCreationBridge: [],
   };
 };
@@ -868,6 +876,11 @@ const buildValueCreationBridge = (
       value: returns.totalDividends,
     },
   ];
+  // Equity put in after the close, and the part of an underwater exit the creditors bear rather than the sponsor: both
+  // between the operating items and the sponsor's gain, so the items still sum to it.
+  const cures = returns.sponsorEquityInvested + (returns.cashFlows[0] ?? 0);
+  if (cures > 1) items.push({ label: "Equity Cures", value: -cures });
+  if (exitAnalysis.exitEquityValue < -1) items.push({ label: "Loss Borne by Creditors", value: -exitAnalysis.exitEquityValue });
 
   return items.map((item) => ({ ...item, pct: pctOf(item.value) }));
 };
@@ -944,13 +957,14 @@ const runCore = (inputs: EngineInputs): CoreOutput => {
       "Negative EBITDA detected in one or more periods. Returns and leverage metrics may not be meaningful.",
     );
   }
-  const maxLiquidityShortfall = Math.max(...debt.yearlyLiquidityShortfall, 0);
-  if (maxLiquidityShortfall > 0) {
+  const effectiveExitYear = clamp(inputs.exit.exitYear, 1, projectionYears);
+  // Over the hold only, and above rounding: a shortfall after the exit is no one's, and a fraction of a dollar is none.
+  const maxLiquidityShortfall = Math.max(...debt.yearlyLiquidityShortfall.slice(0, effectiveExitYear), 0);
+  if (maxLiquidityShortfall > 1) {
     warnings.push(
-      `Liquidity shortfall detected (max ${maxLiquidityShortfall.toFixed(2)}). Operating and debt-service shortfalls are funded by further sponsor equity (${sum(debt.yearlyEquityCure).toFixed(2)} in all), counted in the returns; an optional dividend the cash cannot fund is not paid.`,
+      `Liquidity shortfall detected (max ${maxLiquidityShortfall.toFixed(2)}). Operating and debt-service shortfalls before the exit year are funded by further equity, shared with management pro rata (${sum(debt.yearlyEquityCure.slice(0, effectiveExitYear)).toFixed(2)} in all through the exit, the exit year's settled from the sale), counted in the returns; an optional dividend the cash cannot fund is not paid.`,
     );
   }
-  const effectiveExitYear = clamp(inputs.exit.exitYear, 1, projectionYears);
   const requestedDividendsThroughExit = sum(
     inputs.exit.dividendRecaps
       .slice(0, effectiveExitYear)

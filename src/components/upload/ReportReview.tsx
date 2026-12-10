@@ -1,6 +1,5 @@
 "use client";
 
-import { Fragment } from "react";
 import { LINE_KEYS, type CheckedRow, type CheckedStatements, type RowValueStatus, type Scale } from "@/ai/statementExtraction";
 import { lineLabel } from "@/data/documents/labels";
 
@@ -31,6 +30,8 @@ function reason(status: Exclude<RowValueStatus, "verified">, year: number): stri
       return `FY${year}: not one of the report's fiscal years, so the figure is left out.`;
     case "duplicate":
       return `FY${year}: another row already gave this line for this year, so this one is left out.`;
+    case "wrong-column":
+      return `FY${year}: the figure is in the passage, but in another year's column of the statement, so it is left out.`;
   }
 }
 
@@ -125,11 +126,11 @@ export function ReportReview({ checked }: { checked: CheckedStatements }) {
             </th>
           </tr>
         </thead>
-        <tbody>
-          {STATEMENTS.map((statement) => {
+        {/* One body per statement, so each group heading spans its own rows. */}
+        {STATEMENTS.map((statement) => {
             const lines = rows.filter((row) => row.statement === statement.id);
             return (
-              <Fragment key={statement.id}>
+              <tbody key={statement.id}>
                 <tr className="border-b border-rule-strong bg-panel-strong">
                   <th scope="rowgroup" colSpan={years.length + 2} className="px-2 py-1 text-left text-note font-semibold tracking-[0.02em] text-ink-2 uppercase">
                     {statement.label}
@@ -144,10 +145,9 @@ export function ReportReview({ checked }: { checked: CheckedStatements }) {
                 ) : (
                   lines.map((row, index) => <Row key={`${row.key}-${index}`} row={row} years={years} />)
                 )}
-              </Fragment>
+              </tbody>
             );
           })}
-        </tbody>
       </table>
     </div>
   );

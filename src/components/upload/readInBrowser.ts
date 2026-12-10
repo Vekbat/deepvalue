@@ -21,24 +21,33 @@ export interface BrowserReading {
   parts: ReportPart[];
 }
 
-async function pdfPages(bytes: Uint8Array): Promise<PositionedText[][]> {
+async function pdfPages(bytes: Uint8Array, signal?: AbortSignal): Promise<PositionedText[][]> {
   // Loaded only when needed: the PDF reader is large.
   const { extractTextItems, getDocumentProxy } = await import("unpdf");
+  let stop: (() => void) | null = null;
   try {
     const document = await getDocumentProxy(bytes);
+    // Stop reading destroys the document, which ends the page reads still to run.
+    stop = () => void (document as unknown as { destroy?: () => Promise<void> }).destroy?.();
+    signal?.addEventListener("abort", stop, { once: true });
+    if (signal?.aborted) throw new DOMException("Stopped", "AbortError");
     return (await extractTextItems(document)).items;
   } catch (error) {
+    if (signal?.aborted) throw new DOMException("Stopped", "AbortError");
     throw pdfFailure(error);
+  } finally {
+    if (stop) signal?.removeEventListener("abort", stop);
   }
 }
 
 /** Reads a file into the parts the app would send to Claude, or throws UnreadableReportError. */
-export async function readInBrowser(file: File): Promise<BrowserReading> {
+export async function readInBrowser(file: File, signal?: AbortSignal): Promise<BrowserReading> {
   const bytes = new Uint8Array(await file.arrayBuffer());
+  if (signal?.aborted) throw new DOMException("Stopped", "AbortError");
   const head = new TextDecoder("latin1").decode(bytes.subarray(0, 512)).trimStart().toLowerCase();
   const name = file.name || "report";
   let text;
-  if (head.startsWith("%pdf-")) text = pdfToText(await pdfPages(bytes));
+  if (head.startsWith("%pdf-")) text = pdfToText(await pdfPages(bytes, signal));
   else if (head.startsWith("<!doctype html") || head.startsWith("<html") || head.startsWith("<?xml") || /\.(x?html?)$/i.test(name)) text = htmlToText(new TextDecoder("utf-8").decode(bytes));
   else if (/\.(csv|txt)$/i.test(name)) text = csvToText(new TextDecoder("utf-8").decode(bytes));
   else if (/\.xlsx$/i.test(name)) {

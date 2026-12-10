@@ -46,6 +46,8 @@ interface StructuredRequest<T> {
   /** How hard the model should think. Set on every call: the model's own default is not assumed. */
   effort: "low" | "medium" | "high";
   maxTokens?: number;
+  /** Stops the call when the visitor stops waiting (the upload's Stop button closes the request). */
+  signal?: AbortSignal;
 }
 
 /**
@@ -71,7 +73,7 @@ export async function askStructured<T>(request: StructuredRequest<T>): Promise<A
         system: request.system,
         output_config: { effort: request.effort, format: zodOutputFormat(request.schema) },
         messages: [{ role: "user", content: request.user }],
-      })
+      }, request.signal ? { signal: request.signal } : undefined)
       .finalMessage();
 
     if (message.stop_reason === "refusal") {
@@ -107,6 +109,9 @@ export async function askStructured<T>(request: StructuredRequest<T>): Promise<A
     };
   } catch (error) {
     // Most specific first. The SDK has already retried what retrying can fix.
+    if (error instanceof Anthropic.APIUserAbortError || request.signal?.aborted) {
+      return failure("error", "The request was stopped before Claude answered.");
+    }
     if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
       return failure("auth", "The Anthropic API key on the server was not accepted. Check ANTHROPIC_API_KEY.");
     }

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readJson } from "../../bodyLimit";
 import { takeAllowance, visitorOf } from "@/ai/allowance";
 import { aiConfigured, type AiFailureKind } from "@/ai/client";
 import { MemoRequestSchema } from "@/ai/memo";
@@ -17,21 +18,17 @@ const STATUS: Record<AiFailureKind, number> = {
 
 /** Writes a valuation memo from facts the app computed. The key stays on the server. */
 export async function POST(request: Request) {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Send the company and its facts as JSON." }, { status: 400 });
-  }
+  const read = await readJson(request, 512 * 1024);
+  if (read instanceof NextResponse) return read;
+  if (!read) return NextResponse.json({ error: "Send the company and its facts as JSON." }, { status: 400 });
+  const body = read.body;
   const parsed = MemoRequestSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: "The request is missing the company, the date or the facts, or one of them is not in the form expected." }, { status: 400 });
   }
 
-  const allowance = aiConfigured() ? takeAllowance("other", visitorOf(request)) : { ok: true as const };
-  if (!allowance.ok) return NextResponse.json({ error: allowance.message, kind: "rate-limited" }, { status: 429 });
-
-  const result = await writeMemo(parsed.data);
+  // Charged in the writer, after its cache: a memo already written for the same facts costs none of the allowance.
+  const result = await writeMemo(parsed.data, () => (aiConfigured() ? takeAllowance("other", visitorOf(request)) : { ok: true as const }));
   if (!result.ok) return NextResponse.json({ error: result.message, kind: result.kind }, { status: STATUS[result.kind] });
   return NextResponse.json(result.value);
 }

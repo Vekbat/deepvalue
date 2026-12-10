@@ -354,8 +354,12 @@ export function UploadFlow() {
         // Too large to send as it is: the browser reads the text and sends the parts the app reads.
         let reading;
         try {
-          reading = await readInBrowser(file);
+          reading = await readInBrowser(file, controller.signal);
         } catch (error) {
+          if (controller.signal.aborted) {
+            setPhase({ kind: "choose" });
+            return;
+          }
           setProblem(error instanceof UnreadableReportError ? error.message : "The file could not be read in this browser. Try again, or upload the financial statements section of the report.");
           setPhase({ kind: "choose" });
           return;

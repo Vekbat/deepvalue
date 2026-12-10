@@ -52,6 +52,9 @@ function cellText(cell: ExcelJS.Cell): string {
   return String(value);
 }
 
+/** A sheet named as one of the statements, read first when a workbook has more sheets than the limit. */
+const STATEMENT_SHEET = /income|operations|earnings|profit|loss|balance|financial position|cash ?flow|equity|statement/i;
+
 /** Limits on what a workbook may expand to: a statement fits well inside them, a crafted file does not. */
 const SPREADSHEET_LIMITS = { unzippedBytes: 200 * 1024 * 1024, sheets: 60, rows: 20_000, columns: 200, cells: 2_000_000 };
 
@@ -78,8 +81,11 @@ export function unzippedSize(bytes: Uint8Array): number | null {
 }
 
 async function readSpreadsheet(bytes: Uint8Array): Promise<ReportText> {
+  // A workbook whose directory cannot be read, or states more than the limit, is not opened: ExcelJS would unzip all
+  // of it before any other limit applied.
   const unzipped = unzippedSize(bytes);
-  if (unzipped !== null && unzipped > SPREADSHEET_LIMITS.unzippedBytes) {
+  if (unzipped === null) throw new UnreadableReportError("This spreadsheet could not be opened. Save it as .xlsx and try again.");
+  if (unzipped > SPREADSHEET_LIMITS.unzippedBytes) {
     throw new UnreadableReportError("This spreadsheet expands to more than the app reads. Save the financial statements on their own and try again.");
   }
   const workbook = new ExcelJS.Workbook();
@@ -88,11 +94,17 @@ async function readSpreadsheet(bytes: Uint8Array): Promise<ReportText> {
   } catch {
     throw new UnreadableReportError("This spreadsheet could not be opened. Save it as .xlsx and try again.");
   }
-  // Past the limits, sheets, rows and columns are left unread: statements sit at the top left of the first sheets.
+  // Past the limits, sheets, rows and columns are left unread: statements sit at the top left of their sheets. With
+  // more sheets than the limit, those named as statements are read first, and the count left unread is kept, so the
+  // review says how much of the file was read.
   let cellsRead = 0;
-  const parts = workbook.worksheets
-    .filter((sheet) => sheet.state === "visible")
-    .slice(0, SPREADSHEET_LIMITS.sheets)
+  const visible = workbook.worksheets.filter((sheet) => sheet.state === "visible");
+  const named = (sheet: ExcelJS.Worksheet): boolean => STATEMENT_SHEET.test(sheet.name);
+  const chosen = new Set(
+    (visible.length > SPREADSHEET_LIMITS.sheets ? [...visible.filter(named), ...visible.filter((sheet) => !named(sheet))] : visible).slice(0, SPREADSHEET_LIMITS.sheets),
+  );
+  const parts = visible
+    .filter((sheet) => chosen.has(sheet))
     .map((sheet, index) => {
       const rows: string[][] = [];
       sheet.eachRow({ includeEmpty: false }, (row) => {
@@ -108,7 +120,8 @@ async function readSpreadsheet(bytes: Uint8Array): Promise<ReportText> {
       return { number: index + 1, location: `Sheet: ${sheet.name}`, text: gridToText(rows) };
     })
     .filter((part) => part.text.length > 0);
-  return { format: "Spreadsheet", parts };
+  const omitted = visible.length - chosen.size;
+  return { format: "Spreadsheet", parts, ...(omitted > 0 ? { omitted } : {}) };
 }
 
 /** Reads a report into numbered parts of text, or says in plain words why it cannot. */

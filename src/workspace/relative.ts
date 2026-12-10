@@ -60,7 +60,9 @@ export function compsFor(
   const priced = peers.filter((peer) => peerPrice(peer, inputs).price !== null).length;
   const result = calculateComps(
     asSubject(subject, asCash),
-    peers.map((peer) => asPeer(peer, peerPrice(peer, inputs).price, asCash)),
+    // The DCF's choice on long-term investments is the subject's own bridge. Each peer counts its own as cash, unless
+    // they back its insurance reserves, which its figures already leave out.
+    peers.map((peer) => asPeer(peer, peerPrice(peer, inputs).price, true)),
   );
   return { result, peers, waiting, priced };
 }

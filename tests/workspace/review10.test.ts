@@ -29,7 +29,12 @@ describe("interest the filings tag only as paid in cash", () => {
     expect(fy.interestExpense?.value).toBeGreaterThan(500e6);
     expect(fy.interestExpense?.source.kind === "derived" && fy.interestExpense.source.formula).toContain("Interest paid in cash");
     const { data } = await open("GE");
-    expect(data.defaults.dcf.preTaxCostOfDebt).toBeGreaterThan(0.0541);
+    // Rated on its interest cover (about 12x since round eleven carried interest paid into the twelve months), not
+    // as a company with none to pay.
+    const rating = data.defaults.dcf.creditRating!;
+    expect(rating.interestCover).not.toBeNull();
+    expect(rating.interestCover!).toBeGreaterThan(5);
+    expect(rating.interestCover!).toBeLessThan(20);
   });
 
   it("no longer rates NextEra, with debt near half its capital, Aaa/AAA", async () => {

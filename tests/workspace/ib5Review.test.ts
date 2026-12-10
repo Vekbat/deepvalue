@@ -94,10 +94,20 @@ describe("the cost of debt (item 1)", () => {
     expect(rating.cappedFrom).toBe("D2/D");
   });
 
-  it("rates a company whose filings give no interest in any of the three years as one with none to pay (DoorDash)", () => {
-    // Interest only in an older year: the three years rated are the latest three, each with no interest and a profit but one.
+  it("carries an older year's interest into the three recent years when none of them gives any (Apple, News Corp)", () => {
+    // Interest only in an older year: the three years rated are still the latest three, each against that interest.
     const rating = creditRatingFor(rated([{ ebit: -1100, interest: 2 }, { ebit: -40, interest: null }, { ebit: 720, interest: null }, { ebit: 900, interest: null }]), { netCash: false, hasDebt: true });
-    expect(rating.periods.map((p) => p.label)).toEqual(["the last twelve months", "FY2025", "FY2024"]);
+    expect(rating.periods.map((p) => p.label.split(",")[0])).toEqual(["the last twelve months", "FY2025", "FY2024"]);
+    expect(rating.periods.every((p) => /against FY\d{4}'s interest/.test(p.label))).toBe(true);
+    expect(rating.interestCover).toBeCloseTo(360, 6);
+    // A large interest bill in the older year rates the recent years on it, not as if there were none.
+    const heavy = creditRatingFor(rated([{ ebit: 500, interest: 400 }, { ebit: 600, interest: null }, { ebit: 700, interest: null }, { ebit: 800, interest: null }]), { netCash: false, hasDebt: true });
+    expect(heavy.interestCover).toBeCloseTo(700 / 400, 6);
+    expect(heavy.rating).not.toBe("Aaa/AAA");
+  });
+
+  it("rates a company whose filings give no interest in any year as one with none to pay", () => {
+    const rating = creditRatingFor(rated([{ ebit: 700, interest: null }, { ebit: 800, interest: null }, { ebit: 900, interest: null }]), { netCash: false, hasDebt: true });
     expect(rating.rating).toBe("Aaa/AAA");
   });
 

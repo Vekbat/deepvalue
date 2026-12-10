@@ -159,65 +159,87 @@ async function main(): Promise<void> {
   console.log(`S&P 500: ${index.length} weekly closes, ${index[0]!.date} to ${index.at(-1)!.date}; ${all.length} companies`);
 
   const skipped: string[] = [];
+  // A request that failed after its retries, and a company whose weekly series came back but whose monthly one did
+  // not: both keep the saved beta whole, so the two series and their leverage stay from one run.
+  const failed: string[] = [];
+  const partial: string[] = [];
   for (const ticker of all) {
-    // Monthly only: the saved weekly beta stays, and the monthly one is unlevered at the same debt and tax rate.
-    if (monthlyOnly) {
-      const saved = betas[ticker];
-      if (!saved) continue;
+    try {
+      // Monthly only: the saved weekly beta stays, and the monthly one is unlevered at the same debt and tax rate.
+      if (monthlyOnly) {
+        const saved = betas[ticker];
+        if (!saved) continue;
+        const months = await yahooWeekly(ticker, "5y", "1mo");
+        await sleep(250);
+        const monthly = pairedReturns(months, indexMonthly);
+        const rawMonthly = regressionSlope(monthly.stock, monthly.index);
+        const { monthly: _old, ...rest } = saved;
+        void _old;
+        betas[ticker] =
+          rawMonthly !== null && monthly.stock.length >= MIN_MONTHS && monthly.end
+            ? { ...rest, monthly: { raw: round(rawMonthly, 3), unlevered: round(unlever(rawMonthly, saved.debtToEquity, saved.taxRate), 3), observations: monthly.stock.length, end: monthly.end } }
+            : rest;
+        if (!betas[ticker]!.monthly) skipped.push(`${ticker} (${monthly.stock.length} months)`);
+        continue;
+      }
+      let leverage: Leverage | null = null;
+      if (companies.includes(ticker)) {
+        leverage = snapshotLeverage(JSON.parse(await readFile(`${DEMO_DIR}${ticker}.json`, "utf8")) as CompanySnapshot);
+      } else {
+        const peer = peers.peers[ticker]!;
+        const shares = peer.figures.dilutedShares ?? 0;
+        const equity = peer.quote ? peer.quote.price * shares : 0;
+        if (equity > 0) leverage = { debtToEquity: Math.max(peer.figures.netDebtAndOtherClaims ?? 0, 0) / equity, taxRate: 0.21, basis: "net" };
+      }
+      const bars = await yahooWeekly(ticker);
+      await sleep(250);
+      const paired = pairedReturns(bars, index);
+      const raw = regressionSlope(paired.stock, paired.index);
+      if (raw === null || paired.stock.length < MIN_OBSERVATIONS || !leverage || !paired.end) {
+        skipped.push(`${ticker} (${paired.stock.length} weeks${leverage ? "" : ", no market value"})`);
+        continue;
+      }
+      // Five years of monthly returns beside the two of weekly ones: a company listed for less than three years has none.
       const months = await yahooWeekly(ticker, "5y", "1mo");
       await sleep(250);
       const monthly = pairedReturns(months, indexMonthly);
       const rawMonthly = regressionSlope(monthly.stock, monthly.index);
-      const { monthly: _old, ...rest } = saved;
-      void _old;
-      betas[ticker] =
-        rawMonthly !== null && monthly.stock.length >= MIN_MONTHS && monthly.end
-          ? { ...rest, monthly: { raw: round(rawMonthly, 3), unlevered: round(unlever(rawMonthly, saved.debtToEquity, saved.taxRate), 3), observations: monthly.stock.length, end: monthly.end } }
-          : rest;
-      if (!betas[ticker]!.monthly) skipped.push(`${ticker} (${monthly.stock.length} months)`);
-      continue;
+      const monthlyMeasured = rawMonthly !== null && monthly.stock.length >= MIN_MONTHS && Boolean(monthly.end);
+      if (!monthlyMeasured && betas[ticker]?.monthly) {
+        partial.push(`${ticker} (${monthly.stock.length} months)`);
+        continue;
+      }
+      betas[ticker] = {
+        raw: round(raw, 3),
+        unlevered: round(unlever(raw, leverage.debtToEquity, leverage.taxRate), 3),
+        observations: paired.stock.length,
+        end: paired.end,
+        ...(rawMonthly !== null && monthly.stock.length >= MIN_MONTHS && monthly.end
+          ? {
+              monthly: {
+                raw: round(rawMonthly, 3),
+                unlevered: round(unlever(rawMonthly, leverage.debtToEquity, leverage.taxRate), 3),
+                observations: monthly.stock.length,
+                end: monthly.end,
+              },
+            }
+          : {}),
+        debtToEquity: round(leverage.debtToEquity, 3),
+        taxRate: round(leverage.taxRate, 3),
+        ...(leverage.basis === "net" ? { debtBasis: "net" as const } : {}),
+      };
+    } catch (error) {
+      failed.push(`${ticker} (${error instanceof Error ? error.message : String(error)})`);
     }
-    let leverage: Leverage | null = null;
-    if (companies.includes(ticker)) {
-      leverage = snapshotLeverage(JSON.parse(await readFile(`${DEMO_DIR}${ticker}.json`, "utf8")) as CompanySnapshot);
-    } else {
-      const peer = peers.peers[ticker]!;
-      const shares = peer.figures.dilutedShares ?? 0;
-      const equity = peer.quote ? peer.quote.price * shares : 0;
-      if (equity > 0) leverage = { debtToEquity: Math.max(peer.figures.netDebtAndOtherClaims ?? 0, 0) / equity, taxRate: 0.21, basis: "net" };
-    }
-    const bars = await yahooWeekly(ticker);
-    await sleep(250);
-    const paired = pairedReturns(bars, index);
-    const raw = regressionSlope(paired.stock, paired.index);
-    if (raw === null || paired.stock.length < MIN_OBSERVATIONS || !leverage || !paired.end) {
-      skipped.push(`${ticker} (${paired.stock.length} weeks${leverage ? "" : ", no market value"})`);
-      continue;
-    }
-    // Five years of monthly returns beside the two of weekly ones: a company listed for less than three years has none.
-    const months = await yahooWeekly(ticker, "5y", "1mo");
-    await sleep(250);
-    const monthly = pairedReturns(months, indexMonthly);
-    const rawMonthly = regressionSlope(monthly.stock, monthly.index);
-    betas[ticker] = {
-      raw: round(raw, 3),
-      unlevered: round(unlever(raw, leverage.debtToEquity, leverage.taxRate), 3),
-      observations: paired.stock.length,
-      end: paired.end,
-      ...(rawMonthly !== null && monthly.stock.length >= MIN_MONTHS && monthly.end
-        ? {
-            monthly: {
-              raw: round(rawMonthly, 3),
-              unlevered: round(unlever(rawMonthly, leverage.debtToEquity, leverage.taxRate), 3),
-              observations: monthly.stock.length,
-              end: monthly.end,
-            },
-          }
-        : {}),
-      debtToEquity: round(leverage.debtToEquity, 3),
-      taxRate: round(leverage.taxRate, 3),
-      ...(leverage.basis === "net" ? { debtBasis: "net" as const } : {}),
-    };
+  }
+
+  if (failed.length > 0) console.warn(`Requests failed, saved betas kept: ${failed.join(", ")}`);
+  if (partial.length > 0) console.warn(`Monthly series not measured this run, saved betas kept whole: ${partial.join(", ")}`);
+  // More than one company in twenty failing is the source failing, not those companies: nothing is written.
+  if (failed.length > all.length * 0.05) {
+    console.error(`${failed.length} of ${all.length} beta requests failed; the saved betas are left as they are.`);
+    process.exitCode = 1;
+    return;
   }
 
   if (!only && !monthlyOnly) for (const ticker of Object.keys(betas)) if (!all.includes(ticker)) delete betas[ticker];

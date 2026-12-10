@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readJson } from "../../bodyLimit";
 import { takeAllowance, visitorOf } from "@/ai/allowance";
 import { aiConfigured, type AiFailureKind } from "@/ai/client";
 import { extractDeal } from "@/ai/extractDeal";
@@ -16,12 +17,9 @@ const STATUS: Record<AiFailureKind, number> = {
 
 /** Reads the terms of a deal out of pasted announcement text. The key stays on the server. */
 export async function POST(request: Request) {
-  let text: unknown;
-  try {
-    text = ((await request.json()) as { text?: unknown }).text;
-  } catch {
-    return NextResponse.json({ error: "Send the text as JSON: { \"text\": \"…\" }." }, { status: 400 });
-  }
+  const read = await readJson(request, 2 * 1024 * 1024);
+  if (read instanceof NextResponse) return read;
+  const text = (read?.body as { text?: unknown } | null | undefined)?.text;
   if (typeof text !== "string") {
     return NextResponse.json({ error: "Send the text as JSON: { \"text\": \"…\" }." }, { status: 400 });
   }

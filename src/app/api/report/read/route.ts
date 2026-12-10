@@ -6,6 +6,7 @@ import { readReportStatements, readReportTextStatements, type ReportReading } fr
 import { READ_BUDGET_CHARACTERS } from "@/ai/statementExtraction";
 import { MAX_FILE_BYTES } from "@/data/documents/read";
 import { openReport } from "@/workspace/report";
+import { readBody } from "../../bodyLimit";
 
 /** Reading a long report can take a few minutes. */
 export const maxDuration = 300;
@@ -46,28 +47,28 @@ async function respond(result: Awaited<ReturnType<typeof readReportStatements>>)
 
 /** Reads the financial statements out of an uploaded report and builds the workspace on them. The key stays on the server. */
 export async function POST(request: Request) {
-  // A body larger than the file limit is refused before it is read into memory.
-  const length = Number(request.headers.get("content-length"));
-  if (Number.isFinite(length) && length > MAX_FILE_BYTES + 1024 * 1024) {
-    return NextResponse.json({ error: `The upload is ${(length / 1024 / 1024).toFixed(0)} MB; the limit is ${MAX_FILE_BYTES / 1024 / 1024} MB.` }, { status: 413 });
-  }
+  // A body larger than the file limit, or of no stated length, is refused before it is read into memory.
+  const raw = await readBody(request, MAX_FILE_BYTES + 1024 * 1024);
+  if (raw instanceof NextResponse) return raw;
   const charge = () => (aiConfigured() ? takeAllowance("report", visitorOf(request)) : { ok: true as const });
   if (request.headers.get("content-type")?.includes("application/json")) {
     let body: unknown;
     try {
-      body = await request.json();
+      body = JSON.parse(new TextDecoder("utf-8").decode(raw));
     } catch {
       return NextResponse.json({ error: "Send the report's text as JSON." }, { status: 400 });
     }
     const parsed = ReadTextSchema.safeParse(body);
     if (!parsed.success) return NextResponse.json({ error: "The report's text is not in the form expected.", kind: "invalid" }, { status: 400 });
     const { fileName, format, totalParts, parts } = parsed.data;
-    return respond(await readReportTextStatements({ format, parts }, fileName, totalParts, charge));
+    return respond(await readReportTextStatements({ format, parts }, fileName, totalParts, charge, request.signal));
   }
 
   let file: FormDataEntryValue | null;
   try {
-    file = (await request.formData()).get("report");
+    // The form is parsed from the bytes already read and counted, not from the request a second time.
+    const form = await new Response(raw as BodyInit, { headers: { "content-type": request.headers.get("content-type") ?? "" } }).formData();
+    file = form.get("report");
   } catch {
     return NextResponse.json({ error: "Send the report as a file in a form field named \"report\"." }, { status: 400 });
   }
@@ -79,5 +80,5 @@ export async function POST(request: Request) {
   }
 
   const bytes = new Uint8Array(await file.arrayBuffer());
-  return respond(await readReportStatements(bytes, file.name || "report", charge));
+  return respond(await readReportStatements(bytes, file.name || "report", charge, request.signal));
 }

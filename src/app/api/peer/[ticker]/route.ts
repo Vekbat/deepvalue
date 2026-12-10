@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { UnsupportedCompanyError } from "@/data/mapping/build";
 import { toHistoricalFinancials, unsupportedIndustry } from "@/data/model";
-import { savedPeer } from "@/data/providers/demo";
+import { isDemoTicker, savedPeer } from "@/data/providers/demo";
 import { CompanyNotFoundError, ProviderUnavailableError } from "@/data/providers/types";
 import { resolveDataSources } from "@/data/sources";
 import { filedPeerFigures } from "@/workspace/peers";
@@ -23,8 +23,9 @@ export async function GET(_request: Request, context: { params: Promise<{ ticker
 
   const sources = resolveDataSources();
   try {
-    // On saved data, a starting peer from outside the saved companies is served from its saved figures.
-    if (sources.demoFinancials) {
+    // On saved data, a starting peer from outside the saved companies is served from its saved figures. A company
+    // with a snapshot of its own is always read from that snapshot, never from figures saved for it as a peer.
+    if (sources.demoFinancials && !isDemoTicker(ticker)) {
       const saved = await savedPeer(ticker);
       if (saved) {
         let quote = saved.quote;

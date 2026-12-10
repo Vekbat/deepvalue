@@ -10,6 +10,7 @@
 // =============================================================================
 
 import type { DCFAssumptions, DCFOutput, DcfHistoricals } from "@/engines/dcf/types";
+import { NET_INTEREST_FORMULA } from "@/data/mapping/formulas";
 
 /** A check a company failed: a short code and the sentence a reader sees. */
 export interface CheckFailure {
@@ -295,7 +296,10 @@ function statementChecks(financials: CheckedFinancials): CheckFailure[] {
     const pretax = get(income, "incomeBeforeTax");
     const interest = get(income, "interestExpense");
     if (revenue === null || !(revenue > 0) || operating === null || pretax === null || interest === null) continue;
-    const bridge = pretax + interest - (get(income, "interestIncome") ?? 0);
+    // Interest expense filled from the net figure already has interest income in it: not taken off a second time.
+    const interestSource = ((income as Record<string, unknown>).interestExpense as { source?: { kind: string; formula?: string } } | null | undefined)?.source;
+    const netted = interestSource?.kind === "derived" && (interestSource.formula ?? "").startsWith(NET_INTEREST_FORMULA);
+    const bridge = pretax + interest - (netted ? 0 : (get(income, "interestIncome") ?? 0));
     if (Math.abs(operating - bridge) > OPERATING_GAP_LIMIT * revenue) {
       failures.push({
         code: "operatingIncome",

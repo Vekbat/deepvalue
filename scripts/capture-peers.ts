@@ -12,7 +12,7 @@
  */
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { DEMO_TICKERS } from "../src/data/demo/companies";
+import { SAVED_TICKERS } from "../src/data/universe";
 import { toHistoricalFinancials, unsupportedIndustry } from "../src/data/model";
 import type { SavedPeers } from "../src/data/providers/demo";
 import { EdgarClient } from "../src/data/providers/edgar/client";
@@ -36,7 +36,7 @@ async function main(): Promise<void> {
   }
 
   const requested = process.argv.slice(2).map((arg) => arg.toUpperCase());
-  const tickers = requested.length > 0 ? requested : outsidePeers(DEMO_TICKERS);
+  const tickers = requested.length > 0 ? requested : outsidePeers(SAVED_TICKERS);
   const provider = new EdgarProvider(new EdgarClient({ contactEmail }));
   const failed: string[] = [];
 

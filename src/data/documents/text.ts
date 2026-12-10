@@ -28,6 +28,8 @@ export interface ReportText {
   /** "PDF", "Web page", "Spreadsheet" or "CSV". */
   format: string;
   parts: ReportPart[];
+  /** Parts of the file past the reader's limits and not read (a workbook's sheets past the sixtieth). */
+  omitted?: number;
 }
 
 /**

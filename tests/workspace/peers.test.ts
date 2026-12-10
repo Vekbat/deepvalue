@@ -1,6 +1,8 @@
 import { shareCount } from "@/workspace/capital";
 import { beforeAll, describe, expect, it } from "vitest";
 import { DEMO_TICKERS } from "@/data/demo/companies";
+import { isSavedTicker, SAVED_TICKERS } from "@/data/universe";
+import UNIVERSE_PEERS from "@/data/universe/peers.json";
 import { toHistoricalFinancials } from "@/data/model";
 import { loadSavedPeers, loadSnapshot, type SavedPeers } from "@/data/providers/demo";
 import { calculateComps, tradingMultiples } from "@/engines/comps/engine";
@@ -59,7 +61,13 @@ describe("starting peer sets", () => {
   const quotes = new Map<string, number | null>();
   beforeAll(async () => {
     saved = await loadSavedPeers();
-    for (const ticker of DEMO_TICKERS) quotes.set(ticker, (await loadSnapshot(ticker)).quote?.price ?? null);
+    // The 25 companies and every saved company their starting sets reach, read from their own snapshots.
+    const needed = new Set<string>([...DEMO_TICKERS, ...DEMO_TICKERS.flatMap((ticker) => startingPeers(ticker).tickers).filter(isSavedTicker)]);
+    for (const ticker of needed) {
+      const snapshot = await loadSnapshot(ticker);
+      if (!loaded.has(ticker)) loaded.set(ticker, toHistoricalFinancials(snapshot.financials));
+      quotes.set(ticker, snapshot.quote?.price ?? null);
+    }
   });
 
   /** A peer as the server sends it in demo mode: saved figures, saved price. */
@@ -76,11 +84,19 @@ describe("starting peer sets", () => {
     expect(tickers.length).toBeGreaterThanOrEqual(5);
     expect(new Set(tickers).size).toBe(tickers.length);
     expect(tickers).not.toContain(ticker);
-    for (const peer of tickers) expect((DEMO_TICKERS as readonly string[]).includes(peer) || peer in saved.peers, `${ticker} → ${peer}`).toBe(true);
+    for (const peer of tickers) expect(isSavedTicker(peer) || peer in saved.peers, `${ticker} → ${peer}`).toBe(true);
   });
 
-  it("saves every outside peer the sets use, and none they do not", () => {
-    expect(Object.keys(saved.peers).sort()).toEqual(outsidePeers(DEMO_TICKERS));
+  it("saves every outside peer the sets use, and none that has a snapshot of its own", () => {
+    // A company with a snapshot is read from it; a second, older copy of its figures here would be served instead.
+    expect(Object.keys(saved.peers).sort()).toEqual(outsidePeers(SAVED_TICKERS));
+    expect(Object.keys(saved.peers).filter(isSavedTicker)).toEqual([]);
+  });
+
+  it("gives every peer in every company's set figures to read", () => {
+    for (const [ticker, set] of Object.entries(UNIVERSE_PEERS)) {
+      for (const peer of set.tickers) expect(isSavedTicker(peer) || peer in saved.peers, `${ticker} → ${peer}`).toBe(true);
+    }
   });
 
   it("is read case-blind, and offers nothing for a company with no saved set", () => {

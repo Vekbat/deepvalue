@@ -310,7 +310,9 @@ export type RowValueStatus =
   /** The figure is for a year the answer did not list. */
   | "year-unknown"
   /** Another row already gave this line for this year. */
-  | "duplicate";
+  | "duplicate"
+  /** The figure is in the passage, but in another year's column: the years run the other way in the statement's header. */
+  | "wrong-column";
 
 export interface CheckedValue {
   fiscalYear: number;
@@ -362,6 +364,49 @@ export function passageStates(quote: string, value: number): boolean {
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+/**
+ * Which way the statement's year columns run where a passage sits: the nearest line above it (or the passage's own
+ * line) that names two or more of the report's years, read left to right. "newest" when the latest year comes first,
+ * "oldest" when the earliest does, null when no such header is found.
+ */
+export function columnDirection(partText: string, quote: string, years: readonly number[]): "newest" | "oldest" | null {
+  if (years.length < 2) return null;
+  const low = Math.min(...years) - 1;
+  const high = Math.max(...years) + 1;
+  const lines = partText.split(/\r?\n/);
+  const probe = compact(quote).slice(0, 24);
+  const at = probe.length < 4 ? -1 : lines.findIndex((line) => compact(line).includes(probe));
+  if (at < 0) return null;
+  for (let index = at - 1; index >= Math.max(at - 80, 0); index -= 1) {
+    const named = [...lines[index]!.matchAll(/(?<!\d)(?:19|20)\d{2}(?!\d)/g)].map((match) => Number(match[0])).filter((year) => year >= low && year <= high);
+    const distinct = named.filter((year, i) => named.indexOf(year) === i);
+    if (distinct.length >= 2) return distinct[0]! > distinct[1]! ? "newest" : "oldest";
+  }
+  return null;
+}
+
+/**
+ * The years of a row whose figures sit in an order its header contradicts. Only where each figure is found once in
+ * the passage, so its column is certain; a row whose figures repeat is left to the other checks.
+ */
+function misplacedYears(quote: string, values: readonly { fiscalYear: number; value: number }[], direction: "newest" | "oldest" | null): Set<number> {
+  if (direction === null || values.length < 2) return new Set();
+  const numbers = numbersIn(quote);
+  const placed: { fiscalYear: number; at: number }[] = [];
+  for (const entry of values) {
+    const target = Math.abs(entry.value);
+    const hits = numbers.flatMap((n, i) => (Math.abs(n.bare - target) <= Math.max(target * 1e-9, 1e-9) ? [i] : []));
+    if (hits.length !== 1) return new Set();
+    placed.push({ fiscalYear: entry.fiscalYear, at: hits[0]! });
+  }
+  if (new Set(placed.map((p) => p.at)).size !== placed.length) return new Set();
+  const byYear = [...placed].sort((a, b) => a.fiscalYear - b.fiscalYear);
+  const rising = byYear.every((p, i) => i === 0 || p.at > byYear[i - 1]!.at);
+  const falling = byYear.every((p, i) => i === 0 || p.at < byYear[i - 1]!.at);
+  const fits = direction === "oldest" ? rising : falling;
+  return fits ? new Set() : new Set(placed.map((p) => p.fiscalYear));
+}
+
 export function checkStatementExtraction(answer: StatementExtraction, report: ReportText): CheckedStatements {
   const indexed = report.parts.map((part) => ({ part, exact: matchable(part.text), squeezed: compact(part.text) }));
   const findPart = (quote: string, hint: number): ReportPart | null => {
@@ -387,11 +432,17 @@ export function checkStatementExtraction(answer: StatementExtraction, report: Re
     const spec = lineSpec(row.line);
     if (!spec) continue;
     const found = findPart(row.quote, row.part);
+    // Figures stated in the passage but in each other's columns (FY2025 given the FY2024 figure): left out, not swapped.
+    const stated = found
+      ? row.values.filter((entry) => knownYears.has(entry.fiscalYear) && Number.isFinite(entry.value) && passageStates(row.quote, entry.value))
+      : [];
+    const misplaced = found ? misplacedYears(row.quote, stated, columnDirection(found.text, row.quote, [...knownYears])) : new Set<number>();
     const values = row.values.map((entry): CheckedValue => {
       let status: RowValueStatus;
       if (!knownYears.has(entry.fiscalYear)) status = "year-unknown";
       else if (!found) status = "quote-not-found";
       else if (!Number.isFinite(entry.value) || !passageStates(row.quote, entry.value)) status = "number-not-in-quote";
+      else if (misplaced.has(entry.fiscalYear)) status = "wrong-column";
       else if (taken.has(`${row.line}|${entry.fiscalYear}`)) status = "duplicate";
       else status = "verified";
       if (status === "verified") taken.add(`${row.line}|${entry.fiscalYear}`);

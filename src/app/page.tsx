@@ -7,7 +7,7 @@ import { displayName, UNIVERSE_COUNTS } from "@/data/universe/directory";
 import { loadWorkspace } from "@/workspace/load";
 
 interface PageProps {
-  searchParams: Promise<{ company?: string }>;
+  searchParams: Promise<{ company?: string | string[] }>;
 }
 
 /**
@@ -17,7 +17,8 @@ interface PageProps {
  */
 export default async function Home({ searchParams }: PageProps) {
   const { company } = await searchParams;
-  const requested = company?.toUpperCase();
+  // A repeated field (?company=AAPL&company=HCA) names no one company: the default is shown.
+  const requested = typeof company === "string" ? company.toUpperCase() : undefined;
   const ticker = (TEAR_SHEET_COMPANIES as readonly string[]).includes(requested ?? "") ? requested! : TEAR_SHEET_COMPANIES[0];
   const loaded = await loadWorkspace(ticker);
 

@@ -202,7 +202,12 @@ export function shareCount(financials: HistoricalFinancials, price: number | nul
   const unitsPerShare = exchangeableUnitsPerShare(financials);
   const basic = finite(income?.weightedAverageSharesOut) ?? 0;
   const withUnits = (count: ShareCount): ShareCount => {
-    if (unitsPerShare === null || !(basic > 0) || count.shares >= basic * (1 + unitsPerShare / 2)) return count;
+    if (unitsPerShare === null || !(basic > 0)) return count;
+    // A count that holds the units already (the diluted count of a 10-K's year, which takes them as converted): no
+    // shares are added, but the units are still recorded, so P/E grosses the parent's profit up to the same basis.
+    if (count.shares >= basic * (1 + unitsPerShare / 2)) {
+      return { ...count, exchangeableUnits: Math.min(basic * unitsPerShare, Math.max(count.shares - basic, 0)) };
+    }
     const units = basic * unitsPerShare;
     return {
       ...count,

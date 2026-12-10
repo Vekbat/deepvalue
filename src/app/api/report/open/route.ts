@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readJson } from "../../bodyLimit";
 import { z } from "zod";
 import { LINES, SCALES, type CheckedStatements } from "@/ai/statementExtraction";
 import type { UploadedReport } from "@/data/model";
@@ -23,7 +24,7 @@ const RowSchema = z
         z.object({
           fiscalYear: z.number().int().min(1900).max(2200),
           value: z.number().finite().gt(-1e16).lt(1e16),
-          status: z.enum(["verified", "quote-not-found", "number-not-in-quote", "year-unknown", "duplicate"]),
+          status: z.enum(["verified", "quote-not-found", "number-not-in-quote", "year-unknown", "duplicate", "wrong-column"]),
         }).strict(),
       )
       .max(20),
@@ -84,12 +85,11 @@ function valid(body: unknown): body is OpenRequest {
  * analyst's share count. No model is called: this is the app's own arithmetic.
  */
 export async function POST(request: Request) {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Send the reading as JSON." }, { status: 400 });
-  }
+  // A saved report's checked statements and passages: well under 4 MB.
+  const read = await readJson(request, 4 * 1024 * 1024);
+  if (read instanceof NextResponse) return read;
+  if (!read) return NextResponse.json({ error: "Send the reading as JSON." }, { status: 400 });
+  const body = read.body;
   if (!valid(body)) return NextResponse.json({ error: "The reading or the share count is not in the expected form." }, { status: 400 });
   try {
     const opened = await openReport(body.checked, body.report, body.readAt, body.shares);

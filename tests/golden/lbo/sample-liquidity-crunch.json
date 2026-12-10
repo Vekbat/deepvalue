@@ -738,33 +738,33 @@
       -295,
       0,
       0,
-      -11.556018057047794,
-      -19.580617039999993,
-      -17.9071254896,
-      -14.772817353772156
+      -10.176195005459997,
+      -17.242632915820888,
+      -15.768961252035819,
+      0
     ],
     "totalDividends": 0,
     "grossIrr": null,
     "grossMoic": 0,
     "entryEquityValue": 1000,
     "exitEquityValue": -40.59283599342487,
-    "sponsorEquityInvested": 358.81657794041996,
+    "sponsorEquityInvested": 338.1877891733167,
     "sponsorExitEquity": 0,
     "valueCreationBridge": [
       {
         "label": "EBITDA Growth",
         "value": -258.74145285999987,
-        "pct": 0.7210967072512543
+        "pct": 0.7650821855291717
       },
       {
         "label": "Multiple Expansion",
         "value": -37.06292735700001,
-        "pct": 0.10329212649465197
+        "pct": 0.10959274268180558
       },
       {
         "label": "Debt Paydown",
         "value": -54.22552147967997,
-        "pct": 0.1511232334663308
+        "pct": 0.16034145293131835
       },
       {
         "label": "Cash Generation",
@@ -775,12 +775,22 @@
         "label": "Dividends",
         "value": 0,
         "pct": 0
+      },
+      {
+        "label": "Equity Cures",
+        "value": -43.18778917331667,
+        "pct": 0.12770357344624148
+      },
+      {
+        "label": "Loss Borne by Creditors",
+        "value": 40.59283599342487,
+        "pct": -0.12003046027371968
       }
     ]
   },
   "diagnostics": {
     "warnings": [
-      "Liquidity shortfall detected (max 51.56). Operating and debt-service shortfalls are funded by further sponsor equity (77.11 in all), counted in the returns; an optional dividend the cash cannot fund is not paid.",
+      "Liquidity shortfall detected (max 51.56). Operating and debt-service shortfalls before the exit year are funded by further equity, shared with management pro rata (63.82 in all through the exit, the exit year's settled from the sale), counted in the returns; an optional dividend the cash cannot fund is not paid.",
       "Dividend recap assumptions exceed available funding by 40.00 through exit. Unfunded recap is excluded from sponsor cash flows.",
       "Tranche \"Revolver\" matures in Year 5 with 60.00 outstanding. Add refinancing or assume repayment at maturity.",
       "Tranche \"Term Loan B\" matures in Year 7 with 418.50 outstanding. Add refinancing or assume repayment at maturity.",
@@ -940,8 +950,8 @@
       {
         "exitMultiple": 10,
         "exitYear": 7,
-        "irr": -0.7883296089172362,
-        "moic": 0.046858203949136465
+        "irr": -0.7069313697814941,
+        "moic": 0.01632026396061903
       },
       {
         "exitMultiple": 10.5,
@@ -959,19 +969,19 @@
         "exitMultiple": 10.5,
         "exitYear": 5,
         "irr": null,
-        "moic": 0.0029602850525922504
+        "moic": 0
       },
       {
         "exitMultiple": 10.5,
         "exitYear": 6,
-        "irr": -0.5981766090393068,
-        "moic": 0.07558862996815978
+        "irr": -0.5479110984802247,
+        "moic": 0.041732892565725516
       },
       {
         "exitMultiple": 10.5,
         "exitYear": 7,
-        "irr": -0.3653105125427247,
-        "moic": 0.13168403414360413
+        "irr": -0.34483507919311523,
+        "moic": 0.10619696826010806
       }
     ],
     "entryByExitMultiple": [
@@ -1003,7 +1013,7 @@
         "entryMultiple": 9,
         "exitMultiple": 10.5,
         "irr": -0.533897174835205,
-        "moic": 0.1085210546134399
+        "moic": 0.05957119007760104
       },
       {
         "entryMultiple": 9.5,
@@ -1033,7 +1043,7 @@
         "entryMultiple": 9.5,
         "exitMultiple": 10.5,
         "irr": -0.540442600250244,
-        "moic": 0.09226646125516623
+        "moic": 0.05023529365259913
       },
       {
         "entryMultiple": 10,
@@ -1063,7 +1073,7 @@
         "entryMultiple": 10,
         "exitMultiple": 10.5,
         "irr": -0.5463166999816895,
-        "moic": 0.08024685780939105
+        "moic": 0.043429150449860385
       },
       {
         "entryMultiple": 10.5,
@@ -1093,7 +1103,7 @@
         "entryMultiple": 10.5,
         "exitMultiple": 10.5,
         "irr": -0.5514355583190917,
-        "moic": 0.07099791921530024
+        "moic": 0.038247215466618904
       },
       {
         "entryMultiple": 11,
@@ -1123,7 +1133,7 @@
         "entryMultiple": 11,
         "exitMultiple": 10.5,
         "irr": -0.5561348381042481,
-        "moic": 0.06366064281217095
+        "moic": 0.03417006758826509
       }
     ],
     "growthByExitMargin": [
@@ -1142,20 +1152,20 @@
       {
         "revenueGrowth": 0.039999999999999994,
         "exitEbitdaMargin": 0.11,
-        "irr": -0.5430439872741699,
-        "moic": 0.07018356036819037
+        "irr": -0.5085546302795412,
+        "moic": 0.0440343085870011
       },
       {
         "revenueGrowth": 0.039999999999999994,
         "exitEbitdaMargin": 0.12,
-        "irr": -0.24203833389282237,
-        "moic": 0.2396076462660281
+        "irr": -0.23742296981811528,
+        "moic": 0.22695280005281168
       },
       {
         "revenueGrowth": 0.039999999999999994,
         "exitEbitdaMargin": 0.13,
-        "irr": -0.13286399459838874,
-        "moic": 0.46284080736384353
+        "irr": -0.13311574172973642,
+        "moic": 0.45492670667460133
       },
       {
         "revenueGrowth": 0.049999999999999996,
@@ -1167,25 +1177,25 @@
         "revenueGrowth": 0.049999999999999996,
         "exitEbitdaMargin": 0.1,
         "irr": null,
-        "moic": 0.01116913499028891
+        "moic": 0
       },
       {
         "revenueGrowth": 0.049999999999999996,
         "exitEbitdaMargin": 0.11,
-        "irr": -0.3271288642883302,
-        "moic": 0.16388684178296295
+        "irr": -0.31546458053588877,
+        "moic": 0.14443584476329832
       },
       {
         "revenueGrowth": 0.049999999999999996,
         "exitEbitdaMargin": 0.12,
-        "irr": -0.17557709121704107,
-        "moic": 0.35394938008315974
+        "irr": -0.17272395706176769,
+        "moic": 0.3463618964732917
       },
       {
         "revenueGrowth": 0.049999999999999996,
         "exitEbitdaMargin": 0.13,
-        "irr": -0.08889216232299814,
-        "moic": 0.5961264009153548
+        "irr": -0.08973131942749034,
+        "moic": 0.5902894476245636
       },
       {
         "revenueGrowth": 0.06,
@@ -1196,86 +1206,86 @@
       {
         "revenueGrowth": 0.06,
         "exitEbitdaMargin": 0.1,
-        "irr": -0.5055336647033692,
-        "moic": 0.09282354741203493
+        "irr": -0.4733939476013184,
+        "moic": 0.06324343791065036
       },
       {
         "revenueGrowth": 0.06,
         "exitEbitdaMargin": 0.11,
-        "irr": -0.23649989700317392,
-        "moic": 0.2637424951890705
+        "irr": -0.22919923019409183,
+        "moic": 0.25062977495759
       },
       {
         "revenueGrowth": 0.06,
         "exitEbitdaMargin": 0.12,
-        "irr": -0.12581507492065436,
-        "moic": 0.47596628025609805
+        "irr": -0.12388501358032235,
+        "moic": 0.4725330507295314
       },
       {
         "revenueGrowth": 0.06,
         "exitEbitdaMargin": 0.13,
-        "irr": -0.052220996856689544,
-        "moic": 0.7387471908605603
+        "irr": -0.053227985382080165,
+        "moic": 0.7327254930520474
       },
       {
         "revenueGrowth": 0.06999999999999999,
         "exitEbitdaMargin": 0.09,
         "irr": null,
-        "moic": 0.02040888611970731
+        "moic": 0
       },
       {
         "revenueGrowth": 0.06999999999999999,
         "exitEbitdaMargin": 0.1,
-        "irr": -0.3325833854675293,
-        "moic": 0.17945292964226256
+        "irr": -0.31731072616577155,
+        "moic": 0.15676963655346915
       },
       {
         "revenueGrowth": 0.06999999999999999,
         "exitEbitdaMargin": 0.11,
-        "irr": -0.17557709121704107,
-        "moic": 0.3701447852742071
+        "irr": -0.17020648574829111,
+        "moic": 0.3629074741736607
       },
       {
         "revenueGrowth": 0.06999999999999999,
         "exitEbitdaMargin": 0.12,
-        "irr": -0.08511595535278328,
-        "moic": 0.6061599187201648
+        "irr": -0.083857219696045,
+        "moic": 0.6057971929242891
       },
       {
         "revenueGrowth": 0.06999999999999999,
         "exitEbitdaMargin": 0.13,
-        "irr": -0.02016519546508798,
-        "moic": 0.8901229018237714
+        "irr": -0.02134001541137704,
+        "moic": 0.8835165070644876
       },
       {
         "revenueGrowth": 0.08,
         "exitEbitdaMargin": 0.09,
-        "irr": -0.5547082710266114,
-        "moic": 0.09481860632641355
+        "irr": -0.5123308372497559,
+        "moic": 0.059346917521282364
       },
       {
         "revenueGrowth": 0.08,
         "exitEbitdaMargin": 0.1,
-        "irr": -0.2466536979675294,
-        "moic": 0.271288521031274
+        "irr": -0.2360803184509278,
+        "moic": 0.2553790235560037
       },
       {
         "revenueGrowth": 0.08,
         "exitEbitdaMargin": 0.11,
-        "irr": -0.12841646194458017,
-        "moic": 0.483240842926099
+        "irr": -0.12422067642211923,
+        "moic": 0.48133978926808185
       },
       {
         "revenueGrowth": 0.08,
         "exitEbitdaMargin": 0.12,
-        "irr": -0.050207019805908304,
-        "moic": 0.7450664305256276
+        "irr": -0.049451778411865335,
+        "moic": 0.7464992587745114
       },
       {
         "revenueGrowth": 0.08,
         "exitEbitdaMargin": 0.13,
-        "irr": 0.008533977508544833,
-        "moic": 1.0501127815211733
+        "irr": 0.007275241851806553,
+        "moic": 1.0429529205617385
       }
     ]
   }
