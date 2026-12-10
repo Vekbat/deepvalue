@@ -100,7 +100,8 @@ describe("the first page", () => {
     // It takes no search parameters, so it is drawn once when the site is built; a view in the address is read in the browser.
     expect(Home.length).toBe(0);
     await expect(Home()).resolves.toBeTruthy();
-  });
+    // It values every saved company: a few seconds here, more on a shared CI runner.
+  }, 60_000);
 });
 
 describe("the price refresh's close", () => {

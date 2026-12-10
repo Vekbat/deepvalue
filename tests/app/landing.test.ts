@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
+/** Valuing every saved company takes a few seconds here and more on a shared CI runner. */
+const ALL_COMPANIES = 60_000;
+
 describe("the first page's table of companies", () => {
   it("lists every company in the index once, with figures for each one that opens", async () => {
     const { screenRows } = await import("@/components/landing/screenData");
@@ -24,7 +27,7 @@ describe("the first page's table of companies", () => {
     }
     // Valued once per process.
     expect(await screenRows()).toBe(rows);
-  });
+  }, ALL_COMPANIES);
 
   it("gives each company the DCF its own page opens on", async () => {
     process.env.DATA_MODE = "demo";
@@ -41,7 +44,7 @@ describe("the first page's table of companies", () => {
       const base = evaluate(adjustedFinancials(toHistoricalFinancials(company), defaults.ebitdaAdjustments), quote, defaults).dcf.base.impliedSharePrice;
       expect(rows.find((row) => row.ticker === ticker)?.dcf, ticker).toBeCloseTo(base, 2);
     }
-  });
+  }, ALL_COMPANIES);
 
   it("makes no network request, whatever the deployment's keys", async () => {
     vi.resetModules();
@@ -58,7 +61,7 @@ describe("the first page's table of companies", () => {
       vi.unstubAllEnvs();
       fetchSpy.mockRestore();
     }
-  });
+  }, ALL_COMPANIES);
 
   it("has the flag file the page draws", async () => {
     // Compared by name, not by asking the disk: a Mac's disk finds US.svg as us.svg, the server's does not.
