@@ -47,6 +47,11 @@ interface Candidate {
   price: number;
   /** Cash unless set. */
   consideration?: "stock" | "mixed";
+  /**
+   * Diluted shares in millions, where the filed count does not cover the shares the offer is for (a company with a
+   * second class of units, say): equity value as the release states it, over the offer price.
+   */
+  dilutedShares?: number;
 }
 
 // Offers for US-listed companies that file US GAAP statements, 2015 to 2025: cash unless marked.
@@ -190,7 +195,8 @@ const CANDIDATES: Candidate[] = [
   { target: "Medallia", acquirer: "Thoma Bravo", announced: "2021-07-26", price: 34 },
   { target: "Cornerstone OnDemand", acquirer: "Clearlake Capital", announced: "2021-08-05", price: 57.5 },
   { target: "Inovalon", acquirer: "Nordic Capital", announced: "2021-08-19", price: 41 },
-  { target: "McAfee", acquirer: "Advent International", announced: "2021-11-08", price: 26 },
+  // The filed diluted count is Class A only; the release values the equity at about $12 billion, so 12,000 / 26.
+  { target: "McAfee", acquirer: "Advent International", announced: "2021-11-08", price: 26, dilutedShares: 461.54 },
   { target: "Zix", acquirer: "OpenText", announced: "2021-11-08", price: 8.5 },
   { target: "Mimecast", acquirer: "Permira", announced: "2021-12-07", price: 80 },
   { target: "Bottomline", acquirer: "Thoma Bravo", announced: "2021-12-17", price: 57 },
@@ -527,6 +533,17 @@ function asFiledBy(facts: CompanyFactsJson, day: string): CompanyFactsJson {
   return out;
 }
 
+/**
+ * Diluted shares in millions, brought back to scale where a filer's tags reach the mapping a thousand (or a million)
+ * times too large: Ping Identity's, TEGNA's, Boingo's, Cambrex's, Exar's and McAfee's did. No target in the list has
+ * more than 20 billion shares.
+ */
+export function plausibleShares(millions: number): number {
+  let shares = millions;
+  while (shares > 20_000) shares /= 1000;
+  return shares;
+}
+
 const pad = (cik: string): string => cik.replace(/\D/g, "").padStart(10, "0");
 
 async function main(): Promise<void> {
@@ -636,7 +653,8 @@ async function main(): Promise<void> {
         const missing = [figures.dilutedShares === null && "shares", figures.netDebtAndOtherClaims === null && "net debt", (figures.revenue ?? 0) <= 0 && "revenue"].filter(Boolean).join(", ");
         throw new Error(`the filings before the deal lack ${missing}${figures.netDebtAndOtherClaims === null ? ` (interest expense ${(interest / 1e6).toFixed(0)}m on revenue ${(revenue / 1e6).toFixed(0)}m)` : ""}`);
       }
-      const equityValue = (candidate.price * figures.dilutedShares) / 1e6;
+      const dilutedShares = candidate.dilutedShares ?? plausibleShares(figures.dilutedShares / 1e6);
+      const equityValue = candidate.price * dilutedShares;
       const enterpriseValue = equityValue + figures.netDebtAndOtherClaims / 1e6;
       const ebitdaAsFiled = figures.ebitda === null ? null : figures.ebitda / 1e6;
       const stockCompensation = figures.stockCompensation == null ? null : figures.stockCompensation / 1e6;
@@ -665,7 +683,7 @@ async function main(): Promise<void> {
         ebitdaAsFiled: round1(ebitdaAsFiled),
         stockCompensation: round1(stockCompensation),
         ...(stated ? { ebitdaWords: stated.words, ebitdaSource: proxy!.url } : {}),
-        dilutedShares: Math.round((figures.dilutedShares / 1e6) * 100) / 100,
+        dilutedShares: Math.round(dilutedShares * 100) / 100,
         netDebtAndOtherClaims: Math.round((figures.netDebtAndOtherClaims / 1e6) * 10) / 10,
         ...(debtTakenAsNone ? { debtTakenAsNone: true } : {}),
         period: figures.period,
