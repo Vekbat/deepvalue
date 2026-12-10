@@ -1,4 +1,4 @@
-import { MARKS } from "./marks";
+import { MARK_BOX, MARKS } from "./marks";
 
 /**
  * A company's mark in the page's ink, where Simple Icons carries one, or its name set in type where it does not, so
@@ -8,7 +8,7 @@ export function CompanyMark({ ticker, name, className = "h-6" }: { ticker: strin
   const path = MARKS[ticker];
   if (path) {
     return (
-      <svg viewBox="0 0 24 24" role="img" aria-label={name} className={`${className} w-auto shrink-0 fill-current`}>
+      <svg viewBox={MARK_BOX[ticker] ?? "0 0 24 24"} role="img" aria-label={name} className={`${className} w-auto max-w-[5.5rem] shrink-0 fill-current`}>
         <path d={path} />
       </svg>
     );

@@ -16,9 +16,10 @@ const SECURITY_HEADERS = [
 const READS_SNAPSHOTS = ["/company/[ticker]", "/api/company/[ticker]", "/api/peer/[ticker]", "/api/peers", "/api/search"];
 
 /**
- * The home page reads only the featured companies' snapshots: its example is one of them, and its wall values all 25
- * (peers' figures come from one bundled file, not their snapshots). Next matches these keys as substrings of each route,
- * so a key of "/" is every route's: it carries these files, about 4 MB, rather than the folder's 60.
+ * The featured companies: the home page's example is one of them and its wall values all 25. The home page imports
+ * loadSnapshot, so file tracing already gives it the whole folder, as it does the routes above; there is no key for
+ * it here. Next matches these keys as substrings of each route's name, so a key of "/" would load every route,
+ * the AI and upload ones too, with the files listed under it.
  */
 const universe = JSON.parse(readFileSync(join(process.cwd(), "src/data/universe/companies.json"), "utf8")) as {
   entries: { ticker: string; featured?: boolean }[];
@@ -28,10 +29,9 @@ export const HOME_SNAPSHOTS = universe.entries.filter((entry) => entry.featured)
 const nextConfig: NextConfig = {
   // The saved company snapshots are read from disk at request time (src/data/providers/demo.ts), so the functions
   // that read them carry the folder; they are not imported, which would compile them into the bundle as well.
-  // The AI, upload and text pages do not read them and do not carry its 60 MB.
+  // The AI, upload and text routes do not read them and do not carry its 60 MB.
   outputFileTracingIncludes: {
     ...Object.fromEntries(READS_SNAPSHOTS.map((route) => [route, ["src/data/demo/*.json"]])),
-    "/": HOME_SNAPSHOTS,
   },
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];

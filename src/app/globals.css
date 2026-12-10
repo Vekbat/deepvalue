@@ -767,6 +767,27 @@ input[list]::-webkit-calendar-picker-indicator {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* A small phone: the search must clear the sources bar at the foot of the first screen. */
+@media (max-width: 22.5rem) {
+  .landing-hero {
+    padding-top: 1.5rem;
+  }
+  .landing-hero .landing-display {
+    margin-top: 1rem;
+  }
+  /* On a 320 × 568 phone the search has to clear the Sources dock in the first screen: the other currencies are named
+     again in the coverage section below, so their flags give way here. */
+  .landing-hero-currencies {
+    display: none;
+  }
+  .landing-hero-deck {
+    margin-top: 1rem;
+    line-height: 1.5;
+  }
+  .landing-hero-search {
+    margin-top: 1.25rem;
+  }
+}
 /* The traced figure: a printed number with its footnote, ruled like an exhibit. */
 .landing-trace {
   padding: 1.5rem;
@@ -781,7 +802,7 @@ input[list]::-webkit-calendar-picker-indicator {
   background: linear-gradient(to right, var(--claret) 0 2.5rem, var(--rule) 2.5rem);
 }
 .landing-display {
-  font-size: clamp(2.375rem, 1.2rem + 4.6vw, 5.25rem);
+  font-size: clamp(2rem, 1.2rem + 4.6vw, 5.25rem);
   line-height: 0.98;
   font-weight: 700;
   font-stretch: 92%;
@@ -844,7 +865,7 @@ input[list]::-webkit-calendar-picker-indicator {
   gap: 0.5rem;
   height: 2.25rem;
   padding-inline: 0.75rem;
-  border: 1px solid var(--rule-strong);
+  border: 1px solid var(--field-border);
   border-radius: var(--radius-control);
   background: var(--paper);
 }
@@ -971,7 +992,7 @@ input[list]::-webkit-calendar-picker-indicator {
   display: block;
   max-width: 28rem;
   padding: 1.25rem;
-  border: 1px solid var(--rule-strong);
+  border: 1px solid var(--field-border);
   border-top: 2px solid var(--ink);
   background: var(--panel);
 }
@@ -995,8 +1016,24 @@ input[list]::-webkit-calendar-picker-indicator {
   }
 }
 /* With no pointer to hover, the readout has nothing to read: each cell's figures are in its name for assistive technology. */
+/* On a tinted cell the 52-week hairline takes the second ink, to keep 3:1 against the tint. */
+.landing-cell:hover .bg-chart-context,
+.landing-cell:focus-visible .bg-chart-context {
+  background: var(--ink-2);
+}
+/* Where nothing can be pointed at, each cell prints its price and base-case DCF instead of the readout above. */
+.landing-cell-figures {
+  display: none;
+}
 @media (hover: none) {
   .landing-readout {
     display: none;
+  }
+  .landing-cell-figures {
+    display: block;
+    margin-top: -0.75rem;
+    font-size: var(--text-note);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-2);
   }
 }

@@ -294,7 +294,11 @@ function FigureCell({ id, rowLabel, columnLabel, cell, row, column, selected, ta
   const select = (): void => {
     store.getState().select({ id, label: rowLabel, period: columnLabel, display, source: cell.source });
     // A sheet may rise over the foot of the screen as the figure is chosen; once it has, keep the figure above it.
-    window.setTimeout(() => buttonRef.current?.scrollIntoView({ block: "nearest" }), 240);
+    // Beside a standing panel nothing rises, so the page is left where it is.
+    window.setTimeout(() => {
+      const sheet = document.querySelector<HTMLElement>(".sources-sheet");
+      if (sheet && getComputedStyle(sheet).position === "fixed") buttonRef.current?.scrollIntoView({ block: "nearest" });
+    }, 240);
   };
 
   // When the selected figure is recomputed or edited, the sources panel follows it.

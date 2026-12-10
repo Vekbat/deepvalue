@@ -132,7 +132,7 @@ export function SourcesDock({ headline, covered = false }: { headline: string | 
       inert={covered || undefined}
       className="fixed inset-x-0 bottom-0 z-30 flex h-10 items-center justify-between border-t border-rule-strong bg-panel px-4 text-left min-[73.8125rem]:hidden"
     >
-      <span>
+      <span className="min-w-0 truncate">
         <span className="font-semibold">Sources</span>
         <span className="text-ink-2"> · select any figure to see where it comes from</span>
       </span>

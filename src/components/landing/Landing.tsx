@@ -2,7 +2,7 @@
 
 import { ArrowRight, FileUp, Minus, Plus } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
 import { CompanySearch, LegalLinks, ThemeToggle } from "@/components/shell/Rail";
 import { Leader, SourcesColumn } from "@/components/shell/SourcesPanel";
 import { Wordmark } from "@/components/shell/Wordmark";
@@ -15,6 +15,8 @@ import type { SourcedValue } from "@/data/model";
 import { VALUATION_CASES, type ValuationCase } from "@/engines/shared/defaults";
 import { caveatsFor } from "@/workspace/caveats";
 import { multiple, percent } from "@/workspace/format";
+import { netDebtAsValued } from "@/workspace/model";
+import { claimsAhead } from "@/workspace/peers";
 import { atStartingValues, setDcfSetting } from "@/workspace/store";
 import { CASE_LABEL } from "@/workspace/tables/dcf";
 import { estimateNote, figureSource, periodLabel } from "@/workspace/tables/statements";
@@ -52,12 +54,15 @@ const model = (value: number | null | undefined, kind: SheetCell["kind"], formul
 
 /** The tear sheet's figures, on the case in view: each a cell that shows its filing or its formula. */
 function useTearRows(activeCase: ValuationCase): SheetRow[] {
-  const { company, quote, results, comps, fieldNotes, subject } = useWorkspace();
+  const { company, quote, results, comps, fieldNotes, subject, financials } = useWorkspace();
+  const investmentsAsCash = useWorkspaceState((state) => state.inputs.investmentsAsCash);
+  const dcfInputs = useWorkspaceState((state) => state.inputs.dcf);
   const name = company.identity.name;
   const caveats = useMemo(() => caveatsFor(company, fieldNotes), [company, fieldNotes]);
   const income = company.ltm.incomeStatement ?? company.annual.incomeStatements.at(-1) ?? null;
-  const balance = company.ltm.balanceSheet ?? company.annual.balanceSheets.at(-1) ?? null;
   const period = income ? periodLabel(income) : "Latest";
+  // Net debt as the company's Overview and the DCF's bridge take it, not the filed debt less cash beside it.
+  const netDebt = useMemo(() => netDebtAsValued(financials, { investmentsAsCash, dcf: dcfInputs }), [financials, investmentsAsCash, dcfInputs]);
 
   return useMemo((): SheetRow[] => {
     const filed = (value: SourcedValue | null | undefined, label: string, line: string): SheetCell => ({
@@ -66,6 +71,8 @@ function useTearRows(activeCase: ValuationCase): SheetRow[] {
       source: figureSource(company, value ?? null, `${label} is not available from the company's filings for this period.`, estimateNote(caveats, line, value, income)),
     });
     const evEbitda = comps.result.implied.find((range) => range.kind === "evEbitda");
+    // The comparables' own inputs: adjusted EBITDA and the claims ahead of the equity, as compsFor took them.
+    const claims = claimsAhead(subject, investmentsAsCash);
     const sponsor = results.sponsorPrice[activeCase];
     const dcf = results.dcf[activeCase];
     const caseName = CASE_LABEL[activeCase].toLowerCase();
@@ -73,7 +80,7 @@ function useTearRows(activeCase: ValuationCase): SheetRow[] {
       { key: "band-company", label: `${name}, ${period}, $ millions` },
       { key: "revenue", label: "Revenue", cells: [filed(income?.revenue, "Revenue", "revenue")] },
       { key: "ebitda", label: "EBITDA", cells: [filed(income?.ebitda, "EBITDA", "ebitda")] },
-      { key: "netDebt", label: "Net debt", cells: [filed(balance?.netDebt, "Net debt", "netDebt")] },
+      { key: "netDebt", label: "Net debt", cells: [model(netDebt.value, "millions", netDebt.formula, undefined, netDebt.terms)] },
       { key: "band-share", label: "Per share" },
       {
         key: "price",
@@ -105,15 +112,21 @@ function useTearRows(activeCase: ValuationCase): SheetRow[] {
           model(evEbitda?.mid.perShare, "perShare", "The peers' median EV / EBITDA applied to this company's EBITDA, less its net debt and other claims, over its diluted shares.", undefined,
             tape(
               term("Peers' median EV / EBITDA", evEbitda?.mid.multiple, "multiple", "model"),
-              term("EBITDA, $ millions", income?.ebitda ? income.ebitda.value / MILLION : null, "millions", income?.ebitda?.source.kind === "derived" ? "derived" : "reported", "×"),
-              term("Net debt and other claims", subject.netDebtAndOtherClaims !== null ? subject.netDebtAndOtherClaims / MILLION : null, "millions", "derived", "−"),
+              term(
+                subject.ebitda !== null && income?.ebitda && Math.abs(subject.ebitda - income.ebitda.value) > 0.5 * MILLION ? "Adjusted EBITDA, $ millions" : "EBITDA, $ millions",
+                subject.ebitda !== null ? subject.ebitda / MILLION : null,
+                "millions",
+                income?.ebitda?.source.kind === "reported" && subject.ebitda === income.ebitda.value ? "reported" : "derived",
+                "×",
+              ),
+              term("Net debt and other claims", claims !== null ? claims / MILLION : null, "millions", "derived", "−"),
               term("Diluted shares, millions", subject.dilutedShares !== null ? subject.dilutedShares / MILLION : null, "shares", "reported", "÷"),
             ),
           ),
         ],
       },
     ];
-  }, [company, caveats, income, balance, comps, results, quote, name, period, subject, activeCase]);
+  }, [company, caveats, income, comps, results, quote, name, period, subject, activeCase, netDebt, investmentsAsCash]);
 }
 
 /** The case in view and one assumption to change: the first thing on the page that answers back. */
@@ -123,7 +136,9 @@ function Controls() {
   const growth = useWorkspaceState((state) => state.inputs.dcf.terminalGrowthRate);
   const wacc = results.dcf[activeCase].wacc.wacc;
   const step = (direction: 1 | -1) => (): void => {
-    const next = Math.round((growth + direction * GROWTH_STEP) * 10_000) / 10_000;
+    // A quarter point a step, stopping at the ends: from an edit of 2.60% the last step down lands on 0%, not 0.10%.
+    const stepped = Math.round((growth + direction * GROWTH_STEP) * 10_000) / 10_000;
+    const next = Math.min(GROWTH_RANGE[1], Math.max(GROWTH_RANGE[0], stepped));
     store.getState().edit((inputs) => setDcfSetting(inputs, "terminalGrowthRate", next));
   };
   const stepper =
@@ -139,13 +154,13 @@ function Controls() {
       />
       <div role="group" aria-label="Terminal growth" className="flex items-center gap-2">
         <span className="text-ink-2">Terminal growth</span>
-        <button type="button" aria-label="Lower terminal growth by a quarter point" className={stepper} onClick={step(-1)} disabled={growth - GROWTH_STEP < GROWTH_RANGE[0] - 1e-9}>
+        <button type="button" aria-label="Lower terminal growth by a quarter point" className={stepper} onClick={step(-1)} disabled={growth <= GROWTH_RANGE[0] + 1e-9}>
           <Minus aria-hidden size={14} strokeWidth={2} />
         </button>
         <output aria-live="polite" className="w-14 text-center font-semibold text-input tabular-nums underline decoration-dotted underline-offset-4">
           {percent(growth, 2)}
         </output>
-        <button type="button" aria-label="Raise terminal growth by a quarter point" className={stepper} onClick={step(1)} disabled={growth + GROWTH_STEP > GROWTH_RANGE[1] + 1e-9}>
+        <button type="button" aria-label="Raise terminal growth by a quarter point" className={stepper} onClick={step(1)} disabled={growth >= GROWTH_RANGE[1] - 1e-9}>
           <Plus aria-hidden size={14} strokeWidth={2} />
         </button>
       </div>
@@ -155,10 +170,11 @@ function Controls() {
 }
 
 /** One real company's valuation, live: the football field, the figures behind it, each traceable, and two controls. */
-function Spread() {
+function Spread({ sectionRef }: { sectionRef: RefObject<HTMLElement | null> }) {
   const { company, quote, store } = useWorkspace();
-  const { field, titleFor } = useFootballField();
   const activeCase = useWorkspaceState((state) => state.inputs.activeCase);
+  // The bars, and the title that reads them, follow the case picked above them, as the table does.
+  const { field, titleFor } = useFootballField(activeCase);
   const edited = useWorkspaceState((state) => !atStartingValues(state.inputs, state.defaults));
   const rows = useTearRows(activeCase);
   const name = company.identity.name;
@@ -173,7 +189,7 @@ function Spread() {
       basis: range.basis,
       low: range.low,
       high: range.high,
-      ...(range.mid !== null ? { mid: range.mid, midLabel: range.method === "dcf" ? "Base case" : "Median" } : {}),
+      ...(range.mid !== null ? { mid: range.mid, midLabel: range.method === "dcf" ? `${CASE_LABEL[activeCase]} case` : "Median" } : {}),
       context: range.method === "market",
       sample: range.illustrative,
       onSelect: cell ? selectCell(cell) : undefined,
@@ -181,7 +197,7 @@ function Spread() {
   });
 
   return (
-    <section aria-labelledby="spread-title" className="min-w-0 px-[var(--landing-gutter)] py-12 max-[47.5rem]:py-8">
+    <section ref={sectionRef} aria-labelledby="spread-title" className="min-w-0 px-[var(--landing-gutter)] py-12 max-[47.5rem]:py-8">
       <p className="landing-kicker">A live valuation, on {name}&apos;s own filings</p>
       <h2 id="spread-title" className="mt-2 max-w-[38ch] text-[clamp(1.25rem,1rem+1vw,1.875rem)] leading-[1.15] font-semibold tracking-[-0.02em] text-balance">
         {title}
@@ -239,17 +255,17 @@ const ledger = ({ saved, withNotes, underReview = 0, differentLens = 0 }: Covera
   {
     figure: `${saved}`,
     claim: "Companies whose statements add up",
-    evidence: `A company opens here only once every balance sheet balances and every cash flow statement sums to the change in cash${
-      withNotes > 0 ? `, ${withNotes} with one stated exception` : ""
-    }. Lines a company does not file are estimated and marked as estimates.${underReview > 0 ? ` ${underReview} open with figures under review, the reason on the page.` : ""}${
+    evidence: `A company opens here only once every balance sheet balances and every cash flow statement sums to the change in cash. Lines a company does not file are estimated and marked as estimates${
+      withNotes > 0 ? `; ${withNotes} open with a note on what their filings lack, such as a line not tagged or a short history` : ""
+    }.${underReview > 0 ? ` ${underReview} open with figures under review, the reason on the page.` : ""}${
       differentLens > 0 ? ` ${differentLens} are valued on a different lens: utilities, managed care, captive finance.` : ""
     }`,
   },
   {
     figure: "58 of 58",
-    claim: "Deal terms read by Claude, found in the text",
+    claim: "Deal terms read correctly by Claude",
     evidence:
-      "Fields read correctly and none invented, on six acquisition announcements filed with the SEC (Claude Sonnet 5.5, Dec 8, 2026). Each comes with the passage it was read from, kept only if that passage holds the number.",
+      "Fields read correctly and none invented, on six acquisition announcements filed with the SEC (Claude Sonnet 5.5, Dec 8, 2026). Each figure comes with the passage it was read from and is kept only if that passage holds the number: all 17 returned were.",
   },
   {
     figure: "1,600+",
@@ -344,37 +360,27 @@ interface LandingProps {
 function LandingPage({ companies, coverage, currencyFlags, wall, upload, directory }: LandingProps) {
   const { company, store } = useWorkspace();
   const ticker = company.identity.ticker;
+  // The leader line runs inside the live valuation's own column, then across to the sources panel.
   const scrollRef = useRef<HTMLElement>(null);
 
   // Where there is room for the sources panel, the page opens with the DCF's figure selected,
-  // so the line from a number to its source is drawn before anything is clicked.
+  // so the line from a number to its source is drawn before anything is clicked. Beside the panel a selection
+  // does not scroll (only a rising sheet does), so the page stays on the search and focus stays where it is.
   useEffect(() => {
     if (!window.matchMedia("(min-width: 73.8125rem)").matches) return;
-    // Selecting a figure scrolls it into view; here the page stays where it opened, on the search, unless the visitor moves it.
-    let moved = false;
-    const onMove = (): void => {
-      moved = true;
-    };
-    const events = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
-    for (const name of events) window.addEventListener(name, onMove, { passive: true, once: true });
-    let timer: ReturnType<typeof setTimeout> | undefined;
     const frame = requestAnimationFrame(() => {
       if (store.getState().selected) return;
-      const top = window.scrollY;
       document.querySelector<HTMLButtonElement>(`[data-cell-id="${CELL.dcf}"]`)?.click();
-      timer = setTimeout(() => {
-        if (!moved && window.scrollY !== top) window.scrollTo({ top, behavior: "instant" });
-      }, 300);
     });
-    return () => {
-      cancelAnimationFrame(frame);
-      clearTimeout(timer);
-      for (const name of events) window.removeEventListener(name, onMove);
-    };
+    return () => cancelAnimationFrame(frame);
   }, [store, ticker]);
 
   return (
-    <div className="landing min-h-dvh bg-paper text-ink">
+    // Below the panel's breakpoint the sources bar, or the sheet it opens, sits over the foot of the page: the page ends above it.
+    <div className="landing min-h-dvh bg-paper text-ink max-[73.75rem]:pb-[max(var(--sheet-h,0px),2.5rem)]">
+      <a href="#main" className="sr-only z-50 rounded-control bg-paper px-3 py-2 font-semibold text-ink focus:not-sr-only focus:fixed focus:top-2 focus:left-2">
+        Skip to the content
+      </a>
       <header className="on-shell border-b border-shell-rule bg-shell text-shell-ink">
         <div className="landing-inner flex h-14 items-center gap-6 max-[30rem]:gap-3">
           <Link href="/" aria-label="DeepValue, the first page" className="mr-auto">
@@ -396,7 +402,7 @@ function LandingPage({ companies, coverage, currencyFlags, wall, upload, directo
         </div>
       </header>
 
-      <main ref={scrollRef}>
+      <main id="main" tabIndex={-1} className="outline-none">
         <section aria-labelledby="landing-title" className="landing-hero">
           <div className="landing-inner landing-hero-grid">
             <div className="min-w-0">
@@ -405,10 +411,11 @@ function LandingPage({ companies, coverage, currencyFlags, wall, upload, directo
                 <Flag code="us" /> SEC EDGAR · US dollars
               </span>
               <span aria-hidden className="h-3 w-px bg-rule-strong max-[40rem]:hidden" />
-              <span className="flex flex-wrap items-center gap-1.5">
+              <span className="landing-hero-currencies flex flex-wrap items-center gap-1.5">
                 {currencyFlags.map((entry) => (
                   <Flag key={entry.currency} code={entry.flag} />
                 ))}
+                <span className="sr-only">; {currencyFlags.map((entry) => entry.currency).join(", ")}, </span>
                 <span className="ml-0.5">or any annual report you upload, in its own currency</span>
               </span>
             </p>
@@ -417,12 +424,12 @@ function LandingPage({ companies, coverage, currencyFlags, wall, upload, directo
               <br />
               <span className="text-claret">Every number</span> traced to its filing.
             </h1>
-            <p className="mt-6 max-w-[62ch] text-[clamp(0.9375rem,0.85rem+0.35vw,1.125rem)] leading-relaxed text-ink-2 [text-wrap:pretty]">
+            <p className="landing-hero-deck mt-6 max-w-[62ch] text-[clamp(0.9375rem,0.85rem+0.35vw,1.125rem)] leading-relaxed text-ink-2 [text-wrap:pretty]">
               A discounted cash flow, trading comparables, precedent transactions and a leveraged buyout for {coverage.saved} S&amp;P 500 companies, on
               one set of financials from their SEC filings. Select any figure to see the filing and tag it came from, or the formula that made it. No
               sign-up, no key.
             </p>
-            <div className="mt-8 flex max-w-[54rem] gap-3 max-[40rem]:flex-col">
+            <div className="landing-hero-search mt-8 flex max-w-[54rem] gap-3 max-[40rem]:flex-col">
               <div className="min-w-0 flex-1">
                 <CompanySearch variant="hero" />
               </div>
@@ -462,7 +469,7 @@ function LandingPage({ companies, coverage, currencyFlags, wall, upload, directo
         </section>
 
         <div className="landing-spread">
-          <Spread />
+          <Spread sectionRef={scrollRef} />
           <div className="landing-sources">
             <SourcesColumn headline={CELL.dcf} readOnly />
           </div>
@@ -474,8 +481,8 @@ function LandingPage({ companies, coverage, currencyFlags, wall, upload, directo
         <div className="landing-band">
           <div className="landing-inner">{directory}</div>
         </div>
-        <Colophon />
       </main>
+      <Colophon />
       <Leader scrollContainer={scrollRef} view={`landing-${ticker}`} />
     </div>
   );

@@ -15,10 +15,13 @@ const scale = (company: WallCompany) => {
   return (value: number): number => ((value - low) / span) * 100;
 };
 
+const dateFormat = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const onDate = (iso: string): string => dateFormat.format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
+
 /** In words, what a cell's gauge draws: read out above the wall, and the link's name for assistive technology. */
 const readout = (company: WallCompany): string =>
   [
-    `${company.name}: ${perShare(company.price)} a share`,
+    `${company.name}: ${perShare(company.price)} a share on ${onDate(company.asOf)}`,
     `52-week range ${perShare(company.yearLow)} to ${perShare(company.yearHigh)}`,
     company.dcf ? `DCF ${perShare(company.dcf.downside)} to ${perShare(company.dcf.upside)}, base case ${perShare(company.dcf.base)}` : "no DCF range",
     company.note === "different lens" ? "valued on a different lens" : company.note === "under review" ? "figures under review" : null,
@@ -73,6 +76,11 @@ export function Wall({ companies }: { companies: WallCompany[] }) {
                 </span>
               </span>
               <Gauge company={company} />
+              {/* Where nothing can be pointed at, the two figures that matter are printed in the cell. */}
+              <span aria-hidden className="landing-cell-figures">
+                {perShare(company.price)}
+                {company.dcf ? ` · DCF ${perShare(company.dcf.base)}` : ""}
+              </span>
             </Link>
           </li>
         ))}

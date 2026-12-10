@@ -6,6 +6,7 @@ import { buildFootballField, METHOD_LABEL, type FootballField, type MissingRange
 import { percent, perShare } from "@/workspace/format";
 import { MULTIPLE_LABEL } from "@/engines/comps/engine";
 import { latest } from "@/engines/shared/financials";
+import type { ValuationCase } from "@/engines/shared/defaults";
 import { headlineLens, type HeadlineLens } from "@/workspace/lens";
 import { dcfRange, dcfRangeBasis, SPONSOR_RETURN_BAND } from "@/workspace/model";
 import { relativeRanges } from "@/workspace/relative";
@@ -16,18 +17,20 @@ const COUNT_WORD: Record<number, string> = { 3: "Three", 4: "Four", 5: "Five" };
  * The football field for the open company: a bar for every method that has a
  * result, a reason for every one that has none, and the takeaway title that
  * says what the bars show. Shared by the Overview and the landing page's tear
- * sheet, so both say the same thing about the same numbers.
+ * sheet, so both say the same thing about the same numbers. The Overview draws the base case; the landing page draws
+ * the case its reader picked, so the bars move with the table beside them.
  */
-export function useFootballField(): { field: FootballField; titleFor: (shown: FootballField) => string; lens: HeadlineLens } {
+export function useFootballField(valuationCase: ValuationCase = "base"): { field: FootballField; titleFor: (shown: FootballField) => string; lens: HeadlineLens } {
   const { company, quote, results, comps, precedents, lens: companyLens, financials } = useWorkspace();
   const deals = useWorkspaceState((state) => state.inputs.deals);
   const name = company.identity.name;
 
-  const base = results.dcf.base.impliedSharePrice;
-  const range = useMemo(() => dcfRange(results.dcf.base), [results.dcf.base]);
-  const rangeBasis = useMemo(() => dcfRangeBasis(results.dcf.base), [results.dcf.base]);
-  const dcfWorks = results.dcf.base.projectedFinancials.length > 0 && Number.isFinite(base) && range !== null;
-  const sponsor = results.sponsorPrice.base;
+  const dcf = results.dcf[valuationCase];
+  const base = dcf.impliedSharePrice;
+  const range = useMemo(() => dcfRange(dcf), [dcf]);
+  const rangeBasis = useMemo(() => dcfRangeBasis(dcf, `${valuationCase.charAt(0).toUpperCase()}${valuationCase.slice(1)} case`), [dcf, valuationCase]);
+  const dcfWorks = dcf.projectedFinancials.length > 0 && Number.isFinite(base) && range !== null;
+  const sponsor = results.sponsorPrice[valuationCase];
 
   const field = useMemo(() => {
     const ranges: ValuationRange[] = [];
@@ -72,7 +75,7 @@ export function useFootballField(): { field: FootballField; titleFor: (shown: Fo
   // Where the headline leads: the comparables for a utility, managed care, a company under review, negative EBITDA
   // or a DCF resting more than 90% on its terminal value; the DCF otherwise.
   const ltmEbitda = (financials.ltm.incomeStatement ?? latest(financials.annual.incomeStatements))?.ebitda ?? null;
-  const terminalShare = results.dcf.base.terminalValue.tvAsPctOfEV;
+  const terminalShare = dcf.terminalValue.tvAsPctOfEV;
   const lens = useMemo(
     () => headlineLens(companyLens, { ltmEbitda, terminalShare: Number.isFinite(terminalShare) ? terminalShare : null }),
     [companyLens, ltmEbitda, terminalShare],
@@ -114,7 +117,7 @@ export function useFootballField(): { field: FootballField; titleFor: (shown: Fo
     if (lboRange) {
       return `The DCF puts ${name} at ${perShare(dcfRange.low)} to ${perShare(dcfRange.high)} a share; a buyout supports ${perShare(lboRange.low)} to ${perShare(lboRange.high)}${against}`;
     }
-    return `The DCF puts ${name} at ${perShare(dcfRange.low)} to ${perShare(dcfRange.high)} a share${against || `, with ${perShare(base)} in the base case`}`;
+    return `The DCF puts ${name} at ${perShare(dcfRange.low)} to ${perShare(dcfRange.high)} a share${against || `, with ${perShare(base)} in the ${valuationCase} case`}`;
   };
 
   return { field, titleFor, lens };

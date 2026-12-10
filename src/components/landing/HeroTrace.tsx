@@ -39,14 +39,14 @@ export function HeroTrace() {
           {source.form} filed {onDate(source.filed)}
         </dd>
         <dt className="text-ink-3">Tag</dt>
-        <dd className="truncate font-semibold text-ink">{source.tag}</dd>
+        <dd className="font-semibold break-all text-ink">{source.tag}</dd>
         <dt className="text-ink-3">Period</dt>
         <dd className="tabular-nums">
           {source.start ? `${onDate(source.start)} to ` : ""}
           {onDate(source.end)}
         </dd>
         <dt className="text-ink-3">Accession</dt>
-        <dd className="truncate tabular-nums">{source.accession}</dd>
+        <dd className="break-all tabular-nums">{source.accession}</dd>
       </dl>
       <figcaption id="trace-caption" className="mt-4">
         <a href={source.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-claret hover:underline">

@@ -309,6 +309,8 @@ export const LINE_RULES: LineRule[] = [
     "MarketableSecuritiesCurrent",
     "AvailableForSaleSecuritiesDebtSecuritiesCurrent",
     "OtherShortTermInvestments",
+    // Marketable debt securities on their own line, where no investments total is tagged (NVIDIA's $34bn).
+    "DebtSecuritiesCurrent",
   ]),
   usd("balance", "accountsReceivable", [
     "AccountsReceivableNetCurrent",

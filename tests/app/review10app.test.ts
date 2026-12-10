@@ -126,12 +126,19 @@ describe("Reset", () => {
 });
 
 describe("snapshot tracing", () => {
-  it("carries the featured companies' snapshots on the home page, the example companies among them", async () => {
+  it("lists the example companies among the featured snapshots", async () => {
     const { TEAR_SHEET_COMPANIES } = await import("@/components/landing/companies");
-    const { FEATURED } = await import("@/data/universe/directory");
+    const { HOME_SNAPSHOTS } = await import("../../next.config");
+    expect(HOME_SNAPSHOTS.length).toBe(25);
+    for (const ticker of TEAR_SHEET_COMPANIES) expect(HOME_SNAPSHOTS).toContain(`src/data/demo/${ticker}.json`);
+  });
+
+  it("adds the snapshot folder only to the routes that read it, never under a key every route matches", async () => {
     const config = (await import("../../next.config")).default;
-    const home = (config.outputFileTracingIncludes ?? {})["/"] ?? [];
-    expect([...home].sort()).toEqual(FEATURED.map((entry) => `src/data/demo/${entry.ticker}.json`).sort());
-    for (const ticker of TEAR_SHEET_COMPANIES) expect(home).toContain(`src/data/demo/${ticker}.json`);
+    const keys = Object.keys(config.outputFileTracingIncludes ?? {});
+    // Next matches each key as a substring of the route's name, so "/" (or "/*") would be every route's.
+    expect(keys).not.toContain("/");
+    expect(keys).not.toContain("/*");
+    expect(keys).toContain("/company/[ticker]");
   });
 });

@@ -223,6 +223,12 @@ describe("figures checked against the filings by hand", () => {
     expect(value(annual("JNJ", 2025).income?.researchAndDevelopmentExpenses)).toBe(14_665_000_000);
   });
 
+  it("NVIDIA's marketable debt securities count as short-term investments, from its July 2026 10-Q", () => {
+    // Tagged only as DebtSecuritiesCurrent: before it was mapped, $34bn was left out of the DCF's net debt.
+    const sheet = snapshots.get("NVDA")!.financials.ltm.balanceSheet;
+    expect(sheet?.shortTermInvestments).toMatchObject({ value: 34_143_000_000, source: { kind: "reported", tag: "DebtSecuritiesCurrent", end: "2026-07-26" } });
+  });
+
   it("Coca-Cola fiscal 2025 debt is commercial paper plus both parts of long-term debt", () => {
     const { balance } = annual("KO", 2025);
     expect(value(balance?.shortTermDebt)! / 1e9).toBeCloseTo(1.5 + 1.82, 1);

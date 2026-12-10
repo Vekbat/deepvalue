@@ -12,6 +12,9 @@ const onDate = (iso: string): string => dateFormat.format(new Date(`${iso.slice(
 export async function FeaturedWall({ remaining }: { remaining: number }) {
   const companies = await wallCompanies();
   const countries = homeCountries();
+  // One date where every saved price shares it; where a refresh kept an older quote for some, the span of them.
+  const dates = [...new Set(companies.map((company) => company.asOf.slice(0, 10)))].sort();
+  const pricedOn = dates.length === 0 ? "" : dates.length === 1 ? ` of ${onDate(dates[0]!)}` : ` of ${onDate(dates[0]!)} to ${onDate(dates.at(-1)!)}`;
   return (
     <section aria-labelledby="wall-title" className="landing-band">
       <div className="landing-inner">
@@ -20,7 +23,7 @@ export async function FeaturedWall({ remaining }: { remaining: number }) {
         </h2>
         <p className="landing-sub">
           Each opens on its own filings, with five or six peers saved beside it; {remaining} more open from the directory below.
-          The gauges use the saved prices{companies[0] ? ` of ${onDate(companies[0].asOf)}` : ""} and each DCF on its starting
+          The gauges use the saved prices{pricedOn} and each DCF on its starting
           assumptions; a company&apos;s page has the latest.
         </p>
         <div className="mt-6">
@@ -56,7 +59,7 @@ export function UploadBand() {
           </h2>
           <p className="landing-sub">
             Upload a 10-K, an annual report or a set of accounts, listed or private. Claude reads the statements, the app checks each figure
-            against the page it came from, and the company is discounted at its own government&apos;s bond yield.
+            against the page it came from, and the company&apos;s cost of capital starts from its own government&apos;s bond yield.
           </p>
           {example && (
             <Link href="/upload/example" className="landing-example mt-6">
@@ -76,7 +79,11 @@ export function UploadBand() {
           )}
         </div>
         <table className="w-full self-start border-t border-ink text-left">
-          <caption className="pb-2 text-left text-note text-ink-3">The ten-year government yield behind each reporting currency; a US company&apos;s page asks the Treasury for the latest</caption>
+          <caption className="pb-2 text-left text-note text-ink-3 [text-wrap:pretty]">
+            The ten-year government yield each reporting currency starts from, on its saved date. A company&apos;s risk-free rate is that yield
+            less its country&apos;s default spread where it has one (Damodaran); a currency not listed starts from the US Treasury. With live data,
+            a US company&apos;s page uses the Treasury&apos;s latest.
+          </caption>
           <thead>
             <tr className="border-b border-rule text-note text-ink-3">
               <th scope="col" className="py-1.5 font-normal">Currency</th>

@@ -1418,8 +1418,8 @@ const rangeOnMultiple = (output: DCFOutput): boolean =>
   output.terminalValue.method === "exitMultiple" || output.terminalValue.perpetuityGrowthTV === null;
 
 /** What the DCF's bar on the football field moves, for its label. */
-export function dcfRangeBasis(output: DCFOutput): string {
-  return rangeOnMultiple(output) ? "Base case, WACC ±0.5% and the exit multiple ±1×" : "Base case, WACC and terminal growth each ±0.5%";
+export function dcfRangeBasis(output: DCFOutput, caseLabel = "Base case"): string {
+  return rangeOnMultiple(output) ? `${caseLabel}, WACC ±0.5% and the exit multiple ±1×` : `${caseLabel}, WACC and terminal growth each ±0.5%`;
 }
 
 /** How far either side of the base case the football field's DCF bar reaches, in WACC and in terminal growth. */
