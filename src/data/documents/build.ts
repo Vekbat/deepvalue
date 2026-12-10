@@ -10,7 +10,10 @@
 // =============================================================================
 
 import type { CheckedStatements } from "@/ai/statementExtraction";
-import { isOutflow, SCALE_FACTOR } from "@/ai/statementExtraction";
+import { isOutflow, LINES, SCALE_FACTOR } from "@/ai/statementExtraction";
+
+const STATEMENT_NAMES = new Set(["income", "balance", "cashFlow"]);
+const LINE_NAMES = new Set(LINES.map((spec) => `${spec.statement}.${spec.line}`));
 import { localRiskFree } from "@/data/reference";
 import {
   BALANCE_KEYS,
@@ -91,6 +94,8 @@ export function companyFromReport(options: ReportCompanyOptions): CompanyFinanci
   };
   for (const row of checked.rows) {
     if (!row.location) continue;
+    // Only the app's own statements and lines: never a name that reaches an object's prototype.
+    if (!STATEMENT_NAMES.has(row.statement) || !LINE_NAMES.has(`${row.statement}.${row.line}`) || !Object.hasOwn(SCALE_FACTOR, row.scale)) continue;
     for (const entry of row.values) {
       if (entry.status !== "verified") continue;
       let value = entry.value * SCALE_FACTOR[row.scale];
