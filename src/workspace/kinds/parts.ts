@@ -1177,6 +1177,14 @@ export function priceImpliedOf(plan: PartsPlan, valuation: PartsResult<FigureSou
 const withCaveat = (implied: PartsPriceImplied | null, ticker: string, valuation: PartsResult<FigureSource>): PartsPriceImplied | null =>
   implied && implied.what === "feeMultiple" ? { ...implied, caveat: impliedCaveat(ticker, valuation) } : implied;
 
+/** Taking the unsplit part of a bridge out of the investments valued: the amount, the multiple of book that does it, the value a share it removes. */
+export interface InvestmentsTakeOut {
+  amount: number;
+  multiple: number;
+  perShare: number;
+  words: string;
+}
+
 export interface PartsResults {
   ticker: string;
   family: PartsFamily;
@@ -1205,7 +1213,7 @@ export interface PartsResults {
   /** Owned insurers left out of the sum, valued at nothing, because no filing states their book; with what states their size. */
   excluded: { name: string; note: string }[];
   /** The investments valued, bridged to the segment figure the filing states for them (KKR); null where it states none. */
-  investmentsBridge: InvestmentsBridge | null;
+  investmentsBridge: (InvestmentsBridge & { takeOut: InvestmentsTakeOut | null }) | null;
   headline: KindHeadline;
   notes: string[];
 }
@@ -1295,6 +1303,30 @@ export function gridRange(grid: PartsGrid | null): { low: number | null; high: n
   return cells.length ? { low: Math.min(...cells), high: Math.max(...cells) } : { low: null, high: null };
 }
 
+const perShareWords = (x: number): string => `$${x.toFixed(2)}`;
+
+/**
+ * Where the investments do not bridge: the part the filing does not split is inside the investments valued, at book, so
+ * a reader can take it out by setting the investments' multiple of book down by that share; what that does a share.
+ */
+export function unsplitTakeOut(bridge: InvestmentsBridge, valuation: PartsResult<FigureSource>): InvestmentsTakeOut | null {
+  const part = valuation.parts.find((p) => p.id === "investments" && p.included && p.multiple && p.metric);
+  const shares = valuation.bridge.shares;
+  if (!part || !Number.isFinite(bridge.unsplit) || !shares) return null;
+  const amount = Math.abs(bridge.unsplit);
+  const multiple = (part.multiple!.value * (bridge.valued - amount)) / bridge.valued;
+  const perShare = (amount * part.multiple!.value) / shares;
+  const m = (x: number) => millionsWords(x);
+  return {
+    amount,
+    multiple,
+    perShare,
+    words:
+      `The ${m(amount)} is inside the ${m(bridge.valued)} of investments valued, at book: to take it out, set the ${part.label.toLowerCase()}' multiple to ${times(multiple)} ` +
+      `(${m(bridge.valued - amount)} ÷ ${m(bridge.valued)}), which lowers the value by ${perShareWords(perShare)} a share.`,
+  };
+}
+
 /** The value per share with one part on the given multiple, every other setting as it is. */
 function lowerQuartileValue(
   company: CompanyFinancials,
@@ -1338,7 +1370,8 @@ function evaluateParts(company: CompanyFinancials, quote: MarketQuote | null, se
   const excluded = excludedInsurers(plan, ticker, (id) => valuation.parts.find((p) => p.id === id)?.included !== false);
   notes.push(...excluded.map((x) => x.note));
   const bridge = plan.statement ? investmentsBridge(ticker, plan.statement) : null;
-  if (bridge && !bridge.ties) notes.push(`${bridge.summary} Until it does, ${ticker} is not shipped (pending).`);
+  const takeOut = bridge && !bridge.ties ? unsplitTakeOut(bridge, valuation) : null;
+  if (bridge && !bridge.ties) notes.push(`${bridge.summary}${takeOut ? ` ${takeOut.words}` : ""} Until the filing names it, ${ticker} is under review.`);
   if (bridge?.cashNote) notes.push(bridge.cashNote);
   const peerMultiples: PartsPeerMultiples[] = plan.parts
     .filter((p) => p.benchmark)
@@ -1379,7 +1412,7 @@ function evaluateParts(company: CompanyFinancials, quote: MarketQuote | null, se
     feeLbo: settings.feeLbo ? feeLboOf(plan, settings.feeLbo, valuation) : null,
     priceImplied: withCaveat(priceImpliedOf(plan, valuation, price), ticker, valuation),
     excluded,
-    investmentsBridge: bridge,
+    investmentsBridge: bridge ? { ...bridge, takeOut } : null,
     headline: { perShare: valuation.bridge.perShare, method: `Sum of the parts${unvaluedText}`, low: range.low, high: range.high },
     notes,
   };
@@ -1483,6 +1516,23 @@ function impliedWords(implied: PartsPriceImplied | null): string {
 
 function partsOutputChecks(results: PartsResults, quote: MarketQuote | null): KindCheck[] {
   const checks: KindCheck[] = [];
+  // A filing-check difference that cannot be explained (runbook section 8): under review, with the figures named.
+  const bridge = results.investmentsBridge;
+  if (bridge) {
+    const m = (x: number) => millionsWords(Math.abs(x));
+    const cash = bridge.cash && bridge.cash.gap !== 0 && !bridge.ties ? `; corporate cash ${m(bridge.cash.valued)} is ${m(bridge.cash.gap)} ${bridge.cash.gap > 0 ? "above" : "below"} the MD&A's ${m(bridge.cash.filed)}, not split either` : "";
+    const take = bridge.takeOut ? `. The ${m(bridge.takeOut.amount)} is inside the investments valued, at book (${perShareWords(bridge.takeOut.perShare)} a share)` : "";
+    checks.push({
+      id: "investmentsBridge",
+      ok: bridge.ties,
+      message: bridge.ties
+        ? `The investments valued bridge to the filing's ${m(bridge.segment)} segment figure at ${bridge.date}, every line named.`
+        : Number.isFinite(bridge.unsplit)
+          ? `The ${m(bridge.valued)} of investments valued do not bridge to the 10-Q's ${m(bridge.segment)} Investments - Asset Management Segment at ${bridge.date}: ${m(bridge.unsplit)} inside ` +
+            `Impact of Consolidation and Other is not split by the filing (Strategic Holdings' investments against ${results.ticker}'s interests in its consolidated funds and CLOs)${cash}${take}.`
+          : bridge.summary,
+    });
+  }
   const value = results.headline.perShare;
   const price = quote && finite(quote.price) && quote.price > 0 ? quote.price : null;
   const { valuation } = results;

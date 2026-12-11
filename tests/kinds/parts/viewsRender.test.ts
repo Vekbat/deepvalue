@@ -50,13 +50,16 @@ describe("the parts views render", () => {
     expect(page(data, "dcf")).toContain("The sum is not a floor");
   });
 
-  it("show KKR's investments bridge on the sum of the parts, with what the filing leaves unsplit and that KKR is not shipped, and no bridge for the others", async () => {
+  it("show KKR's investments bridge on the sum of the parts, with what the filing leaves unsplit, how to take it out and that KKR is under review, and no bridge for the others", async () => {
     const { data } = await partsCase("KKR");
     const text = page(data, "dcf");
     expect(text).toContain("The $14.3 billion of investments do not bridge to the filing s $8.9 billion: $5.1 billion is not split by the filing");
     expect(text).toMatch(/Less the rest of Impact of Consolidation and Other, not split by the filing \(5,067\) Not known: the filing does not split it Investments - Asset Management Segment \(MD A\) 8,902/);
     expect(text).toMatch(/do not bridge to the filing s 8,902\.3m Investments - Asset Management Segment at 2026-09-30: 5,066\.7m/);
-    expect(text).toContain("Until every line is named from the filing, this value is not shipped: the company stays pending.");
+    expect(text).toContain(
+      "The 5,066.7m is inside the 14,310.7m of investments valued, at book: to take it out, set the balance-sheet investments multiple to 0.65x (9,244.0m ÷ 14,310.7m), which lowers the value by $5.52 a share. Until the filing names every line, the company is under review.",
+    );
+    expect(text).not.toMatch(/not shipped|stays pending/);
     expect(text).toMatch(/Fee-related earnings multiple the price implies \(an upper bound\)/);
     for (const ticker of ["BX", "APO", "ARES", "BRK-B"]) expect(page((await partsCase(ticker)).data, "dcf"), ticker).not.toContain("Investments - Asset Management Segment");
   });

@@ -377,7 +377,7 @@ function writeInvestmentsBridge(sheet: SheetModel, results: PartsResults, layout
   else setValue(sheet, cell(o.partMetric), "No investments part", { role: "missing", align: "right" });
   label(sheet, row(o.ties), "Every line named (the unsplit line within 0.5% of the segment figure, or 1m)", { bold: true });
   setFormula(sheet, cell(o.ties), `IF(ABS(${cell(o.unsplit)})<=MAX(0.005*ABS(${cell(o.stated)}),1),"Yes","No")`, { role: "model", align: "right", bold: true });
-  setValue(sheet, at(PART_COLUMN.label, row(o.summary)), `${bridge.summary}${bridge.cashNote ? ` ${bridge.cashNote}` : ""}`, { role: "note" });
+  setValue(sheet, at(PART_COLUMN.label, row(o.summary)), `${bridge.summary}${bridge.takeOut ? ` ${bridge.takeOut.words}` : ""}${bridge.cashNote ? ` ${bridge.cashNote}` : ""}`, { role: "note" });
 }
 
 /** The segments and the parts lines by fiscal year, and the reconciliation to the consolidated total, as values. */

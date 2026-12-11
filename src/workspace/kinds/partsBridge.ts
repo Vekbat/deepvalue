@@ -46,6 +46,8 @@ export interface InvestmentsBridge {
   summary: string;
   /** The same check on corporate cash, where the filing reconciles that too. */
   cashNote: string | null;
+  /** Corporate cash as valued against the MD&A's (its cash and short-term investments less the short-term investments), and the difference. */
+  cash: { valued: number; filed: number; gap: number } | null;
 }
 
 const line = (statement: PartsStatement, name: string): SourcedValue | null => {
@@ -95,6 +97,7 @@ export function investmentsBridge(ticker: string, statement: PartsStatement | nu
       ties: false,
       summary: `The investments cannot be bridged to the filing's ${m(segment.value!)} Investments - Asset Management Segment at ${date}: ${missing.join(", ")} ${missing.length === 1 ? "is" : "are"} not read.`,
       cashNote: null,
+      cash: null,
     };
   }
 
@@ -165,13 +168,15 @@ export function investmentsBridge(ticker: string, statement: PartsStatement | nu
   const cash = line(statement, "corporateCash");
   const segmentCash = one(ticker, "segmentCash", date);
   let cashNote: string | null = null;
+  let cashFigures: InvestmentsBridge["cash"] = null;
   if (cash && segmentCash) {
     const filedCash = segmentCash.value! - shortTerm.value!;
     const gap = cash.value - filedCash;
+    cashFigures = { valued: cash.value, filed: filedCash, gap };
     cashNote =
       Math.abs(gap) <= Math.max(Math.abs(filedCash) * INVESTMENTS_BRIDGE_TOLERANCE, ROUNDING)
         ? `Corporate cash ${m(cash.value)} agrees with the MD&A's ${m(segmentCash.value!)} of cash and short-term investments less the ${m(shortTerm.value!)} short-term investments counted with the investments.`
         : `Corporate cash ${m(cash.value)} (cash less the consolidated VIEs') is ${m(gap)} ${gap > 0 ? "above" : "below"} the MD&A's ${m(filedCash)} (${m(segmentCash.value!)} of cash and short-term investments less the ${m(shortTerm.value!)} short-term investments counted with the investments, "${segmentCash.quote}", ${segmentCash.accession}); the filing does not split that part of its Impact of Consolidation and Other either.`;
   }
-  return { date, lines, valued: valued.value, segment: segment.value!, unsplit, ties, summary, cashNote };
+  return { date, lines, valued: valued.value, segment: segment.value!, unsplit, ties, summary, cashNote, cash: cashFigures };
 }

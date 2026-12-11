@@ -286,6 +286,35 @@ describe("the parts workbook", () => {
     expect(workbook.sheets.map((s) => s.name)).toContain(c.results.feeLbo ? "Fee business LBO" : "Holdings and float");
   });
 
+  it("put KKR under review with the figures named, not closed: the bridge is a failing check, and the value is unchanged; the others pass it", () => {
+    const kkr = byTicker("KKR");
+    const checks = partsSpec.outputChecks!(kkr.results, kkr.snapshot.quote);
+    const bridge = checks.find((c) => c.id === "investmentsBridge")!;
+    expect(checks[0]!.id).toBe("investmentsBridge");
+    expect(bridge.ok).toBe(false);
+    expect(bridge.message).toBe(
+      "The 14,310.7m of investments valued do not bridge to the 10-Q's 8,902.3m Investments - Asset Management Segment at 2026-09-30: 5,066.7m inside Impact of Consolidation and Other " +
+        "is not split by the filing (Strategic Holdings' investments against KKR's interests in its consolidated funds and CLOs); corporate cash 5,735.9m is 692.1m above the MD&A's 5,043.7m, " +
+        "not split either. The 5,066.7m is inside the investments valued, at book ($5.52 a share).",
+    );
+    expect(kkr.results.headline.perShare).toBeCloseTo(95.14, 2);
+    expect(kkr.results.headline.method).toContain("excludes Global Atlantic (valued at nothing)");
+    for (const ticker of ["BX", "APO", "ARES", "BRK-B"]) {
+      const c = byTicker(ticker);
+      expect(partsSpec.outputChecks!(c.results, c.snapshot.quote).some((x) => x.id === "investmentsBridge"), ticker).toBe(false);
+    }
+  });
+
+  it("take KKR's unsplit 5,066.7m out when the investments' multiple is set to the one the page gives, by the value a share it names", () => {
+    const kkr = byTicker("KKR");
+    const take = kkr.results.investmentsBridge!.takeOut!;
+    expect(take.amount).toBeCloseTo(5_066_747_000, 0);
+    expect(take.multiple).toBeCloseTo((14_310_742_000 - 5_066_747_000) / 14_310_742_000, 3);
+    const changed = revalue(kkr, withPart(kkr.results.settings, "investments", (p) => ({ ...p, multiple: take.multiple })));
+    expect(changed.valuation.bridge.perShare!).toBeCloseTo(kkr.results.headline.perShare! - take.perShare, 6);
+    expect(take.perShare).toBeCloseTo(5.52, 2);
+  });
+
   it("bridge KKR's investments to the 10-Q's segment figure in live formulas that give the app's lines, and only KKR's", () => {
     for (const c of cases) {
       const sheet = findSheet(buildPartsWorkbook(workbookInput(c)), PARTS_SHEET.value);

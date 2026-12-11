@@ -358,12 +358,12 @@ describe("parts: saved members", () => {
     expect(source?.kind === "reported" && source.note).toMatch(/Athene Holding, a subsidiary that files its own reports/);
   });
 
-  it("every saved member passes the parts gates, but for KKR's Global Atlantic book, which no filing states, and its investments, which do not bridge to its 10-Q's segment figure", () => {
+  it("every saved member passes the parts gates, but for KKR's Global Atlantic book, which no filing states (its investments bridge is a review driver, not a gate)", () => {
     expect(PARTS_BASE_GATES).toContain("traceable");
-    const expected: Record<string, string[]> = { KKR: ["partsMetrics", "partsInvestmentsBridge"] };
+    const expected: Record<string, string[]> = { KKR: ["partsMetrics"] };
     for (const ticker of MEMBERS) {
       const gates = partsGates(snapshot(ticker));
-      expect(Object.keys(gates).sort(), ticker).toEqual(["partsInvestmentsBridge", "partsMetrics", "partsReconcile", "partsShares", "partsTraceable"]);
+      expect(Object.keys(gates).sort(), ticker).toEqual(["partsMetrics", "partsReconcile", "partsShares", "partsTraceable"]);
       const failed = Object.entries(gates).filter(([, g]) => !g.pass).map(([name]) => name);
       expect(failed, ticker).toEqual(expected[ticker] ?? []);
     }

@@ -171,7 +171,9 @@ export function PartsValue() {
         >
           {!results.investmentsBridge.ties && (
             <div className="mb-3 max-w-[78ch]">
-              <Notice tone="warning">Until every line is named from the filing, this value is not shipped: the company stays pending.</Notice>
+              <Notice tone="warning">
+                {`${results.investmentsBridge.takeOut ? `${results.investmentsBridge.takeOut.words} ` : ""}Until the filing names every line, the company is under review.`}
+              </Notice>
             </div>
           )}
           {now.investments.length > 0 && (
