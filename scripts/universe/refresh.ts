@@ -14,8 +14,10 @@
  *   7. betas       regression betas for every company and peer (betas.ts)
  *   8. multiples   the peer multiples and the kinds' peer figures, the parts companies after the insurers they are
  *                  benchmarked on (peer-multiples.ts)
- *   9. report      the report again, on the new prices, betas and multiples: each company's state (report.ts)
- *  10. share       the share image's figures (share-figures.ts)
+ *   9. lens        the cross-check views' filed figures: the captive finance arms and the utilities' dividends, with
+ *                  the industrial peers' multiples just written (lens-figures.ts)
+ *  10. report      the report again, on the new prices, betas and multiples: each company's state (report.ts)
+ *  11. share       the share image's figures (share-figures.ts)
  *
  * Then files whose only change is a run's stamp (retrievedAt, capturedAt, written) are put back, and a summary lists
  * what was captured and why, stale text figures, gates, peers, prices, betas, and every company whose state changed
@@ -54,7 +56,7 @@ const BETAS = join(ROOT, "src", "data", "reference", "betas.json");
 /** What the refresh may change, for the stamp check and the list of files changed. */
 const DATA_PATHS = ["src/data", "src/components/landing/shareFigures.ts"];
 
-export const STEPS = ["members", "capture", "text", "gates", "peers", "prices", "betas", "multiples", "report", "share"] as const;
+export const STEPS = ["members", "capture", "text", "gates", "peers", "prices", "betas", "multiples", "lens", "report", "share"] as const;
 export type StepName = (typeof STEPS)[number];
 
 export interface RefreshOptions {
@@ -363,6 +365,11 @@ async function main(): Promise<void> {
         return { code, ...(code ? { detail: "saved betas kept" } : {}) };
       }),
     () => step("multiples", "none", async () => ({ code: runScript("peer-multiples.ts", [], { reactServer: true }) })),
+    () =>
+      step("lens", "SEC", async () => {
+        const code = runScript("lens-figures.ts", [], { sec: true });
+        return { code, ...(code ? { detail: "saved lens figures kept" } : {}) };
+      }),
     () =>
       step("report", "none", async () => {
         const code = runScript("report.ts", ["--values", join(work, "after.json")], { reactServer: true });

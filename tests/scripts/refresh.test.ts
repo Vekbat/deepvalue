@@ -271,7 +271,7 @@ describe("peers in the refresh: proposals only", () => {
 
 describe("the refresh's steps and options", () => {
   it("runs in the runbook's order", () => {
-    expect([...STEPS]).toEqual(["members", "capture", "text", "gates", "peers", "prices", "betas", "multiples", "report", "share"]);
+    expect([...STEPS]).toEqual(["members", "capture", "text", "gates", "peers", "prices", "betas", "multiples", "lens", "report", "share"]);
   });
 
   it("reads its options", () => {
