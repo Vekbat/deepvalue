@@ -17,6 +17,7 @@ import type { CompanyFinancials, SourcedBalanceSheet, SourcedIncomeStatement, So
 import type { MarketQuote } from "@/data/providers/types";
 import { sectorOf, type SectorStatement } from "@/data/sector";
 import { reportedFfoAmount, reportedFfoOf, reportedFfoPerShare, type ReportedFfo } from "@/data/sector/text/reitFfo";
+import { reportedAffoOf, reportedAffoPerShare, type ReportedAffo } from "@/data/sector/text/reitAffo";
 import { REIT_SUPPLEMENTS } from "@/data/mapping/sectorSupplements/reit";
 import { textLinesOf, textLineValue } from "@/data/sector/text/reitTextLines";
 import { universeEntry } from "@/data/universe";
@@ -209,6 +210,8 @@ export interface ReitRead {
    * dividend discount use it where given; the derived figure for the same year stands beside it.
    */
   reported: ReitReportedFfo;
+  /** AFFO as the company's 10-K reports it for its last fiscal year (reit-affo.json), where it prints one. */
+  reportedAffo: { perShare: SourcedValue | null; entry: ReportedAffo | null };
   /** True when the company carries no REIT lines (only the base statements were read). */
   baseOnly: boolean;
   /** The NOI the NAV capitalises and the implied cap rate is taken on: the twelve months', or the latest quarter's run rate. */
@@ -528,6 +531,7 @@ export function readReit(company: CompanyFinancials): ReitRead {
     maturities,
     maturitySources,
     reported: reportedFfoFor(company, block?.annual.at(-1)),
+    reportedAffo: reportedAffoFor(ticker, lastYearEnd),
     baseOnly: !block,
     navNoi: navNoiOf(
       period,
@@ -537,6 +541,13 @@ export function readReit(company: CompanyFinancials): ReitRead {
       quarterRead?.sources.generalAndAdministrative ?? null,
     ),
   };
+}
+
+/** The 10-K's AFFO for the last fiscal year the statements carry, where it prints one; never another year's. */
+function reportedAffoFor(ticker: string, lastYearEnd: string | null): ReitRead["reportedAffo"] {
+  const entry = reportedAffoOf(ticker) ?? null;
+  if (!entry || entry.periodEnd !== lastYearEnd) return { perShare: null, entry };
+  return { perShare: reportedAffoPerShare(entry), entry };
 }
 
 /** The NOI the NAV and the implied cap rate take (RUN_RATE_THRESHOLD), with the note naming both figures. */
@@ -662,7 +673,7 @@ export function reitDefaults(company: CompanyFinancials, quote: MarketQuote | nu
   if (read.period) notes.push(`Figures are the ${read.period.isLtm ? "last twelve months'" : "last fiscal year's"} (${read.period.label}); balances are at ${read.period.date}.`);
   if (navApplies(subtype)) notes.push(read.navNoi.note, read.navNoi.ga.note);
   if (read.baseOnly) notes.push("No REIT lines are saved for this company yet: FFO is approximated from net income and all depreciation, and NAV needs NOI, which only the REIT lines give.");
-  notes.push(reportedFfoNote(read));
+  notes.push(reportedFfoNote(read), reportedAffoNote(read));
   notes.push(
     "Our FFO is derived from the consolidated lines on the Nareit definition (net income to common + real estate depreciation − gains on sale + impairments + the units' share). It leaves out the REIT's share of its joint ventures' depreciation, which no line tags, so a REIT with large joint ventures reports more FFO than this.",
   );
@@ -689,6 +700,15 @@ export function reitDefaults(company: CompanyFinancials, quote: MarketQuote | nu
 }
 
 /** Which FFO per share P/FFO, the payout and the dividend discount use, and the derived figure beside it. */
+function reportedAffoNote(read: ReitRead): string {
+  const { entry, perShare: reported } = read.reportedAffo;
+  if (!reported || !entry) {
+    return `${entry?.note ?? "No AFFO is read from a 10-K for this REIT."} Ours is FFO less straight-line rent and recurring capital expenditure (a share of NOI where none is tagged), approximate.`;
+  }
+  const how = entry.basis === "reported" ? `${entry.label}, as printed; ${entry.accession}` : `${entry.label} over the diluted count its FFO is divided by; ${entry.accession}`;
+  return `P/AFFO and the payout to AFFO use AFFO per share as the 10-K reports it for fiscal ${entry.fiscalYear}: ${perShare(reported.value)} (${how}). ${entry.note} Ours, FFO less straight-line rent and recurring capital expenditure, stays beside it: each REIT defines AFFO its own way.`;
+}
+
 function reportedFfoNote(read: ReitRead): string {
   const { entry, ffoPerShare, derivedPerShare, reason } = read.reported;
   const reported = value(ffoPerShare);
@@ -739,6 +759,19 @@ export interface ReitResults {
    * FFO as the company's 10-K reports it for its last fiscal year, and ours for that year against it (the gap is ours
    * less the reported). P/FFO, the payout and the dividend discount use the reported figure where there is one.
    */
+  /** AFFO as the 10-K reports it, which P/AFFO and the payout to AFFO use; ours (derived, approximate) stays beside it. */
+  reportedAffo: {
+    perShare: number | null;
+    source: SourcedValue | null;
+    basis: ReportedAffo["basis"] | null;
+    fiscalYear: number | null;
+    accession: string | null;
+    url: string | null;
+    label: string | null;
+    note: string;
+    /** Ours over the period the valuation reads. */
+    oursPerShare: number | null;
+  };
   reportedFfo: {
     ffo: number | null;
     perShare: number | null;
@@ -795,6 +828,7 @@ export function evaluateReit(company: CompanyFinancials, quote: MarketQuote | nu
     ffoPerShare: value(read.reported.ffoPerShare),
     navNoi: read.navNoi.value,
     navGa: read.navNoi.ga.value,
+    affoPerShare: value(read.reportedAffo.perShare),
   });
   const ddmAt = (costOfEquity: number) =>
     dividendDiscount({
@@ -818,6 +852,17 @@ export function evaluateReit(company: CompanyFinancials, quote: MarketQuote | nu
     maturitySources: read.maturitySources,
     valuation,
     dividendDiscountRange: { low: ddmAt(settings.costOfEquity + DDM_RANGE_STEP), high: ddmAt(settings.costOfEquity - DDM_RANGE_STEP) },
+    reportedAffo: {
+      perShare: value(read.reportedAffo.perShare),
+      source: read.reportedAffo.perShare,
+      basis: read.reportedAffo.entry?.basis ?? null,
+      fiscalYear: read.reportedAffo.entry?.fiscalYear ?? null,
+      accession: read.reportedAffo.entry?.accession ?? null,
+      url: read.reportedAffo.entry?.url ?? null,
+      label: read.reportedAffo.entry?.label ?? null,
+      note: read.reportedAffo.entry?.note ?? "No AFFO is read from a 10-K for this REIT: P/AFFO is on our derived AFFO.",
+      oursPerShare: valuation.perShare.affoDerived,
+    },
     reportedFfo: {
       ffo: value(read.reported.ffo),
       perShare: reportedPerShare,
@@ -1051,11 +1096,20 @@ function reitMemoFacts(results: ReitResults, company: CompanyFinancials): KindMe
       ...(source ? { source: reportedFfoSource(company, results.reportedFfo) } : {}),
     });
   }
+  if (finite(results.reportedAffo.perShare)) {
+    const { perShare: reported, fiscalYear, basis, label } = results.reportedAffo;
+    facts.push({
+      group: "Earnings",
+      label: `AFFO per share as reported${fiscalYear ? ` (fiscal ${fiscalYear})` : ""}${basis === "computed" ? ", computed from the 10-K's AFFO and its FFO share count" : ""}`,
+      value: `${perShare(reported)} (${label}); ours ${perShare(results.reportedAffo.oursPerShare)}. P/AFFO and the payout to AFFO use it.`,
+      source: filingTextSource(company, results.reportedAffo.source, results.reportedAffo, "The filing gives no AFFO per share."),
+    });
+  }
   if (valuation.affo.ok) {
     facts.push({
       group: "Earnings",
       label: `AFFO, approximate${when}`,
-      value: `${money(valuation.affo.affo)}, ${perShare(valuation.perShare.affo)} a share and unit`,
+      value: `${money(valuation.affo.affo)}, ${perShare(valuation.perShare.affoDerived)} a share and unit`,
       source: der(
         valuation.affo.recurringCapexBasis === "tagged"
           ? "FFO − straight-line rent − recurring capital expenditure (filed)"
@@ -1106,7 +1160,7 @@ export function reitPeerFigures(company: CompanyFinancials, price: number | null
   const read = readReit(company);
   const at = finite(price) && price > 0 ? price : null;
   // P/FFO and the payout on the peer's reported FFO a share where its 10-K gives one, as the company's own are.
-  return { ...reitMultiples(read.figures, trailingOf(read), at, type, { ffoPerShare: value(read.reported.ffoPerShare), navNoi: read.navNoi.value, navGa: read.navNoi.ga.value }) };
+  return { ...reitMultiples(read.figures, trailingOf(read), at, type, { ffoPerShare: value(read.reported.ffoPerShare), navNoi: read.navNoi.value, navGa: read.navNoi.ga.value, affoPerShare: value(read.reportedAffo.perShare) }) };
 }
 
 function returnOnEquity(company: CompanyFinancials, results: ReitResults): number | null {

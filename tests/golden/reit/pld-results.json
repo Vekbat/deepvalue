@@ -444,6 +444,8 @@
       "ffoDerived": 5.34836488377987,
       "ffoBasis": "reported",
       "affo": 4.1004338366051085,
+      "affoDerived": 4.1004338366051085,
+      "affoBasis": "derived",
       "dividends": 4.04,
       "nav": 94.06227201373962,
       "sharesAndUnits": 950911000
@@ -722,6 +724,17 @@
   "dividendDiscountRange": {
     "low": 60.31920163375707,
     "high": 83.19150296447008
+  },
+  "reportedAffo": {
+    "perShare": null,
+    "source": null,
+    "basis": "none",
+    "fiscalYear": 2025,
+    "accession": "0001193125-26-051453",
+    "url": "https://www.sec.gov/Archives/edgar/data/1045609/000119312526051453/pld-20251231.htm",
+    "label": null,
+    "note": "The 10-K prints no AFFO (searched for AFFO and adjusted funds from operations): P/AFFO is on our derived AFFO alone.",
+    "oursPerShare": 4.1004338366051085
   },
   "reportedFfo": {
     "ffo": 5680000000,

@@ -50,3 +50,22 @@ describe("the run rate", () => {
     expect(atImplied.valuation.nav.perShare).toBeCloseTo(quote!.price, 6);
   });
 });
+
+describe("AFFO as reported", () => {
+  it("is what P/AFFO and the payout to AFFO are on where the 10-K prints it, ours beside it", async () => {
+    const { financials, quote } = await snapshotOf("AMT");
+    const context = { ticker: "AMT", group: "Specialized REITs", deals: [], reference: { riskFreeRate: 0.045, riskFreeAsOf: "2026-12-07", equityRiskPremium: 0.045, peerBeta: 1, peerBetaBasis: "test", peers: [], peerFigures: {} } };
+    const results = reitSpec.evaluate(financials, quote, reitSpec.defaults(financials, quote, context as never).settings, context as never);
+    expect(results.reportedAffo).toMatchObject({ basis: "computed", fiscalYear: 2025, accession: "0001053507-26-000035" });
+    expect(results.valuation.perShare.affo).toBeCloseTo(10.7553, 4);
+    expect(results.valuation.perShare.affoBasis).toBe("reported");
+    expect(results.valuation.multiples.priceToAffo).toBeCloseTo(quote!.price / 10.7553, 6);
+    expect(results.reportedAffo.oursPerShare).toBe(results.valuation.perShare.affoDerived);
+    expect(reitSpec.defaults(financials, quote, context as never).notes.join(" ")).toContain("P/AFFO and the payout to AFFO use AFFO per share as the 10-K reports it for fiscal 2025");
+    // CCI prints none: P/AFFO stays on ours.
+    const cci = await snapshotOf("CCI");
+    const cciResults = reitSpec.evaluate(cci.financials, cci.quote, reitSpec.defaults(cci.financials, cci.quote, context as never).settings, context as never);
+    expect(cciResults.valuation.perShare.affoBasis).toBe("derived");
+    expect(cciResults.reportedAffo.basis).toBe("none");
+  });
+});

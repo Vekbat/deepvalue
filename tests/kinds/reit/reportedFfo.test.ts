@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { REIT_REPORTED_AFFO, reportedAffoOf, reportedAffoPerShare } from "@/data/sector/text/reitAffo";
 import { REIT_TEXT_LINES } from "@/data/sector/text/reitTextLines";
 import { REIT_REPORTED_FFO, reportedFfoAmount, reportedFfoOf, reportedFfoPerShare, type FilingQuote } from "@/data/sector/text/reitFfo";
 import { reitFilingText } from "../../../scripts/precedents/reit";
@@ -115,6 +116,53 @@ describe("reported FFO against the filings", () => {
     it.skipIf(html === null)(`finds every FFO quote for ${entry.ticker} in its 10-K`, () => {
       const text = reitFilingText(html!);
       for (const quote of quotesOf(entry)) expect(text.includes(quote.words), `${entry.ticker}: ${quote.words}`).toBe(true);
+    });
+  }
+});
+
+describe("reported AFFO", () => {
+  const affoQuotes = (entry: (typeof REIT_REPORTED_AFFO)[number]): FilingQuote[] =>
+    [entry.quotes.perShare, entry.quotes.affo, ...(entry.quotes.shares ?? [])].filter((quote): quote is FilingQuote => quote !== undefined);
+
+  it("covers each REIT once, from the 10-K its FFO is read from", () => {
+    expect(REIT_REPORTED_AFFO).toHaveLength(28);
+    for (const entry of REIT_REPORTED_AFFO) expect(REIT_REPORTED_FFO.find((ffo) => ffo.ticker === entry.ticker)?.accession, entry.ticker).toBe(entry.accession);
+  });
+
+  it("gives each figure from the words that state it, and divides by the FFO's own diluted count where it computes one", () => {
+    for (const entry of REIT_REPORTED_AFFO) {
+      for (const quote of affoQuotes(entry)) expect(quote.words.includes(quote.stated), `${entry.ticker}: ${quote.words}`).toBe(true);
+      if (entry.basis === "none") {
+        expect(entry.perShare).toBeNull();
+        continue;
+      }
+      if (entry.quotes.affo) expect(entry.affo).toBeCloseTo(statedValue(entry.quotes.affo), 0);
+      if (entry.basis === "reported") expect(entry.perShare).toBe(statedValue(entry.quotes.perShare!));
+      else {
+        expect(entry.quotes.shares).toEqual(reportedFfoOf(entry.ticker)!.quotes.shares);
+        expect(entry.perShare).toBeCloseTo(entry.affo! / entry.sharesAndUnits!, 4);
+      }
+      expect(entry.perShare!, entry.ticker).toBeGreaterThan(0.5);
+      expect(entry.perShare!, entry.ticker).toBeLessThan(60);
+    }
+    expect(REIT_REPORTED_AFFO.filter((entry) => entry.basis !== "none").map((entry) => entry.ticker)).toEqual(["AMT", "CPT", "DOC", "EQIX", "INVH", "O", "REG", "UDR", "VICI"]);
+    // The towers, data centres and storage named by the review: CCI, SBAC, DLR and IRM print none.
+    for (const ticker of ["CCI", "SBAC", "DLR", "IRM"]) expect(reportedAffoOf(ticker)?.basis, ticker).toBe("none");
+  });
+
+  it("sources a printed figure to the filing's words and a computed one to its formula", () => {
+    expect(reportedAffoPerShare(reportedAffoOf("O"))).toMatchObject({ value: 4.28, source: { kind: "document", quote: "AFFO per common share (1) $ 4.28" } });
+    const amt = reportedAffoPerShare(reportedAffoOf("AMT"));
+    expect(amt?.value).toBeCloseTo(5_041.6 / 468.757, 4);
+    expect(amt?.source.kind === "derived" && amt.source.formula).toContain("÷ 468.8m diluted weighted shares and units");
+    expect(reportedAffoPerShare(reportedAffoOf("CCI"))).toBeNull();
+  });
+
+  for (const entry of REIT_REPORTED_AFFO) {
+    const html = entry.basis === "none" ? null : cachedFiling(entry.url);
+    it.skipIf(html === null)(`finds every AFFO quote for ${entry.ticker} in its 10-K`, () => {
+      const text = reitFilingText(html!);
+      for (const quote of affoQuotes(entry)) expect(text.includes(quote.words), `${entry.ticker}: ${quote.words}`).toBe(true);
     });
   }
 });

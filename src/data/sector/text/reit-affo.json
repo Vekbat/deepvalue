@@ -1,0 +1,521 @@
+[
+  {
+    "ticker": "AMT",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001053507-26-000035",
+    "url": "https://www.sec.gov/Archives/edgar/data/1053507/000105350726000035/amt-20251231.htm",
+    "basis": "computed",
+    "perShare": 10.7553,
+    "affo": 5041600000.0,
+    "sharesAndUnits": 468757000.0,
+    "label": "AFFO attributable to American Tower Corporation common stockholders",
+    "quotes": {
+      "affo": {
+        "words": "AFFO attributable to American Tower Corporation common stockholders $ 5,041.6",
+        "stated": "5,041.6",
+        "scale": 1000000.0
+      },
+      "shares": [
+        {
+          "words": "Diluted weighted average common shares outstanding 468,757",
+          "stated": "468,757",
+          "scale": 1000.0
+        }
+      ]
+    },
+    "note": "The 10-K prints AFFO in dollars and no figure a share: AFFO ÷ the diluted weighted count its FFO is divided by."
+  },
+  {
+    "ticker": "ARE",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001035443-26-000013",
+    "url": "https://www.sec.gov/Archives/edgar/data/1035443/000103544326000013/are-20251231.htm",
+    "basis": "none",
+    "perShare": null,
+    "affo": null,
+    "sharesAndUnits": null,
+    "label": null,
+    "quotes": {},
+    "note": "The 10-K prints no AFFO (searched for AFFO and adjusted funds from operations): P/AFFO is on our derived AFFO alone."
+  },
+  {
+    "ticker": "BXP",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001037540-26-000006",
+    "url": "https://www.sec.gov/Archives/edgar/data/1037540/000103754026000006/bxp-20251231.htm",
+    "basis": "none",
+    "perShare": null,
+    "affo": null,
+    "sharesAndUnits": null,
+    "label": null,
+    "quotes": {},
+    "note": "The 10-K prints no AFFO (searched for AFFO and adjusted funds from operations): P/AFFO is on our derived AFFO alone."
+  },
+  {
+    "ticker": "CCI",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001051470-26-000016",
+    "url": "https://www.sec.gov/Archives/edgar/data/1051470/000105147026000016/cci-20251231.htm",
+    "basis": "none",
+    "perShare": null,
+    "affo": null,
+    "sharesAndUnits": null,
+    "label": null,
+    "quotes": {},
+    "note": "The 10-K prints no AFFO (searched for AFFO and adjusted funds from operations): P/AFFO is on our derived AFFO alone."
+  },
+  {
+    "ticker": "CPT",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001628280-26-007697",
+    "url": "https://www.sec.gov/Archives/edgar/data/906345/000162828026007697/cpt-20251231.htm",
+    "basis": "computed",
+    "perShare": 5.899,
+    "affo": 649051000.0,
+    "sharesAndUnits": 110028000.0,
+    "label": "Core adjusted funds from operations",
+    "quotes": {
+      "affo": {
+        "words": "Core adjusted funds from operations $ 649,051",
+        "stated": "649,051",
+        "scale": 1000.0
+      },
+      "shares": [
+        {
+          "words": "Weighted average shares diluted 110,028",
+          "stated": "110,028",
+          "scale": 1000.0
+        }
+      ]
+    },
+    "note": "The 10-K prints no AFFO but its core AFFO (core FFO less recurring capitalized expenditures), in dollars and no figure a share: core AFFO ÷ the diluted weighted count its FFO is divided by. Core AFFO leaves out what core FFO does (one-off items), so it is not Nareit-defined."
+  },
+  {
+    "ticker": "DLR",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001104659-26-015365",
+    "url": "https://www.sec.gov/Archives/edgar/data/1297996/000110465926015365/dlr-20251231x10k.htm",
+    "basis": "none",
+    "perShare": null,
+    "affo": null,
+    "sharesAndUnits": null,
+    "label": null,
+    "quotes": {},
+    "note": "The 10-K prints no AFFO (searched for AFFO and adjusted funds from operations): P/AFFO is on our derived AFFO alone."
+  },
+  {
+    "ticker": "DOC",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001628280-26-005044",
+    "url": "https://www.sec.gov/Archives/edgar/data/765880/000162828026005044/peak-20251231.htm",
+    "basis": "computed",
+    "perShare": 1.7004,
+    "affo": 1183568000.0,
+    "sharesAndUnits": 696044000.0,
+    "label": "AFFO applicable to common shares",
+    "quotes": {
+      "affo": {
+        "words": "AFFO applicable to common shares 1,183,568",
+        "stated": "1,183,568",
+        "scale": 1000.0
+      },
+      "shares": [
+        {
+          "words": "Dilutive potential common shares - OP Units (2) 405 Diluted weighted average common shares 696,044",
+          "stated": "696,044",
+          "scale": 1000.0
+        }
+      ]
+    },
+    "note": "The 10-K prints AFFO in dollars and no figure a share: AFFO ÷ the diluted weighted count its FFO is divided by."
+  },
+  {
+    "ticker": "EQIX",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001101239-26-000032",
+    "url": "https://www.sec.gov/Archives/edgar/data/1101239/000110123926000032/eqix-20251231.htm",
+    "basis": "computed",
+    "perShare": 38.3294,
+    "affo": 3761000000.0,
+    "sharesAndUnits": 98123000.0,
+    "label": "AFFO attributable to common stockholders",
+    "quotes": {
+      "affo": {
+        "words": "AFFO attributable to common stockholders $ 3,761",
+        "stated": "3,761",
+        "scale": 1000000.0
+      },
+      "shares": [
+        {
+          "words": "Weighted-average shares for diluted EPS (in thousands) 98,123",
+          "stated": "98,123",
+          "scale": 1000.0
+        }
+      ]
+    },
+    "note": "The 10-K prints AFFO in dollars and no figure a share: AFFO ÷ the diluted weighted count its FFO is divided by."
+  },
+  {
+    "ticker": "ESS",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0000920522-26-000003",
+    "url": "https://www.sec.gov/Archives/edgar/data/920522/000092052226000003/ess-20251231.htm",
+    "basis": "none",
+    "perShare": null,
+    "affo": null,
+    "sharesAndUnits": null,
+    "label": null,
+    "quotes": {},
+    "note": "The 10-K prints no AFFO (searched for AFFO and adjusted funds from operations): P/AFFO is on our derived AFFO alone."
+  },
+  {
+    "ticker": "EXR",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001289490-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/1289490/000128949026000011/exr-20251231.htm",
+    "basis": "none",
+    "perShare": null,
+    "affo": null,
+    "sharesAndUnits": null,
+    "label": null,
+    "quotes": {},
+    "note": "The 10-K prints no AFFO (searched for AFFO and adjusted funds from operations): P/AFFO is on our derived AFFO alone."
+  },
+  {
+    "ticker": "FRT",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0000034903-26-000017",
+    "url": "https://www.sec.gov/Archives/edgar/data/34903/000003490326000017/frt-20251231.htm",
+    "basis": "none",
+    "perShare": null,
+    "affo": null,
+    "sharesAndUnits": null,
+    "label": null,
+    "quotes": {},
+    "note": "The 10-K prints no AFFO (searched for AFFO and adjusted funds from operations): P/AFFO is on our derived AFFO alone."
+  },
+  {
+    "ticker": "HST",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001070750-26-000054",
+    "url": "https://www.sec.gov/Archives/edgar/data/1070750/000107075026000054/hst-20251231.htm",
+    "basis": "none",
+    "perShare": null,
+    "affo": null,
+    "sharesAndUnits": null,
+    "label": null,
+    "quotes": {},
+    "note": "The 10-K prints no AFFO (searched for AFFO and adjusted funds from operations): P/AFFO is on our derived AFFO alone."
+  },
+  {
+    "ticker": "INVH",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001687229-26-000016",
+    "url": "https://www.sec.gov/Archives/edgar/data/1687229/000168722926000016/invh-20251231.htm",
+    "basis": "reported",
+    "perShare": 1.63,
+    "affo": null,
+    "sharesAndUnits": null,
+    "label": "AFFO per common share diluted",
+    "quotes": {
+      "perShare": {
+        "words": "AFFO per common share diluted (5)(6) $ 1.63",
+        "stated": "1.63",
+        "scale": 1
+      }
+    },
+    "note": "The 10-K prints its AFFO per diluted share. It states no AFFO in dollars in a table, so none is kept."
+  },
+  {
+    "ticker": "IRM",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001020569-26-000013",
+    "url": "https://www.sec.gov/Archives/edgar/data/1020569/000102056926000013/irm-20251231.htm",
+    "basis": "none",
+    "perShare": null,
+    "affo": null,
+    "sharesAndUnits": null,
+    "label": null,
+    "quotes": {},
+    "note": "The 10-K prints no AFFO (searched for AFFO and adjusted funds from operations): P/AFFO is on our derived AFFO alone."
+  },
+  {
+    "ticker": "KIM",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001193125-26-060760",
+    "url": "https://www.sec.gov/Archives/edgar/data/879101/000119312526060760/kim-20251231.htm",
+    "basis": "none",
+    "perShare": null,
+    "affo": null,
+    "sharesAndUnits": null,
+    "label": null,
+    "quotes": {},
+    "note": "The 10-K prints no AFFO (searched for AFFO and adjusted funds from operations): P/AFFO is on our derived AFFO alone."
+  },
+  {
+    "ticker": "MAA",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001193125-26-041208",
+    "url": "https://www.sec.gov/Archives/edgar/data/912595/000119312526041208/maa-20251231.htm",
+    "basis": "none",
+    "perShare": null,
+    "affo": null,
+    "sharesAndUnits": null,
+    "label": null,
+    "quotes": {},
+    "note": "The 10-K prints no AFFO (searched for AFFO and adjusted funds from operations): P/AFFO is on our derived AFFO alone."
+  },
+  {
+    "ticker": "O",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0000726728-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/726728/000072672826000011/o-20251231.htm",
+    "basis": "reported",
+    "perShare": 4.28,
+    "affo": 3885900000.0,
+    "sharesAndUnits": null,
+    "label": "AFFO per common share",
+    "quotes": {
+      "perShare": {
+        "words": "AFFO per common share (1) $ 4.28",
+        "stated": "4.28",
+        "scale": 1
+      },
+      "affo": {
+        "words": "AFFO available to common stockholders $ 3,885.9",
+        "stated": "3,885.9",
+        "scale": 1000000.0
+      }
+    },
+    "note": "The 10-K prints its AFFO per diluted share."
+  },
+  {
+    "ticker": "PLD",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001193125-26-051453",
+    "url": "https://www.sec.gov/Archives/edgar/data/1045609/000119312526051453/pld-20251231.htm",
+    "basis": "none",
+    "perShare": null,
+    "affo": null,
+    "sharesAndUnits": null,
+    "label": null,
+    "quotes": {},
+    "note": "The 10-K prints no AFFO (searched for AFFO and adjusted funds from operations): P/AFFO is on our derived AFFO alone."
+  },
+  {
+    "ticker": "PSA",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001628280-26-007696",
+    "url": "https://www.sec.gov/Archives/edgar/data/1393311/000162828026007696/psa-20251231.htm",
+    "basis": "none",
+    "perShare": null,
+    "affo": null,
+    "sharesAndUnits": null,
+    "label": null,
+    "quotes": {},
+    "note": "The 10-K prints no AFFO (searched for AFFO and adjusted funds from operations): P/AFFO is on our derived AFFO alone."
+  },
+  {
+    "ticker": "REG",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001193125-26-051668",
+    "url": "https://www.sec.gov/Archives/edgar/data/910606/000119312526051668/reg-20251231.htm",
+    "basis": "computed",
+    "perShare": 3.8292,
+    "affo": 706636000.0,
+    "sharesAndUnits": 184538000.0,
+    "label": "AFFO",
+    "quotes": {
+      "affo": {
+        "words": "AFFO $ 706,636",
+        "stated": "706,636",
+        "scale": 1000.0
+      },
+      "shares": [
+        {
+          "words": "Weighted average common units outstanding for diluted EPU (1) 184,538",
+          "stated": "184,538",
+          "scale": 1000.0
+        }
+      ]
+    },
+    "note": "The 10-K prints AFFO in dollars and no figure a share: AFFO ÷ the diluted weighted count its FFO is divided by."
+  },
+  {
+    "ticker": "SBAC",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001034054-26-000002",
+    "url": "https://www.sec.gov/Archives/edgar/data/1034054/000103405426000002/sbac-20251231x10k.htm",
+    "basis": "none",
+    "perShare": null,
+    "affo": null,
+    "sharesAndUnits": null,
+    "label": null,
+    "quotes": {},
+    "note": "The 10-K prints no AFFO (searched for AFFO and adjusted funds from operations): P/AFFO is on our derived AFFO alone."
+  },
+  {
+    "ticker": "SPG",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001104659-26-019419",
+    "url": "https://www.sec.gov/Archives/edgar/data/1063761/000110465926019419/spg-20251231x10k.htm",
+    "basis": "none",
+    "perShare": null,
+    "affo": null,
+    "sharesAndUnits": null,
+    "label": null,
+    "quotes": {},
+    "note": "The 10-K prints no AFFO (searched for AFFO and adjusted funds from operations): P/AFFO is on our derived AFFO alone."
+  },
+  {
+    "ticker": "UDR",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0000074208-26-000013",
+    "url": "https://www.sec.gov/Archives/edgar/data/74208/000007420826000013/udr-20251231x10k.htm",
+    "basis": "reported",
+    "perShare": 2.22,
+    "affo": 792608000.0,
+    "sharesAndUnits": null,
+    "label": "AFFO per weighted average common share and unit, diluted",
+    "quotes": {
+      "perShare": {
+        "words": "AFFO per weighted average common share and unit, diluted $ 2.22",
+        "stated": "2.22",
+        "scale": 1
+      },
+      "affo": {
+        "words": "AFFO attributable to common stockholders and unitholders, diluted $ 792,608",
+        "stated": "792,608",
+        "scale": 1000.0
+      }
+    },
+    "note": "The 10-K prints its AFFO per diluted share."
+  },
+  {
+    "ticker": "VICI",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001705696-26-000034",
+    "url": "https://www.sec.gov/Archives/edgar/data/1705696/000170569626000034/vici-20251231.htm",
+    "basis": "reported",
+    "perShare": 2.38,
+    "affo": null,
+    "sharesAndUnits": null,
+    "label": "AFFO per common share, diluted",
+    "quotes": {
+      "perShare": {
+        "words": "AFFO per common share Basic $ 2.38 $ 2.26 Diluted $ 2.38",
+        "stated": "2.38",
+        "scale": 1
+      }
+    },
+    "note": "The 10-K prints its AFFO per diluted share. It states no AFFO in dollars in a table, so none is kept."
+  },
+  {
+    "ticker": "VMRK",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001193125-26-051433",
+    "url": "https://www.sec.gov/Archives/edgar/data/906107/000119312526051433/eqr-20251231.htm",
+    "basis": "none",
+    "perShare": null,
+    "affo": null,
+    "sharesAndUnits": null,
+    "label": null,
+    "quotes": {},
+    "note": "The 10-K prints no AFFO (searched for AFFO and adjusted funds from operations): P/AFFO is on our derived AFFO alone."
+  },
+  {
+    "ticker": "VTR",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0000740260-26-000006",
+    "url": "https://www.sec.gov/Archives/edgar/data/740260/000074026026000006/vtr-20251231.htm",
+    "basis": "none",
+    "perShare": null,
+    "affo": null,
+    "sharesAndUnits": null,
+    "label": null,
+    "quotes": {},
+    "note": "The 10-K prints no AFFO (searched for AFFO and adjusted funds from operations): P/AFFO is on our derived AFFO alone."
+  },
+  {
+    "ticker": "WELL",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0000766704-26-000010",
+    "url": "https://www.sec.gov/Archives/edgar/data/766704/000076670426000010/well-20251231.htm",
+    "basis": "none",
+    "perShare": null,
+    "affo": null,
+    "sharesAndUnits": null,
+    "label": null,
+    "quotes": {},
+    "note": "The 10-K prints no AFFO (searched for AFFO and adjusted funds from operations): P/AFFO is on our derived AFFO alone."
+  },
+  {
+    "ticker": "WY",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001193125-26-051422",
+    "url": "https://www.sec.gov/Archives/edgar/data/106535/000119312526051422/wy-20251231.htm",
+    "basis": "none",
+    "perShare": null,
+    "affo": null,
+    "sharesAndUnits": null,
+    "label": null,
+    "quotes": {},
+    "note": "The 10-K prints no AFFO (searched for AFFO and adjusted funds from operations): P/AFFO is on our derived AFFO alone."
+  }
+]

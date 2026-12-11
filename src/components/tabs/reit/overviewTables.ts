@@ -99,10 +99,19 @@ export function keyFigureRows(results: ReitResults, company: CompanyFinancials, 
           },
         ]
       : []),
+    ...(finite(results.reportedAffo.perShare)
+      ? [
+          {
+            key: "reportedAffoPerShare",
+            label: `AFFO per share as reported${results.reportedAffo.fiscalYear ? `, fiscal ${results.reportedAffo.fiscalYear}` : ""} (P/AFFO uses it)`,
+            cells: [filingTextCell(company, results.reportedAffo.source, results.reportedAffo, "perShare", "The filing gives no AFFO per share.")],
+          },
+        ]
+      : []),
     {
       key: "affoPerShare",
-      label: "AFFO per share and unit (approximate)",
-      cells: [derivedCell(ps.affo, "perShare", `FFO − straight-line rent − recurring capital expenditure${valuation.affo.recurringCapexBasis === "shareOfNoi" ? ` at ${percent(settings.recurringCapexShare, 0)} of NOI` : ""}, ÷ shares and units`, tape(term("AFFO", m(valuation.affo.affo), "millions", "derived"), term("Shares and units, millions", m(ps.sharesAndUnits), "shares", "derived", "÷")), undefined, valuation.affo.reason ?? undefined)],
+      label: "AFFO per share and unit, ours (approximate)",
+      cells: [derivedCell(ps.affoDerived, "perShare", `FFO − straight-line rent − recurring capital expenditure${valuation.affo.recurringCapexBasis === "shareOfNoi" ? ` at ${percent(settings.recurringCapexShare, 0)} of NOI` : ""}, ÷ shares and units`, tape(term("AFFO", m(valuation.affo.affo), "millions", "derived"), term("Shares and units, millions", m(ps.sharesAndUnits), "shares", "derived", "÷")), undefined, valuation.affo.reason ?? undefined)],
     },
 
     { key: "section-nav", label: "Net asset value" },
@@ -113,14 +122,14 @@ export function keyFigureRows(results: ReitResults, company: CompanyFinancials, 
 
     { key: "section-multiples", label: "Price multiples" },
     { key: "priceToFfo", label: "P / FFO", cells: [modelCell(own.priceToFfo, "multiple", `Share price ÷ ${ffoUsed}`, tape(term("Share price", price, "perShare", "market"), term(ffoTerm, ps.ffo, "perShare", ffoForm, "÷")), 1, noPrice)] },
-    { key: "priceToAffo", label: "P / AFFO", cells: [modelCell(own.priceToAffo, "multiple", "Share price ÷ AFFO per share and unit", tape(term("Share price", price, "perShare", "market"), term("AFFO per share and unit", ps.affo, "perShare", "derived", "÷")), 1, noPrice)] },
+    { key: "priceToAffo", label: "P / AFFO", cells: [modelCell(own.priceToAffo, "multiple", "Share price ÷ AFFO per share and unit", tape(term("Share price", price, "perShare", "market"), term(ps.affoBasis === "reported" ? "AFFO per share, as reported" : "AFFO per share and unit, ours", ps.affo, "perShare", ps.affoBasis === "reported" ? "reported" : "derived", "÷")), 1, noPrice)] },
     { key: "evToEbitda", label: "EV / EBITDA", cells: [modelCell(own.evToEbitda, "multiple", "(Market value of shares and units + debt, preferred and other claims − cash) ÷ EBITDA for real estate", undefined, 1, noPrice)] },
 
     { key: "section-dividend", label: "Dividend" },
     { key: "dividendsPerShare", label: "Dividends per share", cells: [filedCell(company, sources.dividendsPerShare, "perShare", "No dividend per share is filed, and no dividends paid to derive one.")] },
     { key: "dividendYield", label: "Dividend yield", style: "ratio", cells: [modelCell(own.dividendYield, "percent", "Dividends per share ÷ share price", tape(term("Dividends per share", ps.dividends, "perShare", "reported"), term("Share price", price, "perShare", "market", "÷")), 1, noPrice)] },
     { key: "payoutOfFfo", label: "Payout of FFO", style: "ratio", cells: [derivedCell(own.payoutRatio, "percent", `Dividends per share ÷ ${ffoUsed}`, tape(term("Dividends per share", ps.dividends, "perShare", "reported"), term(ffoTerm, ps.ffo, "perShare", ffoForm, "÷")))] },
-    { key: "payoutOfAffo", label: "Payout of AFFO", style: "ratio", cells: [derivedCell(own.affoPayoutRatio, "percent", "Dividends per share ÷ AFFO per share and unit", tape(term("Dividends per share", ps.dividends, "perShare", "reported"), term("AFFO per share and unit", ps.affo, "perShare", "derived", "÷")))] },
+    { key: "payoutOfAffo", label: "Payout of AFFO", style: "ratio", cells: [derivedCell(own.affoPayoutRatio, "percent", "Dividends per share ÷ AFFO per share and unit", tape(term("Dividends per share", ps.dividends, "perShare", "reported"), term(ps.affoBasis === "reported" ? "AFFO per share, as reported" : "AFFO per share and unit, ours", ps.affo, "perShare", ps.affoBasis === "reported" ? "reported" : "derived", "÷")))] },
 
     { key: "section-leverage", label: "Leverage" },
     { key: "netDebtToEbitda", label: "Net debt ÷ EBITDA", cells: [derivedCell(lev.netDebtToEbitda, "multiple", "(Debt − cash) ÷ EBITDA for real estate. See the Cap rate tab.", tape(term("Net debt", m(lev.netDebt), "millions", "derived"), term("EBITDA", m(lev.ebitda), "millions", "derived", "÷")), 1, "EBITDA is not positive or debt is not filed.")] },
