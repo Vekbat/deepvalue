@@ -70,6 +70,10 @@ export function bankGates(company: CompanyFinancials): Record<string, GateResult
     if (!(value(income?.weightedAverageSharesOutDiluted)! > 0)) missing.push(`${label(bank)} diluted shares`);
     if (value(income?.epsDiluted) === null) missing.push(`${label(bank)} diluted EPS`);
   }
+  // A share count at the latest balance (the twelve months', else the latest year's): every per-share value rests on it,
+  // and a multi-class filer tags it by class only (Rocket, Interactive Brokers, Robinhood).
+  const latestBalance = block.ltm ?? block.annual.at(-1) ?? null;
+  if (latestBalance && !(value(latestBalance.sharesOutstanding)! > 0)) missing.push(`${label(latestBalance)} shares outstanding`);
   gates.bankLines = missing.length === 0 ? pass : fail(`missing: ${missing.slice(0, 6).join(", ")}${missing.length > 6 ? ` and ${missing.length - 6} more` : ""}`);
 
   // Net interest income = interest income − interest expense, in every year and the twelve months that give all three.

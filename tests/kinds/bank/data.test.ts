@@ -355,7 +355,7 @@ describe("bank data: goldens from the saved snapshots", () => {
 
   it("every saved member passes the bank gates but the three whose failures are diagnosed", () => {
     expect(BANK_BASE_GATES).not.toContain("keyLines");
-    const expected: Record<string, string[]> = { AXP: ["bankLines"], TFC: ["cet1"] };
+    const expected: Record<string, string[]> = { AXP: ["bankLines"], TFC: ["cet1"], IBKR: ["bankLines"], HOOD: ["bankLines"], RKT: ["bankLines"] };
     for (const ticker of MEMBERS) {
       const gates = bankGates(snapshot(ticker));
       const failed = Object.entries(gates).filter(([, g]) => !g.pass).map(([name]) => name);
@@ -382,6 +382,14 @@ describe("bank gates", () => {
     const ltm = sectorOf(broken.sector, "bank")!.ltm!;
     ltm.cet1Ratio = { value: ltm.cet1Ratio!.value + 0.01, source: ltm.cet1Ratio!.source };
     expect(bankGates(broken).cet1?.pass).toBe(false);
+  });
+
+  it("fail a missing share count at the latest balance", () => {
+    const broken = structuredClone(jpm);
+    sectorOf(broken.sector, "bank")!.ltm!.sharesOutstanding = null;
+    const gates = bankGates(broken);
+    expect(gates.bankLines?.pass).toBe(false);
+    expect(gates.bankLines?.detail).toContain("LTM shares outstanding");
   });
 
   it("set no CET1 gate for a broker that takes no deposits and reports no CET1 (Robinhood)", () => {
