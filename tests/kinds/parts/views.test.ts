@@ -1,0 +1,196 @@
+// The parts views' pure helpers (components/tabs/parts/*.ts) on the five saved companies, and the parts workbook's
+// live formulas (export/kinds/parts.ts) evaluated against the engine.
+
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import type { SheetCell, SheetRow } from "@/components/ui/Sheet";
+import { methodWords, valueTitle } from "@/components/tabs/parts/cells";
+import { holdingsSummaryRows, holdingsTable, lboAssumptionRows, lboSummaryRows, lboYearTable } from "@/components/tabs/parts/lboTables";
+import {
+  benchmarkTables,
+  checkRows,
+  crossCheckRows,
+  glanceRows,
+  marketRows,
+  memoRows,
+  peerTableRows,
+  reconciliationTable,
+  segmentTable,
+} from "@/components/tabs/parts/tables";
+import { bridgeRows, gridTable, impliedRows, partsTableRows, priceImplied, withPart } from "@/components/tabs/parts/valueTables";
+import { buildPartsWorkbook, PART_COLUMN, partsLayout, PARTS_SHEET, type PartsWorkbookInput } from "@/export/kinds/parts";
+import { evaluateWorkbook } from "@/export/formulas";
+import { address, findSheet, setValue, shown } from "@/export/model";
+import { formatFigure } from "@/workspace/format";
+import { partsSpec } from "@/workspace/kinds/parts";
+import { PARTS_TICKERS, partsCase, revalue, type PartsCase } from "./viewsFixture";
+
+vi.mock("server-only", () => ({}));
+
+let cases: PartsCase[] = [];
+const byTicker = (ticker: string): PartsCase => cases.find((c) => c.ticker === ticker)!;
+
+beforeAll(async () => {
+  cases = await Promise.all(PARTS_TICKERS.map(partsCase));
+});
+
+/** Every figure a table would show, as the page writes it. */
+function texts(rows: SheetRow[]): string[] {
+  return rows.flatMap((row) => [row.label, ...(row.cells ?? []).filter((cell): cell is SheetCell => cell !== null).map((cell) => cell.text ?? cell.display ?? formatFigure(cell.value, cell.kind, cell.decimals))]);
+}
+
+/** A cell with no figure must say why; a cell with one must name where it came from. */
+function checkSources(rows: SheetRow[]): void {
+  for (const row of rows) {
+    for (const cell of row.cells ?? []) {
+      if (!cell) continue;
+      if (cell.value === null && cell.text === undefined && cell.display === undefined) expect(cell.source.kind, `${row.label} has no figure but a ${cell.source.kind} source`).toBe("missing");
+      if (cell.source.kind === "missing") expect(cell.source.reason.length, `${row.label}: a dash with no reason`).toBeGreaterThan(10);
+      if (cell.source.kind === "reported") expect(cell.source.url).toMatch(/^https:\/\/www\.sec\.gov\//);
+      if (cell.source.kind === "model" || cell.source.kind === "derived") expect(cell.source.formula.length, `${row.label}: a formula with no words`).toBeGreaterThan(3);
+    }
+  }
+}
+
+const workbookInput = (c: PartsCase, results = c.results): PartsWorkbookInput => ({
+  company: c.snapshot.financials,
+  quote: c.snapshot.quote,
+  results,
+  peerFigures: c.data.context.reference.peerFigures,
+  benchmarks: c.data.context.reference.benchmarks,
+  notes: c.defaults.notes,
+  savedData: true,
+  generatedOn: "2026-12-11",
+});
+
+describe("every parts company's tables", () => {
+  it.each(PARTS_TICKERS)("%s: no NaN, Infinity or undefined reaches a cell, and every cell has its source", (ticker) => {
+    const c = byTicker(ticker);
+    const { results, snapshot, defaults, data } = c;
+    const company = snapshot.financials;
+    const quote = snapshot.quote;
+    const fieldNotes = defaults.fieldNotes ?? {};
+    const tables: SheetRow[][] = [
+      segmentTable(company, "annual").rows,
+      segmentTable(company, "quarterly").rows,
+      reconciliationTable(company).rows,
+      glanceRows(results),
+      marketRows(results, quote),
+      ...benchmarkTables(results, data.context.reference.benchmarks).map((table) => table.rows),
+      peerTableRows(results, data.context.reference.peerFigures, company.identity.name, quote),
+      crossCheckRows(results),
+      partsTableRows(results, defaults.settings, fieldNotes, undefined).rows,
+      bridgeRows(results, quote),
+      gridTable(results).rows,
+      impliedRows(results, quote),
+      lboAssumptionRows(results, defaults.settings.feeLbo, fieldNotes, undefined).rows,
+      lboSummaryRows(results, quote),
+      lboYearTable(results).rows,
+      holdingsSummaryRows(results),
+      holdingsTable(company).rows,
+      memoRows(partsSpec.memoFacts(results, company, quote)),
+      checkRows(partsSpec.outputChecks(results, quote)),
+    ];
+    for (const rows of tables) {
+      for (const text of texts(rows)) expect(text).not.toMatch(/\bNaN\b|\bInfinity\b|\bundefined\b|\bnull\b|\[object Object\]/);
+      checkSources(rows);
+    }
+    expect(segmentTable(company, "annual").rows.length).toBeGreaterThan(5);
+    expect(valueTitle(results, company.identity.name, quote)).toMatch(/a share/);
+  });
+
+  it("show a part with no filed figure as not valued, never as zero", () => {
+    const kkr = byTicker("KKR");
+    const unvalued = kkr.results.valuation.parts.filter((part) => part.included && part.value === null);
+    expect(unvalued.length).toBe(2);
+    const table = partsTableRows(kkr.results, kkr.defaults.settings, {}, undefined).rows;
+    const glance = glanceRows(kkr.results);
+    for (const part of unvalued) {
+      for (const rows of [table, glance]) {
+        const row = rows.find((r) => r.key === part.id)!;
+        const value = row.cells!.find((cell) => cell?.display === "Not valued");
+        expect(value, `${part.label}`).toBeDefined();
+        expect(value!.value).toBeNull();
+        expect(value!.source.kind).toBe("missing");
+        expect(row.cells!.filter((cell) => cell && cell.value === 0)).toEqual([]);
+      }
+    }
+  });
+
+  it("name each part's method", () => {
+    const words = cases.flatMap((c) => c.results.valuation.parts.map(methodWords));
+    expect(words.every((w) => w.length > 3)).toBe(true);
+    expect(words).toContain("Market less tax on the gain");
+  });
+
+  it("put each benchmark peer's figure beside its price date", () => {
+    const bx = byTicker("BX");
+    const [table] = benchmarkTables(bx.results, bx.data.context.reference.benchmarks);
+    expect(table!.rows.find((row) => row.key === "BLK")?.cells?.[1]?.text).toMatch(/\d{4}/);
+    expect(table!.rows.find((row) => row.key === "used")?.cells?.[0]?.value).toBeCloseTo(bx.results.valuation.parts[0]!.multiple!.value, 6);
+  });
+});
+
+describe("what the price implies", () => {
+  it.each(PARTS_TICKERS)("%s: re-valued on the implied setting, the parts add to the share price", (ticker) => {
+    const c = byTicker(ticker);
+    const implied = priceImplied(c.results);
+    if (!implied) return;
+    const ids = new Set(implied.parts.map((part) => part.id));
+    let settings = c.results.settings;
+    for (const part of c.results.valuation.parts.filter((p) => ids.has(p.id))) {
+      const multiple = implied.what === "feeMultiple" ? (implied.inUse !== null ? implied.implied : part.multiple!.value + implied.implied) : part.multiple!.value * implied.implied;
+      settings = withPart(settings, part.id, (p) => ({ ...p, multiple }));
+    }
+    expect(revalue(c, settings).valuation.bridge.perShare).toBeCloseTo(c.results.price!, 6);
+  });
+});
+
+describe("the parts workbook", () => {
+  it.each(PARTS_TICKERS)("%s: the live formulas give the engine's value, and each part's", (ticker) => {
+    const c = byTicker(ticker);
+    const workbook = buildPartsWorkbook(workbookInput(c));
+    const sheet = findSheet(workbook, PARTS_SHEET.value);
+    const layout = partsLayout(c.results);
+    const cell = (column: number, row: number) => shown(sheet.cells.get(address(column, row)));
+    const b = c.results.valuation.bridge;
+    expect(cell(PART_COLUMN.inSum, layout.sumRow) as number).toBeCloseTo(b.sumOfParts / 1e6, 6);
+    expect(cell(PART_COLUMN.inSum, layout.equityRow) as number).toBeCloseTo(b.equityValue / 1e6, 6);
+    expect(cell(PART_COLUMN.inSum, layout.perShareRow) as number).toBeCloseTo(b.perShare!, 6);
+    expect(cell(PART_COLUMN.inSum, layout.differenceRow) as number).toBeCloseTo(0, 9);
+    for (const part of c.results.valuation.parts) {
+      const value = cell(PART_COLUMN.value, layout.partRows[part.id]!);
+      if (part.value === null) expect(value).toBe("Not valued");
+      else expect(value as number, part.label).toBeCloseTo(part.value / 1e6, 6);
+    }
+    if (layout.impliedRow) expect(cell(PART_COLUMN.inSum, layout.impliedRow) as number).toBeCloseTo(priceImplied(c.results)!.implied, 9);
+    expect(workbook.sheets.map((s) => s.name)).toContain(c.results.feeLbo ? PARTS_SHEET.fourth : PARTS_SHEET.holdings);
+  });
+
+  it("move with a blue cell as the engine moves with the setting", () => {
+    for (const ticker of ["BX", "BRK-B"]) {
+      const c = byTicker(ticker);
+      const part = c.results.valuation.parts.find((p) => p.method === "multiple" && p.value !== null)!;
+      const changed = revalue(c, withPart(c.results.settings, part.id, (p) => ({ ...p, multiple: part.multiple!.value + 1 })));
+      const workbook = buildPartsWorkbook(workbookInput(c));
+      const sheet = findSheet(workbook, PARTS_SHEET.value);
+      const layout = partsLayout(c.results);
+      setValue(sheet, address(PART_COLUMN.multiple, layout.partRows[part.id]!), part.multiple!.value + 1, { role: "input" });
+      const again = evaluateWorkbook(workbook);
+      const moved = shown(findSheet(again, PARTS_SHEET.value).cells.get(address(PART_COLUMN.inSum, layout.perShareRow))) as number;
+      expect(moved).toBeCloseTo(changed.valuation.bridge.perShare!, 6);
+      expect(moved).toBeGreaterThan(c.results.valuation.bridge.perShare!);
+    }
+  });
+
+  it("take a part out of the sum when its counted cell is set to zero", () => {
+    const c = byTicker("BRK-B");
+    const part = c.results.valuation.parts.find((p) => p.id === "listedEquities")!;
+    const changed = revalue(c, withPart(c.results.settings, part.id, (p) => ({ ...p, included: false })));
+    const workbook = buildPartsWorkbook(workbookInput(c));
+    const sheet = findSheet(workbook, PARTS_SHEET.value);
+    const layout = partsLayout(c.results);
+    setValue(sheet, address(PART_COLUMN.counted, layout.partRows[part.id]!), 0, { role: "input" });
+    const again = evaluateWorkbook(workbook);
+    expect(shown(findSheet(again, PARTS_SHEET.value).cells.get(address(PART_COLUMN.inSum, layout.perShareRow))) as number).toBeCloseTo(changed.valuation.bridge.perShare!, 6);
+  });
+});
