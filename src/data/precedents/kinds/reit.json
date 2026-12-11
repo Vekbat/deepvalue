@@ -1,1 +1,410 @@
-[]
+[
+ {
+  "id": "reit-0001481832-2022-02-16",
+  "kind": "reit",
+  "target": "Preferred Apartment Communities",
+  "targetTicker": "APTS",
+  "acquirer": "Blackstone Real Estate Income Trust",
+  "announced": "2022-02-16",
+  "filing": {
+   "cik": "0001481832",
+   "accession": "0001481832-22-000050",
+   "form": "DEFM14A",
+   "filed": "2022-04-14",
+   "url": "https://www.sec.gov/Archives/edgar/data/1481832/000148183222000050/projectarchery-definitivep.htm"
+  },
+  "equityValue": 1346732000,
+  "equityValueDerived": true,
+  "multiples": {
+   "priceToFfo": 25.8
+  },
+  "basis": {
+   "priceToFfo": "forward"
+  },
+  "quotes": [
+   {
+    "metric": "pricePerShare",
+    "words": "Implied Multiple Represented by $25.00 in cash per share of common stock"
+   },
+   {
+    "metric": "sharesOutstanding",
+    "words": "53,869,280 shares of Company Common Stock were issued and outstanding"
+   },
+   {
+    "metric": "priceToFfo",
+    "words": "2022 FFO of $0.97 (I B E S) 25.8x"
+   },
+   {
+    "metric": "priceToFfo",
+    "words": "The results of these calculations and comparisons are as follows Reference FFO AFFO per share of common stock Implied Multiple Represented by $25.00 in cash per share of common stock"
+   }
+  ]
+ },
+ {
+  "id": "reit-0000921112-2019-10-27",
+  "kind": "reit",
+  "target": "Liberty Property Trust",
+  "targetTicker": "LPT",
+  "acquirer": "Prologis",
+  "announced": "2019-10-27",
+  "filing": {
+   "cik": "0000921112",
+   "accession": "0001047469-19-006933",
+   "form": "DEFM14A",
+   "filed": "2019-12-23",
+   "url": "https://www.sec.gov/Archives/edgar/data/921112/000104746919006933/a2240315zdefm14a.htm"
+  },
+  "equityValue": 9665476999,
+  "equityValueDerived": true,
+  "multiples": {
+   "priceToFfo": 23
+  },
+  "basis": {
+   "priceToFfo": "forward"
+  },
+  "quotes": [
+   {
+    "metric": "pricePerShare",
+    "words": "Implied Multiple using Implied Value of $61.33 for the Exchange Ratio"
+   },
+   {
+    "metric": "sharesOutstanding",
+    "words": "As of December 16, 2019, there were 157,597,864 Liberty common shares outstanding and entitled to vote at the Liberty special meeting"
+   },
+   {
+    "metric": "priceToFfo",
+    "words": "Price per share as a multiple of 2020E FFO of $2.67 per Liberty common share (FFO Consensus Estimates) 23.0x"
+   },
+   {
+    "metric": "priceToFfo",
+    "words": "Implied Multiple using Implied Value of $61.33 for the Exchange Ratio"
+   }
+  ]
+ },
+ {
+  "id": "reit-0001647509-2018-07-31",
+  "kind": "reit",
+  "target": "Forest City Realty Trust",
+  "targetTicker": "FCRT",
+  "acquirer": "Brookfield Asset Management",
+  "announced": "2018-07-31",
+  "filing": {
+   "cik": "0001647509",
+   "accession": "0001193125-18-298438",
+   "form": "DEFM14A",
+   "filed": "2018-10-12",
+   "url": "https://www.sec.gov/Archives/edgar/data/1647509/000119312518298438/d576562ddefm14a.htm"
+  },
+  "equityValue": 6873724494,
+  "equityValueDerived": true,
+  "multiples": {
+   "priceToFfo": 16.6,
+   "priceToNav": 0.867
+  },
+  "basis": {
+   "priceToFfo": "forward"
+  },
+  "quotes": [
+   {
+    "metric": "pricePerShare",
+    "words": "Implied Premium (Discount) Represented by the $25.35 Per Share"
+   },
+   {
+    "metric": "sharesOutstanding",
+    "words": "At the close of business on the record date, there were approximately 271,152,840 shares of common stock outstanding and entitled to vote at the special meeting"
+   },
+   {
+    "metric": "priceToFfo",
+    "words": "Total Consideration per share / NTM Period FFO per share diluted (FFO Consensus Estimates) 16.6x"
+   },
+   {
+    "metric": "priceToFfo",
+    "words": "FFO Multiple Implied by Total Consideration Per Share of common stock"
+   },
+   {
+    "metric": "priceToNav",
+    "words": "NAV Consensus Estimates of $29.25 (13.3 )%"
+   },
+   {
+    "metric": "priceToNav",
+    "words": "Implied Premium (Discount) Represented by the $25.35 Per Share"
+   }
+  ]
+ },
+ {
+  "id": "reit-0001496048-2018-03-26",
+  "kind": "reit",
+  "target": "GGP",
+  "targetTicker": "GGP",
+  "acquirer": "Brookfield Property Partners",
+  "announced": "2018-03-26",
+  "filing": {
+   "cik": "0001496048",
+   "accession": "0001193125-18-204333",
+   "form": "DEFM14A",
+   "filed": "2018-06-27",
+   "url": "https://www.sec.gov/Archives/edgar/data/1496048/000119312518204333/d552937ddefm14a.htm"
+  },
+  "equityValue": 21180000000,
+  "multiples": {
+   "priceToFfo": 14.5,
+   "capRate": 0.0573
+  },
+  "basis": {
+   "priceToFfo": "forward",
+   "capRate": "forward"
+  },
+  "quotes": [
+   {
+    "metric": "pricePerShare",
+    "words": "By multiplying the implied blended value of $21.79 per share by the total number of fully diluted outstanding shares of GGP common stock, as provided by GGP management, Goldman Sachs derived an implied equity value of GGP, which we refer to as the implied equity value, of approximately $21,180 million"
+   },
+   {
+    "metric": "equityValue",
+    "words": "By multiplying the implied blended value of $21.79 per share by the total number of fully diluted outstanding shares of GGP common stock, as provided by GGP management, Goldman Sachs derived an implied equity value of GGP, which we refer to as the implied equity value, of approximately $21,180 million"
+   },
+   {
+    "metric": "priceToFfo",
+    "words": "Multiples Implied Equity Value/2018E FFO 14.5x Implied Enterprise Value/2018E EBITDA 17.8x Implied Nominal 2018E Cap Rate 5.73 %"
+   },
+   {
+    "metric": "capRate",
+    "words": "Multiples Implied Equity Value/2018E FFO 14.5x Implied Enterprise Value/2018E EBITDA 17.8x Implied Nominal 2018E Cap Rate 5.73 %"
+   },
+   {
+    "metric": "capRate",
+    "words": "an implied nominal capitalization rate for GGP reflecting the quotient (expressed as a percentage) of GGP's estimated real estate net operating income for 2018"
+   }
+  ]
+ },
+ {
+  "id": "reit-0001407739-2017-06-09",
+  "kind": "reit",
+  "target": "DuPont Fabros Technology",
+  "targetTicker": "DFT",
+  "acquirer": "Digital Realty Trust",
+  "announced": "2017-06-09",
+  "filing": {
+   "cik": "0001407739",
+   "accession": "0001193125-17-257795",
+   "form": "DEFM14A",
+   "filed": "2017-08-15",
+   "url": "https://www.sec.gov/Archives/edgar/data/1407739/000119312517257795/d442112ddefm14a.htm"
+  },
+  "equityValue": 5061344402,
+  "equityValueDerived": true,
+  "multiples": {
+   "priceToFfo": 19.1
+  },
+  "basis": {
+   "priceToFfo": "forward"
+  },
+  "quotes": [
+   {
+    "metric": "pricePerShare",
+    "words": "Goldman Sachs calculated an implied value of $64.32 for the exchange ratio of 0.545 shares of DLR common stock to be paid for each share of DFT common stock"
+   },
+   {
+    "metric": "sharesOutstanding",
+    "words": "As of the record date, there were 78,690,056 shares of DFT common stock outstanding and entitled to vote at the DFT special meeting"
+   },
+   {
+    "metric": "priceToFfo",
+    "words": "Equity Value as a multiple of 2018E FFO IBES Estimates 16.5x 19.1x"
+   },
+   {
+    "metric": "priceToFfo",
+    "words": "Implied Multiples using June 7, 2017 DFT Closing Price Implied Multiples using Implied Value for the Exchange Ratio"
+   }
+  ]
+ },
+ {
+  "id": "reit-0001639947-2017-05-08",
+  "kind": "reit",
+  "target": "Care Capital Properties",
+  "targetTicker": "CCP",
+  "acquirer": "Sabra Health Care REIT",
+  "announced": "2017-05-08",
+  "filing": {
+   "cik": "0001639947",
+   "accession": "0001193125-17-224333",
+   "form": "DEFM14A",
+   "filed": "2017-07-07",
+   "url": "https://www.sec.gov/Archives/edgar/data/1639947/000119312517224333/d423037ddefm14a.htm"
+  },
+  "equityValue": 2518751970,
+  "equityValueDerived": true,
+  "multiples": {
+   "priceToFfo": 10.2
+  },
+  "basis": {
+   "priceToFfo": "forward"
+  },
+  "quotes": [
+   {
+    "metric": "pricePerShare",
+    "words": "implied per share consideration in the merger of $29.96, using the 1.123x exchange ratio and the closing price of Sabra common stock on May 5, 2017"
+   },
+   {
+    "metric": "sharesOutstanding",
+    "words": "On the CCP record date, there were 84,070,493 shares of CCP common stock issued and outstanding and entitled to vote at the CCP special meeting"
+   },
+   {
+    "metric": "priceToFfo",
+    "words": "CCP Consensus Estimates (1) 10.5x 10.2x Not available Not available 13.4x 12.9x"
+   },
+   {
+    "metric": "priceToFfo",
+    "words": "corresponding implied multiples for CCP based on a 1.123x exchange ratio and a Sabra price of $26.68, the closing price for Sabra common stock on May 5, 2017: Selected Public REITs Price/FFO 2017E Price/FFO 2018E"
+   }
+  ]
+ },
+ {
+  "id": "reit-0000729237-2016-04-29",
+  "kind": "reit",
+  "target": "Parkway Properties",
+  "targetTicker": "PKY",
+  "acquirer": "Cousins Properties",
+  "announced": "2016-04-29",
+  "filing": {
+   "cik": "0000729237",
+   "accession": "0001193125-16-655849",
+   "form": "DEFM14A",
+   "filed": "2016-07-25",
+   "url": "https://www.sec.gov/Archives/edgar/data/729237/000119312516655849/d226427ddefm14a.htm"
+  },
+  "equityValue": 1891115085,
+  "equityValueDerived": true,
+  "multiples": {
+   "priceToFfo": 12.6,
+   "capRate": 0.065
+  },
+  "basis": {
+   "priceToFfo": "forward",
+   "capRate": "forward"
+  },
+  "quotes": [
+   {
+    "metric": "pricePerShare",
+    "words": "Implied Multiples using Implied Value of $16.92 for the Exchange Ratio"
+   },
+   {
+    "metric": "sharesOutstanding",
+    "words": "On the record date, there were 111,768,031 shares of Parkway common stock outstanding and entitled to vote at the Parkway special meeting"
+   },
+   {
+    "metric": "priceToFfo",
+    "words": "Equity Value as a multiple of 2017E FFO 11.1 x 12.6 x"
+   },
+   {
+    "metric": "priceToFfo",
+    "words": "Implied Multiples using April 22, 2016 Parkway Closing Price Implied Multiples using Implied Value of $16.92 for the Exchange Ratio"
+   },
+   {
+    "metric": "capRate",
+    "words": "2017E NOI as a percentage of Implied Real Estate Value 7.0 % 6.5 %"
+   },
+   {
+    "metric": "capRate",
+    "words": "Estimated cash net operating income, or NOI, of Parkway for 2017, as reflected in the Projections, divided by the implied value of the real estate of Parkway, or the Implied Real Estate Value"
+   }
+  ]
+ },
+ {
+  "id": "reit-0001289236-2015-10-08",
+  "kind": "reit",
+  "target": "BioMed Realty Trust",
+  "targetTicker": "BMR",
+  "acquirer": "Blackstone Real Estate Partners VIII",
+  "announced": "2015-10-08",
+  "filing": {
+   "cik": "0001289236",
+   "accession": "0001193125-15-396849",
+   "form": "DEFM14A",
+   "filed": "2015-12-08",
+   "url": "https://www.sec.gov/Archives/edgar/data/1289236/000119312515396849/d78293ddefm14a.htm"
+  },
+  "equityValue": 4833781070,
+  "equityValueDerived": true,
+  "multiples": {
+   "capRate": 0.058,
+   "priceToFfo": 15.9,
+   "priceToNav": 1.01
+  },
+  "basis": {
+   "capRate": "forward",
+   "priceToFfo": "forward"
+  },
+  "quotes": [
+   {
+    "metric": "pricePerShare",
+    "words": "compared them to corresponding valuation metrics for the Company implied by the $23.75 merger consideration"
+   },
+   {
+    "metric": "sharesOutstanding",
+    "words": "On the record date, there were 203,527,624 shares of common stock outstanding and entitled to vote at the special meeting"
+   },
+   {
+    "metric": "capRate",
+    "words": "Implied Cap Rate CY FFO NY FFO CY AFFO NY AFFO Mean 6.3 % 15.1x 12.9x 17.2x 13.6x Median 6.2 % 15.9x 14.4x 16.2x 14.6x Minimum 5.0 % 10.9x 9.2x 13.3x 11.2x Maximum 7.6 % 17.7x 15.1x 23.0x 14.9x Company at Merger Consideration 5.8 % 17.2x 15.9x 25.3x 19.6x"
+   },
+   {
+    "metric": "capRate",
+    "words": "forward market capitalization rate (i.e., based on the estimated net operating income for the next twelve months) and implied multiples of Current Year and Next Year (which we refer to as CY and NY, respectively) FFO per share"
+   },
+   {
+    "metric": "priceToFfo",
+    "words": "Implied Cap Rate CY FFO NY FFO CY AFFO NY AFFO Mean 6.3 % 15.1x 12.9x 17.2x 13.6x Median 6.2 % 15.9x 14.4x 16.2x 14.6x Minimum 5.0 % 10.9x 9.2x 13.3x 11.2x Maximum 7.6 % 17.7x 15.1x 23.0x 14.9x Company at Merger Consideration 5.8 % 17.2x 15.9x 25.3x 19.6x"
+   },
+   {
+    "metric": "priceToFfo",
+    "words": "forward market capitalization rate (i.e., based on the estimated net operating income for the next twelve months) and implied multiples of Current Year and Next Year (which we refer to as CY and NY, respectively) FFO per share"
+   },
+   {
+    "metric": "priceToNav",
+    "words": "Prem. / (Disc.) to Cons. NAV EV / Sq. Ft. 2015E FFO/ Share 2016E FFO/ Share 2015E AFFO/ Share 2016E AFFO/ Share EV / 2015E EBITDA Mean 6.7 % (9.8 %) $ 434 14.3x 13.5x 19.3x 17.9x 17.0x Median 6.7 % (11.1 %) 318 13.0x 12.9x 17.8x 16.3x 16.2x Minimum 6.0 % (17.9 %) 222 11.2x 10.4x 13.9x 13.3x 14.7x Maximum 7.3 % (1.9 %) 692 17.0x 16.1x 22.9x 20.9x 19.0x Company at Merger Consideration 5.8 % 1.0 % $ 484 17.2x 15.9x 25.3x 19.6x 21.2x"
+   }
+  ]
+ },
+ {
+  "id": "reit-0000911635-2015-04-22",
+  "kind": "reit",
+  "target": "Associated Estates Realty",
+  "targetTicker": "AEC",
+  "acquirer": "Brookfield Asset Management",
+  "announced": "2015-04-22",
+  "filing": {
+   "cik": "0000911635",
+   "accession": "0001193125-15-223496",
+   "form": "DEFM14A",
+   "filed": "2015-06-15",
+   "url": "https://www.sec.gov/Archives/edgar/data/911635/000119312515223496/d933647ddefm14a.htm"
+  },
+  "equityValue": 1668105993,
+  "equityValueDerived": true,
+  "multiples": {
+   "capRate": 0.056
+  },
+  "basis": {
+   "capRate": "forward"
+  },
+  "quotes": [
+   {
+    "metric": "pricePerShare",
+    "words": "Implied Per Share Equity Value Reference Range Merger Consideration $22.59 - $25.96 $28.75"
+   },
+   {
+    "metric": "sharesOutstanding",
+    "words": "At the close of business on the record date, we expect that there will be approximately 58,021,078 Associated Estates common shares outstanding and entitled to vote at the special meeting"
+   },
+   {
+    "metric": "capRate",
+    "words": "Citi also noted that the merger consideration implied a nominal capitalization rate of 5.6% (without taking into account the impact of transaction costs or marking real estate taxes to market)"
+   },
+   {
+    "metric": "capRate",
+    "words": "by applying to the next 12 months (commencing on April 1, 2015) estimated same-store net operating income of such income producing properties nominal capitalization rates"
+   }
+  ]
+ }
+]

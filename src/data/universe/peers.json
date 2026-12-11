@@ -1,4815 +1,5159 @@
 {
- "A": {
-  "group": "Life science tools and instruments",
-  "tickers": [
-   "WAT",
-   "MTD",
-   "TMO",
-   "DHR",
-   "RVTY"
-  ],
-  "basis": "reviewed"
- },
- "ABBV": {
-  "group": "Large-cap biopharma",
-  "tickers": [
-   "AMGN",
-   "GILD",
-   "BMY",
-   "REGN",
-   "VRTX"
-  ],
-  "basis": "reviewed"
- },
- "ABNB": {
-  "group": "Online travel and lodging",
-  "tickers": [
-   "BKNG",
-   "EXPE",
-   "MAR",
-   "HLT",
-   "DASH"
-  ],
-  "basis": "reviewed"
- },
- "ABT": {
-  "group": "Diversified medical devices",
-  "tickers": [
-   "MDT",
-   "SYK",
-   "BSX",
-   "BDX",
-   "GEHC"
-  ],
-  "basis": "reviewed"
- },
- "ACN": {
-  "group": "IT consulting and services",
-  "tickers": [
-   "CTSH",
-   "IBM",
-   "IT",
-   "LDOS",
-   "BR"
-  ],
-  "basis": "reviewed",
-  "note": "Gartner, Leidos and Broadridge stand in for the thin set of listed IT-services peers."
- },
- "ADBE": {
-  "group": "Application software",
-  "tickers": [
-   "CRM",
-   "INTU",
-   "ADSK",
-   "WDAY",
-   "NOW"
-  ],
-  "basis": "reviewed"
- },
- "ADI": {
-  "group": "Analog semiconductors",
-  "tickers": [
-   "TXN",
-   "NXPI",
-   "MCHP",
-   "ON",
-   "MPWR"
-  ],
-  "basis": "reviewed"
- },
- "ADM": {
-  "group": "Agricultural processing and commodities",
-  "tickers": [
-   "BG",
-   "TSN",
-   "SYY",
-   "HRL",
-   "CF"
-  ],
-  "basis": "reviewed",
-  "note": "Compared with ag processors and low-margin food producers/distributors plus fertilizer for farm-cycle exposure."
- },
- "ADP": {
-  "group": "Payroll and HR outsourcing",
-  "tickers": [
-   "PAYX",
-   "WDAY",
-   "BR",
-   "CPAY",
-   "FIS"
-  ],
-  "basis": "reviewed"
- },
- "ADSK": {
-  "group": "Design and engineering software",
-  "tickers": [
-   "PTC",
-   "TRMB",
-   "ADBE",
-   "CDNS",
-   "SNPS"
-  ],
-  "basis": "reviewed"
- },
- "AEE": {
-  "group": "Regulated electric and gas utilities",
-  "tickers": [
-   "CMS",
-   "WEC",
-   "LNT",
-   "EVRG",
-   "PNW"
-  ],
-  "basis": "reviewed"
- },
- "AEP": {
-  "group": "Regulated electric utilities",
-  "tickers": [
-   "DUK",
-   "SO",
-   "ETR",
-   "WEC",
-   "D"
-  ],
-  "basis": "reviewed",
-  "note": "Merchant generators were dropped; AEP is a regulated, wires-heavy utility."
- },
- "AJG": {
-  "group": "Insurance brokers",
-  "tickers": [
-   "BRO",
-   "MRSH",
-   "AON",
-   "WTW",
-   "ERIE"
-  ],
-  "basis": "reviewed"
- },
- "AKAM": {
-  "group": "Internet infrastructure and security",
-  "tickers": [
-   "FFIV",
-   "GDDY",
-   "VRSN",
-   "FTNT",
-   "DDOG"
-  ],
-  "basis": "reviewed"
- },
- "ALB": {
-  "group": "Commodity and specialty chemicals",
-  "tickers": [
-   "LYB",
-   "DOW",
-   "MOS",
-   "CF",
-   "PPG"
-  ],
-  "basis": "reviewed",
-  "note": "No lithium peers are in the data; compared with cyclical commodity chemical and fertilizer producers."
- },
- "ALGN": {
-  "group": "Mid-cap medical devices",
-  "tickers": [
-   "COO",
-   "DXCM",
-   "PODD",
-   "RMD",
-   "EW"
-  ],
-  "basis": "reviewed",
-  "note": "Dental aligners have no listed pure peer, so it is valued with growth medical device makers."
- },
- "ALLE": {
-  "group": "Building products",
-  "tickers": [
-   "AOS",
-   "LII",
-   "MAS",
-   "CARR",
-   "TT",
-   "JCI"
-  ],
-  "basis": "reviewed"
- },
- "AMAT": {
-  "group": "Semiconductor equipment",
-  "tickers": [
-   "LRCX",
-   "KLAC",
-   "TER",
-   "Q"
-  ],
-  "basis": "reviewed",
-  "note": "Only four peers: few chip-equipment makers are in the data set."
- },
- "AMCR": {
-  "group": "Packaging",
-  "tickers": [
-   "IP",
-   "SW",
-   "PKG",
-   "AVY",
-   "BALL"
-  ],
-  "basis": "reviewed"
- },
- "AMD": {
-  "group": "Digital and AI chips",
-  "tickers": [
-   "NVDA",
-   "INTC",
-   "AVGO",
-   "QCOM",
-   "MRVL"
-  ],
-  "basis": "reviewed"
- },
- "AME": {
-  "group": "Electronic instruments and automation",
-  "tickers": [
-   "ROP",
-   "TDY",
-   "ROK",
-   "EMR",
-   "FTV"
-  ],
-  "basis": "reviewed"
- },
- "AMGN": {
-  "group": "Large-cap biotechnology",
-  "tickers": [
-   "GILD",
-   "ABBV",
-   "REGN",
-   "VRTX",
-   "BIIB"
-  ],
-  "basis": "reviewed"
- },
- "ANET": {
-  "group": "Networking equipment",
-  "tickers": [
-   "CSCO",
-   "CIEN",
-   "LITE",
-   "COHR",
-   "FFIV"
-  ],
-  "basis": "reviewed"
- },
- "AON": {
-  "group": "Insurance brokers",
-  "tickers": [
-   "MRSH",
-   "WTW",
-   "AJG",
-   "BRO",
-   "ERIE"
-  ],
-  "basis": "reviewed"
- },
- "AOS": {
-  "group": "Building products",
-  "tickers": [
-   "ALLE",
-   "LII",
-   "MAS",
-   "CARR",
-   "TT",
-   "JCI"
-  ],
-  "basis": "reviewed"
- },
- "APA": {
-  "group": "Oil and gas exploration and production",
-  "tickers": [
-   "DVN",
-   "FANG",
-   "OXY",
-   "COP",
-   "EOG"
-  ],
-  "basis": "reviewed"
- },
- "APD": {
-  "group": "Industrial gases and specialty chemicals",
-  "tickers": [
-   "LIN",
-   "ECL",
-   "PPG",
-   "IFF",
-   "SHW"
-  ],
-  "basis": "reviewed",
-  "note": "Linde is the only other industrial gas company; the rest are large specialty chemical groups."
- },
- "APH": {
-  "group": "Connectors and electronic components",
-  "tickers": [
-   "TEL",
-   "GLW",
-   "AME",
-   "HUBB",
-   "VRT"
-  ],
-  "basis": "reviewed"
- },
- "APP": {
-  "group": "Digital advertising and mobile games",
-  "tickers": [
-   "OMC",
-   "TTWO",
-   "RDDT",
-   "META",
-   "GOOGL"
-  ],
-  "basis": "reviewed"
- },
- "APTV": {
-  "group": "Auto parts and equipment",
-  "tickers": [
-   "GM",
-   "TSLA",
-   "CMI",
-   "ETN",
-   "WAB"
-  ],
-  "basis": "reviewed",
-  "note": "Compared with automakers it supplies and other vehicle component makers."
- },
- "ATO": {
-  "group": "Gas distribution utilities",
-  "tickers": [
-   "NI",
-   "CNP",
-   "SRE",
-   "WEC",
-   "AEE"
-  ],
-  "basis": "reviewed",
-  "note": "No other pure gas utility in the set, so peers are gas-heavy regulated utilities."
- },
- "AVGO": {
-  "group": "Large-cap semiconductors",
-  "tickers": [
-   "NVDA",
-   "AMD",
-   "QCOM",
-   "MRVL",
-   "TXN"
-  ],
-  "basis": "reviewed"
- },
- "AVY": {
-  "group": "Packaging",
-  "tickers": [
-   "PKG",
-   "AMCR",
-   "IP",
-   "SW",
-   "BALL"
-  ],
-  "basis": "reviewed"
- },
- "AWK": {
-  "group": "Regulated utilities",
-  "tickers": [
-   "ATO",
-   "ED",
-   "AEE",
-   "CMS",
-   "WEC"
-  ],
-  "basis": "reviewed",
-  "note": "No other water utility is in the data, so it is compared with low-risk, fully regulated utilities."
- },
- "AXON": {
-  "group": "Public safety and defense technology",
-  "tickers": [
-   "MSI",
-   "TDY",
-   "ZBRA",
-   "TYL",
-   "PLTR"
-  ],
-  "basis": "reviewed",
-  "note": "Axon is valued more like a high-growth technology company than a defense prime."
- },
- "AXP": {
-  "group": "Card lenders",
-  "tickers": [
-   "COF",
-   "SYF",
-   "JPM",
-   "C",
-   "BAC"
-  ],
-  "basis": "reviewed",
-  "note": "Premium network-and-issuer model with no true peer here (V, MA not in the list); COF and SYF are the card lenders, JPM, C and BAC the largest card issuers. P/TBV and ROTCE will sit well above the median."
- },
- "AZO": {
-  "group": "Auto parts retail",
-  "tickers": [
-   "ORLY",
-   "GPC",
-   "TSCO",
-   "HD",
-   "LOW"
-  ],
-  "basis": "reviewed"
- },
- "BA": {
-  "group": "Aerospace and defense primes",
-  "tickers": [
-   "GE",
-   "RTX",
-   "LMT",
-   "GD",
-   "NOC",
-   "HWM"
-  ],
-  "basis": "reviewed",
-  "note": "Boeing EBITDA is depressed, so P/E and EV/Sales cross-checks matter more."
- },
- "BAC": {
-  "group": "Money-centre",
-  "tickers": [
-   "JPM",
-   "WFC",
-   "C",
-   "USB",
-   "PNC",
-   "MS"
-  ],
-  "basis": "reviewed"
- },
- "BALL": {
-  "group": "Packaging",
-  "tickers": [
-   "AMCR",
-   "SW",
-   "PKG",
-   "IP",
-   "AVY"
-  ],
-  "basis": "reviewed"
- },
- "BAX": {
-  "group": "Hospital products and medical devices",
-  "tickers": [
-   "BDX",
-   "STE",
-   "MDT",
-   "ZBH",
-   "GEHC"
-  ],
-  "basis": "reviewed"
- },
- "BBY": {
-  "group": "Consumer electronics and big-box retail",
-  "tickers": [
-   "AMZN",
-   "WMT",
-   "TGT",
-   "COST",
-   "HD"
-  ],
-  "basis": "reviewed"
- },
- "BDX": {
-  "group": "Medical technology and consumables",
-  "tickers": [
-   "BAX",
-   "STE",
-   "WST",
-   "ABT",
-   "MDT"
-  ],
-  "basis": "reviewed"
- },
- "BE": {
-  "group": "Power generation and electrification equipment",
-  "tickers": [
-   "GEV",
-   "GNRC",
-   "FSLR",
-   "VRT",
-   "ETN"
-  ],
-  "basis": "reviewed"
- },
- "BEN": {
-  "group": "Asset managers",
-  "tickers": [
-   "IVZ",
-   "TROW",
-   "BLK",
-   "MSCI"
-  ],
-  "basis": "reviewed",
-  "note": "Only four traditional asset managers are in the data; MSCI, whose index fees rise and fall with the assets tracking its indexes, fills the set."
- },
- "BF-B": {
-  "group": "Alcoholic and branded beverages",
-  "tickers": [
-   "KO",
-   "PEP",
-   "KDP",
-   "MO",
-   "MNST"
-  ],
-  "basis": "reviewed",
-  "note": "Spirits has only one listed peer, so branded beverage and premium-brand names fill out the set."
- },
- "BG": {
-  "group": "Agricultural processing and commodities",
-  "tickers": [
-   "ADM",
-   "TSN",
-   "SYY",
-   "HRL",
-   "CF"
-  ],
-  "basis": "reviewed"
- },
- "BIIB": {
-  "group": "Mid-cap biotechnology",
-  "tickers": [
-   "AMGN",
-   "GILD",
-   "REGN",
-   "VRTX",
-   "INCY"
-  ],
-  "basis": "reviewed"
- },
- "BKNG": {
-  "group": "Online travel and lodging",
-  "tickers": [
-   "ABNB",
-   "EXPE",
-   "MAR",
-   "HLT",
-   "DASH"
-  ],
-  "basis": "reviewed"
- },
- "BKR": {
-  "group": "Oilfield services and energy equipment",
-  "tickers": [
-   "SLB",
-   "HAL",
-   "GEV",
-   "DOV"
-  ],
-  "basis": "reviewed",
-  "note": "SLB and Halliburton are the index's only other oilfield service companies; GE Vernova (gas turbines) and Dover (compressors and pumps) stand in for Baker Hughes' energy equipment business."
- },
- "BLK": {
-  "group": "Asset managers",
-  "tickers": [
-   "TROW",
-   "BEN",
-   "IVZ",
-   "MSCI"
-  ],
-  "basis": "reviewed",
-  "note": "Only four traditional asset managers are in the data; MSCI, whose index fees rise and fall with the assets tracking its indexes, fills the set."
- },
- "BMY": {
-  "group": "Large-cap pharmaceuticals",
-  "tickers": [
-   "PFE",
-   "MRK",
-   "LLY",
-   "JNJ",
-   "ABBV"
-  ],
-  "basis": "reviewed"
- },
- "BNY": {
-  "group": "Custody",
-  "tickers": [
-   "STT",
-   "NTRS",
-   "JPM",
-   "C",
-   "MS",
-   "SCHW"
-  ],
-  "basis": "reviewed",
-  "note": "Only three custody banks in the list; JPM and C (securities services, treasury services) fill the set, and MS and SCHW stand in for the wealth and platform business."
- },
- "BR": {
-  "group": "Fintech and data processing services",
-  "tickers": [
-   "ADP",
-   "PAYX",
-   "JKHY",
-   "FIS",
-   "FISV"
-  ],
-  "basis": "reviewed"
- },
- "BRO": {
-  "group": "Insurance brokers",
-  "tickers": [
-   "AJG",
-   "MRSH",
-   "AON",
-   "WTW",
-   "ERIE"
-  ],
-  "basis": "reviewed"
- },
- "BSX": {
-  "group": "Cardiovascular and medical devices",
-  "tickers": [
-   "MDT",
-   "SYK",
-   "ABT",
-   "EW",
-   "ISRG"
-  ],
-  "basis": "reviewed"
- },
- "C": {
-  "group": "Money-centre",
-  "tickers": [
-   "JPM",
-   "BAC",
-   "WFC",
-   "GS",
-   "MS",
-   "USB"
-  ],
-  "basis": "reviewed",
-  "note": "Citi has a large markets and services franchise, so GS and MS are included; they lift the P/TBV median above Citi own 1.1x."
- },
- "CAH": {
-  "group": "Healthcare and wholesale distributors",
-  "tickers": [
-   "COR",
-   "MCK",
-   "HSIC",
-   "SYY"
-  ],
-  "basis": "reviewed",
-  "note": "Only three listed healthcare distributors exist, so Sysco is added as a thin-margin distribution peer."
- },
- "CARR": {
-  "group": "Building products",
-  "tickers": [
-   "TT",
-   "JCI",
-   "MAS",
-   "LII",
-   "ALLE",
-   "AOS"
-  ],
-  "basis": "reviewed"
- },
- "CASY": {
-  "group": "Convenience and rural retail",
-  "tickers": [
-   "KR",
-   "DG",
-   "DLTR",
-   "TSCO",
-   "WMT"
-  ],
-  "basis": "reviewed"
- },
- "CBOE": {
-  "group": "Exchanges and market infrastructure",
-  "tickers": [
-   "CME",
-   "ICE",
-   "NDAQ",
-   "COIN",
-   "MSCI"
-  ],
-  "basis": "reviewed"
- },
- "CBRE": {
-  "group": "Business and facilities services",
-  "tickers": [
-   "CSGP",
-   "J",
-   "ACN",
-   "CTAS",
-   "EME"
-  ],
-  "basis": "reviewed",
-  "note": "No commercial real estate services peers beyond CoStar are in the data; used outsourced services and project management companies since CBRE is mostly leasing, facilities and project management."
- },
- "CCL": {
-  "group": "Cruise lines",
-  "tickers": [
-   "RCL",
-   "NCLH",
-   "BKNG",
-   "MAR",
-   "EXPE"
-  ],
-  "basis": "reviewed",
-  "note": "Only three cruise lines are in the S&P 500, so travel platforms and lodging fill the set."
- },
- "CDNS": {
-  "group": "Electronic design automation and engineering software",
-  "tickers": [
-   "SNPS",
-   "ADSK",
-   "PTC",
-   "KEYS",
-   "TRMB"
-  ],
-  "basis": "reviewed"
- },
- "CDW": {
-  "group": "IT distribution and resale",
-  "tickers": [
-   "DELL",
-   "HPQ",
-   "GWW",
-   "FAST",
-   "CTSH"
-  ],
-  "basis": "reviewed",
-  "note": "No IT distributors are in the data set, so it is compared with hardware vendors, industrial distributors and IT services."
- },
- "CEG": {
-  "group": "Nuclear and merchant power generators",
-  "tickers": [
-   "VST",
-   "NRG",
-   "PEG",
-   "SO",
-   "DUK"
-  ],
-  "basis": "reviewed",
-  "note": "Compared with merchant generators plus utilities with large nuclear fleets."
- },
- "CF": {
-  "group": "Fertilizers and commodity chemicals",
-  "tickers": [
-   "MOS",
-   "LYB",
-   "DOW",
-   "APD",
-   "ALB"
-  ],
-  "basis": "reviewed",
-  "note": "Mosaic is the only other fertilizer company; the rest are commodity chemical and ammonia-linked producers."
- },
- "CFG": {
-  "group": "Regional",
-  "tickers": [
-   "MTB",
-   "KEY",
-   "HBAN",
-   "FITB",
-   "RF"
-  ],
-  "basis": "reviewed"
- },
- "CHD": {
-  "group": "Household and personal care",
-  "tickers": [
-   "CLX",
-   "CL",
-   "KMB",
-   "PG",
-   "EL"
-  ],
-  "basis": "reviewed"
- },
- "CHRW": {
-  "group": "Freight brokerage and logistics",
-  "tickers": [
-   "EXPD",
-   "JBHT",
-   "UPS",
-   "FDX",
-   "ODFL"
-  ],
-  "basis": "reviewed"
- },
- "CHTR": {
-  "group": "Cable and broadband",
-  "tickers": [
-   "CMCSA",
-   "T",
-   "VZ",
-   "TMUS"
-  ],
-  "basis": "reviewed",
-  "note": "Comcast is the only other cable company; telecom carriers complete the set."
- },
- "CI": {
-  "group": "Managed care and pharmacy benefits",
-  "tickers": [
-   "UNH",
-   "ELV",
-   "CVS",
-   "HUM",
-   "CNC"
-  ],
-  "basis": "reviewed"
- },
- "CIEN": {
-  "group": "Optical and networking equipment",
-  "tickers": [
-   "LITE",
-   "COHR",
-   "ANET",
-   "CSCO",
-   "GLW"
-  ],
-  "basis": "reviewed"
- },
- "CL": {
-  "group": "Household and personal care",
-  "tickers": [
-   "KMB",
-   "CLX",
-   "CHD",
-   "PG",
-   "EL"
-  ],
-  "basis": "reviewed"
- },
- "CLX": {
-  "group": "Household and personal care",
-  "tickers": [
-   "CHD",
-   "KMB",
-   "CL",
-   "PG",
-   "EL"
-  ],
-  "basis": "reviewed"
- },
- "CMCSA": {
-  "group": "Cable and broadband",
-  "tickers": [
-   "CHTR",
-   "T",
-   "VZ",
-   "TMUS",
-   "DIS"
-  ],
-  "basis": "reviewed",
-  "note": "Compared mainly with cable and telecom carriers (largest segment); Disney added for the NBCUniversal media business."
- },
- "CME": {
-  "group": "Exchanges and market infrastructure",
-  "tickers": [
-   "ICE",
-   "CBOE",
-   "NDAQ",
-   "SPGI",
-   "MSCI"
-  ],
-  "basis": "reviewed"
- },
- "CMG": {
-  "group": "Restaurants",
-  "tickers": [
-   "DRI",
-   "YUM",
-   "MCD",
-   "DPZ",
-   "SBUX"
-  ],
-  "basis": "reviewed"
- },
- "CMI": {
-  "group": "Engines and heavy vehicle equipment",
-  "tickers": [
-   "CAT",
-   "WAB",
-   "ETN",
-   "GEV",
-   "PH"
-  ],
-  "basis": "reviewed"
- },
- "CMS": {
-  "group": "Regulated electric and gas utilities",
-  "tickers": [
-   "AEE",
-   "WEC",
-   "LNT",
-   "NI",
-   "EVRG"
-  ],
-  "basis": "reviewed"
- },
- "CNC": {
-  "group": "Managed care",
-  "tickers": [
-   "ELV",
-   "UNH",
-   "HUM",
-   "CI",
-   "CVS"
-  ],
-  "basis": "reviewed"
- },
- "CNP": {
-  "group": "Regulated electric and gas utilities",
-  "tickers": [
-   "NI",
-   "CMS",
-   "AEE",
-   "SRE",
-   "ETR"
-  ],
-  "basis": "reviewed"
- },
- "COF": {
-  "group": "Card lenders",
-  "tickers": [
-   "AXP",
-   "SYF",
-   "C",
-   "JPM",
-   "BAC",
-   "USB"
-  ],
-  "basis": "reviewed",
-  "note": "Deposit-funded card lender; AXP and SYF are direct, C, JPM, BAC and USB the large banks with card books."
- },
- "COHR": {
-  "group": "Photonics and optical components",
-  "tickers": [
-   "LITE",
-   "CIEN",
-   "GLW",
-   "TDY",
-   "APH"
-  ],
-  "basis": "reviewed"
- },
- "COIN": {
-  "group": "Exchanges and payments",
-  "tickers": [
-   "CBOE",
-   "ICE",
-   "NDAQ",
-   "CME",
-   "XYZ",
-   "PYPL"
-  ],
-  "basis": "reviewed",
-  "note": "No other crypto exchange is in the index: the exchanges, and the payments companies that hold and move customers' money (Block's Cash App sells bitcoin), are the closest."
- },
- "COO": {
-  "group": "Eye care and medical devices",
-  "tickers": [
-   "ALGN",
-   "EW",
-   "RMD",
-   "STE",
-   "ZBH"
-  ],
-  "basis": "reviewed",
-  "note": "Compared with eye-care and mid-cap device makers because contact lenses and women's health have no listed pure peer."
- },
- "COP": {
-  "group": "Oil and gas producers",
-  "tickers": [
-   "EOG",
-   "OXY",
-   "DVN",
-   "FANG",
-   "XOM"
-  ],
-  "basis": "reviewed",
-  "note": "Gas-weighted EXE and EQT were dropped; ConocoPhillips is oil-weighted."
- },
- "COR": {
-  "group": "Healthcare and wholesale distributors",
-  "tickers": [
-   "MCK",
-   "CAH",
-   "HSIC",
-   "SYY"
-  ],
-  "basis": "reviewed",
-  "note": "Only three listed healthcare distributors exist, so Sysco is added as a thin-margin distribution peer."
- },
- "CPAY": {
-  "group": "Payments and processing",
-  "tickers": [
-   "GPN",
-   "FIS",
-   "FISV",
-   "PYPL",
-   "MA"
-  ],
-  "basis": "reviewed"
- },
- "CPRT": {
-  "group": "Online auctions and marketplaces",
-  "tickers": [
-   "EBAY",
-   "CSGP",
-   "CTAS",
-   "ROL",
-   "URI"
-  ],
-  "basis": "reviewed",
-  "note": "No listed salvage-auction peer is available; compared with online marketplaces and asset-heavy recurring-service compounders."
- },
- "CRH": {
-  "group": "Construction materials and building products",
-  "tickers": [
-   "VMC",
-   "MLM",
-   "MAS",
-   "CARR",
-   "FERG"
-  ],
-  "basis": "reviewed",
-  "note": "Aggregates peers plus building products names, since CRH also sells building products."
- },
- "CRL": {
-  "group": "Contract research and life science tools",
-  "tickers": [
-   "IQV",
-   "TMO",
-   "DHR",
-   "RVTY",
-   "A"
-  ],
-  "basis": "reviewed"
- },
- "CRWD": {
-  "group": "Cybersecurity software",
-  "tickers": [
-   "PANW",
-   "FTNT",
-   "OKTA",
-   "GEN",
-   "DDOG"
-  ],
-  "basis": "reviewed"
- },
- "CSCO": {
-  "group": "Networking equipment",
-  "tickers": [
-   "ANET",
-   "HPE",
-   "FTNT",
-   "FFIV",
-   "CIEN"
-  ],
-  "basis": "reviewed"
- },
- "CSGP": {
-  "group": "Information services and data",
-  "tickers": [
-   "VRSK",
-   "EFX",
-   "FDS",
-   "MSCI",
-   "IT"
-  ],
-  "basis": "reviewed",
-  "note": "No other real estate data company is in the data; used subscription data and analytics providers."
- },
- "CSX": {
-  "group": "Railroads and freight transport",
-  "tickers": [
-   "NSC",
-   "UNP",
-   "JBHT",
-   "ODFL",
-   "UPS"
-  ],
-  "basis": "reviewed",
-  "note": "Only three listed railroads are available; filled with freight carriers."
- },
- "CTAS": {
-  "group": "Route-based business services",
-  "tickers": [
-   "ROL",
-   "ECL",
-   "ADP",
-   "PAYX",
-   "FAST"
-  ],
-  "basis": "reviewed",
-  "note": "No listed uniform-rental peer is available, so it is compared with recurring route-based service companies."
- },
- "CTSH": {
-  "group": "IT consulting and services",
-  "tickers": [
-   "ACN",
-   "IBM",
-   "IT",
-   "LDOS",
-   "BR"
-  ],
-  "basis": "reviewed"
- },
- "CVNA": {
-  "group": "Used vehicles and online marketplaces",
-  "tickers": [
-   "CPRT",
-   "EBAY",
-   "AZO",
-   "ORLY",
-   "AMZN"
-  ],
-  "basis": "reviewed",
-  "note": "No listed used-car retail peer; set uses vehicle remarketing, online marketplaces and auto retail."
- },
- "CVS": {
-  "group": "Managed care and pharmacy benefits",
-  "tickers": [
-   "UNH",
-   "CI",
-   "ELV",
-   "HUM",
-   "CNC"
-  ],
-  "basis": "reviewed",
-  "note": "Compared with managed care peers because insurance and pharmacy benefits drive most of its value."
- },
- "CVX": {
-  "group": "Integrated oil and gas",
-  "tickers": [
-   "XOM",
-   "COP",
-   "OXY",
-   "EOG",
-   "DVN"
-  ],
-  "basis": "reviewed",
-  "note": "Refiners were dropped; only ExxonMobil is a true integrated peer, so large producers fill the set."
- },
- "D": {
-  "group": "Regulated electric utilities",
-  "tickers": [
-   "DUK",
-   "SO",
-   "AEP",
-   "ED",
-   "SRE"
-  ],
-  "basis": "reviewed",
-  "note": "Southeast and mid-Atlantic regulated utilities with large capital programs."
- },
- "DAL": {
-  "group": "Passenger airlines and travel",
-  "tickers": [
-   "UAL",
-   "LUV",
-   "CCL",
-   "RCL",
-   "NCLH"
-  ],
-  "basis": "reviewed",
-  "note": "Only three US airlines are available, so the set is filled with cruise lines as capital-intensive travel-demand names."
- },
- "DASH": {
-  "group": "Online marketplaces and platforms",
-  "tickers": [
-   "UBER",
-   "AMZN",
-   "EBAY",
-   "ABNB",
-   "BKNG"
-  ],
-  "basis": "reviewed"
- },
- "DD": {
-  "group": "Specialty chemicals and materials",
-  "tickers": [
-   "ECL",
-   "PPG",
-   "IFF",
-   "AVY",
-   "MMM"
-  ],
-  "basis": "reviewed"
- },
- "DDOG": {
-  "group": "Cloud infrastructure software",
-  "tickers": [
-   "NOW",
-   "CRWD",
-   "PLTR",
-   "TWLO",
-   "OKTA"
-  ],
-  "basis": "reviewed"
- },
- "DE": {
-  "group": "Agricultural, construction and heavy equipment",
-  "tickers": [
-   "CAT",
-   "CMI",
-   "PCAR",
-   "WAB"
-  ],
-  "basis": "reviewed",
-  "note": "Deere is the index's only farm machinery maker; heavy equipment and engine makers stand in."
- },
- "DECK": {
-  "group": "Footwear and apparel brands",
-  "tickers": [
-   "NKE",
-   "LULU",
-   "RL",
-   "TPR"
-  ],
-  "basis": "reviewed"
- },
- "DELL": {
-  "group": "Computer and server hardware",
-  "tickers": [
-   "HPQ",
-   "HPE",
-   "SMCI",
-   "NTAP",
-   "CSCO"
-  ],
-  "basis": "reviewed"
- },
- "DG": {
-  "group": "Discount and mass retail",
-  "tickers": [
-   "DLTR",
-   "TGT",
-   "COST",
-   "WMT",
-   "KR"
-  ],
-  "basis": "reviewed"
- },
- "DGX": {
-  "group": "Clinical labs and healthcare services",
-  "tickers": [
-   "LH",
-   "DVA",
-   "HCA",
-   "UHS",
-   "IQV"
-  ],
-  "basis": "reviewed",
-  "note": "Labcorp is the only pure lab peer, so other healthcare services providers fill the set."
- },
- "DHI": {
-  "group": "Homebuilders",
-  "tickers": [
-   "LEN",
-   "PHM",
-   "MAS",
-   "HD",
-   "JCI"
-  ],
-  "basis": "reviewed",
-  "note": "Only four homebuilders in the S&P 500; building products and home improvement retail fill the set."
- },
- "DHR": {
-  "group": "Life science tools and diagnostics",
-  "tickers": [
-   "TMO",
-   "A",
-   "WAT",
-   "MTD",
-   "RVTY"
-  ],
-  "basis": "reviewed"
- },
- "DLTR": {
-  "group": "Discount and mass retail",
-  "tickers": [
-   "DG",
-   "TGT",
-   "COST",
-   "WMT",
-   "KR"
-  ],
-  "basis": "reviewed"
- },
- "DOV": {
-  "group": "Diversified industrial machinery",
-  "tickers": [
-   "ITW",
-   "PH",
-   "IR",
-   "IEX",
-   "XYL"
-  ],
-  "basis": "reviewed"
- },
- "DOW": {
-  "group": "Commodity chemicals",
-  "tickers": [
-   "LYB",
-   "PPG",
-   "CF",
-   "MOS",
-   "ALB"
-  ],
-  "basis": "reviewed"
- },
- "DPZ": {
-  "group": "Restaurants",
-  "tickers": [
-   "YUM",
-   "CMG",
-   "DRI",
-   "MCD",
-   "SBUX"
-  ],
-  "basis": "reviewed"
- },
- "DRI": {
-  "group": "Restaurants",
-  "tickers": [
-   "CMG",
-   "YUM",
-   "MCD",
-   "DPZ",
-   "SBUX"
-  ],
-  "basis": "reviewed"
- },
- "DTE": {
-  "group": "Multi-Utilities",
-  "tickers": [
-   "ED",
-   "XEL",
-   "D",
-   "SRE",
-   "PCG",
-   "CNP"
-  ],
-  "basis": "rule"
- },
- "DUK": {
-  "group": "Regulated electric utilities",
-  "tickers": [
-   "SO",
-   "AEP",
-   "D",
-   "ETR",
-   "WEC"
-  ],
-  "basis": "reviewed",
-  "note": "Merchant generators were dropped in favour of regulated, vertically integrated utilities."
- },
- "DVA": {
-  "group": "Healthcare services providers",
-  "tickers": [
-   "HCA",
-   "UHS",
-   "LH",
-   "DGX"
-  ],
-  "basis": "reviewed"
- },
- "DVN": {
-  "group": "Oil and gas producers",
-  "tickers": [
-   "EOG",
-   "FANG",
-   "OXY",
-   "COP",
-   "EXE"
-  ],
-  "basis": "reviewed"
- },
- "DXCM": {
-  "group": "Medical devices and diabetes technology",
-  "tickers": [
-   "PODD",
-   "ISRG",
-   "EW",
-   "RMD",
-   "ALGN"
-  ],
-  "basis": "reviewed"
- },
- "EBAY": {
-  "group": "Online marketplaces",
-  "tickers": [
-   "AMZN",
-   "DASH",
-   "CPRT",
-   "BKNG",
-   "ABNB"
-  ],
-  "basis": "reviewed"
- },
- "ECHO": {
-  "group": "Wireless and pay-TV carriers",
-  "tickers": [
-   "TMUS",
-   "T",
-   "VZ",
-   "CHTR",
-   "CMCSA"
-  ],
-  "basis": "reviewed"
- },
- "ECL": {
-  "group": "Specialty chemicals and industrial gases",
-  "tickers": [
-   "LIN",
-   "APD",
-   "SHW",
-   "PPG",
-   "IFF"
-  ],
-  "basis": "reviewed"
- },
- "ED": {
-  "group": "Regulated electric and gas utilities",
-  "tickers": [
-   "PEG",
-   "ES",
-   "EXC",
-   "AEE",
-   "D"
-  ],
-  "basis": "reviewed",
-  "note": "Wires-and-delivery focused utilities."
- },
- "EFX": {
-  "group": "Credit bureaus and data analytics",
-  "tickers": [
-   "VRSK",
-   "FICO",
-   "MCO",
-   "SPGI",
-   "MSCI"
-  ],
-  "basis": "reviewed"
- },
- "EIX": {
-  "group": "Regulated electric utilities",
-  "tickers": [
-   "PCG",
-   "SRE",
-   "ES",
-   "FE",
-   "PEG"
-  ],
-  "basis": "reviewed",
-  "note": "Includes wildfire-exposed PG&E and delivery-focused utilities."
- },
- "EL": {
-  "group": "Beauty and personal care",
-  "tickers": [
-   "PG",
-   "CL",
-   "CHD",
-   "KMB",
-   "ULTA"
-  ],
-  "basis": "reviewed",
-  "note": "Few prestige beauty peers are available, so household and personal care leaders plus Ulta are used."
- },
- "ELV": {
-  "group": "Managed care",
-  "tickers": [
-   "UNH",
-   "CI",
-   "HUM",
-   "CNC",
-   "CVS"
-  ],
-  "basis": "reviewed"
- },
- "EME": {
-  "group": "Specialty construction and engineering",
-  "tickers": [
-   "PWR",
-   "FIX",
-   "J",
-   "JCI",
-   "TT"
-  ],
-  "basis": "reviewed"
- },
- "EMR": {
-  "group": "Industrial automation and electrical equipment",
-  "tickers": [
-   "ETN",
-   "ROK",
-   "AME",
-   "HON",
-   "PH"
-  ],
-  "basis": "reviewed"
- },
- "EOG": {
-  "group": "Oil and gas producers",
-  "tickers": [
-   "COP",
-   "DVN",
-   "FANG",
-   "OXY",
-   "EXE"
-  ],
-  "basis": "reviewed"
- },
- "EQT": {
-  "group": "Natural gas producers",
-  "tickers": [
-   "EXE",
-   "COP",
-   "EOG",
-   "DVN",
-   "FANG"
-  ],
-  "basis": "reviewed",
-  "note": "Expand Energy is the only pure gas peer; the rest are large producers with some gas exposure."
- },
- "ERIE": {
-  "group": "Insurance brokers and managers",
-  "tickers": [
-   "BRO",
-   "AJG",
-   "MRSH",
-   "AON",
-   "WTW"
-  ],
-  "basis": "reviewed",
-  "note": "Erie manages the Erie Insurance Exchange for a share of its premiums and carries none of its underwriting risk; the insurance brokers are the closest fee businesses."
- },
- "ES": {
-  "group": "Regulated electric and gas utilities",
-  "tickers": [
-   "PEG",
-   "FE",
-   "PPL",
-   "ED",
-   "WEC"
-  ],
-  "basis": "reviewed",
-  "note": "Northeast, delivery-focused utilities."
- },
- "ETN": {
-  "group": "Electrical and power management equipment",
-  "tickers": [
-   "EMR",
-   "HUBB",
-   "VRT",
-   "GEV",
-   "ROK"
-  ],
-  "basis": "reviewed"
- },
- "ETR": {
-  "group": "Regulated electric utilities",
-  "tickers": [
-   "SO",
-   "AEP",
-   "DUK",
-   "WEC",
-   "EVRG"
-  ],
-  "basis": "reviewed"
- },
- "EVRG": {
-  "group": "Regulated electric utilities",
-  "tickers": [
-   "LNT",
-   "AEE",
-   "WEC",
-   "PNW",
-   "CMS"
-  ],
-  "basis": "reviewed",
-  "note": "Mid-sized, vertically integrated utilities."
- },
- "EW": {
-  "group": "Cardiovascular and medical devices",
-  "tickers": [
-   "BSX",
-   "ISRG",
-   "MDT",
-   "ABT",
-   "DXCM"
-  ],
-  "basis": "reviewed"
- },
- "EXC": {
-  "group": "Transmission and distribution utilities",
-  "tickers": [
-   "ES",
-   "FE",
-   "PPL",
-   "PEG",
-   "ED"
-  ],
-  "basis": "reviewed",
-  "note": "Exelon is now a wires-only utility, so it is compared with delivery-focused utilities, not generators."
- },
- "EXE": {
-  "group": "Natural gas producers",
-  "tickers": [
-   "EQT",
-   "EOG",
-   "DVN",
-   "COP",
-   "FANG"
-  ],
-  "basis": "reviewed",
-  "note": "EQT is the only pure gas peer; the rest are large producers with some gas exposure."
- },
- "EXPD": {
-  "group": "Freight forwarding and logistics",
-  "tickers": [
-   "CHRW",
-   "UPS",
-   "FDX",
-   "JBHT",
-   "ODFL"
-  ],
-  "basis": "reviewed"
- },
- "EXPE": {
-  "group": "Online travel and lodging",
-  "tickers": [
-   "BKNG",
-   "ABNB",
-   "MAR",
-   "HLT",
-   "DASH"
-  ],
-  "basis": "reviewed"
- },
- "F": {
-  "group": "Automobile manufacturers",
-  "tickers": [
-   "GM",
-   "TSLA",
-   "APTV",
-   "PCAR"
-  ],
-  "basis": "reviewed",
-  "note": "GM and Tesla are the index's only other carmakers; Aptiv (parts) and PACCAR (commercial vehicles) fill the set."
- },
- "FANG": {
-  "group": "Oil and gas producers",
-  "tickers": [
-   "EOG",
-   "DVN",
-   "OXY",
-   "COP",
-   "EXE"
-  ],
-  "basis": "reviewed"
- },
- "FAST": {
-  "group": "Industrial distributors",
-  "tickers": [
-   "GWW",
-   "FERG",
-   "URI",
-   "GPC",
-   "SNA"
-  ],
-  "basis": "reviewed"
- },
- "FCX": {
-  "group": "Metals and mining",
-  "tickers": [
-   "NEM",
-   "NUE",
-   "STLD",
-   "ALB",
-   "MOS"
-  ],
-  "basis": "reviewed",
-  "note": "No other copper miner is in the data; compared with gold and steel producers and other mining-type commodity names."
- },
- "FDS": {
-  "group": "Financial data and analytics",
-  "tickers": [
-   "MSCI",
-   "SPGI",
-   "MCO",
-   "VRSK",
-   "EFX"
-  ],
-  "basis": "reviewed"
- },
- "FDX": {
-  "group": "Parcel and logistics",
-  "tickers": [
-   "UPS",
-   "EXPD",
-   "CHRW",
-   "JBHT",
-   "ODFL"
-  ],
-  "basis": "reviewed"
- },
- "FDXF": {
-  "group": "Trucking and freight",
-  "tickers": [
-   "ODFL",
-   "JBHT",
-   "UPS",
-   "CHRW",
-   "UNP"
-  ],
-  "basis": "reviewed"
- },
- "FE": {
-  "group": "Regulated electric utilities",
-  "tickers": [
-   "ES",
-   "PPL",
-   "PEG",
-   "AEP",
-   "WEC"
-  ],
-  "basis": "reviewed",
-  "note": "Delivery-focused utilities; merchant generators were dropped."
- },
- "FERG": {
-  "group": "Building and industrial distributors",
-  "tickers": [
-   "GWW",
-   "FAST",
-   "URI",
-   "GPC",
-   "HD"
-  ],
-  "basis": "reviewed"
- },
- "FFIV": {
-  "group": "Application delivery and network security",
-  "tickers": [
-   "CSCO",
-   "ANET",
-   "AKAM",
-   "FTNT",
-   "PANW"
-  ],
-  "basis": "reviewed"
- },
- "FICO": {
-  "group": "Credit and data analytics",
-  "tickers": [
-   "EFX",
-   "VRSK",
-   "MSCI",
-   "SPGI",
-   "MCO"
-  ],
-  "basis": "reviewed"
- },
- "FIS": {
-  "group": "Payments and bank technology",
-  "tickers": [
-   "GPN",
-   "FISV",
-   "JKHY",
-   "CPAY",
-   "PYPL"
-  ],
-  "basis": "reviewed"
- },
- "FISV": {
-  "group": "Payments and bank technology",
-  "tickers": [
-   "FIS",
-   "GPN",
-   "JKHY",
-   "PYPL",
-   "XYZ"
-  ],
-  "basis": "reviewed"
- },
- "FITB": {
-  "group": "Regional",
-  "tickers": [
-   "HBAN",
-   "CFG",
-   "MTB",
-   "KEY",
-   "RF",
-   "TFC"
-  ],
-  "basis": "reviewed",
-  "note": "TFC added as the nearest larger regional; FITB P/E is lifted by acquisition effects, so the median matters more than any one name."
- },
- "FIX": {
-  "group": "Specialty construction and engineering",
-  "tickers": [
-   "EME",
-   "PWR",
-   "J",
-   "JCI",
-   "TT"
-  ],
-  "basis": "reviewed"
- },
- "FLEX": {
-  "group": "Electronics manufacturing services",
-  "tickers": [
-   "JBL",
-   "TEL",
-   "APH",
-   "SMCI",
-   "GLW"
-  ],
-  "basis": "reviewed",
-  "note": "Jabil is the only direct peer in the data set; the rest are electronics hardware makers."
- },
- "FOXA": {
-  "group": "Broadcasting and media",
-  "tickers": [
-   "DIS",
-   "CMCSA",
-   "NWSA",
-   "NFLX",
-   "OMC"
-  ],
-  "basis": "reviewed"
- },
- "FSLR": {
-  "group": "Solar and power equipment",
-  "tickers": [
-   "ETN",
-   "GNRC",
-   "HUBB",
-   "ON",
-   "EMR"
-  ],
-  "basis": "reviewed",
-  "note": "No solar-module makers are in the data set, so it is compared with power and electrification equipment makers."
- },
- "FTNT": {
-  "group": "Network security",
-  "tickers": [
-   "PANW",
-   "CRWD",
-   "CSCO",
-   "GEN",
-   "ANET"
-  ],
-  "basis": "reviewed"
- },
- "FTV": {
-  "group": "Diversified industrial technology",
-  "tickers": [
-   "AME",
-   "ROP",
-   "KEYS",
-   "DOV",
-   "TDY"
-  ],
-  "basis": "reviewed"
- },
- "GD": {
-  "group": "Aerospace and defense primes",
-  "tickers": [
-   "LMT",
-   "NOC",
-   "RTX",
-   "HII",
-   "BA"
-  ],
-  "basis": "reviewed"
- },
- "GDDY": {
-  "group": "Internet domains and web services",
-  "tickers": [
-   "VRSN",
-   "AKAM",
-   "INTU",
-   "TWLO",
-   "ADBE"
-  ],
-  "basis": "reviewed"
- },
- "GE": {
-  "group": "Commercial aerospace engines and components",
-  "tickers": [
-   "RTX",
-   "HWM",
-   "TDG",
-   "BA",
-   "HON"
-  ],
-  "basis": "reviewed"
- },
- "GEHC": {
-  "group": "Diversified medical devices",
-  "tickers": [
-   "MDT",
-   "ABT",
-   "BSX",
-   "SYK",
-   "DHR"
-  ],
-  "basis": "reviewed",
-  "note": "Imaging peers Siemens Healthineers and Philips are not listed in the US, so large diversified device makers are used."
- },
- "GEN": {
-  "group": "Cybersecurity software",
-  "tickers": [
-   "FTNT",
-   "PANW",
-   "CRWD",
-   "OKTA",
-   "AKAM"
-  ],
-  "basis": "reviewed"
- },
- "GEV": {
-  "group": "Power generation and grid equipment",
-  "tickers": [
-   "ETN",
-   "VRT",
-   "HUBB",
-   "EMR",
-   "BE"
-  ],
-  "basis": "reviewed",
-  "note": "No listed wind or gas-turbine peer is available; compared with electrification equipment makers."
- },
- "GILD": {
-  "group": "Large-cap biotechnology",
-  "tickers": [
-   "AMGN",
-   "ABBV",
-   "REGN",
-   "VRTX",
-   "BMY"
-  ],
-  "basis": "reviewed"
- },
- "GIS": {
-  "group": "Packaged foods",
-  "tickers": [
-   "KHC",
-   "HRL",
-   "SJM",
-   "MDLZ",
-   "MKC"
-  ],
-  "basis": "reviewed"
- },
- "GLW": {
-  "group": "Optical and specialty materials",
-  "tickers": [
-   "APH",
-   "TEL",
-   "COHR",
-   "LITE",
-   "Q"
-  ],
-  "basis": "reviewed"
- },
- "GM": {
-  "group": "Automobile manufacturers",
-  "tickers": [
-   "TSLA",
-   "APTV",
-   "CMI",
-   "ETN",
-   "WAB"
-  ],
-  "basis": "reviewed",
-  "note": "Few listed automakers; truck and engine makers fill the set."
- },
- "GNRC": {
-  "group": "Backup power and electrical equipment",
-  "tickers": [
-   "CMI",
-   "BE",
-   "ETN",
-   "HUBB",
-   "GEV"
-  ],
-  "basis": "reviewed"
- },
- "GPC": {
-  "group": "Auto parts and industrial distribution",
-  "tickers": [
-   "AZO",
-   "ORLY",
-   "FAST",
-   "GWW",
-   "FERG"
-  ],
-  "basis": "reviewed",
-  "note": "Compared with auto parts retailers and industrial distributors, its two main businesses."
- },
- "GPN": {
-  "group": "Payments and processing",
-  "tickers": [
-   "FIS",
-   "FISV",
-   "CPAY",
-   "XYZ",
-   "PYPL"
-  ],
-  "basis": "reviewed"
- },
- "GRMN": {
-  "group": "Consumer devices and precision electronics",
-  "tickers": [
-   "AAPL",
-   "TDY",
-   "ZBRA",
-   "KEYS",
-   "SN"
-  ],
-  "basis": "reviewed",
-  "note": "Compared with consumer device and sensing-technology makers, as Garmin has no listed pure peer."
- },
- "GS": {
-  "group": "Investment banks",
-  "tickers": [
-   "MS",
-   "JPM",
-   "C",
-   "BAC",
-   "RJF"
-  ],
-  "basis": "reviewed",
-  "note": "Few true peers in the list; MS is the only pure counterpart, the universal banks carry the investment banking and markets mix, RJF the mid-market advisory. HOOD and IBKR removed (electronic brokers at 30x earnings)."
- },
- "GWW": {
-  "group": "Industrial distributors",
-  "tickers": [
-   "FAST",
-   "FERG",
-   "URI",
-   "GPC",
-   "SNA"
-  ],
-  "basis": "reviewed"
- },
- "HAL": {
-  "group": "Oilfield services",
-  "tickers": [
-   "SLB",
-   "EMR",
-   "CMI",
-   "PH",
-   "ETN"
-  ],
-  "basis": "reviewed",
-  "note": "Only two other oilfield service firms are in the data, so industrial equipment makers with energy exposure fill the set."
- },
- "HAS": {
-  "group": "Toys, games and consumer brands",
-  "tickers": [
-   "SN",
-   "TTWO",
-   "DIS",
-   "NKE",
-   "DECK"
-  ],
-  "basis": "reviewed",
-  "note": "Compared with toy, games and entertainment-linked consumer brands."
- },
- "HBAN": {
-  "group": "Regional",
-  "tickers": [
-   "FITB",
-   "CFG",
-   "MTB",
-   "KEY",
-   "RF",
-   "TFC"
-  ],
-  "basis": "reviewed"
- },
- "HII": {
-  "group": "Defense primes and shipbuilders",
-  "tickers": [
-   "GD",
-   "NOC",
-   "LMT",
-   "RTX",
-   "LDOS"
-  ],
-  "basis": "reviewed"
- },
- "HLT": {
-  "group": "Hotels and lodging",
-  "tickers": [
-   "MAR",
-   "ABNB",
-   "BKNG",
-   "EXPE"
-  ],
-  "basis": "reviewed"
- },
- "HON": {
-  "group": "Diversified industrials",
-  "tickers": [
-   "MMM",
-   "EMR",
-   "ETN",
-   "ROK",
-   "ITW"
-  ],
-  "basis": "reviewed"
- },
- "HONA": {
-  "group": "Aerospace systems and components",
-  "tickers": [
-   "GE",
-   "RTX",
-   "HWM",
-   "TDG",
-   "LHX",
-   "GD"
-  ],
-  "basis": "reviewed"
- },
- "HOOD": {
-  "group": "Brokers",
-  "tickers": [
-   "SCHW",
-   "IBKR",
-   "RJF",
-   "MS",
-   "AXP"
-  ],
-  "basis": "reviewed",
-  "note": "Retail broker, crypto and card fintech with no true peer; SCHW and IBKR are closest, RJF and MS broaden the set, AXP stands in for a premium-valued consumer fintech. GS dropped."
- },
- "HPE": {
-  "group": "Enterprise IT infrastructure",
-  "tickers": [
-   "DELL",
-   "SMCI",
-   "CSCO",
-   "NTAP",
-   "IBM"
-  ],
-  "basis": "reviewed"
- },
- "HPQ": {
-  "group": "PC and printer hardware",
-  "tickers": [
-   "DELL",
-   "AAPL",
-   "HPE",
-   "SMCI",
-   "CDW"
-  ],
-  "basis": "reviewed"
- },
- "HRL": {
-  "group": "Packaged foods and meats",
-  "tickers": [
-   "TSN",
-   "SJM",
-   "GIS",
-   "KHC",
-   "MKC"
-  ],
-  "basis": "reviewed",
-  "note": "Hormel is compared with meat and branded packaged-food companies; Hershey and Mondelez dropped as confectionery."
- },
- "HSIC": {
-  "group": "Healthcare and wholesale distributors",
-  "tickers": [
-   "CAH",
-   "COR",
-   "MCK",
-   "GPC",
-   "FERG"
-  ],
-  "basis": "reviewed",
-  "note": "Dental and medical distribution has few listed peers, so large specialty distributors are included."
- },
- "HSY": {
-  "group": "Confectionery, snacks and packaged food",
-  "tickers": [
-   "MDLZ",
-   "GIS",
-   "KHC",
-   "HRL",
-   "SJM",
-   "MKC"
-  ],
-  "basis": "reviewed"
- },
- "HUBB": {
-  "group": "Electrical products",
-  "tickers": [
-   "ETN",
-   "EMR",
-   "AME",
-   "ROK",
-   "GEV"
-  ],
-  "basis": "reviewed"
- },
- "HUM": {
-  "group": "Managed care",
-  "tickers": [
-   "UNH",
-   "ELV",
-   "CNC",
-   "CI",
-   "CVS"
-  ],
-  "basis": "reviewed"
- },
- "HWM": {
-  "group": "Aerospace components",
-  "tickers": [
-   "TDG",
-   "GE",
-   "RTX",
-   "PH",
-   "TDY"
-  ],
-  "basis": "reviewed"
- },
- "IBKR": {
-  "group": "Brokers",
-  "tickers": [
-   "SCHW",
-   "HOOD",
-   "RJF",
-   "MS",
-   "GS"
-  ],
-  "basis": "reviewed",
-  "note": "Electronic broker and market maker with no true peer in the list; SCHW, HOOD and RJF are closest, MS and GS only reach five (prime brokerage and market making). Treat the median with care."
- },
- "IBM": {
-  "group": "Enterprise IT, software and services",
-  "tickers": [
-   "ORCL",
-   "ACN",
-   "CTSH",
-   "HPE",
-   "CSCO"
-  ],
-  "basis": "reviewed",
-  "note": "Compared with enterprise software, consulting and infrastructure peers because IBM mixes all three."
- },
- "ICE": {
-  "group": "Exchanges and market infrastructure",
-  "tickers": [
-   "CME",
-   "NDAQ",
-   "CBOE",
-   "SPGI",
-   "MSCI"
-  ],
-  "basis": "reviewed"
- },
- "IDXX": {
-  "group": "Animal health and diagnostics",
-  "tickers": [
-   "ZTS",
-   "MTD",
-   "A",
-   "RVTY",
-   "WAT"
-  ],
-  "basis": "reviewed"
- },
- "IEX": {
-  "group": "Flow and fluid-handling machinery",
-  "tickers": [
-   "DOV",
-   "IR",
-   "NDSN",
-   "XYL",
-   "ITW",
-   "PNR"
-  ],
-  "basis": "reviewed"
- },
- "IFF": {
-  "group": "Specialty chemicals and ingredients",
-  "tickers": [
-   "PPG",
-   "ECL",
-   "SHW",
-   "APD",
-   "LIN"
-  ],
-  "basis": "reviewed",
-  "note": "Few flavor and fragrance peers exist in the data; large specialty chemical groups used instead."
- },
- "ILMN": {
-  "group": "Genomics and life science tools",
-  "tickers": [
-   "TMO",
-   "DHR",
-   "A",
-   "RVTY",
-   "WAT"
-  ],
-  "basis": "reviewed"
- },
- "INCY": {
-  "group": "Mid-cap biotechnology",
-  "tickers": [
-   "VRTX",
-   "REGN",
-   "BIIB",
-   "GILD",
-   "AMGN"
-  ],
-  "basis": "reviewed"
- },
- "INTC": {
-  "group": "Digital and AI chips",
-  "tickers": [
-   "AMD",
-   "NVDA",
-   "QCOM",
-   "TXN",
-   "MU"
-  ],
-  "basis": "reviewed"
- },
- "INTU": {
-  "group": "Application software and payroll",
-  "tickers": [
-   "ADBE",
-   "CRM",
-   "ADP",
-   "PAYX",
-   "WDAY"
-  ],
-  "basis": "reviewed"
- },
- "IP": {
-  "group": "Packaging",
-  "tickers": [
-   "AMCR",
-   "SW",
-   "PKG",
-   "AVY",
-   "BALL"
-  ],
-  "basis": "reviewed"
- },
- "IQV": {
-  "group": "Contract research and health data",
-  "tickers": [
-   "CRL",
-   "TMO",
-   "DHR",
-   "A",
-   "VEEV"
-  ],
-  "basis": "reviewed"
- },
- "IR": {
-  "group": "Industrial machinery",
-  "tickers": [
-   "DOV",
-   "PH",
-   "ITW",
-   "XYL",
-   "IEX"
-  ],
-  "basis": "reviewed"
- },
- "ISRG": {
-  "group": "Medical devices and surgical technology",
-  "tickers": [
-   "BSX",
-   "SYK",
-   "MDT",
-   "ABT",
-   "EW"
-  ],
-  "basis": "reviewed"
- },
- "IT": {
-  "group": "Research, data and advisory subscriptions",
-  "tickers": [
-   "FDS",
-   "VRSK",
-   "MSCI",
-   "EFX",
-   "ACN"
-  ],
-  "basis": "reviewed"
- },
- "IVZ": {
-  "group": "Asset managers",
-  "tickers": [
-   "BEN",
-   "TROW",
-   "BLK",
-   "MSCI"
-  ],
-  "basis": "reviewed",
-  "note": "Only four traditional asset managers are in the data; MSCI, whose index fees rise and fall with the assets tracking its indexes, fills the set."
- },
- "J": {
-  "group": "Engineering and professional services",
-  "tickers": [
-   "PWR",
-   "EME",
-   "FIX",
-   "LDOS",
-   "ACN"
-  ],
-  "basis": "reviewed"
- },
- "JBHT": {
-  "group": "Trucking, intermodal and freight",
-  "tickers": [
-   "ODFL",
-   "FDXF",
-   "CHRW",
-   "UNP",
-   "CSX",
-   "UPS"
-  ],
-  "basis": "reviewed"
- },
- "JBL": {
-  "group": "Electronics manufacturing services",
-  "tickers": [
-   "FLEX",
-   "TEL",
-   "APH",
-   "SMCI",
-   "GLW"
-  ],
-  "basis": "reviewed",
-  "note": "Flex is the only direct peer in the data set; the rest are electronics hardware makers."
- },
- "JCI": {
-  "group": "Building products",
-  "tickers": [
-   "TT",
-   "CARR",
-   "MAS",
-   "LII",
-   "ALLE",
-   "AOS"
-  ],
-  "basis": "reviewed"
- },
- "JKHY": {
-  "group": "Bank and financial software",
-  "tickers": [
-   "FIS",
-   "FISV",
-   "BR",
-   "TYL",
-   "GPN"
-  ],
-  "basis": "reviewed",
-  "note": "Core banking software peers plus Broadridge and Tyler as similar recurring-revenue software and services."
- },
- "JPM": {
-  "group": "Money-centre",
-  "tickers": [
-   "BAC",
-   "WFC",
-   "C",
-   "GS",
-   "MS",
-   "USB"
-  ],
-  "basis": "reviewed"
- },
- "KDP": {
-  "group": "Non-alcoholic beverages",
-  "tickers": [
-   "KO",
-   "PEP",
-   "MNST",
-   "BF-B",
-   "KHC"
-  ],
-  "basis": "reviewed"
- },
- "KEY": {
-  "group": "Regional",
-  "tickers": [
-   "MTB",
-   "RF",
-   "CFG",
-   "HBAN",
-   "FITB"
-  ],
-  "basis": "reviewed"
- },
- "KEYS": {
-  "group": "Electronic test and measurement",
-  "tickers": [
-   "TDY",
-   "AME",
-   "FTV",
-   "TER",
-   "ROP"
-  ],
-  "basis": "reviewed"
- },
- "KHC": {
-  "group": "Packaged foods",
-  "tickers": [
-   "GIS",
-   "MDLZ",
-   "HRL",
-   "SJM",
-   "MKC"
-  ],
-  "basis": "reviewed",
-  "note": "Tyson dropped as it is mainly a meat processor."
- },
- "KLAC": {
-  "group": "Semiconductor equipment",
-  "tickers": [
-   "AMAT",
-   "LRCX",
-   "TER",
-   "Q"
-  ],
-  "basis": "reviewed",
-  "note": "Only four peers: few chip-equipment makers are in the data set."
- },
- "KMB": {
-  "group": "Household and personal care",
-  "tickers": [
-   "CL",
-   "CLX",
-   "CHD",
-   "PG",
-   "EL"
-  ],
-  "basis": "reviewed"
- },
- "KMI": {
-  "group": "Natural gas pipelines and midstream",
-  "tickers": [
-   "WMB",
-   "OKE",
-   "TRGP",
-   "ATO"
-  ],
-  "basis": "reviewed",
-  "note": "Only four midstream companies are in the data; a gas utility is added as a stable-cash-flow comparable."
- },
- "KR": {
-  "group": "Grocery and mass retail",
-  "tickers": [
-   "COST",
-   "WMT",
-   "TGT",
-   "DG",
-   "CASY"
-  ],
-  "basis": "reviewed",
-  "note": "Kroger is compared with grocery-heavy retailers rather than food and beverage makers."
- },
- "LDOS": {
-  "group": "Government and IT services",
-  "tickers": [
-   "ACN",
-   "CTSH",
-   "IBM",
-   "GD",
-   "NOC"
-  ],
-  "basis": "reviewed"
- },
- "LEN": {
-  "group": "Homebuilders",
-  "tickers": [
-   "DHI",
-   "PHM",
-   "MAS",
-   "HD",
-   "JCI"
-  ],
-  "basis": "reviewed",
-  "note": "Only four homebuilders in the S&P 500; building products and home improvement retail fill the set."
- },
- "LH": {
-  "group": "Clinical labs and healthcare services",
-  "tickers": [
-   "DGX",
-   "DVA",
-   "IQV",
-   "HCA",
-   "UHS"
-  ],
-  "basis": "reviewed",
-  "note": "Quest is the only pure lab peer, so other healthcare services providers fill the set."
- },
- "LHX": {
-  "group": "Aerospace & Defense",
-  "tickers": [
-   "HONA",
-   "TXT",
-   "HII",
-   "NOC",
-   "TDG",
-   "GE"
-  ],
-  "basis": "rule"
- },
- "LII": {
-  "group": "Building products",
-  "tickers": [
-   "ALLE",
-   "MAS",
-   "AOS",
-   "CARR",
-   "TT",
-   "JCI"
-  ],
-  "basis": "reviewed"
- },
- "LIN": {
-  "group": "Industrial gases and specialty chemicals",
-  "tickers": [
-   "APD",
-   "ECL",
-   "PPG",
-   "SHW",
-   "IFF"
-  ],
-  "basis": "reviewed",
-  "note": "Air Products is the only other industrial gas company."
- },
- "LITE": {
-  "group": "Optical components and networking",
-  "tickers": [
-   "COHR",
-   "CIEN",
-   "GLW",
-   "ANET",
-   "MRVL"
-  ],
-  "basis": "reviewed"
- },
- "LLY": {
-  "group": "Large-cap pharmaceuticals",
-  "tickers": [
-   "JNJ",
-   "MRK",
-   "ABBV",
-   "PFE",
-   "AMGN"
-  ],
-  "basis": "reviewed"
- },
- "LNT": {
-  "group": "Regulated electric utilities",
-  "tickers": [
-   "WEC",
-   "AEE",
-   "CMS",
-   "EVRG",
-   "PNW"
-  ],
-  "basis": "reviewed",
-  "note": "Midwest regulated utilities."
- },
- "LOW": {
-  "group": "Home improvement retail",
-  "tickers": [
-   "HD",
-   "TSCO",
-   "FERG",
-   "MAS",
-   "WSM"
-  ],
-  "basis": "reviewed"
- },
- "LRCX": {
-  "group": "Semiconductor equipment",
-  "tickers": [
-   "AMAT",
-   "KLAC",
-   "TER",
-   "Q"
-  ],
-  "basis": "reviewed",
-  "note": "Only four peers: few chip-equipment makers are in the data set."
- },
- "LULU": {
-  "group": "Apparel and footwear brands",
-  "tickers": [
-   "NKE",
-   "DECK",
-   "RL",
-   "TPR"
-  ],
-  "basis": "reviewed"
- },
- "LUV": {
-  "group": "Passenger airlines and travel",
-  "tickers": [
-   "DAL",
-   "UAL",
-   "CCL",
-   "RCL",
-   "NCLH"
-  ],
-  "basis": "reviewed",
-  "note": "Only three US airlines are available, so the set is filled with cruise lines as capital-intensive travel-demand names."
- },
- "LVS": {
-  "group": "Casinos and resorts",
-  "tickers": [
-   "MGM",
-   "WYNN",
-   "MAR",
-   "HLT",
-   "RCL"
-  ],
-  "basis": "reviewed"
- },
- "LYB": {
-  "group": "Commodity chemicals",
-  "tickers": [
-   "DOW",
-   "CF",
-   "MOS",
-   "PPG",
-   "APD"
-  ],
-  "basis": "reviewed"
- },
- "LYV": {
-  "group": "Live entertainment",
-  "tickers": [
-   "TKO",
-   "DIS",
-   "NFLX",
-   "MGM",
-   "MAR"
-  ],
-  "basis": "reviewed",
-  "note": "Few live-event peers exist in the data; media and venue-based entertainment companies used."
- },
- "MA": {
-  "group": "Payment networks",
-  "tickers": [
-   "PYPL",
-   "XYZ",
-   "FISV",
-   "GPN",
-   "FIS"
-  ],
-  "basis": "reviewed",
-  "note": "Visa is the only other card network; other payments companies fill the set."
- },
- "MAR": {
-  "group": "Hotels and lodging",
-  "tickers": [
-   "HLT",
-   "ABNB",
-   "BKNG",
-   "EXPE"
-  ],
-  "basis": "reviewed"
- },
- "MAS": {
-  "group": "Building products",
-  "tickers": [
-   "LII",
-   "ALLE",
-   "AOS",
-   "CARR",
-   "TT",
-   "JCI"
-  ],
-  "basis": "reviewed"
- },
- "MCHP": {
-  "group": "Microcontrollers and analog semiconductors",
-  "tickers": [
-   "TXN",
-   "ADI",
-   "NXPI",
-   "ON",
-   "SWKS"
-  ],
-  "basis": "reviewed"
- },
- "MCK": {
-  "group": "Healthcare and wholesale distributors",
-  "tickers": [
-   "COR",
-   "CAH",
-   "HSIC",
-   "SYY"
-  ],
-  "basis": "reviewed",
-  "note": "Only three listed healthcare distributors exist, so Sysco is added as a thin-margin distribution peer."
- },
- "MCO": {
-  "group": "Ratings and financial data",
-  "tickers": [
-   "SPGI",
-   "MSCI",
-   "FDS",
-   "VRSK",
-   "EFX"
-  ],
-  "basis": "reviewed"
- },
- "MDLZ": {
-  "group": "Snacks and packaged foods",
-  "tickers": [
-   "GIS",
-   "KHC",
-   "PEP",
-   "KO",
-   "HRL"
-  ],
-  "basis": "reviewed"
- },
- "MDT": {
-  "group": "Diversified medical devices",
-  "tickers": [
-   "ABT",
-   "BSX",
-   "SYK",
-   "BDX",
-   "ZBH"
-  ],
-  "basis": "reviewed"
- },
- "MGM": {
-  "group": "Casinos and resorts",
-  "tickers": [
-   "LVS",
-   "WYNN",
-   "MAR",
-   "HLT",
-   "RCL"
-  ],
-  "basis": "reviewed"
- },
- "MKC": {
-  "group": "Packaged foods",
-  "tickers": [
-   "GIS",
-   "SJM",
-   "KHC",
-   "MDLZ",
-   "HRL"
-  ],
-  "basis": "reviewed"
- },
- "MLM": {
-  "group": "Construction materials and building products",
-  "tickers": [
-   "VMC",
-   "CRH",
-   "MAS",
-   "CARR",
-   "FERG"
-  ],
-  "basis": "reviewed",
-  "note": "Vulcan and CRH are the direct peers; others are building products names."
- },
- "MMM": {
-  "group": "Diversified industrials",
-  "tickers": [
-   "HON",
-   "ITW",
-   "EMR",
-   "DOV",
-   "PH"
-  ],
-  "basis": "reviewed"
- },
- "MNST": {
-  "group": "Non-alcoholic beverages",
-  "tickers": [
-   "KO",
-   "PEP",
-   "KDP",
-   "BF-B",
-   "KHC"
-  ],
-  "basis": "reviewed"
- },
- "MO": {
-  "group": "Tobacco and mature consumer brands",
-  "tickers": [
-   "PM",
-   "BF-B",
-   "KO",
-   "KHC",
-   "MDLZ"
-  ],
-  "basis": "reviewed",
-  "note": "Only one listed tobacco peer, so high-yield mature consumer brands fill the set."
- },
- "MOS": {
-  "group": "Fertilizers and commodity chemicals",
-  "tickers": [
-   "CF",
-   "LYB",
-   "DOW",
-   "ALB",
-   "APD"
-  ],
-  "basis": "reviewed",
-  "note": "CF Industries is the only other fertilizer company."
- },
- "MPC": {
-  "group": "Refining and marketing",
-  "tickers": [
-   "PSX",
-   "VLO",
-   "CVX",
-   "XOM"
-  ],
-  "basis": "reviewed",
-  "note": "Only two other refiners are in the data; the integrated majors with big refining arms fill the set."
- },
- "MPWR": {
-  "group": "Power and analog semiconductors",
-  "tickers": [
-   "TXN",
-   "ADI",
-   "ON",
-   "NXPI",
-   "MCHP"
-  ],
-  "basis": "reviewed"
- },
- "MRK": {
-  "group": "Large-cap pharmaceuticals",
-  "tickers": [
-   "PFE",
-   "LLY",
-   "BMY",
-   "JNJ",
-   "ABBV"
-  ],
-  "basis": "reviewed"
- },
- "MRNA": {
-  "group": "Mid-cap biotechnology",
-  "tickers": [
-   "INCY",
-   "BIIB",
-   "REGN",
-   "VRTX",
-   "GILD"
-  ],
-  "basis": "reviewed",
-  "note": "Moderna is loss-making, so profitable biotech peers are used."
- },
- "MRSH": {
-  "group": "Insurance brokers",
-  "tickers": [
-   "AON",
-   "WTW",
-   "AJG",
-   "BRO",
-   "ERIE"
-  ],
-  "basis": "reviewed"
- },
- "MRVL": {
-  "group": "Data-center and networking semiconductors",
-  "tickers": [
-   "AVGO",
-   "NVDA",
-   "AMD",
-   "QCOM",
-   "ADI"
-  ],
-  "basis": "reviewed"
- },
- "MS": {
-  "group": "Investment banks",
-  "tickers": [
-   "GS",
-   "JPM",
-   "C",
-   "BAC",
-   "SCHW",
-   "RJF"
-  ],
-  "basis": "reviewed",
-  "note": "Wealth-heavy, so SCHW and RJF are in; HOOD and IBKR removed (electronic brokers at 30x earnings)."
- },
- "MSCI": {
-  "group": "Financial data and analytics",
-  "tickers": [
-   "SPGI",
-   "MCO",
-   "FDS",
-   "VRSK",
-   "FICO"
-  ],
-  "basis": "reviewed"
- },
- "MSI": {
-  "group": "Public-safety and communications technology",
-  "tickers": [
-   "AXON",
-   "ZBRA",
-   "TDY",
-   "HON",
-   "CSCO"
-  ],
-  "basis": "reviewed"
- },
- "MTB": {
-  "group": "Regional",
-  "tickers": [
-   "CFG",
-   "KEY",
-   "HBAN",
-   "RF",
-   "FITB"
-  ],
-  "basis": "reviewed"
- },
- "MTD": {
-  "group": "Life science tools and instruments",
-  "tickers": [
-   "WAT",
-   "A",
-   "TMO",
-   "DHR",
-   "RVTY"
-  ],
-  "basis": "reviewed"
- },
- "MU": {
-  "group": "Memory and storage semiconductors",
-  "tickers": [
-   "SNDK",
-   "WDC",
-   "STX",
-   "NVDA",
-   "INTC"
-  ],
-  "basis": "reviewed"
- },
- "NCLH": {
-  "group": "Cruise lines",
-  "tickers": [
-   "CCL",
-   "RCL",
-   "BKNG",
-   "MAR",
-   "HLT"
-  ],
-  "basis": "reviewed",
-  "note": "Only three cruise lines are in the S&P 500, so travel and lodging companies fill the set."
- },
- "NDAQ": {
-  "group": "Exchanges and market infrastructure",
-  "tickers": [
-   "ICE",
-   "CME",
-   "CBOE",
-   "MSCI",
-   "FDS",
-   "SPGI"
-  ],
-  "basis": "reviewed",
-  "note": "Most of Nasdaq's revenue is now data, index and financial software, so the data providers sit beside the exchanges."
- },
- "NDSN": {
-  "group": "Precision industrial equipment",
-  "tickers": [
-   "IEX",
-   "DOV",
-   "ITW",
-   "IR",
-   "AME"
-  ],
-  "basis": "reviewed"
- },
- "NEE": {
-  "group": "Large electric utilities and renewables",
-  "tickers": [
-   "DUK",
-   "SO",
-   "AEP",
-   "D",
-   "CEG"
-  ],
-  "basis": "reviewed",
-  "note": "Florida regulated utility plus the largest US renewables developer; compared with large regulated utilities and a clean-power generator."
- },
- "NEM": {
-  "group": "Metals and mining",
-  "tickers": [
-   "FCX",
-   "NUE",
-   "STLD",
-   "ALB",
-   "MOS"
-  ],
-  "basis": "reviewed",
-  "note": "No other gold miner is in the data; compared with other metals and mining producers."
- },
- "NI": {
-  "group": "Regulated electric and gas utilities",
-  "tickers": [
-   "CMS",
-   "CNP",
-   "AEE",
-   "ATO",
-   "WEC"
-  ],
-  "basis": "reviewed"
- },
- "NOC": {
-  "group": "Defense primes",
-  "tickers": [
-   "GD",
-   "LMT",
-   "RTX",
-   "HII",
-   "LDOS"
-  ],
-  "basis": "reviewed"
- },
- "NOW": {
-  "group": "Enterprise cloud software",
-  "tickers": [
-   "CRM",
-   "WDAY",
-   "ADBE",
-   "ORCL",
-   "INTU"
-  ],
-  "basis": "reviewed"
- },
- "NRG": {
-  "group": "Merchant power and retail energy",
-  "tickers": [
-   "VST",
-   "CEG",
-   "EXC",
-   "PEG",
-   "AEP"
-  ],
-  "basis": "reviewed",
-  "note": "Compared with the other power producers plus utilities with power-market exposure."
- },
- "NSC": {
-  "group": "Railroads and freight transport",
-  "tickers": [
-   "CSX",
-   "UNP",
-   "JBHT",
-   "ODFL",
-   "UPS"
-  ],
-  "basis": "reviewed",
-  "note": "Only three listed railroads are available; filled with freight carriers."
- },
- "NTAP": {
-  "group": "Data storage",
-  "tickers": [
-   "P",
-   "HPE",
-   "DELL",
-   "STX",
-   "WDC"
-  ],
-  "basis": "reviewed"
- },
- "NTRS": {
-  "group": "Custody",
-  "tickers": [
-   "STT",
-   "BNY",
-   "JPM",
-   "C",
-   "MS",
-   "SCHW"
-  ],
-  "basis": "reviewed",
-  "note": "Only three custody banks in the list; JPM and C fill the set, and MS and SCHW stand in for the large wealth business."
- },
- "NUE": {
-  "group": "Steel and heavy materials",
-  "tickers": [
-   "STLD",
-   "FCX",
-   "CRH",
-   "VMC",
-   "MLM"
-  ],
-  "basis": "reviewed",
-  "note": "Steel Dynamics is the only other steel maker; others are cyclical metals and construction materials names."
- },
- "NVR": {
-  "group": "Homebuilders",
-  "tickers": [
-   "DHI",
-   "LEN",
-   "PHM",
-   "MAS"
-  ],
-  "basis": "reviewed",
-  "note": "D.R. Horton, Lennar and PulteGroup are the index's only other homebuilders; Masco (building products) fills the set."
- },
- "NWSA": {
-  "group": "News and media publishing",
-  "tickers": [
-   "FOXA",
-   "DIS",
-   "CMCSA",
-   "OMC",
-   "APP"
-  ],
-  "basis": "reviewed",
-  "note": "No pure publishing peers are in the data; news and media companies used."
- },
- "NXPI": {
-  "group": "Automotive and embedded semiconductors",
-  "tickers": [
-   "TXN",
-   "ADI",
-   "MCHP",
-   "ON",
-   "SWKS"
-  ],
-  "basis": "reviewed"
- },
- "ODFL": {
-  "group": "Trucking and freight",
-  "tickers": [
-   "FDXF",
-   "JBHT",
-   "UPS",
-   "CHRW",
-   "UNP"
-  ],
-  "basis": "reviewed"
- },
- "OKE": {
-  "group": "Natural gas liquids and midstream",
-  "tickers": [
-   "KMI",
-   "WMB",
-   "TRGP",
-   "ATO"
-  ],
-  "basis": "reviewed",
-  "note": "Oilfield services were dropped; a gas utility is added as a stable-cash-flow comparable."
- },
- "OKTA": {
-  "group": "Cybersecurity and identity software",
-  "tickers": [
-   "CRWD",
-   "PANW",
-   "FTNT",
-   "GEN",
-   "NOW"
-  ],
-  "basis": "reviewed"
- },
- "OMC": {
-  "group": "Advertising and marketing services",
-  "tickers": [
-   "ACN",
-   "APP",
-   "META",
-   "GOOGL",
-   "RDDT"
-  ],
-  "basis": "reviewed",
-  "note": "No other agency holding company is in the data; marketing services and ad platforms used."
- },
- "ON": {
-  "group": "Power and automotive semiconductors",
-  "tickers": [
-   "NXPI",
-   "TXN",
-   "ADI",
-   "MCHP",
-   "MPWR"
-  ],
-  "basis": "reviewed"
- },
- "ORCL": {
-  "group": "Enterprise software and cloud",
-  "tickers": [
-   "MSFT",
-   "CRM",
-   "IBM",
-   "NOW",
-   "ADBE"
-  ],
-  "basis": "reviewed"
- },
- "ORLY": {
-  "group": "Auto parts retail",
-  "tickers": [
-   "AZO",
-   "GPC",
-   "TSCO",
-   "HD",
-   "LOW"
-  ],
-  "basis": "reviewed"
- },
- "OTIS": {
-  "group": "Elevators and building systems",
-  "tickers": [
-   "TT",
-   "CARR",
-   "JCI",
-   "ALLE",
-   "DOV"
-  ],
-  "basis": "reviewed"
- },
- "OXY": {
-  "group": "Oil and gas producers",
-  "tickers": [
-   "COP",
-   "EOG",
-   "DVN",
-   "FANG",
-   "CVX"
-  ],
-  "basis": "reviewed"
- },
- "P": {
-  "group": "Data storage",
-  "tickers": [
-   "NTAP",
-   "DELL",
-   "HPE",
-   "SMCI",
-   "WDC"
-  ],
-  "basis": "reviewed"
- },
- "PANW": {
-  "group": "Cybersecurity",
-  "tickers": [
-   "CRWD",
-   "FTNT",
-   "CSCO",
-   "OKTA",
-   "GEN"
-  ],
-  "basis": "reviewed"
- },
- "PAYX": {
-  "group": "Payroll and HR outsourcing",
-  "tickers": [
-   "ADP",
-   "WDAY",
-   "BR",
-   "CPAY",
-   "JKHY"
-  ],
-  "basis": "reviewed"
- },
- "PCAR": {
-  "group": "Heavy trucks and engines",
-  "tickers": [
-   "CMI",
-   "CAT",
-   "DE",
-   "WAB"
-  ],
-  "basis": "reviewed",
-  "note": "PACCAR is the index's only truck maker; Cummins (truck engines) and heavy equipment makers stand in."
- },
- "PCG": {
-  "group": "Regulated electric and gas utilities",
-  "tickers": [
-   "EIX",
-   "SRE",
-   "ED",
-   "D",
-   "CNP"
-  ],
-  "basis": "reviewed",
-  "note": "California-exposed and large multi-utilities; wildfire risk is shared with Edison."
- },
- "PEG": {
-  "group": "Regulated electric and gas utilities",
-  "tickers": [
-   "ES",
-   "FE",
-   "ED",
-   "PPL",
-   "ETR"
-  ],
-  "basis": "reviewed",
-  "note": "Utility with a nuclear fleet; compared with Northeast wires-focused utilities."
- },
- "PFE": {
-  "group": "Large-cap pharmaceuticals",
-  "tickers": [
-   "MRK",
-   "LLY",
-   "BMY",
-   "JNJ",
-   "ABBV"
-  ],
-  "basis": "reviewed"
- },
- "PH": {
-  "group": "Motion and industrial technologies",
-  "tickers": [
-   "ITW",
-   "ETN",
-   "EMR",
-   "DOV",
-   "ROK"
-  ],
-  "basis": "reviewed"
- },
- "PHM": {
-  "group": "Homebuilders",
-  "tickers": [
-   "DHI",
-   "LEN",
-   "MAS",
-   "HD",
-   "JCI"
-  ],
-  "basis": "reviewed",
-  "note": "Only four homebuilders in the S&P 500; building products and home improvement retail fill the set."
- },
- "PKG": {
-  "group": "Packaging",
-  "tickers": [
-   "IP",
-   "SW",
-   "AMCR",
-   "AVY",
-   "BALL"
-  ],
-  "basis": "reviewed"
- },
- "PLTR": {
-  "group": "Enterprise data and AI software",
-  "tickers": [
-   "NOW",
-   "CRM",
-   "DDOG",
-   "CRWD",
-   "ORCL"
-  ],
-  "basis": "reviewed"
- },
- "PM": {
-  "group": "Tobacco and global consumer brands",
-  "tickers": [
-   "MO",
-   "KO",
-   "PEP",
-   "MDLZ",
-   "KHC"
-  ],
-  "basis": "reviewed",
-  "note": "Only one listed tobacco peer, so global consumer brands fill the set."
- },
- "PNC": {
-  "group": "Regional",
-  "tickers": [
-   "USB",
-   "TFC",
-   "WFC",
-   "FITB",
-   "MTB",
-   "CFG"
-  ],
-  "basis": "reviewed",
-  "note": "Largest regional; the global money-centre banks are dropped as too large and capital-markets heavy, WFC kept as the closest domestic retail and commercial bank."
- },
- "PNR": {
-  "group": "Water and flow equipment",
-  "tickers": [
-   "XYL",
-   "AOS",
-   "IEX",
-   "IR",
-   "DOV"
-  ],
-  "basis": "reviewed"
- },
- "PNW": {
-  "group": "Regulated electric utilities",
-  "tickers": [
-   "EVRG",
-   "LNT",
-   "AEE",
-   "WEC",
-   "CMS"
-  ],
-  "basis": "reviewed",
-  "note": "Vertically integrated mid-cap utilities."
- },
- "PODD": {
-  "group": "Medical devices and diabetes technology",
-  "tickers": [
-   "DXCM",
-   "ISRG",
-   "EW",
-   "RMD",
-   "ALGN"
-  ],
-  "basis": "reviewed"
- },
- "PPG": {
-  "group": "Coatings and specialty chemicals",
-  "tickers": [
-   "SHW",
-   "ECL",
-   "IFF",
-   "LYB",
-   "APD"
-  ],
-  "basis": "reviewed"
- },
- "PPL": {
-  "group": "Regulated electric utilities",
-  "tickers": [
-   "ES",
-   "FE",
-   "PEG",
-   "WEC",
-   "AEE"
-  ],
-  "basis": "reviewed"
- },
- "PSX": {
-  "group": "Refining and marketing",
-  "tickers": [
-   "MPC",
-   "VLO",
-   "XOM",
-   "CVX"
-  ],
-  "basis": "reviewed",
-  "note": "Only two other refiners are in the data; the integrated majors fill the set. Phillips 66 also has midstream and chemicals."
- },
- "PTC": {
-  "group": "Industrial and engineering software",
-  "tickers": [
-   "ADSK",
-   "SNPS",
-   "CDNS",
-   "TRMB",
-   "ROP"
-  ],
-  "basis": "reviewed"
- },
- "PWR": {
-  "group": "Electrical infrastructure construction",
-  "tickers": [
-   "EME",
-   "FIX",
-   "J",
-   "GEV",
-   "ETN"
-  ],
-  "basis": "reviewed"
- },
- "PYPL": {
-  "group": "Payments and processing",
-  "tickers": [
-   "MA",
-   "XYZ",
-   "FISV",
-   "FIS",
-   "GPN"
-  ],
-  "basis": "reviewed"
- },
- "Q": {
-  "group": "Semiconductor materials and equipment",
-  "tickers": [
-   "AMAT",
-   "LRCX",
-   "KLAC",
-   "TER",
-   "GLW"
-  ],
-  "basis": "reviewed"
- },
- "QCOM": {
-  "group": "Mobile and wireless chips",
-  "tickers": [
-   "AVGO",
-   "NVDA",
-   "AMD",
-   "INTC",
-   "SWKS"
-  ],
-  "basis": "reviewed"
- },
- "RCL": {
-  "group": "Cruise lines",
-  "tickers": [
-   "CCL",
-   "NCLH",
-   "BKNG",
-   "MAR",
-   "HLT"
-  ],
-  "basis": "reviewed",
-  "note": "Only three cruise lines are in the S&P 500, so travel and lodging companies fill the set."
- },
- "RDDT": {
-  "group": "Ad-supported internet platforms",
-  "tickers": [
-   "META",
-   "GOOGL",
-   "APP",
-   "NFLX",
-   "TTWO"
-  ],
-  "basis": "reviewed"
- },
- "REGN": {
-  "group": "Large-cap biotechnology",
-  "tickers": [
-   "VRTX",
-   "AMGN",
-   "GILD",
-   "BIIB",
-   "ABBV"
-  ],
-  "basis": "reviewed"
- },
- "RF": {
-  "group": "Regional",
-  "tickers": [
-   "KEY",
-   "MTB",
-   "CFG",
-   "HBAN",
-   "FITB"
-  ],
-  "basis": "reviewed"
- },
- "RJF": {
-  "group": "Brokers",
-  "tickers": [
-   "SCHW",
-   "MS",
-   "GS",
-   "IBKR",
-   "NTRS"
-  ],
-  "basis": "reviewed",
-  "note": "Wealth and advisory broker with a small bank; SCHW and MS closest, GS for investment banking, NTRS for the wealth and bank mix. HOOD dropped as a different business."
- },
- "RKT": {
-  "group": "Mortgage",
-  "tickers": [
-   "WFC",
-   "USB",
-   "TFC",
-   "FITB",
-   "COF",
-   "SYF"
-  ],
-  "basis": "reviewed",
-  "note": "Non-bank mortgage originator and servicer: no true peer in the list. Closest are the banks with large mortgage franchises (WFC, USB, TFC, FITB) and consumer lenders (COF, SYF). P/E of 33x is far above all of them."
- },
- "RL": {
-  "group": "Apparel and luxury brands",
-  "tickers": [
-   "TPR",
-   "LULU",
-   "NKE",
-   "DECK"
-  ],
-  "basis": "reviewed"
- },
- "RMD": {
-  "group": "Medical devices",
-  "tickers": [
-   "EW",
-   "DXCM",
-   "PODD",
-   "ISRG",
-   "STE"
-  ],
-  "basis": "reviewed"
- },
- "ROK": {
-  "group": "Industrial automation",
-  "tickers": [
-   "EMR",
-   "AME",
-   "ETN",
-   "HON",
-   "PH"
-  ],
-  "basis": "reviewed"
- },
- "ROL": {
-  "group": "Route-based business services",
-  "tickers": [
-   "CTAS",
-   "ECL",
-   "RSG",
-   "WM",
-   "CPRT"
-  ],
-  "basis": "reviewed"
- },
- "ROP": {
-  "group": "Diversified technology and instruments",
-  "tickers": [
-   "AME",
-   "FTV",
-   "TDY",
-   "KEYS",
-   "HON"
-  ],
-  "basis": "reviewed",
-  "note": "Roper is now mostly vertical software, but its multiple is usually read against diversified technology peers."
- },
- "ROST": {
-  "group": "Off-price and discount retail",
-  "tickers": [
-   "TJX",
-   "TGT",
-   "DG",
-   "DLTR",
-   "COST"
-  ],
-  "basis": "reviewed"
- },
- "RSG": {
-  "group": "Waste and environmental services",
-  "tickers": [
-   "WM",
-   "ECL",
-   "CTAS",
-   "ROL",
-   "AWK"
-  ],
-  "basis": "reviewed"
- },
- "RTX": {
-  "group": "Aerospace and defense primes",
-  "tickers": [
-   "GE",
-   "LMT",
-   "NOC",
-   "GD",
-   "BA",
-   "HWM"
-  ],
-  "basis": "reviewed"
- },
- "RVTY": {
-  "group": "Life science tools and instruments",
-  "tickers": [
-   "A",
-   "WAT",
-   "MTD",
-   "TMO",
-   "DHR"
-  ],
-  "basis": "reviewed"
- },
- "SCHW": {
-  "group": "Brokers",
-  "tickers": [
-   "RJF",
-   "MS",
-   "IBKR",
-   "HOOD",
-   "BNY",
-   "NTRS"
-  ],
-  "basis": "reviewed",
-  "note": "Bank-funded retail brokerage; RJF and MS are the wealth platforms, IBKR and HOOD the retail competitors, BNY and NTRS the fee-based banks with sweep-style funding."
- },
- "SHW": {
-  "group": "Coatings and specialty chemicals",
-  "tickers": [
-   "PPG",
-   "ECL",
-   "LIN",
-   "APD",
-   "MAS"
-  ],
-  "basis": "reviewed",
-  "note": "PPG is the closest peer; others are large specialty chemical and building products groups."
- },
- "SJM": {
-  "group": "Packaged foods",
-  "tickers": [
-   "MKC",
-   "GIS",
-   "KHC",
-   "HRL",
-   "MDLZ"
-  ],
-  "basis": "reviewed"
- },
- "SKYD": {
-  "group": "Media and entertainment",
-  "tickers": [
-   "DIS",
-   "NFLX",
-   "FOXA",
-   "CMCSA"
-  ],
-  "basis": "reviewed"
- },
- "SLB": {
-  "group": "Oilfield services",
-  "tickers": [
-   "HAL",
-   "EMR",
-   "GEV",
-   "ETN",
-   "PH"
-  ],
-  "basis": "reviewed",
-  "note": "Only two other oilfield service firms are in the data, so industrial energy-equipment makers fill the set."
- },
- "SMCI": {
-  "group": "Server and AI infrastructure hardware",
-  "tickers": [
-   "DELL",
-   "HPE",
-   "NTAP",
-   "P",
-   "CSCO"
-  ],
-  "basis": "reviewed"
- },
- "SN": {
-  "group": "Small appliances and consumer products",
-  "tickers": [
-   "GRMN",
-   "WSM",
-   "HAS",
-   "SWK"
-  ],
-  "basis": "reviewed"
- },
- "SNA": {
-  "group": "Tools and industrial products",
-  "tickers": [
-   "SWK",
-   "ITW",
-   "FAST",
-   "GWW",
-   "DOV"
-  ],
-  "basis": "reviewed"
- },
- "SNDK": {
-  "group": "Flash and data storage",
-  "tickers": [
-   "MU",
-   "WDC",
-   "STX",
-   "INTC"
-  ],
-  "basis": "reviewed"
- },
- "SNPS": {
-  "group": "Electronic design automation and engineering software",
-  "tickers": [
-   "CDNS",
-   "ADSK",
-   "PTC",
-   "KEYS",
-   "TRMB"
-  ],
-  "basis": "reviewed"
- },
- "SO": {
-  "group": "Regulated electric utilities",
-  "tickers": [
-   "DUK",
-   "AEP",
-   "D",
-   "ETR",
-   "WEC"
-  ],
-  "basis": "reviewed",
-  "note": "Merchant generators were dropped in favour of regulated, vertically integrated utilities."
- },
- "SOLV": {
-  "group": "Medical technology and consumables",
-  "tickers": [
-   "BDX",
-   "BAX",
-   "STE",
-   "ZBH",
-   "WST"
-  ],
-  "basis": "reviewed",
-  "note": "Compared with medical technology makers, since most of its revenue is med-surg and dental products."
- },
- "SPGI": {
-  "group": "Ratings and financial data",
-  "tickers": [
-   "MCO",
-   "MSCI",
-   "FDS",
-   "VRSK",
-   "EFX"
-  ],
-  "basis": "reviewed"
- },
- "SRE": {
-  "group": "Regulated electric and gas utilities",
-  "tickers": [
-   "D",
-   "ED",
-   "CNP",
-   "EIX",
-   "AEP"
-  ],
-  "basis": "reviewed",
-  "note": "Texas wires and California utilities are its main profit engines."
- },
- "STE": {
-  "group": "Infection prevention and medical technology",
-  "tickers": [
-   "BDX",
-   "BAX",
-   "WST",
-   "ZBH",
-   "MDT"
-  ],
-  "basis": "reviewed"
- },
- "STLD": {
-  "group": "Steel and heavy materials",
-  "tickers": [
-   "NUE",
-   "FCX",
-   "CRH",
-   "VMC",
-   "MLM"
-  ],
-  "basis": "reviewed",
-  "note": "Nucor is the only other steel maker."
- },
- "STT": {
-  "group": "Custody",
-  "tickers": [
-   "BNY",
-   "NTRS",
-   "JPM",
-   "C",
-   "MS",
-   "SCHW"
-  ],
-  "basis": "reviewed",
-  "note": "Only three custody banks in the list; JPM and C (securities services, treasury services) fill the set, and MS and SCHW stand in for the wealth and platform business."
- },
- "STX": {
-  "group": "Data storage devices",
-  "tickers": [
-   "WDC",
-   "SNDK",
-   "MU",
-   "NTAP",
-   "P"
-  ],
-  "basis": "reviewed"
- },
- "STZ": {
-  "group": "Beer, wine and spirits; beverages",
-  "tickers": [
-   "BF-B",
-   "KDP",
-   "MNST",
-   "KO",
-   "PEP"
-  ],
-  "basis": "reviewed",
-  "note": "Brown-Forman is the index's only other alcohol maker; the soft-drink companies stand in for brewers."
- },
- "SW": {
-  "group": "Packaging",
-  "tickers": [
-   "IP",
-   "AMCR",
-   "PKG",
-   "AVY",
-   "BALL"
-  ],
-  "basis": "reviewed"
- },
- "SWK": {
-  "group": "Tools and industrial products",
-  "tickers": [
-   "SNA",
-   "ITW",
-   "DOV",
-   "MAS",
-   "IR"
-  ],
-  "basis": "reviewed"
- },
- "SWKS": {
-  "group": "RF and wireless semiconductors",
-  "tickers": [
-   "QCOM",
-   "AVGO",
-   "NXPI",
-   "MCHP",
-   "TXN"
-  ],
-  "basis": "reviewed"
- },
- "SYF": {
-  "group": "Card lenders",
-  "tickers": [
-   "COF",
-   "AXP",
-   "C",
-   "JPM",
-   "BAC",
-   "USB"
-  ],
-  "basis": "reviewed",
-  "note": "Private-label card lender; COF and AXP are direct, the large card-issuing banks fill the set. SYF P/E (6.5x) is far below most of them."
- },
- "SYK": {
-  "group": "Orthopedics and medical devices",
-  "tickers": [
-   "BSX",
-   "MDT",
-   "ZBH",
-   "ABT",
-   "ISRG"
-  ],
-  "basis": "reviewed"
- },
- "SYY": {
-  "group": "Broadline distribution",
-  "tickers": [
-   "ADM",
-   "KR",
-   "GPC",
-   "COR",
-   "CAH"
-  ],
-  "basis": "reviewed",
-  "note": "No listed foodservice distributor peers, so low-margin distributors and grocers are used."
- },
- "T": {
-  "group": "Telecom and cable",
-  "tickers": [
-   "VZ",
-   "TMUS",
-   "CMCSA",
-   "CHTR"
-  ],
-  "basis": "reviewed"
- },
- "TDG": {
-  "group": "Aerospace components and high-margin industrials",
-  "tickers": [
-   "HWM",
-   "GE",
-   "RTX",
-   "TDY",
-   "ROP"
-  ],
-  "basis": "reviewed"
- },
- "TDY": {
-  "group": "Instruments and defense electronics",
-  "tickers": [
-   "AME",
-   "ROP",
-   "KEYS",
-   "FTV",
-   "HON"
-  ],
-  "basis": "reviewed"
- },
- "TEL": {
-  "group": "Connectors and sensors",
-  "tickers": [
-   "APH",
-   "GLW",
-   "AME",
-   "HUBB",
-   "ETN"
-  ],
-  "basis": "reviewed"
- },
- "TER": {
-  "group": "Semiconductor and electronics test equipment",
-  "tickers": [
-   "AMAT",
-   "LRCX",
-   "KLAC",
-   "KEYS"
-  ],
-  "basis": "reviewed"
- },
- "TFC": {
-  "group": "Regional",
-  "tickers": [
-   "PNC",
-   "USB",
-   "WFC",
-   "FITB",
-   "MTB",
-   "CFG"
-  ],
-  "basis": "reviewed",
-  "note": "Largest regional; the global money-centre banks are dropped as too large and capital-markets heavy, WFC kept as the closest domestic retail and commercial bank."
- },
- "TGT": {
-  "group": "Mass and discount retail",
-  "tickers": [
-   "WMT",
-   "COST",
-   "DG",
-   "DLTR",
-   "TJX"
-  ],
-  "basis": "reviewed"
- },
- "TJX": {
-  "group": "Off-price and discount retail",
-  "tickers": [
-   "ROST",
-   "TGT",
-   "COST",
-   "DG",
-   "WMT"
-  ],
-  "basis": "reviewed"
- },
- "TKO": {
-  "group": "Sports and live entertainment",
-  "tickers": [
-   "LYV",
-   "DIS",
-   "NFLX",
-   "FOXA",
-   "NWSA"
-  ],
-  "basis": "reviewed"
- },
- "TMO": {
-  "group": "Life science tools and instruments",
-  "tickers": [
-   "DHR",
-   "A",
-   "WAT",
-   "MTD",
-   "RVTY"
-  ],
-  "basis": "reviewed"
- },
- "TMUS": {
-  "group": "Telecom and cable",
-  "tickers": [
-   "VZ",
-   "T",
-   "CHTR",
-   "CMCSA"
-  ],
-  "basis": "reviewed"
- },
- "TPL": {
-  "group": "Oil and gas producers",
-  "tickers": [
-   "FANG",
-   "EOG",
-   "DVN",
-   "COP",
-   "OXY"
-  ],
-  "basis": "reviewed",
-  "note": "Royalty and land owner in the Permian; compared with Permian-focused producers."
- },
- "TPR": {
-  "group": "Apparel and luxury brands",
-  "tickers": [
-   "RL",
-   "LULU",
-   "NKE",
-   "DECK"
-  ],
-  "basis": "reviewed"
- },
- "TRGP": {
-  "group": "Gathering, processing and midstream",
-  "tickers": [
-   "OKE",
-   "WMB",
-   "KMI",
-   "ATO"
-  ],
-  "basis": "reviewed",
-  "note": "Producers were dropped; a gas utility is added as a stable-cash-flow comparable."
- },
- "TRMB": {
-  "group": "Positioning technology and engineering software",
-  "tickers": [
-   "PTC",
-   "ADSK",
-   "ROP",
-   "ZBRA",
-   "KEYS"
-  ],
-  "basis": "reviewed"
- },
- "TROW": {
-  "group": "Asset managers",
-  "tickers": [
-   "BEN",
-   "IVZ",
-   "BLK",
-   "MSCI"
-  ],
-  "basis": "reviewed",
-  "note": "Only four traditional asset managers are in the data; MSCI, whose index fees rise and fall with the assets tracking its indexes, fills the set."
- },
- "TSCO": {
-  "group": "Rural and home improvement retail",
-  "tickers": [
-   "HD",
-   "LOW",
-   "DG",
-   "ORLY",
-   "TGT"
-  ],
-  "basis": "reviewed"
- },
- "TSLA": {
-  "group": "Automobile manufacturers",
-  "tickers": [
-   "GM",
-   "APTV",
-   "CMI",
-   "ETN",
-   "WAB"
-  ],
-  "basis": "reviewed",
-  "note": "Tesla has no close listed EV peer; set uses vehicle and powertrain makers."
- },
- "TSN": {
-  "group": "Meat and protein processing",
-  "tickers": [
-   "HRL",
-   "ADM",
-   "BG",
-   "KHC",
-   "SJM"
-  ],
-  "basis": "reviewed",
-  "note": "Compared with meat processors and commodity food processors."
- },
- "TT": {
-  "group": "Building products",
-  "tickers": [
-   "CARR",
-   "JCI",
-   "MAS",
-   "LII",
-   "ALLE",
-   "AOS"
-  ],
-  "basis": "reviewed"
- },
- "TTWO": {
-  "group": "Interactive entertainment and media",
-  "tickers": [
-   "APP",
-   "NFLX",
-   "DIS",
-   "META",
-   "GOOGL"
-  ],
-  "basis": "reviewed",
-  "note": "No other video game publisher is in the data; used mobile games ad-tech and large media platforms."
- },
- "TWLO": {
-  "group": "Cloud communications and developer software",
-  "tickers": [
-   "DDOG",
-   "OKTA",
-   "AKAM",
-   "NOW",
-   "CRM"
-  ],
-  "basis": "reviewed"
- },
- "TXN": {
-  "group": "Analog semiconductors",
-  "tickers": [
-   "ADI",
-   "NXPI",
-   "MCHP",
-   "ON",
-   "MPWR"
-  ],
-  "basis": "reviewed"
- },
- "TXT": {
-  "group": "Aerospace and defense",
-  "tickers": [
-   "GD",
-   "LHX",
-   "HII",
-   "NOC",
-   "HWM"
-  ],
-  "basis": "reviewed"
- },
- "TYL": {
-  "group": "Vertical and public-sector software",
-  "tickers": [
-   "ROP",
-   "JKHY",
-   "BR",
-   "PTC",
-   "FICO"
-  ],
-  "basis": "reviewed"
- },
- "UAL": {
-  "group": "Passenger airlines and travel",
-  "tickers": [
-   "DAL",
-   "LUV",
-   "CCL",
-   "RCL",
-   "NCLH"
-  ],
-  "basis": "reviewed",
-  "note": "Only three US airlines are available, so the set is filled with cruise lines as capital-intensive travel-demand names."
- },
- "UBER": {
-  "group": "Online marketplaces and mobility platforms",
-  "tickers": [
-   "DASH",
-   "ABNB",
-   "BKNG",
-   "EXPE",
-   "EBAY"
-  ],
-  "basis": "reviewed"
- },
- "UHS": {
-  "group": "Hospitals and healthcare services",
-  "tickers": [
-   "HCA",
-   "DVA",
-   "LH",
-   "DGX"
-  ],
-  "basis": "reviewed"
- },
- "ULTA": {
-  "group": "Beauty and specialty retail",
-  "tickers": [
-   "EL",
-   "TJX",
-   "ROST",
-   "TGT",
-   "COST"
-  ],
-  "basis": "reviewed"
- },
- "UPS": {
-  "group": "Parcel and logistics",
-  "tickers": [
-   "FDX",
-   "CHRW",
-   "EXPD",
-   "JBHT",
-   "ODFL"
-  ],
-  "basis": "reviewed"
- },
- "URI": {
-  "group": "Equipment rental and distribution",
-  "tickers": [
-   "FERG",
-   "GWW",
-   "FAST",
-   "CAT",
-   "GPC"
-  ],
-  "basis": "reviewed",
-  "note": "No listed equipment-rental peer is available; compared with distributors and equipment makers."
- },
- "USB": {
-  "group": "Regional",
-  "tickers": [
-   "PNC",
-   "TFC",
-   "WFC",
-   "FITB",
-   "MTB",
-   "CFG"
-  ],
-  "basis": "reviewed",
-  "note": "Largest regional; the global money-centre banks are dropped as too large and capital-markets heavy, WFC kept as the closest domestic retail and commercial bank."
- },
- "V": {
-  "group": "Payment networks and processors",
-  "tickers": [
-   "MA",
-   "PYPL",
-   "FISV",
-   "FIS",
-   "GPN",
-   "CPAY"
-  ],
-  "basis": "reviewed"
- },
- "VEEV": {
-  "group": "Vertical and enterprise software",
-  "tickers": [
-   "TYL",
-   "PTC",
-   "ADSK",
-   "WDAY",
-   "INTU"
-  ],
-  "basis": "reviewed",
-  "note": "Veeva is cloud software for life sciences, so software companies are better peers than healthcare names."
- },
- "VLO": {
-  "group": "Refining and marketing",
-  "tickers": [
-   "PSX",
-   "MPC",
-   "XOM",
-   "CVX"
-  ],
-  "basis": "reviewed",
-  "note": "Only two other refiners are in the data; the integrated majors fill the set."
- },
- "VLTO": {
-  "group": "Water and product quality technology",
-  "tickers": [
-   "ECL",
-   "XYL",
-   "FTV",
-   "AME",
-   "ZBRA"
-  ],
-  "basis": "reviewed"
- },
- "VMC": {
-  "group": "Construction materials and building products",
-  "tickers": [
-   "MLM",
-   "CRH",
-   "MAS",
-   "CARR",
-   "FERG"
-  ],
-  "basis": "reviewed",
-  "note": "Martin Marietta and CRH are the direct peers; others are building products names."
- },
- "VRSK": {
-  "group": "Data and risk analytics",
-  "tickers": [
-   "EFX",
-   "SPGI",
-   "MCO",
-   "MSCI",
-   "FDS"
-  ],
-  "basis": "reviewed"
- },
- "VRSN": {
-  "group": "Internet domains and data subscriptions",
-  "tickers": [
-   "GDDY",
-   "AKAM",
-   "FICO",
-   "FDS",
-   "MSCI"
-  ],
-  "basis": "reviewed",
-  "note": "Compared with high-margin subscription and data franchises as well as domain companies."
- },
- "VRT": {
-  "group": "Data center power and cooling",
-  "tickers": [
-   "ETN",
-   "GEV",
-   "HUBB",
-   "TT",
-   "EMR"
-  ],
-  "basis": "reviewed"
- },
- "VRTX": {
-  "group": "Large-cap biotechnology",
-  "tickers": [
-   "REGN",
-   "AMGN",
-   "GILD",
-   "ABBV",
-   "BIIB"
-  ],
-  "basis": "reviewed"
- },
- "VST": {
-  "group": "Merchant power generators",
-  "tickers": [
-   "CEG",
-   "NRG",
-   "PEG",
-   "DUK",
-   "SO"
-  ],
-  "basis": "reviewed",
-  "note": "Compared with independent power producers and utilities with nuclear fleets."
- },
- "VTRS": {
-  "group": "Large-cap pharmaceuticals",
-  "tickers": [
-   "PFE",
-   "BMY",
-   "MRK",
-   "JNJ",
-   "ABBV"
-  ],
-  "basis": "reviewed"
- },
- "VYLR": {
-  "group": "Agricultural inputs",
-  "tickers": [
-   "CF",
-   "MOS",
-   "ADM",
-   "BG"
-  ],
-  "basis": "reviewed",
-  "note": "No other seed or crop protection company is in the index; fertilizer makers and crop merchants stand in."
- },
- "VZ": {
-  "group": "Telecom and cable",
-  "tickers": [
-   "T",
-   "TMUS",
-   "CMCSA",
-   "CHTR"
-  ],
-  "basis": "reviewed"
- },
- "WAB": {
-  "group": "Rail and heavy equipment",
-  "tickers": [
-   "CAT",
-   "CMI",
-   "PH",
-   "ITW",
-   "ETN"
-  ],
-  "basis": "reviewed",
-  "note": "No listed rail-equipment peer is available; compared with heavy equipment and motion components."
- },
- "WAT": {
-  "group": "Life science tools and instruments",
-  "tickers": [
-   "A",
-   "MTD",
-   "TMO",
-   "DHR",
-   "RVTY"
-  ],
-  "basis": "reviewed"
- },
- "WDAY": {
-  "group": "HR and enterprise cloud software",
-  "tickers": [
-   "ADP",
-   "PAYX",
-   "CRM",
-   "NOW",
-   "INTU"
-  ],
-  "basis": "reviewed"
- },
- "WDC": {
-  "group": "Data storage devices",
-  "tickers": [
-   "STX",
-   "SNDK",
-   "MU",
-   "NTAP",
-   "P"
-  ],
-  "basis": "reviewed"
- },
- "WEC": {
-  "group": "Regulated electric and gas utilities",
-  "tickers": [
-   "AEE",
-   "CMS",
-   "LNT",
-   "EVRG",
-   "PPL"
-  ],
-  "basis": "reviewed"
- },
- "WFC": {
-  "group": "Money-centre",
-  "tickers": [
-   "JPM",
-   "BAC",
-   "C",
-   "USB",
-   "PNC",
-   "TFC"
-  ],
-  "basis": "reviewed"
- },
- "WM": {
-  "group": "Waste and environmental services",
-  "tickers": [
-   "RSG",
-   "ECL",
-   "CTAS",
-   "ROL",
-   "AWK"
-  ],
-  "basis": "reviewed"
- },
- "WMB": {
-  "group": "Natural gas pipelines and midstream",
-  "tickers": [
-   "KMI",
-   "OKE",
-   "TRGP",
-   "ATO"
-  ],
-  "basis": "reviewed",
-  "note": "Producers were dropped; a gas utility is added as a stable-cash-flow comparable."
- },
- "WSM": {
-  "group": "Home furnishings retail",
-  "tickers": [
-   "HD",
-   "LOW",
-   "TJX",
-   "TSCO",
-   "BBY"
-  ],
-  "basis": "reviewed"
- },
- "WST": {
-  "group": "Medical technology and consumables",
-  "tickers": [
-   "BDX",
-   "STE",
-   "MTD",
-   "TMO",
-   "DHR"
-  ],
-  "basis": "reviewed",
-  "note": "Injectable packaging and containment are valued with medical consumables and tools makers."
- },
- "WTW": {
-  "group": "Insurance brokers",
-  "tickers": [
-   "MRSH",
-   "AON",
-   "AJG",
-   "BRO",
-   "ERIE"
-  ],
-  "basis": "reviewed"
- },
- "WYNN": {
-  "group": "Casinos and resorts",
-  "tickers": [
-   "LVS",
-   "MGM",
-   "MAR",
-   "HLT",
-   "RCL"
-  ],
-  "basis": "reviewed"
- },
- "XEL": {
-  "group": "Multi-Utilities",
-  "tickers": [
-   "SRE",
-   "DTE",
-   "ED",
-   "D",
-   "CNP",
-   "CMS"
-  ],
-  "basis": "rule"
- },
- "XOM": {
-  "group": "Integrated oil and gas",
-  "tickers": [
-   "CVX",
-   "COP",
-   "OXY",
-   "EOG",
-   "DVN"
-  ],
-  "basis": "reviewed",
-  "note": "Refiners were dropped; only Chevron is a true integrated peer, so large producers fill the set."
- },
- "XYL": {
-  "group": "Water technology and flow equipment",
-  "tickers": [
-   "PNR",
-   "IEX",
-   "DOV",
-   "AOS",
-   "ECL"
-  ],
-  "basis": "reviewed"
- },
- "XYZ": {
-  "group": "Payments and processing",
-  "tickers": [
-   "PYPL",
-   "FISV",
-   "GPN",
-   "MA",
-   "FIS"
-  ],
-  "basis": "reviewed"
- },
- "YUM": {
-  "group": "Restaurants",
-  "tickers": [
-   "CMG",
-   "DRI",
-   "DPZ",
-   "MCD",
-   "SBUX"
-  ],
-  "basis": "reviewed"
- },
- "ZBH": {
-  "group": "Orthopedics and medical devices",
-  "tickers": [
-   "SYK",
-   "BSX",
-   "MDT",
-   "ABT",
-   "ISRG"
-  ],
-  "basis": "reviewed"
- },
- "ZBRA": {
-  "group": "Automatic identification and mobile computing",
-  "tickers": [
-   "TRMB",
-   "HON",
-   "KEYS",
-   "TDY",
-   "MSI"
-  ],
-  "basis": "reviewed"
- },
- "ZTS": {
-  "group": "Animal health and pharmaceuticals",
-  "tickers": [
-   "IDXX",
-   "MRK",
-   "PFE",
-   "LLY",
-   "JNJ"
-  ],
-  "basis": "reviewed"
- }
+  "A": {
+    "group": "Life science tools and instruments",
+    "tickers": [
+      "WAT",
+      "MTD",
+      "TMO",
+      "DHR",
+      "RVTY"
+    ],
+    "basis": "reviewed"
+  },
+  "ABBV": {
+    "group": "Large-cap biopharma",
+    "tickers": [
+      "AMGN",
+      "GILD",
+      "BMY",
+      "REGN",
+      "VRTX"
+    ],
+    "basis": "reviewed"
+  },
+  "ABNB": {
+    "group": "Online travel and lodging",
+    "tickers": [
+      "BKNG",
+      "EXPE",
+      "MAR",
+      "HLT",
+      "DASH"
+    ],
+    "basis": "reviewed"
+  },
+  "ABT": {
+    "group": "Diversified medical devices",
+    "tickers": [
+      "MDT",
+      "SYK",
+      "BSX",
+      "BDX",
+      "GEHC"
+    ],
+    "basis": "reviewed"
+  },
+  "ACN": {
+    "group": "IT consulting and services",
+    "tickers": [
+      "CTSH",
+      "IBM",
+      "IT",
+      "LDOS",
+      "BR"
+    ],
+    "basis": "reviewed",
+    "note": "Gartner, Leidos and Broadridge stand in for the thin set of listed IT-services peers."
+  },
+  "ADBE": {
+    "group": "Application software",
+    "tickers": [
+      "CRM",
+      "INTU",
+      "ADSK",
+      "WDAY",
+      "NOW"
+    ],
+    "basis": "reviewed"
+  },
+  "ADI": {
+    "group": "Analog semiconductors",
+    "tickers": [
+      "TXN",
+      "NXPI",
+      "MCHP",
+      "ON",
+      "MPWR"
+    ],
+    "basis": "reviewed"
+  },
+  "ADM": {
+    "group": "Agricultural processing and commodities",
+    "tickers": [
+      "BG",
+      "TSN",
+      "SYY",
+      "HRL",
+      "CF"
+    ],
+    "basis": "reviewed",
+    "note": "Compared with ag processors and low-margin food producers/distributors plus fertilizer for farm-cycle exposure."
+  },
+  "ADP": {
+    "group": "Payroll and HR outsourcing",
+    "tickers": [
+      "PAYX",
+      "WDAY",
+      "BR",
+      "CPAY",
+      "FIS"
+    ],
+    "basis": "reviewed"
+  },
+  "ADSK": {
+    "group": "Design and engineering software",
+    "tickers": [
+      "PTC",
+      "TRMB",
+      "ADBE",
+      "CDNS",
+      "SNPS"
+    ],
+    "basis": "reviewed"
+  },
+  "AEE": {
+    "group": "Regulated electric and gas utilities",
+    "tickers": [
+      "CMS",
+      "WEC",
+      "LNT",
+      "EVRG",
+      "PNW"
+    ],
+    "basis": "reviewed"
+  },
+  "AEP": {
+    "group": "Regulated electric utilities",
+    "tickers": [
+      "DUK",
+      "SO",
+      "ETR",
+      "WEC",
+      "D"
+    ],
+    "basis": "reviewed",
+    "note": "Merchant generators were dropped; AEP is a regulated, wires-heavy utility."
+  },
+  "AJG": {
+    "group": "Insurance brokers",
+    "tickers": [
+      "BRO",
+      "MRSH",
+      "AON",
+      "WTW",
+      "ERIE"
+    ],
+    "basis": "reviewed"
+  },
+  "AKAM": {
+    "group": "Internet infrastructure and security",
+    "tickers": [
+      "FFIV",
+      "GDDY",
+      "VRSN",
+      "FTNT",
+      "DDOG"
+    ],
+    "basis": "reviewed"
+  },
+  "ALB": {
+    "group": "Commodity and specialty chemicals",
+    "tickers": [
+      "LYB",
+      "DOW",
+      "MOS",
+      "CF",
+      "PPG"
+    ],
+    "basis": "reviewed",
+    "note": "No lithium peers are in the data; compared with cyclical commodity chemical and fertilizer producers."
+  },
+  "ALGN": {
+    "group": "Mid-cap medical devices",
+    "tickers": [
+      "COO",
+      "DXCM",
+      "PODD",
+      "RMD",
+      "EW"
+    ],
+    "basis": "reviewed",
+    "note": "Dental aligners have no listed pure peer, so it is valued with growth medical device makers."
+  },
+  "ALLE": {
+    "group": "Building products",
+    "tickers": [
+      "AOS",
+      "LII",
+      "MAS",
+      "CARR",
+      "TT",
+      "JCI"
+    ],
+    "basis": "reviewed"
+  },
+  "AMAT": {
+    "group": "Semiconductor equipment",
+    "tickers": [
+      "LRCX",
+      "KLAC",
+      "TER",
+      "Q"
+    ],
+    "basis": "reviewed",
+    "note": "Only four peers: few chip-equipment makers are in the data set."
+  },
+  "AMCR": {
+    "group": "Packaging",
+    "tickers": [
+      "IP",
+      "SW",
+      "PKG",
+      "AVY",
+      "BALL"
+    ],
+    "basis": "reviewed"
+  },
+  "AMD": {
+    "group": "Digital and AI chips",
+    "tickers": [
+      "NVDA",
+      "INTC",
+      "AVGO",
+      "QCOM",
+      "MRVL"
+    ],
+    "basis": "reviewed"
+  },
+  "AME": {
+    "group": "Electronic instruments and automation",
+    "tickers": [
+      "ROP",
+      "TDY",
+      "ROK",
+      "EMR",
+      "FTV"
+    ],
+    "basis": "reviewed"
+  },
+  "AMGN": {
+    "group": "Large-cap biotechnology",
+    "tickers": [
+      "GILD",
+      "ABBV",
+      "REGN",
+      "VRTX",
+      "BIIB"
+    ],
+    "basis": "reviewed"
+  },
+  "ANET": {
+    "group": "Networking equipment",
+    "tickers": [
+      "CSCO",
+      "CIEN",
+      "LITE",
+      "COHR",
+      "FFIV"
+    ],
+    "basis": "reviewed"
+  },
+  "AON": {
+    "group": "Insurance brokers",
+    "tickers": [
+      "MRSH",
+      "WTW",
+      "AJG",
+      "BRO",
+      "ERIE"
+    ],
+    "basis": "reviewed"
+  },
+  "AOS": {
+    "group": "Building products",
+    "tickers": [
+      "ALLE",
+      "LII",
+      "MAS",
+      "CARR",
+      "TT",
+      "JCI"
+    ],
+    "basis": "reviewed"
+  },
+  "APA": {
+    "group": "Oil and gas exploration and production",
+    "tickers": [
+      "DVN",
+      "FANG",
+      "OXY",
+      "COP",
+      "EOG"
+    ],
+    "basis": "reviewed"
+  },
+  "APD": {
+    "group": "Industrial gases and specialty chemicals",
+    "tickers": [
+      "LIN",
+      "ECL",
+      "PPG",
+      "IFF",
+      "SHW"
+    ],
+    "basis": "reviewed",
+    "note": "Linde is the only other industrial gas company; the rest are large specialty chemical groups."
+  },
+  "APH": {
+    "group": "Connectors and electronic components",
+    "tickers": [
+      "TEL",
+      "GLW",
+      "AME",
+      "HUBB",
+      "VRT"
+    ],
+    "basis": "reviewed"
+  },
+  "APP": {
+    "group": "Digital advertising and mobile games",
+    "tickers": [
+      "OMC",
+      "TTWO",
+      "RDDT",
+      "META",
+      "GOOGL"
+    ],
+    "basis": "reviewed"
+  },
+  "APTV": {
+    "group": "Auto parts and equipment",
+    "tickers": [
+      "GM",
+      "TSLA",
+      "CMI",
+      "ETN",
+      "WAB"
+    ],
+    "basis": "reviewed",
+    "note": "Compared with automakers it supplies and other vehicle component makers."
+  },
+  "ATO": {
+    "group": "Gas distribution utilities",
+    "tickers": [
+      "NI",
+      "CNP",
+      "SRE",
+      "WEC",
+      "AEE"
+    ],
+    "basis": "reviewed",
+    "note": "No other pure gas utility in the set, so peers are gas-heavy regulated utilities."
+  },
+  "AVGO": {
+    "group": "Large-cap semiconductors",
+    "tickers": [
+      "NVDA",
+      "AMD",
+      "QCOM",
+      "MRVL",
+      "TXN"
+    ],
+    "basis": "reviewed"
+  },
+  "AVY": {
+    "group": "Packaging",
+    "tickers": [
+      "PKG",
+      "AMCR",
+      "IP",
+      "SW",
+      "BALL"
+    ],
+    "basis": "reviewed"
+  },
+  "AWK": {
+    "group": "Regulated utilities",
+    "tickers": [
+      "ATO",
+      "ED",
+      "AEE",
+      "CMS",
+      "WEC"
+    ],
+    "basis": "reviewed",
+    "note": "No other water utility is in the data, so it is compared with low-risk, fully regulated utilities."
+  },
+  "AXON": {
+    "group": "Public safety and defense technology",
+    "tickers": [
+      "MSI",
+      "TDY",
+      "ZBRA",
+      "TYL",
+      "PLTR"
+    ],
+    "basis": "reviewed",
+    "note": "Axon is valued more like a high-growth technology company than a defense prime."
+  },
+  "AXP": {
+    "group": "Card lenders",
+    "tickers": [
+      "COF",
+      "SYF",
+      "JPM",
+      "C",
+      "BAC"
+    ],
+    "basis": "reviewed",
+    "note": "Premium network-and-issuer model with no true peer here (V, MA not in the list); COF and SYF are the card lenders, JPM, C and BAC the largest card issuers. P/TBV and ROTCE will sit well above the median."
+  },
+  "AZO": {
+    "group": "Auto parts retail",
+    "tickers": [
+      "ORLY",
+      "GPC",
+      "TSCO",
+      "HD",
+      "LOW"
+    ],
+    "basis": "reviewed"
+  },
+  "BA": {
+    "group": "Aerospace and defense primes",
+    "tickers": [
+      "GE",
+      "RTX",
+      "LMT",
+      "GD",
+      "NOC",
+      "HWM"
+    ],
+    "basis": "reviewed",
+    "note": "Boeing EBITDA is depressed, so P/E and EV/Sales cross-checks matter more."
+  },
+  "BAC": {
+    "group": "Money-centre",
+    "tickers": [
+      "JPM",
+      "WFC",
+      "C",
+      "USB",
+      "PNC",
+      "MS"
+    ],
+    "basis": "reviewed"
+  },
+  "BALL": {
+    "group": "Packaging",
+    "tickers": [
+      "AMCR",
+      "SW",
+      "PKG",
+      "IP",
+      "AVY"
+    ],
+    "basis": "reviewed"
+  },
+  "BAX": {
+    "group": "Hospital products and medical devices",
+    "tickers": [
+      "BDX",
+      "STE",
+      "MDT",
+      "ZBH",
+      "GEHC"
+    ],
+    "basis": "reviewed"
+  },
+  "BBY": {
+    "group": "Consumer electronics and big-box retail",
+    "tickers": [
+      "AMZN",
+      "WMT",
+      "TGT",
+      "COST",
+      "HD"
+    ],
+    "basis": "reviewed"
+  },
+  "BDX": {
+    "group": "Medical technology and consumables",
+    "tickers": [
+      "BAX",
+      "STE",
+      "WST",
+      "ABT",
+      "MDT"
+    ],
+    "basis": "reviewed"
+  },
+  "BE": {
+    "group": "Power generation and electrification equipment",
+    "tickers": [
+      "GEV",
+      "GNRC",
+      "FSLR",
+      "VRT",
+      "ETN"
+    ],
+    "basis": "reviewed"
+  },
+  "BEN": {
+    "group": "Asset managers",
+    "tickers": [
+      "IVZ",
+      "TROW",
+      "BLK",
+      "MSCI"
+    ],
+    "basis": "reviewed",
+    "note": "Only four traditional asset managers are in the data; MSCI, whose index fees rise and fall with the assets tracking its indexes, fills the set."
+  },
+  "BF-B": {
+    "group": "Alcoholic and branded beverages",
+    "tickers": [
+      "KO",
+      "PEP",
+      "KDP",
+      "MO",
+      "MNST"
+    ],
+    "basis": "reviewed",
+    "note": "Spirits has only one listed peer, so branded beverage and premium-brand names fill out the set."
+  },
+  "BG": {
+    "group": "Agricultural processing and commodities",
+    "tickers": [
+      "ADM",
+      "TSN",
+      "SYY",
+      "HRL",
+      "CF"
+    ],
+    "basis": "reviewed"
+  },
+  "BIIB": {
+    "group": "Mid-cap biotechnology",
+    "tickers": [
+      "AMGN",
+      "GILD",
+      "REGN",
+      "VRTX",
+      "INCY"
+    ],
+    "basis": "reviewed"
+  },
+  "BKNG": {
+    "group": "Online travel and lodging",
+    "tickers": [
+      "ABNB",
+      "EXPE",
+      "MAR",
+      "HLT",
+      "DASH"
+    ],
+    "basis": "reviewed"
+  },
+  "BKR": {
+    "group": "Oilfield services and energy equipment",
+    "tickers": [
+      "SLB",
+      "HAL",
+      "GEV",
+      "DOV"
+    ],
+    "basis": "reviewed",
+    "note": "SLB and Halliburton are the index's only other oilfield service companies; GE Vernova (gas turbines) and Dover (compressors and pumps) stand in for Baker Hughes' energy equipment business."
+  },
+  "BLK": {
+    "group": "Asset managers",
+    "tickers": [
+      "TROW",
+      "BEN",
+      "IVZ",
+      "MSCI"
+    ],
+    "basis": "reviewed",
+    "note": "Only four traditional asset managers are in the data; MSCI, whose index fees rise and fall with the assets tracking its indexes, fills the set."
+  },
+  "BMY": {
+    "group": "Large-cap pharmaceuticals",
+    "tickers": [
+      "PFE",
+      "MRK",
+      "LLY",
+      "JNJ",
+      "ABBV"
+    ],
+    "basis": "reviewed"
+  },
+  "BNY": {
+    "group": "Custody",
+    "tickers": [
+      "STT",
+      "NTRS",
+      "JPM",
+      "C",
+      "MS",
+      "SCHW"
+    ],
+    "basis": "reviewed",
+    "note": "Only three custody banks in the list; JPM and C (securities services, treasury services) fill the set, and MS and SCHW stand in for the wealth and platform business."
+  },
+  "BR": {
+    "group": "Fintech and data processing services",
+    "tickers": [
+      "ADP",
+      "PAYX",
+      "JKHY",
+      "FIS",
+      "FISV"
+    ],
+    "basis": "reviewed"
+  },
+  "BRO": {
+    "group": "Insurance brokers",
+    "tickers": [
+      "AJG",
+      "MRSH",
+      "AON",
+      "WTW",
+      "ERIE"
+    ],
+    "basis": "reviewed"
+  },
+  "BSX": {
+    "group": "Cardiovascular and medical devices",
+    "tickers": [
+      "MDT",
+      "SYK",
+      "ABT",
+      "EW",
+      "ISRG"
+    ],
+    "basis": "reviewed"
+  },
+  "C": {
+    "group": "Money-centre",
+    "tickers": [
+      "JPM",
+      "BAC",
+      "WFC",
+      "GS",
+      "MS",
+      "USB"
+    ],
+    "basis": "reviewed",
+    "note": "Citi has a large markets and services franchise, so GS and MS are included; they lift the P/TBV median above Citi own 1.1x."
+  },
+  "CAH": {
+    "group": "Healthcare and wholesale distributors",
+    "tickers": [
+      "COR",
+      "MCK",
+      "HSIC",
+      "SYY"
+    ],
+    "basis": "reviewed",
+    "note": "Only three listed healthcare distributors exist, so Sysco is added as a thin-margin distribution peer."
+  },
+  "CARR": {
+    "group": "Building products",
+    "tickers": [
+      "TT",
+      "JCI",
+      "MAS",
+      "LII",
+      "ALLE",
+      "AOS"
+    ],
+    "basis": "reviewed"
+  },
+  "CASY": {
+    "group": "Convenience and rural retail",
+    "tickers": [
+      "KR",
+      "DG",
+      "DLTR",
+      "TSCO",
+      "WMT"
+    ],
+    "basis": "reviewed"
+  },
+  "CBOE": {
+    "group": "Exchanges and market infrastructure",
+    "tickers": [
+      "CME",
+      "ICE",
+      "NDAQ",
+      "COIN",
+      "MSCI"
+    ],
+    "basis": "reviewed"
+  },
+  "CBRE": {
+    "group": "Business and facilities services",
+    "tickers": [
+      "CSGP",
+      "J",
+      "ACN",
+      "CTAS",
+      "EME"
+    ],
+    "basis": "reviewed",
+    "note": "No commercial real estate services peers beyond CoStar are in the data; used outsourced services and project management companies since CBRE is mostly leasing, facilities and project management."
+  },
+  "CCL": {
+    "group": "Cruise lines",
+    "tickers": [
+      "RCL",
+      "NCLH",
+      "BKNG",
+      "MAR",
+      "EXPE"
+    ],
+    "basis": "reviewed",
+    "note": "Only three cruise lines are in the S&P 500, so travel platforms and lodging fill the set."
+  },
+  "CDNS": {
+    "group": "Electronic design automation and engineering software",
+    "tickers": [
+      "SNPS",
+      "ADSK",
+      "PTC",
+      "KEYS",
+      "TRMB"
+    ],
+    "basis": "reviewed"
+  },
+  "CDW": {
+    "group": "IT distribution and resale",
+    "tickers": [
+      "DELL",
+      "HPQ",
+      "GWW",
+      "FAST",
+      "CTSH"
+    ],
+    "basis": "reviewed",
+    "note": "No IT distributors are in the data set, so it is compared with hardware vendors, industrial distributors and IT services."
+  },
+  "CEG": {
+    "group": "Nuclear and merchant power generators",
+    "tickers": [
+      "VST",
+      "NRG",
+      "PEG",
+      "SO",
+      "DUK"
+    ],
+    "basis": "reviewed",
+    "note": "Compared with merchant generators plus utilities with large nuclear fleets."
+  },
+  "CF": {
+    "group": "Fertilizers and commodity chemicals",
+    "tickers": [
+      "MOS",
+      "LYB",
+      "DOW",
+      "APD",
+      "ALB"
+    ],
+    "basis": "reviewed",
+    "note": "Mosaic is the only other fertilizer company; the rest are commodity chemical and ammonia-linked producers."
+  },
+  "CFG": {
+    "group": "Regional",
+    "tickers": [
+      "MTB",
+      "KEY",
+      "HBAN",
+      "FITB",
+      "RF"
+    ],
+    "basis": "reviewed"
+  },
+  "CHD": {
+    "group": "Household and personal care",
+    "tickers": [
+      "CLX",
+      "CL",
+      "KMB",
+      "PG",
+      "EL"
+    ],
+    "basis": "reviewed"
+  },
+  "CHRW": {
+    "group": "Freight brokerage and logistics",
+    "tickers": [
+      "EXPD",
+      "JBHT",
+      "UPS",
+      "FDX",
+      "ODFL"
+    ],
+    "basis": "reviewed"
+  },
+  "CHTR": {
+    "group": "Cable and broadband",
+    "tickers": [
+      "CMCSA",
+      "T",
+      "VZ",
+      "TMUS"
+    ],
+    "basis": "reviewed",
+    "note": "Comcast is the only other cable company; telecom carriers complete the set."
+  },
+  "CI": {
+    "group": "Managed care and pharmacy benefits",
+    "tickers": [
+      "UNH",
+      "ELV",
+      "CVS",
+      "HUM",
+      "CNC"
+    ],
+    "basis": "reviewed"
+  },
+  "CIEN": {
+    "group": "Optical and networking equipment",
+    "tickers": [
+      "LITE",
+      "COHR",
+      "ANET",
+      "CSCO",
+      "GLW"
+    ],
+    "basis": "reviewed"
+  },
+  "CL": {
+    "group": "Household and personal care",
+    "tickers": [
+      "KMB",
+      "CLX",
+      "CHD",
+      "PG",
+      "EL"
+    ],
+    "basis": "reviewed"
+  },
+  "CLX": {
+    "group": "Household and personal care",
+    "tickers": [
+      "CHD",
+      "KMB",
+      "CL",
+      "PG",
+      "EL"
+    ],
+    "basis": "reviewed"
+  },
+  "CMCSA": {
+    "group": "Cable and broadband",
+    "tickers": [
+      "CHTR",
+      "T",
+      "VZ",
+      "TMUS",
+      "DIS"
+    ],
+    "basis": "reviewed",
+    "note": "Compared mainly with cable and telecom carriers (largest segment); Disney added for the NBCUniversal media business."
+  },
+  "CME": {
+    "group": "Exchanges and market infrastructure",
+    "tickers": [
+      "ICE",
+      "CBOE",
+      "NDAQ",
+      "SPGI",
+      "MSCI"
+    ],
+    "basis": "reviewed"
+  },
+  "CMG": {
+    "group": "Restaurants",
+    "tickers": [
+      "DRI",
+      "YUM",
+      "MCD",
+      "DPZ",
+      "SBUX"
+    ],
+    "basis": "reviewed"
+  },
+  "CMI": {
+    "group": "Engines and heavy vehicle equipment",
+    "tickers": [
+      "CAT",
+      "WAB",
+      "ETN",
+      "GEV",
+      "PH"
+    ],
+    "basis": "reviewed"
+  },
+  "CMS": {
+    "group": "Regulated electric and gas utilities",
+    "tickers": [
+      "AEE",
+      "WEC",
+      "LNT",
+      "NI",
+      "EVRG"
+    ],
+    "basis": "reviewed"
+  },
+  "CNC": {
+    "group": "Managed care",
+    "tickers": [
+      "ELV",
+      "UNH",
+      "HUM",
+      "CI",
+      "CVS"
+    ],
+    "basis": "reviewed"
+  },
+  "CNP": {
+    "group": "Regulated electric and gas utilities",
+    "tickers": [
+      "NI",
+      "CMS",
+      "AEE",
+      "SRE",
+      "ETR"
+    ],
+    "basis": "reviewed"
+  },
+  "COF": {
+    "group": "Card lenders",
+    "tickers": [
+      "AXP",
+      "SYF",
+      "C",
+      "JPM",
+      "BAC",
+      "USB"
+    ],
+    "basis": "reviewed",
+    "note": "Deposit-funded card lender; AXP and SYF are direct, C, JPM, BAC and USB the large banks with card books."
+  },
+  "COHR": {
+    "group": "Photonics and optical components",
+    "tickers": [
+      "LITE",
+      "CIEN",
+      "GLW",
+      "TDY",
+      "APH"
+    ],
+    "basis": "reviewed"
+  },
+  "COIN": {
+    "group": "Exchanges and payments",
+    "tickers": [
+      "CBOE",
+      "ICE",
+      "NDAQ",
+      "CME",
+      "XYZ",
+      "PYPL"
+    ],
+    "basis": "reviewed",
+    "note": "No other crypto exchange is in the index: the exchanges, and the payments companies that hold and move customers' money (Block's Cash App sells bitcoin), are the closest."
+  },
+  "COO": {
+    "group": "Eye care and medical devices",
+    "tickers": [
+      "ALGN",
+      "EW",
+      "RMD",
+      "STE",
+      "ZBH"
+    ],
+    "basis": "reviewed",
+    "note": "Compared with eye-care and mid-cap device makers because contact lenses and women's health have no listed pure peer."
+  },
+  "COP": {
+    "group": "Oil and gas producers",
+    "tickers": [
+      "EOG",
+      "OXY",
+      "DVN",
+      "FANG",
+      "XOM"
+    ],
+    "basis": "reviewed",
+    "note": "Gas-weighted EXE and EQT were dropped; ConocoPhillips is oil-weighted."
+  },
+  "COR": {
+    "group": "Healthcare and wholesale distributors",
+    "tickers": [
+      "MCK",
+      "CAH",
+      "HSIC",
+      "SYY"
+    ],
+    "basis": "reviewed",
+    "note": "Only three listed healthcare distributors exist, so Sysco is added as a thin-margin distribution peer."
+  },
+  "CPAY": {
+    "group": "Payments and processing",
+    "tickers": [
+      "GPN",
+      "FIS",
+      "FISV",
+      "PYPL",
+      "MA"
+    ],
+    "basis": "reviewed"
+  },
+  "CPRT": {
+    "group": "Online auctions and marketplaces",
+    "tickers": [
+      "EBAY",
+      "CSGP",
+      "CTAS",
+      "ROL",
+      "URI"
+    ],
+    "basis": "reviewed",
+    "note": "No listed salvage-auction peer is available; compared with online marketplaces and asset-heavy recurring-service compounders."
+  },
+  "CRH": {
+    "group": "Construction materials and building products",
+    "tickers": [
+      "VMC",
+      "MLM",
+      "MAS",
+      "CARR",
+      "FERG"
+    ],
+    "basis": "reviewed",
+    "note": "Aggregates peers plus building products names, since CRH also sells building products."
+  },
+  "CRL": {
+    "group": "Contract research and life science tools",
+    "tickers": [
+      "IQV",
+      "TMO",
+      "DHR",
+      "RVTY",
+      "A"
+    ],
+    "basis": "reviewed"
+  },
+  "CRWD": {
+    "group": "Cybersecurity software",
+    "tickers": [
+      "PANW",
+      "FTNT",
+      "OKTA",
+      "GEN",
+      "DDOG"
+    ],
+    "basis": "reviewed"
+  },
+  "CSCO": {
+    "group": "Networking equipment",
+    "tickers": [
+      "ANET",
+      "HPE",
+      "FTNT",
+      "FFIV",
+      "CIEN"
+    ],
+    "basis": "reviewed"
+  },
+  "CSGP": {
+    "group": "Information services and data",
+    "tickers": [
+      "VRSK",
+      "EFX",
+      "FDS",
+      "MSCI",
+      "IT"
+    ],
+    "basis": "reviewed",
+    "note": "No other real estate data company is in the data; used subscription data and analytics providers."
+  },
+  "CSX": {
+    "group": "Railroads and freight transport",
+    "tickers": [
+      "NSC",
+      "UNP",
+      "JBHT",
+      "ODFL",
+      "UPS"
+    ],
+    "basis": "reviewed",
+    "note": "Only three listed railroads are available; filled with freight carriers."
+  },
+  "CTAS": {
+    "group": "Route-based business services",
+    "tickers": [
+      "ROL",
+      "ECL",
+      "ADP",
+      "PAYX",
+      "FAST"
+    ],
+    "basis": "reviewed",
+    "note": "No listed uniform-rental peer is available, so it is compared with recurring route-based service companies."
+  },
+  "CTSH": {
+    "group": "IT consulting and services",
+    "tickers": [
+      "ACN",
+      "IBM",
+      "IT",
+      "LDOS",
+      "BR"
+    ],
+    "basis": "reviewed"
+  },
+  "CVNA": {
+    "group": "Used vehicles and online marketplaces",
+    "tickers": [
+      "CPRT",
+      "EBAY",
+      "AZO",
+      "ORLY",
+      "AMZN"
+    ],
+    "basis": "reviewed",
+    "note": "No listed used-car retail peer; set uses vehicle remarketing, online marketplaces and auto retail."
+  },
+  "CVS": {
+    "group": "Managed care and pharmacy benefits",
+    "tickers": [
+      "UNH",
+      "CI",
+      "ELV",
+      "HUM",
+      "CNC"
+    ],
+    "basis": "reviewed",
+    "note": "Compared with managed care peers because insurance and pharmacy benefits drive most of its value."
+  },
+  "CVX": {
+    "group": "Integrated oil and gas",
+    "tickers": [
+      "XOM",
+      "COP",
+      "OXY",
+      "EOG",
+      "DVN"
+    ],
+    "basis": "reviewed",
+    "note": "Refiners were dropped; only ExxonMobil is a true integrated peer, so large producers fill the set."
+  },
+  "D": {
+    "group": "Regulated electric utilities",
+    "tickers": [
+      "DUK",
+      "SO",
+      "AEP",
+      "ED",
+      "SRE"
+    ],
+    "basis": "reviewed",
+    "note": "Southeast and mid-Atlantic regulated utilities with large capital programs."
+  },
+  "DAL": {
+    "group": "Passenger airlines and travel",
+    "tickers": [
+      "UAL",
+      "LUV",
+      "CCL",
+      "RCL",
+      "NCLH"
+    ],
+    "basis": "reviewed",
+    "note": "Only three US airlines are available, so the set is filled with cruise lines as capital-intensive travel-demand names."
+  },
+  "DASH": {
+    "group": "Online marketplaces and platforms",
+    "tickers": [
+      "UBER",
+      "AMZN",
+      "EBAY",
+      "ABNB",
+      "BKNG"
+    ],
+    "basis": "reviewed"
+  },
+  "DD": {
+    "group": "Specialty chemicals and materials",
+    "tickers": [
+      "ECL",
+      "PPG",
+      "IFF",
+      "AVY",
+      "MMM"
+    ],
+    "basis": "reviewed"
+  },
+  "DDOG": {
+    "group": "Cloud infrastructure software",
+    "tickers": [
+      "NOW",
+      "CRWD",
+      "PLTR",
+      "TWLO",
+      "OKTA"
+    ],
+    "basis": "reviewed"
+  },
+  "DE": {
+    "group": "Agricultural, construction and heavy equipment",
+    "tickers": [
+      "CAT",
+      "CMI",
+      "PCAR",
+      "WAB"
+    ],
+    "basis": "reviewed",
+    "note": "Deere is the index's only farm machinery maker; heavy equipment and engine makers stand in."
+  },
+  "DECK": {
+    "group": "Footwear and apparel brands",
+    "tickers": [
+      "NKE",
+      "LULU",
+      "RL",
+      "TPR"
+    ],
+    "basis": "reviewed"
+  },
+  "DELL": {
+    "group": "Computer and server hardware",
+    "tickers": [
+      "HPQ",
+      "HPE",
+      "SMCI",
+      "NTAP",
+      "CSCO"
+    ],
+    "basis": "reviewed"
+  },
+  "DG": {
+    "group": "Discount and mass retail",
+    "tickers": [
+      "DLTR",
+      "TGT",
+      "COST",
+      "WMT",
+      "KR"
+    ],
+    "basis": "reviewed"
+  },
+  "DGX": {
+    "group": "Clinical labs and healthcare services",
+    "tickers": [
+      "LH",
+      "DVA",
+      "HCA",
+      "UHS",
+      "IQV"
+    ],
+    "basis": "reviewed",
+    "note": "Labcorp is the only pure lab peer, so other healthcare services providers fill the set."
+  },
+  "DHI": {
+    "group": "Homebuilders",
+    "tickers": [
+      "LEN",
+      "PHM",
+      "MAS",
+      "HD",
+      "JCI"
+    ],
+    "basis": "reviewed",
+    "note": "Only four homebuilders in the S&P 500; building products and home improvement retail fill the set."
+  },
+  "DHR": {
+    "group": "Life science tools and diagnostics",
+    "tickers": [
+      "TMO",
+      "A",
+      "WAT",
+      "MTD",
+      "RVTY"
+    ],
+    "basis": "reviewed"
+  },
+  "DLTR": {
+    "group": "Discount and mass retail",
+    "tickers": [
+      "DG",
+      "TGT",
+      "COST",
+      "WMT",
+      "KR"
+    ],
+    "basis": "reviewed"
+  },
+  "DOV": {
+    "group": "Diversified industrial machinery",
+    "tickers": [
+      "ITW",
+      "PH",
+      "IR",
+      "IEX",
+      "XYL"
+    ],
+    "basis": "reviewed"
+  },
+  "DOW": {
+    "group": "Commodity chemicals",
+    "tickers": [
+      "LYB",
+      "PPG",
+      "CF",
+      "MOS",
+      "ALB"
+    ],
+    "basis": "reviewed"
+  },
+  "DPZ": {
+    "group": "Restaurants",
+    "tickers": [
+      "YUM",
+      "CMG",
+      "DRI",
+      "MCD",
+      "SBUX"
+    ],
+    "basis": "reviewed"
+  },
+  "DRI": {
+    "group": "Restaurants",
+    "tickers": [
+      "CMG",
+      "YUM",
+      "MCD",
+      "DPZ",
+      "SBUX"
+    ],
+    "basis": "reviewed"
+  },
+  "DTE": {
+    "group": "Multi-Utilities",
+    "tickers": [
+      "ED",
+      "XEL",
+      "D",
+      "SRE",
+      "PCG",
+      "CNP"
+    ],
+    "basis": "rule"
+  },
+  "DUK": {
+    "group": "Regulated electric utilities",
+    "tickers": [
+      "SO",
+      "AEP",
+      "D",
+      "ETR",
+      "WEC"
+    ],
+    "basis": "reviewed",
+    "note": "Merchant generators were dropped in favour of regulated, vertically integrated utilities."
+  },
+  "DVA": {
+    "group": "Healthcare services providers",
+    "tickers": [
+      "HCA",
+      "UHS",
+      "LH",
+      "DGX"
+    ],
+    "basis": "reviewed"
+  },
+  "DVN": {
+    "group": "Oil and gas producers",
+    "tickers": [
+      "EOG",
+      "FANG",
+      "OXY",
+      "COP",
+      "EXE"
+    ],
+    "basis": "reviewed"
+  },
+  "DXCM": {
+    "group": "Medical devices and diabetes technology",
+    "tickers": [
+      "PODD",
+      "ISRG",
+      "EW",
+      "RMD",
+      "ALGN"
+    ],
+    "basis": "reviewed"
+  },
+  "EBAY": {
+    "group": "Online marketplaces",
+    "tickers": [
+      "AMZN",
+      "DASH",
+      "CPRT",
+      "BKNG",
+      "ABNB"
+    ],
+    "basis": "reviewed"
+  },
+  "ECHO": {
+    "group": "Wireless and pay-TV carriers",
+    "tickers": [
+      "TMUS",
+      "T",
+      "VZ",
+      "CHTR",
+      "CMCSA"
+    ],
+    "basis": "reviewed"
+  },
+  "ECL": {
+    "group": "Specialty chemicals and industrial gases",
+    "tickers": [
+      "LIN",
+      "APD",
+      "SHW",
+      "PPG",
+      "IFF"
+    ],
+    "basis": "reviewed"
+  },
+  "ED": {
+    "group": "Regulated electric and gas utilities",
+    "tickers": [
+      "PEG",
+      "ES",
+      "EXC",
+      "AEE",
+      "D"
+    ],
+    "basis": "reviewed",
+    "note": "Wires-and-delivery focused utilities."
+  },
+  "EFX": {
+    "group": "Credit bureaus and data analytics",
+    "tickers": [
+      "VRSK",
+      "FICO",
+      "MCO",
+      "SPGI",
+      "MSCI"
+    ],
+    "basis": "reviewed"
+  },
+  "EIX": {
+    "group": "Regulated electric utilities",
+    "tickers": [
+      "PCG",
+      "SRE",
+      "ES",
+      "FE",
+      "PEG"
+    ],
+    "basis": "reviewed",
+    "note": "Includes wildfire-exposed PG&E and delivery-focused utilities."
+  },
+  "EL": {
+    "group": "Beauty and personal care",
+    "tickers": [
+      "PG",
+      "CL",
+      "CHD",
+      "KMB",
+      "ULTA"
+    ],
+    "basis": "reviewed",
+    "note": "Few prestige beauty peers are available, so household and personal care leaders plus Ulta are used."
+  },
+  "ELV": {
+    "group": "Managed care",
+    "tickers": [
+      "UNH",
+      "CI",
+      "HUM",
+      "CNC",
+      "CVS"
+    ],
+    "basis": "reviewed"
+  },
+  "EME": {
+    "group": "Specialty construction and engineering",
+    "tickers": [
+      "PWR",
+      "FIX",
+      "J",
+      "JCI",
+      "TT"
+    ],
+    "basis": "reviewed"
+  },
+  "EMR": {
+    "group": "Industrial automation and electrical equipment",
+    "tickers": [
+      "ETN",
+      "ROK",
+      "AME",
+      "HON",
+      "PH"
+    ],
+    "basis": "reviewed"
+  },
+  "EOG": {
+    "group": "Oil and gas producers",
+    "tickers": [
+      "COP",
+      "DVN",
+      "FANG",
+      "OXY",
+      "EXE"
+    ],
+    "basis": "reviewed"
+  },
+  "EQT": {
+    "group": "Natural gas producers",
+    "tickers": [
+      "EXE",
+      "COP",
+      "EOG",
+      "DVN",
+      "FANG"
+    ],
+    "basis": "reviewed",
+    "note": "Expand Energy is the only pure gas peer; the rest are large producers with some gas exposure."
+  },
+  "ERIE": {
+    "group": "Insurance brokers and managers",
+    "tickers": [
+      "BRO",
+      "AJG",
+      "MRSH",
+      "AON",
+      "WTW"
+    ],
+    "basis": "reviewed",
+    "note": "Erie manages the Erie Insurance Exchange for a share of its premiums and carries none of its underwriting risk; the insurance brokers are the closest fee businesses."
+  },
+  "ES": {
+    "group": "Regulated electric and gas utilities",
+    "tickers": [
+      "PEG",
+      "FE",
+      "PPL",
+      "ED",
+      "WEC"
+    ],
+    "basis": "reviewed",
+    "note": "Northeast, delivery-focused utilities."
+  },
+  "ETN": {
+    "group": "Electrical and power management equipment",
+    "tickers": [
+      "EMR",
+      "HUBB",
+      "VRT",
+      "GEV",
+      "ROK"
+    ],
+    "basis": "reviewed"
+  },
+  "ETR": {
+    "group": "Regulated electric utilities",
+    "tickers": [
+      "SO",
+      "AEP",
+      "DUK",
+      "WEC",
+      "EVRG"
+    ],
+    "basis": "reviewed"
+  },
+  "EVRG": {
+    "group": "Regulated electric utilities",
+    "tickers": [
+      "LNT",
+      "AEE",
+      "WEC",
+      "PNW",
+      "CMS"
+    ],
+    "basis": "reviewed",
+    "note": "Mid-sized, vertically integrated utilities."
+  },
+  "EW": {
+    "group": "Cardiovascular and medical devices",
+    "tickers": [
+      "BSX",
+      "ISRG",
+      "MDT",
+      "ABT",
+      "DXCM"
+    ],
+    "basis": "reviewed"
+  },
+  "EXC": {
+    "group": "Transmission and distribution utilities",
+    "tickers": [
+      "ES",
+      "FE",
+      "PPL",
+      "PEG",
+      "ED"
+    ],
+    "basis": "reviewed",
+    "note": "Exelon is now a wires-only utility, so it is compared with delivery-focused utilities, not generators."
+  },
+  "EXE": {
+    "group": "Natural gas producers",
+    "tickers": [
+      "EQT",
+      "EOG",
+      "DVN",
+      "COP",
+      "FANG"
+    ],
+    "basis": "reviewed",
+    "note": "EQT is the only pure gas peer; the rest are large producers with some gas exposure."
+  },
+  "EXPD": {
+    "group": "Freight forwarding and logistics",
+    "tickers": [
+      "CHRW",
+      "UPS",
+      "FDX",
+      "JBHT",
+      "ODFL"
+    ],
+    "basis": "reviewed"
+  },
+  "EXPE": {
+    "group": "Online travel and lodging",
+    "tickers": [
+      "BKNG",
+      "ABNB",
+      "MAR",
+      "HLT",
+      "DASH"
+    ],
+    "basis": "reviewed"
+  },
+  "F": {
+    "group": "Automobile manufacturers",
+    "tickers": [
+      "GM",
+      "TSLA",
+      "APTV",
+      "PCAR"
+    ],
+    "basis": "reviewed",
+    "note": "GM and Tesla are the index's only other carmakers; Aptiv (parts) and PACCAR (commercial vehicles) fill the set."
+  },
+  "FANG": {
+    "group": "Oil and gas producers",
+    "tickers": [
+      "EOG",
+      "DVN",
+      "OXY",
+      "COP",
+      "EXE"
+    ],
+    "basis": "reviewed"
+  },
+  "FAST": {
+    "group": "Industrial distributors",
+    "tickers": [
+      "GWW",
+      "FERG",
+      "URI",
+      "GPC",
+      "SNA"
+    ],
+    "basis": "reviewed"
+  },
+  "FCX": {
+    "group": "Metals and mining",
+    "tickers": [
+      "NEM",
+      "NUE",
+      "STLD",
+      "ALB",
+      "MOS"
+    ],
+    "basis": "reviewed",
+    "note": "No other copper miner is in the data; compared with gold and steel producers and other mining-type commodity names."
+  },
+  "FDS": {
+    "group": "Financial data and analytics",
+    "tickers": [
+      "MSCI",
+      "SPGI",
+      "MCO",
+      "VRSK",
+      "EFX"
+    ],
+    "basis": "reviewed"
+  },
+  "FDX": {
+    "group": "Parcel and logistics",
+    "tickers": [
+      "UPS",
+      "EXPD",
+      "CHRW",
+      "JBHT",
+      "ODFL"
+    ],
+    "basis": "reviewed"
+  },
+  "FDXF": {
+    "group": "Trucking and freight",
+    "tickers": [
+      "ODFL",
+      "JBHT",
+      "UPS",
+      "CHRW",
+      "UNP"
+    ],
+    "basis": "reviewed"
+  },
+  "FE": {
+    "group": "Regulated electric utilities",
+    "tickers": [
+      "ES",
+      "PPL",
+      "PEG",
+      "AEP",
+      "WEC"
+    ],
+    "basis": "reviewed",
+    "note": "Delivery-focused utilities; merchant generators were dropped."
+  },
+  "FERG": {
+    "group": "Building and industrial distributors",
+    "tickers": [
+      "GWW",
+      "FAST",
+      "URI",
+      "GPC",
+      "HD"
+    ],
+    "basis": "reviewed"
+  },
+  "FFIV": {
+    "group": "Application delivery and network security",
+    "tickers": [
+      "CSCO",
+      "ANET",
+      "AKAM",
+      "FTNT",
+      "PANW"
+    ],
+    "basis": "reviewed"
+  },
+  "FICO": {
+    "group": "Credit and data analytics",
+    "tickers": [
+      "EFX",
+      "VRSK",
+      "MSCI",
+      "SPGI",
+      "MCO"
+    ],
+    "basis": "reviewed"
+  },
+  "FIS": {
+    "group": "Payments and bank technology",
+    "tickers": [
+      "GPN",
+      "FISV",
+      "JKHY",
+      "CPAY",
+      "PYPL"
+    ],
+    "basis": "reviewed"
+  },
+  "FISV": {
+    "group": "Payments and bank technology",
+    "tickers": [
+      "FIS",
+      "GPN",
+      "JKHY",
+      "PYPL",
+      "XYZ"
+    ],
+    "basis": "reviewed"
+  },
+  "FITB": {
+    "group": "Regional",
+    "tickers": [
+      "HBAN",
+      "CFG",
+      "MTB",
+      "KEY",
+      "RF",
+      "TFC"
+    ],
+    "basis": "reviewed",
+    "note": "TFC added as the nearest larger regional; FITB P/E is lifted by acquisition effects, so the median matters more than any one name."
+  },
+  "FIX": {
+    "group": "Specialty construction and engineering",
+    "tickers": [
+      "EME",
+      "PWR",
+      "J",
+      "JCI",
+      "TT"
+    ],
+    "basis": "reviewed"
+  },
+  "FLEX": {
+    "group": "Electronics manufacturing services",
+    "tickers": [
+      "JBL",
+      "TEL",
+      "APH",
+      "SMCI",
+      "GLW"
+    ],
+    "basis": "reviewed",
+    "note": "Jabil is the only direct peer in the data set; the rest are electronics hardware makers."
+  },
+  "FOXA": {
+    "group": "Broadcasting and media",
+    "tickers": [
+      "DIS",
+      "CMCSA",
+      "NWSA",
+      "NFLX",
+      "OMC"
+    ],
+    "basis": "reviewed"
+  },
+  "FSLR": {
+    "group": "Solar and power equipment",
+    "tickers": [
+      "ETN",
+      "GNRC",
+      "HUBB",
+      "ON",
+      "EMR"
+    ],
+    "basis": "reviewed",
+    "note": "No solar-module makers are in the data set, so it is compared with power and electrification equipment makers."
+  },
+  "FTNT": {
+    "group": "Network security",
+    "tickers": [
+      "PANW",
+      "CRWD",
+      "CSCO",
+      "GEN",
+      "ANET"
+    ],
+    "basis": "reviewed"
+  },
+  "FTV": {
+    "group": "Diversified industrial technology",
+    "tickers": [
+      "AME",
+      "ROP",
+      "KEYS",
+      "DOV",
+      "TDY"
+    ],
+    "basis": "reviewed"
+  },
+  "GD": {
+    "group": "Aerospace and defense primes",
+    "tickers": [
+      "LMT",
+      "NOC",
+      "RTX",
+      "HII",
+      "BA"
+    ],
+    "basis": "reviewed"
+  },
+  "GDDY": {
+    "group": "Internet domains and web services",
+    "tickers": [
+      "VRSN",
+      "AKAM",
+      "INTU",
+      "TWLO",
+      "ADBE"
+    ],
+    "basis": "reviewed"
+  },
+  "GE": {
+    "group": "Commercial aerospace engines and components",
+    "tickers": [
+      "RTX",
+      "HWM",
+      "TDG",
+      "BA",
+      "HON"
+    ],
+    "basis": "reviewed"
+  },
+  "GEHC": {
+    "group": "Diversified medical devices",
+    "tickers": [
+      "MDT",
+      "ABT",
+      "BSX",
+      "SYK",
+      "DHR"
+    ],
+    "basis": "reviewed",
+    "note": "Imaging peers Siemens Healthineers and Philips are not listed in the US, so large diversified device makers are used."
+  },
+  "GEN": {
+    "group": "Cybersecurity software",
+    "tickers": [
+      "FTNT",
+      "PANW",
+      "CRWD",
+      "OKTA",
+      "AKAM"
+    ],
+    "basis": "reviewed"
+  },
+  "GEV": {
+    "group": "Power generation and grid equipment",
+    "tickers": [
+      "ETN",
+      "VRT",
+      "HUBB",
+      "EMR",
+      "BE"
+    ],
+    "basis": "reviewed",
+    "note": "No listed wind or gas-turbine peer is available; compared with electrification equipment makers."
+  },
+  "GILD": {
+    "group": "Large-cap biotechnology",
+    "tickers": [
+      "AMGN",
+      "ABBV",
+      "REGN",
+      "VRTX",
+      "BMY"
+    ],
+    "basis": "reviewed"
+  },
+  "GIS": {
+    "group": "Packaged foods",
+    "tickers": [
+      "KHC",
+      "HRL",
+      "SJM",
+      "MDLZ",
+      "MKC"
+    ],
+    "basis": "reviewed"
+  },
+  "GLW": {
+    "group": "Optical and specialty materials",
+    "tickers": [
+      "APH",
+      "TEL",
+      "COHR",
+      "LITE",
+      "Q"
+    ],
+    "basis": "reviewed"
+  },
+  "GM": {
+    "group": "Automobile manufacturers",
+    "tickers": [
+      "TSLA",
+      "APTV",
+      "CMI",
+      "ETN",
+      "WAB"
+    ],
+    "basis": "reviewed",
+    "note": "Few listed automakers; truck and engine makers fill the set."
+  },
+  "GNRC": {
+    "group": "Backup power and electrical equipment",
+    "tickers": [
+      "CMI",
+      "BE",
+      "ETN",
+      "HUBB",
+      "GEV"
+    ],
+    "basis": "reviewed"
+  },
+  "GPC": {
+    "group": "Auto parts and industrial distribution",
+    "tickers": [
+      "AZO",
+      "ORLY",
+      "FAST",
+      "GWW",
+      "FERG"
+    ],
+    "basis": "reviewed",
+    "note": "Compared with auto parts retailers and industrial distributors, its two main businesses."
+  },
+  "GPN": {
+    "group": "Payments and processing",
+    "tickers": [
+      "FIS",
+      "FISV",
+      "CPAY",
+      "XYZ",
+      "PYPL"
+    ],
+    "basis": "reviewed"
+  },
+  "GRMN": {
+    "group": "Consumer devices and precision electronics",
+    "tickers": [
+      "AAPL",
+      "TDY",
+      "ZBRA",
+      "KEYS",
+      "SN"
+    ],
+    "basis": "reviewed",
+    "note": "Compared with consumer device and sensing-technology makers, as Garmin has no listed pure peer."
+  },
+  "GS": {
+    "group": "Investment banks",
+    "tickers": [
+      "MS",
+      "JPM",
+      "C",
+      "BAC",
+      "RJF"
+    ],
+    "basis": "reviewed",
+    "note": "Few true peers in the list; MS is the only pure counterpart, the universal banks carry the investment banking and markets mix, RJF the mid-market advisory. HOOD and IBKR removed (electronic brokers at 30x earnings)."
+  },
+  "GWW": {
+    "group": "Industrial distributors",
+    "tickers": [
+      "FAST",
+      "FERG",
+      "URI",
+      "GPC",
+      "SNA"
+    ],
+    "basis": "reviewed"
+  },
+  "HAL": {
+    "group": "Oilfield services",
+    "tickers": [
+      "SLB",
+      "EMR",
+      "CMI",
+      "PH",
+      "ETN"
+    ],
+    "basis": "reviewed",
+    "note": "Only two other oilfield service firms are in the data, so industrial equipment makers with energy exposure fill the set."
+  },
+  "HAS": {
+    "group": "Toys, games and consumer brands",
+    "tickers": [
+      "SN",
+      "TTWO",
+      "DIS",
+      "NKE",
+      "DECK"
+    ],
+    "basis": "reviewed",
+    "note": "Compared with toy, games and entertainment-linked consumer brands."
+  },
+  "HBAN": {
+    "group": "Regional",
+    "tickers": [
+      "FITB",
+      "CFG",
+      "MTB",
+      "KEY",
+      "RF",
+      "TFC"
+    ],
+    "basis": "reviewed"
+  },
+  "HII": {
+    "group": "Defense primes and shipbuilders",
+    "tickers": [
+      "GD",
+      "NOC",
+      "LMT",
+      "RTX",
+      "LDOS"
+    ],
+    "basis": "reviewed"
+  },
+  "HLT": {
+    "group": "Hotels and lodging",
+    "tickers": [
+      "MAR",
+      "ABNB",
+      "BKNG",
+      "EXPE"
+    ],
+    "basis": "reviewed"
+  },
+  "HON": {
+    "group": "Diversified industrials",
+    "tickers": [
+      "MMM",
+      "EMR",
+      "ETN",
+      "ROK",
+      "ITW"
+    ],
+    "basis": "reviewed"
+  },
+  "HONA": {
+    "group": "Aerospace systems and components",
+    "tickers": [
+      "GE",
+      "RTX",
+      "HWM",
+      "TDG",
+      "LHX",
+      "GD"
+    ],
+    "basis": "reviewed"
+  },
+  "HOOD": {
+    "group": "Brokers",
+    "tickers": [
+      "SCHW",
+      "IBKR",
+      "RJF",
+      "MS",
+      "AXP"
+    ],
+    "basis": "reviewed",
+    "note": "Retail broker, crypto and card fintech with no true peer; SCHW and IBKR are closest, RJF and MS broaden the set, AXP stands in for a premium-valued consumer fintech. GS dropped."
+  },
+  "HPE": {
+    "group": "Enterprise IT infrastructure",
+    "tickers": [
+      "DELL",
+      "SMCI",
+      "CSCO",
+      "NTAP",
+      "IBM"
+    ],
+    "basis": "reviewed"
+  },
+  "HPQ": {
+    "group": "PC and printer hardware",
+    "tickers": [
+      "DELL",
+      "AAPL",
+      "HPE",
+      "SMCI",
+      "CDW"
+    ],
+    "basis": "reviewed"
+  },
+  "HRL": {
+    "group": "Packaged foods and meats",
+    "tickers": [
+      "TSN",
+      "SJM",
+      "GIS",
+      "KHC",
+      "MKC"
+    ],
+    "basis": "reviewed",
+    "note": "Hormel is compared with meat and branded packaged-food companies; Hershey and Mondelez dropped as confectionery."
+  },
+  "HSIC": {
+    "group": "Healthcare and wholesale distributors",
+    "tickers": [
+      "CAH",
+      "COR",
+      "MCK",
+      "GPC",
+      "FERG"
+    ],
+    "basis": "reviewed",
+    "note": "Dental and medical distribution has few listed peers, so large specialty distributors are included."
+  },
+  "HSY": {
+    "group": "Confectionery, snacks and packaged food",
+    "tickers": [
+      "MDLZ",
+      "GIS",
+      "KHC",
+      "HRL",
+      "SJM",
+      "MKC"
+    ],
+    "basis": "reviewed"
+  },
+  "HUBB": {
+    "group": "Electrical products",
+    "tickers": [
+      "ETN",
+      "EMR",
+      "AME",
+      "ROK",
+      "GEV"
+    ],
+    "basis": "reviewed"
+  },
+  "HUM": {
+    "group": "Managed care",
+    "tickers": [
+      "UNH",
+      "ELV",
+      "CNC",
+      "CI",
+      "CVS"
+    ],
+    "basis": "reviewed"
+  },
+  "HWM": {
+    "group": "Aerospace components",
+    "tickers": [
+      "TDG",
+      "GE",
+      "RTX",
+      "PH",
+      "TDY"
+    ],
+    "basis": "reviewed"
+  },
+  "IBKR": {
+    "group": "Brokers",
+    "tickers": [
+      "SCHW",
+      "HOOD",
+      "RJF",
+      "MS",
+      "GS"
+    ],
+    "basis": "reviewed",
+    "note": "Electronic broker and market maker with no true peer in the list; SCHW, HOOD and RJF are closest, MS and GS only reach five (prime brokerage and market making). Treat the median with care."
+  },
+  "IBM": {
+    "group": "Enterprise IT, software and services",
+    "tickers": [
+      "ORCL",
+      "ACN",
+      "CTSH",
+      "HPE",
+      "CSCO"
+    ],
+    "basis": "reviewed",
+    "note": "Compared with enterprise software, consulting and infrastructure peers because IBM mixes all three."
+  },
+  "ICE": {
+    "group": "Exchanges and market infrastructure",
+    "tickers": [
+      "CME",
+      "NDAQ",
+      "CBOE",
+      "SPGI",
+      "MSCI"
+    ],
+    "basis": "reviewed"
+  },
+  "IDXX": {
+    "group": "Animal health and diagnostics",
+    "tickers": [
+      "ZTS",
+      "MTD",
+      "A",
+      "RVTY",
+      "WAT"
+    ],
+    "basis": "reviewed"
+  },
+  "IEX": {
+    "group": "Flow and fluid-handling machinery",
+    "tickers": [
+      "DOV",
+      "IR",
+      "NDSN",
+      "XYL",
+      "ITW",
+      "PNR"
+    ],
+    "basis": "reviewed"
+  },
+  "IFF": {
+    "group": "Specialty chemicals and ingredients",
+    "tickers": [
+      "PPG",
+      "ECL",
+      "SHW",
+      "APD",
+      "LIN"
+    ],
+    "basis": "reviewed",
+    "note": "Few flavor and fragrance peers exist in the data; large specialty chemical groups used instead."
+  },
+  "ILMN": {
+    "group": "Genomics and life science tools",
+    "tickers": [
+      "TMO",
+      "DHR",
+      "A",
+      "RVTY",
+      "WAT"
+    ],
+    "basis": "reviewed"
+  },
+  "INCY": {
+    "group": "Mid-cap biotechnology",
+    "tickers": [
+      "VRTX",
+      "REGN",
+      "BIIB",
+      "GILD",
+      "AMGN"
+    ],
+    "basis": "reviewed"
+  },
+  "INTC": {
+    "group": "Digital and AI chips",
+    "tickers": [
+      "AMD",
+      "NVDA",
+      "QCOM",
+      "TXN",
+      "MU"
+    ],
+    "basis": "reviewed"
+  },
+  "INTU": {
+    "group": "Application software and payroll",
+    "tickers": [
+      "ADBE",
+      "CRM",
+      "ADP",
+      "PAYX",
+      "WDAY"
+    ],
+    "basis": "reviewed"
+  },
+  "IP": {
+    "group": "Packaging",
+    "tickers": [
+      "AMCR",
+      "SW",
+      "PKG",
+      "AVY",
+      "BALL"
+    ],
+    "basis": "reviewed"
+  },
+  "IQV": {
+    "group": "Contract research and health data",
+    "tickers": [
+      "CRL",
+      "TMO",
+      "DHR",
+      "A",
+      "VEEV"
+    ],
+    "basis": "reviewed"
+  },
+  "IR": {
+    "group": "Industrial machinery",
+    "tickers": [
+      "DOV",
+      "PH",
+      "ITW",
+      "XYL",
+      "IEX"
+    ],
+    "basis": "reviewed"
+  },
+  "ISRG": {
+    "group": "Medical devices and surgical technology",
+    "tickers": [
+      "BSX",
+      "SYK",
+      "MDT",
+      "ABT",
+      "EW"
+    ],
+    "basis": "reviewed"
+  },
+  "IT": {
+    "group": "Research, data and advisory subscriptions",
+    "tickers": [
+      "FDS",
+      "VRSK",
+      "MSCI",
+      "EFX",
+      "ACN"
+    ],
+    "basis": "reviewed"
+  },
+  "IVZ": {
+    "group": "Asset managers",
+    "tickers": [
+      "BEN",
+      "TROW",
+      "BLK",
+      "MSCI"
+    ],
+    "basis": "reviewed",
+    "note": "Only four traditional asset managers are in the data; MSCI, whose index fees rise and fall with the assets tracking its indexes, fills the set."
+  },
+  "J": {
+    "group": "Engineering and professional services",
+    "tickers": [
+      "PWR",
+      "EME",
+      "FIX",
+      "LDOS",
+      "ACN"
+    ],
+    "basis": "reviewed"
+  },
+  "JBHT": {
+    "group": "Trucking, intermodal and freight",
+    "tickers": [
+      "ODFL",
+      "FDXF",
+      "CHRW",
+      "UNP",
+      "CSX",
+      "UPS"
+    ],
+    "basis": "reviewed"
+  },
+  "JBL": {
+    "group": "Electronics manufacturing services",
+    "tickers": [
+      "FLEX",
+      "TEL",
+      "APH",
+      "SMCI",
+      "GLW"
+    ],
+    "basis": "reviewed",
+    "note": "Flex is the only direct peer in the data set; the rest are electronics hardware makers."
+  },
+  "JCI": {
+    "group": "Building products",
+    "tickers": [
+      "TT",
+      "CARR",
+      "MAS",
+      "LII",
+      "ALLE",
+      "AOS"
+    ],
+    "basis": "reviewed"
+  },
+  "JKHY": {
+    "group": "Bank and financial software",
+    "tickers": [
+      "FIS",
+      "FISV",
+      "BR",
+      "TYL",
+      "GPN"
+    ],
+    "basis": "reviewed",
+    "note": "Core banking software peers plus Broadridge and Tyler as similar recurring-revenue software and services."
+  },
+  "JPM": {
+    "group": "Money-centre",
+    "tickers": [
+      "BAC",
+      "WFC",
+      "C",
+      "GS",
+      "MS",
+      "USB"
+    ],
+    "basis": "reviewed"
+  },
+  "KDP": {
+    "group": "Non-alcoholic beverages",
+    "tickers": [
+      "KO",
+      "PEP",
+      "MNST",
+      "BF-B",
+      "KHC"
+    ],
+    "basis": "reviewed"
+  },
+  "KEY": {
+    "group": "Regional",
+    "tickers": [
+      "MTB",
+      "RF",
+      "CFG",
+      "HBAN",
+      "FITB"
+    ],
+    "basis": "reviewed"
+  },
+  "KEYS": {
+    "group": "Electronic test and measurement",
+    "tickers": [
+      "TDY",
+      "AME",
+      "FTV",
+      "TER",
+      "ROP"
+    ],
+    "basis": "reviewed"
+  },
+  "KHC": {
+    "group": "Packaged foods",
+    "tickers": [
+      "GIS",
+      "MDLZ",
+      "HRL",
+      "SJM",
+      "MKC"
+    ],
+    "basis": "reviewed",
+    "note": "Tyson dropped as it is mainly a meat processor."
+  },
+  "KLAC": {
+    "group": "Semiconductor equipment",
+    "tickers": [
+      "AMAT",
+      "LRCX",
+      "TER",
+      "Q"
+    ],
+    "basis": "reviewed",
+    "note": "Only four peers: few chip-equipment makers are in the data set."
+  },
+  "KMB": {
+    "group": "Household and personal care",
+    "tickers": [
+      "CL",
+      "CLX",
+      "CHD",
+      "PG",
+      "EL"
+    ],
+    "basis": "reviewed"
+  },
+  "KMI": {
+    "group": "Natural gas pipelines and midstream",
+    "tickers": [
+      "WMB",
+      "OKE",
+      "TRGP",
+      "ATO"
+    ],
+    "basis": "reviewed",
+    "note": "Only four midstream companies are in the data; a gas utility is added as a stable-cash-flow comparable."
+  },
+  "KR": {
+    "group": "Grocery and mass retail",
+    "tickers": [
+      "COST",
+      "WMT",
+      "TGT",
+      "DG",
+      "CASY"
+    ],
+    "basis": "reviewed",
+    "note": "Kroger is compared with grocery-heavy retailers rather than food and beverage makers."
+  },
+  "LDOS": {
+    "group": "Government and IT services",
+    "tickers": [
+      "ACN",
+      "CTSH",
+      "IBM",
+      "GD",
+      "NOC"
+    ],
+    "basis": "reviewed"
+  },
+  "LEN": {
+    "group": "Homebuilders",
+    "tickers": [
+      "DHI",
+      "PHM",
+      "MAS",
+      "HD",
+      "JCI"
+    ],
+    "basis": "reviewed",
+    "note": "Only four homebuilders in the S&P 500; building products and home improvement retail fill the set."
+  },
+  "LH": {
+    "group": "Clinical labs and healthcare services",
+    "tickers": [
+      "DGX",
+      "DVA",
+      "IQV",
+      "HCA",
+      "UHS"
+    ],
+    "basis": "reviewed",
+    "note": "Quest is the only pure lab peer, so other healthcare services providers fill the set."
+  },
+  "LHX": {
+    "group": "Aerospace & Defense",
+    "tickers": [
+      "HONA",
+      "TXT",
+      "HII",
+      "NOC",
+      "TDG",
+      "GE"
+    ],
+    "basis": "rule"
+  },
+  "LII": {
+    "group": "Building products",
+    "tickers": [
+      "ALLE",
+      "MAS",
+      "AOS",
+      "CARR",
+      "TT",
+      "JCI"
+    ],
+    "basis": "reviewed"
+  },
+  "LIN": {
+    "group": "Industrial gases and specialty chemicals",
+    "tickers": [
+      "APD",
+      "ECL",
+      "PPG",
+      "SHW",
+      "IFF"
+    ],
+    "basis": "reviewed",
+    "note": "Air Products is the only other industrial gas company."
+  },
+  "LITE": {
+    "group": "Optical components and networking",
+    "tickers": [
+      "COHR",
+      "CIEN",
+      "GLW",
+      "ANET",
+      "MRVL"
+    ],
+    "basis": "reviewed"
+  },
+  "LLY": {
+    "group": "Large-cap pharmaceuticals",
+    "tickers": [
+      "JNJ",
+      "MRK",
+      "ABBV",
+      "PFE",
+      "AMGN"
+    ],
+    "basis": "reviewed"
+  },
+  "LNT": {
+    "group": "Regulated electric utilities",
+    "tickers": [
+      "WEC",
+      "AEE",
+      "CMS",
+      "EVRG",
+      "PNW"
+    ],
+    "basis": "reviewed",
+    "note": "Midwest regulated utilities."
+  },
+  "LOW": {
+    "group": "Home improvement retail",
+    "tickers": [
+      "HD",
+      "TSCO",
+      "FERG",
+      "MAS",
+      "WSM"
+    ],
+    "basis": "reviewed"
+  },
+  "LRCX": {
+    "group": "Semiconductor equipment",
+    "tickers": [
+      "AMAT",
+      "KLAC",
+      "TER",
+      "Q"
+    ],
+    "basis": "reviewed",
+    "note": "Only four peers: few chip-equipment makers are in the data set."
+  },
+  "LULU": {
+    "group": "Apparel and footwear brands",
+    "tickers": [
+      "NKE",
+      "DECK",
+      "RL",
+      "TPR"
+    ],
+    "basis": "reviewed"
+  },
+  "LUV": {
+    "group": "Passenger airlines and travel",
+    "tickers": [
+      "DAL",
+      "UAL",
+      "CCL",
+      "RCL",
+      "NCLH"
+    ],
+    "basis": "reviewed",
+    "note": "Only three US airlines are available, so the set is filled with cruise lines as capital-intensive travel-demand names."
+  },
+  "LVS": {
+    "group": "Casinos and resorts",
+    "tickers": [
+      "MGM",
+      "WYNN",
+      "MAR",
+      "HLT",
+      "RCL"
+    ],
+    "basis": "reviewed"
+  },
+  "LYB": {
+    "group": "Commodity chemicals",
+    "tickers": [
+      "DOW",
+      "CF",
+      "MOS",
+      "PPG",
+      "APD"
+    ],
+    "basis": "reviewed"
+  },
+  "LYV": {
+    "group": "Live entertainment",
+    "tickers": [
+      "TKO",
+      "DIS",
+      "NFLX",
+      "MGM",
+      "MAR"
+    ],
+    "basis": "reviewed",
+    "note": "Few live-event peers exist in the data; media and venue-based entertainment companies used."
+  },
+  "MA": {
+    "group": "Payment networks",
+    "tickers": [
+      "PYPL",
+      "XYZ",
+      "FISV",
+      "GPN",
+      "FIS"
+    ],
+    "basis": "reviewed",
+    "note": "Visa is the only other card network; other payments companies fill the set."
+  },
+  "MAR": {
+    "group": "Hotels and lodging",
+    "tickers": [
+      "HLT",
+      "ABNB",
+      "BKNG",
+      "EXPE"
+    ],
+    "basis": "reviewed"
+  },
+  "MAS": {
+    "group": "Building products",
+    "tickers": [
+      "LII",
+      "ALLE",
+      "AOS",
+      "CARR",
+      "TT",
+      "JCI"
+    ],
+    "basis": "reviewed"
+  },
+  "MCHP": {
+    "group": "Microcontrollers and analog semiconductors",
+    "tickers": [
+      "TXN",
+      "ADI",
+      "NXPI",
+      "ON",
+      "SWKS"
+    ],
+    "basis": "reviewed"
+  },
+  "MCK": {
+    "group": "Healthcare and wholesale distributors",
+    "tickers": [
+      "COR",
+      "CAH",
+      "HSIC",
+      "SYY"
+    ],
+    "basis": "reviewed",
+    "note": "Only three listed healthcare distributors exist, so Sysco is added as a thin-margin distribution peer."
+  },
+  "MCO": {
+    "group": "Ratings and financial data",
+    "tickers": [
+      "SPGI",
+      "MSCI",
+      "FDS",
+      "VRSK",
+      "EFX"
+    ],
+    "basis": "reviewed"
+  },
+  "MDLZ": {
+    "group": "Snacks and packaged foods",
+    "tickers": [
+      "GIS",
+      "KHC",
+      "PEP",
+      "KO",
+      "HRL"
+    ],
+    "basis": "reviewed"
+  },
+  "MDT": {
+    "group": "Diversified medical devices",
+    "tickers": [
+      "ABT",
+      "BSX",
+      "SYK",
+      "BDX",
+      "ZBH"
+    ],
+    "basis": "reviewed"
+  },
+  "MGM": {
+    "group": "Casinos and resorts",
+    "tickers": [
+      "LVS",
+      "WYNN",
+      "MAR",
+      "HLT",
+      "RCL"
+    ],
+    "basis": "reviewed"
+  },
+  "MKC": {
+    "group": "Packaged foods",
+    "tickers": [
+      "GIS",
+      "SJM",
+      "KHC",
+      "MDLZ",
+      "HRL"
+    ],
+    "basis": "reviewed"
+  },
+  "MLM": {
+    "group": "Construction materials and building products",
+    "tickers": [
+      "VMC",
+      "CRH",
+      "MAS",
+      "CARR",
+      "FERG"
+    ],
+    "basis": "reviewed",
+    "note": "Vulcan and CRH are the direct peers; others are building products names."
+  },
+  "MMM": {
+    "group": "Diversified industrials",
+    "tickers": [
+      "HON",
+      "ITW",
+      "EMR",
+      "DOV",
+      "PH"
+    ],
+    "basis": "reviewed"
+  },
+  "MNST": {
+    "group": "Non-alcoholic beverages",
+    "tickers": [
+      "KO",
+      "PEP",
+      "KDP",
+      "BF-B",
+      "KHC"
+    ],
+    "basis": "reviewed"
+  },
+  "MO": {
+    "group": "Tobacco and mature consumer brands",
+    "tickers": [
+      "PM",
+      "BF-B",
+      "KO",
+      "KHC",
+      "MDLZ"
+    ],
+    "basis": "reviewed",
+    "note": "Only one listed tobacco peer, so high-yield mature consumer brands fill the set."
+  },
+  "MOS": {
+    "group": "Fertilizers and commodity chemicals",
+    "tickers": [
+      "CF",
+      "LYB",
+      "DOW",
+      "ALB",
+      "APD"
+    ],
+    "basis": "reviewed",
+    "note": "CF Industries is the only other fertilizer company."
+  },
+  "MPC": {
+    "group": "Refining and marketing",
+    "tickers": [
+      "PSX",
+      "VLO",
+      "CVX",
+      "XOM"
+    ],
+    "basis": "reviewed",
+    "note": "Only two other refiners are in the data; the integrated majors with big refining arms fill the set."
+  },
+  "MPWR": {
+    "group": "Power and analog semiconductors",
+    "tickers": [
+      "TXN",
+      "ADI",
+      "ON",
+      "NXPI",
+      "MCHP"
+    ],
+    "basis": "reviewed"
+  },
+  "MRK": {
+    "group": "Large-cap pharmaceuticals",
+    "tickers": [
+      "PFE",
+      "LLY",
+      "BMY",
+      "JNJ",
+      "ABBV"
+    ],
+    "basis": "reviewed"
+  },
+  "MRNA": {
+    "group": "Mid-cap biotechnology",
+    "tickers": [
+      "INCY",
+      "BIIB",
+      "REGN",
+      "VRTX",
+      "GILD"
+    ],
+    "basis": "reviewed",
+    "note": "Moderna is loss-making, so profitable biotech peers are used."
+  },
+  "MRSH": {
+    "group": "Insurance brokers",
+    "tickers": [
+      "AON",
+      "WTW",
+      "AJG",
+      "BRO",
+      "ERIE"
+    ],
+    "basis": "reviewed"
+  },
+  "MRVL": {
+    "group": "Data-center and networking semiconductors",
+    "tickers": [
+      "AVGO",
+      "NVDA",
+      "AMD",
+      "QCOM",
+      "ADI"
+    ],
+    "basis": "reviewed"
+  },
+  "MS": {
+    "group": "Investment banks",
+    "tickers": [
+      "GS",
+      "JPM",
+      "C",
+      "BAC",
+      "SCHW",
+      "RJF"
+    ],
+    "basis": "reviewed",
+    "note": "Wealth-heavy, so SCHW and RJF are in; HOOD and IBKR removed (electronic brokers at 30x earnings)."
+  },
+  "MSCI": {
+    "group": "Financial data and analytics",
+    "tickers": [
+      "SPGI",
+      "MCO",
+      "FDS",
+      "VRSK",
+      "FICO"
+    ],
+    "basis": "reviewed"
+  },
+  "MSI": {
+    "group": "Public-safety and communications technology",
+    "tickers": [
+      "AXON",
+      "ZBRA",
+      "TDY",
+      "HON",
+      "CSCO"
+    ],
+    "basis": "reviewed"
+  },
+  "MTB": {
+    "group": "Regional",
+    "tickers": [
+      "CFG",
+      "KEY",
+      "HBAN",
+      "RF",
+      "FITB"
+    ],
+    "basis": "reviewed"
+  },
+  "MTD": {
+    "group": "Life science tools and instruments",
+    "tickers": [
+      "WAT",
+      "A",
+      "TMO",
+      "DHR",
+      "RVTY"
+    ],
+    "basis": "reviewed"
+  },
+  "MU": {
+    "group": "Memory and storage semiconductors",
+    "tickers": [
+      "SNDK",
+      "WDC",
+      "STX",
+      "NVDA",
+      "INTC"
+    ],
+    "basis": "reviewed"
+  },
+  "NCLH": {
+    "group": "Cruise lines",
+    "tickers": [
+      "CCL",
+      "RCL",
+      "BKNG",
+      "MAR",
+      "HLT"
+    ],
+    "basis": "reviewed",
+    "note": "Only three cruise lines are in the S&P 500, so travel and lodging companies fill the set."
+  },
+  "NDAQ": {
+    "group": "Exchanges and market infrastructure",
+    "tickers": [
+      "ICE",
+      "CME",
+      "CBOE",
+      "MSCI",
+      "FDS",
+      "SPGI"
+    ],
+    "basis": "reviewed",
+    "note": "Most of Nasdaq's revenue is now data, index and financial software, so the data providers sit beside the exchanges."
+  },
+  "NDSN": {
+    "group": "Precision industrial equipment",
+    "tickers": [
+      "IEX",
+      "DOV",
+      "ITW",
+      "IR",
+      "AME"
+    ],
+    "basis": "reviewed"
+  },
+  "NEE": {
+    "group": "Large electric utilities and renewables",
+    "tickers": [
+      "DUK",
+      "SO",
+      "AEP",
+      "D",
+      "CEG"
+    ],
+    "basis": "reviewed",
+    "note": "Florida regulated utility plus the largest US renewables developer; compared with large regulated utilities and a clean-power generator."
+  },
+  "NEM": {
+    "group": "Metals and mining",
+    "tickers": [
+      "FCX",
+      "NUE",
+      "STLD",
+      "ALB",
+      "MOS"
+    ],
+    "basis": "reviewed",
+    "note": "No other gold miner is in the data; compared with other metals and mining producers."
+  },
+  "NI": {
+    "group": "Regulated electric and gas utilities",
+    "tickers": [
+      "CMS",
+      "CNP",
+      "AEE",
+      "ATO",
+      "WEC"
+    ],
+    "basis": "reviewed"
+  },
+  "NOC": {
+    "group": "Defense primes",
+    "tickers": [
+      "GD",
+      "LMT",
+      "RTX",
+      "HII",
+      "LDOS"
+    ],
+    "basis": "reviewed"
+  },
+  "NOW": {
+    "group": "Enterprise cloud software",
+    "tickers": [
+      "CRM",
+      "WDAY",
+      "ADBE",
+      "ORCL",
+      "INTU"
+    ],
+    "basis": "reviewed"
+  },
+  "NRG": {
+    "group": "Merchant power and retail energy",
+    "tickers": [
+      "VST",
+      "CEG",
+      "EXC",
+      "PEG",
+      "AEP"
+    ],
+    "basis": "reviewed",
+    "note": "Compared with the other power producers plus utilities with power-market exposure."
+  },
+  "NSC": {
+    "group": "Railroads and freight transport",
+    "tickers": [
+      "CSX",
+      "UNP",
+      "JBHT",
+      "ODFL",
+      "UPS"
+    ],
+    "basis": "reviewed",
+    "note": "Only three listed railroads are available; filled with freight carriers."
+  },
+  "NTAP": {
+    "group": "Data storage",
+    "tickers": [
+      "P",
+      "HPE",
+      "DELL",
+      "STX",
+      "WDC"
+    ],
+    "basis": "reviewed"
+  },
+  "NTRS": {
+    "group": "Custody",
+    "tickers": [
+      "STT",
+      "BNY",
+      "JPM",
+      "C",
+      "MS",
+      "SCHW"
+    ],
+    "basis": "reviewed",
+    "note": "Only three custody banks in the list; JPM and C fill the set, and MS and SCHW stand in for the large wealth business."
+  },
+  "NUE": {
+    "group": "Steel and heavy materials",
+    "tickers": [
+      "STLD",
+      "FCX",
+      "CRH",
+      "VMC",
+      "MLM"
+    ],
+    "basis": "reviewed",
+    "note": "Steel Dynamics is the only other steel maker; others are cyclical metals and construction materials names."
+  },
+  "NVR": {
+    "group": "Homebuilders",
+    "tickers": [
+      "DHI",
+      "LEN",
+      "PHM",
+      "MAS"
+    ],
+    "basis": "reviewed",
+    "note": "D.R. Horton, Lennar and PulteGroup are the index's only other homebuilders; Masco (building products) fills the set."
+  },
+  "NWSA": {
+    "group": "News and media publishing",
+    "tickers": [
+      "FOXA",
+      "DIS",
+      "CMCSA",
+      "OMC",
+      "APP"
+    ],
+    "basis": "reviewed",
+    "note": "No pure publishing peers are in the data; news and media companies used."
+  },
+  "NXPI": {
+    "group": "Automotive and embedded semiconductors",
+    "tickers": [
+      "TXN",
+      "ADI",
+      "MCHP",
+      "ON",
+      "SWKS"
+    ],
+    "basis": "reviewed"
+  },
+  "ODFL": {
+    "group": "Trucking and freight",
+    "tickers": [
+      "FDXF",
+      "JBHT",
+      "UPS",
+      "CHRW",
+      "UNP"
+    ],
+    "basis": "reviewed"
+  },
+  "OKE": {
+    "group": "Natural gas liquids and midstream",
+    "tickers": [
+      "KMI",
+      "WMB",
+      "TRGP",
+      "ATO"
+    ],
+    "basis": "reviewed",
+    "note": "Oilfield services were dropped; a gas utility is added as a stable-cash-flow comparable."
+  },
+  "OKTA": {
+    "group": "Cybersecurity and identity software",
+    "tickers": [
+      "CRWD",
+      "PANW",
+      "FTNT",
+      "GEN",
+      "NOW"
+    ],
+    "basis": "reviewed"
+  },
+  "OMC": {
+    "group": "Advertising and marketing services",
+    "tickers": [
+      "ACN",
+      "APP",
+      "META",
+      "GOOGL",
+      "RDDT"
+    ],
+    "basis": "reviewed",
+    "note": "No other agency holding company is in the data; marketing services and ad platforms used."
+  },
+  "ON": {
+    "group": "Power and automotive semiconductors",
+    "tickers": [
+      "NXPI",
+      "TXN",
+      "ADI",
+      "MCHP",
+      "MPWR"
+    ],
+    "basis": "reviewed"
+  },
+  "ORCL": {
+    "group": "Enterprise software and cloud",
+    "tickers": [
+      "MSFT",
+      "CRM",
+      "IBM",
+      "NOW",
+      "ADBE"
+    ],
+    "basis": "reviewed"
+  },
+  "ORLY": {
+    "group": "Auto parts retail",
+    "tickers": [
+      "AZO",
+      "GPC",
+      "TSCO",
+      "HD",
+      "LOW"
+    ],
+    "basis": "reviewed"
+  },
+  "OTIS": {
+    "group": "Elevators and building systems",
+    "tickers": [
+      "TT",
+      "CARR",
+      "JCI",
+      "ALLE",
+      "DOV"
+    ],
+    "basis": "reviewed"
+  },
+  "OXY": {
+    "group": "Oil and gas producers",
+    "tickers": [
+      "COP",
+      "EOG",
+      "DVN",
+      "FANG",
+      "CVX"
+    ],
+    "basis": "reviewed"
+  },
+  "P": {
+    "group": "Data storage",
+    "tickers": [
+      "NTAP",
+      "DELL",
+      "HPE",
+      "SMCI",
+      "WDC"
+    ],
+    "basis": "reviewed"
+  },
+  "PANW": {
+    "group": "Cybersecurity",
+    "tickers": [
+      "CRWD",
+      "FTNT",
+      "CSCO",
+      "OKTA",
+      "GEN"
+    ],
+    "basis": "reviewed"
+  },
+  "PAYX": {
+    "group": "Payroll and HR outsourcing",
+    "tickers": [
+      "ADP",
+      "WDAY",
+      "BR",
+      "CPAY",
+      "JKHY"
+    ],
+    "basis": "reviewed"
+  },
+  "PCAR": {
+    "group": "Heavy trucks and engines",
+    "tickers": [
+      "CMI",
+      "CAT",
+      "DE",
+      "WAB"
+    ],
+    "basis": "reviewed",
+    "note": "PACCAR is the index's only truck maker; Cummins (truck engines) and heavy equipment makers stand in."
+  },
+  "PCG": {
+    "group": "Regulated electric and gas utilities",
+    "tickers": [
+      "EIX",
+      "SRE",
+      "ED",
+      "D",
+      "CNP"
+    ],
+    "basis": "reviewed",
+    "note": "California-exposed and large multi-utilities; wildfire risk is shared with Edison."
+  },
+  "PEG": {
+    "group": "Regulated electric and gas utilities",
+    "tickers": [
+      "ES",
+      "FE",
+      "ED",
+      "PPL",
+      "ETR"
+    ],
+    "basis": "reviewed",
+    "note": "Utility with a nuclear fleet; compared with Northeast wires-focused utilities."
+  },
+  "PFE": {
+    "group": "Large-cap pharmaceuticals",
+    "tickers": [
+      "MRK",
+      "LLY",
+      "BMY",
+      "JNJ",
+      "ABBV"
+    ],
+    "basis": "reviewed"
+  },
+  "PH": {
+    "group": "Motion and industrial technologies",
+    "tickers": [
+      "ITW",
+      "ETN",
+      "EMR",
+      "DOV",
+      "ROK"
+    ],
+    "basis": "reviewed"
+  },
+  "PHM": {
+    "group": "Homebuilders",
+    "tickers": [
+      "DHI",
+      "LEN",
+      "MAS",
+      "HD",
+      "JCI"
+    ],
+    "basis": "reviewed",
+    "note": "Only four homebuilders in the S&P 500; building products and home improvement retail fill the set."
+  },
+  "PKG": {
+    "group": "Packaging",
+    "tickers": [
+      "IP",
+      "SW",
+      "AMCR",
+      "AVY",
+      "BALL"
+    ],
+    "basis": "reviewed"
+  },
+  "PLTR": {
+    "group": "Enterprise data and AI software",
+    "tickers": [
+      "NOW",
+      "CRM",
+      "DDOG",
+      "CRWD",
+      "ORCL"
+    ],
+    "basis": "reviewed"
+  },
+  "PM": {
+    "group": "Tobacco and global consumer brands",
+    "tickers": [
+      "MO",
+      "KO",
+      "PEP",
+      "MDLZ",
+      "KHC"
+    ],
+    "basis": "reviewed",
+    "note": "Only one listed tobacco peer, so global consumer brands fill the set."
+  },
+  "PNC": {
+    "group": "Regional",
+    "tickers": [
+      "USB",
+      "TFC",
+      "WFC",
+      "FITB",
+      "MTB",
+      "CFG"
+    ],
+    "basis": "reviewed",
+    "note": "Largest regional; the global money-centre banks are dropped as too large and capital-markets heavy, WFC kept as the closest domestic retail and commercial bank."
+  },
+  "PNR": {
+    "group": "Water and flow equipment",
+    "tickers": [
+      "XYL",
+      "AOS",
+      "IEX",
+      "IR",
+      "DOV"
+    ],
+    "basis": "reviewed"
+  },
+  "PNW": {
+    "group": "Regulated electric utilities",
+    "tickers": [
+      "EVRG",
+      "LNT",
+      "AEE",
+      "WEC",
+      "CMS"
+    ],
+    "basis": "reviewed",
+    "note": "Vertically integrated mid-cap utilities."
+  },
+  "PODD": {
+    "group": "Medical devices and diabetes technology",
+    "tickers": [
+      "DXCM",
+      "ISRG",
+      "EW",
+      "RMD",
+      "ALGN"
+    ],
+    "basis": "reviewed"
+  },
+  "PPG": {
+    "group": "Coatings and specialty chemicals",
+    "tickers": [
+      "SHW",
+      "ECL",
+      "IFF",
+      "LYB",
+      "APD"
+    ],
+    "basis": "reviewed"
+  },
+  "PPL": {
+    "group": "Regulated electric utilities",
+    "tickers": [
+      "ES",
+      "FE",
+      "PEG",
+      "WEC",
+      "AEE"
+    ],
+    "basis": "reviewed"
+  },
+  "PSX": {
+    "group": "Refining and marketing",
+    "tickers": [
+      "MPC",
+      "VLO",
+      "XOM",
+      "CVX"
+    ],
+    "basis": "reviewed",
+    "note": "Only two other refiners are in the data; the integrated majors fill the set. Phillips 66 also has midstream and chemicals."
+  },
+  "PTC": {
+    "group": "Industrial and engineering software",
+    "tickers": [
+      "ADSK",
+      "SNPS",
+      "CDNS",
+      "TRMB",
+      "ROP"
+    ],
+    "basis": "reviewed"
+  },
+  "PWR": {
+    "group": "Electrical infrastructure construction",
+    "tickers": [
+      "EME",
+      "FIX",
+      "J",
+      "GEV",
+      "ETN"
+    ],
+    "basis": "reviewed"
+  },
+  "PYPL": {
+    "group": "Payments and processing",
+    "tickers": [
+      "MA",
+      "XYZ",
+      "FISV",
+      "FIS",
+      "GPN"
+    ],
+    "basis": "reviewed"
+  },
+  "Q": {
+    "group": "Semiconductor materials and equipment",
+    "tickers": [
+      "AMAT",
+      "LRCX",
+      "KLAC",
+      "TER",
+      "GLW"
+    ],
+    "basis": "reviewed"
+  },
+  "QCOM": {
+    "group": "Mobile and wireless chips",
+    "tickers": [
+      "AVGO",
+      "NVDA",
+      "AMD",
+      "INTC",
+      "SWKS"
+    ],
+    "basis": "reviewed"
+  },
+  "RCL": {
+    "group": "Cruise lines",
+    "tickers": [
+      "CCL",
+      "NCLH",
+      "BKNG",
+      "MAR",
+      "HLT"
+    ],
+    "basis": "reviewed",
+    "note": "Only three cruise lines are in the S&P 500, so travel and lodging companies fill the set."
+  },
+  "RDDT": {
+    "group": "Ad-supported internet platforms",
+    "tickers": [
+      "META",
+      "GOOGL",
+      "APP",
+      "NFLX",
+      "TTWO"
+    ],
+    "basis": "reviewed"
+  },
+  "REGN": {
+    "group": "Large-cap biotechnology",
+    "tickers": [
+      "VRTX",
+      "AMGN",
+      "GILD",
+      "BIIB",
+      "ABBV"
+    ],
+    "basis": "reviewed"
+  },
+  "RF": {
+    "group": "Regional",
+    "tickers": [
+      "KEY",
+      "MTB",
+      "CFG",
+      "HBAN",
+      "FITB"
+    ],
+    "basis": "reviewed"
+  },
+  "RJF": {
+    "group": "Brokers",
+    "tickers": [
+      "SCHW",
+      "MS",
+      "GS",
+      "IBKR",
+      "NTRS"
+    ],
+    "basis": "reviewed",
+    "note": "Wealth and advisory broker with a small bank; SCHW and MS closest, GS for investment banking, NTRS for the wealth and bank mix. HOOD dropped as a different business."
+  },
+  "RKT": {
+    "group": "Mortgage",
+    "tickers": [
+      "WFC",
+      "USB",
+      "TFC",
+      "FITB",
+      "COF",
+      "SYF"
+    ],
+    "basis": "reviewed",
+    "note": "Non-bank mortgage originator and servicer: no true peer in the list. Closest are the banks with large mortgage franchises (WFC, USB, TFC, FITB) and consumer lenders (COF, SYF). P/E of 33x is far above all of them."
+  },
+  "RL": {
+    "group": "Apparel and luxury brands",
+    "tickers": [
+      "TPR",
+      "LULU",
+      "NKE",
+      "DECK"
+    ],
+    "basis": "reviewed"
+  },
+  "RMD": {
+    "group": "Medical devices",
+    "tickers": [
+      "EW",
+      "DXCM",
+      "PODD",
+      "ISRG",
+      "STE"
+    ],
+    "basis": "reviewed"
+  },
+  "ROK": {
+    "group": "Industrial automation",
+    "tickers": [
+      "EMR",
+      "AME",
+      "ETN",
+      "HON",
+      "PH"
+    ],
+    "basis": "reviewed"
+  },
+  "ROL": {
+    "group": "Route-based business services",
+    "tickers": [
+      "CTAS",
+      "ECL",
+      "RSG",
+      "WM",
+      "CPRT"
+    ],
+    "basis": "reviewed"
+  },
+  "ROP": {
+    "group": "Diversified technology and instruments",
+    "tickers": [
+      "AME",
+      "FTV",
+      "TDY",
+      "KEYS",
+      "HON"
+    ],
+    "basis": "reviewed",
+    "note": "Roper is now mostly vertical software, but its multiple is usually read against diversified technology peers."
+  },
+  "ROST": {
+    "group": "Off-price and discount retail",
+    "tickers": [
+      "TJX",
+      "TGT",
+      "DG",
+      "DLTR",
+      "COST"
+    ],
+    "basis": "reviewed"
+  },
+  "RSG": {
+    "group": "Waste and environmental services",
+    "tickers": [
+      "WM",
+      "ECL",
+      "CTAS",
+      "ROL",
+      "AWK"
+    ],
+    "basis": "reviewed"
+  },
+  "RTX": {
+    "group": "Aerospace and defense primes",
+    "tickers": [
+      "GE",
+      "LMT",
+      "NOC",
+      "GD",
+      "BA",
+      "HWM"
+    ],
+    "basis": "reviewed"
+  },
+  "RVTY": {
+    "group": "Life science tools and instruments",
+    "tickers": [
+      "A",
+      "WAT",
+      "MTD",
+      "TMO",
+      "DHR"
+    ],
+    "basis": "reviewed"
+  },
+  "SCHW": {
+    "group": "Brokers",
+    "tickers": [
+      "RJF",
+      "MS",
+      "IBKR",
+      "HOOD",
+      "BNY",
+      "NTRS"
+    ],
+    "basis": "reviewed",
+    "note": "Bank-funded retail brokerage; RJF and MS are the wealth platforms, IBKR and HOOD the retail competitors, BNY and NTRS the fee-based banks with sweep-style funding."
+  },
+  "SHW": {
+    "group": "Coatings and specialty chemicals",
+    "tickers": [
+      "PPG",
+      "ECL",
+      "LIN",
+      "APD",
+      "MAS"
+    ],
+    "basis": "reviewed",
+    "note": "PPG is the closest peer; others are large specialty chemical and building products groups."
+  },
+  "SJM": {
+    "group": "Packaged foods",
+    "tickers": [
+      "MKC",
+      "GIS",
+      "KHC",
+      "HRL",
+      "MDLZ"
+    ],
+    "basis": "reviewed"
+  },
+  "SKYD": {
+    "group": "Media and entertainment",
+    "tickers": [
+      "DIS",
+      "NFLX",
+      "FOXA",
+      "CMCSA"
+    ],
+    "basis": "reviewed"
+  },
+  "SLB": {
+    "group": "Oilfield services",
+    "tickers": [
+      "HAL",
+      "EMR",
+      "GEV",
+      "ETN",
+      "PH"
+    ],
+    "basis": "reviewed",
+    "note": "Only two other oilfield service firms are in the data, so industrial energy-equipment makers fill the set."
+  },
+  "SMCI": {
+    "group": "Server and AI infrastructure hardware",
+    "tickers": [
+      "DELL",
+      "HPE",
+      "NTAP",
+      "P",
+      "CSCO"
+    ],
+    "basis": "reviewed"
+  },
+  "SN": {
+    "group": "Small appliances and consumer products",
+    "tickers": [
+      "GRMN",
+      "WSM",
+      "HAS",
+      "SWK"
+    ],
+    "basis": "reviewed"
+  },
+  "SNA": {
+    "group": "Tools and industrial products",
+    "tickers": [
+      "SWK",
+      "ITW",
+      "FAST",
+      "GWW",
+      "DOV"
+    ],
+    "basis": "reviewed"
+  },
+  "SNDK": {
+    "group": "Flash and data storage",
+    "tickers": [
+      "MU",
+      "WDC",
+      "STX",
+      "INTC"
+    ],
+    "basis": "reviewed"
+  },
+  "SNPS": {
+    "group": "Electronic design automation and engineering software",
+    "tickers": [
+      "CDNS",
+      "ADSK",
+      "PTC",
+      "KEYS",
+      "TRMB"
+    ],
+    "basis": "reviewed"
+  },
+  "SO": {
+    "group": "Regulated electric utilities",
+    "tickers": [
+      "DUK",
+      "AEP",
+      "D",
+      "ETR",
+      "WEC"
+    ],
+    "basis": "reviewed",
+    "note": "Merchant generators were dropped in favour of regulated, vertically integrated utilities."
+  },
+  "SOLV": {
+    "group": "Medical technology and consumables",
+    "tickers": [
+      "BDX",
+      "BAX",
+      "STE",
+      "ZBH",
+      "WST"
+    ],
+    "basis": "reviewed",
+    "note": "Compared with medical technology makers, since most of its revenue is med-surg and dental products."
+  },
+  "SPGI": {
+    "group": "Ratings and financial data",
+    "tickers": [
+      "MCO",
+      "MSCI",
+      "FDS",
+      "VRSK",
+      "EFX"
+    ],
+    "basis": "reviewed"
+  },
+  "SRE": {
+    "group": "Regulated electric and gas utilities",
+    "tickers": [
+      "D",
+      "ED",
+      "CNP",
+      "EIX",
+      "AEP"
+    ],
+    "basis": "reviewed",
+    "note": "Texas wires and California utilities are its main profit engines."
+  },
+  "STE": {
+    "group": "Infection prevention and medical technology",
+    "tickers": [
+      "BDX",
+      "BAX",
+      "WST",
+      "ZBH",
+      "MDT"
+    ],
+    "basis": "reviewed"
+  },
+  "STLD": {
+    "group": "Steel and heavy materials",
+    "tickers": [
+      "NUE",
+      "FCX",
+      "CRH",
+      "VMC",
+      "MLM"
+    ],
+    "basis": "reviewed",
+    "note": "Nucor is the only other steel maker."
+  },
+  "STT": {
+    "group": "Custody",
+    "tickers": [
+      "BNY",
+      "NTRS",
+      "JPM",
+      "C",
+      "MS",
+      "SCHW"
+    ],
+    "basis": "reviewed",
+    "note": "Only three custody banks in the list; JPM and C (securities services, treasury services) fill the set, and MS and SCHW stand in for the wealth and platform business."
+  },
+  "STX": {
+    "group": "Data storage devices",
+    "tickers": [
+      "WDC",
+      "SNDK",
+      "MU",
+      "NTAP",
+      "P"
+    ],
+    "basis": "reviewed"
+  },
+  "STZ": {
+    "group": "Beer, wine and spirits; beverages",
+    "tickers": [
+      "BF-B",
+      "KDP",
+      "MNST",
+      "KO",
+      "PEP"
+    ],
+    "basis": "reviewed",
+    "note": "Brown-Forman is the index's only other alcohol maker; the soft-drink companies stand in for brewers."
+  },
+  "SW": {
+    "group": "Packaging",
+    "tickers": [
+      "IP",
+      "AMCR",
+      "PKG",
+      "AVY",
+      "BALL"
+    ],
+    "basis": "reviewed"
+  },
+  "SWK": {
+    "group": "Tools and industrial products",
+    "tickers": [
+      "SNA",
+      "ITW",
+      "DOV",
+      "MAS",
+      "IR"
+    ],
+    "basis": "reviewed"
+  },
+  "SWKS": {
+    "group": "RF and wireless semiconductors",
+    "tickers": [
+      "QCOM",
+      "AVGO",
+      "NXPI",
+      "MCHP",
+      "TXN"
+    ],
+    "basis": "reviewed"
+  },
+  "SYF": {
+    "group": "Card lenders",
+    "tickers": [
+      "COF",
+      "AXP",
+      "C",
+      "JPM",
+      "BAC",
+      "USB"
+    ],
+    "basis": "reviewed",
+    "note": "Private-label card lender; COF and AXP are direct, the large card-issuing banks fill the set. SYF P/E (6.5x) is far below most of them."
+  },
+  "SYK": {
+    "group": "Orthopedics and medical devices",
+    "tickers": [
+      "BSX",
+      "MDT",
+      "ZBH",
+      "ABT",
+      "ISRG"
+    ],
+    "basis": "reviewed"
+  },
+  "SYY": {
+    "group": "Broadline distribution",
+    "tickers": [
+      "ADM",
+      "KR",
+      "GPC",
+      "COR",
+      "CAH"
+    ],
+    "basis": "reviewed",
+    "note": "No listed foodservice distributor peers, so low-margin distributors and grocers are used."
+  },
+  "T": {
+    "group": "Telecom and cable",
+    "tickers": [
+      "VZ",
+      "TMUS",
+      "CMCSA",
+      "CHTR"
+    ],
+    "basis": "reviewed"
+  },
+  "TDG": {
+    "group": "Aerospace components and high-margin industrials",
+    "tickers": [
+      "HWM",
+      "GE",
+      "RTX",
+      "TDY",
+      "ROP"
+    ],
+    "basis": "reviewed"
+  },
+  "TDY": {
+    "group": "Instruments and defense electronics",
+    "tickers": [
+      "AME",
+      "ROP",
+      "KEYS",
+      "FTV",
+      "HON"
+    ],
+    "basis": "reviewed"
+  },
+  "TEL": {
+    "group": "Connectors and sensors",
+    "tickers": [
+      "APH",
+      "GLW",
+      "AME",
+      "HUBB",
+      "ETN"
+    ],
+    "basis": "reviewed"
+  },
+  "TER": {
+    "group": "Semiconductor and electronics test equipment",
+    "tickers": [
+      "AMAT",
+      "LRCX",
+      "KLAC",
+      "KEYS"
+    ],
+    "basis": "reviewed"
+  },
+  "TFC": {
+    "group": "Regional",
+    "tickers": [
+      "PNC",
+      "USB",
+      "WFC",
+      "FITB",
+      "MTB",
+      "CFG"
+    ],
+    "basis": "reviewed",
+    "note": "Largest regional; the global money-centre banks are dropped as too large and capital-markets heavy, WFC kept as the closest domestic retail and commercial bank."
+  },
+  "TGT": {
+    "group": "Mass and discount retail",
+    "tickers": [
+      "WMT",
+      "COST",
+      "DG",
+      "DLTR",
+      "TJX"
+    ],
+    "basis": "reviewed"
+  },
+  "TJX": {
+    "group": "Off-price and discount retail",
+    "tickers": [
+      "ROST",
+      "TGT",
+      "COST",
+      "DG",
+      "WMT"
+    ],
+    "basis": "reviewed"
+  },
+  "TKO": {
+    "group": "Sports and live entertainment",
+    "tickers": [
+      "LYV",
+      "DIS",
+      "NFLX",
+      "FOXA",
+      "NWSA"
+    ],
+    "basis": "reviewed"
+  },
+  "TMO": {
+    "group": "Life science tools and instruments",
+    "tickers": [
+      "DHR",
+      "A",
+      "WAT",
+      "MTD",
+      "RVTY"
+    ],
+    "basis": "reviewed"
+  },
+  "TMUS": {
+    "group": "Telecom and cable",
+    "tickers": [
+      "VZ",
+      "T",
+      "CHTR",
+      "CMCSA"
+    ],
+    "basis": "reviewed"
+  },
+  "TPL": {
+    "group": "Oil and gas producers",
+    "tickers": [
+      "FANG",
+      "EOG",
+      "DVN",
+      "COP",
+      "OXY"
+    ],
+    "basis": "reviewed",
+    "note": "Royalty and land owner in the Permian; compared with Permian-focused producers."
+  },
+  "TPR": {
+    "group": "Apparel and luxury brands",
+    "tickers": [
+      "RL",
+      "LULU",
+      "NKE",
+      "DECK"
+    ],
+    "basis": "reviewed"
+  },
+  "TRGP": {
+    "group": "Gathering, processing and midstream",
+    "tickers": [
+      "OKE",
+      "WMB",
+      "KMI",
+      "ATO"
+    ],
+    "basis": "reviewed",
+    "note": "Producers were dropped; a gas utility is added as a stable-cash-flow comparable."
+  },
+  "TRMB": {
+    "group": "Positioning technology and engineering software",
+    "tickers": [
+      "PTC",
+      "ADSK",
+      "ROP",
+      "ZBRA",
+      "KEYS"
+    ],
+    "basis": "reviewed"
+  },
+  "TROW": {
+    "group": "Asset managers",
+    "tickers": [
+      "BEN",
+      "IVZ",
+      "BLK",
+      "MSCI"
+    ],
+    "basis": "reviewed",
+    "note": "Only four traditional asset managers are in the data; MSCI, whose index fees rise and fall with the assets tracking its indexes, fills the set."
+  },
+  "TSCO": {
+    "group": "Rural and home improvement retail",
+    "tickers": [
+      "HD",
+      "LOW",
+      "DG",
+      "ORLY",
+      "TGT"
+    ],
+    "basis": "reviewed"
+  },
+  "TSLA": {
+    "group": "Automobile manufacturers",
+    "tickers": [
+      "GM",
+      "APTV",
+      "CMI",
+      "ETN",
+      "WAB"
+    ],
+    "basis": "reviewed",
+    "note": "Tesla has no close listed EV peer; set uses vehicle and powertrain makers."
+  },
+  "TSN": {
+    "group": "Meat and protein processing",
+    "tickers": [
+      "HRL",
+      "ADM",
+      "BG",
+      "KHC",
+      "SJM"
+    ],
+    "basis": "reviewed",
+    "note": "Compared with meat processors and commodity food processors."
+  },
+  "TT": {
+    "group": "Building products",
+    "tickers": [
+      "CARR",
+      "JCI",
+      "MAS",
+      "LII",
+      "ALLE",
+      "AOS"
+    ],
+    "basis": "reviewed"
+  },
+  "TTWO": {
+    "group": "Interactive entertainment and media",
+    "tickers": [
+      "APP",
+      "NFLX",
+      "DIS",
+      "META",
+      "GOOGL"
+    ],
+    "basis": "reviewed",
+    "note": "No other video game publisher is in the data; used mobile games ad-tech and large media platforms."
+  },
+  "TWLO": {
+    "group": "Cloud communications and developer software",
+    "tickers": [
+      "DDOG",
+      "OKTA",
+      "AKAM",
+      "NOW",
+      "CRM"
+    ],
+    "basis": "reviewed"
+  },
+  "TXN": {
+    "group": "Analog semiconductors",
+    "tickers": [
+      "ADI",
+      "NXPI",
+      "MCHP",
+      "ON",
+      "MPWR"
+    ],
+    "basis": "reviewed"
+  },
+  "TXT": {
+    "group": "Aerospace and defense",
+    "tickers": [
+      "GD",
+      "LHX",
+      "HII",
+      "NOC",
+      "HWM"
+    ],
+    "basis": "reviewed"
+  },
+  "TYL": {
+    "group": "Vertical and public-sector software",
+    "tickers": [
+      "ROP",
+      "JKHY",
+      "BR",
+      "PTC",
+      "FICO"
+    ],
+    "basis": "reviewed"
+  },
+  "UAL": {
+    "group": "Passenger airlines and travel",
+    "tickers": [
+      "DAL",
+      "LUV",
+      "CCL",
+      "RCL",
+      "NCLH"
+    ],
+    "basis": "reviewed",
+    "note": "Only three US airlines are available, so the set is filled with cruise lines as capital-intensive travel-demand names."
+  },
+  "UBER": {
+    "group": "Online marketplaces and mobility platforms",
+    "tickers": [
+      "DASH",
+      "ABNB",
+      "BKNG",
+      "EXPE",
+      "EBAY"
+    ],
+    "basis": "reviewed"
+  },
+  "UHS": {
+    "group": "Hospitals and healthcare services",
+    "tickers": [
+      "HCA",
+      "DVA",
+      "LH",
+      "DGX"
+    ],
+    "basis": "reviewed"
+  },
+  "ULTA": {
+    "group": "Beauty and specialty retail",
+    "tickers": [
+      "EL",
+      "TJX",
+      "ROST",
+      "TGT",
+      "COST"
+    ],
+    "basis": "reviewed"
+  },
+  "UPS": {
+    "group": "Parcel and logistics",
+    "tickers": [
+      "FDX",
+      "CHRW",
+      "EXPD",
+      "JBHT",
+      "ODFL"
+    ],
+    "basis": "reviewed"
+  },
+  "URI": {
+    "group": "Equipment rental and distribution",
+    "tickers": [
+      "FERG",
+      "GWW",
+      "FAST",
+      "CAT",
+      "GPC"
+    ],
+    "basis": "reviewed",
+    "note": "No listed equipment-rental peer is available; compared with distributors and equipment makers."
+  },
+  "USB": {
+    "group": "Regional",
+    "tickers": [
+      "PNC",
+      "TFC",
+      "WFC",
+      "FITB",
+      "MTB",
+      "CFG"
+    ],
+    "basis": "reviewed",
+    "note": "Largest regional; the global money-centre banks are dropped as too large and capital-markets heavy, WFC kept as the closest domestic retail and commercial bank."
+  },
+  "V": {
+    "group": "Payment networks and processors",
+    "tickers": [
+      "MA",
+      "PYPL",
+      "FISV",
+      "FIS",
+      "GPN",
+      "CPAY"
+    ],
+    "basis": "reviewed"
+  },
+  "VEEV": {
+    "group": "Vertical and enterprise software",
+    "tickers": [
+      "TYL",
+      "PTC",
+      "ADSK",
+      "WDAY",
+      "INTU"
+    ],
+    "basis": "reviewed",
+    "note": "Veeva is cloud software for life sciences, so software companies are better peers than healthcare names."
+  },
+  "VLO": {
+    "group": "Refining and marketing",
+    "tickers": [
+      "PSX",
+      "MPC",
+      "XOM",
+      "CVX"
+    ],
+    "basis": "reviewed",
+    "note": "Only two other refiners are in the data; the integrated majors fill the set."
+  },
+  "VLTO": {
+    "group": "Water and product quality technology",
+    "tickers": [
+      "ECL",
+      "XYL",
+      "FTV",
+      "AME",
+      "ZBRA"
+    ],
+    "basis": "reviewed"
+  },
+  "VMC": {
+    "group": "Construction materials and building products",
+    "tickers": [
+      "MLM",
+      "CRH",
+      "MAS",
+      "CARR",
+      "FERG"
+    ],
+    "basis": "reviewed",
+    "note": "Martin Marietta and CRH are the direct peers; others are building products names."
+  },
+  "VRSK": {
+    "group": "Data and risk analytics",
+    "tickers": [
+      "EFX",
+      "SPGI",
+      "MCO",
+      "MSCI",
+      "FDS"
+    ],
+    "basis": "reviewed"
+  },
+  "VRSN": {
+    "group": "Internet domains and data subscriptions",
+    "tickers": [
+      "GDDY",
+      "AKAM",
+      "FICO",
+      "FDS",
+      "MSCI"
+    ],
+    "basis": "reviewed",
+    "note": "Compared with high-margin subscription and data franchises as well as domain companies."
+  },
+  "VRT": {
+    "group": "Data center power and cooling",
+    "tickers": [
+      "ETN",
+      "GEV",
+      "HUBB",
+      "TT",
+      "EMR"
+    ],
+    "basis": "reviewed"
+  },
+  "VRTX": {
+    "group": "Large-cap biotechnology",
+    "tickers": [
+      "REGN",
+      "AMGN",
+      "GILD",
+      "ABBV",
+      "BIIB"
+    ],
+    "basis": "reviewed"
+  },
+  "VST": {
+    "group": "Merchant power generators",
+    "tickers": [
+      "CEG",
+      "NRG",
+      "PEG",
+      "DUK",
+      "SO"
+    ],
+    "basis": "reviewed",
+    "note": "Compared with independent power producers and utilities with nuclear fleets."
+  },
+  "VTRS": {
+    "group": "Large-cap pharmaceuticals",
+    "tickers": [
+      "PFE",
+      "BMY",
+      "MRK",
+      "JNJ",
+      "ABBV"
+    ],
+    "basis": "reviewed"
+  },
+  "VYLR": {
+    "group": "Agricultural inputs",
+    "tickers": [
+      "CF",
+      "MOS",
+      "ADM",
+      "BG"
+    ],
+    "basis": "reviewed",
+    "note": "No other seed or crop protection company is in the index; fertilizer makers and crop merchants stand in."
+  },
+  "VZ": {
+    "group": "Telecom and cable",
+    "tickers": [
+      "T",
+      "TMUS",
+      "CMCSA",
+      "CHTR"
+    ],
+    "basis": "reviewed"
+  },
+  "WAB": {
+    "group": "Rail and heavy equipment",
+    "tickers": [
+      "CAT",
+      "CMI",
+      "PH",
+      "ITW",
+      "ETN"
+    ],
+    "basis": "reviewed",
+    "note": "No listed rail-equipment peer is available; compared with heavy equipment and motion components."
+  },
+  "WAT": {
+    "group": "Life science tools and instruments",
+    "tickers": [
+      "A",
+      "MTD",
+      "TMO",
+      "DHR",
+      "RVTY"
+    ],
+    "basis": "reviewed"
+  },
+  "WDAY": {
+    "group": "HR and enterprise cloud software",
+    "tickers": [
+      "ADP",
+      "PAYX",
+      "CRM",
+      "NOW",
+      "INTU"
+    ],
+    "basis": "reviewed"
+  },
+  "WDC": {
+    "group": "Data storage devices",
+    "tickers": [
+      "STX",
+      "SNDK",
+      "MU",
+      "NTAP",
+      "P"
+    ],
+    "basis": "reviewed"
+  },
+  "WEC": {
+    "group": "Regulated electric and gas utilities",
+    "tickers": [
+      "AEE",
+      "CMS",
+      "LNT",
+      "EVRG",
+      "PPL"
+    ],
+    "basis": "reviewed"
+  },
+  "WFC": {
+    "group": "Money-centre",
+    "tickers": [
+      "JPM",
+      "BAC",
+      "C",
+      "USB",
+      "PNC",
+      "TFC"
+    ],
+    "basis": "reviewed"
+  },
+  "WM": {
+    "group": "Waste and environmental services",
+    "tickers": [
+      "RSG",
+      "ECL",
+      "CTAS",
+      "ROL",
+      "AWK"
+    ],
+    "basis": "reviewed"
+  },
+  "WMB": {
+    "group": "Natural gas pipelines and midstream",
+    "tickers": [
+      "KMI",
+      "OKE",
+      "TRGP",
+      "ATO"
+    ],
+    "basis": "reviewed",
+    "note": "Producers were dropped; a gas utility is added as a stable-cash-flow comparable."
+  },
+  "WSM": {
+    "group": "Home furnishings retail",
+    "tickers": [
+      "HD",
+      "LOW",
+      "TJX",
+      "TSCO",
+      "BBY"
+    ],
+    "basis": "reviewed"
+  },
+  "WST": {
+    "group": "Medical technology and consumables",
+    "tickers": [
+      "BDX",
+      "STE",
+      "MTD",
+      "TMO",
+      "DHR"
+    ],
+    "basis": "reviewed",
+    "note": "Injectable packaging and containment are valued with medical consumables and tools makers."
+  },
+  "WTW": {
+    "group": "Insurance brokers",
+    "tickers": [
+      "MRSH",
+      "AON",
+      "AJG",
+      "BRO",
+      "ERIE"
+    ],
+    "basis": "reviewed"
+  },
+  "WYNN": {
+    "group": "Casinos and resorts",
+    "tickers": [
+      "LVS",
+      "MGM",
+      "MAR",
+      "HLT",
+      "RCL"
+    ],
+    "basis": "reviewed"
+  },
+  "XEL": {
+    "group": "Multi-Utilities",
+    "tickers": [
+      "SRE",
+      "DTE",
+      "ED",
+      "D",
+      "CNP",
+      "CMS"
+    ],
+    "basis": "rule"
+  },
+  "XOM": {
+    "group": "Integrated oil and gas",
+    "tickers": [
+      "CVX",
+      "COP",
+      "OXY",
+      "EOG",
+      "DVN"
+    ],
+    "basis": "reviewed",
+    "note": "Refiners were dropped; only Chevron is a true integrated peer, so large producers fill the set."
+  },
+  "XYL": {
+    "group": "Water technology and flow equipment",
+    "tickers": [
+      "PNR",
+      "IEX",
+      "DOV",
+      "AOS",
+      "ECL"
+    ],
+    "basis": "reviewed"
+  },
+  "XYZ": {
+    "group": "Payments and processing",
+    "tickers": [
+      "PYPL",
+      "FISV",
+      "GPN",
+      "MA",
+      "FIS"
+    ],
+    "basis": "reviewed"
+  },
+  "YUM": {
+    "group": "Restaurants",
+    "tickers": [
+      "CMG",
+      "DRI",
+      "DPZ",
+      "MCD",
+      "SBUX"
+    ],
+    "basis": "reviewed"
+  },
+  "ZBH": {
+    "group": "Orthopedics and medical devices",
+    "tickers": [
+      "SYK",
+      "BSX",
+      "MDT",
+      "ABT",
+      "ISRG"
+    ],
+    "basis": "reviewed"
+  },
+  "ZBRA": {
+    "group": "Automatic identification and mobile computing",
+    "tickers": [
+      "TRMB",
+      "HON",
+      "KEYS",
+      "TDY",
+      "MSI"
+    ],
+    "basis": "reviewed"
+  },
+  "ZTS": {
+    "group": "Animal health and pharmaceuticals",
+    "tickers": [
+      "IDXX",
+      "MRK",
+      "PFE",
+      "LLY",
+      "JNJ"
+    ],
+    "basis": "reviewed"
+  },
+  "AMT": {
+    "group": "Telecom Tower REITs",
+    "tickers": [
+      "CCI",
+      "SBAC",
+      "EQIX",
+      "DLR",
+      "IRM"
+    ],
+    "basis": "reviewed",
+    "note": "Towers have only 2 same-type peers; filled with digital infrastructure (data centres, IRM) that shares long contracts and escalators."
+  },
+  "ARE": {
+    "group": "Office REITs",
+    "tickers": [
+      "BXP",
+      "DOC",
+      "VTR",
+      "WELL",
+      "PLD"
+    ],
+    "basis": "reviewed",
+    "note": "Life-science: office peer, lab/medical-office health care, and Prologis as a large-cap development-led platform."
+  },
+  "BXP": {
+    "group": "Office REITs",
+    "tickers": [
+      "ARE",
+      "DOC",
+      "VTR",
+      "SPG",
+      "FRT"
+    ],
+    "basis": "reviewed",
+    "note": "Office has 2 members; filled with medical office/lab (DOC, VTR) and high-quality urban retail (SPG, FRT)."
+  },
+  "CCI": {
+    "group": "Telecom Tower REITs",
+    "tickers": [
+      "AMT",
+      "SBAC",
+      "EQIX",
+      "DLR",
+      "IRM"
+    ],
+    "basis": "reviewed",
+    "note": "Same as AMT: towers first, then digital infrastructure."
+  },
+  "CPT": {
+    "group": "Multi-Family Residential REITs",
+    "tickers": [
+      "MAA",
+      "UDR",
+      "ESS",
+      "VMRK",
+      "INVH"
+    ],
+    "basis": "reviewed",
+    "note": "All other apartment REITs plus single-family rental."
+  },
+  "DLR": {
+    "group": "Data Center REITs",
+    "tickers": [
+      "EQIX",
+      "IRM",
+      "AMT",
+      "CCI",
+      "SBAC",
+      "PLD"
+    ],
+    "basis": "reviewed",
+    "note": "Data centres have one same-type peer; filled with IRM (data centre segment), towers and Prologis (large-cap, development-led platform with data-centre land)."
+  },
+  "DOC": {
+    "group": "Health Care REITs",
+    "tickers": [
+      "VTR",
+      "WELL",
+      "ARE",
+      "BXP",
+      "O"
+    ],
+    "basis": "reviewed",
+    "note": "DOC is mostly lab and outpatient medical: health care peers plus life-science and office."
+  },
+  "EQIX": {
+    "group": "Data Center REITs",
+    "tickers": [
+      "DLR",
+      "IRM",
+      "AMT",
+      "CCI",
+      "SBAC",
+      "PLD"
+    ],
+    "basis": "reviewed",
+    "note": "Same as DLR."
+  },
+  "ESS": {
+    "group": "Multi-Family Residential REITs",
+    "tickers": [
+      "MAA",
+      "UDR",
+      "CPT",
+      "VMRK",
+      "INVH"
+    ],
+    "basis": "reviewed",
+    "note": "All other apartment REITs plus single-family rental."
+  },
+  "EXR": {
+    "group": "Self-Storage REITs",
+    "tickers": [
+      "PSA",
+      "INVH",
+      "MAA",
+      "UDR",
+      "PLD",
+      "IRM"
+    ],
+    "basis": "reviewed",
+    "note": "Same as PSA."
+  },
+  "FRT": {
+    "group": "Retail REITs",
+    "tickers": [
+      "REG",
+      "KIM",
+      "SPG",
+      "O",
+      "VICI"
+    ],
+    "basis": "reviewed",
+    "note": "Shopping-centre peers first (REG, KIM), then SPG, then large-cap net lease."
+  },
+  "HST": {
+    "group": "Hotel & Resort REITs",
+    "tickers": [
+      "VICI",
+      "SPG",
+      "PSA",
+      "EXR",
+      "WELL"
+    ],
+    "basis": "reviewed",
+    "note": "Hotels have no like-for-like peer; closest are daily/short-term-priced operating assets (self-storage, senior housing operating) and consumer-facing hospitality/retail."
+  },
+  "INVH": {
+    "group": "Single-Family Residential REITs",
+    "tickers": [
+      "MAA",
+      "CPT",
+      "UDR",
+      "ESS",
+      "VMRK",
+      "PSA"
+    ],
+    "basis": "reviewed",
+    "note": "Apartment REITs are the nearest rental-housing peers; PSA added as a short-lease consumer-housing-linked operator."
+  },
+  "IRM": {
+    "group": "Other Specialized REITs",
+    "tickers": [
+      "EQIX",
+      "DLR",
+      "PSA",
+      "EXR",
+      "AMT",
+      "CCI"
+    ],
+    "basis": "reviewed",
+    "note": "IRM is storage plus data centres plus services; no like-for-like peer, so records storage is bracketed by self-storage and data centres/towers."
+  },
+  "KIM": {
+    "group": "Retail REITs",
+    "tickers": [
+      "REG",
+      "FRT",
+      "SPG",
+      "O",
+      "VICI"
+    ],
+    "basis": "reviewed",
+    "note": "Shopping-centre peers first, then SPG and large-cap net lease."
+  },
+  "MAA": {
+    "group": "Multi-Family Residential REITs",
+    "tickers": [
+      "ESS",
+      "UDR",
+      "CPT",
+      "VMRK",
+      "INVH"
+    ],
+    "basis": "reviewed",
+    "note": "All other apartment REITs plus single-family rental."
+  },
+  "O": {
+    "group": "Retail REITs",
+    "tickers": [
+      "VICI",
+      "WELL",
+      "KIM",
+      "REG",
+      "FRT",
+      "SPG"
+    ],
+    "basis": "reviewed",
+    "note": "Net lease is O and VICI; filled with health care net lease (WELL), retail tenants' REITs and Prologis (large-cap, diversified-tenant industrial)."
+  },
+  "PLD": {
+    "group": "Industrial REITs",
+    "tickers": [
+      "PSA",
+      "EXR",
+      "O",
+      "DLR",
+      "EQIX"
+    ],
+    "basis": "reviewed",
+    "note": "Industrial has no other member; closest are low-obsolescence operating/logistics-adjacent types: self-storage, net lease (large industrial book) and data centres."
+  },
+  "PSA": {
+    "group": "Self-Storage REITs",
+    "tickers": [
+      "EXR",
+      "INVH",
+      "MAA",
+      "UDR",
+      "PLD",
+      "IRM"
+    ],
+    "basis": "reviewed",
+    "note": "Self-storage has one same-type peer; filled with short-lease, rate-reset residential and with PLD and IRM (storage)."
+  },
+  "REG": {
+    "group": "Retail REITs",
+    "tickers": [
+      "FRT",
+      "KIM",
+      "SPG",
+      "O",
+      "VICI"
+    ],
+    "basis": "reviewed",
+    "note": "Shopping-centre peers first, then SPG and large-cap net lease."
+  },
+  "SBAC": {
+    "group": "Telecom Tower REITs",
+    "tickers": [
+      "AMT",
+      "CCI",
+      "EQIX",
+      "DLR",
+      "IRM"
+    ],
+    "basis": "reviewed",
+    "note": "Same as AMT: towers first, then digital infrastructure."
+  },
+  "SPG": {
+    "group": "Retail REITs",
+    "tickers": [
+      "FRT",
+      "KIM",
+      "REG",
+      "O",
+      "VICI",
+      "BXP"
+    ],
+    "basis": "reviewed",
+    "note": "Malls have no other member; shopping-centre REITs, large-cap net lease/experiential (O, VICI) and high-quality office."
+  },
+  "UDR": {
+    "group": "Multi-Family Residential REITs",
+    "tickers": [
+      "MAA",
+      "ESS",
+      "CPT",
+      "VMRK",
+      "INVH"
+    ],
+    "basis": "reviewed",
+    "note": "All other apartment REITs plus single-family rental."
+  },
+  "VICI": {
+    "group": "Hotel & Resort REITs",
+    "tickers": [
+      "O",
+      "WELL",
+      "SPG",
+      "HST",
+      "AMT"
+    ],
+    "basis": "reviewed",
+    "note": "Net-lease gaming: O and WELL (triple-net, escalators), SPG and HST (consumer/hospitality), AMT (long-term contracted escalators)."
+  },
+  "VMRK": {
+    "group": "Multi-Family Residential REITs",
+    "tickers": [
+      "ESS",
+      "MAA",
+      "UDR",
+      "CPT",
+      "INVH"
+    ],
+    "basis": "reviewed",
+    "note": "All other apartment REITs plus single-family rental."
+  },
+  "VTR": {
+    "group": "Health Care REITs",
+    "tickers": [
+      "WELL",
+      "DOC",
+      "O",
+      "VICI",
+      "ARE"
+    ],
+    "basis": "reviewed",
+    "note": "Same as WELL."
+  },
+  "WELL": {
+    "group": "Health Care REITs",
+    "tickers": [
+      "VTR",
+      "DOC",
+      "O",
+      "VICI",
+      "ARE"
+    ],
+    "basis": "reviewed",
+    "note": "Health care has 3 members; filled with large-cap net lease (O, VICI) and life-science (ARE), the other medical-adjacent type."
+  },
+  "WY": {
+    "group": "Timber REITs",
+    "tickers": [
+      "PLD",
+      "INVH",
+      "O",
+      "AMT",
+      "PSA"
+    ],
+    "basis": "reviewed",
+    "note": "Timber has no like-for-like peer in the 28; housing-demand link (INVH), land/long-duration asset owners (O, AMT) and PLD/PSA as large-cap real-asset REITs. Treat comps as indicative only."
+  }
 }

@@ -1,0 +1,513 @@
+[
+  {
+    "ticker": "DLR",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001104659-26-015365",
+    "url": "https://www.sec.gov/Archives/edgar/data/1297996/000110465926015365/dlr-20251231x10k.htm",
+    "line": "dividendsDeclaredPerShare",
+    "value": 4.88,
+    "label": "Annual rate of dividend per share, common stock",
+    "quotes": [
+      {
+        "words": "Annual rate of dividend per share $ 1.31250 $ 1.46250 $ 1.30000 $ 4.88000",
+        "stated": "4.88000",
+        "scale": 1
+      }
+    ],
+    "note": "The dividends note tables the dividends declared in 2025 by series (Series J, K and L preferred, then common stock) and closes with each one's annual rate of dividend per share: $4.88 for common stock. The XBRL tags no dividend per share."
+  },
+  {
+    "ticker": "BXP",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001037540-26-000006",
+    "url": "https://www.sec.gov/Archives/edgar/data/1037540/000103754026000006/bxp-20251231.htm",
+    "line": "dividendsDeclaredPerShare",
+    "value": 3.36,
+    "label": "Dividends per share declared, by record date in 2025",
+    "quotes": [
+      {
+        "words": "March 31, 2025 April 30, 2025 $ 0.98 $ 0.98",
+        "stated": "0.98",
+        "scale": 1
+      },
+      {
+        "words": "June 30, 2025 July 31, 2025 $ 0.98 $ 0.98",
+        "stated": "0.98",
+        "scale": 1
+      },
+      {
+        "words": "September 30, 2025 October 31, 2025 $ 0.70 $ 0.70",
+        "stated": "0.70",
+        "scale": 1
+      },
+      {
+        "words": "December 31, 2025 January 29, 2026 $ 0.70 $ 0.70",
+        "stated": "0.70",
+        "scale": 1
+      }
+    ],
+    "note": "The equity note tables BXP's dividends per share by record date: $0.98 at 31 March and 30 June 2025, $0.70 at 30 September and 31 December 2025, $3.36 for the year. The XBRL tags only two of the four, as paid."
+  },
+  {
+    "ticker": "AMT",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001053507-26-000035",
+    "url": "https://www.sec.gov/Archives/edgar/data/1053507/000105350726000035/amt-20251231.htm",
+    "line": "dividendsDeclaredPerShare",
+    "value": 6.8,
+    "label": "Distributions declared per share, common stock",
+    "quotes": [
+      {
+        "words": "Distribution per share Aggregate Payment Amount Common Stock $ 6.80 $ 3,180.8",
+        "stated": "6.80",
+        "scale": 1
+      }
+    ],
+    "note": "The equity note tables the cash distributions American Tower declared in 2025, 2024 and 2023: $6.80 per share of common stock in 2025 (3,180.8m in all). Its XBRL tags the year's figure, but the quarters under two tags (paid and declared), so no twelve-month figure is worked out from them and no dividends paid are saved for the twelve months: the 10-K's year stands for them."
+  },
+  {
+    "ticker": "IRM",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001020569-26-000013",
+    "url": "https://www.sec.gov/Archives/edgar/data/1020569/000102056926000013/irm-20251231.htm",
+    "line": "propertyOperatingCosts",
+    "value": 1193214000,
+    "label": "Facilities (occupancy costs: rent, utilities and data centre power)",
+    "quotes": [
+      {
+        "words": "Cost of sales (excluding depreciation and amortization) consists of the following expenses (in thousands): YEAR ENDED DECEMBER 31, PERCENTAGE CHANGE % OF CONSOLIDATED REVENUES PERCENTAGE CHANGE (FAVORABLE)/ UNFAVORABLE 2025 2024 DOLLAR CHANGE ACTUAL CONSTANT CURRENCY 2025 2024 Labor $ 1,176,560 $ 1,052,568 $ 123,992 11.8 % 11.2 % 17.0 % 17.1 % (0.1) % Facilities 1,193,214",
+        "stated": "1,193,214",
+        "scale": 1000
+      }
+    ],
+    "note": "Iron Mountain's cost of sales (3,079.5m) covers its services as well as its storage. The property costs that go with storage rental are its facilities costs, which the 10-K tables apart from labour, transport and product costs in MD&A; the XBRL does not tag them."
+  },
+  {
+    "ticker": "IRM",
+    "fiscalYear": 2024,
+    "periodEnd": "2024-12-31",
+    "form": "10-K",
+    "accession": "0001020569-26-000013",
+    "url": "https://www.sec.gov/Archives/edgar/data/1020569/000102056926000013/irm-20251231.htm",
+    "line": "propertyOperatingCosts",
+    "value": 1114316000,
+    "label": "Facilities (occupancy costs: rent, utilities and data centre power)",
+    "quotes": [
+      {
+        "words": "Cost of sales (excluding depreciation and amortization) consists of the following expenses (in thousands): YEAR ENDED DECEMBER 31, PERCENTAGE CHANGE % OF CONSOLIDATED REVENUES PERCENTAGE CHANGE (FAVORABLE)/ UNFAVORABLE 2025 2024 DOLLAR CHANGE ACTUAL CONSTANT CURRENCY 2025 2024 Labor $ 1,176,560 $ 1,052,568 $ 123,992 11.8 % 11.2 % 17.0 % 17.1 % (0.1) % Facilities 1,193,214 1,114,316",
+        "stated": "1,114,316",
+        "scale": 1000
+      }
+    ],
+    "note": "The fiscal 2025 10-K's cost of sales table gives fiscal 2024's facilities costs beside 2025's, so the year before has its storage NOI too (for trailing NOI growth)."
+  },
+  {
+    "ticker": "IRM",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001020569-26-000013",
+    "url": "https://www.sec.gov/Archives/edgar/data/1020569/000102056926000013/irm-20251231.htm",
+    "line": "generalAndAdministrative",
+    "value": 1015578000,
+    "label": "General, Administrative and Other (selling, general and administrative less sales, marketing and account management)",
+    "quotes": [
+      {
+        "words": "General, Administrative and Other $ 1,015,578 $ 977,345",
+        "stated": "1,015,578",
+        "scale": 1000
+      }
+    ],
+    "note": "Iron Mountain tags only selling, general and administrative (1,393.9m for 2025). Its MD&A table splits it: General, Administrative and Other 1,015.6m and Sales, Marketing and Account Management 378.3m. The NAV capitalises the general and administrative part; IRM's storage NOI (storage rental less facilities costs) is before storage labour, which sits in cost of sales with its services."
+  },
+  {
+    "ticker": "IRM",
+    "fiscalYear": 2024,
+    "periodEnd": "2024-12-31",
+    "form": "10-K",
+    "accession": "0001020569-26-000013",
+    "url": "https://www.sec.gov/Archives/edgar/data/1020569/000102056926000013/irm-20251231.htm",
+    "line": "generalAndAdministrative",
+    "value": 977345000,
+    "label": "General, Administrative and Other (selling, general and administrative less sales, marketing and account management)",
+    "quotes": [
+      {
+        "words": "General, Administrative and Other $ 1,015,578 $ 977,345",
+        "stated": "977,345",
+        "scale": 1000
+      }
+    ],
+    "note": "The fiscal 2025 10-K's selling, general and administrative table gives fiscal 2024's general, administrative and other beside 2025's."
+  },
+  {
+    "ticker": "HST",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001070750-26-000054",
+    "url": "https://www.sec.gov/Archives/edgar/data/1070750/000107075026000054/hst-20251231.htm",
+    "line": "ebitdare",
+    "value": 1731000000.0,
+    "label": "EBITDAre (Nareit)",
+    "quotes": [
+      {
+        "words": "EBITDAre $ 1,731 $ 1,726 0.3 %",
+        "stated": "1,731",
+        "scale": 1000000
+      }
+    ],
+    "note": "Host's summary of 2025 results states EBITDAre, in millions: $1,731 for 2025 against $1,726 for 2024."
+  },
+  {
+    "ticker": "INVH",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001687229-26-000016",
+    "url": "https://www.sec.gov/Archives/edgar/data/1687229/000168722926000016/invh-20251231.htm",
+    "line": "ebitdare",
+    "value": 1505803000.0,
+    "label": "EBITDAre (Nareit)",
+    "quotes": [
+      {
+        "words": "EBITDA re 1,505,803 1,332,642 1,372,715",
+        "stated": "1,505,803",
+        "scale": 1000
+      }
+    ],
+    "note": "Invitation Homes' reconciliation of net income to EBITDA, EBITDAre and Adjusted EBITDAre, in thousands, 2025 first: EBITDAre $1,505,803."
+  },
+  {
+    "ticker": "MAA",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001193125-26-041208",
+    "url": "https://www.sec.gov/Archives/edgar/data/912595/000119312526041208/maa-20251231.htm",
+    "line": "ebitdare",
+    "value": 1198071000.0,
+    "label": "EBITDAre (Nareit)",
+    "quotes": [
+      {
+        "words": "EBITDA re 1,198,071 1,236,097",
+        "stated": "1,198,071",
+        "scale": 1000
+      }
+    ],
+    "note": "MAA's reconciliation of net income to EBITDA, EBITDAre and Adjusted EBITDAre, in thousands, 2025 first: EBITDAre $1,198,071, its share of an unconsolidated affiliate's EBITDAre included."
+  },
+  {
+    "ticker": "O",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0000726728-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/726728/000072672826000011/o-20251231.htm",
+    "line": "debtMaturingYear1",
+    "value": 2903800000.0,
+    "label": "Consolidated debt principal falling due",
+    "quotes": [
+      {
+        "words": "2026 $ $ 12.0 $ 2,375.0 $ 2,387.0 $ $ $ 516.8 $ 2,903.8",
+        "stated": "2,903.8",
+        "scale": 1000000
+      }
+    ],
+    "note": "Realty Income's table of its consolidated debt's principal by year of maturity at 2025-12-31 (in millions): the Total Consolidated Debt column, 29,116.1m in all: credit facilities, commercial paper, term loans, mortgages and notes. Its tags cover only the mortgages and the notes (27,092.7m), so the 10-K's words are read."
+  },
+  {
+    "ticker": "O",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0000726728-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/726728/000072672826000011/o-20251231.htm",
+    "line": "debtMaturingYear2",
+    "value": 3720300000.0,
+    "label": "Consolidated debt principal falling due",
+    "quotes": [
+      {
+        "words": "2027 500.0 22.3 2,374.5 2,896.8 823.5 3,720.3",
+        "stated": "3,720.3",
+        "scale": 1000000
+      }
+    ],
+    "note": "Realty Income's table of its consolidated debt's principal by year of maturity at 2025-12-31 (in millions): the Total Consolidated Debt column, 29,116.1m in all: credit facilities, commercial paper, term loans, mortgages and notes. Its tags cover only the mortgages and the notes (27,092.7m), so the 10-K's words are read."
+  },
+  {
+    "ticker": "O",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0000726728-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/726728/000072672826000011/o-20251231.htm",
+    "line": "debtMaturingYear3",
+    "value": 3712100000.0,
+    "label": "Consolidated debt principal falling due",
+    "quotes": [
+      {
+        "words": "2028 1,211.0 1.3 2,499.8 3,712.1 3,712.1",
+        "stated": "3,712.1",
+        "scale": 1000000
+      }
+    ],
+    "note": "Realty Income's table of its consolidated debt's principal by year of maturity at 2025-12-31 (in millions): the Total Consolidated Debt column, 29,116.1m in all: credit facilities, commercial paper, term loans, mortgages and notes. Its tags cover only the mortgages and the notes (27,092.7m), so the 10-K's words are read."
+  },
+  {
+    "ticker": "O",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0000726728-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/726728/000072672826000011/o-20251231.htm",
+    "line": "debtMaturingYear4",
+    "value": 3504700000.0,
+    "label": "Consolidated debt principal falling due",
+    "quotes": [
+      {
+        "words": "2029 1.3 2,820.3 2,821.6 501.1 182.0 3,504.7",
+        "stated": "3,504.7",
+        "scale": 1000000
+      }
+    ],
+    "note": "Realty Income's table of its consolidated debt's principal by year of maturity at 2025-12-31 (in millions): the Total Consolidated Debt column, 29,116.1m in all: credit facilities, commercial paper, term loans, mortgages and notes. Its tags cover only the mortgages and the notes (27,092.7m), so the 10-K's words are read."
+  },
+  {
+    "ticker": "O",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0000726728-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/726728/000072672826000011/o-20251231.htm",
+    "line": "debtMaturingYear5",
+    "value": 2473300000.0,
+    "label": "Consolidated debt principal falling due",
+    "quotes": [
+      {
+        "words": "2030 1.0 2,472.3 2,473.3 2,473.3",
+        "stated": "2,473.3",
+        "scale": 1000000
+      }
+    ],
+    "note": "Realty Income's table of its consolidated debt's principal by year of maturity at 2025-12-31 (in millions): the Total Consolidated Debt column, 29,116.1m in all: credit facilities, commercial paper, term loans, mortgages and notes. Its tags cover only the mortgages and the notes (27,092.7m), so the 10-K's words are read."
+  },
+  {
+    "ticker": "O",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0000726728-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/726728/000072672826000011/o-20251231.htm",
+    "line": "debtMaturingAfter",
+    "value": 12801900000.0,
+    "label": "Consolidated debt principal falling due",
+    "quotes": [
+      {
+        "words": "Thereafter 12,801.9 12,801.9 12,801.9",
+        "stated": "12,801.9",
+        "scale": 1000000
+      }
+    ],
+    "note": "Realty Income's table of its consolidated debt's principal by year of maturity at 2025-12-31 (in millions): the Total Consolidated Debt column, 29,116.1m in all: credit facilities, commercial paper, term loans, mortgages and notes. Its tags cover only the mortgages and the notes (27,092.7m), so the 10-K's words are read."
+  },
+  {
+    "ticker": "EXR",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001289490-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/1289490/000128949026000011/exr-20251231.htm",
+    "line": "debtMaturingYear1",
+    "value": 1314694000.0,
+    "label": "Term debt principal falling due",
+    "quotes": [
+      {
+        "words": "summarizes the scheduled maturities of term debt, excluding available extensions, at December 31, 2025: 2026 $ 1,314,694",
+        "stated": "1,314,694",
+        "scale": 1000
+      }
+    ],
+    "note": "Extra Space's table of the scheduled maturities of its term debt at 2025-12-31, excluding extensions (in thousands), 12,257,899 in all; after year five is the sum of 2031 to 2035 and thereafter. The credit lines and commercial paper drawn are not in the table, and none of it is tagged."
+  },
+  {
+    "ticker": "EXR",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001289490-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/1289490/000128949026000011/exr-20251231.htm",
+    "line": "debtMaturingYear2",
+    "value": 905209000.0,
+    "label": "Term debt principal falling due",
+    "quotes": [
+      {
+        "words": "2026 $ 1,314,694 2027 905,209 2028",
+        "stated": "905,209",
+        "scale": 1000
+      }
+    ],
+    "note": "Extra Space's table of the scheduled maturities of its term debt at 2025-12-31, excluding extensions (in thousands), 12,257,899 in all; after year five is the sum of 2031 to 2035 and thereafter. The credit lines and commercial paper drawn are not in the table, and none of it is tagged."
+  },
+  {
+    "ticker": "EXR",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001289490-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/1289490/000128949026000011/exr-20251231.htm",
+    "line": "debtMaturingYear3",
+    "value": 1882992000.0,
+    "label": "Term debt principal falling due",
+    "quotes": [
+      {
+        "words": "2027 905,209 2028 1,882,992 2029",
+        "stated": "1,882,992",
+        "scale": 1000
+      }
+    ],
+    "note": "Extra Space's table of the scheduled maturities of its term debt at 2025-12-31, excluding extensions (in thousands), 12,257,899 in all; after year five is the sum of 2031 to 2035 and thereafter. The credit lines and commercial paper drawn are not in the table, and none of it is tagged."
+  },
+  {
+    "ticker": "EXR",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001289490-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/1289490/000128949026000011/exr-20251231.htm",
+    "line": "debtMaturingYear4",
+    "value": 1764798000.0,
+    "label": "Term debt principal falling due",
+    "quotes": [
+      {
+        "words": "2028 1,882,992 2029 1,764,798 2030",
+        "stated": "1,764,798",
+        "scale": 1000
+      }
+    ],
+    "note": "Extra Space's table of the scheduled maturities of its term debt at 2025-12-31, excluding extensions (in thousands), 12,257,899 in all; after year five is the sum of 2031 to 2035 and thereafter. The credit lines and commercial paper drawn are not in the table, and none of it is tagged."
+  },
+  {
+    "ticker": "EXR",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001289490-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/1289490/000128949026000011/exr-20251231.htm",
+    "line": "debtMaturingYear5",
+    "value": 1691128000.0,
+    "label": "Term debt principal falling due",
+    "quotes": [
+      {
+        "words": "2029 1,764,798 2030 1,691,128 2031",
+        "stated": "1,691,128",
+        "scale": 1000
+      }
+    ],
+    "note": "Extra Space's table of the scheduled maturities of its term debt at 2025-12-31, excluding extensions (in thousands), 12,257,899 in all; after year five is the sum of 2031 to 2035 and thereafter. The credit lines and commercial paper drawn are not in the table, and none of it is tagged."
+  },
+  {
+    "ticker": "EXR",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001289490-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/1289490/000128949026000011/exr-20251231.htm",
+    "line": "debtMaturingAfter",
+    "value": 4699078000.0,
+    "label": "Term debt principal falling due",
+    "quotes": [
+      {
+        "words": "2030 1,691,128 2031 1,777,878 2032",
+        "stated": "1,777,878",
+        "scale": 1000
+      },
+      {
+        "words": "2031 1,777,878 2032 600,000 2033",
+        "stated": "600,000",
+        "scale": 1000
+      },
+      {
+        "words": "2032 600,000 2033 800,000 2034",
+        "stated": "800,000",
+        "scale": 1000
+      },
+      {
+        "words": "2033 800,000 2034 600,000 2035",
+        "stated": "600,000",
+        "scale": 1000
+      },
+      {
+        "words": "2034 600,000 2035 900,000 Thereafter",
+        "stated": "900,000",
+        "scale": 1000
+      },
+      {
+        "words": "2035 900,000 Thereafter 21,200 Total $ 12,257,899",
+        "stated": "21,200",
+        "scale": 1000
+      }
+    ],
+    "note": "Extra Space's table of the scheduled maturities of its term debt at 2025-12-31, excluding extensions (in thousands), 12,257,899 in all; after year five is the sum of 2031 to 2035 and thereafter. The credit lines and commercial paper drawn are not in the table, and none of it is tagged."
+  },
+  {
+    "ticker": "WELL",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0000766704-26-000010",
+    "url": "https://www.sec.gov/Archives/edgar/data/766704/000076670426000010/well-20251231.htm",
+    "line": "oneOffCharge",
+    "value": 1408672000,
+    "label": "Stock compensation under the Ten Year Executive Continuity and Alignment Program, recognised in the three months to 31 December 2025",
+    "quotes": [
+      {
+        "words": "During the three months ended December 31, 2025, we recognized $1,408,672,000 of stock compensation expense due to the new \"Ten Year Executive Continuity and Alignment Program\"",
+        "stated": "1,408,672,000",
+        "scale": 1
+      }
+    ],
+    "note": "Welltower's MD&A states the charge and the quarter it fell in; it sits in general and administrative expenses (16.13% of revenues in 2025, 2.95% in 2024). It is non-cash and does not recur at this size: $269.5m more is to be recognised over the program's ten years. Nareit FFO and EBITDA do not take it out, so the model adds it back for a period that holds the quarter.",
+    "charged": {
+      "from": "2025-10-01",
+      "to": "2025-12-31",
+      "inLine": "generalAndAdministrative"
+    },
+    "ffoShares": {
+      "words": "Average diluted shares outstanding: 679,521",
+      "stated": "679,521",
+      "scale": 1000
+    }
+  },
+  {
+    "ticker": "ARE",
+    "fiscalYear": 2026,
+    "periodEnd": "2026-09-30",
+    "form": "10-Q",
+    "accession": "0001035443-26-000076",
+    "url": "https://www.sec.gov/Archives/edgar/data/1035443/000103544326000076/are-20260930.htm",
+    "line": "oneOffGain",
+    "value": 363100000,
+    "label": "Gain on early extinguishment of debt in the nine months to 30 September 2026, mostly the February 2026 tender offers",
+    "quotes": [
+      {
+        "words": "During the nine months ended September 30, 2026 , we recognized a gain on early extinguishment of debt aggregating $363.1 million , net of the write-off of unamortized debt issuance costs and other transaction-related costs, primarily related to the completion of the February 2026 tender offers",
+        "stated": "363.1",
+        "scale": 1000000
+      }
+    ],
+    "note": "Alexandria bought back $1.33 billion of its 2050 to 2052 senior notes for $952.2 million in February 2026 tender offers. The statements of operations carry the gain on its own line, \"(Loss) gain on early extinguishment of debt\" (363,112 thousand for the nine months), below operating income. It is a financing gain that does not recur: Nareit EBITDAre and FFO keep it, so the model takes it out for a period that holds it, as it adds back a stated one-off charge.",
+    "charged": {
+      "from": "2026-01-01",
+      "to": "2026-09-30",
+      "inLine": "belowOperatingIncome"
+    }
+  }
+]

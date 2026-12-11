@@ -1,0 +1,726 @@
+[
+  {
+    "ticker": "AMT",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001053507-26-000035",
+    "url": "https://www.sec.gov/Archives/edgar/data/1053507/000105350726000035/amt-20251231.htm",
+    "basis": "computed",
+    "perShare": 8.8765,
+    "ffo": 4160900000.0,
+    "sharesAndUnits": 468757000.0,
+    "label": "Nareit FFO attributable to American Tower Corporation common stockholders",
+    "quotes": {
+      "ffo": {
+        "words": "Nareit FFO attributable to American Tower Corporation common stockholders $ 4,160.9",
+        "stated": "4,160.9",
+        "scale": 1000000.0
+      },
+      "shares": [
+        {
+          "words": "Diluted weighted average common shares outstanding 468,757",
+          "stated": "468,757",
+          "scale": 1000.0
+        }
+      ]
+    },
+    "note": "The 10-K prints FFO in dollars and no figure a share: FFO ÷ diluted weighted average common shares (no operating partnership units)."
+  },
+  {
+    "ticker": "ARE",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001035443-26-000013",
+    "url": "https://www.sec.gov/Archives/edgar/data/1035443/000103544326000013/are-20251231.htm",
+    "basis": "reported",
+    "perShare": 7.69,
+    "ffo": 1310607000.0,
+    "sharesAndUnits": null,
+    "label": "Funds from operations attributable to Alexandria's common stockholders, diluted",
+    "quotes": {
+      "ffo": {
+        "words": "Funds from operations attributable to Alexandria Real Estate Equities, Inc.'s common stockholders diluted (3) 1,310,607",
+        "stated": "1,310,607",
+        "scale": 1000.0
+      },
+      "perShare": {
+        "words": "Funds from operations per share attributable to Alexandria Real Estate Equities, Inc.'s common stockholders diluted 7.69",
+        "stated": "7.69",
+        "scale": 1
+      }
+    },
+    "note": "The 10-K prints its FFO per diluted share."
+  },
+  {
+    "ticker": "BXP",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001037540-26-000006",
+    "url": "https://www.sec.gov/Archives/edgar/data/1037540/000103754026000006/bxp-20251231.htm",
+    "basis": "computed",
+    "perShare": 6.8575,
+    "ffo": 1209636000.0,
+    "sharesAndUnits": 176397000.0,
+    "label": "Diluted FFO of the operating partnership (BXP's common shareholders and the unitholders)",
+    "quotes": {
+      "ffo": {
+        "words": "Effect of Dilutive Securities: Stock based compensation Diluted FFO 1,209,636",
+        "stated": "1,209,636",
+        "scale": 1000.0
+      },
+      "shares": [
+        {
+          "words": "Stock based compensation 539 325 338 Diluted Funds from Operations 176,397",
+          "stated": "176,397",
+          "scale": 1000.0
+        }
+      ]
+    },
+    "note": "The 10-K prints FFO in dollars and no figure a share: FFO ÷ diluted weighted average shares and units of the operating partnership."
+  },
+  {
+    "ticker": "CCI",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001051470-26-000016",
+    "url": "https://www.sec.gov/Archives/edgar/data/1051470/000105147026000016/cci-20251231.htm",
+    "basis": "none",
+    "perShare": null,
+    "ffo": null,
+    "sharesAndUnits": null,
+    "label": null,
+    "quotes": {},
+    "note": "The 10-K prints no FFO or AFFO (Crown Castle gives them in its earnings releases)."
+  },
+  {
+    "ticker": "CPT",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001628280-26-007697",
+    "url": "https://www.sec.gov/Archives/edgar/data/906345/000162828026007697/cpt-20251231.htm",
+    "basis": "computed",
+    "perShare": 6.7694,
+    "ffo": 744829000.0,
+    "sharesAndUnits": 110028000.0,
+    "label": "Funds from operations (common shareholders and the operating partnerships' unitholders)",
+    "quotes": {
+      "ffo": {
+        "words": "Funds from operations $ 744,829",
+        "stated": "744,829",
+        "scale": 1000.0
+      },
+      "shares": [
+        {
+          "words": "Weighted average shares diluted 110,028",
+          "stated": "110,028",
+          "scale": 1000.0
+        }
+      ]
+    },
+    "note": "The 10-K prints FFO in dollars and no figure a share: FFO ÷ diluted weighted average shares, the operating partnerships' common units included."
+  },
+  {
+    "ticker": "DLR",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001104659-26-015365",
+    "url": "https://www.sec.gov/Archives/edgar/data/1297996/000110465926015365/dlr-20251231x10k.htm",
+    "basis": "reported",
+    "perShare": 6.96,
+    "ffo": 2399032000.0,
+    "sharesAndUnits": null,
+    "label": "FFO available to common stockholders and unitholders",
+    "quotes": {
+      "ffo": {
+        "words": "FFO available to common stockholders and unitholders (2) $ 2,399,032",
+        "stated": "2,399,032",
+        "scale": 1000.0
+      },
+      "perShare": {
+        "words": "Diluted FFO per share and unit (2)(3) $ 6.96",
+        "stated": "6.96",
+        "scale": 1
+      }
+    },
+    "note": "The 10-K prints its FFO per diluted share."
+  },
+  {
+    "ticker": "DOC",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001628280-26-005044",
+    "url": "https://www.sec.gov/Archives/edgar/data/765880/000162828026005044/peak-20251231.htm",
+    "basis": "computed",
+    "perShare": 1.8231,
+    "ffo": 1268981000.0,
+    "sharesAndUnits": 696044000.0,
+    "label": "Nareit FFO applicable to common shares",
+    "quotes": {
+      "ffo": {
+        "words": "Impairments (recoveries) of real estate, net (3) 175,827 13,118 Nareit FFO applicable to common shares 1,268,981",
+        "stated": "1,268,981",
+        "scale": 1000.0
+      },
+      "shares": [
+        {
+          "words": "Dilutive potential common shares - OP Units (2) 405 Diluted weighted average common shares 696,044",
+          "stated": "696,044",
+          "scale": 1000.0
+        }
+      ]
+    },
+    "note": "The 10-K prints FFO in dollars and no figure a share: FFO ÷ diluted weighted average common shares (FFO to common shares over common shares; the DownREIT and OP units left out of both)."
+  },
+  {
+    "ticker": "EQIX",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001101239-26-000032",
+    "url": "https://www.sec.gov/Archives/edgar/data/1101239/000110123926000032/eqix-20251231.htm",
+    "basis": "computed",
+    "perShare": 27.1904,
+    "ffo": 2668000000.0,
+    "sharesAndUnits": 98123000.0,
+    "label": "FFO attributable to common stockholders",
+    "quotes": {
+      "ffo": {
+        "words": "Adjustments for FFO from unconsolidated joint ventures 36 27 17 FFO attributable to common stockholders $ 2,668",
+        "stated": "2,668",
+        "scale": 1000000.0
+      },
+      "shares": [
+        {
+          "words": "Weighted-average shares for diluted EPS (in thousands) 98,123",
+          "stated": "98,123",
+          "scale": 1000.0
+        }
+      ]
+    },
+    "note": "The 10-K prints FFO in dollars and no figure a share: FFO ÷ diluted weighted average shares (no operating partnership units)."
+  },
+  {
+    "ticker": "ESS",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0000920522-26-000003",
+    "url": "https://www.sec.gov/Archives/edgar/data/920522/000092052226000003/ess-20251231.htm",
+    "basis": "reported",
+    "perShare": 15.98,
+    "ffo": 1065136000.0,
+    "sharesAndUnits": null,
+    "label": "Funds from operations attributable to common stockholders and unitholders",
+    "quotes": {
+      "ffo": {
+        "words": "Funds from operations attributable to common stockholders and unitholders $ 1,065,136",
+        "stated": "1,065,136",
+        "scale": 1000.0
+      },
+      "perShare": {
+        "words": "FFO per share-diluted $ 15.98",
+        "stated": "15.98",
+        "scale": 1
+      }
+    },
+    "note": "The 10-K prints its FFO per diluted share."
+  },
+  {
+    "ticker": "EXR",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001289490-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/1289490/000128949026000011/exr-20251231.htm",
+    "basis": "computed",
+    "perShare": 7.9235,
+    "ffo": 1752843000.0,
+    "sharesAndUnits": 221220040.0,
+    "label": "Funds from operations attributable to common stockholders and unit holders",
+    "quotes": {
+      "ffo": {
+        "words": "Funds from operations attributable to common stockholders and unit holders $ 1,752,843",
+        "stated": "1,752,843",
+        "scale": 1000.0
+      },
+      "shares": [
+        {
+          "words": "Average number of common shares outstanding - diluted 211,850,521",
+          "stated": "211,850,521",
+          "scale": 1
+        },
+        {
+          "words": "Common OP Units 9,369,519",
+          "stated": "9,369,519",
+          "scale": 1
+        }
+      ]
+    },
+    "note": "The 10-K prints FFO in dollars and no figure a share: FFO ÷ diluted weighted average common shares plus the weighted average common OP units the earnings per share note lists."
+  },
+  {
+    "ticker": "FRT",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0000034903-26-000017",
+    "url": "https://www.sec.gov/Archives/edgar/data/34903/000003490326000017/frt-20251231.htm",
+    "basis": "reported",
+    "perShare": 7.22,
+    "ffo": 624256000.0,
+    "sharesAndUnits": null,
+    "label": "Nareit FFO (available for common shareholders)",
+    "quotes": {
+      "ffo": {
+        "words": "Reconciliation of Nareit FFO to Core FFO Nareit FFO $ 624,256",
+        "stated": "624,256",
+        "scale": 1000.0
+      },
+      "perShare": {
+        "words": "Funds from operations available for common shareholders, per diluted share $ 7.22",
+        "stated": "7.22",
+        "scale": 1
+      }
+    },
+    "note": "The 10-K prints its FFO per diluted share."
+  },
+  {
+    "ticker": "HST",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001070750-26-000054",
+    "url": "https://www.sec.gov/Archives/edgar/data/1070750/000107075026000054/hst-20251231.htm",
+    "basis": "reported",
+    "perShare": 2.03,
+    "ffo": 1410000000.0,
+    "sharesAndUnits": null,
+    "label": "NAREIT FFO",
+    "quotes": {
+      "ffo": {
+        "words": "FFO adjustment for non-controlling interests of Host L.P. (9) (9) NAREIT FFO 1,410",
+        "stated": "1,410",
+        "scale": 1000000.0
+      },
+      "perShare": {
+        "words": "NAREIT FFO per diluted share $ 2.03",
+        "stated": "2.03",
+        "scale": 1
+      }
+    },
+    "note": "The 10-K prints its FFO per diluted share."
+  },
+  {
+    "ticker": "INVH",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001687229-26-000016",
+    "url": "https://www.sec.gov/Archives/edgar/data/1687229/000168722926000016/invh-20251231.htm",
+    "basis": "reported",
+    "perShare": 1.8,
+    "ffo": 1108828000.0,
+    "sharesAndUnits": null,
+    "label": "FFO",
+    "quotes": {
+      "ffo": {
+        "words": "Depreciation and net gain on sale of investments in unconsolidated joint ventures 7,845 14,479 8,704 FFO 1,108,828",
+        "stated": "1,108,828",
+        "scale": 1000.0
+      },
+      "perShare": {
+        "words": "FFO per common share diluted (5)(6) $ 1.80",
+        "stated": "1.80",
+        "scale": 1
+      }
+    },
+    "note": "The 10-K prints its FFO per diluted share."
+  },
+  {
+    "ticker": "IRM",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001020569-26-000013",
+    "url": "https://www.sec.gov/Archives/edgar/data/1020569/000102056926000013/irm-20251231.htm",
+    "basis": "computed",
+    "perShare": 1.9615,
+    "ffo": 584175000.0,
+    "sharesAndUnits": 297816000.0,
+    "label": "FFO (Nareit)",
+    "quotes": {
+      "ffo": {
+        "words": "from our unconsolidated joint ventures 6,264 4,830 FFO (Nareit) 584,175",
+        "stated": "584,175",
+        "scale": 1000.0
+      },
+      "shares": [
+        {
+          "words": "Weighted-average shares diluted 297,816,000",
+          "stated": "297,816,000",
+          "scale": 1
+        }
+      ]
+    },
+    "note": "The 10-K prints FFO in dollars and no figure a share: FFO ÷ diluted weighted average shares (no operating partnership units)."
+  },
+  {
+    "ticker": "KIM",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001193125-26-060760",
+    "url": "https://www.sec.gov/Archives/edgar/data/879101/000119312526060760/kim-20251231.htm",
+    "basis": "reported",
+    "perShare": 1.76,
+    "ffo": 1194094000.0,
+    "sharesAndUnits": null,
+    "label": "FFO available to the Company's common shareholders",
+    "quotes": {
+      "ffo": {
+        "words": "FFO available to the Company's common shareholders (3) (4) $ 294,327 $ 286,901 $ 1,194,094",
+        "stated": "1,194,094",
+        "scale": 1000.0
+      },
+      "perShare": {
+        "words": "available to the Company's common shareholders was $1.19 billion, or $1.76 per diluted share, for the year ended December 31, 2025",
+        "stated": "1.76",
+        "scale": 1
+      }
+    },
+    "note": "The 10-K prints its FFO per diluted share."
+  },
+  {
+    "ticker": "MAA",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001193125-26-041208",
+    "url": "https://www.sec.gov/Archives/edgar/data/912595/000119312526041208/maa-20251231.htm",
+    "basis": "computed",
+    "perShare": 8.3096,
+    "ffo": 998253000.0,
+    "sharesAndUnits": 120133000.0,
+    "label": "FFO attributable to common shareholders and unitholders",
+    "quotes": {
+      "ffo": {
+        "words": "Net income attributable to noncontrolling interests 9,657 14,033 FFO attributable to common shareholders and unitholders 998,253",
+        "stated": "998,253",
+        "scale": 1000.0
+      },
+      "shares": [
+        {
+          "words": "Weighted average common units - diluted 120,133",
+          "stated": "120,133",
+          "scale": 1000.0
+        }
+      ]
+    },
+    "note": "The 10-K prints FFO in dollars and no figure a share: FFO ÷ diluted weighted average common units of the operating partnership (MAA's shares and the limited partners' units)."
+  },
+  {
+    "ticker": "O",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0000726728-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/726728/000072672826000011/o-20251231.htm",
+    "basis": "reported",
+    "perShare": 4.25,
+    "ffo": 3860300000.0,
+    "sharesAndUnits": null,
+    "label": "FFO available to common stockholders",
+    "quotes": {
+      "ffo": {
+        "words": "FFO available to common stockholders $ 3,860.3",
+        "stated": "3,860.3",
+        "scale": 1000000.0
+      },
+      "perShare": {
+        "words": "FFO per common share (1) $ 4.25",
+        "stated": "4.25",
+        "scale": 1
+      }
+    },
+    "note": "The 10-K prints its FFO per diluted share."
+  },
+  {
+    "ticker": "PLD",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001193125-26-051453",
+    "url": "https://www.sec.gov/Archives/edgar/data/1045609/000119312526051453/pld-20251231.htm",
+    "basis": "computed",
+    "perShare": 5.9363,
+    "ffo": 5680000000.0,
+    "sharesAndUnits": 956832000.0,
+    "label": "NAREIT defined FFO attributable to common stockholders and unitholders",
+    "quotes": {
+      "ffo": {
+        "words": "NAREIT defined FFO attributable to common stockholders/unitholders $ 5,680",
+        "stated": "5,680",
+        "scale": 1000000.0
+      },
+      "shares": [
+        {
+          "words": "Weighted average common shares outstanding Diluted 956,832",
+          "stated": "956,832",
+          "scale": 1000.0
+        }
+      ]
+    },
+    "note": "The 10-K prints FFO in dollars and no figure a share: FFO ÷ diluted weighted average shares, the operating partnership's units included."
+  },
+  {
+    "ticker": "PSA",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001628280-26-007696",
+    "url": "https://www.sec.gov/Archives/edgar/data/1393311/000162828026007696/psa-20251231.htm",
+    "basis": "reported",
+    "perShare": 15.81,
+    "ffo": 2780451000.0,
+    "sharesAndUnits": null,
+    "label": "FFO allocable to common shares",
+    "quotes": {
+      "ffo": {
+        "words": "FFO allocable to common shares $ 2,780,451",
+        "stated": "2,780,451",
+        "scale": 1000.0
+      },
+      "perShare": {
+        "words": "(0.01) (0.10) FFO per share $ 15.81",
+        "stated": "15.81",
+        "scale": 1
+      }
+    },
+    "note": "The 10-K prints its FFO per diluted share."
+  },
+  {
+    "ticker": "REG",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001193125-26-051668",
+    "url": "https://www.sec.gov/Archives/edgar/data/910606/000119312526051668/reg-20251231.htm",
+    "basis": "computed",
+    "perShare": 4.6371,
+    "ffo": 855725000.0,
+    "sharesAndUnits": 184538000.0,
+    "label": "Nareit FFO attributable to common stock and unit holders",
+    "quotes": {
+      "ffo": {
+        "words": "Nareit FFO attributable to common stock and unit holders $ 855,725",
+        "stated": "855,725",
+        "scale": 1000.0
+      },
+      "shares": [
+        {
+          "words": "Weighted average common units outstanding for diluted EPU (1) 184,538",
+          "stated": "184,538",
+          "scale": 1000.0
+        }
+      ]
+    },
+    "note": "The 10-K prints FFO in dollars and no figure a share: FFO ÷ diluted weighted average common units of the operating partnership (Regency's shares and the limited partners' units)."
+  },
+  {
+    "ticker": "SBAC",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001034054-26-000002",
+    "url": "https://www.sec.gov/Archives/edgar/data/1034054/000103405426000002/sbac-20251231x10k.htm",
+    "basis": "none",
+    "perShare": null,
+    "ffo": null,
+    "sharesAndUnits": null,
+    "label": null,
+    "quotes": {},
+    "note": "The 10-K names FFO per share as a goal but prints no FFO or AFFO."
+  },
+  {
+    "ticker": "SPG",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001104659-26-019419",
+    "url": "https://www.sec.gov/Archives/edgar/data/1063761/000110465926019419/spg-20251231x10k.htm",
+    "basis": "reported",
+    "perShare": 12.34,
+    "ffo": 4663305000.0,
+    "sharesAndUnits": null,
+    "label": "FFO of the Operating Partnership",
+    "quotes": {
+      "ffo": {
+        "words": "Preferred distributions and dividends (4,503) (4,897) (5,237) FFO of the Operating Partnership $ 4,663,305",
+        "stated": "4,663,305",
+        "scale": 1000.0
+      },
+      "perShare": {
+        "words": "Diluted FFO per share $ 12.34",
+        "stated": "12.34",
+        "scale": 1
+      }
+    },
+    "note": "The 10-K prints its FFO per diluted share."
+  },
+  {
+    "ticker": "UDR",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0000074208-26-000013",
+    "url": "https://www.sec.gov/Archives/edgar/data/74208/000007420826000013/udr-20251231x10k.htm",
+    "basis": "reported",
+    "perShare": 2.43,
+    "ffo": 866466000.0,
+    "sharesAndUnits": null,
+    "label": "FFO attributable to common stockholders and unitholders, diluted",
+    "quotes": {
+      "ffo": {
+        "words": "FFO attributable to common stockholders and unitholders, diluted $ 866,466",
+        "stated": "866,466",
+        "scale": 1000.0
+      },
+      "perShare": {
+        "words": "FFO per weighted average common share and unit, diluted $ 2.43",
+        "stated": "2.43",
+        "scale": 1
+      }
+    },
+    "note": "The 10-K prints its FFO per diluted share."
+  },
+  {
+    "ticker": "VICI",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001705696-26-000034",
+    "url": "https://www.sec.gov/Archives/edgar/data/1705696/000170569626000034/vici-20251231.htm",
+    "basis": "reported",
+    "perShare": 2.61,
+    "ffo": 2775493000.0,
+    "sharesAndUnits": null,
+    "label": "FFO attributable to common stockholders",
+    "quotes": {
+      "ffo": {
+        "words": "Real estate depreciation FFO attributable to common stockholders 2,775,493",
+        "stated": "2,775,493",
+        "scale": 1000.0
+      },
+      "perShare": {
+        "words": "FFO per common share Basic $ 2.61 $ 2.56 Diluted $ 2.61",
+        "stated": "2.61",
+        "scale": 1
+      }
+    },
+    "note": "The 10-K prints its FFO per diluted share."
+  },
+  {
+    "ticker": "VMRK",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001193125-26-051433",
+    "url": "https://www.sec.gov/Archives/edgar/data/906107/000119312526051433/eqr-20251231.htm",
+    "basis": "computed",
+    "perShare": 3.9409,
+    "ffo": 1538580000.0,
+    "sharesAndUnits": 390411000.0,
+    "label": "FFO available to Common Shares and Units",
+    "quotes": {
+      "ffo": {
+        "words": "FFO available to Common Shares and Units / Units (1) (3) (4) 1,538,580",
+        "stated": "1,538,580",
+        "scale": 1000.0
+      },
+      "shares": [
+        {
+          "words": "Denominator for net income per share diluted 390,411",
+          "stated": "390,411",
+          "scale": 1000.0
+        }
+      ]
+    },
+    "note": "The 10-K prints FFO in dollars and no figure a share: FFO ÷ diluted weighted average shares, the operating partnership's units included."
+  },
+  {
+    "ticker": "VTR",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0000740260-26-000006",
+    "url": "https://www.sec.gov/Archives/edgar/data/740260/000074026026000006/vtr-20251231.htm",
+    "basis": "computed",
+    "perShare": 3.4996,
+    "ffo": 1618946000.0,
+    "sharesAndUnits": 462615000.0,
+    "label": "Nareit FFO attributable to common stockholders",
+    "quotes": {
+      "ffo": {
+        "words": "(27,960) (3,216) (180) Nareit FFO attributable to common stockholders 1,618,946",
+        "stated": "1,618,946",
+        "scale": 1000.0
+      },
+      "shares": [
+        {
+          "words": "Denominator for diluted earnings per share adjusted weighted average shares 462,615",
+          "stated": "462,615",
+          "scale": 1000.0
+        }
+      ]
+    },
+    "note": "The 10-K prints FFO in dollars and no figure a share: FFO ÷ diluted weighted average shares, the OP unitholder interests included."
+  },
+  {
+    "ticker": "WELL",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0000766704-26-000010",
+    "url": "https://www.sec.gov/Archives/edgar/data/766704/000076670426000010/well-20251231.htm",
+    "basis": "reported",
+    "perShare": 2.68,
+    "ffo": 1817952000.0,
+    "sharesAndUnits": null,
+    "label": "Funds from operations attributable to common stockholders",
+    "quotes": {
+      "ffo": {
+        "words": "Unconsolidated entities 137,143 129,290 100,226 Funds from operations attributable to common stockholders $ 1,817,952",
+        "stated": "1,817,952",
+        "scale": 1000.0
+      },
+      "perShare": {
+        "words": "Per diluted share data: Net income attributable to common stockholders (1) $ 1.39 $ 1.57 $ 0.66 Funds from operations attributable to common stockholders $ 2.68",
+        "stated": "2.68",
+        "scale": 1
+      }
+    },
+    "note": "The 10-K prints its FFO per diluted share."
+  },
+  {
+    "ticker": "WY",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001193125-26-051422",
+    "url": "https://www.sec.gov/Archives/edgar/data/106535/000119312526051422/wy-20251231.htm",
+    "basis": "none",
+    "perShare": null,
+    "ffo": null,
+    "sharesAndUnits": null,
+    "label": null,
+    "quotes": {},
+    "note": "The 10-K prints no FFO: a timber REIT reports Adjusted EBITDA."
+  }
+]

@@ -935,10 +935,52 @@
    "sic": "6798",
    "group": "Telecom Tower REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+   "state": "covered",
    "addedToIndex": "2007-11-19",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:03:24.985Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "AMZN",
@@ -1298,10 +1340,52 @@
    "sic": "6798",
    "group": "Office REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+   "state": "covered",
    "addedToIndex": "2017-03-20",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:03:25.990Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "ARES",
@@ -2375,10 +2459,52 @@
    "sic": "6798",
    "group": "Office REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+   "state": "covered",
    "addedToIndex": "2006-04-03",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:03:26.819Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "C",
@@ -2677,10 +2803,52 @@
    "sic": "6798",
    "group": "Telecom Tower REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+   "state": "covered",
    "addedToIndex": "2012-03-14",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:03:27.204Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "CCL",
@@ -3813,10 +3981,52 @@
    "sic": "6798",
    "group": "Multi-Family Residential REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+   "state": "covered",
    "addedToIndex": "2022-04-04",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:03:27.544Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "CRH",
@@ -4761,10 +4971,52 @@
    "sic": "6798",
    "group": "Data Center REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+   "state": "covered",
    "addedToIndex": "2016-05-18",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:03:28.501Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "DLTR",
@@ -4809,10 +5061,52 @@
    "sic": "6798",
    "group": "Health Care REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+   "state": "covered",
    "addedToIndex": "2008-03-31",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:03:29.606Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "DOV",
@@ -5587,10 +5881,52 @@
    "sic": "6798",
    "group": "Data Center REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+   "state": "covered",
    "addedToIndex": "2015-03-20",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:03:30.188Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "EQT",
@@ -5710,10 +6046,52 @@
    "sic": "6798",
    "group": "Multi-Family Residential REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+   "state": "covered",
    "addedToIndex": "2014-04-02",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:03:30.887Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "ETN",
@@ -6028,10 +6406,52 @@
    "sic": "6798",
    "group": "Self-Storage REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+   "state": "covered",
    "addedToIndex": "2016-01-19",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:03:31.326Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "F",
@@ -6701,10 +7121,52 @@
    "sic": "6798",
    "group": "Retail REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+   "state": "covered",
    "addedToIndex": "2016-02-01",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:03:31.763Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "FSLR",
@@ -8058,10 +8520,52 @@
    "sic": "6798",
    "group": "Hotel & Resort REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+   "state": "covered",
    "addedToIndex": "2007-03-20",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:03:32.125Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "HSY",
@@ -8602,10 +9106,52 @@
    "sic": "6510",
    "group": "Single-Family Residential REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
+   "state": "covered",
    "addedToIndex": "2022-09-19",
    "fiscalYearEnd": "1231",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow."
+   "capturedAt": "2026-12-11T10:03:32.465Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "IP",
@@ -8727,10 +9273,52 @@
    "sic": "6798",
    "group": "Other Specialized REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+   "state": "covered",
    "addedToIndex": "2009-01-06",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:03:32.973Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "ISRG",
@@ -9325,10 +9913,52 @@
    "sic": "6798",
    "group": "Retail REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+   "state": "covered",
    "addedToIndex": "2006-04-04",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:03:35.329Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "KKR",
@@ -10214,10 +10844,52 @@
    "sic": "6798",
    "group": "Multi-Family Residential REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+   "state": "covered",
    "addedToIndex": "2016-12-02",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:03:36.538Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "MAR",
@@ -12079,10 +12751,52 @@
    "sic": "6798",
    "group": "Retail REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+   "state": "covered",
    "addedToIndex": "2015-04-07",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:03:37.475Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "ODFL",
@@ -12905,10 +13619,52 @@
    "sic": "6798",
    "group": "Industrial REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+   "state": "covered",
    "addedToIndex": "2003-07-17",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:03:38.972Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "PLTR",
@@ -13250,10 +14006,52 @@
    "sic": "6798",
    "group": "Self-Storage REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+   "state": "covered",
    "addedToIndex": "2005-08-19",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:03:39.526Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "PSX",
@@ -13558,10 +14356,52 @@
    "sic": "6798",
    "group": "Retail REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+   "state": "covered",
    "addedToIndex": "2017-03-02",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:03:41.091Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "REGN",
@@ -14094,10 +14934,52 @@
    "sic": "6798",
    "group": "Telecom Tower REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+   "state": "covered",
    "addedToIndex": "2017-09-01",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:03:42.004Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "SBUX",
@@ -14609,10 +15491,52 @@
    "sic": "6798",
    "group": "Retail REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+   "state": "covered",
    "addedToIndex": "2002-06-26",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:03:42.714Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "SPGI",
@@ -16163,10 +17087,52 @@
    "sic": "6798",
    "group": "Multi-Family Residential REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+   "state": "covered",
    "addedToIndex": "2016-03-07",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:03:43.582Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "UHS",
@@ -16520,10 +17486,52 @@
    "sic": "6798",
    "group": "Hotel & Resort REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+   "state": "covered",
    "addedToIndex": "2022-06-08",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:03:43.973Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "VLO",
@@ -16640,10 +17648,53 @@
    "sic": "6798",
    "group": "Multi-Family Residential REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+   "state": "pending",
    "addedToIndex": "2001-12-03",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:03:45.638Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": false,
+     "detail": "5 fiscal years, 8 quarters; latest filed period 2026-09-30 not in data (data ends 2026-06-30)"
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "VRSK",
@@ -16833,10 +17884,52 @@
    "sic": "6798",
    "group": "Health Care REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+   "state": "covered",
    "addedToIndex": "2009-03-04",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:03:46.610Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "VTRS",
@@ -17143,10 +18236,53 @@
    "sic": "6798",
    "group": "Health Care REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+   "state": "covered-with-review",
    "addedToIndex": "2009-01-30",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:03:47.852Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   },
+   "review": "Net asset value is 0.39x the share price, outside 0.5x to 2x: the 6.43% cap rate against the 2.76% the price implies on in-place NOI."
   },
   {
    "ticker": "WFC",
@@ -17441,10 +18577,52 @@
    "sic": "6798",
    "group": "Timber REITs",
    "gicsSector": "Real Estate",
-   "state": "not-covered",
-   "reason": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
+   "state": "covered",
    "addedToIndex": "1979-10-01",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:03:48.677Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "sectorTraceable": {
+     "pass": true
+    },
+    "noi": {
+     "pass": true
+    },
+    "ffo": {
+     "pass": true
+    },
+    "debt": {
+     "pass": true
+    },
+    "units": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "entity": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "WYNN",
