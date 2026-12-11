@@ -30,7 +30,12 @@
     "metric": "priceEarnings",
     "words": "Price / LTM GAAP Net Income 17.9x (1)"
    }
-  ]
+  ],
+  "family": "pc",
+  "earningsOn": {
+   "label": "LTM adjusted",
+   "words": "Calculated using diluted adjusted earnings per common share"
+  }
  },
  {
   "id": "insurer-0000009346-2021-02-16",
@@ -67,7 +72,12 @@
     "metric": "priceEarnings",
     "words": "2021E Operating EPS (3)(5) $ 1.65 14.1x"
    }
-  ]
+  ],
+  "family": "pc",
+  "earningsOn": {
+   "label": "Mgmt 2021E operating",
+   "words": "publicly available market trading information and internal EPS estimates for the Company provided by the Company's management"
+  }
  },
  {
   "id": "insurer-0001267395-2018-08-28",
@@ -100,7 +110,12 @@
     "metric": "priceEarnings",
     "words": "Forecasts EPS 2018E 13.8x 15.3x NTM 12.7x 14.2x"
    }
-  ]
+  ],
+  "family": "pc",
+  "earningsOn": {
+   "label": "Mgmt NTM",
+   "words": "next twelve months ( NTM ) EPS for the period July 1, 2018 to June 30, 2019, each as provided by Aspen's management in the Forecasts"
+  }
  },
  {
   "id": "insurer-0000793547-2018-08-22",
@@ -137,7 +152,12 @@
     "metric": "priceEarnings",
     "words": "NTM EPS (IBES Median) 20.8x"
    }
-  ]
+  ],
+  "family": "pc",
+  "earningsOn": {
+   "label": "IBES NTM operating",
+   "words": "as a multiple of the estimated net operating earnings per share ( EPS ) for the Company for the four-quarter period"
+  }
  },
  {
   "id": "insurer-0001195933-2018-02-13",
@@ -179,7 +199,12 @@
     "metric": "priceEarnings",
     "words": "2018E EPS (IBES Median) 20.7 x"
    }
-  ]
+  ],
+  "family": "pc",
+  "earningsOn": {
+   "label": "IBES 2018E",
+   "words": "2018E EPS (IBES Median) 20.7 x"
+  }
  },
  {
   "id": "insurer-0001129633-2015-09-29",
@@ -213,7 +238,13 @@
     "metric": "priceToBookExAoci",
     "words": "6/30/15 GAAP Book Value Excluding accumulated other comprehensive income (\"AOCI\"): 0.47x"
    }
-  ]
+  ],
+  "family": "life",
+  "flag": {
+   "metric": "priceToBookExAoci",
+   "label": "A distressed sale",
+   "words": "a net loss for the year ended December 31, 2014 and a decline in holding company liquidity, primarily related to elevated expenses as a result of the restatement and remediation efforts"
+  }
  },
  {
   "id": "insurer-0001403385-2015-08-11",
@@ -246,7 +277,12 @@
     "metric": "priceEarnings",
     "words": "an implied P/E Ratio multiple of approximately 16.7x based on Symetra's estimated Adjusted Operating EPS for calendar year 2016, based on consensus equity research estimates as of August 6, 2015 and management projections"
    }
-  ]
+  ],
+  "family": "life",
+  "earningsOn": {
+   "label": "Consensus 2016E adj.",
+   "words": "based on Symetra's estimated Adjusted Operating EPS for calendar year 2016, based on consensus equity research estimates"
+  }
  },
  {
   "id": "insurer-0001079577-2015-07-23",
@@ -279,7 +315,12 @@
     "metric": "priceEarnings",
     "words": "Price to Operating Earnings Per Diluted Share (based on the median estimates from IBES) 2015E 20.7x 2016E 19.8x"
    }
-  ]
+  ],
+  "family": "life",
+  "earningsOn": {
+   "label": "IBES 2016E operating",
+   "words": "Price to Operating Earnings Per Diluted Share (based on the median estimates from IBES) 2015E 20.7x 2016E 19.8x"
+  }
  },
  {
   "id": "insurer-0000020171-2015-07-01",
@@ -321,7 +362,12 @@
     "metric": "priceEarnings",
     "words": "Assumed Merger Consideration/Chubb's Forward EPS: 2015E 17.3x 17.0x 2016E 16.2 16.0"
    }
-  ]
+  ],
+  "family": "pc",
+  "earningsOn": {
+   "label": "2016E operating",
+   "words": "EPS: means the relevant company's net operating income on a per share basis"
+  }
  },
  {
   "id": "insurer-0000888919-2015-06-10",
@@ -359,6 +405,11 @@
     "metric": "priceEarnings",
     "words": "Price to Diluted Operating Earnings Per Share (based on the median estimates from IBES) 2015E 19.3x 2016E 18.8x"
    }
-  ]
+  ],
+  "family": "pc",
+  "earningsOn": {
+   "label": "IBES 2016E operating",
+   "words": "Price to Diluted Operating Earnings Per Share (based on the median estimates from IBES) 2015E 19.3x 2016E 18.8x"
+  }
  }
 ]
