@@ -10,7 +10,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { useKindState } from "@/components/workspace/KindProvider";
 import { METHOD_LABEL, type BankHeadlineMethod, type BankSettings } from "@/workspace/kinds/bank";
 import { longDate, millions, money, moneyUnit, percent, perShare } from "@/workspace/format";
-import { assumptionRows, buildUpTable, excessSummaryRows, gridTable, IMPLIED_PRICE_COLUMNS, impliedRows, possessive, SUMMARY_COLUMN, withArticle } from "./tables";
+import { assumptionRows, buildUpTable, excessSummaryRows, gridTable, IMPLIED_PRICE_COLUMNS, impliedRows, ownRotce, possessive, SUMMARY_COLUMN, withArticle } from "./tables";
 import { priceLine, useBank, useBankEdit } from "./useBank";
 
 const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
@@ -38,7 +38,7 @@ export function BankValue() {
       build: buildUpTable(results),
       grid: gridTable(results),
       implied: impliedRows(results, quote),
-      assumptions: assumptionRows(settings, starting, fieldNotes, edit),
+      assumptions: assumptionRows(settings, starting, fieldNotes, edit, ownRotce(results)),
     };
     const before = previousResults && previous
       ? {
@@ -46,7 +46,7 @@ export function BankValue() {
           build: buildUpTable(previousResults),
           grid: gridTable(previousResults),
           implied: impliedRows(previousResults, quote),
-          assumptions: assumptionRows(previous, starting, fieldNotes, undefined),
+          assumptions: assumptionRows(previous, starting, fieldNotes, undefined, ownRotce(previousResults)),
         }
       : null;
     return { now, before };

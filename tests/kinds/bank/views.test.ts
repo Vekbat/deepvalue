@@ -21,6 +21,7 @@ import {
   impliedRows,
   keyFigureRows,
   memoRows,
+  ownRotce,
   payoutRows,
   peerTableRows,
   possessive,
@@ -102,6 +103,31 @@ describe("the overview's notes on the filings", () => {
     expect(shown.some((w) => w.code === "acquisition-since-year-end")).toBe(true);
     expect(shown.some((w) => w.code === "filing-supplement" && w.line === "sector:cet1Ratio")).toBe(true);
     expect(all.length - shown.length).toBeGreaterThan(100);
+  });
+});
+
+describe("the model's starting ROTCE, printed beside the company's own", () => {
+  it("BNY: the start and BNY's own 26.1% in one row, on the overview and on the Excess return tab, with the reason", () => {
+    const bny = cases.find((c) => c.ticker === "BNY")!;
+    const start = bny.results.settings.startingReturn;
+    const row = keyFigureRows(bny.results, bny.snapshot.financials, bny.snapshot.quote).find((r) => r.key === "startingAgainstOwn")!;
+    expect(row.label).toBe("Starting ROTCE in the model; BNY's own");
+    const cell = row.cells![0]!;
+    expect(cell.display).toBe(`${(start * 100).toFixed(1)}%; 26.1%`);
+    expect(cell.source.kind === "model" && cell.source.formula).toMatch(/^The model's start is on tangible equity held at the CET1 target, .+; BNY's own 26\.1% \(year to 2025-12-31\) adds back the deferred tax/);
+    const setting = assumptionRows(bny.results.settings, bny.defaults.settings, bny.defaults.fieldNotes ?? {}, undefined, ownRotce(bny.results)).find((r) => r.key === "startingReturn")!;
+    expect(setting.label).toBe("Starting ROTCE (BNY's own: 26.1%)");
+    expect(setting.cells![0]!.value).toBe(start);
+  });
+
+  it.each(BANKS)("%s: the row is there exactly where the filings tag or state the deferred tax", (ticker) => {
+    const c = cases.find((x) => x.ticker === ticker)!;
+    const rows = keyFigureRows(c.results, c.snapshot.financials, c.snapshot.quote);
+    const d = c.results.figures?.withDeferredTax ?? null;
+    const own = d ? (d.stated?.rotce ?? d.rotce) : null;
+    const row = rows.find((r) => r.key === "startingAgainstOwn");
+    expect(Boolean(row)).toBe(own !== null);
+    if (row && own !== null) expect(row.cells![0]!.display).toBe(`${(c.results.settings.startingReturn * 100).toFixed(1)}%; ${(own * 100).toFixed(1)}%`);
   });
 });
 

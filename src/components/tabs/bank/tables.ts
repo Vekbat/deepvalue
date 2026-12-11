@@ -223,6 +223,45 @@ function withDeferredTaxRows(f: NonNullable<BankResults["figures"]>, ticker: str
   ];
 }
 
+/** The company's own ROTCE (or, where it states none, the ROTCE with the deferred tax added back), to print beside the model's start. */
+export interface OwnRotce {
+  value: number;
+  /** "BNY's own", or "with the deferred tax added back". */
+  label: string;
+  /** One line: why the model's start and this figure differ. */
+  reason: string;
+}
+
+/** Where the filings tag or state the deferred tax on goodwill and intangibles: the figure the model's start is set beside. */
+export function ownRotce(results: BankResults): OwnRotce | null {
+  const d = results.figures?.withDeferredTax;
+  if (!d) return null;
+  const stated = d.stated?.rotce ?? null;
+  const value = stated ?? d.rotce;
+  if (!finite(value)) return null;
+  const t = results.ticker;
+  const model =
+    results.capital.excessAdded !== 0
+      ? "on tangible equity held at the CET1 target, the excess's own yield taken out, with goodwill and intangibles deducted in full"
+      : "on all tangible common equity, with goodwill and intangibles deducted in full";
+  return stated !== null
+    ? { value, label: `${t}'s own`, reason: `The model's start is ${model}; ${t}'s own ${percent(value)} (year to ${d.stated!.asOf}) adds back the deferred tax on them and is on earnings before the amortisation of intangibles.` }
+    : { value, label: "with the deferred tax added back", reason: `The model's start is ${model}; the ${percent(value)} beside it adds back the deferred tax on them, as many banks' own definitions do.` };
+}
+
+/** The model's starting ROTCE and the company's own in one row, where the filings give the add-back. */
+function startAgainstOwnRows(results: BankResults): SheetRow[] {
+  const own = ownRotce(results);
+  if (!own) return [];
+  return [
+    {
+      key: "startingAgainstOwn",
+      label: `Starting ROTCE in the model; ${own.label}`,
+      cells: [{ value: null, kind: "percent", display: `${percent(results.settings.startingReturn)}; ${percent(own.value)}`, source: { kind: "model", formula: own.reason } }],
+    },
+  ];
+}
+
 export function keyFigureRows(results: BankResults, company: CompanyFinancials, quote: MarketQuote | null): SheetRow[] {
   const f = results.figures;
   const s = latestStatement(company);
@@ -260,6 +299,7 @@ export function keyFigureRows(results: BankResults, company: CompanyFinancials, 
       ],
     },
     ...withDeferredTaxRows(f, results.ticker),
+    ...startAgainstOwnRows(results),
     { key: "roe", label: "Return on common equity", cells: [derivedCell(f.roe.returnOnBook, "percent", "Net income to common ÷ average common equity.", 1)] },
     {
       key: "nim",
@@ -741,7 +781,7 @@ const SETTING_LABEL: Record<SettingKey, string> = {
 };
 
 /** The excess return's settings, each editable, each with the note on why it starts where it does. */
-export function assumptionRows(settings: BankSettings, defaults: BankSettings, fieldNotes: Record<string, string>, edit: BankEdit | undefined): SheetRow[] {
+export function assumptionRows(settings: BankSettings, defaults: BankSettings, fieldNotes: Record<string, string>, edit: BankEdit | undefined, own: OwnRotce | null = null): SheetRow[] {
   const basis = (key: SettingKey, fallback: string): string => {
     const note = fieldNotes[key] ?? fieldNotes[key === "holdYears" ? "fadeEndYear" : key === "terminalGrowth" ? "fadeEndYear" : key];
     const changed = settings[key] !== defaults[key];
@@ -764,7 +804,13 @@ export function assumptionRows(settings: BankSettings, defaults: BankSettings, f
   const rows: SheetRow[] = [
     { key: "section-return", label: "Return on tangible equity" },
     row("costOfEquity", "percent", { min: settings.terminalGrowth + 0.005, max: 0.25, decimals: 2, rangeNote: `it must stay above terminal growth, ${percent(settings.terminalGrowth, 2)}` }, "CAPM on the peers' levered beta."),
-    row("startingReturn", "percent", { min: -0.5, max: 1, decimals: 1 }, "Measured from the filings."),
+    own
+      ? {
+          key: "startingReturn",
+          label: `${SETTING_LABEL.startingReturn} (${own.label}: ${percent(own.value)})`,
+          cells: [inputCell(settings.startingReturn, "percent", `${own.reason} ${basis("startingReturn", "Measured from the filings.")}`, edit ? set("startingReturn") : undefined, { min: -0.5, max: 1, decimals: 1 })],
+        }
+      : row("startingReturn", "percent", { min: -0.5, max: 1, decimals: 1 }, "Measured from the filings."),
     row("terminalReturn", "percent", { min: -0.2, max: 0.6, decimals: 1 }, "The return the bank settles at."),
     row("holdYears", "number", { min: 0, max: settings.fadeEndYear, rangeNote: `it cannot pass the year the fade ends, ${settings.fadeEndYear}` }, "Years 1 to 5 at the starting return."),
     row("fadeEndYear", "number", { min: 1, max: 30 }, "A straight fade to the terminal return by year 10."),
