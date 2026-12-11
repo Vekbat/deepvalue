@@ -14,8 +14,9 @@
 
 import { methodWords } from "@/components/tabs/parts/cells";
 import { holdingsSummaryRows, holdingsTable, HOLDINGS_COLUMNS, LBO_ASSUMPTION_COLUMNS, LBO_SUMMARY_COLUMN, lboAssumptionRows, lboSummaryRows, lboYearTable } from "@/components/tabs/parts/lboTables";
-import { benchmarkTables, crossCheckNotes, crossCheckRows, IMPLIED_COLUMNS, notAPartsStatementWords, partsStatementLines, peerTableFor, peerTableRows, reconciliationTable, segmentTable } from "@/components/tabs/parts/tables";
+import { benchmarkTables, crossCheckNotes, crossCheckRows, IMPLIED_COLUMNS, notAPartsStatementWords, partsStatementLines, peerTableFor, peerTableRows, reconciliationTable, segmentGapNotes, segmentTable } from "@/components/tabs/parts/tables";
 import { gridTable } from "@/components/tabs/parts/valueTables";
+import type { SheetRow } from "@/components/ui/Sheet";
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
 import { kindWarnings } from "@/workspace/kinds";
@@ -392,8 +393,11 @@ function buildSegments(input: PartsWorkbookInput): SheetModel {
     setValue(sheet, "A4", "No segment or parts lines are saved for this company.", { role: "note" });
     return sheet;
   }
-  const row = writeTable(sheet, 4, "Segments and parts lines by fiscal year", moneyUnit(), table) + 1;
-  if (recon.rows.length) writeTable(sheet, row, "Reconciliation of the segments to the consolidated figure", moneyUnit(), recon);
+  // A year with a gap in the segments' earnings is a numbered note on the sums, as on the Financials tab.
+  const gaps = segmentGapNotes(input.company).map((text, i) => ({ mark: String(i + 1), text }));
+  const marked = (rows: SheetRow[], key: string): SheetRow[] => (gaps.length ? rows.map((r) => (r.key === key ? { ...r, marks: gaps.map((g) => g.mark) } : r)) : rows);
+  const row = writeTable(sheet, 4, "Segments and parts lines by fiscal year", moneyUnit(), { ...table, rows: marked(table.rows, "earnings-sum") }, gaps) + 1;
+  if (recon.rows.length) writeTable(sheet, row, "Reconciliation of the segments to the consolidated figure", moneyUnit(), { ...recon, rows: marked(recon.rows, "sum") }, gaps);
   return sheet;
 }
 

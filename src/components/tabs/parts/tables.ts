@@ -20,10 +20,12 @@ import type { FigureSource } from "@/workspace/store";
 import { periodLabel, type StatementLines, type StatementName } from "@/workspace/tables/statements";
 import { tape, term, type TermForm } from "@/workspace/terms";
 import {
+  amount,
   derivedCell,
   finite,
   lineCell,
   lineOf,
+  listed as listedWords,
   m,
   marketCell,
   MILLION,
@@ -208,6 +210,37 @@ export function segmentTable(company: CompanyFinancials, view: PeriodView): { co
 }
 
 /** The segments' earnings added up against the total the segment note gives, and the consolidated figure it reconciles to, by fiscal year. */
+/**
+ * The years the segment earnings have a gap, each in a sentence for a numbered note (design fix 14): a year with no
+ * segment's earnings tagged though their revenue is (Berkshire's FY2021), and a year where a segment the others report
+ * has no tagged figure, so the segments add to less than the note's total (Blackstone's FY2021, without Multi-Asset
+ * Investing). The sentences say what the filings tag, not why.
+ */
+export function segmentGapNotes(company: CompanyFinancials): string[] {
+  const periods = partsPeriods(company, "annual");
+  const ids = segmentIds(periods);
+  const notes: string[] = [];
+  for (const p of periods) {
+    const label = periodLabel(p);
+    const earning = p.segments.filter((s) => s.earnings);
+    if (!earning.length) {
+      if (p.segments.some((s) => s.revenue)) notes.push(`${label}: no segment's earnings are tagged in the filings for that year, though their revenue is, so the earnings and their sum are dashes.`);
+      continue;
+    }
+    const missing = ids.filter((id) => !segmentOf(p, id.id)?.earnings && periods.some((other) => segmentOf(other, id.id)?.earnings));
+    const total = lineOf(p, "segmentEarningsTotal");
+    if (!missing.length || !total) continue;
+    const gap = total.value - earning.reduce((sum, s) => sum + s.earnings!.value, 0);
+    // A segment not yet held that year (Berkshire's Pilot in FY2022) leaves no gap: the segments still add to the total.
+    if (Math.abs(gap) <= 0.005 * Math.max(Math.abs(total.value), 1)) continue;
+    const names = listedWords(missing.map((x) => x.name));
+    notes.push(
+      `${label}: ${names} ${missing.length === 1 ? "has" : "have"} no tagged figure for that year, so the ${earning.length === 1 ? "one segment tagged adds" : `${earning.length} segments tagged add`} to ${amount(Math.abs(gap))} ${gap >= 0 ? "less" : "more"} than the total the segment note gives.`,
+    );
+  }
+  return notes;
+}
+
 export function reconciliationTable(company: CompanyFinancials): { columns: SheetColumn[]; rows: SheetRow[] } {
   const periods = partsPeriods(company, "annual");
   const sums = periods.map((p) => {

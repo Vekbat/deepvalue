@@ -3,12 +3,12 @@
 import { useMemo, useState } from "react";
 import { Exhibit } from "@/components/ui/Exhibit";
 import { Segmented } from "@/components/ui/Segmented";
-import { Sheet } from "@/components/ui/Sheet";
+import { Sheet, type SheetRow } from "@/components/ui/Sheet";
 import { annotate, caveatsFor } from "@/workspace/caveats";
 import { moneyUnit, percent } from "@/workspace/format";
 import { statementTables } from "@/workspace/tables/statements";
 import { amount, possessive } from "./cells";
-import { commonMeasure, notAPartsStatementWords, partsPeriods, partsStatementLines, reconciliationTable, segmentTable, type PeriodView } from "./tables";
+import { commonMeasure, notAPartsStatementWords, partsPeriods, partsStatementLines, reconciliationTable, segmentGapNotes, segmentTable, type PeriodView } from "./tables";
 import { filingsLine, useParts } from "./useParts";
 
 /** Each segment's figures by period and the parts lines, the reconciliation to the consolidated total, then the three base statements. */
@@ -16,6 +16,10 @@ export function PartsFinancials() {
   const { company, results, sources } = useParts();
   const [view, setView] = useState<PeriodView>("annual");
   const segments = useMemo(() => segmentTable(company, view), [company, view]);
+  // A year with a gap in the segments' earnings (a segment, or every segment, not tagged) is a numbered note on the sums.
+  const gaps = useMemo(() => segmentGapNotes(company).map((text, i) => ({ mark: String(i + 1), text })), [company]);
+  const marks = gaps.map((gap) => gap.mark);
+  const markSum = (rows: SheetRow[], key: string): SheetRow[] => (marks.length ? rows.map((row) => (row.key === key ? { ...row, marks } : row)) : rows);
   const reconciliation = useMemo(() => reconciliationTable(company), [company]);
   const statements = useMemo(() => {
     const caveats = caveatsFor(company, []);
@@ -65,10 +69,11 @@ export function PartsFinancials() {
         title={segmentsTitle}
         description={`Each segment's ${measure ? measure.toLowerCase() : "earnings on its own measure"} and revenue as the segment note gives them${results.family === "conglomerate" ? ", with the interest, depreciation and debt it states for a segment" : ""}; then the lines the parts are valued on, and the claims and shares the bridge reads.`}
         actions={toggle}
+        notes={view === "annual" ? gaps : undefined}
         source={source}
       >
         {segments.rows.length > 0 ? (
-          <Sheet startAtEnd id={`parts-segments-${view}`} caption="Segments and parts lines" unit={moneyUnit()} columns={segments.columns} rows={segments.rows} />
+          <Sheet startAtEnd id={`parts-segments-${view}`} caption="Segments and parts lines" unit={moneyUnit()} columns={segments.columns} rows={view === "annual" ? markSum(segments.rows, "earnings-sum") : segments.rows} />
         ) : (
           <p className="max-w-[60ch] text-ink-2">No segment or parts lines are filed for {view === "annual" ? "any fiscal year" : "any quarter"}.</p>
         )}
@@ -77,10 +82,11 @@ export function PartsFinancials() {
         id="parts-reconciliation"
         title={reconTitle}
         description="The segment note's own reconciliation: its segments added up, against the total it gives, then the consolidated figure it reconciles that total to. The gap between the two is what the company's segment measure leaves out."
+        notes={gaps}
         source={source}
       >
         {reconciliation.rows.length > 0 ? (
-          <Sheet startAtEnd id="parts-reconciliation" caption="Reconciliation of the segments" unit={moneyUnit()} columns={reconciliation.columns} rows={reconciliation.rows} />
+          <Sheet startAtEnd id="parts-reconciliation" caption="Reconciliation of the segments" unit={moneyUnit()} columns={reconciliation.columns} rows={markSum(reconciliation.rows, "sum")} />
         ) : (
           <p className="max-w-[60ch] text-ink-2">The segment note&rsquo;s total is not filed for any fiscal year.</p>
         )}

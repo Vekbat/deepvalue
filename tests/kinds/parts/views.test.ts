@@ -7,6 +7,7 @@ import { excludedParts, methodShort, methodWords, negativePartWords, valueTitle 
 import { holdingsSummaryRows, holdingsTable, lboAssumptionRows, lboSummaryRows, lboYearTable } from "@/components/tabs/parts/lboTables";
 import {
   crossCheckNotes,
+  segmentGapNotes,
   foldedPeers,
   peerTableFor,
   memoWords,
@@ -426,6 +427,25 @@ describe("the parts' notes (design fix 12)", () => {
         expect(note.length, `${c.ticker} ${key}`).toBeLessThanOrEqual(900);
       }
     }
+  });
+});
+
+describe("the segment gaps (design fix 14)", () => {
+  it("note Berkshire's FY2021 with no segment earnings tagged and Blackstone's FY2021 without Multi-Asset Investing, on the tab and in the workbook", () => {
+    expect(segmentGapNotes(byTicker("BRK-B").snapshot.financials)).toEqual([
+      "FY2021: no segment's earnings are tagged in the filings for that year, though their revenue is, so the earnings and their sum are dashes.",
+    ]);
+    expect(segmentGapNotes(byTicker("BX").snapshot.financials)).toEqual([
+      "FY2021: Multi-Asset Investing has no tagged figure for that year, so the 3 segments tagged add to $397 million less than the total the segment note gives.",
+    ]);
+    for (const ticker of ["KKR", "APO"]) expect(segmentGapNotes(byTicker(ticker).snapshot.financials), ticker).toEqual([]);
+    // Ares tags only its Other segment for FY2021 and FY2022: the note says so, with the gap.
+    expect(segmentGapNotes(byTicker("ARES").snapshot.financials)).toEqual([
+      "FY2021: Credit Group, Real Assets Group, Secondaries Group and Private Equity Group have no tagged figure for that year, so the one segment tagged adds to $1,032 million less than the total the segment note gives.",
+      "FY2022: Credit Group, Real Assets Group, Secondaries Group and Private Equity Group have no tagged figure for that year, so the one segment tagged adds to $1,444 million less than the total the segment note gives.",
+    ]);
+    const sheet = findSheet(buildPartsWorkbook(workbookInput(byTicker("BX"))), PARTS_SHEET.segments);
+    expect([...sheet.cells.values()].some((cell) => String(cell.value ?? "").includes("Multi-Asset Investing has no tagged figure"))).toBe(true);
   });
 });
 
