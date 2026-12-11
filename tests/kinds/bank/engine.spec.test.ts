@@ -77,6 +77,17 @@ describe("families and the method each leads with", () => {
     expect(results.headline.method).toBe("P/TBV against peers");
     expect(results.headline.perShare).toBeCloseTo(1.95 * (287_102 / 2_696.2), 9);
   });
+
+  it("says the company's own share count is missing, not its peers, when P/TBV cannot value it", () => {
+    const company = jpmCompany();
+    const block = company.sector!;
+    if (block.kind !== "bank") throw new Error("bank");
+    block.annual.at(-1)!.sharesOutstanding = null;
+    company.annual.balanceSheets = company.annual.balanceSheets.map((sheet) => ({ ...sheet, sharesOutstanding: null }));
+    const { results } = run(company, quote, withPeers(bare("RKT", "Commercial & Residential Mortgage Finance")));
+    expect(results.figures!.tangibleBookPerShare).toBeNull();
+    expect(results.headline.fellBack).toBe("No tangible book per share (shares outstanding not filed): the excess return leads.");
+  });
 });
 
 describe("comparables", () => {

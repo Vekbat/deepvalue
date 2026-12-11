@@ -657,12 +657,23 @@ function headlineOf(settings: BankSettings, excessReturn: ExcessReturnResult, gr
     const r = comps.priceEarnings;
     if (r) return { perShare: r.mid, method: METHOD_LABEL.priceEarnings, low: r.low, high: r.high, fellBack: null };
     const eps = figures?.earningsPerShare ?? null;
-    return fromExcess(eps !== null && eps <= 0 ? "Earnings are not positive, so P/E cannot value the shares: the excess return leads." : "Too few peers have a P/E: the excess return leads.");
+    return fromExcess(
+      eps === null
+        ? `No earnings per share (${figures?.dilutedShares ? "no earnings to common" : "no share count"} filed): the excess return leads.`
+        : eps <= 0
+          ? "Earnings are not positive, so P/E cannot value the shares: the excess return leads."
+          : "Too few peers have a P/E: the excess return leads.",
+    );
   }
   if (settings.headline === "priceToTangibleBook") {
     const r = comps.priceToTangibleBook;
     if (r) return { perShare: r.mid, method: METHOD_LABEL.priceToTangibleBook, low: r.low, high: r.high, fellBack: null };
-    return fromExcess("Too few peers have a P/TBV: the excess return leads.");
+    // The peers' range needs the company's own tangible book per share: without it, say that rather than blame the peers.
+    return fromExcess(
+      (figures?.tangibleBookPerShare ?? null) === null
+        ? `No tangible book per share (${figures?.shares ? "no tangible common equity" : "shares outstanding not"} filed): the excess return leads.`
+        : "Too few peers have a P/TBV: the excess return leads.",
+    );
   }
   return fromExcess(null);
 }
