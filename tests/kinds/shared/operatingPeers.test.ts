@@ -24,12 +24,12 @@ vi.mock("@/workspace/kinds/index", () => ({ specFor: () => ({ defaults: () => ({
 const { assembleKindWorkspace, operatingPeerFigures } = await import("@/workspace/kinds/load");
 
 describe("an operating company among a kind company's peers", () => {
-  it("brings its P/E from the saved operating multiples, marked operating; a peer with kind figures keeps them", () => {
+  it("brings its P/E, P/B and yield from the saved operating multiples, marked operating; a peer with kind figures keeps them", () => {
     const figures = operatingPeerFigures(["trow", "IVZ", "PRU", "NOT-SAVED"]);
     expect(Object.keys(figures)).toEqual(["TROW", "IVZ"]);
-    expect(figures.TROW).toEqual({ ticker: "TROW", name: "T. Rowe Price", kind: "operating", price: 101.33, priceAsOf: "2026-12-08", figures: { priceEarnings: 9.88 } });
+    expect(figures.TROW).toEqual({ ticker: "TROW", name: "T. Rowe Price", kind: "operating", price: 101.33, priceAsOf: "2026-12-08", figures: { priceEarnings: 9.88, priceToBook: 1.9, dividendYield: 0.0528 } });
     // Invesco lost money over the twelve months: no P/E, said as null, not left out.
-    expect(figures.IVZ!.figures).toEqual({ priceEarnings: null });
+    expect(figures.IVZ!.figures).toEqual({ priceEarnings: null, priceToBook: 1.25, dividendYield: 0.0304 });
   });
 
   it("reaches the insurer's comparables beside its insurer peers, one source per figure", async () => {
