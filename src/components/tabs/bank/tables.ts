@@ -404,7 +404,7 @@ export function keyFigureRows(results: BankResults, company: CompanyFinancials, 
     { key: "section-capital", label: "Capital" },
     {
       key: "cet1",
-      label: "CET1 ratio",
+      label: "Common equity tier 1 (CET1) ratio",
       style: "total",
       cells: [
         s.cet1Capital && s.riskWeightedAssets
@@ -444,7 +444,7 @@ export function keyFigureRows(results: BankResults, company: CompanyFinancials, 
       { key: "pe", label: "Price to earnings", cells: [modelCell(own.priceEarnings, "multiple", "Share price ÷ earnings per share (net income to common ÷ diluted shares).", 1)] },
       { key: "pb", label: "Price to book", cells: [modelCell(own.priceToBook, "multiple", "Share price ÷ book value per share.", 2)] },
       { key: "yield", label: "Dividend yield", cells: [modelCell(own.dividendYield, "percent", "Dividends declared per share ÷ share price.", 2)] },
-      { key: "marketValue", label: "Equity market value ($ millions)", cells: [modelCell(finite(results.marketValue) ? results.marketValue / MILLION : null, "millions", "Share price × shares outstanding.", 0)] },
+      { key: "marketValue", label: "Equity market value", cells: [modelCell(finite(results.marketValue) ? results.marketValue / MILLION : null, "millions", "Share price × shares outstanding.", 0)] },
     );
   }
   // The company's own multiples against its peers' medians, always shown, whichever method leads.
@@ -479,12 +479,35 @@ export const withArticle = (figure: string): string => `${/^(8|1[18](?!\d))/.tes
 /** A name's possessive: "Goldman Sachs'", "PNC Financial Services'", "JPMorgan Chase's". */
 export const possessive = (name: string): string => (/s$/i.test(name) ? `${name}'` : `${name}'s`);
 
+/** A method's name with its multiple spelled out, for its first use on a page: "price to earnings (P/E) against peers". */
+export const plainMethod = (method: string): string =>
+  method.replace(/^P\/E\b/, "price to earnings (P/E)").replace(/^P\/TBV\b/, "price to tangible book (P/TBV)");
+
+/**
+ * What each bar of the overview's chart is, in plain words: the spec labels its ranges in a banker's shorthand
+ * (P/TBV against ROTCE, Deal P / E), which a reader outside a bank cannot read.
+ */
+const PLAIN_RANGE_LABEL: Record<string, string> = {
+  excessReturn: "Excess return on tangible book",
+  ptbvOnRotce: "Peers' price to tangible book, for its return",
+  priceToTangibleBook: "Peers' price to tangible book",
+  priceEarnings: "Peers' price to earnings",
+  dealPriceToTangibleBook: "Deals' price to tangible book",
+  dealPriceEarnings: "Deals' price to earnings",
+};
+export const plainRangeLabel = (range: { id: string; label: string }): string => PLAIN_RANGE_LABEL[range.id] ?? range.label;
+
+/** The overview's one line on the shorthand the bank tabs use, so each is in plain words where it is first met. */
+export const BANK_TERMS =
+  "ROTCE is the return on tangible common equity: earnings to common shareholders over their equity less goodwill and intangibles. P/TBV is the share price over that tangible book per share. CET1 is common equity tier 1 capital over risk-weighted assets, the regulator's measure of a bank's capital.";
+
 /** The headline sentence of the overview, from the results. */
 export function valueTitle(results: BankResults, name: string, quote: MarketQuote | null): string {
   const value = results.headline.perShare;
-  if (!finite(value)) return `${name} cannot be valued on ${results.headline.method} from its filings`;
+  const method = plainMethod(results.headline.method);
+  if (!finite(value)) return `${name} cannot be valued on ${method} from its filings`;
   const price = quote && finite(quote.price) && quote.price > 0 ? quote.price : null;
-  const lead = `${name} is valued at ${perShare(value)} a share on ${results.headline.method}`;
+  const lead = `${name} is valued at ${perShare(value)} a share on ${method}`;
   if (price === null) return `${lead}, in a range of ${perShare(results.headline.low)} to ${perShare(results.headline.high)}`;
   const gap = value / price - 1;
   return `${lead}, ${percent(Math.abs(gap), 0)} ${gap >= 0 ? "above" : "below"} the ${perShare(price)} ${quote!.manual ? "share price entered" : "market price"}`;
@@ -1097,7 +1120,7 @@ export function impliedRows(results: BankResults, quote: MarketQuote | null): Sh
       label: "Terminal ROTCE in use",
       cells: [inputCell(s.terminalReturn, "percent", "A setting above.", undefined, { decimals: 1 }), modelCell(finite(implied) ? s.terminalReturn - implied : null, "percent", "Terminal ROTCE − the ROTCE the price implies.", 1)],
     },
-    { key: "measured", label: "ROTCE as filed, latest twelve months", cells: [derivedCell(results.figures?.rotce.returnOnBook, "percent", "Net income to common ÷ average tangible common equity.", 1), null] },
+    { key: "measured", label: "ROTCE as filed, on all tangible common equity", cells: [derivedCell(results.figures?.rotce.returnOnBook, "percent", "Net income to common ÷ average tangible common equity.", 1), null] },
   ];
 }
 

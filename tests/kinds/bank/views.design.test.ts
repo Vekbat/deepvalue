@@ -1,7 +1,7 @@
 // The bank views' design fixes (K11): what a phone and a non-specialist reader see, on all 26 saved banks.
 
 import { describe, expect, it } from "vitest";
-import { ACQUIRER_LENGTH, bankStatementRows, buildUpTable, phoneBuildUpKeys, withColumns, DEAL_COLUMNS, dealRows, isMemoFigure, shortName, MEMO_FIGURE_LENGTH, memoRows, memoWords, NOT_A_BANK_STATEMENT_LINE } from "@/components/tabs/bank/tables";
+import { ACQUIRER_LENGTH, BANK_TERMS, plainMethod, plainRangeLabel, bankStatementRows, buildUpTable, phoneBuildUpKeys, withColumns, DEAL_COLUMNS, dealRows, isMemoFigure, shortName, MEMO_FIGURE_LENGTH, memoRows, memoWords, NOT_A_BANK_STATEMENT_LINE } from "@/components/tabs/bank/tables";
 import { BANK_SHEET, buildBankWorkbook } from "@/export/kinds/bank";
 import { findSheet } from "@/export/model";
 import { statementTables } from "@/workspace/tables/statements";
@@ -107,5 +107,17 @@ describe("the excess return build-up on a phone", () => {
       const whole = full.rows[i]!;
       expect(row.cells).toEqual(keys.map((key) => whole.cells![full.columns.findIndex((c) => c.key === key)] ?? null));
     }
+  });
+});
+
+describe("plain words on the overview", () => {
+  it("spells out each multiple and names every chart bar without a banker's shorthand", () => {
+    expect(plainMethod("P/E against peers")).toBe("price to earnings (P/E) against peers");
+    expect(plainMethod("P/TBV against peers")).toBe("price to tangible book (P/TBV) against peers");
+    expect(plainMethod("excess return on tangible book")).toBe("excess return on tangible book");
+    for (const c of cases) {
+      for (const range of bankSpec.footballRows(c.results, c.context, c.snapshot.quote)) expect(plainRangeLabel(range)).not.toMatch(/ROTCE|P ?\/ ?TBV|P ?\/ ?E\b|CET1/);
+    }
+    for (const term of ["ROTCE", "P/TBV", "CET1"]) expect(BANK_TERMS).toContain(`${term} is`);
   });
 });

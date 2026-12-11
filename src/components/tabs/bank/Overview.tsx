@@ -7,10 +7,11 @@ import { RangeChart, type RangeRow } from "@/components/ui/RangeChart";
 import { Sheet, type SheetColumn, type SheetRow } from "@/components/ui/Sheet";
 import { METHOD_LABEL, METHOD_ORDER, type ValuationMethod, type ValuationRange } from "@/engines/football/engine";
 import type { MarketQuote } from "@/data/providers/types";
+import { moneyUnit } from "@/workspace/format";
 import type { BankResults } from "@/workspace/kinds/bank";
 import type { KindSpec } from "@/workspace/kinds/types";
 import type { ViewId } from "../kinds";
-import { bankWarning, keyFigureRows, modelCell, overviewNotices, possessive, valueTitle, withArticle } from "./tables";
+import { BANK_TERMS, bankWarning, keyFigureRows, modelCell, overviewNotices, plainMethod, plainRangeLabel, possessive, valueTitle, withArticle } from "./tables";
 import { filingsLine, priceLine, useBank } from "./useBank";
 
 const COLUMNS: SheetColumn[] = [
@@ -25,7 +26,7 @@ function methodRows(results: BankResults, ranges: ValuationRange[], quote: Marke
   const rows: SheetRow[] = [
     {
       key: "headline",
-      label: `Value per share: ${h.method}`,
+      label: `Value per share: ${plainMethod(h.method)}`,
       style: "total",
       cells: [
         modelCell(h.low, "perShare", `The low end of ${h.method}: see the ${h.method.startsWith("excess") ? "Excess return" : "Comps"} tab.`),
@@ -39,13 +40,14 @@ function methodRows(results: BankResults, ranges: ValuationRange[], quote: Marke
   }
   for (const range of ranges) {
     const market = range.method === "market";
+    const label = plainRangeLabel(range);
     const source = (value: number | null) =>
       market && quote
         ? value === null
-          ? null
+          ? { value: null, kind: "perShare" as const, source: { kind: "missing" as const, reason: "A trading range has a low and a high; it has no value between them to show." } }
           : { value, kind: "perShare" as const, source: { kind: "market" as const, source: quote.source, asOf: quote.asOf } }
-        : modelCell(value, "perShare", `${range.label}: ${range.basis}.`);
-    rows.push({ key: range.id, label: range.label, cells: [source(range.low), source(range.mid), source(range.high)] });
+        : modelCell(value, "perShare", `${label}: ${range.basis}.`);
+    rows.push({ key: range.id, label, cells: [source(range.low), source(range.mid), source(range.high)] });
   }
   return rows;
 }
@@ -64,7 +66,7 @@ export function BankOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
     .filter((range) => !hidden.includes(range.method))
     .map((range) => ({
       key: range.id,
-      label: range.label,
+      label: plainRangeLabel(range),
       basis: range.basis,
       low: range.low,
       high: range.high,
@@ -86,7 +88,7 @@ export function BankOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
   const f = results.figures;
   const period = f ? (f.latest.isLtm ? "the last twelve months" : f.latest.label) : "the latest period";
   const figuresTitle = f
-    ? `${name} earned ${f.rotce.returnOnBook !== null ? `${withArticle(`${(f.rotce.returnOnBook * 100).toFixed(1)}%`)} return` : "an unmeasured return"} on tangible common equity over ${period}${f.cet1Ratio !== null ? `, with ${withArticle(`${(f.cet1Ratio * 100).toFixed(1)}%`)} CET1 ratio` : ""}`
+    ? `${name} earned ${f.rotce.returnOnBook !== null ? `${withArticle(`${(f.rotce.returnOnBook * 100).toFixed(1)}%`)} return` : "an unmeasured return"} on tangible common equity over ${period}${f.cet1Ratio !== null ? `, with ${withArticle(`${(f.cet1Ratio * 100).toFixed(1)}%`)} common equity tier 1 (CET1) ratio` : ""}`
     : `${possessive(name)} filings give no bank lines`;
 
   return (
@@ -94,13 +96,13 @@ export function BankOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
       <Exhibit
         lead
         title={valueTitle(results, name, quote)}
-        description={chartRows.length ? "Value per share by method. The tick marks the value on the settings in use, or the median of the peers or deals. Select a bar to see how its figure is reached." : undefined}
+        description={`${chartRows.length ? "Value per share by method. The tick marks the value on the settings in use, or the median of the peers or deals. Select a bar to see how its figure is reached. " : ""}${BANK_TERMS}`}
         actions={
           <>
-            <TextButton onClick={() => onOpen("dcf")}>Open the excess return</TextButton>
+            <TextButton onClick={() => onOpen("dcf")}>Open the excess return valuation</TextButton>
             <TextButton onClick={() => onOpen("comps")}>Open the comps</TextButton>
             <TextButton onClick={() => onOpen("precedents")}>Open the precedents</TextButton>
-            <TextButton onClick={() => onOpen("lbo")}>Open the capital</TextButton>
+            <TextButton onClick={() => onOpen("lbo")}>Open the capital and credit stress</TextButton>
           </>
         }
         source={`Source: model output on the settings in each tab; peers' and deals' multiples from their filings.${priceLine(quote)}`}
@@ -148,7 +150,7 @@ export function BankOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
 
       <div className="grid grid-cols-2 gap-x-8 max-[82.5rem]:grid-cols-1">
         <Exhibit title={figuresTitle} source={`${filingsLine(sources.demoFinancials, company.source.retrievedAt)}${priceLine(quote)}`}>
-          <Sheet compact id="bank-overview-figures" caption="The key bank figures" columns={[{ key: "period", label: f?.latest.label === "LTM" ? "Last twelve months" : (f?.latest.label ?? "Latest") }]} rows={figures} />
+          <Sheet compact id="bank-overview-figures" caption="The key bank figures" unit={moneyUnit()} columns={[{ key: "period", label: f?.latest.label === "LTM" ? "Last twelve months" : (f?.latest.label ?? "Latest") }]} rows={figures} />
         </Exhibit>
 
         <Exhibit
