@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { filingUrl } from "@/data/model";
 import { EdgarClient } from "@/data/providers/edgar/client";
-import { EdgarProvider, factsOfFiling, latestFiledPeriod } from "@/data/providers/edgar/provider";
+import { EdgarProvider, factsOfFiling, instanceAsCompanyFacts, latestFiledPeriod } from "@/data/providers/edgar/provider";
 import { FmpMarketDataProvider } from "@/data/providers/fmp";
 import { CompanyNotFoundError, ProviderUnavailableError } from "@/data/providers/types";
 import {
@@ -349,6 +349,37 @@ describe("filings the SEC lists under a co-registrant", () => {
       EarningsPerShareDiluted: { unit: "USD/shares", rows: [row("A", 1.38)] },
     });
     expect(factsOfFiling("A", disagree, own)).toBeNull();
+  });
+
+  it("counts EPS from continuing operations as the parent's EPS (Kimco, Regency)", () => {
+    const coFiler = facts({
+      Revenues: { rows: [row("A", 4_357_000_000), row("A", 4_103_000_000, "2025-04-01", "2025-06-30")] },
+      IncomeLossFromContinuingOperationsPerDilutedShare: { unit: "USD/shares", rows: [row("A", 0.41)] },
+    });
+    expect(factsOfFiling("A", coFiler, own)).toMatchObject({ compared: 1, agreed: 1 });
+  });
+
+  it("turns a filing's instance into company facts: plain us-gaap, dei and srt figures, one per period, conflicts dropped", () => {
+    const fact = (concept: string, value: number | null, unit: string | null, end: string, start?: string, dimensions: Record<string, string> = {}) => ({
+      concept, value, unit, end, ...(start ? { start } : {}), decimals: "-6", dimensions,
+    });
+    const read = {
+      cik: "1", accession: "A", form: "10-Q", filed: "2026-11-05",
+      facts: [
+        fact("us-gaap:Revenues", 10, "USD", "2026-09-30", "2026-07-01"),
+        fact("us-gaap:Revenues", 10, "USD", "2026-09-30", "2026-07-01"),
+        fact("us-gaap:Revenues", 4, "USD", "2026-09-30", "2026-07-01", { "srt:SegmentsAxis": "x:A" }),
+        fact("us-gaap:Assets", 5, "USD", "2026-09-30"),
+        fact("us-gaap:Assets", 6, "USD", "2026-09-30"),
+        fact("dei:EntityCommonStockSharesOutstanding", 7, "shares", "2026-10-31"),
+        fact("c:Own", 8, "USD", "2026-09-30"),
+      ],
+    };
+    const out = instanceAsCompanyFacts(read as Parameters<typeof instanceAsCompanyFacts>[0]);
+    expect(out.facts["us-gaap"]!.Revenues!.units!.USD!.map((r) => r.val)).toEqual([10]);
+    expect(out.facts["us-gaap"]!.Assets).toBeUndefined();
+    expect(out.facts.dei!.EntityCommonStockSharesOutstanding!.units!.shares![0]!.val).toBe(7);
+    expect(out.facts.c).toBeUndefined();
   });
 
   it("reads the latest period the company filed a 10-K or 10-Q for", () => {
