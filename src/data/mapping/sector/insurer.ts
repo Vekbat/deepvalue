@@ -358,6 +358,44 @@ export function yearDividendsFromQuarters(year: SectorStatement<"insurer">, quar
   );
 }
 
+const DAY_MS = 86_400_000;
+
+/**
+ * The last twelve months' dividends declared per share where neither they nor the last fiscal year's can be read, for
+ * a filer that tags them in its quarters but not for the year (Travelers: CommonStockDividendsPerShareDeclared in its
+ * 10-Qs, none in its 10-K for 2025, so the fourth quarter of 2025 and the twelve months cannot be formed). The four
+ * quarters ending at the twelve months' date where all four are tagged; else the twelve months' dividends paid to common
+ * shareholders over the weighted average shares, marked as paid rather than declared. Fills the statement in place.
+ */
+export function ltmDividendsFallback(
+  ltm: SectorStatement<"insurer">,
+  lastYear: SectorStatement<"insurer"> | null,
+  quarterly: SectorStatement<"insurer">[],
+  base: { dividendsPaid?: SourcedValue | null; weightedAverageSharesOut?: SourcedValue | null },
+  context: Pick<SectorContext, "derived">,
+): void {
+  if (ltm.dividendsDeclaredPerShare || lastYear?.dividendsDeclaredPerShare || !quarterly.some((q) => q.dividendsDeclaredPerShare)) return;
+  const end = Date.parse(ltm.date);
+  const quarters = quarterly.filter((q) => Date.parse(q.date) <= end && Date.parse(q.date) > end - 355 * DAY_MS);
+  if (quarters.length === 4 && quarters.every((q) => q.dividendsDeclaredPerShare)) {
+    const values = quarters.map((q) => q.dividendsDeclaredPerShare!.value);
+    ltm.dividendsDeclaredPerShare = context.derived(
+      values.reduce((a, b) => a + b, 0),
+      `Dividends declared per share, the sum of the four quarters to ${ltm.date} (${quarters.map((q, i) => `${q.period} ${q.fiscalYear} ${values[i]!.toFixed(2)}`).join(" + ")}): the twelve months cannot be rolled from the fiscal year, which is not tagged`,
+    );
+    return;
+  }
+  const [paid, shares] = [base.dividendsPaid ?? null, base.weightedAverageSharesOut ?? null];
+  if (!paid || !shares || !(shares.value > 0) || paid.value === 0) return;
+  const missing = quarters.length === 4 ? quarters.filter((q) => !q.dividendsDeclaredPerShare).map((q) => `${q.period} ${q.fiscalYear}`) : [];
+  ltm.dividendsDeclaredPerShare = context.derived(
+    Math.abs(paid.value) / shares.value,
+    `Dividends paid to common shareholders over the last twelve months (${millions(Math.abs(paid.value))}: ${paid.source.kind === "derived" ? paid.source.formula : tagOf(paid)}) ` +
+      `÷ weighted average shares (${tagOf(shares)}, ${(shares.value / 1e6).toFixed(1)}m): ` +
+      `paid, not declared. The filer tags no dividends per share for the fiscal year${missing.length ? ` or for ${missing.join(", ")}` : ""}, so neither the twelve months nor the four quarters can be summed`,
+  );
+}
+
 /** Balance lines a quarterly filing often leaves out: the last twelve months take the latest annual figure, marked so. */
 const CARRIED = ["_lossReserves", "_futurePolicyBenefits", "_benefitsAndClaims", "reserves", "separateAccountAssets", "preferredStock", "_preferredShares", "_preferredLiquidation"] as const;
 
@@ -395,6 +433,14 @@ export function insurerSector(context: SectorContext): SectorBlockOf<"insurer"> 
       carried.push(line.replace(/^_/, ""));
     }
     ltm = statement(header, insurerLines({ header, lines, family, noCombinedRatio, income: base.ltm.incomeStatement, balance: base.ltm.balanceSheet }, context));
+    const lastAnnual = annual.filter((year) => year.date <= header.date).at(-1) ?? null;
+    ltmDividendsFallback(
+      ltm,
+      lastAnnual,
+      quarterly,
+      { dividendsPaid: base.ltm.cashFlowStatement?.dividendsPaid ?? null, weightedAverageSharesOut: base.ltm.incomeStatement?.weightedAverageSharesOut ?? null },
+      context,
+    );
     if (carried.length) {
       context.warn({
         code: "insurer-lines-carried-forward",

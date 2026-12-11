@@ -2,8 +2,18 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { CompanyFinancials, SourcedValue } from "@/data/model";
 import { INSURER_LINES } from "@/data/sector/insurer";
-import { sectorOf } from "@/data/sector";
-import { DERIVED_ONLY, INSURER_RULES, insurerFamily, insurerLines, issuedLessTreasury, NO_COMBINED_RATIO, type InsurerFamily, type InsurerPeriod } from "@/data/mapping/sector/insurer";
+import { sectorOf, type SectorStatement } from "@/data/sector";
+import {
+  DERIVED_ONLY,
+  INSURER_RULES,
+  insurerFamily,
+  insurerLines,
+  issuedLessTreasury,
+  ltmDividendsFallback,
+  NO_COMBINED_RATIO,
+  type InsurerFamily,
+  type InsurerPeriod,
+} from "@/data/mapping/sector/insurer";
 import { ruleValues, type SupplementFiling } from "@/data/mapping/applySupplements";
 import { INSURER_SUPPLEMENTS } from "@/data/mapping/sectorSupplements/insurer";
 import type { InstanceFact } from "@/data/providers/edgar/instance";
@@ -176,6 +186,43 @@ describe("insurer lines: derivations", () => {
     expect("discontinuedOperations" in insurerLines(period({}), context)).toBe(false);
     const quarter = { date: "2025-06-30", period: "Q2" as const, fiscalYear: 2025 };
     expect("discontinuedOperations" in insurerLines(period({ discontinuedOperations: 57 * M }, {}, "pc", quarter), context)).toBe(false);
+  });
+
+  it("forms the twelve months' dividends per share from the quarters, else from dividends paid, where the year is not tagged (Travelers)", () => {
+    type Statement = SectorStatement<"insurer">;
+    const at = (date: string, period: Statement["period"], fiscalYear: number, dps: number | null): Statement =>
+      ({ date, period, fiscalYear, dividendsDeclaredPerShare: dps === null ? null : reported(dps, "CommonStockDividendsPerShareDeclared") }) as Statement;
+    // Travelers: 1.05, 1.10, 1.10 for 2025's first three quarters and 1.10, 1.25, 1.25 for 2026's, none for 2025's fourth
+    // or for the year (its 10-K tags none).
+    const quarters = (q4: number | null): Statement[] => [
+      at("2025-03-31", "Q1", 2025, 1.05),
+      at("2025-06-30", "Q2", 2025, 1.1),
+      at("2025-09-30", "Q3", 2025, 1.1),
+      at("2025-12-31", "Q4", 2025, q4),
+      at("2026-03-31", "Q1", 2026, 1.1),
+      at("2026-06-30", "Q2", 2026, 1.25),
+      at("2026-09-30", "Q3", 2026, 1.25),
+    ];
+    const base = { dividendsPaid: reported(-1001 * M, "PaymentsOfDividendsCommonStock"), weightedAverageSharesOut: reported(206.9 * M, "WeightedAverageNumberOfSharesOutstandingBasic") };
+    const year = at("2025-12-31", "FY", 2025, null);
+    const paid = at("2026-09-30", "LTM", 2026, null);
+    ltmDividendsFallback(paid, year, quarters(null), base, context);
+    expect(paid.dividendsDeclaredPerShare!.value).toBeCloseTo(1001 / 206.9, 12);
+    expect(formula(paid.dividendsDeclaredPerShare)).toMatch(/^Dividends paid to common shareholders over the last twelve months \(1,001m: PaymentsOfDividendsCommonStock\) ÷ weighted average shares .*206\.9m\): paid, not declared.*or for Q4 2025/);
+    // All four quarters tagged: their sum.
+    const summed = at("2026-09-30", "LTM", 2026, null);
+    ltmDividendsFallback(summed, year, quarters(1.1), base, context);
+    expect(summed.dividendsDeclaredPerShare!.value).toBeCloseTo(1.1 + 1.1 + 1.25 + 1.25, 12);
+    // Left alone where the twelve months or the last year has a figure, or the filer tags none in any quarter (Ameriprise).
+    const tagged = at("2026-09-30", "LTM", 2026, 4.7);
+    ltmDividendsFallback(tagged, year, quarters(null), base, context);
+    expect(tagged.dividendsDeclaredPerShare!.value).toBe(4.7);
+    const withYear = at("2026-09-30", "LTM", 2026, null);
+    ltmDividendsFallback(withYear, at("2025-12-31", "FY", 2025, 4.4), quarters(null), base, context);
+    expect(withYear.dividendsDeclaredPerShare).toBeNull();
+    const none = at("2026-09-30", "LTM", 2026, null);
+    ltmDividendsFallback(none, year, quarters(null).map((q) => ({ ...q, dividendsDeclaredPerShare: null })), base, context);
+    expect(none.dividendsDeclaredPerShare).toBeNull();
   });
 
   it("gives every insurer line a rule or a derivation, each under its own sector tag first", () => {
