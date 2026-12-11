@@ -19,6 +19,11 @@ import type { ConceptRead, SupplementLine, SupplementRule } from "./supplements"
 export interface SupplementFiling {
   /** The registrant; omitted for the company's own filings. */
   cik?: string;
+  /**
+   * Where the filing sits on EDGAR when it is the company's own history but another registrant filed it (an accounting
+   * acquirer's before a reverse acquisition): its figures link there, and the company's own rules read it.
+   */
+  folderCik?: string;
   accession: string;
   form: string;
   filed: string;
@@ -331,7 +336,7 @@ export function applySupplements(
           end,
           val: value,
           accn: filing.accession,
-          ...(filing.cik ? { cik: filing.cik } : {}),
+          ...(filing.cik || filing.folderCik ? { cik: filing.cik ?? filing.folderCik } : {}),
           fy: null,
           fp: null,
           form: filing.form,

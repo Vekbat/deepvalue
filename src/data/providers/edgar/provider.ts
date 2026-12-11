@@ -7,6 +7,7 @@
 import {
   buildCompanyFinancials,
   type CompanyFactsJson,
+  type RawFact,
   type ShareClassFiling,
 } from "../../mapping/build";
 import { displayName } from "../../companyName";
@@ -96,6 +97,149 @@ export const SUCCESSOR_STUBS: Record<string, StubJoin & { note: string }> = {
   },
 };
 
+/**
+ * Reverse acquisitions: the company (the legal acquirer, whose CIK and ticker go on) was acquired for accounting by
+ * another registrant, so its filings from the merger on present the accounting acquirer's history (ASC 805). Its
+ * figures before the merger are the accounting acquirer's, from that registrant's own filings, with share counts and
+ * per-share figures restated at the exchange ratio, as the company's later filings restate them; the company's own
+ * filings before the merger (the legal acquirer's history) are not read.
+ */
+export interface ReverseAcquisition {
+  /** The accounting acquirer's CIK and name. */
+  cik: string;
+  name: string;
+  /** The day the merger closed. */
+  closed: string;
+  /** Shares of the company each of the accounting acquirer's shares became. */
+  exchangeRatio: number;
+  /** Shown with the company's figures; cites the filing that states the merger, its accounting and the ratio. */
+  note: string;
+}
+
+export const REVERSE_ACQUISITIONS: Record<string, ReverseAcquisition> = {
+  // Vivmark Residential (VMRK), formerly Equity Residential. Its 10-Q for 2026-09-30 (0001193125-26-453735, filed
+  // 2026-11-09) states the merger with AvalonBay closed on 2026-08-17, was accounted for as a reverse acquisition with
+  // AvalonBay the accounting acquirer, and converted each AvalonBay share into 2.793 of its shares; its comparatives
+  // are AvalonBay's (Assets 22,192.1m at 2025-12-31; Revenues 766.8m and NetIncomeLoss 381.3m for 2025's third
+  // quarter), its share counts AvalonBay's times 2.793 (391,245,275 shares at 2025-12-31).
+  "0000906107": {
+    cik: "0000915912",
+    name: "AvalonBay Communities",
+    closed: "2026-08-17",
+    exchangeRatio: 2.793,
+    note: "Equity Residential (now Vivmark Residential) merged with AvalonBay Communities on August 17, 2026, a reverse acquisition with AvalonBay the acquirer for accounting, so the company's statements are AvalonBay's history (10-Q filed 2026-11-09, 0001193125-26-453735). Figures before the merger are AvalonBay's, from its own filings, its share counts multiplied and its per-share figures divided by the exchange ratio of 2.793 Vivmark shares for each AvalonBay share. The third quarter of 2026 holds AvalonBay alone to August 16 and the combined company from August 17.",
+  },
+};
+
+/**
+ * The accounting acquirer's facts as the company's history: each row marked with the acquirer's CIK (its filings sit
+ * in the acquirer's folder on EDGAR), share counts multiplied and per-share figures divided by the exchange ratio.
+ */
+export function restateAccountingAcquirer(acquirer: CompanyFactsJson, deal: ReverseAcquisition): CompanyFactsJson {
+  const facts: CompanyFactsJson["facts"] = {};
+  const scale = (unit: string): number => (unit === "shares" ? deal.exchangeRatio : unit === "USD/shares" ? 1 / deal.exchangeRatio : 1);
+  for (const [taxonomy, tags] of Object.entries(acquirer.facts ?? {})) {
+    facts[taxonomy] = {};
+    for (const [tag, entry] of Object.entries(tags)) {
+      const units: Record<string, RawFact[]> = {};
+      for (const [unit, rows] of Object.entries(entry.units ?? {})) {
+        const factor = scale(unit);
+        const note =
+          factor === 1
+            ? `is ${deal.name}'s figure, from its own filing: the company's history before the merger`
+            : `is ${deal.name}'s figure, from its own filing, ${unit === "shares" ? "multiplied" : "divided"} by the exchange ratio of ${deal.exchangeRatio}: the company's history before the merger`;
+        units[unit] = rows.map((row) => ({ ...row, val: row.val * factor, cik: deal.cik, note }));
+      }
+      facts[taxonomy][tag] = { ...entry, units };
+    }
+  }
+  return { entityName: acquirer.entityName, facts };
+}
+
+/** Only the facts from filings made on or after a day (the legal acquirer's filings since a reverse acquisition). */
+export function factsFiledSince(facts: CompanyFactsJson, day: string): CompanyFactsJson {
+  const out: CompanyFactsJson["facts"] = {};
+  for (const [taxonomy, tags] of Object.entries(facts.facts ?? {})) {
+    for (const [tag, entry] of Object.entries(tags)) {
+      const units: Record<string, RawFact[]> = {};
+      for (const [unit, rows] of Object.entries(entry.units ?? {})) {
+        const kept = rows.filter((row) => row.filed >= day);
+        if (kept.length) units[unit] = kept;
+      }
+      if (Object.keys(units).length) (out[taxonomy] ??= {})[tag] = { ...entry, units };
+    }
+  }
+  return { entityName: facts.entityName, facts: out };
+}
+
+type RecentFilings = NonNullable<NonNullable<SubmissionsJson["filings"]>["recent"]>;
+
+/**
+ * One list of filings for a reverse acquisition: the accounting acquirer's filed before the merger closed and the
+ * company's since, newest first, each with the CIK of the registrant that filed it. The company's name, industry and
+ * the rest stay its own.
+ */
+export function joinReverseAcquisitionFilings(company: SubmissionsJson, acquirer: SubmissionsJson, deal: ReverseAcquisition, companyCik: string): SubmissionsJson {
+  const rowsOf = (recent: RecentFilings | undefined, cik: string, keep: (filed: string) => boolean) =>
+    (recent?.accessionNumber ?? [])
+      .map((accession, i) => ({
+        accessionNumber: accession,
+        form: recent?.form?.[i] ?? "",
+        filingDate: recent?.filingDate?.[i] ?? "",
+        reportDate: recent?.reportDate?.[i] ?? "",
+        isXBRL: recent?.isXBRL?.[i] ?? 0,
+        items: recent?.items?.[i] ?? "",
+        primaryDocDescription: recent?.primaryDocDescription?.[i] ?? "",
+        cik,
+      }))
+      .filter((row) => keep(row.filingDate));
+  const rows = [
+    ...rowsOf(company.filings?.recent, companyCik, (filed) => filed >= deal.closed),
+    ...rowsOf(acquirer.filings?.recent, deal.cik, (filed) => filed < deal.closed),
+  ].sort((a, b) => b.filingDate.localeCompare(a.filingDate));
+  const recent: RecentFilings = {
+    accessionNumber: rows.map((row) => row.accessionNumber),
+    form: rows.map((row) => row.form),
+    filingDate: rows.map((row) => row.filingDate),
+    reportDate: rows.map((row) => row.reportDate),
+    isXBRL: rows.map((row) => row.isXBRL),
+    items: rows.map((row) => row.items),
+    primaryDocDescription: rows.map((row) => row.primaryDocDescription),
+    cik: rows.map((row) => row.cik),
+  };
+  return { ...company, filings: { recent } };
+}
+
+/**
+ * A filing since a reverse acquisition is the company's own when its comparatives are the accounting acquirer's
+ * history: revenue and net income agree to within 0.5% for every comparative period both state (at least one of each),
+ * and diluted weighted shares to within 1% after the exchange ratio. The 90% test does not fit it: the first filing
+ * after the merger reclassifies the acquirer's lines to the combined company's presentation.
+ */
+export function agreesAsAccountingAcquirer(accession: string, part: CompanyFactsJson, history: CompanyFactsJson): { agreed: number; compared: number } | null {
+  const checks: [string, string, number][] = [
+    ["Revenues", "USD", 0.005],
+    ["NetIncomeLoss", "USD", 0.005],
+    ["WeightedAverageNumberOfDilutedSharesOutstanding", "shares", 0.01],
+  ];
+  let agreed = 0;
+  let compared = 0;
+  for (const [tag, unit, tolerance] of checks) {
+    const rows = (part.facts["us-gaap"]?.[tag]?.units?.[unit] ?? []).filter((row) => row.accn === accession);
+    const ownRows = (history.facts?.["us-gaap"]?.[tag]?.units?.[unit] ?? []).filter((row) => row.accn !== accession);
+    let seen = 0;
+    for (const row of rows) {
+      const same = ownRows.filter((other) => other.end === row.end && (other.start ?? "") === (row.start ?? ""));
+      if (same.length === 0) continue;
+      seen += 1;
+      compared += 1;
+      if (same.some((other) => Math.abs(other.val - row.val) <= Math.abs(row.val) * tolerance)) agreed += 1;
+    }
+    if (seen === 0) return null;
+  }
+  return agreed === compared ? { agreed, compared } : null;
+}
+
 /** One set of company facts from two registrants: every filed value of both, so the latest filing for each period wins. */
 export function mergeFacts(predecessor: CompanyFactsJson, successor: CompanyFactsJson): CompanyFactsJson {
   const facts: CompanyFactsJson["facts"] = {};
@@ -113,7 +257,7 @@ export function mergeFacts(predecessor: CompanyFactsJson, successor: CompanyFact
   return { entityName: successor.entityName ?? predecessor.entityName, facts };
 }
 
-interface SubmissionsJson {
+export interface SubmissionsJson {
   name?: string;
   sic?: string;
   sicDescription?: string;
@@ -128,6 +272,8 @@ interface SubmissionsJson {
       isXBRL?: (number | boolean)[];
       items?: string[];
       primaryDocDescription?: string[];
+      /** The registrant of each filing, where the list joins two (a reverse acquisition); the company's own when absent. */
+      cik?: string[];
     };
     /** Older filings, a page each (data.sec.gov/submissions/<name>), when "recent" holds only the last thousand. */
     files?: { name: string; filingFrom?: string; filingTo?: string }[];
@@ -277,7 +423,7 @@ const SUPPLEMENT_QUARTERLY_FILINGS = 8;
 export function filingsToRead(cik: string, submissions: SubmissionsJson): FilingToRead[] {
   const recent = submissions.filings?.recent;
   const rows = (recent?.accessionNumber ?? []).map((accession, i) => ({
-    cik,
+    cik: recent?.cik?.[i] ?? cik,
     accession,
     form: recent?.form?.[i] ?? "",
     filed: recent?.filingDate?.[i] ?? "",
@@ -388,29 +534,40 @@ export class EdgarProvider implements FinancialsProvider {
     const match = (await this.tickers()).find((entry) => entry.ticker === symbol);
     if (!match) throw new CompanyNotFoundError(symbol);
 
-    const [submissions, ownFacts] = await Promise.all([
+    const [ownSubmissions, ownFacts] = await Promise.all([
       this.client.getJson<SubmissionsJson>(submissionsUrl(match.cik), COMPANY_MAX_AGE),
       this.client.getJson<CompanyFactsJson>(companyFactsUrl(match.cik), COMPANY_MAX_AGE),
     ]);
     // A large bank or broker files so much that "recent" can hold a single 10-K; a company of another kind than
     // operating reads the older pages until it has the five annual reports its sector lines need. Operating
     // companies read "recent" only, as they always have.
-    if (kindOf({ ticker: symbol, cik: match.cik, sic: submissions.sic ?? null }) !== "operating") {
-      await this.addOlderFilings(submissions);
+    const nonOperating = kindOf({ ticker: symbol, cik: match.cik, sic: ownSubmissions.sic ?? null }) !== "operating";
+    if (nonOperating) await this.addOlderFilings(ownSubmissions);
+    // A reverse acquisition: the history is the accounting acquirer's, from its own filings, restated at the exchange
+    // ratio; the company's own facts and filings count only from the merger on.
+    const reverse = REVERSE_ACQUISITIONS[match.cik];
+    let submissions = ownSubmissions;
+    let history = ownFacts;
+    if (reverse) {
+      const [acquirerSubmissions, acquirerFacts] = await Promise.all([
+        this.client.getJson<SubmissionsJson>(submissionsUrl(reverse.cik), COMPANY_MAX_AGE),
+        this.client.getJson<CompanyFactsJson>(companyFactsUrl(reverse.cik), COMPANY_MAX_AGE),
+      ]);
+      if (nonOperating) await this.addOlderFilings(acquirerSubmissions);
+      submissions = joinReverseAcquisitionFilings(ownSubmissions, acquirerSubmissions, reverse, match.cik);
+      history = mergeFacts(restateAccountingAcquirer(acquirerFacts, reverse), factsFiledSince(ownFacts, reverse.closed));
     }
     const predecessor = PREDECESSOR_CIK[match.cik];
     const withPredecessor = predecessor
-      ? mergeFacts(await this.client.getJson<CompanyFactsJson>(companyFactsUrl(predecessor.cik), COMPANY_MAX_AGE), ownFacts)
-      : ownFacts;
+      ? mergeFacts(await this.client.getJson<CompanyFactsJson>(companyFactsUrl(predecessor.cik), COMPANY_MAX_AGE), history)
+      : history;
     const stubs = SUCCESSOR_STUBS[match.cik];
     const joined = stubs ? joinStubs(withPredecessor, stubs).facts : withPredecessor;
     const { facts: recoveredFacts, recovered } = await this.recoverMisfiledFilings(match.cik, submissions, joined);
     // A bank's, insurer's, REIT's or sum-of-the-parts company's latest 10-Qs that the SEC's company facts do not list
     // at all (Citigroup's 2026 quarters) are read from the filings' own XBRL. Operating companies are not.
     const unlisted =
-      kindOf({ ticker: symbol, cik: match.cik, sic: submissions.sic ?? null }) === "operating"
-        ? { facts: recoveredFacts, filled: [], refused: [] }
-        : await this.fillUnlistedFilings(match.cik, submissions, recoveredFacts);
+      !nonOperating ? { facts: recoveredFacts, filled: [], refused: [] } : await this.fillUnlistedFilings(match.cik, submissions, recoveredFacts, reverse);
     const companyFacts = unlisted.facts;
     const { facts, applied } = await this.supplement(supplementsFor(symbol), match.cik, submissions, companyFacts);
 
@@ -446,6 +603,7 @@ export class EdgarProvider implements FinancialsProvider {
       }
     }
     if (predecessor) financials.warnings.push({ code: "successor-issuer", severity: "info", message: predecessor.note });
+    if (reverse) financials.warnings.push({ code: "reverse-acquisition", severity: "info", message: reverse.note });
     if (stubs) financials.warnings.push({ code: "successor-stubs-joined", severity: "info", message: stubs.note });
     for (const { accession, form, agreed, compared } of unlisted.filled) {
       financials.warnings.push({
@@ -499,7 +657,7 @@ export class EdgarProvider implements FinancialsProvider {
     const filings: LadderFiling[] = [];
     for (const filing of toRead) {
       const read = await reader.read(filing, isLadderFact);
-      if (read) filings.push({ accession: read.accession, form: read.form, filed: read.filed, facts: read.facts });
+      if (read) filings.push({ accession: read.accession, form: read.form, filed: read.filed, facts: read.facts, ...(filing.cik !== cik ? { cik: filing.cik } : {}) });
     }
     const balances = [...financials.annual.balanceSheets, ...financials.quarterly.balanceSheets, ...(financials.ltm.balanceSheet ? [financials.ltm.balanceSheet] : [])];
     return readMaturityLadder(filings, {
@@ -508,7 +666,7 @@ export class EdgarProvider implements FinancialsProvider {
       filingNumber: (filing) => {
         const known = financials.filings.findIndex((ref) => ref.accession === filing.accession);
         if (known >= 0) return known;
-        financials.filings.push({ accession: filing.accession, form: filing.form, filed: filing.filed });
+        financials.filings.push({ accession: filing.accession, form: filing.form, filed: filing.filed, ...(filing.cik ? { cik: filing.cik } : {}) });
         return financials.filings.length - 1;
       },
     });
@@ -556,8 +714,10 @@ export class EdgarProvider implements FinancialsProvider {
       for (const filing of filingsToRead(sourceCik, list)) {
         const read = await reader.read(filing, (fact) => concepts.has(fact.concept));
         if (!read) continue;
-        // A parent's filings are marked with its CIK, so their figures link to the parent's filing.
-        filings.push({ accession: read.accession, form: read.form, filed: read.filed, facts: read.facts, ...(parent ? { cik: parent } : {}) });
+        // A parent's filings are marked with its CIK, so their figures link to the parent's filing; so are an accounting
+        // acquirer's, the company's own history before a reverse acquisition, which its rules read as the company's.
+        const folder = !parent && filing.cik !== cik ? { folderCik: filing.cik } : {};
+        filings.push({ accession: read.accession, form: read.form, filed: read.filed, facts: read.facts, ...(parent ? { cik: parent } : {}), ...folder });
       }
     }
     return applySupplements(facts, rules, filings);
@@ -591,7 +751,7 @@ export class EdgarProvider implements FinancialsProvider {
     for (const filing of [...annual, ...quarterly]) {
       let meta: MetaLinks | null = null;
       try {
-        meta = await this.client.getJson<MetaLinks>(`${folderUrl(cik, filing.accession)}/MetaLinks.json`, FILING_MAX_AGE);
+        meta = await this.client.getJson<MetaLinks>(`${folderUrl(filing.cik, filing.accession)}/MetaLinks.json`, FILING_MAX_AGE);
       } catch {
         meta = null;
       }
@@ -608,7 +768,7 @@ export class EdgarProvider implements FinancialsProvider {
       const keep = new Set(lines.map(localName));
       const read = await reader.read(filing, (fact) => keep.has(localName(fact.concept)));
       if (!read) continue;
-      out.push({ accession: filing.accession, form: filing.form, filed: filing.filed, figures: cashFlowFigures(structure, read.facts) });
+      out.push({ accession: filing.accession, form: filing.form, filed: filing.filed, figures: cashFlowFigures(structure, read.facts), ...(filing.cik !== cik ? { cik: filing.cik } : {}) });
     }
     return out;
   }
@@ -616,12 +776,14 @@ export class EdgarProvider implements FinancialsProvider {
   /**
    * The company's own 10-Ks and 10-Qs that the SEC's company facts still do not list, for periods later than every
    * filing they do list, read from each filing's XBRL instance. Kept only on the co-filer test (factsOfFiling):
-   * earnings per share, and 90% agreement with the company's own figures.
+   * earnings per share, and 90% agreement with the company's own figures; or, for the company's filings since a
+   * reverse acquisition, on its comparatives being the accounting acquirer's (agreesAsAccountingAcquirer).
    */
   private async fillUnlistedFilings(
     cik: string,
     submissions: SubmissionsJson,
     facts: CompanyFactsJson,
+    reverse?: ReverseAcquisition,
   ): Promise<{
     facts: CompanyFactsJson;
     filled: { accession: string; form: string; agreed: number; compared: number }[];
@@ -638,6 +800,7 @@ export class EdgarProvider implements FinancialsProvider {
       filed: recent.filingDate?.[i] ?? "",
       period: recent.reportDate?.[i] ?? "",
       xbrl: Boolean(recent.isXBRL?.[i]),
+      cik: recent.cik?.[i] ?? cik,
     }));
     const latestIn = rows.filter((row) => PERIODIC_FORM.test(row.form) && have.has(row.accession)).reduce((a, row) => (row.period > a ? row.period : a), "");
     if (!latestIn) return { facts, filled, refused };
@@ -647,10 +810,13 @@ export class EdgarProvider implements FinancialsProvider {
     const reader = new FilingInstanceReader(this.client);
     let merged = facts;
     for (const row of candidates) {
-      const read = await reader.read({ cik, accession: row.accession, form: row.form, filed: row.filed }, (fact) => Object.keys(fact.dimensions ?? {}).length === 0 && fact.value !== null);
+      const read = await reader.read({ cik: row.cik, accession: row.accession, form: row.form, filed: row.filed }, (fact) => Object.keys(fact.dimensions ?? {}).length === 0 && fact.value !== null);
       if (!read) continue;
       const part = instanceAsCompanyFacts(read, facts.entityName);
-      const found = factsOfFiling(row.accession, part, merged);
+      // Another registrant's filing (an accounting acquirer's): its figures link to that registrant's folder.
+      if (row.cik !== cik) for (const tags of Object.values(part.facts)) for (const entry of Object.values(tags)) for (const rows of Object.values(entry.units ?? {})) for (const fact of rows) fact.cik = row.cik;
+      const sinceMerger = reverse && row.cik === cik && row.filed >= reverse.closed;
+      const found = sinceMerger ? agreesAsAccountingAcquirer(row.accession, part, merged) : factsOfFiling(row.accession, part, merged);
       if (!found) {
         const tally = factsOfFilingTally(row.accession, part, merged);
         refused.push({ accession: row.accession, form: row.form, ...tally });
@@ -686,13 +852,14 @@ export class EdgarProvider implements FinancialsProvider {
       const accession = recent.accessionNumber[i]!;
       const form = recent.form?.[i] ?? "";
       if (!PERIODIC_FORM.test(form) || !recent.isXBRL?.[i] || (dates[i] ?? "") < since || have.has(accession)) continue;
+      const filer = recent.cik?.[i] ?? cik;
       let header: string;
       try {
-        header = await this.client.getText(headerUrl(cik, accession), FILING_MAX_AGE);
+        header = await this.client.getText(headerUrl(filer, accession), FILING_MAX_AGE);
       } catch {
         continue;
       }
-      const coFilers = [...new Set([...header.matchAll(/CENTRAL INDEX KEY:\s*(\d+)/g)].map((m) => m[1]!.padStart(10, "0")))].filter((other) => other !== cik);
+      const coFilers = [...new Set([...header.matchAll(/CENTRAL INDEX KEY:\s*(\d+)/g)].map((m) => m[1]!.padStart(10, "0")))].filter((other) => other !== cik && other !== filer);
       for (const other of coFilers) {
         let theirs: CompanyFactsJson;
         try {

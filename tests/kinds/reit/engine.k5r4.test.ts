@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
 import { fundsFromOperations, ladderOfYears, maturityLadder, median, nareitFfoOf } from "@/engines/reit";
-import { capRateDefault, reitPeerFigures, COMMODITY_NOI, INCOME_OUTSIDE_NOI, SAME_TYPE_CAP_RATES_DIFFER, incomeOutsideNoi, readReit, REIT_FILING_FIGURES, reitSpec, SHRINKING_NOI, SUBTYPES } from "@/workspace/kinds/reit";
+import { acquisitionClosedIn, capRateDefault, mergerInPeerPeriod, reitPeerFigures, COMMODITY_NOI, INCOME_OUTSIDE_NOI, SAME_TYPE_CAP_RATES_DIFFER, incomeOutsideNoi, readReit, REIT_FILING_FIGURES, reitSpec, SHRINKING_NOI, SUBTYPES } from "@/workspace/kinds/reit";
 import { impliedCapRateRows, ladderRows } from "@/components/tabs/reit/navTables";
 
 const snapshotOf = async (ticker: string) => (await import(`@/data/demo/${ticker}.json`)).default as unknown as { financials: CompanyFinancials; quote: MarketQuote | null };
@@ -81,10 +81,14 @@ describe("the debt maturity ladder, from sector.maturityLadder", () => {
     expect(bxp.results.ladder.basis).toBe("none");
     expect(bxp.results.valuation.capRate.maturities.ok).toBe(false);
     expect(bxp.results.ladderGap).toContain("4,298,063");
+    // Vivmark: its 10-Q states its ladder only in an untagged table, and AvalonBay's 10-K (its history) tags none.
+    const vmrk = await resultsOf("VMRK", "Multi-Family Residential REITs");
+    expect(vmrk.results.ladder.basis).toBe("none");
+    expect(vmrk.results.ladderGap).toContain("16,535,912");
   });
 
-  it("reads the filing's own ladder for the other 22", async () => {
-    for (const ticker of ["ARE", "CCI", "CPT", "DOC", "EQIX", "ESS", "FRT", "HST", "INVH", "IRM", "MAA", "PLD", "PSA", "REG", "SBAC", "SPG", "UDR", "VICI", "VMRK", "VTR", "WELL", "WY"]) {
+  it("reads the filing's own ladder for the other 21", async () => {
+    for (const ticker of ["ARE", "CCI", "CPT", "DOC", "EQIX", "ESS", "FRT", "HST", "INVH", "IRM", "MAA", "PLD", "PSA", "REG", "SBAC", "SPG", "UDR", "VICI", "VTR", "WELL", "WY"]) {
       const read = readReit((await snapshotOf(ticker)).financials);
       expect(read.ladder.basis, ticker).toBe("filing");
       expect(read.ladder.accession, ticker).toMatch(/^\d{10}-\d{2}-\d{6}$/);
@@ -164,6 +168,89 @@ describe("WELL's one-off stock compensation, 1,408.7m in the fourth quarter of 2
     const { financials } = await snapshotOf("VTR");
     expect(readReit(financials).figures.oneOffCharges ?? null).toBeNull();
     expect(fundsFromOperations(readReit(financials).figures).bridge.some((line) => line.id === "oneOffCharges")).toBe(false);
+  });
+});
+
+describe("VMRK's merger quarter: two one-off charges the 10-Q states, 79.7m of compensation and 464.3m of transaction costs", () => {
+  it("takes out both, and only the compensation from general and administrative, for the twelve months and the quarter", async () => {
+    const { financials } = await snapshotOf("VMRK");
+    const read = readReit(financials);
+    expect(read.figures.oneOffCharges).toBe(544_000_000);
+    const item = read.sources.oneOffCharges!.source;
+    expect(item.kind === "derived" && item.formula).toContain("One-off items the filings state");
+    const ebitda = read.sources.ebitda!.source;
+    expect(ebitda.kind === "derived" && ebitda.formula).toContain("+ one-off charge added back $80m");
+    expect(ebitda.kind === "derived" && ebitda.formula).toContain("+ one-off charge added back $464m");
+    const ga = read.sources.generalAndAdministrative!;
+    expect(ga.source.kind === "derived" && ga.source.formula.match(/one-off charge inside it/g)).toHaveLength(1);
+    expect(fundsFromOperations(read.figures).bridge.at(-1)).toMatchObject({ id: "oneOffCharges", amount: 544_000_000 });
+    // The quarter's overhead, which the run-rate NAV capitalises: 118.3m less the 79.7m only.
+    expect(read.navNoi.basis).toBe("runRate");
+    expect(read.navNoi.ga.value).toBeCloseTo((118_308_000 - 79_700_000) * 4, -3);
+  });
+
+  it("puts the twelve months' dividends on the four declared quarters as tagged, naming them, not dividends paid over today's shares", async () => {
+    const read = readReit((await snapshotOf("VMRK")).financials);
+    const source = read.sources.dividendsPerShare!;
+    expect(source.value).toBeCloseTo(0.616_265_664 + 0.64 + 0.64 + 0.7025, 6);
+    expect(source.source.kind === "derived" && source.source.formula).toContain("Q4 2025 0.6163 (the year less its first three quarters) + Q1 2026 0.6400 + Q2 2026 0.6400 + Q3 2026 0.7025");
+    // A REIT without an acquisition in its twelve months keeps dividends paid over shares where no figure is tagged.
+    const { financials, quote } = await snapshotOf("VMRK");
+    const notes = reitSpec.defaults(financials, quote, contextOf("VMRK", "Multi-Family Residential REITs") as never).notes.join(" ");
+    expect(notes).toContain("The twelve months' dividends a share, $2.60, are the four quarters' declared figures as tagged, added up: Q4 2025 0.6163");
+    const maa = readReit((await snapshotOf("MAA")).financials).sources.dividendsPerShare!;
+    expect(maa.source.kind === "derived" && maa.source.formula).toContain("Dividends paid ÷ shares outstanding");
+  });
+
+  it("is under review, the driver named: 45 days of the combined company, with the 10-Q's pro forma rental income as a reference", async () => {
+    const { quote, results } = await resultsOf("VMRK", "Multi-Family Residential REITs");
+    expect(results.merger).toMatchObject({ closed: "2026-08-17", periodEnd: "2026-09-30", days: 45, proForma: { quarterEnd: "2026-09-30", reported: 1_193_530_000, stated: { value: 1_588_012_000 } } });
+    const check = reitSpec.outputChecks(results, quote).find((entry) => entry.id === "mergerInPeriod")!;
+    expect(check.ok).toBe(false);
+    expect(check.message).toContain("hold the combined company for 45 days only");
+    expect(check.message).toContain("$1,193.5m of rental revenue against the $1,588.0m the filing states pro forma");
+    expect(check.message).toContain("a reference, not applied");
+    // The NAV is not scaled to it.
+    expect(results.navNoi.value).toBeCloseTo(800_761_000 * 4, -3);
+    const maa = await resultsOf("MAA", "Multi-Family Residential REITs");
+    expect(maa.results.merger).toBeUndefined();
+    expect(reitSpec.outputChecks(maa.results, maa.quote).some((entry) => entry.id === "mergerInPeriod")).toBe(false);
+  });
+});
+
+describe("a REIT whose twelve months hold an acquisition closed inside them is left out of other REITs' pools", () => {
+  it("saves VMRK's closing day (2026-08-17, the 8-K's Item 2.01 date) with its figures to 2026-09-30, and none for a REIT without one", async () => {
+    const vmrk = await snapshotOf("VMRK");
+    expect(acquisitionClosedIn(vmrk.financials, "2026-09-30")).toBe("2026-08-17");
+    expect(acquisitionClosedIn(vmrk.financials, "2027-09-30")).toBeNull();
+    expect(reitPeerFigures(vmrk.financials, vmrk.quote!.price)).toMatchObject({ periodEnd: 20260930, acquisitionClosed: 20260817 });
+    const maa = await snapshotOf("MAA");
+    expect("acquisitionClosed" in reitPeerFigures(maa.financials, maa.quote!.price)).toBe(false);
+  });
+
+  it("holds the peer out until four full quarters after the closing are reported", () => {
+    expect(mergerInPeerPeriod({ periodEnd: 20260930, acquisitionClosed: 20260817 })).toEqual({ closed: "2026-08-17", periodEnd: "2026-09-30", back: "2027-09-30" });
+    expect(mergerInPeerPeriod({ periodEnd: 20270630, acquisitionClosed: 20260817 })).not.toBeNull();
+    expect(mergerInPeerPeriod({ periodEnd: 20270930, acquisitionClosed: 20260817 })).toBeNull();
+    expect(mergerInPeerPeriod({ periodEnd: 20260930 })).toBeNull();
+  });
+
+  it("leaves VMRK out of MAA's cap rate and multiples, says so, and keeps the rest of the pool", async () => {
+    const figures = (capRate: number, extra: PeerFigures = {}): PeerFigures => ({ impliedCapRate: capRate, priceToFfo: 15, evToEbitda: 18, periodEnd: 20260930, ...extra });
+    const peers = { CPT: figures(0.0672), UDR: figures(0.0593), ESS: figures(0.0511), VMRK: figures(0.0471, { acquisitionClosed: 20260817, evToEbitda: 42 }) };
+    const { financials, quote, results } = await resultsOf("MAA", "Multi-Family Residential REITs", peers);
+    const context = contextOf("MAA", "Multi-Family Residential REITs", peers) as never;
+    const start = capRateDefault("MAA", "multifamily", context);
+    expect(start.peers.map((peer) => peer.ticker)).toEqual(["CPT", "UDR", "ESS"]);
+    expect(start.capRate).toBeCloseTo(0.0593, 6);
+    expect(results.evToEbitdaPeers.peers.map((peer) => peer.ticker)).not.toContain("VMRK");
+    expect(results.evToEbitdaPeers.sameType.map((peer) => peer.evToEbitda)).not.toContain(42);
+    const note = reitSpec.defaults(financials, quote, context).notes.join(" ");
+    expect(note).toContain("VMRK is left out of the peers' cap rates and multiples: it completed an acquisition on 2026-08-17");
+    expect(note).toContain("the twelve months to 2027-09-30");
+    // Without the closing day, VMRK is pooled as any peer.
+    const pooled = capRateDefault("MAA", "multifamily", contextOf("MAA", "Multi-Family Residential REITs", { ...peers, VMRK: figures(0.0471) }) as never);
+    expect(pooled.peers.map((peer) => peer.ticker)).toContain("VMRK");
   });
 });
 

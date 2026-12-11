@@ -11,6 +11,11 @@
 //              share-and-unit count it prints, each with its passage
 //   none       the 10-K prints no FFO (the derived figure stands alone)
 //
+// A company that was the legal acquirer in a reverse acquisition reports the
+// accounting acquirer's history as its own: its entry reads that company's
+// 10-K, with the share count restated in its own shares by the exchange ratio
+// its own filing states (FilingQuote.exchangeRatio).
+//
 // Pure: a static import, no I/O.
 // =============================================================================
 
@@ -25,7 +30,15 @@ export interface FilingQuote {
   /** The filing the passage is in, where it is not the entry's own (a quarter's earnings release beside the year's). */
   url?: string;
   accession?: string;
+  /**
+   * A count in the accounting acquirer's shares, restated in the reporting company's by the exchange ratio of a
+   * reverse acquisition: stated × scale × ratio. The words state the ratio, in the filing named.
+   */
+  exchangeRatio?: { ratio: number; words: string; stated: string; url: string; accession: string };
 }
+
+/** A quote's figure: as stated, times its scale, times the exchange ratio that restates it where it has one. */
+export const quotedValue = (quote: FilingQuote): number => Number(quote.stated.replace(/,/g, "")) * quote.scale * (quote.exchangeRatio?.ratio ?? 1);
 
 export interface ReportedFfo {
   ticker: string;
@@ -70,7 +83,9 @@ export function reportedFfoPerShare(entry: ReportedFfo | undefined): SourcedValu
     return { value: entry.perShare, source: { kind: "document", location: where(entry), label: "Nareit FFO per diluted share", quote: perShare.words } };
   }
   if (entry.basis === "computed" && ffo && shares?.length && entry.ffo !== null && entry.sharesAndUnits !== null) {
-    const counts = shares.map((quote) => `"${quote.words}"`).join(" + ");
+    const counts = shares
+      .map((quote) => `"${quote.words}"${quote.exchangeRatio ? ` × ${quote.exchangeRatio.ratio}, the exchange ratio ("${quote.exchangeRatio.words}", ${quote.exchangeRatio.accession})` : ""}`)
+      .join(" + ");
     return {
       value: entry.perShare,
       source: {

@@ -40,6 +40,9 @@ export type TextLine =
   | "oneOffCharge"
   | "oneOffGain";
 
+/** Where a one-off item sits: only one inside general and administrative expense comes out of the overhead too. */
+export type OneOffLine = "generalAndAdministrative" | "operatingExpenses" | "belowOperatingIncome";
+
 export interface ReitTextLine {
   ticker: string;
   line: TextLine;
@@ -53,8 +56,11 @@ export interface ReitTextLine {
   label: string;
   quotes: FilingQuote[];
   note: string;
-  /** A one-off item: the days it was recognised over and the line it sits in (an expense, or below operating income). */
-  charged?: { from: string; to: string; inLine: "generalAndAdministrative" | "belowOperatingIncome" };
+  /**
+   * A one-off item: the days it was recognised over and the line it sits in (general and administrative expense, an
+   * operating expense line of its own, or below operating income).
+   */
+  charged?: { from: string; to: string; inLine: OneOffLine };
   /** A one-off item in a fiscal year: the diluted count the 10-K divides its FFO by, to put the item a share. */
   ffoShares?: FilingQuote;
 }
