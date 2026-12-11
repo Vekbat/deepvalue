@@ -62,7 +62,7 @@ const hash = (text: string): string => createHash("sha256").update(text).digest(
 const AT_START: Record<string, string> = {
   AAPL: "1d2454a9c46173bb",
   AMZN: "f82b5de7845a8e42",
-  CAT: "9a5021dadc5c3de8", // re-taken after s6-ops changed its saved figures (restructuring write-downs, current debt), not the workbook code
+  CAT: "369b74eebd16e259", // re-taken for s6-ops round 4: a consolidated captive's DCF sheet takes Cat Financial out of the cash flows and adds it in the bridge (tests/workspace/captiveDcf.test.ts)
   COST: "6d3dd0c7eddcd2bf",
   CRM: "2a205c6c5b26a2cc", // re-taken after s6-ops changed its saved figures (restructuring write-downs, current debt), not the workbook code
   DIS: "13d23c21b3c4d0be",

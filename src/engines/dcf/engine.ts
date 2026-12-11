@@ -80,7 +80,7 @@ function bisection(
 // 2. WACC
 // =============================================================================
 
-function buildWACC(assumptions: DCFAssumptions): WACCOutput {
+export function buildWACC(assumptions: DCFAssumptions): WACCOutput {
   // Override path: skip build-up entirely
   if (
     assumptions.waccOverride !== undefined &&

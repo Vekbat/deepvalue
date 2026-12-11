@@ -44,8 +44,11 @@ export function dcfSummaryRows(
   // The lines between net debt and equity value, each shown when it has an amount.
   const bridgeLine = (key: string, label: string, amount: number, formula: string): SheetRow[] =>
     Math.abs(amount) > 0.05 ? [{ key, label, cells: each(() => model(amount, "millions", formula)) }] : [];
+  // A consolidated captive's finance arm, at its price to book: the cash flows above are the industrial business's alone.
+  const arm = results.financeArm ?? null;
   const extras: SheetRow[] = settings
     ? [
+        ...(arm ? bridgeLine("financeArm", `Plus: ${arm.arm}, at ${arm.multiple.toFixed(2)}x book`, arm.value, `${arm.basis} ${arm.ebitdaBasis}`) : []),
         ...bridgeLine("equityInvestments", "Plus: equity-method stakes", settings.equityInvestments, "Stakes in associates and joint ventures, from the latest balance sheet. Their earnings are not in EBITDA, so they are valued apart."),
         ...bridgeLine("pensionDeficit", "Less: pension deficit", settings.pensionDeficit, "Pension and retiree medical obligations in excess of plan assets, from the latest balance sheet: a debt-like claim."),
         ...(settings.includeLeases
@@ -74,7 +77,9 @@ export function dcfSummaryRows(
         model(
           a.netDebt,
           "millions",
-          inputs?.investmentsAsCash === false
+          settings?.financeArm && settings.netDebtBasis
+            ? `${settings.netDebtBasis} Edit it under the equity bridge inputs.`
+            : inputs?.investmentsAsCash === false
             ? "Total debt less cash and short-term investments, from the latest balance sheet. Long-term investments are left in the business. Edit both under the equity bridge inputs."
             : "Total debt less cash and short- and long-term investments, from the latest balance sheet. Edit both under the equity bridge inputs.",
         ),
@@ -89,13 +94,14 @@ export function dcfSummaryRows(
       style: "total",
       cells: each((o, a) => {
         const other = o.equityValue - (o.enterpriseValue - a.netDebt - a.minorityInterest - a.preferredEquity);
-        return model(o.equityValue, "millions", "Enterprise value − net debt − noncontrolling interests − preferred stock + equity-method stakes − pension deficit (− lease liabilities, when taken).", undefined,
+        return model(o.equityValue, "millions", `Enterprise value − net debt − noncontrolling interests − preferred stock${arm ? ` + ${arm.arm} at its price to book` : ""} + equity-method stakes − pension deficit (− lease liabilities, when taken).`, undefined,
           tape(
             term("Enterprise value", o.enterpriseValue, "millions", "model"),
             term("Net debt", a.netDebt, "millions", "derived", "−"),
             term("Noncontrolling interests", a.minorityInterest, "millions", "derived", "−"),
             term("Preferred stock", a.preferredEquity, "millions", "reported", "−"),
-            ...(Math.abs(other) > 0.5 ? [term("Stakes less pension deficit and leases", other, "millions", "input", "+")] : []),
+            ...(arm ? [term(`${arm.arm}, at ${arm.multiple.toFixed(2)}x book`, arm.value, "millions", "model", "+")] : []),
+            ...(Math.abs(other - (arm?.value ?? 0)) > 0.5 ? [term("Stakes less pension deficit and leases", other - (arm?.value ?? 0), "millions", "input", "+")] : []),
           ),
         );
       }),

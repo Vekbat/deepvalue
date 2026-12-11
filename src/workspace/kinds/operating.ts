@@ -385,6 +385,9 @@ export function workedSource(figure: LensWorkedFigure, perShareDecimals?: number
   };
 }
 
+/** A worked figure in millions, in words: its formula, each term with its filing, and the result. */
+const workedWords = (figure: LensWorkedFigure): string => `${figure.formula}: ${figure.terms.map((t) => termWords(t, m)).join(" ")} = ${m(figure.value)} million`;
+
 /** The decimals a filed per-share figure needs to be shown as filed (0.6675 → 4), up to four. */
 const decimalsOf = (value: number): number => {
   for (let d = 0; d <= 4; d += 1) if (Math.abs(Math.round(value * 10 ** d) - value * 10 ** d) < 1e-6) return d;
@@ -784,21 +787,8 @@ export function captiveParts(context: CaptiveContext, figures: CaptiveFigures, s
   };
 
   const debt: PartsFigure<FigureSource> = { value: figures.industrialDebt.value, source: workedSource(figures.industrialDebt) };
-  let cash: PartsFigure<FigureSource>;
-  if (figures.industrialCash) {
-    cash = { value: figures.industrialCash.value, source: workedSource(figures.industrialCash) };
-  } else {
-    const consolidated = (sheet?.cashAndCashEquivalents?.value ?? 0) + (sheet?.shortTermInvestments?.value ?? 0);
-    const armCash = figures.armCash?.value ?? 0;
-    cash = {
-      value: consolidated - armCash,
-      source: derived(
-        `Cash ${m(sheet?.cashAndCashEquivalents?.value ?? 0)}${sheet?.shortTermInvestments ? ` and short-term investments ${m(sheet.shortTermInvestments.value)}` : ""} (balance sheet at ${sheet?.date ?? figures.date}) less ${possessive(arm)} own cash ${m(armCash)}${
-          figures.armCash ? ` (${whereFrom(figures.armCash)})` : ""
-        } = ${m(consolidated - armCash)} million.`,
-      ),
-    };
-  }
+  const own = industrialCash(figures, { cash: sheet?.cashAndCashEquivalents?.value ?? 0, shortTermInvestments: sheet?.shortTermInvestments?.value ?? null, date: sheet?.date ?? null });
+  const cash: PartsFigure<FigureSource> = { value: own.value, source: figures.industrialCash ? workedSource(figures.industrialCash) : derived(own.words) };
 
   const industrialPart = (metric: PartsFigure<FigureSource>): PartInput<FigureSource> => ({
     id: "industrial",
@@ -869,6 +859,96 @@ export function captiveParts(context: CaptiveContext, figures: CaptiveFigures, s
     grid: partsGrid(input, rows, columns),
     toPrice: toPrice(result.bridge.perShare),
     onFiledEbitda,
+  };
+}
+
+/**
+ * The industrial business's own cash, in dollars: as the parent states it (Deere's equipment operations), else the
+ * consolidated cash and short-term investments less the arm's own; with the arithmetic in words.
+ */
+export function industrialCash(figures: CaptiveFigures, sheet: { cash: number; shortTermInvestments: number | null; date: string | null }): { value: number; words: string } {
+  if (figures.industrialCash) return { value: figures.industrialCash.value, words: `${workedWords(figures.industrialCash)}.` };
+  const arm = figures.arm.short;
+  const consolidated = sheet.cash + (sheet.shortTermInvestments ?? 0);
+  const armCash = figures.armCash?.value ?? 0;
+  return {
+    value: consolidated - armCash,
+    words: `Cash ${m(sheet.cash)}${sheet.shortTermInvestments ? ` and short-term investments ${m(sheet.shortTermInvestments)}` : ""} (balance sheet at ${sheet.date ?? figures.date}) less ${possessive(arm)} own cash ${m(armCash)}${
+      figures.armCash ? ` (${whereFrom(figures.armCash)})` : ""
+    } = ${m(consolidated - armCash)} million.`,
+  };
+}
+
+// ── The captives' DCF: the industrial business, and the arm beside it ───────
+
+/** What the DCF of a consolidated captive takes from the lens's saved figures, in dollars. */
+export interface CaptiveDcf {
+  arm: string;
+  /** The arm's own contribution to EBITDA over the last twelve months, and the part of it that is D&A. */
+  ebitda: number;
+  da: number;
+  /** The industrial business's debt, its own cash, and the two netted. */
+  debt: number;
+  cash: number;
+  netDebt: number;
+  /** How the starting net debt was reached, in words. */
+  netDebtBasis: string;
+  /** How the arm comes out of each projected year, in words. */
+  ebitdaBasis: string;
+}
+
+const isDa = (c: LensWorkedFigure): boolean => /^depreciation/i.test(c.label);
+
+/** What the arm puts into the consolidated EBITDA over the last twelve months, and the part of it that is D&A, in dollars. */
+export function armContribution(figures: CaptiveFigures): { ebitda: number; da: number } {
+  return { ebitda: figures.contribution.reduce((sum, c) => sum + c.value, 0), da: figures.contribution.filter(isDa).reduce((sum, c) => sum + c.value, 0) };
+}
+
+/**
+ * The industrial business a consolidated captive's DCF values: the consolidated EBITDA less what the arm puts into it
+ * (its pre-tax income and D&A, and its interest where the parent's operating income adds interest back), and net debt
+ * the industrial business's own debt less its own cash, the same figures the sum of the parts takes.
+ */
+export function captiveDcf(figures: CaptiveFigures, sheet: { cash: number; shortTermInvestments: number | null; date: string | null }): CaptiveDcf {
+  const arm = figures.arm.short;
+  const { ebitda, da } = armContribution(figures);
+  const cash = industrialCash(figures, sheet);
+  const debt = figures.industrialDebt.value;
+  const items = figures.contribution.map((c) => `${lowerFirst(c.label)} ${m(c.value)}`).join(", ");
+  return {
+    arm,
+    ebitda,
+    da,
+    debt,
+    cash: cash.value,
+    netDebt: debt - cash.value,
+    netDebtBasis: `Starting value: the industrial business's own debt less its own cash, as the sum of the parts takes them. Debt: ${workedWords(figures.industrialDebt)}. Cash: ${cash.words.replace(/\.$/, "")}. Net debt ${m(debt - cash.value)} million. ${possessive(arm)} debt is left with it: a lender's debt is its raw material, and the arm is added at its price to book below enterprise value.`,
+    ebitdaBasis: `${possessive(arm)} own EBITDA (${items}, ${m(ebitda)} million in the twelve months to ${figures.date}) is taken out of each projected year at its share of those months' revenue, and its D&A (${m(da)} million) with it, so the cash flows are the industrial business's alone.`,
+  };
+}
+
+/** The arm in the DCF's bridge, in dollars: its book equity at its price to book (armBook), or at the multiple set. */
+export interface ArmInBridge {
+  value: number;
+  multiple: number;
+  book: ArmBook;
+  equity: number;
+  basis: string;
+}
+
+export function armInBridge(figures: CaptiveFigures, costOfEquity: number, terminalGrowth: number, multiple: number | null = null): ArmInBridge {
+  const book = armBook(figures, costOfEquity, terminalGrowth);
+  const used = multiple ?? book.value;
+  const equity = figures.equity.value;
+  const arm = figures.arm.short;
+  return {
+    value: equity * used,
+    multiple: used,
+    book,
+    equity,
+    basis: `${arm} at ${used.toFixed(2)}x its book equity of ${m(equity)} million (${whereFrom(figures.equity)}) = ${m(equity * used)} million. ${
+      multiple === null ? book.basis : "The multiple of book you set."
+    } The DCF's cash flows are the industrial business's alone, so the arm is valued beside them, as in the sum of the parts.`,
   };
 }
 

@@ -17,7 +17,7 @@ import {
 } from "@/engines/dcf";
 import { CREDIT_RATINGS, ratingForInterestCover } from "@/data/reference";
 import { TARGET_DEBT_WEIGHT_CAP, type PeerBeta, type PeerDebtWeight } from "@/data/reference/betas";
-import { projectionBaseRevenue } from "@/engines/dcf/engine";
+import { buildWACC, projectionBaseRevenue } from "@/engines/dcf/engine";
 import { toDcfHistoricals } from "@/engines/dcf/fromFinancials";
 import { applySharedOperating as applySharedToDcf } from "@/engines/dcf/fromShared";
 import { solveAbilityToPay } from "@/engines/football/engine";
@@ -54,6 +54,7 @@ import {
 
 import { adjustedFinancials, classificationFinancials, defaultEbitdaAdjustments, type EbitdaAdjustments } from "./adjustments";
 import { industrialDebt, minorityClaim, shareCount, type ShareCount } from "./capital";
+import { armContribution, armInBridge, captiveDcf, captiveFiguresFor } from "./kinds/operating";
 import { CAPTIVE_LBO_REASON, isCaptiveFinance, isConsolidatedCaptive } from "./lens";
 import { startingPeers } from "./peers";
 import { tape, term, type Term } from "./terms";
@@ -184,6 +185,13 @@ export interface DcfSettings {
   exitMultipleBasis?: string;
   /** How the starting net debt was reached, when it is not simply debt less cash, in words. */
   netDebtBasis?: string;
+  /**
+   * A consolidated captive finance company's finance arm (Deere, GM, Caterpillar): the DCF values the industrial
+   * business alone, the arm's EBITDA and D&A taken out of each projected year at their share of the last twelve months'
+   * revenue, and adds the arm at its price to book in the bridge (kinds/operating.ts: the lens's saved figures).
+   * bookMultiple null: the arm's justified price to book at the DCF's cost of equity and terminal growth.
+   */
+  financeArm?: { ticker: string; bookMultiple: number | null };
 }
 
 export interface DealTranche {
@@ -481,6 +489,12 @@ export function defaultDcfSettings(
   const exit = exitMultipleFor(reference);
   const exitMultiple = exit.value;
 
+  // A consolidated captive: net debt is the industrial business's own debt less its own cash (the lens's figures).
+  const captiveFigures = isConsolidatedCaptive(financials.symbol) ? captiveFiguresFor(financials.symbol) : null;
+  const captive = captiveFigures
+    ? captiveDcf(captiveFigures, { cash: finite(sheet?.cashAndCashEquivalents), shortTermInvestments: sheet?.shortTermInvestments ?? null, date: sheet?.date ?? null })
+    : null;
+
   // Valuation date: the share price's date, else the end of the latest period.
   // The projection's first year starts at that period end; the part already passed is the stub.
   const periodEnd = income?.date ?? null;
@@ -507,7 +521,7 @@ export function defaultDcfSettings(
     blendWeight: 0.5,
     useMidYearConvention: true,
     addBackSBC: false,
-    netDebt: entry.netDebt / MILLION,
+    netDebt: (captive ? captive.netDebt : entry.netDebt) / MILLION,
     minorityInterest: minorities.value / MILLION,
     minorityBasis: minorities.basis,
     minorityProfit: minorities.shareOfProfit / MILLION,
@@ -549,7 +563,8 @@ export function defaultDcfSettings(
     debtWeightBasis,
     betaBasis,
     exitMultipleBasis: exit.basis,
-    ...(netDebtBasisFor(financials) ? { netDebtBasis: netDebtBasisFor(financials)! } : {}),
+    ...(captive ? { netDebtBasis: captive.netDebtBasis } : netDebtBasisFor(financials) ? { netDebtBasis: netDebtBasisFor(financials)! } : {}),
+    ...(captiveFigures ? { financeArm: { ticker: captiveFigures.ticker, bookMultiple: null } } : {}),
   };
 }
 
@@ -823,10 +838,21 @@ export function exitMultipleFor(reference: Pick<CostOfCapitalReference, "industr
  */
 export function netDebtAsValued(
   financials: HistoricalFinancials,
-  inputs: Pick<WorkspaceInputs, "investmentsAsCash"> & { dcf: Pick<DcfSettings, "netDebt" | "otherAdjustments"> },
+  inputs: Pick<WorkspaceInputs, "investmentsAsCash"> & { dcf: Pick<DcfSettings, "netDebt" | "otherAdjustments" | "financeArm"> },
 ): { value: number; formula: string; terms?: Term[] } {
   const value = inputs.dcf.netDebt - (inputs.investmentsAsCash ? inputs.dcf.otherAdjustments : 0);
   const sheet = financials.ltm.balanceSheet ?? latest(financials.annual.balanceSheets);
+  // A consolidated captive: the industrial business's own debt less its own cash, the arm's left with it.
+  const captiveFigures = inputs.dcf.financeArm ? captiveFiguresFor(inputs.dcf.financeArm.ticker) : null;
+  if (captiveFigures) {
+    const own = captiveDcf(captiveFigures, { cash: finite(sheet?.cashAndCashEquivalents), shortTermInvestments: sheet?.shortTermInvestments ?? null, date: sheet?.date ?? null });
+    const ties = Math.abs((own.netDebt / MILLION) - (inputs.investmentsAsCash ? inputs.dcf.otherAdjustments : 0) - value) < 0.5;
+    return {
+      value,
+      formula: `The industrial business's own debt less its own cash (${own.arm}'s debt and cash are left with it, and it is valued at its price to book in the DCF's bridge): the net debt the DCF's equity bridge takes off and the enterprise value below adds.`,
+      ...(ties ? { terms: tape(term("Industrial debt", own.debt / MILLION, "millions", "derived"), term("Industrial cash", own.cash / MILLION, "millions", "derived", "−")) } : {}),
+    };
+  }
   const filedDebt = finite(sheet?.totalDebt);
   const { debt, receivables } = industrialDebt(financials, filedDebt);
   const cash = finite(sheet?.cashAndCashEquivalents) + finite(sheet?.shortTermInvestments);
@@ -1134,7 +1160,66 @@ export function dcfAssumptionsFor(
     dilutedShares: settings.dilutedShares,
   };
   const { assumptions } = operatingFor(inputs, "dcf", valuationCase);
-  return applySharedToDcf(assumptions, base, projectionBaseRevenue(historicals));
+  const applied = applySharedToDcf(assumptions, base, projectionBaseRevenue(historicals));
+  const arm = financeArmDcf(settings, historicals, applied);
+  return arm ? withFinanceArm(applied, arm, projectionBaseRevenue(historicals)) : applied;
+}
+
+/** A consolidated captive's finance arm in its DCF: what comes out of each projected year, and its value in the bridge, in $ millions. */
+export interface FinanceArmDcf {
+  arm: string;
+  /** The arm's EBITDA and D&A over the last twelve months, and each as a share of the revenue the projection grows from. */
+  ebitda: number;
+  da: number;
+  ebitdaShare: number;
+  daShare: number;
+  /** Its book equity, the price to book it is taken at, and the two multiplied. */
+  equity: number;
+  multiple: number;
+  value: number;
+  ebitdaBasis: string;
+  basis: string;
+}
+
+/**
+ * The finance arm of a consolidated captive (DcfSettings.financeArm), from the lens's saved figures and functions: its
+ * EBITDA and D&A, and its book equity at the justified price to book, at the cost of equity the DCF's build-up gives (a
+ * WACC set by hand leaves it) and the DCF's terminal growth. Null for any other company.
+ */
+export function financeArmDcf(settings: DcfSettings, historicals: DcfHistoricals, assumptions: DCFAssumptions): FinanceArmDcf | null {
+  const figures = settings.financeArm ? captiveFiguresFor(settings.financeArm.ticker) : null;
+  const base = projectionBaseRevenue(historicals);
+  if (!figures || !(base > 0)) return null;
+  const { ebitda, da } = armContribution(figures);
+  const costOfEquity = buildWACC({ ...assumptions, waccOverride: undefined }).costOfEquity;
+  const bridge = armInBridge(figures, costOfEquity, assumptions.terminalGrowthRate, settings.financeArm!.bookMultiple);
+  const words = captiveDcf(figures, { cash: 0, shortTermInvestments: null, date: null }).ebitdaBasis;
+  return {
+    arm: figures.arm.short,
+    ebitda: ebitda / MILLION,
+    da: da / MILLION,
+    ebitdaShare: ebitda / MILLION / base,
+    daShare: da / MILLION / base,
+    equity: bridge.equity / MILLION,
+    multiple: bridge.multiple,
+    value: bridge.value / MILLION,
+    ebitdaBasis: words,
+    basis: bridge.basis,
+  };
+}
+
+/** The DCF's assumptions with the finance arm's EBITDA and D&A out of each year, and the arm added in the bridge. */
+function withFinanceArm(assumptions: DCFAssumptions, arm: FinanceArmDcf, baseRevenue: number): DCFAssumptions {
+  let revenue = baseRevenue;
+  const revenues = assumptions.revenueGrowthRates.map((growth) => (revenue *= 1 + growth));
+  const otherPercent = assumptions.otherExpensesPercent ?? revenues.map((value, i) => (value !== 0 ? (assumptions.otherExpenses[i] ?? 0) / value : 0));
+  return {
+    ...assumptions,
+    otherExpensesPercent: otherPercent.map((share) => share + arm.ebitdaShare),
+    otherExpenses: revenues.map((value, i) => value * ((otherPercent[i] ?? 0) + arm.ebitdaShare)),
+    daPercent: assumptions.daPercent.map((share) => Math.max(share - arm.daShare, 0)),
+    otherAdjustments: assumptions.otherAdjustments + arm.value,
+  };
 }
 
 /** Equity-method stakes, less the pension deficit and, when taken, the lease liabilities: in $ millions. */
@@ -1466,6 +1551,8 @@ export interface WorkspaceResults {
   overridden: { dcf: OperatingField[]; lbo: OperatingField[] };
   /** Lines the DCF had to treat as zero because the filings do not carry them. */
   dataWarnings: string[];
+  /** A consolidated captive's finance arm, as the DCF takes it out of the cash flows and adds it in the bridge (base case). */
+  financeArm?: FinanceArmDcf | null;
 }
 
 const forEachCase = <T>(build: (valuationCase: ValuationCase) => T): Record<ValuationCase, T> =>
@@ -1522,5 +1609,7 @@ export function evaluate(
       lbo: operatingFor(inputs, "lbo", "base").overridden,
     },
     dataWarnings: warnings,
+    // The cost of equity and terminal growth it reads are the same before and after the arm is taken out.
+    financeArm: financeArmDcf(inputs.dcf, historicals, dcfAssumptions.base),
   };
 }

@@ -67,6 +67,8 @@ async function main(): Promise<void> {
         preferred: m(data.defaults.dcf.preferredEquity),
         pension: m(data.defaults.dcf.pensionDeficit),
         equityInvestments: m(data.defaults.dcf.equityInvestments),
+        // A consolidated captive's finance arm at its price to book (its EBITDA is out of the projection).
+        ...(results.financeArm ? { financeArm: m(results.financeArm.value), financeArmMultiple: results.financeArm.multiple } : {}),
       },
       preTaxCostOfDebt: r(data.defaults.dcf.preTaxCostOfDebt * 100, 2),
       enterpriseValue: m(dcf.enterpriseValue),

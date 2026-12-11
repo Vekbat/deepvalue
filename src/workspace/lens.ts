@@ -31,9 +31,9 @@ export const isCaptiveFinance = (ticker: string): boolean => CAPTIVE_FINANCE.inc
 
 /**
  * The captive finance companies whose saved statements consolidate the finance arm (Deere, GM, Caterpillar): their
- * EBITDA carries the arm's funding cost and, for GM, its leased vehicles' depreciation, which the filings' company
- * facts do not separate from the industrial business's. They are valued on a different lens: the comparables lead,
- * and no buyout is modelled.
+ * EBITDA carries the arm's funding cost and, for GM, its leased vehicles' depreciation. They are valued on a different
+ * lens: the comparables lead, no buyout is modelled, and the DCF values the industrial business alone with the arm at
+ * its price to book (DcfSettings.financeArm, from the lens's saved figures in kinds/operating.ts).
  */
 export const CONSOLIDATED_CAPTIVES: readonly string[] = ["DE", "GM", "CAT"];
 
@@ -45,7 +45,7 @@ export const CAPTIVE_LBO_REASON =
 
 /** The note a consolidated captive finance company opens with. */
 export const CAPTIVE_NOTE =
-  "A captive finance company: its finance arm's lending, borrowing, interest and leased assets sit inside its consolidated figures, and the filings' company facts do not separate them. Net debt takes off the arm's receivables, but EBITDA still carries the arm's results, so the DCF is shown for reference only, the headline leads with the comparables' P/E, and no buyout is modelled.";
+  "A captive finance company: its finance arm's lending, borrowing, interest and leased assets sit inside its consolidated figures. The DCF values the industrial business alone, the arm's EBITDA and D&A out of its cash flows and net debt the industrial business's own debt less its own cash, and adds the arm at its price to book; the headline leads with the comparables' P/E, and no buyout is modelled.";
 
 /**
  * Insurance reserves at or above this share of long-term investments make those investments an insurance portfolio:

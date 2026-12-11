@@ -204,6 +204,15 @@ export function DcfTab() {
       <AssumptionsExhibit scope="dcf" />
 
       <Exhibit id="dcf-projection" title={projectionTitle} notes={marked.projection.notes} source={modelSource}>
+        {results.financeArm && (
+          <div className="mb-4 max-w-[78ch]">
+            <Notice>
+              The industrial business alone: {results.financeArm.arm}&apos;s EBITDA ({money()}{millions(results.financeArm.ebitda)} million over the last twelve months) and its D&amp;A ({money()}
+              {millions(results.financeArm.da)} million) are taken out of each year at their share of revenue ({percent(results.financeArm.ebitdaShare, 1)} and {percent(results.financeArm.daShare, 1)}), so
+              EBITDA here is below the operating assumptions above, which are the consolidated company&apos;s. {results.financeArm.arm} is added in the bridge at {results.financeArm.multiple.toFixed(2)}x its book equity.
+            </Notice>
+          </div>
+        )}
         <Sheet id={`dcf-projection-${activeCase}`} caption="DCF projections" unit={moneyUnit()} columns={now.projection.columns} rows={marked.projection.tables[0]!} previousRows={before?.projection.rows} />
       </Exhibit>
 

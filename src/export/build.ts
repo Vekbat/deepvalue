@@ -414,7 +414,15 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[]): Sh
   perYear(R.costOfRevenue, "Less: cost of revenue", (column) => `${column}${R.revenue}*${column}${R.cogs}`, money);
   perYear(R.sgaAmount, "Less: SG&A", (column) => `${column}${R.revenue}*${column}${R.sga}`, money);
   perYear(R.rndAmount, "Less: R&D", (column) => `${column}${R.revenue}*${column}${R.rnd}`, money);
-  perYear(R.otherAmount, "Less: other operating costs", (column) => `${column}${R.revenue}*${column}${R.other}`, money);
+  // A consolidated captive's finance arm (results.financeArm): its EBITDA and D&A come out of each year at their share of
+  // revenue (column C), as in the app, and the arm is added in the bridge at its price to book.
+  const arm = input.results.financeArm ?? null;
+  if (arm) {
+    perYear(R.otherAmount, `Less: other operating costs, and ${arm.arm}'s EBITDA at its share of revenue (column C)`, (column) => `${column}${R.revenue}*(${column}${R.other}+$${C}$${R.otherAmount})`, money);
+    setValue(sheet, `${C}${R.otherAmount}`, arm.ebitdaShare, { role: "input", numFmt: FORMAT.percent(2) });
+  } else {
+    perYear(R.otherAmount, "Less: other operating costs", (column) => `${column}${R.revenue}*${column}${R.other}`, money);
+  }
   perYear(R.sbcAmount, "Less: stock-based compensation", (column) => `${column}${R.revenue}*${column}${R.sbc}`, money);
   perYear(
     R.ebitda,
@@ -423,7 +431,12 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[]): Sh
     { ...money, bold: true, ruleAbove: true },
   );
   perYear(R.ebitdaMargin, "EBITDA margin", (column) => `IF(${column}${R.revenue}=0,0,${column}${R.ebitda}/${column}${R.revenue})`, { numFmt: percent, italic: true });
-  perYear(R.daAmount, "Less: depreciation and amortization", (column) => `${column}${R.revenue}*${column}${R.da}`, money);
+  if (arm) {
+    perYear(R.daAmount, `Less: depreciation and amortization, without ${arm.arm}'s (its share of revenue in column C)`, (column) => `${column}${R.revenue}*MAX(${column}${R.da}-$${C}$${R.daAmount},0)`, money);
+    setValue(sheet, `${C}${R.daAmount}`, arm.daShare, { role: "input", numFmt: FORMAT.percent(2) });
+  } else {
+    perYear(R.daAmount, "Less: depreciation and amortization", (column) => `${column}${R.revenue}*${column}${R.da}`, money);
+  }
   perYear(R.ebit, "EBIT", (column) => `${column}${R.ebitda}-${column}${R.daAmount}`, { ...money, bold: true, ruleAbove: true });
   perYear(R.taxes, "Less: taxes on EBIT", (column) => `${column}${R.ebit}*$${C}$${R.tax}`, money);
   perYear(R.nopat, "Net operating profit after tax", (column) => `${column}${R.ebit}-${column}${R.taxes}`, money);
@@ -538,10 +551,15 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[]): Sh
   single(R.netDebt, "Less: net debt, before long-term investments", settings.netDebt, FORMAT.millions);
   single(R.minorityInterest, "Less: noncontrolling interests", settings.minorityInterest, FORMAT.millions);
   single(R.preferredEquity, "Less: preferred stock", settings.preferredEquity, FORMAT.millions);
+  const longTerm = input.inputs.investmentsAsCash ? settings.otherAdjustments : 0;
   single(
     R.otherAdjustments,
-    input.inputs.investmentsAsCash ? "Plus: long-term investments, counted as cash" : "Plus: long-term investments (left in the business, so nil)",
-    input.inputs.investmentsAsCash ? settings.otherAdjustments : 0,
+    arm
+      ? `Plus: ${input.inputs.investmentsAsCash ? "long-term investments, counted as cash, and " : ""}${arm.arm} at ${arm.multiple.toFixed(2)}x book`
+      : input.inputs.investmentsAsCash
+        ? "Plus: long-term investments, counted as cash"
+        : "Plus: long-term investments (left in the business, so nil)",
+    longTerm + (arm?.value ?? 0),
     FORMAT.millions,
   );
   single(R.equityInvestments, "Plus: equity-method stakes", settings.equityInvestments, FORMAT.millions);
