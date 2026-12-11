@@ -252,12 +252,12 @@
   "tickers": [
    "CCI",
    "SBAC",
+   "EQIX",
    "DLR",
-   "WELL",
-   "O"
+   "IRM"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Telecom Tower REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Towers have only 2 same-type peers; filled with digital infrastructure (data centres, IRM) that shares long contracts and escalators."
  },
  "ANET": {
   "group": "Networking equipment",
@@ -354,13 +354,13 @@
   "group": "Office REITs",
   "tickers": [
    "BXP",
+   "DOC",
    "VTR",
-   "SPG",
-   "PSA",
-   "EXR"
+   "WELL",
+   "PLD"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Office REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Life-science: office peer, lab/medical-office health care, and Prologis as a large-cap development-led platform."
  },
  "ATO": {
   "group": "Gas distribution utilities",
@@ -625,13 +625,13 @@
   "group": "Office REITs",
   "tickers": [
    "ARE",
-   "EXR",
-   "PSA",
+   "DOC",
    "VTR",
-   "DOC"
+   "SPG",
+   "FRT"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Office REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Office has 2 members; filled with medical office/lab (DOC, VTR) and high-quality urban retail (SPG, FRT)."
  },
  "CAH": {
   "group": "Healthcare and wholesale distributors",
@@ -693,14 +693,14 @@
  "CCI": {
   "group": "Telecom Tower REITs",
   "tickers": [
-   "SBAC",
    "AMT",
-   "VMRK",
-   "KIM",
+   "SBAC",
+   "EQIX",
+   "DLR",
    "IRM"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Telecom Tower REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Same as AMT: towers first, then digital infrastructure."
  },
  "CCL": {
   "group": "Cruise lines",
@@ -1001,14 +1001,14 @@
  "CPT": {
   "group": "Multi-Family Residential REITs",
   "tickers": [
-   "UDR",
    "MAA",
+   "UDR",
    "ESS",
    "VMRK",
-   "FRT"
+   "INVH"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Multi-Family Residential REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "All other apartment REITs plus single-family rental."
  },
  "CRH": {
   "group": "Construction materials and building products",
@@ -1277,13 +1277,14 @@
   "group": "Data Center REITs",
   "tickers": [
    "EQIX",
+   "IRM",
    "AMT",
-   "VICI",
-   "WELL",
-   "O"
+   "CCI",
+   "SBAC",
+   "PLD"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Data Center REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Data centres have one same-type peer; filled with IRM (data centre segment), towers and Prologis (large-cap, development-led platform with data-centre land)."
  },
  "DLTR": {
   "group": "Discount and mass retail",
@@ -1301,12 +1302,12 @@
   "tickers": [
    "VTR",
    "WELL",
-   "IRM",
-   "CCI",
-   "VMRK"
+   "ARE",
+   "BXP",
+   "O"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Health Care REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "DOC is mostly lab and outpatient medical: health care peers plus life-science and office."
  },
  "DOV": {
   "group": "Diversified industrial machinery",
@@ -1536,13 +1537,14 @@
   "group": "Data Center REITs",
   "tickers": [
    "DLR",
-   "VICI",
-   "SPG",
-   "ARE",
-   "AMT"
+   "IRM",
+   "AMT",
+   "CCI",
+   "SBAC",
+   "PLD"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Data Center REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Same as DLR."
  },
  "EQT": {
   "group": "Natural gas producers",
@@ -1587,10 +1589,10 @@
    "UDR",
    "CPT",
    "VMRK",
-   "HST"
+   "INVH"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Multi-Family Residential REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "All other apartment REITs plus single-family rental."
  },
  "ETN": {
   "group": "Electrical and power management equipment",
@@ -1687,13 +1689,14 @@
   "group": "Self-Storage REITs",
   "tickers": [
    "PSA",
-   "VTR",
-   "BXP",
-   "ARE",
-   "DOC"
+   "INVH",
+   "MAA",
+   "UDR",
+   "PLD",
+   "IRM"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Self-Storage REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Same as PSA."
  },
  "F": {
   "group": "Automobile manufacturers",
@@ -1881,10 +1884,10 @@
    "KIM",
    "SPG",
    "O",
-   "CPT"
+   "VICI"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Retail REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Shopping-centre peers first (REG, KIM), then SPG, then large-cap net lease."
  },
  "FSLR": {
   "group": "Solar and power equipment",
@@ -2208,13 +2211,13 @@
   "group": "Hotel & Resort REITs",
   "tickers": [
    "VICI",
-   "ESS",
-   "REG",
-   "MAA",
-   "SBAC"
+   "SPG",
+   "PSA",
+   "EXR",
+   "WELL"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Hotel & Resort REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Hotels have no like-for-like peer; closest are daily/short-term-priced operating assets (self-storage, senior housing operating) and consumer-facing hospitality/retail."
  },
  "HSY": {
   "group": "Confectionery, snacks and packaged food",
@@ -2366,14 +2369,15 @@
  "INVH": {
   "group": "Single-Family Residential REITs",
   "tickers": [
-   "KIM",
+   "MAA",
+   "CPT",
+   "UDR",
+   "ESS",
    "VMRK",
-   "CCI",
-   "WY",
-   "IRM"
+   "PSA"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Single-Family Residential REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Apartment REITs are the nearest rental-housing peers; PSA added as a short-lease consumer-housing-linked operator."
  },
  "IP": {
   "group": "Packaging",
@@ -2411,14 +2415,15 @@
  "IRM": {
   "group": "Other Specialized REITs",
   "tickers": [
-   "DOC",
-   "CCI",
-   "VMRK",
-   "KIM",
-   "BXP"
+   "EQIX",
+   "DLR",
+   "PSA",
+   "EXR",
+   "AMT",
+   "CCI"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Other Specialized REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "IRM is storage plus data centres plus services; no like-for-like peer, so records storage is bracketed by self-storage and data centres/towers."
  },
  "ISRG": {
   "group": "Medical devices and surgical technology",
@@ -2550,13 +2555,13 @@
   "group": "Retail REITs",
   "tickers": [
    "REG",
-   "SPG",
    "FRT",
+   "SPG",
    "O",
-   "VMRK"
+   "VICI"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Retail REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Shopping-centre peers first, then SPG and large-cap net lease."
  },
  "KLAC": {
   "group": "Semiconductor equipment",
@@ -2805,10 +2810,10 @@
    "UDR",
    "CPT",
    "VMRK",
-   "SBAC"
+   "INVH"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Multi-Family Residential REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "All other apartment REITs plus single-family rental."
  },
  "MAR": {
   "group": "Hotels and lodging",
@@ -3255,14 +3260,15 @@
  "O": {
   "group": "Retail REITs",
   "tickers": [
-   "SPG",
+   "VICI",
+   "WELL",
    "KIM",
    "REG",
    "FRT",
-   "WELL"
+   "SPG"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Retail REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Net lease is O and VICI; filled with health care net lease (WELL), retail tenants' REITs and Prologis (large-cap, diversified-tenant industrial)."
  },
  "ODFL": {
   "group": "Trucking and freight",
@@ -3480,14 +3486,14 @@
  "PLD": {
   "group": "Industrial REITs",
   "tickers": [
+   "PSA",
+   "EXR",
    "O",
-   "WELL",
-   "AMT",
    "DLR",
-   "VICI"
+   "EQIX"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Industrial REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Industrial has no other member; closest are low-obsolescence operating/logistics-adjacent types: self-storage, net lease (large industrial book) and data centres."
  },
  "PLTR": {
   "group": "Enterprise data and AI software",
@@ -3572,13 +3578,14 @@
   "group": "Self-Storage REITs",
   "tickers": [
    "EXR",
-   "VTR",
-   "BXP",
-   "ARE",
-   "DOC"
+   "INVH",
+   "MAA",
+   "UDR",
+   "PLD",
+   "IRM"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Self-Storage REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Self-storage has one same-type peer; filled with short-lease, rate-reset residential and with PLD and IRM (storage)."
  },
  "PSX": {
   "group": "Refining and marketing",
@@ -3676,10 +3683,10 @@
    "KIM",
    "SPG",
    "O",
-   "ESS"
+   "VICI"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Retail REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Shopping-centre peers first, then SPG and large-cap net lease."
  },
  "REGN": {
   "group": "Large-cap biotechnology",
@@ -3795,14 +3802,14 @@
  "SBAC": {
   "group": "Telecom Tower REITs",
   "tickers": [
-   "CCI",
    "AMT",
-   "MAA",
-   "HST",
-   "ESS"
+   "CCI",
+   "EQIX",
+   "DLR",
+   "IRM"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Telecom Tower REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Same as AMT: towers first, then digital infrastructure."
  },
  "SHW": {
   "group": "Coatings and specialty chemicals",
@@ -3929,14 +3936,15 @@
  "SPG": {
   "group": "Retail REITs",
   "tickers": [
-   "KIM",
-   "O",
-   "REG",
    "FRT",
-   "EQIX"
+   "KIM",
+   "REG",
+   "O",
+   "VICI",
+   "BXP"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Retail REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Malls have no other member; shopping-centre REITs, large-cap net lease/experiential (O, VICI) and high-quality office."
  },
  "SPGI": {
   "group": "Ratings and financial data",
@@ -4354,14 +4362,14 @@
  "UDR": {
   "group": "Multi-Family Residential REITs",
   "tickers": [
-   "CPT",
    "MAA",
    "ESS",
+   "CPT",
    "VMRK",
-   "SBAC"
+   "INVH"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Multi-Family Residential REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "All other apartment REITs plus single-family rental."
  },
  "UHS": {
   "group": "Hospitals and healthcare services",
@@ -4434,14 +4442,14 @@
  "VICI": {
   "group": "Hotel & Resort REITs",
   "tickers": [
-   "HST",
-   "EQIX",
-   "DLR",
+   "O",
+   "WELL",
    "SPG",
+   "HST",
    "AMT"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Hotel & Resort REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Net-lease gaming: O and WELL (triple-net, escalators), SPG and HST (consumer/hospitality), AMT (long-term contracted escalators)."
  },
  "VLO": {
   "group": "Refining and marketing",
@@ -4484,10 +4492,10 @@
    "MAA",
    "UDR",
    "CPT",
-   "KIM"
+   "INVH"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Multi-Family Residential REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "All other apartment REITs plus single-family rental."
  },
  "VRSK": {
   "group": "Data and risk analytics",
@@ -4549,14 +4557,14 @@
  "VTR": {
   "group": "Health Care REITs",
   "tickers": [
-   "DOC",
    "WELL",
-   "PSA",
-   "EXR",
+   "DOC",
+   "O",
+   "VICI",
    "ARE"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Health Care REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Same as WELL."
  },
  "VTRS": {
   "group": "Large-cap pharmaceuticals",
@@ -4652,11 +4660,11 @@
    "VTR",
    "DOC",
    "O",
-   "AMT",
-   "DLR"
+   "VICI",
+   "ARE"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Health Care REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Health care has 3 members; filled with large-cap net lease (O, VICI) and life-science (ARE), the other medical-adjacent type."
  },
  "WM": {
   "group": "Waste and environmental services",
@@ -4717,14 +4725,14 @@
  "WY": {
   "group": "Timber REITs",
   "tickers": [
-   "KIM",
-   "VMRK",
-   "REG",
-   "CCI",
-   "ESS"
+   "PLD",
+   "INVH",
+   "O",
+   "AMT",
+   "PSA"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Timber REITs; filled from the Real Estate sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Timber has no like-for-like peer in the 28; housing-demand link (INVH), land/long-duration asset owners (O, AMT) and PLD/PSA as large-cap real-asset REITs. Treat comps as indicative only."
  },
  "WYNN": {
   "group": "Casinos and resorts",
