@@ -1525,13 +1525,10 @@ export function deriveBalance(lines: Lines, noDebt?: (lines: Lines) => NoDebtEvi
   const otherTemporary = temporaryEquityTotal(lines) - redeemableNci;
   if (!lines.temporaryEquity && otherTemporary !== 0) {
     const parentPart = lines._temporaryEquity;
-    const remainder = lines._temporaryEquityTotal?.source.kind === "derived" ? lines._temporaryEquityTotal : null;
     lines.temporaryEquity =
       parentPart && parentPart.value === otherTemporary
         ? parentPart
-        : remainder && remainder.value === otherTemporary
-          ? remainder
-          : derived(otherTemporary, "Temporary equity − redeemable noncontrolling interests (redeemable preferred and other temporary equity)");
+        : derived(otherTemporary, "Temporary equity − redeemable noncontrolling interests (redeemable preferred and other temporary equity)");
   }
 
   // Redeemable noncontrolling interests are claims on the business held by
@@ -1541,7 +1538,9 @@ export function deriveBalance(lines: Lines, noDebt?: (lines: Lines) => NoDebtEvi
   if (redeemable) {
     lines.minorityInterest = derived(
       (num(lines, "minorityInterest") ?? 0) + redeemable,
-      "Noncontrolling interests + redeemable noncontrolling interests",
+      lines._redeemableNoncontrollingInterest?.source.kind === "derived"
+        ? `Noncontrolling interests + ${lines._redeemableNoncontrollingInterest.source.formula}`
+        : "Noncontrolling interests + redeemable noncontrolling interests",
     );
   }
 }
@@ -2314,6 +2313,9 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     // the one filing, when no temporary equity is tagged and the sheet does not balance without it. A gap within the
     // balance check's tolerance is left alone (rounding, or a line the tags do not show); so is one that equity
     // attributable to shareholders and noncontrolling interests fill (a total-equity tag on another column, Agilent).
+    // It is shown with the noncontrolling interests, as tagged redeemable noncontrolling interests are: where it
+    // arises (Ares, BlackRock) it is outside holders' redeemable interests in consolidated funds and operating
+    // entities, not preferred stock ranking ahead of the shares.
     if (!lines._temporaryEquityTotal && !lines._temporaryEquity && !lines._redeemableNoncontrollingInterest && andEquity?.source.kind === "reported") {
       const face = index.filings[andEquity.source.filing]!.accession;
       const onFace = (line: string): number | null =>
@@ -2324,9 +2326,9 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
         const remainder = andEquity.value - liabilitiesOnFace - equityOnFace;
         const filledByParts = parentOnFace !== null && Math.abs(andEquity.value - liabilitiesOnFace - parentOnFace - (onFace("minorityInterest") ?? 0)) <= tolerance;
         if (remainder > tolerance && !filledByParts) {
-          lines._temporaryEquityTotal = derived(
+          lines._redeemableNoncontrollingInterest = derived(
             remainder,
-            "Total liabilities and equity − total liabilities − total equity, as the face balance sheet states them (temporary equity tagged only by dimension)",
+            "temporary equity tagged only by dimension (total liabilities and equity − total liabilities − total equity, as the face balance sheet states them)",
           );
         }
       }
