@@ -99,6 +99,13 @@ export function headlineMethodFor(ticker: string, family: BankFamily): BankHeadl
   return "excessReturn";
 }
 
+/**
+ * Companies with no like-for-like peer among the banks: American Express earns a 40%-plus ROTCE on a card network the
+ * lenders it is compared with do not have, and the networks it resembles are not banks. Its P/E headline stays the
+ * peers' median on its earnings, with this caveat beside it, and its own multiple and the gap shown (K10 fix 2).
+ */
+const NO_LIKE_FOR_LIKE_PEER = new Set(["AXP"]);
+
 export const METHOD_LABEL: Record<BankHeadlineMethod, string> = {
   excessReturn: "excess return on tangible book",
   priceEarnings: "P/E against peers",
@@ -543,7 +550,11 @@ export interface BankResults {
   comps: BankComps;
   /** Bank deals' P/TBV and P/E applied to the company; empty until the bank deal library is built. */
   precedents: ReturnType<typeof bankPrecedents>;
-  headline: KindHeadline & { fellBack: string | null };
+  /**
+   * fellBack: why the lead method could not be used and the excess return leads instead. caveat: what the reader must
+   * know about the lead method's figure (a peer set with no like-for-like company).
+   */
+  headline: KindHeadline & { fellBack: string | null; caveat: string | null };
   notes: string[];
 }
 
@@ -619,7 +630,7 @@ function evaluateBank(company: CompanyFinancials, quote: MarketQuote | null, set
   };
 
   const comps = bankComps(ticker, figures, price, context);
-  const headline = headlineOf(settings, excessReturn, grid, comps, figures);
+  const headline = headlineOf(ticker, settings, excessReturn, grid, comps, figures);
   const precedents = bankPrecedents(context.deals ?? [], figures);
   return { ticker, family: settings.family, settings, figures, price, marketValue, inputs, excessReturn, grid, impliedRotce, capital, stress, comps, precedents, headline, notes };
 }
@@ -654,13 +665,25 @@ export function excessReturnRange(grid: ValueGrid | null): { low: number | null;
   return { low: grid.perShare[mid + 1]?.[mid - 1] ?? null, high: grid.perShare[mid - 1]?.[mid + 1] ?? null };
 }
 
-function headlineOf(settings: BankSettings, excessReturn: ExcessReturnResult, grid: ValueGrid | null, comps: BankComps, figures: BankFigures | null): BankResults["headline"] {
+/** The caveat on a P/E headline for a company with no like-for-like peer: its return, its own multiple and the gap. */
+export function noLikePeerCaveat(ticker: string, family: BankFamily, figures: BankFigures | null, comps: BankComps): string | null {
+  if (!NO_LIKE_FOR_LIKE_PEER.has(ticker.toUpperCase()) || !comps.priceEarnings) return null;
+  const rotce = figures?.rotce.returnOnBook ?? null;
+  const own = comps.own.priceEarnings ?? null;
+  const peers = comps.priceEarnings.statistics.median;
+  return (
+    `No like-for-like peer in this universe: the ${FAMILY_LABEL[family].toLowerCase()}' median applies to ${rotce !== null ? `a ${pct(rotce, 0)}` : "an unmeasured"} ROTCE franchise.` +
+    (own !== null ? ` ${ticker.toUpperCase()} trades at ${own.toFixed(1)}x earnings against the peers' median of ${peers.toFixed(1)}x, ${((own / peers - 1) * 100).toFixed(0)}% above it.` : "")
+  );
+}
+
+function headlineOf(ticker: string, settings: BankSettings, excessReturn: ExcessReturnResult, grid: ValueGrid | null, comps: BankComps, figures: BankFigures | null): BankResults["headline"] {
   const er = excessReturn.ok ? excessReturn.perShare : null;
   const range = excessReturnRange(grid);
-  const fromExcess = (fellBack: string | null): BankResults["headline"] => ({ perShare: er, method: METHOD_LABEL.excessReturn, low: range.low, high: range.high, fellBack });
+  const fromExcess = (fellBack: string | null): BankResults["headline"] => ({ perShare: er, method: METHOD_LABEL.excessReturn, low: range.low, high: range.high, fellBack, caveat: null });
   if (settings.headline === "priceEarnings") {
     const r = comps.priceEarnings;
-    if (r) return { perShare: r.mid, method: METHOD_LABEL.priceEarnings, low: r.low, high: r.high, fellBack: null };
+    if (r) return { perShare: r.mid, method: METHOD_LABEL.priceEarnings, low: r.low, high: r.high, fellBack: null, caveat: noLikePeerCaveat(ticker, settings.family, figures, comps) };
     const eps = figures?.earningsPerShare ?? null;
     return fromExcess(
       eps === null
@@ -672,7 +695,7 @@ function headlineOf(settings: BankSettings, excessReturn: ExcessReturnResult, gr
   }
   if (settings.headline === "priceToTangibleBook") {
     const r = comps.priceToTangibleBook;
-    if (r) return { perShare: r.mid, method: METHOD_LABEL.priceToTangibleBook, low: r.low, high: r.high, fellBack: null };
+    if (r) return { perShare: r.mid, method: METHOD_LABEL.priceToTangibleBook, low: r.low, high: r.high, fellBack: null, caveat: null };
     // The peers' range needs the company's own tangible book per share: without it, say that rather than blame the peers.
     return fromExcess(
       (figures?.tangibleBookPerShare ?? null) === null
@@ -759,6 +782,7 @@ function bankOutputChecks(results: BankResults, quote: MarketQuote | null): Kind
     } else if (far && results.headline.method === METHOD_LABEL.priceEarnings && results.comps.priceEarnings && ownPe !== null) {
       // A P/E headline is the peers' median multiple on the company's earnings: its own multiple against theirs is the driver.
       driver = `: the shares trade at ${ownPe.toFixed(1)}x earnings against the peers' median of ${results.comps.priceEarnings.statistics.median.toFixed(1)}x`;
+      if (results.headline.caveat) driver += `, and there is no like-for-like peer in this universe (the peers' median applies to a ${pct(figures?.rotce.returnOnBook ?? null, 0)} ROTCE franchise)`;
     } else if (far && results.comps.own.priceToTangibleBook !== null && results.comps.own.priceToTangibleBook !== undefined) {
       driver = `: the shares trade at ${results.comps.own.priceToTangibleBook.toFixed(2)}x tangible book`;
     }
@@ -820,7 +844,7 @@ function bankMemoFacts(results: BankResults, company: CompanyFinancials): KindMe
   const model = (formula: string) => ({ kind: "model" as const, formula });
   const derived = (formula: string) => ({ kind: "derived" as const, formula });
   const facts: KindMemoFact[] = [
-    { group: "Valuation", label: "Method", value: `${capitalise(results.headline.method)}${results.headline.fellBack ? ` (${results.headline.fellBack})` : ""}` },
+    { group: "Valuation", label: "Method", value: `${capitalise(results.headline.method)}${results.headline.fellBack ? ` (${results.headline.fellBack})` : ""}${results.headline.caveat ? `. ${results.headline.caveat}` : ""}` },
     { group: "Valuation", label: "Value per share", value: `${perShare(results.headline.perShare)} (${perShare(results.headline.low)} to ${perShare(results.headline.high)})`, source: model(`${capitalise(results.headline.method)}, at the settings shown`) },
   ];
   if (results.excessReturn.ok && results.headline.method !== METHOD_LABEL.excessReturn) {

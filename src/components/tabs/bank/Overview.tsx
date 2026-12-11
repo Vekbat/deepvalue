@@ -29,7 +29,7 @@ function methodRows(results: BankResults, ranges: ValuationRange[], quote: Marke
       style: "total",
       cells: [
         modelCell(h.low, "perShare", `The low end of ${h.method}: see the ${h.method.startsWith("excess") ? "Excess return" : "Comps"} tab.`),
-        modelCell(h.perShare, "perShare", `${h.method.charAt(0).toUpperCase()}${h.method.slice(1)}, on the settings in use.${h.fellBack ? ` ${h.fellBack}` : ""}`),
+        modelCell(h.perShare, "perShare", `${h.method.charAt(0).toUpperCase()}${h.method.slice(1)}, on the settings in use.${h.fellBack ? ` ${h.fellBack}` : ""}${h.caveat ? ` ${h.caveat}` : ""}`),
         modelCell(h.high, "perShare", `The high end of ${h.method}.`),
       ],
     },
@@ -80,7 +80,7 @@ export function BankOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
   const warnings = company.warnings.filter((warning) => warning.severity === "warning");
   const info = company.warnings.filter((warning) => warning.severity === "info" && !warning.code.endsWith("-not-possible"));
   const review = coverage?.review ?? null;
-  const count = failed.length + warnings.length + info.length + notes.length + results.notes.length + (review ? 1 : 0) + (results.headline.fellBack ? 1 : 0);
+  const count = failed.length + warnings.length + info.length + notes.length + results.notes.length + (review ? 1 : 0) + (results.headline.fellBack ? 1 : 0) + (results.headline.caveat ? 1 : 0);
   const f = results.figures;
   const period = f ? (f.latest.isLtm ? "the last twelve months" : f.latest.label) : "the latest period";
   const figuresTitle = f
@@ -106,6 +106,11 @@ export function BankOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
         {results.headline.fellBack && (
           <div className="mb-3 max-w-[78ch]">
             <Notice tone="warning">{results.headline.fellBack}</Notice>
+          </div>
+        )}
+        {results.headline.caveat && (
+          <div className="mb-3 max-w-[78ch]">
+            <Notice tone="warning">{results.headline.caveat}</Notice>
           </div>
         )}
         {onChart.length > 1 && (

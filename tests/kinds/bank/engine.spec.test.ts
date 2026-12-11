@@ -74,6 +74,19 @@ describe("families and the method each leads with", () => {
     expect(alone.results.headline.fellBack).toContain("Too few peers");
   });
 
+  it("says AXP has no like-for-like peer, with its own P/E and the gap, and keeps the peers' median as the value", () => {
+    const company = jpmCompany();
+    const axp = run(company, quote, withPeers(bare("AXP", "Consumer Finance")));
+    const eps = 55_681 / 2_781.5;
+    expect(axp.results.headline.perShare).toBeCloseTo(13 * eps, 9);
+    expect(axp.results.headline.caveat).toMatch(/^No like-for-like peer in this universe: the card lenders' median applies to a \d+% ROTCE franchise\. AXP trades at [\d.]+x earnings against the peers' median of 13\.0x, -?\d+% above it\.$/);
+    const dear: MarketQuote = { ...quote, price: 1_000 };
+    const far = run(company, dear, withPeers(bare("AXP", "Consumer Finance")));
+    expect(bankSpec.outputChecks(far.results, dear).find((c) => c.id === "valueToPrice")!.message).toContain("no like-for-like peer in this universe");
+    // Another card lender has like-for-like peers: no caveat.
+    expect(run(company, quote, withPeers(bare("COF", "Consumer Finance"))).results.headline.caveat).toBeNull();
+  });
+
   it("names the company's own P/E against its peers' as the driver when a P/E headline is far from the price", () => {
     const dear: MarketQuote = { ...quote, price: 1_000 };
     const { results } = run(jpmCompany(), dear, withPeers(bare("GS", "Investment Banking & Brokerage")));

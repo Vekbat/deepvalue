@@ -656,7 +656,8 @@
     "method": "excess return on tangible book",
     "low": 174.561505386925,
     "high": 266.79262508956543,
-    "fellBack": null
+    "fellBack": null,
+    "caveat": null
   },
   "notes": []
 }

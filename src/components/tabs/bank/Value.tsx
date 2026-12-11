@@ -131,7 +131,7 @@ export function BankValue() {
         {lead && (
           <div className="mb-3 max-w-[78ch]">
             <Notice>
-              {possessive(name).replace("'", "\u2019")} headline value is on {results.headline.method}, {perShare(results.headline.perShare)} a share{results.headline.fellBack ? ` (${results.headline.fellBack})` : ""}. The excess return is shown here beside it.
+              {possessive(name).replace("'", "\u2019")} headline value is on {results.headline.method}, {perShare(results.headline.perShare)} a share{results.headline.fellBack ? ` (${results.headline.fellBack})` : ""}.{results.headline.caveat ? ` ${results.headline.caveat}` : ""} The excess return is shown here beside it.
             </Notice>
           </div>
         )}
