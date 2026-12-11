@@ -5,9 +5,9 @@
 // insurers and reinsurers on book value, life insurers on book value
 // excluding AOCI, Ameriprise on P/E against its peers with the excess return
 // beside it. The starting return is the five-year median, the last twelve
-// months shown beside it; the fade, the terminal return and the cost of
-// equity are the bank's (workspace/kinds/bank.ts), so the two kinds cannot
-// drift apart. Capital is premiums to equity (P&C) or equity to assets (life)
+// months shown beside it; the fade and the terminal return are the bank's
+// (workspace/kinds/bank.ts), so the two kinds cannot drift apart; the cost of
+// equity is CAPM held at the insurer floor of 9%. Capital is premiums to equity (P&C) or equity to assets (life)
 // held at the five-year median, and what sits above or below it adds to or
 // comes off the value, as the bank's CET1 rule does. The Underwriting tab's
 // figures are all worked here. The arithmetic is the equity engine's
@@ -68,7 +68,7 @@ import {
   excessReturnRange,
   terminalReturnFor,
 } from "./bank";
-import { costOfEquity as capm } from "./shared";
+import { COST_OF_EQUITY_CAP, costOfEquity as capm } from "./shared";
 import type { KindCheck, KindContext, KindDefaults, KindFilingFigure, KindHeadline, KindMemoFact, KindMultiple, KindShareFigures, KindSpec } from "./types";
 
 // ── Families and the method each is valued with ─────────────────────────────
@@ -441,6 +441,23 @@ export function capitalRuleFor(figures: InsurerFigures, equityBasis: InsurerEqui
 
 // ── Defaults ─────────────────────────────────────────────────────────────────
 
+/**
+ * The floor on an insurer's cost of equity (decision K10 round 1, point 4): 9.0% for the whole kind, not the 8% of
+ * runbook section 9. At 8% the floor bound for 12 of the 13 non-life insurers, so CAPM did no work: their peers'
+ * regression betas (0.3 to 0.4 raw) measure how the shares move with the market, not catastrophe and reserve risk.
+ * 9.0% is about the rate at a market beta of one; banks hold 9.5%. One floor for the kind; the 14% cap is the app's.
+ */
+export const INSURER_COST_OF_EQUITY_FLOOR = 0.09;
+
+/** CAPM held between the insurer floor and the app's cap; the CAPM figure is kept beside it for the note. */
+export function insurerCostOfEquity(riskFreeRate: number, beta: number, equityRiskPremium: number): { value: number; capm: number; bound: "floor" | "cap" | null } {
+  const raw = riskFreeRate + beta * equityRiskPremium;
+  const capped = capm(riskFreeRate, beta, equityRiskPremium);
+  if (capped.bound === "cap") return { value: capped.value, capm: raw, bound: "cap" };
+  if (raw < INSURER_COST_OF_EQUITY_FLOOR) return { value: INSURER_COST_OF_EQUITY_FLOOR, capm: raw, bound: "floor" };
+  return { value: raw, capm: raw, bound: null };
+}
+
 const pct = (value: number | null | undefined, digits = 1): string => (finite(value) ? `${(value * 100).toFixed(digits)}%` : "n/a");
 const times = (value: number | null | undefined, digits = 2): string => (finite(value) ? `${value.toFixed(digits)}x` : "n/a");
 /** A capital ratio as its basis states it. */
@@ -482,11 +499,15 @@ function insurerDefaults(company: CompanyFinancials, quote: MarketQuote | null, 
   }
 
   const beta = peerBeta ?? 1;
-  const coe = capm(riskFreeRate, beta, equityRiskPremium);
+  const coe = insurerCostOfEquity(riskFreeRate, beta, equityRiskPremium);
   note(
     "costOfEquity",
     `Cost of equity ${pct(coe.value, 2)}: CAPM, ${pct(riskFreeRate, 2)} risk-free + ${beta.toFixed(2)} × ${pct(equityRiskPremium, 2)} premium, on the peers' levered beta (${peerBetaBasis})` +
-      (coe.bound === "floor" ? "; held at the 8% floor." : coe.bound === "cap" ? "; held at the 14% cap." : "."),
+      (coe.bound === "floor"
+        ? `, gives ${pct(coe.capm, 2)}; held at the ${pct(INSURER_COST_OF_EQUITY_FLOOR)} floor for insurers: the peers' betas measure how their shares move with the market, not catastrophe and reserve risk, and the floor is about the rate at a market beta of one (${pct(riskFreeRate + equityRiskPremium, 2)}).`
+        : coe.bound === "cap"
+          ? `; held at the ${pct(COST_OF_EQUITY_CAP, 0)} cap.`
+          : "."),
   );
 
   const underwriting = figures ? underwritingOf(company, figures, { family, equityBasis }, ticker) : null;
@@ -539,7 +560,14 @@ function insurerDefaults(company: CompanyFinancials, quote: MarketQuote | null, 
     );
   }
   const terminal = terminalReturnFor(startingReturn, coe.value);
-  note("terminalReturn", `Terminal ${returnLabel} ${pct(terminal.value)}: the cost of equity plus half the gap to the starting return${terminal.capped ? `, capped at the cost of equity plus ${TERMINAL_SPREAD_CAP * 100} points` : ""}, as for banks.`);
+  const terminalMultiple = (terminal.value - TERMINAL_GROWTH) / (coe.value - TERMINAL_GROWTH);
+  note(
+    "terminalReturn",
+    `Terminal ${returnLabel} ${pct(terminal.value)}: the cost of equity plus half the gap to the starting return${terminal.capped ? `, capped at the cost of equity plus ${TERMINAL_SPREAD_CAP * 100} points` : ""}, as for banks.` +
+      (terminal.capped
+        ? ` At the cap the cap, not the franchise, sets the terminal value: every insurer whose starting return reaches it shares one terminal multiple, (${pct(terminal.value)} − ${pct(TERMINAL_GROWTH)}) ÷ (${pct(coe.value)} − ${pct(TERMINAL_GROWTH)}) = ${times(terminalMultiple)} ${BASIS_LABEL[equityBasis]}.`
+        : ""),
+  );
   note("fadeEndYear", `${returnLabel} holds for years 1 to ${HOLD_YEARS} and fades in a straight line to the terminal return by year ${FADE_END_YEAR}; growth ${pct(TERMINAL_GROWTH)} throughout, the app's terminal growth.`);
   note(
     "growth",

@@ -421,3 +421,21 @@ describe("the starting return by family (P&C and reinsurers normalised; life, mu
     expect(defaults.fieldNotes!.startingReturn).toContain("the median stands");
   });
 });
+
+describe("the cost of equity: CAPM held at the insurer floor of 9% for every family (K10 round 1, decision 4)", () => {
+  const at = (ticker: string, group: string, peerBeta: number) => run(pgrCompany(), quote, { ...bare(ticker, group), reference: { ...bare(ticker, group).reference, peerBeta } }).defaults;
+
+  it("holds P&C, reinsurer, multi-line, life and Ameriprise at 9% where CAPM gives less, and says what CAPM gives", () => {
+    for (const [ticker, group] of [["PGR", "Property & Casualty Insurance"], ["EG", "Reinsurance"], ["AIG", "Multi-line Insurance"], ["MET", "Life & Health Insurance"], ["AMP", "Asset Management & Custody Banks"]] as const) {
+      const d = at(ticker, group, 0.875);
+      expect(d.settings.costOfEquity, ticker).toBe(0.09);
+      expect(d.fieldNotes!.costOfEquity, ticker).toContain(`gives ${((0.0501 + 0.875 * 0.0423) * 100).toFixed(2)}%; held at the 9.0% floor for insurers`);
+    }
+  });
+
+  it("leaves CAPM to work above the floor, and holds the app's 14% cap", () => {
+    expect(at("PGR", "Property & Casualty Insurance", 1.2).settings.costOfEquity).toBeCloseTo(0.0501 + 1.2 * 0.0423, 12);
+    expect(at("PGR", "Property & Casualty Insurance", 1.2).fieldNotes!.costOfEquity).not.toContain("floor");
+    expect(at("PGR", "Property & Casualty Insurance", 3).settings.costOfEquity).toBe(0.14);
+  });
+});

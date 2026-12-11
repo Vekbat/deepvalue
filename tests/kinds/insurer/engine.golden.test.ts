@@ -152,8 +152,10 @@ describe("PGR default settings, each from runbook section 9", () => {
     expect([s.family, s.equityBasis, s.capitalBasis, s.headline]).toEqual(["pc", "book", "premiumsToEquity", "excessReturn"]);
   });
 
-  it("prices equity by CAPM on the levered peer beta, held between 8% and 14%", () => {
-    expect(s.costOfEquity).toBeCloseTo(0.0501 + 0.8 * 0.0423, 12);
+  it("prices equity by CAPM on the levered peer beta, held at the insurer floor of 9% (CAPM gives 8.39%)", () => {
+    expect(0.0501 + 0.8 * 0.0423).toBeLessThan(0.09);
+    expect(s.costOfEquity).toBe(0.09);
+    expect(defaults.fieldNotes!.costOfEquity).toContain("gives 8.39%; held at the 9.0% floor for insurers");
   });
 
   it("starts at 2025's earnings with underwriting at the five-year median combined ratio: 19.7%, the median 22.0% and 2025's 40.4% beside it", () => {
@@ -175,9 +177,11 @@ describe("PGR default settings, each from runbook section 9", () => {
     expect(s.startingReturn.toFixed(4)).toBe("0.1968");
   });
 
-  it("caps the terminal ROE at the cost of equity plus five points (half the gap would be 14.0%)", () => {
+  it("caps the terminal ROE at the cost of equity plus five points (half the gap would be 14.3%)", () => {
     const half = s.costOfEquity + 0.5 * (s.startingReturn - s.costOfEquity);
-    expect(half.toFixed(4)).toBe("0.1404");
+    expect(half.toFixed(4)).toBe("0.1434");
+    // At the cap every insurer shares one terminal multiple: (14% − 2.5%) ÷ (9% − 2.5%) = 1.77x book.
+    expect(defaults.fieldNotes!.terminalReturn).toContain("shares one terminal multiple, (14.0% − 2.5%) ÷ (9.0% − 2.5%) = 1.77x book value");
     expect(s.terminalReturn).toBeCloseTo(s.costOfEquity + 0.05, 12);
     expect([s.holdYears, s.fadeEndYear, s.growth, s.terminalGrowth]).toEqual([5, 10, 0.025, 0.025]);
   });
@@ -240,8 +244,8 @@ describe("PGR valuation, every intermediate figure", () => {
     const value = book0 + results.capital.excessAdded + pv + terminal;
     expect(er.presentValueOfExcessReturns / pv).toBeCloseTo(1, 12);
     expect(er.terminal.multipleOfBook).toBeCloseTo(multiple, 12);
-    // (13.394% − 2.5%) ÷ (8.394% − 2.5%) = 10.894 ÷ 5.894.
-    expect(er.terminal.multipleOfBook.toFixed(3)).toBe("1.848");
+    // (14% − 2.5%) ÷ (9% − 2.5%) = 11.5 ÷ 6.5.
+    expect(er.terminal.multipleOfBook.toFixed(3)).toBe("1.769");
     expect(er.terminal.presentValueOfExcess / terminal).toBeCloseTo(1, 12);
     expect(er.equityValue / value).toBeCloseTo(1, 12);
     expect(er.perShare).toBeCloseTo(value / (586 * M), 9);
@@ -252,10 +256,10 @@ describe("PGR valuation, every intermediate figure", () => {
     expect(er.dividendDiscount.equityValue / er.equityValue).toBeCloseTo(1, 12);
     expect(results.headline.perShare).toBe(er.perShare);
     expect(results.headline.method).toBe("excess return on book value");
-    expect(results.headline.perShare!.toFixed(2)).toBe("111.76");
+    expect(results.headline.perShare!.toFixed(2)).toBe("105.78");
     expect(results.equityPerShare!.toFixed(2)).toBe("51.75");
-    // 2.16x book: a 19.7% return for five years on a cost of equity of 8.4% is worth more than twice the book.
-    expect(er.multipleOfBook!.toFixed(2)).toBe("2.16");
+    // 2.04x book: a 19.7% return for five years on a cost of equity of 9.0% is worth about twice the book.
+    expect(er.multipleOfBook!.toFixed(2)).toBe("2.04");
   });
 
   it("gives the grid and the headline range from it", () => {
@@ -272,7 +276,7 @@ describe("PGR valuation, every intermediate figure", () => {
     const target = results.inputs!.book;
     const closedForm = g + ((240 * 586 * M - results.capital.excessAdded) / target) * (r - g);
     expect(results.impliedReturn).toBeCloseTo(closedForm, 10);
-    expect(results.impliedReturn!.toFixed(3)).toBe("0.304");
+    expect(results.impliedReturn!.toFixed(3)).toBe("0.333");
     expect(results.comps.own.priceToBook).toBeCloseTo(240 / (30_323 / 586), 10);
     expect(results.comps.own.priceToBookExAoci).toBeCloseTo(240 / (30_220 / 586), 10);
     expect(results.comps.own.priceEarnings).toBeCloseTo(240 / (11_308 / 588.1), 10);
@@ -308,9 +312,9 @@ describe("PGR valuation, every intermediate figure", () => {
       ["capital", true],
       ["dividendDiscount", true],
     ]);
-    // $111.76 ÷ $240 = 0.47x: the normalised ROE fading to 13.4% against the 30.4% the price implies.
-    expect(checks[0]!.message).toContain("0.47x the share price");
-    expect(checks[0]!.message).toContain("the default ROE of 19.7% fading to 13.4% against the 30.4% the price implies");
+    // $105.78 ÷ $240 = 0.44x: the normalised ROE fading to 14.0% against the 33.3% the price implies.
+    expect(checks[0]!.message).toContain("0.44x the share price");
+    expect(checks[0]!.message).toContain("the default ROE of 19.7% fading to 14.0% against the 33.3% the price implies at a 9.0% cost of equity");
     expect(checks[3]!.message).toContain("agrees with the 87.4% the company tags");
   });
 
