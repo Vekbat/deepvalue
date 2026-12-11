@@ -5,7 +5,7 @@ import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice } from "@/components/ui/Notice";
 import { PageIndex } from "@/components/ui/PageIndex";
 import { Sheet } from "@/components/ui/Sheet";
-import { money, moneyUnit, percent, perShare, priceAttribution } from "@/workspace/format";
+import { millions, money, moneyUnit, percent, perShare, priceAttribution } from "@/workspace/format";
 import { evGrid } from "@/engines/reit";
 import { capRateColumns, evGridColumns, evGridRows, gridRows, impliedCapRateRows, LADDER_COLUMNS, ladderRows, leverageRows } from "./navTables";
 import { useReit } from "./useReit";
@@ -63,13 +63,18 @@ export function ReitCapRate() {
         ? `Debt is ${percent(lev.debtToGrossAssets, 0)} of gross assets`
         : "Leverage";
   const ladder = valuation.capRate.maturities;
-  const ladderTitle =
-    ladder.ok && ladder.dueWithinTwoYears !== null
-      ? `${percent(ladder.dueWithinTwoYears, 0)} of the debt's principal falls due within two years`
-      : results.ladderGap
-        ? "The 10-K gives no schedule of all the debt's maturities"
-        : "The debt's maturities are not tagged in the filing";
-  const ladderDescription = `Principal falling due by year, from the debt note's table; it differs from debt at book by discounts, premiums and issue costs.${!ladder.ok && results.ladderGap ? ` ${results.ladderGap}.` : ""}`;
+  const filed = results.ladder;
+  const ladderTitle = !ladder.ok
+    ? results.ladderGap
+      ? "The 10-K gives no schedule of all the debt's maturities"
+      : "The debt's maturities are not tagged in the filing"
+    : !ladder.complete
+      ? `The filing's maturity ladder holds ${money()}${millions((ladder.total ?? 0) / 1e6)} million, not within 10% of the debt it is checked against, so no year's share is given`
+      : ladder.dueWithinTwoYears !== null
+        ? `${percent(ladder.dueWithinTwoYears, 0)} of the debt's principal falls due by ${filed.withinTwoYearsTo ?? "two years on"}`
+        : "Debt maturity ladder";
+  const ladderFrom = filed.form && filed.accession ? `as ${filed.form} ${filed.accession} states it${filed.date ? ` at ${filed.date}` : ""}` : "from the debt note's table";
+  const ladderDescription = `Principal falling due by year, ${ladderFrom}; it differs from debt at book by discounts, premiums and issue costs.${filed.note ? ` ${filed.note}` : ""}${!ladder.ok && results.ladderGap ? ` ${results.ladderGap}.` : ""}`;
   const source = `Source: model output on the settings in use; NOI, the balance sheet and the share count from the company's filings on SEC EDGAR.${quote ? ` ${priceAttribution(quote)}` : ""}`;
 
   return (

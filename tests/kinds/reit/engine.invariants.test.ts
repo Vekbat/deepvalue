@@ -10,6 +10,7 @@ import {
   enterpriseRange,
   fundsFromOperations,
   impliedCapRate,
+  ladderOfYears,
   maturityLadder,
   navClaims,
   navGrid,
@@ -62,7 +63,7 @@ const figures = (over: Partial<ReitFigures> = {}): ReitFigures => ({
 const inputs = (over: Partial<ReitValuationInputs> = {}): ReitValuationInputs => ({
   figures: figures(),
   trailing: { noiGrowth: 0.05, ffoGrowth: 0.04 },
-  maturities: { year1: 300, year2: 400, year3: 500, year4: 600, year5: 700, after: 500 },
+  maturities: ladderOfYears({ year1: 300, year2: 400, year3: 500, year4: 600, year5: 700, after: 500 }),
   price: 60,
   assumptions: { capRate: 0.06, noiGrowth: 0.03, recurringCapexShare: 0.1, costOfEquity: 0.09, dividendGrowth: 0.03, forecastYears: 5, terminalGrowth: 0.025, payoutRatio: null },
   peers: [],
@@ -216,14 +217,14 @@ describe("the comparables", () => {
 
 describe("the debt ladder", () => {
   it("shares out the principal and counts what falls due within two years", () => {
-    const ladder = maturityLadder({ year1: 300, year2: 400, year3: 500, year4: 600, year5: 700, after: 500 }, 2_950);
+    const ladder = maturityLadder(ladderOfYears({ year1: 300, year2: 400, year3: 500, year4: 600, year5: 700, after: 500 }), 2_950);
     expect(ladder.total).toBe(3_000);
     expect(ladder.rungs.reduce((sum, rung) => sum + rung.share!, 0)).toBeCloseTo(1, 12);
     expect(ladder.dueWithinTwoYears).toBeCloseTo(700 / 3_000, 12);
   });
 
   it("is empty, not zero, when no maturity is filed", () => {
-    const ladder = maturityLadder({ year1: null, year2: null, year3: null, year4: null, year5: null, after: null }, 2_950);
+    const ladder = maturityLadder(ladderOfYears({ year1: null, year2: null, year3: null, year4: null, year5: null, after: null }), 2_950);
     expect(ladder.ok).toBe(false);
   });
 });

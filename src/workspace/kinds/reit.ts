@@ -15,7 +15,7 @@
 
 import type { CompanyFinancials, SourcedBalanceSheet, SourcedIncomeStatement, SourcedValue } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
-import { sectorOf, type SectorStatement } from "@/data/sector";
+import { sectorOf, type MaturityLadder as FiledLadder, type SectorStatement } from "@/data/sector";
 import { reportedFfoAmount, reportedFfoOf, reportedFfoPerShare, type ReportedFfo } from "@/data/sector/text/reitFfo";
 import { reportedAffoOf, reportedAffoPerShare, type ReportedAffo } from "@/data/sector/text/reitAffo";
 import { REIT_SUPPLEMENTS } from "@/data/mapping/sectorSupplements/reit";
@@ -27,12 +27,14 @@ import {
   finite,
   fundsFromOperations,
   growthOf,
+  ladderOfYears,
   median,
   MIN_PEERS,
   NAV_RANGE_STEP,
   perShareAndUnit,
   reitMultiples,
   valueReit,
+  type DebtLadder,
   type DebtMaturities,
   type PeerRange,
   type ReitFigures,
@@ -205,8 +207,11 @@ export interface ReitRead {
   prior: { noi: number | null; ffo: number | null };
   /** The last fiscal year's NOI and FFO, the other end of the trailing growth. */
   lastYear: { noi: number | null; ffo: number | null };
+  /** The six maturity lines (year 1 to 5 and after): the ladder only where no filing's ladder is read whole (sector.maturityLadder). */
   maturities: DebtMaturities;
   maturitySources: Record<keyof DebtMaturities, SourcedValue | null>;
+  /** The debt maturity ladder the valuation, the Cap rate tab and the memo read. */
+  ladder: ReitLadder;
   /**
    * FFO as the company reports it for its last fiscal year, read from the words of its 10-K (src/data/sector/text):
    * per share as printed, or printed FFO over the printed diluted share-and-unit count. P/FFO, the payout and the FFO
@@ -219,6 +224,27 @@ export interface ReitRead {
   baseOnly: boolean;
   /** The NOI the NAV capitalises and the implied cap rate is taken on: the twelve months', or the latest quarter's run rate. */
   navNoi: NavNoi;
+}
+
+/**
+ * The debt maturity ladder: the latest filing's own, read whole with its rungs labelled by the years it states
+ * (sector.maturityLadder); where no filing's is read whole, the six lines (year 1 to 5 and after) a cited rule or the
+ * 10-K's words give. Where the rungs do not add up to the filing's debt it is incomplete: the amounts stand, with no
+ * share of the total and no "due within two years".
+ */
+export interface ReitLadder {
+  input: DebtLadder;
+  /** Each rung's filed figure, by rung id. */
+  sources: Record<string, SourcedValue | null>;
+  basis: "filing" | "lines" | "none";
+  /** The date the ladder is at, and the filing that states it. */
+  date: string | null;
+  form: string | null;
+  accession: string | null;
+  /** The last day "due within two years" reaches: the end of the last rung that ends within two years of the date. */
+  withinTwoYearsTo: string | null;
+  /** What the rungs were checked against, and for an incomplete ladder why no shares are shown. */
+  note: string | null;
 }
 
 /**
@@ -578,6 +604,7 @@ export function readReit(company: CompanyFinancials): ReitRead {
       ) as Record<keyof typeof MATURITY_LINES, SourcedValue | null>)
     : taggedLadder;
   const maturities = Object.fromEntries(Object.entries(maturitySources).map(([key, source]) => [key, value(source)])) as unknown as DebtMaturities;
+  const ladder = ladderOf(company, block?.maturityLadder ?? null, maturities, maturitySources);
 
   // The latest quarter's NOI, read on the same lines as the twelve months' (none where those come from a 10-K's words).
   const lastQuarter = period?.isLtm ? (block?.quarterly.find((statement) => statement.date === period.date) ?? null) : null;
@@ -599,6 +626,7 @@ export function readReit(company: CompanyFinancials): ReitRead {
     lastYear,
     maturities,
     maturitySources,
+    ladder,
     reported: reportedFfoFor(company, block?.annual.at(-1)),
     reportedAffo: reportedAffoFor(ticker, lastYearEnd),
     baseOnly: !block,
@@ -609,6 +637,51 @@ export function readReit(company: CompanyFinancials): ReitRead {
       sources.generalAndAdministrative,
       quarterRead?.sources.generalAndAdministrative ?? null,
     ),
+  };
+}
+
+const yearsAfter = (date: string, years: number): string => `${Number(date.slice(0, 4)) + years}${date.slice(4)}`;
+
+/** The date a maturity line is at: its tag's end, a 10-K table's year end the words name, or the annual report's a carry names. */
+function lineDate(line: SourcedValue | null): string | null {
+  if (!line) return null;
+  if (line.source.kind === "reported") return line.source.end;
+  const text = line.source.kind === "derived" ? line.source.formula : line.source.kind === "document" ? line.source.location : "";
+  return /as at (\d{4}-\d{2}-\d{2})/i.exec(text)?.[1] ?? null;
+}
+
+/** The ladder the valuation reads: the filing's own, read whole, else the six lines (ReitLadder). */
+export function ladderOf(company: CompanyFinancials, filed: FiledLadder | null, maturities: DebtMaturities, sources: Record<keyof DebtMaturities, SourcedValue | null>): ReitLadder {
+  if (filed && filed.rungs.length > 0) {
+    const reach = yearsAfter(filed.date, 2);
+    const rungs = filed.rungs.map((rung, i) => ({ id: `rung${i}`, label: rung.label, amount: rung.value.value, withinTwoYears: rung.to !== null && rung.to <= reach }));
+    const within = filed.rungs.filter((rung) => rung.to !== null && rung.to <= reach);
+    return {
+      input: { rungs, complete: filed.complete },
+      sources: Object.fromEntries(filed.rungs.map((rung, i) => [`rung${i}`, rung.value])),
+      basis: "filing",
+      date: filed.date,
+      form: filed.form,
+      accession: company.filings[filed.filing]?.accession ?? null,
+      withinTwoYearsTo: within.at(-1)?.to ?? null,
+      note: filed.note,
+    };
+  }
+  const input = ladderOfYears(maturities);
+  const any = Object.values(sources).find((source) => source !== null) ?? null;
+  if (!any) return { input, sources: {}, basis: "none", date: null, form: null, accession: null, withinTwoYearsTo: null, note: null };
+  const date = lineDate(any);
+  const reported = any.source.kind === "reported" ? (company.filings[any.source.filing] ?? null) : null;
+  const words = any.source.kind === "document" ? /\((\d{10}-\d{2}-\d{6})\)/.exec(any.source.location) : any.source.kind === "derived" ? /\((\d{10}-\d{2}-\d{6})\)/.exec(any.source.formula) : null;
+  return {
+    input,
+    sources: { ...sources },
+    basis: "lines",
+    date,
+    form: reported?.form ?? (words ? "10-K" : null),
+    accession: reported?.accession ?? words?.[1] ?? null,
+    withinTwoYearsTo: date ? yearsAfter(date, 2) : null,
+    note: `No filing's ladder is tagged whole by year; the six lines of the 10-K's table${date ? ` at ${date}` : ""} are read (year 1 to year 5 and after).`,
   };
 }
 
@@ -827,7 +900,7 @@ export function reitDefaults(company: CompanyFinancials, quote: MarketQuote | nu
   const probe = valueReit({
     figures: read.figures,
     trailing: trailingOf(read),
-    maturities: read.maturities,
+    maturities: read.ladder.input,
     price: null,
     assumptions: { capRate, noiGrowth: growth, recurringCapexShare: type.recurringCapexShare, costOfEquity: coe.value, dividendGrowth: growth, forecastYears: FORECAST_YEARS, terminalGrowth: TERMINAL_GROWTH, payoutRatio: null },
     peers: [],
@@ -926,7 +999,8 @@ export interface ReitResults {
   period: ReitPeriod | null;
   figures: ReitFigures;
   sources: ReitSources;
-  maturitySources: ReitRead["maturitySources"];
+  /** The debt maturity ladder, with each rung's source and the filing it is from. */
+  ladder: ReitLadder;
   /** Why a REIT's debt ladder is left empty, where its filing gives a reason. */
   ladderGap: string | null;
   valuation: ReitValuation;
@@ -1039,7 +1113,7 @@ export function evaluateReit(company: CompanyFinancials, quote: MarketQuote | nu
   const valuation = valueReit({
     figures: read.figures,
     trailing: trailingOf(read),
-    maturities: read.maturities,
+    maturities: read.ladder.input,
     price,
     assumptions,
     peers,
@@ -1069,7 +1143,7 @@ export function evaluateReit(company: CompanyFinancials, quote: MarketQuote | nu
     period: read.period,
     figures: read.figures,
     sources: read.sources,
-    maturitySources: read.maturitySources,
+    ladder: read.ladder,
     ladderGap: LADDER_GAP[ticker.toUpperCase()] ?? null,
     valuation,
     dividendDiscountRange: { low: ddmAt(settings.costOfEquity + DDM_RANGE_STEP), high: ddmAt(settings.costOfEquity - DDM_RANGE_STEP) },
@@ -1377,8 +1451,17 @@ function reitMemoFacts(results: ReitResults, company: CompanyFinancials): KindMe
   if (finite(lev.netDebtToEbitda)) facts.push({ group: "Balance sheet", label: "Net debt to EBITDA", value: times(lev.netDebtToEbitda), source: der("(Debt − cash) ÷ EBITDA for real estate") });
   if (finite(lev.debtToGrossAssets)) facts.push({ group: "Balance sheet", label: "Debt to gross assets", value: pct(lev.debtToGrossAssets), source: der("Debt ÷ (total assets + accumulated depreciation)") });
   const ladder = valuation.capRate.maturities;
-  if (ladder.ok && finite(ladder.dueWithinTwoYears)) {
-    facts.push({ group: "Balance sheet", label: "Debt due within two years", value: `${pct(ladder.dueWithinTwoYears)} of ${money(ladder.total)} principal`, source: der("Principal maturing in years 1 and 2 ÷ all principal in the debt note's table") });
+  const filed = results.ladder;
+  const from = filed.form && filed.accession ? `${filed.form} ${filed.accession}${filed.date ? `, at ${filed.date}` : ""}` : "the debt note's table";
+  if (ladder.ok && ladder.complete && finite(ladder.dueWithinTwoYears)) {
+    facts.push({
+      group: "Balance sheet",
+      label: `Debt due within two years${filed.withinTwoYearsTo ? ` (by ${filed.withinTwoYearsTo})` : ""}`,
+      value: `${pct(ladder.dueWithinTwoYears)} of ${money(ladder.total)} principal`,
+      source: der(`Principal in the rungs ending by ${filed.withinTwoYearsTo ?? "two years on"} ÷ all principal in the ladder (${from})`),
+    });
+  } else if (ladder.ok && !ladder.complete) {
+    facts.push({ group: "Balance sheet", label: "Debt maturity ladder", value: `${money(ladder.total)} in the rungs the filing states; incomplete, so no share is due within two years. ${filed.note ?? ""}`.trim(), source: der(`Sum of the rungs (${from})`) });
   }
 
   facts.push(

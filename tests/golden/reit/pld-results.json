@@ -318,67 +318,116 @@
       }
     }
   },
-  "maturitySources": {
-    "year1": {
-      "value": 1914530000,
-      "source": {
-        "kind": "reported",
-        "taxonomy": "us-gaap",
-        "tag": "LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths",
-        "filing": 6,
-        "end": "2025-12-31"
+  "ladder": {
+    "input": {
+      "rungs": [
+        {
+          "id": "year1",
+          "label": "Year 1",
+          "amount": 1914530000,
+          "withinTwoYears": true
+        },
+        {
+          "id": "year2",
+          "label": "Year 2",
+          "amount": 2087227000,
+          "withinTwoYears": true
+        },
+        {
+          "id": "year3",
+          "label": "Year 3",
+          "amount": 2708088000,
+          "withinTwoYears": false
+        },
+        {
+          "id": "year4",
+          "label": "Year 4",
+          "amount": 3430192000,
+          "withinTwoYears": false
+        },
+        {
+          "id": "year5",
+          "label": "Year 5",
+          "amount": 2883220000,
+          "withinTwoYears": false
+        },
+        {
+          "id": "after",
+          "label": "After year 5",
+          "amount": 22554789000,
+          "withinTwoYears": false
+        }
+      ],
+      "complete": true
+    },
+    "sources": {
+      "year1": {
+        "value": 1914530000,
+        "source": {
+          "kind": "reported",
+          "taxonomy": "us-gaap",
+          "tag": "LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths",
+          "filing": 6,
+          "end": "2025-12-31"
+        }
+      },
+      "year2": {
+        "value": 2087227000,
+        "source": {
+          "kind": "reported",
+          "taxonomy": "us-gaap",
+          "tag": "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearTwo",
+          "filing": 6,
+          "end": "2025-12-31"
+        }
+      },
+      "year3": {
+        "value": 2708088000,
+        "source": {
+          "kind": "reported",
+          "taxonomy": "us-gaap",
+          "tag": "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearThree",
+          "filing": 6,
+          "end": "2025-12-31"
+        }
+      },
+      "year4": {
+        "value": 3430192000,
+        "source": {
+          "kind": "reported",
+          "taxonomy": "us-gaap",
+          "tag": "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFour",
+          "filing": 6,
+          "end": "2025-12-31"
+        }
+      },
+      "year5": {
+        "value": 2883220000,
+        "source": {
+          "kind": "reported",
+          "taxonomy": "us-gaap",
+          "tag": "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFive",
+          "filing": 6,
+          "end": "2025-12-31"
+        }
+      },
+      "after": {
+        "value": 22554789000,
+        "source": {
+          "kind": "reported",
+          "taxonomy": "us-gaap",
+          "tag": "LongTermDebtMaturitiesRepaymentsOfPrincipalAfterYearFive",
+          "filing": 6,
+          "end": "2025-12-31"
+        }
       }
     },
-    "year2": {
-      "value": 2087227000,
-      "source": {
-        "kind": "reported",
-        "taxonomy": "us-gaap",
-        "tag": "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearTwo",
-        "filing": 6,
-        "end": "2025-12-31"
-      }
-    },
-    "year3": {
-      "value": 2708088000,
-      "source": {
-        "kind": "reported",
-        "taxonomy": "us-gaap",
-        "tag": "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearThree",
-        "filing": 6,
-        "end": "2025-12-31"
-      }
-    },
-    "year4": {
-      "value": 3430192000,
-      "source": {
-        "kind": "reported",
-        "taxonomy": "us-gaap",
-        "tag": "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFour",
-        "filing": 6,
-        "end": "2025-12-31"
-      }
-    },
-    "year5": {
-      "value": 2883220000,
-      "source": {
-        "kind": "reported",
-        "taxonomy": "us-gaap",
-        "tag": "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFive",
-        "filing": 6,
-        "end": "2025-12-31"
-      }
-    },
-    "after": {
-      "value": 22554789000,
-      "source": {
-        "kind": "reported",
-        "taxonomy": "us-gaap",
-        "tag": "LongTermDebtMaturitiesRepaymentsOfPrincipalAfterYearFive",
-        "filing": 6,
-        "end": "2025-12-31"
-      }
-    }
+    "basis": "lines",
+    "date": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001193125-26-051453",
+    "withinTwoYearsTo": "2027-12-31",
+    "note": "No filing's ladder is tagged whole by year; the six lines of the 10-K's table at 2025-12-31 are read (year 1 to year 5 and after)."
   },
   "ladderGap": null,
   "valuation": {
@@ -664,6 +713,7 @@
       },
       "maturities": {
         "ok": true,
+        "complete": true,
         "rungs": [
           {
             "id": "year1",

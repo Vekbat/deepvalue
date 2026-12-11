@@ -172,11 +172,11 @@
     },
     {
       "group": "Balance sheet",
-      "label": "Debt due within two years",
+      "label": "Debt due within two years (by 2027-12-31)",
       "value": "11.2% of $35.6bn principal",
       "source": {
         "kind": "derived",
-        "formula": "Principal maturing in years 1 and 2 ÷ all principal in the debt note's table"
+        "formula": "Principal in the rungs ending by 2027-12-31 ÷ all principal in the ladder (10-K 0001193125-26-051453, at 2025-12-31)"
       }
     },
     {

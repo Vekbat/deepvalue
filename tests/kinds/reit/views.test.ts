@@ -184,9 +184,11 @@ describe("the cap rate tab", () => {
     expect(cellOf(leverage, "netDebtToEbitda")!.value).toBeCloseTo(results.valuation.capRate.leverage.netDebtToEbitda!, 9);
     const ladder = ladderRows(results, company);
     if (results.valuation.capRate.maturities.ok) {
-      const shares = ladder.slice(0, 6).map((row) => row.cells![1]!.value ?? 0);
+      const rungs = results.valuation.capRate.maturities.rungs.length;
+      const shares = ladder.slice(0, rungs).map((row) => row.cells![1]!.value ?? 0);
       expect(shares.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 9);
-      expect(ladder[0]!.label).toMatch(/^\d{4}$/);
+      // Labelled by the years the filing states: PLD's 10-Q starts with the rest of 2026.
+      expect(ladder[0]!.label).toMatch(/^(Rest of )?\d{4}$/);
     }
   });
 });

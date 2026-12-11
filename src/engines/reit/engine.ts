@@ -7,12 +7,12 @@
 // leverage and debt ladder. Pure: no clock, no network, no I/O.
 // =============================================================================
 
-import { leverage, maturityLadder, type Leverage, type MaturityLadder } from "./balance";
+import { leverage, maturityLadder, type DebtLadder, type Leverage, type MaturityLadder } from "./balance";
 import { dividendDiscount, type DividendDiscountResult } from "./dividendDiscount";
 import { adjustedFundsFromOperations, fundsFromOperations, perShareAndUnit, type AffoResult, type FfoResult } from "./ffo";
 import { impliedCapRate, navClaims, navGrid, netAssetValue, stepsAround, type NavClaims, type NavGrid, type NavResult } from "./nav";
 import { capRateRange, enterpriseRange, peerRange, yieldRange, type PeerRange } from "./relative";
-import { finite, type DebtMaturities, type ReitFigures } from "./types";
+import { finite, type ReitFigures } from "./types";
 
 /**
  * The Cap rate tab's grid: cap rates 25 basis points apart, two steps either side (±50bp); rows the NOI capitalised,
@@ -57,7 +57,8 @@ export interface ReitValuationInputs {
   figures: ReitFigures;
   /** NOI and FFO growth over the last fiscal year, for the comparables' regressions; null where not filed. */
   trailing: TrailingGrowth;
-  maturities: DebtMaturities;
+  /** The debt maturity ladder: one filing's rungs, and whether they add up to its debt. */
+  maturities: DebtLadder;
   price: number | null;
   assumptions: ReitAssumptions;
   peers: PeerFigures[];

@@ -556,23 +556,25 @@ export const LADDER_COLUMNS: SheetColumn[] = [
   { key: "share", label: "Share" },
 ];
 
-/** The debt falling due by year, from the debt note's table; each year labelled from the date the table is at. */
+/**
+ * The debt falling due by rung, as the filing states it: each rung labelled by the years it covers (the rest of the
+ * current year, a calendar or fiscal year, twelve months to a date, or after the last). Where the rungs do not add up
+ * to the filing's debt, the amounts stand with no share and no "due within two years", and the reason is in the cells.
+ */
 export function ladderRows(results: ReitResults, company: CompanyFinancials): SheetRow[] {
   const ladder = results.valuation.capRate.maturities;
-  const asOf = Object.values(results.maturitySources).find((source) => source?.source.kind === "reported")?.source;
-  const endYear = asOf && "end" in asOf ? Number(asOf.end.slice(0, 4)) : null;
+  const filed = results.ladder;
   const noTable = "The debt note's maturity table is not tagged for this period.";
-  const rungs: SheetRow[] = ladder.rungs.map((rung, i) => ({
+  const incomplete = ladder.ok && !ladder.complete ? `Not shown: ${filed.note ?? "the rungs do not add up to the filing's debt."}` : noTable;
+  const from = filed.form && filed.accession ? ` (${filed.form} ${filed.accession}${filed.date ? `, at ${filed.date}` : ""})` : "";
+  const rungs: SheetRow[] = ladder.rungs.map((rung) => ({
     key: rung.id,
-    label: endYear !== null ? (rung.id === "after" ? `After ${endYear + 5}` : `${endYear + i + 1}`) : rung.label,
-    cells: [
-      filedCell(company, results.maturitySources[rung.id], "millions", noTable),
-      derivedCell(rung.share, "percent", "This year's principal ÷ all principal in the table", undefined, 1, noTable),
-    ],
+    label: rung.label,
+    cells: [filedCell(company, filed.sources[rung.id], "millions", noTable), derivedCell(rung.share, "percent", "This rung's principal ÷ all principal in the ladder", undefined, 1, incomplete)],
   }));
   return [
     ...rungs,
-    { key: "total", label: "Principal in the table", style: "total", cells: [derivedCell(ladder.total, "millions", "Sum of the years filed", undefined, undefined, noTable), null] },
+    { key: "total", label: "Principal in the ladder", style: "total", cells: [derivedCell(ladder.total, "millions", `Sum of the rungs the filing states${from}`, undefined, undefined, noTable), null] },
     {
       key: "debtAtBook",
       label: "Debt at book, beside it",
@@ -581,9 +583,9 @@ export function ladderRows(results: ReitResults, company: CompanyFinancials): Sh
     },
     {
       key: "dueWithinTwoYears",
-      label: "Due within two years",
+      label: filed.withinTwoYearsTo ? `Due by ${filed.withinTwoYearsTo}, within two years` : "Due within two years",
       style: "ratio",
-      cells: [null, derivedCell(ladder.dueWithinTwoYears, "percent", "Principal due in the next two years ÷ all principal in the table", undefined, 1, noTable)],
+      cells: [null, derivedCell(ladder.dueWithinTwoYears, "percent", `Principal in the rungs ending by ${filed.withinTwoYearsTo ?? "two years on"} ÷ all principal in the ladder`, undefined, 1, incomplete)],
     },
   ];
 }
