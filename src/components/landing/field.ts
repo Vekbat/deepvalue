@@ -256,7 +256,7 @@ export function axisFor(values: readonly number[], log: boolean, { trim = 0.02, 
 export type Step = -4 | -3 | -2 | -1 | 0 | 1 | 2 | 3 | 4;
 
 export interface ColourScale {
-  /** The median of the values: the scale's neutral centre. */
+  /** Neutral centre, either price parity or the sample median. */
   centre: number;
   /** How far below and above the centre the outermost step begins. Each side has its own: figures here have a floor
    * on one side and a long tail on the other, and one span for both would leave the short side's strong steps empty. */
@@ -284,18 +284,25 @@ export function colourScale(values: readonly (number | null)[]): ColourScale | n
   // A side with no spread at all borrows the other's, so a value there still reads as near or far.
   if (below <= 0) below = above > 0 ? above : 1;
   if (above <= 0) above = below;
+  return steppedScale(centre, below, above, STEP_AT);
+}
+
+/** A discount stays a discount when the sector or filter changes. */
+export const gapScale = steppedScale(0, 0.5, 0.5, [0.1, 0.3, 0.6, 1]);
+
+function steppedScale(centre: number, below: number, above: number, thresholds: number[]): ColourScale {
   const step = (value: number | null): Step | null => {
     if (value === null || !Number.isFinite(value)) return null;
     const t = (value - centre) / (value < centre ? below : above);
-    const reach = STEP_AT.filter((at) => Math.abs(t) >= at).length;
-    return (Math.sign(t) * reach) as Step;
+    const reach = thresholds.filter((at) => Math.abs(t) >= at).length;
+    return reach === 0 ? 0 : (Math.sign(t) * reach) as Step;
   };
   const range = (s: Step): [number | null, number | null] => {
-    if (s === 0) return [centre - STEP_AT[0]! * below, centre + STEP_AT[0]! * above];
+    if (s === 0) return [centre - thresholds[0]! * below, centre + thresholds[0]! * above];
     const n = Math.abs(s);
     const side = s < 0 ? -below : above;
-    const near = centre + STEP_AT[n - 1]! * side;
-    const far = n === 4 ? null : centre + STEP_AT[n]! * side;
+    const near = centre + thresholds[n - 1]! * side;
+    const far = n === 4 ? null : centre + thresholds[n]! * side;
     return s < 0 ? [far, near] : [near, far];
   };
   return { centre, below, above, step, range };

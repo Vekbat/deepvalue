@@ -6,7 +6,8 @@ import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, 
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
 import { Segmented } from "@/components/ui/Segmented";
 import { arrange, clamp, type Layout, type Mode, type Placed } from "./arrange";
-import { colourScale, nearestTowards, quantile, type Box, type ColourScale, type Direction, type Step } from "./field";
+import { MarketDetail } from "./MarketDetail";
+import { gapScale, colourScale, nearestTowards, quantile, type Box, type ColourScale, type Direction, type Step } from "./field";
 import { COLOUR_METRICS, COMPARE_LIMIT, METRIC_INFO, METRICS, missingReason, slug, type ColourMetric, type Metric, type ScreenQuery, type ScreenRow } from "./screen";
 
 const FIELD = "h-7 rounded-control border border-field-border bg-paper px-2 text-ink";
@@ -26,7 +27,7 @@ const LINGER_MS = 120;
 
 export const COLOUR_INFO: Record<ColourMetric, { label: string; low: string; high: string; top: string; bottom: string }> = {
   gap: {
-    label: "Value against the price",
+    label: "Value vs price",
     low: "Value further below the price",
     high: "further above",
     top: "Value furthest above the price",
@@ -146,26 +147,16 @@ const Tile = memo(function Tile({
   let content: ReactNode = null;
   if (placed?.round) {
     if (least >= 18) content = <CompanyLogo ticker={row.ticker} name={row.name} className="" />;
-  } else if (w >= 88 && h >= 76) {
-    const logo = Math.round(clamp(least * 0.34, 22, 72));
+  } else if (h >= 16 && w >= 8 * row.ticker.length + 4) {
+    const size = clamp(Math.min(w / (0.86 * row.ticker.length), least * 0.23), 10, 31);
     content = (
       <>
-        <CompanyLogo key="logo" ticker={row.ticker} name={row.name} className="" style={{ width: logo, height: logo }} />
-        <b style={{ fontSize: least > 160 ? 15 : 12 }}>{row.name}</b>
-        <small>{value === null ? `No ${inSentence(metric)}` : METRIC_INFO[metric].format(value)}</small>
+        <b style={{ fontSize: size }}>{row.ticker}</b>
+        {w >= 56 && h >= 42 && <small style={{ fontSize: clamp(size * 0.65, 11, 17) }}>
+          {value === null ? "—" : METRIC_INFO[metric].format(value)}
+        </small>}
       </>
     );
-  } else if (w >= 44 && h >= 44) {
-    const logo = Math.round(Math.min(30, least - 20));
-    content = (
-      <>
-        <CompanyLogo key="logo" ticker={row.ticker} name={row.name} className="" style={{ width: logo, height: logo }} />
-        <small>{row.ticker}</small>
-      </>
-    );
-  } else if (least >= 20) {
-    const logo = Math.round(Math.min(22, least - 8));
-    content = <CompanyLogo key="logo" ticker={row.ticker} name={row.name} className="" style={{ width: logo, height: logo }} />;
   }
   const hidden = placed === null;
   return (
@@ -200,8 +191,9 @@ const Tile = memo(function Tile({
       onFocus={() => onFocusTile(row.ticker)}
       onBlur={() => onFocusTile(null)}
       onClick={(event) => {
-        // On a touch screen the first tap shows the company's card; the card opens it.
-        if (tapped || window.matchMedia("(hover: hover)").matches) return;
+        // Hold the selected company while the pointer crosses other tiles to reach its actions.
+        if (event.detail === 0 || tapped || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (placed?.round && window.matchMedia("(hover: hover)").matches) return;
         event.preventDefault();
         onTap(row.ticker);
       }}
@@ -262,7 +254,7 @@ function Card({
   const lines: { label: string; metric: Metric; form: string }[] = [
     { label: "Share price", metric: "price", form: "text-sourced" },
     { label: "Value, base case", metric: "value", form: "" },
-    { label: "Value against the price", metric: "gap", form: "" },
+    { label: "Value vs price", metric: "gap", form: "" },
     ...(operating
       ? [
           { label: "EV / EBITDA", metric: "evEbitda" as const, form: "italic" },
@@ -561,7 +553,7 @@ function Legend({
           </>
         ) : (
           <span className="max-[40rem]:sr-only">
-            Centred on the median of the {count.toLocaleString("en-US")}, {METRIC_INFO[metric].format(scale.centre)}; pick a step to light it up
+            {scale === gapScale ? "Centred on market price · outer bands at ±50%" : `Median of ${count.toLocaleString("en-US")} · ${METRIC_INFO[metric].format(scale.centre)}`}
           </span>
         )}
       </p>
@@ -606,16 +598,16 @@ function Controls({
           {metricSelect("Across", query.x, (x) => onQuery({ x }))}
           {metricSelect("Colour", query.colour, (colour) => onQuery({ colour: colour as ColourMetric }), COLOUR_METRICS)}
         </>
-      ) : (
+      ) : mode === "spread" && (
         <>
-          {metricSelect(mode === "spread" ? "Along" : "Colour", query.colour, (colour) => onQuery({ colour: colour as ColourMetric }), COLOUR_METRICS)}
+          {metricSelect("Along", query.colour, (colour) => onQuery({ colour: colour as ColourMetric }), COLOUR_METRICS)}
           <Segmented
             label="Size each company by"
             value={query.size}
             onChange={(size) => onQuery({ size })}
             options={[
-              { value: "cap", label: "Sized by market value" },
-              { value: "equal", label: "All one size" },
+              { value: "cap", label: "Market cap" },
+              { value: "equal", label: "Equal" },
             ]}
           />
         </>
@@ -845,7 +837,8 @@ export function ScreenField({
   }
 
   const layout = useMemo(() => (width === null ? null : arrange(mode, rows, width, query)), [mode, rows, width, query]);
-  const scale = useMemo(() => colourScale(rows.map((row) => row[query.colour])), [rows, query.colour]);
+  const [inspected, setInspected] = useState("AMZN");
+  const scale = useMemo(() => query.colour === "gap" && mode === "map" ? gapScale : colourScale(rows.map((row) => row[query.colour])), [rows, query.colour, mode]);
   const shown = useMemo(() => new Set(rows.map((row) => row.ticker)), [rows]);
   const steps = useMemo(() => {
     const counts = new Map<Step, number>();
@@ -870,6 +863,9 @@ export function ScreenField({
   const touch = placedHere(touched);
   const activeTicker = (touch ? touched : null) ?? (placedHere(hovered) ? hovered : null) ?? (placedHere(focused) ? focused : null) ?? (placedHere(preview) ? preview : null);
   const activeRow = activeTicker ? rows.find((row) => row.ticker === activeTicker) : undefined;
+  const detail = mode === "map"
+    ? activeRow ?? rows.find((row) => row.ticker === (pinned ?? inspected)) ?? rows[0]
+    : undefined;
   const activePlace = activeTicker ? layout?.tiles.get(activeTicker) : undefined;
   const zoomed = query.sectors.length === 1 && mode === "map" ? query.sectors[0]! : null;
   const pinnedRow = pinned ? universe.find((row) => row.ticker === pinned) : undefined;
@@ -878,7 +874,7 @@ export function ScreenField({
 
   const onHover = useCallback((ticker: string | null) => {
     window.clearTimeout(linger.current);
-    if (ticker !== null) setHovered(ticker);
+    if (ticker !== null) { setHovered(ticker); setInspected(ticker); }
     else
       linger.current = window.setTimeout(() => {
         if (!keepCard.current) setHovered(null);
@@ -892,10 +888,13 @@ export function ScreenField({
     },
     [onHover],
   );
-  const onTap = useCallback((ticker: string) => setTouched(ticker), []);
+  const onTap = useCallback((ticker: string) => {
+    setInspected(ticker);
+    setTouched(ticker);
+  }, []);
   const onFocusTile = useCallback((ticker: string | null) => {
     setFocused(ticker);
-    if (ticker) setRover(ticker);
+    if (ticker) { setRover(ticker); setInspected(ticker); }
   }, []);
   const toggleCompare = (ticker: string): void =>
     onQuery({
@@ -924,6 +923,8 @@ export function ScreenField({
     else return;
     event.preventDefault();
     if (!next) return;
+    setTouched(null);
+    setHovered(null);
     setRover(next);
     frame.current?.querySelector<HTMLElement>(`[data-ticker="${CSS.escape(next)}"]`)?.focus({ preventScroll: false });
   };
@@ -983,157 +984,190 @@ export function ScreenField({
   }
 
   const dimmed = (ticker: string, step: Step | null): boolean => (isolate !== null && step !== isolate) || (spotlight !== null && !spotlight.has(ticker));
+  const legend = (
+    <Legend
+      metric={query.colour}
+      scale={scale}
+      counts={steps}
+      count={rows.filter((row) => row[query.colour] !== null).length}
+      isolate={isolate}
+      locked={locked}
+      onIsolate={setIsolate}
+      onLock={(step) => {
+        setLocked(step);
+        setIsolate(step);
+      }}
+    />
+  );
   const zoomName = zoomed ? (rows[0]?.sector ?? null) : null;
 
   return (
-    <div>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <Controls mode={mode} query={query} onQuery={onQuery} zoomed={zoomed} pinned={following} onUnpin={() => setPinned(null)} />
-        <Legend
-          metric={query.colour}
-          scale={scale}
-          counts={steps}
-          count={rows.filter((row) => row[query.colour] !== null).length}
-          isolate={isolate}
-          locked={locked}
-          onIsolate={setIsolate}
-          onLock={(step) => {
-            setLocked(step);
-            setIsolate(step);
-          }}
-        />
-      </div>
-      {zoomName && <Breadth name={zoomName} rows={rows} metric={query.colour} scale={scale} />}
-      <div className="relative">
-        <div
-          ref={frame}
-          role="group"
-          aria-label={`${description} Every figure is in the table view.`}
-          aria-describedby={hintId}
-          className="field"
-          data-mode={mode}
-          data-still={still || undefined}
-          data-unmeasured={layout ? undefined : ""}
-          style={layout ? { height: layout.height, ["--move" as string]: `${MOVE_MS}ms` } : undefined}
-          onKeyDown={onKeyDown}
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setTouched(null);
-          }}
-          onPointerLeave={() => onHover(null)}
-        >
-          <span id={hintId} className="sr-only">
-            The arrow keys move from company to company; Enter opens one.
-          </span>
-          {layout && mode === "spread" && layout.spread && (
-            <SpreadAxis key={`spread-${query.colour}`} spread={layout.spread} metric={query.colour} centre={scale?.centre ?? null} />
-          )}
-          {layout && mode === "chart" && layout.chart && (
-            <ChartAxes key={`chart-${query.x}-${query.y}`} chart={layout.chart} x={query.x} y={query.y} width={width!} height={layout.height} />
-          )}
-          {layout &&
-            universe.map((row) => {
-              if (!seen.has(row.ticker) && !unseen.includes(row.ticker)) return null;
-              const placed = shown.has(row.ticker) ? (layout.tiles.get(row.ticker) ?? null) : null;
-              const step = scale ? scale.step(row[query.colour]) : null;
-              return (
-                <Tile
-                  key={row.ticker}
-                  row={row}
-                  placed={placed}
-                  step={step}
-                  metric={query.colour}
-                  active={row.ticker === activeTicker}
-                  picked={query.compare.includes(row.ticker)}
-                  pinned={row.ticker === pinned}
-                  dim={dimmed(row.ticker, step)}
-                  tapped={touch && row.ticker === touched}
-                  focusable={row.ticker === roving}
-                  delay={placed ? Math.round(clamp((placed.box.x + placed.box.w / 2) / width!, 0, 1) * WAVE_MS) : 0}
-                  onHover={onHover}
-                  onTap={onTap}
-                  onFocusTile={onFocusTile}
-                />
-              );
-            })}
-          {layout &&
-            mode === "map" &&
-            layout.labels.map((label) => {
-              const key = slug(label.name);
-              const only = label.kind === "sector" ? query.sectors.length === 1 && query.sectors[0] === key : query.industry === key;
-              const step = scale ? scale.step(label.median) : null;
-              const go = label.kind === "sector" ? (only ? { sectors: [], industry: null } : { sectors: [key], industry: null }) : { industry: only ? null : key };
-              const title =
-                label.kind === "sector" ? (only ? "Back to every sector" : `Zoom into ${label.name}, by sub-industry`) : only ? `Back to every sub-industry` : `Only ${label.name}`;
-              return (
-                <button
-                  key={`${label.kind}-${label.name}`}
-                  type="button"
-                  className="field-label"
-                  style={{
-                    transform: `translate(${label.box.x}px, ${label.box.y}px)`,
-                    width: label.box.w,
-                    height: label.box.h,
-                  }}
-                  onClick={() => onQuery(go)}
-                  title={title}
-                >
-                  {step !== null && <span className="field-label-swatch" style={{ background: stepColour(step) }} aria-hidden />}
-                  <strong>{label.name}</strong>
-                  {label.box.w >= 120 && (
-                    <span className="figures text-ink-3">
-                      {label.count}
-                      {label.median !== null && label.box.w >= 200 && ` · median ${METRIC_INFO[query.colour].format(label.median)}`}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          {layout && pinnedPlace && pinnedRow && (
-            <span
-              className="field-pin"
-              style={{
-                transform: `translate(${pinnedPlace.box.x + pinnedPlace.box.w / 2}px, ${pinnedPlace.box.y}px)`,
-              }}
-              aria-hidden
-            >
-              {pinnedRow.ticker}
+    <div className={detail ? "market-grid" : undefined}>
+      <div className="min-w-0">
+        {(mode !== "map" || zoomed || following) && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <Controls mode={mode} query={query} onQuery={onQuery} zoomed={zoomed} pinned={following} onUnpin={() => setPinned(null)} />
+            {mode !== "map" && legend}
+          </div>
+        )}
+        {zoomName && <Breadth name={zoomName} rows={rows} metric={query.colour} scale={scale} />}
+        <div className="relative">
+          <div
+            ref={frame}
+            role="group"
+            aria-label={`${description} Every figure is in the table view.`}
+            aria-describedby={hintId}
+            className="field"
+            data-mode={mode}
+            data-still={still || undefined}
+            data-unmeasured={layout ? undefined : ""}
+            style={layout ? { height: layout.height, ["--move" as string]: `${MOVE_MS}ms` } : undefined}
+            onKeyDown={onKeyDown}
+            onClick={(event) => {
+              if (event.target === event.currentTarget) setTouched(null);
+            }}
+            onPointerLeave={() => onHover(null)}
+          >
+            <span id={hintId} className="sr-only">
+              The arrow keys move from company to company; Enter opens one.
             </span>
-          )}
-          {rows.length === 0 && <p className="absolute inset-0 grid place-items-center px-6 text-center text-ink-2 [text-wrap:pretty]">{empty}</p>}
-          {layout && mode !== "map" && rows.length > 0 && layout.tiles.size === 0 && (
-            <p className="absolute inset-0 grid place-items-center px-6 text-center text-ink-2">
-              <span>
-                None of these {rows.length === 1 ? "is" : rows.length} {mode === "chart" ? "has both figures" : `has a figure for ${inSentence(query.colour)}`}.{" "}
-                <button type="button" onClick={() => onQuery({ view: "table" })} className="font-semibold text-claret underline underline-offset-2 hover:no-underline">
-                  Show {rows.length === 1 ? "it" : "them"} in the table
-                </button>
+            {layout && mode === "spread" && layout.spread && (
+              <SpreadAxis key={`spread-${query.colour}`} spread={layout.spread} metric={query.colour} centre={scale?.centre ?? null} />
+            )}
+            {layout && mode === "chart" && layout.chart && (
+              <ChartAxes key={`chart-${query.x}-${query.y}`} chart={layout.chart} x={query.x} y={query.y} width={width!} height={layout.height} />
+            )}
+            {layout &&
+              universe.map((row) => {
+                if (!seen.has(row.ticker) && !unseen.includes(row.ticker)) return null;
+                const placed = shown.has(row.ticker) ? (layout.tiles.get(row.ticker) ?? null) : null;
+                const step = scale ? scale.step(row[query.colour]) : null;
+                return (
+                  <Tile
+                    key={row.ticker}
+                    row={row}
+                    placed={placed}
+                    step={step}
+                    metric={query.colour}
+                    active={row.ticker === (detail?.ticker ?? activeTicker)}
+                    picked={query.compare.includes(row.ticker)}
+                    pinned={row.ticker === pinned}
+                    dim={dimmed(row.ticker, step)}
+                    tapped={touch && row.ticker === touched}
+                    focusable={row.ticker === roving}
+                    delay={placed ? Math.round(clamp((placed.box.x + placed.box.w / 2) / width!, 0, 1) * WAVE_MS) : 0}
+                    onHover={onHover}
+                    onTap={onTap}
+                    onFocusTile={onFocusTile}
+                  />
+                );
+              })}
+            {layout &&
+              mode === "map" &&
+              layout.labels.map((label) => {
+                const key = slug(label.name);
+                const only = label.kind === "sector" ? query.sectors.length === 1 && query.sectors[0] === key : query.industry === key;
+                const step = scale ? scale.step(label.median) : null;
+                const go = label.kind === "sector" ? (only ? { sectors: [], industry: null } : { sectors: [key], industry: null }) : { industry: only ? null : key };
+                const title =
+                  label.kind === "sector"
+                    ? only
+                      ? "Back to every sector"
+                      : `Zoom into ${label.name}, by sub-industry`
+                    : only
+                      ? `Back to every sub-industry`
+                      : `Only ${label.name}`;
+                return (
+                  <button
+                    key={`${label.kind}-${label.name}`}
+                    type="button"
+                    className="field-label"
+                    style={{
+                      transform: `translate(${label.box.x}px, ${label.box.y}px)`,
+                      width: label.box.w,
+                      height: label.box.h,
+                    }}
+                    onClick={() => onQuery(go)}
+                    title={title}
+                  >
+                    {step !== null && <span className="field-label-swatch" style={{ background: stepColour(step) }} aria-hidden />}
+                    <strong>{label.name}</strong>
+                    {label.box.w >= 120 && (
+                      <span className="figures text-ink-3">
+                        {label.count}
+                        {label.median !== null && label.box.w >= 200 && ` · median ${METRIC_INFO[query.colour].format(label.median)}`}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            {layout && pinnedPlace && pinnedRow && (
+              <span
+                className="field-pin"
+                style={{
+                  transform: `translate(${pinnedPlace.box.x + pinnedPlace.box.w / 2}px, ${pinnedPlace.box.y}px)`,
+                }}
+                aria-hidden
+              >
+                {pinnedRow.ticker}
               </span>
-            </p>
+            )}
+            {rows.length === 0 && <p className="absolute inset-0 grid place-items-center px-6 text-center text-ink-2 [text-wrap:pretty]">{empty}</p>}
+            {layout && mode !== "map" && rows.length > 0 && layout.tiles.size === 0 && (
+              <p className="absolute inset-0 grid place-items-center px-6 text-center text-ink-2">
+                <span>
+                  None of these {rows.length === 1 ? "is" : rows.length} {mode === "chart" ? "has both figures" : `has a figure for ${inSentence(query.colour)}`}.{" "}
+                  <button type="button" onClick={() => onQuery({ view: "table" })} className="font-semibold text-claret underline underline-offset-2 hover:no-underline">
+                    Show {rows.length === 1 ? "it" : "them"} in the table
+                  </button>
+                </span>
+              </p>
+            )}
+          </div>
+          {mode !== "map" && layout && activeRow && activePlace && (
+            <Card
+              row={activeRow}
+              box={activePlace.box}
+              width={width!}
+              height={layout.height}
+              touch={touch}
+              picked={query.compare.includes(activeRow.ticker)}
+              full={full}
+              pinned={pinned === activeRow.ticker}
+              colour={query.colour}
+              onCompare={() => toggleCompare(activeRow.ticker)}
+              onPin={() => setPinned(pinned === activeRow.ticker ? null : activeRow.ticker)}
+              onKeep={onKeep}
+            />
           )}
         </div>
-        {layout && activeRow && activePlace && (
-          <Card
-            row={activeRow}
-            box={activePlace.box}
-            width={width!}
-            height={layout.height}
-            touch={touch}
-            picked={query.compare.includes(activeRow.ticker)}
-            full={full}
-            pinned={pinned === activeRow.ticker}
-            colour={query.colour}
-            onCompare={() => toggleCompare(activeRow.ticker)}
-            onPin={() => setPinned(pinned === activeRow.ticker ? null : activeRow.ticker)}
-            onKeep={onKeep}
-          />
+        {mode === "map" && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-note text-ink-2">
+              {query.size === "cap" ? "Area by market cap" : "Equal area"} · {METRIC_INFO[query.colour].short}
+            </span>
+            {legend}
+          </div>
         )}
+        {notes.length > 0 && (
+          <p className="mt-2 max-w-[92ch] text-note text-ink-2 [text-wrap:pretty]">
+            <span className="font-semibold text-ink">About this view:</span> {notes.join("; ")}. The table lists every company.
+          </p>
+        )}
+        {mode !== "chart" && <Extremes rows={rows} metric={query.colour} onLight={(ticker) => setHovered(ticker)} onFollow={follow} />}
       </div>
-      {notes.length > 0 && (
-        <p className="mt-2 max-w-[92ch] text-note text-ink-2 [text-wrap:pretty]">
-          <span className="font-semibold text-ink">About this view:</span> {notes.join("; ")}. The table lists every company.
-        </p>
+      {detail && (
+        <MarketDetail
+          row={detail}
+          locked={touch}
+          onRelease={() => setTouched(null)}
+          picked={query.compare.includes(detail.ticker)}
+          full={full}
+          pinned={pinned === detail.ticker}
+          onCompare={() => toggleCompare(detail.ticker)}
+          onPin={() => setPinned(pinned === detail.ticker ? null : detail.ticker)}
+        />
       )}
-      {mode !== "chart" && <Extremes rows={rows} metric={query.colour} onLight={(ticker) => setHovered(ticker)} onFollow={follow} />}
     </div>
   );
 }
