@@ -75,7 +75,7 @@ export function BankValue() {
             </Checkbox>
           </div>
         </div>
-        <ol className="max-w-[78ch] list-decimal space-y-1.5 pl-5 text-ink-2">
+        <ol className="max-w-[78ch] list-decimal space-y-1.5 pl-5 text-ink-2 [overflow-wrap:anywhere]">
           {(defaults.notes ?? []).map((note) => (
             <li key={note}>{note}</li>
           ))}
