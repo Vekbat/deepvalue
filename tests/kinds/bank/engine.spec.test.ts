@@ -210,6 +210,20 @@ describe("the last twelve months", () => {
     expect(f.dividendsPerShare).toBe(5.8);
     expect(defaults.fieldNotes!.startingReturn).toContain("the last twelve months'");
   });
+
+  it("starts from the twelve months alone where no recent fiscal year has a positive tangible book at both ends, and says so", () => {
+    const company = ltmCompany();
+    const block = company.sector!;
+    if (block.kind !== "bank") throw new Error("bank");
+    // Tangible equity negative at the end of every fiscal year but the last (Rocket's before its Up-C collapse).
+    block.annual.slice(0, -1).forEach((year) => (year.tangibleCommonEquity = { value: -500e6, source: { kind: "derived", formula: "test: negative" } }));
+    block.annual.at(-1)!.tangibleCommonEquity = { value: block.annual.at(-1)!.tangibleCommonEquity!.value, source: { kind: "derived", formula: "test" } };
+    const { defaults, results } = run(company, quote, bare());
+    const f = results.figures!;
+    expect(f.rotceYears.map((y) => y.returnOnBook)).toEqual(f.rotceYears.map(() => null));
+    expect(f.starting.value).toBe(f.rotce.returnOnBook);
+    expect(defaults.fieldNotes!.startingReturn).toMatch(/the last twelve months' [\d.]+% alone \(no recent fiscal year has a return to read/);
+  });
 });
 
 describe("notes on the loans' basis", () => {

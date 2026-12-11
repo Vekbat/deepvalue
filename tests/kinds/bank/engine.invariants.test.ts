@@ -11,6 +11,7 @@ import {
   payoutCapacity,
   peerRange,
   returnInYear,
+  returnOnAverageBook,
   returnsOnAverageBook,
   startingReturn,
   stepsAround,
@@ -164,6 +165,20 @@ describe("returns on average book and the starting return", () => {
     expect(years[0]!.returnOnBook).toBeCloseTo(0.1, 12);
     expect(years[1]!.returnOnBook).toBeCloseTo(12 / 110, 12);
     expect(years[2]!.returnOnBook).toBeNull();
+  });
+
+  it("reads no return on a book that is not positive at either end: an average across a sign change is not a base", () => {
+    // Rocket's 2025: −68m on an average of −525m and 10,063m of tangible equity, across the Up-C collapse.
+    const years = returnsOnAverageBook([
+      { date: "2024-12-31", fiscalYear: 2024, earnings: 30, book: -525 },
+      { date: "2025-12-31", fiscalYear: 2025, earnings: -68, book: 10_063 },
+      { date: "2026-12-31", fiscalYear: 2026, earnings: 1_304, book: 11_744 },
+    ]);
+    expect(years.map((y) => y.returnOnBook)).toEqual([null, null, 1_304 / ((10_063 + 11_744) / 2)]);
+    expect(years[1]!.averageBook).toBe((10_063 - 525) / 2);
+    // A positive average over a negative closing book is no return either.
+    expect(returnOnAverageBook({ date: "2025-12-31", fiscalYear: 2025, earnings: 5, book: -10 }, 100).returnOnBook).toBeNull();
+    expect(startingReturn(years[2]!.returnOnBook, years.map((y) => y.returnOnBook), 3).value).toBe(years[2]!.returnOnBook);
   });
 
   it("averages the latest return with the median of the last three fiscal years", () => {

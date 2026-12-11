@@ -398,7 +398,13 @@ function bankDefaults(company: CompanyFinancials, quote: MarketQuote | null, con
     const latestText = figures.latest.isLtm
       ? `the last twelve months' ${pct(figures.starting.latest)}`
       : `${figures.latest.label}'s ${pct(figures.starting.latest)} (no quarter is filed after it, so the fiscal year stands for the last twelve months)`;
-    note("startingReturn", `Starting ROTCE ${pct(startingReturn)}: the average of ${latestText} and the median of the last ${figures.starting.years} fiscal years' ${pct(figures.starting.median)}, on average tangible common equity.`);
+    const { latest, median: mid, years } = figures.starting;
+    const yearsText = `the median of the last ${years} fiscal year${years === 1 ? "'s" : "s'"} ${pct(mid)}`;
+    // A year whose tangible equity was not positive at both ends has no return to read (engines/equity/history.ts).
+    const noYears = "no recent fiscal year has a return to read, as its tangible common equity was not positive at both ends";
+    const basis =
+      latest !== null && mid !== null ? `the average of ${latestText} and ${yearsText}` : latest !== null ? `${latestText} alone (${noYears})` : `${yearsText} alone (no return for the latest period)`;
+    note("startingReturn", `Starting ROTCE ${pct(startingReturn)}: ${basis}, on average tangible common equity.`);
   } else {
     note("startingReturn", "No ROTCE can be measured from the filings: the starting return is set at the cost of equity, so the value is tangible book.");
   }
