@@ -6,6 +6,7 @@ import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice, TextButton } from "@/components/ui/Notice";
 import { Sheet, type SheetRow } from "@/components/ui/Sheet";
 import { median } from "@/engines/equity";
+import { tangibleBookComparable } from "@/workspace/kinds/bank";
 import type { KindPeerFigures } from "@/workspace/kinds/types";
 import { multiple, perShare, percent } from "@/workspace/format";
 import { RegressionChart } from "./RegressionChart";
@@ -79,7 +80,12 @@ export function BankComps() {
       : view.peers.length < 3
         ? `${view.peers.length} of the 3 peers a range needs are chosen for ${name}`
         : `The peers' multiples cannot be applied to ${possessive(name)} figures`;
-  const medianPtbv = median(view.peers.map((peer) => peer.figures.priceToTangibleBook).filter((v): v is number => typeof v === "number" && Number.isFinite(v)));
+  const medianPtbv = median(
+    view.peers
+      .filter((peer) => tangibleBookComparable(peer.ticker))
+      .map((peer) => peer.figures.priceToTangibleBook)
+      .filter((v): v is number => typeof v === "number" && Number.isFinite(v)),
+  );
   const changed = changes.added.length > 0 || changes.removed.length > 0;
   const filings = `each bank's filings on SEC EDGAR${sources.demoFinancials ? ", saved" : ""}, at its saved share price`;
 

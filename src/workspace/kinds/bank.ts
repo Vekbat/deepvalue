@@ -184,6 +184,30 @@ const LEVERAGE_BINDS = new Set(["SCHW", "RJF", "IBKR", "HOOD"]);
 export const NOT_A_LENDER = new Set(["BNY", "STT", "RJF", "HOOD", "IBKR", "RKT"]);
 export const NOT_A_LENDER_NOTE =
   "Not a lender: no credit stress. Its earnings rest on fees, custody, brokerage or mortgage origination rather than a loan book, so net charge-offs are not stressed.";
+/**
+ * Companies whose tangible book, ROTCE and P/TBV are on one class of a wider ownership, and why they stay so: their
+ * multiples of tangible book are shown labelled and kept out of the peers' P/TBV line and quartiles. Interactive Brokers:
+ * IBG, Inc. (the Class A shares) owns about 26.3% of IBG LLC; Holdings owns the other 73.7% as a noncontrolling interest
+ * (20,472m of equity with it at 31 December 2025, against 5,363m without). Total equity cannot stand in: IBG LLC is a
+ * partnership not subject to U.S. federal income tax, so the noncontrolling interest's earnings are before the tax its
+ * members pay and a return on the whole would set untaxed earnings against taxed peers'. 10-K filed 2026-02-27
+ * (0001381197-26-000062), Item 1 and the structure section.
+ */
+export const CLASS_A_ONLY: Record<string, string> = {
+  IBKR: "Class A only: not comparable. Interactive Brokers' tangible book, ROTCE and P/TBV are IBG, Inc.'s, the Class A shares' 26.3% of IBG LLC (5,363m of equity at 31 December 2025, against 20,472m with Holdings' 73.7%). The whole cannot stand in: IBG LLC is a partnership not subject to U.S. federal income tax, so Holdings' share of its earnings is before tax. Its P/TBV is kept out of the peers' line and quartiles; its P/E, on the Class A shares' taxed earnings, is comparable.",
+};
+
+/** Whether a company's tangible book multiples can sit with its peers' (the P/TBV line and quartiles). */
+export const tangibleBookComparable = (ticker: string): boolean => !(ticker.toUpperCase() in CLASS_A_ONLY);
+
+/** The peers' points for the line of P/TBV on ROTCE: those with both figures, a positive P/TBV, and a comparable tangible book. */
+export function tangibleBookPoints(peers: { ticker: string; figures: Record<string, number | null> }[]): PeerPoint[] {
+  return peers
+    .filter((peer) => tangibleBookComparable(peer.ticker))
+    .map((peer) => ({ ticker: peer.ticker, x: peer.figures.rotce ?? Number.NaN, y: peer.figures.priceToTangibleBook ?? Number.NaN }))
+    .filter((point) => Number.isFinite(point.x) && Number.isFinite(point.y) && point.y > 0);
+}
+
 /** Statutory federal rate, where the filings give no effective rate. */
 const DEFAULT_TAX_RATE = 0.21;
 
@@ -521,6 +545,9 @@ function bankDefaults(company: CompanyFinancials, quote: MarketQuote | null, con
           : "."),
   );
 
+  const classA = CLASS_A_ONLY[ticker.toUpperCase()];
+  if (classA) note(null, classA);
+
   const starting = figures?.starting.value ?? null;
   const startingReturn = starting ?? coe.value;
   if (figures && starting !== null) {
@@ -784,17 +811,16 @@ function bankComps(ticker: string, figures: BankFigures | null, price: number | 
     .filter((peer) => peer.ticker.toUpperCase() !== ticker.toUpperCase())
     .map((peer) => ({ ticker: peer.ticker, name: peer.name, figures: peer.figures }));
   const column = (id: string): (number | null)[] => peers.map((peer) => peer.figures[id] ?? null);
-  const points: PeerPoint[] = peers
-    .map((peer) => ({ ticker: peer.ticker, x: peer.figures.rotce ?? Number.NaN, y: peer.figures.priceToTangibleBook ?? Number.NaN }))
-    .filter((point) => Number.isFinite(point.x) && Number.isFinite(point.y) && point.y > 0);
+  const points = tangibleBookPoints(peers);
   const line = multipleOnLine(points, figures?.rotce.returnOnBook ?? null, own.priceToTangibleBook ?? null);
   const tbvps = figures?.tangibleBookPerShare ?? null;
+  const tangible = peers.map((peer) => (tangibleBookComparable(peer.ticker) ? (peer.figures.priceToTangibleBook ?? null) : null));
   const yields = column("dividendYield").filter(finite);
   return {
     own,
     peers,
     ptbvOnRotce: line ? { ...line, perShare: tbvps !== null && tbvps > 0 ? { low: line.low * tbvps, mid: Math.max(line.fitted, 0) * tbvps, high: line.high * tbvps } : null } : null,
-    priceToTangibleBook: peerRange(column("priceToTangibleBook"), tbvps),
+    priceToTangibleBook: peerRange(tangible, tbvps),
     priceEarnings: peerRange(column("priceEarnings"), figures?.earningsPerShare ?? null),
     priceToBook: peerRange(column("priceToBook"), figures?.bookPerShare ?? null),
     dividendYield: { median: median(yields), count: yields.length },

@@ -14,7 +14,7 @@ import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
 import { sectorOf, type SectorBlockOf, type SectorStatement } from "@/data/sector";
 import { median, multipleOnLine, peerRange, type ExcessReturnYear, type MultipleOnLine, type PeerPoint, type PeerRange } from "@/engines/equity";
-import { figuresAtPrice, type BankResults, type BankSettings } from "@/workspace/kinds/bank";
+import { CLASS_A_ONLY, figuresAtPrice, tangibleBookComparable, tangibleBookPoints, type BankResults, type BankSettings } from "@/workspace/kinds/bank";
 import type { KindMemoFact, KindPeerFigures } from "@/workspace/kinds/types";
 import { longDate, multiple, percent, perShare, projectionYearLabel, type FigureKind } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
@@ -352,18 +352,17 @@ export function bankCompsView(results: BankResults, starting: Record<string, Kin
     peers.push(peer);
   }
   const column = (id: string): (number | null)[] => peers.map((peer) => peer.figures[id] ?? null);
-  const points: PeerPoint[] = peers
-    .map((peer) => ({ ticker: peer.ticker, x: peer.figures.rotce ?? Number.NaN, y: peer.figures.priceToTangibleBook ?? Number.NaN }))
-    .filter((point) => Number.isFinite(point.x) && Number.isFinite(point.y) && point.y > 0);
+  const points = tangibleBookPoints(peers);
   const line = multipleOnLine(points, f?.rotce.returnOnBook ?? null, own.priceToTangibleBook ?? null);
   const tbvps = f?.tangibleBookPerShare ?? null;
+  const tangible = peers.map((peer) => (tangibleBookComparable(peer.ticker) ? (peer.figures.priceToTangibleBook ?? null) : null));
   const yields = column("dividendYield").filter(finite);
   return {
     own,
     peers,
     line: line ? { ...line, perShare: finite(tbvps) && tbvps > 0 ? { low: line.low * tbvps, mid: Math.max(line.fitted, 0) * tbvps, high: line.high * tbvps } : null } : null,
     ranges: {
-      priceToTangibleBook: peerRange(column("priceToTangibleBook"), tbvps),
+      priceToTangibleBook: peerRange(tangible, tbvps),
       priceEarnings: peerRange(column("priceEarnings"), f?.earningsPerShare ?? null),
       priceToBook: peerRange(column("priceToBook"), f?.bookPerShare ?? null),
     },
@@ -391,11 +390,15 @@ const PEER_FORMULA: Record<string, string> = {
 const PEER_KIND: Record<string, FigureKind> = { priceToTangibleBook: "multiple", priceEarnings: "multiple", priceToBook: "multiple", dividendYield: "percent", rotce: "percent" };
 const PEER_DECIMALS: Record<string, number> = { priceToTangibleBook: 2, priceEarnings: 1, priceToBook: 2, dividendYield: 2, rotce: 1 };
 
-function peerCells(figures: Record<string, number | null>, price: number | null, priceSource: FigureSource, whose: string): SheetCell[] {
+/** The columns on a company's tangible book, labelled where its tangible book is one class's (CLASS_A_ONLY). */
+const TANGIBLE_COLUMNS = new Set(["priceToTangibleBook", "rotce"]);
+
+function peerCells(figures: Record<string, number | null>, price: number | null, priceSource: FigureSource, whose: string, ticker: string): SheetCell[] {
+  const classA = CLASS_A_ONLY[ticker.toUpperCase()];
   return PEER_COLUMNS.map((column): SheetCell => {
     if (column.key === "price") return finite(price) ? { value: price, kind: "usdPerShare", source: priceSource } : { value: null, kind: "usdPerShare", source: { kind: "missing", reason: `No saved share price for ${whose}.` } };
     const value = figures[column.key];
-    const formula = `${PEER_FORMULA[column.key]}, from ${whose}'s filings${column.key === "rotce" ? "" : " at the share price in this row"}.`;
+    const formula = `${PEER_FORMULA[column.key]}, from ${whose}'s filings${column.key === "rotce" ? "" : " at the share price in this row"}.${classA && TANGIBLE_COLUMNS.has(column.key) ? ` ${classA}` : ""}`;
     return column.key === "rotce" ? derivedCell(value, PEER_KIND[column.key]!, formula, PEER_DECIMALS[column.key]) : modelCell(value, PEER_KIND[column.key]!, formula, PEER_DECIMALS[column.key]);
   });
 }
@@ -405,19 +408,29 @@ export function peerTableRows(view: BankCompsView, results: BankResults, name: s
   const ownFigures = { ...view.own, rotce: results.figures?.rotce.returnOnBook ?? null };
   const ownPrice: FigureSource = quote?.manual ? { kind: "input", basis: "The share price you entered in the bar at the top." } : quote ? { kind: "market", source: quote.source, asOf: quote.asOf } : { kind: "missing", reason: "No share price." };
   const rows: SheetRow[] = [
-    { key: "own", label: `${name} (valued here)`, style: "total", logo: { ticker: results.ticker, name }, cells: peerCells(ownFigures, results.price, ownPrice, name) },
+    { key: "own", label: `${name} (valued here)${tangibleBookComparable(results.ticker) ? "" : ": Class A only, P/TBV and ROTCE not comparable"}`, style: "total", logo: { ticker: results.ticker, name }, cells: peerCells(ownFigures, results.price, ownPrice, name, results.ticker) },
   ];
   for (const peer of view.peers) {
     const source: FigureSource = { kind: "market", source: "the app's saved prices", asOf: peer.priceAsOf ?? "" };
-    rows.push({ key: peer.ticker, label: `${peer.name} (${peer.ticker})`, logo: { ticker: peer.ticker, name: peer.name }, cells: peerCells(peer.figures, peer.price, source, peer.ticker) });
+    const label = `${peer.name} (${peer.ticker})${tangibleBookComparable(peer.ticker) ? "" : ": Class A only, P/TBV and ROTCE not comparable"}`;
+    rows.push({ key: peer.ticker, label, logo: { ticker: peer.ticker, name: peer.name }, cells: peerCells(peer.figures, peer.price, source, peer.ticker, peer.ticker) });
   }
-  const med = (id: string): number | null => median(view.peers.map((peer) => peer.figures[id]).filter(finite));
+  const counted = (id: string) => view.peers.filter((peer) => !TANGIBLE_COLUMNS.has(id) || tangibleBookComparable(peer.ticker));
+  const med = (id: string): number | null => median(counted(id).map((peer) => peer.figures[id]).filter(finite));
+  const aside = view.peers.filter((peer) => !tangibleBookComparable(peer.ticker)).map((peer) => peer.ticker);
   rows.push({
     key: "median",
     label: `Peers' median (${view.peers.length})`,
     style: "total",
     cells: PEER_COLUMNS.map((column) =>
-      column.key === "price" ? null : modelCell(med(column.key), PEER_KIND[column.key]!, `The median of the ${view.peers.length} peers' ${PEER_FORMULA[column.key]!.split(" ÷ ")[0]!.toLowerCase()} figures above.`, PEER_DECIMALS[column.key]),
+      column.key === "price"
+        ? null
+        : modelCell(
+            med(column.key),
+            PEER_KIND[column.key]!,
+            `The median of the ${counted(column.key).length} peers' ${PEER_FORMULA[column.key]!.split(" ÷ ")[0]!.toLowerCase()} figures above${TANGIBLE_COLUMNS.has(column.key) && aside.length ? `, without ${aside.join(", ")} (Class A only: not comparable)` : ""}.`,
+            PEER_DECIMALS[column.key],
+          ),
     ),
   });
   return rows;

@@ -401,3 +401,27 @@ describe("the credit stress, lenders only", () => {
     expect(custody.changesValue).toBe(false);
   });
 });
+
+describe("Interactive Brokers' tangible book: Class A only", () => {
+  // A made-up IBKR peer far off the others' line: it must not move the line or the P/TBV quartiles.
+  const ibkr: KindPeerFigures = { ticker: "IBKR", name: "Interactive Brokers", kind: "bank", price: 70, priceAsOf: "2026-12-10", figures: { rotce: 0.19, priceToTangibleBook: 5.1, priceEarnings: 30, priceToBook: 5, dividendYield: 0.005 } };
+  const withIbkr = (context: KindContext): KindContext => {
+    const base = withPeers(context);
+    return { ...base, reference: { ...base.reference, peers: [...base.reference.peers, "IBKR"], peerFigures: { ...base.reference.peerFigures, IBKR: ibkr } } };
+  };
+
+  it("keeps IBKR out of the P/TBV line and quartiles, and in the P/E range", () => {
+    const without = run(jpmCompany(), quote, withPeers(bare())).results.comps;
+    const comps = run(jpmCompany(), quote, withIbkr(bare())).results.comps;
+    expect(comps.ptbvOnRotce!.fit.points.map((p) => p.ticker)).not.toContain("IBKR");
+    expect(comps.ptbvOnRotce!.fitted).toBeCloseTo(without.ptbvOnRotce!.fitted, 12);
+    expect(comps.priceToTangibleBook!.statistics.count).toBe(5);
+    expect(comps.priceEarnings!.statistics.count).toBe(6);
+  });
+
+  it("says so in IBKR's own notes, with the reason the whole cannot stand in", () => {
+    const notes = run(jpmCompany(), quote, bare("IBKR", "Investment Banking & Brokerage")).defaults.notes;
+    expect(notes.find((n) => n.startsWith("Class A only: not comparable."))).toContain("not subject to U.S. federal income tax");
+    expect(run(jpmCompany(), quote, bare()).defaults.notes.some((n) => n.startsWith("Class A only"))).toBe(false);
+  });
+});

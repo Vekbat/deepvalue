@@ -143,6 +143,21 @@ describe("comps on the peers in use", () => {
     expect(bankCompsView(jpm.results, starting, [savedPeer("JPM")!, savedPeer("BAC")!], []).peers.length).toBe(base.peers.length);
   });
 
+  it("labels Interactive Brokers as Class A only and keeps it out of the line, the P/TBV quartiles and the P/TBV median", () => {
+    const starting = jpm.context.reference.peerFigures;
+    const base = bankCompsView(jpm.results, starting, [], []);
+    const added = bankCompsView(jpm.results, starting, [savedPeer("IBKR")!], []);
+    expect(added.peers.length).toBe(base.peers.length + 1);
+    expect(added.line!.fit.points.length).toBe(base.line!.fit.points.length);
+    expect(added.ranges.priceToTangibleBook!.statistics.count).toBe(base.ranges.priceToTangibleBook!.statistics.count);
+    expect(added.ranges.priceEarnings!.statistics.count).toBe(base.ranges.priceEarnings!.statistics.count + 1);
+    const rows = peerTableRows(added, jpm.results, "JPMorgan Chase", null);
+    expect(rows.find((row) => row.key === "IBKR")!.label).toContain("Class A only, P/TBV and ROTCE not comparable");
+    const median = rows.find((row) => row.key === "median")!.cells![1]!;
+    expect(median.value).toBeCloseTo(base.ranges.priceToTangibleBook!.statistics.median, 9);
+    expect(median.source.kind === "model" && median.source.formula).toContain("without IBKR (Class A only: not comparable)");
+  });
+
   it("matches the spec's own comps on the starting peers", () => {
     const view = bankCompsView(jpm.results, jpm.context.reference.peerFigures, [], []);
     expect(view.line?.fitted).toBeCloseTo(jpm.results.comps.ptbvOnRotce!.fitted, 9);
