@@ -1343,7 +1343,7 @@
    "state": "covered",
    "addedToIndex": "2025-12-11",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:52:46.848Z",
+   "capturedAt": "2026-12-11T09:25:00.217Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2212,7 +2212,7 @@
    "state": "covered",
    "addedToIndex": "2010-02-16",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:52:47.906Z",
+   "capturedAt": "2026-12-11T09:25:01.311Z",
    "flags": [],
    "gates": {
     "history": {
