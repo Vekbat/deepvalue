@@ -2,7 +2,7 @@
 
 import { ArrowUp, ChevronRight, ExternalLink, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
+import { useSelection, useShell } from "./ShellContext";
 import type { FigureSource } from "@/workspace/store";
 import type { Term } from "@/workspace/terms";
 
@@ -70,7 +70,7 @@ const OP_WORD: Record<NonNullable<Term["op"]>, string> = { "+": "plus", "−": "
  * the page as scroll padding, so a figure moved to by keyboard or chosen near the foot is never left under it.
  */
 export function SourcesColumn({ headline, readOnly = false }: { headline: string | null; readOnly?: boolean }) {
-  const hasSelection = useWorkspaceState((state) => state.selected !== null);
+  const hasSelection = useSelection((state) => state.selected !== null);
   const sheet = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const box = sheet.current;
@@ -280,8 +280,8 @@ const LEGEND: { sample: string; className: string; meaning: string; ring?: boole
  */
 /** `readOnly` is for a page where nothing can be edited: its legend and keys name only what occurs there. */
 export function SourcesPanel({ readOnly = false }: { readOnly?: boolean }) {
-  const { store } = useWorkspace();
-  const selected = useWorkspaceState((state) => state.selected);
+  const { store } = useShell();
+  const selected = useSelection((state) => state.selected);
   const wide = useWide();
 
   // Esc clears the selection, and with it the sheet on a narrow screen, unless a field or a menu is taking the key.
@@ -394,8 +394,8 @@ interface LeaderGeometry {
  * Drawn only while both ends are on screen.
  */
 export function Leader({ scrollContainer, view }: { scrollContainer: React.RefObject<HTMLElement | null>; view: string }) {
-  const selectedId = useWorkspaceState((state) => state.selected?.id ?? null);
-  const { results } = useWorkspace();
+  const selectedId = useSelection((state) => state.selected?.id ?? null);
+  const { recompute: results } = useShell();
   const [geometry, setGeometry] = useState<LeaderGeometry | null>(null);
   // The first figure a line is drawn to in each view is the one that view opened on.
   const openedOn = useRef<{ view: string; id: string | null } | null>(null);

@@ -17,6 +17,8 @@ import type {
   StatementSet,
 } from "@/engines/shared/financials";
 import { NET_INTEREST_FORMULA } from "@/data/mapping/formulas";
+import type { CompanyKind } from "@/data/kinds";
+import type { SectorBlock } from "@/data/sector";
 
 /** A filing a value was read from. Stored once per company and referenced by index. */
 export interface FilingRef {
@@ -147,6 +149,10 @@ export interface CompanyFinancials {
     cashFlowStatement: SourcedCashFlowStatement | null;
   };
   warnings: DataWarning[];
+  /** The kind of company, as captured; absent means operating (every snapshot saved before kinds were built). */
+  kind?: CompanyKind;
+  /** A bank's, insurer's, REIT's or sum-of-the-parts company's own lines (data/sector). Absent for an operating company. */
+  sector?: SectorBlock;
   source: {
     provider: string;
     /** When the underlying data was fetched, ISO timestamp. */

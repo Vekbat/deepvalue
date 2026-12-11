@@ -16,7 +16,8 @@ function decodeTicker(raw: string): string {
     return raw;
   }
 }
-import { loadWorkspace, type LoadFailure } from "@/workspace/load";
+import { loadCompany, type LoadFailure } from "@/workspace/load";
+import { KindWorkspace } from "@/components/workspace/KindWorkspace";
 
 interface PageProps {
   params: Promise<{ ticker: string }>;
@@ -122,7 +123,7 @@ function CompanyNotOpen({ entry }: { entry: UniverseEntry }) {
 
 export default async function CompanyPage({ params, searchParams }: PageProps) {
   const [{ ticker }, { view }] = await Promise.all([params, searchParams]);
-  const result = await loadWorkspace(ticker);
+  const result = await loadCompany(ticker);
   if (!result.ok) {
     // On saved data, a member of the index that does not open says why instead of failing.
     const entry = result.failure.kind === "not-saved" ? universeEntry(decodeTicker(ticker)) : null;
@@ -135,7 +136,7 @@ export default async function CompanyPage({ params, searchParams }: PageProps) {
   const coverage: CompanyCoverage | null = entry ? { state: entry.state, lens: note && entry.lens ? { reason: entry.lens, note } : null } : null;
   return (
     <CoverageProvider coverage={coverage}>
-      <Workspace data={result.data} initialView={view ?? ""} />
+      {result.kind === "operating" ? <Workspace data={result.data} initialView={view ?? ""} /> : <KindWorkspace data={result.data} initialView={view ?? ""} />}
     </CoverageProvider>
   );
 }

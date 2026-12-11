@@ -33,6 +33,9 @@ import type {
 import { CALENDAR_ANCHOR_TAGS, rulesFor, type LineRule, type TagCandidate } from "./lineItems";
 import { NET_INTEREST_FORMULA } from "./formulas";
 import { separationFor } from "./separations";
+import { buildSector, type SectorRead } from "./sector";
+import type { CompanyKind } from "../kinds";
+import type { SectorHeader } from "../sector";
 
 // ── SEC response shapes ─────────────────────────────────────────────────────
 
@@ -80,6 +83,11 @@ export interface BuildOptions {
   annualYears?: number;
   /** Fiscal quarters to return. */
   quarters?: number;
+  /**
+   * The company's kind. A bank, insurer, REIT or sum-of-the-parts company need not report revenue (a bank reports
+   * interest and fee income instead); its own lines are read by mapping/sector. Absent means operating.
+   */
+  kind?: CompanyKind;
 }
 
 // ── Dates ───────────────────────────────────────────────────────────────────
@@ -2079,7 +2087,8 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     throw new UnsupportedCompanyError(`No annual reports with financial data were found for ${identity.name}.`);
   }
   const revenueRule = rulesFor("income").find((rule) => rule.line === "revenue")!;
-  if (!revenueRule.candidates.some((candidate) => index.has(candidate.tag, "USD"))) {
+  const kind = options.kind ?? "operating";
+  if (kind === "operating" && !revenueRule.candidates.some((candidate) => index.has(candidate.tag, "USD"))) {
     throw new UnsupportedCompanyError(`${identity.name} does not report revenue in US dollars.`);
   }
   resolver.findRestatedFirstQuarters(revenueRule, calendar);
@@ -2661,10 +2670,58 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     }
   }
 
+  // A bank's, insurer's, REIT's or sum-of-the-parts company's own lines, on the same periods and the same resolver.
+  const sectorHeader = (date: string, period: SectorHeader["period"], fiscalYear: number): SectorHeader => ({ date, period, fiscalYear });
+  const sector =
+    kind === "operating"
+      ? undefined
+      : buildSector(kind, {
+          ticker: identity.ticker,
+          read: (rules: LineRule[]): SectorRead => {
+            const atEnd = (rule: LineRule, date: string): SourcedValue | null => resolver.instant(rule, date);
+            const annual = shownYears.map((year) => ({
+              header: sectorHeader(year.end!, "FY", year.label),
+              lines: read(rules, (rule) => (rule.statement === "balance" ? atEnd(rule, year.end!) : resolver.fullYear(rule, year))),
+            }));
+            const quarterly = shownSlots.map(({ year, quarter }) => {
+              const end = quarterEnd(year, quarter)!;
+              return {
+                header: sectorHeader(end, quarterLabel(quarter), year.label),
+                lines: read(rules, (rule) => (rule.statement === "balance" ? atEnd(rule, end) : resolver.quarter(rule, year, quarter))),
+              };
+            });
+            let ltm: SectorRead["ltm"] = null;
+            if (currentYear && latestQuarter) {
+              const end = quarterEnd(currentYear, latestQuarter)!;
+              ltm = {
+                header: sectorHeader(end, "LTM", currentYear.label),
+                lines: read(rules, (rule) =>
+                  rule.statement === "balance"
+                    ? atEnd(rule, end)
+                    : rule.additive
+                      ? resolver.lastTwelveMonths(rule, latestYear, currentYear, latestQuarter)
+                      : resolver.quarter(rule, currentYear, latestQuarter),
+                ),
+              };
+            }
+            return { annual, quarterly, ltm };
+          },
+          base: {
+            annual: { incomeStatements: annualIncome, balanceSheets: annualBalance, cashFlowStatements: annualCashFlow },
+            quarterly: { incomeStatements: quarterlyIncome, balanceSheets: quarterlyBalance, cashFlowStatements: quarterlyCashFlow },
+            ltm: { incomeStatement: ltmIncome, balanceSheet: ltmBalance, cashFlowStatement: ltmCashFlow },
+            filings: index.filings,
+          },
+          derived,
+          warn: (warning) => warnings.push(warning),
+        });
+
   return {
     identity,
     currency: "USD",
     filings: index.filings,
+    ...(kind === "operating" ? {} : { kind }),
+    ...(sector ? { sector } : {}),
     annual: { incomeStatements: annualIncome, balanceSheets: annualBalance, cashFlowStatements: annualCashFlow },
     quarterly: {
       incomeStatements: quarterlyIncome,

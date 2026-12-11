@@ -12,6 +12,8 @@
 // result. A replace rule never overrides a figure that already matches.
 // =============================================================================
 
+import { SECTOR_SUPPLEMENTS } from "./sectorSupplements";
+
 /** The statement lines a rule can supply (see TARGETS in applySupplements.ts for the tag each is filed under). */
 export type SupplementLine =
   | "revenue"
@@ -29,7 +31,9 @@ export type SupplementLine =
   | "operatingCashFlow"
   | "shortTermDebt"
   | "longTermDebt"
-  | "fxEffectOnCash";
+  | "fxEffectOnCash"
+  // A sector line (data/sector): filed under its own tag, `DeepValueSector_<name>`, which the kind's mapping reads first.
+  | `sector:${string}`;
 
 /** One concept to read, with the dimensions it must carry (exactly these, no others; none when omitted). */
 export interface ConceptRead {
@@ -75,6 +79,8 @@ export interface SupplementRule {
   through?: string;
   /** Read annual reports only (a parent whose quarters end on other days than the company's). */
   annualOnly?: true;
+  /** For a sector line: the unit its facts carry in the filing ("USD" unless given; "pure" for a ratio). */
+  unit?: "USD" | "shares" | "USD/shares" | "pure";
 }
 
 const CLASS = "us-gaap:StatementClassOfStockAxis";
@@ -518,6 +524,9 @@ SUPPLEMENTS.push(
     "Vylor has filed one quarterly report of its own; Corteva's 10-K filed 2026-02-12 (0001755672-26-000004) reports the Seed segment by segment dimension: net sales 9,898m, segment operating EBITDA 2,636m, depreciation and amortization 780m, capital expenditures 377m in 2025. Corteva's Seed segment and Vylor's own 10-Q agree for 2025's nine months (net sales 8,161m in both).",
   ),
 );
+
+// Each kind's own rules, kept in its own file (mapping/sectorSupplements) and owned by that kind's data builder.
+SUPPLEMENTS.push(...SECTOR_SUPPLEMENTS);
 
 export const supplementsFor = (ticker: string): SupplementRule[] => SUPPLEMENTS.filter((rule) => rule.ticker === ticker.toUpperCase());
 export { CLASS as CLASS_OF_STOCK_AXIS };

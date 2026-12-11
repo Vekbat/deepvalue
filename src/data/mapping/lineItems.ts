@@ -27,7 +27,8 @@ export interface TagCandidate {
 export interface LineRule {
   line: string;
   statement: StatementKind;
-  unit: "USD" | "shares" | "USD/shares";
+  /** "pure" for a ratio (a sector line such as the CET1 ratio). */
+  unit: "USD" | "shares" | "USD/shares" | "pure";
   /**
    * True when a quarter can be found by subtracting cumulative periods
    * (full year less nine months). False for averages and per-share figures.

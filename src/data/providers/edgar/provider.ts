@@ -9,6 +9,7 @@ import {
   type CompanyFactsJson,
 } from "../../mapping/build";
 import { displayName } from "../../companyName";
+import { kindOf } from "../../universe";
 import type { CompanyFinancials, CompanyIdentity, SourcedCashFlowStatement } from "../../model";
 import { derived } from "../../mapping/build";
 import { acquisitionSinceYearEnd } from "../../mapping/acquisitions";
@@ -343,7 +344,9 @@ export class EdgarProvider implements FinancialsProvider {
     };
 
     const retrievedAt = this.now().toISOString();
-    let financials = buildCompanyFinancials({ identity, facts, retrievedAt });
+    // A bank, insurer, REIT or sum-of-the-parts company also gets its own lines (mapping/sector).
+    const kind = kindOf(identity);
+    let financials = buildCompanyFinancials({ identity, facts, retrievedAt, kind });
     // Capital expenditure or D&A the company facts leave out, or give from a note's rounded figures: read from the
     // filings' own cash flow statements (mapping/cashFlowStatement.ts), unless a supplement already reads the line.
     const needs = cashFlowNeeds(financials, new Set(applied.map((entry) => entry.rule.line)));
@@ -352,7 +355,7 @@ export class EdgarProvider implements FinancialsProvider {
       const filings = await this.readCashFlowStatements(match.cik, submissions, needs);
       const result = applyCashFlowStatement(facts, filings, needs, TARGETS);
       if (result.applied.length) {
-        financials = buildCompanyFinancials({ identity, facts: result.facts, retrievedAt });
+        financials = buildCompanyFinancials({ identity, facts: result.facts, retrievedAt, kind });
         fromStatements = { applied: result.applied, filings };
         markZeroCapitalExpenditure(financials, result.applied, filings);
       }

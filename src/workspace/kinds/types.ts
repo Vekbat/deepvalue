@@ -1,0 +1,146 @@
+// =============================================================================
+// THE KIND CONTRACT
+// What every kind of company other than operating supplies to open in the app:
+// its starting assumptions, its valuation, its headline, the bars of its
+// football field, its comparables figures, its gates and checks, and what the
+// first page and the memo read from it. Pure: no clock, no network, no React.
+//
+// The operating kind keeps its own path (workspace/model.ts and the DCF and
+// LBO tabs), unchanged; a KindSpec is how a bank, insurer, REIT or sum-of-the-
+// parts company plugs in beside it. Each kind's spec lives in its own file and
+// is owned by that kind's engine builder.
+// =============================================================================
+
+import type { CompanyFinancials } from "@/data/model";
+import type { MarketQuote } from "@/data/providers/types";
+import type { SectorKind } from "@/data/sector";
+import type { ValuationRange } from "@/engines/football/engine";
+
+/** One comparables multiple a kind shows: price to tangible book, P/FFO, implied cap rate. */
+export interface KindMultiple {
+  /** Stable id; also the key of the figure in a peer's figures, e.g. "priceToTangibleBook". */
+  id: string;
+  /** As a column heading: "P / TBV". */
+  label: string;
+  /** "x" for a multiple (1.8x), "%" for a rate or yield (5.2%). */
+  unit: "x" | "%";
+  /** True where a lower figure means cheaper (P/E, P/TBV); false for a yield or a cap rate. */
+  lowerIsCheaper: boolean;
+}
+
+/** A peer's figures for the comparables at its saved price: each multiple by id, and the drivers a regression reads (ROTCE, ROE). */
+export interface KindPeerFigures {
+  ticker: string;
+  name: string;
+  kind: SectorKind;
+  price: number | null;
+  priceAsOf: string | null;
+  /** Keyed by KindMultiple id, plus any driver the kind names (e.g. "rotce"); null where the filings cannot give it. */
+  figures: Record<string, number | null>;
+}
+
+/** Reference figures the defaults start from, with where each came from. */
+export interface KindReference {
+  riskFreeRate: number;
+  riskFreeAsOf: string;
+  equityRiskPremium: number;
+  /** The peers' median regression beta, levered (banks and insurers carry their leverage in the business), Blume-adjusted. */
+  peerBeta: number | null;
+  /** The peers it was measured on, and how. */
+  peerBetaBasis: string;
+  /** The starting peers, by ticker. */
+  peers: string[];
+  /** The peers' saved figures, by ticker (data/reference/kind-peer-figures.json). */
+  peerFigures: Record<string, KindPeerFigures>;
+}
+
+/** What a spec is told about the company beyond its statements. */
+export interface KindContext {
+  ticker: string;
+  /** The GICS sub-industry, e.g. "Regional Banks"; null for a company outside the index. */
+  group: string | null;
+  reference: KindReference;
+}
+
+/** Starting assumptions, with a note for each that departs from a plain reading of the filings. */
+export interface KindDefaults<Settings> {
+  settings: Settings;
+  /** Notes shown above the assumptions, as the operating workspace's are. */
+  notes: string[];
+}
+
+/** The figure the company is valued at, the method that gives it, and its range. */
+export interface KindHeadline {
+  /** Value per share; null when the method cannot give one. */
+  perShare: number | null;
+  /** The method in a few words: "Excess return on tangible book", "Net asset value". */
+  method: string;
+  low?: number | null;
+  high?: number | null;
+}
+
+/** A check on the outputs: a value far from the price, a ratio out of range. Shown on the page; a failed one puts the company under review. */
+export interface KindCheck {
+  id: string;
+  ok: boolean;
+  /** One sentence; when not ok, names the driver. */
+  message: string;
+}
+
+/** One data gate's result for one company. */
+export interface KindGateResult {
+  pass: boolean;
+  detail: string;
+}
+
+/** A figure the filing check compares with the 10-K. */
+export interface KindFilingFigure {
+  id: string;
+  label: string;
+  /** The value from the saved statements, or null. */
+  read: (company: CompanyFinancials) => number | null;
+}
+
+/** A fact for the memo, with where it came from. */
+export interface KindMemoFact {
+  label: string;
+  value: string;
+}
+
+/** The first page's figures for a company of this kind (any may be null). */
+export interface KindShareFigures {
+  priceToBook: number | null;
+  dividendYield: number | null;
+  returnOnEquity: number | null;
+}
+
+export interface KindSpec<Settings = unknown, Results = unknown> {
+  kind: SectorKind;
+  /** Labels of the two tabs whose address ids stay "dcf" and "lbo": the value tab and the kind's own tool. */
+  tabs: { value: string; fourth: string };
+  /** False until the kind is built: a company of this kind does not open. */
+  built: boolean;
+  defaults(company: CompanyFinancials, quote: MarketQuote | null, context: KindContext): KindDefaults<Settings>;
+  /** The valuation on these settings. Pure; runs in the browser on every edit. */
+  evaluate(company: CompanyFinancials, quote: MarketQuote | null, settings: Settings, context: KindContext): Results;
+  headline(results: Results): KindHeadline;
+  /** The football field's bars: the kind's methods plus the comparables and precedents it reads. */
+  footballRows(results: Results, context: KindContext, quote: MarketQuote | null): ValuationRange[];
+  /** The multiples the comparables tab and the peer file carry, in display order. */
+  compsMultiples: KindMultiple[];
+  /** A company's own comparables figures at a price (also what it contributes as a peer). */
+  peerFigures(company: CompanyFinancials, price: number | null): Record<string, number | null>;
+  /** The base data gates that still apply (by name, as scripts/universe/gates.ts calls them). */
+  baseGates: string[];
+  /** The kind's own data gates. */
+  gates(company: CompanyFinancials): Record<string, KindGateResult>;
+  outputChecks(results: Results, quote: MarketQuote | null): KindCheck[];
+  /** The figures the filing check compares (13 per kind, runbook section 5). */
+  filingCheckFigures: KindFilingFigure[];
+  memoFacts(results: Results, company: CompanyFinancials, quote: MarketQuote | null): KindMemoFact[];
+  shareFigures(company: CompanyFinancials, results: Results, quote: MarketQuote | null): KindShareFigures;
+}
+
+/** A spec of any kind, as the registry holds them. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type AnyKindSpec = KindSpec<any, any>;

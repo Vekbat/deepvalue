@@ -11,6 +11,11 @@ import type { DataSourceInfo, WorkspaceData } from "@/components/workspace/Works
 import { HISTORY_RESTATED, UnsupportedCompanyError } from "@/data/mapping/build";
 import { toHistoricalFinancials, type CompanyFinancials } from "@/data/model";
 import { unbuiltKind } from "@/data/universe";
+import { isBuiltKind } from "@/data/kinds";
+import type { SectorKind } from "@/data/sector";
+import type { KindWorkspaceData } from "./kinds/data";
+import { specFor } from "./kinds";
+import { assembleKindWorkspace } from "./kinds/load";
 import { NotInDemoError } from "@/data/providers/demo";
 import { CompanyNotFoundError, ProviderUnavailableError, type MarketQuote } from "@/data/providers/types";
 import {
@@ -69,6 +74,35 @@ export type LoadFailure = {
 
 export type LoadResult = { ok: true; data: WorkspaceData } | { ok: false; failure: LoadFailure };
 
+/** A company of any kind: the operating workspace's data, or a bank's, insurer's, REIT's or sum-of-the-parts company's. */
+export type CompanyLoadResult =
+  | { ok: true; kind: "operating"; data: WorkspaceData }
+  | { ok: true; kind: SectorKind; data: KindWorkspaceData }
+  | { ok: false; failure: LoadFailure };
+
+/** The kind a company opens as: its own when that kind is built, else operating (which reports a kind not built as such). */
+function openingKind(company: CompanyFinancials): SectorKind | null {
+  const kind = company.kind;
+  return kind && kind !== "operating" && isBuiltKind(kind) && specFor(kind).built ? kind : null;
+}
+
+/**
+ * Loads a company of any kind, for its page. An operating company assembles exactly as loadWorkspace does; a company
+ * of a built kind other than operating assembles through its kind's spec (workspace/kinds).
+ */
+export async function loadCompany(rawTicker: string, sources: DataSources = resolveDataSources()): Promise<CompanyLoadResult> {
+  const fetched = await fetchCompany(rawTicker, sources);
+  if (!fetched.ok) return fetched;
+  const { company, quote, info } = fetched;
+  try {
+    const kind = openingKind(company);
+    if (kind) return { ok: true, kind, data: await assembleKindWorkspace(kind, company, quote, info) };
+    return { ok: true, kind: "operating", data: await assembleWorkspace(company, quote, info) };
+  } catch (error) {
+    return { ok: false, failure: failureFor(error, company.identity.ticker) };
+  }
+}
+
 const VALID_TICKER = /^[A-Z][A-Z0-9.-]{0,9}$/;
 
 /** GICS sub-industries whose revenue runs on the chip cycle: a trough's growth note applies to them. */
@@ -76,6 +110,19 @@ const SEMICONDUCTOR_GROUPS: readonly string[] = ["Semiconductors", "Semiconducto
 
 /** `sources` defaults to the environment's; the landing page's wall passes the saved ones, so it makes no request. */
 export async function loadWorkspace(rawTicker: string, sources: DataSources = resolveDataSources()): Promise<LoadResult> {
+  const fetched = await fetchCompany(rawTicker, sources);
+  if (!fetched.ok) return fetched;
+  try {
+    return { ok: true, data: await assembleWorkspace(fetched.company, fetched.quote, fetched.info) };
+  } catch (error) {
+    return { ok: false, failure: failureFor(error, fetched.company.identity.ticker) };
+  }
+}
+
+type Fetched = { ok: true; company: CompanyFinancials; quote: MarketQuote | null; info: DataSourceInfo } | { ok: false; failure: LoadFailure };
+
+/** The company's statements and its quote, from whichever sources are configured. */
+async function fetchCompany(rawTicker: string, sources: DataSources): Promise<Fetched> {
   let decoded = rawTicker;
   try {
     decoded = decodeURIComponent(rawTicker);
@@ -97,30 +144,25 @@ export async function loadWorkspace(rawTicker: string, sources: DataSources = re
     } catch {
       quote = null;
     }
-
-    const data = await assembleWorkspace(company, quote, {
+    const info: DataSourceInfo = {
       financials: sources.financials.name,
       prices: sources.market.name,
       demoFinancials: sources.demoFinancials,
       demoPrices: sources.demoPrices,
-    });
-    return { ok: true, data };
+    };
+    return { ok: true, company, quote, info };
   } catch (error) {
-    if (error instanceof NotInDemoError) {
-      return { ok: false, failure: { kind: "not-saved", message: error.message } };
-    }
-    if (error instanceof CompanyNotFoundError) {
-      return { ok: false, failure: { kind: "not-found", message: error.message } };
-    }
-    if (error instanceof UnsupportedCompanyError) {
-      return { ok: false, failure: { kind: "unsupported", message: error.message } };
-    }
-    if (error instanceof ProviderUnavailableError) {
-      return { ok: false, failure: { kind: error.rateLimited ? "rate-limited" : "unavailable", message: error.message } };
-    }
-    console.error(`[company/${ticker}]`, error instanceof Error ? error.message : error);
-    return { ok: false, failure: { kind: "error", message: "Something went wrong loading this company." } };
+    return { ok: false, failure: failureFor(error, ticker) };
   }
+}
+
+function failureFor(error: unknown, ticker: string): LoadFailure {
+  if (error instanceof NotInDemoError) return { kind: "not-saved", message: error.message };
+  if (error instanceof CompanyNotFoundError) return { kind: "not-found", message: error.message };
+  if (error instanceof UnsupportedCompanyError) return { kind: "unsupported", message: error.message };
+  if (error instanceof ProviderUnavailableError) return { kind: error.rateLimited ? "rate-limited" : "unavailable", message: error.message };
+  console.error(`[company/${ticker}]`, error instanceof Error ? error.message : error);
+  return { kind: "error", message: "Something went wrong loading this company." };
 }
 
 /**

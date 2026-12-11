@@ -12,10 +12,10 @@ import { atStartingValues, setSharePrice } from "@/workspace/store";
 
 const CASE_LABEL: Record<ValuationCase, string> = { downside: "Downside", base: "Base", upside: "Upside" };
 
-const dateFormat = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+export const dateFormat = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 /** Where the price sits in its 52-week range, drawn as a rule with a tick. */
-function RangeBar({ low, high, price }: { low: number; high: number; price: number }) {
+export function RangeBar({ low, high, price }: { low: number; high: number; price: number }) {
   const position = high > low ? Math.min(Math.max((price - low) / (high - low), 0), 1) : 0.5;
   return (
     <div className="flex items-center gap-2 text-note text-shell-ink-2">
@@ -33,7 +33,7 @@ function RangeBar({ low, high, price }: { low: number; high: number; price: numb
   );
 }
 
-function IconButton({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
+export function IconButton({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
   return (
     <button
       type="button"

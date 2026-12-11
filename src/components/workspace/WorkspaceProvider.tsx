@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
+import { ShellProvider, type SelectionSlice } from "@/components/shell/ShellContext";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { toHistoricalFinancials, type CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
@@ -311,7 +312,13 @@ export function WorkspaceProvider({
     [data, lens, quote, store, kept, restoredAt, startAgain, financials, results, previousResults, subject, peerErrors, retryPeer, comps, previousComps, precedents, previousPrecedents],
   );
 
-  return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
+  // The shell (sources panel, leader line) reads the selection and recomputes through its own context.
+  const shell = useMemo(() => ({ store: store as unknown as StoreApi<SelectionSlice>, recompute: results }), [store, results]);
+  return (
+    <WorkspaceContext.Provider value={value}>
+      <ShellProvider value={shell}>{children}</ShellProvider>
+    </WorkspaceContext.Provider>
+  );
 }
 
 export function useWorkspace(): WorkspaceContextValue {

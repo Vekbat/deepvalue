@@ -27,7 +27,7 @@ export interface SupplementFiling {
 interface Target {
   /** The us-gaap tag the figure is filed under: the first tag its line reads. */
   tag: string;
-  unit: "USD" | "shares" | "USD/shares";
+  unit: "USD" | "shares" | "USD/shares" | "pure";
   /**
    * The tags the line reads, in order. A "fill" rule adds nothing for a period where any has a value; a "replace"
    * rule removes them for the periods it supplies, so the line reads only the rule's figure.
@@ -67,8 +67,22 @@ const LONG_TERM_DEBT_TAGS = [
   "DebtAndCapitalLeaseObligations",
 ];
 
+/** The tag a sector line's figure is filed under; the kind's mapping (mapping/sector) lists it first among the line's tags. */
+export const sectorTag = (line: string): string => `DeepValueSector_${line}`;
+
+/** Where a rule's figure is filed: a statement line's target, or a sector line's own tag. */
+export function targetFor(rule: Pick<SupplementRule, "line" | "unit">): Target {
+  if (rule.line.startsWith("sector:")) {
+    const tag = sectorTag(rule.line.slice("sector:".length));
+    return { tag, unit: rule.unit ?? "USD", tags: [tag], pick: "first" };
+  }
+  return TARGETS[rule.line as BaseSupplementLine];
+}
+
+type BaseSupplementLine = Exclude<SupplementLine, `sector:${string}`>;
+
 /** Where each line's figure is filed, as lineItems.ts reads it. */
-export const TARGETS: Record<SupplementLine, Target> = {
+export const TARGETS: Record<BaseSupplementLine, Target> = {
   revenue: {
     tag: "Revenues",
     unit: "USD",
@@ -185,7 +199,7 @@ export function describeRead(read: ConceptRead): string {
 
 /** One rule's figure for each period one filing reports, keyed "start|end". */
 export function ruleValues(rule: SupplementRule, filing: SupplementFiling): Map<string, { start?: string; end: string; value: number }> {
-  const unit = TARGETS[rule.line].unit;
+  const unit = targetFor(rule).unit;
   const byPart = rule.read.map((read) => {
     const out = new Map<string, InstanceFact>();
     // Alternative names (a renamed tag, a company prefix that changed) in order: the first a period has wins.
@@ -262,7 +276,7 @@ export function applySupplements(
   const applied: AppliedSupplement[] = [];
 
   for (const rule of rules) {
-    const target = TARGETS[rule.line];
+    const target = targetFor(rule);
     const rowsOf = (tag: string): RawFact[] => gaap[tag]?.units?.[target.unit] ?? [];
     const newest = (rows: RawFact[]): RawFact | null => rows.reduce<RawFact | null>((best, row) => (!best || row.filed > best.filed ? row : best), null);
 

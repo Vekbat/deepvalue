@@ -3,6 +3,7 @@
 import { FileUp, Moon, Search, Sun } from "lucide-react";
 import Link from "next/link";
 import { ExportButton } from "./ExportButton";
+import { useShell } from "./ShellContext";
 import { Wordmark } from "@/components/shell/Wordmark";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
 import { useRouter } from "next/navigation";
@@ -378,7 +379,7 @@ export function ShellFoot({ dataLines }: { dataLines: string[] }) {
         ))}
       </ul>
       <div>
-        <ExportButton />
+        <RailExport />
         <ThemeToggle />
       </div>
       <p className="px-2 text-note leading-snug text-shell-ink-2">Educational tool. Not investment advice.</p>
@@ -399,4 +400,10 @@ export function LegalLinks({ className = "px-2 text-shell-ink-2" }: { className?
       </Link>
     </p>
   );
+}
+
+/** The open workspace's export control: the operating workbook's, or the one a kind's workspace supplies (or none). */
+function RailExport() {
+  const shell = useShell();
+  return "exportButton" in shell ? <>{shell.exportButton}</> : <ExportButton />;
 }
