@@ -938,7 +938,7 @@
    "state": "covered",
    "addedToIndex": "2007-11-19",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:36:30.068Z",
+   "capturedAt": "2026-12-11T07:18:47.189Z",
    "flags": [],
    "gates": {
     "history": {
@@ -1343,7 +1343,7 @@
    "state": "covered",
    "addedToIndex": "2017-03-20",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:36:30.893Z",
+   "capturedAt": "2026-12-11T07:18:47.996Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2335,7 +2335,7 @@
    "state": "covered",
    "addedToIndex": "2006-04-03",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:36:31.388Z",
+   "capturedAt": "2026-12-11T07:18:48.490Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2634,10 +2634,10 @@
    "sic": "6798",
    "group": "Telecom Tower REITs",
    "gicsSector": "Real Estate",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2012-03-14",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:36:31.619Z",
+   "capturedAt": "2026-12-11T07:18:48.723Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2647,8 +2647,7 @@
      "pass": true
     },
     "balance": {
-     "pass": false,
-     "detail": "FY2021 cash-flow-does-not-sum; FY2022 cash-flow-does-not-sum; FY2023 cash-flow-does-not-sum"
+     "pass": true
     },
     "shares": {
      "pass": true
@@ -3730,7 +3729,7 @@
    "state": "covered",
    "addedToIndex": "2022-04-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:36:31.855Z",
+   "capturedAt": "2026-12-11T07:18:48.949Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4717,10 +4716,10 @@
    "sic": "6798",
    "group": "Data Center REITs",
    "gicsSector": "Real Estate",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "2016-05-18",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:36:32.628Z",
+   "capturedAt": "2026-12-11T07:18:49.715Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4762,8 +4761,7 @@
     "price": {
      "pass": true
     }
-   },
-   "review": "The headline value (EV/EBITDA against peers) is 0.31x the share price, outside 0.5x to 2x: the shares trade at 37.5x EBITDA."
+   }
   },
   {
    "ticker": "DLTR",
@@ -4808,10 +4806,10 @@
    "sic": "6798",
    "group": "Health Care REITs",
    "gicsSector": "Real Estate",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "2008-03-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:36:33.573Z",
+   "capturedAt": "2026-12-11T07:18:50.661Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4853,8 +4851,7 @@
     "price": {
      "pass": true
     }
-   },
-   "review": "Net asset value is 2.43x the share price, outside 0.5x to 2x: the 4.00% cap rate against the 7.19% the price implies on in-place NOI."
+   }
   },
   {
    "ticker": "DOV",
@@ -5632,7 +5629,7 @@
    "state": "covered",
    "addedToIndex": "2015-03-20",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:36:34.024Z",
+   "capturedAt": "2026-12-11T07:18:51.126Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5797,7 +5794,7 @@
    "state": "covered",
    "addedToIndex": "2014-04-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:36:34.589Z",
+   "capturedAt": "2026-12-11T07:18:51.724Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6157,7 +6154,7 @@
    "state": "covered",
    "addedToIndex": "2016-01-19",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:36:34.975Z",
+   "capturedAt": "2026-12-11T07:18:52.114Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6830,7 +6827,7 @@
    "state": "covered",
    "addedToIndex": "2016-02-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:36:35.346Z",
+   "capturedAt": "2026-12-11T07:18:52.480Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8105,7 +8102,7 @@
    "state": "covered",
    "addedToIndex": "2007-03-20",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:36:35.642Z",
+   "capturedAt": "2026-12-11T07:18:52.770Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8651,7 +8648,7 @@
    "state": "covered",
    "addedToIndex": "2022-09-19",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:36:35.914Z",
+   "capturedAt": "2026-12-11T07:18:53.035Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8818,7 +8815,7 @@
    "state": "covered",
    "addedToIndex": "2009-01-06",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:36:35.968Z",
+   "capturedAt": "2026-12-11T07:18:53.089Z",
    "flags": [],
    "gates": {
     "history": {
@@ -9374,7 +9371,7 @@
    "state": "covered",
    "addedToIndex": "2006-04-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:50:24.911Z",
+   "capturedAt": "2026-12-11T07:18:54.796Z",
    "flags": [],
    "gates": {
     "history": {
@@ -10305,7 +10302,7 @@
    "state": "covered",
    "addedToIndex": "2016-12-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:36:38.543Z",
+   "capturedAt": "2026-12-11T07:18:55.652Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12086,7 +12083,7 @@
    "state": "covered",
    "addedToIndex": "2015-04-07",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:36:39.163Z",
+   "capturedAt": "2026-12-11T07:18:56.333Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12954,7 +12951,7 @@
    "state": "covered",
    "addedToIndex": "2003-07-17",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:36:40.272Z",
+   "capturedAt": "2026-12-11T07:18:57.589Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13299,7 +13296,7 @@
    "state": "covered",
    "addedToIndex": "2005-08-19",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:36:40.661Z",
+   "capturedAt": "2026-12-11T07:18:58.022Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13649,7 +13646,7 @@
    "state": "covered",
    "addedToIndex": "2017-03-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:50:26.045Z",
+   "capturedAt": "2026-12-11T07:18:59.219Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14103,7 +14100,7 @@
    "state": "covered",
    "addedToIndex": "2017-09-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:36:42.346Z",
+   "capturedAt": "2026-12-11T07:18:59.800Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14618,7 +14615,7 @@
    "state": "covered",
    "addedToIndex": "2002-06-26",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:36:42.879Z",
+   "capturedAt": "2026-12-11T07:19:00.316Z",
    "flags": [],
    "gates": {
     "history": {
@@ -16088,7 +16085,7 @@
    "state": "covered",
    "addedToIndex": "2016-03-07",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:36:43.550Z",
+   "capturedAt": "2026-12-11T07:19:00.975Z",
    "flags": [],
    "gates": {
     "history": {
@@ -16442,10 +16439,10 @@
    "sic": "6798",
    "group": "Hotel & Resort REITs",
    "gicsSector": "Real Estate",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "2022-06-08",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:36:43.845Z",
+   "capturedAt": "2026-12-11T07:19:01.301Z",
    "flags": [],
    "gates": {
     "history": {
@@ -16487,8 +16484,7 @@
     "price": {
      "pass": true
     }
-   },
-   "review": "Net asset value is 3.34x the share price, outside 0.5x to 2x. One more check failed too."
+   }
   },
   {
    "ticker": "VLO",
@@ -16608,7 +16604,7 @@
    "state": "pending",
    "addedToIndex": "2001-12-03",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:50:27.404Z",
+   "capturedAt": "2026-12-11T07:19:02.692Z",
    "flags": [],
    "gates": {
     "history": {
@@ -16844,7 +16840,7 @@
    "state": "covered",
    "addedToIndex": "2009-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:36:45.672Z",
+   "capturedAt": "2026-12-11T07:19:03.202Z",
    "flags": [],
    "gates": {
     "history": {
@@ -17196,7 +17192,7 @@
    "state": "covered-with-review",
    "addedToIndex": "2009-01-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:36:46.558Z",
+   "capturedAt": "2026-12-11T07:19:04.499Z",
    "flags": [],
    "gates": {
     "history": {
@@ -17239,7 +17235,7 @@
      "pass": true
     }
    },
-   "review": "Net asset value is 0.49x the share price, outside 0.5x to 2x: the 5.84% cap rate against the 2.82% the price implies on in-place NOI."
+   "review": "Net asset value is 0.42x the share price, outside 0.5x to 2x: the 5.89% cap rate against the 2.65% the price implies on in-place NOI."
   },
   {
    "ticker": "WFC",
@@ -17492,10 +17488,10 @@
    "sic": "6798",
    "group": "Timber REITs",
    "gicsSector": "Real Estate",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "1979-10-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:36:46.610Z",
+   "capturedAt": "2026-12-11T07:19:05.543Z",
    "flags": [],
    "gates": {
     "history": {
@@ -17537,8 +17533,7 @@
     "price": {
      "pass": true
     }
-   },
-   "review": "Net asset value is 2.13x the share price, outside 0.5x to 2x: the 4.50% cap rate against the 14.18% the price implies on in-place NOI. One more check failed too."
+   }
   },
   {
    "ticker": "WYNN",
