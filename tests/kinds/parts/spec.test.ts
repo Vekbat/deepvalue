@@ -146,7 +146,10 @@ describe("a conglomerate", () => {
   });
 
   it("values manufacturing and service on the operating peers' medians, and says when a segment files no EBITDA pieces", () => {
-    expect(part("manufacturing").value!).toBeCloseTo(15_500 * M * 16.82, 0);
+    // The diversified industrials' median: MMM 16.82, DOV 14.80, ITW 18.87, IR 18.24, FTV 17.55, DD 14.67 → (16.82 + 17.55) / 2.
+    expect(part("manufacturing").multiple!.value).toBeCloseTo((16.82 + 17.55) / 2, 9);
+    expect(part("manufacturing").value!).toBeCloseTo(15_500 * M * ((16.82 + 17.55) / 2), 0);
+    expect(results.peerMultiples.find((p) => p.partId === "manufacturing")!.reading.values.map((v) => v.ticker)).toEqual(["MMM", "DOV", "ITW", "IR", "FTV", "DD"]);
     expect(part("manufacturing").claims).toEqual([]);
     expect(part("service").value!).toBeCloseTo(4_000 * M * 12.72, 0);
     expect(part("service").metricLabel).toMatch(/no interest or depreciation filed/);

@@ -189,13 +189,14 @@ export const BENCHMARK_GROUPS: Record<BenchmarkId, BenchmarkGroup> = {
   },
   industrials: {
     id: "industrials",
-    label: "Industrial manufacturers",
-    tickers: ["DD", "HON", "MMM", "DOV", "FTV", "GWW", "HUBB", "IEX", "IR", "ITW", "NDSN", "OTIS", "PH", "PNR", "SNA", "SWK", "XYL"],
+    label: "Diversified industrials",
+    tickers: ["MMM", "DOV", "ITW", "IR", "FTV", "DD"],
     figure: "evEbitda",
     figureLabel: "EV/EBITDA",
     scale: 1,
     minimum: 3,
-    why: "Berkshire's manufacturing businesses (industrial products, building products, consumer products) against the covered industrial conglomerates and machinery makers.",
+    why: "Berkshire's manufacturing businesses (industrial products, building products, consumer products) against diversified industrials with a similar spread of castings, " +
+      "machinery, chemicals and building products, not the premium single-niche makers (Nordson, Parker, Grainger); editable.",
   },
   lifeInsurersEarnings: {
     id: "lifeInsurersEarnings",
