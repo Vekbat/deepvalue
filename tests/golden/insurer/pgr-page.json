@@ -1,0 +1,363 @@
+{
+  "headline": {
+    "perShare": 118.06172563322647,
+    "method": "excess return on book value",
+    "low": 94.43372373672423,
+    "high": 152.83477622210006
+  },
+  "football": [
+    {
+      "id": "market",
+      "method": "market",
+      "label": "52-week trading range",
+      "basis": "Low to high",
+      "low": 200,
+      "mid": null,
+      "high": 290
+    },
+    {
+      "id": "excessReturn",
+      "method": "dcf",
+      "label": "Excess return on book",
+      "basis": "Cost of equity 9.4% and terminal ROE 11.4%, to 7.4% and 15.4%",
+      "low": 94.43372373672423,
+      "mid": 118.06172563322647,
+      "high": 152.83477622210006
+    }
+  ],
+  "checks": [
+    {
+      "id": "valueToPrice",
+      "ok": false,
+      "message": "The default value is 0.49x the share price, outside 0.5x to 2x: the default ROE of 22.0% fading to 13.4% against the 30.4% the price implies at a 8.4% cost of equity."
+    },
+    {
+      "id": "book",
+      "ok": true,
+      "message": "Book value is positive."
+    },
+    {
+      "id": "returnOnEquity",
+      "ok": true,
+      "message": "ROE of 40.4% is in the range an insurer earns."
+    },
+    {
+      "id": "combinedRatio",
+      "ok": true,
+      "message": "Combined ratio 87.4% (FY 2025) agrees with the 87.4% the company tags."
+    },
+    {
+      "id": "capital",
+      "ok": true,
+      "message": "Premiums to equity 2.69x against a target of 2.77x."
+    },
+    {
+      "id": "dividendDiscount",
+      "ok": true,
+      "message": "The dividend discount on the same forecast agrees with the excess return."
+    }
+  ],
+  "memo": [
+    {
+      "group": "Valuation",
+      "label": "Method",
+      "value": "Excess return on book value"
+    },
+    {
+      "group": "Valuation",
+      "label": "Value per share",
+      "value": "$118.06 ($94.43 to $152.83)",
+      "source": {
+        "kind": "model",
+        "formula": "Excess return on book value, at the settings shown"
+      }
+    },
+    {
+      "group": "Returns",
+      "label": "Book value per share",
+      "value": "$51.75 (FY 2025)",
+      "source": {
+        "kind": "derived",
+        "formula": "Common equity ÷ shares outstanding"
+      }
+    },
+    {
+      "group": "Returns",
+      "label": "Book value per share excluding AOCI",
+      "value": "$51.57",
+      "source": {
+        "kind": "derived",
+        "formula": "Book excluding AOCI (Common equity − AccumulatedOtherComprehensiveIncomeLossNetOfTax) ÷ shares outstanding"
+      }
+    },
+    {
+      "group": "Returns",
+      "label": "ROE",
+      "value": "40.4% FY 2025; fiscal years 2021 18.7%, 2022 4.2%, 2023 22.0%, 2024 37.3%, 2025 40.4%",
+      "source": {
+        "kind": "derived",
+        "formula": "Net income to common ÷ average book value (opening and closing)"
+      }
+    },
+    {
+      "group": "Returns",
+      "label": "AOCI",
+      "value": "$103m",
+      "source": {
+        "kind": "reported",
+        "tag": "AccumulatedOtherComprehensiveIncomeLossNetOfTax",
+        "form": "10-K",
+        "filed": "2026-03-02",
+        "accession": "0000080661-26-000086",
+        "url": "https://www.sec.gov/Archives/edgar/data/80661/000008066126000086/",
+        "end": "2025-12-31"
+      }
+    },
+    {
+      "group": "Underwriting",
+      "label": "Combined ratio",
+      "value": "87.4% FY 2025: losses 66.1%, expenses 21.3%; 5-year median 96.4%",
+      "source": {
+        "kind": "derived",
+        "formula": "(Claims + acquisition costs + other underwriting expense) ÷ premiums earned"
+      }
+    },
+    {
+      "group": "Underwriting",
+      "label": "Prior-year reserve development",
+      "value": "−1.7 points of premium (favourable); accident-year combined ratio 89.1%",
+      "source": {
+        "kind": "derived",
+        "formula": "Prior-year claims and claim adjustment expense ÷ premiums earned"
+      }
+    },
+    {
+      "group": "Underwriting",
+      "label": "Premiums earned growth",
+      "value": "15.3% FY 2025",
+      "source": {
+        "kind": "derived",
+        "formula": "Premiums earned ÷ the same twelve months a year earlier − 1"
+      }
+    },
+    {
+      "group": "Underwriting",
+      "label": "Net investment yield",
+      "value": "4.00%",
+      "source": {
+        "kind": "derived",
+        "formula": "Net investment income ÷ average investments"
+      }
+    },
+    {
+      "group": "Underwriting",
+      "label": "Investments to equity",
+      "value": "3.2x",
+      "source": {
+        "kind": "derived",
+        "formula": "Investments ÷ book value"
+      }
+    },
+    {
+      "group": "Assumptions",
+      "label": "Cost of equity",
+      "value": "8.39%"
+    },
+    {
+      "group": "Assumptions",
+      "label": "Starting and terminal ROE",
+      "value": "22.0% to 13.4% by year 10"
+    },
+    {
+      "group": "Valuation",
+      "label": "ROE the price implies",
+      "value": "30.4%",
+      "source": {
+        "kind": "model",
+        "formula": "The flat ROE at which the excess-return value equals the market value"
+      }
+    },
+    {
+      "group": "Valuation",
+      "label": "Price to book",
+      "value": "4.64x",
+      "source": {
+        "kind": "derived",
+        "formula": "Share price ÷ book value per share"
+      }
+    },
+    {
+      "group": "Capital",
+      "label": "Premiums to equity against target",
+      "value": "2.69x against 2.77x: $806m excess ($1.38 a share in the value)",
+      "source": {
+        "kind": "derived",
+        "formula": "Equity − premiums earned ÷ target premiums to equity"
+      }
+    },
+    {
+      "group": "Capital",
+      "label": "Buyback capacity, next year",
+      "value": "$0.00, 0.0% of the market value",
+      "source": {
+        "kind": "model",
+        "formula": "Excess equity today + next year's earnings above what growth at the target needs − dividends at today's rate"
+      }
+    }
+  ],
+  "share": {
+    "priceEarnings": 12.481782808631058,
+    "priceToBook": 4.638063516142862,
+    "dividendYield": 0.057916666666666665,
+    "returnOnEquity": 0.4044783059698823
+  },
+  "peer": {
+    "priceToBook": 4.638063516142862,
+    "priceToBookExAoci": 4.653871608206486,
+    "priceEarnings": 12.481782808631058,
+    "dividendYield": 0.057916666666666665,
+    "roe": 0.4044783059698823,
+    "roeExAoci": 0.39514973617080756
+  },
+  "filing": {
+    "premiumsEarned": {
+      "value": 81661000000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "PremiumsEarnedNet",
+        "filing": 4,
+        "start": "2025-01-01",
+        "end": "2025-12-31"
+      }
+    },
+    "claimsIncurred": {
+      "value": 53959000000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "PolicyholderBenefitsAndClaimsIncurredNet",
+        "filing": 4,
+        "start": "2025-01-01",
+        "end": "2025-12-31"
+      }
+    },
+    "acquisitionCosts": {
+      "value": 6096000000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "DeferredPolicyAcquisitionCostAmortizationExpense",
+        "filing": 4,
+        "start": "2025-01-01",
+        "end": "2025-12-31"
+      }
+    },
+    "netInvestmentIncome": {
+      "value": 3549000000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "NetInvestmentIncome",
+        "filing": 4,
+        "start": "2025-01-01",
+        "end": "2025-12-31"
+      }
+    },
+    "netIncomeToCommon": {
+      "value": 11308000000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "NetIncomeLossAvailableToCommonStockholdersBasic",
+        "filing": 4,
+        "start": "2025-01-01",
+        "end": "2025-12-31"
+      }
+    },
+    "dilutedShares": {
+      "value": 588100000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+        "filing": 4,
+        "start": "2025-01-01",
+        "end": "2025-12-31"
+      }
+    },
+    "dilutedEps": {
+      "value": 19.23,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "EarningsPerShareDiluted",
+        "filing": 4,
+        "start": "2025-01-01",
+        "end": "2025-12-31"
+      }
+    },
+    "totalAssets": {
+      "value": 123039000000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "Assets",
+        "filing": 6,
+        "end": "2025-12-31"
+      }
+    },
+    "investments": {
+      "value": 97373000000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "Investments",
+        "filing": 4,
+        "end": "2025-12-31"
+      }
+    },
+    "reserves": {
+      "value": 43310000000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "LiabilityForClaimsAndClaimsAdjustmentExpense",
+        "filing": 4,
+        "end": "2025-12-31"
+      }
+    },
+    "commonEquity": {
+      "value": 30323000000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "StockholdersEquity",
+        "filing": 4,
+        "end": "2025-12-31"
+      }
+    },
+    "aoci": {
+      "value": 103000000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "AccumulatedOtherComprehensiveIncomeLossNetOfTax",
+        "filing": 4,
+        "end": "2025-12-31"
+      }
+    },
+    "combinedRatio": {
+      "value": 0.874,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "CombinedRatio",
+        "filing": 4,
+        "start": "2025-01-01",
+        "end": "2025-12-31",
+        "note": "srt:ConsolidationItemsAxis=us-gaap:OperatingSegmentsMember; srt:ProductOrServiceAxis=pgr:UnderwritingOperationsMember"
+      }
+    }
+  }
+}

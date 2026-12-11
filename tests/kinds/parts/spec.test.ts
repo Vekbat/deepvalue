@@ -1,0 +1,386 @@
+// The parts spec's behaviour beyond the BX golden: families and part roles, a Berkshire-like conglomerate (segment
+// EBITDA, debt each part carries, the listed equities less tax on the gain, insurance on book net of the float), an
+// owned insurer at the life insurers' price to book or at book until they are saved, saved peer figures over the dated
+// snapshot, an edited multiple, the cross-check against other managers, the value-to-price check's driver, the
+// fallbacks when the corporate lines are not filed, and a company with no parts lines. The conglomerate's lines, the
+// owned insurer's book, the peers' figures and the quotes are made up for the test and say so; the base statements are
+// Blackstone's saved fixture.
+
+import { describe, expect, it } from "vitest";
+import type { CompanyFinancials, SourcedValue } from "@/data/model";
+import type { MarketQuote } from "@/data/providers/types";
+import type { SectorStatement, SegmentLine } from "@/data/sector";
+import {
+  BENCHMARK_GROUPS,
+  PARTS_BENCHMARK_TICKERS,
+  PARTS_FILING_FIGURES,
+  partsFamily,
+  partsSegmentFigures,
+  partsSpec,
+  readBenchmark,
+  segmentRole,
+  type PartsContext,
+  type PartsSettings,
+} from "@/workspace/kinds/parts";
+import type { KindContext, KindPeerFigures } from "@/workspace/kinds/types";
+import { bxCompany } from "./engineFixture";
+
+const M = 1e6;
+const madeUp = (millions: number): SourcedValue => ({ value: millions * M, source: { kind: "derived", formula: "Made up for the test" } });
+const quoteAt = (ticker: string, price: number): MarketQuote => ({ ticker, price, marketCap: null, yearLow: price * 0.8, yearHigh: price * 1.2, asOf: "2026-12-10", source: "Illustrative" });
+const bare = (ticker: string, group: string | null): KindContext => ({
+  ticker,
+  group,
+  deals: [],
+  reference: { riskFreeRate: 0.0501, riskFreeAsOf: "2026-12-07", equityRiskPremium: 0.0423, peerBeta: null, peerBetaBasis: "None", peers: [], peerFigures: {} },
+});
+const MANAGER = "Asset Management & Custody Banks";
+
+const run = (company: CompanyFinancials, quote: MarketQuote | null, context: KindContext, edit?: (s: PartsSettings) => PartsSettings) => {
+  const defaults = partsSpec.defaults(company, quote, context);
+  const settings = edit ? edit(structuredClone(defaults.settings)) : defaults.settings;
+  return { defaults, results: partsSpec.evaluate(company, quote, settings, context) };
+};
+
+const latestOf = (company: CompanyFinancials): SectorStatement<"parts"> & Record<string, unknown> => {
+  const block = company.sector;
+  if (block?.kind !== "parts") throw new Error("parts");
+  return block.annual.at(-1)! as SectorStatement<"parts"> & Record<string, unknown>;
+};
+
+describe("families and roles", () => {
+  it("follows the runbook's families, then the GICS sub-industry", () => {
+    expect(["BX", "KKR", "APO", "ARES", "BRK-B", "BRK.B"].map((t) => partsFamily(t, null))).toEqual(["altManager", "altManager", "altManager", "altManager", "conglomerate", "conglomerate"]);
+    expect(partsFamily("NEWM", MANAGER)).toBe("altManager");
+    expect(partsFamily("NEWC", "Multi-Sector Holdings")).toBe("conglomerate");
+  });
+
+  it("reads a segment's role from its measure and name, or as the mapping states it", () => {
+    const seg = (id: string, name: string, measure: string, role?: string): SegmentLine => ({ id, name, measure, revenue: null, earnings: null, ...(role ? { role } : {}) }) as SegmentLine;
+    expect(segmentRole(seg("credit", "Credit & Insurance", "Fee-related earnings"), "altManager")).toBe("feeEarnings");
+    expect(segmentRole(seg("insurance", "Insurance", "Operating earnings"), "altManager")).toBe("ownedInsurer");
+    expect(segmentRole(seg("retirement", "Retirement Services", "Spread related earnings"), "altManager")).toBe("ownedInsurer");
+    expect(segmentRole(seg("pi", "Principal Investing", "Principal investing income"), "altManager")).toBe("principal");
+    expect(segmentRole(seg("bnsf", "BNSF", "Pre-tax earnings"), "conglomerate")).toBe("rail");
+    expect(segmentRole(seg("bhe", "Berkshire Hathaway Energy", "Pre-tax earnings"), "conglomerate")).toBe("utility");
+    expect(segmentRole(seg("geico", "GEICO", "Underwriting"), "conglomerate")).toBe("insurance");
+    expect(segmentRole(seg("mfg", "Manufacturing", "Pre-tax earnings"), "conglomerate")).toBe("manufacturing");
+    expect(segmentRole(seg("mclane", "McLane", "Pre-tax earnings"), "conglomerate")).toBe("serviceRetail");
+    expect(segmentRole(seg("gains", "Investment and derivative gains", "Pre-tax earnings"), "conglomerate")).toBe("principal");
+    expect(segmentRole(seg("pilot", "Pilot", "Pre-tax earnings", "manufacturing"), "conglomerate")).toBe("manufacturing");
+  });
+
+  it("lists every benchmark ticker for the loader once", () => {
+    const all = Object.values(BENCHMARK_GROUPS).flatMap((g) => g.tickers);
+    expect(PARTS_BENCHMARK_TICKERS.length).toBe(new Set(all).size);
+    expect(BENCHMARK_GROUPS.utilities.tickers).not.toContain("CEG");
+    expect(BENCHMARK_GROUPS.utilities.tickers).not.toContain("VST");
+  });
+});
+
+/** Blackstone's base statements under Berkshire's ticker, with made-up conglomerate lines. */
+function conglomerate(): CompanyFinancials {
+  const company = bxCompany();
+  const sheet = company.annual.balanceSheets.at(-1)!;
+  sheet.totalDebt = madeUp(125_000);
+  sheet.minorityInterest = madeUp(5_000);
+  const segment = (id: string, name: string, earnings: number, extra: Record<string, SourcedValue> = {}): SegmentLine =>
+    ({ id, name, measure: "Pre-tax earnings", revenue: null, earnings: madeUp(earnings), ...extra }) as SegmentLine;
+  const statement = {
+    ...latestOf(company),
+    segments: [
+      segment("insurance", "Insurance group", 20_000),
+      segment("bnsf", "BNSF", 7_000, { interestExpense: madeUp(1_000), depreciation: madeUp(2_500), debt: madeUp(23_000) }),
+      segment("bhe", "Berkshire Hathaway Energy", 2_500, { interestExpense: madeUp(2_600), depreciation: madeUp(4_000), debt: madeUp(50_000) }),
+      segment("manufacturing", "Manufacturing", 12_000, { interestExpense: madeUp(1_000), depreciation: madeUp(2_500) }),
+      segment("service", "Service and retailing", 4_000),
+      segment("gains", "Investment and derivative gains", 30_000),
+    ],
+    accruedPerformanceFees: null,
+    balanceSheetInvestments: null,
+    listedHoldings: madeUp(300_000),
+    listedHoldingsCost: madeUp(100_000),
+    cashAndTreasuries: madeUp(350_000),
+    insuranceOtherInvestments: madeUp(80_000),
+    insuranceFloat: madeUp(175_000),
+    sharesOutstanding: madeUp(2_150),
+    segmentEarningsTotal: madeUp(75_500),
+    reconciledTo: null,
+    corporateDebt: undefined,
+    corporateCash: undefined,
+    exchangeableUnits: undefined,
+  };
+  return { ...company, identity: { ...company.identity, ticker: "BRK-B" }, sector: { kind: "parts", annual: [statement as SectorStatement<"parts">], quarterly: [], ltm: null } };
+}
+
+describe("a conglomerate", () => {
+  const company = conglomerate();
+  const context = bare("BRK-B", "Multi-Sector Holdings");
+  const { defaults, results } = run(company, quoteAt("BRK-B", 500), context);
+  const part = (id: string) => results.valuation.parts.find((p) => p.id === id)!;
+
+  it("has a part for each business, the listed equities and the cash, and none for the investment gains", () => {
+    expect(results.valuation.parts.map((p) => [p.id, p.method])).toEqual([
+      ["insurance", "bookMultiple"],
+      ["bnsf", "multiple"],
+      ["bhe", "multiple"],
+      ["manufacturing", "multiple"],
+      ["service", "multiple"],
+      ["listedEquities", "marketValue"],
+      ["cashAndTreasuries", "faceValue"],
+    ]);
+    expect(results.segments.find((s) => s.id === "gains")).toMatchObject({ role: "principal", valuedIn: "listedEquities" });
+    expect(defaults.settings.feeLbo).toBeNull();
+    expect(results.feeLbo).toBeNull();
+  });
+
+  it("values BNSF and BHE on segment EBITDA at the rail and utility medians, less their own debt", () => {
+    expect(readBenchmark("rail", context).multiple).toBeCloseTo((15.49 + 15.55) / 2, 12);
+    expect(readBenchmark("utilities", context).multiple).toBe(12.79);
+    expect(part("bnsf").metric!.value).toBe(10_500 * M);
+    expect(part("bnsf").metricLabel).toBe("EBITDA, FY 2025");
+    expect(part("bnsf").value!).toBeCloseTo(10_500 * M * 15.52 - 23_000 * M, 0);
+    expect(part("bhe").value!).toBeCloseTo(9_100 * M * 12.79 - 50_000 * M, 0);
+    expect(part("bhe").claims.map((c) => c.label)).toEqual(["Berkshire Hathaway Energy debt"]);
+  });
+
+  it("values manufacturing and service on the operating peers' medians, and says when a segment files no EBITDA pieces", () => {
+    expect(part("manufacturing").value!).toBeCloseTo(15_500 * M * 16.82, 0);
+    expect(part("manufacturing").claims).toEqual([]);
+    expect(part("service").value!).toBeCloseTo(4_000 * M * 12.72, 0);
+    expect(part("service").metricLabel).toMatch(/no interest or depreciation filed/);
+  });
+
+  it("takes the listed equities at market less 21% on the gain, and the cash at face", () => {
+    expect(part("listedEquities").tax!).toBeCloseTo(200_000 * M * 0.21, 0);
+    expect(part("listedEquities").value!).toBeCloseTo(258_000 * M, 0);
+    expect(part("cashAndTreasuries").value).toBe(350_000 * M);
+  });
+
+  it("holds insurance at book with the float a claim on it", () => {
+    expect(part("insurance").multiple!.value).toBe(1);
+    expect(part("insurance").value!).toBeCloseTo(-95_000 * M, 0);
+    expect(defaults.fieldNotes!["part:insurance"]).toMatch(/float is a claim/);
+  });
+
+  it("takes off the debt the parts do not carry and the noncontrolling interests, and adds no cash twice", () => {
+    const b = results.valuation.bridge;
+    expect(b.corporateDebt).toBe((125_000 - 23_000 - 50_000) * M);
+    expect(b.noncontrollingInterests).toBe(5_000 * M);
+    expect(b.corporateCash).toBe(0);
+    expect(b.shares).toBe(2_150 * M);
+    expect(b.perShare!).toBeCloseTo((b.sumOfParts - 52_000 * M - 5_000 * M) / (2_150 * M), 9);
+    expect(defaults.notes.join(" ")).toMatch(/total debt less the debt the parts carry/);
+  });
+
+  it("scales the operating multiples down the grid and moves the tax on the gain across it", () => {
+    expect(results.grid!.rows.values).toEqual([0.8, 0.9, 1, 1.1, 1.2]);
+    expect(results.grid!.columns.values).toEqual([0.11, 0.16, 0.21, 0.26, 0.31]);
+    expect(results.grid!.perShare[2]![2]).toBeCloseTo(results.headline.perShare!, 10);
+  });
+
+  it("shows its price to book beside the parts, with no peer range", () => {
+    expect(results.crossCheck.method).toBe("priceToBook");
+    expect(results.crossCheck.range).toBeNull();
+    expect(results.reconciliation.sumOfSegments).toBe(75_500 * M);
+  });
+});
+
+/** BX with a made-up owned insurer segment and its book excluding AOCI, as KKR and APO report one. */
+function withOwnedInsurer(): CompanyFinancials {
+  const company = bxCompany();
+  const statement = latestOf(company);
+  statement.segments.push({ id: "insurance", name: "Insurance", measure: "Operating earnings", revenue: null, earnings: madeUp(1_100) });
+  (statement as Record<string, unknown>).ownedInsurerBook = madeUp(20_000);
+  return { ...company, identity: { ...company.identity, ticker: "KKR" } };
+}
+
+describe("an owned insurer", () => {
+  it("is held at book until the life insurers' price to book is saved, and says so", () => {
+    const { defaults, results } = run(withOwnedInsurer(), null, bare("KKR", MANAGER));
+    const insurer = results.valuation.parts.find((p) => p.id === "insurance")!;
+    expect(insurer.method).toBe("insurer");
+    expect(insurer.metric!.value).toBe(20_000 * M);
+    expect(insurer.multiple!.value).toBe(1);
+    expect(insurer.value).toBe(20_000 * M);
+    expect(defaults.fieldNotes!["part:insurance"]).toMatch(/Fewer than 3 life insurers have a saved P\/B ex-AOCI: held at book/);
+    expect(defaults.fieldNotes!["part:insurance"]).toMatch(/book excluding AOCI/);
+    expect(results.segments.find((s) => s.id === "insurance")).toMatchObject({ role: "ownedInsurer", valuedIn: "insurance" });
+  });
+
+  it("takes the life insurers' median price to book ex-AOCI once they are saved", () => {
+    const context: PartsContext = {
+      ...bare("KKR", MANAGER),
+      reference: {
+        ...bare("KKR", MANAGER).reference,
+        benchmarks: Object.fromEntries(
+          [["MET", 1.1], ["PRU", 0.9], ["AFL", 1.8], ["PFG", 1.3]].map(([t, pb]) => [t, { ticker: t as string, figures: { priceToBookExAoci: pb as number }, priceAsOf: "2026-12-10" }]),
+        ),
+      },
+    };
+    const { results } = run(withOwnedInsurer(), null, context);
+    const insurer = results.valuation.parts.find((p) => p.id === "insurance")!;
+    expect(insurer.multiple!.value).toBeCloseTo(1.2, 12);
+    expect(insurer.value!).toBeCloseTo(24_000 * M, 0);
+    expect(results.peerMultiples.find((p) => p.partId === "insurance")!.reading.values.every((v) => v.from === "saved")).toBe(true);
+  });
+});
+
+describe("saved peer figures and edits", () => {
+  it("reads the context's saved figures before the dated snapshot, then the kind peers'", () => {
+    const saved: PartsContext = {
+      ...bare("BX", MANAGER),
+      reference: { ...bare("BX", MANAGER).reference, benchmarks: { BLK: { ticker: "BLK", figures: { evEbitda: 20 }, priceAsOf: "2026-12-10" } } },
+    };
+    const reading = readBenchmark("traditionalManagers", saved);
+    expect(reading.values.find((v) => v.ticker === "BLK")).toEqual({ ticker: "BLK", value: 20, from: "saved" });
+    expect(reading.median).toBeCloseTo((9.61 + 13.3) / 2, 12);
+    const viaPeers: KindContext = {
+      ...bare("BX", MANAGER),
+      reference: { ...bare("BX", MANAGER).reference, peerFigures: { TROW: { ticker: "TROW", name: "T. Rowe", kind: "operating" as never, price: 100, priceAsOf: "2026-12-10", figures: { evEbitda: 14 } } } },
+    };
+    expect(readBenchmark("traditionalManagers", viaPeers).median).toBeCloseTo((13.3 + 14) / 2, 12);
+  });
+
+  it("values an edited multiple as set, and leaves out a part taken out", () => {
+    const context = bare("BX", MANAGER);
+    const base = run(bxCompany(), null, context).results;
+    const { results } = run(bxCompany(), null, context, (s) => ({
+      ...s,
+      parts: s.parts.map((p) => (p.id === "realEstate" ? { ...p, multiple: 20 } : p.id === "investments" ? { ...p, included: false } : p)),
+    }));
+    const re = results.valuation.parts.find((p) => p.id === "realEstate")!;
+    expect(re.multiple).toEqual({ value: 20, basis: "as set" });
+    expect(re.value).toBe(2_211_279_000 * 20);
+    expect(results.valuation.bridge.sumOfParts).toBeCloseTo(base.valuation.bridge.sumOfParts + 2_211_279_000 * (20 - 17.1825) - 14_050_876_000, 0);
+    expect(results.peerMultiples.find((p) => p.partId === "realEstate")!.used).toBe(20);
+  });
+});
+
+describe("the cross-check against the other managers", () => {
+  const peers: KindPeerFigures[] = [
+    ["KKR", 24, 30],
+    ["APO", 20, 14],
+    ["ARES", 28, 40],
+    ["BX", 99, 99],
+  ].map(([ticker, fre, pe]) => ({ ticker: ticker as string, name: ticker as string, kind: "parts", price: 100, priceAsOf: "2026-12-10", figures: { priceToFre: fre as number, priceEarnings: pe as number } }));
+  const context: KindContext = { ...bare("BX", MANAGER), reference: { ...bare("BX", MANAGER).reference, peerFigures: Object.fromEntries(peers.map((p) => [p.ticker, p])) } };
+
+  it("reads the other managers' P/FRE on BX's fee-related earnings a share, leaving BX out", () => {
+    const { results } = run(bxCompany(), quoteAt("BX", 150), context);
+    const check = results.crossCheck;
+    expect(check.method).toBe("priceToFre");
+    expect(check.peers.map((p) => p.ticker)).toEqual(["KKR", "APO", "ARES"]);
+    expect(check.range!.statistics.median).toBe(24);
+    expect(check.range!.mid).toBeCloseTo(24 * results.own.feeEarningsPerShare!, 9);
+    const rows = partsSpec.footballRows(results, context, quoteAt("BX", 150));
+    expect(rows.find((r) => r.id === "priceToFre")).toMatchObject({ method: "comps", label: "P / FRE" });
+  });
+
+  it("falls back to P/E where too few have a P/FRE", () => {
+    const fewer: KindContext = {
+      ...context,
+      reference: { ...context.reference, peerFigures: Object.fromEntries(peers.map((p) => [p.ticker, p.ticker === "APO" ? { ...p, figures: { priceEarnings: 14 } } : p])) },
+    };
+    const { results } = run(bxCompany(), quoteAt("BX", 150), fewer);
+    expect(results.crossCheck.method).toBe("priceEarnings");
+    expect(results.crossCheck.range!.statistics.median).toBe(30);
+  });
+});
+
+describe("the checks", () => {
+  it("names the largest part, its multiple and the multiple the price implies when the value is far from the price", () => {
+    const context = bare("BX", MANAGER);
+    const quote = quoteAt("BX", 400);
+    const { results } = run(bxCompany(), quote, context);
+    const check = partsSpec.outputChecks(results, quote).find((c) => c.id === "valueToPrice")!;
+    expect(check.ok).toBe(false);
+    const implied = Number(/the price implies ([\d.]+)x/.exec(check.message)![1]);
+    expect(check.message).toMatch(/Real Estate is 32% of the parts at 17\.18x EV\/EBITDA/);
+    // At the implied multiple, the value is the price.
+    const at = run(bxCompany(), quote, context, (s) => ({ ...s, parts: s.parts.map((p) => (p.id === "realEstate" ? { ...p, multiple: implied } : p)) })).results;
+    expect(at.headline.perShare!).toBeCloseTo(400, 0);
+  });
+
+  it("flags segments that do not add to the filed total", () => {
+    const company = bxCompany();
+    latestOf(company).segments.pop();
+    const { results } = run(company, null, bare("BX", MANAGER));
+    const check = partsSpec.outputChecks(results, null).find((c) => c.id === "segmentsReconcile")!;
+    expect(check.ok).toBe(false);
+    expect(check.message).toMatch(/a segment is missing or read twice/);
+  });
+});
+
+describe("fallbacks and gaps", () => {
+  it("falls back to the base balance sheet's debt and cash, and to the common shares, with notes", () => {
+    const company = bxCompany();
+    const statement = latestOf(company);
+    delete statement.corporateDebt;
+    delete statement.corporateCash;
+    delete statement.exchangeableUnits;
+    const { defaults, results } = run(company, null, bare("BX", MANAGER));
+    expect(results.valuation.bridge.corporateDebt).toBe(12_576_587_000);
+    expect(results.valuation.bridge.corporateCash).toBe(2_631_241_000);
+    expect(results.valuation.bridge.shares).toBe(783_183_010);
+    expect(defaults.notes.join(" ")).toMatch(/may include consolidated funds' borrowings/);
+    expect(defaults.notes.join(" ")).toMatch(/Corporate cash is cash and equivalents as the base balance sheet gives it/);
+  });
+
+  it("values nothing, and says so, with no parts lines", () => {
+    const company = { ...bxCompany(), sector: undefined };
+    const { defaults, results } = run(company, quoteAt("BX", 150), bare("BX", MANAGER));
+    expect(defaults.notes).toContain("The filings give no segment lines yet: there are no parts to value.");
+    const performance = results.valuation.parts.find((p) => p.id === "performanceFees")!;
+    expect(performance.value).toBeNull();
+    expect(results.valuation.complete).toBe(false);
+    expect(partsSpec.outputChecks(results, quoteAt("BX", 150)).find((c) => c.id === "partsValued")!.ok).toBe(false);
+    expect(results.grid).toBeNull();
+  });
+});
+
+describe("the filing check, comparables and memo", () => {
+  const company = bxCompany();
+  it("reads the 13 figures from the last fiscal year", () => {
+    expect(PARTS_FILING_FIGURES).toHaveLength(13);
+    const read = Object.fromEntries(PARTS_FILING_FIGURES.map((f) => [f.id, f.read(company)?.value ?? null]));
+    expect(read).toMatchObject({
+      sumOfSegments: 5_737_537_000,
+      segmentEarningsTotal: 5_737_537_000,
+      reconciledTo: 7_171_646_000,
+      netIncomeToCommon: 3_019_214_000,
+      dilutedShares: 780_215_856,
+      dilutedEps: 3.87,
+      totalAssets: 47_708_975_000,
+      totalEquity: 8_665_526_000,
+      accruedPerformanceFees: 6_742_522_000,
+      balanceSheetInvestments: 14_050_876_000,
+      listedHoldings: null,
+      insuranceFloat: null,
+      sharesOutstanding: 783_183_010,
+    });
+    expect(partsSegmentFigures(company).map((f) => [f.id, f.value!.value])).toEqual([
+      ["segment:realEstate", 2_211_279_000],
+      ["segment:privateEquity", 1_875_834_000],
+      ["segment:creditAndInsurance", 1_397_350_000],
+      ["segment:multiAssetInvesting", 253_074_000],
+    ]);
+  });
+
+  it("gives its own comparables figures at a price", () => {
+    const figures = partsSpec.peerFigures(company, 150);
+    expect(figures.priceToFre!).toBeCloseTo(150 / (5_737_537_000 / 1_228_769_322), 9);
+    expect(figures.dividendYield!).toBeCloseTo(4.69 / 150, 12);
+    expect(partsSpec.compsMultiples.map((m) => m.id)).toEqual(["priceToFre", "priceEarnings", "priceToBook", "dividendYield"]);
+  });
+
+  it("writes a memo fact for each part, the bridge, the cross-check, the LBO and each peer multiple", () => {
+    const { results } = run(company, quoteAt("BX", 150), bare("BX", MANAGER));
+    const facts = partsSpec.memoFacts(results, company, quoteAt("BX", 150));
+    const groups = new Set(facts.map((f) => f.group));
+    expect([...groups]).toEqual(["Valuation", "Parts", "Bridge", "Cross-check", "Fee business LBO", "Assumptions"]);
+    expect(facts.find((f) => f.label === "Real Estate")!.value).toMatch(/^\$38\.0bn \(32%\): Fee-related earnings, FY 2025 \$2\.2bn × 17\.18x/);
+    expect(facts.find((f) => f.label === "Net accrued performance fees")!.value).toMatch(/× 70%/);
+    expect(partsSpec.shareFigures(company, results, quoteAt("BX", 150)).priceEarnings!).toBeCloseTo(150 / 3.87, 9);
+  });
+});
