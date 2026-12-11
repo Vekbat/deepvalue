@@ -1,6 +1,7 @@
 // The bank views' pure helpers (components/tabs/bank/tables.ts) on all 26 saved banks, and the bank workbook's live
 // formulas (export/kinds/bank.ts) evaluated against the engine.
 
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { SheetCell, SheetRow } from "@/components/ui/Sheet";
 import {
@@ -25,6 +26,7 @@ import {
   precedentImpliedRows,
   regressionGeometry,
   stressTable,
+  TCE_DEFINITION,
   valueTitle,
   withArticle,
 } from "@/components/tabs/bank/tables";
@@ -199,6 +201,15 @@ describe("the excess return tables", () => {
     const grid = gridTable(jpm.results);
     const centre = grid.rows.flatMap((row) => row.cells ?? []).find((cell) => cell?.base);
     expect(centre?.value).toBeCloseTo(er.perShare!, 6);
+  });
+
+  it("says in one sentence that tangible common equity adds back no deferred tax on intangibles", () => {
+    expect(TCE_DEFINITION).toMatch(/^[^.]+\.$/);
+    expect(TCE_DEFINITION).toMatch(/without adding back the deferred tax liability/);
+    const book = excessSummaryRows(jpm.results, jpm.snapshot.quote).find((row) => row.key === "book")!.cells![0]!;
+    expect(book.source?.kind === "model" ? book.source.formula : "").toContain(TCE_DEFINITION);
+    const capital = readFileSync(new URL("../../../src/components/tabs/bank/Capital.tsx", import.meta.url), "utf8");
+    expect(capital).toMatch(/\$\{TCE_DEFINITION\}/);
   });
 });
 

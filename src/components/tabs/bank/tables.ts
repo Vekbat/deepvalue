@@ -645,12 +645,15 @@ export function assumptionRows(settings: BankSettings, defaults: BankSettings, f
 export const SUMMARY_COLUMN: SheetColumn[] = [{ key: "value", label: "Value" }];
 
 /** From tangible book to value per share, with the dividend discount on the same forecast beside it. */
+/** What tangible common equity is here: one sentence, shown where the value and the capital rest on it. */
+export const TCE_DEFINITION = "Tangible common equity deducts goodwill and other intangibles in full, without adding back the deferred tax liability on them that some banks' own figures add back.";
+
 export function excessSummaryRows(results: BankResults, quote: MarketQuote | null): SheetRow[] {
   const er = results.excessReturn;
   if (!er.ok) return [];
   const m = (value: number) => value / MILLION;
   const rows: SheetRow[] = [
-    { key: "book", label: "Tangible common equity held at the target", cells: [modelCell(m(er.inputs.book), "millions", "Tangible common equity − CET1 above the target (where added).", 0)] },
+    { key: "book", label: "Tangible common equity held at the target", cells: [modelCell(m(er.inputs.book), "millions", `Tangible common equity − CET1 above the target (where added). ${TCE_DEFINITION}`, 0)] },
     { key: "excessCapital", label: "Plus CET1 above the target, at face", style: "indent", cells: [modelCell(m(er.inputs.excessCapital), "millions", "CET1 capital − target ratio × risk-weighted assets; valued once, today. Zero where it is not added.", 0)] },
     {
       key: "explicit",

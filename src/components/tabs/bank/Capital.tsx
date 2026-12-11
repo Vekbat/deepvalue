@@ -5,7 +5,7 @@ import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice } from "@/components/ui/Notice";
 import { Sheet } from "@/components/ui/Sheet";
 import { millions, money, moneyUnit, percent } from "@/workspace/format";
-import { capitalRows, cet1HistoryTable, chargeOffTable, payoutRows, stressTable, SUMMARY_COLUMN } from "./tables";
+import { capitalRows, cet1HistoryTable, chargeOffTable, payoutRows, stressTable, SUMMARY_COLUMN, TCE_DEFINITION } from "./tables";
 import { filingsLine, priceLine, useBank } from "./useBank";
 
 const bn = (value: number): string => `${value < 0 ? "−" : ""}${money()}${millions(Math.abs(value) / 1e9, 1)} billion`;
@@ -55,7 +55,7 @@ export function BankCapital() {
       <Exhibit
         lead
         title={leadTitle}
-        description="Capital is the parent company's common equity tier 1 on the standardised approach, or the advanced where the filing says that binds (JPMorgan from 31 December 2025). Capital above the target the payout holds can be returned today; the excess return adds it to the value once, at face."
+        description={`Capital is the parent company's common equity tier 1 on the standardised approach, or the advanced where the filing says that binds (JPMorgan from 31 December 2025). Capital above the target the payout holds can be returned today; the excess return adds it to the value once, at face. ${TCE_DEFINITION}`}
         source={filings}
       >
         <div className="mb-3 max-w-[78ch]">
