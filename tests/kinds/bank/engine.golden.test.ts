@@ -91,16 +91,19 @@ describe("JPM default settings, each from runbook section 9", () => {
   });
 
   it("starts at the average of the latest ROTCE and the median of the last three fiscal years, on tangible equity held at the target", () => {
-    // Each year end's TCE less its CET1 above the 12.5% target: the excess is added at face, so it earns nothing here.
-    const held = (tce: number, cet1: number, rwa: number) => tce - (cet1 - 0.125 * rwa);
-    const h2022 = held(212_042, 218_934, 1_653_538);
-    const h2023 = held(244_615, 250_585, 1_671_995);
-    const h2024 = held(269_269, 275_513, 1_757_460);
-    const h2025 = held(287_102, 288_469, 1_981_692);
-    const r2023 = 47_760 / ((h2022 + h2023) / 2);
-    const r2024 = 56_868 / ((h2023 + h2024) / 2);
-    const r2025 = 55_681 / ((h2024 + h2025) / 2);
-    // Median of 23.71%, 27.31% and 24.22% is 2025's 24.22%; with no LTM after FY2025, FY2025 stands for the latest.
+    // Each year end's TCE less its CET1 above the 12.5% target: the excess is added at face, so it earns nothing here, and
+    // its own yield (the average excess × 5.01% risk-free × (1 − 21%)) comes out of the earnings.
+    const excess = (cet1: number, rwa: number) => cet1 - 0.125 * rwa;
+    const x2022 = excess(218_934, 1_653_538);
+    const x2023 = excess(250_585, 1_671_995);
+    const x2024 = excess(275_513, 1_757_460);
+    const x2025 = excess(288_469, 1_981_692);
+    const [h2022, h2023, h2024, h2025] = [212_042 - x2022, 244_615 - x2023, 269_269 - x2024, 287_102 - x2025];
+    const rate = 0.0501 * (1 - 0.21);
+    const r2023 = (47_760 - ((x2022 + x2023) / 2) * rate) / ((h2022 + h2023) / 2);
+    const r2024 = (56_868 - ((x2023 + x2024) / 2) * rate) / ((h2023 + h2024) / 2);
+    const r2025 = (55_681 - ((x2024 + x2025) / 2) * rate) / ((h2024 + h2025) / 2);
+    // Median of 23.18%, 26.38% and 23.39% is 2025's 23.39%; with no LTM after FY2025, FY2025 stands for the latest.
     expect([r2023, r2024, r2025].sort()[1]).toBe(r2025);
     expect(s.startingReturn).toBeCloseTo(r2025, 12);
     // On all TCE it would be 20.47%: 2025's 20.02% and the median, 2023's 20.92%.
@@ -111,12 +114,13 @@ describe("JPM default settings, each from runbook section 9", () => {
     expect(defaults.fieldNotes!.startingReturn).toContain("On all tangible common equity it would be 20.5% (the last twelve months' 20.0%)");
   });
 
-  it("sets the terminal ROTCE at the cost of equity plus seven points (16.7%), the cap raised to seven by three years above it", () => {
+  it("sets the terminal ROTCE at the cost of equity plus half the gap (16.5%), within the cap raised to seven points by three years above it", () => {
     const half = s.costOfEquity + 0.5 * (s.startingReturn - s.costOfEquity);
-    // On the target book 2023 23.7%, 2024 27.3%, 2025 24.2%: the lowest is above 9.66% + 7 = 16.66%, so the cap is seven
-    // points, and half the gap (16.94%) is above it.
-    expect(half).toBeGreaterThan(s.costOfEquity + 0.07);
-    expect(s.terminalReturn).toBeCloseTo(s.costOfEquity + 0.07, 12);
+    // On the target book 2023 23.2%, 2024 26.4%, 2025 23.4%: the lowest is above 9.66% + 7 = 16.66%, so the cap is seven
+    // points, and half the gap (16.53%) is just within it.
+    expect(half).toBeGreaterThan(s.costOfEquity + 0.05);
+    expect(half).toBeLessThan(s.costOfEquity + 0.07);
+    expect(s.terminalReturn).toBeCloseTo(half, 12);
     expect([s.holdYears, s.fadeEndYear, s.growth, s.terminalGrowth]).toEqual([5, 10, 0.025, 0.025]);
   });
 
@@ -133,7 +137,7 @@ describe("JPM default settings, each from runbook section 9", () => {
     expect(defaults.notes.length).toBe(6);
     expect(Object.keys(defaults.fieldNotes!).sort()).toEqual(["capitalTarget", "costOfEquity", "fadeEndYear", "growth", "startingReturn", "terminalReturn"]);
     expect(defaults.fieldNotes!.startingReturn).toContain("no quarter is filed after it");
-    expect(defaults.fieldNotes!.terminalReturn).toContain("capped at the cost of equity plus 7 points, as the lowest of the last 3 fiscal years' ROTCE (2023 23.7%, 2024 27.3%, 2025 24.2%) is above 16.7%");
+    expect(defaults.fieldNotes!.terminalReturn).toContain("within the cap of the cost of equity plus 7 points, as the lowest of the last 3 fiscal years' ROTCE (2023 23.2%, 2024 26.4%, 2025 23.4%) is above 16.7%");
     expect(defaults.fieldNotes!.terminalReturn).toContain("set by the record of the last three fiscal years alone");
   });
 });
@@ -180,7 +184,7 @@ describe("JPM valuation, every intermediate figure", () => {
     expect(er.dividendDiscount.equityValue / er.equityValue).toBeCloseTo(1, 12);
     expect(results.headline.perShare).toBe(er.perShare);
     expect(results.headline.method).toBe("excess return on tangible book");
-    expect(results.headline.perShare!.toFixed(2)).toBe("231.82");
+    expect(results.headline.perShare!.toFixed(2)).toBe("226.76");
   });
 
   it("gives the grid and the headline range from it", () => {

@@ -8,7 +8,7 @@ import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
 import type { SectorStatement } from "@/data/sector";
 import { CARD_BALANCES } from "@/data/mapping/sectorSupplements/bank";
-import { bankFamily, bankSpec, bookAtTarget, headlineMethodFor, peerQuartileBasis, returnsAtTarget, terminalReturnFor } from "@/workspace/kinds/bank";
+import { bankFamily, bankSpec, bookAtTarget, excessYieldRate, headlineMethodFor, peerQuartileBasis, returnsAtTarget, terminalReturnFor } from "@/workspace/kinds/bank";
 import { valueExcessReturn } from "@/engines/equity";
 import { BANKS, bankCase } from "./viewsFixture";
 import type { KindContext, KindPeerFigures } from "@/workspace/kinds/types";
@@ -481,15 +481,16 @@ describe("returns on tangible equity held at the CET1 target", () => {
   });
 
   it("with an excess: the value is the book held at the target on its own ROTCE, plus the excess once, at face", () => {
-    const { defaults, results } = run(jpmCompany(), quote, withPeers(bare()));
+    const context = withPeers(bare());
+    const { defaults, results } = run(jpmCompany(), quote, context);
     const f = results.figures!;
-    const held = returnsAtTarget(f, defaults.settings.capitalTarget, f.requiredCet1Ratio);
+    const held = returnsAtTarget(f, defaults.settings.capitalTarget, f.requiredCet1Ratio, excessYieldRate(context.reference.riskFreeRate));
     expect(results.capital.excessAdded).toBeGreaterThan(0);
     expect(defaults.settings.startingReturn).toBeCloseTo(held.starting.value!, 12);
     expect(held.starting.value!).toBeGreaterThan(f.starting.value!);
     // The latest return is read on the very book the value earns on.
     expect(held.rotce.closingBook).toBeCloseTo(f.tangibleCommonEquity! - results.capital.excessAdded, 3);
-    expect(held.rotce.returnOnBook).toBeCloseTo(f.netIncomeToCommon! / held.rotce.averageBook!, 12);
+    expect(held.rotce.returnOnBook).toBeCloseTo((f.netIncomeToCommon! - held.excessYield!.afterTax) / held.rotce.averageBook!, 12);
     const inputs = results.inputs!;
     const onBook = valueExcessReturn({ ...inputs, excessCapital: 0 });
     if (!onBook.ok || !results.excessReturn.ok) throw new Error("valued");
@@ -510,10 +511,11 @@ describe("returns on tangible equity held at the CET1 target", () => {
       year.cet1Capital = { ...year.cet1Capital!, value: (required - 0.005) * rwa };
       year.cet1Ratio = { ...year.cet1Ratio!, value: required - 0.005 };
     }
-    const { defaults, results } = run(company, quote, withPeers(bare()));
+    const context = withPeers(bare());
+    const { defaults, results } = run(company, quote, context);
     const f = results.figures!;
     expect(results.capital.excessAdded).toBeCloseTo(-0.005 * f.riskWeightedAssets!, 0);
-    const held = returnsAtTarget(f, defaults.settings.capitalTarget, f.requiredCet1Ratio);
+    const held = returnsAtTarget(f, defaults.settings.capitalTarget, f.requiredCet1Ratio, excessYieldRate(context.reference.riskFreeRate));
     expect(held.rotce.closingBook).toBeCloseTo(f.tangibleCommonEquity! + 0.005 * f.riskWeightedAssets!, 0);
     expect(defaults.settings.startingReturn).toBeLessThan(f.starting.value!);
     const inputs = results.inputs!;
@@ -548,16 +550,59 @@ describe("brokers whose leverage ratio binds: no CET1 target, the book and the r
 
 describe("the book valued and the return read on it share one basis, for every bank", () => {
   it.each(BANKS)("%s", (ticker) => {
-    const { defaults, results } = bankCase(ticker);
+    const { context, defaults, results } = bankCase(ticker);
     const f = results.figures;
     if (!f || !results.inputs) return;
     const s = defaults.settings;
-    const held = returnsAtTarget(f, s.capitalTarget, f.requiredCet1Ratio);
+    const held = returnsAtTarget(f, s.capitalTarget, f.requiredCet1Ratio, excessYieldRate(context.reference.riskFreeRate));
     const atTarget = results.capital.excessAdded !== 0;
     // Capital is added at face only where every return read is on equity held at the target ...
     if (atTarget) expect(held.onTarget).toBe(true);
     // ... and the book is then the very book the latest return was read on; otherwise it is all TCE, as the return is.
     expect(results.inputs.book).toBeCloseTo(atTarget ? held.rotce.closingBook! : f.tangibleCommonEquity!, 0);
     expect(s.startingReturn).toBeCloseTo(atTarget || held.onTarget ? held.starting.value! : f.starting.value!, 12);
+  });
+});
+
+describe("the excess's own yield, taken out of the starting earnings", () => {
+  const M = 1e6;
+  const context = withPeers(bare());
+  const rate = context.reference.riskFreeRate * (1 - 0.21);
+
+  it("with an excess: the average excess × the risk-free rate × (1 − 21%) comes out of the earnings, and the note gives the figure", () => {
+    const { defaults, results } = run(jpmCompany(), quote, context);
+    const f = results.figures!;
+    expect(excessYieldRate(context.reference.riskFreeRate)).toBeCloseTo(rate, 15);
+    // CET1 above the 12.5% target: FY2024 275,513 − 12.5% × 1,757,460; FY2025 288,469 − 12.5% × 1,981,692 ($ millions).
+    const average = ((275_513 - 0.125 * 1_757_460 + (288_469 - 0.125 * 1_981_692)) / 2) * M;
+    const held = returnsAtTarget(f, defaults.settings.capitalTarget, f.requiredCet1Ratio, rate);
+    expect(held.excessYield!.averageAdded).toBeCloseTo(average, 0);
+    expect(held.excessYield!.afterTax).toBeCloseTo(average * rate, 0);
+    expect(held.rotce.earnings).toBeCloseTo(f.netIncomeToCommon! - average * rate, 0);
+    // Without the take-out the start would be higher: the excess would earn once in the return and again at face.
+    const gross = returnsAtTarget(f, defaults.settings.capitalTarget, f.requiredCet1Ratio);
+    expect(defaults.settings.startingReturn).toBeCloseTo(held.starting.value!, 12);
+    expect(defaults.settings.startingReturn).toBeLessThan(gross.starting.value!);
+    const bn = (value: number) => `$${(value / 1e9).toFixed(1)}bn`;
+    expect(defaults.fieldNotes!.startingReturn).toContain(`The excess's own yield is taken out of the earnings, so it is not counted twice: ${bn(average * rate)} after tax over FY 2025 (${bn(average)} average excess`);
+  });
+
+  it("with a shortfall: its funding cost at the same rate is added back", () => {
+    const company = jpmCompany();
+    const block = company.sector!;
+    if (block.kind !== "bank") throw new Error("bank");
+    for (const year of block.annual) {
+      const rwa = year.riskWeightedAssets!.value;
+      const required = year.requiredCet1Ratio?.value ?? 0.115;
+      year.cet1Capital = { ...year.cet1Capital!, value: (required - 0.005) * rwa };
+      year.cet1Ratio = { ...year.cet1Ratio!, value: required - 0.005 };
+    }
+    const { defaults, results } = run(company, quote, context);
+    const f = results.figures!;
+    const held = returnsAtTarget(f, defaults.settings.capitalTarget, f.requiredCet1Ratio, rate);
+    expect(held.excessYield!.averageAdded).toBeLessThan(0);
+    expect(held.rotce.earnings).toBeCloseTo(f.netIncomeToCommon! - held.excessYield!.averageAdded * rate, 0);
+    expect(held.rotce.earnings!).toBeGreaterThan(f.netIncomeToCommon!);
+    expect(defaults.fieldNotes!.startingReturn).toContain("The shortfall's funding cost is added back to the earnings");
   });
 });

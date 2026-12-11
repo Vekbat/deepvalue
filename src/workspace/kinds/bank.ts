@@ -463,7 +463,15 @@ export interface ReturnsAtTarget {
   allTce: string[];
   /** Returns whose opening date files no CET1 capital: the closing date's capital added at face is taken off the opening TCE too. */
   closingOnly: string[];
+  /**
+   * The latest period's capital added at face, averaged over the year (negative for a shortfall), and its own after-tax
+   * yield taken out of the earnings (added back for a shortfall's funding cost); null where the return is on all TCE.
+   */
+  excessYield: { averageAdded: number; afterTax: number } | null;
 }
+
+/** The excess's own yield, after tax: the risk-free rate the cost of equity uses × (1 − the statutory 21%). */
+export const excessYieldRate = (riskFreeRate: number): number => riskFreeRate * (1 - DEFAULT_TAX_RATE);
 
 /**
  * Tangible equity held at the CET1 target at a period end: TCE less the capital the value adds at face (capitalAdded:
@@ -483,11 +491,21 @@ export function bookAtTarget(period: Pick<BankPeriodFigures, "tangibleCommonEqui
  * added at face (BankSettings.addExcessCapital): the latest twelve months, each fiscal year, and the starting return as
  * bankFigures builds it (the latest and the median of the last three years, less any acquisition year it left out).
  */
-export function returnsAtTarget(figures: BankFigures, target: number | null, required: number | null): ReturnsAtTarget {
+export function returnsAtTarget(figures: BankFigures, target: number | null, required: number | null, yieldRate = 0): ReturnsAtTarget {
   const { annual, latest, opening } = figures.returnPeriods;
   const allTce: string[] = [];
   const closingOnly: string[] = [];
   let atTarget = false;
+  let excessYield: ReturnsAtTarget["excessYield"] = null;
+  // The capital added at face earns its own yield, which is in the filed earnings: it comes out, so the excess is not
+  // valued twice (once at face, once in the return). A shortfall's funding cost is added back at the same rate.
+  const onHeld = (closing: BankPeriodFigures, closingAdded: number, openingAdded: number | null, book: number | null, openingBook: number | null): ReturnOnBook => {
+    const averageAdded = openingAdded === null ? closingAdded : (openingAdded + closingAdded) / 2;
+    const afterTax = averageAdded * yieldRate;
+    if (closing === latest) excessYield = { averageAdded, afterTax };
+    const earnings = closing.netIncomeToCommon === null ? null : closing.netIncomeToCommon - afterTax;
+    return returnOnAverageBook({ date: closing.date, fiscalYear: closing.fiscalYear, earnings, book }, openingBook);
+  };
   // One return on one basis: at the target where both ends have CET1 capital and risk-weighted assets and the equity held
   // at the target is positive at both; otherwise on all TCE at both ends, and the period is named in the note.
   const returnOn = (closing: BankPeriodFigures, before: BankPeriodFigures | null): ReturnOnBook => {
@@ -497,16 +515,18 @@ export function returnsAtTarget(figures: BankFigures, target: number | null, req
     const usable = (b: { book: number | null; atTarget: boolean } | null) => b === null || (b.atTarget && b.book !== null && b.book > 0);
     if (target !== null && end.atTarget && usable(end) && usable(start)) {
       atTarget = true;
-      return returnOnAverageBook({ ...period, book: end.book }, start?.book ?? null);
+      const closingAdded = closing.tangibleCommonEquity! - end.book!;
+      return onHeld(closing, closingAdded, before && start ? before.tangibleCommonEquity! - start.book! : null, end.book, start?.book ?? null);
     }
     // No capital filed at the opening end (a quarter whose 10-Q tags none): the closing date's capital added at face is
     // taken off the opening TCE too, so the base stays an average across the year.
     if (target !== null && end.atTarget && usable(end) && before && start !== null && !start.atTarget && before.tangibleCommonEquity !== null && closing.tangibleCommonEquity !== null) {
-      const opening = before.tangibleCommonEquity - (closing.tangibleCommonEquity - end.book!);
+      const closingAdded = closing.tangibleCommonEquity - end.book!;
+      const opening = before.tangibleCommonEquity - closingAdded;
       if (opening > 0) {
         atTarget = true;
         closingOnly.push(closing.label);
-        return returnOnAverageBook({ ...period, book: end.book }, opening);
+        return onHeld(closing, closingAdded, closingAdded, end.book, opening);
       }
     }
     if (target !== null && closing.tangibleCommonEquity !== null) allTce.push(closing.label);
@@ -522,7 +542,16 @@ export function returnsAtTarget(figures: BankFigures, target: number | null, req
   // Only the periods the starting return and the cap read are named.
   const read = new Set([latest.label, ...rotceYears.slice(-STARTING_YEARS).map((y) => annual.find((p) => p.date === y.date)?.label ?? "")]);
   const allTceRead = [...new Set(allTce)].filter((label) => read.has(label));
-  return { rotce, rotceYears, starting, atTarget, onTarget: atTarget && allTceRead.length === 0, allTce: allTceRead, closingOnly: [...new Set(closingOnly)].filter((label) => read.has(label)) };
+  return {
+    rotce,
+    rotceYears,
+    starting,
+    atTarget,
+    onTarget: atTarget && allTceRead.length === 0,
+    allTce: allTceRead,
+    closingOnly: [...new Set(closingOnly)].filter((label) => read.has(label)),
+    excessYield: atTarget ? excessYield : null,
+  };
 }
 
 export function bankFigures(company: CompanyFinancials): BankFigures | null {
@@ -671,6 +700,15 @@ export function terminalReturnFor(starting: number, costOfEquity: number, fiscal
   return half > cap ? { value: cap, capped: true, spreadCap, years } : { value: half, capped: false, spreadCap, years };
 }
 
+/** The field note's sentence on the excess's own yield taken out of the earnings, with the figure. */
+function excessYieldText(y: ReturnsAtTarget["excessYield"], riskFreeRate: number, period: string): string {
+  if (!y || y.averageAdded === 0) return "";
+  const terms = `${pct(riskFreeRate, 2)} risk-free (the rate the cost of equity uses) × (1 − ${pct(DEFAULT_TAX_RATE, 0)})`;
+  return y.averageAdded > 0
+    ? ` The excess's own yield is taken out of the earnings, so it is not counted twice: ${money(y.afterTax)} after tax over ${period} (${money(y.averageAdded)} average excess × ${terms}); each fiscal year's likewise.`
+    : ` The shortfall's funding cost is added back to the earnings, as raising it would save that cost: ${money(-y.afterTax)} after tax over ${period} (${money(-y.averageAdded)} average shortfall × ${terms}); each fiscal year's likewise.`;
+}
+
 function bankDefaults(company: CompanyFinancials, quote: MarketQuote | null, context: KindContext): KindDefaults<BankSettings> {
   void quote; // Never tuned toward the price.
   const notes: string[] = [];
@@ -712,7 +750,8 @@ function bankDefaults(company: CompanyFinancials, quote: MarketQuote | null, con
       : null;
   // A broker whose leverage ratio binds has no CET1 target: the floor is not its capital need, so nothing is added at face.
   const target: number | null = leverageBinds ? null : (capitalRule?.target ?? null);
-  const held = figures ? returnsAtTarget(figures, target, figures.requiredCet1Ratio) : null;
+  const yieldRate = excessYieldRate(riskFreeRate);
+  const held = figures ? returnsAtTarget(figures, target, figures.requiredCet1Ratio, yieldRate) : null;
   // One basis for the book and the return: at the target only where every return read is (returnsAtTarget.onTarget).
   const onTarget = held !== null && held.onTarget;
   const startingFigures = onTarget ? held.starting : (figures?.starting ?? null);
@@ -739,7 +778,7 @@ function bankDefaults(company: CompanyFinancials, quote: MarketQuote | null, con
           ? `${latestText} alone (${noYears})`
           : `${yearsText} alone (no return for the latest period)`;
     const base = onTarget
-      ? `, on average tangible common equity held at the ${pct(target, 2)} CET1 target: the capital above it (or the shortfall to it) is added at face, so the return is read on the equity that earns it. On all tangible common equity it would be ${pct(figures.starting.value)} (the last twelve months' ${pct(figures.rotce.returnOnBook)})${held.closingOnly.length ? `; for ${held.closingOnly.join(", ")} no CET1 capital is filed at the opening date, so the closing date's capital added at face is taken off the opening TCE too` : ""}.`
+      ? `, on average tangible common equity held at the ${pct(target, 2)} CET1 target: the capital above it (or the shortfall to it) is added at face, so the return is read on the equity that earns it. On all tangible common equity it would be ${pct(figures.starting.value)} (the last twelve months' ${pct(figures.rotce.returnOnBook)})${held.closingOnly.length ? `; for ${held.closingOnly.join(", ")} no CET1 capital is filed at the opening date, so the closing date's capital added at face is taken off the opening TCE too` : ""}.${excessYieldText(held.excessYield, riskFreeRate, figures.latest.isLtm ? "the last twelve months" : figures.latest.label)}`
       : held && held.allTce.length
         ? `, on average tangible common equity: the return for ${held.allTce.join(", ")} cannot be read on equity held at the ${pct(target, 2)} target (CET1 capital or risk-weighted assets are not filed, or the equity held at it is not positive), so every return and the book are on all of it and no excess is added at face.`
         : ", on average tangible common equity.";
