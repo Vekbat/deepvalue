@@ -547,7 +547,7 @@
    "state": "pending",
    "addedToIndex": "1999-05-28",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T07:41:11.269Z",
+   "capturedAt": "2026-12-11T08:09:57.231Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2654,7 +2654,7 @@
    "state": "pending",
    "addedToIndex": "2010-07-15",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T07:41:14.990Z",
+   "capturedAt": "2026-12-11T08:09:57.791Z",
    "flags": [],
    "gates": {
     "history": {
@@ -3167,7 +3167,7 @@
    "state": "pending",
    "addedToIndex": "1997-12-18",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T07:41:15.843Z",
+   "capturedAt": "2026-12-11T08:09:58.640Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7173,7 +7173,7 @@
    "state": "pending",
    "addedToIndex": "1989-04-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T07:41:16.663Z",
+   "capturedAt": "2026-12-11T08:09:59.107Z",
    "flags": [],
    "gates": {
     "history": {
