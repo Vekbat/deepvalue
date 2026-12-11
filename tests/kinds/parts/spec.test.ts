@@ -335,6 +335,24 @@ describe("saved peer figures and edits", () => {
   });
 });
 
+describe("carried interest", () => {
+  it("describes the 70% as tax plus time, and offers realized carry, off by default, where net realized performance revenues are filed", () => {
+    const none = run(bxCompany(), null, bare("BX", MANAGER));
+    expect(none.results.valuation.parts.find((p) => p.id === "performanceFees")!.haircut!.basis).toBe("counted at 70%: tax due on realization and time to it (runbook default)");
+    expect(none.defaults.fieldNotes!["part:performanceFees"]).toMatch(/about 21 points for the tax due when it is realized and 9 for the time and market risk/);
+    expect(none.results.valuation.parts.find((p) => p.id === "realizedCarry")).toBeUndefined();
+    expect(none.defaults.fieldNotes!["part:performanceFees"]).toMatch(/no realized-carry part is offered/);
+
+    const company = bxCompany();
+    (latestOf(company) as Record<string, unknown>).realizedPerformanceFees = madeUp(1_725);
+    const off = run(company, null, bare("BX", MANAGER));
+    const realized = off.results.valuation.parts.find((p) => p.id === "realizedCarry")!;
+    expect(realized.included).toBe(false);
+    expect(realized.multiple!.value).toBeCloseTo(1 / (0.0501 + 0.0423), 9);
+    expect(off.results.valuation.bridge.perShare).toBeCloseTo(none.results.valuation.bridge.perShare!, 9);
+  });
+});
+
 describe("the fee multiple: the other alternative managers' price-implied multiples, leaving the company out", () => {
   const implied = { BX: 21.64, KKR: 14.54, APO: 15.79, ARES: 16.23 };
   const withImplied = (ticker: string): PartsContext => ({

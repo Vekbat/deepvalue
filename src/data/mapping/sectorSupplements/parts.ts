@@ -306,6 +306,13 @@ export const PARTS_SUPPLEMENTS: SupplementRule[] = [
   ),
   line(
     "BX",
+    "realizedPerformanceFees",
+    [segmentsTotal("bx:PerformanceRevenueRealized"), { ...segmentsTotal("bx:RealizedPerformanceCompensation"), sign: -1 }],
+    "Realized performance revenues less realized performance compensation, all segments",
+    `The segment note's realized performance revenues (2,815.5m) less the compensation on them (1,090.6m) in FY2025, the operating segments' column: ${BX_10K}.`,
+  ),
+  line(
+    "BX",
     "corporateDebt",
     [
       read("us-gaap:DebtInstrumentCarryingAmount", { "us-gaap:LongtermDebtTypeAxis": "us-gaap:SeniorNotesMember" }),

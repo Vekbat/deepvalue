@@ -175,6 +175,11 @@ describe("parts supplements: cited rules", () => {
     expect(withStatedLines("APO", "2026-09-30", {}, context).lines.convertiblePreferredShares).toBeUndefined();
   });
 
+  it("reads Blackstone's net realized performance revenues in the operating segments' column (FY2025 2,815.5m − 1,090.6m)", () => {
+    const facts = [year("bx:PerformanceRevenueRealized", 2_815_529_000, OPERATING), year("bx:RealizedPerformanceCompensation", 1_090_595_000, OPERATING)];
+    expect(only(ruleValues(rule("BX", "realizedPerformanceFees"), filing(facts)))).toBe(2_815_529_000 - 1_090_595_000);
+  });
+
   it("splits KKR's Asset Management into fee-related earnings and the rest of its operating earnings (834.7m)", () => {
     const am = { ...OPERATING, [SEGMENT]: "kkr:AssetManagementSegmentMember" };
     const facts = [year("kkr:OperatingIncomeLossNetOfTaxAndNoncontrollingInterest", 4_548_984_000, am), year("kkr:FeeRelatedIncomeLoss", 3_714_313_000, am)];

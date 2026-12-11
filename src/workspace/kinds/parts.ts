@@ -75,7 +75,8 @@ export type PartRole =
   | "serviceRetail"
   | "listedEquities"
   | "cashAndTreasuries"
-  | "underwriting";
+  | "underwriting"
+  | "realizedCarry";
 
 /** A segment that is not a part of its own: its earnings come from holdings another part values (principal investing, strategic holdings). */
 export type SegmentRole = PartRole | "principal";
@@ -93,6 +94,7 @@ const METHOD_OF: Record<PartRole, PartMethod> = {
   listedEquities: "marketValue",
   cashAndTreasuries: "faceValue",
   underwriting: "multiple",
+  realizedCarry: "multiple",
 };
 
 export const METHOD_LABEL: Record<PartMethod, string> = {
@@ -382,7 +384,8 @@ export type ExtraPartsLine =
   | "ownedInsurerPreferred"
   | "listedGainDeferredTax"
   | "listedGainTaxRate"
-  | "underwritingEarnings";
+  | "underwritingEarnings"
+  | "realizedPerformanceFees";
 
 const asSourced = (value: unknown): SourcedValue | null =>
   value && typeof value === "object" && typeof (value as SourcedValue).value === "number" ? (value as SourcedValue) : null;
@@ -542,8 +545,19 @@ export function partsPlan(company: CompanyFinancials, family: PartsFamily): Part
       role: "performanceFees",
       metricLabel: `Net accrued performance revenues, ${period}`,
       metric: lineOf(statement, "accruedPerformanceFees"),
-      note: `Carried interest earned but not yet realized, net of the compensation owed on it: counted at 70% of face for the time and the market risk before it is realized (runbook default).${unstated(ticker, "accruedPerformanceFees", lineOf(statement, "accruedPerformanceFees"))}`,
+      note: `Carried interest earned but not yet realized, net of the compensation owed on it: counted at 70% of face, about 21 points for the tax due when it is realized and 9 for the time and market risk until then (runbook default).${unstated(ticker, "accruedPerformanceFees", lineOf(statement, "accruedPerformanceFees"))}${lineOf(statement, "realizedPerformanceFees") ? "" : " No net realized performance revenues are tagged, so no realized-carry part is offered."}`,
     });
+    const realized = lineOf(statement, "realizedPerformanceFees");
+    if (realized) {
+      add({
+        id: "realizedCarry",
+        label: "Realized carry",
+        role: "realizedCarry",
+        metricLabel: `Net realized performance revenues, ${period}`,
+        metric: realized,
+        note: "Carried interest as a recurring stream: the net realized performance revenues capitalized with no growth at the cost of equity at a beta of one. Optional and off by default: it overlaps the accrued carry, which is what is realized next.",
+      });
+    }
     add({
       id: "investments",
       label: "Balance-sheet investments",
@@ -769,7 +783,7 @@ export function partDefault(plan: PartPlan, context: KindContext | null): { sett
     settings.included = false;
     note += ` Left out of the sum, valued at nothing: the value excludes ${insurerName(plan.label)}.`;
   }
-  if (plan.role === "underwriting") {
+  if (plan.role === "underwriting" || plan.role === "realizedCarry") {
     settings.included = false;
     const rate = context ? context.reference.riskFreeRate + context.reference.equityRiskPremium : null;
     if (rate && rate > 0) {
@@ -1085,7 +1099,7 @@ export function engineInput(company: CompanyFinancials, plan: PartsPlan, setting
       ? reading.basis
       : p.role === "insurance" && s.multiple === 1
         ? "book, no franchise value"
-        : p.role === "underwriting" && context && s.multiple !== null && Math.abs(s.multiple * (context.reference.riskFreeRate + context.reference.equityRiskPremium) - 1) < 1e-9
+        : (p.role === "underwriting" || p.role === "realizedCarry") && context && s.multiple !== null && Math.abs(s.multiple * (context.reference.riskFreeRate + context.reference.equityRiskPremium) - 1) < 1e-9
           ? "1 ÷ (risk-free rate + equity risk premium), no growth"
           : p.method === "bookMultiple" && s.multiple === 1
             ? "book"
@@ -1098,7 +1112,7 @@ export function engineInput(company: CompanyFinancials, plan: PartsPlan, setting
       metric: { label: p.metricLabel, figure: fig(p.metric, p.metricLabel) },
       multiple: s.multiple !== null ? { value: s.multiple, basis } : null,
       multipleLabel: p.multipleLabel ?? undefined,
-      haircut: s.haircut !== null ? { value: s.haircut, basis: s.haircut === PERFORMANCE_FEE_HAIRCUT ? "counted at 70% (runbook default)" : "as set" } : null,
+      haircut: s.haircut !== null ? { value: s.haircut, basis: s.haircut === PERFORMANCE_FEE_HAIRCUT ? "counted at 70%: tax due on realization and time to it (runbook default)" : "as set" } : null,
       tax: p.method === "marketValue" && s.taxRate !== null ? { rate: { value: s.taxRate, basis: taxBasis(p, s.taxRate) }, cost: fig(p.cost, "Cost") } : null,
       claims: p.claims.map((c) => ({ label: c.label, figure: fig(c.figure, c.label)! })),
     };

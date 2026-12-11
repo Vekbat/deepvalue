@@ -61,6 +61,7 @@ export const PARTS_RULES: LineRule[] = [
   rule("balance", "insuranceOtherInvestments", []),
   rule("balance", "convertiblePreferredShares", [], { unit: "shares" }),
   rule("balance", "ownedInsurerPreferred", []),
+  rule("income", "realizedPerformanceFees", []),
   rule("balance", "listedGainDeferredTax", []),
   // Stated only in words (parts-text.json): the three years' average, at the year-end it ends.
   rule("balance", "underwritingEarnings", []),
