@@ -1,24 +1,1024 @@
-// The insurer spec: starting assumptions, valuation, headline and checks (owned by the insurer engine builder).
+// =============================================================================
+// THE INSURER SPEC
+// An insurer is valued on the book its owners have in it and the return it
+// earns on that book (runbook section 9, "Insurers"): property and casualty
+// insurers and reinsurers on book value, life insurers on book value
+// excluding AOCI, Ameriprise on P/E against its peers with the excess return
+// beside it. The starting return is the five-year median, the last twelve
+// months shown beside it; the fade, the terminal return and the cost of
+// equity are the bank's (workspace/kinds/bank.ts), so the two kinds cannot
+// drift apart. Capital is premiums to equity (P&C) or equity to assets (life)
+// held at the five-year median, and what sits above or below it adds to or
+// comes off the value, as the bank's CET1 rule does. The Underwriting tab's
+// figures are all worked here. The arithmetic is the equity engine's
+// (engines/equity and engines/equity/insurer). Pure.
+// =============================================================================
 
-import type { KindSpec } from "./types";
+import type { CompanyFinancials, SourcedBalanceSheet, SourcedIncomeStatement, SourcedValue } from "@/data/model";
+import type { KindDeal } from "@/data/precedents/kinds";
+import type { MarketQuote } from "@/data/providers/types";
+import { amount, sectorOf, type SectorBlockOf, type SectorStatement } from "@/data/sector";
+import {
+  costOfEquityByTerminalReturn,
+  impliedFlatReturn,
+  median,
+  multipleOnLine,
+  payoutCapacity,
+  peerRange,
+  returnOnAverageBook,
+  returnsOnAverageBook,
+  stepsAround,
+  valueExcessReturn,
+  type ExcessReturnInputs,
+  type ExcessReturnResult,
+  type MultipleOnLine,
+  type PayoutCapacity,
+  type PeerPoint,
+  type PeerRange,
+  type ReturnOnBook,
+  type StartingReturn,
+  type ValueGrid,
+} from "@/engines/equity";
+import {
+  insurerCapitalPosition,
+  insurerCapitalRule,
+  underwritingSummary,
+  type InsurerCapitalBasis,
+  type InsurerCapitalPosition,
+  type InsurerCapitalRule,
+  type UnderwritingPeriodInput,
+  type UnderwritingSummary,
+} from "@/engines/equity/insurer";
+import type { ValuationRange } from "@/engines/football/engine";
+import { figureSource } from "@/workspace/tables/statements";
+import {
+  FADE_END_YEAR,
+  GRID_COST_STEP,
+  GRID_RETURN_STEP,
+  GRID_STEPS,
+  HOLD_YEARS,
+  TERMINAL_GROWTH,
+  TERMINAL_SPREAD_CAP,
+  VALUE_TO_PRICE_RANGE,
+  excessReturnRange,
+  terminalReturnFor,
+} from "./bank";
+import { costOfEquity as capm } from "./shared";
+import type { KindCheck, KindContext, KindDefaults, KindFilingFigure, KindHeadline, KindMemoFact, KindMultiple, KindShareFigures, KindSpec } from "./types";
 
-const notBuilt = (): never => {
-  throw new Error("The insurer kind is not built yet.");
+// ── Families and the method each is valued with ─────────────────────────────
+
+export type InsurerFamily = "pc" | "reinsurer" | "multiLine" | "life" | "amp";
+export type InsurerHeadlineMethod = "excessReturn" | "priceEarnings";
+/** book: common equity as filed. bookExAoci: common equity less accumulated other comprehensive income. */
+export type InsurerEquityBasis = "book" | "bookExAoci";
+
+export const FAMILY_LABEL: Record<InsurerFamily, string> = {
+  pc: "Property and casualty insurers",
+  reinsurer: "Reinsurers",
+  multiLine: "Multi-line insurers",
+  life: "Life insurers",
+  amp: "Ameriprise",
 };
 
-/** Replace the settings and results types with the engine's own as the kind is built. */
-export const insurerSpec: KindSpec<Record<string, never>, Record<string, never>> = {
+/** Runbook section 5, "S4 Insurers": the families for peers and defaults. */
+const FAMILY_BY_TICKER: Record<string, InsurerFamily> = {
+  ACGL: "pc", ALL: "pc", CB: "pc", CINF: "pc", HIG: "pc", PGR: "pc", TRV: "pc", WRB: "pc",
+  EG: "reinsurer",
+  AIG: "multiLine", AIZ: "multiLine", L: "multiLine",
+  AFL: "life", GL: "life", MET: "life", PFG: "life", PRU: "life",
+  AMP: "amp",
+};
+
+/** A company the runbook does not name (a new member, an upload) takes its family from its GICS sub-industry. */
+const FAMILY_BY_GROUP: Record<string, InsurerFamily> = {
+  "property & casualty insurance": "pc",
+  reinsurance: "reinsurer",
+  "multi-line insurance": "multiLine",
+  "life & health insurance": "life",
+};
+
+export function insurerFamily(ticker: string, group: string | null): InsurerFamily {
+  return FAMILY_BY_TICKER[ticker.toUpperCase()] ?? (group ? FAMILY_BY_GROUP[group.trim().toLowerCase()] : undefined) ?? "pc";
+}
+
+/** Life insurers and Ameriprise on book excluding AOCI; everyone else on book as filed. */
+export const equityBasisFor = (family: InsurerFamily): InsurerEquityBasis => (family === "life" || family === "amp" ? "bookExAoci" : "book");
+/** Life insurers and Ameriprise hold equity to assets; everyone else premiums to equity. */
+export const capitalBasisFor = (family: InsurerFamily): InsurerCapitalBasis => (family === "life" || family === "amp" ? "equityToAssets" : "premiumsToEquity");
+/** Ameriprise leads with P/E against its peers; every other insurer with the excess return. */
+export const headlineMethodFor = (family: InsurerFamily): InsurerHeadlineMethod => (family === "amp" ? "priceEarnings" : "excessReturn");
+/** The combined ratio measures a property and casualty book; a life insurer's benefits include the build of its policy reserves. */
+export const combinedRatioApplies = (family: InsurerFamily): boolean => family !== "life" && family !== "amp";
+
+export const METHOD_LABEL = {
+  book: "excess return on book value",
+  bookExAoci: "excess return on book value excluding AOCI",
+  priceEarnings: "P/E against peers",
+} as const;
+
+const BASIS_LABEL: Record<InsurerEquityBasis, string> = { book: "book value", bookExAoci: "book value excluding AOCI" };
+const RETURN_LABEL: Record<InsurerEquityBasis, string> = { book: "ROE", bookExAoci: "ROE excluding AOCI" };
+
+// ── Settings ─────────────────────────────────────────────────────────────────
+
+export interface InsurerSettings {
+  family: InsurerFamily;
+  headline: InsurerHeadlineMethod;
+  /** The equity the return is earned on and the value is built from. */
+  equityBasis: InsurerEquityBasis;
+  costOfEquity: number;
+  /** Return on the equity basis in years 1 to holdYears. */
+  startingReturn: number;
+  /** Return on the equity basis from fadeEndYear on. */
+  terminalReturn: number;
+  holdYears: number;
+  fadeEndYear: number;
+  /** Growth of book (and of premiums or assets) through the forecast, at a constant capital ratio. */
+  growth: number;
+  terminalGrowth: number;
+  capitalBasis: InsurerCapitalBasis;
+  /** The ratio the payout holds, as stated for the basis: premiums ÷ equity (2.8 for 2.8x), or equity ÷ assets (0.08); null with no history to set it. */
+  capitalTarget: number | null;
+  /** Add equity above the target to the value (and take a shortfall off it). */
+  addExcessCapital: boolean;
+}
+
+// ── Figures read from the insurer lines ──────────────────────────────────────
+
+type InsurerStatement = SectorStatement<"insurer">;
+
+export interface InsurerPeriodFigures {
+  date: string;
+  fiscalYear: number;
+  label: string;
+  netIncomeToCommon: number | null;
+  premiumsEarned: number | null;
+  commonEquity: number | null;
+  aoci: number | null;
+  bookExAoci: number | null;
+  totalAssets: number | null;
+  separateAccountAssets: number | null;
+  /** Total assets less separate account assets (the policyholders' money, not the insurer's): the life capital base. */
+  assetsNetOfSeparateAccounts: number | null;
+  investments: number | null;
+}
+
+export interface InsurerFigures {
+  /** The period the value starts from: the last twelve months where filed, else the last fiscal year. */
+  latest: { date: string; label: string; isLtm: boolean };
+  current: InsurerPeriodFigures;
+  commonEquity: number | null;
+  preferredStock: number | null;
+  aoci: number | null;
+  bookExAoci: number | null;
+  /** How book excluding AOCI was found: as the line gives it, or the formula. */
+  bookExAociBasis: string | null;
+  shares: number | null;
+  dilutedShares: number | null;
+  bookPerShare: number | null;
+  bookExAociPerShare: number | null;
+  netIncomeToCommon: number | null;
+  earningsPerShare: number | null;
+  dividendsPerShare: number | null;
+  /** Dividends at today's rate on today's shares. */
+  dividends: number | null;
+  /** Return on average common equity, latest, and each fiscal year's (oldest first). */
+  roe: ReturnOnBook;
+  roeYears: ReturnOnBook[];
+  /** Return on average book excluding AOCI, latest and by fiscal year. */
+  roeExAoci: ReturnOnBook;
+  roeExAociYears: ReturnOnBook[];
+  premiumsEarned: number | null;
+  investments: number | null;
+  reserves: number | null;
+  totalAssets: number | null;
+  separateAccountAssets: number | null;
+  /** The fiscal years, oldest first. */
+  periods: InsurerPeriodFigures[];
+}
+
+const finite = (value: number | null | undefined): value is number => typeof value === "number" && Number.isFinite(value);
+const v = (value: SourcedValue | null | undefined): number | null => amount(value);
+const positive = (value: number | null): number | null => (value !== null && value > 0 ? value : null);
+const labelOf = (statement: { period: string; fiscalYear: number }): string => (statement.period === "LTM" ? "LTM" : `${statement.period} ${statement.fiscalYear}`);
+
+const DAY_MS = 86_400_000;
+const daysBetween = (a: string, b: string): number => Math.abs(Date.parse(a) - Date.parse(b)) / DAY_MS;
+const yearsBefore = (date: string, years: number): string => {
+  const target = new Date(Date.parse(date));
+  target.setUTCFullYear(target.getUTCFullYear() - years);
+  return target.toISOString().slice(0, 10);
+};
+
+/** The base balance sheet at a date: the last twelve months', a fiscal year's or a quarter's. */
+function sheetAt(company: CompanyFinancials, date: string): SourcedBalanceSheet | null {
+  if (company.ltm.balanceSheet?.date === date) return company.ltm.balanceSheet;
+  return [...company.annual.balanceSheets, ...company.quarterly.balanceSheets].find((s) => s.date === date) ?? null;
+}
+
+/** The base income statement for the same period, else the latest the base statements have. */
+function baseIncomeAt(company: CompanyFinancials, date: string, isLtm: boolean): SourcedIncomeStatement | null {
+  if (isLtm && company.ltm.incomeStatement?.date === date) return company.ltm.incomeStatement;
+  return company.annual.incomeStatements.find((s) => s.date === date) ?? company.ltm.incomeStatement ?? company.annual.incomeStatements.at(-1) ?? null;
+}
+
+/** Common equity: the line, else total equity less preferred from the base balance sheet at the same date. */
+function commonEquityOf(statement: InsurerStatement, company: CompanyFinancials): number | null {
+  const line = v(statement.commonEquity);
+  if (line !== null) return line;
+  const sheet = sheetAt(company, statement.date);
+  const total = sheet ? v(sheet.totalStockholdersEquity) : null;
+  if (total === null) return null;
+  return total - (v(statement.preferredStock) ?? (sheet ? v(sheet.preferredStock) : null) ?? 0);
+}
+
+/** Book excluding AOCI: the line (as the mapping gives it), else common equity − AOCI where AOCI is filed. */
+function bookExAociOf(statement: InsurerStatement, company: CompanyFinancials): { value: number | null; basis: string | null } {
+  const line = statement.bookValueExcludingAoci;
+  if (line) return { value: line.value, basis: line.source.kind === "derived" ? line.source.formula : "As filed" };
+  const common = commonEquityOf(statement, company);
+  const aoci = v(statement.aoci);
+  if (common === null || aoci === null) return { value: null, basis: null };
+  return { value: common - aoci, basis: "Common equity − accumulated other comprehensive income" };
+}
+
+function periodFigures(statement: InsurerStatement, company: CompanyFinancials): InsurerPeriodFigures {
+  const sheet = sheetAt(company, statement.date);
+  const totalAssets = sheet ? v(sheet.totalAssets) : null;
+  const separate = v(statement.separateAccountAssets);
+  return {
+    date: statement.date,
+    fiscalYear: statement.fiscalYear,
+    label: labelOf(statement),
+    netIncomeToCommon: v(statement.netIncomeToCommon),
+    premiumsEarned: v(statement.premiumsEarned),
+    commonEquity: commonEquityOf(statement, company),
+    aoci: v(statement.aoci),
+    bookExAoci: bookExAociOf(statement, company).value,
+    totalAssets,
+    separateAccountAssets: separate,
+    assetsNetOfSeparateAccounts: totalAssets !== null ? totalAssets - (separate ?? 0) : null,
+    investments: v(statement.investments),
+  };
+}
+
+/** The period a year before a date, among the fiscal years and quarters (within ten days). */
+function yearEarlier(block: SectorBlockOf<"insurer">, date: string): InsurerStatement | null {
+  const iso = yearsBefore(date, 1);
+  return [...block.annual, ...block.quarterly].find((s) => daysBetween(s.date, iso) <= 10) ?? null;
+}
+
+/** Premiums earned over the twelve months ending a year before a date: a fiscal year ending then, else four quarters. */
+function premiumsYearEarlier(block: SectorBlockOf<"insurer">, date: string): number | null {
+  const end = yearsBefore(date, 1);
+  const year = block.annual.find((s) => daysBetween(s.date, end) <= 10);
+  if (year) return v(year.premiumsEarned);
+  const start = Date.parse(yearsBefore(end, 1)) + 10 * DAY_MS;
+  const quarters = block.quarterly.filter((q) => Date.parse(q.date) > start && Date.parse(q.date) <= Date.parse(end) + 10 * DAY_MS);
+  const values = quarters.map((q) => v(q.premiumsEarned));
+  return quarters.length === 4 && values.every(finite) ? values.reduce((sum, x) => sum + x, 0) : null;
+}
+
+export function insurerFigures(company: CompanyFinancials): InsurerFigures | null {
+  const block = sectorOf(company.sector, "insurer");
+  if (!block) return null;
+  const latestStatement = block.ltm ?? block.annual.at(-1) ?? null;
+  if (!latestStatement) return null;
+  const isLtm = block.ltm !== null;
+  const annual = block.annual.map((s) => periodFigures(s, company));
+  const current = periodFigures(latestStatement, company);
+  const lastYear = block.annual.at(-1) ?? null;
+
+  const opening = isLtm ? yearEarlier(block, latestStatement.date) : (block.annual.at(-2) ?? null);
+  const openingFigures = opening ? periodFigures(opening, company) : null;
+  const latestReturn = (book: (p: InsurerPeriodFigures) => number | null): ReturnOnBook =>
+    returnOnAverageBook({ date: current.date, fiscalYear: current.fiscalYear, earnings: current.netIncomeToCommon, book: book(current) }, openingFigures ? book(openingFigures) : null);
+  const yearly = (book: (p: InsurerPeriodFigures) => number | null): ReturnOnBook[] =>
+    returnsOnAverageBook(annual.map((p) => ({ date: p.date, fiscalYear: p.fiscalYear, earnings: p.netIncomeToCommon, book: book(p) })));
+
+  const base = baseIncomeAt(company, latestStatement.date, isLtm);
+  const sheet = sheetAt(company, latestStatement.date);
+  const shares = positive(v(latestStatement.sharesOutstanding) ?? (sheet ? v(sheet.sharesOutstanding) : null));
+  const dilutedShares = positive((base ? v(base.weightedAverageSharesOutDiluted) : null) ?? shares);
+  const exAoci = bookExAociOf(latestStatement, company);
+  const dps = v(latestStatement.dividendsDeclaredPerShare) ?? (lastYear ? v(lastYear.dividendsDeclaredPerShare) : null);
+
+  return {
+    latest: { date: latestStatement.date, label: labelOf(latestStatement), isLtm },
+    current,
+    commonEquity: current.commonEquity,
+    preferredStock: v(latestStatement.preferredStock),
+    aoci: current.aoci,
+    bookExAoci: exAoci.value,
+    bookExAociBasis: exAoci.basis,
+    shares,
+    dilutedShares,
+    bookPerShare: current.commonEquity !== null && shares ? current.commonEquity / shares : null,
+    bookExAociPerShare: exAoci.value !== null && shares ? exAoci.value / shares : null,
+    netIncomeToCommon: current.netIncomeToCommon,
+    earningsPerShare: current.netIncomeToCommon !== null && dilutedShares ? current.netIncomeToCommon / dilutedShares : null,
+    dividendsPerShare: dps,
+    dividends: dps !== null && shares ? dps * shares : null,
+    roe: latestReturn((p) => p.commonEquity),
+    roeYears: yearly((p) => p.commonEquity),
+    roeExAoci: latestReturn((p) => p.bookExAoci),
+    roeExAociYears: yearly((p) => p.bookExAoci),
+    premiumsEarned: current.premiumsEarned,
+    investments: current.investments,
+    reserves: v(latestStatement.reserves),
+    totalAssets: current.totalAssets,
+    separateAccountAssets: current.separateAccountAssets,
+    periods: annual,
+  };
+}
+
+/** The equity a basis values, in a period. */
+export const equityOf = (period: InsurerPeriodFigures, basis: InsurerEquityBasis): number | null => (basis === "book" ? period.commonEquity : period.bookExAoci);
+/** The capital base of a basis, in a period: premiums earned, or assets net of separate accounts. */
+export const capitalBaseOf = (period: InsurerPeriodFigures, basis: InsurerCapitalBasis): number | null =>
+  basis === "premiumsToEquity" ? period.premiumsEarned : period.assetsNetOfSeparateAccounts;
+
+const returnsFor = (figures: InsurerFigures, basis: InsurerEquityBasis): { latest: ReturnOnBook; years: ReturnOnBook[] } =>
+  basis === "book" ? { latest: figures.roe, years: figures.roeYears } : { latest: figures.roeExAoci, years: figures.roeExAociYears };
+
+/** Runbook section 9: the starting return is the median of the last five fiscal years'; the latest is shown beside it, not averaged in. */
+export const STARTING_RETURN_YEARS = 5;
+
+export function insurerStartingReturn(figures: InsurerFigures, basis: InsurerEquityBasis): StartingReturn {
+  const { latest, years } = returnsFor(figures, basis);
+  const recent = years.map((y) => y.returnOnBook).filter(finite).slice(-STARTING_RETURN_YEARS);
+  const mid = median(recent);
+  const now = latest.returnOnBook;
+  return { latest: now, median: mid, years: recent.length, value: mid ?? now };
+}
+
+/** The capital rule on the fiscal years: the five-year median of the stated ratio. */
+export function capitalRuleFor(figures: InsurerFigures, equityBasis: InsurerEquityBasis, capitalBasis: InsurerCapitalBasis): InsurerCapitalRule {
+  return insurerCapitalRule(
+    capitalBasis,
+    figures.periods.map((p) => ({ fiscalYear: p.fiscalYear, equity: equityOf(p, equityBasis), base: capitalBaseOf(p, capitalBasis) })),
+  );
+}
+
+// ── Defaults ─────────────────────────────────────────────────────────────────
+
+const pct = (value: number | null | undefined, digits = 1): string => (finite(value) ? `${(value * 100).toFixed(digits)}%` : "n/a");
+const times = (value: number | null | undefined, digits = 2): string => (finite(value) ? `${value.toFixed(digits)}x` : "n/a");
+/** A capital ratio as its basis states it. */
+const stated = (basis: InsurerCapitalBasis, value: number | null | undefined): string => (basis === "premiumsToEquity" ? times(value) : pct(value, 2));
+const CAPITAL_LABEL: Record<InsurerCapitalBasis, string> = { premiumsToEquity: "Premiums to equity", equityToAssets: "Equity to assets" };
+const capitalise = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+function insurerDefaults(company: CompanyFinancials, quote: MarketQuote | null, context: KindContext): KindDefaults<InsurerSettings> {
+  void quote; // Never tuned toward the price.
+  const notes: string[] = [];
+  const fieldNotes: Record<string, string> = {};
+  /** A note shown above the assumptions and beside the setting it explains. */
+  const note = (key: keyof InsurerSettings | null, text: string): void => {
+    notes.push(text);
+    if (key) fieldNotes[key] = fieldNotes[key] ? `${fieldNotes[key]} ${text}` : text;
+  };
+  const ticker = (context.ticker || company.identity.ticker).toUpperCase();
+  const family = insurerFamily(ticker, context.group);
+  const equityBasis = equityBasisFor(family);
+  const capitalBasis = capitalBasisFor(family);
+  const headline = headlineMethodFor(family);
+  const figures = insurerFigures(company);
+  const { riskFreeRate, equityRiskPremium, peerBeta, peerBetaBasis } = context.reference;
+  const returnLabel = RETURN_LABEL[equityBasis];
+
+  if (ticker === "L") {
+    note(
+      "family",
+      "Loews is valued as an insurer: CNA Financial, the property and casualty insurer it controls, is most of its earnings and book; its hotels, pipelines and packaging business sit in the book at carrying value. A sum-of-the-parts view may follow.",
+    );
+  }
+  if (family === "multiLine") note("equityBasis", "Multi-line insurers are valued as property and casualty insurers, on book value with premiums to equity: most of their premiums are property and casualty.");
+  if (equityBasis === "bookExAoci") {
+    note(
+      "equityBasis",
+      "Valued on book excluding AOCI: a life insurer's AOCI moves with interest rates on its bonds and, since the 2023 accounting change, on its policy reserves; it is not capital the business earns a return on or pays out.",
+    );
+  }
+
+  const beta = peerBeta ?? 1;
+  const coe = capm(riskFreeRate, beta, equityRiskPremium);
+  note(
+    "costOfEquity",
+    `Cost of equity ${pct(coe.value, 2)}: CAPM, ${pct(riskFreeRate, 2)} risk-free + ${beta.toFixed(2)} × ${pct(equityRiskPremium, 2)} premium, on the peers' levered beta (${peerBetaBasis})` +
+      (coe.bound === "floor" ? "; held at the 8% floor." : coe.bound === "cap" ? "; held at the 14% cap." : "."),
+  );
+
+  const starting = figures ? insurerStartingReturn(figures, equityBasis) : null;
+  const startingReturn = starting?.value ?? coe.value;
+  if (figures && starting && starting.median !== null) {
+    const years = returnsFor(figures, equityBasis)
+      .years.filter((y) => y.returnOnBook !== null)
+      .slice(-STARTING_RETURN_YEARS)
+      .map((y) => `${y.fiscalYear} ${pct(y.returnOnBook)}`);
+    const latestText = figures.latest.isLtm
+      ? `the last twelve months' ${pct(starting.latest)} is shown beside it`
+      : `${figures.latest.label}'s ${pct(starting.latest)} stands for the last twelve months (no quarter is filed after it) and is shown beside it`;
+    note(
+      "startingReturn",
+      `Starting ${returnLabel} ${pct(startingReturn)}: the median of the last ${starting.years} fiscal years' (${years.join(", ")}) on average ${BASIS_LABEL[equityBasis]}; ${latestText}, not averaged in.`,
+    );
+  } else if (starting && starting.latest !== null) {
+    note("startingReturn", `Starting ${returnLabel} ${pct(startingReturn)}: no fiscal year's return can be measured, so the latest stands in.`);
+  } else {
+    note("startingReturn", `No ${returnLabel} can be measured from the filings: the starting return is set at the cost of equity, so the value is ${BASIS_LABEL[equityBasis]}.`);
+  }
+  const terminal = terminalReturnFor(startingReturn, coe.value);
+  note("terminalReturn", `Terminal ${returnLabel} ${pct(terminal.value)}: the cost of equity plus half the gap to the starting return${terminal.capped ? `, capped at the cost of equity plus ${TERMINAL_SPREAD_CAP * 100} points` : ""}, as for banks.`);
+  note("fadeEndYear", `${returnLabel} holds for years 1 to ${HOLD_YEARS} and fades in a straight line to the terminal return by year ${FADE_END_YEAR}; growth ${pct(TERMINAL_GROWTH)} throughout, the app's terminal growth.`);
+  note(
+    "growth",
+    capitalBasis === "premiumsToEquity"
+      ? "Book grows with premiums at a constant premiums-to-equity ratio; earnings above what that growth needs are paid out as dividends and buybacks. The return is earned on the equity the premiums need; equity above it is valued once, at face."
+      : "Book excluding AOCI grows with assets at a constant equity-to-assets ratio; earnings above what that growth needs are paid out as dividends and buybacks. The return is earned on the equity the assets need; equity above it is valued once, at face.",
+  );
+
+  const rule = figures ? capitalRuleFor(figures, equityBasis, capitalBasis) : null;
+  const target = rule?.target ?? null;
+  if (rule && target !== null) {
+    const history = rule.ratios.map((r) => `${r.fiscalYear} ${stated(capitalBasis, r.ratio)}`).join(", ");
+    note(
+      "capitalTarget",
+      capitalBasis === "premiumsToEquity"
+        ? `Premiums to equity held at ${times(target)}, the median of the last ${rule.years} fiscal years (${history}): premiums earned over ${BASIS_LABEL[equityBasis]} at each year end.`
+        : `Equity to assets held at ${pct(target, 2)}, the median of the last ${rule.years} fiscal years (${history}): ${BASIS_LABEL[equityBasis]} over total assets less separate account assets, which are the policyholders' money and carry no capital of the insurer's.`,
+    );
+  } else {
+    note("capitalTarget", `No ${CAPITAL_LABEL[capitalBasis].toLowerCase()} can be measured for any fiscal year: there is no capital target, so no excess capital is added and book is valued as it stands.`);
+  }
+  if (headline === "priceEarnings") {
+    note(
+      "headline",
+      `${ticker} leads with P/E against its peers: most of its earnings come from asset management and advice fees, not from the book; the excess return on ${BASIS_LABEL[equityBasis]} is shown beside it.`,
+    );
+  }
+
+  return {
+    settings: {
+      family,
+      headline,
+      equityBasis,
+      costOfEquity: coe.value,
+      startingReturn,
+      terminalReturn: terminal.value,
+      holdYears: HOLD_YEARS,
+      fadeEndYear: FADE_END_YEAR,
+      growth: TERMINAL_GROWTH,
+      terminalGrowth: TERMINAL_GROWTH,
+      capitalBasis,
+      capitalTarget: target,
+      addExcessCapital: target !== null,
+    },
+    notes,
+    fieldNotes,
+  };
+}
+
+// ── Comparables ──────────────────────────────────────────────────────────────
+
+export const INSURER_MULTIPLES: KindMultiple[] = [
+  { id: "priceToBook", label: "P / B", unit: "x", lowerIsCheaper: true },
+  { id: "priceToBookExAoci", label: "P / B ex-AOCI", unit: "x", lowerIsCheaper: true },
+  { id: "priceEarnings", label: "P / E", unit: "x", lowerIsCheaper: true },
+  { id: "dividendYield", label: "Dividend yield", unit: "%", lowerIsCheaper: false },
+];
+
+/** A company's own comparables figures at a price; also the drivers the line reads (ROE, ROE excluding AOCI). */
+export function figuresAtPrice(figures: InsurerFigures | null, price: number | null): Record<string, number | null> {
+  const p = finite(price) && price > 0 ? price : null;
+  const ratio = (top: number | null, bottom: number | null): number | null => (top !== null && bottom !== null && bottom > 0 ? top / bottom : null);
+  return {
+    priceToBook: p !== null && figures ? ratio(p, figures.bookPerShare) : null,
+    priceToBookExAoci: p !== null && figures ? ratio(p, figures.bookExAociPerShare) : null,
+    priceEarnings: p !== null && figures ? ratio(p, figures.earningsPerShare) : null,
+    dividendYield: p !== null && figures && figures.dividendsPerShare !== null ? figures.dividendsPerShare / p : null,
+    roe: figures?.roe.returnOnBook ?? null,
+    roeExAoci: figures?.roeExAoci.returnOnBook ?? null,
+  };
+}
+
+/** Which multiple and driver the line reads for an equity basis. */
+const LINE_KEYS: Record<InsurerEquityBasis, { multiple: "priceToBook" | "priceToBookExAoci"; driver: "roe" | "roeExAoci"; label: string }> = {
+  book: { multiple: "priceToBook", driver: "roe", label: "P/B against ROE" },
+  bookExAoci: { multiple: "priceToBookExAoci", driver: "roeExAoci", label: "P/B ex-AOCI against ROE ex-AOCI" },
+};
+
+// ── Results ──────────────────────────────────────────────────────────────────
+
+export interface InsurerComps {
+  /** The company's own figures at its price, keyed as the multiples. */
+  own: Record<string, number | null>;
+  peers: { ticker: string; name: string; figures: Record<string, number | null> }[];
+  /** P/B on ROE across the peers (ex-AOCI on both axes for a life insurer), at the company's return; with the value per share it gives. */
+  pbOnRoe: (MultipleOnLine & { basis: InsurerEquityBasis; label: string; perShare: { low: number; mid: number; high: number } | null }) | null;
+  priceToBook: PeerRange | null;
+  priceToBookExAoci: PeerRange | null;
+  priceEarnings: PeerRange | null;
+  dividendYield: { median: number | null; count: number };
+}
+
+export interface InsurerCapital {
+  basis: InsurerCapitalBasis;
+  /** The rule from the filings on the equity basis in use (the settings may have been edited away from its target). */
+  rule: InsurerCapitalRule | null;
+  /** Equity against the target in the settings, on today's premiums or assets. */
+  position: InsurerCapitalPosition | null;
+  /** Excess added to the value (zero where not added), in dollars and per share. */
+  excessAdded: number;
+  excessPerShare: number | null;
+  payout: PayoutCapacity | null;
+}
+
+/** What the Underwriting tab shows: the years' underwriting and investment figures, and whether the combined ratio is the measure. */
+export interface InsurerUnderwriting extends UnderwritingSummary {
+  combinedRatioApplies: boolean;
+  /** Why the combined ratio is not the measure, where it is not. */
+  note: string | null;
+}
+
+export interface InsurerResults {
+  ticker: string;
+  family: InsurerFamily;
+  settings: InsurerSettings;
+  figures: InsurerFigures | null;
+  price: number | null;
+  marketValue: number | null;
+  /** The equity the value is built from (common equity, or book excluding AOCI), today. */
+  equity: number | null;
+  equityPerShare: number | null;
+  /** The five-year median return on the equity basis, with the latest beside it. */
+  starting: StartingReturn | null;
+  inputs: ExcessReturnInputs | null;
+  /** The excess return, with the dividend discount on the same forecast inside it. */
+  excessReturn: ExcessReturnResult;
+  /** Value per share by cost of equity (rows) and terminal return (columns). */
+  grid: ValueGrid | null;
+  /** The flat return on the equity basis at which the excess-return value equals the market value. */
+  impliedReturn: number | null;
+  capital: InsurerCapital;
+  underwriting: InsurerUnderwriting;
+  comps: InsurerComps;
+  /** Insurer deals' P/B and P/E applied to the company; empty until the insurer deal library is built. */
+  precedents: ReturnType<typeof insurerPrecedents>;
+  headline: KindHeadline & { fellBack: string | null };
+  notes: string[];
+}
+
+function underwritingOf(company: CompanyFinancials, figures: InsurerFigures | null, settings: InsurerSettings): InsurerUnderwriting {
+  const applies = combinedRatioApplies(settings.family);
+  const note = applies ? null : "A life insurer's benefits include the build of its policy reserves, so the combined ratio is not the measure of its underwriting: the ratios are shown for reference.";
+  const block = sectorOf(company.sector, "insurer");
+  if (!block || !figures) return { years: [], latest: null, medianCombinedRatio: null, medianYears: 0, cumulativeDevelopmentRatio: null, combinedRatioApplies: applies, note };
+  // Only a ratio the company tags counts as reported; one the mapping derives is the same formula as ours.
+  const reported = (line: SourcedValue | null): number | null => (line && line.source.kind !== "derived" ? line.value : null);
+  const input = (statement: InsurerStatement, prior: InsurerStatement | null, priorPremiums: number | null): UnderwritingPeriodInput => ({
+    date: statement.date,
+    fiscalYear: statement.fiscalYear,
+    label: labelOf(statement),
+    premiumsEarned: v(statement.premiumsEarned),
+    claimsIncurred: v(statement.claimsIncurred),
+    acquisitionCosts: v(statement.acquisitionCosts),
+    otherUnderwritingExpense: v(statement.otherUnderwritingExpense),
+    priorYearDevelopment: v(statement.priorYearDevelopment),
+    netInvestmentIncome: v(statement.netInvestmentIncome),
+    investments: v(statement.investments),
+    openingInvestments: prior ? v(prior.investments) : null,
+    reserves: v(statement.reserves),
+    equity: equityOf(periodFigures(statement, company), settings.equityBasis),
+    reportedCombinedRatio: reported(statement.combinedRatio),
+    priorPremiumsEarned: priorPremiums,
+  });
+  const annual = block.annual.map((statement, i) => {
+    const prior = i > 0 && block.annual[i - 1]!.fiscalYear === statement.fiscalYear - 1 ? block.annual[i - 1]! : null;
+    return input(statement, prior, prior ? v(prior.premiumsEarned) : null);
+  });
+  const ltm = block.ltm ? input(block.ltm, yearEarlier(block, block.ltm.date), premiumsYearEarlier(block, block.ltm.date)) : null;
+  return { ...underwritingSummary(annual, ltm), combinedRatioApplies: applies, note };
+}
+
+function evaluateInsurer(company: CompanyFinancials, quote: MarketQuote | null, settings: InsurerSettings, context: KindContext): InsurerResults {
+  const notes: string[] = [];
+  const ticker = context.ticker || company.identity.ticker;
+  const figures = insurerFigures(company);
+  const price = quote && finite(quote.price) && quote.price > 0 ? quote.price : null;
+  const shares = figures?.shares ?? null;
+  const marketValue = price !== null && shares !== null ? price * shares : null;
+  if (!figures) notes.push("The filings give no insurer lines: nothing can be valued.");
+  const equity = figures ? equityOf(figures.current, settings.equityBasis) : null;
+  if (figures && equity === null) notes.push(`No ${BASIS_LABEL[settings.equityBasis]} is filed for the latest period: nothing can be valued.`);
+
+  // Capital: equity against what the target ratio needs on today's premiums or assets.
+  const rule = figures ? capitalRuleFor(figures, settings.equityBasis, settings.capitalBasis) : null;
+  const base = figures ? capitalBaseOf(figures.current, settings.capitalBasis) : null;
+  const position = insurerCapitalPosition(settings.capitalBasis, equity, base, settings.capitalTarget);
+  if (figures && settings.capitalTarget !== null && !position) {
+    notes.push(`${settings.capitalBasis === "premiumsToEquity" ? "Premiums earned" : "Total assets"} or ${BASIS_LABEL[settings.equityBasis]} are not filed for the latest period: no excess capital is measured.`);
+  }
+  const excessAdded = settings.addExcessCapital && position ? position.excess : 0;
+
+  // The excess return on the equity the target needs.
+  const inputs: ExcessReturnInputs | null =
+    equity !== null
+      ? {
+          book: equity - excessAdded,
+          excessCapital: excessAdded,
+          shares,
+          costOfEquity: settings.costOfEquity,
+          startingReturn: settings.startingReturn,
+          terminalReturn: settings.terminalReturn,
+          holdYears: settings.holdYears,
+          fadeEndYear: settings.fadeEndYear,
+          growth: settings.growth,
+          terminalGrowth: settings.terminalGrowth,
+        }
+      : null;
+  const excessReturn: ExcessReturnResult = inputs ? valueExcessReturn(inputs) : { ok: false, reason: `No ${BASIS_LABEL[settings.equityBasis]} is filed to value on.` };
+  const grid = inputs
+    ? costOfEquityByTerminalReturn(inputs, stepsAround(settings.costOfEquity, GRID_COST_STEP, GRID_STEPS), stepsAround(settings.terminalReturn, GRID_RETURN_STEP, GRID_STEPS))
+    : null;
+  const impliedReturn = inputs && marketValue !== null ? impliedFlatReturn(inputs, marketValue) : null;
+
+  const first = excessReturn.ok ? excessReturn.years[0]! : null;
+  const payout = figures && first ? payoutCapacity({ excess: position?.excess ?? 0, distributableNextYear: first.distributions, dividends: figures.dividends ?? 0, marketValue, price }) : null;
+  const capital: InsurerCapital = { basis: settings.capitalBasis, rule, position, excessAdded, excessPerShare: shares ? excessAdded / shares : null, payout };
+
+  const comps = insurerComps(ticker, figures, price, settings.equityBasis, context);
+  const headline = headlineOf(settings, excessReturn, grid, comps, figures);
+  return {
+    ticker,
+    family: settings.family,
+    settings,
+    figures,
+    price,
+    marketValue,
+    equity,
+    equityPerShare: equity !== null && shares ? equity / shares : null,
+    starting: figures ? insurerStartingReturn(figures, settings.equityBasis) : null,
+    inputs,
+    excessReturn,
+    grid,
+    impliedReturn,
+    capital,
+    underwriting: underwritingOf(company, figures, settings),
+    comps,
+    precedents: insurerPrecedents(context.deals ?? [], figures),
+    headline,
+    notes,
+  };
+}
+
+function insurerComps(ticker: string, figures: InsurerFigures | null, price: number | null, basis: InsurerEquityBasis, context: KindContext): InsurerComps {
+  const own = figuresAtPrice(figures, price);
+  const peers = Object.values(context.reference.peerFigures)
+    .filter((peer) => peer.ticker.toUpperCase() !== ticker.toUpperCase())
+    .map((peer) => ({ ticker: peer.ticker, name: peer.name, figures: peer.figures }));
+  const column = (id: string): (number | null)[] => peers.map((peer) => peer.figures[id] ?? null);
+  const keys = LINE_KEYS[basis];
+  const points: PeerPoint[] = peers
+    .map((peer) => ({ ticker: peer.ticker, x: peer.figures[keys.driver] ?? Number.NaN, y: peer.figures[keys.multiple] ?? Number.NaN }))
+    .filter((point) => Number.isFinite(point.x) && Number.isFinite(point.y) && point.y > 0);
+  const line = multipleOnLine(points, own[keys.driver] ?? null, own[keys.multiple] ?? null);
+  const perShareBase = basis === "book" ? (figures?.bookPerShare ?? null) : (figures?.bookExAociPerShare ?? null);
+  const yields = column("dividendYield").filter(finite);
+  return {
+    own,
+    peers,
+    pbOnRoe: line
+      ? { ...line, basis, label: keys.label, perShare: perShareBase !== null && perShareBase > 0 ? { low: line.low * perShareBase, mid: line.fitted * perShareBase, high: line.high * perShareBase } : null }
+      : null,
+    priceToBook: peerRange(column("priceToBook"), figures?.bookPerShare ?? null),
+    priceToBookExAoci: peerRange(column("priceToBookExAoci"), figures?.bookExAociPerShare ?? null),
+    priceEarnings: peerRange(column("priceEarnings"), figures?.earningsPerShare ?? null),
+    dividendYield: { median: median(yields), count: yields.length },
+  };
+}
+
+function headlineOf(settings: InsurerSettings, excessReturn: ExcessReturnResult, grid: ValueGrid | null, comps: InsurerComps, figures: InsurerFigures | null): InsurerResults["headline"] {
+  const er = excessReturn.ok ? excessReturn.perShare : null;
+  const range = excessReturnRange(grid);
+  const fromExcess = (fellBack: string | null): InsurerResults["headline"] => ({ perShare: er, method: METHOD_LABEL[settings.equityBasis], low: range.low, high: range.high, fellBack });
+  if (settings.headline === "priceEarnings") {
+    const r = comps.priceEarnings;
+    if (r) return { perShare: r.mid, method: METHOD_LABEL.priceEarnings, low: r.low, high: r.high, fellBack: null };
+    const eps = figures?.earningsPerShare ?? null;
+    return fromExcess(eps !== null && eps <= 0 ? "Earnings are not positive, so P/E cannot value the shares: the excess return leads." : "Too few peers have a P/E: the excess return leads.");
+  }
+  return fromExcess(null);
+}
+
+// ── The page's other figures ─────────────────────────────────────────────────
+
+function insurerFootballRows(results: InsurerResults, context: KindContext, quote: MarketQuote | null): ValuationRange[] {
+  void context;
+  const rows: ValuationRange[] = [];
+  const ok = (low: number | null | undefined, high: number | null | undefined): boolean => finite(low) && finite(high) && high > 0;
+  if (quote && ok(quote.yearLow, quote.yearHigh)) {
+    rows.push({ id: "market", method: "market", label: "52-week trading range", basis: "Low to high", low: quote.yearLow!, mid: null, high: quote.yearHigh! });
+  }
+  const { equityBasis, costOfEquity, terminalReturn } = results.settings;
+  const er = results.excessReturn.ok ? results.excessReturn.perShare : null;
+  const range = excessReturnRange(results.grid);
+  if (finite(er) && ok(range.low, range.high)) {
+    rows.push({
+      id: "excessReturn",
+      method: "dcf",
+      label: equityBasis === "book" ? "Excess return on book" : "Excess return on book ex-AOCI",
+      basis: `Cost of equity ${pct(costOfEquity + GRID_COST_STEP)} and terminal ${RETURN_LABEL[equityBasis]} ${pct(terminalReturn - GRID_RETURN_STEP)}, to ${pct(costOfEquity - GRID_COST_STEP)} and ${pct(terminalReturn + GRID_RETURN_STEP)}`,
+      low: range.low!,
+      mid: er,
+      high: range.high!,
+    });
+  }
+  const line = results.comps.pbOnRoe;
+  const quartiles = equityBasis === "book" ? results.comps.priceToBook : results.comps.priceToBookExAoci;
+  if (line?.perShare && ok(line.perShare.low, line.perShare.high)) {
+    rows.push({
+      id: "pbOnRoe",
+      method: "comps",
+      label: line.label,
+      basis: `The line through ${line.fit.points.length} peers at ${equityBasis === "book" ? "an ROE" : "an ROE ex-AOCI"} of ${pct(line.x)}, one standard error either side`,
+      low: line.perShare.low,
+      mid: line.perShare.mid,
+      high: line.perShare.high,
+    });
+  } else if (quartiles) {
+    rows.push({
+      id: equityBasis === "book" ? "priceToBook" : "priceToBookExAoci",
+      method: "comps",
+      label: equityBasis === "book" ? "P / B" : "P / B ex-AOCI",
+      basis: `Lower to upper quartile of ${quartiles.statistics.count} peers`,
+      low: quartiles.low,
+      mid: quartiles.mid,
+      high: quartiles.high,
+    });
+  }
+  if (results.comps.priceEarnings) {
+    const r = results.comps.priceEarnings;
+    rows.push({ id: "priceEarnings", method: "comps", label: "P / E", basis: `Lower to upper quartile of ${r.statistics.count} peers`, low: r.low, mid: r.mid, high: r.high });
+  }
+  // Insurer deals, where the library has at least three with the multiple; no bar otherwise.
+  const deals = results.precedents;
+  if (deals.priceToBook) {
+    const r = deals.priceToBook;
+    rows.push({ id: "dealPriceToBook", method: "precedents", label: "Deal P / B", basis: `Lower to upper quartile of ${r.statistics.count} insurer deals`, low: r.low, mid: r.mid, high: r.high });
+  }
+  if (deals.priceEarnings) {
+    const r = deals.priceEarnings;
+    rows.push({ id: "dealPriceEarnings", method: "precedents", label: "Deal P / E", basis: `Lower to upper quartile of ${r.statistics.count} insurer deals`, low: r.low, mid: r.mid, high: r.high });
+  }
+  return rows;
+}
+
+/** A derived combined ratio within this of the one the company tags agrees (one point). */
+export const COMBINED_RATIO_TOLERANCE = 0.01;
+
+function insurerOutputChecks(results: InsurerResults, quote: MarketQuote | null): KindCheck[] {
+  const checks: KindCheck[] = [];
+  const { figures, settings } = results;
+  const returnLabel = RETURN_LABEL[settings.equityBasis];
+  const value = results.headline.perShare;
+  const price = quote && finite(quote.price) && quote.price > 0 ? quote.price : null;
+  if (price !== null && finite(value)) {
+    const ratio = value / price;
+    const far = ratio < VALUE_TO_PRICE_RANGE.low || ratio > VALUE_TO_PRICE_RANGE.high;
+    let driver = "";
+    const multiple = settings.equityBasis === "book" ? results.comps.own.priceToBook : results.comps.own.priceToBookExAoci;
+    if (far && results.headline.method !== METHOD_LABEL.priceEarnings && results.impliedReturn !== null) {
+      driver = `: the default ${returnLabel} of ${pct(settings.startingReturn)} fading to ${pct(settings.terminalReturn)} against the ${pct(results.impliedReturn)} the price implies at a ${pct(settings.costOfEquity)} cost of equity`;
+    } else if (far && finite(multiple)) {
+      driver = `: the shares trade at ${multiple.toFixed(2)}x ${BASIS_LABEL[settings.equityBasis]}`;
+    }
+    checks.push({
+      id: "valueToPrice",
+      ok: !far,
+      message: far
+        ? `The default value is ${ratio.toFixed(2)}x the share price, outside ${VALUE_TO_PRICE_RANGE.low}x to ${VALUE_TO_PRICE_RANGE.high}x${driver}.`
+        : `The default value is ${ratio.toFixed(2)}x the share price.`,
+    });
+  }
+  if (!results.excessReturn.ok) checks.push({ id: "excessReturn", ok: false, message: `The excess return cannot be valued: ${results.excessReturn.reason}` });
+  if (figures) {
+    const positiveBook = results.equity !== null && results.equity > 0;
+    checks.push({ id: "book", ok: positiveBook, message: positiveBook ? `${capitalise(BASIS_LABEL[settings.equityBasis])} is positive.` : `${capitalise(BASIS_LABEL[settings.equityBasis])} is missing or not positive.` });
+    const latest = returnsFor(figures, settings.equityBasis).latest.returnOnBook;
+    const plausible = latest !== null && latest > -0.2 && latest < 0.6;
+    checks.push({
+      id: "returnOnEquity",
+      ok: plausible,
+      message: plausible ? `${returnLabel} of ${pct(latest)} is in the range an insurer earns.` : `${returnLabel} of ${pct(latest)} is outside −20% to 60%: check net income to common and ${BASIS_LABEL[settings.equityBasis]}.`,
+    });
+    if (results.underwriting.combinedRatioApplies) {
+      const year = results.underwriting.latest;
+      const derived = year?.combinedRatio ?? null;
+      const gap = year?.combinedRatioGap ?? null;
+      const agrees = derived !== null && (gap === null || Math.abs(gap) <= COMBINED_RATIO_TOLERANCE);
+      checks.push({
+        id: "combinedRatio",
+        ok: agrees,
+        message:
+          derived === null
+            ? "No combined ratio can be derived: premiums, claims or underwriting expenses are not filed."
+            : gap === null
+              ? `Combined ratio ${pct(derived)} (${year!.label}), derived from claims and underwriting expenses over premiums earned.`
+              : agrees
+                ? `Combined ratio ${pct(derived)} (${year!.label}) agrees with the ${pct(year!.reportedCombinedRatio)} the company tags.`
+                : `Combined ratio ${pct(derived)} (${year!.label}) differs from the ${pct(year!.reportedCombinedRatio)} the company tags by ${(gap * 100).toFixed(1)} points: check the expense lines.`,
+      });
+    }
+    checks.push({
+      id: "capital",
+      ok: results.capital.position !== null,
+      message: results.capital.position
+        ? `${CAPITAL_LABEL[settings.capitalBasis]} ${stated(settings.capitalBasis, results.capital.position.stated)} against a target of ${stated(settings.capitalBasis, results.capital.position.statedTarget)}.`
+        : `${CAPITAL_LABEL[settings.capitalBasis]} cannot be measured: excess capital is not measured.`,
+    });
+  }
+  if (results.excessReturn.ok) {
+    const er = results.excessReturn;
+    const gap = Math.abs(er.dividendDiscount.equityValue - er.equityValue) / Math.max(Math.abs(er.equityValue), 1);
+    checks.push({
+      id: "dividendDiscount",
+      ok: gap < 1e-6,
+      message: gap < 1e-6 ? "The dividend discount on the same forecast agrees with the excess return." : "The dividend discount and the excess return disagree: the forecast does not hold clean surplus.",
+    });
+  }
+  return checks;
+}
+
+const money = (value: number | null | undefined): string => {
+  if (!finite(value)) return "n/a";
+  const abs = Math.abs(value);
+  const sign = value < 0 ? "−" : "";
+  return abs >= 1e9 ? `${sign}$${(abs / 1e9).toFixed(1)}bn` : abs >= 1e6 ? `${sign}$${(abs / 1e6).toFixed(0)}m` : `${sign}$${abs.toFixed(2)}`;
+};
+const perShare = (value: number | null | undefined): string => (finite(value) ? `$${value.toFixed(2)}` : "n/a");
+
+function insurerMemoFacts(results: InsurerResults, company: CompanyFinancials): KindMemoFact[] {
+  const { figures, settings, capital, comps, underwriting } = results;
+  const block = sectorOf(company.sector, "insurer");
+  const latest = block ? (block.ltm ?? block.annual.at(-1) ?? null) : null;
+  const filed = (line: SourcedValue | null | undefined, what: string) => figureSource(company, line ?? null, `${what} is not filed for the latest period.`);
+  const model = (formula: string) => ({ kind: "model" as const, formula });
+  const derived = (formula: string) => ({ kind: "derived" as const, formula });
+  const returnLabel = RETURN_LABEL[settings.equityBasis];
+  const basisLabel = BASIS_LABEL[settings.equityBasis];
+  const facts: KindMemoFact[] = [
+    { group: "Valuation", label: "Method", value: `${capitalise(results.headline.method)}${results.headline.fellBack ? ` (${results.headline.fellBack})` : ""}` },
+    { group: "Valuation", label: "Value per share", value: `${perShare(results.headline.perShare)} (${perShare(results.headline.low)} to ${perShare(results.headline.high)})`, source: model(`${capitalise(results.headline.method)}, at the settings shown`) },
+  ];
+  if (results.excessReturn.ok && results.headline.method === METHOD_LABEL.priceEarnings) {
+    facts.push({
+      group: "Valuation",
+      label: `Excess return on ${basisLabel}`,
+      value: perShare(results.excessReturn.perShare),
+      source: model(`${capitalise(basisLabel)} + present value of (${returnLabel} − cost of equity) × ${basisLabel}, with the justified multiple at year ${settings.fadeEndYear}`),
+    });
+  }
+  if (figures) {
+    const returns = returnsFor(figures, settings.equityBasis);
+    const years = returns.years.filter((y) => y.returnOnBook !== null).map((y) => `${y.fiscalYear} ${pct(y.returnOnBook)}`);
+    facts.push(
+      { group: "Returns", label: "Book value per share", value: `${perShare(figures.bookPerShare)} (${figures.latest.label})`, source: derived("Common equity ÷ shares outstanding") },
+      { group: "Returns", label: "Book value per share excluding AOCI", value: perShare(figures.bookExAociPerShare), source: derived(`Book excluding AOCI (${figures.bookExAociBasis ?? "n/a"}) ÷ shares outstanding`) },
+      {
+        group: "Returns",
+        label: returnLabel,
+        value: `${pct(returns.latest.returnOnBook)} ${figures.latest.label}${years.length ? `; fiscal years ${years.join(", ")}` : ""}`,
+        source: derived(`Net income to common ÷ average ${basisLabel} (opening and closing)`),
+      },
+      { group: "Returns", label: "AOCI", value: money(figures.aoci), source: filed(latest?.aoci, "AOCI") },
+    );
+  }
+  const year = underwriting.latest;
+  if (year) {
+    if (underwriting.combinedRatioApplies && year.combinedRatio !== null) {
+      facts.push({
+        group: "Underwriting",
+        label: "Combined ratio",
+        value: `${pct(year.combinedRatio)} ${year.label}: losses ${pct(year.lossRatio)}, expenses ${pct(year.expenseRatio)}${underwriting.medianCombinedRatio !== null ? `; ${underwriting.medianYears}-year median ${pct(underwriting.medianCombinedRatio)}` : ""}`,
+        source: derived("(Claims + acquisition costs + other underwriting expense) ÷ premiums earned"),
+      });
+      if (year.priorYearDevelopmentRatio !== null) {
+        facts.push({
+          group: "Underwriting",
+          label: "Prior-year reserve development",
+          value: `${(year.priorYearDevelopmentRatio * 100).toFixed(1)} points of premium (${year.priorYearDevelopmentRatio <= 0 ? "favourable" : "adverse"}); accident-year combined ratio ${pct(year.accidentYearCombinedRatio)}`,
+          source: derived("Prior-year claims and claim adjustment expense ÷ premiums earned"),
+        });
+      }
+    }
+    if (year.premiumsGrowth !== null) facts.push({ group: "Underwriting", label: "Premiums earned growth", value: `${pct(year.premiumsGrowth)} ${year.label}`, source: derived("Premiums earned ÷ the same twelve months a year earlier − 1") });
+    if (year.netInvestmentYield !== null) facts.push({ group: "Underwriting", label: "Net investment yield", value: pct(year.netInvestmentYield, 2), source: derived("Net investment income ÷ average investments") });
+    if (year.investmentLeverage !== null) facts.push({ group: "Underwriting", label: "Investments to equity", value: times(year.investmentLeverage, 1), source: derived(`Investments ÷ ${basisLabel}`) });
+  }
+  facts.push(
+    { group: "Assumptions", label: "Cost of equity", value: pct(settings.costOfEquity, 2) },
+    { group: "Assumptions", label: `Starting and terminal ${returnLabel}`, value: `${pct(settings.startingReturn)} to ${pct(settings.terminalReturn)} by year ${settings.fadeEndYear}` },
+  );
+  if (results.impliedReturn !== null) facts.push({ group: "Valuation", label: `${returnLabel} the price implies`, value: pct(results.impliedReturn), source: model(`The flat ${returnLabel} at which the excess-return value equals the market value`) });
+  const pb = comps.own.priceToBook;
+  if (finite(pb)) facts.push({ group: "Valuation", label: "Price to book", value: times(pb), source: derived("Share price ÷ book value per share") });
+  if (capital.position) {
+    facts.push({
+      group: "Capital",
+      label: `${CAPITAL_LABEL[capital.basis]} against target`,
+      value: `${stated(capital.basis, capital.position.stated)} against ${stated(capital.basis, capital.position.statedTarget)}: ${money(capital.position.excess)} ${capital.position.excess >= 0 ? "excess" : "shortfall"} (${perShare(capital.excessPerShare)} a share in the value)`,
+      source: derived(capital.basis === "premiumsToEquity" ? "Equity − premiums earned ÷ target premiums to equity" : "Equity − target equity to assets × (total assets − separate account assets)"),
+    });
+  }
+  if (capital.payout) {
+    facts.push({
+      group: "Capital",
+      label: "Buyback capacity, next year",
+      value: `${money(capital.payout.buybacks)}${capital.payout.shareOfMarketValue !== null ? `, ${pct(capital.payout.shareOfMarketValue)} of the market value` : ""}`,
+      source: model("Excess equity today + next year's earnings above what growth at the target needs − dividends at today's rate"),
+    });
+  }
+  return facts;
+}
+
+// ── The filing check's 13 figures (runbook section 5, "S4 Insurers"), from the last fiscal year ──
+
+const lastYearOf = (company: CompanyFinancials): InsurerStatement | null => sectorOf(company.sector, "insurer")?.annual.at(-1) ?? null;
+type InsurerLineKey = Exclude<keyof InsurerStatement, "date" | "period" | "fiscalYear">;
+const lineOfLastYear = (id: InsurerLineKey, label: string): KindFilingFigure => ({ id, label, read: (company) => lastYearOf(company)?.[id] ?? null });
+const asDerived = (value: number | null, formula: string): SourcedValue | null => (value === null ? null : { value, source: { kind: "derived", formula } });
+
+export const INSURER_FILING_FIGURES: KindFilingFigure[] = [
+  lineOfLastYear("premiumsEarned", "Premiums earned"),
+  lineOfLastYear("claimsIncurred", "Claims incurred"),
+  lineOfLastYear("acquisitionCosts", "Acquisition costs"),
+  lineOfLastYear("netInvestmentIncome", "Net investment income"),
+  lineOfLastYear("netIncomeToCommon", "Net income to common"),
+  { id: "dilutedShares", label: "Diluted shares", read: (company) => company.annual.incomeStatements.at(-1)?.weightedAverageSharesOutDiluted ?? null },
+  { id: "dilutedEps", label: "Diluted EPS", read: (company) => company.annual.incomeStatements.at(-1)?.epsDiluted ?? null },
+  { id: "totalAssets", label: "Total assets", read: (company) => company.annual.balanceSheets.at(-1)?.totalAssets ?? null },
+  lineOfLastYear("investments", "Investments"),
+  lineOfLastYear("reserves", "Reserves"),
+  {
+    id: "commonEquity",
+    label: "Common equity",
+    read: (company) => {
+      const statement = lastYearOf(company);
+      if (!statement) return null;
+      return statement.commonEquity ?? asDerived(commonEquityOf(statement, company), "Total stockholders' equity − preferred stock");
+    },
+  },
+  lineOfLastYear("aoci", "AOCI"),
+  {
+    id: "combinedRatio",
+    label: "Combined ratio",
+    read: (company) => {
+      const statement = lastYearOf(company);
+      if (!statement) return null;
+      if (statement.combinedRatio) return statement.combinedRatio;
+      const premiums = v(statement.premiumsEarned);
+      const claims = v(statement.claimsIncurred);
+      const acquisition = v(statement.acquisitionCosts);
+      const other = v(statement.otherUnderwritingExpense);
+      if (premiums === null || premiums <= 0 || claims === null || (acquisition === null && other === null)) return null;
+      return asDerived((claims + (acquisition ?? 0) + (other ?? 0)) / premiums, "(Claims + acquisition costs + other underwriting expense) ÷ premiums earned");
+    },
+  },
+];
+
+// ── Precedents ───────────────────────────────────────────────────────────────
+
+/** Insurer deals' P/B and P/E quartiles applied to the company's own book and earnings per share. */
+export function insurerPrecedents(deals: KindDeal[], figures: InsurerFigures | null): { deals: number; priceToBook: PeerRange | null; priceEarnings: PeerRange | null } {
+  const insurer = deals.filter((deal) => deal.kind === "insurer");
+  return {
+    deals: insurer.length,
+    priceToBook: peerRange(insurer.map((deal) => deal.multiples.priceToBook ?? null), figures?.bookPerShare ?? null),
+    priceEarnings: peerRange(insurer.map((deal) => deal.multiples.priceEarnings ?? null), figures?.earningsPerShare ?? null),
+  };
+}
+
+// ── The spec ─────────────────────────────────────────────────────────────────
+
+export const insurerSpec: KindSpec<InsurerSettings, InsurerResults> = {
   kind: "insurer",
   tabs: { value: "Excess return", fourth: "Underwriting" },
-  built: false,
-  defaults: notBuilt,
-  evaluate: notBuilt,
-  headline: notBuilt,
-  footballRows: notBuilt,
-  compsMultiples: [],
-  peerFigures: notBuilt,
-  outputChecks: notBuilt,
-  filingCheckFigures: [],
-  memoFacts: notBuilt,
-  shareFigures: notBuilt,
+  built: true,
+  defaults: insurerDefaults,
+  evaluate: evaluateInsurer,
+  headline: (results) => ({ perShare: results.headline.perShare, method: results.headline.method, low: results.headline.low, high: results.headline.high }),
+  footballRows: insurerFootballRows,
+  compsMultiples: INSURER_MULTIPLES,
+  peerFigures: (company, price) => figuresAtPrice(insurerFigures(company), price),
+  outputChecks: insurerOutputChecks,
+  filingCheckFigures: INSURER_FILING_FIGURES,
+  memoFacts: (results, company) => insurerMemoFacts(results, company),
+  shareFigures: (company, results, quote): KindShareFigures => {
+    void company;
+    void quote;
+    const own = results.comps.own;
+    return { priceEarnings: own.priceEarnings ?? null, priceToBook: own.priceToBook ?? null, dividendYield: own.dividendYield ?? null, returnOnEquity: results.figures?.roe.returnOnBook ?? null };
+  },
 };
