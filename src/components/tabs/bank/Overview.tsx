@@ -97,6 +97,7 @@ export function BankOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
         lead
         title={valueTitle(results, name, quote)}
         description={`${chartRows.length ? "Value per share by method. The tick marks the value on the settings in use, or the median of the peers or deals. Select a bar to see how its figure is reached. " : ""}${BANK_TERMS}`}
+        descriptionSummary={chartRows.length ? "The chart, and what ROTCE, P/TBV and CET1 are" : "What ROTCE, P/TBV and CET1 are"}
         actions={
           <>
             <TextButton onClick={() => onOpen("dcf")}>Open the excess return valuation</TextButton>
@@ -157,7 +158,7 @@ export function BankOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
           title={count === 0 ? "The filings supplied every bank line the value needs, and every check on it passes" : `${count} ${count === 1 ? "thing" : "things"} to know about this bank's figures`}
           source="Source: checks made when the filings were read, when the starting assumptions were set, and on the value they give."
         >
-          <ul className="max-w-[78ch] space-y-2 [overflow-wrap:anywhere]">
+          <ul className="max-w-[78ch] space-y-2">
             {review && (
               <li>
                 <Notice tone="warning">
@@ -186,7 +187,7 @@ export function BankOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
               <summary className="cursor-pointer font-semibold">
                 {info.length} {info.length === 1 ? "note" : "notes"} on how the filings were read
               </summary>
-              <ul className="mt-2 space-y-2 [overflow-wrap:anywhere]">
+              <ul className="mt-2 space-y-2">
                 {info.map((warning, i) => (
                   <li key={`${warning.code}-${warning.line ?? ""}-${warning.period ?? ""}-${i}`}>
                     <Notice>{warning.message}</Notice>

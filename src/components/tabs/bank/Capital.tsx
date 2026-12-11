@@ -65,6 +65,7 @@ export function BankCapital() {
             Capital above the target the payout holds can be returned today; the excess return adds it to the value once, at face. {TCE_DEFINITION}
           </span>
         }
+        descriptionSummary="What CET1 and tangible common equity are"
         source={filings}
       >
         <div className="mb-3 max-w-[78ch]">
