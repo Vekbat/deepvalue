@@ -13,7 +13,7 @@ import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
 import type { SegmentLine } from "@/data/sector";
 import { median } from "@/engines/equity";
-import type { PartsFamily, PartsPeerMultiples, PartsResults } from "@/workspace/kinds/parts";
+import { rangeEnd, type PartsFamily, type PartsPeerMultiples, type PartsResults } from "@/workspace/kinds/parts";
 import type { KindBenchmarkFigures, KindCheck, KindMemoFact, KindPeerFigures } from "@/workspace/kinds/types";
 import { longDate, perShare, type FigureKind } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
@@ -450,17 +450,22 @@ export function benchmarkTables(results: PartsResults, benchmarks: Record<string
     if (reference && reading.median === null && reading.range && g.leaveOut) {
       const r = reading.range;
       const listed = reading.values.map((x) => x.ticker).join(", ");
+      // An end that carries more than the fee business says so beside it, as the peer's own row does.
+      const endNote = (value: number): string => {
+        const at = reading.values.find((x) => x.value === value);
+        return at && g.caveats?.[at.ticker] ? ` (${at.ticker}: ${g.caveats[at.ticker]!.split(":")[0]})` : "";
+      };
       rows.push(
-        { key: "low", label: "Lowest", style: "total", cells: [modelCell(r.low, "multiple", `The lowest ${g.figureLabel} of ${listed}.`, 2), null] },
-        { key: "high", label: "Highest", style: "total", cells: [modelCell(r.high, "multiple", `The highest ${g.figureLabel} of ${listed}.`, 2), null] },
+        { key: "low", label: `Lowest${endNote(r.low)}`, style: "total", cells: [modelCell(r.low, "multiple", `The lowest ${g.figureLabel} of ${listed}.`, 2), null] },
+        { key: "high", label: `Highest${endNote(r.high)}`, style: "total", cells: [modelCell(r.high, "multiple", `The highest ${g.figureLabel} of ${listed}.`, 2), null] },
         { key: "spread", label: "Spread", cells: [modelCell(r.spread, "percent", "Highest ÷ lowest − 1: how far apart they are.", 0), null] },
       );
       return {
         id: `parts-comps-benchmark-${id}`,
         title:
           reading.values.length > 1
-            ? `Beside it, not used: ${g.label.toLowerCase()}' ${g.figureLabel}s, ${r.low.toFixed(2)}x to ${r.high.toFixed(2)}x (a spread of ${(r.spread * 100).toFixed(0)}%), fewer than ${g.minimum}`
-            : `Beside it, not used: one other ${g.figureLabel}, ${r.low.toFixed(2)}x, fewer than ${g.minimum}`,
+            ? `Beside it, not used: ${g.label.toLowerCase()}' ${g.figureLabel}s, ${rangeEnd(reading, r.low)} to ${rangeEnd(reading, r.high)}, a spread of ${(r.spread * 100).toFixed(0)}%, fewer than ${g.minimum}`
+            : `Beside it, not used: one other ${g.figureLabel}, ${rangeEnd(reading, r.low)}, fewer than ${g.minimum}`,
         description: `${g.why} Fewer than ${g.minimum} have one, so no median is taken: ${parts.join(", ")} ${parts.length === 1 ? "is" : "are"} valued on the figure above, and these are shown as a range.`,
         rows,
         columns: BENCHMARK_COLUMNS(g.figureLabel),

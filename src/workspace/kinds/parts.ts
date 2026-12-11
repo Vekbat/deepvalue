@@ -359,7 +359,8 @@ export function readBenchmark(id: BenchmarkId, context: KindContext | null): Ben
   const midWith = mid !== null && excludedValues.length ? median([...sorted, ...excludedValues.map((x) => x.value)]) : null;
   const withExcluded = midWith !== null ? { median: midWith, values: excludedValues } : null;
   const multiple = mid !== null ? mid * group.scale : null;
-  const listed = values.map((x) => `${x.ticker} ${two(x.value)}x`).join(", ");
+  // Each figure with what it carries beyond the fee business, wherever it is read (BX's includes its recurring carry).
+  const listed = values.map((x) => `${x.ticker} ${two(x.value)}x${group.caveats?.[x.ticker] ? ` (${group.caveats[x.ticker]!.split(":")[0]})` : ""}`).join(", ");
   const dates = [...new Set(values.map((x) => x.priceAsOf).filter((d): d is string => !!d))].sort();
   const dated = dates.length ? `; saved figures at prices of ${dates.join(", ")}` : "";
   const basis =
@@ -399,14 +400,18 @@ const capitalize = (text: string): string => `${text.charAt(0).toUpperCase()}${t
  * A range shown beside, not used, in a note's few words: its ends, each end's caveat where it has one (BX's 21.96x
  * includes its recurring carry), and "see Comps" for every figure.
  */
+/** One end of a range, with its caveat where the peer at that end has one: "21.96x (BX's includes its recurring carry)". */
+export function rangeEnd(reading: BenchmarkReading, value: number): string {
+  const g = reading.group;
+  const at = reading.values.find((x) => x.value === value);
+  const caveat = at && g.caveats?.[at.ticker] ? ` (${at.ticker}'s ${g.caveats[at.ticker]!.split(":")[0]})` : "";
+  return `${two(value)}x${caveat}`;
+}
+
 export function shortRange(reading: BenchmarkReading): string {
   const g = reading.group;
   if (!reading.range) return "";
-  const end = (value: number): string => {
-    const at = reading.values.find((x) => x.value === value);
-    const caveat = at && g.caveats?.[at.ticker] ? ` (${at.ticker}'s ${g.caveats[at.ticker]!.split(":")[0]})` : "";
-    return `${two(value)}x${caveat}`;
-  };
+  const end = (value: number): string => rangeEnd(reading, value);
   const span = reading.values.length > 1 ? `${end(reading.range.low)} to ${end(reading.range.high)}` : end(reading.range.low);
   return `Beside it, not used (fewer than ${g.minimum}): the ${g.label.toLowerCase()}' ${g.figureLabel}s, ${span}; see Comps.`;
 }

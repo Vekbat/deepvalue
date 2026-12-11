@@ -214,7 +214,7 @@ describe("every parts company's tables", () => {
       const used = tables.find((t) => t.id === "parts-comps-benchmark-traditionalManagers")!;
       expect(used.title, ticker).toMatch(/on 17\.18x: 1\.5 times the median EV\/EBITDA of 4 traditional asset managers$/);
       const range = tables.find((t) => t.id === "parts-comps-benchmark-altManagers-reference")!;
-      expect(range.title, ticker).toMatch(/^Beside it, not used: other alternative managers' price-implied FRE multiples, \d+\.\d\dx to \d+\.\d\dx \(a spread of \d+%\), fewer than 3$/);
+      expect(range.title, ticker).toMatch(/^Beside it, not used: other alternative managers' price-implied FRE multiples, \d+\.\d\dx( \([A-Z]+'s [^)]+\))? to \d+\.\d\dx( \([A-Z]+'s [^)]+\))?, a spread of \d+%, fewer than 3$/);
       expect(range.rows.map((row) => row.key), ticker).toEqual(expect.arrayContaining(["low", "high", "spread"]));
       expect(range.rows.find((row) => row.key === "median"), ticker).toBeUndefined();
       expect(range.rows.find((row) => row.key === ticker)!.cells![0]!.display).toBe("Left out");
@@ -482,6 +482,24 @@ describe("the fee business LBO's years (design fix 17)", () => {
       expect(lboYearTable(c.results).rows.find((r) => r.key === "leverage")!.label, ticker).toBe("Debt to earnings");
     }
     expect(phoneYearKeys(byTicker("BRK-B").results)).toEqual([]);
+  });
+});
+
+describe("BX's implied fee multiple wherever it shows (banker item a)", () => {
+  it("is labelled as including its recurring carry in the readings, the range ends, the implied row and the peer rows", () => {
+    const kkr = byTicker("KKR");
+    const facts = JSON.stringify(kkr.results);
+    expect(facts).toMatch(/BX 21\.\d\dx \(includes its recurring carry\)/);
+    for (const ticker of ["APO", "ARES"]) {
+      const c = byTicker(ticker);
+      const tables = benchmarkTables(c.results, c.data.context.reference.benchmarks);
+      const range = tables.find((t) => t.rows.some((r) => r.key === "high"))!;
+      expect(range.title, ticker).toMatch(/21\.\d\dx \(BX's includes its recurring carry\)/);
+      expect(range.rows.find((r) => r.key === "high")!.label, ticker).toBe("Highest (BX: includes its recurring carry)");
+    }
+    const bx = byTicker("BX");
+    const implied = impliedRows(bx.results, bx.data.quote);
+    expect(implied.find((r) => r.key === "implied")!.label).toBe("Fee-related earnings multiple the price implies (includes its recurring carry)");
   });
 });
 

@@ -333,7 +333,7 @@ export function impliedRows(results: PartsResults, quote: MarketQuote | null): S
     rows.push(
       {
         key: "implied",
-        label: `${implied.inUse !== null ? "Fee-related earnings multiple the price implies" : "Turns on every fee multiple the price implies"}${implied.caveat?.startsWith("an upper bound") ? " (an upper bound)" : ""}`,
+        label: `${implied.inUse !== null ? "Fee-related earnings multiple the price implies" : "Turns on every fee multiple the price implies"}${implied.caveat ? ` (${implied.caveat.split(":")[0]})` : ""}`,
         style: "total",
         cells: [
           modelCell(implied.implied, "multiple", `${formula}${implied.caveat ? ` It ${implied.caveat.replace(/^an /, "is an ")}.` : ""}`, 2),
