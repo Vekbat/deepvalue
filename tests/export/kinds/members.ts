@@ -1,6 +1,6 @@
 // Every saved member of a kind as its page opens on it, loaded as the server loads it (assembleKindWorkspace: the
 // saved risk-free rate, the peers' levered beta, the starting peers' saved figures, the kind's deals), evaluated on the
-// spec's defaults, with the workbook built from exactly what the page's export button hands its builder. The loader is
+// spec's defaults, with the workbook built from exactly what the page's export button hands its builder (buttonInputs). The loader is
 // server-only: a test file that imports this mocks "server-only" first.
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -12,7 +12,8 @@ import { buildInsurerWorkbook, type InsurerWorkbookInput } from "@/export/kinds/
 import { buildPartsWorkbook, type PartsWorkbookInput } from "@/export/kinds/parts";
 import { buildReitWorkbook, type ReitWorkbookInput } from "@/export/kinds/reit";
 import type { WorkbookModel } from "@/export/model";
-import { kindTabs, specFor } from "@/workspace/kinds";
+import { bankExportInput, insurerExportInput, partsExportInput, reitExportInput, type KindPage } from "@/export/kinds/buttonInputs";
+import { specFor } from "@/workspace/kinds";
 import type { BankResults } from "@/workspace/kinds/bank";
 import type { KindWorkspaceData } from "@/workspace/kinds/data";
 import type { InsurerResults } from "@/workspace/kinds/insurer";
@@ -54,68 +55,26 @@ export async function loadMember(kind: SectorKind, ticker: string): Promise<Memb
   return { ticker, kind, snapshot, data, results, headline: spec.headline(results) };
 }
 
-/** What each kind's export button passes its builder, with the page's notes, field notes and reference rates. */
-export function bankInput(m: Member, results = m.results as BankResults): BankWorkbookInput {
+/** The page as the kind's provider holds it when it opens on the member, with no edits: what the export button reads. */
+export function pageOf<Results>(m: Member, results = m.results as Results): KindPage<Results> {
   return {
+    kind: m.kind,
     company: m.snapshot.financials,
     quote: m.snapshot.quote,
     results,
-    peers: { starting: m.data.context.reference.peerFigures, added: [], removed: [] },
-    deals: m.data.context.deals,
-    generatedOn: GENERATED_ON,
+    context: m.data.context,
     notes: m.data.defaults.notes,
-    fieldNotes: m.data.defaults.fieldNotes,
+    defaults: m.data.defaults,
     referenceNotes: m.data.referenceNotes,
-    savedData: true,
+    sources: m.data.sources,
   };
 }
 
-export function insurerInput(m: Member, results = m.results as InsurerResults): InsurerWorkbookInput {
-  return {
-    company: m.snapshot.financials,
-    quote: m.snapshot.quote,
-    results,
-    peerFigures: m.data.context.reference.peerFigures,
-    notes: m.data.defaults.notes,
-    fieldNotes: m.data.defaults.fieldNotes,
-    referenceNotes: m.data.referenceNotes,
-    savedData: true,
-    generatedOn: GENERATED_ON,
-    deals: m.data.context.deals,
-  };
-}
-
-export function reitInput(m: Member, results = m.results as ReitResults): ReitWorkbookInput {
-  return {
-    company: m.snapshot.financials,
-    quote: m.snapshot.quote,
-    results,
-    notes: m.data.defaults.notes,
-    fieldNotes: m.data.defaults.fieldNotes,
-    referenceNotes: m.data.referenceNotes,
-    generatedOn: GENERATED_ON,
-    savedData: true,
-    peerFigures: m.data.context.reference.peerFigures,
-    deals: m.data.context.deals,
-  };
-}
-
-export function partsInput(m: Member, results = m.results as PartsResults): PartsWorkbookInput {
-  return {
-    company: m.snapshot.financials,
-    quote: m.snapshot.quote,
-    results,
-    peerFigures: m.data.context.reference.peerFigures,
-    benchmarks: m.data.context.reference.benchmarks,
-    notes: m.data.defaults.notes,
-    fieldNotes: m.data.defaults.fieldNotes,
-    referenceNotes: m.data.referenceNotes,
-    savedData: true,
-    tabs: kindTabs("parts", m.data.context),
-    generatedOn: GENERATED_ON,
-    deals: m.data.context.deals,
-  };
-}
+/** What each kind's export button passes its builder: the same functions the buttons call, on the page as it opens. */
+export const bankInput = (m: Member, results?: BankResults): BankWorkbookInput => bankExportInput(pageOf(m, results), GENERATED_ON);
+export const insurerInput = (m: Member, results?: InsurerResults): InsurerWorkbookInput => insurerExportInput(pageOf(m, results), GENERATED_ON);
+export const reitInput = (m: Member, results?: ReitResults): ReitWorkbookInput => reitExportInput(pageOf(m, results), GENERATED_ON);
+export const partsInput = (m: Member, results?: PartsResults): PartsWorkbookInput => partsExportInput(pageOf(m, results), GENERATED_ON);
 
 export function workbookOf(m: Member): WorkbookModel {
   switch (m.kind) {

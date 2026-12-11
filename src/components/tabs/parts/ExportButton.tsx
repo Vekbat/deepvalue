@@ -2,7 +2,7 @@
 
 import { Download } from "lucide-react";
 import { useState } from "react";
-import { kindTabs } from "@/workspace/kinds";
+import { partsExportInput } from "@/export/kinds/buttonInputs";
 import { useParts } from "./useParts";
 
 type Status = "idle" | "working" | "failed";
@@ -19,7 +19,7 @@ const LABEL: Record<Status, string> = {
  * only when pressed.
  */
 export function PartsExportButton() {
-  const { kind, company, quote, results, context, notes, sources } = useParts();
+  const page = useParts();
   const [status, setStatus] = useState<Status>("idle");
 
   const run = async (): Promise<void> => {
@@ -27,17 +27,7 @@ export function PartsExportButton() {
     setStatus("working");
     try {
       const [{ buildPartsWorkbook, partsWorkbookFileName }, { writeWorkbook }] = await Promise.all([import("@/export/kinds/parts"), import("@/export/excel")]);
-      const input = {
-        company,
-        quote,
-        results,
-        peerFigures: context.reference.peerFigures,
-        benchmarks: context.reference.benchmarks,
-        notes,
-        savedData: sources.demoFinancials,
-        tabs: kindTabs(kind, context),
-        generatedOn: new Date().toISOString().slice(0, 10),
-      };
+      const input = partsExportInput(page, new Date().toISOString().slice(0, 10));
       const bytes = await writeWorkbook(buildPartsWorkbook(input));
       const url = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
       const link = document.createElement("a");

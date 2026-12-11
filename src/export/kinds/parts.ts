@@ -461,8 +461,10 @@ function buildFeeLbo(input: PartsWorkbookInput): SheetModel {
     setValue(sheet, "A4", r && !r.ok ? r.reason : "No fee part is valued: there are no fee-related earnings to buy.", { role: "note" });
     return sheet;
   }
-  const assumptions = lboAssumptionRows(results, null, {}, undefined);
-  let row = writeTable(sheet, 4, "Terms", "", { columns: LBO_ASSUMPTION_COLUMNS.slice(0, 1), rows: assumptions.rows.map((entry) => ({ ...entry, cells: entry.cells?.slice(0, 1) })) }) + 1;
+  // The terms with the page's notes on where each comes from (the field notes), marked as on the tab.
+  const assumptions = lboAssumptionRows(results, null, input.fieldNotes ?? {}, undefined);
+  const terms = { columns: LBO_ASSUMPTION_COLUMNS.slice(0, 1), rows: assumptions.rows.map((entry) => ({ ...entry, cells: entry.cells?.slice(0, 1) })) };
+  let row = writeTable(sheet, 4, "Terms", "", terms, assumptions.notes.map(({ mark, text }) => ({ mark, text }))) + 1;
   row = writeTable(sheet, row, "Entry, exit and the return", moneyUnit(), { columns: LBO_SUMMARY_COLUMN, rows: lboSummaryRows(results, quote) }) + 1;
   writeTable(sheet, row, "Year by year", moneyUnit(), years);
   return sheet;
