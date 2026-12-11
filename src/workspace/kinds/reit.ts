@@ -280,6 +280,14 @@ const INTANGIBLES_INSIDE_REAL_ESTATE: Record<string, string> = {
     "Welltower's balance sheet lists \"Acquired lease intangibles 2,845,686\" (thousands, at cost) under real property owned, and net real property owned is after their amortization; only goodwill is outside it (10-K for fiscal 2025, 0000766704-26-000010)",
 };
 
+/**
+ * REITs whose gains on selling real estate (the REIT line) sit inside operating income on a line of their own,
+ * besides the gains on other assets the base statements read: EBITDA leaves out both.
+ */
+const REAL_ESTATE_GAINS_IN_OPERATING_INCOME: Record<string, string> = {
+  WY: "Weyerhaeuser's operating income includes its \"Gain on sale of timberlands\" (266m in 2025, 84m in 2023) on a line of its own (10-K for fiscal 2025, 0001193125-26-051422)",
+};
+
 /** One period's figures: the REIT lines first, the base statements where a line is absent. */
 function readPeriod(
   sector: ReitStatement | null,
@@ -299,11 +307,18 @@ function readPeriod(
 
   // EBITDA for real estate: the base EBITDA less gains on sale inside operating income, plus impairments inside it.
   const baseEbitda = income?.ebitda ?? null;
-  const gainInside = value(income?.gainOnDisposal);
+  const realEstateGain = REAL_ESTATE_GAINS_IN_OPERATING_INCOME[ticker] ? value(line("gainsOnSale")) : null;
+  const disposalGain = value(income?.gainOnDisposal);
+  const gainInside = disposalGain === null && realEstateGain === null ? null : (disposalGain ?? 0) + (realEstateGain ?? 0);
   const impairmentInside = value(income?.impairmentCharges);
   const ebitda =
     baseEbitda && (gainInside !== null || impairmentInside !== null)
-      ? derived(baseEbitda.value - (gainInside ?? 0) + (impairmentInside ?? 0), "EBITDA − gains on disposal inside operating income + impairments inside it")
+      ? derived(
+          baseEbitda.value - (gainInside ?? 0) + (impairmentInside ?? 0),
+          realEstateGain === null
+            ? "EBITDA − gains on disposal inside operating income + impairments inside it"
+            : `EBITDA − gains on disposal inside operating income − gains on selling real estate ${money(realEstateGain)} (${REAL_ESTATE_GAINS_IN_OPERATING_INCOME[ticker]}) + impairments inside it`,
+        )
       : baseEbitda;
 
   const debt =

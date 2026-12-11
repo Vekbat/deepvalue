@@ -254,6 +254,21 @@ describe("checks and the pages' figures", () => {
     expect(readReit(withIntangibles("SPG")).figures.intangibleAssets).toBe(908.7e6);
   });
 
+  it("leaves WY's gain on selling timberlands out of EBITDA, as its operating income carries it", () => {
+    const as = (ticker: string) => {
+      const company = spgCompany();
+      const lines = sectorOf(company.sector, "reit")!;
+      company.identity = { ...company.identity, ticker };
+      const gain = { value: 266e6, source: { kind: "derived" as const, formula: "Illustrative" } };
+      company.sector = { ...lines, ltm: null, annual: lines.annual.map((year) => ({ ...year, gainsOnSale: gain })) };
+      return company;
+    };
+    const wy = readReit(as("WY"));
+    const spg = readReit(as("SPG"));
+    expect(spg.figures.ebitda! - wy.figures.ebitda!).toBeCloseTo(266e6, 0);
+    expect(wy.sources.ebitda?.source.kind === "derived" && wy.sources.ebitda.source.formula).toContain("gains on selling real estate $266m");
+  });
+
   it("gives memo facts in groups, and the first page P/FFO in the P/E column", () => {
     const company = spgCompany();
     const { results } = run(company, quote(180), bare("SPG", "Retail REITs"));
