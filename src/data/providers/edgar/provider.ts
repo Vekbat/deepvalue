@@ -34,7 +34,7 @@ import {
 import { joinStubs, type StubJoin } from "../../mapping/successions";
 import { SEGMENT_PREDECESSORS, supplementsFor, type SupplementRule } from "../../mapping/supplements";
 import type { EdgarClient } from "./client";
-import { FilingInstanceReader, type FilingToRead } from "./instance";
+import { FilingInstanceReader, type FilingFacts, type FilingToRead } from "./instance";
 
 const HOUR = 3_600_000;
 /** The ticker list changes rarely; filings arrive through the day. */
@@ -163,6 +163,66 @@ export function latestFiledPeriod(submissions: SubmissionsJson): string | null {
   return latest;
 }
 
+/** Earnings per share, or from continuing operations (Kimco, Regency tag only that). */
+const EPS_TAG = /^(EarningsPerShare(Basic|Diluted|BasicAndDiluted)|IncomeLossFromContinuingOperationsPer(Basic|Diluted|BasicAndDiluted)Share)$/;
+
+/**
+ * A filing's own XBRL instance as company facts: its non-dimensional us-gaap, dei and srt figures, one row per
+ * concept, unit and period (a period it states twice with different values is dropped).
+ */
+export function instanceAsCompanyFacts(read: FilingFacts, entityName?: string): CompanyFactsJson {
+  const out: CompanyFactsJson = { entityName, facts: {} };
+  const seen = new Map<string, number | null>();
+  for (const fact of read.facts) {
+    if (fact.value === null || !fact.unit || Object.keys(fact.dimensions ?? {}).length) continue;
+    const [taxonomy, name] = fact.concept.split(":");
+    if (!taxonomy || !name || !/^(us-gaap|dei|srt)$/.test(taxonomy)) continue;
+    const key = `${fact.concept}|${fact.unit}|${fact.start ?? ""}|${fact.end}`;
+    if (seen.has(key)) {
+      if (seen.get(key) !== fact.value) seen.set(key, null);
+      continue;
+    }
+    seen.set(key, fact.value);
+  }
+  for (const [key, value] of seen) {
+    if (value === null) continue;
+    const [concept, unit, start, end] = key.split("|") as [string, string, string, string];
+    const [taxonomy, name] = concept.split(":") as [string, string];
+    const entry = ((out.facts[taxonomy] ??= {})[name] ??= { units: {} });
+    (entry.units![unit] ??= []).push({
+      ...(start ? { start } : {}),
+      end,
+      val: value,
+      accn: read.accession,
+      fy: null,
+      fp: null,
+      form: read.form,
+      filed: read.filed,
+      note: "is read from the filing's own XBRL instance: the SEC's company facts do not list this filing",
+    });
+  }
+  return out;
+}
+
+/** How many of a filing's figures the company's own filings also state, and how many agree (for a refusal's note). */
+function factsOfFilingTally(accession: string, part: CompanyFactsJson, own: CompanyFactsJson): { agreed: number; compared: number } {
+  let compared = 0;
+  let agreed = 0;
+  for (const [tag, entry] of Object.entries(part.facts["us-gaap"] ?? {})) {
+    for (const [unit, rows] of Object.entries(entry.units ?? {})) {
+      const ownRows = own.facts?.["us-gaap"]?.[tag]?.units?.[unit] ?? [];
+      for (const row of rows.filter((r) => r.accn === accession)) {
+        const same = ownRows.filter((other) => other.end === row.end && (other.start ?? "") === (row.start ?? ""));
+        if (same.length === 0) continue;
+        compared += 1;
+        const rounding = row.val % 1_000_000 === 0 ? 550_000 : 0;
+        if (same.some((other) => Math.abs(other.val - row.val) <= Math.max(Math.abs(row.val) * 0.005, rounding))) agreed += 1;
+      }
+    }
+  }
+  return { agreed, compared };
+}
+
 /**
  * The facts of one filing as a co-registrant's company facts hold them, if they are the company's own:
  * they include earnings per share (a subsidiary that files with its parent reports none), and where they
@@ -186,7 +246,7 @@ export function factsOfFiling(
         const keep = rows.filter((row) => row.accn === accession);
         if (keep.length === 0) continue;
         ((part.facts[taxonomy] ??= {})[tag] ??= { ...entry, units: {} }).units![unit] = keep;
-        if (taxonomy === "us-gaap" && /^EarningsPerShare(Basic|Diluted)$/.test(tag)) hasEps = true;
+        if (taxonomy === "us-gaap" && EPS_TAG.test(tag)) hasEps = true;
         const ownRows = own.facts?.[taxonomy]?.[tag]?.units?.[unit] ?? [];
         for (const row of keep) {
           const same = ownRows.filter((other) => other.end === row.end && (other.start ?? "") === (row.start ?? ""));
@@ -338,7 +398,14 @@ export class EdgarProvider implements FinancialsProvider {
       : ownFacts;
     const stubs = SUCCESSOR_STUBS[match.cik];
     const joined = stubs ? joinStubs(withPredecessor, stubs).facts : withPredecessor;
-    const { facts: companyFacts, recovered } = await this.recoverMisfiledFilings(match.cik, submissions, joined);
+    const { facts: recoveredFacts, recovered } = await this.recoverMisfiledFilings(match.cik, submissions, joined);
+    // A bank's, insurer's, REIT's or sum-of-the-parts company's latest 10-Qs that the SEC's company facts do not list
+    // at all (Citigroup's 2026 quarters) are read from the filings' own XBRL. Operating companies are not.
+    const unlisted =
+      kindOf({ ticker: symbol, cik: match.cik, sic: submissions.sic ?? null }) === "operating"
+        ? { facts: recoveredFacts, filled: [], refused: [] }
+        : await this.fillUnlistedFilings(match.cik, submissions, recoveredFacts);
+    const companyFacts = unlisted.facts;
     const { facts, applied } = await this.supplement(supplementsFor(symbol), match.cik, submissions, companyFacts);
 
     const identity: CompanyIdentity = {
@@ -370,6 +437,20 @@ export class EdgarProvider implements FinancialsProvider {
     }
     if (predecessor) financials.warnings.push({ code: "successor-issuer", severity: "info", message: predecessor.note });
     if (stubs) financials.warnings.push({ code: "successor-stubs-joined", severity: "info", message: stubs.note });
+    for (const { accession, form, agreed, compared } of unlisted.filled) {
+      financials.warnings.push({
+        code: "filing-read-from-instance",
+        severity: "info",
+        message: `The SEC's company facts do not list ${form} ${accession}. Its figures are read from the filing's own XBRL; ${agreed} of the ${compared} figures it shares with the company's other filings agree.`,
+      });
+    }
+    for (const { accession, form, agreed, compared } of unlisted.refused) {
+      financials.warnings.push({
+        code: "latest-filing-not-read",
+        severity: "info",
+        message: `The SEC's company facts do not list ${form} ${accession}, and its own XBRL was not taken: ${agreed} of the ${compared} figures it shares with the company's other filings agree (90% needed), or it states no earnings per share.`,
+      });
+    }
     for (const { accession, form, cik } of recovered) {
       financials.warnings.push({
         code: "filing-recovered",
@@ -479,6 +560,56 @@ export class EdgarProvider implements FinancialsProvider {
       out.push({ accession: filing.accession, form: filing.form, filed: filing.filed, figures: cashFlowFigures(structure, read.facts) });
     }
     return out;
+  }
+
+  /**
+   * The company's own 10-Ks and 10-Qs that the SEC's company facts still do not list, for periods later than every
+   * filing they do list, read from each filing's XBRL instance. Kept only on the co-filer test (factsOfFiling):
+   * earnings per share, and 90% agreement with the company's own figures.
+   */
+  private async fillUnlistedFilings(
+    cik: string,
+    submissions: SubmissionsJson,
+    facts: CompanyFactsJson,
+  ): Promise<{
+    facts: CompanyFactsJson;
+    filled: { accession: string; form: string; agreed: number; compared: number }[];
+    refused: { accession: string; form: string; agreed: number; compared: number }[];
+  }> {
+    const recent = submissions.filings?.recent;
+    const filled: { accession: string; form: string; agreed: number; compared: number }[] = [];
+    const refused: { accession: string; form: string; agreed: number; compared: number }[] = [];
+    if (!recent?.accessionNumber) return { facts, filled, refused };
+    const have = accessionsIn(facts);
+    const rows = recent.accessionNumber.map((accession, i) => ({
+      accession,
+      form: recent.form?.[i] ?? "",
+      filed: recent.filingDate?.[i] ?? "",
+      period: recent.reportDate?.[i] ?? "",
+      xbrl: Boolean(recent.isXBRL?.[i]),
+    }));
+    const latestIn = rows.filter((row) => PERIODIC_FORM.test(row.form) && have.has(row.accession)).reduce((a, row) => (row.period > a ? row.period : a), "");
+    if (!latestIn) return { facts, filled, refused };
+    const candidates = rows
+      .filter((row) => PERIODIC_FORM.test(row.form) && row.xbrl && !have.has(row.accession) && row.period > latestIn)
+      .sort((a, b) => a.period.localeCompare(b.period));
+    const reader = new FilingInstanceReader(this.client);
+    let merged = facts;
+    for (const row of candidates) {
+      const read = await reader.read({ cik, accession: row.accession, form: row.form, filed: row.filed }, (fact) => Object.keys(fact.dimensions ?? {}).length === 0 && fact.value !== null);
+      if (!read) continue;
+      const part = instanceAsCompanyFacts(read, facts.entityName);
+      const found = factsOfFiling(row.accession, part, merged);
+      if (!found) {
+        const tally = factsOfFilingTally(row.accession, part, merged);
+        refused.push({ accession: row.accession, form: row.form, ...tally });
+        continue;
+      }
+      // The whole filing's facts, its cover page (dei) included: it is the company's own filing.
+      merged = mergeFacts(part, merged);
+      filled.push({ accession: row.accession, form: row.form, agreed: found.agreed, compared: found.compared });
+    }
+    return { facts: merged, filled, refused };
   }
 
   /**
