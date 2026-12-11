@@ -46,6 +46,7 @@ export function ReitOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
     high: range.high,
     ...(range.mid !== null ? { mid: range.mid, midLabel: range.method === "comps" || range.method === "precedents" ? "Median" : "Central value" } : {}),
     context: range.method === "market",
+    sample: range.illustrative,
     onSelect: selectCell(`overview-methods/${range.id}/${range.mid !== null ? "mid" : "low"}`),
   }));
 
@@ -88,7 +89,7 @@ export function ReitOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
       <Exhibit
         lead
         title={title}
-        description={`${aside ? `The headline is ${method.charAt(0).toLowerCase()}${method.slice(1)}: ${aside[2]}. ` : ""}${chartRows.length > 0 ? "Value per share by method. The tick marks the central value, or the peers' median. Select a bar to see how its figure is reached. " : ""}${REIT_TERMS}`}
+        description={`${aside ? `The headline is ${method.charAt(0).toLowerCase()}${method.slice(1)}: ${aside[2]}. ` : ""}${chartRows.length > 0 ? "Value per share by method. The tick marks the central value, or the peers' median. Select a bar to see how its figure is reached. " : ""}${chartRows.some((row) => row.sample) ? "Hatched bars are reference bands: peers of other property types, not a value to quote. " : ""}${REIT_TERMS}`}
         actions={
           <>
             <TextButton onClick={() => onOpen("comps")}>Open the comparables</TextButton>

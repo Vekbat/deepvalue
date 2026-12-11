@@ -16,3 +16,11 @@ describe("long words in the REIT views", () => {
     }
   });
 });
+
+describe("the Overview's chart draws a reference band hatched", () => {
+  it("passes a football row's illustrative flag to the chart as a sample bar, and says what hatched bars are", () => {
+    const source = readFileSync(join(process.cwd(), "src/components/tabs/reit/ReitOverview.tsx"), "utf8");
+    expect(source).toContain("sample: range.illustrative,");
+    expect(source).toContain("Hatched bars are reference bands");
+  });
+});

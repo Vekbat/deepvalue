@@ -4,19 +4,28 @@ import { describe, expect, it } from "vitest";
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
 import { fundsFromOperations, ladderOfYears, maturityLadder, nareitFfoOf } from "@/engines/reit";
-import { readReit, REIT_FILING_FIGURES, reitSpec } from "@/workspace/kinds/reit";
+import { COMMODITY_NOI, readReit, REIT_FILING_FIGURES, reitSpec, SHRINKING_NOI, SUBTYPES } from "@/workspace/kinds/reit";
 import { ladderRows } from "@/components/tabs/reit/navTables";
 
 const snapshotOf = async (ticker: string) => (await import(`@/data/demo/${ticker}.json`)).default as unknown as { financials: CompanyFinancials; quote: MarketQuote | null };
-const contextOf = (ticker: string, group: string) => ({
+type PeerFigures = Record<string, number | null>;
+const contextOf = (ticker: string, group: string, peers: Record<string, PeerFigures> = {}) => ({
   ticker,
   group,
   deals: [],
-  reference: { riskFreeRate: 0.045, riskFreeAsOf: "2026-12-07", equityRiskPremium: 0.045, peerBeta: 1, peerBetaBasis: "test", peers: [], peerFigures: {} },
+  reference: {
+    riskFreeRate: 0.045,
+    riskFreeAsOf: "2026-12-07",
+    equityRiskPremium: 0.045,
+    peerBeta: 1,
+    peerBetaBasis: "test",
+    peers: Object.keys(peers),
+    peerFigures: Object.fromEntries(Object.entries(peers).map(([t, figures]) => [t, { ticker: t, name: t, kind: "reit" as const, price: 100, priceAsOf: "2026-12-10", figures }])),
+  },
 });
-const resultsOf = async (ticker: string, group: string) => {
+const resultsOf = async (ticker: string, group: string, peers: Record<string, PeerFigures> = {}) => {
   const { financials, quote } = await snapshotOf(ticker);
-  const context = contextOf(ticker, group) as never;
+  const context = contextOf(ticker, group, peers) as never;
   return { financials, quote, results: reitSpec.evaluate(financials, quote, reitSpec.defaults(financials, quote, context).settings, context) };
 };
 
@@ -155,5 +164,43 @@ describe("WELL's one-off stock compensation, 1,408.7m in the fourth quarter of 2
     const { financials } = await snapshotOf("VTR");
     expect(readReit(financials).figures.oneOffCharges ?? null).toBeNull();
     expect(fundsFromOperations(readReit(financials).figures).bridge.some((line) => line.id === "oneOffCharges")).toBe(false);
+  });
+});
+
+/** Peers of several property types, none of them timber; PLD's own type has three. */
+const PEERS: Record<string, PeerFigures> = Object.fromEntries(
+  ["PLD", "EGP", "STAG", "REXR", "O", "PSA", "AMT", "INVH"].map((t, i) => [t, { evToEbitda: 16 + i, priceToFfo: 14 + i, priceToAffo: 16 + i, impliedCapRate: 0.05 + i * 0.002 }]),
+);
+
+describe("WY: timber keeps the type's growth, and its peers' multiples are a reference band", () => {
+  it("does not apply the falling-NOI rule to timber, whose NOI follows wood prices", async () => {
+    const { financials, quote } = await snapshotOf("WY");
+    const defaults = reitSpec.defaults(financials, quote, contextOf("WY", "Timber REITs") as never);
+    expect(defaults.settings.subtype).toBe("timber");
+    expect(defaults.settings.noiGrowth).toBe(SUBTYPES.timber.noiGrowth);
+    expect(defaults.fieldNotes?.noiGrowth).toContain("the falling-NOI rule is for leased property");
+    expect(COMMODITY_NOI).toEqual(["timber"]);
+    // A leased-property REIT whose NOI fell keeps the rule (ARE).
+    const are = await snapshotOf("ARE");
+    expect(reitSpec.defaults(are.financials, are.quote, contextOf("ARE", "Office REITs") as never).settings.noiGrowth).toBeLessThan(SHRINKING_NOI);
+  });
+
+  it("draws the comparables bars hatched, left out of what the methods agree on; the timberland gain stays out of EBITDA", async () => {
+    const { financials, quote, results } = await resultsOf("WY", "Timber REITs", PEERS);
+    expect(results.evToEbitdaPeers.sameType).toHaveLength(0);
+    const rows = reitSpec.footballRows(results, contextOf("WY", "Timber REITs", PEERS) as never, quote);
+    const comps = rows.filter((row) => row.method === "comps");
+    expect(comps.length).toBeGreaterThan(0);
+    for (const row of comps) {
+      expect(row.illustrative, row.id).toBe(true);
+      expect(row.basis).toContain("a reference band, no timber peer in the index");
+    }
+    expect(rows.find((row) => row.id === "dividendDiscount")?.illustrative).toBeUndefined();
+    expect(results.headline.method).toContain("indicative");
+    const ebitda = readReit(financials).sources.ebitda!.source;
+    expect(ebitda.kind === "derived" && ebitda.formula).toContain("− gains on selling real estate $395m");
+    // A property REIT with peers of its type: solid bars.
+    const pld = await resultsOf("PLD", "Industrial REITs", PEERS);
+    expect(reitSpec.footballRows(pld.results, contextOf("PLD", "Industrial REITs", PEERS) as never, pld.quote).some((row) => row.illustrative)).toBe(false);
   });
 });

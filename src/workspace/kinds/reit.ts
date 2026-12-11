@@ -167,8 +167,14 @@ export const CAP_RATE_FLOOR = 0.04;
 export const CAP_RATE_CAP = 0.1;
 /** Peers of the same property type with an implied cap rate inside the band needed before their median replaces the starting point. */
 export const MIN_CAP_RATE_PEERS = 3;
-/** Trailing NOI growth below this: the defaults' growth is the trailing figure, not the type's long-run growth. */
+/**
+ * Trailing NOI growth below this: the defaults' growth is the trailing figure, not the type's long-run growth. For leased
+ * property only (contracted churn): timber's NOI follows wood and log prices, so a bad year is not a trend and it keeps
+ * the type's default.
+ */
 export const SHRINKING_NOI = -0.03;
+/** Property types the falling-NOI rule does not apply to: their NOI follows commodity prices, not leases. */
+export const COMMODITY_NOI: readonly ReitSubtype[] = ["timber"];
 /** The app's terminal growth (the DCF's default). */
 export const TERMINAL_GROWTH = 0.025;
 export const FORECAST_YEARS = 5;
@@ -952,13 +958,17 @@ export function reitDefaults(company: CompanyFinancials, quote: MarketQuote | nu
   fieldNotes.capRate = start.note;
 
   const trailingNoi = trailingOf(read).noiGrowth;
-  // A REIT whose NOI is falling fast starts from its own last year, not the type's long-run growth.
-  const shrinking = trailingNoi !== null && trailingNoi < SHRINKING_NOI;
+  // A leased-property REIT whose NOI is falling fast starts from its own last year, not the type's long-run growth;
+  // timber, whose NOI follows commodity prices, keeps the type's default.
+  const commodity = COMMODITY_NOI.includes(subtype);
+  const shrinking = !commodity && trailingNoi !== null && trailingNoi < SHRINKING_NOI;
   const growth = shrinking ? trailingNoi : type.noiGrowth;
   fieldNotes.noiGrowth = `${
     shrinking
       ? `The last year's NOI growth, ${pct(trailingNoi)} (acquisitions and sales included): below ${pct(SHRINKING_NOI, 0)}, so it stands in for the ${type.label.toLowerCase()} type's long-run ${pct(type.noiGrowth)}, which a REIT whose NOI is falling this fast is not earning`
-      : `The ${type.label.toLowerCase()} type's long-run same-store NOI growth, ${pct(type.noiGrowth)}, not the last year's${trailingNoi !== null ? ` (${pct(trailingNoi)}, acquisitions and sales included)` : ""}`
+      : commodity && trailingNoi !== null && trailingNoi < SHRINKING_NOI
+        ? `The ${type.label.toLowerCase()} type's long-run growth, ${pct(type.noiGrowth)}. The last year's NOI growth, ${pct(trailingNoi)}, is below ${pct(SHRINKING_NOI, 0)}, but the falling-NOI rule is for leased property: ${type.label.toLowerCase()}'s NOI follows wood and log prices, so one year's fall is the cycle, not a trend`
+        : `The ${type.label.toLowerCase()} type's long-run same-store NOI growth, ${pct(type.noiGrowth)}, not the last year's${trailingNoi !== null ? ` (${pct(trailingNoi)}, acquisitions and sales included)` : ""}`
   }. The NAV capitalises in-place NOI, the basis the peers' implied cap rates are on; this growth sets the Cap rate tab's rows (NAV with in-place NOI a year's growth higher and lower) and the dividend discount's FFO growth.`;
   fieldNotes.recurringCapexShare = finite(read.figures.recurringCapex)
     ? "Recurring capital expenditure is filed, so the filed figure is used and this share is not."
@@ -1362,10 +1372,25 @@ function reitFootballRows(results: ReitResults, context: KindContext, quote: Mar
       high: results.dividendDiscountRange.high!,
     });
   }
+  // Timber with no peer of its type in the index: the peers' multiples are other property types', so their bars are a
+  // reference band, drawn hatched and left out of what the methods agree on, not a value to quote.
+  const reference = !navApplies && results.evToEbitdaPeers.sameType.length === 0;
+  const kind = SUBTYPES[results.subtype].label.toLowerCase();
   for (const bar of COMPS_BARS) {
     if (!navApplies && (bar.id === "impliedCapRate" || bar.id === "priceToNav")) continue;
     const range = valuation.comps[bar.id];
-    if (range && ok(range.low, range.high)) rows.push({ id: bar.id, method: "comps", label: bar.label, basis: `Lower to upper quartile of ${range.statistics.count} ${bar.of}`, low: range.low, mid: range.mid, high: range.high });
+    if (range && ok(range.low, range.high)) {
+      rows.push({
+        id: bar.id,
+        method: "comps",
+        label: bar.label,
+        basis: `Lower to upper quartile of ${range.statistics.count} ${bar.of}${reference ? `: a reference band, no ${kind} peer in the index` : ""}`,
+        low: range.low,
+        mid: range.mid,
+        high: range.high,
+        ...(reference ? { illustrative: true } : {}),
+      });
+    }
   }
   if (navApplies && valuation.precedents.capRate) {
     const r = valuation.precedents.capRate;
