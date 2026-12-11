@@ -40,7 +40,7 @@ export interface InsurerLines {
   discontinuedOperations?: unknown;
 }
 
-/** The warning code the mapping adds for a company whose combined ratio it leaves empty (Loews, Assurant): the views and checks follow it. */
+/** The warning code the mapping adds for a company whose combined ratio it leaves empty (Loews, Assurant, the life insurers, Ameriprise): the views and checks follow it. */
 export const NO_COMBINED_RATIO_WARNING = "insurer-no-combined-ratio";
 
 export const INSURER_LINES: readonly (keyof InsurerLines)[] = [

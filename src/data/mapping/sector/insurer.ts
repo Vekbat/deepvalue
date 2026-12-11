@@ -160,6 +160,20 @@ export const NO_COMBINED_RATIO: Readonly<Record<string, string>> = {
   AIZ: "Assurant's underwriting, selling, general and administrative expenses (one line) also serve its fee income (1.9bn of 12.8bn of revenue in 2025), so a combined ratio on premiums alone would overstate its costs; none is worked out.",
 };
 
+/**
+ * Families whose combined ratio is left empty, and why (UNDERWRITING_FAMILIES leaves them out): the note goes with the
+ * company's statements, as NO_COMBINED_RATIO's does, so the views and the filing check follow the data. None of the
+ * five life insurers' or Ameriprise's FY2025 10-Ks states a combined ratio (the filing check, K7).
+ */
+export const NO_COMBINED_RATIO_FAMILY: Readonly<Partial<Record<InsurerFamily, string>>> = {
+  life: "A life insurer's benefits include the build of its long-duration policy reserves, priced with the investment income on the assets behind them, so losses and expenses against premiums do not measure its underwriting: no combined ratio is worked out, and its 10-K states none.",
+  assetManager:
+    "Ameriprise earns mostly advice and asset-management fees, and its general and administrative expenses serve them rather than the small insurance book its premiums come from: no combined ratio is worked out, and its 10-K states none.",
+};
+
+/** Why the combined ratio is left empty for a company, or null where it is worked out. */
+export const noCombinedRatioReason = (ticker: string, family: InsurerFamily): string | null => NO_COMBINED_RATIO[ticker] ?? NO_COMBINED_RATIO_FAMILY[family] ?? null;
+
 /** Lines the mapping works out from others; never read from a tag. */
 export const DERIVED_ONLY: ReadonlySet<keyof InsurerLines> = new Set<keyof InsurerLines>(["commonEquity", "bookValueExcludingAoci"]);
 
@@ -450,8 +464,7 @@ export function insurerSector(context: SectorContext): SectorBlockOf<"insurer"> 
       });
     }
   }
-  if (noCombinedRatio) {
-    context.warn({ code: NO_COMBINED_RATIO_WARNING, severity: "info", line: "combinedRatio", message: NO_COMBINED_RATIO[context.ticker]! });
-  }
+  const noRatioReason = noCombinedRatioReason(context.ticker, family);
+  if (noRatioReason) context.warn({ code: NO_COMBINED_RATIO_WARNING, severity: "info", line: "combinedRatio", message: noRatioReason });
   return { kind: "insurer", annual, quarterly, ltm };
 }

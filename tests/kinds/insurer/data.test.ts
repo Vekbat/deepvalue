@@ -11,6 +11,8 @@ import {
   issuedLessTreasury,
   ltmDividendsFallback,
   NO_COMBINED_RATIO,
+  NO_COMBINED_RATIO_FAMILY,
+  noCombinedRatioReason,
   type InsurerFamily,
   type InsurerPeriod,
 } from "@/data/mapping/sector/insurer";
@@ -111,6 +113,14 @@ describe("insurer lines: derivations", () => {
     expect(insurerLines({ ...period(lines, {}, "multiline"), noCombinedRatio: true }, context).combinedRatio).toBeNull();
     expect(Object.keys(NO_COMBINED_RATIO).sort()).toEqual(["AIZ", "L"]);
     expect(NO_COMBINED_RATIO.L).toMatch(/CNA/);
+  });
+
+  it("gives the reason a combined ratio is left empty: the company's note, else its family's (life, Ameriprise)", () => {
+    expect(noCombinedRatioReason("L", "multiline")).toMatch(/CNA/);
+    expect(noCombinedRatioReason("AFL", "life")).toMatch(/^A life insurer's benefits/);
+    expect(noCombinedRatioReason("AMP", "assetManager")).toMatch(/^Ameriprise earns mostly/);
+    for (const [ticker, family] of [["PGR", "pc"], ["EG", "reinsurer"], ["AIG", "multiline"]] as const) expect(noCombinedRatioReason(ticker, family), ticker).toBeNull();
+    expect(Object.keys(NO_COMBINED_RATIO_FAMILY).sort()).toEqual(["assetManager", "life"]);
   });
 
   it("replaces a general expense tag that does not fit inside the filer's one underwriting line (Cincinnati)", () => {

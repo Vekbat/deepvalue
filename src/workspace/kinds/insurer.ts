@@ -1090,8 +1090,9 @@ export const INSURER_FILING_FIGURES: KindFilingFigure[] = [
     label: "Combined ratio",
     read: (company) => {
       const statement = lastYearOf(company);
-      // None where the data marks the combined ratio as not meaningful (Loews, Assurant).
-      if (!statement || noCombinedRatioNote(company) !== null) return null;
+      // None for a life insurer or Ameriprise, and none where the data marks the combined ratio as not meaningful
+      // (Loews, Assurant; the mapping marks the life insurers and Ameriprise too).
+      if (!statement || !combinedRatioAppliesTo(insurerFamily(company.identity.ticker, null), company)) return null;
       if (statement.combinedRatio) return statement.combinedRatio;
       const premiums = v(statement.premiumsEarned);
       const claims = v(statement.claimsIncurred);

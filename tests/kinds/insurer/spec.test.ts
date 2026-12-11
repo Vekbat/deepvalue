@@ -120,6 +120,21 @@ describe("a life insurer: book excluding AOCI, equity to assets net of separate 
     expect(results.headline.method).toBe("excess return on book value excluding AOCI");
   });
 
+  it("gives the filing check no combined ratio for a life insurer or Ameriprise, even from lines that would make one", () => {
+    const figure = insurerSpec.filingCheckFigures.find((f) => f.id === "combinedRatio")!;
+    // PGR's own lines give its tagged 87.4%; the same lines under a life insurer's or Ameriprise's ticker give none.
+    expect(figure.read(pgrCompany())?.value).toBe(0.874);
+    for (const ticker of ["AFL", "GL", "MET", "PFG", "PRU", "AMP"]) {
+      const company = pgrCompany();
+      company.identity = { ...company.identity, ticker };
+      expect(figure.read(company), ticker).toBeNull();
+    }
+    // And none where the data carries the mapping's note, whatever the ticker.
+    const noted = pgrCompany();
+    noted.warnings = [...noted.warnings, { code: "insurer-no-combined-ratio", severity: "info", message: "A life insurer's benefits ..." }];
+    expect(figure.read(noted)).toBeNull();
+  });
+
   it("reads P/B ex-AOCI against ROE ex-AOCI across the peers", () => {
     const peered = run(company, quote, withPeers(bare("MET", "Life & Health Insurance"))).results;
     const line = peered.comps.pbOnRoe!;
