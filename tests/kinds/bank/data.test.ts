@@ -291,6 +291,26 @@ describe("bank supplements: cited rules", () => {
     expect(rows.filter((r) => r.end === "2026-09-30").map((r) => r.val)).toEqual([147 * M]);
   });
 
+  // Synchrony's 10-K filed 2026-02-06 (0001601712-26-000006): Synchrony Financial's CET1 13,242m, 12.6% (the bank's 13.7%
+  // adds the subsidiaries member). Its 10-Q filed 2026-10-22 (0001601712-26-000043) recasts the year-end to 14,290m, 13.5%.
+  it("keeps Synchrony Financial's year-end CET1 ratio as its 10-K filed it (12.6%), and each quarter's as its own 10-Q", () => {
+    const rules = BANK_SUPPLEMENTS.filter((r) => r.ticker === "SYF" && r.line === "sector:cet1Ratio");
+    expect(rules.map((r) => r.annualOnly ?? false)).toEqual([true, false]);
+    const basel = { "syf:RegulatoryCapitalRequirementsUnderBankingRegulationsByMeasurementAxis": "syf:BaselIIIMember" };
+    const bank = { ...basel, "srt:ConsolidatedEntitiesAxis": "srt:SubsidiariesMember" };
+    const tenK = filing([fact("us-gaap:CommonEquityTierOneCapitalRatio", 0.126, basel, "pure"), fact("us-gaap:CommonEquityTierOneCapitalRatio", 0.137, bank, "pure")]);
+    const tenQ: SupplementFiling = {
+      accession: "0001601712-26-000043",
+      form: "10-Q",
+      filed: "2026-10-22",
+      facts: [fact("us-gaap:CommonEquityTierOneCapitalRatio", 0.129, basel, "pure", "2026-09-30"), fact("us-gaap:CommonEquityTierOneCapitalRatio", 0.135, basel, "pure")],
+    };
+    const { facts } = applySupplements({ facts: {} }, rules, [tenK, tenQ]);
+    const rows = facts.facts["us-gaap"]![sectorTag("cet1Ratio")]!.units!.pure!;
+    expect(rows.filter((r) => r.end === "2025-12-31").map((r) => r.val)).toEqual([0.126]);
+    expect(rows.filter((r) => r.end === "2026-09-30").map((r) => r.val)).toEqual([0.129]);
+  });
+
   // Northern Trust's 10-Q filed 2026-10-29 (0000073124-26-000066): intangibles by class; software is not deducted.
   it("reads Northern Trust's other intangibles by class, leaving out capitalised software", () => {
     const cls = (member: string) => ({ "us-gaap:FiniteLivedIntangibleAssetsByMajorClassAxis": member });

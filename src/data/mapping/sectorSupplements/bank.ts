@@ -33,16 +33,26 @@ const LABELS: Record<CapitalLine, string> = {
 
 const read = (concept: string | string[], dimensions?: Record<string, string>): ConceptRead => ({ concept, ...(dimensions ? { dimensions } : {}) });
 
-/** The capital lines one company's filings give, each read for the holding company. */
-function capital(ticker: string, reads: Partial<Record<CapitalLine, ConceptRead[]>>, why: string): SupplementRule[] {
+/**
+ * The capital lines one company's filings give, each read for the holding company. Options: read the annual reports
+ * only, or periods to a date; and the approach, where a filer's binding ratio is the advanced one (the label says so).
+ */
+function capital(
+  ticker: string,
+  reads: Partial<Record<CapitalLine, ConceptRead[]>>,
+  why: string,
+  options: Pick<SupplementRule, "annualOnly" | "through"> & { approach?: "advanced" } = {},
+): SupplementRule[] {
+  const { approach, ...limits } = options;
   return (Object.entries(reads) as [CapitalLine, ConceptRead[]][]).map(([line, concepts]) => ({
     ticker,
     line: `sector:${line}` as const,
     read: concepts,
     combine: "first" as const,
     mode: "fill" as const,
-    label: LABELS[line],
+    label: approach === "advanced" ? LABELS[line].replace("on the standardised approach", "on the advanced approach, the one that binds") : LABELS[line],
     why,
+    ...limits,
     ...(line === "cet1Ratio" || line === "requiredCet1Ratio" ? { unit: "pure" as const } : {}),
   }));
 }
@@ -70,6 +80,14 @@ const LOAN_CLASS ="us-gaap:FinancingReceivableRecordedInvestmentByClassOfFinanci
 export const CARD_BALANCES = "Loans: card balances (card member loans and card member receivables) and other loans, before reserves";
 
 const ENTITY_AXIS_NOTE ="The SEC's company facts leave out every figure with a dimension, and the holding company's capital carries one";
+
+/** Synchrony Financial's capital, on an axis of its own (Basel III); the bank's figures add the subsidiaries member. */
+const SYF_BASEL = ["syf:RegulatoryCapitalRequirementsUnderBankingRegulationsByMeasurementAxis", "syf:RegulatoryCapitalRequirementsUndersByMeasurementAxis"];
+const SYF_CAPITAL: Partial<Record<CapitalLine, ConceptRead[]>> = {
+  cet1Capital: SYF_BASEL.map((axis) => read(CET1, { [axis]: "syf:BaselIIIMember" })),
+  cet1Ratio: SYF_BASEL.map((axis) => read(RATIO, { [axis]: "syf:BaselIIIMember" })),
+};
+const SYF_CAPITAL_NOTE = `${ENTITY_AXIS_NOTE}: Synchrony tags it on an axis of its own (Basel III), the bank's figures adding the subsidiaries member. 10-K filed 2026-02-06 (0001601712-26-000006): Synchrony Financial's CET1 13,242m, 12.6% (Synchrony Bank's 13.7% not used). Risk-weighted assets are not tagged, so they are worked out from the two; the requirement is tagged only as the 4.5% minimum.`;
 
 export const BANK_SUPPLEMENTS: SupplementRule[] = [
   // ── Money-centre banks ─────────────────────────────────────────────────────
@@ -250,20 +268,12 @@ export const BANK_SUPPLEMENTS: SupplementRule[] = [
     { cet1Ratio: [read("cof:CommonEquityTierOneCapitaltoRiskWeightedAssets")] },
     "Capital One tags its CET1 ratio under its own concept, which the SEC's company facts leave out (its CET1 capital is tagged without a dimension and read from the company facts). 10-K filed 2026-02-19 (0000927628-26-000024): the company's 14.3% on 73,048m of CET1 (Capital One N.A.'s 13.4% carries a legal-entity member and is not used). Risk-weighted assets are worked out from the two.",
   ),
-  ...capital(
-    "SYF",
-    {
-      cet1Capital: [
-        read(CET1, { "syf:RegulatoryCapitalRequirementsUnderBankingRegulationsByMeasurementAxis": "syf:BaselIIIMember" }),
-        read(CET1, { "syf:RegulatoryCapitalRequirementsUndersByMeasurementAxis": "syf:BaselIIIMember" }),
-      ],
-      cet1Ratio: [
-        read(RATIO, { "syf:RegulatoryCapitalRequirementsUnderBankingRegulationsByMeasurementAxis": "syf:BaselIIIMember" }),
-        read(RATIO, { "syf:RegulatoryCapitalRequirementsUndersByMeasurementAxis": "syf:BaselIIIMember" }),
-      ],
-    },
-    `${ENTITY_AXIS_NOTE}: Synchrony tags it on an axis of its own (Basel III), the bank's figures adding the subsidiaries member. 10-K filed 2026-02-06 (0001601712-26-000006): Synchrony Financial's CET1 13,242m, 12.6% (Synchrony Bank's 13.7% not used). Risk-weighted assets are not tagged, so they are worked out from the two; the requirement is tagged only as the 4.5% minimum.`,
-  ),
+  // Synchrony's year-end capital as its 10-K filed it; its 10-Qs from 30 June 2026 recast 31 December 2025 (13.5%), once
+  // capitalised software moved out of intangible assets. Every other period as its own filing gives it.
+  ...capital("SYF", SYF_CAPITAL, `${SYF_CAPITAL_NOTE} The year-end is read from the 10-K only: its 10-Qs from 30 June 2026 (0001601712-26-000033) recast 31 December 2025 to 14,290m and 13.5% after moving capitalised software out of intangible assets.`, {
+    annualOnly: true,
+  }),
+  ...capital("SYF", SYF_CAPITAL, `${SYF_CAPITAL_NOTE} Quarters as each 10-Q gives them: 10-Q filed 2026-10-22 (0001601712-26-000043): 13,584m, 12.9% at 30 September 2026.`),
 
   // ── Investment banks and brokers ───────────────────────────────────────────
   ...capital(
