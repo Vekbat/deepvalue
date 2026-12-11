@@ -1265,7 +1265,7 @@ function insurerMemoFacts(results: InsurerResults, company: CompanyFinancials): 
       { group: "Returns", label: "Book value per share excluding AOCI", value: perShare(figures.bookExAociPerShare), source: derived(`Book excluding AOCI (${figures.bookExAociBasis ?? "n/a"}) ÷ shares outstanding`) },
       {
         group: "Returns",
-        label: returnLabel,
+        label: `${returnLabel}, on average ${basisLabel}`,
         value: `${pct(returns.latest.returnOnBook)} ${figures.latest.label}${years.length ? `; fiscal years ${years.join(", ")}` : ""}`,
         source: derived(`Net income to common ÷ average ${basisLabel} (opening and closing)`),
       },

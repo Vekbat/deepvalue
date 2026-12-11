@@ -98,10 +98,17 @@ export const withArticle = (figure: string): string => `${/^(8|1[18](?!\d))/.tes
 export const possessive = (name: string): string => (/s$/i.test(name) ? `${name}'` : `${name}'s`);
 
 /** The equity a basis values, in words. */
-export const BASIS_WORDS: Record<InsurerEquityBasis, { book: string; short: string; roe: string; perShare: string }> = {
-  book: { book: "book value", short: "book", roe: "ROE", perShare: "book value per share" },
-  bookExAoci: { book: "book value excluding AOCI", short: "book ex-AOCI", roe: "ROE ex-AOCI", perShare: "book value per share excluding AOCI" },
+export const BASIS_WORDS: Record<InsurerEquityBasis, { book: string; short: string; roe: string; plainRoe: string; perShare: string }> = {
+  book: { book: "book value", short: "book", roe: "ROE", plainRoe: "return on equity (ROE)", perShare: "book value per share" },
+  bookExAoci: { book: "book value excluding AOCI", short: "book ex-AOCI", roe: "ROE ex-AOCI", plainRoe: "return on book excluding AOCI (ROE ex-AOCI)", perShare: "book value per share excluding AOCI" },
 };
+
+/**
+ * The shorthand the insurer tabs use, in plain words, for the lead exhibit where each is first met (the overview), and
+ * the description of the tab that leans on it.
+ */
+export const INSURER_TERMS =
+  "ROE is the return on equity: net income to common shareholders over their book value. P/B is the share price over book value per share, and P/E over earnings per share. AOCI (accumulated other comprehensive income) is the unrealised gain or loss on the bonds an insurer holds, carried in its equity. The combined ratio is claims (the loss ratio) and underwriting expenses (the expense ratio) over premiums earned: below 100% the insurer makes a profit on its policies before investment income.";
 
 export const CAPITAL_WORDS: Record<InsurerCapitalBasis, { label: string; base: string; equityNeeds: string }> = {
   premiumsToEquity: { label: "Premiums to equity", base: "Premiums earned", equityNeeds: "Premiums earned ÷ target premiums to equity" },

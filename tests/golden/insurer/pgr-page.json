@@ -92,7 +92,7 @@
     },
     {
       "group": "Returns",
-      "label": "ROE",
+      "label": "ROE, on average book value",
       "value": "40.4% FY 2025; fiscal years 2021 18.7%, 2022 4.2%, 2023 22.0%, 2024 37.3%, 2025 40.4%",
       "source": {
         "kind": "derived",

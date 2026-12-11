@@ -11,7 +11,9 @@ import {
   dealSource,
   insurerLinesTable,
   keyFigureRows,
+  isMemoFigure,
   memoRows,
+  memoWords,
   peerTableRows,
   precedentImpliedRows,
   regressionGeometry,
@@ -411,7 +413,9 @@ describe("the memo", () => {
   it("bands the facts by group and lists the checks failed first", () => {
     const facts = insurerSpec.memoFacts(pgr.results, pgr.snapshot.financials, pgr.snapshot.quote);
     const rows = memoRows(facts);
-    expect(rows.filter((row) => !row.cells).map((row) => row.label)).toEqual([...new Set(facts.map((f) => f.group))]);
+    expect(rows.filter((row) => !row.cells).map((row) => row.label)).toEqual([...new Set(facts.filter(isMemoFigure).map((f) => f.group))]);
+    // Every fact is either a figure in the table or a sentence in words, never both, never neither.
+    expect(rows.filter((row) => row.cells).length + memoWords(facts).length).toBe(facts.length);
     const checks = checkRows([
       { id: "book", ok: true, message: "Book value is positive." },
       { id: "valueToPrice", ok: false, message: "The default value is 2.10x the share price." },
