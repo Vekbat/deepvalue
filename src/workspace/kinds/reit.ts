@@ -878,22 +878,26 @@ export const SAME_TYPE_CAP_RATES_DIFFER =
 export interface CapRateFamily {
   /** The family the starting cap rate is the median of (or the in-band same-type peers, where it is the convention). */
   peers: number;
-  /** The company's own implied cap rate on the saved peer figures, the basis the peers' are on; null where none is saved. */
+  /** The company's own implied cap rate, worked out as the peers' are (reitPeerFigures) at the price in use; null without one. */
   own: number | null;
   /** The median of the family with the company in; null without its own figure or a family. */
   withCompany: number | null;
   note: string;
 }
 
-/** The family median with the company in, and its own implied cap rate, from the saved peer figures. */
-function capRateFamilyOf(ticker: string, family: CapRatePeer[], context: KindContext): CapRateFamily {
+/**
+ * The family median with the company in, and its own implied cap rate: the one given (worked out as the peers' are, at
+ * the price in use), else its saved figure among the peers'.
+ */
+function capRateFamilyOf(ticker: string, family: CapRatePeer[], context: KindContext, ownImplied?: number | null): CapRateFamily {
   const saved = Object.values(context.reference.peerFigures).find((peer) => peer.ticker.toUpperCase() === ticker.toUpperCase())?.figures.impliedCapRate ?? null;
-  const own = finite(saved) && saved > 0 ? saved : null;
+  const given = ownImplied !== undefined ? ownImplied : saved;
+  const own = finite(given) && given > 0 ? given : null;
   const withCompany = own !== null && family.length > 0 ? median([...family.map((peer) => peer.capRate), own]) : null;
   const t = ticker.toUpperCase();
   const note =
     own === null
-      ? `No implied cap rate of ${t}'s own is saved with the peer figures, so none is shown beside the peers'.`
+      ? `${t}'s own price implies no cap rate (no price, or it leaves nothing for the properties), so none is shown beside the peers'.`
       : `Beside it, not used: ${t}'s own implied cap rate is ${pct(own, 2)}${withCompany !== null ? `, and the median with ${t} in (${family.length + 1}) is ${pct(withCompany, 2)}` : ""}. The default leaves ${t} out so that its own price does not set its value: with two or three of a type, taking it in pulls the value halfway to the price. ${SAME_TYPE_CAP_RATES_DIFFER}`;
   return { peers: family.length, own, withCompany, note };
 }
@@ -923,9 +927,10 @@ export function capRateDefault(
   ticker: string,
   subtype: ReitSubtype,
   context: KindContext,
+  ownImplied?: number | null,
 ): { capRate: number; note: string; basis: "sameType" | "segment" | "pooled" | "convention"; peers: CapRatePeer[]; family: CapRateFamily } {
   const start = capRateStart(ticker, subtype, context);
-  const family = capRateFamilyOf(ticker, start.peers, context);
+  const family = capRateFamilyOf(ticker, start.peers, context, ownImplied);
   return { ...start, note: `${start.note} ${family.note}`, family };
 }
 
@@ -994,7 +999,7 @@ export function reitDefaults(company: CompanyFinancials, quote: MarketQuote | nu
   const fieldNotes: Record<string, string> = {};
 
   // Cap rate: the peers' median implied cap rate on in-place NOI, by property type (capRateDefault).
-  const start = capRateDefault(ticker, subtype, context);
+  const start = capRateDefault(ticker, subtype, context, reitPeerFigures(company, quote && finite(quote.price) ? quote.price : null).impliedCapRate ?? null);
   const capRate = start.capRate;
   fieldNotes.capRate = start.note;
 
@@ -1275,7 +1280,7 @@ export function evaluateReit(company: CompanyFinancials, quote: MarketQuote | nu
   const deals = (context.deals ?? []).filter((deal) => deal.kind === "reit").map((deal) => deal.multiples);
   const evPeers = evToEbitdaPeersOf(ticker, settings.subtype, peers);
   // Where the cap rate in use came from, for the headline's words.
-  const start = capRateDefault(ticker, settings.subtype, context);
+  const start = capRateDefault(ticker, settings.subtype, context, reitPeerFigures(company, price).impliedCapRate ?? null);
   const { subtype, lead, ...assumptions } = settings;
   void subtype;
   void lead;

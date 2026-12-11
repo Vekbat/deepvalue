@@ -3,8 +3,8 @@
 import { describe, expect, it } from "vitest";
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
-import { fundsFromOperations, ladderOfYears, maturityLadder, nareitFfoOf } from "@/engines/reit";
-import { capRateDefault, COMMODITY_NOI, INCOME_OUTSIDE_NOI, SAME_TYPE_CAP_RATES_DIFFER, incomeOutsideNoi, readReit, REIT_FILING_FIGURES, reitSpec, SHRINKING_NOI, SUBTYPES } from "@/workspace/kinds/reit";
+import { fundsFromOperations, ladderOfYears, maturityLadder, median, nareitFfoOf } from "@/engines/reit";
+import { capRateDefault, reitPeerFigures, COMMODITY_NOI, INCOME_OUTSIDE_NOI, SAME_TYPE_CAP_RATES_DIFFER, incomeOutsideNoi, readReit, REIT_FILING_FIGURES, reitSpec, SHRINKING_NOI, SUBTYPES } from "@/workspace/kinds/reit";
 import { impliedCapRateRows, ladderRows } from "@/components/tabs/reit/navTables";
 
 const snapshotOf = async (ticker: string) => (await import(`@/data/demo/${ticker}.json`)).default as unknown as { financials: CompanyFinancials; quote: MarketQuote | null };
@@ -237,15 +237,18 @@ describe("cap rates: leave-one-out stays, with the family median including the c
     expect(start.family.withCompany).toBeCloseTo((0.055 + 0.058) / 2, 12);
     const defaults = reitSpec.defaults(financials, quote, contextOf("ESS", "Multi-Family Residential REITs", FAMILY) as never);
     expect(defaults.settings.capRate).toBeCloseTo(0.058, 12);
-    expect(defaults.fieldNotes?.capRate).toContain("ESS's own implied cap rate is 5.00%, and the median with ESS in (4) is 5.65%");
+    // In the app the company's own is worked out at the price in use, as the peers' are; its saved figure is not needed.
+    const own = results.valuation.impliedCapRate!;
+    const withEss = median([0.055, 0.058, 0.06, own])!;
+    expect(defaults.fieldNotes?.capRate).toContain(`ESS's own implied cap rate is ${(own * 100).toFixed(2)}%, and the median with ESS in (4) is ${(withEss * 100).toFixed(2)}%`);
     expect(defaults.fieldNotes?.capRate).toContain("its own price does not set its value");
     expect(defaults.fieldNotes?.capRate).toContain(SAME_TYPE_CAP_RATES_DIFFER);
     // The Cap rate tab shows all three beside the assumed cap rate.
     const rows = impliedCapRateRows(results, quote ? { price: quote.price, source: "test", asOf: "2026-12-10" } : null, financials);
     const cell = (key: string) => rows.find((row) => row.key === key)!.cells![0]!;
     expect(cell("familyLeftOut").value).toBeCloseTo(0.058, 12);
-    expect(cell("familyWithCompany").value).toBeCloseTo(0.0565, 12);
-    expect(cell("familyOwn").value).toBeCloseTo(0.05, 12);
+    expect(cell("familyWithCompany").value).toBeCloseTo(withEss, 12);
+    expect(cell("familyOwn").value).toBeCloseTo(own, 12);
   });
 
   it("says why when the company has no saved implied cap rate", () => {
@@ -253,6 +256,18 @@ describe("cap rates: leave-one-out stays, with the family median including the c
     void _own;
     const start = capRateDefault("ESS", "multifamily", contextOf("ESS", "Multi-Family Residential REITs", peers) as never);
     expect(start.family).toMatchObject({ own: null, withCompany: null });
-    expect(start.note).toContain("No implied cap rate of ESS's own is saved");
+    expect(start.note).toContain("ESS's own price implies no cap rate");
+  });
+
+  it("works out the company's own implied cap rate as the peers' are, at the price in use, in the app's defaults and results", async () => {
+    const { ESS: _own, ...peers } = FAMILY;
+    void _own;
+    const { financials, quote, results } = await resultsOf("ESS", "Multi-Family Residential REITs", peers);
+    const own = reitPeerFigures(financials, quote!.price).impliedCapRate!;
+    expect(own).toBeGreaterThan(0.02);
+    expect(results.capRateStart.family.own).toBeCloseTo(own, 12);
+    expect(results.capRateStart.family.own).toBeCloseTo(results.valuation.impliedCapRate!, 12);
+    expect(results.capRateStart.family.withCompany).toBeCloseTo(median([0.055, 0.06, 0.058, own])!, 12);
+    expect(reitSpec.defaults(financials, quote, contextOf("ESS", "Multi-Family Residential REITs", peers) as never).fieldNotes?.capRate).toContain(`ESS's own implied cap rate is`);
   });
 });

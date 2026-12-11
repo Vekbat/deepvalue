@@ -541,13 +541,13 @@ function familyRows(results: ReitResults): SheetRow[] {
       key: "familyWithCompany",
       label: `Median with ${ticker} in, not used`,
       style: "indent",
-      cells: [modelCell(family.withCompany, "percent", `Median implied cap rate of the same ${family.peers} peers and ${ticker}, on the saved peer figures. ${SAME_TYPE_CAP_RATES_DIFFER}`, undefined, 2, family.note)],
+      cells: [modelCell(family.withCompany, "percent", `Median implied cap rate of the same ${family.peers} peers and ${ticker}. ${SAME_TYPE_CAP_RATES_DIFFER}`, undefined, 2, family.note)],
     },
     {
       key: "familyOwn",
-      label: `${ticker}'s own implied cap rate, saved with the peers'`,
+      label: `${ticker}'s own implied cap rate, as the peers' are worked out`,
       style: "indent",
-      cells: [modelCell(family.own, "percent", `${ticker}'s implied cap rate in the saved peer figures, at the price they were saved on: the basis the peers' are on`, undefined, 2, family.note)],
+      cells: [modelCell(family.own, "percent", `${ticker}'s implied cap rate worked out as each peer's is (on in-place NOI, at the price in use), the basis the peers' are on`, undefined, 2, family.note)],
     },
   ];
 }

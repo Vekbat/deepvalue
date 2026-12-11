@@ -833,9 +833,9 @@
     "basis": "convention",
     "family": {
       "peers": 0,
-      "own": null,
+      "own": 0.05278061132746356,
       "withCompany": null,
-      "note": "No implied cap rate of SPG's own is saved with the peer figures, so none is shown beside the peers'."
+      "note": "Beside it, not used: SPG's own implied cap rate is 5.28%. The default leaves SPG out so that its own price does not set its value: with two or three of a type, taking it in pulls the value halfway to the price. Cap rates within a type differ because the market prices each portfolio's markets, quality, lease length, growth and balance sheet differently, so a peer median is a starting point, not an appraisal of these properties."
     }
   },
   "navNoi": {

@@ -816,9 +816,9 @@
     "basis": "convention",
     "family": {
       "peers": 0,
-      "own": null,
+      "own": 0.04134669927009843,
       "withCompany": null,
-      "note": "No implied cap rate of PLD's own is saved with the peer figures, so none is shown beside the peers'."
+      "note": "Beside it, not used: PLD's own implied cap rate is 4.13%. The default leaves PLD out so that its own price does not set its value: with two or three of a type, taking it in pulls the value halfway to the price. Cap rates within a type differ because the market prices each portfolio's markets, quality, lease length, growth and balance sheet differently, so a peer median is a starting point, not an appraisal of these properties."
     }
   },
   "navNoi": {
