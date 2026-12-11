@@ -705,7 +705,7 @@ const CHECK_LABEL: Record<string, string> = {
   valueToPrice: "Value against the price",
   excessReturn: "The excess return values",
   book: "Book is positive",
-  returnOnEquity: "Return in an insurer's range",
+  returnOnEquity: "ROE ex-AOCI in the range the family earns",
   combinedRatio: "Combined ratio agrees with the filing",
   capital: "Capital ratio measured",
   dividendDiscount: "Dividend discount agrees",

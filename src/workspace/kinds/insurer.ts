@@ -1101,6 +1101,52 @@ function insurerFootballRows(results: InsurerResults, context: KindContext, quot
   return rows;
 }
 
+/**
+ * The return on book excluding AOCI an insurer earns through the cycle, by family (decision K10 round 1, point 8):
+ * above it the latest return is a peak year's (a release of reserves, a light catastrophe year, a price cycle), and the
+ * check fails so it is read, not taken as the run rate. Property and casualty, reinsurers and multi-line 20%, life
+ * 15%. Ameriprise earns on fees, not on its book, so its return has no such range and its check says so.
+ */
+export const RETURN_RANGE_HIGH: Record<InsurerFamily, number | null> = { pc: 0.2, reinsurer: 0.2, multiLine: 0.2, life: 0.15, amp: null };
+/** Below this a return on book points at a figure to check, whatever the family. */
+export const RETURN_RANGE_LOW = -0.2;
+
+const STARTING_WORDS: Record<NonNullable<InsurerStartingReturn["method"]>, string> = {
+  normalised: "the latest earnings with underwriting at its median combined ratio",
+  average: "the average of the latest return and the five-year median",
+  median: "the five-year median",
+  latest: "the latest return",
+};
+
+/** The check on the latest return on book excluding AOCI against the range the family earns. */
+export function returnRangeCheck(results: Pick<InsurerResults, "figures" | "family" | "settings" | "starting">): KindCheck | null {
+  const latest = results.figures?.roeExAoci.returnOnBook ?? null;
+  if (!results.figures) return null;
+  const label = results.figures.latest.isLtm ? "the last twelve months" : results.figures.latest.label;
+  const high = RETURN_RANGE_HIGH[results.family];
+  if (latest === null) return { id: "returnOnEquity", ok: false, message: "ROE excluding AOCI cannot be measured: check net income to common and book excluding AOCI." };
+  if (latest <= RETURN_RANGE_LOW) {
+    return { id: "returnOnEquity", ok: false, message: `ROE excluding AOCI of ${pct(latest)} over ${label} is below ${pct(RETURN_RANGE_LOW, 0)}: check net income to common and book excluding AOCI.` };
+  }
+  if (high === null) {
+    return {
+      id: "returnOnEquity",
+      ok: true,
+      message: `ROE excluding AOCI of ${pct(latest)} over ${label} is a fee business's, not a return on a book of insurance: it has no range an insurer earns, and the value leads on P/E.`,
+    };
+  }
+  const family = results.family === "life" ? "a life insurer" : "a property and casualty insurer";
+  if (latest > high) {
+    const start = results.starting?.method ? `${STARTING_WORDS[results.starting.method]}, ${pct(results.settings.startingReturn)}` : pct(results.settings.startingReturn);
+    return {
+      id: "returnOnEquity",
+      ok: false,
+      message: `ROE excluding AOCI of ${pct(latest)} over ${label} is above the ${pct(high, 0)} ${family} earns through the cycle: a peak year's return, not the run rate. The starting return uses ${start}.`,
+    };
+  }
+  return { id: "returnOnEquity", ok: true, message: `ROE excluding AOCI of ${pct(latest)} over ${label} is within the ${pct(RETURN_RANGE_LOW, 0)} to ${pct(high, 0)} ${family} earns.` };
+}
+
 /** A derived combined ratio within this of the one the company tags agrees (one point). */
 export const COMBINED_RATIO_TOLERANCE = 0.01;
 
@@ -1132,13 +1178,8 @@ function insurerOutputChecks(results: InsurerResults, quote: MarketQuote | null)
   if (figures) {
     const positiveBook = results.equity !== null && results.equity > 0;
     checks.push({ id: "book", ok: positiveBook, message: positiveBook ? `${capitalise(BASIS_LABEL[settings.equityBasis])} is positive.` : `${capitalise(BASIS_LABEL[settings.equityBasis])} is missing or not positive.` });
-    const latest = returnsFor(figures, settings.equityBasis).latest.returnOnBook;
-    const plausible = latest !== null && latest > -0.2 && latest < 0.6;
-    checks.push({
-      id: "returnOnEquity",
-      ok: plausible,
-      message: plausible ? `${returnLabel} of ${pct(latest)} is in the range an insurer earns.` : `${returnLabel} of ${pct(latest)} is outside −20% to 60%: check net income to common and ${BASIS_LABEL[settings.equityBasis]}.`,
-    });
+    const range = returnRangeCheck(results);
+    if (range) checks.push(range);
     if (results.underwriting.combinedRatioApplies) {
       const year = results.underwriting.latest;
       const derived = year?.combinedRatio ?? null;
