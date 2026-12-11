@@ -10,6 +10,7 @@ import { adjustedFinancials } from "../../src/workspace/adjustments";
 import { assembleWorkspace } from "../../src/workspace/load";
 import { headlineLens } from "../../src/workspace/lens";
 import { evaluate } from "../../src/workspace/model";
+import { captiveFiguresFor, captiveParts, utilityDividendDiscount, utilityFiguresFor } from "../../src/workspace/kinds/operating";
 import { DEMO_DIR } from "./manifest";
 import { kindModel, sectorKindOf } from "./kindModel";
 
@@ -78,10 +79,52 @@ async function main(): Promise<void> {
       headline: data.lens ? headlineLens(data.lens, { ltmEbitda: h.ltmEbitda ?? h.ebitda.at(-1) ?? null, terminalShare: dcf.terminalValue.tvAsPctOfEV }).lead : "dcf",
       warnings: [...dcf.warnings, ...results.dataWarnings].slice(0, 6),
       notes: data.notes.slice(0, 4),
+      ...lensCrossCheck(ticker, snapshot, data, adjustedFinancials(toHistoricalFinancials(snapshot.financials), data.defaults.ebitdaAdjustments), dcf.wacc.costOfEquity),
     });
   }
   await writeFile(out, JSON.stringify(rows, null, 1));
   console.log(`${rows.length} companies`);
+}
+
+/** The cross-check a company on a different lens is offered (src/workspace/kinds/operating.ts), beside its headline; nothing for the rest. */
+function lensCrossCheck(
+  ticker: string,
+  snapshot: CompanySnapshot,
+  data: Awaited<ReturnType<typeof assembleWorkspace>>,
+  financials: ReturnType<typeof adjustedFinancials>,
+  costOfEquity: number,
+): { lens?: unknown } {
+  const price = snapshot.quote?.price ?? null;
+  const captive = captiveFiguresFor(ticker);
+  if (captive) {
+    const view = captiveParts({ company: snapshot.financials, financials, price, dcf: data.defaults.dcf }, captive);
+    if (!view) return {};
+    return {
+      lens: {
+        view: "captiveParts",
+        industrialMultiple: view.settings.industrialMultiple,
+        armBookMultiple: view.settings.armBookMultiple,
+        industrialEbitda_millions: r(view.ebitda.industrial.value / 1e6, 0),
+        parts_millions: Object.fromEntries(view.result.parts.map((p) => [p.id, r((p.value ?? Number.NaN) / 1e6, 0)])),
+        valuePerShare: r(view.result.bridge.perShare, 2),
+      },
+    };
+  }
+  const utility = utilityFiguresFor(ticker);
+  if (utility) {
+    const view = utilityDividendDiscount({ company: snapshot.financials, price, costOfEquity, terminalGrowth: data.defaults.dcf.terminalGrowthRate }, utility);
+    if (!view) return {};
+    return {
+      lens: {
+        view: "dividendDiscount",
+        dividend: r(view.settings.dividend, 4),
+        growth: r(view.settings.growth * 100, 2),
+        valuePerShare: r(view.result.perShare, 2),
+        impliedReturn: r((view.impliedReturn ?? Number.NaN) * 100, 2),
+      },
+    };
+  }
+  return {};
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
