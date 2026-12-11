@@ -69,7 +69,7 @@ export function BankMemo() {
             {words.map((fact) => (
               <div key={fact.key} className="grid grid-cols-[minmax(0,14rem)_minmax(0,1fr)] gap-x-6 border-b border-rule py-1 max-[47.5rem]:grid-cols-1">
                 <dt className="text-ink-2">{fact.label}</dt>
-                <dd className="text-ink">
+                <dd className="text-ink [overflow-wrap:anywhere]">
                   <Wording fact={fact} />
                 </dd>
               </div>

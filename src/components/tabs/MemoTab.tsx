@@ -397,7 +397,7 @@ export function MemoTab() {
               {words.map((fact, i) => (
                 <div key={`${fact.label}-${i}`} className="grid grid-cols-[minmax(0,14rem)_minmax(0,1fr)] gap-x-6 border-b border-rule py-1">
                   <dt className="text-ink-2">{fact.label}</dt>
-                  <dd className="text-ink">{fact.value}</dd>
+                  <dd className="text-ink [overflow-wrap:anywhere]">{fact.value}</dd>
                 </div>
               ))}
             </dl>
