@@ -117,6 +117,16 @@ describe("the parts views render", () => {
     expect(page(bx.data, "comps")).toContain("P / FRE");
   });
 
+  it("title Berkshire's grid and cross-check in plain sentences (design fix 13)", async () => {
+    const brk = page((await partsCase("BRK-B")).data, "dcf");
+    expect(brk).toMatch(/Each 0\.1 step in the scale on the operating multiples moves the value \$\d+\.\d\d a share; each 5-point step in the tax rate on the listed gain, \$\d+\.\d\d/);
+    expect(brk).toContain("The headline range is the inner square, scaled 0.9 to 1.1 times.");
+    expect(brk).toMatch(/Berkshire Hathaway s price to book is 1\.\d\dx, against \$527\.98 for its parts/);
+    expect(brk).not.toMatch(/Cross-check: No company|× 0\.9/);
+    const bx = page((await partsCase("BX")).data, "dcf");
+    expect(bx).toMatch(/Each 1\.00x step in the FRE multiple moves the value \$\d+\.\d\d a share; each 10-point step in the performance fee haircut, \$\d+\.\d\d/);
+  });
+
   it("give Berkshire its holdings and float on the fourth tab, and the managers a fee business LBO", async () => {
     const brk = await partsCase("BRK-B");
     const holdings = page(brk.data, "lbo");

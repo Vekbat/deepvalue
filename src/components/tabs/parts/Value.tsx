@@ -13,7 +13,8 @@ import { moneyUnit, multiple, percent, perShare } from "@/workspace/format";
 import { amount, capitalize, excludedParts, excludingWords, listed, negativePartWords, nothingParts, possessive, unvaluedParts } from "./cells";
 import { crossCheckNotes, crossCheckRows, IMPLIED_COLUMNS } from "./tables";
 import {
-  axisText,
+  axisRange,
+  axisStep,
   bridgeRows,
   gridTable,
   IMPLIED_PRICE_COLUMNS,
@@ -93,7 +94,7 @@ export function PartsValue() {
   const columnStep = grid && grid.columns.values.length > 1 ? (grid.perShare[midRow]?.[midColumn + 1] ?? null) : null;
   const gridTitle =
     grid && centre !== null && rowStep !== null
-      ? `Each step in the ${lowerLabel(grid.rows.label)} moves the value ${perShare(Math.abs(rowStep - centre))} a share${columnStep !== null ? `; each step in the ${lowerLabel(grid.columns.label)}, ${perShare(Math.abs(columnStep - centre))}` : ""}`
+      ? `${capitalize(axisStep(grid.rows))} moves the value ${perShare(Math.abs(rowStep - centre))} a share${columnStep !== null ? `; ${axisStep(grid.columns)}, ${perShare(Math.abs(columnStep - centre))}` : ""}`
       : "Value per share across the two settings it rests on most";
   const implied = results.priceImplied;
   const impliedTitle = implied
@@ -108,7 +109,9 @@ export function PartsValue() {
   const c = results.crossCheck;
   const crossTitle = c.range
     ? `Cross-check: the other managers' ${c.label.replace(/ \/ /g, "/")} puts ${name} at ${perShare(c.range.low)} to ${perShare(c.range.high)} a share, against ${perShare(value)} for its parts`
-    : `Cross-check: ${c.note.replace(/\.$/, "")}`;
+    : results.family === "conglomerate" && c.method === "priceToBook"
+      ? `${possessive(name)} price to book is ${multiple(c.own.priceToBook ?? null, 2)}, against ${perShare(value)} for its parts`
+      : `Cross-check: ${c.note.replace(/\.$/, "")}`;
   const bridgeTitle =
     value !== null && b.shares
       ? `From ${amount(b.sumOfParts)} of parts to ${amount(b.equityValue)} of equity, over ${(b.shares / 1e6).toLocaleString("en-US", { maximumFractionDigits: 1 })} million shares`
@@ -225,7 +228,7 @@ export function PartsValue() {
       <Exhibit
         id="parts-grid"
         title={gridTitle}
-        description={grid ? `Value per share. Rows are the ${lowerLabel(grid.rows.label)}${grid.columns.values.length > 1 ? `, columns the ${lowerLabel(grid.columns.label)}` : ""}; the heavier row and column are the settings in use, and the reversed cell is the value they give. The headline range is the inner square, ${axisText(grid.rows, grid.rows.values[midRow - 1] ?? grid.rows.values[midRow]!)} to ${axisText(grid.rows, grid.rows.values[midRow + 1] ?? grid.rows.values[midRow]!)}.` : undefined}
+        description={grid ? `Value per share. Rows are the ${lowerLabel(grid.rows.label)}${grid.columns.values.length > 1 ? `, columns the ${lowerLabel(grid.columns.label)}` : ""}; the heavier row and column are the settings in use, and the reversed cell is the value they give. The headline range is the inner square, ${axisRange(grid.rows, grid.rows.values[midRow - 1] ?? grid.rows.values[midRow]!, grid.rows.values[midRow + 1] ?? grid.rows.values[midRow]!)}.` : undefined}
         source={modelSource}
       >
         {now.grid.rows.length > 0 ? (

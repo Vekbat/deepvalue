@@ -225,7 +225,7 @@ export function axisText(axis: PartsAxis, value: number): string {
     case "multiple":
       return `${value.toFixed(2)}x`;
     case "multipleScale":
-      return `× ${value.toFixed(1)}`;
+      return `${value.toFixed(1)} times`;
     case "haircut":
       return `${percent(value, 0)} off`;
     case "taxRate":
@@ -234,6 +234,28 @@ export function axisText(axis: PartsAxis, value: number): string {
 }
 
 /** A label lower-cased for the middle of a sentence, leaving an acronym (FRE) as it is. */
+/** Two settings of an axis as a range: "15.18x to 19.18x", "scaled 0.9 to 1.1 times". */
+export function axisRange(axis: PartsAxis, low: number, high: number): string {
+  return axis.field === "multipleScale" ? `scaled ${low.toFixed(1)} to ${high.toFixed(1)} times` : `${axisText(axis, low)} to ${axisText(axis, high)}`;
+}
+
+/**
+ * One step of an axis, in words: "each 1.00x step in the FRE multiple", "each 10-point step in the performance fee
+ * haircut", "each 0.1 step in the scale on the operating multiples", "each 5-point step in the tax rate on the listed gain".
+ */
+export function axisStep(axis: PartsAxis): string {
+  const step = axis.values.length > 1 ? Math.abs(axis.values[1]! - axis.values[0]!) : 0;
+  switch (axis.field) {
+    case "multiple":
+      return `each ${step.toFixed(2)}x step in the ${lowerLabel(axis.label)}`;
+    case "multipleScale":
+      return `each ${step.toFixed(1)} step in the scale on the operating multiples`;
+    case "haircut":
+    case "taxRate":
+      return `each ${Math.round(step * 100)}-point step in the ${lowerLabel(axis.label)}`;
+  }
+}
+
 export const lowerLabel = (text: string): string => (/^[A-Z]{2}/.test(text) ? text : text.charAt(0).toLowerCase() + text.slice(1));
 
 /** Value per share by the lead assumption (rows) and the second (columns); the centre is the value in use. */
