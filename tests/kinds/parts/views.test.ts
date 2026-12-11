@@ -3,7 +3,7 @@
 
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { SheetCell, SheetRow } from "@/components/ui/Sheet";
-import { excludedParts, methodWords, valueTitle } from "@/components/tabs/parts/cells";
+import { excludedParts, methodShort, methodWords, valueTitle } from "@/components/tabs/parts/cells";
 import { holdingsSummaryRows, holdingsTable, lboAssumptionRows, lboSummaryRows, lboYearTable } from "@/components/tabs/parts/lboTables";
 import {
   benchmarkTables,
@@ -16,7 +16,7 @@ import {
   reconciliationTable,
   segmentTable,
 } from "@/components/tabs/parts/tables";
-import { bridgeRows, gridTable, impliedRows, partsTableRows, withPart } from "@/components/tabs/parts/valueTables";
+import { bridgeRows, gridTable, impliedRows, PARTS_COLUMNS, partsColumnKeys, partsTableRows, phonePartsColumns, withColumns, withPart } from "@/components/tabs/parts/valueTables";
 import { buildPartsWorkbook, INVESTMENTS_BRIDGE_OFFSET, PART_COLUMN, partsLayout, PARTS_SHEET, type PartsWorkbookInput } from "@/export/kinds/parts";
 import { evaluateWorkbook } from "@/export/formulas";
 import { address, findSheet, setValue, shown } from "@/export/model";
@@ -262,6 +262,32 @@ describe("what the price implies", () => {
       settings = withPart(settings, part.id, (p) => ({ ...p, multiple }));
     }
     expect(revalue(c, settings).valuation.bridge.perShare).toBeCloseTo(c.results.price!, 6);
+  });
+});
+
+describe("the parts table on a phone and at 1440 (design fixes 1 and 2)", () => {
+  it("shows a phone each part's multiple, value and value per share, the rest a tap on the value", () => {
+    for (const c of cases) {
+      const table = withColumns({ columns: PARTS_COLUMNS, rows: partsTableRows(c.results, c.defaults.settings, {}, undefined).rows }, partsColumnKeys(c.results, true));
+      expect(phonePartsColumns(table.columns).map((col) => col.label), c.ticker).toEqual(["Multiple", "Value", "Per share"]);
+      for (const row of table.rows) expect(row.cells?.length, `${c.ticker} ${row.key}`).toBe(3);
+      // The value's own source carries the metric, the setting and the claims, so nothing is lost on a phone.
+      const part = c.results.valuation.parts.find((p) => p.included && p.value !== null && p.metric)!;
+      const value = table.rows.find((r) => r.key === part.id)!.cells![1]!;
+      expect(JSON.stringify(value.source), c.ticker).toContain(part.metricLabel);
+    }
+  });
+
+  it("drops the claims column at 1440 where no part carries claims, and the gross value where one does, so the table fits its column", () => {
+    for (const ticker of ["BX", "KKR", "APO", "ARES"]) expect(partsColumnKeys(byTicker(ticker).results, false), ticker).toEqual(["method", "metric", "setting", "gross", "value", "share", "perShare"]);
+    expect(partsColumnKeys(byTicker("BRK-B").results, false)).toEqual(["method", "metric", "setting", "claims", "value", "share", "perShare"]);
+    // The method short in the column, in full in its source; Berkshire's first part named for what it computes.
+    const brk = byTicker("BRK-B");
+    const listed = brk.results.valuation.parts.find((p) => p.id === "listedEquities")!;
+    expect(methodShort(listed)).toBe("Market less tax");
+    expect(methodWords(listed)).toBe("Market less tax on the gain");
+    expect(brk.results.valuation.parts[0]!.label).toBe("Insurance investments less float");
+    for (const c of cases) for (const part of c.results.valuation.parts) expect(methodShort(part).length, `${c.ticker} ${part.id}`).toBeLessThanOrEqual(17);
   });
 });
 

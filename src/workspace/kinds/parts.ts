@@ -653,7 +653,9 @@ export function partsPlan(company: CompanyFinancials, family: PartsFamily): Part
         const float = lineOf(statement, "insuranceFloat");
         row(segment, role, add({
           id: segment.id,
-          label: segment.name,
+          // Named for what it computes (the insurers' other investments less the float they owe), not the segment, which
+          // the segment table keeps: it is negative where the float is larger than the investments it values.
+          label: "Insurance investments less float",
           role,
           metricLabel: `The insurers' other investments at book, ${period}`,
           metric: lineOf(statement, "insuranceOtherInvestments"),

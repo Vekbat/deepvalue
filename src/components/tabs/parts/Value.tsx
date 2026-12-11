@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { usePhone } from "@/components/hooks/usePhone";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice } from "@/components/ui/Notice";
@@ -21,8 +22,11 @@ import {
   investmentsBridgeRows,
   lowerLabel,
   PARTS_COLUMNS,
+  partsColumnKeys,
   partsTableRows,
   SUMMARY_COLUMN,
+  phonePartsColumns,
+  withColumns,
   withPart,
 } from "./valueTables";
 import { priceLine, useParts, usePartsEdit } from "./useParts";
@@ -36,10 +40,13 @@ export function PartsValue() {
   const name = company.identity.name;
   const fieldNotes = useMemo(() => defaults.fieldNotes ?? {}, [defaults]);
   const starting = defaults.settings as PartsSettings;
+  // A phone shows each part's setting, value and value per share; the method, metric, gross value and claims are a tap on the value.
+  const phone = usePhone();
 
   const { now, before } = useMemo(() => {
     const now = {
       parts: partsTableRows(results, starting, fieldNotes, edit),
+      partsTable: withColumns({ columns: PARTS_COLUMNS, rows: partsTableRows(results, starting, fieldNotes, edit).rows }, partsColumnKeys(results, phone)),
       bridge: bridgeRows(results, quote),
       grid: gridTable(results),
       implied: impliedRows(results, quote),
@@ -50,6 +57,7 @@ export function PartsValue() {
       previousResults && previous
         ? {
             parts: partsTableRows(previousResults, starting, fieldNotes, undefined),
+            partsTable: withColumns({ columns: PARTS_COLUMNS, rows: partsTableRows(previousResults, starting, fieldNotes, undefined).rows }, partsColumnKeys(results, phone)),
             bridge: bridgeRows(previousResults, quote),
             grid: gridTable(previousResults),
             implied: impliedRows(previousResults, quote),
@@ -57,7 +65,7 @@ export function PartsValue() {
           }
         : null;
     return { now, before };
-  }, [results, previousResults, previous, quote, starting, fieldNotes, edit, company]);
+  }, [results, previousResults, previous, quote, starting, fieldNotes, edit, company, phone]);
 
   const b = results.valuation.bridge;
   const value = b.perShare;
@@ -113,7 +121,7 @@ export function PartsValue() {
         id="parts-sotp"
         title={leadTitle}
         descriptionSummary="How each part is valued"
-        description="Each part on its own method: its metric (select it to see its filing), the multiple or rate it is valued on (blue figures are yours to change: press Enter on one, or type over it), the claims it carries, and its value. The numbered notes say where each starting value comes from."
+        description={`Each part on its own method: its metric (select it to see its filing), the multiple or rate it is valued on (blue figures are yours to change: press Enter on one, or type over it), the claims it carries, and its value. The numbered notes say where each starting value comes from.${phone ? " On a phone: each part's multiple or rate, value and value per share; tap a value for its method, metric and claims, which a wider screen and the Excel export show in columns." : ""}`}
         notes={now.parts.notes}
         source={`${assumptionsSource}${priceLine(quote)}`}
       >
@@ -136,7 +144,7 @@ export function PartsValue() {
             <Notice>You have taken {listed(excluded.map((part) => part.label))} out of the sum. Tick {excluded.length === 1 ? "it" : "them"} below to count {excluded.length === 1 ? "it" : "them"} again.</Notice>
           </div>
         )}
-        <Sheet id="parts-sotp" caption="The parts" unit={moneyUnit()} columns={PARTS_COLUMNS} rows={now.parts.rows} previousRows={before?.parts.rows} />
+        <Sheet id="parts-sotp" caption="The parts" unit={moneyUnit()} columns={phone ? phonePartsColumns(now.partsTable.columns) : now.partsTable.columns} rows={now.partsTable.rows} previousRows={before?.partsTable.rows} />
         {settings.parts.length > 0 && (
           <fieldset className="mt-3 max-w-[78ch]">
             <legend className="mb-1 font-semibold">Parts counted in the sum</legend>

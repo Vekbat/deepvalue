@@ -17,7 +17,7 @@ import type { PartSettings, PartsResults, PartsSettings } from "@/workspace/kind
 import { multiple, percent } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
 import { tape, term } from "@/workspace/terms";
-import { finite, inputCell, lineCell, m, marketCell, methodWords, MILLION, modelCell, possessive, textCell, wordsCell, type Part, type PartsEdit } from "./cells";
+import { finite, inputCell, lineCell, m, marketCell, methodShort, methodWords, MILLION, modelCell, possessive, textCell, wordsCell, type Part, type PartsEdit } from "./cells";
 import { partMissing, partValueCell } from "./tables";
 
 export const PARTS_COLUMNS: SheetColumn[] = [
@@ -30,6 +30,29 @@ export const PARTS_COLUMNS: SheetColumn[] = [
   { key: "share", label: "Share" },
   { key: "perShare", label: "Per share" },
 ];
+
+/** The columns a phone shows of the parts table: the setting, the value and the value per share (the rest is a tap on the value, or a wider screen). */
+export const PHONE_PARTS_KEYS = ["setting", "value", "perShare"] as const;
+
+/**
+ * The parts table's columns as a screen shows them, so it fits its column: on a phone the setting, the value and the
+ * value per share; on a wider screen the claims only where a part carries some (Berkshire's operating businesses'
+ * debt), and there in place of the gross value, which is the metric times the setting (a tap on the value shows it).
+ */
+export function partsColumnKeys(results: PartsResults, phone: boolean): string[] {
+  if (phone) return [...PHONE_PARTS_KEYS];
+  const claims = results.valuation.parts.some((part) => part.claims.length > 0);
+  return PARTS_COLUMNS.map((column) => column.key).filter((key) => (claims ? key !== "gross" : key !== "claims"));
+}
+
+/** The parts table's columns on a phone, headed short ("Multiple") so the three fit a phone's column. */
+export const phonePartsColumns = (columns: SheetColumn[]): SheetColumn[] => columns.map((column) => (column.key === "setting" ? { ...column, label: "Multiple" } : column));
+
+/** A table with only the columns named, in their order, each row's cells to match. */
+export function withColumns(table: { columns: SheetColumn[]; rows: SheetRow[] }, keys: readonly string[]): { columns: SheetColumn[]; rows: SheetRow[] } {
+  const keep = table.columns.map((column, i) => (keys.includes(column.key) ? i : -1)).filter((i) => i >= 0);
+  return { columns: keep.map((i) => table.columns[i]!), rows: table.rows.map((row) => (row.cells ? { ...row, cells: keep.map((i) => row.cells![i] ?? null) } : row)) };
+}
 
 type Note = { mark: string; text: string };
 
@@ -107,7 +130,7 @@ export function partsTableRows(results: PartsResults, defaults: PartsSettings, f
       label: part.label,
       marks: markFor(`part:${part.id}`),
       cells: [
-        textCell(methodWords(part), `${part.metricLabel}, valued at ${methodWords(part).toLowerCase()}. ${note}`),
+        textCell(methodShort(part), `${part.metricLabel}, valued at ${methodWords(part).toLowerCase()}. ${note}`),
         metric,
         settingCell(part, settings, start, note, edit),
         part.gross !== null ? modelCell(m(part.gross), "millions", part.steps.filter((s) => / gross value$| tax on /.test(s.label)).map((s) => s.formula).join("; then ") || "Gross value.", 0) : null,

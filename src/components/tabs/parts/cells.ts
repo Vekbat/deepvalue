@@ -137,6 +137,23 @@ export function methodWords(part: Part): string {
   }
 }
 
+/** A part's method as short as a table column holds it ("Market less tax", "P/B ex-AOCI"); methodWords gives it in full. */
+export function methodShort(part: Part): string {
+  const method: PartMethod = part.method;
+  switch (method) {
+    case "multiple":
+      return part.multipleLabel ?? "Earnings multiple";
+    case "bookMultiple":
+      return "Multiple of book";
+    case "insurer":
+      return part.multipleLabel ?? "Price to book";
+    case "marketValue":
+      return part.taxRate ? "Market less tax" : "Market value";
+    case "faceValue":
+      return part.haircut ? `Face less ${percent(part.haircut.value, 0)}` : "Face value";
+  }
+}
+
 /** The parts the sum leaves out because a figure is not filed (never counted as zero). */
 export const unvaluedParts = (results: PartsResults): Part[] => results.valuation.parts.filter((part) => part.included && part.value === null);
 
