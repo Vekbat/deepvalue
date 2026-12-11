@@ -675,6 +675,7 @@ export const DEAL_COLUMNS: SheetColumn[] = [
   { key: "equityValue", label: "Deal value" },
   { key: "basis", label: "P / E on", text: true },
   { key: "priceEarnings", label: "P / E" },
+  { key: "priceToBookExAoci", label: "P / B ex-AOCI" },
   { key: "priceToBook", label: "P / B" },
 ];
 
@@ -691,8 +692,12 @@ export function shortName(name: string, max: number): string {
 
 const DEAL_METRIC: Record<string, { kind: FigureKind; decimals: number; label: string }> = {
   priceToBook: { kind: "multiple", decimals: 2, label: "Price to book" },
+  priceToBookExAoci: { kind: "multiple", decimals: 2, label: "Price to book excluding AOCI" },
   priceEarnings: { kind: "multiple", decimals: 1, label: "Price to earnings" },
 };
+
+/** "Price to book excluding AOCI" as it reads mid-sentence: the first letter lower, the abbreviation kept. */
+const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
 
 /** The insurer deals, newest first. */
 export const insurerDeals = (deals: KindDeal[]): KindDeal[] => [...deals].filter((deal) => deal.kind === "insurer").sort((a, b) => b.announced.localeCompare(a.announced));
@@ -726,7 +731,7 @@ export function dealRows(deals: KindDeal[], acquirerLength?: number): SheetRow[]
       const spec = DEAL_METRIC[id]!;
       return finite(value)
         ? { value, kind: spec.kind, decimals: spec.decimals, source: dealSource(deal, id) }
-        : { value: null, kind: spec.kind, source: { kind: "missing", reason: `The adviser's analysis in the ${deal.filing.form} does not state a ${spec.label.toLowerCase()} for this deal.` } };
+        : { value: null, kind: spec.kind, source: { kind: "missing", reason: `The adviser's analysis in the ${deal.filing.form} does not state a ${lowerFirst(spec.label)} for this deal.` } };
     };
     const basis = deal.basis?.priceEarnings;
     const equity: SheetCell = finite(deal.equityValue)
@@ -751,17 +756,21 @@ export function dealRows(deals: KindDeal[], acquirerLength?: number): SheetRow[]
           ? { value: null, kind: "number", text: basis === "ltm" ? "LTM" : "Forward", source: { kind: "entry", note: `The adviser's P/E is on ${basis === "ltm" ? "the last twelve months'" : "forward (estimated)"} earnings.` } }
           : { value: null, kind: "number", source: { kind: "missing", reason: "The adviser's analysis states no P/E, so it has no basis." } },
         metric("priceEarnings"),
+        metric("priceToBookExAoci"),
         metric("priceToBook"),
       ],
     };
   });
 }
 
-/** The deals' P/B and P/E quartiles applied to the company's own book and earnings per share. */
+/**
+ * The deals' P/B and P/E quartiles applied to the company's own book and earnings per share; for an insurer valued on
+ * book excluding AOCI, the deals' P/B ex-AOCI on that book too, as the peers' are.
+ */
 export function precedentImpliedRows(results: InsurerResults): SheetRow[] {
   const p = results.precedents;
   const rows: SheetRow[] = [];
-  const add = (id: "priceToBook" | "priceEarnings", label: string, base: string): void => {
+  const add = (id: "priceToBook" | "priceToBookExAoci" | "priceEarnings", label: string, base: string): void => {
     const r = p[id];
     if (!r) return;
     rows.push(
@@ -784,6 +793,7 @@ export function precedentImpliedRows(results: InsurerResults): SheetRow[] {
     );
   };
   add("priceToBook", "P / B", "book value per share");
+  if (results.settings.equityBasis === "bookExAoci") add("priceToBookExAoci", "P / B ex-AOCI", "book value per share excluding AOCI");
   add("priceEarnings", "P / E", "earnings per share");
   return rows;
 }

@@ -54,6 +54,9 @@ function methodRows(results: InsurerResults, ranges: ValuationRange[], quote: Ma
   return rows;
 }
 
+/** The bars Ameriprise's chart leaves off: price to its book excluding AOCI read from insurers' books, and insurers' deals. */
+const AMP_LEFT_OFF = new Set(["priceToBookExAoci", "dealPriceToBook", "dealPriceToBookExAoci", "dealPriceEarnings"]);
+
 /** The setting notes shown open; the rest fold behind a line, as the notes on how the filings were read do. */
 const NOTES_SHOWN = 3;
 
@@ -64,9 +67,10 @@ const select = (id: string) => (): void => {
 export function InsurerOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
   const { company, quote, results, spec, context, notes, coverage, sources, warnings: split } = useInsurer();
   const name = company.identity.name;
-  // Ameriprise's P/B ex-AOCI bar is left off: a fee business earning 50% on its book, against life insurers' books.
+  // Ameriprise's peers' P/B ex-AOCI bar is left off (a fee business earning 50% on its book, against life insurers'
+  // books), and so are the deals' bars: they are insurers' deals, and Ameriprise is not an insurer.
   const ranges = useMemo(
-    () => (spec as KindSpec<unknown, InsurerResults>).footballRows(results, context, quote).filter((range) => !(results.family === "amp" && range.id === "priceToBookExAoci")),
+    () => (spec as KindSpec<unknown, InsurerResults>).footballRows(results, context, quote).filter((range) => !(results.family === "amp" && AMP_LEFT_OFF.has(range.id))),
     [spec, results, context, quote],
   );
   const [hidden, setHidden] = useState<ValuationMethod[]>([]);

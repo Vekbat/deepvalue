@@ -1115,11 +1115,21 @@ function insurerFootballRows(results: InsurerResults, context: KindContext, quot
     const r = results.comps.priceEarnings;
     rows.push({ id: "priceEarnings", method: "comps", label: "P / E", basis: `Lower to upper quartile of ${r.statistics.count} peers${peak}`, low: r.low, mid: r.mid, high: r.high });
   }
-  // Insurer deals, where the library has at least three with the multiple; no bar otherwise.
+  // Insurer deals, where the library has at least three with the multiple; no bar otherwise. The deals' P/B is on the
+  // same book as the peers' (excluding AOCI for life insurers and Ameriprise), as the advisers state it.
   const deals = results.precedents;
-  if (deals.priceToBook) {
-    const r = deals.priceToBook;
-    rows.push({ id: "dealPriceToBook", method: "precedents", label: "Deal P / B", basis: `Lower to upper quartile of ${r.statistics.count} insurer deals`, low: r.low, mid: r.mid, high: r.high });
+  const dealBook = equityBasis === "book" ? deals.priceToBook : deals.priceToBookExAoci;
+  if (dealBook) {
+    const r = dealBook;
+    rows.push({
+      id: equityBasis === "book" ? "dealPriceToBook" : "dealPriceToBookExAoci",
+      method: "precedents",
+      label: equityBasis === "book" ? "Deal P / B" : "Deal P / B ex-AOCI",
+      basis: `Lower to upper quartile of ${r.statistics.count} insurer deals`,
+      low: r.low,
+      mid: r.mid,
+      high: r.high,
+    });
   }
   if (deals.priceEarnings) {
     const r = deals.priceEarnings;
@@ -1427,12 +1437,19 @@ export const INSURER_FILING_FIGURES: KindFilingFigure[] = [
 
 // ── Precedents ───────────────────────────────────────────────────────────────
 
-/** Insurer deals' P/B and P/E quartiles applied to the company's own book and earnings per share. */
-export function insurerPrecedents(deals: KindDeal[], figures: InsurerFigures | null): { deals: number; priceToBook: PeerRange | null; priceEarnings: PeerRange | null } {
+/**
+ * Insurer deals' P/B (including and excluding AOCI, each as the advisers state it) and P/E quartiles applied to the
+ * company's own book, book excluding AOCI and earnings per share.
+ */
+export function insurerPrecedents(
+  deals: KindDeal[],
+  figures: InsurerFigures | null,
+): { deals: number; priceToBook: PeerRange | null; priceToBookExAoci: PeerRange | null; priceEarnings: PeerRange | null } {
   const insurer = deals.filter((deal) => deal.kind === "insurer");
   return {
     deals: insurer.length,
     priceToBook: peerRange(insurer.map((deal) => deal.multiples.priceToBook ?? null), figures?.bookPerShare ?? null),
+    priceToBookExAoci: peerRange(insurer.map((deal) => deal.multiples.priceToBookExAoci ?? null), figures?.bookExAociPerShare ?? null),
     priceEarnings: peerRange(insurer.map((deal) => deal.multiples.priceEarnings ?? null), figures?.earningsPerShare ?? null),
   };
 }

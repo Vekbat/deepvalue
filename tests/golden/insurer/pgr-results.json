@@ -796,6 +796,7 @@
   "precedents": {
     "deals": 0,
     "priceToBook": null,
+    "priceToBookExAoci": null,
     "priceEarnings": null
   },
   "headline": {

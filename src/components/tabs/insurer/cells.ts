@@ -141,6 +141,7 @@ const PLAIN_RANGE_LABEL: Record<string, string> = {
   priceToBookExAoci: "Peers' price to book excluding AOCI",
   priceEarnings: "Peers' price to earnings",
   dealPriceToBook: "Deals' price to book",
+  dealPriceToBookExAoci: "Deals' price to book excluding AOCI",
   dealPriceEarnings: "Deals' price to earnings",
 };
 export const plainRangeLabel = (range: { id: string; label: string }): string =>

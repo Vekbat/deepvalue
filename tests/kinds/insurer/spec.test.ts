@@ -247,6 +247,25 @@ describe("precedents", () => {
     const two = run(pgrCompany(), quote, { ...bare(), deals: [deal("a", 1.4, 12), deal("b", 1.6, 14)] });
     expect(insurerSpec.footballRows(two.results, bare(), quote).some((r) => r.method === "precedents")).toBe(false);
   });
+
+  it("reads the deals' P/B on the book the insurer is valued on: excluding AOCI where it is, as the peers' is", () => {
+    const exAoci = (id: string, pb: number, ex: number, pe: number): KindDeal => ({ ...deal(id, pb, pe), multiples: { priceToBook: pb, priceToBookExAoci: ex, priceEarnings: pe } });
+    const context = { ...bare(), deals: [exAoci("a", 1.4, 1.5, 12), exAoci("b", 1.6, 1.7, 14), exAoci("c", 1.8, 1.9, 16), deal("d", 1.2, 10)] };
+    const company = pgrCompany();
+    const defaults = insurerSpec.defaults(company, quote, context);
+    const onBook = insurerSpec.evaluate(company, quote, defaults.settings, context);
+    expect(onBook.precedents.priceToBook!.statistics.count).toBe(4);
+    expect(onBook.precedents.priceToBookExAoci!.statistics.count).toBe(3);
+    expect(insurerSpec.footballRows(onBook, context, quote).filter((r) => r.method === "precedents").map((r) => r.id)).toEqual(["dealPriceToBook", "dealPriceEarnings"]);
+    const exBook = insurerSpec.evaluate(company, quote, { ...defaults.settings, equityBasis: "bookExAoci" }, context);
+    expect(exBook.precedents.priceToBookExAoci!.mid).toBeCloseTo(1.7 * exBook.figures!.bookExAociPerShare!, 9);
+    const rows = insurerSpec.footballRows(exBook, context, quote).filter((r) => r.method === "precedents");
+    expect(rows.map((r) => [r.id, r.label])).toEqual([
+      ["dealPriceToBookExAoci", "Deal P / B ex-AOCI"],
+      ["dealPriceEarnings", "Deal P / E"],
+    ]);
+    expect(rows[0]!.basis).toBe("Lower to upper quartile of 3 insurer deals");
+  });
 });
 
 describe("a member as it opens before K3: no peers, no beta, no price", () => {

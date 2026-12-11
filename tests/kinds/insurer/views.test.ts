@@ -7,6 +7,7 @@ import { possessive, valueTitle, withArticle } from "@/components/tabs/insurer/c
 import {
   checkRows,
   compsImpliedRows,
+  DEAL_COLUMNS,
   dealRows,
   dealSource,
   insurerLinesTable,
@@ -30,7 +31,7 @@ import {
   underwritingTitle,
 } from "@/components/tabs/insurer/underwritingTables";
 import { assumptionRows, buildUpTable, excessSummaryRows, gridTable, impliedRows } from "@/components/tabs/insurer/valueTables";
-import type { KindDeal } from "@/data/precedents/kinds";
+import { KIND_DEALS, type KindDeal } from "@/data/precedents/kinds";
 import { buildInsurerWorkbook, erCell, ER_ROW, INSURER_SHEET, type InsurerWorkbookInput } from "@/export/kinds/insurer";
 import { evaluateWorkbook } from "@/export/formulas";
 import { findSheet, setValue, shown } from "@/export/model";
@@ -99,7 +100,7 @@ describe("every insurer's tables", () => {
     ];
     for (const rows of tables) {
       const all = texts(rows).join(" | ");
-      expect(all).not.toMatch(/\bNaN\b|\bInfinity\b|\bnull\b|\bundefined\b|\[object Object\]/);
+      expect(all).not.toMatch(/\bNaN\b|\bInfinity\b(?! Property)|\bnull\b|\bundefined\b|\[object Object\]/);
       checkSources(rows);
     }
     for (const sentence of [valueTitle(results, company.identity.name, snapshot.quote), underwritingTitle(results, company.identity.name)]) {
@@ -240,8 +241,32 @@ describe("the insurer deals", () => {
     quotes: [{ metric: "priceToBook", words: "1.80x book value" }],
   };
 
-  it("are empty until the library has verified ones", () => {
-    expect(pgr.context.deals.filter((d) => d.kind === "insurer").length === 0 ? dealRows(pgr.context.deals) : []).toEqual([]);
+  it("are the saved library's, newest first, each figure opening its merger filing", () => {
+    const rows = dealRows(pgr.context.deals);
+    expect(rows.length).toBe(KIND_DEALS.insurer.length);
+    expect(rows.length).toBeGreaterThanOrEqual(6);
+    const dates = rows.map((row) => KIND_DEALS.insurer.find((d) => d.id === row.key)!.announced);
+    expect(dates).toEqual([...dates].sort().reverse());
+    checkSources(rows);
+    // The old Chubb's ticker is Chubb Limited's now: its deal is not set beside Chubb Limited itself.
+    expect(byTicker("CB").context.deals.some((d) => d.target === "Chubb Corporation")).toBe(false);
+    expect(met.context.deals.some((d) => d.target === "Chubb Corporation")).toBe(true);
+  });
+
+  it("show a blank, with its reason, where the adviser states no P/B ex-AOCI", () => {
+    const column = DEAL_COLUMNS.findIndex((c) => c.key === "priceToBookExAoci");
+    expect(DEAL_COLUMNS.at(-1)!.key).toBe("priceToBook");
+    const row = dealRows([deal])[0]!;
+    const cell = row.cells![column]!;
+    expect(cell.value).toBeNull();
+    expect(cell.source.kind === "missing" && cell.source.reason).toBe("The adviser's analysis in the DEFM14A does not state a price to book excluding AOCI for this deal.");
+  });
+
+  it("apply the deals' P/B ex-AOCI to a life insurer's book excluding AOCI, and not to a property and casualty insurer's", () => {
+    const keys = (rows: ReturnType<typeof precedentImpliedRows>) => rows.filter((row) => row.key.startsWith("section-")).map((row) => row.key);
+    expect(keys(precedentImpliedRows(met.results))).toEqual(["section-priceToBook", "section-priceToBookExAoci", "section-priceEarnings"]);
+    expect(keys(precedentImpliedRows(pgr.results))).toEqual(["section-priceToBook", "section-priceEarnings"]);
+    expect(met.results.precedents.priceToBookExAoci!.base).toBe(met.results.figures!.bookExAociPerShare);
   });
 
   it("open a deal's merger filing with the adviser's words", () => {

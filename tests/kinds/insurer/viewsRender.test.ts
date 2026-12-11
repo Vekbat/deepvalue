@@ -32,7 +32,7 @@ describe("the insurer views render", () => {
       const html = renderToStaticMarkup(createElement(Provider, { data }, createElement(View, { onOpen: () => undefined })));
       const text = textOf(html);
       expect(text.length, `${ticker} ${view} is near empty`).toBeGreaterThan(400);
-      expect(text, `${ticker} ${view}`).not.toMatch(/\bNaN\b|\bInfinity\b|\bundefined\b|\[object Object\]|not built yet/);
+      expect(text, `${ticker} ${view}`).not.toMatch(/\bNaN\b|\bInfinity\b(?! Property)|\bundefined\b|\[object Object\]|not built yet/);
     }
     expect(errors.mock.calls.map((call) => String(call[0]).slice(0, 200))).toEqual([]);
     errors.mockRestore();
@@ -70,5 +70,28 @@ describe("the overview leaves out an operating company's checks (K10 round 1, de
     const split = kindWarnings("insurer", [warning("totalCurrentAssets"), warning("revenue"), warning()]);
     expect(split.leftOut.map((w) => w.line)).toEqual(["totalCurrentAssets"]);
     expect(split.shown.map((w) => w.line)).toEqual(["revenue", undefined]);
+  });
+});
+
+describe("the insurer deals on the page", () => {
+  const render = async (ticker: string, view: (typeof VIEWS)[number]): Promise<string> => {
+    const { snapshot } = insurerCase(ticker);
+    const data = await assembleKindWorkspace("insurer", snapshot.financials, snapshot.quote, SOURCES);
+    const html = renderToStaticMarkup(createElement(Provider, { data }, createElement(insurerViews[view] as ComponentType<{ onOpen?: (view: string) => void }>, { onOpen: () => undefined })));
+    return textOf(html).replace(/\s+/g, " ");
+  };
+
+  it("lead with the P/B on the book each insurer is valued on, and with P/E for Ameriprise", async () => {
+    expect(await render("PGR", "precedents")).toMatch(/insurer deals from 2015 to 2026 paid a median [0-9.]+x book, which puts/);
+    expect(await render("MET", "precedents")).toMatch(/insurer deals from 2015 to 2026 paid a median [0-9.]+x book excluding AOCI, which puts/);
+    const amp = await render("AMP", "precedents");
+    expect(amp).toMatch(/insurer deals from 2015 to 2026 paid a median [0-9.]+x earnings, which puts/);
+    expect(amp).toContain("are insurers deals, shown here for reference but not drawn on its chart");
+  });
+
+  it("draw the deals' P/B ex-AOCI on a life insurer's chart, and leave the deals off Ameriprise's", async () => {
+    expect(await render("MET", "overview")).toMatch(/Deals price to book excluding AOCI Lower to upper quartile of \d+ insurer deals/);
+    const amp = await render("AMP", "overview");
+    expect(amp).not.toMatch(/Deals price to|insurer deals \$/);
   });
 });

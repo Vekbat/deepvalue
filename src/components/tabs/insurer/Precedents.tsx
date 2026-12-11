@@ -62,15 +62,26 @@ export function InsurerPrecedents() {
     );
   }
 
-  const pb = results.precedents.priceToBook;
+  // The lead reads the deals on the book the insurer is valued on, as its peers are: excluding AOCI for life insurers.
+  // Ameriprise's leads with P/E: its book is a fee business's, not set against insurers' books (and its chart draws no deals).
+  const amp = results.family === "amp";
+  const exAoci = results.settings.equityBasis === "bookExAoci";
+  const pbId = exAoci ? "priceToBookExAoci" : "priceToBook";
+  const pbName = exAoci ? "P/B ex-AOCI" : "P/B";
+  const pb = results.precedents[pbId];
+  const pe = results.precedents.priceEarnings;
+  const own = exAoci ? results.figures?.bookExAociPerShare : results.figures?.bookPerShare;
   const years = deals.map((deal) => Number(deal.announced.slice(0, 4)));
   const span = `${Math.min(...years)} to ${Math.max(...years)}`;
-  const statedPb = deals.filter((deal) => typeof deal.multiples.priceToBook === "number").length;
-  const title = pb
-    ? `${pb.statistics.count} insurer deals from ${span} paid a median ${multiple(pb.statistics.median, 2)} book, which puts ${name} at ${perShare(pb.low)} to ${perShare(pb.high)} a share`
-    : statedPb >= 3 && results.figures?.bookPerShare == null
-      ? `${statedPb} insurer deals state a P/B, but ${name} has no book value per share to apply it to`
-      : `Fewer than three of the ${deals.length} insurer deals state a P/B: no range is drawn`;
+  const statedPb = deals.filter((deal) => typeof deal.multiples[pbId] === "number").length;
+  const title =
+    amp && pe
+      ? `${pe.statistics.count} insurer deals from ${span} paid a median ${multiple(pe.statistics.median, 1)} earnings, which puts ${name} at ${perShare(pe.low)} to ${perShare(pe.high)} a share`
+      : pb
+        ? `${pb.statistics.count} insurer deals from ${span} paid a median ${multiple(pb.statistics.median, 2)} book${exAoci ? " excluding AOCI" : ""}, which puts ${name} at ${perShare(pb.low)} to ${perShare(pb.high)} a share`
+        : statedPb >= 3 && own == null
+          ? `${statedPb} insurer deals state a ${pbName}, but ${name} has no book value per share${exAoci ? " excluding AOCI" : ""} to apply it to`
+          : `Fewer than three of the ${deals.length} insurer deals state a ${pbName}: no range is drawn`;
   const forward = deals.filter((deal) => deal.basis?.priceEarnings === "forward").length;
 
   return (
@@ -78,7 +89,9 @@ export function InsurerPrecedents() {
       <Exhibit
         lead
         title={title}
-        description="What acquirers paid for insurers, as each target's financial adviser measured it in the merger filing, applied to this insurer's own book and earnings per share. A control premium is in every deal price: these are the values a buyer of the whole insurer has paid, not where its shares trade."
+        description={`What acquirers paid for insurers, as a financial adviser to each deal measured it in the target's merger filing, applied to this insurer's own book and earnings per share. A control premium is in every deal price: these are the values a buyer of the whole insurer has paid, not where its shares trade.${
+          amp ? ` ${name} earns on fees, not on its book, and is not an insurer: these are insurers' deals, shown here for reference but not drawn on its chart.` : ""
+        }`}
         source="Source: the deal table below, applied to this insurer's latest book and earnings per share."
       >
         {implied.length > 0 ? (
@@ -90,14 +103,14 @@ export function InsurerPrecedents() {
         )}
         {forward > 0 && results.precedents.priceEarnings && (
           <p className="mt-3 max-w-[78ch] text-ink-2">
-            {forward} of the deals&rsquo; P/E {forward === 1 ? "is" : "are"} on forward earnings and the rest on the last twelve months&rsquo;; the column &ldquo;P / E on&rdquo; says which. The quartiles take them together.
+            {forward} of the deals&rsquo; P/E {forward === 1 ? "is" : "are"} on forward earnings and the rest on the last twelve months&rsquo;; the column &ldquo;P / E on&rdquo; says which. The quartiles take them together, and apply them to {name}&rsquo;s latest twelve months&rsquo; earnings.
           </p>
         )}
       </Exhibit>
 
       <Exhibit
         title={`${deals.length} insurer ${deals.length === 1 ? "deal" : "deals"}, each read from its target's merger filing`}
-        description="Every multiple is the target's financial adviser's, quoted in the filing. Select a figure to see the adviser's words, or an acquirer for its full name; the letter after each target opens its filing."
+        description="Every multiple is a financial adviser's, quoted in the target's merger filing: the target's adviser's, or where only the buyer's adviser states the deal's own multiple, the buyer's. A blank is a multiple the adviser does not state. Select a figure to see the adviser's words, or an acquirer for its full name; the letter after each target opens its filing."
         notes={notes}
         source="Source: merger proxies and registration statements on SEC EDGAR. Deal value in $ millions."
       >

@@ -149,8 +149,8 @@ describe("the capital history", () => {
 });
 
 describe("the deal table", () => {
-  it("puts the multiples last, so a phone opened at the right edge shows P/B and P/E first, and cuts long acquirers at a word", () => {
-    expect(DEAL_COLUMNS.slice(-2).map((column) => column.key)).toEqual(["priceEarnings", "priceToBook"]);
+  it("puts the multiples last, so a phone opened at the right edge shows P/B, P/B ex-AOCI and P/E first, and cuts long acquirers at a word", () => {
+    expect(DEAL_COLUMNS.slice(-3).map((column) => column.key)).toEqual(["priceEarnings", "priceToBookExAoci", "priceToBook"]);
     expect(shortName("Arthur J. Gallagher & Co. Holdings", ACQUIRER_LENGTH)).toBe("Arthur J. Gallagher…");
     expect(shortName("Chubb Limited", ACQUIRER_LENGTH)).toBe("Chubb Limited");
   });
