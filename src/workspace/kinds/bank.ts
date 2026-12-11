@@ -748,8 +748,12 @@ function bankOutputChecks(results: BankResults, quote: MarketQuote | null): Kind
     const ratio = value / price;
     const far = ratio < VALUE_TO_PRICE_RANGE.low || ratio > VALUE_TO_PRICE_RANGE.high;
     let driver = "";
+    const ownPe = results.comps.own.priceEarnings ?? null;
     if (far && results.headline.method === METHOD_LABEL.excessReturn && results.impliedRotce !== null) {
       driver = `: the default ROTCE of ${pct(settings.startingReturn)} fading to ${pct(settings.terminalReturn)} against the ${pct(results.impliedRotce)} the price implies at a ${pct(settings.costOfEquity)} cost of equity`;
+    } else if (far && results.headline.method === METHOD_LABEL.priceEarnings && results.comps.priceEarnings && ownPe !== null) {
+      // A P/E headline is the peers' median multiple on the company's earnings: its own multiple against theirs is the driver.
+      driver = `: the shares trade at ${ownPe.toFixed(1)}x earnings against the peers' median of ${results.comps.priceEarnings.statistics.median.toFixed(1)}x`;
     } else if (far && results.comps.own.priceToTangibleBook !== null && results.comps.own.priceToTangibleBook !== undefined) {
       driver = `: the shares trade at ${results.comps.own.priceToTangibleBook.toFixed(2)}x tangible book`;
     }

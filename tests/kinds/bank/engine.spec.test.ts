@@ -72,6 +72,14 @@ describe("families and the method each leads with", () => {
     expect(alone.results.headline.fellBack).toContain("Too few peers");
   });
 
+  it("names the company's own P/E against its peers' as the driver when a P/E headline is far from the price", () => {
+    const dear: MarketQuote = { ...quote, price: 1_000 };
+    const { results } = run(jpmCompany(), dear, withPeers(bare("GS", "Investment Banking & Brokerage")));
+    const check = bankSpec.outputChecks(results, dear).find((c) => c.id === "valueToPrice")!;
+    expect(check.ok).toBe(false);
+    expect(check.message).toMatch(/: the shares trade at [\d.]+x earnings against the peers' median of 13\.0x\.$/);
+  });
+
   it("values RKT on its peers' P/TBV quartiles", () => {
     const { results } = run(jpmCompany(), quote, withPeers(bare("RKT", "Commercial & Residential Mortgage Finance")));
     expect(results.headline.method).toBe("P/TBV against peers");
