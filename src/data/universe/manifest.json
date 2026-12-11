@@ -1518,10 +1518,10 @@
    "sic": "6199",
    "group": "Consumer Finance",
    "gicsSector": "Financials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1976-06-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T07:07:36.604Z",
+   "capturedAt": "2026-12-11T08:33:36.924Z",
    "flags": [],
    "gates": {
     "history": {
@@ -1563,7 +1563,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default value is 0.63x the share price on the peers' median P/E. No like-for-like peer in this universe: the card lenders' median applies to a 44% ROTCE franchise. AXP trades at 17.2x earnings against the peers' median of 10.8x, 58% above it."
   },
   {
    "ticker": "AZO",
@@ -2232,7 +2233,7 @@
      "pass": true
     }
    },
-   "review": "The default value is 0.46x the share price, outside 0.5x to 2x: the default ROTCE of 28.5% fading to 14.8% against the 41.2% the price implies at a 9.8% cost of equity."
+   "review": "The default value is 0.46x the share price, outside 0.5x to 2x: the default ROTCE of 28.5% fading to 16.8% against the 45.1% the price implies at a 9.8% cost of equity."
   },
   {
    "ticker": "BR",
@@ -6533,7 +6534,7 @@
    "state": "covered",
    "addedToIndex": "1996-03-29",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:34:37.847Z",
+   "capturedAt": "2026-12-11T08:33:37.874Z",
    "flags": [],
    "gates": {
     "history": {
@@ -11215,7 +11216,7 @@
    "state": "covered",
    "addedToIndex": "2004-02-23",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:35:06.422Z",
+   "capturedAt": "2026-12-11T08:33:39.284Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14776,7 +14777,7 @@
    "state": "covered",
    "addedToIndex": "2003-03-14",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:35:14.958Z",
+   "capturedAt": "2026-12-11T08:33:40.557Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15322,7 +15323,7 @@
    "state": "covered",
    "addedToIndex": "1997-12-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T07:07:43.710Z",
+   "capturedAt": "2026-12-11T08:33:42.010Z",
    "flags": [],
    "gates": {
     "history": {
@@ -17156,7 +17157,7 @@
    "state": "covered",
    "addedToIndex": "1976-06-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:35:23.788Z",
+   "capturedAt": "2026-12-11T08:33:44.124Z",
    "flags": [],
    "gates": {
     "history": {
