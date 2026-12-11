@@ -2232,7 +2232,7 @@
      "pass": true
     }
    },
-   "review": "The default value is 0.47x the share price, outside 0.5x to 2x: the default ROTCE of 28.5% fading to 14.6% against the 40.0% the price implies at a 9.6% cost of equity."
+   "review": "The default value is 0.46x the share price, outside 0.5x to 2x: the default ROTCE of 28.5% fading to 14.8% against the 41.2% the price implies at a 9.8% cost of equity."
   },
   {
    "ticker": "BR",
@@ -7901,7 +7901,7 @@
      "pass": true
     }
    },
-   "review": "The default value is 0.42x the share price, outside 0.5x to 2x: the shares trade at 31.9x earnings against the peers' median of 13.4x."
+   "review": "The default value is 0.50x the share price, outside 0.5x to 2x: the shares trade at 31.9x earnings against the peers' median of 15.9x."
   },
   {
    "ticker": "HPE",
@@ -13712,7 +13712,7 @@
    "sic": "6162",
    "group": "Commercial & Residential Mortgage Finance",
    "gicsSector": "Financials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2026-12-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T07:07:42.293Z",
@@ -13754,7 +13754,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default value is 0.49x the share price, outside 0.5x to 2x: the shares trade at 3.69x tangible book."
   },
   {
    "ticker": "RL",
