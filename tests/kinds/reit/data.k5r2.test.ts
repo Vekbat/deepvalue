@@ -84,5 +84,14 @@ describe("Debt as the balance sheet states it: O, KIM, EQIX, VMRK", () => {
     expect(ruleFor("EQIX", "longTermDebt").why).toContain("finance lease liabilities (2,355m) are left out");
   });
 
-
+  it("gives VMRK the balance sheet's 8,175.0m with the commercial paper, not the debt note's 8,241.2m plus the paper again", () => {
+    const values = debt("VMRK", [
+      at("us-gaap:SecuredDebt", 1_589.9),
+      at("us-gaap:NotesPayable", 5_998.5),
+      at("eqr:LineOfCreditAndCommercialPaper", 586.6),
+      at("us-gaap:CommercialPaper", 587.4),
+      at("us-gaap:LongTermDebt", 8_241.2),
+    ]);
+    expect(values["2025-12-31"]! + 587.4 * M).toBeCloseTo(8_175.0 * M, -4);
+  });
 });

@@ -338,6 +338,13 @@ export const REIT_SUPPLEMENTS: SupplementRule[] = [
     "Kimco's balance sheet states its debt in two lines: notes payable 7,718.7m and mortgages payable 467.2m (8,185.9m). The company facts' long-term debt is the notes alone"),
   debtRule("EQIX", [read("us-gaap:SeniorLongTermNotes"), read("us-gaap:LongTermLoansPayable")], "replace", "Senior notes and mortgage and loans payable, less their current portions",
     "Equinix's balance sheet states its long-term debt in two lines, senior notes 16,910m and mortgage and loans payable 686m, besides their current portions (1,316m), which the company facts carry as short-term debt: 18,912m in all. Its finance lease liabilities (2,355m) are left out, as for every REIT: they are lease obligations, not borrowings"),
+  debtRule("VMRK", [
+    read("us-gaap:SecuredDebt"),
+    read("us-gaap:NotesPayable"),
+    read("eqr:LineOfCreditAndCommercialPaper"),
+    read("us-gaap:CommercialPaper", undefined, { sign: -1 }),
+  ], "replace", "Mortgage notes, unsecured notes, line of credit and commercial paper (commercial paper apart)",
+    "The company's balance sheet states its debt in three lines: mortgage notes payable 1,589.9m, notes 5,998.5m, line of credit and commercial paper 586.6m (8,175.0m). The company facts' long-term debt (8,241.2m) is the debt note's total, which holds the commercial paper (587.4m) the company facts also carry as short-term debt, and the notes at principal rather than carrying value: 654m too much"),
 
   // ── Base lines the company facts leave out or misstate ─────────────────────────────────────────────────────────
   {
