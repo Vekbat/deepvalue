@@ -38,8 +38,9 @@ const FIELD = "h-7 rounded-control border border-field-border bg-paper px-2 text
 const TEXT_BUTTON = "inline-flex h-7 items-center gap-1.5 rounded-control border border-field-border bg-paper px-2.5 font-semibold text-ink hover:bg-panel-strong active:bg-rule";
 
 // ── The view, kept in the address ───────────────────────────────────────────
-// The address is the one copy of the view: reading it is a subscription, and a change replaces it, so a filtered table
-// can be kept as a bookmark or sent as a link, and Back leaves the page rather than undoing a filter.
+// The address is the one copy of the view: reading it is a subscription, so a view can be kept as a bookmark or sent as
+// a link. A deliberate change (a view, a sector, a screen) is a new entry, so Back steps back through them; a figure
+// being typed replaces the entry it is in, so Back does not undo it a keystroke at a time.
 
 const CHANGED = "screen-query";
 const subscribe = (onChange: () => void): (() => void) => {
@@ -51,13 +52,16 @@ const subscribe = (onChange: () => void): (() => void) => {
   };
 };
 
-function useScreenQuery(): [ScreenQuery, (next: ScreenQuery) => void] {
+function useScreenQuery(): [ScreenQuery, (next: ScreenQuery, typing?: boolean) => void] {
   // The server draws the plain view; a link with a view in it is drawn that way as the page wakes up.
   const search = useSyncExternalStore(subscribe, () => window.location.search, () => "");
   const query = useMemo(() => parseQuery(search), [search]);
-  const update = (next: ScreenQuery): void => {
+  const update = (next: ScreenQuery, typing = false): void => {
     const written = writeQuery(next);
-    window.history.replaceState(window.history.state, "", `${window.location.pathname}${written ? `?${written}` : ""}${window.location.hash}`);
+    const address = `${window.location.pathname}${written ? `?${written}` : ""}${window.location.hash}`;
+    if (address === `${window.location.pathname}${window.location.search}${window.location.hash}`) return;
+    if (typing) window.history.replaceState(window.history.state, "", address);
+    else window.history.pushState(window.history.state, "", address);
     window.dispatchEvent(new Event(CHANGED));
   };
   return [query, update];
@@ -373,9 +377,17 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
   const reviewCount = rows.filter((row) => row.state === "review").length;
   const closedCount = rows.filter((row) => row.state === "closed").length;
   const ranges = [query.evEbitda.min, query.evEbitda.max, query.priceEarnings.min, query.priceEarnings.max, query.growthMin].filter((value) => value !== null).length;
+  const more = ranges + (query.review ? 0 : 1) + (query.closed ? 1 : 0);
+  const applied = query.sectors.length + (query.industry ? 1 : 0) + (query.cap ? 1 : 0) + (query.dcf ? 1 : 0) + more;
+  // On a phone the filters fold behind one button, so the map leads the first screen.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  // A ready-made screen under the pointer lights up the companies it would keep.
+  const [trying, setTrying] = useState<string | null>(null);
+  const screenCounts = useMemo(() => new Map(SCREENS.map((screen) => [screen.id, filterRows(rows, applyScreen(query, screen.id))] as const)), [rows, query]);
+  const spotlight = useMemo(() => (trying && query.view !== "table" ? new Set((screenCounts.get(trying) ?? []).map((row) => row.ticker)) : null), [trying, screenCounts, query.view]);
   const compared = query.compare.map((ticker) => rows.find((row) => row.ticker === ticker)).filter((row): row is ScreenRow => row !== undefined);
 
-  const set = (change: Partial<ScreenQuery>): void => setQuery({ ...query, ...change });
+  const set = (change: Partial<ScreenQuery>, typing = false): void => setQuery({ ...query, ...change }, typing);
   const toggleSector = (sector: string): void => {
     const key = slug(sector);
     const sectors = query.sectors.includes(key) ? query.sectors.filter((entry) => entry !== key) : [...query.sectors, key];
@@ -392,14 +404,17 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
   const dated = priceDate ? ` of ${longDate(priceDate)}` : "";
   const onScreen = activeScreen(query);
   const colouring = COLOUR_INFO[query.colour].label;
+  const zoomedIn = query.view === "map" && sectorNames.length === 1;
   const description =
     query.view === "map"
-      ? `Each company ${query.size === "equal" ? "at one size" : "sized by its market value"}, grouped by sector and coloured by ${colouring} against the median of those shown, on the saved share prices${dated}. Select a sector to zoom into it, or a company to open its valuation.`
+      ? zoomedIn
+        ? `${sectorNames[0]} by sub-industry, ${query.size === "equal" ? "each company at one size" : "each company sized by its market value"} and coloured by ${colouring} against the sector's median. Select a sub-industry to narrow to it, or Every sector to go back.`
+        : `${query.size === "equal" ? "All one size" : "Sized by market value"}, grouped by sector, coloured by ${colouring} against the median. Select a sector to zoom in, or a company to open it.`
       : query.view === "spread"
-        ? `Each company placed along ${colouring}${query.size === "equal" ? "" : " and sized by its market value"}, on the saved share prices${dated}. Each DCF is its base case on its starting assumptions. Select one to open its valuation.`
+        ? `Each company placed along ${colouring}${query.size === "equal" ? "" : " and sized by its market value"}; each DCF is its base case. Select one to open it.`
         : query.view === "chart"
-          ? `Two figures against each other, on the saved share prices${dated}; with 60 companies or fewer in view, each point is its logo. Select one to open its valuation.`
-          : `On the saved share prices${dated}, with each DCF in its base case on its starting assumptions, the figure its own page opens on. Select a name to open its valuation, or tick up to ${COMPARE_LIMIT} to set side by side.`;
+          ? `Two figures against each other; with 60 companies or fewer in view, each point is its logo. Select one to open it.`
+          : `Each DCF in its base case on its starting assumptions, the figure its own page opens on. Select a name to open its valuation, or tick up to ${COMPARE_LIMIT} to set side by side.`;
 
   return (
     <Exhibit
@@ -429,7 +444,17 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
         </>
       }
     >
-      <div role="group" aria-label="Filters" className="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        aria-expanded={filtersOpen}
+        aria-controls="screen-filters"
+        onClick={() => setFiltersOpen((open) => !open)}
+        className={`${FIELD} flex items-center gap-1.5 min-[40rem]:hidden ${applied > 0 ? "font-semibold" : "text-ink-2"}`}
+      >
+        {applied > 0 ? `Filters (${applied})` : "Filters"}
+        <ChevronDown aria-hidden size={14} strokeWidth={2} className={`text-ink-2 ${filtersOpen ? "rotate-180" : ""}`} />
+      </button>
+      <div id="screen-filters" role="group" aria-label="Filters" className={`flex flex-wrap items-center gap-2 max-[40rem]:mt-2 ${filtersOpen ? "" : "max-[40rem]:hidden"}`}>
         <Popover active={query.sectors.length > 0} label={query.sectors.length === 0 ? "All sectors" : sectorNames.length === 1 ? sectorNames[0] : `${query.sectors.length} sectors`}>
           <fieldset>
             <legend className="sr-only">Sectors</legend>
@@ -486,13 +511,22 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
           ]}
         />
 
-        <Popover active={ranges > 0} label={ranges > 0 ? `Multiples and growth (${ranges})` : "Multiples and growth"}>
+        <Popover active={more > 0} label={more > 0 ? `More filters (${more})` : "More filters"}>
           <div className="grid gap-4">
-            <RangeFields label="EV / EBITDA" unit="x" range={query.evEbitda} onChange={(evEbitda) => set({ evEbitda })} />
-            <RangeFields label="P / E" unit="x" range={query.priceEarnings} onChange={(priceEarnings) => set({ priceEarnings })} />
+            <RangeFields label="EV / EBITDA" unit="x" range={query.evEbitda} onChange={(evEbitda) => set({ evEbitda }, true)} />
+            <RangeFields label="P / E" unit="x" range={query.priceEarnings} onChange={(priceEarnings) => set({ priceEarnings }, true)} />
             <fieldset className="grid gap-1">
               <legend className="mb-1 font-semibold">Revenue growth</legend>
-              <NumberField label="At least" unit="%" value={query.growthMin} scale={100} signed onChange={(growthMin) => set({ growthMin })} />
+              <NumberField label="At least" unit="%" value={query.growthMin} scale={100} signed onChange={(growthMin) => set({ growthMin }, true)} />
+            </fieldset>
+            <fieldset className="grid gap-1.5 border-t border-rule pt-3">
+              <legend className="sr-only">Which companies</legend>
+              <Checkbox checked={query.review} onChange={(review) => set({ review })}>
+                With the {reviewCount} whose figures are under review
+              </Checkbox>
+              <Checkbox checked={query.closed} onChange={(closed) => set({ closed })}>
+                List the {closedCount} that do not open, and why
+              </Checkbox>
             </fieldset>
           </div>
         </Popover>
@@ -505,56 +539,59 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
         )}
       </div>
 
-      <div role="group" aria-label="Ready-made screens" className="mt-3 flex flex-wrap items-center gap-2">
+      <div role="group" aria-label="Ready-made screens" className="screen-screens" onPointerLeave={() => setTrying(null)}>
+        <span className="shrink-0 text-ink-2">Screens</span>
         {SCREENS.map((screen) => {
           const on = onScreen === screen.id;
+          const count = screenCounts.get(screen.id)?.length ?? 0;
           return (
             <button
               key={screen.id}
               type="button"
               aria-pressed={on}
-              onClick={() => setQuery(on ? clearFilters(query) : applyScreen(query, screen.id))}
-              className={`h-7 rounded-control border px-2.5 ${on ? "border-claret bg-claret-tint font-semibold text-ink" : "border-rule-strong text-ink-2 hover:border-field-border hover:text-ink"}`}
+              aria-label={`${screen.label}: ${count} ${count === 1 ? "company" : "companies"}`}
+              onClick={() => {
+                setTrying(null);
+                setQuery(on ? clearFilters(query) : applyScreen(query, screen.id));
+              }}
+              onPointerEnter={(event) => event.pointerType === "mouse" && !on && setTrying(screen.id)}
+              onFocus={() => !on && setTrying(screen.id)}
+              onBlur={() => setTrying(null)}
+              className={`flex h-7 shrink-0 items-center gap-1.5 rounded-control border px-2.5 ${on ? "border-claret bg-claret-tint font-semibold text-ink" : "border-field-border text-ink-2 hover:text-ink"}`}
             >
               {screen.label}
+              <span className="figures text-ink-3">{count}</span>
             </button>
           );
         })}
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-ink-2">
-        <Checkbox checked={query.review} onChange={(review) => set({ review })}>
-          With the {reviewCount} whose figures are under review
-        </Checkbox>
-        <Checkbox checked={query.closed} onChange={(closed) => set({ closed })}>
-          List the {closedCount} that do not open, and why
-        </Checkbox>
         {/* Where most columns have given way, the column to sort by is chosen here; the one chosen is shown. */}
-{query.view === "table" && (
-        <label className="screen-sort-select ml-auto flex items-center gap-2">
-          Sort by
-          <select value={query.sort} onChange={(event) => sortBy(event.target.value as SortKey)} className={FIELD}>
-            <option value="name">Name</option>
-            {METRICS.map((metric) => (
-              <option key={metric} value={metric}>
-                {METRIC_INFO[metric].short}
-              </option>
-            ))}
-          </select>
-        </label>
+        {query.view === "table" && (
+          <label className="screen-sort-select ml-auto flex shrink-0 items-center gap-2 text-ink-2">
+            Sort by
+            <select value={query.sort} onChange={(event) => sortBy(event.target.value as SortKey)} className={FIELD}>
+              <option value="name">Name</option>
+              {METRICS.map((metric) => (
+                <option key={metric} value={metric}>
+                  {METRIC_INFO[metric].short}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
       </div>
-
-      <Medians rows={filtered} />
 
       {compared.length > 0 && <Compare rows={compared} onRemove={pick} onClear={() => set({ compare: [] })} />}
 
       {query.view !== "table" ? (
         <div className="mt-4">
-          <ScreenField universe={rows} rows={sorted} mode={query.view} query={query} onQuery={set} />
+          <ScreenField universe={rows} rows={sorted} mode={query.view} query={query} onQuery={set} spotlight={spotlight} />
+          <Medians rows={filtered} />
         </div>
       ) : filtered.length > 0 ? (
-        <Table rows={sorted} query={query} onSort={sortBy} onPick={pick} />
+        <>
+          <Medians rows={filtered} />
+          <Table rows={sorted} query={query} onSort={sortBy} onPick={pick} />
+        </>
       ) : (
         <p className="border-t border-rule py-6 text-ink-2">
           No company matches these filters.{" "}

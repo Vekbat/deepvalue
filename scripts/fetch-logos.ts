@@ -29,6 +29,8 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 
 /** Deal targets whose ticker Logo.dev now answers with the acquirer's logo (J&J, HPE, Nokia): they show an initial. */
 const ACQUIRED = new Set(["INFN", "ITCI", "JNPR"]);
+/** Companies Logo.dev does not know by ticker, asked for by their web address instead. Check each logo by eye. */
+const DOMAINS: Record<string, string> = { DUK: "duke-energy.com", VYLR: "vylor.com" };
 
 /**
  * Every ticker the app may draw a logo for: the index's members, every peer list, the saved peers outside it, and the
@@ -81,7 +83,8 @@ async function main(): Promise<void> {
       have.add(ticker);
       continue;
     }
-    const url = `https://img.logo.dev/ticker/${encodeURIComponent(ticker)}?token=${encodeURIComponent(token)}&size=64&format=webp&fallback=404`;
+    const path = DOMAINS[ticker] ? encodeURIComponent(DOMAINS[ticker]) : `ticker/${encodeURIComponent(ticker)}`;
+    const url = `https://img.logo.dev/${path}?token=${encodeURIComponent(token)}&size=64&format=webp&fallback=404`;
     let response = await fetch(url, { headers: { Referer: referer } });
     if (response.status === 429) {
       const wait = Number(response.headers.get("retry-after") ?? 60);

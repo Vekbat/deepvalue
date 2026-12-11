@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { axisFor, beeswarm, colourScale, nestedTreemap, niceTicks, radii, squarify, stackedTreemap, type Box } from "@/components/landing/field";
+import { axisFor, beeswarm, colourScale, nearestTowards, nestedTreemap, niceTicks, placeLabels, radii, separate, squarify, stackedTreemap, type Box } from "@/components/landing/field";
 
 const area = (box: Box): number => box.w * box.h;
 const overlaps = (a: Box, b: Box): boolean => a.x + a.w > b.x + 1e-6 && b.x + b.w > a.x + 1e-6 && a.y + a.h > b.y + 1e-6 && b.y + b.h > a.y + 1e-6;
@@ -45,6 +45,24 @@ describe("the map's treemap", () => {
         expect(tile.box.y).toBeGreaterThanOrEqual(group.box.y + 18 - 1e-6);
       }
     }
+  });
+});
+
+describe("the smallest groups on the map", () => {
+  it("are given a least share of the area, and named as raised", () => {
+    const groups = [
+      { name: "Big", items: [1000] },
+      { name: "Tiny", items: [1] },
+    ];
+    const plain = nestedTreemap(groups, (value) => value, { x: 0, y: 0, w: 400, h: 300 });
+    const raised = nestedTreemap(groups, (value) => value, { x: 0, y: 0, w: 400, h: 300 }, { least: 0.05 });
+    const area = (layout: typeof plain) => {
+      const box = layout.groups.find((group) => group.name === "Tiny")!.box;
+      return box.w * box.h;
+    };
+    expect(area(raised)).toBeGreaterThan(area(plain) * 10);
+    expect(raised.raised).toEqual(["Tiny"]);
+    expect(plain.raised).toEqual([]);
   });
 });
 
@@ -140,5 +158,107 @@ describe("the colour scale", () => {
 
   it("needs two values to be a scale", () => {
     expect(colourScale([1, null])).toBeNull();
+  });
+
+  it("measures each side of the median on its own, so a long tail above does not wash out the side below", () => {
+    // Below the median the values sit close; above, they run ten times as far.
+    const skewed = [...Array.from({ length: 50 }, (_, i) => -(i + 1)), 0, ...Array.from({ length: 50 }, (_, i) => (i + 1) * 10)];
+    const scale = colourScale(skewed)!;
+    expect(scale.centre).toBe(0);
+    expect(scale.above).toBeGreaterThan(scale.below * 5);
+    expect(scale.step(-41)).toBe(-4);
+    expect(scale.step(410)).toBe(4);
+    expect(scale.step(-20)).toBe(-2);
+    expect(scale.step(200)).toBe(2);
+  });
+
+  it("gives each step its range, open at the two ends", () => {
+    const scale = colourScale(values)!;
+    expect(scale.range(-4)[0]).toBeNull();
+    expect(scale.range(4)[1]).toBeNull();
+    const [low, high] = scale.range(0);
+    expect(low!).toBeLessThan(0);
+    expect(high!).toBeGreaterThan(0);
+    // The steps meet: one's top is the next one's bottom.
+    expect(scale.range(1)[1]).toBe(scale.range(2)[0]);
+    for (const step of [-3, -1, 0, 2, 3] as const) {
+      const [from, to] = scale.range(step);
+      expect(scale.step((from! + to!) / 2)).toBe(step);
+    }
+  });
+
+  it("borrows the other side's reach where one side has no spread", () => {
+    const flat = colourScale([5, 5, 5, 5, 5, 5, 6, 8, 12, 20])!;
+    expect(flat.below).toBeGreaterThan(0);
+    expect(flat.step(-5)).toBeLessThan(0);
+  });
+});
+
+describe("moving between tiles with the arrow keys", () => {
+  const boxes: [string, Box][] = [
+    ["left", { x: 0, y: 40, w: 20, h: 20 }],
+    ["right", { x: 80, y: 40, w: 20, h: 20 }],
+    ["up", { x: 40, y: 0, w: 20, h: 20 }],
+    ["down", { x: 40, y: 80, w: 20, h: 20 }],
+    ["far right", { x: 200, y: 40, w: 20, h: 20 }],
+    ["up and right", { x: 75, y: 0, w: 20, h: 20 }],
+  ];
+  const from: Box = { x: 40, y: 40, w: 20, h: 20 };
+
+  it("goes to the nearest tile in the direction pressed, preferring one in line", () => {
+    expect(nearestTowards(from, "right", boxes)).toBe("right");
+    expect(nearestTowards(from, "left", boxes)).toBe("left");
+    expect(nearestTowards(from, "up", boxes)).toBe("up");
+    expect(nearestTowards(from, "down", boxes)).toBe("down");
+  });
+
+  it("goes nowhere past the edge", () => {
+    expect(nearestTowards({ x: 200, y: 40, w: 20, h: 20 }, "right", boxes.filter(([key]) => key !== "far right"))).toBeNull();
+  });
+});
+
+describe("easing overlapping points apart", () => {
+  it("moves points that overlap until they do not, and leaves apart ones where they are", () => {
+    const points = [
+      { x: 100, y: 100, r: 10 },
+      { x: 104, y: 100, r: 10 },
+      { x: 300, y: 300, r: 10 },
+    ];
+    const out = separate(points, { most: 20 });
+    expect(Math.hypot(out[0]!.x - out[1]!.x, out[0]!.y - out[1]!.y)).toBeGreaterThanOrEqual(20);
+    expect(out[2]).toEqual({ x: 300, y: 300 });
+  });
+
+  it("never moves a point further than it is allowed from where it belongs", () => {
+    const points = Array.from({ length: 12 }, () => ({ x: 50, y: 50, r: 8 }));
+    const out = separate(points, { most: 6 });
+    for (const point of out) expect(Math.hypot(point.x - 50, point.y - 50)).toBeLessThanOrEqual(6 + 1e-9);
+  });
+});
+
+describe("naming points on a chart", () => {
+  const plot: Box = { x: 0, y: 0, w: 400, h: 300 };
+
+  it("puts each name beside its point, inside the plot, without two names overlapping", () => {
+    const candidates = [
+      { key: "A", text: "AAPL", x: 100, y: 100, r: 4 },
+      { key: "B", text: "MSFT", x: 104, y: 102, r: 4 },
+      { key: "C", text: "NVDA", x: 395, y: 150, r: 4 },
+    ];
+    const names = placeLabels(candidates, candidates, plot);
+    expect(names.length).toBeGreaterThanOrEqual(2);
+    const c = names.find((name) => name.key === "C");
+    // Too near the right edge to sit after its point, so it sits before it.
+    expect(c?.anchor).toBe("end");
+    const boxes = names.map((name) => {
+      const w = name.text.length * 6.6;
+      const x = name.anchor === "start" ? name.x : name.x - w;
+      return { x, y: name.y - 13, w, h: 13 };
+    });
+    for (let i = 0; i < boxes.length; i += 1)
+      for (let j = i + 1; j < boxes.length; j += 1) {
+        const [a, b] = [boxes[i]!, boxes[j]!];
+        expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y).toBe(true);
+      }
   });
 });

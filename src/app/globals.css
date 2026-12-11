@@ -154,14 +154,14 @@
 
   /* The map's scale in negative: the strong steps are light and carry the dark ground's own ink. */
   --map-mid: oklch(0.35 0.012 58);
-  --map-lo-1: oklch(0.41 0.045 48);
-  --map-lo-2: oklch(0.49 0.08 45);
-  --map-lo-3: oklch(0.74 0.12 50);
-  --map-lo-4: oklch(0.83 0.095 58);
-  --map-hi-1: oklch(0.41 0.035 205);
-  --map-hi-2: oklch(0.49 0.06 207);
-  --map-hi-3: oklch(0.75 0.09 200);
-  --map-hi-4: oklch(0.84 0.075 196);
+  --map-lo-1: oklch(0.42 0.045 48);
+  --map-lo-2: oklch(0.5 0.08 45);
+  --map-lo-3: oklch(0.71 0.12 50);
+  --map-lo-4: oklch(0.8 0.1 57);
+  --map-hi-1: oklch(0.42 0.035 205);
+  --map-hi-2: oklch(0.5 0.06 207);
+  --map-hi-3: oklch(0.71 0.09 200);
+  --map-hi-4: oklch(0.8 0.08 196);
   --map-on-strong: oklch(0.25 0.008 56);
 }
 
@@ -885,6 +885,9 @@ input[list]::-webkit-calendar-picker-indicator {
   font-stretch: 100%;
   color: var(--ink-2);
 }
+.screen-side thead td {
+  border-bottom-color: var(--ink);
+}
 .screen-side thead th {
   max-width: 14rem;
   border-bottom-color: var(--ink);
@@ -898,10 +901,11 @@ input[list]::-webkit-calendar-picker-indicator {
   border-spacing: 0;
   font-size: var(--text-table);
 }
+/* Held under the page's bar (3.5rem and its rule) as the table scrolls. */
 .screen thead th {
   position: sticky;
   z-index: 2;
-  top: 0;
+  top: calc(3.5rem + 1px);
   height: 2rem;
   padding-inline: 0.625rem;
   border-bottom: 1px solid var(--ink);
@@ -1075,7 +1079,7 @@ input[list]::-webkit-calendar-picker-indicator {
    height, so moving between arrangements, filtering or zooming into a sector glides every tile to its new place. */
 .field {
   --field-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --field-time: 640ms;
+  --field-time: var(--move, 480ms);
   position: relative;
   overflow: hidden;
   transition: height var(--field-time) var(--field-ease);
@@ -1098,16 +1102,36 @@ input[list]::-webkit-calendar-picker-indicator {
   text-align: center;
   line-height: 1.15;
   transition:
-    transform var(--field-time) var(--field-ease),
-    width var(--field-time) var(--field-ease),
-    height var(--field-time) var(--field-ease),
-    border-radius var(--field-time) var(--field-ease),
+    transform var(--field-time) var(--field-ease) var(--d, 0ms),
+    width var(--field-time) var(--field-ease) var(--d, 0ms),
+    height var(--field-time) var(--field-ease) var(--d, 0ms),
+    border-radius var(--field-time) var(--field-ease) var(--d, 0ms),
     background-color 420ms ease-out,
-    opacity 320ms ease-out;
+    opacity 280ms ease-out;
+}
+/* Nothing is placed until the field knows its width; until then it keeps the room the map will take. */
+.field[data-unmeasured] {
+  height: clamp(30rem, 52vw, 44rem);
+}
+@media (max-width: 40rem) {
+  .field[data-unmeasured] {
+    height: 34rem;
+  }
 }
 .field[data-still] .field-tile,
 .field[data-still] {
   transition: none;
+}
+/* A tile coming back appears where it lands, fading in after the others have moved, rather than flying in. */
+.field-tile[data-entering] {
+  transition: opacity 280ms ease-out calc(var(--field-time) * 0.5);
+}
+.field:not([data-still]) .field-tile[data-entering] {
+  animation: field-in 280ms ease-out calc(var(--field-time) * 0.5) both;
+}
+/* Standing back while a step, a screen or another company is picked out. */
+.field-tile[data-dim] {
+  opacity: 0.16;
 }
 .field-tile[data-shape="round"] {
   border-radius: 50%;
@@ -1130,14 +1154,23 @@ input[list]::-webkit-calendar-picker-indicator {
   color: var(--ink-2);
 }
 .field-tile:hover,
-.field-tile[data-active] {
+.field-tile[data-active],
+.field-tile:focus-visible {
   z-index: 3;
   outline: 2px solid var(--ink);
   outline-offset: -1px;
 }
+.field-tile:focus-visible {
+  outline-width: 3px;
+}
 .field-tile[data-picked] {
   z-index: 2;
   outline: 2px solid var(--claret);
+  outline-offset: -2px;
+}
+.field-tile[data-pinned] {
+  z-index: 4;
+  outline: 2px solid var(--ink);
   outline-offset: 1px;
 }
 .field-tile b {
@@ -1164,10 +1197,14 @@ input[list]::-webkit-calendar-picker-indicator {
 }
 .field-label,
 .field-overlay {
-  animation: field-in 360ms ease-out 220ms both;
+  animation: field-in 320ms ease-out both;
 }
 .field-label {
   position: absolute;
+  z-index: 1;
+  transition:
+    transform var(--field-time) var(--field-ease),
+    width var(--field-time) var(--field-ease);
   top: 0;
   left: 0;
   display: flex;
@@ -1182,6 +1219,7 @@ input[list]::-webkit-calendar-picker-indicator {
   color: var(--ink-2);
 }
 .field-label strong {
+  min-width: 0;
   overflow: hidden;
   font-weight: 650;
   text-overflow: ellipsis;
@@ -1191,10 +1229,51 @@ input[list]::-webkit-calendar-picker-indicator {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+.field-label > span {
+  flex-shrink: 0;
+}
+.field-label-swatch {
+  flex-shrink: 0;
+  align-self: center;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 1px;
+  box-shadow: inset 0 0 0 1px var(--rule-strong);
+}
 .field-overlay {
   position: absolute;
   inset: 0;
   pointer-events: none;
+}
+/* Text on a chart sits on a ring of the page's colour, so it reads over points and lines. */
+.field-halo {
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+/* The company followed across views carries its name above it. */
+.field-pin {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  left: 0;
+  margin-top: -1.25rem;
+  padding: 0 0.3rem;
+  border-radius: 2px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: var(--text-note);
+  font-weight: 650;
+  line-height: 1.1rem;
+  white-space: nowrap;
+  translate: -50% 0;
+  pointer-events: none;
+  transition: transform var(--field-time) var(--field-ease);
+}
+.field[data-still] .field-pin,
+.field[data-still] .field-label {
+  transition: none;
 }
 @keyframes field-in {
   from {
@@ -1212,19 +1291,133 @@ input[list]::-webkit-calendar-picker-indicator {
   box-shadow: 0 10px 28px -10px var(--float-shadow);
   animation: field-in 140ms ease-out both;
 }
+.field-card-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 1.5rem;
+  padding-inline: 0.5rem;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+  font-weight: 600;
+  color: var(--ink);
+}
+.field-card-action:hover:not(:disabled) {
+  background: var(--panel-strong);
+}
+.field-card-action[aria-pressed="true"] {
+  border-color: var(--claret);
+  background: var(--claret-tint);
+}
+.field-card-action:disabled {
+  color: var(--ink-3);
+  cursor: not-allowed;
+}
 .field-swatch {
-  display: inline-block;
+  display: block;
   width: 1.375rem;
   height: 0.625rem;
 }
+/* Each step of the legend is a button over a bar of how many companies sit at it. */
+.field-legend {
+  display: inline-flex;
+  align-items: flex-end;
+}
+.field-legend-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  height: 1.75rem;
+  padding: 0 0 2px;
+  border-bottom: 2px solid transparent;
+}
+.field-legend-step[data-on],
+.field-legend-step[aria-pressed="true"] {
+  border-bottom-color: var(--ink);
+}
+@media (max-width: 40rem) {
+  .field-legend .field-swatch {
+    width: 1rem;
+  }
+}
+.field-legend-bar {
+  width: 0.5rem;
+  border-radius: 1px 1px 0 0;
+  background: var(--ink-3);
+}
+.field-legend-step[data-on] .field-legend-bar {
+  background: var(--ink);
+}
+.field-follow {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 0.4rem;
+  height: 1.75rem;
+  padding-inline: 0.5rem 0.25rem;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-control);
+  font-size: var(--text-note);
+  color: var(--ink-2);
+}
+/* Under the field: the companies at either end of the figure. */
+.field-extremes {
+  display: grid;
+  gap: 0.5rem 2rem;
+  margin-top: 0.75rem;
+  font-size: var(--text-note);
+}
+@media (min-width: 64rem) {
+  .field-extremes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.field-extreme {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 1.625rem;
+  padding-inline: 0.4rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-control);
+  color: var(--ink-2);
+}
+.field-extreme:hover,
+.field-extreme:focus-visible {
+  border-color: var(--ink);
+}
+/* The ready-made screens: one row that scrolls sideways on a phone rather than stacking. */
+.screen-screens {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+@media (max-width: 40rem) {
+  .screen-screens {
+    flex-wrap: nowrap;
+    margin-inline: calc(var(--landing-gutter) * -1);
+    padding: 2px var(--landing-gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .field,
-  .field-tile {
+  .field-tile,
+  .field-tile[data-entering],
+  .field-label,
+  .field-pin {
     transition: opacity 160ms ease-out;
   }
   .field-label,
   .field-overlay,
-  .field-card {
+  .field-card,
+  .field:not([data-still]) .field-tile[data-entering] {
     animation: none;
   }
 }

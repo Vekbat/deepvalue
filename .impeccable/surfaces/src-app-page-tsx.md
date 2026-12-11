@@ -13,6 +13,8 @@ related_targets: []
 
 Amendments after the build (2026-12-08), each a deliberate departure from the text below:
 
+- **2026-12-10: the page is a market map** (see DESIGN.md, "Landing page"). The tear-sheet contract below is superseded. After a two-agent review (reviews/landing-map-shortlist.md in the owner's Claude folder) the map was reworked: the field starts in the first screen, filters fold on a phone, the map is a keyboard group with a roving tile, the colour scale measures each side of the median on its own, the legend isolates a step, screens preview what they keep, sectors zoom into sub-industries, a company can be followed across views, and tiles move in a wave and fade in place.
+
 - **The search is not focused on load.** The audit found that autofocus skips a screen-reader user past the headline. The search stays the primary action by its place at the head of the rail, with ⌘K to reach it from anywhere.
 - **"Open in the app" is a bordered text button**, the world's own control, so it never outweighs the search.
 - **The legend on this page is read-only:** it names only the forms and keys that occur on a page where nothing can be edited.

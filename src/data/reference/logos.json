@@ -1,6 +1,6 @@
 {
   "description": "Tickers with a logo saved in public/logos, from Logo.dev (https://www.logo.dev).",
-  "fetchedOn": "2026-12-10",
+  "fetchedOn": "2026-12-11",
   "tickers": [
     "A",
     "AAPL",
@@ -160,6 +160,7 @@
     "DPZ",
     "DRI",
     "DTE",
+    "DUK",
     "DVA",
     "DVN",
     "DXCM",
@@ -528,6 +529,7 @@
     "VST",
     "VTR",
     "VTRS",
+    "VYLR",
     "VZ",
     "WAB",
     "WAT",

@@ -85,6 +85,7 @@ export function CompanySearch({ autoFocus = false, variant = "rail" }: { autoFoc
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+    moved.current = event.key === "ArrowDown" || event.key === "ArrowUp";
     if (event.key === "ArrowDown") {
       event.preventDefault();
       setOpen(true);
@@ -106,10 +107,13 @@ export function CompanySearch({ autoFocus = false, variant = "rail" }: { autoFoc
   const showList = open;
   const suggesting = query.trim() === "";
 
-  // The company the list is on, announced for a page that can show it before it is opened (the first page's map).
+  // The company the list is on, announced for a page that can show it before it is opened (the first page's map). The
+  // page scrolls to it only when the reader moved to it with the arrow keys, not while the list follows their typing.
   const previewing = showList ? (results[active]?.ticker ?? null) : null;
+  const moved = useRef(false);
   useEffect(() => {
-    window.dispatchEvent(new CustomEvent("company-preview", { detail: previewing }));
+    window.dispatchEvent(new CustomEvent("company-preview", { detail: { ticker: previewing, reveal: moved.current } }));
+    moved.current = false;
   }, [previewing]);
 
   return (

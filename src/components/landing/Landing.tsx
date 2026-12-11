@@ -43,9 +43,14 @@ function Colophon() {
             ; they identify the companies whose filings are read and imply no affiliation or endorsement.
           </p>
           <LegalLinks className="mt-2 text-ink-3" />
-          {/* On a phone the bar has no room for it. */}
-          <div className="on-shell mt-3 w-fit rounded-control bg-shell min-[40rem]:hidden">
-            <ThemeToggle />
+          {/* On a phone the bar has no room for these. */}
+          <div className="mt-3 flex items-center gap-4 min-[40rem]:hidden">
+            <div className="on-shell w-fit rounded-control bg-shell">
+              <ThemeToggle />
+            </div>
+            <Link href="/upload" className="font-semibold text-ink-2 underline underline-offset-2 hover:text-ink">
+              Upload a report
+            </Link>
           </div>
         </div>
       </div>

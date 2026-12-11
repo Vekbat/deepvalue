@@ -75,24 +75,29 @@ export interface MapGroup<T> {
 export interface MapLayout<T> {
   groups: { name: string; box: Box; label: Box | null; items: readonly T[] }[];
   tiles: { item: T; box: Box }[];
+  /** Groups drawn larger than their share, to be seen at all. */
+  raised?: string[];
 }
 
 /**
  * Groups (sectors) laid out by their total, then each group's items inside it, under a strip for the group's name
- * where the group is tall and wide enough to carry one. `gap` is the gutter between groups.
+ * where the group is tall and wide enough to carry one. `gap` is the gutter between groups. A group is given at least
+ * `least` of the area, so the smallest can still be seen, named and chosen; its own tiles keep their proportions.
  */
-export function nestedTreemap<T>(groups: readonly MapGroup<T>[], value: (item: T) => number, box: Box, { label = 18, gap = 3 }: { label?: number; gap?: number } = {}): MapLayout<T> {
-  const sized = groups
+export function nestedTreemap<T>(groups: readonly MapGroup<T>[], value: (item: T) => number, box: Box, { label = 18, gap = 3, least = 0 }: { label?: number; gap?: number; least?: number } = {}): MapLayout<T> {
+  const totals = groups
     .map((group) => {
       const items = [...group.items].filter((item) => value(item) > 0).sort((a, b) => value(b) - value(a));
       return { name: group.name, items, value: items.reduce((sum, item) => sum + value(item), 0) };
     })
-    .filter((group) => group.value > 0)
-    .sort((a, b) => b.value - a.value);
-  const layout: MapLayout<T> = { groups: [], tiles: [] };
+    .filter((group) => group.value > 0);
+  const whole = totals.reduce((sum, group) => sum + group.value, 0);
+  const sized = totals.map((group) => ({ ...group, value: Math.max(group.value, whole * least) })).sort((a, b) => b.value - a.value);
+  const layout: MapLayout<T> = { groups: [], tiles: [], raised: totals.filter((group) => group.value < whole * least).map((group) => group.name) };
   for (const { item: group, box: outer } of squarify(sized, box)) {
     const inner: Box = { x: outer.x, y: outer.y, w: Math.max(0, outer.w - gap), h: Math.max(0, outer.h - gap) };
-    const labelled = inner.h >= label * 3 && inner.w >= 44;
+    // A name needs its strip and a row of tiles under it.
+    const labelled = inner.h >= label + 14 && inner.w >= 44;
     const body: Box = labelled ? { x: inner.x, y: inner.y + label, w: inner.w, h: inner.h - label } : inner;
     layout.groups.push({ name: group.name, box: inner, label: labelled ? { x: inner.x, y: inner.y, w: inner.w, h: label } : null, items: group.items });
     for (const tile of squarify(
@@ -253,31 +258,146 @@ export type Step = -4 | -3 | -2 | -1 | 0 | 1 | 2 | 3 | 4;
 export interface ColourScale {
   /** The median of the values: the scale's neutral centre. */
   centre: number;
-  /** How far from the centre the outermost step begins. */
-  span: number;
+  /** How far below and above the centre the outermost step begins. Each side has its own: figures here have a floor
+   * on one side and a long tail on the other, and one span for both would leave the short side's strong steps empty. */
+  below: number;
+  above: number;
   step: (value: number | null) => Step | null;
-  /** The value at which each step from 1 to 4 begins, above the centre (below is the mirror). */
-  bounds: number[];
+  /** Where a step begins and ends, as values; null where it runs on without end. Step 0 is the band around the centre. */
+  range: (step: Step) => [number | null, number | null];
 }
 
-/** Where each step begins, as a share of the span. Inside the first, a value reads as the centre. */
+/** Where each step begins, as a share of its side's span. Inside the first, a value reads as the centre. */
 const STEP_AT = [0.15, 0.4, 0.7, 1];
 
 /**
- * A scale centred on the median of the values, whose outer step begins at the farther of the 10th and 90th
- * percentiles, so about a tenth of companies at each end take the strongest colour whatever the figure's range.
+ * A scale centred on the median of the values, whose outer step begins at the 10th percentile below and the 90th
+ * above, so about a tenth of companies at each end take the strongest colour whatever the figure's range.
  */
 export function colourScale(values: readonly (number | null)[]): ColourScale | null {
   const sorted = values.filter((value): value is number => value !== null && Number.isFinite(value)).sort((a, b) => a - b);
   if (sorted.length < 2) return null;
   const middle = Math.floor(sorted.length / 2);
   const centre = sorted.length % 2 === 1 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
-  const span = Math.max(Math.abs(quantile(sorted, 0.1) - centre), Math.abs(quantile(sorted, 0.9) - centre)) || 1;
+  let below = centre - quantile(sorted, 0.1);
+  let above = quantile(sorted, 0.9) - centre;
+  // A side with no spread at all borrows the other's, so a value there still reads as near or far.
+  if (below <= 0) below = above > 0 ? above : 1;
+  if (above <= 0) above = below;
   const step = (value: number | null): Step | null => {
     if (value === null || !Number.isFinite(value)) return null;
-    const t = (value - centre) / span;
+    const t = (value - centre) / (value < centre ? below : above);
     const reach = STEP_AT.filter((at) => Math.abs(t) >= at).length;
     return (Math.sign(t) * reach) as Step;
   };
-  return { centre, span, step, bounds: STEP_AT.map((at) => centre + at * span) };
+  const range = (s: Step): [number | null, number | null] => {
+    if (s === 0) return [centre - STEP_AT[0]! * below, centre + STEP_AT[0]! * above];
+    const n = Math.abs(s);
+    const side = s < 0 ? -below : above;
+    const near = centre + STEP_AT[n - 1]! * side;
+    const far = n === 4 ? null : centre + STEP_AT[n]! * side;
+    return s < 0 ? [far, near] : [near, far];
+  };
+  return { centre, below, above, step, range };
+}
+
+// ── Moving between tiles with the arrow keys ───────────────────────────────
+
+export type Direction = "left" | "right" | "up" | "down";
+
+/**
+ * The tile to move to from `from` in a direction: the nearest whose centre lies that way, with distance across the
+ * direction counted double, so the move keeps to its row or column where it can. Null where nothing lies that way.
+ */
+export function nearestTowards<K>(from: Box, direction: Direction, boxes: Iterable<[K, Box]>): K | null {
+  const cx = from.x + from.w / 2;
+  const cy = from.y + from.h / 2;
+  let best: K | null = null;
+  let bestScore = Infinity;
+  for (const [key, box] of boxes) {
+    const dx = box.x + box.w / 2 - cx;
+    const dy = box.y + box.h / 2 - cy;
+    const [along, across] = direction === "left" ? [-dx, dy] : direction === "right" ? [dx, dy] : direction === "up" ? [-dy, dx] : [dy, dx];
+    if (along <= 0.5) continue;
+    const score = along + 2 * Math.abs(across);
+    if (score < bestScore) {
+      bestScore = score;
+      best = key;
+    }
+  }
+  return best;
+}
+
+// ── Points on a chart ───────────────────────────────────────────────────────
+
+/**
+ * Discs pushed apart until none hides another, each moved at most `most` from where its figures put it, so a point
+ * covered by another can still be pointed at. Returns the new centres, in the order given.
+ */
+export function separate(points: readonly { x: number; y: number; r: number }[], { most, rounds = 40, pad = 1 }: { most: number; rounds?: number; pad?: number }): { x: number; y: number }[] {
+  const at = points.map((point) => ({ x: point.x, y: point.y }));
+  for (let round = 0; round < rounds; round += 1) {
+    let moved = false;
+    for (let i = 0; i < points.length; i += 1) {
+      for (let j = i + 1; j < points.length; j += 1) {
+        const need = points[i]!.r + points[j]!.r + pad;
+        let dx = at[j]!.x - at[i]!.x;
+        let dy = at[j]!.y - at[i]!.y;
+        const d = Math.hypot(dx, dy);
+        if (d >= need) continue;
+        // Two at the very same place part along a fixed slant, so the result does not depend on chance.
+        if (d < 1e-6) [dx, dy] = [Math.cos(0.7 * (j + 1)), Math.sin(0.7 * (j + 1))];
+        const length = Math.hypot(dx, dy);
+        const push = (need - d) / 2;
+        at[i]!.x -= (dx / length) * push;
+        at[i]!.y -= (dy / length) * push;
+        at[j]!.x += (dx / length) * push;
+        at[j]!.y += (dy / length) * push;
+        moved = true;
+      }
+    }
+    // Held near home: a point is never far from where its figures put it.
+    for (let i = 0; i < points.length; i += 1) {
+      const dx = at[i]!.x - points[i]!.x;
+      const dy = at[i]!.y - points[i]!.y;
+      const d = Math.hypot(dx, dy);
+      if (d > most) {
+        at[i]!.x = points[i]!.x + (dx / d) * most;
+        at[i]!.y = points[i]!.y + (dy / d) * most;
+      }
+    }
+    if (!moved) break;
+  }
+  return at;
+}
+
+/**
+ * Short names set beside chosen points, each to the right of its point if there is room and to the left if not, and
+ * left out where it would cross a name already set, a point other than its own, or the plot's edge. Names are tried
+ * in the order given, so the most telling come first.
+ */
+export function placeLabels(
+  candidates: readonly { key: string; text: string; x: number; y: number; r: number }[],
+  points: readonly { x: number; y: number; r: number }[],
+  plot: Box,
+  { charWidth = 6.6, height = 13 }: { charWidth?: number; height?: number } = {},
+): { key: string; text: string; x: number; y: number; anchor: "start" | "end" }[] {
+  const taken: Box[] = [];
+  const out: { key: string; text: string; x: number; y: number; anchor: "start" | "end" }[] = [];
+  const overlaps = (a: Box, b: Box): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  for (const candidate of candidates) {
+    const w = candidate.text.length * charWidth + 4;
+    for (const anchor of ["start", "end"] as const) {
+      const x = anchor === "start" ? candidate.x + candidate.r + 3 : candidate.x - candidate.r - 3;
+      const box: Box = { x: anchor === "start" ? x : x - w, y: candidate.y - height / 2, w, h: height };
+      if (box.x < plot.x || box.x + box.w > plot.x + plot.w || box.y < plot.y || box.y + box.h > plot.y + plot.h) continue;
+      if (taken.some((other) => overlaps(other, box))) continue;
+      const hides = points.some((point) => (point.x !== candidate.x || point.y !== candidate.y) && overlaps(box, { x: point.x - point.r, y: point.y - point.r, w: point.r * 2, h: point.r * 2 }));
+      if (hides) continue;
+      taken.push(box);
+      out.push({ key: candidate.key, text: candidate.text, x, y: candidate.y + 4, anchor });
+      break;
+    }
+  }
+  return out;
 }

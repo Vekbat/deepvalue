@@ -315,8 +315,9 @@ export const METRIC_INFO: Record<Metric, { label: string; short: string; format:
   price: { label: "Share price", short: "Price", format: perShare, log: true },
   dcf: { label: "DCF value per share, base case", short: "DCF, base", format: perShare, log: true },
   gap: { label: "DCF against the price", short: "DCF vs price", format: (value) => signedPercent(value) },
-  evEbitda: { label: "EV / EBITDA, last twelve months", short: "EV / EBITDA", format: (value) => multiple(value) },
-  priceEarnings: { label: "Price / earnings, last twelve months", short: "P / E", format: (value) => multiple(value) },
+  // Multiples run from a few times to over a thousand: on a log axis the middle has room.
+  evEbitda: { label: "EV / EBITDA, last twelve months", short: "EV / EBITDA", format: (value) => multiple(value), log: true },
+  priceEarnings: { label: "Price / earnings, last twelve months", short: "P / E", format: (value) => multiple(value), log: true },
   growth: { label: "Revenue growth, latest fiscal year", short: "Revenue growth", format: (value) => percent(value) },
   margin: { label: "EBITDA margin, last twelve months", short: "EBITDA margin", format: (value) => percent(value) },
 };
