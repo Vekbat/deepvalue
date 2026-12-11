@@ -780,6 +780,13 @@
       "note": "The NAV takes off the FY2025's general and administrative $469m ÷ the cap rate: the overhead NOI is struck before, capitalised as NOI is."
     }
   },
+  "evToEbitdaPeers": {
+    "basis": "all",
+    "peers": [],
+    "sameType": [],
+    "all": null,
+    "note": "Fewer than 3 industrial peers have an EV/EBITDA (none), so it is taken against all 0 peers; the same type's figures are shown beside."
+  },
   "headline": {
     "perShare": 94.06227201373962,
     "method": "Net asset value",

@@ -59,15 +59,16 @@ export function impliedRows(results: ReitResults): SheetRow[] {
       return { key: id, label: multiple.label, cells: IMPLIED_COLUMNS.map((_, i) => (i === 0 ? null : missingCell(i >= 4 ? "perShare" : kind, why))) };
     }
     const stats = range.statistics;
-    const quartile = (value: number, which: string): SheetCell => ({ value, kind, decimals, source: { kind: "derived", formula: `The ${which} of ${stats.count} peers' ${multiple.label}, each at its saved price` } });
+    const basis = id === "evToEbitda" ? ` ${results.evToEbitdaPeers.note}` : "";
+    const quartile = (value: number, which: string): SheetCell => ({ value, kind, decimals, source: { kind: "derived", formula: `The ${which} of ${stats.count} peers' ${multiple.label}, each at its saved price.${basis}` } });
     // A yield or a cap rate gives the lower value at its upper quartile.
     const swapped = id === "dividendYield" || id === "impliedCapRate";
     const value = (amount: number, at: string): SheetCell => modelCell(amount, "perShare", `${HOW[id]}, at the ${at}`);
     return {
       key: id,
-      label: multiple.label,
+      label: id === "evToEbitda" && results.evToEbitdaPeers.basis === "sameType" ? `${multiple.label}, same-type peers` : multiple.label,
       cells: [
-        { value: stats.count, kind: "number", source: { kind: "derived", formula: `Peers with a ${multiple.label}` } },
+        { value: stats.count, kind: "number", source: { kind: "derived", formula: `Peers with a ${multiple.label}${basis}` } },
         quartile(stats.lowerQuartile, "lower quartile"),
         quartile(stats.median, "median"),
         quartile(stats.upperQuartile, "upper quartile"),

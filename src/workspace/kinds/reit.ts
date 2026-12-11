@@ -28,6 +28,7 @@ import {
   fundsFromOperations,
   growthOf,
   median,
+  MIN_PEERS,
   NAV_RANGE_STEP,
   perShareAndUnit,
   reitMultiples,
@@ -940,6 +941,8 @@ export interface ReitResults {
   baseOnly: boolean;
   /** The NOI the NAV capitalises and the implied cap rate is on: the twelve months', or the latest quarter's run rate. */
   navNoi: NavNoi;
+  /** Which peers EV/EBITDA is taken against, and why. */
+  evToEbitdaPeers: EvToEbitdaPeers;
   headline: ReitHeadline;
 }
 
@@ -951,6 +954,38 @@ export const METHOD_LABEL = {
   dividendDiscount: "FFO dividend discount",
 } as const;
 
+/** The peers EV/EBITDA is taken against: the same property type's where at least MIN_PEERS have one, else all. */
+export interface EvToEbitdaPeers {
+  basis: "sameType" | "all";
+  peers: { ticker: string; figures: Record<string, number | null> }[];
+  /** The same type's EV/EBITDA, each peer's, shown beside the median wherever it is too few to take alone. */
+  sameType: { ticker: string; evToEbitda: number }[];
+  /** The whole set's EV/EBITDA range. */
+  all: { low: number; high: number; count: number } | null;
+  note: string;
+}
+
+export function evToEbitdaPeersOf(ticker: string, subtype: ReitSubtype, peers: { ticker: string; figures: Record<string, number | null> }[]): EvToEbitdaPeers {
+  const has = (peer: { figures: Record<string, number | null> }) => finite(peer.figures.evToEbitda) && peer.figures.evToEbitda! > 0;
+  const withOne = peers.filter(has);
+  const same = withOne.filter((peer) => reitSubtype(peer.ticker, universeEntry(peer.ticker)?.group ?? null) === subtype);
+  const sameType = same.map((peer) => ({ ticker: peer.ticker, evToEbitda: peer.figures.evToEbitda! }));
+  const values = withOne.map((peer) => peer.figures.evToEbitda!);
+  const all = values.length ? { low: Math.min(...values), high: Math.max(...values), count: values.length } : null;
+  const label = SUBTYPES[subtype].label.toLowerCase();
+  const listed = sameType.map((peer) => `${peer.ticker} ${peer.evToEbitda.toFixed(1)}x`).join(", ");
+  if (same.length >= MIN_PEERS) {
+    return { basis: "sameType", peers: same, sameType, all, note: `EV/EBITDA is taken against the ${same.length} ${label} peers (${listed}), not the whole set.` };
+  }
+  return {
+    basis: "all",
+    peers,
+    sameType,
+    all,
+    note: `Fewer than ${MIN_PEERS} ${label} peers have an EV/EBITDA (${listed || "none"}), so it is taken against all ${all?.count ?? 0} peers${all ? `, ${all.low.toFixed(1)}x to ${all.high.toFixed(1)}x` : ""}; the same type's figures are shown beside.`,
+  };
+}
+
 export function evaluateReit(company: CompanyFinancials, quote: MarketQuote | null, settings: ReitSettings, context: KindContext): ReitResults {
   const ticker = company.identity.ticker;
   const read = readReit(company);
@@ -959,6 +994,7 @@ export function evaluateReit(company: CompanyFinancials, quote: MarketQuote | nu
     .filter((peer) => peer.ticker.toUpperCase() !== ticker.toUpperCase())
     .map((peer) => ({ ticker: peer.ticker, figures: peer.figures }));
   const deals = (context.deals ?? []).filter((deal) => deal.kind === "reit").map((deal) => deal.multiples);
+  const evPeers = evToEbitdaPeersOf(ticker, settings.subtype, peers);
   const { subtype, lead, ...assumptions } = settings;
   void subtype;
   void lead;
@@ -974,6 +1010,7 @@ export function evaluateReit(company: CompanyFinancials, quote: MarketQuote | nu
     navNoi: read.navNoi.value,
     navGa: read.navNoi.ga.value,
     affoPerShare: value(read.reportedAffo.perShare),
+    evToEbitdaPeers: evPeers.peers,
   });
   const ddmAt = (costOfEquity: number) =>
     dividendDiscount({
@@ -1024,6 +1061,7 @@ export function evaluateReit(company: CompanyFinancials, quote: MarketQuote | nu
     },
     baseOnly: read.baseOnly,
     navNoi: read.navNoi,
+    evToEbitdaPeers: evPeers,
     headline: headlineOf(settings, valuation),
   };
 }

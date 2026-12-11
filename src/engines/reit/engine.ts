@@ -78,6 +78,8 @@ export interface ReitValuationInputs {
   navGa?: number | null;
   /** AFFO per share and unit as the company's 10-K reports it, where it does: P/AFFO and the payout to AFFO are on it. */
   affoPerShare?: number | null;
+  /** The peers EV/EBITDA is taken against (the same property type's, where the spec finds enough); all peers where absent. */
+  evToEbitdaPeers?: PeerFigures[];
 }
 
 /** What the spec reads beside the figures for one REIT's multiples (the company's own, or a peer's). */
@@ -264,7 +266,7 @@ export function valueReit(inputs: ReitValuationInputs): ReitValuation {
     peers: inputs.peers,
     priceToFfo: peerRange(column("priceToFfo"), ffoPs),
     priceToAffo: peerRange(column("priceToAffo"), affoPs),
-    evToEbitda: enterpriseRange(column("evToEbitda"), figures.ebitda, claimsAhead, claims?.sharesAndUnits ?? null),
+    evToEbitda: enterpriseRange((inputs.evToEbitdaPeers ?? inputs.peers).map((peer) => peer.figures.evToEbitda ?? null), figures.ebitda, claimsAhead, claims?.sharesAndUnits ?? null),
     priceToNav: peerRange(column("priceToNav"), nav.perShare),
     dividendYield: yieldRange(column("dividendYield"), dps),
     impliedCapRate: capRateRange(column("impliedCapRate"), navAt),

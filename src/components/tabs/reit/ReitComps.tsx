@@ -83,7 +83,7 @@ export function ReitComps() {
       <Exhibit
         lead
         title={compsTitle(results, name, peers.length)}
-        description="Each multiple the peers trade at, applied to this REIT's own figures, at the peers' lower quartile, median and upper quartile. A multiple needs three peers with a figure."
+        description={`Each multiple the peers trade at, applied to this REIT's own figures, at the peers' lower quartile, median and upper quartile. A multiple needs three peers with a figure. ${results.evToEbitdaPeers.note}`}
         source={`Source: the peer table below, applied to ${name}'s ${results.period?.isLtm ? "last twelve months" : "latest fiscal year"}. Value is per share and operating partnership unit.`}
       >
         <Sheet compact id="comps-implied" caption="Value implied by the peers' multiples" columns={IMPLIED_COLUMNS} rows={tables.implied} previousRows={before?.implied} />

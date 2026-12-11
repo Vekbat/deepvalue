@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { REIT_REPORTED_FFO } from "@/data/sector/text/reitFfo";
-import { capRateDefault, HEALTH_CARE_SEGMENTS, MIN_CAP_RATE_PEERS, readReit, reitSpec, RUN_RATE_THRESHOLD, SHRINKING_NOI, SUBTYPES } from "@/workspace/kinds/reit";
+import { capRateDefault, evToEbitdaPeersOf, HEALTH_CARE_SEGMENTS, MIN_CAP_RATE_PEERS, readReit, reitSpec, RUN_RATE_THRESHOLD, SHRINKING_NOI, SUBTYPES } from "@/workspace/kinds/reit";
 import { reitFilingText } from "../../../scripts/precedents/reit";
 
 const cachedFiling = (url: string): string | null => {
@@ -162,5 +162,33 @@ describe("the cap rate the defaults start from", () => {
     expect(trailing.fieldNotes?.noiGrowth).toContain("below -3%, so it stands in for the office type's long-run 1.0%");
     const pld = await snapshotOf("PLD");
     expect(reitSpec.defaults(pld.financials, pld.quote, ctx("PLD", "Industrial REITs", []) as never).settings.noiGrowth).toBe(SUBTYPES.industrial.noiGrowth);
+  });
+});
+
+describe("EV/EBITDA against peers", () => {
+  const p = (ticker: string, evToEbitda: number | null) => ({ ticker, figures: { evToEbitda } });
+  it("takes the same type's median where three have one, else the whole set with the same type shown beside", () => {
+    const spg = evToEbitdaPeersOf("SPG", "retail", [p("FRT", 16), p("KIM", 15), p("REG", 17), p("O", 14), p("VICI", 13), p("BXP", 12)]);
+    expect(spg.basis).toBe("sameType");
+    expect(spg.peers.map((peer) => peer.ticker)).toEqual(["FRT", "KIM", "REG"]);
+    const dlr = evToEbitdaPeersOf("DLR", "dataCentre", [p("EQIX", 27), p("IRM", 20), p("AMT", 19), p("CCI", 18), p("SBAC", 21), p("PLD", 25)]);
+    expect(dlr.basis).toBe("all");
+    expect(dlr.peers).toHaveLength(6);
+    expect(dlr.sameType).toEqual([{ ticker: "EQIX", evToEbitda: 27 }]);
+    expect(dlr.note).toBe("Fewer than 3 data centre peers have an EV/EBITDA (EQIX 27.0x), so it is taken against all 6 peers, 18.0x to 27.0x; the same type's figures are shown beside.");
+  });
+
+  it("is what the comparables range uses", async () => {
+    const { financials, quote } = await snapshotOf("SPG");
+    const peers = [["FRT", 16], ["KIM", 15], ["REG", 17], ["O", 30], ["VICI", 30], ["BXP", 30]] as const;
+    const context = {
+      ticker: "SPG",
+      group: "Retail REITs",
+      deals: [],
+      reference: { riskFreeRate: 0.045, riskFreeAsOf: "2026-12-07", equityRiskPremium: 0.045, peerBeta: 1, peerBetaBasis: "test", peers: peers.map(([t]) => t), peerFigures: Object.fromEntries(peers.map(([t, ev]) => [t, { ticker: t, name: t, kind: "reit" as const, price: 100, priceAsOf: "2026-12-10", figures: { evToEbitda: ev } }])) },
+    };
+    const results = reitSpec.evaluate(financials, quote, reitSpec.defaults(financials, quote, context as never).settings, context as never);
+    expect(results.evToEbitdaPeers.basis).toBe("sameType");
+    expect(results.valuation.comps.evToEbitda!.statistics.median).toBe(16);
   });
 });
