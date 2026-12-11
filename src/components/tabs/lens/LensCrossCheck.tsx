@@ -26,12 +26,14 @@ import {
   filedSource,
   PLANT_TAG_WORDS,
   possessive,
+  ROE_BAND,
+  ROE_BAND_WORDS,
+  ROE_YEARS,
   STAGE_ONE_YEARS,
   STAGES_BASIS,
   utilityContextFrom,
   utilityDividendDiscount,
   utilityFiguresFor,
-  workedSource,
   type CaptiveParts,
   type CaptiveSettings,
   type DividendSettings,
@@ -100,8 +102,8 @@ function CaptiveCrossCheck() {
       mark: "3",
       text:
         figures.arm.cik === null
-          ? `${arm} covers ${figures.arm.scope}. What it puts into EBITDA is tagged by segment in Deere's 10-Q and 10-K; its equity and net income, and the equipment operations' borrowings and cash, are not tagged and are read from the supplemental consolidating data, each figure with the row it is read from. Its own debt is left with it: a lender's debt is its raw material, not a claim on the industrial business.`
-          : `${arm} is ${figures.arm.scope}; its equity, net income, pre-tax income, depreciation and cash are taken from them at ${figures.date}, ${company.identity.name}'s latest balance sheet date. Its debt is left with it: a lender's debt is its raw material, not a claim on the industrial business.`,
+          ? `${arm} covers ${figures.arm.scope}. What it puts into EBITDA is tagged by segment in Deere's 10-Q and 10-K; its equity, its net income and equity for each of its last five fiscal years (from its 10-Ks), and the equipment operations' borrowings and cash, are not tagged and are read from the supplemental consolidating data, each figure with the row it is read from. Its own debt is left with it: a lender's debt is its raw material, not a claim on the industrial business.`
+          : `${arm} is ${figures.arm.scope}; its equity, pre-tax income, depreciation and cash are taken from them at ${figures.date}, ${company.identity.name}'s latest balance sheet date, and its net income and equity for each of its last five fiscal years from its 10-Ks. Its debt is left with it: a lender's debt is its raw material, not a claim on the industrial business.`,
     },
   ];
   if (onFiled && view.ebitda.addBacks.length) {
@@ -328,10 +330,15 @@ function armRows(view: CaptiveParts): SheetRow[] {
   const f = view.figures;
   const a = view.armBook;
   return [
-    { key: "netIncome", label: "Net income, last twelve months", cells: [cell(m(f.netIncome.value), "millions", workedSource(f.netIncome), 0)] },
-    { key: "equityBefore", label: `Equity, ${f.equityYearEarlier.end}`, cells: [cell(m(f.equityYearEarlier.value), "millions", filedSource(f.equityYearEarlier), 0)] },
     { key: "equity", label: `Equity, ${f.equity.end}`, cells: [cell(m(f.equity.value), "millions", filedSource(f.equity), 0)] },
-    { key: "roe", label: "ROE, on average equity", style: "ratio", cells: [modelCell(a.roe, "percent", `Net income ÷ average equity, ${millionsWords(a.averageEquity)}.`, 1)] },
+    { key: "roeYears", label: "ROE, net income ÷ average equity", style: "section" },
+    ...a.years.map((y) => ({ key: `roe${y.end}`, label: `Fiscal year to ${y.end}`, style: "indent" as const, cells: [cell(y.roe, "percent", y.source, 1)] })),
+    {
+      key: "roe",
+      label: `ROE, median of ${a.years.length} years`,
+      style: "ratio",
+      cells: [modelCell(a.roe, "percent", `The median of ${possessive(f.arm.short)} last ${a.years.length} fiscal years' returns on equity, so no single year sets the multiple; each year's working opens from its row.`, 1)],
+    },
     { key: "ke", label: "ke, the parent's in the DCF", style: "ratio", cells: [modelCell(a.costOfEquity, "percent", "The cost of equity the DCF uses for the parent.", 2)] },
     { key: "g", label: "g, the DCF's terminal growth", style: "ratio", cells: [modelCell(a.growth, "percent", "The terminal growth the DCF uses.", 2)] },
     { key: "justified", label: "Justified, (ROE − g) ÷ (ke − g)", style: "ratio", cells: [modelCell(a.justified, "multiple", a.basis, 2)] },
@@ -385,7 +392,10 @@ function DividendCrossCheck() {
     { mark: "3", text: d.terminalGrowthBasis },
     { mark: "4", text: d.costOfEquityBasis },
     { mark: "5", text: STAGES_BASIS },
-    { mark: "6", text: "The long-run payout is what long-run growth leaves to pay out: a company earning its ROE on equity must keep g ÷ ROE of its earnings to grow at g, so it pays 1 − g ÷ ROE." },
+    {
+      mark: "6",
+      text: `The long-run payout is what long-run growth leaves to pay out: a company earning its ROE on equity must keep g ÷ ROE of its earnings to grow at g, so it pays 1 − g ÷ ROE. The ROE is the median of the last ${ROE_YEARS} fiscal years' returns, held within the ${ROE_BAND_WORDS} band regulators' allowed returns sit in, so no single year's gain or charge sets the payout for ever.`,
+    },
   ];
   const grid = dividendGridRows(view);
   const title = view.notMeaningful ? "Dividend discount: not meaningful" : `Dividend discount: ${finite(value) ? perShare(value) : "no value"} a share${againstPrice(view.toPrice)}`;
@@ -412,6 +422,9 @@ function DividendCrossCheck() {
           </div>
           <div className="max-w-[40rem] space-y-5">
             <Sheet id="lens-dividend-history" caption="Dividends per share as filed" unit={`${money()} a share`} columns={[{ key: "value", label: "Per share" }]} rows={historyRows(view)} />
+            {view.earnings && (
+              <Sheet id="lens-roe" caption="Return on equity, each fiscal year" columns={[{ key: "value", label: "ROE" }]} rows={roeRows(view)} />
+            )}
             {d.plant && <Sheet id="lens-plant" caption="The rate base's proxy, at each fiscal year end" unit={moneyUnit()} columns={[{ key: "value", label: "Plant" }]} rows={plantRows(view)} />}
           </div>
         </div>
@@ -473,7 +486,13 @@ function settingsRows(view: UtilityDividendDiscount, edit: (change: Partial<Divi
       marks: ["3"],
       cells: [input(s.terminalGrowth, "percent", s.terminalGrowth === d.terminalGrowth ? d.terminalGrowthBasis : "The long-run growth you set.", (value) => edit({ terminalGrowth: value }), -0.02, 0.06, 2)],
     },
-    { key: "roe", label: "ROE, latest fiscal year", style: "ratio", cells: [e ? cell(e.roe, "percent", e.roeSource, 2) : textCell("Not filed", "Net income or equity is not filed.")] },
+    {
+      key: "roe",
+      label: e?.roeHeld ? `ROE, five-year median held at ${percent(e.roe, 0)}` : "ROE, five-year median",
+      style: "ratio",
+      marks: ["6"],
+      cells: [e ? cell(e.roe, "percent", e.roeSource, 2) : textCell("Not filed", "Net income or equity is not filed.")],
+    },
     {
       key: "terminalPayout",
       label: "Payout after, 1 − g ÷ ROE",
@@ -569,6 +588,30 @@ function historyRows(view: UtilityDividendDiscount): SheetRow[] {
   } else if (!figures.years.length || view.defaults.dividend !== figures.years.at(-1)!.value) {
     rows.push({ key: "inForce", label: "Dividend in force, a year", style: "total", cells: [{ value: view.defaults.dividend, kind: "perShare", source: view.defaults.dividendSource }] });
   }
+  return rows;
+}
+
+function roeRows(view: UtilityDividendDiscount): SheetRow[] {
+  const e = view.earnings!;
+  const outside = (roe: number): boolean => roe > ROE_BAND.high || roe < ROE_BAND.low;
+  const rows: SheetRow[] = e.roeYears.map((y) => ({
+    key: y.end,
+    label: `Fiscal year to ${y.end}${outside(y.roe) ? ", outside the band" : ""}`,
+    cells: [cell(y.roe, "percent", y.source, 1)],
+  }));
+  rows.push({
+    key: "median",
+    label: `Median of ${e.roeYears.length} years`,
+    style: "ratio",
+    cells: [modelCell(e.roeMedian, "percent", `The median of the ${e.roeYears.length} fiscal years' returns above.`, 1)],
+  });
+  rows.push({
+    key: "inUse",
+    label: `In use, held within ${ROE_BAND_WORDS}`,
+    style: "total",
+    marks: ["6"],
+    cells: [cell(e.roe, "percent", e.roeSource, 1)],
+  });
   return rows;
 }
 
