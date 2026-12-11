@@ -149,6 +149,17 @@ export const TARGETS: Record<BaseSupplementLine, Target> = {
   },
   shortTermDebt: { tag: "DebtCurrent", unit: "USD", tags: SHORT_TERM_DEBT_TAGS, pick: "first" },
   longTermDebt: { tag: "LongTermDebtNoncurrent", unit: "USD", tags: LONG_TERM_DEBT_TAGS, pick: "first" },
+  netChangeInCash: {
+    tag: "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect",
+    unit: "USD",
+    tags: [
+      "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect",
+      "CashAndCashEquivalentsPeriodIncreaseDecrease",
+      "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseExcludingExchangeRateEffect",
+    ],
+    pick: "first",
+  },
+  sharesOutstanding: { tag: "CommonStockSharesOutstanding", unit: "shares", tags: ["CommonStockSharesOutstanding"], pick: "first" },
   fxEffectOnCash: {
     tag: "EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
     unit: "USD",
