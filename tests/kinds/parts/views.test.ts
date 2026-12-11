@@ -160,6 +160,15 @@ describe("every parts company's tables", () => {
     expect(reference.rows.find((row) => row.key === "used")).toBeUndefined();
   });
 
+  it("label APO's and KKR's P/FRE cross-check as including their insurers, and leave BX's and Ares's as P / FRE", () => {
+    expect(byTicker("APO").results.crossCheck.label).toBe("P / FRE (price includes Athene)");
+    expect(byTicker("KKR").results.crossCheck.label).toBe("P / FRE (price includes Global Atlantic)");
+    expect(byTicker("APO").results.crossCheck.note).toMatch(/APO's price pays for Athene as well as its fee business, so its own price ÷ fee-related earnings is not a fee multiple/);
+    expect(crossCheckRows(byTicker("APO").results)[0]!.label).toBe("P / FRE of the other managers (price includes Athene)");
+    expect(byTicker("BX").results.crossCheck.label).toBe("P / FRE");
+    expect(byTicker("ARES").results.crossCheck.label).toBe("P / FRE");
+  });
+
   it("put each benchmark peer's figure beside its price date", () => {
     const bx = byTicker("BX");
     const [table] = benchmarkTables(bx.results, bx.data.context.reference.benchmarks);

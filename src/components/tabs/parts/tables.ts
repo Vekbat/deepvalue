@@ -496,7 +496,7 @@ export function crossCheckRows(results: PartsResults): SheetRow[] {
     const what = `the ${r.statistics.count} peers' ${c.label}`;
     const base = BASE_WORDS[c.method] ?? "the company's figure";
     rows.push(
-      { key: "section-cross", label: `${c.label} of the other managers` },
+      { key: "section-cross", label: /\(/.test(c.label) ? c.label.replace(/^(.*?) \((.*)\)$/, "$1 of the other managers ($2)") : `${c.label} of the other managers` },
       {
         key: "multiple",
         label: `${c.label}: quartiles`,

@@ -732,6 +732,12 @@ export function earningsView(plan: PartPlan, context: KindContext | null): { val
   return { value, note: ` Earnings view (beside the book, not added): the segment's earnings, ${m(plan.earnings.value)}m, × ${times(reading.multiple)} (${reading.basis}) = ${m(value)}m.` };
 }
 
+/** The owned insurer the company's price includes, by name ("Athene", "Global Atlantic"), or null. */
+const ownedInsurerName = (plan: PartsPlan): string | null => {
+  const part = plan.parts.find((p) => p.role === "ownedInsurer");
+  return part ? insurerName(part.label) : null;
+};
+
 /** An owned insurer's own name, from a segment named for it: "Insurance (Global Atlantic)" → "Global Atlantic". */
 export const insurerName = (label: string): string => /\(([^)]+)\)/.exec(label)?.[1] ?? label;
 
@@ -971,7 +977,7 @@ export interface PartsCrossCheck {
   note: string;
 }
 
-function crossCheckOf(ticker: string, family: PartsFamily, own: PartsOwnFigures, price: number | null, context: KindContext): PartsCrossCheck {
+function crossCheckOf(ticker: string, family: PartsFamily, own: PartsOwnFigures, price: number | null, context: KindContext, insurer: string | null = null): PartsCrossCheck {
   const atPrice = figuresAtPrice(own, price);
   const peers = Object.values(context.reference.peerFigures)
     .filter((peer) => peer.kind === "parts" && peer.ticker.toUpperCase() !== ticker.toUpperCase())
@@ -979,7 +985,11 @@ function crossCheckOf(ticker: string, family: PartsFamily, own: PartsOwnFigures,
   const column = (id: string): (number | null)[] => peers.map((peer) => peer.figures[id] ?? null);
   if (family === "altManager") {
     const fre = peerRange(column("priceToFre"), own.feeEarningsPerShare);
-    if (fre) return { method: "priceToFre", label: "P / FRE", own: atPrice, peers, range: fre, note: `The other managers' price to fee-related earnings, lower to upper quartile of ${fre.statistics.count}.` };
+    const includes = insurer
+      ? ` ${ticker}'s price pays for ${insurer} as well as its fee business, so its own price ÷ fee-related earnings is not a fee multiple, and the range is a check on the whole, not the fee business.`
+      : "";
+    const label = insurer ? `P / FRE (price includes ${insurer})` : "P / FRE";
+    if (fre) return { method: "priceToFre", label, own: atPrice, peers, range: fre, note: `The other managers' price to fee-related earnings, lower to upper quartile of ${fre.statistics.count}.${includes}` };
     const pe = peerRange(column("priceEarnings"), own.earningsPerShare);
     if (pe) return { method: "priceEarnings", label: "P / E", own: atPrice, peers, range: pe, note: `Too few managers have a P/FRE: their P/E, lower to upper quartile of ${pe.statistics.count}.` };
     return { method: null, label: "P / FRE", own: atPrice, peers, range: null, note: "Fewer than three other managers have a saved P/FRE or P/E: no cross-check yet." };
@@ -1210,7 +1220,7 @@ function evaluateParts(company: CompanyFinancials, quote: MarketQuote | null, se
       }),
     grid,
     range,
-    crossCheck: crossCheckOf(ticker, settings.family, own, price, context),
+    crossCheck: crossCheckOf(ticker, settings.family, own, price, context, ownedInsurerName(plan)),
     own,
     feeLbo: settings.feeLbo ? feeLboOf(plan, settings.feeLbo, valuation) : null,
     priceImplied: priceImpliedOf(plan, valuation, price),
