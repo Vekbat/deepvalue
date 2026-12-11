@@ -3,7 +3,12 @@ import { loadSnapshot } from "@/data/providers/demo";
 import { toHistoricalFinancials } from "@/data/model";
 import { withThresholdScales } from "@/engines/shared/thresholds";
 import { recurringCharge } from "@/workspace/adjustments";
-import { headlineLens, type CompanyLens } from "@/workspace/lens";
+import { dcfGapDriver } from "@/data/universe/checks";
+import { adjustedFinancials } from "@/workspace/adjustments";
+import { ratioText } from "@/workspace/kinds/shared";
+import { headlineLens, headlineWithComps, type CompanyLens } from "@/workspace/lens";
+import { assembleWorkspace } from "@/workspace/load";
+import { evaluate } from "@/workspace/model";
 
 vi.mock("server-only", () => ({}));
 const { extremeReason, headlineOf, knifeEdge, knifeEdgeReason, STABILITY_SWING } = await import("../../scripts/universe/stability");
@@ -73,12 +78,75 @@ describe("a review from the stability or extremes check keeps the lead method", 
     expect(headlineLens({ ...lens, reviewKeepsLead: false }, { ltmEbitda: 1, terminalShare: 0.6 }).lead).toBe("comps");
   });
 
-  it("names a headline outside a third to three times the price with the figure that drives it", () => {
+  it("names a headline outside half to twice the price with the figure that drives it", () => {
     const comps = { lead: "comps", multiple: "evEbitda", value: 292.7, dcf: 10, comps: { multiple: 20.5, own: 3.6, measure: 3e9 } } as const;
     expect(extremeReason(comps, 36.36, null)).toBe(
       "The headline ($292.70 a share) is 8.05x the share price on the comparables: the peers' median EV / EBITDA of 20.5x against the 3.6x the market pays for the company's own EBITDA over the last twelve months.",
     );
     expect(extremeReason({ ...comps, value: 50 }, 36.36, null)).toBeNull();
     expect(extremeReason({ ...comps, value: -1.18 }, 237.24, null)).toMatch(/^The headline \(\$-1\.18 a share\) gives no positive value for the shares/);
+    // Inside the DCF check's third to three times but outside half to twice: the DCF's driver is named, the lead kept.
+    const dcf = { lead: "dcf", multiple: "evEbitda", value: 60.33, dcf: 60.33, comps: null } as const;
+    expect(extremeReason(dcf, 25.34, null, "the discount rate is 6.9%, 4.4 points above terminal growth")).toBe(
+      "The headline ($60.33 a share) is 2.38x the share price, outside 0.5x to 2x: the discount rate is 6.9%, 4.4 points above terminal growth.",
+    );
+    expect(extremeReason(dcf, 40, null, "anything")).toBeNull(); // 1.51x
+  });
+});
+
+describe("the band check and its words agree", () => {
+  it("shows a ratio to the precision the check compares it at", () => {
+    const band = { low: 0.5, high: 2 };
+    expect(ratioText(0.4992, band)).toBe("0.499"); // outside, so not 0.50
+    expect(ratioText(0.4996, band)).toBe("0.4996");
+    expect(ratioText(0.5004, band)).toBe("0.50"); // inside, and 0.50 is inside
+    expect(ratioText(2.004, band)).toBe("2.004");
+    expect(ratioText(0.47, band)).toBe("0.47");
+    expect(ratioText(0.3298, { low: 0.33, high: 3 })).toBe("0.3298"); // 0.33 and 0.330 would read inside
+    const dcf = { lead: "dcf", multiple: "evEbitda", value: 49.92, dcf: 49.92, comps: null } as const;
+    expect(extremeReason(dcf, 100, null, "x")).toMatch(/^The headline \(\$49\.92 a share\) is 0\.499x the share price, outside 0\.5x to 2x/);
+    expect(extremeReason({ ...dcf, value: 50.04 }, 100, null, "x")).toBeNull();
+  });
+});
+
+describe("comparables that give no positive value are not meaningful", () => {
+  const lens: CompanyLens = { utility: false, managedCare: false, review: "A check failed.", reviewKeepsLead: false };
+
+  it("leads with the DCF where it is positive, and with nothing where it is not", () => {
+    const figures = { ltmEbitda: 15e6, terminalShare: 0.8 };
+    expect(headlineLens(lens, { ...figures, compsValue: 50, dcfValue: 37.78 })).toMatchObject({ lead: "comps", notMeaningful: null });
+    const dcf = headlineLens(lens, { ...figures, compsValue: -1.18, dcfValue: 37.78 });
+    expect(dcf).toMatchObject({ lead: "dcf", reason: null });
+    expect(dcf.notMeaningful).toBe(
+      "The comparables' value is not meaningful (−$1.18 a share on the peers' median EV / EBITDA): EBITDA over the last twelve months does not cover the net debt and other claims ahead of the shares, so the DCF leads.",
+    );
+    const none = headlineLens(lens, { ...figures, compsValue: 0, dcfValue: -4 });
+    expect(none.lead).toBe("none");
+    expect(none.notMeaningful).toMatch(/and the DCF gives no positive value either \(−\$4\.00 a share\), so there is no value for the shares\.$/);
+    // The page reads the comparables' median on the multiple the lens leads with.
+    expect(headlineWithComps(lens, { ...figures, dcfValue: 37.78 }, [{ kind: "evEbitda", mid: { perShare: -1.18 } }]).lead).toBe("dcf");
+    expect(headlineWithComps(lens, { ...figures, dcfValue: 37.78 }, [{ kind: "evEbitda", mid: { perShare: null } }]).lead).toBe("comps");
+  });
+
+  it("Take-Two: 15m of EBITDA gives the comparables -1.18 a share, so its DCF leads and the review says why", async () => {
+    const snapshot = await loadSnapshot("TTWO");
+    const base = await headlineOf(snapshot, same);
+    expect(base.lead).toBe("dcf");
+    expect(base.value).toBe(base.dcf);
+    expect(base.value!).toBeGreaterThan(0);
+    expect(base.notMeaningful).toMatch(/^The comparables' value is not meaningful \(−\$1\.18 a share on the peers' median EV \/ EBITDA\).*so the DCF leads\.$/);
+  });
+});
+
+describe("the DCF's driver for a headline outside half to twice the price", () => {
+  it("names the largest gap for PulteGroup (margin path) and Kraft Heinz (discount rate)", async () => {
+    const driver = async (ticker: string) => {
+      const snapshot = await loadSnapshot(ticker);
+      const data = await assembleWorkspace(snapshot.financials, snapshot.quote, { financials: "saved", prices: "saved", demoFinancials: true, demoPrices: true });
+      const results = evaluate(adjustedFinancials(toHistoricalFinancials(snapshot.financials), data.defaults.ebitdaAdjustments), snapshot.quote, data.defaults);
+      return dcfGapDriver({ results, quote: snapshot.quote });
+    };
+    expect(await driver("PHM")).toMatchObject({ driver: "margin", text: expect.stringMatching(/^the forecast's EBITDA margin rises from 15\.6% /) });
+    expect(await driver("KHC")).toMatchObject({ driver: "discountRate", text: expect.stringMatching(/^the discount rate is 6\.\d%/) });
   });
 });

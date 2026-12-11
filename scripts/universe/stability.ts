@@ -21,7 +21,7 @@ import { assembleWorkspace } from "../../src/workspace/load";
 import { evaluate } from "../../src/workspace/model";
 import { claimsAhead, filedPeerFigures, peerFigures } from "../../src/workspace/peers";
 import { compsFor } from "../../src/workspace/relative";
-import { DCF_TO_PRICE_RANGE } from "../../src/data/universe/checks";
+import { ratioText } from "../../src/workspace/kinds/shared";
 
 /** A headline that moves more than this share under one perturbation is a knife-edge. */
 export const STABILITY_SWING = 0.15;
@@ -38,6 +38,8 @@ export interface Headline {
   dcf: number | null;
   /** The comparables' figures for the multiple the headline would use. */
   comps: { multiple: number | null; own: number | null; measure: number | null } | null;
+  /** Where the comparables would lead but give no positive value: why, and what leads instead (headlineLens). */
+  notMeaningful?: string;
 }
 
 type PeerFigure = Parameters<typeof compsFor>[2][string];
@@ -69,6 +71,7 @@ export async function headlineOf(snapshot: CompanySnapshot, lens: (base: Company
   const chosen = lead ?? headlineLens(lens(data.lens), { ltmEbitda, terminalShare });
   const dcfValue = Number.isFinite(dcf.impliedSharePrice) ? dcf.impliedSharePrice : null;
   if (chosen.lead === "dcf") return { lead: "dcf", multiple: chosen.multiple, value: dcfValue, dcf: dcfValue, comps: null };
+  if (chosen.lead === "none") return { lead: "none", multiple: chosen.multiple, value: null, dcf: dcfValue, comps: null };
   const peers: Record<string, PeerFigure> = {};
   for (const ticker of data.defaults.peers) {
     const figure = await peerFigure(ticker);
@@ -88,13 +91,22 @@ export async function headlineOf(snapshot: CompanySnapshot, lens: (base: Company
           ? null
           : (marketCap + claims) / measure
         : marketCap / measure;
-  return {
-    lead: "comps",
-    multiple: chosen.multiple,
-    value: range?.mid.perShare ?? null,
-    dcf: dcfValue,
-    comps: { multiple: range?.mid.multiple ?? null, own, measure },
-  };
+  const figures = { multiple: range?.mid.multiple ?? null, own, measure };
+  // The comparables give the shares no positive value: the DCF leads where it is positive, else there is none. Not on
+  // a fixed lead (the knife-edge measures the comparables' own swing).
+  const compsValue = range?.mid.perShare ?? null;
+  if (!lead && compsValue !== null && compsValue <= 0) {
+    const fallback = headlineLens(lens(data.lens), { ltmEbitda, terminalShare, compsValue, dcfValue });
+    return {
+      lead: fallback.lead,
+      multiple: chosen.multiple,
+      value: fallback.lead === "dcf" ? dcfValue : null,
+      dcf: dcfValue,
+      comps: figures,
+      notMeaningful: fallback.notMeaningful!,
+    };
+  }
+  return { lead: "comps", multiple: chosen.multiple, value: compsValue, dcf: dcfValue, comps: figures };
 }
 
 export interface KnifeEdge {
@@ -139,16 +151,25 @@ export function knifeEdgeReason(edge: KnifeEdge): string {
   return `Knife-edge: ${ruleText(edge.rule)} ${step} moves the headline from ${money(edge.from)} to ${money(edge.to)} a share (${edge.swing > 0 ? "+" : ""}${(edge.swing * 100).toFixed(0)}%), so the classification it rests on is a close call.`;
 }
 
-/** A headline this far from the share price is named with its driver. */
-export const HEADLINE_TO_PRICE_RANGE = DCF_TO_PRICE_RANGE;
+/**
+ * A headline this far from the share price is reviewed with its driver named: half to twice the price, the band the
+ * bank, insurer, REIT and parts kinds use. The lead is not changed by it.
+ */
+export const HEADLINE_TO_PRICE_RANGE = { low: 0.5, high: 2 } as const;
 
-/** For a headline outside a third to three times the price: the figure that drives it, in one line. Null inside. */
-export function extremeReason(headline: Headline, price: number | null, dcfReason: string | null): string | null {
+/**
+ * For a headline outside half to twice the price: the figure that drives it, in one line. Null inside. `dcfReason` is
+ * the DCF check's own line where it failed (outside a third to three times); `dcfGap` the DCF's largest driver otherwise
+ * (dcfGapDriver). The ratio is compared as it is shown, to two decimals.
+ */
+export function extremeReason(headline: Headline, price: number | null, dcfReason: string | null, dcfGap: string | null = null): string | null {
   if (price === null || !(price > 0) || headline.value === null) return null;
   const ratio = headline.value / price;
   if (ratio >= HEADLINE_TO_PRICE_RANGE.low && ratio <= HEADLINE_TO_PRICE_RANGE.high) return null;
-  const head = ratio <= 0 ? `The headline (${money(headline.value)} a share) gives no positive value for the shares` : `The headline (${money(headline.value)} a share) is ${ratio.toFixed(2)}x the share price`;
-  if (headline.lead === "dcf") return dcfReason ?? `${head}, outside the ${HEADLINE_TO_PRICE_RANGE.low}x to ${HEADLINE_TO_PRICE_RANGE.high}x a default should land in.`;
+  const head = ratio <= 0 ? `The headline (${money(headline.value)} a share) gives no positive value for the shares` : `The headline (${money(headline.value)} a share) is ${ratioText(ratio, HEADLINE_TO_PRICE_RANGE)}x the share price`;
+  if (headline.lead === "dcf") {
+    return dcfReason ?? `${head}, outside ${HEADLINE_TO_PRICE_RANGE.low}x to ${HEADLINE_TO_PRICE_RANGE.high}x${dcfGap ? `: ${dcfGap}` : ""}.`;
+  }
   const comps = headline.comps;
   const name = headline.multiple === "evEbitda" ? "EV / EBITDA" : "P/E";
   const peer = comps?.multiple ?? null;

@@ -22,7 +22,7 @@ import { adjustedFinancials } from "../../src/workspace/adjustments";
 import { assembleWorkspace } from "../../src/workspace/load";
 import { evaluate, type DcfSettings } from "../../src/workspace/model";
 import { claimsAhead, peerFigures } from "../../src/workspace/peers";
-import { differentLens, ltmBasisChecks, startingValueChecks } from "../../src/data/universe/checks";
+import { dcfGapDriver, differentLens, ltmBasisChecks, startingValueChecks } from "../../src/data/universe/checks";
 import { dataGates, inputChecks, outputChecks, reviewReason, type CheckFailure } from "./gates";
 import { DEMO_DIR, readManifest, writeManifest, type GateResult, type ManifestEntry } from "./manifest";
 import { kindDataGates } from "./kindGates";
@@ -99,7 +99,9 @@ export function bridgeFlag(enterpriseValue: number, equityValue: number, setting
 }
 
 /** Runs the default models: the DCF must compute, and the LBO solve or say why it cannot. Then the output checks. */
-async function modelChecks(snapshot: CompanySnapshot): Promise<{ gate: GateResult; flags: string[]; output: CheckFailure[]; statements: CheckFailure[]; value?: number }> {
+async function modelChecks(
+  snapshot: CompanySnapshot,
+): Promise<{ gate: GateResult; flags: string[]; output: CheckFailure[]; statements: CheckFailure[]; value?: number; dcfGap?: string | null }> {
   const flags: string[] = [];
   try {
     const data = await assembleWorkspace(snapshot.financials, snapshot.quote, {
@@ -140,9 +142,11 @@ async function modelChecks(snapshot: CompanySnapshot): Promise<{ gate: GateResul
         : null;
     const acquisitionSinceYearEnd = snapshot.financials.warnings.some((w) => w.code === "acquisition-since-year-end");
     const output = outputChecks({ results, quote: snapshot.quote, evToEbitda, acquisitionSinceYearEnd });
+    // The DCF's largest driver, for a headline it leads outside half to twice the price.
+    const dcfGap = dcfGapDriver({ results, quote: snapshot.quote, evToEbitda, acquisitionSinceYearEnd })?.text ?? null;
     // A starting value the history could not set with confidence (an upside one-off in the starting margin).
     const statements = startingValueChecks(data.fieldNotes);
-    return { gate: pass, flags, output, statements, value: dcf.impliedSharePrice };
+    return { gate: pass, flags, output, statements, value: dcf.impliedSharePrice, dcfGap };
   } catch (error) {
     return { gate: fail(`model error: ${error instanceof Error ? error.message.slice(0, 120) : String(error)}`), flags, output: [], statements: [] };
   }
@@ -288,8 +292,10 @@ async function main(): Promise<void> {
       headline = { ...base, price: snapshot.quote?.price ?? null };
       edge = await knifeEdge(snapshot, base, lensNow);
       const dcfReason = model.output.find((check) => check.code === "dcfToPrice")?.reason ?? null;
-      extreme = extremeReason(base, snapshot.quote?.price ?? null, dcfReason);
-      const reasons = [...(edge ? [knifeEdgeReason(edge)] : []), ...(extreme && !entry.review?.includes(extreme) ? [extreme] : [])];
+      extreme = extremeReason(base, snapshot.quote?.price ?? null, dcfReason, model.dcfGap ?? null);
+      // The comparables' value not meaningful is said in the review line, with what leads instead.
+      const notMeaningful = base.notMeaningful && !entry.review?.includes(base.notMeaningful) ? [base.notMeaningful] : [];
+      const reasons = [...notMeaningful, ...(edge ? [knifeEdgeReason(edge)] : []), ...(extreme && !entry.review?.includes(extreme) ? [extreme] : [])];
       if (reasons.length > 0 && (entry.state === "covered" || entry.state === "covered-with-notes")) {
         entry.state = "covered-with-review";
         entry.review = reasons.join(" ");

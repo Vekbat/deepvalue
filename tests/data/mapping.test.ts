@@ -1144,6 +1144,23 @@ describe("debt", () => {
     expect(value(balance.totalDebt)).toBe(340);
   });
 
+  it("reads a year on the latest balance sheet's debt tag when its own debt tag is far below it", () => {
+    // PulteGroup: the 10-K tags only its "other debt" caption as LongTermDebt (44), beside notes payable of 1,631; the
+    // 10-Qs tag notes payable alone. The year end is read on notes payable, as the latest quarter is.
+    const facts = baseFacts();
+    delete facts.LongTermDebtNoncurrent;
+    delete facts.LongTermDebtCurrent;
+    facts.LongTermDebt = [at("2024-12-31", 31), at("2025-12-31", 44)];
+    facts.NotesPayable = [at("2024-12-31", 1619), at("2025-12-31", 1631), at("2026-09-30", 1809)];
+    const company = build(facts);
+    expect(value(sheet(company).totalDebt)).toBe(1641); // notes 1,631 + commercial paper 10
+    expect(sheet(company).longTermDebt?.source).toMatchObject({ kind: "derived" });
+    expect(value(company.ltm.balanceSheet!.totalDebt)).toBe(1809);
+    // A year whose own tag is not far below the latest one keeps it: 1,000 of other debt against notes of 1,631.
+    facts.LongTermDebt = [at("2024-12-31", 31), at("2025-12-31", 1000)];
+    expect(value(sheet(build(facts)).totalDebt)).toBe(1010);
+  });
+
   it("is 0 when no debt is tagged at or after the date and interest is negligible", () => {
     const company = build(debtFree());
     const balance = sheet(company);

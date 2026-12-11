@@ -42,6 +42,7 @@ import { longDate, perShare, plain, shares as shareCount, withSign } from "@/wor
 import type { FigureSource } from "@/workspace/store";
 import { figureSource } from "@/workspace/tables/statements";
 import { VALUE_TO_PRICE_RANGE } from "./bank";
+import { ratioText } from "./shared";
 import { equityBasisFor } from "./insurer";
 import { partsTextAt, partsTextFor, partsTextForm, partsTextLatest } from "@/data/sector/text/partsText";
 import { investmentsBridge, type InvestmentsBridge } from "./partsBridge";
@@ -1729,8 +1730,8 @@ function partsOutputChecks(results: PartsResults, quote: MarketQuote | null): Ki
       id: "valueToPrice",
       ok: !far,
       message: far
-        ? `The default value is ${ratio.toFixed(2)}x the share price, outside ${VALUE_TO_PRICE_RANGE.low}x to ${VALUE_TO_PRICE_RANGE.high}x${driver}.`
-        : `The default value is ${ratio.toFixed(2)}x the share price.`,
+        ? `The default value is ${ratioText(ratio, VALUE_TO_PRICE_RANGE)}x the share price, outside ${VALUE_TO_PRICE_RANGE.low}x to ${VALUE_TO_PRICE_RANGE.high}x${driver}.`
+        : `The default value is ${ratioText(ratio, VALUE_TO_PRICE_RANGE)}x the share price.`,
     });
   }
   const valuedCount = valuation.parts.filter((p) => p.included && p.value !== null).length;

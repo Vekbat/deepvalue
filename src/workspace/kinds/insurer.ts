@@ -70,7 +70,7 @@ import {
   excessReturnRange,
   terminalReturnFor,
 } from "./bank";
-import { COST_OF_EQUITY_CAP, costOfEquity as capm } from "./shared";
+import { COST_OF_EQUITY_CAP, costOfEquity as capm, ratioText } from "./shared";
 import type { KindCheck, KindContext, KindDefaults, KindFilingFigure, KindHeadline, KindMemoFact, KindMultiple, KindShareFigures, KindSpec } from "./types";
 
 // ── Families and the method each is valued with ─────────────────────────────
@@ -1248,8 +1248,8 @@ function insurerOutputChecks(results: InsurerResults, quote: MarketQuote | null)
       id: "valueToPrice",
       ok: !far,
       message: far
-        ? `The default value is ${ratio.toFixed(2)}x the share price, outside ${VALUE_TO_PRICE_RANGE.low}x to ${VALUE_TO_PRICE_RANGE.high}x${driver}.`
-        : `The default value is ${ratio.toFixed(2)}x the share price.`,
+        ? `The default value is ${ratioText(ratio, VALUE_TO_PRICE_RANGE)}x the share price, outside ${VALUE_TO_PRICE_RANGE.low}x to ${VALUE_TO_PRICE_RANGE.high}x${driver}.`
+        : `The default value is ${ratioText(ratio, VALUE_TO_PRICE_RANGE)}x the share price.`,
     });
   }
   if (!results.excessReturn.ok) checks.push({ id: "excessReturn", ok: false, message: `The excess return cannot be valued: ${results.excessReturn.reason}` });

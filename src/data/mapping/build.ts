@@ -1531,6 +1531,9 @@ export function missingCurrentPortion(lines: Lines, longTotal: number | null, ma
   );
 }
 
+/** A year's debt tag under this share of the tag the latest balance sheet reads, at the same date, is a part of the debt. */
+export const FAR_BELOW_DEBT = 0.5;
+
 export function deriveBalance(lines: Lines, noDebt?: (lines: Lines) => NoDebtEvidence | null, maturities?: () => MaturityTable | null): void {
   // A total-equity figure that contradicts the face balance sheet is set aside: a company may tag
   // another column with it (Agilent its other comprehensive income), or the latest filing to state
@@ -2433,11 +2436,29 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
   };
 
   const totalAssetsRule = balanceRules.find((rule) => rule.line === "totalAssets")!;
+  // The debt total as the latest balance sheet composes it: the tag the latest date any of its tags is stated at reads.
+  const debtTotalRule = balanceRules.find((rule) => rule.line === "_longTermDebtTotal")!;
+  const latestDate = Math.max(...debtTotalRule.candidates.flatMap((candidate) => index.all(candidate.tag, debtTotalRule.unit).map((fact) => Date.parse(fact.end))));
+  // Read from the index alone, so no filing is registered for a figure the sheets do not show.
+  const latestDebtTag = Number.isFinite(latestDate)
+    ? (debtTotalRule.candidates.find((candidate) => index.instant(candidate.tag, debtTotalRule.unit, new Date(latestDate).toISOString().slice(0, 10)))?.tag ?? null)
+    : null;
   /** Dates whose equity lines were taken from the face balance sheet's filing (a later filing restated equity alone). */
   const equityFromFace = new Map<string, string>();
   const balanceAt = (date: string | null): Lines | null => {
     if (!date) return null;
     const lines = read(balanceRules, (rule) => resolver.instant(rule, date));
+    // A year's debt tag far below the notes or borrowings the same balance sheet tags under the tag the latest balance
+    // sheet reads (PulteGroup's 10-Ks tag only their "other debt" caption, 31m to 77m, as LongTermDebt, beside senior
+    // notes of 1.6bn as NotesPayable, the 10-Qs' only debt tag): the date is read on the latest balance sheet's
+    // composition, so the history and the twelve months measure the same debt.
+    const chosen = lines._longTermDebtTotal;
+    if (chosen?.source.kind === "reported" && latestDebtTag && chosen.source.tag !== latestDebtTag) {
+      const fact = index.instant(latestDebtTag, debtTotalRule.unit, date);
+      if (fact && chosen.value < FAR_BELOW_DEBT * fact.val) {
+        lines._longTermDebtTotal = resolver.instant({ ...debtTotalRule, candidates: debtTotalRule.candidates.filter((candidate) => candidate.tag === latestDebtTag) }, date);
+      }
+    }
     // No liabilities side at all: the company printed no balance sheet for the date (a spin-off's
     // first 10-K shows two years of balance sheets and three of equity). Figures from its notes or
     // its statement of equity alone would mislead, so the sheet is left empty.

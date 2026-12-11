@@ -267,7 +267,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
         title={title}
         description={
           chartRows.length > 0
-            ? `${lens.reason ? `${lens.reason} The DCF stays on the chart beside them. ` : ""}Value per share by method.${dcfRange ? " The tick marks the base case, or the median of the peers or deals." : ""} Select a bar to see how its figure is reached.`
+            ? `${lens.reason ? `${lens.reason} The DCF stays on the chart beside them. ` : lens.notMeaningful ? `${lens.notMeaningful} ` : ""}Value per share by method.${dcfRange ? " The tick marks the base case, or the median of the peers or deals." : ""} Select a bar to see how its figure is reached.`
             : undefined
         }
         actions={

@@ -107,12 +107,41 @@ export const lowerFirst = (text: string): string => (/^[A-Z][A-Z0-9&]/.test(text
 export const TERMINAL_SHARE_LIMIT = 0.9;
 
 export interface HeadlineLens {
-  lead: "comps" | "dcf";
+  /** The method the headline leads with; none when neither the comparables nor the DCF gives the shares a positive value. */
+  lead: "comps" | "dcf" | "none";
   /** The comparables' multiple the headline leads with. */
   multiple: MultipleKind;
   /** Why the comparables lead, in a plain sentence; null when the DCF leads. */
   reason: string | null;
+  /**
+   * Where the comparables would lead but give no positive value for the shares: why their value is not meaningful, and
+   * what the headline does instead (the DCF leads, or there is no value). Null otherwise.
+   */
+  notMeaningful: string | null;
 }
+
+const MULTIPLE_WORDS: Partial<Record<MultipleKind, { name: string; basis: string }>> = {
+  evEbitda: { name: "EV / EBITDA", basis: "EBITDA over the last twelve months does not cover the net debt and other claims ahead of the shares" },
+  priceEarnings: { name: "P/E", basis: "earnings over the last twelve months are not positive" },
+};
+
+/**
+ * The headline with the comparables' value read in: the lead as headlineLens gives it from the lens and figures, then,
+ * where the comparables lead, their median value per share on that multiple, so one that is not positive is not
+ * meaningful. `implied` is the comparables' result (compsFor's implied ranges).
+ */
+export function headlineWithComps(
+  lens: CompanyLens | null | undefined,
+  figures: { ltmEbitda: number | null; terminalShare: number | null; dcfValue: number | null },
+  implied: readonly { kind: MultipleKind; mid: { perShare: number | null } }[],
+): HeadlineLens {
+  const first = headlineLens(lens, figures);
+  if (first.lead !== "comps") return first;
+  const compsValue = implied.find((range) => range.kind === first.multiple)?.mid.perShare ?? null;
+  return headlineLens(lens, { ...figures, compsValue });
+}
+
+const signedMoney = (value: number): string => `${value < 0 ? "−" : ""}$${Math.abs(value).toFixed(2)}`;
 
 /**
  * Where the headline leads: with the comparables for a regulated utility, a managed care insurer, a consolidated
@@ -120,7 +149,17 @@ export interface HeadlineLens {
  * negative EBITDA over the last twelve months, or one whose DCF rests more than 90% on its terminal value. The DCF
  * leads otherwise. Managed care, utilities and captives lead on P/E, the rest on EV / EBITDA.
  */
-export function headlineLens(lens: CompanyLens | null | undefined, figures: { ltmEbitda: number | null; terminalShare: number | null }): HeadlineLens {
+export function headlineLens(
+  lens: CompanyLens | null | undefined,
+  figures: {
+    ltmEbitda: number | null;
+    terminalShare: number | null;
+    /** The comparables' median value per share on the multiple they would lead with, once known. */
+    compsValue?: number | null;
+    /** The base DCF's value per share, read when the comparables' value is not meaningful. */
+    dcfValue?: number | null;
+  },
+): HeadlineLens {
   const reasons: string[] = [];
   if (lens?.utility) reasons.push("a regulated utility is valued mainly on earnings multiples, as its rate base grows ahead of its cash flow");
   if (lens?.managedCare) reasons.push("managed care is valued mainly on P/E");
@@ -131,8 +170,25 @@ export function headlineLens(lens: CompanyLens | null | undefined, figures: { lt
   if (figures.terminalShare !== null && figures.terminalShare > TERMINAL_SHARE_LIMIT) {
     reasons.push(`the DCF rests ${Math.round(figures.terminalShare * 100)}% on its terminal value`);
   }
-  if (reasons.length === 0) return { lead: "dcf", multiple: "evEbitda", reason: null };
+  if (reasons.length === 0) return { lead: "dcf", multiple: "evEbitda", reason: null, notMeaningful: null };
   const onEarnings = Boolean(lens?.utility || lens?.managedCare || lens?.captiveFinance);
+  const multiple: MultipleKind = onEarnings ? "priceEarnings" : "evEbitda";
   const sentence = `The comparables lead because ${reasons.join("; and ")}.`;
-  return { lead: "comps", multiple: onEarnings ? "priceEarnings" : "evEbitda", reason: sentence };
+  // The comparables give the shares no positive value (Take-Two: 15m of EBITDA against billions of net debt): their
+  // value is not meaningful, so the DCF leads where it is positive, and otherwise there is no value.
+  const comps = figures.compsValue ?? null;
+  if (comps !== null && comps <= 0) {
+    const words = MULTIPLE_WORDS[multiple]!;
+    const why = `The comparables' value is not meaningful (${signedMoney(comps)} a share on the peers' median ${words.name}): ${words.basis}`;
+    const dcf = figures.dcfValue ?? null;
+    return dcf !== null && Number.isFinite(dcf) && dcf > 0
+      ? { lead: "dcf", multiple, reason: null, notMeaningful: `${why}, so the DCF leads.` }
+      : {
+          lead: "none",
+          multiple,
+          reason: null,
+          notMeaningful: `${why}, and the DCF gives no positive value either${dcf !== null && Number.isFinite(dcf) ? ` (${signedMoney(dcf)} a share)` : ""}, so there is no value for the shares.`,
+        };
+  }
+  return { lead: "comps", multiple, reason: sentence, notMeaningful: null };
 }

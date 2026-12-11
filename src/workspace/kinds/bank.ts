@@ -48,7 +48,7 @@ import type { ValuationRange } from "@/engines/football/engine";
 import type { Statistics } from "@/engines/shared/statistics";
 import { CARD_BALANCES, STATED_CET1_REQUIREMENTS, STATED_DEFERRED_TAX, type StatedDeferredTax } from "@/data/mapping/sectorSupplements/bank";
 import { figureSource } from "@/workspace/tables/statements";
-import { costOfEquity as capm } from "./shared";
+import { costOfEquity as capm, ratioText } from "./shared";
 import type { KindCheck, KindContext, KindDefaults, KindFilingFigure, KindHeadline, KindMemoFact, KindMultiple, KindShareFigures, KindSpec } from "./types";
 
 // ── Families and the method each leads with ─────────────────────────────────
@@ -1197,8 +1197,8 @@ function bankOutputChecks(results: BankResults, quote: MarketQuote | null): Kind
       id: "valueToPrice",
       ok: !far,
       message: far
-        ? `The default value is ${ratio.toFixed(2)}x the share price, outside ${VALUE_TO_PRICE_RANGE.low}x to ${VALUE_TO_PRICE_RANGE.high}x${driver}.`
-        : `The default value is ${ratio.toFixed(2)}x the share price.`,
+        ? `The default value is ${ratioText(ratio, VALUE_TO_PRICE_RANGE)}x the share price, outside ${VALUE_TO_PRICE_RANGE.low}x to ${VALUE_TO_PRICE_RANGE.high}x${driver}.`
+        : `The default value is ${ratioText(ratio, VALUE_TO_PRICE_RANGE)}x the share price.`,
     });
   }
   // A P/E headline on peers that are not like the company (NO_LIKE_FOR_LIKE_PEER) stays under review, with that driver,

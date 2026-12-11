@@ -11,6 +11,7 @@
 
 import type { DCFAssumptions, DCFOutput, DcfHistoricals } from "@/engines/dcf/types";
 import { NET_INTEREST_FORMULA } from "@/data/mapping/formulas";
+import { ratioText } from "@/workspace/kinds/shared";
 
 /** A check a company failed: a short code and the sentence a reader sees. */
 export interface CheckFailure {
@@ -502,7 +503,7 @@ export function outputChecks(input: OutputCheckInput): CheckFailure[] {
     const ratio = dcf.impliedSharePrice / price;
     if (ratio < DCF_TO_PRICE_RANGE.low || ratio > DCF_TO_PRICE_RANGE.high) {
       const found = dcfDriver({ ratio, dcf, assumptions, history, evToEbitda, ltmEbitda, acquisition: input.acquisitionSinceYearEnd ?? false });
-      const head = ratio <= 0 ? "The default DCF gives no positive value for the shares" : `The default DCF is ${ratio.toFixed(2)}x the share price`;
+      const head = ratio <= 0 ? "The default DCF gives no positive value for the shares" : `The default DCF is ${ratioText(ratio, DCF_TO_PRICE_RANGE)}x the share price`;
       failures.push(
         found
           ? { code: "dcfToPrice", reason: sentence(`${head}: ${found.text}`), driver: found.driver }
@@ -578,7 +579,10 @@ function discountRateCause(dcf: DriverInput["dcf"], assumptions: DriverInput["as
  * rate does not, claims that take most of enterprise value, a high discount rate, or cash conversion eaten by capex.
  * Above the price: the reverse, plus a discount rate held down by a heavy debt weight, and fast forecast growth.
  */
-function dcfDriver({ ratio, dcf, assumptions, history, evToEbitda, ltmEbitda, acquisition }: DriverInput): { driver: DcfDriver; text: string } | null {
+function dcfDriver(
+  { ratio, dcf, assumptions, history, evToEbitda, ltmEbitda, acquisition }: DriverInput,
+  options: { largest?: boolean } = {},
+): { driver: DcfDriver; text: string; factor: number } | null {
   const m = (millions: number): string => amount(millions * 1e6);
   const projected = dcf.projectedFinancials;
   const first = projected[0];
@@ -588,8 +592,8 @@ function dcfDriver({ ratio, dcf, assumptions, history, evToEbitda, ltmEbitda, ac
 
   // No positive value: the claims ahead of the equity exceed enterprise value.
   if (ratio <= 0) {
-    if (ev > 0 && claims > ev) return { driver: "claims", text: `net debt and other claims of ${m(claims)} exceed the DCF's enterprise value of ${m(ev)}` };
-    if (ev <= 0) return { driver: "cashConversion", text: `enterprise value comes out at ${m(ev)}, the projected cash flow negative` };
+    if (ev > 0 && claims > ev) return { driver: "claims", text: `net debt and other claims of ${m(claims)} exceed the DCF's enterprise value of ${m(ev)}`, factor: Infinity };
+    if (ev <= 0) return { driver: "cashConversion", text: `enterprise value comes out at ${m(ev)}, the projected cash flow negative`, factor: Infinity };
     return null;
   }
 
@@ -698,12 +702,52 @@ function dcfDriver({ ratio, dcf, assumptions, history, evToEbitda, ltmEbitda, ac
 
   const sorted = candidates.sort((a, b) => b.factor - a.factor);
   const best = sorted[0];
-  if (best && best.factor >= DRIVER_FACTOR) return { driver: best.driver, text: best.text };
+  // A gap inside the DCF check's own band takes its largest candidate, whatever its size.
+  if (best && (best.factor >= DRIVER_FACTOR || options.largest)) return { driver: best.driver, text: best.text, factor: best.factor };
   // No one driver explains half as much again on its own: the two that explain most, together, when each explains a
   // tenth or more (DuPont at 0.32x: a market multiple of 14.7x, and a margin falling from 21.4% to the 17.7% average).
   const parts = sorted.filter((c) => c.factor >= DRIVER_PART_FACTOR).slice(0, 2);
   if (parts.length < 2) return null;
-  return { driver: parts[0]!.driver, text: `${parts[0]!.text}; and ${parts[1]!.text}` };
+  return { driver: parts[0]!.driver, text: `${parts[0]!.text}; and ${parts[1]!.text}`, factor: parts[0]!.factor };
+}
+
+/** Where the terminal value is more than this share of enterprise value, it is a driver of a DCF above the price. */
+const TYPICAL_TERMINAL_SHARE = 0.7;
+
+/**
+ * The DCF's driver when the headline it leads is outside a band of the price narrower than the DCF check's own (0.5x to
+ * 2x, as the other kinds): the largest gap among the margin path, the forecast's growth, the discount rate and the
+ * terminal value's share of enterprise value, whatever its size; where none stands out, the rule the default rests on,
+ * with its figures. The lead is not changed by it.
+ */
+export function dcfGapDriver(input: OutputCheckInput): { driver: DcfDriver | "terminalShare" | "statedRule"; text: string } | null {
+  const valuationCase = input.valuationCase ?? "base";
+  const dcf = input.results.dcf[valuationCase];
+  const assumptions = input.results.dcfAssumptions[valuationCase];
+  const history = input.results.dcfHistoricals;
+  const price = input.quote?.price ?? null;
+  if (!dcf || !assumptions || !price || !(price > 0) || !Number.isFinite(dcf.impliedSharePrice)) return null;
+  const ratio = dcf.impliedSharePrice / price;
+  const ltmEbitda = history.ltmEbitda ?? history.ebitda.at(-1) ?? null;
+  const marketEv = history.currentEV ?? null;
+  const evToEbitda = input.evToEbitda !== undefined ? input.evToEbitda : marketEv !== null && ltmEbitda !== null && ltmEbitda > 0 ? marketEv / ltmEbitda : null;
+  const found = dcfDriver({ ratio, dcf, assumptions, history, evToEbitda, ltmEbitda, acquisition: input.acquisitionSinceYearEnd ?? false }, { largest: true });
+  const tvShare = dcf.terminalValue.tvAsPctOfEV;
+  const terminal =
+    ratio > 1 && Number.isFinite(tvShare) && tvShare > TYPICAL_TERMINAL_SHARE
+      ? {
+          driver: "terminalShare" as const,
+          factor: tvShare / TYPICAL_TERMINAL_SHARE,
+          text: `the terminal value is ${pct(tvShare)} of enterprise value, on growth of ${pct1(assumptions.terminalGrowthRate)} a year for ever at a discount rate of ${pct1(dcf.wacc.wacc)}`,
+        }
+      : null;
+  if (found && (!terminal || found.factor >= terminal.factor)) return { driver: found.driver, text: found.text };
+  if (terminal) return { driver: terminal.driver, text: terminal.text };
+  const lastYear = dcf.projectedFinancials.at(-1);
+  return {
+    driver: "statedRule",
+    text: `no one input stands out: the default rules give a discount rate of ${pct1(dcf.wacc.wacc)}, terminal growth of ${pct1(assumptions.terminalGrowthRate)}${lastYear ? `, an EBITDA margin of ${pct1(lastYear.ebitdaMargin)} by year ${dcf.projectedFinancials.length}` : ""} and a terminal value of ${pct(tvShare)} of enterprise value`,
+  };
 }
 
 /** The one line a covered-with-review company's page shows: the first reason, and how many more checks it failed. */

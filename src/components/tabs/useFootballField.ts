@@ -7,7 +7,7 @@ import { percent, perShare } from "@/workspace/format";
 import { MULTIPLE_LABEL } from "@/engines/comps/engine";
 import { latest } from "@/engines/shared/financials";
 import type { ValuationCase } from "@/engines/shared/defaults";
-import { headlineLens, type HeadlineLens } from "@/workspace/lens";
+import { headlineWithComps, type HeadlineLens } from "@/workspace/lens";
 import { dcfRange, dcfRangeBasis, SPONSOR_RETURN_BAND } from "@/workspace/model";
 import { relativeRanges } from "@/workspace/relative";
 
@@ -73,12 +73,18 @@ export function useFootballField(valuationCase: ValuationCase = "base"): { field
   }, [quote, dcfWorks, base, range, rangeBasis, sponsor, comps, precedents, deals]);
 
   // Where the headline leads: the comparables for a utility, managed care, a company under review, negative EBITDA
-  // or a DCF resting more than 90% on its terminal value; the DCF otherwise.
+  // or a DCF resting more than 90% on its terminal value; the DCF otherwise, or where the comparables give no positive
+  // value; nothing where neither does.
   const ltmEbitda = (financials.ltm.incomeStatement ?? latest(financials.annual.incomeStatements))?.ebitda ?? null;
   const terminalShare = dcf.terminalValue.tvAsPctOfEV;
   const lens = useMemo(
-    () => headlineLens(companyLens, { ltmEbitda, terminalShare: Number.isFinite(terminalShare) ? terminalShare : null }),
-    [companyLens, ltmEbitda, terminalShare],
+    () =>
+      headlineWithComps(
+        companyLens,
+        { ltmEbitda, terminalShare: Number.isFinite(terminalShare) ? terminalShare : null, dcfValue: Number.isFinite(base) ? base : null },
+        comps.result.implied,
+      ),
+    [companyLens, ltmEbitda, terminalShare, base, comps],
   );
 
   /** The takeaway for the bars on show: with more than two methods it speaks for all of them. Sample bars are not methods. */
@@ -96,6 +102,8 @@ export function useFootballField(valuationCase: ValuationCase = "base"): { field
         return `On peers' ${MULTIPLE_LABEL[kind] ?? "multiples"}, ${name} is worth ${perShare(comps.low)} to ${perShare(comps.high)} a share${against}${dcf}`;
       }
     }
+    // Neither the comparables nor the DCF gives the shares a positive value: the title says so.
+    if (lens.lead === "none") return `Neither the comparables nor the DCF gives ${name}'s shares a positive value${against}`;
     const weighed = shown.ranges.filter((range) => range.method !== "market" && !range.illustrative);
     const methodCount = new Set(weighed.map((range) => range.method)).size;
     if (!dcfRange) return `The DCF for ${name} cannot be computed on the current assumptions`;

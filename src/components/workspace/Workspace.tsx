@@ -13,7 +13,7 @@ import { OverviewTab } from "@/components/tabs/OverviewTab";
 import { PrecedentsTab } from "@/components/tabs/PrecedentsTab";
 import { Notice, TextButton } from "@/components/ui/Notice";
 import { latest } from "@/engines/shared/financials";
-import { headlineLens } from "@/workspace/lens";
+import { headlineWithComps } from "@/workspace/lens";
 import { WorkspaceProvider, useWorkspace, useWorkspaceState, type WorkspaceData } from "./WorkspaceProvider";
 
 const VIEWS: ViewLink[] = [
@@ -46,11 +46,16 @@ function viewFromLocation(): string {
 }
 
 function Frame({ initialView }: { initialView: string }) {
-  const { company, quote, sources, store, lens, results, financials } = useWorkspace();
+  const { company, quote, sources, store, lens, results, financials, comps } = useWorkspace();
   // The Overview's headline figure: the comparables' median where they lead (see useFootballField), else the DCF's.
   const ltmEbitda = (financials.ltm.incomeStatement ?? latest(financials.annual.incomeStatements))?.ebitda ?? null;
   const terminalShare = results.dcf.base.terminalValue.tvAsPctOfEV;
-  const headline = headlineLens(lens, { ltmEbitda, terminalShare: Number.isFinite(terminalShare) ? terminalShare : null });
+  const dcfValue = results.dcf.base.impliedSharePrice;
+  const headline = headlineWithComps(
+    lens,
+    { ltmEbitda, terminalShare: Number.isFinite(terminalShare) ? terminalShare : null, dcfValue: Number.isFinite(dcfValue) ? dcfValue : null },
+    comps.result.implied,
+  );
   const compsLead = headline.lead === "comps" ? `overview-relative/comps-${headline.multiple}/mid` : null;
   const [view, setView] = useState(initialView);
   const scrollRef = useRef<HTMLElement>(null);

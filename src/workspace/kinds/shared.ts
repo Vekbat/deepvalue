@@ -7,6 +7,19 @@
 
 import type { RegressionBeta } from "@/data/reference/betas";
 
+/**
+ * A value against the share price in words, to the precision its band check compares it at: two decimals, or more
+ * where two would put it on the other side of an edge of the band (BNY's 0.4992x, outside 0.5x to 2x, reads 0.4992x,
+ * not 0.50x). Every kind's review shows its ratio so, and the check compares the ratio unrounded.
+ */
+export function ratioText(ratio: number, band: { readonly low: number; readonly high: number }): string {
+  const side = (x: number): number => (x < band.low ? -1 : x > band.high ? 1 : 0);
+  for (let digits = 2; digits < 6; digits++) {
+    if (side(Number(ratio.toFixed(digits))) === side(ratio)) return ratio.toFixed(digits);
+  }
+  return String(ratio);
+}
+
 export const COST_OF_EQUITY_FLOOR = 0.08;
 export const COST_OF_EQUITY_CAP = 0.14;
 /** Fewer measured peers than this and there is no peer beta: the market's 1.0 stands in, with a note. */

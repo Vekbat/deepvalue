@@ -43,7 +43,7 @@ import {
   type TrailingGrowth,
 } from "@/engines/reit";
 import { figureSource, periodLabel } from "@/workspace/tables/statements";
-import { COST_OF_EQUITY_CAP, COST_OF_EQUITY_FLOOR, costOfEquity as capm } from "./shared";
+import { COST_OF_EQUITY_CAP, COST_OF_EQUITY_FLOOR, costOfEquity as capm, ratioText } from "./shared";
 import type { FigureSource } from "@/workspace/store";
 import type { KindCheck, KindContext, KindDefaults, KindFilingFigure, KindHeadline, KindMemoFact, KindMultiple, KindPeerFigures, KindShareFigures, KindSpec } from "./types";
 import { ACQUISITION_WARNING } from "@/data/mapping/acquisitions";
@@ -1726,8 +1726,8 @@ function reitOutputChecks(results: ReitResults, quote: MarketQuote | null): Kind
       id: "navToPrice",
       ok: inBand(ratio),
       message: inBand(ratio)
-        ? `Net asset value is ${ratio.toFixed(2)}x the share price.`
-        : `Net asset value is ${ratio.toFixed(2)}x the share price, outside ${VALUE_TO_PRICE_RANGE.low}x to ${VALUE_TO_PRICE_RANGE.high}x${capDriver}.`,
+        ? `Net asset value is ${ratioText(ratio, VALUE_TO_PRICE_RANGE)}x the share price.`
+        : `Net asset value is ${ratioText(ratio, VALUE_TO_PRICE_RANGE)}x the share price, outside ${VALUE_TO_PRICE_RANGE.low}x to ${VALUE_TO_PRICE_RANGE.high}x${capDriver}.`,
     });
   }
   const head = results.headline;
@@ -1739,7 +1739,7 @@ function reitOutputChecks(results: ReitResults, quote: MarketQuote | null): Kind
     checks.push({
       id: "valueToPrice",
       ok: inBand(ratio),
-      message: inBand(ratio) ? `The headline value is ${ratio.toFixed(2)}x the share price.` : `The headline value (${head.method}) is ${ratio.toFixed(2)}x the share price, outside ${VALUE_TO_PRICE_RANGE.low}x to ${VALUE_TO_PRICE_RANGE.high}x${driver}.`,
+      message: inBand(ratio) ? `The headline value is ${ratioText(ratio, VALUE_TO_PRICE_RANGE)}x the share price.` : `The headline value (${head.method}) is ${ratioText(ratio, VALUE_TO_PRICE_RANGE)}x the share price, outside ${VALUE_TO_PRICE_RANGE.low}x to ${VALUE_TO_PRICE_RANGE.high}x${driver}.`,
     });
   }
   if (navApplies && !valuation.nav.ok) checks.push({ id: "nav", ok: false, message: `Net asset value cannot be found: ${valuation.nav.reason}` });
