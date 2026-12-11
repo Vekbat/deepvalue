@@ -372,6 +372,18 @@ describe("bank supplements: cited rules", () => {
     expect(only(ruleValues(rule("RJF", "provisionForCreditLosses"), filing(facts)))).toBe(-32 * M);
   });
 
+  // Raymond James's 10-K filed 2026-11-24 (0000720005-26-000086): bank loans 57,845m to unrelated parties; 2,234m + 9m of
+  // loans to financial advisors under its own related-party concepts.
+  it("reads Raymond James's bank loans without its loans to financial advisors (57,845m)", () => {
+    const party = (member: string) => ({ "us-gaap:RelatedPartyTransactionsByRelatedPartyAxis": member });
+    const facts = [
+      fact("us-gaap:FinancingReceivableExcludingAccruedInterestBeforeAllowanceForCreditLoss", 57845 * M, party("us-gaap:NonrelatedPartyMember"), "USD", "2026-09-30"),
+      fact("rjf:FinancingReceivableCurrentlyAffiliatedBeforeAllowanceForCreditLoss", 2234 * M, party("us-gaap:RelatedPartyMember"), "USD", "2026-09-30"),
+      fact("rjf:FinancingReceivableNoLongerAffiliatedBeforeAllowanceForCreditLoss", 9 * M, party("us-gaap:RelatedPartyMember"), "USD", "2026-09-30"),
+    ];
+    expect(only(ruleValues(rule("RJF", "loans"), filing(facts)))).toBe(57845 * M);
+  });
+
   // Northern Trust's 10-Q filed 2026-10-29 (0000073124-26-000066): intangibles by class; software is not deducted.
   it("reads Northern Trust's other intangibles by class, leaving out capitalised software", () => {
     const cls = (member: string) => ({ "us-gaap:FiniteLivedIntangibleAssetsByMajorClassAxis": member });

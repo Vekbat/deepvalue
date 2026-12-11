@@ -436,15 +436,11 @@ export const BANK_SUPPLEMENTS: SupplementRule[] = [
   {
     ticker: "RJF",
     line: "sector:loans",
-    read: [
-      read("us-gaap:FinancingReceivableExcludingAccruedInterestBeforeAllowanceForCreditLoss", { "us-gaap:RelatedPartyTransactionsByRelatedPartyAxis": "us-gaap:NonrelatedPartyMember" }),
-      read("rjf:FinancingReceivableCurrentlyAffiliatedBeforeAllowanceForCreditLoss", { "us-gaap:RelatedPartyTransactionsByRelatedPartyAxis": "us-gaap:RelatedPartyMember" }),
-      { ...read("rjf:FinancingReceivableNoLongerAffiliatedBeforeAllowanceForCreditLoss", { "us-gaap:RelatedPartyTransactionsByRelatedPartyAxis": "us-gaap:RelatedPartyMember" }), optional: true },
-    ],
-    combine: "sum",
+    read: [read("us-gaap:FinancingReceivableExcludingAccruedInterestBeforeAllowanceForCreditLoss", { "us-gaap:RelatedPartyTransactionsByRelatedPartyAxis": "us-gaap:NonrelatedPartyMember" })],
+    combine: "one",
     mode: "fill",
-    label: "Bank loans before the allowance: to unrelated parties and to related parties",
-    why: "Raymond James tags its bank loans by related and unrelated party only, the related-party loans under its own concepts. 10-K filed 2026-11-24 (0000720005-26-000086): 57,845m + 2,234m + 9m = 60,088m before the allowance, the balance sheet's 59,654m net (57,461m + 2,193m) plus its 434m allowance (384m + 50m).",
+    label: "Bank loans before the allowance (held for investment and held for sale), without the loans to financial advisors",
+    why: "Raymond James tags its bank loans by related and unrelated party only; the related-party loans (rjf:FinancingReceivableCurrentlyAffiliatedBeforeAllowanceForCreditLoss, and no longer affiliated) are its recruiting and retention loans to financial advisors, which are not bank lending. 10-K filed 2026-11-24 (0000720005-26-000086): bank loans 57,845m before the allowance at 30 September 2026 (held for investment 57,749m and held for sale 96m), without 2,243m of loans to advisors (2,234m + 9m); the balance sheet's 59,654m net adds both.",
   },
 
   // ── Intangibles without mortgage servicing rights ──────────────────────────
