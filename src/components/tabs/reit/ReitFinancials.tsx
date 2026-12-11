@@ -5,7 +5,7 @@ import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice } from "@/components/ui/Notice";
 import { Segmented } from "@/components/ui/Segmented";
 import { Sheet } from "@/components/ui/Sheet";
-import { annotate, caveatsFor, type ExhibitNote } from "@/workspace/caveats";
+import { annotate, caveatsFor } from "@/workspace/caveats";
 import { longDate, moneyUnit, percent, perShare } from "@/workspace/format";
 import { statementTables } from "@/workspace/tables/statements";
 import { NOT_A_REIT_STATEMENT_WORDS, reitLineColumns, reitLineRows, reitStatementRows } from "./lines";
@@ -15,10 +15,6 @@ import { usePhone, useReit } from "./useReit";
 
 /** The periods the REIT lines show on a phone. */
 const PHONE_PERIODS = 3;
-
-/** Notes that may quote an XBRL tag name, one long word: let it break rather than push the page wider on a phone. */
-const breakable = (notes: ExhibitNote[] | undefined): ExhibitNote[] | undefined =>
-  notes?.map((note) => ({ ...note, text: <span className="[overflow-wrap:anywhere]">{note.text}</span> }));
 
 export function ReitFinancials() {
   const { company, settings, sources, results } = useReit();
@@ -118,15 +114,15 @@ export function ReitFinancials() {
       <Exhibit
         title={incomeTitle}
         description={`The three statements as filed, with the lines a REIT does not carry left out: ${NOT_A_REIT_STATEMENT_WORDS}.`}
-        notes={breakable(statements.income.notes)}
+        notes={statements.income.notes}
         source={sourceLine}
       >
         <Sheet startAtEnd id={`income-${view}`} caption="Income statement" unit={moneyUnit()} columns={statements.columns} rows={statements.income.tables[0]!} />
       </Exhibit>
-      <Exhibit title={balanceTitle} notes={breakable(statements.balance.notes)} source={sourceLine}>
+      <Exhibit title={balanceTitle} notes={statements.balance.notes} source={sourceLine}>
         <Sheet startAtEnd id={`balance-${view}`} caption="Balance sheet" unit={moneyUnit()} columns={statements.columns} rows={statements.balance.tables[0]!} />
       </Exhibit>
-      <Exhibit title={cashFlowTitle} notes={breakable(statements.cashFlow.notes)} source={sourceLine}>
+      <Exhibit title={cashFlowTitle} notes={statements.cashFlow.notes} source={sourceLine}>
         <Sheet startAtEnd id={`cashflow-${view}`} caption="Cash flow statement" unit={moneyUnit()} columns={statements.columns} rows={statements.cashFlow.tables[0]!} />
       </Exhibit>
     </>

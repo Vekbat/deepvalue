@@ -169,7 +169,7 @@ export function ReitOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
               </li>
             ))}
             {warnings.map((warning, i) => (
-              <li key={`${warning.code}-${warning.line ?? ""}-${warning.period ?? ""}-${i}`} className="[overflow-wrap:anywhere]">
+              <li key={`${warning.code}-${warning.line ?? ""}-${warning.period ?? ""}-${i}`}>
                 <Notice tone="warning">{warning.message}</Notice>
               </li>
             ))}
@@ -194,7 +194,7 @@ export function ReitOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
               </summary>
               <ul className="mt-2 space-y-2">
                 {infos.map((warning, i) => (
-                  <li key={`${warning.code}-${warning.line ?? ""}-${warning.period ?? ""}-${i}`} className="[overflow-wrap:anywhere]">
+                  <li key={`${warning.code}-${warning.line ?? ""}-${warning.period ?? ""}-${i}`}>
                     <Notice>{warning.message}</Notice>
                   </li>
                 ))}
