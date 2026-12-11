@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applySupplements, type SupplementFiling } from "@/data/mapping/applySupplements";
+import { applySupplements, ruleValues, type SupplementFiling } from "@/data/mapping/applySupplements";
 import { buildCompanyFinancials, type CompanyFactsJson, type RawFact } from "@/data/mapping/build";
 import { joinStubs } from "@/data/mapping/successions";
 import { SUPPLEMENTS, supplementsFor, type SupplementRule } from "@/data/mapping/supplements";
@@ -229,6 +229,24 @@ describe("applying the filing supplements", () => {
     expect(rowOf(spunOff)?.note).toBe("is Owned Life's figure for the business before it was spun off, from Owned Life's own XBRL: book value excluding AOCI");
     // The company's own filings do not state the figure, and a rule without "from" never reads another registrant's.
     expect(rowOf(own)).toBeUndefined();
+  });
+
+  it("keeps the precise statement of a figure a filing also states rounded, and nothing where two statements conflict", () => {
+    const stated = (first: [number, string], second: [number, string]): SupplementFiling => ({
+      accession: K25.accn,
+      form: "10-K",
+      filed: K25.filed,
+      // A summary in billions (2.0bn, decimals -8) before the note's figure in millions (2,035m), as Apollo's 10-K.
+      facts: [first, second].map(([value, decimals]) => ({ ...fact("test:ProfitSharingPayable", undefined, "2025-12-31", value, "USD"), decimals })),
+    });
+    const payable = rule({ line: "sector:accruedPerformanceFees", read: [{ concept: "test:ProfitSharingPayable" }] });
+    const value = (filing: SupplementFiling): number | undefined => ruleValues(payable, filing).get("|2025-12-31")?.value;
+    expect(value(stated([2000, "-8"], [2035, "-6"]))).toBe(2035 * M);
+    expect(value(stated([2035, "-6"], [2000, "-8"]))).toBe(2035 * M);
+    expect(value(stated([2035, "-6"], [2035, "-3"]))).toBe(2035 * M);
+    // Two figures to the million that differ, or a rounded one too far from the precise one, conflict.
+    expect(value(stated([2000, "-6"], [2035, "-6"]))).toBeUndefined();
+    expect(value(stated([2100, "-8"], [2035, "-6"]))).toBeUndefined();
   });
 
   it("leaves the input facts as they were", () => {
