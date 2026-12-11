@@ -1,0 +1,335 @@
+// The insurer spec's behaviour beyond the PGR golden: families and the method each is valued with, a life insurer on
+// book excluding AOCI with equity to assets, Ameriprise on P/E, Loews' note, the comparables and the P/B-on-ROE line,
+// precedents, the last-twelve-months path, and a member with no peers, beta, price or lines yet. Peer figures, deals,
+// separate account assets and the last twelve months here are made up for the test and say so; the life insurer is
+// Progressive's lines under another ticker, so its figures are PGR's.
+
+import { describe, expect, it } from "vitest";
+import type { CompanyFinancials, SourcedValue } from "@/data/model";
+import type { KindDeal } from "@/data/precedents/kinds";
+import type { MarketQuote } from "@/data/providers/types";
+import type { SectorStatement } from "@/data/sector";
+import { capitalBasisFor, equityBasisFor, headlineMethodFor, insurerFamily, insurerSpec } from "@/workspace/kinds/insurer";
+import type { KindContext, KindPeerFigures } from "@/workspace/kinds/types";
+import { pgrCompany } from "./engineFixture";
+
+const M = 1e6;
+const quote: MarketQuote = { ticker: "PGR", price: 240, marketCap: null, yearLow: 200, yearHigh: 290, asOf: "2026-12-10", source: "Illustrative" };
+const bare = (ticker = "PGR", group: string | null = "Property & Casualty Insurance"): KindContext => ({
+  ticker,
+  group,
+  deals: [],
+  reference: { riskFreeRate: 0.0501, riskFreeAsOf: "2026-12-07", equityRiskPremium: 0.0423, peerBeta: null, peerBetaBasis: "Fewer than three peers have a measured beta: the market's 1.0 stands in", peers: [], peerFigures: {} },
+});
+
+/** Made-up peers on the line P/B = 0.4 + 8 × ROE (and the same ex-AOCI), give or take, with P/E and yields. */
+const PEERS: KindPeerFigures[] = [
+  ["AAA", 0.08, 1.05, 11],
+  ["BBB", 0.12, 1.4, 12],
+  ["CCC", 0.15, 1.65, 13],
+  ["DDD", 0.18, 1.85, 14],
+  ["EEE", 0.22, 2.2, 15],
+].map(([ticker, roe, pb, pe]) => ({
+  ticker: ticker as string,
+  name: `Peer ${ticker}`,
+  kind: "insurer",
+  price: 50,
+  priceAsOf: "2026-12-10",
+  figures: { roe: roe as number, priceToBook: pb as number, roeExAoci: (roe as number) * 0.9, priceToBookExAoci: (pb as number) * 0.9, priceEarnings: pe as number, dividendYield: 0.02 },
+}));
+const withPeers = (context: KindContext): KindContext => ({ ...context, reference: { ...context.reference, peerBeta: 0.8, peers: PEERS.map((p) => p.ticker), peerFigures: Object.fromEntries(PEERS.map((p) => [p.ticker, p])) } });
+
+const run = (company: CompanyFinancials, q: MarketQuote | null, context: KindContext) => {
+  const defaults = insurerSpec.defaults(company, q, context);
+  return { defaults, results: insurerSpec.evaluate(company, q, defaults.settings, context) };
+};
+
+/** PGR's lines with made-up separate account assets of $20bn at every year end, to stand in for a life insurer's. */
+const withSeparateAccounts = (): CompanyFinancials => {
+  const company = pgrCompany();
+  const block = company.sector!;
+  if (block.kind !== "insurer") throw new Error("insurer");
+  for (const s of block.annual) s.separateAccountAssets = { value: 20_000 * M, source: { kind: "derived", formula: "Made up for the test" } };
+  return company;
+};
+
+describe("families and the method each is valued with", () => {
+  it("follows the runbook's families, then the GICS sub-industry", () => {
+    expect(["PGR", "EG", "AIG", "L", "MET", "AMP"].map((t) => insurerFamily(t, null))).toEqual(["pc", "reinsurer", "multiLine", "multiLine", "life", "amp"]);
+    expect(insurerFamily("NEWL", "Life & Health Insurance")).toBe("life");
+    expect(insurerFamily("NEWR", "Reinsurance")).toBe("reinsurer");
+    expect(insurerFamily("NEWX", null)).toBe("pc");
+  });
+
+  it("values P&C, reinsurers and multi-line on book with premiums to equity; life and AMP on book ex-AOCI with equity to assets", () => {
+    expect((["pc", "reinsurer", "multiLine", "life", "amp"] as const).map((f) => [equityBasisFor(f), capitalBasisFor(f), headlineMethodFor(f)])).toEqual([
+      ["book", "premiumsToEquity", "excessReturn"],
+      ["book", "premiumsToEquity", "excessReturn"],
+      ["book", "premiumsToEquity", "excessReturn"],
+      ["bookExAoci", "equityToAssets", "excessReturn"],
+      ["bookExAoci", "equityToAssets", "priceEarnings"],
+    ]);
+  });
+
+  it("keeps Loews an insurer, with a note, and notes that multi-line insurers are valued as P&C", () => {
+    const { defaults } = run(pgrCompany(), quote, bare("L", "Multi-line Insurance"));
+    expect(defaults.settings.family).toBe("multiLine");
+    expect(defaults.fieldNotes!.family).toContain("Loews is valued as an insurer");
+    expect(defaults.fieldNotes!.equityBasis).toContain("valued as property and casualty insurers");
+    expect(run(pgrCompany(), quote, bare("AIG", "Multi-line Insurance")).defaults.fieldNotes!.family).toBeUndefined();
+  });
+});
+
+describe("a life insurer: book excluding AOCI, equity to assets net of separate accounts", () => {
+  const company = withSeparateAccounts();
+  const { defaults, results } = run(company, quote, bare("MET", "Life & Health Insurance"));
+  const s = defaults.settings;
+
+  it("starts from the five-year median return on average book excluding AOCI", () => {
+    const ex = [17_697, 18_199.1, 21_398.9, 27_014, 30_220];
+    const ni = [3_324, 694.6, 3_864.8, 8_463, 11_308];
+    const returns = ni.map((n, i) => (i === 0 ? n / ex[0]! : n / ((ex[i - 1]! + ex[i]!) / 2)));
+    const sorted = [...returns].sort((a, b) => a - b);
+    expect(s.equityBasis).toBe("bookExAoci");
+    expect(s.startingReturn).toBeCloseTo(sorted[2]!, 9);
+    expect(results.equity).toBeCloseTo(30_220 * M, 0);
+    expect(defaults.fieldNotes!.equityBasis).toContain("book excluding AOCI");
+    expect(defaults.fieldNotes!.startingReturn).toContain("ROE excluding AOCI");
+  });
+
+  it("holds equity to assets at its five-year median, on total assets less separate account assets", () => {
+    const assets = [71_132.3, 75_465, 88_691, 105_745, 123_039];
+    const ex = [17_697, 18_199.1, 21_398.9, 27_014, 30_220];
+    const ratios = ex.map((e, i) => e / (assets[i]! - 20_000));
+    const median = [...ratios].sort((a, b) => a - b)[2]!;
+    expect(s.capitalBasis).toBe("equityToAssets");
+    expect(s.capitalTarget).toBeCloseTo(median, 9);
+    const position = results.capital.position!;
+    expect(position.base).toBeCloseTo((123_039 - 20_000) * M, 0);
+    expect(position.required).toBeCloseTo(median * (123_039 - 20_000) * M, 0);
+    expect(position.excess).toBeCloseTo(30_220 * M - median * (123_039 - 20_000) * M, 0);
+    expect(defaults.fieldNotes!.capitalTarget).toContain("separate account assets");
+  });
+
+  it("shows the underwriting ratios for reference only, and does not check a combined ratio", () => {
+    expect(results.underwriting.combinedRatioApplies).toBe(false);
+    expect(results.underwriting.note).toContain("not the measure");
+    expect(results.underwriting.years).toHaveLength(5);
+    expect(insurerSpec.outputChecks(results, quote).map((c) => c.id)).not.toContain("combinedRatio");
+    expect(insurerSpec.memoFacts(results, company, quote).some((f) => f.label === "Combined ratio")).toBe(false);
+    expect(results.headline.method).toBe("excess return on book value excluding AOCI");
+  });
+
+  it("reads P/B ex-AOCI against ROE ex-AOCI across the peers", () => {
+    const peered = run(company, quote, withPeers(bare("MET", "Life & Health Insurance"))).results;
+    const line = peered.comps.pbOnRoe!;
+    expect(line.basis).toBe("bookExAoci");
+    expect(line.fit.points.map((p) => p.x)).toEqual(PEERS.map((p) => expect.closeTo(p.figures.roeExAoci!, 12)));
+    expect(line.x).toBeCloseTo(peered.figures!.roeExAoci.returnOnBook!, 12);
+    expect(line.perShare!.mid).toBeCloseTo(line.fitted * (30_220 / 586), 9);
+    expect(insurerSpec.footballRows(peered, withPeers(bare("MET")), quote).find((r) => r.id === "pbOnRoe")!.label).toBe("P/B ex-AOCI against ROE ex-AOCI");
+  });
+});
+
+describe("Ameriprise leads with P/E against its peers", () => {
+  it("values on the peers' P/E quartiles, and falls back to the excess return without peers", () => {
+    const eps = 11_308 / 588.1;
+    const { defaults, results } = run(pgrCompany(), quote, withPeers(bare("AMP", "Asset Management & Custody Banks")));
+    expect(defaults.settings.headline).toBe("priceEarnings");
+    expect(results.headline).toMatchObject({ method: "P/E against peers", fellBack: null });
+    expect(results.headline.perShare).toBeCloseTo(13 * eps, 9);
+    expect([results.headline.low, results.headline.high].map((x) => x! / eps)).toEqual([12, 14].map((x) => expect.closeTo(x, 9)));
+    expect(defaults.fieldNotes!.headline).toContain("asset management and advice fees");
+    expect(insurerSpec.memoFacts(results, pgrCompany(), quote).some((f) => f.label === "Excess return on book value excluding AOCI")).toBe(true);
+    const alone = run(pgrCompany(), quote, bare("AMP", null)).results;
+    expect(alone.headline.method).toBe("excess return on book value excluding AOCI");
+    expect(alone.headline.fellBack).toContain("Too few peers");
+  });
+});
+
+describe("comparables", () => {
+  const context = withPeers(bare());
+  const { results } = run(pgrCompany(), quote, context);
+
+  it("fits P/B on ROE through the peers and reads PGR's ROE on it", () => {
+    const line = results.comps.pbOnRoe!;
+    expect(line.basis).toBe("book");
+    expect(line.fit.points).toHaveLength(5);
+    expect(line.x).toBeCloseTo(results.figures!.roe.returnOnBook!, 12);
+    expect(line.fitted).toBeCloseTo(line.fit.intercept + line.fit.slope * line.x, 12);
+    expect(line.perShare!.mid).toBeCloseTo(line.fitted * (30_323 / 586), 9);
+    expect(line.actual).toBeCloseTo(240 / (30_323 / 586), 10);
+    expect(results.comps.dividendYield).toEqual({ median: 0.02, count: 5 });
+    expect(results.comps.priceToBook!.mid).toBeCloseTo(1.65 * (30_323 / 586), 9);
+    expect(results.comps.priceToBookExAoci!.mid).toBeCloseTo(1.65 * 0.9 * (30_220 / 586), 9);
+  });
+
+  it("draws the line and P/E as comparables bars beside the excess return", () => {
+    const rows = insurerSpec.footballRows(results, context, quote);
+    expect(rows.map((r) => [r.id, r.method])).toEqual([
+      ["market", "market"],
+      ["excessReturn", "dcf"],
+      ["pbOnRoe", "comps"],
+      ["priceEarnings", "comps"],
+    ]);
+    for (const row of rows) expect(row.low).toBeLessThanOrEqual(row.high);
+  });
+
+  it("falls back to the P/B quartiles where the line falls with the return", () => {
+    const falling = PEERS.map((p, i) => ({ ...p, figures: { ...p.figures, priceToBook: 2.4 - 0.3 * i } }));
+    const ctx = { ...context, reference: { ...context.reference, peerFigures: Object.fromEntries(falling.map((p) => [p.ticker, p])) } };
+    const r = insurerSpec.evaluate(pgrCompany(), quote, run(pgrCompany(), quote, ctx).defaults.settings, ctx);
+    expect(r.comps.pbOnRoe).toBeNull();
+    expect(insurerSpec.footballRows(r, ctx, quote).map((row) => row.id)).toContain("priceToBook");
+  });
+
+  it("leaves the company itself out of its own peers", () => {
+    const self: KindPeerFigures = { ...PEERS[0]!, ticker: "PGR", figures: { roe: 0.5, priceToBook: 9 } };
+    const ctx = { ...context, reference: { ...context.reference, peerFigures: { ...context.reference.peerFigures, PGR: self } } };
+    expect(insurerSpec.evaluate(pgrCompany(), quote, run(pgrCompany(), quote, ctx).defaults.settings, ctx).comps.peers.map((p) => p.ticker)).not.toContain("PGR");
+  });
+
+  it("gives a company's own figures as a peer, and the first page's", () => {
+    const own = insurerSpec.peerFigures(pgrCompany(), 240);
+    expect(Object.keys(own).sort()).toEqual(["dividendYield", "priceEarnings", "priceToBook", "priceToBookExAoci", "roe", "roeExAoci"]);
+    expect(insurerSpec.compsMultiples.map((m) => m.id)).toEqual(["priceToBook", "priceToBookExAoci", "priceEarnings", "dividendYield"]);
+    expect(insurerSpec.peerFigures(pgrCompany(), null).priceToBook).toBeNull();
+    const share = insurerSpec.shareFigures(pgrCompany(), results, quote);
+    expect(share.priceToBook).toBeCloseTo(240 / (30_323 / 586), 10);
+    expect(share.returnOnEquity).toBeCloseTo(results.figures!.roe.returnOnBook!, 12);
+  });
+});
+
+describe("precedents", () => {
+  const deal = (id: string, pb: number, pe: number, kind: KindDeal["kind"] = "insurer"): KindDeal => ({
+    id,
+    kind,
+    target: `Target ${id}`,
+    acquirer: "Acquirer",
+    announced: "2025-01-01",
+    filing: { cik: "0", accession: "0", form: "DEFM14A", filed: "2025-02-01", url: "https://www.sec.gov/" },
+    equityValue: 1e9,
+    multiples: { priceToBook: pb, priceEarnings: pe },
+    quotes: [],
+  });
+
+  it("applies insurer deals' P/B and P/E quartiles, with three deals or more", () => {
+    const context = { ...bare(), deals: [deal("a", 1.4, 12), deal("b", 1.6, 14), deal("c", 1.8, 16), deal("d", 9, 99, "bank")] };
+    const { results } = run(pgrCompany(), quote, context);
+    expect(results.precedents.deals).toBe(3);
+    expect(results.precedents.priceToBook!.mid).toBeCloseTo(1.6 * (30_323 / 586), 9);
+    const rows = insurerSpec.footballRows(results, context, quote);
+    expect(rows.filter((r) => r.method === "precedents").map((r) => r.id)).toEqual(["dealPriceToBook", "dealPriceEarnings"]);
+    const two = run(pgrCompany(), quote, { ...bare(), deals: [deal("a", 1.4, 12), deal("b", 1.6, 14)] });
+    expect(insurerSpec.footballRows(two.results, bare(), quote).some((r) => r.method === "precedents")).toBe(false);
+  });
+});
+
+describe("a member as it opens before K3: no peers, no beta, no price", () => {
+  it("defaults on the market's beta of 1.0 and values without a quote", () => {
+    const { defaults, results } = run(pgrCompany(), null, bare());
+    expect(defaults.settings.costOfEquity).toBeCloseTo(0.0501 + 0.0423, 12);
+    expect(defaults.notes[0]).toContain("the market's 1.0 stands in");
+    expect(results.excessReturn.ok).toBe(true);
+    expect(results.price).toBeNull();
+    expect(results.impliedReturn).toBeNull();
+    expect(results.capital.payout!.shareOfMarketValue).toBeNull();
+    expect(insurerSpec.footballRows(results, bare(), null).map((r) => r.id)).toEqual(["excessReturn"]);
+    expect(insurerSpec.outputChecks(results, null).some((c) => c.id === "valueToPrice")).toBe(false);
+    expect(insurerSpec.memoFacts(results, pgrCompany(), null).every((f) => f.group.length > 0)).toBe(true);
+  });
+
+  it("values on book as it stands where no premiums are filed, and says so", () => {
+    const company = pgrCompany();
+    const block = company.sector!;
+    if (block.kind !== "insurer") throw new Error("insurer");
+    for (const s of block.annual) s.premiumsEarned = null;
+    const { defaults, results } = run(company, quote, bare());
+    expect(defaults.settings.capitalTarget).toBeNull();
+    expect(defaults.settings.addExcessCapital).toBe(false);
+    expect(defaults.fieldNotes!.capitalTarget).toContain("No premiums to equity can be measured");
+    expect(results.capital.position).toBeNull();
+    expect(results.inputs!.book).toBe(30_323 * M);
+    const checks = insurerSpec.outputChecks(results, quote);
+    expect(checks.find((c) => c.id === "capital")!.ok).toBe(false);
+    expect(checks.find((c) => c.id === "combinedRatio")).toMatchObject({ ok: false, message: expect.stringContaining("No combined ratio can be derived") });
+  });
+
+  it("says why when there are no insurer lines", () => {
+    const company = { ...pgrCompany(), sector: undefined };
+    const { results } = run(company, quote, bare());
+    expect(results.excessReturn).toEqual({ ok: false, reason: "No book value is filed to value on." });
+    expect(results.headline.perShare).toBeNull();
+    expect(results.notes).toContain("The filings give no insurer lines: nothing can be valued.");
+    expect(results.underwriting.years).toEqual([]);
+  });
+
+  it("flags a combined ratio more than a point from the one tagged, as 2024's is", () => {
+    const company = pgrCompany();
+    const block = company.sector!;
+    if (block.kind !== "insurer") throw new Error("insurer");
+    block.annual.pop();
+    const { results } = run(company, quote, bare());
+    const check = insurerSpec.outputChecks(results, quote).find((c) => c.id === "combinedRatio")!;
+    expect(check.ok).toBe(false);
+    expect(check.message).toBe("Combined ratio 90.3% (FY 2024) differs from the 88.8% the company tags by 1.5 points: check the expense lines.");
+  });
+});
+
+describe("the last twelve months", () => {
+  // A made-up LTM to September 2026 on PGR's 2025 lines, with four made-up quarters to September 2025 a year earlier.
+  const ltmCompany = (): CompanyFinancials => {
+    const company = pgrCompany();
+    const block = company.sector!;
+    if (block.kind !== "insurer") throw new Error("insurer");
+    const fy = block.annual.at(-1)!;
+    const scaled = (value: SourcedValue | null, factor: number): SourcedValue | null => (value ? { ...value, value: value.value * factor } : null);
+    const quarter = (date: string, period: "Q4" | "Q1" | "Q2" | "Q3", fiscalYear: number, premiums: number, equityFactor = 1): SectorStatement<"insurer"> => ({
+      ...fy,
+      date,
+      period,
+      fiscalYear,
+      premiumsEarned: { value: premiums * M, source: { kind: "derived", formula: "Made up for the test" } },
+      commonEquity: scaled(fy.commonEquity, equityFactor),
+      investments: scaled(fy.investments, 0.95),
+    });
+    const quarterly = [quarter("2024-12-31", "Q4", 2024, 18_000), quarter("2025-03-31", "Q1", 2025, 19_000), quarter("2025-06-30", "Q2", 2025, 20_000), quarter("2025-09-30", "Q3", 2025, 21_000, 0.95)];
+    const ltm: SectorStatement<"insurer"> = {
+      ...fy,
+      date: "2026-09-30",
+      period: "LTM",
+      fiscalYear: 2026,
+      premiumsEarned: scaled(fy.premiumsEarned, 1.05),
+      netIncomeToCommon: scaled(fy.netIncomeToCommon, 1.02),
+      commonEquity: scaled(fy.commonEquity, 1.1),
+      dividendsDeclaredPerShare: null,
+    };
+    return { ...company, sector: { ...block, quarterly, ltm } };
+  };
+
+  it("measures ROE over the last twelve months on the average of the latest equity and the equity a year before, beside the five-year median", () => {
+    const { defaults, results } = run(ltmCompany(), quote, bare());
+    const f = results.figures!;
+    expect(f.latest).toEqual({ date: "2026-09-30", label: "LTM", isLtm: true });
+    expect(f.roe.openingBook).toBeCloseTo(30_323 * M * 0.95, 0);
+    expect(f.roe.returnOnBook).toBeCloseTo((11_308 * 1.02) / ((30_323 * 0.95 + 30_323 * 1.1) / 2), 12);
+    // The starting return is still the median of the fiscal years: the LTM is beside it.
+    expect(results.starting!.value).toBeCloseTo(3_864.8 / ((15_397.1 + 19_783.2) / 2), 12);
+    expect(results.starting!.latest).toBe(f.roe.returnOnBook);
+    expect(defaults.fieldNotes!.startingReturn).toContain("the last twelve months'");
+    // The dividend falls back to the last fiscal year's where the twelve months' is not filed.
+    expect(f.dividendsPerShare).toBe(13.9);
+  });
+
+  it("grows the twelve months' premiums against the four quarters a year earlier, and yields on the investments a year before", () => {
+    const { results } = run(ltmCompany(), quote, bare());
+    const ltm = results.underwriting.latest!;
+    expect(ltm.label).toBe("LTM");
+    expect(results.underwriting.years.at(-1)).toBe(ltm);
+    expect(ltm.premiumsGrowth).toBeCloseTo((81_661 * 1.05) / 78_000 - 1, 12);
+    expect(ltm.averageInvestments).toBeCloseTo(((97_373 * 0.95 + 97_373) / 2) * M, 0);
+    // Capital on the twelve months' premiums and the latest equity.
+    expect(results.capital.position!.base).toBeCloseTo(81_661 * 1.05 * M, 0);
+    expect(results.equity).toBeCloseTo(30_323 * 1.1 * M, 0);
+  });
+});
