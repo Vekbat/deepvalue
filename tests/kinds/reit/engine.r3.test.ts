@@ -3,7 +3,18 @@
 import { describe, expect, it } from "vitest";
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
-import { readReit, reitSpec, RUN_RATE_THRESHOLD } from "@/workspace/kinds/reit";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { REIT_REPORTED_FFO } from "@/data/sector/text/reitFfo";
+import { capRateDefault, HEALTH_CARE_SEGMENTS, MIN_CAP_RATE_PEERS, readReit, reitSpec, RUN_RATE_THRESHOLD, SHRINKING_NOI, SUBTYPES } from "@/workspace/kinds/reit";
+import { reitFilingText } from "../../../scripts/precedents/reit";
+
+const cachedFiling = (url: string): string | null => {
+  const path = join(process.env.EDGAR_CACHE_DIR ?? join(homedir(), "deepvalue-work", "edgar-cache"), `${createHash("sha256").update(url).digest("hex").slice(0, 32)}.json`);
+  return existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as string) : null;
+};
 
 const snapshotOf = async (ticker: string) => (await import(`@/data/demo/${ticker}.json`)).default as unknown as { financials: CompanyFinancials; quote: MarketQuote | null };
 
@@ -91,5 +102,65 @@ describe("EBITDA for EV/EBITDA", () => {
       expect(source?.kind === "derived" && source.formula, ticker).toContain("EBITDAre (Nareit), built");
       expect(source?.kind === "derived" && source.formula, ticker).toMatch(/equity-method/);
     }
+  });
+});
+
+describe("the cap rate the defaults start from", () => {
+  const ctx = (ticker: string, group: string, peers: [string, number][]) => ({
+    ticker,
+    group,
+    deals: [],
+    reference: {
+      riskFreeRate: 0.045,
+      riskFreeAsOf: "2026-12-07",
+      equityRiskPremium: 0.045,
+      peerBeta: 1,
+      peerBetaBasis: "test",
+      peers: peers.map(([t]) => t),
+      peerFigures: Object.fromEntries(peers.map(([t, capRate]) => [t, { ticker: t, name: t, kind: "reit" as const, price: 100, priceAsOf: "2026-12-10", figures: { impliedCapRate: capRate } }])),
+    },
+  });
+
+  it("needs three peers of the same type; INVH, with none, pools the apartments, the nearest type", () => {
+    const invh = capRateDefault("INVH", "singleFamily", ctx("INVH", "Single-Family Residential REITs", [["MAA", 0.06], ["CPT", 0.055], ["UDR", 0.058], ["ESS", 0.05], ["VMRK", 0.057], ["PSA", 0.045]]) as never);
+    expect(invh.basis).toBe("pooled");
+    expect(invh.capRate).toBeCloseTo(0.057, 12); // median of 5.0, 5.5, 5.7, 5.8, 6.0: the storage peer is not pooled
+    expect(invh.note).toContain("multi-family residential (MAA 6.00%, CPT 5.50%, UDR 5.80%, ESS 5.00%, VMRK 5.70%)");
+    // Retail with three: its own median.
+    const spg = capRateDefault("SPG", "retail", ctx("SPG", "Retail REITs", [["FRT", 0.06], ["KIM", 0.065], ["REG", 0.07], ["O", 0.09]]) as never);
+    expect(spg).toMatchObject({ basis: "sameType", capRate: 0.065 });
+    // Office has no nearest type: BXP with one office peer starts from the convention.
+    const bxp = capRateDefault("BXP", "office", ctx("BXP", "Office REITs", [["ARE", 0.08], ["SPG", 0.06]]) as never);
+    expect(bxp).toMatchObject({ basis: "convention", capRate: SUBTYPES.office.capRate });
+    expect(bxp.note).toContain("no other type is near enough to pool");
+    expect(MIN_CAP_RATE_PEERS).toBe(3);
+  });
+
+  it("splits health care by the segment each 10-K's NOI leads with, then takes the rest of health care and net lease", () => {
+    const well = capRateDefault("WELL", "healthCare", ctx("WELL", "Health Care REITs", [["VTR", 0.055], ["DOC", 0.065], ["O", 0.062], ["VICI", 0.07]]) as never);
+    expect(well.basis).toBe("pooled");
+    expect(well.capRate).toBeCloseTo(0.0635, 12);
+    expect(well.note).toContain("WELL senior housing operating");
+    expect(well.note).toContain("DOC outpatient medical and lab");
+    expect(well.note).toContain("fewer than 3 peers share WELL's (1)");
+  });
+
+  it("finds each health care segment passage in its 10-K", () => {
+    for (const [ticker, segment] of Object.entries(HEALTH_CARE_SEGMENTS)) {
+      const html = cachedFiling(segment.url);
+      if (html === null) continue;
+      expect(reitFilingText(html).includes(segment.quote), ticker).toBe(true);
+      expect(REIT_REPORTED_FFO.find((entry) => entry.ticker === ticker)?.accession).toBe(segment.accession);
+    }
+  });
+
+  it("starts NOI and FFO growth from the last year's where NOI fell more than 3% (ARE), else the type's", async () => {
+    const { financials, quote } = await snapshotOf("ARE");
+    const trailing = reitSpec.defaults(financials, quote, ctx("ARE", "Office REITs", []) as never);
+    expect(trailing.settings.noiGrowth).toBeLessThan(SHRINKING_NOI);
+    expect(trailing.settings.dividendGrowth).toBe(trailing.settings.noiGrowth);
+    expect(trailing.fieldNotes?.noiGrowth).toContain("below -3%, so it stands in for the office type's long-run 1.0%");
+    const pld = await snapshotOf("PLD");
+    expect(reitSpec.defaults(pld.financials, pld.quote, ctx("PLD", "Industrial REITs", []) as never).settings.noiGrowth).toBe(SUBTYPES.industrial.noiGrowth);
   });
 });

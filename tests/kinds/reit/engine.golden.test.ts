@@ -80,7 +80,7 @@ describe("PLD: FFO, NAV and the Cap rate tab by hand from the 10-K", () => {
     expect(defaults.settings).toMatchObject({ subtype: "industrial", lead: "nav", capRate: 0.0525, noiGrowth: 0.04, recurringCapexShare: 0.08, forecastYears: 5, terminalGrowth: 0.025 });
     expect(defaults.settings.costOfEquity).toBeCloseTo(0.0501 + 0.9 * 0.0423, 12); // 8.817%
     expect(defaults.settings.payoutRatio).toBeCloseTo(4.04 / reportedPs, 12); // 68.1% of reported FFO (75.5% of ours)
-    expect(defaults.fieldNotes?.capRate).toContain("Fewer than 2 industrial peers");
+    expect(defaults.fieldNotes?.capRate).toContain("Fewer than 3 industrial peers");
   });
 
   it("derives NOI, FFO and AFFO", () => {

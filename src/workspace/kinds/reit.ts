@@ -162,7 +162,9 @@ export interface ReitSettings {
 export const CAP_RATE_FLOOR = 0.04;
 export const CAP_RATE_CAP = 0.1;
 /** Peers of the same property type with an implied cap rate inside the band needed before their median replaces the starting point. */
-export const MIN_CAP_RATE_PEERS = 2;
+export const MIN_CAP_RATE_PEERS = 3;
+/** Trailing NOI growth below this: the defaults' growth is the trailing figure, not the type's long-run growth. */
+export const SHRINKING_NOI = -0.03;
 /** The app's terminal growth (the DCF's default). */
 export const TERMINAL_GROWTH = 0.025;
 export const FORECAST_YEARS = 5;
@@ -637,13 +639,124 @@ const trailingOf = (read: ReitRead): TrailingGrowth => ({ noiGrowth: growthOf(re
 const pct = (rate: number | null | undefined, digits = 1): string => (finite(rate) ? `${(rate * 100).toFixed(digits)}%` : "n/a");
 const times = (multiple: number | null | undefined): string => (finite(multiple) ? `${multiple.toFixed(1)}x` : "n/a");
 
-/** The peers of the same property type with an implied cap rate, from the saved peer figures. */
-function familyCapRates(ticker: string, subtype: ReitSubtype, context: KindContext): { ticker: string; capRate: number }[] {
+/**
+ * The type nearest each property type, whose peers are pooled with the same type's where fewer than MIN_CAP_RATE_PEERS
+ * of the same type have an implied cap rate: leases of like length and cost to run. Types with none stand alone.
+ */
+export const NEAREST_TYPE: Partial<Record<ReitSubtype, ReitSubtype>> = {
+  multifamily: "singleFamily",
+  singleFamily: "multifamily",
+  selfStorage: "multifamily",
+  tower: "dataCentre",
+  dataCentre: "tower",
+  healthCare: "netLease",
+  netLease: "retail",
+  retail: "netLease",
+};
+
+/**
+ * Health care REITs whose 10-K states NOI by segment (none tags it): the segment that leads, with the words. Senior
+ * housing run by operators (SHOP) earns like a hotel, outpatient medical and labs like offices on leases, so the split
+ * puts like with like before the rest of health care is pooled in. Each quote is found in the cached 10-K by a test.
+ */
+export const HEALTH_CARE_SEGMENTS: Record<string, { lead: "seniorHousingOperating" | "medicalOfficeAndLab"; label: string; accession: string; url: string; quote: string }> = {
+  WELL: {
+    lead: "seniorHousingOperating",
+    label: "senior housing operating, $2,289m of $4,350m NOI",
+    accession: "0000766704-26-000010",
+    url: "https://www.sec.gov/Archives/edgar/data/766704/000076670426000010/well-20251231.htm",
+    quote: "NOI by segment: Seniors Housing Operating $ 2,289,475 $ 1,511,681 $ 1,108,039 Triple-net 1,163,813 748,049 844,912 Outpatient Medical 548,699 556,477 518,533 Non-segment/Corporate 347,966 344,700 218,735 Total NOI $ 4,349,953",
+  },
+  VTR: {
+    lead: "seniorHousingOperating",
+    label: "senior housing operating, 49.4% of NOI",
+    accession: "0000740260-26-000006",
+    url: "https://www.sec.gov/Archives/edgar/data/740260/000074026026000006/vtr-20251231.htm",
+    quote: "Senior housing operating portfolio (SHOP) $ 1,184,064 49.4 % 752 Outpatient medical and research portfolio (OM&R) 590,169 24.7 %",
+  },
+  DOC: {
+    lead: "medicalOfficeAndLab",
+    label: "outpatient medical and lab, $1,363m of $1,540m adjusted segment NOI",
+    accession: "0001628280-26-005044",
+    url: "https://www.sec.gov/Archives/edgar/data/765880/000162828026005044/peak-20251231.htm",
+    quote: "Adjusted NOI for reportable segments $ 795,843 $ 567,358 $ 176,741 $ 1,539,942",
+  },
+};
+
+/** A peer's implied cap rate, with its property type. */
+interface CapRatePeer {
+  ticker: string;
+  subtype: ReitSubtype;
+  capRate: number;
+}
+
+/** The peers with an implied cap rate, each with its property type, from the saved peer figures. */
+function peerCapRates(ticker: string, context: KindContext): CapRatePeer[] {
   return Object.values(context.reference.peerFigures)
     .filter((peer) => peer.ticker.toUpperCase() !== ticker.toUpperCase())
-    .filter((peer) => reitSubtype(peer.ticker, universeEntry(peer.ticker)?.group ?? null) === subtype)
-    .map((peer) => ({ ticker: peer.ticker, capRate: peer.figures.impliedCapRate ?? Number.NaN }))
+    .map((peer) => ({ ticker: peer.ticker, subtype: reitSubtype(peer.ticker, universeEntry(peer.ticker)?.group ?? null), capRate: peer.figures.impliedCapRate ?? Number.NaN }))
     .filter((peer) => finite(peer.capRate) && peer.capRate > 0);
+}
+
+/**
+ * The cap rate the defaults start from, and its note: the median implied cap rate of at least MIN_CAP_RATE_PEERS peers
+ * of the same property type (health care split first by the segment the 10-K's NOI leads with); where fewer, the
+ * nearest type's peers pooled in; where still fewer, the type's conventional cap rate. Peers outside CAP_RATE_FLOOR to
+ * CAP_RATE_CAP are left out first.
+ */
+export function capRateDefault(ticker: string, subtype: ReitSubtype, context: KindContext): { capRate: number; note: string; basis: "sameType" | "segment" | "pooled" | "convention"; peers: CapRatePeer[] } {
+  const type = SUBTYPES[subtype];
+  const all = peerCapRates(ticker, context);
+  const inBand = (peer: CapRatePeer) => peer.capRate >= CAP_RATE_FLOOR && peer.capRate <= CAP_RATE_CAP;
+  const list = (peers: CapRatePeer[]) => peers.map((peer) => `${peer.ticker} ${pct(peer.capRate, 2)}`).join(", ");
+  const sameAll = all.filter((peer) => peer.subtype === subtype);
+  const outside = sameAll.filter((peer) => !inBand(peer));
+  const leftOut = outside.length ? ` ${list(outside)} left out: outside ${pct(CAP_RATE_FLOOR, 0)} to ${pct(CAP_RATE_CAP, 0)}.` : "";
+  const same = sameAll.filter(inBand);
+  const label = type.label.toLowerCase();
+  const median3 = (peers: CapRatePeer[]) => median(peers.map((peer) => peer.capRate))!;
+
+  // Health care: like segments first, where the 10-Ks state segment NOI.
+  let segmentNote = "";
+  const own = HEALTH_CARE_SEGMENTS[ticker.toUpperCase()];
+  if (subtype === "healthCare") {
+    const stated = same.filter((peer) => HEALTH_CARE_SEGMENTS[peer.ticker.toUpperCase()]);
+    if (own) {
+      const like = stated.filter((peer) => HEALTH_CARE_SEGMENTS[peer.ticker.toUpperCase()]!.lead === own.lead);
+      const named = [ticker.toUpperCase(), ...stated.map((peer) => peer.ticker.toUpperCase())].map((t) => `${t} ${HEALTH_CARE_SEGMENTS[t]!.label} (${HEALTH_CARE_SEGMENTS[t]!.accession})`).join("; ");
+      if (like.length >= MIN_CAP_RATE_PEERS) {
+        const capRate = median3(like);
+        return { capRate, basis: "segment", peers: like, note: `The median cap rate ${like.length} health care peers led by the same segment imply on their in-place NOI (${list(like)}): ${pct(capRate, 2)}. Segment NOI as the 10-Ks state it: ${named}.${leftOut}` };
+      }
+      segmentNote = ` Health care is split by the segment each 10-K's NOI leads with (${named}), but fewer than ${MIN_CAP_RATE_PEERS} peers share ${ticker.toUpperCase()}'s (${like.length}), so the rest of health care is taken with them.`;
+    } else {
+      segmentNote = " The 10-K states no NOI by segment, so health care is one group.";
+    }
+  }
+
+  if (same.length >= MIN_CAP_RATE_PEERS) {
+    const capRate = median3(same);
+    return { capRate, basis: "sameType", peers: same, note: `The median cap rate ${same.length} ${label} peers' prices imply on their in-place NOI (${list(same)}): ${pct(capRate, 2)}.${segmentNote}${leftOut}` };
+  }
+  const nearest = NEAREST_TYPE[subtype];
+  const near = nearest ? all.filter((peer) => peer.subtype === nearest && inBand(peer)) : [];
+  if (nearest && same.length + near.length >= MIN_CAP_RATE_PEERS) {
+    const pooled = [...same, ...near];
+    const capRate = median3(pooled);
+    return {
+      capRate,
+      basis: "pooled",
+      peers: pooled,
+      note: `Fewer than ${MIN_CAP_RATE_PEERS} ${label} peers have an implied cap rate${same.length ? ` (${list(same)})` : ""}, so the nearest type's, ${SUBTYPES[nearest].label.toLowerCase()} (${list(near)}), are pooled with them: the median on their in-place NOI is ${pct(capRate, 2)}.${segmentNote}${leftOut}`,
+    };
+  }
+  const why = all.length === 0 && sameAll.length === 0 ? "have saved figures" : `have an implied cap rate between ${pct(CAP_RATE_FLOOR, 0)} and ${pct(CAP_RATE_CAP, 0)}${same.length ? ` (${list(same)})` : ""}`;
+  return {
+    capRate: type.capRate,
+    basis: "convention",
+    peers: same,
+    note: `Fewer than ${MIN_CAP_RATE_PEERS} ${label} peers ${why}${nearest ? `, even with the nearest type's (${SUBTYPES[nearest].label.toLowerCase()}${near.length ? `: ${list(near)}` : ": none"})` : ", and no other type is near enough to pool"}, so the cap rate starts from the property type's conventional ${pct(type.capRate, 2)}.${segmentNote}${leftOut}`,
+  };
 }
 
 export function reitDefaults(company: CompanyFinancials, quote: MarketQuote | null, context: KindContext): KindDefaults<ReitSettings> {
@@ -655,29 +768,19 @@ export function reitDefaults(company: CompanyFinancials, quote: MarketQuote | nu
   const notes: string[] = [];
   const fieldNotes: Record<string, string> = {};
 
-  // Cap rate: the median of the family's implied cap rates from peers' prices, those outside 4% to 10% left out; else
-  // the starting point.
-  const all = familyCapRates(ticker, subtype, context);
-  const family = all.filter((peer) => peer.capRate >= CAP_RATE_FLOOR && peer.capRate <= CAP_RATE_CAP);
-  const outside = all.filter((peer) => !family.includes(peer));
-  const leftOut = outside.length
-    ? ` ${outside.map((peer) => `${peer.ticker} ${pct(peer.capRate, 2)}`).join(", ")} left out: outside ${pct(CAP_RATE_FLOOR, 0)} to ${pct(CAP_RATE_CAP, 0)}.`
-    : "";
-  let capRate = type.capRate;
-  if (family.length >= MIN_CAP_RATE_PEERS) {
-    capRate = median(family.map((peer) => peer.capRate))!;
-    fieldNotes.capRate = `The median cap rate ${family.length} ${type.label.toLowerCase()} peers' prices imply on their in-place NOI (${family.map((peer) => `${peer.ticker} ${pct(peer.capRate, 2)}`).join(", ")}): ${pct(capRate, 2)}.${leftOut}`;
-  } else if (all.length > 0) {
-    fieldNotes.capRate = `Fewer than ${MIN_CAP_RATE_PEERS} ${type.label.toLowerCase()} peers have an implied cap rate between ${pct(CAP_RATE_FLOOR, 0)} and ${pct(CAP_RATE_CAP, 0)}${
-      family.length ? ` (${family.map((peer) => `${peer.ticker} ${pct(peer.capRate, 2)}`).join(", ")})` : ""
-    }, so the cap rate starts from the property type's conventional ${pct(type.capRate, 2)}.${leftOut}`;
-  } else {
-    fieldNotes.capRate = `Fewer than ${MIN_CAP_RATE_PEERS} ${type.label.toLowerCase()} peers have saved figures, so the cap rate starts from the property type's conventional ${pct(type.capRate, 2)}; it moves to the peers' median implied cap rate once their figures are saved.`;
-  }
+  // Cap rate: the peers' median implied cap rate on in-place NOI, by property type (capRateDefault).
+  const start = capRateDefault(ticker, subtype, context);
+  const capRate = start.capRate;
+  fieldNotes.capRate = start.note;
 
   const trailingNoi = trailingOf(read).noiGrowth;
-  fieldNotes.noiGrowth = `The ${type.label.toLowerCase()} type's long-run same-store NOI growth, ${pct(type.noiGrowth)}, not the last year's${
-    trailingNoi !== null ? ` (${pct(trailingNoi)}, acquisitions and sales included)` : ""
+  // A REIT whose NOI is falling fast starts from its own last year, not the type's long-run growth.
+  const shrinking = trailingNoi !== null && trailingNoi < SHRINKING_NOI;
+  const growth = shrinking ? trailingNoi : type.noiGrowth;
+  fieldNotes.noiGrowth = `${
+    shrinking
+      ? `The last year's NOI growth, ${pct(trailingNoi)} (acquisitions and sales included): below ${pct(SHRINKING_NOI, 0)}, so it stands in for the ${type.label.toLowerCase()} type's long-run ${pct(type.noiGrowth)}, which a REIT whose NOI is falling this fast is not earning`
+      : `The ${type.label.toLowerCase()} type's long-run same-store NOI growth, ${pct(type.noiGrowth)}, not the last year's${trailingNoi !== null ? ` (${pct(trailingNoi)}, acquisitions and sales included)` : ""}`
   }. The NAV capitalises in-place NOI, the basis the peers' implied cap rates are on; this growth sets the Cap rate tab's rows (NAV with in-place NOI a year's growth higher and lower) and the dividend discount's FFO growth.`;
   fieldNotes.recurringCapexShare = finite(read.figures.recurringCapex)
     ? "Recurring capital expenditure is filed, so the filed figure is used and this share is not."
@@ -688,7 +791,7 @@ export function reitDefaults(company: CompanyFinancials, quote: MarketQuote | nu
   fieldNotes.costOfEquity = `CAPM: risk-free ${pct(context.reference.riskFreeRate, 2)} + beta ${beta.toFixed(2)} × equity risk premium ${pct(context.reference.equityRiskPremium, 2)}${
     coe.bound ? `, held at the ${coe.bound === "floor" ? "8% floor" : "14% cap"}` : ""
   }. ${context.reference.peerBeta === null ? "Fewer than three peers have a measured beta: the market's 1.0 stands in." : `${context.reference.peerBetaBasis}.`}`;
-  fieldNotes.dividendGrowth = `FFO grows with NOI (${pct(type.noiGrowth)}) through the ${FORECAST_YEARS} forecast years at today's payout and leverage, then at ${pct(TERMINAL_GROWTH)}.`;
+  fieldNotes.dividendGrowth = `FFO grows with NOI (${pct(growth)}${shrinking ? ", the last year's" : ""}) through the ${FORECAST_YEARS} forecast years at today's payout and leverage, then at ${pct(TERMINAL_GROWTH)}.`;
 
   // Payout: today's dividends over FFO per share and unit, held.
   const probe = valueReit({
@@ -696,7 +799,7 @@ export function reitDefaults(company: CompanyFinancials, quote: MarketQuote | nu
     trailing: trailingOf(read),
     maturities: read.maturities,
     price: null,
-    assumptions: { capRate, noiGrowth: type.noiGrowth, recurringCapexShare: type.recurringCapexShare, costOfEquity: coe.value, dividendGrowth: type.noiGrowth, forecastYears: FORECAST_YEARS, terminalGrowth: TERMINAL_GROWTH, payoutRatio: null },
+    assumptions: { capRate, noiGrowth: growth, recurringCapexShare: type.recurringCapexShare, costOfEquity: coe.value, dividendGrowth: growth, forecastYears: FORECAST_YEARS, terminalGrowth: TERMINAL_GROWTH, payoutRatio: null },
     peers: [],
     deals: [],
     ffoPerShare: value(read.reported.ffoPerShare),
@@ -728,10 +831,10 @@ export function reitDefaults(company: CompanyFinancials, quote: MarketQuote | nu
       subtype,
       lead: type.lead,
       capRate,
-      noiGrowth: type.noiGrowth,
+      noiGrowth: growth,
       recurringCapexShare: type.recurringCapexShare,
       costOfEquity: coe.value,
-      dividendGrowth: type.noiGrowth,
+      dividendGrowth: growth,
       forecastYears: FORECAST_YEARS,
       terminalGrowth: TERMINAL_GROWTH,
       payoutRatio,

@@ -79,11 +79,13 @@ describe("defaults", () => {
     expect(reitSpec.defaults(spgCompany(), null, context([0.03, 0.035])).settings.capRate).toBe(SUBTYPES.retail.capRate);
     const one = reitSpec.defaults(spgCompany(), null, context([0.06]));
     expect(one.settings.capRate).toBe(SUBTYPES.retail.capRate);
-    // One peer below the band (a 2.82% the market pays for growth) is left out of the median, and named.
+    // One peer below the band (a 2.82% the market pays for growth) is left out and named; two retail peers remain, fewer
+    // than three, so the nearest type's (net lease: O) are pooled with them.
     const left = reitSpec.defaults(spgCompany(), null, context([0.0282, 0.0449, 0.0719]));
-    expect(left.settings.capRate).toBeCloseTo((0.0449 + 0.0719) / 2, 12);
+    expect(left.settings.capRate).toBeCloseTo(0.0719, 12);
     expect(left.fieldNotes?.capRate).toContain("FRT 2.82% left out: outside 4% to 10%");
-    // Two peers, one left out: fewer than two remain, so the starting point, with both named.
+    expect(left.fieldNotes?.capRate).toContain("net lease (O 9.00%), are pooled with them");
+    // Two peers, one left out: one retail and one net lease remain, fewer than three, so the starting point, all named.
     const two = reitSpec.defaults(spgCompany(), null, context([0.0282, 0.0449]));
     expect(two.settings.capRate).toBe(SUBTYPES.retail.capRate);
     expect(two.fieldNotes?.capRate).toMatch(/KIM 4\.49%.*FRT 2\.82% left out/);
