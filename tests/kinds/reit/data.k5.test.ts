@@ -37,3 +37,44 @@ describe("R5: DLR operating income on one basis", () => {
     expect(658.5 + 1019.9 - 545.9).toBeCloseTo(7096.3 - 5963.8, 1);
   });
 });
+
+describe("R6: CCI net change in cash", () => {
+  const INCLUDING = "us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect";
+  const EXCLUDING = "us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseExcludingExchangeRateEffect";
+
+  it("adds the change before currency effects to the currency effect CCI files under the 'including' tag", () => {
+    const rule = ruleFor("CCI", "netChangeInCash");
+    expect(rule.mode).toBe("replace");
+    // 10-K filed 2026: fiscal 2023 −47m and +1m; fiscal 2024 15m and −1m.
+    const recent = ruleValues(
+      rule,
+      filing(
+        [
+          fact(EXCLUDING, -47 * M, "2023-12-31", "2023-01-01"),
+          fact(INCLUDING, 1 * M, "2023-12-31", "2023-01-01"),
+          fact(EXCLUDING, 15 * M, "2024-12-31", "2024-01-01"),
+          fact(INCLUDING, -1 * M, "2024-12-31", "2024-01-01"),
+        ],
+        "10-K",
+      ),
+    );
+    expect(byEnd(recent)).toEqual({ "2023-12-31": -46 * M, "2024-12-31": 14 * M });
+    // 10-K filed 2022: continuing operations 147m, discontinued −62m, no currency effect tagged.
+    const older = ruleValues(
+      rule,
+      filing(
+        [fact("us-gaap:NetCashProvidedByUsedInContinuingOperations", 147 * M, "2021-12-31", "2021-01-01"), fact("us-gaap:NetCashProvidedByUsedInDiscontinuedOperations", -62 * M, "2021-12-31", "2021-01-01")],
+        "10-K",
+      ),
+    );
+    expect(byEnd(older)).toEqual({ "2021-12-31": 85 * M });
+    // A 10-Q tags the change before currency effects and the effect apart: the rule gives the change itself.
+    expect(byEnd(ruleValues(rule, filing([fact(EXCLUDING, 18 * M, "2024-03-31", "2024-01-01")])))).toEqual({ "2024-03-31": 18 * M });
+  });
+
+  it("files the currency effect from the same tag, only where no currency effect is tagged", () => {
+    const rule = ruleFor("CCI", "fxEffectOnCash");
+    expect(rule.mode).toBe("fill");
+    expect(byEnd(ruleValues(rule, filing([fact(INCLUDING, -1 * M, "2024-12-31", "2024-01-01")], "10-K")))).toEqual({ "2024-12-31": -1 * M });
+  });
+});

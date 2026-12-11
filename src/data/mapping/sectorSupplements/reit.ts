@@ -311,6 +311,29 @@ export const REIT_SUPPLEMENTS: SupplementRule[] = [
     label: "Operating income before gains on disposition of assets",
     why: `Digital Realty's 2026 10-Qs tag us-gaap:OperatingIncomeLoss including gains on disposition (nine months 2026 1,037.2m; the 2025 comparative 1,498.6m, with 952.7m of gains), while its 10-Ks through fiscal 2025 put the gains below operating income (658.5m = revenues 6,112.7m − operating expenses 5,454.2m). The 10-Q tags the figure before gains with its own extension (nine months 2026 1,019.9m, 2025 545.9m, as first filed), so the last twelve months add like to like: 658.5m + 1,019.9m − 545.9m = 1,132.5m. 10-Q filed 2026-10-30 (0001104659-26-120710); ${TEN_K.DLR}.`,
   },
+  // Crown Castle files its currency effect (0, 1, −1m) under the "including exchange rate effect" change-in-cash tag,
+  // which the base line reads first, and the change before it as "excluding" (10-Ks filed 2025, 2026) or as
+  // NetCashProvidedByUsedInContinuingOperations (10-Ks filed 2022 to 2024). The change is the one plus the other.
+  ...(() => {
+    const INCLUDING = "us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect";
+    const why = `Crown Castle tags its currency effect on cash (fiscal 2022 0, 2023 1m, 2024 −1m, 2025 0) as ${INCLUDING.slice(8)}, and the change in cash before it as the 'excluding' tag (fiscal 2023 −47m, 2024 15m, 2025 13m) or, in its 10-Ks filed 2022 to 2024, as NetCashProvidedByUsedInContinuingOperations (fiscal 2021 147m, with −62m from discontinued operations: cash 381m to 466m). The net change is their sum (fiscal 2021 85m, 2022 −139m, 2023 −46m, 2024 14m, 2025 13m): ${TEN_K.CCI}; 10-K filed 2022-02-22 (0001051470-22-000019).`;
+    return [
+      {
+        ticker: "CCI",
+        line: "netChangeInCash",
+        read: [
+          { concept: ["us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseExcludingExchangeRateEffect", "us-gaap:NetCashProvidedByUsedInContinuingOperations"] },
+          { concept: "us-gaap:NetCashProvidedByUsedInDiscontinuedOperations", optional: true },
+          { concept: INCLUDING, optional: true },
+        ],
+        combine: "sum",
+        mode: "replace",
+        label: "Net change in cash: the change before currency effects (continuing and discontinued operations) plus the currency effect",
+        why,
+      },
+      { ticker: "CCI", line: "fxEffectOnCash", read: [{ concept: INCLUDING }], combine: "one", mode: "fill", label: "Effect of exchange rate changes on cash", why },
+    ] satisfies SupplementRule[];
+  })(),
   {
     ticker: "CPT",
     line: "revenue",
