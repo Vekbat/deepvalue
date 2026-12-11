@@ -7,6 +7,7 @@ import type { SheetCell, SheetRow } from "@/components/ui/Sheet";
 import {
   assumptionRows,
   bankCompsView,
+  bankWarning,
   bankLinesTable,
   buildUpTable,
   capitalRows,
@@ -90,6 +91,17 @@ describe("every bank's tables", () => {
     }
     expect(valueTitle(results, company.identity.name, snapshot.quote)).not.toMatch(/NaN|undefined|null/);
     expect(keyFigureRows(results, company, snapshot.quote).length).toBeGreaterThan(10);
+  });
+});
+
+describe("the overview's notes on the filings", () => {
+  it("leave out the checks on lines a bank's value does not use, and keep the rest", () => {
+    const all = cases.flatMap((c) => c.snapshot.financials.warnings);
+    const shown = all.filter(bankWarning);
+    expect(shown.some((w) => w.line === "totalCurrentAssets" || w.line === "costOfRevenue" || w.code === "operating-income-derived")).toBe(false);
+    expect(shown.some((w) => w.code === "acquisition-since-year-end")).toBe(true);
+    expect(shown.some((w) => w.code === "filing-supplement" && w.line === "sector:cet1Ratio")).toBe(true);
+    expect(all.length - shown.length).toBeGreaterThan(100);
   });
 });
 

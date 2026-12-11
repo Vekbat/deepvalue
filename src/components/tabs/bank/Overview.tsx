@@ -10,7 +10,7 @@ import type { MarketQuote } from "@/data/providers/types";
 import type { BankResults } from "@/workspace/kinds/bank";
 import type { KindSpec } from "@/workspace/kinds/types";
 import type { ViewId } from "../kinds";
-import { keyFigureRows, modelCell, possessive, valueTitle, withArticle } from "./tables";
+import { bankWarning, keyFigureRows, modelCell, possessive, valueTitle, withArticle } from "./tables";
 import { filingsLine, priceLine, useBank } from "./useBank";
 
 const COLUMNS: SheetColumn[] = [
@@ -77,8 +77,10 @@ export function BankOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
   const checks = useMemo(() => spec.outputChecks(results, quote), [spec, results, quote]);
   const failed = checks.filter((check) => !check.ok);
   const passed = checks.filter((check) => check.ok);
-  const warnings = company.warnings.filter((warning) => warning.severity === "warning");
-  const info = company.warnings.filter((warning) => warning.severity === "info" && !warning.code.endsWith("-not-possible"));
+  const used = company.warnings.filter(bankWarning);
+  const leftOut = company.warnings.length - used.length;
+  const warnings = used.filter((warning) => warning.severity === "warning");
+  const info = used.filter((warning) => warning.severity === "info" && !warning.code.endsWith("-not-possible"));
   const review = coverage?.review ?? null;
   const count = failed.length + warnings.length + info.length + notes.length + results.notes.length + (review ? 1 : 0) + (results.headline.fellBack ? 1 : 0) + (results.headline.caveat ? 1 : 0);
   const f = results.figures;
@@ -190,6 +192,11 @@ export function BankOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
                 ))}
               </ul>
             </details>
+          )}
+          {leftOut > 0 && (
+            <p className="mt-3 max-w-[78ch] text-ink-2">
+              {leftOut} {leftOut === 1 ? "check" : "checks"} on statement lines a bank&rsquo;s value does not use (current assets and liabilities, cost of revenue, operating income, capital expenditure and the like) {leftOut === 1 ? "is" : "are"} not shown.
+            </p>
           )}
           {passed.length > 0 && (
             <div className="mt-4">
