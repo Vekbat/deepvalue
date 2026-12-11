@@ -218,8 +218,9 @@ export function Sheet({ id, caption, unit, columns, rows, previousRows, compact,
             return (
               <tr key={row.key} className={row.style}>
                 <th scope="row">
-                  {/* A row with a control beside its label keeps the control on the label's first line when the label wraps. */}
-                  <span className={row.labelExtra ? "flex items-start justify-between gap-1" : undefined}>
+                  {/* A row with a control beside its label sets the control just after the label (not at the column's far
+                      edge), kept on the label's first line when the label wraps. */}
+                  <span className={row.labelExtra ? "flex items-start gap-1" : undefined}>
                     <span className={row.logo ? "flex items-center gap-2" : undefined}>
                       {row.logo && <CompanyLogo ticker={row.logo.ticker} name={row.logo.name} className="size-4" />}
                       <span className="text">{row.label}</span>

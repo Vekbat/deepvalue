@@ -64,3 +64,22 @@ describe("a Sheet's scroller as the server renders it", () => {
     expect(scroller).toContain('data-scrolls="true"');
   });
 });
+
+describe("a control beside a row's label", () => {
+  it("sits just after the label, on its first line, not pushed to the far edge of the label column", () => {
+    const html = render(
+      [{ key: "pe", label: "P / E" }],
+      [
+        {
+          key: "peer",
+          label: "A peer with a long name",
+          labelExtra: createElement("button", { type: "button", "aria-label": "Remove" }, "x"),
+          cells: [{ value: 20, kind: "multiple", source: { kind: "model", formula: "As modelled." } }],
+        },
+      ],
+    );
+    const holder = /<span class="([^"]*)"><span><span class="text">A peer with a long name/.exec(html);
+    expect(holder?.[1]).toBe("flex items-start gap-1");
+    expect(html).not.toContain("justify-between");
+  });
+});
