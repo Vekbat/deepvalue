@@ -485,5 +485,29 @@
       "stated": "679,521",
       "scale": 1000
     }
+  },
+  {
+    "ticker": "ARE",
+    "fiscalYear": 2026,
+    "periodEnd": "2026-09-30",
+    "form": "10-Q",
+    "accession": "0001035443-26-000076",
+    "url": "https://www.sec.gov/Archives/edgar/data/1035443/000103544326000076/are-20260930.htm",
+    "line": "oneOffGain",
+    "value": 363100000,
+    "label": "Gain on early extinguishment of debt in the nine months to 30 September 2026, mostly the February 2026 tender offers",
+    "quotes": [
+      {
+        "words": "During the nine months ended September 30, 2026 , we recognized a gain on early extinguishment of debt aggregating $363.1 million , net of the write-off of unamortized debt issuance costs and other transaction-related costs, primarily related to the completion of the February 2026 tender offers",
+        "stated": "363.1",
+        "scale": 1000000
+      }
+    ],
+    "note": "Alexandria bought back $1.33 billion of its 2050 to 2052 senior notes for $952.2 million in February 2026 tender offers. The statements of operations carry the gain on its own line, \"(Loss) gain on early extinguishment of debt\" (363,112 thousand for the nine months), below operating income. It is a financing gain that does not recur: Nareit EBITDAre and FFO keep it, so the model takes it out for a period that holds it, as it adds back a stated one-off charge.",
+    "charged": {
+      "from": "2026-01-01",
+      "to": "2026-09-30",
+      "inLine": "belowOperatingIncome"
+    }
   }
 ]

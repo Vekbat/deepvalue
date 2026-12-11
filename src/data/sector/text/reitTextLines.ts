@@ -14,9 +14,11 @@
 //              uses before our own build
 //   O, EXR     the debt maturity ladder: O's consolidated table (its tags cover
 //              only mortgages and notes), EXR's term debt (none of it tagged)
-//   WELL       a one-off charge the 10-K states, with the quarter it fell in and
-//              the line it sits in: added back to FFO and EBITDA for a period
-//              that holds it, never inferred (a stated charge with its quote)
+//   WELL, ARE  a one-off item the filing states, with the months it fell in and
+//              the line it sits in, taken out of earnings whichever way it goes:
+//              WELL's charge (10-K) added back to FFO and EBITDA, ARE's gain on
+//              the early extinguishment of debt (10-Q) taken out of them, for a
+//              period that holds it; never inferred (stated, with its quote)
 // Pure: a static import, no I/O.
 // =============================================================================
 
@@ -35,7 +37,8 @@ export type TextLine =
   | "debtMaturingYear4"
   | "debtMaturingYear5"
   | "debtMaturingAfter"
-  | "oneOffCharge";
+  | "oneOffCharge"
+  | "oneOffGain";
 
 export interface ReitTextLine {
   ticker: string;
@@ -50,9 +53,9 @@ export interface ReitTextLine {
   label: string;
   quotes: FilingQuote[];
   note: string;
-  /** A one-off charge: the days it was recognised over and the expense line it sits in. */
-  charged?: { from: string; to: string; inLine: "generalAndAdministrative" };
-  /** A one-off charge: the diluted count the 10-K divides its FFO by, to put the charge a share. */
+  /** A one-off item: the days it was recognised over and the line it sits in (an expense, or below operating income). */
+  charged?: { from: string; to: string; inLine: "generalAndAdministrative" | "belowOperatingIncome" };
+  /** A one-off item in a fiscal year: the diluted count the 10-K divides its FFO by, to put the item a share. */
   ffoShares?: FilingQuote;
 }
 

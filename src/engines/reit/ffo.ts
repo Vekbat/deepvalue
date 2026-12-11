@@ -4,8 +4,9 @@
 //
 //   FFO  = net income to common + real estate depreciation − gains on sale
 //          + impairments + the operating partnership units' share of net income
-//          (+ a one-off charge the 10-K states, where the period holds one: the
-//          bridge shows it as its own line, so Nareit FFO is the sum before it)
+//          (± a one-off item the filing states, where the period holds one: a
+//          charge added back, a gain taken out; the bridge shows it as its own
+//          line, so Nareit FFO is the sum before it)
 //   AFFO = FFO − straight-line rent − recurring capital expenditure
 //
 // FFO here is the consolidated figure: a REIT's own reconciliation also adds
@@ -42,7 +43,13 @@ export function fundsFromOperations(
     { id: "netIncomeToUnits", label: "Operating partnership units' share", amount: figures.netIncomeToUnits ?? 0, ...(finite(figures.netIncomeToUnits) ? {} : { note: "None filed" }) },
   ];
   if (finite(figures.oneOffCharges) && figures.oneOffCharges !== 0) {
-    bridge.push({ id: "oneOffCharges", label: "One-off charge the 10-K states, added back", amount: figures.oneOffCharges, note: "Not in Nareit FFO: a stated one-off, added back" });
+    const charge = figures.oneOffCharges > 0;
+    bridge.push({
+      id: "oneOffCharges",
+      label: charge ? "One-off charge the filing states, added back" : "One-off gain the filing states, taken out",
+      amount: figures.oneOffCharges,
+      note: `Not in Nareit FFO: a stated one-off, ${charge ? "added back" : "taken out"}`,
+    });
   }
   return { ok: true, reason: null, ffo: bridge.reduce((sum, line) => sum + line.amount, 0), bridge };
 }
@@ -95,6 +102,6 @@ export function sharesAndUnits(shares: number | null, units: number | null): num
   return shares + (finite(units) && units > 0 ? units : 0);
 }
 
-/** Nareit FFO before a one-off charge is added back: the figure a REIT's own reconciliation prints. */
+/** Nareit FFO before a one-off item is taken out: the figure a REIT's own reconciliation prints. */
 export const nareitFfoOf = (result: FfoResult): number | null =>
   result.ffo === null ? null : result.ffo - (result.bridge.find((line) => line.id === "oneOffCharges")?.amount ?? 0);

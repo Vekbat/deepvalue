@@ -98,27 +98,36 @@ describe("REIT lines read from a 10-K's words", () => {
       "MAA ebitdare 2025",
       ...["O", "EXR"].flatMap((ticker) => ["Year1", "Year2", "Year3", "Year4", "Year5", "After"].map((year) => `${ticker} debtMaturing${year} 2025`)),
       "WELL oneOffCharge 2025",
+      "ARE oneOffGain 2026",
     ]);
     for (const entry of REIT_TEXT_LINES) {
-      expect(entry.periodEnd).toBe(`${entry.fiscalYear}-12-31`);
       expect(entry.url.includes(`/${entry.accession.replace(/-/g, "")}/`), entry.ticker).toBe(true);
-      expect(REIT_REPORTED_FFO.find((ffo) => ffo.ticker === entry.ticker)?.accession).toBe(entry.accession);
+      // Every line is the 10-K's, except a one-off item a later 10-Q states (ARE's gain), which names its own quarter end.
+      if (entry.form === "10-Q") {
+        expect(entry.line, entry.ticker).toBe("oneOffGain");
+        expect(entry.periodEnd).toBe(entry.charged!.to);
+      } else {
+        expect(entry.periodEnd).toBe(`${entry.fiscalYear}-12-31`);
+        expect(REIT_REPORTED_FFO.find((ffo) => ffo.ticker === entry.ticker)?.accession).toBe(entry.accession);
+      }
       for (const quote of entry.quotes) expect(quote.words.includes(quote.stated), `${entry.ticker}: ${quote.words}`).toBe(true);
       expect(entry.value).toBeCloseTo(entry.quotes.reduce((sum, quote) => sum + statedValue(quote), 0), 6);
-      // A one-off charge names the quarter it fell in, inside the fiscal year, and the line it sits in.
-      expect(entry.line === "oneOffCharge", entry.ticker).toBe(entry.charged !== undefined);
+      // A one-off item names the months it fell in, inside the filing's period, and the line it sits in.
+      expect(entry.line === "oneOffCharge" || entry.line === "oneOffGain", entry.ticker).toBe(entry.charged !== undefined);
       if (entry.charged) {
         expect(entry.charged.from >= `${entry.fiscalYear}-01-01` && entry.charged.to <= entry.periodEnd).toBe(true);
-        expect(entry.ffoShares!.words.includes(entry.ffoShares!.stated)).toBe(true);
+        if (entry.ffoShares) expect(entry.ffoShares.words.includes(entry.ffoShares.stated)).toBe(true);
       }
     }
+    const are = REIT_TEXT_LINES.find((entry) => entry.line === "oneOffGain")!;
+    expect([are.ticker, are.value, are.charged, are.accession]).toEqual(["ARE", 363_100_000, { from: "2026-01-01", to: "2026-09-30", inLine: "belowOperatingIncome" }, "0001035443-26-000076"]);
     const well = REIT_TEXT_LINES.find((entry) => entry.line === "oneOffCharge")!;
     expect([well.ticker, well.value, well.charged, statedValue(well.ffoShares!)]).toEqual(["WELL", 1_408_672_000, { from: "2025-10-01", to: "2025-12-31", inLine: "generalAndAdministrative" }, 679_521_000]);
   });
 
   for (const entry of REIT_TEXT_LINES) {
     const html = cachedFiling(entry.url);
-    it.skipIf(html === null)(`finds every quote for ${entry.ticker}'s ${entry.line} in its 10-K`, () => {
+    it.skipIf(html === null)(`finds every quote for ${entry.ticker}'s ${entry.line} in its ${entry.form}`, () => {
       const text = reitFilingText(html!);
       for (const quote of [...entry.quotes, ...(entry.ffoShares ? [entry.ffoShares] : [])]) expect(text.includes(quote.words), `${entry.ticker}: ${quote.words}`).toBe(true);
     });

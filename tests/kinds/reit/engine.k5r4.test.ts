@@ -271,3 +271,38 @@ describe("cap rates: leave-one-out stays, with the family median including the c
     expect(reitSpec.defaults(financials, quote, contextOf("ESS", "Multi-Family Residential REITs", peers) as never).fieldNotes?.capRate).toContain(`ESS's own implied cap rate is`);
   });
 });
+
+describe("ARE's 363.1m gain on the early extinguishment of debt: a stated one-off, taken out whichever way it goes", () => {
+  const GAIN = 363_100_000;
+  it("is taken out of built EBITDA and of our FFO and AFFO for the twelve months that hold it; investment and other income stay", async () => {
+    const { financials, quote, results } = await resultsOf("ARE", "Office REITs");
+    const read = readReit(financials);
+    expect(read.figures.oneOffCharges).toBe(-GAIN);
+    const ebitda = read.sources.ebitda!.source;
+    expect(ebitda.kind === "derived" && ebitda.formula).toContain("− one-off gain taken out $363m");
+    expect(ebitda.kind === "derived" && ebitda.formula).toContain("0001035443-26-000076");
+    expect(ebitda.kind === "derived" && ebitda.formula).toContain("inside the twelve months to 2026-09-30");
+    // The built figure before it: pre-tax income + interest + D&A − gains on sale + impairments − joint ventures.
+    expect(read.figures.ebitda! + GAIN).toBeCloseTo(2_238_826_000, 0);
+    // G&A is untouched: the gain sits below operating income.
+    expect(read.sources.generalAndAdministrative!.source.kind).not.toBe("document");
+    expect(read.figures.generalAndAdministrative).toBeCloseTo(140.5e6, -5);
+    const ffo = fundsFromOperations(read.figures);
+    expect(ffo.bridge.at(-1)).toMatchObject({ id: "oneOffCharges", amount: -GAIN, label: "One-off gain the filing states, taken out" });
+    expect(nareitFfoOf(ffo)).toBeCloseTo(ffo.ffo! + GAIN, 0);
+    expect(results.valuation.ffo.ffo).toBeCloseTo(ffo.ffo!, 0);
+    // P/FFO stays on fiscal 2025's printed FFO, which does not hold the 2026 gain; the note says so.
+    expect(results.reportedFfo.oneOff).toBeNull();
+    const notes = reitSpec.defaults(financials, quote, contextOf("ARE", "Office REITs") as never).notes.join(" ");
+    expect(notes).toContain("figures hold a one-off gain the filing states");
+    expect(notes).toContain("fiscal 2025's, which does not hold it");
+  });
+
+  it("is not applied to fiscal 2025, which does not hold it, nor to the latest quarter alone", async () => {
+    const { financials } = await snapshotOf("ARE");
+    const check = REIT_FILING_FIGURES.find((figure) => figure.id === "ffoPerShare")!.read(financials)!;
+    expect(check.value).toBeGreaterThan(0);
+    // The filing check is on fiscal 2025's lines: no one-off line there.
+    expect(check.source.kind === "derived" && check.source.formula).not.toContain("one-off");
+  });
+});
