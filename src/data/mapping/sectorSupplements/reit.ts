@@ -397,6 +397,15 @@ export const REIT_SUPPLEMENTS: SupplementRule[] = [
   })),
 
   // ── Balance sheet lines the company facts leave out or misstate ───────────────────────────────────────────────
+  {
+    ticker: "REG",
+    line: "cashAndCashEquivalents",
+    read: [read("us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"), read("us-gaap:RestrictedCashAndCashEquivalents", undefined, { sign: -1 })],
+    combine: "sum",
+    mode: "replace",
+    label: "Cash and cash equivalents: cash, cash equivalents and restricted cash less restricted cash",
+    why: `Regency tags no cash apart from its restricted cash: only the total (120.7m at 2025-12-31) and the restricted part (16.0m), which its balance sheet states on its own line; its cash and cash equivalents are the difference, 104.7m. Where a filing tags no restricted cash, the company facts' total stands: ${TEN_K.REG}.`,
+  },
   rule("DOC", "realEstateAtCost", [read("us-gaap:RealEstateInvestmentPropertyNet"), read("us-gaap:RealEstateInvestmentPropertyAccumulatedDepreciation")], "sum",
     "Real estate at cost: net real estate plus accumulated depreciation",
     "Healthpeak tags its real estate lines (buildings, development, land) only as a net total (16,099.1m) and its accumulated depreciation (4,512.4m); the cost is their sum, 20,611.5m, as the balance sheet's three lines add up to. Its PropertyPlantAndEquipmentGross (45.0m) is corporate equipment"),

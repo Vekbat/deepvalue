@@ -35,3 +35,17 @@ describe("WY: its real estate is its timberlands", () => {
     expect(ruleFor("WY", "sector:gainsOnSale").mode).toBe("fill");
   });
 });
+
+describe("REG: cash without restricted cash", () => {
+  it("takes the restricted cash off the total, and gives nothing where the filing does not tag it apart", () => {
+    const rule = ruleFor("REG", "cashAndCashEquivalents");
+    expect(rule.mode).toBe("replace");
+    const TOTAL = "us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents";
+    const values = ruleValues(
+      rule,
+      tenK([fact(TOTAL, 120.7 * M, "2025-12-31"), fact("us-gaap:RestrictedCashAndCashEquivalents", 16.0 * M, "2025-12-31"), fact(TOTAL, 91.4 * M, "2023-12-31")]),
+    );
+    expect(Object.keys(byEnd(values))).toEqual(["2025-12-31"]);
+    expect(byEnd(values)["2025-12-31"]).toBeCloseTo(104.7 * M, 0);
+  });
+});
