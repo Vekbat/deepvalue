@@ -406,10 +406,13 @@ export const REIT_SUPPLEMENTS: SupplementRule[] = [
       { ticker: "CCI", line: "fxEffectOnCash", read: [{ concept: INCLUDING }], combine: "one", mode: "fill", label: "Effect of exchange rate changes on cash", why },
     ] satisfies SupplementRule[];
   })(),
-  // Crown Castle's 10-Ks filed from 2025 tag its financing payments as negative figures (fiscal 2022 to 2025), where
+  // Crown Castle's 10-Ks filed 2025 and 2026 tag its financing payments as negative figures (fiscal 2022 to 2025), where
   // its earlier 10-Ks and all its 10-Qs tag them as positive: the company facts' years from 2023 came out as inflows.
-  // The payments are filed positive, as the filing states them; the latest 10-K for each year wins, so the first rule
-  // gives 2022 to 2025 from the 10-Ks filed 2025 and 2026, and the second puts back the years only earlier 10-Ks give.
+  // The payments are filed positive, as the filing states them. Each year's figure is the one most of its 10-Ks give
+  // (build.ts takes a sign most filings agree on): for 2023 to 2025 the two negative 10-Ks, turned, against one; for
+  // 2022 and before the positive ones, as tagged. Dividends paid: the company facts file the year under
+  // PaymentsOfDividendsCommonStock and the line reads PaymentsOfDividends first, so the 10-Qs' figures, already
+  // right, are first copied there, for the fourth quarter and the last twelve months to subtract like from like.
   ...(
     [
       ["debtRepayment", "us-gaap:RepaymentsOfLongTermDebt", "Repayments of long-term debt", "fiscal 2025 1,200m, 2024 750m, 2023 750m, 2022 1,274m"],
@@ -417,10 +420,13 @@ export const REIT_SUPPLEMENTS: SupplementRule[] = [
       ["dividendsPaid", "us-gaap:PaymentsOfDividendsCommonStock", "Dividends and distributions paid on common stock", "fiscal 2025 2,080m, 2024 2,729m, 2023 2,723m, 2022 2,602m"],
     ] as const
   ).flatMap(([line, concept, label, figures]): SupplementRule[] => {
-    const why = `Crown Castle's 10-Ks filed 2025 and 2026 tag ${concept.slice(8)} as negative figures (${figures}, each as a payment), its 10-K filed 2024 and its 10-Qs as positive ones; the payment is filed positive: ${TEN_K.CCI}; 10-K filed 2025-03-14 (0001051470-25-000089); 10-K filed 2024-02-23 (0001051470-24-000062).`;
+    const why = `Crown Castle's 10-Ks filed 2025 and 2026 tag ${concept.slice(8)} as negative figures (${figures}, each as a payment), its earlier 10-Ks and its 10-Qs as positive ones; the payment is filed positive: ${TEN_K.CCI}; 10-K filed 2025-03-14 (0001051470-25-000089); 10-K filed 2024-02-23 (0001051470-24-000062).`;
     return [
+      ...(line === "dividendsPaid"
+        ? [{ ticker: "CCI", line, read: [read(concept)], combine: "one", mode: "replace", label: `${label} (as the 10-Qs tag it)`, why } satisfies SupplementRule]
+        : []),
       { ticker: "CCI", line, read: [read(concept, undefined, { sign: -1 })], combine: "sum", mode: "replace", annualOnly: true, label: `${label} (the 10-K's negative figure, as a payment)`, why },
-      { ticker: "CCI", line, read: [read(concept)], combine: "one", mode: "replace", annualOnly: true, through: "2021-12-31", label: `${label} (the 10-K's positive figure)`, why },
+      { ticker: "CCI", line, read: [read(concept)], combine: "one", mode: "replace", annualOnly: true, through: "2022-12-31", label: `${label} (the 10-K's positive figure)`, why },
     ];
   }),
   {
