@@ -204,6 +204,16 @@ describe("bank supplements: cited rules", () => {
     expect(ruleValues(rule("RKT", "sharesOutstanding"), filing(facts.slice(0, 1))).size).toBe(0);
   });
 
+  // Interactive Brokers' 10-Q filed 2026-11-05 (0001381197-26-000163): Class A; the 400 Class B shares carry votes only.
+  it("counts Interactive Brokers' Class A shares only", () => {
+    const cls = (member: string) => ({ "us-gaap:StatementClassOfStockAxis": member });
+    const facts = [
+      fact("us-gaap:CommonStockSharesOutstanding", 453_095_018, cls("us-gaap:CommonClassAMember"), "shares", "2026-09-30"),
+      fact("us-gaap:CommonStockSharesOutstanding", 400, cls("us-gaap:CommonClassBMember"), "shares", "2026-09-30"),
+    ];
+    expect(only(ruleValues(rule("IBKR", "sharesOutstanding"), filing(facts)))).toBe(453_095_018);
+  });
+
   // JPMorgan's 10-K filed 2026-02-13 (0001628280-26-008131): goodwill, servicing rights and other intangibles on one line.
   it("splits JPMorgan's combined line into the other intangibles, leaving out goodwill and mortgage servicing rights", () => {
     const facts = [

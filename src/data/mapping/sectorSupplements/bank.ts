@@ -409,6 +409,17 @@ export const BANK_SUPPLEMENTS: SupplementRule[] = [
     why: "Rocket tags its share count by class only, so the company facts have none. 10-Q filed 2026-10-30 (0001628280-26-068434): Class A 1,912,084,674 + Class L 924,439,745 = 2,836,524,419 at 30 September 2026; 10-K filed 2026-03-02 (0001628280-26-013283): 969,277,991 + 1,848,879,455 at 31 December 2025. Class L (Dan Gilbert's former Class D, exchanged when the Up-C was collapsed in 2025) shares in earnings like Class A; at 31 December 2024 Class L is 0 and Class D (1,848,879,483, votes only) is left out.",
   },
 
+  {
+    ticker: "IBKR",
+    line: "sector:sharesOutstanding",
+    unit: "shares",
+    read: [read(SHARES, { [SHARE_CLASS]: "us-gaap:CommonClassAMember" })],
+    combine: "one",
+    mode: "fill",
+    label: "Class A common shares outstanding",
+    why: "Interactive Brokers tags its share count by class only. 10-Q filed 2026-11-05 (0001381197-26-000163): 453,095,018 Class A at 30 September 2026; Class B (400 shares, IBG Holdings' voting share) is left out. IBG, Inc. owns 26.6% of IBG LLC (ibkr:OwnershipPercentage); the 73.4% held by IBG Holdings is a noncontrolling interest (17,036m), outside both its equity (6,215m) and its net income to common.",
+  },
+
   // ── Retailer share arrangements ────────────────────────────────────────────
   {
     ticker: "SYF",
