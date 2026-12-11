@@ -53,6 +53,13 @@ export function libraryDealsIn(sector: Sector | "all", excludeCik?: string | nul
 }
 
 /**
+ * Companies the SEC files under an industry code that puts them with the wrong peers, by CIK: the code their peers are
+ * found by instead. Amcor files 3990 (miscellaneous manufacturing, which would give it household-goods deals) but makes
+ * packaging, so it is read as 2670 (converted paper and packaging), like Bemis, whose deal it did.
+ */
+const PEER_SIC: Record<string, string> = { "0001748790": "2670" };
+
+/**
  * The library's deals closest to a company: those in its industry group (say,
  * hospitals) when there are at least `minimum` of them, else those in the
  * group's wider family (healthcare services), else every deal in its sector.
@@ -62,6 +69,7 @@ export function libraryDealsFor(
   excludeCik?: string | null,
   minimum = 3,
 ): { sector: Sector; group: string; deals: Deal[]; narrowed: boolean } {
+  if (excludeCik && PEER_SIC[excludeCik]) sic = PEER_SIC[excludeCik];
   const sector = sectorForSic(sic);
   const others = PRECEDENT_LIBRARY.deals.filter((entry) => entry.cik !== excludeCik);
   for (const [group, of] of [

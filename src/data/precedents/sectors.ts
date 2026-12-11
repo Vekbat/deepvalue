@@ -27,6 +27,9 @@ export function sectorForSic(sic: string | null | undefined): Sector {
   if (within(code, 1000, 1499) || within(code, 2600, 2699) || within(code, 2800, 2829) || within(code, 2850, 2899) || within(code, 2900, 2999) || within(code, 3300, 3399) || within(code, 4900, 4999)) return "Materials and energy";
   if (within(code, 2000, 2399) || within(code, 2840, 2844) || within(code, 3140, 3199) || within(code, 3630, 3639) || within(code, 3900, 3999) || within(code, 5200, 5999) || within(code, 7000, 7299) || within(code, 7900, 7999)) return "Consumer";
   if (within(code, 1500, 1799) || within(code, 2400, 2599) || within(code, 3000, 3299) || within(code, 3400, 3569) || within(code, 3580, 3599) || within(code, 3700, 3819) || within(code, 3830, 3839) || within(code, 4000, 4799) || within(code, 5000, 5199) || within(code, 7300, 7369) || within(code, 7380, 7399) || within(code, 8700, 8799)) return "Industrials and transport";
+  // Oil royalty traders (Texas Pacific Land) hold and lease oil and gas rights; agricultural production (Vylor, Corteva's seed
+  // business) is an input to farming, like the agricultural chemicals its parent files under.
+  if (code === 6792 || within(code, 100, 199)) return "Materials and energy";
   return "Other";
 }
 
@@ -68,11 +71,19 @@ export function industryGroupForSic(sic: string | null | undefined): string {
       return "Industrial products";
     case "Materials and energy":
       if (within(code, 4900, 4999)) return "Utilities";
-      if (within(code, 1300, 1399) || within(code, 2900, 2999)) return "Oil and gas";
+      if (within(code, 1300, 1399) || within(code, 2900, 2999) || code === 6792) return "Oil and gas";
       if (within(code, 1000, 1099) || within(code, 3300, 3399)) return "Metals and mining";
       if (within(code, 2600, 2699)) return "Paper and packaging";
-      if (within(code, 2800, 2829) || within(code, 2850, 2899)) return "Chemicals";
+      if (within(code, 2800, 2829) || within(code, 2850, 2899) || within(code, 100, 199)) return "Chemicals";
       return "Materials";
+    case "Other":
+      // Financial and real estate services, which no other sector holds. Brokers and asset managers share a group because
+      // the SEC files BlackRock with the brokers (6211) and Franklin or T. Rowe with investment advice (6282).
+      if (code === 6200 || code === 6199 || within(code, 6220, 6229)) return "Exchanges and market structure";
+      if (code === 6211 || within(code, 6280, 6289)) return "Asset managers and brokers";
+      if (within(code, 6400, 6499)) return "Insurance brokers and services";
+      if (code === 6500 || code === 6519 || within(code, 6530, 6539)) return "Real estate services";
+      return sector;
     default:
       return sector;
   }
@@ -80,8 +91,18 @@ export function industryGroupForSic(sic: string | null | undefined): string {
 
 const HEALTHCARE_SERVICES = new Set(["Hospitals", "Home health and care facilities", "Managed care", "Healthcare distribution", "Healthcare services", "Life science services"]);
 
-/** The wider family an industry group belongs to: hospitals and home health are both healthcare services. */
+const FINANCIAL_SERVICES = new Set(["Exchanges and market structure", "Asset managers and brokers", "Insurance brokers and services"]);
+
+/**
+ * The wider family an industry group belongs to: hospitals and home health are both healthcare services; exchanges, asset
+ * managers and insurance brokers are all fee-based financial services; quarries, cement and concrete are construction
+ * materials, though the SEC files them under three different sectors.
+ */
 export function industryFamilyForSic(sic: string | null | undefined): string {
   const group = industryGroupForSic(sic);
-  return HEALTHCARE_SERVICES.has(group) ? "Healthcare services" : group;
+  const code = Number(sic);
+  if (HEALTHCARE_SERVICES.has(group)) return "Healthcare services";
+  if (FINANCIAL_SERVICES.has(group)) return "Financial services";
+  if (sic && Number.isFinite(code) && (within(code, 1400, 1499) || within(code, 3240, 3279))) return "Construction materials";
+  return group;
 }

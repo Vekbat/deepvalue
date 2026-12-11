@@ -218,7 +218,10 @@ describe("the deal library", () => {
     for (const entry of PRECEDENT_LIBRARY.deals) {
       expect(["proxy", "filed"], entry.target).toContain(entry.ebitdaBasis);
       expect(["cash", "stock", "mixed"], entry.target).toContain(entry.consideration);
-      expect(entry.industryGroup, entry.target).toBe(industryGroupForSic(entry.sic));
+      // Deals captured before the "Other" sector had groups (Bluegreen Vacations, SP Plus) keep the label they were saved with;
+      // a company finds them by the group its SIC code gives now.
+      const savedBeforeOtherHadGroups = entry.sector === "Other" && entry.industryGroup === "Other";
+      expect(entry.industryGroup, entry.target).toBe(savedBeforeOtherHadGroups ? "Other" : industryGroupForSic(entry.sic));
       if (entry.ebitdaBasis === "proxy") {
         const multiple = entry.enterpriseValue / entry.ebitda!;
         expect(entry.ebitdaWords, entry.target).toContain(multiple.toFixed(1));
@@ -249,5 +252,25 @@ describe("the deal library", () => {
     expect(hospitals.narrowed).toBe(true);
     const bySic = new Map(PRECEDENT_LIBRARY.deals.map((entry) => [entry.id, entry.sic]));
     expect(hospitals.deals.every((entry) => industryFamilyForSic(bySic.get(entry.id)) === "Healthcare services")).toBe(true);
+  });
+
+  it("gives exchanges, asset managers, insurance brokers and real estate services their own groups, and finds a seed company its packaging peers", () => {
+    expect(industryGroupForSic("6200")).toBe("Exchanges and market structure");
+    expect(industryGroupForSic("6211")).toBe("Asset managers and brokers");
+    expect(industryGroupForSic("6282")).toBe("Asset managers and brokers");
+    expect(industryGroupForSic("6411")).toBe("Insurance brokers and services");
+    expect(industryGroupForSic("6531")).toBe("Real estate services");
+    expect(industryFamilyForSic("6200")).toBe("Financial services");
+    expect(industryFamilyForSic("6411")).toBe("Financial services");
+    // Oil royalties sit with oil and gas, a seed producer with agricultural chemicals; neither is "Other" any more.
+    expect(industryGroupForSic("6792")).toBe("Oil and gas");
+    expect(industryGroupForSic("0100")).toBe("Chemicals");
+    // Quarries, cement and concrete are one family though the SEC files them under two sectors.
+    expect(industryFamilyForSic("1400")).toBe("Construction materials");
+    expect(industryFamilyForSic("3272")).toBe("Construction materials");
+    expect(industryGroupForSic("3272")).toBe("Industrial products");
+    // Amcor files 3990 (miscellaneous manufacturing) but is read as packaging.
+    expect(libraryDealsFor("3990", "0001748790").group).toBe("Paper and packaging");
+    expect(libraryDealsFor("3990", "0000000001").group).toBe("Consumer products");
   });
 });
