@@ -938,7 +938,7 @@
    "state": "covered",
    "addedToIndex": "2007-11-19",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:24:59.629Z",
+   "capturedAt": "2026-12-11T09:16:56.419Z",
    "flags": [],
    "gates": {
     "history": {
@@ -1343,7 +1343,7 @@
    "state": "covered",
    "addedToIndex": "2017-03-20",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:25:00.427Z",
+   "capturedAt": "2026-12-11T09:01:21.206Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2335,7 +2335,7 @@
    "state": "covered",
    "addedToIndex": "2006-04-03",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:25:00.926Z",
+   "capturedAt": "2026-12-11T09:01:21.882Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2637,7 +2637,7 @@
    "state": "covered",
    "addedToIndex": "2012-03-14",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:27:01.840Z",
+   "capturedAt": "2026-12-11T09:28:12.957Z",
    "flags": [],
    "gates": {
     "history": {
@@ -3729,7 +3729,7 @@
    "state": "covered",
    "addedToIndex": "2022-04-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:25:01.398Z",
+   "capturedAt": "2026-12-11T09:01:22.386Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4719,7 +4719,7 @@
    "state": "covered",
    "addedToIndex": "2016-05-18",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:25:02.166Z",
+   "capturedAt": "2026-12-11T09:17:59.347Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4809,7 +4809,7 @@
    "state": "covered",
    "addedToIndex": "2008-03-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:25:03.072Z",
+   "capturedAt": "2026-12-11T09:01:24.489Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5629,7 +5629,7 @@
    "state": "covered",
    "addedToIndex": "2015-03-20",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:25:03.539Z",
+   "capturedAt": "2026-12-11T09:01:26.003Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5794,7 +5794,7 @@
    "state": "covered",
    "addedToIndex": "2014-04-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:25:04.091Z",
+   "capturedAt": "2026-12-11T09:01:28.443Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6154,7 +6154,7 @@
    "state": "covered",
    "addedToIndex": "2016-01-19",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:25:04.460Z",
+   "capturedAt": "2026-12-11T09:01:29.146Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6827,7 +6827,7 @@
    "state": "covered",
    "addedToIndex": "2016-02-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:25:04.835Z",
+   "capturedAt": "2026-12-11T09:01:29.637Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8102,7 +8102,7 @@
    "state": "covered",
    "addedToIndex": "2007-03-20",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:25:05.125Z",
+   "capturedAt": "2026-12-11T09:01:30.013Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8648,7 +8648,7 @@
    "state": "covered",
    "addedToIndex": "2022-09-19",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:25:05.385Z",
+   "capturedAt": "2026-12-11T09:01:30.314Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8812,10 +8812,10 @@
    "sic": "6798",
    "group": "Other Specialized REITs",
    "gicsSector": "Real Estate",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2009-01-06",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:25:08.348Z",
+   "capturedAt": "2026-12-11T09:01:30.811Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8857,7 +8857,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "Net asset value is 0.46x the share price, outside 0.5x to 2x: the 6.50% cap rate against the 4.03% the price implies on in-place NOI."
   },
   {
    "ticker": "ISRG",
@@ -9371,7 +9372,7 @@
    "state": "covered",
    "addedToIndex": "2006-04-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:25:10.053Z",
+   "capturedAt": "2026-12-11T09:16:59.521Z",
    "flags": [],
    "gates": {
     "history": {
@@ -10302,7 +10303,7 @@
    "state": "covered",
    "addedToIndex": "2016-12-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:25:10.733Z",
+   "capturedAt": "2026-12-11T09:01:33.593Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12083,7 +12084,7 @@
    "state": "covered",
    "addedToIndex": "2015-04-07",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:25:11.348Z",
+   "capturedAt": "2026-12-11T09:01:34.351Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12951,7 +12952,7 @@
    "state": "covered",
    "addedToIndex": "2003-07-17",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:25:12.485Z",
+   "capturedAt": "2026-12-11T09:01:35.691Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13296,7 +13297,7 @@
    "state": "covered",
    "addedToIndex": "2005-08-19",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:25:12.859Z",
+   "capturedAt": "2026-12-11T09:01:36.078Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13646,7 +13647,7 @@
    "state": "covered",
    "addedToIndex": "2017-03-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:25:13.943Z",
+   "capturedAt": "2026-12-11T09:01:37.311Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14100,7 +14101,7 @@
    "state": "covered",
    "addedToIndex": "2017-09-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:25:14.513Z",
+   "capturedAt": "2026-12-11T09:01:37.996Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14615,7 +14616,7 @@
    "state": "covered",
    "addedToIndex": "2002-06-26",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:25:15.066Z",
+   "capturedAt": "2026-12-11T09:01:38.598Z",
    "flags": [],
    "gates": {
     "history": {
@@ -16085,7 +16086,7 @@
    "state": "covered",
    "addedToIndex": "2016-03-07",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:25:15.708Z",
+   "capturedAt": "2026-12-11T09:01:39.293Z",
    "flags": [],
    "gates": {
     "history": {
@@ -16442,7 +16443,7 @@
    "state": "covered",
    "addedToIndex": "2022-06-08",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:25:16.021Z",
+   "capturedAt": "2026-12-11T09:10:56.968Z",
    "flags": [],
    "gates": {
     "history": {
@@ -16604,7 +16605,7 @@
    "state": "pending",
    "addedToIndex": "2001-12-03",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:25:17.433Z",
+   "capturedAt": "2026-12-11T09:02:35.697Z",
    "flags": [],
    "gates": {
     "history": {
@@ -16840,7 +16841,7 @@
    "state": "covered",
    "addedToIndex": "2009-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:25:17.932Z",
+   "capturedAt": "2026-12-11T09:01:40.214Z",
    "flags": [],
    "gates": {
     "history": {
@@ -17192,7 +17193,7 @@
    "state": "covered-with-review",
    "addedToIndex": "2009-01-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:25:18.737Z",
+   "capturedAt": "2026-12-11T09:01:41.173Z",
    "flags": [],
    "gates": {
     "history": {
@@ -17235,7 +17236,7 @@
      "pass": true
     }
    },
-   "review": "Net asset value is 0.43x the share price, outside 0.5x to 2x: the 5.89% cap rate against the 2.66% the price implies on in-place NOI."
+   "review": "Net asset value is 0.39x the share price, outside 0.5x to 2x: the 6.43% cap rate against the 2.76% the price implies on in-place NOI."
   },
   {
    "ticker": "WFC",
@@ -17491,7 +17492,7 @@
    "state": "covered",
    "addedToIndex": "1979-10-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:25:19.199Z",
+   "capturedAt": "2026-12-11T09:01:41.840Z",
    "flags": [],
    "gates": {
     "history": {
