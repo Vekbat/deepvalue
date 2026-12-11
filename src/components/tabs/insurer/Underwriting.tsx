@@ -5,8 +5,8 @@ import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice } from "@/components/ui/Notice";
 import { PageIndex } from "@/components/ui/PageIndex";
 import { Sheet } from "@/components/ui/Sheet";
-import { millions, money, moneyUnit, multiple, percent } from "@/workspace/format";
-import { BASIS_WORDS, CAPITAL_WORDS, capitalize, statedText } from "./cells";
+import { money, moneyUnit, multiple, percent } from "@/workspace/format";
+import { amount, BASIS_WORDS, CAPITAL_WORDS, capitalize, statedText } from "./cells";
 import {
   capitalPositionRows,
   capitalRuleTable,
@@ -20,8 +20,6 @@ import {
   underwritingTitle,
 } from "./underwritingTables";
 import { filingsLine, priceLine, useInsurer } from "./useInsurer";
-
-const bn = (value: number): string => `${value < 0 ? "−" : ""}${money()}${millions(Math.abs(value) / 1e9, 1)} billion`;
 
 /** The fourth tab: the combined ratio and its parts by year, the investment side, and the capital rule. None of it but the capital changes the value. */
 export function InsurerUnderwriting() {
@@ -53,14 +51,14 @@ export function InsurerUnderwriting() {
       : "Investment income and leverage, as far as the filings give them";
   const pos = cap.position;
   const capitalTitle = pos
-    ? `${capital.label} of ${statedText(cap.basis, pos.stated)} against a ${statedText(cap.basis, pos.statedTarget)} target: ${bn(Math.abs(pos.excess))} of ${pos.excess >= 0 ? "equity above it" : "shortfall"}${cap.excessPerShare !== null && results.settings.addExcessCapital ? `, ${cap.excessPerShare >= 0 ? "adding" : "taking"} ${money()}${Math.abs(cap.excessPerShare).toFixed(2)} a share ${cap.excessPerShare >= 0 ? "to" : "off"} the value` : ""}`
+    ? `${capital.label} of ${statedText(cap.basis, pos.stated)} against a ${statedText(cap.basis, pos.statedTarget)} target: ${amount(Math.abs(pos.excess))} of ${pos.excess >= 0 ? "equity above it" : "shortfall"}${cap.excessPerShare !== null && results.settings.addExcessCapital ? `, ${cap.excessPerShare >= 0 ? "adding" : "taking"} ${money()}${Math.abs(cap.excessPerShare).toFixed(2)} a share ${cap.excessPerShare >= 0 ? "to" : "off"} the value` : ""}`
     : `${capital.label} cannot be measured against a target from ${name}'s filings`;
   const ruleTitle = cap.rule && cap.rule.target !== null
     ? `${capital.label} has a ${cap.rule.years}-year median of ${statedText(cap.basis, cap.rule.target)}${results.settings.capitalTarget !== null && Math.abs(results.settings.capitalTarget - cap.rule.target) > 1e-9 ? `, and you have set ${statedText(cap.basis, results.settings.capitalTarget)}` : ": the target the payout holds"}`
     : `No fiscal year's ${capital.label.toLowerCase()} can be measured`;
   const payout = cap.payout;
   const payoutTitle = payout
-    ? `${name} could return ${bn(payout.buybacks)} in buybacks over the coming year${payout.shareOfMarketValue !== null ? `, ${percent(payout.shareOfMarketValue)} of its market value` : ""}, after dividends`
+    ? `${name} could return ${amount(payout.buybacks)} in buybacks over the coming year${payout.shareOfMarketValue !== null ? `, ${percent(payout.shareOfMarketValue)} of its market value` : ""}, after dividends`
     : "Buyback capacity cannot be measured without a valuation";
   const development = u.combinedRatioApplies && u.cumulativeDevelopmentRatio !== null
     ? ` Over the last ${u.medianYears || "few"} fiscal years, prior-year development came to ${percent(Math.abs(u.cumulativeDevelopmentRatio))} of premiums, ${u.cumulativeDevelopmentRatio <= 0 ? "favourable: reserves have proved prudent" : "adverse: reserves have had to be added to"}.`

@@ -95,6 +95,67 @@ export const INSURER_LINE_SECTIONS: { section: string; lines: LineSpec[] }[] = [
 
 export type PeriodView = "annual" | "quarterly";
 
+/**
+ * The base statements' lines an insurer's own statements do not carry: an operating company's cost of revenue, gross
+ * profit, operating income, EBITDA and their margins, current assets and liabilities, working capital and free cash
+ * flow. Debt is left out too: the base mapping reads it on an operating company's tags, which miss most insurers'
+ * senior notes (Progressive shows none for five years), and no insurer value uses it. Interest income is left out, as
+ * net investment income in the insurer lines above is the figure an insurer files.
+ */
+export const NOT_AN_INSURER_STATEMENT_LINE: Record<"income" | "balance" | "cashFlow", ReadonlySet<string>> = {
+  income: new Set([
+    "costOfRevenue",
+    "grossProfit",
+    "grossMargin",
+    "researchAndDevelopmentExpenses",
+    "sellingGeneralAndAdministrativeExpenses",
+    "operatingIncome",
+    "operatingMargin",
+    "depreciationAndAmortization",
+    "ebitda",
+    "ebitdaMargin",
+    "restructuringCharges",
+    "impairmentCharges",
+    "gainOnDisposal",
+    "rightOfUseDepreciation",
+    "amortizationOfIntangibles",
+    "leaseInterest",
+    "interestIncome",
+  ]),
+  balance: new Set([
+    "accountsReceivable",
+    "inventory",
+    "otherCurrentAssets",
+    "totalCurrentAssets",
+    "accountsPayable",
+    "shortTermDebt",
+    "deferredRevenue",
+    "otherCurrentLiabilities",
+    "totalCurrentLiabilities",
+    "longTermDebt",
+    "totalDebt",
+    "netDebt",
+    "pensionDeficit",
+    "leaseLiabilities",
+  ]),
+  cashFlow: new Set(["changeInWorkingCapital", "freeCashFlow"]),
+};
+
+/** In plain words, the lines left out of an insurer's base statements, for the page and the workbook to say so. */
+export const NOT_AN_INSURER_STATEMENT_WORDS =
+  "cost of revenue, gross profit, operating income, EBITDA and their margins, current assets and liabilities, accounts payable, debt and net debt, working capital and free cash flow";
+
+/** A base row's label as an insurer files it, where it differs: revenue is total revenues, not premiums earned. */
+const INSURER_STATEMENT_LABEL: Record<string, string> = { revenue: "Total revenues (premiums, investment income, fees and gains)" };
+
+/** A base statement's rows as an insurer carries them: the operating lines taken out, and any band left empty after them. */
+export function insurerStatementRows<Row extends { key: string; label: string; cells?: unknown }>(rows: Row[], statement: keyof typeof NOT_AN_INSURER_STATEMENT_LINE): Row[] {
+  const kept = rows
+    .filter((row) => !row.cells || !NOT_AN_INSURER_STATEMENT_LINE[statement].has(row.key))
+    .map((row) => (row.cells && INSURER_STATEMENT_LABEL[row.key] ? { ...row, label: INSURER_STATEMENT_LABEL[row.key]! } : row));
+  return kept.filter((row, i) => row.cells !== undefined || kept[i + 1]?.cells !== undefined);
+}
+
 /** The periods an insurer lines table shows: fiscal years and the last twelve months where they differ, or the quarters. */
 export function insurerPeriods(company: CompanyFinancials, view: PeriodView): InsurerStatement[] {
   const block = insurerBlock(company);

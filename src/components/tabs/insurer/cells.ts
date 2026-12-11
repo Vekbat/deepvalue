@@ -11,7 +11,7 @@ import type { CompanyFinancials, SourcedValue } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
 import { sectorOf, type SectorBlockOf, type SectorStatement } from "@/data/sector";
 import type { FigureKind } from "@/workspace/format";
-import { percent, perShare } from "@/workspace/format";
+import { millions, money, percent, perShare } from "@/workspace/format";
 import type { InsurerCapitalBasis } from "@/engines/equity/insurer";
 import type { InsurerEquityBasis, InsurerResults, InsurerSettings } from "@/workspace/kinds/insurer";
 import type { FigureSource } from "@/workspace/store";
@@ -90,6 +90,10 @@ export const latestStatement = (company: CompanyFinancials): InsurerStatement | 
 };
 
 // ── Words ────────────────────────────────────────────────────────────────────
+
+/** An amount in a title, in the tables' unit, as KO's titles give it: "$85,503 million". */
+export const amount = (value: number | null | undefined): string =>
+  typeof value === "number" && Number.isFinite(value) ? `${value < 0 ? "−" : ""}${money()}${millions(Math.abs(value) / MILLION)} million` : "an unknown sum";
 
 /** A figure with its article, as it is read aloud: "an 84%", "an 11.5%", "a 22.2%". */
 export const withArticle = (figure: string): string => `${/^(8|1[18](?!\d))/.test(figure) ? "an" : "a"} ${figure}`;

@@ -8,11 +8,9 @@ import { annotate, caveatsFor } from "@/workspace/caveats";
 import { combinedRatioApplies } from "@/workspace/kinds/insurer";
 import { moneyUnit, percent } from "@/workspace/format";
 import { statementTables } from "@/workspace/tables/statements";
-import { possessive } from "./cells";
-import { insurerLinesTable, type PeriodView } from "./tables";
+import { amount, possessive } from "./cells";
+import { insurerLinesTable, insurerStatementRows, NOT_AN_INSURER_STATEMENT_WORDS, type PeriodView } from "./tables";
 import { filingsLine, useInsurer } from "./useInsurer";
-
-const billions = (value: number | null | undefined): string => (typeof value === "number" && Number.isFinite(value) ? `$${(value / 1e9).toFixed(1)} billion` : "an unknown sum");
 
 /** The insurer lines an insurer is valued on, then the three base statements, by fiscal year or quarter. */
 export function InsurerFinancials() {
@@ -22,7 +20,14 @@ export function InsurerFinancials() {
   const statements = useMemo(() => {
     const caveats = caveatsFor(company, []);
     const built = statementTables(company, view, caveats);
-    return { columns: built.columns, income: annotate([built.income], caveats), balance: annotate([built.balance], caveats), cashFlow: annotate([built.cashFlow], caveats) };
+    // An insurer's statements carry no cost of revenue, EBITDA, current totals or free cash flow: those lines are left out
+    // before the notes are drawn, so no note is kept for a line that is not shown.
+    return {
+      columns: built.columns,
+      income: annotate([insurerStatementRows(built.income, "income")], caveats),
+      balance: annotate([insurerStatementRows(built.balance, "balance")], caveats),
+      cashFlow: annotate([insurerStatementRows(built.cashFlow, "cashFlow")], caveats),
+    };
   }, [company, view]);
   const source = filingsLine(sources.demoFinancials, company.source.retrievedAt);
   const f = results.figures;
@@ -32,7 +37,7 @@ export function InsurerFinancials() {
   const investments = f?.investments ?? null;
   const linesTitle =
     f && premiums !== null && premiums > 0
-      ? `${billions(premiums)} of premiums earned over ${period}${investments !== null ? `, on ${billions(investments)} of investments` : ""}${f.aoci !== null && f.commonEquity ? `; AOCI is ${percent(f.aoci / f.commonEquity, 0)} of common equity` : ""}`
+      ? `${amount(premiums)} of premiums earned over ${period}${investments !== null ? `, on ${amount(investments)} of investments` : ""}${f.aoci !== null && f.commonEquity ? `; AOCI is ${percent(f.aoci / f.commonEquity, 0)} of common equity` : ""}`
       : f
         ? `${possessive(name)} insurer lines, as filed`
         : `${possessive(name)} filings give no insurer lines`;
@@ -71,22 +76,22 @@ export function InsurerFinancials() {
         )}
       </Exhibit>
       <Exhibit
-        title={netIncome !== null ? `Net income of ${billions(netIncome)} over ${incomePeriod}, as the base income statement reads it` : "The base income statement, as filed"}
-        description="The base statements are read on the same rules as every other company's; some operating lines (gross profit, EBITDA) do not describe an insurer and are left as filed."
+        title={netIncome !== null ? `Net income of ${amount(netIncome)} over ${incomePeriod}, as the base income statement reads it` : "The base income statement, as filed"}
+        description={`The base statements, read on the same rules as every other company's. The lines an insurer does not carry (${NOT_AN_INSURER_STATEMENT_WORDS}) are left out; premiums, claims and investment income are in the insurer lines above, as the insurer files them.`}
         notes={statements.income.notes}
         source={source}
       >
         <Sheet startAtEnd id={`insurer-income-${view}`} caption="Income statement" unit={moneyUnit()} columns={statements.columns} rows={statements.income.tables[0]!} />
       </Exhibit>
       <Exhibit
-        title={investments !== null && assets !== null ? `Investments of ${billions(investments)} are ${percent(investments / assets, 0)} of ${billions(assets)} of total assets` : "The base balance sheet, as filed"}
+        title={investments !== null && assets !== null ? `Investments of ${amount(investments)} are ${percent(investments / assets, 0)} of ${amount(assets)} of total assets` : "The base balance sheet, as filed"}
         notes={statements.balance.notes}
         source={source}
       >
         <Sheet startAtEnd id={`insurer-balance-${view}`} caption="Balance sheet" unit={moneyUnit()} columns={statements.columns} rows={statements.balance.tables[0]!} />
       </Exhibit>
       <Exhibit
-        title={returned !== null ? `${billions(returned)} returned to shareholders in dividends and buybacks over ${incomePeriod}` : "The base cash flow statement, as filed"}
+        title={returned !== null ? `${amount(returned)} returned to shareholders in dividends and buybacks over ${incomePeriod}` : "The base cash flow statement, as filed"}
         notes={statements.cashFlow.notes}
         source={source}
       >

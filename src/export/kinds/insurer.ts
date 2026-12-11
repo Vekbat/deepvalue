@@ -11,15 +11,26 @@
 // =============================================================================
 
 import { BASIS_WORDS, CAPITAL_WORDS, capitalize } from "@/components/tabs/insurer/cells";
-import { compsImpliedRows, IMPLIED_COLUMNS, insurerLinesTable, insurerWarning, PEER_COLUMNS, peerTableRows } from "@/components/tabs/insurer/tables";
+import {
+  compsImpliedRows,
+  IMPLIED_COLUMNS,
+  insurerLinesTable,
+  insurerStatementRows,
+  insurerWarning,
+  NOT_AN_INSURER_STATEMENT_WORDS,
+  PEER_COLUMNS,
+  peerTableRows,
+} from "@/components/tabs/insurer/tables";
 import { capitalPositionRows, capitalRuleTable, investmentTable, payoutRows, POSITION_COLUMN, STATED_COLUMNS, statedRatioRows, underwritingTable } from "@/components/tabs/insurer/underwritingTables";
 import { buildUpTable, SUMMARY_COLUMN } from "@/components/tabs/insurer/valueTables";
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
 import { insurerSpec, type InsurerResults } from "@/workspace/kinds/insurer";
 import type { KindPeerFigures } from "@/workspace/kinds/types";
+import { annotate, caveatsFor } from "@/workspace/caveats";
 import { moneyUnit, setDisplayCurrency } from "@/workspace/format";
-import { buildStatementsSheet, FORMAT, label, section, title, writeTable } from "../build";
+import { statementTables } from "@/workspace/tables/statements";
+import { FORMAT, label, section, title, writeTable } from "../build";
 import { evaluateWorkbook } from "../formulas";
 import { address, columnLetter, createSheet, setFormula, setValue, type CellStyle, type SheetModel, type WorkbookModel } from "../model";
 
@@ -351,12 +362,31 @@ function buildNotes(input: InsurerWorkbookInput): SheetModel {
   return sheet;
 }
 
+/** The three statements as the page shows them: the lines an insurer does not carry are left out, as on the Financials tab. */
+function buildStatements(company: CompanyFinancials): SheetModel {
+  const caveats = caveatsFor(company, []);
+  const tables = statementTables(company, "annual", caveats);
+  const sheet = createSheet(INSURER_SHEET.financials, [46, ...new Array<number>(tables.columns.length).fill(13)]);
+  sheet.frozen = { rows: 0, columns: 1 };
+  title(sheet, `Financial statements: ${company.identity.name}`, `${moneyUnit()}. Green is read from an SEC filing, italic is derived from the filings. Left out, as an insurer does not carry them: ${NOT_AN_INSURER_STATEMENT_WORDS}.`);
+  let row = 4;
+  for (const [heading, rows, statement] of [
+    ["Income statement", tables.income, "income"],
+    ["Balance sheet", tables.balance, "balance"],
+    ["Cash flow statement", tables.cashFlow, "cashFlow"],
+  ] as const) {
+    const marked = annotate([insurerStatementRows(rows, statement)], caveats);
+    row = writeTable(sheet, row, heading, moneyUnit(), { columns: tables.columns, rows: marked.tables[0]! }, marked.notes);
+  }
+  return sheet;
+}
+
 /** The insurer's workbook, with every formula evaluated. */
 export function buildInsurerWorkbook(input: InsurerWorkbookInput): WorkbookModel {
   setDisplayCurrency(input.company.currency);
   return evaluateWorkbook({
     title: `${input.company.identity.name} valuation`,
-    sheets: [buildExcessReturn(input), buildUnderwriting(input), buildComps(input), buildLines(input), buildStatementsSheet(input.company, INSURER_SHEET.financials), buildNotes(input)],
+    sheets: [buildExcessReturn(input), buildUnderwriting(input), buildComps(input), buildLines(input), buildStatements(input.company), buildNotes(input)],
   });
 }
 
