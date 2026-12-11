@@ -509,5 +509,29 @@
       "to": "2026-09-30",
       "inLine": "belowOperatingIncome"
     }
+  },
+  {
+    "ticker": "VMRK",
+    "fiscalYear": 2026,
+    "periodEnd": "2026-09-30",
+    "form": "10-Q",
+    "accession": "0001193125-26-453735",
+    "url": "https://www.sec.gov/Archives/edgar/data/906107/000119312526453735/vmrk-20260930.htm",
+    "line": "oneOffCharge",
+    "value": 79700000,
+    "label": "Merger-related compensation costs, recognised in the three months to 30 September 2026",
+    "quotes": [
+      {
+        "words": "Merger-related compensation costs were $79.7 million for the three and nine months ended September 30, 2026 and are recognized in general and administrative expenses",
+        "stated": "79.7",
+        "scale": 1000000
+      }
+    ],
+    "note": "The merger with AvalonBay closed on 17 August 2026. The 10-Q puts $79.7m of merger-related compensation inside general and administrative expenses (118,308 thousand for the quarter); it does not recur, so the model adds it back for a period that holds the quarter and takes it out of the overhead the NAV capitalises. The $464.3m of transaction costs, mostly real estate transfer taxes, sit on their own line (\"Transaction costs 464,321\") and stay in EBITDA: only one stated item is taken out a period.",
+    "charged": {
+      "from": "2026-07-01",
+      "to": "2026-09-30",
+      "inLine": "generalAndAdministrative"
+    }
   }
 ]

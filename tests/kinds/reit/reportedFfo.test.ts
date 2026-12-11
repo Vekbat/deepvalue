@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { REIT_REPORTED_AFFO, reportedAffoOf, reportedAffoPerShare } from "@/data/sector/text/reitAffo";
 import { REIT_TEXT_LINES } from "@/data/sector/text/reitTextLines";
-import { REIT_REPORTED_FFO, reportedFfoAmount, reportedFfoOf, reportedFfoPerShare, type FilingQuote } from "@/data/sector/text/reitFfo";
+import { REIT_REPORTED_FFO, quotedValue, reportedFfoAmount, reportedFfoOf, reportedFfoPerShare, type FilingQuote } from "@/data/sector/text/reitFfo";
 import { reitFilingText } from "../../../scripts/precedents/reit";
 
 const cacheDirs = [process.env.EDGAR_CACHE_DIR, join(homedir(), "deepvalue-work", "edgar-cache"), join(tmpdir(), "deepvalue-edgar-cache")].filter(
@@ -24,7 +24,7 @@ const cachedFiling = (url: string): string | null => {
   return null;
 };
 
-const statedValue = (quote: FilingQuote): number => Number(quote.stated.replace(/,/g, "")) * quote.scale;
+const statedValue = quotedValue;
 const quotesOf = (entry: (typeof REIT_REPORTED_FFO)[number]): FilingQuote[] =>
   [entry.quotes.perShare, entry.quotes.ffo, ...(entry.quotes.shares ?? [])].filter((quote): quote is FilingQuote => quote !== undefined);
 
@@ -43,7 +43,11 @@ describe("reported FFO", () => {
 
   it("gives each figure from the words that state it, and computes a share only where the filing prints dollars alone", () => {
     for (const entry of REIT_REPORTED_FFO) {
-      for (const quote of quotesOf(entry)) expect(quote.words.includes(quote.stated), `${entry.ticker}: ${quote.words}`).toBe(true);
+      for (const quote of quotesOf(entry)) {
+        expect(quote.words.includes(quote.stated), `${entry.ticker}: ${quote.words}`).toBe(true);
+        if (quote.exchangeRatio) expect(Number(quote.exchangeRatio.stated), entry.ticker).toBe(quote.exchangeRatio.ratio);
+        if (quote.exchangeRatio) expect(quote.exchangeRatio.words.includes(quote.exchangeRatio.stated), entry.ticker).toBe(true);
+      }
       if (entry.basis === "none") {
         expect(entry.perShare).toBeNull();
         expect(Object.keys(entry.quotes)).toHaveLength(0);
@@ -78,6 +82,11 @@ describe("reported FFO", () => {
     expect(computed?.source.kind).toBe("derived");
     expect(computed?.source.kind === "derived" && computed.source.formula).toContain("÷ 956.8m diluted weighted shares and units");
     expect(reportedFfoAmount(reportedFfoOf("PLD"))).toMatchObject({ value: 5_680_000_000, source: { kind: "document", note: "stated in millions; shown in dollars" } });
+    // A reverse acquisition's: the accounting acquirer's FFO over its count restated in the company's shares by the exchange ratio.
+    const vmrk = reportedFfoPerShare(reportedFfoOf("VMRK"));
+    expect(vmrk?.value).toBeCloseTo(1_627_863_000 / (142_826_382 * 2.793), 4);
+    expect(vmrk?.source.kind === "derived" && vmrk.source.formula).toContain("× 2.793, the exchange ratio");
+    expect(vmrk?.source.kind === "derived" && vmrk.source.formula).toContain("0001193125-26-453735");
     expect(reportedFfoPerShare(reportedFfoOf("CCI"))).toBeNull();
     expect(reportedFfoPerShare(reportedFfoOf("ZZZ"))).toBeNull();
   });
@@ -99,12 +108,13 @@ describe("REIT lines read from a 10-K's words", () => {
       ...["O", "EXR"].flatMap((ticker) => ["Year1", "Year2", "Year3", "Year4", "Year5", "After"].map((year) => `${ticker} debtMaturing${year} 2025`)),
       "WELL oneOffCharge 2025",
       "ARE oneOffGain 2026",
+      "VMRK oneOffCharge 2026",
     ]);
     for (const entry of REIT_TEXT_LINES) {
       expect(entry.url.includes(`/${entry.accession.replace(/-/g, "")}/`), entry.ticker).toBe(true);
-      // Every line is the 10-K's, except a one-off item a later 10-Q states (ARE's gain), which names its own quarter end.
+      // Every line is the 10-K's, except a one-off item a later 10-Q states (ARE's gain, VMRK's merger costs), which names its own quarter end.
       if (entry.form === "10-Q") {
-        expect(entry.line, entry.ticker).toBe("oneOffGain");
+        expect(["oneOffGain", "oneOffCharge"], entry.ticker).toContain(entry.line);
         expect(entry.periodEnd).toBe(entry.charged!.to);
       } else {
         expect(entry.periodEnd).toBe(`${entry.fiscalYear}-12-31`);
@@ -119,9 +129,11 @@ describe("REIT lines read from a 10-K's words", () => {
         if (entry.ffoShares) expect(entry.ffoShares.words.includes(entry.ffoShares.stated)).toBe(true);
       }
     }
+    const vmrk = REIT_TEXT_LINES.find((entry) => entry.ticker === "VMRK")!;
+    expect([vmrk.line, vmrk.value, vmrk.charged, vmrk.accession]).toEqual(["oneOffCharge", 79_700_000, { from: "2026-07-01", to: "2026-09-30", inLine: "generalAndAdministrative" }, "0001193125-26-453735"]);
     const are = REIT_TEXT_LINES.find((entry) => entry.line === "oneOffGain")!;
     expect([are.ticker, are.value, are.charged, are.accession]).toEqual(["ARE", 363_100_000, { from: "2026-01-01", to: "2026-09-30", inLine: "belowOperatingIncome" }, "0001035443-26-000076"]);
-    const well = REIT_TEXT_LINES.find((entry) => entry.line === "oneOffCharge")!;
+    const well = REIT_TEXT_LINES.find((entry) => entry.ticker === "WELL" && entry.line === "oneOffCharge")!;
     expect([well.ticker, well.value, well.charged, statedValue(well.ffoShares!)]).toEqual(["WELL", 1_408_672_000, { from: "2025-10-01", to: "2025-12-31", inLine: "generalAndAdministrative" }, 679_521_000]);
   });
 
@@ -140,6 +152,13 @@ describe("reported FFO against the filings", () => {
     it.skipIf(html === null)(`finds every FFO quote for ${entry.ticker} in its 10-K`, () => {
       const text = reitFilingText(html!);
       for (const quote of quotesOf(entry)) expect(text.includes(quote.words), `${entry.ticker}: ${quote.words}`).toBe(true);
+    });
+  }
+  // A count restated by a reverse acquisition's exchange ratio: the ratio's words are found in the filing that states it.
+  for (const ratio of REIT_REPORTED_FFO.flatMap((entry) => quotesOf(entry).flatMap((quote) => (quote.exchangeRatio ? [{ ticker: entry.ticker, ...quote.exchangeRatio }] : [])))) {
+    const html = cachedFiling(ratio.url);
+    it.skipIf(html === null)(`finds the exchange ratio for ${ratio.ticker} in ${ratio.accession}`, () => {
+      expect(reitFilingText(html!).includes(ratio.words), ratio.words).toBe(true);
     });
   }
 });
