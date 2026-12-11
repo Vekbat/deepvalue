@@ -13,7 +13,8 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { toHistoricalFinancials } from "../src/data/model";
-import { SAVED_TICKERS, unbuiltKind } from "../src/data/universe";
+import { KIND_LABEL } from "../src/data/kinds";
+import { kindOf, SAVED_TICKERS } from "../src/data/universe";
 import type { SavedPeers } from "../src/data/providers/demo";
 import { EdgarClient } from "../src/data/providers/edgar/client";
 import { EdgarProvider } from "../src/data/providers/edgar/provider";
@@ -22,6 +23,16 @@ import { peerSources } from "../src/workspace/peerSources";
 import { periodLabel } from "../src/workspace/tables/statements";
 
 const PATH = fileURLToPath(new URL("../src/data/demo/peers.json", import.meta.url));
+
+/**
+ * Why a company cannot be saved as an outside peer, or null: a bank, insurer, REIT or sum-of-the-parts company is
+ * never an operating company's peer, whether the app has methods for its kind or not (the peer route says the same).
+ */
+export function notAPeer(identity: { ticker: string; cik?: string | null; sic?: string | null }): string | null {
+  const kind = kindOf(identity);
+  return kind === "operating" ? null : KIND_LABEL[kind];
+}
+
 const billions = (value: number | null): string => (value === null ? "    n/a" : (value / 1e9).toFixed(1).padStart(7));
 
 async function main(): Promise<void> {
@@ -37,15 +48,15 @@ async function main(): Promise<void> {
 
   const requested = process.argv.slice(2).map((arg) => arg.toUpperCase());
   const tickers = requested.length > 0 ? requested : outsidePeers(SAVED_TICKERS);
-  const provider = new EdgarProvider(new EdgarClient({ contactEmail }));
+  const provider = new EdgarProvider(new EdgarClient({ contactEmail, cacheDir: process.env.EDGAR_CACHE_DIR }));
   const failed: string[] = [];
 
   console.log("ticker  period          revenue  EBITDA  net inc  shares(m)  name");
   for (const ticker of tickers) {
     try {
       const company = await provider.getFinancials(ticker);
-      const industry = unbuiltKind(company.identity);
-      if (industry) throw new Error(industry);
+      const industry = notAPeer(company.identity);
+      if (industry) throw new Error(`${company.identity.name} is ${industry}. Its multiples are not comparable with an operating company's.`);
       const income = company.ltm.incomeStatement ?? company.annual.incomeStatements.at(-1);
       const price = saved.peers[ticker]?.quote?.price ?? null;
       const figures = {
@@ -77,7 +88,10 @@ async function main(): Promise<void> {
   console.log(`\n${Object.keys(ordered).length} peers saved${failed.length ? `; failed: ${failed.join(", ")}` : ""}.`);
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+// Run when called as a script; importing it (to test the reader) does nothing.
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  main().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
+}

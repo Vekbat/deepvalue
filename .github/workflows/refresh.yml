@@ -93,23 +93,38 @@ jobs:
           : > "$body"
           failed=""
           for check in LINT TYPECHECK TEST BUILD; do
-            if [ "${!check}" != "success" ]; then failed="$failed ${check,,}"; fi
+            if [ "${!check}" != "success" ]; then failed="$failed $(printf '%s' "$check" | tr '[:upper:]' '[:lower:]')"; fi
           done
           if [ -n "$failed" ]; then
             draft="--draft"
             {
               echo "**Checks that failed on the refreshed data:**$failed. This pull request is a draft until they are reviewed."
               echo
-              if [ -f "$RUNNER_TEMP/test.txt" ]; then
+            } >> "$body"
+            # The failing-test excerpt is only for a failed test step, and nothing in it may stop this step: the branch is
+            # already pushed, and the pull request below must open. One process (no pipe, so no SIGPIPE), colour codes
+            # stripped, at most 80 lines of 1000 characters, "</details>" made inert; "|| true" covers the rest. With no
+            # FAIL line in the output (a crash, a timeout) the last 30 lines are shown instead.
+            if [ "$TEST" != "success" ] && [ -f "$RUNNER_TEMP/test.txt" ]; then
+              excerpt="$RUNNER_TEMP/test-excerpt.txt"
+              perl -ne 'BEGIN { $n = 0 } s/\e\[[0-9;]*m//g; next unless /FAIL |AssertionError/; s{</(details)}{<\\/$1}gi; chomp; print substr($_, 0, 1000), "\n"; last if ++$n >= 80' "$RUNNER_TEMP/test.txt" > "$excerpt" 2> /dev/null || true
+              if [ ! -s "$excerpt" ]; then
+                perl -ne 's/\e\[[0-9;]*m//g; s{</(details)}{<\\/$1}gi; chomp; push @l, substr($_, 0, 1000); shift @l if @l > 30; END { print "$_\n" for @l }' "$RUNNER_TEMP/test.txt" > "$excerpt" 2> /dev/null || true
+              fi
+              # A fence longer than any run of backticks in the text cannot be closed by it.
+              longest=$(awk '{ s = $0; while (match(s, /`+/)) { if (RLENGTH > m) m = RLENGTH; s = substr(s, RSTART + RLENGTH) } } END { print m + 0 }' "$excerpt" 2> /dev/null || echo 3)
+              [ "$longest" -ge 3 ] 2> /dev/null || longest=2
+              fence=$(printf '%*s' "$((longest + 1))" '' | tr ' ' '`')
+              {
                 echo '<details><summary>Failing tests</summary>'
                 echo
-                echo '```'
-                sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/test.txt" | grep -E "FAIL |AssertionError" | head -80
-                echo '```'
+                echo "$fence"
+                cat "$excerpt" || true
+                echo "$fence"
                 echo '</details>'
                 echo
-              fi
-            } >> "$body"
+              } >> "$body"
+            fi
           fi
           if [ -f "$RUNNER_TEMP/refresh-summary.md" ]; then cat "$RUNNER_TEMP/refresh-summary.md" >> "$body"; else echo "Weekly refresh. Review the workflow log before merging." >> "$body"; fi
           gh pr create --base main --head "$branch" $draft --title "Data refresh $(date -u +%Y-%m-%d)" --body-file "$body" \

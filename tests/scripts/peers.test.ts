@@ -37,4 +37,21 @@ describe("applyReviewed", () => {
     // Without the outside peers saved, only the two index members are usable and the set is left out.
     expect(applyReviewed({}, [{ ticker: "KKR", peers: ["BX", "RIVN", "APO", "FTI"] }], SAVED)).toEqual(["KKR (2 usable peers)"]);
   });
+
+  it("counts each peer once, so repeats cannot make up the minimum of four", () => {
+    const sets: Record<string, PeerSet> = {};
+    // Two distinct peers written four times: not a set.
+    expect(applyReviewed(sets, [{ ticker: "KKR", peers: ["BX", "BX", "bx", "APO"] }], SAVED)).toEqual(["KKR (2 usable peers)"]);
+    expect(sets.KKR).toBeUndefined();
+    // Repeats among enough distinct peers are kept once, in the reviewer's order.
+    applyReviewed(sets, [{ ticker: "KKR", peers: ["BX", "APO", "bx", "ARES", "APO", "BLK"] }], SAVED);
+    expect(sets.KKR!.tickers).toEqual(["BX", "APO", "ARES", "BLK"]);
+  });
+
+  it("reads the company's own ticker in upper case, so it is saved and never its own peer", () => {
+    const sets: Record<string, PeerSet> = {};
+    expect(applyReviewed(sets, [{ ticker: "kkr", peers: ["kkr", "BX", "APO", "ARES", "BLK"] }], SAVED)).toEqual([]);
+    expect(sets.KKR!.tickers).toEqual(["BX", "APO", "ARES", "BLK"]);
+    expect(sets.kkr).toBeUndefined();
+  });
 });

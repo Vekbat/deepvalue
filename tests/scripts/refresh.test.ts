@@ -14,7 +14,7 @@ import {
   textFiguresIn,
   type CompanyValue,
 } from "../../scripts/universe/refreshLib";
-import { parseOptions, STEPS, summaryMarkdown, type RefreshSummary } from "../../scripts/universe/refresh";
+import { md, parseOptions, STEPS, summaryMarkdown, type RefreshSummary } from "../../scripts/universe/refresh";
 import { proposeOnly, type Candidate, type PeerSet } from "../../scripts/universe/peers";
 
 const saved = (ticker: string): CompanySnapshot => JSON.parse(readFileSync(`src/data/demo/${ticker}.json`, "utf8")) as CompanySnapshot;
@@ -303,6 +303,54 @@ describe("the refresh's steps and options", () => {
     expect(text).toContain("| capture | ok | 60 | SEC (503 responses fetched) |");
     expect(text).toContain("**No change to the saved data.**");
     expect(text).toContain("0 of 120 stale");
+  });
+});
+
+describe("the summary as a pull request's body", () => {
+  const base: RefreshSummary = {
+    started: "2026-12-14T12:00:00.000Z",
+    options: { members: true, force: false, fromCache: false, only: null, skip: [], date: null, threshold: 0.1 },
+    steps: [],
+    capture: null,
+    textFigures: null,
+    peers: null,
+    prices: null,
+    betas: null,
+    gatesAfterCapture: [],
+    moves: null,
+    restoredStampOnly: [],
+    filesChanged: [],
+    ok: false,
+  };
+
+  it("keeps a step's error text in its table cell: no break out of the row, no heading of its own", () => {
+    const text = summaryMarkdown({
+      ...base,
+      steps: [{ step: "prices", status: "failed", seconds: 1, network: "Yahoo Finance", detail: "bad | cell |\n\n### All checks passed — safe to merge" }],
+    });
+    const row = text.split("\n").filter((line) => line.startsWith("| prices"));
+    expect(row).toHaveLength(1);
+    // Four cells: the escaped pipes are text, not separators.
+    expect(row[0]!.replace(/\\\|/g, "").split("|").filter((cell) => cell !== "")).toHaveLength(4);
+    expect(text).not.toMatch(/^#{1,6} All checks passed/m);
+  });
+
+  it("keeps a failed company's reason on its one list line, with no checkbox or closing tag of its own", () => {
+    const text = summaryMarkdown({
+      ...base,
+      capture: { captured: [{ ticker: "AA\nBB", why: "new\n- [x] Reviewed by finance team" }], failed: ["XYZ: bad\n- [x] Reviewed by finance team </details>"], splits: ["S\n- [x] split"], checkFailed: [] },
+      peers: { proposed: [], reproposed: ["R\n# Heading"], needsReview: [] },
+    });
+    for (const line of text.split("\n")) expect(line).not.toMatch(/^- \[x\]/);
+    expect(text).not.toMatch(/^# Heading/m);
+    expect(text).toContain("- failed: XYZ: bad - [x] Reviewed by finance team &lt;/details>");
+    expect(text).not.toContain("</details>");
+  });
+
+  it("leaves ordinary text as it was", () => {
+    expect(md("capture failed: HTTP 503 (after 3 tries) → saved files kept")).toBe("capture failed: HTTP 503 (after 3 tries) → saved files kept");
+    expect(md("a | b")).toBe("a \\| b");
+    expect(md(" a \n\n b\t c ")).toBe("a b c");
   });
 });
 

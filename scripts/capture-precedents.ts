@@ -31,9 +31,10 @@ import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { buildCompanyFinancials, type CompanyFactsJson } from "../src/data/mapping/build";
 import { toHistoricalFinancials } from "../src/data/model";
-import { EdgarClient } from "../src/data/providers/edgar/client";
+import { EdgarClient, EdgarNotFoundError } from "../src/data/providers/edgar/client";
 import { industryGroupForSic, sectorForSic } from "../src/data/precedents/sectors";
 import type { LibraryDeal, PrecedentLibrary } from "../src/data/precedents/types";
+import { isTransportError, mayWrite, savedDeals } from "./precedents/guard";
 import { filedPeerFigures } from "../src/workspace/peers";
 import { periodLabel } from "../src/workspace/tables/statements";
 
@@ -59,7 +60,7 @@ interface Candidate {
 // Offers for US-listed companies that file US GAAP statements, 2015 to 2025: cash unless marked.
 // Every one is checked against the SEC before it is kept; one that fails is dropped and reported.
 // Twitter (2022) is left out: its notes are tagged in a way the mapping does not read, so its debt would be missed.
-const CANDIDATES: Candidate[] = [
+export const CANDIDATES: Candidate[] = [
   // Software and technology
   { target: "Activision Blizzard", acquirer: "Microsoft", announced: "2022-01-18", price: 95 },
   { target: "Splunk", acquirer: "Cisco", announced: "2023-09-21", price: 157 },
@@ -464,7 +465,6 @@ const CANDIDATES: Candidate[] = [
 ];
 
 const FORMS = "8-K,425,DEFA14A,SC14D9C,SC TO-C";
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 const iso = (date: Date): string => date.toISOString().slice(0, 10);
 const shift = (day: string, days: number): string => iso(new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000));
 const priceTexts = (price: number): string[] => {
@@ -477,17 +477,32 @@ interface Hit {
   _source: { display_names?: string[]; ciks?: string[]; sics?: string[]; file_date?: string; form?: string; adsh?: string };
 }
 
-let lastRequest = 0;
-export async function secFetch(url: string, userAgent: string): Promise<Response> {
-  const wait = lastRequest + 200 - Date.now();
-  if (wait > 0) await sleep(wait);
-  lastRequest = Date.now();
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const response = await fetch(url, { headers: { "User-Agent": userAgent } });
-    if (response.status !== 429 && response.status !== 403 && response.status < 500) return response;
-    await sleep(1000 * 2 ** attempt);
+/** How long a search result is kept in the EDGAR cache: the searches are over past dates, so a month is long enough. */
+const SEARCH_AGE_MS = 30 * 86_400_000;
+/** Filed documents never change. */
+const FOREVER = 3650 * 86_400_000;
+
+/** What this script reads from the SEC: the client's own two reads, so every request has its pacing, User-Agent, timeout and cache. */
+export type Sec = Pick<EdgarClient, "getJson" | "getText">;
+
+/** A full-text search's hits; none where the search has no such page (404). Any other failure is thrown. */
+async function searchHits(sec: Sec, query: URLSearchParams): Promise<Hit[]> {
+  try {
+    return (await sec.getJson<{ hits: { hits: Hit[] } }>(`https://efts.sec.gov/LATEST/search-index?${query}`, SEARCH_AGE_MS)).hits.hits;
+  } catch (error) {
+    if (error instanceof EdgarNotFoundError) return [];
+    throw error;
   }
-  throw new Error(`The SEC refused ${url}`);
+}
+
+/** A filed document as plain text; null where the address has none (404). Any other failure is thrown. */
+async function documentText(sec: Sec, url: string): Promise<string | null> {
+  try {
+    return plain(await sec.getText(url, FOREVER));
+  } catch (error) {
+    if (error instanceof EdgarNotFoundError) return null;
+    throw error;
+  }
 }
 
 export const plain = (html: string): string =>
@@ -567,19 +582,17 @@ const PROXY_FORMS = "DEFM14A,DEFM14C,SC 14D9,PREM14A,PREM14C";
 const FINAL_PROXY = new Set(["DEFM14A", "DEFM14C", "SC 14D9"]);
 
 /** The target's merger proxy or tender offer response, as plain text, with its address. */
-async function findProxy(cik: string, announced: string, userAgent: string): Promise<{ url: string; text: string } | null> {
+export async function findProxy(sec: Sec, cik: string, announced: string): Promise<{ url: string; text: string } | null> {
   const query = new URLSearchParams({ q: "EBITDA", ciks: cik, dateRange: "custom", startdt: announced, enddt: shift(announced, 200), forms: PROXY_FORMS });
-  const response = await secFetch(`https://efts.sec.gov/LATEST/search-index?${query}`, userAgent);
-  if (!response.ok) return null;
-  const hits = ((await response.json()) as { hits: { hits: Hit[] } }).hits.hits;
+  const hits = await searchHits(sec, query);
   const main = hits
     .filter((entry) => !/ex-?\d|ex\d|dex\d/i.test(entry._id.split(":")[1] ?? ""))
     .sort((a, b) => Number(!FINAL_PROXY.has(a._source.form ?? "")) - Number(!FINAL_PROXY.has(b._source.form ?? "")) || (a._source.file_date ?? "").localeCompare(b._source.file_date ?? ""));
   for (const hit of main.slice(0, 2)) {
     const [adsh, file] = hit._id.split(":") as [string, string];
     const url = `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${adsh.replace(/-/g, "")}/${file}`;
-    const page = await secFetch(url, userAgent);
-    if (page.ok) return { url, text: plain(await page.text()) };
+    const text = await documentText(sec, url);
+    if (text !== null) return { url, text };
   }
   return null;
 }
@@ -614,14 +627,21 @@ export function plausibleShares(millions: number): number {
 
 const pad = (cik: string): string => cik.replace(/\D/g, "").padStart(10, "0");
 
-async function main(): Promise<void> {
-  const contactEmail = process.env.SEC_CONTACT_EMAIL;
-  if (!contactEmail) throw new Error("Set SEC_CONTACT_EMAIL in .env.local first.");
-  const userAgent = `deepvalue ${contactEmail}`;
-  const client = new EdgarClient({ contactEmail });
+export async function main(deps: { client?: Sec; path?: string } = {}): Promise<void> {
+  let client = deps.client;
+  if (!client) {
+    const contactEmail = process.env.SEC_CONTACT_EMAIL;
+    if (!contactEmail) throw new Error("Set SEC_CONTACT_EMAIL in .env.local first.");
+    client = new EdgarClient({ contactEmail, cacheDir: process.env.EDGAR_CACHE_DIR });
+  }
+  const sec: Sec = client;
+  const path = deps.path ?? PATH;
 
   const deals: LibraryDeal[] = [];
   const dropped: string[] = [];
+  /** Verification drops by deal, for the check before the library is overwritten (see precedents/guard.ts). */
+  const drops: { target: string; acquirer: string; reason: string }[] = [];
+  const transport: string[] = [];
 
   // --add keeps every deal already in the library untouched and appends the newly verified ones (for words that name candidates).
   const adding = process.argv.includes("--add");
@@ -640,9 +660,7 @@ async function main(): Promise<void> {
           enddt: shift(candidate.announced, 7),
           forms: FORMS,
         });
-        const response = await secFetch(`https://efts.sec.gov/LATEST/search-index?${query}`, userAgent);
-        if (!response.ok) continue;
-        const hits = ((await response.json()) as { hits: { hits: Hit[] } }).hits.hits;
+        const hits = await searchHits(sec, query);
         const needle = (candidate.match ?? candidate.target).toLowerCase();
         const byTarget = hits.filter((entry) => (entry._source.display_names ?? []).some((name) => name.toLowerCase().includes(needle)));
         const release = byTarget.find((entry) => /ex-?99|ex99|dex99/i.test(entry._id)) ?? byTarget[0];
@@ -658,7 +676,8 @@ async function main(): Promise<void> {
       const cik = pad(/CIK (\d+)/.exec(name)?.[1] ?? hit._source.ciks?.[0] ?? "");
       const ticker = /\(([A-Z.]{1,6})\)/.exec(name)?.[1] ?? null;
       const releaseUrl = `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${adsh.replace(/-/g, "")}/${file}`;
-      const releaseText = plain(await (await secFetch(releaseUrl, userAgent)).text());
+      const releaseText = await documentText(sec, releaseUrl);
+      if (releaseText === null) throw new Error(`the SEC has no press release at ${releaseUrl}`);
       const lowerText = releaseText.toLowerCase();
       if (!priceTexts(candidate.price).some((text) => lowerText.includes(`${text} per share`))) {
         if (process.env.EXPLAIN) {
@@ -669,7 +688,11 @@ async function main(): Promise<void> {
         }
         throw new Error("the release does not carry the offer price");
       }
-      const proxy = await findProxy(cik, candidate.announced, userAgent).catch(() => null);
+      // No proxy found is a gap in the deal's record; the SEC not answering is not, and is not hidden as one.
+      const proxy = await findProxy(sec, cik, candidate.announced).catch((error: unknown) => {
+        if (isTransportError(error)) throw error;
+        return null;
+      });
       const releasePremium = statedPremium(releaseText);
       const proxyPremium = releasePremium ? null : proxy ? statedPremium(proxy.text) : null;
       const premium = releasePremium ?? proxyPremium;
@@ -682,8 +705,8 @@ async function main(): Promise<void> {
 
       // 2. The target's statements as filed before the announcement.
       const [submissions, facts] = await Promise.all([
-        client.getJson<{ name?: string; sic?: string; sicDescription?: string; fiscalYearEnd?: string }>(`https://data.sec.gov/submissions/CIK${cik}.json`, 30 * 86_400_000),
-        client.getJson<CompanyFactsJson>(`https://data.sec.gov/api/xbrl/companyfacts/CIK${cik}.json`, 30 * 86_400_000),
+        sec.getJson<{ name?: string; sic?: string; sicDescription?: string; fiscalYearEnd?: string }>(`https://data.sec.gov/submissions/CIK${cik}.json`, 30 * 86_400_000),
+        sec.getJson<CompanyFactsJson>(`https://data.sec.gov/api/xbrl/companyfacts/CIK${cik}.json`, 30 * 86_400_000),
       ]);
       const company = buildCompanyFinancials({
         identity: {
@@ -768,12 +791,30 @@ async function main(): Promise<void> {
         `kept  ${candidate.target.padEnd(24)} ${deals.at(-1)!.industryGroup.padEnd(28)} EV ${enterpriseValue.toFixed(0).padStart(7)}  EV/EBITDA ${multiple.padStart(7)} ${stated ? "proxy" : "filed"}  premium ${premium ? (premium.premium * 100).toFixed(0) + "%" : "n/a"}  ${figures.period}`,
       );
     } catch (error) {
-      dropped.push(`${label}: ${error instanceof Error ? error.message : String(error)}`);
-      console.log(`drop  ${label}: ${error instanceof Error ? error.message : error}`);
+      const reason = error instanceof Error ? error.message : String(error);
+      // The SEC not answering says nothing about the deal: stop, and write nothing (see precedents/guard.ts).
+      if (isTransportError(error)) {
+        transport.push(`${label}: ${reason}`);
+        console.log(`fail  ${label}: ${reason}`);
+        break;
+      }
+      dropped.push(`${label}: ${reason}`);
+      drops.push({ target: candidate.target, acquirer: candidate.acquirer, reason });
+      console.log(`drop  ${label}: ${reason}`);
     }
   }
 
-  const existing = adding ? (JSON.parse(await readFile(PATH, "utf8")) as PrecedentLibrary) : null;
+  // A full run replaces the library; --add only appends, so it can lose nothing, but an incomplete read is refused all the same.
+  // A trial run on some deals writes nothing and is not refused for deals it did not look at.
+  const replaces = !adding && only.length === 0;
+  if (adding || replaces) {
+    if (!mayWrite({ saved: replaces ? await savedDeals(path) : [], deals, dropped: drops, transport, replaces })) return;
+  } else if (transport.length > 0) {
+    console.error(`The SEC did not answer: ${transport.join("; ")}`);
+    process.exitCode = 1;
+  }
+
+  const existing = adding ? (JSON.parse(await readFile(path, "utf8")) as PrecedentLibrary) : null;
   const library: PrecedentLibrary = {
     builtOn: iso(new Date()),
     method:
@@ -784,7 +825,7 @@ async function main(): Promise<void> {
     // Existing entries stay exactly as they were written (their text is spliced in, not re-serialised); only new ones are added.
     const known = new Set(existing.deals.map((deal) => deal.id));
     const added = library.deals.filter((deal) => !known.has(deal.id));
-    const text = await readFile(PATH, "utf8");
+    const text = await readFile(path, "utf8");
     const open = text.indexOf('\n "deals": [\n');
     const close = text.lastIndexOf("\n ]\n}");
     const blocks = text.slice(open + '\n "deals": [\n'.length, close).split(/\n  \},\n/).map((block, index, all) => (index < all.length - 1 ? `${block}\n  }` : block));
@@ -793,9 +834,9 @@ async function main(): Promise<void> {
       ...added.map((deal) => ({ announced: deal.announced, block: JSON.stringify(deal, null, 1).split("\n").map((line) => `  ${line}`).join("\n") })),
     ].sort((a, b) => b.announced.localeCompare(a.announced));
     const head = text.slice(0, open).replace(/"builtOn": "[^"]*"/, `"builtOn": "${library.builtOn}"`);
-    await writeFile(PATH, `${head}\n "deals": [\n${entries.map((entry) => entry.block).join(",\n")}${text.slice(close)}`);
+    await writeFile(path, `${head}\n "deals": [\n${entries.map((entry) => entry.block).join(",\n")}${text.slice(close)}`);
     console.log(`Added ${added.length} deals to the library (${existing.deals.length} kept as they were).`);
-  } else if (only.length === 0) await writeFile(PATH, JSON.stringify(library, null, 1) + "\n");
+  } else if (only.length === 0) await writeFile(path, JSON.stringify(library, null, 1) + "\n");
   else console.log("A trial run on some deals: the library was not written.");
   console.log(`\n${deals.length} deals kept, ${dropped.length} dropped.`);
   for (const line of dropped) console.log(`  ${line}`);

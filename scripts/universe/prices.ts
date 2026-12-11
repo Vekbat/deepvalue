@@ -21,10 +21,13 @@
  * and date. The 52-week range is the lowest low and highest high of the year
  * ending on that day. Market value is left to the app (price × diluted shares).
  *
+ * All or nothing: if the source fails for any company, no file is written and the exit code is 1, so the saved
+ * prices never sit on two dates. Files are written only after every company has answered.
+ *
  * Downloaded data is parsed as JSON numbers only.
  */
 
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import type { CompanySnapshot, SavedPeers } from "../../src/data/providers/demo";
 import { FmpMarketDataProvider } from "../../src/data/providers/fmp";
@@ -33,7 +36,25 @@ import { applySplit, splitsToApply, type StockSplit } from "../../src/data/mappi
 import { DEMO_DIR, readManifest } from "./manifest";
 
 const PEERS_PATH = `${DEMO_DIR}peers.json`;
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** What the run touches outside itself: the source's chart data and the saved files. A test gives its own. */
+export interface PricesIo {
+  fetch: typeof fetch;
+  sleep: (ms: number) => Promise<void>;
+  readText: (path: string) => Promise<string>;
+  /** Writes every file or none: a failure part way leaves the files as they were. */
+  writeAll: (files: Map<string, string>) => Promise<void>;
+}
+
+/** Each file is written beside its place first and then moved there, so a file is never half written. */
+async function writeAllFiles(files: Map<string, string>): Promise<void> {
+  const staged = [...files].map(([path, text], i) => ({ path, temp: `${path}.${process.pid}.${i}.tmp`, text }));
+  for (const f of staged) await writeFile(f.temp, f.text);
+  for (const f of staged) await rename(f.temp, f.path);
+}
+
+const defaultIo: PricesIo = { fetch: (...args) => fetch(...args), sleep, readText: (path) => readFile(path, "utf8"), writeAll: writeAllFiles };
 
 interface Daily {
   date: string;
@@ -43,10 +64,10 @@ interface Daily {
 }
 
 /** A year of daily bars from Yahoo Finance's chart endpoint, oldest first, and the splits in it. */
-async function yahooYear(ticker: string): Promise<{ bars: Daily[]; splits: StockSplit[] }> {
+export async function yahooYear(ticker: string, io: Pick<PricesIo, "fetch" | "sleep"> = defaultIo): Promise<{ bars: Daily[]; splits: StockSplit[] }> {
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?range=13mo&interval=1d&events=split`;
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    const response = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (DeepValue price snapshot)" } });
+    const response = await io.fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (DeepValue price snapshot)" } });
     if (response.ok) {
       const body = (await response.json()) as {
         chart?: {
@@ -78,7 +99,7 @@ async function yahooYear(ticker: string): Promise<{ bars: Daily[]; splits: Stock
       return { bars: out, splits };
     }
     if (response.status === 404) return { bars: [], splits: [] };
-    await sleep(1500 * (attempt + 1));
+    await io.sleep(1500 * (attempt + 1));
   }
   throw new Error(`Yahoo Finance did not answer for ${ticker}.`);
 }
@@ -123,12 +144,15 @@ function quoteFrom(ticker: string, bars: Daily[], date: string): MarketQuote | n
   };
 }
 
-async function main(): Promise<void> {
-  const args = process.argv.slice(2);
+/**
+ * The run. Every file to write is held until the whole loop has finished: a company the source cannot answer for
+ * stops the run (the error is thrown) with nothing written, so the saved prices stay on the one date they were on.
+ */
+export async function runPrices(args: string[], io: PricesIo = defaultIo): Promise<void> {
   const only = args.includes("--only") ? new Set(args.slice(args.indexOf("--only") + 1).map((a) => a.toUpperCase())) : null;
   const manifest = await readManifest();
   const companies = manifest.entries.filter((e) => e.state !== "not-covered" && (e.capturedAt || e.featured)).map((e) => e.ticker);
-  const peers = JSON.parse(await readFile(PEERS_PATH, "utf8")) as SavedPeers;
+  const peers = JSON.parse(await io.readText(PEERS_PATH)) as SavedPeers;
   const outside = Object.keys(peers.peers);
   const all = [...companies, ...outside].filter((t) => !only || only.has(t));
 
@@ -136,7 +160,7 @@ async function main(): Promise<void> {
   let date: string;
   if (args.includes("--date")) date = args[args.indexOf("--date") + 1]!;
   else {
-    const anchor = lastClosedSession((await yahooYear("AAPL")).bars.map((bar) => bar.date));
+    const anchor = lastClosedSession((await yahooYear("AAPL", io)).bars.map((bar) => bar.date));
     if (!anchor) throw new Error("Yahoo Finance returned no completed trading day for Apple; no prices were changed.");
     date = anchor;
   }
@@ -151,6 +175,7 @@ async function main(): Promise<void> {
   const split: string[] = [];
   let fromFmp = 0;
   let fromYahoo = 0;
+  const pending = new Map<string, string>();
   for (const ticker of all) {
     let quote: MarketQuote | null = null;
     let splits: StockSplit[] = [];
@@ -165,8 +190,8 @@ async function main(): Promise<void> {
         quote = null;
       }
     }
-    const year = await yahooYear(ticker);
-    await sleep(250);
+    const year = await yahooYear(ticker, io);
+    await io.sleep(250);
     splits = year.splits;
     if (!quote) {
       quote = quoteFrom(ticker, year.bars, date);
@@ -183,7 +208,7 @@ async function main(): Promise<void> {
       continue;
     }
     const path = `${DEMO_DIR}${ticker}.json`;
-    const snapshot = JSON.parse(await readFile(path, "utf8")) as CompanySnapshot;
+    const snapshot = JSON.parse(await io.readText(path)) as CompanySnapshot;
     const saved = snapshot.quote;
     if (saved && quote && (saved.price !== quote.price || saved.asOf !== quote.asOf)) changed.push(`${ticker} ${saved.price} (${saved.asOf}) → ${quote.price} (${quote.asOf})`);
     // No price from either source this time (a failed request, a ticker the source dropped): the saved one stays,
@@ -193,16 +218,18 @@ async function main(): Promise<void> {
     // Splits after the latest balance sheet, on or before the price date, restate the saved share data.
     const due = splitsToApply(snapshot.financials, splits, kept?.asOf ?? date);
     for (const s of due) split.push(`${ticker} ${s.numerator}:${s.denominator} effective ${s.date}: ${applySplit(snapshot.financials, s)} figures restated`);
-    if (!dryRun && (kept !== saved || due.length)) await writeFile(path, `${JSON.stringify({ ...snapshot, quote: kept })}\n`);
+    if (!dryRun && (kept !== saved || due.length)) pending.set(path, `${JSON.stringify({ ...snapshot, quote: kept })}\n`);
   }
-  if (!dryRun && !keepPrices) await writeFile(PEERS_PATH, `${JSON.stringify(peers)}\n`);
+  if (!dryRun && !keepPrices) pending.set(PEERS_PATH, `${JSON.stringify(peers)}\n`);
+  // Only now, with every company answered, is anything written.
+  if (pending.size) await io.writeAll(pending);
   console.log(`${fromFmp} from Financial Modeling Prep, ${fromYahoo} from Yahoo Finance; no price for ${missing.length}: ${missing.join(" ")}`);
   console.log(`${changed.length} saved prices differ from the source's${changed.length ? `:\n  ${changed.join("\n  ")}` : ""}`);
   console.log(`${split.length} splits${split.length ? `:\n  ${split.join("\n  ")}` : ""}`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  main().catch((error) => {
+  runPrices(process.argv.slice(2)).catch((error) => {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);
   });
