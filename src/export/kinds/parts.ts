@@ -14,21 +14,39 @@
 
 import { methodWords } from "@/components/tabs/parts/cells";
 import { holdingsSummaryRows, holdingsTable, HOLDINGS_COLUMNS, LBO_ASSUMPTION_COLUMNS, LBO_SUMMARY_COLUMN, lboAssumptionRows, lboSummaryRows, lboYearTable } from "@/components/tabs/parts/lboTables";
-import { benchmarkTables, crossCheckNotes, crossCheckRows, IMPLIED_COLUMNS, notAPartsStatementWords, partsStatementLines, PEER_UNIT, peerOutlierNotes, peerTableFor, peerTableRows, reconciliationTable, segmentGapNotes, segmentTable } from "@/components/tabs/parts/tables";
+import {
+  benchmarkTables,
+  crossCheckNotes,
+  crossCheckRows,
+  DEAL_COLUMNS,
+  dealRows,
+  IMPLIED_COLUMNS,
+  partsDeals,   notAPartsStatementWords,
+  partsStatementLines,
+  PEER_UNIT,
+  peerOutlierNotes,
+  peerTableFor,
+  peerTableRows,
+  reconciliationTable,
+  segmentGapNotes,
+  segmentTable,
+} from "@/components/tabs/parts/tables";
 import { gridTable } from "@/components/tabs/parts/valueTables";
 import type { SheetRow } from "@/components/ui/Sheet";
 import type { CompanyFinancials } from "@/data/model";
+import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
 import { kindWarnings } from "@/workspace/kinds";
 import { partsSpec, type PartsResults } from "@/workspace/kinds/parts";
 import type { KindBenchmarkFigures, KindPeerFigures } from "@/workspace/kinds/types";
-import { moneyUnit, setDisplayCurrency } from "@/workspace/format";
+import { money, moneyUnit, setDisplayCurrency } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
 import { buildStatementsSheet, FORMAT, label, section, title, writeTable } from "../build";
 import { evaluateWorkbook } from "../formulas";
-import { address, columnLetter, createSheet, setFormula, setValue, type CellRole, type SheetModel, type WorkbookModel } from "../model";
+import { buildKindCover, writeSources, type KindExportSources } from "./common";
+import { address, columnLetter, createSheet, onSheet, setFormula, setValue, type CellRole, type SheetModel, type WorkbookModel } from "../model";
 
-export interface PartsWorkbookInput {
+export interface PartsWorkbookInput extends KindExportSources {
   company: CompanyFinancials;
   quote: MarketQuote | null;
   results: PartsResults;
@@ -43,12 +61,16 @@ export interface PartsWorkbookInput {
   tabs: { value: string; fourth: string };
   /** ISO date of the export; passed in so the builder stays pure. */
   generatedOn: string;
+  /** The deals the page reads (context.deals); none is saved for a manager or a conglomerate yet. */
+  deals?: KindDeal[];
 }
 
 export const PARTS_SHEET = {
+  cover: "Cover",
   value: "Sum of the parts",
   segments: "Segments",
   comps: "Comps",
+  precedents: "Precedents",
   financials: "Financials",
   notes: "Notes",
 } as const;
@@ -423,7 +445,7 @@ function buildComps(input: PartsWorkbookInput): SheetModel {
   );
   setValue(sheet, `A${row}`, results.crossCheck.note, { role: "note" });
   row += 2;
-  writeTable(sheet, row, "The cross-check against the sum of the parts", "$ a share", { columns: IMPLIED_COLUMNS, rows: crossCheckRows(results) }, crossCheckNotes(results));
+  writeTable(sheet, row, "The cross-check against the sum of the parts", `${money()} a share`, { columns: IMPLIED_COLUMNS, rows: crossCheckRows(results) }, crossCheckNotes(results));
   return sheet;
 }
 
@@ -439,8 +461,10 @@ function buildFeeLbo(input: PartsWorkbookInput): SheetModel {
     setValue(sheet, "A4", r && !r.ok ? r.reason : "No fee part is valued: there are no fee-related earnings to buy.", { role: "note" });
     return sheet;
   }
-  const assumptions = lboAssumptionRows(results, null, {}, undefined);
-  let row = writeTable(sheet, 4, "Terms", "", { columns: LBO_ASSUMPTION_COLUMNS.slice(0, 1), rows: assumptions.rows.map((entry) => ({ ...entry, cells: entry.cells?.slice(0, 1) })) }) + 1;
+  // The terms with the page's notes on where each comes from (the field notes), marked as on the tab.
+  const assumptions = lboAssumptionRows(results, null, input.fieldNotes ?? {}, undefined);
+  const terms = { columns: LBO_ASSUMPTION_COLUMNS.slice(0, 1), rows: assumptions.rows.map((entry) => ({ ...entry, cells: entry.cells?.slice(0, 1) })) };
+  let row = writeTable(sheet, 4, "Terms", "", terms, assumptions.notes.map(({ mark, text }) => ({ mark, text }))) + 1;
   row = writeTable(sheet, row, "Entry, exit and the return", moneyUnit(), { columns: LBO_SUMMARY_COLUMN, rows: lboSummaryRows(results, quote) }) + 1;
   writeTable(sheet, row, "Year by year", moneyUnit(), years);
   return sheet;
@@ -467,14 +491,21 @@ function buildNotes(input: PartsWorkbookInput): SheetModel {
   const grid = gridTable(results);
   const sheet = createSheet(PARTS_SHEET.notes, [44, ...new Array<number>(Math.max(grid.columns.length, 1)).fill(13), 60]);
   title(sheet, "Sources and notes", `${company.identity.name} (${company.identity.ticker})`);
-  let row = 4;
-  section(sheet, row, "Sources", 2);
-  row += 1;
-  setValue(sheet, `A${row}`, `Company filings on SEC EDGAR, ${input.savedData ? "saved" : "retrieved"} ${company.source.retrievedAt.slice(0, 10)}. CIK ${company.identity.cik}.`, { role: "note" });
-  row += 1;
-  setValue(sheet, `A${row}`, quote ? `Share price: ${quote.manual ? "entered by hand" : `${quote.source}, ${quote.asOf}`}.` : "Share price: none available.", { role: "note" });
-  row += 2;
-  if (grid.rows.length) row = writeTable(sheet, row, "Value per share by the two settings it rests on most (values as computed by the app)", "$ a share", grid) + 1;
+  let row = writeSources(
+    sheet,
+    4,
+    {
+      company,
+      quote,
+      savedData: input.savedData,
+      peerPrices: Object.values(input.peerFigures)
+        .filter((peer) => peer.ticker.toUpperCase() !== company.identity.ticker.toUpperCase())
+        .map((peer) => ({ ticker: peer.ticker, priceAsOf: peer.priceAsOf })),
+      referenceNotes: input.referenceNotes,
+    },
+    2,
+  );
+  if (grid.rows.length) row = writeTable(sheet, row, "Value per share by the two settings it rests on most (values as computed by the app)", `${money()} a share`, grid) + 1;
   section(sheet, row, "The facts a memo is written from", 2);
   row += 1;
   // The facts in full: a workbook cell may hold a long basis that the page's table shortens.
@@ -505,20 +536,73 @@ function buildNotes(input: PartsWorkbookInput): SheetModel {
     row += 1;
   }
   row += 1;
+  section(sheet, row, "Method", 2);
+  row += 1;
+  for (const line of [
+    "The Sum of the parts sheet is written in formulas that mirror the app's model (engines/parts/value.ts); its check rows compare it with the app's own value at export, which is the headline.",
+    `The ${input.tabs.fourth}, Comps, Precedents, Segments and Financials sheets hold values as the app computed them.`,
+  ]) {
+    setValue(sheet, `A${row}`, line, { role: "note" });
+    row += 1;
+  }
+  row += 1;
   setValue(sheet, `A${row}`, "Educational tool. Not investment advice.", { role: "note", bold: true });
   return sheet;
 }
 
-/** The parts workbook, with every formula evaluated. */
+/** Manager or conglomerate deals, as the page's Precedents tab shows them; an honest empty sheet until any is saved. */
+function buildPrecedents(input: PartsWorkbookInput): SheetModel {
+  const sheet = createSheet(PARTS_SHEET.precedents, [40, 14, 28, 12, 14, 10, 10, 10]);
+  const kindWords = input.results.family === "altManager" ? "asset manager" : "conglomerate";
+  title(sheet, `${capitalize(kindWords)} deals`, "Each multiple is the financial adviser's, quoted in the target's merger filing.");
+  const deals = input.deals ? partsDeals(input.deals) : [];
+  if (!deals.length) {
+    setValue(sheet, "A4", `No verified ${kindWords} deal is saved yet, so no deal multiple values this company.`, { role: "note" });
+    return sheet;
+  }
+  let row = writeTable(sheet, 4, "Deals", "", { columns: DEAL_COLUMNS, rows: dealRows(deals) }) + 1;
+  setValue(sheet, `A${row}`, "Filings", { role: "subtitle", bold: true });
+  for (const deal of deals) {
+    row += 1;
+    setValue(sheet, `A${row}`, deal.target, { role: "label" });
+    setValue(sheet, `B${row}`, `${deal.filing.form}, filed ${deal.filing.filed}`, { role: "label" });
+    setValue(sheet, `C${row}`, deal.filing.url, { role: "note" });
+  }
+  return sheet;
+}
+
+const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** The parts workbook, with every formula evaluated: the sheets in the order of the operating workbook, cover first. */
 export function buildPartsWorkbook(input: PartsWorkbookInput): WorkbookModel {
   setDisplayCurrency(input.company.currency);
+  const layout = partsLayout(input.results);
+  const cover = buildKindCover({
+    company: input.company,
+    quote: input.quote,
+    price: input.results.price,
+    headline: input.results.headline,
+    liveHeadline: onSheet(PARTS_SHEET.value, at(V, layout.perShareRow)),
+    generatedOn: input.generatedOn,
+    sheets: [
+      [PARTS_SHEET.value, "Each part at its multiple, the bridge to equity per share, what the price implies, and the check against the app. Recalculates."],
+      [input.tabs.fourth, input.results.feeLbo ? "The fee business bought with debt, as the app computed it. Values." : "The holdings in the sum and by year, as the app computed them. Values."],
+      [PARTS_SHEET.comps, "The benchmarks each part's multiple is read from, the peers, and the cross-check. Values."],
+      [PARTS_SHEET.precedents, "Deals, each multiple quoted from the target's merger filing. Values."],
+      [PARTS_SHEET.segments, "The segments by fiscal year and their reconciliation to the consolidated figure. Values."],
+      [PARTS_SHEET.financials, "The three statements, from SEC filings. Values."],
+      [PARTS_SHEET.notes, "Sources, the grid, the memo's facts, the checks on the value, and what to know."],
+    ],
+  });
   return evaluateWorkbook({
     title: `${input.company.identity.name} valuation`,
     sheets: [
+      cover,
       buildSumOfParts(input),
-      buildSegments(input),
-      buildComps(input),
       input.results.feeLbo ? buildFeeLbo(input) : buildHoldings(input),
+      buildComps(input),
+      buildPrecedents(input),
+      buildSegments(input),
       buildStatementsSheet(input.company, PARTS_SHEET.financials, partsStatementLines(input.results.family), notAPartsStatementWords(input.results.family)),
       buildNotes(input),
     ],

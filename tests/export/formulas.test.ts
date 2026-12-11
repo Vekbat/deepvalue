@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { statistics } from "@/engines/shared/statistics";
 import { evaluateWorkbook } from "@/export/formulas";
 import { createSheet, setFormula, setValue, shown, type CellValue, type WorkbookModel } from "@/export/model";
 
@@ -87,6 +88,20 @@ describe("functions", () => {
   it("IRR finds the rate that returns the cash flows to zero", () => {
     // 100 out, 121 back in two years: 10% a year.
     expect(evaluate("IRR(A1:C1)", { A1: -100, B1: 0, C1: 121 })).toBeCloseTo(0.1, 4);
+  });
+
+  it("COUNT, MEDIAN and QUARTILE read only the numbers in a range, with quartiles as QUARTILE.INC and the engines give them", () => {
+    // A peer left out of a median is written as empty text; Excel's COUNT, MEDIAN and QUARTILE skip it, as here.
+    const peers = { A1: 12.4, B1: "", C1: 9.1, D1: 15.8, E1: 11 };
+    expect(evaluate("COUNT(A1:E1)", peers)).toBe(4);
+    const stats = statistics([12.4, 9.1, 15.8, 11])!;
+    expect(evaluate("MEDIAN(A1:E1)", peers)).toBe(stats.median);
+    expect(evaluate("QUARTILE(A1:E1,1)", peers)).toBe(stats.lowerQuartile);
+    expect(evaluate("QUARTILE(A1:E1,3)", peers)).toBe(stats.upperQuartile);
+    expect(evaluate("QUARTILE(A1:E1,0)", peers)).toBe(9.1);
+    expect(evaluate("MEDIAN(3,1,2)")).toBe(2);
+    expect(() => evaluate("MEDIAN(A1:B1)", { A1: "" })).toThrow(/MEDIAN has no numbers/);
+    expect(() => evaluate("QUARTILE(A1:B1,5)", { A1: 1, B1: 2 })).toThrow(/quartile from 0 to 4/);
   });
 
   it("names a function it does not know, rather than guessing", () => {

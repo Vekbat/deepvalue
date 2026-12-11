@@ -2,6 +2,7 @@
 
 import { Download } from "lucide-react";
 import { useState } from "react";
+import { insurerExportInput } from "@/export/kinds/buttonInputs";
 import { useInsurer } from "./useInsurer";
 
 type Status = "idle" | "working" | "failed";
@@ -18,7 +19,7 @@ const LABEL: Record<Status, string> = {
  * only when pressed.
  */
 export function InsurerExportButton() {
-  const { company, quote, results, context, notes, sources } = useInsurer();
+  const page = useInsurer();
   const [status, setStatus] = useState<Status>("idle");
 
   const run = async (): Promise<void> => {
@@ -26,15 +27,7 @@ export function InsurerExportButton() {
     setStatus("working");
     try {
       const [{ buildInsurerWorkbook, insurerWorkbookFileName }, { writeWorkbook }] = await Promise.all([import("@/export/kinds/insurer"), import("@/export/excel")]);
-      const input = {
-        company,
-        quote,
-        results,
-        peerFigures: context.reference.peerFigures,
-        notes,
-        savedData: sources.demoFinancials,
-        generatedOn: new Date().toISOString().slice(0, 10),
-      };
+      const input = insurerExportInput(page, new Date().toISOString().slice(0, 10));
       const bytes = await writeWorkbook(buildInsurerWorkbook(input));
       const url = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
       const link = document.createElement("a");

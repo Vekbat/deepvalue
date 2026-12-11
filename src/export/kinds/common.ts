@@ -1,0 +1,339 @@
+// =============================================================================
+// WHAT EVERY KIND'S WORKBOOK SHARES
+// The operating workbook (export/build.ts) is the standard: a cover that
+// states the value as exported and links to it recalculated, a key to how
+// figures are marked, the sheets in the order of the app's views, the value
+// sheet in live formulas with a check against the app, and notes that say
+// where every figure came from. A bank's, insurer's, REIT's or sum-of-the-parts
+// company's workbook builds its own value sheet and uses these for the rest:
+// the cover, the sources, and the peers' multiples a headline is read from,
+// written so that the quartiles and the value they give recalculate. Pure.
+// =============================================================================
+
+import type { CompanyFinancials } from "@/data/model";
+import type { MarketQuote } from "@/data/providers/types";
+import { moneyUnit } from "@/workspace/format";
+import { FORMAT, label, section, title, type ReferenceLine } from "../build";
+import { address, columnLetter, createSheet, onSheet, setFormula, setValue, type CellRole, type SheetModel } from "../model";
+
+/** What the page hands a kind's workbook beyond its results, where the page has it: each setting's basis and the reference rates. */
+export interface KindExportSources {
+  /** The starting assumptions' notes (the kind's defaults.notes). */
+  notes?: string[];
+  /** Each setting's basis, by setting (the kind's defaults.fieldNotes): written beside the setting's blue cell. */
+  fieldNotes?: Record<string, string>;
+  /** The reference figures the cost of equity rests on (the workspace's referenceNotes): the risk-free rate, the premium. */
+  referenceNotes?: ReferenceLine[];
+}
+
+/** The headline as the app gives it, with why its method fell back and what to know about it. */
+export interface ExportHeadline {
+  perShare: number | null;
+  method: string;
+  low?: number | null;
+  high?: number | null;
+  fellBack?: string | null;
+  caveat?: string | null;
+}
+
+/** Rows on every kind's cover, by meaning; values in column B (column C on the first row's central figure). */
+export const COVER_ROW = {
+  valueSection: 4,
+  asExported: 5,
+  liveSection: 7,
+  live: 8,
+  price: 9,
+  againstPrice: 10,
+  notes: 12,
+} as const;
+
+const capitalise = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+export interface CoverInput {
+  company: CompanyFinancials;
+  quote: MarketQuote | null;
+  /** The share price the valuation used (null when none). */
+  price: number | null;
+  headline: ExportHeadline;
+  /** The formula, on another sheet, of the headline as the workbook recalculates it. */
+  liveHeadline: string;
+  /** Each sheet after the cover, with what it holds, in order. */
+  sheets: [string, string][];
+  generatedOn: string;
+}
+
+/** The cover: the headline as exported (low, central, high), the same figure recalculated, the key, the sheets. */
+export function buildKindCover(input: CoverInput): SheetModel {
+  const { company, quote, headline, price } = input;
+  const sheet = createSheet("Cover", [60, 16, 16, 16]);
+  const R = COVER_ROW;
+  title(sheet, `${company.identity.name} (${company.identity.ticker})`, `DeepValue · exported ${input.generatedOn} · ${moneyUnit()} unless stated`);
+
+  section(sheet, R.valueSection, "Value per share", 4);
+  ["Low", "Central", "High"].forEach((text, i) => setValue(sheet, address(i + 2, R.valueSection), text, { role: "section", align: "right" }));
+  label(sheet, R.asExported, `${capitalise(headline.method)}, as exported`, { bold: true });
+  [headline.low ?? null, headline.perShare, headline.high ?? null].forEach((amount, i) =>
+    setValue(sheet, address(i + 2, R.asExported), amount ?? "—", { role: amount === null ? "missing" : "model", numFmt: FORMAT.perShare(), bold: i === 1, align: "right" }),
+  );
+
+  section(sheet, R.liveSection, "Live in this workbook", 4);
+  label(sheet, R.live, `${capitalise(headline.method)}, recalculated`, { bold: true });
+  setFormula(sheet, `B${R.live}`, input.liveHeadline, { role: "model", numFmt: FORMAT.perShare(), bold: true });
+  label(sheet, R.price, quote?.manual ? "Share price (entered by hand)" : "Share price");
+  setValue(sheet, `B${R.price}`, price ?? "—", { role: price === null ? "missing" : quote?.manual ? "input" : "reported", numFmt: FORMAT.perShare(), align: "right" });
+  label(sheet, R.againstPrice, "Value against the price");
+  if (price !== null) setFormula(sheet, `B${R.againstPrice}`, `IF(AND(B${R.price}>0,B${R.live}<>"—"),B${R.live}/B${R.price}-1,"—")`, { role: "model", numFmt: FORMAT.percent(1), align: "right" });
+  else setValue(sheet, `B${R.againstPrice}`, "—", { role: "missing", align: "right" });
+
+  let row = R.notes;
+  for (const note of [headline.fellBack, headline.caveat].filter((text): text is string => Boolean(text))) {
+    setValue(sheet, `A${row}`, note, { role: "note", wrap: true });
+    row += 1;
+  }
+  if (row > R.notes) row += 1;
+
+  section(sheet, row, "How figures are marked", 4);
+  row += 1;
+  const key: [CellRole, string][] = [
+    ["input", "An assumption you can change"],
+    ["reported", "Read from an SEC filing, or a market price"],
+    ["derived", "Derived from the filings"],
+    ["estimated", "Estimated: not stated in the filings; see the note beside it"],
+    ["model", "Computed, by a formula here or by the app"],
+  ];
+  for (const [role, meaning] of key) {
+    setValue(sheet, `A${row}`, meaning, { role: "label" });
+    // A number, not text, so Excel does not flag the sample as a number stored as text.
+    setValue(sheet, `B${row}`, 1234, { role, numFmt: FORMAT.millions });
+    row += 1;
+  }
+  row += 1;
+
+  section(sheet, row, "Sheets", 4);
+  row += 1;
+  for (const [name, purpose] of input.sheets) {
+    setValue(sheet, `A${row}`, `${name}: ${purpose}`, { role: "label" });
+    row += 1;
+  }
+  row += 1;
+  setValue(sheet, `A${row}`, "Educational tool. Not investment advice.", { role: "note", bold: true });
+  return sheet;
+}
+
+/**
+ * Where the figures come from, from `top` down in column A (and the reference rates' values in column B): the filings,
+ * the share price, the peers' saved prices, and the reference rates where the page passed them. Returns the next free row.
+ */
+export function writeSources(
+  sheet: SheetModel,
+  top: number,
+  input: { company: CompanyFinancials; quote: MarketQuote | null; savedData: boolean; peerPrices?: { ticker: string; priceAsOf: string | null }[]; referenceNotes?: ReferenceLine[] },
+  width: number,
+): number {
+  const { company, quote } = input;
+  let row = top;
+  section(sheet, row, "Sources", width);
+  row += 1;
+  setValue(sheet, `A${row}`, `Company filings on SEC EDGAR, ${input.savedData ? "saved" : "retrieved"} ${company.source.retrievedAt.slice(0, 10)}. CIK ${company.identity.cik}.`, { role: "note", wrap: true });
+  row += 1;
+  setValue(sheet, `A${row}`, quote ? `Share price: ${quote.manual ? "entered by hand" : `${quote.source}, ${quote.asOf}`}.` : "Share price: none available.", { role: "note", wrap: true });
+  row += 1;
+  const peers = input.peerPrices ?? [];
+  if (peers.length) {
+    const dates = [...new Set(peers.map((peer) => peer.priceAsOf ?? "undated"))].sort();
+    setValue(sheet, `A${row}`, `Peers' multiples: each peer's own filings at the app's saved share price (${dates.join(", ")}): ${peers.map((peer) => peer.ticker).join(", ")}.`, { role: "note", wrap: true });
+    row += 1;
+  }
+  for (const reference of input.referenceNotes ?? []) {
+    setValue(sheet, `A${row}`, `${reference.label}: ${reference.source}, ${reference.asOf}. ${reference.url}`, { role: "note", wrap: true });
+    setValue(sheet, `B${row}`, reference.value, { role: "reported", numFmt: reference.label.toLowerCase().includes("beta") ? "0.00" : FORMAT.percent(2) });
+    row += 1;
+  }
+  return row + 1;
+}
+
+/** One figure of the company's own that a peer multiple is applied to. */
+export interface BaseFigure {
+  key: string;
+  label: string;
+  /** A constant (in the sheet's units) or a formula. */
+  value?: number | null;
+  formula?: string;
+  role: CellRole;
+  numFmt: string;
+  note?: string;
+}
+
+/** One peer multiple: the peers' figures in a column, and the value per share their quartiles give. */
+export interface LiveMultiple {
+  id: string;
+  label: string;
+  /** Decimal places the app shows the multiple with. */
+  decimals: number;
+  /** The formula of the figure the multiple is applied to, from the base figures' cells (by key). */
+  base: (cells: Record<string, string>) => string;
+  baseLabel: string;
+  baseFormat: string;
+  /** Value per share at a multiple (a cell or a formula), from the base cell and the figures' cells. Default: multiple × base. */
+  perShare?: (multiple: string, base: string, cells: Record<string, string>) => string;
+  /** Fewest peers the multiple needs (the engines' minimum). */
+  minimum: number;
+}
+
+/** A peer's row: each multiple's figure (a number counted in its column; text for one left out, saying why) and its source. */
+export interface LivePeer {
+  label: string;
+  values: Record<string, number | string | null>;
+  source: string;
+}
+
+/** The cells of one multiple's block, each qualified with its sheet's name so another sheet can read it. */
+export interface LiveMultipleCells {
+  count: string;
+  low: string;
+  mid: string;
+  high: string;
+  base: string;
+  /** Per share at the lower quartile, the median and the upper quartile. */
+  perShare: { low: string; mid: string; high: string };
+  /** True in Excel when the multiple gives a value: enough peers and a positive base. */
+  gives: string;
+}
+
+const qualified = (sheet: SheetModel, cell: string): string => onSheet(sheet.name, cell.replace(/\$/g, ""));
+
+/**
+ * The peers' multiples a value is read from, as values, with their count, quartiles and the value per share they give
+ * written as formulas (COUNT, QUARTILE, MEDIAN), so a peer's figure typed over in Excel moves the value. A peer left out
+ * of a multiple, as the app leaves it out, holds text saying why, which the functions skip. Returns the cells and the
+ * next free row.
+ */
+export function writeLiveMultiples(
+  sheet: SheetModel,
+  top: number,
+  heading: string,
+  description: string,
+  figures: BaseFigure[],
+  multiples: LiveMultiple[],
+  peers: LivePeer[],
+): { next: number; cells: Record<string, LiveMultipleCells>; figureCells: Record<string, string> } {
+  const last = multiples.length + 2;
+  const sourceColumn = columnLetter(last);
+  let row = top;
+  section(sheet, row, heading, last);
+  row += 1;
+  setValue(sheet, `A${row}`, description, { role: "note" });
+  row += 1;
+
+  const figureCells: Record<string, string> = {};
+  for (const figure of figures) {
+    label(sheet, row, figure.label);
+    const at = `$B$${row}`;
+    figureCells[figure.key] = at;
+    if (figure.formula !== undefined) setFormula(sheet, `B${row}`, figure.formula, { role: "model", numFmt: figure.numFmt });
+    else setValue(sheet, `B${row}`, figure.value ?? null, figure.value === null || figure.value === undefined ? { role: "missing" } : { role: figure.role, numFmt: figure.numFmt });
+    if (figure.note) setValue(sheet, `${sourceColumn}${row}`, figure.note, { role: "note" });
+    row += 1;
+  }
+  row += 1;
+
+  setValue(sheet, `A${row}`, "Peer", { role: "header" });
+  multiples.forEach((multiple, i) => setValue(sheet, address(i + 2, row), multiple.label, { role: "header", align: "right" }));
+  setValue(sheet, `${sourceColumn}${row}`, "Source", { role: "header" });
+  row += 1;
+  const first = row;
+  for (const peer of peers) {
+    label(sheet, row, peer.label);
+    multiples.forEach((multiple, i) => {
+      const value = peer.values[multiple.id] ?? null;
+      const at = address(i + 2, row);
+      if (typeof value === "number") setValue(sheet, at, value, { role: "model", numFmt: FORMAT.multiple(multiple.decimals) });
+      else setValue(sheet, at, value ?? "—", { role: "missing", align: "right" });
+    });
+    setValue(sheet, `${sourceColumn}${row}`, peer.source, { role: "note" });
+    row += 1;
+  }
+  const lastPeer = row - 1;
+
+  const cells: Record<string, LiveMultipleCells> = {};
+  const rows = { count: row, low: row + 1, mid: row + 2, high: row + 3, base: row + 4, perLow: row + 5, perMid: row + 6, perHigh: row + 7 };
+  label(sheet, rows.count, "Peers counted", { ruleAbove: true });
+  label(sheet, rows.low, "Lower quartile");
+  label(sheet, rows.mid, "Median", { bold: true });
+  label(sheet, rows.high, "Upper quartile");
+  label(sheet, rows.base, "Applied to: the company's own figure");
+  label(sheet, rows.perLow, "Value per share at the lower quartile");
+  label(sheet, rows.perMid, "Value per share at the median", { bold: true });
+  label(sheet, rows.perHigh, "Value per share at the upper quartile");
+  multiples.forEach((multiple, i) => {
+    const column = columnLetter(i + 2);
+    const range = peers.length ? `${column}${first}:${column}${lastPeer}` : null;
+    const count = `${column}${rows.count}`;
+    const base = `${column}${rows.base}`;
+    const enough = `${count}>=${multiple.minimum}`;
+    const multipleFormat = FORMAT.multiple(multiple.decimals);
+    setFormula(sheet, count, range ? `COUNT(${range})` : "0", { role: "model", numFmt: "0", ruleAbove: true });
+    const stat = (r: number, fn: string, bold = false): void =>
+      setFormula(sheet, `${column}${r}`, range ? `IF(${enough},${fn},"—")` : '"—"', { role: "model", numFmt: multipleFormat, align: "right", bold });
+    stat(rows.low, `QUARTILE(${range},1)`);
+    stat(rows.mid, `MEDIAN(${range})`, true);
+    stat(rows.high, `QUARTILE(${range},3)`);
+    setFormula(sheet, base, multiple.base(figureCells), { role: "model", numFmt: multiple.baseFormat });
+    setValue(sheet, `${sourceColumn}${rows.base}`, multiples.map((m) => `${m.label}: ${m.baseLabel}`).join("; "), { role: "note" });
+    const gives = `AND(${enough},${base}>0)`;
+    const perShare = (statCell: string): string => (multiple.perShare ? multiple.perShare(statCell, base, figureCells) : `${statCell}*${base}`);
+    const value = (r: number, statRow: number, bold = false): void =>
+      setFormula(sheet, `${column}${r}`, range ? `IF(${gives},${perShare(`${column}${statRow}`)},"—")` : '"—"', { role: "model", numFmt: FORMAT.perShare(), align: "right", bold });
+    value(rows.perLow, rows.low);
+    value(rows.perMid, rows.mid, true);
+    value(rows.perHigh, rows.high);
+    const q = (cell: string): string => qualified(sheet, cell);
+    cells[multiple.id] = {
+      count: q(count),
+      low: q(`${column}${rows.low}`),
+      mid: q(`${column}${rows.mid}`),
+      high: q(`${column}${rows.high}`),
+      base: q(base),
+      perShare: { low: q(`${column}${rows.perLow}`), mid: q(`${column}${rows.perMid}`), high: q(`${column}${rows.perHigh}`) },
+      gives: `AND(${q(count)}>=${multiple.minimum},${q(base)}>0)`,
+    };
+  });
+  return { next: rows.perHigh + 2, cells, figureCells };
+}
+
+/** Rows of the check block every value sheet ends with, from its section row. */
+export const HEADLINE_CHECK_OFFSET = { section: 0, method: 1, live: 2, app: 3, difference: 4 } as const;
+
+/**
+ * The headline check: the lead method in words, the headline recalculated (a formula the kind gives: its value sheet's
+ * figure, or the peers' median value with the same fallback the app takes), the headline in the app at export, and the
+ * difference, zero until an input is changed. Values in the given column. Returns the headline cell's address.
+ */
+export function writeHeadlineCheck(sheet: SheetModel, top: number, column: string, headline: ExportHeadline, formula: string, width: number): string {
+  const O = HEADLINE_CHECK_OFFSET;
+  const at = (offset: number): string => `${column}${top + offset}`;
+  section(sheet, top + O.section, "Headline, checked against the app", width);
+  label(sheet, top + O.method, "Method the value leads with");
+  setValue(sheet, at(O.method), capitalise(headline.method), { role: "label", align: "right" });
+  label(sheet, top + O.live, "Headline value per share, recalculated", { bold: true });
+  setFormula(sheet, at(O.live), formula, { role: "model", numFmt: FORMAT.perShare(), bold: true });
+  label(sheet, top + O.app, "Headline value per share in the app when exported");
+  setValue(sheet, at(O.app), headline.perShare, headline.perShare === null ? { role: "missing" } : { role: "model", numFmt: FORMAT.perShare() });
+  label(sheet, top + O.difference, "Difference (zero until an input is changed)");
+  setFormula(sheet, at(O.difference), `IF(OR(${at(O.live)}="—",${at(O.app)}=""),"—",${at(O.live)}-${at(O.app)})`, { role: "model", numFmt: FORMAT.perShare() });
+  return at(O.live);
+}
+
+/** Where a peer's multiples come from: its own filings at its saved price, with the price and its date where saved. */
+export function savedPriceWords(saved: { price: number | null; priceAsOf: string | null } | undefined): string {
+  if (!saved || saved.price === null || !Number.isFinite(saved.price)) return "Its own filings at the app's saved share price";
+  return `Its own filings at its saved share price, $${saved.price.toFixed(2)}${saved.priceAsOf ? ` on ${saved.priceAsOf}` : ""}`;
+}
+
+/**
+ * Where each input comes from, in the given column beside it: for a setting, its basis as the page states it (the
+ * page's field notes, by key), else the words given; for a figure (no key), the words given.
+ */
+export function writeBases(sheet: SheetModel, column: string, fieldNotes: Record<string, string> | undefined, rows: [row: number, key: string | null, words: string][]): void {
+  for (const [row, key, words] of rows) setValue(sheet, `${column}${row}`, (key ? fieldNotes?.[key] : undefined) ?? words, { role: "note" });
+}

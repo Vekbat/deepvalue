@@ -2,6 +2,7 @@
 
 import { Download } from "lucide-react";
 import { useState } from "react";
+import { reitExportInput } from "@/export/kinds/buttonInputs";
 import { useReit } from "./useReit";
 
 type Status = "idle" | "working" | "failed";
@@ -14,7 +15,7 @@ const LABEL: Record<Status, string> = {
 
 /** Downloads the open REIT as one workbook: a live net asset value sheet, the REIT lines and the statements. */
 export function ReitExportButton() {
-  const { company, quote, results, notes, sources } = useReit();
+  const page = useReit();
   const [status, setStatus] = useState<Status>("idle");
 
   const run = async (): Promise<void> => {
@@ -22,7 +23,7 @@ export function ReitExportButton() {
     setStatus("working");
     try {
       const [{ buildReitWorkbook, reitWorkbookFileName }, { writeWorkbook }] = await Promise.all([import("@/export/kinds/reit"), import("@/export/excel")]);
-      const input = { company, quote, results, notes, generatedOn: new Date().toISOString().slice(0, 10), savedData: sources.demoFinancials };
+      const input = reitExportInput(page, new Date().toISOString().slice(0, 10));
       const bytes = await writeWorkbook(buildReitWorkbook(input));
       const url = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
       const link = document.createElement("a");

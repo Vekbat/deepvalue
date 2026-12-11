@@ -13,7 +13,11 @@
 import { BASIS_WORDS, CAPITAL_WORDS, capitalize } from "@/components/tabs/insurer/cells";
 import {
   compsImpliedRows,
+  DEAL_COLUMNS,
+  dealRows,
   IMPLIED_COLUMNS,
+  insurerDeals,
+  precedentImpliedRows,
   INSURER_STATEMENT_LINES,
   insurerLinesTable,
   NOT_AN_INSURER_STATEMENT_WORDS,
@@ -23,16 +27,29 @@ import {
 import { capitalPositionRows, capitalRuleTable, investmentTable, payoutRows, POSITION_COLUMN, STATED_COLUMNS, statedRatioRows, underwritingTable } from "@/components/tabs/insurer/underwritingTables";
 import { buildUpTable, SUMMARY_COLUMN } from "@/components/tabs/insurer/valueTables";
 import type { CompanyFinancials } from "@/data/model";
+import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
+import { MINIMUM_PEERS } from "@/engines/equity/relative";
 import { kindWarnings } from "@/workspace/kinds";
 import { insurerSpec, type InsurerResults } from "@/workspace/kinds/insurer";
 import type { KindPeerFigures } from "@/workspace/kinds/types";
-import { moneyUnit, setDisplayCurrency } from "@/workspace/format";
+import { money, moneyMillions, moneyUnit, setDisplayCurrency } from "@/workspace/format";
 import { buildStatementsSheet, FORMAT, label, section, title, writeTable } from "../build";
 import { evaluateWorkbook } from "../formulas";
-import { address, columnLetter, createSheet, setFormula, setValue, type CellStyle, type SheetModel, type WorkbookModel } from "../model";
+import {
+  buildKindCover,
+  HEADLINE_CHECK_OFFSET,
+  savedPriceWords,
+  writeBases,
+  writeHeadlineCheck,
+  writeLiveMultiples,
+  writeSources,
+  type KindExportSources,
+  type LiveMultipleCells,
+} from "./common";
+import { address, columnLetter, createSheet, onSheet, setFormula, setValue, type CellStyle, type SheetModel, type WorkbookModel } from "../model";
 
-export interface InsurerWorkbookInput {
+export interface InsurerWorkbookInput extends KindExportSources {
   company: CompanyFinancials;
   quote: MarketQuote | null;
   results: InsurerResults;
@@ -43,12 +60,16 @@ export interface InsurerWorkbookInput {
   savedData: boolean;
   /** ISO date of the export; passed in so the builder stays pure. */
   generatedOn: string;
+  /** The insurer deals the page reads (context.deals); without them the Precedents sheet holds the implied values only. */
+  deals?: KindDeal[];
 }
 
 export const INSURER_SHEET = {
+  cover: "Cover",
   value: "Excess return",
   underwriting: "Underwriting",
   comps: "Comps",
+  precedents: "Precedents",
   lines: "Insurer lines",
   financials: "Financials",
   notes: "Notes",
@@ -108,13 +129,14 @@ export const ER_ROW = {
   checkSection: 56,
   appValue: 57,
   difference: 58,
+  headlineCheck: 60,
 } as const;
 
 /** The first year's column: C. */
 const FIRST_YEAR_COLUMN = 3;
 const B = (row: number): string => `$B$${row}`;
 
-function buildExcessReturn(input: InsurerWorkbookInput): SheetModel {
+function buildExcessReturn(input: InsurerWorkbookInput, comps: Record<string, LiveMultipleCells>): SheetModel {
   const { results, company, quote } = input;
   const er = results.excessReturn;
   const s = results.settings;
@@ -139,6 +161,21 @@ function buildExcessReturn(input: InsurerWorkbookInput): SheetModel {
   const targetFormat = premiums ? FORMAT.multiple(2) : FORMAT.percent(2);
   const base = pos?.base ?? (f ? (premiums ? f.current.premiumsEarned : f.current.assetsNetOfSeparateAccounts) : null);
   section(sheet, ER_ROW.inputs, "Inputs", 2 + years);
+  setValue(sheet, `C${ER_ROW.inputs}`, "Where it comes from", { role: "section" });
+  const period = f?.current.label ?? "the latest period";
+  writeBases(sheet, "C", input.fieldNotes, [
+    [ER_ROW.equity, null, `${capitalize(words.book)} at ${period}, from the balance sheet; Insurer lines sheet.`],
+    [ER_ROW.capitalBase, null, premiums ? "Premiums earned over the last twelve months, from the income statement; Insurer lines sheet." : "Total assets less separate account assets, from the balance sheet; Insurer lines sheet."],
+    [ER_ROW.target, "capitalTarget", `The ${capital.label.toLowerCase()} the payout holds.`],
+    [ER_ROW.addExcess, "addExcessCapital", "1: equity above the target is valued once, at face, as the app values it; a shortfall is shown, not taken off. 0 leaves it out."],
+    [ER_ROW.shares, null, "Shares outstanding at the latest balance sheet date."],
+    [ER_ROW.costOfEquity, "costOfEquity", "CAPM on the peers' levered beta."],
+    [ER_ROW.startingReturn, "startingReturn", "Measured from the filings."],
+    [ER_ROW.terminalReturn, "terminalReturn", "The return the insurer settles at."],
+    [ER_ROW.holdYears, "holdYears", "Years at the starting return."],
+    [ER_ROW.growth, "growth", "The book grows at this rate; the rest of earnings is paid out."],
+    [ER_ROW.terminalGrowth, "terminalGrowth", "The app's terminal growth."],
+  ]);
   value(ER_ROW.equity, capitalize(words.book), m(results.equity), { role: "derived", numFmt: FORMAT.millions });
   value(ER_ROW.capitalBase, premiums ? "Premiums earned, latest twelve months" : "Total assets less separate account assets", m(base), { role: "derived", numFmt: FORMAT.millions });
   value(ER_ROW.target, `${capital.label} target`, s.capitalTarget, { role: "input", numFmt: targetFormat });
@@ -250,6 +287,11 @@ function buildExcessReturn(input: InsurerWorkbookInput): SheetModel {
   setValue(sheet, `B${ER_ROW.appValue}`, er.ok ? er.perShare : null, er.ok && er.perShare !== null ? { role: "model", numFmt: FORMAT.perShare() } : { role: "missing" });
   label(sheet, ER_ROW.difference, "Difference (zero until an input is changed)");
   setFormula(sheet, `B${ER_ROW.difference}`, `B${ER_ROW.perShare}-B${ER_ROW.appValue}`, { role: "model", numFmt: FORMAT.perShare() });
+
+  // The headline: the excess return, or the peers' median P/E on the insurer's own earnings per share where it leads
+  // with P/E, falling back to the excess return where too few peers have one, as the app does (headlineOf).
+  const pe = comps.priceEarnings;
+  writeHeadlineCheck(sheet, ER_ROW.headlineCheck, "B", results.headline, s.headline === "priceEarnings" && pe ? `IF(${pe.gives},${pe.perShare.mid},B${ER_ROW.perShare})` : `B${ER_ROW.perShare}`, 2 + years);
   return sheet;
 }
 
@@ -287,7 +329,7 @@ function buildUnderwriting(input: InsurerWorkbookInput): SheetModel {
   return sheet;
 }
 
-function buildComps(input: InsurerWorkbookInput): SheetModel {
+function buildComps(input: InsurerWorkbookInput): { sheet: SheetModel; cells: Record<string, LiveMultipleCells> } {
   const { results, company, quote, peerFigures } = input;
   const sheet = createSheet(INSURER_SHEET.comps, [46, 12, 12, 12, 12, 12, 12, 12]);
   sheet.frozen = { rows: 0, columns: 1 };
@@ -301,7 +343,55 @@ function buildComps(input: InsurerWorkbookInput): SheetModel {
     row += 2;
   }
   const implied = compsImpliedRows(results);
-  if (implied.length) writeTable(sheet, row + 1, "Value implied by the peers' multiples", "$ a share", { columns: IMPLIED_COLUMNS, rows: implied });
+  if (implied.length) row = writeTable(sheet, row + 1, "Value implied by the peers' multiples", `${money()} a share`, { columns: IMPLIED_COLUMNS, rows: implied });
+
+  // The P/E the value can lead with, live: every peer counts in it, insurer or not (an earnings multiple reads the same
+  // for any company), as the app counts them (insurerComps).
+  const f = results.figures;
+  const m = (value: number | null | undefined): number | null => (typeof value === "number" && Number.isFinite(value) ? value / MILLION : null);
+  const counted = (value: number | null | undefined): number | string => (typeof value === "number" && Number.isFinite(value) ? (value > 0 ? value : "Not positive") : "—");
+  const live = writeLiveMultiples(
+    sheet,
+    row + 1,
+    "The peers' P/E, live",
+    `Quartiles as the app takes them, of every peer with a positive P/E (at least ${MINIMUM_PEERS}), applied to the insurer's own earnings per diluted share. Type over a peer's P/E and the value moves.`,
+    [
+      { key: "netIncome", label: `Net income to common, ${f?.current.label ?? "latest period"} (${moneyMillions()})`, value: m(f?.netIncomeToCommon), role: "derived", numFmt: FORMAT.millions, note: "Net income less preferred dividends; Insurer lines sheet" },
+      { key: "dilutedShares", label: "Diluted shares (millions)", value: m(f?.dilutedShares), role: "reported", numFmt: FORMAT.shares },
+    ],
+    [{ id: "priceEarnings", label: "P / E", decimals: 1, baseLabel: "earnings per diluted share", base: (c) => `IF(${c.dilutedShares}>0,${c.netIncome}/${c.dilutedShares},0)`, baseFormat: FORMAT.perShare(), minimum: MINIMUM_PEERS }],
+    results.comps.peers.map((peer) => ({
+      label: `${peer.name} (${peer.ticker})${peer.kind === "insurer" ? "" : `, ${peer.kind}`}`,
+      values: { priceEarnings: counted(peer.figures.priceEarnings) },
+      source: savedPriceWords(peerFigures[peer.ticker.toUpperCase()]),
+    })),
+  );
+  return { sheet, cells: live.cells };
+}
+
+/** The deals of the insurer's line and their multiples applied to the company, as the page shows them; values. */
+function buildPrecedents(input: InsurerWorkbookInput): SheetModel {
+  const sheet = createSheet(INSURER_SHEET.precedents, [40, 14, 28, 12, 18, 10, 12, 10]);
+  title(sheet, "Insurer deals", `Each multiple is the financial adviser's, quoted in the target's merger filing. Deal value in ${moneyMillions()}.`);
+  let row = 4;
+  const implied = precedentImpliedRows(input.results);
+  if (implied.length) row = writeTable(sheet, row, "Value implied by the deals of the insurer's line", `${money()} a share`, { columns: IMPLIED_COLUMNS, rows: implied }) + 1;
+  else {
+    setValue(sheet, `A${row}`, "No deal of the insurer's line states a multiple the company can be valued on.", { role: "note" });
+    row += 2;
+  }
+  if (!input.deals) {
+    setValue(sheet, `A${row}`, "The deals themselves are on the page's Precedents tab.", { role: "note" });
+    return sheet;
+  }
+  row = writeTable(sheet, row, "Deals", "", { columns: DEAL_COLUMNS, rows: dealRows(input.deals) }) + 1;
+  setValue(sheet, `A${row}`, "Filings", { role: "subtitle", bold: true });
+  for (const deal of insurerDeals(input.deals)) {
+    row += 1;
+    setValue(sheet, `A${row}`, deal.target, { role: "label" });
+    setValue(sheet, `B${row}`, `${deal.filing.form}, filed ${deal.filing.filed}`, { role: "label" });
+    setValue(sheet, `C${row}`, deal.filing.url, { role: "note" });
+  }
   return sheet;
 }
 
@@ -320,13 +410,18 @@ function buildNotes(input: InsurerWorkbookInput): SheetModel {
   const { company, quote, results } = input;
   const sheet = createSheet(INSURER_SHEET.notes, [44, 110]);
   title(sheet, "Sources and notes", `${company.identity.name} (${company.identity.ticker})`);
-  let row = 4;
-  section(sheet, row, "Sources", 2);
-  row += 1;
-  setValue(sheet, `A${row}`, `Company filings on SEC EDGAR, ${input.savedData ? "saved" : "retrieved"} ${company.source.retrievedAt.slice(0, 10)}. CIK ${company.identity.cik}.`, { role: "note", wrap: true });
-  row += 1;
-  setValue(sheet, `A${row}`, quote ? `Share price: ${quote.manual ? "entered by hand" : `${quote.source}, ${quote.asOf}`}.` : "Share price: none available.", { role: "note", wrap: true });
-  row += 2;
+  let row = writeSources(
+    sheet,
+    4,
+    {
+      company,
+      quote,
+      savedData: input.savedData,
+      peerPrices: results.comps.peers.map((peer) => ({ ticker: peer.ticker, priceAsOf: input.peerFigures[peer.ticker.toUpperCase()]?.priceAsOf ?? null })),
+      referenceNotes: input.referenceNotes,
+    },
+    2,
+  );
   section(sheet, row, "The facts a memo is written from", 2);
   row += 1;
   // Every fact, figures and sentences alike, by group: the page sets the sentences apart, the workbook has the room.
@@ -351,8 +446,19 @@ function buildNotes(input: InsurerWorkbookInput): SheetModel {
   row += 1;
   section(sheet, row, "What to know about this company's figures", 2);
   row += 1;
-  for (const note of [...kindWarnings("insurer", company.warnings).shown.filter((warning) => !warning.code.endsWith("-not-possible")).map((warning) => warning.message), ...results.notes, ...input.notes]) {
+  for (const note of new Set([...kindWarnings("insurer", company.warnings).shown.filter((warning) => !warning.code.endsWith("-not-possible")).map((warning) => warning.message), ...results.notes, ...input.notes])) {
     setValue(sheet, `A${row}`, note, { role: "note", wrap: true });
+    row += 1;
+  }
+  row += 1;
+  section(sheet, row, "Method", 2);
+  row += 1;
+  for (const line of [
+    "The Excess return sheet is written in formulas that mirror the app's model (engines/equity/excessReturn.ts and the insurer capital rule); its check rows compare it with the app's own value at export.",
+    "Where the insurer leads with P/E, the Comps sheet's live block holds the peers' P/E as values and their quartiles as formulas, and the headline is the median's value per share.",
+    "The Underwriting, Precedents, Insurer lines and Financials sheets hold values as the app computed them.",
+  ]) {
+    setValue(sheet, `A${row}`, line, { role: "note", wrap: true });
     row += 1;
   }
   row += 1;
@@ -360,12 +466,40 @@ function buildNotes(input: InsurerWorkbookInput): SheetModel {
   return sheet;
 }
 
-/** The insurer's workbook, with every formula evaluated. */
+/** The insurer's workbook, with every formula evaluated: the sheets in the order of the operating workbook, cover first. */
 export function buildInsurerWorkbook(input: InsurerWorkbookInput): WorkbookModel {
   setDisplayCurrency(input.company.currency);
+  const comps = buildComps(input);
+  const value = buildExcessReturn(input, comps.cells);
+  const cover = buildKindCover({
+    company: input.company,
+    quote: input.quote,
+    price: input.results.price,
+    headline: input.results.headline,
+    liveHeadline: onSheet(INSURER_SHEET.value, `B${ER_ROW.headlineCheck + HEADLINE_CHECK_OFFSET.live}`),
+    generatedOn: input.generatedOn,
+    sheets: [
+      [INSURER_SHEET.value, "The excess return on book in formulas, and the headline checked against the app. Recalculates."],
+      [INSURER_SHEET.underwriting, "The underwriting, the investments, the capital against the target and the buyback capacity, as the app computed them. Values."],
+      [INSURER_SHEET.comps, "The peers and their multiples, and the peers' P/E, live. Recalculates."],
+      [INSURER_SHEET.precedents, "Insurer deals and the values they imply, each multiple quoted from the target's merger filing. Values."],
+      [INSURER_SHEET.lines, "The insurer lines by fiscal year, from SEC filings. Values."],
+      [INSURER_SHEET.financials, "The three statements, from SEC filings. Values."],
+      [INSURER_SHEET.notes, "Sources, the memo's facts, the checks on the value, and what to know."],
+    ],
+  });
   return evaluateWorkbook({
     title: `${input.company.identity.name} valuation`,
-    sheets: [buildExcessReturn(input), buildUnderwriting(input), buildComps(input), buildLines(input), buildStatementsSheet(input.company, INSURER_SHEET.financials, INSURER_STATEMENT_LINES, `${NOT_AN_INSURER_STATEMENT_WORDS}, as an insurer does not carry them`), buildNotes(input)],
+    sheets: [
+      cover,
+      value,
+      buildUnderwriting(input),
+      comps.sheet,
+      buildPrecedents(input),
+      buildLines(input),
+      buildStatementsSheet(input.company, INSURER_SHEET.financials, INSURER_STATEMENT_LINES, `${NOT_AN_INSURER_STATEMENT_WORDS}, as an insurer does not carry them`),
+      buildNotes(input),
+    ],
   });
 }
 
