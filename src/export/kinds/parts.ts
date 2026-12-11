@@ -26,9 +26,10 @@ import { moneyUnit, setDisplayCurrency } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
 import { buildStatementsSheet, FORMAT, label, section, title, writeTable } from "../build";
 import { evaluateWorkbook } from "../formulas";
+import { type KindExportSources } from "./common";
 import { address, columnLetter, createSheet, setFormula, setValue, type CellRole, type SheetModel, type WorkbookModel } from "../model";
 
-export interface PartsWorkbookInput {
+export interface PartsWorkbookInput extends KindExportSources {
   company: CompanyFinancials;
   quote: MarketQuote | null;
   results: PartsResults;

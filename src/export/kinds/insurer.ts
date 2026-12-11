@@ -30,9 +30,10 @@ import type { KindPeerFigures } from "@/workspace/kinds/types";
 import { moneyUnit, setDisplayCurrency } from "@/workspace/format";
 import { buildStatementsSheet, FORMAT, label, section, title, writeTable } from "../build";
 import { evaluateWorkbook } from "../formulas";
+import { type KindExportSources } from "./common";
 import { address, columnLetter, createSheet, setFormula, setValue, type CellStyle, type SheetModel, type WorkbookModel } from "../model";
 
-export interface InsurerWorkbookInput {
+export interface InsurerWorkbookInput extends KindExportSources {
   company: CompanyFinancials;
   quote: MarketQuote | null;
   results: InsurerResults;

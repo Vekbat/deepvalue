@@ -28,14 +28,16 @@ import {
 import type { CompanyFinancials } from "@/data/model";
 import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
+import { capitalAdded } from "@/engines/equity/bank";
 import type { BankResults } from "@/workspace/kinds/bank";
 import type { KindPeerFigures } from "@/workspace/kinds/types";
 import { money, moneyUnit, setDisplayCurrency } from "@/workspace/format";
 import { buildStatementsSheet, label, section, title, writeTable } from "../build";
 import { evaluateWorkbook } from "../formulas";
+import { type KindExportSources } from "./common";
 import { address, columnLetter, createSheet, setFormula, setValue, type CellStyle, type SheetModel, type WorkbookModel } from "../model";
 
-export interface BankWorkbookInput {
+export interface BankWorkbookInput extends KindExportSources {
   company: CompanyFinancials;
   quote: MarketQuote | null;
   results: BankResults;
@@ -44,6 +46,8 @@ export interface BankWorkbookInput {
   deals: KindDeal[];
   /** ISO date of the export; passed in so the builder stays pure. */
   generatedOn: string;
+  /** True when the statements are saved data rather than a live read of SEC EDGAR (the page's sources.demoFinancials). */
+  savedData?: boolean;
 }
 
 export const BANK_SHEET = {
@@ -74,52 +78,55 @@ export const ER_ROW = {
   tce: 5,
   cet1Capital: 6,
   rwa: 7,
-  target: 8,
-  addExcess: 9,
-  shares: 10,
-  costOfEquity: 11,
-  startingReturn: 12,
-  terminalReturn: 13,
-  holdYears: 14,
-  fadeEndYear: 15,
-  growth: 16,
-  terminalGrowth: 17,
-  derivedSection: 19,
-  excessCapital: 20,
-  bookHeld: 21,
-  yearSection: 23,
-  year: 24,
-  period: 25,
-  openingBook: 26,
-  rotce: 27,
-  earnings: 28,
-  retained: 29,
-  distributions: 30,
-  closingBook: 31,
-  excessReturn: 32,
-  discount: 33,
-  pvExcess: 34,
-  pvDistributions: 35,
-  terminalSection: 37,
-  multipleOfBook: 38,
-  bookAtEnd: 39,
-  terminalExcess: 40,
-  pvTerminal: 41,
-  valueSection: 43,
-  valueBook: 44,
-  valueExcessCapital: 45,
-  valueExplicit: 46,
-  valueTerminal: 47,
-  equityValue: 48,
-  valueShares: 49,
-  perShare: 50,
-  ddmEquity: 51,
-  ddmPerShare: 52,
-  sharePrice: 53,
-  againstPrice: 54,
-  checkSection: 56,
-  appValue: 57,
-  difference: 58,
+  required: 8,
+  target: 9,
+  addExcess: 10,
+  shares: 11,
+  costOfEquity: 12,
+  startingReturn: 13,
+  terminalReturn: 14,
+  holdYears: 15,
+  fadeEndYear: 16,
+  growth: 17,
+  terminalGrowth: 18,
+  derivedSection: 20,
+  excessOverTarget: 21,
+  excessCapital: 22,
+  bookHeld: 23,
+  yearSection: 25,
+  year: 26,
+  period: 27,
+  openingBook: 28,
+  rotce: 29,
+  earnings: 30,
+  retained: 31,
+  distributions: 32,
+  closingBook: 33,
+  excessReturn: 34,
+  discount: 35,
+  pvExcess: 36,
+  pvDistributions: 37,
+  terminalSection: 39,
+  multipleOfBook: 40,
+  bookAtEnd: 41,
+  terminalExcess: 42,
+  pvTerminal: 43,
+  valueSection: 45,
+  valueBook: 46,
+  valueExcessCapital: 47,
+  valueExplicit: 48,
+  valueTerminal: 49,
+  equityValue: 50,
+  valueShares: 51,
+  perShare: 52,
+  ddmEquity: 53,
+  ddmPerShare: 54,
+  sharePrice: 55,
+  againstPrice: 56,
+  checkSection: 58,
+  appValue: 59,
+  difference: 60,
+  headlineCheck: 62,
 } as const;
 
 /** The first year's column: C. */
@@ -149,8 +156,14 @@ function buildExcessReturn(input: BankWorkbookInput): SheetModel {
   value(ER_ROW.tce, "Tangible common equity", m(f?.tangibleCommonEquity), { role: "derived", numFmt: FORMAT.millions });
   value(ER_ROW.cet1Capital, "CET1 capital", m(pos?.held ?? null), { role: "reported", numFmt: FORMAT.millions });
   value(ER_ROW.rwa, "Risk-weighted assets", m(pos?.base ?? null), { role: "reported", numFmt: FORMAT.millions });
+  value(ER_ROW.required, "CET1 ratio the regulator requires", f?.requiredCet1Ratio ?? null, { role: "reported", numFmt: FORMAT.percent(2) });
   value(ER_ROW.target, "CET1 target", pos ? s.capitalTarget : null, { role: "input", numFmt: FORMAT.percent(2) });
-  value(ER_ROW.addExcess, "Add CET1 above the target to the value (1 yes, 0 no)", pos && s.addExcessCapital ? 1 : 0, { role: "input", numFmt: "0" });
+  // The app adds capital at face only where the returns can be read on tangible equity held at the target; where they
+  // cannot, it adds nothing, and so does the sheet (the flag starts at 0, with the reason beside it).
+  const wouldAdd = pos ? capitalAdded(pos.excess, pos.held, pos.base, f?.requiredCet1Ratio ?? null) : 0;
+  const adds = Boolean(pos && s.addExcessCapital && (results.capital.excessAdded !== 0 || wouldAdd === 0));
+  value(ER_ROW.addExcess, "Add CET1 above the target to the value (1 yes, 0 no)", adds ? 1 : 0, { role: "input", numFmt: "0" });
+  if (pos && s.addExcessCapital && !adds) setValue(sheet, `${columnLetter(FIRST_YEAR_COLUMN)}${ER_ROW.addExcess}`, "0, as in the app: the returns cannot be read on tangible equity held at this target, so no excess is added and the book is all tangible common equity.", { role: "note" });
   value(ER_ROW.shares, "Shares outstanding", m(f?.shares), { role: "derived", numFmt: FORMAT.shares });
   value(ER_ROW.costOfEquity, "Cost of equity", s.costOfEquity, { role: "input", numFmt: FORMAT.percent(2) });
   value(ER_ROW.startingReturn, "Starting ROTCE", s.startingReturn, { role: "input", numFmt: FORMAT.percent(1) });
@@ -162,8 +175,16 @@ function buildExcessReturn(input: BankWorkbookInput): SheetModel {
 
   const money0 = { role: "model" as const, numFmt: FORMAT.millions };
   section(sheet, ER_ROW.derivedSection, "Capital held at the target", 2 + years);
-  label(sheet, ER_ROW.excessCapital, "CET1 above the target, at face (zero when not added)");
-  setFormula(sheet, `B${ER_ROW.excessCapital}`, `IF(${B(ER_ROW.addExcess)}=1,${B(ER_ROW.cet1Capital)}-${B(ER_ROW.target)}*${B(ER_ROW.rwa)},0)`, money0);
+  label(sheet, ER_ROW.excessOverTarget, "CET1 above the target (below it, negative): CET1 − target × risk-weighted assets");
+  setFormula(sheet, `B${ER_ROW.excessOverTarget}`, `${B(ER_ROW.cet1Capital)}-${B(ER_ROW.target)}*${B(ER_ROW.rwa)}`, money0);
+  label(sheet, ER_ROW.excessCapital, "Added at face: all of an excess; of a shortfall, only as far as CET1 is below the requirement (zero when not added)");
+  const over = B(ER_ROW.excessOverTarget);
+  setFormula(
+    sheet,
+    `B${ER_ROW.excessCapital}`,
+    `IF(${B(ER_ROW.addExcess)}=1,IF(${over}>=0,${over},IF(OR(${B(ER_ROW.required)}="",${B(ER_ROW.rwa)}<=0),0,MAX(${over},MIN(${B(ER_ROW.cet1Capital)}-${B(ER_ROW.required)}*${B(ER_ROW.rwa)},0)))),0)`,
+    money0,
+  );
   label(sheet, ER_ROW.bookHeld, "Tangible book held at the target");
   setFormula(sheet, `B${ER_ROW.bookHeld}`, `${B(ER_ROW.tce)}-${B(ER_ROW.excessCapital)}`, money0);
 

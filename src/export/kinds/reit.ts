@@ -12,6 +12,7 @@ import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
 import { label, section, title, writeTable } from "@/export/build";
 import { evaluateWorkbook } from "@/export/formulas";
+import { type KindExportSources } from "./common";
 import { address, columnLetter, createSheet, setFormula, setValue, type CellRole, type SheetModel, type WorkbookModel } from "@/export/model";
 import { CAP_RATE_STEP, CAP_RATE_STEPS, GROWTH_STEP } from "@/engines/reit";
 import { isOmittedLineWarning, NOT_A_REIT_STATEMENT_WORDS, reitLineColumns, reitLineRows, reitStatementRows } from "@/components/tabs/reit/lines";
@@ -21,7 +22,7 @@ import { annotate, caveatsFor } from "@/workspace/caveats";
 import { moneyUnit, setDisplayCurrency } from "@/workspace/format";
 import { statementTables } from "@/workspace/tables/statements";
 
-export interface ReitWorkbookInput {
+export interface ReitWorkbookInput extends KindExportSources {
   company: CompanyFinancials;
   quote: MarketQuote | null;
   results: ReitResults;
