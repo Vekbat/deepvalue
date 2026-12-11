@@ -8,7 +8,7 @@ import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
 import type { SectorStatement } from "@/data/sector";
 import { CARD_BALANCES } from "@/data/mapping/sectorSupplements/bank";
-import { bankFamily, bankSpec, headlineMethodFor } from "@/workspace/kinds/bank";
+import { bankFamily, bankSpec, headlineMethodFor, terminalReturnFor } from "@/workspace/kinds/bank";
 import type { KindContext, KindPeerFigures } from "@/workspace/kinds/types";
 import { jpmCompany } from "./engineFixture";
 
@@ -41,6 +41,23 @@ const run = (company: CompanyFinancials, q: MarketQuote | null, context: KindCon
   const defaults = bankSpec.defaults(company, q, context);
   return { defaults, results: bankSpec.evaluate(company, q, defaults.settings, context) };
 };
+
+describe("the terminal ROTCE's cap", () => {
+  const years = (...values: number[]) => values.map((returnOnBook, i) => ({ fiscalYear: 2023 + i, returnOnBook }));
+  it("is the cost of equity plus five points, or seven where the last three fiscal years all held above that", () => {
+    // BNY-like: 13.6%, 18.0%, 24.9%, 28.4%: the lowest of the last three (18.0%) is above 10% + 7, so seven points.
+    expect(terminalReturnFor(0.285, 0.1, years(0.136, 0.18, 0.249, 0.284))).toMatchObject({ spreadCap: 0.07, capped: true });
+    expect(terminalReturnFor(0.285, 0.1, years(0.136, 0.18, 0.249, 0.284)).value).toBeCloseTo(0.17, 12);
+    // One year at or below the cost of equity plus seven keeps the cap at five.
+    expect(terminalReturnFor(0.285, 0.1, years(0.169, 0.249, 0.284))).toMatchObject({ spreadCap: 0.05, capped: true });
+    expect(terminalReturnFor(0.285, 0.1, years(0.169, 0.249, 0.284)).value).toBeCloseTo(0.15, 12);
+    // Fewer than three measured years: five; a null year does not count.
+    expect(terminalReturnFor(0.3, 0.1, years(0.25, 0.3)).spreadCap).toBe(0.05);
+    expect(terminalReturnFor(0.3, 0.1, [{ fiscalYear: 2023, returnOnBook: null }, ...years(0.25, 0.3)]).spreadCap).toBe(0.05);
+    // Half the gap below the cap stands.
+    expect(terminalReturnFor(0.14, 0.1, years(0.2, 0.2, 0.2))).toMatchObject({ value: expect.closeTo(0.12, 12), capped: false });
+  });
+});
 
 describe("families and the method each leads with", () => {
   it("follows the runbook's families, then the GICS sub-industry", () => {

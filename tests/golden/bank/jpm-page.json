@@ -1,9 +1,9 @@
 {
   "headline": {
-    "perShare": 213.19710890678462,
+    "perShare": 216.94061904003522,
     "method": "excess return on tangible book",
-    "low": 174.561505386925,
-    "high": 266.79262508956543
+    "low": 177.64857112529353,
+    "high": 271.4268965319512
   },
   "football": [
     {
@@ -19,17 +19,17 @@
       "id": "excessReturn",
       "method": "dcf",
       "label": "Excess return on tangible book",
-      "basis": "Cost of equity 10.7% and terminal ROTCE 12.7%, to 8.7% and 16.7%",
-      "low": 174.561505386925,
-      "mid": 213.19710890678462,
-      "high": 266.79262508956543
+      "basis": "Cost of equity 10.7% and terminal ROTCE 13.1%, to 8.7% and 17.1%",
+      "low": 177.64857112529353,
+      "mid": 216.94061904003522,
+      "high": 271.4268965319512
     }
   ],
   "checks": [
     {
       "id": "valueToPrice",
       "ok": true,
-      "message": "The default value is 0.71x the share price."
+      "message": "The default value is 0.72x the share price."
     },
     {
       "id": "tangibleBook",
@@ -61,7 +61,7 @@
     {
       "group": "Valuation",
       "label": "Value per share",
-      "value": "$213.20 ($174.56 to $266.79)",
+      "value": "$216.94 ($177.65 to $271.43)",
       "source": {
         "kind": "model",
         "formula": "Excess return on tangible book, at the settings shown"
@@ -111,7 +111,7 @@
     {
       "group": "Assumptions",
       "label": "Starting and terminal ROTCE",
-      "value": "20.5% to 14.7% by year 10"
+      "value": "20.5% to 15.1% by year 10"
     },
     {
       "group": "Valuation",

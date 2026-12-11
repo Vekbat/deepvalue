@@ -200,7 +200,8 @@ describe("the excess return tables", () => {
     expect(build.columns.length).toBe(er.years.length + 1);
     const grid = gridTable(jpm.results);
     const centre = grid.rows.flatMap((row) => row.cells ?? []).find((cell) => cell?.base);
-    expect(centre?.value).toBeCloseTo(er.perShare!, 6);
+    // The grid's terminal returns are rounded to a ten-thousandth of a point: its centre is the value to the cent.
+    expect(centre?.value).toBeCloseTo(er.perShare!, 2);
   });
 
   it("says in one sentence that tangible common equity adds back no deferred tax on intangibles", () => {

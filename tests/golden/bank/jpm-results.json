@@ -6,7 +6,7 @@
     "headline": "excessReturn",
     "costOfEquity": 0.09663,
     "startingReturn": 0.20466505965780213,
-    "terminalReturn": 0.14662999999999998,
+    "terminalReturn": 0.15064752982890106,
     "holdYears": 5,
     "fadeEndYear": 10,
     "growth": 0.025,
@@ -268,7 +268,7 @@
     "shares": 2696200000,
     "costOfEquity": 0.09663,
     "startingReturn": 0.20466505965780213,
-    "terminalReturn": 0.14662999999999998,
+    "terminalReturn": 0.15064752982890106,
     "holdYears": 5,
     "fadeEndYear": 10,
     "growth": 0.025,
@@ -282,7 +282,7 @@
       "shares": 2696200000,
       "costOfEquity": 0.09663,
       "startingReturn": 0.20466505965780213,
-      "terminalReturn": 0.14662999999999998,
+      "terminalReturn": 0.15064752982890106,
       "holdYears": 5,
       "fadeEndYear": 10,
       "growth": 0.025,
@@ -357,93 +357,93 @@
       {
         "year": 6,
         "openingBook": 325207385108.7616,
-        "returnOnBook": 0.1930580477262417,
-        "earnings": 62783902875.253555,
+        "returnOnBook": 0.1938615536920219,
+        "earnings": 63045208949.30423,
         "retained": 8130184627.71904,
-        "distributions": 54653718247.534515,
+        "distributions": 54915024321.58519,
         "closingBook": 333337569736.48065,
-        "excessReturn": 31359113252.193924,
+        "excessReturn": 31620419326.2446,
         "discountFactor": 0.5749621620970818,
-        "presentValueOfExcessReturn": 18030303556.92867,
-        "presentValueOfDistributions": 31423820010.24718
+        "presentValueOfExcessReturn": 18180544662.233948,
+        "presentValueOfDistributions": 31574061115.552456
       },
       {
         "year": 7,
         "openingBook": 333337569736.48065,
-        "returnOnBook": 0.18145103579468128,
-        "earnings": 60484447297.96622,
+        "returnOnBook": 0.1830580477262417,
+        "earnings": 61020124749.770096,
         "retained": 8333439243.412017,
-        "distributions": 52151008054.5542,
+        "distributions": 52686685506.35808,
         "closingBook": 341671008979.89264,
-        "excessReturn": 28274037934.330093,
+        "excessReturn": 28809715386.133976,
         "discountFactor": 0.5242991365338189,
-        "presentValueOfExcessReturn": 14824053675.293709,
-        "presentValueOfDistributions": 27342728492.371
+        "presentValueOfExcessReturn": 15104908900.73512,
+        "presentValueOfDistributions": 27623583717.81241
       },
       {
         "year": 8,
         "openingBook": 341671008979.89264,
-        "returnOnBook": 0.16984402386312084,
-        "earnings": 58030779002.517456,
+        "returnOnBook": 0.17225454176046148,
+        "earnings": 58854383084.665924,
         "retained": 8541775224.497316,
-        "distributions": 49489003778.02014,
+        "distributions": 50312607860.16861,
         "closingBook": 350212784204.38995,
-        "excessReturn": 25015109404.790436,
+        "excessReturn": 25838713486.938904,
         "discountFactor": 0.4781003041443504,
-        "presentValueOfExcessReturn": 11959731414.634508,
-        "presentValueOfDistributions": 23660707758.072334
+        "presentValueOfExcessReturn": 12353496776.804218,
+        "presentValueOfDistributions": 24054473120.242046
       },
       {
         "year": 9,
         "openingBook": 350212784204.38995,
-        "returnOnBook": 0.15823701193156042,
-        "earnings": 55416624512.73505,
+        "returnOnBook": 0.16145103579468129,
+        "earnings": 56542216758.33795,
         "retained": 8755319605.109749,
-        "distributions": 46661304907.6253,
+        "distributions": 47786897153.2282,
         "closingBook": 358968103809.4997,
-        "excessReturn": 21575563175.06485,
+        "excessReturn": 22701155420.667755,
         "discountFactor": 0.4359723007252677,
-        "presentValueOfExcessReturn": 9406347916.876385,
-        "presentValueOfDistributions": 20343036455.420628
+        "presentValueOfExcessReturn": 9897074957.870403,
+        "presentValueOfDistributions": 20833763496.414646
       },
       {
         "year": 10,
         "openingBook": 358968103809.4997,
-        "returnOnBook": 0.14662999999999998,
-        "earnings": 52635493061.58694,
+        "returnOnBook": 0.15064752982890106,
+        "earnings": 54077658126.265656,
         "retained": 8974202595.237494,
-        "distributions": 43661290466.34944,
+        "distributions": 45103455531.02816,
         "closingBook": 367942306404.7372,
-        "excessReturn": 17948405190.47498,
+        "excessReturn": 19390570255.153706,
         "discountFactor": 0.3975564235204834,
-        "presentValueOfExcessReturn": 7135503775.421714,
-        "presentValueOfDistributions": 17357826484.090862
+        "presentValueOfExcessReturn": 7708845760.661575,
+        "presentValueOfDistributions": 17931168469.330723
       }
     ],
-    "presentValueOfExcessReturns": 185613506296.41232,
+    "presentValueOfExcessReturns": 187502437015.56256,
     "terminal": {
-      "returnOnBook": 0.14662999999999998,
+      "returnOnBook": 0.15064752982890106,
       "growth": 0.025,
-      "multipleOfBook": 1.6980315510261061,
+      "multipleOfBook": 1.7541188025813357,
       "book": 367942306404.7372,
-      "equityValue": 624777645232.5587,
-      "excessValue": 256835338827.82153,
-      "presentValueOfExcess": 102106538738.06027,
-      "presentValueOfEquity": 248384366134.20544
+      "equityValue": 645414517929.6925,
+      "excessValue": 277472211524.9553,
+      "presentValueOfExcess": 110310860040.1803,
+      "presentValueOfEquity": 256588687436.32547
     },
-    "equityValue": 574822045034.4727,
-    "perShare": 213.19710890678462,
-    "multipleOfBook": 2.0021527019472964,
+    "equityValue": 584915297055.7429,
+    "perShare": 216.94061904003522,
+    "multipleOfBook": 2.037308333121131,
     "composition": {
       "book": 287102000000,
-      "explicitYears": 185613506296.41232,
-      "terminal": 102106538738.06027
+      "explicitYears": 187502437015.56256,
+      "terminal": 110310860040.1803
     },
     "dividendDiscount": {
-      "presentValueOfDistributions": 326771620590.9255,
-      "presentValueOfTerminal": 248384366134.20544,
-      "equityValue": 574822045034.4727,
-      "perShare": 213.19710890678462
+      "presentValueOfDistributions": 328660551310.07574,
+      "presentValueOfTerminal": 256588687436.32547,
+      "equityValue": 584915297055.7429,
+      "perShare": 216.94061904003522
     }
   },
   "grid": {
@@ -455,47 +455,47 @@
       0.11663
     ],
     "terminalReturns": [
-      0.10663,
-      0.12663,
-      0.14663,
-      0.16663,
-      0.18663
+      0.110648,
+      0.130648,
+      0.150648,
+      0.170648,
+      0.190648
     ],
     "perShare": [
       [
-        227.0033349232915,
-        256.35054709773,
-        285.6977592721685,
-        315.04497144660695,
-        344.39218362104543
+        232.89918984913623,
+        262.24640202357466,
+        291.59361419801314,
+        320.9408263724516,
+        350.28803854689016
       ],
       [
-        197.589965422282,
-        220.6575186447098,
-        243.7250718671376,
-        266.79262508956543,
-        289.8601783119932
+        202.22423686466774,
+        225.2917900870955,
+        248.35934330952338,
+        271.4268965319512,
+        294.494449754379
       ],
       [
-        175.9253494657394,
-        194.561229186262,
-        213.19710890678462,
-        231.8329886273072,
-        250.4688683478298
+        179.6692977015924,
+        198.30517742211495,
+        216.9410571426376,
+        235.57693686316014,
+        254.21281658368275
       ],
       [
-        159.19532450903287,
-        174.561505386925,
-        189.92768626481714,
-        205.29386714270927,
-        220.6600480206014
+        162.28239024740137,
+        177.64857112529353,
+        193.0147520031857,
+        208.38093288107777,
+        223.74711375896996
       ],
       [
-        145.811461320666,
-        158.68393948139635,
-        171.55641764212672,
-        184.42889580285703,
-        197.30137396358742
+        148.39754218315676,
+        161.2700203438871,
+        174.14249850461744,
+        187.0149766653478,
+        199.8874548260781
       ]
     ]
   },
@@ -652,10 +652,10 @@
     "priceEarnings": null
   },
   "headline": {
-    "perShare": 213.19710890678462,
+    "perShare": 216.94061904003522,
     "method": "excess return on tangible book",
-    "low": 174.561505386925,
-    "high": 266.79262508956543,
+    "low": 177.64857112529353,
+    "high": 271.4268965319512,
     "fellBack": null,
     "caveat": null
   },

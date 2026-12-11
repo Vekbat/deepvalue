@@ -142,6 +142,12 @@ export const FADE_END_YEAR = 10;
 export const TERMINAL_GROWTH = 0.025;
 /** The terminal return is the cost of equity plus half the starting gap, at most this far above the cost of equity. */
 export const TERMINAL_SPREAD_CAP = 0.05;
+/**
+ * The cap for a franchise whose return has held above it: where the lowest of the last three fiscal years' ROTCE is
+ * above the cost of equity plus this, the cap rises to it (K10 fix 4). Set from the filed history alone, never the price.
+ */
+export const TERMINAL_SPREAD_CAP_HELD = 0.07;
+export const TERMINAL_CAP_YEARS = 3;
 export const STRESS_MULTIPLES = [1, 2, 3];
 /** Grid: the cost of equity a point either side, twice; the terminal return two points either side, twice. */
 export const GRID_COST_STEP = 0.01;
@@ -379,11 +385,29 @@ export function bankFigures(company: CompanyFinancials): BankFigures | null {
 
 const pct = (value: number | null | undefined, digits = 1): string => (finite(value) ? `${(value * 100).toFixed(digits)}%` : "n/a");
 
-/** Runbook section 9: the cost of equity plus half the gap to the starting return, at most five points above the cost of equity. */
-export function terminalReturnFor(starting: number, costOfEquity: number): { value: number; capped: boolean } {
+export interface TerminalReturn {
+  value: number;
+  capped: boolean;
+  /** Points above the cost of equity the cap allows: 5, or 7 where the last three fiscal years' ROTCE all held above that. */
+  spreadCap: number;
+  /** The last three fiscal years' ROTCE the cap was judged on (fewer where fewer are measured). */
+  years: { fiscalYear: number; returnOnBook: number }[];
+}
+
+/**
+ * Runbook section 9: the cost of equity plus half the gap to the starting return, at most five points above the cost of
+ * equity; at most seven where the lowest of the last three fiscal years' ROTCE is above the cost of equity plus seven.
+ */
+export function terminalReturnFor(starting: number, costOfEquity: number, fiscalYears: Pick<ReturnOnBook, "fiscalYear" | "returnOnBook">[] = []): TerminalReturn {
+  const years = fiscalYears
+    .filter((y): y is { fiscalYear: number; returnOnBook: number } => finite(y.returnOnBook))
+    .map((y) => ({ fiscalYear: y.fiscalYear, returnOnBook: y.returnOnBook }))
+    .slice(-TERMINAL_CAP_YEARS);
+  const held = years.length === TERMINAL_CAP_YEARS && Math.min(...years.map((y) => y.returnOnBook)) > costOfEquity + TERMINAL_SPREAD_CAP_HELD;
+  const spreadCap = held ? TERMINAL_SPREAD_CAP_HELD : TERMINAL_SPREAD_CAP;
   const half = costOfEquity + 0.5 * (starting - costOfEquity);
-  const cap = costOfEquity + TERMINAL_SPREAD_CAP;
-  return half > cap ? { value: cap, capped: true } : { value: half, capped: false };
+  const cap = costOfEquity + spreadCap;
+  return half > cap ? { value: cap, capped: true, spreadCap, years } : { value: half, capped: false, spreadCap, years };
 }
 
 function bankDefaults(company: CompanyFinancials, quote: MarketQuote | null, context: KindContext): KindDefaults<BankSettings> {
@@ -431,8 +455,13 @@ function bankDefaults(company: CompanyFinancials, quote: MarketQuote | null, con
   } else {
     note("startingReturn", "No ROTCE can be measured from the filings: the starting return is set at the cost of equity, so the value is tangible book.");
   }
-  const terminal = terminalReturnFor(startingReturn, coe.value);
-  note("terminalReturn", `Terminal ROTCE ${pct(terminal.value)}: the cost of equity plus half the gap to the starting return${terminal.capped ? `, capped at the cost of equity plus ${TERMINAL_SPREAD_CAP * 100} points` : ""}.`);
+  const terminal = terminalReturnFor(startingReturn, coe.value, figures?.rotceYears ?? []);
+  const capYears = terminal.years.length ? terminal.years.map((y) => `${y.fiscalYear} ${pct(y.returnOnBook)}`).join(", ") : "none measured";
+  const capRule =
+    terminal.spreadCap === TERMINAL_SPREAD_CAP_HELD
+      ? `the cost of equity plus ${Math.round(TERMINAL_SPREAD_CAP_HELD * 100)} points, as the lowest of the last ${TERMINAL_CAP_YEARS} fiscal years' ROTCE (${capYears}) is above ${pct(coe.value + TERMINAL_SPREAD_CAP_HELD)}`
+      : `the cost of equity plus ${Math.round(TERMINAL_SPREAD_CAP * 100)} points (plus ${Math.round(TERMINAL_SPREAD_CAP_HELD * 100)} only where the lowest of the last ${TERMINAL_CAP_YEARS} fiscal years' ROTCE is above ${pct(coe.value + TERMINAL_SPREAD_CAP_HELD)}; ${capYears})`;
+  note("terminalReturn", `Terminal ROTCE ${pct(terminal.value)}: the cost of equity plus half the gap to the starting return, ${terminal.capped ? "capped at" : "within the cap of"} ${capRule}.`);
   note("fadeEndYear", `ROTCE holds for years 1 to ${HOLD_YEARS} and fades in a straight line to the terminal return by year ${FADE_END_YEAR}; growth ${pct(TERMINAL_GROWTH)} throughout, the app's terminal growth.`);
   note(
     "growth",

@@ -100,10 +100,13 @@ describe("JPM default settings, each from runbook section 9", () => {
     expect([r2023, r2024, r2025].sort()[1]).toBe(r2023);
   });
 
-  it("caps the terminal ROTCE at the cost of equity plus five points (half the gap would be 15.1%)", () => {
+  it("sets the terminal ROTCE at the cost of equity plus half the gap (15.1%), the cap raised to seven points by three years above it", () => {
     const half = s.costOfEquity + 0.5 * (s.startingReturn - s.costOfEquity);
+    // 2023 20.9%, 2024 22.1%, 2025 20.0%: the lowest is above 9.66% + 7 = 16.66%, so the cap is seven points, not five.
+    expect(Math.min(...figures.rotceYears.slice(-3).map((y) => y.returnOnBook!))).toBeGreaterThan(s.costOfEquity + 0.07);
     expect(half).toBeGreaterThan(s.costOfEquity + 0.05);
-    expect(s.terminalReturn).toBeCloseTo(s.costOfEquity + 0.05, 12);
+    expect(half).toBeLessThan(s.costOfEquity + 0.07);
+    expect(s.terminalReturn).toBeCloseTo(half, 12);
     expect([s.holdYears, s.fadeEndYear, s.growth, s.terminalGrowth]).toEqual([5, 10, 0.025, 0.025]);
   });
 
@@ -119,7 +122,7 @@ describe("JPM default settings, each from runbook section 9", () => {
     expect(defaults.notes.length).toBe(6);
     expect(Object.keys(defaults.fieldNotes!).sort()).toEqual(["capitalTarget", "costOfEquity", "fadeEndYear", "growth", "startingReturn", "terminalReturn"]);
     expect(defaults.fieldNotes!.startingReturn).toContain("no quarter is filed after it");
-    expect(defaults.fieldNotes!.terminalReturn).toContain("capped");
+    expect(defaults.fieldNotes!.terminalReturn).toContain("within the cap of the cost of equity plus 7 points, as the lowest of the last 3 fiscal years' ROTCE (2023 20.9%, 2024 22.1%, 2025 20.0%) is above 16.7%");
   });
 });
 
@@ -165,14 +168,15 @@ describe("JPM valuation, every intermediate figure", () => {
     expect(er.dividendDiscount.equityValue / er.equityValue).toBeCloseTo(1, 12);
     expect(results.headline.perShare).toBe(er.perShare);
     expect(results.headline.method).toBe("excess return on tangible book");
-    expect(results.headline.perShare!.toFixed(2)).toBe("213.20");
+    expect(results.headline.perShare!.toFixed(2)).toBe("216.94");
   });
 
   it("gives the grid and the headline range from it", () => {
     const grid = results.grid!;
     expect(grid.costsOfEquity.map((x) => x.toFixed(5))).toEqual([r - 0.02, r - 0.01, r, r + 0.01, r + 0.02].map((x) => x.toFixed(5)));
     expect(grid.terminalReturns.map((x) => x.toFixed(5))).toEqual([-0.04, -0.02, 0, 0.02, 0.04].map((d) => (s.terminalReturn + d).toFixed(5)));
-    expect(grid.perShare[2]![2]).toBeCloseTo(results.headline.perShare!, 6);
+    // The grid's terminal returns are rounded to a ten-thousandth of a point, so its centre is the headline to the cent.
+    expect(grid.perShare[2]![2]).toBeCloseTo(results.headline.perShare!, 2);
     expect(results.headline.low).toBe(grid.perShare[3]![1]);
     expect(results.headline.high).toBe(grid.perShare[1]![3]);
   });
