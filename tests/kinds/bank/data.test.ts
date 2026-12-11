@@ -144,6 +144,21 @@ describe("bank supplements: cited rules", () => {
     expect(only(ruleValues(rule("SCHW", "cet1Ratio"), filing(facts)))).toBe(0.304);
   });
 
+  // Truist's 10-K filed 2026-02-24 (0000092230-26-000030): the corporation's and the bank's ratios, in unit "Rate".
+  it("reads Truist's CET1 ratio for the corporation, filed in a Rate unit (10.8%), and works out its risk-weighted assets", () => {
+    const corporation = { "srt:ConsolidatedEntitiesAxis": "tfc:TruistFinancialCorporationMember" };
+    const facts = [
+      fact("us-gaap:CommonEquityTierOneCapitalRatio", 0.108, corporation, "Rate"),
+      fact("us-gaap:CommonEquityTierOneCapitalRatio", 0.118, { "srt:ConsolidatedEntitiesAxis": "tfc:TruistBankMember" }, "Rate"),
+      fact("us-gaap:CommonEquityTierOneCapital", 48027 * M, corporation),
+    ];
+    const ratio = only(ruleValues(rule("TFC", "cet1Ratio"), filing(facts)));
+    expect(ratio).toBe(0.108);
+    const cet1 = only(ruleValues(rule("TFC", "cet1Capital"), filing(facts)));
+    const out = bankLines(period({ cet1Capital: cet1, cet1Ratio: ratio }), context);
+    expect(out.riskWeightedAssets!.value / M).toBeCloseTo(444694, 0);
+  });
+
   // JPMorgan's 10-K filed 2026-02-13 (0001628280-26-008131): goodwill, servicing rights and other intangibles on one line.
   it("splits JPMorgan's combined line into the other intangibles, leaving out goodwill and mortgage servicing rights", () => {
     const facts = [

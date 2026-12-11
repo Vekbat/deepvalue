@@ -143,8 +143,11 @@ export const BANK_SUPPLEMENTS: SupplementRule[] = [
   ),
   ...capital(
     "TFC",
-    { cet1Capital: [read(CET1, { [ENTITY]: "tfc:TruistFinancialCorporationMember" })] },
-    `${ENTITY_AXIS_NOTE}: Truist tags it by entity (Truist Financial Corporation, Truist Bank). 10-K filed 2026-02-24 (0000092230-26-000030): the corporation's CET1 48,027m (Truist Bank's 51,235m not used). Its 10.8% ratio is filed in a unit of its own ("Rate", not pure) that the filing reader does not take, and risk-weighted assets are not tagged, so neither is read.`,
+    {
+      cet1Capital: [read(CET1, { [ENTITY]: "tfc:TruistFinancialCorporationMember" })],
+      cet1Ratio: [read(RATIO, { [ENTITY]: "tfc:TruistFinancialCorporationMember" })],
+    },
+    `${ENTITY_AXIS_NOTE}: Truist tags it by entity (Truist Financial Corporation, Truist Bank). 10-K filed 2026-02-24 (0000092230-26-000030): the corporation's CET1 48,027m and 10.8% (Truist Bank's 51,235m and 11.8% not used); the ratio is filed in a unit of its own ("Rate"), read as a pure ratio. Risk-weighted assets are not tagged, so they are worked out from the two; the requirement is tagged only as the 4.5% minimum and is not read. Its 10-Qs tag no capital.`,
   ),
   ...capital(
     "CFG",
