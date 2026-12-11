@@ -183,3 +183,20 @@ describe("Real estate depreciation where the filing separates it: UDR, INVH, EQI
     expect(new Set(REIT_SUPPLEMENTS.filter((rule) => rule.line === "sector:realEstateDepreciation").map((rule) => rule.ticker))).toEqual(new Set(["UDR", "INVH", "EQIX", "IRM"]));
   });
 });
+
+describe("IRM: property revenue is storage rental", () => {
+  it("reads the storage rental on the product axis alone, not the service revenue or a segment's part", () => {
+    const product = (member: string, extra: Record<string, string> = {}) => ({ dimensions: { "srt:ProductOrServiceAxis": member, ...extra } });
+    const CONCEPT = "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax";
+    const values = ruleValues(
+      ruleFor("IRM", "sector:rentalRevenue"),
+      tenK([
+        fact(CONCEPT, 4_052.5 * M, ...YEAR, product("irm:StorageRentalMember")),
+        fact(CONCEPT, 2_849.2 * M, ...YEAR, product("irm:ServiceMember")),
+        fact(CONCEPT, 797.0 * M, ...YEAR, product("irm:StorageRentalMember", { "us-gaap:StatementBusinessSegmentsAxis": "irm:GlobalDataCenterBusinessMember" })),
+        fact(CONCEPT, 6_901.7 * M, ...YEAR),
+      ]),
+    );
+    expect(byEnd(values)).toEqual({ "2025-12-31": 4_052.5 * M });
+  });
+});

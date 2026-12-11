@@ -126,6 +126,8 @@ export const REIT_SUPPLEMENTS: SupplementRule[] = [
     read("us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax", { [PRODUCT]: "are:IncomefromrentalsMember" }),
   ], "first", "Income from rentals",
     "Alexandria tags its income from rentals (2,945.2m, against other income 81.4m) only on the product axis, under one of two spellings of its member"),
+  rule("IRM", "rentalRevenue", [read("us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax", { [PRODUCT]: "irm:StorageRentalMember" })], "one", "Storage rental revenue",
+    "Iron Mountain's revenue is storage rental (4,052.5m, records storage and data centre leases) and service (2,849.2m); NOI is built on the storage rental alone, less the facilities costs its 10-K tables (src/data/sector/text/reit-lines.json), since its cost of sales also covers the services"),
   rule("DOC", "rentalRevenue", [read("us-gaap:OperatingLeaseLeaseIncome"), read("us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax")], "sum",
     "Rental and related revenues plus resident fees and services",
     "Healthpeak's operating costs (1,129.1m) cover its senior housing operations as well as its leased properties, so the revenue they are set against is rental (2,156.7m) plus resident fees and services (604.0m)"),
