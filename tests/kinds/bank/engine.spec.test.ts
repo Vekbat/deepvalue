@@ -8,7 +8,8 @@ import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
 import type { SectorStatement } from "@/data/sector";
 import { CARD_BALANCES } from "@/data/mapping/sectorSupplements/bank";
-import { bankFamily, bankSpec, headlineMethodFor, peerQuartileBasis, terminalReturnFor } from "@/workspace/kinds/bank";
+import { bankFamily, bankSpec, bookAtTarget, headlineMethodFor, peerQuartileBasis, returnsAtTarget, terminalReturnFor } from "@/workspace/kinds/bank";
+import { valueExcessReturn } from "@/engines/equity";
 import type { KindContext, KindPeerFigures } from "@/workspace/kinds/types";
 import { jpmCompany } from "./engineFixture";
 
@@ -464,5 +465,58 @@ describe("a peer range on fewer than seven peers", () => {
 
   it("says nothing more with seven or more", () => {
     expect(peerQuartileBasis({ count: 7, mean: 12, median: 12, lowerQuartile: 11, upperQuartile: 13, min: 9, max: 15 }, 1)).toBe("Lower to upper quartile of 7 peers");
+  });
+});
+
+describe("returns on tangible equity held at the CET1 target", () => {
+  it("takes an excess off tangible equity, and adds a shortfall below the requirement back", () => {
+    // A made-up bank: TCE 100, RWA 400, target 12.5%. CET1 60 is 10 above the target's 50; CET1 44 is 2 below an 11.5% requirement.
+    expect(bookAtTarget({ tangibleCommonEquity: 100, cet1Capital: 60, riskWeightedAssets: 400 }, 0.125, 0.115)).toEqual({ book: 90, atTarget: true });
+    expect(bookAtTarget({ tangibleCommonEquity: 100, cet1Capital: 44, riskWeightedAssets: 400 }, 0.125, 0.115).book).toBeCloseTo(102, 9);
+    // Between the requirement and the target nothing is taken off, so nothing is added back.
+    expect(bookAtTarget({ tangibleCommonEquity: 100, cet1Capital: 48, riskWeightedAssets: 400 }, 0.125, 0.115).book).toBe(100);
+    expect(bookAtTarget({ tangibleCommonEquity: 100, cet1Capital: null, riskWeightedAssets: 400 }, 0.125, 0.115)).toEqual({ book: 100, atTarget: false });
+  });
+
+  it("with an excess: the value is the book held at the target on its own ROTCE, plus the excess once, at face", () => {
+    const { defaults, results } = run(jpmCompany(), quote, withPeers(bare()));
+    const f = results.figures!;
+    const held = returnsAtTarget(f, defaults.settings.capitalTarget, f.requiredCet1Ratio);
+    expect(results.capital.excessAdded).toBeGreaterThan(0);
+    expect(defaults.settings.startingReturn).toBeCloseTo(held.starting.value!, 12);
+    expect(held.starting.value!).toBeGreaterThan(f.starting.value!);
+    // The latest return is read on the very book the value earns on.
+    expect(held.rotce.closingBook).toBeCloseTo(f.tangibleCommonEquity! - results.capital.excessAdded, 3);
+    expect(held.rotce.returnOnBook).toBeCloseTo(f.netIncomeToCommon! / held.rotce.averageBook!, 12);
+    const inputs = results.inputs!;
+    const onBook = valueExcessReturn({ ...inputs, excessCapital: 0 });
+    if (!onBook.ok || !results.excessReturn.ok) throw new Error("valued");
+    expect(results.excessReturn.perShare).toBeCloseTo(onBook.perShare! + inputs.excessCapital / inputs.shares!, 6);
+    const note = defaults.notes.find((n) => n.startsWith("Starting ROTCE"))!;
+    expect(note).toContain(`on average tangible common equity held at the ${(defaults.settings.capitalTarget! * 100).toFixed(2)}% CET1 target`);
+    expect(note).toContain(`On all tangible common equity it would be ${(f.starting.value! * 100).toFixed(1)}%`);
+  });
+
+  it("with a shortfall below the requirement: the base is larger, the ROTCE lower, and the shortfall comes off the value at face", () => {
+    const company = jpmCompany();
+    const block = company.sector!;
+    if (block.kind !== "bank") throw new Error("bank");
+    // Every year's CET1 half a point below its requirement (11.5% at 2025).
+    for (const year of block.annual) {
+      const rwa = year.riskWeightedAssets!.value;
+      const required = year.requiredCet1Ratio?.value ?? 0.115;
+      year.cet1Capital = { ...year.cet1Capital!, value: (required - 0.005) * rwa };
+      year.cet1Ratio = { ...year.cet1Ratio!, value: required - 0.005 };
+    }
+    const { defaults, results } = run(company, quote, withPeers(bare()));
+    const f = results.figures!;
+    expect(results.capital.excessAdded).toBeCloseTo(-0.005 * f.riskWeightedAssets!, 0);
+    const held = returnsAtTarget(f, defaults.settings.capitalTarget, f.requiredCet1Ratio);
+    expect(held.rotce.closingBook).toBeCloseTo(f.tangibleCommonEquity! + 0.005 * f.riskWeightedAssets!, 0);
+    expect(defaults.settings.startingReturn).toBeLessThan(f.starting.value!);
+    const inputs = results.inputs!;
+    const onBook = valueExcessReturn({ ...inputs, excessCapital: 0 });
+    if (!onBook.ok || !results.excessReturn.ok) throw new Error("valued");
+    expect(results.excessReturn.perShare).toBeCloseTo(onBook.perShare! + inputs.excessCapital / inputs.shares!, 6);
   });
 });

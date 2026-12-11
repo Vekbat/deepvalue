@@ -254,6 +254,8 @@ export interface BankPeriodFigures {
   loans: number | null;
   /** Goodwill + other intangible assets at the period end, where either is filed. */
   goodwillAndIntangibles: number | null;
+  cet1Capital: number | null;
+  riskWeightedAssets: number | null;
 }
 
 export interface WithDeferredTax {
@@ -298,6 +300,8 @@ export interface BankFigures {
    * own definitions do; shown beside the model's, which stays its basis. Null where the filings neither tag nor state it.
    */
   withDeferredTax: WithDeferredTax | null;
+  /** The periods the returns are read on: each fiscal year, the latest and the one a year before it. */
+  returnPeriods: { annual: BankPeriodFigures[]; latest: BankPeriodFigures; opening: BankPeriodFigures | null };
   /**
    * Fiscal years among the last three left out of the starting return's median because tangible common equity rose by
    * more than a third in them (an acquisition), with the rise; and whether that left too few years, so the latest stands alone.
@@ -373,6 +377,8 @@ function periodFigures(statement: BankStatement, company: CompanyFinancials): Ba
     netChargeOffs: v(statement.netChargeOffs),
     loans: v(statement.loans),
     goodwillAndIntangibles: statement.goodwill || statement.intangibleAssets ? (v(statement.goodwill) ?? 0) + (v(statement.intangibleAssets) ?? 0) : null,
+    cet1Capital: cet1,
+    riskWeightedAssets: rwa,
   };
 }
 
@@ -438,6 +444,79 @@ function deferredTaxAt(ticker: string, statement: SectorStatement<"bank"> | null
     source: `stated in its ${stated.form} filed ${stated.filed} (${stated.accession}), not tagged, at ${stated.asOf}${stated.asOf === statement.date ? "" : ", the latest it states"}; "${stated.quote}"`,
     stated,
   };
+}
+
+/** The starting return, its history and the latest return, read on tangible equity held at the CET1 target. */
+export interface ReturnsAtTarget {
+  /** The latest twelve months' return on the average of opening and closing tangible equity held at the target. */
+  rotce: ReturnOnBook;
+  rotceYears: ReturnOnBook[];
+  starting: StartingReturn;
+  /** Whether the target changed the base: false where there is no target or no capital, so it is all TCE. */
+  atTarget: boolean;
+  /** Returns the starting return or the cap reads on all TCE: no CET1 capital or risk-weighted assets at an end, or no positive equity at the target. */
+  allTce: string[];
+  /** Returns whose opening date files no CET1 capital: the closing date's capital added at face is taken off the opening TCE too. */
+  closingOnly: string[];
+}
+
+/**
+ * Tangible equity held at the CET1 target at a period end: TCE less the capital the value adds at face (capitalAdded:
+ * an excess in full; a shortfall only as far as CET1 is below the requirement), so the return is read on the capital
+ * that earns it and the excess is not counted twice. A shortfall raises the base. All TCE where capital is not filed.
+ */
+export function bookAtTarget(period: Pick<BankPeriodFigures, "tangibleCommonEquity" | "cet1Capital" | "riskWeightedAssets">, target: number | null, required: number | null): { book: number | null; atTarget: boolean } {
+  const tce = period.tangibleCommonEquity;
+  const cet1 = period.cet1Capital;
+  const rwa = period.riskWeightedAssets;
+  if (tce === null || target === null || cet1 === null || rwa === null || !(rwa > 0)) return { book: tce, atTarget: false };
+  return { book: tce - capitalAdded(cet1 - target * rwa, cet1, rwa, required), atTarget: true };
+}
+
+/**
+ * The returns the excess return starts from, on tangible equity held at the target where the excess or shortfall is
+ * added at face (BankSettings.addExcessCapital): the latest twelve months, each fiscal year, and the starting return as
+ * bankFigures builds it (the latest and the median of the last three years, less any acquisition year it left out).
+ */
+export function returnsAtTarget(figures: BankFigures, target: number | null, required: number | null): ReturnsAtTarget {
+  const { annual, latest, opening } = figures.returnPeriods;
+  const allTce: string[] = [];
+  const closingOnly: string[] = [];
+  let atTarget = false;
+  // One return on one basis: at the target where both ends have CET1 capital and risk-weighted assets and the equity held
+  // at the target is positive at both; otherwise on all TCE at both ends, and the period is named in the note.
+  const returnOn = (closing: BankPeriodFigures, before: BankPeriodFigures | null): ReturnOnBook => {
+    const period = { date: closing.date, fiscalYear: closing.fiscalYear, earnings: closing.netIncomeToCommon };
+    const end = bookAtTarget(closing, target, required);
+    const start = before ? bookAtTarget(before, target, required) : null;
+    const usable = (b: { book: number | null; atTarget: boolean } | null) => b === null || (b.atTarget && b.book !== null && b.book > 0);
+    if (target !== null && end.atTarget && usable(end) && usable(start)) {
+      atTarget = true;
+      return returnOnAverageBook({ ...period, book: end.book }, start?.book ?? null);
+    }
+    // No capital filed at the opening end (a quarter whose 10-Q tags none): the closing date's capital added at face is
+    // taken off the opening TCE too, so the base stays an average across the year.
+    if (target !== null && end.atTarget && usable(end) && before && start !== null && !start.atTarget && before.tangibleCommonEquity !== null && closing.tangibleCommonEquity !== null) {
+      const opening = before.tangibleCommonEquity - (closing.tangibleCommonEquity - end.book!);
+      if (opening > 0) {
+        atTarget = true;
+        closingOnly.push(closing.label);
+        return returnOnAverageBook({ ...period, book: end.book }, opening);
+      }
+    }
+    if (target !== null && closing.tangibleCommonEquity !== null) allTce.push(closing.label);
+    return returnOnAverageBook({ ...period, book: closing.tangibleCommonEquity }, before?.tangibleCommonEquity ?? null);
+  };
+  const rotceYears = annual.map((p, i) => returnOn(p, i > 0 ? annual[i - 1]! : null));
+  const rotce = returnOn(latest, opening);
+  const kept = rotceYears
+    .filter((y) => y.returnOnBook !== null)
+    .slice(-STARTING_YEARS)
+    .filter((y) => !figures.startingExcluded.some((x) => x.fiscalYear === y.fiscalYear));
+  const starting = startingReturnOf(rotce.returnOnBook, figures.startingLatestAlone ? [] : kept.map((y) => y.returnOnBook), STARTING_YEARS);
+  // Only the periods the starting return and the cap read are named.
+  const read = new Set([latest.label, ...rotceYears.slice(-STARTING_YEARS).map((y) => annual.find((p) => p.date === y.date)?.label ?? "")]);
+  return { rotce, rotceYears, starting, atTarget, allTce: [...new Set(allTce)].filter((label) => read.has(label)), closingOnly: [...new Set(closingOnly)].filter((label) => read.has(label)) };
 }
 
 export function bankFigures(company: CompanyFinancials): BankFigures | null {
@@ -532,6 +611,7 @@ export function bankFigures(company: CompanyFinancials): BankFigures | null {
     roe,
     starting,
     withDeferredTax,
+    returnPeriods: { annual, latest, opening: openingFigures },
     startingExcluded,
     startingLatestAlone,
     netInterestIncome: nii,
@@ -617,13 +697,25 @@ function bankDefaults(company: CompanyFinancials, quote: MarketQuote | null, con
   const classA = CLASS_A_ONLY[ticker.toUpperCase()];
   if (classA) note(null, classA);
 
-  const starting = figures?.starting.value ?? null;
+  // The CET1 target first: the excess or shortfall to it is added at face, so the returns are read on the tangible
+  // equity held at it (returnsAtTarget).
+  const leverageBinds = LEVERAGE_BINDS.has(ticker.toUpperCase());
+  const capitalRule: CapitalTarget | null =
+    figures && (figures.cet1Ratio !== null || figures.cet1Years.some((y) => y.ratio !== null))
+      ? capitalTarget(figures.cet1Years.map((y) => y.ratio), figures.requiredCet1Ratio, { leverageBinds })
+      : null;
+  const target: number | null = capitalRule?.target ?? null;
+  const held = figures ? returnsAtTarget(figures, target, leverageBinds ? null : figures.requiredCet1Ratio) : null;
+  const onTarget = held !== null && held.atTarget;
+  const startingFigures = onTarget ? held.starting : (figures?.starting ?? null);
+
+  const starting = startingFigures?.value ?? null;
   const startingReturn = starting ?? coe.value;
-  if (figures && starting !== null) {
+  if (figures && startingFigures && starting !== null) {
     const latestText = figures.latest.isLtm
-      ? `the last twelve months' ${pct(figures.starting.latest)}`
-      : `${figures.latest.label}'s ${pct(figures.starting.latest)} (no quarter is filed after it, so the fiscal year stands for the last twelve months)`;
-    const { latest, median: mid, years } = figures.starting;
+      ? `the last twelve months' ${pct(startingFigures.latest)}`
+      : `${figures.latest.label}'s ${pct(startingFigures.latest)} (no quarter is filed after it, so the fiscal year stands for the last twelve months)`;
+    const { latest, median: mid, years } = startingFigures;
     const yearsText = `the median of the last ${years} fiscal year${years === 1 ? "'s" : "s'"} ${pct(mid)}`;
     // A year whose tangible equity was not positive at both ends has no return to read (engines/equity/history.ts).
     const noYears = "no recent fiscal year has a return to read, as its tangible common equity was not positive at both ends";
@@ -638,27 +730,32 @@ function bankDefaults(company: CompanyFinancials, quote: MarketQuote | null, con
         : latest !== null
           ? `${latestText} alone (${noYears})`
           : `${yearsText} alone (no return for the latest period)`;
-    note("startingReturn", `Starting ROTCE ${pct(startingReturn)}: ${basis}, on average tangible common equity.`);
+    const base = onTarget
+      ? `, on average tangible common equity held at the ${pct(target, 2)} CET1 target: the capital above it (or the shortfall to it) is added at face, so the return is read on the equity that earns it. On all tangible common equity it would be ${pct(figures.starting.value)} (the last twelve months' ${pct(figures.rotce.returnOnBook)})${held.allTce.length ? `; the return for ${held.allTce.join(", ")} is read on all of it, as CET1 capital or risk-weighted assets are not filed or the equity held at the target is not positive` : ""}${held.closingOnly.length ? `; for ${held.closingOnly.join(", ")} no CET1 capital is filed at the opening date, so the closing date's capital added at face is taken off the opening TCE too` : ""}.`
+      : ", on average tangible common equity.";
+    note("startingReturn", `Starting ROTCE ${pct(startingReturn)}: ${basis}${base}`);
   } else {
     note("startingReturn", "No ROTCE can be measured from the filings: the starting return is set at the cost of equity, so the value is tangible book.");
   }
-  const terminal = terminalReturnFor(startingReturn, coe.value, figures?.rotceYears ?? []);
+  const terminal = terminalReturnFor(startingReturn, coe.value, (onTarget ? held.rotceYears : figures?.rotceYears) ?? []);
   const capYears = terminal.years.length ? terminal.years.map((y) => `${y.fiscalYear} ${pct(y.returnOnBook)}`).join(", ") : "none measured";
   const capRule =
     terminal.spreadCap === TERMINAL_SPREAD_CAP_HELD
       ? `the cost of equity plus ${Math.round(TERMINAL_SPREAD_CAP_HELD * 100)} points, as the lowest of the last ${TERMINAL_CAP_YEARS} fiscal years' ROTCE (${capYears}) is above ${pct(coe.value + TERMINAL_SPREAD_CAP_HELD)}`
       : `the cost of equity plus ${Math.round(TERMINAL_SPREAD_CAP * 100)} points (plus ${Math.round(TERMINAL_SPREAD_CAP_HELD * 100)} only where the lowest of the last ${TERMINAL_CAP_YEARS} fiscal years' ROTCE is above ${pct(coe.value + TERMINAL_SPREAD_CAP_HELD)}; ${capYears})`;
-  note("terminalReturn", `Terminal ROTCE ${pct(terminal.value)}: the cost of equity plus half the gap to the starting return, ${terminal.capped ? "capped at" : "within the cap of"} ${capRule}.`);
+  note(
+    "terminalReturn",
+    `Terminal ROTCE ${pct(terminal.value)}: the cost of equity plus half the gap to the starting return, ${terminal.capped ? "capped at" : "within the cap of"} ${capRule}${onTarget ? ", each year's ROTCE on tangible equity held at the target" : ""}.` +
+      (terminal.spreadCap === TERMINAL_SPREAD_CAP_HELD ? " The wider cap is set by the record of the last three fiscal years alone, not by a view of the years ahead." : ""),
+  );
   note("fadeEndYear", `ROTCE holds for years 1 to ${HOLD_YEARS} and fades in a straight line to the terminal return by year ${FADE_END_YEAR}; growth ${pct(TERMINAL_GROWTH)} throughout, the app's terminal growth.`);
   note(
     "growth",
     "Tangible book grows with risk-weighted assets at a constant CET1 ratio; earnings above what that growth needs are paid out as dividends and buybacks. The return is earned on tangible equity held at the target; capital above it is valued once, at face.",
   );
 
-  let target: number | null = null;
-  if (figures && (figures.cet1Ratio !== null || figures.cet1Years.some((y) => y.ratio !== null))) {
-    const rule: CapitalTarget = capitalTarget(figures.cet1Years.map((y) => y.ratio), figures.requiredCet1Ratio, { leverageBinds: LEVERAGE_BINDS.has(ticker.toUpperCase()) });
-    target = rule.target;
+  if (figures && capitalRule && target !== null) {
+    const rule = capitalRule;
     const own = rule.ownAverage !== null ? ` Its own ${rule.ratios.length}-year average CET1 ratio, ${pct(rule.ownAverage, 2)}, is shown beside it, not used.` : "";
     const requirement = figures.requiredCet1Ratio !== null ? `the ${pct(figures.requiredCet1Ratio, 1)} the regulator requires, ${figures.requiredCet1Source}` : null;
     const text =
