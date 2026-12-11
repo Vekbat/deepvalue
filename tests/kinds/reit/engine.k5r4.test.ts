@@ -81,10 +81,14 @@ describe("the debt maturity ladder, from sector.maturityLadder", () => {
     expect(bxp.results.ladder.basis).toBe("none");
     expect(bxp.results.valuation.capRate.maturities.ok).toBe(false);
     expect(bxp.results.ladderGap).toContain("4,298,063");
+    // Vivmark: its 10-Q states its ladder only in an untagged table, and AvalonBay's 10-K (its history) tags none.
+    const vmrk = await resultsOf("VMRK", "Multi-Family Residential REITs");
+    expect(vmrk.results.ladder.basis).toBe("none");
+    expect(vmrk.results.ladderGap).toContain("16,535,912");
   });
 
-  it("reads the filing's own ladder for the other 22", async () => {
-    for (const ticker of ["ARE", "CCI", "CPT", "DOC", "EQIX", "ESS", "FRT", "HST", "INVH", "IRM", "MAA", "PLD", "PSA", "REG", "SBAC", "SPG", "UDR", "VICI", "VMRK", "VTR", "WELL", "WY"]) {
+  it("reads the filing's own ladder for the other 21", async () => {
+    for (const ticker of ["ARE", "CCI", "CPT", "DOC", "EQIX", "ESS", "FRT", "HST", "INVH", "IRM", "MAA", "PLD", "PSA", "REG", "SBAC", "SPG", "UDR", "VICI", "VTR", "WELL", "WY"]) {
       const read = readReit((await snapshotOf(ticker)).financials);
       expect(read.ladder.basis, ticker).toBe("filing");
       expect(read.ladder.accession, ticker).toMatch(/^\d{10}-\d{2}-\d{6}$/);

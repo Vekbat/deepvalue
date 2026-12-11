@@ -1263,6 +1263,7 @@ export const reitShortMethod = (method: string): string | undefined =>
 /** Why a REIT's debt maturity ladder is empty, read from its 10-K: no schedule of all its debt is tagged or stated. */
 const LADDER_GAP: Record<string, string> = {
   BXP: "BXP's 10-K schedules by year only its mortgage notes' principal (\"Total aggregate principal payments 4,298,063\", in thousands), not its unsecured senior notes, term loan, revolving facility or commercial paper, which it lists one by one with their dates; with no schedule of all its debt tagged or stated, no ladder is shown (10-K, 0001037540-26-000006)",
+  VMRK: "Vivmark's 10-Q for September 2026 schedules its debt by year only in an untagged table in its MD&A (\"Total indebtedness - excluding Credit Facility and Commercial Paper $ 16,535,912\", in thousands, its 2026 rung the three months left in the year), and neither it nor AvalonBay's 10-K for 2025, the history before the merger, tags a ladder; no ladder is shown until a filing tags one (10-Q, 0001193125-26-453735)",
 };
 
 /** The peers EV/EBITDA is taken against: the same property type's where at least MIN_PEERS have one, else all. */

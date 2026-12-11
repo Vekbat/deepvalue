@@ -85,15 +85,16 @@ describe("Debt as the balance sheet states it: O, KIM, EQIX, VMRK", () => {
     expect(ruleFor("EQIX", "longTermDebt").why).toContain("finance lease liabilities (2,355m) are left out");
   });
 
-  it("gives VMRK the balance sheet's 8,175.0m with the commercial paper, not the debt note's 8,241.2m plus the paper again", () => {
+  it("gives VMRK the balance sheet's debt, commercial paper apart: 17,002.0m at September 2026, AvalonBay's 9,328.6m at its 2025 year end", () => {
     const values = debt("VMRK", [
-      at("us-gaap:SecuredDebt", 1_589.9),
-      at("us-gaap:NotesPayable", 5_998.5),
-      at("eqr:LineOfCreditAndCommercialPaper", 586.6),
-      at("us-gaap:CommercialPaper", 587.4),
-      at("us-gaap:LongTermDebt", 8_241.2),
+      at("us-gaap:LongTermDebt", 17_002.008, "2026-09-30"),
+      at("us-gaap:CommercialPaper", 1_021.255, "2026-09-30"),
+      at("us-gaap:LongTermDebt", 9_328.552),
+      at("us-gaap:CommercialPaper", 739.608),
     ]);
-    expect(values["2025-12-31"]! + 587.4 * M).toBeCloseTo(8_175.0 * M, -4);
+    // With the commercial paper as short-term debt, the balance sheet's total.
+    expect(values["2026-09-30"]! + 1_021.255 * M).toBeCloseTo(17_002.008 * M, -4);
+    expect(values["2025-12-31"]! + 739.608 * M).toBeCloseTo(9_328.552 * M, -4);
   });
 });
 
