@@ -97,6 +97,13 @@ describe("checking a memo against its facts", () => {
     ]);
   });
 
+  it("requires the same sign, currency, scale and unit", () => {
+    const facts = [{ label: "WACC", value: "12.5%" }, { label: "Sales", value: "$24 million" }];
+    const headline = "Revenue was $12.5 billion. Shares trade at 12.5x. WACC was -12.5%. Sales were $24 billion or €24 million.";
+    const checked = checkMemo(memo({ headline, summary: "", sections: [], caveats: [] }), { ...request, facts });
+    expect(checked.unsupported).toEqual(["$12.5", "12.5x", "-12.5%", "$24", "€24"]);
+  });
+
   it("reads every part of the memo, caveats included", () => {
     expect(memoText(memo())).toContain("Operating income is estimated");
     const check = checkMemo(memo({ caveats: ["Net debt of $49,585 million is carried forward."] }), request);

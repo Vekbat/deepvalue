@@ -22,11 +22,11 @@ describe("the first page's table of companies", () => {
       expect(row.price).toBeGreaterThan(0);
       expect(row.marketCap).toBeGreaterThan(0);
       // A company valued on a different lens is not led by its DCF here, as on its own page.
-      if (row.state === "lens") expect(row.value).toBeNull();
+      if (row.state === "lens" && row.value !== null) expect(row.method).toBe("Peer P/E");
       if (row.value !== null) expect(row.gap).toBeCloseTo(row.value / row.price! - 1, 3);
       // Every company that opens names the method its value is by.
-      expect(row.method).toBeTruthy();
-      if (row.kind === "operating") expect(row.method).toBe(row.state === "lens" ? "Comparables" : "DCF");
+      if (row.value !== null) expect(row.method).toBeTruthy();
+      if (row.kind === "operating" && row.method) expect(["DCF", "Peer P/E", "Peer EV / EBITDA"]).toContain(row.method);
       // A missing figure is null, never a zero standing in for it.
       for (const figure of [row.evEbitda, row.priceToBook, row.dividendYield, row.returnOnEquity]) if (figure !== null) expect(Number.isFinite(figure)).toBe(true);
       if (row.kind !== "operating") expect([row.evEbitda, row.growth, row.margin]).toEqual([null, null, null]);
@@ -35,7 +35,7 @@ describe("the first page's table of companies", () => {
     expect(await screenRows()).toBe(rows);
   }, ALL_COMPANIES);
 
-  it("gives each operating company the DCF its own page opens on, and the saved P/B and yield", async () => {
+  it("gives each operating company the valuation its own page opens on, and the saved P/B and yield", async () => {
     process.env.DATA_MODE = "demo";
     const { screenRows } = await import("@/components/landing/screenData");
     const { loadWorkspace } = await import("@/workspace/load");
@@ -43,12 +43,23 @@ describe("the first page's table of companies", () => {
     const { adjustedFinancials } = await import("@/workspace/adjustments");
     const { toHistoricalFinancials } = await import("@/data/model");
     const rows = await screenRows();
-    for (const ticker of ["NVDA", "NKE", "KO"]) {
+    const { peerFigures } = await import("@/workspace/peers");
+    const { compsFor } = await import("@/workspace/relative");
+    const { headlineOn } = await import("@/workspace/headlineBand");
+    for (const ticker of ["NVDA", "NKE", "KO", "AMZN", "PEG", "MRNA", "HUM"]) {
       const loaded = await loadWorkspace(ticker);
       if (!loaded.ok) throw new Error(loaded.failure.message);
       const { company, quote, defaults } = loaded.data;
-      const base = evaluate(adjustedFinancials(toHistoricalFinancials(company), defaults.ebitdaAdjustments), quote, defaults).dcf.base.impliedSharePrice;
-      expect(rows.find((row) => row.ticker === ticker)?.value, ticker).toBeCloseTo(base, 2);
+      const financials = adjustedFinancials(toHistoricalFinancials(company), defaults.ebitdaAdjustments);
+      const results = evaluate(financials, quote, defaults);
+      const price = quote?.price ?? null;
+      const subject = peerFigures(financials, company.identity.name, "LTM", price);
+      const comps = compsFor(subject, defaults, loaded.data.peerSeed ?? {});
+      const { headline } = headlineOn(loaded.data.lens, { financials, results, comps, subject, price, investmentsAsCash: defaults.investmentsAsCash });
+      const row = rows.find((entry) => entry.ticker === ticker)!;
+      if (headline.value === null || headline.value <= 0) expect([row.value, row.gap], ticker).toEqual([null, null]);
+      else expect(row.value, ticker).toBeCloseTo(headline.value, 2);
+      if (headline.lead === "comps") expect(row.method, ticker).toBe(headline.multiple === "priceEarnings" ? "Peer P/E" : "Peer EV / EBITDA");
     }
     const { savedMultiples } = await import("@/data/reference/peerMultiples");
     const { returnOnEquity } = await import("@/components/landing/screenData");

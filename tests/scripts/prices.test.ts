@@ -73,6 +73,18 @@ describe("prices.ts writes every price or none", () => {
     expect(priceOf(files.get([...files.keys()].find((path) => path.endsWith("/MSFT.json"))!)!)).toMatchObject({ price: 470, asOf: "2026-12-10" });
   });
 
+  it.each([new Response("", { status: 404 }), chart([], 470), chart(["2026-12-09"], 470)])(
+    "identifies a retained stale quote when no bar exists for the target close",
+    async (reply) => {
+      const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+      const t = io({ AAPL: chart(["2026-12-10"], 360), MSFT: reply });
+      await runPrices(["--date", "2026-12-10", "--only", "AAPL", "MSFT"], t.io);
+      const retained = priceOf(await t.io.readText("src/data/demo/MSFT.json")).asOf;
+      expect(log).toHaveBeenCalledWith(expect.stringContaining(`no price for 1: MSFT (retained ${retained}, requested 2026-12-10)`));
+      expect([...t.written[0]!.keys()].some((path) => path.endsWith("/MSFT.json"))).toBe(false);
+    },
+  );
+
   it("writes nothing on a dry run", async () => {
     vi.spyOn(console, "log").mockImplementation(() => undefined);
     const t = io({ AAPL: chart(["2026-12-10"], 360), MSFT: chart(["2026-12-10"], 470) });

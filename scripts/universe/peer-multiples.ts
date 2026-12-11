@@ -22,6 +22,10 @@ import { DEMO_DIR } from "./manifest";
 import { specFor } from "../../src/workspace/kinds";
 import type { KindBenchmarkFigures, KindPeerFigures } from "../../src/workspace/kinds/types";
 
+/** A single date on the landing page is truthful only for a uniform set of closes. */
+export const commonPriceDate = (dates: readonly string[]): string | null =>
+  new Set(dates).size === 1 ? dates[0]! : null;
+
 const KIND_OUT = fileURLToPath(new URL("../../src/data/reference/kind-peer-figures.json", import.meta.url));
 
 const OUT = fileURLToPath(new URL("../../src/data/reference/peer-multiples.json", import.meta.url));
@@ -120,15 +124,15 @@ async function main(): Promise<void> {
     delete (peer as { sources?: unknown }).sources;
     companies[ticker] = { ...peer, multiples: multiples(peer) };
   }
+  const kindDates = Object.values(kindFigures).map((peer) => peer.priceAsOf).filter((date): date is string => Boolean(date)).sort();
   const dates = Object.values(companies).map((peer) => peer.priceAsOf).filter((date): date is string => Boolean(date)).sort();
   await writeFile(
     OUT,
-    `${JSON.stringify({ description: "Each saved company's and saved peer's comparables figures at its saved price, in dollars, with its LTM multiples.", priceDate: dates.at(-1) ?? null, written: new Date().toISOString().slice(0, 10), companies: Object.fromEntries(Object.entries(companies).sort(([a], [b]) => a.localeCompare(b))) })}\n`,
+    `${JSON.stringify({ description: "Each saved company's and saved peer's comparables figures at its saved price, in dollars, with its LTM multiples.", priceDate: commonPriceDate([...dates, ...kindDates]), written: new Date().toISOString().slice(0, 10), companies: Object.fromEntries(Object.entries(companies).sort(([a], [b]) => a.localeCompare(b))) })}\n`,
   );
-  const kindDates = Object.values(kindFigures).map((peer) => peer.priceAsOf).filter((date): date is string => Boolean(date)).sort();
   await writeFile(
     KIND_OUT,
-    `${JSON.stringify({ description: "Each saved bank's, insurer's, REIT's and sum-of-the-parts company's comparables figures at its saved price (scripts/universe/peer-multiples.ts).", priceDate: kindDates.at(-1) ?? null, written: new Date().toISOString().slice(0, 10), companies: Object.fromEntries(Object.entries(kindFigures).sort(([a], [b]) => a.localeCompare(b))) })}\n`,
+    `${JSON.stringify({ description: "Each saved bank's, insurer's, REIT's and sum-of-the-parts company's comparables figures at its saved price (scripts/universe/peer-multiples.ts).", priceDate: commonPriceDate(kindDates), written: new Date().toISOString().slice(0, 10), companies: Object.fromEntries(Object.entries(kindFigures).sort(([a], [b]) => a.localeCompare(b))) })}\n`,
   );
   console.log(`${Object.keys(companies).length} companies and peers written; ${Object.keys(kindFigures).length} of other kinds`);
 }

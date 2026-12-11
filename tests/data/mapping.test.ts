@@ -1091,6 +1091,32 @@ describe("last twelve months' net income when the 10-K and the 10-Qs use differe
     return base;
   };
 
+  it("deducts the minority share once for derived consolidated earnings and preserves consolidated cash flow", () => {
+    const rows = baseFacts();
+    rows.ProfitLoss = rows.NetIncomeLoss!;
+    delete rows.NetIncomeLoss;
+    rows.NetIncomeLossAttributableToNoncontrollingInterest = [
+      ...yearOf(2025, [1, 2, 3, 4]), ...partialYear(2026, [5, 6, 7]),
+    ];
+    const result = build(rows);
+    expect(quarterIncome(result, "Q4 2025").netIncome?.value).toBe(36 - 4);
+    expect(result.ltm.incomeStatement!.netIncome?.value).toBe(147 - 22);
+    expect(result.ltm.cashFlowStatement!.netIncome?.value).toBe(147);
+    rows.NetIncomeLoss = [...yearOf(2025, [26, 28, 30, 32]), ...partialYear(2026, [29, 31, 33])];
+    expect(build(rows).ltm.incomeStatement!.netIncome?.value).toBe(125);
+  });
+
+  it("keeps filed annual D&A when the new quarter drops the amortization tag", () => {
+    const rows = baseFacts();
+    rows.DepreciationDepletionAndAmortization = [period("2025-01-01", "2025-12-31", 60)];
+    rows.Depreciation = yearToDateOnly([...yearOf(2025, [10, 10, 10, 10]), ...partialYear(2026, [12, 12, 12])]);
+    rows.AmortizationOfIntangibleAssets = yearToDateOnly(yearOf(2025, [5, 5, 5, 5]));
+    const result = build(rows);
+    // 60 annual + 36 this year − 45 last year, including Q4 amortization of 5.
+    expect(result.ltm.incomeStatement!.depreciationAndAmortization?.value).toBe(51);
+    expect(result.ltm.cashFlowStatement!.depreciationAndAmortization?.value).toBe(51);
+  });
+
   it("takes the year from one and the year-to-date figures from the other", () => {
     // 126 (ProfitLoss, 10-K) + 111 (nine months 2026) − 90 (nine months 2025) = 147
     const netIncome = build(facts()).ltm.incomeStatement!.netIncome!;

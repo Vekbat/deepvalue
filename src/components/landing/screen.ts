@@ -27,7 +27,7 @@ export interface ScreenRow {
   price: number | null;
   marketCap: number | null;
   /**
-   * The headline value per share on the starting assumptions, the figure its own page opens on: the DCF's base case for
+   * The headline value per share on the starting assumptions, the figure its own page opens on: the DCF or comparables for
    * an operating company, the kind's headline (excess return, net asset value, sum of the parts) for any other.
    */
   value: number | null;
@@ -336,7 +336,7 @@ export function missingReason(row: ScreenRow, metric: Metric): string {
   const operating = row.kind === "operating";
   if ((metric === "value" || metric === "gap") && row.state === "lens") return "Valued on a different lens: its page leads with the comparables";
   if (metric === "value" || metric === "gap")
-    return operating ? "The DCF gives no positive value on its starting assumptions" : `${row.method ?? "Its method"} gives no positive value on its starting assumptions`;
+    return `${row.method ?? "Its method"} gives no positive value on its starting assumptions`;
   // A bank, insurer, REIT or holding company is not valued on EBITDA or revenue: these are an operating company's measures.
   if (!operating && metric === "evEbitda") return `No EV / EBITDA: ${KIND_LABEL[row.kind]} is not valued on its EBITDA`;
   if (!operating && (metric === "growth" || metric === "margin")) return `Not measured for ${KIND_LABEL[row.kind]}: its revenue and EBITDA are not how it is valued`;

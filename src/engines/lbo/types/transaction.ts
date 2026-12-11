@@ -8,6 +8,8 @@ export interface EntryAssumptions {
   entryMethod?: "publicPremium" | "publicMultiple" | "multiple" | "direct";
   dilutedShares?: number | null;
   existingNetDebt?: number | null;
+  /** Non-debt claims less nonoperating assets that remain at closing. */
+  otherClaims?: number;
   transactionFees?: number | null;
   targetCashBalance?: number | null;
   cashUsedAtClose?: number | null;

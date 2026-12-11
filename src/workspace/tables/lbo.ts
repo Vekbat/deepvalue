@@ -60,7 +60,7 @@ export function lboSummaryRows(results: WorkspaceResults): { columns: SheetColum
   return {
     columns: VALUATION_CASES.map((c) => ({ key: c, label: CASE_LABEL[c] })),
     rows: [
-      row("entryEv", "Enterprise value at entry", (o) => dollars(o.entryValuation.entryEnterpriseValue, "Offer price × diluted shares + net debt, or the entry multiple × last-twelve-months EBITDA.")),
+      row("entryEv", "Enterprise value at entry", (o) => dollars(o.entryValuation.entryEnterpriseValue, "Offer price × diluted shares + net debt and other claims, or the entry multiple × last-twelve-months EBITDA.")),
       row("entryMultiple", "Entry EV / EBITDA", (o) => model(o.entryValuation.entryMultiple, "multiple", "Enterprise value at entry ÷ last-twelve-months EBITDA."), "ratio"),
       row("equity", "Sponsor equity invested", (o) => dollars(o.returns.sponsorEquityInvested, "Total uses of funds − debt raised − management rollover.")),
       row("exitEbitda", "EBITDA in the exit year", (o) => dollars(o.exitAnalysis.exitEbitda, "Projected EBITDA in the year of exit.")),

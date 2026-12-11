@@ -224,7 +224,8 @@ export async function runPrices(args: string[], io: PricesIo = defaultIo): Promi
     // No price from either source this time (a failed request, a ticker the source dropped): the saved one stays,
     // named in the "no price" list, rather than the company losing its price.
     const kept = keepPrices ? saved : (quote ?? saved);
-    if (!kept) missing.push(ticker);
+    if (!quote && !keepPrices) missing.push(saved ? `${ticker} (retained ${saved.asOf}, requested ${date})` : ticker);
+    else if (!kept) missing.push(ticker);
     // Splits after the latest balance sheet, on or before the price date, restate the saved share data.
     const due = splitsToApply(snapshot.financials, splits, kept?.asOf ?? date);
     for (const s of due) split.push(`${ticker} ${s.numerator}:${s.denominator} effective ${s.date}: ${applySplit(snapshot.financials, s)} figures restated`);

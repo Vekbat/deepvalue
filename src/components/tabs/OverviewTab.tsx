@@ -162,8 +162,9 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
 
     const rows: SheetRow[] = [
       { key: "revenue", label: "Revenue", cells: [sourced(income?.revenue, "Revenue", "revenue")] },
-      { key: "ebitda", label: "EBITDA", cells: [sourced(income?.ebitda, "EBITDA", "ebitda")] },
-      { key: "ebitdaMargin", label: "EBITDA margin", style: "ratio", cells: [ratio(income?.ebitda, income?.revenue, "percent", "EBITDA ÷ revenue.")] },
+      { key: "ebitda", label: "EBITDA before adjustments", cells: [sourced(income?.ebitda, "EBITDA", "ebitda")] },
+      { key: "ebitdaMargin", label: "EBITDA margin before adjustments", style: "ratio", cells: [ratio(income?.ebitda, income?.revenue, "percent", "EBITDA ÷ revenue.")] },
+      { key: "adjustedEbitda", label: "Adjusted EBITDA", cells: [computed(subject.ebitda === null ? null : subject.ebitda / MILLION, "millions", "EBITDA after the adjustments shown on Financials.")] },
       { key: "netIncome", label: "Net income", cells: [sourced(income?.netIncome, "Net income", "netIncome")] },
       { key: "freeCashFlow", label: "Free cash flow", cells: [sourced(cashFlow?.freeCashFlow, "Free cash flow", "freeCashFlow")] },
       // Net debt as the DCF's bridge and the enterprise value below take it: one figure in the panel, not the filed debt
@@ -171,14 +172,14 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
       { key: "netDebt", label: "Net debt", cells: [computed(netDebt.value, "millions", netDebt.formula, undefined, netDebt.terms)] },
       {
         key: "leverage",
-        label: "Net debt / EBITDA",
+        label: "Net debt / adjusted EBITDA",
         style: "ratio",
-        cells: [computed(income?.ebitda && income.ebitda.value !== 0 ? (netDebt.value * MILLION) / income.ebitda.value : null, "multiple", "Net debt, as above, ÷ EBITDA.")],
+        cells: [computed(subject.ebitda ? (netDebt.value * MILLION) / subject.ebitda : null, "multiple", "Net debt ÷ adjusted EBITDA. See the Financials reconciliation.")],
       },
     ];
 
     if (quote) {
-      const shares = income?.weightedAverageSharesOutDiluted?.value ?? null;
+      const shares = subject.dilutedShares;
       const marketValue = shares !== null ? quote.price * shares : null;
       // One definition of enterprise value across the app, as on the Comps tab and in the DCF bridge:
       // what ranks ahead of the common equity (net debt, noncontrolling interests, preferred stock) is added.
@@ -206,8 +207,8 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
           key: "marketValue",
           label: "Equity market value",
           cells: [
-            computed(marketValue !== null ? marketValue / MILLION : null, "millions", "Share price × diluted shares.", undefined,
-              tape(term("Share price", quote.price, "perShare", quote.manual ? "input" : "market"), term("Diluted shares, millions", shares !== null ? shares / MILLION : null, "shares", "reported", "×")),
+            computed(marketValue !== null ? marketValue / MILLION : null, "millions", "Share price × current diluted shares, including exchangeable units.", undefined,
+              tape(term("Share price", quote.price, "perShare", quote.manual ? "input" : "market"), term("Diluted shares and units, millions", shares !== null ? shares / MILLION : null, "shares", "model", "×")),
             ),
           ],
         },
@@ -228,11 +229,11 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
         },
         {
           key: "evEbitda",
-          label: "EV / EBITDA",
+          label: "EV / adjusted EBITDA",
           style: "ratio",
           cells: [
-            computed(enterpriseValue !== null && income?.ebitda ? enterpriseValue / income.ebitda.value : null, "multiple", "Enterprise value ÷ EBITDA.", undefined,
-              tape(term("Enterprise value", enterpriseValue !== null ? enterpriseValue / MILLION : null, "millions", "model"), term("EBITDA, last twelve months", income?.ebitda ? income.ebitda.value / MILLION : null, "millions", income?.ebitda?.source.kind === "derived" ? "derived" : "reported", "÷")),
+            computed(enterpriseValue !== null && subject.ebitda ? enterpriseValue / subject.ebitda : null, "multiple", "Enterprise value ÷ adjusted EBITDA. See the Financials reconciliation.", undefined,
+              tape(term("Enterprise value", enterpriseValue !== null ? enterpriseValue / MILLION : null, "millions", "model"), term("Adjusted EBITDA, last twelve months", subject.ebitda !== null ? subject.ebitda / MILLION : null, "millions", "model", "÷")),
             ),
           ],
         },
@@ -242,10 +243,10 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
   }, [company, income, cashFlow, quote, caveats, subject, investmentsAsCash, netDebt]);
 
   const revenue = income?.revenue?.value ?? null;
-  const margin = income?.ebitda && revenue ? income.ebitda.value / revenue : null;
+  const margin = subject.ebitda !== null && revenue ? subject.ebitda / revenue : null;
   const figuresTitle =
     revenue !== null && margin !== null
-      ? `${name} earned ${money()}${(revenue / 1e9).toFixed(1)} billion of revenue at a ${percent(margin)} EBITDA margin over ${period === "Latest" ? "the latest period" : period.startsWith("LTM") ? "the last twelve months" : period}`
+      ? `${name} earned ${money()}${(revenue / 1e9).toFixed(1)} billion of revenue at a ${percent(margin)} adjusted EBITDA margin over ${period === "Latest" ? "the latest period" : period.startsWith("LTM") ? "the last twelve months" : period}`
       : "Headline figures";
 
   // ── Everything the reader should know before trusting the numbers ─────────
@@ -323,9 +324,14 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
             ))}
           </ul>
         )}
-        {chartRows.some((row) => row.sample) && (
+        {shownField.ranges.some((range) => range.illustrative && range.method === "lbo") && (
           <p className="mb-4 max-w-[78ch] text-ink-2">
-            The hatched bar is built on sample deals, which are invented. It shows how the method works and takes no part
+            The hatched buyout range is for reference only. The transaction is too large for the sponsor comparison.
+          </p>
+        )}
+        {shownField.ranges.some((range) => range.illustrative && range.method === "precedents") && (
+          <p className="mb-4 max-w-[78ch] text-ink-2">
+            The hatched precedent range uses invented sample deals. It shows how the method works and takes no part
             in the comparison above.
           </p>
         )}

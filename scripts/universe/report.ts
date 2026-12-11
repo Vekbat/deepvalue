@@ -184,9 +184,9 @@ const lensFor =
     const kindKnown = base.utility || base.managedCare || Boolean(base.captiveFinance);
     return {
       ...base,
-      review: entry.state === "covered-with-review" ? (entry.review ?? null) : null,
-      reviewKeepsLead: entry.state === "covered-with-review" && entry.reviewKeepsLead === true,
-      differentLens: entry.state === "covered-different-lens" && !kindKnown ? (entry.review ?? entry.reason ?? entry.note ?? null) : null,
+      review: entry.review ?? null,
+      reviewKeepsLead: entry.reviewKeepsLead === true,
+      differentLens: entry.state === "covered-different-lens" && !kindKnown ? (entry.lens ?? entry.reason ?? entry.note ?? null) : null,
     };
   };
 
@@ -300,12 +300,15 @@ async function main(): Promise<void> {
         entry.state = "covered-with-review";
         entry.review = reasons.join(" ");
         entry.reviewKeepsLead = true;
+      } else if (reasons.length > 0 && entry.state === "covered-different-lens") {
+        entry.review = [entry.review, ...reasons].filter(Boolean).join(" ");
+        entry.reviewKeepsLead = true;
       } else if (reasons.length > 0 && entry.state === "covered-with-review") {
         entry.review = `${entry.review} ${reasons.join(" ")}`;
       }
     }
 
-    values[entry.ticker] = { state: noWrite ? savedState : entry.state, value: headline?.value ?? model.value ?? null, method: headline ? String(headline.lead) : "DCF", price: snapshot.quote?.price ?? null, failedGates: failedData(gates) };
+    values[entry.ticker] = { state: noWrite ? savedState : entry.state, value: headline ? headline.value : (model.value ?? null), method: headline ? String(headline.lead) : "DCF", price: snapshot.quote?.price ?? null, failedGates: failedData(gates) };
     for (const k of failed) gateFailures.set(k, (gateFailures.get(k) ?? 0) + 1);
     for (const f of flags) {
       const kind = f.replace(/\(.*?\)/g, "").replace(/(?<![a-z])-?\d[\d.,]*%?x?/g, "#").replace(/\s+/g, " ").trim();

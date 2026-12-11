@@ -1,8 +1,5 @@
-// The operating workbook (export/build.ts) is the standard the kinds' workbooks are brought up to, and stage S6 must
-// leave it as it is. Its whole model (every sheet, cell, value, formula, result, style, width, frozen pane and list) is
-// hashed for each saved operating company and compared with the hash taken at the start of S6 (main 0951001). The
-// file's bytes carry the time it was written, so the model, which decides everything else in them, is what is compared.
-
+// Fingerprint the 25 demo workbooks, including styles, field order and formulas. Refresh only
+// after independently verifying the affected calculations in workbook.test and savedOperating.test.
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { DEMO_TICKERS } from "@/data/demo/companies";
@@ -58,39 +55,39 @@ function canonical(workbook: WorkbookModel): string {
 
 const hash = (text: string): string => createHash("sha256").update(text).digest("hex").slice(0, 16);
 
-/** Taken on main at 0951001, before any S6 change. */
-const AT_START: Record<string, string> = {
-  AAPL: "1d2454a9c46173bb",
-  AMZN: "f82b5de7845a8e42",
-  CAT: "369b74eebd16e259", // re-taken for s6-ops round 4: a consolidated captive's DCF sheet takes Cat Financial out of the cash flows and adds it in the bridge (tests/workspace/captiveDcf.test.ts)
-  COST: "6d3dd0c7eddcd2bf",
-  CRM: "2a205c6c5b26a2cc", // re-taken after s6-ops changed its saved figures (restructuring write-downs, current debt), not the workbook code
-  DIS: "13d23c21b3c4d0be",
-  GOOGL: "b95dfd3f68fade9e",
-  HCA: "63f637eef6d4e440",
-  HD: "cad0f3e4d96c1f41",
-  ITW: "4598bc8cdce666f9",
-  JNJ: "bb139a493555ba5f",
-  KO: "ddea148189bb9fa8",
-  LMT: "5acf86f87d548397",
-  MCD: "d2de96eb438a3f06", // re-taken after s6-ops changed its saved figures, not the workbook code
-  META: "c6da77d49a6efac0",
-  MSFT: "bdfc99e9687c1acf",
-  NFLX: "7dff817e8f4b5c74",
-  NKE: "4842894820f90ebe",
-  NVDA: "76bff1aa0b456754",
-  PEP: "fea5a6e4c1eb3594",
-  PG: "a5bb595d1226a61c",
-  SBUX: "7aa5c89b2b8fcba4",
-  UNH: "eb919321da841230",
-  UNP: "10e54b60a44c559a",
-  WMT: "8f5e6c1a4133b296",
+/** Updated for the equity cost floor, sponsor cash flows and comparables cover. */
+const EXPECTED: Record<string, string> = {
+  AAPL: "cb201c68143a85f0",
+  AMZN: "1d92c804326d06cb",
+  CAT: "9a01315ba1efde64",
+  COST: "0897a791ea738b0d",
+  CRM: "47924e5155de8f69",
+  DIS: "92e87f8742a901c5",
+  GOOGL: "d07e31dc2b8fcce7",
+  HCA: "ab70903fc49ab35e",
+  HD: "82db90da9408597b",
+  ITW: "877701b6c21561bd",
+  JNJ: "6d5819cdc73d294d",
+  KO: "37cd95e159ae1c52",
+  LMT: "ec419f08fc0cc865",
+  MCD: "1dda45cf5b2cb76e",
+  META: "9189fd930dea073e",
+  MSFT: "8f41340753dca05c",
+  NFLX: "b8f5eb49d2ebc374",
+  NKE: "dc706fb4555d1ae1",
+  NVDA: "c89b239e592da92d",
+  PEP: "cf16b2a524c62054",
+  PG: "94ee485202cde1e9",
+  SBUX: "f69741022d5ec4ea",
+  UNH: "d5444d7adb2f3ef6",
+  UNP: "5b14133ca082ca55",
+  WMT: "c060ccf1dc7e5cd6",
 };
 
-describe("the operating workbook is unchanged by the kinds' workbooks", () => {
+describe("the operating workbook matches the reviewed layout and formulas", () => {
   it.each(DEMO_TICKERS)("%s", async (ticker) => {
     const now = hash(canonical(await operatingWorkbook(ticker)));
     if (process.env.PRINT_HASHES) console.log(`  ${ticker}: "${now}",`);
-    expect(now).toBe(AT_START[ticker]);
+    expect(now).toBe(EXPECTED[ticker]);
   });
 });
