@@ -293,11 +293,17 @@ const REAL_ESTATE_GAINS_IN_OPERATING_INCOME: Record<string, string> = {
  * What the derived FFO adds back: the real estate's depreciation where the filing separates it (a cited rule reads
  * it: data/mapping/sectorSupplements/reit.ts), else the income statement's total, which overstates FFO.
  */
-function depreciationNote(company: CompanyFinancials): string {
+function depreciationNote(company: CompanyFinancials, read: ReitRead): string {
   const rule = REIT_SUPPLEMENTS.find((entry) => entry.ticker === company.identity.ticker.toUpperCase() && entry.line === "sector:realEstateDepreciation");
-  return rule
-    ? `The derived FFO adds back the real estate's depreciation as the filing separates it: ${rule.label.toLowerCase()} (${rule.why.split(":")[0]}).`
-    : "The derived FFO adds back the income statement's total depreciation and amortization: the filing does not separate the real estate's, so the total, which also holds the depreciation of corporate and other assets that are not real estate, overstates FFO by that much.";
+  const source = read.sources.realEstateDepreciation?.source;
+  // The rule's figure for this period: read from a filing, or the twelve months worked out from its figures.
+  const separated =
+    source?.kind === "reported" ? source.taxonomy === "filing" : source?.kind === "derived" && source.formula.includes("DeepValueSector_realEstateDepreciation");
+  const total =
+    "the income statement's total depreciation and amortization, which also holds the depreciation of corporate and other assets that are not real estate, so it overstates FFO by that much";
+  if (rule && separated) return `The derived FFO adds back the real estate's depreciation as the filing separates it: ${rule.label.toLowerCase()} (${rule.why.split(":")[0]}).`;
+  if (rule) return `The derived FFO adds back ${total}: the 10-K separates the real estate's (${rule.label.toLowerCase()}), but the quarterly reports in this period do not.`;
+  return `The derived FFO adds back ${total}: the filing does not separate the real estate's.`;
 }
 
 /** One period's figures: the REIT lines first, the base statements where a line is absent. */
@@ -561,7 +567,7 @@ export function reitDefaults(company: CompanyFinancials, quote: MarketQuote | nu
   notes.push(
     "Our FFO is derived from the consolidated lines on the Nareit definition (net income to common + real estate depreciation − gains on sale + impairments + the units' share). It leaves out the REIT's share of its joint ventures' depreciation, which no line tags, so a REIT with large joint ventures reports more FFO than this.",
   );
-  notes.push(depreciationNote(company));
+  notes.push(depreciationNote(company, read));
   if (!finite(read.figures.recurringCapex)) notes.push(`AFFO is approximate: recurring capital expenditure is ${pct(type.recurringCapexShare, 0)} of NOI, not a filed figure.`);
   if (Object.keys(context.reference.peerFigures).length === 0) notes.push("No peer figures are saved yet: the comparables bars are not drawn and the cap rate starts from the property type's starting point.");
 

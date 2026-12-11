@@ -270,14 +270,22 @@ describe("checks and the pages' figures", () => {
   });
 
   it("says whether the derived FFO adds back the real estate's depreciation or the whole total", () => {
-    const notes = (ticker: string) => {
+    const notes = (ticker: string, cited = false) => {
       const company = spgCompany();
       company.identity = { ...company.identity, ticker };
+      if (cited) {
+        // The line as a cited rule files it: read from the filing's own instance.
+        const lines = sectorOf(company.sector, "reit")!;
+        const filed = (value: number) => ({ value, source: { kind: "reported" as const, taxonomy: "filing", tag: "us-gaap:DepreciationNonproduction", filing: 0, end: "2025-12-31" } });
+        const cite = <T extends { realEstateDepreciation?: unknown }>(year: T) => ({ ...year, realEstateDepreciation: filed(654.1e6) });
+        company.sector = { ...lines, ltm: null, annual: lines.annual.map(cite) };
+      }
       return reitSpec.defaults(company, null, bare(ticker)).notes.join(" ");
     };
-    expect(notes("UDR")).toContain("adds back the real estate's depreciation as the filing separates it: real estate depreciation and amortization (UDR tags");
-    expect(notes("SPG")).toContain("the filing does not separate the real estate's, so the total");
-    expect(notes("SPG")).toContain("overstates FFO");
+    expect(notes("UDR", true)).toContain("adds back the real estate's depreciation as the filing separates it: real estate depreciation and amortization (UDR tags");
+    expect(notes("SPG")).toContain("overstates FFO by that much: the filing does not separate the real estate's.");
+    // A REIT whose 10-K separates it, for a period whose figure is the total (EQIX's 10-Qs do not tag the part).
+    expect(notes("EQIX")).toContain("the 10-K separates the real estate's (depreciation and amortization less the amortization of intangible assets), but the quarterly reports");
   });
 
   it("leads IRM on EV/EBITDA, as WY, with NAV beside and a note on why a property NAV misprices it", () => {
