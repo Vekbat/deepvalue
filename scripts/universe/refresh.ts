@@ -367,7 +367,7 @@ async function main(): Promise<void> {
     () => step("multiples", "none", async () => ({ code: runScript("peer-multiples.ts", [], { reactServer: true }) })),
     () =>
       step("lens", "SEC", async () => {
-        const code = runScript("lens-figures.ts", [], { sec: true });
+        const code = runScript("lens-figures.ts", [], { sec: true, reactServer: true });
         return { code, ...(code ? { detail: "saved lens figures kept" } : {}) };
       }),
     () =>
