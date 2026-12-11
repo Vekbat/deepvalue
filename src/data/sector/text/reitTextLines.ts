@@ -5,6 +5,8 @@
 // read from, the accession and the fiscal year; a test finds each passage word
 // for word in the cached filing (tests/kinds/reit/reportedFfo.test.ts):
 //   DLR, BXP   dividends declared per share (the XBRL tags none, or two of four)
+//   AMT        dividends declared per share, standing for the twelve months (its
+//              quarters are tagged under two tags, so none are worked out)
 //   IRM        the property costs of storage rental: its facilities costs
 // Pure: a static import, no I/O.
 // =============================================================================

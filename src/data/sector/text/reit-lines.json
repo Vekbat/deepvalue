@@ -53,6 +53,25 @@
     "note": "The equity note tables BXP's dividends per share by record date: $0.98 at 31 March and 30 June 2025, $0.70 at 30 September and 31 December 2025, $3.36 for the year. The XBRL tags only two of the four, as paid."
   },
   {
+    "ticker": "AMT",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001053507-26-000035",
+    "url": "https://www.sec.gov/Archives/edgar/data/1053507/000105350726000035/amt-20251231.htm",
+    "line": "dividendsDeclaredPerShare",
+    "value": 6.8,
+    "label": "Distributions declared per share, common stock",
+    "quotes": [
+      {
+        "words": "Distribution per share Aggregate Payment Amount Common Stock $ 6.80 $ 3,180.8",
+        "stated": "6.80",
+        "scale": 1
+      }
+    ],
+    "note": "The equity note tables the cash distributions American Tower declared in 2025, 2024 and 2023: $6.80 per share of common stock in 2025 (3,180.8m in all). Its XBRL tags the year's figure, but the quarters under two tags (paid and declared), so no twelve-month figure is worked out from them and no dividends paid are saved for the twelve months: the 10-K's year stands for them."
+  },
+  {
     "ticker": "IRM",
     "fiscalYear": 2025,
     "periodEnd": "2025-12-31",

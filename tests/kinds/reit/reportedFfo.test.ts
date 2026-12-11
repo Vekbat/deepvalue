@@ -87,6 +87,7 @@ describe("REIT lines read from a 10-K's words", () => {
     expect(REIT_TEXT_LINES.map((entry) => `${entry.ticker} ${entry.line} ${entry.fiscalYear}`)).toEqual([
       "DLR dividendsDeclaredPerShare 2025",
       "BXP dividendsDeclaredPerShare 2025",
+      "AMT dividendsDeclaredPerShare 2025",
       "IRM propertyOperatingCosts 2025",
       "IRM propertyOperatingCosts 2024",
     ]);

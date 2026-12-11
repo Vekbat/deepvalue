@@ -446,6 +446,16 @@ export function readReit(company: CompanyFinancials): ReitRead {
       figures.dividendsPerShare = sources.dividendsPerShare.value;
     }
   }
+  // Neither a line nor dividends paid give the twelve months' (AMT): the last fiscal year's declared figure, read from
+  // the 10-K's words, stands for them.
+  const lastYearEnd = block?.annual.at(-1)?.date ?? null;
+  if (figures.dividendsPerShare === null && period?.isLtm && lastYearEnd) {
+    const year = textLinesOf(ticker, "dividendsDeclaredPerShare").find((entry) => entry.periodEnd === lastYearEnd);
+    if (year) {
+      sources.dividendsPerShare = textLineValue(year, `fiscal ${year.fiscalYear}'s figure: no twelve-month figure is filed or worked out, so the year's stands for them`);
+      figures.dividendsPerShare = year.value;
+    }
+  }
 
   // Trailing growth compares the last two fiscal years, whatever the latest period.
   const growthEnds = (statement: ReitStatement | undefined) => {
