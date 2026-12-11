@@ -1,0 +1,51 @@
+// =============================================================================
+// REIT LINES READ FROM A 10-K'S WORDS
+// A few fiscal-year figures the REIT model needs that no XBRL fact gives, read
+// from the 10-K's tables (reit-lines.json), each with the exact passages it is
+// read from, the accession and the fiscal year; a test finds each passage word
+// for word in the cached filing (tests/kinds/reit/reportedFfo.test.ts):
+//   DLR, BXP   dividends declared per share (the XBRL tags none, or two of four)
+//   IRM        the property costs of storage rental: its facilities costs
+// Pure: a static import, no I/O.
+// =============================================================================
+
+import type { SourcedValue } from "@/data/model";
+import entries from "./reit-lines.json";
+import type { FilingQuote } from "./reitFfo";
+
+export type TextLine = "dividendsDeclaredPerShare" | "propertyOperatingCosts";
+
+export interface ReitTextLine {
+  ticker: string;
+  line: TextLine;
+  fiscalYear: number;
+  periodEnd: string;
+  form: string;
+  accession: string;
+  url: string;
+  /** The figure: the one quote's, or the quotes' sum. */
+  value: number;
+  label: string;
+  quotes: FilingQuote[];
+  note: string;
+}
+
+export const REIT_TEXT_LINES: readonly ReitTextLine[] = entries as ReitTextLine[];
+
+/** The company's entries for a line from its 10-K's words, latest fiscal year first. */
+export const textLinesOf = (ticker: string, line: TextLine): ReitTextLine[] =>
+  REIT_TEXT_LINES.filter((entry) => entry.ticker.toUpperCase() === ticker.toUpperCase() && entry.line === line).sort((a, b) => b.periodEnd.localeCompare(a.periodEnd));
+
+/** The figure as a sourced value: the filing's passage, or for several the sum with each passage. */
+export function textLineValue(entry: ReitTextLine, carried?: string): SourcedValue {
+  const where = `${entry.form} for fiscal ${entry.fiscalYear} (${entry.accession})`;
+  if (entry.quotes.length === 1 && !carried) {
+    const [quote] = entry.quotes;
+    return {
+      value: entry.value,
+      source: { kind: "document", location: where, label: entry.label, quote: quote!.words, ...(quote!.scale !== 1 ? { note: `stated in thousands; shown in dollars` } : {}) },
+    };
+  }
+  const parts = entry.quotes.map((quote) => `"${quote.words}"`).join(" + ");
+  return { value: entry.value, source: { kind: "derived", formula: `${entry.label}: ${parts}, ${where}${carried ? `; ${carried}` : ""}` } };
+}

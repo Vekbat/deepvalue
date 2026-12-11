@@ -1,0 +1,93 @@
+[
+  {
+    "ticker": "DLR",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001104659-26-015365",
+    "url": "https://www.sec.gov/Archives/edgar/data/1297996/000110465926015365/dlr-20251231x10k.htm",
+    "line": "dividendsDeclaredPerShare",
+    "value": 4.88,
+    "label": "Annual rate of dividend per share, common stock",
+    "quotes": [
+      {
+        "words": "Annual rate of dividend per share $ 1.31250 $ 1.46250 $ 1.30000 $ 4.88000",
+        "stated": "4.88000",
+        "scale": 1
+      }
+    ],
+    "note": "The dividends note tables the dividends declared in 2025 by series (Series J, K and L preferred, then common stock) and closes with each one's annual rate of dividend per share: $4.88 for common stock. The XBRL tags no dividend per share."
+  },
+  {
+    "ticker": "BXP",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001037540-26-000006",
+    "url": "https://www.sec.gov/Archives/edgar/data/1037540/000103754026000006/bxp-20251231.htm",
+    "line": "dividendsDeclaredPerShare",
+    "value": 3.36,
+    "label": "Dividends per share declared, by record date in 2025",
+    "quotes": [
+      {
+        "words": "March 31, 2025 April 30, 2025 $ 0.98 $ 0.98",
+        "stated": "0.98",
+        "scale": 1
+      },
+      {
+        "words": "June 30, 2025 July 31, 2025 $ 0.98 $ 0.98",
+        "stated": "0.98",
+        "scale": 1
+      },
+      {
+        "words": "September 30, 2025 October 31, 2025 $ 0.70 $ 0.70",
+        "stated": "0.70",
+        "scale": 1
+      },
+      {
+        "words": "December 31, 2025 January 29, 2026 $ 0.70 $ 0.70",
+        "stated": "0.70",
+        "scale": 1
+      }
+    ],
+    "note": "The equity note tables BXP's dividends per share by record date: $0.98 at 31 March and 30 June 2025, $0.70 at 30 September and 31 December 2025, $3.36 for the year. The XBRL tags only two of the four, as paid."
+  },
+  {
+    "ticker": "IRM",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001020569-26-000013",
+    "url": "https://www.sec.gov/Archives/edgar/data/1020569/000102056926000013/irm-20251231.htm",
+    "line": "propertyOperatingCosts",
+    "value": 1193214000,
+    "label": "Facilities (occupancy costs: rent, utilities and data centre power)",
+    "quotes": [
+      {
+        "words": "Cost of sales (excluding depreciation and amortization) consists of the following expenses (in thousands): YEAR ENDED DECEMBER 31, PERCENTAGE CHANGE % OF CONSOLIDATED REVENUES PERCENTAGE CHANGE (FAVORABLE)/ UNFAVORABLE 2025 2024 DOLLAR CHANGE ACTUAL CONSTANT CURRENCY 2025 2024 Labor $ 1,176,560 $ 1,052,568 $ 123,992 11.8 % 11.2 % 17.0 % 17.1 % (0.1) % Facilities 1,193,214",
+        "stated": "1,193,214",
+        "scale": 1000
+      }
+    ],
+    "note": "Iron Mountain's cost of sales (3,079.5m) covers its services as well as its storage. The property costs that go with storage rental are its facilities costs, which the 10-K tables apart from labour, transport and product costs in MD&A; the XBRL does not tag them."
+  },
+  {
+    "ticker": "IRM",
+    "fiscalYear": 2024,
+    "periodEnd": "2024-12-31",
+    "form": "10-K",
+    "accession": "0001020569-26-000013",
+    "url": "https://www.sec.gov/Archives/edgar/data/1020569/000102056926000013/irm-20251231.htm",
+    "line": "propertyOperatingCosts",
+    "value": 1114316000,
+    "label": "Facilities (occupancy costs: rent, utilities and data centre power)",
+    "quotes": [
+      {
+        "words": "Cost of sales (excluding depreciation and amortization) consists of the following expenses (in thousands): YEAR ENDED DECEMBER 31, PERCENTAGE CHANGE % OF CONSOLIDATED REVENUES PERCENTAGE CHANGE (FAVORABLE)/ UNFAVORABLE 2025 2024 DOLLAR CHANGE ACTUAL CONSTANT CURRENCY 2025 2024 Labor $ 1,176,560 $ 1,052,568 $ 123,992 11.8 % 11.2 % 17.0 % 17.1 % (0.1) % Facilities 1,193,214 1,114,316",
+        "stated": "1,114,316",
+        "scale": 1000
+      }
+    ],
+    "note": "The fiscal 2025 10-K's cost of sales table gives fiscal 2024's facilities costs beside 2025's, so the year before has its storage NOI too (for trailing NOI growth)."
+  }
+]

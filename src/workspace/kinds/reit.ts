@@ -17,6 +17,7 @@ import type { CompanyFinancials, SourcedBalanceSheet, SourcedIncomeStatement, So
 import type { MarketQuote } from "@/data/providers/types";
 import { sectorOf, type SectorStatement } from "@/data/sector";
 import { reportedFfoAmount, reportedFfoOf, reportedFfoPerShare, type ReportedFfo } from "@/data/sector/text/reitFfo";
+import { textLinesOf, textLineValue } from "@/data/sector/text/reitTextLines";
 import { universeEntry } from "@/data/universe";
 import type { ValuationRange } from "@/engines/football/engine";
 import {
@@ -239,12 +240,51 @@ function reportedFfoFor(company: CompanyFinancials, lastYear: ReitStatement | un
   return { ffo: reportedFfoAmount(entry) ?? tagged.ffo, ffoPerShare: reportedFfoPerShare(entry) ?? tagged.ffoPerShare, entry, reason: null, derivedPerShare };
 }
 
+/** Figures read from a 10-K's words (src/data/sector/text) for one period, where no XBRL fact gives them. */
+interface TextFigures {
+  dividendsDeclaredPerShare?: SourcedValue;
+  /** The property costs that go with the rental revenue, where the tagged costs cover more (IRM's services). */
+  propertyOperatingCosts?: SourcedValue | null;
+}
+
+/**
+ * The 10-K's words for this period: a fiscal year's own figure, in its column; for the last twelve months, the costs
+ * of the last fiscal year stand for them (the 10-Qs do not table them). A company whose property costs are read from
+ * its words has none for a period they do not cover, rather than the tagged costs, which cover more.
+ */
+function textFiguresFor(ticker: string, statement: ReitStatement | null, lastYearEnd: string | null): TextFigures {
+  if (!statement) return {};
+  const out: TextFigures = {};
+  const dividends = textLinesOf(ticker, "dividendsDeclaredPerShare").find((entry) => statement.period === "FY" && entry.periodEnd === statement.date);
+  if (dividends) out.dividendsDeclaredPerShare = textLineValue(dividends);
+  const costs = textLinesOf(ticker, "propertyOperatingCosts");
+  if (costs.length > 0) {
+    const own = costs.find((entry) => statement.period === "FY" && entry.periodEnd === statement.date);
+    const carried = statement.period === "LTM" ? costs.find((entry) => entry.periodEnd === lastYearEnd) : undefined;
+    out.propertyOperatingCosts = own
+      ? textLineValue(own)
+      : carried
+        ? textLineValue(carried, `fiscal ${carried.fiscalYear}'s figure: the 10-Qs since do not table these costs, so the year's stands for the twelve months`)
+        : null;
+  }
+  return out;
+}
+
 /** One period's figures: the REIT lines first, the base statements where a line is absent. */
-function readPeriod(sector: ReitStatement | null, income: SourcedIncomeStatement | null, balance: SourcedBalanceSheet | null): { figures: ReitFigures; sources: ReitSources } {
+function readPeriod(
+  sector: ReitStatement | null,
+  income: SourcedIncomeStatement | null,
+  balance: SourcedBalanceSheet | null,
+  text: TextFigures = {},
+): { figures: ReitFigures; sources: ReitSources } {
   const line = (name: string) => reitLine(sector, name);
   const rent = line("rentalRevenue");
-  const costs = line("propertyOperatingCosts");
-  const noi = line("netOperatingIncome") ?? (rent && costs ? derived(rent.value - costs.value, "Rental revenue − property operating costs") : null);
+  const textCosts = "propertyOperatingCosts" in text;
+  const costs = textCosts ? (text.propertyOperatingCosts ?? null) : line("propertyOperatingCosts");
+  // Where the costs are read from the 10-K's words, NOI is built on them, not on the line the tagged costs gave.
+  const noi =
+    (textCosts ? null : line("netOperatingIncome")) ??
+    (rent && costs ? derived(rent.value - costs.value, `Rental revenue − property operating costs${textCosts ? " (from the 10-K's words)" : ""}`) : null);
 
   // EBITDA for real estate: the base EBITDA less gains on sale inside operating income, plus impairments inside it.
   const baseEbitda = income?.ebitda ?? null;
@@ -275,7 +315,7 @@ function readPeriod(sector: ReitStatement | null, income: SourcedIncomeStatement
     recurringCapex: recurring ? { ...recurring, value: Math.abs(recurring.value) } : null,
     ebitda,
     interestExpense: income?.interestExpense ?? null,
-    dividendsPerShare: line("dividendsDeclaredPerShare"),
+    dividendsPerShare: line("dividendsDeclaredPerShare") ?? text.dividendsDeclaredPerShare ?? null,
     cash: balance?.cashAndCashEquivalents ?? null,
     totalAssets: balance?.totalAssets ?? null,
     totalLiabilities: balance?.totalLiabilities ?? null,
@@ -312,7 +352,13 @@ const sameDate = <T extends { date: string }>(list: T[], date: string): T | null
 
 /** A fiscal year's figures: its REIT lines with the base statements of the same date. */
 function readYear(company: CompanyFinancials, statement: ReitStatement): ReitFigures {
-  return readPeriod(statement, sameDate(company.annual.incomeStatements, statement.date), sameDate(company.annual.balanceSheets, statement.date)).figures;
+  const ticker = company.identity.ticker.toUpperCase();
+  return readPeriod(
+    statement,
+    sameDate(company.annual.incomeStatements, statement.date),
+    sameDate(company.annual.balanceSheets, statement.date),
+    textFiguresFor(ticker, statement, statement.date),
+  ).figures;
 }
 
 /** The latest period's figures: the last twelve months where the REIT lines have them, else the last fiscal year. */
@@ -340,7 +386,8 @@ export function readReit(company: CompanyFinancials): ReitRead {
     balance = company.ltm.balanceSheet ?? annualBalance.at(-1) ?? null;
     if (income) period = { date: income.date, label: periodLabel(income), isLtm: income.period === "LTM" };
   }
-  const { figures, sources } = readPeriod(sector, income, balance);
+  const ticker = company.identity.ticker.toUpperCase();
+  const { figures, sources } = readPeriod(sector, income, balance, textFiguresFor(ticker, sector, block?.annual.at(-1)?.date ?? null));
 
   // Dividends per share where no REIT line gives them: dividends paid over the shares (preferred dividends included).
   if (figures.dividendsPerShare === null && finite(figures.shares) && figures.shares > 0) {
@@ -964,7 +1011,15 @@ export const REIT_FILING_FIGURES: KindFilingFigure[] = [
   lineOfLastYear("realEstateAtCost", "Real estate at cost"),
   { id: "cash", label: "Cash and cash equivalents", read: (company) => lastBalance(company)?.cashAndCashEquivalents ?? null },
   lineOfLastYear("preferredStock", "Preferred stock"),
-  lineOfLastYear("dividendsDeclaredPerShare", "Dividends declared per share"),
+  {
+    id: "dividendsDeclaredPerShare",
+    label: "Dividends declared per share",
+    // Tagged where the filing tags it; else from the 10-K's dividend table (DLR, BXP).
+    read: (company) => {
+      const statement = lastYearOf(company);
+      return reitLine(statement, "dividendsDeclaredPerShare") ?? textFiguresFor(company.identity.ticker.toUpperCase(), statement, statement?.date ?? null).dividendsDeclaredPerShare ?? null;
+    },
+  },
   { id: "totalAssets", label: "Total assets", read: (company) => lastBalance(company)?.totalAssets ?? null },
 ];
 

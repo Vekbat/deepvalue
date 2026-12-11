@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { REIT_TEXT_LINES } from "@/data/sector/text/reitTextLines";
 import { REIT_REPORTED_FFO, reportedFfoAmount, reportedFfoOf, reportedFfoPerShare, type FilingQuote } from "@/data/sector/text/reitFfo";
 import { reitFilingText } from "../../../scripts/precedents/reit";
 
@@ -79,6 +80,32 @@ describe("reported FFO", () => {
     expect(reportedFfoPerShare(reportedFfoOf("CCI"))).toBeNull();
     expect(reportedFfoPerShare(reportedFfoOf("ZZZ"))).toBeNull();
   });
+});
+
+describe("REIT lines read from a 10-K's words", () => {
+  it("give each figure from the passages that state it, for fiscal 2025, from the REIT's 10-K", () => {
+    expect(REIT_TEXT_LINES.map((entry) => `${entry.ticker} ${entry.line} ${entry.fiscalYear}`)).toEqual([
+      "DLR dividendsDeclaredPerShare 2025",
+      "BXP dividendsDeclaredPerShare 2025",
+      "IRM propertyOperatingCosts 2025",
+      "IRM propertyOperatingCosts 2024",
+    ]);
+    for (const entry of REIT_TEXT_LINES) {
+      expect(entry.periodEnd).toBe(`${entry.fiscalYear}-12-31`);
+      expect(entry.url.includes(`/${entry.accession.replace(/-/g, "")}/`), entry.ticker).toBe(true);
+      expect(REIT_REPORTED_FFO.find((ffo) => ffo.ticker === entry.ticker)?.accession).toBe(entry.accession);
+      for (const quote of entry.quotes) expect(quote.words.includes(quote.stated), `${entry.ticker}: ${quote.words}`).toBe(true);
+      expect(entry.value).toBeCloseTo(entry.quotes.reduce((sum, quote) => sum + statedValue(quote), 0), 6);
+    }
+  });
+
+  for (const entry of REIT_TEXT_LINES) {
+    const html = cachedFiling(entry.url);
+    it.skipIf(html === null)(`finds every quote for ${entry.ticker}'s ${entry.line} in its 10-K`, () => {
+      const text = reitFilingText(html!);
+      for (const quote of entry.quotes) expect(text.includes(quote.words), `${entry.ticker}: ${quote.words}`).toBe(true);
+    });
+  }
 });
 
 describe("reported FFO against the filings", () => {

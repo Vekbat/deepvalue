@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import type { MarketQuote } from "@/data/providers/types";
 import { sectorOf } from "@/data/sector";
 import { KindDeal } from "@/data/precedents/kinds/types";
-import { reitPeerFigures, reitSpec, reitSubtype, CAP_RATE_CAP, CAP_RATE_FLOOR, SUBTYPES } from "@/workspace/kinds/reit";
+import { readReit, REIT_FILING_FIGURES, reitPeerFigures, reitSpec, reitSubtype, CAP_RATE_CAP, CAP_RATE_FLOOR, SUBTYPES } from "@/workspace/kinds/reit";
 import type { KindContext, KindPeerFigures } from "@/workspace/kinds/types";
 import { baseOnlyCompany, pldCompany, spgCompany } from "./engineFixture";
 
@@ -221,6 +221,25 @@ describe("checks and the pages' figures", () => {
     const stale = run(later, quote(180), bare("SPG", "Retail REITs"));
     expect(stale.results.valuation.perShare.ffoBasis).toBe("derived");
     expect(stale.results.reportedFfo.reason).toContain("is for fiscal 2025, not the last fiscal year");
+  });
+
+  it("reads from the 10-K's words what no XBRL fact gives: DLR's and BXP's dividends, and IRM's storage costs", () => {
+    const as = (ticker: string) => {
+      const company = spgCompany();
+      const lines = sectorOf(company.sector, "reit")!;
+      company.identity = { ...company.identity, ticker };
+      company.sector = { ...lines, ltm: null, annual: lines.annual.map((year) => ({ ...year, dividendsDeclaredPerShare: null })) };
+      return company;
+    };
+    const dlr = readReit(as("DLR"));
+    expect(dlr.figures.dividendsPerShare).toBe(4.88);
+    expect(dlr.sources.dividendsPerShare?.source).toMatchObject({ kind: "document", quote: "Annual rate of dividend per share $ 1.31250 $ 1.46250 $ 1.30000 $ 4.88000" });
+    expect(REIT_FILING_FIGURES.find((figure) => figure.id === "dividendsDeclaredPerShare")!.read(as("BXP"))?.value).toBe(3.36);
+    // IRM: NOI on storage rental less its facilities costs, not less the cost of sales its services share.
+    const irm = readReit(as("IRM"));
+    expect(irm.figures.propertyOperatingCosts).toBe(1_193_214_000);
+    expect(irm.figures.noi).toBe(irm.figures.rentalRevenue! - 1_193_214_000);
+    expect(irm.sources.noi?.source).toMatchObject({ kind: "derived", formula: "Rental revenue − property operating costs (from the 10-K's words)" });
   });
 
   it("gives memo facts in groups, and the first page P/FFO in the P/E column", () => {
