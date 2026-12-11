@@ -71,7 +71,7 @@ export function InsurerUnderwriting() {
         title={underwritingTitle(results, name)}
         description={
           u.combinedRatioApplies
-            ? `Losses and underwriting expenses over premiums earned, by year, with the ratio the company tags beside ours and prior-year reserve development taken out to show the accident year's own.${development}`
+            ? `The combined ratio is losses (the loss ratio) and underwriting expenses (the expense ratio) over premiums earned, by year: below 100% the insurer makes a profit on its policies before investment income. Beside ours is the ratio the company tags. Prior-year reserve development is how much the insurer added to (adverse) or released from (favourable) its reserves for claims from earlier years; it is taken out to show the accident year's own ratio.${development}`
             : "The ratios a property and casualty insurer is read on, shown for reference only."
         }
         source={filings}
@@ -132,7 +132,7 @@ export function InsurerUnderwriting() {
       <Exhibit
         id="insurer-investments"
         title={investmentTitle}
-        description={`Net investment income over average investments, and investments, reserves and premiums against ${words.book}: how hard each dollar of equity is worked.`}
+        description={`Net investment income over average investments, and investments, reserves and premiums against ${words.book}: how hard each dollar of equity is worked. Most of the investments are float, premiums collected and held in reserve until claims or benefits are paid, invested meanwhile for the insurer.`}
         source={filings}
       >
         {tables.investments.rows.length > 0 ? (

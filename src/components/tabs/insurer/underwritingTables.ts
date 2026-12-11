@@ -173,10 +173,18 @@ export function capitalRuleTable(results: InsurerResults): { columns: SheetColum
       key: "ratio",
       label: capital.label,
       style: "total",
-      cells: periods.map((p) => ({
-        ...derivedCell(ratioFor(p.fiscalYear) ?? stated(p), ck.kind, basis === "premiumsToEquity" ? `Premiums earned ÷ ${words.book}.` : `${capitalize(words.book)} ÷ (total assets − separate account assets).`, ck.decimals, undefined, `A figure the ratio needs is not filed for FY${p.fiscalYear}.`),
-        base: used.has(p.fiscalYear),
-      })),
+      // The years in the median are marked by their heavier column headers and in each cell's note, not reversed:
+      // reversal is kept for the cell that is the answer.
+      cells: periods.map((p) =>
+        derivedCell(
+          ratioFor(p.fiscalYear) ?? stated(p),
+          ck.kind,
+          `${basis === "premiumsToEquity" ? `Premiums earned ÷ ${words.book}.` : `${capitalize(words.book)} ÷ (total assets − separate account assets).`}${used.has(p.fiscalYear) ? " One of the years the target is the median of." : " Left out of the target's median."}`,
+          ck.decimals,
+          undefined,
+          `A figure the ratio needs is not filed for FY${p.fiscalYear}.`,
+        ),
+      ),
     },
   ];
   // On book as filed, premiums to equity excluding AOCI for reference: the target and today's ratio stay on the basis the value is built on (K10 round 1, decision 7).

@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { amount, INSURER_TERMS, plainMethod, plainRangeLabel } from "@/components/tabs/insurer/cells";
 import { compsImpliedRows, insurerStatementRows, isMemoFigure, keyFigureRows, MEMO_FIGURE_LENGTH, memoRows, memoWords, NOT_AN_INSURER_STATEMENT_LINE } from "@/components/tabs/insurer/tables";
+import { capitalRuleTable } from "@/components/tabs/insurer/underwritingTables";
 import { buildUpTable, gridTable, phoneBuildUpKeys, withColumns } from "@/components/tabs/insurer/valueTables";
 import { buildInsurerWorkbook, INSURER_SHEET } from "@/export/kinds/insurer";
 import { findSheet } from "@/export/model";
@@ -132,5 +133,17 @@ describe("the comps' implied table", () => {
     for (const row of rows) if (row.key.endsWith("-multiple")) expect(row.label).toBe("Quartiles");
     const notes = rows.flatMap((row) => (row.cells ?? []).map((cell) => (cell && cell.source.kind === "model" ? cell.source.formula : "")));
     for (const note of notes) expect(note).not.toMatch(/least-squares|R²/);
+  });
+});
+
+describe("the capital history", () => {
+  it.each(cases.map((c) => [c.ticker, c] as const))("%s: no reversed cell, the median's years marked by their column and their note", (_, c) => {
+    const table = capitalRuleTable(c.results);
+    for (const row of table.rows) for (const cell of row.cells ?? []) expect(cell?.base ?? false).toBe(false);
+    const ratio = table.rows.find((row) => row.key === "ratio");
+    table.columns.forEach((column, i) => {
+      const cell = ratio?.cells?.[i];
+      if (cell?.source.kind === "derived") expect(cell.source.formula).toContain(column.base ? "One of the years" : "Left out");
+    });
   });
 });
