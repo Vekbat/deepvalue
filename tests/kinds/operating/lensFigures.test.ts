@@ -13,6 +13,8 @@ import {
   captiveFiguresFor,
   FINANCE_ARM_PEER_REASON,
   lensViewFor,
+  ONE_OFF_THRESHOLD,
+  oneOffAfterTax,
   PLANT_TAGS,
   utilityFiguresFor,
   type LensFiledFigure,
@@ -239,5 +241,36 @@ describe("the saved lens figures", () => {
     const ed = utilityFiguresFor("ED")!.plant[0]!;
     expect(ed.tag).toBe("PublicUtilitiesPropertyPlantAndEquipmentNet");
     expect(ed.values.at(-1)!.end).toBe("2025-12-31");
+  });
+
+  it("states each utility's one-offs in the filing's words: each a tenth of its fiscal year's net income after tax, its amount the sum of terms in the quote", () => {
+    const amount = (text: string): number => {
+      const match = text.replace(/^[+−] /, "").replace(/^\([a-z]\) /, "").match(/(\d[\d,]*(?:\.\d+)?)( billion)?/)!;
+      return Number(match[1]!.replace(/,/g, "")) * (match[2] ? 1e9 : 1e6);
+    };
+    let count = 0;
+    for (const ticker of Object.keys(FILE.utilities)) {
+      const items = utilityFiguresFor(ticker)!.oneOffs ?? [];
+      const statements = snapshot(ticker).annual.incomeStatements;
+      for (const item of items) {
+        count++;
+        expect(item.quote.length).toBeGreaterThan(0);
+        expect(item.accession).toMatch(/^\d{10}-\d{2}-\d{6}$/);
+        expect(item.form).toMatch(/^10-[KQ]$/);
+        expect(item.document).toMatch(/\.htm$/);
+        for (const term of item.terms) expect(item.quote.some((q) => q.includes(term.slice(2)))).toBe(true);
+        expect(item.stated).toBe(Math.round(item.terms.reduce((total, t) => total + (t.startsWith("+") ? 1 : -1) * amount(t), 0)));
+        if (item.window === "year") {
+          const netIncome = statements.find((st) => st.date === item.end)!.netIncome!.value;
+          expect(Math.abs(oneOffAfterTax(item))).toBeGreaterThanOrEqual(ONE_OFF_THRESHOLD * Math.abs(netIncome));
+        }
+      }
+    }
+    expect(count).toBe(49);
+    // EIX's TKM recovery: four amounts, stated after tax, in the 2025 10-K.
+    const tkm = utilityFiguresFor("EIX")!.oneOffs!.find((i) => i.window === "year" && i.label.includes("TKM"))!;
+    expect(tkm).toMatchObject({ basis: "after tax", stated: 964e6, accession: "0000827052-26-000012", terms: ["+ $966 million", "+ $40 million", "− $36 million", "− $6 million"] });
+    // Utilities whose filings state none at the threshold.
+    for (const ticker of ["AEE", "ATO", "DTE", "EVRG", "LNT", "NI", "PNW"]) expect(utilityFiguresFor(ticker)!.oneOffs).toEqual([]);
   });
 });

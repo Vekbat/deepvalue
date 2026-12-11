@@ -22,10 +22,14 @@ import {
   FADE_YEARS,
   justifiedBook,
   LONG_RUN_GROWTH,
+  ltmOneOffTerms,
+  oneOffAfterTax,
+  oneOffSource,
   plantGrowth,
   STAGE_ONE_CAP,
   STAGE_ONE_YEARS,
   STALE_YEAR_DAYS,
+  STATUTORY_TAX_RATE,
   threeStageDividends,
   ROE_BAND,
   ROE_YEARS,
@@ -319,12 +323,13 @@ describe("the utilities' three-stage dividend discount", () => {
     }
   });
 
-  it("rests the long-run payout on five years' ROE, not one: EIX's 2025 does not set it, and the warning names the years outside the band", async () => {
+  it("rests the long-run payout on five years' ROE, not one: as filed, EIX's 2025 does not set it, and the warning names the years outside the band", async () => {
     const { utility } = await workspace("EIX");
-    const figures = utilityFiguresFor("EIX")!;
+    const saved = utilityFiguresFor("EIX")!;
+    // The years as filed (no one-offs taken out): fiscal 2025's ROE is 26.9% on a wildfire recovery; the median is 7.7%.
+    const figures: UtilityFigures = { ...saved, oneOffs: [] };
     const view = utilityDividendDiscount(utility(), figures)!;
     const e = view.earnings!;
-    // Fiscal 2025's ROE is 26.9% (net income 4,459 million on a wildfire recovery); the median of the five years is 7.7%.
     expect(e.roeYears.at(-1)!.roe).toBeGreaterThan(0.25);
     expect(e.roeMedian).toBeCloseTo(0.0769, 3);
     expect(e.roeHeld).toBeNull();
@@ -340,6 +345,64 @@ describe("the utilities' three-stage dividend discount", () => {
     // A utility whose five years all sit inside the band carries no warning.
     const { utility: lnt } = await workspace("LNT");
     expect(utilityDividendDiscount(lnt(), utilityFiguresFor("LNT")!)!.roeWarning).toBeNull();
+  });
+
+  it("reads EIX's earnings without the wildfire one-offs its filings state after tax: the Woolsey recovery comes off the EPS, each year's charges go back on", async () => {
+    const { utility } = await workspace("EIX");
+    const figures = utilityFiguresFor("EIX")!;
+    const company = snapshotOf("EIX").financials;
+    const view = utilityDividendDiscount(utility(), figures)!;
+    const e = view.earnings!;
+    // The twelve months to 2026-09-30: fiscal 2025's TKM and Woolsey recoveries, less the TKM one already in the nine
+    // months to 2025-09-30, leaves Woolsey's 1,154 + 25 − 7 = 1,172 million, all stated after tax.
+    expect(e.oneOffTerms.map((t) => `${t.op} ${t.item.end} ${t.item.stated / 1e6}`)).toEqual(["+ 2025-12-31 964", "+ 2025-12-31 1172", "− 2025-09-30 964"]);
+    expect(e.oneOffTerms.every((t) => t.item.basis === "after tax")).toBe(true);
+    expect(e.oneOffNet).toBe(1172e6);
+    const netIncome = company.ltm.incomeStatement!.netIncome!.value;
+    expect(e.epsFiled).toBe(company.ltm.incomeStatement!.epsDiluted!.value);
+    expect(e.eps).toBeCloseTo((netIncome - 1172e6) / (netIncome / e.epsFiled), 10);
+    expect(e.eps).toBeCloseTo(6.37, 2);
+    expect(view.payout!).toBeCloseTo(view.settings.dividend / e.eps, 12);
+    expect(formulaText(e.epsSource)).toMatch(/less the one-offs in it after tax, 1,172 million net/);
+    // Each year's ROE is on net income without the year's one-offs: 2021–2024's charges back on, 2025's recoveries off.
+    expect(e.roeYears.map((y) => y.oneOff / 1e6)).toEqual([-919, -899, -457, -355, 2136]);
+    const last = e.roeYears.at(-1)!;
+    expect(last.netIncome).toBe(company.annual.incomeStatements.at(-1)!.netIncome!.value - 2136e6);
+    expect(e.roeYears.every((y) => y.roe >= ROE_BAND.low && y.roe <= ROE_BAND.high)).toBe(true);
+    expect(e.roeMedian).toBeCloseTo(0.1063, 3);
+    expect(view.roeWarning).toBeNull();
+    expect(formulaText(last.source)).toMatch(/less the year's one-offs after tax, 2,136 million net \(TKM settlement recovery, net \(fiscal year to 2025-12-31\), 964 million \+ Woolsey settlement recovery, net \(fiscal year to 2025-12-31\), 1,172 million\), = 2,323 million/);
+    // The Woolsey item: the filing's words, its accession, after tax as stated.
+    const woolsey = figures.oneOffs!.find((i) => i.label.includes("Woolsey"))!;
+    const source = oneOffSource(woolsey);
+    expect(source.kind).toBe("reported");
+    expect(source.kind === "reported" && source.accession).toBe("0000827052-26-000012");
+    expect(source.kind === "reported" && source.note).toMatch(/"Net earnings recorded in 2025 related to the Woolsey Settlement Agreement, including ongoing legal expenses: \$1,603 million \(\$1,154 million after-tax\)/);
+    expect(woolsey.terms).toEqual(["+ $1,154 million", "+ $25 million", "− $7 million"]);
+  });
+
+  it("takes a one-off stated only pre-tax at the federal statutory rate, and nets a year's one-off against the year to date that already held it", async () => {
+    expect(STATUTORY_TAX_RATE).toBe(0.21);
+    const xel = utilityFiguresFor("XEL")!;
+    const marshall = xel.oneOffs!.find((i) => i.window === "year")!;
+    expect(marshall.basis).toBe("pre-tax");
+    expect(oneOffAfterTax(marshall)).toBeCloseTo(-287e6 * 0.79, 0);
+    expect(formulaText(oneOffSource(marshall))).toMatch(/× \(1 − 21%, the US federal statutory rate, the filing stating no after-tax figure\) = -227 million after tax/);
+    // The Marshall charge fell in the third quarter of 2025: in fiscal 2025 and in the year to date a year before the
+    // twelve months' end, so the twelve months carry none of it and the EPS is as filed; fiscal 2025's ROE does.
+    const { utility } = await workspace("XEL");
+    const e = utilityDividendDiscount(utility(), xel)!.earnings!;
+    expect(e.oneOffNet).toBe(0);
+    expect(e.eps).toBe(e.epsFiled);
+    expect(e.roeYears.at(-1)!.oneOff).toBeCloseTo(-287e6 * 0.79, 0);
+    // Where the twelve months are the fiscal year, its own one-offs only.
+    const item = { ...marshall, window: "year" as const, end: "2026-09-30" };
+    expect(ltmOneOffTerms([item, { ...marshall, window: "year to date", end: "2025-09-30" }], "2026-09-30", "2026-09-30")).toEqual([{ op: "+", item }]);
+    // A utility with no saved one-offs reads its EPS as filed.
+    const { utility: aee } = await workspace("AEE");
+    const plain = utilityDividendDiscount(aee(), utilityFiguresFor("AEE")!)!.earnings!;
+    expect(plain.oneOffTerms).toEqual([]);
+    expect(plain.eps).toBe(plain.epsFiled);
   });
 
   it("holds the five-year median within 6–15%: PPL's 5.5% at the floor, and a run of high returns at the ceiling", async () => {
