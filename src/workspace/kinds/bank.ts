@@ -1032,6 +1032,12 @@ function bankOutputChecks(results: BankResults, quote: MarketQuote | null): Kind
         : `The default value is ${ratio.toFixed(2)}x the share price.`,
     });
   }
+  // A P/E headline on peers that are not like the company (NO_LIKE_FOR_LIKE_PEER) stays under review, with that driver,
+  // wherever the value falls against the price.
+  if (results.headline.caveat) {
+    const against = price !== null && finite(value) ? `The default value is ${(value / price).toFixed(2)}x the share price on the peers' median P/E. ` : "";
+    checks.push({ id: "likeForLikePeer", ok: false, message: `${against}${results.headline.caveat}` });
+  }
   if (!results.excessReturn.ok) checks.push({ id: "excessReturn", ok: false, message: `The excess return cannot be valued: ${results.excessReturn.reason}` });
   if (figures) {
     const tce = figures.tangibleCommonEquity;

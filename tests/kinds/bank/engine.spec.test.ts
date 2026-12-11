@@ -100,8 +100,16 @@ describe("families and the method each leads with", () => {
     const dear: MarketQuote = { ...quote, price: 1_000 };
     const far = run(company, dear, withPeers(bare("AXP", "Consumer Finance")));
     expect(bankSpec.outputChecks(far.results, dear).find((c) => c.id === "valueToPrice")!.message).toContain("no like-for-like peer in this universe");
-    // Another card lender has like-for-like peers: no caveat.
-    expect(run(company, quote, withPeers(bare("COF", "Consumer Finance"))).results.headline.caveat).toBeNull();
+    // Inside the value-to-price band it stays under review all the same, with the caveat as the driver.
+    const near = bankSpec.outputChecks(axp.results, quote);
+    expect(near.find((c) => c.id === "valueToPrice")!.ok).toBe(true);
+    const peer = near.find((c) => c.id === "likeForLikePeer")!;
+    expect(peer.ok).toBe(false);
+    expect(peer.message).toMatch(/^The default value is [\d.]+x the share price on the peers' median P\/E\. No like-for-like peer in this universe/);
+    // Another card lender has like-for-like peers: no caveat, and no such check.
+    const cof = run(company, quote, withPeers(bare("COF", "Consumer Finance"))).results;
+    expect(cof.headline.caveat).toBeNull();
+    expect(bankSpec.outputChecks(cof, quote).some((c) => c.id === "likeForLikePeer")).toBe(false);
   });
 
   it("names the company's own P/E against its peers' as the driver when a P/E headline is far from the price", () => {
