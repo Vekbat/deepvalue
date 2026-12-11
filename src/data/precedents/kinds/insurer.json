@@ -1,1 +1,415 @@
-[]
+[
+ {
+  "id": "insurer-0002002473-2026-08-03",
+  "kind": "insurer",
+  "target": "Bowhead Specialty Holdings",
+  "targetTicker": "BOW",
+  "acquirer": "American Family Mutual Insurance Company",
+  "announced": "2026-08-03",
+  "filing": {
+   "cik": "0002002473",
+   "accession": "0001140361-26-039513",
+   "form": "DEFM14A",
+   "filed": "2026-10-14",
+   "url": "https://www.sec.gov/Archives/edgar/data/2002473/000114036126039513/ny20080231x9_defm14a.htm"
+  },
+  "equityValue": null,
+  "multiples": {
+   "priceToBook": 2.36,
+   "priceEarnings": 17.9
+  },
+  "basis": {
+   "priceEarnings": "ltm"
+  },
+  "quotes": [
+   {
+    "metric": "priceToBook",
+    "words": "Selected Transactions Proposed Merger Average Median 75 th Percentile 25 th Percentile Price / GAAP Book Value 2.36x"
+   },
+   {
+    "metric": "priceEarnings",
+    "words": "Price / LTM GAAP Net Income 17.9x (1)"
+   }
+  ],
+  "family": "pc",
+  "earningsOn": {
+   "label": "LTM adjusted",
+   "words": "Calculated using diluted adjusted earnings per common share"
+  }
+ },
+ {
+  "id": "insurer-0000009346-2021-02-16",
+  "kind": "insurer",
+  "target": "Protective Insurance",
+  "targetTicker": "PTVCB",
+  "acquirer": "Progressive",
+  "announced": "2021-02-16",
+  "filing": {
+   "cik": "0000009346",
+   "accession": "0001140361-21-010311",
+   "form": "DEFM14A",
+   "filed": "2021-03-26",
+   "url": "https://www.sec.gov/Archives/edgar/data/9346/000114036121010311/nt10021478x2_defm14a.htm"
+  },
+  "equityValue": 337621660,
+  "multiples": {
+   "priceToBook": 0.98,
+   "priceEarnings": 14.1
+  },
+  "basis": {
+   "priceEarnings": "forward"
+  },
+  "quotes": [
+   {
+    "metric": "equityValue",
+    "words": "Based on the merger consideration of $23.30 per share, and the number of outstanding shares provided by Company management described above, Piper Sandler calculated the aggregate purchase price for all Company common shares to be $337,621,660"
+   },
+   {
+    "metric": "priceToBook",
+    "words": "September 30, 2020 Fully-Diluted BVPS (1) $23.79 0.98x"
+   },
+   {
+    "metric": "priceEarnings",
+    "words": "2021E Operating EPS (3)(5) $ 1.65 14.1x"
+   }
+  ],
+  "family": "pc",
+  "earningsOn": {
+   "label": "Mgmt 2021E operating",
+   "words": "publicly available market trading information and internal EPS estimates for the Company provided by the Company's management"
+  }
+ },
+ {
+  "id": "insurer-0001267395-2018-08-28",
+  "kind": "insurer",
+  "target": "Aspen Insurance Holdings",
+  "targetTicker": "AHL",
+  "acquirer": "Apollo Global Management",
+  "announced": "2018-08-28",
+  "filing": {
+   "cik": "0001267395",
+   "accession": "0001193125-18-319595",
+   "form": "DEFM14A",
+   "filed": "2018-11-06",
+   "url": "https://www.sec.gov/Archives/edgar/data/1267395/000119312518319595/d636466ddefm14a.htm"
+  },
+  "equityValue": null,
+  "multiples": {
+   "priceToBook": 1.12,
+   "priceEarnings": 14.2
+  },
+  "basis": {
+   "priceEarnings": "forward"
+  },
+  "quotes": [
+   {
+    "metric": "priceToBook",
+    "words": "8/24/2018 Closing Price of $38.40 Merger Consideration of $42.75 Public Filings BV 6/30/18 BV 1.00x 1.12x"
+   },
+   {
+    "metric": "priceEarnings",
+    "words": "Forecasts EPS 2018E 13.8x 15.3x NTM 12.7x 14.2x"
+   }
+  ],
+  "family": "pc",
+  "earningsOn": {
+   "label": "Mgmt NTM",
+   "words": "next twelve months ( NTM ) EPS for the period July 1, 2018 to June 30, 2019, each as provided by Aspen's management in the Forecasts"
+  }
+ },
+ {
+  "id": "insurer-0000793547-2018-08-22",
+  "kind": "insurer",
+  "target": "Navigators Group",
+  "targetTicker": "NAVG",
+  "acquirer": "The Hartford",
+  "announced": "2018-08-22",
+  "filing": {
+   "cik": "0000793547",
+   "accession": "0001193125-18-298223",
+   "form": "DEFM14A",
+   "filed": "2018-10-12",
+   "url": "https://www.sec.gov/Archives/edgar/data/793547/000119312518298223/d608948ddefm14a.htm"
+  },
+  "equityValue": 2150000000,
+  "multiples": {
+   "priceToBook": 1.74,
+   "priceEarnings": 20.8
+  },
+  "basis": {
+   "priceEarnings": "forward"
+  },
+  "quotes": [
+   {
+    "metric": "equityValue",
+    "words": "the implied value of the aggregate merger consideration to be paid to the holders of shares of Company common stock on a fully diluted basis as equal to $2.15 billion by multiplying the merger consideration of $70.00 in cash per share of Company common stock"
+   },
+   {
+    "metric": "priceToBook",
+    "words": "Q2 2018 BV incl. AOCI (fully diluted shares) 1.74x"
+   },
+   {
+    "metric": "priceEarnings",
+    "words": "NTM EPS (IBES Median) 20.8x"
+   }
+  ],
+  "family": "pc",
+  "earningsOn": {
+   "label": "IBES NTM operating",
+   "words": "as a multiple of the estimated net operating earnings per share ( EPS ) for the Company for the four-quarter period"
+  }
+ },
+ {
+  "id": "insurer-0001195933-2018-02-13",
+  "kind": "insurer",
+  "target": "Infinity Property and Casualty",
+  "targetTicker": "IPCC",
+  "acquirer": "Kemper",
+  "announced": "2018-02-13",
+  "filing": {
+   "cik": "0001195933",
+   "accession": "0001193125-18-139272",
+   "form": "DEFM14A",
+   "filed": "2018-04-27",
+   "url": "https://www.sec.gov/Archives/edgar/data/1195933/000119312518139272/d575320ddefm14a.htm"
+  },
+  "equityValue": 1329000000,
+  "multiples": {
+   "priceToBook": 1.85,
+   "priceToBookExAoci": 1.9,
+   "priceEarnings": 20.7
+  },
+  "basis": {
+   "priceEarnings": "forward"
+  },
+  "quotes": [
+   {
+    "metric": "equityValue",
+    "words": "Goldman Sachs calculated the implied value of the aggregate Merger Consideration as equal to $1.329 billion by multiplying $121.01"
+   },
+   {
+    "metric": "priceToBook",
+    "words": "Aggregate Purchase Price as Multiple of: Q4 2017 BV (including AOCI) 1.85 x"
+   },
+   {
+    "metric": "priceToBookExAoci",
+    "words": "Q4 2017 BV (excluding AOCI) 1.90 x"
+   },
+   {
+    "metric": "priceEarnings",
+    "words": "2018E EPS (IBES Median) 20.7 x"
+   }
+  ],
+  "family": "pc",
+  "earningsOn": {
+   "label": "IBES 2018E",
+   "words": "2018E EPS (IBES Median) 20.7 x"
+  }
+ },
+ {
+  "id": "insurer-0001129633-2015-09-29",
+  "kind": "insurer",
+  "target": "Phoenix Companies",
+  "targetTicker": "PNX",
+  "acquirer": "Nassau Reinsurance Group",
+  "announced": "2015-09-29",
+  "filing": {
+   "cik": "0001129633",
+   "accession": "0001174947-15-001684",
+   "form": "DEFM14A",
+   "filed": "2015-11-18",
+   "url": "https://www.sec.gov/Archives/edgar/data/1129633/000117494715001684/t1502501_defm14a.htm"
+  },
+  "equityValue": 217200000,
+  "multiples": {
+   "priceToBook": 1.09,
+   "priceToBookExAoci": 0.47
+  },
+  "quotes": [
+   {
+    "metric": "equityValue",
+    "words": "Sandler O'Neill calculated an aggregate equity value of $217.2 million"
+   },
+   {
+    "metric": "priceToBook",
+    "words": "Aggregate Equity Value Implied by the Transaction as a Multiple of: 6/30/15 GAAP Book Value: 1.09x"
+   },
+   {
+    "metric": "priceToBookExAoci",
+    "words": "6/30/15 GAAP Book Value Excluding accumulated other comprehensive income (\"AOCI\"): 0.47x"
+   }
+  ],
+  "family": "life",
+  "flag": {
+   "metric": "priceToBookExAoci",
+   "label": "A distressed sale",
+   "words": "a net loss for the year ended December 31, 2014 and a decline in holding company liquidity, primarily related to elevated expenses as a result of the restatement and remediation efforts"
+  }
+ },
+ {
+  "id": "insurer-0001403385-2015-08-11",
+  "kind": "insurer",
+  "target": "Symetra Financial",
+  "targetTicker": "SYA",
+  "acquirer": "Sumitomo Life Insurance Company",
+  "announced": "2015-08-11",
+  "filing": {
+   "cik": "0001403385",
+   "accession": "0001047469-15-007608",
+   "form": "DEFM14A",
+   "filed": "2015-09-30",
+   "url": "https://www.sec.gov/Archives/edgar/data/1403385/000104746915007608/a2225990zdefm14a.htm"
+  },
+  "equityValue": null,
+  "multiples": {
+   "priceToBookExAoci": 1.56,
+   "priceEarnings": 16.7
+  },
+  "basis": {
+   "priceEarnings": "forward"
+  },
+  "quotes": [
+   {
+    "metric": "priceToBookExAoci",
+    "words": "an implied P/BV Ratio multiple of approximately 1.56x, based on Symetra's reported adjusted book value per share (excluding accumulated other comprehensive income) as of June 30, 2015"
+   },
+   {
+    "metric": "priceEarnings",
+    "words": "an implied P/E Ratio multiple of approximately 16.7x based on Symetra's estimated Adjusted Operating EPS for calendar year 2016, based on consensus equity research estimates as of August 6, 2015 and management projections"
+   }
+  ],
+  "family": "life",
+  "earningsOn": {
+   "label": "Consensus 2016E adj.",
+   "words": "based on Symetra's estimated Adjusted Operating EPS for calendar year 2016, based on consensus equity research estimates"
+  }
+ },
+ {
+  "id": "insurer-0001079577-2015-07-23",
+  "kind": "insurer",
+  "target": "StanCorp Financial Group",
+  "targetTicker": "SFG",
+  "acquirer": "Meiji Yasuda Life Insurance Company",
+  "announced": "2015-07-23",
+  "filing": {
+   "cik": "0001079577",
+   "accession": "0001193125-15-323801",
+   "form": "DEFM14A",
+   "filed": "2015-09-21",
+   "url": "https://www.sec.gov/Archives/edgar/data/1079577/000119312515323801/d91438ddefm14a.htm"
+  },
+  "equityValue": null,
+  "multiples": {
+   "priceToBookExAoci": 2.24,
+   "priceEarnings": 19.8
+  },
+  "basis": {
+   "priceEarnings": "forward"
+  },
+  "quotes": [
+   {
+    "metric": "priceToBookExAoci",
+    "words": "P/BV Multiple (excluding AOCI) as of June 30, 2015 2.24x"
+   },
+   {
+    "metric": "priceEarnings",
+    "words": "Price to Operating Earnings Per Diluted Share (based on the median estimates from IBES) 2015E 20.7x 2016E 19.8x"
+   }
+  ],
+  "family": "life",
+  "earningsOn": {
+   "label": "IBES 2016E operating",
+   "words": "Price to Operating Earnings Per Diluted Share (based on the median estimates from IBES) 2015E 20.7x 2016E 19.8x"
+  }
+ },
+ {
+  "id": "insurer-0000020171-2015-07-01",
+  "kind": "insurer",
+  "target": "Chubb Corporation",
+  "targetTicker": "CB",
+  "acquirer": "ACE Limited",
+  "announced": "2015-07-01",
+  "filing": {
+   "cik": "0000020171",
+   "accession": "0001193125-15-318547",
+   "form": "DEFM14A",
+   "filed": "2015-09-11",
+   "url": "https://www.sec.gov/Archives/edgar/data/20171/000119312515318547/d36120ddefm14a.htm"
+  },
+  "equityValue": 28900000000,
+  "multiples": {
+   "priceToBook": 1.79,
+   "priceToBookExAoci": 1.91,
+   "priceEarnings": 16
+  },
+  "basis": {
+   "priceEarnings": "forward"
+  },
+  "quotes": [
+   {
+    "metric": "equityValue",
+    "words": "Based on the assumed merger consideration of $125.98 and $124.09 per share of Chubb's stock as outlined above, Chubb's transaction-implied equity value was $29.3 billion and $28.9 billion, respectively"
+   },
+   {
+    "metric": "priceToBook",
+    "words": "Assumed Merger Consideration/Chubb's Book Value @ 3/31/15: Book Value 1.81x 1.79x"
+   },
+   {
+    "metric": "priceToBookExAoci",
+    "words": "Book Value (ex AOCI) 1.94 1.91"
+   },
+   {
+    "metric": "priceEarnings",
+    "words": "Assumed Merger Consideration/Chubb's Forward EPS: 2015E 17.3x 17.0x 2016E 16.2 16.0"
+   }
+  ],
+  "family": "pc",
+  "earningsOn": {
+   "label": "2016E operating",
+   "words": "EPS: means the relevant company's net operating income on a per share basis"
+  }
+ },
+ {
+  "id": "insurer-0000888919-2015-06-10",
+  "kind": "insurer",
+  "target": "HCC Insurance Holdings",
+  "targetTicker": "HCC",
+  "acquirer": "Tokio Marine Holdings",
+  "announced": "2015-06-10",
+  "filing": {
+   "cik": "0000888919",
+   "accession": "0001047469-15-006922",
+   "form": "DEFM14A",
+   "filed": "2015-08-20",
+   "url": "https://www.sec.gov/Archives/edgar/data/888919/000104746915006922/a2225755zdefm14a.htm"
+  },
+  "equityValue": null,
+  "multiples": {
+   "priceToBook": 1.91,
+   "priceToBookExAoci": 2,
+   "priceEarnings": 18.8
+  },
+  "basis": {
+   "priceEarnings": "forward"
+  },
+  "quotes": [
+   {
+    "metric": "priceToBook",
+    "words": "P/BV Multiple (including accumulated other comprehensive income, which we refer to as AOCI) 1.91x"
+   },
+   {
+    "metric": "priceToBookExAoci",
+    "words": "P/BV Multiple (excluding AOCI) 2.00x"
+   },
+   {
+    "metric": "priceEarnings",
+    "words": "Price to Diluted Operating Earnings Per Share (based on the median estimates from IBES) 2015E 19.3x 2016E 18.8x"
+   }
+  ],
+  "family": "pc",
+  "earningsOn": {
+   "label": "IBES 2016E operating",
+   "words": "Price to Diluted Operating Earnings Per Share (based on the median estimates from IBES) 2015E 19.3x 2016E 18.8x"
+  }
+ }
+]

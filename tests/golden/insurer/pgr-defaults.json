@@ -1,0 +1,35 @@
+{
+  "settings": {
+    "family": "pc",
+    "headline": "excessReturn",
+    "equityBasis": "book",
+    "costOfEquity": 0.09,
+    "startingReturn": 0.19680299644692298,
+    "terminalReturn": 0.14,
+    "holdYears": 5,
+    "fadeEndYear": 10,
+    "growth": 0.025,
+    "terminalGrowth": 0.025,
+    "capitalBasis": "premiumsToEquity",
+    "capitalTarget": 2.766558555742253,
+    "addExcessCapital": true
+  },
+  "notes": [
+    "Valued on book value as filed, AOCI included (runbook section 9): at constant earnings the basis moves the value little, and the capital target and today's ratio are on the same basis. P/B and ROE excluding AOCI are shown beside the book figures, as P&C bankers quote them.",
+    "Cost of equity 9.00%: CAPM, 5.01% risk-free + 0.80 × 4.23% premium, on the peers' levered beta (Illustrative beta for the test), gives 8.39%; held at the 9.0% floor for insurers: the peers' betas measure how their shares move with the market, not catastrophe and reserve risk, and the floor is about the rate at a market beta of one (9.24%). The floor binds for nearly every insurer, so the rate is a stated assumption; the CAPM figure is shown beside it.",
+    "Starting ROE 19.7%: FY 2025's earnings (they stand for the last twelve months: no quarter is filed after it) with underwriting at the 5-year median whole-company combined ratio (derived). Net income to common 11,308m − 5,806m (premiums earned 81,661m × the 9.0-point gap between the 96.4% median and FY 2025's 87.4%, after 21% tax) = 5,502m, on average book value of 27,957m. Underwriting is cyclical (catastrophe years, reserve releases, pricing), so it is taken through the cycle; investment income stays at FY 2025's, the yield the bond book earns today, which a median of past returns does not see. Beside it: the 5-year median ROE 22.0% (2021 18.7%, 2022 4.2%, 2023 22.0%, 2024 37.3%, 2025 40.4%) and FY 2025's 40.4% as filed. The 10-K states its own for FY2025: underwriting operations 87.4% (ours the same); it is shown beside ours, never used.",
+    "Terminal ROE 14.0%: the cost of equity plus half the gap to the starting return, capped at the cost of equity plus 5 points, as for banks. Here the cap, not the franchise, sets the terminal value: every insurer whose starting return reaches it shares one terminal multiple, (14.0% − 2.5%) ÷ (9.0% − 2.5%) = 1.77x book value.",
+    "ROE holds for years 1 to 5 and fades in a straight line to the terminal return by year 10; growth 2.5% throughout, the app's terminal growth.",
+    "Book grows with premiums at a constant premiums-to-equity ratio; earnings above what that growth needs are paid out as dividends and buybacks. The return is earned on the equity the premiums need; equity above it is valued once, at face.",
+    "Premiums to equity held at 2.77x, the median of the last 5 fiscal years (2021 2.50x, 2022 3.20x, 2023 2.97x, 2024 2.77x, 2025 2.69x): premiums earned over book value at each year end. Equity above the target is added to the value at face; a shortfall against it is shown, not taken off: the target is the company's own history, not a regulatory requirement (risk-based capital is not read)."
+  ],
+  "fieldNotes": {
+    "equityBasis": "Valued on book value as filed, AOCI included (runbook section 9): at constant earnings the basis moves the value little, and the capital target and today's ratio are on the same basis. P/B and ROE excluding AOCI are shown beside the book figures, as P&C bankers quote them.",
+    "costOfEquity": "Cost of equity 9.00%: CAPM, 5.01% risk-free + 0.80 × 4.23% premium, on the peers' levered beta (Illustrative beta for the test), gives 8.39%; held at the 9.0% floor for insurers: the peers' betas measure how their shares move with the market, not catastrophe and reserve risk, and the floor is about the rate at a market beta of one (9.24%). The floor binds for nearly every insurer, so the rate is a stated assumption; the CAPM figure is shown beside it.",
+    "startingReturn": "Starting ROE 19.7%: FY 2025's earnings (they stand for the last twelve months: no quarter is filed after it) with underwriting at the 5-year median whole-company combined ratio (derived). Net income to common 11,308m − 5,806m (premiums earned 81,661m × the 9.0-point gap between the 96.4% median and FY 2025's 87.4%, after 21% tax) = 5,502m, on average book value of 27,957m. Underwriting is cyclical (catastrophe years, reserve releases, pricing), so it is taken through the cycle; investment income stays at FY 2025's, the yield the bond book earns today, which a median of past returns does not see. Beside it: the 5-year median ROE 22.0% (2021 18.7%, 2022 4.2%, 2023 22.0%, 2024 37.3%, 2025 40.4%) and FY 2025's 40.4% as filed. The 10-K states its own for FY2025: underwriting operations 87.4% (ours the same); it is shown beside ours, never used.",
+    "terminalReturn": "Terminal ROE 14.0%: the cost of equity plus half the gap to the starting return, capped at the cost of equity plus 5 points, as for banks. Here the cap, not the franchise, sets the terminal value: every insurer whose starting return reaches it shares one terminal multiple, (14.0% − 2.5%) ÷ (9.0% − 2.5%) = 1.77x book value.",
+    "fadeEndYear": "ROE holds for years 1 to 5 and fades in a straight line to the terminal return by year 10; growth 2.5% throughout, the app's terminal growth.",
+    "growth": "Book grows with premiums at a constant premiums-to-equity ratio; earnings above what that growth needs are paid out as dividends and buybacks. The return is earned on the equity the premiums need; equity above it is valued once, at face.",
+    "capitalTarget": "Premiums to equity held at 2.77x, the median of the last 5 fiscal years (2021 2.50x, 2022 3.20x, 2023 2.97x, 2024 2.77x, 2025 2.69x): premiums earned over book value at each year end. Equity above the target is added to the value at face; a shortfall against it is shown, not taken off: the target is the company's own history, not a regulatory requirement (risk-based capital is not read)."
+  }
+}

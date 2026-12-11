@@ -192,10 +192,49 @@
    "sic": "6331",
    "group": "Property & Casualty Insurance",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
+   "state": "covered",
    "addedToIndex": "2022-11-01",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T07:41:09.597Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "insurerTraceable": {
+     "pass": true
+    },
+    "insurerLines": {
+     "pass": true
+    },
+    "combinedRatio": {
+     "pass": true
+    },
+    "investments": {
+     "pass": true
+    },
+    "bookValue": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "ACN",
@@ -505,10 +544,46 @@
    "sic": "6321",
    "group": "Life & Health Insurance",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
+   "state": "covered",
    "addedToIndex": "1999-05-28",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T08:50:38.482Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "insurerTraceable": {
+     "pass": true
+    },
+    "insurerLines": {
+     "pass": true
+    },
+    "investments": {
+     "pass": true
+    },
+    "bookValue": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "AIG",
@@ -517,10 +592,49 @@
    "sic": "6331",
    "group": "Multi-line Insurance",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
+   "state": "covered",
    "addedToIndex": "1980-03-31",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T08:15:53.976Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "insurerTraceable": {
+     "pass": true
+    },
+    "insurerLines": {
+     "pass": true
+    },
+    "combinedRatio": {
+     "pass": true
+    },
+    "investments": {
+     "pass": true
+    },
+    "bookValue": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "AIZ",
@@ -529,10 +643,46 @@
    "sic": "6399",
    "group": "Multi-line Insurance",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
+   "state": "covered",
    "addedToIndex": "2007-04-10",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T08:15:56.211Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "insurerTraceable": {
+     "pass": true
+    },
+    "insurerLines": {
+     "pass": true
+    },
+    "investments": {
+     "pass": true
+    },
+    "bookValue": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "AJG",
@@ -692,10 +842,50 @@
    "sic": "6331",
    "group": "Property & Casualty Insurance",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
+   "state": "covered-with-review",
    "addedToIndex": "1995-07-13",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T08:15:59.820Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "insurerTraceable": {
+     "pass": true
+    },
+    "insurerLines": {
+     "pass": true
+    },
+    "combinedRatio": {
+     "pass": true
+    },
+    "investments": {
+     "pass": true
+    },
+    "bookValue": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   },
+   "review": "The starting return the value is built from (the latest earnings with underwriting at its median combined ratio, 20.2%) is at the top of the 20% a property and casualty insurer earns through the cycle, 0.2 points above it. It already takes the peak out of ROE excluding AOCI of 40.0% over the last twelve months; what is left is still at the range's edge."
   },
   {
    "ticker": "ALLE",
@@ -923,10 +1113,46 @@
    "sic": "6282",
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
+   "state": "covered",
    "addedToIndex": "2005-10-03",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T08:50:39.637Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "insurerTraceable": {
+     "pass": true
+    },
+    "insurerLines": {
+     "pass": true
+    },
+    "investments": {
+     "pass": true
+    },
+    "bookValue": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "AMT",
@@ -2719,10 +2945,49 @@
    "sic": "6331",
    "group": "Property & Casualty Insurance",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
+   "state": "covered",
    "addedToIndex": "2010-07-15",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T08:09:57.791Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "insurerTraceable": {
+     "pass": true
+    },
+    "insurerLines": {
+     "pass": true
+    },
+    "combinedRatio": {
+     "pass": true
+    },
+    "investments": {
+     "pass": true
+    },
+    "bookValue": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "CBOE",
@@ -3278,10 +3543,49 @@
    "sic": "6331",
    "group": "Property & Casualty Insurance",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
+   "state": "covered",
    "addedToIndex": "1997-12-18",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T08:09:58.640Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "insurerTraceable": {
+     "pass": true
+    },
+    "insurerLines": {
+     "pass": true
+    },
+    "combinedRatio": {
+     "pass": true
+    },
+    "investments": {
+     "pass": true
+    },
+    "bookValue": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "CL",
@@ -5642,10 +5946,49 @@
    "sic": "6331",
    "group": "Reinsurance",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
+   "state": "covered",
    "addedToIndex": "2017-06-19",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T07:41:16.198Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "insurerTraceable": {
+     "pass": true
+    },
+    "insurerLines": {
+     "pass": true
+    },
+    "combinedRatio": {
+     "pass": true
+    },
+    "investments": {
+     "pass": true
+    },
+    "bookValue": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "EIX",
@@ -7583,10 +7926,46 @@
    "sic": "6311",
    "group": "Life & Health Insurance",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
+   "state": "covered",
    "addedToIndex": "1989-04-30",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T08:50:40.106Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "insurerTraceable": {
+     "pass": true
+    },
+    "insurerLines": {
+     "pass": true
+    },
+    "investments": {
+     "pass": true
+    },
+    "bookValue": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "GLW",
@@ -8158,10 +8537,49 @@
    "sic": "6331",
    "group": "Property & Casualty Insurance",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T07:41:17.221Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "insurerTraceable": {
+     "pass": true
+    },
+    "insurerLines": {
+     "pass": true
+    },
+    "combinedRatio": {
+     "pass": true
+    },
+    "investments": {
+     "pass": true
+    },
+    "bookValue": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "HII",
@@ -10162,10 +10580,46 @@
    "sic": "6331",
    "group": "Multi-line Insurance",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
+   "state": "covered",
    "addedToIndex": "1995-05-31",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T07:41:17.660Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "insurerTraceable": {
+     "pass": true
+    },
+    "insurerLines": {
+     "pass": true
+    },
+    "investments": {
+     "pass": true
+    },
+    "bookValue": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "LDOS",
@@ -11189,10 +11643,46 @@
    "sic": "6311",
    "group": "Life & Health Insurance",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
+   "state": "covered",
    "addedToIndex": "2000-12-11",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T08:50:41.005Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "insurerTraceable": {
+     "pass": true
+    },
+    "insurerLines": {
+     "pass": true
+    },
+    "investments": {
+     "pass": true
+    },
+    "bookValue": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "META",
@@ -13448,10 +13938,46 @@
    "sic": "6321",
    "group": "Life & Health Insurance",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
+   "state": "covered",
    "addedToIndex": "2002-07-22",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T08:50:42.162Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "insurerTraceable": {
+     "pass": true
+    },
+    "insurerLines": {
+     "pass": true
+    },
+    "investments": {
+     "pass": true
+    },
+    "bookValue": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "PG",
@@ -13497,10 +14023,50 @@
    "sic": "6331",
    "group": "Property & Casualty Insurance",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
+   "state": "covered-with-review",
    "addedToIndex": "1997-08-04",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T07:41:20.308Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "insurerTraceable": {
+     "pass": true
+    },
+    "insurerLines": {
+     "pass": true
+    },
+    "combinedRatio": {
+     "pass": true
+    },
+    "investments": {
+     "pass": true
+    },
+    "bookValue": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   },
+   "review": "The default value is 0.50x the share price, outside 0.5x to 2x: the default ROE of 19.2% fading to 14.0% against the 30.0% the price implies at a 9.0% cost of equity. The starting ROE puts underwriting at the 5-year median combined ratio of 94.9% against 87.6% now, which takes $4.9bn after tax off $11.6bn of earnings, and the cost of equity is held at the 9.0% floor for insurers."
   },
   {
    "ticker": "PH",
@@ -13994,10 +14560,46 @@
    "sic": "6311",
    "group": "Life & Health Insurance",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
+   "state": "covered",
    "addedToIndex": "2002-07-22",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T08:50:43.140Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "insurerTraceable": {
+     "pass": true
+    },
+    "insurerLines": {
+     "pass": true
+    },
+    "investments": {
+     "pass": true
+    },
+    "bookValue": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "PSA",
@@ -16663,10 +17265,49 @@
    "sic": "6331",
    "group": "Property & Casualty Insurance",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
+   "state": "covered",
    "addedToIndex": "2002-08-21",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T08:21:57.117Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "insurerTraceable": {
+     "pass": true
+    },
+    "insurerLines": {
+     "pass": true
+    },
+    "combinedRatio": {
+     "pass": true
+    },
+    "investments": {
+     "pass": true
+    },
+    "bookValue": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "TSCO",
@@ -18457,10 +19098,49 @@
    "sic": "6331",
    "group": "Property & Casualty Insurance",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
+   "state": "covered",
    "addedToIndex": "2019-12-05",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T07:41:23.117Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "insurerTraceable": {
+     "pass": true
+    },
+    "insurerLines": {
+     "pass": true
+    },
+    "combinedRatio": {
+     "pass": true
+    },
+    "investments": {
+     "pass": true
+    },
+    "bookValue": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "WSM",

@@ -26,10 +26,26 @@ export interface InsurerLines {
   combinedRatio: unknown;
   separateAccountAssets: unknown;
   sharesOutstanding: unknown;
+  /**
+   * Total underwriting expense: acquisition costs + other underwriting expense, or the filer's one line for both
+   * (Cincinnati Financial's "underwriting, acquisition and insurance expenses"). The combined ratio's expense part.
+   */
+  underwritingExpenses: unknown;
+  /** Net realized and unrealized investment gains (losses) through net income, as the income statement shows them. */
+  realizedGains: unknown;
+  /**
+   * Income (loss) from discontinued operations, net of tax, the parent's share: inside net income to common. Present
+   * only in a period with a non-zero result (a business held for sale or sold); absent otherwise.
+   */
+  discontinuedOperations?: unknown;
 }
+
+/** The warning code the mapping adds for a company whose combined ratio it leaves empty (Loews, Assurant, the life insurers, Ameriprise): the views and checks follow it. */
+export const NO_COMBINED_RATIO_WARNING = "insurer-no-combined-ratio";
 
 export const INSURER_LINES: readonly (keyof InsurerLines)[] = [
   "premiumsEarned", "claimsIncurred", "acquisitionCosts", "otherUnderwritingExpense", "priorYearDevelopment", "netInvestmentIncome",
   "netIncomeToCommon", "dividendsDeclaredPerShare", "investments", "reserves", "aoci", "commonEquity", "preferredStock",
   "bookValueExcludingAoci", "combinedRatio", "separateAccountAssets", "sharesOutstanding",
+  "underwritingExpenses", "realizedGains", "discontinuedOperations",
 ];
