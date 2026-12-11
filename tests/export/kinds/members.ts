@@ -95,6 +95,8 @@ export function reitInput(m: Member, results = m.results as ReitResults): ReitWo
     referenceNotes: m.data.referenceNotes,
     generatedOn: GENERATED_ON,
     savedData: true,
+    peerFigures: m.data.context.reference.peerFigures,
+    deals: m.data.context.deals,
   };
 }
 

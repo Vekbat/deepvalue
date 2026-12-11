@@ -1,25 +1,42 @@
 // =============================================================================
 // A REIT'S WORKBOOK
-// The REIT's export: a cover with the headline, a net asset value sheet in
-// live formulas (the NAV build from NOI to per share, the implied cap rate,
-// NAV by cap rate and the NOI capitalised, and the FFO dividend discount), the REIT
-// lines as values, and the base statements. The NAV sheet's check block
-// compares its formulas with the app's own result at export. Pure; the browser
-// writes the file (export/excel.ts).
+// The REIT's export, in the order of the operating workbook: a cover with the
+// headline as exported and recalculated; the net asset value in live formulas
+// (the NAV build from NOI to per share, the implied cap rate, NAV by cap rate
+// and the NOI capitalised, the FFO dividend discount, and the headline checked
+// against the app's, whatever it leads with); the cap rate, leverage and debt
+// maturities as values; the peers, with the EV/EBITDA, P/FFO and P/AFFO the
+// value can lead with written live; the deals; the REIT lines; the base
+// statements; and the notes. Pure; the browser writes the file (export/excel.ts).
 // =============================================================================
 
 import type { CompanyFinancials } from "@/data/model";
+import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
-import { label, section, title, writeTable } from "@/export/build";
+import { FORMAT as BUILD_FORMAT, label, section, title, writeTable } from "@/export/build";
 import { evaluateWorkbook } from "@/export/formulas";
-import { type KindExportSources } from "./common";
-import { address, columnLetter, createSheet, setFormula, setValue, type CellRole, type SheetModel, type WorkbookModel } from "@/export/model";
-import { CAP_RATE_STEP, CAP_RATE_STEPS, GROWTH_STEP } from "@/engines/reit";
+import {
+  buildKindCover,
+  HEADLINE_CHECK_OFFSET,
+  savedPriceWords,
+  writeBases,
+  writeHeadlineCheck,
+  writeLiveMultiples,
+  writeSources,
+  type KindExportSources,
+  type LiveMultipleCells,
+} from "./common";
+import { address, columnLetter, createSheet, onSheet, setFormula, setValue, type CellRole, type SheetModel, type WorkbookModel } from "@/export/model";
+import { CAP_RATE_STEP, CAP_RATE_STEPS, evGrid, GROWTH_STEP, MIN_PEERS } from "@/engines/reit";
+import { IMPLIED_COLUMNS, impliedRows, peerColumns, peerRows } from "@/components/tabs/reit/compsTables";
+import { evGridColumns, evGridRows, impliedCapRateRows, LADDER_COLUMNS, ladderRows, leverageRows } from "@/components/tabs/reit/navTables";
+import { dealColumns, dealRows, PRECEDENT_COLUMNS, precedentRangeRows } from "@/components/tabs/reit/precedentTables";
 import { isOmittedLineWarning, NOT_A_REIT_STATEMENT_WORDS, reitLineColumns, reitLineRows, reitStatementRows } from "@/components/tabs/reit/lines";
 import { reitPeriods } from "@/components/tabs/reit/periods";
-import type { ReitResults } from "@/workspace/kinds/reit";
+import { SUBTYPES, type ReitResults } from "@/workspace/kinds/reit";
+import type { KindPeerFigures } from "@/workspace/kinds/types";
 import { annotate, caveatsFor } from "@/workspace/caveats";
-import { moneyUnit, setDisplayCurrency } from "@/workspace/format";
+import { money, moneyMillions, moneyUnit, setDisplayCurrency } from "@/workspace/format";
 import { statementTables } from "@/workspace/tables/statements";
 
 export interface ReitWorkbookInput extends KindExportSources {
@@ -29,14 +46,30 @@ export interface ReitWorkbookInput extends KindExportSources {
   notes: string[];
   generatedOn: string;
   savedData: boolean;
+  /** The peers in use (the context's, with the reader's edits applied), for their names and saved prices. */
+  peerFigures?: Record<string, KindPeerFigures>;
+  /** The deals the page reads (context.deals); without them the Precedents sheet holds the implied values only. */
+  deals?: KindDeal[];
 }
 
-export const REIT_SHEET = { cover: "Cover", nav: "NAV", lines: "REIT lines", financials: "Financials", notes: "Notes" } as const;
+export const REIT_SHEET = {
+  cover: "Cover",
+  nav: "Net asset value",
+  capRate: "Cap rate",
+  comps: "Comps",
+  precedents: "Precedents",
+  lines: "REIT lines",
+  financials: "Financials",
+  notes: "Notes",
+} as const;
 
 const M = 1_000_000;
 const FORMAT = {
   millions: "#,##0;(#,##0);0",
-  perShare: '"$"#,##0.00;("$"#,##0.00)',
+  /** In the company's currency, as the app shows it. */
+  get perShare(): string {
+    return BUILD_FORMAT.perShare();
+  },
   percent: (places = 1) => `0.${"0".repeat(places)}%;(0.${"0".repeat(places)}%)`,
   multiple: '0.00"x"',
   shares: "#,##0.0",
@@ -79,6 +112,8 @@ export const NAV_ROW = {
   gridSection: 41,
   gridHeader: 42,
   gridFirst: 43,
+  /** The headline check, below the dividend discount (which starts at gridFirst + 5 and runs to its offset 16). */
+  headlineCheck: 66,
 } as const;
 
 const B = (row: number): string => `B${row}`;
@@ -91,7 +126,7 @@ export function buildNavSheet(input: ReitWorkbookInput): SheetModel {
   const claims = valuation.claims;
   const R = NAV_ROW;
   const sheet = createSheet(REIT_SHEET.nav, [52, 14, 14, 14, 14, 14, 14, 60]);
-  title(sheet, `Net asset value: ${input.company.identity.name}`, `${moneyUnit()}; per-share figures in dollars. Blue cells are inputs; the rest recalculate.`);
+  title(sheet, `Net asset value: ${input.company.identity.name}`, `${moneyUnit()}; per-share figures in ${money()}. Blue cells are inputs; the rest recalculate.`);
 
   const value = (row: number, text: string, amount: number | null, role: CellRole, numFmt: string, note?: string) => {
     label(sheet, row, text);
@@ -106,8 +141,8 @@ export function buildNavSheet(input: ReitWorkbookInput): SheetModel {
   const m = (amount: number | null | undefined): number | null => (typeof amount === "number" && Number.isFinite(amount) ? amount / M : null);
 
   section(sheet, R.assumptions, "Assumptions", 8);
-  value(R.capRate, "Cap rate on in-place NOI", settings.capRate, "input", FORMAT.percent(2));
-  value(R.noiGrowth, "A year's NOI growth (the grid's rows)", settings.noiGrowth, "input", FORMAT.percent(1));
+  value(R.capRate, "Cap rate on in-place NOI", settings.capRate, "input", FORMAT.percent(2), input.fieldNotes?.capRate ?? "The cap rate the app sets for the property type");
+  value(R.noiGrowth, "A year's NOI growth (the grid's rows)", settings.noiGrowth, "input", FORMAT.percent(1), input.fieldNotes?.noiGrowth ?? "The app's NOI growth");
   value(R.sharePrice, quote?.manual ? "Share price (entered by hand)" : "Share price", results.price, "input", FORMAT.perShare, quote ? `${quote.source}, ${quote.asOf}` : "No price available");
 
   section(sheet, R.properties, "The operating properties", 8);
@@ -181,6 +216,26 @@ export function buildNavSheet(input: ReitWorkbookInput): SheetModel {
 /** Row numbers of the dividend discount block, from its first row. */
 export const DDM_OFFSET = { section: 0, costOfEquity: 1, ffoPerShare: 2, payout: 3, growth: 4, terminalGrowth: 5, header: 7, ffo: 8, dividend: 9, factor: 10, presentValue: 11, terminalValue: 13, presentTerminal: 14, perShare: 15, appPerShare: 16 } as const;
 
+/** The dividend discount's value per share, on the net asset value sheet. */
+const DDM_PER_SHARE_ROW = NAV_ROW.gridFirst + 3 + 2 + DDM_OFFSET.perShare;
+/** FFO per share and unit, as the dividend discount reads it. */
+const DDM_FFO_ROW = NAV_ROW.gridFirst + 3 + 2 + DDM_OFFSET.ffoPerShare;
+
+/**
+ * The headline recalculated, with the app's order of methods (headlineOf): EV/EBITDA, then P/AFFO, then net asset
+ * value for a REIT led by EV/EBITDA; net asset value for the rest; and where net asset value cannot be had or does not
+ * apply, P/FFO, then the FFO dividend discount.
+ */
+function writeReitHeadlineCheck(sheet: SheetModel, input: ReitWorkbookInput, comps: Record<string, LiveMultipleCells>): void {
+  const { settings } = input.results;
+  const nav = B(NAV_ROW.navPerShare);
+  const mid = (id: string, otherwise: string): string => (comps[id] ? `IF(${comps[id].gives},${comps[id].perShare.mid},${otherwise})` : otherwise);
+  const tail = mid("priceToFfo", B(DDM_PER_SHARE_ROW));
+  const navOr = SUBTYPES[settings.subtype].navApplies ? `IF(COUNT(${nav})=1,${nav},${tail})` : tail;
+  const formula = settings.lead === "evToEbitda" ? mid("evToEbitda", mid("priceToAffo", navOr)) : navOr;
+  writeHeadlineCheck(sheet, NAV_ROW.headlineCheck, "B", input.results.headline, formula, 8);
+}
+
 /** The FFO dividend discount, in formulas, laid out for the forecast years in use. */
 function buildDividendDiscount(sheet: SheetModel, input: ReitWorkbookInput, top: number): void {
   const { results } = input;
@@ -192,8 +247,16 @@ function buildDividendDiscount(sheet: SheetModel, input: ReitWorkbookInput, top:
     label(sheet, row(offset), text);
     setValue(sheet, B(row(offset)), amount, { role: amount === null ? "missing" : role, numFmt });
   };
-  input1(O.costOfEquity, "Cost of equity", settings.costOfEquity, "input", FORMAT.percent(2));
   const reported = valuation.perShare.ffoBasis === "reported";
+  input1(O.costOfEquity, "Cost of equity", settings.costOfEquity, "input", FORMAT.percent(2));
+  const noteColumn = columnLetter(Math.max(8, settings.forecastYears + 3));
+  writeBases(sheet, noteColumn, input.fieldNotes, [
+    [row(O.costOfEquity), "costOfEquity", "CAPM on the peers' levered beta."],
+    [row(O.ffoPerShare), null, reported ? "As the 10-K reports it; REIT lines sheet." : "FFO over shares and operating partnership units; REIT lines sheet."],
+    [row(O.payout), "payoutRatio", "Today's dividends per share over FFO per share and unit, held."],
+    [row(O.growth), "dividendGrowth", "FFO grows with NOI through the forecast years."],
+    [row(O.terminalGrowth), "terminalGrowth", "The app's terminal growth."],
+  ]);
   input1(
     O.ffoPerShare,
     reported
@@ -241,41 +304,115 @@ function buildDividendDiscount(sheet: SheetModel, input: ReitWorkbookInput, top:
   setValue(sheet, B(row(O.appPerShare)), valuation.dividendDiscount.perShare, { role: valuation.dividendDiscount.perShare === null ? "missing" : "model", numFmt: FORMAT.perShare });
 }
 
-function buildCover(input: ReitWorkbookInput): SheetModel {
-  const { company, results, quote } = input;
-  const sheet = createSheet(REIT_SHEET.cover, [56, 16, 16, 16]);
-  title(sheet, `${company.identity.name} (${company.identity.ticker})`, `DeepValue · exported ${input.generatedOn} · ${moneyUnit()} unless stated`);
+/** Peers' names, from the peers in use where passed, else the ticker. */
+const peerName = (input: ReitWorkbookInput, ticker: string): string => {
+  const peer = input.peerFigures?.[ticker.toUpperCase()];
+  return peer ? `${peer.name} (${peer.ticker})` : ticker;
+};
+
+/** The peers and the values their multiples imply, with the multiples the value can lead with written live. */
+function buildComps(input: ReitWorkbookInput): { sheet: SheetModel; cells: Record<string, LiveMultipleCells> } {
+  const { results, company, quote } = input;
+  const { valuation, figures } = results;
+  const sheet = createSheet(REIT_SHEET.comps, [46, 12, 12, 12, 12, 12, 12, 12, 60]);
+  sheet.frozen = { rows: 0, columns: 1 };
+  title(sheet, `Comparable REITs: ${company.identity.name}`, "Each peer's figures at its saved share price; peers' prices in US dollars.");
   let row = 4;
-  section(sheet, row, "Value per share", 4);
-  ["Low", "Central", "High"].forEach((text, i) => setValue(sheet, address(i + 2, row), text, { role: "section", align: "right" }));
-  row += 1;
-  const head = results.headline;
-  label(sheet, row, `${head.method}, as exported`, { bold: true });
-  [head.low, head.perShare, head.high].forEach((amount, i) => setValue(sheet, address(i + 2, row), amount ?? "—", { role: amount == null ? "missing" : "model", numFmt: FORMAT.perShare, bold: i === 1, align: "right" }));
-  row += 1;
-  if (head.fellBack) {
-    setValue(sheet, `A${row}`, head.fellBack, { role: "note", wrap: true });
-    row += 1;
+  const implied = impliedRows(results);
+  if (implied.length) row = writeTable(sheet, row, "Value implied by the peers' multiples", `${money()} a share`, { columns: IMPLIED_COLUMNS, rows: implied }) + 1;
+  if (input.peerFigures) {
+    const peers = Object.values(input.peerFigures).filter((peer) => peer.ticker !== company.identity.ticker);
+    row = writeTable(sheet, row, "Peers and their multiples", "", { columns: peerColumns(results), rows: peerRows(results, peers, { ticker: company.identity.ticker, name: company.identity.name }, quote) }) + 1;
   }
-  label(sheet, row, "Net asset value per share, recalculated");
-  setFormula(sheet, `C${row}`, `'${REIT_SHEET.nav}'!${B(NAV_ROW.navPerShare)}`, { role: "model", numFmt: FORMAT.perShare });
-  row += 1;
-  label(sheet, row, quote?.manual ? "Share price (entered by hand)" : "Share price");
-  setValue(sheet, `C${row}`, results.price ?? "—", { role: results.price === null ? "missing" : "input", numFmt: FORMAT.perShare, align: "right" });
-  row += 2;
-  section(sheet, row, "Sheets", 4);
-  row += 1;
-  for (const line of [
-    `${REIT_SHEET.nav}: the net asset value from NOI to per share, the implied cap rate, NAV by cap rate and NOI growth, and the FFO dividend discount. Formulas.`,
-    `${REIT_SHEET.lines}: NOI, the FFO and AFFO bridges, dividends and shares, by period. Values.`,
-    `${REIT_SHEET.financials}: the three statements from SEC filings, without the lines a REIT does not carry. Values.`,
-    `${REIT_SHEET.notes}: what to know about this company's figures.`,
-  ]) {
-    setValue(sheet, `A${row}`, line, { role: "label" });
-    row += 1;
+
+  const nav = (row: number): string => onSheet(REIT_SHEET.nav, `B${row}`);
+  const m = (amount: number | null | undefined): number | null => (typeof amount === "number" && Number.isFinite(amount) ? amount / M : null);
+  const counted = (amount: number | null | undefined): number | string => (typeof amount === "number" && Number.isFinite(amount) ? (amount > 0 ? amount : "Not positive") : "—");
+  const ev = writeLiveMultiples(
+    sheet,
+    row + 1,
+    "The peers' EV/EBITDA, live",
+    `Quartiles as the app takes them, of the peers with a positive EV/EBITDA (at least ${MIN_PEERS}; the same property type's where enough have one), times the REIT's EBITDA, less what ranks ahead of the common net of cash, per share and unit.`,
+    [
+      { key: "ebitda", label: `EBITDA, ${results.period?.label ?? "latest period"} (${moneyMillions()})`, value: m(figures.ebitda), role: "derived", numFmt: FORMAT.millions, note: "Operating income plus depreciation and amortisation; REIT lines sheet" },
+      { key: "claimsAhead", label: `Debt, preferred and other noncontrolling interests, less cash (${moneyMillions()})`, formula: `${nav(NAV_ROW.debt)}+${nav(NAV_ROW.preferred)}+${nav(NAV_ROW.otherNoncontrolling)}-${nav(NAV_ROW.cash)}`, role: "model", numFmt: FORMAT.millions, note: "From the Net asset value sheet" },
+      { key: "sharesAndUnits", label: "Shares and units, millions", formula: nav(NAV_ROW.sharesAndUnits), role: "model", numFmt: FORMAT.shares, note: "From the Net asset value sheet" },
+    ],
+    [
+      {
+        id: "evToEbitda",
+        label: "EV / EBITDA",
+        decimals: 1,
+        baseLabel: "EBITDA",
+        baseFormat: FORMAT.millions,
+        base: (c) => `IF(${c.sharesAndUnits}>0,${c.ebitda},0)`,
+        perShare: (multiple, base, c) => `(${multiple}*${base}-${c.claimsAhead})/${c.sharesAndUnits}`,
+        minimum: MIN_PEERS,
+      },
+    ],
+    results.evToEbitdaPeers.peers.map((peer) => ({ label: peerName(input, peer.ticker), values: { evToEbitda: counted(peer.figures.evToEbitda) }, source: savedPriceWords(input.peerFigures?.[peer.ticker.toUpperCase()]) })),
+  );
+  const perShare = writeLiveMultiples(
+    sheet,
+    ev.next,
+    "The peers' P/FFO and P/AFFO, live",
+    `Quartiles as the app takes them, of the peers with a positive multiple (at least ${MIN_PEERS}), applied to the REIT's own FFO and AFFO per share and unit.`,
+    [
+      { key: "ffo", label: "FFO per share and unit", formula: nav(DDM_FFO_ROW), role: "model", numFmt: FORMAT.perShare, note: "As the dividend discount reads it, on the Net asset value sheet" },
+      { key: "affo", label: "AFFO per share and unit", value: valuation.perShare.affo, role: valuation.perShare.affoBasis === "reported" ? "reported" : "derived", numFmt: FORMAT.perShare, note: valuation.perShare.affoBasis === "reported" ? "As reported; REIT lines sheet" : "FFO less recurring capital spending, over shares and units; REIT lines sheet" },
+    ],
+    [
+      { id: "priceToFfo", label: "P / FFO", decimals: 1, baseLabel: "FFO per share and unit", baseFormat: FORMAT.perShare, base: (c) => c.ffo, minimum: MIN_PEERS },
+      { id: "priceToAffo", label: "P / AFFO", decimals: 1, baseLabel: "AFFO per share and unit", baseFormat: FORMAT.perShare, base: (c) => c.affo, minimum: MIN_PEERS },
+    ],
+    valuation.comps.peers.map((peer) => ({
+      label: peerName(input, peer.ticker),
+      values: { priceToFfo: counted(peer.figures.priceToFfo), priceToAffo: counted(peer.figures.priceToAffo) },
+      source: savedPriceWords(input.peerFigures?.[peer.ticker.toUpperCase()]),
+    })),
+  );
+  return { sheet, cells: { ...ev.cells, ...perShare.cells } };
+}
+
+/** The cap rate the price implies, the EV/EBITDA grid where the REIT leads with it, leverage and the debt maturities, as the app computed them. */
+function buildCapRate(input: ReitWorkbookInput): SheetModel {
+  const { results, company, quote } = input;
+  const { valuation } = results;
+  const sheet = createSheet(REIT_SHEET.capRate, [56, 13, 13, 13, 13, 13, 13, 13]);
+  sheet.frozen = { rows: 0, columns: 1 };
+  title(sheet, `Cap rate and leverage: ${company.identity.name}`, `${moneyUnit()}. Values as computed by the app; NAV by cap rate and NOI recalculates on the Net asset value sheet.`);
+  const latest = [{ key: "value", label: results.period?.label ?? "Latest" }];
+  let row = writeTable(sheet, 4, "The cap rate the price implies", moneyUnit(), { columns: latest, rows: impliedCapRateRows(results, quote, company) }) + 1;
+  const grid = results.settings.lead === "evToEbitda" ? evGrid(valuation.comps.evToEbitda?.statistics.median ?? null, results.figures.ebitda, valuation.claimsAhead, valuation.claims?.sharesAndUnits ?? null) : null;
+  if (grid && results.figures.ebitda !== null) row = writeTable(sheet, row, "Value per share by EV/EBITDA multiple and EBITDA", `${money()} a share`, { columns: evGridColumns(grid), rows: evGridRows(grid, results.figures.ebitda) }) + 1;
+  row = writeTable(sheet, row, "Leverage", moneyUnit(), { columns: latest, rows: leverageRows(results, company) }) + 1;
+  const ladder = ladderRows(results, company);
+  if (ladder.length) writeTable(sheet, row, "Debt maturity ladder", moneyUnit(), { columns: LADDER_COLUMNS, rows: ladder });
+  return sheet;
+}
+
+/** The REIT deals and what they make this REIT worth, as the page shows them; values. */
+function buildPrecedents(input: ReitWorkbookInput): SheetModel {
+  const sheet = createSheet(REIT_SHEET.precedents, [40, 14, 28, 12, 14, 12, 12, 12]);
+  title(sheet, "REIT deals", "Each multiple is the financial adviser's, quoted in the target's merger filing.");
+  let row = writeTable(sheet, 4, "Value implied by the deals' multiples", `${money()} a share`, { columns: PRECEDENT_COLUMNS, rows: precedentRangeRows(input.results) }) + 1;
+  const deals = input.deals?.filter((deal) => deal.kind === "reit");
+  if (!deals) {
+    setValue(sheet, `A${row}`, "The deals themselves are on the page's Precedents tab.", { role: "note" });
+    return sheet;
   }
-  row += 1;
-  setValue(sheet, `A${row}`, "Educational tool. Not investment advice.", { role: "note", bold: true });
+  if (!deals.length) {
+    setValue(sheet, `A${row}`, "No verified REIT deal is saved yet.", { role: "note" });
+    return sheet;
+  }
+  row = writeTable(sheet, row, "REIT deals, newest first", "", { columns: dealColumns(), rows: dealRows(deals) }) + 1;
+  setValue(sheet, `A${row}`, "Filings", { role: "subtitle", bold: true });
+  for (const deal of [...deals].sort((a, b) => b.announced.localeCompare(a.announced))) {
+    row += 1;
+    setValue(sheet, `A${row}`, deal.target, { role: "label" });
+    setValue(sheet, `B${row}`, `${deal.filing.form}, filed ${deal.filing.filed}`, { role: "label" });
+    setValue(sheet, `C${row}`, deal.filing.url, { role: "note" });
+  }
   return sheet;
 }
 
@@ -294,19 +431,36 @@ function buildLinesSheet(input: ReitWorkbookInput): SheetModel {
 }
 
 function buildNotesSheet(input: ReitWorkbookInput): SheetModel {
-  const sheet = createSheet(REIT_SHEET.notes, [110]);
+  const sheet = createSheet(REIT_SHEET.notes, [44, 110]);
   title(sheet, "Sources and notes", `${input.company.identity.name} (${input.company.identity.ticker})`);
-  let row = 4;
-  section(sheet, row, "Sources", 1);
+  const peers = new Set([...input.results.valuation.comps.peers, ...input.results.evToEbitdaPeers.peers].map((peer) => peer.ticker.toUpperCase()));
+  let row = writeSources(
+    sheet,
+    4,
+    {
+      company: input.company,
+      quote: input.quote,
+      savedData: input.savedData,
+      peerPrices: [...peers].map((ticker) => ({ ticker, priceAsOf: input.peerFigures?.[ticker]?.priceAsOf ?? null })),
+      referenceNotes: input.referenceNotes,
+    },
+    2,
+  );
+  section(sheet, row, "What to know about this company's figures", 2);
   row += 1;
-  setValue(sheet, `A${row}`, `Company filings on SEC EDGAR, ${input.savedData ? "saved" : "retrieved"} ${input.company.source.retrievedAt.slice(0, 10)}. CIK ${input.company.identity.cik}.`, { role: "note", wrap: true });
-  row += 1;
-  setValue(sheet, `A${row}`, input.quote ? `Share price: ${input.quote.manual ? "entered by hand" : `${input.quote.source}, ${input.quote.asOf}`}.` : "Share price: none available.", { role: "note", wrap: true });
-  row += 2;
-  section(sheet, row, "What to know about this company's figures", 1);
-  row += 1;
-  for (const note of [...input.company.warnings.filter((warning) => !warning.code.endsWith("-not-possible") && !isOmittedLineWarning(warning)).map((warning) => warning.message), ...input.notes]) {
+  for (const note of new Set([...input.company.warnings.filter((warning) => !warning.code.endsWith("-not-possible") && !isOmittedLineWarning(warning)).map((warning) => warning.message), ...input.notes])) {
     setValue(sheet, `A${row}`, note, { role: "note", wrap: true });
+    row += 1;
+  }
+  row += 1;
+  section(sheet, row, "Method", 2);
+  row += 1;
+  for (const line of [
+    "The Net asset value sheet is written in formulas that mirror the app's model (engines/reit), and ends with the headline recalculated, in the app's order of methods, against the app's own at export.",
+    "The Comps sheet's live blocks hold the peers' EV/EBITDA, P/FFO and P/AFFO as values and their quartiles as formulas; type over a peer's multiple and the value moves.",
+    "The Cap rate, Precedents, REIT lines and Financials sheets hold values as the app computed them.",
+  ]) {
+    setValue(sheet, `A${row}`, line, { role: "note", wrap: true });
     row += 1;
   }
   row += 1;
@@ -333,12 +487,32 @@ function buildStatements(company: CompanyFinancials): SheetModel {
   return sheet;
 }
 
-/** The REIT's workbook, every formula evaluated. */
+/** The REIT's workbook, every formula evaluated: the sheets in the order of the operating workbook, cover first. */
 export function buildReitWorkbook(input: ReitWorkbookInput): WorkbookModel {
   setDisplayCurrency(input.company.currency);
+  const comps = buildComps(input);
+  const nav = buildNavSheet(input);
+  writeReitHeadlineCheck(nav, input, comps.cells);
+  const cover = buildKindCover({
+    company: input.company,
+    quote: input.quote,
+    price: input.results.price,
+    headline: input.results.headline,
+    liveHeadline: onSheet(REIT_SHEET.nav, `B${NAV_ROW.headlineCheck + HEADLINE_CHECK_OFFSET.live}`),
+    generatedOn: input.generatedOn,
+    sheets: [
+      [REIT_SHEET.nav, "The net asset value from NOI to per share, the implied cap rate, NAV by cap rate and NOI, the FFO dividend discount, and the headline checked against the app. Recalculates."],
+      [REIT_SHEET.capRate, "The cap rate the price implies, leverage and the debt maturities, as the app computed them. Values."],
+      [REIT_SHEET.comps, "The peers and the values they imply, and the EV/EBITDA, P/FFO and P/AFFO the value can lead with, live. Recalculates."],
+      [REIT_SHEET.precedents, "REIT deals and what they make this REIT worth, each multiple quoted from the target's merger filing. Values."],
+      [REIT_SHEET.lines, "NOI, the FFO and AFFO bridges, dividends and shares, by period, from SEC filings. Values."],
+      [REIT_SHEET.financials, "The three statements from SEC filings, without the lines a REIT does not carry. Values."],
+      [REIT_SHEET.notes, "Sources, what to know about this company's figures, and the method."],
+    ],
+  });
   return evaluateWorkbook({
     title: `${input.company.identity.name} valuation`,
-    sheets: [buildCover(input), buildNavSheet(input), buildLinesSheet(input), buildStatements(input.company), buildNotesSheet(input)],
+    sheets: [cover, nav, buildCapRate(input), comps.sheet, buildPrecedents(input), buildLinesSheet(input), buildStatements(input.company), buildNotesSheet(input)],
   });
 }
 
