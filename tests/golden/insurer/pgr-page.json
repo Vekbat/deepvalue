@@ -202,6 +202,24 @@
       }
     },
     {
+      "group": "Valuation",
+      "label": "Price to book excluding AOCI",
+      "value": "4.65x",
+      "source": {
+        "kind": "derived",
+        "formula": "Share price ÷ book value per share excluding AOCI"
+      }
+    },
+    {
+      "group": "Returns",
+      "label": "ROE excluding AOCI",
+      "value": "39.5% FY 2025; 5-year median 19.5%",
+      "source": {
+        "kind": "derived",
+        "formula": "Net income to common ÷ average book excluding AOCI (opening and closing)"
+      }
+    },
+    {
       "group": "Capital",
       "label": "Premiums to equity against target",
       "value": "2.69x against 2.77x: $806m excess ($1.38 a share in the value)",

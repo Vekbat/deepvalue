@@ -10,7 +10,7 @@
 import type { SheetColumn, SheetRow } from "@/components/ui/Sheet";
 import type { MarketQuote } from "@/data/providers/types";
 import type { ExcessReturnYear } from "@/engines/equity";
-import type { InsurerResults, InsurerSettings } from "@/workspace/kinds/insurer";
+import { bookBeside, type InsurerResults, type InsurerSettings } from "@/workspace/kinds/insurer";
 import { multiple, percent, projectionYearLabel, type FigureKind } from "@/workspace/format";
 import { tape, term } from "@/workspace/terms";
 import { BASIS_WORDS, CAPITAL_WORDS, capitalize, capitalKind, derivedCell, finite, inputCell, m, marketCell, modelCell, statedText, withArticle, wordsCell, type InsurerEdit } from "./cells";
@@ -362,6 +362,26 @@ export const IMPLIED_PRICE_COLUMNS: SheetColumn[] = [
 ];
 
 /** What the price implies: the flat return at which the excess return equals the market value, against the settings. */
+/** On book as filed (P&C, reinsurers, multi-line): P/B and ROE excluding AOCI beside the book figures, as P&C bankers quote them. */
+function exAociRows(results: InsurerResults): SheetRow[] {
+  if (results.settings.equityBasis !== "book") return [];
+  const b = bookBeside(results.figures, results.price);
+  return [
+    { key: "priceToBook", label: "Price to book", cells: [modelCell(b.priceToBook, "multiple", "Share price ÷ book value per share.", 2), null] },
+    { key: "priceToBookExAoci", label: "Price to book excluding AOCI", cells: [modelCell(b.priceToBookExAoci, "multiple", "Share price ÷ book value per share excluding AOCI: shown beside book, not used.", 2), null] },
+    {
+      key: "roeExAoci",
+      label: `ROE excluding AOCI, ${results.figures?.latest.isLtm ? "last twelve months" : (results.figures?.latest.label ?? "latest")}`,
+      cells: [derivedCell(b.roeExAoci, "percent", "Net income to common ÷ average book excluding AOCI: shown beside the ROE on book, not used.", 1), null],
+    },
+    {
+      key: "roeExAociMedian",
+      label: `ROE excluding AOCI, ${b.years}-year median`,
+      cells: [derivedCell(b.roeExAociMedian, "percent", "The median of the last fiscal years' ROE excluding AOCI: shown beside the ROE on book, not used.", 1, undefined, "No fiscal year's return can be measured."), null],
+    },
+  ];
+}
+
 export function impliedRows(results: InsurerResults, quote: MarketQuote | null): SheetRow[] {
   if (!quote || !results.excessReturn.ok) return [];
   const s = results.settings;
@@ -404,6 +424,7 @@ export function impliedRows(results: InsurerResults, quote: MarketQuote | null):
       label: `${roe}, ${results.starting?.years ?? 0}-year median`,
       cells: [derivedCell(results.starting?.median, "percent", `The median of the last fiscal years' ${roe}.`, 1, undefined, "No fiscal year's return can be measured."), null],
     },
+    ...exAociRows(results),
     ...(results.starting?.normalised
       ? [
           {

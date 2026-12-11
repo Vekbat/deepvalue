@@ -126,6 +126,22 @@ export function insurerLinesTable(company: CompanyFinancials, view: PeriodView, 
     }
     if (body.length) rows.push({ key: `section-${section}`, label: section }, ...body);
   }
+  /** A fiscal year's return on the average of its opening (the year before's closing) and closing book; none for a quarter or the twelve months. */
+  const exAoci = (s: InsurerStatement): number | null => {
+    const line = amountOf(s.bookValueExcludingAoci);
+    if (line !== null) return line;
+    const common = amountOf(s.commonEquity);
+    const aoci = amountOf(s.aoci);
+    return common !== null && aoci !== null ? common - aoci : null;
+  };
+  const yearReturn = (p: InsurerStatement, book: (s: InsurerStatement) => number | null): number | null => {
+    if (p.period !== "FY") return null;
+    const prior = periods.find((q) => q.period === "FY" && q.fiscalYear === p.fiscalYear - 1);
+    const close = book(p);
+    const open = prior ? book(prior) : null;
+    const earnings = amountOf(p.netIncomeToCommon);
+    return earnings !== null && close !== null && open !== null && open + close > 0 ? earnings / ((open + close) / 2) : null;
+  };
   const ratio = (key: string, label: string, formula: string, compute: (p: InsurerStatement) => number | null): SheetRow | null => {
     const cells = periods.map((p) => derivedCell(compute(p), "percent", formula, 1, undefined, `${formula} cannot be computed: a line it needs is not available for this period.`));
     return cells.some((cell) => cell.value !== null) ? { key, label, style: "ratio", cells } : null;
@@ -152,6 +168,9 @@ export function insurerLinesTable(company: CompanyFinancials, view: PeriodView, 
           }),
         ]),
     ratio("aociToEquity", "AOCI to common equity", "Accumulated other comprehensive income ÷ common equity", (p) => ratioOf(amountOf(p.aoci), amountOf(p.commonEquity))),
+    // ROE on book and on book excluding AOCI side by side, each fiscal year on its opening and closing book (K10 round 1, decision 7).
+    ratio("roe", "Return on common equity", "Net income to common ÷ average common equity (the year's opening and closing)", (p) => yearReturn(p, (s) => amountOf(s.commonEquity))),
+    ratio("roeExAoci", "Return on book excluding AOCI", "Net income to common ÷ average book excluding AOCI (the year's opening and closing)", (p) => yearReturn(p, exAoci)),
   ].filter((row): row is SheetRow => row !== null);
   if (ratios.length) rows.push({ key: "section-ratios", label: "Ratios" }, ...ratios);
   return { columns, rows };

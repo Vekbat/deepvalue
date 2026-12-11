@@ -179,6 +179,24 @@ export function capitalRuleTable(results: InsurerResults): { columns: SheetColum
       })),
     },
   ];
+  // On book as filed, premiums to equity excluding AOCI for reference: the target and today's ratio stay on the basis the value is built on (K10 round 1, decision 7).
+  if (basis === "premiumsToEquity" && equityBasis === "book") {
+    rows.push({
+      key: "ratioExAoci",
+      label: `${capital.label} excluding AOCI, for reference`,
+      style: "ratio",
+      cells: periods.map((p) =>
+        derivedCell(
+          finite(p.premiumsEarned) && finite(p.bookExAoci) && p.bookExAoci > 0 && p.premiumsEarned > 0 ? p.premiumsEarned / p.bookExAoci : null,
+          ck.kind,
+          "Premiums earned ÷ book excluding AOCI: shown for reference. The target and today's ratio are both on book as filed, the basis the value is built on, so AOCI's swings (2022) move the history and today's ratio alike.",
+          ck.decimals,
+          undefined,
+          `Book excluding AOCI or premiums are not filed for FY${p.fiscalYear}.`,
+        ),
+      ),
+    });
+  }
   if (rule && rule.target !== null) {
     rows.push({
       key: "median",

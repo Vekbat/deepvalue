@@ -253,7 +253,7 @@ describe("a member as it opens before K3: no peers, no beta, no price", () => {
   it("defaults on the market's beta of 1.0 and values without a quote", () => {
     const { defaults, results } = run(pgrCompany(), null, bare());
     expect(defaults.settings.costOfEquity).toBeCloseTo(0.0501 + 0.0423, 12);
-    expect(defaults.notes[0]).toContain("the market's 1.0 stands in");
+    expect(defaults.fieldNotes!.costOfEquity).toContain("the market's 1.0 stands in");
     expect(results.excessReturn.ok).toBe(true);
     expect(results.price).toBeNull();
     expect(results.impliedReturn).toBeNull();

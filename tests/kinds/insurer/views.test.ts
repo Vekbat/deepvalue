@@ -493,3 +493,48 @@ describe("the combined ratio is printed as the whole company's, derived, with th
     expect(hig.defaults.fieldNotes!.startingReturn).toContain("are approximate");
   });
 });
+
+describe("P/B and ROE excluding AOCI beside the book figures; the capital history on the target's basis (K10 round 1, decision 7)", () => {
+  const trv = cases.find((c) => c.ticker === "TRV")!;
+  const met = cases.find((c) => c.ticker === "MET")!;
+  const value = (rows: SheetRow[], key: string) => rows.find((r) => r.key === key)?.cells?.[0]?.value ?? null;
+
+  it("shows P/B and ROE excluding AOCI on the Value tab and in the memo for an insurer valued on book, not for one valued ex-AOCI", () => {
+    const rows = impliedRows(trv.results, trv.snapshot.quote);
+    const f = trv.results.figures!;
+    expect(value(rows, "priceToBookExAoci")).toBeCloseTo(trv.snapshot.quote!.price / f.bookExAociPerShare!, 12);
+    expect(value(rows, "priceToBook")).toBeCloseTo(trv.snapshot.quote!.price / f.bookPerShare!, 12);
+    expect(value(rows, "roeExAoci")).toBeCloseTo(f.roeExAoci.returnOnBook!, 12);
+    const recent = f.roeExAociYears.map((y) => y.returnOnBook!).slice(-5).sort((a, b) => a - b);
+    expect(value(rows, "roeExAociMedian")).toBeCloseTo(recent[2]!, 12);
+    expect(impliedRows(met.results, met.snapshot.quote).some((r) => r.key === "priceToBookExAoci")).toBe(false);
+    const memo = insurerSpec.memoFacts(trv.results, trv.snapshot.financials, trv.snapshot.quote);
+    expect(memo.find((m) => m.label === "Price to book excluding AOCI")!.value).toBe(`${(trv.snapshot.quote!.price / f.bookExAociPerShare!).toFixed(2)}x`);
+    expect(memo.find((m) => m.label === "ROE excluding AOCI")!.value).toContain("5-year median");
+    expect(trv.defaults.fieldNotes!.equityBasis).toContain("AOCI included (runbook section 9)");
+    expect(met.defaults.fieldNotes!.equityBasis).not.toContain("AOCI included");
+  });
+
+  it("gives each fiscal year's ROE on book and excluding AOCI in the Financials ratios", () => {
+    const table = insurerLinesTable(trv.snapshot.financials, "annual", "pc");
+    const f = trv.results.figures!;
+    const ex = table.rows.find((r) => r.key === "roeExAoci")!;
+    const book = table.rows.find((r) => r.key === "roe")!;
+    f.periods.forEach((p, i) => {
+      const fromSpec = f.roeExAociYears.find((y) => y.fiscalYear === p.fiscalYear)!;
+      if (fromSpec.basis === "average") expect(ex.cells![i]!.value).toBeCloseTo(fromSpec.returnOnBook!, 12);
+      else expect(ex.cells![i]!.value).toBeNull();
+      const onBook = f.roeYears.find((y) => y.fiscalYear === p.fiscalYear)!;
+      if (onBook.basis === "average") expect(book.cells![i]!.value).toBeCloseTo(onBook.returnOnBook!, 12);
+    });
+  });
+
+  it("shows premiums to equity excluding AOCI for reference under the history the target is taken from", () => {
+    const table = capitalRuleTable(trv.results);
+    const ref = table.rows.find((r) => r.key === "ratioExAoci")!;
+    const p = trv.results.figures!.periods.at(-1)!;
+    expect(ref.label).toBe("Premiums to equity excluding AOCI, for reference");
+    expect(ref.cells!.at(-1)!.value).toBeCloseTo(p.premiumsEarned! / p.bookExAoci!, 12);
+    expect(capitalRuleTable(met.results).rows.some((r) => r.key === "ratioExAoci")).toBe(false);
+  });
+});

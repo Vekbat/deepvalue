@@ -449,6 +449,35 @@ export function insurerStartingReturn(figures: InsurerFigures, basis: InsurerEqu
   return { latest: now, median: mid, years: recent.length, value, normalised, method };
 }
 
+/**
+ * Book and book excluding AOCI side by side (decision K10 round 1, point 7): P/B and ROE on each, the latest and the
+ * five-year median, whichever basis the value is built on. A P&C insurer is valued on book as filed, AOCI included;
+ * a banker quotes it ex-AOCI too, so both are shown.
+ */
+export function bookBeside(figures: InsurerFigures | null, price: number | null): {
+  priceToBook: number | null;
+  priceToBookExAoci: number | null;
+  roe: number | null;
+  roeExAoci: number | null;
+  roeMedian: number | null;
+  roeExAociMedian: number | null;
+  years: number;
+} {
+  const own = figuresAtPrice(figures, price);
+  const recent = (years: ReturnOnBook[]) => years.map((y) => y.returnOnBook).filter(finite).slice(-STARTING_RETURN_YEARS);
+  const book = figures ? recent(figures.roeYears) : [];
+  const ex = figures ? recent(figures.roeExAociYears) : [];
+  return {
+    priceToBook: own.priceToBook ?? null,
+    priceToBookExAoci: own.priceToBookExAoci ?? null,
+    roe: own.roe ?? null,
+    roeExAoci: own.roeExAoci ?? null,
+    roeMedian: median(book),
+    roeExAociMedian: median(ex),
+    years: Math.max(book.length, ex.length),
+  };
+}
+
 /** The capital rule on the fiscal years: the median of the stated ratio over the five years, those with positive net income to common. */
 export function capitalRuleFor(figures: InsurerFigures, equityBasis: InsurerEquityBasis, capitalBasis: InsurerCapitalBasis): InsurerCapitalRule {
   return insurerCapitalRule(
@@ -521,6 +550,12 @@ function insurerDefaults(company: CompanyFinancials, quote: MarketQuote | null, 
     );
   }
   if (family === "multiLine") note("equityBasis", "Multi-line insurers are valued as property and casualty insurers, on book value with premiums to equity: most of their premiums are property and casualty.");
+  if (equityBasis === "book") {
+    note(
+      "equityBasis",
+      "Valued on book value as filed, AOCI included (runbook section 9): at constant earnings the basis moves the value little, and the capital target and today's ratio are on the same basis. P/B and ROE excluding AOCI are shown beside the book figures, as P&C bankers quote them.",
+    );
+  }
   if (equityBasis === "bookExAoci") {
     note(
       "equityBasis",
@@ -1224,6 +1259,18 @@ function insurerMemoFacts(results: InsurerResults, company: CompanyFinancials): 
   if (results.impliedReturn !== null) facts.push({ group: "Valuation", label: `${returnLabel} the price implies`, value: pct(results.impliedReturn), source: model(`The flat ${returnLabel} at which the excess-return value equals the market value`) });
   const pb = comps.own.priceToBook;
   if (finite(pb)) facts.push({ group: "Valuation", label: "Price to book", value: times(pb), source: derived("Share price ÷ book value per share") });
+  if (settings.equityBasis === "book") {
+    const beside = bookBeside(figures, results.price);
+    if (finite(beside.priceToBookExAoci)) facts.push({ group: "Valuation", label: "Price to book excluding AOCI", value: times(beside.priceToBookExAoci), source: derived("Share price ÷ book value per share excluding AOCI") });
+    if (finite(beside.roeExAoci)) {
+      facts.push({
+        group: "Returns",
+        label: "ROE excluding AOCI",
+        value: `${pct(beside.roeExAoci)} ${figures!.latest.label}${finite(beside.roeExAociMedian) ? `; ${beside.years}-year median ${pct(beside.roeExAociMedian)}` : ""}`,
+        source: derived("Net income to common ÷ average book excluding AOCI (opening and closing)"),
+      });
+    }
+  }
   if (capital.position) {
     facts.push({
       group: "Capital",
