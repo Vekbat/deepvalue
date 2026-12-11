@@ -1335,13 +1335,40 @@ export interface NoDebtEvidence {
 }
 
 /**
+ * What the face balance sheet leaves between total liabilities and total equity (noncontrolling interests included),
+ * where it reports all three: its temporary equity.
+ */
+function faceRemainder(lines: Lines): number | null {
+  const andEquity = lines._liabilitiesAndEquity;
+  const liabilities = lines.totalLiabilities;
+  const equity = lines._equityIncludingNci;
+  if (andEquity?.source.kind !== "reported" || liabilities?.source.kind !== "reported" || equity?.source.kind !== "reported") return null;
+  return andEquity.value - liabilities.value - equity.value;
+}
+
+/**
+ * Redeemable noncontrolling interests tagged a second time as the parent's temporary equity, the same figure (KKR's
+ * 10-Ks tag its one line "Redeemable noncontrolling interests", 2,710m at 2025-12-31, with both): one line, not two,
+ * unless the face balance sheet leaves room for both.
+ */
+function redeemableTaggedTwice(lines: Lines): boolean {
+  const redeemable = num(lines, "_redeemableNoncontrollingInterest");
+  if (!redeemable || num(lines, "_temporaryEquity") !== redeemable) return false;
+  const remainder = faceRemainder(lines);
+  const tolerance = Math.abs(num(lines, "_liabilitiesAndEquity") ?? 0) * CHECK_TOLERANCE;
+  return remainder === null || Math.abs(remainder - 2 * redeemable) > tolerance || Math.abs(remainder - redeemable) <= tolerance;
+}
+
+/**
  * All temporary (mezzanine) equity: the reported total, or redeemable noncontrolling interests plus
  * the parent's temporary equity when only the parts are tagged. The larger, so nothing is counted twice.
  */
 const temporaryEquityTotal = (lines: Lines): number =>
   Math.max(
     num(lines, "_temporaryEquityTotal") ?? 0,
-    (num(lines, "_redeemableNoncontrollingInterest") ?? 0) + (num(lines, "_temporaryEquity") ?? 0),
+    redeemableTaggedTwice(lines)
+      ? num(lines, "_redeemableNoncontrollingInterest")!
+      : (num(lines, "_redeemableNoncontrollingInterest") ?? 0) + (num(lines, "_temporaryEquity") ?? 0),
   );
 
 export function deriveBalance(lines: Lines, noDebt?: (lines: Lines) => NoDebtEvidence | null): void {

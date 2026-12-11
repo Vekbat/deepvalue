@@ -1244,6 +1244,31 @@ describe("balance sheets", () => {
     expect(balance.temporaryEquity).toMatchObject({ value: 50, source: { kind: "derived" } });
   });
 
+  it("counts once redeemable noncontrolling interests also tagged as the parent's temporary equity (KKR)", () => {
+    // 1,100 = liabilities 550 + redeemable noncontrolling interests 30 (tagged with both tags) + equity 520, of which
+    // noncontrolling interests 20.
+    const facts = baseFacts();
+    facts.Liabilities = [at("2025-12-31", 550)];
+    facts.RedeemableNoncontrollingInterestEquityCarryingAmount = [at("2025-12-31", 30)];
+    facts.TemporaryEquityCarryingAmountAttributableToParent = [at("2025-12-31", 30)];
+    facts.StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest = [at("2025-12-31", 520)];
+    const company = build(facts);
+    const balance = sheet(company);
+    expect(value(balance.minorityInterest)).toBe(50);
+    expect(balance.temporaryEquity).toBeNull();
+    const { totalLiabilities, totalStockholdersEquity, minorityInterest } = balance;
+    expect(value(totalLiabilities)! + value(totalStockholdersEquity)! + value(minorityInterest)!).toBe(1100);
+    expect(codes(company)).not.toContain("balance-sheet-does-not-balance");
+    // Without a reported total liabilities, the one derived leaves the redeemable interests out once: 1,100 − 520 − 30.
+    delete facts.Liabilities;
+    expect(value(sheet(build(facts)).totalLiabilities)).toBe(550);
+    // Two lines of the same amount, which the face balance sheet leaves room for, are both counted.
+    facts.Liabilities = [at("2025-12-31", 520)];
+    const both = sheet(build(facts));
+    expect(value(both.minorityInterest)).toBe(50);
+    expect(both.temporaryEquity).toMatchObject({ value: 30, source: { kind: "reported", tag: "TemporaryEquityCarryingAmountAttributableToParent" } });
+  });
+
   it("sets aside a total-equity figure that contradicts the face balance sheet", () => {
     // Agilent tags its other comprehensive income column as total equity: −226 against equity of 500.
     // Liabilities and equity 1,100 − liabilities 600 = 500 agrees with equity attributable to shareholders.
