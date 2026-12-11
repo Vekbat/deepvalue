@@ -189,17 +189,23 @@ describe("VMRK's merger quarter: two one-off charges the 10-Q states, 79.7m of c
     expect(read.navNoi.ga.value).toBeCloseTo((118_308_000 - 79_700_000) * 4, -3);
   });
 
-  it("puts the twelve months' dividends on the four declared quarters as tagged, naming them, not dividends paid over today's shares", async () => {
+  it("puts the twelve months' dividends on the four declared quarters as tagged, naming them, as for every REIT without a twelve-month figure", async () => {
     const read = readReit((await snapshotOf("VMRK")).financials);
     const source = read.sources.dividendsPerShare!;
     expect(source.value).toBeCloseTo(0.616_265_664 + 0.64 + 0.64 + 0.7025, 6);
     expect(source.source.kind === "derived" && source.source.formula).toContain("Q4 2025 0.6163 (the year less its first three quarters) + Q1 2026 0.6400 + Q2 2026 0.6400 + Q3 2026 0.7025");
-    // A REIT without an acquisition in its twelve months keeps dividends paid over shares where no figure is tagged.
     const { financials, quote } = await snapshotOf("VMRK");
     const notes = reitSpec.defaults(financials, quote, contextOf("VMRK", "Multi-Family Residential REITs") as never).notes.join(" ");
     expect(notes).toContain("The twelve months' dividends a share, $2.60, are the four quarters' declared figures as tagged, added up: Q4 2025 0.6163");
+    // Every REIT alike: EQIX tags four declared quarters and no twelve-month figure.
+    const eqix = readReit((await snapshotOf("EQIX")).financials).sources.dividendsPerShare!;
+    expect(eqix.value).toBeCloseTo(4.69 + 5.16 * 3, 6);
+    // MAA tags no declared quarters: dividends paid over shares.
     const maa = readReit((await snapshotOf("MAA")).financials).sources.dividendsPerShare!;
     expect(maa.source.kind === "derived" && maa.source.formula).toContain("Dividends paid ÷ shares outstanding");
+    // A twelve-month figure tagged is used as it is (ESS).
+    const ess = readReit((await snapshotOf("ESS")).financials).sources.dividendsPerShare!;
+    expect(ess.source.kind === "derived" && ess.source.formula).not.toContain("four quarters");
   });
 
   it("is under review, the driver named: 45 days of the combined company, with the 10-Q's pro forma rental income as a reference", async () => {
@@ -226,6 +232,18 @@ describe("a REIT whose twelve months hold an acquisition closed inside them is l
     expect(reitPeerFigures(vmrk.financials, vmrk.quote!.price)).toMatchObject({ periodEnd: 20260930, acquisitionClosed: 20260817 });
     const maa = await snapshotOf("MAA");
     expect("acquisitionClosed" in reitPeerFigures(maa.financials, maa.quote!.price)).toBe(false);
+  });
+
+  it("takes the closing day from the Item 2.01 8-K's filing date, whether or not the 8-K carries a description", async () => {
+    const { financials } = await snapshotOf("MAA");
+    const warned = (message: string) => ({ ...financials, warnings: [...financials.warnings, { code: "acquisition-since-year-end", severity: "warning" as const, message, period: "LTM" }] });
+    const described = warned(
+      "Between the 2025-12-31 and 2026-09-30 balance sheets debt rose from 4,900m to 7,100m, after Completion of the merger with Example Apartments (8-K filed 2026-05-04, 0000000000-26-000001, Item 2.01 completion of acquisition). The last twelve months' earnings include the acquired business only from the closing date.",
+    );
+    expect(acquisitionClosedIn(described, "2026-09-30")).toBe("2026-05-04");
+    const plain = warned("Between the 2025-12-31 and 2026-09-30 balance sheets debt rose, after an acquisition completed on 2026-05-01 (8-K filed 2026-05-04, 0000000000-26-000001, Item 2.01 completion of acquisition).");
+    expect(acquisitionClosedIn(plain, "2026-09-30")).toBe("2026-05-04");
+    expect(acquisitionClosedIn(described, "2027-06-30")).toBeNull();
   });
 
   it("holds the peer out until four full quarters after the closing are reported", () => {

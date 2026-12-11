@@ -664,16 +664,15 @@ export function readReit(company: CompanyFinancials): ReitRead {
   const ticker = company.identity.ticker.toUpperCase();
   const { figures, sources } = readPeriod(sector, income, balance, textFiguresFor(ticker, sector, block?.annual.at(-1)?.date ?? null), ticker);
 
-  // Twelve months that hold an acquisition closed inside them, with no twelve-month figure: the four quarters' declared
-  // dividends a share as tagged, added up. Dividends paid over the shares would put a part-year of the smaller company's
-  // payments over the combined company's shares.
-  if (figures.dividendsPerShare === null && period?.isLtm && sector && acquisitionClosedIn(company, period.date)) {
+  // Twelve months with no twelve-month figure tagged: the last four quarters' declared dividends a share as tagged, added
+  // up, each named. Every REIT alike; dividends paid over the shares only where the quarters do not give it.
+  if (figures.dividendsPerShare === null && period?.isLtm && sector) {
     const quarters = (block?.quarterly ?? []).filter((statement) => statement.date <= period!.date).slice(-4);
     const declared = quarters.map((statement) => statement.dividendsDeclaredPerShare ?? null);
     if (quarters.length === 4 && quarters[0]!.date > monthsBefore(period.date, 12) && declared.every((entry) => entry !== null)) {
       const total = declared.reduce((sum, entry) => sum + entry!.value, 0);
       const each = quarters.map((statement, i) => `${statement.period} ${statement.fiscalYear} ${declared[i]!.value.toFixed(4)}${declared[i]!.source.kind === "derived" ? " (the year less its first three quarters)" : ""}`);
-      sources.dividendsPerShare = derived(total, `Dividends declared a share, the four quarters to ${period.date} as tagged, added up (${each.join(" + ")}): no twelve-month figure is filed, and an acquisition closed inside the twelve months, so dividends paid over today's shares would not be a share's`);
+      sources.dividendsPerShare = derived(total, `Dividends declared a share, the four quarters to ${period.date} as tagged, added up (${each.join(" + ")}): no twelve-month figure is tagged`);
       figures.dividendsPerShare = total;
     }
   }
@@ -947,14 +946,15 @@ interface CapRatePeer {
 // ── Peers in the middle of a merger ──────────────────────────────────────────
 
 /**
- * The day an acquisition closed, where the filings state it inside the company's last twelve months: the 8-K's Item
- * 2.01 (completion of an acquisition) date the acquisition warning names (data/mapping/acquisitions.ts). Null without one.
+ * The day an acquisition closed, where the filings state it inside the company's last twelve months: the filing date of
+ * the 8-K with Item 2.01 (completion of an acquisition) the acquisition warning names (data/mapping/acquisitions.ts),
+ * whether or not the 8-K carries a description of its own. Null without one.
  */
 export function acquisitionClosedIn(company: CompanyFinancials, periodEnd: string | null): string | null {
   if (!periodEnd) return null;
   for (const warning of company.warnings ?? []) {
     if (warning.code !== ACQUISITION_WARNING) continue;
-    const closed = /completed on (\d{4}-\d{2}-\d{2})/.exec(warning.message)?.[1];
+    const closed = /8-K filed (\d{4}-\d{2}-\d{2}), [^,]+, Item 2\.01/.exec(warning.message)?.[1];
     if (closed && closed > monthsBefore(periodEnd, 12) && closed <= periodEnd) return closed;
   }
   return null;
@@ -1168,7 +1168,7 @@ export function reitDefaults(company: CompanyFinancials, quote: MarketQuote | nu
   if (!finite(read.figures.recurringCapex)) notes.push(`AFFO is approximate: recurring capital expenditure is ${pct(type.recurringCapexShare, 0)} of NOI, not a filed figure.`);
   const dividends = read.sources.dividendsPerShare?.source;
   if (dividends?.kind === "derived" && dividends.formula.startsWith("Dividends declared a share, the four quarters")) {
-    notes.push(`The twelve months' dividends a share, ${perShare(read.figures.dividendsPerShare)}, are the four quarters' declared figures as tagged, added up: ${/\((Q.+?)\):/.exec(dividends.formula)?.[1] ?? "four quarters"}. No figure for the twelve months is filed, and an acquisition closed inside them, so dividends paid over today's shares would not be a share's; the yield and payouts are on this figure.`);
+    notes.push(`The twelve months' dividends a share, ${perShare(read.figures.dividendsPerShare)}, are the four quarters' declared figures as tagged, added up: ${/\((Q.+?)\):/.exec(dividends.formula)?.[1] ?? "four quarters"}. No figure for the twelve months is tagged; the yield and payouts are on this one.`);
   }
   const leftOut = mergerPeersNote(ticker, context);
   if (leftOut) notes.push(leftOut);
