@@ -321,7 +321,8 @@ const CANDIDATES: Candidate[] = [
   { target: "Ferro", acquirer: "Prince International", announced: "2021-05-11", price: 22 },
   { target: "Kraton", acquirer: "DL Chemical", announced: "2021-09-27", price: 46.5 },
   { target: "Innophos", acquirer: "One Rock Capital", announced: "2019-10-21", price: 32 },
-  { target: "W. R. Grace", match: "Grace", acquirer: "Standard Industries", announced: "2021-04-26", price: 70 },
+  // Not used: W. R. Grace / Standard Industries (2021-04-26, $70). Its 2020 EBITDA as filed is 12% of sales, with
+  // one-off charges the XBRL facts do not tag, so the multiple (31x) is not on the adjusted basis; the proxy states none.
   { target: "Chase Corp", acquirer: "KKR", announced: "2023-07-21", price: 127.5 },
   { target: "Lydall", acquirer: "Unifrax", announced: "2021-06-21", price: 62.1 },
   { target: "Calgon Carbon", acquirer: "Kuraray", announced: "2017-09-21", price: 21.5 },
@@ -440,7 +441,8 @@ const CANDIDATES: Candidate[] = [
   { target: "Valspar", acquirer: "Sherwin-Williams", announced: "2016-03-20", price: 113 },
   { target: "Schulman", acquirer: "LyondellBasell", announced: "2018-02-15", price: 42 },
   { target: "Rockwood", acquirer: "Albemarle", announced: "2014-07-15", price: 85.53, consideration: "mixed" },
-  { target: "Arcadium", acquirer: "Rio Tinto", announced: "2024-10-09", price: 5.85 },
+  // Not used: Arcadium / Rio Tinto (2024-10-09, $5.85). Its last twelve months span the Livent–Allkem merger of
+  // January 2024, so the earnings and the deal price are not for the same company.
   { target: "Monsanto", acquirer: "Bayer", announced: "2016-09-14", price: 128 },
   { target: "AK Steel", acquirer: "Cleveland-Cliffs", announced: "2019-12-03", price: 3.36, consideration: "mixed" },
   { target: "Stillwater Mining", acquirer: "Sibanye Gold", announced: "2016-12-09", price: 18 },
