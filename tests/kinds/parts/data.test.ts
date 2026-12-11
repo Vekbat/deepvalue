@@ -170,6 +170,22 @@ describe("parts supplements: cited rules", () => {
     expect(withStatedLines("BRK-B", "2025-06-30", { insuranceFloat: reported(160_000 * M, "x") }, context).lines.insuranceFloat!.value).toBe(160_000 * M);
   });
 
+  it("sources a stated figure as read from the filing's text when the filing is the company's own (banker item b)", () => {
+    const base = { annual: [], quarterly: [], ltm: null, filings: [{ accession: "0000950170-24-019719", form: "10-K", filed: "2024-02-26" }, { accession: "0001193125-26-083899", form: "10-K", filed: "2026-02-28" }] };
+    const float = withStatedLines("BRK-B", "2025-12-31", { insuranceFloat: reported(164_455 * M, "x") }, { ...context, base } as never).lines.insuranceFloat!;
+    expect(float.value).toBe(176_000 * M);
+    expect(float.source).toEqual({
+      kind: "reported",
+      taxonomy: "filing",
+      tag: 'text: "Float was approximately $176 billion at December 31, 2025, $171 billion at December 31, 2024 and $169 billion at December 31, 2023."',
+      filing: 1,
+      end: "2025-12-31",
+      note: "is the filing's text, as it states the figure at 2025-12-31; the lines tagged give 164,455m",
+    });
+    // A filing not among the company's own leaves it derived, with the passage in its formula.
+    expect(withStatedLines("BRK-B", "2026-09-30", {}, { ...context, base } as never).lines.insuranceFloat!.source.kind).toBe("derived");
+  });
+
   it("takes Berkshire's stated float for every year an annual report states it (2021 147bn, 2022 164bn from the FY2023 10-K; 2023 169bn, 2024 171bn from the FY2025 10-K)", () => {
     const stated = { "2021-12-31": [147, "0000950170-24-019719"], "2022-12-31": [164, "0000950170-24-019719"], "2023-12-31": [169, "0001193125-26-083899"], "2024-12-31": [171, "0001193125-26-083899"] } as const;
     for (const [date, [billions, accession]] of Object.entries(stated)) {

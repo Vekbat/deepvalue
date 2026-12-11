@@ -169,7 +169,12 @@ const PARTS_CARRY_IN_INVESTMENTS = new Set(["KKR"]);
  * less the carry pool, and the investments are the tagged figure less the gross; at a date the text does not state the
  * gross, the investments still hold the carry and cannot be split, so they are left empty (with a warning). Pure.
  */
-export function withStatedLines(ticker: string, date: string, lines: SectorLinesRead, context: Pick<SectorContext, "derived">): { lines: SectorLinesRead; unsplit: string[] } {
+export function withStatedLines(
+  ticker: string,
+  date: string,
+  lines: SectorLinesRead,
+  context: Pick<SectorContext, "derived"> & Partial<Pick<SectorContext, "base">>,
+): { lines: SectorLinesRead; unsplit: string[] } {
   const out: SectorLinesRead = { ...lines };
   const unsplit: string[] = [];
   const gross = partsTextAt(ticker, "grossAccruedCarriedInterest", date);
@@ -177,10 +182,18 @@ export function withStatedLines(ticker: string, date: string, lines: SectorLines
   for (const entry of STATED_LINES.flatMap((line) => partsTextAt(ticker, line, date).filter((e) => e.figure === line))) {
     const read = lines[entry.figure];
     const m = (x: number) => `${Math.round(x / 1e6).toLocaleString("en-US")}m`;
-    out[entry.figure] = context.derived(
-      entry.value!,
-      `As the filing states it at ${date}: "${entry.quote}" (${entry.accession})${read ? `; the lines tagged give ${m(read.value)}` : ""}`,
-    );
+    const tagged = read ? `; the lines tagged give ${m(read.value)}` : "";
+    // Read from the filing's own words, so styled as read from the filing (the insurer kind's stated combined ratio is
+    // the precedent): the filing it is in, the date, and the passage as the tag; derived only where the filing is not
+    // among the company's own.
+    const filing = context.base?.filings.findIndex((f) => f.accession === entry.accession) ?? -1;
+    out[entry.figure] =
+      filing >= 0
+        ? {
+            value: entry.value!,
+            source: { kind: "reported", taxonomy: "filing", tag: `text: "${entry.quote}"`, filing, end: date, note: `is the filing's text, as it states the figure at ${date}${tagged}` },
+          }
+        : context.derived(entry.value!, `As the filing states it at ${date}: "${entry.quote}" (${entry.accession})${tagged}`);
   }
   // Net underwriting earnings, averaged over the three years to a year-end where each is stated.
   const year = Number(date.slice(0, 4));
