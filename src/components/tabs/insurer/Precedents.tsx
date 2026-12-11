@@ -7,7 +7,7 @@ import { Notice } from "@/components/ui/Notice";
 import { Sheet, type SheetRow } from "@/components/ui/Sheet";
 import type { ExhibitNote } from "@/workspace/caveats";
 import { longDate, multiple, perShare } from "@/workspace/format";
-import { DEAL_COLUMNS, dealRows, IMPLIED_COLUMNS, insurerDeals, precedentImpliedRows } from "./tables";
+import { ACQUIRER_LENGTH, DEAL_COLUMNS, dealRows, IMPLIED_COLUMNS, insurerDeals, precedentImpliedRows } from "./tables";
 import { useInsurer } from "./useInsurer";
 
 /** Reference marks a to z, then aa, ab and on, as the operating deal table's. */
@@ -25,7 +25,7 @@ export function InsurerPrecedents() {
   const { rows, notes } = useMemo(() => {
     const byId = new Map(deals.map((deal) => [deal.id, deal]));
     const marks: ExhibitNote[] = [];
-    const marked: SheetRow[] = dealRows(deals).map((row, i) => {
+    const marked: SheetRow[] = dealRows(deals, ACQUIRER_LENGTH).map((row, i) => {
       const deal = byId.get(row.key)!;
       const mark = noteMark(i);
       marks.push({
@@ -97,11 +97,11 @@ export function InsurerPrecedents() {
 
       <Exhibit
         title={`${deals.length} insurer ${deals.length === 1 ? "deal" : "deals"}, each read from its target's merger filing`}
-        description="Every multiple is the target's financial adviser's, quoted in the filing. Select a figure to see the adviser's words; the letter after each target opens its filing."
+        description="Every multiple is the target's financial adviser's, quoted in the filing. Select a figure to see the adviser's words, or an acquirer for its full name; the letter after each target opens its filing."
         notes={notes}
         source="Source: merger proxies and registration statements on SEC EDGAR. Deal value in $ millions."
       >
-        <Sheet compact id="insurer-precedents-deals" caption="Insurer deals" columns={DEAL_COLUMNS} rows={rows} />
+        <Sheet compact startAtEnd id="insurer-precedents-deals" caption="Insurer deals" columns={DEAL_COLUMNS} rows={rows} />
       </Exhibit>
     </>
   );

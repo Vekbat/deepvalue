@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import { amount, INSURER_TERMS, plainMethod, plainRangeLabel } from "@/components/tabs/insurer/cells";
-import { compsImpliedRows, insurerStatementRows, isMemoFigure, keyFigureRows, MEMO_FIGURE_LENGTH, memoRows, memoWords, NOT_AN_INSURER_STATEMENT_LINE } from "@/components/tabs/insurer/tables";
+import { ACQUIRER_LENGTH, compsImpliedRows, DEAL_COLUMNS, insurerStatementRows, shortName, isMemoFigure, keyFigureRows, MEMO_FIGURE_LENGTH, memoRows, memoWords, NOT_AN_INSURER_STATEMENT_LINE } from "@/components/tabs/insurer/tables";
 import { capitalRuleTable } from "@/components/tabs/insurer/underwritingTables";
 import { buildUpTable, gridTable, phoneBuildUpKeys, withColumns } from "@/components/tabs/insurer/valueTables";
 import { buildInsurerWorkbook, INSURER_SHEET } from "@/export/kinds/insurer";
@@ -145,5 +145,13 @@ describe("the capital history", () => {
       const cell = ratio?.cells?.[i];
       if (cell?.source.kind === "derived") expect(cell.source.formula).toContain(column.base ? "One of the years" : "Left out");
     });
+  });
+});
+
+describe("the deal table", () => {
+  it("puts the multiples last, so a phone opened at the right edge shows P/B and P/E first, and cuts long acquirers at a word", () => {
+    expect(DEAL_COLUMNS.slice(-2).map((column) => column.key)).toEqual(["priceEarnings", "priceToBook"]);
+    expect(shortName("Arthur J. Gallagher & Co. Holdings", ACQUIRER_LENGTH)).toBe("Arthur J. Gallagher…");
+    expect(shortName("Chubb Limited", ACQUIRER_LENGTH)).toBe("Chubb Limited");
   });
 });
