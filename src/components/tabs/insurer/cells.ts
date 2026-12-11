@@ -128,12 +128,31 @@ export const statedText = (basis: InsurerCapitalBasis, value: number | null | un
 export const latestReturn = (results: InsurerResults): number | null =>
   results.figures ? (results.settings.equityBasis === "book" ? results.figures.roe.returnOnBook : results.figures.roeExAoci.returnOnBook) : null;
 
+/** A method's name with its multiple spelled out, for its first use on a page: "price to earnings (P/E) against peers". */
+export const plainMethod = (method: string): string => method.replace(/^P\/E\b/, "price to earnings (P/E)").replace(/^P\/B\b/, "price to book (P/B)");
+
+/**
+ * What each bar of the overview's chart is, in plain words: the spec labels its ranges in a banker's shorthand (P/B
+ * against ROE, Deal P / E), which a reader outside insurance cannot read.
+ */
+const PLAIN_RANGE_LABEL: Record<string, string> = {
+  pbOnRoe: "Peers' price to book, for its return",
+  priceToBook: "Peers' price to book",
+  priceToBookExAoci: "Peers' price to book excluding AOCI",
+  priceEarnings: "Peers' price to earnings",
+  dealPriceToBook: "Deals' price to book",
+  dealPriceEarnings: "Deals' price to earnings",
+};
+export const plainRangeLabel = (range: { id: string; label: string }): string =>
+  range.id === "excessReturn" ? range.label.replace(/ book ex-AOCI$/, " book value excluding AOCI").replace(/ book$/, " book value") : (PLAIN_RANGE_LABEL[range.id] ?? range.label);
+
 /** The headline sentence of the overview, from the results. */
 export function valueTitle(results: InsurerResults, name: string, quote: MarketQuote | null): string {
   const value = results.headline.perShare;
-  if (!finite(value)) return `${name} cannot be valued on ${results.headline.method} from its filings`;
+  const method = plainMethod(results.headline.method);
+  if (!finite(value)) return `${name} cannot be valued on ${method} from its filings`;
   const price = quote && finite(quote.price) && quote.price > 0 ? quote.price : null;
-  const lead = `${name} is valued at ${perShare(value)} a share on ${results.headline.method}`;
+  const lead = `${name} is valued at ${perShare(value)} a share on ${method}`;
   if (price === null) return `${lead}, in a range of ${perShare(results.headline.low)} to ${perShare(results.headline.high)}`;
   const gap = value / price - 1;
   const priceWords = quote!.manual ? "share price entered" : "market price";

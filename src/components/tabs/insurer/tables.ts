@@ -281,7 +281,7 @@ export function keyFigureRows(results: InsurerResults, company: CompanyFinancial
       label: "Common equity",
       cells: [s.commonEquity ? lineCell(company, s.commonEquity, "millions", "") : derivedCell(m(f.commonEquity), "millions", "Total stockholders' equity − preferred stock, from the balance sheet.", 0)],
     },
-    { key: "aoci", label: "AOCI", style: "indent", cells: [lineCell(company, s.aoci, "millions", "Accumulated other comprehensive income is not tagged for the latest period.")] },
+    { key: "aoci", label: "AOCI (unrealised gains and losses on bonds)", style: "indent", cells: [lineCell(company, s.aoci, "millions", "Accumulated other comprehensive income is not tagged for the latest period.")] },
     { key: "section-returns", label: `Returns, ${period}` },
     {
       key: "roe",
@@ -379,8 +379,9 @@ export function keyFigureRows(results: InsurerResults, company: CompanyFinancial
       });
     }
   }
+  // Ameriprise earns on fees: its premiums are a small annuity book, so their growth says nothing of the business.
+  if (results.family !== "amp") rows.push({ key: "premiumsGrowth", label: "Premiums earned growth", cells: [derivedCell(year?.premiumsGrowth, "percent", "Premiums earned ÷ the same twelve months a year earlier − 1.", 1, undefined, "Premiums earned a year earlier are not filed.")] });
   rows.push(
-    { key: "premiumsGrowth", label: "Premiums earned growth", cells: [derivedCell(year?.premiumsGrowth, "percent", "Premiums earned ÷ the same twelve months a year earlier − 1.", 1, undefined, "Premiums earned a year earlier are not filed.")] },
     {
       key: "investmentYield",
       label: "Net investment yield",
@@ -440,7 +441,7 @@ export function keyFigureRows(results: InsurerResults, company: CompanyFinancial
       },
       { key: "pe", label: "Price to earnings", cells: [modelCell(own.priceEarnings, "multiple", "Share price ÷ earnings per share (net income to common ÷ diluted shares).", 1)] },
       { key: "yield", label: "Dividend yield", cells: [modelCell(own.dividendYield, "percent", "Dividends declared per share ÷ share price.", 2, undefined, "No dividend per share is declared in the filings.")] },
-      { key: "marketValue", label: "Equity market value ($ millions)", cells: [modelCell(m(results.marketValue), "millions", "Share price × shares outstanding.", 0)] },
+      { key: "marketValue", label: "Equity market value", cells: [modelCell(m(results.marketValue), "millions", "Share price × shares outstanding.", 0)] },
     );
   }
   return rows;

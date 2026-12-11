@@ -7,10 +7,11 @@ import { RangeChart, type RangeRow } from "@/components/ui/RangeChart";
 import { Sheet, type SheetColumn, type SheetRow } from "@/components/ui/Sheet";
 import { METHOD_LABEL, METHOD_ORDER, type ValuationMethod, type ValuationRange } from "@/engines/football/engine";
 import type { MarketQuote } from "@/data/providers/types";
+import { moneyUnit } from "@/workspace/format";
 import type { InsurerResults } from "@/workspace/kinds/insurer";
 import type { KindSpec } from "@/workspace/kinds/types";
 import type { ViewId } from "../kinds";
-import { BASIS_WORDS, capitalize, latestReturn, modelCell, possessive, valueTitle, withArticle } from "./cells";
+import { BASIS_WORDS, capitalize, INSURER_TERMS, latestReturn, modelCell, plainMethod, plainRangeLabel, possessive, valueTitle, withArticle } from "./cells";
 import { insurerWarning, keyFigureRows } from "./tables";
 import { filingsLine, priceLine, useInsurer } from "./useInsurer";
 
@@ -27,7 +28,7 @@ function methodRows(results: InsurerResults, ranges: ValuationRange[], quote: Ma
   const rows: SheetRow[] = [
     {
       key: "headline",
-      label: `Value per share: ${h.method}`,
+      label: `Value per share: ${plainMethod(h.method)}`,
       style: "total",
       cells: [
         modelCell(h.low, "perShare", `The low end of ${h.method}: see the ${tab} tab.`),
@@ -41,16 +42,20 @@ function methodRows(results: InsurerResults, ranges: ValuationRange[], quote: Ma
   }
   for (const range of ranges) {
     const market = range.method === "market";
+    const label = plainRangeLabel(range);
     const cell = (value: number | null) =>
       market && quote
         ? value === null
-          ? null
+          ? { value: null, kind: "perShare" as const, source: { kind: "missing" as const, reason: "A trading range has a low and a high; it has no value between them to show." } }
           : { value, kind: "perShare" as const, source: { kind: "market" as const, source: quote.source, asOf: quote.asOf } }
-        : modelCell(value, "perShare", `${range.label}: ${range.basis}.`);
-    rows.push({ key: range.id, label: range.label, cells: [cell(range.low), cell(range.mid), cell(range.high)] });
+        : modelCell(value, "perShare", `${label}: ${range.basis}.`);
+    rows.push({ key: range.id, label, cells: [cell(range.low), cell(range.mid), cell(range.high)] });
   }
   return rows;
 }
+
+/** The setting notes shown open; the rest fold behind a line, as the notes on how the filings were read do. */
+const NOTES_SHOWN = 3;
 
 const select = (id: string) => (): void => {
   document.querySelector<HTMLButtonElement>(`[data-cell-id="${CSS.escape(id)}"]`)?.click();
@@ -59,14 +64,18 @@ const select = (id: string) => (): void => {
 export function InsurerOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
   const { company, quote, results, spec, context, notes, coverage, sources } = useInsurer();
   const name = company.identity.name;
-  const ranges = useMemo(() => (spec as KindSpec<unknown, InsurerResults>).footballRows(results, context, quote), [spec, results, context, quote]);
+  // Ameriprise's P/B ex-AOCI bar is left off: a fee business earning 50% on its book, against life insurers' books.
+  const ranges = useMemo(
+    () => (spec as KindSpec<unknown, InsurerResults>).footballRows(results, context, quote).filter((range) => !(results.family === "amp" && range.id === "priceToBookExAoci")),
+    [spec, results, context, quote],
+  );
   const [hidden, setHidden] = useState<ValuationMethod[]>([]);
   const onChart = METHOD_ORDER.filter((method) => ranges.some((range) => range.method === method));
   const chartRows: RangeRow[] = ranges
     .filter((range) => !hidden.includes(range.method))
     .map((range) => ({
       key: range.id,
-      label: range.label,
+      label: plainRangeLabel(range),
       basis: range.basis,
       low: range.low,
       high: range.high,
@@ -77,14 +86,22 @@ export function InsurerOverview({ onOpen }: { onOpen: (view: ViewId) => void }) 
   const methods = useMemo(() => methodRows(results, ranges, quote), [results, ranges, quote]);
   const figures = useMemo(() => keyFigureRows(results, company, quote), [results, company, quote]);
   const checks = useMemo(() => spec.outputChecks(results, quote), [spec, results, quote]);
-  const failed = checks.filter((check) => !check.ok);
+  const review = coverage?.review ?? null;
+  // The review banner repeats a failed check's words: the check is then said once, in the banner.
+  const failed = checks.filter((check) => !check.ok && check.message !== review);
   const passed = checks.filter((check) => check.ok);
   const used = company.warnings.filter(insurerWarning);
   const leftOut = company.warnings.length - used.length;
   const warnings = used.filter((warning) => warning.severity === "warning");
   const info = used.filter((warning) => warning.severity === "info" && !warning.code.endsWith("-not-possible"));
-  const review = coverage?.review ?? null;
   const count = failed.length + warnings.length + info.length + notes.length + results.notes.length + (review ? 1 : 0) + (results.headline.fellBack ? 1 : 0);
+  const settingNotes = [...results.notes, ...notes];
+  // Where P/E leads on three life insurers (Ameriprise), the range is indicative, and is said so under the figures.
+  const peers = results.comps.peers.map((peer) => peer.ticker);
+  const indicative =
+    results.family === "amp" && results.headline.method === "P/E against peers"
+      ? `The P/E range is indicative: it rests on ${peers.length} life insurers (${peers.join(", ")}); asset and wealth managers, ${possessive(name)} nearer peers, are not yet read by the comparables.`
+      : null;
   const f = results.figures;
   const words = BASIS_WORDS[results.settings.equityBasis];
   const period = f ? (f.latest.isLtm ? "the last twelve months" : f.latest.label) : "the latest period";
@@ -104,12 +121,12 @@ export function InsurerOverview({ onOpen }: { onOpen: (view: ViewId) => void }) 
       <Exhibit
         lead
         title={valueTitle(results, name, quote)}
-        description={chartRows.length ? "Value per share by method. The tick marks the value on the settings in use, or the median of the peers or deals. Select a bar to see how its figure is reached." : undefined}
+        description={`${chartRows.length ? "Value per share by method. The tick marks the value on the settings in use, or the median of the peers or deals. Select a bar to see how its figure is reached. " : ""}${INSURER_TERMS}`}
         actions={
           <>
-            <TextButton onClick={() => onOpen("dcf")}>Open the excess return</TextButton>
-            <TextButton onClick={() => onOpen("comps")}>Open the comps</TextButton>
-            <TextButton onClick={() => onOpen("lbo")}>Open the underwriting</TextButton>
+            <TextButton onClick={() => onOpen("dcf")}>Open the excess return valuation</TextButton>
+            <TextButton onClick={() => onOpen("comps")}>Open the trading comparables</TextButton>
+            <TextButton onClick={() => onOpen("lbo")}>Open the underwriting and capital</TextButton>
           </>
         }
         source={`Source: model output on the settings in each tab; peers' multiples from their filings.${priceLine(quote)}`}
@@ -148,11 +165,12 @@ export function InsurerOverview({ onOpen }: { onOpen: (view: ViewId) => void }) 
         <div className="max-w-[48rem]">
           <Sheet id="insurer-overview-methods" caption="Value per share by method" columns={COLUMNS} rows={methods} />
         </div>
+        {indicative && <p className="mt-2 max-w-[78ch] text-note text-ink-2">{indicative}</p>}
       </Exhibit>
 
       <div className="grid grid-cols-2 gap-x-8 max-[82.5rem]:grid-cols-1">
         <Exhibit title={figuresTitle} description={statedLine} source={`${filingsLine(sources.demoFinancials, company.source.retrievedAt)}${priceLine(quote)}`}>
-          <Sheet compact id="insurer-overview-figures" caption="The key insurer figures" columns={[{ key: "period", label: f?.latest.isLtm ? "Last twelve months" : (f?.latest.label ?? "Latest") }]} rows={figures} />
+          <Sheet compact id="insurer-overview-figures" caption="The key insurer figures" unit={moneyUnit()} columns={[{ key: "period", label: f?.latest.isLtm ? "Last twelve months" : (f?.latest.label ?? "Latest") }]} rows={figures} />
         </Exhibit>
 
         <Exhibit
@@ -177,12 +195,26 @@ export function InsurerOverview({ onOpen }: { onOpen: (view: ViewId) => void }) 
                 <Notice tone="warning">{warning.message}</Notice>
               </li>
             ))}
-            {[...results.notes, ...notes].map((note) => (
+            {settingNotes.slice(0, NOTES_SHOWN).map((note) => (
               <li key={note}>
                 <Notice>{note}</Notice>
               </li>
             ))}
           </ul>
+          {settingNotes.length > NOTES_SHOWN && (
+            <details className="mt-3 max-w-[78ch]">
+              <summary className="cursor-pointer font-semibold">
+                {settingNotes.length - NOTES_SHOWN} more {settingNotes.length - NOTES_SHOWN === 1 ? "note" : "notes"} on the starting settings
+              </summary>
+              <ul className="mt-2 space-y-2">
+                {settingNotes.slice(NOTES_SHOWN).map((note) => (
+                  <li key={note}>
+                    <Notice>{note}</Notice>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           {leftOut > 0 && (
             <p className="mt-3 max-w-[78ch] text-ink-2">
               {leftOut} {leftOut === 1 ? "check" : "checks"} on statement lines an insurer&rsquo;s value does not use (current assets and liabilities, cost of revenue, operating income, debt and the like) {leftOut === 1 ? "is" : "are"} not

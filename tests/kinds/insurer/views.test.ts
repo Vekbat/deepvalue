@@ -159,7 +159,7 @@ describe("the key figures", () => {
 
   it("name the method and the gap to the price in the title", () => {
     expect(valueTitle(pgr.results, "Progressive", pgr.snapshot.quote)).toMatch(/^Progressive is valued at \$\d+\.\d\d a share on excess return on book value, \d+% (above|below) the \$\d+\.\d\d market price$/);
-    expect(valueTitle(amp.results, "Ameriprise Financial", amp.snapshot.quote)).toMatch(/on (P\/E against peers|excess return on book value excluding AOCI)/);
+    expect(valueTitle(amp.results, "Ameriprise Financial", amp.snapshot.quote)).toMatch(/on (price to earnings \(P\/E\) against peers|excess return on book value excluding AOCI)/);
   });
 
   it("read a figure's article aloud and a name's possessive", () => {

@@ -1,8 +1,8 @@
 // The insurer views' design fixes (K11): what a phone and a non-specialist reader see, on all 18 saved insurers.
 
 import { describe, expect, it } from "vitest";
-import { amount } from "@/components/tabs/insurer/cells";
-import { insurerStatementRows, isMemoFigure, MEMO_FIGURE_LENGTH, memoRows, memoWords, NOT_AN_INSURER_STATEMENT_LINE } from "@/components/tabs/insurer/tables";
+import { amount, INSURER_TERMS, plainMethod, plainRangeLabel } from "@/components/tabs/insurer/cells";
+import { insurerStatementRows, isMemoFigure, keyFigureRows, MEMO_FIGURE_LENGTH, memoRows, memoWords, NOT_AN_INSURER_STATEMENT_LINE } from "@/components/tabs/insurer/tables";
 import { buildUpTable, gridTable, phoneBuildUpKeys, withColumns } from "@/components/tabs/insurer/valueTables";
 import { buildInsurerWorkbook, INSURER_SHEET } from "@/export/kinds/insurer";
 import { findSheet } from "@/export/model";
@@ -98,5 +98,24 @@ describe("the excess return on a phone", () => {
     const narrow = gridTable(met.results, true);
     expect(narrow.rows).toEqual(wide.rows);
     for (const column of narrow.columns) expect(column.label).toMatch(/^\d+\.\d%$/);
+  });
+});
+
+describe("plain words on the overview", () => {
+  it("spells out each multiple and names every chart bar without a banker's shorthand", () => {
+    expect(plainMethod("P/E against peers")).toBe("price to earnings (P/E) against peers");
+    expect(plainMethod("excess return on book value")).toBe("excess return on book value");
+    for (const c of cases) {
+      for (const range of insurerSpec.footballRows(c.results, c.context, c.snapshot.quote)) expect(plainRangeLabel(range), `${c.ticker} ${range.id}`).not.toMatch(/\bROE\b|P ?\/ ?B\b|P ?\/ ?E\b|ex-AOCI/);
+    }
+    for (const term of ["ROE is", "P/B is", "AOCI (accumulated", "combined ratio is"]) expect(INSURER_TERMS).toContain(term);
+  });
+
+  it("leaves Ameriprise's premiums growth out of its key figures, and keeps it for the rest", () => {
+    for (const c of cases) {
+      const keys = keyFigureRows(c.results, c.snapshot.financials, c.snapshot.quote).map((row) => row.key);
+      expect(keys.includes("premiumsGrowth"), c.ticker).toBe(c.ticker !== "AMP");
+      expect(keys).toContain("investmentYield");
+    }
   });
 });
