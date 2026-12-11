@@ -108,6 +108,16 @@ describe("parts supplements: cited rules", () => {
     expect(rule("BX", "corporateDebt").why).toMatch(/tax receivable agreements \(2,076.2m/);
   });
 
+  it("reads Blackstone's debt for 2021 and 2022, whose 10-Ks tag the senior notes without a member, as the debt note's total + the TRA liability, only to 2022", () => {
+    const early = PARTS_SUPPLEMENTS.filter((r) => r.ticker === "BX" && r.line === "sector:corporateDebt")[1]!;
+    expect(early.through).toBe("2022-12-31");
+    const notes = fact("us-gaap:DebtInstrumentCarryingAmount", 10_899_584_000);
+    const member = fact("us-gaap:DebtInstrumentCarryingAmount", 1, { "us-gaap:LongtermDebtTypeAxis": "us-gaap:SeniorNotesMember" });
+    const tra = fact("bx:DueToCertainNonControllingInterestHoldersInConnectionWithTaxReceivableAgreements", 1_602_933_000);
+    expect(only(ruleValues(early, filing([notes, member, tra])))).toBe(10_899_584_000 + 1_602_933_000);
+    expect(ruleValues(early, filing([notes])).size).toBe(0);
+  });
+
   it("reads Ares's mandatory convertible as its shares outstanding and its maximum conversion rate (30m x 0.3260 = 9.78m)", () => {
     const series = { [CLASS]: "ares:SeriesBMandatoryConvertiblePreferredStockMember" };
     const facts = [

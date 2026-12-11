@@ -264,7 +264,7 @@ function segmentRules(layout: Layout): SupplementRule[] {
 }
 
 /** A parts line read for one company: a sector line, filled where no other tag gives it. */
-type LineOptions = { combine?: SupplementRule["combine"]; unit?: SupplementRule["unit"]; from?: SupplementRule["from"] };
+type LineOptions = { combine?: SupplementRule["combine"]; unit?: SupplementRule["unit"]; from?: SupplementRule["from"]; through?: string };
 const line = (ticker: string, name: string, reads: ConceptRead[], label: string, why: string, options: LineOptions = {}): SupplementRule => ({
   ticker,
   line: `sector:${name}`,
@@ -275,6 +275,7 @@ const line = (ticker: string, name: string, reads: ConceptRead[], label: string,
   why,
   ...(options.unit ? { unit: options.unit } : {}),
   ...(options.from ? { from: options.from } : {}),
+  ...(options.through ? { through: options.through } : {}),
 });
 
 export const PARTS_SUPPLEMENTS: SupplementRule[] = [
@@ -322,6 +323,17 @@ export const PARTS_SUPPLEMENTS: SupplementRule[] = [
     `Blackstone's own borrowings are its senior notes (12,318.7m); loans payable (12,445.1m) adds the consolidated funds' borrowings. The amount due to holders ` +
       `of Blackstone Holdings units under the tax receivable agreements (2,076.2m, a liability on the balance sheet, undiscounted; its after-tax present value is ` +
       `699.3m) is a claim ahead of the shareholders and is deducted with the debt: ${BX_10K}.`,
+  ),
+  line(
+    "BX",
+    "corporateDebt",
+    [read("us-gaap:DebtInstrumentCarryingAmount"), read("bx:DueToCertainNonControllingInterestHoldersInConnectionWithTaxReceivableAgreements")],
+    "Senior notes at carrying value (the debt note's total, before the senior notes were tagged as such) + the tax receivable agreements' liability",
+    `Where the senior notes carry no senior notes member (the 10-Ks for 2021 and 2022), the debt note's total without a member is the senior notes': 10,899.6m at ` +
+      `2022-12-31 and 7,498.1m at 2021-12-31, each the sum of the notes listed (10-K filed 2023-02-24, 0001193125-23-048733), with the tax receivable ` +
+      `agreements' liability on the same balance sheets, 1,602.9m and 1,558.4m. Only to 2022: the 10-K for 2023 gives the same total for 2022 with the ` +
+      `consolidated funds' 1,450m borrowings in it.`,
+    { through: "2022-12-31" },
   ),
   line(
     "BX",
