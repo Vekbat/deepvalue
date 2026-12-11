@@ -74,7 +74,8 @@ export type PartRole =
   | "manufacturing"
   | "serviceRetail"
   | "listedEquities"
-  | "cashAndTreasuries";
+  | "cashAndTreasuries"
+  | "underwriting";
 
 /** A segment that is not a part of its own: its earnings come from holdings another part values (principal investing, strategic holdings). */
 export type SegmentRole = PartRole | "principal";
@@ -91,6 +92,7 @@ const METHOD_OF: Record<PartRole, PartMethod> = {
   serviceRetail: "multiple",
   listedEquities: "marketValue",
   cashAndTreasuries: "faceValue",
+  underwriting: "multiple",
 };
 
 export const METHOD_LABEL: Record<PartMethod, string> = {
@@ -346,7 +348,8 @@ export type ExtraPartsLine =
   | "convertiblePreferredShares"
   | "ownedInsurerPreferred"
   | "listedGainDeferredTax"
-  | "listedGainTaxRate";
+  | "listedGainTaxRate"
+  | "underwritingEarnings";
 
 const asSourced = (value: unknown): SourcedValue | null =>
   value && typeof value === "object" && typeof (value as SourcedValue).value === "number" ? (value as SourcedValue) : null;
@@ -528,8 +531,19 @@ export function partsPlan(company: CompanyFinancials, family: PartsFamily): Part
           metricLabel: `The insurers' other investments at book, ${period}`,
           metric: lineOf(statement, "insuranceOtherInvestments"),
           claims: float ? [{ label: "Insurance float", figure: float }] : [],
-          note: "Insurance on book: the investments the float funds are counted in their own parts (the listed equities at market, the cash and Treasuries at face) and here (the rest, at book), and the float is a claim on them at face, so underwriting profit earns no premium over book.",
+          note: "Insurance on book, no franchise value: the investments the float funds are counted in their own parts (the listed equities at market, the cash and Treasuries at face) and here (the rest, at book), and the float is a claim on them at face, so underwriting profit earns no premium over book here (the underwriting part, off by default, values it).",
         }));
+        const underwriting = lineOf(statement, "underwritingEarnings");
+        if (underwriting && !parts.some((p) => p.role === "underwriting")) {
+          add({
+            id: "underwriting",
+            label: "Underwriting earnings",
+            role: "underwriting",
+            metricLabel: "Net underwriting earnings, three-year average",
+            metric: underwriting,
+            note: "The franchise value the insurance part leaves out: net underwriting earnings, averaged over three years, capitalized with no growth at the cost of equity at a beta of one. Optional and off by default, as underwriting profit is not assured; tick it to add it.",
+          });
+        }
       } else if (role === "principal") {
         row(segment, role, "listedEquities");
       } else if (role === "rail" || role === "utility" || role === "manufacturing" || role === "serviceRetail") {
@@ -721,6 +735,16 @@ export function partDefault(plan: PartPlan, context: KindContext | null): { sett
     // Nothing to value it on (KKR's Global Atlantic): shown, left out of the sum, valued at nothing, and the headline says so.
     settings.included = false;
     note += ` Left out of the sum, valued at nothing: the value excludes ${insurerName(plan.label)}.`;
+  }
+  if (plan.role === "underwriting") {
+    settings.included = false;
+    const rate = context ? context.reference.riskFreeRate + context.reference.equityRiskPremium : null;
+    if (rate && rate > 0) {
+      settings.multiple = 1 / rate;
+      note += ` ${times(1 / rate)}: 1 ÷ (the risk-free rate ${(context!.reference.riskFreeRate * 100).toFixed(2)}% + the equity risk premium ${(context!.reference.equityRiskPremium * 100).toFixed(2)}%).`;
+    } else {
+      note += " No risk-free rate or premium is saved: no multiple is set; enter one.";
+    }
   }
   if (plan.role === "performanceFees") settings.haircut = PERFORMANCE_FEE_HAIRCUT;
   if (plan.role === "listedEquities") {
@@ -1002,7 +1026,15 @@ export function engineInput(company: CompanyFinancials, plan: PartsPlan, setting
     const s = settingsFor(p, settings, context);
     const reading = p.benchmark ? readBenchmark(p.benchmark, context) : null;
     const asDefault = reading && s.multiple !== null && reading.multiple !== null && Math.abs(s.multiple - reading.multiple) < 1e-9;
-    const basis = asDefault ? reading.basis : p.method === "bookMultiple" && s.multiple === 1 ? "book" : p.role === "ownedInsurer" && s.multiple === INSURER_FALLBACK_MULTIPLE ? "book, no premium" : "as set";
+    const basis = asDefault
+      ? reading.basis
+      : p.role === "insurance" && s.multiple === 1
+        ? "book, no franchise value"
+        : p.role === "underwriting" && context && s.multiple !== null && Math.abs(s.multiple * (context.reference.riskFreeRate + context.reference.equityRiskPremium) - 1) < 1e-9
+          ? "1 ÷ (risk-free rate + equity risk premium), no growth"
+          : p.method === "bookMultiple" && s.multiple === 1
+            ? "book"
+            : p.role === "ownedInsurer" && s.multiple === INSURER_FALLBACK_MULTIPLE ? "book, no premium" : "as set";
     return {
       id: p.id,
       label: p.label,

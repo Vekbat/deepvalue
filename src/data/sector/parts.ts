@@ -74,6 +74,8 @@ export interface PartsLines {
   /** The deferred tax liability filed on the investments' unrealized appreciation (Berkshire), and that liability as a rate on the listed equities' gain. */
   listedGainDeferredTax?: unknown;
   listedGainTaxRate?: unknown;
+  /** Net underwriting earnings (after tax), the average of the three years to the date, as the MD&A states them (Berkshire). */
+  underwritingEarnings?: unknown;
   /** An owned insurer's own preferred stock, held outside the company, at its liquidation preference (Athene's). */
   ownedInsurerPreferred?: unknown;
   /** The common shares a mandatory convertible preferred converts into, as the filing states them (the preferred is then not deducted). */
@@ -85,4 +87,5 @@ export const PARTS_LINES: readonly (keyof PartsLines)[] = [
   "insuranceFloat", "sharesOutstanding", "segmentEarningsTotal", "reconciledTo", "corporateDebt", "corporateCash", "preferredStock",
   "noncontrollingInterests", "exchangeableUnits", "ownedInsurerBook", "listedHoldingsCost", "cashAndTreasuries", "insuranceOtherInvestments",
   "convertiblePreferredShares", "ownedInsurerPreferred", "listedGainDeferredTax", "listedGainTaxRate",
+  "underwritingEarnings",
 ];

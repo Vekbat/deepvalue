@@ -152,6 +152,21 @@ describe("parts supplements: cited rules", () => {
     expect(only(ruleValues(rule("BRK-B", "listedGainDeferredTax"), filing([tagged])))).toBe(48_411 * M);
   });
 
+  it("takes Berkshire's float as its MD&A states it at the date stated, over the float worked from the tagged lines", () => {
+    const fy = withStatedLines("BRK-B", "2025-12-31", { insuranceFloat: reported(164_455 * M, "x") }, context).lines.insuranceFloat!;
+    expect(fy.value).toBe(176_000 * M);
+    expect((fy.source as { formula: string }).formula).toMatch(/\$176 billion at December 31, 2025.*0001193125-26-083899.*the lines tagged give 164,455m$/);
+    expect(withStatedLines("BRK-B", "2026-09-30", {}, context).lines.insuranceFloat!.value).toBe(178_500 * M);
+    expect(withStatedLines("BRK-B", "2025-06-30", { insuranceFloat: reported(160_000 * M, "x") }, context).lines.insuranceFloat!.value).toBe(160_000 * M);
+  });
+
+  it("averages Berkshire's net underwriting earnings over the three years to a year-end the MD&A states (2023-2025: 7,235.3m)", () => {
+    const fy = withStatedLines("BRK-B", "2025-12-31", {}, context).lines.underwritingEarnings!;
+    expect(fy.value).toBeCloseTo(((7_258 + 9_020 + 5_428) / 3) * M, 0);
+    expect((fy.source as { formula: string }).formula).toMatch(/^Average of net underwriting earnings 2025 7,258m, 2024 9,020m, 2023 5,428m/);
+    expect(withStatedLines("BRK-B", "2024-12-31", {}, context).lines.underwritingEarnings).toBeUndefined();
+  });
+
   it("takes KKR's mandatory convertible as the shares its filings state it converts into (20.8m at 2025-12-31, 21.4m at 2026-09-30)", () => {
     expect(withStatedLines("KKR", "2025-12-31", {}, context).lines.convertiblePreferredShares!.value).toBe(20_800_000);
     const q3 = withStatedLines("KKR", "2026-09-30", {}, context).lines.convertiblePreferredShares!;

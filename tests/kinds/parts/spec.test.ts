@@ -171,6 +171,20 @@ describe("a conglomerate", () => {
     expect(part("cashAndTreasuries").value).toBe(350_000 * M);
   });
 
+  it("labels insurance book, no franchise value, and offers the underwriting earnings at 1 ÷ (risk-free + ERP), off by default", () => {
+    expect(part("insurance").multiple!.basis).toBe("book, no franchise value");
+    const company = conglomerate();
+    (latestOf(company) as Record<string, unknown>).underwritingEarnings = madeUp(7_235);
+    const off = run(company, null, context);
+    const underwriting = off.results.valuation.parts.find((p) => p.id === "underwriting")!;
+    expect(underwriting.included).toBe(false);
+    expect(underwriting.multiple!.value).toBeCloseTo(1 / (0.0501 + 0.0423), 9);
+    expect(underwriting.multiple!.basis).toBe("1 ÷ (risk-free rate + equity risk premium), no growth");
+    expect(off.results.valuation.bridge.sumOfParts).toBe(run(conglomerate(), null, context).results.valuation.bridge.sumOfParts);
+    const on = run(company, null, context, (s) => ({ ...s, parts: s.parts.map((p) => (p.id === "underwriting" ? { ...p, included: true } : p)) }));
+    expect(on.results.valuation.bridge.sumOfParts! - off.results.valuation.bridge.sumOfParts!).toBeCloseTo((7_235 * M) / (0.0501 + 0.0423), 0);
+  });
+
   it("holds insurance at book with the float a claim on it", () => {
     expect(part("insurance").multiple!.value).toBe(1);
     expect(part("insurance").value!).toBeCloseTo(-95_000 * M, 0);

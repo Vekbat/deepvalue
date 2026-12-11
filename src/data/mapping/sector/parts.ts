@@ -62,6 +62,8 @@ export const PARTS_RULES: LineRule[] = [
   rule("balance", "convertiblePreferredShares", [], { unit: "shares" }),
   rule("balance", "ownedInsurerPreferred", []),
   rule("balance", "listedGainDeferredTax", []),
+  // Stated only in words (parts-text.json): the three years' average, at the year-end it ends.
+  rule("balance", "underwritingEarnings", []),
   // Never read: derived from the deferred tax and the listed holdings' gain at the same date.
   rule("balance", "listedGainTaxRate", [], { unit: "pure" }),
   // A mandatory convertible's shares outstanding and its maximum conversion rate, where the filer tags those and not the shares it converts into (Ares).
@@ -144,7 +146,7 @@ const sumOf = (entries: PartsTextFigure[]): number => entries.reduce((sum, entry
 const filingsOf = (entries: PartsTextFigure[]): string => [...new Set(entries.map((entry) => entry.accession))].join(", ");
 
 /** Lines a filing may state in words only, taken as stated at the date stated (data/sector/text/parts-text.json). */
-const STATED_LINES = ["convertiblePreferredShares"];
+const STATED_LINES = ["convertiblePreferredShares", "insuranceFloat"];
 
 /** Lines a filing states only in pieces (by series, by business line), added up at the date stated. */
 const SUMMED_STATED_LINES = ["ownedInsurerPreferred"];
@@ -169,7 +171,22 @@ export function withStatedLines(ticker: string, date: string, lines: SectorLines
   const gross = partsTextAt(ticker, "grossAccruedCarriedInterest", date);
   const pool = partsTextAt(ticker, "carryPoolPayable", date);
   for (const entry of STATED_LINES.flatMap((line) => partsTextAt(ticker, line, date).filter((e) => e.figure === line))) {
-    out[entry.figure] = context.derived(entry.value!, `As the filing states it at ${date}: "${entry.quote}" (${entry.accession})`);
+    const read = lines[entry.figure];
+    const m = (x: number) => `${Math.round(x / 1e6).toLocaleString("en-US")}m`;
+    out[entry.figure] = context.derived(
+      entry.value!,
+      `As the filing states it at ${date}: "${entry.quote}" (${entry.accession})${read ? `; the lines tagged give ${m(read.value)}` : ""}`,
+    );
+  }
+  // Net underwriting earnings, averaged over the three years to a year-end where each is stated.
+  const year = Number(date.slice(0, 4));
+  const underwriting = [0, 1, 2].map((back) => partsTextAt(ticker, "netUnderwritingEarnings", `${year - back}${date.slice(4)}`)[0] ?? null);
+  if (underwriting.every((entry) => entry !== null)) {
+    const years = underwriting as PartsTextFigure[];
+    out.underwritingEarnings = context.derived(
+      sumOf(years) / years.length,
+      `Average of net underwriting earnings ${years.map((e) => `${e.period.slice(0, 4)} ${statedWords(e)}`).join(", ")} (the MD&A's underwriting table, ${filingsOf(years)})`,
+    );
   }
   for (const line of SUMMED_STATED_LINES) {
     const pieces = partsTextAt(ticker, line, date).filter((e) => e.figure.startsWith(`${line}.`));
@@ -219,6 +236,7 @@ const CARRIED = [
   "ownedInsurerPreferred",
   "listedGainDeferredTax",
   "listedGainTaxRate",
+  "underwritingEarnings",
 ] as const;
 
 export function partsSector(context: SectorContext): SectorBlockOf<"parts"> | undefined {
