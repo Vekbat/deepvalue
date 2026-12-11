@@ -87,12 +87,6 @@ export interface KindCheck {
   message: string;
 }
 
-/** One data gate's result for one company. */
-export interface KindGateResult {
-  pass: boolean;
-  detail: string;
-}
-
 /** A figure the filing check compares with the 10-K. */
 export interface KindFilingFigure {
   id: string;
@@ -130,10 +124,6 @@ export interface KindSpec<Settings = unknown, Results = unknown> {
   compsMultiples: KindMultiple[];
   /** A company's own comparables figures at a price (also what it contributes as a peer). */
   peerFigures(company: CompanyFinancials, price: number | null): Record<string, number | null>;
-  /** The base data gates that still apply (by name, as scripts/universe/gates.ts calls them). */
-  baseGates: string[];
-  /** The kind's own data gates. */
-  gates(company: CompanyFinancials): Record<string, KindGateResult>;
   outputChecks(results: Results, quote: MarketQuote | null): KindCheck[];
   /** The figures the filing check compares (13 per kind, runbook section 5). */
   filingCheckFigures: KindFilingFigure[];

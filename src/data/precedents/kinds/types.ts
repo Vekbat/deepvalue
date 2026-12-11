@@ -1,0 +1,29 @@
+// A precedent deal for a kind other than operating: the target's own filing carries the price, and each multiple is
+// the financial adviser's, quoted in its words (scripts/precedents/<kind>.ts builds them; SEC filings only).
+
+import type { SectorKind } from "@/data/sector";
+
+export interface KindDealQuote {
+  /** The multiple the quote states, by its id (e.g. "priceToTangibleBook"). */
+  metric: string;
+  /** The adviser's words, copied exactly from the filing. */
+  words: string;
+}
+
+export interface KindDeal {
+  id: string;
+  kind: SectorKind;
+  target: string;
+  targetTicker?: string;
+  acquirer: string;
+  /** Announced, ISO date. */
+  announced: string;
+  /** The filing that states the price and the adviser's multiples (a merger proxy or S-4). */
+  filing: { cik: string; accession: string; form: string; filed: string; url: string };
+  /** Equity value of the deal, in dollars. */
+  equityValue: number | null;
+  /** Each multiple by id: priceToTangibleBook, priceEarnings, coreDepositPremium (banks); priceToBook (insurers);
+   *  capRate, priceToFfo (REITs); percentOfAum (managers). Fractions for rates (0.055), multiples as is (1.8). */
+  multiples: Record<string, number>;
+  quotes: KindDealQuote[];
+}

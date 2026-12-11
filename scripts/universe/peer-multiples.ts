@@ -18,6 +18,10 @@ import type { SeededPeer } from "../../src/data/reference/peerMultiples";
 import { claimsAhead, filedPeerFigures, marketValue } from "../../src/workspace/peers";
 import { periodLabel } from "../../src/workspace/tables/statements";
 import { DEMO_DIR } from "./manifest";
+import { specFor } from "../../src/workspace/kinds";
+import type { KindPeerFigures } from "../../src/workspace/kinds/types";
+
+const KIND_OUT = fileURLToPath(new URL("../../src/data/reference/kind-peer-figures.json", import.meta.url));
 
 const OUT = fileURLToPath(new URL("../../src/data/reference/peer-multiples.json", import.meta.url));
 const round = (x: number | null, d: number): number | null => (x === null || !Number.isFinite(x) ? null : Math.round(x * 10 ** d) / 10 ** d);
@@ -33,10 +37,27 @@ function multiples(peer: Omit<SeededPeer, "multiples">): SeededPeer["multiples"]
 
 async function main(): Promise<void> {
   const companies: Record<string, SeededPeer> = {};
+  const kindFigures: Record<string, KindPeerFigures> = {};
   const files = (await readdir(DEMO_DIR)).filter((file) => /^[A-Z][A-Z0-9.-]*\.json$/.test(file));
   for (const file of files) {
     const snapshot = JSON.parse(await readFile(`${DEMO_DIR}${file}`, "utf8")) as CompanySnapshot;
     const company = snapshot.financials;
+    // A bank, insurer, REIT or sum-of-the-parts company has its own figures, by its kind's spec, in their own file.
+    if (company.kind && company.kind !== "operating") {
+      const spec = specFor(company.kind);
+      if (spec.built) {
+        const price = snapshot.quote?.price ?? null;
+        kindFigures[company.identity.ticker] = {
+          ticker: company.identity.ticker,
+          name: company.identity.name,
+          kind: company.kind,
+          price,
+          priceAsOf: snapshot.quote?.asOf ?? null,
+          figures: spec.peerFigures(company, price),
+        };
+      }
+      continue;
+    }
     const income = company.ltm.incomeStatement ?? company.annual.incomeStatements.at(-1);
     const price = snapshot.quote?.price ?? null;
     const figures = filedPeerFigures(toHistoricalFinancials(company), company.identity.name, income ? periodLabel(income) : "Latest", price);
@@ -55,7 +76,12 @@ async function main(): Promise<void> {
     OUT,
     `${JSON.stringify({ description: "Each saved company's and saved peer's comparables figures at its saved price, in dollars, with its LTM multiples.", priceDate: dates.at(-1) ?? null, written: new Date().toISOString().slice(0, 10), companies: Object.fromEntries(Object.entries(companies).sort(([a], [b]) => a.localeCompare(b))) })}\n`,
   );
-  console.log(`${Object.keys(companies).length} companies and peers written`);
+  const kindDates = Object.values(kindFigures).map((peer) => peer.priceAsOf).filter((date): date is string => Boolean(date)).sort();
+  await writeFile(
+    KIND_OUT,
+    `${JSON.stringify({ description: "Each saved bank's, insurer's, REIT's and sum-of-the-parts company's comparables figures at its saved price (scripts/universe/peer-multiples.ts).", priceDate: kindDates.at(-1) ?? null, written: new Date().toISOString().slice(0, 10), companies: Object.fromEntries(Object.entries(kindFigures).sort(([a], [b]) => a.localeCompare(b))) })}\n`,
+  );
+  console.log(`${Object.keys(companies).length} companies and peers written; ${Object.keys(kindFigures).length} of other kinds`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

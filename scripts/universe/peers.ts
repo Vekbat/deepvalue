@@ -15,6 +15,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { CompanySnapshot } from "../../src/data/providers/demo";
+import { companyKind, type CompanyKind } from "../../src/data/kinds";
 import { STARTING_PEERS } from "../../src/workspace/peers";
 import { DEMO_DIR, readManifest, type ManifestEntry } from "./manifest";
 
@@ -37,6 +38,9 @@ interface Candidate {
   sector: string;
   subIndustry: string;
   sic: number;
+  /** Peers are proposed within a kind: a bank's among banks, a REIT's among REITs. */
+  kind: CompanyKind;
+  /** Revenue, or for a kind that reports none (a bank), total assets: the size peers are matched on. */
   revenue: number;
 }
 
@@ -47,9 +51,11 @@ async function candidates(entries: ManifestEntry[]): Promise<Candidate[]> {
     try {
       const snapshot = JSON.parse(await readFile(`${DEMO_DIR}${entry.ticker}.json`, "utf8")) as CompanySnapshot;
       const income = snapshot.financials.ltm.incomeStatement ?? snapshot.financials.annual.incomeStatements.at(-1);
-      const revenue = income?.revenue?.value ?? 0;
+      const kind = companyKind(entry);
+      const assets = (snapshot.financials.ltm.balanceSheet ?? snapshot.financials.annual.balanceSheets.at(-1))?.totalAssets?.value ?? 0;
+      const revenue = kind === "operating" ? (income?.revenue?.value ?? 0) : assets;
       if (!(revenue > 0)) continue;
-      out.push({ ticker: entry.ticker, name: entry.name, sector: entry.gicsSector ?? "", subIndustry: entry.group ?? "", sic: Number(entry.sic ?? 0), revenue });
+      out.push({ ticker: entry.ticker, name: entry.name, sector: entry.gicsSector ?? "", subIndustry: entry.group ?? "", sic: Number(entry.sic ?? 0), kind, revenue });
     } catch {
       // No snapshot.
     }
@@ -61,7 +67,7 @@ async function candidates(entries: ManifestEntry[]): Promise<Candidate[]> {
 const sizeGap = (a: number, b: number): number => Math.abs(Math.log(a / b));
 
 export function proposeSet(subject: Candidate, all: Candidate[]): PeerSet {
-  const others = all.filter((c) => c.ticker !== subject.ticker);
+  const others = all.filter((c) => c.ticker !== subject.ticker && c.kind === subject.kind);
   const same = others.filter((c) => c.subIndustry === subject.subIndustry).sort((a, b) => sizeGap(a.revenue, subject.revenue) - sizeGap(b.revenue, subject.revenue));
   let tickers = same.slice(0, TARGET).map((c) => c.ticker);
   let note: string | undefined;

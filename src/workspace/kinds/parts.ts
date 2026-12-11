@@ -17,8 +17,6 @@ export const partsSpec: KindSpec<Record<string, never>, Record<string, never>> =
   footballRows: notBuilt,
   compsMultiples: [],
   peerFigures: notBuilt,
-  baseGates: [],
-  gates: notBuilt,
   outputChecks: notBuilt,
   filingCheckFigures: [],
   memoFacts: notBuilt,

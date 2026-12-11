@@ -11,6 +11,7 @@ import { assembleWorkspace } from "../../src/workspace/load";
 import { headlineLens } from "../../src/workspace/lens";
 import { evaluate } from "../../src/workspace/model";
 import { DEMO_DIR } from "./manifest";
+import { kindModel, sectorKindOf } from "./kindModel";
 
 const r = (x: number | null | undefined, d = 1) => (x === null || x === undefined || !Number.isFinite(x) ? null : Math.round(x * 10 ** d) / 10 ** d);
 
@@ -21,6 +22,25 @@ async function main(): Promise<void> {
   const rows: unknown[] = [];
   for (const ticker of tickers) {
     const snapshot = JSON.parse(await readFile(`${DEMO_DIR}${ticker}.json`, "utf8")) as CompanySnapshot;
+    // A bank, insurer, REIT or sum-of-the-parts company: its kind's defaults, results, headline and checks in full.
+    const sectorKind = sectorKindOf(snapshot);
+    if (sectorKind) {
+      const model = await kindModel(sectorKind, snapshot);
+      rows.push({
+        ticker,
+        name: snapshot.financials.identity.name,
+        kind: sectorKind,
+        group: model.data.context.group,
+        price: snapshot.quote?.price,
+        headline: model.headline,
+        reference: { ...model.data.context.reference, peerFigures: undefined },
+        settings: model.data.defaults.settings,
+        notes: model.data.defaults.notes,
+        results: model.results,
+        checks: model.checks,
+      });
+      continue;
+    }
     const data = await assembleWorkspace(snapshot.financials, snapshot.quote, { financials: "saved", prices: "saved", demoFinancials: true, demoPrices: true });
     // On adjusted EBITDA (one-offs out), as the app evaluates.
     const results = evaluate(adjustedFinancials(toHistoricalFinancials(snapshot.financials), data.defaults.ebitdaAdjustments), snapshot.quote, data.defaults);

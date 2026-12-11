@@ -5,9 +5,19 @@ import { resolveDataSources } from "@/data/sources";
 import { hasSnapshot, UNIVERSE, type UniverseEntry } from "@/data/universe";
 import { displayName, lensNote, shortReason } from "@/data/universe/directory";
 import { adjustedFinancials } from "@/workspace/adjustments";
-import { loadWorkspace } from "@/workspace/load";
+import { loadCompany } from "@/workspace/load";
+import { kindPeerFigures } from "@/data/reference/kindPeerFigures";
 import { evaluate } from "@/workspace/model";
 import type { ScreenRow } from "./screen";
+import { latestSector, type SectorBlock } from "@/data/sector";
+import { specFor } from "@/workspace/kinds";
+
+/** Common shares outstanding at the latest period a kind's lines give. */
+function latestSharesOf(block: SectorBlock): number | null {
+  const latest = latestSector(block as Parameters<typeof latestSector>[0]);
+  const shares = (latest as { sharesOutstanding?: { value: number } | null } | null)?.sharesOutstanding?.value;
+  return typeof shares === "number" ? shares : null;
+}
 
 const finite = (value: number | null | undefined): value is number => typeof value === "number" && Number.isFinite(value);
 /** Rounded for the page: the rows are sent to the browser, and a figure is never shown to more places than these. */
@@ -50,9 +60,37 @@ async function build(): Promise<ScreenRow[]> {
       rows.push(closed(entry));
       continue;
     }
-    const loaded = await loadWorkspace(entry.ticker, saved);
+    const loaded = await loadCompany(entry.ticker, saved);
     if (!loaded.ok) {
       rows.push(closed(entry));
+      continue;
+    }
+    // A bank, insurer, REIT or sum-of-the-parts company: its kind's headline value stands where the DCF does.
+    if (loaded.kind !== "operating") {
+      const { company, quote, context, defaults } = loaded.data;
+      const spec = specFor(loaded.kind);
+      const results = spec.evaluate(company, quote, defaults.settings, context);
+      const value = spec.headline(results).perShare;
+      const price = quote && finite(quote.price) ? quote.price : null;
+      const shares = company.sector ? latestSharesOf(company.sector) : null;
+      const own = kindPeerFigures([entry.ticker])[entry.ticker];
+      const pe = own?.figures.priceEarnings;
+      rows.push({
+        ticker: entry.ticker,
+        name: displayName(entry.name),
+        sector: entry.gicsSector?.trim() || "Sector not stated",
+        group: entry.group,
+        state: entry.state === "covered-with-review" ? "review" : "open",
+        note: entry.state === "covered-with-review" ? "Default figures under review" : null,
+        price,
+        marketCap: price !== null && finite(shares) ? Math.round((price * shares) / 1e6) * 1e6 : null,
+        dcf: round(finite(value) && value > 0 ? value : null, 2),
+        gap: round(finite(value) && value > 0 && price !== null && price > 0 ? value / price - 1 : null, 4),
+        evEbitda: null,
+        priceEarnings: finite(pe) ? pe : null,
+        growth: null,
+        margin: null,
+      });
       continue;
     }
     const { company, quote, defaults } = loaded.data;

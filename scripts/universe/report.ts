@@ -23,6 +23,8 @@ import { claimsAhead, peerFigures } from "../../src/workspace/peers";
 import { differentLens, ltmBasisChecks, startingValueChecks } from "../../src/data/universe/checks";
 import { dataGates, inputChecks, outputChecks, reviewReason, type CheckFailure } from "./gates";
 import { DEMO_DIR, readManifest, writeManifest, type GateResult, type ManifestEntry } from "./manifest";
+import { kindDataGates } from "./kindGates";
+import { kindModel, sectorKindOf } from "./kindModel";
 
 export { dataGates, inputChecks, outputChecks };
 
@@ -169,6 +171,35 @@ async function main(): Promise<void> {
     if (entry.state === "not-covered" || !entry.capturedAt && !entry.featured) continue;
     if (named.size > 0 && !named.has(entry.ticker)) continue;
     const snapshot = JSON.parse(await readFile(`${DEMO_DIR}${entry.ticker}.json`, "utf8")) as CompanySnapshot;
+    // A bank, insurer, REIT or sum-of-the-parts company: its kind's gates and its kind's model (workspace/kinds).
+    const sectorKind = sectorKindOf(snapshot);
+    if (sectorKind) {
+      const gates = kindDataGates(sectorKind, snapshot.financials);
+      const flags: string[] = [];
+      let checks: { code: string; reason: string }[] = [];
+      try {
+        const model = await kindModel(sectorKind, snapshot);
+        gates.models = model.headline.perShare !== null && Number.isFinite(model.headline.perShare) ? pass : fail(`${model.headline.method} gives no value per share`);
+        checks = model.checks.filter((check) => !check.ok).map((check) => ({ code: check.id, reason: check.message }));
+      } catch (error) {
+        gates.models = fail(`model error: ${error instanceof Error ? error.message.slice(0, 120) : String(error)}`);
+      }
+      gates.price = snapshot.quote ? pass : fail("no saved price");
+      entry.gates = gates;
+      entry.flags = flags;
+      const failures = Object.fromEntries(Object.entries(gates).filter(([, g]) => !g.pass).map(([k, g]) => [k, (g as { detail: string }).detail]));
+      const dataFailed = Object.keys(failures).filter((k) => k !== "price");
+      entry.state = dataFailed.length === 0 ? (Object.keys(failures).length === 0 ? "covered" : "pending") : dataFailed.length === 1 && entry.note ? "covered-with-notes" : "pending";
+      delete entry.review;
+      delete entry.lens;
+      if ((entry.state === "covered" || entry.state === "covered-with-notes") && checks.length > 0) {
+        entry.state = "covered-with-review";
+        entry.review = reviewReason(checks)!;
+      }
+      for (const k of Object.keys(failures)) gateFailures.set(k, (gateFailures.get(k) ?? 0) + 1);
+      if (Object.keys(failures).length || checks.length) findings.push({ ticker: entry.ticker, name: entry.name, group: entry.group, failures, flags, ...(checks.length ? { review: checks as CheckFailure[] } : {}) });
+      continue;
+    }
     const gates = dataGates(snapshot.financials);
     const flags = dataFlags(snapshot.financials);
     const model = await modelChecks(snapshot);
