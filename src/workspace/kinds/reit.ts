@@ -270,12 +270,23 @@ function textFiguresFor(ticker: string, statement: ReitStatement | null, lastYea
   return out;
 }
 
+/**
+ * Lease intangibles a REIT carries inside its real property (Welltower: in "Real property owned", amortized with it),
+ * so the real estate net of depreciation already holds them: the NAV must not take them off total assets again. Only
+ * goodwill sits outside.
+ */
+const INTANGIBLES_INSIDE_REAL_ESTATE: Record<string, string> = {
+  WELL:
+    "Welltower's balance sheet lists \"Acquired lease intangibles 2,845,686\" (thousands, at cost) under real property owned, and net real property owned is after their amortization; only goodwill is outside it (10-K for fiscal 2025, 0000766704-26-000010)",
+};
+
 /** One period's figures: the REIT lines first, the base statements where a line is absent. */
 function readPeriod(
   sector: ReitStatement | null,
   income: SourcedIncomeStatement | null,
   balance: SourcedBalanceSheet | null,
   text: TextFigures = {},
+  ticker = "",
 ): { figures: ReitFigures; sources: ReitSources } {
   const line = (name: string) => reitLine(sector, name);
   const rent = line("rentalRevenue");
@@ -321,7 +332,10 @@ function readPeriod(
     totalLiabilities: balance?.totalLiabilities ?? null,
     totalDebt: debt,
     goodwill: balance?.goodwill ?? null,
-    intangibleAssets: balance?.intangibleAssets ?? null,
+    intangibleAssets:
+      INTANGIBLES_INSIDE_REAL_ESTATE[ticker] && balance?.intangibleAssets
+        ? derived(0, `None taken apart: ${INTANGIBLES_INSIDE_REAL_ESTATE[ticker]}. The balance sheet's ${money(balance.intangibleAssets.value)} of intangibles is inside real estate net of depreciation`)
+        : (balance?.intangibleAssets ?? null),
     realEstateAtCost: line("realEstateAtCost"),
     accumulatedDepreciation: line("accumulatedDepreciation"),
     realEstateNet: line("realEstateNet") ?? sameDateNet(line("realEstateAtCost"), line("accumulatedDepreciation")),
@@ -358,6 +372,7 @@ function readYear(company: CompanyFinancials, statement: ReitStatement): ReitFig
     sameDate(company.annual.incomeStatements, statement.date),
     sameDate(company.annual.balanceSheets, statement.date),
     textFiguresFor(ticker, statement, statement.date),
+    ticker,
   ).figures;
 }
 
@@ -387,7 +402,7 @@ export function readReit(company: CompanyFinancials): ReitRead {
     if (income) period = { date: income.date, label: periodLabel(income), isLtm: income.period === "LTM" };
   }
   const ticker = company.identity.ticker.toUpperCase();
-  const { figures, sources } = readPeriod(sector, income, balance, textFiguresFor(ticker, sector, block?.annual.at(-1)?.date ?? null));
+  const { figures, sources } = readPeriod(sector, income, balance, textFiguresFor(ticker, sector, block?.annual.at(-1)?.date ?? null), ticker);
 
   // Dividends per share where no REIT line gives them: dividends paid over the shares (preferred dividends included).
   if (figures.dividendsPerShare === null && finite(figures.shares) && figures.shares > 0) {

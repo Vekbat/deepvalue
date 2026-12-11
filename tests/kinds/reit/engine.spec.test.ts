@@ -223,7 +223,7 @@ describe("checks and the pages' figures", () => {
     expect(stale.results.reportedFfo.reason).toContain("is for fiscal 2025, not the last fiscal year");
   });
 
-  it("reads from the 10-K's words what no XBRL fact gives: DLR's and BXP's dividends, and IRM's storage costs", () => {
+  it("reads from the 10-K's words what no XBRL fact gives: DLR's and BXP's dividends, IRM's storage costs; WELL's intangibles once", () => {
     const as = (ticker: string) => {
       const company = spgCompany();
       const lines = sectorOf(company.sector, "reit")!;
@@ -240,6 +240,18 @@ describe("checks and the pages' figures", () => {
     expect(irm.figures.propertyOperatingCosts).toBe(1_193_214_000);
     expect(irm.figures.noi).toBe(irm.figures.rentalRevenue! - 1_193_214_000);
     expect(irm.sources.noi?.source).toMatchObject({ kind: "derived", formula: "Rental revenue − property operating costs (from the 10-K's words)" });
+    // WELL: the lease intangibles are inside real property, so the NAV does not take them off again.
+    const withIntangibles = (ticker: string) => {
+      const company = as(ticker);
+      const sheets = company.annual.balanceSheets;
+      const last = sheets.at(-1)!;
+      company.annual = { ...company.annual, balanceSheets: [...sheets.slice(0, -1), { ...last, intangibleAssets: { value: 908.7e6, source: { kind: "derived", formula: "Illustrative" } } }] };
+      return company;
+    };
+    const well = readReit(withIntangibles("WELL"));
+    expect(well.figures.intangibleAssets).toBe(0);
+    expect(well.sources.intangibleAssets?.source.kind === "derived" && well.sources.intangibleAssets.source.formula).toContain("under real property owned");
+    expect(readReit(withIntangibles("SPG")).figures.intangibleAssets).toBe(908.7e6);
   });
 
   it("gives memo facts in groups, and the first page P/FFO in the P/E column", () => {
