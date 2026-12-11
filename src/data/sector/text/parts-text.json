@@ -1,0 +1,71 @@
+{
+  "description": "Figures the parts companies state only in their 10-K text, each with the exact words (as the filing reads once its HTML is turned to text and spaces are collapsed), the filing and the period. A figure the filing does not state has value null and says so; none is estimated.",
+  "figures": [
+    {
+      "ticker": "KKR",
+      "accession": "0001404912-26-000007",
+      "document": "https://www.sec.gov/Archives/edgar/data/1404912/000140491226000007/kkr-20251231.htm",
+      "period": "2025-12-31",
+      "figure": "ownedInsurerBook",
+      "value": null,
+      "unit": "USD",
+      "quote": "KKR's book value includes its net investment in Global Atlantic, investments in the Asset Management and Strategic Holdings segments",
+      "note": "KKR's 10-K states no book value or equity for Global Atlantic or its insurance segment: its own book value includes its net investment in Global Atlantic without stating it apart, and the insurance column of the balance sheet gives assets and liabilities only. Left empty, not estimated."
+    },
+    {
+      "ticker": "KKR",
+      "accession": "0001404912-26-000007",
+      "document": "https://www.sec.gov/Archives/edgar/data/1404912/000140491226000007/kkr-20251231.htm",
+      "period": "2025-12-31",
+      "figure": "accruedPerformanceFees",
+      "value": null,
+      "unit": "USD",
+      "quote": "Unrealized Carried Interest (2,140,747) (1,943,200) Unrealized Carried Interest Compensation 1,566,828 1,505,558",
+      "note": "KKR's 10-K states no net accrued carried interest: it gives the year's unrealized carried interest and its compensation (flows, in thousands) and gross accrued carried interest fund by fund, before the carry pool. The carried interest KKR holds sits within its own investments (equity-method), valued there at book. Left empty, not estimated."
+    },
+    {
+      "ticker": "KKR",
+      "accession": "0001404912-26-000007",
+      "document": "https://www.sec.gov/Archives/edgar/data/1404912/000140491226000007/kkr-20251231.htm",
+      "period": "2025-12-31",
+      "figure": "bookValue",
+      "value": 33050520000,
+      "unit": "USD",
+      "quote": "KKR Book Value(1) $33,050,520",
+      "note": "Context: KKR's non-GAAP book value (in thousands), which includes its net investment in Global Atlantic."
+    },
+    {
+      "ticker": "KKR",
+      "accession": "0001404912-26-000007",
+      "document": "https://www.sec.gov/Archives/edgar/data/1404912/000140491226000007/kkr-20251231.htm",
+      "period": "2025-12-31",
+      "figure": "grossAccruedCarriedInterest.privateEquity",
+      "value": 7948000000,
+      "unit": "USD",
+      "quote": "Total Private Equity $235,468 $52,277 $192,246 $176,725 $110,086 $168,152 $7,948",
+      "note": "Context, not used: the Private Equity business line's gross accrued carried interest, the last column ($ in millions), before the carry pool."
+    },
+    {
+      "ticker": "KKR",
+      "accession": "0001404912-26-000007",
+      "document": "https://www.sec.gov/Archives/edgar/data/1404912/000140491226000007/kkr-20251231.htm",
+      "period": "2025-12-31",
+      "figure": "grossAccruedCarriedInterest.realAssets",
+      "value": 1817000000,
+      "unit": "USD",
+      "quote": "Total Real Assets $116,816 $34,138 $85,691 $34,462 $66,196 $78,125 $1,817",
+      "note": "Context, not used: the Real Assets business line's gross accrued carried interest ($ in millions), before the carry pool."
+    },
+    {
+      "ticker": "KKR",
+      "accession": "0001404912-26-000007",
+      "document": "https://www.sec.gov/Archives/edgar/data/1404912/000140491226000007/kkr-20251231.htm",
+      "period": "2025-12-31",
+      "figure": "grossAccruedCarriedInterest.creditAndLiquidStrategies",
+      "value": 300000000,
+      "unit": "USD",
+      "quote": "Total Credit and Liquid Strategies $49,455 $17,620 $31,873 $21,202 $15,748 $17,757 $300",
+      "note": "Context, not used: the Credit and Liquid Strategies business line's gross accrued carried interest ($ in millions), before the carry pool."
+    }
+  ]
+}

@@ -40,6 +40,7 @@ import type { FigureSource } from "@/workspace/store";
 import { figureSource } from "@/workspace/tables/statements";
 import { VALUE_TO_PRICE_RANGE } from "./bank";
 import { equityBasisFor } from "./insurer";
+import { partsTextFor } from "@/data/sector/text/partsText";
 import type { KindCheck, KindContext, KindDefaults, KindFilingFigure, KindHeadline, KindMemoFact, KindMultiple, KindShareFigures, KindSpec } from "./types";
 
 // ── Families ─────────────────────────────────────────────────────────────────
@@ -412,6 +413,13 @@ export interface PartsPlan {
 
 type NewPart = Omit<PartPlan, "method" | "benchmark" | "cost" | "claims" | "multipleLabel"> & Partial<Pick<PartPlan, "claims" | "cost">>;
 
+/** Where a line is not tagged: what the 10-K text was read to say about it (never an estimate), with the filing. */
+function unstated(ticker: string, figure: string, metric: SourcedValue | null): string {
+  if (metric) return "";
+  const text = partsTextFor(ticker, figure);
+  return text && text.value === null ? ` ${text.note} (10-K ${text.accession}, at ${text.period}.)` : "";
+}
+
 /** The parts a company has, read from its lines (no assumptions yet). */
 export function partsPlan(company: CompanyFinancials, family: PartsFamily): PartsPlan {
   const block = sectorOf(company.sector, "parts");
@@ -423,6 +431,7 @@ export function partsPlan(company: CompanyFinancials, family: PartsFamily): Part
   const segments: SegmentRow[] = [];
   const bridgeNotes: string[] = [];
   const segmentList = statement?.segments ?? [];
+  const ticker = company.identity.ticker;
 
   const add = (plan: NewPart): string => {
     const benchmark = BENCHMARK_OF[plan.role] ?? null;
@@ -459,7 +468,7 @@ export function partsPlan(company: CompanyFinancials, family: PartsFamily): Part
           role,
           metricLabel: `Book value excluding AOCI, ${period}`,
           metric: lineOf(statement, "ownedInsurerBook"),
-          note: `${segment.name} is an annuity and life insurer: valued on its book excluding AOCI at the life insurers' price to that book, as the insurer kind values a life insurer; its ${segment.measure.toLowerCase()} are shown, not multiplied.`,
+          note: `${segment.name} is an annuity and life insurer: valued on its book excluding AOCI at the life insurers' price to that book, as the insurer kind values a life insurer; its ${segment.measure.toLowerCase()} are shown, not multiplied.${unstated(ticker, "ownedInsurerBook", lineOf(statement, "ownedInsurerBook"))}`,
         }));
       } else {
         row(segment, role, "investments");
@@ -475,7 +484,7 @@ export function partsPlan(company: CompanyFinancials, family: PartsFamily): Part
       role: "performanceFees",
       metricLabel: `Net accrued performance revenues, ${period}`,
       metric: lineOf(statement, "accruedPerformanceFees"),
-      note: "Carried interest earned but not yet realized, net of the compensation owed on it: counted at 70% of face for the time and the market risk before it is realized (runbook default).",
+      note: `Carried interest earned but not yet realized, net of the compensation owed on it: counted at 70% of face for the time and the market risk before it is realized (runbook default).${unstated(ticker, "accruedPerformanceFees", lineOf(statement, "accruedPerformanceFees"))}`,
     });
     add({
       id: "investments",
