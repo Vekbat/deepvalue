@@ -341,6 +341,29 @@ describe("bank supplements: cited rules", () => {
     }
   });
 
+  // Citigroup's 10-K filed 2026-02-20 (0000831001-26-000011) shows its provisions by asset with no total of its own;
+  // PNC's 10-K filed 2026-02-20 (0000713676-26-000020) tags its total under its own concept.
+  it("reads the income statement's whole provision for credit losses: Citigroup's four parts (10,178m), PNC's own total (779m)", () => {
+    const year = (concept: string, millions: number) => fact(concept, millions * M, {}, "USD", "2025-12-31", "2025-01-01");
+    const citi = [
+      year("us-gaap:FinancingReceivableExcludingAccruedInterestCreditLossExpenseReversal", 9497),
+      year("us-gaap:DebtSecuritiesHeldToMaturityExcludingAccruedInterestCreditLossExpenseReversal", 12),
+      year("c:FinancingReceivableOtherAssetsCreditLossExpenseReversal", 467),
+      year("us-gaap:OffBalanceSheetCreditLossLiabilityCreditLossExpenseReversal", 202),
+      year("c:ProvisionForCreditLossBenefitsAndClaimsExpenseReversal", 10265),
+      year("us-gaap:ProvisionForLoanLossesExpensed", 9497),
+    ];
+    expect(only(ruleValues(rule("C", "provisionForCreditLosses"), filing(citi)))).toBe(10178 * M);
+    const pnc = [
+      year("pnc:FinancingReceivableCreditLossAndOffBalanceSheetCreditLossLiabilityExpenseRecovery", 779),
+      year("us-gaap:FinancingReceivableExcludingAccruedInterestCreditLossExpenseReversal", 660),
+      year("us-gaap:OffBalanceSheetCreditLossLiabilityCreditLossExpenseReversal", 97),
+    ];
+    expect(only(ruleValues(rule("PNC", "provisionForCreditLosses"), filing(pnc)))).toBe(779 * M);
+    // Without the other assets' own concept, Citigroup's parts give no figure: the loans alone are not the provision.
+    expect(ruleValues(rule("C", "provisionForCreditLosses"), filing(citi.filter((f) => !f.concept.startsWith("c:")))).size).toBe(0);
+  });
+
   // Northern Trust's 10-Q filed 2026-10-29 (0000073124-26-000066): intangibles by class; software is not deducted.
   it("reads Northern Trust's other intangibles by class, leaving out capitalised software", () => {
     const cls = (member: string) => ({ "us-gaap:FiniteLivedIntangibleAssetsByMajorClassAxis": member });

@@ -357,6 +357,34 @@ export const BANK_SUPPLEMENTS: SupplementRule[] = [
     "American Express tags its preferred stock at par (PreferredStockValue 0m) and carries it in additional paid-in capital; its notes tag the amount outstanding of its one series. 10-K filed 2026-02-06 (0000004962-26-000080): Series D 1,584m (1,600 shares); the 10-Q filed in 2026 (0000004962-26-000409) shows Series E at 1,584m. It pays 58m of preferred dividends a year.",
   ),
 
+  // ── Provision for credit losses ────────────────────────────────────────────
+  // The provision is the income statement's total for credit losses: on loans, securities, other assets and unfunded
+  // commitments. Most banks tag that total under a standard concept, or their net interest income after it; these two
+  // tag it, or one of its parts, under their own concepts, which the SEC's company facts leave out.
+  {
+    ticker: "C",
+    line: "sector:provisionForCreditLosses",
+    read: [
+      read("us-gaap:FinancingReceivableExcludingAccruedInterestCreditLossExpenseReversal"),
+      { ...read("us-gaap:DebtSecuritiesHeldToMaturityExcludingAccruedInterestCreditLossExpenseReversal"), optional: true },
+      read("c:FinancingReceivableOtherAssetsCreditLossExpenseReversal"),
+      { ...read("us-gaap:OffBalanceSheetCreditLossLiabilityCreditLossExpenseReversal"), optional: true },
+    ],
+    combine: "sum",
+    mode: "fill",
+    label: "Provisions for credit losses: on loans, held-to-maturity securities, other assets and unfunded lending commitments",
+    why: "Citigroup's income statement shows its provisions for credit losses by asset with no total of its own; the line it totals also takes in policyholder benefits and claims (c:ProvisionForCreditLossBenefitsAndClaimsExpenseReversal), and the provision on other assets carries its own concept. 10-K filed 2026-02-20 (0000831001-26-000011): loans 9,497m + held-to-maturity securities 12m + other assets 467m + unfunded lending commitments 202m = 10,178m for 2025 (10,265m with 87m of benefits and claims); 10-Q filed 2026-11-05 (0000831001-26-000056): 7,624m − 23m − 22m + 221m = 7,800m for the nine months to 30 September 2026.",
+  },
+  {
+    ticker: "PNC",
+    line: "sector:provisionForCreditLosses",
+    read: [read("pnc:FinancingReceivableCreditLossAndOffBalanceSheetCreditLossLiabilityExpenseRecovery")],
+    combine: "one",
+    mode: "fill",
+    label: "Provision for credit losses, the income statement's total",
+    why: "PNC tags its income statement's provision for credit losses under its own concept; the credit-loss notes' standard concepts give only the loans' 660m and unfunded commitments' 97m, not the investment securities' 1m and other financial assets' 21m. 10-K filed 2026-02-20 (0000713676-26-000020): 779m for 2025 (789m 2024, 742m 2023); 10-Q filed 2026-11-03 (0001628280-26-069377): 590m for the nine months to 30 September 2026.",
+  },
+
   // ── Loans ──────────────────────────────────────────────────────────────────
   {
     ticker: "WFC",
