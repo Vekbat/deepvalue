@@ -1234,9 +1234,6 @@
     "partsShares": {
      "pass": true
     },
-    "partsInvestmentsBridge": {
-     "pass": true
-    },
     "models": {
      "pass": true
     },
@@ -1368,9 +1365,6 @@
      "pass": true
     },
     "partsShares": {
-     "pass": true
-    },
-    "partsInvestmentsBridge": {
      "pass": true
     },
     "models": {
@@ -2242,9 +2236,6 @@
     "partsShares": {
      "pass": true
     },
-    "partsInvestmentsBridge": {
-     "pass": true
-    },
     "models": {
      "pass": true
     },
@@ -2359,9 +2350,6 @@
      "pass": true
     },
     "partsShares": {
-     "pass": true
-    },
-    "partsInvestmentsBridge": {
      "pass": true
     },
     "models": {
@@ -8925,7 +8913,7 @@
    "sic": "6282",
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered-with-review",
    "addedToIndex": "2024-06-24",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T11:01:58.760Z",
@@ -8953,10 +8941,6 @@
     "partsShares": {
      "pass": true
     },
-    "partsInvestmentsBridge": {
-     "pass": false,
-     "detail": "LTM: The 14,310.7m of investments valued do not bridge to the filing's 8,902.3m Investments - Asset Management Segment at 2026-09-30: 5,066.7m of its 118,528.7m Impact of Consolidation and Other, beyond the consolidated VIEs' 103,856.9m and the 9,605.0m gross accrued carry, is not split by the filing. It nets Strategic Holdings' investments (which the segment figure leaves out and the investments valued may hold) against the company's own interests in its consolidated funds and CLOs (which the segment figure counts and the balance sheet leaves with the VIEs), and anything else; the filing states none of them; Strategic Holdings states only its segment assets, 11,940.2m."
-    },
     "models": {
      "pass": true
     },
@@ -8964,7 +8948,8 @@
      "pass": true
     }
    },
-   "note": "Global Atlantic valued at nothing: KKR's filings state no book value for it, so the value excludes it (KKR's book value of 33,050.5m in its 10-K 0001404912-26-000007, MD&A, includes it). Not a floor."
+   "note": "Global Atlantic valued at nothing: KKR's filings state no book value for it, so the value excludes it (KKR's book value of 35,512.1m at 2026-09-30, its 10-Q 0001404912-26-000034, MD&A, includes it). Not a floor.",
+   "review": "The 14,310.7m of investments valued do not bridge to the 10-Q's 8,902.3m Investments - Asset Management Segment at 2026-09-30: 5,066.7m inside Impact of Consolidation and Other is not split by the filing (Strategic Holdings' investments against KKR's interests in its consolidated funds and CLOs); corporate cash 5,735.9m is 692.1m above the MD&A's 5,043.7m, not split either. The 5,066.7m is inside the investments valued, at book ($5.52 a share)."
   },
   {
    "ticker": "KLAC",
