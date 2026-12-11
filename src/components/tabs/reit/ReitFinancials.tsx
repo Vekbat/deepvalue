@@ -1,0 +1,105 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Exhibit } from "@/components/ui/Exhibit";
+import { Notice } from "@/components/ui/Notice";
+import { Segmented } from "@/components/ui/Segmented";
+import { Sheet } from "@/components/ui/Sheet";
+import { annotate, caveatsFor } from "@/workspace/caveats";
+import { longDate, moneyUnit, percent, perShare } from "@/workspace/format";
+import { statementTables } from "@/workspace/tables/statements";
+import { reitLineColumns, reitLineRows } from "./lines";
+import { reitPeriods, type ReitPeriodView } from "./periods";
+import { useReit } from "./useReit";
+
+export function ReitFinancials() {
+  const { company, settings, sources, results } = useReit();
+  const [view, setView] = useState<ReitPeriodView>("annual");
+  const periods = useMemo(() => reitPeriods(company, view), [company, view]);
+  const lines = useMemo(() => ({ columns: reitLineColumns(periods), rows: reitLineRows(company, periods, settings.recurringCapexShare) }), [company, periods, settings.recurringCapexShare]);
+  const statements = useMemo(() => {
+    const caveats = caveatsFor(company, []);
+    const built = statementTables(company, view, caveats);
+    return { columns: built.columns, income: annotate([built.income], caveats), balance: annotate([built.balance], caveats), cashFlow: annotate([built.cashFlow], caveats) };
+  }, [company, view]);
+
+  const retrieved = longDate(company.source.retrievedAt.slice(0, 10));
+  const sourceLine = `Source: company filings on SEC EDGAR, ${sources.demoFinancials ? "saved" : "retrieved"} ${retrieved}. Figures in green are read from a filing; figures in italic are derived from them; an estimate carries a ring. Select a figure to see its filing or its arithmetic.`;
+
+  // The title reads the latest FFO bridge: what depreciation adds to net income, and FFO per share against the reported.
+  const ffo = results.valuation.ffo;
+  const income = ffo.bridge.find((line) => line.id === "netIncomeToCommon")?.amount ?? null;
+  const reported = results.reportedFfo;
+  const linesTitle =
+    ffo.ok && income !== null && income > 0 && ffo.ffo !== null
+      ? `FFO is ${(ffo.ffo / income).toFixed(1)} times net income to common over ${results.period?.isLtm ? "the last twelve months" : (results.period?.label ?? "the latest period")}, once real estate depreciation is added back${
+          reported.perShare !== null && reported.oursPerShare !== null ? `; ${perShare(reported.oursPerShare)} a share and unit against the ${perShare(reported.perShare)} reported` : ""
+        }`
+      : ffo.ok && ffo.ffo !== null
+        ? `FFO is ${perShare(results.valuation.perShare.ffo)} a share and unit over the latest period, from net income to common and real estate depreciation`
+        : "The REIT lines: NOI, FFO and AFFO";
+
+  // The statements' titles say what each shows, from the statements themselves.
+  const annual = company.annual.incomeStatements;
+  const first = annual[0]?.revenue?.value ?? null;
+  const last = annual.at(-1)?.revenue?.value ?? null;
+  const growth = first !== null && last !== null && first > 0 && last > 0 && annual.length > 1 ? (last / first) ** (1 / (annual.length - 1)) - 1 : null;
+  const incomeTitle = growth !== null ? `Revenue ${growth >= 0 ? "grew" : "fell"} ${percent(Math.abs(growth))} a year from FY${annual[0]!.fiscalYear} to FY${annual.at(-1)!.fiscalYear}` : "Income statement";
+  const leverage = results.valuation.capRate.leverage.debtToGrossAssets;
+  const balanceTitle = leverage !== null ? `Debt is ${percent(leverage, 0)} of gross assets (before depreciation) at the latest balance sheet` : "Balance sheet";
+  const flows = company.ltm.cashFlowStatement ?? company.annual.cashFlowStatements.at(-1) ?? null;
+  const operating = flows?.operatingCashFlow?.value ?? null;
+  const paid = flows?.dividendsPaid?.value ?? null;
+  const cashFlowTitle =
+    operating !== null && paid !== null && paid !== 0 && operating > 0
+      ? `Operating cash flow covered dividends paid ${(operating / Math.abs(paid)).toFixed(1)} times over the latest twelve months`
+      : "Cash flow statement";
+
+  const noiMargin = results.figures.noi !== null && results.figures.rentalRevenue ? results.figures.noi / results.figures.rentalRevenue : null;
+
+  const toggle = (
+    <Segmented
+      label="Periods"
+      value={view}
+      onChange={setView}
+      options={[
+        { value: "annual", label: "Annual" },
+        { value: "quarterly", label: "Quarterly" },
+      ]}
+    />
+  );
+
+  return (
+    <>
+      <Exhibit
+        lead
+        title={linesTitle}
+        description={`The lines a REIT is valued on: NOI from rental revenue, FFO from net income on the Nareit definition, and an approximate AFFO from FFO.${noiMargin !== null ? ` NOI is ${percent(noiMargin)} of rental revenue in the latest period.` : ""}`}
+        actions={toggle}
+        source={sourceLine}
+      >
+        {results.baseOnly || periods.length === 0 ? (
+          <Notice>No REIT lines are saved for this company yet: FFO is approximated from net income and all depreciation, and NAV needs NOI, which only the REIT lines give.</Notice>
+        ) : (
+          <>
+            {!ffo.ok && (
+              <div className="mb-3">
+                <Notice tone="warning">FFO cannot be derived for the latest period: {ffo.reason}</Notice>
+              </div>
+            )}
+            <Sheet startAtEnd id={`reit-lines-${view}`} caption="REIT lines: NOI, FFO and AFFO" unit={moneyUnit()} columns={lines.columns} rows={lines.rows} />
+          </>
+        )}
+      </Exhibit>
+      <Exhibit title={incomeTitle} notes={statements.income.notes} source={sourceLine}>
+        <Sheet startAtEnd id={`income-${view}`} caption="Income statement" unit={moneyUnit()} columns={statements.columns} rows={statements.income.tables[0]!} />
+      </Exhibit>
+      <Exhibit title={balanceTitle} notes={statements.balance.notes} source={sourceLine}>
+        <Sheet startAtEnd id={`balance-${view}`} caption="Balance sheet" unit={moneyUnit()} columns={statements.columns} rows={statements.balance.tables[0]!} />
+      </Exhibit>
+      <Exhibit title={cashFlowTitle} notes={statements.cashFlow.notes} source={sourceLine}>
+        <Sheet startAtEnd id={`cashflow-${view}`} caption="Cash flow statement" unit={moneyUnit()} columns={statements.columns} rows={statements.cashFlow.tables[0]!} />
+      </Exhibit>
+    </>
+  );
+}

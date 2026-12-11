@@ -1,0 +1,177 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Exhibit } from "@/components/ui/Exhibit";
+import { Notice, TextButton } from "@/components/ui/Notice";
+import { RangeChart, type RangeRow } from "@/components/ui/RangeChart";
+import { Sheet } from "@/components/ui/Sheet";
+import { buildFootballField, METHOD_ORDER, type ValuationMethod } from "@/engines/football/engine";
+import { percent, perShare, priceAttribution, priceName } from "@/workspace/format";
+import type { ViewId } from "../kinds";
+import { keyFigureRows, METHOD_COLUMNS, methodRows } from "./overviewTables";
+import { useReit } from "./useReit";
+
+/** The REIT's methods by the football field's groups, named for a REIT. */
+const METHOD_NAME: Record<ValuationMethod, string> = {
+  market: "Market",
+  comps: "Trading comparables",
+  precedents: "Precedent deals",
+  dcf: "Net asset value and dividend discount",
+  lbo: "Buyout",
+};
+
+const selectCell = (id: string) => (): void => {
+  document.querySelector<HTMLButtonElement>(`[data-cell-id="${CSS.escape(id)}"]`)?.click();
+};
+
+export function ReitOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
+  const { company, quote, results, previousResults, peerContext, spec, notes, coverage } = useReit();
+  const name = company.identity.name;
+  const [hidden, setHidden] = useState<ValuationMethod[]>([]);
+
+  const football = useMemo(() => spec.footballRows(results, peerContext, quote), [spec, results, peerContext, quote]);
+  const previousFootball = useMemo(() => (previousResults ? spec.footballRows(previousResults, peerContext, quote) : null), [spec, previousResults, peerContext, quote]);
+  const onChart = METHOD_ORDER.filter((method) => football.some((range) => range.method === method));
+  const shown = useMemo(() => buildFootballField({ ranges: football.filter((range) => !hidden.includes(range.method)), sharePrice: quote?.price ?? null }), [football, hidden, quote]);
+  const chartRows: RangeRow[] = shown.ranges.map((range) => ({
+    key: range.id,
+    label: range.label,
+    basis: range.basis,
+    low: range.low,
+    high: range.high,
+    ...(range.mid !== null ? { mid: range.mid, midLabel: range.method === "comps" || range.method === "precedents" ? "Median" : "Central value" } : {}),
+    context: range.method === "market",
+    onSelect: selectCell(`overview-methods/${range.id}/${range.mid !== null ? "mid" : "low"}`),
+  }));
+
+  const methods = useMemo(() => methodRows(football, quote), [football, quote]);
+  const previousMethods = useMemo(() => (previousFootball ? methodRows(previousFootball, quote) : null), [previousFootball, quote]);
+  const figures = useMemo(() => keyFigureRows(results, company, quote), [results, company, quote]);
+  const previousFigures = useMemo(() => (previousResults ? keyFigureRows(previousResults, company, quote) : null), [previousResults, company, quote]);
+
+  const head = results.headline;
+  const price = quote?.price ?? null;
+  const title =
+    head.perShare === null
+      ? `No method gives ${name} a value per share on the figures filed`
+      : price !== null && price > 0
+        ? `${head.method} puts ${name} at ${perShare(head.perShare)} a share, ${percent(Math.abs(head.perShare / price - 1), 0)} ${head.perShare >= price ? "above" : "below"} the ${perShare(price)} ${priceName(quote!)}`
+        : `${head.method} puts ${name} at ${perShare(head.perShare)} a share`;
+
+  const checks = spec.outputChecks(results, quote);
+  const failed = checks.filter((check) => !check.ok);
+  const review = coverage?.state === "covered-with-review" ? coverage.review : null;
+  const warnings = company.warnings.filter((warning) => warning.severity === "warning");
+  const infos = company.warnings.filter((warning) => warning.severity === "info" && !warning.code.endsWith("-not-possible"));
+  const caveatCount = (review ? 1 : 0) + (head.fellBack ? 1 : 0) + failed.length + warnings.length + notes.length + infos.length;
+
+  const period = results.period;
+  const ps = results.valuation.perShare;
+  const figuresTitle =
+    ps.ffo !== null && ps.affo !== null
+      ? `${name} earned ${perShare(ps.ffo)} of FFO and about ${perShare(ps.affo)} of AFFO a share and unit over ${period?.isLtm ? "the last twelve months" : (period?.label ?? "the latest period")}`
+      : "Headline figures";
+
+  return (
+    <>
+      <Exhibit
+        lead
+        title={title}
+        description={chartRows.length > 0 ? "Value per share by method. The tick marks the central value, or the peers' median. Select a bar to see how its figure is reached." : undefined}
+        actions={
+          <>
+            <TextButton onClick={() => onOpen("comps")}>Open the comps</TextButton>
+            <TextButton onClick={() => onOpen("dcf")}>Open the net asset value</TextButton>
+            <TextButton onClick={() => onOpen("lbo")}>Open the cap rate</TextButton>
+          </>
+        }
+        source={`Source: model output on the settings in each tab.${quote ? ` ${priceAttribution(quote)}` : ""}`}
+      >
+        {head.fellBack && (
+          <div className="mb-3">
+            <Notice tone="warning">{head.fellBack}</Notice>
+          </div>
+        )}
+        {onChart.length > 1 && (
+          <fieldset className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <legend className="sr-only">Methods shown on the chart</legend>
+            <span aria-hidden className="text-ink-2">
+              Show
+            </span>
+            {onChart.map((method) => (
+              <label key={method} className="flex cursor-pointer items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={!hidden.includes(method)}
+                  onChange={(event) => setHidden((current) => (event.target.checked ? current.filter((entry) => entry !== method) : [...current, method]))}
+                  className="size-3.5 accent-(--ink)"
+                />
+                {METHOD_NAME[method]}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {chartRows.length > 0 && (
+          <div className="mb-5 pt-1">
+            <RangeChart label="Value per share by method" rows={chartRows} reference={quote ? { value: quote.price, label: quote.manual ? "Share price entered" : "Market price" } : undefined} />
+          </div>
+        )}
+        {methods.length > 0 ? (
+          <div className="max-w-[44rem]">
+            <Sheet id="overview-methods" caption="Value per share by method" columns={METHOD_COLUMNS} rows={methods} previousRows={previousMethods} />
+          </div>
+        ) : (
+          <p className="max-w-[68ch] text-ink-2">No method can be drawn on the figures filed: the notes below say what is missing.</p>
+        )}
+      </Exhibit>
+
+      <div className="grid grid-cols-2 gap-x-8 max-[82.5rem]:grid-cols-1">
+        <Exhibit title={figuresTitle} source="Source: company filings on SEC EDGAR, saved; derived and model figures name their formula. Select a figure to see its source.">
+          <Sheet compact id="overview-figures" caption="Headline figures" columns={[{ key: "latest", label: period?.label ?? "Latest" }]} rows={figures} previousRows={previousFigures} />
+        </Exhibit>
+
+        <Exhibit
+          title={caveatCount === 0 ? "The filings supplied every line the valuation needs" : `${caveatCount} ${caveatCount === 1 ? "thing" : "things"} to know about this REIT's figures`}
+          source="Source: checks made when the filings were read, when the starting assumptions were set, and on the results."
+        >
+          <ul className="max-w-[78ch] space-y-2">
+            {review && (
+              <li>
+                <Notice tone="warning">
+                  <span className="font-semibold">Under review.</span> {review}
+                </Notice>
+              </li>
+            )}
+            {failed.map((check) => (
+              <li key={check.id}>
+                <Notice tone="warning">{check.message}</Notice>
+              </li>
+            ))}
+            {warnings.map((warning) => (
+              <li key={`${warning.code}-${warning.line ?? ""}-${warning.period ?? ""}`}>
+                <Notice tone="warning">{warning.message}</Notice>
+              </li>
+            ))}
+            {notes.map((note) => (
+              <li key={note}>
+                <Notice>{note}</Notice>
+              </li>
+            ))}
+            {infos.map((warning) => (
+              <li key={`${warning.code}-${warning.line ?? ""}-${warning.period ?? ""}`}>
+                <Notice>{warning.message}</Notice>
+              </li>
+            ))}
+            {checks
+              .filter((check) => check.ok)
+              .map((check) => (
+                <li key={check.id} className="text-ink-2">
+                  {check.message}
+                </li>
+              ))}
+          </ul>
+        </Exhibit>
+      </div>
+    </>
+  );
+}
