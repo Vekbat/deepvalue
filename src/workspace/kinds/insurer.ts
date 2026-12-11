@@ -18,6 +18,7 @@ import type { CompanyFinancials, SourcedBalanceSheet, SourcedIncomeStatement, So
 import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
 import { amount, sectorOf, type SectorBlockOf, type SectorStatement } from "@/data/sector";
+import { NO_COMBINED_RATIO_WARNING } from "@/data/sector/insurer";
 import {
   costOfEquityByTerminalReturn,
   impliedFlatReturn,
@@ -112,6 +113,15 @@ export const capitalBasisFor = (family: InsurerFamily): InsurerCapitalBasis => (
 export const headlineMethodFor = (family: InsurerFamily): InsurerHeadlineMethod => (family === "amp" ? "priceEarnings" : "excessReturn");
 /** The combined ratio measures a property and casualty book; a life insurer's benefits include the build of its policy reserves. */
 export const combinedRatioApplies = (family: InsurerFamily): boolean => family !== "life" && family !== "amp";
+/**
+ * Why the data leaves a company's combined ratio empty, where it does (Loews: CNA plus pipelines and hotels; Assurant:
+ * fee costs in its one expense line): the mapping's own note, which the views and checks follow.
+ */
+export const noCombinedRatioNote = (company: Pick<CompanyFinancials, "warnings">): string | null =>
+  company.warnings?.find((w) => w.code === NO_COMBINED_RATIO_WARNING)?.message ?? null;
+/** The combined ratio is the measure for this company: its family underwrites, and the data does not mark the ratio as not meaningful. */
+export const combinedRatioAppliesTo = (family: InsurerFamily, company: Pick<CompanyFinancials, "warnings">): boolean =>
+  combinedRatioApplies(family) && noCombinedRatioNote(company) === null;
 
 export const METHOD_LABEL = {
   book: "excess return on book value",
@@ -668,8 +678,11 @@ export interface InsurerResults {
 }
 
 function underwritingOf(company: CompanyFinancials, figures: InsurerFigures | null, settings: Pick<InsurerSettings, "family" | "equityBasis">): InsurerUnderwriting {
-  const applies = combinedRatioApplies(settings.family);
-  const note = applies ? null : "A life insurer's benefits include the build of its policy reserves, so the combined ratio is not the measure of its underwriting: the ratios are shown for reference.";
+  const flagged = combinedRatioApplies(settings.family) ? noCombinedRatioNote(company) : null;
+  const applies = combinedRatioApplies(settings.family) && flagged === null;
+  const note = applies
+    ? null
+    : (flagged ?? "A life insurer's benefits include the build of its policy reserves, so the combined ratio is not the measure of its underwriting: the ratios are shown for reference.");
   const block = sectorOf(company.sector, "insurer");
   if (!block || !figures) return { years: [], latest: null, medianCombinedRatio: null, medianYears: 0, cumulativeDevelopmentRatio: null, combinedRatioApplies: applies, note };
   // Only a ratio the company tags counts as reported; one the mapping derives is the same formula as ours.
@@ -1077,7 +1090,8 @@ export const INSURER_FILING_FIGURES: KindFilingFigure[] = [
     label: "Combined ratio",
     read: (company) => {
       const statement = lastYearOf(company);
-      if (!statement) return null;
+      // None where the data marks the combined ratio as not meaningful (Loews, Assurant).
+      if (!statement || noCombinedRatioNote(company) !== null) return null;
       if (statement.combinedRatio) return statement.combinedRatio;
       const premiums = v(statement.premiumsEarned);
       const claims = v(statement.claimsIncurred);

@@ -5,6 +5,7 @@ import { Exhibit } from "@/components/ui/Exhibit";
 import { Segmented } from "@/components/ui/Segmented";
 import { Sheet } from "@/components/ui/Sheet";
 import { annotate, caveatsFor } from "@/workspace/caveats";
+import { combinedRatioApplies } from "@/workspace/kinds/insurer";
 import { moneyUnit, percent } from "@/workspace/format";
 import { statementTables } from "@/workspace/tables/statements";
 import { possessive } from "./cells";
@@ -59,7 +60,7 @@ export function InsurerFinancials() {
       <Exhibit
         lead
         title={linesTitle}
-        description={`The lines an insurer is valued on, read from its filings: underwriting (premiums, ${results.underwriting.combinedRatioApplies ? "losses" : "benefits"} and expenses), investment income, and the balance sheet's investments, reserves and equity with and without AOCI.`}
+        description={`The lines an insurer is valued on, read from its filings: underwriting (premiums, ${combinedRatioApplies(results.family) ? "losses" : "benefits"} and expenses), investment income, and the balance sheet's investments, reserves and equity with and without AOCI.`}
         actions={toggle}
         source={source}
       >

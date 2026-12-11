@@ -12,7 +12,7 @@ import type { CompanyFinancials, SourcedValue } from "@/data/model";
 import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
 import { median, type PeerPoint } from "@/engines/equity";
-import { combinedRatioApplies, type InsurerFamily, type InsurerResults } from "@/workspace/kinds/insurer";
+import { combinedRatioApplies, combinedRatioAppliesTo, type InsurerFamily, type InsurerResults } from "@/workspace/kinds/insurer";
 import type { KindCheck, KindMemoFact, KindPeerFigures } from "@/workspace/kinds/types";
 import { longDate, percent, perShare, type FigureKind } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
@@ -110,12 +110,14 @@ const isLife = (family: InsurerFamily): boolean => !combinedRatioApplies(family)
 export function insurerLinesTable(company: CompanyFinancials, view: PeriodView, family: InsurerFamily): { columns: SheetColumn[]; rows: SheetRow[] } {
   const periods = insurerPeriods(company, view);
   const life = isLife(family);
+  // No combined ratio for a life insurer, or where the data marks it as not meaningful (Loews, Assurant).
+  const noCombined = !combinedRatioAppliesTo(family, company);
   const columns: SheetColumn[] = periods.map((p) => ({ key: `${p.period}-${p.date}`, label: periodLabel(p) }));
   const rows: SheetRow[] = [];
   for (const { section, lines } of INSURER_LINE_SECTIONS) {
     const body: SheetRow[] = [];
     for (const line of lines) {
-      if (line.pcOnly && life) continue;
+      if (line.pcOnly && noCombined) continue;
       const values = periods.map((p) => p[line.key] as SourcedValue | null);
       if (values.every((value) => value === null)) continue;
       const label = life && line.lifeLabel ? line.lifeLabel : line.label;
@@ -140,7 +142,7 @@ export function insurerLinesTable(company: CompanyFinancials, view: PeriodView, 
       ratioOf(amountOf(p.claimsIncurred), amountOf(p.premiumsEarned)),
     ),
     ratio("expenseRatio", "Expense ratio", "Underwriting expense (acquisition costs + other underwriting expense) ÷ premiums earned", (p) => ratioOf(expenses(p), amountOf(p.premiumsEarned))),
-    ...(life
+    ...(noCombined
       ? []
       : [
           ratio("combinedDerived", "Combined ratio, derived", "(Losses + acquisition costs + other underwriting expense) ÷ premiums earned", (p) => {

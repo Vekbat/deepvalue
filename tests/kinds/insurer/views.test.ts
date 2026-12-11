@@ -120,6 +120,31 @@ describe("the key figures", () => {
     }
   });
 
+  it("show and check no combined ratio for Loews and Assurant, whose data marks it as not meaningful, and say why", () => {
+    for (const c of [byTicker("L"), byTicker("AIZ")]) {
+      const company = c.snapshot.financials;
+      const why = company.warnings.find((w) => w.code === "insurer-no-combined-ratio")!.message;
+      expect(c.results.family).toBe("multiLine");
+      expect(c.results.underwriting.combinedRatioApplies).toBe(false);
+      expect(c.results.underwriting.note).toBe(why);
+      const rows = keyFigureRows(c.results, company, c.snapshot.quote);
+      expect(rows.find((row) => row.key === "combined")!.cells![0]!.display).toBe("Does not apply");
+      expect(insurerSpec.outputChecks(c.results, c.snapshot.quote).some((check) => check.id === "combinedRatio")).toBe(false);
+      expect(insurerSpec.filingCheckFigures.find((f) => f.id === "combinedRatio")!.read(company)).toBeNull();
+      expect(insurerSpec.memoFacts(c.results, company, c.snapshot.quote).some((fact) => fact.label === "Combined ratio")).toBe(false);
+      const lines = insurerLinesTable(company, "annual", c.results.family);
+      expect(lines.rows.some((row) => row.key === "combinedRatio" || row.key === "combinedDerived")).toBe(false);
+      // Their claims are losses, not a life insurer's benefits.
+      expect(lines.rows.find((row) => row.key === "claimsIncurred")?.label).toBe("Losses and loss adjustment expenses");
+      const table = underwritingTable(c.results, company);
+      expect(table.rows.some((row) => row.key === "combinedRatio" || row.key === "accidentYear" || row.key === "reportedCombinedRatio")).toBe(false);
+      expect(table.rows.find((row) => row.key === "lossRatio")!.label).toBe("Loss ratio");
+      expect(underwritingTitle(c.results, company.identity.name)).toMatch(/^A combined ratio does not apply to .*not one underwriting business's/);
+    }
+    // AIG, the third multi-line insurer, keeps its combined ratio.
+    expect(byTicker("AIG").results.underwriting.combinedRatioApplies).toBe(true);
+  });
+
   it("name the method and the gap to the price in the title", () => {
     expect(valueTitle(pgr.results, "Progressive", pgr.snapshot.quote)).toMatch(/^Progressive is valued at \$\d+\.\d\d a share on excess return on book value, \d+% (above|below) the \$\d+\.\d\d market price$/);
     expect(valueTitle(amp.results, "Ameriprise Financial", amp.snapshot.quote)).toMatch(/on (P\/E against peers|excess return on book value excluding AOCI)/);

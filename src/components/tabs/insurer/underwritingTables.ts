@@ -12,7 +12,7 @@
 import type { SheetCell, SheetColumn, SheetRow } from "@/components/ui/Sheet";
 import type { CompanyFinancials, SourcedValue } from "@/data/model";
 import type { UnderwritingYear } from "@/engines/equity/insurer";
-import type { InsurerResults } from "@/workspace/kinds/insurer";
+import { combinedRatioApplies, type InsurerResults } from "@/workspace/kinds/insurer";
 import { percent, type FigureKind } from "@/workspace/format";
 import { periodLabel } from "@/workspace/tables/statements";
 import { tape, term } from "@/workspace/terms";
@@ -51,14 +51,15 @@ export function underwritingTable(results: InsurerResults, company: CompanyFinan
     const cells = columns.map((c) => derivedCell(pick(c.year), "percent", formula, decimals, undefined, missing?.(c.year) ?? `${formula} cannot be computed: a line it needs is not filed for this period.`));
     return cells.some((cell) => cell.value !== null) ? { key, label, style, cells } : null;
   };
-  const claimsLabel = applies ? "Losses and loss adjustment expenses" : "Policyholder benefits and claims";
+  const lifeLines = !combinedRatioApplies(results.family);
+  const claimsLabel = lifeLines ? "Policyholder benefits and claims" : "Losses and loss adjustment expenses";
   const rows: (SheetRow | null)[] = [
     { key: "section-premiums", label: "Premiums" },
     line("premiumsEarned", "Premiums earned", (s) => s.premiumsEarned, "total"),
     ratio("premiumsGrowth", "Growth on the year before", (y) => y.premiumsGrowth, "Premiums earned ÷ the same twelve months a year earlier − 1", "ratio", () => "Premiums earned a year earlier are not filed."),
     { key: "section-ratios", label: applies ? "Combined ratio" : "Underwriting ratios, for reference" },
     line("claims", claimsLabel, (s) => s.claimsIncurred),
-    ratio("lossRatio", applies ? "Loss ratio" : "Benefits and claims to premiums", (y) => y.lossRatio, `${claimsLabel} ÷ premiums earned`, "ratio"),
+    ratio("lossRatio", lifeLines ? "Benefits and claims to premiums" : "Loss ratio", (y) => y.lossRatio, `${claimsLabel} ÷ premiums earned`, "ratio"),
     line("acquisitionCosts", "Acquisition costs", (s) => s.acquisitionCosts),
     line("otherUnderwritingExpense", "Other underwriting expense", (s) => s.otherUnderwritingExpense),
     ratio(
@@ -127,7 +128,7 @@ export function investmentTable(results: InsurerResults, company: CompanyFinanci
     line("realizedGains", "Net investment gains (losses) in net income", (s) => s.realizedGains),
     { key: "section-leverage", label: `Leverage on ${words.book}` },
     each("investmentLeverage", "Investments to equity", (y) => y.investmentLeverage, "multiple", () => `Investments ÷ ${words.book}`, "total", 1),
-    line("reserves", results.underwriting.combinedRatioApplies ? "Loss reserves" : "Policy reserves", (s) => s.reserves),
+    line("reserves", combinedRatioApplies(results.family) ? "Loss reserves" : "Policy reserves", (s) => s.reserves),
     each("reservesToEquity", "Reserves to equity", (y) => y.reservesToEquity, "multiple", () => `Reserves ÷ ${words.book}`, "ratio", 2),
     each("premiumsToEquity", "Premiums to equity", (y) => y.premiumsToEquity, "multiple", () => `Premiums earned ÷ ${words.book}`, "ratio", 2),
   ].filter((row): row is SheetRow => row !== null);
@@ -264,7 +265,12 @@ export function underwritingTitle(results: InsurerResults, name: string): string
   const u = results.underwriting;
   const year = u.latest;
   if (!u.combinedRatioApplies) {
-    const why = results.family === "amp" ? "most of its earnings are asset management and advice fees, and its insurance is life and annuity business" : "a life insurer's benefits include the build of its policy reserves";
+    const why =
+      results.family === "amp"
+        ? "most of its earnings are asset management and advice fees, and its insurance is life and annuity business"
+        : results.family === "life"
+          ? "a life insurer's benefits include the build of its policy reserves"
+          : "its consolidated premiums and expenses are not one underwriting business's (the note below says why)";
     return `A combined ratio does not apply to ${name}: ${why}${year?.netInvestmentYield != null ? `; its investments yield ${percent(year.netInvestmentYield, 2)}` : ""}`;
   }
   if (!year || year.combinedRatio === null) return `No combined ratio can be derived from ${name}'s filings`;
