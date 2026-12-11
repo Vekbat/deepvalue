@@ -252,6 +252,15 @@ export const LINE_RULES: LineRule[] = [
     // quarter of 2026): the twelve months take the year to date.
     fromQuarters: true,
   },
+  // Acquired in-process R&D expensed on an asset acquisition, an operating line (Gilead's "acquired in-process research
+  // and development expenses", 1,024m in 2025): added back to EBITDA in full (workspace/adjustments.ts, NOT_EBITDA). Not
+  // the older ResearchAndDevelopmentInProcess, which some filers use for impairments of acquired R&D (Johnson & Johnson's
+  // 783m in 2022, beside its asset impairment charges).
+  {
+    ...usd("income", "acquiredResearchAndDevelopment", ["ResearchAndDevelopmentAssetAcquiredOtherThanThroughBusinessCombinationWrittenOff"]),
+    annualOnly: true,
+    fromQuarters: true,
+  },
   // The gain on selling a discontinued business: inside the cash flow statement's gain on disposals, but never in
   // operating income, so it is not taken out of EBITDA (Martin Marietta's 1,962M in 2026).
   { ...usd("income", "_discontinuedDisposalGain", ["DiscontinuedOperationGainLossFromDisposalOfDiscontinuedOperationBeforeIncomeTax"]), annualOnly: true, fromQuarters: true },
@@ -546,6 +555,9 @@ export const LINE_RULES: LineRule[] = [
     outflow("PaymentsToExploreAndDevelopOilAndGasProperties"),
   ]),
   usd("cashFlow", "acquisitionsNet", [outflow("PaymentsToAcquireBusinessesNetOfCashAcquired")]),
+  // Cash paid for in-process R&D bought outside a business combination, an investing line of its own (Eli Lilly's
+  // 3,008m in 2025): counted with acquisitions (deriveCashFlow).
+  usd("cashFlow", "_acquiredResearchPaid", [outflow("PaymentsToAcquireInProcessResearchAndDevelopment")]),
   usd("cashFlow", "investingCashFlow", [
     "NetCashProvidedByUsedInInvestingActivitiesContinuingOperations",
     "NetCashProvidedByUsedInInvestingActivities",

@@ -119,6 +119,7 @@ const INCOME_ROWS: RowSpec[] = [
   { key: "restructuringCharges", label: "Restructuring charges, within operating income" },
   { key: "impairmentCharges", label: "Impairment charges, within operating income" },
   { key: "gainOnDisposal", label: "Gains on disposals, within operating income" },
+  { key: "acquiredResearchAndDevelopment", label: "Acquired in-process R&D, within operating income" },
   { key: "rightOfUseDepreciation", label: "Depreciation of leased assets, within D&A" },
   { key: "amortizationOfIntangibles", label: "Amortization of intangibles, within D&A" },
   { key: "interestExpense", label: "Interest expense" },

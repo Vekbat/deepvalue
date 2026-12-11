@@ -1733,7 +1733,7 @@ export function addOilAndGasProperties(lines: Lines): void {
   );
 }
 
-export function deriveCashFlow(lines: Lines, balanceNow: Lines | null, balanceBefore: Lines | null): void {
+export function deriveCashFlow(lines: Lines, balanceNow: Lines | null, balanceBefore: Lines | null, income: Lines | null = null): void {
   // Profit including noncontrolling interests, when the filing tags only its two parts.
   fill(lines, "netIncome", "Net income attributable to shareholders + noncontrolling interests", () => {
     const parent = num(lines, "_netIncomeParent");
@@ -1768,6 +1768,18 @@ export function deriveCashFlow(lines: Lines, balanceNow: Lines | null, balanceBe
     () =>
       less(lines, "operatingCashFlow", "netIncome", "depreciationAndAmortization", "stockBasedCompensation", "changeInWorkingCapital"),
   );
+  // In-process R&D bought outside a business combination is an asset acquired (its expense is added back to EBITDA):
+  // its cash is counted with acquisitions, not left in other investing. Only where the period's income statement states
+  // the acquired R&D it paid for: the payments tag alone is not read (Mid-America Apartment's development spending).
+  const researchPaid = num(lines, "_acquiredResearchPaid");
+  const researchExpensed = income ? num(income, "acquiredResearchAndDevelopment") : null;
+  if (researchPaid !== null && researchPaid !== 0 && researchExpensed !== null && researchExpensed > 0) {
+    const businesses = num(lines, "acquisitionsNet");
+    lines.acquisitionsNet = derived(
+      (businesses ?? 0) + researchPaid,
+      `${businesses === null ? "In-process" : "Acquisitions of businesses + in-process"} research and development acquired (PaymentsToAcquireInProcessResearchAndDevelopment)`,
+    );
+  }
   fill(lines, "otherInvestingActivities", "Investing cash flow − capital expenditure − acquisitions", () =>
     less(lines, "investingCashFlow", "capitalExpenditure", "acquisitionsNet"),
   );
@@ -2538,7 +2550,7 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
 
     const cashFlow = read(cashFlowRules, (rule) => resolver.fullYear(rule, year));
     const openingBalance = balanceAt(shiftDays(year.start, -1));
-    deriveCashFlow(cashFlow, balance, openingBalance);
+    deriveCashFlow(cashFlow, balance, openingBalance, income);
     annualCashFlow.push(finish(header, cashFlow, CASH_FLOW_KEYS));
 
     if (isLatest) Object.assign(latestLines, { income, balance, cashFlow });
@@ -2657,7 +2669,7 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     quarterlyBalance.push(finish(header, balance, BALANCE_KEYS));
 
     const cashFlow = read(cashFlowRules, (rule) => resolver.quarter(rule, year, quarter));
-    deriveCashFlow(cashFlow, balance, balanceAt(start ? shiftDays(start, -1) : null));
+    deriveCashFlow(cashFlow, balance, balanceAt(start ? shiftDays(start, -1) : null), income);
     quarterlyCashFlow.push(finish(header, cashFlow, CASH_FLOW_KEYS));
   }
 
@@ -2842,7 +2854,7 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     ltmBalance = finish(header, balance, BALANCE_KEYS);
 
     const cashFlow = read(cashFlowRules, ltm);
-    deriveCashFlow(cashFlow, balance, balanceAt(quarterEnd(latestYear, latestQuarter)));
+    deriveCashFlow(cashFlow, balance, balanceAt(quarterEnd(latestYear, latestQuarter)), income);
     ltmCashFlow = finish(header, cashFlow, CASH_FLOW_KEYS);
 
     // An operating company's quarters are anchored on revenue; a bank, insurer, REIT or sum-of-the-parts company's on

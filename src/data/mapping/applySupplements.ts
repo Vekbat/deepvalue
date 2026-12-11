@@ -96,6 +96,12 @@ export const TARGETS: Record<BaseSupplementLine, Target> = {
     pick: "first",
   },
   operatingIncome: { tag: "OperatingIncomeLoss", unit: "USD", tags: ["OperatingIncomeLoss"], pick: "first" },
+  acquiredResearchAndDevelopment: {
+    tag: "ResearchAndDevelopmentAssetAcquiredOtherThanThroughBusinessCombinationWrittenOff",
+    unit: "USD",
+    tags: ["ResearchAndDevelopmentAssetAcquiredOtherThanThroughBusinessCombinationWrittenOff"],
+    pick: "first",
+  },
   netIncome: { tag: "NetIncomeLoss", unit: "USD", tags: ["NetIncomeLoss"], pick: "first" },
   totalAssets: { tag: "Assets", unit: "USD", tags: ["Assets"], pick: "first" },
   eps: { tag: "EarningsPerShareBasic", unit: "USD/shares", tags: ["EarningsPerShareBasic"], pick: "first" },

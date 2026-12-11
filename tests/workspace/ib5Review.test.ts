@@ -127,9 +127,11 @@ describe("the cost of debt (item 1)", () => {
     // Moderna holds more cash than debt: rated no lower than Baa2/BBB despite its losses.
     const moderna = await open("MRNA");
     expect(moderna.data.defaults.dcf.creditRating).toMatchObject({ rating: "Baa2/BBB", heldForCash: true });
+    // Gilead's twelve months lost money on paper only through 12.7bn of acquired in-process R&D, the price of assets
+    // bought: added back to EBITDA, its operating income before it covers interest.
     const gilead = await open("GILD");
     expect(gilead.results.dcf.base.wacc.wacc).toBeLessThan(0.09);
-    expect(gilead.data.defaults.dcf.creditRating?.periods?.[0]?.cover).toBeLessThan(0);
+    expect(gilead.data.defaults.ebitdaAdjustments.acquiredResearch).toBeCloseTo(12707, 0);
   });
 });
 
@@ -183,11 +185,12 @@ describe("one-off add-backs counted once, and only where operating income bore t
     // 10-K filed 2024-11-14: revenues 91,361m − costs and expenses 79,447m − restructuring and impairment 3,595m.
     expect(income.find((s) => s.fiscalYear === 2024)!.operatingIncome).toBeCloseTo(8319 * M, -6);
     const { data, financials } = await open("DIS");
-    // Fiscal 2026: 15,041m of operating income + 5,605m of D&A + the charges added back, 360m: 21,006m. Disney books
-    // both every year or nearly (the one-off rule's recurrence test), so only the part above each five-year median comes
-    // out: restructuring 444m against its 84m median, impairment 1,012m at its 1,012m median.
-    expect((financials.ltm.incomeStatement!.ebitda ?? 0) / M).toBeCloseTo(21006, 0);
-    expect(data.defaults.ebitdaAdjustments.restructuring + data.defaults.ebitdaAdjustments.impairment).toBeCloseTo(360, 0);
+    // Fiscal 2026: 15,041m of operating income + 5,605m of D&A + the charges added back, 1,372m: 22,018m. Its 1,012m of
+    // impairments come back in full (never EBITDA); Disney books restructuring every year or nearly (the one-off rule's
+    // recurrence test), so of its 444m only the part above the 84m five-year median comes out, 360m.
+    expect((financials.ltm.incomeStatement!.ebitda ?? 0) / M).toBeCloseTo(22018, 0);
+    expect(data.defaults.ebitdaAdjustments.impairment).toBeCloseTo(1012, 0);
+    expect(data.defaults.ebitdaAdjustments.restructuring).toBeCloseTo(360, 0);
   });
 
   it("leaves out a charge a quarter's operating income did not bear (Trimble's 562m goodwill impairment, a non-operating line)", async () => {

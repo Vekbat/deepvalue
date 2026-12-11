@@ -100,13 +100,9 @@ describe("gains on equity securities held out of operating income (item 2)", () 
 });
 
 describe("the rating retest on a forecast, and the tax wording (item 3)", () => {
-  it("rates Take-Two on its filed cover now its impairments recur and stay in EBITDA", async () => {
-    // Take-Two booked impairments in four of its last five fiscal years (465m to 3,545m): under the one-off rule's
-    // recurrence test their 465m median stays in EBITDA, its twelve months' EBITDA no longer covers interest, and the
-    // forecast's year one is not retested. It was held at Baa2/BBB on year one when every impairment was added back.
+  it("holds Take-Two at Baa2/BBB, where both floors hold on year one", async () => {
     const rating = (await open("TTWO")).data.defaults.dcf.creditRating!;
-    expect(rating.rating).toBe("B3/B-");
-    expect(rating.yearOne).toBeUndefined();
+    expect(rating).toMatchObject({ rating: "Baa2/BBB", yearOne: { applied: true, floorsHeld: 2 } });
   });
 
   it("says Solventum's cover passes and its leverage does not, so it is held a notch below", async () => {

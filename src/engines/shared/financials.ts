@@ -51,6 +51,8 @@ export interface IncomeStatement extends StatementHeader {
   impairmentCharges: Amount;
   /** Gains on selling assets, inside operating income: positive when a gain. */
   gainOnDisposal: Amount;
+  /** Acquired in-process research and development expensed on an asset acquisition, inside operating income. */
+  acquiredResearchAndDevelopment?: Amount;
   /** IFRS 16: depreciation of right-of-use (leased) assets, inside D&A. */
   rightOfUseDepreciation: Amount;
   /** Amortization of intangible assets, inside D&A: mostly what acquisitions brought, which is never replaced. */
@@ -218,6 +220,7 @@ export function incomeStatement(lines: Lines<IncomeStatement>): IncomeStatement 
     restructuringCharges: null,
     impairmentCharges: null,
     gainOnDisposal: null,
+    acquiredResearchAndDevelopment: null,
     rightOfUseDepreciation: null,
     amortizationOfIntangibles: null,
     leaseInterest: null,

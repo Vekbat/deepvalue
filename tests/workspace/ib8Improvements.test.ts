@@ -22,16 +22,19 @@ const notes = (data: { fieldNotes: { field: string; message: string }[] }, field
   data.fieldNotes.filter((n) => n.field === field).map((n) => n.message).join(" ");
 
 describe("year one's EBITDA against the last twelve months (item 1)", () => {
-  it("explains Mosaic's, Gilead's, Solventum's and Incyte's step from the twelve months to year one", async () => {
-    for (const ticker of ["MOS", "GILD", "SOLV", "INCY"]) {
+  it("explains Mosaic's, Solventum's and Incyte's step from the twelve months to year one", async () => {
+    for (const ticker of ["MOS", "SOLV", "INCY"]) {
       const { data } = await open(ticker);
       expect(notes(data, "margins"), ticker).toMatch(/Year one's EBITDA of about [\d,]+ million \(a [\d.]+% margin\) is \d\.\d times the last twelve months'/);
     }
   });
 
-  it("calls Mosaic's twelve months the bottom of the price cycle or a charge, and Gilead's a charge", async () => {
+  it("calls Mosaic's twelve months the bottom of the price cycle or a charge, and starts Gilead's year one at them", async () => {
     expect(notes((await open("MOS")).data, "margins")).toContain("the bottom of the price cycle");
-    expect(notes((await open("GILD")).data, "margins")).toContain("acquired research");
+    // Gilead's acquired in-process R&D is added back to EBITDA (NOT_EBITDA), so its twelve months are no longer a trough.
+    const gilead = notes((await open("GILD")).data, "margins");
+    expect(gilead).toContain("Margins start at the last twelve months'");
+    expect(gilead).not.toContain("Year one's EBITDA");
   });
 
   it("says nothing where year one starts at the twelve months' margin", async () => {

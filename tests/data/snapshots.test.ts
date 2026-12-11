@@ -297,6 +297,22 @@ describe("figures checked against the filings by hand", () => {
     expect(financials.warnings.map((w) => w.code)).not.toContain("debt-carried-forward");
   });
 
+  it("reads acquired in-process R&D as its own line, and its cash with acquisitions where the filing states it", async () => {
+    const saved = async (ticker: string) => (await loadSnapshot(ticker)).financials;
+    // Gilead's 10-K filed 2026 (0000882095-26-000006): acquired in-process research and development expenses, 1,024m.
+    expect((await saved("GILD")).annual.incomeStatements.at(-1)!.acquiredResearchAndDevelopment!.value).toBe(1_024_000_000);
+    // Bristol-Myers Squibb tags its Acquired IPRD line under its own name: 13,373m in 2024, read from the 10-K instance.
+    const bmy = (await saved("BMY")).annual.incomeStatements.find((s) => s.fiscalYear === 2024)!;
+    expect(bmy.acquiredResearchAndDevelopment!.value).toBe(13_373_000_000);
+    expect(bmy.acquiredResearchAndDevelopment!.source.kind === "reported" && bmy.acquiredResearchAndDevelopment!.source.tag).toBe("bmy:AcquiredIPRD");
+    // Eli Lilly pays for its acquired IPR&D on an investing line of its own (3,008m in 2025): counted with acquisitions.
+    const lilly = (await saved("LLY")).annual.cashFlowStatements.at(-1)!.acquisitionsNet!;
+    expect(lilly.value).toBe(-3_008_000_000);
+    expect(lilly.source.kind === "derived" && lilly.source.formula).toContain("PaymentsToAcquireInProcessResearchAndDevelopment");
+    // Mid-America Apartment tags that payments line for its development spending and states no acquired R&D: not read.
+    expect((await saved("MAA")).annual.cashFlowStatements.at(-1)!.acquisitionsNet).toBeNull();
+  });
+
   it("Disney's interest expense is positive although it is tagged negative", () => {
     const interest = annual("DIS", 2026).income?.interestExpense;
     expect(interest!.value).toBeGreaterThan(0);

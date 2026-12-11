@@ -35,7 +35,19 @@ interface AdjustmentSpec {
 
 const SPECS: AdjustmentSpec[] = [
   { field: "restructuring", label: "Plus: restructuring charges", basis: "Starting value: restructuring charges in the last twelve months, from the filings (none when not reported)." },
-  { field: "impairment", label: "Plus: impairment charges", basis: "Starting value: impairments of goodwill, intangibles or other assets in the last twelve months, from the filings (none when not reported)." },
+  {
+    field: "impairment",
+    label: "Plus: impairment charges",
+    basis:
+      "Starting value: impairments of goodwill, intangibles or other assets in the last twelve months, from the filings (none when not reported). Added back in full, recurring or not: an impairment is a non-cash write-down, outside EBITDA as depreciation and amortization are.",
+  },
+  {
+    field: "acquiredResearch",
+    label: "Plus: acquired in-process R&D",
+    basis:
+      "Starting value: in-process research and development bought outside a business combination and expensed, in the last twelve months, from the filings. Added back in full: it is the price of an asset bought (IFRS capitalises it), and its cash is counted with acquisitions in the cash flow. The DCF forecasts no acquisitions, so the cost is not counted twice.",
+    optional: true,
+  },
   { field: "disposalGains", label: "Less: gains on disposals", basis: "Starting value: gains on selling assets or businesses in the last twelve months, from the filings. A loss is negative, and so is added back." },
   { field: "leaseCosts", label: "Less: lease costs (IFRS 16)", basis: "Starting value: depreciation of leased assets plus interest on lease liabilities, from the report. IFRS 16 moves rent below EBITDA; taking it off puts EBITDA after rent, as US GAAP peers report it.", optional: true },
   { field: "other", label: "Plus: other adjustments", basis: "Starting value: none, unless a quarter's margin jumped for an untagged gain (below). Add any other one-off item you find in the filings; a negative amount is taken off." },
@@ -55,25 +67,21 @@ export const ACQUISITION_WARNING = "acquisition-since-year-end";
 const millionsText = (x: number): string => `${x.toLocaleString("en-US", { maximumFractionDigits: 0 })} million`;
 
 /**
- * The one-off rule as the page states it, for a restructuring or impairment charge that recurs (RECURRING_CHARGE_RULE
- * in workspace/adjustments.ts): how many years booked it, the median kept in EBITDA, and the part added back.
+ * The one-off rule as the page states it, for restructuring that recurs (RECURRING_CHARGE_RULE in
+ * workspace/adjustments.ts): how many years booked it, the median kept in EBITDA, and the part added back.
  */
-export function recurringChargeText(field: "restructuring" | "impairment", defaults: EbitdaAdjustments): string | null {
-  const recurring = defaults.recurring?.[field];
+export function recurringChargeText(defaults: EbitdaAdjustments): string | null {
+  const recurring = defaults.recurring?.restructuring;
   if (!recurring) return null;
-  const name = field === "restructuring" ? "Restructuring charges" : "Impairment charges";
   const kept = Math.min(recurring.filed, recurring.median);
-  return `${name} recur: booked in ${recurring.booked} of the last ${recurring.years} fiscal years. The one-off rule adds back a charge only where it does not recur (one booked in at least ${RECURRING_CHARGE_RULE.booked} of the last ${RECURRING_CHARGE_RULE.years} fiscal years recurs), so of the last twelve months' ${millionsText(recurring.filed)}, the five years' median of ${millionsText(kept)} stays in EBITDA as a cost the business bears every year and ${millionsText(Math.max(recurring.filed - recurring.median, 0))} above it is added back. Each fiscal year is adjusted the same way.`;
+  return `Restructuring charges recur: booked in ${recurring.booked} of the last ${recurring.years} fiscal years. The one-off rule adds back a restructuring charge only where it does not recur (one booked in at least ${RECURRING_CHARGE_RULE.booked} of the last ${RECURRING_CHARGE_RULE.years} fiscal years recurs), so of the last twelve months' ${millionsText(recurring.filed)}, the five years' median of ${millionsText(kept)} stays in EBITDA as a cost the business bears every year and ${millionsText(Math.max(recurring.filed - recurring.median, 0))} above it is added back. Each fiscal year is adjusted the same way.`;
 }
 
-/** The notes the adjustments exhibit prints at its foot, marked on their rows: each recurring charge, as the rule treats it. */
-export function recurringChargeNotes(defaults: EbitdaAdjustments): { field: "restructuring" | "impairment"; mark: string; text: string }[] {
+/** The notes the adjustments exhibit prints at its foot, marked on their rows: recurring restructuring, as the rule treats it. */
+export function recurringChargeNotes(defaults: EbitdaAdjustments): { field: "restructuring"; mark: string; text: string }[] {
   if (!defaults.apply) return [];
-  const notes = (["restructuring", "impairment"] as const).flatMap((field) => {
-    const text = recurringChargeText(field, defaults);
-    return text ? [{ field, text }] : [];
-  });
-  return notes.map((note, i) => ({ ...note, mark: "abcdefghijklmnopqrstuvwxyz"[i]! }));
+  const text = recurringChargeText(defaults);
+  return text ? [{ field: "restructuring", mark: "a", text }] : [];
 }
 
 /** For the restructuring and impairment lines: the charges left out because a quarter's operating income did not bear them. */
@@ -87,7 +95,7 @@ function belowTheLine(field: AdjustmentSpec["field"], defaults: EbitdaAdjustment
     return ` Taken off: ${quarters}. A jump that size in one quarter, not shared by the same quarter a year earlier, is a gain the filings do not tag as one, not the business's run rate; set this to zero to keep it.`;
   }
   if (field !== "restructuring" && field !== "impairment") return "";
-  const recurring = recurringChargeText(field, defaults);
+  const recurring = field === "restructuring" ? recurringChargeText(defaults) : null;
   const outside = defaults.outsideOperatingIncome ?? [];
   if (outside.length === 0) return recurring ? ` ${recurring}` : "";
   const pct = (x: number): string => `${(x * 100).toFixed(0)}%`;

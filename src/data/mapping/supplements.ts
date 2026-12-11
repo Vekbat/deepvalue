@@ -18,6 +18,7 @@ import { SECTOR_SUPPLEMENTS } from "./sectorSupplements";
 export type SupplementLine =
   | "revenue"
   | "operatingIncome"
+  | "acquiredResearchAndDevelopment"
   | "netIncome"
   | "eps"
   | "epsDiluted"
@@ -440,6 +441,26 @@ export const SUPPLEMENTS: SupplementRule[] = [
   },
 
   // Operating income on the consolidated statement, where the company facts carry a segment total.
+  // ── Acquired in-process R&D tagged under the company's own name ───────────
+  {
+    ticker: "BMY",
+    line: "acquiredResearchAndDevelopment",
+    read: [{ concept: "bmy:AcquiredIPRD" }],
+    combine: "one",
+    mode: "fill",
+    label: "Acquired in-process research and development (Acquired IPRD)",
+    why: "Bristol-Myers Squibb tags its acquired IPRD line, in-process R&D bought outside a business combination and expensed, under its own name (bmy:AcquiredIPRD), so the SEC's data has none: 10-K filed 2026-02-11 (0000014272-26-000004), 3,721m in 2025, 13,373m in 2024, 913m in 2023; 10-Q filed 2026-10-29 (0000014272-26-000024), 1,651m in the nine months to 2026-09-30.",
+  },
+  {
+    ticker: "REGN",
+    line: "acquiredResearchAndDevelopment",
+    read: [{ concept: "regn:AcquiredInProcessResearchAndDevelopment" }],
+    combine: "one",
+    mode: "fill",
+    label: "Acquired in-process research and development",
+    why: "Regeneron tags its acquired in-process research and development line under its own name (regn:AcquiredInProcessResearchAndDevelopment), so the SEC's data has none: 10-K filed 2026-02-04 (0000872589-26-000008), 124.1m in 2025, 101.0m in 2024, 186.1m in 2023; 10-Q filed 2026-10-30 (0000872589-26-000034), 250.4m in the nine months to 2026-09-30.",
+  },
+
   {
     ticker: "DIS",
     line: "operatingIncome",

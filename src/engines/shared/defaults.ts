@@ -322,7 +322,7 @@ const marginOf = (income: IncomeStatement): number | null =>
 const quarterMargin = (income: IncomeStatement): number | null => {
   const margin = marginOf(income);
   if (margin === null) return null;
-  const items = (isNumber(income.restructuringCharges) ? income.restructuringCharges : 0) + (isNumber(income.impairmentCharges) ? income.impairmentCharges : 0) - (isNumber(income.gainOnDisposal) ? income.gainOnDisposal : 0);
+  const items = (isNumber(income.restructuringCharges) ? income.restructuringCharges : 0) + (isNumber(income.impairmentCharges) ? income.impairmentCharges : 0) + (isNumber(income.acquiredResearchAndDevelopment) ? income.acquiredResearchAndDevelopment : 0) - (isNumber(income.gainOnDisposal) ? income.gainOnDisposal : 0);
   return margin + items / income.revenue!;
 };
 

@@ -30,8 +30,8 @@ describe("the rating floor (item 1)", () => {
     const albemarle = await open("ALB");
     expect(albemarle.data.defaults.dcf.creditRating?.rating).toBe("Baa2/BBB");
     expect(albemarle.data.defaults.dcf.creditRating?.ebitdaCoverPeriod).toBe("the last twelve months");
-    // Stanley Black & Decker's restructuring and impairment recur, so their medians stay in EBITDA: its cover no longer
-    // holds the floor, and its leverage on the twelve months (2.4x) does.
+    // Stanley Black & Decker's restructuring recurs, so its median stays in EBITDA: its cover no longer holds the floor,
+    // and its leverage on the twelve months does.
     const stanley = (await open("SWK")).data.defaults.dcf.creditRating;
     expect(stanley?.rating).toBe("Baa2/BBB");
     expect(stanley?.leverage).toBeLessThan(3);

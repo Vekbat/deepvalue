@@ -110,7 +110,7 @@ export function FinancialsTab() {
       <Exhibit
         id="ebitda-adjustments"
         title={bridgeTitle}
-        description="Comparables, the buyout and the DCF's starting margins all read adjusted EBITDA. Each fiscal year is adjusted for the items it filed; the last twelve months use the figures below, which you can change. A one-off charge is added back; a restructuring or impairment charge booked in at least four of the last five fiscal years recurs, and only its part above the five years' median is added back."
+        description="Comparables, the buyout and the DCF's starting margins all read adjusted EBITDA. Each fiscal year is adjusted for the items it filed; the last twelve months use the figures below, which you can change. Impairments and acquired in-process R&D are never EBITDA and are added back in full; a restructuring charge booked in at least four of the last five fiscal years recurs, and only its part above the five years' median is added back."
         notes={bridge.notes}
         source={sourceLine}
       >
