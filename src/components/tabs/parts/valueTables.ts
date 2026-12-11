@@ -10,13 +10,14 @@
 // =============================================================================
 
 import type { SheetCell, SheetColumn, SheetRow } from "@/components/ui/Sheet";
+import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
 import type { PartsAxis } from "@/engines/parts";
 import type { PartSettings, PartsResults, PartsSettings } from "@/workspace/kinds/parts";
 import { multiple, percent } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
 import { tape, term } from "@/workspace/terms";
-import { finite, inputCell, m, marketCell, methodWords, MILLION, modelCell, possessive, textCell, wordsCell, type Part, type PartsEdit } from "./cells";
+import { finite, inputCell, lineCell, m, marketCell, methodWords, MILLION, modelCell, possessive, textCell, wordsCell, type Part, type PartsEdit } from "./cells";
 import { partMissing, partValueCell } from "./tables";
 
 export const PARTS_COLUMNS: SheetColumn[] = [
@@ -237,6 +238,32 @@ export function gridTable(results: PartsResults): { columns: SheetColumn[]; rows
       })),
     })),
   };
+}
+
+// ── The investments, bridged to the filing's own figure ──────────────────────
+
+export const INVESTMENTS_BRIDGE_COLUMNS: SheetColumn[] = [
+  { key: "value", label: "Amount" },
+  { key: "counted", label: "Counted in", text: true },
+];
+
+/**
+ * The investments valued, bridged line by line to the segment figure the filing states for them (KKR): each line as
+ * filed (tagged or stated, opening its source) or the difference of filed figures, and where it is counted in the sum.
+ * A line taken out shows as negative. Empty where the filing states no such figure.
+ */
+export function investmentsBridgeRows(company: CompanyFinancials, results: PartsResults): SheetRow[] {
+  const bridge = results.investmentsBridge;
+  if (!bridge || !bridge.lines.length) return [];
+  return bridge.lines.map((line) => ({
+    key: line.id,
+    label: line.label,
+    style: line.style === "less" ? "indent" : line.style === "start" ? undefined : "total",
+    cells: [
+      lineCell(company, { value: line.value, source: line.source }, "millions", "Not filed."),
+      line.counted ? textCell(line.counted, line.id === "unsplit" ? `${bridge.summary}` : `Where this line is counted in the sum of the parts: ${line.counted}.`) : null,
+    ],
+  }));
 }
 
 // ── What the price implies ───────────────────────────────────────────────────

@@ -145,6 +145,61 @@
       "note": "The common shares KKR's Series D mandatory convertible preferred stock would convert into at the date (MD&A, book value), stated to a tenth of a million. Used: counted with the shares, and the preferred is then not deducted."
     },
     {
+      "ticker": "KKR",
+      "accession": "0001404912-26-000034",
+      "document": "https://www.sec.gov/Archives/edgar/data/1404912/000140491226000034/kkr-20260930.htm",
+      "period": "2026-09-30",
+      "figure": "segmentInvestments",
+      "value": 8902312000,
+      "unit": "USD",
+      "quote": "Investments - Asset Management and Strategic Holdings (GAAP) $127,772,673 Impact of Consolidation and Other (118,528,678) Short-term Investments (341,683) Investments - Asset Management Segment $8,902,312",
+      "note": "KKR's non-GAAP Investments - Asset Management Segment at September 30, 2026 (in thousands), the MD&A's reconciliation of it to the balance sheet's investments. Used: the end of the bridge from the balance-sheet investments valued to the filing's own figure; it leaves out Strategic Holdings' investments (MD&A, segment investment portfolio)."
+    },
+    {
+      "ticker": "KKR",
+      "accession": "0001404912-26-000034",
+      "document": "https://www.sec.gov/Archives/edgar/data/1404912/000140491226000034/kkr-20260930.htm",
+      "period": "2026-09-30",
+      "figure": "segmentInvestmentsBridge.consolidationAndOther",
+      "value": 118528678000,
+      "unit": "USD",
+      "quote": "Investments - Asset Management and Strategic Holdings (GAAP) $127,772,673 Impact of Consolidation and Other (118,528,678) Short-term Investments (341,683) Investments - Asset Management Segment $8,902,312",
+      "note": "The MD&A reconciliation's one line between the balance sheet's investments and the segment figure (in thousands, taken out). Used: the bridge names the consolidated VIEs' investments (tagged) and the gross accrued carried interest (stated) within it; the rest the filing does not split."
+    },
+    {
+      "ticker": "KKR",
+      "accession": "0001404912-26-000034",
+      "document": "https://www.sec.gov/Archives/edgar/data/1404912/000140491226000034/kkr-20260930.htm",
+      "period": "2026-09-30",
+      "figure": "segmentInvestmentsBridge.shortTermInvestments",
+      "value": 341683000,
+      "unit": "USD",
+      "quote": "Investments - Asset Management and Strategic Holdings (GAAP) $127,772,673 Impact of Consolidation and Other (118,528,678) Short-term Investments (341,683) Investments - Asset Management Segment $8,902,312",
+      "note": "Short-term investments the MD&A's reconciliation takes out of the investments and counts with cash (in thousands). Used: a line of the bridge."
+    },
+    {
+      "ticker": "KKR",
+      "accession": "0001404912-26-000034",
+      "document": "https://www.sec.gov/Archives/edgar/data/1404912/000140491226000034/kkr-20260930.htm",
+      "period": "2026-09-30",
+      "figure": "segmentCash",
+      "value": 5385392000,
+      "unit": "USD",
+      "quote": "Cash and Cash Equivalents - Asset Management and Strategic Holdings (GAAP) $9,717,261 Impact of Consolidation and Other (4,673,552) Short-term Investments 341,683 Cash and Short-term Investments $5,385,392",
+      "note": "KKR's non-GAAP cash and short-term investments at September 30, 2026 (in thousands), from the MD&A's reconciliation of the balance sheet's cash. Used: a check on the corporate cash in the bridge to equity, shown beside the investments bridge."
+    },
+    {
+      "ticker": "KKR",
+      "accession": "0001404912-26-000034",
+      "document": "https://www.sec.gov/Archives/edgar/data/1404912/000140491226000034/kkr-20260930.htm",
+      "period": "2026-09-30",
+      "figure": "strategicHoldingsSegmentAssets",
+      "value": 11940219000,
+      "unit": "USD",
+      "quote": "Segment Assets: Asset Management $28,548,565 $28,439,790 Insurance 277,209,947 265,634,247 Strategic Holdings 11,940,219 10,210,569",
+      "note": "Context: Strategic Holdings' segment assets at September 30, 2026 (Note 21, in thousands), total assets and not its investments, which the filing does not state apart."
+    },
+    {
       "ticker": "APO",
       "accession": "0001527469-26-000013",
       "document": "https://www.sec.gov/Archives/edgar/data/1527469/000152746926000013/ahl-20251231.htm",

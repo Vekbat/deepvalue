@@ -4,11 +4,14 @@
 // figure it reconciles that total to is the base statements' pre-tax income);
 // every part has its metric for the latest year and the twelve months; shares,
 // and the exchangeable units where the company has them, are present; every
-// parts line traces to a filing or a formula. Owned by the parts data builder.
+// parts line traces to a filing or a formula; and where the filing states its
+// own segment figure for the investments valued (KKR), they bridge to it with
+// every line named. Owned by the parts data builder.
 // =============================================================================
 
 import type { CompanyFinancials, SourcedIncomeStatement, SourcedValue } from "../../../src/data/model";
 import { sectorOf, type SectorStatement, type SegmentLine } from "../../../src/data/sector";
+import { investmentsBridge } from "../../../src/workspace/kinds/partsBridge";
 import type { GateResult } from "../manifest";
 
 /** The base gates (scripts/universe/gates.ts) that apply to a parts company as they stand. */
@@ -108,5 +111,10 @@ export function partsGates(company: CompanyFinancials): Record<string, GateResul
     if (hasUnits && !(value(latest.exchangeableUnits)! > 0)) shares.push(`${label(latest)} exchangeable units`);
   }
   gates.partsShares = shares.length === 0 ? pass : fail(`missing: ${shares.join(", ")}`);
+
+  // The investments valued bridge to the segment figure the filing states for them, at the latest balance, every line
+  // named: a part of the reconciliation the filing does not split could be counted here and not be the company's own.
+  const bridge = latest ? investmentsBridge(company.identity.ticker, latest) : null;
+  gates.partsInvestmentsBridge = !bridge || bridge.ties ? pass : fail(`${label(latest!)}: ${bridge.summary}`);
   return gates;
 }

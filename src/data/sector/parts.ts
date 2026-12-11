@@ -82,6 +82,12 @@ export interface PartsLines {
   ownedInsurerPreferred?: unknown;
   /** The common shares a mandatory convertible preferred converts into, as the filing states them (the preferred is then not deducted). */
   convertiblePreferredShares?: unknown;
+  /**
+   * The balance sheet's investments with its consolidated funds' and CLOs', and those funds' own (the consolidated VIEs'),
+   * where the filer tags both (KKR): the first lines of the bridge from the investments valued to a segment figure the filing states.
+   */
+  investmentsConsolidated?: unknown;
+  investmentsOfConsolidatedFunds?: unknown;
 }
 
 export const PARTS_LINES: readonly (keyof PartsLines)[] = [
@@ -89,5 +95,5 @@ export const PARTS_LINES: readonly (keyof PartsLines)[] = [
   "insuranceFloat", "sharesOutstanding", "segmentEarningsTotal", "reconciledTo", "corporateDebt", "corporateCash", "preferredStock",
   "noncontrollingInterests", "exchangeableUnits", "ownedInsurerBook", "listedHoldingsCost", "cashAndTreasuries", "insuranceOtherInvestments",
   "convertiblePreferredShares", "ownedInsurerPreferred", "listedGainDeferredTax", "listedGainTaxRate",
-  "underwritingEarnings", "realizedPerformanceFees",
+  "underwritingEarnings", "realizedPerformanceFees", "investmentsConsolidated", "investmentsOfConsolidatedFunds",
 ];

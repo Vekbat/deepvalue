@@ -197,6 +197,15 @@ describe("parts supplements: cited rules", () => {
     expect(only(ruleValues(rule("KKR", segmentLine("assetManagementRealized", "earnings")), filing(facts)))).toBe(834_671_000);
   });
 
+  it("reads KKR's investments with the consolidated VIEs' and the VIEs' own, for the bridge (FY2025 127,948.3m and 108,001.5m)", () => {
+    const amSh = { [SEGMENT]: "kkr:AssetManagementAndStrategicHoldingsSegmentsMember" };
+    const vie = { "srt:ConsolidatedEntitiesAxis": "us-gaap:VariableInterestEntityPrimaryBeneficiaryMember", ...amSh };
+    const facts = [fact("us-gaap:Investments", 127_948_305_000, amSh), fact("us-gaap:Investments", 108_001_498_000, vie)];
+    expect(only(ruleValues(rule("KKR", "investmentsConsolidated"), filing(facts)))).toBe(127_948_305_000);
+    expect(only(ruleValues(rule("KKR", "investmentsOfConsolidatedFunds"), filing(facts)))).toBe(108_001_498_000);
+    expect(only(ruleValues(rule("KKR", "balanceSheetInvestments"), filing(facts)))).toBe(127_948_305_000 - 108_001_498_000);
+  });
+
   it("reads Ares's economic shares (Class A + non-voting) and its AOG units (one Class C share each)", () => {
     const facts = [
       fact("us-gaap:CommonStockSharesOutstanding", 218_465_429, { [CLASS]: "us-gaap:CommonClassAMember" }, "shares"),
@@ -340,12 +349,12 @@ describe("parts: saved members", () => {
     expect(source?.kind === "reported" && source.note).toMatch(/Athene Holding, a subsidiary that files its own reports/);
   });
 
-  it("every saved member passes the parts gates, but for KKR's Global Atlantic book and accrued carry, which no filing tags", () => {
+  it("every saved member passes the parts gates, but for KKR's Global Atlantic book, which no filing states, and its investments, which do not bridge to its 10-Q's segment figure", () => {
     expect(PARTS_BASE_GATES).toContain("traceable");
-    const expected: Record<string, string[]> = { KKR: ["partsMetrics"] };
+    const expected: Record<string, string[]> = { KKR: ["partsMetrics", "partsInvestmentsBridge"] };
     for (const ticker of MEMBERS) {
       const gates = partsGates(snapshot(ticker));
-      expect(Object.keys(gates).sort(), ticker).toEqual(["partsMetrics", "partsReconcile", "partsShares", "partsTraceable"]);
+      expect(Object.keys(gates).sort(), ticker).toEqual(["partsInvestmentsBridge", "partsMetrics", "partsReconcile", "partsShares", "partsTraceable"]);
       const failed = Object.entries(gates).filter(([, g]) => !g.pass).map(([name]) => name);
       expect(failed, ticker).toEqual(expected[ticker] ?? []);
     }

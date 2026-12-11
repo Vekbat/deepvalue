@@ -11,7 +11,20 @@ import type { PartsSettings } from "@/workspace/kinds/parts";
 import { moneyUnit, multiple, percent, perShare } from "@/workspace/format";
 import { billions, capitalize, excludedParts, excludingWords, listed, nothingParts, possessive, unvaluedParts } from "./cells";
 import { crossCheckRows, IMPLIED_COLUMNS } from "./tables";
-import { axisText, bridgeRows, gridTable, IMPLIED_PRICE_COLUMNS, impliedRows, lowerLabel, PARTS_COLUMNS, partsTableRows, SUMMARY_COLUMN, withPart } from "./valueTables";
+import {
+  axisText,
+  bridgeRows,
+  gridTable,
+  IMPLIED_PRICE_COLUMNS,
+  impliedRows,
+  INVESTMENTS_BRIDGE_COLUMNS,
+  investmentsBridgeRows,
+  lowerLabel,
+  PARTS_COLUMNS,
+  partsTableRows,
+  SUMMARY_COLUMN,
+  withPart,
+} from "./valueTables";
 import { priceLine, useParts, usePartsEdit } from "./useParts";
 
 /** The value tab: the parts table, the bridge to equity per share, what the price implies, the grid and the cross-check. */
@@ -31,6 +44,7 @@ export function PartsValue() {
       grid: gridTable(results),
       implied: impliedRows(results, quote),
       cross: crossCheckRows(results),
+      investments: investmentsBridgeRows(company, results),
     };
     const before =
       previousResults && previous
@@ -43,7 +57,7 @@ export function PartsValue() {
           }
         : null;
     return { now, before };
-  }, [results, previousResults, previous, quote, starting, fieldNotes, edit]);
+  }, [results, previousResults, previous, quote, starting, fieldNotes, edit, company]);
 
   const b = results.valuation.bridge;
   const value = b.perShare;
@@ -143,6 +157,31 @@ export function PartsValue() {
         </div>
       </Exhibit>
 
+      {results.investmentsBridge && (
+        <Exhibit
+          id="parts-investments-bridge"
+          title={
+            results.investmentsBridge.ties
+              ? `The ${billions(results.investmentsBridge.valued)} of investments bridge to the filing's ${billions(results.investmentsBridge.segment)}, every line named`
+              : `The ${billions(results.investmentsBridge.valued)} of investments do not bridge to the filing's ${billions(results.investmentsBridge.segment)}: ${billions(results.investmentsBridge.unsplit)} is not split by the filing`
+          }
+          descriptionSummary="Why this bridge"
+          description={`${results.investmentsBridge.summary}${results.investmentsBridge.cashNote ? ` ${results.investmentsBridge.cashNote}` : ""}`}
+          source={`Source: the balance sheet and the consolidated VIEs' note (tagged), the MD&A's fund tables and its reconciliation of the segment figure (stated, with their words), at ${results.investmentsBridge.date}.`}
+        >
+          {!results.investmentsBridge.ties && (
+            <div className="mb-3 max-w-[78ch]">
+              <Notice tone="warning">Until every line is named from the filing, this value is not shipped: the company stays pending.</Notice>
+            </div>
+          )}
+          {now.investments.length > 0 && (
+            <div className="max-w-[52rem]">
+              <Sheet id="parts-investments-bridge" caption="Investments, bridged to the filing's segment figure" unit={moneyUnit()} columns={INVESTMENTS_BRIDGE_COLUMNS} rows={now.investments} />
+            </div>
+          )}
+        </Exhibit>
+      )}
+
       <Exhibit
         id="parts-implied"
         title={impliedTitle}
@@ -162,6 +201,7 @@ export function PartsValue() {
         items={[
           { id: "parts-sotp", label: "Parts" },
           { id: "parts-bridge", label: "Bridge" },
+          ...(results.investmentsBridge ? [{ id: "parts-investments-bridge", label: "Investments" }] : []),
           { id: "parts-grid", label: "Sensitivity" },
           { id: "parts-cross", label: "Cross-check" },
         ]}

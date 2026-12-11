@@ -371,6 +371,20 @@ export const PARTS_SUPPLEMENTS: SupplementRule[] = [
   ),
   line(
     "KKR",
+    "investmentsConsolidated",
+    [read("us-gaap:Investments", KKR_AM_SH)],
+    "Investments of asset management and strategic holdings, with the consolidated VIEs'",
+    `The balance sheet's line (127,948.3m at 2025-12-31), the first line of the bridge to the MD&A's Investments - Asset Management Segment: ${KKR_10K}.`,
+  ),
+  line(
+    "KKR",
+    "investmentsOfConsolidatedFunds",
+    [read("us-gaap:Investments", { [ENTITIES]: VIE, ...KKR_AM_SH })],
+    "Investments of the consolidated VIEs (CFEs, funds and other vehicles), asset management and strategic holdings",
+    `The consolidated VIEs' investments, the fund investors' and noteholders' and not KKR's own (108,001.5m at 2025-12-31): ${KKR_10K}.`,
+  ),
+  line(
+    "KKR",
     "corporateDebt",
     [read("us-gaap:DebtInstrumentCarryingAmount", { "us-gaap:LongtermDebtTypeAxis": "kkr:SeniorNotesAndSubordinatedNotesMember", ...KKR_AM_SH })],
     "KKR's senior and subordinated notes",

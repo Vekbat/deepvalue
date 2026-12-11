@@ -309,7 +309,75 @@ function buildSumOfParts(input: PartsWorkbookInput): SheetModel {
       setValue(sheet, at(PART_COLUMN.method, notesRow + 1 + i), note, { role: "note" });
     });
   }
+  writeInvestmentsBridge(sheet, results, layout, (notes.length ? notesRow + notes.length + 1 : notesRow) + 1);
   return sheet;
+}
+
+/** Rows of the investments bridge, from its section's row; exported so the tests can find them. */
+export const INVESTMENTS_BRIDGE_OFFSET = {
+  consolidated: 1,
+  funds: 2,
+  own: 3,
+  grossCarry: 4,
+  valued: 5,
+  shortTerm: 6,
+  unsplit: 7,
+  segment: 8,
+  stated: 9,
+  consolidationAndOther: 10,
+  partMetric: 11,
+  ties: 12,
+  summary: 13,
+} as const;
+
+/**
+ * The investments valued, bridged to the segment figure the filing states (KKR), as live formulas: the subtotals add the
+ * lines above them, the unsplit line is the stated Impact of Consolidation and Other less the two lines it names, and the
+ * check reads the investments part's metric. Written only where the filing states the figure.
+ */
+function writeInvestmentsBridge(sheet: SheetModel, results: PartsResults, layout: PartsLayout, top: number): void {
+  const bridge = results.investmentsBridge;
+  if (!bridge || !bridge.lines.length) return;
+  const o = INVESTMENTS_BRIDGE_OFFSET;
+  const row = (offset: number): number => top + offset;
+  const cell = (offset: number): string => at(V, row(offset));
+  const byId = (id: string) => bridge.lines.find((l) => l.id === id)!;
+  const money = { role: "model" as const, numFmt: FORMAT.millions };
+  const consolidationAndOther = -byId("unsplit").value - byId("consolidatedFunds").value - byId("grossCarry").value;
+  section(sheet, top, `Investments, bridged to the filing's segment figure at ${bridge.date}`, PART_COLUMN.share);
+  const value = (offset: number, id: string): void => {
+    const l = byId(id);
+    label(sheet, row(offset), l.label, { indent: l.style === "less" ? 1 : 0 });
+    setValue(sheet, cell(offset), l.value / MILLION, { role: ROLE[l.source.kind], numFmt: FORMAT.millions });
+    if (l.counted) setValue(sheet, at(PART_COLUMN.method, row(offset)), l.counted, { role: "note" });
+  };
+  const formula = (offset: number, id: string, f: string): void => {
+    const l = byId(id);
+    label(sheet, row(offset), l.label, { bold: true, ruleAbove: true });
+    setFormula(sheet, cell(offset), f, { ...money, bold: true, ruleAbove: true });
+    if (l.counted) setValue(sheet, at(PART_COLUMN.method, row(offset)), l.counted, { role: "note" });
+  };
+  value(o.consolidated, "consolidated");
+  value(o.funds, "consolidatedFunds");
+  formula(o.own, "own", `${cell(o.consolidated)}+${cell(o.funds)}`);
+  value(o.grossCarry, "grossCarry");
+  formula(o.valued, "valued", `${cell(o.own)}+${cell(o.grossCarry)}`);
+  value(o.shortTerm, "shortTerm");
+  label(sheet, row(o.unsplit), byId("unsplit").label, { indent: 1 });
+  setFormula(sheet, cell(o.unsplit), `-(${cell(o.consolidationAndOther)}+${cell(o.funds)}+${cell(o.grossCarry)})`, money);
+  setValue(sheet, at(PART_COLUMN.method, row(o.unsplit)), byId("unsplit").counted, { role: "note" });
+  formula(o.segment, "segment", `${cell(o.valued)}+${cell(o.shortTerm)}+${cell(o.unsplit)}`);
+  label(sheet, row(o.stated), "Investments - Asset Management Segment, as the MD&A states it");
+  setValue(sheet, cell(o.stated), bridge.segment / MILLION, { role: "derived", numFmt: FORMAT.millions });
+  label(sheet, row(o.consolidationAndOther), "Impact of Consolidation and Other, as the MD&A states it (taken out)");
+  setValue(sheet, cell(o.consolidationAndOther), consolidationAndOther / MILLION, { role: "derived", numFmt: FORMAT.millions });
+  const part = results.valuation.parts.find((p) => p.id === "investments");
+  label(sheet, row(o.partMetric), "Balance-sheet investments in the parts above, less the bridge's");
+  if (part && layout.partRows[part.id]) setFormula(sheet, cell(o.partMetric), `${at(PART_COLUMN.metric, layout.partRows[part.id]!)}-${cell(o.valued)}`, money);
+  else setValue(sheet, cell(o.partMetric), "No investments part", { role: "missing", align: "right" });
+  label(sheet, row(o.ties), "Every line named (the unsplit line within 0.5% of the segment figure, or 1m)", { bold: true });
+  setFormula(sheet, cell(o.ties), `IF(ABS(${cell(o.unsplit)})<=MAX(0.005*ABS(${cell(o.stated)}),1),"Yes","No")`, { role: "model", align: "right", bold: true });
+  setValue(sheet, at(PART_COLUMN.label, row(o.summary)), `${bridge.summary}${bridge.cashNote ? ` ${bridge.cashNote}` : ""}`, { role: "note" });
 }
 
 /** The segments and the parts lines by fiscal year, and the reconciliation to the consolidated total, as values. */

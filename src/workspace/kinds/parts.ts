@@ -43,6 +43,7 @@ import { figureSource } from "@/workspace/tables/statements";
 import { VALUE_TO_PRICE_RANGE } from "./bank";
 import { equityBasisFor } from "./insurer";
 import { partsTextFor } from "@/data/sector/text/partsText";
+import { investmentsBridge, type InvestmentsBridge } from "./partsBridge";
 import type { KindCheck, KindContext, KindDefaults, KindFilingFigure, KindHeadline, KindMemoFact, KindMultiple, KindShareFigures, KindSpec } from "./types";
 
 // ── Families ─────────────────────────────────────────────────────────────────
@@ -1101,6 +1102,8 @@ export interface PartsResults {
   priceImplied: PartsPriceImplied | null;
   /** Owned insurers left out of the sum, valued at nothing, because no filing states their book; with what states their size. */
   excluded: { name: string; note: string }[];
+  /** The investments valued, bridged to the segment figure the filing states for them (KKR); null where it states none. */
+  investmentsBridge: InvestmentsBridge | null;
   headline: KindHeadline;
   notes: string[];
 }
@@ -1214,6 +1217,9 @@ function evaluateParts(company: CompanyFinancials, quote: MarketQuote | null, se
 
   const excluded = excludedInsurers(plan, ticker, (id) => valuation.parts.find((p) => p.id === id)?.included !== false);
   notes.push(...excluded.map((x) => x.note));
+  const bridge = plan.statement ? investmentsBridge(ticker, plan.statement) : null;
+  if (bridge && !bridge.ties) notes.push(`${bridge.summary} Until it does, ${ticker} is not shipped (pending).`);
+  if (bridge?.cashNote) notes.push(bridge.cashNote);
   const excludedText = excluded.length ? `, excludes ${excluded.map((x) => x.name).join(" and ")} (valued at nothing)` : "";
   const unvaluedText = `${excludedText}${valuation.complete ? "" : ` (leaves out ${valuation.unvalued.join(", ")})`}`;
   return {
@@ -1243,6 +1249,7 @@ function evaluateParts(company: CompanyFinancials, quote: MarketQuote | null, se
     feeLbo: settings.feeLbo ? feeLboOf(plan, settings.feeLbo, valuation) : null,
     priceImplied: priceImpliedOf(plan, valuation, price),
     excluded,
+    investmentsBridge: bridge,
     headline: { perShare: valuation.bridge.perShare, method: `Sum of the parts${unvaluedText}`, low: range.low, high: range.high },
     notes,
   };

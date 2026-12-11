@@ -28,16 +28,17 @@ describe("parts text figures", () => {
     }
   });
 
-  it("quote words that state each figure given (in thousands, millions or billions, or a count of shares), and leave a figure not stated empty", () => {
+  it("quote words that state each figure given (in thousands, millions or billions, a count of shares, or in a table's brackets or column), and leave a figure not stated empty", () => {
     for (const entry of PARTS_TEXT) {
       if (entry.value === null) {
         expect(entry.note, entry.figure).toMatch(/states no .*Left empty, not estimated\.$/);
         continue;
       }
+      const words = ` ${entry.quote.replace(/\$ /g, "$")} `;
       const stated =
         entry.unit === "shares"
           ? entry.quote.includes(`${(entry.value / 1e6).toFixed(1)} million shares`)
-          : [grouped(entry.value / 1e3), grouped(entry.value / 1e6)].some((figure) => entry.quote.replace(/\$ /g, "$").includes(`$${figure}`)) ||
+          : [grouped(entry.value / 1e3), grouped(entry.value / 1e6)].some((figure) => words.includes(`$${figure}`) || words.includes(`(${figure})`) || words.includes(` ${figure} `)) ||
             entry.quote.includes(`$${entry.value / 1e9} billion`);
       expect(stated, `${entry.ticker} ${entry.figure}`).toBe(true);
     }

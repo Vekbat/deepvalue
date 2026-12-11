@@ -44,6 +44,9 @@ export const PARTS_RULES: LineRule[] = [
   // Read only through cited rules: each filer splits its own figures from its funds' and insurer's in its own way.
   rule("balance", "accruedPerformanceFees", []),
   rule("balance", "balanceSheetInvestments", []),
+  // The bridge's first lines (KKR): the investments with the consolidated funds', and the funds' own.
+  rule("balance", "investmentsConsolidated", []),
+  rule("balance", "investmentsOfConsolidatedFunds", []),
   rule("balance", "listedHoldings", ["EquitySecuritiesFvNi"]),
   rule("balance", "listedHoldingsCost", ["EquitySecuritiesFvNiCost"]),
   rule("balance", "insuranceFloat", []),
