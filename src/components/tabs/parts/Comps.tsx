@@ -90,6 +90,7 @@ export function PartsComps() {
           lead
           id={lead.id}
           title={lead.title}
+          descriptionSummary="Where the multiples come from"
           description={`Each part valued on a multiple takes it from the peers below: their figures are their own, from their filings, at the saved share price on the date shown. ${lead.description}`}
           source={`Source: ${filings}. The settings in use are on the Sum of the parts tab.`}
         >

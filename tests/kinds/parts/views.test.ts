@@ -21,6 +21,7 @@ import { buildPartsWorkbook, PART_COLUMN, partsLayout, PARTS_SHEET, type PartsWo
 import { evaluateWorkbook } from "@/export/formulas";
 import { address, findSheet, setValue, shown } from "@/export/model";
 import { formatFigure } from "@/workspace/format";
+import { kindTabs } from "@/workspace/kinds";
 import { partsSpec } from "@/workspace/kinds/parts";
 import { PARTS_TICKERS, partsCase, revalue, type PartsCase } from "./viewsFixture";
 
@@ -59,6 +60,7 @@ const workbookInput = (c: PartsCase, results = c.results): PartsWorkbookInput =>
   benchmarks: c.data.context.reference.benchmarks,
   notes: c.defaults.notes,
   savedData: true,
+  tabs: kindTabs("parts", c.data.context),
   generatedOn: "2026-12-11",
 });
 
@@ -221,7 +223,7 @@ describe("the parts workbook", () => {
       else expect(value as number, part.label).toBeCloseTo(part.value / 1e6, 6);
     }
     if (layout.impliedRow) expect(cell(PART_COLUMN.inSum, layout.impliedRow) as number).toBeCloseTo(c.results.priceImplied!.implied, 9);
-    expect(workbook.sheets.map((s) => s.name)).toContain(c.results.feeLbo ? PARTS_SHEET.fourth : PARTS_SHEET.holdings);
+    expect(workbook.sheets.map((s) => s.name)).toContain(c.results.feeLbo ? "Fee business LBO" : "Holdings and float");
   });
 
   it("move with a blue cell as the engine moves with the setting", () => {

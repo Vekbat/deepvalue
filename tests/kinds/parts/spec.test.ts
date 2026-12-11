@@ -22,6 +22,7 @@ import {
   type PartsContext,
   type PartsSettings,
 } from "@/workspace/kinds/parts";
+import { kindTabs } from "@/workspace/kinds";
 import type { KindContext, KindPeerFigures } from "@/workspace/kinds/types";
 import { SNAPSHOT_BENCHMARKS, benchmark } from "./benchmarkSnapshot";
 import { bxCompany } from "./engineFixture";
@@ -54,6 +55,14 @@ describe("families and roles", () => {
     expect(["BX", "KKR", "APO", "ARES", "BRK-B", "BRK.B"].map((t) => partsFamily(t, null))).toEqual(["altManager", "altManager", "altManager", "altManager", "conglomerate", "conglomerate"]);
     expect(partsFamily("NEWM", MANAGER)).toBe("altManager");
     expect(partsFamily("NEWC", "Multi-Sector Holdings")).toBe("conglomerate");
+  });
+
+  it("names the fourth tab for the company: the managers' fee business LBO, Berkshire's holdings and float", () => {
+    const tabs = (ticker: string, group: string | null = null) => kindTabs("parts", { ticker, group, reference: { riskFreeRate: 0.04 }, deals: [] } as unknown as KindContext).fourth;
+    expect(["BX", "KKR", "APO", "ARES"].map((t) => tabs(t))).toEqual(new Array(4).fill("Fee business LBO"));
+    expect(tabs("BRK-B")).toBe("Holdings and float");
+    expect(tabs("NEWM", MANAGER)).toBe("Fee business LBO");
+    expect(tabs("NEWC", "Multi-Sector Holdings")).toBe("Holdings and float");
   });
 
   it("reads a segment's role from its measure and name, or as the mapping states it", () => {

@@ -62,9 +62,15 @@ describe("the parts views render", () => {
     expect(holdings).toContain("listed equities");
     expect(holdings).toContain("float");
     expect(holdings).not.toContain("Fee business year by year");
+    // The tab is named for what it holds (kindTabs), so no notice explains a manager's name on it.
+    expect(holdings).not.toMatch(/tab.s name is the managers/);
+    expect(holdings).toContain("What the holdings and float are");
+    expect(page(brk.data, "overview")).toContain("Open the holdings and float");
     const bx = await partsCase("BX");
     const lbo = page(bx.data, "lbo");
     expect(lbo).toContain("Entry multiple the target return allows");
     expect(lbo).toContain("Year 5");
+    expect(lbo).toContain("What a fee business LBO is");
+    expect(page(bx.data, "overview")).toContain("Open the fee business LBO");
   });
 });

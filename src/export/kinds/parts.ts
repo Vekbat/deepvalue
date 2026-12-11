@@ -37,6 +37,8 @@ export interface PartsWorkbookInput {
   /** The starting assumptions' notes. */
   notes: string[];
   savedData: boolean;
+  /** The tabs' names for this company (kindTabs): the fourth sheet is named as the app's fourth tab is. */
+  tabs: { value: string; fourth: string };
   /** ISO date of the export; passed in so the builder stays pure. */
   generatedOn: string;
 }
@@ -45,8 +47,6 @@ export const PARTS_SHEET = {
   value: "Sum of the parts",
   segments: "Segments",
   comps: "Comps",
-  fourth: "Fee business LBO",
-  holdings: "Holdings",
   financials: "Financials",
   notes: "Notes",
 } as const;
@@ -351,9 +351,9 @@ function buildComps(input: PartsWorkbookInput): SheetModel {
 function buildFeeLbo(input: PartsWorkbookInput): SheetModel {
   const { results, company, quote } = input;
   const years = lboYearTable(results);
-  const sheet = createSheet(PARTS_SHEET.fourth, [52, ...new Array<number>(Math.max(years.columns.length, 2)).fill(13)]);
+  const sheet = createSheet(input.tabs.fourth, [52, ...new Array<number>(Math.max(years.columns.length, 2)).fill(13)]);
   sheet.frozen = { rows: 0, columns: 1 };
-  title(sheet, `Fee business LBO: ${company.identity.name}`, `${moneyUnit()}. Values as computed by the app; the settings are on the Sum of the parts tab's fourth tab.`);
+  title(sheet, `${input.tabs.fourth}: ${company.identity.name}`, `${moneyUnit()}. Values as computed by the app; the settings are on the app's ${input.tabs.fourth} tab.`);
   const r = results.feeLbo?.result;
   if (!r || !r.ok) {
     setValue(sheet, "A4", r && !r.ok ? r.reason : "No fee part is valued: there are no fee-related earnings to buy.", { role: "note" });
@@ -370,9 +370,9 @@ function buildFeeLbo(input: PartsWorkbookInput): SheetModel {
 function buildHoldings(input: PartsWorkbookInput): SheetModel {
   const { results, company } = input;
   const byYear = holdingsTable(company);
-  const sheet = createSheet(PARTS_SHEET.holdings, [52, ...new Array<number>(Math.max(byYear.columns.length, 2)).fill(13)]);
+  const sheet = createSheet(input.tabs.fourth, [52, ...new Array<number>(Math.max(byYear.columns.length, 2)).fill(13)]);
   sheet.frozen = { rows: 0, columns: 1 };
-  title(sheet, `Holdings: ${company.identity.name}`, `${moneyUnit()}. A conglomerate has no fee business: no LBO of one is run.`);
+  title(sheet, `${input.tabs.fourth}: ${company.identity.name}`, `${moneyUnit()}. Values as computed by the app.`);
   let row = 4;
   const summary = holdingsSummaryRows(results);
   if (summary.length) row = writeTable(sheet, row, "The holdings in the sum", moneyUnit(), { columns: HOLDINGS_COLUMNS, rows: summary }) + 1;

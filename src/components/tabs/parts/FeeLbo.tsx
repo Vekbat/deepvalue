@@ -5,6 +5,7 @@ import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice, TextButton } from "@/components/ui/Notice";
 import { PageIndex } from "@/components/ui/PageIndex";
 import { Sheet } from "@/components/ui/Sheet";
+import { kindTabs } from "@/workspace/kinds";
 import type { PartsSettings } from "@/workspace/kinds/parts";
 import { moneyUnit, multiple, percent, perShare } from "@/workspace/format";
 import { billions, possessive } from "./cells";
@@ -18,7 +19,8 @@ export function PartsFeeLbo() {
 }
 
 function FeeBusinessLbo() {
-  const { company, quote, results, previousResults, defaults, store } = useParts();
+  const { kind, context, company, quote, results, previousResults, defaults, store } = useParts();
+  const tab = kindTabs(kind, context).fourth;
   const edit = usePartsEdit();
   const name = company.identity.name;
   const fieldNotes = useMemo(() => defaults.fieldNotes ?? {}, [defaults]);
@@ -49,7 +51,7 @@ function FeeBusinessLbo() {
       source="Source: the fee parts' earnings and multiple from the Sum of the parts tab; the risk-free rate as of the reference date; conventional sponsor terms where noted."
     >
       <div className="max-w-[44rem]">
-        <Sheet id="parts-lbo-assumptions" caption="Fee business LBO settings" columns={LBO_ASSUMPTION_COLUMNS} rows={tables.assumptions.rows} previousRows={before?.assumptions.rows} />
+        <Sheet id="parts-lbo-assumptions" caption={`${tab} settings`} columns={LBO_ASSUMPTION_COLUMNS} rows={tables.assumptions.rows} previousRows={before?.assumptions.rows} />
       </div>
     </Exhibit>
   );
@@ -77,6 +79,7 @@ function FeeBusinessLbo() {
         lead
         id="parts-lbo"
         title={leadTitle}
+        descriptionSummary="What a fee business LBO is"
         description={`What a sponsor could pay for ${possessive(name)} fee-related earnings alone: bought at the parts' multiple with debt, the earnings grow, interest and tax are paid and the rest repays the debt; sold after ${s.years} years. The multiple a target return allows is set beside the parts' own, and the value per share it gives with every other part as valued.`}
         source={`${modelSource}${priceLine(quote)}`}
       >
@@ -88,7 +91,7 @@ function FeeBusinessLbo() {
           </div>
         )}
         <div className="max-w-[44rem]">
-          <Sheet id="parts-lbo" caption="Fee business LBO" unit={moneyUnit()} columns={LBO_SUMMARY_COLUMN} rows={tables.summary} previousRows={before?.summary} />
+          <Sheet id="parts-lbo" caption={tab} unit={moneyUnit()} columns={LBO_SUMMARY_COLUMN} rows={tables.summary} previousRows={before?.summary} />
         </div>
       </Exhibit>
 
@@ -114,7 +117,8 @@ function FeeBusinessLbo() {
 }
 
 function Holdings() {
-  const { company, quote, results, sources } = useParts();
+  const { kind, context, company, quote, results, sources } = useParts();
+  const tab = kindTabs(kind, context).fourth;
   const name = company.identity.name;
   const summary = useMemo(() => holdingsSummaryRows(results), [results]);
   const byYear = useMemo(() => holdingsTable(company), [company]);
@@ -135,12 +139,10 @@ function Holdings() {
         lead
         id="parts-holdings"
         title={title}
+        descriptionSummary="What the holdings and float are"
         description={`${name} has no fee business to buy, so this tab shows what its value rests on beside its businesses: the listed equities at market less tax on the gain, the cash and Treasuries at face, and the insurers' other investments at book less the float, which is a claim on all of them. Together they are ${billions(held)} of the sum of the parts.`}
         source={`${filings}${priceLine(quote)}`}
       >
-        <div className="mb-3 max-w-[78ch]">
-          <Notice>The tab&rsquo;s name is the managers&rsquo;: a conglomerate has no fee business, and no LBO of one is run.</Notice>
-        </div>
         {summary.length > 0 ? (
           <div className="max-w-[44rem]">
             <Sheet id="parts-holdings" caption="The holdings in the sum" unit={moneyUnit()} columns={HOLDINGS_COLUMNS} rows={summary} />
@@ -156,7 +158,7 @@ function Holdings() {
         source={filings}
       >
         {byYear.rows.length > 0 ? (
-          <Sheet startAtEnd id="parts-holdings-years" caption="Holdings and float by year" unit={moneyUnit()} columns={byYear.columns} rows={byYear.rows} />
+          <Sheet startAtEnd id="parts-holdings-years" caption={`${tab} by year`} unit={moneyUnit()} columns={byYear.columns} rows={byYear.rows} />
         ) : (
           <p className="max-w-[60ch] text-ink-2">No holdings are filed for any fiscal year.</p>
         )}

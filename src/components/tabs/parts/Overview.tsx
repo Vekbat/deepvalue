@@ -8,6 +8,7 @@ import { Sheet, type SheetColumn, type SheetRow } from "@/components/ui/Sheet";
 import { METHOD_LABEL, METHOD_ORDER, type ValuationMethod, type ValuationRange } from "@/engines/football/engine";
 import type { MarketQuote } from "@/data/providers/types";
 import type { PartsResults } from "@/workspace/kinds/parts";
+import { kindTabs } from "@/workspace/kinds";
 import type { KindSpec } from "@/workspace/kinds/types";
 import { perShare, percent } from "@/workspace/format";
 import type { ViewId } from "../kinds";
@@ -21,7 +22,8 @@ const COLUMNS: SheetColumn[] = [
   { key: "high", label: "High" },
 ];
 
-const CHART_NAME: Partial<Record<ValuationMethod, string>> = { dcf: "Sum of the parts", comps: "Cross-check", lbo: "Fee business LBO" };
+/** The chart's names for its bars: the value tab's and the fourth tab's as this company's tabs are named (kindTabs). */
+const chartNames = (tabs: { value: string; fourth: string }): Partial<Record<ValuationMethod, string>> => ({ dcf: tabs.value, comps: "Cross-check", lbo: tabs.fourth });
 
 /** The headline first, then a row for each bar of the chart, so every bar has its figures in a table. */
 function methodRows(results: PartsResults, ranges: ValuationRange[], quote: MarketQuote | null): SheetRow[] {
@@ -59,7 +61,7 @@ const select = (id: string) => (): void => {
 };
 
 export function PartsOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
-  const { company, quote, results, spec, context, notes, coverage, sources } = useParts();
+  const { kind, company, quote, results, spec, context, notes, coverage, sources } = useParts();
   const name = company.identity.name;
   const ranges = useMemo(() => (spec as KindSpec<unknown, PartsResults>).footballRows(results, context, quote), [spec, results, context, quote]);
   const [hidden, setHidden] = useState<ValuationMethod[]>([]);
@@ -94,7 +96,9 @@ export function PartsOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
   const glanceTitle = largest
     ? `${valued.length} ${valued.length === 1 ? "part adds" : "parts add"} to ${billions(results.valuation.bridge.sumOfParts)}; ${largest.label} is the largest, at ${percent(largest.shareOfTotal, 0)}`
     : `${possessive(name)} filings give no part a value`;
-  const tools = results.family === "altManager" ? "Open the fee business LBO" : "Open the holdings";
+  const tabs = kindTabs(kind, context);
+  const names = chartNames(tabs);
+  const tools = `Open the ${tabs.fourth.charAt(0).toLowerCase()}${tabs.fourth.slice(1)}`;
 
   return (
     <>
@@ -139,7 +143,7 @@ export function PartsOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
                   onChange={(event) => setHidden((current) => (event.target.checked ? current.filter((entry) => entry !== method) : [...current, method]))}
                   className="size-3.5 accent-(--ink)"
                 />
-                {CHART_NAME[method] ?? METHOD_LABEL[method]}
+                {names[method] ?? METHOD_LABEL[method]}
               </label>
             ))}
           </fieldset>

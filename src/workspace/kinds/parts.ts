@@ -1493,9 +1493,14 @@ export function partsSegmentFigures(company: CompanyFinancials): { id: string; l
 
 // ── The spec ─────────────────────────────────────────────────────────────────
 
+/** The tabs' names: a manager's fourth tab is an LBO of its fee business; a conglomerate's holds its holdings and float. */
+export const PARTS_TABS = { value: "Sum of the parts", fourth: "Fee business LBO" } as const;
+export const HOLDINGS_TABS = { value: "Sum of the parts", fourth: "Holdings and float" } as const;
+
 export const partsSpec: KindSpec<PartsSettings, PartsResults> = {
   kind: "parts",
-  tabs: { value: "Sum of the parts", fourth: "Fee business LBO" },
+  tabs: PARTS_TABS,
+  tabsFor: (context) => (partsFamily(context.ticker, context.group) === "altManager" ? PARTS_TABS : HOLDINGS_TABS),
   built: true,
   benchmarkTickers: PARTS_BENCHMARK_TICKERS,
   defaults: partsDefaults,

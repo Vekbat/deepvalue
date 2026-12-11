@@ -2,6 +2,7 @@
 
 import { Download } from "lucide-react";
 import { useState } from "react";
+import { kindTabs } from "@/workspace/kinds";
 import { useParts } from "./useParts";
 
 type Status = "idle" | "working" | "failed";
@@ -18,7 +19,7 @@ const LABEL: Record<Status, string> = {
  * only when pressed.
  */
 export function PartsExportButton() {
-  const { company, quote, results, context, notes, sources } = useParts();
+  const { kind, company, quote, results, context, notes, sources } = useParts();
   const [status, setStatus] = useState<Status>("idle");
 
   const run = async (): Promise<void> => {
@@ -34,6 +35,7 @@ export function PartsExportButton() {
         benchmarks: context.reference.benchmarks,
         notes,
         savedData: sources.demoFinancials,
+        tabs: kindTabs(kind, context),
         generatedOn: new Date().toISOString().slice(0, 10),
       };
       const bytes = await writeWorkbook(buildPartsWorkbook(input));

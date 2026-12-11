@@ -98,6 +98,7 @@ export function PartsValue() {
         lead
         id="parts-sotp"
         title={leadTitle}
+        descriptionSummary="How each part is valued"
         description="Each part on its own method: its metric (select it to see its filing), the multiple or rate it is valued on (blue figures are yours to change: press Enter on one, or type over it), the claims it carries, and its value. The numbered notes say where each starting value comes from."
         notes={now.parts.notes}
         source={`${assumptionsSource}${priceLine(quote)}`}
