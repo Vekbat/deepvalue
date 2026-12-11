@@ -7,6 +7,7 @@ import { excludedParts, methodShort, methodWords, negativePartWords, valueTitle 
 import { holdingsSummaryRows, holdingsTable, lboAssumptionRows, lboSummaryRows, lboYearTable } from "@/components/tabs/parts/lboTables";
 import {
   crossCheckNotes,
+  memoWords,
   notAPartsStatementWords,
   partsStatementLines,
   benchmarkTables,
@@ -361,11 +362,35 @@ describe("Berkshire's negative insurance part (design fix 8)", () => {
     );
     for (const ticker of ["BX", "KKR", "APO", "ARES"]) expect(negativePartWords(byTicker(ticker).results), ticker).toBeNull();
     const fact = partsSpec.memoFacts(brk.results, brk.snapshot.financials, brk.data.quote).find((f) => f.label === part.label)!;
-    expect(fact.value).toMatch(/^\(\$140\.8bn\), \(12%\) of the sum: /);
-    const bnsf = partsSpec.memoFacts(brk.results, brk.snapshot.financials, brk.data.quote).find((f) => f.label === "BNSF")!;
-    expect(bnsf.value).toMatch(/less \$23\.5bn BNSF debt$/);
+    expect(fact.value).toBe("($140.8bn)");
+    const facts = partsSpec.memoFacts(brk.results, brk.snapshot.financials, brk.data.quote);
+    expect(facts.find((f) => f.label === `${part.label}: how it is valued`)!.value).toMatch(/^\(12%\) of the sum: /);
+    const bnsf = facts.find((f) => f.label === "BNSF: how it is valued")!;
+    expect(bnsf.value).toMatch(/less \$23\.5bn BNSF debt\.$/);
     expect(fact.value).not.toContain("−");
     expect(fact.source?.kind).toBe("model");
+  });
+});
+
+describe("the memo (design fix 9)", () => {
+  it("keeps figures in the table, 30 characters or fewer, and gives sentences in words; no reference row reads n/a", () => {
+    for (const c of cases) {
+      const facts = partsSpec.memoFacts(c.results, c.snapshot.financials, c.data.quote);
+      const figures = memoRows(facts).flatMap((row) => (row.cells ?? []).map((cell) => cell!.display ?? ""));
+      expect(figures.length, c.ticker).toBeGreaterThan(5);
+      for (const figure of figures) expect(figure.length, `${c.ticker} ${figure}`).toBeLessThanOrEqual(30);
+      expect(figures.join(" "), c.ticker).not.toMatch(/…|None:/);
+      const words = memoWords(facts);
+      expect(words.length, c.ticker).toBeGreaterThan(0);
+      expect(facts.filter((f) => f.value === "n/a" || /^n\/a/.test(f.value)), c.ticker).toEqual([]);
+      for (const f of facts.filter((x) => /for reference$/.test(x.label))) expect(f.source?.kind, `${c.ticker} ${f.label}`).toBe("model");
+    }
+    const brk = byTicker("BRK-B");
+    const mclane = memoRows(partsSpec.memoFacts(brk.results, brk.snapshot.financials, brk.data.quote)).find((row) => row.label === "McLane")!;
+    expect(mclane.cells![0]!.display).toBe("$10.9bn");
+    const bx = byTicker("BX");
+    const reference = partsSpec.memoFacts(bx.results, bx.snapshot.financials, bx.data.quote).find((f) => /for reference$/.test(f.label));
+    if (reference) expect(reference.value).not.toBe("n/a");
   });
 });
 

@@ -693,34 +693,53 @@ export function dealRows(deals: KindDeal[]): SheetRow[] {
 
 export const MEMO_COLUMN: SheetColumn[] = [{ key: "value", label: "Figure" }];
 
-const MEMO_SHORT = 40;
+/**
+ * The longest fact the figure column holds: "$527.98 ($487.83 to $568.13)" fits beside its label on a 390px phone. A
+ * longer fact is a sentence (how a part is valued, a peer multiple's basis, the cross-check), and a sentence is not set in
+ * a table of figures: it is given in words beneath it, as the insurer's memo does.
+ */
+export const MEMO_FIGURE_LENGTH = 30;
 
-/** A memo fact's figure as the table shows it: the figure alone where the spec adds its basis in brackets, so one long basis does not widen the table. */
-export function memoShort(value: string): string {
-  if (value.length <= MEMO_SHORT) return value;
-  const lead = value.split(" (")[0]!;
-  return lead.length <= MEMO_SHORT ? lead : `${value.slice(0, MEMO_SHORT - 1).trimEnd()}…`;
+/** A memo fact with its place: keyed by its group and its index in that group, as the table's rows are. */
+export interface MemoFactAt {
+  key: string;
+  group: string;
+  label: string;
+  value: string;
+  source: FigureSource;
 }
 
-/** The spec's memo facts, a band for each group in the order they first appear; a fact with no source is a setting. */
+/** A fact that is a figure (it starts with one and is short), as against a sentence given in words. */
+export const isMemoFigure = (fact: KindMemoFact): boolean => fact.value.length <= MEMO_FIGURE_LENGTH && /^[-−($\d]/.test(fact.value);
+
+/** Each fact keyed by its group and its index in the group, with its source; a fact with no source is a setting or an entry. */
+function memoFactsAt(facts: KindMemoFact[]): MemoFactAt[] {
+  const seen = new Map<string, number>();
+  return facts.map((fact) => {
+    const i = seen.get(fact.group) ?? 0;
+    seen.set(fact.group, i + 1);
+    const source: FigureSource =
+      fact.source ?? (fact.group === "Assumptions" ? { kind: "input", basis: `${fact.label}: a setting on the Sum of the parts tab.` } : { kind: "entry", note: `${fact.label}, as the model states it.` });
+    return { key: `${fact.group}-${i}`, group: fact.group, label: fact.label, value: fact.value, source };
+  });
+}
+
+/** The spec's memo facts that are figures, a band for each group in the order they first appear. */
 export function memoRows(facts: KindMemoFact[]): SheetRow[] {
+  const placed = memoFactsAt(facts).filter((_, i) => isMemoFigure(facts[i]!));
   const groups: string[] = [];
-  for (const fact of facts) if (!groups.includes(fact.group)) groups.push(fact.group);
+  for (const fact of placed) if (!groups.includes(fact.group)) groups.push(fact.group);
   const rows: SheetRow[] = [];
   for (const group of groups) {
     rows.push({ key: `band-${group}`, label: group });
-    facts
-      .filter((fact) => fact.group === group)
-      .forEach((fact, i) => {
-        const short = memoShort(fact.value);
-        const whole = short === fact.value ? "" : ` In full: ${fact.value}`;
-        const source: FigureSource =
-          fact.source ??
-          (group === "Assumptions" ? { kind: "input", basis: `${fact.label}: a setting on the Sum of the parts tab.${whole}` } : { kind: "entry", note: `${fact.label}, as the model states it.${whole}` });
-        rows.push({ key: `${group}-${i}`, label: fact.label, cells: [{ value: null, kind: "number", display: short, source }] });
-      });
+    for (const fact of placed.filter((f) => f.group === group)) rows.push({ key: fact.key, label: fact.label, cells: [{ value: null, kind: "number", display: fact.value, source: fact.source }] });
   }
   return rows;
+}
+
+/** The facts that are sentences, in the order given: set left as words beneath the table, each opening its source. */
+export function memoWords(facts: KindMemoFact[]): MemoFactAt[] {
+  return memoFactsAt(facts).filter((_, i) => !isMemoFigure(facts[i]!));
 }
 
 export const CHECK_COLUMN: SheetColumn[] = [{ key: "result", label: "Result", text: true }];

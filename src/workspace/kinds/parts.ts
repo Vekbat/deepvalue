@@ -1594,16 +1594,18 @@ function partsMemoFacts(results: PartsResults): KindMemoFact[] {
   ];
   for (const part of valuation.parts) {
     if (!part.included) continue;
-    const how =
-      part.value === null
-        ? (part.missing ?? "Not valued")
-        : `${money(part.value)}${part.shareOfTotal !== null ? `, ${part.shareOfTotal < 0 ? `(${pct(-part.shareOfTotal, 0)})` : pct(part.shareOfTotal, 0)} of the sum` : ""}: ${part.metricLabel} ${money(part.metric?.value)}${
-            part.multiple ? ` × ${times(part.multiple.value)}` : part.haircut ? ` × ${pct(1 - part.haircut.value, 0)}` : ""
-          }${part.tax ? `, less ${money(part.tax)} tax on the gain` : ""}${part.claimsTotal ? `, less ${money(part.claimsTotal)} ${part.claims.map((c) => (/^[A-Z][a-z]/.test(c.label) ? `${c.label.charAt(0).toLowerCase()}${c.label.slice(1)}` : c.label)).join(" and ")}` : ""}`;
-    // The part's value is derived (its metric times its setting, less its claims): it opens its formula, not the metric's filing.
-    const source: FigureSource =
-      part.value !== null ? model(`${part.label}: ${part.steps.map((step) => step.formula).join("; then ")}`) : part.metric ? part.metric.source : { kind: "missing", reason: part.missing ?? "Not filed." };
-    facts.push({ group: "Parts", label: part.label, value: how, source });
+    if (part.value === null) {
+      facts.push({ group: "Parts", label: part.label, value: `Not valued: ${part.missing ?? "a figure it needs is not filed"}`, source: part.metric ? part.metric.source : { kind: "missing", reason: part.missing ?? "Not filed." } });
+      continue;
+    }
+    // The part's value is a figure, derived (its metric times its setting, less its claims): it opens its formula, not the
+    // metric's filing. How it is reached is given in words beside it.
+    const formula = model(`${part.label}: ${part.steps.map((step) => step.formula).join("; then ")}`);
+    facts.push({ group: "Parts", label: part.label, value: money(part.value), source: formula });
+    const how = `${part.shareOfTotal !== null ? `${part.shareOfTotal < 0 ? `(${pct(-part.shareOfTotal, 0)})` : pct(part.shareOfTotal, 0)} of the sum: ` : ""}${part.metricLabel} ${money(part.metric?.value)}${
+      part.multiple ? ` × ${times(part.multiple.value)}` : part.haircut ? ` × ${pct(1 - part.haircut.value, 0)}` : ""
+    }${part.tax ? `, less ${money(part.tax)} tax on the gain` : ""}${part.claimsTotal ? `, less ${money(part.claimsTotal)} ${part.claims.map((c) => (/^[A-Z][a-z]/.test(c.label) ? `${c.label.charAt(0).toLowerCase()}${c.label.slice(1)}` : c.label)).join(" and ")}` : ""}.`;
+    facts.push({ group: "Parts", label: `${part.label}: how it is valued`, value: how, source: formula });
   }
   // A bridge line of zero means there is none: it says so, and why, rather than "$0m".
   const bridgeFact = (label: string, step: string, value: number, none: string): KindMemoFact => {
@@ -1642,7 +1644,13 @@ function partsMemoFacts(results: PartsResults): KindMemoFact[] {
   for (const reading of results.peerMultiples) {
     const label = valuation.parts.find((p) => p.id === reading.partId)?.label ?? reading.partId;
     if (reading.reference) {
-      facts.push({ group: "Assumptions", label: `${label}: ${reading.reading.group.figureLabel}, for reference`, value: `${times(reading.reading.multiple)} (${reading.reading.basis}; shown beside, not used)` });
+      // Shown beside, not used, so not a setting: its figure where the group has one, else why it has none (never "n/a").
+      const g = reading.reading.group;
+      const value =
+        reading.reading.multiple !== null
+          ? `${times(reading.reading.multiple)} (${reading.reading.basis}; shown beside, not used)`
+          : `No median: fewer than ${g.minimum} ${g.label.toLowerCase()} have a saved ${g.figureLabel}.${reading.reading.range ? ` ${rangeWords(reading.reading)}` : ""}`;
+      facts.push({ group: "Assumptions", label: `${label}: ${g.figureLabel}, for reference`, value, source: model(reading.reading.basis) });
       continue;
     }
     facts.push({ group: "Assumptions", label: `${label}: ${reading.reading.group.figureLabel}`, value: `${times(reading.used)} (${reading.reading.basis})` });

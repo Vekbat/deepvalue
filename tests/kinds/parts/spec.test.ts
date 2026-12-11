@@ -626,8 +626,9 @@ describe("the filing check, comparables and memo", () => {
     const facts = partsSpec.memoFacts(results, company, quoteAt("BX", 150));
     const groups = new Set(facts.map((f) => f.group));
     expect([...groups]).toEqual(["Valuation", "Parts", "Bridge", "Cross-check", "Fee business LBO", "Assumptions"]);
-    expect(facts.find((f) => f.label === "Real Estate")!.value).toMatch(/^\$38\.0bn, 32% of the sum: Fee-related earnings, FY 2025 \$2\.2bn × 17\.18x/);
-    expect(facts.find((f) => f.label === "Net accrued performance fees")!.value).toMatch(/× 70%/);
+    expect(facts.find((f) => f.label === "Real Estate")!.value).toBe("$38.0bn");
+    expect(facts.find((f) => f.label === "Real Estate: how it is valued")!.value).toMatch(/^32% of the sum: Fee-related earnings, FY 2025 \$2\.2bn × 17\.18x/);
+    expect(facts.find((f) => f.label === "Net accrued performance fees: how it is valued")!.value).toMatch(/× 70%/);
     expect(partsSpec.shareFigures(company, results, quoteAt("BX", 150)).priceEarnings!).toBeCloseTo(150 / 3.87, 9);
   });
 });
@@ -665,7 +666,8 @@ describe("memo facts", () => {
     const facts = partsSpec.memoFacts(results, company, quoteAt("BRK-B", 500));
     expect(results.valuation.bridge.sumOfParts).toBeGreaterThan(1e12);
     expect(fact(facts, "Sum of the parts")).toMatch(/^\$1,\d{3}\.\dbn$/);
-    expect(fact(facts, "Listed equities")).toMatch(/^\$\d{3}\.\dbn, \d+% of the sum: Listed equity holdings at market, FY 2025 \$1,000\.0bn, less \$189\.0bn tax on the gain$/);
+    expect(fact(facts, "Listed equities")).toMatch(/^\$\d{3}\.\dbn$/);
+    expect(fact(facts, "Listed equities: how it is valued")).toMatch(/^\d+% of the sum: Listed equity holdings at market, FY 2025 \$1,000\.0bn, less \$189\.0bn tax on the gain\.$/);
     expect(fact(facts, "Shares")).toBe("2,150.0m");
     expect(partsSpec.outputChecks(results, null).find((c) => c.id === "shares")!.message).toBe("The value is spread over 2,150.0m shares.");
   });
