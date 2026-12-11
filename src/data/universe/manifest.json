@@ -1559,12 +1559,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The bank kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -1650,7 +1648,7 @@
    "sic": "6021",
    "group": "Diversified Banks",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1976-06-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:34:26.539Z",
@@ -1690,12 +1688,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The bank kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -2191,7 +2187,7 @@
    "sic": "6022",
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered-with-review",
    "addedToIndex": "1995-03-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:34:27.482Z",
@@ -2231,14 +2227,13 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The bank kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
-   }
+   },
+   "review": "The default value is 0.47x the share price, outside 0.5x to 2x: the default ROTCE of 28.5% fading to 14.6% against the 40.0% the price implies at a 9.6% cost of equity."
   },
   {
    "ticker": "BR",
@@ -2434,12 +2429,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The bank kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -2878,7 +2871,7 @@
    "sic": "6022",
    "group": "Regional Banks",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2016-01-29",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:34:35.940Z",
@@ -2918,12 +2911,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The bank kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -3473,7 +3464,7 @@
    "sic": "6021",
    "group": "Consumer Finance",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1998-07-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:34:36.901Z",
@@ -3513,12 +3504,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The bank kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -6543,7 +6532,7 @@
    "sic": "6022",
    "group": "Regional Banks",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1996-03-29",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:34:37.847Z",
@@ -6583,12 +6572,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The bank kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -7415,7 +7402,7 @@
    "sic": "6211",
    "group": "Investment Banking & Brokerage",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2002-07-22",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:34:43.870Z",
@@ -7455,12 +7442,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The bank kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -7581,7 +7566,7 @@
    "sic": "6021",
    "group": "Regional Banks",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1997-08-28",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:34:45.246Z",
@@ -7621,12 +7606,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The bank kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -7877,7 +7860,7 @@
    "sic": "6211",
    "group": "Investment Banking & Brokerage",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered-with-review",
    "addedToIndex": "2025-09-22",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:34:45.506Z",
@@ -7914,14 +7897,13 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The bank kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
-   }
+   },
+   "review": "The default value is 0.42x the share price, outside 0.5x to 2x."
   },
   {
    "ticker": "HPE",
@@ -8233,7 +8215,7 @@
    "sic": "6211",
    "group": "Investment Banking & Brokerage",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered-with-review",
    "addedToIndex": "2025-08-28",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:34:45.553Z",
@@ -8270,14 +8252,13 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The bank kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
-   }
+   },
+   "review": "The default value is 0.45x the share price, outside 0.5x to 2x."
   },
   {
    "ticker": "IBM",
@@ -9126,7 +9107,7 @@
    "sic": "6021",
    "group": "Diversified Banks",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1975-06-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:34:56.300Z",
@@ -9166,12 +9147,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The bank kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -9218,7 +9197,7 @@
    "sic": "6021",
    "group": "Regional Banks",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1994-03-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:34:57.407Z",
@@ -9258,12 +9237,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The bank kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -11074,7 +11051,7 @@
    "sic": "6211",
    "group": "Investment Banking & Brokerage",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1993-07-29",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:35:04.956Z",
@@ -11114,12 +11091,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The bank kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -11239,7 +11214,7 @@
    "sic": "6022",
    "group": "Regional Banks",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2004-02-23",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:35:06.422Z",
@@ -11279,12 +11254,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The bank kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -11859,7 +11832,7 @@
    "sic": "6022",
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1998-01-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:35:07.237Z",
@@ -11899,12 +11872,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The bank kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13021,7 +12992,7 @@
    "sic": "6021",
    "group": "Diversified Banks",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1988-04-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:35:08.798Z",
@@ -13061,12 +13032,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The bank kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13637,7 +13606,7 @@
    "sic": "6021",
    "group": "Regional Banks",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1998-08-28",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:35:09.776Z",
@@ -13677,12 +13646,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The bank kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13693,7 +13660,7 @@
    "sic": "6211",
    "group": "Investment Banking & Brokerage",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2017-03-20",
    "fiscalYearEnd": "0930",
    "capturedAt": "2026-12-11T06:35:10.596Z",
@@ -13733,12 +13700,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The bank kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13787,11 +13752,10 @@
     },
     "models": {
      "pass": false,
-     "detail": "model error: The bank kind is not built yet."
+     "detail": "excess return on tangible book gives no value per share"
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14179,7 +14143,7 @@
    "sic": "6211",
    "group": "Investment Banking & Brokerage",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1997-06-02",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:35:11.543Z",
@@ -14219,12 +14183,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The bank kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14813,7 +14775,7 @@
    "sic": "6022",
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2003-03-14",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:35:14.958Z",
@@ -14853,12 +14815,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The bank kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -15054,7 +15014,7 @@
    "sic": "6199",
    "group": "Consumer Finance",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2015-11-18",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:35:15.892Z",
@@ -15094,12 +15054,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The bank kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -15404,12 +15362,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The bank kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -16439,7 +16395,7 @@
    "sic": "6021",
    "group": "Diversified Banks",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1999-11-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:35:18.795Z",
@@ -16479,12 +16435,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The bank kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -17202,7 +17156,7 @@
    "sic": "6021",
    "group": "Diversified Banks",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1976-06-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:35:23.788Z",
@@ -17242,12 +17196,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The bank kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },

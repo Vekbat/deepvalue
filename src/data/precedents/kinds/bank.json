@@ -36,7 +36,10 @@
     "metric": "coreDepositPremium",
     "words": "Core Deposit Premium 2 (0.0 %)"
    }
-  ]
+  ],
+  "basis": {
+   "priceEarnings": "ltm"
+  }
  },
  {
   "id": "bank-0000846901-2022-09-27",
@@ -75,7 +78,10 @@
     "metric": "coreDepositPremium",
     "words": "Tangible Book Premium / Core Deposit Premium 2 5.8%"
    }
-  ]
+  ],
+  "basis": {
+   "priceEarnings": "ltm"
+  }
  },
  {
   "id": "bank-0001594012-2021-07-28",
@@ -114,7 +120,10 @@
     "metric": "coreDepositPremium",
     "words": "Core Deposit Premium 2 5.0 %"
    }
-  ]
+  ],
+  "basis": {
+   "priceEarnings": "ltm"
+  }
  },
  {
   "id": "bank-0001033012-2021-04-26",
@@ -153,7 +162,10 @@
     "metric": "coreDepositPremium",
     "words": "Core Deposit Premium 1 2.2 %"
    }
-  ]
+  ],
+  "basis": {
+   "priceEarnings": "ltm"
+  }
  },
  {
   "id": "bank-0001070154-2021-04-19",
@@ -192,7 +204,10 @@
     "metric": "coreDepositPremium",
     "words": "Tangible Book Premium / Sterling Core Deposits (CDs $100K) 11.3%"
    }
-  ]
+  ],
+  "basis": {
+   "priceEarnings": "ltm"
+  }
  },
  {
   "id": "bank-0001378946-2021-02-22",
@@ -231,7 +246,10 @@
     "metric": "coreDepositPremium",
     "words": "Core Deposit Premium 6.1 %"
    }
-  ]
+  ],
+  "basis": {
+   "priceEarnings": "forward"
+  }
  },
  {
   "id": "bank-0000019612-2020-12-13",
@@ -270,7 +288,10 @@
     "metric": "coreDepositPremium",
     "words": "Core Deposit Premium 5.5%"
    }
-  ]
+  ],
+  "basis": {
+   "priceEarnings": "forward"
+  }
  },
  {
   "id": "bank-0001171825-2020-10-16",
@@ -309,7 +330,10 @@
     "metric": "coreDepositPremium",
     "words": "Tangible Book Premium / Core Deposits (Excluding CDs $100K) (4) (7.2%)"
    }
-  ]
+  ],
+  "basis": {
+   "priceEarnings": "forward"
+  }
  },
  {
   "id": "bank-0000933141-2019-11-04",
@@ -339,7 +363,10 @@
     "metric": "priceEarnings",
     "words": "Based on Street Estimates Based on Internal Estimates Price / 2019 Earnings per Share 10.5x 10.6x Price / 2020 Earnings per Share 11.0x"
    }
-  ]
+  ],
+  "basis": {
+   "priceEarnings": "forward"
+  }
  },
  {
   "id": "bank-0000750556-2019-02-07",
@@ -369,7 +396,10 @@
     "metric": "priceEarnings",
     "words": "Implied Multiples Management Forecasts IBES Median Estimates SunTrust February 4, 2019 Closing Price of $59.44 Implied Value of Merger Consideration of $63.56 SunTrust February 4, 2019 Closing Price of $59.44 Implied Value of Merger Consideration of $63.56 Price/2019E EPS 9.9x 10.6x 10.1x 10.8x"
    }
-  ]
+  ],
+  "basis": {
+   "priceEarnings": "forward"
+  }
  },
  {
   "id": "bank-0001476651-2018-07-24",
@@ -408,7 +438,10 @@
     "metric": "coreDepositPremium",
     "words": "Tangible Book Premium / Core Deposits (2) : 24.1 %"
    }
-  ]
+  ],
+  "basis": {
+   "priceEarnings": "forward"
+  }
  },
  {
   "id": "bank-0001139812-2018-05-21",
@@ -447,7 +480,10 @@
     "metric": "coreDepositPremium",
     "words": "Tangible Book Premium / Core Deposits ( Core Deposit Premium ) 22.4 %"
    }
-  ]
+  ],
+  "basis": {
+   "priceEarnings": "forward"
+  }
  },
  {
   "id": "bank-0001479750-2017-05-04",
@@ -486,7 +522,10 @@
     "metric": "coreDepositPremium",
     "words": "Tangible Book Premium / Core Deposits (2) 15.6 %"
    }
-  ]
+  ],
+  "basis": {
+   "priceEarnings": "ltm"
+  }
  },
  {
   "id": "bank-0000889936-2017-03-30",
@@ -525,7 +564,10 @@
     "metric": "coreDepositPremium",
     "words": "Tangible Book Premium / Core Deposits(2) 23.4 %"
    }
-  ]
+  ],
+  "basis": {
+   "priceEarnings": "ltm"
+  }
  },
  {
   "id": "bank-0000910322-2017-03-07",
@@ -564,7 +606,10 @@
     "metric": "coreDepositPremium",
     "words": "Tangible Book Premium / Core Deposits (1) 9.9 %"
    }
-  ]
+  ],
+  "basis": {
+   "priceEarnings": "ltm"
+  }
  },
  {
   "id": "bank-0000354869-2016-01-26",
@@ -603,6 +648,9 @@
     "metric": "coreDepositPremium",
     "words": "Core deposit premium (1) 7.1 %"
    }
-  ]
+  ],
+  "basis": {
+   "priceEarnings": "ltm"
+  }
  }
 ]

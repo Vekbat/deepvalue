@@ -396,6 +396,18 @@
   "basis": "reviewed",
   "note": "Axon is valued more like a high-growth technology company than a defense prime."
  },
+ "AXP": {
+  "group": "Consumer Finance",
+  "tickers": [
+   "COF",
+   "SYF",
+   "RKT",
+   "FITB",
+   "HBAN"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Consumer Finance; filled from the Financials sector by nearest industry code and size."
+ },
  "AZO": {
   "group": "Auto parts retail",
   "tickers": [
@@ -419,6 +431,18 @@
   ],
   "basis": "reviewed",
   "note": "Boeing EBITDA is depressed, so P/E and EV/Sales cross-checks matter more."
+ },
+ "BAC": {
+  "group": "Diversified Banks",
+  "tickers": [
+   "C",
+   "JPM",
+   "WFC",
+   "USB",
+   "PNC",
+   "TFC"
+  ],
+  "basis": "rule"
  },
  "BALL": {
   "group": "Packaging",
@@ -564,6 +588,18 @@
   ],
   "basis": "reviewed"
  },
+ "BNY": {
+  "group": "Asset Management & Custody Banks",
+  "tickers": [
+   "STT",
+   "NTRS",
+   "TFC",
+   "PNC",
+   "COF"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Asset Management & Custody Banks; filled from the Financials sector by nearest industry code and size."
+ },
  "BR": {
   "group": "Fintech and data processing services",
   "tickers": [
@@ -596,6 +632,18 @@
    "ISRG"
   ],
   "basis": "reviewed"
+ },
+ "C": {
+  "group": "Diversified Banks",
+  "tickers": [
+   "WFC",
+   "BAC",
+   "JPM",
+   "USB",
+   "PNC",
+   "TFC"
+  ],
+  "basis": "rule"
  },
  "CAH": {
   "group": "Healthcare and wholesale distributors",
@@ -712,6 +760,17 @@
   ],
   "basis": "reviewed",
   "note": "Mosaic is the only other fertilizer company; the rest are commodity chemical and ammonia-linked producers."
+ },
+ "CFG": {
+  "group": "Regional Banks",
+  "tickers": [
+   "MTB",
+   "KEY",
+   "HBAN",
+   "FITB",
+   "RF"
+  ],
+  "basis": "rule"
  },
  "CHD": {
   "group": "Household and personal care",
@@ -867,6 +926,18 @@
    "ETR"
   ],
   "basis": "reviewed"
+ },
+ "COF": {
+  "group": "Consumer Finance",
+  "tickers": [
+   "AXP",
+   "SYF",
+   "USB",
+   "PNC",
+   "TFC"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Consumer Finance; filled from the Financials sector by nearest industry code and size."
  },
  "COHR": {
   "group": "Photonics and optical components",
@@ -1720,6 +1791,17 @@
   ],
   "basis": "reviewed"
  },
+ "FITB": {
+  "group": "Regional Banks",
+  "tickers": [
+   "HBAN",
+   "CFG",
+   "MTB",
+   "KEY",
+   "RF"
+  ],
+  "basis": "rule"
+ },
  "FIX": {
   "group": "Specialty construction and engineering",
   "tickers": [
@@ -1947,6 +2029,17 @@
   "basis": "reviewed",
   "note": "Compared with consumer device and sensing-technology makers, as Garmin has no listed pure peer."
  },
+ "GS": {
+  "group": "Investment Banking & Brokerage",
+  "tickers": [
+   "MS",
+   "SCHW",
+   "IBKR",
+   "RJF",
+   "HOOD"
+  ],
+  "basis": "rule"
+ },
  "GWW": {
   "group": "Industrial distributors",
   "tickers": [
@@ -1981,6 +2074,17 @@
   ],
   "basis": "reviewed",
   "note": "Compared with toy, games and entertainment-linked consumer brands."
+ },
+ "HBAN": {
+  "group": "Regional Banks",
+  "tickers": [
+   "FITB",
+   "CFG",
+   "MTB",
+   "KEY",
+   "RF"
+  ],
+  "basis": "rule"
  },
  "HII": {
   "group": "Defense primes and shipbuilders",
@@ -2025,6 +2129,17 @@
    "GD"
   ],
   "basis": "reviewed"
+ },
+ "HOOD": {
+  "group": "Investment Banking & Brokerage",
+  "tickers": [
+   "RJF",
+   "IBKR",
+   "SCHW",
+   "MS",
+   "GS"
+  ],
+  "basis": "rule"
  },
  "HPE": {
   "group": "Enterprise IT infrastructure",
@@ -2116,6 +2231,17 @@
    "TDY"
   ],
   "basis": "reviewed"
+ },
+ "IBKR": {
+  "group": "Investment Banking & Brokerage",
+  "tickers": [
+   "SCHW",
+   "RJF",
+   "HOOD",
+   "MS",
+   "GS"
+  ],
+  "basis": "rule"
  },
  "IBM": {
   "group": "Enterprise IT, software and services",
@@ -2344,6 +2470,18 @@
   "basis": "reviewed",
   "note": "Core banking software peers plus Broadridge and Tyler as similar recurring-revenue software and services."
  },
+ "JPM": {
+  "group": "Diversified Banks",
+  "tickers": [
+   "BAC",
+   "C",
+   "WFC",
+   "USB",
+   "PNC",
+   "TFC"
+  ],
+  "basis": "rule"
+ },
  "KDP": {
   "group": "Non-alcoholic beverages",
   "tickers": [
@@ -2354,6 +2492,17 @@
    "KHC"
   ],
   "basis": "reviewed"
+ },
+ "KEY": {
+  "group": "Regional Banks",
+  "tickers": [
+   "MTB",
+   "RF",
+   "CFG",
+   "HBAN",
+   "FITB"
+  ],
+  "basis": "rule"
  },
  "KEYS": {
   "group": "Electronic test and measurement",
@@ -2842,6 +2991,17 @@
   ],
   "basis": "reviewed"
  },
+ "MS": {
+  "group": "Investment Banking & Brokerage",
+  "tickers": [
+   "GS",
+   "SCHW",
+   "IBKR",
+   "RJF",
+   "HOOD"
+  ],
+  "basis": "rule"
+ },
  "MSCI": {
   "group": "Financial data and analytics",
   "tickers": [
@@ -2863,6 +3023,17 @@
    "CSCO"
   ],
   "basis": "reviewed"
+ },
+ "MTB": {
+  "group": "Regional Banks",
+  "tickers": [
+   "CFG",
+   "KEY",
+   "HBAN",
+   "RF",
+   "FITB"
+  ],
+  "basis": "rule"
  },
  "MTD": {
   "group": "Life science tools and instruments",
@@ -3013,6 +3184,18 @@
    "WDC"
   ],
   "basis": "reviewed"
+ },
+ "NTRS": {
+  "group": "Asset Management & Custody Banks",
+  "tickers": [
+   "STT",
+   "BNY",
+   "RF",
+   "KEY",
+   "MTB"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Asset Management & Custody Banks; filled from the Financials sector by nearest industry code and size."
  },
  "NUE": {
   "group": "Steel and heavy materials",
@@ -3296,6 +3479,18 @@
   "basis": "reviewed",
   "note": "Only one listed tobacco peer, so global consumer brands fill the set."
  },
+ "PNC": {
+  "group": "Diversified Banks",
+  "tickers": [
+   "USB",
+   "TFC",
+   "WFC",
+   "C",
+   "BAC",
+   "JPM"
+  ],
+  "basis": "rule"
+ },
  "PNR": {
   "group": "Water and flow equipment",
   "tickers": [
@@ -3452,6 +3647,40 @@
   ],
   "basis": "reviewed"
  },
+ "RF": {
+  "group": "Regional Banks",
+  "tickers": [
+   "KEY",
+   "MTB",
+   "CFG",
+   "HBAN",
+   "FITB"
+  ],
+  "basis": "rule"
+ },
+ "RJF": {
+  "group": "Investment Banking & Brokerage",
+  "tickers": [
+   "HOOD",
+   "IBKR",
+   "SCHW",
+   "MS",
+   "GS"
+  ],
+  "basis": "rule"
+ },
+ "RKT": {
+  "group": "Commercial & Residential Mortgage Finance",
+  "tickers": [
+   "SYF",
+   "AXP",
+   "HOOD",
+   "RJF",
+   "RF"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Commercial & Residential Mortgage Finance; filled from the Financials sector by nearest industry code and size."
+ },
  "RL": {
   "group": "Apparel and luxury brands",
   "tickers": [
@@ -3551,6 +3780,17 @@
    "DHR"
   ],
   "basis": "reviewed"
+ },
+ "SCHW": {
+  "group": "Investment Banking & Brokerage",
+  "tickers": [
+   "IBKR",
+   "MS",
+   "GS",
+   "RJF",
+   "HOOD"
+  ],
+  "basis": "rule"
  },
  "SHW": {
   "group": "Coatings and specialty chemicals",
@@ -3720,6 +3960,18 @@
   "basis": "reviewed",
   "note": "Nucor is the only other steel maker."
  },
+ "STT": {
+  "group": "Asset Management & Custody Banks",
+  "tickers": [
+   "BNY",
+   "NTRS",
+   "FITB",
+   "TFC",
+   "HBAN"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Asset Management & Custody Banks; filled from the Financials sector by nearest industry code and size."
+ },
  "STX": {
   "group": "Data storage devices",
   "tickers": [
@@ -3775,6 +4027,18 @@
    "TXN"
   ],
   "basis": "reviewed"
+ },
+ "SYF": {
+  "group": "Consumer Finance",
+  "tickers": [
+   "AXP",
+   "COF",
+   "RKT",
+   "RJF",
+   "RF"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Consumer Finance; filled from the Financials sector by nearest industry code and size."
  },
  "SYK": {
   "group": "Orthopedics and medical devices",
@@ -3851,6 +4115,18 @@
    "KEYS"
   ],
   "basis": "reviewed"
+ },
+ "TFC": {
+  "group": "Diversified Banks",
+  "tickers": [
+   "PNC",
+   "USB",
+   "WFC",
+   "C",
+   "BAC",
+   "JPM"
+  ],
+  "basis": "rule"
  },
  "TGT": {
   "group": "Mass and discount retail",
@@ -4131,6 +4407,18 @@
   "basis": "reviewed",
   "note": "No listed equipment-rental peer is available; compared with distributors and equipment makers."
  },
+ "USB": {
+  "group": "Diversified Banks",
+  "tickers": [
+   "PNC",
+   "TFC",
+   "WFC",
+   "C",
+   "BAC",
+   "JPM"
+  ],
+  "basis": "rule"
+ },
  "V": {
   "group": "Payment networks and processors",
   "tickers": [
@@ -4333,6 +4621,18 @@
    "PPL"
   ],
   "basis": "reviewed"
+ },
+ "WFC": {
+  "group": "Diversified Banks",
+  "tickers": [
+   "C",
+   "BAC",
+   "JPM",
+   "USB",
+   "PNC",
+   "TFC"
+  ],
+  "basis": "rule"
  },
  "WM": {
   "group": "Waste and environmental services",
