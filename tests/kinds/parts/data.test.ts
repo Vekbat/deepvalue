@@ -339,9 +339,10 @@ describe("parts: saved members", () => {
     expect(fy.listedHoldings?.value).toBe(297_778 * M);
     expect(fy.listedHoldingsCost?.value).toBe(85_389 * M);
     expect(fy.cashAndTreasuries?.value).toBe(369_153 * M);
-    // The float as the 10-K states it ($176 billion); the tagged lines give 164,455m, named in the formula.
+    // The float as the 10-K states it ($176 billion), read from its text; the tagged lines give 164,455m, named in the note.
     expect(fy.insuranceFloat?.value).toBe(176_000 * M);
-    expect((fy.insuranceFloat!.source as { formula: string }).formula).toMatch(/the lines tagged give 164,455m$/);
+    expect(fy.insuranceFloat!.source).toMatchObject({ kind: "reported", tag: expect.stringMatching(/^text: "Float was approximately \$176 billion/) });
+    expect((fy.insuranceFloat!.source as { note: string }).note).toMatch(/the lines tagged give 164,455m$/);
     expect(fy.listedGainTaxRate?.value).toBeCloseTo(48_411 / (297_778 - 85_389), 12);
     expect(fy.underwritingEarnings?.value).toBeCloseTo(((7_258 + 9_020 + 5_428) / 3) * M, 0);
     expect(fy.insuranceOtherInvestments?.value).toBe(37_794 * M);
