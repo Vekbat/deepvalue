@@ -104,7 +104,7 @@ jobs:
                 echo '<details><summary>Failing tests</summary>'
                 echo
                 echo '```'
-                grep -E "FAIL |AssertionError" "$RUNNER_TEMP/test.txt" | head -80
+                sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/test.txt" | grep -E "FAIL |AssertionError" | head -80
                 echo '```'
                 echo '</details>'
                 echo
