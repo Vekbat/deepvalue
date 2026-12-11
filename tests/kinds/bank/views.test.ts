@@ -312,7 +312,7 @@ describe("the excess return tables", () => {
     const book = excessSummaryRows(jpm.results, jpm.snapshot.quote).find((row) => row.key === "book")!.cells![0]!;
     expect(book.source?.kind === "model" ? book.source.formula : "").toContain(TCE_DEFINITION);
     const capital = readFileSync(new URL("../../../src/components/tabs/bank/Capital.tsx", import.meta.url), "utf8");
-    expect(capital).toMatch(/\$\{TCE_DEFINITION\}/);
+    expect(capital).toMatch(/\{TCE_DEFINITION\}/);
   });
 });
 

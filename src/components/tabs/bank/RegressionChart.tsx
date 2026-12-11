@@ -19,7 +19,7 @@ const click = (id: string) => (): void => {
 };
 
 /**
- * Price to tangible book against ROTCE: a point for each peer, the least-squares line through them, and the company
+ * Price to tangible book against ROTCE: a point for each peer, the line of best fit through them, and the company
  * marked twice, where it trades and where the line puts it. Each point selects its row in the peer table.
  */
 export function RegressionChart({ view, ticker, own, tableId }: { view: BankCompsView; ticker: string; own: { x: number | null; y: number | null }; tableId: string }) {
@@ -35,6 +35,19 @@ export function RegressionChart({ view, ticker, own, tableId }: { view: BankComp
   const xTicks = ticks(x0, x1);
   const yTicks = ticks(y0, y1);
   const clampY = (y: number): number => Math.min(Math.max(top(y), 0), 100);
+  // A peer's name sits on the side of its point away from the line, so the dashed line never runs through it.
+  const line = g.line;
+  const onLine = (x: number): number | null => (line && line.x2 !== line.x1 ? line.y1 + ((line.y2 - line.y1) * (x - line.x1)) / (line.x2 - line.x1) : null);
+  const rising = line ? (line.y2 - line.y1) * (line.x2 - line.x1) >= 0 : true;
+  const labelSide = (point: { x: number; y: number }): string => {
+    const fitted = onLine(point.x);
+    const at = left(point.x);
+    if (fitted === null) return `top-1/2 -translate-y-1/2 ${at > 82 ? "right-full pr-0.5" : "left-full pl-0.5"}`;
+    // Above a rising line the clear side is up and to the left; below it, down and to the right (mirrored for a falling one).
+    const above = point.y >= fitted;
+    const leftward = at > 82 ? true : at < 12 ? false : above === rising;
+    return `${above ? "bottom-1/2" : "top-1/2"} ${leftward ? "right-1/2 pr-1" : "left-1/2 pl-1"}`;
+  };
 
   return (
     <figure aria-label="Price to tangible book against return on tangible common equity, peers and the company" className="grid grid-cols-[2.75rem_minmax(0,1fr)] gap-x-2">
@@ -64,7 +77,7 @@ export function RegressionChart({ view, ticker, own, tableId }: { view: BankComp
             style={{ left: `${left(point.x)}%`, top: `${clampY(point.y)}%` }}
           >
             <span className="absolute top-1/2 left-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-chart-context group-hover:bg-ink" />
-            <span className={`absolute top-1/2 -translate-y-1/2 text-note whitespace-nowrap text-ink-2 ${left(point.x) > 82 ? "right-full pr-0.5" : "left-full pl-0.5"}`}>{point.ticker}</span>
+            <span className={`absolute text-note whitespace-nowrap text-ink-2 ${labelSide(point)}`}>{point.ticker}</span>
           </button>
         ))}
         {g.own && (
@@ -84,7 +97,7 @@ export function RegressionChart({ view, ticker, own, tableId }: { view: BankComp
             style={{ left: `${left(ownX)}%`, top: `${clampY(ownY)}%` }}
           >
             <span className="absolute top-1/2 left-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-claret ring-2 ring-paper" />
-            <span className={`absolute top-1/2 -translate-y-1/2 text-note font-semibold whitespace-nowrap text-claret ${left(ownX) < 15 ? "left-full pl-1" : "right-full pr-1"}`}>{ticker}</span>
+            <span className={`absolute text-note font-semibold whitespace-nowrap text-claret ${labelSide({ x: ownX, y: ownY })}`}>{ticker}</span>
           </button>
         )}
       </div>
@@ -115,7 +128,7 @@ export function RegressionChart({ view, ticker, own, tableId }: { view: BankComp
         )}
         {g.line && (
           <span className="flex items-center gap-1.5">
-            <span aria-hidden className="inline-block h-px w-5 border-t border-dashed border-ink-2" /> Least-squares line
+            <span aria-hidden className="inline-block h-px w-5 border-t border-dashed border-ink-2" /> Line of best fit through the peers
           </span>
         )}
       </figcaption>

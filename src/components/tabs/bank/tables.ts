@@ -725,7 +725,7 @@ export function compsImpliedRows(view: BankCompsView, results: BankResults): She
       { key: `section-${id}`, label },
       {
         key: `${id}-multiple`,
-        label: `${label}: quartiles`,
+        label: "Quartiles",
         cells: [modelCell(r.statistics.lowerQuartile, "multiple", `Lower quartile of ${what}.`, 2), modelCell(r.statistics.median, "multiple", `Median of ${what}.`, 2), modelCell(r.statistics.upperQuartile, "multiple", `Upper quartile of ${what}.`, 2)],
       },
       {
@@ -849,7 +849,7 @@ export function precedentImpliedRows(results: BankResults, deals: KindDeal[]): S
       { key: `section-${id}`, label: `Deal ${label}` },
       {
         key: `${id}-multiple`,
-        label: `${label}: quartiles`,
+        label: "Quartiles",
         cells: [
           modelCell(r.statistics.lowerQuartile, "multiple", `Lower quartile of ${r.statistics.count} bank deals' ${label}.`, 2),
           modelCell(r.statistics.median, "multiple", `Median of ${r.statistics.count} bank deals' ${label}.`, 2),
@@ -1249,7 +1249,8 @@ export function chargeOffTable(results: BankResults): { columns: SheetColumn[]; 
         key: "rate",
         label: "Net charge-off rate",
         style: "total",
-        cells: h.rates.map((r) => ({ ...derivedCell(r.rate, "percent", "Net charge-offs ÷ average loans.", 2), base: h.peak?.fiscalYear === r.fiscalYear })),
+        // The peak year's column is set heavier (600), not reversed: reversal is kept for the cell that is the answer.
+        cells: h.rates.map((r) => derivedCell(r.rate, "percent", `Net charge-offs ÷ average loans.${h.peak?.fiscalYear === r.fiscalYear ? " The highest of these years: the stress is run at a multiple of it." : ""}`, 2)),
       },
     ],
   };

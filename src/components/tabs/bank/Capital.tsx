@@ -59,7 +59,12 @@ export function BankCapital() {
       <Exhibit
         lead
         title={leadTitle}
-        description={`Capital is the parent company's common equity tier 1 on the standardised approach, or the advanced where the filing says that binds (JPMorgan from 31 December 2025). Capital above the target the payout holds can be returned today; the excess return adds it to the value once, at face. ${TCE_DEFINITION}`}
+        description={
+          <span className="block max-w-[62ch]">
+            Capital is the parent company&rsquo;s common equity tier 1 (CET1) on the standardised approach, or the advanced where the filing says that binds (JPMorgan from 31 December 2025).
+            Capital above the target the payout holds can be returned today; the excess return adds it to the value once, at face. {TCE_DEFINITION}
+          </span>
+        }
         source={filings}
       >
         <div className="mb-3 max-w-[78ch]">
@@ -76,7 +81,9 @@ export function BankCapital() {
 
       {tables.history.rows.length > 0 && (
         <Exhibit title={historyTitle} description="The target is the larger of the bank's own three-year average CET1 ratio less half a point, a 10% floor, and the regulator's requirement." source={filings}>
-          <Sheet startAtEnd id="bank-capital-history" caption="CET1 ratio by fiscal year" columns={tables.history.columns} rows={tables.history.rows} />
+          <div className="max-w-[44rem]">
+            <Sheet startAtEnd id="bank-capital-history" caption="CET1 ratio by fiscal year" columns={tables.history.columns} rows={tables.history.rows} />
+          </div>
         </Exhibit>
       )}
 
@@ -105,7 +112,7 @@ export function BankCapital() {
             <Notice>{results.stress.lender ? `No credit stress: ${results.stress.missing.charAt(0).toLowerCase()}${results.stress.missing.slice(1)}` : results.stress.missing}</Notice>
           </div>
         ) : (
-          <div className="space-y-6">
+          <div className="max-w-[44rem] space-y-6">
             {tables.charge.rows.length > 0 && (
               <div>
                 <h3 className="mb-1.5 font-semibold">Net charge-offs over average loans; the peak of the last five years is heavier</h3>

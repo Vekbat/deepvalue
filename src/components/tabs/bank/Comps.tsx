@@ -122,11 +122,11 @@ export function BankComps() {
         id="bank-comps-line"
         title={
           line
-            ? `Across ${line.fit.points.length} peers, each point of ROTCE is worth ${multiple(Math.abs(line.fit.slope) / 100, 2)} ${line.fit.slope >= 0 ? "more" : "less"} tangible book (R² ${line.fit.rSquared.toFixed(2)})${line.residual !== null ? `; ${company.identity.ticker} trades ${multiple(Math.abs(line.residual), 2)} ${line.residual >= 0 ? "above" : "below"} the line` : ""}`
+            ? `Across ${line.fit.points.length} peers, each point of ROTCE is worth ${multiple(Math.abs(line.fit.slope) / 100, 2)} ${line.fit.slope >= 0 ? "more" : "less"} tangible book, and the line explains ${percent(line.fit.rSquared, 0)} of the spread in P/TBV${line.residual !== null ? `; ${company.identity.ticker} trades ${multiple(Math.abs(line.residual), 2)} ${line.residual >= 0 ? "above" : "below"} the line` : ""}`
             : "Too few peers have both a P/TBV and a ROTCE for a line: four are needed"
         }
         description="A bank's multiple of tangible book is earned by the return it makes on it. Select a point to see its figures in the peer table."
-        source={`Source: ${filings}. The line is the least-squares fit of P/TBV on ROTCE through the peers; ${company.identity.ticker} is not in the fit.`}
+        source={`Source: ${filings}. The line is the line of best fit of P/TBV on ROTCE through the peers; ${company.identity.ticker} is not in the fit.`}
       >
         <div className="max-w-[52rem]">
           <RegressionChart view={view} ticker={company.identity.ticker} own={{ x: results.figures?.rotce.returnOnBook ?? null, y: ownPtbv }} tableId={PEERS_TABLE} />
@@ -176,7 +176,7 @@ export function BankComps() {
             <Notice tone="error">{problem}</Notice>
           </div>
         )}
-        <Sheet startAtEnd id={PEERS_TABLE} caption="Peers and their multiples" unit="$; multiples" columns={PEER_COLUMNS} rows={rows} />
+        <Sheet startAtEnd id={PEERS_TABLE} caption="Peers and their multiples" unit="$ per share; multiples" columns={PEER_COLUMNS} rows={rows} />
       </Exhibit>
     </>
   );
