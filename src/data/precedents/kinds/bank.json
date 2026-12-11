@@ -1,1 +1,608 @@
-[]
+[
+ {
+  "id": "bank-0001028918-2025-04-23",
+  "kind": "bank",
+  "target": "Pacific Premier Bancorp",
+  "targetTicker": "PPBI",
+  "acquirer": "Columbia Banking System",
+  "announced": "2025-04-23",
+  "filing": {
+   "cik": "0001028918",
+   "accession": "0001193125-25-141461",
+   "form": "DEFM14A",
+   "filed": "2025-06-16",
+   "url": "https://www.sec.gov/Archives/edgar/data/1028918/000119312525141461/d85421ddefm14a.htm"
+  },
+  "equityValue": 2000000000,
+  "multiples": {
+   "priceToTangibleBook": 0.99,
+   "priceEarnings": 13.7,
+   "coreDepositPremium": 0
+  },
+  "quotes": [
+   {
+    "metric": "equityValue",
+    "words": "PSC calculated an aggregate implied transaction value of approximately $2.0 billion and an implied purchase price per share of $20.83"
+   },
+   {
+    "metric": "priceToTangibleBook",
+    "words": "Transaction Price Per Share / March 31, 2025 Tangible Book Value Per Share 99 %"
+   },
+   {
+    "metric": "priceEarnings",
+    "words": "Transaction Price Per Share / LTM GAAP Earnings Per Share 13.7x"
+   },
+   {
+    "metric": "coreDepositPremium",
+    "words": "Core Deposit Premium 2 (0.0 %)"
+   }
+  ]
+ },
+ {
+  "id": "bank-0000846901-2022-09-27",
+  "kind": "bank",
+  "target": "Lakeland Bancorp",
+  "targetTicker": "LBAI",
+  "acquirer": "Provident Financial Services",
+  "announced": "2022-09-27",
+  "filing": {
+   "cik": "0000846901",
+   "accession": "0001193125-22-310265",
+   "form": "DEFM14A",
+   "filed": "2022-12-22",
+   "url": "https://www.sec.gov/Archives/edgar/data/846901/000119312522310265/d411594ddefm14a.htm"
+  },
+  "equityValue": 1270000000,
+  "multiples": {
+   "priceToTangibleBook": 1.55,
+   "priceEarnings": 12.5,
+   "coreDepositPremium": 0.058
+  },
+  "quotes": [
+   {
+    "metric": "equityValue",
+    "words": "Piper Sandler calculated an aggregate implied transaction value of approximately $1.27 billion and an implied purchase price per share of $19.37"
+   },
+   {
+    "metric": "priceToTangibleBook",
+    "words": "Transaction Price Per Share / Tangible Book Value Per Share 155%"
+   },
+   {
+    "metric": "priceEarnings",
+    "words": "Transaction Price Per Share / LTM earnings per Share 12.5x"
+   },
+   {
+    "metric": "coreDepositPremium",
+    "words": "Tangible Book Premium / Core Deposit Premium 2 5.8%"
+   }
+  ]
+ },
+ {
+  "id": "bank-0001594012-2021-07-28",
+  "kind": "bank",
+  "target": "Investors Bancorp",
+  "targetTicker": "ISBC",
+  "acquirer": "Citizens Financial Group",
+  "announced": "2021-07-28",
+  "filing": {
+   "cik": "0001594012",
+   "accession": "0001193125-21-294203",
+   "form": "DEFM14A",
+   "filed": "2021-10-07",
+   "url": "https://www.sec.gov/Archives/edgar/data/1594012/000119312521294203/d236885ddefm14a.htm"
+  },
+  "equityValue": 3632000000,
+  "multiples": {
+   "priceToTangibleBook": 1.33,
+   "priceEarnings": 11.9,
+   "coreDepositPremium": 0.05
+  },
+  "quotes": [
+   {
+    "metric": "equityValue",
+    "words": "Piper Sandler calculated an aggregate implied transaction value of approximately $3,632 million and an implied purchase price per share of $14.63"
+   },
+   {
+    "metric": "priceToTangibleBook",
+    "words": "Transaction Price Per Share / Tangible Book Value Per Share 133 %"
+   },
+   {
+    "metric": "priceEarnings",
+    "words": "Transaction Price Per Share / LTM Earnings Per Share 11.9 x"
+   },
+   {
+    "metric": "coreDepositPremium",
+    "words": "Core Deposit Premium 2 5.0 %"
+   }
+  ]
+ },
+ {
+  "id": "bank-0001033012-2021-04-26",
+  "kind": "bank",
+  "target": "Flagstar Bancorp",
+  "targetTicker": "FBC",
+  "acquirer": "New York Community Bancorp",
+  "announced": "2021-04-26",
+  "filing": {
+   "cik": "0001033012",
+   "accession": "0001193125-21-200556",
+   "form": "DEFM14A",
+   "filed": "2021-06-25",
+   "url": "https://www.sec.gov/Archives/edgar/data/1033012/000119312521200556/d125734ddefm14a.htm"
+  },
+  "equityValue": 2600000000,
+  "multiples": {
+   "priceToTangibleBook": 1.15,
+   "priceEarnings": 4.2,
+   "coreDepositPremium": 0.022
+  },
+  "quotes": [
+   {
+    "metric": "equityValue",
+    "words": "Piper Sandler calculated an aggregate implied transaction value of approximately $2.6 billion and an implied purchase price per share of $48.14"
+   },
+   {
+    "metric": "priceToTangibleBook",
+    "words": "Transaction Price Per Share / Tangible Book Value per Share 115 %"
+   },
+   {
+    "metric": "priceEarnings",
+    "words": "Transaction Price Per Share / LTM EPS 4.2 x"
+   },
+   {
+    "metric": "coreDepositPremium",
+    "words": "Core Deposit Premium 1 2.2 %"
+   }
+  ]
+ },
+ {
+  "id": "bank-0001070154-2021-04-19",
+  "kind": "bank",
+  "target": "Sterling Bancorp",
+  "targetTicker": "STL",
+  "acquirer": "Webster Financial",
+  "announced": "2021-04-19",
+  "filing": {
+   "cik": "0001070154",
+   "accession": "0001140361-21-023758",
+   "form": "DEFM14A",
+   "filed": "2021-07-08",
+   "url": "https://www.sec.gov/Archives/edgar/data/1070154/000114036121023758/nt10023441x6_defm14a.htm"
+  },
+  "equityValue": 5119000000,
+  "multiples": {
+   "priceToTangibleBook": 1.91,
+   "priceEarnings": 22.9,
+   "coreDepositPremium": 0.113
+  },
+  "quotes": [
+   {
+    "metric": "equityValue",
+    "words": "Piper Sandler calculated an implied purchase price per share of $26.56 and an aggregate implied transaction value of approximately $5,119 million"
+   },
+   {
+    "metric": "priceToTangibleBook",
+    "words": "Transaction Price / Sterling Tangible Book Value per Share 191%"
+   },
+   {
+    "metric": "priceEarnings",
+    "words": "Transaction Price / Sterling LTM Earnings per Share 22.9x"
+   },
+   {
+    "metric": "coreDepositPremium",
+    "words": "Tangible Book Premium / Sterling Core Deposits (CDs $100K) 11.3%"
+   }
+  ]
+ },
+ {
+  "id": "bank-0001378946-2021-02-22",
+  "kind": "bank",
+  "target": "People's United Financial",
+  "targetTicker": "PBCT",
+  "acquirer": "M&T Bank",
+  "announced": "2021-02-22",
+  "filing": {
+   "cik": "0001378946",
+   "accession": "0001193125-21-129023",
+   "form": "DEFM14A",
+   "filed": "2021-04-23",
+   "url": "https://www.sec.gov/Archives/edgar/data/1378946/000119312521129023/d154318ddefm14a.htm"
+  },
+  "equityValue": 7518600000,
+  "multiples": {
+   "priceToTangibleBook": 1.64,
+   "priceEarnings": 13.7,
+   "coreDepositPremium": 0.061
+  },
+  "quotes": [
+   {
+    "metric": "equityValue",
+    "words": "KBW utilized an implied transaction value for the merger of $17.70 per outstanding share of People's United common stock, or approximately $7,518.6 million in the aggregate"
+   },
+   {
+    "metric": "priceToTangibleBook",
+    "words": "Selected Transactions M&T / People's United 25 th Percentile Median Average 75 th Percentile Price / Tangible Book Value per Share 1.64x"
+   },
+   {
+    "metric": "priceEarnings",
+    "words": "Price / Forward EPS 13.7x"
+   },
+   {
+    "metric": "coreDepositPremium",
+    "words": "Core Deposit Premium 6.1 %"
+   }
+  ]
+ },
+ {
+  "id": "bank-0000019612-2020-12-13",
+  "kind": "bank",
+  "target": "TCF Financial",
+  "targetTicker": "TCF",
+  "acquirer": "Huntington Bancshares",
+  "announced": "2020-12-13",
+  "filing": {
+   "cik": "0000019612",
+   "accession": "0001140361-21-005227",
+   "form": "DEFM14A",
+   "filed": "2021-02-17",
+   "url": "https://www.sec.gov/Archives/edgar/data/19612/000114036121005227/nt10018604x7_defm14a.htm"
+  },
+  "equityValue": 5975900000,
+  "multiples": {
+   "priceToTangibleBook": 1.48,
+   "priceEarnings": 14.1,
+   "coreDepositPremium": 0.055
+  },
+  "quotes": [
+   {
+    "metric": "equityValue",
+    "words": "KBW utilized an implied transaction value for the merger of $38.83 per outstanding share of TCF common stock, or approximately $5,975.9 million in the aggregate"
+   },
+   {
+    "metric": "priceToTangibleBook",
+    "words": "Huntington / TCF Selected Transactions 25 th Percentile Average Median 75 th Percentile Price / Tangible Book Value per Share 1.48x"
+   },
+   {
+    "metric": "priceEarnings",
+    "words": "Price / Forward EPS 14.1x"
+   },
+   {
+    "metric": "coreDepositPremium",
+    "words": "Core Deposit Premium 5.5%"
+   }
+  ]
+ },
+ {
+  "id": "bank-0001171825-2020-10-16",
+  "kind": "bank",
+  "target": "CIT Group",
+  "targetTicker": "CIT",
+  "acquirer": "First Citizens BancShares",
+  "announced": "2020-10-16",
+  "filing": {
+   "cik": "0001171825",
+   "accession": "0001140361-20-029429",
+   "form": "DEFM14A",
+   "filed": "2020-12-23",
+   "url": "https://www.sec.gov/Archives/edgar/data/1171825/000114036120029429/nt10016461x5_defm14a.htm"
+  },
+  "equityValue": 2200000000,
+  "multiples": {
+   "priceToTangibleBook": 0.433,
+   "priceEarnings": 9.4,
+   "coreDepositPremium": -0.072
+  },
+  "quotes": [
+   {
+    "metric": "equityValue",
+    "words": "Piper Sandler calculated an aggregate implied transaction value of approximately $2.2 billion and an implied purchase price per share of $21.64"
+   },
+   {
+    "metric": "priceToTangibleBook",
+    "words": "Transaction Price / Tangible Book Value per Share 43.3%"
+   },
+   {
+    "metric": "priceEarnings",
+    "words": "Transaction Price / 2021E Mean Consensus Earnings per Share (2) 9.4x"
+   },
+   {
+    "metric": "coreDepositPremium",
+    "words": "Tangible Book Premium / Core Deposits (Excluding CDs $100K) (4) (7.2%)"
+   }
+  ]
+ },
+ {
+  "id": "bank-0000933141-2019-11-04",
+  "kind": "bank",
+  "target": "IBERIABANK",
+  "targetTicker": "IBKC",
+  "acquirer": "First Horizon National",
+  "announced": "2019-11-04",
+  "filing": {
+   "cik": "0000933141",
+   "accession": "0000930413-20-000822",
+   "form": "DEFM14A",
+   "filed": "2020-03-19",
+   "url": "https://www.sec.gov/Archives/edgar/data/933141/000093041320000822/c95432_defm14a.htm"
+  },
+  "equityValue": null,
+  "multiples": {
+   "priceToTangibleBook": 1.42,
+   "priceEarnings": 11
+  },
+  "quotes": [
+   {
+    "metric": "priceToTangibleBook",
+    "words": "Price / September 30, 2019 Tangible Book Value per Share 1.42x"
+   },
+   {
+    "metric": "priceEarnings",
+    "words": "Based on Street Estimates Based on Internal Estimates Price / 2019 Earnings per Share 10.5x 10.6x Price / 2020 Earnings per Share 11.0x"
+   }
+  ]
+ },
+ {
+  "id": "bank-0000750556-2019-02-07",
+  "kind": "bank",
+  "target": "SunTrust Banks",
+  "targetTicker": "STI",
+  "acquirer": "BB&T",
+  "announced": "2019-02-07",
+  "filing": {
+   "cik": "0000750556",
+   "accession": "0001193125-19-176596",
+   "form": "DEFM14A",
+   "filed": "2019-06-19",
+   "url": "https://www.sec.gov/Archives/edgar/data/750556/000119312519176596/d748103ddefm14a.htm"
+  },
+  "equityValue": null,
+  "multiples": {
+   "priceToTangibleBook": 1.8,
+   "priceEarnings": 10.8
+  },
+  "quotes": [
+   {
+    "metric": "priceToTangibleBook",
+    "words": "SunTrust February 4, 2019 Closing Price of $59.44 Implied Value of Merger Consideration of $63.56 Price/December 31, 2018 TBV per share 1.7x 1.8x"
+   },
+   {
+    "metric": "priceEarnings",
+    "words": "Implied Multiples Management Forecasts IBES Median Estimates SunTrust February 4, 2019 Closing Price of $59.44 Implied Value of Merger Consideration of $63.56 SunTrust February 4, 2019 Closing Price of $59.44 Implied Value of Merger Consideration of $63.56 Price/2019E EPS 9.9x 10.6x 10.1x 10.8x"
+   }
+  ]
+ },
+ {
+  "id": "bank-0001476651-2018-07-24",
+  "kind": "bank",
+  "target": "FCB Financial Holdings",
+  "targetTicker": "FCB",
+  "acquirer": "Synovus Financial",
+  "announced": "2018-07-24",
+  "filing": {
+   "cik": "0001476651",
+   "accession": "0001140361-18-041495",
+   "form": "DEFM14A",
+   "filed": "2018-10-29",
+   "url": "https://www.sec.gov/Archives/edgar/data/1476651/000114036118041495/s002405x9_defm14a.htm"
+  },
+  "equityValue": 2846000000,
+  "multiples": {
+   "priceToTangibleBook": 2.26,
+   "priceEarnings": 15.7,
+   "coreDepositPremium": 0.241
+  },
+  "quotes": [
+   {
+    "metric": "equityValue",
+    "words": "calculated a per share implied transaction price of $57.61, and an aggregate implied transaction value of $2,846 million"
+   },
+   {
+    "metric": "priceToTangibleBook",
+    "words": "Implied Transaction Price / June 30, 2018 Tangible Book Value Per Share: 226 %"
+   },
+   {
+    "metric": "priceEarnings",
+    "words": "Implied Transaction Price / 2018E Earnings Per Share: 15.7 x"
+   },
+   {
+    "metric": "coreDepositPremium",
+    "words": "Tangible Book Premium / Core Deposits (2) : 24.1 %"
+   }
+  ]
+ },
+ {
+  "id": "bank-0001139812-2018-05-21",
+  "kind": "bank",
+  "target": "MB Financial",
+  "targetTicker": "MBFI",
+  "acquirer": "Fifth Third Bancorp",
+  "announced": "2018-05-21",
+  "filing": {
+   "cik": "0001139812",
+   "accession": "0001193125-18-238250",
+   "form": "DEFM14A",
+   "filed": "2018-08-03",
+   "url": "https://www.sec.gov/Archives/edgar/data/1139812/000119312518238250/d592854ddefm14a.htm"
+  },
+  "equityValue": 4653000000,
+  "multiples": {
+   "priceToTangibleBook": 2.71,
+   "priceEarnings": 19.2,
+   "coreDepositPremium": 0.224
+  },
+  "quotes": [
+   {
+    "metric": "equityValue",
+    "words": "Sandler O'Neill calculated an implied purchase price per share of $54.20, or an aggregate implied transaction value of approximately $4.653 billion"
+   },
+   {
+    "metric": "priceToTangibleBook",
+    "words": "Implied Purchase Price Per Share / March 31, 2018 Tangible Book Value Per Share 271 %"
+   },
+   {
+    "metric": "priceEarnings",
+    "words": "Implied Purchase Price Per Share / Median Consensus Analyst 2018E Earnings Per Share 19.2 x"
+   },
+   {
+    "metric": "coreDepositPremium",
+    "words": "Tangible Book Premium / Core Deposits ( Core Deposit Premium ) 22.4 %"
+   }
+  ]
+ },
+ {
+  "id": "bank-0001479750-2017-05-04",
+  "kind": "bank",
+  "target": "Capital Bank Financial",
+  "targetTicker": "CBF",
+  "acquirer": "First Horizon National",
+  "announced": "2017-05-04",
+  "filing": {
+   "cik": "0001479750",
+   "accession": "0000930413-17-002734",
+   "form": "DEFM14A",
+   "filed": "2017-07-31",
+   "url": "https://www.sec.gov/Archives/edgar/data/1479750/000093041317002734/c89013_defm14a.htm"
+  },
+  "equityValue": 2160000000,
+  "multiples": {
+   "priceToTangibleBook": 2.01,
+   "priceEarnings": 27.8,
+   "coreDepositPremium": 0.156
+  },
+  "quotes": [
+   {
+    "metric": "equityValue",
+    "words": "Sandler O'Neill calculated an implied transaction price per share of $40.38, or an aggregate implied transaction value of approximately $2.16 billion"
+   },
+   {
+    "metric": "priceToTangibleBook",
+    "words": "Implied Transaction Price / March 31, 2017 Tangible Book Value Per Share 201 %"
+   },
+   {
+    "metric": "priceEarnings",
+    "words": "Implied Transaction Price / LTM Earnings Per Share 27.8 x"
+   },
+   {
+    "metric": "coreDepositPremium",
+    "words": "Tangible Book Premium / Core Deposits (2) 15.6 %"
+   }
+  ]
+ },
+ {
+  "id": "bank-0000889936-2017-03-30",
+  "kind": "bank",
+  "target": "PrivateBancorp",
+  "targetTicker": "PVTB",
+  "acquirer": "Canadian Imperial Bank of Commerce",
+  "announced": "2017-03-30",
+  "filing": {
+   "cik": "0000889936",
+   "accession": "0001047469-17-002540",
+   "form": "DEFM14A",
+   "filed": "2017-04-12",
+   "url": "https://www.sec.gov/Archives/edgar/data/889936/000104746917002540/a2231789zdefm14a.htm"
+  },
+  "equityValue": 4950000000,
+  "multiples": {
+   "priceToTangibleBook": 2.65,
+   "priceEarnings": 23.5,
+   "coreDepositPremium": 0.234
+  },
+  "quotes": [
+   {
+    "metric": "equityValue",
+    "words": "based on an aggregate transaction value of approximately $4.95 billion, or a transaction price per share of approximately $60.50"
+   },
+   {
+    "metric": "priceToTangibleBook",
+    "words": "Transaction Price / December 31, 2016 Tangible Book Value Per Share 265 %"
+   },
+   {
+    "metric": "priceEarnings",
+    "words": "Transaction Price / LTM Earnings Per Share 23.5x"
+   },
+   {
+    "metric": "coreDepositPremium",
+    "words": "Tangible Book Premium / Core Deposits(2) 23.4 %"
+   }
+  ]
+ },
+ {
+  "id": "bank-0000910322-2017-03-07",
+  "kind": "bank",
+  "target": "Astoria Financial",
+  "targetTicker": "AF",
+  "acquirer": "Sterling Bancorp",
+  "announced": "2017-03-07",
+  "filing": {
+   "cik": "0000910322",
+   "accession": "0001571049-17-004184",
+   "form": "DEFM14A",
+   "filed": "2017-05-01",
+   "url": "https://www.sec.gov/Archives/edgar/data/910322/000157104917004184/t1701346_defm14a.htm"
+  },
+  "equityValue": 2235931233,
+  "multiples": {
+   "priceToTangibleBook": 1.59,
+   "priceEarnings": 35.5,
+   "coreDepositPremium": 0.099
+  },
+  "quotes": [
+   {
+    "metric": "equityValue",
+    "words": "calculated an implied transaction value per share of $22.01 and aggregate implied transaction value of $2,235,931,233"
+   },
+   {
+    "metric": "priceToTangibleBook",
+    "words": "Transaction Price / December 31, 2016 Tangible Book Value Per Share 159 %"
+   },
+   {
+    "metric": "priceEarnings",
+    "words": "Transaction Price / Last Twelve Months (\"LTM\") Ended December 31, 2016 Earnings Per Share 35.5 x"
+   },
+   {
+    "metric": "coreDepositPremium",
+    "words": "Tangible Book Premium / Core Deposits (1) 9.9 %"
+   }
+  ]
+ },
+ {
+  "id": "bank-0000354869-2016-01-26",
+  "kind": "bank",
+  "target": "FirstMerit",
+  "targetTicker": "FMER",
+  "acquirer": "Huntington Bancshares",
+  "announced": "2016-01-26",
+  "filing": {
+   "cik": "0000354869",
+   "accession": "0001193125-16-567522",
+   "form": "DEFM14A",
+   "filed": "2016-04-29",
+   "url": "https://www.sec.gov/Archives/edgar/data/354869/000119312516567522/d187230ddefm14a.htm"
+  },
+  "equityValue": 3410000000,
+  "multiples": {
+   "priceToTangibleBook": 1.67,
+   "priceEarnings": 15.3,
+   "coreDepositPremium": 0.071
+  },
+  "quotes": [
+   {
+    "metric": "equityValue",
+    "words": "based on an aggregate implied transaction value of approximately $3.41 billion, or a transaction price per share of approximately $20.48"
+   },
+   {
+    "metric": "priceToTangibleBook",
+    "words": "Transaction price/Tangible book value per share 167 %"
+   },
+   {
+    "metric": "priceEarnings",
+    "words": "FirstMerit / Huntington Precedent Transactions High Precedent Transactions Low Precedent Transactions Mean Precedent Transactions Median Transaction price/LTM earnings per share 15.3 x"
+   },
+   {
+    "metric": "coreDepositPremium",
+    "words": "Core deposit premium (1) 7.1 %"
+   }
+  ]
+ }
+]
