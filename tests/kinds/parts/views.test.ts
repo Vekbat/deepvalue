@@ -513,6 +513,13 @@ describe("KKR's carry pool (banker item c)", () => {
   });
 });
 
+describe("Berkshire's stated float (banker item b)", () => {
+  it("is labelled as stated, approximately, in the holdings by year", () => {
+    const row = holdingsTable(byTicker("BRK-B").snapshot.financials).rows.find((r) => r.key === "insuranceFloat")!;
+    expect(row.label).toBe("Insurance float, as stated (approximately)");
+  });
+});
+
 describe("the parts workbook", () => {
   it.each(PARTS_TICKERS)("%s: the live formulas give the engine's value, and each part's", (ticker) => {
     const c = byTicker(ticker);

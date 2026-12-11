@@ -173,7 +173,8 @@ const HOLDING_LINES: { key: string; label: string; style?: SheetRow["style"] }[]
   { key: "listedHoldingsCost", label: "At cost", style: "indent" },
   { key: "cashAndTreasuries", label: "Cash and US Treasury bills" },
   { key: "insuranceOtherInvestments", label: "The insurers' other investments at book" },
-  { key: "insuranceFloat", label: "Insurance float", style: "total" },
+  // The float as the MD&A states it, to the nearest billion ("approximately"): read from the filing, not worked.
+  { key: "insuranceFloat", label: "Insurance float, as stated (approximately)", style: "total" },
 ];
 
 /** The holdings and the float by fiscal year (and the last twelve months), each as filed or derived, with the share of the investments the float funds. */
