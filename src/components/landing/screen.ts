@@ -33,6 +33,8 @@ export interface ScreenRow {
   value: number | null;
   /** The method that gives the value, in a word or two ("DCF", "Excess return"); null for a company that does not open. */
   method: string | null;
+  /** Base-case values in dollars per share, on the same assumptions as the headline. */
+  valuation?: { dcf: number | null; evEbitda: number | null; priceEarnings: number | null; review: string | null };
   /** The value against the price: 0.1 is a value 10% above the price. */
   gap: number | null;
   evEbitda: number | null;

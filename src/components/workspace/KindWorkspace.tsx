@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { KindCompanyBar } from "@/components/shell/KindCompanyBar";
-import { Rail, ShellFoot, type ViewLink } from "@/components/shell/Rail";
+import { MarketHeader, Rail, ShellFoot, type ViewLink } from "@/components/shell/Rail";
 import { useShell } from "@/components/shell/ShellContext";
 import { Leader, SourcesColumn } from "@/components/shell/SourcesPanel";
 import { KIND_VIEWS, type ViewId } from "@/components/tabs/kinds";
@@ -123,17 +123,16 @@ function Frame({ initialView }: { initialView: ViewId }) {
   const Memo = views.memo;
 
   return (
-    <div ref={rootRef} className="relative grid min-h-dvh grid-cols-[14.5rem_minmax(0,1fr)_18.75rem] max-[73.75rem]:grid-cols-[14.5rem_minmax(0,1fr)] max-[47.5rem]:grid-cols-1">
+    <div ref={rootRef} className="valuation-shell">
       <a href="#work" className="sr-only z-50 rounded-control bg-paper px-3 py-2 font-semibold text-ink focus:not-sr-only focus:fixed focus:top-2 focus:left-2">
         Skip to the work
       </a>
-      <div className="sticky top-0 z-30 h-dvh max-[47.5rem]:static max-[47.5rem]:h-auto">
-        <Rail views={links} current={view} onSelect={selectView} dataLines={dataLines} />
+      <MarketHeader valuation />
+      <div ref={barRef} className="valuation-head">
+        <KindCompanyBar />
+        <Rail views={links} current={view} onSelect={selectView} />
       </div>
       <div className="min-w-0">
-        <div ref={barRef} className="sticky top-0 z-20 max-[47.5rem]:static">
-          <KindCompanyBar />
-        </div>
         <main id="work" ref={scrollRef} className="px-6 pt-5 pb-10 max-[73.75rem]:pb-[calc(max(var(--sheet-h,0px),2.5rem)+1.5rem)] max-[47.5rem]:px-4 max-[47.5rem]:pt-3">
           {view === "overview" && <Overview onOpen={selectView} />}
           {view === "financials" && <Financials />}
@@ -143,7 +142,7 @@ function Frame({ initialView }: { initialView: ViewId }) {
           {view === "lbo" && <Tool />}
           {view === "memo" && <Memo />}
         </main>
-        <footer className="on-shell hidden bg-shell px-2 py-4 text-shell-ink max-[47.5rem]:block">
+        <footer className="on-shell bg-shell px-4 py-4 text-shell-ink max-[73.75rem]:pb-20">
           <ShellFoot dataLines={dataLines} />
         </footer>
       </div>

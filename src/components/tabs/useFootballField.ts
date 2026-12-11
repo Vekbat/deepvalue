@@ -17,11 +17,10 @@ const COUNT_WORD: Record<number, string> = { 3: "Three", 4: "Four", 5: "Five" };
  * The football field for the open company: a bar for every method that has a
  * result, a reason for every one that has none, and the takeaway title that
  * says what the bars show. Shared by the Overview and the landing page's tear
- * sheet, so both say the same thing about the same numbers. The Overview draws the base case; the landing page draws
- * the case its reader picked, so the bars move with the table beside them.
+ * sheet. Each caller supplies the case its reader picked.
  */
 export function useFootballField(valuationCase: ValuationCase = "base"): { field: FootballField; titleFor: (shown: FootballField) => string; lens: HeadlineLens } {
-  const { company, quote, results, comps, precedents, lens: companyLens, financials } = useWorkspace();
+  const { company, quote, results, comps, precedents } = useWorkspace();
   const deals = useWorkspaceState((state) => state.inputs.deals);
   const name = company.identity.name;
 
@@ -72,20 +71,7 @@ export function useFootballField(valuationCase: ValuationCase = "base"): { field
     return buildFootballField({ ranges: [...ranges, ...relative.ranges], missing: [...missing, ...relative.missing], sharePrice: quote?.price ?? null });
   }, [quote, dcfWorks, base, range, rangeBasis, sponsor, comps, precedents, deals]);
 
-  // Where the headline leads: the comparables for a utility, managed care, a company under review, negative EBITDA
-  // or a DCF resting more than 90% on its terminal value; the DCF otherwise, or where the comparables give no positive
-  // value; nothing where neither does.
-  const ltmEbitda = (financials.ltm.incomeStatement ?? latest(financials.annual.incomeStatements))?.ebitda ?? null;
-  const terminalShare = dcf.terminalValue.tvAsPctOfEV;
-  const lens = useMemo(
-    () =>
-      headlineWithComps(
-        companyLens,
-        { ltmEbitda, terminalShare: Number.isFinite(terminalShare) ? terminalShare : null, dcfValue: Number.isFinite(base) ? base : null },
-        comps.result.implied,
-      ),
-    [companyLens, ltmEbitda, terminalShare, base, comps],
-  );
+  const lens = useValuationLead(valuationCase);
 
   /** The takeaway for the bars on show: with more than two methods it speaks for all of them. Sample bars are not methods. */
   const titleFor = (shown: FootballField): string => {
@@ -129,4 +115,31 @@ export function useFootballField(valuationCase: ValuationCase = "base"): { field
   };
 
   return { field, titleFor, lens };
+}
+
+export function useValuationLead(valuationCase: ValuationCase) {
+  const { results, comps, lens: companyLens, financials } = useWorkspace();
+  const dcf = results.dcf[valuationCase];
+  const base = dcf.impliedSharePrice;
+  // Where the headline leads: the comparables for a utility, managed care, a company under review, negative EBITDA
+  // or a DCF resting more than 90% on its terminal value; the DCF otherwise, or where the comparables give no positive
+  // value; nothing where neither does.
+  const ltmEbitda = (financials.ltm.incomeStatement ?? latest(financials.annual.incomeStatements))?.ebitda ?? null;
+  const terminalShare = dcf.terminalValue.tvAsPctOfEV;
+  const lens = useMemo(
+    () =>
+      headlineWithComps(
+        companyLens,
+        { ltmEbitda, terminalShare: Number.isFinite(terminalShare) ? terminalShare : null, dcfValue: Number.isFinite(base) ? base : null },
+        comps.result.implied,
+      ),
+    [companyLens, ltmEbitda, terminalShare, base, comps],
+  );
+
+  return lens;
+}
+
+export function valuationCell(lens: HeadlineLens, valuationCase: ValuationCase) {
+  if (lens.lead === "none") return null;
+  return lens.lead === "comps" ? `overview-relative/comps-${lens.multiple}/mid` : `overview-methods/dcfPerShare/${valuationCase}`;
 }

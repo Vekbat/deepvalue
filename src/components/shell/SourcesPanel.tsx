@@ -69,7 +69,7 @@ const OP_WORD: Record<NonNullable<Term["op"]>, string> = { "+": "plus", "−": "
  * the foot when a figure is selected, with a bar naming it until then. While the sheet is open its height is given to
  * the page as scroll padding, so a figure moved to by keyboard or chosen near the foot is never left under it.
  */
-export function SourcesColumn({ headline, readOnly = false }: { headline: string | null; readOnly?: boolean }) {
+export function SourcesColumn({ headline, readOnly = false, overview }: { headline: string | null; readOnly?: boolean; overview?: React.ReactNode }) {
   const hasSelection = useSelection((state) => state.selected !== null);
   const sheet = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -103,7 +103,7 @@ export function SourcesColumn({ headline, readOnly = false }: { headline: string
           hasSelection ? "" : "max-[73.75rem]:hidden"
         }`}
       >
-        <SourcesPanel readOnly={readOnly} />
+        {!hasSelection && overview ? overview : <SourcesPanel readOnly={readOnly} />}
       </div>
       {/* The bar stays under the sheet, so the foot of the screen is never empty while the sheet arrives; covered, it is out of reach. */}
       <SourcesDock headline={headline} covered={hasSelection} />

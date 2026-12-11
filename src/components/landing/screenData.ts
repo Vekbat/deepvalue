@@ -150,6 +150,12 @@ async function build(): Promise<ScreenRow[]> {
       price,
       marketCap: price !== null && multiples && finite(multiples.dilutedShares) ? Math.round((price * multiples.dilutedShares) / 1e6) * 1e6 : null,
       value: round(value, 2),
+      valuation: {
+        dcf: results.dcf.base.projectedFinancials.length ? round(headline.dcf, 2) : null,
+        evEbitda: round(comps.result.implied.find((r) => r.kind === "evEbitda")?.mid.perShare ?? null, 2),
+        priceEarnings: round(comps.result.implied.find((r) => r.kind === "priceEarnings")?.mid.perShare ?? null, 2),
+        review: entry.review ?? null,
+      },
       method: headline.lead === "comps" ? (headline.multiple === "priceEarnings" ? "Peer P/E" : "Peer EV / EBITDA") : headline.lead === "dcf" ? "DCF" : null,
       gap: round(value !== null && price !== null && price > 0 ? value / price - 1 : null, 4),
       evEbitda: multiples?.multiples.evEbitda ?? null,

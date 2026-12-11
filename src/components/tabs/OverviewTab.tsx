@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { LensCrossCheck } from "./lens/LensCrossCheck";
 import { ProFormaNotice } from "./ProFormaNotice";
+import { ValuationAnalysis, ValuationHero } from "./ValuationAnalysis";
 import { useFootballField } from "./useFootballField";
 import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice, TextButton } from "@/components/ui/Notice";
@@ -86,7 +87,9 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
   const caveats = useMemo(() => caveatsFor(company, fieldNotes), [company, fieldNotes]);
 
   // ── Value per share by method ─────────────────────────────────────────────
-  const { field, titleFor, lens } = useFootballField();
+  const activeCase = useWorkspaceState((state) => state.inputs.activeCase);
+  const { field, titleFor, lens } = useFootballField(activeCase);
+  const leadId = lens.lead === "comps" ? `comps-${lens.multiple}` : lens.lead;
 
   // The chart is drawn from the methods left switched on; its axis is refitted to them.
   const onChart = METHOD_ORDER.filter((method) => field.ranges.some((range) => range.method === method));
@@ -97,19 +100,20 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
 
   const CELL_BEHIND: Record<string, string> = {
     market: "overview-figures/yearHigh/period",
-    dcf: "overview-methods/dcfPerShare/base",
-    lbo: "overview-methods/payAtMinimum/base",
+    dcf: `overview-methods/dcfPerShare/${activeCase}`,
+    lbo: `overview-methods/payAtMinimum/${activeCase}`,
   };
   // Every bar has its figure in a table below, and selects it: the chart never stands in for the table.
   const cellBehind = (range: ValuationRange): string | undefined =>
     CELL_BEHIND[range.id] ?? (range.method === "comps" || range.method === "precedents" ? `overview-relative/${range.id}/mid` : undefined);
   const chartRows: RangeRow[] = shownField.ranges.map((range) => ({
     key: range.id,
+    lead: range.id === leadId,
     label: range.label,
     basis: range.basis,
     low: range.low,
     high: range.high,
-    ...(range.mid !== null ? { mid: range.mid, midLabel: range.method === "dcf" ? "Base case" : "Median" } : {}),
+    ...(range.mid !== null ? { mid: range.mid, midLabel: range.method === "dcf" ? CASE_LABEL[activeCase] + " case" : "Median" } : {}),
     context: range.method === "market",
     sample: range.illustrative,
     onSelect: cellBehind(range) ? selectCell(cellBehind(range)!) : undefined,
@@ -122,7 +126,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
   );
 
   const title = titleFor(shownField);
-  const dcfRange = field.ranges.find((range) => range.id === "dcf");
+
 
   // The market-implied view beside the default DCF: the growth and margin the share price implies, base case.
   const implied = useMemo(() => reverseRows(results.dcf.base, terminalGrowth, quote), [results, terminalGrowth, quote]);
@@ -263,43 +267,12 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
   return (
     <>
       <ProFormaNotice />
+      <ValuationHero selectCell={selectCell} />
       <Exhibit
-        lead
-        title={title}
-        description={
-          chartRows.length > 0
-            ? `${lens.reason ? `${lens.reason} The DCF stays on the chart beside them. ` : lens.notMeaningful ? `${lens.notMeaningful} ` : ""}Value per share by method.${dcfRange ? " The tick marks the base case, or the median of the peers or deals." : ""} Select a bar to see how its figure is reached.`
-            : undefined
-        }
-        actions={
-          <>
-            <TextButton onClick={() => onOpen("comps")}>Open the comps</TextButton>
-            <TextButton onClick={() => onOpen("precedents")}>Open the precedents</TextButton>
-            <TextButton onClick={() => onOpen("dcf")}>Open the DCF</TextButton>
-            <TextButton onClick={() => onOpen("lbo")}>Open the LBO</TextButton>
-          </>
-        }
+        title="Valuation ranges"
+        actions={<span className="text-ink-2">{money()} per share</span>}
         source={`Source: model output on the assumptions in each tab.${quote ? ` ${priceAttribution(quote)}` : ""}`}
       >
-        {onChart.length > 1 && (
-          <fieldset className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-            <legend className="sr-only">Methods shown on the chart</legend>
-            <span aria-hidden className="text-ink-2">
-              Show
-            </span>
-            {onChart.map((method) => (
-              <label key={method} className="flex cursor-pointer items-center gap-1.5">
-                <input
-                  type="checkbox"
-                  checked={!hidden.includes(method)}
-                  onChange={(event) => setHidden((current) => (event.target.checked ? current.filter((entry) => entry !== method) : [...current, method]))}
-                  className="size-3.5 accent-(--ink)"
-                />
-                {METHOD_LABEL[method]}
-              </label>
-            ))}
-          </fieldset>
-        )}
         {chartRows.length > 0 && (
           <div className="mb-5 pt-1">
             <RangeChart
@@ -309,6 +282,35 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
             />
           </div>
         )}
+        <details className="mb-4 text-ink-2">
+          <summary className="cursor-pointer font-semibold">Methods and assumptions</summary>
+          <p className="my-2">
+            {title} {lens.reason ?? lens.notMeaningful}
+          </p>
+          {onChart.length > 1 && (
+            <fieldset className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+              <legend className="sr-only">Methods shown on the chart</legend>
+              <span aria-hidden className="text-ink-2">
+                Show
+              </span>
+              {onChart.map((method) => (
+                <label key={method} className="flex cursor-pointer items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={!hidden.includes(method)}
+                    onChange={(event) => setHidden((current) => (event.target.checked ? current.filter((entry) => entry !== method) : [...current, method]))}
+                    className="size-3.5 accent-(--ink)"
+                  />
+                  {METHOD_LABEL[method]}
+                </label>
+              ))}
+            </fieldset>
+          )}
+        </details>
+        <div className="min-[73.8125rem]:hidden">
+          <ValuationAnalysis onOpen={onOpen} compact />
+        </div>
+
         {field.missing.length > 0 && (
           <ul className="mb-4 space-y-1 text-ink-2">
             {field.missing.map((entry) => (

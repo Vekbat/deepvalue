@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { perShare } from "@/workspace/format";
 
 export interface RangeRow {
+  lead?: boolean;
   key: string;
   label: string;
   /** What the ends and the mark stand for, e.g. "Downside to upside case". */
@@ -68,7 +69,7 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
   const position = (value: number): number => ((value - min) / (max - min)) * 100;
 
   return (
-    <figure aria-label={label} className="@container grid grid-cols-[11rem_minmax(0,1fr)] gap-x-4 max-[47.5rem]:grid-cols-[7.5rem_minmax(0,1fr)]">
+    <figure aria-label={label} className="range-chart @container grid grid-cols-[11rem_minmax(0,1fr)] gap-x-4 max-[47.5rem]:grid-cols-[7.5rem_minmax(0,1fr)]">
       {/* Plot area: gridlines and the reference rule run behind every row. The rows are implicit,
           so the layer names how many it spans: the reference label, each bar, and the axis. */}
       <div className="relative col-start-2" style={{ gridRow: `1 / span ${rows.length + 2}` }} aria-hidden>
@@ -97,7 +98,7 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
         const width = Math.max(position(row.high) - left, 1.5);
         const isActive = active === row.key;
         return (
-          <div key={row.key} className="col-span-2 col-start-1 grid grid-cols-subgrid items-center" style={{ gridRowStart: i + 2 }}>
+          <div key={row.key} data-lead={row.lead || undefined} className="range-row col-span-2 col-start-1 grid grid-cols-subgrid items-center" style={{ gridRowStart: i + 2 }}>
             <div className="py-2 pr-1 leading-tight">
               <p className="font-semibold">{row.label}</p>
               <p className="text-note leading-snug text-ink-3">{row.basis}</p>
