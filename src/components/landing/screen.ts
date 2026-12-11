@@ -342,8 +342,8 @@ export function missingReason(row: ScreenRow, metric: Metric): string {
   if (!operating && (metric === "growth" || metric === "margin")) return `Not measured for ${KIND_LABEL[row.kind]}: its revenue and EBITDA are not how it is valued`;
   if (metric === "evEbitda") return "No EV / EBITDA: EBITDA is not positive";
   if (metric === "priceEarnings") return "No P / E: earnings are not positive";
-  if (metric === "priceToBook") return "No P / B: common book value is not positive, or not in the filings";
-  if (metric === "dividendYield") return "No dividend yield: the filings state no dividends paid";
+  if (metric === "priceToBook") return "No P / B: common book value is not positive, or the filings give no count of shares outstanding";
+  if (metric === "dividendYield") return "No dividend yield: the filings state no dividends paid, or no count of shares outstanding";
   if (metric === "returnOnEquity") return "No return on equity: common equity is not positive, or not in the filings";
   return "Not available from the filings";
 }
