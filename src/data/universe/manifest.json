@@ -1207,7 +1207,7 @@
    "sic": "6282",
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2024-12-23",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T08:54:45.680Z",
@@ -1229,19 +1229,16 @@
      "pass": true
     },
     "partsMetrics": {
-     "pass": false,
-     "detail": "missing: FY2025 retirementServices insurer book (ownedInsurerBook), LTM retirementServices insurer book (ownedInsurerBook)"
+     "pass": true
     },
     "partsShares": {
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The parts kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -1343,7 +1340,7 @@
    "sic": "6282",
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2025-12-11",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T08:52:46.848Z",
@@ -1356,8 +1353,7 @@
      "pass": true
     },
     "balance": {
-     "pass": false,
-     "detail": "FY2021 does not balance; FY2022 does not balance; FY2023 does not balance; FY2024 does not balance"
+     "pass": true
     },
     "partsTraceable": {
      "pass": true
@@ -1372,12 +1368,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The parts kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -2215,7 +2209,7 @@
    "sic": "6331",
    "group": "Multi-Sector Holdings",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2010-02-16",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T08:52:47.906Z",
@@ -2243,12 +2237,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The parts kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -2333,7 +2325,7 @@
    "sic": "6282",
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2023-09-18",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T08:52:49.258Z",
@@ -2361,12 +2353,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The parts kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -8934,8 +8924,7 @@
      "pass": true
     },
     "balance": {
-     "pass": false,
-     "detail": "FY2025 does not balance"
+     "pass": true
     },
     "partsTraceable": {
      "pass": true
@@ -8951,12 +8940,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The parts kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },

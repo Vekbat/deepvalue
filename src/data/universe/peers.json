@@ -315,6 +315,19 @@
   ],
   "basis": "reviewed"
  },
+ "APO": {
+  "group": "Alternative asset managers",
+  "tickers": [
+   "BX",
+   "KKR",
+   "ARES",
+   "BLK",
+   "TROW",
+   "BEN"
+  ],
+  "basis": "reviewed",
+  "note": "Alternative asset managers against each other, then the traditional managers the fee-related earnings multiple is benchmarked on (BLK, TROW, BEN; IVZ, also in that benchmark, is left out by the six-peer cap). No other alternative manager is in the index."
+ },
  "APP": {
   "group": "Digital advertising and mobile games",
   "tickers": [
@@ -337,6 +350,19 @@
   ],
   "basis": "reviewed",
   "note": "Compared with automakers it supplies and other vehicle component makers."
+ },
+ "ARES": {
+  "group": "Alternative asset managers",
+  "tickers": [
+   "BX",
+   "KKR",
+   "APO",
+   "BLK",
+   "TROW",
+   "BEN"
+  ],
+  "basis": "reviewed",
+  "note": "Alternative asset managers against each other, then the traditional managers the fee-related earnings multiple is benchmarked on (BLK, TROW, BEN; IVZ, also in that benchmark, is left out by the six-peer cap). No other alternative manager is in the index."
  },
  "ATO": {
   "group": "Gas distribution utilities",
@@ -575,6 +601,19 @@
   ],
   "basis": "reviewed"
  },
+ "BRK-B": {
+  "group": "Conglomerate",
+  "tickers": [
+   "HON",
+   "MMM",
+   "DD",
+   "V",
+   "BLK",
+   "SPGI"
+  ],
+  "basis": "reviewed",
+  "note": "Berkshire has no like-for-like peer. The largest industrial conglomerates (HON, MMM, DD) and diversified financials (V, BLK, SPGI) in the index with a saved model stand in for the beta and a cross-check; each part is valued against its own peers (railroads, utilities, industrials, retailers). The insurers its float business resembles have no saved model yet."
+ },
  "BRO": {
   "group": "Insurance brokers",
   "tickers": [
@@ -596,6 +635,19 @@
    "ISRG"
   ],
   "basis": "reviewed"
+ },
+ "BX": {
+  "group": "Alternative asset managers",
+  "tickers": [
+   "KKR",
+   "APO",
+   "ARES",
+   "BLK",
+   "TROW",
+   "BEN"
+  ],
+  "basis": "reviewed",
+  "note": "Alternative asset managers against each other, then the traditional managers the fee-related earnings multiple is benchmarked on (BLK, TROW, BEN; IVZ, also in that benchmark, is left out by the six-peer cap). No other alternative manager is in the index."
  },
  "CAH": {
   "group": "Healthcare and wholesale distributors",
@@ -2377,6 +2429,19 @@
   ],
   "basis": "reviewed",
   "note": "Tyson dropped as it is mainly a meat processor."
+ },
+ "KKR": {
+  "group": "Alternative asset managers",
+  "tickers": [
+   "BX",
+   "APO",
+   "ARES",
+   "BLK",
+   "TROW",
+   "BEN"
+  ],
+  "basis": "reviewed",
+  "note": "Alternative asset managers against each other, then the traditional managers the fee-related earnings multiple is benchmarked on (BLK, TROW, BEN; IVZ, also in that benchmark, is left out by the six-peer cap). No other alternative manager is in the index."
  },
  "KLAC": {
   "group": "Semiconductor equipment",
