@@ -1,0 +1,3 @@
+# Default for new Codex work in this project. Choose Persistent per task.
+model = "gpt-6.3-astra"
+model_reasoning_effort = "high"
