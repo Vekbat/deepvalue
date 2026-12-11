@@ -8,7 +8,7 @@
 
 import type { SheetCell, SheetColumn, SheetRow } from "@/components/ui/Sheet";
 import { median, type PeerRange, type ReitMultiples } from "@/engines/reit";
-import { REIT_MULTIPLES, type ReitResults } from "@/workspace/kinds/reit";
+import { peerPeriodEnd, REIT_MULTIPLES, type ReitResults } from "@/workspace/kinds/reit";
 import type { KindMultiple, KindPeerFigures } from "@/workspace/kinds/types";
 import { longDate, percent, perShare } from "@/workspace/format";
 import { tape, term } from "@/workspace/terms";
@@ -87,6 +87,22 @@ export function peerColumns(results: ReitResults): SheetColumn[] {
   return [{ key: "price", label: "Price" }, ...compsOrder(results.settings.lead).map((multiple) => ({ key: multiple.id, label: multiple.label }))];
 }
 
+/**
+ * Whose figures end before the latest period in the table: each such row's words. A REIT whose latest 10-Q is not yet in
+ * the SEC's company facts is compared on the quarter before.
+ */
+export function periodLag(results: ReitResults, peers: KindPeerFigures[]): (ticker: string) => string {
+  const ends = new Map<string, string | null>([[results.ticker.toUpperCase(), results.period?.date ?? null], ...peers.map((peer) => [peer.ticker.toUpperCase(), peerPeriodEnd(peer.figures)] as [string, string | null])]);
+  const latest = [...ends.values()].filter((end): end is string => end !== null).sort().at(-1) ?? null;
+  return (ticker) => {
+    const end = ends.get(ticker.toUpperCase()) ?? null;
+    if (!latest || !end || end >= latest) return "";
+    const months = (Number(latest.slice(0, 4)) - Number(end.slice(0, 4))) * 12 + Number(latest.slice(5, 7)) - Number(end.slice(5, 7));
+    const behind = months <= 3 ? "a quarter behind" : `${Math.round(months / 3)} quarters behind`;
+    return ` (figures to ${longDate(end)}, ${behind})`;
+  };
+}
+
 /** The company's own multiples first, then each peer at its saved price, then the peers' median. */
 export function peerRows(results: ReitResults, peers: KindPeerFigures[], subject: { ticker: string; name: string }, quote: { source: string; asOf: string } | null): SheetRow[] {
   const order = compsOrder(results.settings.lead);
@@ -101,9 +117,10 @@ export function peerRows(results: ReitResults, peers: KindPeerFigures[], subject
     priceToNav: { formula: "Share price ÷ NAV per share and unit, at the cap rate in use", terms: tape(term("Share price", price, "perShare", "market"), term("NAV per share", perShareOf.nav, "perShare", "model", "÷")) },
     evToEbitda: { formula: "(Market value of shares and units + debt, preferred and other claims − cash) ÷ EBITDA for real estate" },
   };
+  const lag = periodLag(results, peers);
   const subjectRow: SheetRow = {
     key: subject.ticker,
-    label: `${subject.name} (this REIT)`,
+    label: `${subject.name} (this REIT)${lag(subject.ticker)}`,
     style: "total",
     logo: { ticker: subject.ticker, name: subject.name },
     cells: [
@@ -118,7 +135,7 @@ export function peerRows(results: ReitResults, peers: KindPeerFigures[], subject
     const at = peer.price !== null ? `at its saved price of ${perShare(peer.price)}${peer.priceAsOf ? ` on ${longDate(peer.priceAsOf)}` : ""}` : "with no saved price";
     return {
       key: peer.ticker,
-      label: peer.name,
+      label: `${peer.name}${lag(peer.ticker)}`,
       logo: { ticker: peer.ticker, name: peer.name },
       cells: [
         peer.price !== null ? { value: peer.price, kind: "usdPerShare", source: { kind: "market", source: "Saved share price", asOf: peer.priceAsOf ?? "" } } : missingCell("usdPerShare", `No saved price for ${peer.ticker}.`),
@@ -162,9 +179,10 @@ export function driverRows(results: ReitResults, peers: KindPeerFigures[], subje
   const own = results.valuation.multiples as unknown as Record<string, number | null>;
   const cell = (value: number | null | undefined, driver: (typeof DRIVERS)[number], whose: string): SheetCell =>
     derivedCell(value ?? null, driver.kind, `${whose}: ${driver.formula}`, undefined, 1, `${whose} has no figure: a line it rests on is not filed.`);
+  const lag = periodLag(results, peers);
   return [
-    { key: subject.ticker, label: `${subject.name} (this REIT)`, style: "total", logo: { ticker: subject.ticker, name: subject.name }, cells: DRIVERS.map((driver) => cell(own[driver.id], driver, subject.name)) },
-    ...peers.map((peer): SheetRow => ({ key: peer.ticker, label: peer.name, logo: { ticker: peer.ticker, name: peer.name }, cells: DRIVERS.map((driver) => cell(peer.figures[driver.id], driver, peer.name)) })),
+    { key: subject.ticker, label: `${subject.name} (this REIT)${lag(subject.ticker)}`, style: "total", logo: { ticker: subject.ticker, name: subject.name }, cells: DRIVERS.map((driver) => cell(own[driver.id], driver, subject.name)) },
+    ...peers.map((peer): SheetRow => ({ key: peer.ticker, label: `${peer.name}${lag(peer.ticker)}`, logo: { ticker: peer.ticker, name: peer.name }, cells: DRIVERS.map((driver) => cell(peer.figures[driver.id], driver, peer.name)) })),
   ];
 }
 

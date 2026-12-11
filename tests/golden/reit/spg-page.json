@@ -205,7 +205,8 @@
     "debtToGrossAssets": 0.46372718290357523,
     "netDebtToEbitda": 6.282736272586774,
     "payoutRatio": 0.6928687196110211,
-    "affoPayoutRatio": 0.9940791153385444
+    "affoPayoutRatio": 0.9940791153385444,
+    "periodEnd": 20251231
   },
   "filing": [
     {

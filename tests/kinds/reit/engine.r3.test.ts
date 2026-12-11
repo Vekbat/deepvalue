@@ -8,10 +8,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { REIT_REPORTED_FFO } from "@/data/sector/text/reitFfo";
-import { capRateDefault, evToEbitdaPeersOf, HEALTH_CARE_SEGMENTS, MIN_CAP_RATE_PEERS, readReit, reitSpec, RUN_RATE_THRESHOLD, SHRINKING_NOI, SUBTYPES } from "@/workspace/kinds/reit";
+import { capRateDefault, evToEbitdaPeersOf, HEALTH_CARE_SEGMENTS, MIN_CAP_RATE_PEERS, peerPeriodEnd, readReit, reitPeerFigures, reitSpec, RUN_RATE_THRESHOLD, SHRINKING_NOI, SUBTYPES } from "@/workspace/kinds/reit";
 import { reitFilingText } from "../../../scripts/precedents/reit";
 import { meaningful, MEANINGFUL_MULTIPLE } from "@/components/tabs/reit/cells";
 import { evGridColumns, evGridRows } from "@/components/tabs/reit/navTables";
+import { driverRows, peerRows, periodLag } from "@/components/tabs/reit/compsTables";
+import { longDate } from "@/workspace/format";
 import { enterpriseRange, evGrid } from "@/engines/reit";
 
 const cachedFiling = (url: string): string | null => {
@@ -304,5 +306,26 @@ describe("the cost of equity's note", () => {
     expect(low.fieldNotes?.costOfEquity).toContain("= 7.00%. The 8% floor binds: 8% is used, 100 basis points above CAPM");
     const high = reitSpec.defaults(financials, quote, ctx(1.25) as never);
     expect(high.fieldNotes?.costOfEquity).toContain("= 9.00%, above the 8% floor, which does not bind");
+  });
+});
+
+describe("a peer whose figures are a quarter behind", () => {
+  it("is named so in the peer and driver tables, with its period end; the others are not", async () => {
+    const vmrk = await snapshotOf("VMRK");
+    const figures = reitPeerFigures(vmrk.financials, 50);
+    const end = peerPeriodEnd(figures);
+    const { financials, quote } = await snapshotOf("MAA");
+    const context = { ticker: "MAA", group: "Multi-Family Residential REITs", deals: [], reference: { riskFreeRate: 0.045, riskFreeAsOf: "2026-12-07", equityRiskPremium: 0.045, peerBeta: 1, peerBetaBasis: "test", peers: [], peerFigures: {} } };
+    const results = reitSpec.evaluate(financials, quote, reitSpec.defaults(financials, quote, context as never).settings, context as never);
+    const peers = [{ ticker: "VMRK", name: "VMRK", kind: "reit" as const, price: 50, priceAsOf: "2026-12-08", figures }];
+    const lag = periodLag(results, peers);
+    if (end !== null && results.period && end < results.period.date) {
+      expect(lag("VMRK")).toBe(` (figures to ${longDate(end)}, a quarter behind)`);
+      expect(peerRows(results, peers, { ticker: "MAA", name: "MAA" }, null)[1]!.label).toContain("a quarter behind");
+      expect(driverRows(results, peers, { ticker: "MAA", name: "MAA" })[1]!.label).toContain("a quarter behind");
+    }
+    expect(lag("MAA")).toBe("");
+    const level = [{ ...peers[0]!, figures: { ...figures, periodEnd: Number(results.period!.date.replace(/-/g, "")) } }];
+    expect(periodLag(results, level)("VMRK")).toBe("");
   });
 });

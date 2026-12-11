@@ -1412,8 +1412,20 @@ export function reitPeerFigures(company: CompanyFinancials, price: number | null
   const read = readReit(company);
   const at = finite(price) && price > 0 ? price : null;
   // P/FFO and the payout on the peer's reported FFO a share where its 10-K gives one, as the company's own are.
-  return { ...reitMultiples(read.figures, trailingOf(read), at, type, { ffoPerShare: value(read.reported.ffoPerShare), navNoi: read.navNoi.value, navGa: read.navNoi.ga.value, affoPerShare: value(read.reportedAffo.perShare) }) };
+  return {
+    ...reitMultiples(read.figures, trailingOf(read), at, type, { ffoPerShare: value(read.reported.ffoPerShare), navNoi: read.navNoi.value, navGa: read.navNoi.ga.value, affoPerShare: value(read.reportedAffo.perShare) }),
+    // The end of the period the figures are on, as yyyymmdd, so a peer table can say which peer's are a quarter behind.
+    periodEnd: read.period ? Number(read.period.date.replace(/-/g, "")) : null,
+  };
 }
+
+/** A period end saved as yyyymmdd, back to yyyy-mm-dd. */
+export const peerPeriodEnd = (figures: Record<string, number | null>): string | null => {
+  const end = figures.periodEnd;
+  if (!finite(end)) return null;
+  const text = String(end);
+  return `${text.slice(0, 4)}-${text.slice(4, 6)}-${text.slice(6, 8)}`;
+};
 
 function returnOnEquity(company: CompanyFinancials, results: ReitResults): number | null {
   const income = results.figures.netIncomeToCommon;
