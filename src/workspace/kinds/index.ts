@@ -10,7 +10,7 @@ import { bankSpec } from "./bank";
 import { insurerSpec } from "./insurer";
 import { partsSpec } from "./parts";
 import { reitSpec } from "./reit";
-import type { AnyKindSpec } from "./types";
+import type { AnyKindSpec, KindContext } from "./types";
 
 export const KIND_SPECS: Record<SectorKind, AnyKindSpec> = {
   bank: bankSpec,
@@ -20,5 +20,11 @@ export const KIND_SPECS: Record<SectorKind, AnyKindSpec> = {
 };
 
 export const specFor = (kind: SectorKind): AnyKindSpec => KIND_SPECS[kind];
+
+/** The labels of the value tab and the kind's own tool for one company: the spec's per-company labels, else the kind's. */
+export const kindTabs = (kind: SectorKind, context: KindContext): { value: string; fourth: string } => {
+  const spec = specFor(kind);
+  return spec.tabsFor?.(context) ?? spec.tabs;
+};
 
 export type * from "./types";

@@ -142,6 +142,11 @@ export interface KindSpec<Settings = unknown, Results = unknown> {
   kind: SectorKind;
   /** Labels of the two tabs whose address ids stay "dcf" and "lbo": the value tab and the kind's own tool. */
   tabs: { value: string; fourth: string };
+  /**
+   * The same two labels for one company, where they depend on it (Berkshire's fourth tab holds its holdings and float,
+   * not a fee business LBO). Omitted: every company of the kind reads `tabs`. Read through kindTabs, never directly.
+   */
+  tabsFor?(context: KindContext): { value: string; fourth: string };
   /** False until the kind is built: a company of this kind does not open. */
   built: boolean;
   /** Companies whose saved figures the defaults are benchmarked on (the parts kind's peer groups); the loader hands them over as reference.benchmarks. */
