@@ -13,6 +13,8 @@ import type { ScreenRow } from "./screen";
 import { latestSector, type SectorBlock } from "@/data/sector";
 import { specFor } from "@/workspace/kinds";
 
+const capitalised = (words: string): string => `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+
 /** Common shares outstanding at the latest period a kind's lines give. */
 function latestSharesOf(block: SectorBlock): number | null {
   const latest = latestSector(block as Parameters<typeof latestSector>[0]);
@@ -109,7 +111,8 @@ async function build(): Promise<ScreenRow[]> {
         price,
         marketCap: price !== null && finite(shares) ? Math.round((price * shares) / 1e6) * 1e6 : null,
         value: round(finite(value) && value > 0 ? value : null, 2),
-        method: headline.short ?? headline.method,
+        // A spec's method may be written to run on in a sentence ("excess return on tangible book"); here it stands alone.
+        method: capitalised(headline.short ?? headline.method),
         gap: round(finite(value) && value > 0 && price !== null && price > 0 ? value / price - 1 : null, 4),
         evEbitda: null,
         priceEarnings: finite(pe) ? pe : null,
