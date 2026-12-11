@@ -1518,10 +1518,55 @@
    "sic": "6199",
    "group": "Consumer Finance",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
+   "state": "pending",
    "addedToIndex": "1976-06-30",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T06:28:38.674Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "bankTraceable": {
+     "pass": true
+    },
+    "bankLines": {
+     "pass": false,
+     "detail": "missing: LTM loans"
+    },
+    "nii": {
+     "pass": true
+    },
+    "pretax": {
+     "pass": true
+    },
+    "cet1": {
+     "pass": true
+    },
+    "tce": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": false,
+     "detail": "model error: The bank kind is not built yet."
+    },
+    "price": {
+     "pass": false,
+     "detail": "no saved price"
+    }
+   }
   },
   {
    "ticker": "AZO",
@@ -1605,10 +1650,54 @@
    "sic": "6021",
    "group": "Diversified Banks",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
+   "state": "pending",
    "addedToIndex": "1976-06-30",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T06:28:39.717Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "bankTraceable": {
+     "pass": true
+    },
+    "bankLines": {
+     "pass": true
+    },
+    "nii": {
+     "pass": true
+    },
+    "pretax": {
+     "pass": true
+    },
+    "cet1": {
+     "pass": true
+    },
+    "tce": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": false,
+     "detail": "model error: The bank kind is not built yet."
+    },
+    "price": {
+     "pass": false,
+     "detail": "no saved price"
+    }
+   }
   },
   {
    "ticker": "BALL",
@@ -2102,10 +2191,54 @@
    "sic": "6022",
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
+   "state": "pending",
    "addedToIndex": "1995-03-31",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T06:28:40.696Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "bankTraceable": {
+     "pass": true
+    },
+    "bankLines": {
+     "pass": true
+    },
+    "nii": {
+     "pass": true
+    },
+    "pretax": {
+     "pass": true
+    },
+    "cet1": {
+     "pass": true
+    },
+    "tce": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": false,
+     "detail": "model error: The bank kind is not built yet."
+    },
+    "price": {
+     "pass": false,
+     "detail": "no saved price"
+    }
+   }
   },
   {
    "ticker": "BR",
@@ -2260,10 +2393,55 @@
    "sic": "6021",
    "group": "Diversified Banks",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
+   "state": "pending",
    "addedToIndex": "1988-05-31",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T06:28:41.334Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": false,
+     "detail": "5 fiscal years, 8 quarters; latest filed period 2026-09-30 not in data (data ends 2025-12-31)"
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "bankTraceable": {
+     "pass": true
+    },
+    "bankLines": {
+     "pass": true
+    },
+    "nii": {
+     "pass": true
+    },
+    "pretax": {
+     "pass": true
+    },
+    "cet1": {
+     "pass": true
+    },
+    "tce": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": false,
+     "detail": "model error: The bank kind is not built yet."
+    },
+    "price": {
+     "pass": false,
+     "detail": "no saved price"
+    }
+   }
   },
   {
    "ticker": "CAH",
@@ -2700,10 +2878,54 @@
    "sic": "6022",
    "group": "Regional Banks",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
+   "state": "pending",
    "addedToIndex": "2016-01-29",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T06:28:42.124Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "bankTraceable": {
+     "pass": true
+    },
+    "bankLines": {
+     "pass": true
+    },
+    "nii": {
+     "pass": true
+    },
+    "pretax": {
+     "pass": true
+    },
+    "cet1": {
+     "pass": true
+    },
+    "tce": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": false,
+     "detail": "model error: The bank kind is not built yet."
+    },
+    "price": {
+     "pass": false,
+     "detail": "no saved price"
+    }
+   }
   },
   {
    "ticker": "CHD",
@@ -3251,10 +3473,54 @@
    "sic": "6021",
    "group": "Consumer Finance",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
+   "state": "pending",
    "addedToIndex": "1998-07-01",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T06:28:43.104Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "bankTraceable": {
+     "pass": true
+    },
+    "bankLines": {
+     "pass": true
+    },
+    "nii": {
+     "pass": true
+    },
+    "pretax": {
+     "pass": true
+    },
+    "cet1": {
+     "pass": true
+    },
+    "tce": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": false,
+     "detail": "model error: The bank kind is not built yet."
+    },
+    "price": {
+     "pass": false,
+     "detail": "no saved price"
+    }
+   }
   },
   {
    "ticker": "COHR",
@@ -6277,10 +6543,54 @@
    "sic": "6022",
    "group": "Regional Banks",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
+   "state": "pending",
    "addedToIndex": "1996-03-29",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T06:28:44.119Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "bankTraceable": {
+     "pass": true
+    },
+    "bankLines": {
+     "pass": true
+    },
+    "nii": {
+     "pass": true
+    },
+    "pretax": {
+     "pass": true
+    },
+    "cet1": {
+     "pass": true
+    },
+    "tce": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": false,
+     "detail": "model error: The bank kind is not built yet."
+    },
+    "price": {
+     "pass": false,
+     "detail": "no saved price"
+    }
+   }
   },
   {
    "ticker": "FIX",
@@ -7105,10 +7415,54 @@
    "sic": "6211",
    "group": "Investment Banking & Brokerage",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
+   "state": "pending",
    "addedToIndex": "2002-07-22",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T06:28:44.500Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "bankTraceable": {
+     "pass": true
+    },
+    "bankLines": {
+     "pass": true
+    },
+    "nii": {
+     "pass": true
+    },
+    "pretax": {
+     "pass": true
+    },
+    "cet1": {
+     "pass": true
+    },
+    "tce": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": false,
+     "detail": "model error: The bank kind is not built yet."
+    },
+    "price": {
+     "pass": false,
+     "detail": "no saved price"
+    }
+   }
   },
   {
    "ticker": "GWW",
@@ -7227,10 +7581,54 @@
    "sic": "6021",
    "group": "Regional Banks",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
+   "state": "pending",
    "addedToIndex": "1997-08-28",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T06:28:45.403Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "bankTraceable": {
+     "pass": true
+    },
+    "bankLines": {
+     "pass": true
+    },
+    "nii": {
+     "pass": true
+    },
+    "pretax": {
+     "pass": true
+    },
+    "cet1": {
+     "pass": true
+    },
+    "tce": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": false,
+     "detail": "model error: The bank kind is not built yet."
+    },
+    "price": {
+     "pass": false,
+     "detail": "no saved price"
+    }
+   }
   },
   {
    "ticker": "HCA",
@@ -7479,10 +7877,51 @@
    "sic": "6211",
    "group": "Investment Banking & Brokerage",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
+   "state": "pending",
    "addedToIndex": "2025-09-22",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T06:28:45.581Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "bankTraceable": {
+     "pass": true
+    },
+    "bankLines": {
+     "pass": true
+    },
+    "nii": {
+     "pass": true
+    },
+    "pretax": {
+     "pass": true
+    },
+    "tce": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": false,
+     "detail": "model error: The bank kind is not built yet."
+    },
+    "price": {
+     "pass": false,
+     "detail": "no saved price"
+    }
+   }
   },
   {
    "ticker": "HPE",
@@ -7794,10 +8233,51 @@
    "sic": "6211",
    "group": "Investment Banking & Brokerage",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
+   "state": "pending",
    "addedToIndex": "2025-08-28",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T06:28:45.628Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "bankTraceable": {
+     "pass": true
+    },
+    "bankLines": {
+     "pass": true
+    },
+    "nii": {
+     "pass": true
+    },
+    "pretax": {
+     "pass": true
+    },
+    "tce": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": false,
+     "detail": "model error: The bank kind is not built yet."
+    },
+    "price": {
+     "pass": false,
+     "detail": "no saved price"
+    }
+   }
   },
   {
    "ticker": "IBM",
@@ -8646,10 +9126,54 @@
    "sic": "6021",
    "group": "Diversified Banks",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
+   "state": "pending",
    "addedToIndex": "1975-06-30",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T06:28:46.631Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "bankTraceable": {
+     "pass": true
+    },
+    "bankLines": {
+     "pass": true
+    },
+    "nii": {
+     "pass": true
+    },
+    "pretax": {
+     "pass": true
+    },
+    "cet1": {
+     "pass": true
+    },
+    "tce": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": false,
+     "detail": "model error: The bank kind is not built yet."
+    },
+    "price": {
+     "pass": false,
+     "detail": "no saved price"
+    }
+   }
   },
   {
    "ticker": "KDP",
@@ -8694,10 +9218,54 @@
    "sic": "6021",
    "group": "Regional Banks",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
+   "state": "pending",
    "addedToIndex": "1994-03-01",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T06:28:47.553Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "bankTraceable": {
+     "pass": true
+    },
+    "bankLines": {
+     "pass": true
+    },
+    "nii": {
+     "pass": true
+    },
+    "pretax": {
+     "pass": true
+    },
+    "cet1": {
+     "pass": true
+    },
+    "tce": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": false,
+     "detail": "model error: The bank kind is not built yet."
+    },
+    "price": {
+     "pass": false,
+     "detail": "no saved price"
+    }
+   }
   },
   {
    "ticker": "KEYS",
@@ -10506,10 +11074,54 @@
    "sic": "6211",
    "group": "Investment Banking & Brokerage",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
+   "state": "pending",
    "addedToIndex": "1993-07-29",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T06:28:47.958Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "bankTraceable": {
+     "pass": true
+    },
+    "bankLines": {
+     "pass": true
+    },
+    "nii": {
+     "pass": true
+    },
+    "pretax": {
+     "pass": true
+    },
+    "cet1": {
+     "pass": true
+    },
+    "tce": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": false,
+     "detail": "model error: The bank kind is not built yet."
+    },
+    "price": {
+     "pass": false,
+     "detail": "no saved price"
+    }
+   }
   },
   {
    "ticker": "MSCI",
@@ -10627,10 +11239,54 @@
    "sic": "6022",
    "group": "Regional Banks",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
+   "state": "pending",
    "addedToIndex": "2004-02-23",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T06:28:49.426Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "bankTraceable": {
+     "pass": true
+    },
+    "bankLines": {
+     "pass": true
+    },
+    "nii": {
+     "pass": true
+    },
+    "pretax": {
+     "pass": true
+    },
+    "cet1": {
+     "pass": true
+    },
+    "tce": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": false,
+     "detail": "model error: The bank kind is not built yet."
+    },
+    "price": {
+     "pass": false,
+     "detail": "no saved price"
+    }
+   }
   },
   {
    "ticker": "MTD",
@@ -11203,10 +11859,54 @@
    "sic": "6022",
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
+   "state": "pending",
    "addedToIndex": "1998-01-30",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T06:28:50.256Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "bankTraceable": {
+     "pass": true
+    },
+    "bankLines": {
+     "pass": true
+    },
+    "nii": {
+     "pass": true
+    },
+    "pretax": {
+     "pass": true
+    },
+    "cet1": {
+     "pass": true
+    },
+    "tce": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": false,
+     "detail": "model error: The bank kind is not built yet."
+    },
+    "price": {
+     "pass": false,
+     "detail": "no saved price"
+    }
+   }
   },
   {
    "ticker": "NUE",
@@ -12321,10 +13021,54 @@
    "sic": "6021",
    "group": "Diversified Banks",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
+   "state": "pending",
    "addedToIndex": "1988-04-30",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T06:28:51.888Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "bankTraceable": {
+     "pass": true
+    },
+    "bankLines": {
+     "pass": true
+    },
+    "nii": {
+     "pass": true
+    },
+    "pretax": {
+     "pass": true
+    },
+    "cet1": {
+     "pass": true
+    },
+    "tce": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": false,
+     "detail": "model error: The bank kind is not built yet."
+    },
+    "price": {
+     "pass": false,
+     "detail": "no saved price"
+    }
+   }
   },
   {
    "ticker": "PNR",
@@ -12893,10 +13637,54 @@
    "sic": "6021",
    "group": "Regional Banks",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
+   "state": "pending",
    "addedToIndex": "1998-08-28",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T06:28:52.863Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "bankTraceable": {
+     "pass": true
+    },
+    "bankLines": {
+     "pass": true
+    },
+    "nii": {
+     "pass": true
+    },
+    "pretax": {
+     "pass": true
+    },
+    "cet1": {
+     "pass": true
+    },
+    "tce": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": false,
+     "detail": "model error: The bank kind is not built yet."
+    },
+    "price": {
+     "pass": false,
+     "detail": "no saved price"
+    }
+   }
   },
   {
    "ticker": "RJF",
@@ -12905,10 +13693,54 @@
    "sic": "6211",
    "group": "Investment Banking & Brokerage",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
+   "state": "pending",
    "addedToIndex": "2017-03-20",
-   "fiscalYearEnd": "0930"
+   "fiscalYearEnd": "0930",
+   "capturedAt": "2026-12-11T06:28:53.733Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "bankTraceable": {
+     "pass": true
+    },
+    "bankLines": {
+     "pass": true
+    },
+    "nii": {
+     "pass": true
+    },
+    "pretax": {
+     "pass": true
+    },
+    "cet1": {
+     "pass": true
+    },
+    "tce": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": false,
+     "detail": "model error: The bank kind is not built yet."
+    },
+    "price": {
+     "pass": false,
+     "detail": "no saved price"
+    }
+   }
   },
   {
    "ticker": "RKT",
@@ -12917,10 +13749,51 @@
    "sic": "6162",
    "group": "Commercial & Residential Mortgage Finance",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
+   "state": "pending",
    "addedToIndex": "2026-12-04",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T06:28:53.761Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "bankTraceable": {
+     "pass": true
+    },
+    "bankLines": {
+     "pass": true
+    },
+    "nii": {
+     "pass": true
+    },
+    "pretax": {
+     "pass": true
+    },
+    "tce": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": false,
+     "detail": "model error: The bank kind is not built yet."
+    },
+    "price": {
+     "pass": false,
+     "detail": "no saved price"
+    }
+   }
   },
   {
    "ticker": "RL",
@@ -13306,10 +14179,54 @@
    "sic": "6211",
    "group": "Investment Banking & Brokerage",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
+   "state": "pending",
    "addedToIndex": "1997-06-02",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T06:28:54.786Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "bankTraceable": {
+     "pass": true
+    },
+    "bankLines": {
+     "pass": true
+    },
+    "nii": {
+     "pass": true
+    },
+    "pretax": {
+     "pass": true
+    },
+    "cet1": {
+     "pass": true
+    },
+    "tce": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": false,
+     "detail": "model error: The bank kind is not built yet."
+    },
+    "price": {
+     "pass": false,
+     "detail": "no saved price"
+    }
+   }
   },
   {
    "ticker": "SHW",
@@ -13896,10 +14813,54 @@
    "sic": "6022",
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
+   "state": "pending",
    "addedToIndex": "2003-03-14",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T06:28:55.542Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "bankTraceable": {
+     "pass": true
+    },
+    "bankLines": {
+     "pass": true
+    },
+    "nii": {
+     "pass": true
+    },
+    "pretax": {
+     "pass": true
+    },
+    "cet1": {
+     "pass": true
+    },
+    "tce": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": false,
+     "detail": "model error: The bank kind is not built yet."
+    },
+    "price": {
+     "pass": false,
+     "detail": "no saved price"
+    }
+   }
   },
   {
    "ticker": "STX",
@@ -14093,10 +15054,54 @@
    "sic": "6199",
    "group": "Consumer Finance",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
+   "state": "pending",
    "addedToIndex": "2015-11-18",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T06:28:56.007Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "bankTraceable": {
+     "pass": true
+    },
+    "bankLines": {
+     "pass": true
+    },
+    "nii": {
+     "pass": true
+    },
+    "pretax": {
+     "pass": true
+    },
+    "cet1": {
+     "pass": true
+    },
+    "tce": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": false,
+     "detail": "model error: The bank kind is not built yet."
+    },
+    "price": {
+     "pass": false,
+     "detail": "no saved price"
+    }
+   }
   },
   {
    "ticker": "SYK",
@@ -14358,10 +15363,55 @@
    "sic": "6021",
    "group": "Diversified Banks",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
+   "state": "pending",
    "addedToIndex": "1997-12-04",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T06:28:57.578Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "bankTraceable": {
+     "pass": true
+    },
+    "bankLines": {
+     "pass": true
+    },
+    "nii": {
+     "pass": true
+    },
+    "pretax": {
+     "pass": true
+    },
+    "cet1": {
+     "pass": false,
+     "detail": "no CET1 ratio at LTM (CET1 48,027m found; no ratio or risk-weighted assets)"
+    },
+    "tce": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": false,
+     "detail": "model error: The bank kind is not built yet."
+    },
+    "price": {
+     "pass": false,
+     "detail": "no saved price"
+    }
+   }
   },
   {
    "ticker": "TGT",
@@ -15389,10 +16439,54 @@
    "sic": "6021",
    "group": "Diversified Banks",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
+   "state": "pending",
    "addedToIndex": "1999-11-01",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T06:28:58.676Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "bankTraceable": {
+     "pass": true
+    },
+    "bankLines": {
+     "pass": true
+    },
+    "nii": {
+     "pass": true
+    },
+    "pretax": {
+     "pass": true
+    },
+    "cet1": {
+     "pass": true
+    },
+    "tce": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": false,
+     "detail": "model error: The bank kind is not built yet."
+    },
+    "price": {
+     "pass": false,
+     "detail": "no saved price"
+    }
+   }
   },
   {
    "ticker": "V",
@@ -16108,10 +17202,54 @@
    "sic": "6021",
    "group": "Diversified Banks",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
+   "state": "pending",
    "addedToIndex": "1976-06-30",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T06:28:59.762Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "bankTraceable": {
+     "pass": true
+    },
+    "bankLines": {
+     "pass": true
+    },
+    "nii": {
+     "pass": true
+    },
+    "pretax": {
+     "pass": true
+    },
+    "cet1": {
+     "pass": true
+    },
+    "tce": {
+     "pass": true
+    },
+    "eps": {
+     "pass": true
+    },
+    "models": {
+     "pass": false,
+     "detail": "model error: The bank kind is not built yet."
+    },
+    "price": {
+     "pass": false,
+     "detail": "no saved price"
+    }
+   }
   },
   {
    "ticker": "WM",
