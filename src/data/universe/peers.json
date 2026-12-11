@@ -312,14 +312,15 @@
  "AMP": {
   "group": "Asset Management & Custody Banks",
   "tickers": [
+   "TROW",
+   "BEN",
+   "IVZ",
    "PFG",
    "PRU",
-   "MET",
-   "AFL",
-   "GL"
+   "MET"
   ],
   "basis": "reviewed",
-  "note": "Wealth and asset management with an annuity and protection book has no true insurer peer; these life and retirement names are the least wrong, so comps are indicative only."
+  "note": "Wealth and asset managers and brokers (K10 round 1): TROW, BEN and IVZ with PFG, for P/E and beta; RJF and SCHW when the banks are in. The managers are operating companies whose P/E does not reach an insurer's comparables yet, so PRU and MET stay for P/E, which is indicative."
  },
  "ANET": {
   "group": "Networking equipment",
