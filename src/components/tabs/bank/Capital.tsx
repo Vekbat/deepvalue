@@ -44,7 +44,9 @@ export function BankCapital() {
   const stressTitle =
     twice && peak
       ? `A year at twice the FY${peak.fiscalYear} peak charge-off rate would ${twice.earningsChange !== null && twice.earningsChange < 0 ? `cut earnings by ${percent(Math.abs(twice.earningsChange), 0)}` : "be covered by the provision already taken"}${twice.cet1RatioAfter !== null ? ` and leave CET1 at ${percent(twice.cet1RatioAfter, 2)}` : ""}`
-      : "The credit stress cannot be run from this bank's filings";
+      : results.stress.lender
+        ? "The credit stress cannot be run from this bank's filings"
+        : `${name} is not a lender, so no credit stress is run`;
   const historyTitle =
     results.capital.rule && f
       ? `The rule sets the CET1 target at ${percent(results.capital.rule.target, 2)}${results.capital.rule.setBy === "required" ? `, the ${percent(results.capital.rule.required, 1)} requirement plus a point` : results.capital.rule.setBy === "leverage" ? ", the floor, as leverage binds" : ", the floor"}; CET1 has averaged ${percent(results.capital.rule.ownAverage, 2)} over the last ${results.capital.rule.ratios.length} fiscal years${target !== null && Math.abs(target - results.capital.rule.target) > 1e-9 ? `, and you have set ${percent(target, 2)}` : ""}`
@@ -98,7 +100,7 @@ export function BankCapital() {
       >
         {results.stress.missing ? (
           <div className="max-w-[78ch]">
-            <Notice>No credit stress: {results.stress.missing.charAt(0).toLowerCase()}{results.stress.missing.slice(1)}</Notice>
+            <Notice>{results.stress.lender ? `No credit stress: ${results.stress.missing.charAt(0).toLowerCase()}${results.stress.missing.slice(1)}` : results.stress.missing}</Notice>
           </div>
         ) : (
           <div className="space-y-6">

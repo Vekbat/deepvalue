@@ -267,7 +267,7 @@ function buildCapital(input: BankWorkbookInput): SheetModel {
   if (charge.rows.length) row = writeTable(sheet, row + 1, "Net charge-offs over average loans", moneyUnit(), charge);
   const stress = stressTable(results);
   if (stress.rows.length) row = writeTable(sheet, row + 1, "Credit stress at multiples of the peak charge-off rate (does not change the value)", moneyUnit(), stress);
-  else setValue(sheet, `A${row + 1}`, `No credit stress: ${results.stress.missing ?? "not available"}`, { role: "note" });
+  else setValue(sheet, `A${row + 1}`, results.stress.lender ? `No credit stress: ${results.stress.missing ?? "not available"}` : (results.stress.missing ?? ""), { role: "note" });
   return sheet;
 }
 

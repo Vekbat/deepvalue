@@ -175,6 +175,15 @@ export const BANK_COST_OF_EQUITY_FLOOR = 0.095;
  * broker-dealers under net capital rules. Their CET1 target is the 10% floor.
  */
 const LEVERAGE_BINDS = new Set(["SCHW", "RJF", "IBKR", "HOOD"]);
+
+/**
+ * Companies whose earnings rest on fees, custody, brokerage or mortgage origination rather than a loan book: the credit
+ * stress (net charge-offs at multiples of their peak) is not run for them, and the Capital tab says so. Their loans,
+ * where they hold any, are mainly secured by securities or cash, or held for sale.
+ */
+export const NOT_A_LENDER = new Set(["BNY", "STT", "RJF", "HOOD", "IBKR", "RKT"]);
+export const NOT_A_LENDER_NOTE =
+  "Not a lender: no credit stress. Its earnings rest on fees, custody, brokerage or mortgage origination rather than a loan book, so net charge-offs are not stressed.";
 /** Statutory federal rate, where the filings give no effective rate. */
 const DEFAULT_TAX_RATE = 0.21;
 
@@ -656,6 +665,8 @@ export interface BankStress {
   changesValue: false;
   /** Why the stress could not be run, where it could not. */
   missing: string | null;
+  /** False for a company whose earnings do not rest on a loan book (custody, brokerage, mortgage origination): no stress is run. */
+  lender: boolean;
 }
 
 export interface BankResults {
@@ -732,7 +743,9 @@ function evaluateBank(company: CompanyFinancials, quote: MarketQuote | null, set
   // Credit stress: shown beside the value, never in it.
   let missing: string | null = null;
   let cases: CreditStressCase[] = [];
+  const lender = !NOT_A_LENDER.has(ticker.toUpperCase());
   if (!figures) missing = "No bank lines are filed.";
+  else if (!lender) missing = NOT_A_LENDER_NOTE;
   else if (!figures.chargeOffs.peak) missing = "Net charge-offs or loans are not filed for any fiscal year.";
   else if (figures.loans === null || figures.netIncomeToCommon === null) missing = "Loans or net income to common are not filed for the latest period.";
   else {
@@ -756,6 +769,7 @@ function evaluateBank(company: CompanyFinancials, quote: MarketQuote | null, set
     cases,
     changesValue: false,
     missing,
+    lender,
   };
 
   const comps = bankComps(ticker, figures, price, context);

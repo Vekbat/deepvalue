@@ -634,7 +634,8 @@
       }
     ],
     "changesValue": false,
-    "missing": null
+    "missing": null,
+    "lender": true
   },
   "comps": {
     "own": {

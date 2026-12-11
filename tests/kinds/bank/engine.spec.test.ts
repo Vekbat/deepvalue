@@ -388,3 +388,16 @@ describe("notes on the loans' basis", () => {
     expect(notes.find((n) => n.startsWith("American Express's loans here are its card balances"))).toContain("224,791m at 31 December 2025");
   });
 });
+
+describe("the credit stress, lenders only", () => {
+  it("runs the stress for a lender, and says a custody bank is not a lender rather than that its charge-offs are missing", () => {
+    const lender = run(jpmCompany(), quote, bare()).results.stress;
+    expect([lender.lender, lender.missing, lender.cases.length]).toEqual([true, null, 3]);
+    // BNY on JPM's filings: the same lines, so only the rule for non-lenders stops the stress.
+    const custody = run(jpmCompany(), quote, bare("BNY", "Asset Management & Custody Banks")).results.stress;
+    expect(custody.lender).toBe(false);
+    expect(custody.cases).toEqual([]);
+    expect(custody.missing).toMatch(/^Not a lender: no credit stress\./);
+    expect(custody.changesValue).toBe(false);
+  });
+});
