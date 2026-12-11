@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { useSelection, useShell } from "@/components/shell/ShellContext";
 import { editableText, formatFigure, parseFigure, type FigureKind } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
+import { PHONE } from "@/components/hooks/usePhone";
 import { CompanyLogo } from "./CompanyLogo";
 
 export interface SheetColumn {
@@ -101,7 +102,6 @@ const SPOKEN_FORM: Record<FigureSource["kind"], string> = {
  * gutter is too narrow for that, so there any overflow scrolls rather than widening the page.
  */
 const SCROLL_THRESHOLD = 24;
-const PHONE = "(max-width: 47.5rem)";
 
 export function Sheet({ id, caption, unit, columns, rows, previousRows, compact, startAtEnd }: SheetProps) {
   const selectedId = useSelection((state) => state.selected?.id ?? null);
