@@ -92,6 +92,7 @@ export function InsurerComps() {
         : `The peers' multiples cannot be applied to ${possessive(name)} figures`;
   const medianMultiple = median(peers.map((peer) => peer.figures[multipleKey]).filter((v): v is number => typeof v === "number" && Number.isFinite(v)));
   const changed = changes.added.length > 0 || changes.removed.length > 0;
+  const others = peers.filter((peer) => peer.kind !== "insurer").map((peer) => peer.ticker);
   const filings = `each insurer's filings on SEC EDGAR${sources.demoFinancials ? ", saved" : ""}, at its saved share price`;
   // A property and casualty set is read on last-twelve-month earnings and returns, a peak in this cycle (banker fix 1).
   const peakNote = combinedRatioApplies(results.family)
@@ -152,7 +153,7 @@ export function InsurerComps() {
             ? `${peers.length} ${peers.length === 1 ? "peer" : "peers"}${changed ? "" : ", the starting set,"} trade at a median ${multiple(medianMultiple, 2)} ${words.short}${results.comps.dividendYield.median !== null ? ` and yield ${percent(results.comps.dividendYield.median)}` : ""}`
             : `${peers.length} ${peers.length === 1 ? "peer is" : "peers are"} chosen; none has a ${multipleName}`
         }
-        description="Peers are yours to choose from the other saved insurers. Each row's figures are its own, from its filings, at its saved share price."
+        description={`Peers are yours to choose from the other saved insurers. Each row's figures are its own, from its filings, at its saved share price.${others.length ? ` ${others.join(", ")} ${others.length === 1 ? "is not an insurer: it counts" : "are not insurers: they count"} in the P/E only.` : ""}`}
         actions={
           <form onSubmit={add} className="flex flex-wrap items-center gap-2">
             <label htmlFor="insurer-add-peer" className="text-ink-2">

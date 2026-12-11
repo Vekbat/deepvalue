@@ -15,6 +15,7 @@
 // (engines/equity and engines/equity/insurer). Pure.
 // =============================================================================
 
+import type { CompanyKind } from "@/data/kinds";
 import type { CompanyFinancials, SourcedBalanceSheet, SourcedIncomeStatement, SourcedValue } from "@/data/model";
 import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
@@ -697,6 +698,19 @@ function insurerDefaults(company: CompanyFinancials, quote: MarketQuote | null, 
         `P/E comes from the ${withFigures.length} peers whose figures an insurer's comparables read (${withFigures.join(", ") || "none"}); ${andList(withoutFigures)} ${withoutFigures.length === 1 ? "is a company" : "are companies"} of another kind, counted in the beta only until ${withoutFigures.length === 1 ? "its" : "their"} P/E reaches the comparables, so the P/E range is indicative.`,
       );
     }
+    // A peer of another kind whose P/E the operating companies' saved multiples carry (Ameriprise's asset managers).
+    const others = context.reference.peers.filter((peer) => {
+      const saved = context.reference.peerFigures[peer.toUpperCase()];
+      return saved !== undefined && saved.kind !== "insurer";
+    });
+    if (others.length) {
+      const one = others.length === 1;
+      const noPe = others.filter((peer) => !finite(context.reference.peerFigures[peer.toUpperCase()]!.figures.priceEarnings));
+      note(
+        "headline",
+        `${andList(others)} ${one ? "is a company" : "are companies"} of another kind: ${one ? "its" : "their"} P/E is read from the operating companies' saved multiples and counts in the P/E range${noPe.length ? ` (${andList(noPe)} ${noPe.length === 1 ? "has" : "have"} none in them)` : ""}. ${one ? "Its" : "Their"} book and dividend yield are not set beside insurers': the P/B and yield figures are the insurer peers' alone.`,
+      );
+    }
   }
 
   return {
@@ -754,7 +768,8 @@ const LINE_KEYS: Record<InsurerEquityBasis, { multiple: "priceToBook" | "priceTo
 export interface InsurerComps {
   /** The company's own figures at its price, keyed as the multiples. */
   own: Record<string, number | null>;
-  peers: { ticker: string; name: string; figures: Record<string, number | null> }[];
+  /** Every peer in use. A peer of another kind (an asset manager among Ameriprise's) brings its P/E only: see insurerComps. */
+  peers: { ticker: string; name: string; kind: CompanyKind; figures: Record<string, number | null> }[];
   /** P/B on ROE across the peers (ex-AOCI on both axes for a life insurer), at the company's return; with the value per share it gives. */
   pbOnRoe: (MultipleOnLine & { basis: InsurerEquityBasis; label: string; perShare: { low: number; mid: number; high: number } | null }) | null;
   priceToBook: PeerRange | null;
@@ -1009,10 +1024,14 @@ function insurerComps(ticker: string, figures: InsurerFigures | null, price: num
   const own = figuresAtPrice(figures, price);
   const peers = Object.values(context.reference.peerFigures)
     .filter((peer) => peer.ticker.toUpperCase() !== ticker.toUpperCase())
-    .map((peer) => ({ ticker: peer.ticker, name: peer.name, figures: peer.figures }));
-  const column = (id: string): (number | null)[] => peers.map((peer) => peer.figures[id] ?? null);
+    .map((peer) => ({ ticker: peer.ticker, name: peer.name, kind: peer.kind, figures: peer.figures }));
+  // A peer of another kind counts in the P/E only (an earnings multiple reads the same for any company). Its book is not
+  // an insurer's capital, and its saved yield is dividends paid over market value rather than dividends declared per
+  // share over price, so the book multiples, the line and the yield are the insurer peers' alone.
+  const insurers = peers.filter((peer) => peer.kind === "insurer");
+  const column = (id: string, among = insurers): (number | null)[] => among.map((peer) => peer.figures[id] ?? null);
   const keys = LINE_KEYS[basis];
-  const points: PeerPoint[] = peers
+  const points: PeerPoint[] = insurers
     .map((peer) => ({ ticker: peer.ticker, x: peer.figures[keys.driver] ?? Number.NaN, y: peer.figures[keys.multiple] ?? Number.NaN }))
     .filter((point) => Number.isFinite(point.x) && Number.isFinite(point.y) && point.y > 0);
   const line = multipleOnLine(points, own[keys.driver] ?? null, own[keys.multiple] ?? null);
@@ -1026,7 +1045,7 @@ function insurerComps(ticker: string, figures: InsurerFigures | null, price: num
       : null,
     priceToBook: peerRange(column("priceToBook"), figures?.bookPerShare ?? null),
     priceToBookExAoci: peerRange(column("priceToBookExAoci"), figures?.bookExAociPerShare ?? null),
-    priceEarnings: peerRange(column("priceEarnings"), figures?.earningsPerShare ?? null),
+    priceEarnings: peerRange(column("priceEarnings", peers), figures?.earningsPerShare ?? null),
     dividendYield: { median: median(yields), count: yields.length },
   };
 }

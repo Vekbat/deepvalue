@@ -470,12 +470,27 @@ const PEER_KIND: Record<string, FigureKind> = { priceToBook: "multiple", priceTo
 const PEER_DECIMALS: Record<string, number> = { priceToBook: 2, priceToBookExAoci: 2, priceEarnings: 1, dividendYield: 2, roe: 1, roeExAoci: 1 };
 const DRIVERS = new Set(["roe", "roeExAoci"]);
 
-function peerCells(figures: Record<string, number | null>, price: number | null, priceFrom: FigureSource, whose: string): SheetCell[] {
+/** The one column a peer of another kind brings to an insurer's comparables (insurerComps). */
+const ACROSS_KINDS = new Set(["price", "priceEarnings"]);
+
+function peerCells(figures: Record<string, number | null>, price: number | null, priceFrom: FigureSource, whose: string, insurer = true): SheetCell[] {
   return PEER_COLUMNS.map((column): SheetCell => {
     if (column.key === "price") return finite(price) ? { value: price, kind: "usdPerShare", source: priceFrom } : { value: null, kind: "usdPerShare", source: { kind: "missing", reason: `No saved share price for ${whose}.` } };
+    if (!insurer && !ACROSS_KINDS.has(column.key)) {
+      return {
+        value: null,
+        kind: PEER_KIND[column.key]!,
+        source: { kind: "missing", reason: `${whose} is not an insurer: its P/E counts beside the insurers', but its book, return and yield are not read as an insurer's.` },
+      };
+    }
+    if (!insurer && !finite(figures[column.key])) {
+      return { value: null, kind: PEER_KIND[column.key]!, source: { kind: "missing", reason: `The operating companies' saved multiples give ${whose} no P/E.` } };
+    }
     const value = figures[column.key];
     const driver = DRIVERS.has(column.key);
-    const formula = `${PEER_FORMULA[column.key]}, from ${whose}'s filings${driver ? "" : " at the share price in this row"}.`;
+    const formula = insurer
+      ? `${PEER_FORMULA[column.key]}, from ${whose}'s filings${driver ? "" : " at the share price in this row"}.`
+      : `Market value (price × diluted shares) ÷ net income over the last twelve months, from ${whose}'s filings at the share price in this row, as the operating companies' saved multiples read it.`;
     const missing = `Not available for ${whose}: ${PEER_FORMULA[column.key]!.charAt(0).toLowerCase()}${PEER_FORMULA[column.key]!.slice(1)} cannot be computed from its filings${driver ? "" : " at its price"}.`;
     return driver ? derivedCell(value, PEER_KIND[column.key]!, formula, PEER_DECIMALS[column.key], undefined, missing) : modelCell(value, PEER_KIND[column.key]!, formula, PEER_DECIMALS[column.key], undefined, missing);
   });
@@ -486,7 +501,7 @@ export function peersInUse(results: InsurerResults, peerFigures: Record<string, 
   const byTicker = new Map(Object.values(peerFigures).map((peer) => [peer.ticker.toUpperCase(), peer]));
   return results.comps.peers.map((peer) => {
     const saved = byTicker.get(peer.ticker.toUpperCase());
-    return { ticker: peer.ticker, name: peer.name, kind: "insurer" as const, price: saved?.price ?? null, priceAsOf: saved?.priceAsOf ?? null, figures: peer.figures };
+    return { ticker: peer.ticker, name: peer.name, kind: peer.kind, price: saved?.price ?? null, priceAsOf: saved?.priceAsOf ?? null, figures: peer.figures };
   });
 }
 
@@ -499,20 +514,46 @@ export function peerTableRows(results: InsurerResults, peerFigures: Record<strin
   ];
   for (const peer of peers) {
     const source: FigureSource = { kind: "market", source: "the app's saved prices", asOf: peer.priceAsOf ?? "" };
-    rows.push({ key: peer.ticker, label: `${peer.name} (${peer.ticker})`, logo: { ticker: peer.ticker, name: peer.name }, cells: peerCells(peer.figures, peer.price, source, peer.ticker) });
+    rows.push({
+      key: peer.ticker,
+      label: `${peer.name} (${peer.ticker})`,
+      logo: { ticker: peer.ticker, name: peer.name },
+      cells: peerCells(peer.figures, peer.price, source, peer.ticker, peer.kind === "insurer"),
+    });
   }
-  const med = (id: string): number | null => median(peers.map((peer) => peer.figures[id]).filter(finite));
+  // A peer of another kind counts in the P/E median only, as in the comparables (insurerComps).
+  const among = (id: string) => (ACROSS_KINDS.has(id) ? peers : peers.filter((peer) => peer.kind === "insurer"));
+  const med = (id: string): number | null => median(among(id).map((peer) => peer.figures[id]).filter(finite));
   rows.push({
     key: "median",
     label: `Peers' median (${peers.length})`,
     style: "total",
-    cells: PEER_COLUMNS.map((column) =>
-      column.key === "price"
-        ? null
-        : modelCell(med(column.key), PEER_KIND[column.key]!, `The median of the ${peers.length} peers' ${PEER_FORMULA[column.key]!.split(" ÷ ")[0]!.toLowerCase()} figures above.`, PEER_DECIMALS[column.key], undefined, "No peer has this figure."),
-    ),
+    cells: PEER_COLUMNS.map((column) => {
+      if (column.key === "price") return null;
+      const counted = among(column.key);
+      const whose = counted.length === peers.length ? `${peers.length} peers'` : `${counted.length} insurer peers'`;
+      return modelCell(med(column.key), PEER_KIND[column.key]!, `The median of the ${whose} ${PEER_FORMULA[column.key]!.split(" ÷ ")[0]!.toLowerCase()} figures above.`, PEER_DECIMALS[column.key], undefined, "No peer has this figure.");
+    }),
   });
   return rows;
+}
+
+const tickers = (peers: { ticker: string }[]): string => peers.map((peer) => peer.ticker).join(", ");
+
+/** What a P/E range rests on: the peers with a P/E, insurers and others apart, and any peer without one. */
+export function peRestsOn(results: InsurerResults): string | null {
+  const range = results.comps.priceEarnings;
+  if (!range) return null;
+  const withPe = results.comps.peers.filter((peer) => typeof peer.figures.priceEarnings === "number" && Number.isFinite(peer.figures.priceEarnings));
+  const insurers = withPe.filter((peer) => peer.kind === "insurer");
+  const others = withPe.filter((peer) => peer.kind !== "insurer");
+  const without = results.comps.peers.filter((peer) => !withPe.includes(peer));
+  const parts = [
+    insurers.length ? `${insurers.length} ${insurers.length === 1 ? "insurer" : "insurers"} (${tickers(insurers)})` : null,
+    others.length ? `${others.length} ${others.length === 1 ? "company" : "companies"} of another kind (${tickers(others)}), from the operating companies' saved multiples` : null,
+  ].filter((part): part is string => part !== null);
+  const missing = without.length ? `; ${tickers(without)} ${without.length === 1 ? "has" : "have"} no P/E and ${without.length === 1 ? "is" : "are"} left out` : "";
+  return `The P/E range rests on ${range.statistics.count} ${range.statistics.count === 1 ? "peer" : "peers"}: ${parts.join(" and ")}${missing}.`;
 }
 
 export const IMPLIED_COLUMNS: SheetColumn[] = [

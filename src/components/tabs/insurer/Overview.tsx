@@ -12,7 +12,7 @@ import type { InsurerResults } from "@/workspace/kinds/insurer";
 import type { KindSpec } from "@/workspace/kinds/types";
 import type { ViewId } from "../kinds";
 import { BASIS_WORDS, capitalize, INSURER_TERMS, latestReturn, modelCell, plainMethod, plainRangeLabel, possessive, valueTitle, withArticle } from "./cells";
-import { keyFigureRows } from "./tables";
+import { keyFigureRows, peRestsOn } from "./tables";
 import { filingsLine, priceLine, useInsurer } from "./useInsurer";
 
 const COLUMNS: SheetColumn[] = [
@@ -96,12 +96,9 @@ export function InsurerOverview({ onOpen }: { onOpen: (view: ViewId) => void }) 
   const info = used.filter((warning) => warning.severity === "info" && !warning.code.endsWith("-not-possible"));
   const count = failed.length + warnings.length + info.length + notes.length + results.notes.length + (review ? 1 : 0) + (results.headline.fellBack ? 1 : 0);
   const settingNotes = [...results.notes, ...notes];
-  // Where P/E leads on three life insurers (Ameriprise), the range is indicative, and is said so under the figures.
-  const peers = results.comps.peers.map((peer) => peer.ticker);
-  const indicative =
-    results.family === "amp" && results.headline.method === "P/E against peers"
-      ? `The P/E range is indicative: it rests on ${peers.length} life insurers (${peers.join(", ")}); asset and wealth managers, ${possessive(name)} nearer peers, are not yet read by the comparables.`
-      : null;
+  // Where P/E leads for Ameriprise, the line under the figures says which peers the range rests on: its insurers and
+  // the companies of another kind (asset managers) whose P/E the operating companies' saved multiples carry.
+  const indicative = results.family === "amp" && results.headline.method === "P/E against peers" ? peRestsOn(results) : null;
   const f = results.figures;
   const words = BASIS_WORDS[results.settings.equityBasis];
   const period = f ? (f.latest.isLtm ? "the last twelve months" : f.latest.label) : "the latest period";
