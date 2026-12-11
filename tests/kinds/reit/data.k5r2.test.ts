@@ -77,6 +77,12 @@ describe("Debt as the balance sheet states it: O, KIM, EQIX, VMRK", () => {
     expect(debt("KIM", [at("us-gaap:NotesPayable", 7_718.7), at("us-gaap:SecuredDebt", 467.2), at("us-gaap:LongTermDebt", 7_718.7)])["2025-12-31"]).toBeCloseTo(8_185.9 * M, -4);
   });
 
+  it("adds EQIX's mortgage and loans payable to its senior notes, and leaves its finance leases out", () => {
+    const values = debt("EQIX", [at("us-gaap:SeniorLongTermNotes", 16_910), at("us-gaap:LongTermLoansPayable", 686), at("us-gaap:FinanceLeaseLiabilityNoncurrent", 2_355)]);
+    // With the current portions (1,316m) as short-term debt: 18,912m.
+    expect(values["2025-12-31"]! + 1_316 * M).toBeCloseTo(18_912 * M, -4);
+    expect(ruleFor("EQIX", "longTermDebt").why).toContain("finance lease liabilities (2,355m) are left out");
+  });
 
 
 });
