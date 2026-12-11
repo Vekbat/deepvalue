@@ -3,14 +3,19 @@
  * without touching any snapshot or the manifest:
  *
  * - For the captive finance industrials whose statements consolidate the finance arm (Deere, GM, Caterpillar): the
- *   arm's own book equity, cash, pre-tax income, interest and depreciation over the last twelve months, from the arm's
- *   own 10-Q and 10-K (it files with the SEC as a separate registrant); the industrial business's debt where the
- *   parent's filing tags it by business (GM's Automotive, Caterpillar's ME&T), else the arm's own debt (John Deere
- *   Capital's); and the industrial peers' EV / EBITDA at the saved prices (peer-multiples.json).
- * - For the regulated utilities valued on a different lens: dividends declared per share for each fiscal year the
- *   latest 10-K states, and the latest quarter's, from the SEC's company facts.
+ *   arm's book equity now and a year before, its net income and what it puts into EBITDA over the last twelve months,
+ *   and the industrial business's own debt and cash. GM Financial and Cat Financial file their own 10-Q and 10-K, so
+ *   their figures come from those, and the parent tags its industrial debt by business. Deere's Financial Services is
+ *   a segment: what it puts into EBITDA is tagged by segment in Deere's own filings, and its equity, net income and the
+ *   equipment operations' debt and cash are read from the supplemental consolidating data in Deere's 10-Q and 10-K
+ *   (not tagged), each row quoted and checked word for word against the document.
+ * - The industrial multiple's inputs: the starting peers' EV / EBITDA at the saved prices (peer-multiples.json), a peer
+ *   that consolidates a finance arm worked on its own industrial business where the rule names it (Ford without Ford
+ *   Credit, the arm split the same way), and Damodaran's figure for the industry the company's SIC code maps to.
+ * - For the regulated utilities valued on a different lens: dividends per share for each fiscal year the latest 10-K
+ *   states and the latest quarter's, and utility plant at each fiscal year end by candidate tag, from company facts.
  *
- *   lockf <lock> env EDGAR_CACHE_DIR=<dir> npx tsx --env-file=<.env.local> scripts/universe/lens-figures.ts
+ *   lockf <lock> env EDGAR_CACHE_DIR=<dir> npx tsx --conditions=react-server --env-file=<.env.local> scripts/universe/lens-figures.ts
  *
  * Reads the SEC responses already cached first (a response not cached is fetched through the EDGAR client, spaced and
  * with the SEC User-Agent). Filings are untrusted data: numbers only, nothing in them followed. Run it again after
@@ -19,11 +24,33 @@
 
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { toHistoricalFinancials } from "../../src/data/model";
 import type { CompanySnapshot } from "../../src/data/providers/demo";
 import { EdgarClient } from "../../src/data/providers/edgar/client";
 import { FilingInstanceReader, type InstanceFact } from "../../src/data/providers/edgar/instance";
-import { CAPTIVE_ARMS, FINANCE_ARM_PEER_REASON, type CaptiveFigures, type CaptiveTicker, type LensFiledFigure, type LensWorkedFigure, type UtilityFigures } from "../../src/workspace/kinds/operating";
+import { industryBetaForSic } from "../../src/data/reference";
+import { filingWords } from "../../src/data/sector/text/filingWords";
+import { adjustedFinancials } from "../../src/workspace/adjustments";
+import {
+  CAPTIVE_RULES,
+  FINANCE_ARM_PEER_REASON,
+  justifiedBook,
+  PEER_ARMS,
+  PLANT_TAGS,
+  type CaptiveFigures,
+  type CaptivePeer,
+  type CaptiveRule,
+  type CaptiveTicker,
+  type IndustryMultiple,
+  type LensFiledFigure,
+  type LensWorkedFigure,
+  type Pick,
+  type PlantSeries,
+  type UtilityFigures,
+} from "../../src/workspace/kinds/operating";
 import { isCaptiveFinance } from "../../src/workspace/lens";
+import { assembleWorkspace } from "../../src/workspace/load";
+import { evaluate } from "../../src/workspace/model";
 import { startingPeers } from "../../src/workspace/peers";
 import { DEMO_DIR, readManifest } from "./manifest";
 
@@ -31,6 +58,7 @@ const OUT = fileURLToPath(new URL("../../src/data/reference/lens-figures.json", 
 const PEER_MULTIPLES = fileURLToPath(new URL("../../src/data/reference/peer-multiples.json", import.meta.url));
 const DAMODARAN = fileURLToPath(new URL("../../src/data/reference/damodaran-ev-ebitda.json", import.meta.url));
 const DAY = 86_400_000;
+const M = (x: number): string => `${(x / 1e6).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
 
 /** Responses already cached are read whatever their age; the figures are dated by their filings, not by the fetch. */
 class CachedClient extends EdgarClient {
@@ -58,7 +86,7 @@ interface CompanyFacts {
 }
 
 const factsUrl = (cik: string): string => `https://data.sec.gov/api/xbrl/companyfacts/CIK${cik.padStart(10, "0")}.json`;
-const days = (row: FactRow): number => (row.start ? (Date.parse(row.end) - Date.parse(row.start)) / DAY : 0);
+const days = (row: { start?: string; end: string }): number => (row.start ? (Date.parse(row.end) - Date.parse(row.start)) / DAY : 0);
 const isForm = (row: FactRow, prefix: string): boolean => Boolean(row.form?.startsWith(prefix));
 
 function rowsOf(facts: CompanyFacts, tag: string, unit: string): FactRow[] {
@@ -80,14 +108,18 @@ function filed(cik: string, tag: string, label: string, row: FactRow, dimensions
   };
 }
 
-/** The latest filing's value for a point in time, from the first tag that has one. */
-function atDate(facts: CompanyFacts, cik: string, tags: string[], date: string, label: string): LensFiledFigure {
+/** The latest filing's value for a point in time (within `slack` days of it), from the first tag that has one. */
+function atDate(facts: CompanyFacts, cik: string, tags: string[], date: string, label: string, slack = 0): LensFiledFigure {
   for (const tag of tags) {
-    const row = rowsOf(facts, tag, "USD").filter((r) => !r.start && r.end === date).sort((a, b) => a.filed.localeCompare(b.filed)).at(-1);
+    const row = rowsOf(facts, tag, "USD")
+      .filter((r) => !r.start && Math.abs(Date.parse(r.end) - Date.parse(date)) <= slack * DAY)
+      .sort((a, b) => Math.abs(Date.parse(a.end) - Date.parse(date)) - Math.abs(Date.parse(b.end) - Date.parse(date)) || b.filed.localeCompare(a.filed))[0];
     if (row) return filed(cik, tag, label, row);
   }
   throw new Error(`${facts.entityName}: no ${label} (${tags.join(", ")}) at ${date}.`);
 }
+
+const yearBefore = (date: string): string => new Date(Date.parse(date) - 365 * DAY).toISOString().slice(0, 10);
 
 /**
  * The twelve months to a quarter end, from one tag: the fiscal year (latest 10-K) plus the year to date less the same
@@ -120,31 +152,33 @@ function twelveMonths(facts: CompanyFacts, cik: string, tags: string[], end: str
   throw new Error(`${facts.entityName}: no twelve months of ${label} (${tags.join(", ")}) to ${end}.`);
 }
 
-/** Facts of one filing's own XBRL instance at a date, by concept and dimension. */
-async function instanceSum(
-  reader: FilingInstanceReader,
-  filing: { cik: string; accession: string; form: string; filed: string },
-  date: string,
-  picks: readonly { concept: string; axis?: string; member?: string }[],
-  label: string,
-): Promise<LensWorkedFigure> {
+interface FilingRef {
+  cik: string;
+  accession: string;
+  form: string;
+  filed: string;
+}
+
+const bare = (concept: string): string => concept.replace(/^us-gaap:/, "");
+const sameDimensions = (a: Record<string, string>, b: Record<string, string>): boolean => Object.keys(a).length === Object.keys(b).length && Object.entries(b).every(([k, v]) => a[k] === v);
+
+/** Facts of one filing's own XBRL instance at a date, by concept and dimension, summed. */
+async function instanceSum(reader: FilingInstanceReader, filing: FilingRef, date: string, picks: readonly Pick[], label: string): Promise<LensWorkedFigure> {
   const read = await reader.read(filing, (f) => !f.start && f.end === date && f.unit === "USD");
   if (!read) throw new Error(`${filing.accession}: the filing's instance could not be read.`);
   const terms: LensWorkedFigure["terms"] = [];
   for (const pick of picks) {
     const fact = read.facts.find(
       (f: InstanceFact) =>
-        f.concept === pick.concept &&
-        f.value !== null &&
-        (pick.axis ? Object.keys(f.dimensions).length === 1 && f.dimensions[pick.axis] === pick.member : Object.keys(f.dimensions).length === 0),
+        f.concept === pick.concept && f.value !== null && (pick.axis ? Object.keys(f.dimensions).length === 1 && f.dimensions[pick.axis] === pick.member : Object.keys(f.dimensions).length === 0),
     );
     if (!fact) continue;
     terms.push({
       ...(terms.length ? { op: "+" as const } : {}),
       figure: {
         value: fact.value!,
-        label: pick.member ? `${pick.concept.replace(/^us-gaap:/, "")} [${pick.member.replace(/^\w+:/, "")}]` : pick.concept.replace(/^us-gaap:/, ""),
-        tag: pick.concept.replace(/^us-gaap:/, ""),
+        label: pick.member ? `${bare(pick.concept)} [${pick.member.replace(/^\w+:/, "")}]` : bare(pick.concept),
+        tag: bare(pick.concept),
         cik: filing.cik.padStart(10, "0"),
         form: filing.form,
         filed: filing.filed,
@@ -158,56 +192,279 @@ async function instanceSum(
   return { value: terms.reduce((sum, t) => sum + t.figure.value, 0), label, formula: `${label}: ${terms.map((t) => t.figure.label).join(" + ")}`, terms };
 }
 
+/** One segment's duration fact from a filing's instance: the period that starts and ends where asked. */
+async function segmentFact(reader: FilingInstanceReader, filing: FilingRef, concept: string, dimensions: Record<string, string>, start: string, end: string, label: string): Promise<LensFiledFigure> {
+  const read = await reader.read(filing, (f) => f.concept === concept && f.start === start && f.end === end && f.unit === "USD");
+  const fact = read?.facts.find((f) => f.value !== null && sameDimensions(f.dimensions, dimensions));
+  if (!fact) throw new Error(`${filing.accession}: no ${concept} for the segment from ${start} to ${end}.`);
+  return { value: fact.value!, label, tag: bare(concept), cik: filing.cik.padStart(10, "0"), form: filing.form, filed: filing.filed, accession: filing.accession, start, end, dimensions: fact.dimensions };
+}
+
+// ── Deere: the supplemental consolidating data, read from the filings' text ──
+
+interface DocumentRef extends FilingRef {
+  document: string;
+}
+
+const DE_10Q: DocumentRef = { cik: "0000315189", accession: "0001104659-26-102213", form: "10-Q", filed: "2026-08-27", document: "de-20260802x10q.htm" };
+const DE_10K: DocumentRef = { cik: "0000315189", accession: "0001104659-25-122321", form: "10-K", filed: "2025-12-18", document: "de-20251102x10k.htm" };
+const DE_BALANCE = "Supplemental consolidating data, condensed balance sheets";
+const DE_CASH_FLOWS = "Supplemental consolidating data, statements of cash flows";
+/** The balance sheet's columns: equipment operations, Financial Services, eliminations (where any), consolidated; each at three dates. */
+const BALANCE_COLUMNS = "the columns are Equipment Operations, Financial Services, Eliminations and Consolidated, each at August 2, 2026, November 2, 2025 and July 27, 2025";
+
+interface ReadRow {
+  document: DocumentRef;
+  table: string;
+  quote: string;
+  /** Which number of the row (from 1) the figure is. */
+  nth: number;
+  reading: string;
+  label: string;
+  start?: string;
+  end: string;
+}
+
+const DE_ROWS = {
+  equity: {
+    document: DE_10Q,
+    table: DE_BALANCE,
+    quote: "Adjusted total stockholders’ equity 21,044 18,887 18,122 6,953 7,069 7,058 27,997 25,956 25,180",
+    nth: 4,
+    reading: `the fourth number, Financial Services at August 2, 2026 (${BALANCE_COLUMNS}; the row has no eliminations)`,
+    label: "Financial Services' equity",
+    end: "2026-08-02",
+  },
+  equityYearEarlier: {
+    document: DE_10Q,
+    table: DE_BALANCE,
+    quote: "Adjusted total stockholders’ equity 21,044 18,887 18,122 6,953 7,069 7,058 27,997 25,956 25,180",
+    nth: 6,
+    reading: `the sixth number, Financial Services at July 27, 2025 (${BALANCE_COLUMNS}; the row has no eliminations)`,
+    label: "Financial Services' equity a year earlier",
+    end: "2025-07-27",
+  },
+  netIncomeYear: {
+    document: DE_10K,
+    table: DE_CASH_FLOWS,
+    quote: "Net income $ 4,108 $ 6,392 $ 9,536 $ 890 $ 696 $ 619 $ 4,998 $ 7,088 $ 10,155",
+    nth: 4,
+    reading: "the fourth number, Financial Services for the year to November 2, 2025 (Equipment Operations, Financial Services and Consolidated, each for 2025, 2024 and 2023)",
+    label: "Financial Services' net income, fiscal year to 2025-11-02",
+    start: "2024-10-28",
+    end: "2025-11-02",
+  },
+  netIncomeToDate: {
+    document: DE_10Q,
+    table: DE_CASH_FLOWS,
+    quote: "Net income $ 3,149 $ 3,341 $ 653 $ 597 $ 3,802 $ 3,938",
+    nth: 3,
+    reading: "the third number, Financial Services for the nine months to August 2, 2026 (Equipment Operations, Financial Services and Consolidated, each for 2026 and 2025)",
+    label: "Financial Services' net income, nine months to 2026-08-02",
+    start: "2025-11-03",
+    end: "2026-08-02",
+  },
+  netIncomePrior: {
+    document: DE_10Q,
+    table: DE_CASH_FLOWS,
+    quote: "Net income $ 3,149 $ 3,341 $ 653 $ 597 $ 3,802 $ 3,938",
+    nth: 4,
+    reading: "the fourth number, Financial Services for the nine months to July 27, 2025",
+    label: "Financial Services' net income, nine months to 2025-07-27",
+    start: "2024-10-28",
+    end: "2025-07-27",
+  },
+  shortTermBorrowings: {
+    document: DE_10Q,
+    table: DE_BALANCE,
+    quote: "Short-term borrowings $ 417 $ 414 $ 461 $ 16,698 $ 13,382 $ 14,146 $ 17,115 $ 13,796 $ 14,607",
+    nth: 1,
+    reading: `the first number, Equipment Operations at August 2, 2026 (${BALANCE_COLUMNS}; the row has no eliminations)`,
+    label: "Equipment operations' short-term borrowings",
+    end: "2026-08-02",
+  },
+  securitization: {
+    document: DE_10Q,
+    table: DE_BALANCE,
+    quote: "Short-term securitization borrowings 1 1 6,094 6,595 7,610 6,095 6,596 7,610",
+    nth: 1,
+    reading: "the first number, Equipment Operations at August 2, 2026: its column has figures at two of the three dates, and the consolidated 6,095 less Financial Services' 6,094 places this one at August 2, 2026",
+    label: "Equipment operations' short-term securitization borrowings",
+    end: "2026-08-02",
+  },
+  longTermBorrowings: {
+    document: DE_10Q,
+    table: DE_BALANCE,
+    quote: "Long-term borrowings 8,907 8,756 8,789 31,719 34,788 35,640 40,626 43,544 44,429",
+    nth: 1,
+    reading: `the first number, Equipment Operations at August 2, 2026 (${BALANCE_COLUMNS}; the row has no eliminations)`,
+    label: "Equipment operations' long-term borrowings",
+    end: "2026-08-02",
+  },
+  cash: {
+    document: DE_10Q,
+    table: DE_BALANCE,
+    quote: "Cash and cash equivalents $ 6,607 $ 6,340 $ 6,641 $ 2,321 $ 1,936 $ 1,939 $ 8,928 $ 8,276 $ 8,580",
+    nth: 1,
+    reading: `the first number, Equipment Operations at August 2, 2026 (${BALANCE_COLUMNS}; the row has no eliminations)`,
+    label: "Equipment operations' cash and cash equivalents",
+    end: "2026-08-02",
+  },
+  securities: {
+    document: DE_10Q,
+    table: DE_BALANCE,
+    quote: "Marketable securities 155 217 240 1,195 1,194 1,167 1,350 1,411 1,407",
+    nth: 1,
+    reading: `the first number, Equipment Operations at August 2, 2026 (${BALANCE_COLUMNS}; the row has no eliminations)`,
+    label: "Equipment operations' marketable securities",
+    end: "2026-08-02",
+  },
+} satisfies Record<string, ReadRow>;
+
+/** A filing's document as filingWords renders it, zero-width spaces taken out and spaces collapsed: the form the quotes are in. */
+async function documentWords(client: CachedClient, doc: DocumentRef): Promise<string> {
+  const html = await client.getText(`https://www.sec.gov/Archives/edgar/data/${Number(doc.cik)}/${doc.accession.replace(/-/g, "")}/${doc.document}`);
+  return filingWords(html).replace(/​/g, " ").replace(/ +/g, " ");
+}
+
+/** A figure read from an untagged row: the quote must be in the document word for word, and the number where the reading says. */
+function readRow(row: ReadRow, words: string): LensFiledFigure {
+  if (!words.includes(row.quote)) throw new Error(`${row.document.accession}: the row "${row.quote}" is not in ${row.document.document}.`);
+  const numbers = row.quote.match(/\d[\d,]*/g)!.map((n) => Number(n.replace(/,/g, "")));
+  const value = numbers[row.nth - 1];
+  if (value === undefined) throw new Error(`"${row.quote}" has no number ${row.nth}.`);
+  return {
+    value: value * 1e6,
+    label: row.label,
+    tag: row.table,
+    cik: row.document.cik,
+    form: row.document.form,
+    filed: row.document.filed,
+    accession: row.document.accession,
+    ...(row.start ? { start: row.start } : {}),
+    end: row.end,
+    quote: row.quote,
+    document: row.document.document,
+    reading: row.reading,
+  };
+}
+
+const sum = (label: string, formula: string, figures: LensFiledFigure[]): LensWorkedFigure => ({
+  value: figures.reduce((total, f) => total + f.value, 0),
+  label,
+  formula,
+  terms: figures.map((figure, i) => ({ ...(i ? { op: "+" as const } : {}), figure })),
+});
+
+async function deere(client: CachedClient, reader: FilingInstanceReader, date: string): Promise<Omit<CaptiveFigures, "ticker" | "date" | "multiple">> {
+  const rule = CAPTIVE_RULES.DE;
+  if (date !== "2026-08-02") throw new Error(`DE: the saved balance sheet is at ${date}; the supplemental rows read here are at 2026-08-02. Read the new filing's rows first.`);
+  const words = { [DE_10Q.accession]: await documentWords(client, DE_10Q), [DE_10K.accession]: await documentWords(client, DE_10K) };
+  const read = (row: ReadRow): LensFiledFigure => readRow(row, words[row.document.accession]!);
+  const r = DE_ROWS;
+  // What Financial Services puts into EBITDA, tagged by segment: the fiscal year plus nine months less the same nine months a year earlier.
+  const contribution = async (concept: string, label: string): Promise<LensWorkedFigure> => {
+    const year = await segmentFact(reader, DE_10K, concept, rule.arm.dimensions, "2024-10-28", "2025-11-02", `${label}, fiscal year to 2025-11-02`);
+    const toDate = await segmentFact(reader, DE_10Q, concept, rule.arm.dimensions, "2025-11-03", "2026-08-02", `${label}, nine months to 2026-08-02`);
+    const prior = await segmentFact(reader, DE_10Q, concept, rule.arm.dimensions, "2024-10-28", "2025-07-27", `${label}, nine months to 2025-07-27`);
+    return {
+      value: year.value + toDate.value - prior.value,
+      label,
+      formula: `${label}${concept.endsWith("OperatingIncomeLoss") ? " (Deere's segment operating profit for Financial Services, which is after its own interest expense)" : ""}: the fiscal year to 2025-11-02, plus the nine months to 2026-08-02, less the nine months to 2025-07-27`,
+      terms: [{ figure: year }, { op: "+", figure: toDate }, { op: "−", figure: prior }],
+    };
+  };
+  const netIncome: LensWorkedFigure = {
+    value: 0,
+    label: "Financial Services' net income",
+    formula: "Financial Services' net income: the fiscal year to 2025-11-02, plus the nine months to 2026-08-02, less the nine months to 2025-07-27",
+    terms: [{ figure: read(r.netIncomeYear) }, { op: "+", figure: read(r.netIncomeToDate) }, { op: "−", figure: read(r.netIncomePrior) }],
+  };
+  netIncome.value = netIncome.terms.reduce((total, t) => total + (t.op === "−" ? -1 : 1) * t.figure.value, 0);
+  return {
+    arm: { name: rule.arm.name, short: rule.arm.short, cik: null, scope: rule.scope },
+    equity: read(r.equity),
+    equityYearEarlier: read(r.equityYearEarlier),
+    netIncome,
+    contribution: [
+      await contribution("us-gaap:OperatingIncomeLoss", "Operating profit"),
+      await contribution("us-gaap:InterestExpenseOperating", "Interest expense"),
+      await contribution("us-gaap:DepreciationDepletionAndAmortization", "Depreciation and amortization"),
+    ],
+    interestAddedBack: rule.interestAddedBack,
+    industrialDebt: sum("Equipment operations' borrowings", "Equipment operations' borrowings, from the supplemental consolidating balance sheet", [read(r.shortTermBorrowings), read(r.securitization), read(r.longTermBorrowings)]),
+    industrialCash: sum("Equipment operations' cash and marketable securities", "Equipment operations' cash and marketable securities, from the supplemental consolidating balance sheet", [read(r.cash), read(r.securities)]),
+    armCash: null,
+  };
+}
+
+// ── The arms that file on their own ─────────────────────────────────────────
+
+const PRETAX_TAGS = ["IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest", "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments"];
+const DEPRECIATION_TAGS = ["DepreciationDepletionAndAmortization", "DepreciationAndAmortization", "Depreciation", "OperatingLeasesIncomeStatementDepreciationExpenseOnPropertySubjectToOrHeldForLease"];
+const EQUITY_TAGS = ["StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest", "MembersEquity"];
+const NET_INCOME_TAGS = ["NetIncomeLoss", "ProfitLoss"];
+
+/** An arm's own figures from its own filings at the parent's balance sheet date. */
+function filingArmFigures(facts: CompanyFacts, cik: string, short: string, date: string) {
+  return {
+    equity: atDate(facts, cik, EQUITY_TAGS, date, `${short}'s equity`),
+    equityYearEarlier: atDate(facts, cik, EQUITY_TAGS, yearBefore(date), `${short}'s equity a year earlier`, 10),
+    netIncome: twelveMonths(facts, cik, NET_INCOME_TAGS, date, "Net income"),
+    pretax: twelveMonths(facts, cik, PRETAX_TAGS, date, "Pre-tax income"),
+    depreciation: twelveMonths(facts, cik, DEPRECIATION_TAGS, date, "Depreciation and amortization"),
+    cash: atDate(facts, cik, ["CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsAndShortTermInvestments"], date, `${short}'s cash`),
+  };
+}
+
 async function captive(client: CachedClient, reader: FilingInstanceReader, ticker: CaptiveTicker, peerMultiples: PeerMultiples, damodaran: Damodaran): Promise<CaptiveFigures> {
-  const rule = CAPTIVE_ARMS[ticker];
+  const rule: CaptiveRule = CAPTIVE_RULES[ticker];
   const snapshot = JSON.parse(await readFile(`${DEMO_DIR}${ticker}.json`, "utf8")) as CompanySnapshot;
   const parent = snapshot.financials;
   const sheet = parent.ltm.balanceSheet ?? parent.annual.balanceSheets.at(-1)!;
   const date = sheet.date;
+  const multiple = await industrialMultiple(client, ticker, rule, parent.identity.sic ?? "", peerMultiples, damodaran);
+  if (rule.arm.from === "parentSegment") return { ticker, date, ...(await deere(client, reader, date)), multiple };
+
+  const arm = rule.arm;
   const cashSource = sheet.cashAndCashEquivalents?.source;
   // The parent's filing for the balance sheet date: the one its cash is reported from.
   const parentFiling = cashSource?.kind === "reported" ? parent.filings[cashSource.filing] : undefined;
   if (!parentFiling) throw new Error(`${ticker}: the saved balance sheet's filing is not listed.`);
-  const facts = await client.getJson<CompanyFacts>(factsUrl(rule.cik));
-  const armCik = rule.cik;
-  const figures: CaptiveFigures = {
+  const facts = await client.getJson<CompanyFacts>(factsUrl(arm.cik));
+  const own = filingArmFigures(facts, arm.cik, arm.short, date);
+  return {
     ticker,
     date,
-    arm: { name: rule.arm, short: rule.short, cik: armCik.padStart(10, "0") },
-    equity: atDate(facts, armCik, ["StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"], date, `${rule.short}'s equity`),
-    cash: atDate(facts, armCik, ["CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsAndShortTermInvestments"], date, `${rule.short}'s cash`),
-    pretax: twelveMonths(
-      facts,
-      armCik,
-      ["IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest", "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments"],
-      date,
-      `${rule.short}'s pre-tax income`,
-    ),
-    interest: twelveMonths(facts, armCik, ["InterestExpense", "InterestExpenseOperating", "InterestExpenseNonoperating", "InterestExpenseDebt"], date, `${rule.short}'s interest expense`),
-    depreciation: twelveMonths(facts, armCik, ["DepreciationDepletionAndAmortization", "DepreciationAndAmortization", "Depreciation"], date, `${rule.short}'s depreciation and amortization`),
-    industrialDebt: null,
-    armDebt: null,
-    multiple: industrialMultiple(ticker, peerMultiples, damodaran),
+    arm: { name: arm.name, short: arm.short, cik: arm.cik.padStart(10, "0"), scope: rule.scope },
+    equity: own.equity,
+    equityYearEarlier: own.equityYearEarlier,
+    netIncome: own.netIncome,
+    contribution: [own.pretax, own.depreciation],
+    interestAddedBack: rule.interestAddedBack,
+    industrialDebt: await instanceSum(reader, { cik: parent.identity.cik, accession: parentFiling.accession, form: parentFiling.form, filed: parentFiling.filed }, date, arm.debt.picks, arm.debt.label),
+    industrialCash: null,
+    armCash: own.cash,
+    multiple,
   };
-  if (rule.debt.from === "parent") {
-    figures.industrialDebt = await instanceSum(
-      reader,
-      { cik: parent.identity.cik, accession: parentFiling.accession, form: parentFiling.form, filed: parentFiling.filed },
-      date,
-      rule.debt.picks,
-      rule.debt.label,
-    );
-  } else {
-    // The arm's own balance sheet, from its 10-Q's instance (its borrowings carry its own tags, which company facts leave out).
-    const armFiling = figures.equity;
-    figures.armDebt = await instanceSum(reader, { cik: armCik, accession: armFiling.accession, form: armFiling.form, filed: armFiling.filed }, date, rule.debt.picks, rule.debt.label);
-  }
-  return figures;
 }
 
+// ── The industrial multiple ─────────────────────────────────────────────────
+
+interface PeerEntry {
+  name: string;
+  period: string;
+  ebitda: number | null;
+  netDebtAndOtherClaims: number | null;
+  longTermInvestments: number | null;
+  dilutedShares: number | null;
+  price: number | null;
+  priceAsOf: string | null;
+  multiples: { evEbitda: number | null };
+}
 interface PeerMultiples {
   priceDate: string | null;
-  companies: Record<string, { name: string; period: string; multiples: { evEbitda: number | null } }>;
+  companies: Record<string, PeerEntry>;
 }
 
 interface Damodaran {
@@ -217,35 +474,123 @@ interface Damodaran {
   industries: { industry: string; firms: number; evToEbitda: number }[];
 }
 
-/** The starting peers less those that carry a finance arm of their own and any the rule names, or the industry figure the rule names. */
-function industrialMultiple(ticker: CaptiveTicker, file: PeerMultiples, damodaran: Damodaran): CaptiveFigures["multiple"] {
-  const rule = CAPTIVE_ARMS[ticker].multiple;
-  if (rule.from === "industry") {
-    const row = damodaran.industries.find((i) => i.industry === rule.industry);
-    if (!row) throw new Error(`${ticker}: no ${rule.industry} row in Damodaran's EV / EBITDA table.`);
-    return {
-      peers: [],
-      excluded: [],
-      industry: { name: row.industry, firms: row.firms, evEbitda: row.evToEbitda, source: "Damodaran", url: damodaran.url, asOf: damodaran.dataAsOf },
-      priceDate: null,
-    };
-  }
-  const exclude: Record<string, string> = rule.exclude;
-  const peers: CaptiveFigures["multiple"]["peers"] = [];
-  const excluded: CaptiveFigures["multiple"]["excluded"] = [];
-  for (const peer of startingPeers(ticker).tickers) {
-    const entry = file.companies[peer];
-    const evEbitda = entry?.multiples.evEbitda ?? null;
-    const reason = isCaptiveFinance(peer) ? FINANCE_ARM_PEER_REASON : exclude[peer];
-    if (reason) excluded.push({ ticker: peer, evEbitda, reason });
-    else if (entry && evEbitda !== null) peers.push({ ticker: peer, name: entry.name, period: entry.period, evEbitda });
-    else excluded.push({ ticker: peer, evEbitda: null, reason: "has no saved EV / EBITDA" });
-  }
-  return { peers, excluded, industry: null, priceDate: file.priceDate };
+function industryRow(damodaran: Damodaran, name: string): IndustryMultiple {
+  const row = damodaran.industries.find((i) => i.industry === name);
+  if (!row) throw new Error(`No ${name} row in Damodaran's EV / EBITDA table.`);
+  return { name: row.industry, firms: row.firms, evEbitda: row.evToEbitda, source: "Damodaran", url: damodaran.url, asOf: damodaran.dataAsOf };
 }
 
-async function utility(client: CachedClient, ticker: string, cik: string): Promise<UtilityFigures> {
+/**
+ * A peer that consolidates a finance arm, on its own industrial business: its EV at the saved price (as the comparables
+ * work it, on the peer's debt and cash without the arm's) less the arm at its justified price to book (the peer's own
+ * cost of equity and terminal growth from its DCF), over its EBITDA as the models use it less the arm's pre-tax income
+ * and depreciation. The same split as the captive's own.
+ */
+async function exArmPeer(client: CachedClient, ticker: keyof typeof PEER_ARMS, entry: PeerEntry): Promise<CaptivePeer | null> {
+  const arm = PEER_ARMS[ticker];
+  const snapshot = JSON.parse(await readFile(`${DEMO_DIR}${ticker}.json`, "utf8")) as CompanySnapshot;
+  const data = await assembleWorkspace(snapshot.financials, snapshot.quote, { financials: "saved", prices: "saved", demoFinancials: true, demoPrices: true });
+  const financials = adjustedFinancials(toHistoricalFinancials(snapshot.financials), data.defaults.ebitdaAdjustments);
+  const wacc = evaluate(financials, snapshot.quote, data.defaults).dcf.base.wacc;
+  const ke = wacc.costOfEquity;
+  const g = data.defaults.dcf.terminalGrowthRate;
+  const date = (snapshot.financials.ltm.balanceSheet ?? snapshot.financials.annual.balanceSheets.at(-1)!).date;
+  const facts = await client.getJson<CompanyFacts>(factsUrl(arm.cik));
+  const own = filingArmFigures(facts, arm.cik, arm.short, date);
+  const { ebitda, price, dilutedShares, netDebtAndOtherClaims, longTermInvestments } = entry;
+  if (ebitda === null || price === null || dilutedShares === null || netDebtAndOtherClaims === null) return null;
+  const roe = own.netIncome.value / ((own.equity.value + own.equityYearEarlier.value) / 2);
+  const book = justifiedBook(roe, ke, g);
+  const armValue = book.value * own.equity.value;
+  const equityValue = price * dilutedShares;
+  const ev = equityValue + netDebtAndOtherClaims - (longTermInvestments ?? 0) - armValue;
+  const industrialEbitda = ebitda - own.pretax.value - own.depreciation.value;
+  if (!(industrialEbitda > 0) || !(ev > 0)) return null;
+  const evEbitda = Math.round((ev / industrialEbitda) * 100) / 100;
+  const source = (w: LensWorkedFigure): string => w.terms.map((t) => `${t.op ? `${t.op} ` : ""}${M(t.figure.value)} (${t.figure.tag}, ${t.figure.form} ${t.figure.accession})`).join(" ");
+  const exArm =
+    `without ${arm.short}, split the same way: EV ${M(ev)} million = its shares at the saved price (${price} × ${(dilutedShares / 1e6).toFixed(1)} million diluted) + net debt and other claims ${M(netDebtAndOtherClaims)} ` +
+    `(${snapshot.financials.identity.name}'s own debt and cash, without ${arm.short}'s, as the comparables take them) − ${arm.short} at ${book.value.toFixed(2)}x its equity of ${M(own.equity.value)} million ` +
+    `(${own.equity.tag}, ${own.equity.form} ${own.equity.accession}; justified (ROE ${(roe * 100).toFixed(1)}% − g ${(g * 100).toFixed(1)}%) ÷ (ke ${(ke * 100).toFixed(2)}% − g)${book.justified !== null ? ` = ${book.justified.toFixed(2)}x` : ""}, held within 0.8–1.6x; ` +
+    `ROE its twelve months' net income ${M(own.netIncome.value)} million [${source(own.netIncome)}] over average equity with ${M(own.equityYearEarlier.value)} at ${own.equityYearEarlier.end}; ke and g ${ticker}'s own DCF's); ` +
+    `over EBITDA ${M(industrialEbitda)} million = ${ticker}'s EBITDA as the models use it ${M(ebitda)} million less ${arm.short}'s pre-tax income ${M(own.pretax.value)} [${source(own.pretax)}] ` +
+    `and depreciation ${M(own.depreciation.value)} [${source(own.depreciation)}], the twelve months to ${date}`;
+  return { ticker, name: entry.name, period: entry.period, evEbitda, exArm };
+}
+
+/**
+ * The starting peers sorted: those that make what the company makes with no finance arm in the multiple (eligible),
+ * those left out (a finance arm, something else made, a distorted figure), and the ex-captive set the dominance test
+ * measures against; with Damodaran's figure for the company's own industry by its SIC code.
+ */
+async function industrialMultiple(client: CachedClient, ticker: CaptiveTicker, rule: CaptiveRule, sic: string, file: PeerMultiples, damodaran: Damodaran): Promise<CaptiveFigures["multiple"]> {
+  const match = industryBetaForSic(sic);
+  if (!match.matched) throw new Error(`${ticker}: SIC ${sic} maps to no industry.`);
+  const unlike: Record<string, string> = rule.unlike;
+  const distorted: Record<string, string> = rule.distorted;
+  const exArm: readonly string[] = rule.exArmPeers;
+  const eligible: CaptivePeer[] = [];
+  const excluded: CaptiveFigures["multiple"]["excluded"] = [];
+  const exCaptive: CaptiveFigures["multiple"]["exCaptive"] = [];
+  const tickers = [...new Set([...startingPeers(ticker).tickers, ...exArm])];
+  for (const peer of tickers) {
+    const entry = file.companies[peer];
+    const evEbitda = entry?.multiples.evEbitda ?? null;
+    if (exArm.includes(peer) && peer in PEER_ARMS && entry) {
+      const worked = await exArmPeer(client, peer as keyof typeof PEER_ARMS, entry);
+      if (worked) eligible.push(worked);
+      else excluded.push({ ticker: peer, evEbitda, reason: "has no positive EBITDA or value once its finance arm is taken out" });
+      continue;
+    }
+    if (isCaptiveFinance(peer)) excluded.push({ ticker: peer, evEbitda, reason: FINANCE_ARM_PEER_REASON });
+    else if (distorted[peer]) excluded.push({ ticker: peer, evEbitda, reason: distorted[peer]! });
+    else if (!entry || evEbitda === null) excluded.push({ ticker: peer, evEbitda: null, reason: "has no saved EV / EBITDA" });
+    else {
+      exCaptive.push({ ticker: peer, evEbitda });
+      if (unlike[peer]) excluded.push({ ticker: peer, evEbitda, reason: unlike[peer]! });
+      else eligible.push({ ticker: peer, name: entry.name, period: entry.period, evEbitda });
+    }
+  }
+  return {
+    sic,
+    eligible,
+    excluded,
+    exCaptive,
+    industry: industryRow(damodaran, match.beta.industry),
+    alsoShown: rule.alsoShown.map((name) => industryRow(damodaran, name)),
+    priceDate: file.priceDate,
+  };
+}
+
+// ── The utilities ────────────────────────────────────────────────────────────
+
+/** Each candidate plant tag's value at each fiscal year end the 10-Ks state (the latest 10-K stating a date), the last seven. */
+function plantSeries(facts: CompanyFacts, cik: string, fiscalYearEnd: string): PlantSeries[] {
+  const monthDay = (date: string): number => {
+    const d = new Date(date);
+    return d.getUTCMonth() * 31 + d.getUTCDate();
+  };
+  const target = monthDay(fiscalYearEnd);
+  const out: PlantSeries[] = [];
+  for (const tag of PLANT_TAGS) {
+    const byEnd = new Map<string, FactRow>();
+    for (const row of rowsOf(facts, tag, "USD")) {
+      if (row.start || !isForm(row, "10-K") || Math.abs(monthDay(row.end) - target) > 7) continue;
+      const seen = byEnd.get(row.end);
+      if (!seen || row.filed > seen.filed) byEnd.set(row.end, row);
+    }
+    const values = [...byEnd.values()]
+      .sort((a, b) => a.end.localeCompare(b.end))
+      .slice(-7)
+      .map((row) => filed(cik, tag, `${tag}, ${row.end}`, row));
+    if (values.length) out.push({ tag, values });
+  }
+  return out;
+}
+
+async function utility(client: CachedClient, ticker: string, cik: string, fiscalYearEnd: string): Promise<UtilityFigures> {
   const facts = await client.getJson<CompanyFacts>(factsUrl(cik));
+  const plant = plantSeries(facts, cik, fiscalYearEnd);
   // Of the two per-share tags, the one whose latest 10-K reaches the latest fiscal year (declared on a tie); every year
   // that 10-K states (one basis: a split since is restated in it).
   const candidates = ["CommonStockDividendsPerShareDeclared", "CommonStockDividendsPerShareCashPaid"]
@@ -290,7 +635,7 @@ async function utility(client: CachedClient, ticker: string, cik: string): Promi
     // The latest quarter's own figure, from any 10-Q: where the 10-K's year is stale, the dividend in force is it × 4.
     const q = rows.filter((r) => isForm(r, "10-Q") && days(r) > 80 && days(r) < 100).sort((a, b) => a.end.localeCompare(b.end) || a.filed.localeCompare(b.filed)).at(-1);
     const quarter = q ? filed(cik, tag, `${label}, the quarter to ${q.end}`, q) : null;
-    return { ticker, years, ltm, quarter, commonDividends: null };
+    return { ticker, years, ltm, quarter, commonDividends: null, plant };
   }
   // No per-share figure tagged for a recent fiscal year: the latest quarter's dividends declared to common, to be put
   // over the shares outstanding on the page (a derived figure, said as such).
@@ -298,7 +643,7 @@ async function utility(client: CachedClient, ticker: string, cik: string): Promi
     .filter((r) => r.start && isForm(r, "10-Q") && days(r) > 80 && days(r) < 100)
     .sort((a, b) => a.end.localeCompare(b.end) || a.filed.localeCompare(b.filed))
     .at(-1);
-  return { ticker, years: [], ltm: null, quarter: null, commonDividends: common ? filed(cik, "DividendsCommonStock", `Dividends declared to common, the quarter to ${common.end}`, common) : null };
+  return { ticker, years: [], ltm: null, quarter: null, commonDividends: common ? filed(cik, "DividendsCommonStock", `Dividends declared to common, the quarter to ${common.end}`, common) : null, plant };
 }
 
 async function main(): Promise<void> {
@@ -310,11 +655,15 @@ async function main(): Promise<void> {
   const damodaran = JSON.parse(await readFile(DAMODARAN, "utf8")) as Damodaran;
 
   const captives: Record<string, CaptiveFigures> = {};
-  for (const ticker of Object.keys(CAPTIVE_ARMS) as CaptiveTicker[]) {
-    captives[ticker] = await captive(client, reader, ticker, peerMultiples, damodaran);
-    const c = captives[ticker];
-    const m = (x: number) => `${(x / 1e6).toFixed(0)}m`;
-    console.log(`${ticker} ${c.date}: equity ${m(c.equity.value)}, cash ${m(c.cash.value)}, pre-tax ${m(c.pretax.value)}, interest ${m(c.interest.value)}, D&A ${m(c.depreciation.value)}, ${c.industrialDebt ? `industrial debt ${m(c.industrialDebt.value)}` : `arm debt ${m(c.armDebt!.value)}`}`);
+  for (const ticker of Object.keys(CAPTIVE_RULES) as CaptiveTicker[]) {
+    const c = await captive(client, reader, ticker, peerMultiples, damodaran);
+    captives[ticker] = c;
+    console.log(
+      `${ticker} ${c.date}: equity ${M(c.equity.value)} (a year earlier ${M(c.equityYearEarlier.value)}), net income ${M(c.netIncome.value)}, ` +
+        `contribution ${c.contribution.map((x) => M(x.value)).join(" + ")}, industrial debt ${M(c.industrialDebt.value)}, ` +
+        `cash ${c.industrialCash ? `industrial ${M(c.industrialCash.value)}` : `arm ${M(c.armCash!.value)}`}; ${c.multiple.industry.name} ${c.multiple.industry.evEbitda}; ` +
+        `eligible ${c.multiple.eligible.map((p) => `${p.ticker} ${p.evEbitda}`).join(", ")}; ex-captive ${c.multiple.exCaptive.map((p) => `${p.ticker} ${p.evEbitda}`).join(", ")}`,
+    );
   }
 
   // The regulated utilities the universe report puts on a different lens: the utilities' state says so for good.
@@ -322,9 +671,15 @@ async function main(): Promise<void> {
   const utilities: Record<string, UtilityFigures> = {};
   for (const entry of manifest.entries) {
     if (entry.state !== "covered-different-lens" || entry.gicsSector?.trim().toLowerCase() !== "utilities") continue;
-    utilities[entry.ticker] = await utility(client, entry.ticker, entry.cik);
-    const u = utilities[entry.ticker];
-    console.log(`${entry.ticker.padEnd(5)} ${u.years.map((y) => `${y.end.slice(0, 7)} ${y.value}`).join(", ")}${u.ltm ? `; twelve months to ${u.ltm.terms[1]!.figure.end} ${u.ltm.value}` : ""}${u.commonDividends ? `; common dividends ${u.commonDividends.value / 1e6}m to ${u.commonDividends.end}` : ""}`);
+    const snapshot = JSON.parse(await readFile(`${DEMO_DIR}${entry.ticker}.json`, "utf8")) as CompanySnapshot;
+    const fiscalYearEnd = snapshot.financials.annual.balanceSheets.at(-1)!.date;
+    const u = await utility(client, entry.ticker, entry.cik, fiscalYearEnd);
+    utilities[entry.ticker] = u;
+    console.log(
+      `${entry.ticker.padEnd(5)} ${u.years.map((y) => `${y.end.slice(0, 7)} ${y.value}`).join(", ")}${u.ltm ? `; twelve months to ${u.ltm.terms[1]!.figure.end} ${u.ltm.value}` : ""}${
+        u.commonDividends ? `; common dividends ${u.commonDividends.value / 1e6}m to ${u.commonDividends.end}` : ""
+      }; plant ${u.plant.map((p) => `${p.tag.replace("PropertyPlantAndEquipment", "PPE")} ${p.values.map((v) => `${v.end.slice(0, 4)}:${(v.value / 1e9).toFixed(1)}`).join(" ")}`).join(" | ")}`,
+    );
   }
 
   await writeFile(
@@ -332,8 +687,8 @@ async function main(): Promise<void> {
     `${JSON.stringify(
       {
         description:
-          "Filed figures for the cross-check views on operating companies (src/workspace/kinds/operating.ts): captive finance arms from their own filings, and utilities' dividends per share. Written by scripts/universe/lens-figures.ts; no snapshot depends on it.",
-        source: "SEC EDGAR: company facts and each filing's own XBRL instance",
+          "Filed figures for the cross-check views on operating companies (src/workspace/kinds/operating.ts): captive finance arms from their own filings or the parent's segment and supplemental data, the industrial multiples' inputs, and utilities' dividends per share and plant. Written by scripts/universe/lens-figures.ts; no snapshot depends on it.",
+        source: "SEC EDGAR: company facts, each filing's own XBRL instance, and Deere's supplemental consolidating data (read from the filing's text, each row quoted)",
         written: new Date().toISOString().slice(0, 10),
         captives,
         utilities,
