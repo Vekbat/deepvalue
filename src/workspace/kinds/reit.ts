@@ -40,7 +40,7 @@ import {
   type TrailingGrowth,
 } from "@/engines/reit";
 import { figureSource, periodLabel } from "@/workspace/tables/statements";
-import { costOfEquity as capm } from "./shared";
+import { COST_OF_EQUITY_CAP, COST_OF_EQUITY_FLOOR, costOfEquity as capm } from "./shared";
 import type { FigureSource } from "@/workspace/store";
 import type { KindCheck, KindContext, KindDefaults, KindFilingFigure, KindHeadline, KindMemoFact, KindMultiple, KindShareFigures, KindSpec } from "./types";
 
@@ -813,8 +813,13 @@ export function reitDefaults(company: CompanyFinancials, quote: MarketQuote | nu
 
   const beta = context.reference.peerBeta ?? MARKET_BETA;
   const coe = capm(context.reference.riskFreeRate, beta, context.reference.equityRiskPremium);
-  fieldNotes.costOfEquity = `CAPM: risk-free ${pct(context.reference.riskFreeRate, 2)} + beta ${beta.toFixed(2)} × equity risk premium ${pct(context.reference.equityRiskPremium, 2)}${
-    coe.bound ? `, held at the ${coe.bound === "floor" ? "8% floor" : "14% cap"}` : ""
+  const rawCoe = context.reference.riskFreeRate + beta * context.reference.equityRiskPremium;
+  fieldNotes.costOfEquity = `CAPM: risk-free ${pct(context.reference.riskFreeRate, 2)} + beta ${beta.toFixed(2)} × equity risk premium ${pct(context.reference.equityRiskPremium, 2)} = ${pct(rawCoe, 2)}${
+    coe.bound === "floor"
+      ? `. The ${pct(COST_OF_EQUITY_FLOOR, 0)} floor binds: ${pct(COST_OF_EQUITY_FLOOR, 0)} is used, ${Math.round((COST_OF_EQUITY_FLOOR - rawCoe) * 10000)} basis points above CAPM`
+      : coe.bound === "cap"
+        ? `. The ${pct(COST_OF_EQUITY_CAP, 0)} cap binds: ${pct(COST_OF_EQUITY_CAP, 0)} is used`
+        : `, above the ${pct(COST_OF_EQUITY_FLOOR, 0)} floor, which does not bind`
   }. ${context.reference.peerBeta === null ? "Fewer than three peers have a measured beta: the market's 1.0 stands in." : `${context.reference.peerBetaBasis}.`}`;
   fieldNotes.dividendGrowth = `FFO grows with NOI (${pct(growth)}${shrinking ? ", the last year's" : ""}) through the ${FORECAST_YEARS} forecast years at today's payout and leverage, then at ${pct(TERMINAL_GROWTH)}.`;
 

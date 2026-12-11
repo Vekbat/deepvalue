@@ -294,3 +294,15 @@ describe("the debt maturity ladder", () => {
     if (html !== null) expect(reitFilingText(html).includes("Total aggregate principal payments 4,298,063")).toBe(true);
   });
 });
+
+describe("the cost of equity's note", () => {
+  const ctx = (beta: number) => ({ ticker: "PLD", group: "Industrial REITs", deals: [], reference: { riskFreeRate: 0.04, riskFreeAsOf: "2026-12-07", equityRiskPremium: 0.04, peerBeta: beta, peerBetaBasis: "Test beta", peers: [], peerFigures: {} } });
+  it("says when the 8% floor binds, by how much, and when it does not", async () => {
+    const { financials, quote } = await snapshotOf("PLD");
+    const low = reitSpec.defaults(financials, quote, ctx(0.75) as never);
+    expect(low.settings.costOfEquity).toBe(0.08);
+    expect(low.fieldNotes?.costOfEquity).toContain("= 7.00%. The 8% floor binds: 8% is used, 100 basis points above CAPM");
+    const high = reitSpec.defaults(financials, quote, ctx(1.25) as never);
+    expect(high.fieldNotes?.costOfEquity).toContain("= 9.00%, above the 8% floor, which does not bind");
+  });
+});
