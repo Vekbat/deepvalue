@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { CompanyFinancials, SourcedValue } from "@/data/model";
 import { BANK_LINES } from "@/data/sector/bank";
 import { sectorOf } from "@/data/sector";
-import { bankLines, BANK_RULES, type BankPeriod } from "@/data/mapping/sector/bank";
+import { bankLines, BANK_RULES, carryIntoQuarter, type BankPeriod } from "@/data/mapping/sector/bank";
 import { ruleValues, type SupplementFiling } from "@/data/mapping/applySupplements";
 import { BANK_SUPPLEMENTS } from "@/data/mapping/sectorSupplements/bank";
 import type { InstanceFact } from "@/data/providers/edgar/instance";
@@ -120,6 +120,35 @@ describe("bank lines: derivations", () => {
     const ruled = new Set(BANK_RULES.map((r) => r.line));
     for (const line of BANK_LINES) if (line !== "commonEquity" && line !== "tangibleCommonEquity") expect(ruled.has(line), line).toBe(true);
     for (const r of BANK_RULES) if (!r.line.startsWith("_")) expect(r.candidates[0]!.tag).toBe(`DeepValueSector_${r.line}`);
+  });
+});
+
+describe("bank lines: a quarter carries what its filing omits", () => {
+  const cited = (value: number): SourcedValue => ({ value, source: { kind: "reported", taxonomy: "filing", tag: "us-gaap:PreferredStockValueOutstanding [...]", filing: 0, end: "2024-12-31" } });
+  const year = (preferred: SourcedValue) =>
+    ({ date: "2024-12-31", period: "FY", fiscalYear: 2024, goodwill: reported(4187 * M, "Goodwill"), intangibleAssets: reported(123 * M, "FiniteLivedIntangibleAssetsNet"), preferredStock: preferred }) as never;
+  const quarter = { date: "2025-09-30", period: "Q3" as const, fiscalYear: 2025 };
+  const lines = (values: Record<string, number>) => Object.fromEntries(Object.entries(values).map(([line, value]) => [line, reported(value, line === "preferredStock" ? "PreferredStockValue" : line)]));
+
+  it("carries American Express's goodwill, intangibles and cited preferred into a 10-Q that tags none of them (par 0)", () => {
+    // AXP's 10-Q for 30 September 2025 (0000004962-25-000222): PreferredStockValue 0, no goodwill or intangibles.
+    const out = carryIntoQuarter(lines({ preferredStock: 0 }), year(cited(1584 * M)), quarter, context);
+    expect([out.goodwill?.value, out.intangibleAssets?.value, out.preferredStock?.value]).toEqual([4187 * M, 123 * M, 1584 * M]);
+    expect(formula(out.goodwill!)).toBe("As at 2024-12-31, from the annual report; the quarterly filing does not state it");
+    const tce = bankLines({ ...period({}, { equity: 32417 * M }), header: quarter, lines: out }, context).tangibleCommonEquity!;
+    expect(tce.value).toBe((32417 - 1584 - 4187 - 123) * M);
+  });
+
+  it("keeps a 0 of preferred where the year's figure is the same tag's (a redemption), and the quarter's own figures", () => {
+    // Raymond James redeemed its preferred in fiscal 2026: its 10-Qs' PreferredStockValue 0 is the carrying amount.
+    expect(carryIntoQuarter(lines({ preferredStock: 0 }), year(reported(79 * M, "PreferredStockValue")), quarter, context).preferredStock?.value).toBe(0);
+    const own = carryIntoQuarter(lines({ goodwill: 4200 * M, _finiteIntangibles: 100 * M }), year(cited(1584 * M)), quarter, context);
+    expect(own.goodwill?.value).toBe(4200 * M);
+    expect(own.intangibleAssets).toBeUndefined();
+    // Goodwill and intangibles filed as one total are read as such, not carried (Rocket's 2025 10-Qs).
+    const total = carryIntoQuarter(lines({ _goodwillAndIntangibles: 3283 * M }), year(cited(0)), quarter, context);
+    expect(total.goodwill).toBeUndefined();
+    expect(total.intangibleAssets).toBeUndefined();
   });
 });
 

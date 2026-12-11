@@ -294,6 +294,39 @@ export function bankLines(period: BankPeriod, context: Pick<SectorContext, "deri
 /** Balance lines a quarterly filing often leaves out: the last twelve months take the latest annual figure, marked so. */
 const CARRIED = ["cet1Capital", "riskWeightedAssets", "cet1Ratio", "requiredCet1Ratio", "goodwill", "intangibleAssets", "preferredStock", "deferredTaxOnIntangibles"] as const;
 
+/** The balance lines a quarter takes from the latest annual report where its own filing does not state them. */
+const QUARTER_CARRIED = ["goodwill", "intangibleAssets", "preferredStock"] as const;
+
+/**
+ * One quarter's lines with goodwill, other intangibles and preferred stock carried from the latest annual report at
+ * or before it where the quarter's filing does not state them. Goodwill and intangibles are not carried where the
+ * quarter files them as one total (that total is read instead); a positive preferred stock a cited rule read for the year
+ * replaces a quarter's 0 under PreferredStockValue, the par a filer tags while it carries the stock in paid-in capital. Pure.
+ */
+export function carryIntoQuarter(lines: SectorLinesRead, lastYear: SectorStatement<"bank"> | null, header: SectorHeader, context: Pick<SectorContext, "derived">): SectorLinesRead {
+  if (!lastYear || lastYear.date === header.date) return lines;
+  const out: SectorLinesRead = { ...lines };
+  for (const line of QUARTER_CARRIED) {
+    const carried = lastYear[line];
+    if (!carried) continue;
+    if ((line === "goodwill" || line === "intangibleAssets") && out._goodwillAndIntangibles) continue;
+    // Intangibles the quarter files by life (finite, indefinite) are its own: bankLines adds them up.
+    if (line === "intangibleAssets" && (out._finiteIntangibles || out._indefiniteIntangibles)) continue;
+    const own = out[line] ?? null;
+    if (line === "preferredStock") {
+      // Preferred stock taken as none is not carried: it is worked out again for the period.
+      if (carried.source.kind === "derived") continue;
+      // A quarter's 0 under PreferredStockValue gives way only to a cited rule's figure (sectorSupplements/bank.ts), read
+      // because that tag holds the par: where the annual figure is the same tag's, a 0 is a redemption (Raymond James, 2026).
+      const cited = carried.source.kind === "reported" && carried.source.taxonomy === "filing";
+      const par = own !== null && own.value === 0 && tagOf(own) === "PreferredStockValue";
+      if (own !== null && !(par && cited && carried.value > 0)) continue;
+    } else if (own !== null) continue;
+    out[line] = context.derived(carried.value, `As at ${lastYear.date}, from the annual report; the quarterly filing does not state it`);
+  }
+  return out;
+}
+
 export function bankSector(context: SectorContext): SectorBlockOf<"bank"> {
   const read = context.read(BANK_RULES);
   const { base } = context;
@@ -303,9 +336,12 @@ export function bankSector(context: SectorContext): SectorBlockOf<"bank"> {
   const annual = read.annual.map(({ header, lines }) =>
     statement(header, bankLines({ header, lines, income: at(base.annual.incomeStatements, header.date), balance: at(base.annual.balanceSheets, header.date) }, context)),
   );
-  const quarterly = read.quarterly.map(({ header, lines }) =>
-    statement(header, bankLines({ header, lines, income: at(base.quarterly.incomeStatements, header.date), balance: at(base.quarterly.balanceSheets, header.date) }, context)),
-  );
+  // A quarter whose filing omits goodwill, other intangibles or the preferred stock a cited rule reads carries the latest
+  // annual figure, marked so, as the twelve months do: the quarter a year back is the opening book of their ROTCE.
+  const quarterly = read.quarterly.map(({ header, lines: filed }) => {
+    const lines = carryIntoQuarter(filed, annual.filter((year) => year.date <= header.date).at(-1) ?? null, header, context);
+    return statement(header, bankLines({ header, lines, income: at(base.quarterly.incomeStatements, header.date), balance: at(base.quarterly.balanceSheets, header.date) }, context));
+  });
 
   let ltm: SectorStatement<"bank"> | null = null;
   if (read.ltm) {
