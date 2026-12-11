@@ -438,6 +438,13 @@ export const REIT_SUPPLEMENTS: SupplementRule[] = [
   rule("DOC", "realEstateAtCost", [read("us-gaap:RealEstateInvestmentPropertyNet"), read("us-gaap:RealEstateInvestmentPropertyAccumulatedDepreciation")], "sum",
     "Real estate at cost: net real estate plus accumulated depreciation",
     "Healthpeak tags its real estate lines (buildings, development, land) only as a net total (16,099.1m) and its accumulated depreciation (4,512.4m); the cost is their sum, 20,611.5m, as the balance sheet's three lines add up to. Its PropertyPlantAndEquipmentGross (45.0m) is corporate equipment"),
+  // Preferred stock a REIT tags only on its equity statement's column (or by series), not as one balance.
+  rule("FRT", "preferredStock", [read("us-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest", { "us-gaap:StatementEquityComponentsAxis": "us-gaap:PreferredStockMember" })],
+    "one", "Preferred stock (the equity statement's column)",
+    "Federal Realty tags its preferred stock only by series (5.0% Series C 150.0m, 5.417% Series 1 convertible 9.8m) and as its equity statement's preferred column, 159.8m at 2025-12-31"),
+  rule("UDR", "preferredStock", [read("us-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest", { "us-gaap:StatementEquityComponentsAxis": "us-gaap:PreferredStockMember" })],
+    "one", "Preferred stock (the equity statement's column)",
+    "UDR tags its preferred stock only by series (8.00% Series E 43.2m, Series F 1,000 dollars) and as its equity statement's preferred column, 43.2m at 2025-12-31"),
   rule("WY", "realEstateAtCost", [read("wy:TimberAndTimberLandsAtCostLessDepletion")], "one", "Timber and timberlands at cost, less depletion",
     "Weyerhaeuser's real estate is its timberlands, which it carries at cost less depletion (11,533m at 2025-12-31; the balance sheet states no gross figure), apart from its property and equipment (mills and equipment, 6,578m at cost), which the generic tags read"),
   // ── Income-earning investments whose income is in NOI, so the NAV does not also carry them at book ─────────────

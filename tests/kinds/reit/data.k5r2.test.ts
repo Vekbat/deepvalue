@@ -108,3 +108,17 @@ describe("SBAC: dividends per share tagged only by dividend", () => {
     expect(byEnd(ruleValues(rule, tenK(facts.slice(1))))).toEqual({});
   });
 });
+
+describe("FRT and UDR: preferred stock from the equity statement's column", () => {
+  it("reads the preferred column's balance, not the series one at a time", () => {
+    const column = { "us-gaap:StatementEquityComponentsAxis": "us-gaap:PreferredStockMember" };
+    const TOTAL = "us-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest";
+    for (const [ticker, amount] of [["FRT", 159.8], ["UDR", 43.2]] as const) {
+      const values = ruleValues(
+        ruleFor(ticker, "sector:preferredStock"),
+        tenK([fact(TOTAL, amount * M, "2025-12-31", undefined, { dimensions: column }), fact(TOTAL, 3_319 * M, "2025-12-31"), fact("us-gaap:PreferredStockValue", 150 * M, "2025-12-31", undefined, { dimensions: { "us-gaap:StatementClassOfStockAxis": "x:SeriesMember" } })]),
+      );
+      expect(byEnd(values), ticker).toEqual({ "2025-12-31": amount * M });
+    }
+  });
+});
