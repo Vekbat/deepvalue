@@ -99,6 +99,15 @@ describe("parts supplements: cited rules", () => {
     expect(only(ruleValues(rule("BX", "exchangeableUnits"), filing(facts)))).toBe(445_586_312);
   });
 
+  it("deducts Blackstone's tax receivable agreements' liability with its senior notes (FY2025 12,318.7m + 2,076.2m)", () => {
+    const notes = fact("us-gaap:DebtInstrumentCarryingAmount", 12_318_653_000, { "us-gaap:LongtermDebtTypeAxis": "us-gaap:SeniorNotesMember" });
+    const tra = fact("bx:DueToCertainNonControllingInterestHoldersInConnectionWithTaxReceivableAgreements", 2_076_205_000);
+    expect(only(ruleValues(rule("BX", "corporateDebt"), filing([notes, tra])))).toBe(12_318_653_000 + 2_076_205_000);
+    // Without the liability filed, no debt is read rather than the notes alone.
+    expect(ruleValues(rule("BX", "corporateDebt"), filing([notes])).size).toBe(0);
+    expect(rule("BX", "corporateDebt").why).toMatch(/tax receivable agreements \(2,076.2m/);
+  });
+
   it("splits KKR's Asset Management into fee-related earnings and the rest of its operating earnings (834.7m)", () => {
     const am = { ...OPERATING, [SEGMENT]: "kkr:AssetManagementSegmentMember" };
     const facts = [year("kkr:OperatingIncomeLossNetOfTaxAndNoncontrollingInterest", 4_548_984_000, am), year("kkr:FeeRelatedIncomeLoss", 3_714_313_000, am)];

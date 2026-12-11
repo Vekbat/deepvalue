@@ -307,9 +307,14 @@ export const PARTS_SUPPLEMENTS: SupplementRule[] = [
   line(
     "BX",
     "corporateDebt",
-    [read("us-gaap:DebtInstrumentCarryingAmount", { "us-gaap:LongtermDebtTypeAxis": "us-gaap:SeniorNotesMember" })],
-    "Senior notes at carrying value",
-    `Blackstone's own borrowings are its senior notes (12,318.7m); loans payable (12,445.1m) adds the consolidated funds' borrowings: ${BX_10K}.`,
+    [
+      read("us-gaap:DebtInstrumentCarryingAmount", { "us-gaap:LongtermDebtTypeAxis": "us-gaap:SeniorNotesMember" }),
+      read("bx:DueToCertainNonControllingInterestHoldersInConnectionWithTaxReceivableAgreements"),
+    ],
+    "Senior notes at carrying value + the tax receivable agreements' liability",
+    `Blackstone's own borrowings are its senior notes (12,318.7m); loans payable (12,445.1m) adds the consolidated funds' borrowings. The amount due to holders ` +
+      `of Blackstone Holdings units under the tax receivable agreements (2,076.2m, a liability on the balance sheet, undiscounted; its after-tax present value is ` +
+      `699.3m) is a claim ahead of the shareholders and is deducted with the debt: ${BX_10K}.`,
   ),
   line(
     "BX",
