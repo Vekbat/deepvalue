@@ -27,8 +27,11 @@ import {
   STAGE_ONE_YEARS,
   STALE_YEAR_DAYS,
   threeStageDividends,
+  ROE_BAND,
+  ROE_YEARS,
   utilityContextFrom,
   utilityDividendDiscount,
+  utilityEarnings,
   utilityFiguresFor,
   type CaptiveFigures,
   type LensFiledFigure,
@@ -37,6 +40,7 @@ import {
 import { evaluate } from "@/workspace/model";
 
 vi.mock("server-only", () => ({}));
+const formulaText = (source: { kind: string; formula?: string }): string => source.formula ?? "";
 const { assembleWorkspace } = await import("@/workspace/load");
 
 const snapshotOf = (ticker: string) =>
@@ -85,11 +89,20 @@ describe("the captives' sum of the parts", () => {
     const cash = figures.industrialCash ? figures.industrialCash.value : (sheet.cashAndCashEquivalents?.value ?? 0) + (sheet.shortTermInvestments?.value ?? 0) - figures.armCash!.value;
     expect(b.corporateCash).toBeCloseTo(cash, 3);
 
-    // The arm at its justified price to book: its own ROE, the parent's ke in the DCF, the DCF's terminal growth.
+    // The arm at its justified price to book: the median of its last five fiscal years' ROE, the parent's ke in the DCF,
+    // the DCF's terminal growth.
     const a = view.armBook;
     expect(a.costOfEquity).toBe(results.dcf.base.wacc.costOfEquity);
     expect(a.growth).toBe(data.defaults.dcf.terminalGrowthRate);
-    expect(a.roe).toBeCloseTo(figures.netIncome.value / ((figures.equity.value + figures.equityYearEarlier.value) / 2), 12);
+    expect(a.years).toHaveLength(ROE_YEARS);
+    a.years.forEach((y, i) => {
+      const year = figures.years[i]!;
+      expect(y.roe).toBeCloseTo(year.netIncome.value / ((year.equityStart.value + year.equityEnd.value) / 2), 12);
+      expect(y.source.kind).toBe("derived");
+    });
+    const sorted = a.years.map((y) => y.roe).sort((x, y) => x - y);
+    expect(a.roe).toBe(sorted[2]);
+    expect(a.basis).toMatch(/median of its last 5 fiscal years' returns/);
     expect(a.justified!).toBeCloseTo((a.roe - a.growth) / (a.costOfEquity - a.growth), 12);
     expect(view.defaults.armBookMultiple).toBe(Math.round(Math.min(Math.max(a.justified!, ARM_BOOK_MIN), ARM_BOOK_MAX) * 100) / 100);
 
@@ -219,9 +232,15 @@ describe("the utilities' three-stage dividend discount", () => {
     expect(view.defaults.dividendSource.kind).toMatch(/reported|derived/);
     expect(view.defaults.growth).toBeGreaterThanOrEqual(0);
     expect(view.defaults.growth).toBeLessThanOrEqual(STAGE_ONE_CAP);
-    // The long-run payout: 1 − g ÷ ROE, ROE the latest fiscal year's net income over average common equity.
-    expect(view.terminalPayout!).toBeCloseTo(1 - view.settings.terminalGrowth / view.earnings!.roe, 12);
-    expect(view.earnings!.roeSource.kind).toBe("derived");
+    // The long-run payout: 1 − g ÷ ROE, ROE the median of the last five fiscal years' net income over average common
+    // equity, held within the band.
+    const e = view.earnings!;
+    expect(view.terminalPayout!).toBeCloseTo(1 - view.settings.terminalGrowth / e.roe, 12);
+    expect(e.roeSource.kind).toBe("derived");
+    expect(e.roeYears).toHaveLength(ROE_YEARS);
+    expect(e.roeYears.map((y) => y.end)).toEqual(snapshotOf(ticker).financials.annual.incomeStatements.map((s) => s.date));
+    expect(e.roeMedian).toBe(e.roeYears.map((y) => y.roe).sort((x, y) => x - y)[2]);
+    expect(e.roe).toBe(Math.min(Math.max(e.roeMedian, ROE_BAND.low), ROE_BAND.high));
     const g = view.grid.perShare;
     expect(g[2]![2]).toBeCloseTo(view.result.perShare!, 4);
     for (let r = 1; r < g.length; r += 1) expect(g[r]![2]!).toBeLessThan(g[r - 1]![2]!);
@@ -257,7 +276,7 @@ describe("the utilities' three-stage dividend discount", () => {
   it("measures plant growth after a fall, passes over a stale or short tag, and caps it", () => {
     const value = (tag: string, end: string, v: number): LensFiledFigure => ({ value: v * 1e9, label: tag, tag, cik: "0000000001", form: "10-K", filed: "2026-02-20", accession: "0000000001-26-000001", end });
     const series = (tag: string, values: [string, number][]) => ({ tag, values: values.map(([end, v]) => value(tag, end, v)) });
-    const base: UtilityFigures = { ticker: "X", years: [], ltm: null, quarter: null, commonDividends: null, plant: [] };
+    const base: UtilityFigures = { ticker: "X", years: [], ltm: null, quarter: null, commonDividends: null, plant: [], openingEquity: null };
     const fall = plantGrowth({ ...base, plant: [series("A", [["2020-12-31", 80], ["2021-12-31", 64], ["2022-12-31", 66], ["2023-12-31", 68], ["2024-12-31", 70], ["2025-12-31", 72]])] })!;
     expect(fall.from.end).toBe("2021-12-31");
     expect(fall.years).toBe(4);
@@ -300,13 +319,47 @@ describe("the utilities' three-stage dividend discount", () => {
     }
   });
 
-  it("warns where the ROE the long-run payout rests on is far from an allowed return", async () => {
+  it("rests the long-run payout on five years' ROE, not one: EIX's 2025 does not set it, and the warning names the years outside the band", async () => {
     const { utility } = await workspace("EIX");
-    const view = utilityDividendDiscount(utility(), utilityFiguresFor("EIX")!)!;
-    expect(view.earnings!.roe).toBeGreaterThan(0.15);
-    expect(view.roeWarning).toMatch(/far from the returns regulators allow/);
-    const { utility: duk } = await workspace("DUK");
-    expect(utilityDividendDiscount(duk(), utilityFiguresFor("DUK")!)!.roeWarning).toBeNull();
+    const figures = utilityFiguresFor("EIX")!;
+    const view = utilityDividendDiscount(utility(), figures)!;
+    const e = view.earnings!;
+    // Fiscal 2025's ROE is 26.9% (net income 4,459 million on a wildfire recovery); the median of the five years is 7.7%.
+    expect(e.roeYears.at(-1)!.roe).toBeGreaterThan(0.25);
+    expect(e.roeMedian).toBeCloseTo(0.0769, 3);
+    expect(e.roeHeld).toBeNull();
+    expect(view.terminalPayout!).toBeCloseTo(1 - view.settings.terminalGrowth / e.roeMedian, 12);
+    expect(view.roeWarning).toMatch(/^3 years' return on equity are far from the returns regulators allow a utility/);
+    expect(view.roeWarning).toMatch(/fiscal 2025 26\.9%/);
+    expect(view.roeWarning).toMatch(/rests on the median of the 5 years, 7\.7%/);
+    // The first year opens on the equity the 10-K states a year before the earliest saved balance sheet.
+    const first = e.roeYears[0]!;
+    const sheets = snapshotOf("EIX").financials.annual.balanceSheets;
+    expect(first.averageEquity).toBe((figures.openingEquity!.equity.value + sheets[0]!.totalStockholdersEquity!.value) / 2);
+    expect(formulaText(first.source)).toMatch(/StockholdersEquity, 10-K 0000827052-22-000006/);
+    // A utility whose five years all sit inside the band carries no warning.
+    const { utility: lnt } = await workspace("LNT");
+    expect(utilityDividendDiscount(lnt(), utilityFiguresFor("LNT")!)!.roeWarning).toBeNull();
+  });
+
+  it("holds the five-year median within 6–15%: PPL's 5.5% at the floor, and a run of high returns at the ceiling", async () => {
+    const { utility } = await workspace("PPL");
+    const ppl = utilityDividendDiscount(utility(), utilityFiguresFor("PPL")!)!.earnings!;
+    expect(ppl.roeMedian).toBeLessThan(ROE_BAND.low);
+    expect(ppl.roe).toBe(ROE_BAND.low);
+    expect(ppl.roeHeld).toBe("floor");
+    expect(formulaText(ppl.roeSource)).toMatch(/below the 6–15% band regulators' allowed returns sit in, so held at its floor, 6%/);
+    // Every year's net income four times as filed: all five above the band, so the median is held at the ceiling.
+    const company = structuredClone(snapshotOf("DUK").financials);
+    for (const statement of company.annual.incomeStatements) statement.netIncome = { ...statement.netIncome!, value: statement.netIncome!.value * 4 };
+    const high = utilityEarnings(company, utilityFiguresFor("DUK")!.openingEquity)!;
+    expect(high.roeYears.every((y) => y.roe > ROE_BAND.high)).toBe(true);
+    expect(high.roe).toBe(ROE_BAND.high);
+    expect(high.roeHeld).toBe("ceiling");
+    // With no opening equity, the first year has no average and four years are used, said as such.
+    const four = utilityEarnings(snapshotOf("DUK").financials, null)!;
+    expect(four.roeYears).toHaveLength(4);
+    expect(formulaText(four.roeSource)).toMatch(/last 4 fiscal years' returns on equity \(4 years: the saved statements and filings give no more\)/);
   });
 
   it("takes the twelve months where filed, the quarter × 4 where the 10-K's year is stale, and the fiscal year otherwise", async () => {

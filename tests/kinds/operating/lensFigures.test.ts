@@ -101,6 +101,47 @@ describe("the saved lens figures", () => {
     expect(cat.industrialDebt.value).toBe(10_650_000_000);
   });
 
+  it("saves each arm's last five fiscal years, each year's net income with its opening and closing equity, the years running on", () => {
+    for (const ticker of ["DE", "GM", "CAT"] as const) {
+      const c = captiveFiguresFor(ticker)!;
+      expect(c.years).toHaveLength(5);
+      c.years.forEach((y, i) => {
+        for (const figure of [y.netIncome, y.equityStart, y.equityEnd]) (figure.quote ? expectRead : expectFiled)(figure);
+        expect(y.netIncome.form).toMatch(/^10-K/);
+        // A fiscal year: its net income runs about a year, and ends at its closing equity.
+        expect((Date.parse(y.netIncome.end) - Date.parse(y.netIncome.start!)) / DAY).toBeGreaterThan(350);
+        expect(Math.abs(Date.parse(y.equityEnd.end) - Date.parse(y.netIncome.end))).toBeLessThanOrEqual(3 * DAY);
+        expect(Math.abs(Date.parse(y.equityStart.end) - Date.parse(y.netIncome.start!))).toBeLessThanOrEqual(10 * DAY);
+        // Each year opens on the equity the year before closed on.
+        if (i > 0) expect(y.equityStart.value).toBe(c.years[i - 1]!.equityEnd.value);
+      });
+      if (c.arm.cik) for (const y of c.years) expect([y.netIncome.cik, y.equityStart.cik, y.equityEnd.cik]).toEqual([c.arm.cik, c.arm.cik, c.arm.cik]);
+    }
+    // Deere's Financial Services, from three 10-Ks' supplemental consolidating data: net income 881, 880, 619, 696, 890.
+    const de = captiveFiguresFor("DE")!;
+    expect(de.years.map((y) => y.netIncome.value / 1e6)).toEqual([881, 880, 619, 696, 890]);
+    expect(de.years.map((y) => y.equityEnd.value / 1e6)).toEqual([5_591, 5_799, 7_082, 7_454, 7_069]);
+    expect(de.years[0]!.equityStart.value / 1e6).toBe(5_231);
+    expect(new Set(de.years.flatMap((y) => [y.netIncome.accession, y.equityStart.accession, y.equityEnd.accession]))).toEqual(
+      new Set(["0001558370-21-016864", "0001558370-23-019812", "0001104659-25-122321"]),
+    );
+  });
+
+  it("saves each utility's equity a year before its earliest saved balance sheet, on the saved sheet's basis", () => {
+    for (const [ticker, u] of Object.entries(FILE.utilities)) {
+      const o = u.openingEquity!;
+      expect(o, ticker).not.toBeNull();
+      const sheets = snapshot(ticker).annual.balanceSheets;
+      expectFiled(o.equity);
+      expect(Math.abs(Date.parse(sheets[0]!.date) - Date.parse(o.equity.end) - 365 * DAY)).toBeLessThanOrEqual(7 * DAY);
+      const source = sheets[0]!.totalStockholdersEquity!.source;
+      expect(o.equity.tag).toBe(source.kind === "reported" ? source.tag : "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest");
+      if (o.preferred) expect(sheets.some((s) => s.preferredStock?.value)).toBe(true);
+    }
+    // WEC's saved equity is total equity less noncontrolling interests: its opening is worked the same way.
+    expect(FILE.utilities.WEC!.openingEquity!.minority!.value).toBe(162_400_000);
+  });
+
   it("takes Deere's Financial Services from its segment tags and its supplemental consolidating data, never consolidated less JDCC", () => {
     const de = captiveFiguresFor("DE")!;
     expect(de.arm.cik).toBeNull();
