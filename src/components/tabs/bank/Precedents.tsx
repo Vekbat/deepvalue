@@ -6,7 +6,7 @@ import { Exhibit } from "@/components/ui/Exhibit";
 import { Sheet, type SheetRow } from "@/components/ui/Sheet";
 import type { ExhibitNote } from "@/workspace/caveats";
 import { longDate, multiple, perShare } from "@/workspace/format";
-import { DEAL_COLUMNS, dealRows, IMPLIED_COLUMNS, precedentImpliedRows } from "./tables";
+import { ACQUIRER_LENGTH, DEAL_COLUMNS, dealRows, IMPLIED_COLUMNS, precedentImpliedRows } from "./tables";
 import { useBank } from "./useBank";
 
 /** Reference marks a to z, then aa, ab and on, as the operating deal table's. */
@@ -25,7 +25,7 @@ export function BankPrecedents() {
   const { rows, notes } = useMemo(() => {
     const byId = new Map(deals.map((deal) => [deal.id, deal]));
     const marks: ExhibitNote[] = [];
-    const marked: SheetRow[] = dealRows(deals).map((row, i) => {
+    const marked: SheetRow[] = dealRows(deals, ACQUIRER_LENGTH).map((row, i) => {
       const deal = byId.get(row.key)!;
       const mark = noteMark(i);
       marks.push({
@@ -57,6 +57,8 @@ export function BankPrecedents() {
         ? `Fewer than three of the ${deals.length} bank deals state a P/TBV: no range is drawn`
       : "No bank deals are in the library yet";
   const forward = deals.filter((deal) => deal.basis?.priceEarnings === "forward").length;
+  const noValue = deals.filter((deal) => typeof deal.equityValue !== "number" || !Number.isFinite(deal.equityValue)).map((deal) => deal.target);
+  const named = (names: string[]): string => (names.length < 3 ? names.join(" and ") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
   return (
     <>
@@ -82,12 +84,19 @@ export function BankPrecedents() {
 
       <Exhibit
         title={deals.length ? `${deals.length} bank deals, each read from its target's merger filing` : "The bank deal library is empty"}
-        description="Every multiple is the target's financial adviser's, quoted in the filing. Select a figure to see the adviser's words; the letter after each target opens its filing."
+        description="Every multiple is the target's financial adviser's, quoted in the filing. Select a figure to see the adviser's words, or an acquirer for its full name; the letter after each target opens its filing."
         notes={notes}
         source="Source: merger proxies and registration statements on SEC EDGAR. Deal value in $ millions."
       >
         {rows.length > 0 ? (
-          <Sheet compact id="bank-precedents-deals" caption="Bank deals" columns={DEAL_COLUMNS} rows={rows} />
+          <>
+            <Sheet compact startAtEnd id="bank-precedents-deals" caption="Bank deals" columns={DEAL_COLUMNS} rows={rows} />
+            {noValue.length > 0 && (
+              <p className="mt-3 max-w-[78ch] text-ink-2">
+                Deal value is a dash for {named(noValue)}: {noValue.length === 1 ? "its merger filing states" : "their merger filings state"} no aggregate value, and the multiples are read without it.
+              </p>
+            )}
+          </>
         ) : (
           <p className="max-w-[60ch] text-ink-2">No bank deals have been read from filings yet.</p>
         )}

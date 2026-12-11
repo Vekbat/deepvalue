@@ -291,7 +291,7 @@ function buildComps(input: BankWorkbookInput): SheetModel {
 }
 
 function buildPrecedents(input: BankWorkbookInput): SheetModel {
-  const sheet = createSheet(BANK_SHEET.precedents, [40, 14, 28, 12, 10, 10, 10, 14]);
+  const sheet = createSheet(BANK_SHEET.precedents, [40, 14, 28, 12, 14, 10, 10, 10]);
   title(sheet, "Bank deals", "Each multiple is the financial adviser's, quoted in the target's merger filing. Deal value in $ millions.");
   const rows = dealRows(input.deals);
   let row = writeTable(sheet, 4, "Deals", "", { columns: DEAL_COLUMNS, rows });

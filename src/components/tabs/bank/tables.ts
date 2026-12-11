@@ -723,15 +723,27 @@ export function compsImpliedRows(view: BankCompsView, results: BankResults): She
 
 // ── Precedents ───────────────────────────────────────────────────────────────
 
+/** The multiples a deal is read on come last, so a phone, which opens the table at its right edge, shows them first. */
 export const DEAL_COLUMNS: SheetColumn[] = [
   { key: "announced", label: "Announced", text: true },
   { key: "acquirer", label: "Acquirer", text: true },
   { key: "equityValue", label: "Deal value" },
-  { key: "priceToTangibleBook", label: "P / TBV" },
-  { key: "priceEarnings", label: "P / E" },
-  { key: "basis", label: "P / E on", text: true },
   { key: "coreDepositPremium", label: "Core deposit premium" },
+  { key: "basis", label: "P / E on", text: true },
+  { key: "priceEarnings", label: "P / E" },
+  { key: "priceToTangibleBook", label: "P / TBV" },
 ];
+
+/** How long an acquirer's name may run in the deal table on the page: past it, the name is cut at a word, with an ellipsis. */
+export const ACQUIRER_LENGTH = 21;
+
+/** A name cut short at a word boundary with an ellipsis, so every long name is cut the same way; the full name is in its source. */
+export function shortName(name: string, max: number): string {
+  if (name.length <= max) return name;
+  const cut = name.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > 0 ? cut.slice(0, space) : cut).replace(/[\s,.(&-]+$/, "")}…`;
+}
 
 const DEAL_METRIC: Record<string, { kind: FigureKind; decimals: number; label: string }> = {
   priceToTangibleBook: { kind: "multiple", decimals: 2, label: "Price to tangible book" },
@@ -757,8 +769,11 @@ export function dealSource(deal: KindDeal, metric: string, override?: { tag: str
   };
 }
 
-/** One row per bank deal, newest first, each figure opening the merger filing it is read from. */
-export function dealRows(deals: KindDeal[]): SheetRow[] {
+/**
+ * One row per bank deal, newest first, each figure opening the merger filing it is read from. The page passes a length
+ * to cut long acquirers' names at; the workbook keeps them whole.
+ */
+export function dealRows(deals: KindDeal[], acquirerLength?: number): SheetRow[] {
   return [...deals]
     .filter((deal) => deal.kind === "bank")
     .sort((a, b) => b.announced.localeCompare(a.announced))
@@ -775,21 +790,26 @@ export function dealRows(deals: KindDeal[]): SheetRow[] {
         ? deal.equityValueDerived
           ? { value: deal.equityValue / MILLION, kind: "millions", source: { kind: "derived", formula: `The per-share price in the ${deal.filing.form} × the target's shares, filed ${longDate(deal.filing.filed)}.` } }
           : { value: deal.equityValue / MILLION, kind: "millions", source: dealSource(deal, "equityValue", { tag: "proxy:Aggregate deal value", note: "is the aggregate value the merger filing states, not an XBRL tag" }) }
-        : { value: null, kind: "millions", source: { kind: "missing", reason: "The filing states no aggregate value." } };
+        : { value: null, kind: "millions", source: { kind: "missing", reason: `The ${deal.filing.form} states no aggregate deal value, and no per-share price and share count to derive one from.` } };
       return {
         key: deal.id,
         label: deal.target,
         logo: { ticker: deal.targetTicker ?? "", name: deal.target },
         cells: [
           { value: null, kind: "number", text: longDate(deal.announced), source: { kind: "entry", note: `Announced ${longDate(deal.announced)}, as the ${deal.filing.form} states.` } },
-          { value: null, kind: "number", text: deal.acquirer, source: { kind: "entry", note: `Acquired by ${deal.acquirer}, as the ${deal.filing.form} states.` } },
+          {
+            value: null,
+            kind: "number",
+            text: acquirerLength ? shortName(deal.acquirer, acquirerLength) : deal.acquirer,
+            source: { kind: "entry", note: `Acquired by ${deal.acquirer}, as the ${deal.filing.form} states.` },
+          },
           equity,
-          metric("priceToTangibleBook"),
-          metric("priceEarnings"),
+          metric("coreDepositPremium"),
           basis
             ? { value: null, kind: "number", text: basis === "ltm" ? "LTM" : "Forward", source: { kind: "entry", note: `The adviser's P/E is on ${basis === "ltm" ? "the last twelve months'" : "forward (estimated)"} earnings.` } }
             : null,
-          metric("coreDepositPremium"),
+          metric("priceEarnings"),
+          metric("priceToTangibleBook"),
         ],
       };
     });

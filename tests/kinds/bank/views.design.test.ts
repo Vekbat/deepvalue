@@ -1,7 +1,7 @@
 // The bank views' design fixes (K11): what a phone and a non-specialist reader see, on all 26 saved banks.
 
 import { describe, expect, it } from "vitest";
-import { bankStatementRows, isMemoFigure, MEMO_FIGURE_LENGTH, memoRows, memoWords, NOT_A_BANK_STATEMENT_LINE } from "@/components/tabs/bank/tables";
+import { ACQUIRER_LENGTH, bankStatementRows, DEAL_COLUMNS, dealRows, isMemoFigure, shortName, MEMO_FIGURE_LENGTH, memoRows, memoWords, NOT_A_BANK_STATEMENT_LINE } from "@/components/tabs/bank/tables";
 import { BANK_SHEET, buildBankWorkbook } from "@/export/kinds/bank";
 import { findSheet } from "@/export/model";
 import { statementTables } from "@/workspace/tables/statements";
@@ -63,5 +63,34 @@ describe("a bank's base statements", () => {
     expect(labels).not.toContain("EBITDA");
     expect(labels).not.toContain("Free cash flow");
     expect(labels).not.toContain("Total current assets");
+  });
+});
+
+describe("the deal table", () => {
+  it("cuts every long acquirer at a word with an ellipsis on the page, and keeps the full name in its source and the workbook", () => {
+    expect(shortName("Canadian Imperial Bank of Commerce", ACQUIRER_LENGTH)).toBe("Canadian Imperial…");
+    expect(shortName("Provident Financial Services", ACQUIRER_LENGTH)).toBe("Provident Financial…");
+    expect(shortName("Huntington Bancshares", ACQUIRER_LENGTH)).toBe("Huntington Bancshares");
+    expect(shortName("M&T Bank", ACQUIRER_LENGTH)).toBe("M&T Bank");
+    const deals = cases[0]!.context.deals;
+    const column = DEAL_COLUMNS.findIndex((c) => c.key === "acquirer");
+    const page = dealRows(deals, ACQUIRER_LENGTH);
+    const whole = dealRows(deals);
+    page.forEach((row, i) => {
+      const deal = deals.find((d) => d.id === row.key)!;
+      const shown = row.cells![column]!.text!;
+      expect(shown.length).toBeLessThanOrEqual(ACQUIRER_LENGTH);
+      expect(shown === deal.acquirer || shown.endsWith("…")).toBe(true);
+      expect(row.cells![column]!.source.kind === "entry" && row.cells![column]!.source.note).toContain(deal.acquirer);
+      expect(whole[i]!.cells![column]!.text).toBe(deal.acquirer);
+    });
+  });
+
+  it("puts the multiples last, so a phone opened at the right edge shows P/TBV and P/E first", () => {
+    expect(DEAL_COLUMNS.slice(-2).map((c) => c.key)).toEqual(["priceEarnings", "priceToTangibleBook"]);
+    const deals = cases[0]!.context.deals;
+    const row = dealRows(deals).find((r) => deals.find((d) => d.id === r.key)!.multiples.priceToTangibleBook !== undefined)!;
+    const deal = deals.find((d) => d.id === row.key)!;
+    expect(row.cells!.at(-1)!.value).toBe(deal.multiples.priceToTangibleBook);
   });
 });
