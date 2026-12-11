@@ -3,6 +3,8 @@
 // workbook's live NAV sheet against the engine. Run on every saved REIT, at its saved price, with the other REITs as
 // peers, so no table throws or shows a figure that is not a number.
 
+import UNIVERSE_FOR_REITS from "@/data/universe/companies.json";
+import { companyKind } from "@/data/kinds";
 import { describe, expect, it } from "vitest";
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
@@ -21,8 +23,10 @@ import { addPeer, changesPeers, contextWithPeers, peerProblem, removePeer, type 
 import { reitPeriods } from "@/components/tabs/reit/periods";
 import { dealRows, dealTitle, precedentRangeRows } from "@/components/tabs/reit/precedentTables";
 
+const REIT_SET = new Set(UNIVERSE_FOR_REITS.entries.filter((e) => companyKind(e) === "reit").map((e) => e.ticker));
 const SAVED = (peerFile as unknown as { companies: Record<string, KindPeerFigures> }).companies;
-const TICKERS = Object.keys(SAVED).sort();
+// The file holds every built kind's companies: the REITs are those of kind "reit".
+const TICKERS = Object.keys(SAVED).filter((t) => REIT_SET.has(t)).sort();
 
 /** The saved snapshot: the statements and the saved quote, as the app opens them on saved data. */
 const snapshotOf = async (ticker: string) => (await import(`@/data/demo/${ticker}.json`)).default as unknown as { financials: CompanyFinancials; quote: MarketQuote | null };

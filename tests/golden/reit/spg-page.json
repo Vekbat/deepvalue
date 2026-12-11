@@ -2,6 +2,7 @@
   "headline": {
     "perShare": 134.614247672673,
     "method": "Net asset value at the property type's conventional cap rate (not a private-market appraisal)",
+    "short": "NAV",
     "low": 120.61139755594986,
     "high": 150.9509061421833
   },

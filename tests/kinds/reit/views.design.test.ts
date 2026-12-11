@@ -1,6 +1,8 @@
 // The REIT views' design rules (the K11 design review): every memo figure fits a phone's figure column and every
 // sentence is given in words, and the rest of the review's rules as they are added. Run on every saved REIT.
 
+import UNIVERSE_FOR_REITS from "@/data/universe/companies.json";
+import { companyKind } from "@/data/kinds";
 import { describe, expect, it } from "vitest";
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
@@ -15,8 +17,10 @@ import { findSheet, shown } from "@/export/model";
 import { caveatsFor } from "@/workspace/caveats";
 import { statementTables } from "@/workspace/tables/statements";
 
+const REIT_SET = new Set(UNIVERSE_FOR_REITS.entries.filter((e) => companyKind(e) === "reit").map((e) => e.ticker));
 const SAVED = (peerFile as unknown as { companies: Record<string, KindPeerFigures> }).companies;
-const TICKERS = Object.keys(SAVED).sort();
+// The file holds every built kind's companies: the REITs are those of kind "reit".
+const TICKERS = Object.keys(SAVED).filter((t) => REIT_SET.has(t)).sort();
 
 const snapshotOf = async (ticker: string) => (await import(`@/data/demo/${ticker}.json`)).default as unknown as { financials: CompanyFinancials; quote: MarketQuote | null };
 const contextOf = (ticker: string): KindContext => {

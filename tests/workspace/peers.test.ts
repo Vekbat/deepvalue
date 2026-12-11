@@ -1,7 +1,7 @@
 import { shareCount } from "@/workspace/capital";
 import { beforeAll, describe, expect, it } from "vitest";
 import { DEMO_TICKERS } from "@/data/demo/companies";
-import { isSavedTicker, SAVED_TICKERS } from "@/data/universe";
+import { isSavedTicker, SAVED_TICKERS, UNIVERSE } from "@/data/universe";
 import UNIVERSE_PEERS from "@/data/universe/peers.json";
 import { toHistoricalFinancials } from "@/data/model";
 import { loadSavedPeers, loadSnapshot, type SavedPeers } from "@/data/providers/demo";
@@ -14,6 +14,9 @@ const loaded = new Map<string, HistoricalFinancials>();
 beforeAll(async () => {
   for (const ticker of DEMO_TICKERS) loaded.set(ticker, toHistoricalFinancials((await loadSnapshot(ticker)).financials));
 });
+
+// Index members waiting for their first capture (VMRK: its latest 10-Q is not yet in SEC company facts).
+const PENDING = new Set(UNIVERSE.entries.filter((e) => e.state === "pending").map((e) => e.ticker));
 
 describe("peer figures", () => {
   it("read the last twelve months and the latest balance sheet", () => {
@@ -95,8 +98,12 @@ describe("starting peer sets", () => {
 
   it("gives every peer in every company's set figures to read", () => {
     for (const [ticker, set] of Object.entries(UNIVERSE_PEERS)) {
-      for (const peer of set.tickers) expect(isSavedTicker(peer) || peer in saved.peers, `${ticker} → ${peer}`).toBe(true);
+      for (const peer of set.tickers) expect(isSavedTicker(peer) || peer in saved.peers || PENDING.has(peer), `${ticker} → ${peer}`).toBe(true);
     }
+  });
+
+  it("leaves only VMRK waiting for figures: a member pending its first capture, which its peers' pages leave out until then", () => {
+    expect([...PENDING]).toEqual(["VMRK"]);
   });
 
   it("is read case-blind, and offers nothing for a company with no saved set", () => {
