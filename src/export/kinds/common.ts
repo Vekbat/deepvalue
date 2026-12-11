@@ -14,7 +14,7 @@ import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
 import { moneyUnit } from "@/workspace/format";
 import { FORMAT, label, section, title, type ReferenceLine } from "../build";
-import { address, columnLetter, createSheet, onSheet, setFormula, setValue, type CellRole, type CellStyle, type SheetModel } from "../model";
+import { address, columnLetter, createSheet, onSheet, setFormula, setValue, type CellRole, type SheetModel } from "../model";
 
 /** What the page hands a kind's workbook beyond its results, where the page has it: each setting's basis and the reference rates. */
 export interface KindExportSources {
@@ -330,7 +330,10 @@ export function savedPriceWords(saved: { price: number | null; priceAsOf: string
   return `Its own filings at its saved share price, $${saved.price.toFixed(2)}${saved.priceAsOf ? ` on ${saved.priceAsOf}` : ""}`;
 }
 
-/** A setting's basis, from the page's field notes, else the words given; written in the source column beside its blue cell. */
-export function basisNote(sheet: SheetModel, cell: string, fieldNotes: Record<string, string> | undefined, key: string, fallback: string, style: CellStyle = {}): void {
-  setValue(sheet, cell, fieldNotes?.[key] ?? fallback, { role: "note", ...style });
+/**
+ * Where each input comes from, in the given column beside it: for a setting, its basis as the page states it (the
+ * page's field notes, by key), else the words given; for a figure (no key), the words given.
+ */
+export function writeBases(sheet: SheetModel, column: string, fieldNotes: Record<string, string> | undefined, rows: [row: number, key: string | null, words: string][]): void {
+  for (const [row, key, words] of rows) setValue(sheet, `${column}${row}`, (key ? fieldNotes?.[key] : undefined) ?? words, { role: "note" });
 }

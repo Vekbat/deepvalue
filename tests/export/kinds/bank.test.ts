@@ -77,6 +77,19 @@ describe("every saved bank's excess-return sheet", () => {
     expect(notes).toContain("Educational tool. Not investment advice.");
   });
 
+  it.each(BANKS)("%s: says beside every blue cell and every figure the value reads where it comes from, in the page's words", (ticker) => {
+    const m = members.get(ticker)!;
+    const sheet = findSheet(buildBankWorkbook(bankInput(m)), BANK_SHEET.value);
+    for (let row: number = ER_ROW.tce; row <= ER_ROW.terminalGrowth; row += 1) {
+      if (row === ER_ROW.fadeEndYear) continue;
+      const cell = sheet.cells.get(`B${row}`);
+      if (cell?.style?.role === "input" || cell?.style?.role === "reported" || cell?.style?.role === "derived") {
+        expect(String(sheet.cells.get(`C${row}`)?.value ?? ""), `${ticker} row ${row}`).toMatch(/\w{3,}/);
+      }
+    }
+    expect(sheet.cells.get(`C${ER_ROW.costOfEquity}`)?.value).toBe(m.data.defaults.fieldNotes!.costOfEquity);
+  });
+
   it("falls back to the excess return when fewer than three peers have the lead multiple, as the app does", () => {
     const m = members.get("SCHW")!;
     const results = m.results as BankResults;

@@ -9,6 +9,7 @@
 // =============================================================================
 
 import {
+  TCE_DEFINITION,
   bankLinesTable,
   BANK_STATEMENT_LINES,
   bankCompsView,
@@ -36,7 +37,7 @@ import { MINIMUM_PEERS } from "@/engines/equity/relative";
 import { money, moneyMillions, moneyUnit, setDisplayCurrency } from "@/workspace/format";
 import { buildStatementsSheet, label, section, title, writeTable } from "../build";
 import { evaluateWorkbook } from "../formulas";
-import { buildKindCover, HEADLINE_CHECK_OFFSET, savedPriceWords, writeHeadlineCheck, writeLiveMultiples, writeSources, type KindExportSources, type LiveMultipleCells } from "./common";
+import { buildKindCover, HEADLINE_CHECK_OFFSET, savedPriceWords, writeBases, writeHeadlineCheck, writeLiveMultiples, writeSources, type KindExportSources, type LiveMultipleCells } from "./common";
 import { address, columnLetter, createSheet, onSheet, setFormula, setValue, type CellStyle, type SheetModel, type WorkbookModel } from "../model";
 
 export interface BankWorkbookInput extends KindExportSources {
@@ -157,6 +158,22 @@ function buildExcessReturn(input: BankWorkbookInput, comps: Record<string, LiveM
     setValue(sheet, `B${row}`, v, v === null ? { role: "missing" } : style);
   };
   section(sheet, ER_ROW.inputs, "Inputs", 2 + years);
+  setValue(sheet, `C${ER_ROW.inputs}`, "Where it comes from", { role: "section" });
+  writeBases(sheet, "C", input.fieldNotes, [
+    [ER_ROW.tce, null, `${f?.tangibleCommonEquityBasis ? `${f.tangibleCommonEquityBasis}. ` : ""}${TCE_DEFINITION} ${f?.latest.label ?? ""}; Bank lines sheet.`],
+    [ER_ROW.cet1Capital, null, `Common equity tier 1 capital as filed, ${f?.latest.label ?? "latest period"}; Bank lines sheet.`],
+    [ER_ROW.rwa, null, `Risk-weighted assets as filed, ${f?.latest.label ?? "latest period"}; Bank lines sheet.`],
+    [ER_ROW.required, null, f?.requiredCet1Source ?? "No requirement is tagged or stated in the filings."],
+    [ER_ROW.target, "capitalTarget", "The CET1 ratio the payout holds."],
+    [ER_ROW.addExcess, null, "1: CET1 above the target is valued once, at face, as the app values it; 0 leaves it out of the value."],
+    [ER_ROW.shares, null, "Shares outstanding at the latest balance sheet date; Bank lines sheet."],
+    [ER_ROW.costOfEquity, "costOfEquity", "CAPM on the peers' levered beta."],
+    [ER_ROW.startingReturn, "startingReturn", "Measured from the filings."],
+    [ER_ROW.terminalReturn, "terminalReturn", "The return the bank settles at."],
+    [ER_ROW.holdYears, "fadeEndYear", "Years 1 to 5 at the starting return."],
+    [ER_ROW.growth, "growth", "Tangible book grows with risk-weighted assets."],
+    [ER_ROW.terminalGrowth, "fadeEndYear", "The app's terminal growth."],
+  ]);
   value(ER_ROW.tce, "Tangible common equity", m(f?.tangibleCommonEquity), { role: "derived", numFmt: FORMAT.millions });
   value(ER_ROW.cet1Capital, "CET1 capital", m(pos?.held ?? null), { role: "reported", numFmt: FORMAT.millions });
   value(ER_ROW.rwa, "Risk-weighted assets", m(pos?.base ?? null), { role: "reported", numFmt: FORMAT.millions });
