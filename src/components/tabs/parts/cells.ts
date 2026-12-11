@@ -143,8 +143,9 @@ export const unvaluedParts = (results: PartsResults): Part[] => results.valuatio
 /** Parts out of the sum with nothing filed to value them on (KKR's Global Atlantic): valued at nothing, and the value excludes them. */
 export const nothingParts = (results: PartsResults): Part[] => results.valuation.parts.filter((part) => !part.included && part.metric === null);
 
-/** The parts the reader has taken out of the sum. */
-export const excludedParts = (results: PartsResults): Part[] => results.valuation.parts.filter((part) => !part.included && part.metric !== null);
+/** The parts the reader has taken out of the sum: out now, and in on the starting settings (an optional part, off from the start, is not one). */
+export const excludedParts = (results: PartsResults, starting?: PartsSettings): Part[] =>
+  results.valuation.parts.filter((part) => !part.included && part.metric !== null && (starting?.parts.find((p) => p.id === part.id)?.included ?? true));
 
 /** ", excluding Global Atlantic (valued at nothing)" where a part is out of the sum for want of any figure; else "". */
 export const excludingWords = (results: PartsResults): string => {

@@ -3,7 +3,7 @@
 
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { SheetCell, SheetRow } from "@/components/ui/Sheet";
-import { methodWords, valueTitle } from "@/components/tabs/parts/cells";
+import { excludedParts, methodWords, valueTitle } from "@/components/tabs/parts/cells";
 import { holdingsSummaryRows, holdingsTable, lboAssumptionRows, lboSummaryRows, lboYearTable } from "@/components/tabs/parts/lboTables";
 import {
   benchmarkTables,
@@ -136,6 +136,14 @@ describe("every parts company's tables", () => {
       expect(cell).toBeDefined();
     }
     expect(kkr.data.context.ticker).toBe("KKR");
+  });
+
+  it("say the reader took a part out only where it starts in the sum (Berkshire's underwriting part starts out)", () => {
+    const brk = byTicker("BRK-B");
+    expect(brk.results.valuation.parts.find((p) => p.id === "underwriting")!.included).toBe(false);
+    expect(excludedParts(brk.results, brk.defaults.settings)).toEqual([]);
+    const settings = withPart(brk.defaults.settings, "bnsf", (p) => ({ ...p, included: false }));
+    expect(excludedParts(revalue(brk, settings), brk.defaults.settings).map((p) => p.id)).toEqual(["bnsf"]);
   });
 
   it("name each part's method", () => {

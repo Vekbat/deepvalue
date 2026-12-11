@@ -49,7 +49,7 @@ export function PartsValue() {
   const value = b.perShare;
   const price = results.price;
   const unvalued = unvaluedParts(results);
-  const excluded = excludedParts(results);
+  const excluded = excludedParts(results, starting);
   const nothing = nothingParts(results);
   const excluding = excludingWords(results);
   const leadTitle =
