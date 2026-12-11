@@ -36,3 +36,21 @@ describe("long words in notices and exhibits", () => {
     expect(holderOf(html, "section", "<header")).not.toContain(WRAP);
   });
 });
+
+describe("a lead exhibit's description on a phone", () => {
+  const exhibit = (props: Record<string, unknown>): string => renderToStaticMarkup(createElement(Exhibit, { title: "Title", source: "Source", children: "", ...props } as never));
+
+  it("folds behind a disclosure instead of being left to screen readers, one of the two displayed at each width", () => {
+    const html = exhibit({ lead: true, description: "FFO is funds from operations.", descriptionSummary: "What FFO is" });
+    expect(html).not.toContain("sr-only");
+    expect(holderOf(html, "p", "FFO is funds")).toContain("max-[40rem]:hidden");
+    expect(html).toMatch(/<details class="[^"]*min-\[40rem\]:hidden[^"]*"><summary[^>]*>What FFO is<svg[^]*<\/summary><p[^>]*>FFO is funds from operations\.<\/p><\/details>/);
+    expect(exhibit({ lead: true, description: "Words." })).toContain(">What this shows<");
+  });
+
+  it("is shown as it is on any other exhibit, with no disclosure", () => {
+    const html = exhibit({ description: "Words." });
+    expect(html).not.toContain("<details");
+    expect(holderOf(html, "p", "Words.")).not.toContain("hidden");
+  });
+});
