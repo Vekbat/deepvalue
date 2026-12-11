@@ -254,6 +254,25 @@ describe("bank supplements: cited rules", () => {
     expect(only(ruleValues(rule("C", "intangibleAssets"), filing(facts)))).toBe(3525 * M);
   });
 
+  // Huntington's 10-K filed 2026-02-13 (0000049196-26-000015): "Servicing rights and other intangible assets" 752m holds
+  // 593m of mortgage servicing rights; the other intangibles are 145m. Its 2025 10-Qs tag only the line and the MSRs.
+  it("reads Huntington's other intangibles without its servicing rights, from the notes or the line less the MSRs", () => {
+    const [notes, line] = BANK_SUPPLEMENTS.filter((r) => r.ticker === "HBAN" && r.line === "sector:intangibleAssets");
+    const msr = (value: number, end: string) => fact("us-gaap:ServicingAssetAtFairValueAmount", value, { "us-gaap:FinancialInstrumentAxis": "us-gaap:ResidentialMortgageMember" }, "USD", end);
+    const tenK = [
+      fact("us-gaap:OtherIntangibleAssetsNet", 752 * M),
+      msr(593 * M, "2025-12-31"),
+      fact("us-gaap:FiniteLivedIntangibleAssetsNet", 145 * M),
+      fact("us-gaap:FiniteLivedIntangibleAssetsNet", 138 * M, { "us-gaap:FiniteLivedIntangibleAssetsByMajorClassAxis": "us-gaap:CoreDepositsMember" }),
+    ];
+    expect(only(ruleValues(notes!, filing(tenK)))).toBe(145 * M);
+    const tenQ = [fact("us-gaap:OtherIntangibleAssetsNet", 644 * M, {}, "USD", "2025-09-30"), msr(576 * M, "2025-09-30"), msr(567 * M, "2025-06-30")];
+    expect(ruleValues(notes!, filing(tenQ)).size).toBe(0);
+    expect(only(ruleValues(line!, filing(tenQ)))).toBe(68 * M);
+    // The notes' rule comes first, so it fills a period both give.
+    expect(BANK_SUPPLEMENTS.indexOf(notes!)).toBeLessThan(BANK_SUPPLEMENTS.indexOf(line!));
+  });
+
   // Northern Trust's 10-Q filed 2026-10-29 (0000073124-26-000066): intangibles by class; software is not deducted.
   it("reads Northern Trust's other intangibles by class, leaving out capitalised software", () => {
     const cls = (member: string) => ({ "us-gaap:FiniteLivedIntangibleAssetsByMajorClassAxis": member });

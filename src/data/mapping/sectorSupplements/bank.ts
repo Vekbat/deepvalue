@@ -405,6 +405,27 @@ export const BANK_SUPPLEMENTS: SupplementRule[] = [
     why: "Citigroup's intangible assets other than goodwill (IntangibleAssetsNetExcludingGoodwill) include its mortgage servicing rights, which tangible common equity does not take out; it tags the rest under its own concept. 10-K filed 2026-02-20 (0000831001-26-000011): 3,525m at 31 December 2025 against 4,284m including 759m of MSRs (ServicingAssetAtFairValueAmount); 3,734m at 31 December 2024; 10-Q (0000831001-26-000056): 4,138m at 30 September 2026.",
   },
 
+  // Huntington's balance sheet line holds its mortgage servicing rights with the other intangibles. Its notes tag the
+  // other intangibles alone; where a filing does not (its 2025 10-Qs), the line less the mortgage servicing rights.
+  {
+    ticker: "HBAN",
+    line: "sector:intangibleAssets",
+    read: [read("us-gaap:FiniteLivedIntangibleAssetsNet")],
+    combine: "one",
+    mode: "fill",
+    label: "Other intangible assets (core deposits and customer relationships), without servicing rights",
+    why: "Huntington's balance sheet line 'Servicing rights and other intangible assets' (OtherIntangibleAssetsNet) includes its mortgage servicing rights, which tangible common equity does not take out. 10-K filed 2026-02-13 (0000049196-26-000015): 752m at 31 December 2025, of which mortgage servicing rights 593m and other intangibles 145m (FiniteLivedIntangibleAssetsNet: core deposits 138m, customer relationships 7m), the 6,142m − 5,997m of goodwill its own tangible common equity deducts; 10-Q filed 2026-10-27 (0000049196-26-000090): 866m of 1,728m at 30 September 2026.",
+  },
+  {
+    ticker: "HBAN",
+    line: "sector:intangibleAssets",
+    read: [read("us-gaap:OtherIntangibleAssetsNet"), { ...read("us-gaap:ServicingAssetAtFairValueAmount", { "us-gaap:FinancialInstrumentAxis": "us-gaap:ResidentialMortgageMember" }), sign: -1 }],
+    combine: "sum",
+    mode: "fill",
+    label: "Servicing rights and other intangible assets − mortgage servicing rights",
+    why: "Huntington's 2025 10-Qs do not tag its other intangibles on their own, so for those quarters the balance sheet line less its residential mortgage servicing rights stands in; it keeps its few other servicing rights (at 31 December 2025, 752m − 593m = 159m against the 145m of other intangibles). 10-Q filed 2025-10-28 (0000049196-25-000079): 644m − 576m = 68m at 30 September 2025.",
+  },
+
   {
     ticker: "NTRS",
     line: "sector:intangibleAssets",
