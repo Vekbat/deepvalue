@@ -10,8 +10,8 @@ import { Sheet } from "@/components/ui/Sheet";
 import { useKindState } from "@/components/workspace/KindProvider";
 import { METHOD_LABEL, type BankHeadlineMethod, type BankSettings } from "@/workspace/kinds/bank";
 import { longDate, millions, money, moneyUnit, percent, perShare } from "@/workspace/format";
-import { assumptionRows, buildUpTable, excessSummaryRows, gridTable, IMPLIED_PRICE_COLUMNS, impliedRows, ownRotce, possessive, SUMMARY_COLUMN, withArticle } from "./tables";
-import { priceLine, useBank, useBankEdit } from "./useBank";
+import { assumptionRows, buildUpTable, excessSummaryRows, gridTable, IMPLIED_PRICE_COLUMNS, impliedRows, ownRotce, phoneBuildUpKeys, possessive, SUMMARY_COLUMN, withArticle, withColumns } from "./tables";
+import { priceLine, useBank, useBankEdit, usePhone } from "./useBank";
 
 const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -31,11 +31,13 @@ export function BankValue() {
   const er = results.excessReturn;
   const fieldNotes = useMemo(() => defaults.fieldNotes ?? {}, [defaults]);
   const starting = defaults.settings as BankSettings;
+  // A phone shows the build-up's first year, the end of the hold, the end of the fade and the terminal value.
+  const phone = usePhone();
 
   const tables = useMemo(() => {
     const now = {
       summary: excessSummaryRows(results, quote),
-      build: buildUpTable(results),
+      build: phone ? withColumns(buildUpTable(results), phoneBuildUpKeys(results)) : buildUpTable(results),
       grid: gridTable(results),
       implied: impliedRows(results, quote),
       assumptions: assumptionRows(settings, starting, fieldNotes, edit, ownRotce(results)),
@@ -43,14 +45,14 @@ export function BankValue() {
     const before = previousResults && previous
       ? {
           summary: excessSummaryRows(previousResults, quote),
-          build: buildUpTable(previousResults),
+          build: phone ? withColumns(buildUpTable(previousResults), phoneBuildUpKeys(results)) : buildUpTable(previousResults),
           grid: gridTable(previousResults),
           implied: impliedRows(previousResults, quote),
           assumptions: assumptionRows(previous, starting, fieldNotes, undefined, ownRotce(previousResults)),
         }
       : null;
     return { now, before };
-  }, [results, previousResults, quote, settings, previous, starting, fieldNotes, edit]);
+  }, [results, previousResults, quote, settings, previous, starting, fieldNotes, edit, phone]);
   const { now, before } = tables;
 
   const riskFree = referenceNotes.find((note) => note.label === "Risk-free rate");
@@ -173,7 +175,7 @@ export function BankValue() {
       <Exhibit
         id="bank-er-build"
         title={buildTitle}
-        description="Year by year: ROTCE on the opening tangible book, what growth at the CET1 target keeps, what is paid out, and the return above the cost of equity, discounted."
+        description={`Year by year: ROTCE on the opening tangible book, what growth at the CET1 target keeps, what is paid out, and the return above the cost of equity, discounted.${phone ? ` On a phone: year 1, year ${er.inputs.holdYears}, the last at the starting ROTCE, year ${er.inputs.fadeEndYear}, where the fade ends, and the terminal value; a wider screen shows every year.` : ""}`}
         source={modelSource}
       >
         <Sheet startAtEnd id="bank-er-build" caption="Excess return year by year" unit={moneyUnit()} columns={now.build.columns} rows={now.build.rows} previousRows={before?.build.rows} />

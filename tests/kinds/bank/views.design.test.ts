@@ -1,7 +1,7 @@
 // The bank views' design fixes (K11): what a phone and a non-specialist reader see, on all 26 saved banks.
 
 import { describe, expect, it } from "vitest";
-import { ACQUIRER_LENGTH, bankStatementRows, DEAL_COLUMNS, dealRows, isMemoFigure, shortName, MEMO_FIGURE_LENGTH, memoRows, memoWords, NOT_A_BANK_STATEMENT_LINE } from "@/components/tabs/bank/tables";
+import { ACQUIRER_LENGTH, bankStatementRows, buildUpTable, phoneBuildUpKeys, withColumns, DEAL_COLUMNS, dealRows, isMemoFigure, shortName, MEMO_FIGURE_LENGTH, memoRows, memoWords, NOT_A_BANK_STATEMENT_LINE } from "@/components/tabs/bank/tables";
 import { BANK_SHEET, buildBankWorkbook } from "@/export/kinds/bank";
 import { findSheet } from "@/export/model";
 import { statementTables } from "@/workspace/tables/statements";
@@ -92,5 +92,20 @@ describe("the deal table", () => {
     const row = dealRows(deals).find((r) => deals.find((d) => d.id === r.key)!.multiples.priceToTangibleBook !== undefined)!;
     const deal = deals.find((d) => d.id === row.key)!;
     expect(row.cells!.at(-1)!.value).toBe(deal.multiples.priceToTangibleBook);
+  });
+});
+
+describe("the excess return build-up on a phone", () => {
+  it("shows year 1, the end of the hold, the end of the fade and the terminal value, each row's cells with their columns", () => {
+    const jpm = cases.find((c) => c.ticker === "JPM")!;
+    const full = buildUpTable(jpm.results);
+    const keys = phoneBuildUpKeys(jpm.results);
+    expect(keys).toEqual(["y1", "y5", "y10", "terminal"]);
+    const phone = withColumns(full, keys);
+    expect(phone.columns.map((c) => c.key)).toEqual(keys);
+    for (const [i, row] of phone.rows.entries()) {
+      const whole = full.rows[i]!;
+      expect(row.cells).toEqual(keys.map((key) => whole.cells![full.columns.findIndex((c) => c.key === key)] ?? null));
+    }
   });
 });

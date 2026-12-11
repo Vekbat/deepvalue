@@ -1033,6 +1033,23 @@ export function buildUpTable(results: BankResults): { columns: SheetColumn[]; ro
   };
 }
 
+/**
+ * The build-up's columns a phone shows: the first year, the last year at the starting ROTCE, the year the fade ends and
+ * the terminal value, so the table is no wider than an operating company's five-year DCF table at 390 wide.
+ */
+export function phoneBuildUpKeys(results: BankResults): string[] {
+  const er = results.excessReturn;
+  if (!er.ok) return [];
+  const years = [...new Set([1, Math.min(er.inputs.holdYears, er.years.length), er.years.length])].filter((year) => year >= 1);
+  return [...years.map((year) => `y${er.years[year - 1]!.year}`), "terminal"];
+}
+
+/** A table cut to some of its columns, in their order, the rows' cells with them. */
+export function withColumns(table: { columns: SheetColumn[]; rows: SheetRow[] }, keys: string[]): { columns: SheetColumn[]; rows: SheetRow[] } {
+  const keep = table.columns.map((column, i) => (keys.includes(column.key) ? i : -1)).filter((i) => i >= 0);
+  return { columns: keep.map((i) => table.columns[i]!), rows: table.rows.map((row) => (row.cells ? { ...row, cells: keep.map((i) => row.cells![i] ?? null) } : row)) };
+}
+
 /** Value per share by cost of equity (rows) and terminal ROTCE (columns); the centre is the value in use. */
 export function gridTable(results: BankResults): { columns: SheetColumn[]; rows: SheetRow[] } {
   const grid = results.grid;
