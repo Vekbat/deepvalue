@@ -7,7 +7,7 @@ import { Notice, TextButton } from "@/components/ui/Notice";
 import { Sheet, type SheetRow } from "@/components/ui/Sheet";
 import type { KindPeerFigures } from "@/workspace/kinds/types";
 import { priceAttribution } from "@/workspace/format";
-import { compsTitle, DRIVER_COLUMNS, driverRows, IMPLIED_COLUMNS, impliedRows, peerColumns, peerRows } from "./compsTables";
+import { COMPS_TERMS, compsTitle, DRIVER_COLUMNS, driverRows, IMPLIED_COLUMNS, impliedRows, peerColumns, peerRows } from "./compsTables";
 import { addPeer, peerProblem, removePeer, type ReitViewSettings } from "./peers";
 import { useReit } from "./useReit";
 
@@ -83,10 +83,10 @@ export function ReitComps() {
       <Exhibit
         lead
         title={compsTitle(results, name, peers.length)}
-        description={`Each multiple the peers trade at, applied to this REIT's own figures, at the peers' lower quartile, median and upper quartile. A multiple needs three peers with a figure. ${results.evToEbitdaPeers.note}`}
+        description={`Each multiple the peers trade at, applied to this REIT's own figures, at the peers' lower quartile, median and upper quartile. A multiple needs three peers with a figure. ${results.evToEbitdaPeers.note} ${COMPS_TERMS}`}
         source={`Source: the peer table below, applied to ${name}'s ${results.period?.isLtm ? "last twelve months" : "latest fiscal year"}. Value is per share and operating partnership unit.`}
       >
-        <Sheet compact id="comps-implied" caption="Value implied by the peers' multiples" columns={IMPLIED_COLUMNS} rows={tables.implied} previousRows={before?.implied} />
+        <Sheet startAtEnd compact id="comps-implied" caption="Value implied by the peers' multiples" columns={IMPLIED_COLUMNS} rows={tables.implied} previousRows={before?.implied} />
       </Exhibit>
 
       <Exhibit

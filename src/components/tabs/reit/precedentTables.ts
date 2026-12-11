@@ -8,8 +8,8 @@ import { longDate, percent, perShare } from "@/workspace/format";
 import { finite, missingCell, modelCell } from "./cells";
 
 const MULTIPLES = [
-  { id: "capRate", label: "Cap rate", kind: "percent" as const, decimals: 2, how: "This REIT's NAV per share at the deals' cap rates (a higher cap rate is a lower value)" },
-  { id: "priceToFfo", label: "P / FFO", kind: "multiple" as const, decimals: 1, how: "The deals' price to FFO × this REIT's FFO per share and unit" },
+  { id: "capRate", label: "Cap rate", shown: "Cap rate, as stated", kind: "percent" as const, decimals: 2, how: "This REIT's NAV per share at the deals' cap rates (a higher cap rate is a lower value)" },
+  { id: "priceToFfo", label: "P / FFO", shown: "P / FFO", kind: "multiple" as const, decimals: 1, how: "The deals' price to FFO × this REIT's FFO per share and unit" },
 ];
 
 export const PRECEDENT_COLUMNS: SheetColumn[] = [
@@ -27,13 +27,13 @@ export function precedentRangeRows(results: ReitResults): SheetRow[] {
   return MULTIPLES.map((multiple): SheetRow => {
     const range = ranges[multiple.id];
     const why = `Fewer than three deals state a ${multiple.label.toLowerCase()}, or this REIT has no figure to apply it to.`;
-    if (!range) return { key: multiple.id, label: multiple.label, cells: PRECEDENT_COLUMNS.map((_, i) => (i === 0 ? null : missingCell(i >= 4 ? "perShare" : multiple.kind, why))) };
+    if (!range) return { key: multiple.id, label: multiple.shown, cells: PRECEDENT_COLUMNS.map((_, i) => (i === 0 ? null : missingCell(i >= 4 ? "perShare" : multiple.kind, why))) };
     const stats = range.statistics;
     const quartile = (value: number, which: string): SheetCell => ({ value, kind: multiple.kind, decimals: multiple.decimals, source: { kind: "derived", formula: `The ${which} of ${stats.count} deals' ${multiple.label.toLowerCase()}, as the advisers stated them` } });
     const swapped = multiple.id === "capRate";
     return {
       key: multiple.id,
-      label: multiple.label,
+      label: multiple.shown,
       cells: [
         { value: stats.count, kind: "number", source: { kind: "derived", formula: `Deals stating a ${multiple.label.toLowerCase()}` } },
         quartile(stats.lowerQuartile, "lower quartile"),
@@ -47,12 +47,26 @@ export function precedentRangeRows(results: ReitResults): SheetRow[] {
   });
 }
 
+/** A name longer than this is cut at its last whole word within it, with an ellipsis; the full name stays in the source. */
+export const NAME_LENGTH = 22;
+
+/** An acquirer's name as the deal table shows it: whole, or cut at a word with an ellipsis. */
+export function shortName(name: string): string {
+  if (name.length <= NAME_LENGTH) return name;
+  const cut = name.slice(0, NAME_LENGTH + 1).lastIndexOf(" ");
+  return `${name.slice(0, cut > 0 ? cut : NAME_LENGTH).replace(/[\s,.;:&-]+$/, "")}…`;
+}
+
+/** What the deals' short forms mean, said once in the precedents' lead description. */
+export const PRECEDENT_TERMS =
+  "A deal's cap rate is the NOI yield its price paid for the properties (NOI is rent less property costs), as the advisers stated it in the merger filing; P/FFO is the price ÷ FFO (funds from operations), net income with real estate depreciation and gains on sale taken out.";
+
 export function dealColumns(): SheetColumn[] {
   return [
     { key: "acquirer", label: "Acquirer", text: true },
     { key: "announced", label: "Announced", text: true },
     { key: "equityValue", label: "Equity value, $m" },
-    ...MULTIPLES.map((multiple) => ({ key: multiple.id, label: multiple.label })),
+    ...MULTIPLES.map((multiple) => ({ key: multiple.id, label: multiple.shown })),
   ];
 }
 
@@ -66,7 +80,7 @@ export function dealRows(deals: KindDeal[]): SheetRow[] {
         key: deal.id,
         label: deal.target,
         cells: [
-          { value: null, kind: "number", text: deal.acquirer, source: { kind: "entry", note: `The acquirer, as the ${deal.filing.form} names it.` } },
+          { value: null, kind: "number", text: shortName(deal.acquirer), source: { kind: "entry", note: `The acquirer, as the ${deal.filing.form} names it: ${deal.acquirer}.` } },
           { value: null, kind: "number", text: longDate(deal.announced), source: { kind: "entry", note: `Announced, as the ${deal.filing.form} states it.` } },
           finite(deal.equityValue)
             ? { value: deal.equityValue / 1e6, kind: "millions", source: deal.equityValueDerived ? { kind: "derived", formula: "The per-share price × the target's shares, from the merger filing" } : { ...filing, ...(quote("equityValue") ? { note: quote("equityValue") } : {}) } }

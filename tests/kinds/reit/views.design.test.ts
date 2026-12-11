@@ -133,3 +133,27 @@ describe("the overview's words", () => {
     expect(figures).toContain("Dividend yield, on dividends declared");
   });
 });
+
+describe("the deal and peer tables' words", () => {
+  it("cut a long acquirer at a word with an ellipsis, the full name in the source", async () => {
+    const { shortName, dealRows } = await import("@/components/tabs/reit/precedentTables");
+    expect(shortName("Prologis")).toBe("Prologis");
+    expect(shortName("Blackstone Real Estate Income Trust")).toBe("Blackstone Real Estate…");
+    expect(shortName("Brookfield Asset Management")).toBe("Brookfield Asset…");
+    const deal = {
+      id: "x", kind: "reit", target: "Target", acquirer: "Blackstone Real Estate Income Trust", announced: "2022-02-16", equityValue: null, equityValueDerived: false,
+      multiples: {}, quotes: [], filing: { form: "DEFM14A", filed: "2022-03-01", accession: "a", url: "u" },
+    } as unknown as Parameters<typeof dealRows>[0][number];
+    const cell = dealRows([deal])[0]!.cells![0]!;
+    expect(cell.text).toBe("Blackstone Real Estate…");
+    expect(cell.source.kind === "entry" && cell.source.note).toContain("Blackstone Real Estate Income Trust");
+  });
+
+  it("name each yield's basis in the implied tables", async () => {
+    const { impliedRows } = await import("@/components/tabs/reit/compsTables");
+    const { results } = await openReit("SPG");
+    const labels = impliedRows(results).map((row) => row.label);
+    expect(labels).toContain("Implied cap rate, on in-place NOI");
+    expect(labels).toContain("Dividend yield, on dividends declared");
+  });
+});

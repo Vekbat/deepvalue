@@ -46,6 +46,13 @@ export const IMPLIED_COLUMNS: SheetColumn[] = [
   { key: "high", label: "Value, high" },
 ];
 
+/** A yield in the implied table names its basis. */
+const IMPLIED_BASIS: Record<string, string> = { impliedCapRate: ", on in-place NOI", dividendYield: ", on dividends declared" };
+
+/** What the comparables' short forms mean, said once in the comps' lead description. */
+export const COMPS_TERMS =
+  "P/FFO is the share price ÷ FFO (funds from operations) per share, P/AFFO the same on adjusted FFO, P/NAV the price ÷ net asset value per share, and EV/EBITDA the enterprise value ÷ EBITDA for real estate; a cap rate is the NOI yield the price pays for the properties.";
+
 /** Each multiple the peers give a range on: the quartiles, and the value per share at each. */
 export function impliedRows(results: ReitResults): SheetRow[] {
   const ranges = results.valuation.comps as unknown as Record<CompsRangeId, PeerRange | null>;
@@ -56,7 +63,7 @@ export function impliedRows(results: ReitResults): SheetRow[] {
     const decimals = decimalsOf(multiple);
     const why = `Fewer than three peers have a ${multiple.label}, or this REIT has no figure to apply it to.`;
     if (!range) {
-      return { key: id, label: multiple.label, cells: IMPLIED_COLUMNS.map((_, i) => (i === 0 ? null : missingCell(i >= 4 ? "perShare" : kind, why))) };
+      return { key: id, label: `${multiple.label}${IMPLIED_BASIS[id] ?? ""}`, cells: IMPLIED_COLUMNS.map((_, i) => (i === 0 ? null : missingCell(i >= 4 ? "perShare" : kind, why))) };
     }
     const stats = range.statistics;
     const basis = id === "evToEbitda" ? ` ${results.evToEbitdaPeers.note}` : "";
@@ -66,7 +73,7 @@ export function impliedRows(results: ReitResults): SheetRow[] {
     const value = (amount: number, at: string): SheetCell => modelCell(amount, "perShare", `${HOW[id]}, at the ${at}`);
     return {
       key: id,
-      label: id === "evToEbitda" && results.evToEbitdaPeers.basis === "sameType" ? `${multiple.label}, same-type peers` : multiple.label,
+      label: id === "evToEbitda" && results.evToEbitdaPeers.basis === "sameType" ? `${multiple.label}, same-type peers` : `${multiple.label}${IMPLIED_BASIS[id] ?? ""}`,
       cells: [
         { value: stats.count, kind: "number", source: { kind: "derived", formula: `Peers with a ${multiple.label}${basis}` } },
         quartile(stats.lowerQuartile, "lower quartile"),
