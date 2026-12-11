@@ -165,5 +165,258 @@
       }
     ],
     "note": "MAA's reconciliation of net income to EBITDA, EBITDAre and Adjusted EBITDAre, in thousands, 2025 first: EBITDAre $1,198,071, its share of an unconsolidated affiliate's EBITDAre included."
+  },
+  {
+    "ticker": "O",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0000726728-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/726728/000072672826000011/o-20251231.htm",
+    "line": "debtMaturingYear1",
+    "value": 2903800000.0,
+    "label": "Consolidated debt principal falling due",
+    "quotes": [
+      {
+        "words": "2026 $ $ 12.0 $ 2,375.0 $ 2,387.0 $ $ $ 516.8 $ 2,903.8",
+        "stated": "2,903.8",
+        "scale": 1000000
+      }
+    ],
+    "note": "Realty Income's table of its consolidated debt's principal by year of maturity at 2025-12-31 (in millions): the Total Consolidated Debt column, 29,116.1m in all: credit facilities, commercial paper, term loans, mortgages and notes. Its tags cover only the mortgages and the notes (27,092.7m), so the 10-K's words are read."
+  },
+  {
+    "ticker": "O",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0000726728-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/726728/000072672826000011/o-20251231.htm",
+    "line": "debtMaturingYear2",
+    "value": 3720300000.0,
+    "label": "Consolidated debt principal falling due",
+    "quotes": [
+      {
+        "words": "2027 500.0 22.3 2,374.5 2,896.8 823.5 3,720.3",
+        "stated": "3,720.3",
+        "scale": 1000000
+      }
+    ],
+    "note": "Realty Income's table of its consolidated debt's principal by year of maturity at 2025-12-31 (in millions): the Total Consolidated Debt column, 29,116.1m in all: credit facilities, commercial paper, term loans, mortgages and notes. Its tags cover only the mortgages and the notes (27,092.7m), so the 10-K's words are read."
+  },
+  {
+    "ticker": "O",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0000726728-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/726728/000072672826000011/o-20251231.htm",
+    "line": "debtMaturingYear3",
+    "value": 3712100000.0,
+    "label": "Consolidated debt principal falling due",
+    "quotes": [
+      {
+        "words": "2028 1,211.0 1.3 2,499.8 3,712.1 3,712.1",
+        "stated": "3,712.1",
+        "scale": 1000000
+      }
+    ],
+    "note": "Realty Income's table of its consolidated debt's principal by year of maturity at 2025-12-31 (in millions): the Total Consolidated Debt column, 29,116.1m in all: credit facilities, commercial paper, term loans, mortgages and notes. Its tags cover only the mortgages and the notes (27,092.7m), so the 10-K's words are read."
+  },
+  {
+    "ticker": "O",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0000726728-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/726728/000072672826000011/o-20251231.htm",
+    "line": "debtMaturingYear4",
+    "value": 3504700000.0,
+    "label": "Consolidated debt principal falling due",
+    "quotes": [
+      {
+        "words": "2029 1.3 2,820.3 2,821.6 501.1 182.0 3,504.7",
+        "stated": "3,504.7",
+        "scale": 1000000
+      }
+    ],
+    "note": "Realty Income's table of its consolidated debt's principal by year of maturity at 2025-12-31 (in millions): the Total Consolidated Debt column, 29,116.1m in all: credit facilities, commercial paper, term loans, mortgages and notes. Its tags cover only the mortgages and the notes (27,092.7m), so the 10-K's words are read."
+  },
+  {
+    "ticker": "O",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0000726728-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/726728/000072672826000011/o-20251231.htm",
+    "line": "debtMaturingYear5",
+    "value": 2473300000.0,
+    "label": "Consolidated debt principal falling due",
+    "quotes": [
+      {
+        "words": "2030 1.0 2,472.3 2,473.3 2,473.3",
+        "stated": "2,473.3",
+        "scale": 1000000
+      }
+    ],
+    "note": "Realty Income's table of its consolidated debt's principal by year of maturity at 2025-12-31 (in millions): the Total Consolidated Debt column, 29,116.1m in all: credit facilities, commercial paper, term loans, mortgages and notes. Its tags cover only the mortgages and the notes (27,092.7m), so the 10-K's words are read."
+  },
+  {
+    "ticker": "O",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0000726728-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/726728/000072672826000011/o-20251231.htm",
+    "line": "debtMaturingAfter",
+    "value": 12801900000.0,
+    "label": "Consolidated debt principal falling due",
+    "quotes": [
+      {
+        "words": "Thereafter 12,801.9 12,801.9 12,801.9",
+        "stated": "12,801.9",
+        "scale": 1000000
+      }
+    ],
+    "note": "Realty Income's table of its consolidated debt's principal by year of maturity at 2025-12-31 (in millions): the Total Consolidated Debt column, 29,116.1m in all: credit facilities, commercial paper, term loans, mortgages and notes. Its tags cover only the mortgages and the notes (27,092.7m), so the 10-K's words are read."
+  },
+  {
+    "ticker": "EXR",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001289490-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/1289490/000128949026000011/exr-20251231.htm",
+    "line": "debtMaturingYear1",
+    "value": 1314694000.0,
+    "label": "Term debt principal falling due",
+    "quotes": [
+      {
+        "words": "summarizes the scheduled maturities of term debt, excluding available extensions, at December 31, 2025: 2026 $ 1,314,694",
+        "stated": "1,314,694",
+        "scale": 1000
+      }
+    ],
+    "note": "Extra Space's table of the scheduled maturities of its term debt at 2025-12-31, excluding extensions (in thousands), 12,257,899 in all; after year five is the sum of 2031 to 2035 and thereafter. The credit lines and commercial paper drawn are not in the table, and none of it is tagged."
+  },
+  {
+    "ticker": "EXR",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001289490-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/1289490/000128949026000011/exr-20251231.htm",
+    "line": "debtMaturingYear2",
+    "value": 905209000.0,
+    "label": "Term debt principal falling due",
+    "quotes": [
+      {
+        "words": "2026 $ 1,314,694 2027 905,209 2028",
+        "stated": "905,209",
+        "scale": 1000
+      }
+    ],
+    "note": "Extra Space's table of the scheduled maturities of its term debt at 2025-12-31, excluding extensions (in thousands), 12,257,899 in all; after year five is the sum of 2031 to 2035 and thereafter. The credit lines and commercial paper drawn are not in the table, and none of it is tagged."
+  },
+  {
+    "ticker": "EXR",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001289490-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/1289490/000128949026000011/exr-20251231.htm",
+    "line": "debtMaturingYear3",
+    "value": 1882992000.0,
+    "label": "Term debt principal falling due",
+    "quotes": [
+      {
+        "words": "2027 905,209 2028 1,882,992 2029",
+        "stated": "1,882,992",
+        "scale": 1000
+      }
+    ],
+    "note": "Extra Space's table of the scheduled maturities of its term debt at 2025-12-31, excluding extensions (in thousands), 12,257,899 in all; after year five is the sum of 2031 to 2035 and thereafter. The credit lines and commercial paper drawn are not in the table, and none of it is tagged."
+  },
+  {
+    "ticker": "EXR",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001289490-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/1289490/000128949026000011/exr-20251231.htm",
+    "line": "debtMaturingYear4",
+    "value": 1764798000.0,
+    "label": "Term debt principal falling due",
+    "quotes": [
+      {
+        "words": "2028 1,882,992 2029 1,764,798 2030",
+        "stated": "1,764,798",
+        "scale": 1000
+      }
+    ],
+    "note": "Extra Space's table of the scheduled maturities of its term debt at 2025-12-31, excluding extensions (in thousands), 12,257,899 in all; after year five is the sum of 2031 to 2035 and thereafter. The credit lines and commercial paper drawn are not in the table, and none of it is tagged."
+  },
+  {
+    "ticker": "EXR",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001289490-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/1289490/000128949026000011/exr-20251231.htm",
+    "line": "debtMaturingYear5",
+    "value": 1691128000.0,
+    "label": "Term debt principal falling due",
+    "quotes": [
+      {
+        "words": "2029 1,764,798 2030 1,691,128 2031",
+        "stated": "1,691,128",
+        "scale": 1000
+      }
+    ],
+    "note": "Extra Space's table of the scheduled maturities of its term debt at 2025-12-31, excluding extensions (in thousands), 12,257,899 in all; after year five is the sum of 2031 to 2035 and thereafter. The credit lines and commercial paper drawn are not in the table, and none of it is tagged."
+  },
+  {
+    "ticker": "EXR",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001289490-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/1289490/000128949026000011/exr-20251231.htm",
+    "line": "debtMaturingAfter",
+    "value": 4699078000.0,
+    "label": "Term debt principal falling due",
+    "quotes": [
+      {
+        "words": "2030 1,691,128 2031 1,777,878 2032",
+        "stated": "1,777,878",
+        "scale": 1000
+      },
+      {
+        "words": "2031 1,777,878 2032 600,000 2033",
+        "stated": "600,000",
+        "scale": 1000
+      },
+      {
+        "words": "2032 600,000 2033 800,000 2034",
+        "stated": "800,000",
+        "scale": 1000
+      },
+      {
+        "words": "2033 800,000 2034 600,000 2035",
+        "stated": "600,000",
+        "scale": 1000
+      },
+      {
+        "words": "2034 600,000 2035 900,000 Thereafter",
+        "stated": "900,000",
+        "scale": 1000
+      },
+      {
+        "words": "2035 900,000 Thereafter 21,200 Total $ 12,257,899",
+        "stated": "21,200",
+        "scale": 1000
+      }
+    ],
+    "note": "Extra Space's table of the scheduled maturities of its term debt at 2025-12-31, excluding extensions (in thousands), 12,257,899 in all; after year five is the sum of 2031 to 2035 and thereafter. The credit lines and commercial paper drawn are not in the table, and none of it is tagged."
   }
 ]

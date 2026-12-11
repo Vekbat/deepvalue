@@ -10,6 +10,8 @@
 //   IRM        the property costs of storage rental: its facilities costs
 //   HST, INVH, MAA   EBITDAre (Nareit) as the 10-K states it, which EV/EBITDA
 //              uses before our own build
+//   O, EXR     the debt maturity ladder: O's consolidated table (its tags cover
+//              only mortgages and notes), EXR's term debt (none of it tagged)
 // Pure: a static import, no I/O.
 // =============================================================================
 
@@ -17,7 +19,16 @@ import type { SourcedValue } from "@/data/model";
 import entries from "./reit-lines.json";
 import type { FilingQuote } from "./reitFfo";
 
-export type TextLine = "dividendsDeclaredPerShare" | "propertyOperatingCosts" | "ebitdare";
+export type TextLine =
+  | "dividendsDeclaredPerShare"
+  | "propertyOperatingCosts"
+  | "ebitdare"
+  | "debtMaturingYear1"
+  | "debtMaturingYear2"
+  | "debtMaturingYear3"
+  | "debtMaturingYear4"
+  | "debtMaturingYear5"
+  | "debtMaturingAfter";
 
 export interface ReitTextLine {
   ticker: string;

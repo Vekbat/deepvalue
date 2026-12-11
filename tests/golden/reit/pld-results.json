@@ -380,6 +380,7 @@
       }
     }
   },
+  "ladderGap": null,
   "valuation": {
     "ffo": {
       "ok": true,

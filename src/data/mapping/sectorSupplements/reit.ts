@@ -50,6 +50,12 @@ type Line =
   | "netIncomeToUnits"
   | "recurringCapex"
   | "straightLineRent"
+  | "debtMaturingYear1"
+  | "debtMaturingYear2"
+  | "debtMaturingYear3"
+  | "debtMaturingYear4"
+  | "debtMaturingYear5"
+  | "debtMaturingAfter"
   | "operatingPartnershipUnits"
   | "realEstateAtCost"
   | "realEstateDepreciation"
@@ -103,6 +109,22 @@ const REIT_SHARE_COUNTS: SupplementRule[] = [
   rule("PSA", "sharesOutstanding", [read("us-gaap:CommonStockSharesIssued")], "one", "Common shares issued and outstanding",
     "Public Storage holds no treasury shares (shares it buys back are retired), and tags its common share count only as shares issued (175,500,243 at 2025-12-31)"),
 ];
+
+/** The six maturity lines' rules for a REIT, each year's reads from the function given. */
+function maturityRules(
+  ticker: string,
+  reads: (year: 1 | 2 | 3 | 4 | 5 | "After") => ConceptRead[],
+  combine: SupplementRule["combine"],
+  label: string,
+  why: string,
+  options: { annualOnly?: boolean } = {},
+): SupplementRule[] {
+  const years = [1, 2, 3, 4, 5, "After"] as const;
+  return years.map((year) => ({
+    ...rule(ticker, year === "After" ? "debtMaturingAfter" : (`debtMaturingYear${year}` as Line), reads(year), combine, `${label}, ${year === "After" ? "after five years" : `year ${year}`}`, why),
+    ...(options.annualOnly ? { annualOnly: true } : {}),
+  }));
+}
 
 export const REIT_SUPPLEMENTS: SupplementRule[] = [
   // ── Net operating income, where the filing tags its own ──────────────────────────────────────────────────────
@@ -494,6 +516,20 @@ export const REIT_SUPPLEMENTS: SupplementRule[] = [
     "UDR tags its preferred stock only by series (8.00% Series E 43.2m, Series F 1,000 dollars) and as its equity statement's preferred column, 43.2m at 2025-12-31"),
   rule("WY", "realEstateAtCost", [read("wy:TimberAndTimberLandsAtCostLessDepletion")], "one", "Timber and timberlands at cost, less depletion",
     "Weyerhaeuser's real estate is its timberlands, which it carries at cost less depletion (11,533m at 2025-12-31; the balance sheet states no gross figure), apart from its property and equipment (mills and equipment, 6,578m at cost), which the generic tags read"),
+  // ── The debt maturity ladder, where a REIT tags it with its own names or only by debt type or borrower ─────────
+  ...maturityRules("AMT", (year) => [read(`amt:LongTermDebtAndLeaseObligationMaturity${year === "After" ? "AfterYearFive" : `Year${["", "One", "Two", "Three", "Four", "Five"][year]}`}`)], "one",
+    "Long-term debt and finance leases falling due",
+    "American Tower tags its maturities of long-term debt, finance leases included, with its own names (3,387.8m in 2026 to 13,099.9m thereafter, 37,434.9m in all at 2025-12-31), not the standard ones"),
+  ...maturityRules("DLR", (year) => [
+    read(year === "After" ? "dlr:LongTermDebtMaturitiesRepaymentsOfPrincipalAfterYearFour" : `us-gaap:LongTermDebtMaturitiesRepaymentsOfPrincipal${year === 1 ? "InNextTwelveMonths" : `InYear${["", "", "Two", "Three", "Four", "Five"][year]}`}`, { "dei:LegalEntityAxis": "dlr:DigitalRealtyTrustLPMember" }),
+  ], "one", "Debt principal falling due (the operating partnership's, which carries all of it)",
+    "Digital Realty tags its maturities only on its operating partnership, the borrower of all its debt (18,556.8m in all at 2025-12-31, the total its 10-K states), and its after-2030 principal (8,163.5m, the table's \"Thereafter\") with its own name, ...AfterYearFour. Read from the 10-K alone: its 10-Qs put the same tags on calendar years after a remainder-of-year line, so year one there is the next calendar year",
+    { annualOnly: true }),
+  ...maturityRules("KIM", (year) => {
+    const concept = `us-gaap:LongTermDebtMaturitiesRepaymentsOfPrincipal${year === "After" ? "AfterYearFive" : year === 1 ? "InNextTwelveMonths" : `InYear${["", "", "Two", "Three", "Four", "Five"][year]}`}`;
+    return [read(concept, { "us-gaap:LongtermDebtTypeAxis": "us-gaap:UnsecuredDebtMember" }), read(concept, { "us-gaap:LongtermDebtTypeAxis": "kim:MortgagesPayableAndConstructionLoansMember" })];
+  }, "sum", "Notes payable plus mortgages payable falling due",
+    "Kimco tags its maturities only by debt type: its notes payable (7,776.3m) and its mortgages payable (469.1m), whose sum is the 8,245.4m of principal its 10-K's table of debt maturities states for 2025-12-31"),
   // ── Income-earning investments whose income is in NOI, so the NAV does not also carry them at book ─────────────
   rule("VICI", "incomeInvestments", [
     read("us-gaap:NetInvestmentInLeaseExcludingAccruedInterestAfterAllowanceForCreditLoss"),

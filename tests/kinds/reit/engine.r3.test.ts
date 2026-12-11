@@ -259,3 +259,38 @@ describe("the EV/EBITDA sensitivity on the Cap rate tab", () => {
     expect(evGrid(range.statistics.median, 1000, 4000, 100)!.perShare[1]![2]).toBeCloseTo(range.mid, 12);
   });
 });
+
+describe("the debt maturity ladder", () => {
+  const ladder = async (ticker: string) => {
+    const read = readReit((await snapshotOf(ticker)).financials);
+    return { read, years: Object.values(read.maturities as unknown as Record<string, number | null>) };
+  };
+
+  it("is read where AMT, DLR and KIM tag it under their own names, the operating partnership or debt types", async () => {
+    // Each sums to the principal the 10-K's maturity table states.
+    const total = (years: (number | null)[]) => years.reduce((sum: number, year) => sum + (year ?? 0), 0);
+    expect(total((await ladder("AMT")).years)).toBeCloseTo(37_434.9e6, -3);
+    expect(total((await ladder("DLR")).years)).toBeCloseTo(18_556_770e3, -3);
+    expect(total((await ladder("KIM")).years)).toBeCloseTo(8_245.4e6, -3);
+  });
+
+  it("is the 10-K's stated table where none is tagged (O, EXR), as at the fiscal year's end", async () => {
+    const o = await ladder("O");
+    expect(o.years).toEqual([2_903.8e6, 3_720.3e6, 3_712.1e6, 3_504.7e6, 2_473.3e6, 12_801.9e6].map((v) => expect.closeTo(v, 0)));
+    const source = o.read.maturitySources.year1?.source;
+    expect(source?.kind === "derived" && source.formula).toContain("as at 2025-12-31, the 10-K's schedule");
+    const exr = await ladder("EXR");
+    expect(exr.years.at(-1)).toBe(4_699_078_000); // 2031 to 2035 and thereafter
+  });
+
+  it("says why BXP's is empty, in words its 10-K holds", async () => {
+    const { financials, quote } = await snapshotOf("BXP");
+    expect((await ladder("BXP")).years.every((year) => year === null)).toBe(true);
+    const results = reitSpec.evaluate(financials, quote, reitSpec.defaults(financials, quote, { ticker: "BXP", group: "Office REITs", deals: [], reference: { riskFreeRate: 0.045, riskFreeAsOf: "2026-12-07", equityRiskPremium: 0.045, peerBeta: 1, peerBetaBasis: "test", peers: [], peerFigures: {} } } as never).settings, { ticker: "BXP", group: "Office REITs", deals: [], reference: { riskFreeRate: 0.045, riskFreeAsOf: "2026-12-07", equityRiskPremium: 0.045, peerBeta: 1, peerBetaBasis: "test", peers: [], peerFigures: {} } } as never);
+    expect(results.ladderGap).toContain("Total aggregate principal payments 4,298,063");
+    const filing = REIT_REPORTED_FFO.find((entry) => entry.ticker === "BXP")!;
+    expect(results.ladderGap).toContain(filing.accession);
+    const html = cachedFiling(filing.url);
+    if (html !== null) expect(reitFilingText(html).includes("Total aggregate principal payments 4,298,063")).toBe(true);
+  });
+});

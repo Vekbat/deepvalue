@@ -559,14 +559,24 @@ export function readReit(company: CompanyFinancials): ReitRead {
   const prior = growthEnds(block?.annual.at(-2));
   const lastYear = growthEnds(block?.annual.at(-1));
 
-  const maturitySources = {
-    year1: reitLine(sector, "debtMaturingYear1"),
-    year2: reitLine(sector, "debtMaturingYear2"),
-    year3: reitLine(sector, "debtMaturingYear3"),
-    year4: reitLine(sector, "debtMaturingYear4"),
-    year5: reitLine(sector, "debtMaturingYear5"),
-    after: reitLine(sector, "debtMaturingAfter"),
-  };
+  const MATURITY_LINES = {
+    year1: "debtMaturingYear1",
+    year2: "debtMaturingYear2",
+    year3: "debtMaturingYear3",
+    year4: "debtMaturingYear4",
+    year5: "debtMaturingYear5",
+    after: "debtMaturingAfter",
+  } as const;
+  const taggedLadder = Object.fromEntries(Object.entries(MATURITY_LINES).map(([key, name]) => [key, reitLine(sector, name)])) as Record<keyof typeof MATURITY_LINES, SourcedValue | null>;
+  // No maturity tagged: the ladder the 10-K's words state (O's consolidated table, EXR's term debt), all six or none,
+  // as at the fiscal year's end whatever the latest period.
+  const textLadder = Object.fromEntries(Object.entries(MATURITY_LINES).map(([key, name]) => [key, textLinesOf(ticker, name)[0] ?? null]));
+  const useText = Object.values(taggedLadder).every((entry) => entry === null) && Object.values(textLadder).every((entry) => entry !== null);
+  const maturitySources = useText
+    ? (Object.fromEntries(
+        Object.entries(textLadder).map(([key, entry]) => [key, textLineValue(entry!, period?.date !== entry!.periodEnd ? `as at ${entry!.periodEnd}, the 10-K's schedule: the later quarters state none` : undefined)]),
+      ) as Record<keyof typeof MATURITY_LINES, SourcedValue | null>)
+    : taggedLadder;
   const maturities = Object.fromEntries(Object.entries(maturitySources).map(([key, source]) => [key, value(source)])) as unknown as DebtMaturities;
 
   // The latest quarter's NOI, read on the same lines as the twelve months' (none where those come from a 10-K's words).
@@ -912,6 +922,8 @@ export interface ReitResults {
   figures: ReitFigures;
   sources: ReitSources;
   maturitySources: ReitRead["maturitySources"];
+  /** Why a REIT's debt ladder is left empty, where its filing gives a reason. */
+  ladderGap: string | null;
   valuation: ReitValuation;
   /** The dividend discount at the cost of equity a point higher (low) and lower (high). */
   dividendDiscountRange: { low: number | null; high: number | null };
@@ -967,6 +979,11 @@ export const METHOD_LABEL = {
   priceToFfo: "P/FFO against peers",
   dividendDiscount: "FFO dividend discount",
 } as const;
+
+/** Why a REIT's debt maturity ladder is empty, read from its 10-K: no schedule of all its debt is tagged or stated. */
+const LADDER_GAP: Record<string, string> = {
+  BXP: "BXP's 10-K schedules by year only its mortgage notes' principal (\"Total aggregate principal payments 4,298,063\", in thousands), not its unsecured senior notes, term loan, revolving facility or commercial paper, which it lists one by one with their dates; with no schedule of all its debt tagged or stated, no ladder is shown (10-K, 0001037540-26-000006)",
+};
 
 /** The peers EV/EBITDA is taken against: the same property type's where at least MIN_PEERS have one, else all. */
 export interface EvToEbitdaPeers {
@@ -1048,6 +1065,7 @@ export function evaluateReit(company: CompanyFinancials, quote: MarketQuote | nu
     figures: read.figures,
     sources: read.sources,
     maturitySources: read.maturitySources,
+    ladderGap: LADDER_GAP[ticker.toUpperCase()] ?? null,
     valuation,
     dividendDiscountRange: { low: ddmAt(settings.costOfEquity + DDM_RANGE_STEP), high: ddmAt(settings.costOfEquity - DDM_RANGE_STEP) },
     reportedAffo: {

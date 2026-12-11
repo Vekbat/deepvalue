@@ -94,6 +94,7 @@ describe("REIT lines read from a 10-K's words", () => {
       "HST ebitdare 2025",
       "INVH ebitdare 2025",
       "MAA ebitdare 2025",
+      ...["O", "EXR"].flatMap((ticker) => ["Year1", "Year2", "Year3", "Year4", "Year5", "After"].map((year) => `${ticker} debtMaturing${year} 2025`)),
     ]);
     for (const entry of REIT_TEXT_LINES) {
       expect(entry.periodEnd).toBe(`${entry.fiscalYear}-12-31`);

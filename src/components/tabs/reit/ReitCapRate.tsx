@@ -63,7 +63,13 @@ export function ReitCapRate() {
         ? `Debt is ${percent(lev.debtToGrossAssets, 0)} of gross assets`
         : "Leverage";
   const ladder = valuation.capRate.maturities;
-  const ladderTitle = ladder.ok && ladder.dueWithinTwoYears !== null ? `${percent(ladder.dueWithinTwoYears, 0)} of the debt's principal falls due within two years` : "The debt's maturities are not tagged in the filing";
+  const ladderTitle =
+    ladder.ok && ladder.dueWithinTwoYears !== null
+      ? `${percent(ladder.dueWithinTwoYears, 0)} of the debt's principal falls due within two years`
+      : results.ladderGap
+        ? "The 10-K gives no schedule of all the debt's maturities"
+        : "The debt's maturities are not tagged in the filing";
+  const ladderDescription = `Principal falling due by year, from the debt note's table; it differs from debt at book by discounts, premiums and issue costs.${!ladder.ok && results.ladderGap ? ` ${results.ladderGap}.` : ""}`;
   const source = `Source: model output on the settings in use; NOI, the balance sheet and the share count from the company's filings on SEC EDGAR.${quote ? ` ${priceAttribution(quote)}` : ""}`;
 
   return (
@@ -117,7 +123,7 @@ export function ReitCapRate() {
         <Exhibit id="caprate-leverage" title={leverageTitle} source={source}>
           <Sheet id="caprate-leverage" caption="Leverage" unit={moneyUnit()} columns={[{ key: "value", label: results.period?.label ?? "Latest" }]} rows={now.leverage} previousRows={before?.leverage} />
         </Exhibit>
-        <Exhibit id="caprate-ladder" title={ladderTitle} description="Principal falling due by year, from the debt note's table; it differs from debt at book by discounts, premiums and issue costs." source={source}>
+        <Exhibit id="caprate-ladder" title={ladderTitle} description={ladderDescription} source={source}>
           <Sheet id="caprate-ladder" caption="Debt maturity ladder" unit={moneyUnit()} columns={LADDER_COLUMNS} rows={now.ladder} previousRows={before?.ladder} />
         </Exhibit>
       </div>
