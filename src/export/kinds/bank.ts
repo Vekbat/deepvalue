@@ -29,13 +29,14 @@ import type { CompanyFinancials } from "@/data/model";
 import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
 import { capitalAdded } from "@/engines/equity/bank";
-import type { BankResults } from "@/workspace/kinds/bank";
+import { tangibleBookComparable, type BankResults } from "@/workspace/kinds/bank";
 import type { KindPeerFigures } from "@/workspace/kinds/types";
-import { money, moneyUnit, setDisplayCurrency } from "@/workspace/format";
+import { MINIMUM_PEERS } from "@/engines/equity/relative";
+import { money, moneyMillions, moneyUnit, setDisplayCurrency } from "@/workspace/format";
 import { buildStatementsSheet, label, section, title, writeTable } from "../build";
 import { evaluateWorkbook } from "../formulas";
-import { type KindExportSources } from "./common";
-import { address, columnLetter, createSheet, setFormula, setValue, type CellStyle, type SheetModel, type WorkbookModel } from "../model";
+import { savedPriceWords, writeHeadlineCheck, writeLiveMultiples, type KindExportSources, type LiveMultipleCells } from "./common";
+import { address, columnLetter, createSheet, onSheet, setFormula, setValue, type CellStyle, type SheetModel, type WorkbookModel } from "../model";
 
 export interface BankWorkbookInput extends KindExportSources {
   company: CompanyFinancials;
@@ -133,7 +134,7 @@ export const ER_ROW = {
 const FIRST_YEAR_COLUMN = 3;
 const B = (row: number): string => `$B$${row}`;
 
-function buildExcessReturn(input: BankWorkbookInput): SheetModel {
+function buildExcessReturn(input: BankWorkbookInput, comps: Record<string, LiveMultipleCells>): SheetModel {
   const { results, company, quote } = input;
   const er = results.excessReturn;
   const years = er.ok ? er.years.length : results.settings.fadeEndYear;
@@ -272,6 +273,11 @@ function buildExcessReturn(input: BankWorkbookInput): SheetModel {
   setValue(sheet, `B${ER_ROW.appValue}`, er.ok ? er.perShare : null, er.ok && er.perShare !== null ? { role: "model", numFmt: FORMAT.perShare() } : { role: "missing" });
   label(sheet, ER_ROW.difference, "Difference (zero until an input is changed)");
   setFormula(sheet, `B${ER_ROW.difference}`, `B${ER_ROW.perShare}-B${ER_ROW.appValue}`, { role: "model", numFmt: FORMAT.perShare() });
+
+  // The headline: the excess return, or the peers' median multiple on the bank's own figure where the bank leads with
+  // it, falling back to the excess return where too few peers have the multiple, as the app does (headlineOf).
+  const lead = s.headline === "excessReturn" ? null : comps[s.headline];
+  writeHeadlineCheck(sheet, ER_ROW.headlineCheck, "B", results.headline, lead ? `IF(${lead.gives},${lead.perShare.mid},B${ER_ROW.perShare})` : `B${ER_ROW.perShare}`, 2 + years);
   return sheet;
 }
 
@@ -294,7 +300,14 @@ function buildCapital(input: BankWorkbookInput): SheetModel {
   return sheet;
 }
 
-function buildComps(input: BankWorkbookInput): SheetModel {
+/** The multiples a bank's value can lead with, as the app reads them from its peers (bankComps). */
+const LIVE_MULTIPLES = [
+  { id: "priceToTangibleBook", label: "P / TBV", decimals: 2, baseLabel: "tangible book per share", base: (c: Record<string, string>) => `IF(${c.shares}>0,${c.tce}/${c.shares},0)` },
+  { id: "priceEarnings", label: "P / E", decimals: 1, baseLabel: "earnings per diluted share", base: (c: Record<string, string>) => `IF(${c.dilutedShares}>0,${c.netIncome}/${c.dilutedShares},0)` },
+  { id: "priceToBook", label: "P / B", decimals: 2, baseLabel: "book value per share", base: (c: Record<string, string>) => `IF(${c.shares}>0,${c.commonEquity}/${c.shares},0)` },
+] as const;
+
+function buildComps(input: BankWorkbookInput): { sheet: SheetModel; cells: Record<string, LiveMultipleCells> } {
   const { results, company, quote, peers } = input;
   const sheet = createSheet(BANK_SHEET.comps, [46, 12, 12, 12, 12, 12, 12]);
   sheet.frozen = { rows: 0, columns: 1 };
@@ -306,7 +319,39 @@ function buildComps(input: BankWorkbookInput): SheetModel {
     setValue(sheet, `A${row + 1}`, `P/TBV on ROTCE across ${fit.points.length} peers: P/TBV = ${fit.intercept.toFixed(3)} + ${fit.slope.toFixed(3)} × ROTCE (R² ${fit.rSquared.toFixed(2)}).`, { role: "note" });
     row += 2;
   }
-  return sheet;
+
+  // The peers the value is read from (the engine's), their multiples as values and the quartiles as formulas.
+  const f = results.figures;
+  const m = (value: number | null | undefined): number | null => (typeof value === "number" && Number.isFinite(value) ? value / MILLION : null);
+  const er = (cell: string): string => onSheet(BANK_SHEET.value, cell);
+  const counted = (value: number | null | undefined): number | string => (typeof value === "number" && Number.isFinite(value) ? (value > 0 ? value : "Not positive") : "—");
+  const live = writeLiveMultiples(
+    sheet,
+    row + 1,
+    "The peers' multiples the value can lead with, live",
+    `Quartiles as the app takes them, of the peers with a positive figure (at least ${MINIMUM_PEERS}), applied to the bank's own figure. Type over a peer's multiple and the value moves.`,
+    [
+      { key: "tce", label: `Tangible common equity (${moneyMillions()})`, formula: er(`B${ER_ROW.tce}`), role: "model", numFmt: FORMAT.millions, note: "From the Excess return sheet" },
+      { key: "shares", label: "Shares outstanding (millions)", formula: er(`B${ER_ROW.shares}`), role: "model", numFmt: FORMAT.shares, note: "From the Excess return sheet" },
+      { key: "netIncome", label: `Net income to common, ${f?.latest.label ?? "latest period"} (${moneyMillions()})`, value: m(f?.netIncomeToCommon), role: "derived", numFmt: FORMAT.millions, note: "Net income less preferred dividends; Bank lines sheet" },
+      { key: "dilutedShares", label: "Diluted shares (millions)", value: m(f?.dilutedShares), role: "reported", numFmt: FORMAT.shares },
+      { key: "commonEquity", label: `Common equity (${moneyMillions()})`, value: m(f?.commonEquity), role: "derived", numFmt: FORMAT.millions, note: "Shareholders' equity less preferred stock" },
+    ],
+    LIVE_MULTIPLES.map((multiple) => ({ ...multiple, baseFormat: FORMAT.perShare(), minimum: MINIMUM_PEERS })),
+    results.comps.peers.map((peer) => {
+      const saved = peers.starting[peer.ticker];
+      return {
+        label: `${peer.name} (${peer.ticker})`,
+        values: {
+          priceToTangibleBook: tangibleBookComparable(peer.ticker) ? counted(peer.figures.priceToTangibleBook) : "Class A only",
+          priceEarnings: counted(peer.figures.priceEarnings),
+          priceToBook: counted(peer.figures.priceToBook),
+        },
+        source: savedPriceWords(saved),
+      };
+    }),
+  );
+  return { sheet, cells: live.cells };
 }
 
 function buildPrecedents(input: BankWorkbookInput): SheetModel {
@@ -343,7 +388,10 @@ export function buildBankWorkbook(input: BankWorkbookInput): WorkbookModel {
   setDisplayCurrency(input.company.currency);
   return evaluateWorkbook({
     title: `${input.company.identity.name} valuation`,
-    sheets: [buildExcessReturn(input), buildCapital(input), buildComps(input), buildPrecedents(input), buildLines(input), buildBankStatements(input.company)],
+    sheets: (() => {
+      const comps = buildComps(input);
+      return [buildExcessReturn(input, comps.cells), buildCapital(input), comps.sheet, buildPrecedents(input), buildLines(input), buildBankStatements(input.company)];
+    })(),
   });
 }
 

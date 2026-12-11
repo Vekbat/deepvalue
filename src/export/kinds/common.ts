@@ -14,7 +14,7 @@ import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
 import { moneyUnit } from "@/workspace/format";
 import { FORMAT, label, section, title, type ReferenceLine } from "../build";
-import { address, columnLetter, createSheet, setFormula, setValue, type CellRole, type CellStyle, type SheetModel } from "../model";
+import { address, columnLetter, createSheet, onSheet, setFormula, setValue, type CellRole, type CellStyle, type SheetModel } from "../model";
 
 /** What the page hands a kind's workbook beyond its results, where the page has it: each setting's basis and the reference rates. */
 export interface KindExportSources {
@@ -187,6 +187,7 @@ export interface LivePeer {
   source: string;
 }
 
+/** The cells of one multiple's block, each qualified with its sheet's name so another sheet can read it. */
 export interface LiveMultipleCells {
   count: string;
   low: string;
@@ -198,6 +199,8 @@ export interface LiveMultipleCells {
   /** True in Excel when the multiple gives a value: enough peers and a positive base. */
   gives: string;
 }
+
+const qualified = (sheet: SheetModel, cell: string): string => onSheet(sheet.name, cell.replace(/\$/g, ""));
 
 /**
  * The peers' multiples a value is read from, as values, with their count, quartiles and the value per share they give
@@ -280,18 +283,19 @@ export function writeLiveMultiples(
     const gives = `AND(${enough},${base}>0)`;
     const perShare = (statCell: string): string => (multiple.perShare ? multiple.perShare(statCell, base, figureCells) : `${statCell}*${base}`);
     const value = (r: number, statRow: number, bold = false): void =>
-      setFormula(sheet, `${column}${r}`, range ? `IF(${gives},${perShare(`${column}${statRow}`)},"—")` : '"—"', { role: "model", numFmt: FORMAT.perShare(), align: "right", bold, ...(bold ? {} : {}) });
+      setFormula(sheet, `${column}${r}`, range ? `IF(${gives},${perShare(`${column}${statRow}`)},"—")` : '"—"', { role: "model", numFmt: FORMAT.perShare(), align: "right", bold });
     value(rows.perLow, rows.low);
     value(rows.perMid, rows.mid, true);
     value(rows.perHigh, rows.high);
+    const q = (cell: string): string => qualified(sheet, cell);
     cells[multiple.id] = {
-      count,
-      low: `${column}${rows.low}`,
-      mid: `${column}${rows.mid}`,
-      high: `${column}${rows.high}`,
-      base,
-      perShare: { low: `${column}${rows.perLow}`, mid: `${column}${rows.perMid}`, high: `${column}${rows.perHigh}` },
-      gives,
+      count: q(count),
+      low: q(`${column}${rows.low}`),
+      mid: q(`${column}${rows.mid}`),
+      high: q(`${column}${rows.high}`),
+      base: q(base),
+      perShare: { low: q(`${column}${rows.perLow}`), mid: q(`${column}${rows.perMid}`), high: q(`${column}${rows.perHigh}`) },
+      gives: `AND(${q(count)}>=${multiple.minimum},${q(base)}>0)`,
     };
   });
   return { next: rows.perHigh + 2, cells, figureCells };
@@ -318,6 +322,12 @@ export function writeHeadlineCheck(sheet: SheetModel, top: number, column: strin
   label(sheet, top + O.difference, "Difference (zero until an input is changed)");
   setFormula(sheet, at(O.difference), `IF(OR(${at(O.live)}="—",${at(O.app)}=""),"—",${at(O.live)}-${at(O.app)})`, { role: "model", numFmt: FORMAT.perShare() });
   return at(O.live);
+}
+
+/** Where a peer's multiples come from: its own filings at its saved price, with the price and its date where saved. */
+export function savedPriceWords(saved: { price: number | null; priceAsOf: string | null } | undefined): string {
+  if (!saved || saved.price === null || !Number.isFinite(saved.price)) return "Its own filings at the app's saved share price";
+  return `Its own filings at its saved share price, $${saved.price.toFixed(2)}${saved.priceAsOf ? ` on ${saved.priceAsOf}` : ""}`;
 }
 
 /** A setting's basis, from the page's field notes, else the words given; written in the source column beside its blue cell. */

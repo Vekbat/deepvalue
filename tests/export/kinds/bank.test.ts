@@ -6,6 +6,8 @@ import { BANK_SHEET, buildBankWorkbook, ER_ROW, erCell } from "@/export/kinds/ba
 import { evaluateWorkbook } from "@/export/formulas";
 import { findSheet, setValue, shown, type WorkbookModel } from "@/export/model";
 import { capitalAdded } from "@/engines/equity/bank";
+import { statistics } from "@/engines/shared/statistics";
+import { HEADLINE_CHECK_OFFSET } from "@/export/kinds/common";
 import type { BankResults } from "@/workspace/kinds/bank";
 
 vi.mock("server-only", () => ({}));
@@ -35,6 +37,44 @@ describe("every saved bank's excess-return sheet", () => {
     same(value(workbook, ER_ROW.perShare), er.perShare!);
     same(value(workbook, ER_ROW.ddmPerShare), er.dividendDiscount.perShare!);
     same(value(workbook, ER_ROW.difference), 0);
+  });
+
+  it.each(BANKS)("%s: recalculates the app's headline, whatever it leads with, to zero difference", (ticker) => {
+    const m = members.get(ticker)!;
+    const workbook = buildBankWorkbook(bankInput(m));
+    const live = value(workbook, ER_ROW.headlineCheck + HEADLINE_CHECK_OFFSET.live);
+    expect(m.headline.perShare).not.toBeNull();
+    same(live, m.headline.perShare!);
+    same(value(workbook, ER_ROW.headlineCheck + HEADLINE_CHECK_OFFSET.difference), 0);
+  });
+
+  it("moves a P/E headline when a peer's multiple is typed over, as the engine's quartiles would", () => {
+    const m = members.get("GS")!;
+    const results = m.results as BankResults;
+    expect(results.settings.headline).toBe("priceEarnings");
+    const workbook = buildBankWorkbook(bankInput(m));
+    const comps = findSheet(workbook, BANK_SHEET.comps);
+    // The first peer's P/E, doubled: the live block's P/E is its second column, C.
+    const first = results.comps.peers[0]!;
+    const cell = [...comps.cells.entries()].find(([address, c]) => c.value === first.figures.priceEarnings && address.startsWith("C"))!;
+    setValue(comps, cell[0], first.figures.priceEarnings! * 2, { role: "model" });
+    evaluateWorkbook(workbook);
+    const peers = results.comps.peers.map((peer, i) => (i === 0 ? peer.figures.priceEarnings! * 2 : peer.figures.priceEarnings)).filter((x): x is number => typeof x === "number" && x > 0);
+    const expected = statistics(peers)!.median * results.figures!.earningsPerShare!;
+    same(value(workbook, ER_ROW.headlineCheck + HEADLINE_CHECK_OFFSET.live), expected);
+  });
+
+  it("falls back to the excess return when fewer than three peers have the lead multiple, as the app does", () => {
+    const m = members.get("SCHW")!;
+    const results = m.results as BankResults;
+    const workbook = buildBankWorkbook(bankInput(m));
+    const comps = findSheet(workbook, BANK_SHEET.comps);
+    const pe = results.comps.peers.map((peer) => peer.figures.priceEarnings);
+    const cells = [...comps.cells.entries()].filter(([address, c]) => address.startsWith("C") && typeof c.value === "number" && pe.includes(c.value));
+    expect(cells.length).toBeGreaterThanOrEqual(3);
+    for (const [address] of cells.slice(0, cells.length - 2)) setValue(comps, address, "—", { role: "missing" });
+    evaluateWorkbook(workbook);
+    same(value(workbook, ER_ROW.headlineCheck + HEADLINE_CHECK_OFFSET.live), value(workbook, ER_ROW.perShare));
   });
 
   it.each(BANKS)("%s: a target above today's CET1 ratio takes a shortfall off only as far as CET1 is below the requirement, as the engine's rule does", (ticker) => {
