@@ -12,7 +12,7 @@ import type { InsurerResults } from "@/workspace/kinds/insurer";
 import type { KindSpec } from "@/workspace/kinds/types";
 import type { ViewId } from "../kinds";
 import { BASIS_WORDS, capitalize, INSURER_TERMS, latestReturn, modelCell, plainMethod, plainRangeLabel, possessive, valueTitle, withArticle } from "./cells";
-import { insurerWarning, keyFigureRows } from "./tables";
+import { keyFigureRows } from "./tables";
 import { filingsLine, priceLine, useInsurer } from "./useInsurer";
 
 const COLUMNS: SheetColumn[] = [
@@ -62,7 +62,7 @@ const select = (id: string) => (): void => {
 };
 
 export function InsurerOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
-  const { company, quote, results, spec, context, notes, coverage, sources } = useInsurer();
+  const { company, quote, results, spec, context, notes, coverage, sources, warnings: split } = useInsurer();
   const name = company.identity.name;
   // Ameriprise's P/B ex-AOCI bar is left off: a fee business earning 50% on its book, against life insurers' books.
   const ranges = useMemo(
@@ -90,8 +90,8 @@ export function InsurerOverview({ onOpen }: { onOpen: (view: ViewId) => void }) 
   // The review banner repeats a failed check's words: the check is then said once, in the banner.
   const failed = checks.filter((check) => !check.ok && check.message !== review);
   const passed = checks.filter((check) => check.ok);
-  const used = company.warnings.filter(insurerWarning);
-  const leftOut = company.warnings.length - used.length;
+  const used = split.shown;
+  const leftOut = split.leftOut.length;
   const warnings = used.filter((warning) => warning.severity === "warning");
   const info = used.filter((warning) => warning.severity === "info" && !warning.code.endsWith("-not-possible"));
   const count = failed.length + warnings.length + info.length + notes.length + results.notes.length + (review ? 1 : 0) + (results.headline.fellBack ? 1 : 0);
@@ -121,6 +121,7 @@ export function InsurerOverview({ onOpen }: { onOpen: (view: ViewId) => void }) 
       <Exhibit
         lead
         title={valueTitle(results, name, quote)}
+        descriptionSummary="What this shows, and what ROE, P/B, AOCI and the combined ratio are"
         description={`${chartRows.length ? "Value per share by method. The tick marks the value on the settings in use, or the median of the peers or deals. Select a bar to see how its figure is reached. " : ""}${INSURER_TERMS}`}
         actions={
           <>

@@ -69,6 +69,7 @@ export function InsurerUnderwriting() {
       <Exhibit
         lead
         title={underwritingTitle(results, name)}
+        descriptionSummary={u.combinedRatioApplies ? "What the combined ratio and reserve development are" : undefined}
         description={
           u.combinedRatioApplies
             ? `The combined ratio is losses (the loss ratio) and underwriting expenses (the expense ratio) over premiums earned, by year: below 100% the insurer makes a profit on its policies before investment income. Beside ours is the ratio the company tags. Prior-year reserve development is how much the insurer added to (adverse) or released from (favourable) its reserves for claims from earlier years; it is taken out to show the accident year's own ratio.${development}`

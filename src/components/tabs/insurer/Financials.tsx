@@ -9,7 +9,7 @@ import { combinedRatioApplies } from "@/workspace/kinds/insurer";
 import { moneyUnit, percent } from "@/workspace/format";
 import { statementTables } from "@/workspace/tables/statements";
 import { amount, possessive } from "./cells";
-import { insurerLinesTable, insurerStatementRows, NOT_AN_INSURER_STATEMENT_WORDS, type PeriodView } from "./tables";
+import { INSURER_STATEMENT_LINES, insurerLinesTable, NOT_AN_INSURER_STATEMENT_WORDS, type PeriodView } from "./tables";
 import { filingsLine, useInsurer } from "./useInsurer";
 
 /** The insurer lines an insurer is valued on, then the three base statements, by fiscal year or quarter. */
@@ -19,15 +19,10 @@ export function InsurerFinancials() {
   const lines = useMemo(() => insurerLinesTable(company, view, results.family), [company, view, results.family]);
   const statements = useMemo(() => {
     const caveats = caveatsFor(company, []);
-    const built = statementTables(company, view, caveats);
-    // An insurer's statements carry no cost of revenue, EBITDA, current totals or free cash flow: those lines are left out
-    // before the notes are drawn, so no note is kept for a line that is not shown.
-    return {
-      columns: built.columns,
-      income: annotate([insurerStatementRows(built.income, "income")], caveats),
-      balance: annotate([insurerStatementRows(built.balance, "balance")], caveats),
-      cashFlow: annotate([insurerStatementRows(built.cashFlow, "cashFlow")], caveats),
-    };
+    // An insurer's statements carry no cost of revenue, EBITDA, current totals or free cash flow: statementTables leaves
+    // those lines out before the notes are drawn, so no note is kept for a line that is not shown.
+    const built = statementTables(company, view, caveats, INSURER_STATEMENT_LINES);
+    return { columns: built.columns, income: annotate([built.income], caveats), balance: annotate([built.balance], caveats), cashFlow: annotate([built.cashFlow], caveats) };
   }, [company, view]);
   const source = filingsLine(sources.demoFinancials, company.source.retrievedAt);
   const f = results.figures;

@@ -7,12 +7,13 @@ import { Notice, TextButton } from "@/components/ui/Notice";
 import { PageIndex } from "@/components/ui/PageIndex";
 import { Segmented } from "@/components/ui/Segmented";
 import { Sheet } from "@/components/ui/Sheet";
+import { usePhone } from "@/components/hooks/usePhone";
 import { useKindState } from "@/components/workspace/KindProvider";
 import { METHOD_LABEL, type InsurerHeadlineMethod, type InsurerSettings } from "@/workspace/kinds/insurer";
 import { longDate, millions, money, moneyUnit, percent, perShare } from "@/workspace/format";
 import { BASIS_WORDS, capitalize, latestReturn, possessive, withArticle } from "./cells";
 import { ASSUMPTION_COLUMNS, assumptionRows, buildUpTable, excessSummaryRows, gridTable, IMPLIED_PRICE_COLUMNS, impliedRows, phoneBuildUpKeys, SUMMARY_COLUMN, withColumns } from "./valueTables";
-import { priceLine, useInsurer, useInsurerEdit, usePhone } from "./useInsurer";
+import { priceLine, useInsurer, useInsurerEdit } from "./useInsurer";
 
 const LEAD_OPTIONS: { value: InsurerHeadlineMethod; label: string }[] = [
   { value: "excessReturn", label: "Excess return" },
@@ -127,6 +128,7 @@ export function InsurerValue() {
       <Exhibit
         lead
         title={leadTitle}
+        descriptionSummary="What an excess return valuation is"
         description={`An excess return valuation: ${words.book} today, plus what the insurer is expected to earn above its cost of equity (what owners require) each year, in today's money. ${capitalize(words.plainRoe)} is net income to common over that ${words.short}.`}
         source={`${modelSource}${priceLine(quote)}`}
       >

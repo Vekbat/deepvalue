@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import { amount, INSURER_TERMS, plainMethod, plainRangeLabel } from "@/components/tabs/insurer/cells";
-import { ACQUIRER_LENGTH, compsImpliedRows, DEAL_COLUMNS, insurerStatementRows, shortName, isMemoFigure, keyFigureRows, MEMO_FIGURE_LENGTH, memoRows, memoWords, NOT_AN_INSURER_STATEMENT_LINE } from "@/components/tabs/insurer/tables";
+import { ACQUIRER_LENGTH, compsImpliedRows, DEAL_COLUMNS, INSURER_STATEMENT_LINES, shortName, isMemoFigure, keyFigureRows, MEMO_FIGURE_LENGTH, memoRows, memoWords, NOT_AN_INSURER_STATEMENT_LINE } from "@/components/tabs/insurer/tables";
 import { capitalRuleTable } from "@/components/tabs/insurer/underwritingTables";
 import { buildUpTable, gridTable, phoneBuildUpKeys, withColumns } from "@/components/tabs/insurer/valueTables";
 import { buildInsurerWorkbook, INSURER_SHEET } from "@/export/kinds/insurer";
@@ -51,15 +51,15 @@ describe("the memo's facts", () => {
 
 describe("an insurer's base statements", () => {
   it.each(cases.map((c) => [c.ticker, c] as const))("%s: no operating-company line, no empty band, net income and total revenues kept", (_, c) => {
-    const built = statementTables(c.snapshot.financials, "annual");
+    const built = statementTables(c.snapshot.financials, "annual", [], INSURER_STATEMENT_LINES);
     for (const statement of ["income", "balance", "cashFlow"] as const) {
-      const rows = insurerStatementRows(built[statement], statement);
-      for (const row of rows) if (row.cells) expect(NOT_AN_INSURER_STATEMENT_LINE[statement].has(row.key), `${statement}: ${row.key}`).toBe(false);
+      const rows = built[statement];
+      for (const row of rows) if (row.cells) expect(NOT_AN_INSURER_STATEMENT_LINE[statement].includes(row.key), `${statement}: ${row.key}`).toBe(false);
       rows.forEach((row, i) => {
         if (!row.cells) expect(rows[i + 1]?.cells, `${statement}: the band ${row.label} is empty`).toBeDefined();
       });
     }
-    const income = insurerStatementRows(built.income, "income");
+    const income = built.income;
     expect(income.map((row) => row.key)).toContain("netIncome");
     expect(income.find((row) => row.key === "revenue")?.label).toMatch(/^Total revenues/);
   });

@@ -1420,8 +1420,26 @@ export function insurerPrecedents(deals: KindDeal[], figures: InsurerFigures | n
 
 // ── The spec ─────────────────────────────────────────────────────────────────
 
+/**
+ * Statement lines the insurer model does not use (K10 round 1, decision 9): the generic checks on them (current assets
+ * and liabilities, cost of revenue, operating income, debt, capital expenditure, share-based pay, depreciation)
+ * describe a non-financial company's statements, so the insurer overview and workbook leave them out and say how many.
+ * Revenue's stay: a twelve months that mixes a sold business's basis touches the earnings the return is measured on.
+ */
+export const NOT_USED_BY_INSURERS: readonly string[] = [
+  "totalCurrentAssets",
+  "totalCurrentLiabilities",
+  "costOfRevenue",
+  "operatingIncome",
+  "totalDebt",
+  "stockBasedCompensation",
+  "depreciationAndAmortization",
+  "capitalExpenditure",
+];
+
 export const insurerSpec: KindSpec<InsurerSettings, InsurerResults> = {
   kind: "insurer",
+  hiddenWarningLines: NOT_USED_BY_INSURERS,
   tabs: { value: "Excess return", fourth: "Underwriting" },
   built: true,
   defaults: insurerDefaults,

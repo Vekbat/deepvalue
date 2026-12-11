@@ -5,7 +5,8 @@ import { createElement, type ComponentType, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { insurerViews } from "@/components/tabs/insurer";
-import { insurerWarning } from "@/components/tabs/insurer/tables";
+import type { DataWarning } from "@/data/model";
+import { kindWarnings } from "@/workspace/kinds";
 import { KindProvider } from "@/components/workspace/KindProvider";
 import { assembleKindWorkspace } from "@/workspace/kinds/load";
 import type { KindWorkspaceData } from "@/workspace/kinds/data";
@@ -62,8 +63,11 @@ describe("the overview leaves out an operating company's checks (K10 round 1, de
     for (const words of ["Cost of revenue is not available", "Current assets is not available", "Current liabilities is not available", "Operating income is not reported"]) expect(overview).not.toContain(words);
     // The four amber warnings and the note that no debt is reported.
     expect(overview).toContain("5 checks on statement lines an insurer’s value does not use");
-    expect(insurerWarning({ line: "totalCurrentAssets" })).toBe(false);
-    expect(insurerWarning({ line: "revenue" })).toBe(true);
-    expect(insurerWarning({ line: null })).toBe(true);
+    // The lead's terms fold behind a line that names them on a phone.
+    expect(overview).toContain("What this shows, and what ROE, P/B, AOCI and the combined ratio are");
+    const warning = (line?: string): DataWarning => ({ code: "line-missing", severity: "warning", message: "", ...(line ? { line } : {}) });
+    const split = kindWarnings("insurer", [warning("totalCurrentAssets"), warning("revenue"), warning()]);
+    expect(split.leftOut.map((w) => w.line)).toEqual(["totalCurrentAssets"]);
+    expect(split.shown.map((w) => w.line)).toEqual(["revenue", undefined]);
   });
 });

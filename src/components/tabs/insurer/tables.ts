@@ -16,7 +16,7 @@ import { combinedRatioApplies, combinedRatioAppliesTo, statedRatioSource, type I
 import type { KindCheck, KindMemoFact, KindPeerFigures } from "@/workspace/kinds/types";
 import { longDate, percent, perShare, type FigureKind } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
-import { periodLabel } from "@/workspace/tables/statements";
+import { periodLabel, type StatementLines, type StatementName } from "@/workspace/tables/statements";
 import { tape, term } from "@/workspace/terms";
 import {
   BASIS_WORDS,
@@ -102,8 +102,8 @@ export type PeriodView = "annual" | "quarterly";
  * senior notes (Progressive shows none for five years), and no insurer value uses it. Interest income is left out, as
  * net investment income in the insurer lines above is the figure an insurer files.
  */
-export const NOT_AN_INSURER_STATEMENT_LINE: Record<"income" | "balance" | "cashFlow", ReadonlySet<string>> = {
-  income: new Set([
+export const NOT_AN_INSURER_STATEMENT_LINE: Record<StatementName, readonly string[]> = {
+  income: [
     "costOfRevenue",
     "grossProfit",
     "grossMargin",
@@ -121,8 +121,8 @@ export const NOT_AN_INSURER_STATEMENT_LINE: Record<"income" | "balance" | "cashF
     "amortizationOfIntangibles",
     "leaseInterest",
     "interestIncome",
-  ]),
-  balance: new Set([
+  ],
+  balance: [
     "accountsReceivable",
     "inventory",
     "otherCurrentAssets",
@@ -137,24 +137,23 @@ export const NOT_AN_INSURER_STATEMENT_LINE: Record<"income" | "balance" | "cashF
     "netDebt",
     "pensionDeficit",
     "leaseLiabilities",
-  ]),
-  cashFlow: new Set(["changeInWorkingCapital", "freeCashFlow"]),
+  ],
+  cashFlow: ["changeInWorkingCapital", "freeCashFlow"],
 };
 
 /** In plain words, the lines left out of an insurer's base statements, for the page and the workbook to say so. */
 export const NOT_AN_INSURER_STATEMENT_WORDS =
   "cost of revenue, gross profit, operating income, EBITDA and their margins, current assets and liabilities, accounts payable, debt and net debt, working capital and free cash flow";
 
-/** A base row's label as an insurer files it, where it differs: revenue is total revenues, not premiums earned. */
-const INSURER_STATEMENT_LABEL: Record<string, string> = { revenue: "Total revenues (premiums, investment income, fees and gains)" };
-
-/** A base statement's rows as an insurer carries them: the operating lines taken out, and any band left empty after them. */
-export function insurerStatementRows<Row extends { key: string; label: string; cells?: unknown }>(rows: Row[], statement: keyof typeof NOT_AN_INSURER_STATEMENT_LINE): Row[] {
-  const kept = rows
-    .filter((row) => !row.cells || !NOT_AN_INSURER_STATEMENT_LINE[statement].has(row.key))
-    .map((row) => (row.cells && INSURER_STATEMENT_LABEL[row.key] ? { ...row, label: INSURER_STATEMENT_LABEL[row.key]! } : row));
-  return kept.filter((row, i) => row.cells !== undefined || kept[i + 1]?.cells !== undefined);
-}
+/**
+ * The base statements as an insurer's Financials tab and workbook show them (statementTables' lines): the operating
+ * lines left out, with any ratio on them and any band left empty, and revenue under the name an insurer files it by
+ * (total revenues, not premiums earned).
+ */
+export const INSURER_STATEMENT_LINES: StatementLines = {
+  omit: NOT_AN_INSURER_STATEMENT_LINE,
+  labels: { income: { revenue: "Total revenues (premiums, investment income, fees and gains)" } },
+};
 
 /** The periods an insurer lines table shows: fiscal years and the last twelve months where they differ, or the quarters. */
 export function insurerPeriods(company: CompanyFinancials, view: PeriodView): InsurerStatement[] {
@@ -813,26 +812,6 @@ export function checkRows(checks: KindCheck[]): SheetRow[] {
       cells: [{ value: null, kind: "number" as const, text: check.ok ? "Passes" : "For review", source: { kind: "entry" as const, note: check.message } }],
     }));
 }
-
-/**
- * Statement lines the insurer model does not use (K10 round 1, decision 9): the generic checks on them (current assets
- * and liabilities, cost of revenue, operating income, debt, capital expenditure, share-based pay, depreciation)
- * describe a non-financial company's statements, so the insurer overview and workbook leave them out and say how many.
- * Revenue's stay: a twelve months that mixes a sold business's basis touches the earnings the return is measured on.
- */
-const NOT_USED_BY_INSURERS = new Set([
-  "totalCurrentAssets",
-  "totalCurrentLiabilities",
-  "costOfRevenue",
-  "operatingIncome",
-  "totalDebt",
-  "stockBasedCompensation",
-  "depreciationAndAmortization",
-  "capitalExpenditure",
-]);
-
-/** Whether a filing warning is about a line the insurer model uses (shown) or one it does not (left out). */
-export const insurerWarning = (warning: { line?: string | null }): boolean => !warning.line || !NOT_USED_BY_INSURERS.has(warning.line);
 
 const CHECK_LABEL: Record<string, string> = {
   valueToPrice: "Value against the price",
