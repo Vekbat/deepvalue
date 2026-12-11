@@ -79,6 +79,18 @@ function rule(ticker: string, line: Line, reads: ConceptRead[], combine: Supplem
 
 const PRODUCT = "srt:ProductOrServiceAxis";
 
+/** Share counts a REIT tags only by class or as shares issued: the REIT line's, and (below) the base balance sheet's. */
+const REIT_SHARE_COUNTS: SupplementRule[] = [
+  rule("SPG", "sharesOutstanding", [
+    read("us-gaap:CommonStockSharesOutstanding", { "us-gaap:StatementClassOfStockAxis": "us-gaap:CommonClassAMember" }),
+    read("us-gaap:TreasuryStockCommonShares", undefined, { sign: -1 }),
+    read("us-gaap:CommonStockSharesOutstanding", { "us-gaap:StatementClassOfStockAxis": "us-gaap:CommonClassBMember" }, { optional: true }),
+  ], "sum", "Common shares outstanding: Class A issued less treasury, plus Class B",
+    "Simon tags its share count only by class, and its Class A figure (343,060,687 at 2025-12-31) is the shares issued: less the treasury shares, plus 8,000 Class B, gives the count outstanding, which equals its general partner's units in the operating partnership (325,223,870 at 2025-12-31, as the latest 10-Q states the treasury shares)"),
+  rule("PSA", "sharesOutstanding", [read("us-gaap:CommonStockSharesIssued")], "one", "Common shares issued and outstanding",
+    "Public Storage holds no treasury shares (shares it buys back are retired), and tags its common share count only as shares issued (175,500,243 at 2025-12-31)"),
+];
+
 export const REIT_SUPPLEMENTS: SupplementRule[] = [
   // ── Net operating income, where the filing tags its own ──────────────────────────────────────────────────────
   rule("SPG", "netOperatingIncome", [read("spg:NetOperatingIncome")], "one", "Net operating income (the company's own figure)",
@@ -375,12 +387,10 @@ export const REIT_SUPPLEMENTS: SupplementRule[] = [
   rule("DOC", "realEstateAtCost", [read("us-gaap:RealEstateInvestmentPropertyNet"), read("us-gaap:RealEstateInvestmentPropertyAccumulatedDepreciation")], "sum",
     "Real estate at cost: net real estate plus accumulated depreciation",
     "Healthpeak tags its real estate lines (buildings, development, land) only as a net total (16,099.1m) and its accumulated depreciation (4,512.4m); the cost is their sum, 20,611.5m, as the balance sheet's three lines add up to. Its PropertyPlantAndEquipmentGross (45.0m) is corporate equipment"),
-  rule("SPG", "sharesOutstanding", [
-    read("us-gaap:CommonStockSharesOutstanding", { "us-gaap:StatementClassOfStockAxis": "us-gaap:CommonClassAMember" }),
-    read("us-gaap:TreasuryStockCommonShares", undefined, { sign: -1 }),
-    read("us-gaap:CommonStockSharesOutstanding", { "us-gaap:StatementClassOfStockAxis": "us-gaap:CommonClassBMember" }, { optional: true }),
-  ], "sum", "Common shares outstanding: Class A issued less treasury, plus Class B",
-    "Simon tags its share count only by class, and its Class A figure (343,060,687 at 2025-12-31) is the shares issued: less the treasury shares, plus 8,000 Class B, gives the count outstanding, which equals its general partner's units in the operating partnership (325,223,870 at 2025-12-31, as the latest 10-Q states the treasury shares)"),
-  rule("PSA", "sharesOutstanding", [read("us-gaap:CommonStockSharesIssued")], "one", "Common shares issued and outstanding",
-    "Public Storage holds no treasury shares (shares it buys back are retired), and tags its common share count only as shares issued (175,500,243 at 2025-12-31)"),
+  ...REIT_SHARE_COUNTS,
+  // The same share counts for the base balance sheet, which reads only CommonStockSharesOutstanding without a class.
+  ...REIT_SHARE_COUNTS.map(({ unit, ...rule }): SupplementRule => {
+    void unit;
+    return { ...rule, line: "sharesOutstanding", label: `${rule.label} (the base balance sheet's count)` };
+  }),
 ];

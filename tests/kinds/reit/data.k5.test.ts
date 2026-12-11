@@ -78,3 +78,29 @@ describe("R6: CCI net change in cash", () => {
     expect(byEnd(ruleValues(rule, filing([fact(INCLUDING, -1 * M, "2024-12-31", "2024-01-01")], "10-K")))).toEqual({ "2024-12-31": -1 * M });
   });
 });
+
+describe("R7: SPG and PSA base share counts", () => {
+  it("fill the base balance sheet's count with the same cited reads as the REIT line, and only fill", () => {
+    for (const ticker of ["SPG", "PSA"]) {
+      const sector = ruleFor(ticker, "sector:sharesOutstanding");
+      const base = ruleFor(ticker, "sharesOutstanding");
+      expect(base.mode).toBe("fill");
+      expect(base.read).toEqual(sector.read);
+      expect(base.combine).toBe(sector.combine);
+      expect(base.unit).toBeUndefined();
+    }
+    // Simon: Class A issued less treasury, plus Class B, at 2025-12-31.
+    const shares = (concept: string, value: number, dimensions: Record<string, string> = {}) => fact(concept, value, "2025-12-31", undefined, { unit: "shares", dimensions });
+    const values = ruleValues(
+      ruleFor("SPG", "sharesOutstanding"),
+      filing([
+        shares("us-gaap:CommonStockSharesOutstanding", 343_060_687, { "us-gaap:StatementClassOfStockAxis": "us-gaap:CommonClassAMember" }),
+        shares("us-gaap:TreasuryStockCommonShares", 17_844_817),
+        shares("us-gaap:CommonStockSharesOutstanding", 8_000, { "us-gaap:StatementClassOfStockAxis": "us-gaap:CommonClassBMember" }),
+      ], "10-K"),
+    );
+    expect(byEnd(values)).toEqual({ "2025-12-31": 325_223_870 });
+    // No other REIT gains a base share count rule.
+    expect(new Set(REIT_SUPPLEMENTS.filter((rule) => rule.line === "sharesOutstanding").map((rule) => rule.ticker))).toEqual(new Set(["SPG", "PSA"]));
+  });
+});
