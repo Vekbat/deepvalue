@@ -104,6 +104,8 @@ const ARES_10K = "10-K filed 2026-02-25 (0001628280-26-011413)";
 /** Ares's own entities (the "Consolidated Company Entities"), not the funds it consolidates. */
 const ARES_OWN = { [ENTITIES]: PARENT };
 const ARES_REVENUE = "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax";
+/** Ares's accrued carried interest, in the investments note's equity-method table. */
+const ARES_CARRY = { ...ARES_OWN, "srt:ScheduleOfEquityMethodInvestmentEquityMethodInvesteeNameAxis": "ares:CarriedInterestMember" };
 const aresSegment = (id: string, name: string, member: string): PartsSegment => ({
   id,
   name,
@@ -252,13 +254,15 @@ function segmentRules(layout: Layout): SupplementRule[] {
     SEGMENT_FIGURES.flatMap((figure) => {
       const spec = segment[figure];
       if (!spec) return [];
-      return [{ ticker: layout.ticker, line: `sector:${segmentLine(segment.id, figure)}` as const, read: spec.read, combine: spec.combine ?? "one", mode: "fill" as const, label: spec.label, why: layout.why }];
+      const name = `sector:${segmentLine(segment.id, figure)}` as const;
+      return [{ ticker: layout.ticker, line: name, read: spec.read, combine: spec.combine ?? "one", mode: "fill" as const, label: spec.label, why: layout.why }];
     }),
   );
 }
 
 /** A parts line read for one company: a sector line, filled where no other tag gives it. */
-const line = (ticker: string, name: string, reads: ConceptRead[], label: string, why: string, options: { combine?: SupplementRule["combine"]; unit?: SupplementRule["unit"] } = {}): SupplementRule => ({
+type LineOptions = { combine?: SupplementRule["combine"]; unit?: SupplementRule["unit"] };
+const line = (ticker: string, name: string, reads: ConceptRead[], label: string, why: string, options: LineOptions = {}): SupplementRule => ({
   ticker,
   line: `sector:${name}`,
   read: reads,
@@ -277,7 +281,10 @@ export const PARTS_SUPPLEMENTS: SupplementRule[] = [
   line(
     "BX",
     "accruedPerformanceFees",
-    [read("us-gaap:Investments", { "us-gaap:InvestmentTypeAxis": "bx:AccruedPerformanceAllocationsMember" }), read("us-gaap:EmployeeRelatedLiabilitiesCurrentAndNoncurrent", undefined, -1)],
+    [
+      read("us-gaap:Investments", { "us-gaap:InvestmentTypeAxis": "bx:AccruedPerformanceAllocationsMember" }),
+      read("us-gaap:EmployeeRelatedLiabilitiesCurrentAndNoncurrent", undefined, -1),
+    ],
     "Accrued performance allocations less accrued compensation and benefits",
     `The investments note tags accrued performance allocations (12,980m); the performance compensation owed on them (5,734m in the MD&A) is not tagged, so all accrued ` +
       `compensation (6,411m) is deducted, which understates the net by about 170m: ${BX_10K}.`,
@@ -300,8 +307,21 @@ export const PARTS_SUPPLEMENTS: SupplementRule[] = [
     "Senior notes at carrying value",
     `Blackstone's own borrowings are its senior notes (12,318.7m); loans payable (12,445.1m) adds the consolidated funds' borrowings: ${BX_10K}.`,
   ),
-  line("BX", "corporateCash", [read("us-gaap:CashAndCashEquivalentsAtCarryingValue")], "Cash and cash equivalents (not the Blackstone funds')", `The balance sheet shows the funds' cash on a line of its own: ${BX_10K}, 2,631.2m.`),
-  line("BX", "sharesOutstanding", [read("bx:CommonStockEligibleForDividendsAndDistributions")], "Common shares eligible for dividends and distributions", `The 10-K's share count: ${BX_10K}, 783,183,010.`, { unit: "shares" }),
+  line(
+    "BX",
+    "corporateCash",
+    [read("us-gaap:CashAndCashEquivalentsAtCarryingValue")],
+    "Cash and cash equivalents (not the Blackstone funds')",
+    `The balance sheet shows the funds' cash on a line of its own: ${BX_10K}, 2,631.2m.`,
+  ),
+  line(
+    "BX",
+    "sharesOutstanding",
+    [read("bx:CommonStockEligibleForDividendsAndDistributions")],
+    "Common shares eligible for dividends and distributions",
+    `The 10-K's share count: ${BX_10K}, 783,183,010.`,
+    { unit: "shares" },
+  ),
   line(
     "BX",
     "exchangeableUnits",
@@ -358,16 +378,34 @@ export const PARTS_SUPPLEMENTS: SupplementRule[] = [
     "Asset Management's investments less the performance allocations they include",
     `Apollo's own investments outside Athene and the consolidated VIEs (6,226m), of which performance allocations (3,240m) are a part of their own: ${APO_10K}.`,
   ),
-  line("APO", "corporateDebt", [read("us-gaap:LongTermDebt", { [SEGMENT]: APO_AM })], "Asset Management's senior and subordinated notes", `Apollo's own debt, not Athene's: ${APO_10K}, 5,516m.`),
-  line("APO", "corporateCash", [read("us-gaap:CashAndCashEquivalentsAtCarryingValue", APO_OWN)], "Asset Management's cash, outside the consolidated VIEs", `Apollo's own cash, not Athene's: ${APO_10K}, 3,350m.`),
+  line(
+    "APO",
+    "corporateDebt",
+    [read("us-gaap:LongTermDebt", { [SEGMENT]: APO_AM })],
+    "Asset Management's senior and subordinated notes",
+    `Apollo's own debt, not Athene's: ${APO_10K}, 5,516m.`,
+  ),
+  line(
+    "APO",
+    "corporateCash",
+    [read("us-gaap:CashAndCashEquivalentsAtCarryingValue", APO_OWN)],
+    "Asset Management's cash, outside the consolidated VIEs",
+    `Apollo's own cash, not Athene's: ${APO_10K}, 3,350m.`,
+  ),
 
   // ── Ares ────────────────────────────────────────────────────────────────────
-  line("ARES", "segmentEarningsTotal", [segmentsTotal("us-gaap:OperatingIncomeLoss", ARES_OWN)], "Fee-related earnings, all segments", `The segment note's total: ${ARES_10K}, 2,583,501,000.`),
+  line(
+    "ARES",
+    "segmentEarningsTotal",
+    [segmentsTotal("us-gaap:OperatingIncomeLoss", ARES_OWN)],
+    "Fee-related earnings, all segments",
+    `The segment note's total: ${ARES_10K}, 2,583,501,000.`,
+  ),
   line(
     "ARES",
     "accruedPerformanceFees",
     [
-      read("us-gaap:EquityMethodInvestmentsFairValueDisclosure", { ...ARES_OWN, "srt:ScheduleOfEquityMethodInvestmentEquityMethodInvesteeNameAxis": "ares:CarriedInterestMember" }),
+      read("us-gaap:EquityMethodInvestmentsFairValueDisclosure", ARES_CARRY),
       read("ares:PerformanceFeeCompensationPayable", ARES_OWN, -1),
     ],
     "Accrued carried interest less performance-related compensation payable",
@@ -378,13 +416,19 @@ export const PARTS_SUPPLEMENTS: SupplementRule[] = [
     "balanceSheetInvestments",
     [
       read("us-gaap:Investments", ARES_OWN),
-      read("us-gaap:EquityMethodInvestmentsFairValueDisclosure", { ...ARES_OWN, "srt:ScheduleOfEquityMethodInvestmentEquityMethodInvesteeNameAxis": "ares:CarriedInterestMember" }, -1),
+      read("us-gaap:EquityMethodInvestmentsFairValueDisclosure", ARES_CARRY, -1),
     ],
     "Investments of Ares's own entities less the accrued carried interest they include",
     `The balance sheet's investments (5,508.4m) include accrued carried interest (3,972.7m), a part of its own: ${ARES_10K}.`,
   ),
   line("ARES", "corporateDebt", [read("us-gaap:LongTermDebt", ARES_OWN)], "Debt of Ares's own entities", `Not the consolidated funds': ${ARES_10K}, 3,941.4m.`),
-  line("ARES", "corporateCash", [read("us-gaap:CashAndCashEquivalentsAtCarryingValue", ARES_OWN)], "Cash of Ares's own entities", `Not the consolidated funds': ${ARES_10K}, 488.9m.`),
+  line(
+    "ARES",
+    "corporateCash",
+    [read("us-gaap:CashAndCashEquivalentsAtCarryingValue", ARES_OWN)],
+    "Cash of Ares's own entities",
+    `Not the consolidated funds': ${ARES_10K}, 488.9m.`,
+  ),
   line(
     "ARES",
     "preferredStock",
@@ -395,7 +439,10 @@ export const PARTS_SUPPLEMENTS: SupplementRule[] = [
   line(
     "ARES",
     "sharesOutstanding",
-    [read("us-gaap:CommonStockSharesOutstanding", { [CLASS]: "us-gaap:CommonClassAMember" }), read("us-gaap:CommonStockSharesOutstanding", { [CLASS]: "us-gaap:NonvotingCommonStockMember" })],
+    [
+      read("us-gaap:CommonStockSharesOutstanding", { [CLASS]: "us-gaap:CommonClassAMember" }),
+      read("us-gaap:CommonStockSharesOutstanding", { [CLASS]: "us-gaap:NonvotingCommonStockMember" }),
+    ],
     "Class A and non-voting common shares",
     `The economic common shares, tagged by class: ${ARES_10K}, 218,465,429 + 3,489,911.`,
     { unit: "shares" },
@@ -432,7 +479,8 @@ export const PARTS_SUPPLEMENTS: SupplementRule[] = [
       read("us-gaap:DeferredPolicyAcquisitionCosts", { "us-gaap:BalanceSheetLocationAxis": "us-gaap:OtherAssetsMember" }, -1),
     ],
     "Float: unpaid losses (incl. retroactive), unearned premiums and life, annuity and health benefits, less premiums and reinsurance receivable, deferred charges and DAC",
-    `Float as Berkshire defines it, from the lines the balance sheet and its notes tag (164,455m); other policyholder liabilities sit in payables and are not tagged apart: ${BRK_10K}.`,
+    `Float as Berkshire defines it, from the lines the balance sheet and its notes tag (164,455m); other policyholder liabilities sit in payables ` +
+      `and are not tagged apart: ${BRK_10K}.`,
   ),
   line(
     "BRK-B",
