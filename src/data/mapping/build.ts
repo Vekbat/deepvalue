@@ -1049,13 +1049,27 @@ export function shortTermDebtFrom(lines: Lines): { value: number; formula: strin
   const borrowings = has("_shortTermBorrowings");
   if (borrowings) {
     const current = has("_longTermDebtCurrent")?.value ?? 0;
-    return { value: borrowings.value + current, formula: `Short-term borrowings + current portion of long-term debt${why}` };
+    // Commercial paper, notes payable or bank loans are dropped as the borrowings' own parts, except notes payable due
+    // within a year larger than the borrowings: they cannot be inside them, and are debt on a line of their own
+    // (Omnicom's current portion of long-term debt, tagged notes payable: 568.3m beside short-term borrowings of 60.5m
+    // in its 10-Q to 2026-09-30). Not commercial paper, which a company may class as long-term debt (Anthem's 300m in 2021), nor bank loans,
+    // which may be the total its borrowings are part of (Mosaic's 743.7m of short-term debt holding 302.8m).
+    const beside = figures.filter((f) => BESIDE_BORROWINGS.includes(f.key) && f.value > borrowings.value);
+    const besideText = beside.map((f) => ` + ${BESIDE_LABEL[f.key]} (larger than the borrowings, so not part of them)`).join("");
+    return {
+      value: borrowings.value + current + beside.reduce((acc, f) => acc + f.value, 0),
+      formula: `Short-term borrowings + current portion of long-term debt${besideText}${why}`,
+    };
   }
   return {
     value: figures.reduce((acc, f) => acc + f.value, 0),
     formula: `Sum of short-term debt figures: ${figures.map((f) => f.key.replace(/^_/, "")).join(" + ")}${why}`,
   };
 }
+
+/** Debt due within a year that a balance sheet may show beside its short-term borrowings, not as a part of them. */
+const BESIDE_BORROWINGS = ["_notesPayableCurrent"];
+const BESIDE_LABEL: Record<string, string> = { _notesPayableCurrent: "notes payable" };
 
 /** Companies whose filings consolidate a captive finance arm (the workspace's CAPTIVE_FINANCE list). */
 export const CAPTIVE_FINANCE_FILERS = new Set(["DE", "GM", "CAT", "F", "PCAR", "TXT"]);
@@ -1440,7 +1454,83 @@ const temporaryEquityTotal = (lines: Lines): number =>
       : (num(lines, "_redeemableNoncontrollingInterest") ?? 0) + (num(lines, "_temporaryEquity") ?? 0),
   );
 
-export function deriveBalance(lines: Lines, noDebt?: (lines: Lines) => NoDebtEvidence | null): void {
+/** The 10-K's debt maturity table at a balance sheet date: principal due in the next twelve months, and each later rung. */
+export interface MaturityTable {
+  nextYear: number | null;
+  /** Years two to five and after five, null where a rung is not tagged. */
+  later: (number | null)[];
+}
+
+/** The tags of the debt maturity table, first year first. */
+export const MATURITY_TAGS = [
+  "LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths",
+  "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearTwo",
+  "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearThree",
+  "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFour",
+  "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFive",
+  "LongTermDebtMaturitiesRepaymentsOfPrincipalAfterYearFive",
+];
+
+/**
+ * THE CURRENT PORTION OF LONG-TERM DEBT, WHERE NO STANDARD TAG CARRIES IT. Debt due within a year is read from the
+ * tags for it (shortTermDebtFrom); a balance sheet that shows its short-term debt but tags no current portion of
+ * long-term debt and no current-debt total may still have one, presented on a line the company facts leave out (a
+ * company tag, or a segment's dimension). Two filed figures show it, and the missing part is added to short-term debt:
+ *
+ * 1. The long-term debt total including its current portion (us-gaap LongTermDebt) exceeds the debt counted, by at
+ *    least 1% of non-current long-term debt (Snap-on's 10-Q to 2026-10-03: long-term debt 1,205.1m in all, 887.2m of
+ *    it non-current, beside notes payable of 18.1m; the 299.8m left is its notes due in 2027). Not where a combined
+ *    debt total is tagged, which stands as the check on the parts.
+ * 2. With no such total, at a fiscal year end the 10-K's maturity table: principal due in the next twelve months,
+ *    where the balance sheet shows some short-term debt and next year's maturities are larger than it (so not already
+ *    inside it) and, when the table is tagged in full, its total is nearer non-current debt plus that year than
+ *    non-current debt alone (so the year is not inside the non-current figure, as at companies that class debt due
+ *    within a year as long-term because they will refinance it).
+ *    Caterpillar's 10-K for 2025 tags short-term borrowings of 5,514m and non-current long-term debt of 30,696m, and
+ *    its current portion only by segment (35m for Machinery, Power & Energy and 7,085m for Financial Products); the
+ *    maturity table's next twelve months, 7,120m, is the two together.
+ *
+ * Either way the current liabilities must have room for the part added. Only a short-term debt figure derived here
+ * is extended; one read under a cited rule (supplements.ts) stands.
+ */
+export function missingCurrentPortion(lines: Lines, longTotal: number | null, maturities?: () => MaturityTable | null): void {
+  const shortTerm = lines.shortTermDebt;
+  const long = lines.longTermDebt;
+  if (!shortTerm || shortTerm.source.kind !== "derived" || !long || long.source.kind !== "reported") return;
+  if (lines._longTermDebtCurrent || lines._debtCurrent || lines._debtCombined) return;
+  const counted = shortTerm.value;
+  // The current liabilities must have room for it beside the payables, deferred revenue and the short-term debt
+  // already counted: a long-term total that leaves no room is another figure (Netflix tags LongTermDebt of 21,857m at
+  // 2020-12-31 against 15,809m non-current, more than its current liabilities' 5,532m left besides).
+  const currentLiabilities = num(lines, "totalCurrentLiabilities");
+  if (currentLiabilities === null) return;
+  const room = currentLiabilities - (num(lines, "accountsPayable") ?? 0) - (num(lines, "deferredRevenue") ?? 0) - counted;
+  if (longTotal !== null) {
+    const missing = longTotal - long.value - counted;
+    if (long.value > 0 && missing > 0 && missing >= 0.01 * long.value && missing <= room) {
+      lines.shortTermDebt = derived(
+        counted + missing,
+        `${shortTerm.source.formula} + current portion of long-term debt (long-term debt including its current portion − non-current long-term debt − the short-term debt before it)`,
+      );
+    }
+    return;
+  }
+  // Read only now, from the facts at the date: the table is not a statement line, and most companies never need it.
+  const table = maturities?.() ?? null;
+  const nextYear = table?.nextYear ?? null;
+  if (table === null || nextYear === null || !(counted > 0) || !(nextYear > 0) || nextYear * SAME_DEBT.low <= counted || nextYear > room) return;
+  const later = table.later;
+  if (later.every((rung) => rung !== null)) {
+    const principal = nextYear + later.reduce<number>((acc, rung) => acc + rung!, 0);
+    if (Math.abs(principal - (long.value + nextYear)) >= Math.abs(principal - long.value)) return;
+  }
+  lines.shortTermDebt = derived(
+    counted + nextYear,
+    `${shortTerm.source.formula} + long-term debt due within a year, from the debt maturity table (LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths): no current portion is tagged on the balance sheet`,
+  );
+}
+
+export function deriveBalance(lines: Lines, noDebt?: (lines: Lines) => NoDebtEvidence | null, maturities?: () => MaturityTable | null): void {
   // A total-equity figure that contradicts the face balance sheet is set aside: a company may tag
   // another column with it (Agilent its other comprehensive income), or the latest filing to state
   // it at an old date may predate a restatement. Liabilities plus equity then settle which is right.
@@ -1504,6 +1594,7 @@ export function deriveBalance(lines: Lines, noDebt?: (lines: Lines) => NoDebtEvi
     const difference = longTotal - long;
     return difference >= 0.01 * long ? difference : null;
   });
+  missingCurrentPortion(lines, longTotal, maturities);
   fill(lines, "totalDebt", "Short-term debt + long-term debt", () => {
     const shortTerm = num(lines, "shortTermDebt");
     const longTerm = num(lines, "longTermDebt");
@@ -2401,7 +2492,17 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
         }
       }
     }
-    deriveBalance(lines, (current) => noDebtAt(date, current));
+    deriveBalance(
+      lines,
+      (current) => noDebtAt(date, current),
+      // The 10-K's maturity table, at a fiscal year end only: a 10-Q's is often laid out by calendar year from what is
+      // left of the current one, and its first rung is not the twelve months.
+      () => {
+        if (!yearEnds.has(date)) return null;
+        const rungs = MATURITY_TAGS.map((tag) => index.instant(tag, "USD", date)?.val ?? null);
+        return { nextYear: rungs[0]!, later: rungs.slice(1) };
+      },
+    );
     return lines;
   };
 

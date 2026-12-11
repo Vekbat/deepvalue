@@ -1678,6 +1678,50 @@ describe("short-term debt without counting anything twice", () => {
     expect(value(balance.totalDebt)).toBe(320);
   });
 
+  it("adds notes payable larger than the short-term borrowings beside them, not inside them (Omnicom)", () => {
+    // 50 cannot be part of 10 of borrowings: Omnicom's current portion, tagged notes payable, beside its borrowings.
+    expect(value(sheet(debtFacts({ ShortTermBorrowings: 10, NotesPayableCurrent: 50 })).shortTermDebt)).toBe(60);
+    // Commercial paper larger than the borrowings may be classed as long-term debt (Anthem): left out, as before.
+    expect(value(sheet(debtFacts({ ShortTermBorrowings: 10, CommercialPaper: 50 })).shortTermDebt)).toBe(10);
+  });
+
+  it("adds the current portion a long-term total holds beyond the non-current debt and the borrowings (Snap-on)", () => {
+    // Long-term debt of 350 including its current portion, 300 non-current and 10 of notes payable: 40 is due within a year.
+    const balance = sheet(debtFacts({ NotesPayableCurrent: 10, LongTermDebt: 350 }));
+    expect(value(balance.shortTermDebt)).toBe(50);
+    expect(value(balance.totalDebt)).toBe(350);
+    expect(balance.shortTermDebt!.source).toMatchObject({ kind: "derived", formula: expect.stringContaining("current portion of long-term debt") });
+    // A total the current liabilities have no room for is another figure (Netflix's 21,857m against 15,809m non-current).
+    expect(value(sheet(debtFacts({ NotesPayableCurrent: 10, LongTermDebt: 600 })).shortTermDebt)).toBe(10);
+    // A current portion tagged on the balance sheet is never added to.
+    expect(value(sheet(debtFacts({ NotesPayableCurrent: 10, LongTermDebtCurrent: 5, LongTermDebt: 350 })).shortTermDebt)).toBe(15);
+  });
+
+  it("adds next year's maturities from the 10-K's table when no current portion is tagged (Caterpillar)", () => {
+    const ladder = (next: number, later: number[] = []): Record<string, number> => {
+      const tags: Record<string, number> = { ShortTermBorrowings: 10, LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths: next };
+      const rungs = ["InYearTwo", "InYearThree", "InYearFour", "InYearFive", "AfterYearFive"];
+      later.forEach((amount, i) => (tags[`LongTermDebtMaturitiesRepaymentsOfPrincipal${rungs[i]}`] = amount));
+      return tags;
+    };
+    const balance = sheet(debtFacts(ladder(40)));
+    expect(value(balance.shortTermDebt)).toBe(50);
+    expect(value(balance.totalDebt)).toBe(350);
+    expect(balance.shortTermDebt!.source).toMatchObject({ formula: expect.stringContaining("LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths") });
+    // The full table sums to the non-current debt plus next year's: next year's is outside the long-term debt.
+    expect(value(sheet(debtFacts(ladder(40, [60, 60, 60, 60, 60]))).shortTermDebt)).toBe(50);
+    // It sums to the non-current debt alone: next year's is inside it, classed as long-term (AutoZone, O'Reilly).
+    expect(value(sheet(debtFacts(ladder(40, [50, 50, 50, 50, 60]))).shortTermDebt)).toBe(10);
+    // Next year's maturities no larger than the short-term debt are already in it (Motorola Solutions).
+    expect(value(sheet(debtFacts(ladder(10))).shortTermDebt)).toBe(10);
+  });
+
+  it("leaves a balance sheet with no short-term debt at all to its own tags, not the maturity table (Zoetis)", () => {
+    const facts = debtFacts({ LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths: 40 });
+    facts.LongTermDebt = [at("2025-12-31", 300)];
+    expect(value(sheet(facts).totalDebt)).toBe(300);
+  });
+
   it("takes debt including finance leases when the balance sheet shows them with it (Generac)", () => {
     const facts = debtFacts({ LongTermDebtCurrent: 12, LongTermDebtAndCapitalLeaseObligationsCurrent: 22, LongTermDebtAndCapitalLeaseObligations: 310 });
     const balance = sheet(facts);
