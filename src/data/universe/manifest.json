@@ -18442,7 +18442,7 @@
    "sic": "6798",
    "group": "Multi-Family Residential REITs",
    "gicsSector": "Real Estate",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2001-12-03",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T12:39:14.827Z",
@@ -18487,7 +18487,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The last twelve months hold the combined company for 45 days only: an acquisition closed on 2026-08-17, inside the twelve months to 2026-09-30, so NOI, EBITDA, the dividend yield and EV/EBITDA understate a full year of the merged company. The quarter to 2026-09-30 reported $1,193.5m of rental revenue against the $1,588.0m the filing states pro forma, as if merged from the start of the comparative year: a reference, not applied."
   },
   {
    "ticker": "VRSK",
