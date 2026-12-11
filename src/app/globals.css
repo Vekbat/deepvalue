@@ -500,13 +500,19 @@ button.cell[data-base="true"]:hover {
   color: var(--ink-3);
   border-bottom-color: var(--input);
 }
-/* Words in a table of figures: left-aligned, at the normal width, cut short when long. */
+/* Words in a table of figures: left-aligned, at the normal width, cut short with an ellipsis when long (the whole
+   name is the cell's title and in its spoken label). The words run inline, so the ellipsis can cut them; a block
+   inside the cell would be clipped whole, with no ellipsis. */
 .cell[data-text="true"] {
   text-align: left;
   font-stretch: 100%;
   max-width: 10rem;
   overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
+}
+.cell[data-text="true"] .cell-text {
+  display: inline;
 }
 .sheet th.text-column {
   text-align: left;

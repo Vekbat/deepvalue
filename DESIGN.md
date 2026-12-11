@@ -386,7 +386,7 @@ Square. One corner radius, 2px (`rounded.control`), on every control, text field
 ## Components
 
 ### Exhibit
-The unit of the book. A 1px ink rule on top, a takeaway title (Title for the lead, Head otherwise), an optional `ink-2` description, optional actions to the right, the evidence, and a foot in `ink-3` Note type: numbered notes keyed to reference marks (the mark in claret, 600) above a single "Source:" line. Every exhibit states its sources. A title may be computed from a result (the reader exhibit's title names the target, the acquirer and how many figures were found) or be the memo's own headline, whose figures are selectable.
+The unit of the book. A 1px ink rule on top, a takeaway title (Title for the lead, Head otherwise), an optional `ink-2` description, optional actions to the right, the evidence, and a foot in `ink-3` Note type: numbered notes keyed to reference marks (the mark in claret, 600) above a single "Source:" line. Every exhibit states its sources. A long word in the title, description or foot (an XBRL tag, an accession number, an address) wraps anywhere rather than widen the page on a phone; the evidence does not, so a figure is never broken. A title may be computed from a result (the reader exhibit's title names the target, the acquirer and how many figures were found) or be the memo's own headline, whose figures are selectable.
 
 ### Sheet (table of figures)
 - **Header:** sticky to the page under the company bar (to its own wrapper once the table scrolls sideways), paper ground, 1px ink rule beneath, 600 weight, figures right-aligned, first column left.
@@ -408,7 +408,7 @@ Wheat shell. The rail lists views as 32px items: secondary text, hover raises to
 A 1px `field-border` frame around 26px options; the selected option is reversed (ink ground, paper text, 600). Used where an exhibit has a choice of a few visible options (projection horizon).
 
 ### Notice
-A 2px-cornered box in `panel`, `warning-tint` or `error-tint` with a matching border and an icon (info, triangle, circle), so tone is carried by icon and wording as well as colour. An optional text button sits at the right.
+A 2px-cornered box in `panel`, `warning-tint` or `error-tint` with a matching border and an icon (info, triangle, circle), so tone is carried by icon and wording as well as colour. An optional text button sits at the right. A long word in its text wraps anywhere, as in an exhibit's foot.
 
 ### Text button
 A 28px, 2px-cornered, paper button with a `field-border` border and 600 text. Hover goes to `panel-strong`, press to `rule`. **Disabled** (while Claude is working): the border drops to `rule`, the text to `ink-3`, hover does nothing, and the cursor stays default; the label changes to the present tense ("Writing the memo", "Reading the text") and the button carries `aria-disabled`. It is the only text-bearing button style in the work area: view links, import and download, the form submits (Add a peer, Add the deal), the Claude actions (Read the terms, Add this deal to the table, Write the memo, Write it again), "Load the sample deals", the restored-session notice's "Start again" and a notice's action all use it. The work area's other buttons are icon-only (the row remove control) or are the figure cell (in a table or inline in prose), the chart bar and the segmented option; the shell's ghost buttons stay in the shell.

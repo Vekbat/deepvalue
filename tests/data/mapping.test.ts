@@ -1244,6 +1244,75 @@ describe("balance sheets", () => {
     expect(balance.temporaryEquity).toMatchObject({ value: 50, source: { kind: "derived" } });
   });
 
+  it("counts once redeemable noncontrolling interests also tagged as the parent's temporary equity (KKR)", () => {
+    // 1,100 = liabilities 550 + redeemable noncontrolling interests 30 (tagged with both tags) + equity 520, of which
+    // noncontrolling interests 20.
+    const facts = baseFacts();
+    facts.Liabilities = [at("2025-12-31", 550)];
+    facts.RedeemableNoncontrollingInterestEquityCarryingAmount = [at("2025-12-31", 30)];
+    facts.TemporaryEquityCarryingAmountAttributableToParent = [at("2025-12-31", 30)];
+    facts.StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest = [at("2025-12-31", 520)];
+    const company = build(facts);
+    const balance = sheet(company);
+    expect(value(balance.minorityInterest)).toBe(50);
+    expect(balance.temporaryEquity).toBeNull();
+    const { totalLiabilities, totalStockholdersEquity, minorityInterest } = balance;
+    expect(value(totalLiabilities)! + value(totalStockholdersEquity)! + value(minorityInterest)!).toBe(1100);
+    expect(codes(company)).not.toContain("balance-sheet-does-not-balance");
+    // Without a reported total liabilities, the one derived leaves the redeemable interests out once: 1,100 − 520 − 30.
+    delete facts.Liabilities;
+    expect(value(sheet(build(facts)).totalLiabilities)).toBe(550);
+    // Two lines of the same amount, which the face balance sheet leaves room for, are both counted.
+    facts.Liabilities = [at("2025-12-31", 520)];
+    const both = sheet(build(facts));
+    expect(value(both.minorityInterest)).toBe(50);
+    expect(both.temporaryEquity).toMatchObject({ value: 30, source: { kind: "reported", tag: "TemporaryEquityCarryingAmountAttributableToParent" } });
+  });
+
+  it("reads temporary equity tagged only by dimension as what the face balance sheet leaves, with the noncontrolling interests (Ares)", () => {
+    // In millions: 21,605 = liabilities 16,695 + redeemable interests 1,096 (tagged only with a dimension, so not in
+    // the company facts) + total equity 3,814, of which noncontrolling interests 1,989.
+    const M = 1_000_000;
+    const facts = baseFacts();
+    const withSheet = (liabilities: number, equity: number): Facts => {
+      const out = { ...facts };
+      out.Assets = [at("2024-12-31", 20000 * M), at("2025-12-31", 21605 * M)];
+      out.LiabilitiesAndStockholdersEquity = [at("2024-12-31", 20000 * M), at("2025-12-31", 21605 * M)];
+      out.Liabilities = [at("2025-12-31", liabilities * M)];
+      out.StockholdersEquity = [at("2025-12-31", 1825 * M)];
+      out.StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest = [at("2025-12-31", equity * M)];
+      return out;
+    };
+    // Shown with the noncontrolling interests (1,989m), as tagged redeemable noncontrolling interests are.
+    const company = build(withSheet(16695, 3814));
+    const balance = sheet(company);
+    expect(balance.minorityInterest).toMatchObject({ value: 3085 * M, source: { kind: "derived", formula: expect.stringContaining("tagged only by dimension") } });
+    expect(balance.temporaryEquity).toBeNull();
+    const { totalLiabilities, totalStockholdersEquity, minorityInterest } = balance;
+    expect(value(totalLiabilities)! + value(totalStockholdersEquity)! + value(minorityInterest)!).toBe(21605 * M);
+    // A gap within the balance check's tolerance (25m of 21,605m) is left alone; so is a negative one, and one that
+    // equity attributable to shareholders and noncontrolling interests fill (a total-equity tag on another column).
+    const minority = (facts: Facts): number | null => value(sheet(build(facts)).minorityInterest);
+    expect(minority(withSheet(18672, 2908))).toBe((2908 - 1825) * M);
+    expect(minority(withSheet(17800, 3814))).toBe(1989 * M);
+    const otherColumn = withSheet(16695, -226);
+    otherColumn.StockholdersEquity = [at("2025-12-31", 4910 * M)];
+    expect(minority(otherColumn)).toBeNull();
+    // Nor is a gap only because a later filing restated total equity (CSX's 2021: 13,451m in a later 10-K's statement
+    // of equity, 13,500m on the face): the face balance sheet's own total equity leaves nothing.
+    const restated = withSheet(16695, 4910);
+    restated.StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest!.push({
+      end: "2025-12-31",
+      val: 4861 * M,
+      accn: "0000000001-27-000001",
+      form: "10-K",
+      filed: "2027-02-15",
+      fy: 2026,
+      fp: "FY",
+    });
+    expect(minority(restated)).toBe(3036 * M);
+  });
+
   it("sets aside a total-equity figure that contradicts the face balance sheet", () => {
     // Agilent tags its other comprehensive income column as total equity: −226 against equity of 500.
     // Liabilities and equity 1,100 − liabilities 600 = 500 agrees with equity attributable to shareholders.
@@ -1729,5 +1798,43 @@ describe("interest paid, its 10-Qs under another tag (round twelve)", () => {
     const company = withPaid("InterestPaid", false);
     const interest = company.ltm.incomeStatement!.interestExpense;
     expect(value(interest)).toBe(100);
+  });
+});
+
+describe("equity a later filing restated alone (Aflac's LDTI restatement of 2021)", () => {
+  // The 2024 balance sheet as first filed: assets 1,000 = liabilities 600 + equity 400. A 2026 10-K's statement of
+  // equity restates equity at 2024-12-31 for an accounting change (300, retained earnings 150) but no later filing
+  // restates that date's assets or liabilities, so the restated equity leaves the sheet 100 short.
+  const original = { accn: "0000000001-25-000001", form: "10-K", filed: "2025-02-15", fy: 2024, fp: "FY" };
+  const restating = { accn: "0000000001-26-000001", form: "10-K", filed: "2026-02-15", fy: 2025, fp: "FY" };
+  const restated = (equity: number, retained: number): Facts => {
+    const facts = baseFacts();
+    facts.Liabilities = [{ end: "2024-12-31", val: 600, ...original }, ...facts.Liabilities!];
+    facts.StockholdersEquity = [{ end: "2024-12-31", val: equity, ...original }, { end: "2024-12-31", val: 300, ...restating }, ...facts.StockholdersEquity!];
+    facts.RetainedEarningsAccumulatedDeficit = [{ end: "2024-12-31", val: retained, ...original }, { end: "2024-12-31", val: 150, ...restating }];
+    return facts;
+  };
+  const accession = (company: ReturnType<typeof build>, sourced: SourcedValue | null): string | null =>
+    sourced?.source.kind === "reported" ? company.filings[sourced.source.filing]!.accession : null;
+
+  it("takes the date's equity section from the filing whose face balance sheet gives total liabilities and equity", () => {
+    const company = build(restated(400, 250));
+    const sheet = company.annual.balanceSheets[0]!;
+    expect(value(sheet.totalStockholdersEquity)).toBe(400);
+    expect(value(sheet.retainedEarnings)).toBe(250);
+    expect(accession(company, sheet.totalStockholdersEquity)).toBe(original.accn);
+    expect(company.warnings).not.toContainEqual(expect.objectContaining({ code: "balance-sheet-does-not-balance", period: "FY2024" }));
+  });
+
+  it("keeps the restated equity when the original filing's does not balance either", () => {
+    const company = build(restated(450, 250));
+    const sheet = company.annual.balanceSheets[0]!;
+    expect(value(sheet.totalStockholdersEquity)).toBe(300);
+    expect(accession(company, sheet.totalStockholdersEquity)).toBe(restating.accn);
+  });
+
+  it("leaves a date that balances on the latest figures as it is", () => {
+    const company = build(baseFacts());
+    expect(value(company.annual.balanceSheets[1]!.totalStockholdersEquity)).toBe(500);
   });
 });

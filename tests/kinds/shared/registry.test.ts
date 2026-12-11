@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { BUILT_KINDS, companyKind } from "@/data/kinds";
 import { KIND_VIEWS } from "@/components/tabs/kinds";
-import { KIND_SPECS, specFor } from "@/workspace/kinds";
+import { kindViewLinks } from "@/components/workspace/KindWorkspace";
+import { KIND_SPECS, kindTabs, kindWarnings, specFor, type KindContext } from "@/workspace/kinds";
 import { costOfEquity, leveredPeerBeta, COST_OF_EQUITY_CAP, COST_OF_EQUITY_FLOOR } from "@/workspace/kinds/shared";
 import { createKindStore } from "@/workspace/kinds/store";
 import { UNIVERSE } from "@/data/universe";
@@ -30,6 +31,53 @@ describe("the kind registry", () => {
       expect(spec.tabs.value.length).toBeGreaterThan(0);
       expect(spec.tabs.fourth.length).toBeGreaterThan(0);
       if (spec.built) expect(spec.compsMultiples.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("labels the two tabs per company where the spec says so, else by kind, in the rail too", () => {
+    const context = (ticker: string): KindContext => ({
+      ticker,
+      group: null,
+      reference: { riskFreeRate: 0.04, riskFreeAsOf: "2026-12-01", equityRiskPremium: 0.05, peerBeta: null, peerBetaBasis: "", peers: [], peerFigures: {} },
+      deals: [],
+    });
+    const spec = KIND_SPECS.parts;
+    expect(kindTabs("parts", context("BX"))).toEqual(spec.tabs);
+    const saved = spec.tabsFor;
+    spec.tabsFor = (c) => (c.ticker === "BRK-B" ? { value: spec.tabs.value, fourth: "Holdings and float" } : spec.tabs);
+    try {
+      expect(kindTabs("parts", context("BRK-B")).fourth).toBe("Holdings and float");
+      expect(kindTabs("parts", context("BX"))).toEqual(spec.tabs);
+      const links = kindViewLinks({ kind: "parts", context: context("BRK-B") });
+      expect(links.map((l) => l.id)).toEqual(["overview", "financials", "comps", "precedents", "dcf", "lbo", "memo"]);
+      expect(links.find((l) => l.id === "lbo")?.label).toBe("Holdings and float");
+      expect(links.find((l) => l.id === "dcf")?.label).toBe(spec.tabs.value);
+    } finally {
+      if (saved) spec.tabsFor = saved;
+      else delete spec.tabsFor;
+    }
+    expect(kindViewLinks({ kind: "parts", context: context("BRK-B") }).find((l) => l.id === "lbo")?.label).toBe(spec.tabs.fourth);
+  });
+
+  it("leaves out the filing warnings on lines a kind's model does not use, and counts them; none by default", () => {
+    const warnings = [
+      { code: "line-missing", severity: "warning" as const, message: "Total current assets are not reported.", line: "totalCurrentAssets" },
+      { code: "operating-income-derived", severity: "warning" as const, message: "Operating income is derived.", line: "operatingIncome", period: "FY2025" },
+      { code: "balance-sheet-does-not-balance", severity: "warning" as const, message: "The balance sheet does not balance." },
+      { code: "line-missing", severity: "info" as const, message: "Net income is not reported.", line: "netIncome" },
+    ];
+    const spec = KIND_SPECS.bank;
+    expect(spec.hiddenWarningLines).toBeUndefined();
+    expect(kindWarnings("bank", warnings)).toEqual({ shown: warnings, leftOut: [] });
+    spec.hiddenWarningLines = ["totalCurrentAssets", "operatingIncome"];
+    try {
+      const { shown, leftOut } = kindWarnings("bank", warnings);
+      // Every code on a hidden line goes; a warning on no line, or on a line the model uses, stays, in order.
+      expect(leftOut.map((w) => w.line)).toEqual(["totalCurrentAssets", "operatingIncome"]);
+      expect(shown).toEqual([warnings[2], warnings[3]]);
+      expect(kindWarnings("reit", warnings).leftOut).toEqual([]);
+    } finally {
+      delete spec.hiddenWarningLines;
     }
   });
 

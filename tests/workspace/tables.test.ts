@@ -133,6 +133,31 @@ describe("statement tables", () => {
     expect(statementTables(company, "annual").columns).toHaveLength(5);
   });
 
+  it("show only the lines a kind passes: the others left out with any ratio on them and any band left empty, some renamed", () => {
+    const { company } = loaded.get("HCA")!;
+    const all = statementTables(company, "annual");
+    const lines = {
+      omit: { income: ["revenue", "costOfRevenue", "ebitda"], balance: ["accountsReceivable", "inventory", "otherCurrentAssets", "totalCurrentAssets"] },
+      only: { cashFlow: ["netIncome", "operatingCashFlow", "dividendsPaid"] },
+      labels: { income: { netIncome: "Net income (as the base statement reads it)" } },
+    } as const;
+    const kind = statementTables(company, "annual", [], lines);
+    const keys = (rows: SheetRow[]): string[] => rows.map((row) => row.key);
+    // Each line left out goes, and with it every margin on revenue or EBITDA; nothing else does.
+    const income = ["revenue", "costOfRevenue", "ebitda", "grossMargin", "operatingMargin", "ebitdaMargin", "netMargin"];
+    expect(keys(kind.income)).toEqual(keys(all.income).filter((key) => !income.includes(key)));
+    expect(keys(kind.income)).toContain("operatingIncome");
+    expect(kind.income.find((row) => row.key === "netIncome")!.label).toBe("Net income (as the base statement reads it)");
+    expect(all.income.find((row) => row.key === "netIncome")!.label).toBe("Net income");
+    expect(keys(kind.balance)).not.toContain("totalCurrentAssets");
+    expect(keys(kind.balance)).toContain("section-Assets");
+    // Only the lines named, and the bands with nothing left under them dropped.
+    expect(keys(kind.cashFlow)).toEqual(["section-Operating", "netIncome", "operatingCashFlow", "section-Financing", "dividendsPaid"]);
+    // The figures themselves are the operating company's, unchanged.
+    expect(kind.income.find((row) => row.key === "netIncome")!.cells).toEqual(all.income.find((row) => row.key === "netIncome")!.cells);
+    expect(kind.columns).toEqual(all.columns);
+  });
+
   it("describe a figure with no value", () => {
     const { company } = loaded.get("HCA")!;
     expect(figureSource(company, null, "Not reported.")).toEqual({ kind: "missing", reason: "Not reported." });

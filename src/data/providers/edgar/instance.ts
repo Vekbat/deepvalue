@@ -29,7 +29,12 @@ export interface InstanceFact {
   decimals: string | null;
   /** Axis → member (prefix:name each); empty for a fact with no dimension. */
   dimensions: Record<string, string>;
+  /** A short cover-page (dei) text fact's value, trimmed (a class's trading symbol); absent for every other fact. */
+  text?: string;
 }
+
+/** Cover-page (dei) text facts up to this many characters keep their value; other text (text blocks) is dropped. */
+const SHORT_TEXT = 64;
 
 /** Namespaces of the standard taxonomies, by the prefix used for them here whatever prefix the filing chose. */
 const STANDARD_PREFIX: [RegExp, string][] = [
@@ -188,6 +193,7 @@ export function parseInstance(xml: string): InstanceFact[] {
     const unitName = entry.unitRef ? units.get(entry.unitRef) : null;
     if (entry.unitRef && !unitName) continue;
     const number = entry.nil || !unitName ? null : Number(entry.text.trim());
+    const text = !unitName && !entry.nil && entry.concept.startsWith("dei:") ? entry.text.trim() : "";
     out.push({
       concept: entry.concept,
       value: number === null || !Number.isFinite(number) ? null : number,
@@ -196,6 +202,7 @@ export function parseInstance(xml: string): InstanceFact[] {
       end: ctx.end,
       decimals: entry.decimals,
       dimensions: { ...ctx.dimensions },
+      ...(text && text.length <= SHORT_TEXT ? { text } : {}),
     });
   }
   return out;

@@ -7,7 +7,8 @@
  * calm stretch against an index driven by a few technology names. Five years of months see a whole cycle.
  *
  *   npx tsx scripts/universe/betas.ts                 every company and peer
- *   npx tsx scripts/universe/betas.ts --only HCA KO   only these, the rest kept
+ *   npx tsx scripts/universe/betas.ts --only HCA KO   only these, and those of their peers with no beta yet; the rest kept
+ *   npx tsx scripts/universe/betas.ts --only HCA KO --refresh-peers   also re-measure their peers that have one
  *   npx tsx scripts/universe/betas.ts --monthly-only  add the five-year monthly betas, every weekly one kept as saved
  *
  * Source: weekly and monthly closes, adjusted for dividends and splits, from Yahoo Finance's public chart data (the source
@@ -29,6 +30,7 @@ import type { RegressionBeta } from "../../src/data/reference/betas";
 import { effectiveTaxRate } from "../../src/engines/shared/defaults";
 import { latest } from "../../src/engines/shared/financials";
 import { industrialDebt, shareCount } from "../../src/workspace/capital";
+import { startingPeers } from "../../src/workspace/peers";
 import { DEMO_DIR, readManifest } from "./manifest";
 
 const OUT = fileURLToPath(new URL("../../src/data/reference/betas.json", import.meta.url));
@@ -130,21 +132,39 @@ function snapshotLeverage(snapshot: CompanySnapshot): Leverage | null {
   return { debtToEquity: Math.max(debt, 0) / equity, taxRate: effectiveTaxRate(financials).rate, basis: "gross" };
 }
 
+/**
+ * The companies a `--only` run measures: those named, and their peers that have no beta yet, so a new company's peer
+ * median can be formed. A peer that has one is left as saved: measuring it again would move it to a later end date,
+ * and with it the betas of every company whose peers it is in. `refreshPeers` measures those too.
+ */
+export function onlyTickers(named: ReadonlySet<string>, measurable: readonly string[], peersOf: (ticker: string) => readonly string[], hasBeta: (ticker: string) => boolean, refreshPeers = false): string[] {
+  const peers = new Set([...named].flatMap((ticker) => peersOf(ticker)));
+  return measurable.filter((ticker) => named.has(ticker) || (peers.has(ticker) && (refreshPeers || !hasBeta(ticker))));
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const only = args.includes("--only") ? new Set(args.slice(args.indexOf("--only") + 1).filter((a) => !a.startsWith("--")).map((a) => a.toUpperCase())) : null;
   const monthlyOnly = args.includes("--monthly-only");
+  const refreshPeers = args.includes("--refresh-peers");
   const manifest = await readManifest();
   const companies = manifest.entries.filter((e) => e.state !== "not-covered" && (e.capturedAt || e.featured)).map((e) => e.ticker);
   const peers = JSON.parse(await readFile(PEERS_PATH, "utf8")) as SavedPeers;
   const outside = Object.keys(peers.peers).filter((t) => !companies.includes(t));
-  const all = [...companies, ...outside].filter((t) => !only || only.has(t));
 
   let existing: { betas?: Record<string, RegressionBeta> } = {};
   try {
     existing = JSON.parse(await readFile(OUT, "utf8")) as typeof existing;
   } catch {
     existing = {};
+  }
+  const sicOf = new Map(manifest.entries.map((e) => [e.ticker, e.sic]));
+  const all = only
+    ? onlyTickers(only, [...companies, ...outside], (t) => startingPeers(t, sicOf.get(t)).tickers, (t) => Boolean(existing.betas?.[t]), refreshPeers)
+    : [...companies, ...outside];
+  if (only) {
+    const added = all.filter((t) => !only.has(t));
+    if (added.length) console.log(`Peers with no beta yet${refreshPeers ? ", or re-measured with --refresh-peers" : ""}: ${added.join(", ")}`);
   }
   // Every saved beta is the starting point, so one the source cannot measure this time (a failed request, too few
   // weeks) stays as saved instead of being dropped; a company no longer listed loses its beta below.

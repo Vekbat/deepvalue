@@ -202,6 +202,32 @@ const CASH_FLOW_ROWS: RowSpec[] = [
 
 type Statement = Record<string, unknown>;
 
+export type StatementName = "income" | "balance" | "cashFlow";
+
+/**
+ * Which of the base lines a kind's statements show, by row key, statement by statement: a bank, insurer or REIT leaves
+ * out the operating company's lines its own statements do not carry (cost of revenue, EBITDA, current totals) and may
+ * rename a shared line so it does not read against its own (a REIT's "Total revenue (rental revenue and all other)").
+ * Omitted: every line, under its own name, as an operating company's statements show them.
+ */
+export interface StatementLines {
+  /** Only these lines are shown, in the shared order; a statement not named shows every line. */
+  only?: Partial<Record<StatementName, readonly string[]>>;
+  /** These lines are left out. */
+  omit?: Partial<Record<StatementName, readonly string[]>>;
+  /** Lines shown under another name, by row key. */
+  labels?: Partial<Record<StatementName, Readonly<Record<string, string>>>>;
+}
+
+/** Whether a line is shown, and under what name. A ratio goes with the lines it divides: one left out takes it too. */
+function lineRule(lines: StatementLines | undefined, statement: StatementName): { shows: (key: string) => boolean; label: (key: string, label: string) => string } {
+  const only = lines?.only?.[statement];
+  const omit = new Set(lines?.omit?.[statement] ?? []);
+  const keep = only ? new Set(only) : null;
+  const labels = lines?.labels?.[statement] ?? {};
+  return { shows: (key) => !omit.has(key) && (keep === null || keep.has(key)), label: (key, label) => labels[key] ?? label };
+}
+
 /**
  * What makes a derived figure an estimate, if anything: it is built on an
  * estimated operating income, or it is debt carried forward from an earlier
@@ -235,6 +261,7 @@ function buildRows(
   specs: RowSpec[],
   warningsByLine: Map<string, DataWarning>,
   caveats: Caveat[],
+  rule: ReturnType<typeof lineRule>,
 ): SheetRow[] {
   const sourced = (statement: Statement, key: string): SourcedValue | null =>
     (statement[key] as SourcedValue | null | undefined) ?? null;
@@ -246,7 +273,11 @@ function buildRows(
       continue;
     }
 
+    if (!rule.shows(spec.key)) continue;
+    const label = rule.label(spec.key, spec.label);
+
     if ("ratio" in spec) {
+      if (!rule.shows(spec.numerator) || !rule.shows(spec.denominator)) continue;
       const cells = statements.map((statement): SheetCell => {
         const numerator = sourced(statement, spec.numerator)?.value ?? null;
         const denominator = sourced(statement, spec.denominator)?.value ?? null;
@@ -260,7 +291,7 @@ function buildRows(
         };
       });
       if (cells.every((cell) => cell.value === null)) continue;
-      rows.push({ key: spec.key, label: spec.label, style: "ratio", cells });
+      rows.push({ key: spec.key, label, style: "ratio", cells });
       continue;
     }
 
@@ -270,10 +301,10 @@ function buildRows(
 
     const warning = warningsByLine.get(spec.key);
     const reason =
-      warning?.message ?? `${spec.label} is not reported in the company's filings for this period, and could not be derived.`;
+      warning?.message ?? `${label} is not reported in the company's filings for this period, and could not be derived.`;
     rows.push({
       key: spec.key,
-      label: spec.label,
+      label,
       style: spec.style,
       cells: values.map(
         (value, i): SheetCell => ({
@@ -297,7 +328,8 @@ export interface StatementTables {
   cashFlow: SheetRow[];
 }
 
-export function statementTables(company: CompanyFinancials, view: StatementView, caveats: Caveat[] = []): StatementTables {
+/** The three base statements as tables. A kind other than operating passes the lines its statements show (lines). */
+export function statementTables(company: CompanyFinancials, view: StatementView, caveats: Caveat[] = [], lines?: StatementLines): StatementTables {
   const set = view === "annual" ? company.annual : company.quarterly;
   // The annual view ends with the last twelve months, unless that is the same period as the last year.
   const lastAnnual = company.annual.incomeStatements.at(-1);
@@ -317,8 +349,8 @@ export function statementTables(company: CompanyFinancials, view: StatementView,
 
   return {
     columns: income.map((statement) => ({ key: `${statement.period}-${statement.date}`, label: periodLabel(statement) })),
-    income: buildRows(company, income as unknown as Statement[], INCOME_ROWS, warningsByLine, caveats),
-    balance: buildRows(company, balance as unknown as Statement[], BALANCE_ROWS, warningsByLine, caveats),
-    cashFlow: buildRows(company, cashFlow as unknown as Statement[], CASH_FLOW_ROWS, warningsByLine, caveats),
+    income: buildRows(company, income as unknown as Statement[], INCOME_ROWS, warningsByLine, caveats, lineRule(lines, "income")),
+    balance: buildRows(company, balance as unknown as Statement[], BALANCE_ROWS, warningsByLine, caveats, lineRule(lines, "balance")),
+    cashFlow: buildRows(company, cashFlow as unknown as Statement[], CASH_FLOW_ROWS, warningsByLine, caveats, lineRule(lines, "cashFlow")),
   };
 }
