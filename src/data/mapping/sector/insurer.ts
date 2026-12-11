@@ -174,6 +174,32 @@ export const NO_COMBINED_RATIO_FAMILY: Readonly<Partial<Record<InsurerFamily, st
 /** Why the combined ratio is left empty for a company, or null where it is worked out. */
 export const noCombinedRatioReason = (ticker: string, family: InsurerFamily): string | null => NO_COMBINED_RATIO[ticker] ?? NO_COMBINED_RATIO_FAMILY[family] ?? null;
 
+/**
+ * Filers whose liability for unpaid claims (LiabilityForClaimsAndClaimsAdjustmentExpense) already sits inside their
+ * future policy benefits, so adding the two counts the claims twice: their reserves are the future policy benefits
+ * line alone, as Aflac's and Prudential's are, from the balance sheet date given (null: every period). Each cites the
+ * filing that says so. Prudential and Principal tag the one line for both (LiabilityForFuturePolicyBenefitsAndUnpaid
+ * ClaimsAndClaimsAdjustmentExpense, read as is); Globe Life's policy claims are a balance sheet line of their own
+ * (540.8m at the end of 2025 beside future policy benefits of 19,169.7m), so its two are added.
+ */
+export const CLAIMS_INSIDE_POLICY_BENEFITS: Readonly<Record<string, { from: string | null; why: string }>> = {
+  MET: {
+    from: null,
+    why:
+      "MetLife's balance sheet has no unpaid-claims line: its 10-K filed 2026-02-19 (0001099219-26-000013, note 4) states the total liability for unpaid claims " +
+      "and claim adjustment expense, 17,130m at the end of 2025, \"includes $ 8.3 billion of FPBs and $ 8.8 billion of other policy-related balances\". " +
+      "Its reserves are the future policy benefits line (208,855m), not that plus the 17,130m.",
+  },
+  AFL: {
+    from: "2022-12-31",
+    why:
+      "Aflac's future policy benefits on the long-duration targeted improvements (from the balances restated at 2022-12-31) are \"an integrated LFPB reserve that " +
+      "represents all payments under the contract including future expected claims, unpaid policy claims and related expenses\" (10-K filed 2026-02-25, " +
+      "0001628280-26-011402). The only unpaid claims tagged at 2022-12-31 (4,561m, 10-K filed 2023-02-24, 0000004977-23-000055) are on the earlier basis, " +
+      "so they are not added to the restated 88,241m. Before then the two were separate lines of the same balance sheet, and are added.",
+  },
+};
+
 /** Lines the mapping works out from others; never read from a tag. */
 export const DERIVED_ONLY: ReadonlySet<keyof InsurerLines> = new Set<keyof InsurerLines>(["commonEquity", "bookValueExcludingAoci"]);
 
@@ -188,6 +214,8 @@ export interface InsurerPeriod {
   family: InsurerFamily;
   /** The combined ratio is left empty for this company (NO_COMBINED_RATIO says why). */
   noCombinedRatio?: boolean;
+  /** The unpaid claims sit inside the future policy benefits at this date (CLAIMS_INSIDE_POLICY_BENEFITS says why). */
+  claimsInsideBenefits?: boolean;
   income: { netIncome?: SourcedValue | null; weightedAverageSharesOutDiluted?: SourcedValue | null } | null;
   balance: { totalStockholdersEquity?: SourcedValue | null; sharesOutstanding?: SourcedValue | null; cashAndCashEquivalents?: SourcedValue | null } | null;
 }
@@ -277,11 +305,13 @@ export function insurerLines(period: InsurerPeriod, context: Pick<SectorContext,
     out.investments = d(both.value - cash.value, `Investments and cash (InvestmentsAndCash) − cash and cash equivalents (${tagOf(cash)})`);
   }
 
-  // Reserves: loss reserves + future policy benefits, or the filer's one line for both where that is larger.
+  // Reserves: loss reserves + future policy benefits, or the filer's one line for both where that is larger; the future
+  // policy benefits alone where the unpaid claims sit inside them (MetLife; Aflac from its restated 2022 balances).
   if (!out.reserves) {
     const [loss, fpb, combined] = [get("_lossReserves"), get("_futurePolicyBenefits"), get("_benefitsAndClaims")];
     const sum = (loss?.value ?? 0) + (fpb?.value ?? 0);
-    if (combined && combined.value >= sum) out.reserves = combined;
+    if (period.claimsInsideBenefits && fpb && !combined) out.reserves = fpb;
+    else if (combined && combined.value >= sum) out.reserves = combined;
     else if (loss && fpb && fpb.value > 0 && loss.value > 0) {
       out.reserves = d(sum, `Loss and loss adjustment expense reserves (${tagOf(loss)}) + future policy benefits (${tagOf(fpb)})`);
     } else out.reserves = loss ?? fpb ?? combined;
@@ -418,14 +448,16 @@ export function insurerSector(context: SectorContext): SectorBlockOf<"insurer"> 
   const { base } = context;
   const family = insurerFamily(universeEntry(context.ticker)?.group);
   const noCombinedRatio = context.ticker in NO_COMBINED_RATIO;
+  const claimsInside = CLAIMS_INSIDE_POLICY_BENEFITS[context.ticker] ?? null;
+  const claimsInsideBenefits = (date: string): boolean => claimsInside !== null && (claimsInside.from === null || date >= claimsInside.from);
   const at = <T extends { date: string }>(list: T[], date: string): T | null => list.find((s) => s.date === date) ?? null;
   const statement = (header: SectorHeader, lines: SectorLines<InsurerLines>): SectorStatement<"insurer"> => ({ ...header, ...lines });
 
   const annual = read.annual.map(({ header, lines }) =>
-    statement(header, insurerLines({ header, lines, family, noCombinedRatio, income: at(base.annual.incomeStatements, header.date), balance: at(base.annual.balanceSheets, header.date) }, context)),
+    statement(header, insurerLines({ header, lines, family, noCombinedRatio, claimsInsideBenefits: claimsInsideBenefits(header.date), income: at(base.annual.incomeStatements, header.date), balance: at(base.annual.balanceSheets, header.date) }, context)),
   );
   const quarterly = read.quarterly.map(({ header, lines }) =>
-    statement(header, insurerLines({ header, lines, family, noCombinedRatio, income: at(base.quarterly.incomeStatements, header.date), balance: at(base.quarterly.balanceSheets, header.date) }, context)),
+    statement(header, insurerLines({ header, lines, family, noCombinedRatio, claimsInsideBenefits: claimsInsideBenefits(header.date), income: at(base.quarterly.incomeStatements, header.date), balance: at(base.quarterly.balanceSheets, header.date) }, context)),
   );
   for (const year of annual) yearDividendsFromQuarters(year, quarterly, context);
 
@@ -446,7 +478,7 @@ export function insurerSector(context: SectorContext): SectorBlockOf<"insurer"> 
       lines[line] = context.derived(prior.value, `As at ${lastYear!.header.date}, from the annual report; the latest quarterly filing does not state it`);
       carried.push(line.replace(/^_/, ""));
     }
-    ltm = statement(header, insurerLines({ header, lines, family, noCombinedRatio, income: base.ltm.incomeStatement, balance: base.ltm.balanceSheet }, context));
+    ltm = statement(header, insurerLines({ header, lines, family, noCombinedRatio, claimsInsideBenefits: claimsInsideBenefits(header.date), income: base.ltm.incomeStatement, balance: base.ltm.balanceSheet }, context));
     const lastAnnual = annual.filter((year) => year.date <= header.date).at(-1) ?? null;
     ltmDividendsFallback(
       ltm,
@@ -463,6 +495,9 @@ export function insurerSector(context: SectorContext): SectorBlockOf<"insurer"> 
         message: `The latest quarterly filing does not state ${carried.join(", ")}: the last twelve months carry the figures of the annual report to ${lastYear!.header.date}.`,
       });
     }
+  }
+  if (claimsInside) {
+    context.warn({ code: "insurer-claims-inside-policy-benefits", severity: "info", line: "reserves", message: `Reserves are the future policy benefits alone: ${claimsInside.why}` });
   }
   const noRatioReason = noCombinedRatioReason(context.ticker, family);
   if (noRatioReason) context.warn({ code: NO_COMBINED_RATIO_WARNING, severity: "info", line: "combinedRatio", message: noRatioReason });

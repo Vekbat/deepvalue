@@ -4,6 +4,7 @@ import type { CompanyFinancials, SourcedValue } from "@/data/model";
 import { INSURER_LINES } from "@/data/sector/insurer";
 import { sectorOf, type SectorStatement } from "@/data/sector";
 import {
+  CLAIMS_INSIDE_POLICY_BENEFITS,
   DERIVED_ONLY,
   INSURER_RULES,
   insurerFamily,
@@ -150,6 +151,22 @@ describe("insurer lines: derivations", () => {
     const combined = insurerLines(period({ _lossReserves: 30 * M, _futurePolicyBenefits: 50 * M, _benefitsAndClaims: 85 * M }), context);
     expect(combined.reserves?.value).toBe(85 * M);
     expect(insurerLines(period({ _lossReserves: 30 * M }), context).reserves?.value).toBe(30 * M);
+  });
+
+  it("takes the future policy benefits alone where the unpaid claims sit inside them (MetLife; Aflac from its restated 2022 balances)", () => {
+    // MetLife FY2025: future policy benefits 208,855m; unpaid claims 17,130m, of which 8.3bn inside the future policy
+    // benefits and 8.8bn inside other policy-related balances (10-K 0001099219-26-000013, note 4).
+    const lines = { _lossReserves: 17130 * M, _futurePolicyBenefits: 208855 * M };
+    const inside = insurerLines({ ...period(lines, {}, "life"), claimsInsideBenefits: true }, context);
+    expect(inside.reserves?.value).toBe(208855 * M);
+    expect(inside.reserves?.source.kind).toBe("reported");
+    expect(insurerLines(period(lines, {}, "life"), context).reserves?.value).toBe((208855 + 17130) * M);
+    // A filer's one line for both still stands where it tags one.
+    expect(insurerLines({ ...period({ ...lines, _benefitsAndClaims: 230000 * M }, {}, "life"), claimsInsideBenefits: true }, context).reserves?.value).toBe(230000 * M);
+    expect(Object.keys(CLAIMS_INSIDE_POLICY_BENEFITS).sort()).toEqual(["AFL", "MET"]);
+    expect(CLAIMS_INSIDE_POLICY_BENEFITS.MET!.from).toBeNull();
+    expect(CLAIMS_INSIDE_POLICY_BENEFITS.AFL!.from).toBe("2022-12-31");
+    for (const rule of Object.values(CLAIMS_INSIDE_POLICY_BENEFITS)) expect(rule.why).toMatch(/\d{10}-\d{2}-\d{6}/);
   });
 
   it("nets preferred stock from equity and preferred dividends from net income, and takes AOCI out of book value", () => {
