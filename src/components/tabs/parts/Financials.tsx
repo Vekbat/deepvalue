@@ -8,7 +8,7 @@ import { annotate, caveatsFor } from "@/workspace/caveats";
 import { moneyUnit, percent } from "@/workspace/format";
 import { statementTables } from "@/workspace/tables/statements";
 import { billions, possessive } from "./cells";
-import { commonMeasure, partsPeriods, reconciliationTable, segmentTable, type PeriodView } from "./tables";
+import { commonMeasure, notAPartsStatementWords, partsPeriods, partsStatementLines, reconciliationTable, segmentTable, type PeriodView } from "./tables";
 import { filingsLine, useParts } from "./useParts";
 
 /** Each segment's figures by period and the parts lines, the reconciliation to the consolidated total, then the three base statements. */
@@ -19,9 +19,9 @@ export function PartsFinancials() {
   const reconciliation = useMemo(() => reconciliationTable(company), [company]);
   const statements = useMemo(() => {
     const caveats = caveatsFor(company, []);
-    const built = statementTables(company, view, caveats);
+    const built = statementTables(company, view, caveats, partsStatementLines(results.family));
     return { columns: built.columns, income: annotate([built.income], caveats), balance: annotate([built.balance], caveats), cashFlow: annotate([built.cashFlow], caveats) };
-  }, [company, view]);
+  }, [company, view, results.family]);
   const source = filingsLine(sources.demoFinancials, company.source.retrievedAt);
   const name = company.identity.name;
   const measure = commonMeasure(partsPeriods(company, "annual"));
@@ -87,7 +87,7 @@ export function PartsFinancials() {
       </Exhibit>
       <Exhibit
         title={netIncome !== null ? `Net income of ${billions(netIncome)} over ${incomePeriod}, as the base income statement reads it` : "The base income statement, as filed"}
-        description="The base statements are read on the same rules as every other company's. They consolidate the funds a manager controls, so they carry the funds' investments and debt: the parts above are the company's own."
+        description={`The base statements are read on the same rules as every other company's, as consolidated, so total revenues here are not the segments' revenue above${results.family === "altManager" ? ": they carry the funds a manager controls, with their investments and income" : ""}; the parts above are the company's own. Left out, as ${possessive(name)} statements do not carry them or no part of the value reads them: ${notAPartsStatementWords(results.family)}.`}
         notes={statements.income.notes}
         source={source}
       >

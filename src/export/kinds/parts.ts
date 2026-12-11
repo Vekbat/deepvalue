@@ -14,7 +14,7 @@
 
 import { methodWords } from "@/components/tabs/parts/cells";
 import { holdingsSummaryRows, holdingsTable, HOLDINGS_COLUMNS, LBO_ASSUMPTION_COLUMNS, LBO_SUMMARY_COLUMN, lboAssumptionRows, lboSummaryRows, lboYearTable } from "@/components/tabs/parts/lboTables";
-import { benchmarkTables, crossCheckRows, IMPLIED_COLUMNS, PEER_COLUMNS, peerTableRows, reconciliationTable, segmentTable } from "@/components/tabs/parts/tables";
+import { benchmarkTables, crossCheckRows, IMPLIED_COLUMNS, notAPartsStatementWords, PEER_COLUMNS, partsStatementLines, peerTableRows, reconciliationTable, segmentTable } from "@/components/tabs/parts/tables";
 import { gridTable } from "@/components/tabs/parts/valueTables";
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
@@ -507,7 +507,7 @@ export function buildPartsWorkbook(input: PartsWorkbookInput): WorkbookModel {
       buildSegments(input),
       buildComps(input),
       input.results.feeLbo ? buildFeeLbo(input) : buildHoldings(input),
-      buildStatementsSheet(input.company, PARTS_SHEET.financials),
+      buildStatementsSheet(input.company, PARTS_SHEET.financials, partsStatementLines(input.results.family), notAPartsStatementWords(input.results.family)),
       buildNotes(input),
     ],
   });

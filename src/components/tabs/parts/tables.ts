@@ -13,11 +13,11 @@ import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
 import type { SegmentLine } from "@/data/sector";
 import { median } from "@/engines/equity";
-import type { PartsPeerMultiples, PartsResults } from "@/workspace/kinds/parts";
+import type { PartsFamily, PartsPeerMultiples, PartsResults } from "@/workspace/kinds/parts";
 import type { KindBenchmarkFigures, KindCheck, KindMemoFact, KindPeerFigures } from "@/workspace/kinds/types";
 import { longDate, perShare, type FigureKind } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
-import { periodLabel } from "@/workspace/tables/statements";
+import { periodLabel, type StatementLines, type StatementName } from "@/workspace/tables/statements";
 import { tape, term, type TermForm } from "@/workspace/terms";
 import {
   derivedCell,
@@ -37,6 +37,39 @@ import {
   type PartsStatement,
   type Scale,
 } from "./cells";
+
+/**
+ * The base statements' lines a sum-of-the-parts company's own statements do not carry, or that no part of its value
+ * reads: an operating company's cost of revenue, gross profit, operating income, EBITDA and their margins (no part is
+ * valued on them; a manager's parts are on fee-related earnings, Berkshire's on each segment's own EBITDA), current
+ * assets and liabilities (neither files a classified balance sheet), the weighted diluted share count (the bridge
+ * divides by the shares outstanding the cover states), debt and net debt (the bridge reads the corporate debt the
+ * company states; the base tags mix in what the funds or the subsidiaries borrow), working capital and free cash flow.
+ * Berkshire also leaves out stock-based compensation, which it does not pay.
+ */
+const NOT_A_PARTS_STATEMENT_LINE: Record<StatementName, readonly string[]> = {
+  income: ["costOfRevenue", "grossProfit", "grossMargin", "operatingIncome", "operatingMargin", "ebitda", "ebitdaMargin", "weightedAverageSharesOutDiluted"],
+  balance: ["totalCurrentAssets", "totalCurrentLiabilities", "totalDebt", "netDebt"],
+  cashFlow: ["changeInWorkingCapital", "freeCashFlow"],
+};
+
+/** In plain words, the lines left out of a sum-of-the-parts company's base statements, for the page and the workbook to say so. */
+export function notAPartsStatementWords(family: PartsFamily): string {
+  return `cost of revenue, gross profit, operating income, EBITDA and their margins, current assets and liabilities, the diluted share count, debt and net debt, working capital${family === "conglomerate" ? ", stock-based compensation" : ""} and free cash flow`;
+}
+
+/**
+ * The base statements as a sum-of-the-parts company's Financials tab and workbook show them (statementTables' lines):
+ * the lines above left out, and revenue named as the consolidated total, so it does not read against the segments'
+ * revenue above it (a manager's carries performance allocations, investment income and, for KKR and Apollo, the
+ * insurer's premiums; Berkshire's, every business's sales and the insurers' premiums and investment income).
+ */
+export function partsStatementLines(family: PartsFamily): StatementLines {
+  return {
+    omit: { ...NOT_A_PARTS_STATEMENT_LINE, cashFlow: [...NOT_A_PARTS_STATEMENT_LINE.cashFlow, ...(family === "conglomerate" ? ["stockBasedCompensation"] : [])] },
+    labels: { income: { revenue: "Total revenues, as consolidated" } },
+  };
+}
 
 export type PeriodView = "annual" | "quarterly";
 

@@ -6,6 +6,8 @@ import type { SheetCell, SheetRow } from "@/components/ui/Sheet";
 import { excludedParts, methodShort, methodWords, valueTitle } from "@/components/tabs/parts/cells";
 import { holdingsSummaryRows, holdingsTable, lboAssumptionRows, lboSummaryRows, lboYearTable } from "@/components/tabs/parts/lboTables";
 import {
+  notAPartsStatementWords,
+  partsStatementLines,
   benchmarkTables,
   checkRows,
   crossCheckRows,
@@ -21,6 +23,8 @@ import { buildPartsWorkbook, INVESTMENTS_BRIDGE_OFFSET, PART_COLUMN, partsLayout
 import { evaluateWorkbook } from "@/export/formulas";
 import { address, findSheet, setValue, shown } from "@/export/model";
 import { formatFigure } from "@/workspace/format";
+import { caveatsFor } from "@/workspace/caveats";
+import { statementTables } from "@/workspace/tables/statements";
 import { kindTabs } from "@/workspace/kinds";
 import { partsSpec } from "@/workspace/kinds/parts";
 import { PARTS_TICKERS, partsCase, revalue, type PartsCase } from "./viewsFixture";
@@ -288,6 +292,27 @@ describe("the parts table on a phone and at 1440 (design fixes 1 and 2)", () => 
     expect(methodWords(listed)).toBe("Market less tax on the gain");
     expect(brk.results.valuation.parts[0]!.label).toBe("Insurance investments less float");
     for (const c of cases) for (const part of c.results.valuation.parts) expect(methodShort(part).length, `${c.ticker} ${part.id}`).toBeLessThanOrEqual(17);
+  });
+});
+
+describe("the base statements (design fix 3)", () => {
+  it("leave out the lines a parts company does not carry, on the tab and in the workbook, and say so", () => {
+    for (const c of cases) {
+      const company = c.snapshot.financials;
+      const tables = statementTables(company, "annual", caveatsFor(company, []), partsStatementLines(c.results.family));
+      const keys = [...tables.income, ...tables.balance, ...tables.cashFlow].map((row) => row.key);
+      for (const gone of ["costOfRevenue", "operatingIncome", "ebitda", "ebitdaMargin", "totalCurrentAssets", "totalCurrentLiabilities", "totalDebt", "netDebt", "freeCashFlow"]) {
+        expect(keys, `${c.ticker} ${gone}`).not.toContain(gone);
+      }
+      expect(keys.includes("stockBasedCompensation"), c.ticker).toBe(c.results.family === "altManager");
+      expect(tables.income.find((row) => row.key === "revenue")?.label, c.ticker).toBe("Total revenues, as consolidated");
+      expect(keys, c.ticker).toContain("netIncome");
+      const sheet = findSheet(buildPartsWorkbook(workbookInput(c)), PARTS_SHEET.financials);
+      const words = [...sheet.cells.values()].map((cell) => String(cell.value ?? ""));
+      expect(words.some((w) => w.startsWith("Total revenues, as consolidated")), c.ticker).toBe(true);
+      expect(words.some((w) => /^(Operating income|EBITDA|Total current assets|Net debt|Free cash flow)\b/.test(w)), c.ticker).toBe(false);
+      expect(words.some((w) => w.includes(`Left out: ${notAPartsStatementWords(c.results.family)}.`)), c.ticker).toBe(true);
+    }
   });
 });
 
