@@ -302,6 +302,16 @@ export const REIT_SUPPLEMENTS: SupplementRule[] = [
 
   // ── Base lines the company facts leave out or misstate ─────────────────────────────────────────────────────────
   {
+    ticker: "DLR",
+    line: "operatingIncome",
+    // The extension first, where the filing has it; else OperatingIncomeLoss as each 10-K filed it (gains below it).
+    read: [{ concept: ["dlr:OperatingIncomeLossExcludingGainLossOnDispositionOfAssets", "us-gaap:OperatingIncomeLoss"] }],
+    combine: "one",
+    mode: "replace",
+    label: "Operating income before gains on disposition of assets",
+    why: `Digital Realty's 2026 10-Qs tag us-gaap:OperatingIncomeLoss including gains on disposition (nine months 2026 1,037.2m; the 2025 comparative 1,498.6m, with 952.7m of gains), while its 10-Ks through fiscal 2025 put the gains below operating income (658.5m = revenues 6,112.7m − operating expenses 5,454.2m). The 10-Q tags the figure before gains with its own extension (nine months 2026 1,019.9m, 2025 545.9m, as first filed), so the last twelve months add like to like: 658.5m + 1,019.9m − 545.9m = 1,132.5m. 10-Q filed 2026-10-30 (0001104659-26-120710); ${TEN_K.DLR}.`,
+  },
+  {
     ticker: "CPT",
     line: "revenue",
     read: [read("us-gaap:OperatingLeaseLeaseIncome"), read("us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax", undefined, { optional: true })],
