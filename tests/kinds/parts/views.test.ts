@@ -7,6 +7,8 @@ import { excludedParts, methodShort, methodWords, negativePartWords, valueTitle 
 import { holdingsSummaryRows, holdingsTable, lboAssumptionRows, lboSummaryRows, lboYearTable } from "@/components/tabs/parts/lboTables";
 import {
   crossCheckNotes,
+  PEER_COLUMNS,
+  peerOutlierNotes,
   segmentGapNotes,
   foldedPeers,
   peerTableFor,
@@ -446,6 +448,27 @@ describe("the segment gaps (design fix 14)", () => {
     ]);
     const sheet = findSheet(buildPartsWorkbook(workbookInput(byTicker("BX"))), PARTS_SHEET.segments);
     expect([...sheet.cells.values()].some((cell) => String(cell.value ?? "").includes("Multi-Asset Investing has no tagged figure"))).toBe(true);
+  });
+});
+
+describe("the managers' peer table (design fix 15)", () => {
+  it("counts each column's median by the peers with that figure and notes a multiple above 50x or a negative return", () => {
+    const bx = byTicker("BX");
+    const rows = peerTableRows(bx.results, bx.data.context.reference.peerFigures, "Blackstone", bx.data.quote);
+    const median = rows.find((r) => r.key === "median")!;
+    expect(median.label).toBe("Peers' median");
+    const count = rows.find((r) => r.key === "count")!;
+    const pe = PEER_COLUMNS.findIndex((c) => c.key === "priceEarnings");
+    const pes = bx.results.crossCheck.peers.filter((p) => Number.isFinite(p.figures.priceEarnings ?? NaN)).length;
+    expect(count.cells![pe]!.value).toBe(pes);
+    expect(JSON.stringify(median.cells![pe]!.source)).toContain(`The median of the ${pes} peers`);
+    for (const c of cases.filter((x) => x.results.family === "altManager")) {
+      const notes = peerOutlierNotes(c.results);
+      for (const note of notes) expect(note.text, c.ticker).toMatch(/^[A-Z-]+'s (P \/ FRE|P \/ E|P \/ B|ROE), -?[\d.]+(x|%), (is above 50x|is negative): read the median with it in mind/);
+      const marked = peerTableRows(c.results, c.data.context.reference.peerFigures, c.ticker, c.data.quote).flatMap((r) => r.marks ?? []);
+      expect(marked.sort(), c.ticker).toEqual(notes.map((n) => n.mark).sort());
+    }
+    expect(peerOutlierNotes(bx.results).length).toBeGreaterThan(0);
   });
 });
 

@@ -14,7 +14,7 @@
 
 import { methodWords } from "@/components/tabs/parts/cells";
 import { holdingsSummaryRows, holdingsTable, HOLDINGS_COLUMNS, LBO_ASSUMPTION_COLUMNS, LBO_SUMMARY_COLUMN, lboAssumptionRows, lboSummaryRows, lboYearTable } from "@/components/tabs/parts/lboTables";
-import { benchmarkTables, crossCheckNotes, crossCheckRows, IMPLIED_COLUMNS, notAPartsStatementWords, partsStatementLines, peerTableFor, peerTableRows, reconciliationTable, segmentGapNotes, segmentTable } from "@/components/tabs/parts/tables";
+import { benchmarkTables, crossCheckNotes, crossCheckRows, IMPLIED_COLUMNS, notAPartsStatementWords, partsStatementLines, PEER_UNIT, peerOutlierNotes, peerTableFor, peerTableRows, reconciliationTable, segmentGapNotes, segmentTable } from "@/components/tabs/parts/tables";
 import { gridTable } from "@/components/tabs/parts/valueTables";
 import type { SheetRow } from "@/components/ui/Sheet";
 import type { CompanyFinancials } from "@/data/model";
@@ -413,7 +413,14 @@ function buildComps(input: PartsWorkbookInput): SheetModel {
     setValue(sheet, `A${row}`, table.description, { role: "note" });
     row += 2;
   }
-  row = writeTable(sheet, row, "Peers and their multiples", "$; multiples", peerTableFor(results.family, peerTableRows(results, peerFigures, company.identity.name, quote)));
+  row = writeTable(
+    sheet,
+    row,
+    "Peers and their multiples",
+    PEER_UNIT,
+    peerTableFor(results.family, peerTableRows(results, peerFigures, company.identity.name, quote)),
+    peerOutlierNotes(results).map(({ mark, text }) => ({ mark, text })),
+  );
   setValue(sheet, `A${row}`, results.crossCheck.note, { role: "note" });
   row += 2;
   writeTable(sheet, row, "The cross-check against the sum of the parts", "$ a share", { columns: IMPLIED_COLUMNS, rows: crossCheckRows(results) }, crossCheckNotes(results));

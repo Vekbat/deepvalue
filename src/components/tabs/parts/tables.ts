@@ -603,28 +603,79 @@ const ownFormulas = (results: PartsResults): Record<string, string> =>
   results.own.earningsPerShareBasis ? { priceEarnings: `Share price ÷ earnings per share: ${results.own.earningsPerShareBasis.charAt(0).toLowerCase()}${results.own.earningsPerShareBasis.slice(1)}` } : {};
 
 /** The company's own row, each peer's (the other managers in use, with their saved prices), and the peers' median. */
+/** The peer table's unit: prices in dollars a share, the rest multiples and percentages. */
+export const PEER_UNIT = "$ per share; multiples";
+
+/** A peer's figure read with care: a multiple above 50x, or a negative return on equity. */
+const OUTLIER_MULTIPLE = 50;
+const isOutlier = (key: string, value: number | null | undefined): boolean =>
+  finite(value) && (PEER_KIND[key] === "multiple" ? value > OUTLIER_MULTIPLE : key === "roe" ? value < 0 : false);
+
+/**
+ * The peer table's notes, one per peer figure read with care (a multiple above 50x, a negative return), numbered in the
+ * table's order; each peer's row carries its marks (peerTableRows). Where a column has two figures, its median is their
+ * mean, which one outlier sets.
+ */
+export function peerOutlierNotes(results: PartsResults): { mark: string; text: string; ticker: string }[] {
+  const peers = results.crossCheck.peers;
+  const notes: { mark: string; text: string; ticker: string }[] = [];
+  for (const peer of peers) {
+    for (const column of PEER_COLUMNS) {
+      const value = peer.figures[column.key];
+      if (!isOutlier(column.key, value)) continue;
+      const count = peers.filter((p) => finite(p.figures[column.key])).length;
+      const figure = PEER_KIND[column.key] === "multiple" ? `${value!.toFixed(1)}x` : `${(value! * 100).toFixed(1)}%`;
+      const what = PEER_KIND[column.key] === "multiple" ? `is above ${OUTLIER_MULTIPLE}x` : "is negative";
+      notes.push({
+        mark: String(notes.length + 1),
+        ticker: peer.ticker,
+        text: `${peer.ticker}'s ${column.label}, ${figure}, ${what}: read the median with it in mind${count === 2 ? " (with two figures, the median is their mean)" : ""}.`,
+      });
+    }
+  }
+  return notes;
+}
+
 export function peerTableRows(results: PartsResults, peerFigures: Record<string, KindPeerFigures>, name: string, quote: MarketQuote | null): SheetRow[] {
   const ownPrice: FigureSource = quote ? priceSource(quote) : { kind: "missing", reason: "No share price." };
   const saved = new Map(Object.values(peerFigures).map((peer) => [peer.ticker.toUpperCase(), peer]));
   const peers = results.crossCheck.peers;
+  const outliers = peerOutlierNotes(results);
   const rows: SheetRow[] = [{ key: "own", label: `${name} (valued here)`, style: "total", logo: { ticker: results.ticker, name }, cells: peerCells(results.crossCheck.own, results.price, ownPrice, name, ownFormulas(results)) }];
   for (const peer of peers) {
     const s = saved.get(peer.ticker.toUpperCase());
     const source: FigureSource = { kind: "market", source: "the app's saved prices", asOf: s?.priceAsOf ?? "" };
-    rows.push({ key: peer.ticker, label: `${peer.name} (${peer.ticker})`, logo: { ticker: peer.ticker, name: peer.name }, cells: peerCells(peer.figures, s?.price ?? null, source, peer.ticker) });
+    const marks = outliers.filter((note) => note.ticker === peer.ticker).map((note) => note.mark);
+    rows.push({ key: peer.ticker, label: `${peer.name} (${peer.ticker})`, logo: { ticker: peer.ticker, name: peer.name }, ...(marks.length ? { marks } : {}), cells: peerCells(peer.figures, s?.price ?? null, source, peer.ticker) });
   }
   if (peers.length) {
+    // Each column's median is over the peers with that figure, so the count is by column (two P/Es where three peers).
+    const count = (id: string): number => peers.filter((peer) => finite(peer.figures[id])).length;
     const med = (id: string): number | null => median(peers.map((peer) => peer.figures[id]).filter(finite));
-    rows.push({
-      key: "median",
-      label: `Peers' median (${peers.length})`,
-      style: "total",
-      cells: PEER_COLUMNS.map((column) =>
-        column.key === "price"
-          ? null
-          : modelCell(med(column.key), PEER_KIND[column.key]!, `The median of the ${peers.length} peers' ${PEER_FORMULA[column.key]!.split(" ÷ ")[0]!.toLowerCase()} figures above.`, PEER_DECIMALS[column.key], undefined, "No peer has this figure."),
-      ),
-    });
+    rows.push(
+      {
+        key: "median",
+        label: "Peers' median",
+        style: "total",
+        cells: PEER_COLUMNS.map((column) =>
+          column.key === "price"
+            ? null
+            : modelCell(
+                med(column.key),
+                PEER_KIND[column.key]!,
+                `The median of the ${count(column.key)} peers' ${PEER_FORMULA[column.key]!.split(" ÷ ")[0]!.toLowerCase()} figures above${count(column.key) === 2 ? " (with two, their mean)" : ""}.`,
+                PEER_DECIMALS[column.key],
+                undefined,
+                "No peer has this figure.",
+              ),
+        ),
+      },
+      {
+        key: "count",
+        label: "Peers with the figure",
+        cells: PEER_COLUMNS.map((column) => (column.key === "price" ? null : modelCell(count(column.key), "number", `The peers above with a ${column.label} figure.`, 0))),
+      },
+    );
   }
   return rows;
 }

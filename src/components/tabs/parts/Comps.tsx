@@ -9,7 +9,7 @@ import { partsFamily } from "@/workspace/kinds/parts";
 import type { KindPeerFigures } from "@/workspace/kinds/types";
 import { multiple, perShare } from "@/workspace/format";
 import { lower, possessive, termWords } from "./cells";
-import { benchmarkTables, crossCheckNotes, crossCheckRows, foldedPeers, IMPLIED_COLUMNS, peerTableFor, peerTableRows } from "./tables";
+import { benchmarkTables, crossCheckNotes, crossCheckRows, foldedPeers, IMPLIED_COLUMNS, PEER_UNIT, peerOutlierNotes, peerTableFor, peerTableRows } from "./tables";
 import { priceLine, useParts, usePeerEdit } from "./useParts";
 
 const PEERS_TABLE = "parts-comps-peers";
@@ -161,7 +161,8 @@ export function PartsComps() {
             ? `${c.peers.length} ${c.peers.length === 1 ? "peer" : "peers"}${changed ? "" : ", the starting set,"} beside ${possessive(name)} own multiples`
             : `${possessive(name)} own multiples at its share price`
         }
-        description="The company's own figures at its share price, and the other saved companies valued as the sum of their parts, each at its saved price. Peers are yours to add or take out."
+        description="The company's own figures at its share price, and the other saved companies valued as the sum of their parts, each at its saved price. Each median is over the peers with that figure, counted beneath it. Peers are yours to add or take out."
+        notes={peerOutlierNotes(results).map(({ mark, text }) => ({ mark, text }))}
         actions={
           offered.length > 0 || c.peers.length > 0 ? (
             <form onSubmit={add} className="flex flex-wrap items-center gap-2">
@@ -204,7 +205,7 @@ export function PartsComps() {
             <Notice>{c.note} Each of its businesses is set against its own peers above instead.</Notice>
           </div>
         )}
-        <Sheet startAtEnd id={PEERS_TABLE} caption="Peers and their multiples" unit="$; multiples" columns={peerTable.columns} rows={peerTable.rows} />
+        <Sheet startAtEnd id={PEERS_TABLE} caption="Peers and their multiples" unit={PEER_UNIT} columns={peerTable.columns} rows={peerTable.rows} />
       </Exhibit>
     </>
   );
