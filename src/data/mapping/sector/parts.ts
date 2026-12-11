@@ -1,10 +1,174 @@
-// The parts lines: candidate tags in priority order, derivations with their formulas (owned by the parts data builder).
+// =============================================================================
+// THE PARTS LINES
+// A sum-of-the-parts company's lines (data/sector/parts.ts) and its reported
+// segments, read for every period the base statements show, through the same
+// resolver. Each line lists its tags in priority order, its own filed tag
+// (DeepValueSector_<line>, where a cited rule in sectorSupplements/parts.ts
+// supplies it) first. Each segment's figures are filed by those rules under
+// segment_<id>_<figure>; the segments listed are the company's layout there.
+// Owned by the parts data builder.
+// =============================================================================
 
-import type { SectorBlockOf } from "@/data/sector";
-import type { SectorContext } from "./context";
+import type { SourcedValue } from "@/data/model";
+import type { SectorBlockOf, SectorHeader, SectorLines, SectorStatement, SegmentLine } from "@/data/sector";
+import { PARTS_LINES, type PartsLines } from "@/data/sector/parts";
+import { sectorTag } from "../applySupplements";
+import type { LineRule, StatementKind } from "../lineItems";
+import { PARTS_SEGMENTS, SEGMENT_FIGURES, segmentLine, type PartsSegment } from "../sectorSupplements/parts";
+import type { SectorContext, SectorLinesRead } from "./context";
 
-/** The parts block, or undefined until the parts mapping is built. */
+type Unit = LineRule["unit"];
+
+/** A rule whose first tag is the line's own, where a cited rule files its figure. */
+function rule(statement: StatementKind, line: string, tags: string[], options: { unit?: Unit; additive?: boolean } = {}): LineRule {
+  return {
+    line,
+    statement,
+    unit: options.unit ?? "USD",
+    additive: options.additive ?? statement !== "balance",
+    candidates: [{ tag: sectorTag(line) }, ...tags.map((tag) => ({ tag }))],
+  };
+}
+
+/** Pre-tax income, as the base income statement reads it: what every segment note here reconciles its total to. */
+const PRETAX = [
+  "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+  "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+];
+
+export const PARTS_RULES: LineRule[] = [
+  rule("income", "netIncomeToCommon", ["NetIncomeLossAvailableToCommonStockholdersBasic", "NetIncomeLoss"]),
+  // Per share, added up over a period like an amount (the year is the sum of its quarters' dividends).
+  rule("income", "dividendsDeclaredPerShare", ["CommonStockDividendsPerShareDeclared", "CommonStockDividendsPerShareCashPaid"], { unit: "USD/shares", additive: true }),
+  // Read only through cited rules: each filer splits its own figures from its funds' and insurer's in its own way.
+  rule("balance", "accruedPerformanceFees", []),
+  rule("balance", "balanceSheetInvestments", []),
+  rule("balance", "listedHoldings", ["EquitySecuritiesFvNi"]),
+  rule("balance", "listedHoldingsCost", ["EquitySecuritiesFvNiCost"]),
+  rule("balance", "insuranceFloat", []),
+  rule("balance", "sharesOutstanding", ["CommonStockSharesOutstanding"], { unit: "shares" }),
+  rule("income", "segmentEarningsTotal", []),
+  rule("income", "reconciledTo", PRETAX),
+  rule("balance", "corporateDebt", []),
+  rule("balance", "corporateCash", []),
+  rule("balance", "preferredStock", ["PreferredStockValue"]),
+  // Only a cited rule fills it: a manager's minority interests are its funds' investors, whom its segment measures leave out.
+  rule("balance", "noncontrollingInterests", []),
+  rule("balance", "exchangeableUnits", [], { unit: "shares" }),
+  rule("balance", "ownedInsurerBook", []),
+  rule("balance", "cashAndTreasuries", []),
+  rule("balance", "insuranceOtherInvestments", []),
+  // Berkshire's two share classes, for its count in Class B equivalents.
+  rule("balance", "_classAShares", [], { unit: "shares" }),
+  rule("balance", "_classBShares", [], { unit: "shares" }),
+];
+
+/** The rules for one company's segments: each figure its layout reads, under its own filed tag. */
+export function segmentRules(segments: PartsSegment[]): LineRule[] {
+  return segments.flatMap((segment) =>
+    SEGMENT_FIGURES.filter((figure) => segment[figure]).map((figure) => rule(figure === "debt" ? "balance" : "income", segmentLine(segment.id, figure), [])),
+  );
+}
+
+/** Class A shares convert into 1,500 Class B shares each. */
+const CLASS_B_PER_A = 1500;
+
+/** One period's segments, in the layout's order, each with the figures its layout reads. Pure. */
+export function segmentsOf(segments: PartsSegment[], lines: SectorLinesRead): SegmentLine[] {
+  const get = (line: string): SourcedValue | null => lines[line] ?? null;
+  return segments.map((segment) => {
+    const out: SegmentLine = {
+      id: segment.id,
+      name: segment.name,
+      measure: segment.measure,
+      role: segment.role,
+      revenue: get(segmentLine(segment.id, "revenue")),
+      earnings: get(segmentLine(segment.id, "earnings")),
+    };
+    if (segment.interestExpense) out.interestExpense = get(segmentLine(segment.id, "interestExpense"));
+    if (segment.depreciation) out.depreciation = get(segmentLine(segment.id, "depreciation"));
+    if (segment.debt) out.debt = get(segmentLine(segment.id, "debt"));
+    return out;
+  });
+}
+
+/** One period's parts lines from the tags read: each line as read, else derived with its formula. Pure. */
+export function partsLines(lines: SectorLinesRead, context: Pick<SectorContext, "derived">): SectorLines<PartsLines> {
+  const get = (line: string): SourcedValue | null => lines[line] ?? null;
+  const out = Object.fromEntries(PARTS_LINES.map((line) => [line, get(line)])) as SectorLines<PartsLines>;
+
+  // Shares in Class B equivalents, where the filer tags its count by class (Berkshire): the price quoted is the B share's.
+  const classA = get("_classAShares");
+  const classB = get("_classBShares");
+  if (classA && classB) {
+    out.sharesOutstanding = context.derived(
+      classA.value * CLASS_B_PER_A + classB.value,
+      `Class A shares × ${CLASS_B_PER_A} + Class B shares (CommonStockSharesOutstanding by class): the count in Class B equivalents`,
+    );
+  }
+  return out;
+}
+
+/** Balance lines a quarterly filing may leave out: the twelve months take the latest annual figure, marked so. */
+const CARRIED = [
+  "accruedPerformanceFees",
+  "balanceSheetInvestments",
+  "listedHoldingsCost",
+  "insuranceFloat",
+  "corporateDebt",
+  "corporateCash",
+  "preferredStock",
+  "noncontrollingInterests",
+  "exchangeableUnits",
+  "ownedInsurerBook",
+  "cashAndTreasuries",
+  "insuranceOtherInvestments",
+] as const;
+
 export function partsSector(context: SectorContext): SectorBlockOf<"parts"> | undefined {
-  void context;
-  return undefined;
+  const segments = PARTS_SEGMENTS[context.ticker] ?? [];
+  const read = context.read([...PARTS_RULES, ...segmentRules(segments)]);
+  const statement = (header: SectorHeader, lines: SectorLinesRead): SectorStatement<"parts"> => ({
+    ...header,
+    ...partsLines(lines, context),
+    segments: segmentsOf(segments, lines),
+  });
+
+  const annual = read.annual.map(({ header, lines }) => statement(header, lines));
+  const quarterly = read.quarterly.map(({ header, lines }) => statement(header, lines));
+
+  let ltm: SectorStatement<"parts"> | null = null;
+  if (read.ltm) {
+    const { header } = read.ltm;
+    const lastYear = annual.filter((year) => year.date <= header.date).at(-1) ?? null;
+    const lines: SectorLinesRead = { ...read.ltm.lines };
+    const carried: string[] = [];
+    const carry = (line: string, value: SourcedValue | null | undefined): void => {
+      if (lines[line] || !value || !lastYear || lastYear.date === header.date) return;
+      lines[line] = context.derived(value.value, `As at ${lastYear.date}, from the annual report; the latest quarterly filing does not state it`);
+      carried.push(line);
+    };
+    for (const line of CARRIED) carry(line, lastYear?.[line]);
+    for (const segment of segments) if (segment.debt) carry(segmentLine(segment.id, "debt"), lastYear?.segments.find((s) => s.id === segment.id)?.debt);
+    ltm = statement(header, lines);
+    if (carried.length) {
+      context.warn({
+        code: "parts-lines-carried-forward",
+        severity: "info",
+        period: "LTM",
+        message: `The latest quarterly filing does not state ${carried.join(", ")}: the last twelve months carry the figures of the annual report to ${lastYear!.date}.`,
+      });
+    }
+  }
+
+  const latest = ltm ?? annual.at(-1);
+  if (latest && segments.some((segment) => segment.role === "ownedInsurer") && !latest.ownedInsurerBook) {
+    context.warn({
+      code: "parts-owned-insurer-book-missing",
+      severity: "info",
+      line: "ownedInsurerBook",
+      message: "The owned insurer's book value excluding AOCI is not tagged in the company's filings, so that part has no book to be valued on.",
+    });
+  }
+  return { kind: "parts", annual, quarterly, ltm };
 }
