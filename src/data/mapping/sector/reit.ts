@@ -118,6 +118,13 @@ export const REIT_RULES: LineRule[] = [
     "AccumulatedDepreciationDepletionAndAmortizationPropertyPlantAndEquipment",
   ]),
   rule("balance", "developmentAtCost", ["DevelopmentInProcess", "RealEstateUnderDevelopmentNoncurrent", "ConstructionInProgressGross"]),
+  // Lease investments whose income is in revenue: sales-type and direct-financing leases, net of the allowance. A REIT
+  // whose loans or timberland also earn its NOI has a cited rule that adds them (VICI, WELL, WY).
+  rule("balance", "incomeInvestments", [
+    "NetInvestmentInLeaseExcludingAccruedInterestAfterAllowanceForCreditLoss",
+    "SalesTypeLeaseNetInvestmentInLeaseAfterAllowanceForCreditLoss",
+    "DirectFinancingLeaseNetInvestmentInLease",
+  ]),
   // A count of units held by others. LimitedPartnersCapitalAccountUnitsOutstanding is not a candidate: a combined filing
   // may tag under it, with no dimension, the units the REIT itself holds as a limited partner (BXP: 156.8m, its whole
   // share count), so each REIT's count is a cited rule.
@@ -141,6 +148,7 @@ const CARRIED_FORWARD: (keyof ReitLines)[] = [
   "realEstateAtCost",
   "accumulatedDepreciation",
   "developmentAtCost",
+  "incomeInvestments",
   "operatingPartnershipUnits",
   "operatingPartnershipInterest",
   "preferredStock",

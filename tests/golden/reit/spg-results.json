@@ -43,6 +43,7 @@
     "realEstateAtCost": 50946067000,
     "accumulatedDepreciation": 20701510000,
     "developmentAtCost": 813455000,
+    "incomeInvestments": null,
     "preferred": 39847000,
     "noncontrollingInterests": 1263819000,
     "temporaryEquity": 233306000,
@@ -243,6 +244,7 @@
         "end": "2025-12-31"
       }
     },
+    "incomeInvestments": null,
     "preferred": {
       "value": 39847000,
       "source": {

@@ -38,6 +38,7 @@ const TEN_K: Record<string, string> = {
   VMRK: "10-K filed 2026-02-13 (0001193125-26-051433)",
   VTR: "10-K filed 2026-02-06 (0000740260-26-000006)",
   WELL: "10-K filed 2026-02-12 (0000766704-26-000010)",
+  WY: "10-K filed 2026-02-13 (0001193125-26-051422)",
 };
 
 type Line =
@@ -49,6 +50,7 @@ type Line =
   | "recurringCapex"
   | "operatingPartnershipUnits"
   | "realEstateAtCost"
+  | "incomeInvestments"
   | "sharesOutstanding"
   | "_unitsOwnership";
 
@@ -387,6 +389,18 @@ export const REIT_SUPPLEMENTS: SupplementRule[] = [
   rule("DOC", "realEstateAtCost", [read("us-gaap:RealEstateInvestmentPropertyNet"), read("us-gaap:RealEstateInvestmentPropertyAccumulatedDepreciation")], "sum",
     "Real estate at cost: net real estate plus accumulated depreciation",
     "Healthpeak tags its real estate lines (buildings, development, land) only as a net total (16,099.1m) and its accumulated depreciation (4,512.4m); the cost is their sum, 20,611.5m, as the balance sheet's three lines add up to. Its PropertyPlantAndEquipmentGross (45.0m) is corporate equipment"),
+  // ── Income-earning investments whose income is in NOI, so the NAV does not also carry them at book ─────────────
+  rule("VICI", "incomeInvestments", [
+    read("us-gaap:NetInvestmentInLeaseExcludingAccruedInterestAfterAllowanceForCreditLoss"),
+    read("us-gaap:FinancingReceivableExcludingAccruedInterestAfterAllowanceForCreditLoss", { "us-gaap:AccountsNotesLoansAndFinancingReceivableByReceivableTypeAxis": "us-gaap:FinanceReceivablesMember" }, { optional: true }),
+    read("us-gaap:FinancingReceivableExcludingAccruedInterestAfterAllowanceForCreditLoss", { "us-gaap:AccountsNotesLoansAndFinancingReceivableByReceivableTypeAxis": "vici:LoansReceivableAndSecuritiesMember" }, { optional: true }),
+  ], "sum", "Investments in leases (sales-type), lease financing receivables, and loans and securities, net of allowances",
+    "VICI's properties are almost all leased on sales-type leases or financed as lease financing receivables, and it lends: its revenue is income from sales-type leases (1,642.7m in the nine months to 2026-09-30) and from lease financing receivables, loans and securities (1,413.0m) of 3,142.5m. The investments behind that income are 24,370.6m, 19,235.8m and 2,984.0m (46,590.4m) at 2026-09-30, against 48,064.3m of total assets: 10-Q filed 2026-10-28 (0001705696-26-000120)"),
+  rule("WELL", "incomeInvestments", [read("us-gaap:NotesReceivableNet")], "one", "Real estate loans receivable, net of allowance",
+    "Welltower's revenue, and the net operating income it tags (well:NetOperatingIncome), include the interest on its real estate loans (InterestAndFeeIncomeLoansAndLeases, 83.3m in the third quarter of 2026); the loans are 3,047.3m at 2026-09-30: 10-Q filed 2026-10-27 (0000766704-26-000046)"),
+  rule("WY", "incomeInvestments", [read("wy:TimberAndTimberLandsAtCostLessDepletion")], "one", "Timber and timberlands at cost, less depletion",
+    "Weyerhaeuser's earnings from its timberlands (harvests, sold through its revenue and cost of sales) come from timber and timberlands it carries at cost less depletion apart from its property and equipment: 11,337m at 2026-09-30, against 16,380m of total assets: 10-Q filed 2026-10-30 (0001193125-26-441693)"),
+
   ...REIT_SHARE_COUNTS,
   // The same share counts for the base balance sheet, which reads only CommonStockSharesOutstanding without a class.
   ...REIT_SHARE_COUNTS.map(({ unit, ...rule }): SupplementRule => {

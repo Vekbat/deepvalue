@@ -43,6 +43,7 @@
     "realEstateAtCost": 95129356000,
     "accumulatedDepreciation": 14729149000,
     "developmentAtCost": 7907162000,
+    "incomeInvestments": null,
     "preferred": 63948000,
     "noncontrollingInterests": 4560830000,
     "temporaryEquity": null,
@@ -235,6 +236,7 @@
         "formula": "RealEstateInvestmentPropertyAtCost for the development portfolio including land: prestabilized + properties under development + land"
       }
     },
+    "incomeInvestments": null,
     "preferred": {
       "value": 63948000,
       "source": {

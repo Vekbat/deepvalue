@@ -31,6 +31,12 @@ export interface ReitLines {
   accumulatedDepreciation: unknown;
   /** Construction in progress and development at cost. */
   developmentAtCost: unknown;
+  /**
+   * Income-earning investments other than real estate at cost, at book: sales-type and direct-financing lease
+   * investments, lease financing receivables and loans whose income is in revenue (and so in NOI), and timberland.
+   * Net asset value capitalises their income, so it does not also carry them at book among the other assets.
+   */
+  incomeInvestments: unknown;
   /** Operating partnership units held by others (not the REIT): a unit COUNT, in units (NAV divides by shares plus units). */
   operatingPartnershipUnits: unknown;
   /** The carrying value of those units in the balance sheet (noncontrolling or redeemable interest in the operating partnership), USD. */
@@ -50,6 +56,6 @@ export interface ReitLines {
 export const REIT_LINES: readonly (keyof ReitLines)[] = [
   "rentalRevenue", "propertyOperatingCosts", "netOperatingIncome", "realEstateDepreciation", "gainsOnSale", "impairments",
   "netIncomeToCommon", "netIncomeToUnits", "ffo", "reportedFfo", "reportedFfoPerShare", "straightLineRent", "recurringCapex", "affo", "dividendsDeclaredPerShare",
-  "realEstateAtCost", "accumulatedDepreciation", "developmentAtCost", "operatingPartnershipUnits", "operatingPartnershipInterest", "preferredStock", "sharesOutstanding",
+  "realEstateAtCost", "accumulatedDepreciation", "developmentAtCost", "incomeInvestments", "operatingPartnershipUnits", "operatingPartnershipInterest", "preferredStock", "sharesOutstanding",
   "debtMaturingYear1", "debtMaturingYear2", "debtMaturingYear3", "debtMaturingYear4", "debtMaturingYear5", "debtMaturingAfter",
 ];

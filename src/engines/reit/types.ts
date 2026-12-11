@@ -42,6 +42,11 @@ export interface ReitFigures {
   accumulatedDepreciation: number | null;
   /** Development at cost; taken to sit inside real estate at cost, as Schedule III and the balance sheets carry it. */
   developmentAtCost: number | null;
+  /**
+   * Income-earning investments besides real estate at cost, at book (lease and loan investments, timberland): their
+   * income is in NOI, so the NAV capitalises it and does not also count them among the other assets.
+   */
+  incomeInvestments: number | null;
   /** Preferred stock at liquidation value. */
   preferred: number | null;
   /** Noncontrolling interests in equity, all of them (the operating partnership's units among them). */

@@ -31,7 +31,7 @@ export function bridgeTape(bridge: BridgeLine[], firstForm: TermForm = "reported
 }
 
 /** Rows that are left out when no period has a figure: lines only some REITs file. */
-const OPTIONAL = new Set(["reportedFfo", "reportedFfoPerShare", "partnershipUnits", "developmentAtCost", "preferred"]);
+const OPTIONAL = new Set(["reportedFfo", "reportedFfoPerShare", "partnershipUnits", "developmentAtCost", "incomeInvestments", "preferred"]);
 
 export function reitLineColumns(periods: ReitPeriodRead[]): SheetColumn[] {
   return periods.map((period) => ({ key: period.key, label: period.label }));
@@ -245,6 +245,11 @@ export function reitLineRows(company: CompanyFinancials, periods: ReitPeriodRead
       cells: each(({ read }) => filedCell(company, read.sources.accumulatedDepreciation, "millions", "Accumulated depreciation is not filed for this period.", { negate: true })),
     },
     { key: "developmentAtCost", label: "Development at cost", style: "indent", cells: each(({ read }) => filedCell(company, read.sources.developmentAtCost, "millions", "Development is not filed apart for this period.")) },
+    {
+      key: "incomeInvestments",
+      label: "Lease, loan and timber investments",
+      cells: each(({ read }) => filedCell(company, read.sources.incomeInvestments, "millions", "No lease, loan or timber investments earning NOI are filed for this period.")),
+    },
     { key: "totalDebt", label: "Total debt", cells: each(({ read }) => filedCell(company, read.sources.totalDebt, "millions", "Debt is not filed for this period.")) },
     { key: "cash", label: "Cash and cash equivalents", cells: each(({ read }) => filedCell(company, read.sources.cash, "millions", "Cash is not filed for this period.")) },
     { key: "preferred", label: "Preferred at liquidation value", cells: each(({ read }) => filedCell(company, read.sources.preferred, "millions", "No preferred is filed for this period.")) },

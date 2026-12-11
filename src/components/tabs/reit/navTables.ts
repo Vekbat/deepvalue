@@ -153,6 +153,7 @@ export function navBuildRows(results: ReitResults, company: CompanyFinancials, f
                 term("Accumulated depreciation", m(figures.accumulatedDepreciation), "millions", "reported", "+"),
                 term("Goodwill", m(figures.goodwill ?? 0), "millions", "reported", "−"),
                 term("Intangible assets", m(figures.intangibleAssets ?? 0), "millions", "reported", "−"),
+                ...(figures.incomeInvestments ? [term("Lease, loan and timber investments", m(figures.incomeInvestments), "millions", "reported", "−")] : []),
               ),
             )
           : missingCell("millions", note("otherAssets") ?? notFound),

@@ -239,6 +239,7 @@ function readPeriod(sector: ReitStatement | null, income: SourcedIncomeStatement
     realEstateAtCost: line("realEstateAtCost"),
     accumulatedDepreciation: line("accumulatedDepreciation"),
     developmentAtCost: line("developmentAtCost"),
+    incomeInvestments: line("incomeInvestments"),
     preferred: line("preferredStock") ?? balance?.preferredStock ?? null,
     noncontrollingInterests: balance?.minorityInterest ?? null,
     temporaryEquity: balance?.temporaryEquity ?? null,

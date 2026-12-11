@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { ruleValues, type SupplementFiling } from "@/data/mapping/applySupplements";
 import { REIT_SUPPLEMENTS } from "@/data/mapping/sectorSupplements/reit";
 import type { InstanceFact } from "@/data/providers/edgar/instance";
+import { impliedCapRate, navClaims, type ReitFigures } from "@/engines/reit";
+import { REIT_RULES } from "@/data/mapping/sector/reit";
 
 const M = 1e6;
 const fact = (concept: string, value: number, end: string, start?: string, extra: Partial<InstanceFact> = {}): InstanceFact =>
@@ -102,5 +104,51 @@ describe("R7: SPG and PSA base share counts", () => {
     expect(byEnd(values)).toEqual({ "2025-12-31": 325_223_870 });
     // No other REIT gains a base share count rule.
     expect(new Set(REIT_SUPPLEMENTS.filter((rule) => rule.line === "sharesOutstanding").map((rule) => rule.ticker))).toEqual(new Set(["SPG", "PSA"]));
+  });
+});
+
+/** A REIT in round numbers, in millions: total assets 10,000, net real estate 6,000, cash 100, intangibles 200. */
+const reitFigures = (over: Partial<ReitFigures> = {}): ReitFigures => ({
+  rentalRevenue: 700, propertyOperatingCosts: 200, noi: 500, netIncomeToCommon: 250, realEstateDepreciation: 200, gainsOnSale: 0, impairments: 0, netIncomeToUnits: 0,
+  straightLineRent: 0, recurringCapex: null, ebitda: 480, interestExpense: 120, dividendsPerShare: 3, cash: 100, totalAssets: 10_000, totalLiabilities: 3_400,
+  totalDebt: 3_000, goodwill: 0, intangibleAssets: 200, realEstateAtCost: 8_000, accumulatedDepreciation: 2_000, developmentAtCost: null, incomeInvestments: null,
+  preferred: 0, noncontrollingInterests: 0, temporaryEquity: 0, partnershipInterest: 0, commonEquity: 6_000, shares: 100, partnershipUnits: 0,
+  ...over,
+});
+
+describe("R1: income-earning investments are not also other assets", () => {
+  it("takes the lease, loan and timber investments out of other assets, and so out of the implied cap rate", () => {
+    const plain = navClaims(reitFigures()).claims!;
+    expect(plain.otherAssets).toBe(10_000 - 100 - 6_000 - 200);
+    const withLeases = navClaims(reitFigures({ incomeInvestments: 3_000 })).claims!;
+    expect(withLeases.otherAssets).toBe(plain.otherAssets - 3_000);
+    expect(withLeases.notes.otherAssets).toMatch(/lease, loan and timber investments whose income is in NOI/);
+    // At 40 a share the property value the price implies is 4,000 + 3,000 − (100 + 3,700 − 3,400) = 6,600; 7,600 less once the investments are out.
+    expect(impliedCapRate(500, plain, 40)).toBeCloseTo(500 / (4_000 - (100 + 3_700 - 3_400)), 10);
+    expect(impliedCapRate(500, withLeases, 40)).toBeCloseTo(500 / (4_000 - (100 + 700 - 3_400)), 10);
+  });
+
+  it("reads the line from the lease investment tags, and VICI's, WELL's and WY's from cited rules", () => {
+    const line = REIT_RULES.find((rule) => rule.line === "incomeInvestments")!;
+    expect(line.statement).toBe("balance");
+    expect(line.candidates.map((candidate) => candidate.tag).slice(1)).toEqual([
+      "NetInvestmentInLeaseExcludingAccruedInterestAfterAllowanceForCreditLoss",
+      "SalesTypeLeaseNetInvestmentInLeaseAfterAllowanceForCreditLoss",
+      "DirectFinancingLeaseNetInvestmentInLease",
+    ]);
+    expect(new Set(REIT_SUPPLEMENTS.filter((rule) => rule.line === "sector:incomeInvestments").map((rule) => rule.ticker))).toEqual(new Set(["VICI", "WELL", "WY"]));
+    // VICI at 2026-09-30: sales-type leases + lease financing receivables + loans and securities.
+    const axis = "us-gaap:AccountsNotesLoansAndFinancingReceivableByReceivableTypeAxis";
+    const receivable = "us-gaap:FinancingReceivableExcludingAccruedInterestAfterAllowanceForCreditLoss";
+    const values = ruleValues(
+      ruleFor("VICI", "sector:incomeInvestments"),
+      filing([
+        fact("us-gaap:NetInvestmentInLeaseExcludingAccruedInterestAfterAllowanceForCreditLoss", 24_370.6 * M, "2026-09-30"),
+        fact(receivable, 19_235.8 * M, "2026-09-30", undefined, { dimensions: { [axis]: "us-gaap:FinanceReceivablesMember" } }),
+        fact(receivable, 2_984.0 * M, "2026-09-30", undefined, { dimensions: { [axis]: "vici:LoansReceivableAndSecuritiesMember" } }),
+        fact(receivable, 22_219.8 * M, "2026-09-30"),
+      ]),
+    );
+    expect(byEnd(values)["2026-09-30"]).toBeCloseTo(46_590.4 * M, -3);
   });
 });
