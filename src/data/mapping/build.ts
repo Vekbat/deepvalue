@@ -33,6 +33,8 @@ import type {
 import { CALENDAR_ANCHOR_TAGS, rulesFor, type LineRule, type TagCandidate } from "./lineItems";
 import { NET_INTEREST_FORMULA } from "./formulas";
 import { separationFor } from "./separations";
+import { sharesByClass } from "./shareClasses";
+import type { InstanceFact } from "../providers/edgar/instance";
 import { buildSector, type SectorRead } from "./sector";
 import type { CompanyKind } from "../kinds";
 import type { SectorHeader } from "../sector";
@@ -88,6 +90,19 @@ export interface BuildOptions {
    * interest and fee income instead); its own lines are read by mapping/sector. Absent means operating.
    */
   kind?: CompanyKind;
+  /**
+   * The latest filing's share facts by class (mapping/shareClasses.ts), read from its own XBRL by the provider when
+   * the company facts give no share count for the latest balance sheet.
+   */
+  shareClasses?: ShareClassFiling;
+}
+
+/** A filing's facts for the share count by class, and the filing they came from. */
+export interface ShareClassFiling {
+  accession: string;
+  form: string;
+  filed: string;
+  facts: InstanceFact[];
 }
 
 // ── Dates ───────────────────────────────────────────────────────────────────
@@ -2718,6 +2733,25 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
             end: cover.end,
             note: "the cover page of the filing",
           },
+        },
+      };
+    }
+  }
+  // A company that states its shares only by class, with no total: the classes summed, from the latest filing's own XBRL.
+  if (ltmBalance && !ltmBalance.sharesOutstanding && options.shareClasses) {
+    const filing = options.shareClasses;
+    const result = sharesByClass(filing.facts, {
+      ticker: identity.ticker,
+      balanceDate: ltmBalance.date,
+      anchors: [ltmIncome?.weightedAverageSharesOutDiluted?.value, ltmIncome?.weightedAverageSharesOut?.value],
+    });
+    if (result?.count) {
+      const { value, end, tag, note } = result.count;
+      ltmBalance = {
+        ...ltmBalance,
+        sharesOutstanding: {
+          value,
+          source: { kind: "reported", taxonomy: "filing", tag, filing: index.filingNumber({ accn: filing.accession, form: filing.form, filed: filing.filed, end, val: value }), end, note },
         },
       };
     }
