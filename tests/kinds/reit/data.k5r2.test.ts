@@ -1,6 +1,7 @@
 // The REITs' cited rules of K5 round 2: each reads the filing's own lines, checked against its fiscal 2025 10-K.
 import { describe, expect, it } from "vitest";
-import { ruleValues, type SupplementFiling } from "@/data/mapping/applySupplements";
+import { applySupplements, ruleValues, type SupplementFiling } from "@/data/mapping/applySupplements";
+import type { CompanyFactsJson, RawFact } from "@/data/mapping/build";
 import { REIT_SUPPLEMENTS } from "@/data/mapping/sectorSupplements/reit";
 import type { InstanceFact } from "@/data/providers/edgar/instance";
 
@@ -120,5 +121,44 @@ describe("FRT and UDR: preferred stock from the equity statement's column", () =
       );
       expect(byEnd(values), ticker).toEqual({ "2025-12-31": amount * M });
     }
+  });
+});
+
+describe("CCI: financing payments as payments, whichever sign the 10-K gave them", () => {
+  it("files each year's payment positive: 2022 to 2025 from the 10-Ks that tag them negative, 2021 from the one that tags it positive", () => {
+    const CONCEPT = "us-gaap:PaymentsOfDividendsCommonStock";
+    const year = (y: number, value: number) => fact(CONCEPT, value * M, `${y}-12-31`, `${y}-01-01`);
+    const annual = (filed: string, accession: string, facts: InstanceFact[]): SupplementFiling => ({ accession, form: "10-K", filed, facts });
+    const filings = [
+      annual("2026-02-23", "0001051470-26-000016", [year(2025, -2_080), year(2024, -2_729), year(2023, -2_723)]),
+      annual("2025-03-14", "0001051470-25-000089", [year(2024, -2_729), year(2023, -2_723), year(2022, -2_602)]),
+      annual("2024-02-23", "0001051470-24-000062", [year(2023, 2_723), year(2022, 2_602), year(2021, 2_373)]),
+      { accession: "0001051470-26-000090", form: "10-Q", filed: "2026-11-04", facts: [fact(CONCEPT, 1_384 * M, "2026-09-30", "2026-01-01")] },
+    ];
+    // The company facts as the SEC gives them: each year as its latest 10-K tagged it.
+    const row = (y: number, value: number, filed: string): RawFact => ({ start: `${y}-01-01`, end: `${y}-12-31`, val: value * M, accn: "x", form: "10-K", filed });
+    const facts: CompanyFactsJson = {
+      facts: {
+        "us-gaap": {
+          PaymentsOfDividendsCommonStock: {
+            units: { USD: [row(2021, 2_373, "2024-02-23"), row(2022, -2_602, "2025-03-14"), row(2023, -2_723, "2026-02-23"), row(2024, -2_729, "2026-02-23"), row(2025, -2_080, "2026-02-23")] },
+          },
+        },
+      },
+    };
+    const rules = REIT_SUPPLEMENTS.filter((rule) => rule.ticker === "CCI" && rule.line === "dividendsPaid");
+    expect(rules).toHaveLength(2);
+    const { facts: out } = applySupplements(facts, rules, filings);
+    // The line reads the first of its tags with a figure, the latest filed: the replaced years sit under the first tag.
+    const rows = ["PaymentsOfDividends", "PaymentsOfDividendsCommonStock"].map((tag) => out.facts["us-gaap"]![tag]?.units?.USD ?? []);
+    const latest: Record<string, number> = {};
+    for (const y of [2021, 2022, 2023, 2024, 2025]) {
+      const found = rows.map((list) => list.filter((r) => r.end === `${y}-12-31`).sort((x, z) => z.filed.localeCompare(x.filed))[0]).find(Boolean);
+      latest[String(y)] = found!.val / M;
+    }
+    expect(latest).toEqual({ "2021": 2_373, "2022": 2_602, "2023": 2_723, "2024": 2_729, "2025": 2_080 });
+    // No quarter is read: the 10-Qs tag the payments positive.
+    expect(rules.every((rule) => rule.annualOnly)).toBe(true);
+    for (const line of ["debtRepayment", "commonStockRepurchased"]) expect(REIT_SUPPLEMENTS.filter((rule) => rule.ticker === "CCI" && rule.line === line)).toHaveLength(2);
   });
 });
