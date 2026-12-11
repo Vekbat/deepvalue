@@ -7,7 +7,7 @@ import { evaluateWorkbook } from "@/export/formulas";
 import { findSheet, setValue, shown, type WorkbookModel } from "@/export/model";
 import { capitalAdded } from "@/engines/equity/bank";
 import { statistics } from "@/engines/shared/statistics";
-import { HEADLINE_CHECK_OFFSET } from "@/export/kinds/common";
+import { COVER_ROW, HEADLINE_CHECK_OFFSET } from "@/export/kinds/common";
 import type { BankResults } from "@/workspace/kinds/bank";
 
 vi.mock("server-only", () => ({}));
@@ -62,6 +62,19 @@ describe("every saved bank's excess-return sheet", () => {
     const peers = results.comps.peers.map((peer, i) => (i === 0 ? peer.figures.priceEarnings! * 2 : peer.figures.priceEarnings)).filter((x): x is number => typeof x === "number" && x > 0);
     const expected = statistics(peers)!.median * results.figures!.earningsPerShare!;
     same(value(workbook, ER_ROW.headlineCheck + HEADLINE_CHECK_OFFSET.live), expected);
+  });
+
+  it.each(BANKS)("%s: opens on a cover whose recalculated headline is the app's, and ends with notes that name every source", (ticker) => {
+    const m = members.get(ticker)!;
+    const workbook = buildBankWorkbook(bankInput(m));
+    expect(workbook.sheets.map((sheet) => sheet.name)).toEqual(["Cover", "Excess return", "Capital", "Comps", "Precedents", "Bank lines", "Financials", "Notes"]);
+    const cover = findSheet(workbook, BANK_SHEET.cover);
+    same(shown(cover.cells.get(`B${COVER_ROW.live}`)) as number, m.headline.perShare!);
+    same(shown(cover.cells.get(`C${COVER_ROW.asExported}`)) as number, m.headline.perShare!);
+    const notes = [...findSheet(workbook, BANK_SHEET.notes).cells.values()].map((cell) => String(cell.value ?? "")).join("\n");
+    expect(notes).toContain(`CIK ${m.snapshot.financials.identity.cik}`);
+    expect(notes).toContain("Risk-free rate");
+    expect(notes).toContain("Educational tool. Not investment advice.");
   });
 
   it("falls back to the excess return when fewer than three peers have the lead multiple, as the app does", () => {

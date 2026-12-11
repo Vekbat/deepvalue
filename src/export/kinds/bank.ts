@@ -29,13 +29,14 @@ import type { CompanyFinancials } from "@/data/model";
 import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
 import { capitalAdded } from "@/engines/equity/bank";
-import { tangibleBookComparable, type BankResults } from "@/workspace/kinds/bank";
+import { kindWarnings } from "@/workspace/kinds";
+import { bankSpec, tangibleBookComparable, type BankResults } from "@/workspace/kinds/bank";
 import type { KindPeerFigures } from "@/workspace/kinds/types";
 import { MINIMUM_PEERS } from "@/engines/equity/relative";
 import { money, moneyMillions, moneyUnit, setDisplayCurrency } from "@/workspace/format";
 import { buildStatementsSheet, label, section, title, writeTable } from "../build";
 import { evaluateWorkbook } from "../formulas";
-import { savedPriceWords, writeHeadlineCheck, writeLiveMultiples, type KindExportSources, type LiveMultipleCells } from "./common";
+import { buildKindCover, HEADLINE_CHECK_OFFSET, savedPriceWords, writeHeadlineCheck, writeLiveMultiples, writeSources, type KindExportSources, type LiveMultipleCells } from "./common";
 import { address, columnLetter, createSheet, onSheet, setFormula, setValue, type CellStyle, type SheetModel, type WorkbookModel } from "../model";
 
 export interface BankWorkbookInput extends KindExportSources {
@@ -52,12 +53,14 @@ export interface BankWorkbookInput extends KindExportSources {
 }
 
 export const BANK_SHEET = {
+  cover: "Cover",
   value: "Excess return",
   capital: "Capital",
   comps: "Comps",
   precedents: "Precedents",
   lines: "Bank lines",
   financials: "Financials",
+  notes: "Notes",
 } as const;
 
 const MILLION = 1_000_000;
@@ -383,15 +386,102 @@ function buildLines(input: BankWorkbookInput): SheetModel {
 const buildBankStatements = (company: CompanyFinancials): SheetModel =>
   buildStatementsSheet(company, BANK_SHEET.financials, BANK_STATEMENT_LINES, `${NOT_A_BANK_STATEMENT_WORDS}, as a bank does not carry them`);
 
-/** The bank's workbook, with every formula evaluated. */
+/** Where the figures come from, the memo's facts, the checks on the value, what to know, and the method. */
+function buildNotes(input: BankWorkbookInput): SheetModel {
+  const { company, quote, results } = input;
+  const sheet = createSheet(BANK_SHEET.notes, [44, 110]);
+  title(sheet, "Sources and notes", `${company.identity.name} (${company.identity.ticker})`);
+  let row = writeSources(
+    sheet,
+    4,
+    {
+      company,
+      quote,
+      savedData: input.savedData ?? true,
+      peerPrices: results.comps.peers.map((peer) => ({ ticker: peer.ticker, priceAsOf: input.peers.starting[peer.ticker]?.priceAsOf ?? null })),
+      referenceNotes: input.referenceNotes,
+    },
+    2,
+  );
+  section(sheet, row, "The facts a memo is written from", 2);
+  row += 1;
+  const facts = bankSpec.memoFacts(results, company, quote);
+  for (const group of [...new Set(facts.map((fact) => fact.group))]) {
+    setValue(sheet, `A${row}`, group, { role: "subtitle", bold: true });
+    row += 1;
+    for (const fact of facts.filter((f) => f.group === group)) {
+      label(sheet, row, fact.label);
+      setValue(sheet, `B${row}`, fact.value, { role: "label", wrap: true });
+      row += 1;
+    }
+  }
+  row += 1;
+  section(sheet, row, "Checks on the value", 2);
+  row += 1;
+  for (const check of bankSpec.outputChecks(results, quote)) {
+    label(sheet, row, check.ok ? "Passes" : "For review");
+    setValue(sheet, `B${row}`, check.message, { role: "note", wrap: true });
+    row += 1;
+  }
+  row += 1;
+  section(sheet, row, "What to know about this company's figures", 2);
+  row += 1;
+  const things = [
+    ...new Set([
+      ...kindWarnings("bank", company.warnings).shown.filter((warning) => !warning.code.endsWith("-not-possible")).map((warning) => warning.message),
+      ...results.notes,
+      ...(input.notes ?? []),
+    ]),
+  ];
+  if (!things.length) {
+    setValue(sheet, `A${row}`, "The filings supplied every line the model needs.", { role: "note" });
+    row += 1;
+  }
+  for (const thing of things) {
+    setValue(sheet, `A${row}`, thing, { role: "note", wrap: true });
+    row += 1;
+  }
+  row += 1;
+  section(sheet, row, "Method", 2);
+  row += 1;
+  for (const line of [
+    "The Excess return sheet is written in formulas that mirror the app's model (engines/equity/excessReturn.ts); its check rows compare it with the app's own value at export.",
+    "Where the bank leads with a peer multiple, the Comps sheet's live block holds the peers' multiples as values and their quartiles as formulas, and the headline is the median's value per share.",
+    "The Capital, Precedents, Bank lines and Financials sheets hold values as the app computed them.",
+    "Educational tool. Not investment advice.",
+  ]) {
+    setValue(sheet, `A${row}`, line, { role: "note", wrap: true });
+    row += 1;
+  }
+  return sheet;
+}
+
+/** The bank's workbook, with every formula evaluated: the sheets in the order of the operating workbook, cover first. */
 export function buildBankWorkbook(input: BankWorkbookInput): WorkbookModel {
   setDisplayCurrency(input.company.currency);
+  const comps = buildComps(input);
+  const value = buildExcessReturn(input, comps.cells);
+  const live = onSheet(BANK_SHEET.value, `B${ER_ROW.headlineCheck + HEADLINE_CHECK_OFFSET.live}`);
+  const cover = buildKindCover({
+    company: input.company,
+    quote: input.quote,
+    price: input.results.price,
+    headline: input.results.headline,
+    liveHeadline: live,
+    generatedOn: input.generatedOn,
+    sheets: [
+      [BANK_SHEET.value, "The excess return on tangible book in formulas, and the headline checked against the app. Recalculates."],
+      [BANK_SHEET.capital, "CET1 against the target, the buyback capacity, charge-offs and the credit stress, as the app computed them. Values."],
+      [BANK_SHEET.comps, "The peers and their multiples, and the multiples the value can lead with, live. Recalculates."],
+      [BANK_SHEET.precedents, "Bank deals, each multiple quoted from the target's merger filing. Values."],
+      [BANK_SHEET.lines, "The bank lines by fiscal year, from SEC filings. Values."],
+      [BANK_SHEET.financials, "The three statements, from SEC filings. Values."],
+      [BANK_SHEET.notes, "Sources, the memo's facts, the checks on the value, and what to know."],
+    ],
+  });
   return evaluateWorkbook({
     title: `${input.company.identity.name} valuation`,
-    sheets: (() => {
-      const comps = buildComps(input);
-      return [buildExcessReturn(input, comps.cells), buildCapital(input), comps.sheet, buildPrecedents(input), buildLines(input), buildBankStatements(input.company)];
-    })(),
+    sheets: [cover, value, buildCapital(input), comps.sheet, buildPrecedents(input), buildLines(input), buildBankStatements(input.company), buildNotes(input)],
   });
 }
 
