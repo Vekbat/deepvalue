@@ -885,7 +885,7 @@
      "pass": true
     }
    },
-   "review": "ROE excluding AOCI of 40.0% over the last twelve months is above the 20% a property and casualty insurer earns through the cycle, and the starting return (the latest earnings with underwriting at its median combined ratio, 20.2%) is above it too: the value starts from a peak year's return."
+   "review": "The starting return the value is built from (the latest earnings with underwriting at its median combined ratio, 20.2%) is at the top of the 20% a property and casualty insurer earns through the cycle, 0.2 points above it. It already takes the peak out of ROE excluding AOCI of 40.0% over the last twelve months; what is left is still at the range's edge."
   },
   {
    "ticker": "ALLE",
@@ -12681,7 +12681,7 @@
      "pass": true
     }
    },
-   "review": "The default value is 0.50x the share price, outside 0.5x to 2x: the default ROE of 19.2% fading to 14.0% against the 30.0% the price implies at a 9.0% cost of equity."
+   "review": "The default value is 0.50x the share price, outside 0.5x to 2x: the default ROE of 19.2% fading to 14.0% against the 30.0% the price implies at a 9.0% cost of equity. The starting ROE puts underwriting at the 5-year median combined ratio of 94.9% against 87.6% now, which takes $4.9bn after tax off $11.6bn of earnings, and the cost of equity is held at the 9.0% floor for insurers."
   },
   {
    "ticker": "PH",
