@@ -11,8 +11,8 @@ import { useKindState } from "@/components/workspace/KindProvider";
 import { METHOD_LABEL, type InsurerHeadlineMethod, type InsurerSettings } from "@/workspace/kinds/insurer";
 import { longDate, millions, money, moneyUnit, percent, perShare } from "@/workspace/format";
 import { BASIS_WORDS, capitalize, latestReturn, possessive, withArticle } from "./cells";
-import { ASSUMPTION_COLUMNS, assumptionRows, buildUpTable, excessSummaryRows, gridTable, IMPLIED_PRICE_COLUMNS, impliedRows, SUMMARY_COLUMN } from "./valueTables";
-import { priceLine, useInsurer, useInsurerEdit } from "./useInsurer";
+import { ASSUMPTION_COLUMNS, assumptionRows, buildUpTable, excessSummaryRows, gridTable, IMPLIED_PRICE_COLUMNS, impliedRows, phoneBuildUpKeys, SUMMARY_COLUMN, withColumns } from "./valueTables";
+import { priceLine, useInsurer, useInsurerEdit, usePhone } from "./useInsurer";
 
 const LEAD_OPTIONS: { value: InsurerHeadlineMethod; label: string }[] = [
   { value: "excessReturn", label: "Excess return" },
@@ -30,12 +30,14 @@ export function InsurerValue() {
   const fieldNotes = useMemo(() => defaults.fieldNotes ?? {}, [defaults]);
   const starting = defaults.settings as InsurerSettings;
   const words = BASIS_WORDS[settings.equityBasis];
+  // A phone shows the build-up's first year, the end of the hold, the end of the fade and the terminal value.
+  const phone = usePhone();
 
   const tables = useMemo(() => {
     const now = {
       summary: excessSummaryRows(results, quote),
-      build: buildUpTable(results),
-      grid: gridTable(results),
+      build: phone ? withColumns(buildUpTable(results), phoneBuildUpKeys(results)) : buildUpTable(results),
+      grid: gridTable(results, phone),
       implied: impliedRows(results, quote),
       assumptions: assumptionRows(settings, starting, fieldNotes, edit),
     };
@@ -43,14 +45,14 @@ export function InsurerValue() {
       previousResults && previous
         ? {
             summary: excessSummaryRows(previousResults, quote),
-            build: buildUpTable(previousResults),
-            grid: gridTable(previousResults),
+            build: phone ? withColumns(buildUpTable(previousResults), phoneBuildUpKeys(results)) : buildUpTable(previousResults),
+            grid: gridTable(previousResults, phone),
             implied: impliedRows(previousResults, quote),
             assumptions: assumptionRows(previous, starting, fieldNotes, undefined),
           }
         : null;
     return { now, before };
-  }, [results, previousResults, quote, settings, previous, starting, fieldNotes, edit]);
+  }, [results, previousResults, quote, settings, previous, starting, fieldNotes, edit, phone]);
   const { now, before } = tables;
 
   const riskFree = referenceNotes.find((note) => note.label === "Risk-free rate");
@@ -99,8 +101,8 @@ export function InsurerValue() {
     value === null
       ? `The excess return values ${possessive(name)} equity, but no share count is filed to put it per share`
       : price !== null
-        ? `The excess return on ${words.book} values ${name} at ${perShare(value)} a share, ${percent(Math.abs(value / price - 1), 0)} ${value >= price ? "above" : "below"} the ${perShare(price)} ${quote?.manual ? "share price entered" : "market price"}`
-        : `The excess return on ${words.book} values ${name} at ${perShare(value)} a share`;
+        ? `The excess return on ${words.book} puts ${name} at ${perShare(value)} a share, ${percent(Math.abs(value / price - 1), 0)} ${value >= price ? "above" : "below"} the ${perShare(price)} ${quote?.manual ? "share price entered" : "market price"}`
+        : `The excess return on ${words.book} puts ${name} at ${perShare(value)} a share`;
   const grid = results.grid;
   const mid = grid ? Math.floor(grid.costsOfEquity.length / 2) : 0;
   const step = grid ? (grid.perShare[mid - 1]?.[mid] ?? null) : null;
@@ -122,7 +124,12 @@ export function InsurerValue() {
 
   return (
     <>
-      <Exhibit lead title={leadTitle} source={`${modelSource}${priceLine(quote)}`}>
+      <Exhibit
+        lead
+        title={leadTitle}
+        description={`An excess return valuation: ${words.book} today, plus what the insurer is expected to earn above its cost of equity (what owners require) each year, in today's money. ${capitalize(words.plainRoe)} is net income to common over that ${words.short}.`}
+        source={`${modelSource}${priceLine(quote)}`}
+      >
         {lead && (
           <div className="mb-3 max-w-[78ch]">
             <Notice>
@@ -170,7 +177,7 @@ export function InsurerValue() {
       <Exhibit
         id="insurer-er-build"
         title={buildTitle}
-        description={`Year by year: ${words.roe} on the opening ${words.short}, what growth at the capital target keeps, what is paid out, and the return above the cost of equity, discounted.`}
+        description={`Year by year: ${words.roe} on the opening ${words.short}, what growth at the capital target keeps, what is paid out, and the return above the cost of equity, discounted.${phone ? ` On a phone: year 1, year ${er.inputs.holdYears}, the last at the starting ${words.roe}, year ${er.inputs.fadeEndYear}, where the fade ends, and the terminal value; a wider screen shows every year.` : ""}`}
         source={modelSource}
       >
         <Sheet startAtEnd id="insurer-er-build" caption="Excess return year by year" unit={moneyUnit()} columns={now.build.columns} rows={now.build.rows} previousRows={before?.build.rows} />
@@ -180,7 +187,7 @@ export function InsurerValue() {
         id="insurer-er-grid"
         title={gridTitle}
         description={`Value per share. Rows are the cost of equity, columns the terminal ${words.roe}; the heavier row and column are the settings in use, and the reversed cell is the value they give.`}
-        source={modelSource}
+        source="Source: model output on the settings shown. Values in $ a share."
       >
         <Sheet id="insurer-er-grid" caption={`Value per share by cost of equity and terminal ${words.roe}`} columns={now.grid.columns} rows={now.grid.rows} previousRows={before?.grid.rows} />
       </Exhibit>

@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { amount } from "@/components/tabs/insurer/cells";
 import { insurerStatementRows, isMemoFigure, MEMO_FIGURE_LENGTH, memoRows, memoWords, NOT_AN_INSURER_STATEMENT_LINE } from "@/components/tabs/insurer/tables";
+import { buildUpTable, gridTable, phoneBuildUpKeys, withColumns } from "@/components/tabs/insurer/valueTables";
 import { buildInsurerWorkbook, INSURER_SHEET } from "@/export/kinds/insurer";
 import { findSheet } from "@/export/model";
 import { insurerSpec } from "@/workspace/kinds/insurer";
@@ -74,5 +75,28 @@ describe("amounts in titles", () => {
     expect(amount(85_503_000_000)).toBe("$85,503 million");
     expect(amount(-677_000_000)).toBe("−$677 million");
     expect(amount(null)).toBe("an unknown sum");
+  });
+});
+
+describe("the excess return on a phone", () => {
+  it.each(cases.filter((c) => c.results.excessReturn.ok).map((c) => [c.ticker, c] as const))("%s: the build-up keeps year 1, the end of the hold and of the fade, and the terminal value", (_, c) => {
+    const full = buildUpTable(c.results);
+    const keys = phoneBuildUpKeys(c.results);
+    expect(keys).toHaveLength(4);
+    expect(keys.at(-1)).toBe("terminal");
+    const phone = withColumns(full, keys);
+    expect(phone.columns.map((column) => column.key)).toEqual(keys);
+    for (const [i, row] of phone.rows.entries()) {
+      const whole = full.rows[i]!;
+      if (whole.cells) expect(row.cells).toEqual(keys.map((key) => whole.cells![full.columns.findIndex((column) => column.key === key)] ?? null));
+    }
+  });
+
+  it("heads the grid's columns with the return alone, keeping the same values", () => {
+    const met = cases.find((c) => c.ticker === "MET")!;
+    const wide = gridTable(met.results);
+    const narrow = gridTable(met.results, true);
+    expect(narrow.rows).toEqual(wide.rows);
+    for (const column of narrow.columns) expect(column.label).toMatch(/^\d+\.\d%$/);
   });
 });

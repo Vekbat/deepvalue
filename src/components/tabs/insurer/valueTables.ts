@@ -335,15 +335,35 @@ export function buildUpTable(results: InsurerResults): { columns: SheetColumn[];
   };
 }
 
-/** Value per share by cost of equity (rows) and terminal return (columns); the centre is the value in use. */
-export function gridTable(results: InsurerResults): { columns: SheetColumn[]; rows: SheetRow[] } {
+/**
+ * The build-up's columns a phone shows: the first year, the last year at the starting return, the year the fade ends and
+ * the terminal value, so the table is no wider than an operating company's five-year DCF table at 390 wide.
+ */
+export function phoneBuildUpKeys(results: InsurerResults): string[] {
+  const er = results.excessReturn;
+  if (!er.ok) return [];
+  const years = [...new Set([1, Math.min(er.inputs.holdYears, er.years.length), er.years.length])].filter((year) => year >= 1);
+  return [...years.map((year) => `y${er.years[year - 1]!.year}`), "terminal"];
+}
+
+/** A table cut to some of its columns, in their order, the rows' cells with them. */
+export function withColumns(table: { columns: SheetColumn[]; rows: SheetRow[] }, keys: string[]): { columns: SheetColumn[]; rows: SheetRow[] } {
+  const keep = table.columns.map((column, i) => (keys.includes(column.key) ? i : -1)).filter((i) => i >= 0);
+  return { columns: keep.map((i) => table.columns[i]!), rows: table.rows.map((row) => (row.cells ? { ...row, cells: keep.map((i) => row.cells![i] ?? null) } : row)) };
+}
+
+/**
+ * Value per share by cost of equity (rows) and terminal return (columns); the centre is the value in use. On a phone
+ * the columns are headed by the return alone ("7.5%"), as the caption names it, so the grid is no wider than KO's.
+ */
+export function gridTable(results: InsurerResults, phone = false): { columns: SheetColumn[]; rows: SheetRow[] } {
   const grid = results.grid;
   if (!grid) return { columns: [], rows: [] };
   const roe = BASIS_WORDS[results.settings.equityBasis].roe;
   const midRow = Math.floor(grid.costsOfEquity.length / 2);
   const midColumn = Math.floor(grid.terminalReturns.length / 2);
   return {
-    columns: grid.terminalReturns.map((value, i) => ({ key: `c${i}`, label: `${roe} ${percent(value, 1)}`, base: i === midColumn })),
+    columns: grid.terminalReturns.map((value, i) => ({ key: `c${i}`, label: phone ? percent(value, 1) : `${roe} ${percent(value, 1)}`, base: i === midColumn })),
     rows: grid.costsOfEquity.map((coe, r) => ({
       key: `r${r}`,
       label: `Cost of equity ${percent(coe, 2)}`,
@@ -391,7 +411,7 @@ export function impliedRows(results: InsurerResults, quote: MarketQuote | null):
   const latest = f ? (s.equityBasis === "book" ? f.roe.returnOnBook : f.roeExAoci.returnOnBook) : null;
   return [
     { key: "price", label: "Share price", cells: [marketCell(results.price, quote), null] },
-    { key: "marketValue", label: "Equity market value ($ millions)", cells: [modelCell(m(results.marketValue), "millions", "Share price × shares outstanding.", 0), null] },
+    { key: "marketValue", label: "Equity market value", cells: [modelCell(m(results.marketValue), "millions", "Share price × shares outstanding.", 0), null] },
     {
       key: "impliedReturn",
       label: `${roe} the price implies, held flat`,
@@ -416,7 +436,7 @@ export function impliedRows(results: InsurerResults, quote: MarketQuote | null):
     },
     {
       key: "measured",
-      label: `${roe} as filed, ${f?.latest.isLtm ? "last twelve months" : (f?.latest.label ?? "latest")}`,
+      label: `${roe} as filed, on average ${BASIS_WORDS[s.equityBasis].book}, ${f?.latest.isLtm ? "last twelve months" : (f?.latest.label ?? "latest")}`,
       cells: [derivedCell(latest, "percent", `Net income to common ÷ average ${BASIS_WORDS[s.equityBasis].book}.`, 1), modelCell(finite(latest) && finite(implied) ? latest - implied : null, "percent", `${roe} as filed − the ${roe} the price implies.`, 1)],
     },
     {
