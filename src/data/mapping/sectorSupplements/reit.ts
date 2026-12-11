@@ -324,6 +324,16 @@ export const REIT_SUPPLEMENTS: SupplementRule[] = [
   debtRule("FRT", [read("us-gaap:SecuredDebt"), read("us-gaap:NotesPayable"), read("us-gaap:UnsecuredDebt")], "replace",
     "Mortgages payable, notes payable, senior notes and debentures",
     "Federal Realty's balance sheet states its debt in three lines: mortgages payable 521.8m, notes payable 1,057.3m, senior notes and debentures 3,364.0m (4,943.1m). Its 10-Qs tag no total, so the company facts' figure for them is the notes payable alone"),
+  // Commercial paper the company facts carry as short-term debt is taken off here, so the total is the balance sheet's
+  // once; where a filing does not tag it, the rule gives nothing for the period and the company facts stand.
+  debtRule("O", [
+    read("us-gaap:NotesPayable"),
+    read("us-gaap:LoansPayable", undefined, { optional: true }),
+    read("us-gaap:SecuredDebt", undefined, { optional: true }),
+    read("o:RevolvingCreditFacilityAndCommercialPaper"),
+    read("us-gaap:CommercialPaper", undefined, { sign: -1 }),
+  ], "replace", "Notes payable, term loans, mortgages payable, revolving credit facility and commercial paper (commercial paper apart)",
+    "Realty Income's balance sheet states its debt in four lines and no total: notes payable 25,031.9m, term loans 1,701.6m, mortgages payable 37.8m, revolving credit facility and commercial paper 2,023.4m (28,794.7m). The company facts' long-term debt is the notes alone; their short-term debt is the commercial paper (516.8m), which is inside the revolving line"),
 
   // ── Base lines the company facts leave out or misstate ─────────────────────────────────────────────────────────
   {

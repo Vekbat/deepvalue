@@ -49,3 +49,31 @@ describe("REG: cash without restricted cash", () => {
     expect(byEnd(values)["2025-12-31"]).toBeCloseTo(104.7 * M, 0);
   });
 });
+
+describe("Debt as the balance sheet states it: O, KIM, EQIX, VMRK", () => {
+  const at = (concept: string, value: number, end = "2025-12-31") => fact(concept, value * M, end);
+  const debt = (ticker: string, facts: InstanceFact[]) => {
+    const rule = ruleFor(ticker, "longTermDebt");
+    expect(rule.mode).toBe("replace");
+    return byEnd(ruleValues(rule, tenK(facts)));
+  };
+
+  it("adds O's four lines and takes off the commercial paper the short-term debt carries; nothing where the paper is not tagged", () => {
+    const values = debt("O", [
+      at("us-gaap:NotesPayable", 25_031.9),
+      at("us-gaap:LoansPayable", 1_701.6),
+      at("us-gaap:SecuredDebt", 37.8),
+      at("o:RevolvingCreditFacilityAndCommercialPaper", 2_023.4),
+      at("us-gaap:CommercialPaper", 516.8),
+      at("us-gaap:NotesPayable", 22_657.6, "2024-12-31"),
+      at("o:RevolvingCreditFacilityAndCommercialPaper", 1_130.2, "2024-12-31"),
+    ]);
+    expect(Object.keys(values)).toEqual(["2025-12-31"]);
+    // With the commercial paper as short-term debt: the balance sheet's 28,794.7m.
+    expect(values["2025-12-31"]! + 516.8 * M).toBeCloseTo(28_794.7 * M, -4);
+  });
+
+
+
+
+});
