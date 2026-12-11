@@ -115,7 +115,7 @@ export function BankComps() {
         id="bank-comps-line"
         title={
           line
-            ? `Across ${line.fit.points.length} peers, each point of ROTCE is worth ${multiple(line.fit.slope / 100, 2)} more tangible book (R² ${line.fit.rSquared.toFixed(2)})${line.residual !== null ? `; ${company.identity.ticker} trades ${multiple(Math.abs(line.residual), 2)} ${line.residual >= 0 ? "above" : "below"} the line` : ""}`
+            ? `Across ${line.fit.points.length} peers, each point of ROTCE is worth ${multiple(Math.abs(line.fit.slope) / 100, 2)} ${line.fit.slope >= 0 ? "more" : "less"} tangible book (R² ${line.fit.rSquared.toFixed(2)})${line.residual !== null ? `; ${company.identity.ticker} trades ${multiple(Math.abs(line.residual), 2)} ${line.residual >= 0 ? "above" : "below"} the line` : ""}`
             : "Too few peers have both a P/TBV and a ROTCE for a line: four are needed"
         }
         description="A bank's multiple of tangible book is earned by the return it makes on it. Select a point to see its figures in the peer table."
