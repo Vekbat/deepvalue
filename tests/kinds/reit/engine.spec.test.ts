@@ -240,6 +240,8 @@ describe("checks and the pages' figures", () => {
     expect(irm.figures.propertyOperatingCosts).toBe(1_193_214_000);
     expect(irm.figures.noi).toBe(irm.figures.rentalRevenue! - 1_193_214_000);
     expect(irm.sources.noi?.source).toMatchObject({ kind: "derived", formula: "Rental revenue − property operating costs (from the 10-K's words)" });
+    // The filing check compares the same NOI.
+    expect(REIT_FILING_FIGURES.find((figure) => figure.id === "netOperatingIncome")!.read(as("IRM"))?.value).toBe(irm.figures.noi);
     // WELL: the lease intangibles are inside real property, so the NAV does not take them off again.
     const withIntangibles = (ticker: string) => {
       const company = as(ticker);

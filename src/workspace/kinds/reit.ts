@@ -1040,7 +1040,18 @@ export const REIT_FILING_FIGURES: KindFilingFigure[] = [
   // Total property revenue: rental revenue where the filing splits it out, else all property revenue (WELL, VTR,
   // PSA, VICI, EQIX and DLR report no rental line apart from it).
   lineOfLastYear("rentalRevenue", "Property revenue"),
-  lineOfLastYear("netOperatingIncome", "Net operating income"),
+  // As the model reads it: on the property costs from the 10-K's words where they replace the tagged ones (IRM).
+  {
+    id: "netOperatingIncome",
+    label: "Net operating income",
+    read: (company) => {
+      const statement = lastYearOf(company);
+      if (!statement) return null;
+      const ticker = company.identity.ticker.toUpperCase();
+      const income = sameDate(company.annual.incomeStatements, statement.date);
+      return readPeriod(statement, income, sameDate(company.annual.balanceSheets, statement.date), textFiguresFor(ticker, statement, statement.date), ticker).sources.noi;
+    },
+  },
   lineOfLastYear("realEstateDepreciation", "Real estate depreciation and amortization"),
   lineOfLastYear("gainsOnSale", "Gains on sale of real estate"),
   lineOfLastYear("netIncomeToCommon", "Net income to common"),
