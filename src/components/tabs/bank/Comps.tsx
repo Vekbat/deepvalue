@@ -53,7 +53,7 @@ export function BankComps() {
   };
 
   const rows: SheetRow[] = peerRows.map((row) =>
-    row.key === "own" || row.key === "median"
+    row.key === "own" || row.key === "median" || row.key === "gap"
       ? row
       : {
           ...row,

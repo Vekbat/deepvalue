@@ -339,6 +339,29 @@ export function keyFigureRows(results: BankResults, company: CompanyFinancials, 
       { key: "marketValue", label: "Equity market value ($ millions)", cells: [modelCell(finite(results.marketValue) ? results.marketValue / MILLION : null, "millions", "Share price × shares outstanding.", 0)] },
     );
   }
+  // The company's own multiples against its peers' medians, always shown, whichever method leads.
+  const against = againstPeers(results, results.comps.peers);
+  if (results.price !== null && against.some((a) => a.own !== null)) {
+    rows.push({ key: "section-peers", label: `Against the ${results.comps.peers.length} peers` });
+    for (const a of against) {
+      const label = a.label.replace(/\s/g, "");
+      rows.push({
+        key: `own-${a.id}`,
+        label: a.label,
+        cells: [modelCell(a.own, "multiple", `Share price ÷ ${a.id === "priceEarnings" ? "earnings" : "tangible book"} per share.${a.median !== null ? ` The ${a.count} peers' median is ${a.median.toFixed(a.id === "priceEarnings" ? 1 : 2)}x.` : ""}${a.aside ? ` ${a.aside}.` : ""}`, a.id === "priceEarnings" ? 1 : 2)],
+      });
+      rows.push({
+        key: `gap-${a.id}`,
+        label: `${label} against the peers' median`,
+        style: "ratio",
+        cells: [
+          a.aside
+            ? { value: null, kind: "percent", source: { kind: "missing", reason: `${a.aside}: its ${label} is not set against the peers'.` } }
+            : modelCell(a.gap, "percent", `Own ${label} ÷ the ${a.count} peers' median ${label}${a.median !== null ? ` of ${a.median.toFixed(a.id === "priceEarnings" ? 1 : 2)}x` : ""} − 1.`, 0),
+        ],
+      });
+    }
+  }
   return rows;
 }
 
@@ -441,7 +464,7 @@ function peerCells(figures: Record<string, number | null>, price: number | null,
 
 /** The company's own row, each peer's, and the peers' median. */
 export function peerTableRows(view: BankCompsView, results: BankResults, name: string, quote: MarketQuote | null): SheetRow[] {
-  const ownFigures = { ...view.own, rotce: results.figures?.rotce.returnOnBook ?? null };
+  const ownFigures: Record<string, number | null> = { ...view.own, rotce: results.figures?.rotce.returnOnBook ?? null };
   const ownPrice: FigureSource = quote?.manual ? { kind: "input", basis: "The share price you entered in the bar at the top." } : quote ? { kind: "market", source: quote.source, asOf: quote.asOf } : { kind: "missing", reason: "No share price." };
   const rows: SheetRow[] = [
     { key: "own", label: `${name} (valued here)${tangibleBookComparable(results.ticker) ? "" : ": Class A only, P/TBV and ROTCE not comparable"}`, style: "total", logo: { ticker: results.ticker, name }, cells: peerCells(ownFigures, results.price, ownPrice, name, results.ticker) },
@@ -469,7 +492,53 @@ export function peerTableRows(view: BankCompsView, results: BankResults, name: s
           ),
     ),
   });
+  const ownTangible = tangibleBookComparable(results.ticker);
+  rows.push({
+    key: "gap",
+    label: `${name} against the median`,
+    style: "ratio",
+    cells: PEER_COLUMNS.map((column) => {
+      if (!MULTIPLE_COLUMNS.has(column.key)) return null;
+      const label = column.label.replace(/\s/g, "");
+      if (TANGIBLE_COLUMNS.has(column.key) && !ownTangible) return { value: null, kind: "percent", source: { kind: "missing", reason: `${CLASS_A_ONLY[results.ticker.toUpperCase()]!.split(".")[0]}: its ${label} is not set against the peers'.` } };
+      const own = ownFigures[column.key];
+      const mid = med(column.key);
+      return modelCell(finite(own) && finite(mid) && mid > 0 ? own / mid - 1 : null, "percent", `${possessive(name)} own ${label} ÷ the peers' median ${label} − 1.`, 0);
+    }),
+  });
   return rows;
+}
+
+/** The multiples a company is set against its peers' median on: its own, the median, and the gap. */
+const MULTIPLE_COLUMNS = new Set(["priceToTangibleBook", "priceEarnings", "priceToBook"]);
+
+export interface AgainstPeers {
+  id: "priceToTangibleBook" | "priceEarnings";
+  label: string;
+  own: number | null;
+  median: number | null;
+  count: number;
+  /** Own ÷ median − 1. */
+  gap: number | null;
+  /** Why the company's own multiple is not set against the peers', where it is not (CLASS_A_ONLY). */
+  aside: string | null;
+}
+
+/** The company's own P/TBV and P/E against its peers' medians, on the peers in use; P/TBV leaves out Class A only peers. */
+export function againstPeers(results: BankResults, peers: { ticker: string; figures: Record<string, number | null> }[]): AgainstPeers[] {
+  const own = figuresAtPrice(results.figures, results.price);
+  return (
+    [
+      ["priceToTangibleBook", "P / TBV"],
+      ["priceEarnings", "P / E"],
+    ] as const
+  ).map(([id, label]) => {
+    const values = peers.filter((peer) => id !== "priceToTangibleBook" || tangibleBookComparable(peer.ticker)).map((peer) => peer.figures[id]).filter(finite);
+    const mid = median(values);
+    const aside = id === "priceToTangibleBook" && !tangibleBookComparable(results.ticker) ? CLASS_A_ONLY[results.ticker.toUpperCase()]!.split(".")[0]! : null;
+    const value = own[id] ?? null;
+    return { id, label, own: value, median: mid, count: values.length, gap: !aside && finite(value) && finite(mid) && mid > 0 ? value / mid - 1 : null, aside };
+  });
 }
 
 export const IMPLIED_COLUMNS: SheetColumn[] = [

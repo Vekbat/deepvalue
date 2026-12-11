@@ -38,6 +38,7 @@ import { bankSpec, type BankSettings } from "@/workspace/kinds/bank";
 import { BANKS, bankCase, savedPeer } from "./viewsFixture";
 
 const cases = BANKS.map(bankCase);
+const PEER_ORDER = ["price", "priceToTangibleBook", "priceEarnings", "priceToBook", "dividendYield", "rotce"];
 const jpm = cases.find((c) => c.ticker === "JPM")!;
 
 /** Every figure a table would show, as the page writes it. */
@@ -168,6 +169,23 @@ describe("comps on the peers in use", () => {
     const median = rows.find((row) => row.key === "median")!.cells![1]!;
     expect(median.value).toBeCloseTo(base.ranges.priceToTangibleBook!.statistics.median, 9);
     expect(median.source.kind === "model" && median.source.formula).toContain("without IBKR (Class A only: not comparable)");
+  });
+
+  it("always shows the company's own P/TBV and P/E and the gap to the peers' median, in the comps and the key figures", () => {
+    for (const c of cases.filter((x) => ["JPM", "AXP", "HOOD", "IBKR"].includes(x.ticker))) {
+      const view = bankCompsView(c.results, c.context.reference.peerFigures, [], []);
+      const rows = peerTableRows(view, c.results, c.snapshot.financials.identity.name, c.snapshot.quote);
+      const gap = rows.find((row) => row.key === "gap")!;
+      const median = rows.find((row) => row.key === "median")!;
+      const pe = PEER_ORDER.indexOf("priceEarnings");
+      expect(gap.cells![pe]!.value).toBeCloseTo(view.own.priceEarnings! / median.cells![pe]!.value! - 1, 9);
+      const key = keyFigureRows(c.results, c.snapshot.financials, c.snapshot.quote);
+      expect(key.find((row) => row.key === "own-priceEarnings")!.cells![0]!.value).toBeCloseTo(c.results.comps.own.priceEarnings!, 9);
+      expect(key.find((row) => row.key === "gap-priceEarnings")!.cells![0]!.value).not.toBeNull();
+      const ptbvGap = key.find((row) => row.key === "gap-priceToTangibleBook")!.cells![0]!;
+      if (c.ticker === "IBKR") expect(ptbvGap.source.kind === "missing" && ptbvGap.source.reason).toContain("Class A only: not comparable");
+      else expect(ptbvGap.value).not.toBeNull();
+    }
   });
 
   it("matches the spec's own comps on the starting peers", () => {
