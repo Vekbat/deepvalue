@@ -1103,8 +1103,8 @@ function insurerFootballRows(results: InsurerResults, context: KindContext, quot
 
 /**
  * The return on book excluding AOCI an insurer earns through the cycle, by family (decision K10 round 1, point 8):
- * above it the latest return is a peak year's (a release of reserves, a light catastrophe year, a price cycle), and the
- * check fails so it is read, not taken as the run rate. Property and casualty, reinsurers and multi-line 20%, life
+ * above it the latest return is a peak year's (a release of reserves, a light catastrophe year, a price cycle); the
+ * check fails only when the starting return the value is built from is above it too. Property and casualty, reinsurers and multi-line 20%, life
  * 15%. Ameriprise earns on fees, not on its book, so its return has no such range and its check says so.
  */
 export const RETURN_RANGE_HIGH: Record<InsurerFamily, number | null> = { pc: 0.2, reinsurer: 0.2, multiLine: 0.2, life: 0.15, amp: null };
@@ -1137,11 +1137,17 @@ export function returnRangeCheck(results: Pick<InsurerResults, "figures" | "fami
   }
   const family = results.family === "life" ? "a life insurer" : "a property and casualty insurer";
   if (latest > high) {
-    const start = results.starting?.method ? `${STARTING_WORDS[results.starting.method]}, ${pct(results.settings.startingReturn)}` : pct(results.settings.startingReturn);
+    const startValue = results.settings.startingReturn;
+    const start = results.starting?.method ? `${STARTING_WORDS[results.starting.method]}, ${pct(startValue)}` : pct(startValue);
+    // The check is on the return the value is built from (decision after K10 round 1): a peak year above the range is
+    // real in a hard market and the starting return already takes it out, so only a starting return above it fails.
+    const startInRange = Number.isFinite(startValue) && startValue <= high;
     return {
       id: "returnOnEquity",
-      ok: false,
-      message: `ROE excluding AOCI of ${pct(latest)} over ${label} is above the ${pct(high, 0)} ${family} earns through the cycle: a peak year's return, not the run rate. The starting return uses ${start}.`,
+      ok: startInRange,
+      message: startInRange
+        ? `ROE excluding AOCI of ${pct(latest)} over ${label} is above the ${pct(high, 0)} ${family} earns through the cycle: a peak year's return. The value does not start from it: the starting return uses ${start}, within the range.`
+        : `ROE excluding AOCI of ${pct(latest)} over ${label} is above the ${pct(high, 0)} ${family} earns through the cycle, and the starting return (${start}) is above it too: the value starts from a peak year's return.`,
     };
   }
   return { id: "returnOnEquity", ok: true, message: `ROE excluding AOCI of ${pct(latest)} over ${label} is within the ${pct(RETURN_RANGE_LOW, 0)} to ${pct(high, 0)} ${family} earns.` };

@@ -516,25 +516,32 @@ describe("Ameriprise's notes: the terminal cap and peers of another kind (K10 ro
 
 describe("the ROE check can fail: above 20% excluding AOCI for P&C, 15% for life (K10 round 1, decision 8)", () => {
   type RangeInput = Parameters<typeof returnRangeCheck>[0];
-  const stub = (family: RangeInput["family"], roe: number | null): RangeInput =>
+  const stub = (family: RangeInput["family"], roe: number | null, start = 0.25): RangeInput =>
     ({
       family,
-      settings: { startingReturn: 0.12 },
+      settings: { startingReturn: start },
       starting: { method: "normalised" },
       figures: { latest: { isLtm: true, label: "LTM", date: "2026-09-30" }, roeExAoci: { returnOnBook: roe } },
     }) as unknown as RangeInput;
 
-  it("passes within the family's range and fails above it, naming the starting return in use", () => {
+  it("passes within the family's range; above it, fails only when the starting return is above it too", () => {
     expect(returnRangeCheck(stub("pc", 0.19))!.ok).toBe(true);
     const high = returnRangeCheck(stub("pc", 0.413))!;
     expect(high.ok).toBe(false);
     expect(high.message).toBe(
-      "ROE excluding AOCI of 41.3% over the last twelve months is above the 20% a property and casualty insurer earns through the cycle: a peak year's return, not the run rate. The starting return uses the latest earnings with underwriting at its median combined ratio, 12.0%.",
+      "ROE excluding AOCI of 41.3% over the last twelve months is above the 20% a property and casualty insurer earns through the cycle, and the starting return (the latest earnings with underwriting at its median combined ratio, 25.0%) is above it too: the value starts from a peak year's return.",
+    );
+    const normalised = returnRangeCheck(stub("pc", 0.413, 0.12))!;
+    expect(normalised.ok).toBe(true);
+    expect(normalised.message).toBe(
+      "ROE excluding AOCI of 41.3% over the last twelve months is above the 20% a property and casualty insurer earns through the cycle: a peak year's return. The value does not start from it: the starting return uses the latest earnings with underwriting at its median combined ratio, 12.0%, within the range.",
     );
     expect(returnRangeCheck(stub("reinsurer", 0.21))!.ok).toBe(false);
     expect(returnRangeCheck(stub("multiLine", 0.21))!.ok).toBe(false);
+    expect(returnRangeCheck(stub("multiLine", 0.21, 0.18))!.ok).toBe(true);
     expect(returnRangeCheck(stub("life", 0.14))!.ok).toBe(true);
     expect(returnRangeCheck(stub("life", 0.16))!.ok).toBe(false);
+    expect(returnRangeCheck(stub("life", 0.16, 0.12))!.ok).toBe(true);
     expect(returnRangeCheck(stub("pc", -0.25))!.ok).toBe(false);
     expect(returnRangeCheck(stub("pc", null))!.ok).toBe(false);
   });
@@ -545,8 +552,9 @@ describe("the ROE check can fail: above 20% excluding AOCI for P&C, 15% for life
     expect(amp.message).toContain("is a fee business's, not a return on a book of insurance");
   });
 
-  it("fails on PGR's 40% as the spec checks it", () => {
+  it("passes PGR's peak-year 40% as the spec checks it, because the value starts from the normalised return", () => {
     const { results } = run(pgrCompany(), quote, bare());
-    expect(insurerSpec.outputChecks(results, quote).find((c) => c.id === "returnOnEquity")).toMatchObject({ ok: false });
+    expect(results.settings.startingReturn).toBeLessThanOrEqual(0.2);
+    expect(insurerSpec.outputChecks(results, quote).find((c) => c.id === "returnOnEquity")).toMatchObject({ ok: true });
   });
 });

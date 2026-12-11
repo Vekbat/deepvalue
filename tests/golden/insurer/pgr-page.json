@@ -38,8 +38,8 @@
     },
     {
       "id": "returnOnEquity",
-      "ok": false,
-      "message": "ROE excluding AOCI of 39.5% over FY 2025 is above the 20% a property and casualty insurer earns through the cycle: a peak year's return, not the run rate. The starting return uses the latest earnings with underwriting at its median combined ratio, 19.7%."
+      "ok": true,
+      "message": "ROE excluding AOCI of 39.5% over FY 2025 is above the 20% a property and casualty insurer earns through the cycle: a peak year's return. The value does not start from it: the starting return uses the latest earnings with underwriting at its median combined ratio, 19.7%, within the range."
     },
     {
       "id": "combinedRatio",

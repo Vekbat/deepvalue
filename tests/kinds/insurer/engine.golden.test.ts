@@ -308,7 +308,7 @@ describe("PGR valuation, every intermediate figure", () => {
     expect(checks.map((c) => [c.id, c.ok])).toEqual([
       ["valueToPrice", false],
       ["book", true],
-      ["returnOnEquity", false],
+      ["returnOnEquity", true],
       ["combinedRatio", true],
       ["capital", true],
       ["dividendDiscount", true],
@@ -317,8 +317,9 @@ describe("PGR valuation, every intermediate figure", () => {
     expect(checks[0]!.message).toContain("0.44x the share price");
     expect(checks[0]!.message).toContain("the default ROE of 19.7% fading to 14.0% against the 33.3% the price implies at a 9.0% cost of equity");
     expect(checks[3]!.message).toContain("agrees with the 87.4% the company tags");
-    // ROE excluding AOCI 11,308 ÷ ((27,014 + 30,220) ÷ 2) = 39.5%, above the 20% a P&C insurer earns through the cycle.
-    expect(checks[2]!.message).toContain("ROE excluding AOCI of 39.5% over FY 2025 is above the 20% a property and casualty insurer earns through the cycle");
+    // ROE excluding AOCI 11,308 ÷ ((27,014 + 30,220) ÷ 2) = 39.5%, above the 20% a P&C insurer earns through the cycle;
+    // the check passes because the value starts from the normalised 19.7%, within it.
+    expect(checks[2]!.message).toContain("ROE excluding AOCI of 39.5% over FY 2025 is above the 20% a property and casualty insurer earns through the cycle: a peak year's return. The value does not start from it");
   });
 
   it("reads the filing check's 13 figures from the last fiscal year", () => {
