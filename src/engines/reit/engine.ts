@@ -54,6 +54,12 @@ export interface ReitValuationInputs {
   peers: PeerFigures[];
   /** REIT deals' multiples by id (capRate, priceToFfo). */
   deals: Record<string, number>[];
+  /**
+   * FFO per share and unit as the company reports it, where it does: P/FFO, the payout, the FFO dividend discount and
+   * the peers' and deals' P/FFO are on it rather than on the derived figure, which stays beside it. Null or absent: the
+   * derived figure.
+   */
+  ffoPerShare?: number | null;
 }
 
 /** The multiples and drivers a REIT carries at a price: the ids of the comparables tab and the peer file. */
@@ -96,7 +102,17 @@ export interface ReitPrecedents {
 export interface ReitValuation {
   ffo: FfoResult;
   affo: AffoResult;
-  perShare: { ffo: number | null; affo: number | null; dividends: number | null; nav: number | null; sharesAndUnits: number | null };
+  perShare: {
+    /** The FFO per share the valuation uses: the reported figure where given, else the derived one. */
+    ffo: number | null;
+    /** Derived: Nareit FFO from the period's lines ÷ shares and units. */
+    ffoDerived: number | null;
+    ffoBasis: "reported" | "derived";
+    affo: number | null;
+    dividends: number | null;
+    nav: number | null;
+    sharesAndUnits: number | null;
+  };
   claims: NavClaims | null;
   claimsReason: string | null;
   nav: NavResult;
@@ -138,12 +154,14 @@ export function reitMultiples(
   trailing: TrailingGrowth,
   price: number | null,
   assumptions: Pick<ReitAssumptions, "capRate" | "noiGrowth" | "recurringCapexShare">,
+  /** FFO per share and unit as reported, where it is (P/FFO and the payout are on it); else the derived figure. */
+  reportedFfoPerShare: number | null = null,
 ): ReitMultiples {
   const ffo = fundsFromOperations(figures);
   const affo = adjustedFundsFromOperations(ffo.ffo, figures, assumptions.recurringCapexShare);
   const { claims } = navClaims(figures);
   const nav = netAssetValue(figures.noi, claims, assumptions.capRate, assumptions.noiGrowth);
-  const ffoPs = perShareAndUnit(ffo.ffo, figures.shares, figures.partnershipUnits);
+  const ffoPs = usedFfoPerShare(reportedFfoPerShare, perShareAndUnit(ffo.ffo, figures.shares, figures.partnershipUnits));
   const affoPs = perShareAndUnit(affo.affo, figures.shares, figures.partnershipUnits);
   const dps = figures.dividendsPerShare;
   const claimsAhead = claims ? claims.debt + claims.preferred + claims.otherNoncontrolling - claims.cash : null;
@@ -165,6 +183,9 @@ export function reitMultiples(
   };
 }
 
+/** The reported FFO per share where it is a positive figure, else the derived one. */
+const usedFfoPerShare = (reported: number | null | undefined, derived: number | null): number | null => (finite(reported) && reported > 0 ? reported : derived);
+
 export function valueReit(inputs: ReitValuationInputs): ReitValuation {
   const { figures, assumptions: a, price } = inputs;
   const ffo = fundsFromOperations(figures);
@@ -172,7 +193,9 @@ export function valueReit(inputs: ReitValuationInputs): ReitValuation {
   const { claims, reason: claimsReason } = navClaims(figures);
   const nav = netAssetValue(figures.noi, claims, a.capRate, a.noiGrowth);
   const navAt = (capRate: number): number | null => (capRate > 0 ? netAssetValue(figures.noi, claims, capRate, a.noiGrowth).perShare : null);
-  const ffoPs = perShareAndUnit(ffo.ffo, figures.shares, figures.partnershipUnits);
+  const ffoDerived = perShareAndUnit(ffo.ffo, figures.shares, figures.partnershipUnits);
+  const ffoPs = usedFfoPerShare(inputs.ffoPerShare, ffoDerived);
+  const ffoBasis = ffoPs !== null && ffoPs !== ffoDerived ? "reported" : "derived";
   const affoPs = perShareAndUnit(affo.affo, figures.shares, figures.partnershipUnits);
   const dps = finite(figures.dividendsPerShare) && figures.dividendsPerShare > 0 ? figures.dividendsPerShare : null;
   const payoutToday = dps !== null ? ratio(dps, ffoPs) : null;
@@ -211,14 +234,14 @@ export function valueReit(inputs: ReitValuationInputs): ReitValuation {
   return {
     ffo,
     affo,
-    perShare: { ffo: ffoPs, affo: affoPs, dividends: dps, nav: nav.perShare, sharesAndUnits: claims?.sharesAndUnits ?? null },
+    perShare: { ffo: ffoPs, ffoDerived, ffoBasis, affo: affoPs, dividends: dps, nav: nav.perShare, sharesAndUnits: claims?.sharesAndUnits ?? null },
     claims,
     claimsReason,
     nav,
     navRange: { low: navAt(a.capRate + NAV_RANGE_STEP), high: navAt(a.capRate - NAV_RANGE_STEP) },
     impliedCapRate: impliedCapRate(figures.noi, claims, price),
     claimsAhead,
-    multiples: reitMultiples(figures, inputs.trailing, price, a),
+    multiples: reitMultiples(figures, inputs.trailing, price, a, inputs.ffoPerShare ?? null),
     dividendDiscount: ddm,
     payout: { used: payoutUsed, today: payoutToday },
     capRate: {

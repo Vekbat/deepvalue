@@ -265,4 +265,28 @@ describe("valueReit", () => {
     expect(v.precedents.capRate!.mid).toBeCloseTo(netAssetValue(500, v.claims, 0.055, 0.03).perShare!, 12);
     expect(v.precedents.priceToFfo!.mid).toBeCloseTo(15 * v.perShare.ffo!, 12);
   });
+  it("puts P/FFO, the payout, the FFO dividend discount and the peers' and deals' P/FFO on reported FFO a share where given", () => {
+    const peers = [12, 14, 16].map((p, i) => ({ ticker: `P${i}`, figures: { priceToFfo: p } }));
+    const deals = [0.05, 0.055, 0.06].map((capRate) => ({ capRate, priceToFfo: 15 }));
+    const derived = valueReit(inputs({ peers, deals }));
+    const reported = valueReit(inputs({ peers, deals, ffoPerShare: derived.perShare.ffo! * 1.1 }));
+    expect(derived.perShare.ffoBasis).toBe("derived");
+    expect(reported.perShare).toMatchObject({ ffoBasis: "reported", ffoDerived: derived.perShare.ffo });
+    expect(reported.perShare.ffo).toBeCloseTo(derived.perShare.ffo! * 1.1, 12);
+    expect(reported.multiples.priceToFfo).toBeCloseTo(derived.multiples.priceToFfo! / 1.1, 12);
+    expect(reported.multiples.payoutRatio).toBeCloseTo(derived.multiples.payoutRatio! / 1.1, 12);
+    expect(reported.comps.priceToFfo!.mid).toBeCloseTo(14 * reported.perShare.ffo!, 12);
+    expect(reported.precedents.priceToFfo!.mid).toBeCloseTo(15 * reported.perShare.ffo!, 12);
+    // At today's payout the dividend is today's either way; at a payout set by hand it is paid from the reported FFO.
+    expect(reported.dividendDiscount.perShare).toBeCloseTo(derived.dividendDiscount.perShare!, 6);
+    const atHalf = (ffoPerShare: number | null) => valueReit(inputs({ ffoPerShare, assumptions: { ...inputs().assumptions, payoutRatio: 0.5 } })).dividendDiscount.perShare!;
+    expect(atHalf(derived.perShare.ffo! * 1.1)).toBeCloseTo(atHalf(null) * 1.1, 6);
+    // AFFO, the NAV and EV/EBITDA do not move.
+    expect(reported.perShare.affo).toBe(derived.perShare.affo);
+    expect(reported.nav.perShare).toBe(derived.nav.perShare);
+    expect(reported.multiples.evToEbitda).toBe(derived.multiples.evToEbitda);
+    // A reported figure of none or below zero leaves the derived one.
+    expect(valueReit(inputs({ ffoPerShare: null })).perShare.ffoBasis).toBe("derived");
+    expect(valueReit(inputs({ ffoPerShare: -1 })).perShare.ffo).toBe(derived.perShare.ffo);
+  });
 });
