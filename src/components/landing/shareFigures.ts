@@ -7,7 +7,7 @@
 /** Rounded to the dollar: the same bars the app draws. */
 export const SHARE_BARS: { label: string; low: number; high: number; context?: boolean }[] = [
   { label: "52-week range", low: 354, high: 557, context: true },
-  { label: "Comparables, EV / EBITDA", low: 190, high: 1102 },
+  { label: "Comparables, EV / EBITDA", low: 177, high: 1102 },
   { label: "Discounted cash flow", low: 576, high: 960 },
   { label: "Leveraged buyout", low: 290, high: 324 },
 ];
