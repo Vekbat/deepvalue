@@ -11,7 +11,7 @@ import type { CompanyFinancials } from "@/data/model";
 import { adjustedFundsFromOperations, fundsFromOperations, perShareAndUnit, sharesAndUnits, type BridgeLine } from "@/engines/reit";
 import { percent } from "@/workspace/format";
 import { tape, term, type Term, type TermForm } from "@/workspace/terms";
-import { derivedCell, filedCell, finite, MILLION, missingCell } from "./cells";
+import { derivedCell, filedCell, filingTextCell, finite, MILLION, missingCell } from "./cells";
 import type { ReitPeriodRead } from "./periods";
 
 const NOT_FILED = "Not filed for this period: counted as nothing.";
@@ -54,6 +54,8 @@ export function reitLineRows(company: CompanyFinancials, periods: ReitPeriodRead
   });
   const at = (period: ReitPeriodRead) => computed[periods.indexOf(period)]!;
   const m = (value: number | null | undefined): number | null => (finite(value) ? value / MILLION : null);
+  // The 10-K's own FFO is for its fiscal year: shown in that year's column, not the last twelve months' or a quarter's.
+  const reportedAt = (period: ReitPeriodRead) => (period.key.startsWith("FY-") ? period.read.reported : null);
 
   const rows: SheetRow[] = [
     { key: "section-property", label: "Property income" },
@@ -119,7 +121,7 @@ export function reitLineRows(company: CompanyFinancials, periods: ReitPeriodRead
       key: "reportedFfo",
       label: "FFO as the company reports it",
       style: "indent",
-      cells: each(({ read }) => filedCell(company, read.reported.ffo, "millions", "The filing does not tag its own FFO for this period.")),
+      cells: each((period) => filingTextCell(company, reportedAt(period)?.ffo, reportedAt(period)?.entry ?? null, "millions", "The 10-K reports its own FFO for the fiscal year only; none is read for this period.")),
     },
     {
       key: "ffoPerShare",
@@ -139,7 +141,7 @@ export function reitLineRows(company: CompanyFinancials, periods: ReitPeriodRead
       key: "reportedFfoPerShare",
       label: "FFO per share as reported",
       style: "ratio",
-      cells: each(({ read }) => filedCell(company, read.reported.ffoPerShare, "perShare", "The filing does not tag its FFO per share for this period.")),
+      cells: each((period) => filingTextCell(company, reportedAt(period)?.ffoPerShare, reportedAt(period)?.entry ?? null, "perShare", "The 10-K reports its own FFO per share for the fiscal year only; none is read for this period.")),
     },
 
     { key: "section-affo", label: "Adjusted funds from operations (approximate)" },

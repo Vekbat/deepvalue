@@ -12,7 +12,7 @@
     "dividendGrowth": 0.025,
     "forecastYears": 5,
     "terminalGrowth": 0.025,
-    "payoutRatio": 0.8364169751384586
+    "payoutRatio": 0.6928687196110211
   },
   "price": 180,
   "period": {
@@ -443,7 +443,9 @@
       ]
     },
     "perShare": {
-      "ffo": 10.22217417166199,
+      "ffo": 12.34,
+      "ffoDerived": 10.22217417166199,
+      "ffoBasis": "reported",
       "affo": 8.600925085412548,
       "dividends": 8.55,
       "nav": 142.03591384653797,
@@ -523,7 +525,7 @@
     "impliedCapRate": 0.053442708650360854,
     "claimsAhead": 28259087000,
     "multiples": {
-      "priceToFfo": 17.60877842396755,
+      "priceToFfo": 14.586709886547812,
       "priceToAffo": 20.927981375548303,
       "impliedCapRate": 0.053442708650360854,
       "dividendYield": 0.0475,
@@ -533,7 +535,7 @@
       "ffoGrowth": -0.04257715230900605,
       "debtToGrossAssets": 0.46372718290357523,
       "netDebtToEbitda": 5.9991555513156865,
-      "payoutRatio": 0.8364169751384586,
+      "payoutRatio": 0.6928687196110211,
       "affoPayoutRatio": 0.9940791153385444
     },
     "dividendDiscount": {
@@ -542,48 +544,48 @@
       "years": [
         {
           "year": 1,
-          "ffoPerShare": 10.47772852595354,
+          "ffoPerShare": 12.648499999999999,
           "dividend": 8.76375,
           "discountFactor": 0.9189740573623606,
           "presentValue": 8.053658895209388
         },
         {
           "year": 2,
-          "ffoPerShare": 10.739671739102377,
+          "ffoPerShare": 12.964712499999997,
           "dividend": 8.982843749999999,
           "discountFactor": 0.8445133181050393,
           "presentValue": 7.586131181331613
         },
         {
           "year": 3,
-          "ffoPerShare": 11.008163532579935,
+          "ffoPerShare": 13.288830312499996,
           "dividend": 9.207414843749998,
           "discountFactor": 0.7760858304355377,
           "presentValue": 7.1457441951762135
         },
         {
           "year": 4,
-          "ffoPerShare": 11.283367620894433,
+          "ffoPerShare": 13.621051070312495,
           "dividend": 9.437600214843748,
           "discountFactor": 0.7132027444567831,
           "presentValue": 6.730922374312487
         },
         {
           "year": 5,
-          "ffoPerShare": 11.565451811416793,
+          "ffoPerShare": 13.961577347070307,
           "dividend": 9.673540220214841,
           "discountFactor": 0.6554148197954208,
           "presentValue": 6.340181620215866
         }
       ],
-      "terminalDividend": 9.91537872572021,
-      "terminalValue": 156.96341183663463,
-      "presentValueOfTerminal": 102.87614628338231,
-      "perShare": 138.73278454962787
+      "terminalDividend": 9.915378725720212,
+      "terminalValue": 156.96341183663466,
+      "presentValueOfTerminal": 102.87614628338233,
+      "perShare": 138.7327845496279
     },
     "payout": {
-      "used": 0.8364169751384586,
-      "today": 0.8364169751384586
+      "used": 0.6928687196110211,
+      "today": 0.6928687196110211
     },
     "capRate": {
       "byCapRate": [
@@ -715,14 +717,30 @@
     }
   },
   "dividendDiscountRange": {
-    "low": 119.77244772447716,
-    "high": 164.82508933609165
+    "low": 119.77244772447719,
+    "high": 164.8250893360917
   },
   "reportedFfo": {
     "ffo": 4663305000,
     "perShare": 12.34,
+    "source": {
+      "value": 12.34,
+      "source": {
+        "kind": "document",
+        "location": "10-K for fiscal 2025 (0001104659-26-019419)",
+        "label": "Nareit FFO per diluted share",
+        "quote": "Diluted FFO per share $ 12.34"
+      }
+    },
+    "basis": "reported",
+    "fiscalYear": 2025,
+    "accession": "0001104659-26-019419",
+    "url": "https://www.sec.gov/Archives/edgar/data/1063761/000110465926019419/spg-20251231x10k.htm",
+    "reason": null,
     "oursPerShare": 10.22217417166199,
-    "gapPerShare": -2.1178258283380096
+    "oursPeriodPerShare": 10.22217417166199,
+    "gapPerShare": -2.1178258283380096,
+    "gapShare": -0.1716228386011353
   },
   "baseOnly": false,
   "headline": {

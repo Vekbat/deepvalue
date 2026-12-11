@@ -181,7 +181,14 @@ function buildDividendDiscount(sheet: SheetModel, input: ReitWorkbookInput, top:
     setValue(sheet, B(row(offset)), amount, { role: amount === null ? "missing" : role, numFmt });
   };
   input1(O.costOfEquity, "Cost of equity", settings.costOfEquity, "input", FORMAT.percent(2));
-  input1(O.ffoPerShare, "FFO per share and unit, latest twelve months", valuation.perShare.ffo, "derived", FORMAT.perShare);
+  const reported = valuation.perShare.ffoBasis === "reported";
+  input1(
+    O.ffoPerShare,
+    reported ? `FFO per share as the 10-K reports it, fiscal ${results.reportedFfo.fiscalYear ?? "last year"}` : "FFO per share and unit, latest twelve months",
+    valuation.perShare.ffo,
+    reported && results.reportedFfo.basis === "reported" ? "reported" : "derived",
+    FORMAT.perShare,
+  );
   input1(O.payout, "Dividend payout of FFO", valuation.payout.used, "input", FORMAT.percent(1));
   input1(O.growth, "FFO growth, forecast years", settings.dividendGrowth, "input", FORMAT.percent(1));
   input1(O.terminalGrowth, "Terminal growth", settings.terminalGrowth, "input", FORMAT.percent(1));

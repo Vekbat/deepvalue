@@ -29,8 +29,8 @@
       "method": "dcf",
       "label": "FFO dividend discount",
       "basis": "Cost of equity 9.8% to 7.8%",
-      "low": 60.319201633757075,
-      "mid": 69.94357536623866,
+      "low": 60.31920163375707,
+      "mid": 69.94357536623865,
       "high": 83.19150296447008
     }
   ],
@@ -83,7 +83,7 @@
     {
       "group": "Valuation",
       "label": "Price to FFO",
-      "value": "23.4x",
+      "value": "21.1x",
       "source": {
         "kind": "derived",
         "formula": "Share price ÷ FFO per share and unit"
@@ -104,7 +104,7 @@
       "value": "$69.94",
       "source": {
         "kind": "model",
-        "formula": "Dividends at 75.5% of FFO, FFO growing 4.0% for 5 years then 2.5%, at a 8.82% cost of equity"
+        "formula": "Dividends at 68.1% of FFO, FFO growing 4.0% for 5 years then 2.5%, at a 8.82% cost of equity"
       }
     },
     {
@@ -127,6 +127,15 @@
     },
     {
       "group": "Earnings",
+      "label": "FFO per share as reported (fiscal 2025), computed from the 10-K's FFO and share count",
+      "value": "$5.94; ours for the year $5.35 (-9.9%). P/FFO, the payout and the dividend discount use it.",
+      "source": {
+        "kind": "derived",
+        "formula": "NAREIT defined FFO attributable to common stockholders and unitholders 5,680m (\"NAREIT defined FFO attributable to common stockholders/unitholders $ 5,680\") ÷ 956.8m diluted weighted shares and units (\"Weighted average common shares outstanding Diluted 956,832\"): 10-K for fiscal 2025 (0001193125-26-051453), which prints FFO in dollars and no figure a share"
+      }
+    },
+    {
+      "group": "Earnings",
       "label": "AFFO, approximate (FY2025)",
       "value": "$3.9bn, $4.10 a share and unit",
       "source": {
@@ -137,7 +146,7 @@
     {
       "group": "Earnings",
       "label": "Dividend payout",
-      "value": "75.5% of FFO, 98.5% of AFFO",
+      "value": "68.1% of FFO, 98.5% of AFFO",
       "source": {
         "kind": "derived",
         "formula": "Dividends per share ÷ FFO (AFFO) per share and unit"
@@ -187,13 +196,13 @@
     }
   ],
   "share": {
-    "priceEarnings": 23.371629033593212,
+    "priceEarnings": 21.05688728669373,
     "priceToBook": 2.1860682904683544,
     "dividendYield": 0.03232,
     "returnOnEquity": 0.06209045303515105
   },
   "peer": {
-    "priceToFfo": 23.371629033593212,
+    "priceToFfo": 21.05688728669373,
     "priceToAffo": 30.484579188696735,
     "impliedCapRate": 0.044734315578909487,
     "dividendYield": 0.03232,
@@ -203,7 +212,7 @@
     "ffoGrowth": 0.0008495519631794846,
     "debtToGrossAssets": 0.30882345928709676,
     "netDebtToEbitda": 4.852799270091806,
-    "payoutRatio": 0.7553710503657327,
+    "payoutRatio": 0.6805585971059414,
     "affoPayoutRatio": 0.9852615993786785
   },
   "filing": [
@@ -276,7 +285,7 @@
         "value": 5.34836488377987,
         "source": {
           "kind": "derived",
-          "formula": "Nareit FFO $5.1bn ÷ 950.9m shares and units at the year end; the filing reports FFO of $5.7bn and no figure a share"
+          "formula": "Nareit FFO $5.1bn ÷ 950.9m shares and units at the year end; the filing reports $5.94 (its FFO over its diluted share-and-unit count), which P/FFO uses"
         }
       }
     },

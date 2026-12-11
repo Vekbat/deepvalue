@@ -91,7 +91,11 @@ describe("the REIT lines, period by period", () => {
     const column = periods.length - 1;
     expect(cellOf(rows, "ffo", column)!.value! * 1e6).toBeCloseTo(results.valuation.ffo.ffo!, 0);
     expect(cellOf(rows, "affo", column)!.value! * 1e6).toBeCloseTo(results.valuation.affo.affo!, 0);
-    expect(cellOf(rows, "ffoPerShare", column)!.value).toBeCloseTo(results.valuation.perShare.ffo!, 9);
+    expect(cellOf(rows, "ffoPerShare", column)!.value).toBeCloseTo(results.valuation.perShare.ffoDerived!, 9);
+    // The 10-K's own FFO a share shows in its fiscal year's column only, and is the one P/FFO uses.
+    const fiscal2025 = periods.findIndex((period) => period.key === "FY-2025-12-31");
+    expect(cellOf(rows, "reportedFfoPerShare", fiscal2025)!.value).toBe(results.valuation.perShare.ffo);
+    if (column !== fiscal2025) expect(cellOf(rows, "reportedFfoPerShare", column)!.value).toBeNull();
     // The bridge: net income + depreciation − gains + impairments + units' share = FFO, in every period that has FFO.
     periods.forEach((_, i) => {
       const ffo = cellOf(rows, "ffo", i)?.value;

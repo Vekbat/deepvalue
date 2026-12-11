@@ -64,11 +64,16 @@ describe("PLD: FFO, NAV and the Cap rate tab by hand from the 10-K", () => {
   const otherNci = 4_560_830 - h.unitsAtBook; // 3,316,713
   const netOther = development + cash + otherAssets - debt - otherLiabilities - h.preferred - otherNci; // −19,615,208
   const navAt = (cap: number, growth = 0.04) => ((noi * (1 + growth)) / cap + netOther) / (count / K);
+  // PLD's 10-K prints FFO in dollars and no figure a share: its NAREIT FFO $5,680m over its 956,832 thousand diluted
+  // weighted shares (units included), $5.9363 (src/data/sector/text/reit-ffo.json). P/FFO, the payout and the dividend
+  // discount use it; our derived figure stands beside it.
+  const reportedPs = 5.9363;
+  expect(reportedPs).toBeCloseTo(5_680 / 956.832, 4);
 
   it("starts from the industrial type's cap rate, growth and recurring capital expenditure, and CAPM", () => {
     expect(defaults.settings).toMatchObject({ subtype: "industrial", lead: "nav", capRate: 0.0525, noiGrowth: 0.04, recurringCapexShare: 0.08, forecastYears: 5, terminalGrowth: 0.025 });
     expect(defaults.settings.costOfEquity).toBeCloseTo(0.0501 + 0.9 * 0.0423, 12); // 8.817%
-    expect(defaults.settings.payoutRatio).toBeCloseTo(4.04 / ((ffo * K) / count), 12); // 75.5%
+    expect(defaults.settings.payoutRatio).toBeCloseTo(4.04 / reportedPs, 12); // 68.1% of reported FFO (75.5% of ours)
     expect(defaults.fieldNotes?.capRate).toContain("Fewer than 2 industrial peers");
   });
 
@@ -79,7 +84,8 @@ describe("PLD: FFO, NAV and the Cap rate tab by hand from the 10-K", () => {
     expect(v.ffo.ffo).toBe(ffo * K);
     expect(v.ffo.bridge.map((line) => line.amount)).toEqual([3_322_349 * K, 2_626_028 * K, -943_562 * K, 0, 81_004 * K]);
     expect(v.perShare.sharesAndUnits).toBe(950_911_000);
-    expect(v.perShare.ffo).toBeCloseTo((ffo * K) / count, 10); // $5.35
+    expect(v.perShare.ffoDerived).toBeCloseTo((ffo * K) / count, 10); // $5.35
+    expect(v.perShare).toMatchObject({ ffo: reportedPs, ffoBasis: "reported" });
     expect(v.affo.recurringCapexBasis).toBe("shareOfNoi");
     expect(v.affo.recurringCapex).toBeCloseTo(0.08 * noi * K, 2);
     expect(v.affo.affo).toBeCloseTo(affo * K, 2);
@@ -90,8 +96,9 @@ describe("PLD: FFO, NAV and the Cap rate tab by hand from the 10-K", () => {
     // PLD's own: 3,322 + real estate D&A 2,539 − gains on other dispositions 685 − noncontrolling adjustments 47
     // + its share of joint ventures' adjustments 551 = 5,680. Ours keeps all D&A (+87), takes off development gains
     // PLD keeps (−258), and has no joint-venture line (−551) and adds the units' share (+81) where PLD nets 47 off.
-    expect(results.reportedFfo.ffo).toBe(5_680_000 * K);
-    expect(results.reportedFfo.perShare).toBeNull();
+    expect(results.reportedFfo).toMatchObject({ ffo: 5_680_000 * K, perShare: reportedPs, basis: "computed", fiscalYear: 2025, accession: "0001193125-26-051453" });
+    expect(results.reportedFfo.oursPerShare).toBeCloseTo((ffo * K) / count, 10);
+    expect(results.reportedFfo.gapPerShare).toBeCloseTo((ffo * K) / count - reportedPs, 10); // −$0.59
     const gap = ffo - 5_680_000;
     expect(gap).toBe(-594_181);
     expect(Math.round(gap / 1000)).toBe(2_626 - 2_539 - 258 - 551 + 81 + 47); // −594, to the million
@@ -135,8 +142,8 @@ describe("PLD: FFO, NAV and the Cap rate tab by hand from the 10-K", () => {
 
   it("computes the multiples and the drivers a regression reads", () => {
     const m = v.multiples;
-    const ffoPs = (ffo * K) / count;
-    expect(m.priceToFfo).toBeCloseTo(125 / ffoPs, 10); // 23.4x
+    const ffoPs = reportedPs;
+    expect(m.priceToFfo).toBeCloseTo(125 / ffoPs, 10); // 21.1x on reported FFO (23.4x on ours)
     expect(m.priceToAffo).toBeCloseTo(125 / ((affo * K) / count), 10); // 30.5x
     expect(m.dividendYield).toBeCloseTo(4.04 / 125, 12);
     expect(m.priceToNav).toBeCloseTo(125 / navAt(0.0525), 10);
@@ -151,7 +158,7 @@ describe("PLD: FFO, NAV and the Cap rate tab by hand from the 10-K", () => {
 
   it("discounts the dividend on FFO", () => {
     const s = defaults.settings;
-    const ffoPs = (ffo * K) / count;
+    const ffoPs = reportedPs;
     expect(v.dividendDiscount.perShare).toBeCloseTo(ddmByHand(ffoPs, s.payoutRatio!, 0.04, 5, 0.025, s.costOfEquity), 8);
     expect(results.dividendDiscountRange.low).toBeCloseTo(ddmByHand(ffoPs, s.payoutRatio!, 0.04, 5, 0.025, s.costOfEquity + 0.01), 8);
     expect(results.dividendDiscountRange.high).toBeCloseTo(ddmByHand(ffoPs, s.payoutRatio!, 0.04, 5, 0.025, s.costOfEquity - 0.01), 8);
@@ -232,8 +239,9 @@ describe("SPG: FFO, NAV and the Cap rate tab by hand from the 10-K", () => {
   it("derives FFO and explains the gap to SPG's reported $12.34 a share", () => {
     expect(ffo).toBe(3_893_765);
     expect(v.ffo.ffo).toBe(ffo * K);
-    expect(v.perShare.ffo).toBeCloseTo((ffo * K) / count, 10); // $10.22
-    expect(results.reportedFfo.perShare).toBe(12.34);
+    expect(v.perShare.ffoDerived).toBeCloseTo((ffo * K) / count, 10); // $10.22
+    expect(v.perShare).toMatchObject({ ffo: 12.34, ffoBasis: "reported" });
+    expect(results.reportedFfo).toMatchObject({ perShare: 12.34, basis: "reported", source: { source: { kind: "document", quote: "Diluted FFO per share $ 12.34" } } });
     expect(results.reportedFfo.gapPerShare).toBeCloseTo((ffo * K) / count - 12.34, 10);
     // SPG adds its share of joint ventures' (and Klépierre's) depreciation, 811,690, which no consolidated line gives:
     // $2.13 of the $2.12 gap per share and unit.
@@ -248,7 +256,7 @@ describe("SPG: FFO, NAV and the Cap rate tab by hand from the 10-K", () => {
     expect(v.nav.perShare).toBeCloseTo(navAt(0.065), 8);
     expect(v.nav.perShare).toBeCloseTo(142.0359, 3);
     expect(v.impliedCapRate).toBeCloseTo(noi / (180 * (count / K) - netOther), 12); // 5.34%
-    expect(v.multiples.priceToFfo).toBeCloseTo(180 / ((ffo * K) / count), 10); // 17.6x
+    expect(v.multiples.priceToFfo).toBeCloseTo(180 / 12.34, 10); // 14.6x on the reported $12.34 (17.6x on ours)
     expect(v.multiples.dividendYield).toBeCloseTo(8.55 / 180, 12);
     expect(v.multiples.noiGrowth).toBeCloseTo(noi / 4_626_974 - 1, 12); // 6.2%
     expect(v.multiples.ffoGrowth).toBeCloseTo(ffo / (2_367_559 + 1_265_340 + 75_818 + (2_725_765 - 2_367_559)) - 1, 12); // −4.3%

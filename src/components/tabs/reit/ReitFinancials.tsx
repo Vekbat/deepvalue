@@ -33,10 +33,12 @@ export function ReitFinancials() {
   const linesTitle =
     ffo.ok && income !== null && income > 0 && ffo.ffo !== null
       ? `FFO is ${(ffo.ffo / income).toFixed(1)} times net income to common over ${results.period?.isLtm ? "the last twelve months" : (results.period?.label ?? "the latest period")}, once real estate depreciation is added back${
-          reported.perShare !== null && reported.oursPerShare !== null ? `; ${perShare(reported.oursPerShare)} a share and unit against the ${perShare(reported.perShare)} reported` : ""
+          reported.perShare !== null && reported.oursPerShare !== null
+            ? `; ours for fiscal ${reported.fiscalYear ?? "the last year"} is ${perShare(reported.oursPerShare)} a share and unit against the ${perShare(reported.perShare)} reported`
+            : ""
         }`
       : ffo.ok && ffo.ffo !== null
-        ? `FFO is ${perShare(results.valuation.perShare.ffo)} a share and unit over the latest period, from net income to common and real estate depreciation`
+        ? `FFO is ${perShare(results.valuation.perShare.ffoDerived)} a share and unit over the latest period, from net income to common and real estate depreciation`
         : "The REIT lines: NOI, FFO and AFFO";
 
   // The statements' titles say what each shows, from the statements themselves.

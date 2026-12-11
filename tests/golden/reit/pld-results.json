@@ -12,7 +12,7 @@
     "dividendGrowth": 0.04,
     "forecastYears": 5,
     "terminalGrowth": 0.025,
-    "payoutRatio": 0.7553710503657327
+    "payoutRatio": 0.6805585971059414
   },
   "price": 125,
   "period": {
@@ -428,7 +428,9 @@
       ]
     },
     "perShare": {
-      "ffo": 5.34836488377987,
+      "ffo": 5.9363,
+      "ffoDerived": 5.34836488377987,
+      "ffoBasis": "reported",
       "affo": 4.1004338366051085,
       "dividends": 4.04,
       "nav": 108.42252995385729,
@@ -508,7 +510,7 @@
     "impliedCapRate": 0.044734315578909487,
     "claimsAhead": 37272087000,
     "multiples": {
-      "priceToFfo": 23.371629033593212,
+      "priceToFfo": 21.05688728669373,
       "priceToAffo": 30.484579188696735,
       "impliedCapRate": 0.044734315578909487,
       "dividendYield": 0.03232,
@@ -518,7 +520,7 @@
       "ffoGrowth": 0.0008495519631794846,
       "debtToGrossAssets": 0.30882345928709676,
       "netDebtToEbitda": 4.852799270091806,
-      "payoutRatio": 0.7553710503657327,
+      "payoutRatio": 0.6805585971059414,
       "affoPayoutRatio": 0.9852615993786785
     },
     "dividendDiscount": {
@@ -527,48 +529,48 @@
       "years": [
         {
           "year": 1,
-          "ffoPerShare": 5.562299479131065,
-          "dividend": 4.201600000000001,
+          "ffoPerShare": 6.173752,
+          "dividend": 4.2016,
           "discountFactor": 0.9189740573623606,
-          "presentValue": 3.861161399413695
+          "presentValue": 3.861161399413694
         },
         {
           "year": 2,
-          "ffoPerShare": 5.784791458296308,
-          "dividend": 4.369664000000001,
+          "ffoPerShare": 6.420702080000001,
+          "dividend": 4.369664,
           "discountFactor": 0.8445133181050393,
-          "presentValue": 3.6902394436441393
+          "presentValue": 3.6902394436441384
         },
         {
           "year": 3,
-          "ffoPerShare": 6.01618311662816,
+          "ffoPerShare": 6.677530163200001,
           "dividend": 4.5444505600000005,
           "discountFactor": 0.7760858304355377,
           "presentValue": 3.526883686730845
         },
         {
           "year": 4,
-          "ffoPerShare": 6.256830441293287,
-          "dividend": 4.726228582400001,
+          "ffoPerShare": 6.944631369728001,
+          "dividend": 4.7262285824,
           "discountFactor": 0.7132027444567831,
-          "presentValue": 3.3707591958977723
+          "presentValue": 3.3707591958977714
         },
         {
           "year": 5,
-          "ffoPerShare": 6.507103658945018,
+          "ffoPerShare": 7.2224166245171215,
           "dividend": 4.915277725696001,
           "discountFactor": 0.6554148197954208,
           "presentValue": 3.2215458648314903
         }
       ],
-      "terminalDividend": 5.038159668838401,
-      "terminalValue": 79.75557493807821,
-      "presentValueOfTerminal": 52.27298577572071,
-      "perShare": 69.94357536623866
+      "terminalDividend": 5.0381596688384,
+      "terminalValue": 79.7555749380782,
+      "presentValueOfTerminal": 52.272985775720706,
+      "perShare": 69.94357536623865
     },
     "payout": {
-      "used": 0.7553710503657327,
-      "today": 0.7553710503657327
+      "used": 0.6805585971059414,
+      "today": 0.6805585971059414
     },
     "capRate": {
       "byCapRate": [
@@ -700,14 +702,28 @@
     }
   },
   "dividendDiscountRange": {
-    "low": 60.319201633757075,
+    "low": 60.31920163375707,
     "high": 83.19150296447008
   },
   "reportedFfo": {
     "ffo": 5680000000,
-    "perShare": null,
+    "perShare": 5.9363,
+    "source": {
+      "value": 5.9363,
+      "source": {
+        "kind": "derived",
+        "formula": "NAREIT defined FFO attributable to common stockholders and unitholders 5,680m (\"NAREIT defined FFO attributable to common stockholders/unitholders $ 5,680\") ÷ 956.8m diluted weighted shares and units (\"Weighted average common shares outstanding Diluted 956,832\"): 10-K for fiscal 2025 (0001193125-26-051453), which prints FFO in dollars and no figure a share"
+      }
+    },
+    "basis": "computed",
+    "fiscalYear": 2025,
+    "accession": "0001193125-26-051453",
+    "url": "https://www.sec.gov/Archives/edgar/data/1045609/000119312526051453/pld-20251231.htm",
+    "reason": null,
     "oursPerShare": 5.34836488377987,
-    "gapPerShare": null
+    "oursPeriodPerShare": 5.34836488377987,
+    "gapPerShare": -0.5879351162201303,
+    "gapShare": -0.0990406677930917
   },
   "baseOnly": false,
   "headline": {

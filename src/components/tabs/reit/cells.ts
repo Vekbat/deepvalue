@@ -5,6 +5,7 @@ import type { SheetCell } from "@/components/ui/Sheet";
 import type { CompanyFinancials, SourcedValue } from "@/data/model";
 import type { FigureKind } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
+import { filingTextSource } from "@/workspace/kinds/reit";
 import { figureSource } from "@/workspace/tables/statements";
 import type { Term } from "@/workspace/terms";
 
@@ -51,6 +52,12 @@ export function filedCell(
     decimals: options.decimals,
     source: options.negate && value.value !== 0 ? withNote(source, "Shown with its sign reversed: it is taken off") : source,
   };
+}
+
+/** A figure read from the words of a 10-K (FFO as the company reports it): its source names that filing. */
+export function filingTextCell(company: CompanyFinancials, value: SourcedValue | null | undefined, filing: { url: string | null; accession: string | null } | null, kind: FigureKind, missing: string): SheetCell {
+  if (!value || !finite(value.value)) return { value: null, kind, source: { kind: "missing", reason: missing } };
+  return { value: scaled(value.value, kind), kind, source: filingTextSource(company, value, filing, missing) };
 }
 
 /** A figure computed by the model on the settings in use, with its arithmetic where given; missing (with the reason) when not finite. */

@@ -68,8 +68,8 @@ export function ReitOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
   const period = results.period;
   const ps = results.valuation.perShare;
   const figuresTitle =
-    ps.ffo !== null && ps.affo !== null
-      ? `${name} earned ${perShare(ps.ffo)} of FFO and about ${perShare(ps.affo)} of AFFO a share and unit over ${period?.isLtm ? "the last twelve months" : (period?.label ?? "the latest period")}`
+    ps.ffoDerived !== null && ps.affo !== null
+      ? `${name} earned ${perShare(ps.ffoDerived)} of FFO and about ${perShare(ps.affo)} of AFFO a share and unit over ${period?.isLtm ? "the last twelve months" : (period?.label ?? "the latest period")}`
       : "Headline figures";
 
   return (

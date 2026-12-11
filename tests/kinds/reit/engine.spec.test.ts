@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { MarketQuote } from "@/data/providers/types";
+import { sectorOf } from "@/data/sector";
 import { KindDeal } from "@/data/precedents/kinds/types";
 import { reitPeerFigures, reitSpec, reitSubtype, CAP_RATE_CAP, CAP_RATE_FLOOR, SUBTYPES } from "@/workspace/kinds/reit";
 import type { KindContext, KindPeerFigures } from "@/workspace/kinds/types";
@@ -199,12 +200,37 @@ describe("checks and the pages' figures", () => {
     expect(reitSpec.filingCheckFigures.find((figure) => figure.id === "rentalRevenue")!.read(base)).toBeNull();
   });
 
+  it("uses the 10-K's FFO a share for its last fiscal year only, and the derived figure where the 10-K prints none", () => {
+    const printed = run(spgCompany(), quote(180), bare("SPG", "Retail REITs"));
+    expect(printed.results.valuation.perShare.ffoBasis).toBe("reported");
+    expect(printed.defaults.notes.join(" ")).toContain("use FFO per share as the 10-K reports it for fiscal 2025: $12.34 (as printed; 0001104659-26-019419). Ours for the same year is $10.22");
+    // Crown Castle's 10-K prints no FFO: the derived figure, and the note says why.
+    // (The fixture's own tagged FFO lines are taken off: a filing that tags FFO would be read.)
+    const none = spgCompany();
+    const lines = sectorOf(none.sector, "reit")!;
+    none.identity = { ...none.identity, ticker: "CCI" };
+    none.sector = { ...lines, annual: lines.annual.map((year) => ({ ...year, reportedFfo: null, reportedFfoPerShare: null })) };
+    const cci = run(none, quote(180), bare("CCI", "Telecom Tower REITs"));
+    expect(cci.results.valuation.perShare.ffoBasis).toBe("derived");
+    expect(cci.results.reportedFfo).toMatchObject({ perShare: null, basis: "none" });
+    expect(cci.defaults.notes.join(" ")).toContain("use our derived FFO per share and unit: The 10-K prints no FFO or AFFO");
+    // A 10-K figure for a year that is not the company's last is not used.
+    const later = spgCompany();
+    const block = sectorOf(later.sector, "reit")!;
+    later.sector = { ...block, annual: block.annual.slice(0, -1).map((year) => ({ ...year, reportedFfo: null, reportedFfoPerShare: null })) };
+    const stale = run(later, quote(180), bare("SPG", "Retail REITs"));
+    expect(stale.results.valuation.perShare.ffoBasis).toBe("derived");
+    expect(stale.results.reportedFfo.reason).toContain("is for fiscal 2025, not the last fiscal year");
+  });
+
   it("gives memo facts in groups, and the first page P/FFO in the P/E column", () => {
     const company = spgCompany();
     const { results } = run(company, quote(180), bare("SPG", "Retail REITs"));
     const facts = reitSpec.memoFacts(results, company, quote(180));
     expect(new Set(facts.map((fact) => fact.group))).toEqual(new Set(["Valuation", "Earnings", "Balance sheet", "Assumptions"]));
-    expect(facts.find((fact) => fact.label === "FFO per share as reported")?.value).toContain("$12.34");
+    const reported = facts.find((fact) => fact.label === "FFO per share as reported (fiscal 2025)");
+    expect(reported?.value).toContain("$12.34; ours for the year $10.22 (-17.2%)");
+    expect(reported?.source).toBeDefined();
     const share = reitSpec.shareFigures(company, results, quote(180));
     expect(share.priceEarnings).toBe(results.valuation.multiples.priceToFfo);
     expect(share.returnOnEquity).toEqual(expect.any(Number));
