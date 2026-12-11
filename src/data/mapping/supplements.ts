@@ -78,10 +78,11 @@ export interface SupplementRule {
   /** Why the rule exists, citing the filing (form, date, accession) that shows it. */
   why: string;
   /**
-   * Read from another registrant's filings instead of the company's own: the parent whose segment stands in for
-   * a spun-off company's years before the spin (see SEGMENT_PREDECESSORS).
+   * Read from another registrant's filings instead of the company's own: by default the parent whose segment stands
+   * in for a spun-off company's years before the spin (see SEGMENT_PREDECESSORS); with relation "subsidiary", a
+   * business the company owns, consolidated or not, that files its own reports (Athene Holding for Apollo).
    */
-  from?: { cik: string; name: string };
+  from?: { cik: string; name: string; relation?: "subsidiary" };
   /** Only periods ending on or before this date (a spin-off's history before it reported on its own). */
   through?: string;
   /** Read annual reports only (a parent whose quarters end on other days than the company's). */

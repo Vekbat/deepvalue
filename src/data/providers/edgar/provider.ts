@@ -479,7 +479,7 @@ export class EdgarProvider implements FinancialsProvider {
     for (const entry of applied) if (entry.periods.length) financials.warnings.push(supplementWarning(entry));
     for (const entry of fromStatements.applied) financials.warnings.push(...cashFlowStatementWarnings(entry));
     const segment = SEGMENT_PREDECESSORS[symbol];
-    if (segment && applied.some((entry) => entry.rule.from && entry.periods.length)) {
+    if (segment && applied.some((entry) => entry.rule.from && entry.rule.from.relation !== "subsidiary" && entry.periods.length)) {
       // The gates read this code: the years before the spin are a segment, not full statements.
       financials.warnings.push({ code: "segment-predecessor", severity: "info", message: segment.note });
     }

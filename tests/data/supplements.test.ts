@@ -203,6 +203,34 @@ describe("applying the filing supplements", () => {
     expect(short.applied).toEqual([]);
   });
 
+  it("reads another registrant's filings only for a rule that names it, saying whether it is a subsidiary or a spun-off business", () => {
+    const other: SupplementFiling = {
+      cik: "0000000002",
+      accession: "0000000002-26-000001",
+      form: "10-K",
+      filed: "2026-03-01",
+      facts: [fact("test:BookValueExcludingAoci", undefined, "2025-12-31", 25, "USD")],
+    };
+    const read = [{ concept: "test:BookValueExcludingAoci" }];
+    const label = "book value excluding AOCI";
+    const subsidiary = rule({ line: "sector:ownedInsurerBook", read, label, from: { cik: "0000000002", name: "Owned Life", relation: "subsidiary" } });
+    const spunOff = rule({ line: "sector:ownedInsurerBook", read, label, from: { cik: "0000000002", name: "Owned Life" } });
+    const own = rule({ line: "sector:ownedInsurerBook", read, label });
+    const rowOf = (r: SupplementRule): RawFact | undefined =>
+      applySupplements(companyFacts(), [r], [...filings, other]).facts.facts["us-gaap"]?.DeepValueSector_ownedInsurerBook?.units?.USD?.[0];
+    expect(rowOf(subsidiary)).toMatchObject({
+      val: 25 * M,
+      end: "2025-12-31",
+      accn: other.accession,
+      cik: "0000000002",
+      note: "is the figure of Owned Life, a subsidiary that files its own reports, from Owned Life's own XBRL: book value excluding AOCI",
+    });
+    // The spin-off wording is as before.
+    expect(rowOf(spunOff)?.note).toBe("is Owned Life's figure for the business before it was spun off, from Owned Life's own XBRL: book value excluding AOCI");
+    // The company's own filings do not state the figure, and a rule without "from" never reads another registrant's.
+    expect(rowOf(own)).toBeUndefined();
+  });
+
   it("leaves the input facts as they were", () => {
     const input = companyFacts();
     const copy = JSON.parse(JSON.stringify(input)) as CompanyFactsJson;

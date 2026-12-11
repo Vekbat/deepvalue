@@ -266,6 +266,15 @@ export function ruleValues(rule: SupplementRule, filing: SupplementFiling): Map<
   return result;
 }
 
+/** What a rule's figure is, shown with its source: the company's own filing's, a subsidiary's, or a spun-off business's before the spin. */
+function sourceNote(rule: SupplementRule): string {
+  if (!rule.from) return `is read from the filing's own XBRL instance, which the SEC's company facts leave out: ${rule.label}`;
+  const { name, relation } = rule.from;
+  return relation === "subsidiary"
+    ? `is the figure of ${name}, a subsidiary that files its own reports, from ${name}'s own XBRL: ${rule.label}`
+    : `is ${name}'s figure for the business before it was spun off, from ${name}'s own XBRL: ${rule.label}`;
+}
+
 export interface AppliedSupplement {
   rule: SupplementRule;
   /** Periods the rule's figure now supplies, "start..end" or the date. */
@@ -318,9 +327,7 @@ export function applySupplements(
           fp: null,
           form: filing.form,
           filed: filing.filed,
-          note: rule.from
-            ? `is ${rule.from.name}'s figure for the business before it was spun off, from ${rule.from.name}'s own XBRL: ${rule.label}`
-            : `is read from the filing's own XBRL instance, which the SEC's company facts leave out: ${rule.label}`,
+          note: sourceNote(rule),
           concept: { taxonomy: "filing", tag: rule.read.map(describeRead).join(" + ").replace("+ −", "−") },
         });
         periods.set(key, period);
