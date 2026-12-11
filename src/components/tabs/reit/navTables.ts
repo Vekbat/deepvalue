@@ -8,9 +8,9 @@
 
 import type { SheetCell, SheetColumn, SheetRow } from "@/components/ui/Sheet";
 import type { CompanyFinancials } from "@/data/model";
-import { netOtherClaims, type NavGrid } from "@/engines/reit";
+import { netOtherClaims, type EvGrid, type NavGrid } from "@/engines/reit";
 import type { ReitResults, ReitSettings } from "@/workspace/kinds/reit";
-import { percent } from "@/workspace/format";
+import { millions, percent } from "@/workspace/format";
 import { tape, term } from "@/workspace/terms";
 import { derivedCell, filedCell, finite, MILLION, missingCell, modelCell } from "./cells";
 
@@ -575,3 +575,26 @@ export function ladderRows(results: ReitResults, company: CompanyFinancials): Sh
   ];
 }
 
+
+// ── EV/EBITDA, where it leads ───────────────────────────────────────────────
+
+export function evGridColumns(grid: EvGrid): SheetColumn[] {
+  return grid.multiples.map((multiple, j) => ({ key: `m${j}`, label: `${multiple.toFixed(1)}x`, base: Math.abs(multiple - grid.median) < 1e-9 }));
+}
+
+/** Value per share and unit across a turn or two of EV/EBITDA either side of the peers' median, and EBITDA ±5%. */
+export function evGridRows(grid: EvGrid, ebitda: number): SheetRow[] {
+  return grid.ebitdaChanges.map((change, i) => ({
+    key: `e${Math.round(change * 100)}`,
+    label: Math.abs(change) < 1e-9 ? "EBITDA for real estate" : `EBITDA ${change > 0 ? "+" : "−"}${percent(Math.abs(change), 0)}`,
+    style: Math.abs(change) < 1e-9 ? "total" : undefined,
+    cells: grid.multiples.map((multiple, j) => ({
+      ...modelCell(
+        grid.perShare[i]?.[j] ?? null,
+        "perShare",
+        `(${multiple.toFixed(1)}x × EBITDA ${millions((ebitda * (1 + change)) / MILLION)} million − debt, preferred and other claims net of cash) ÷ shares and units`,
+      ),
+      base: Math.abs(multiple - grid.median) < 1e-9 && Math.abs(change) < 1e-9,
+    })),
+  }));
+}

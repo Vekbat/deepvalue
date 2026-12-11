@@ -6,8 +6,18 @@ import { Notice } from "@/components/ui/Notice";
 import { PageIndex } from "@/components/ui/PageIndex";
 import { Sheet } from "@/components/ui/Sheet";
 import { moneyUnit, percent, perShare, priceAttribution } from "@/workspace/format";
-import { capRateColumns, gridRows, impliedCapRateRows, LADDER_COLUMNS, ladderRows, leverageRows } from "./navTables";
+import { evGrid } from "@/engines/reit";
+import { capRateColumns, evGridColumns, evGridRows, gridRows, impliedCapRateRows, LADDER_COLUMNS, ladderRows, leverageRows } from "./navTables";
 import { useReit } from "./useReit";
+
+function evTitle(grid: NonNullable<ReturnType<typeof evGrid>>): string {
+  const row = grid.perShare[1] ?? [];
+  const low = row[0];
+  const high = row.at(-1);
+  return low !== null && low !== undefined && high !== null && high !== undefined
+    ? `Two turns of EV/EBITDA either side of the peers' median move value from ${perShare(low)} to ${perShare(high)} a share`
+    : "Value per share by EV/EBITDA multiple";
+}
 
 /** The kind's tool: the cap rate the price implies, NAV across cap rates and NOI growth, leverage and the debt ladder. */
 export function ReitCapRate() {
@@ -18,7 +28,18 @@ export function ReitCapRate() {
   const grid = valuation.capRate.grid;
 
   const tables = useMemo(() => {
-    const of = (r: typeof results) => ({ implied: impliedCapRateRows(r, quote, company), grid: gridRows(r.valuation.capRate.grid, r.settings, r.valuation.nav.reason), leverage: leverageRows(r, company), ladder: ladderRows(r, company) });
+    const evOf = (r: typeof results) => (r.settings.lead === "evToEbitda" ? evGrid(r.valuation.comps.evToEbitda?.statistics.median ?? null, r.figures.ebitda, r.valuation.claimsAhead, r.valuation.claims?.sharesAndUnits ?? null) : null);
+    const of = (r: typeof results) => {
+      const ev = evOf(r);
+      return {
+        implied: impliedCapRateRows(r, quote, company),
+        grid: gridRows(r.valuation.capRate.grid, r.settings, r.valuation.nav.reason),
+        ev,
+        evRows: ev && r.figures.ebitda !== null ? evGridRows(ev, r.figures.ebitda) : null,
+        leverage: leverageRows(r, company),
+        ladder: ladderRows(r, company),
+      };
+    };
     return { now: of(results), before: previousResults ? of(previousResults) : null };
   }, [results, previousResults, quote, company]);
   const { now, before } = tables;
@@ -58,8 +79,20 @@ export function ReitCapRate() {
         </div>
       </Exhibit>
 
+      {now.ev && now.evRows && (
+        <Exhibit
+          id="caprate-ev"
+          title={evTitle(now.ev)}
+          description={`EV/EBITDA leads this REIT's value. Value per share and unit at a turn or two either side of the peers' median multiple, ${now.ev.median.toFixed(1)}x, and with EBITDA for real estate 5% lower or higher. ${results.evToEbitdaPeers.note}`}
+          source={source}
+        >
+          <Sheet id="caprate-ev" caption="Value per share by EV/EBITDA multiple and EBITDA" columns={evGridColumns(now.ev)} rows={now.evRows} previousRows={before?.evRows ?? undefined} />
+        </Exhibit>
+      )}
+
       <PageIndex
         items={[
+          ...(now.ev ? [{ id: "caprate-ev", label: "EV/EBITDA" }] : []),
           { id: "caprate-grid", label: "Cap rate and NOI growth" },
           { id: "caprate-leverage", label: "Leverage" },
           { id: "caprate-ladder", label: "Debt maturities" },

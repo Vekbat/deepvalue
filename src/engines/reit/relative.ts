@@ -55,3 +55,28 @@ export function capRateRange(values: (number | null | undefined)[], navAt: (capR
 }
 
 export const median = (values: (number | null | undefined)[]): number | null => statistics(values)?.median ?? null;
+
+/** The EV/EBITDA sensitivity: steps of a turn either side of the peers' median, and EBITDA moved either way. */
+export const EV_GRID_TURNS = [-2, -1, 0, 1, 2];
+export const EV_GRID_EBITDA = [-0.05, 0, 0.05];
+
+export interface EvGrid {
+  /** The peers' median EV/EBITDA, the grid's middle column. */
+  median: number;
+  multiples: number[];
+  ebitdaChanges: number[];
+  /** Value per share and unit: rows are the EBITDA changes, columns the multiples. */
+  perShare: (number | null)[][];
+}
+
+/** Value per share at each multiple and EBITDA change: (multiple × EBITDA × (1 + change) − claims ahead) ÷ shares and units. */
+export function evGrid(median: number | null, ebitda: number | null, claimsAhead: number | null, sharesAndUnits: number | null): EvGrid | null {
+  if (!finite(median) || median <= 0 || !finite(ebitda) || ebitda <= 0 || !finite(claimsAhead) || !finite(sharesAndUnits) || sharesAndUnits <= 0) return null;
+  const multiples = EV_GRID_TURNS.map((turn) => median + turn).filter((multiple) => multiple > 0);
+  return {
+    median,
+    multiples,
+    ebitdaChanges: EV_GRID_EBITDA,
+    perShare: EV_GRID_EBITDA.map((change) => multiples.map((multiple) => (multiple * ebitda * (1 + change) - claimsAhead) / sharesAndUnits)),
+  };
+}

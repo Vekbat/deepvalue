@@ -11,6 +11,8 @@ import { REIT_REPORTED_FFO } from "@/data/sector/text/reitFfo";
 import { capRateDefault, evToEbitdaPeersOf, HEALTH_CARE_SEGMENTS, MIN_CAP_RATE_PEERS, readReit, reitSpec, RUN_RATE_THRESHOLD, SHRINKING_NOI, SUBTYPES } from "@/workspace/kinds/reit";
 import { reitFilingText } from "../../../scripts/precedents/reit";
 import { meaningful, MEANINGFUL_MULTIPLE } from "@/components/tabs/reit/cells";
+import { evGridColumns, evGridRows } from "@/components/tabs/reit/navTables";
+import { enterpriseRange, evGrid } from "@/engines/reit";
 
 const cachedFiling = (url: string): string | null => {
   const path = join(process.env.EDGAR_CACHE_DIR ?? join(homedir(), "deepvalue-work", "edgar-cache"), `${createHash("sha256").update(url).digest("hex").slice(0, 32)}.json`);
@@ -235,5 +237,25 @@ describe("P/FFO and P/AFFO above 40x", () => {
     expect(meaningful(cell(40), "priceToAffo").value).toBe(40);
     expect(meaningful(cell(95), "evToEbitda").value).toBe(95);
     expect(MEANINGFUL_MULTIPLE).toBe(40);
+  });
+});
+
+describe("the EV/EBITDA sensitivity on the Cap rate tab", () => {
+  it("values each share at two turns either side of the peers' median and EBITDA ±5%, the same arithmetic as the comparables", () => {
+    const grid = evGrid(20, 1000, 4000, 100)!;
+    expect(grid.multiples).toEqual([18, 19, 20, 21, 22]);
+    expect(grid.perShare[1]![2]).toBe((20 * 1000 - 4000) / 100);
+    expect(grid.perShare[2]![0]).toBeCloseTo((18 * 1050 - 4000) / 100, 9);
+    expect(evGrid(null, 1000, 4000, 100)).toBeNull();
+    const columns = evGridColumns(grid);
+    expect(columns.filter((column) => column.base).map((column) => column.label)).toEqual(["20.0x"]);
+    const rows = evGridRows(grid, 1000e6);
+    expect(rows.map((row) => row.label)).toEqual(["EBITDA −5%", "EBITDA for real estate", "EBITDA +5%"]);
+    expect(rows[1]!.cells![2]).toMatchObject({ value: 160, base: true });
+  });
+
+  it("matches the comparables' EV/EBITDA median value where it leads", () => {
+    const range = enterpriseRange([18, 20, 22], 1000, 4000, 100)!;
+    expect(evGrid(range.statistics.median, 1000, 4000, 100)!.perShare[1]![2]).toBeCloseTo(range.mid, 12);
   });
 });
