@@ -159,6 +159,11 @@ export const TARGETS: Record<BaseSupplementLine, Target> = {
     ],
     pick: "first",
   },
+  // Payments are filed positive, as in the filings; the mapping reads these tags as outflows.
+  debtIssued: { tag: "ProceedsFromIssuanceOfLongTermDebt", unit: "USD", tags: ["ProceedsFromIssuanceOfLongTermDebt", "ProceedsFromIssuanceOfDebt", "ProceedsFromIssuanceOfSeniorLongTermDebt", "ProceedsFromDebtNetOfIssuanceCosts"], pick: "first" },
+  debtRepayment: { tag: "RepaymentsOfLongTermDebt", unit: "USD", tags: ["RepaymentsOfLongTermDebt", "RepaymentsOfDebt", "RepaymentsOfSeniorDebt"], pick: "first" },
+  commonStockRepurchased: { tag: "PaymentsForRepurchaseOfCommonStock", unit: "USD", tags: ["PaymentsForRepurchaseOfCommonStock"], pick: "first" },
+  dividendsPaid: { tag: "PaymentsOfDividends", unit: "USD", tags: ["PaymentsOfDividends", "PaymentsOfDividendsCommonStock", "PaymentsOfOrdinaryDividends"], pick: "first" },
   sharesOutstanding: { tag: "CommonStockSharesOutstanding", unit: "shares", tags: ["CommonStockSharesOutstanding"], pick: "first" },
   fxEffectOnCash: {
     tag: "EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
