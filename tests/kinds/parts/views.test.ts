@@ -201,13 +201,15 @@ describe("every parts company's tables", () => {
     expect(byTicker("ARES").results.priceImplied!.caveat).toBeNull();
   });
 
-  it("label APO's and KKR's P/FRE cross-check as including their insurers, and leave BX's and Ares's as P / FRE", () => {
-    expect(byTicker("APO").results.crossCheck.label).toBe("P / FRE (price includes Athene)");
-    expect(byTicker("KKR").results.crossCheck.label).toBe("P / FRE (price includes Global Atlantic)");
+  it("label every manager's P/FRE cross-check with the insurers its prices carry: APO's and KKR's own, and the peers' for BX and Ares", () => {
+    expect(byTicker("APO").results.crossCheck.label).toBe("P / FRE (price includes Athene, KKR's Global Atlantic)");
+    expect(byTicker("KKR").results.crossCheck.label).toBe("P / FRE (price includes Global Atlantic, APO's Athene)");
     expect(byTicker("APO").results.crossCheck.note).toMatch(/APO's price pays for Athene as well as its fee business, so its own price ÷ fee-related earnings is not a fee multiple/);
-    expect(crossCheckRows(byTicker("APO").results)[0]!.label).toBe("P / FRE of the other managers (price includes Athene)");
-    expect(byTicker("BX").results.crossCheck.label).toBe("P / FRE");
-    expect(byTicker("ARES").results.crossCheck.label).toBe("P / FRE");
+    expect(crossCheckRows(byTicker("APO").results)[0]!.label).toBe("P / FRE of the other managers (price includes Athene, KKR's Global Atlantic)");
+    for (const ticker of ["BX", "ARES"]) {
+      expect(byTicker(ticker).results.crossCheck.label, ticker).toBe("P / FRE (KKR's price includes Global Atlantic, APO's Athene)");
+      expect(byTicker(ticker).results.crossCheck.note, ticker).toMatch(/KKR's and APO's prices pay for Global Atlantic and Athene as well as their fee businesses: each P\/FRE is a whole-company price over fee earnings/);
+    }
   });
 
   it("put each benchmark peer's figure beside its price date", () => {

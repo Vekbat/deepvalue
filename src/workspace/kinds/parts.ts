@@ -1029,6 +1029,10 @@ export interface PartsCrossCheck {
   note: string;
 }
 
+/** The insurer each alternative manager owns, whose value its price carries beside its fee business. */
+const MANAGER_INSURERS: Record<string, string> = { APO: "Athene", KKR: "Global Atlantic" };
+const listWords = (items: string[]): string => (items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
+
 function crossCheckOf(ticker: string, family: PartsFamily, own: PartsOwnFigures, price: number | null, context: KindContext, insurer: string | null = null): PartsCrossCheck {
   const atPrice = figuresAtPrice(own, price);
   const peers = Object.values(context.reference.peerFigures)
@@ -1037,10 +1041,19 @@ function crossCheckOf(ticker: string, family: PartsFamily, own: PartsOwnFigures,
   const column = (id: string): (number | null)[] => peers.map((peer) => peer.figures[id] ?? null);
   if (family === "altManager") {
     const fre = peerRange(column("priceToFre"), own.feeEarningsPerShare);
-    const includes = insurer
-      ? ` ${ticker}'s price pays for ${insurer} as well as its fee business, so its own price ÷ fee-related earnings is not a fee multiple, and the range is a check on the whole, not the fee business.`
-      : "";
-    const label = insurer ? `P / FRE (price includes ${insurer})` : "P / FRE";
+    // Every manager's P/FRE is a whole-company price over fee earnings: where a price pays for an owned insurer too (its own,
+    // or a peer's in the range), the label says so.
+    const peerInsurers = peers.filter((peer) => MANAGER_INSURERS[peer.ticker.toUpperCase()] && peer.figures.priceToFre != null).map((peer) => [peer.ticker.toUpperCase(), MANAGER_INSURERS[peer.ticker.toUpperCase()]!]);
+    const peerWords = peerInsurers.map(([t, name], i) => (i === 0 && !insurer ? `${t}'s price includes ${name}` : `${t}'s ${name}`)).join(", ");
+    const words = [insurer ? `price includes ${insurer}` : "", peerWords].filter(Boolean).join(", ");
+    const includes =
+      (insurer ? ` ${ticker}'s price pays for ${insurer} as well as its fee business, so its own price ÷ fee-related earnings is not a fee multiple.` : "") +
+      (peerInsurers.length
+        ? ` ${listWords(peerInsurers.map(([t]) => `${t}'s`))} ${peerInsurers.length === 1 ? "price pays" : "prices pay"} for ${listWords(peerInsurers.map(([, name]) => name))} as well as ${peerInsurers.length === 1 ? "its" : "their"} fee business${peerInsurers.length === 1 ? "" : "es"}: each P/FRE is a whole-company price over fee earnings, and the range is a check on the whole, not the fee business.`
+        : insurer
+          ? " The range is a check on the whole, not the fee business."
+          : "");
+    const label = words ? `P / FRE (${words})` : "P / FRE";
     if (fre) return { method: "priceToFre", label, own: atPrice, peers, range: fre, note: `The other managers' price to fee-related earnings, lower to upper quartile of ${fre.statistics.count}.${includes}` };
     const pe = peerRange(column("priceEarnings"), own.earningsPerShare);
     if (pe) return { method: "priceEarnings", label: "P / E", own: atPrice, peers, range: pe, note: `Too few managers have a P/FRE: their P/E, lower to upper quartile of ${pe.statistics.count}.` };

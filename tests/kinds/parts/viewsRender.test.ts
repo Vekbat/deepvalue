@@ -50,10 +50,13 @@ describe("the parts views render", () => {
     expect(page(data, "dcf")).toContain("The sum is not a floor");
   });
 
-  it("keep the words of APO's cross-check label in its titles (P/FRE (price includes Athene))", async () => {
+  it("keep the words of each manager's cross-check label in its titles (APO: P/FRE (price includes Athene, KKR's Global Atlantic); BX: whose peers' prices include insurers)", async () => {
     const { data } = await partsCase("APO");
-    expect(page(data, "dcf")).toContain("P/FRE (price includes Athene) puts Apollo");
-    expect(page(data, "comps")).toContain("P/FRE (price includes Athene), which puts");
+    // The page's text drops apostrophes.
+    expect(page(data, "dcf")).toContain("P/FRE (price includes Athene, KKR s Global Atlantic) puts Apollo");
+    expect(page(data, "comps")).toContain("P/FRE (price includes Athene, KKR s Global Atlantic), which puts");
+    const bx = await partsCase("BX");
+    expect(page(bx.data, "dcf")).toContain("P/FRE (KKR s price includes Global Atlantic, APO s Athene) puts Blackstone");
   });
 
   it("give Berkshire its holdings and float on the fourth tab, and the managers a fee business LBO", async () => {
