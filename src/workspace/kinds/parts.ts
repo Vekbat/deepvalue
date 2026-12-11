@@ -151,6 +151,8 @@ export interface BenchmarkGroup {
   reference?: BenchmarkId;
   /** A peer whose saved figure of this name is set is left out of the median, for the reason given (its figure carries value the parts leave out). */
   leaveOutWhere?: { figure: string; why: (ticker: string) => string };
+  /** What a peer's figure carries that the parts do not count, by ticker: shown beside its figure wherever it is read. */
+  caveats?: Record<string, string>;
 }
 
 /**
@@ -160,6 +162,17 @@ export interface BenchmarkGroup {
 /** The peer figure a manager saves (1) while an insurer it owns is valued at nothing (KKR's Global Atlantic); absent otherwise. */
 export const OWNED_INSURER_AT_NOTHING = "ownedInsurerAtNothing";
 
+/**
+ * What a manager's price-implied FRE multiple carries beyond its fee business, because the parts value something at less
+ * than the market does: shown beside the figure wherever it is read. KKR's is an upper bound while Global Atlantic is valued
+ * at nothing (its own implied multiple is labelled so on its page).
+ */
+export const IMPLIED_MULTIPLE_CAVEATS: Record<string, string> = {
+  BX: "includes its recurring carry: the realized-carry part is off by default, so the price's value for that stream is in the fee multiple",
+  APO: "includes Athene's premium over book: Athene is valued at book, no premium, so whatever the price pays above book is in the fee multiple",
+  KKR: "an upper bound: its price includes Global Atlantic, valued at nothing here, so the fee multiple carries Global Atlantic's value",
+};
+
 export const BENCHMARK_GROUPS: Record<BenchmarkId, BenchmarkGroup> = {
   altManagers: {
     id: "altManagers",
@@ -168,18 +181,20 @@ export const BENCHMARK_GROUPS: Record<BenchmarkId, BenchmarkGroup> = {
     figure: "impliedFeeMultiple",
     figureLabel: "price-implied FRE multiple",
     scale: 1,
-    minimum: 2,
+    // A median of two is a mean, set by whichever is the outlier: below three, the runbook's figure leads (parts round 3).
+    minimum: 3,
     why:
       "The multiple of fee-related earnings each other alternative manager's saved share price implies, given its other parts as this model values them; the company's own is " +
-      "left out, so its price does not set its own value. The traditional managers' figure (the runbook's) is shown beside.",
+      "left out, so its price does not set its own value. With fewer than three, the traditional managers' figure (the runbook's) leads and these are shown beside it as a range.",
     leaveOut: true,
     fallback: "traditionalManagers",
     reference: "traditionalManagers",
     leaveOutWhere: {
       figure: OWNED_INSURER_AT_NOTHING,
       why: (ticker) =>
-        `${ticker} is left out until its owned insurer is valued: its price includes the insurer, which its parts value at nothing, so its implied FRE multiple carries the insurer's value`,
+        `${ticker} is left out until its owned insurer is valued: its price includes the insurer, which its parts value at nothing, so its implied FRE multiple carries the insurer's value and is an upper bound on its own`,
     },
+    caveats: IMPLIED_MULTIPLE_CAVEATS,
   },
   traditionalManagers: {
     id: "traditionalManagers",
@@ -284,6 +299,11 @@ export interface BenchmarkReading {
   basis: string;
   /** Peers with a figure left out of the median, and why (other than the company itself). */
   leftOut: { ticker: string; why: string }[];
+  /** The lowest and highest of the peers' figures, and the spread (high ÷ low − 1); null with none. */
+  range: { low: number; high: number; spread: number } | null;
+  /** The basis without the peers left out, and why they are, for a reading that falls back to another. */
+  core: string;
+  leftWords: string;
 }
 
 const two = (value: number): string => value.toFixed(2);
@@ -318,7 +338,18 @@ export function readBenchmark(id: BenchmarkId, context: KindContext | null): Ben
       ? `Fewer than ${group.minimum} ${group.label.toLowerCase()} have a saved ${group.figureLabel}${values.length ? ` (${listed})` : ""}`
       : `${group.scale !== 1 ? `${group.scale} × ` : ""}the median ${group.figureLabel} of ${values.length} ${group.label.toLowerCase()}, ${two(mid)}x (${listed}${dated})`;
   const leftWords = leftOut.length ? `; ${leftOut.map((x) => x.why).join("; ")}` : "";
-  return { group, values, median: mid, multiple, basis: `${basis}${leftWords}`, leftOut };
+  const figures = values.map((x) => x.value);
+  const range = figures.length ? { low: Math.min(...figures), high: Math.max(...figures), spread: Math.max(...figures) / Math.min(...figures) - 1 } : null;
+  return { group, values, median: mid, multiple, basis: `${basis}${leftWords}`, leftOut, range, core: basis, leftWords };
+}
+
+/** The peers' figures as a range, each with what it carries, where a group falls short of its minimum and is shown beside the one in use. */
+export function rangeWords(reading: BenchmarkReading): string {
+  const g = reading.group;
+  if (!reading.range) return "";
+  const each = reading.values.map((x) => `${x.ticker} ${two(x.value)}x${g.caveats?.[x.ticker] ? ` (${g.caveats[x.ticker]!.split(":")[0]})` : ""}`).join(", ");
+  const span = reading.values.length > 1 ? `${two(reading.range.low)}x to ${two(reading.range.high)}x, a spread of ${(reading.range.spread * 100).toFixed(0)}%` : `${two(reading.range.low)}x`;
+  return `The ${g.label.toLowerCase()}' ${g.figureLabel}s, shown beside as a range and not used (fewer than ${g.minimum}): ${span} (${each}).`;
 }
 
 /** The reading a part's starting multiple comes from: its group's, else the group it falls back to where too few figures are saved. */
@@ -327,7 +358,7 @@ export function startingReading(id: BenchmarkId, context: KindContext | null): B
   const fallback = reading.group.fallback;
   if (reading.multiple !== null || !fallback) return reading;
   const second = readBenchmark(fallback, context);
-  return second.multiple !== null ? { ...second, basis: `${reading.basis}, so ${second.basis.charAt(0).toLowerCase()}${second.basis.slice(1)}` } : reading;
+  return second.multiple !== null ? { ...second, basis: `${reading.core}, so ${second.basis.charAt(0).toLowerCase()}${second.basis.slice(1)}${reading.leftWords}` } : reading;
 }
 
 // ── Settings ─────────────────────────────────────────────────────────────────
@@ -792,6 +823,8 @@ export function partDefault(plan: PartPlan, context: KindContext | null): { sett
     if (reading.multiple !== null) {
       settings.multiple = reading.multiple;
       note += ` ${plan.role === "feeEarnings" ? "FRE multiple" : reading.group.figureLabel} ${times(reading.multiple)}: ${reading.basis}.`;
+      const beside = reading.group.id !== plan.benchmark ? rangeWords(readBenchmark(plan.benchmark, context)) : "";
+      if (beside) note += ` ${beside}`;
     } else if (plan.role === "ownedInsurer") {
       settings.multiple = INSURER_FALLBACK_MULTIPLE;
       note += ` ${reading.basis}: book, no premium (1.00x), until they are saved (the insurer kind saves them; this default reads them once saved).`;
@@ -1053,6 +1086,22 @@ export interface PartsPriceImplied {
   inUse: number | null;
   /** The setting at which the value per share equals the price: the multiple, the turns added to every fee multiple where they differ, or the scale. */
   implied: number;
+  /** What the implied fee multiple carries beyond the fee business, where the parts value something below the market (IMPLIED_MULTIPLE_CAVEATS). */
+  caveat?: string | null;
+}
+
+/**
+ * The caveat on a manager's own implied fee multiple, where it holds on the settings in use: KKR's while an owned insurer
+ * is valued at nothing, Apollo's while Athene is at book or below, Blackstone's while its realized carry is not counted.
+ */
+export function impliedCaveat(ticker: string, valuation: PartsResult<FigureSource>): string | null {
+  const caveat = IMPLIED_MULTIPLE_CAVEATS[ticker.toUpperCase()] ?? null;
+  if (!caveat) return null;
+  const insurer = valuation.parts.find((p) => p.method === "insurer");
+  if (ticker.toUpperCase() === "KKR") return insurer && (!insurer.included || insurer.value === null) ? caveat : null;
+  if (ticker.toUpperCase() === "APO") return insurer?.included && insurer.multiple && insurer.multiple.value <= INSURER_FALLBACK_MULTIPLE ? caveat : null;
+  const realized = valuation.parts.find((p) => p.id === "realizedCarry");
+  return realized && realized.included ? null : caveat;
 }
 
 export function priceImpliedOf(plan: PartsPlan, valuation: PartsResult<FigureSource>, price: number | null): PartsPriceImplied | null {
@@ -1074,6 +1123,9 @@ export function priceImpliedOf(plan: PartsPlan, valuation: PartsResult<FigureSou
   if (!parts.length || base <= 0) return null;
   return { what: "operatingScale", label: "Operating multiples, scaled", parts, base, inUse: 1, implied: 1 + gap / base };
 }
+
+const withCaveat = (implied: PartsPriceImplied | null, ticker: string, valuation: PartsResult<FigureSource>): PartsPriceImplied | null =>
+  implied && implied.what === "feeMultiple" ? { ...implied, caveat: impliedCaveat(ticker, valuation) } : implied;
 
 export interface PartsResults {
   ticker: string;
@@ -1238,7 +1290,8 @@ function evaluateParts(company: CompanyFinancials, quote: MarketQuote | null, se
       .flatMap((p) => {
         const used = settingsFor(p, settings, context).multiple;
         const reading = startingReading(p.benchmark!, context);
-        const shownBeside = BENCHMARK_GROUPS[p.benchmark!].reference;
+        // Beside the group in use: the reference group, or, where the part fell back to it, its own group's figures as a range.
+        const shownBeside = reading.group.id !== p.benchmark ? p.benchmark! : BENCHMARK_GROUPS[p.benchmark!].reference;
         const beside = shownBeside && reading.group.id !== shownBeside ? [{ partId: p.id, reading: readBenchmark(shownBeside, context), used: null, reference: true }] : [];
         return [{ partId: p.id, reading, used }, ...beside];
       }),
@@ -1247,7 +1300,7 @@ function evaluateParts(company: CompanyFinancials, quote: MarketQuote | null, se
     crossCheck: crossCheckOf(ticker, settings.family, own, price, context, ownedInsurerName(plan)),
     own,
     feeLbo: settings.feeLbo ? feeLboOf(plan, settings.feeLbo, valuation) : null,
-    priceImplied: priceImpliedOf(plan, valuation, price),
+    priceImplied: withCaveat(priceImpliedOf(plan, valuation, price), ticker, valuation),
     excluded,
     investmentsBridge: bridge,
     headline: { perShare: valuation.bridge.perShare, method: `Sum of the parts${unvaluedText}`, low: range.low, high: range.high },

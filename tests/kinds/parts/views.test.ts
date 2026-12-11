@@ -154,20 +154,51 @@ describe("every parts company's tables", () => {
     expect(words).toContain("Market less tax on the gain");
   });
 
-  it("show the fee multiple's peers with the company left out, and the traditional managers' figure beside it, not used", () => {
+  it("show the fee multiple's peers with the company left out, and the traditional managers' figure beside it, not used, where three others are saved", () => {
     const bx = byTicker("BX");
-    // The other managers' implied multiples as the loader hands them over once saved (made up here; the saved ones are checked below).
+    // The other managers' implied multiples as the loader hands them over once saved, none flagged (made up here; the saved ones are checked below).
     const figures = { BX: 21.6, KKR: 14.5, APO: 15.8, ARES: 16.2 };
     const benchmarks = { ...bx.data.context.reference.benchmarks };
     for (const [t, x] of Object.entries(figures)) benchmarks[t] = { ticker: t, figures: { impliedFeeMultiple: x }, priceAsOf: "2026-12-08", from: { impliedFeeMultiple: { file: "kind-peer-figures.json", priceAsOf: "2026-12-08" } } };
-    const context = { ...bx.data.context, reference: { ...bx.data.context.reference, benchmarks } };
+    const peerFigures = Object.fromEntries(Object.entries(bx.data.context.reference.peerFigures).map(([t, p]) => [t, { ...p, figures: { ...p.figures, ownedInsurerAtNothing: null } }]));
+    const context = { ...bx.data.context, reference: { ...bx.data.context.reference, benchmarks, peerFigures } };
     const results = partsSpec.evaluate(bx.snapshot.financials, bx.snapshot.quote, partsSpec.defaults(bx.snapshot.financials, bx.snapshot.quote, context).settings, context);
     const tables = benchmarkTables(results, benchmarks);
     const alt = tables.find((t) => t.id === "parts-comps-benchmark-altManagers")!;
     expect(alt.rows.find((row) => row.key === "BX")!.cells![0]!.display).toBe("Left out");
+    expect(alt.rows.find((row) => row.key === "KKR")!.label).toBe("KKR: an upper bound");
+    expect(alt.rows.find((row) => row.key === "median")!.cells![0]!.value).toBeCloseTo(15.8, 9);
     const reference = tables.find((t) => t.id === "parts-comps-benchmark-traditionalManagers-reference")!;
     expect(reference.title).toMatch(/^For reference, 17\.18x: 1\.5 times the median EV\/EBITDA of 4 traditional asset managers \(the runbook's figure\), not used$/);
     expect(reference.rows.find((row) => row.key === "used")).toBeUndefined();
+  });
+
+  it("with fewer than three others saved, lead on the traditional managers' 17.18x and show the others' implied multiples beside it as a range, each labelled", () => {
+    for (const ticker of ["BX", "APO", "ARES"]) {
+      const c = byTicker(ticker);
+      const tables = benchmarkTables(c.results, c.data.context.reference.benchmarks);
+      const used = tables.find((t) => t.id === "parts-comps-benchmark-traditionalManagers")!;
+      expect(used.title, ticker).toMatch(/on 17\.18x: 1\.5 times the median EV\/EBITDA of 4 traditional asset managers$/);
+      const range = tables.find((t) => t.id === "parts-comps-benchmark-altManagers-reference")!;
+      expect(range.title, ticker).toMatch(/^Beside it, not used: other alternative managers' price-implied FRE multiples, \d+\.\d\dx to \d+\.\d\dx \(a spread of \d+%\), fewer than 3$/);
+      expect(range.rows.map((row) => row.key), ticker).toEqual(expect.arrayContaining(["low", "high", "spread"]));
+      expect(range.rows.find((row) => row.key === "median"), ticker).toBeUndefined();
+      expect(range.rows.find((row) => row.key === ticker)!.cells![0]!.display).toBe("Left out");
+      expect(range.rows.find((row) => row.key === "KKR")!.cells![0]!.display).toBe("Left out");
+    }
+    const bx = benchmarkTables(byTicker("BX").results, byTicker("BX").data.context.reference.benchmarks).find((t) => t.id === "parts-comps-benchmark-altManagers-reference")!;
+    expect(bx.rows.find((row) => row.key === "APO")!.label).toBe("APO: includes Athene's premium over book");
+    expect(bx.rows.find((row) => row.key === "ARES")!.label).toBe("ARES");
+    const ares = benchmarkTables(byTicker("ARES").results, byTicker("ARES").data.context.reference.benchmarks).find((t) => t.id === "parts-comps-benchmark-altManagers-reference")!;
+    expect(ares.rows.find((row) => row.key === "BX")!.label).toBe("BX: includes its recurring carry");
+    // KKR still reads the other three, and its own implied multiple is labelled an upper bound.
+    const kkr = byTicker("KKR");
+    expect(benchmarkTables(kkr.results, kkr.data.context.reference.benchmarks).some((t) => t.id === "parts-comps-benchmark-altManagers")).toBe(true);
+    expect(kkr.results.priceImplied!.caveat).toMatch(/^an upper bound/);
+    expect(impliedRows(kkr.results, kkr.snapshot.quote).find((row) => row.key === "implied")!.label).toMatch(/\(an upper bound\)$/);
+    expect(byTicker("APO").results.priceImplied!.caveat).toMatch(/^includes Athene's premium over book/);
+    expect(byTicker("BX").results.priceImplied!.caveat).toMatch(/^includes its recurring carry/);
+    expect(byTicker("ARES").results.priceImplied!.caveat).toBeNull();
   });
 
   it("label APO's and KKR's P/FRE cross-check as including their insurers, and leave BX's and Ares's as P / FRE", () => {
@@ -182,15 +213,15 @@ describe("every parts company's tables", () => {
   it("put each benchmark peer's figure beside its price date", () => {
     const bx = byTicker("BX");
     const tables = benchmarkTables(bx.results, bx.data.context.reference.benchmarks);
-    const alt = tables.find((t) => t.id === "parts-comps-benchmark-altManagers")!;
+    const alt = tables.find((t) => t.id === "parts-comps-benchmark-altManagers-reference")!;
     for (const ticker of ["APO", "ARES"]) expect(alt.rows.find((row) => row.key === ticker)?.cells?.[1]?.text, ticker).toMatch(/\d{4}/);
-    // KKR is left out of the others' medians while Global Atlantic is valued at nothing, and its row says why.
+    // KKR is left out of the others' figures while Global Atlantic is valued at nothing, and its row says why.
     const kkr = alt.rows.find((row) => row.key === "KKR")?.cells?.[0];
     expect(kkr?.display).toBe("Left out");
     expect(JSON.stringify(kkr?.source)).toMatch(/KKR is left out until its owned insurer is valued/);
-    expect(alt.rows.find((row) => row.key === "used")?.cells?.[0]?.value).toBeCloseTo(bx.results.valuation.parts[0]!.multiple!.value, 6);
-    const reference = tables.find((t) => t.id === "parts-comps-benchmark-traditionalManagers-reference")!;
-    expect(reference.rows.find((row) => row.key === "BLK")?.cells?.[1]?.text).toMatch(/\d{4}/);
+    const used = tables.find((t) => t.id === "parts-comps-benchmark-traditionalManagers")!;
+    expect(used.rows.find((row) => row.key === "used")?.cells?.[0]?.value).toBeCloseTo(bx.results.valuation.parts[0]!.multiple!.value, 6);
+    expect(used.rows.find((row) => row.key === "BLK")?.cells?.[1]?.text).toMatch(/\d{4}/);
   });
 });
 

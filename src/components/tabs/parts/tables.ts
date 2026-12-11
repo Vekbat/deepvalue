@@ -358,13 +358,14 @@ export function benchmarkTables(results: PartsResults, benchmarks: Record<string
       const x = saved.get(ticker);
       const from = benchmarks?.[ticker]?.from?.[g.figure];
       const fileWords = from ? FILE_WORDS[from.file] ?? from.file : "the app's saved figures";
+      const caveat = x ? g.caveats?.[ticker] : undefined;
       rows.push({
         key: ticker,
-        label: ticker,
+        label: caveat ? `${ticker}: ${caveat.split(":")[0]}` : ticker,
         logo: { ticker, name: ticker },
         cells: x
           ? [
-              { value: x.value, kind: "multiple", decimals: 2, source: { kind: "model", formula: `${ticker}'s ${g.figureLabel} (${FIGURE_FORMULA[g.figure] ?? g.figureLabel}), from its filings at its saved share price${x.priceAsOf ? ` of ${longDate(x.priceAsOf)}` : ""}; read from ${fileWords}.` } },
+              { value: x.value, kind: "multiple", decimals: 2, source: { kind: "model", formula: `${ticker}'s ${g.figureLabel} (${FIGURE_FORMULA[g.figure] ?? g.figureLabel}), from its filings at its saved share price${x.priceAsOf ? ` of ${longDate(x.priceAsOf)}` : ""}; read from ${fileWords}.${caveat ? ` It ${caveat.replace(/^an /, "is an ")}.` : ""}` } },
               textCell(x.priceAsOf ? longDate(x.priceAsOf) : "Not dated", x.priceAsOf ? `The saved share price ${ticker}'s ${g.figureLabel} is measured at, ${longDate(x.priceAsOf)}.` : `${ticker}'s saved figure carries no price date.`),
             ]
           : [{ value: null, kind: "multiple", source: { kind: "missing", reason: `No saved ${g.figureLabel} for ${ticker}: it is left out of the median.` } }, null],
@@ -372,6 +373,28 @@ export function benchmarkTables(results: PartsResults, benchmarks: Record<string
     }
     const used = readings.map((r) => r.used).filter(finite);
     const usedSame = used.length > 0 && used.every((u) => Math.abs(u - used[0]!) < 1e-9);
+    const parts = readings.map((r) => label(r.partId));
+    // Fewer than the group's minimum, shown beside the multiple in use: the peers' figures as a range, with no median.
+    if (reference && reading.median === null && reading.range && g.leaveOut) {
+      const r = reading.range;
+      const listed = reading.values.map((x) => x.ticker).join(", ");
+      rows.push(
+        { key: "low", label: "Lowest", style: "total", cells: [modelCell(r.low, "multiple", `The lowest ${g.figureLabel} of ${listed}.`, 2), null] },
+        { key: "high", label: "Highest", style: "total", cells: [modelCell(r.high, "multiple", `The highest ${g.figureLabel} of ${listed}.`, 2), null] },
+        { key: "spread", label: "Spread", cells: [modelCell(r.spread, "percent", "Highest ÷ lowest − 1: how far apart they are.", 0), null] },
+      );
+      return {
+        id: `parts-comps-benchmark-${id}`,
+        title:
+          reading.values.length > 1
+            ? `Beside it, not used: ${g.label.toLowerCase()}' ${g.figureLabel}s, ${r.low.toFixed(2)}x to ${r.high.toFixed(2)}x (a spread of ${(r.spread * 100).toFixed(0)}%), fewer than ${g.minimum}`
+            : `Beside it, not used: one other ${g.figureLabel}, ${r.low.toFixed(2)}x, fewer than ${g.minimum}`,
+        description: `${g.why} Fewer than ${g.minimum} have one, so no median is taken: ${parts.join(", ")} ${parts.length === 1 ? "is" : "are"} valued on the figure above, and these are shown as a range.`,
+        rows,
+        columns: BENCHMARK_COLUMNS(g.figureLabel),
+        parts,
+      };
+    }
     rows.push({
       key: "median",
       label: `Median of the ${reading.values.length} with a figure`,
@@ -386,7 +409,6 @@ export function benchmarkTables(results: PartsResults, benchmarks: Record<string
       label: reference ? "For reference, not used" : "Starting multiple",
       cells: [modelCell(reading.multiple, "multiple", `${reading.basis}.${reference ? " Shown beside the multiple in use; not used." : ""}`, 2, undefined, `${reading.basis}: no multiple can be set from them.`), null],
     });
-    const parts = readings.map((r) => label(r.partId));
     if (reference) {
       return {
         id: `parts-comps-benchmark-${id}`,

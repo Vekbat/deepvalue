@@ -91,7 +91,7 @@ export function PartsValue() {
   const impliedTitle = implied
     ? implied.what === "feeMultiple"
       ? implied.inUse !== null
-        ? `The ${perShare(price)} price implies ${multiple(implied.implied, 2)} fee-related earnings, against the ${multiple(implied.inUse, 2)} in use, the other parts as valued`
+        ? `The ${perShare(price)} price implies ${multiple(implied.implied, 2)} fee-related earnings${implied.caveat ? ` (${implied.caveat.split(":")[0]})` : ""}, against the ${multiple(implied.inUse, 2)} in use, the other parts as valued`
         : `The ${perShare(price)} price implies ${Math.abs(implied.implied).toFixed(2)} turns ${implied.implied >= 0 ? "more" : "less"} on every fee multiple, the other parts as valued`
       : `The ${perShare(price)} price implies the operating businesses at ${implied.implied.toFixed(2)} times their peers' multiples, the other parts as valued`
     : quote
@@ -185,7 +185,11 @@ export function PartsValue() {
       <Exhibit
         id="parts-implied"
         title={impliedTitle}
-        description={implied?.what === "operatingScale" ? "The market-implied view: one scale on every operating business's multiple at which the sum of the parts equals the market value, the holdings and the bridge as they are." : "The market-implied view: the multiple on the fee business at which the sum of the parts equals the market value, the other parts and the bridge as they are."}
+        description={
+          implied?.what === "operatingScale"
+            ? "The market-implied view: one scale on every operating business's multiple at which the sum of the parts equals the market value, the holdings and the bridge as they are."
+            : `The market-implied view: the multiple on the fee business at which the sum of the parts equals the market value, the other parts and the bridge as they are.${implied?.caveat ? ` It ${implied.caveat.replace(/^an /, "is an ")}.` : ""}`
+        }
         source={`${modelSource}${priceLine(quote)}`}
       >
         {now.implied.length > 0 ? (

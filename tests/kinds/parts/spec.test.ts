@@ -12,6 +12,7 @@ import type { MarketQuote } from "@/data/providers/types";
 import type { SectorStatement, SegmentLine } from "@/data/sector";
 import {
   BENCHMARK_GROUPS,
+  impliedCaveat,
   PARTS_BENCHMARK_TICKERS,
   PARTS_FILING_FIGURES,
   partsFamily,
@@ -397,11 +398,31 @@ describe("the fee multiple: the other alternative managers' price-implied multip
     };
     const bx = readBenchmark("altManagers", flagged("BX"));
     expect(bx.values.map((v) => v.ticker)).toEqual(["APO", "ARES"]);
-    expect(bx.multiple).toBeCloseTo((15.79 + 16.23) / 2, 9);
-    expect(bx.leftOut).toEqual([{ ticker: "KKR", why: expect.stringMatching(/^KKR is left out until its owned insurer is valued: its price includes the insurer/) }]);
+    // Two are fewer than three: no median (a median of two is a mean), the two as a range.
+    expect(bx.multiple).toBeNull();
+    expect(bx.range).toEqual({ low: 15.79, high: 16.23, spread: 16.23 / 15.79 - 1 });
+    expect(bx.leftOut).toEqual([{ ticker: "KKR", why: expect.stringMatching(/^KKR is left out until its owned insurer is valued: its price includes the insurer.*an upper bound on its own/) }]);
     expect(bx.basis).toMatch(/KKR is left out until its owned insurer is valued/);
-    expect(readBenchmark("altManagers", flagged("APO")).multiple).toBeCloseTo((21.64 + 16.23) / 2, 9);
+    expect(readBenchmark("altManagers", flagged("APO")).multiple).toBeNull();
     expect(readBenchmark("altManagers", flagged("KKR")).multiple).toBeCloseTo(16.23, 9);
+  });
+
+  it("needs three others: below three, the traditional managers' 17.18x leads, with the others' implied multiples beside it as a range, each labelled with what it carries", () => {
+    const context = withImplied("ARES");
+    context.reference.benchmarks!.KKR = benchmark("KKR", { impliedFeeMultiple: implied.KKR, ownedInsurerAtNothing: 1 }, "2026-12-08");
+    const { defaults, results } = run(bxCompany(), null, context);
+    const fee = results.valuation.parts.find((p) => p.id === "realEstate")!;
+    expect(fee.multiple!.value).toBeCloseTo(17.18, 2);
+    const readings = results.peerMultiples.filter((p) => p.partId === "realEstate");
+    expect(readings.map((r) => [r.reading.group.id, r.reference ?? false])).toEqual([
+      ["traditionalManagers", false],
+      ["altManagers", true],
+    ]);
+    expect(readings[1]!.reading.range).toMatchObject({ low: 15.79, high: 21.64 });
+    expect(defaults.fieldNotes!["part:realEstate"]).toMatch(/FRE multiple 17.18x: Fewer than 3 other alternative managers have a saved price-implied FRE multiple \(BX 21.64x, APO 15.79x\), so 1.5 × the median EV\/EBITDA/);
+    expect(defaults.fieldNotes!["part:realEstate"]).toMatch(
+      /The other alternative managers' price-implied FRE multiples, shown beside as a range and not used \(fewer than 3\): 15.79x to 21.64x, a spread of 37% \(BX 21.64x \(includes its recurring carry\), APO 15.79x \(includes Athene's premium over book\)\)/,
+    );
   });
 
   it("saves the flag with a manager's figures while its owned insurer has no book, and not otherwise", () => {
@@ -412,10 +433,23 @@ describe("the fee multiple: the other alternative managers' price-implied multip
     expect(partsSpec.peerFigures(bxCompany(), 100).ownedInsurerAtNothing).toBeNull();
   });
 
-  it("falls back to the traditional managers' 1.5 × EV/EBITDA, and says so, where fewer than two others are saved", () => {
+  it("falls back to the traditional managers' 1.5 × EV/EBITDA, and says so, where fewer than three others are saved", () => {
     const { defaults, results } = run(bxCompany(), null, bare("BX", MANAGER));
     expect(results.valuation.parts.find((p) => p.id === "realEstate")!.multiple!.value).toBeCloseTo(17.18, 2);
-    expect(defaults.fieldNotes!["part:realEstate"]).toMatch(/Fewer than 2 other alternative managers have a saved price-implied FRE multiple, so 1.5 × the median EV\/EBITDA of 4 traditional asset managers/);
+    expect(defaults.fieldNotes!["part:realEstate"]).toMatch(/Fewer than 3 other alternative managers have a saved price-implied FRE multiple, so 1.5 × the median EV\/EBITDA of 4 traditional asset managers/);
+    expect(defaults.fieldNotes!["part:realEstate"]).not.toMatch(/shown beside as a range/);
+  });
+
+  it("labels a manager's own implied multiple with what it carries, where that holds on the settings in use", () => {
+    const valuation = (parts: { id: string; method: string; included: boolean; value: number | null; multiple?: number }[]) =>
+      ({ parts: parts.map((p) => ({ ...p, multiple: p.multiple !== undefined ? { value: p.multiple, basis: "" } : null })) }) as never;
+    expect(impliedCaveat("KKR", valuation([{ id: "insurance", method: "insurer", included: false, value: null }]))).toMatch(/^an upper bound: its price includes Global Atlantic/);
+    expect(impliedCaveat("KKR", valuation([{ id: "insurance", method: "insurer", included: true, value: 1, multiple: 1.1 }]))).toBeNull();
+    expect(impliedCaveat("APO", valuation([{ id: "athene", method: "insurer", included: true, value: 1, multiple: 1 }]))).toMatch(/^includes Athene's premium over book/);
+    expect(impliedCaveat("APO", valuation([{ id: "athene", method: "insurer", included: true, value: 1, multiple: 1.4 }]))).toBeNull();
+    expect(impliedCaveat("BX", valuation([{ id: "realizedCarry", method: "multiple", included: false, value: 1 }]))).toMatch(/^includes its recurring carry/);
+    expect(impliedCaveat("BX", valuation([{ id: "realizedCarry", method: "multiple", included: true, value: 1 }]))).toBeNull();
+    expect(impliedCaveat("ARES", valuation([]))).toBeNull();
   });
 
   it("gives each manager's own implied multiple as a peer figure, at which its parts add to the price", () => {

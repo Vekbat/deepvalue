@@ -288,9 +288,12 @@ export function impliedRows(results: PartsResults, quote: MarketQuote | null): S
     rows.push(
       {
         key: "implied",
-        label: implied.inUse !== null ? "Fee-related earnings multiple the price implies" : "Turns on every fee multiple the price implies",
+        label: `${implied.inUse !== null ? "Fee-related earnings multiple the price implies" : "Turns on every fee multiple the price implies"}${implied.caveat?.startsWith("an upper bound") ? " (an upper bound)" : ""}`,
         style: "total",
-        cells: [modelCell(implied.implied, "multiple", formula, 2), wordsCell("Implied", "Solved from the share price: the value is linear in the multiple, so it is exact.")],
+        cells: [
+          modelCell(implied.implied, "multiple", `${formula}${implied.caveat ? ` It ${implied.caveat.replace(/^an /, "is an ")}.` : ""}`, 2),
+          wordsCell("Implied", `Solved from the share price: the value is linear in the multiple, so it is exact.${implied.caveat ? ` It ${implied.caveat.replace(/^an /, "is an ")}.` : ""}`),
+        ],
       },
       ...(implied.inUse !== null
         ? [{ key: "inUse", label: "Multiple in use", cells: [inputCell(implied.inUse, "multiple", "A setting in the parts table above.", undefined, { decimals: 2 }), modelCell(implied.inUse - implied.implied, "multiple", "Multiple in use − the multiple the price implies: above zero, the settings ask more of the fee business than the price does.", 2)] } satisfies SheetRow]
