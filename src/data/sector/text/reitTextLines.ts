@@ -19,6 +19,8 @@
 //              WELL's charge (10-K) added back to FFO and EBITDA, ARE's gain on
 //              the early extinguishment of debt (10-Q) taken out of them, for a
 //              period that holds it; never inferred (stated, with its quote)
+//   HST        a special dividend a share the filing declares, with the quarter it is declared for and the day it is
+//              paid: taken out of the twelve months' dividends, yield and payout (any REIT's, where a filing states one)
 // Pure: a static import, no I/O.
 // =============================================================================
 
@@ -38,7 +40,8 @@ export type TextLine =
   | "debtMaturingYear5"
   | "debtMaturingAfter"
   | "oneOffCharge"
-  | "oneOffGain";
+  | "oneOffGain"
+  | "specialDividend";
 
 /** Where a one-off item sits: only one inside general and administrative expense comes out of the overhead too. */
 export type OneOffLine = "generalAndAdministrative" | "operatingExpenses" | "belowOperatingIncome";
@@ -61,6 +64,11 @@ export interface ReitTextLine {
    * operating expense line of its own, or below operating income).
    */
   charged?: { from: string; to: string; inLine: OneOffLine };
+  /**
+   * A special (supplemental, one-time) dividend a share: periodEnd is the quarter it is declared for, paid the day it is
+   * paid. Declared dividends drop it for twelve months that hold that quarter, dividends paid for twelve months that hold the day.
+   */
+  paid?: string;
   /** A one-off item in a fiscal year: the diluted count the 10-K divides its FFO by, to put the item a share. */
   ffoShares?: FilingQuote;
 }

@@ -24,15 +24,14 @@ const cachedFiling = (url: string): string | null => {
 const snapshotOf = async (ticker: string) => (await import(`@/data/demo/${ticker}.json`)).default as unknown as { financials: CompanyFinancials; quote: MarketQuote | null };
 
 describe("AMT's dividends per share", () => {
-  it("are the 10-K's declared distributions for fiscal 2025, standing for the twelve months no filing gives", async () => {
+  it("are its last four declared quarters as tagged, added up and named: no filing tags a twelve-month figure", async () => {
     const { financials } = await snapshotOf("AMT");
     const read = readReit(financials);
     expect(read.period?.isLtm).toBe(true);
-    expect(read.figures.dividendsPerShare).toBe(6.8);
+    expect(read.figures.dividendsPerShare).toBeCloseTo(1.7 + 1.7 + 1.79 + 1.79, 6);
     const source = read.sources.dividendsPerShare?.source;
     expect(source?.kind).toBe("derived");
-    expect(source?.kind === "derived" && source.formula).toContain("Common Stock $ 6.80 $ 3,180.8");
-    expect(source?.kind === "derived" && source.formula).toContain("0001053507-26-000035");
+    expect(source?.kind === "derived" && source.formula).toContain("the four quarters to 2026-09-30 as tagged, added up (Q4 2025 1.7000 + Q1 2026 1.7000 + Q2 2026 1.7900 + Q3 2026 1.7900)");
   });
 });
 
