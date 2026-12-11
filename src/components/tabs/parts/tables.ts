@@ -563,6 +563,15 @@ export function dealRows(deals: KindDeal[]): SheetRow[] {
 
 export const MEMO_COLUMN: SheetColumn[] = [{ key: "value", label: "Figure" }];
 
+const MEMO_SHORT = 40;
+
+/** A memo fact's figure as the table shows it: the figure alone where the spec adds its basis in brackets, so one long basis does not widen the table. */
+export function memoShort(value: string): string {
+  if (value.length <= MEMO_SHORT) return value;
+  const lead = value.split(" (")[0]!;
+  return lead.length <= MEMO_SHORT ? lead : `${value.slice(0, MEMO_SHORT - 1).trimEnd()}…`;
+}
+
 /** The spec's memo facts, a band for each group in the order they first appear; a fact with no source is a setting. */
 export function memoRows(facts: KindMemoFact[]): SheetRow[] {
   const groups: string[] = [];
@@ -573,9 +582,12 @@ export function memoRows(facts: KindMemoFact[]): SheetRow[] {
     facts
       .filter((fact) => fact.group === group)
       .forEach((fact, i) => {
+        const short = memoShort(fact.value);
+        const whole = short === fact.value ? "" : ` In full: ${fact.value}`;
         const source: FigureSource =
-          fact.source ?? (group === "Assumptions" ? { kind: "input", basis: `${fact.label}: a setting on the Sum of the parts tab.` } : { kind: "entry", note: `${fact.label}, as the model states it.` });
-        rows.push({ key: `${group}-${i}`, label: fact.label, cells: [{ value: null, kind: "number", display: fact.value, source }] });
+          fact.source ??
+          (group === "Assumptions" ? { kind: "input", basis: `${fact.label}: a setting on the Sum of the parts tab.${whole}` } : { kind: "entry", note: `${fact.label}, as the model states it.${whole}` });
+        rows.push({ key: `${group}-${i}`, label: fact.label, cells: [{ value: null, kind: "number", display: short, source }] });
       });
   }
   return rows;

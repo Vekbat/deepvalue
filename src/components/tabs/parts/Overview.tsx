@@ -175,8 +175,8 @@ export function PartsOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
                 <Notice tone="warning">{check.message}</Notice>
               </li>
             ))}
-            {warnings.map((warning) => (
-              <li key={`${warning.code}-${warning.line ?? ""}-${warning.period ?? ""}`}>
+            {warnings.map((warning, i) => (
+              <li key={`${warning.code}-${warning.line ?? ""}-${warning.period ?? ""}-${i}`}>
                 <Notice tone="warning">{warning.message}</Notice>
               </li>
             ))}
@@ -192,8 +192,8 @@ export function PartsOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
                 {info.length} {info.length === 1 ? "note" : "notes"} on how the filings were read
               </summary>
               <ul className="mt-2 space-y-2">
-                {info.map((warning) => (
-                  <li key={`${warning.code}-${warning.line ?? ""}-${warning.period ?? ""}`}>
+                {info.map((warning, i) => (
+                  <li key={`${warning.code}-${warning.line ?? ""}-${warning.period ?? ""}-${i}`}>
                     <Notice>{warning.message}</Notice>
                   </li>
                 ))}

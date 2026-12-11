@@ -14,7 +14,7 @@
 
 import { methodWords } from "@/components/tabs/parts/cells";
 import { holdingsSummaryRows, holdingsTable, HOLDINGS_COLUMNS, LBO_ASSUMPTION_COLUMNS, LBO_SUMMARY_COLUMN, lboAssumptionRows, lboSummaryRows, lboYearTable } from "@/components/tabs/parts/lboTables";
-import { benchmarkTables, crossCheckRows, IMPLIED_COLUMNS, memoRows, PEER_COLUMNS, peerTableRows, reconciliationTable, segmentTable } from "@/components/tabs/parts/tables";
+import { benchmarkTables, crossCheckRows, IMPLIED_COLUMNS, PEER_COLUMNS, peerTableRows, reconciliationTable, segmentTable } from "@/components/tabs/parts/tables";
 import { gridTable, priceImplied } from "@/components/tabs/parts/valueTables";
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
@@ -397,12 +397,16 @@ function buildNotes(input: PartsWorkbookInput): SheetModel {
   if (grid.rows.length) row = writeTable(sheet, row, "Value per share by the two settings it rests on most (values as computed by the app)", "$ a share", grid) + 1;
   section(sheet, row, "The facts a memo is written from", 2);
   row += 1;
-  for (const fact of memoRows(partsSpec.memoFacts(results, company, quote))) {
-    if (!fact.cells) setValue(sheet, `A${row}`, fact.label, { role: "subtitle", bold: true });
-    else {
-      label(sheet, row, fact.label);
-      setValue(sheet, `B${row}`, fact.cells[0]?.display ?? "—", { role: "label" });
+  // The facts in full: a workbook cell may hold a long basis that the page's table shortens.
+  let group = "";
+  for (const fact of partsSpec.memoFacts(results, company, quote)) {
+    if (fact.group !== group) {
+      group = fact.group;
+      setValue(sheet, `A${row}`, group, { role: "subtitle", bold: true });
+      row += 1;
     }
+    label(sheet, row, fact.label);
+    setValue(sheet, `B${row}`, fact.value, { role: "label" });
     row += 1;
   }
   row += 1;

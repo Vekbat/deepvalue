@@ -209,6 +209,9 @@ export function axisText(axis: PartsAxis, value: number): string {
   }
 }
 
+/** A label lower-cased for the middle of a sentence, leaving an acronym (FRE) as it is. */
+export const lowerLabel = (text: string): string => (/^[A-Z]{2}/.test(text) ? text : text.charAt(0).toLowerCase() + text.slice(1));
+
 /** Value per share by the lead assumption (rows) and the second (columns); the centre is the value in use. */
 export function gridTable(results: PartsResults): { columns: SheetColumn[]; rows: SheetRow[] } {
   const grid = results.grid;
@@ -225,7 +228,7 @@ export function gridTable(results: PartsResults): { columns: SheetColumn[]; rows
         ...modelCell(
           cell,
           "perShare",
-          `Value per share with the ${grid.rows.label.toLowerCase()} at ${axisText(grid.rows, value)}${grid.columns.values.length > 1 ? ` and the ${grid.columns.label.toLowerCase()} at ${axisText(grid.columns, grid.columns.values[c]!)}` : ""}, the other settings unchanged; every cell re-values the parts.`,
+          `Value per share with the ${lowerLabel(grid.rows.label)} at ${axisText(grid.rows, value)}${grid.columns.values.length > 1 ? ` and the ${lowerLabel(grid.columns.label)} at ${axisText(grid.columns, grid.columns.values[c]!)}` : ""}, the other settings unchanged; every cell re-values the parts.`,
           undefined,
           undefined,
           "These settings cannot be valued.",

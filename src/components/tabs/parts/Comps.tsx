@@ -8,7 +8,7 @@ import { Sheet, type SheetRow } from "@/components/ui/Sheet";
 import { partsFamily } from "@/workspace/kinds/parts";
 import type { KindPeerFigures } from "@/workspace/kinds/types";
 import { multiple, perShare } from "@/workspace/format";
-import { possessive } from "./cells";
+import { lower, possessive } from "./cells";
 import { benchmarkTables, crossCheckRows, IMPLIED_COLUMNS, PEER_COLUMNS, peerTableRows } from "./tables";
 import { priceLine, useParts, usePeerEdit } from "./useParts";
 
@@ -114,7 +114,7 @@ export function PartsComps() {
       <Exhibit
         id="parts-comps-cross"
         title={crossTitle}
-        description={`The cross-check: ${c.note} It is shown beside the sum of the parts and does not move it.`}
+        description={`The cross-check: ${lower(c.note)} It is shown beside the sum of the parts and does not move it.`}
         source={`Source: the peer table below, applied to ${possessive(name)} own figures.${priceLine(quote)}`}
       >
         {changed && (

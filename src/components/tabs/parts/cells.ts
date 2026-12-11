@@ -115,7 +115,7 @@ export const withArticle = (figure: string): string => `${/^(8|1[18](?!\d))/.tes
 export const possessive = (name: string): string => (/s$/i.test(name) ? `${name}'` : `${name}'s`);
 
 /** A sum in dollars, in billions with one decimal: "$130.7 billion", or "−$126.7 billion". */
-export const billions = (value: number | null | undefined): string => (finite(value) ? `${value < 0 ? "−" : ""}$${(Math.abs(value) / 1e9).toFixed(1)} billion` : "an unknown sum");
+export const billions = (value: number | null | undefined): string => (finite(value) ? `${value < 0 ? "−" : ""}$${(Math.abs(value) / 1e9).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} billion` : "an unknown sum");
 
 /** Words joined as a list is read: "a", "a and b", "a, b and c". */
 export const listed = (items: string[]): string => (items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);

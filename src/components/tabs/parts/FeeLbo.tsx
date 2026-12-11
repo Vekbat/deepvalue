@@ -103,7 +103,7 @@ function FeeBusinessLbo() {
 
       <Exhibit
         id="parts-lbo-years"
-        title={`Debt falls from ${billions(r.entry.debt)} to ${billions(last.debtEnd)} over ${r.years.length} years${last.cashEnd > 0 ? `, with ${billions(last.cashEnd)} of cash built` : ""}`}
+        title={`${last.debtEnd <= 0.5e6 ? `The ${billions(r.entry.debt)} of debt is repaid within` : `Debt falls from ${billions(r.entry.debt)} to ${billions(last.debtEnd)} over`} ${r.years.length} years${last.cashEnd > 0 ? `, with ${billions(last.cashEnd)} of cash built` : ""}`}
         description="Year by year: fee-related earnings grown, interest on the opening debt, tax, and every dollar left repaying debt."
         source={modelSource}
       >
