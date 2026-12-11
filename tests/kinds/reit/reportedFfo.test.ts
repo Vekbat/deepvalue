@@ -11,6 +11,7 @@ import { REIT_REPORTED_AFFO, reportedAffoOf, reportedAffoPerShare } from "@/data
 import { REIT_TEXT_LINES } from "@/data/sector/text/reitTextLines";
 import { REIT_REPORTED_FFO, quotedValue, reportedFfoAmount, reportedFfoOf, reportedFfoPerShare, type FilingQuote } from "@/data/sector/text/reitFfo";
 import { reitFilingText } from "../../../scripts/precedents/reit";
+import { PRO_FORMA_QUARTER } from "@/workspace/kinds/reit";
 
 const cacheDirs = [process.env.EDGAR_CACHE_DIR, join(homedir(), "deepvalue-work", "edgar-cache"), join(tmpdir(), "deepvalue-edgar-cache")].filter(
   (dir): dir is string => typeof dir === "string" && dir.length > 0,
@@ -164,6 +165,17 @@ describe("reported FFO against the filings", () => {
     const html = cachedFiling(ratio.url);
     it.skipIf(html === null)(`finds the exchange ratio for ${ratio.ticker} in ${ratio.accession}`, () => {
       expect(reitFilingText(html!).includes(ratio.words), ratio.words).toBe(true);
+    });
+  }
+});
+
+describe("pro forma quarters a filing states", () => {
+  for (const [ticker, entry] of Object.entries(PRO_FORMA_QUARTER)) {
+    const html = cachedFiling(entry.url);
+    it.skipIf(html === null)(`finds ${ticker}'s pro forma rental income in ${entry.accession}`, () => {
+      expect(entry.url.includes(`/${entry.accession.replace(/-/g, "")}/`)).toBe(true);
+      expect(reitFilingText(html!).includes(entry.words), entry.words).toBe(true);
+      expect(entry.words.split("$ ")[1]!.trim().replace(/,/g, "") + "000").toBe(String(entry.value));
     });
   }
 });
