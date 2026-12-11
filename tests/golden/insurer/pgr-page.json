@@ -2,6 +2,7 @@
   "headline": {
     "perShare": 105.77941939502323,
     "method": "excess return on book value",
+    "short": "Excess return",
     "low": 85.1383994282585,
     "high": 135.27589890084153
   },
