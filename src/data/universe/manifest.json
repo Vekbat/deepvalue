@@ -2328,7 +2328,7 @@
    "state": "covered",
    "addedToIndex": "2023-09-18",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T10:17:39.597Z",
+   "capturedAt": "2026-12-11T10:29:31.411Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8913,7 +8913,7 @@
    "sic": "6282",
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered-with-notes",
    "addedToIndex": "2024-06-24",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T10:17:41.905Z",
@@ -8947,7 +8947,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "note": "Global Atlantic valued at nothing: KKR's filings state no book value for it, so the value excludes it (KKR's book value of 33,050.5m in its 10-K 0001404912-26-000007, MD&A, includes it). Not a floor."
   },
   {
    "ticker": "KLAC",
