@@ -297,6 +297,7 @@ export const CAPTIVE_RULES = {
       CMI: NOT_AN_AUTOMAKER,
       ETN: NOT_AN_AUTOMAKER,
       WAB: NOT_AN_AUTOMAKER,
+      BWA: NOT_AN_AUTOMAKER,
     },
     distorted: {},
     exArmPeers: ["F"],

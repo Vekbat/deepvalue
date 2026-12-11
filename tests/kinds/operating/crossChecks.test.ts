@@ -149,7 +149,7 @@ describe("the captives' sum of the parts", () => {
     const mult = view.multiple;
     expect(mult.kind).toBe("indicative");
     expect(mult.dominated).toBe(true);
-    expect(mult.exCaptiveMedian).toBe(20.51);
+    expect(mult.exCaptiveMedian).toBe(5.69);
     expect(mult.value).toBe(captiveFiguresFor("GM")!.multiple.eligible[0]!.evEbitda);
     expect(mult.basis).toMatch(/one peer, indicative/);
     expect(mult.basis).toMatch(/Auto & Truck figure, 47\.76x .* is not used: it is more than 2 times the median/);

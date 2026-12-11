@@ -195,8 +195,8 @@ describe("the saved lens figures", () => {
     expect(gm.eligible.map((p) => p.ticker)).toEqual(["F"]);
     expect(gm.eligible[0]!.exArm).toMatch(/without Ford Credit, split the same way/);
     expect(gm.eligible[0]!.exArm).toMatch(/0000038009-26-/);
-    expect(gm.excluded.map((e) => e.ticker).sort()).toEqual(["APTV", "CMI", "ETN", "TSLA", "WAB"]);
-    expect(gm.exCaptive.map((p) => p.ticker).sort()).toEqual(["APTV", "CMI", "ETN", "TSLA", "WAB"]);
+    expect(gm.excluded.map((e) => e.ticker).sort()).toEqual(["APTV", "BWA", "PCAR", "TSLA"]);
+    expect(gm.exCaptive.map((p) => p.ticker).sort()).toEqual(["APTV", "BWA", "TSLA"]);
   });
 
   it("states each utility's dividends per share by fiscal year from one 10-K, with a twelve months where the 10-Qs allow", () => {

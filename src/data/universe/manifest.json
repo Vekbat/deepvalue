@@ -1597,7 +1597,7 @@
      "pass": true
     }
    },
-   "review": "The last twelve months include Electrical Distribution Systems, spun off on April 1, 2026 (Versigent): the 10-Q for the period to 2026-09-30 restates last year without it (revenue for the nine months to 2025-09-30 is 9.3bn there, against 15.2bn as first filed), but FY2025 is not restated until the next annual report, so last-twelve-months revenue of 20.6bn mixes the two bases. One more check failed too. The headline ($292.70 a share) is 8.05x the share price on the comparables: the peers' median EV / EBITDA of 20.5x against the 3.6x the market pays for the company's own EBITDA over the last twelve months."
+   "review": "The last twelve months include Electrical Distribution Systems, spun off on April 1, 2026 (Versigent): the 10-Q for the period to 2026-09-30 restates last year without it (revenue for the nine months to 2025-09-30 is 9.3bn there, against 15.2bn as first filed), but FY2025 is not restated until the next annual report, so last-twelve-months revenue of 20.6bn mixes the two bases. One more check failed too."
   },
   {
    "ticker": "ARE",
@@ -7697,7 +7697,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T11:23:47.721Z",
    "flags": [
-    "terminal value 118.9% of EV"
+    "terminal value 121.0% of EV"
    ],
    "gates": {
     "history": {
@@ -7722,7 +7722,7 @@
      "pass": true
     }
    },
-   "review": "Capex is above EBITDA in every projected year (1.7bn against 1.7bn in the first), so unlevered free cash flow is negative throughout. One more check failed too. The headline ($428.98 a share) is 2.96x the share price on the comparables: the peers' median EV / EBITDA of 18.0x against the 5.7x the market pays for the company's own EBITDA over the last twelve months."
+   "review": "Capex is above EBITDA in every projected year (1.7bn against 1.7bn in the first), so unlevered free cash flow is negative throughout. One more check failed too. The headline ($479.70 a share) is 3.31x the share price on the comparables: the peers' median EV / EBITDA of 20.2x against the 5.7x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
    "ticker": "FTNT",
@@ -11355,7 +11355,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T10:28:25.001Z",
    "flags": [
-    "terminal value -14.5% of EV",
+    "terminal value -17.3% of EV",
     "DCF value per share -9.12"
    ],
    "gates": {
@@ -17676,7 +17676,7 @@
      "pass": true
     }
    },
-   "review": "The terminal value is 105% of enterprise value: the projected years' cash flow is −3.4bn in present value, so the whole value is the terminal year's. 2 more checks failed too. The headline ($35.07 a share) is 0.10x the share price on the comparables: the peers' median EV / EBITDA of 10.8x against the 147.6x the market pays for the company's own EBITDA over the last twelve months."
+   "review": "The terminal value is 105% of enterprise value: the projected years' cash flow is −3.4bn in present value, so the whole value is the terminal year's. 2 more checks failed too. The headline ($17.59 a share) is 0.05x the share price on the comparables: the peers' median EV / EBITDA of 3.6x against the 147.6x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
    "ticker": "TSN",
@@ -17947,7 +17947,7 @@
    "sic": "4512",
    "group": "Passenger Airlines",
    "gicsSector": "Industrials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2015-09-03",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T09:21:55.654Z",
@@ -17974,7 +17974,9 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The headline ($218.26 a share) is 2.16x the share price on the comparables: the peers' median EV / EBITDA of 10.3x against the 5.5x the market pays for the company's own EBITDA over the last twelve months.",
+   "reviewKeepsLead": true
   },
   {
    "ticker": "UBER",

@@ -1052,23 +1052,18 @@
       "reason": "is priced on growth beyond making cars, not as a mass-market automaker"
      },
      {
+      "ticker": "PCAR",
+      "evEbitda": 11.12,
+      "reason": "consolidates its own finance arm, so its EV / EBITDA mixes the two businesses this view separates"
+     },
+     {
       "ticker": "APTV",
       "evEbitda": 3.59,
       "reason": "is not an automaker, so its multiple prices a different business"
      },
      {
-      "ticker": "CMI",
-      "evEbitda": 10.84,
-      "reason": "is not an automaker, so its multiple prices a different business"
-     },
-     {
-      "ticker": "ETN",
-      "evEbitda": 20.96,
-      "reason": "is not an automaker, so its multiple prices a different business"
-     },
-     {
-      "ticker": "WAB",
-      "evEbitda": 20.51,
+      "ticker": "BWA",
+      "evEbitda": 5.69,
       "reason": "is not an automaker, so its multiple prices a different business"
      }
     ],
@@ -1082,16 +1077,8 @@
       "evEbitda": 3.59
      },
      {
-      "ticker": "CMI",
-      "evEbitda": 10.84
-     },
-     {
-      "ticker": "ETN",
-      "evEbitda": 20.96
-     },
-     {
-      "ticker": "WAB",
-      "evEbitda": 20.51
+      "ticker": "BWA",
+      "evEbitda": 5.69
      }
     ],
     "industry": {
