@@ -214,6 +214,17 @@ describe("bank supplements: cited rules", () => {
     expect(only(ruleValues(rule("IBKR", "sharesOutstanding"), filing(facts)))).toBe(453_095_018);
   });
 
+  // Robinhood's 10-Q filed 2026-10-28 (0001783879-26-000167): Class A and Class B share in earnings; Class C has none.
+  it("counts Robinhood's shares as Class A plus Class B, Class C where tagged", () => {
+    const cls = (member: string) => ({ "us-gaap:StatementClassOfStockAxis": member });
+    const facts = [
+      fact("us-gaap:CommonStockSharesOutstanding", 793 * M, cls("us-gaap:CommonClassAMember"), "shares", "2026-09-30"),
+      fact("us-gaap:CommonStockSharesOutstanding", 108 * M, cls("us-gaap:CommonClassBMember"), "shares", "2026-09-30"),
+    ];
+    expect(only(ruleValues(rule("HOOD", "sharesOutstanding"), filing(facts)))).toBe(901 * M);
+    expect(only(ruleValues(rule("HOOD", "sharesOutstanding"), filing([...facts, fact("us-gaap:CommonStockSharesOutstanding", 0, cls("us-gaap:CommonClassCMember"), "shares", "2026-09-30")])))).toBe(901 * M);
+  });
+
   // JPMorgan's 10-K filed 2026-02-13 (0001628280-26-008131): goodwill, servicing rights and other intangibles on one line.
   it("splits JPMorgan's combined line into the other intangibles, leaving out goodwill and mortgage servicing rights", () => {
     const facts = [

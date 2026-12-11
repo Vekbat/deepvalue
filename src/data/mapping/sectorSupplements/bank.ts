@@ -420,6 +420,21 @@ export const BANK_SUPPLEMENTS: SupplementRule[] = [
     why: "Interactive Brokers tags its share count by class only. 10-Q filed 2026-11-05 (0001381197-26-000163): 453,095,018 Class A at 30 September 2026; Class B (400 shares, IBG Holdings' voting share) is left out. IBG, Inc. owns 26.6% of IBG LLC (ibkr:OwnershipPercentage); the 73.4% held by IBG Holdings is a noncontrolling interest (17,036m), outside both its equity (6,215m) and its net income to common.",
   },
 
+  {
+    ticker: "HOOD",
+    line: "sector:sharesOutstanding",
+    unit: "shares",
+    read: [
+      read(SHARES, { [SHARE_CLASS]: "us-gaap:CommonClassAMember" }),
+      read(SHARES, { [SHARE_CLASS]: "us-gaap:CommonClassBMember" }),
+      { ...read(SHARES, { [SHARE_CLASS]: "us-gaap:CommonClassCMember" }), optional: true },
+    ],
+    combine: "sum",
+    mode: "fill",
+    label: "Common shares outstanding: Class A and Class B",
+    why: "Robinhood tags its share count by class only; Class A and Class B share in earnings alike (EPS is tagged equal for both), Class C has none outstanding. 10-Q filed 2026-10-28 (0001783879-26-000167): 793m Class A + 108m Class B = 901m at 30 September 2026 (also tagged as the total under StatementEquityComponentsAxis = CommonStockMember); cover page 2026-10-21: 793,425,151 + 107,066,126.",
+  },
+
   // ── Retailer share arrangements ────────────────────────────────────────────
   {
     ticker: "SYF",
