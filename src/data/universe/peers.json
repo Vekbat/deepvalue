@@ -134,6 +134,17 @@
   "basis": "reviewed",
   "note": "Merchant generators were dropped; AEP is a regulated, wires-heavy utility."
  },
+ "AJG": {
+  "group": "Insurance brokers",
+  "tickers": [
+   "BRO",
+   "MRSH",
+   "AON",
+   "WTW",
+   "ERIE"
+  ],
+  "basis": "reviewed"
+ },
  "AKAM": {
   "group": "Internet infrastructure and security",
   "tickers": [
@@ -244,6 +255,17 @@
    "LITE",
    "COHR",
    "FFIV"
+  ],
+  "basis": "reviewed"
+ },
+ "AON": {
+  "group": "Insurance brokers",
+  "tickers": [
+   "MRSH",
+   "WTW",
+   "AJG",
+   "BRO",
+   "ERIE"
   ],
   "basis": "reviewed"
  },
@@ -453,6 +475,17 @@
   ],
   "basis": "reviewed"
  },
+ "BEN": {
+  "group": "Asset managers",
+  "tickers": [
+   "IVZ",
+   "TROW",
+   "BLK",
+   "MSCI"
+  ],
+  "basis": "reviewed",
+  "note": "Only four traditional asset managers are in the data; MSCI, whose index fees rise and fall with the assets tracking its indexes, fills the set."
+ },
  "BF-B": {
   "group": "Alcoholic and branded beverages",
   "tickers": [
@@ -509,6 +542,17 @@
   "basis": "reviewed",
   "note": "SLB and Halliburton are the index's only other oilfield service companies; GE Vernova (gas turbines) and Dover (compressors and pumps) stand in for Baker Hughes' energy equipment business."
  },
+ "BLK": {
+  "group": "Asset managers",
+  "tickers": [
+   "TROW",
+   "BEN",
+   "IVZ",
+   "MSCI"
+  ],
+  "basis": "reviewed",
+  "note": "Only four traditional asset managers are in the data; MSCI, whose index fees rise and fall with the assets tracking its indexes, fills the set."
+ },
  "BMY": {
   "group": "Large-cap pharmaceuticals",
   "tickers": [
@@ -528,6 +572,17 @@
    "JKHY",
    "FIS",
    "FISV"
+  ],
+  "basis": "reviewed"
+ },
+ "BRO": {
+  "group": "Insurance brokers",
+  "tickers": [
+   "AJG",
+   "MRSH",
+   "AON",
+   "WTW",
+   "ERIE"
   ],
   "basis": "reviewed"
  },
@@ -573,6 +628,17 @@
    "DLTR",
    "TSCO",
    "WMT"
+  ],
+  "basis": "reviewed"
+ },
+ "CBOE": {
+  "group": "Exchanges and market infrastructure",
+  "tickers": [
+   "CME",
+   "ICE",
+   "NDAQ",
+   "COIN",
+   "MSCI"
   ],
   "basis": "reviewed"
  },
@@ -736,6 +802,17 @@
   "basis": "reviewed",
   "note": "Compared mainly with cable and telecom carriers (largest segment); Disney added for the NBCUniversal media business."
  },
+ "CME": {
+  "group": "Exchanges and market infrastructure",
+  "tickers": [
+   "ICE",
+   "CBOE",
+   "NDAQ",
+   "SPGI",
+   "MSCI"
+  ],
+  "basis": "reviewed"
+ },
  "CMG": {
   "group": "Restaurants",
   "tickers": [
@@ -801,6 +878,19 @@
    "APH"
   ],
   "basis": "reviewed"
+ },
+ "COIN": {
+  "group": "Exchanges and payments",
+  "tickers": [
+   "CBOE",
+   "ICE",
+   "NDAQ",
+   "CME",
+   "XYZ",
+   "PYPL"
+  ],
+  "basis": "reviewed",
+  "note": "No other crypto exchange is in the index: the exchanges, and the payments companies that hold and move customers' money (Block's Cash App sells bitcoin), are the closest."
  },
  "COO": {
   "group": "Eye care and medical devices",
@@ -1369,6 +1459,18 @@
   ],
   "basis": "reviewed",
   "note": "Expand Energy is the only pure gas peer; the rest are large producers with some gas exposure."
+ },
+ "ERIE": {
+  "group": "Insurance brokers and managers",
+  "tickers": [
+   "BRO",
+   "AJG",
+   "MRSH",
+   "AON",
+   "WTW"
+  ],
+  "basis": "reviewed",
+  "note": "Erie manages the Erie Insurance Exchange for a share of its premiums and carries none of its underwriting risk; the insurance brokers are the closest fee businesses."
  },
  "ES": {
   "group": "Regulated electric and gas utilities",
@@ -2027,6 +2129,17 @@
   "basis": "reviewed",
   "note": "Compared with enterprise software, consulting and infrastructure peers because IBM mixes all three."
  },
+ "ICE": {
+  "group": "Exchanges and market infrastructure",
+  "tickers": [
+   "CME",
+   "NDAQ",
+   "CBOE",
+   "SPGI",
+   "MSCI"
+  ],
+  "basis": "reviewed"
+ },
  "IDXX": {
   "group": "Animal health and diagnostics",
   "tickers": [
@@ -2160,6 +2273,17 @@
    "ACN"
   ],
   "basis": "reviewed"
+ },
+ "IVZ": {
+  "group": "Asset managers",
+  "tickers": [
+   "BEN",
+   "TROW",
+   "BLK",
+   "MSCI"
+  ],
+  "basis": "reviewed",
+  "note": "Only four traditional asset managers are in the data; MSCI, whose index fees rise and fall with the assets tracking its indexes, fills the set."
  },
  "J": {
   "group": "Engineering and professional services",
@@ -2696,6 +2820,17 @@
   "basis": "reviewed",
   "note": "Moderna is loss-making, so profitable biotech peers are used."
  },
+ "MRSH": {
+  "group": "Insurance brokers",
+  "tickers": [
+   "AON",
+   "WTW",
+   "AJG",
+   "BRO",
+   "ERIE"
+  ],
+  "basis": "reviewed"
+ },
  "MRVL": {
   "group": "Data-center and networking semiconductors",
   "tickers": [
@@ -2762,6 +2897,19 @@
   ],
   "basis": "reviewed",
   "note": "Only three cruise lines are in the S&P 500, so travel and lodging companies fill the set."
+ },
+ "NDAQ": {
+  "group": "Exchanges and market infrastructure",
+  "tickers": [
+   "ICE",
+   "CME",
+   "CBOE",
+   "MSCI",
+   "FDS",
+   "SPGI"
+  ],
+  "basis": "reviewed",
+  "note": "Most of Nasdaq's revenue is now data, index and financial software, so the data providers sit beside the exchanges."
  },
  "NDSN": {
   "group": "Precision industrial equipment",
@@ -3802,6 +3950,17 @@
   ],
   "basis": "reviewed"
  },
+ "TROW": {
+  "group": "Asset managers",
+  "tickers": [
+   "BEN",
+   "IVZ",
+   "BLK",
+   "MSCI"
+  ],
+  "basis": "reviewed",
+  "note": "Only four traditional asset managers are in the data; MSCI, whose index fees rise and fall with the assets tracking its indexes, fills the set."
+ },
  "TSCO": {
   "group": "Rural and home improvement retail",
   "tickers": [
@@ -4219,6 +4378,17 @@
   ],
   "basis": "reviewed",
   "note": "Injectable packaging and containment are valued with medical consumables and tools makers."
+ },
+ "WTW": {
+  "group": "Insurance brokers",
+  "tickers": [
+   "MRSH",
+   "AON",
+   "AJG",
+   "BRO",
+   "ERIE"
+  ],
+  "basis": "reviewed"
  },
  "WYNN": {
   "group": "Casinos and resorts",

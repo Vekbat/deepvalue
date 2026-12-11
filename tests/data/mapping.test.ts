@@ -1450,6 +1450,18 @@ describe("last twelve months after a change of quarter ends", () => {
   });
 });
 
+describe("depreciation and amortization only the annual report states", () => {
+  it("lets the year's figure stand for the twelve months, as Erie Indemnity's 10-Qs carry none", () => {
+    const facts = baseFacts();
+    facts.DepreciationDepletionAndAmortization = facts.DepreciationDepletionAndAmortization!.filter((row) => row.start?.endsWith("-01-01") && row.end.endsWith("-12-31"));
+    const company = build(facts);
+    const da = company.ltm.incomeStatement!.depreciationAndAmortization;
+    expect(value(da)).toBe(40);
+    expect(da!.source.kind).toBe("derived");
+    expect(company.ltm.incomeStatement!.ebitda).not.toBeNull();
+  });
+});
+
 describe("depreciation and amortization: the cash flow add-back", () => {
   // The base company tags DepreciationDepletionAndAmortization of 40 for 2025 (10 a quarter).
   const fy = (val: number) => yearToDateOnly(yearOf(2025, [val / 4, val / 4, val / 4, val / 4]));

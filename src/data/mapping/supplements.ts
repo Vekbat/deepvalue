@@ -28,7 +28,8 @@ export type SupplementLine =
   | "totalAssets"
   | "operatingCashFlow"
   | "shortTermDebt"
-  | "longTermDebt";
+  | "longTermDebt"
+  | "fxEffectOnCash";
 
 /** One concept to read, with the dimensions it must carry (exactly these, no others; none when omitted). */
 export interface ConceptRead {
@@ -151,6 +152,13 @@ export const SUPPLEMENTS: SupplementRule[] = [
     "Baker Hughes tags its earnings per share and share counts only by class; Class A is the only class outstanding: 10-K filed 2026-02-05 (0001701605-26-000007), diluted EPS 2.60 on 994m shares, net income 2,588m.",
   ),
 
+  ...shareClass(
+    "ERIE",
+    "us-gaap:CommonClassAMember",
+    "Class A common stock (the listed class; diluted assumes Class B converts)",
+    "Erie Indemnity tags its earnings per share and share counts only by class. Class A is listed; each Class B share converts into 2,400 Class A shares, and the diluted Class A count assumes they do: 10-K filed 2026-02-23 (0001628280-26-010666), diluted EPS 10.69 on 52.3m Class A shares (2,542 Class B shares).",
+  ),
+
   // ── Revenue by product ─────────────────────────────────────────────────────
   {
     ticker: "APA",
@@ -259,6 +267,55 @@ export const SUPPLEMENTS: SupplementRule[] = [
     "Homebuilding",
     "NVR's debt is read without mortgage banking's, so its cash is too: 10-K filed 2026-02-11 (0000906163-26-000018), Homebuilding cash and cash equivalents 1,883.8m (Mortgage Banking's 32.6m left out).",
   ),
+
+  // ── Fee businesses: the company's own cash, without money it holds for clients or funds ──
+  ...cash(
+    "BEN",
+    { cash: [{ concept: "us-gaap:CashAndCashEquivalentsAtCarryingValue", dimensions: { [LEGAL_ENTITY]: "ben:FranklinResourcesInc.Member" } }] },
+    "Franklin Resources, without its consolidated investment products",
+    "Franklin consolidates some of the funds it manages; their cash belongs to the funds' investors, not to Franklin's shareholders. Its balance sheet tags each by entity: 10-K filed 2026-11-09 (0000038777-26-000289), Franklin Resources cash and cash equivalents 3,227.8m; consolidated investment products' 1,162.1m left out (4,389.9m together).",
+  ),
+  ...cash(
+    "AJG",
+    { cash: [{ concept: "ajg:CashAndCashEquivalentsExcludingRestrictedCash" }] },
+    "Cash and cash equivalents, without restricted cash",
+    "Gallagher's company facts give only cash with restricted cash in it; its balance sheet shows its own cash on a line of its own, and fiduciary cash held for clients (7,596m at 2026-09-30) on another: 10-Q filed 2026-11-05 (0001628280-26-070650), cash and cash equivalents 935m, restricted cash 278m (1,213m together); 10-K filed 2026-02-17 (0001628280-26-008662), 1,155m.",
+  ),
+  {
+    ticker: "BRO",
+    line: "fxEffectOnCash",
+    // The name changed in the 10-K filed 2026; earlier filings say "CashAndCashEquivalents".
+    read: [
+      {
+        concept: [
+          "bro:EffectOfForeignExchangeRateCashChangesInCashCashEquivalentsAndRestrictedCashInclusiveOfFiduciary",
+          "bro:EffectOfForeignExchangeRateCashChangesInCashAndCashEquivalentsInclusiveOfFiduciary",
+        ],
+      },
+    ],
+    combine: "one",
+    mode: "fill",
+    label: "Effect of exchange rates on cash, including fiduciary cash",
+    why: "Brown & Brown's cash flow statement reconciles cash including the fiduciary cash it holds for clients, and tags the currency effect on it with its own tag, which the SEC's data leaves out, so its cash flows seemed not to add up: 10-K filed 2026-02-12 (0001193125-26-046984), 1,450m operating − 7,914m investing + 7,713m financing + 64m exchange rates = 1,313m change in cash; 10-K filed 2025-02-13 (0000950170-25-019039), 2022's −131m under the tag's earlier name.",
+  },
+  {
+    ticker: "CME",
+    line: "shortTermDebt",
+    read: [{ concept: "us-gaap:ShortTermBorrowings" }],
+    combine: "one",
+    mode: "replace",
+    label: "Short-term debt",
+    why: "CME tags 750m of its committed credit facility as LinesOfCreditCurrent, but nothing was drawn: its balance sheet shows short-term debt of 0: 10-K filed 2026-02-26 (0001156375-26-000009), ShortTermBorrowings 0.",
+  },
+  {
+    ticker: "CME",
+    line: "longTermDebt",
+    read: [{ concept: "us-gaap:UnsecuredLongTermDebt" }],
+    combine: "one",
+    mode: "fill",
+    label: "Long-term debt (senior notes)",
+    why: "CME tags its long-term debt only as UnsecuredLongTermDebt, which the mapping does not read: 10-K filed 2026-02-26 (0001156375-26-000009), 3,422.3m of senior notes at 2025-12-31; 10-Q filed 2026-10-23, 3,425.1m at 2026-09-30.",
+  },
 
   // ── Figures the company facts get wrong, settled by the filing's own XBRL ──
   // Depreciation and amortization: the cash flow statement's add-back, as for every company (lineItems.ts).

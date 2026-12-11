@@ -9,7 +9,8 @@ import { universeEntry } from "@/data/universe";
 import "server-only";
 import type { DataSourceInfo, WorkspaceData } from "@/components/workspace/WorkspaceProvider";
 import { HISTORY_RESTATED, UnsupportedCompanyError } from "@/data/mapping/build";
-import { toHistoricalFinancials, unsupportedIndustry, type CompanyFinancials } from "@/data/model";
+import { toHistoricalFinancials, type CompanyFinancials } from "@/data/model";
+import { unbuiltKind } from "@/data/universe";
 import { NotInDemoError } from "@/data/providers/demo";
 import { CompanyNotFoundError, ProviderUnavailableError, type MarketQuote } from "@/data/providers/types";
 import {
@@ -261,6 +262,6 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
     notes,
     fieldNotes,
     sources,
-    unsupportedIndustry: unsupportedIndustry(company.identity.sic),
+    unsupportedIndustry: unbuiltKind(company.identity),
   };
 }

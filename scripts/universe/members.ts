@@ -23,7 +23,7 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { displayName } from "../../src/data/companyName";
 import { DEMO_TICKERS } from "../../src/data/demo/companies";
-import { unsupportedIndustry } from "../../src/data/model";
+import { companyKind, isBuiltKind, KIND_NOT_COVERED_REASON } from "../../src/data/kinds";
 import { EdgarClient } from "../../src/data/providers/edgar/client";
 import { STARTING_PEERS } from "../../src/workspace/peers";
 import { readManifest, writeManifest, countByState, type Manifest, type ManifestEntry } from "./manifest";
@@ -35,12 +35,6 @@ const submissionsUrl = (cik: string): string => `https://data.sec.gov/submission
 const DAY = 86_400_000;
 
 /** Why each kind of financial company has no model here, in the measures a banker would use instead. */
-const NOT_COVERED_REASON: Record<string, string> = {
-  "bank or lender": "A bank or lender: valued on book value, return on equity and net interest margin, not on the cash flow and EBITDA these models use.",
-  "broker, dealer or asset manager": "A broker, exchange operator or asset manager whose balance sheet is mostly client and trading assets: valued on earnings and book value, not on EBITDA and net debt.",
-  insurer: "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
-  "real estate investment trust": "A real estate investment trust: valued on funds from operations and net asset value, not on EBITDA and unlevered cash flow.",
-};
 
 interface Row {
   ticker: string;
@@ -168,8 +162,11 @@ async function main(): Promise<void> {
     const row = group.find((r) => r.ticker === ticker)!;
     const submissions = await client.getJson<{ name?: string; sic?: string; fiscalYearEnd?: string }>(submissionsUrl(row.cik), 30 * DAY);
     const sic = submissions.sic ?? null;
-    // The SIC code decides, as it does in the app; a GICS sub-industry naming a REIT catches a trust filed under a general code.
-    const unsupported = unsupportedIndustry(sic) ?? (/\bREITs?\b/.test(row.gicsSubIndustry) ? "real estate investment trust" : null);
+    // The kind decides, as it does in the app: from the GICS sub-industry, which tells an insurance broker from an
+    // insurer and an exchange from a broker-dealer where the SIC code does not. A kind with no methods yet is listed
+    // with the reason and does not open.
+    const kind = companyKind({ ticker, group: row.gicsSubIndustry, sic });
+    const unsupported = kind === "operating" || isBuiltKind(kind) ? null : KIND_NOT_COVERED_REASON[kind];
     const before = kept.get(ticker);
     // A company marked not covered for its own reason (too new to have filed an annual report) stays so until captured again.
     const keptReason = before?.state === "not-covered" && (before.manual || before.reason?.startsWith("Too new")) ? before.reason : undefined;
@@ -185,7 +182,7 @@ async function main(): Promise<void> {
       group: row.gicsSubIndustry || null,
       gicsSector: row.gicsSector,
       state: unsupported ? "not-covered" : keptReason ? "not-covered" : before && before.state !== "not-covered" ? before.state : "pending",
-      ...(unsupported ? { reason: NOT_COVERED_REASON[unsupported] ?? `A ${unsupported}, valued on measures these models do not use.` } : keptReason ? { reason: keptReason } : {}),
+      ...(unsupported ? { reason: unsupported } : keptReason ? { reason: keptReason } : {}),
       addedToIndex: row.addedToIndex,
       fiscalYearEnd: submissions.fiscalYearEnd ?? before?.fiscalYearEnd ?? null,
       ...(group.length > 1 ? { otherClasses: group.map((r) => r.ticker).filter((t) => t !== ticker) } : {}),

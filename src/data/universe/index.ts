@@ -6,6 +6,7 @@
 // manifest; nothing else keeps a list of companies.
 // =============================================================================
 
+import { companyKind, isBuiltKind, kindFromSic, KIND_LABEL, type CompanyKind } from "@/data/kinds";
 import indexFile from "./companies.json";
 
 /**
@@ -78,3 +79,18 @@ export const isSavedTicker = (ticker: string): boolean => {
   const entry = universeEntry(ticker);
   return entry !== null && hasSnapshot(entry);
 };
+
+/**
+ * A company's kind: from its index entry when the company is the index member of that ticker (same CIK), else from its
+ * SEC industry code (an outside peer, or a report the analyst uploaded).
+ */
+export function kindOf(identity: { ticker: string; cik?: string | null; sic?: string | null }): CompanyKind {
+  const entry = universeEntry(identity.ticker);
+  return entry && identity.cik && entry.cik === identity.cik ? companyKind(entry) : kindFromSic(identity.sic);
+}
+
+/** For a company of a kind the methods here do not fit yet, what it is ("a bank, lender or broker-dealer"); otherwise null. */
+export function unbuiltKind(identity: { ticker: string; cik?: string | null; sic?: string | null }): string | null {
+  const kind = kindOf(identity);
+  return isBuiltKind(kind) ? null : KIND_LABEL[kind];
+}

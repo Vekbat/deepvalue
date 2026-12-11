@@ -135,6 +135,16 @@ export const TARGETS: Record<SupplementLine, Target> = {
   },
   shortTermDebt: { tag: "DebtCurrent", unit: "USD", tags: SHORT_TERM_DEBT_TAGS, pick: "first" },
   longTermDebt: { tag: "LongTermDebtNoncurrent", unit: "USD", tags: LONG_TERM_DEBT_TAGS, pick: "first" },
+  fxEffectOnCash: {
+    tag: "EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+    unit: "USD",
+    tags: [
+      "EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+      "EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations",
+      "EffectOfExchangeRateOnCashAndCashEquivalents",
+    ],
+    pick: "first",
+  },
 };
 
 /**

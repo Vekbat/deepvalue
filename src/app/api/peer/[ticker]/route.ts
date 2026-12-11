@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { UnsupportedCompanyError } from "@/data/mapping/build";
-import { toHistoricalFinancials, unsupportedIndustry } from "@/data/model";
+import { toHistoricalFinancials } from "@/data/model";
+import { unbuiltKind } from "@/data/universe";
 import { isDemoTicker, savedPeer } from "@/data/providers/demo";
 import { CompanyNotFoundError, ProviderUnavailableError } from "@/data/providers/types";
 import { resolveDataSources } from "@/data/sources";
@@ -42,10 +43,10 @@ export async function GET(_request: Request, context: { params: Promise<{ ticker
     }
 
     const company = await sources.financials.getFinancials(ticker);
-    const industry = unsupportedIndustry(company.identity.sic);
+    const industry = unbuiltKind(company.identity);
     if (industry) {
       return NextResponse.json(
-        { error: `${company.identity.name} is a ${industry}. Its multiples are not comparable with an operating company's.` },
+        { error: `${company.identity.name} is ${industry}. Its multiples are not comparable with an operating company's.` },
         { status: 422 },
       );
     }

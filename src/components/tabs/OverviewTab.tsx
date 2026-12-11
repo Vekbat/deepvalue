@@ -376,7 +376,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
               {unsupportedIndustry && (
                 <li>
                   <Notice tone="warning">
-                    {name} is a {unsupportedIndustry}. A DCF on unlevered cash flow and an LBO on EBITDA do not describe
+                    {name} is {unsupportedIndustry}. A DCF on unlevered cash flow and an LBO on EBITDA do not describe
                     how such a company is valued, so treat the results here as illustration only.
                   </Notice>
                 </li>

@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { DEMO_TICKERS } from "@/data/demo/companies";
-import { toHistoricalFinancials, unsupportedIndustry, type SourcedValue } from "@/data/model";
+import { toHistoricalFinancials, type SourcedValue } from "@/data/model";
+import { companyKind } from "@/data/kinds";
+import { universeEntry } from "@/data/universe";
 import { loadSnapshot, type CompanySnapshot } from "@/data/providers/demo";
 import { resolveDataSources } from "@/data/sources";
 import { calculateDCF, generateDefaultAssumptions } from "@/engines/dcf";
@@ -42,9 +44,10 @@ describe("demo set", () => {
     expect(DEMO_TICKERS).toContain("HCA");
   });
 
-  it("contains no bank, insurer or REIT", () => {
+  it("contains no bank, insurer, REIT or holding company", () => {
     for (const ticker of DEMO_TICKERS) {
-      expect(unsupportedIndustry(snapshots.get(ticker)!.financials.identity.sic), ticker).toBeNull();
+      const entry = universeEntry(ticker);
+      expect(companyKind({ ticker, group: entry?.group, sic: snapshots.get(ticker)!.financials.identity.sic }), ticker).toBe("operating");
     }
   });
 });

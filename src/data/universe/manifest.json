@@ -122,7 +122,7 @@
    "state": "covered-with-review",
    "addedToIndex": "2023-09-18",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:34.618Z",
+   "capturedAt": "2026-12-11T04:45:06.855Z",
    "flags": [],
    "gates": {
     "history": {
@@ -541,10 +541,36 @@
    "sic": "6411",
    "group": "Insurance Brokers",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
+   "state": "covered",
    "addedToIndex": "2016-05-31",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T04:41:31.368Z",
+   "flags": [
+    "operating-income-derived (FY2025)"
+   ],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "keyLines": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "AKAM",
@@ -898,7 +924,7 @@
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A broker, exchange operator or asset manager whose balance sheet is mostly client and trading assets: valued on earnings and book value, not on EBITDA and net debt.",
+   "reason": "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
    "addedToIndex": "2005-10-03",
    "fiscalYearEnd": "1231"
   },
@@ -995,10 +1021,34 @@
    "sic": "6411",
    "group": "Insurance Brokers",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
+   "state": "covered",
    "addedToIndex": "1996-04-23",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T04:38:15.182Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "keyLines": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "AOS",
@@ -1158,7 +1208,7 @@
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A broker, exchange operator or asset manager whose balance sheet is mostly client and trading assets: valued on earnings and book value, not on EBITDA and net debt.",
+   "reason": "A holding company or alternative asset manager: valued as the sum of its businesses, performance fees and investments, not on one cash flow and EBITDA.",
    "addedToIndex": "2024-12-23",
    "fiscalYearEnd": "1231"
   },
@@ -1261,7 +1311,7 @@
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A broker, exchange operator or asset manager whose balance sheet is mostly client and trading assets: valued on earnings and book value, not on EBITDA and net debt.",
+   "reason": "A holding company or alternative asset manager: valued as the sum of its businesses, performance fees and investments, not on one cash flow and EBITDA.",
    "addedToIndex": "2025-12-11",
    "fiscalYearEnd": "1231"
   },
@@ -1469,7 +1519,7 @@
    "group": "Consumer Finance",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A bank or lender: valued on book value, return on equity and net interest margin, not on the cash flow and EBITDA these models use.",
+   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
    "addedToIndex": "1976-06-30",
    "fiscalYearEnd": "1231"
   },
@@ -1556,7 +1606,7 @@
    "group": "Diversified Banks",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A bank or lender: valued on book value, return on equity and net interest margin, not on the cash flow and EBITDA these models use.",
+   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
    "addedToIndex": "1976-06-30",
    "fiscalYearEnd": "1231"
   },
@@ -1754,10 +1804,34 @@
    "sic": "6282",
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A broker, exchange operator or asset manager whose balance sheet is mostly client and trading assets: valued on earnings and book value, not on EBITDA and net debt.",
+   "state": "covered",
    "addedToIndex": "1998-04-30",
-   "fiscalYearEnd": "0930"
+   "fiscalYearEnd": "0930",
+   "capturedAt": "2026-12-11T04:41:33.846Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "keyLines": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "BF-B",
@@ -1952,10 +2026,36 @@
    "sic": "6211",
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A broker, exchange operator or asset manager whose balance sheet is mostly client and trading assets: valued on earnings and book value, not on EBITDA and net debt.",
+   "state": "covered-with-notes",
    "addedToIndex": "2011-04-04",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T04:38:17.288Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": false,
+     "detail": "FY2025 does not balance"
+    },
+    "keyLines": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   },
+   "note": "BlackRock's year-end 2025 balance sheet shows 5.4bn short of balancing. That is its redeemable noncontrolling interests, which sit between liabilities and equity and are tagged only by entity: 2.6bn held by outside investors in funds it consolidates, and 2.8bn of units issued for GIP and HPS. By September 2026 the units count as equity (5.4bn), and the DCF subtracts them with the rest of the 5.8bn minority claim. The fund investors' 3.9bn is left out, as are the fund assets that match it."
   },
   {
    "ticker": "BMY",
@@ -2003,7 +2103,7 @@
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A bank or lender: valued on book value, return on equity and net interest margin, not on the cash flow and EBITDA these models use.",
+   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
    "addedToIndex": "1995-03-31",
    "fiscalYearEnd": "1231"
   },
@@ -2051,7 +2151,7 @@
    "group": "Multi-Sector Holdings",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
+   "reason": "A holding company or alternative asset manager: valued as the sum of its businesses, performance fees and investments, not on one cash flow and EBITDA.",
    "addedToIndex": "2010-02-16",
    "fiscalYearEnd": "1231"
   },
@@ -2062,10 +2162,36 @@
    "sic": "6411",
    "group": "Insurance Brokers",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
+   "state": "covered",
    "addedToIndex": "2021-09-20",
-   "fiscalYearEnd": "0119"
+   "fiscalYearEnd": "0119",
+   "capturedAt": "2026-12-11T04:45:48.431Z",
+   "flags": [
+    "operating-income-derived (FY2025)"
+   ],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "keyLines": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "BSX",
@@ -2111,7 +2237,7 @@
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A broker, exchange operator or asset manager whose balance sheet is mostly client and trading assets: valued on earnings and book value, not on EBITDA and net debt.",
+   "reason": "A holding company or alternative asset manager: valued as the sum of its businesses, performance fees and investments, not on one cash flow and EBITDA.",
    "addedToIndex": "2023-09-18",
    "fiscalYearEnd": "1231"
   },
@@ -2135,7 +2261,7 @@
    "group": "Diversified Banks",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A bank or lender: valued on book value, return on equity and net interest margin, not on the cash flow and EBITDA these models use.",
+   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
    "addedToIndex": "1988-05-31",
    "fiscalYearEnd": "1231"
   },
@@ -2310,10 +2436,34 @@
    "sic": "6200",
    "group": "Financial Exchanges & Data",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A broker, exchange operator or asset manager whose balance sheet is mostly client and trading assets: valued on earnings and book value, not on EBITDA and net debt.",
+   "state": "covered",
    "addedToIndex": "2017-03-01",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T04:38:17.849Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "keyLines": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "CBRE",
@@ -2551,7 +2701,7 @@
    "group": "Regional Banks",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A bank or lender: valued on book value, return on equity and net interest margin, not on the cash flow and EBITDA these models use.",
+   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
    "addedToIndex": "2016-01-29",
    "fiscalYearEnd": "1231"
   },
@@ -2872,10 +3022,34 @@
    "sic": "6200",
    "group": "Financial Exchanges & Data",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A broker, exchange operator or asset manager whose balance sheet is mostly client and trading assets: valued on earnings and book value, not on EBITDA and net debt.",
+   "state": "covered",
    "addedToIndex": "2006-08-11",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T04:41:35.828Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "keyLines": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "CMG",
@@ -3078,7 +3252,7 @@
    "group": "Consumer Finance",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A bank or lender: valued on book value, return on equity and net interest margin, not on the cash flow and EBITDA these models use.",
+   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
    "addedToIndex": "1998-07-01",
    "fiscalYearEnd": "1231"
   },
@@ -3128,10 +3302,35 @@
    "sic": "6199",
    "group": "Financial Exchanges & Data",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A bank or lender: valued on book value, return on equity and net interest margin, not on the cash flow and EBITDA these models use.",
+   "state": "covered-with-review",
    "addedToIndex": "2025-05-19",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T04:38:23.699Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "keyLines": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   },
+   "review": "The default DCF is 0.21x the share price: market value is 54x EBITDA against the DCF's 7.7x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "COO",
@@ -5181,10 +5380,34 @@
    "sic": "6411",
    "group": "Insurance Brokers",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
+   "state": "covered",
    "addedToIndex": "2024-09-23",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T04:45:10.527Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "keyLines": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "ES",
@@ -6055,7 +6278,7 @@
    "group": "Regional Banks",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A bank or lender: valued on book value, return on equity and net interest margin, not on the cash flow and EBITDA these models use.",
+   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
    "addedToIndex": "1996-03-29",
    "fiscalYearEnd": "1231"
   },
@@ -6883,7 +7106,7 @@
    "group": "Investment Banking & Brokerage",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A broker, exchange operator or asset manager whose balance sheet is mostly client and trading assets: valued on earnings and book value, not on EBITDA and net debt.",
+   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
    "addedToIndex": "2002-07-22",
    "fiscalYearEnd": "1231"
   },
@@ -7005,7 +7228,7 @@
    "group": "Regional Banks",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A bank or lender: valued on book value, return on equity and net interest margin, not on the cash flow and EBITDA these models use.",
+   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
    "addedToIndex": "1997-08-28",
    "fiscalYearEnd": "1231"
   },
@@ -7257,7 +7480,7 @@
    "group": "Investment Banking & Brokerage",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A broker, exchange operator or asset manager whose balance sheet is mostly client and trading assets: valued on earnings and book value, not on EBITDA and net debt.",
+   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
    "addedToIndex": "2025-09-22",
    "fiscalYearEnd": "1231"
   },
@@ -7572,7 +7795,7 @@
    "group": "Investment Banking & Brokerage",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A broker, exchange operator or asset manager whose balance sheet is mostly client and trading assets: valued on earnings and book value, not on EBITDA and net debt.",
+   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
    "addedToIndex": "2025-08-28",
    "fiscalYearEnd": "1231"
   },
@@ -7621,10 +7844,34 @@
    "sic": "6200",
    "group": "Financial Exchanges & Data",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A broker, exchange operator or asset manager whose balance sheet is mostly client and trading assets: valued on earnings and book value, not on EBITDA and net debt.",
+   "state": "covered",
    "addedToIndex": "2007-09-26",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T04:38:28.046Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "keyLines": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "IDXX",
@@ -8140,10 +8387,36 @@
    "sic": "6282",
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A broker, exchange operator or asset manager whose balance sheet is mostly client and trading assets: valued on earnings and book value, not on EBITDA and net debt.",
+   "state": "covered",
    "addedToIndex": "2008-08-21",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T04:38:28.585Z",
+   "flags": [
+    "EBITDA not positive"
+   ],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "keyLines": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "J",
@@ -8374,7 +8647,7 @@
    "group": "Diversified Banks",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A bank or lender: valued on book value, return on equity and net interest margin, not on the cash flow and EBITDA these models use.",
+   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
    "addedToIndex": "1975-06-30",
    "fiscalYearEnd": "1231"
   },
@@ -8422,7 +8695,7 @@
    "group": "Regional Banks",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A bank or lender: valued on book value, return on equity and net interest margin, not on the cash flow and EBITDA these models use.",
+   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
    "addedToIndex": "1994-03-01",
    "fiscalYearEnd": "1231"
   },
@@ -8520,7 +8793,7 @@
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A broker, exchange operator or asset manager whose balance sheet is mostly client and trading assets: valued on earnings and book value, not on EBITDA and net debt.",
+   "reason": "A holding company or alternative asset manager: valued as the sum of its businesses, performance fees and investments, not on one cash flow and EBITDA.",
    "addedToIndex": "2024-06-24",
    "fiscalYearEnd": "1231"
   },
@@ -10160,10 +10433,34 @@
    "sic": "6411",
    "group": "Insurance Brokers",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
+   "state": "covered",
    "addedToIndex": "1987-08-31",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T04:38:28.853Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "keyLines": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "MRVL",
@@ -10210,7 +10507,7 @@
    "group": "Investment Banking & Brokerage",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A broker, exchange operator or asset manager whose balance sheet is mostly client and trading assets: valued on earnings and book value, not on EBITDA and net debt.",
+   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
    "addedToIndex": "1993-07-29",
    "fiscalYearEnd": "1231"
   },
@@ -10331,7 +10628,7 @@
    "group": "Regional Banks",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A bank or lender: valued on book value, return on equity and net interest margin, not on the cash flow and EBITDA these models use.",
+   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
    "addedToIndex": "2004-02-23",
    "fiscalYearEnd": "1231"
   },
@@ -10458,10 +10755,34 @@
    "sic": "6200",
    "group": "Financial Exchanges & Data",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A broker, exchange operator or asset manager whose balance sheet is mostly client and trading assets: valued on earnings and book value, not on EBITDA and net debt.",
+   "state": "covered",
    "addedToIndex": "2008-10-22",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T04:38:29.167Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "keyLines": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "NDSN",
@@ -10883,7 +11204,7 @@
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A bank or lender: valued on book value, return on equity and net interest margin, not on the cash flow and EBITDA these models use.",
+   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
    "addedToIndex": "1998-01-30",
    "fiscalYearEnd": "1231"
   },
@@ -12001,7 +12322,7 @@
    "group": "Diversified Banks",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A bank or lender: valued on book value, return on equity and net interest margin, not on the cash flow and EBITDA these models use.",
+   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
    "addedToIndex": "1988-04-30",
    "fiscalYearEnd": "1231"
   },
@@ -12573,7 +12894,7 @@
    "group": "Regional Banks",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A bank or lender: valued on book value, return on equity and net interest margin, not on the cash flow and EBITDA these models use.",
+   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
    "addedToIndex": "1998-08-28",
    "fiscalYearEnd": "1231"
   },
@@ -12585,7 +12906,7 @@
    "group": "Investment Banking & Brokerage",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A broker, exchange operator or asset manager whose balance sheet is mostly client and trading assets: valued on earnings and book value, not on EBITDA and net debt.",
+   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
    "addedToIndex": "2017-03-20",
    "fiscalYearEnd": "0930"
   },
@@ -12597,7 +12918,7 @@
    "group": "Commercial & Residential Mortgage Finance",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A bank or lender: valued on book value, return on equity and net interest margin, not on the cash flow and EBITDA these models use.",
+   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
    "addedToIndex": "2026-12-04",
    "fiscalYearEnd": "1231"
   },
@@ -12986,7 +13307,7 @@
    "group": "Investment Banking & Brokerage",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A broker, exchange operator or asset manager whose balance sheet is mostly client and trading assets: valued on earnings and book value, not on EBITDA and net debt.",
+   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
    "addedToIndex": "1997-06-02",
    "fiscalYearEnd": "1231"
   },
@@ -13576,7 +13897,7 @@
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A bank or lender: valued on book value, return on equity and net interest margin, not on the cash flow and EBITDA these models use.",
+   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
    "addedToIndex": "2003-03-14",
    "fiscalYearEnd": "1231"
   },
@@ -13773,7 +14094,7 @@
    "group": "Consumer Finance",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A bank or lender: valued on book value, return on equity and net interest margin, not on the cash flow and EBITDA these models use.",
+   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
    "addedToIndex": "2015-11-18",
    "fiscalYearEnd": "1231"
   },
@@ -14038,7 +14359,7 @@
    "group": "Diversified Banks",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A bank or lender: valued on book value, return on equity and net interest margin, not on the cash flow and EBITDA these models use.",
+   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
    "addedToIndex": "1997-12-04",
    "fiscalYearEnd": "1231"
   },
@@ -14377,10 +14698,34 @@
    "sic": "6282",
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A broker, exchange operator or asset manager whose balance sheet is mostly client and trading assets: valued on earnings and book value, not on EBITDA and net debt.",
+   "state": "covered",
    "addedToIndex": "2019-07-29",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T04:38:33.092Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "keyLines": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "TRV",
@@ -15045,7 +15390,7 @@
    "group": "Diversified Banks",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A bank or lender: valued on book value, return on equity and net interest margin, not on the cash flow and EBITDA these models use.",
+   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
    "addedToIndex": "1999-11-01",
    "fiscalYearEnd": "1231"
   },
@@ -15764,7 +16109,7 @@
    "group": "Diversified Banks",
    "gicsSector": "Financials",
    "state": "not-covered",
-   "reason": "A bank or lender: valued on book value, return on equity and net interest margin, not on the cash flow and EBITDA these models use.",
+   "reason": "A bank, lender or broker-dealer: valued on tangible book value, return on equity and capital, not on the cash flow and EBITDA these models use.",
    "addedToIndex": "1976-06-30",
    "fiscalYearEnd": "1231"
   },
@@ -15971,10 +16316,34 @@
    "sic": "6411",
    "group": "Insurance Brokers",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "An insurer: valued on book value, embedded value and underwriting results, not on the cash flow and EBITDA these models use.",
+   "state": "covered",
    "addedToIndex": "2016-01-05",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T04:38:36.131Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "keyLines": {
+     "pass": true
+    },
+    "shares": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "WY",

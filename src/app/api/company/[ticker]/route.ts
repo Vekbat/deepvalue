@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { UnsupportedCompanyError } from "@/data/mapping/build";
-import { unsupportedIndustry } from "@/data/model";
+import { unbuiltKind } from "@/data/universe";
 import { CompanyNotFoundError, ProviderUnavailableError } from "@/data/providers/types";
 import { resolveDataSources } from "@/data/sources";
 
@@ -33,7 +33,7 @@ export async function GET(_request: Request, context: { params: Promise<{ ticker
       financials,
       quote,
       quoteError,
-      unsupportedIndustry: unsupportedIndustry(financials.identity.sic),
+      unsupportedIndustry: unbuiltKind(financials.identity),
       sources: {
         financials: sources.financials.name,
         prices: sources.market.name,

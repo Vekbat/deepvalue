@@ -213,23 +213,3 @@ export function filingUrl(cik: string, accession: string): string {
 export function filingFor(company: CompanyFinancials, value: SourcedValue): FilingRef | null {
   return value.source.kind === "reported" ? (company.filings[value.source.filing] ?? null) : null;
 }
-
-// ── Companies the valuation methods here do not fit ─────────────────────────
-
-/**
- * Banks, brokers, insurers and REITs are valued on different measures (book
- * value, net interest margin, embedded value, funds from operations), so a
- * DCF or LBO built on EBITDA and net debt does not apply to them. Returns the
- * reason when a company falls in one of those groups, otherwise null.
- */
-export function unsupportedIndustry(sic: string | null): string | null {
-  const code = Number(sic);
-  if (!sic || !Number.isFinite(code)) return null;
-  if (code >= 6000 && code <= 6199) return "bank or lender";
-  if (code >= 6200 && code <= 6299) return "broker, dealer or asset manager";
-  // 6324 is hospital and medical service plans (managed care), which run as
-  // operating businesses and are kept.
-  if (code >= 6300 && code <= 6411 && code !== 6324) return "insurer";
-  if (code === 6798) return "real estate investment trust";
-  return null;
-}

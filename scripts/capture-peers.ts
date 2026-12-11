@@ -12,8 +12,8 @@
  */
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { SAVED_TICKERS } from "../src/data/universe";
-import { toHistoricalFinancials, unsupportedIndustry } from "../src/data/model";
+import { toHistoricalFinancials } from "../src/data/model";
+import { SAVED_TICKERS, unbuiltKind } from "../src/data/universe";
 import type { SavedPeers } from "../src/data/providers/demo";
 import { EdgarClient } from "../src/data/providers/edgar/client";
 import { EdgarProvider } from "../src/data/providers/edgar/provider";
@@ -44,8 +44,8 @@ async function main(): Promise<void> {
   for (const ticker of tickers) {
     try {
       const company = await provider.getFinancials(ticker);
-      const industry = unsupportedIndustry(company.identity.sic);
-      if (industry) throw new Error(`a ${industry}`);
+      const industry = unbuiltKind(company.identity);
+      if (industry) throw new Error(industry);
       const income = company.ltm.incomeStatement ?? company.annual.incomeStatements.at(-1);
       const price = saved.peers[ticker]?.quote?.price ?? null;
       const figures = {

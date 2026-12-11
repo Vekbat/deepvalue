@@ -604,7 +604,11 @@ class Resolver {
     if (single) return single;
     if (rule.line !== "netIncome") {
       const across = this.lastTwelveMonthsAcrossTags(rule, lastYear, currentYear, quarter);
-      if (across || !rule.annualOnly || rule.fromQuarters || rule.pick === "largest") return across;
+      if (across) return across;
+      // Depreciation and amortization that only the annual report states (Erie Indemnity's and Airbnb's 10-Qs carry
+      // none): the year's figure stands for the twelve months, rather than none at all, which would count it as zero.
+      const annualDepreciation = rule.line === "depreciationAndAmortization";
+      if (!annualDepreciation && (!rule.annualOnly || rule.fromQuarters || rule.pick === "largest")) return null;
       // A line read from the annual report whose quarters cannot be rolled forward on one basis (interest paid, its
       // 10-Qs under another tag with no matching comparative): the year's figure stands for the twelve months, as it
       // does where the 10-Qs give none.
@@ -612,7 +616,9 @@ class Resolver {
       return full?.source.kind === "reported"
         ? derived(
             full.value,
-            `Fiscal year to ${full.source.end}; the quarterly filings since cannot be rolled forward on the same basis, so nothing is added for them (${full.source.tag})`,
+            annualDepreciation
+              ? `Fiscal year to ${full.source.end}; the quarterly filings since do not state it, so the year's figure stands for the twelve months (${full.source.tag})`
+              : `Fiscal year to ${full.source.end}; the quarterly filings since cannot be rolled forward on the same basis, so nothing is added for them (${full.source.tag})`,
           )
         : null;
     }

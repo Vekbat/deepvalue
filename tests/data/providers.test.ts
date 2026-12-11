@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { unsupportedIndustry, filingUrl } from "@/data/model";
+import { filingUrl } from "@/data/model";
 import { EdgarClient } from "@/data/providers/edgar/client";
 import { EdgarProvider, factsOfFiling, latestFiledPeriod } from "@/data/providers/edgar/provider";
 import { FmpMarketDataProvider } from "@/data/providers/fmp";
@@ -304,19 +304,6 @@ describe("reference data", () => {
     for (const sic of ["2080", "2834", "3571", "4011", "5211", "5331", "5812", "6324", "7370", "7372", "7990", "13", "49", "87"]) {
       expect(industryBetaForSic(sic).matched, sic).toBe(true);
     }
-  });
-});
-
-describe("companies the methods do not fit", () => {
-  it("identifies banks, brokers, insurers and REITs by industry code", () => {
-    expect(unsupportedIndustry("6021")).toBe("bank or lender");
-    expect(unsupportedIndustry("6211")).toBe("broker, dealer or asset manager");
-    expect(unsupportedIndustry("6331")).toBe("insurer");
-    expect(unsupportedIndustry("6798")).toBe("real estate investment trust");
-  });
-
-  it("keeps operating companies, including managed care", () => {
-    for (const sic of ["3571", "8062", "6324", "7372", null]) expect(unsupportedIndustry(sic)).toBeNull();
   });
 });
 
