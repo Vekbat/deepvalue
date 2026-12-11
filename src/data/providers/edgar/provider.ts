@@ -172,20 +172,21 @@ const EPS_TAG = /^(EarningsPerShare(Basic|Diluted|BasicAndDiluted)|IncomeLossFro
  */
 export function instanceAsCompanyFacts(read: FilingFacts, entityName?: string): CompanyFactsJson {
   const out: CompanyFactsJson = { entityName, facts: {} };
-  const seen = new Map<string, number | null>();
+  // Per concept, unit and period: the figure, and its precision (decimals; INF as Infinity).
+  const seen = new Map<string, { value: number; decimals: number } | null>();
   for (const fact of read.facts) {
     if (fact.value === null || !fact.unit || Object.keys(fact.dimensions ?? {}).length) continue;
     const [taxonomy, name] = fact.concept.split(":");
     if (!taxonomy || !name || !/^(us-gaap|dei|srt)$/.test(taxonomy)) continue;
     const key = `${fact.concept}|${fact.unit}|${fact.start ?? ""}|${fact.end}`;
-    if (seen.has(key)) {
-      if (seen.get(key) !== fact.value) seen.set(key, null);
-      continue;
-    }
-    seen.set(key, fact.value);
+    const decimals = precisionOf(fact.decimals);
+    const earlier = seen.get(key);
+    if (earlier === undefined) seen.set(key, { value: fact.value, decimals });
+    else if (earlier !== null) seen.set(key, sameFigure(earlier, { value: fact.value, decimals }));
   }
-  for (const [key, value] of seen) {
-    if (value === null) continue;
+  for (const [key, figure] of seen) {
+    if (figure === null) continue;
+    const value = figure.value;
     const [concept, unit, start, end] = key.split("|") as [string, string, string, string];
     const [taxonomy, name] = concept.split(":") as [string, string];
     const entry = ((out.facts[taxonomy] ??= {})[name] ??= { units: {} });
@@ -202,6 +203,23 @@ export function instanceAsCompanyFacts(read: FilingFacts, entityName?: string): 
     });
   }
   return out;
+}
+
+const precisionOf = (decimals: string | number | null | undefined): number => {
+  if (decimals === undefined || decimals === null || decimals === "INF") return Infinity;
+  const parsed = Number(decimals);
+  return Number.isFinite(parsed) ? parsed : Infinity;
+};
+
+/**
+ * Two statements of one figure: the same, or the less precise one is the other rounded (a summary table in billions
+ * beside the statement in millions), which keeps the precise one; otherwise they conflict and neither is used.
+ */
+function sameFigure(a: { value: number; decimals: number }, b: { value: number; decimals: number }): { value: number; decimals: number } | null {
+  if (a.value === b.value) return a.decimals >= b.decimals ? a : b;
+  const [fine, coarse] = a.decimals >= b.decimals ? [a, b] : [b, a];
+  if (!Number.isFinite(coarse.decimals) || fine.decimals === coarse.decimals) return null;
+  return Math.abs(fine.value - coarse.value) <= 0.5 * 10 ** -coarse.decimals ? fine : null;
 }
 
 /** How many of a filing's figures the company's own filings also state, and how many agree (for a refusal's note). */

@@ -372,6 +372,11 @@ describe("filings the SEC lists under a co-registrant", () => {
         fact("us-gaap:Assets", 5, "USD", "2026-09-30"),
         fact("us-gaap:Assets", 6, "USD", "2026-09-30"),
         fact("dei:EntityCommonStockSharesOutstanding", 7, "shares", "2026-10-31"),
+        // Citigroup states total assets in millions on the balance sheet and in billions in a summary table.
+        { ...fact("us-gaap:Liabilities", 2_941_271_000_000, "USD", "2026-09-30"), decimals: "-6" },
+        { ...fact("us-gaap:Liabilities", 2_941_000_000_000, "USD", "2026-09-30"), decimals: "-9" },
+        { ...fact("us-gaap:LiabilitiesCurrent", 2_941_271_000_000, "USD", "2026-09-30"), decimals: "-6" },
+        { ...fact("us-gaap:LiabilitiesCurrent", 2_942_000_000_000, "USD", "2026-09-30"), decimals: "-9" },
         fact("c:Own", 8, "USD", "2026-09-30"),
       ],
     };
@@ -380,6 +385,8 @@ describe("filings the SEC lists under a co-registrant", () => {
     expect(out.facts["us-gaap"]!.Assets).toBeUndefined();
     expect(out.facts.dei!.EntityCommonStockSharesOutstanding!.units!.shares![0]!.val).toBe(7);
     expect(out.facts.c).toBeUndefined();
+    expect(out.facts["us-gaap"]!.Liabilities!.units!.USD![0]!.val).toBe(2_941_271_000_000);
+    expect(out.facts["us-gaap"]!.LiabilitiesCurrent).toBeUndefined();
   });
 
   it("reads the latest period the company filed a 10-K or 10-Q for", () => {
