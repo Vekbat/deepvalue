@@ -177,6 +177,24 @@ export function termWords(results: PartsResults): string {
   return words.join(" ");
 }
 
+/**
+ * Why a part is negative, in one line (Berkshire's insurance investments less the float): the claim it carries is larger
+ * than what it values, because the claim also funds investments counted in other parts. Null where no part is negative.
+ */
+export function negativePartWords(results: PartsResults): string | null {
+  const negative = results.valuation.parts.filter((part) => part.included && part.value !== null && part.value < 0 && part.claims.length > 0);
+  if (!negative.length) return null;
+  const others = results.valuation.parts.filter((part) => part.included && (part.method === "marketValue" || part.method === "faceValue")).map((part) => `${part.label.charAt(0).toLowerCase()}${part.label.slice(1)}`);
+  return negative
+    .map(
+      (part) =>
+        `${part.label} is negative, in parentheses, because the ${part.claims.map((claim) => claim.label.toLowerCase()).join(" and ")} it owes is larger than the investments valued in it: ${
+          part.claims.length === 1 ? "it also funds" : "they also fund"
+        } ${others.length ? listed(others) : "investments counted in other parts"}, which are counted in their own parts.`,
+    )
+    .join(" ");
+}
+
 /** The parts the sum leaves out because a figure is not filed (never counted as zero). */
 export const unvaluedParts = (results: PartsResults): Part[] => results.valuation.parts.filter((part) => part.included && part.value === null);
 

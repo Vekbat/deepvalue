@@ -10,7 +10,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { useKindState } from "@/components/workspace/KindProvider";
 import type { PartsSettings } from "@/workspace/kinds/parts";
 import { moneyUnit, multiple, percent, perShare } from "@/workspace/format";
-import { billions, capitalize, excludedParts, excludingWords, listed, nothingParts, possessive, unvaluedParts } from "./cells";
+import { billions, capitalize, excludedParts, excludingWords, listed, negativePartWords, nothingParts, possessive, unvaluedParts } from "./cells";
 import { crossCheckNotes, crossCheckRows, IMPLIED_COLUMNS } from "./tables";
 import {
   axisText,
@@ -145,6 +145,7 @@ export function PartsValue() {
           </div>
         )}
         <Sheet id="parts-sotp" caption="The parts" unit={moneyUnit()} columns={phone ? phonePartsColumns(now.partsTable.columns) : now.partsTable.columns} rows={now.partsTable.rows} previousRows={before?.partsTable.rows} />
+        {negativePartWords(results) && <p className="mt-2 max-w-[68ch] text-note text-ink-2">{negativePartWords(results)}</p>}
         {settings.parts.length > 0 && (
           <fieldset className="mt-3 max-w-[78ch]">
             <legend className="mb-1 font-semibold">Parts counted in the sum</legend>

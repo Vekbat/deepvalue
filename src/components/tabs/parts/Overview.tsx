@@ -12,7 +12,7 @@ import { kindTabs } from "@/workspace/kinds";
 import type { KindSpec } from "@/workspace/kinds/types";
 import { perShare, percent } from "@/workspace/format";
 import type { ViewId } from "../kinds";
-import { billions, capitalize, listed, modelCell, nothingParts, possessive, termWords, unvaluedParts, valueTitle } from "./cells";
+import { billions, capitalize, listed, modelCell, negativePartWords, nothingParts, possessive, termWords, unvaluedParts, valueTitle } from "./cells";
 import { crossCheckNotes, GLANCE_COLUMNS, glanceRows, marketRows } from "./tables";
 import { filingsLine, priceLine, useParts } from "./useParts";
 
@@ -172,6 +172,7 @@ export function PartsOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
           source={`${filingsLine(sources.demoFinancials, company.source.retrievedAt)}${priceLine(quote)}`}
         >
           <Sheet compact id="parts-overview-glance" caption="The parts at a glance" unit="$ millions" columns={GLANCE_COLUMNS} rows={glance} />
+          {negativePartWords(results) && <p className="mt-2 max-w-[68ch] text-note text-ink-2">{negativePartWords(results)}</p>}
         </Exhibit>
 
         <Exhibit

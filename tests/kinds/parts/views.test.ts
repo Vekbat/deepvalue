@@ -3,7 +3,7 @@
 
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { SheetCell, SheetRow } from "@/components/ui/Sheet";
-import { excludedParts, methodShort, methodWords, valueTitle } from "@/components/tabs/parts/cells";
+import { excludedParts, methodShort, methodWords, negativePartWords, valueTitle } from "@/components/tabs/parts/cells";
 import { holdingsSummaryRows, holdingsTable, lboAssumptionRows, lboSummaryRows, lboYearTable } from "@/components/tabs/parts/lboTables";
 import {
   crossCheckNotes,
@@ -347,6 +347,25 @@ describe("the reader's prose (design fix 5)", () => {
       expect(sheets.filter((w) => /runbook/i.test(w)), c.ticker).toEqual([]);
     }
     expect(JSON.stringify(benchmarkTables(byTicker("BRK-B").results, byTicker("BRK-B").data.context.reference.benchmarks))).toContain("the two largest US railroads that stay listed");
+  });
+});
+
+describe("Berkshire's negative insurance part (design fix 8)", () => {
+  it("is named for what it computes, explained in one line, and in parentheses and derived in the memo", () => {
+    const brk = byTicker("BRK-B");
+    const part = brk.results.valuation.parts[0]!;
+    expect(part.label).toBe("Insurance investments less float");
+    expect(part.value!).toBeLessThan(0);
+    expect(negativePartWords(brk.results)).toBe(
+      "Insurance investments less float is negative, in parentheses, because the insurance float it owes is larger than the investments valued in it: it also funds listed equities and cash and Treasuries, which are counted in their own parts.",
+    );
+    for (const ticker of ["BX", "KKR", "APO", "ARES"]) expect(negativePartWords(byTicker(ticker).results), ticker).toBeNull();
+    const fact = partsSpec.memoFacts(brk.results, brk.snapshot.financials, brk.data.quote).find((f) => f.label === part.label)!;
+    expect(fact.value).toMatch(/^\(\$140\.8bn\), \(12%\) of the sum: /);
+    const bnsf = partsSpec.memoFacts(brk.results, brk.snapshot.financials, brk.data.quote).find((f) => f.label === "BNSF")!;
+    expect(bnsf.value).toMatch(/less \$23\.5bn BNSF debt$/);
+    expect(fact.value).not.toContain("−");
+    expect(fact.source?.kind).toBe("model");
   });
 });
 

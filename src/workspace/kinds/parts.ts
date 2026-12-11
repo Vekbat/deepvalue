@@ -1499,12 +1499,12 @@ function partsFootballRows(results: PartsResults, context: KindContext, quote: M
 /** A segment total within this share of the segments added up agrees. */
 export const RECONCILIATION_TOLERANCE = 0.005;
 
-/** An amount in billions or millions, with the app's sign and thousands separators: "$1,183.1bn", "−$598m". */
+/** An amount in billions or millions with thousands separators, a negative in parentheses as every table writes it: "$1,183.1bn", "($598m)". */
 const money = (value: number | null | undefined): string => {
   if (!finite(value)) return "n/a";
   const abs = Math.abs(value);
-  const sign = value < 0 ? "−" : "";
-  return abs >= 1e9 ? `${sign}${withSign(plain(abs / 1e9, 1))}bn` : `${sign}${withSign(plain(abs / 1e6, 0))}m`;
+  const figure = abs >= 1e9 ? `${withSign(plain(abs / 1e9, 1))}bn` : `${withSign(plain(abs / 1e6, 0))}m`;
+  return value < 0 ? `(${figure})` : figure;
 };
 
 /** What the price implies, as the value-to-price check names it (the figure the value tab and the workbook show). */
@@ -1597,10 +1597,13 @@ function partsMemoFacts(results: PartsResults): KindMemoFact[] {
     const how =
       part.value === null
         ? (part.missing ?? "Not valued")
-        : `${money(part.value)}${part.shareOfTotal !== null ? ` (${pct(part.shareOfTotal, 0)})` : ""}: ${part.metricLabel} ${money(part.metric?.value)}${
+        : `${money(part.value)}${part.shareOfTotal !== null ? `, ${part.shareOfTotal < 0 ? `(${pct(-part.shareOfTotal, 0)})` : pct(part.shareOfTotal, 0)} of the sum` : ""}: ${part.metricLabel} ${money(part.metric?.value)}${
             part.multiple ? ` × ${times(part.multiple.value)}` : part.haircut ? ` × ${pct(1 - part.haircut.value, 0)}` : ""
-          }${part.tax ? `, less ${money(part.tax)} tax on the gain` : ""}${part.claimsTotal ? `, less ${money(part.claimsTotal)} ${part.claims.map((c) => c.label.toLowerCase()).join(" and ")}` : ""}`;
-    facts.push({ group: "Parts", label: part.label, value: how, source: part.metric ? part.metric.source : { kind: "missing", reason: part.missing ?? "Not filed." } });
+          }${part.tax ? `, less ${money(part.tax)} tax on the gain` : ""}${part.claimsTotal ? `, less ${money(part.claimsTotal)} ${part.claims.map((c) => (/^[A-Z][a-z]/.test(c.label) ? `${c.label.charAt(0).toLowerCase()}${c.label.slice(1)}` : c.label)).join(" and ")}` : ""}`;
+    // The part's value is derived (its metric times its setting, less its claims): it opens its formula, not the metric's filing.
+    const source: FigureSource =
+      part.value !== null ? model(`${part.label}: ${part.steps.map((step) => step.formula).join("; then ")}`) : part.metric ? part.metric.source : { kind: "missing", reason: part.missing ?? "Not filed." };
+    facts.push({ group: "Parts", label: part.label, value: how, source });
   }
   // A bridge line of zero means there is none: it says so, and why, rather than "$0m".
   const bridgeFact = (label: string, step: string, value: number, none: string): KindMemoFact => {
