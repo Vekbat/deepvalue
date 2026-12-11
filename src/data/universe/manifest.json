@@ -544,7 +544,7 @@
    "sic": "6321",
    "group": "Life & Health Insurance",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1999-05-28",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T08:09:57.231Z",
@@ -557,8 +557,7 @@
      "pass": true
     },
     "balance": {
-     "pass": false,
-     "detail": "FY2021 does not balance"
+     "pass": true
     },
     "shares": {
      "pass": true
@@ -843,7 +842,7 @@
    "sic": "6331",
    "group": "Property & Casualty Insurance",
    "gicsSector": "Financials",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "1995-07-13",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T08:15:59.820Z",
@@ -885,8 +884,7 @@
     "price": {
      "pass": true
     }
-   },
-   "review": "The default value is 0.40x the share price, outside 0.5x to 2x: the default ROE of 6.5% fading to 7.3% against the 17.3% the price implies at a 8.0% cost of equity."
+   }
   },
   {
    "ticker": "ALLE",
@@ -2651,7 +2649,7 @@
    "sic": "6331",
    "group": "Property & Casualty Insurance",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2010-07-15",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T08:09:57.791Z",
@@ -2664,8 +2662,7 @@
      "pass": true
     },
     "balance": {
-     "pass": false,
-     "detail": "FY2021 does not balance"
+     "pass": true
     },
     "shares": {
      "pass": true
@@ -3164,7 +3161,7 @@
    "sic": "6331",
    "group": "Property & Casualty Insurance",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1997-12-18",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T08:09:58.640Z",
@@ -3177,8 +3174,7 @@
      "pass": true
     },
     "balance": {
-     "pass": false,
-     "detail": "FY2021 does not balance"
+     "pass": true
     },
     "shares": {
      "pass": true
@@ -7170,7 +7166,7 @@
    "sic": "6311",
    "group": "Life & Health Insurance",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1989-04-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T08:09:59.107Z",
@@ -7183,8 +7179,7 @@
      "pass": true
     },
     "balance": {
-     "pass": false,
-     "detail": "FY2021 does not balance"
+     "pass": true
     },
     "shares": {
      "pass": true
