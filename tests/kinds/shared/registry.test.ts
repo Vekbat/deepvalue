@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BUILT_KINDS, companyKind } from "@/data/kinds";
 import { KIND_VIEWS } from "@/components/tabs/kinds";
 import { kindViewLinks } from "@/components/workspace/KindWorkspace";
-import { KIND_SPECS, kindTabs, specFor, type KindContext } from "@/workspace/kinds";
+import { KIND_SPECS, kindTabs, kindWarnings, specFor, type KindContext } from "@/workspace/kinds";
 import { costOfEquity, leveredPeerBeta, COST_OF_EQUITY_CAP, COST_OF_EQUITY_FLOOR } from "@/workspace/kinds/shared";
 import { createKindStore } from "@/workspace/kinds/store";
 import { UNIVERSE } from "@/data/universe";
@@ -57,6 +57,28 @@ describe("the kind registry", () => {
       else delete spec.tabsFor;
     }
     expect(kindViewLinks({ kind: "parts", context: context("BRK-B") }).find((l) => l.id === "lbo")?.label).toBe(spec.tabs.fourth);
+  });
+
+  it("leaves out the filing warnings on lines a kind's model does not use, and counts them; none by default", () => {
+    const warnings = [
+      { code: "line-missing", severity: "warning" as const, message: "Total current assets are not reported.", line: "totalCurrentAssets" },
+      { code: "operating-income-derived", severity: "warning" as const, message: "Operating income is derived.", line: "operatingIncome", period: "FY2025" },
+      { code: "balance-sheet-does-not-balance", severity: "warning" as const, message: "The balance sheet does not balance." },
+      { code: "line-missing", severity: "info" as const, message: "Net income is not reported.", line: "netIncome" },
+    ];
+    const spec = KIND_SPECS.bank;
+    expect(spec.hiddenWarningLines).toBeUndefined();
+    expect(kindWarnings("bank", warnings)).toEqual({ shown: warnings, leftOut: [] });
+    spec.hiddenWarningLines = ["totalCurrentAssets", "operatingIncome"];
+    try {
+      const { shown, leftOut } = kindWarnings("bank", warnings);
+      // Every code on a hidden line goes; a warning on no line, or on a line the model uses, stays, in order.
+      expect(leftOut.map((w) => w.line)).toEqual(["totalCurrentAssets", "operatingIncome"]);
+      expect(shown).toEqual([warnings[2], warnings[3]]);
+      expect(kindWarnings("reit", warnings).leftOut).toEqual([]);
+    } finally {
+      delete spec.hiddenWarningLines;
+    }
   });
 
   it("counts 77 members of the index that are not operating companies", () => {

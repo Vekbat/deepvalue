@@ -14,7 +14,7 @@ import type { StoreApi } from "zustand/vanilla";
 import { ShellProvider, type SelectionSlice } from "@/components/shell/ShellContext";
 import { setDisplayCurrency } from "@/workspace/format";
 import type { KindWorkspaceData } from "@/workspace/kinds/data";
-import { specFor } from "@/workspace/kinds";
+import { kindWarnings, specFor } from "@/workspace/kinds";
 import { createKindStore, type KindState, type KindStore } from "@/workspace/kinds/store";
 import { contextWithPeers, type PeerEdits } from "@/workspace/kinds/peers";
 import type { AnyKindSpec, KindContext as KindModelContext } from "@/workspace/kinds/types";
@@ -28,6 +28,8 @@ export interface KindWorkspaceValue<Settings = unknown, Results = unknown> exten
   previousResults: Results | null;
   notes: string[];
   hasMarketQuote: boolean;
+  /** The company's filing warnings as its kind shows them: those on lines its model does not use left out (kindWarnings). */
+  warnings: ReturnType<typeof kindWarnings>;
 }
 
 const KindContext = createContext<KindWorkspaceValue | null>(null);
@@ -48,9 +50,10 @@ export function KindProvider({ data, exportButton, children }: { data: KindWorks
     [spec, data, previous, previousEdits],
   );
 
+  const warnings = useMemo(() => kindWarnings(data.kind, data.company.warnings), [data.kind, data.company.warnings]);
   const value = useMemo<KindWorkspaceValue>(
-    () => ({ ...data, context, spec, store, settings, results, previousResults, notes: data.defaults.notes, hasMarketQuote: data.quote !== null }),
-    [data, context, spec, store, settings, results, previousResults],
+    () => ({ ...data, context, spec, store, settings, results, previousResults, notes: data.defaults.notes, hasMarketQuote: data.quote !== null, warnings }),
+    [data, context, spec, store, settings, results, previousResults, warnings],
   );
   const shell = useMemo(
     () => ({ store: store as unknown as StoreApi<SelectionSlice>, recompute: results, exportButton: exportButton ?? null }),

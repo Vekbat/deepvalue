@@ -149,6 +149,12 @@ export interface KindSpec<Settings = unknown, Results = unknown> {
   tabsFor?(context: KindContext): { value: string; fourth: string };
   /** False until the kind is built: a company of this kind does not open. */
   built: boolean;
+  /**
+   * Base statement lines (row keys, e.g. "totalCurrentAssets", "costOfRevenue") the kind's model does not use: the
+   * mapping's warnings about them describe an operating company's statements, so the kind's overview, workbook and memo
+   * leave them out and say how many (read through kindWarnings). Omitted: every warning is shown.
+   */
+  hiddenWarningLines?: readonly string[];
   /** Companies whose saved figures the defaults are benchmarked on (the parts kind's peer groups); the loader hands them over as reference.benchmarks. */
   benchmarkTickers?: readonly string[];
   defaults(company: CompanyFinancials, quote: MarketQuote | null, context: KindContext): KindDefaults<Settings>;
