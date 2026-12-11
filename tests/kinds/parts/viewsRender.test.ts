@@ -127,6 +127,15 @@ describe("the parts views render", () => {
     expect(bx).toMatch(/Each 1\.00x step in the FRE multiple moves the value \$\d+\.\d\d a share; each 10-point step in the performance fee haircut, \$\d+\.\d\d/);
   });
 
+  it("link the Precedents notice's sum of the parts to its tab, and say what each family's headline rests on (design fix 18)", async () => {
+    for (const ticker of ["BX", "KKR", "APO", "ARES", "BRK-B"]) {
+      const html = renderToStaticMarkup(createElement(Provider, { data: (await partsCase(ticker)).data }, createElement(partsViews.precedents)));
+      expect(html, ticker).toMatch(/<a href="\?view=dcf"[^>]*>sum of the parts<\/a>/);
+    }
+    expect(page((await partsCase("APO")).data, "precedents")).toContain("the other managers\u2019 trading multiples and the fee business LBO.");
+    expect(page((await partsCase("BRK-B")).data, "precedents")).toContain("they rest on the sum of the parts alone.");
+  });
+
   it("give Berkshire its holdings and float on the fourth tab, and the managers a fee business LBO", async () => {
     const brk = await partsCase("BRK-B");
     const holdings = page(brk.data, "lbo");

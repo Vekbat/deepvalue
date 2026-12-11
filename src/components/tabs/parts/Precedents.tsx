@@ -1,7 +1,7 @@
 "use client";
 
 import { ExternalLink } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, type MouseEvent, type ReactNode } from "react";
 import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice } from "@/components/ui/Notice";
 import { Sheet, type SheetRow } from "@/components/ui/Sheet";
@@ -15,6 +15,27 @@ const noteMark = (index: number): string => {
   const letters = "abcdefghijklmnopqrstuvwxyz";
   return index < 26 ? letters[index]! : noteMark(Math.floor(index / 26) - 1) + letters[index % 26]!;
 };
+
+/**
+ * A link to another view of the workspace: the address carries the view, and the workspace's own history listener
+ * (popstate) moves to it, as the rail does; without script the link loads the page at that view.
+ */
+function ViewLink({ view, children }: { view: string; children: ReactNode }) {
+  const open = (event: MouseEvent<HTMLAnchorElement>): void => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+    event.preventDefault();
+    const url = new URL(window.location.href);
+    url.searchParams.set("view", view);
+    window.history.pushState(null, "", url);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    window.scrollTo({ top: 0 });
+  };
+  return (
+    <a href={`?view=${view}`} onClick={open} className="text-claret underline hover:no-underline">
+      {children}
+    </a>
+  );
+}
 
 /** Manager deals, each opening its merger filing; an honest empty state until verified ones are saved. */
 export function PartsPrecedents() {
@@ -55,8 +76,8 @@ export function PartsPrecedents() {
       >
         <div className="max-w-[78ch]">
           <Notice>
-            The headline and the football field on the Overview do not use deals for {name}: they rest on the sum of the parts, the other managers&rsquo; trading multiples
-            {results.family === "altManager" ? " and the fee business LBO" : ""}. A control premium is in every deal price; when verified deals are saved, they will be listed here with the filing each figure is read from.
+            The headline and the football field on the Overview do not use deals for {name}: they rest on the <ViewLink view="dcf">sum of the parts</ViewLink>
+            {results.family === "altManager" ? ", the other managers\u2019 trading multiples and the fee business LBO" : " alone"}. A control premium is in every deal price; when verified deals are saved, they will be listed here with the filing each figure is read from.
           </Notice>
         </div>
       </Exhibit>
