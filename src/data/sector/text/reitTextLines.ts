@@ -7,7 +7,9 @@
 //   DLR, BXP   dividends declared per share (the XBRL tags none, or two of four)
 //   AMT        dividends declared per share, standing for the twelve months (its
 //              quarters are tagged under two tags, so none are worked out)
-//   IRM        the property costs of storage rental: its facilities costs
+//   IRM        the property costs of storage rental: its facilities costs; and
+//              its general and administrative expense, which its MD&A table
+//              splits from sales and marketing (the XBRL tags only the sum)
 //   HST, INVH, MAA   EBITDAre (Nareit) as the 10-K states it, which EV/EBITDA
 //              uses before our own build
 //   O, EXR     the debt maturity ladder: O's consolidated table (its tags cover
@@ -22,6 +24,7 @@ import type { FilingQuote } from "./reitFfo";
 export type TextLine =
   | "dividendsDeclaredPerShare"
   | "propertyOperatingCosts"
+  | "generalAndAdministrative"
   | "ebitdare"
   | "debtMaturingYear1"
   | "debtMaturingYear2"

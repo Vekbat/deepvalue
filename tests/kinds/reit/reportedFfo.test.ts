@@ -91,6 +91,8 @@ describe("REIT lines read from a 10-K's words", () => {
       "AMT dividendsDeclaredPerShare 2025",
       "IRM propertyOperatingCosts 2025",
       "IRM propertyOperatingCosts 2024",
+      "IRM generalAndAdministrative 2025",
+      "IRM generalAndAdministrative 2024",
       "HST ebitdare 2025",
       "INVH ebitdare 2025",
       "MAA ebitdare 2025",

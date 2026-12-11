@@ -308,6 +308,8 @@ interface TextFigures {
   dividendsDeclaredPerShare?: SourcedValue;
   /** The property costs that go with the rental revenue, where the tagged costs cover more (IRM's services). */
   propertyOperatingCosts?: SourcedValue | null;
+  /** General and administrative expense, where the filing tags only selling, general and administrative (IRM). */
+  generalAndAdministrative?: SourcedValue | null;
   /** EBITDAre as the 10-K states it: the fiscal year's own, or for the last twelve months the last fiscal year's. */
   ebitdare?: SourcedValue;
 }
@@ -337,6 +339,17 @@ function textFiguresFor(ticker: string, statement: ReitStatement | null, lastYea
       ? textLineValue(own)
       : carried
         ? textLineValue(carried, `fiscal ${carried.fiscalYear}'s figure: the 10-Qs since do not table these costs, so the year's stands for the twelve months`)
+        : null;
+  }
+  // General and administrative apart from selling and marketing, where the 10-K's table splits what the XBRL tags as one.
+  const overhead = textLinesOf(ticker, "generalAndAdministrative");
+  if (overhead.length > 0) {
+    const own = overhead.find((entry) => statement.period === "FY" && entry.periodEnd === statement.date);
+    const carried = statement.period === "LTM" ? overhead.find((entry) => entry.periodEnd === lastYearEnd) : undefined;
+    out.generalAndAdministrative = own
+      ? textLineValue(own)
+      : carried
+        ? textLineValue(carried, `fiscal ${carried.fiscalYear}'s figure, standing for the twelve months as the facilities costs NOI is struck on do, so overhead and NOI are on one year's costs`)
         : null;
   }
   return out;
@@ -448,7 +461,7 @@ function readPeriod(
     straightLineRent: line("straightLineRent"),
     recurringCapex: recurring ? { ...recurring, value: Math.abs(recurring.value) } : null,
     ebitda,
-    generalAndAdministrative: line("generalAndAdministrative"),
+    generalAndAdministrative: "generalAndAdministrative" in text ? (text.generalAndAdministrative ?? null) : line("generalAndAdministrative"),
     interestExpense: income?.interestExpense ?? null,
     dividendsPerShare: line("dividendsDeclaredPerShare") ?? text.dividendsDeclaredPerShare ?? null,
     cash: balance?.cashAndCashEquivalents ?? null,

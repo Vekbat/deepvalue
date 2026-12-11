@@ -97,3 +97,20 @@ describe("own AFFO for IRM, CCI, SBAC and DLR, from their fourth-quarter earning
     }
   });
 });
+
+describe("IRM's general and administrative expense", () => {
+  it("is the 10-K's General, Administrative and Other, 1,015.6m, not selling, general and administrative; the year's stands for the twelve months", async () => {
+    const { financials, results } = await resultsOf("IRM", "Other Specialized REITs");
+    const read = readReit(financials);
+    expect(read.figures.generalAndAdministrative).toBe(1_015_578_000);
+    const source = read.sources.generalAndAdministrative!.source;
+    expect(source.kind === "derived" && source.formula).toContain("General, Administrative and Other $ 1,015,578 $ 977,345");
+    expect(source.kind === "derived" && source.formula).toContain("0001020569-26-000013");
+    // The NAV capitalises it (twelve months' basis), not the tagged SG&A.
+    expect(results.navNoi.ga.value).toBe(1_015_578_000);
+    expect(results.navNoi.ga.note).not.toContain("selling");
+    // Fiscal 2024 has its own, for the year's columns.
+    const fy2024 = financials.sector!.kind === "reit" ? financials.sector!.annual.find((year) => year.date === "2024-12-31") : undefined;
+    expect(fy2024).toBeDefined();
+  });
+});

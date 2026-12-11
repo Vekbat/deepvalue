@@ -110,6 +110,44 @@
     "note": "The fiscal 2025 10-K's cost of sales table gives fiscal 2024's facilities costs beside 2025's, so the year before has its storage NOI too (for trailing NOI growth)."
   },
   {
+    "ticker": "IRM",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001020569-26-000013",
+    "url": "https://www.sec.gov/Archives/edgar/data/1020569/000102056926000013/irm-20251231.htm",
+    "line": "generalAndAdministrative",
+    "value": 1015578000,
+    "label": "General, Administrative and Other (selling, general and administrative less sales, marketing and account management)",
+    "quotes": [
+      {
+        "words": "General, Administrative and Other $ 1,015,578 $ 977,345",
+        "stated": "1,015,578",
+        "scale": 1000
+      }
+    ],
+    "note": "Iron Mountain tags only selling, general and administrative (1,393.9m for 2025). Its MD&A table splits it: General, Administrative and Other 1,015.6m and Sales, Marketing and Account Management 378.3m. The NAV capitalises the general and administrative part; IRM's storage NOI (storage rental less facilities costs) is before storage labour, which sits in cost of sales with its services."
+  },
+  {
+    "ticker": "IRM",
+    "fiscalYear": 2024,
+    "periodEnd": "2024-12-31",
+    "form": "10-K",
+    "accession": "0001020569-26-000013",
+    "url": "https://www.sec.gov/Archives/edgar/data/1020569/000102056926000013/irm-20251231.htm",
+    "line": "generalAndAdministrative",
+    "value": 977345000,
+    "label": "General, Administrative and Other (selling, general and administrative less sales, marketing and account management)",
+    "quotes": [
+      {
+        "words": "General, Administrative and Other $ 1,015,578 $ 977,345",
+        "stated": "977,345",
+        "scale": 1000
+      }
+    ],
+    "note": "The fiscal 2025 10-K's selling, general and administrative table gives fiscal 2024's general, administrative and other beside 2025's."
+  },
+  {
     "ticker": "HST",
     "fiscalYear": 2025,
     "periodEnd": "2025-12-31",
