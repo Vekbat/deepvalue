@@ -90,16 +90,16 @@ export function underwritingTable(results: InsurerResults, company: CompanyFinan
       })(),
     );
   }
+  if (applies) {
+    const cells = columns.map((c) => derivedCell(m(c.year.underwritingResult), "millions", "Premiums earned − losses − underwriting expense.", 0));
+    if (cells.some((cell) => cell.value !== null)) rows.push({ key: "underwritingResult", label: "Underwriting result", style: "total", cells });
+  }
   rows.push(
     { key: "section-development", label: "Reserve development" },
     line("priorYearDevelopment", "Prior-year development (adverse +, favourable −)", (s) => s.priorYearDevelopment),
     ratio("developmentRatio", "Development, points of premium", (y) => y.priorYearDevelopmentRatio, "Prior-year development ÷ premiums earned: negative is favourable", "ratio"),
     ...(applies ? [ratio("accidentYear", "Accident-year combined ratio", (y) => y.accidentYearCombinedRatio, "Combined ratio − prior-year development ratio: the year's own underwriting", "total")] : []),
   );
-  if (applies) {
-    const cells = columns.map((c) => derivedCell(m(c.year.underwritingResult), "millions", "Premiums earned − losses − underwriting expense.", 0));
-    if (cells.some((cell) => cell.value !== null)) rows.push({ key: "underwritingResult", label: "Underwriting result", style: "total", cells });
-  }
   const kept = rows.filter((row): row is SheetRow => row !== null);
   // A band with nothing under it is dropped.
   const out = kept.filter((row, i) => !(row.key.startsWith("section-") && (i === kept.length - 1 || kept[i + 1]!.key.startsWith("section-"))));

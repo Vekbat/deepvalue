@@ -378,6 +378,15 @@ describe("the underwriting tables", () => {
     expect(values.some((v) => typeof v === "string" && v.includes("P&C Combined ratio 85.7 %"))).toBe(true);
   });
 
+  it("put the underwriting result under the combined ratio, and drop the reserve band where no development is filed", () => {
+    const hig = byTicker("HIG");
+    const keys = underwritingTable(hig.results, hig.snapshot.financials).rows.map((row) => row.key);
+    expect(keys.indexOf("underwritingResult")).toBeGreaterThan(keys.indexOf("combinedRatio"));
+    if (!keys.includes("priorYearDevelopment")) expect(keys).not.toContain("section-development");
+    const pgrKeys = underwritingTable(pgr.results, pgr.snapshot.financials).rows.map((row) => row.key);
+    expect(pgrKeys.indexOf("underwritingResult")).toBeLessThan(pgrKeys.indexOf("section-development"));
+  });
+
   it("show a life insurer's ratios for reference, with no combined ratio", () => {
     const table = underwritingTable(met.results, met.snapshot.financials);
     expect(table.rows.some((row) => row.key === "combinedRatio" || row.key === "accidentYear" || row.key === "reportedCombinedRatio")).toBe(false);
