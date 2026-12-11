@@ -190,7 +190,7 @@ export const BENCHMARK_GROUPS: Record<BenchmarkId, BenchmarkGroup> = {
     minimum: 3,
     why:
       "The multiple of fee-related earnings each other alternative manager's saved share price implies, given its other parts as this model values them; the company's own is " +
-      "left out, so its price does not set its own value. With fewer than three, the traditional managers' figure (the runbook's) leads and these are shown beside it as a range.",
+      "left out, so its price does not set its own value. With fewer than three, the traditional managers' figure (this version's default) leads and these are shown beside it as a range.",
     leaveOut: true,
     fallback: "traditionalManagers",
     reference: "traditionalManagers",
@@ -209,7 +209,7 @@ export const BENCHMARK_GROUPS: Record<BenchmarkId, BenchmarkGroup> = {
     figureLabel: "EV/EBITDA",
     scale: 1.5,
     minimum: 3,
-    why: "Fee-related earnings are a manager's recurring fee profit; locked-up, long-dated capital earns 1.5 times the traditional managers' multiple of EBITDA (runbook default).",
+    why: "Fee-related earnings are a manager's recurring fee profit; locked-up, long-dated capital earns 1.5 times the traditional managers' multiple of EBITDA (this version's default).",
   },
   lifeInsurers: {
     id: "lifeInsurers",
@@ -229,7 +229,7 @@ export const BENCHMARK_GROUPS: Record<BenchmarkId, BenchmarkGroup> = {
     figureLabel: "EV/EBITDA",
     scale: 1,
     minimum: 2,
-    why: "BNSF against the two US Class I railroads the runbook names (Norfolk Southern is being acquired by Union Pacific).",
+    why: "BNSF against the two largest US railroads that stay listed (Norfolk Southern is being acquired by Union Pacific).",
   },
   utilities: {
     id: "utilities",
@@ -625,7 +625,7 @@ export function partsPlan(company: CompanyFinancials, family: PartsFamily): Part
       role: "performanceFees",
       metricLabel: `Net accrued performance revenues, ${period}`,
       metric: lineOf(statement, "accruedPerformanceFees"),
-      note: `Carried interest earned but not yet realized, net of the compensation owed on it: counted at 70% of face, about 21 points for the tax due when it is realized and 9 for the time and market risk until then (runbook default).${unstated(ticker, "accruedPerformanceFees", lineOf(statement, "accruedPerformanceFees"))}${lineOf(statement, "realizedPerformanceFees") ? "" : " No net realized performance revenues are tagged, so no realized-carry part is offered."}`,
+      note: `Carried interest earned but not yet realized, net of the compensation owed on it: counted at 70% of face, about 21 points for the tax due when it is realized and 9 for the time and market risk until then (this version's default).${unstated(ticker, "accruedPerformanceFees", lineOf(statement, "accruedPerformanceFees"))}${lineOf(statement, "realizedPerformanceFees") ? "" : " No net realized performance revenues are tagged, so no realized-carry part is offered."}`,
     });
     const realized = lineOf(statement, "realizedPerformanceFees");
     if (realized) {
@@ -1255,7 +1255,7 @@ export function engineInput(company: CompanyFinancials, plan: PartsPlan, setting
       metric: { label: p.metricLabel, figure: fig(p.metric, p.metricLabel) },
       multiple: s.multiple !== null ? { value: s.multiple, basis } : null,
       multipleLabel: p.multipleLabel ?? undefined,
-      haircut: s.haircut !== null ? { value: s.haircut, basis: s.haircut === PERFORMANCE_FEE_HAIRCUT ? "counted at 70%: tax due on realization and time to it (runbook default)" : "as set" } : null,
+      haircut: s.haircut !== null ? { value: s.haircut, basis: s.haircut === PERFORMANCE_FEE_HAIRCUT ? "counted at 70%: tax due on realization and time to it (this version's default)" : "as set" } : null,
       tax: p.method === "marketValue" && s.taxRate !== null ? { rate: { value: s.taxRate, basis: taxBasis(p, s.taxRate) }, cost: fig(p.cost, "Cost") } : null,
       claims: p.claims.map((c) => ({ label: c.label, figure: fig(c.figure, c.label)! })),
     };

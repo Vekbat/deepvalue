@@ -477,7 +477,7 @@ export function benchmarkTables(results: PartsResults, benchmarks: Record<string
         id: `parts-comps-benchmark-${id}`,
         title:
           reading.multiple !== null
-            ? `For reference, ${reading.multiple.toFixed(2)}x: ${g.scale !== 1 ? `${g.scale} times ` : ""}the median ${g.figureLabel} of ${reading.values.length} ${g.label.toLowerCase()} (the runbook's figure), not used`
+            ? `For reference, ${reading.multiple.toFixed(2)}x: ${g.scale !== 1 ? `${g.scale} times ` : ""}the median ${g.figureLabel} of ${reading.values.length} ${g.label.toLowerCase()} (this version's default), not used`
             : `For reference: fewer than ${g.minimum} ${g.label.toLowerCase()} have a saved ${g.figureLabel}`,
         description: `${g.why} Shown beside the multiple ${parts.join(", ")} ${parts.length === 1 ? "is" : "are"} valued on.`,
         rows,

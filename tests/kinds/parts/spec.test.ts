@@ -351,7 +351,7 @@ describe("saved peer figures and edits", () => {
 describe("carried interest", () => {
   it("describes the 70% as tax plus time, and offers realized carry, off by default, where net realized performance revenues are filed", () => {
     const none = run(bxCompany(), null, bare("BX", MANAGER));
-    expect(none.results.valuation.parts.find((p) => p.id === "performanceFees")!.haircut!.basis).toBe("counted at 70%: tax due on realization and time to it (runbook default)");
+    expect(none.results.valuation.parts.find((p) => p.id === "performanceFees")!.haircut!.basis).toBe("counted at 70%: tax due on realization and time to it (this version's default)");
     expect(none.defaults.fieldNotes!["part:performanceFees"]).toMatch(/about 21 points for the tax due when it is realized and 9 for the time and market risk/);
     expect(none.results.valuation.parts.find((p) => p.id === "realizedCarry")).toBeUndefined();
     expect(none.defaults.fieldNotes!["part:performanceFees"]).toMatch(/no realized-carry part is offered/);

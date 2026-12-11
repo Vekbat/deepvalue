@@ -196,7 +196,7 @@ describe("every parts company's tables", () => {
     expect(alt.rows.find((row) => row.key === "KKR")!.label).toBe("KKR: an upper bound");
     expect(alt.rows.find((row) => row.key === "median")!.cells![0]!.value).toBeCloseTo(15.8, 9);
     const reference = tables.find((t) => t.id === "parts-comps-benchmark-traditionalManagers-reference")!;
-    expect(reference.title).toMatch(/^For reference, 17\.18x: 1\.5 times the median EV\/EBITDA of 4 traditional asset managers \(the runbook's figure\), not used$/);
+    expect(reference.title).toMatch(/^For reference, 17\.18x: 1\.5 times the median EV\/EBITDA of 4 traditional asset managers \(this version's default\), not used$/);
     expect(reference.rows.find((row) => row.key === "used")).toBeUndefined();
   });
 
@@ -330,6 +330,18 @@ describe("the checks on lines no part reads (design fix 4)", () => {
     }
     const bx = kindWarnings("parts", byTicker("BX").snapshot.financials.warnings);
     expect(bx.shown.some((w) => w.line === "revenue" && /fourth quarter/.test(w.message))).toBe(true);
+  });
+});
+
+describe("the reader's prose (design fix 5)", () => {
+  it("never names the runbook: the defaults are this version's", () => {
+    for (const c of cases) {
+      const prose = JSON.stringify([c.results.notes, c.results.partNotes, c.defaults.notes, c.defaults.fieldNotes, c.results.valuation.parts.map((p) => p.haircut?.basis ?? ""), benchmarkTables(c.results, c.data.context.reference.benchmarks)]);
+      expect(prose, c.ticker).not.toMatch(/runbook/i);
+      const sheets = buildPartsWorkbook(workbookInput(c)).sheets.flatMap((sheet) => [...sheet.cells.values()].map((cell) => String(cell.value ?? "")));
+      expect(sheets.filter((w) => /runbook/i.test(w)), c.ticker).toEqual([]);
+    }
+    expect(JSON.stringify(benchmarkTables(byTicker("BRK-B").results, byTicker("BRK-B").data.context.reference.benchmarks))).toContain("the two largest US railroads that stay listed");
   });
 });
 
