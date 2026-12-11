@@ -885,7 +885,7 @@
      "pass": true
     }
    },
-   "review": "ROE excluding AOCI of 40.0% over the last twelve months is above the 20% a property and casualty insurer earns through the cycle: a peak year's return, not the run rate. The starting return uses the latest earnings with underwriting at its median combined ratio, 20.2%."
+   "review": "ROE excluding AOCI of 40.0% over the last twelve months is above the 20% a property and casualty insurer earns through the cycle, and the starting return (the latest earnings with underwriting at its median combined ratio, 20.2%) is above it too: the value starts from a peak year's return."
   },
   {
    "ticker": "ALLE",
@@ -7167,7 +7167,7 @@
    "sic": "6311",
    "group": "Life & Health Insurance",
    "gicsSector": "Financials",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "1989-04-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T08:50:40.106Z",
@@ -7206,8 +7206,7 @@
     "price": {
      "pass": true
     }
-   },
-   "review": "ROE excluding AOCI of 15.1% over the last twelve months is above the 15% a life insurer earns through the cycle: a peak year's return, not the run rate. The starting return uses the average of the latest return and the five-year median, 14.9%."
+   }
   },
   {
    "ticker": "GLW",
@@ -7695,7 +7694,7 @@
    "sic": "6331",
    "group": "Property & Casualty Insurance",
    "gicsSector": "Financials",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T07:41:17.221Z",
@@ -7737,8 +7736,7 @@
     "price": {
      "pass": true
     }
-   },
-   "review": "ROE excluding AOCI of 21.6% over the last twelve months is above the 20% a property and casualty insurer earns through the cycle: a peak year's return, not the run rate. The starting return uses the latest earnings with underwriting at its median combined ratio, 19.9%."
+   }
   },
   {
    "ticker": "HII",
@@ -12683,7 +12681,7 @@
      "pass": true
     }
    },
-   "review": "The default value is 0.50x the share price, outside 0.5x to 2x: the default ROE of 19.2% fading to 14.0% against the 30.0% the price implies at a 9.0% cost of equity. One more check failed too."
+   "review": "The default value is 0.50x the share price, outside 0.5x to 2x: the default ROE of 19.2% fading to 14.0% against the 30.0% the price implies at a 9.0% cost of equity."
   },
   {
    "ticker": "PH",
@@ -15338,7 +15336,7 @@
    "sic": "6331",
    "group": "Property & Casualty Insurance",
    "gicsSector": "Financials",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "2002-08-21",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T08:21:57.117Z",
@@ -15380,8 +15378,7 @@
     "price": {
      "pass": true
     }
-   },
-   "review": "ROE excluding AOCI of 23.4% over the last twelve months is above the 20% a property and casualty insurer earns through the cycle: a peak year's return, not the run rate. The starting return uses the latest earnings with underwriting at its median combined ratio, 16.0%."
+   }
   },
   {
    "ticker": "TSCO",
