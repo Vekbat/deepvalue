@@ -7,8 +7,10 @@
 import {
   buildCompanyFinancials,
   type CompanyFactsJson,
+  type ShareClassFiling,
 } from "../../mapping/build";
 import { displayName } from "../../companyName";
+import type { MaturityLadder } from "../../sector";
 import { kindOf } from "../../universe";
 import type { CompanyFinancials, CompanyIdentity, SourcedCashFlowStatement } from "../../model";
 import { derived } from "../../mapping/build";
@@ -31,10 +33,13 @@ import {
   type CashFlowNeeds,
   type MetaLinks,
 } from "../../mapping/cashFlowStatement";
+import { isLadderFact, LADDER_KINDS, readMaturityLadder, type LadderFiling } from "../../mapping/ladder";
 import { joinStubs, type StubJoin } from "../../mapping/successions";
+import { CLASS_AXIS, SHARE_CLASS_CONCEPTS } from "../../mapping/shareClasses";
 import { SEGMENT_PREDECESSORS, supplementsFor, type SupplementRule } from "../../mapping/supplements";
 import type { EdgarClient } from "./client";
 import { FilingInstanceReader, type FilingFacts, type FilingToRead } from "./instance";
+import { precisionOf, sameFigure } from "./precision";
 
 const HOUR = 3_600_000;
 /** The ticker list changes rarely; filings arrive through the day. */
@@ -172,20 +177,21 @@ const EPS_TAG = /^(EarningsPerShare(Basic|Diluted|BasicAndDiluted)|IncomeLossFro
  */
 export function instanceAsCompanyFacts(read: FilingFacts, entityName?: string): CompanyFactsJson {
   const out: CompanyFactsJson = { entityName, facts: {} };
-  const seen = new Map<string, number | null>();
+  // Per concept, unit and period: the figure, and its precision (decimals; INF as Infinity).
+  const seen = new Map<string, { value: number; decimals: number } | null>();
   for (const fact of read.facts) {
     if (fact.value === null || !fact.unit || Object.keys(fact.dimensions ?? {}).length) continue;
     const [taxonomy, name] = fact.concept.split(":");
     if (!taxonomy || !name || !/^(us-gaap|dei|srt)$/.test(taxonomy)) continue;
     const key = `${fact.concept}|${fact.unit}|${fact.start ?? ""}|${fact.end}`;
-    if (seen.has(key)) {
-      if (seen.get(key) !== fact.value) seen.set(key, null);
-      continue;
-    }
-    seen.set(key, fact.value);
+    const decimals = precisionOf(fact.decimals);
+    const earlier = seen.get(key);
+    if (earlier === undefined) seen.set(key, { value: fact.value, decimals });
+    else if (earlier !== null) seen.set(key, sameFigure(earlier, { value: fact.value, decimals }));
   }
-  for (const [key, value] of seen) {
-    if (value === null) continue;
+  for (const [key, figure] of seen) {
+    if (figure === null) continue;
+    const value = figure.value;
     const [concept, unit, start, end] = key.split("|") as [string, string, string, string];
     const [taxonomy, name] = concept.split(":") as [string, string];
     const entry = ((out.facts[taxonomy] ??= {})[name] ??= { units: {} });
@@ -422,6 +428,10 @@ export class EdgarProvider implements FinancialsProvider {
     // A bank, insurer, REIT or sum-of-the-parts company also gets its own lines (mapping/sector).
     const kind = kindOf(identity);
     let financials = buildCompanyFinancials({ identity, facts, retrievedAt, kind });
+    // No share count for the latest balance sheet: the company may state its shares only by class, which the SEC's
+    // company facts leave out. The latest filing's own XBRL is read for them (mapping/shareClasses.ts).
+    const shareClasses = financials.ltm.balanceSheet && !financials.ltm.balanceSheet.sharesOutstanding ? await this.readShareClasses(match.cik, submissions) : undefined;
+    if (shareClasses) financials = buildCompanyFinancials({ identity, facts, retrievedAt, kind, shareClasses });
     // Capital expenditure or D&A the company facts leave out, or give from a note's rounded figures: read from the
     // filings' own cash flow statements (mapping/cashFlowStatement.ts), unless a supplement already reads the line.
     const needs = cashFlowNeeds(financials, new Set(applied.map((entry) => entry.rule.line)));
@@ -430,7 +440,7 @@ export class EdgarProvider implements FinancialsProvider {
       const filings = await this.readCashFlowStatements(match.cik, submissions, needs);
       const result = applyCashFlowStatement(facts, filings, needs, TARGETS);
       if (result.applied.length) {
-        financials = buildCompanyFinancials({ identity, facts: result.facts, retrievedAt, kind });
+        financials = buildCompanyFinancials({ identity, facts: result.facts, retrievedAt, kind, shareClasses });
         fromStatements = { applied: result.applied, filings };
         markZeroCapitalExpenditure(financials, result.applied, filings);
       }
@@ -461,7 +471,7 @@ export class EdgarProvider implements FinancialsProvider {
     for (const entry of applied) if (entry.periods.length) financials.warnings.push(supplementWarning(entry));
     for (const entry of fromStatements.applied) financials.warnings.push(...cashFlowStatementWarnings(entry));
     const segment = SEGMENT_PREDECESSORS[symbol];
-    if (segment && applied.some((entry) => entry.rule.from && entry.periods.length)) {
+    if (segment && applied.some((entry) => entry.rule.from && entry.rule.from.relation !== "subsidiary" && entry.periods.length)) {
       // The gates read this code: the years before the spin are a segment, not full statements.
       financials.warnings.push({ code: "segment-predecessor", severity: "info", message: segment.note });
     }
@@ -470,7 +480,38 @@ export class EdgarProvider implements FinancialsProvider {
     if (acquisition) financials.warnings.push(acquisition);
     const latestFiled = latestFiledPeriod(submissions);
     if (latestFiled) financials.source.latestFiledPeriod = latestFiled;
+    if (financials.sector && LADDER_KINDS.includes(financials.sector.kind)) {
+      financials.sector.maturityLadder = await this.readMaturityLadder(match.cik, submissions, financials);
+    }
     return financials;
+  }
+
+  /**
+   * The debt maturity ladder from the filings' own XBRL (mapping/ladder.ts): the latest annual report and the 10-Qs
+   * since, read for their maturity and debt facts only. The company facts leave out a company's own tags, which many
+   * 10-Qs use for the years after the last one they list.
+   */
+  private async readMaturityLadder(cik: string, submissions: SubmissionsJson, financials: CompanyFinancials): Promise<MaturityLadder | null> {
+    const all = filingsToRead(cik, submissions).sort((a, b) => b.filed.localeCompare(a.filed));
+    const annual = all.find((filing) => filing.form !== "10-Q");
+    const toRead = all.filter((filing) => filing === annual || (filing.form === "10-Q" && (!annual || filing.filed > annual.filed)));
+    const reader = new FilingInstanceReader(this.client);
+    const filings: LadderFiling[] = [];
+    for (const filing of toRead) {
+      const read = await reader.read(filing, isLadderFact);
+      if (read) filings.push({ accession: read.accession, form: read.form, filed: read.filed, facts: read.facts });
+    }
+    const balances = [...financials.annual.balanceSheets, ...financials.quarterly.balanceSheets, ...(financials.ltm.balanceSheet ? [financials.ltm.balanceSheet] : [])];
+    return readMaturityLadder(filings, {
+      fiscalYearEnd: financials.identity.fiscalYearEnd,
+      totalDebtAt: (date) => balances.find((sheet) => sheet.date === date && sheet.totalDebt)?.totalDebt ?? null,
+      filingNumber: (filing) => {
+        const known = financials.filings.findIndex((ref) => ref.accession === filing.accession);
+        if (known >= 0) return known;
+        financials.filings.push({ accession: filing.accession, form: filing.form, filed: filing.filed });
+        return financials.filings.length - 1;
+      },
+    });
   }
 
   /** Appends older submission pages to "recent" until it lists SUPPLEMENT_ANNUAL_FILINGS annual reports. */
@@ -520,6 +561,16 @@ export class EdgarProvider implements FinancialsProvider {
       }
     }
     return applySupplements(facts, rules, filings);
+  }
+
+  /** The latest annual or quarterly report's share facts by class (mapping/shareClasses.ts); none when it tags no class. */
+  private async readShareClasses(cik: string, submissions: SubmissionsJson): Promise<ShareClassFiling | undefined> {
+    const latest = filingsToRead(cik, submissions).sort((a, b) => b.filed.localeCompare(a.filed))[0];
+    if (!latest) return undefined;
+    const concepts = new Set(SHARE_CLASS_CONCEPTS);
+    const read = await new FilingInstanceReader(this.client).read(latest, (fact) => concepts.has(fact.concept) && fact.dimensions[CLASS_AXIS] !== undefined);
+    if (!read?.facts.length) return undefined;
+    return { accession: read.accession, form: read.form, filed: read.filed, facts: read.facts };
   }
 
   /**

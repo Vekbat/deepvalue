@@ -16,20 +16,20 @@ import { useShell } from "@/components/shell/ShellContext";
 import { Leader, SourcesColumn } from "@/components/shell/SourcesPanel";
 import { KIND_VIEWS, type ViewId } from "@/components/tabs/kinds";
 import type { KindWorkspaceData } from "@/workspace/kinds/data";
-import { specFor } from "@/workspace/kinds";
+import { kindTabs } from "@/workspace/kinds";
 import { KindProvider, useKindWorkspace } from "./KindProvider";
 
 const VIEW_IDS: ViewId[] = ["overview", "financials", "comps", "precedents", "dcf", "lbo", "memo"];
 
-export function kindViewLinks(data: Pick<KindWorkspaceData, "kind">): ViewLink[] {
-  const spec = specFor(data.kind);
+export function kindViewLinks(data: Pick<KindWorkspaceData, "kind" | "context">): ViewLink[] {
+  const tabs = kindTabs(data.kind, data.context);
   const label: Record<ViewId, string> = {
     overview: "Overview",
     financials: "Financials",
     comps: "Comps",
     precedents: "Precedents",
-    dcf: spec.tabs.value,
-    lbo: spec.tabs.fourth,
+    dcf: tabs.value,
+    lbo: tabs.fourth,
     memo: "Memo",
   };
   return VIEW_IDS.map((id) => ({ id, label: label[id] }));

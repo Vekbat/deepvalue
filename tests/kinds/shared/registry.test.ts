@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { BUILT_KINDS, companyKind } from "@/data/kinds";
 import { KIND_VIEWS } from "@/components/tabs/kinds";
-import { KIND_SPECS, specFor } from "@/workspace/kinds";
+import { kindViewLinks } from "@/components/workspace/KindWorkspace";
+import { KIND_SPECS, kindTabs, specFor, type KindContext } from "@/workspace/kinds";
 import { costOfEquity, leveredPeerBeta, COST_OF_EQUITY_CAP, COST_OF_EQUITY_FLOOR } from "@/workspace/kinds/shared";
 import { createKindStore } from "@/workspace/kinds/store";
 import { UNIVERSE } from "@/data/universe";
@@ -31,6 +32,31 @@ describe("the kind registry", () => {
       expect(spec.tabs.fourth.length).toBeGreaterThan(0);
       if (spec.built) expect(spec.compsMultiples.length).toBeGreaterThan(0);
     }
+  });
+
+  it("labels the two tabs per company where the spec says so, else by kind, in the rail too", () => {
+    const context = (ticker: string): KindContext => ({
+      ticker,
+      group: null,
+      reference: { riskFreeRate: 0.04, riskFreeAsOf: "2026-12-01", equityRiskPremium: 0.05, peerBeta: null, peerBetaBasis: "", peers: [], peerFigures: {} },
+      deals: [],
+    });
+    const spec = KIND_SPECS.parts;
+    expect(kindTabs("parts", context("BX"))).toEqual(spec.tabs);
+    const saved = spec.tabsFor;
+    spec.tabsFor = (c) => (c.ticker === "BRK-B" ? { value: spec.tabs.value, fourth: "Holdings and float" } : spec.tabs);
+    try {
+      expect(kindTabs("parts", context("BRK-B")).fourth).toBe("Holdings and float");
+      expect(kindTabs("parts", context("BX"))).toEqual(spec.tabs);
+      const links = kindViewLinks({ kind: "parts", context: context("BRK-B") });
+      expect(links.map((l) => l.id)).toEqual(["overview", "financials", "comps", "precedents", "dcf", "lbo", "memo"]);
+      expect(links.find((l) => l.id === "lbo")?.label).toBe("Holdings and float");
+      expect(links.find((l) => l.id === "dcf")?.label).toBe(spec.tabs.value);
+    } finally {
+      if (saved) spec.tabsFor = saved;
+      else delete spec.tabsFor;
+    }
+    expect(kindViewLinks({ kind: "parts", context: context("BRK-B") }).find((l) => l.id === "lbo")?.label).toBe(spec.tabs.fourth);
   });
 
   it("counts 77 members of the index that are not operating companies", () => {

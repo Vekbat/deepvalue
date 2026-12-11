@@ -54,6 +54,25 @@ export interface KindReference {
   peers: string[];
   /** The peers' saved figures, by ticker (data/reference/kind-peer-figures.json). */
   peerFigures: Record<string, KindPeerFigures>;
+  /**
+   * Saved figures of the companies a spec's defaults are benchmarked on (its benchmarkTickers), by ticker; only for a
+   * kind whose spec names some.
+   */
+  benchmarks?: Record<string, KindBenchmarkFigures>;
+}
+
+/**
+ * A benchmark company's saved figures at its saved price: EV/EBITDA from data/reference/peer-multiples.json for any
+ * saved company, and its kind's figures (P/B ex-AOCI for a life insurer) from data/reference/kind-peer-figures.json.
+ */
+export interface KindBenchmarkFigures {
+  ticker: string;
+  /** "evEbitda", and each kind figure by its KindMultiple id ("priceToBookExAoci"); null where none is saved. */
+  figures: Record<string, number | null>;
+  /** The price date of the figures: EV/EBITDA's, else the kind figures'. */
+  priceAsOf: string | null;
+  /** Each figure's file and price date, by figure. */
+  from: Record<string, { file: "peer-multiples.json" | "kind-peer-figures.json"; priceAsOf: string | null }>;
 }
 
 /** What a spec is told about the company beyond its statements. */
@@ -123,8 +142,15 @@ export interface KindSpec<Settings = unknown, Results = unknown> {
   kind: SectorKind;
   /** Labels of the two tabs whose address ids stay "dcf" and "lbo": the value tab and the kind's own tool. */
   tabs: { value: string; fourth: string };
+  /**
+   * The same two labels for one company, where they depend on it (Berkshire's fourth tab holds its holdings and float,
+   * not a fee business LBO). Omitted: every company of the kind reads `tabs`. Read through kindTabs, never directly.
+   */
+  tabsFor?(context: KindContext): { value: string; fourth: string };
   /** False until the kind is built: a company of this kind does not open. */
   built: boolean;
+  /** Companies whose saved figures the defaults are benchmarked on (the parts kind's peer groups); the loader hands them over as reference.benchmarks. */
+  benchmarkTickers?: readonly string[];
   defaults(company: CompanyFinancials, quote: MarketQuote | null, context: KindContext): KindDefaults<Settings>;
   /** The valuation on these settings. Pure; runs in the browser on every edit. */
   evaluate(company: CompanyFinancials, quote: MarketQuote | null, settings: Settings, context: KindContext): Results;
