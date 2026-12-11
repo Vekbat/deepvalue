@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { METHOD_LABEL as BANK, bankShortMethod } from "@/workspace/kinds/bank";
 import { METHOD_LABEL as REIT, reitShortMethod } from "@/workspace/kinds/reit";
+import { METHOD_LABEL as INSURER, insurerShortMethod } from "@/workspace/kinds/insurer";
 
 describe("the first page's short method names", () => {
   it("names every bank method", () => {
@@ -15,5 +16,10 @@ describe("the first page's short method names", () => {
     expect(reitShortMethod(REIT.priceToAffo)).toBe("P/AFFO");
     expect(reitShortMethod(REIT.priceToFfo)).toBe("P/FFO");
     expect(reitShortMethod(REIT.dividendDiscount)).toBe("Dividend discount");
+  });
+  it("names every insurer method, on book or on book excluding AOCI", () => {
+    expect(insurerShortMethod(INSURER.book)).toBe("Excess return");
+    expect(insurerShortMethod(INSURER.bookExAoci)).toBe("Excess return");
+    expect(insurerShortMethod(INSURER.priceEarnings)).toBe("P/E");
   });
 });

@@ -60,7 +60,7 @@ function findChrome() {
           [...document.querySelectorAll("td, th, .figures, h1, h2, h3, label, button, [role=cell], [role=option]")].map((e) => e.innerText).join("\n"),
         );
         if (/Application error/.test(text)) bad.push("Application error");
-        for (const [re, where] of [[/\bNaN\b/, text], [/\bInfinity\b/, text], [/\[object Object\]/, text], [/\bundefined\b/, cells], [/\bnull\b/, cells]]) {
+        for (const [re, where] of [[/\bNaN\b/, text], [/\bInfinity\b(?! Property and Casualty)/, text], [/\[object Object\]/, text], [/\bundefined\b/, cells], [/\bnull\b/, cells]]) {
           const m = where.match(new RegExp(".{0,60}" + re.source + ".{0,60}"));
           if (m) bad.push("text: " + m[0]);
         }

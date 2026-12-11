@@ -143,6 +143,10 @@ export const METHOD_LABEL = {
   priceEarnings: "P/E against peers",
 } as const;
 
+/** The first page's word or two for the method that leads: "Excess return", "P/E". */
+export const insurerShortMethod = (method: string): string | undefined =>
+  method.startsWith(METHOD_LABEL.book) ? "Excess return" : method.startsWith(METHOD_LABEL.priceEarnings) ? "P/E" : undefined;
+
 const BASIS_LABEL: Record<InsurerEquityBasis, string> = { book: "book value", bookExAoci: "book value excluding AOCI" };
 const RETURN_LABEL: Record<InsurerEquityBasis, string> = { book: "ROE", bookExAoci: "ROE excluding AOCI" };
 
@@ -1550,7 +1554,7 @@ export const insurerSpec: KindSpec<InsurerSettings, InsurerResults> = {
   built: true,
   defaults: insurerDefaults,
   evaluate: evaluateInsurer,
-  headline: (results) => ({ perShare: results.headline.perShare, method: results.headline.method, low: results.headline.low, high: results.headline.high }),
+  headline: (results) => ({ perShare: results.headline.perShare, method: results.headline.method, short: insurerShortMethod(results.headline.method), low: results.headline.low, high: results.headline.high }),
   footballRows: insurerFootballRows,
   compsMultiples: INSURER_MULTIPLES,
   peerFigures: (company, price) => figuresAtPrice(insurerFigures(company), price),

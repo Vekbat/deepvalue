@@ -17,7 +17,7 @@
 export type CompanyKind = "operating" | "bank" | "insurer" | "reit" | "parts";
 
 /** The kinds the app has methods for today. A company of any other kind is listed, with the reason, but does not open. */
-export const BUILT_KINDS: readonly CompanyKind[] = ["operating", "bank", "reit"];
+export const BUILT_KINDS: readonly CompanyKind[] = ["operating", "bank", "reit", "insurer"];
 
 export const isBuiltKind = (kind: CompanyKind): boolean => BUILT_KINDS.includes(kind);
 
