@@ -1,5 +1,6 @@
 import "server-only";
-import { toHistoricalFinancials } from "@/data/model";
+import { companyKind } from "@/data/kinds";
+import { toHistoricalFinancials, type CompanyFinancials } from "@/data/model";
 import { SAVED_MULTIPLES_PRICE_DATE, savedMultiples } from "@/data/reference/peerMultiples";
 import { resolveDataSources } from "@/data/sources";
 import { hasSnapshot, UNIVERSE, type UniverseEntry } from "@/data/universe";
@@ -11,6 +12,8 @@ import { evaluate } from "@/workspace/model";
 import type { ScreenRow } from "./screen";
 import { latestSector, type SectorBlock } from "@/data/sector";
 import { specFor } from "@/workspace/kinds";
+
+const capitalised = (words: string): string => `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
 
 /** Common shares outstanding at the latest period a kind's lines give. */
 function latestSharesOf(block: SectorBlock): number | null {
@@ -25,6 +28,19 @@ const round = (value: number | null, places: number): number | null => (value ==
 const ratio = (top: number | null | undefined, bottom: number | null | undefined): number | null =>
   finite(top) && finite(bottom) && bottom > 0 ? top / bottom : null;
 
+/**
+ * An operating company's return on equity: net income over the last twelve months (the fiscal year's where there is no
+ * twelve months' statement) over its latest common equity, shareholders' equity less preferred stock, the book its P/B
+ * is measured on. Null where either is missing or equity is not positive.
+ */
+export function returnOnEquity(company: CompanyFinancials): number | null {
+  const income = company.ltm.incomeStatement ?? company.annual.incomeStatements.at(-1) ?? null;
+  const sheet = company.ltm.balanceSheet ?? company.annual.balanceSheets.at(-1) ?? null;
+  const equity = sheet?.totalStockholdersEquity?.value;
+  const common = finite(equity) ? equity - (sheet?.preferredStock?.value ?? 0) : null;
+  return ratio(income?.netIncome?.value, common);
+}
+
 /** A company that does not open: listed with why, and no figures. */
 function closed(entry: UniverseEntry): ScreenRow {
   const reason = entry.state === "pending" ? "Data being prepared" : `Not covered${shortReason(entry) ? `: ${shortReason(entry)}` : ""}`;
@@ -33,24 +49,31 @@ function closed(entry: UniverseEntry): ScreenRow {
     name: displayName(entry.name),
     sector: entry.gicsSector?.trim() || "Sector not stated",
     group: entry.group,
+    kind: companyKind(entry),
     state: "closed",
     note: reason,
     price: null,
     marketCap: null,
-    dcf: null,
+    value: null,
+    method: null,
     gap: null,
     evEbitda: null,
     priceEarnings: null,
     growth: null,
     margin: null,
+    priceToBook: null,
+    dividendYield: null,
+    returnOnEquity: null,
   };
 }
 
 /**
  * Every company in the index as a row of the first page's table, valued on the saved snapshots alone: the table makes
- * no request to the SEC or a price feed. The DCF is each company's base case on its starting assumptions, the same
- * figure its own page opens on; a company valued on a different lens shows no DCF here, because its page does not lead
- * with one.
+ * no request to the SEC or a price feed. The value is each company's headline on its starting assumptions: for an
+ * operating company the DCF's base case, the same figure its own page opens on (a company valued on a different lens
+ * shows none here, because its page does not lead with one); for a bank, insurer, REIT or sum-of-the-parts company its
+ * kind's headline, with the method named. P/B and the dividend yield of an operating company are the saved ones
+ * (peer-multiples.json); a kind's come from its spec's share figures.
  */
 async function build(): Promise<ScreenRow[]> {
   const saved = resolveDataSources({ DATA_MODE: "demo" });
@@ -65,31 +88,39 @@ async function build(): Promise<ScreenRow[]> {
       rows.push(closed(entry));
       continue;
     }
-    // A bank, insurer, REIT or sum-of-the-parts company: its kind's headline value stands where the DCF does.
+    // A bank, insurer, REIT or sum-of-the-parts company: its kind's headline value, by its own method. It has no
+    // EV / EBITDA, revenue growth or EBITDA margin here: its kind is not valued on them.
     if (loaded.kind !== "operating") {
       const { company, quote, context, defaults } = loaded.data;
       const spec = specFor(loaded.kind);
       const results = spec.evaluate(company, quote, defaults.settings, context);
-      const value = spec.headline(results).perShare;
+      const headline = spec.headline(results);
+      const value = headline.perShare;
       const price = quote && finite(quote.price) ? quote.price : null;
       const shares = company.sector ? latestSharesOf(company.sector) : null;
-      const own = kindPeerFigures([entry.ticker])[entry.ticker];
-      const pe = own?.figures.priceEarnings;
+      const share = spec.shareFigures(company, results, quote);
+      const pe = share.priceEarnings ?? kindPeerFigures([entry.ticker])[entry.ticker]?.figures.priceEarnings;
       rows.push({
         ticker: entry.ticker,
         name: displayName(entry.name),
         sector: entry.gicsSector?.trim() || "Sector not stated",
         group: entry.group,
+        kind: loaded.kind,
         state: entry.state === "covered-with-review" ? "review" : "open",
         note: entry.state === "covered-with-review" ? "Default figures under review" : null,
         price,
         marketCap: price !== null && finite(shares) ? Math.round((price * shares) / 1e6) * 1e6 : null,
-        dcf: round(finite(value) && value > 0 ? value : null, 2),
+        value: round(finite(value) && value > 0 ? value : null, 2),
+        // A spec's method may be written to run on in a sentence ("excess return on tangible book"); here it stands alone.
+        method: capitalised(headline.short ?? headline.method),
         gap: round(finite(value) && value > 0 && price !== null && price > 0 ? value / price - 1 : null, 4),
         evEbitda: null,
         priceEarnings: finite(pe) ? pe : null,
         growth: null,
         margin: null,
+        priceToBook: finite(share.priceToBook) ? round(share.priceToBook, 2) : null,
+        dividendYield: finite(share.dividendYield) ? round(share.dividendYield, 4) : null,
+        returnOnEquity: finite(share.returnOnEquity) ? round(share.returnOnEquity, 4) : null,
       });
       continue;
     }
@@ -109,16 +140,22 @@ async function build(): Promise<ScreenRow[]> {
       name: displayName(entry.name),
       sector: entry.gicsSector?.trim() || "Sector not stated",
       group: entry.group,
+      kind: "operating",
       state: lens ? "lens" : entry.state === "covered-with-review" ? "review" : "open",
       note: lens ? lensNote(entry) : entry.state === "covered-with-review" ? "Default figures under review" : null,
       price,
       marketCap: price !== null && multiples && finite(multiples.dilutedShares) ? Math.round((price * multiples.dilutedShares) / 1e6) * 1e6 : null,
-      dcf: round(dcf, 2),
+      value: round(dcf, 2),
+      // A company valued on a different lens leads its page with the comparables; its DCF is shown there beside them.
+      method: lens ? "Comparables" : "DCF",
       gap: round(dcf !== null && price !== null && price > 0 ? dcf / price - 1 : null, 4),
       evEbitda: multiples?.multiples.evEbitda ?? null,
       priceEarnings: multiples?.multiples.priceEarnings ?? null,
       growth: round(finite(latest) && finite(prior) && prior > 0 ? latest / prior - 1 : null, 4),
       margin: round(ratio(multiples?.ebitda, multiples?.revenue), 4),
+      priceToBook: multiples?.multiples.priceToBook ?? null,
+      dividendYield: multiples?.multiples.dividendYield ?? null,
+      returnOnEquity: round(returnOnEquity(company), 4),
     });
   }
   return rows;

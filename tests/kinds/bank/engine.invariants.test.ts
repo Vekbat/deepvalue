@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   capitalAgainstTarget,
+  capitalAdded,
   capitalTarget,
   chargeOffHistory,
   costOfEquityByTerminalReturn,
@@ -11,6 +12,7 @@ import {
   payoutCapacity,
   peerRange,
   returnInYear,
+  returnOnAverageBook,
   returnsOnAverageBook,
   startingReturn,
   stepsAround,
@@ -166,6 +168,20 @@ describe("returns on average book and the starting return", () => {
     expect(years[2]!.returnOnBook).toBeNull();
   });
 
+  it("reads no return on a book that is not positive at either end: an average across a sign change is not a base", () => {
+    // Rocket's 2025: −68m on an average of −525m and 10,063m of tangible equity, across the Up-C collapse.
+    const years = returnsOnAverageBook([
+      { date: "2024-12-31", fiscalYear: 2024, earnings: 30, book: -525 },
+      { date: "2025-12-31", fiscalYear: 2025, earnings: -68, book: 10_063 },
+      { date: "2026-12-31", fiscalYear: 2026, earnings: 1_304, book: 11_744 },
+    ]);
+    expect(years.map((y) => y.returnOnBook)).toEqual([null, null, 1_304 / ((10_063 + 11_744) / 2)]);
+    expect(years[1]!.averageBook).toBe((10_063 - 525) / 2);
+    // A positive average over a negative closing book is no return either.
+    expect(returnOnAverageBook({ date: "2025-12-31", fiscalYear: 2025, earnings: 5, book: -10 }, 100).returnOnBook).toBeNull();
+    expect(startingReturn(years[2]!.returnOnBook, years.map((y) => y.returnOnBook), 3).value).toBe(years[2]!.returnOnBook);
+  });
+
   it("averages the latest return with the median of the last three fiscal years", () => {
     const start = startingReturn(0.2, [0.1, 0.3, 0.18, 0.22], 3);
     expect(start).toMatchObject({ latest: 0.2, median: 0.22, years: 3 });
@@ -176,11 +192,25 @@ describe("returns on average book and the starting return", () => {
 });
 
 describe("capital against a target, and the payout it allows", () => {
-  it("takes the larger of the own three-year average less half a point, 10% and the requirement", () => {
-    expect(capitalTarget([0.2, 0.13, 0.14, 0.15], null)).toMatchObject({ ownAverage: 0.14, target: 0.135, setBy: "own" });
-    expect(capitalTarget([0.09, 0.1], 0.07)).toMatchObject({ target: 0.1, setBy: "floor" });
-    expect(capitalTarget([0.11, 0.11, 0.11], 0.115)).toMatchObject({ target: 0.115, setBy: "required" });
+  it("targets the requirement plus a point, never below 10%; 10% without a requirement or where leverage binds", () => {
+    // The own average is a label only: a bank that built capital is not held to it.
+    expect(capitalTarget([0.2, 0.13, 0.14, 0.15], null)).toMatchObject({ ownAverage: 0.14, required: null, target: 0.1, setBy: "floor" });
+    expect(capitalTarget([0.15, 0.15, 0.15], 0.115)).toMatchObject({ target: expect.closeTo(0.125, 12), fromRequired: expect.closeTo(0.125, 12), setBy: "required" });
+    expect(capitalTarget([0.11, 0.11], 0.07)).toMatchObject({ target: 0.1, fromRequired: expect.closeTo(0.08, 12), setBy: "floor" });
+    expect(capitalTarget([0.3, 0.28], 0.07, { leverageBinds: true })).toMatchObject({ required: null, target: 0.1, setBy: "leverage" });
     expect(capitalTarget([null, null], null)).toMatchObject({ ownAverage: null, target: 0.1, setBy: "floor" });
+  });
+
+  it("adds capital above the target in full, and takes a shortfall off only as far as CET1 is below the requirement", () => {
+    const base = 1_000;
+    // Held 140 against a 125 target: 15 added.
+    expect(capitalAdded(140 - 125, 140, base, 0.115)).toBe(15);
+    // Held 120: 5 short of the target but above the 115 requirement: nothing taken off.
+    expect(capitalAdded(120 - 125, 120, base, 0.115)).toBe(0);
+    // Held 110: 15 short of the target, 5 short of the requirement: 5 taken off.
+    expect(capitalAdded(110 - 125, 110, base, 0.115)).toBeCloseTo(-5, 12);
+    // No requirement known: no shortfall is taken off.
+    expect(capitalAdded(90 - 100, 90, base, null)).toBe(0);
   });
 
   it("measures the excess over the target on the base, and the buybacks next year's earnings allow", () => {

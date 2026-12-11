@@ -106,6 +106,11 @@ export interface KindHeadline {
   perShare: number | null;
   /** The method in a few words: "Excess return on tangible book", "Net asset value". */
   method: string;
+  /**
+   * The method in a word or two, as the first page names it on a company's card and in compare: "Excess return",
+   * "NAV", "Sum of the parts". Omitted: the first page shows `method`.
+   */
+  short?: string;
   low?: number | null;
   high?: number | null;
 }

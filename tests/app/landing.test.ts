@@ -22,14 +22,20 @@ describe("the first page's table of companies", () => {
       expect(row.price).toBeGreaterThan(0);
       expect(row.marketCap).toBeGreaterThan(0);
       // A company valued on a different lens is not led by its DCF here, as on its own page.
-      if (row.state === "lens") expect(row.dcf).toBeNull();
-      if (row.dcf !== null) expect(row.gap).toBeCloseTo(row.dcf / row.price! - 1, 3);
+      if (row.state === "lens") expect(row.value).toBeNull();
+      if (row.value !== null) expect(row.gap).toBeCloseTo(row.value / row.price! - 1, 3);
+      // Every company that opens names the method its value is by.
+      expect(row.method).toBeTruthy();
+      if (row.kind === "operating") expect(row.method).toBe(row.state === "lens" ? "Comparables" : "DCF");
+      // A missing figure is null, never a zero standing in for it.
+      for (const figure of [row.evEbitda, row.priceToBook, row.dividendYield, row.returnOnEquity]) if (figure !== null) expect(Number.isFinite(figure)).toBe(true);
+      if (row.kind !== "operating") expect([row.evEbitda, row.growth, row.margin]).toEqual([null, null, null]);
     }
     // Valued once per process.
     expect(await screenRows()).toBe(rows);
   }, ALL_COMPANIES);
 
-  it("gives each company the DCF its own page opens on", async () => {
+  it("gives each operating company the DCF its own page opens on, and the saved P/B and yield", async () => {
     process.env.DATA_MODE = "demo";
     const { screenRows } = await import("@/components/landing/screenData");
     const { loadWorkspace } = await import("@/workspace/load");
@@ -42,8 +48,23 @@ describe("the first page's table of companies", () => {
       if (!loaded.ok) throw new Error(loaded.failure.message);
       const { company, quote, defaults } = loaded.data;
       const base = evaluate(adjustedFinancials(toHistoricalFinancials(company), defaults.ebitdaAdjustments), quote, defaults).dcf.base.impliedSharePrice;
-      expect(rows.find((row) => row.ticker === ticker)?.dcf, ticker).toBeCloseTo(base, 2);
+      expect(rows.find((row) => row.ticker === ticker)?.value, ticker).toBeCloseTo(base, 2);
     }
+    const { savedMultiples } = await import("@/data/reference/peerMultiples");
+    const { returnOnEquity } = await import("@/components/landing/screenData");
+    for (const row of rows.filter((entry) => entry.kind === "operating" && entry.state !== "closed")) {
+      const saved = savedMultiples(row.ticker)!.multiples;
+      expect([row.priceToBook, row.dividendYield], row.ticker).toEqual([saved.priceToBook ?? null, saved.dividendYield ?? null]);
+    }
+    // Return on equity: the last twelve months' net income over common equity at the latest balance sheet.
+    const loaded = await loadWorkspace("KO");
+    if (!loaded.ok) throw new Error(loaded.failure.message);
+    const { company } = loaded.data;
+    const income = company.ltm.incomeStatement!.netIncome!.value;
+    const sheet = company.ltm.balanceSheet ?? company.annual.balanceSheets.at(-1)!;
+    const equity = sheet.totalStockholdersEquity!.value - (sheet.preferredStock?.value ?? 0);
+    expect(returnOnEquity(company)).toBeCloseTo(income / equity, 10);
+    expect(rows.find((row) => row.ticker === "KO")?.returnOnEquity).toBeCloseTo(income / equity, 4);
   }, ALL_COMPANIES);
 
   it("makes no network request, whatever the deployment's keys", async () => {

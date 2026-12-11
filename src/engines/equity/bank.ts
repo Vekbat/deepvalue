@@ -8,52 +8,61 @@
 // =============================================================================
 
 export interface CapitalTargetRule {
-  /** Points taken off the bank's own average CET1 ratio. */
-  cushion: number;
-  /** The target is never below this. */
+  /** Points held above the regulator's requirement: management's buffer. */
+  buffer: number;
+  /** The target is never below this, and is this where no requirement is filed. */
   floor: number;
-  /** Fiscal years averaged. */
+  /** Fiscal years averaged for the label shown beside the target (never the target itself). */
   years: number;
 }
 
-/** Runbook section 9: the larger of the bank's own three-year average CET1 ratio less half a point, and 10%. */
-export const CAPITAL_TARGET_RULE: CapitalTargetRule = { cushion: 0.005, floor: 0.1, years: 3 };
+/**
+ * K10 fix 3: the bank's regulatory requirement (minimum + stress capital buffer + G-SIB surcharge) plus a point, never
+ * below 10%; 10% where no requirement is filed or the bank's binding limit is leverage (a broker). The bank's own
+ * three-year average is shown beside it, not used: a target from its own history would penalise a bank for returning
+ * capital it had built.
+ */
+export const CAPITAL_TARGET_RULE: CapitalTargetRule = { buffer: 0.01, floor: 0.1, years: 3 };
 
 export interface CapitalTarget {
-  /** The bank's own average CET1 ratio over the years averaged, and those years' ratios. */
+  /** The bank's own average CET1 ratio over the years averaged, and those years' ratios: a label, not the target. */
   ownAverage: number | null;
   ratios: number[];
-  /** Own average less the cushion. */
-  fromOwn: number | null;
   floor: number;
-  /** The regulator's requirement for this bank (minimum plus buffers), where filed. */
+  buffer: number;
+  /** The regulator's requirement for this bank (minimum plus buffers), where filed or stated; null where not, or ignored. */
   required: number | null;
-  /** The larger of the three. */
+  /** Requirement + buffer, where there is a requirement. */
+  fromRequired: number | null;
+  /** The larger of requirement + buffer and the floor. */
   target: number;
-  /** Which of the three set it. */
-  setBy: "own" | "floor" | "required";
+  /** "required": requirement + buffer; "floor": 10%, with or without a requirement; "leverage": 10%, leverage binds. */
+  setBy: "required" | "floor" | "leverage";
 }
 
 /**
- * The CET1 ratio the payout holds. A target below the bank's own requirement could not be held, so the requirement
- * stands in when it is higher than both the bank's own average less the cushion and the floor.
+ * The CET1 ratio the payout holds: requirement + buffer, floored; the floor alone where the requirement is not filed
+ * or, for a broker whose binding limit is leverage, not what binds.
  */
-export function capitalTarget(ratios: (number | null)[], required: number | null, rule: CapitalTargetRule = CAPITAL_TARGET_RULE): CapitalTarget {
+export function capitalTarget(ratios: (number | null)[], required: number | null, options: { leverageBinds?: boolean } = {}, rule: CapitalTargetRule = CAPITAL_TARGET_RULE): CapitalTarget {
   const recent = ratios.filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value > 0).slice(-rule.years);
   const ownAverage = recent.length ? recent.reduce((sum, value) => sum + value, 0) / recent.length : null;
-  const fromOwn = ownAverage !== null ? ownAverage - rule.cushion : null;
-  const req = required !== null && Number.isFinite(required) && required > 0 ? required : null;
-  let target = rule.floor;
-  let setBy: CapitalTarget["setBy"] = "floor";
-  if (fromOwn !== null && fromOwn > target) {
-    target = fromOwn;
-    setBy = "own";
-  }
-  if (req !== null && req > target) {
-    target = req;
-    setBy = "required";
-  }
-  return { ownAverage, ratios: recent, fromOwn, floor: rule.floor, required: req, target, setBy };
+  const req = !options.leverageBinds && required !== null && Number.isFinite(required) && required > 0 ? required : null;
+  const fromRequired = req !== null ? req + rule.buffer : null;
+  const common = { ownAverage, ratios: recent, floor: rule.floor, buffer: rule.buffer, required: req, fromRequired };
+  if (options.leverageBinds) return { ...common, target: rule.floor, setBy: "leverage" };
+  if (fromRequired !== null && fromRequired > rule.floor) return { ...common, target: fromRequired, setBy: "required" };
+  return { ...common, target: rule.floor, setBy: "floor" };
+}
+
+/**
+ * Capital added to the value: CET1 above the target in full; a shortfall only as far as CET1 is below the requirement
+ * itself (a bank between its requirement and its target needs no new capital), and none where no requirement is known.
+ */
+export function capitalAdded(excessOverTarget: number, held: number, base: number, required: number | null): number {
+  if (excessOverTarget >= 0) return excessOverTarget;
+  if (required === null || !(base > 0)) return 0;
+  return Math.max(excessOverTarget, Math.min(held - required * base, 0));
 }
 
 export interface ChargeOffYear {

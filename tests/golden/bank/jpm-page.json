@@ -1,9 +1,10 @@
 {
   "headline": {
-    "perShare": 213.19710890678462,
+    "perShare": 226.75924942944232,
     "method": "excess return on tangible book",
-    "low": 174.561505386925,
-    "high": 266.79262508956543
+    "short": "Excess return",
+    "low": 190.56496922825025,
+    "high": 276.7299869161675
   },
   "football": [
     {
@@ -19,17 +20,17 @@
       "id": "excessReturn",
       "method": "dcf",
       "label": "Excess return on tangible book",
-      "basis": "Cost of equity 10.7% and terminal ROTCE 12.7%, to 8.7% and 16.7%",
-      "low": 174.561505386925,
-      "mid": 213.19710890678462,
-      "high": 266.79262508956543
+      "basis": "Cost of equity 10.7% and terminal ROTCE 14.5%, to 8.7% and 18.5%",
+      "low": 190.56496922825025,
+      "mid": 226.75924942944232,
+      "high": 276.7299869161675
     }
   ],
   "checks": [
     {
       "id": "valueToPrice",
       "ok": true,
-      "message": "The default value is 0.71x the share price."
+      "message": "The default value is 0.76x the share price."
     },
     {
       "id": "tangibleBook",
@@ -44,7 +45,7 @@
     {
       "id": "cet1",
       "ok": true,
-      "message": "CET1 ratio 14.6% against a target of 14.6%."
+      "message": "CET1 ratio 14.6% against a target of 12.5%."
     },
     {
       "id": "dividendDiscount",
@@ -61,7 +62,7 @@
     {
       "group": "Valuation",
       "label": "Value per share",
-      "value": "$213.20 ($174.56 to $266.79)",
+      "value": "$226.76 ($190.56 to $276.73)",
       "source": {
         "kind": "model",
         "formula": "Excess return on tangible book, at the settings shown"
@@ -78,7 +79,7 @@
     },
     {
       "group": "Returns",
-      "label": "ROTCE",
+      "label": "ROTCE on all tangible common equity",
       "value": "20.0% FY 2025; fiscal years 2021 22.3%, 2022 17.1%, 2023 20.9%, 2024 22.1%, 2025 20.0%",
       "source": {
         "kind": "derived",
@@ -97,7 +98,7 @@
     {
       "group": "Capital",
       "label": "CET1 ratio",
-      "value": "14.6% against a 14.6% target and a 11.5% requirement",
+      "value": "14.6% against a 12.5% target and a 11.5% requirement",
       "source": {
         "kind": "derived",
         "formula": "CET1 capital ÷ risk-weighted assets, standardised approach"
@@ -110,13 +111,13 @@
     },
     {
       "group": "Assumptions",
-      "label": "Starting and terminal ROTCE",
-      "value": "20.5% to 14.7% by year 10"
+      "label": "Starting and terminal ROTCE, on tangible equity held at the CET1 target",
+      "value": "23.4% to 16.5% by year 10"
     },
     {
       "group": "Valuation",
-      "label": "ROTCE the price implies",
-      "value": "22.7%",
+      "label": "ROTCE the price implies, on equity held at the target",
+      "value": "24.8%",
       "source": {
         "kind": "model",
         "formula": "The flat ROTCE at which the excess-return value equals the market value"
@@ -134,7 +135,7 @@
     {
       "group": "Capital",
       "label": "Excess CET1 over target",
-      "value": "−$334m ($-0.12 a share in the value)",
+      "value": "$40.8bn ($15.12 a share in the value)",
       "source": {
         "kind": "derived",
         "formula": "CET1 capital − target ratio × risk-weighted assets"
@@ -143,7 +144,7 @@
     {
       "group": "Capital",
       "label": "Buyback capacity, next year",
-      "value": "$36.0bn, 4.5% of the market value",
+      "value": "$76.6bn, 9.5% of the market value",
       "source": {
         "kind": "model",
         "formula": "Excess CET1 today + next year's earnings above what growth at the target needs − dividends at today's rate"

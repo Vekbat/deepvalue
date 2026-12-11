@@ -90,27 +90,45 @@ describe("JPM default settings, each from runbook section 9", () => {
     expect(s.costOfEquity).toBeCloseTo(0.0501 + 1.1 * 0.0423, 12);
   });
 
-  it("starts at the average of the latest ROTCE and the median of the last three fiscal years", () => {
-    const r2023 = 47_760 / ((212_042 + 244_615) / 2);
-    const r2024 = 56_868 / ((244_615 + 269_269) / 2);
-    const r2025 = 55_681 / ((269_269 + 287_102) / 2);
-    // Median of 20.92%, 22.13% and 20.02% is 2023's 20.92%; with no LTM after FY2025, FY2025 stands for the latest.
-    expect(figures.starting.median).toBeCloseTo(r2023, 12);
-    expect(s.startingReturn).toBeCloseTo((r2025 + r2023) / 2, 12);
-    expect([r2023, r2024, r2025].sort()[1]).toBe(r2023);
+  it("starts at the average of the latest ROTCE and the median of the last three fiscal years, on tangible equity held at the target", () => {
+    // Each year end's TCE less its CET1 above the 12.5% target: the excess is added at face, so it earns nothing here, and
+    // its own yield (the average excess × 5.01% risk-free × (1 − 21%)) comes out of the earnings.
+    const excess = (cet1: number, rwa: number) => cet1 - 0.125 * rwa;
+    const x2022 = excess(218_934, 1_653_538);
+    const x2023 = excess(250_585, 1_671_995);
+    const x2024 = excess(275_513, 1_757_460);
+    const x2025 = excess(288_469, 1_981_692);
+    const [h2022, h2023, h2024, h2025] = [212_042 - x2022, 244_615 - x2023, 269_269 - x2024, 287_102 - x2025];
+    const rate = 0.0501 * (1 - 0.21);
+    const r2023 = (47_760 - ((x2022 + x2023) / 2) * rate) / ((h2022 + h2023) / 2);
+    const r2024 = (56_868 - ((x2023 + x2024) / 2) * rate) / ((h2023 + h2024) / 2);
+    const r2025 = (55_681 - ((x2024 + x2025) / 2) * rate) / ((h2024 + h2025) / 2);
+    // Median of 23.18%, 26.38% and 23.39% is 2025's 23.39%; with no LTM after FY2025, FY2025 stands for the latest.
+    expect([r2023, r2024, r2025].sort()[1]).toBe(r2025);
+    expect(s.startingReturn).toBeCloseTo(r2025, 12);
+    // On all TCE it would be 20.47%: 2025's 20.02% and the median, 2023's 20.92%.
+    const all2023 = 47_760 / ((212_042 + 244_615) / 2);
+    const all2025 = 55_681 / ((269_269 + 287_102) / 2);
+    expect(figures.starting.median).toBeCloseTo(all2023, 12);
+    expect(figures.starting.value).toBeCloseTo((all2025 + all2023) / 2, 12);
+    expect(defaults.fieldNotes!.startingReturn).toContain("On all tangible common equity it would be 20.5% (the last twelve months' 20.0%)");
   });
 
-  it("caps the terminal ROTCE at the cost of equity plus five points (half the gap would be 15.1%)", () => {
+  it("sets the terminal ROTCE at the cost of equity plus half the gap (16.5%), within the cap raised to seven points by three years above it", () => {
     const half = s.costOfEquity + 0.5 * (s.startingReturn - s.costOfEquity);
+    // On the target book 2023 23.2%, 2024 26.4%, 2025 23.4%: the lowest is above 9.66% + 7 = 16.66%, so the cap is seven
+    // points, and half the gap (16.53%) is just within it.
     expect(half).toBeGreaterThan(s.costOfEquity + 0.05);
-    expect(s.terminalReturn).toBeCloseTo(s.costOfEquity + 0.05, 12);
+    expect(half).toBeLessThan(s.costOfEquity + 0.07);
+    expect(s.terminalReturn).toBeCloseTo(half, 12);
     expect([s.holdYears, s.fadeEndYear, s.growth, s.terminalGrowth]).toEqual([5, 10, 0.025, 0.025]);
   });
 
-  it("targets CET1 at the own three-year average less half a point, above 10% and the 11.5% requirement", () => {
+  it("targets CET1 at the 11.5% requirement plus a point, 12.5%, the own three-year average shown beside it", () => {
     const own = (250_585 / 1_671_995 + 275_513 / 1_757_460 + 288_469 / 1_981_692) / 3;
-    expect(s.capitalTarget).toBeCloseTo(own - 0.005, 12);
-    expect(s.capitalTarget!.toFixed(4)).toBe("0.1457");
+    expect(s.capitalTarget).toBeCloseTo(0.115 + 0.01, 12);
+    expect(defaults.fieldNotes!.capitalTarget).toContain(`Its own 3-year average CET1 ratio, ${(own * 100).toFixed(2)}%, is shown beside it, not used.`);
+    expect(defaults.fieldNotes!.capitalTarget).toMatch(/^CET1 target 12\.50%: the 11\.5% the regulator requires, tagged in its filings \(.+\) plus a 1\.0% management buffer, never below 10%\./);
     expect(s.addExcessCapital).toBe(true);
     expect([s.family, s.headline]).toEqual(["moneyCentre", "excessReturn"]);
   });
@@ -119,7 +137,13 @@ describe("JPM default settings, each from runbook section 9", () => {
     expect(defaults.notes.length).toBe(6);
     expect(Object.keys(defaults.fieldNotes!).sort()).toEqual(["capitalTarget", "costOfEquity", "fadeEndYear", "growth", "startingReturn", "terminalReturn"]);
     expect(defaults.fieldNotes!.startingReturn).toContain("no quarter is filed after it");
-    expect(defaults.fieldNotes!.terminalReturn).toContain("capped");
+    expect(defaults.fieldNotes!.terminalReturn).toContain("within the cap of the cost of equity plus 7 points, as the lowest of the last 3 fiscal years' ROTCE on tangible equity held at the CET1 target (2023 23.2%, 2024 26.4%, 2025 23.4%) is above 16.7%");
+    // The list gives the start and its basis; the setting's own note adds the arithmetic (the excess's own yield).
+    const start = defaults.notes.find((n) => n.startsWith("Starting ROTCE"))!;
+    expect(defaults.fieldNotes!.startingReturn.startsWith(start)).toBe(true);
+    expect(defaults.fieldNotes!.startingReturn).toContain("is added at face, so the return is read on the equity that earns it");
+    expect(start).not.toContain("is added at face");
+    expect(defaults.fieldNotes!.terminalReturn).toContain("set by the record of the last three fiscal years alone");
   });
 });
 
@@ -128,11 +152,11 @@ describe("JPM valuation, every intermediate figure", () => {
   const r = s.costOfEquity;
   const g = 0.025;
 
-  it("measures CET1 against the target: a $0.33bn shortfall, taken off the value", () => {
+  it("measures CET1 against the target: $40.76bn above it, added to the value at face", () => {
     const required = s.capitalTarget! * 1_981_692 * M;
     expect(results.capital.position!.required).toBeCloseTo(required, 0);
     expect(results.capital.position!.excess).toBeCloseTo(288_469 * M - required, 0);
-    expect((results.capital.position!.excess / 1e9).toFixed(2)).toBe("-0.33");
+    expect((results.capital.position!.excess / 1e9).toFixed(2)).toBe("40.76");
     expect(results.capital.excessAdded).toBe(results.capital.position!.excess);
     expect(results.inputs!.book + results.inputs!.excessCapital).toBeCloseTo(287_102 * M, 0);
   });
@@ -165,14 +189,15 @@ describe("JPM valuation, every intermediate figure", () => {
     expect(er.dividendDiscount.equityValue / er.equityValue).toBeCloseTo(1, 12);
     expect(results.headline.perShare).toBe(er.perShare);
     expect(results.headline.method).toBe("excess return on tangible book");
-    expect(results.headline.perShare!.toFixed(2)).toBe("213.20");
+    expect(results.headline.perShare!.toFixed(2)).toBe("226.76");
   });
 
   it("gives the grid and the headline range from it", () => {
     const grid = results.grid!;
     expect(grid.costsOfEquity.map((x) => x.toFixed(5))).toEqual([r - 0.02, r - 0.01, r, r + 0.01, r + 0.02].map((x) => x.toFixed(5)));
     expect(grid.terminalReturns.map((x) => x.toFixed(5))).toEqual([-0.04, -0.02, 0, 0.02, 0.04].map((d) => (s.terminalReturn + d).toFixed(5)));
-    expect(grid.perShare[2]![2]).toBeCloseTo(results.headline.perShare!, 6);
+    // The grid's terminal returns are rounded to a ten-thousandth of a point, so its centre is the headline to the cent.
+    expect(grid.perShare[2]![2]).toBeCloseTo(results.headline.perShare!, 2);
     expect(results.headline.low).toBe(grid.perShare[3]![1]);
     expect(results.headline.high).toBe(grid.perShare[1]![3]);
   });
@@ -189,13 +214,13 @@ describe("JPM valuation, every intermediate figure", () => {
     expect(results.comps.own.dividendYield).toBeCloseTo(5.8 / 300, 12);
   });
 
-  it("works the payout: next year's distributable earnings less dividends at $5.80, no excess to add", () => {
+  it("works the payout: the excess today plus next year's distributable earnings, less dividends at $5.80", () => {
     const payout = results.capital.payout!;
     const book0 = results.inputs!.book;
-    expect(payout.excessToday).toBe(0);
+    expect(payout.excessToday).toBe(results.capital.position!.excess);
     expect(payout.distributableNextYear).toBeCloseTo((s.startingReturn - g) * book0, 0);
     expect(payout.dividends).toBeCloseTo(5.8 * 2_696.2 * M, 0);
-    expect(payout.buybacks).toBeCloseTo((s.startingReturn - g) * book0 - 5.8 * 2_696.2 * M, 0);
+    expect(payout.buybacks).toBeCloseTo(payout.excessToday + (s.startingReturn - g) * book0 - 5.8 * 2_696.2 * M, 0);
   });
 
   it("stresses credit at 1x, 2x and 3x the five-year peak charge-off rate, 2025's 0.73%, without moving the value", () => {

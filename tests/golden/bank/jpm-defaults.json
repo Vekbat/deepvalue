@@ -3,13 +3,13 @@
     "family": "moneyCentre",
     "headline": "excessReturn",
     "costOfEquity": 0.09663,
-    "startingReturn": 0.20466505965780213,
-    "terminalReturn": 0.14662999999999998,
+    "startingReturn": 0.2338910824193152,
+    "terminalReturn": 0.1652605412096576,
     "holdYears": 5,
     "fadeEndYear": 10,
     "growth": 0.025,
     "terminalGrowth": 0.025,
-    "capitalTarget": 0.14573553392285898,
+    "capitalTarget": 0.125,
     "addExcessCapital": true,
     "stressMultiples": [
       1,
@@ -19,18 +19,18 @@
   },
   "notes": [
     "Cost of equity 9.66%: CAPM, 5.01% risk-free + 1.10 × 4.23% premium, on the peers' levered beta (Illustrative beta for the test).",
-    "Starting ROTCE 20.5%: the average of FY 2025's 20.0% (no quarter is filed after it, so the fiscal year stands for the last twelve months) and the median of the last 3 fiscal years' 20.9%, on average tangible common equity.",
-    "Terminal ROTCE 14.7%: the cost of equity plus half the gap to the starting return, capped at the cost of equity plus 5 points.",
+    "Starting ROTCE 23.4%: the average of FY 2025's 23.4% (no quarter is filed after it, so the fiscal year stands for the last twelve months) and the median of the last 3 fiscal years' 23.4%, on average tangible common equity held at the 12.50% CET1 target. On all tangible common equity it would be 20.5% (the last twelve months' 20.0%). Select the setting on the Excess return tab for the arithmetic.",
+    "Terminal ROTCE 16.5%: the cost of equity plus half the gap to the starting return, within the cap of the cost of equity plus 7 points, as the lowest of the last 3 fiscal years' ROTCE on tangible equity held at the CET1 target (2023 23.2%, 2024 26.4%, 2025 23.4%) is above 16.7%. The wider cap is set by the record of the last three fiscal years alone, not by a view of the years ahead.",
     "ROTCE holds for years 1 to 5 and fades in a straight line to the terminal return by year 10; growth 2.5% throughout, the app's terminal growth.",
     "Tangible book grows with risk-weighted assets at a constant CET1 ratio; earnings above what that growth needs are paid out as dividends and buybacks. The return is earned on tangible equity held at the target; capital above it is valued once, at face.",
-    "CET1 target 14.57%: the larger of the own 3-year average CET1 ratio 15.07% less half a point and 10%."
+    "CET1 target 12.50%: the 11.5% the regulator requires, tagged in its filings (select the CET1 requirement for its tags) plus a 1.0% management buffer, never below 10%. A shortfall is taken off the value only as far as CET1 is below the requirement itself. Its own 3-year average CET1 ratio, 15.07%, is shown beside it, not used."
   ],
   "fieldNotes": {
     "costOfEquity": "Cost of equity 9.66%: CAPM, 5.01% risk-free + 1.10 × 4.23% premium, on the peers' levered beta (Illustrative beta for the test).",
-    "startingReturn": "Starting ROTCE 20.5%: the average of FY 2025's 20.0% (no quarter is filed after it, so the fiscal year stands for the last twelve months) and the median of the last 3 fiscal years' 20.9%, on average tangible common equity.",
-    "terminalReturn": "Terminal ROTCE 14.7%: the cost of equity plus half the gap to the starting return, capped at the cost of equity plus 5 points.",
+    "startingReturn": "Starting ROTCE 23.4%: the average of FY 2025's 23.4% (no quarter is filed after it, so the fiscal year stands for the last twelve months) and the median of the last 3 fiscal years' 23.4%, on average tangible common equity held at the 12.50% CET1 target. On all tangible common equity it would be 20.5% (the last twelve months' 20.0%). Select the setting on the Excess return tab for the arithmetic. The capital above the target (or the shortfall to it) is added at face, so the return is read on the equity that earns it. The excess's own yield is taken out of the earnings, so it is not counted twice: $1.9bn after tax over FY 2025 ($48.3bn average excess × 5.01% risk-free (the rate the cost of equity uses) × (1 − 21%)); each fiscal year's likewise.",
+    "terminalReturn": "Terminal ROTCE 16.5%: the cost of equity plus half the gap to the starting return, within the cap of the cost of equity plus 7 points, as the lowest of the last 3 fiscal years' ROTCE on tangible equity held at the CET1 target (2023 23.2%, 2024 26.4%, 2025 23.4%) is above 16.7%. The wider cap is set by the record of the last three fiscal years alone, not by a view of the years ahead.",
     "fadeEndYear": "ROTCE holds for years 1 to 5 and fades in a straight line to the terminal return by year 10; growth 2.5% throughout, the app's terminal growth.",
     "growth": "Tangible book grows with risk-weighted assets at a constant CET1 ratio; earnings above what that growth needs are paid out as dividends and buybacks. The return is earned on tangible equity held at the target; capital above it is valued once, at face.",
-    "capitalTarget": "CET1 target 14.57%: the larger of the own 3-year average CET1 ratio 15.07% less half a point and 10%."
+    "capitalTarget": "CET1 target 12.50%: the 11.5% the regulator requires, tagged in its filings (select the CET1 requirement for its tags) plus a 1.0% management buffer, never below 10%. A shortfall is taken off the value only as far as CET1 is below the requirement itself. Its own 3-year average CET1 ratio, 15.07%, is shown beside it, not used."
   }
 }

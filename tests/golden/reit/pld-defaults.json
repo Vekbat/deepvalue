@@ -1,0 +1,35 @@
+{
+  "settings": {
+    "subtype": "industrial",
+    "lead": "nav",
+    "capRate": 0.0525,
+    "noiGrowth": 0.04,
+    "recurringCapexShare": 0.08,
+    "costOfEquity": 0.08817,
+    "dividendGrowth": 0.04,
+    "forecastYears": 5,
+    "terminalGrowth": 0.025,
+    "payoutRatio": 0.6805585971059414
+  },
+  "notes": [
+    "Valued on net asset value: in-place NOI at a cap rate (the basis the peers' implied cap rates are on), plus development, cash and other assets at book, less debt, other liabilities, preferred and other noncontrolling interests, per share and operating partnership unit. Warehouses on leases of five to seven years, re-let at market: NAV at a cap rate is how the market prices them.",
+    "Figures are the last fiscal year's (FY2025); balances are at 2025-12-31.",
+    "The NAV capitalises the FY2025 NOI.",
+    "The NAV takes off the FY2025's general and administrative $469m ÷ the cap rate: the overhead NOI is struck before, capitalised as NOI is.",
+    "P/FFO, the payout and the FFO dividend discount use FFO per share as the 10-K reports it for fiscal 2025: $5.94 (its FFO over the diluted share-and-unit count it prints, as it prints no figure a share; 0001193125-26-051453). Ours for the same year is $5.35 (-9.9%). It is the year's figure, not rolled to the last twelve months: every REIT here has a December year end, so peers are on the same twelve months, the figure stays the filing's own, and scaling it by our derived figure would carry that figure's gaps (joint ventures, impairments) into it.",
+    "The 10-K prints no AFFO (searched for AFFO and adjusted funds from operations): P/AFFO is on our derived AFFO alone. Ours is FFO less straight-line rent and recurring capital expenditure (a share of NOI where none is tagged), approximate.",
+    "Our FFO is derived from the consolidated lines on the Nareit definition (net income to common + real estate depreciation − gains on sale + impairments + the units' share). It leaves out the REIT's share of its joint ventures' depreciation, which no line tags, so a REIT with large joint ventures reports more FFO than this.",
+    "The derived FFO adds back the income statement's total depreciation and amortization, which also holds the depreciation of corporate and other assets that are not real estate, so it overstates FFO by that much: the filing does not separate the real estate's.",
+    "Income outside NOI is not in the NAV: PLD's revenue besides rent, strategic capital fees and promotes from its co-investment ventures, and development management (the 10-K's segment note: \"Strategic Capital Revenues\", \"Development Management and Other Revenues\"), was $631m over the FY2025 (total revenue $8.8bn − rental revenue $8.2bn, derived); EBITDA is $326m above NOI less general and administrative (EBITDA − (NOI − G&A), derived), largely for it. The NAV capitalises NOI from rent alone, so it neither values that income nor the business that earns it, and would be higher if it did; EV/EBITDA and P/FFO carry it.",
+    "AFFO is approximate: recurring capital expenditure is 8% of NOI, not a filed figure.",
+    "No peer figures are saved yet: the comparables bars are not drawn and the cap rate starts from the property type's starting point."
+  ],
+  "fieldNotes": {
+    "capRate": "Fewer than 3 industrial peers have saved figures, and no other type is near enough to pool, so the cap rate starts from the property type's conventional 5.25%. Beside it, not used: PLD's own implied cap rate is 4.13%. The default leaves PLD out so that its own price does not set its value: with two or three of a type, taking it in pulls the value halfway to the price. Cap rates within a type differ because the market prices each portfolio's markets, quality, lease length, growth and balance sheet differently, so a peer median is a starting point, not an appraisal of these properties.",
+    "noiGrowth": "The industrial type's long-run same-store NOI growth, 4.0%, not the last year's (7.7%, acquisitions and sales included). The NAV capitalises in-place NOI, the basis the peers' implied cap rates are on; this growth sets the Cap rate tab's rows (NAV with in-place NOI a year's growth higher and lower) and the dividend discount's FFO growth.",
+    "recurringCapexShare": "No filing tags recurring capital expenditure: 8% of NOI, the default for its property type (industrial). AFFO is approximate.",
+    "costOfEquity": "CAPM: risk-free 5.01% + beta 0.90 × equity risk premium 4.23% = 8.82%, above the 8% floor, which does not bind. Illustrative beta for the test.",
+    "dividendGrowth": "FFO grows with NOI (4.0%) through the 5 forecast years at today's payout and leverage, then at 2.5%.",
+    "payoutRatio": "Today's dividends per share over FFO per share and unit as reported: 68.1%, held."
+  }
+}
