@@ -1,24 +1,1185 @@
-// The parts spec: starting assumptions, valuation, headline and checks (owned by the parts engine builder).
+// =============================================================================
+// THE SUM-OF-THE-PARTS SPEC
+// A company valued as the sum of its businesses and holdings (runbook section
+// 9, "Sum of the parts"). The four alternative managers (BX, KKR, APO, ARES):
+// each segment's fee-related earnings on 1.5 times the traditional managers'
+// median EV/EBITDA; net accrued performance fees at 70%; balance-sheet
+// investments at book; an owned insurer (KKR's Global Atlantic, APO's Athene)
+// on the insurer method, its book excluding AOCI at the life insurers' median
+// price to book. Berkshire: insurance on book (its float a claim on the
+// investments it funds), BNSF and BHE on EV/EBITDA against rail and utility
+// peers less their own debt, manufacturing, service and retail on EV/EBITDA
+// against operating peers, the listed equities at market less tax on the
+// unrealized gain, and cash and Treasuries at face. The parts add to a bridge:
+// less corporate debt, preferred and noncontrolling interests, plus corporate
+// cash, over the shares (with units exchangeable for them). The arithmetic is
+// engines/parts; this file says which parts a company has, how each is valued
+// and why, and what the page shows. Pure.
+// =============================================================================
 
-import type { KindSpec } from "./types";
+import type { CompanyFinancials, SourcedBalanceSheet, SourcedIncomeStatement, SourcedValue } from "@/data/model";
+import type { MarketQuote } from "@/data/providers/types";
+import { amount, sectorOf, type SectorStatement, type SegmentLine } from "@/data/sector";
+import { median, peerRange, type PeerRange } from "@/engines/equity";
+import type { ValuationRange } from "@/engines/football/engine";
+import {
+  feeBusinessLbo,
+  gridSteps,
+  partsGrid,
+  valueParts,
+  type FeeLboInput,
+  type FeeLboOutput,
+  type PartInput,
+  type PartMethod,
+  type PartsAxis,
+  type PartsGrid,
+  type PartsInput,
+  type PartsResult,
+} from "@/engines/parts";
+import type { FigureSource } from "@/workspace/store";
+import { figureSource } from "@/workspace/tables/statements";
+import { VALUE_TO_PRICE_RANGE } from "./bank";
+import { equityBasisFor } from "./insurer";
+import type { KindCheck, KindContext, KindDefaults, KindFilingFigure, KindHeadline, KindMemoFact, KindMultiple, KindReference, KindShareFigures, KindSpec } from "./types";
 
-const notBuilt = (): never => {
-  throw new Error("The parts kind is not built yet.");
+// ── Families ─────────────────────────────────────────────────────────────────
+
+export type PartsFamily = "altManager" | "conglomerate";
+
+export const FAMILY_LABEL: Record<PartsFamily, string> = { altManager: "Alternative asset managers", conglomerate: "Conglomerates" };
+
+/** Runbook section 5, "S5 Sum of the parts". */
+const FAMILY_BY_TICKER: Record<string, PartsFamily> = { BX: "altManager", KKR: "altManager", APO: "altManager", ARES: "altManager", "BRK-B": "conglomerate", "BRK-A": "conglomerate" };
+
+/** A company the runbook does not name takes its family from its GICS sub-industry: a manager, else a holding company. */
+export function partsFamily(ticker: string, group: string | null): PartsFamily {
+  const named = FAMILY_BY_TICKER[ticker.toUpperCase().replace(".", "-")];
+  if (named) return named;
+  return group && /asset management/i.test(group) ? "altManager" : "conglomerate";
+}
+
+// ── Roles: what each part is, and so how it is valued ───────────────────────
+
+export type PartRole =
+  | "feeEarnings"
+  | "ownedInsurer"
+  | "performanceFees"
+  | "investments"
+  | "insurance"
+  | "rail"
+  | "utility"
+  | "manufacturing"
+  | "serviceRetail"
+  | "listedEquities"
+  | "cashAndTreasuries";
+
+/** A segment that is not a part of its own: its earnings come from holdings another part values (principal investing, strategic holdings). */
+export type SegmentRole = PartRole | "principal";
+
+const METHOD_OF: Record<PartRole, PartMethod> = {
+  feeEarnings: "multiple",
+  ownedInsurer: "insurer",
+  performanceFees: "faceValue",
+  investments: "bookMultiple",
+  insurance: "bookMultiple",
+  rail: "multiple",
+  utility: "multiple",
+  manufacturing: "multiple",
+  serviceRetail: "multiple",
+  listedEquities: "marketValue",
+  cashAndTreasuries: "faceValue",
 };
 
-/** Replace the settings and results types with the engine's own as the kind is built. */
-export const partsSpec: KindSpec<Record<string, never>, Record<string, never>> = {
+export const METHOD_LABEL: Record<PartMethod, string> = {
+  multiple: "Multiple of earnings",
+  bookMultiple: "Multiple of book",
+  insurer: "Insurer: price to book",
+  marketValue: "Market value",
+  faceValue: "Face value",
+};
+
+const ROLES = new Set<string>(["feeEarnings", "ownedInsurer", "performanceFees", "investments", "insurance", "rail", "utility", "manufacturing", "serviceRetail", "listedEquities", "cashAndTreasuries", "principal"]);
+
+/** A segment's role: as the mapping states it (an optional `role` on the segment), else read from its name and measure. */
+export function segmentRole(segment: SegmentLine, family: PartsFamily): SegmentRole {
+  const stated = (segment as SegmentLine & { role?: string }).role;
+  if (stated && ROLES.has(stated)) return stated as SegmentRole;
+  const name = `${segment.id} ${segment.name}`;
+  if (family === "altManager") {
+    if (/fee[- ]related/i.test(segment.measure)) return "feeEarnings";
+    if (/insur|retirement|annuit|spread[- ]related/i.test(`${name} ${segment.measure}`)) return "ownedInsurer";
+    return "principal";
+  }
+  if (/invest/i.test(name)) return "principal";
+  if (/insur|geico|reinsur/i.test(name)) return "insurance";
+  if (/bnsf|burlington|rail/i.test(name)) return "rail";
+  if (/energy|bhe|utilit/i.test(name)) return "utility";
+  if (/manufactur/i.test(name)) return "manufacturing";
+  return "serviceRetail";
+}
+
+// ── Peer multiples the defaults start from ───────────────────────────────────
+
+export type BenchmarkId = "traditionalManagers" | "lifeInsurers" | "rail" | "utilities" | "industrials" | "retailDistribution";
+
+export interface BenchmarkGroup {
+  id: BenchmarkId;
+  label: string;
+  tickers: string[];
+  /** The figure read from each peer, keyed as the saved peer files key it. */
+  figure: "evEbitda" | "priceToBookExAoci";
+  figureLabel: string;
+  /** The default is this times the peers' median (1.5 for fee-related earnings against the traditional managers). */
+  scale: number;
+  /** The fewest peers the median is taken over. */
+  minimum: number;
+  /** One sentence: why these peers. */
+  why: string;
+}
+
+/**
+ * The peer groups (runbook section 9). Utilities are the covered electric and multi-utilities less the two
+ * independent power producers (CEG, VST), whose earnings follow power prices, not a regulated return as BHE's do.
+ */
+export const BENCHMARK_GROUPS: Record<BenchmarkId, BenchmarkGroup> = {
+  traditionalManagers: {
+    id: "traditionalManagers",
+    label: "Traditional asset managers",
+    tickers: ["BLK", "TROW", "BEN", "IVZ"],
+    figure: "evEbitda",
+    figureLabel: "EV/EBITDA",
+    scale: 1.5,
+    minimum: 3,
+    why: "Fee-related earnings are a manager's recurring fee profit; locked-up, long-dated capital earns 1.5 times the traditional managers' multiple of EBITDA (runbook default).",
+  },
+  lifeInsurers: {
+    id: "lifeInsurers",
+    label: "Life insurers",
+    tickers: ["AFL", "GL", "MET", "PFG", "PRU"],
+    figure: "priceToBookExAoci",
+    figureLabel: "P/B ex-AOCI",
+    scale: 1,
+    minimum: 3,
+    why: "An owned annuity and life insurer is valued as the insurer kind values a life insurer: on book excluding AOCI, at its peers' price to that book.",
+  },
+  rail: {
+    id: "rail",
+    label: "Railroads",
+    tickers: ["UNP", "CSX"],
+    figure: "evEbitda",
+    figureLabel: "EV/EBITDA",
+    scale: 1,
+    minimum: 2,
+    why: "BNSF against the two US Class I railroads the runbook names (Norfolk Southern is being acquired by Union Pacific).",
+  },
+  utilities: {
+    id: "utilities",
+    label: "Regulated utilities",
+    tickers: ["AEP", "DUK", "EIX", "ES", "ETR", "EVRG", "EXC", "FE", "LNT", "PEG", "PPL", "SO", "WEC", "AEE", "CMS", "CNP", "D", "DTE", "ED", "NEE", "NI", "PCG", "PNW", "SRE", "XEL"],
+    figure: "evEbitda",
+    figureLabel: "EV/EBITDA",
+    scale: 1,
+    minimum: 3,
+    why: "Berkshire Hathaway Energy is regulated electric and gas utilities and pipelines: the covered electric and multi-utilities, less the independent power producers.",
+  },
+  industrials: {
+    id: "industrials",
+    label: "Industrial manufacturers",
+    tickers: ["DD", "HON", "MMM", "DOV", "FTV", "GWW", "HUBB", "IEX", "IR", "ITW", "NDSN", "OTIS", "PH", "PNR", "SNA", "SWK", "XYL"],
+    figure: "evEbitda",
+    figureLabel: "EV/EBITDA",
+    scale: 1,
+    minimum: 3,
+    why: "Berkshire's manufacturing businesses (industrial products, building products, consumer products) against the covered industrial conglomerates and machinery makers.",
+  },
+  retailDistribution: {
+    id: "retailDistribution",
+    label: "Retailers and distributors",
+    tickers: ["SYY", "FAST", "FERG", "URI", "HD", "LOW", "TSCO", "ULTA", "COST", "DG", "DLTR", "TGT", "WMT"],
+    figure: "evEbitda",
+    figureLabel: "EV/EBITDA",
+    scale: 1,
+    minimum: 3,
+    why: "McLane, Pilot and the service and retailing businesses against the covered distributors and retailers.",
+  },
+};
+
+const BENCHMARK_OF: Partial<Record<PartRole, BenchmarkId>> = {
+  feeEarnings: "traditionalManagers",
+  ownedInsurer: "lifeInsurers",
+  rail: "rail",
+  utility: "utilities",
+  manufacturing: "industrials",
+  serviceRetail: "retailDistribution",
+};
+
+/**
+ * Each peer's saved EV/EBITDA at its saved price of 2026-12-08 (data/reference/peer-multiples.json, written
+ * 2026-12-11). The defaults read the peers' figures from the context first; these stand in until the loader hands
+ * them over, and say so. No life insurer had a saved figure on that date.
+ */
+export const BENCHMARK_SNAPSHOT = {
+  asOf: "2026-12-08",
+  source: "data/reference/peer-multiples.json",
+  evEbitda: {
+    BLK: 16.81, TROW: 5.82, BEN: 13.3, IVZ: 9.61,
+    UNP: 15.49, CSX: 15.55,
+    AEP: 13.21, DUK: 11.4, EIX: 8.06, ES: 10.83, ETR: 12.1, EVRG: 12.33, EXC: 10.78, FE: 13.44, LNT: 15.86, PEG: 15.7, PPL: 12.12, SO: 12.79, WEC: 14.52,
+    AEE: 13.34, CMS: 13.62, CNP: 12.26, D: 14.5, DTE: 13.08, ED: 12.33, NEE: 19.26, NI: 12.61, PCG: 9.77, PNW: 10.93, SRE: 13.04, XEL: 14.27,
+    DD: 14.67, HON: 6.97, MMM: 16.82, DOV: 14.8, FTV: 17.55, GWW: 19.9, HUBB: 17.06, IEX: 18.33, IR: 18.24, ITW: 18.87, NDSN: 21.25, OTIS: 14.42, PH: 20.73,
+    PNR: 12.9, SNA: 12.77, SWK: 11.13, XYL: 12.63,
+    SYY: 12.72, FAST: 29.64, FERG: 17.53, URI: 10.8, HD: 16.05, LOW: 12.56, TSCO: 11.29, ULTA: 14.3, COST: 32.65, DG: 9.01, DLTR: 11.47, TGT: 8.99, WMT: 21.69,
+  } as Record<string, number>,
+  priceToBookExAoci: {} as Record<string, number>,
+} as const;
+
+/** A benchmark peer's saved figures, as the loader may hand them over (operating peers as well as kind peers). */
+export interface PartsBenchmarkFigures {
+  ticker: string;
+  figures: Record<string, number | null>;
+  priceAsOf: string | null;
+}
+
+/** The context a parts company may be handed: the kind context, with the benchmark peers' saved figures where the loader supplies them. */
+export type PartsContext = KindContext & { reference: KindReference & { benchmarks?: Record<string, PartsBenchmarkFigures> } };
+
+/** Every ticker the defaults read a figure from, for the loader to hand over (see the findings: a hook in kinds/load.ts). */
+export const PARTS_BENCHMARK_TICKERS: string[] = [...new Set(Object.values(BENCHMARK_GROUPS).flatMap((group) => group.tickers))];
+
+export interface BenchmarkReading {
+  group: BenchmarkGroup;
+  /** Each peer's figure, and whether it came from the context (saved) or the dated snapshot here. */
+  values: { ticker: string; value: number; from: "saved" | "snapshot" }[];
+  median: number | null;
+  /** The default multiple: median × scale; null with fewer peers than the group's minimum. */
+  multiple: number | null;
+  /** In words, with the peers and their figures. */
+  basis: string;
+}
+
+const two = (value: number): string => value.toFixed(2);
+
+export function readBenchmark(id: BenchmarkId, context: KindContext | null): BenchmarkReading {
+  const group = BENCHMARK_GROUPS[id];
+  const reference = (context as PartsContext | null)?.reference;
+  const values: BenchmarkReading["values"] = [];
+  for (const ticker of group.tickers) {
+    const saved = reference?.benchmarks?.[ticker]?.figures[group.figure] ?? reference?.peerFigures?.[ticker]?.figures[group.figure] ?? null;
+    if (typeof saved === "number" && Number.isFinite(saved) && saved > 0) {
+      values.push({ ticker, value: saved, from: "saved" });
+      continue;
+    }
+    const snapshot = (BENCHMARK_SNAPSHOT[group.figure] as Record<string, number>)[ticker];
+    if (typeof snapshot === "number" && snapshot > 0) values.push({ ticker, value: snapshot, from: "snapshot" });
+  }
+  const mid = values.length >= group.minimum ? median(values.map((x) => x.value)) : null;
+  const multiple = mid !== null ? mid * group.scale : null;
+  const listed = values.map((x) => `${x.ticker} ${two(x.value)}x`).join(", ");
+  const dated = values.some((x) => x.from === "snapshot") ? `; saved figures at prices of ${BENCHMARK_SNAPSHOT.asOf}` : "";
+  const basis =
+    mid === null
+      ? `Fewer than ${group.minimum} ${group.label.toLowerCase()} have a saved ${group.figureLabel}${values.length ? ` (${listed})` : ""}`
+      : `${group.scale !== 1 ? `${group.scale} × ` : ""}the median ${group.figureLabel} of ${values.length} ${group.label.toLowerCase()}, ${two(mid)}x (${listed}${dated})`;
+  return { group, values, median: mid, multiple, basis };
+}
+
+// ── Settings ─────────────────────────────────────────────────────────────────
+
+/** Runbook section 9: net accrued performance fees count at 70% of face. */
+export const PERFORMANCE_FEE_HAIRCUT = 0.3;
+/** The US federal rate on a corporation's capital gains, on the listed equities' unrealized gain (a default, with a note). */
+export const LISTED_GAIN_TAX_RATE = 0.21;
+/** Where no life insurer has a saved price to book, an owned insurer is held at book (1.0x) until one does. */
+export const INSURER_FALLBACK_MULTIPLE = 1;
+
+export interface PartSettings {
+  id: string;
+  label: string;
+  role: PartRole;
+  method: PartMethod;
+  /** Added to the sum; a part left out is still shown. */
+  included: boolean;
+  /** multiple, bookMultiple and insurer parts. */
+  multiple: number | null;
+  /** faceValue parts (net accrued performance fees). */
+  haircut: number | null;
+  /** marketValue parts with a cost: tax on the unrealized gain. */
+  taxRate: number | null;
+}
+
+export interface FeeLboSettings {
+  growth: number;
+  /** Debt at entry ÷ fee-related earnings. */
+  leverage: number;
+  interestRate: number;
+  taxRate: number;
+  years: number;
+  targetIrr: number;
+  /** Null: exit at the entry multiple. */
+  exitMultiple: number | null;
+}
+
+export interface PartsSettings {
+  family: PartsFamily;
+  parts: PartSettings[];
+  /** Null for a company with no fee business. */
+  feeLbo: FeeLboSettings | null;
+}
+
+/** Runbook section 9 leaves the fee business LBO's terms to the builder: a conventional sponsor's, each editable. */
+export const FEE_LBO_DEFAULTS = { leverage: 4, spreadOverRiskFree: 0.025, taxRate: 0.21, years: 5, targetIrr: 0.2, growthCap: 0.1, growthFallback: 0.05 } as const;
+
+// ── Figures read from the parts lines ────────────────────────────────────────
+
+type PartsStatement = SectorStatement<"parts">;
+const finite = (value: number | null | undefined): value is number => typeof value === "number" && Number.isFinite(value);
+const v = (value: SourcedValue | null | undefined): number | null => amount(value);
+const positive = (value: number | null): number | null => (value !== null && value > 0 ? value : null);
+const labelOf = (statement: { period: string; fiscalYear: number }): string => (statement.period === "LTM" ? "LTM" : `${statement.period} ${statement.fiscalYear}`);
+const derivedValue = (value: number, formula: string): SourcedValue => ({ value, source: { kind: "derived", formula } });
+
+/**
+ * A line the parts statement may carry beyond the contract's (the data builder adds lines; see the findings file):
+ * read by name so this spec works before and after they land.
+ */
+export type ExtraPartsLine =
+  | "corporateDebt"
+  | "corporateCash"
+  | "preferredStock"
+  | "noncontrollingInterests"
+  | "exchangeableUnits"
+  | "ownedInsurerBook"
+  | "listedHoldingsCost"
+  | "cashAndTreasuries"
+  | "insuranceOtherInvestments";
+
+const asSourced = (value: unknown): SourcedValue | null =>
+  value && typeof value === "object" && typeof (value as SourcedValue).value === "number" ? (value as SourcedValue) : null;
+
+export const lineOf = (statement: PartsStatement | null, name: ExtraPartsLine | keyof PartsStatement): SourcedValue | null =>
+  statement ? asSourced((statement as unknown as Record<string, unknown>)[name]) : null;
+
+/** A segment figure beyond the contract's (interest expense, depreciation, debt), read by name. */
+const segmentFigure = (segment: SegmentLine, name: "interestExpense" | "depreciation" | "debt"): SourcedValue | null =>
+  asSourced((segment as unknown as Record<string, unknown>)[name]);
+
+function sheetAt(company: CompanyFinancials, date: string): SourcedBalanceSheet | null {
+  if (company.ltm.balanceSheet?.date === date) return company.ltm.balanceSheet;
+  return [...company.annual.balanceSheets, ...company.quarterly.balanceSheets].find((s) => s.date === date) ?? company.ltm.balanceSheet ?? company.annual.balanceSheets.at(-1) ?? null;
+}
+
+function incomeAt(company: CompanyFinancials, date: string, isLtm: boolean): SourcedIncomeStatement | null {
+  if (isLtm && company.ltm.incomeStatement?.date === date) return company.ltm.incomeStatement;
+  return company.annual.incomeStatements.find((s) => s.date === date) ?? company.ltm.incomeStatement ?? company.annual.incomeStatements.at(-1) ?? null;
+}
+
+/** EBITDA for a business segment: its pre-tax earnings plus interest and depreciation where the segment note gives them. */
+export function segmentEbitda(segment: SegmentLine): { figure: SourcedValue | null; label: string } {
+  const earnings = segment.earnings;
+  if (!earnings) return { figure: null, label: "EBITDA" };
+  const interest = segmentFigure(segment, "interestExpense");
+  const depreciation = segmentFigure(segment, "depreciation");
+  if (!interest && !depreciation) return { figure: earnings, label: `${segment.measure} (no interest or depreciation filed for the segment)` };
+  const terms = [segment.measure.toLowerCase(), interest ? "interest expense" : null, depreciation ? "depreciation and amortization" : null].filter(Boolean);
+  const value = earnings.value + (interest?.value ?? 0) + (depreciation?.value ?? 0);
+  return { figure: derivedValue(value, `Segment ${terms.join(" + ")}, from the segment note`), label: interest && depreciation ? "EBITDA" : `EBITDA (${terms.join(" + ")})` };
+}
+
+/** A part as the company's lines give it, before the settings: what it is, its metric and claims, and the peer group its default comes from. */
+export interface PartPlan {
+  id: string;
+  label: string;
+  role: PartRole;
+  method: PartMethod;
+  metricLabel: string;
+  metric: SourcedValue | null;
+  multipleLabel: string | null;
+  claims: { label: string; figure: SourcedValue }[];
+  /** marketValue: the holdings' cost, for the tax on the gain. */
+  cost: SourcedValue | null;
+  benchmark: BenchmarkId | null;
+  /** Why it is valued this way, in a sentence the page shows. */
+  note: string;
+}
+
+export interface SegmentRow {
+  id: string;
+  name: string;
+  measure: string;
+  revenue: SourcedValue | null;
+  earnings: SourcedValue | null;
+  role: SegmentRole;
+  /** The part that values it; for a principal-investing segment, the part whose holdings earn it. */
+  valuedIn: string | null;
+}
+
+export interface PartsPlan {
+  family: PartsFamily;
+  latest: { date: string; label: string; isLtm: boolean } | null;
+  statement: PartsStatement | null;
+  segments: SegmentRow[];
+  parts: PartPlan[];
+  bridge: {
+    corporateDebt: SourcedValue | null;
+    preferred: SourcedValue | null;
+    noncontrollingInterests: SourcedValue | null;
+    corporateCash: SourcedValue | null;
+    shares: { label: string; figure: SourcedValue }[];
+  };
+  /** Where the bridge falls back from a parts line to the base statements, and why. */
+  bridgeNotes: string[];
+  /** Fee-related earnings over the fiscal years filed, oldest first (managers only). */
+  feeEarningsYears: { fiscalYear: number; value: number }[];
+}
+
+type NewPart = Omit<PartPlan, "method" | "benchmark" | "cost" | "claims" | "multipleLabel"> & Partial<Pick<PartPlan, "claims" | "cost">>;
+
+/** The parts a company has, read from its lines (no assumptions yet). */
+export function partsPlan(company: CompanyFinancials, family: PartsFamily): PartsPlan {
+  const block = sectorOf(company.sector, "parts");
+  const statement = block ? (block.ltm ?? block.annual.at(-1) ?? null) : null;
+  const latest = statement ? { date: statement.date, label: labelOf(statement), isLtm: statement.period === "LTM" } : null;
+  const sheet = statement ? sheetAt(company, statement.date) : (company.ltm.balanceSheet ?? company.annual.balanceSheets.at(-1) ?? null);
+  const period = latest?.label ?? "";
+  const parts: PartPlan[] = [];
+  const segments: SegmentRow[] = [];
+  const bridgeNotes: string[] = [];
+  const segmentList = statement?.segments ?? [];
+
+  const add = (plan: NewPart): string => {
+    const benchmark = BENCHMARK_OF[plan.role] ?? null;
+    const method = METHOD_OF[plan.role];
+    parts.push({
+      claims: [],
+      cost: null,
+      ...plan,
+      method,
+      benchmark,
+      multipleLabel: benchmark ? BENCHMARK_GROUPS[benchmark].figureLabel : method === "bookMultiple" ? "× book" : null,
+    });
+    return plan.id;
+  };
+  const row = (segment: SegmentLine, role: SegmentRole, valuedIn: string | null) =>
+    segments.push({ id: segment.id, name: segment.name, measure: segment.measure, revenue: segment.revenue, earnings: segment.earnings, role, valuedIn });
+
+  if (family === "altManager") {
+    for (const segment of segmentList) {
+      const role = segmentRole(segment, family);
+      if (role === "feeEarnings") {
+        row(segment, role, add({
+          id: segment.id,
+          label: segment.name,
+          role,
+          metricLabel: `Fee-related earnings, ${period}`,
+          metric: segment.earnings,
+          note: `${segment.name}'s fee-related earnings, from the segment note, on 1.5 times the traditional managers' EV/EBITDA: both are profit before interest and tax.`,
+        }));
+      } else if (role === "ownedInsurer") {
+        row(segment, role, add({
+          id: segment.id,
+          label: segment.name,
+          role,
+          metricLabel: `Book value excluding AOCI, ${period}`,
+          metric: lineOf(statement, "ownedInsurerBook"),
+          note: `${segment.name} is an annuity and life insurer: valued on its book excluding AOCI at the life insurers' price to that book, as the insurer kind values a life insurer; its ${segment.measure.toLowerCase()} are shown, not multiplied.`,
+        }));
+      } else {
+        row(segment, role, "investments");
+      }
+    }
+    // An owned insurer the mapping gives a book for but no segment (a holding reported inside another segment).
+    if (lineOf(statement, "ownedInsurerBook") && !parts.some((p) => p.role === "ownedInsurer")) {
+      add({ id: "ownedInsurer", label: "Owned insurer", role: "ownedInsurer", metricLabel: `Book value excluding AOCI, ${period}`, metric: lineOf(statement, "ownedInsurerBook"), note: "An owned insurer, on its book excluding AOCI at the life insurers' price to that book." });
+    }
+    add({
+      id: "performanceFees",
+      label: "Net accrued performance fees",
+      role: "performanceFees",
+      metricLabel: `Net accrued performance revenues, ${period}`,
+      metric: lineOf(statement, "accruedPerformanceFees"),
+      note: "Carried interest earned but not yet realized, net of the compensation owed on it: counted at 70% of face for the time and the market risk before it is realized (runbook default).",
+    });
+    add({
+      id: "investments",
+      label: "Balance-sheet investments",
+      role: "investments",
+      metricLabel: `The company's own investments, ${period}`,
+      metric: lineOf(statement, "balanceSheetInvestments"),
+      note: "The company's own investments in its funds and other holdings, at book (fair value for most): the principal-investing earnings come from these, so they are not multiplied as well.",
+    });
+  } else {
+    for (const segment of segmentList) {
+      const role = segmentRole(segment, family);
+      if (role === "insurance") {
+        const float = lineOf(statement, "insuranceFloat");
+        row(segment, role, add({
+          id: segment.id,
+          label: segment.name,
+          role,
+          metricLabel: `The insurers' other investments at book, ${period}`,
+          metric: lineOf(statement, "insuranceOtherInvestments"),
+          claims: float ? [{ label: "Insurance float", figure: float }] : [],
+          note: "Insurance on book: the investments the float funds are counted in their own parts (the listed equities at market, the cash and Treasuries at face) and here (the rest, at book), and the float is a claim on them at face, so underwriting profit earns no premium over book.",
+        }));
+      } else if (role === "principal") {
+        row(segment, role, "listedEquities");
+      } else if (role === "rail" || role === "utility" || role === "manufacturing" || role === "serviceRetail") {
+        const ebitda = segmentEbitda(segment);
+        const debt = segmentFigure(segment, "debt");
+        const carriesDebt = role === "rail" || role === "utility";
+        const group = BENCHMARK_GROUPS[BENCHMARK_OF[role]!];
+        row(segment, role, add({
+          id: segment.id,
+          label: segment.name,
+          role,
+          metricLabel: `${ebitda.label}, ${period}`,
+          metric: ebitda.figure,
+          claims: carriesDebt && debt ? [{ label: `${segment.name} debt`, figure: debt }] : [],
+          note: carriesDebt
+            ? `${segment.name} on EV/EBITDA against ${group.label.toLowerCase()}, less its own debt, which it borrows without recourse to the parent.`
+            : `${segment.name} on EV/EBITDA against ${group.label.toLowerCase()}; its borrowings are in the corporate debt.`,
+        }));
+      } else {
+        row(segment, role, null);
+      }
+    }
+    add({
+      id: "listedEquities",
+      label: "Listed equities",
+      role: "listedEquities",
+      metricLabel: `Listed equity holdings at market, ${period}`,
+      metric: lineOf(statement, "listedHoldings"),
+      cost: lineOf(statement, "listedHoldingsCost"),
+      note: "The listed equity portfolio at market, less tax at 21% on the gain over cost, which would be paid on a sale (a default: the gain may never be realized).",
+    });
+    add({
+      id: "cashAndTreasuries",
+      label: "Cash and Treasuries",
+      role: "cashAndTreasuries",
+      metricLabel: `Cash and US Treasury bills, ${period}`,
+      metric: lineOf(statement, "cashAndTreasuries"),
+      note: "Cash and short-dated US Treasury bills at face.",
+    });
+  }
+
+  // The bridge: the parts lines where the mapping gives them, else the base statements, with a note.
+  const base = (line: keyof SourcedBalanceSheet): SourcedValue | null => (sheet ? asSourced(sheet[line]) : null);
+  let corporateDebt = lineOf(statement, "corporateDebt");
+  if (!corporateDebt) {
+    const total = base("totalDebt");
+    const carried = parts.flatMap((p) => p.claims.filter((c) => / debt$/.test(c.label)).map((c) => c.figure.value));
+    if (total && carried.length) {
+      corporateDebt = derivedValue(total.value - carried.reduce((s, x) => s + x, 0), "Total debt − the debt the parts carry themselves");
+      bridgeNotes.push("Corporate debt is total debt less the debt the parts carry: the mapping gives no corporate debt line yet.");
+    } else if (total) {
+      corporateDebt = total;
+      bridgeNotes.push(
+        family === "altManager"
+          ? "Corporate debt is total debt as the base balance sheet gives it, which may include consolidated funds' borrowings: the mapping gives no corporate debt line yet."
+          : "Corporate debt is total debt as the base balance sheet gives it: the mapping gives no corporate debt line yet.",
+      );
+    }
+  }
+  const preferred = lineOf(statement, "preferredStock") ?? base("preferredStock");
+  let noncontrollingInterests = lineOf(statement, "noncontrollingInterests");
+  if (!noncontrollingInterests && family === "conglomerate") {
+    noncontrollingInterests = base("minorityInterest");
+    if (noncontrollingInterests) bridgeNotes.push("Noncontrolling interests are the balance sheet's: every part is a consolidated business.");
+  } else if (!noncontrollingInterests) {
+    bridgeNotes.push("No noncontrolling interest is subtracted: the segment measures exclude the consolidated funds' outside investors, and units exchangeable for shares are counted with the shares.");
+  }
+  let corporateCash = lineOf(statement, "corporateCash");
+  if (!corporateCash && family === "altManager") {
+    corporateCash = base("cashAndCashEquivalents");
+    if (corporateCash) bridgeNotes.push("Corporate cash is cash and equivalents as the base balance sheet gives it: the mapping gives no corporate cash line yet.");
+  }
+  const common = lineOf(statement, "sharesOutstanding") ?? base("sharesOutstanding");
+  const units = lineOf(statement, "exchangeableUnits");
+  const shares = [
+    ...(common ? [{ label: family === "conglomerate" ? "Class B equivalent shares" : "Common shares", figure: common }] : []),
+    ...(units ? [{ label: "Units exchangeable one for one", figure: units }] : []),
+  ];
+
+  const feeEarningsYears = (block?.annual ?? [])
+    .map((s) => {
+      const fee = s.segments.filter((seg) => seg.earnings && segmentRole(seg, family) === "feeEarnings");
+      return fee.length ? { fiscalYear: s.fiscalYear, value: fee.reduce((sum, seg) => sum + seg.earnings!.value, 0) } : null;
+    })
+    .filter((x): x is { fiscalYear: number; value: number } => x !== null);
+
+  return { family, latest, statement, segments, parts, bridge: { corporateDebt, preferred, noncontrollingInterests, corporateCash, shares }, bridgeNotes, feeEarningsYears };
+}
+
+// ── Defaults ─────────────────────────────────────────────────────────────────
+
+const pct = (value: number | null | undefined, digits = 1): string => (finite(value) ? `${(value * 100).toFixed(digits)}%` : "n/a");
+const times = (value: number | null | undefined, digits = 2): string => (finite(value) ? `${value.toFixed(digits)}x` : "n/a");
+
+/** A part's starting multiple, haircut and tax rate, and the note that says where each came from. */
+export function partDefault(plan: PartPlan, context: KindContext | null): { settings: PartSettings; note: string } {
+  const settings: PartSettings = { id: plan.id, label: plan.label, role: plan.role, method: plan.method, included: true, multiple: null, haircut: null, taxRate: null };
+  let note = plan.note;
+  if (plan.benchmark) {
+    const reading = readBenchmark(plan.benchmark, context);
+    if (reading.multiple !== null) {
+      settings.multiple = reading.multiple;
+      note += ` ${plan.multipleLabel} ${times(reading.multiple)}: ${reading.basis}.`;
+    } else if (plan.role === "ownedInsurer") {
+      settings.multiple = INSURER_FALLBACK_MULTIPLE;
+      note += ` ${reading.basis}: held at book (1.00x) until they do.`;
+    } else {
+      note += ` ${reading.basis}: no multiple is set; enter one.`;
+    }
+    if (plan.role === "ownedInsurer") note += ` The basis is the insurer kind's for a life insurer (${equityBasisFor("life") === "bookExAoci" ? "book excluding AOCI" : "book"}).`;
+  } else if (plan.method === "bookMultiple") {
+    settings.multiple = 1;
+  }
+  if (plan.role === "performanceFees") settings.haircut = PERFORMANCE_FEE_HAIRCUT;
+  if (plan.role === "listedEquities") {
+    settings.taxRate = plan.cost ? LISTED_GAIN_TAX_RATE : null;
+    if (!plan.cost) note += " No cost is filed, so no tax on the gain is taken.";
+  }
+  return { settings, note };
+}
+
+/** Fee-related earnings growth over the years filed (up to three): the compound rate, floored at zero and capped. */
+export function feeEarningsGrowth(years: { fiscalYear: number; value: number }[]): { value: number; basis: string } {
+  const recent = years.slice(-3);
+  const first = recent[0];
+  const last = recent.at(-1);
+  if (!first || !last || last.fiscalYear === first.fiscalYear || first.value <= 0 || last.value <= 0) {
+    return { value: FEE_LBO_DEFAULTS.growthFallback, basis: `Fewer than two years of fee-related earnings are filed: ${pct(FEE_LBO_DEFAULTS.growthFallback)} a year stands in.` };
+  }
+  const span = last.fiscalYear - first.fiscalYear;
+  const cagr = (last.value / first.value) ** (1 / span) - 1;
+  const value = Math.min(Math.max(cagr, 0), FEE_LBO_DEFAULTS.growthCap);
+  return {
+    value,
+    basis: `Fee-related earnings grew ${pct(cagr)} a year from fiscal ${first.fiscalYear} to ${last.fiscalYear}${value !== cagr ? `; held at ${pct(value)} (between zero and a ${pct(FEE_LBO_DEFAULTS.growthCap, 0)} cap) for a five-year hold` : ""}.`,
+  };
+}
+
+function partsDefaults(company: CompanyFinancials, quote: MarketQuote | null, context: KindContext): KindDefaults<PartsSettings> {
+  void quote; // Never tuned toward the price.
+  const ticker = (context.ticker || company.identity.ticker).toUpperCase();
+  const family = partsFamily(ticker, context.group);
+  const plan = partsPlan(company, family);
+  const notes: string[] = [];
+  const fieldNotes: Record<string, string> = {};
+  const parts = plan.parts.map((p) => {
+    const { settings, note } = partDefault(p, context);
+    fieldNotes[`part:${p.id}`] = note;
+    notes.push(`${p.label}: ${note}`);
+    return settings;
+  });
+  if (!plan.statement) notes.push("The filings give no segment lines yet: there are no parts to value.");
+  notes.push(...plan.bridgeNotes);
+
+  let feeLbo: FeeLboSettings | null = null;
+  if (family === "altManager") {
+    const growth = feeEarningsGrowth(plan.feeEarningsYears);
+    const rate = context.reference.riskFreeRate + FEE_LBO_DEFAULTS.spreadOverRiskFree;
+    feeLbo = { growth: growth.value, leverage: FEE_LBO_DEFAULTS.leverage, interestRate: rate, taxRate: FEE_LBO_DEFAULTS.taxRate, years: FEE_LBO_DEFAULTS.years, targetIrr: FEE_LBO_DEFAULTS.targetIrr, exitMultiple: null };
+    fieldNotes["feeLbo.growth"] = growth.basis;
+    fieldNotes["feeLbo.leverage"] = `Debt of ${times(FEE_LBO_DEFAULTS.leverage, 1)} fee-related earnings: a conventional sponsor's leverage on a recurring fee stream.`;
+    fieldNotes["feeLbo.interestRate"] = `Interest at ${pct(rate, 2)}: the ${pct(context.reference.riskFreeRate, 2)} risk-free rate plus ${pct(FEE_LBO_DEFAULTS.spreadOverRiskFree, 1)}.`;
+    fieldNotes["feeLbo.exitMultiple"] = "Exit at the entry multiple, so the return comes from growth and debt paid down, not from a change in the multiple.";
+    notes.push(
+      `Fee business LBO: bought at the parts' fee-related earnings multiple with ${times(FEE_LBO_DEFAULTS.leverage, 1)} debt; ${growth.basis.replace(/\.$/, "")}; ${pct(FEE_LBO_DEFAULTS.taxRate, 0)} tax, a ${FEE_LBO_DEFAULTS.years}-year hold and a ${pct(FEE_LBO_DEFAULTS.targetIrr, 0)} target return.`,
+    );
+  }
+  return { settings: { family, parts, feeLbo }, notes, fieldNotes };
+}
+
+// ── Comparables ──────────────────────────────────────────────────────────────
+
+export const PARTS_MULTIPLES: KindMultiple[] = [
+  { id: "priceToFre", label: "P / FRE", unit: "x", lowerIsCheaper: true },
+  { id: "priceEarnings", label: "P / E", unit: "x", lowerIsCheaper: true },
+  { id: "priceToBook", label: "P / B", unit: "x", lowerIsCheaper: true },
+  { id: "dividendYield", label: "Dividend yield", unit: "%", lowerIsCheaper: false },
+];
+
+export interface PartsOwnFigures {
+  /** Fee-related earnings over every segment that reports them, and per share (shares and exchangeable units). */
+  feeEarnings: number | null;
+  feeEarningsPerShare: number | null;
+  earningsPerShare: number | null;
+  bookPerShare: number | null;
+  dividendsPerShare: number | null;
+  returnOnEquity: number | null;
+  /** The shares the value is spread over (with exchangeable units). */
+  shares: number | null;
+}
+
+export function ownFigures(company: CompanyFinancials, family: PartsFamily, plan: PartsPlan = partsPlan(company, family)): PartsOwnFigures {
+  const shares = positive(plan.bridge.shares.reduce((sum, s) => sum + s.figure.value, 0) || null);
+  const fee = plan.parts.filter((p) => p.role === "feeEarnings" && p.metric);
+  const feeEarnings = fee.length ? fee.reduce((sum, p) => sum + p.metric!.value, 0) : null;
+  const date = plan.latest?.date ?? company.ltm.incomeStatement?.date ?? company.annual.incomeStatements.at(-1)?.date ?? "";
+  const income = incomeAt(company, date, plan.latest?.isLtm ?? true);
+  const sheet = sheetAt(company, date);
+  const netIncome = v(plan.statement?.netIncomeToCommon) ?? (income ? v(income.netIncome) : null);
+  const diluted = income ? v(income.weightedAverageSharesOutDiluted) : null;
+  const eps = (income ? v(income.epsDiluted) : null) ?? (netIncome !== null && diluted ? netIncome / diluted : null);
+  const equity = sheet ? v(sheet.totalStockholdersEquity) : null;
+  const common = sheet ? positive(v(sheet.sharesOutstanding)) : null;
+  return {
+    feeEarnings,
+    feeEarningsPerShare: feeEarnings !== null && shares ? feeEarnings / shares : null,
+    earningsPerShare: eps,
+    // Equity attributable to the company over its own shares (the units' owners sit in noncontrolling interests).
+    bookPerShare: equity !== null && common ? equity / common : null,
+    dividendsPerShare: v(plan.statement?.dividendsDeclaredPerShare),
+    returnOnEquity: netIncome !== null && equity !== null && equity > 0 ? netIncome / equity : null,
+    shares,
+  };
+}
+
+/** A company's own comparables figures at a price (also what it contributes as a peer). */
+export function figuresAtPrice(own: PartsOwnFigures, price: number | null): Record<string, number | null> {
+  const p = finite(price) && price > 0 ? price : null;
+  const ratio = (base: number | null): number | null => (p !== null && base !== null && base > 0 ? p / base : null);
+  return {
+    priceToFre: ratio(own.feeEarningsPerShare),
+    priceEarnings: ratio(own.earningsPerShare),
+    priceToBook: ratio(own.bookPerShare),
+    dividendYield: p !== null && own.dividendsPerShare !== null ? own.dividendsPerShare / p : null,
+    roe: own.returnOnEquity,
+  };
+}
+
+export interface PartsCrossCheck {
+  /** The multiple the cross-check reads: P/FRE against the other managers, else P/E; P/B alone for a conglomerate. */
+  method: "priceToFre" | "priceEarnings" | "priceToBook" | null;
+  label: string;
+  own: Record<string, number | null>;
+  peers: { ticker: string; name: string; figures: Record<string, number | null> }[];
+  range: PeerRange | null;
+  /** Why the cross-check reads what it does, or why there is none. */
+  note: string;
+}
+
+function crossCheckOf(ticker: string, family: PartsFamily, own: PartsOwnFigures, price: number | null, context: KindContext): PartsCrossCheck {
+  const atPrice = figuresAtPrice(own, price);
+  const peers = Object.values(context.reference.peerFigures)
+    .filter((peer) => peer.kind === "parts" && peer.ticker.toUpperCase() !== ticker.toUpperCase())
+    .map((peer) => ({ ticker: peer.ticker, name: peer.name, figures: peer.figures }));
+  const column = (id: string): (number | null)[] => peers.map((peer) => peer.figures[id] ?? null);
+  if (family === "altManager") {
+    const fre = peerRange(column("priceToFre"), own.feeEarningsPerShare);
+    if (fre) return { method: "priceToFre", label: "P / FRE", own: atPrice, peers, range: fre, note: `The other managers' price to fee-related earnings, lower to upper quartile of ${fre.statistics.count}.` };
+    const pe = peerRange(column("priceEarnings"), own.earningsPerShare);
+    if (pe) return { method: "priceEarnings", label: "P / E", own: atPrice, peers, range: pe, note: `Too few managers have a P/FRE: their P/E, lower to upper quartile of ${pe.statistics.count}.` };
+    return { method: null, label: "P / FRE", own: atPrice, peers, range: null, note: "Fewer than three other managers have a saved P/FRE or P/E: no cross-check yet." };
+  }
+  return { method: "priceToBook", label: "P / B", own: atPrice, peers, range: null, note: "No company is like Berkshire to compare with: its price to book is shown beside the parts, with no peer range." };
+}
+
+// ── Results ──────────────────────────────────────────────────────────────────
+
+export interface PartsPeerMultiples {
+  partId: string;
+  reading: BenchmarkReading;
+  /** The multiple in use (the settings may have been edited away from the peers'). */
+  used: number | null;
+}
+
+export interface PartsFeeLbo {
+  settings: FeeLboSettings;
+  input: FeeLboInput | null;
+  result: FeeLboOutput | null;
+  /** Value per share with the fee business bought at the multiple the target return allows, the other parts as valued. */
+  perShareAtTarget: number | null;
+}
+
+export interface PartsResults {
+  ticker: string;
+  family: PartsFamily;
+  settings: PartsSettings;
+  price: number | null;
+  marketValue: number | null;
+  latest: PartsPlan["latest"];
+  segments: SegmentRow[];
+  /** The segments' earnings added up, against the total the segment note gives, and the consolidated figure it reconciles to. */
+  reconciliation: { sumOfSegments: number | null; segmentTotal: SourcedValue | null; reconciledTo: SourcedValue | null; gap: number | null };
+  /** The parts (each with its metric, method, multiple, value, share of the total and steps) and the bridge to equity per share. */
+  valuation: PartsResult<FigureSource>;
+  /** Every part's note, keyed by part id. */
+  partNotes: Record<string, string>;
+  /** The peer figures each multiple-based part's default came from. */
+  peerMultiples: PartsPeerMultiples[];
+  /** Value per share by the lead multiple (rows) and the second assumption (columns). */
+  grid: PartsGrid | null;
+  /** The grid one step in from its edges. */
+  range: { low: number | null; high: number | null };
+  crossCheck: PartsCrossCheck;
+  own: PartsOwnFigures;
+  feeLbo: PartsFeeLbo | null;
+  headline: KindHeadline;
+  notes: string[];
+}
+
+/** A part's settings for an id: as edited, else the default from the context. */
+function settingsFor(plan: PartPlan, settings: PartsSettings, context: KindContext): PartSettings {
+  return settings.parts.find((p) => p.id === plan.id) ?? partDefault(plan, context).settings;
+}
+
+/** The engine's input: each part on its settings, with its figures' sources as the page shows them. */
+export function engineInput(company: CompanyFinancials, plan: PartsPlan, settings: PartsSettings, context: KindContext): PartsInput<FigureSource> {
+  const fig = (value: SourcedValue | null, what: string) => (value ? { value: value.value, source: figureSource(company, value, `${what} is not filed for the latest period.`) } : null);
+  const parts: PartInput<FigureSource>[] = plan.parts.map((p) => {
+    const s = settingsFor(p, settings, context);
+    const reading = p.benchmark ? readBenchmark(p.benchmark, context) : null;
+    const asDefault = reading && s.multiple !== null && reading.multiple !== null && Math.abs(s.multiple - reading.multiple) < 1e-9;
+    const basis = asDefault ? reading.basis : p.method === "bookMultiple" && s.multiple === 1 ? "book" : p.role === "ownedInsurer" && s.multiple === INSURER_FALLBACK_MULTIPLE ? "book, until the life insurers' figures are saved" : "as set";
+    return {
+      id: p.id,
+      label: p.label,
+      method: p.method,
+      included: s.included,
+      metric: { label: p.metricLabel, figure: fig(p.metric, p.metricLabel) },
+      multiple: s.multiple !== null ? { value: s.multiple, basis } : null,
+      multipleLabel: p.multipleLabel ?? undefined,
+      haircut: s.haircut !== null ? { value: s.haircut, basis: s.haircut === PERFORMANCE_FEE_HAIRCUT ? "counted at 70% (runbook default)" : "as set" } : null,
+      tax: p.method === "marketValue" && s.taxRate !== null ? { rate: { value: s.taxRate, basis: s.taxRate === LISTED_GAIN_TAX_RATE ? "the 21% federal rate (default)" : "as set" }, cost: fig(p.cost, "Cost") } : null,
+      claims: p.claims.map((c) => ({ label: c.label, figure: fig(c.figure, c.label)! })),
+    };
+  });
+  const b = plan.bridge;
+  return {
+    parts,
+    bridge: {
+      corporateDebt: fig(b.corporateDebt, "Corporate debt"),
+      preferred: fig(b.preferred, "Preferred"),
+      noncontrollingInterests: fig(b.noncontrollingInterests, "Noncontrolling interests"),
+      corporateCash: fig(b.corporateCash, "Corporate cash"),
+      shares: b.shares.map((s) => ({ label: s.label, figure: fig(s.figure, s.label)! })),
+    },
+  };
+}
+
+/** The sensitivity grid's two axes, by family: the fee-related earnings multiple and the performance fee haircut, or the operating multiples and the tax on the listed gain. */
+export function gridAxes(plan: PartsPlan, settings: PartsSettings, context: KindContext): { rows: PartsAxis; columns: PartsAxis } | null {
+  const of = (role: PartRole) => plan.parts.filter((p) => p.role === role);
+  const single: PartsAxis = { label: "As set", partIds: [], field: "multipleScale", values: [1] };
+  if (settings.family === "altManager") {
+    const fee = of("feeEarnings");
+    const centre = fee[0] ? settingsFor(fee[0], settings, context).multiple : null;
+    if (centre === null) return null;
+    const rows: PartsAxis = { label: "FRE multiple", partIds: fee.map((p) => p.id), field: "multiple", values: gridSteps(centre, 1, 2, 0) };
+    const perf = of("performanceFees")[0];
+    const haircut = perf ? settingsFor(perf, settings, context).haircut : null;
+    const columns: PartsAxis = perf && haircut !== null ? { label: "Performance fee haircut", partIds: [perf.id], field: "haircut", values: gridSteps(haircut, 0.1, 2, 0).map((x) => Math.min(x, 1)) } : single;
+    return { rows, columns };
+  }
+  const operating = plan.parts.filter((p) => p.method === "multiple");
+  if (!operating.length) return null;
+  const rows: PartsAxis = { label: "Operating multiples, scaled", partIds: operating.map((p) => p.id), field: "multipleScale", values: [0.8, 0.9, 1, 1.1, 1.2] };
+  const listed = of("listedEquities")[0];
+  const rate = listed ? settingsFor(listed, settings, context).taxRate : null;
+  const columns: PartsAxis = listed && rate !== null ? { label: "Tax rate on the listed gain", partIds: [listed.id], field: "taxRate", values: gridSteps(rate, 0.05, 2, 0) } : single;
+  return { rows, columns };
+}
+
+/** The grid one step in from its edges (the inner square), as the low and high of the headline. */
+export function gridRange(grid: PartsGrid | null): { low: number | null; high: number | null } {
+  if (!grid) return { low: null, high: null };
+  const r = Math.floor(grid.rows.values.length / 2);
+  const c = Math.floor(grid.columns.values.length / 2);
+  const cells = [r - 1, r, r + 1].flatMap((i) => [c - 1, c, c + 1].map((j) => grid.perShare[i]?.[j])).filter(finite);
+  return cells.length ? { low: Math.min(...cells), high: Math.max(...cells) } : { low: null, high: null };
+}
+
+function evaluateParts(company: CompanyFinancials, quote: MarketQuote | null, settings: PartsSettings, context: KindContext): PartsResults {
+  const ticker = context.ticker || company.identity.ticker;
+  const plan = partsPlan(company, settings.family);
+  const notes = [...plan.bridgeNotes];
+  if (!plan.statement) notes.push("The filings give no segment lines yet: there are no parts to value.");
+  const input = engineInput(company, plan, settings, context);
+  const valuation = valueParts(input);
+  if (!valuation.complete) notes.push(`Not valued: ${valuation.unvalued.join(", ")}. The sum leaves ${valuation.unvalued.length === 1 ? "it" : "them"} out.`);
+
+  const axes = gridAxes(plan, settings, context);
+  const grid = axes ? partsGrid(input, axes.rows, axes.columns) : null;
+  const range = gridRange(grid);
+  const price = quote && finite(quote.price) && quote.price > 0 ? quote.price : null;
+  const own = ownFigures(company, settings.family, plan);
+  const marketValue = price !== null && own.shares !== null ? price * own.shares : null;
+
+  const earnings = plan.segments.map((s) => s.earnings).filter((e): e is SourcedValue => e !== null);
+  const sumOfSegments = earnings.length ? earnings.reduce((sum, e) => sum + e.value, 0) : null;
+  const segmentTotal = lineOf(plan.statement, "segmentEarningsTotal");
+  const reconciledTo = lineOf(plan.statement, "reconciledTo");
+  const reconciliation = { sumOfSegments, segmentTotal, reconciledTo, gap: sumOfSegments !== null && segmentTotal ? sumOfSegments - segmentTotal.value : null };
+
+  const unvaluedText = valuation.complete ? "" : ` (leaves out ${valuation.unvalued.join(", ")})`;
+  return {
+    ticker,
+    family: settings.family,
+    settings,
+    price,
+    marketValue,
+    latest: plan.latest,
+    segments: plan.segments,
+    reconciliation,
+    valuation,
+    partNotes: Object.fromEntries(plan.parts.map((p) => [p.id, partDefault(p, context).note])),
+    peerMultiples: plan.parts.filter((p) => p.benchmark).map((p) => ({ partId: p.id, reading: readBenchmark(p.benchmark!, context), used: settingsFor(p, settings, context).multiple })),
+    grid,
+    range,
+    crossCheck: crossCheckOf(ticker, settings.family, own, price, context),
+    own,
+    feeLbo: settings.feeLbo ? feeLboOf(plan, settings.feeLbo, valuation) : null,
+    headline: { perShare: valuation.bridge.perShare, method: `Sum of the parts${unvaluedText}`, low: range.low, high: range.high },
+    notes,
+  };
+}
+
+function feeLboOf(plan: PartsPlan, lbo: FeeLboSettings, valuation: PartsResult<FigureSource>): PartsFeeLbo {
+  const fee = valuation.parts.filter((p) => plan.parts.some((f) => f.id === p.id && f.role === "feeEarnings") && p.included && p.value !== null && p.metric);
+  const feeEarnings = fee.reduce((sum, p) => sum + p.metric!.value, 0);
+  const feeValue = fee.reduce((sum, p) => sum + p.value!, 0);
+  if (!fee.length || feeEarnings <= 0) return { settings: lbo, input: null, result: null, perShareAtTarget: null };
+  // Bought at the parts' own multiple: one multiple, or the fee parts' earnings-weighted average.
+  const entryMultiple = feeValue / feeEarnings;
+  const input: FeeLboInput = {
+    feeEarnings,
+    growth: lbo.growth,
+    entryMultiple,
+    exitMultiple: lbo.exitMultiple ?? entryMultiple,
+    leverage: lbo.leverage,
+    interestRate: lbo.interestRate,
+    taxRate: lbo.taxRate,
+    years: lbo.years,
+    targetIrr: lbo.targetIrr,
+  };
+  const result = feeBusinessLbo(input);
+  const shares = valuation.bridge.shares;
+  const perShareAtTarget = result.ok && shares ? (valuation.bridge.equityValue - feeValue + result.affordableEnterpriseValue) / shares : null;
+  return { settings: lbo, input, result, perShareAtTarget };
+}
+
+// ── The page's other figures ─────────────────────────────────────────────────
+
+function partsFootballRows(results: PartsResults, context: KindContext, quote: MarketQuote | null): ValuationRange[] {
+  void context;
+  const rows: ValuationRange[] = [];
+  const ok = (low: number | null | undefined, high: number | null | undefined): boolean => finite(low) && finite(high) && high > 0;
+  if (quote && ok(quote.yearLow, quote.yearHigh)) {
+    rows.push({ id: "market", method: "market", label: "52-week trading range", basis: "Low to high", low: quote.yearLow!, mid: null, high: quote.yearHigh! });
+  }
+  const mid = results.headline.perShare;
+  if (finite(mid) && ok(results.range.low, results.range.high) && results.grid) {
+    const { rows: r, columns: c } = results.grid;
+    rows.push({
+      id: "sumOfParts",
+      method: "dcf",
+      label: "Sum of the parts",
+      basis: `${r.label} one step either side${c.values.length > 1 ? `, and the ${c.label.toLowerCase()} one step either side` : ""}`,
+      low: results.range.low!,
+      mid,
+      high: results.range.high!,
+    });
+  }
+  const check = results.crossCheck;
+  if (check.range && check.method) {
+    rows.push({ id: check.method, method: "comps", label: check.label, basis: `Lower to upper quartile of ${check.range.statistics.count} managers`, low: check.range.low, mid: check.range.mid, high: check.range.high });
+  }
+  const lbo = results.feeLbo;
+  const shares = results.valuation.bridge.shares;
+  if (lbo?.input && lbo.result?.ok && finite(lbo.perShareAtTarget) && shares) {
+    // The fee business bought at the price a return 5 points either side of the target allows.
+    const base = lbo.result.affordableEnterpriseValue;
+    const at = (target: number): number | null => {
+      const r = feeBusinessLbo({ ...lbo.input!, targetIrr: target });
+      return r.ok ? lbo.perShareAtTarget! + (r.affordableEnterpriseValue - base) / shares : null;
+    };
+    const low = at(lbo.settings.targetIrr + 0.05);
+    const high = at(lbo.settings.targetIrr - 0.05);
+    if (ok(low, high)) {
+      rows.push({
+        id: "feeLbo",
+        method: "lbo",
+        label: "Fee business LBO",
+        basis: `The fee business at the price a ${pct(lbo.settings.targetIrr + 0.05, 0)} to ${pct(lbo.settings.targetIrr - 0.05, 0)} return allows, the other parts as valued`,
+        low: low!,
+        mid: lbo.perShareAtTarget,
+        high: high!,
+      });
+    }
+  }
+  return rows;
+}
+
+/** A segment total within this share of the segments added up agrees. */
+export const RECONCILIATION_TOLERANCE = 0.005;
+
+const money = (value: number | null | undefined): string => {
+  if (!finite(value)) return "n/a";
+  const abs = Math.abs(value);
+  const sign = value < 0 ? "−" : "";
+  return abs >= 1e9 ? `${sign}$${(abs / 1e9).toFixed(1)}bn` : abs >= 1e6 ? `${sign}$${(abs / 1e6).toFixed(0)}m` : `${sign}$${abs.toFixed(2)}`;
+};
+const perShare = (value: number | null | undefined): string => (finite(value) ? `$${value.toFixed(2)}` : "n/a");
+
+function partsOutputChecks(results: PartsResults, quote: MarketQuote | null): KindCheck[] {
+  const checks: KindCheck[] = [];
+  const value = results.headline.perShare;
+  const price = quote && finite(quote.price) && quote.price > 0 ? quote.price : null;
+  const { valuation } = results;
+  if (price !== null && finite(value)) {
+    const ratio = value / price;
+    const far = ratio < VALUE_TO_PRICE_RANGE.low || ratio > VALUE_TO_PRICE_RANGE.high;
+    const largest = [...valuation.parts].filter((p) => p.included && p.value !== null).sort((a, b) => b.value! - a.value!)[0];
+    // The multiple on the largest part at which the value equals the price, the other parts as valued.
+    const implied =
+      largest?.multiple && largest.metric && largest.metric.value > 0 && valuation.bridge.shares
+        ? (largest.gross! + (price - value) * valuation.bridge.shares) / largest.metric.value
+        : null;
+    const driver =
+      far && largest
+        ? `: ${largest.label} is ${pct(largest.shareOfTotal, 0)} of the parts${largest.multiple ? ` at ${times(largest.multiple.value)} ${largest.multipleLabel ?? ""}`.trimEnd() : ""}${implied !== null ? `; the price implies ${times(implied)} with the other parts as valued` : ""}`
+        : "";
+    checks.push({
+      id: "valueToPrice",
+      ok: !far,
+      message: far
+        ? `The default value is ${ratio.toFixed(2)}x the share price, outside ${VALUE_TO_PRICE_RANGE.low}x to ${VALUE_TO_PRICE_RANGE.high}x${driver}.`
+        : `The default value is ${ratio.toFixed(2)}x the share price.`,
+    });
+  }
+  const valuedCount = valuation.parts.filter((p) => p.included && p.value !== null).length;
+  checks.push({
+    id: "partsValued",
+    ok: valuation.complete && valuedCount > 0,
+    message: !valuation.complete ? `Not valued: ${valuation.unvalued.join(", ")}.` : valuedCount ? `Every part is valued (${valuedCount}).` : "There are no parts: the segment lines are not filed.",
+  });
+  const { sumOfSegments, segmentTotal, gap } = results.reconciliation;
+  if (sumOfSegments !== null && segmentTotal) {
+    const agrees = gap !== null && Math.abs(gap) <= RECONCILIATION_TOLERANCE * Math.max(Math.abs(segmentTotal.value), 1);
+    checks.push({
+      id: "segmentsReconcile",
+      ok: agrees,
+      message: agrees
+        ? `The segments' earnings add to the total the segment note gives (${money(segmentTotal.value)}).`
+        : `The segments' earnings add to ${money(sumOfSegments)}, against the ${money(segmentTotal.value)} total the segment note gives: a segment is missing or read twice.`,
+    });
+  }
+  const shares = valuation.bridge.shares;
+  checks.push({ id: "shares", ok: shares !== null, message: shares !== null ? `The value is spread over ${(shares / 1e6).toFixed(1)}m shares.` : "No share count is filed: there is no value per share." });
+  const counted = valuation.parts.filter((p) => p.included && p.value !== null).reduce((sum, p) => sum + p.value!, 0);
+  const adds = Math.abs(counted - valuation.bridge.sumOfParts) <= 1e-6 * Math.max(Math.abs(counted), 1);
+  checks.push({ id: "partsSumToBridge", ok: adds, message: adds ? "The parts add to the bridge's first line." : "The parts do not add to the bridge's first line." });
+  return checks;
+}
+
+function partsMemoFacts(results: PartsResults): KindMemoFact[] {
+  const { valuation, crossCheck, feeLbo } = results;
+  const model = (formula: string) => ({ kind: "model" as const, formula });
+  const b = valuation.bridge;
+  const facts: KindMemoFact[] = [
+    { group: "Valuation", label: "Method", value: results.headline.method },
+    {
+      group: "Valuation",
+      label: "Value per share",
+      value: `${perShare(results.headline.perShare)} (${perShare(results.headline.low)} to ${perShare(results.headline.high)})`,
+      source: model("(Sum of the parts − corporate debt − preferred − noncontrolling interests + corporate cash) ÷ shares"),
+    },
+    { group: "Valuation", label: "Sum of the parts", value: money(b.sumOfParts), source: model(b.steps[0]!.formula) },
+    { group: "Valuation", label: "Equity value", value: money(b.equityValue), source: model("Sum of the parts − corporate debt − preferred − noncontrolling interests + corporate cash") },
+  ];
+  for (const part of valuation.parts) {
+    if (!part.included) continue;
+    const how =
+      part.value === null
+        ? (part.missing ?? "Not valued")
+        : `${money(part.value)}${part.shareOfTotal !== null ? ` (${pct(part.shareOfTotal, 0)})` : ""}: ${part.metricLabel} ${money(part.metric?.value)}${
+            part.multiple ? ` × ${times(part.multiple.value)}` : part.haircut ? ` × ${pct(1 - part.haircut.value, 0)}` : ""
+          }${part.tax ? `, less ${money(part.tax)} tax on the gain` : ""}${part.claimsTotal ? `, less ${money(part.claimsTotal)} ${part.claims.map((c) => c.label.toLowerCase()).join(" and ")}` : ""}`;
+    facts.push({ group: "Parts", label: part.label, value: how, source: part.metric ? part.metric.source : { kind: "missing", reason: part.missing ?? "Not filed." } });
+  }
+  const stepSource = (label: string): FigureSource => b.steps.find((s) => s.label === label)?.inputs[0]?.source ?? model("None");
+  facts.push(
+    { group: "Bridge", label: "Corporate debt", value: money(b.corporateDebt), source: stepSource("Less corporate debt") },
+    { group: "Bridge", label: "Preferred", value: money(b.preferred), source: stepSource("Less preferred") },
+    { group: "Bridge", label: "Noncontrolling interests", value: money(b.noncontrollingInterests), source: stepSource("Less noncontrolling interests") },
+    { group: "Bridge", label: "Corporate cash", value: money(b.corporateCash), source: stepSource("Plus corporate cash") },
+    { group: "Bridge", label: "Shares", value: b.shares !== null ? `${(b.shares / 1e6).toFixed(1)}m` : "n/a", source: model(b.steps.find((s) => s.label === "Shares")?.formula ?? "Not filed") },
+  );
+  const own = crossCheck.own[crossCheck.method ?? "priceToFre"];
+  facts.push({
+    group: "Cross-check",
+    label: crossCheck.label,
+    value: `${times(own)} at the share price${crossCheck.range ? `; peers ${times(crossCheck.range.statistics.lowerQuartile)} to ${times(crossCheck.range.statistics.upperQuartile)}, ${perShare(crossCheck.range.low)} to ${perShare(crossCheck.range.high)} a share` : ""}`,
+    source: model(crossCheck.note),
+  });
+  if (feeLbo?.result?.ok) {
+    const r = feeLbo.result;
+    facts.push(
+      { group: "Fee business LBO", label: "Return at the parts' multiple", value: `${pct(r.irr)} a year, ${r.moic.toFixed(2)}x over ${feeLbo.settings.years} years`, source: model("Fee-related earnings bought at the parts' multiple with debt, exit at the entry multiple") },
+      { group: "Fee business LBO", label: `Multiple a ${pct(feeLbo.settings.targetIrr, 0)} return allows`, value: times(r.affordableMultiple), source: model("(Entry debt + exit equity ÷ (1 + target)^years) ÷ fee-related earnings") },
+    );
+  }
+  for (const reading of results.peerMultiples) {
+    const label = valuation.parts.find((p) => p.id === reading.partId)?.label ?? reading.partId;
+    facts.push({ group: "Assumptions", label: `${label}: ${reading.reading.group.figureLabel}`, value: `${times(reading.used)} (${reading.reading.basis})` });
+  }
+  return facts;
+}
+
+// ── The filing check's 13 figures (runbook section 5, "S5"), from the last fiscal year ──
+
+const lastYearOf = (company: CompanyFinancials): PartsStatement | null => sectorOf(company.sector, "parts")?.annual.at(-1) ?? null;
+const lineOfLastYear = (id: ExtraPartsLine | keyof PartsStatement, label: string): KindFilingFigure => ({ id, label, read: (company) => lineOf(lastYearOf(company), id) });
+
+export const PARTS_FILING_FIGURES: KindFilingFigure[] = [
+  {
+    id: "sumOfSegments",
+    label: "Segments' earnings, added",
+    read: (company) => {
+      const segs = lastYearOf(company)?.segments.filter((s) => s.earnings) ?? [];
+      return segs.length ? derivedValue(segs.reduce((sum, s) => sum + s.earnings!.value, 0), `${segs.map((s) => s.name).join(" + ")} (${segs[0]!.measure.toLowerCase()})`) : null;
+    },
+  },
+  lineOfLastYear("segmentEarningsTotal", "Segment earnings total, as filed"),
+  lineOfLastYear("reconciledTo", "Consolidated figure the segments reconcile to"),
+  lineOfLastYear("netIncomeToCommon", "Net income to common"),
+  { id: "dilutedShares", label: "Diluted shares", read: (company) => company.annual.incomeStatements.at(-1)?.weightedAverageSharesOutDiluted ?? null },
+  { id: "dilutedEps", label: "Diluted EPS", read: (company) => company.annual.incomeStatements.at(-1)?.epsDiluted ?? null },
+  { id: "totalAssets", label: "Total assets", read: (company) => company.annual.balanceSheets.at(-1)?.totalAssets ?? null },
+  { id: "totalEquity", label: "Stockholders' equity", read: (company) => company.annual.balanceSheets.at(-1)?.totalStockholdersEquity ?? null },
+  lineOfLastYear("accruedPerformanceFees", "Net accrued performance fees"),
+  lineOfLastYear("balanceSheetInvestments", "Balance-sheet investments"),
+  lineOfLastYear("listedHoldings", "Listed holdings at market"),
+  lineOfLastYear("insuranceFloat", "Insurance float"),
+  lineOfLastYear("sharesOutstanding", "Shares outstanding"),
+];
+
+/** Every segment's metric for the filing check, beside the 13: one row per segment of the last fiscal year. */
+export function partsSegmentFigures(company: CompanyFinancials): { id: string; label: string; value: SourcedValue | null }[] {
+  return (lastYearOf(company)?.segments ?? []).map((s) => ({ id: `segment:${s.id}`, label: `${s.name}: ${s.measure.toLowerCase()}`, value: s.earnings }));
+}
+
+// ── The spec ─────────────────────────────────────────────────────────────────
+
+export const partsSpec: KindSpec<PartsSettings, PartsResults> = {
   kind: "parts",
   tabs: { value: "Sum of the parts", fourth: "Fee business LBO" },
-  built: false,
-  defaults: notBuilt,
-  evaluate: notBuilt,
-  headline: notBuilt,
-  footballRows: notBuilt,
-  compsMultiples: [],
-  peerFigures: notBuilt,
-  outputChecks: notBuilt,
-  filingCheckFigures: [],
-  memoFacts: notBuilt,
-  shareFigures: notBuilt,
+  built: true,
+  defaults: partsDefaults,
+  evaluate: evaluateParts,
+  headline: (results) => results.headline,
+  footballRows: partsFootballRows,
+  compsMultiples: PARTS_MULTIPLES,
+  peerFigures: (company, price) => figuresAtPrice(ownFigures(company, partsFamily(company.identity.ticker, null)), price),
+  outputChecks: partsOutputChecks,
+  filingCheckFigures: PARTS_FILING_FIGURES,
+  memoFacts: (results) => partsMemoFacts(results),
+  shareFigures: (company, results, quote): KindShareFigures => {
+    void company;
+    void quote;
+    const own = results.crossCheck.own;
+    return { priceEarnings: own.priceEarnings ?? null, priceToBook: own.priceToBook ?? null, dividendYield: own.dividendYield ?? null, returnOnEquity: results.own.returnOnEquity };
+  },
 };
