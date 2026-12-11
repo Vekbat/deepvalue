@@ -123,8 +123,9 @@ describe("where a peer's figures come from", () => {
     expect(hca.ebit.kind).toBe("estimated");
     expect(hca.ebitda.kind).toBe("estimated");
 
+    // Caterpillar's debt is read by segment from its own 10-Q (a cited rule), no longer carried forward: derived.
     const cat = peerSources((await loadSnapshot("CAT")).financials);
-    expect(cat.netDebtAndOtherClaims).toMatchObject({ kind: "estimated" });
+    expect(cat.netDebtAndOtherClaims).toMatchObject({ kind: "derived" });
   });
 
   it("shows those sources in the peer figures table, for the peers and for the company itself", async () => {
