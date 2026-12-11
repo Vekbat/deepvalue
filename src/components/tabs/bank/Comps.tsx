@@ -10,7 +10,7 @@ import type { KindPeerFigures } from "@/workspace/kinds/types";
 import { multiple, perShare, percent } from "@/workspace/format";
 import { RegressionChart } from "./RegressionChart";
 import { bankCompsView, compsImpliedRows, IMPLIED_COLUMNS, PEER_COLUMNS, peerTableRows, possessive } from "./tables";
-import { priceLine, useBank, usePeerChanges } from "./useBank";
+import { priceLine, useBank, usePeerEdit } from "./useBank";
 
 const PEERS_TABLE = "bank-comps-peers";
 
@@ -19,8 +19,9 @@ export function BankComps() {
   const { company, quote, results, context, peerCandidates, sources } = useBank();
   const ticker = company.identity.ticker;
   const name = company.identity.name;
-  const changes = usePeerChanges(ticker);
-  const view = useMemo(() => bankCompsView(results, context.reference.peerFigures, changes.added, changes.removed), [results, context, changes.added, changes.removed]);
+  const changes = usePeerEdit();
+  // The context's peers are the set in use: the provider has applied the reader's edits.
+  const view = useMemo(() => bankCompsView(results, context.reference.peerFigures, [], []), [results, context]);
   const implied = useMemo(() => compsImpliedRows(view, results), [view, results]);
   const peerRows = useMemo(() => peerTableRows(view, results, name, quote), [view, results, name, quote]);
   const [choice, setChoice] = useState("");
@@ -98,7 +99,7 @@ export function BankComps() {
               }
             >
               The peers here differ from the starting set{changes.added.length ? `: ${changes.added.map((p) => p.ticker).join(", ")} added` : ""}
-              {changes.removed.length ? `${changes.added.length ? ";" : ":"} ${changes.removed.join(", ")} taken out` : ""}. This tab, and the workbook, use them; the overview&rsquo;s bars and the headline value stay on the starting peers.
+              {changes.removed.length ? `${changes.added.length ? ";" : ":"} ${changes.removed.join(", ")} taken out` : ""}. The headline, every view and the workbook use them; Undo or the button above puts the starting peers back.
             </Notice>
           </div>
         )}

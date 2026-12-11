@@ -2,7 +2,7 @@
 
 import { Download } from "lucide-react";
 import { useState } from "react";
-import { peerChangesFor, useBank } from "./useBank";
+import { useBank } from "./useBank";
 
 type Status = "idle" | "working" | "failed";
 
@@ -29,7 +29,7 @@ export function BankExportButton() {
         company,
         quote,
         results,
-        peers: { starting: context.reference.peerFigures, ...peerChangesFor(company.identity.ticker) },
+        peers: { starting: context.reference.peerFigures, added: [], removed: [] },
         deals: context.deals,
         generatedOn: new Date().toISOString().slice(0, 10),
       };
