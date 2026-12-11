@@ -15,7 +15,9 @@
 //   long-run rate over the next five, then the long-run rate for ever on the
 //   payout that rate supports, 1 − g ÷ ROE (ROE the median of the last five
 //   fiscal years', held within 6–15%); at the DCF's cost of equity, with
-//   CAPM's alone beside it where the floor set the DCF's.
+//   CAPM's alone beside it where the floor set the DCF's. The earnings it reads
+//   (EPS for the payout and the base, net income for each year's ROE) are
+//   taken without the one-off gains and charges the filings state, after tax.
 //
 // The filed figures are saved in src/data/reference/lens-figures.json by
 // scripts/universe/lens-figures.ts. Every figure here carries its filing or
@@ -152,6 +154,33 @@ export interface UtilityFigures {
    * sheets take it off: the opening of the first of the five years' returns on equity. Null where not filed.
    */
   openingEquity: { equity: LensFiledFigure; minority?: LensFiledFigure | null; preferred: LensFiledFigure | null } | null;
+  /** The one-off gains and charges the filings state for the fiscal years and year-to-dates the view's earnings span. */
+  oneOffs?: OneOffItem[];
+}
+
+/**
+ * A one-off gain or charge a filing states in words, for one period: an impairment or write-off, a gain or loss on
+ * selling a business or an investment, a restructuring, or a legal or wildfire claim and its recovery, at least a
+ * tenth of the period's net income after tax. Saved as the filing states it; the after-tax figure is worked here.
+ */
+export interface OneOffItem {
+  /** "year": the fiscal year to `end`; "year to date": a 10-Q's year to date to `end`. */
+  window: "year" | "year to date";
+  end: string;
+  label: string;
+  /** "after tax" where the filing states the after-tax amount; "pre-tax" where it states only the pre-tax one. */
+  basis: "after tax" | "pre-tax";
+  /** The amount on that basis, in dollars: positive a gain, negative a charge; the sum of the terms. */
+  stated: number;
+  /** Each amount summed, as the quote prints it, with its sign: "+ $966 million", "− $36 million". */
+  terms: string[];
+  /** The filing's words, each fragment in the document word for word. */
+  quote: string[];
+  cik: string;
+  form: string;
+  filed: string;
+  accession: string;
+  document: string;
 }
 
 export interface LensFiguresFile {
@@ -418,6 +447,78 @@ export function captiveMultiple(figures: CaptiveFigures): CaptiveMultiple {
   };
 }
 
+// ── One-off gains and charges ────────────────────────────────────────────────
+
+/**
+ * The US federal statutory rate, for a one-off whose filing states only the pre-tax amount: the same 21% as the parts
+ * view's STATUTORY_TAX_RATE (kinds/parts.ts, not imported here: it pulls in server-only text readers).
+ */
+export const STATUTORY_TAX_RATE = 0.21;
+
+/** The share of a period's net income, after tax, a stated one-off must reach to be taken out: smaller ones are left in. */
+export const ONE_OFF_THRESHOLD = 0.1;
+const TAX_WORDS = `${(STATUTORY_TAX_RATE * 100).toFixed(0)}%, the US federal statutory rate`;
+
+/** A one-off's effect on net income after tax, in dollars: as stated, or the pre-tax amount × (1 − the statutory rate). */
+export const oneOffAfterTax = (item: OneOffItem): number => (item.basis === "after tax" ? item.stated : item.stated * (1 - STATUTORY_TAX_RATE));
+
+const quoteWords = (item: OneOffItem): string => item.quote.map((q) => `"${q}"`).join(" … ");
+const amountWords = (item: OneOffItem): string => (item.terms.length > 1 ? `${item.terms.join(" ")} = ${m(item.stated)} million` : `${m(item.stated)} million`);
+
+/** Where a one-off is from and how its after-tax figure is worked: the quote, the accession, and the rate where the filing states no after-tax figure. */
+export function oneOffSource(item: OneOffItem): FigureSource {
+  const period = item.window === "year" ? `the fiscal year to ${item.end}` : `the year to date to ${item.end}`;
+  if (item.basis === "after tax") {
+    return {
+      kind: "reported",
+      tag: "Stated in words",
+      form: item.form,
+      filed: item.filed,
+      accession: item.accession,
+      url: filingUrl(item.cik, item.accession),
+      end: item.end,
+      note: `Not tagged: ${item.document} says ${quoteWords(item)}. ${item.label}, ${period}: ${amountWords(item)} after tax, as stated.`,
+    };
+  }
+  return derived(
+    `${item.label}, ${period}: ${amountWords(item)} pre-tax (${item.form} ${item.accession}, ${item.document}: ${quoteWords(item)}), × (1 − ${TAX_WORDS}, the filing stating no after-tax figure) = ${m(oneOffAfterTax(item))} million after tax.`,
+  );
+}
+
+/** The saved one-offs for one window and period end. */
+const oneOffsAt = (items: OneOffItem[], window: OneOffItem["window"], end: string): OneOffItem[] => items.filter((i) => i.window === window && i.end === end);
+
+/** The same date a year earlier: the start of the year to date the twelve months take off. */
+const yearEarlier = (date: string): string => `${Number(date.slice(0, 4)) - 1}${date.slice(4)}`;
+
+/** One-offs summed into a period's net income: each with the sign it takes in the period ("+" or "−"). */
+export interface OneOffTerm {
+  op: "+" | "−";
+  item: OneOffItem;
+}
+
+/** The net of the terms after tax, in dollars, and the terms in words. */
+function oneOffNet(terms: OneOffTerm[]): { net: number; words: string } {
+  const net = terms.reduce((total, t) => total + (t.op === "+" ? 1 : -1) * oneOffAfterTax(t.item), 0);
+  const words = terms
+    .map((t, i) => `${i ? `${t.op} ` : t.op === "−" ? "− " : ""}${t.item.label} (${t.item.window === "year" ? `fiscal year to ${t.item.end}` : `year to date to ${t.item.end}`}), ${m(oneOffAfterTax(t.item))} million`)
+    .join(" ");
+  return { net, words };
+}
+
+/**
+ * The one-offs in the last twelve months: the fiscal year's, plus the latest year to date's, less the same year to
+ * date a year earlier, the way the twelve months' net income is worked; the fiscal year's alone where the twelve
+ * months are the fiscal year.
+ */
+export function ltmOneOffTerms(items: OneOffItem[], fiscalYearEnd: string, ltmEnd: string | null): OneOffTerm[] {
+  const year = oneOffsAt(items, "year", fiscalYearEnd).map((item) => ({ op: "+" as const, item }));
+  if (!ltmEnd || ltmEnd === fiscalYearEnd) return year;
+  const toDate = oneOffsAt(items, "year to date", ltmEnd).map((item) => ({ op: "+" as const, item }));
+  const prior = oneOffsAt(items, "year to date", yearEarlier(ltmEnd)).map((item) => ({ op: "−" as const, item }));
+  return [...year, ...toDate, ...prior];
+}
+
 // ── Five years' return on equity ─────────────────────────────────────────────
 
 /** How many fiscal years the return on equity behind a long-run figure is the median of: no single year sets it. */
@@ -427,7 +528,10 @@ export const ROE_YEARS = 5;
 export interface RoeYear {
   /** The fiscal year's end. */
   end: string;
+  /** Net income without the year's stated one-offs (as filed where there are none). */
   netIncome: number;
+  /** The one-offs' net after tax taken out, in dollars (a gain positive); 0 where none. */
+  oneOff: number;
   averageEquity: number;
   roe: number;
   /** The working, each figure with its filing. */
@@ -444,19 +548,34 @@ const fiscal = (end: string): string => `fiscal ${end.slice(0, 4)}`;
 const yearList = (years: RoeYear[]): string => years.map((y) => `${fiscal(y.end)} ${pct(y.roe, 1)}`).join(", ");
 
 /** One year's return: net income ÷ ((opening + closing equity) ÷ 2), each term in words with where it is from. */
-function roeYear(end: string, netIncome: { value: number; words: string }, opening: { value: number; words: string }, closing: { value: number; words: string }, equityWords: string): RoeYear {
+function roeYear(
+  end: string,
+  netIncome: { value: number; words: string },
+  opening: { value: number; words: string },
+  closing: { value: number; words: string },
+  equityWords: string,
+  oneOffs: OneOffTerm[] = [],
+): RoeYear {
   const averageEquity = (opening.value + closing.value) / 2;
-  const roe = netIncome.value / averageEquity;
+  const off = oneOffs.length ? oneOffNet(oneOffs) : null;
+  const earned = netIncome.value - (off?.net ?? 0);
+  const roe = earned / averageEquity;
+  const filed = `${m(netIncome.value)} million (${netIncome.words})`;
+  const without = off
+    ? `${filed}, ${off.net > 0 ? "less" : "plus"} the year's one-offs after tax, ${m(Math.abs(off.net))} million net (${off.words}), = ${m(earned)} million`
+    : filed;
   return {
     end,
-    netIncome: netIncome.value,
+    netIncome: earned,
+    oneOff: off?.net ?? 0,
     averageEquity,
     roe,
     source: {
       kind: "derived",
-      formula: `Net income for the fiscal year to ${end}, ${m(netIncome.value)} million (${netIncome.words}), ÷ average ${equityWords}, (${m(opening.value)} at the year's start (${opening.words}) + ${m(closing.value)} at its end (${closing.words})) ÷ 2 = ${m(averageEquity)} million: ${pct(roe, 2)}.`,
+      formula: `Net income for the fiscal year to ${end}, ${without}, ÷ average ${equityWords}, (${m(opening.value)} at the year's start (${opening.words}) + ${m(closing.value)} at its end (${closing.words})) ÷ 2 = ${m(averageEquity)} million: ${pct(roe, 2)}.`,
       terms: [
         { label: "Net income", display: `${m(netIncome.value)} million`, form: "reported" },
+        ...(off ? [{ op: (off.net > 0 ? "−" : "+") as "−" | "+", label: "One-offs after tax", display: `${m(Math.abs(off.net))} million`, form: "derived" as const }] : []),
         { op: "÷", label: `Average ${equityWords}`, display: `${m(averageEquity)} million`, form: "derived" },
       ],
     },
@@ -856,8 +975,15 @@ export interface UtilityContext {
 
 /** Earnings per share and the return on equity the long-run payout is read from, each with its source. */
 export interface UtilityEarnings {
+  /** Diluted EPS over the last twelve months without the stated one-offs: the figure the payout and the base read. */
   eps: number;
   epsSource: FigureSource;
+  /** Diluted EPS as filed (or as the saved twelve months work it), before the one-offs come out. */
+  epsFiled: number;
+  epsFiledSource: FigureSource;
+  /** The one-offs in the twelve months, each with its sign, and their net after tax in dollars (a gain positive). */
+  oneOffTerms: OneOffTerm[];
+  oneOffNet: number;
   /** The return on equity in use: the median of the last five fiscal years', held within the band. */
   roe: number;
   roeSource: FigureSource;
@@ -878,8 +1004,11 @@ function lineWords(company: CompanyFinancials, line: SourcedValue): string {
   return source.kind === "derived" ? `derived: ${source.formula}` : "as saved";
 }
 
-/** Each saved fiscal year's net income over its average common equity (shareholders' equity less any preferred stock), oldest first. */
-export function utilityRoeYears(company: CompanyFinancials, opening: UtilityFigures["openingEquity"]): RoeYear[] {
+/**
+ * Each saved fiscal year's net income, less the year's stated one-offs after tax, over its average common equity
+ * (shareholders' equity less any preferred stock), oldest first.
+ */
+export function utilityRoeYears(company: CompanyFinancials, opening: UtilityFigures["openingEquity"], oneOffs: OneOffItem[] = []): RoeYear[] {
   const sheets = company.annual.balanceSheets;
   const statements = company.annual.incomeStatements;
   const preferredAnywhere = sheets.some((sheet) => sheet.preferredStock?.value);
@@ -910,22 +1039,39 @@ export function utilityRoeYears(company: CompanyFinancials, opening: UtilityFigu
     const end = closing(index);
     const start = index > 0 ? closing(index - 1) : index === 0 ? openingFigure() : null;
     if (index < 0 || !netIncome || !end || !start) return;
-    years.push(roeYear(statement.date, { value: netIncome.value, words: lineWords(company, netIncome) }, start, end, equityWords));
+    const items = oneOffsAt(oneOffs, "year", statement.date).map((item) => ({ op: "+" as const, item }));
+    years.push(roeYear(statement.date, { value: netIncome.value, words: lineWords(company, netIncome) }, start, end, equityWords, items));
   });
   return years;
 }
 
 /**
- * The last twelve months' diluted EPS, and the return on equity the long-run payout rests on: the median of the last
- * five fiscal years' (net income over average common equity), held within the band regulators' allowed returns sit
- * in, so that no single year (a gain, a charge, a settlement) sets the payout for ever.
+ * The last twelve months' diluted EPS without the one-off gains and charges the filings state (after tax, over the
+ * shares the EPS is on), and the return on equity the long-run payout rests on: the median of the last five fiscal
+ * years' (net income, without the same one-offs, over average common equity), held within the band regulators'
+ * allowed returns sit in, so that no single year (a gain, a charge, a settlement) sets the payout for ever.
  */
-export function utilityEarnings(company: CompanyFinancials, opening: UtilityFigures["openingEquity"] = null): UtilityEarnings | null {
+export function utilityEarnings(company: CompanyFinancials, opening: UtilityFigures["openingEquity"] = null, oneOffs: OneOffItem[] = []): UtilityEarnings | null {
   const ltm = company.ltm.incomeStatement;
   const fy = company.annual.incomeStatements.at(-1) ?? null;
+  const fromLtm = Boolean(ltm?.epsDiluted);
   const epsLine = ltm?.epsDiluted ?? fy?.epsDiluted ?? null;
-  const five = fiveYear(utilityRoeYears(company, opening));
+  const five = fiveYear(utilityRoeYears(company, opening, oneOffs));
   if (!epsLine || !five) return null;
+  const epsFiledSource = figureSource(company, epsLine, "Diluted EPS is not filed.");
+  const netIncome = (fromLtm ? ltm?.netIncome : fy?.netIncome) ?? null;
+  const oneOffTerms = fy ? (fromLtm ? ltmOneOffTerms(oneOffs, fy.date, ltm!.date) : oneOffsAt(oneOffs, "year", fy.date).map((item) => ({ op: "+" as const, item }))) : [];
+  const off = oneOffTerms.length && netIncome && netIncome.value ? oneOffNet(oneOffTerms) : null;
+  let eps = epsLine.value;
+  let epsSource = epsFiledSource;
+  if (off && off.net !== 0 && netIncome) {
+    const shares = netIncome.value / epsLine.value;
+    eps = (netIncome.value - off.net) / shares;
+    const period = fromLtm ? "the last twelve months" : `the fiscal year to ${fy!.date}`;
+    epsSource = derived(
+      `Diluted EPS over ${period}, ${epsLine.value.toFixed(2)} (${lineWords(company, epsLine)}), ${off.net > 0 ? "less" : "plus"} the one-offs in it after tax, ${m(Math.abs(off.net))} million net (${off.words}), over the ${(shares / MILLION).toFixed(1)} million diluted shares the EPS is on (net income ${m(netIncome.value)} million ÷ ${epsLine.value.toFixed(2)}) = ${eps.toFixed(2)}.`,
+    );
+  }
   const roe = Math.min(Math.max(five.median, ROE_BAND.low), ROE_BAND.high);
   const roeHeld = five.median > ROE_BAND.high ? "ceiling" : five.median < ROE_BAND.low ? "floor" : null;
   const n = five.years.length;
@@ -935,8 +1081,12 @@ export function utilityEarnings(company: CompanyFinancials, opening: UtilityFigu
     ? `, ${roeHeld === "ceiling" ? "above" : "below"} ${band}, so held at its ${roeHeld}, ${pct(roeHeld === "ceiling" ? ROE_BAND.high : ROE_BAND.low, 0)}`
     : `, inside ${band}`;
   return {
-    eps: epsLine.value,
-    epsSource: figureSource(company, epsLine, "Diluted EPS is not filed."),
+    eps,
+    epsSource,
+    epsFiled: epsLine.value,
+    epsFiledSource,
+    oneOffTerms: off ? oneOffTerms : [],
+    oneOffNet: off?.net ?? 0,
     roe,
     roeMedian: five.median,
     roeYears: five.years,
@@ -1122,7 +1272,7 @@ export function utilityDividendDiscount(context: UtilityContext, figures: Utilit
   const defaults = dividendDefaults(context, figures);
   if (!defaults) return null;
   const chosen: DividendSettings = settings ?? { dividend: defaults.dividend, growth: defaults.growth, terminalGrowth: defaults.terminalGrowth, costOfEquity: defaults.costOfEquity };
-  const earnings = utilityEarnings(context.company, figures.openingEquity ?? null);
+  const earnings = utilityEarnings(context.company, figures.openingEquity ?? null, figures.oneOffs ?? []);
   const payout = earnings && earnings.eps > 0 ? chosen.dividend / earnings.eps : null;
   const terminalPayout = earnings ? 1 - chosen.terminalGrowth / earnings.roe : null;
   const price = context.price;
@@ -1135,7 +1285,7 @@ export function utilityDividendDiscount(context: UtilityContext, figures: Utilit
   const result = notMeaningful ? NO_RESULT : run(chosen.costOfEquity);
   const atCapm = !notMeaningful && context.costOfEquityFloored && chosen.costOfEquity === defaults.costOfEquity ? run(context.capmCostOfEquity) : null;
   const reason = notMeaningful
-    ? `Not meaningful: the dividend, ${chosen.dividend.toFixed(2)} a share, is ${pct(payout!, 0)} of the last twelve months' diluted earnings per share (${earnings!.eps.toFixed(2)}), under the ${pct(MIN_PAYOUT, 0)} a steady-state payout needs, so discounting it says little about what the shares are worth. The lead and the comparables carry the value.`
+    ? `Not meaningful: the dividend, ${chosen.dividend.toFixed(2)} a share, is ${pct(payout!, 0)} of the last twelve months' diluted earnings per share (${earnings!.eps.toFixed(2)}${earnings!.oneOffTerms.length ? ", without the one-offs the filings state" : ""}), under the ${pct(MIN_PAYOUT, 0)} a steady-state payout needs, so discounting it says little about what the shares are worth. The lead and the comparables carry the value.`
     : result.reason;
   const outside = earnings ? earnings.roeYears.filter((y) => y.roe > ROE_BAND.high || y.roe < ROE_BAND.low) : [];
   const roeWarning =

@@ -24,6 +24,9 @@ import {
   captiveParts,
   FADE_YEARS,
   filedSource,
+  ONE_OFF_THRESHOLD,
+  oneOffAfterTax,
+  oneOffSource,
   PLANT_TAG_WORDS,
   possessive,
   ROE_BAND,
@@ -31,13 +34,16 @@ import {
   ROE_YEARS,
   STAGE_ONE_YEARS,
   STAGES_BASIS,
+  STATUTORY_TAX_RATE,
   utilityContextFrom,
   utilityDividendDiscount,
   utilityFiguresFor,
   type CaptiveParts,
   type CaptiveSettings,
   type DividendSettings,
+  type OneOffItem,
   type UtilityDividendDiscount,
+  type UtilityFigures,
 } from "@/workspace/kinds/operating";
 import type { ExhibitNote } from "@/workspace/caveats";
 import { money, moneyUnit, multiple as times, percent, perShare, priceAttribution, type FigureKind } from "@/workspace/format";
@@ -396,6 +402,7 @@ function DividendCrossCheck() {
       mark: "6",
       text: `The long-run payout is what long-run growth leaves to pay out: a company earning its ROE on equity must keep g ÷ ROE of its earnings to grow at g, so it pays 1 − g ÷ ROE. The ROE is the median of the last ${ROE_YEARS} fiscal years' returns, held within the ${ROE_BAND_WORDS} band regulators' allowed returns sit in, so no single year's gain or charge sets the payout for ever.`,
     },
+    { mark: "7", text: ONE_OFF_BASIS },
   ];
   const grid = dividendGridRows(view);
   const title = view.notMeaningful ? "Dividend discount: not meaningful" : `Dividend discount: ${finite(value) ? perShare(value) : "no value"} a share${againstPrice(view.toPrice)}`;
@@ -424,6 +431,9 @@ function DividendCrossCheck() {
             <Sheet id="lens-dividend-history" caption="Dividends per share as filed" unit={`${money()} a share`} columns={[{ key: "value", label: "Per share" }]} rows={historyRows(view)} />
             {view.earnings && (
               <Sheet id="lens-roe" caption="Return on equity, each fiscal year" columns={[{ key: "value", label: "ROE" }]} rows={roeRows(view)} />
+            )}
+            {view.earnings && (figures.oneOffs?.length ?? 0) > 0 && (
+              <Sheet id="lens-one-offs" caption="One-offs the filings state, taken out after tax" unit={moneyUnit()} columns={[{ key: "value", label: "After tax" }]} rows={oneOffRows(view, figures)} />
             )}
             {d.plant && <Sheet id="lens-plant" caption="The rate base's proxy, at each fiscal year end" unit={moneyUnit()} columns={[{ key: "value", label: "Plant" }]} rows={plantRows(view)} />}
           </div>
@@ -471,7 +481,12 @@ function settingsRows(view: UtilityDividendDiscount, edit: (change: Partial<Divi
           : input(s.dividend, "perShare", "The dividend you set.", (value) => edit({ dividend: value }), 0, 100),
       ],
     },
-    { key: "eps", label: "Diluted EPS, last twelve months", cells: [e ? cell(e.eps, "perShare", e.epsSource) : textCell("Not filed", "Diluted EPS is not filed.")] },
+    ...(e && e.oneOffNet !== 0
+      ? [
+          { key: "epsFiled", label: "Diluted EPS, last twelve months, as filed", cells: [cell(e.epsFiled, "perShare", e.epsFiledSource)] },
+          { key: "eps", label: "Diluted EPS, without one-offs", marks: ["7"], cells: [cell(e.eps, "perShare", e.epsSource)] },
+        ]
+      : [{ key: "eps", label: "Diluted EPS, last twelve months", cells: [e ? cell(e.eps, "perShare", e.epsSource) : textCell("Not filed", "Diluted EPS is not filed.")] }]),
     { key: "payout", label: "Payout today, dividend ÷ EPS", style: "ratio", cells: [modelCell(view.payout, "percent", "The dividend per share ÷ diluted EPS over the last twelve months.", 1)] },
     {
       key: "growth",
@@ -596,7 +611,7 @@ function roeRows(view: UtilityDividendDiscount): SheetRow[] {
   const outside = (roe: number): boolean => roe > ROE_BAND.high || roe < ROE_BAND.low;
   const rows: SheetRow[] = e.roeYears.map((y) => ({
     key: y.end,
-    label: `Fiscal year to ${y.end}${outside(y.roe) ? ", outside the band" : ""}`,
+    label: `Fiscal year to ${y.end}${y.oneOff ? ", without one-offs" : ""}${outside(y.roe) ? ", outside the band" : ""}`,
     cells: [cell(y.roe, "percent", y.source, 1)],
   }));
   rows.push({
@@ -611,6 +626,37 @@ function roeRows(view: UtilityDividendDiscount): SheetRow[] {
     style: "total",
     marks: ["6"],
     cells: [cell(e.roe, "percent", e.roeSource, 1)],
+  });
+  return rows;
+}
+
+const ONE_OFF_BASIS = `Earnings are read without the one-off gains and charges the filings state, the project's rule for EBITDA carried to earnings: impairments and write-offs, gains and losses on selling a business or an investment, restructuring, and legal or wildfire claims and their recoveries, each at least ${percent(ONE_OFF_THRESHOLD, 0)} of the period's net income after tax (smaller ones are left in). Each is after tax as the filing states it; where the filing states only the pre-tax amount it is taken at ${percent(STATUTORY_TAX_RATE, 0)}, the US federal statutory rate. A gain comes off the EPS and the year's net income, a charge goes back on.`;
+
+/** Each saved one-off, by period, after tax (a gain positive), then the net the last twelve months' EPS takes out. */
+function oneOffRows(view: UtilityDividendDiscount, figures: UtilityFigures): SheetRow[] {
+  const e = view.earnings!;
+  const period = (item: OneOffItem): string => (item.window === "year" ? `Fiscal year to ${item.end}` : `Year to date to ${item.end}`);
+  const rows: SheetRow[] = [];
+  figures.oneOffs!.forEach((item, i) => {
+    const heading = period(item);
+    if (rows.at(-1)?.key !== heading && !rows.some((row) => row.key === heading)) rows.push({ key: heading, label: heading, style: "section" });
+    rows.push({
+      key: `${item.window}-${item.end}-${i}`,
+      label: `${item.label}${item.basis === "pre-tax" ? `, pre-tax at ${percent(STATUTORY_TAX_RATE, 0)}` : ""}`,
+      style: "indent",
+      marks: ["7"],
+      cells: [cell(oneOffAfterTax(item) / 1e6, "millions", oneOffSource(item), 0)],
+    });
+  });
+  rows.push({
+    key: "ltm",
+    label: "Net in the last twelve months, taken off EPS",
+    style: "total",
+    cells: [
+      e.oneOffNet !== 0
+        ? cell(e.oneOffNet / 1e6, "millions", e.epsSource, 0)
+        : modelCell(0, "millions", "None of the one-offs above falls in the last twelve months: the fiscal year's are matched by the year to date a year earlier, or fall before.", 0),
+    ],
   });
   return rows;
 }
