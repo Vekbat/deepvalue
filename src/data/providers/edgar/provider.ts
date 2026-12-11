@@ -7,6 +7,7 @@
 import {
   buildCompanyFinancials,
   type CompanyFactsJson,
+  type ShareClassFiling,
 } from "../../mapping/build";
 import { displayName } from "../../companyName";
 import { kindOf } from "../../universe";
@@ -32,6 +33,7 @@ import {
   type MetaLinks,
 } from "../../mapping/cashFlowStatement";
 import { joinStubs, type StubJoin } from "../../mapping/successions";
+import { CLASS_AXIS, SHARE_CLASS_CONCEPTS } from "../../mapping/shareClasses";
 import { SEGMENT_PREDECESSORS, supplementsFor, type SupplementRule } from "../../mapping/supplements";
 import type { EdgarClient } from "./client";
 import { FilingInstanceReader, type FilingFacts, type FilingToRead } from "./instance";
@@ -424,6 +426,10 @@ export class EdgarProvider implements FinancialsProvider {
     // A bank, insurer, REIT or sum-of-the-parts company also gets its own lines (mapping/sector).
     const kind = kindOf(identity);
     let financials = buildCompanyFinancials({ identity, facts, retrievedAt, kind });
+    // No share count for the latest balance sheet: the company may state its shares only by class, which the SEC's
+    // company facts leave out. The latest filing's own XBRL is read for them (mapping/shareClasses.ts).
+    const shareClasses = financials.ltm.balanceSheet && !financials.ltm.balanceSheet.sharesOutstanding ? await this.readShareClasses(match.cik, submissions) : undefined;
+    if (shareClasses) financials = buildCompanyFinancials({ identity, facts, retrievedAt, kind, shareClasses });
     // Capital expenditure or D&A the company facts leave out, or give from a note's rounded figures: read from the
     // filings' own cash flow statements (mapping/cashFlowStatement.ts), unless a supplement already reads the line.
     const needs = cashFlowNeeds(financials, new Set(applied.map((entry) => entry.rule.line)));
@@ -432,7 +438,7 @@ export class EdgarProvider implements FinancialsProvider {
       const filings = await this.readCashFlowStatements(match.cik, submissions, needs);
       const result = applyCashFlowStatement(facts, filings, needs, TARGETS);
       if (result.applied.length) {
-        financials = buildCompanyFinancials({ identity, facts: result.facts, retrievedAt, kind });
+        financials = buildCompanyFinancials({ identity, facts: result.facts, retrievedAt, kind, shareClasses });
         fromStatements = { applied: result.applied, filings };
         markZeroCapitalExpenditure(financials, result.applied, filings);
       }
@@ -522,6 +528,16 @@ export class EdgarProvider implements FinancialsProvider {
       }
     }
     return applySupplements(facts, rules, filings);
+  }
+
+  /** The latest annual or quarterly report's share facts by class (mapping/shareClasses.ts); none when it tags no class. */
+  private async readShareClasses(cik: string, submissions: SubmissionsJson): Promise<ShareClassFiling | undefined> {
+    const latest = filingsToRead(cik, submissions).sort((a, b) => b.filed.localeCompare(a.filed))[0];
+    if (!latest) return undefined;
+    const concepts = new Set(SHARE_CLASS_CONCEPTS);
+    const read = await new FilingInstanceReader(this.client).read(latest, (fact) => concepts.has(fact.concept) && fact.dimensions[CLASS_AXIS] !== undefined);
+    if (!read?.facts.length) return undefined;
+    return { accession: read.accession, form: read.form, filed: read.filed, facts: read.facts };
   }
 
   /**
