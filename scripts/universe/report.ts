@@ -5,6 +5,8 @@
  *   npm run universe:report                  all captured companies
  *   npm run universe:report -- HCA KO        only these
  *   npm run universe:report -- --json PATH   also write the full findings to PATH
+ *   npm run universe:report -- --values PATH also write each company's state and default value to PATH
+ *   npm run universe:report -- --no-write    change nothing saved (with --values: what the saved data gives now)
  *
  * A company is covered when every gate passes, covered-with-notes when one gate
  * fails for a reason written in the manifest's `note`, and otherwise stays
@@ -25,6 +27,7 @@ import { dataGates, inputChecks, outputChecks, reviewReason, type CheckFailure }
 import { DEMO_DIR, readManifest, writeManifest, type GateResult, type ManifestEntry } from "./manifest";
 import { kindDataGates } from "./kindGates";
 import { kindModel, sectorKindOf } from "./kindModel";
+import type { CompanyValue } from "./refreshLib";
 
 export { dataGates, inputChecks, outputChecks };
 
@@ -94,7 +97,7 @@ export function bridgeFlag(enterpriseValue: number, equityValue: number, setting
 }
 
 /** Runs the default models: the DCF must compute, and the LBO solve or say why it cannot. Then the output checks. */
-async function modelChecks(snapshot: CompanySnapshot): Promise<{ gate: GateResult; flags: string[]; output: CheckFailure[]; statements: CheckFailure[] }> {
+async function modelChecks(snapshot: CompanySnapshot): Promise<{ gate: GateResult; flags: string[]; output: CheckFailure[]; statements: CheckFailure[]; value?: number }> {
   const flags: string[] = [];
   try {
     const data = await assembleWorkspace(snapshot.financials, snapshot.quote, {
@@ -137,7 +140,7 @@ async function modelChecks(snapshot: CompanySnapshot): Promise<{ gate: GateResul
     const output = outputChecks({ results, quote: snapshot.quote, evToEbitda, acquisitionSinceYearEnd });
     // A starting value the history could not set with confidence (an upside one-off in the starting margin).
     const statements = startingValueChecks(data.fieldNotes);
-    return { gate: pass, flags, output, statements };
+    return { gate: pass, flags, output, statements, value: dcf.impliedSharePrice };
   } catch (error) {
     return { gate: fail(`model error: ${error instanceof Error ? error.message.slice(0, 120) : String(error)}`), flags, output: [], statements: [] };
   }
@@ -161,7 +164,11 @@ export interface Finding {
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const jsonAt = args.includes("--json") ? args[args.indexOf("--json") + 1] : null;
-  const named = new Set(args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--json").map((a) => a.toUpperCase()));
+  const valuesAt = args.includes("--values") ? args[args.indexOf("--values") + 1] : null;
+  const noWrite = args.includes("--no-write");
+  const named = new Set(args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--json" && args[i - 1] !== "--values").map((a) => a.toUpperCase()));
+  const values: Record<string, CompanyValue> = {};
+  const failedData = (gates: Record<string, GateResult>): string[] => Object.entries(gates).filter(([k, g]) => !g.pass && k !== "price").map(([k]) => k);
   const manifest = await readManifest();
   const findings: Finding[] = [];
   const gateFailures = new Map<string, number>();
@@ -171,14 +178,18 @@ async function main(): Promise<void> {
     if (entry.state === "not-covered" || !entry.capturedAt && !entry.featured) continue;
     if (named.size > 0 && !named.has(entry.ticker)) continue;
     const snapshot = JSON.parse(await readFile(`${DEMO_DIR}${entry.ticker}.json`, "utf8")) as CompanySnapshot;
+    // With --no-write, the state recorded is the one saved: the report's verdict on it is not kept.
+    const savedState = entry.state;
     // A bank, insurer, REIT or sum-of-the-parts company: its kind's gates and its kind's model (workspace/kinds).
     const sectorKind = sectorKindOf(snapshot);
     if (sectorKind) {
       const gates = kindDataGates(sectorKind, snapshot.financials);
       const flags: string[] = [];
       let checks: { code: string; reason: string }[] = [];
+      let headline: { perShare: number | null; method: string } = { perShare: null, method: sectorKind };
       try {
         const model = await kindModel(sectorKind, snapshot);
+        headline = model.headline;
         gates.models = model.headline.perShare !== null && Number.isFinite(model.headline.perShare) ? pass : fail(`${model.headline.method} gives no value per share`);
         checks = model.checks.filter((check) => !check.ok).map((check) => ({ code: check.id, reason: check.message }));
       } catch (error) {
@@ -196,6 +207,7 @@ async function main(): Promise<void> {
         entry.state = "covered-with-review";
         entry.review = reviewReason(checks)!;
       }
+      values[entry.ticker] = { state: noWrite ? savedState : entry.state, value: headline.perShare, method: headline.method, price: snapshot.quote?.price ?? null, failedGates: failedData(gates) };
       for (const k of Object.keys(failures)) gateFailures.set(k, (gateFailures.get(k) ?? 0) + 1);
       if (Object.keys(failures).length || checks.length) findings.push({ ticker: entry.ticker, name: entry.name, group: entry.group, failures, flags, ...(checks.length ? { review: checks as CheckFailure[] } : {}) });
       continue;
@@ -237,6 +249,7 @@ async function main(): Promise<void> {
       entry.review = reviewReason(checks)!;
     }
 
+    values[entry.ticker] = { state: noWrite ? savedState : entry.state, value: model.value ?? null, method: "DCF", price: snapshot.quote?.price ?? null, failedGates: failedData(gates) };
     for (const k of failed) gateFailures.set(k, (gateFailures.get(k) ?? 0) + 1);
     for (const f of flags) {
       const kind = f.replace(/\(.*?\)/g, "").replace(/(?<![a-z])-?\d[\d.,]*%?x?/g, "#").replace(/\s+/g, " ").trim();
@@ -255,7 +268,8 @@ async function main(): Promise<void> {
     }
   }
 
-  await writeManifest(manifest);
+  if (!noWrite) await writeManifest(manifest);
+  if (valuesAt) await writeFile(valuesAt, `${JSON.stringify(values, null, 1)}\n`);
   const checked = manifest.entries.filter((e) => e.gates).length;
   console.log(`${checked} companies checked; states: ${JSON.stringify(manifest.entries.reduce<Record<string, number>>((a, e) => ((a[e.state] = (a[e.state] ?? 0) + 1), a), {}))}`);
   console.log("\nGate failures:");
