@@ -364,6 +364,27 @@ describe("insurer data: goldens from the saved snapshots", () => {
     }
     const loews = snapshot("L");
     expect(loews.warnings.some((w) => w.code === "insurer-no-combined-ratio" && /CNA/.test(w.message))).toBe(true);
+    for (const ticker of ["AFL", "GL", "MET", "PFG", "PRU", "AMP"]) {
+      expect(snapshot(ticker).warnings.some((w) => w.code === "insurer-no-combined-ratio"), ticker).toBe(true);
+    }
+  });
+
+  it("MetLife's and Aflac's reserves are their future policy benefits alone; Ameriprise's acquisition costs are its face line", () => {
+    const met = sectorOf(snapshot("MET").sector, "insurer")!;
+    // 10-K 0001099219-26-000013: future policy benefits 208,855m and 193,646m (the 17,130m of unpaid claims are inside
+    // them and other policy-related balances, not added).
+    expect(met.annual.find((s) => s.fiscalYear === 2025)!.reserves!.value).toBe(208855 * M);
+    expect(met.annual.find((s) => s.fiscalYear === 2024)!.reserves!.value).toBe(193646 * M);
+    expect([...met.annual, ...met.quarterly, met.ltm!].every((s) => s.reserves?.source.kind === "reported")).toBe(true);
+    // Aflac: the restated 2022 future policy benefits (88,241m) without the pre-LDTI unpaid claims; 2021 adds the two
+    // lines of the same pre-LDTI balance sheet, as before.
+    const afl = sectorOf(snapshot("AFL").sector, "insurer")!;
+    expect(afl.annual.find((s) => s.fiscalYear === 2022)!.reserves!.value).toBe(88241 * M);
+    expect(afl.annual.find((s) => s.fiscalYear === 2021)!.reserves!.source.kind).toBe("derived");
+    // Ameriprise: 242m in 2025 (10-K 0000820027-26-000011), and the twelve months to 2026-09-30 from the quarters.
+    const amp = sectorOf(snapshot("AMP").sector, "insurer")!;
+    expect(amp.annual.find((s) => s.fiscalYear === 2025)!.acquisitionCosts!.value).toBe(242 * M);
+    expect(amp.ltm!.acquisitionCosts!.value).toBe(245 * M);
   });
 
   it("life insurers' investments leave out their separate accounts (MetLife, Prudential, Principal)", () => {

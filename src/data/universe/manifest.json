@@ -547,7 +547,7 @@
    "state": "covered",
    "addedToIndex": "1999-05-28",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:09:57.231Z",
+   "capturedAt": "2026-12-11T08:50:38.482Z",
    "flags": [],
    "gates": {
     "history": {
@@ -1115,7 +1115,7 @@
    "state": "covered",
    "addedToIndex": "2005-10-03",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T07:41:14.430Z",
+   "capturedAt": "2026-12-11T08:50:39.637Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7169,7 +7169,7 @@
    "state": "covered",
    "addedToIndex": "1989-04-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:09:59.107Z",
+   "capturedAt": "2026-12-11T08:50:40.106Z",
    "flags": [],
    "gates": {
     "history": {
@@ -10428,7 +10428,7 @@
    "state": "covered",
    "addedToIndex": "2000-12-11",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T07:41:18.569Z",
+   "capturedAt": "2026-12-11T08:50:41.005Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12555,7 +12555,7 @@
    "state": "covered",
    "addedToIndex": "2002-07-22",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T07:41:19.791Z",
+   "capturedAt": "2026-12-11T08:50:42.162Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13092,7 +13092,7 @@
    "state": "covered",
    "addedToIndex": "2002-07-22",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T07:41:21.371Z",
+   "capturedAt": "2026-12-11T08:50:43.140Z",
    "flags": [],
    "gates": {
     "history": {
