@@ -83,6 +83,11 @@ export interface CompanyLens {
   review: string | null;
   /** True once the analyst's edits have recomputed the review reason (src/workspace/review.ts). */
   reviewEdited?: boolean;
+  /**
+   * True when the review is the stability or extremes check's alone (scripts/universe/stability.ts): a knife-edge or a
+   * headline far from the price, named with its driver. It is shown, but the lead method stays the one the figures give.
+   */
+  reviewKeepsLead?: boolean;
   /** A captive finance company whose statements consolidate the finance arm (Deere, GM, Caterpillar). */
   captiveFinance?: boolean;
   /**
@@ -121,7 +126,7 @@ export function headlineLens(lens: CompanyLens | null | undefined, figures: { lt
   if (lens?.managedCare) reasons.push("managed care is valued mainly on P/E");
   if (lens?.captiveFinance) reasons.push("a captive finance arm's lending and borrowing sit inside its consolidated figures, so its EBITDA is not the industrial business's alone");
   if (lens?.differentLens) reasons.push(`it is valued on a different lens: ${lowerFirst(lens.differentLens).replace(/\.$/, "")}`);
-  if (lens?.review) reasons.push(`its ${lens.reviewEdited ? "figures on the assumptions in use fail a check" : "default figures are under review"}: ${lowerFirst(lens.review).replace(/\.$/, "")}`);
+  if (lens?.review && !lens.reviewKeepsLead) reasons.push(`its ${lens.reviewEdited ? "figures on the assumptions in use fail a check" : "default figures are under review"}: ${lowerFirst(lens.review).replace(/\.$/, "")}`);
   if (figures.ltmEbitda !== null && figures.ltmEbitda < 0) reasons.push("EBITDA over the last twelve months is negative");
   if (figures.terminalShare !== null && figures.terminalShare > TERMINAL_SHARE_LIMIT) {
     reasons.push(`the DCF rests ${Math.round(figures.terminalShare * 100)}% on its terminal value`);

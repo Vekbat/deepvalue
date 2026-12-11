@@ -6,7 +6,7 @@
 
 import type { SheetCell, SheetColumn, SheetRow } from "@/components/ui/Sheet";
 import { latest, type HistoricalFinancials } from "@/engines/shared/financials";
-import { adjustmentTotal, RECURRING_CHARGE_RULE, type EbitdaAdjustments } from "@/workspace/adjustments";
+import { adjustmentTotal, RECURRING_CHARGE_RULE, RECURRING_LINES, type EbitdaAdjustments, type RecurringLine } from "@/workspace/adjustments";
 import { percent, type FigureKind } from "@/workspace/format";
 import type { WorkspaceInputs } from "@/workspace/model";
 import { setEbitdaAdjustment } from "@/workspace/store";
@@ -45,7 +45,7 @@ const SPECS: AdjustmentSpec[] = [
     field: "acquiredResearch",
     label: "Plus: acquired in-process R&D",
     basis:
-      "Starting value: in-process research and development bought outside a business combination and expensed, in the last twelve months, from the filings. Added back in full: it is the price of an asset bought (IFRS capitalises it), and its cash is counted with acquisitions in the cash flow. The DCF forecasts no acquisitions, so the cost is not counted twice.",
+      "Starting value: in-process research and development bought outside a business combination and expensed, in the last twelve months, from the filings. Added back as a one-off: it is the price of an asset bought (IFRS capitalises it), and its cash is counted with acquisitions in the cash flow. Where it recurs, as restructuring does, its median stays in EBITDA as the pipeline the business buys every year. The DCF forecasts no acquisitions, so the part added back is not counted twice.",
     optional: true,
   },
   { field: "disposalGains", label: "Less: gains on disposals", basis: "Starting value: gains on selling assets or businesses in the last twelve months, from the filings. A loss is negative, and so is added back." },
@@ -67,21 +67,27 @@ export const ACQUISITION_WARNING = "acquisition-since-year-end";
 const millionsText = (x: number): string => `${x.toLocaleString("en-US", { maximumFractionDigits: 0 })} million`;
 
 /**
- * The one-off rule as the page states it, for restructuring that recurs (RECURRING_CHARGE_RULE in
- * workspace/adjustments.ts): how many years booked it, the median kept in EBITDA, and the part added back.
+ * The one-off rule as the page states it, for restructuring or acquired in-process R&D that recurs
+ * (RECURRING_CHARGE_RULE in workspace/adjustments.ts): how many years booked it, the median kept in EBITDA, and the
+ * part added back.
  */
-export function recurringChargeText(defaults: EbitdaAdjustments): string | null {
-  const recurring = defaults.recurring?.restructuring;
+export function recurringChargeText(field: RecurringLine, defaults: EbitdaAdjustments): string | null {
+  const recurring = defaults.recurring?.[field];
   if (!recurring) return null;
+  const [name, charge] = field === "restructuring" ? ["Restructuring charges recur", "a restructuring charge"] : ["Acquired in-process R&D recurs", "acquired in-process R&D"];
   const kept = Math.min(recurring.filed, recurring.median);
-  return `Restructuring charges recur: booked in ${recurring.booked} of the last ${recurring.years} fiscal years. The one-off rule adds back a restructuring charge only where it does not recur (one booked in at least ${RECURRING_CHARGE_RULE.booked} of the last ${RECURRING_CHARGE_RULE.years} fiscal years recurs), so of the last twelve months' ${millionsText(recurring.filed)}, the five years' median of ${millionsText(kept)} stays in EBITDA as a cost the business bears every year and ${millionsText(Math.max(recurring.filed - recurring.median, 0))} above it is added back. Each fiscal year is adjusted the same way.`;
+  const floor = `${(RECURRING_CHARGE_RULE.materiality * 100).toFixed(1)}%`;
+  return `${name}: booked (at ${floor} of revenue or more) in ${recurring.booked} of the last ${recurring.years} fiscal years. The one-off rule adds back ${charge} only where it does not recur (one booked in at least ${RECURRING_CHARGE_RULE.booked} of the last ${RECURRING_CHARGE_RULE.years} fiscal years recurs), so of the last twelve months' ${millionsText(recurring.filed)}, the booked years' median of ${millionsText(kept)} stays in EBITDA as a cost the business bears every year and ${millionsText(Math.max(recurring.filed - recurring.median, 0))} above it is added back. Each fiscal year is adjusted the same way.`;
 }
 
-/** The notes the adjustments exhibit prints at its foot, marked on their rows: recurring restructuring, as the rule treats it. */
-export function recurringChargeNotes(defaults: EbitdaAdjustments): { field: "restructuring"; mark: string; text: string }[] {
+/** The notes the adjustments exhibit prints at its foot, marked on their rows: each recurring charge, as the rule treats it. */
+export function recurringChargeNotes(defaults: EbitdaAdjustments): { field: RecurringLine; mark: string; text: string }[] {
   if (!defaults.apply) return [];
-  const text = recurringChargeText(defaults);
-  return text ? [{ field: "restructuring", mark: "a", text }] : [];
+  const notes = RECURRING_LINES.flatMap((field) => {
+    const text = recurringChargeText(field, defaults);
+    return text ? [{ field, text }] : [];
+  });
+  return notes.map((note, i) => ({ ...note, mark: "abcdefghijklmnopqrstuvwxyz"[i]! }));
 }
 
 /** For the restructuring and impairment lines: the charges left out because a quarter's operating income did not bear them. */
@@ -94,8 +100,12 @@ function belowTheLine(field: AdjustmentSpec["field"], defaults: EbitdaAdjustment
       .join("; ");
     return ` Taken off: ${quarters}. A jump that size in one quarter, not shared by the same quarter a year earlier, is a gain the filings do not tag as one, not the business's run rate; set this to zero to keep it.`;
   }
+  if (field === "acquiredResearch") {
+    const recurring = recurringChargeText("acquiredResearch", defaults);
+    return recurring ? ` ${recurring}` : "";
+  }
   if (field !== "restructuring" && field !== "impairment") return "";
-  const recurring = field === "restructuring" ? recurringChargeText(defaults) : null;
+  const recurring = field === "restructuring" ? recurringChargeText("restructuring", defaults) : null;
   const outside = defaults.outsideOperatingIncome ?? [];
   if (outside.length === 0) return recurring ? ` ${recurring}` : "";
   const pct = (x: number): string => `${(x * 100).toFixed(0)}%`;
@@ -120,7 +130,7 @@ export function ebitdaAdjustmentRows(
   const total = adjustmentTotal(adjustments);
   const adjusted = reported !== null ? reported + total : null;
 
-  // A recurring charge is added back only above its five-year median: its row says so and is marked to the note.
+  // A recurring charge is added back only above its median: its row says so and is marked to the note.
   const notes = adjustments.apply ? recurringChargeNotes(defaults.ebitdaAdjustments) : [];
   const editable = (spec: AdjustmentSpec): SheetRow => {
     const value = adjustments[spec.field] ?? 0;

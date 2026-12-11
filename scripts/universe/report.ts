@@ -25,6 +25,8 @@ import { dataGates, inputChecks, outputChecks, reviewReason, type CheckFailure }
 import { DEMO_DIR, readManifest, writeManifest, type GateResult, type ManifestEntry } from "./manifest";
 import { kindDataGates } from "./kindGates";
 import { kindModel, sectorKindOf } from "./kindModel";
+import { extremeReason, headlineOf, knifeEdge, knifeEdgeReason, type Headline, type KnifeEdge } from "./stability";
+import type { CompanyLens } from "../../src/workspace/lens";
 
 export { dataGates, inputChecks, outputChecks };
 
@@ -156,7 +158,30 @@ export interface Finding {
   review?: CheckFailure[];
   /** Why the company is valued on a different lens, for a covered-different-lens company. */
   lens?: string;
+  /** The headline the page leads with, for an open operating company. */
+  headline?: Headline & { price: number | null };
+  /** The stability check's largest move over 15%, when there is one. */
+  knifeEdge?: KnifeEdge;
+  /** The headline outside a third to three times the price: its driver, in one line. */
+  extreme?: string;
 }
+
+/**
+ * The lens as this run has just set the company's state: the app reads the last report's, which may differ. A review
+ * that is the stability or extremes check's alone leaves the lead method as it is.
+ */
+const lensFor =
+  (entry: ManifestEntry) =>
+  (base: CompanyLens | undefined): CompanyLens | undefined => {
+    if (!base) return base;
+    const kindKnown = base.utility || base.managedCare || Boolean(base.captiveFinance);
+    return {
+      ...base,
+      review: entry.state === "covered-with-review" ? (entry.review ?? null) : null,
+      reviewKeepsLead: entry.state === "covered-with-review" && entry.reviewKeepsLead === true,
+      differentLens: entry.state === "covered-different-lens" && !kindKnown ? (entry.review ?? entry.reason ?? entry.note ?? null) : null,
+    };
+  };
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
@@ -227,6 +252,7 @@ async function main(): Promise<void> {
     const statementFaults = checks.filter((c) => INPUT_CODES.has(c.code) && c.code !== "capexAndDa");
     delete entry.review;
     delete entry.lens;
+    delete entry.reviewKeepsLead;
     if (open && lens) {
       entry.state = "covered-different-lens";
       entry.lens = lens;
@@ -237,12 +263,36 @@ async function main(): Promise<void> {
       entry.review = reviewReason(checks)!;
     }
 
+    // The headline the page leads with: how far a classification threshold or the charges added back move it (a
+    // knife-edge), and its distance from the price (stability.ts). Either puts an open company under review with the
+    // figure named; the lead method stays the one the figures give. A company on a different lens keeps its lens, and
+    // both are listed in the findings.
+    let headline: Finding["headline"];
+    let edge: KnifeEdge | null = null;
+    let extreme: string | null = null;
+    if (entry.state.startsWith("covered") && model.gate.pass) {
+      const lensNow = lensFor(entry);
+      const base = await headlineOf(snapshot, lensNow);
+      headline = { ...base, price: snapshot.quote?.price ?? null };
+      edge = await knifeEdge(snapshot, base, lensNow);
+      const dcfReason = model.output.find((check) => check.code === "dcfToPrice")?.reason ?? null;
+      extreme = extremeReason(base, snapshot.quote?.price ?? null, dcfReason);
+      const reasons = [...(edge ? [knifeEdgeReason(edge)] : []), ...(extreme && !entry.review?.includes(extreme) ? [extreme] : [])];
+      if (reasons.length > 0 && (entry.state === "covered" || entry.state === "covered-with-notes")) {
+        entry.state = "covered-with-review";
+        entry.review = reasons.join(" ");
+        entry.reviewKeepsLead = true;
+      } else if (reasons.length > 0 && entry.state === "covered-with-review") {
+        entry.review = `${entry.review} ${reasons.join(" ")}`;
+      }
+    }
+
     for (const k of failed) gateFailures.set(k, (gateFailures.get(k) ?? 0) + 1);
     for (const f of flags) {
       const kind = f.replace(/\(.*?\)/g, "").replace(/(?<![a-z])-?\d[\d.,]*%?x?/g, "#").replace(/\s+/g, " ").trim();
       flagCounts.set(kind, (flagCounts.get(kind) ?? 0) + 1);
     }
-    if (failed.length || flags.length || checks.length || entry.lens) {
+    if (failed.length || flags.length || checks.length || entry.lens || edge || extreme || headline) {
       findings.push({
         ticker: entry.ticker,
         name: entry.name,
@@ -251,6 +301,9 @@ async function main(): Promise<void> {
         flags,
         ...(checks.length ? { review: checks } : {}),
         ...(entry.lens ? { lens: entry.lens } : {}),
+        ...(headline ? { headline } : {}),
+        ...(edge ? { knifeEdge: edge } : {}),
+        ...(extreme ? { extreme } : {}),
       });
     }
   }
@@ -287,6 +340,12 @@ async function main(): Promise<void> {
   const lensed = findings.filter((f) => f.lens);
   console.log(`\nOn a different lens: ${lensed.length}`);
   for (const f of lensed) console.log(`  ${f.ticker.padEnd(6)} ${f.lens}${f.review?.length ? ` [checks: ${f.review.map((r) => r.code).join(", ")}]` : ""}`);
+  const edges = findings.filter((f) => f.knifeEdge);
+  console.log(`\nKnife-edges: ${edges.length}`);
+  for (const f of edges) console.log(`  ${f.ticker.padEnd(6)} ${state(f.ticker).padEnd(22)} ${knifeEdgeReason(f.knifeEdge!)}`);
+  const extremes = findings.filter((f) => f.extreme);
+  console.log(`\nHeadlines outside a third to three times the price: ${extremes.length}`);
+  for (const f of extremes) console.log(`  ${f.ticker.padEnd(6)} ${state(f.ticker).padEnd(22)} ${f.extreme}`);
   console.log("\nCompanies failing a data gate:");
   for (const f of findings) {
     const data = Object.entries(f.failures).filter(([k]) => k !== "price");

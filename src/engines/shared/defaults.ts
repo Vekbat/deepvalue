@@ -12,6 +12,7 @@
 // is handled the same way: whatever its lines do not explain goes to "other".
 // =============================================================================
 
+import { scaled } from "./thresholds";
 import { latest, type Amount, type BalanceSheet, type CashFlowStatement, type HistoricalFinancials, type IncomeStatement } from "./financials";
 import {
   ebitdaMarginForYear,
@@ -72,6 +73,13 @@ export interface SharedDefaultOptions {
    * measured from this year on.
    */
   restatedFrom?: { fiscalYear: number; why: string } | null;
+  /**
+   * The history the classification tests read (workspace/adjustments.ts, classificationFinancials): the same periods
+   * with every restructuring and acquired R&D charge added back in full. A one-off year and a company turned profitable
+   * are judged on it, so the median the recurrence test keeps in EBITDA cannot move a year across a line; the margins
+   * projected stay those of the financials valued. Absent: the financials valued are read for both.
+   */
+  classification?: HistoricalFinancials;
 }
 
 /** Years of history averaged for margins and ratios. */
@@ -271,9 +279,11 @@ export const ONE_OFF_REVENUE_MOVE = 0.1;
 function isOneOff(year: YearRatios, prior: YearRatios, others: YearRatios[]): boolean {
   if (others.length < 2 || !(prior.revenue > 0)) return false;
   const typical = median(others.map(ratioEbitdaMargin));
-  const gap = Math.max(ONE_OFF_MARGIN_GAP, Math.abs(typical) * 0.5);
-  return ratioEbitdaMargin(year) < typical - gap && Math.abs(year.revenue / prior.revenue - 1) < ONE_OFF_REVENUE_MOVE;
+  return ratioEbitdaMargin(year) < typical - oneOffGap(typical) && Math.abs(year.revenue / prior.revenue - 1) < scaled("oneOffRevenueMove", ONE_OFF_REVENUE_MOVE);
 }
+
+/** How far below the others' median a one-off year's margin sits at least: ten points, or half the median if more. */
+const oneOffGap = (typical: number): number => scaled("oneOffMarginGap", Math.max(ONE_OFF_MARGIN_GAP, Math.abs(typical) * 0.5));
 
 /**
  * The fiscal years that carried a one-off, among at least three: a collapse the periods either side of it do not share
@@ -286,7 +296,7 @@ function oneOffYears(years: YearRatios[], ltm: YearRatios | null): YearRatios[] 
     const others = years.filter((other) => other !== year);
     if (!isOneOff(year, years[i - 1] ?? years[i + 1]!, others)) return false;
     const typical = median(others.map(ratioEbitdaMargin));
-    const near = (period: YearRatios): boolean => Math.abs(ratioEbitdaMargin(period) - typical) <= Math.max(ONE_OFF_MARGIN_GAP, Math.abs(typical) * 0.5);
+    const near = (period: YearRatios): boolean => Math.abs(ratioEbitdaMargin(period) - typical) <= oneOffGap(typical);
     const before = years[i - 1];
     const after = years[i + 1] ?? ltm;
     return after !== null && near(after) && (before === undefined || near(before));
@@ -344,7 +354,7 @@ export function upsideOneOff(financials: HistoricalFinancials): UpsideOneOff | n
     return sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
   })();
   if (!(median > 0)) return null;
-  const threshold = Math.max(median * UPSIDE_MARGIN_MULTIPLE, median + UPSIDE_MARGIN_GAP);
+  const threshold = Math.max(median * scaled("upsideMarginMultiple", UPSIDE_MARGIN_MULTIPLE), median + UPSIDE_MARGIN_GAP);
   const above = (margin: number | null): boolean => margin !== null && margin > threshold;
   const latestYear = financials.annual.incomeStatements.at(-1)!;
   const ltm = financials.ltm.incomeStatement;
@@ -567,18 +577,38 @@ export function generateSharedOperatingDefaults(
       : null;
   if (ltmRatios) ltmRatios.label = "the last twelve months";
 
+  // The classification tests (a one-off year, a company turned profitable) read each period with every restructuring
+  // and acquired R&D charge added back in full (options.classification), so the median the recurrence test keeps in
+  // the margins valued cannot move a period across one of their lines. Each period valued maps to its own.
+  const classified = new Map<YearRatios, YearRatios>();
+  if (options.classification) {
+    const source = options.classification;
+    const cashFlows = new Map(source.annual.cashFlowStatements.map((s) => [s.fiscalYear, s]));
+    for (const year of measured) {
+      const statement = source.annual.incomeStatements.find((s) => `FY${s.fiscalYear}` === year.label);
+      const periodRatios = statement ? yearRatios(statement, cashFlows.get(statement.fiscalYear)) : null;
+      if (periodRatios) classified.set(year, periodRatios);
+    }
+    const ltmSource = source.ltm.incomeStatement;
+    const ltmClassified = ltmRatios && ltmSource ? yearRatios(ltmSource, source.ltm.cashFlowStatement ?? undefined) : null;
+    if (ltmRatios && ltmClassified) classified.set(ltmRatios, { ...ltmClassified, label: ltmRatios.label });
+  }
+  const cls = (period: YearRatios): YearRatios => classified.get(period) ?? period;
+
   // A year whose EBITDA margin collapsed while its revenue held level carried a one-off charge the filings did not tag
   // (3M's 2023 litigation settlements), not the business's run rate. It is left out of the averages and the cycle test.
-  const oneOffs = oneOffYears(measured, ltmRatios);
+  const measuredCls = measured.map(cls);
+  const oneOffsCls = oneOffYears(measuredCls, ltmRatios && cls(ltmRatios));
+  const oneOffs = measured.filter((_, i) => oneOffsCls.includes(measuredCls[i]!));
   const ratios = measured.filter((year) => !oneOffs.includes(year));
   if (oneOffs.length > 0) {
-    const others = ratios.map(ratioEbitdaMargin).sort((x, y) => x - y);
+    const others = ratios.map((year) => ratioEbitdaMargin(cls(year))).sort((x, y) => x - y);
     note(
       "margins",
-      `${oneOffs.map((year) => `${year.label} (EBITDA margin ${(ratioEbitdaMargin(year) * 100).toFixed(1)}%)`).join(" and ")} ${oneOffs.length === 1 ? "is" : "are"} left out of the margins and the cycle test: against a median of ${(median(others) * 100).toFixed(1)}% in the other years, the margin collapsed while revenue held level, and came back where there is a later year: a one-off charge such as a settlement or a write-down the filings did not tag, not the business's run rate.`,
+      `${oneOffs.map((year) => `${year.label} (EBITDA margin ${(ratioEbitdaMargin(cls(year)) * 100).toFixed(1)}%)`).join(" and ")} ${oneOffs.length === 1 ? "is" : "are"} left out of the margins and the cycle test: against a median of ${(median(others) * 100).toFixed(1)}% in the other years, the margin collapsed while revenue held level, and came back where there is a later year: a one-off charge such as a settlement or a write-down the filings did not tag, not the business's run rate.`,
     );
   }
-  const ltmOneOff = ltmRatios !== null && ratios.length >= 2 && isOneOff(ltmRatios, ratios.at(-1)!, ratios);
+  const ltmOneOff = ltmRatios !== null && ratios.length >= 2 && isOneOff(cls(ltmRatios), cls(ratios.at(-1)!), ratios.map(cls));
   // The mirror: a starting period whose margin jumped for a one-off gain the filings did not tag (upsideOneOff).
   const upside = upsideOneOff(financials);
   let upsideApplied: UpsideOneOff | null = null;
@@ -607,8 +637,8 @@ export function generateSharedOperatingDefaults(
     const peakOf = (year: YearRatios, fall: number): boolean =>
       ratios.length + oneOffs.length >= cycleYears &&
       fiveYear.operating > 0 &&
-      year.operating > fiveYear.operating * PEAK_MARGIN_MULTIPLE &&
-      fall >= year.operating * CYCLE_FALL_SHARE;
+      year.operating > fiveYear.operating * scaled("peakMarginMultiple", PEAK_MARGIN_MULTIPLE) &&
+      fall >= year.operating * scaled("cycleFallShare", CYCLE_FALL_SHARE);
     const fiscalFall = fallWithin(ratios.slice(0, -1));
     const fiscalPeak = peakOf(ratios[ratios.length - 1]!, fiscalFall);
     const ltmFall = fallWithin(ratios);
@@ -629,8 +659,8 @@ export function generateSharedOperatingDefaults(
       !ltmOneOff &&
       ratios.length + oneOffs.length >= cycleYears &&
       averageEbitda > 0 &&
-      ebitdaOf(ltmRatios) >= averageEbitda * COMMODITY_SPIKE_MULTIPLE &&
-      ebitdaFall >= COMMODITY_CYCLE_FALL;
+      ebitdaOf(ltmRatios) >= averageEbitda * scaled("commoditySpikeMultiple", COMMODITY_SPIKE_MULTIPLE) &&
+      ebitdaFall >= scaled("commodityCycleFall", COMMODITY_CYCLE_FALL);
 
     // An upside one-off, where no peak or price spike already keeps the starting period out: the twelve months give way
     // to the latest fiscal year; a latest fiscal year with none past it leaves the averages, as a collapse year does.
@@ -647,6 +677,9 @@ export function generateSharedOperatingDefaults(
     }
     const latestMargin = ratioEbitdaMargin(latestYear);
     const averageMargin = ratioEbitdaMargin(threeYear);
+    // The turned-profitable test reads the same periods with every charge in full (cls), as the one-off test does.
+    const classifiedLatest = ratioEbitdaMargin(latestYear === threeYear ? meanOf(recent.map(cls)) : cls(latestYear));
+    const classifiedAverage = ratioEbitdaMargin(meanOf(recent.map(cls)));
     longRun = threeYear;
     start = latestYear;
     if (upsideApplied) {
@@ -682,7 +715,11 @@ export function generateSharedOperatingDefaults(
     // A company that has just turned profitable: the average carries the loss years into every projected
     // year. When the averaged EBITDA margin is negative, or under a quarter of the latest's, while the
     // latest is positive, the cost structure is the latest's throughout (capital spending stays averaged).
-    else if (recent.length > 1 && latestMargin > 0 && (averageMargin <= 0 || averageMargin < latestMargin * LATEST_MARGIN_SHARE)) {
+    else if (
+      recent.length > 1 &&
+      classifiedLatest > 0 &&
+      (classifiedAverage <= 0 || classifiedAverage < classifiedLatest * scaled("latestMarginShare", LATEST_MARGIN_SHARE))
+    ) {
       start = { ...latestYear, capex: threeYear.capex };
       longRun = start;
       note(

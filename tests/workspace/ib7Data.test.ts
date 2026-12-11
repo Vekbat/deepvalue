@@ -21,20 +21,16 @@ const open = async (ticker: string) => {
 describe("the rating floor (item 1)", () => {
   it("rates DuPont Baa2/BBB on its last twelve months' EBITDA cover, after the Qnity spin-off cut its debt", async () => {
     const { data } = await open("DD");
-    // Its restructuring recurs (booked in each of five years), so the 61m median stays in EBITDA: cover just under 8x.
-    expect(data.defaults.dcf.creditRating).toMatchObject({ rating: "Baa2/BBB", cappedFrom: "B3/B-", ebitdaCoverPeriod: "the last twelve months" });
-    expect(data.defaults.dcf.creditRating?.ebitdaCover).toBeGreaterThan(7.5);
+    expect(data.defaults.dcf.creditRating).toMatchObject({ rating: "Baa2/BBB", cappedFrom: "B2/B", ebitdaCoverPeriod: "the last twelve months" });
+    expect(data.defaults.dcf.creditRating?.ebitdaCover).toBeGreaterThan(8);
   });
 
-  it("rates Stanley Black & Decker and Albemarle Baa2/BBB on the latest period, and Solventum on neither", async () => {
-    const albemarle = await open("ALB");
-    expect(albemarle.data.defaults.dcf.creditRating?.rating).toBe("Baa2/BBB");
-    expect(albemarle.data.defaults.dcf.creditRating?.ebitdaCoverPeriod).toBe("the last twelve months");
-    // Stanley Black & Decker's restructuring recurs, so its median stays in EBITDA: its cover no longer holds the floor,
-    // and its leverage on the twelve months does.
-    const stanley = (await open("SWK")).data.defaults.dcf.creditRating;
-    expect(stanley?.rating).toBe("Baa2/BBB");
-    expect(stanley?.leverage).toBeLessThan(3);
+  it("rates Stanley Black & Decker and Albemarle Baa2/BBB on the latest period's cover, and Solventum on neither", async () => {
+    for (const ticker of ["SWK", "ALB"]) {
+      const { data } = await open(ticker);
+      expect(data.defaults.dcf.creditRating?.rating, ticker).toBe("Baa2/BBB");
+      expect(data.defaults.dcf.creditRating?.ebitdaCoverPeriod, ticker).toBe("the last twelve months");
+    }
     // Solventum: EBITDA covers interest 3.8x over the twelve months, and net debt is 4.9 times it, on the figures filed.
     // Neither floor holds on the twelve months; it is held at Baa2/BBB on the forecast's year one (ib8Improvements).
     const solventum = await open("SOLV");

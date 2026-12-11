@@ -52,7 +52,7 @@ import {
   type SharedOperatingAssumptions,
 } from "@/engines/shared/projections";
 
-import { adjustedFinancials, defaultEbitdaAdjustments, type EbitdaAdjustments } from "./adjustments";
+import { adjustedFinancials, classificationFinancials, defaultEbitdaAdjustments, type EbitdaAdjustments } from "./adjustments";
 import { industrialDebt, minorityClaim, shareCount, type ShareCount } from "./capital";
 import { CAPTIVE_LBO_REASON, isCaptiveFinance, isConsolidatedCaptive } from "./lens";
 import { startingPeers } from "./peers";
@@ -1049,7 +1049,9 @@ export function defaultInputs(
   const ebitdaAdjustments = defaultEbitdaAdjustments(financials);
   const adjusted = adjustedFinancials(financials, ebitdaAdjustments);
   const usdPerUnit = ROUGH_USD[financials.currency.toUpperCase()] ?? null;
-  const { assumptions: shared, notes, fieldNotes } = generateSharedOperatingDefaults(adjusted, { usdPerUnit, ...(options.operating ?? {}) });
+  // The classification tests read the history with every charge added back in full (classificationFinancials).
+  const classification = classificationFinancials(financials);
+  const { assumptions: shared, notes, fieldNotes } = generateSharedOperatingDefaults(adjusted, { usdPerUnit, ...(options.operating ?? {}), classification });
   if (!quote) {
     notes.push(NO_PRICE_NOTE);
   }

@@ -64,8 +64,7 @@ describe("one-off gains out of EBITDA (item 3)", () => {
   it("takes General Mills' 1,049m yogurt gain out of fiscal 2026", async () => {
     const { financials } = await open("GIS");
     const fy2026 = financials.annual.incomeStatements.find((s) => s.fiscalYear === 2026)!;
-    // 3,215m: its restructuring recurs (booked in four of five years), so the 74m median stays in EBITDA.
-    expect(fy2026.ebitda! / M).toBeCloseTo(3_215, -1);
+    expect(fy2026.ebitda! / M).toBeCloseTo(3_289, -1);
   });
 
   it("takes Ingersoll Rand's and Medtronic's quarter of gains off their twelve months", async () => {

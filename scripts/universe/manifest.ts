@@ -60,7 +60,7 @@ export async function writeManifest(manifest: Manifest): Promise<void> {
   const index: UniverseIndex = {
     description: manifest.description,
     asOf: manifest.asOf,
-    entries: manifest.entries.map(({ ticker, name, cik, sic, group, gicsSector, state, reason, note, review, lens, featured }) => ({
+    entries: manifest.entries.map(({ ticker, name, cik, sic, group, gicsSector, state, reason, note, review, reviewKeepsLead, lens, featured }) => ({
       ticker,
       name,
       cik,
@@ -74,6 +74,8 @@ export async function writeManifest(manifest: Manifest): Promise<void> {
       // Why a company's figures need review, in one line naming the driver. A company on a different lens keeps the
       // reason when its statements themselves failed a check.
       ...(review && (state === "covered-with-review" || state === "covered-different-lens") ? { review } : {}),
+      // A review that is the stability or extremes check's alone, which leaves the lead method as it is.
+      ...(review && reviewKeepsLead && state === "covered-with-review" ? { reviewKeepsLead } : {}),
       // Why a company is valued on a different lens than the DCF.
       ...(lens && state === "covered-different-lens" ? { lens } : {}),
       ...(featured ? { featured } : {}),

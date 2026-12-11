@@ -35,5 +35,6 @@ export function liveReview(
   const reasons = [...ltmBasisChecks({ warnings, ltm: financials.ltm, quarterly: financials.quarterly }), ...inputChecks(financials), ...startingValueChecks(fieldNotes), ...outputChecks({ results, quote })]// The checks speak of "the default DCF"; once the analyst has edited, it is their DCF.
     .map((check) => check.reason.replace(/\.$/, "").replace(/\bThe default DCF\b/g, "The DCF on the assumptions in use"));
   const review = reasons.length > 0 ? `${reasons.join("; ")}.` : null;
-  return review === lens.review ? lens : { ...lens, review, reviewEdited: true };
+  // A recomputed reason comes from the checks, which move the lead as any check does.
+  return review === lens.review ? lens : { ...lens, review, reviewEdited: true, reviewKeepsLead: false };
 }

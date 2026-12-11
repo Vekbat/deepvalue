@@ -43,6 +43,8 @@ export interface UniverseEntry {
   note?: string;
   /** For a covered-with-review company: why its figures need review, in one plain sentence naming the driver. */
   review?: string;
+  /** True when the review is the stability or extremes check's alone: shown, without moving the lead method. */
+  reviewKeepsLead?: boolean;
   /** For a covered-different-lens company: why the DCF is not its main lens, in one plain sentence. */
   lens?: string;
   /** One of the 25 companies with hand-picked peers and golden tests. */

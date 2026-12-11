@@ -250,6 +250,7 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
     utility: isUtility(entry?.gicsSector),
     managedCare,
     review: state === "covered-with-review" ? (entry?.review ?? null) : null,
+    ...(state === "covered-with-review" && entry?.reviewKeepsLead ? { reviewKeepsLead: true } : {}),
     captiveFinance: captive,
     differentLens: state === "covered-different-lens" && !kindKnown ? (entry?.review ?? entry?.reason ?? entry?.note ?? null) : null,
   };
