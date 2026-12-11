@@ -21,6 +21,7 @@ import type { CompanyFinancials, SourcedBalanceSheet, SourcedIncomeStatement, So
 import type { MarketQuote } from "@/data/providers/types";
 import { amount, sectorOf, type SectorStatement, type SegmentLine } from "@/data/sector";
 import { median, peerRange, type PeerRange } from "@/engines/equity";
+import { percentile } from "@/engines/shared/statistics";
 import type { ValuationRange } from "@/engines/football/engine";
 import {
   feeBusinessLbo,
@@ -153,6 +154,10 @@ export interface BenchmarkGroup {
   leaveOutWhere?: { figure: string; why: (ticker: string) => string };
   /** What a peer's figure carries that the parts do not count, by ticker: shown beside its figure wherever it is read. */
   caveats?: Record<string, string>;
+  /** Peers named and left out of the median, each with why: their saved figure is read and shown, with the median they would give. */
+  excluded?: Record<string, string>;
+  /** Show the lower quartile beside the median, and the value per share at it. */
+  lowerQuartileBeside?: boolean;
 }
 
 /**
@@ -246,6 +251,12 @@ export const BENCHMARK_GROUPS: Record<BenchmarkId, BenchmarkGroup> = {
     minimum: 3,
     why: "Berkshire's manufacturing businesses (industrial products, building products, consumer products) against diversified industrials with a similar spread of castings, " +
       "machinery, chemicals and building products, not the premium single-niche makers (Nordson, Parker, Grainger); editable.",
+    excluded: {
+      HON:
+        "HON is left out: its saved EV/EBITDA divides an enterprise value after the Aerospace spin-off (2026-06-29) by twelve months' EBITDA that still includes Aerospace, " +
+        "so it is not a multiple of the business priced, until its twelve months are built from continuing operations",
+    },
+    lowerQuartileBeside: true,
   },
   lifeInsurersEarnings: {
     id: "lifeInsurersEarnings",
@@ -286,7 +297,7 @@ const BENCHMARK_OF: Partial<Record<PartRole, BenchmarkId>> = {
 export type PartsContext = KindContext;
 
 /** Every ticker the defaults read a figure from; the spec names them so the loader hands their saved figures over. */
-export const PARTS_BENCHMARK_TICKERS: string[] = [...new Set(Object.values(BENCHMARK_GROUPS).flatMap((group) => group.tickers))];
+export const PARTS_BENCHMARK_TICKERS: string[] = [...new Set(Object.values(BENCHMARK_GROUPS).flatMap((group) => [...group.tickers, ...Object.keys(group.excluded ?? {})]))];
 
 export interface BenchmarkReading {
   group: BenchmarkGroup;
@@ -299,6 +310,10 @@ export interface BenchmarkReading {
   basis: string;
   /** Peers with a figure left out of the median, and why (other than the company itself). */
   leftOut: { ticker: string; why: string }[];
+  /** The lower quartile of the peers' figures (QUARTILE.INC), where a median is taken. */
+  lowerQuartile: number | null;
+  /** The median with the group's named exclusions put back, and their figures; null where none is excluded or saved. */
+  withExcluded: { median: number; values: { ticker: string; value: number }[] } | null;
   /** The lowest and highest of the peers' figures, and the spread (high ÷ low − 1); null with none. */
   range: { low: number; high: number; spread: number } | null;
   /** The basis without the peers left out, and why they are, for a reading that falls back to another. */
@@ -314,6 +329,16 @@ export function readBenchmark(id: BenchmarkId, context: KindContext | null): Ben
   const values: BenchmarkReading["values"] = [];
   const leftOut: BenchmarkReading["leftOut"] = [];
   const self = (context?.ticker ?? "").toUpperCase().replace(".", "-");
+  const figureOf = (ticker: string): number | null => {
+    const saved = reference?.benchmarks?.[ticker]?.figures[group.figure] ?? reference?.peerFigures?.[ticker]?.figures[group.figure] ?? null;
+    return typeof saved === "number" && Number.isFinite(saved) && saved > 0 ? saved : null;
+  };
+  const excludedValues: { ticker: string; value: number }[] = [];
+  for (const [ticker, why] of Object.entries(group.excluded ?? {})) {
+    const value = figureOf(ticker);
+    if (value !== null) excludedValues.push({ ticker, value });
+    leftOut.push({ ticker, why: value !== null ? `${why} (its ${group.figureLabel} ${two(value)}x)` : why });
+  }
   for (const ticker of group.tickers) {
     if (group.leaveOut && ticker === self) continue;
     const benchmark = reference?.benchmarks?.[ticker];
@@ -329,6 +354,10 @@ export function readBenchmark(id: BenchmarkId, context: KindContext | null): Ben
     values.push({ ticker, value: saved, from: "saved", priceAsOf });
   }
   const mid = values.length >= group.minimum ? median(values.map((x) => x.value)) : null;
+  const sorted = values.map((x) => x.value).sort((a, b) => a - b);
+  const lowerQuartile = mid !== null ? percentile(sorted, 0.25) : null;
+  const midWith = mid !== null && excludedValues.length ? median([...sorted, ...excludedValues.map((x) => x.value)]) : null;
+  const withExcluded = midWith !== null ? { median: midWith, values: excludedValues } : null;
   const multiple = mid !== null ? mid * group.scale : null;
   const listed = values.map((x) => `${x.ticker} ${two(x.value)}x`).join(", ");
   const dates = [...new Set(values.map((x) => x.priceAsOf).filter((d): d is string => !!d))].sort();
@@ -337,10 +366,11 @@ export function readBenchmark(id: BenchmarkId, context: KindContext | null): Ben
     mid === null
       ? `Fewer than ${group.minimum} ${group.label.toLowerCase()} have a saved ${group.figureLabel}${values.length ? ` (${listed})` : ""}`
       : `${group.scale !== 1 ? `${group.scale} × ` : ""}the median ${group.figureLabel} of ${values.length} ${group.label.toLowerCase()}, ${two(mid)}x (${listed}${dated})`;
-  const leftWords = leftOut.length ? `; ${leftOut.map((x) => x.why).join("; ")}` : "";
+  const withWords = withExcluded ? `; with ${withExcluded.values.map((x) => x.ticker).join(" and ")} the median would be ${two(withExcluded.median)}x` : "";
+  const leftWords = leftOut.length ? `; ${leftOut.map((x) => x.why).join("; ")}${withWords}` : "";
   const figures = values.map((x) => x.value);
   const range = figures.length ? { low: Math.min(...figures), high: Math.max(...figures), spread: Math.max(...figures) / Math.min(...figures) - 1 } : null;
-  return { group, values, median: mid, multiple, basis: `${basis}${leftWords}`, leftOut, range, core: basis, leftWords };
+  return { group, values, median: mid, multiple, basis: `${basis}${leftWords}`, leftOut, lowerQuartile, withExcluded, range, core: basis, leftWords };
 }
 
 /** The peers' figures as a range, each with what it carries, where a group falls short of its minimum and is shown beside the one in use. */
@@ -827,6 +857,9 @@ export function partDefault(plan: PartPlan, context: KindContext | null): { sett
       note += ` ${plan.role === "feeEarnings" ? "FRE multiple" : reading.group.figureLabel} ${times(reading.multiple)}: ${reading.basis}.`;
       const beside = reading.group.id !== plan.benchmark ? rangeWords(readBenchmark(plan.benchmark, context)) : "";
       if (beside) note += ` ${beside}`;
+      if (reading.group.lowerQuartileBeside && reading.lowerQuartile !== null) {
+        note += ` Beside it, not used: their lower quartile, ${times(reading.lowerQuartile * reading.group.scale)} (the value per share at it is shown with the peers).`;
+      }
     } else if (plan.role === "ownedInsurer") {
       settings.multiple = INSURER_FALLBACK_MULTIPLE;
       note += ` ${reading.basis}: book, no premium (1.00x), until they are saved (the insurer kind saves them; this default reads them once saved).`;
@@ -1073,6 +1106,8 @@ export interface PartsPeerMultiples {
   used: number | null;
   /** Shown beside the reading in use, for reference; not used. */
   reference?: boolean;
+  /** Where the group shows its lower quartile: the value per share with this part on it, the other settings as they are, beside the value on the multiple in use. */
+  atLowerQuartile?: { multiple: number; perShare: number | null; inUse: number | null } | null;
 }
 
 export interface PartsFeeLbo {
@@ -1260,6 +1295,24 @@ export function gridRange(grid: PartsGrid | null): { low: number | null; high: n
   return cells.length ? { low: Math.min(...cells), high: Math.max(...cells) } : { low: null, high: null };
 }
 
+/** The value per share with one part on the given multiple, every other setting as it is. */
+function lowerQuartileValue(
+  company: CompanyFinancials,
+  plan: PartsPlan,
+  settings: PartsSettings,
+  context: KindContext,
+  partId: string,
+  multiple: number,
+  valuation: PartsResult<FigureSource>,
+): { multiple: number; perShare: number | null; inUse: number | null } {
+  const parts = plan.parts.map((p) => {
+    const s = settingsFor(p, settings, context);
+    return p.id === partId ? { ...s, multiple } : s;
+  });
+  const at = valueParts(engineInput(company, plan, { ...settings, parts }, context));
+  return { multiple, perShare: at.bridge.perShare, inUse: valuation.bridge.perShare };
+}
+
 function evaluateParts(company: CompanyFinancials, quote: MarketQuote | null, settings: PartsSettings, context: KindContext): PartsResults {
   const ticker = context.ticker || company.identity.ticker;
   const plan = partsPlan(company, settings.family);
@@ -1287,6 +1340,24 @@ function evaluateParts(company: CompanyFinancials, quote: MarketQuote | null, se
   const bridge = plan.statement ? investmentsBridge(ticker, plan.statement) : null;
   if (bridge && !bridge.ties) notes.push(`${bridge.summary} Until it does, ${ticker} is not shipped (pending).`);
   if (bridge?.cashNote) notes.push(bridge.cashNote);
+  const peerMultiples: PartsPeerMultiples[] = plan.parts
+    .filter((p) => p.benchmark)
+    .flatMap((p) => {
+      const used = settingsFor(p, settings, context).multiple;
+      const reading = startingReading(p.benchmark!, context);
+      // Beside the group in use: the reference group, or, where the part fell back to it, its own group's figures as a range.
+      const shownBeside = reading.group.id !== p.benchmark ? p.benchmark! : BENCHMARK_GROUPS[p.benchmark!].reference;
+      const beside = shownBeside && reading.group.id !== shownBeside ? [{ partId: p.id, reading: readBenchmark(shownBeside, context), used: null, reference: true }] : [];
+      const atLowerQuartile = reading.group.lowerQuartileBeside && reading.lowerQuartile !== null ? lowerQuartileValue(company, plan, settings, context, p.id, reading.lowerQuartile * reading.group.scale, valuation) : null;
+      return [{ partId: p.id, reading, used, ...(atLowerQuartile ? { atLowerQuartile } : {}) }, ...beside];
+    });
+  for (const pm of peerMultiples) {
+    const lq = pm.atLowerQuartile;
+    if (lq && finite(lq.perShare) && finite(lq.inUse)) {
+      const part = plan.parts.find((p) => p.id === pm.partId)?.label ?? pm.partId;
+      notes.push(`At the ${pm.reading.group.label.toLowerCase()}' lower quartile, ${times(lq.multiple)}, ${part} would give ${perShare(lq.perShare)} a share, against ${perShare(lq.inUse)} on the multiple in use (beside the median, not used).`);
+    }
+  }
   const excludedText = excluded.length ? `, excludes ${excluded.map((x) => x.name).join(" and ")} (valued at nothing)` : "";
   const unvaluedText = `${excludedText}${valuation.complete ? "" : ` (leaves out ${valuation.unvalued.join(", ")})`}`;
   return {
@@ -1300,16 +1371,7 @@ function evaluateParts(company: CompanyFinancials, quote: MarketQuote | null, se
     reconciliation,
     valuation,
     partNotes: Object.fromEntries(plan.parts.map((p) => [p.id, partDefault(p, context).note])),
-    peerMultiples: plan.parts
-      .filter((p) => p.benchmark)
-      .flatMap((p) => {
-        const used = settingsFor(p, settings, context).multiple;
-        const reading = startingReading(p.benchmark!, context);
-        // Beside the group in use: the reference group, or, where the part fell back to it, its own group's figures as a range.
-        const shownBeside = reading.group.id !== p.benchmark ? p.benchmark! : BENCHMARK_GROUPS[p.benchmark!].reference;
-        const beside = shownBeside && reading.group.id !== shownBeside ? [{ partId: p.id, reading: readBenchmark(shownBeside, context), used: null, reference: true }] : [];
-        return [{ partId: p.id, reading, used }, ...beside];
-      }),
+    peerMultiples,
     grid,
     range,
     crossCheck: crossCheckOf(ticker, settings.family, own, price, context, ownedInsurerName(plan)),

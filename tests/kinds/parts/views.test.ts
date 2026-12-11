@@ -141,6 +141,28 @@ describe("every parts company's tables", () => {
     expect(kkr.data.context.ticker).toBe("KKR");
   });
 
+  it("state Berkshire's left-out industrial (HON, and why, with the median it would give) and show the lower quartile's value beside the median", () => {
+    const brk = byTicker("BRK-B");
+    const pm = brk.results.peerMultiples.find((p) => p.reading.group.id === "industrials")!;
+    expect(pm.reading.values.map((v) => v.ticker)).toEqual(["MMM", "DOV", "ITW", "IR", "FTV", "DD"]);
+    expect(pm.reading.leftOut).toEqual([{ ticker: "HON", why: expect.stringMatching(/^HON is left out: its saved EV\/EBITDA divides an enterprise value after the Aerospace spin-off \(2026-06-29\) by twelve months' EBITDA that still includes Aerospace.*\(its EV\/EBITDA 6\.97x\)$/) }]);
+    // With HON back, the median of seven is MMM's 16.82x.
+    expect(pm.reading.withExcluded).toEqual({ median: 16.82, values: [{ ticker: "HON", value: 6.97 }] });
+    expect(pm.reading.lowerQuartile).toBeCloseTo(15.305, 9);
+    expect(pm.atLowerQuartile!.multiple).toBeCloseTo(15.305, 9);
+    expect(pm.atLowerQuartile!.inUse).toBeCloseTo(brk.results.headline.perShare!, 9);
+    // The value is linear in the multiple: the drop is the turns off times the part's EBITDA a share.
+    const part = brk.results.valuation.parts.find((p) => p.id === pm.partId)!;
+    const shares = brk.results.valuation.bridge.shares!;
+    expect(pm.atLowerQuartile!.perShare!).toBeCloseTo(pm.atLowerQuartile!.inUse! - ((pm.used! - 15.305) * part.metric!.value) / shares, 6);
+    expect(brk.results.partNotes[pm.partId]).toMatch(/HON is left out: .*; with HON the median would be 16\.82x\. Beside it, not used: their lower quartile, 15\.3\dx/);
+    expect(brk.results.notes.some((n) => /^At the diversified industrials' lower quartile, 15\.3\dx, Manufacturing would give \$\d+\.\d\d a share, against \$\d+\.\d\d on the multiple in use/.test(n))).toBe(true);
+    const table = benchmarkTables(brk.results, brk.data.context.reference.benchmarks).find((t) => t.id === "parts-comps-benchmark-industrials")!;
+    expect(table.rows.map((r) => r.key)).toEqual(expect.arrayContaining(["HON", "medianWithExcluded", "lowerQuartile", "perShareAtLowerQuartile", "perShareInUse"]));
+    expect(table.rows.find((r) => r.key === "HON")!.cells![0]!.display).toBe("Left out");
+    expect(table.description).toMatch(/HON is left out: .*At their lower quartile, 15\.3\dx, the value would be \$\d+\.\d\d a share/);
+  });
+
   it("say the reader took a part out only where it starts in the sum (Berkshire's underwriting part starts out)", () => {
     const brk = byTicker("BRK-B");
     expect(brk.results.valuation.parts.find((p) => p.id === "underwriting")!.included).toBe(false);

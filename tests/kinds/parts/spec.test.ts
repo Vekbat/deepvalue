@@ -82,8 +82,11 @@ describe("families and roles", () => {
   });
 
   it("lists every benchmark ticker for the loader once", () => {
-    const all = Object.values(BENCHMARK_GROUPS).flatMap((g) => g.tickers);
+    // The peers a group names and leaves out (HON) are listed too, so their figure can be shown with why.
+    const all = Object.values(BENCHMARK_GROUPS).flatMap((g) => [...g.tickers, ...Object.keys(g.excluded ?? {})]);
     expect(PARTS_BENCHMARK_TICKERS.length).toBe(new Set(all).size);
+    expect(PARTS_BENCHMARK_TICKERS).toContain("HON");
+    expect(BENCHMARK_GROUPS.industrials.tickers).not.toContain("HON");
     expect(BENCHMARK_GROUPS.utilities.tickers).not.toContain("CEG");
     expect(BENCHMARK_GROUPS.utilities.tickers).not.toContain("VST");
   });

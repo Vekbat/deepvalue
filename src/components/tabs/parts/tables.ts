@@ -355,6 +355,7 @@ export function benchmarkTables(results: PartsResults, benchmarks: Record<string
         rows.push({ key: ticker, label: ticker, logo: { ticker, name: ticker }, cells: [wordsCell("Left out", `${left.why}.`), null] });
         continue;
       }
+      if (g.excluded?.[ticker]) continue;
       const x = saved.get(ticker);
       const from = benchmarks?.[ticker]?.from?.[g.figure];
       const fileWords = from ? FILE_WORDS[from.file] ?? from.file : "the app's saved figures";
@@ -370,6 +371,11 @@ export function benchmarkTables(results: PartsResults, benchmarks: Record<string
             ]
           : [{ value: null, kind: "multiple", source: { kind: "missing", reason: `No saved ${g.figureLabel} for ${ticker}: it is left out of the median.` } }, null],
       });
+    }
+    // Peers the group names and leaves out, each with why, its saved figure in the reason.
+    for (const ticker of Object.keys(g.excluded ?? {})) {
+      const left = reading.leftOut.find((l) => l.ticker === ticker);
+      if (left) rows.push({ key: ticker, label: `${ticker} (left out)`, logo: { ticker, name: ticker }, cells: [wordsCell("Left out", `${left.why}.`), null] });
     }
     const used = readings.map((r) => r.used).filter(finite);
     const usedSame = used.length > 0 && used.every((u) => Math.abs(u - used[0]!) < 1e-9);
@@ -401,6 +407,30 @@ export function benchmarkTables(results: PartsResults, benchmarks: Record<string
       style: "total",
       cells: [modelCell(reading.median, "multiple", `The median ${g.figureLabel} of ${reading.values.map((x) => x.ticker).join(", ")}.`, 2, undefined, `Fewer than ${g.minimum} ${g.label.toLowerCase()} have a saved ${g.figureLabel}: no median is taken.`), null],
     });
+    if (reading.withExcluded) {
+      const back = reading.withExcluded.values.map((x) => x.ticker);
+      rows.push({
+        key: "medianWithExcluded",
+        label: `Median with ${back.join(" and ")} (not used)`,
+        style: "indent",
+        cells: [modelCell(reading.withExcluded.median, "multiple", `The median ${g.figureLabel} of ${[...reading.values.map((x) => x.ticker), ...back].join(", ")}: what leaving ${back.join(" and ")} out moves.`, 2), null],
+      });
+    }
+    const lq = readings.find((r) => r.atLowerQuartile)?.atLowerQuartile;
+    if (reading.lowerQuartile !== null && g.lowerQuartileBeside) {
+      rows.push({
+        key: "lowerQuartile",
+        label: "Lower quartile (beside the median, not used)",
+        style: "indent",
+        cells: [modelCell(reading.lowerQuartile, "multiple", `The lower quartile ${g.figureLabel} of ${reading.values.map((x) => x.ticker).join(", ")} (QUARTILE.INC): a quarter are at or below it.`, 2), null],
+      });
+      if (lq) {
+        rows.push(
+          { key: "perShareAtLowerQuartile", label: "Value per share at the lower quartile", style: "indent", cells: [modelCell(lq.perShare, "perShare", `The sum of the parts with ${parts.join(", ")} on ${lq.multiple.toFixed(2)}x, every other setting as it is.`), null] },
+          { key: "perShareInUse", label: "Value per share on the multiple in use", style: "indent", cells: [modelCell(lq.inUse, "perShare", "The sum of the parts on the settings in use."), null] },
+        );
+      }
+    }
     if (g.scale !== 1) {
       rows.push({ key: "scale", label: "Scaled for the part", style: "indent", cells: [{ value: g.scale, kind: "multiple", decimals: 1, source: { kind: "model", formula: g.why } }, null] });
     }
@@ -439,7 +469,12 @@ export function benchmarkTables(results: PartsResults, benchmarks: Record<string
       reading.multiple !== null
         ? `${parts.length === 1 ? parts[0] : `${parts.length} parts`} on ${reading.multiple.toFixed(2)}x: ${g.scale !== 1 ? `${g.scale} times ` : ""}the median ${g.figureLabel} of ${reading.values.length} ${g.label.toLowerCase()}`
         : `Fewer than ${g.minimum} ${g.label.toLowerCase()} have a saved ${g.figureLabel}, so ${parts.length === 1 ? parts[0] : "these parts"} ${parts.length === 1 ? "has" : "have"} no peer multiple`;
-    return { id: `parts-comps-benchmark-${id}`, title, description: `${g.why} Valued on it: ${parts.join(", ")}.`, rows, columns: BENCHMARK_COLUMNS(g.figureLabel), parts };
+    const leftWords = Object.keys(g.excluded ?? {}).length ? ` ${reading.leftOut.filter((l) => g.excluded?.[l.ticker]).map((l) => `${l.why}.`).join(" ")}` : "";
+    const lqWords =
+      lq && finite(lq.perShare) && finite(lq.inUse)
+        ? ` At their lower quartile, ${lq.multiple.toFixed(2)}x, the value would be ${perShare(lq.perShare)} a share, against ${perShare(lq.inUse)} on the multiple in use.`
+        : "";
+    return { id: `parts-comps-benchmark-${id}`, title, description: `${g.why} Valued on it: ${parts.join(", ")}.${leftWords}${lqWords}`, rows, columns: BENCHMARK_COLUMNS(g.figureLabel), parts };
   });
 }
 
