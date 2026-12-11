@@ -25,5 +25,10 @@ export interface KindDeal {
   /** Each multiple by id: priceToTangibleBook, priceEarnings, coreDepositPremium (banks); priceToBook (insurers);
    *  capRate, priceToFfo (REITs); percentOfAum (managers). Fractions for rates (0.055), multiples as is (1.8). */
   multiples: Record<string, number>;
+  /** For an earnings multiple, whether the adviser used the last twelve months' or forward earnings, by multiple id. */
+  basis?: Record<string, "ltm" | "forward">;
+  /** True where equityValue is derived (per-share price × shares), not stated by the adviser. */
+  equityValueDerived?: boolean;
+  /** Quotes may also carry metric "equityValue" (the adviser's aggregate-value words), which has no multiple. */
   quotes: KindDealQuote[];
 }

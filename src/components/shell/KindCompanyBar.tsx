@@ -9,6 +9,9 @@ import { industryName, perShare } from "@/workspace/format";
 import { dateFormat, IconButton, RangeBar } from "./CompanyBar";
 
 /** The company in view, its price, the method it is valued on, and undo: the operating bar without the cases. */
+/** "Net asset value" → "net asset value", but "EV/EBITDA against peers" and "P/E against peers" keep their capitals. */
+const lowerFirst = (text: string): string => (/^[A-Z][a-z]/.test(text) ? text[0]!.toLowerCase() + text.slice(1) : text);
+
 export function KindCompanyBar() {
   const { company, quote, store, spec, coverage, results } = useKindWorkspace();
   const canUndo = useKindState((state) => state.past.length > 0);
@@ -42,7 +45,7 @@ export function KindCompanyBar() {
           {identity.sicDescription ? ` · ${industryName(identity.sicDescription)}` : ""}
         </p>
         <p className="text-note leading-snug text-shell-ink-2 max-[47.5rem]:hidden">
-          <span className="font-semibold text-shell-ink">Valued on:</span> {spec.headline(results).method.toLowerCase()}
+          <span className="font-semibold text-shell-ink">Valued on:</span> {lowerFirst(spec.headline(results).method)}
           {coverage?.state === "covered-with-review" && coverage.review ? <span className="sr-only">. Under review: {coverage.review}</span> : null}
         </p>
       </div>

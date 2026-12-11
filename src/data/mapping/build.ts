@@ -2522,12 +2522,13 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
       }
     }
     fill(income, "epsDiluted", "LTM net income ÷ latest diluted share count", () => {
-      const netIncome = num(income, "netIncome");
+      // A bank's, insurer's or REIT's preferred dividends are material: its EPS is on earnings to common shareholders.
+      const netIncome = kind === "operating" ? num(income, "netIncome") : (num(income, "_netIncomeToCommonDiluted") ?? num(income, "_netIncomeToCommonBasic") ?? num(income, "netIncome"));
       const shares = num(income, "weightedAverageSharesOutDiluted");
       return netIncome === null || !shares ? null : netIncome / shares;
     });
     fill(income, "eps", "LTM net income ÷ latest basic share count", () => {
-      const netIncome = num(income, "netIncome");
+      const netIncome = kind === "operating" ? num(income, "netIncome") : (num(income, "_netIncomeToCommonBasic") ?? num(income, "netIncome"));
       const shares = num(income, "weightedAverageSharesOut");
       return netIncome === null || !shares ? null : netIncome / shares;
     });

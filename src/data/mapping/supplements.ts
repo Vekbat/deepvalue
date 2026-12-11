@@ -32,6 +32,8 @@ export type SupplementLine =
   | "shortTermDebt"
   | "longTermDebt"
   | "fxEffectOnCash"
+  | "netChangeInCash"
+  | "sharesOutstanding"
   // A sector line (data/sector): filed under its own tag, `DeepValueSector_<name>`, which the kind's mapping reads first.
   | `sector:${string}`;
 
