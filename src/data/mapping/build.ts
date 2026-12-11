@@ -747,7 +747,60 @@ class Resolver {
       return fact ? this.reported(candidate, fact) : null;
     });
   }
+
+  /**
+   * Lines read together as one schedule (the debt maturity ladder), whole from one filing: among the filings that state
+   * any of them at a date from `from` to `to`, the one stating the most of the lines, the latest of those (by date, then
+   * by filing). Each line is that filing's figure at its own date, or null where that filing does not state it; never a
+   * line from one filing beside a line from another. Null when no filing in the window states any of them. A filing that
+   * also states a part of the schedule none of the lines reads (`unread`: a 10-Q's remainder-of-year maturities, not zero) comes
+   * after every filing that does not, since its lines would leave that part out.
+   */
+  wholeSchedule(rules: LineRule[], from: string, to: string, unread: string[] = []): Map<string, SourcedValue | null> | null {
+    const read = new Set(rules.flatMap((rule) => rule.candidates.map((candidate) => candidate.tag)));
+    const loses = new Set(
+      unread
+        .filter((tag) => !read.has(tag))
+        .flatMap((tag) => this.index.all(tag, "USD"))
+        .filter((fact) => !fact.start && fact.val !== 0 && fact.end >= from && fact.end <= to)
+        .map((fact) => `${fact.end}|${fact.accn}`),
+    );
+    const stated = new Map<string, { end: string; accn: string; filed: string; lines: Set<string> }>();
+    for (const rule of rules) {
+      for (const candidate of rule.candidates) {
+        for (const fact of this.index.all(candidate.tag, rule.unit)) {
+          if (fact.start || fact.end < from || fact.end > to) continue;
+          const key = `${fact.end}|${fact.accn}`;
+          const entry = stated.get(key) ?? { end: fact.end, accn: fact.accn, filed: fact.filed, lines: new Set<string>() };
+          if (fact.filed > entry.filed) entry.filed = fact.filed;
+          entry.lines.add(rule.line);
+          stated.set(key, entry);
+        }
+      }
+    }
+    const chosen = [...stated.values()].reduce<{ end: string; accn: string; filed: string; lines: Set<string> } | null>((best, entry) => {
+      if (!best) return entry;
+      const [entryLoses, bestLoses] = [loses.has(`${entry.end}|${entry.accn}`), loses.has(`${best.end}|${best.accn}`)];
+      if (entryLoses !== bestLoses) return entryLoses ? best : entry;
+      if (entry.lines.size !== best.lines.size) return entry.lines.size > best.lines.size ? entry : best;
+      if (entry.end !== best.end) return entry.end > best.end ? entry : best;
+      return entry.filed > best.filed ? entry : best;
+    }, null);
+    if (!chosen) return null;
+    return new Map(rules.map((rule) => [rule.line, this.instantFrom(rule, chosen.end, (fact) => fact.accn === chosen.accn)]));
+  }
 }
+
+/**
+ * The debt maturity ladder (us-gaap LongTermDebtMaturitiesRepaymentsOfPrincipal…): a kind's lines on it are read whole
+ * from one filing for the last twelve months. A 10-Q often states only the first years, and on calendar years after a
+ * remainder-of-year line (Prologis's 10-Q to 2026-09-30: years one to four, from 2027), so its years beside the 10-K's
+ * later ones count a year twice or leave one out.
+ */
+const MATURITY_LADDER = /^LongTermDebtMaturitiesRepaymentsOfPrincipal/;
+/** The ladder's first rung in a filing laid out by calendar year: what is left of the current year. */
+const LADDER_REMAINDER = ["LongTermDebtMaturitiesRepaymentsOfPrincipalRemainderOfFiscalYear"];
+export const isMaturityLadderRule = (rule: LineRule): boolean => rule.statement === "balance" && rule.candidates.some((candidate) => MATURITY_LADDER.test(candidate.tag));
 
 /** How close a tag must come to a sum of the filing's other figures to be taken as the total they add up to. */
 const TOTAL_TIE = 0.01;
@@ -2818,10 +2871,15 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
             let ltm: SectorRead["ltm"] = null;
             if (currentYear && latestQuarter) {
               const end = quarterEnd(currentYear, latestQuarter)!;
+              // The maturity ladder whole from one filing since the annual report (all its years, at its date), never two spliced.
+              const ladderRules = rules.filter(isMaturityLadderRule);
+              const ladder = ladderRules.length && latestYear.end ? resolver.wholeSchedule(ladderRules, latestYear.end, end, LADDER_REMAINDER) : null;
               ltm = {
                 header: sectorHeader(end, "LTM", currentYear.label),
                 lines: read(rules, (rule) =>
-                  rule.statement === "balance"
+                  isMaturityLadderRule(rule)
+                    ? (ladder?.get(rule.line) ?? null)
+                    : rule.statement === "balance"
                     ? atEnd(rule, end)
                     : rule.additive
                       ? resolver.lastTwelveMonths(rule, latestYear, currentYear, latestQuarter)
