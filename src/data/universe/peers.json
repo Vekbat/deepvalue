@@ -43,6 +43,18 @@
   ],
   "basis": "reviewed"
  },
+ "ACGL": {
+  "group": "Property & Casualty Insurance",
+  "tickers": [
+   "HIG",
+   "PGR",
+   "ALL",
+   "TRV",
+   "WRB",
+   "CINF"
+  ],
+  "basis": "rule"
+ },
  "ACN": {
   "group": "IT consulting and services",
   "tickers": [
@@ -134,6 +146,42 @@
   "basis": "reviewed",
   "note": "Merchant generators were dropped; AEP is a regulated, wires-heavy utility."
  },
+ "AFL": {
+  "group": "Life & Health Insurance",
+  "tickers": [
+   "PFG",
+   "GL",
+   "MET",
+   "PRU",
+   "PGR"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Life & Health Insurance; filled from the Financials sector by nearest industry code and size."
+ },
+ "AIG": {
+  "group": "Multi-line Insurance",
+  "tickers": [
+   "L",
+   "AIZ",
+   "TRV",
+   "ALL",
+   "PGR"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Multi-line Insurance; filled from the Financials sector by nearest industry code and size."
+ },
+ "AIZ": {
+  "group": "Multi-line Insurance",
+  "tickers": [
+   "L",
+   "AIG",
+   "CINF",
+   "GL",
+   "WRB"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Multi-line Insurance; filled from the Financials sector by nearest industry code and size."
+ },
  "AJG": {
   "group": "Insurance brokers",
   "tickers": [
@@ -179,6 +227,18 @@
   ],
   "basis": "reviewed",
   "note": "Dental aligners have no listed pure peer, so it is valued with growth medical device makers."
+ },
+ "ALL": {
+  "group": "Property & Casualty Insurance",
+  "tickers": [
+   "PGR",
+   "TRV",
+   "HIG",
+   "ACGL",
+   "CB",
+   "WRB"
+  ],
+  "basis": "rule"
  },
  "ALLE": {
   "group": "Building products",
@@ -246,6 +306,18 @@
    "BIIB"
   ],
   "basis": "reviewed"
+ },
+ "AMP": {
+  "group": "Asset Management & Custody Banks",
+  "tickers": [
+   "AIG",
+   "TRV",
+   "CB",
+   "ALL",
+   "PGR"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Asset Management & Custody Banks; filled from the Financials sector by nearest industry code and size."
  },
  "ANET": {
   "group": "Networking equipment",
@@ -631,6 +703,18 @@
   ],
   "basis": "reviewed"
  },
+ "CB": {
+  "group": "Property & Casualty Insurance",
+  "tickers": [
+   "TRV",
+   "ALL",
+   "PGR",
+   "HIG",
+   "ACGL",
+   "WRB"
+  ],
+  "basis": "rule"
+ },
  "CBOE": {
   "group": "Exchanges and market infrastructure",
   "tickers": [
@@ -767,6 +851,18 @@
    "GLW"
   ],
   "basis": "reviewed"
+ },
+ "CINF": {
+  "group": "Property & Casualty Insurance",
+  "tickers": [
+   "WRB",
+   "ACGL",
+   "HIG",
+   "PGR",
+   "ALL",
+   "TRV"
+  ],
+  "basis": "rule"
  },
  "CL": {
   "group": "Household and personal care",
@@ -1380,6 +1476,18 @@
   ],
   "basis": "reviewed"
  },
+ "EG": {
+  "group": "Reinsurance",
+  "tickers": [
+   "ACGL",
+   "WRB",
+   "L",
+   "HIG",
+   "CINF"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Reinsurance; filled from the Financials sector by nearest industry code and size."
+ },
  "EIX": {
   "group": "Regulated electric utilities",
   "tickers": [
@@ -1878,6 +1986,18 @@
   ],
   "basis": "reviewed"
  },
+ "GL": {
+  "group": "Life & Health Insurance",
+  "tickers": [
+   "AFL",
+   "PFG",
+   "MET",
+   "PRU",
+   "AIZ"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Life & Health Insurance; filled from the Financials sector by nearest industry code and size."
+ },
  "GLW": {
   "group": "Optical and specialty materials",
   "tickers": [
@@ -1981,6 +2101,18 @@
   ],
   "basis": "reviewed",
   "note": "Compared with toy, games and entertainment-linked consumer brands."
+ },
+ "HIG": {
+  "group": "Property & Casualty Insurance",
+  "tickers": [
+   "ACGL",
+   "PGR",
+   "ALL",
+   "TRV",
+   "WRB",
+   "CINF"
+  ],
+  "basis": "rule"
  },
  "HII": {
   "group": "Defense primes and shipbuilders",
@@ -2423,6 +2555,18 @@
   "basis": "reviewed",
   "note": "Kroger is compared with grocery-heavy retailers rather than food and beverage makers."
  },
+ "L": {
+  "group": "Multi-line Insurance",
+  "tickers": [
+   "AIG",
+   "AIZ",
+   "ACGL",
+   "HIG",
+   "EG"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Multi-line Insurance; filled from the Financials sector by nearest industry code and size."
+ },
  "LDOS": {
   "group": "Government and IT services",
   "tickers": [
@@ -2694,6 +2838,18 @@
    "ZBH"
   ],
   "basis": "reviewed"
+ },
+ "MET": {
+  "group": "Life & Health Insurance",
+  "tickers": [
+   "PRU",
+   "PFG",
+   "AFL",
+   "GL",
+   "CB"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Life & Health Insurance; filled from the Financials sector by nearest industry code and size."
  },
  "MGM": {
   "group": "Casinos and resorts",
@@ -3239,6 +3395,30 @@
   ],
   "basis": "reviewed"
  },
+ "PFG": {
+  "group": "Life & Health Insurance",
+  "tickers": [
+   "MET",
+   "PRU",
+   "AFL",
+   "GL",
+   "CB"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Life & Health Insurance; filled from the Financials sector by nearest industry code and size."
+ },
+ "PGR": {
+  "group": "Property & Casualty Insurance",
+  "tickers": [
+   "ALL",
+   "TRV",
+   "HIG",
+   "ACGL",
+   "CB",
+   "WRB"
+  ],
+  "basis": "rule"
+ },
  "PH": {
   "group": "Motion and industrial technologies",
   "tickers": [
@@ -3351,6 +3531,18 @@
    "AEE"
   ],
   "basis": "reviewed"
+ },
+ "PRU": {
+  "group": "Life & Health Insurance",
+  "tickers": [
+   "MET",
+   "PFG",
+   "AFL",
+   "GL",
+   "CB"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Life & Health Insurance; filled from the Financials sector by nearest industry code and size."
  },
  "PSX": {
   "group": "Refining and marketing",
@@ -3961,6 +4153,18 @@
   "basis": "reviewed",
   "note": "Only four traditional asset managers are in the data; MSCI, whose index fees rise and fall with the assets tracking its indexes, fills the set."
  },
+ "TRV": {
+  "group": "Property & Casualty Insurance",
+  "tickers": [
+   "ALL",
+   "PGR",
+   "HIG",
+   "ACGL",
+   "CB",
+   "WRB"
+  ],
+  "basis": "rule"
+ },
  "TSCO": {
   "group": "Rural and home improvement retail",
   "tickers": [
@@ -4355,6 +4559,18 @@
   ],
   "basis": "reviewed",
   "note": "Producers were dropped; a gas utility is added as a stable-cash-flow comparable."
+ },
+ "WRB": {
+  "group": "Property & Casualty Insurance",
+  "tickers": [
+   "CINF",
+   "ACGL",
+   "HIG",
+   "PGR",
+   "ALL",
+   "TRV"
+  ],
+  "basis": "rule"
  },
  "WSM": {
   "group": "Home furnishings retail",
