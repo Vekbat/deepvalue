@@ -149,6 +149,16 @@ export const TERMINAL_SPREAD_CAP = 0.05;
 export const TERMINAL_SPREAD_CAP_HELD = 0.07;
 export const TERMINAL_CAP_YEARS = 3;
 export const STRESS_MULTIPLES = [1, 2, 3];
+/** The starting return averages the latest twelve months with the median of this many fiscal years. */
+export const STARTING_YEARS = 3;
+/**
+ * A fiscal year in which tangible common equity rose by more than this is an acquisition's (K10 fix 5): the bought
+ * equity sits in the average for the year while its earnings are in for only part of it, so the year is left out of
+ * the starting return's median. Goodwill with other intangibles must have risen by as much in the year: a rise in
+ * tangible equity without it is a share issue or a recovery in unrealised losses (KeyCorp's 2024, Schwab's 2023 and
+ * 2024), not an acquisition.
+ */
+export const ACQUISITION_GROWTH = 0.3;
 /** Grid: the cost of equity a point either side, twice; the terminal return two points either side, twice. */
 export const GRID_COST_STEP = 0.01;
 export const GRID_RETURN_STEP = 0.02;
@@ -192,6 +202,8 @@ export interface BankPeriodFigures {
   cet1Ratio: number | null;
   netChargeOffs: number | null;
   loans: number | null;
+  /** Goodwill + other intangible assets at the period end, where either is filed. */
+  goodwillAndIntangibles: number | null;
 }
 
 export interface BankFigures {
@@ -219,6 +231,12 @@ export interface BankFigures {
   /** ROE on average common equity, latest twelve months. */
   roe: ReturnOnBook;
   starting: StartingReturn;
+  /**
+   * Fiscal years among the last three left out of the starting return's median because tangible common equity rose by
+   * more than a third in them (an acquisition), with the rise; and whether that left too few years, so the latest stands alone.
+   */
+  startingExcluded: { fiscalYear: number; growth: number }[];
+  startingLatestAlone: boolean;
   netInterestIncome: number | null;
   nonInterestIncome: number | null;
   nonInterestExpense: number | null;
@@ -285,6 +303,7 @@ function periodFigures(statement: BankStatement, company: CompanyFinancials): Ba
     cet1Ratio: cet1 !== null && rwa !== null && rwa > 0 ? cet1 / rwa : v(statement.cet1Ratio),
     netChargeOffs: v(statement.netChargeOffs),
     loans: v(statement.loans),
+    goodwillAndIntangibles: statement.goodwill || statement.intangibleAssets ? (v(statement.goodwill) ?? 0) + (v(statement.intangibleAssets) ?? 0) : null,
   };
 }
 
@@ -318,7 +337,23 @@ export function bankFigures(company: CompanyFinancials): BankFigures | null {
   const openingFigures = opening ? periodFigures(opening, company) : null;
   const rotce = returnOnAverageBook({ date: latest.date, fiscalYear: latest.fiscalYear, earnings: latest.netIncomeToCommon, book: latest.tangibleCommonEquity }, openingFigures?.tangibleCommonEquity ?? null);
   const roe = returnOnAverageBook({ date: latest.date, fiscalYear: latest.fiscalYear, earnings: latest.netIncomeToCommon, book: latest.commonEquity }, openingFigures?.commonEquity ?? null);
-  const starting = startingReturnOf(rotce.returnOnBook, rotceYears.map((y) => y.returnOnBook), 3);
+  // The starting return's fiscal years: the last three with a return, less any in which tangible common equity and
+  // goodwill with intangibles both rose by more than ACQUISITION_GROWTH (an acquisition's equity, earning for part of the
+  // year); fewer than two left, the latest alone.
+  const rose = (opening: number | null | undefined, closing: number | null | undefined): number | null =>
+    opening !== null && opening !== undefined && opening > 0 && closing !== null && closing !== undefined ? closing / opening - 1 : null;
+  const measured = rotceYears.filter((y) => y.returnOnBook !== null).slice(-STARTING_YEARS);
+  const startingExcluded = measured
+    .map((y) => {
+      const i = annual.findIndex((p) => p.fiscalYear === y.fiscalYear && p.date === y.date);
+      const intangibles = i > 0 ? rose(annual[i - 1]!.goodwillAndIntangibles, annual[i]!.goodwillAndIntangibles) : null;
+      return { fiscalYear: y.fiscalYear, growth: rose(y.openingBook, y.closingBook), intangibles };
+    })
+    .filter((y): y is { fiscalYear: number; growth: number; intangibles: number } => y.growth !== null && y.growth > ACQUISITION_GROWTH && y.intangibles !== null && y.intangibles > ACQUISITION_GROWTH)
+    .map(({ fiscalYear, growth }) => ({ fiscalYear, growth }));
+  const kept = measured.filter((y) => !startingExcluded.some((x) => x.fiscalYear === y.fiscalYear));
+  const startingLatestAlone = startingExcluded.length > 0 && kept.length < 2 && rotce.returnOnBook !== null;
+  const starting = startingReturnOf(rotce.returnOnBook, startingLatestAlone ? [] : kept.map((y) => y.returnOnBook), STARTING_YEARS);
 
   const base = baseIncomeAt(company, latestStatement.date, isLtm);
   const sheet = company.ltm.balanceSheet?.date === latestStatement.date ? company.ltm.balanceSheet : (company.annual.balanceSheets.find((s) => s.date === latestStatement.date) ?? null);
@@ -359,6 +394,8 @@ export function bankFigures(company: CompanyFinancials): BankFigures | null {
     rotceYears,
     roe,
     starting,
+    startingExcluded,
+    startingLatestAlone,
     netInterestIncome: nii,
     nonInterestIncome: v(latestStatement.nonInterestIncome),
     nonInterestExpense: v(latestStatement.nonInterestExpense),
@@ -449,8 +486,17 @@ function bankDefaults(company: CompanyFinancials, quote: MarketQuote | null, con
     const yearsText = `the median of the last ${years} fiscal year${years === 1 ? "'s" : "s'"} ${pct(mid)}`;
     // A year whose tangible equity was not positive at both ends has no return to read (engines/equity/history.ts).
     const noYears = "no recent fiscal year has a return to read, as its tangible common equity was not positive at both ends";
-    const basis =
-      latest !== null && mid !== null ? `the average of ${latestText} and ${yearsText}` : latest !== null ? `${latestText} alone (${noYears})` : `${yearsText} alone (no return for the latest period)`;
+    const excluded = figures.startingExcluded.map((x) => `${x.fiscalYear} (tangible common equity up ${pct(x.growth, 0)})`).join(", ");
+    const acquisition = figures.startingLatestAlone
+      ? `${latestText} alone: ${excluded} ${figures.startingExcluded.length === 1 ? "is" : "are"} left out as an acquisition's, which leaves fewer than two of the last ${STARTING_YEARS} fiscal years`
+      : null;
+    const basis = acquisition
+      ? acquisition
+      : latest !== null && mid !== null
+        ? `the average of ${latestText} and ${yearsText}${excluded ? ` (${excluded} left out: tangible common equity rose by more than ${pct(ACQUISITION_GROWTH, 0)} with goodwill and intangibles, an acquisition's)` : ""}`
+        : latest !== null
+          ? `${latestText} alone (${noYears})`
+          : `${yearsText} alone (no return for the latest period)`;
     note("startingReturn", `Starting ROTCE ${pct(startingReturn)}: ${basis}, on average tangible common equity.`);
   } else {
     note("startingReturn", "No ROTCE can be measured from the filings: the starting return is set at the cost of equity, so the value is tangible book.");

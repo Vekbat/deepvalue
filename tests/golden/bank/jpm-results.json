@@ -117,6 +117,8 @@
       "years": 3,
       "value": 0.20466505965780213
     },
+    "startingExcluded": [],
+    "startingLatestAlone": false,
     "netInterestIncome": 95443000000,
     "nonInterestIncome": 87004000000,
     "nonInterestExpense": 95640000000,
@@ -212,7 +214,8 @@
         "tangibleCommonEquity": 208092000000,
         "cet1Ratio": 0.13053999633900787,
         "netChargeOffs": 2865000000,
-        "loans": 1010206000000
+        "loans": 1010206000000,
+        "goodwillAndIntangibles": 51197000000
       },
       {
         "date": "2022-12-31",
@@ -223,7 +226,8 @@
         "tangibleCommonEquity": 212042000000,
         "cet1Ratio": 0.1324033678089043,
         "netChargeOffs": 2853000000,
-        "loans": 1089598000000
+        "loans": 1089598000000,
+        "goodwillAndIntangibles": 52886000000
       },
       {
         "date": "2023-12-31",
@@ -234,7 +238,8 @@
         "tangibleCommonEquity": 244615000000,
         "cet1Ratio": 0.1498718596646521,
         "netChargeOffs": 6209000000,
-        "loans": 1280870000000
+        "loans": 1280870000000,
+        "goodwillAndIntangibles": 55859000000
       },
       {
         "date": "2024-12-31",
@@ -245,7 +250,8 @@
         "tangibleCommonEquity": 269269000000,
         "cet1Ratio": 0.15676772159821561,
         "netChargeOffs": 8638000000,
-        "loans": 1299590000000
+        "loans": 1299590000000,
+        "goodwillAndIntangibles": 55439000000
       },
       {
         "date": "2025-12-31",
@@ -256,7 +262,8 @@
         "tangibleCommonEquity": 287102000000,
         "cet1Ratio": 0.14556702050570927,
         "netChargeOffs": 9849000000,
-        "loans": 1408905000000
+        "loans": 1408905000000,
+        "goodwillAndIntangibles": 55291000000
       }
     ]
   },

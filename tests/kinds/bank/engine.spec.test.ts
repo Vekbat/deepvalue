@@ -285,6 +285,48 @@ describe("the last twelve months", () => {
   });
 });
 
+describe("a fiscal year with an acquisition's equity", () => {
+  // JPM's fiscal years with tangible equity scaled from a year on: a rise above 30% in a year marks an acquisition.
+  const grown = (years: number[], withGoodwill = true): CompanyFinancials => {
+    const company = jpmCompany();
+    const block = company.sector!;
+    if (block.kind !== "bank") throw new Error("bank");
+    for (const fy of years) {
+      const i = block.annual.findIndex((y) => y.fiscalYear === fy);
+      const prior = block.annual[i - 1]!;
+      block.annual[i]!.tangibleCommonEquity = { value: prior.tangibleCommonEquity!.value * 1.4, source: { kind: "derived", formula: "test: up 40%" } };
+      if (withGoodwill) block.annual[i]!.goodwill = { value: prior.goodwill!.value * 1.4, source: { kind: "derived", formula: "test: up 40%" } };
+    }
+    return company;
+  };
+
+  it("is left out of the starting return's median, and said", () => {
+    const { defaults, results } = run(grown([2025]), quote, bare());
+    const f = results.figures!;
+    expect(f.startingExcluded).toEqual([{ fiscalYear: 2025, growth: expect.closeTo(0.4, 12) }]);
+    const [r2023, r2024] = [2023, 2024].map((fy) => f.rotceYears.find((y) => y.fiscalYear === fy)!.returnOnBook!);
+    expect(f.starting.median).toBeCloseTo((r2023! + r2024!) / 2, 12);
+    expect(f.starting.value).toBeCloseTo((f.rotce.returnOnBook! + (r2023! + r2024!) / 2) / 2, 12);
+    expect(defaults.fieldNotes!.startingReturn).toContain("(2025 (tangible common equity up 40%) left out: tangible common equity rose by more than 30% with goodwill and intangibles, an acquisition's)");
+  });
+
+  it("leaves the latest return alone where fewer than two of the last three fiscal years remain", () => {
+    const { defaults, results } = run(grown([2024, 2025]), quote, bare());
+    const f = results.figures!;
+    expect(f.startingLatestAlone).toBe(true);
+    expect(f.starting.value).toBe(f.rotce.returnOnBook);
+    expect(defaults.fieldNotes!.startingReturn).toContain("alone: 2024 (tangible common equity up 40%), 2025 (tangible common equity up 40%) are left out as an acquisition's");
+  });
+
+  it("changes nothing where no year rose by more than 30%, or tangible equity rose without goodwill and intangibles (a share issue)", () => {
+    for (const company of [jpmCompany(), grown([2025], false)]) {
+      const f = run(company, quote, bare()).results.figures!;
+      expect(f.startingExcluded).toEqual([]);
+      expect(f.startingLatestAlone).toBe(false);
+    }
+  });
+});
+
 describe("notes on the loans' basis", () => {
   it("shows American Express's card-balances note where the latest loans carry that rule's label, and no note otherwise", () => {
     expect(run(jpmCompany(), quote, bare()).defaults.notes.some((n) => n.includes("card balances"))).toBe(false);
