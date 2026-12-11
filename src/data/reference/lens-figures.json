@@ -590,35 +590,35 @@
       "ticker": "CMI",
       "name": "Cummins",
       "period": "LTM Sep 2026",
-      "evEbitda": 10.84
+      "evEbitda": 10.5
      },
      {
       "ticker": "WAB",
       "name": "Wabtec",
       "period": "LTM Sep 2026",
-      "evEbitda": 20.51
+      "evEbitda": 19.76
      }
     ],
     "excluded": [
      {
       "ticker": "CAT",
-      "evEbitda": 15.66,
+      "evEbitda": 14.78,
       "reason": "consolidates its own finance arm, so its EV / EBITDA mixes the two businesses this view separates"
      },
      {
       "ticker": "PCAR",
-      "evEbitda": 11.12,
+      "evEbitda": 10.66,
       "reason": "consolidates its own finance arm, so its EV / EBITDA mixes the two businesses this view separates"
      }
     ],
     "exCaptive": [
      {
       "ticker": "CMI",
-      "evEbitda": 10.84
+      "evEbitda": 10.5
      },
      {
       "ticker": "WAB",
-      "evEbitda": 20.51
+      "evEbitda": 19.76
      }
     ],
     "industry": {
@@ -639,7 +639,7 @@
       "asOf": "January 2026"
      }
     ],
-    "priceDate": "2026-12-08"
+    "priceDate": "2026-12-10"
    }
   },
   "GM": {
@@ -1041,57 +1041,57 @@
       "ticker": "F",
       "name": "Ford Motor",
       "period": "LTM Sep 2026",
-      "evEbitda": 5.35,
-      "exArm": "without Ford Credit, split the same way: EV 22,957 million = its shares at the saved price (11.79 × 3993.2 million diluted) + net debt and other claims -862 (Ford Motor's own debt and cash, without Ford Credit's, as the comparables take them) − Ford Credit at 1.60x its equity of 14,538 million (StockholdersEquity, 10-Q 0000038009-26-000095; justified (ROE 15.2% − g 2.5%) ÷ (ke 9.29% − g) = 1.88x, held at the 1.6x ceiling; ROE the median of its last five fiscal years' net income over average equity, 2021 32.4%, 2022 16.4%, 2023 10.5%, 2024 9.3%, 2025 15.2% [2021: 4,521 (NetIncomeLoss, 10-K 0000038009-24-000016) over 15,567 and 12,376 (StockholdersEquity, 10-K 0000038009-23-000013); 2022: 1,989 (NetIncomeLoss, 10-K 0000038009-25-000007) over 12,376 and 11,877 (StockholdersEquity, 10-K 0000038009-26-000010); 2023: 1,324 (NetIncomeLoss, 10-K 0000038009-26-000010) over 11,877 and 13,389 (StockholdersEquity, 10-K 0000038009-26-000010); 2024: 1,256 (NetIncomeLoss, 10-K 0000038009-26-000010) over 13,389 and 13,757 (StockholdersEquity, 10-Q 0000038009-26-000095); 2025: 2,175 (NetIncomeLoss, 10-K 0000038009-26-000010) over 13,757 and 14,804 (StockholdersEquity, 10-Q 0000038009-26-000095)]; ke and g F's own DCF's); over EBITDA 4,293 million = F's EBITDA as the models use it 10,148 million less Ford Credit's pre-tax income 3,044 [2,557 (IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest, 10-K 0000038009-26-000010) + 2,343 (IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest, 10-Q 0000038009-26-000095) − 1,856 (IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest, 10-Q 0000038009-26-000095)] and depreciation 2,811 [2,522 (OperatingLeasesIncomeStatementDepreciationExpenseOnPropertySubjectToOrHeldForLease, 10-K 0000038009-26-000010) + 2,123 (OperatingLeasesIncomeStatementDepreciationExpenseOnPropertySubjectToOrHeldForLease, 10-Q 0000038009-26-000095) − 1,834 (OperatingLeasesIncomeStatementDepreciationExpenseOnPropertySubjectToOrHeldForLease, 10-Q 0000038009-26-000095)], the twelve months to 2026-09-30"
+      "evEbitda": 4.99,
+      "exArm": "without Ford Credit, split the same way: EV 21,440 million = its shares at the saved price (11.41 × 3993.2 million diluted) + net debt and other claims -862 (Ford Motor's own debt and cash, without Ford Credit's, as the comparables take them) − Ford Credit at 1.60x its equity of 14,538 million (StockholdersEquity, 10-Q 0000038009-26-000095; justified (ROE 15.2% − g 2.5%) ÷ (ke 9.29% − g) = 1.87x, held at the 1.6x ceiling; ROE the median of its last five fiscal years' net income over average equity, 2021 32.4%, 2022 16.4%, 2023 10.5%, 2024 9.3%, 2025 15.2% [2021: 4,521 (NetIncomeLoss, 10-K 0000038009-24-000016) over 15,567 and 12,376 (StockholdersEquity, 10-K 0000038009-23-000013); 2022: 1,989 (NetIncomeLoss, 10-K 0000038009-25-000007) over 12,376 and 11,877 (StockholdersEquity, 10-K 0000038009-26-000010); 2023: 1,324 (NetIncomeLoss, 10-K 0000038009-26-000010) over 11,877 and 13,389 (StockholdersEquity, 10-K 0000038009-26-000010); 2024: 1,256 (NetIncomeLoss, 10-K 0000038009-26-000010) over 13,389 and 13,757 (StockholdersEquity, 10-Q 0000038009-26-000095); 2025: 2,175 (NetIncomeLoss, 10-K 0000038009-26-000010) over 13,757 and 14,804 (StockholdersEquity, 10-Q 0000038009-26-000095)]; ke and g F's own DCF's); over EBITDA 4,293 million = F's EBITDA as the models use it 10,148 million less Ford Credit's pre-tax income 3,044 [2,557 (IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest, 10-K 0000038009-26-000010) + 2,343 (IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest, 10-Q 0000038009-26-000095) − 1,856 (IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest, 10-Q 0000038009-26-000095)] and depreciation 2,811 [2,522 (OperatingLeasesIncomeStatementDepreciationExpenseOnPropertySubjectToOrHeldForLease, 10-K 0000038009-26-000010) + 2,123 (OperatingLeasesIncomeStatementDepreciationExpenseOnPropertySubjectToOrHeldForLease, 10-Q 0000038009-26-000095) − 1,834 (OperatingLeasesIncomeStatementDepreciationExpenseOnPropertySubjectToOrHeldForLease, 10-Q 0000038009-26-000095)], the twelve months to 2026-09-30"
      }
     ],
     "excluded": [
      {
       "ticker": "TSLA",
-      "evEbitda": 147.62,
+      "evEbitda": 140.64,
       "reason": "is priced on growth beyond making cars, not as a mass-market automaker"
      },
      {
       "ticker": "APTV",
-      "evEbitda": 3.59,
+      "evEbitda": 3.55,
       "reason": "is not an automaker, so its multiple prices a different business"
      },
      {
       "ticker": "CMI",
-      "evEbitda": 10.84,
+      "evEbitda": 10.5,
       "reason": "is not an automaker, so its multiple prices a different business"
      },
      {
       "ticker": "ETN",
-      "evEbitda": 20.96,
+      "evEbitda": 20.45,
       "reason": "is not an automaker, so its multiple prices a different business"
      },
      {
       "ticker": "WAB",
-      "evEbitda": 20.51,
+      "evEbitda": 19.76,
       "reason": "is not an automaker, so its multiple prices a different business"
      }
     ],
     "exCaptive": [
      {
       "ticker": "TSLA",
-      "evEbitda": 147.62
+      "evEbitda": 140.64
      },
      {
       "ticker": "APTV",
-      "evEbitda": 3.59
+      "evEbitda": 3.55
      },
      {
       "ticker": "CMI",
-      "evEbitda": 10.84
+      "evEbitda": 10.5
      },
      {
       "ticker": "ETN",
-      "evEbitda": 20.96
+      "evEbitda": 20.45
      },
      {
       "ticker": "WAB",
-      "evEbitda": 20.51
+      "evEbitda": 19.76
      }
     ],
     "industry": {
@@ -1112,7 +1112,7 @@
       "asOf": "January 2026"
      }
     ],
-    "priceDate": "2026-12-08"
+    "priceDate": "2026-12-10"
    }
   },
   "CAT": {
@@ -1514,40 +1514,40 @@
       "ticker": "CMI",
       "name": "Cummins",
       "period": "LTM Sep 2026",
-      "evEbitda": 10.84
+      "evEbitda": 10.5
      },
      {
       "ticker": "ITW",
       "name": "Illinois Tool Works",
       "period": "LTM Sep 2026",
-      "evEbitda": 18.87
+      "evEbitda": 18.35
      }
     ],
     "excluded": [
      {
       "ticker": "DE",
-      "evEbitda": 15.51,
+      "evEbitda": 15.09,
       "reason": "consolidates its own finance arm, so its EV / EBITDA mixes the two businesses this view separates"
      },
      {
       "ticker": "PCAR",
-      "evEbitda": 11.12,
+      "evEbitda": 10.66,
       "reason": "consolidates its own finance arm, so its EV / EBITDA mixes the two businesses this view separates"
      },
      {
       "ticker": "HON",
-      "evEbitda": 7.11,
+      "evEbitda": 6.98,
       "reason": "spun off its aerospace business in June 2026, so its saved EV / EBITDA puts the smaller company's value over EBITDA that still holds aerospace"
      }
     ],
     "exCaptive": [
      {
       "ticker": "CMI",
-      "evEbitda": 10.84
+      "evEbitda": 10.5
      },
      {
       "ticker": "ITW",
-      "evEbitda": 18.87
+      "evEbitda": 18.35
      }
     ],
     "industry": {
@@ -1559,7 +1559,7 @@
      "asOf": "January 2026"
     },
     "alsoShown": [],
-    "priceDate": "2026-12-08"
+    "priceDate": "2026-12-10"
    }
   }
  },
