@@ -135,7 +135,7 @@ describe("PLD: FFO, NAV and the Cap rate tab by hand from the 10-K", () => {
     expect(v.nav.bridge.reduce((sum, line) => sum + line.amount, 0)).toBeCloseTo(v.nav.netAssetValue!, 0);
     expect(v.navRange.low).toBeCloseTo(navAt(0.0575), 8); // $97.20
     expect(v.navRange.high).toBeCloseTo(navAt(0.0475), 8); // $122.01
-    expect(results.headline).toMatchObject({ method: "Net asset value", fellBack: null });
+    expect(results.headline).toMatchObject({ method: "Net asset value at the property type's conventional cap rate (not a private-market appraisal)", fellBack: null });
     expect(results.headline.perShare).toBe(v.nav.perShare);
   });
 

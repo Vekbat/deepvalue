@@ -1,7 +1,7 @@
 {
   "headline": {
     "perShare": 94.06227201373962,
-    "method": "Net asset value",
+    "method": "Net asset value at the property type's conventional cap rate (not a private-market appraisal)",
     "low": 84.08922171795624,
     "high": 106.13491184547736
   },
@@ -55,7 +55,7 @@
     {
       "group": "Valuation",
       "label": "Method",
-      "value": "Net asset value"
+      "value": "Net asset value at the property type's conventional cap rate (not a private-market appraisal)"
     },
     {
       "group": "Valuation",
@@ -63,7 +63,7 @@
       "value": "$94.06 ($84.09 to $106.13)",
       "source": {
         "kind": "model",
-        "formula": "Net asset value, at the settings shown"
+        "formula": "Net asset value at the property type's conventional cap rate (not a private-market appraisal), at the settings shown"
       }
     },
     {

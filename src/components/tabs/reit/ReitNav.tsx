@@ -1,4 +1,5 @@
 "use client";
+import { isNavMethod } from "@/workspace/kinds/reit";
 
 import { useMemo } from "react";
 import { Exhibit } from "@/components/ui/Exhibit";
@@ -49,7 +50,7 @@ export function ReitNav() {
       : price !== null && price > 0
         ? `Net asset value is ${perShare(nav.perShare)} a share and unit at a ${percent(settings.capRate, 2)} cap rate, ${percent(Math.abs(nav.perShare / price - 1), 0)} ${nav.perShare >= price ? "above" : "below"} the ${perShare(price)} ${priceName(quote!)}`
         : `Net asset value is ${perShare(nav.perShare)} a share and unit at a ${percent(settings.capRate, 2)} cap rate`;
-  const leads = results.headline.method === "Net asset value";
+  const leads = isNavMethod(results.headline.method);
   const ddm = valuation.dividendDiscount;
   const ddmTitle = ddm.ok && ddm.perShare !== null
     ? `The FFO dividend discount gives ${perShare(ddm.perShare)} a share${nav.perShare !== null ? `, ${percent(Math.abs(ddm.perShare / nav.perShare - 1), 0)} ${ddm.perShare >= nav.perShare ? "above" : "below"} the net asset value` : ""}`
@@ -71,7 +72,7 @@ export function ReitNav() {
       <Exhibit
         lead
         title={title}
-        description={leads ? "Net asset value is the method the headline uses." : `The headline uses ${results.headline.method.toLowerCase()}; net asset value is shown beside it.`}
+        description={leads ? `The headline uses ${results.headline.method.charAt(0).toLowerCase()}${results.headline.method.slice(1)}.` : `The headline uses ${results.headline.method.toLowerCase()}; net asset value is shown beside it.`}
         source={`Source: model output on the settings below.${quote ? ` ${priceAttribution(quote)}` : ""}`}
       >
         {!nav.ok && (

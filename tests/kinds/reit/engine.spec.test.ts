@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import type { MarketQuote } from "@/data/providers/types";
 import { sectorOf } from "@/data/sector";
 import { KindDeal } from "@/data/precedents/kinds/types";
-import { readReit, REIT_FILING_FIGURES, reitPeerFigures, reitSpec, reitSubtype, CAP_RATE_CAP, CAP_RATE_FLOOR, SUBTYPES } from "@/workspace/kinds/reit";
+import { isNavMethod, readReit, REIT_FILING_FIGURES, reitPeerFigures, reitSpec, reitSubtype, CAP_RATE_CAP, CAP_RATE_FLOOR, SUBTYPES } from "@/workspace/kinds/reit";
 import type { KindContext, KindPeerFigures } from "@/workspace/kinds/types";
 import { baseOnlyCompany, pldCompany, spgCompany } from "./engineFixture";
 
@@ -59,7 +59,8 @@ describe("defaults", () => {
     expect(defaults.notes.join(" ")).toContain("No peer figures are saved yet");
     expect(results.price).toBeNull();
     expect(results.valuation.nav.ok).toBe(true);
-    expect(results.headline.method).toBe("Net asset value");
+    // No peers: the type's conventional cap rate, and the headline says so.
+    expect(results.headline.method).toBe("Net asset value at the property type's conventional cap rate (not a private-market appraisal)");
     expect(reitSpec.outputChecks(results, null).map((check) => check.id)).toEqual(["affoBelowFfo"]);
     expect(reitSpec.footballRows(results, bare(), null).map((row) => row.id)).toEqual(["nav", "dividendDiscount"]);
     expect(reitSpec.shareFigures(pldCompany(), results, null)).toMatchObject({ priceEarnings: null, priceToBook: null, dividendYield: null });
@@ -99,7 +100,7 @@ describe("the lead", () => {
   it("is EV/EBITDA for towers, falling to P/AFFO and then NAV, and says why", () => {
     const none = run(pldCompany(), quote(125), tower).results;
     expect(none.settings.lead).toBe("evToEbitda");
-    expect(none.headline).toMatchObject({ method: "Net asset value" });
+    expect(isNavMethod(none.headline.method)).toBe(true);
     expect(none.headline.fellBack).toContain("Too few peers");
 
     const affoOnly = withPeers(tower, ["AMT", "CCI", "SBAC"].map((t, i) => peer(t, { priceToAffo: 20 + i, evToEbitda: null })));
@@ -135,7 +136,8 @@ describe("timber (R4)", () => {
     // A price far from NAV and an implied cap rate far outside the band: no check fails on them.
     const { results } = run(pldCompany(), quote(20), full);
     expect(results.subtype).toBe("timber");
-    expect(results.headline.method).toBe("EV/EBITDA against peers");
+    // The peers are towers: no timber peer, so the headline is indicative.
+    expect(results.headline.method).toBe("EV/EBITDA against peers (indicative: no timber peer in the index)");
     const ids = reitSpec.outputChecks(results, quote(20)).map((check) => check.id);
     expect(ids).toContain("valueToPrice");
     for (const id of ["navToPrice", "impliedCapRate", "nav"]) expect(ids).not.toContain(id);

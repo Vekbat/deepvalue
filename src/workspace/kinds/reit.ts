@@ -1009,6 +1009,8 @@ export function evaluateReit(company: CompanyFinancials, quote: MarketQuote | nu
     .map((peer) => ({ ticker: peer.ticker, figures: peer.figures }));
   const deals = (context.deals ?? []).filter((deal) => deal.kind === "reit").map((deal) => deal.multiples);
   const evPeers = evToEbitdaPeersOf(ticker, settings.subtype, peers);
+  // Where the cap rate in use came from, for the headline's words.
+  const start = capRateDefault(ticker, settings.subtype, context);
   const { subtype, lead, ...assumptions } = settings;
   void subtype;
   void lead;
@@ -1076,17 +1078,47 @@ export function evaluateReit(company: CompanyFinancials, quote: MarketQuote | nu
     baseOnly: read.baseOnly,
     navNoi: read.navNoi,
     evToEbitdaPeers: evPeers,
-    headline: headlineOf(settings, valuation),
+    headline: headlineOf(settings, valuation, {
+      capRateFrom: Math.abs(settings.capRate - start.capRate) < 1e-12 ? start.basis : "set",
+      evSameType: evPeers.sameType.length,
+    }),
   };
 }
 
-function headlineOf(settings: ReitSettings, valuation: ReitValuation): ReitHeadline {
+/** Whether a headline's method is net asset value, whatever basis its words name. */
+export const isNavMethod = (method: string): boolean => method.startsWith(METHOD_LABEL.nav);
+
+/**
+ * The words NAV leads with: what the cap rate is, so the headline does not read as an appraisal. The default cap rate
+ * is the peers' implied one (relative value), or the property type's convention where too few peers give one.
+ */
+const NAV_BASIS: Record<"sameType" | "segment" | "pooled" | "convention" | "set", string> = {
+  sameType: "at peers' implied cap rates (relative value, not a private-market appraisal)",
+  segment: "at peers' implied cap rates (relative value, not a private-market appraisal)",
+  pooled: "at peers' implied cap rates (relative value, not a private-market appraisal)",
+  convention: "at the property type's conventional cap rate (not a private-market appraisal)",
+  set: "at the cap rate set (not a private-market appraisal)",
+};
+
+function headlineOf(
+  settings: ReitSettings,
+  valuation: ReitValuation,
+  basis: { capRateFrom: keyof typeof NAV_BASIS; evSameType: number } = { capRateFrom: "set", evSameType: 1 },
+): ReitHeadline {
   const navApplies = SUBTYPES[settings.subtype].navApplies;
   const nav = navApplies ? valuation.nav.perShare : null;
   const fromRange = (range: PeerRange, method: string, fellBack: string | null): ReitHeadline => ({ perShare: range.mid, method, low: range.low, high: range.high, fellBack });
-  const fromNav = (fellBack: string | null): ReitHeadline => ({ perShare: nav, method: METHOD_LABEL.nav, low: valuation.navRange.low, high: valuation.navRange.high, fellBack });
+  const fromNav = (fellBack: string | null): ReitHeadline => ({
+    perShare: nav,
+    method: `${METHOD_LABEL.nav} ${NAV_BASIS[basis.capRateFrom]}`,
+    low: valuation.navRange.low,
+    high: valuation.navRange.high,
+    fellBack,
+  });
+  // Timber, which NAV cannot back, with no peer of its type in the index: EV/EBITDA against other REITs is indicative.
+  const indicative = !navApplies && basis.evSameType === 0 ? ` (indicative: no ${SUBTYPES[settings.subtype].label.toLowerCase()} peer in the index)` : "";
   if (settings.lead === "evToEbitda") {
-    if (valuation.comps.evToEbitda) return fromRange(valuation.comps.evToEbitda, METHOD_LABEL.evToEbitda, null);
+    if (valuation.comps.evToEbitda) return fromRange(valuation.comps.evToEbitda, `${METHOD_LABEL.evToEbitda}${indicative}`, null);
     if (valuation.comps.priceToAffo) return fromRange(valuation.comps.priceToAffo, METHOD_LABEL.priceToAffo, "Too few peers have an EV/EBITDA: P/AFFO against peers leads.");
     if (finite(nav)) return fromNav("Too few peers have an EV/EBITDA or a P/AFFO: net asset value leads.");
   } else if (finite(nav)) {
@@ -1190,11 +1222,11 @@ function reitOutputChecks(results: ReitResults, quote: MarketQuote | null): Kind
     });
   }
   const head = results.headline;
-  if (price !== null && finite(head.perShare) && head.method !== METHOD_LABEL.nav) {
+  if (price !== null && finite(head.perShare) && !isNavMethod(head.method)) {
     const ratio = head.perShare / price;
     const own = valuation.multiples;
     const driver =
-      head.method === METHOD_LABEL.evToEbitda ? `: the shares trade at ${times(own.evToEbitda)} EBITDA` : head.method === METHOD_LABEL.priceToAffo ? `: the shares trade at ${times(own.priceToAffo)} AFFO` : "";
+      head.method.startsWith(METHOD_LABEL.evToEbitda) ? `: the shares trade at ${times(own.evToEbitda)} EBITDA` : head.method === METHOD_LABEL.priceToAffo ? `: the shares trade at ${times(own.priceToAffo)} AFFO` : "";
     checks.push({
       id: "valueToPrice",
       ok: inBand(ratio),
@@ -1251,7 +1283,7 @@ function reitMemoFacts(results: ReitResults, company: CompanyFinancials): KindMe
   const navApplies = SUBTYPES[results.subtype].navApplies;
   if (!navApplies) {
     facts.push({ group: "Valuation", label: "Net asset value per share", value: `Not meaningful for ${results.subtypeLabel.toLowerCase()}: its NOI is gross profit after depletion, not rent` });
-  } else if (head.method !== METHOD_LABEL.nav && finite(valuation.nav.perShare)) {
+  } else if (!isNavMethod(head.method) && finite(valuation.nav.perShare)) {
     facts.push({
       group: "Valuation",
       label: "Net asset value per share",

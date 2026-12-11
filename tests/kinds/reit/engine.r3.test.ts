@@ -207,3 +207,20 @@ describe("VICI's NOI", () => {
     expect(o.sources.noi?.source.kind === "derived" && o.sources.noi.source.formula).not.toContain("Cash NOI");
   });
 });
+
+describe("the headline's words", () => {
+  it("say NAV is at peers' implied cap rates (relative value), or the convention, never an appraisal", async () => {
+    const { financials, quote } = await snapshotOf("SPG");
+    const peers = [["FRT", 0.06], ["KIM", 0.065], ["REG", 0.07]] as const;
+    const context = {
+      ticker: "SPG",
+      group: "Retail REITs",
+      deals: [],
+      reference: { riskFreeRate: 0.045, riskFreeAsOf: "2026-12-07", equityRiskPremium: 0.045, peerBeta: 1, peerBetaBasis: "test", peers: peers.map(([t]) => t), peerFigures: Object.fromEntries(peers.map(([t, c]) => [t, { ticker: t, name: t, kind: "reit" as const, price: 100, priceAsOf: "2026-12-10", figures: { impliedCapRate: c } }])) },
+    };
+    const defaults = reitSpec.defaults(financials, quote, context as never).settings;
+    expect(reitSpec.evaluate(financials, quote, defaults, context as never).headline.method).toBe("Net asset value at peers' implied cap rates (relative value, not a private-market appraisal)");
+    // A cap rate the user sets is named as such.
+    expect(reitSpec.evaluate(financials, quote, { ...defaults, capRate: 0.08 }, context as never).headline.method).toBe("Net asset value at the cap rate set (not a private-market appraisal)");
+  });
+});
