@@ -290,6 +290,14 @@ export const REIT_SUPPLEMENTS: SupplementRule[] = [
   rule("VMRK", "operatingPartnershipUnits", [read("eqr:UnitsOutstanding")], "one", "Operating partnership units held by limited partners",
     "The company tags the units of its operating partnership held by limited partners (9,325,363) with its own extension (eqr: prefix)"),
 
+  // ── Dividends per share, where the filing tags them only by dividend ─────────────────────────────────────────
+  {
+    ...rule("SBAC", "dividendsDeclaredPerShare", ["Q1", "Q2", "Q3", "Q4"].map((quarter) => read("us-gaap:CommonStockDividendsPerShareCashPaid", { "us-gaap:DividendsAxis": `sbac:O2025${quarter}DividendsMember` })),
+      "sum", "Dividends per share: the four of 2025",
+      "SBA tags its dividends per share only by dividend, on the dividends axis: four of $1.11 in fiscal 2025, $4.44 for the year"),
+    annualOnly: true,
+  },
+
   // ── Debt, where the company facts carry no total or a part of it ──────────────────────────────────────────────
   debtRule("DLR", [
     read("us-gaap:LineOfCredit", undefined, { optional: true }),

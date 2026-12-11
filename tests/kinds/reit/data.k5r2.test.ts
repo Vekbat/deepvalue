@@ -95,3 +95,16 @@ describe("Debt as the balance sheet states it: O, KIM, EQIX, VMRK", () => {
     expect(values["2025-12-31"]! + 587.4 * M).toBeCloseTo(8_175.0 * M, -4);
   });
 });
+
+describe("SBAC: dividends per share tagged only by dividend", () => {
+  it("adds the four of fiscal 2025, per share", () => {
+    const rule = ruleFor("SBAC", "sector:dividendsDeclaredPerShare");
+    expect(rule).toMatchObject({ unit: "USD/shares", annualOnly: true, combine: "sum" });
+    const facts = ["Q1", "Q2", "Q3", "Q4"].map((quarter) =>
+      fact("us-gaap:CommonStockDividendsPerShareCashPaid", 1.11, ...YEAR, { unit: "USD/shares", dimensions: { "us-gaap:DividendsAxis": `sbac:O2025${quarter}DividendsMember` } }),
+    );
+    expect(byEnd(ruleValues(rule, tenK(facts)))["2025-12-31"]).toBeCloseTo(4.44, 6);
+    // Three of the four is not the year.
+    expect(byEnd(ruleValues(rule, tenK(facts.slice(1))))).toEqual({});
+  });
+});
