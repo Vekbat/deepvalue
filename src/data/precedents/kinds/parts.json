@@ -1,1 +1,67 @@
-[]
+[
+ {
+  "id": "parts-0001430592-2018-04-30",
+  "kind": "parts",
+  "target": "Financial Engines",
+  "targetTicker": "FNGN",
+  "acquirer": "Hellman & Friedman",
+  "announced": "2018-04-30",
+  "filing": {
+   "cik": "0001430592",
+   "accession": "0001193125-18-184241",
+   "form": "DEFM14A",
+   "filed": "2018-06-05",
+   "url": "https://www.sec.gov/Archives/edgar/data/1430592/000119312518184241/d587873ddefm14a.htm"
+  },
+  "equityValue": 3018000000,
+  "multiples": {
+   "percentOfAum": 0.016,
+   "evEbitda": 17.3,
+   "priceEarnings": 25.7
+  },
+  "basis": {
+   "evEbitda": "ltm",
+   "priceEarnings": "forward"
+  },
+  "quotes": [
+   {
+    "metric": "pricePerShare",
+    "words": "will be converted into the right to receive $45.00 per share in cash"
+   },
+   {
+    "metric": "announced",
+    "words": "On the morning of April 30, 2018, the Company and Hellman & Friedman publicly announced their entry into the merger agreement via a joint press release"
+   },
+   {
+    "metric": "equityValue",
+    "words": "Sandler O'Neill calculated a transaction value of approximately $3,018 million"
+   },
+   {
+    "metric": "percentOfAum",
+    "words": "EV / AUM 1.6 % 1.6 % 1.5 % 2.3 % 1.1 % 5.7 % (1) Reflects $45.00 per share merger consideration."
+   },
+   {
+    "metric": "percentOfAum",
+    "words": "Asset Management Precedent Transactions Parent / Financial Engines (1),(2) Parent / Financial Engines Pro Forma (1),(3) Median Asset Management Precedent Transactions Mean Asset Management Precedent Transactions Low Asset Management Precedent Transactions High Asset Management Precedent Transactions EV / LTM EBITDA 17.3 x 22.3 x 11.4 x 10.9 x 6.9 x 12.7 x"
+   },
+   {
+    "metric": "evEbitda",
+    "words": "Total EV / 2017 Adjusted EBITDA 17.3 x"
+   },
+   {
+    "metric": "evEbitda",
+    "words": "Financial Engines EV / LTM EBITDA multiple reflects 2017 Adjusted EBITDA of $160.8 million as reported by Financial Engines"
+   },
+   {
+    "metric": "priceEarnings",
+    "words": "Transaction Value / 2018 Consensus Non-GAAP Adjusted Net Income (2) 25.7 x"
+   },
+   {
+    "metric": "priceEarnings",
+    "words": "Sandler O'Neill calculated the following transaction pricing multiples based on the per share merger consideration"
+   }
+  ],
+  "partsFamily": "altManager",
+  "note": "A retirement-advice and asset manager (about $169 billion of assets), not an alternative manager, so a reference for the traditional end of the business. The multiples are Sandler O'Neill's on the $45.00 cash price: enterprise value over assets under management and over 2017 adjusted EBITDA, and the transaction value over 2018 consensus non-GAAP adjusted net income."
+ }
+]
