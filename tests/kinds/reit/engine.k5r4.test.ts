@@ -82,3 +82,18 @@ describe("the debt maturity ladder, from sector.maturityLadder", () => {
     }
   });
 });
+
+describe("own AFFO for IRM, CCI, SBAC and DLR, from their fourth-quarter earnings releases", () => {
+  it("is what P/AFFO and the payout to AFFO use, ours beside it, and the note names the release", async () => {
+    const expected: Record<string, [string, number]> = { IRM: ["Other Specialized REITs", 5.17], CCI: ["Telecom Tower REITs", 4.36], DLR: ["Data Center REITs", 6.55], SBAC: ["Telecom Tower REITs", (343_916 + 342_117 + 354_913 + 340_445) / 107_533] };
+    for (const [ticker, [group, perShare]] of Object.entries(expected)) {
+      const { financials, quote, results } = await resultsOf(ticker, group);
+      expect(results.reportedAffo.perShare, ticker).toBeCloseTo(perShare, 3);
+      expect(results.valuation.perShare.affoBasis, ticker).toBe("reported");
+      expect(results.valuation.multiples.priceToAffo, ticker).toBeCloseTo(quote!.price / results.reportedAffo.perShare!, 6);
+      expect(results.reportedAffo.oursPerShare, ticker).not.toBeNull();
+      const context = contextOf(ticker, group) as never;
+      expect(reitSpec.defaults(financials, quote, context).notes.join(" "), ticker).toContain("fourth-quarter earnings release (8-K, Exhibit 99.1)");
+    }
+  });
+});

@@ -78,11 +78,11 @@ describe("AFFO as reported", () => {
     expect(results.valuation.multiples.priceToAffo).toBeCloseTo(quote!.price / 10.7553, 6);
     expect(results.reportedAffo.oursPerShare).toBe(results.valuation.perShare.affoDerived);
     expect(reitSpec.defaults(financials, quote, context as never).notes.join(" ")).toContain("P/AFFO and the payout to AFFO use AFFO per share as the 10-K reports it for fiscal 2025");
-    // CCI prints none: P/AFFO stays on ours.
-    const cci = await snapshotOf("CCI");
-    const cciResults = reitSpec.evaluate(cci.financials, cci.quote, reitSpec.defaults(cci.financials, cci.quote, context as never).settings, context as never);
-    expect(cciResults.valuation.perShare.affoBasis).toBe("derived");
-    expect(cciResults.reportedAffo.basis).toBe("none");
+    // BXP prints none: P/AFFO stays on ours. (CCI's is read from its fourth-quarter release since round 4.)
+    const bxp = await snapshotOf("BXP");
+    const bxpResults = reitSpec.evaluate(bxp.financials, bxp.quote, reitSpec.defaults(bxp.financials, bxp.quote, context as never).settings, context as never);
+    expect(bxpResults.valuation.perShare.affoBasis).toBe("derived");
+    expect(bxpResults.reportedAffo.basis).toBe("none");
   });
 });
 

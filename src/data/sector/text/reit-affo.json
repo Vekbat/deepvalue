@@ -61,16 +61,27 @@
     "ticker": "CCI",
     "fiscalYear": 2025,
     "periodEnd": "2025-12-31",
-    "form": "10-K",
-    "accession": "0001051470-26-000016",
-    "url": "https://www.sec.gov/Archives/edgar/data/1051470/000105147026000016/cci-20251231.htm",
-    "basis": "none",
-    "perShare": null,
-    "affo": null,
+    "form": "8-K",
+    "accession": "0001051470-26-000008",
+    "url": "https://www.sec.gov/Archives/edgar/data/1051470/000105147026000008/q42025earningsrelease.htm",
+    "basis": "reported",
+    "perShare": 4.36,
+    "affo": 1904000000.0,
     "sharesAndUnits": null,
-    "label": null,
-    "quotes": {},
-    "note": "The 10-K prints no AFFO (searched for AFFO and adjusted funds from operations): P/AFFO is on our derived AFFO alone."
+    "label": "AFFO per share",
+    "quotes": {
+      "perShare": {
+        "words": "AFFO (b)(c) $1,904 $1,980 $(76) (4)% $1,870 $34 AFFO per share (b)(c) $4.36",
+        "stated": "4.36",
+        "scale": 1
+      },
+      "affo": {
+        "words": "AFFO (b)(c) $1,904 $1,980 $(76) (4)%",
+        "stated": "1,904",
+        "scale": 1000000.0
+      }
+    },
+    "note": "The 10-K prints no AFFO; Crown Castle's fourth-quarter 2025 earnings release (8-K, Exhibit 99.1) prints its fiscal 2025 AFFO per share. It excludes the Fiber Business, presented in discontinued operations, as the continuing figures here do."
   },
   {
     "ticker": "CPT",
@@ -104,16 +115,27 @@
     "ticker": "DLR",
     "fiscalYear": 2025,
     "periodEnd": "2025-12-31",
-    "form": "10-K",
-    "accession": "0001104659-26-015365",
-    "url": "https://www.sec.gov/Archives/edgar/data/1297996/000110465926015365/dlr-20251231x10k.htm",
-    "basis": "none",
-    "perShare": null,
-    "affo": null,
+    "form": "8-K",
+    "accession": "0001104659-26-010887",
+    "url": "https://www.sec.gov/Archives/edgar/data/1297996/000110465926010887/dlr-20260205xex99d1.htm",
+    "basis": "reported",
+    "perShare": 6.55,
+    "affo": 2268164000.0,
     "sharesAndUnits": null,
-    "label": null,
-    "quotes": {},
-    "note": "The 10-K prints no AFFO (searched for AFFO and adjusted funds from operations): P/AFFO is on our derived AFFO alone."
+    "label": "AFFO per share - diluted",
+    "quotes": {
+      "perShare": {
+        "words": "AFFO per share - diluted (3) $1.34 $1.76 $1.68 $1.78 $1.36 $6.55",
+        "stated": "6.55",
+        "scale": 1
+      },
+      "affo": {
+        "words": "AFFO available to common stockholders and unitholders (2) $469,358 $612,569 $576,127 $610,108 $463,682 $2,268,164",
+        "stated": "2,268,164",
+        "scale": 1000.0
+      }
+    },
+    "note": "The 10-K prints no AFFO; Digital Realty's fourth-quarter 2025 earnings release (8-K, Exhibit 99.1) prints AFFO per diluted share and unit for the twelve months to 31 December 2025 (the table's last-but-one column). Its AFFO starts from Core FFO."
   },
   {
     "ticker": "DOC",
@@ -256,16 +278,27 @@
     "ticker": "IRM",
     "fiscalYear": 2025,
     "periodEnd": "2025-12-31",
-    "form": "10-K",
-    "accession": "0001020569-26-000013",
-    "url": "https://www.sec.gov/Archives/edgar/data/1020569/000102056926000013/irm-20251231.htm",
-    "basis": "none",
-    "perShare": null,
-    "affo": null,
+    "form": "8-K",
+    "accession": "0001020569-26-000009",
+    "url": "https://www.sec.gov/Archives/edgar/data/1020569/000102056926000009/q42025earningspressrelea.htm",
+    "basis": "reported",
+    "perShare": 5.17,
+    "affo": 1541170000.0,
     "sharesAndUnits": null,
-    "label": null,
-    "quotes": {},
-    "note": "The 10-K prints no AFFO (searched for AFFO and adjusted funds from operations): P/AFFO is on our derived AFFO alone."
+    "label": "AFFO Per Share (fully diluted shares)",
+    "quotes": {
+      "perShare": {
+        "words": "AFFO $1,541,170 $1,344,540 14.6 % Per Share Amounts (Fully Diluted Shares): AFFO Per Share $5.17",
+        "stated": "5.17",
+        "scale": 1
+      },
+      "affo": {
+        "words": "AFFO $1,541,170 $1,344,540 14.6 % Per Share Amounts (Fully Diluted Shares)",
+        "stated": "1,541,170",
+        "scale": 1000.0
+      }
+    },
+    "note": "The 10-K prints no AFFO; Iron Mountain's fourth-quarter 2025 earnings release (8-K, Exhibit 99.1) prints its fiscal 2025 AFFO per share on fully diluted shares. Its AFFO takes off recurring capital expenditures and adds back non-real-estate depreciation, stock pay and non-cash rent."
   },
   {
     "ticker": "KIM",
@@ -385,16 +418,52 @@
     "ticker": "SBAC",
     "fiscalYear": 2025,
     "periodEnd": "2025-12-31",
-    "form": "10-K",
-    "accession": "0001034054-26-000002",
-    "url": "https://www.sec.gov/Archives/edgar/data/1034054/000103405426000002/sbac-20251231x10k.htm",
-    "basis": "none",
-    "perShare": null,
-    "affo": null,
-    "sharesAndUnits": null,
-    "label": null,
-    "quotes": {},
-    "note": "The 10-K prints no AFFO (searched for AFFO and adjusted funds from operations): P/AFFO is on our derived AFFO alone."
+    "form": "8-K",
+    "accession": "0001193125-26-076767",
+    "url": "https://www.sec.gov/Archives/edgar/data/1034054/000119312526076767/d106126dex991.htm",
+    "basis": "computed",
+    "perShare": 12.8462,
+    "affo": 1381391000.0,
+    "sharesAndUnits": 107533000.0,
+    "label": "AFFO",
+    "quotes": {
+      "affoQuarters": [
+        {
+          "words": "Non-discretionary cash capital expenditures (14,233 ) (0.13 ) (10,025 ) (0.09 ) AFFO $ 343,916 $ 3.18",
+          "stated": "343,916",
+          "scale": 1000.0,
+          "url": "https://www.sec.gov/Archives/edgar/data/1034054/000119312525100556/d788453dex991.htm",
+          "accession": "0001193125-25-100556"
+        },
+        {
+          "words": "Non-discretionary cash capital expenditures (13,846 ) (0.13 ) (13,094 ) (0.12 ) AFFO $ 342,117 $ 3.17",
+          "stated": "342,117",
+          "scale": 1000.0,
+          "url": "https://www.sec.gov/Archives/edgar/data/1034054/000119312525172604/d36808dex991.htm",
+          "accession": "0001193125-25-172604"
+        },
+        {
+          "words": "Non-discretionary cash capital expenditures (14,417 ) (0.13 ) (14,313 ) (0.13 ) AFFO $ 354,913 $ 3.30",
+          "stated": "354,913",
+          "scale": 1000.0,
+          "url": "https://www.sec.gov/Archives/edgar/data/1034054/000119312525262644/d94208dex991.htm",
+          "accession": "0001193125-25-262644"
+        },
+        {
+          "words": "Non-discretionary cash capital expenditures (15,671 ) (0.15 ) (17,310 ) (0.16 ) AFFO $ 340,445 $ 3.19",
+          "stated": "340,445",
+          "scale": 1000.0
+        }
+      ],
+      "shares": [
+        {
+          "words": "Diluted 106,651 108,105 107,533 108,080",
+          "stated": "107,533",
+          "scale": 1000.0
+        }
+      ]
+    },
+    "note": "The 10-K prints no AFFO, and SBA's earnings releases (8-K, Exhibit 99.1) print it for each quarter only: the four quarters of 2025 added up, over the diluted weighted count for the year its fourth-quarter release states (107,533 thousand). Its AFFO takes off non-discretionary cash capital expenditures."
   },
   {
     "ticker": "SPG",

@@ -126,11 +126,19 @@ describe("reported FFO against the filings", () => {
 
 describe("reported AFFO", () => {
   const affoQuotes = (entry: (typeof REIT_REPORTED_AFFO)[number]): FilingQuote[] =>
-    [entry.quotes.perShare, entry.quotes.affo, ...(entry.quotes.shares ?? [])].filter((quote): quote is FilingQuote => quote !== undefined);
+    [entry.quotes.perShare, entry.quotes.affo, ...(entry.quotes.affoQuarters ?? []), ...(entry.quotes.shares ?? [])].filter((quote): quote is FilingQuote => quote !== undefined);
+  /** Where the 10-K prints no AFFO, the fourth-quarter earnings release (8-K, Exhibit 99.1) is read. */
+  const RELEASES = ["CCI", "DLR", "IRM", "SBAC"];
 
-  it("covers each REIT once, from the 10-K its FFO is read from", () => {
+  it("covers each REIT once, from the 10-K its FFO is read from, or for CCI, DLR, IRM and SBAC the fourth-quarter release", () => {
     expect(REIT_REPORTED_AFFO).toHaveLength(28);
-    for (const entry of REIT_REPORTED_AFFO) expect(REIT_REPORTED_FFO.find((ffo) => ffo.ticker === entry.ticker)?.accession, entry.ticker).toBe(entry.accession);
+    for (const entry of REIT_REPORTED_AFFO) {
+      if (RELEASES.includes(entry.ticker)) {
+        expect(entry.form, entry.ticker).toBe("8-K");
+        expect(entry.url.includes(`/${entry.accession.replace(/-/g, "")}/`), entry.ticker).toBe(true);
+        expect(entry.periodEnd).toBe("2025-12-31");
+      } else expect(REIT_REPORTED_FFO.find((ffo) => ffo.ticker === entry.ticker)?.accession, entry.ticker).toBe(entry.accession);
+    }
   });
 
   it("gives each figure from the words that state it, and divides by the FFO's own diluted count where it computes one", () => {
@@ -141,17 +149,23 @@ describe("reported AFFO", () => {
         continue;
       }
       if (entry.quotes.affo) expect(entry.affo).toBeCloseTo(statedValue(entry.quotes.affo), 0);
+      if (entry.quotes.affoQuarters) {
+        expect(entry.quotes.affoQuarters).toHaveLength(4);
+        expect(entry.affo).toBeCloseTo(entry.quotes.affoQuarters.reduce((sum, quote) => sum + statedValue(quote), 0), 0);
+      }
       if (entry.basis === "reported") expect(entry.perShare).toBe(statedValue(entry.quotes.perShare!));
       else {
-        expect(entry.quotes.shares).toEqual(reportedFfoOf(entry.ticker)!.quotes.shares);
+        if (!RELEASES.includes(entry.ticker)) expect(entry.quotes.shares).toEqual(reportedFfoOf(entry.ticker)!.quotes.shares);
+        expect(entry.sharesAndUnits).toBeCloseTo(entry.quotes.shares!.reduce((sum, quote) => sum + statedValue(quote), 0), 0);
         expect(entry.perShare).toBeCloseTo(entry.affo! / entry.sharesAndUnits!, 4);
       }
       expect(entry.perShare!, entry.ticker).toBeGreaterThan(0.5);
       expect(entry.perShare!, entry.ticker).toBeLessThan(60);
     }
-    expect(REIT_REPORTED_AFFO.filter((entry) => entry.basis !== "none").map((entry) => entry.ticker)).toEqual(["AMT", "CPT", "DOC", "EQIX", "INVH", "O", "REG", "UDR", "VICI"]);
-    // The towers, data centres and storage named by the review: CCI, SBAC, DLR and IRM print none.
-    for (const ticker of ["CCI", "SBAC", "DLR", "IRM"]) expect(reportedAffoOf(ticker)?.basis, ticker).toBe("none");
+    expect(REIT_REPORTED_AFFO.filter((entry) => entry.basis !== "none").map((entry) => entry.ticker)).toEqual(["AMT", "CCI", "CPT", "DLR", "DOC", "EQIX", "INVH", "IRM", "O", "REG", "SBAC", "UDR", "VICI"]);
+    // The towers, data centres and storage named by the review, from their releases: as printed, and SBAC's four quarters.
+    expect(["CCI", "DLR", "IRM"].map((ticker) => reportedAffoOf(ticker)?.perShare)).toEqual([4.36, 6.55, 5.17]);
+    expect(reportedAffoOf("SBAC")!.perShare).toBeCloseTo((343_916 + 342_117 + 354_913 + 340_445) / 107_533, 4);
   });
 
   it("sources a printed figure to the filing's words and a computed one to its formula", () => {
@@ -159,14 +173,21 @@ describe("reported AFFO", () => {
     const amt = reportedAffoPerShare(reportedAffoOf("AMT"));
     expect(amt?.value).toBeCloseTo(5_041.6 / 468.757, 4);
     expect(amt?.source.kind === "derived" && amt.source.formula).toContain("÷ 468.8m diluted weighted shares and units");
-    expect(reportedAffoPerShare(reportedAffoOf("CCI"))).toBeNull();
+    expect(reportedAffoPerShare(reportedAffoOf("CCI"))).toMatchObject({ value: 4.36, source: { kind: "document", location: "8-K for fiscal 2025 (0001051470-26-000008)" } });
+    const sbac = reportedAffoPerShare(reportedAffoOf("SBAC"));
+    expect(sbac?.source.kind === "derived" && sbac.source.formula).toContain("the four quarters' releases added up");
+    expect(sbac?.source.kind === "derived" && sbac.source.formula).toContain("0001193125-25-100556");
+    expect(reportedAffoPerShare(reportedAffoOf("BXP"))).toBeNull();
   });
 
   for (const entry of REIT_REPORTED_AFFO) {
     const html = entry.basis === "none" ? null : cachedFiling(entry.url);
-    it.skipIf(html === null)(`finds every AFFO quote for ${entry.ticker} in its 10-K`, () => {
-      const text = reitFilingText(html!);
-      for (const quote of affoQuotes(entry)) expect(text.includes(quote.words), `${entry.ticker}: ${quote.words}`).toBe(true);
+    it.skipIf(html === null)(`finds every AFFO quote for ${entry.ticker} in its filing`, () => {
+      for (const quote of affoQuotes(entry)) {
+        const own = quote.url ? cachedFiling(quote.url) : html;
+        if (own === null) continue;
+        expect(reitFilingText(own).includes(quote.words), `${entry.ticker}: ${quote.words}`).toBe(true);
+      }
     });
   }
 });

@@ -22,6 +22,9 @@ export interface FilingQuote {
   words: string;
   stated: string;
   scale: number;
+  /** The filing the passage is in, where it is not the entry's own (a quarter's earnings release beside the year's). */
+  url?: string;
+  accession?: string;
 }
 
 export interface ReportedFfo {
