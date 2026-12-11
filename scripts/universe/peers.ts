@@ -18,7 +18,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { CompanySnapshot } from "../../src/data/providers/demo";
+import type { CompanySnapshot, SavedPeers } from "../../src/data/providers/demo";
 import { companyKind, type CompanyKind } from "../../src/data/kinds";
 import { STARTING_PEERS } from "../../src/workspace/peers";
 import { DEMO_DIR, readManifest, type ManifestEntry } from "./manifest";
@@ -49,12 +49,18 @@ export interface ReviewedSet {
 
 /**
  * Merges reviewed sets into the peer sets, each as reviewed (in its order, up to REVIEWED_MAX), keeping only peers
- * with saved figures. A set left with fewer than MINIMUM usable peers is not applied. Returns the tickers left out.
+ * with saved figures: a saved company (`subIndustryOf`) or a saved outside peer (`outsidePeers`, the tickers in
+ * src/data/demo/peers.json). A set left with fewer than MINIMUM usable peers is not applied. Returns the tickers left out.
  */
-export function applyReviewed(sets: Record<string, PeerSet>, reviewed: ReviewedSet[], subIndustryOf: Map<string, string>): string[] {
+export function applyReviewed(
+  sets: Record<string, PeerSet>,
+  reviewed: ReviewedSet[],
+  subIndustryOf: Map<string, string>,
+  outsidePeers: ReadonlySet<string> = new Set(),
+): string[] {
   const leftOut: string[] = [];
   for (const r of reviewed) {
-    const valid = r.peers.map((t) => t.toUpperCase()).filter((t) => subIndustryOf.has(t) && t !== r.ticker);
+    const valid = r.peers.map((t) => t.toUpperCase()).filter((t) => (subIndustryOf.has(t) || outsidePeers.has(t)) && t !== r.ticker);
     if (valid.length < MINIMUM || !subIndustryOf.has(r.ticker)) {
       leftOut.push(`${r.ticker} (${valid.length} usable peers)`);
       continue;
@@ -135,9 +141,10 @@ export interface Proposals {
  * company with no saved figures (one that left the index, or is not captured) is listed for review. Sets of
  * companies no longer listed are kept as they are.
  */
-export function proposeOnly(sets: Record<string, PeerSet>, all: Candidate[], handPicked: ReadonlySet<string>): Proposals {
+export function proposeOnly(sets: Record<string, PeerSet>, all: Candidate[], handPicked: ReadonlySet<string>, outsidePeers: ReadonlySet<string> = new Set()): Proposals {
   const out: Proposals = { sets: { ...sets }, proposed: [], reproposed: [], needsReview: [] };
-  const saved = new Set(all.map((c) => c.ticker));
+  // A saved outside peer (src/data/demo/peers.json) has saved figures too: a reviewed set may name it.
+  const saved = new Set([...all.map((c) => c.ticker), ...outsidePeers]);
   for (const subject of all) {
     if (handPicked.has(subject.ticker)) continue;
     const existing = sets[subject.ticker];
@@ -165,19 +172,25 @@ async function main(): Promise<void> {
   const all = await candidates(manifest.entries);
   const byTicker = new Map(all.map((c) => [c.ticker, c]));
 
+  // Saved outside peers (src/data/demo/peers.json): companies outside the index whose figures are saved, which a set may name.
+  const outside = new Set<string>(Object.keys((JSON.parse(await readFile(`${DEMO_DIR}peers.json`, "utf8").catch(() => '{"peers":{}}')) as SavedPeers).peers));
+  const known = (ticker: string): boolean => byTicker.has(ticker) || outside.has(ticker);
+
   let sets: Record<string, PeerSet> = {};
+  // The file's own indentation, kept on a write so the diff shows only what changed.
+  const indent = /^\{\n( +)"/.exec(await readFile(PEERS_PATH, "utf8").catch(() => ""))?.[1]?.length ?? 1;
   try {
     sets = JSON.parse(await readFile(PEERS_PATH, "utf8")) as Record<string, PeerSet>;
   } catch {
     sets = {};
   }
+  const savedTickers = Object.keys(sets);
 
   if (args.includes("--propose")) {
     const recordAt = args.includes("--record") ? args[args.indexOf("--record") + 1] : null;
-    const result = proposeOnly(sets, all, new Set(Object.keys(STARTING_PEERS)));
+    const result = proposeOnly(sets, all, new Set(Object.keys(STARTING_PEERS)), outside);
     // Written only when a set changed, in the file's own indentation.
     if (result.proposed.length || result.reproposed.length) {
-      const indent = /^\{\n( +)"/.exec(await readFile(PEERS_PATH, "utf8").catch(() => ""))?.[1]?.length ?? 1;
       await writeFile(PEERS_PATH, `${JSON.stringify(result.sets, null, indent)}\n`);
     }
     console.log(`${Object.keys(result.sets).length} peer sets; ${result.proposed.length} proposed where there was none, ${result.reproposed.length} of the rule's own changed, ${result.needsReview.length} reviewed sets to look at again`);
@@ -188,7 +201,7 @@ async function main(): Promise<void> {
 
   if (applyFile) {
     const reviewed = JSON.parse(await readFile(applyFile, "utf8")) as ReviewedSet[];
-    const leftOut = applyReviewed(sets, reviewed, new Map(all.map((c) => [c.ticker, c.subIndustry])));
+    const leftOut = applyReviewed(sets, reviewed, new Map(all.map((c) => [c.ticker, c.subIndustry])), outside);
     for (const entry of leftOut) console.log(`  reviewed set left out: ${entry}`);
     console.log(`${reviewed.length - leftOut.length} reviewed sets applied`);
   } else {
@@ -203,7 +216,7 @@ async function main(): Promise<void> {
   for (const [ticker, set] of Object.entries(sets)) {
     const subject = byTicker.get(ticker);
     if (!subject) continue;
-    const kept = set.tickers.filter((t) => byTicker.has(t) && t !== ticker);
+    const kept = set.tickers.filter((t) => known(t) && t !== ticker);
     if (kept.length < Math.min(5, set.tickers.length)) {
       // Fill first from the reviewed sets of its own peers (they stay in the same business), most named first,
       // then by the rule.
@@ -220,8 +233,15 @@ async function main(): Promise<void> {
       set.tickers = kept;
     }
   }
-  const sorted = Object.fromEntries(Object.entries(sets).filter(([t]) => byTicker.has(t)).sort(([a], [b]) => a.localeCompare(b)));
-  await writeFile(PEERS_PATH, `${JSON.stringify(sorted, null, 1)}\n`);
+  // The saved order kept, sets with none before after it by ticker, so the file's diff shows only what changed.
+  const savedOrder = new Map(savedTickers.map((t, i) => [t, i]));
+  const rank = (t: string): number => savedOrder.get(t) ?? Number.MAX_SAFE_INTEGER;
+  const sorted = Object.fromEntries(
+    Object.entries(sets)
+      .filter(([t]) => byTicker.has(t))
+      .sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b)),
+  );
+  await writeFile(PEERS_PATH, `${JSON.stringify(sorted, null, indent)}\n`);
   const short = Object.entries(sorted).filter(([, s]) => s.tickers.length < MINIMUM);
   console.log(`${Object.keys(sorted).length} peer sets; ${short.length} with fewer than ${MINIMUM}: ${short.map(([t]) => t).join(", ")}`);
 

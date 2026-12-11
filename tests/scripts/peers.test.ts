@@ -29,4 +29,12 @@ describe("applyReviewed", () => {
     expect(applyReviewed(sets, [{ ticker: "APO", peers: ["BX", "KKR", "NOPE"] }], SAVED)).toEqual(["APO (2 usable peers)"]);
     expect(sets.APO).toBeUndefined();
   });
+  it("keeps a saved outside peer, one with figures in src/data/demo/peers.json but outside the index, and drops one with none", () => {
+    const sets: Record<string, PeerSet> = {};
+    const outside = new Set(["RIVN", "FTI"]);
+    applyReviewed(sets, [{ ticker: "KKR", peers: ["BX", "RIVN", "APO", "FTI", "NOPE"], note: "Reviewed." }], SAVED, outside);
+    expect(sets.KKR!.tickers).toEqual(["BX", "RIVN", "APO", "FTI"]);
+    // Without the outside peers saved, only the two index members are usable and the set is left out.
+    expect(applyReviewed({}, [{ ticker: "KKR", peers: ["BX", "RIVN", "APO", "FTI"] }], SAVED)).toEqual(["KKR (2 usable peers)"]);
+  });
 });
