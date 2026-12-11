@@ -39,7 +39,7 @@ describe("the parts", () => {
     ]);
     expect(reading.median).toBeCloseTo(MEDIAN, 12);
     expect(reading.multiple).toBeCloseTo(FRE_MULTIPLE, 12);
-    expect(defaults.fieldNotes!["part:realEstate"]).toMatch(/1\.5 × the median EV\/EBITDA of 4 traditional asset managers, 11\.46x .*2026-12-08/);
+    expect(defaults.fieldNotes!["part:realEstate"]).toMatch(/1\.5 × the median EV\/EBITDA of 4 traditional asset managers, 11\.46x; see Comps\./);
   });
 
   it("has a part for each segment's fee-related earnings, then the performance fees and the investments", () => {

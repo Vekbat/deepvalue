@@ -163,7 +163,7 @@ describe("every parts company's tables", () => {
     const part = brk.results.valuation.parts.find((p) => p.id === pm.partId)!;
     const shares = brk.results.valuation.bridge.shares!;
     expect(pm.atLowerQuartile!.perShare!).toBeCloseTo(pm.atLowerQuartile!.inUse! - ((pm.used! - 15.305) * part.metric!.value) / shares, 6);
-    expect(brk.results.partNotes[pm.partId]).toMatch(/HON is left out: .*; with HON the median would be 16\.82x\. Beside it, not used: their lower quartile, 15\.3\dx/);
+    expect(brk.results.partNotes[pm.partId]).toMatch(/EV\/EBITDA 17\.19x: the median EV\/EBITDA of 6 diversified industrials, 17\.19x, HON left out; see Comps\. Beside it, not used: their lower quartile, 15\.3\dx/);
     expect(brk.results.notes.some((n) => /^At the diversified industrials' lower quartile, 15\.3\dx, Manufacturing would give \$\d+\.\d\d a share, against \$\d+\.\d\d on the multiple in use/.test(n))).toBe(true);
     const table = benchmarkTables(brk.results, brk.data.context.reference.benchmarks).find((t) => t.id === "parts-comps-benchmark-industrials")!;
     expect(table.rows.map((r) => r.key)).toEqual(expect.arrayContaining(["HON", "medianWithExcluded", "lowerQuartile", "perShareAtLowerQuartile", "perShareInUse"]));
@@ -412,6 +412,20 @@ describe("Berkshire's peer tables (design fix 11)", () => {
     expect(folded.rows.some((r) => r.key === "median")).toBe(true);
     const railroads = benchmarkTables(brk.results, brk.data.context.reference.benchmarks).find((t) => t.id === "parts-comps-benchmark-rail")!;
     expect(foldedPeers(railroads.rows).hidden).toBe(0);
+  });
+});
+
+describe("the parts' notes (design fix 12)", () => {
+  it("give a multiple's median, count and what is left out, and send the reader to Comps for the peers", () => {
+    const brk = byTicker("BRK-B");
+    expect(brk.defaults.fieldNotes!["part:bhe"]).toMatch(/EV\/EBITDA 12\.79x: the median EV\/EBITDA of 25 regulated utilities, 12\.79x; see Comps\.$/);
+    for (const c of cases) {
+      for (const [key, note] of Object.entries(c.defaults.fieldNotes ?? {})) {
+        if (!key.startsWith("part:")) continue;
+        expect(note, `${c.ticker} ${key}`).not.toMatch(/saved figures at prices of/);
+        expect(note.length, `${c.ticker} ${key}`).toBeLessThanOrEqual(900);
+      }
+    }
   });
 });
 

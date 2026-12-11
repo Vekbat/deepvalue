@@ -382,6 +382,35 @@ export function rangeWords(reading: BenchmarkReading): string {
   return `The ${g.label.toLowerCase()}' ${g.figureLabel}s, shown beside as a range and not used (fewer than ${g.minimum}): ${span} (${each}).`;
 }
 
+/**
+ * A reading in the few words a part's note gives it: the median, the count and the group, the peers left out by ticker,
+ * and "see Comps", where every peer and its figure are listed ("the median EV/EBITDA of 25 regulated utilities, 12.79x").
+ */
+export function shortBasis(reading: BenchmarkReading): string {
+  const g = reading.group;
+  const left = reading.leftOut.length ? `, ${listWords(reading.leftOut.map((x) => x.ticker))} left out` : "";
+  if (reading.median === null) return `fewer than ${g.minimum} ${g.label.toLowerCase()} have a saved ${g.figureLabel}${left}`;
+  return `${g.scale !== 1 ? `${g.scale} × ` : ""}the median ${g.figureLabel} of ${reading.values.length} ${g.label.toLowerCase()}, ${two(reading.median)}x${left}`;
+}
+
+const capitalize = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+
+/**
+ * A range shown beside, not used, in a note's few words: its ends, each end's caveat where it has one (BX's 21.96x
+ * includes its recurring carry), and "see Comps" for every figure.
+ */
+export function shortRange(reading: BenchmarkReading): string {
+  const g = reading.group;
+  if (!reading.range) return "";
+  const end = (value: number): string => {
+    const at = reading.values.find((x) => x.value === value);
+    const caveat = at && g.caveats?.[at.ticker] ? ` (${at.ticker}'s ${g.caveats[at.ticker]!.split(":")[0]})` : "";
+    return `${two(value)}x${caveat}`;
+  };
+  const span = reading.values.length > 1 ? `${end(reading.range.low)} to ${end(reading.range.high)}` : end(reading.range.low);
+  return `Beside it, not used (fewer than ${g.minimum}): the ${g.label.toLowerCase()}' ${g.figureLabel}s, ${span}; see Comps.`;
+}
+
 /** The reading a part's starting multiple comes from: its group's, else the group it falls back to where too few figures are saved. */
 export function startingReading(id: BenchmarkId, context: KindContext | null): BenchmarkReading {
   const reading = readBenchmark(id, context);
@@ -856,17 +885,20 @@ export function partDefault(plan: PartPlan, context: KindContext | null): { sett
     const reading = startingReading(plan.benchmark, context);
     if (reading.multiple !== null) {
       settings.multiple = reading.multiple;
-      note += ` ${plan.role === "feeEarnings" ? "FRE multiple" : reading.group.figureLabel} ${times(reading.multiple)}: ${reading.basis}.`;
-      const beside = reading.group.id !== plan.benchmark ? rangeWords(readBenchmark(plan.benchmark, context)) : "";
+      // The note gives the median, the count and what is left out; the Comps tab lists every peer and its figure.
+      const own = readBenchmark(plan.benchmark, context);
+      const fellBack = reading.group.id !== plan.benchmark;
+      note += ` ${plan.role === "feeEarnings" ? "FRE multiple" : reading.group.figureLabel} ${times(reading.multiple)}: ${fellBack ? `${shortBasis(own)}, so ` : ""}${shortBasis(reading)}; see Comps.`;
+      const beside = fellBack ? shortRange(own) : "";
       if (beside) note += ` ${beside}`;
       if (reading.group.lowerQuartileBeside && reading.lowerQuartile !== null) {
         note += ` Beside it, not used: their lower quartile, ${times(reading.lowerQuartile * reading.group.scale)} (the value per share at it is shown with the peers).`;
       }
     } else if (plan.role === "ownedInsurer") {
       settings.multiple = INSURER_FALLBACK_MULTIPLE;
-      note += ` ${reading.basis}: book, no premium (1.00x), until they are saved (the insurer kind saves them; this default reads them once saved).`;
+      note += ` ${capitalize(shortBasis(reading))}: book, no premium (1.00x), until they are saved (the insurer kind saves them; this default reads them once saved).`;
     } else {
-      note += ` ${reading.basis}: no multiple is set; enter one.`;
+      note += ` ${capitalize(shortBasis(reading))}: no multiple is set; enter one.`;
     }
     if (plan.role === "ownedInsurer") note += ` The basis is the insurer kind's for a life insurer (${equityBasisFor("life") === "bookExAoci" ? "book excluding AOCI" : "book"}).`;
     if (plan.role === "ownedInsurer" && plan.metric) note += earningsView(plan, context).note;

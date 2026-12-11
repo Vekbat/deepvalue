@@ -422,9 +422,10 @@ describe("the fee multiple: the other alternative managers' price-implied multip
       ["altManagers", true],
     ]);
     expect(readings[1]!.reading.range).toMatchObject({ low: 15.79, high: 21.64 });
-    expect(defaults.fieldNotes!["part:realEstate"]).toMatch(/FRE multiple 17.18x: Fewer than 3 other alternative managers have a saved price-implied FRE multiple \(BX 21.64x, APO 15.79x\), so 1.5 × the median EV\/EBITDA/);
-    expect(defaults.fieldNotes!["part:realEstate"]).toMatch(
-      /The other alternative managers' price-implied FRE multiples, shown beside as a range and not used \(fewer than 3\): 15.79x to 21.64x, a spread of 37% \(BX 21.64x \(includes its recurring carry\), APO 15.79x \(includes Athene's premium over book\)\)/,
+    // The note gives the median, the count and the range's ends, each with its caveat; the Comps tab lists every peer (design fix 12).
+    expect(defaults.fieldNotes!["part:realEstate"]).toMatch(/FRE multiple 17.18x: fewer than 3 other alternative managers have a saved price-implied FRE multiple(, \w+ left out)?, so 1.5 × the median EV\/EBITDA of \d traditional asset managers, [\d.]+x; see Comps\./);
+    expect(defaults.fieldNotes!["part:realEstate"]).toContain(
+      "Beside it, not used (fewer than 3): the other alternative managers' price-implied FRE multiples, 15.79x (APO's includes Athene's premium over book) to 21.64x (BX's includes its recurring carry); see Comps.",
     );
   });
 
@@ -439,7 +440,7 @@ describe("the fee multiple: the other alternative managers' price-implied multip
   it("falls back to the traditional managers' 1.5 × EV/EBITDA, and says so, where fewer than three others are saved", () => {
     const { defaults, results } = run(bxCompany(), null, bare("BX", MANAGER));
     expect(results.valuation.parts.find((p) => p.id === "realEstate")!.multiple!.value).toBeCloseTo(17.18, 2);
-    expect(defaults.fieldNotes!["part:realEstate"]).toMatch(/Fewer than 3 other alternative managers have a saved price-implied FRE multiple, so 1.5 × the median EV\/EBITDA of 4 traditional asset managers/);
+    expect(defaults.fieldNotes!["part:realEstate"]).toMatch(/fewer than 3 other alternative managers have a saved price-implied FRE multiple, so 1.5 × the median EV\/EBITDA of 4 traditional asset managers/);
     expect(defaults.fieldNotes!["part:realEstate"]).not.toMatch(/shown beside as a range/);
   });
 
