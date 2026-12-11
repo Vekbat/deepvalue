@@ -1359,6 +1359,7 @@ function redeemableTaggedTwice(lines: Lines): boolean {
   return remainder === null || Math.abs(remainder - 2 * redeemable) > tolerance || Math.abs(remainder - redeemable) <= tolerance;
 }
 
+
 /**
  * All temporary (mezzanine) equity: the reported total, or redeemable noncontrolling interests plus
  * the parent's temporary equity when only the parts are tagged. The larger, so nothing is counted twice.
@@ -1386,7 +1387,6 @@ export function deriveBalance(lines: Lines, noDebt?: (lines: Lines) => NoDebtEvi
       lines._equityIncludingNci = null;
     }
   }
-
   fill(lines, "totalStockholdersEquity", "Total equity − noncontrolling interests", () =>
     less(lines, "_equityIncludingNci", "minorityInterest"),
   );
@@ -1525,10 +1525,13 @@ export function deriveBalance(lines: Lines, noDebt?: (lines: Lines) => NoDebtEvi
   const otherTemporary = temporaryEquityTotal(lines) - redeemableNci;
   if (!lines.temporaryEquity && otherTemporary !== 0) {
     const parentPart = lines._temporaryEquity;
+    const remainder = lines._temporaryEquityTotal?.source.kind === "derived" ? lines._temporaryEquityTotal : null;
     lines.temporaryEquity =
       parentPart && parentPart.value === otherTemporary
         ? parentPart
-        : derived(otherTemporary, "Temporary equity − redeemable noncontrolling interests (redeemable preferred and other temporary equity)");
+        : remainder && remainder.value === otherTemporary
+          ? remainder
+          : derived(otherTemporary, "Temporary equity − redeemable noncontrolling interests (redeemable preferred and other temporary equity)");
   }
 
   // Redeemable noncontrolling interests are claims on the business held by
@@ -2302,6 +2305,29 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
         if (fromFace.totalStockholdersEquity !== parent && Math.abs(gap(fromFace)) <= tolerance) {
           Object.assign(lines, fromFace);
           equityFromFace.set(date, face);
+        }
+      }
+    }
+    // Temporary equity tagged only with a dimension, which the company facts leave out (Ares tags its redeemable
+    // interests in consolidated funds and in the Ares Operating Group by srt:ConsolidatedEntitiesAxis: 1,096m at
+    // 2021-12-31): what the face balance sheet leaves between its total liabilities and its total equity, all from
+    // the one filing, when no temporary equity is tagged and the sheet does not balance without it. A gap within the
+    // balance check's tolerance is left alone (rounding, or a line the tags do not show); so is one that equity
+    // attributable to shareholders and noncontrolling interests fill (a total-equity tag on another column, Agilent).
+    if (!lines._temporaryEquityTotal && !lines._temporaryEquity && !lines._redeemableNoncontrollingInterest && andEquity?.source.kind === "reported") {
+      const face = index.filings[andEquity.source.filing]!.accession;
+      const onFace = (line: string): number | null =>
+        resolver.instantFrom(balanceRules.find((rule) => rule.line === line)!, date, (fact) => fact.accn === face)?.value ?? null;
+      const [liabilitiesOnFace, equityOnFace, parentOnFace] = [onFace("totalLiabilities"), onFace("_equityIncludingNci"), onFace("totalStockholdersEquity")];
+      const tolerance = Math.abs(andEquity.value) * CHECK_TOLERANCE;
+      if (liabilitiesOnFace !== null && equityOnFace !== null) {
+        const remainder = andEquity.value - liabilitiesOnFace - equityOnFace;
+        const filledByParts = parentOnFace !== null && Math.abs(andEquity.value - liabilitiesOnFace - parentOnFace - (onFace("minorityInterest") ?? 0)) <= tolerance;
+        if (remainder > tolerance && !filledByParts) {
+          lines._temporaryEquityTotal = derived(
+            remainder,
+            "Total liabilities and equity − total liabilities − total equity, as the face balance sheet states them (temporary equity tagged only by dimension)",
+          );
         }
       }
     }

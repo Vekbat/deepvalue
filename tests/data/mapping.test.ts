@@ -1269,6 +1269,50 @@ describe("balance sheets", () => {
     expect(both.temporaryEquity).toMatchObject({ value: 30, source: { kind: "reported", tag: "TemporaryEquityCarryingAmountAttributableToParent" } });
   });
 
+  it("takes as temporary equity what the face balance sheet leaves when it is tagged only by dimension (Ares)", () => {
+    // In millions: 21,605 = liabilities 16,695 + redeemable interests 1,096 (tagged only with a dimension, so not in
+    // the company facts) + total equity 3,814, of which noncontrolling interests 1,989.
+    const M = 1_000_000;
+    const facts = baseFacts();
+    const withSheet = (liabilities: number, equity: number): Facts => {
+      const out = { ...facts };
+      out.Assets = [at("2024-12-31", 20000 * M), at("2025-12-31", 21605 * M)];
+      out.LiabilitiesAndStockholdersEquity = [at("2024-12-31", 20000 * M), at("2025-12-31", 21605 * M)];
+      out.Liabilities = [at("2025-12-31", liabilities * M)];
+      out.StockholdersEquity = [at("2025-12-31", 1825 * M)];
+      out.StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest = [at("2025-12-31", equity * M)];
+      return out;
+    };
+    const company = build(withSheet(16695, 3814));
+    const balance = sheet(company);
+    expect(balance.temporaryEquity).toMatchObject({ value: 1096 * M, source: { kind: "derived", formula: expect.stringContaining("tagged only by dimension") } });
+    expect(value(balance.minorityInterest)).toBe(1989 * M);
+    const { totalLiabilities, totalStockholdersEquity, minorityInterest, temporaryEquity } = balance;
+    expect(value(totalLiabilities)! + value(totalStockholdersEquity)! + value(minorityInterest)! + value(temporaryEquity)!).toBe(21605 * M);
+    // A gap within the balance check's tolerance (25m of 21,605m) is left alone; so is a negative one, and one that
+    // equity attributable to shareholders and noncontrolling interests fill (a total-equity tag on another column).
+    expect(sheet(build(withSheet(18672, 2908))).temporaryEquity).toBeNull();
+    expect(sheet(build(withSheet(17800, 3814))).temporaryEquity).toBeNull();
+    const otherColumn = withSheet(16695, -226);
+    otherColumn.StockholdersEquity = [at("2025-12-31", 4910 * M)];
+    expect(sheet(build(otherColumn)).temporaryEquity).toBeNull();
+    // Nor is a gap only because a later filing restated total equity (CSX's 2021: 13,451m in a later 10-K's statement
+    // of equity, 13,500m on the face): the face balance sheet's own total equity leaves nothing.
+    const restated = withSheet(16695, 4910);
+    restated.StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest!.push({
+      end: "2025-12-31",
+      val: 4861 * M,
+      accn: "0000000001-27-000001",
+      form: "10-K",
+      filed: "2027-02-15",
+      fy: 2026,
+      fp: "FY",
+    });
+    const fromLater = sheet(build(restated));
+    expect(value(fromLater.minorityInterest)).toBe(3036 * M);
+    expect(fromLater.temporaryEquity).toBeNull();
+  });
+
   it("sets aside a total-equity figure that contradicts the face balance sheet", () => {
     // Agilent tags its other comprehensive income column as total equity: −226 against equity of 500.
     // Liabilities and equity 1,100 − liabilities 600 = 500 agrees with equity attributable to shareholders.
