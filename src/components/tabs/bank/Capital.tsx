@@ -32,9 +32,11 @@ export function BankCapital() {
   const target = results.settings.capitalTarget;
   const leadTitle = pos
     ? `A CET1 ratio of ${percent(pos.ratio, 2)} sits ${Math.abs((pos.ratio - pos.targetRatio) * 100).toFixed(1)} points ${pos.ratio >= pos.targetRatio ? "above" : "below"} ${ticker}'s ${percent(pos.targetRatio, 2)} target: ${bn(Math.abs(pos.excess))} of ${pos.excess >= 0 ? "excess capital" : "shortfall"}`
-    : f?.cet1Ratio !== null && f?.cet1Ratio !== undefined
-      ? `A CET1 ratio of ${percent(f.cet1Ratio, 2)}, but no CET1 capital or risk-weighted assets are filed to measure the excess`
-      : `${name} files no CET1 ratio: its capital is not measured against a regulatory target`;
+    : results.capital.rule?.setBy === "leverage" && f?.cet1Ratio != null
+      ? `A CET1 ratio of ${percent(f.cet1Ratio, 2)}, but leverage, not CET1, limits what ${name} can pay out: no CET1 target is set and no excess is added`
+      : f?.cet1Ratio !== null && f?.cet1Ratio !== undefined
+        ? `A CET1 ratio of ${percent(f.cet1Ratio, 2)}, but no CET1 capital or risk-weighted assets are filed to measure the excess`
+        : `${name} files no CET1 ratio: its capital is not measured against a regulatory target`;
   const payout = results.capital.payout;
   const payoutTitle = payout
     ? `${name} could return ${bn(payout.buybacks)} in buybacks over the coming year${payout.shareOfMarketValue !== null ? `, ${percent(payout.shareOfMarketValue)} of its market value` : ""}, after dividends`
@@ -49,7 +51,7 @@ export function BankCapital() {
         : `${name} is not a lender, so no credit stress is run`;
   const historyTitle =
     results.capital.rule && f
-      ? `The rule sets the CET1 target at ${percent(results.capital.rule.target, 2)}${results.capital.rule.setBy === "required" ? `, the ${percent(results.capital.rule.required, 1)} requirement plus a point` : results.capital.rule.setBy === "leverage" ? ", the floor, as leverage binds" : ", the floor"}; CET1 has averaged ${percent(results.capital.rule.ownAverage, 2)} over the last ${results.capital.rule.ratios.length} fiscal years${target !== null && Math.abs(target - results.capital.rule.target) > 1e-9 ? `, and you have set ${percent(target, 2)}` : ""}`
+      ? `${results.capital.rule.setBy === "leverage" ? "No CET1 target is set, as leverage binds" : `The rule sets the CET1 target at ${percent(results.capital.rule.target, 2)}${results.capital.rule.setBy === "required" ? `, the ${percent(results.capital.rule.required, 1)} requirement plus a point` : ", the floor"}`}; CET1 has averaged ${percent(results.capital.rule.ownAverage, 2)} over the last ${results.capital.rule.ratios.length} fiscal years${target !== null && Math.abs(target - results.capital.rule.target) > 1e-9 ? `, and you have set ${percent(target, 2)}` : ""}`
       : "No fiscal year's CET1 ratio is filed";
 
   return (

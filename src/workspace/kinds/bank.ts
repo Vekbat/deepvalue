@@ -454,6 +454,11 @@ export interface ReturnsAtTarget {
   starting: StartingReturn;
   /** Whether the target changed the base: false where there is no target or no capital, so it is all TCE. */
   atTarget: boolean;
+  /**
+   * Whether every return the starting ROTCE and the cap read is on tangible equity held at the target. Only then is the
+   * excess or shortfall added at face (bankDefaults, evaluateBank): the book valued and the return read on it share a basis.
+   */
+  onTarget: boolean;
   /** Returns the starting return or the cap reads on all TCE: no CET1 capital or risk-weighted assets at an end, or no positive equity at the target. */
   allTce: string[];
   /** Returns whose opening date files no CET1 capital: the closing date's capital added at face is taken off the opening TCE too. */
@@ -516,7 +521,8 @@ export function returnsAtTarget(figures: BankFigures, target: number | null, req
   const starting = startingReturnOf(rotce.returnOnBook, figures.startingLatestAlone ? [] : kept.map((y) => y.returnOnBook), STARTING_YEARS);
   // Only the periods the starting return and the cap read are named.
   const read = new Set([latest.label, ...rotceYears.slice(-STARTING_YEARS).map((y) => annual.find((p) => p.date === y.date)?.label ?? "")]);
-  return { rotce, rotceYears, starting, atTarget, allTce: [...new Set(allTce)].filter((label) => read.has(label)), closingOnly: [...new Set(closingOnly)].filter((label) => read.has(label)) };
+  const allTceRead = [...new Set(allTce)].filter((label) => read.has(label));
+  return { rotce, rotceYears, starting, atTarget, onTarget: atTarget && allTceRead.length === 0, allTce: allTceRead, closingOnly: [...new Set(closingOnly)].filter((label) => read.has(label)) };
 }
 
 export function bankFigures(company: CompanyFinancials): BankFigures | null {
@@ -704,9 +710,11 @@ function bankDefaults(company: CompanyFinancials, quote: MarketQuote | null, con
     figures && (figures.cet1Ratio !== null || figures.cet1Years.some((y) => y.ratio !== null))
       ? capitalTarget(figures.cet1Years.map((y) => y.ratio), figures.requiredCet1Ratio, { leverageBinds })
       : null;
-  const target: number | null = capitalRule?.target ?? null;
-  const held = figures ? returnsAtTarget(figures, target, leverageBinds ? null : figures.requiredCet1Ratio) : null;
-  const onTarget = held !== null && held.atTarget;
+  // A broker whose leverage ratio binds has no CET1 target: the floor is not its capital need, so nothing is added at face.
+  const target: number | null = leverageBinds ? null : (capitalRule?.target ?? null);
+  const held = figures ? returnsAtTarget(figures, target, figures.requiredCet1Ratio) : null;
+  // One basis for the book and the return: at the target only where every return read is (returnsAtTarget.onTarget).
+  const onTarget = held !== null && held.onTarget;
   const startingFigures = onTarget ? held.starting : (figures?.starting ?? null);
 
   const starting = startingFigures?.value ?? null;
@@ -731,8 +739,10 @@ function bankDefaults(company: CompanyFinancials, quote: MarketQuote | null, con
           ? `${latestText} alone (${noYears})`
           : `${yearsText} alone (no return for the latest period)`;
     const base = onTarget
-      ? `, on average tangible common equity held at the ${pct(target, 2)} CET1 target: the capital above it (or the shortfall to it) is added at face, so the return is read on the equity that earns it. On all tangible common equity it would be ${pct(figures.starting.value)} (the last twelve months' ${pct(figures.rotce.returnOnBook)})${held.allTce.length ? `; the return for ${held.allTce.join(", ")} is read on all of it, as CET1 capital or risk-weighted assets are not filed or the equity held at the target is not positive` : ""}${held.closingOnly.length ? `; for ${held.closingOnly.join(", ")} no CET1 capital is filed at the opening date, so the closing date's capital added at face is taken off the opening TCE too` : ""}.`
-      : ", on average tangible common equity.";
+      ? `, on average tangible common equity held at the ${pct(target, 2)} CET1 target: the capital above it (or the shortfall to it) is added at face, so the return is read on the equity that earns it. On all tangible common equity it would be ${pct(figures.starting.value)} (the last twelve months' ${pct(figures.rotce.returnOnBook)})${held.closingOnly.length ? `; for ${held.closingOnly.join(", ")} no CET1 capital is filed at the opening date, so the closing date's capital added at face is taken off the opening TCE too` : ""}.`
+      : held && held.allTce.length
+        ? `, on average tangible common equity: the return for ${held.allTce.join(", ")} cannot be read on equity held at the ${pct(target, 2)} target (CET1 capital or risk-weighted assets are not filed, or the equity held at it is not positive), so every return and the book are on all of it and no excess is added at face.`
+        : ", on average tangible common equity.";
     note("startingReturn", `Starting ROTCE ${pct(startingReturn)}: ${basis}${base}`);
   } else {
     note("startingReturn", "No ROTCE can be measured from the filings: the starting return is set at the cost of equity, so the value is tangible book.");
@@ -751,21 +761,26 @@ function bankDefaults(company: CompanyFinancials, quote: MarketQuote | null, con
   note("fadeEndYear", `ROTCE holds for years 1 to ${HOLD_YEARS} and fades in a straight line to the terminal return by year ${FADE_END_YEAR}; growth ${pct(TERMINAL_GROWTH)} throughout, the app's terminal growth.`);
   note(
     "growth",
-    "Tangible book grows with risk-weighted assets at a constant CET1 ratio; earnings above what that growth needs are paid out as dividends and buybacks. The return is earned on tangible equity held at the target; capital above it is valued once, at face.",
+    `Tangible book grows with risk-weighted assets at a constant CET1 ratio; earnings above what that growth needs are paid out as dividends and buybacks. ${onTarget ? "The return is earned on tangible equity held at the target; capital above it is valued once, at face." : "The return is earned on all tangible common equity; no capital is added at face."}`,
   );
 
-  if (figures && capitalRule && target !== null) {
+  if (figures && capitalRule && leverageBinds) {
+    const requirement = figures.requiredCet1Ratio !== null ? ` (${pct(figures.requiredCet1Ratio, 1)} is required, ${figures.requiredCet1Source})` : "";
+    const own = capitalRule.ownAverage !== null ? ` Its own ${capitalRule.ratios.length}-year average CET1 ratio is ${pct(capitalRule.ownAverage, 2)}.` : "";
+    note(
+      "capitalTarget",
+      `No CET1 target: ${ticker} is a broker whose binding capital limit is its leverage ratio, not CET1${requirement}. Leverage, not CET1, limits what it can pay out, so no excess is added at face and the return and the book are both on all tangible common equity.${own}`,
+    );
+  } else if (figures && capitalRule && target !== null) {
     const rule = capitalRule;
     const own = rule.ownAverage !== null ? ` Its own ${rule.ratios.length}-year average CET1 ratio, ${pct(rule.ownAverage, 2)}, is shown beside it, not used.` : "";
     const requirement = figures.requiredCet1Ratio !== null ? `the ${pct(figures.requiredCet1Ratio, 1)} the regulator requires, ${figures.requiredCet1Source}` : null;
     const text =
-      rule.setBy === "leverage"
-        ? `CET1 target ${pct(target, 2)}, the floor: ${ticker} is a broker whose binding capital limit is its leverage ratio, not CET1${requirement ? ` (${requirement})` : ""}, so the target is not set from a CET1 requirement.`
-        : rule.setBy === "required"
-          ? `CET1 target ${pct(target, 2)}: ${requirement} plus a ${pct(rule.buffer, 1)} management buffer, never below ${pct(rule.floor, 0)}. A shortfall is taken off the value only as far as CET1 is below the requirement itself.`
-          : requirement
-            ? `CET1 target ${pct(target, 2)}, the floor: ${requirement}, plus a ${pct(rule.buffer, 1)} buffer, is below it. A shortfall is taken off the value only as far as CET1 is below the requirement itself.`
-            : `CET1 target ${pct(target, 2)}, the floor: no required CET1 ratio is tagged or stated in the filings, so the requirement is not known and no shortfall is taken off the value.`;
+      rule.setBy === "required"
+        ? `CET1 target ${pct(target, 2)}: ${requirement} plus a ${pct(rule.buffer, 1)} management buffer, never below ${pct(rule.floor, 0)}. A shortfall is taken off the value only as far as CET1 is below the requirement itself.`
+        : requirement
+          ? `CET1 target ${pct(target, 2)}, the floor: ${requirement}, plus a ${pct(rule.buffer, 1)} buffer, is below it. A shortfall is taken off the value only as far as CET1 is below the requirement itself.`
+          : `CET1 target ${pct(target, 2)}, the floor: no required CET1 ratio is tagged or stated in the filings, so the requirement is not known and no shortfall is taken off the value.`;
     note("capitalTarget", `${text}${own}`);
   } else {
     note("capitalTarget", "No CET1 ratio is filed: there is no capital target, so no excess capital is added and tangible book is valued as it stands.");
@@ -793,7 +808,7 @@ function bankDefaults(company: CompanyFinancials, quote: MarketQuote | null, con
       growth: TERMINAL_GROWTH,
       terminalGrowth: TERMINAL_GROWTH,
       capitalTarget: target,
-      addExcessCapital: target !== null,
+      addExcessCapital: target !== null && onTarget,
       stressMultiples: [...STRESS_MULTIPLES],
     },
     notes,
@@ -903,8 +918,11 @@ function evaluateBank(company: CompanyFinancials, quote: MarketQuote | null, set
   const leverageBinds = LEVERAGE_BINDS.has(ticker.toUpperCase());
   const rule = figures && figures.cet1Years.some((y) => y.ratio !== null) ? capitalTarget(figures.cet1Years.map((y) => y.ratio), figures.requiredCet1Ratio, { leverageBinds }) : null;
   if (figures && settings.capitalTarget !== null && !position) notes.push("CET1 capital or risk-weighted assets are not filed: no excess capital is measured.");
-  // Capital above the target is added in full; a shortfall is taken off only as far as CET1 is below the requirement.
-  const excessAdded = settings.addExcessCapital && position ? capitalAdded(position.excess, position.held, position.base, leverageBinds ? null : (figures?.requiredCet1Ratio ?? null)) : 0;
+  // Capital above the target is added in full; a shortfall is taken off only as far as CET1 is below the requirement. Only
+  // where the returns can be read on equity held at that target, so the book valued and its return share a basis.
+  const sameBasis = figures !== null && settings.capitalTarget !== null && returnsAtTarget(figures, settings.capitalTarget, figures.requiredCet1Ratio).onTarget;
+  if (settings.addExcessCapital && position && !sameBasis) notes.push("The returns cannot be read on tangible equity held at this target, so no excess is added at face and the book is all tangible common equity.");
+  const excessAdded = settings.addExcessCapital && position && sameBasis ? capitalAdded(position.excess, position.held, position.base, figures?.requiredCet1Ratio ?? null) : 0;
 
   // The excess return on tangible equity held at the target.
   const tce = figures?.tangibleCommonEquity ?? null;

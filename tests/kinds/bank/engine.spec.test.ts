@@ -10,6 +10,7 @@ import type { SectorStatement } from "@/data/sector";
 import { CARD_BALANCES } from "@/data/mapping/sectorSupplements/bank";
 import { bankFamily, bankSpec, bookAtTarget, headlineMethodFor, peerQuartileBasis, returnsAtTarget, terminalReturnFor } from "@/workspace/kinds/bank";
 import { valueExcessReturn } from "@/engines/equity";
+import { BANKS, bankCase } from "./viewsFixture";
 import type { KindContext, KindPeerFigures } from "@/workspace/kinds/types";
 import { jpmCompany } from "./engineFixture";
 
@@ -312,9 +313,10 @@ describe("the CET1 requirement and the target", () => {
     expect(defaults.settings.capitalTarget).toBeCloseTo(0.126, 12);
   });
 
-  it("holds a broker whose leverage binds at the 10% floor, and says so", () => {
+  it("sets no CET1 target for a broker whose leverage binds (the rule's floor is shown, not used), and says so", () => {
     const { defaults, results } = run(as("SCHW"), quote, bare("SCHW", "Investment Banking & Brokerage"));
-    expect(defaults.settings.capitalTarget).toBe(0.1);
+    expect(defaults.settings.capitalTarget).toBeNull();
+    expect(results.capital.rule!.target).toBe(0.1);
     expect(results.capital.rule!.setBy).toBe("leverage");
     expect(defaults.fieldNotes!.capitalTarget).toContain("binding capital limit is its leverage ratio");
   });
@@ -518,5 +520,44 @@ describe("returns on tangible equity held at the CET1 target", () => {
     const onBook = valueExcessReturn({ ...inputs, excessCapital: 0 });
     if (!onBook.ok || !results.excessReturn.ok) throw new Error("valued");
     expect(results.excessReturn.perShare).toBeCloseTo(onBook.perShare! + inputs.excessCapital / inputs.shares!, 6);
+  });
+});
+
+describe("brokers whose leverage ratio binds: no CET1 target, the book and the return on all TCE", () => {
+  it.each(["SCHW", "RJF"])("%s: no target, nothing added at face, the start on all tangible common equity", (ticker) => {
+    const c = bankCase(ticker);
+    const f = c.results.figures!;
+    expect(c.defaults.settings.capitalTarget).toBeNull();
+    expect(c.defaults.settings.addExcessCapital).toBe(false);
+    expect(c.results.capital.excessAdded).toBe(0);
+    expect(c.results.inputs!.book).toBe(f.tangibleCommonEquity);
+    expect(c.defaults.settings.startingReturn).toBeCloseTo(f.starting.value!, 12);
+    expect(c.defaults.fieldNotes!.capitalTarget).toMatch(/^No CET1 target: .+ leverage ratio, not CET1/);
+  });
+
+  it("RJF starts back at 22.4%, and SCHW's excess return is no longer a 40% return on a reduced book", () => {
+    expect(bankCase("RJF").defaults.settings.startingReturn.toFixed(3)).toBe("0.224");
+    const schw = bankCase("SCHW");
+    const er = schw.results.excessReturn;
+    if (!er.ok) throw new Error(er.reason);
+    // Year 1's earnings are the start on all TCE, near the filed net income to common, not a fraction of it.
+    expect(er.years[0]!.earnings / schw.results.figures!.netIncomeToCommon!).toBeGreaterThan(0.9);
+    expect(er.perShare).toBeGreaterThan(18.64 * 2);
+  });
+});
+
+describe("the book valued and the return read on it share one basis, for every bank", () => {
+  it.each(BANKS)("%s", (ticker) => {
+    const { defaults, results } = bankCase(ticker);
+    const f = results.figures;
+    if (!f || !results.inputs) return;
+    const s = defaults.settings;
+    const held = returnsAtTarget(f, s.capitalTarget, f.requiredCet1Ratio);
+    const atTarget = results.capital.excessAdded !== 0;
+    // Capital is added at face only where every return read is on equity held at the target ...
+    if (atTarget) expect(held.onTarget).toBe(true);
+    // ... and the book is then the very book the latest return was read on; otherwise it is all TCE, as the return is.
+    expect(results.inputs.book).toBeCloseTo(atTarget ? held.rotce.closingBook! : f.tangibleCommonEquity!, 0);
+    expect(s.startingReturn).toBeCloseTo(atTarget || held.onTarget ? held.starting.value! : f.starting.value!, 12);
   });
 });

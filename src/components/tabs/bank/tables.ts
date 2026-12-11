@@ -1026,18 +1026,18 @@ export function cet1HistoryTable(results: BankResults): { columns: SheetColumn[]
               label: "Target by the rule",
               style: "total" as const,
               cells: years.map((_, i) =>
-                i === years.length - 1
-                  ? modelCell(
-                      rule.target,
-                      "percent",
-                      rule.setBy === "leverage"
-                        ? `The ${percent(rule.floor, 0)} floor: leverage, not CET1, is this broker's binding capital limit.`
-                        : rule.setBy === "required"
+                i !== years.length - 1
+                  ? null
+                  : rule.setBy === "leverage"
+                    ? derivedCell(null, "percent", "", 2, undefined, "No target: leverage, not CET1, is this broker's binding capital limit, so no excess is added and the value is on all tangible common equity.")
+                    : modelCell(
+                        rule.target,
+                        "percent",
+                        rule.setBy === "required"
                           ? `The requirement (${percent(rule.required, 2)}: minimum + stress capital buffer + any G-SIB surcharge) + a ${percent(rule.buffer, 1)} buffer, never below ${percent(rule.floor, 0)}. The own average is shown, not used.`
                           : `The ${percent(rule.floor, 0)} floor${rule.required !== null ? `: the requirement (${percent(rule.required, 2)}) + a ${percent(rule.buffer, 1)} buffer is below it` : ": no requirement is tagged or stated in the filings"}. The own average is shown, not used.`,
-                      2,
-                    )
-                  : null,
+                        2,
+                      ),
               ),
             },
           ]
