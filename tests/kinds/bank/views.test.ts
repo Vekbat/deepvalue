@@ -132,7 +132,7 @@ describe("comps on the peers in use", () => {
   it("adds a peer to the line and the quartiles, and takes one out", () => {
     const starting = jpm.context.reference.peerFigures;
     const base = bankCompsView(jpm.results, starting, [], []);
-    const extra = savedPeer("MS")!;
+    const extra = savedPeer("PNC")!; // not among JPM's reviewed peers
     const added = bankCompsView(jpm.results, starting, [extra], []);
     expect(added.peers.length).toBe(base.peers.length + 1);
     expect(added.peers.at(-1)!.added).toBe(true);
