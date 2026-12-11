@@ -16,7 +16,8 @@ import { setDisplayCurrency } from "@/workspace/format";
 import type { KindWorkspaceData } from "@/workspace/kinds/data";
 import { specFor } from "@/workspace/kinds";
 import { createKindStore, type KindState, type KindStore } from "@/workspace/kinds/store";
-import type { AnyKindSpec } from "@/workspace/kinds/types";
+import { contextWithPeers, type PeerEdits } from "@/workspace/kinds/peers";
+import type { AnyKindSpec, KindContext as KindModelContext } from "@/workspace/kinds/types";
 
 export interface KindWorkspaceValue<Settings = unknown, Results = unknown> extends KindWorkspaceData {
   spec: AnyKindSpec;
@@ -37,12 +38,19 @@ export function KindProvider({ data, exportButton, children }: { data: KindWorks
   const [store] = useState(() => createKindStore<unknown>(data.defaults.settings));
   const settings = useStore(store, (state) => state.settings);
   const previous = useStore(store, (state) => state.previous);
-  const results = useMemo(() => spec.evaluate(data.company, data.quote, settings, data.context), [spec, data, settings]);
-  const previousResults = useMemo(() => (previous === null ? null : spec.evaluate(data.company, data.quote, previous, data.context)), [spec, data, previous]);
+  // The company is valued on the peer set in use: the starting peers, less any taken out, plus any added.
+  const peerEdits = (settings as { peerEdits?: PeerEdits } | null)?.peerEdits;
+  const context = useMemo<KindModelContext>(() => contextWithPeers(data.context, peerEdits), [data.context, peerEdits]);
+  const previousEdits = (previous as { peerEdits?: PeerEdits } | null)?.peerEdits;
+  const results = useMemo(() => spec.evaluate(data.company, data.quote, settings, context), [spec, data, settings, context]);
+  const previousResults = useMemo(
+    () => (previous === null ? null : spec.evaluate(data.company, data.quote, previous, contextWithPeers(data.context, previousEdits))),
+    [spec, data, previous, previousEdits],
+  );
 
   const value = useMemo<KindWorkspaceValue>(
-    () => ({ ...data, spec, store, settings, results, previousResults, notes: data.defaults.notes, hasMarketQuote: data.quote !== null }),
-    [data, spec, store, settings, results, previousResults],
+    () => ({ ...data, context, spec, store, settings, results, previousResults, notes: data.defaults.notes, hasMarketQuote: data.quote !== null }),
+    [data, context, spec, store, settings, results, previousResults],
   );
   const shell = useMemo(
     () => ({ store: store as unknown as StoreApi<SelectionSlice>, recompute: results, exportButton: exportButton ?? null }),
