@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
 import { fundsFromOperations, ladderOfYears, maturityLadder, nareitFfoOf } from "@/engines/reit";
-import { COMMODITY_NOI, readReit, REIT_FILING_FIGURES, reitSpec, SHRINKING_NOI, SUBTYPES } from "@/workspace/kinds/reit";
+import { COMMODITY_NOI, INCOME_OUTSIDE_NOI, incomeOutsideNoi, readReit, REIT_FILING_FIGURES, reitSpec, SHRINKING_NOI, SUBTYPES } from "@/workspace/kinds/reit";
 import { ladderRows } from "@/components/tabs/reit/navTables";
 
 const snapshotOf = async (ticker: string) => (await import(`@/data/demo/${ticker}.json`)).default as unknown as { financials: CompanyFinancials; quote: MarketQuote | null };
@@ -202,5 +202,27 @@ describe("WY: timber keeps the type's growth, and its peers' multiples are a ref
     // A property REIT with peers of its type: solid bars.
     const pld = await resultsOf("PLD", "Industrial REITs", PEERS);
     expect(reitSpec.footballRows(pld.results, contextOf("PLD", "Industrial REITs", PEERS) as never, pld.quote).some((row) => row.illustrative)).toBe(false);
+  });
+});
+
+describe("EXR and PLD: income outside NOI is not in the NAV", () => {
+  it("notes the revenue besides rent, named from the 10-K's lines, and EBITDA's distance above NOI less G&A, both derived", async () => {
+    for (const [ticker, group, line] of [
+      ["EXR", "Self-Storage REITs", '"Tenant reinsurance", "Management fees and other income"'],
+      ["PLD", "Industrial REITs", '"Strategic Capital Revenues", "Development Management and Other Revenues"'],
+    ] as const) {
+      const { financials, quote, results } = await resultsOf(ticker, group);
+      const outside = incomeOutsideNoi(financials, results.figures, results.period)!;
+      expect(outside.outside, ticker).toBeCloseTo(financials.ltm.incomeStatement!.revenue!.value - results.figures.rentalRevenue!, 0);
+      expect(outside.outside, ticker).toBeGreaterThan(0);
+      expect(outside.gap, ticker).toBeCloseTo(results.figures.ebitda! - (results.figures.noi! - results.figures.generalAndAdministrative!), 0);
+      const notes = reitSpec.defaults(financials, quote, contextOf(ticker, group) as never).notes.join(" ");
+      expect(notes, ticker).toContain("Income outside NOI is not in the NAV");
+      expect(notes, ticker).toContain(line);
+      expect(reitSpec.memoFacts(results, financials, quote).some((fact) => fact.label === "Income outside NOI, not in the NAV"), ticker).toBe(true);
+    }
+    expect(Object.keys(INCOME_OUTSIDE_NOI)).toEqual(["EXR", "PLD"]);
+    const spg = await resultsOf("SPG", "Retail REITs");
+    expect(incomeOutsideNoi(spg.financials, spg.results.figures, spg.results.period)).toBeNull();
   });
 });

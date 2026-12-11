@@ -73,6 +73,15 @@
     },
     {
       "group": "Valuation",
+      "label": "Income outside NOI, not in the NAV",
+      "value": "$631m of revenue besides rent: strategic capital fees and promotes from its co-investment ventures, and development management (the 10-K's segment note: \"Strategic Capital Revenues\", \"Development Management and Other Revenues\"); EBITDA $326m above NOI less G&A",
+      "source": {
+        "kind": "derived",
+        "formula": "Total revenue − rental revenue; EBITDA − (NOI − general and administrative)"
+      }
+    },
+    {
+      "group": "Valuation",
       "label": "Cap rate the price implies",
       "value": "4.13%",
       "source": {

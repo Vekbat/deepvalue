@@ -1016,6 +1016,8 @@ export function reitDefaults(company: CompanyFinancials, quote: MarketQuote | nu
     "Our FFO is derived from the consolidated lines on the Nareit definition (net income to common + real estate depreciation − gains on sale + impairments + the units' share). It leaves out the REIT's share of its joint ventures' depreciation, which no line tags, so a REIT with large joint ventures reports more FFO than this.",
   );
   notes.push(depreciationNote(company, read));
+  const outsideNoi = incomeOutsideNoiNote(company, read);
+  if (outsideNoi) notes.push(outsideNoi);
   if (!finite(read.figures.recurringCapex)) notes.push(`AFFO is approximate: recurring capital expenditure is ${pct(type.recurringCapexShare, 0)} of NOI, not a filed figure.`);
   if (Object.keys(context.reference.peerFigures).length === 0) notes.push("No peer figures are saved yet: the comparables bars are not drawn and the cap rate starts from the property type's starting point.");
 
@@ -1035,6 +1037,33 @@ export function reitDefaults(company: CompanyFinancials, quote: MarketQuote | nu
     notes,
     fieldNotes,
   };
+}
+
+/**
+ * REITs that earn material income besides rent, named from their 10-Ks' revenue lines: the NAV capitalises NOI from
+ * rent alone, so that income is neither valued nor a claim. EV/EBITDA and P/FFO carry it.
+ */
+export const INCOME_OUTSIDE_NOI: Record<string, string> = {
+  EXR: 'tenant reinsurance and management fees (the 10-K\'s revenue table: "Tenant reinsurance", "Management fees and other income")',
+  PLD: 'strategic capital fees and promotes from its co-investment ventures, and development management (the 10-K\'s segment note: "Strategic Capital Revenues", "Development Management and Other Revenues")',
+};
+
+/** Revenue besides rent over the period the NOI is on, and how far EBITDA sits above NOI less G&A: both derived. */
+export function incomeOutsideNoi(company: CompanyFinancials, figures: ReitFigures, period: ReitPeriod | null): { words: string; revenue: number; outside: number; gap: number | null } | null {
+  const words = INCOME_OUTSIDE_NOI[company.identity.ticker.toUpperCase()];
+  if (!words || !period) return null;
+  const income = period.isLtm ? company.ltm.incomeStatement : sameDate(company.annual.incomeStatements, period.date);
+  const revenue = value(income?.revenue);
+  if (revenue === null || !finite(figures.rentalRevenue)) return null;
+  const gap = finite(figures.ebitda) && finite(figures.noi) ? figures.ebitda - (figures.noi - (figures.generalAndAdministrative ?? 0)) : null;
+  return { words, revenue, outside: revenue - figures.rentalRevenue, gap };
+}
+
+function incomeOutsideNoiNote(company: CompanyFinancials, read: ReitRead): string | null {
+  const outside = incomeOutsideNoi(company, read.figures, read.period);
+  if (!outside) return null;
+  const gap = outside.gap !== null ? `; EBITDA is ${money(outside.gap)} above NOI less general and administrative (EBITDA − (NOI − G&A), derived), largely for it` : "";
+  return `Income outside NOI is not in the NAV: ${company.identity.ticker}'s revenue besides rent, ${outside.words}, was ${money(outside.outside)} over the ${read.period!.label} (total revenue ${money(outside.revenue)} − rental revenue ${money(read.figures.rentalRevenue)}, derived)${gap}. The NAV capitalises NOI from rent alone, so it neither values that income nor the business that earns it, and would be higher if it did; EV/EBITDA and P/FFO carry it.`;
 }
 
 /** Which FFO per share P/FFO, the payout and the dividend discount use, and the derived figure beside it. */
@@ -1499,6 +1528,15 @@ function reitMemoFacts(results: ReitResults, company: CompanyFinancials): KindMe
       label: "Net asset value per share",
       value: perShare(valuation.nav.perShare),
       source: model("In-place NOI ÷ cap rate + development, cash and other assets − debt, other liabilities, preferred and other noncontrolling interests, ÷ shares and units"),
+    });
+  }
+  const outside = incomeOutsideNoi(company, figures, period);
+  if (navApplies && outside) {
+    facts.push({
+      group: "Valuation",
+      label: "Income outside NOI, not in the NAV",
+      value: `${money(outside.outside)} of revenue besides rent: ${outside.words}${outside.gap !== null ? `; EBITDA ${money(outside.gap)} above NOI less G&A` : ""}`,
+      source: der("Total revenue − rental revenue; EBITDA − (NOI − general and administrative)"),
     });
   }
   if (navApplies && finite(valuation.impliedCapRate)) {
