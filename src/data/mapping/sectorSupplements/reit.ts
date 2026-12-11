@@ -49,6 +49,7 @@ type Line =
   | "gainsOnSale"
   | "netIncomeToUnits"
   | "recurringCapex"
+  | "straightLineRent"
   | "operatingPartnershipUnits"
   | "realEstateAtCost"
   | "realEstateDepreciation"
@@ -187,6 +188,10 @@ export const REIT_SUPPLEMENTS: SupplementRule[] = [
   rule("VICI", "propertyOperatingCosts", [read("us-gaap:OtherExpenses"), read("us-gaap:CostOfGoodsAndServicesSold", undefined, { optional: true })], "sum",
     "Other expenses (property taxes and ground rent paid for tenants) plus golf operations",
     "VICI's property-level costs are other expenses (77.5m) and its golf courses' costs (26.7m)"),
+  // VICI's revenue carries income its leases accrue above the cash they pay (sales-type lease accretion, straight-line
+  // rent): the cash flow statement takes it off as one line, which stands for straight-line rent here.
+  rule("VICI", "straightLineRent", [read("vici:NonCashLeasingAndFinancingAdjustments")], "one", "Non-cash leasing and financing adjustments",
+    "VICI's cash flow statement takes its non-cash leasing and financing adjustments (523.9m) off net income: income from sales-type leases and lease financing receivables recognised above the rent paid, tagged with its own extension in every 10-K and 10-Q"),
   rule("DOC", "propertyOperatingCosts", [read("us-gaap:OperatingCostsAndExpenses")], "one", "Operating costs",
     "Healthpeak's property costs are one line, operating costs (1,129.1m), tagged as operating costs and expenses"),
   rule("EQIX", "propertyOperatingCosts", [read("eqix:SegmentCostOfRevenue")], "one", "Cost of revenues before depreciation",

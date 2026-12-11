@@ -327,6 +327,14 @@ const INTANGIBLES_INSIDE_REAL_ESTATE: Record<string, string> = {
 };
 
 /**
+ * REITs whose NOI is taken on the cash their leases pay: revenue that is mostly sales-type lease and financing income,
+ * accrued above the rent received, would otherwise put non-cash income under the cap rate.
+ */
+const CASH_NOI: Record<string, string> = {
+  VICI: "VICI's leases are mostly sales-type and financing leases whose income accrues above the rent paid; its cash flow statement takes the excess off as \"Non-cash leasing and financing adjustments ( 523,920 )\" for 2025 (10-K, 0001705696-26-000034)",
+};
+
+/**
  * REITs whose gains on selling real estate (the REIT line) sit inside operating income on a line of their own,
  * besides the gains on other assets the base statements read: EBITDA leaves out both.
  */
@@ -364,9 +372,15 @@ function readPeriod(
   const textCosts = "propertyOperatingCosts" in text;
   const costs = textCosts ? (text.propertyOperatingCosts ?? null) : line("propertyOperatingCosts");
   // Where the costs are read from the 10-K's words, NOI is built on them, not on the line the tagged costs gave.
-  const noi =
+  const accrual =
     (textCosts ? null : line("netOperatingIncome")) ??
     (rent && costs ? derived(rent.value - costs.value, `Rental revenue − property operating costs${textCosts ? " (from the 10-K's words)" : ""}`) : null);
+  // A REIT whose revenue is mostly lease income accrued above the cash paid: NOI on the cash the leases pay.
+  const nonCash = CASH_NOI[ticker] ? line("straightLineRent") : null;
+  const noi =
+    accrual && nonCash
+      ? derived(accrual.value - nonCash.value, `Cash NOI: NOI ${money(accrual.value)} − non-cash leasing and financing income ${money(nonCash.value)} (${CASH_NOI[ticker]})`)
+      : accrual;
 
   // EBITDA for real estate (Nareit EBITDAre): the 10-K's own where it states it; else built from pre-tax income on the
   // Nareit definition, less the joint ventures' income (their debt is not in EV); else, where pre-tax income, interest

@@ -192,3 +192,18 @@ describe("EV/EBITDA against peers", () => {
     expect(results.valuation.comps.evToEbitda!.statistics.median).toBe(16);
   });
 });
+
+describe("VICI's NOI", () => {
+  it("is on the cash its leases pay: the non-cash leasing and financing income its cash flow statement takes off", async () => {
+    const read = readReit((await snapshotOf("VICI")).financials);
+    const nonCash = read.figures.straightLineRent!;
+    expect(nonCash).toBe(537_777_000); // the twelve months to 2026-09-30: 523.9m for 2025, + 406.9m, − 393.1m (year to date)
+    const source = read.sources.noi?.source;
+    expect(source?.kind === "derived" && source.formula).toContain("Cash NOI");
+    expect(source?.kind === "derived" && source.formula).toContain("Non-cash leasing and financing adjustments ( 523,920 )");
+    expect(read.figures.noi).toBeCloseTo(read.figures.rentalRevenue! - read.figures.propertyOperatingCosts! - nonCash, 0);
+    // No other REIT's NOI is put on cash.
+    const o = readReit((await snapshotOf("O")).financials);
+    expect(o.sources.noi?.source.kind === "derived" && o.sources.noi.source.formula).not.toContain("Cash NOI");
+  });
+});
