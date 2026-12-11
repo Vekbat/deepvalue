@@ -828,7 +828,7 @@ function insurerOutputChecks(results: InsurerResults, quote: MarketQuote | null)
               ? `Combined ratio ${pct(derived)} (${year!.label}), derived from claims and underwriting expenses over premiums earned.`
               : agrees
                 ? `Combined ratio ${pct(derived)} (${year!.label}) agrees with the ${pct(year!.reportedCombinedRatio)} the company tags.`
-                : `Combined ratio ${pct(derived)} (${year!.label}) differs from the ${pct(year!.reportedCombinedRatio)} the company tags by ${(gap * 100).toFixed(1)} points: check the expense lines.`,
+                : `Combined ratio ${pct(derived)} (${year!.label}) differs from the ${pct(year!.reportedCombinedRatio)} the company tags by ${signed(gap * 100, 1)} points: check the expense lines.`,
       });
     }
     checks.push({
@@ -858,6 +858,8 @@ const money = (value: number | null | undefined): string => {
   return abs >= 1e9 ? `${sign}$${(abs / 1e9).toFixed(1)}bn` : abs >= 1e6 ? `${sign}$${(abs / 1e6).toFixed(0)}m` : `${sign}$${abs.toFixed(2)}`;
 };
 const perShare = (value: number | null | undefined): string => (finite(value) ? `$${value.toFixed(2)}` : "n/a");
+/** A number with a true minus sign. */
+const signed = (value: number, digits: number): string => `${value < 0 ? "−" : ""}${Math.abs(value).toFixed(digits)}`;
 
 function insurerMemoFacts(results: InsurerResults, company: CompanyFinancials): KindMemoFact[] {
   const { figures, settings, capital, comps, underwriting } = results;
@@ -908,7 +910,7 @@ function insurerMemoFacts(results: InsurerResults, company: CompanyFinancials): 
         facts.push({
           group: "Underwriting",
           label: "Prior-year reserve development",
-          value: `${(year.priorYearDevelopmentRatio * 100).toFixed(1)} points of premium (${year.priorYearDevelopmentRatio <= 0 ? "favourable" : "adverse"}); accident-year combined ratio ${pct(year.accidentYearCombinedRatio)}`,
+          value: `${signed(year.priorYearDevelopmentRatio * 100, 1)} points of premium (${year.priorYearDevelopmentRatio <= 0 ? "favourable" : "adverse"}); accident-year combined ratio ${pct(year.accidentYearCombinedRatio)}`,
           source: derived("Prior-year claims and claim adjustment expense ÷ premiums earned"),
         });
       }
