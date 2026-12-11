@@ -116,6 +116,7 @@ function statement(y: Year): SectorStatement<"bank"> {
     cet1Ratio: point(f, "filing", "jpm:CommonEquityTier1CapitaltoRiskWeightedAssets", y.cet1Ratio, PARENT_STANDARDISED),
     requiredCet1Ratio: y.required !== null ? point(f, "us-gaap", "BankingRegulationCommonEquityTierOneRiskBasedCapitalRatioCapitalAdequacyMinimum", y.required, BHC_STANDARDISED) : null,
     sharesOutstanding: point(f, "us-gaap", "CommonStockSharesOutstanding", y.shares * M),
+    deferredTaxOnIntangibles: null,
   };
 }
 
