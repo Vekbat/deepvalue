@@ -1475,10 +1475,40 @@
    "sic": "6282",
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A holding company or alternative asset manager: valued as the sum of its businesses, performance fees and investments, not on one cash flow and EBITDA.",
+   "state": "covered",
    "addedToIndex": "2024-12-23",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:17:36.612Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "partsTraceable": {
+     "pass": true
+    },
+    "partsReconcile": {
+     "pass": true
+    },
+    "partsMetrics": {
+     "pass": true
+    },
+    "partsShares": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "APP",
@@ -1620,10 +1650,40 @@
    "sic": "6282",
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A holding company or alternative asset manager: valued as the sum of its businesses, performance fees and investments, not on one cash flow and EBITDA.",
+   "state": "covered",
    "addedToIndex": "2025-12-11",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:17:37.552Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "partsTraceable": {
+     "pass": true
+    },
+    "partsReconcile": {
+     "pass": true
+    },
+    "partsMetrics": {
+     "pass": true
+    },
+    "partsShares": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "ATO",
@@ -2587,10 +2647,40 @@
    "sic": "6331",
    "group": "Multi-Sector Holdings",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A holding company or alternative asset manager: valued as the sum of its businesses, performance fees and investments, not on one cash flow and EBITDA.",
+   "state": "covered",
    "addedToIndex": "2010-02-16",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T11:43:13.998Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "partsTraceable": {
+     "pass": true
+    },
+    "partsReconcile": {
+     "pass": true
+    },
+    "partsMetrics": {
+     "pass": true
+    },
+    "partsShares": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "BRO",
@@ -2673,10 +2763,40 @@
    "sic": "6282",
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A holding company or alternative asset manager: valued as the sum of its businesses, performance fees and investments, not on one cash flow and EBITDA.",
+   "state": "covered",
    "addedToIndex": "2023-09-18",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T10:29:31.411Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "partsTraceable": {
+     "pass": true
+    },
+    "partsReconcile": {
+     "pass": true
+    },
+    "partsMetrics": {
+     "pass": true
+    },
+    "partsShares": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   }
   },
   {
    "ticker": "BXP",
@@ -10385,10 +10505,43 @@
    "sic": "6282",
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
-   "state": "not-covered",
-   "reason": "A holding company or alternative asset manager: valued as the sum of its businesses, performance fees and investments, not on one cash flow and EBITDA.",
+   "state": "covered-with-review",
    "addedToIndex": "2024-06-24",
-   "fiscalYearEnd": "1231"
+   "fiscalYearEnd": "1231",
+   "capturedAt": "2026-12-11T11:43:16.344Z",
+   "flags": [],
+   "gates": {
+    "history": {
+     "pass": true
+    },
+    "traceable": {
+     "pass": true
+    },
+    "balance": {
+     "pass": true
+    },
+    "partsTraceable": {
+     "pass": true
+    },
+    "partsReconcile": {
+     "pass": true
+    },
+    "partsMetrics": {
+     "pass": false,
+     "detail": "missing: FY2025 insurance insurer book (ownedInsurerBook), LTM insurance insurer book (ownedInsurerBook)"
+    },
+    "partsShares": {
+     "pass": true
+    },
+    "models": {
+     "pass": true
+    },
+    "price": {
+     "pass": true
+    }
+   },
+   "note": "Global Atlantic valued at nothing: KKR's filings state no book value for it, so the value excludes it (KKR's book value of 35,512.1m at 2026-09-30, its 10-Q 0001404912-26-000034, MD&A, includes it). Not a floor.",
+   "review": "The 14,310.7m of investments valued do not bridge to the 10-Q's 8,902.3m Investments - Asset Management Segment at 2026-09-30: 5,066.7m inside Impact of Consolidation and Other is not split by the filing (Strategic Holdings' investments against KKR's interests in its consolidated funds and CLOs); corporate cash 5,735.9m is 692.1m above the MD&A's 5,043.7m, not split either. The 5,066.7m is inside the investments valued, at book ($5.52 a share)."
   },
   {
    "ticker": "KLAC",
