@@ -15,6 +15,10 @@ export interface ReitLines {
   netIncomeToUnits: unknown;
   /** Derived, Nareit definition: net income to common + real-estate D&A − gains on sale + impairments + the units' share. */
   ffo: unknown;
+  /** FFO as the company reports it (Nareit-defined, to common shareholders and unitholders), where a filing tags it; null otherwise. */
+  reportedFfo: unknown;
+  /** Reported FFO per diluted share and unit, where a filing tags it; null otherwise. */
+  reportedFfoPerShare: unknown;
   /** Straight-line rent adjustment (positive when rent recognised exceeds cash received). */
   straightLineRent: unknown;
   /** Recurring (maintenance) capital expenditure where tagged. */
@@ -27,8 +31,10 @@ export interface ReitLines {
   accumulatedDepreciation: unknown;
   /** Construction in progress and development at cost. */
   developmentAtCost: unknown;
-  /** Operating partnership units held by others (not the REIT). */
+  /** Operating partnership units held by others (not the REIT): a unit COUNT, in units (NAV divides by shares plus units). */
   operatingPartnershipUnits: unknown;
+  /** The carrying value of those units in the balance sheet (noncontrolling or redeemable interest in the operating partnership), USD. */
+  operatingPartnershipInterest: unknown;
   /** Preferred at liquidation value. */
   preferredStock: unknown;
   sharesOutstanding: unknown;
@@ -43,7 +49,7 @@ export interface ReitLines {
 
 export const REIT_LINES: readonly (keyof ReitLines)[] = [
   "rentalRevenue", "propertyOperatingCosts", "netOperatingIncome", "realEstateDepreciation", "gainsOnSale", "impairments",
-  "netIncomeToCommon", "netIncomeToUnits", "ffo", "straightLineRent", "recurringCapex", "affo", "dividendsDeclaredPerShare",
-  "realEstateAtCost", "accumulatedDepreciation", "developmentAtCost", "operatingPartnershipUnits", "preferredStock", "sharesOutstanding",
+  "netIncomeToCommon", "netIncomeToUnits", "ffo", "reportedFfo", "reportedFfoPerShare", "straightLineRent", "recurringCapex", "affo", "dividendsDeclaredPerShare",
+  "realEstateAtCost", "accumulatedDepreciation", "developmentAtCost", "operatingPartnershipUnits", "operatingPartnershipInterest", "preferredStock", "sharesOutstanding",
   "debtMaturingYear1", "debtMaturingYear2", "debtMaturingYear3", "debtMaturingYear4", "debtMaturingYear5", "debtMaturingAfter",
 ];
