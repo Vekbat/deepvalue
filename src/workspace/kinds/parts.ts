@@ -694,6 +694,8 @@ export interface PartsOwnFigures {
   feeEarnings: number | null;
   feeEarningsPerShare: number | null;
   earningsPerShare: number | null;
+  /** How the earnings per share were found, in words; null where they were not. */
+  earningsPerShareBasis: string | null;
   bookPerShare: number | null;
   dividendsPerShare: number | null;
   returnOnEquity: number | null;
@@ -724,14 +726,25 @@ export function ownFigures(company: CompanyFinancials, family: PartsFamily, plan
   const income = incomeAt(company, date, plan.latest?.isLtm ?? true);
   const sheet = sheetAt(company, date);
   const netIncome = v(plan.statement?.netIncomeToCommon) ?? (income ? v(income.netIncome) : null);
-  const diluted = income ? v(income.weightedAverageSharesOutDiluted) : null;
-  const eps = (income ? v(income.epsDiluted) : null) ?? (netIncome !== null && diluted ? netIncome / diluted : null);
+  const diluted = income ? positive(v(income.weightedAverageSharesOutDiluted)) : null;
+  const filedEps = income ? v(income.epsDiluted) : null;
   const equity = sheet ? v(sheet.totalStockholdersEquity) : null;
   const common = ownCommonShares(plan, sheet);
+  // Diluted EPS as filed; else net income to common over the diluted weighted shares; else, where the filings tag
+  // neither (KKR's, Ares's and Berkshire's saved statements carry neither), over the company's own common shares at the period end.
+  const [eps, earningsPerShareBasis] =
+    filedEps !== null
+      ? [filedEps, "Diluted earnings per share, as filed"]
+      : netIncome !== null && diluted
+        ? [netIncome / diluted, "Net income to common ÷ diluted weighted-average shares"]
+        : netIncome !== null && common
+          ? [netIncome / common, "Net income to common ÷ the company's own common shares at the period end (no diluted earnings per share or weighted share count is tagged)"]
+          : [null, null];
   return {
     feeEarnings,
     feeEarningsPerShare: feeEarnings !== null && shares ? feeEarnings / shares : null,
     earningsPerShare: eps,
+    earningsPerShareBasis,
     // Equity attributable to the company over its own shares (the units' owners sit in noncontrolling interests).
     bookPerShare: equity !== null && common ? equity / common : null,
     dividendsPerShare: v(plan.statement?.dividendsDeclaredPerShare),

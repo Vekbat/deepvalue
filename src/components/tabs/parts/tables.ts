@@ -402,7 +402,7 @@ export const PEER_COLUMNS: SheetColumn[] = [
 
 const PEER_FORMULA: Record<string, string> = {
   priceToFre: "Share price ÷ fee-related earnings per share (over shares and exchangeable units)",
-  priceEarnings: "Share price ÷ diluted earnings per share",
+  priceEarnings: "Share price ÷ earnings per share (diluted as filed, else net income to common ÷ the common shares)",
   priceToBook: "Share price ÷ book value per share (stockholders' equity ÷ the company's own common shares, without units exchangeable for them)",
   dividendYield: "Dividends declared per share ÷ share price",
   roe: "Net income to common ÷ stockholders' equity, latest twelve months",
@@ -410,23 +410,27 @@ const PEER_FORMULA: Record<string, string> = {
 const PEER_KIND: Record<string, FigureKind> = { priceToFre: "multiple", priceEarnings: "multiple", priceToBook: "multiple", dividendYield: "percent", roe: "percent" };
 const PEER_DECIMALS: Record<string, number> = { priceToFre: 1, priceEarnings: 1, priceToBook: 2, dividendYield: 2, roe: 1 };
 
-function peerCells(figures: Record<string, number | null>, price: number | null, priceFrom: FigureSource, whose: string): SheetCell[] {
+function peerCells(figures: Record<string, number | null>, price: number | null, priceFrom: FigureSource, whose: string, formulas: Record<string, string> = {}): SheetCell[] {
   return PEER_COLUMNS.map((column): SheetCell => {
     if (column.key === "price") return finite(price) ? { value: price, kind: "usdPerShare", source: priceFrom } : { value: null, kind: "usdPerShare", source: { kind: "missing", reason: `No saved share price for ${whose}.` } };
     const value = figures[column.key] ?? null;
     const driver = column.key === "roe";
-    const formula = `${PEER_FORMULA[column.key]}, from ${whose}'s filings${driver ? "" : " at the share price in this row"}.`;
+    const formula = `${formulas[column.key] ?? PEER_FORMULA[column.key]}, from ${whose}'s filings${driver ? "" : " at the share price in this row"}.`;
     const missing = `Not available for ${whose}: ${PEER_FORMULA[column.key]!.charAt(0).toLowerCase()}${PEER_FORMULA[column.key]!.slice(1)} cannot be computed from its filings${driver ? "" : " at its price"}.`;
     return driver ? derivedCell(value, PEER_KIND[column.key]!, formula, PEER_DECIMALS[column.key], undefined, missing) : modelCell(value, PEER_KIND[column.key]!, formula, PEER_DECIMALS[column.key], undefined, missing);
   });
 }
+
+/** The company's own P/E formula: how its earnings per share were found. */
+const ownFormulas = (results: PartsResults): Record<string, string> =>
+  results.own.earningsPerShareBasis ? { priceEarnings: `Share price ÷ earnings per share: ${results.own.earningsPerShareBasis.charAt(0).toLowerCase()}${results.own.earningsPerShareBasis.slice(1)}` } : {};
 
 /** The company's own row, each peer's (the other managers in use, with their saved prices), and the peers' median. */
 export function peerTableRows(results: PartsResults, peerFigures: Record<string, KindPeerFigures>, name: string, quote: MarketQuote | null): SheetRow[] {
   const ownPrice: FigureSource = quote ? priceSource(quote) : { kind: "missing", reason: "No share price." };
   const saved = new Map(Object.values(peerFigures).map((peer) => [peer.ticker.toUpperCase(), peer]));
   const peers = results.crossCheck.peers;
-  const rows: SheetRow[] = [{ key: "own", label: `${name} (valued here)`, style: "total", logo: { ticker: results.ticker, name }, cells: peerCells(results.crossCheck.own, results.price, ownPrice, name) }];
+  const rows: SheetRow[] = [{ key: "own", label: `${name} (valued here)`, style: "total", logo: { ticker: results.ticker, name }, cells: peerCells(results.crossCheck.own, results.price, ownPrice, name, ownFormulas(results)) }];
   for (const peer of peers) {
     const s = saved.get(peer.ticker.toUpperCase());
     const source: FigureSource = { kind: "market", source: "the app's saved prices", asOf: s?.priceAsOf ?? "" };
@@ -626,7 +630,7 @@ export function marketRows(results: PartsResults, quote: MarketQuote | null): Sh
     ...(results.family === "altManager"
       ? [{ key: "priceToFre", label: "Price to fee-related earnings", cells: [modelCell(own.priceToFre, "multiple", `${PEER_FORMULA.priceToFre}.`, 1), null, null] } satisfies SheetRow]
       : []),
-    { key: "priceEarnings", label: "Price to earnings", cells: [modelCell(own.priceEarnings, "multiple", `${PEER_FORMULA.priceEarnings}.`, 1, undefined, "Earnings per share are not positive or not filed for the latest twelve months."), null, null] },
+    { key: "priceEarnings", label: "Price to earnings", cells: [modelCell(own.priceEarnings, "multiple", `${ownFormulas(results).priceEarnings ?? PEER_FORMULA.priceEarnings}.`, 1, undefined, "Earnings per share are not positive or not filed for the latest twelve months."), null, null] },
     { key: "priceToBook", label: "Price to book", cells: [modelCell(own.priceToBook, "multiple", `${PEER_FORMULA.priceToBook}.`, 2, undefined, "Book value per share cannot be found: no share count is filed for this company."), null, null] },
   ];
 }

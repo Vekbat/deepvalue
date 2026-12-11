@@ -499,3 +499,24 @@ describe("the company's own shares for book per share", () => {
     expect(run(company, null, bare("BX", MANAGER)).results.own.bookPerShare!).toBeCloseTo(equity / common, 9);
   });
 });
+
+describe("earnings per share for P/E", () => {
+  it("takes diluted EPS as filed, else net income to common over the diluted shares, else over the company's own common shares", () => {
+    const company = bxCompany();
+    const filed = run(company, quoteAt("BX", 150), bare("BX", MANAGER)).results.own;
+    expect(filed.earningsPerShare).toBe(3.87);
+    expect(filed.earningsPerShareBasis).toBe("Diluted earnings per share, as filed");
+    const incomes = [...company.annual.incomeStatements, ...company.quarterly.incomeStatements, ...(company.ltm.incomeStatement ? [company.ltm.incomeStatement] : [])] as unknown as Record<string, unknown>[];
+    for (const income of incomes) income.epsDiluted = null;
+    const weighted = run(company, quoteAt("BX", 150), bare("BX", MANAGER)).results.own;
+    expect(weighted.earningsPerShare!).toBeCloseTo(3_019_214_000 / 780_215_856, 9);
+    expect(weighted.earningsPerShareBasis).toMatch(/diluted weighted-average shares/);
+    for (const income of incomes) income.weightedAverageSharesOutDiluted = null;
+    const { results } = run(company, quoteAt("BX", 150), bare("BX", MANAGER));
+    const common = company.annual.balanceSheets.at(-1)!.sharesOutstanding!.value;
+    expect(results.own.earningsPerShare!).toBeCloseTo(3_019_214_000 / common, 9);
+    expect(results.own.earningsPerShareBasis).toMatch(/own common shares at the period end \(no diluted earnings per share or weighted share count is tagged\)/);
+    expect(results.crossCheck.own.priceEarnings!).toBeCloseTo(150 / (3_019_214_000 / common), 9);
+    expect(partsSpec.shareFigures(company, results, quoteAt("BX", 150)).priceEarnings!).toBeCloseTo(150 / (3_019_214_000 / common), 9);
+  });
+});
