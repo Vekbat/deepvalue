@@ -7,6 +7,8 @@ import { excludedParts, methodShort, methodWords, negativePartWords, valueTitle 
 import { holdingsSummaryRows, holdingsTable, lboAssumptionRows, lboSummaryRows, lboYearTable } from "@/components/tabs/parts/lboTables";
 import {
   crossCheckNotes,
+  foldedPeers,
+  peerTableFor,
   memoWords,
   notAPartsStatementWords,
   partsStatementLines,
@@ -391,6 +393,25 @@ describe("the memo (design fix 9)", () => {
     const bx = byTicker("BX");
     const reference = partsSpec.memoFacts(bx.results, bx.snapshot.financials, bx.data.quote).find((f) => /for reference$/.test(f.label));
     if (reference) expect(reference.value).not.toBe("n/a");
+  });
+});
+
+describe("Berkshire's peer tables (design fix 11)", () => {
+  it("drop P / FRE for a holding company, here and in the workbook, and fold a group of more than 10 to its first 8", () => {
+    const brk = byTicker("BRK-B");
+    const peers = peerTableFor("conglomerate", peerTableRows(brk.results, brk.data.context.reference.peerFigures, "Berkshire Hathaway", brk.data.quote));
+    expect(peers.columns.map((c) => c.label)).toEqual(["Price", "P / E", "P / B", "Yield", "ROE"]);
+    for (const row of peers.rows) if (row.cells) expect(row.cells.length).toBe(5);
+    expect(peerTableFor("altManager", []).columns.map((c) => c.label)).toContain("P / FRE");
+    const sheet = findSheet(buildPartsWorkbook(workbookInput(brk)), PARTS_SHEET.comps);
+    expect([...sheet.cells.values()].some((cell) => cell.value === "P / FRE")).toBe(false);
+    const utilities = benchmarkTables(brk.results, brk.data.context.reference.benchmarks).find((t) => t.id === "parts-comps-benchmark-utilities")!;
+    const folded = foldedPeers(utilities.rows);
+    expect(folded.hidden).toBe(17);
+    expect(folded.rows.filter((r) => r.logo)).toHaveLength(8);
+    expect(folded.rows.some((r) => r.key === "median")).toBe(true);
+    const railroads = benchmarkTables(brk.results, brk.data.context.reference.benchmarks).find((t) => t.id === "parts-comps-benchmark-rail")!;
+    expect(foldedPeers(railroads.rows).hidden).toBe(0);
   });
 });
 

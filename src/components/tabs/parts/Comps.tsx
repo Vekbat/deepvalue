@@ -4,15 +4,32 @@ import { X } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice, TextButton } from "@/components/ui/Notice";
-import { Sheet, type SheetRow } from "@/components/ui/Sheet";
+import { Sheet, type SheetColumn, type SheetRow } from "@/components/ui/Sheet";
 import { partsFamily } from "@/workspace/kinds/parts";
 import type { KindPeerFigures } from "@/workspace/kinds/types";
 import { multiple, perShare } from "@/workspace/format";
 import { lower, possessive, termWords } from "./cells";
-import { benchmarkTables, crossCheckNotes, crossCheckRows, IMPLIED_COLUMNS, PEER_COLUMNS, peerTableRows } from "./tables";
+import { benchmarkTables, crossCheckNotes, crossCheckRows, foldedPeers, IMPLIED_COLUMNS, peerTableFor, peerTableRows } from "./tables";
 import { priceLine, useParts, usePeerEdit } from "./useParts";
 
 const PEERS_TABLE = "parts-comps-peers";
+
+/** A benchmark group's table: a long group (Berkshire's 25 utilities) opens on its first peers, every one a tap away. */
+function BenchmarkSheet({ id, caption, columns, rows }: { id: string; caption: string; columns: SheetColumn[]; rows: SheetRow[] }) {
+  const [all, setAll] = useState(false);
+  const folded = foldedPeers(rows);
+  const total = rows.filter((row) => row.logo).length;
+  return (
+    <>
+      <Sheet compact id={id} caption={caption} columns={columns} rows={all ? rows : folded.rows} />
+      {folded.hidden > 0 && (
+        <div className="mt-2">
+          <TextButton onClick={() => setAll((open) => !open)}>{all ? "Show the first 8" : `Show all ${total}`}</TextButton>
+        </div>
+      )}
+    </>
+  );
+}
 
 /**
  * Comparables for a sum of the parts: the peers each part's multiple is read from (with their figures, sources and
@@ -74,13 +91,14 @@ export function PartsComps() {
         },
   );
 
+  const peerTable = peerTableFor(results.family, rows);
   const changed = changes.added.length > 0 || changes.removed.length > 0;
   const filings = `each company's filings on SEC EDGAR${sources.demoFinancials ? ", saved" : ""}, at its saved share price`;
   const lead = benchmarks[0];
   const crossTitle = c.range
     ? `The other managers' ${c.label.replace(/ \/ /g, "/")} of ${multiple(c.range.statistics.lowerQuartile, 1)} to ${multiple(c.range.statistics.upperQuartile, 1)} puts ${name} at ${perShare(c.range.low)} to ${perShare(c.range.high)} a share, against ${perShare(results.headline.perShare)} for its parts`
     : results.family === "conglomerate"
-      ? `No company is like ${name}: its own multiples are shown, with no peer range`
+      ? `${possessive(name)} price to book is ${multiple(c.own.priceToBook ?? null, 2)}; there is no peer range to set against it`
       : `${c.peers.length} of the 3 managers a cross-check needs have a ${c.label.replace(/ \/ /g, "/")}`;
 
   return (
@@ -95,7 +113,7 @@ export function PartsComps() {
           source={`Source: ${filings}. The settings in use are on the Sum of the parts tab.`}
         >
           <div className="max-w-[36rem]">
-            <Sheet compact id={lead.id} caption={`The peers ${lead.parts.join(", ")} ${lead.parts.length === 1 ? "is" : "are"} valued on`} columns={lead.columns} rows={lead.rows} />
+            <BenchmarkSheet id={lead.id} caption={`The peers ${lead.parts.join(", ")} ${lead.parts.length === 1 ? "is" : "are"} valued on`} columns={lead.columns} rows={lead.rows} />
           </div>
         </Exhibit>
       ) : (
@@ -107,7 +125,7 @@ export function PartsComps() {
       {benchmarks.slice(1).map((table) => (
         <Exhibit key={table.id} id={table.id} title={table.title} description={table.description} source={`Source: ${filings}.`}>
           <div className="max-w-[36rem]">
-            <Sheet compact id={table.id} caption={`The peers ${table.parts.join(", ")} ${table.parts.length === 1 ? "is" : "are"} valued on`} columns={table.columns} rows={table.rows} />
+            <BenchmarkSheet id={table.id} caption={`The peers ${table.parts.join(", ")} ${table.parts.length === 1 ? "is" : "are"} valued on`} columns={table.columns} rows={table.rows} />
           </div>
         </Exhibit>
       ))}
@@ -115,7 +133,11 @@ export function PartsComps() {
       <Exhibit
         id="parts-comps-cross"
         title={crossTitle}
-        description={`The cross-check: ${lower(c.note)} It is shown beside the sum of the parts and does not move it.`}
+        description={
+          results.family === "conglomerate" && !c.range
+            ? "The cross-check: the company's own multiples at its share price, beside the sum of the parts. It does not move it."
+            : `The cross-check: ${lower(c.note)} It is shown beside the sum of the parts and does not move it.`
+        }
         notes={crossCheckNotes(results)}
         source={`Source: the peer table below, applied to ${possessive(name)} own figures.${priceLine(quote)}`}
       >
@@ -137,7 +159,7 @@ export function PartsComps() {
         title={
           c.peers.length
             ? `${c.peers.length} ${c.peers.length === 1 ? "peer" : "peers"}${changed ? "" : ", the starting set,"} beside ${possessive(name)} own multiples`
-            : `${possessive(name)} own multiples, with no peer of its kind to set them against`
+            : `${possessive(name)} own multiples at its share price`
         }
         description="The company's own figures at its share price, and the other saved companies valued as the sum of their parts, each at its saved price. Peers are yours to add or take out."
         actions={
@@ -182,7 +204,7 @@ export function PartsComps() {
             <Notice>{c.note} Each of its businesses is set against its own peers above instead.</Notice>
           </div>
         )}
-        <Sheet startAtEnd id={PEERS_TABLE} caption="Peers and their multiples" unit="$; multiples" columns={PEER_COLUMNS} rows={rows} />
+        <Sheet startAtEnd id={PEERS_TABLE} caption="Peers and their multiples" unit="$; multiples" columns={peerTable.columns} rows={peerTable.rows} />
       </Exhibit>
     </>
   );

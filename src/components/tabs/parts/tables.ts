@@ -522,6 +522,28 @@ export const PEER_COLUMNS: SheetColumn[] = [
   { key: "roe", label: "ROE" },
 ];
 
+/** The peer table's columns for a family: a holding company has no fee-related earnings, so no P / FRE column. */
+export const peerColumnKeys = (family: PartsFamily): string[] => PEER_COLUMNS.map((column) => column.key).filter((key) => family === "altManager" || key !== "priceToFre");
+
+/** The peer table with only a family's columns, each row's cells to match. */
+export function peerTableFor(family: PartsFamily, rows: SheetRow[]): { columns: SheetColumn[]; rows: SheetRow[] } {
+  const keys = peerColumnKeys(family);
+  const keep = PEER_COLUMNS.map((column, i) => (keys.includes(column.key) ? i : -1)).filter((i) => i >= 0);
+  return { columns: keep.map((i) => PEER_COLUMNS[i]!), rows: rows.map((row) => (row.cells ? { ...row, cells: keep.map((i) => row.cells![i] ?? null) } : row)) };
+}
+
+/** A peer group longer than this opens on its first PEERS_SHOWN peers, the rest a tap away (Berkshire's 25 utilities). */
+export const PEERS_FOLDED_ABOVE = 10;
+export const PEERS_SHOWN = 8;
+
+/** A benchmark table's rows with only its first PEERS_SHOWN peers (rows with a logo) where it has more than PEERS_FOLDED_ABOVE; the summary rows stay. */
+export function foldedPeers(rows: SheetRow[]): { rows: SheetRow[]; hidden: number } {
+  const peers = rows.filter((row) => row.logo);
+  if (peers.length <= PEERS_FOLDED_ABOVE) return { rows, hidden: 0 };
+  const shown = new Set(peers.slice(0, PEERS_SHOWN).map((row) => row.key));
+  return { rows: rows.filter((row) => !row.logo || shown.has(row.key)), hidden: peers.length - PEERS_SHOWN };
+}
+
 const PEER_FORMULA: Record<string, string> = {
   priceToFre: "Share price ÷ fee-related earnings per share (over shares and exchangeable units)",
   priceEarnings: "Share price ÷ earnings per share (diluted as filed, else net income to common ÷ the common shares)",

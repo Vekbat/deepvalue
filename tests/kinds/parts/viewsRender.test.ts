@@ -106,6 +106,17 @@ describe("the parts views render", () => {
     }
   });
 
+  it("say once on Berkshire's Comps that no company is like it, with no P / FRE column and its utilities folded (design fix 11)", async () => {
+    const { data } = await partsCase("BRK-B");
+    const text = page(data, "comps");
+    expect(text.match(/No company is like Berkshire/g)?.length).toBe(1);
+    expect(text).toMatch(/Berkshire Hathaway s price to book is 1\.\d\dx; there is no peer range to set against it/);
+    expect(text).not.toContain("P / FRE");
+    expect(text).toContain("Show all 25");
+    const bx = await partsCase("BX");
+    expect(page(bx.data, "comps")).toContain("P / FRE");
+  });
+
   it("give Berkshire its holdings and float on the fourth tab, and the managers a fee business LBO", async () => {
     const brk = await partsCase("BRK-B");
     const holdings = page(brk.data, "lbo");
