@@ -264,7 +264,7 @@ export function keyFigureRows(results: BankResults, company: CompanyFinancials, 
       style: "total",
       cells: [
         s.cet1Capital && s.riskWeightedAssets
-          ? derivedCell(f.cet1Ratio, "percent", "CET1 capital ÷ risk-weighted assets, standardised approach.", 2)
+          ? derivedCell(f.cet1Ratio, "percent", "CET1 capital ÷ risk-weighted assets, on the approach that binds: the standardised, unless the filing says the advanced.", 2)
           : s.cet1Ratio
             ? lineCell(company, s.cet1Ratio, "percent", "")
             : derivedCell(null, "percent", "", 2, undefined, "No CET1 ratio is filed: a broker outside a bank holding company, or a lender with no regulatory capital ratio."),

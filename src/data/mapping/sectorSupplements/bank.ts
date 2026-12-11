@@ -81,6 +81,15 @@ export const CARD_BALANCES = "Loans: card balances (card member loans and card m
 
 const ENTITY_AXIS_NOTE ="The SEC's company facts leave out every figure with a dimension, and the holding company's capital carries one";
 
+/** JPMorgan's capital lines on one approach: its own CET1 concepts by entity and approach, its requirement for the holding company. */
+const jpmCapital = (approach: string): Partial<Record<CapitalLine, ConceptRead[]>> => ({
+  cet1Capital: [read("jpm:CommonEquityTier1Capital", { [ENTITY]: PARENT, [METHOD]: approach })],
+  riskWeightedAssets: [read(RWA, { [ENTITY]: PARENT, [METHOD]: approach })],
+  cet1Ratio: [read("jpm:CommonEquityTier1CapitaltoRiskWeightedAssets", { [ENTITY]: PARENT, [METHOD]: approach })],
+  requiredCet1Ratio: [read(MINIMUM, { [METHOD]: approach, [LEGAL]: "jpm:BankHoldingCompaniesMember" })],
+});
+const JPM_CAPITAL_NOTE = `${ENTITY_AXIS_NOTE}: JPMorgan tags CET1 under its own concept, by entity (ParentCompanyMember, JPMorgan Chase Bank) and approach (its BaselIIIStandardizedMember, BaselIIIAdvancedMember).`;
+
 /** Synchrony Financial's capital, on an axis of its own (Basel III); the bank's figures add the subsidiaries member. */
 const SYF_BASEL = ["syf:RegulatoryCapitalRequirementsUnderBankingRegulationsByMeasurementAxis", "syf:RegulatoryCapitalRequirementsUndersByMeasurementAxis"];
 const SYF_CAPITAL: Partial<Record<CapitalLine, ConceptRead[]>> = {
@@ -91,15 +100,19 @@ const SYF_CAPITAL_NOTE = `${ENTITY_AXIS_NOTE}: Synchrony tags it on an axis of i
 
 export const BANK_SUPPLEMENTS: SupplementRule[] = [
   // ── Money-centre banks ─────────────────────────────────────────────────────
+  // JPMorgan's binding approach is the standardised one to 30 September 2025 and the advanced one from 31 December 2025,
+  // as its 10-K says; each period is read on the approach that binds then.
   ...capital(
     "JPM",
-    {
-      cet1Capital: [read("jpm:CommonEquityTier1Capital", { [ENTITY]: PARENT, [METHOD]: "jpm:BaselIIIStandardizedMember" })],
-      riskWeightedAssets: [read(RWA, { [ENTITY]: PARENT, [METHOD]: "jpm:BaselIIIStandardizedMember" })],
-      cet1Ratio: [read("jpm:CommonEquityTier1CapitaltoRiskWeightedAssets", { [ENTITY]: PARENT, [METHOD]: "jpm:BaselIIIStandardizedMember" })],
-      requiredCet1Ratio: [read(MINIMUM, { [METHOD]: "jpm:BaselIIIStandardizedMember", [LEGAL]: "jpm:BankHoldingCompaniesMember" })],
-    },
-    `${ENTITY_AXIS_NOTE}: JPMorgan tags CET1 under its own concept, by entity (ParentCompanyMember, JPMorgan Chase Bank) and approach (its BaselIIIStandardizedMember, BaselIIIAdvancedMember). 10-K filed 2026-02-13 (0001628280-26-008131): the firm's standardised CET1 288,469m on 1,981,692m of risk-weighted assets, 14.6%, against a requirement of 11.5% (the bank's 15.3% and the advanced 14.1% are not used).`,
+    jpmCapital("jpm:BaselIIIStandardizedMember"),
+    `${JPM_CAPITAL_NOTE} To 30 September 2025 the standardised approach binds, so those periods read it (10-K filed 2026-02-13, 0001628280-26-008131: at 31 December 2024 standardised 15.7% on 1,757,460m of risk-weighted assets, advanced 15.8% on 1,740,429m; requirement 12.3%).`,
+    { through: "2025-09-30" },
+  ),
+  ...capital(
+    "JPM",
+    jpmCapital("jpm:BaselIIIAdvancedMember"),
+    `${JPM_CAPITAL_NOTE} Its 10-K filed 2026-02-13 (0001628280-26-008131) says: "As of December 31, 2025, the Advanced risk-based ratios became more binding on the Firm than the Standardized risk-based ratios", from the Apple Card's advanced risk-weighted assets and a lower stress capital buffer, which applies only to the standardised ratios. So from that date the firm's advanced CET1 is read: 288,469m on 2,045,249m of risk-weighted assets, 14.1%, against a requirement of 11.5% (the standardised 14.6% on 1,981,692m, and the bank's 15.3%, not used); 10-Q filed 2026-11-03 (0001628280-26-069523): 304,146m on 2,172,742m, 14.0% (standardised 14.0% on 2,177,516m).`,
+    { approach: "advanced" },
   ),
   {
     // JPMorgan's balance sheet combines goodwill, mortgage servicing rights and other intangibles on one line, under its

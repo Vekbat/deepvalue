@@ -311,6 +311,36 @@ describe("bank supplements: cited rules", () => {
     expect(rows.filter((r) => r.end === "2026-09-30").map((r) => r.val)).toEqual([0.129]);
   });
 
+  // JPMorgan's 10-K filed 2026-02-13 (0001628280-26-008131): "As of December 31, 2025, the Advanced risk-based ratios became
+  // more binding on the Firm than the Standardized risk-based ratios": advanced 14.1%, standardised 14.6%; at 31 December
+  // 2024 the standardised 15.7% bound (advanced 15.8%).
+  it("reads JPMorgan's CET1 on the approach that binds: standardised to September 2025, advanced from its 2025 year-end", () => {
+    const rules = BANK_SUPPLEMENTS.filter((r) => r.ticker === "JPM" && r.line === "sector:cet1Ratio");
+    expect(rules.map((r) => r.through ?? null)).toEqual(["2025-09-30", null]);
+    expect(rules[1]!.label).toMatch(/advanced approach, the one that binds/);
+    expect(rules[1]!.why).toContain("As of December 31, 2025, the Advanced risk-based ratios became more binding on the Firm than the Standardized risk-based ratios");
+    const on = (approach: string) => ({ "srt:ConsolidatedEntitiesAxis": "srt:ParentCompanyMember", "us-gaap:RiskWeightedAssetsCalculationMethodologyAxis": approach });
+    const ratio = (value: number, approach: string, end: string) => fact("jpm:CommonEquityTier1CapitaltoRiskWeightedAssets", value, on(approach), "pure", end);
+    const tenK = filing([
+      ratio(0.146, "jpm:BaselIIIStandardizedMember", "2025-12-31"),
+      ratio(0.141, "jpm:BaselIIIAdvancedMember", "2025-12-31"),
+      ratio(0.157, "jpm:BaselIIIStandardizedMember", "2024-12-31"),
+      ratio(0.158, "jpm:BaselIIIAdvancedMember", "2024-12-31"),
+    ]);
+    const { facts } = applySupplements({ facts: {} }, rules, [tenK]);
+    const rows = facts.facts["us-gaap"]![sectorTag("cet1Ratio")]!.units!.pure!;
+    expect(rows.filter((r) => r.end === "2025-12-31").map((r) => r.val)).toEqual([0.141]);
+    expect(rows.filter((r) => r.end === "2024-12-31").map((r) => r.val)).toEqual([0.157]);
+  });
+
+  // Citigroup's binding ratio is its standardised one, as its own footnote says; it stays so, as does every other bank.
+  it("keeps every other bank on the standardised approach", () => {
+    for (const r of BANK_SUPPLEMENTS.filter((x) => x.ticker !== "JPM" && x.line.startsWith("sector:cet1"))) {
+      expect(JSON.stringify(r.read), r.ticker).not.toMatch(/Advanced/);
+      expect(r.label, r.ticker).not.toMatch(/advanced/);
+    }
+  });
+
   // Northern Trust's 10-Q filed 2026-10-29 (0000073124-26-000066): intangibles by class; software is not deducted.
   it("reads Northern Trust's other intangibles by class, leaving out capitalised software", () => {
     const cls = (member: string) => ({ "us-gaap:FiniteLivedIntangibleAssetsByMajorClassAxis": member });

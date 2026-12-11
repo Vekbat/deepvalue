@@ -55,7 +55,7 @@ export function BankCapital() {
       <Exhibit
         lead
         title={leadTitle}
-        description="Capital is the parent company's common equity tier 1 on the standardised approach. Capital above the target the payout holds can be returned today; the excess return adds it to the value once, at face."
+        description="Capital is the parent company's common equity tier 1 on the standardised approach, or the advanced where the filing says that binds (JPMorgan from 31 December 2025). Capital above the target the payout holds can be returned today; the excess return adds it to the value once, at face."
         source={filings}
       >
         <div className="mb-3 max-w-[78ch]">

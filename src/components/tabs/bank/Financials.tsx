@@ -57,7 +57,7 @@ export function BankFinancials() {
       <Exhibit
         lead
         title={linesTitle}
-        description="The lines a bank is valued on, read from its filings: income, the balance sheet's loans, deposits and equity, and regulatory capital. Capital is the parent company's on the standardised approach."
+        description="The lines a bank is valued on, read from its filings: income, the balance sheet's loans, deposits and equity, and regulatory capital. Capital is the parent company's on the standardised approach, or the advanced where the filing says that binds (JPMorgan from 31 December 2025)."
         actions={toggle}
         source={source}
       >
