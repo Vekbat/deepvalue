@@ -95,6 +95,218 @@
      }
     ]
    },
+   "years": [
+    {
+     "netIncome": {
+      "value": 881000000,
+      "label": "Financial Services' net income, fiscal year to 2021-10-31",
+      "tag": "Supplemental consolidating data, statements of cash flows",
+      "cik": "0000315189",
+      "form": "10-K",
+      "filed": "2023-12-15",
+      "accession": "0001558370-23-019812",
+      "start": "2020-11-02",
+      "end": "2021-10-31",
+      "quote": "Net income $ 9,536 $ 6,250 $ 5,084 $ 619 $ 880 $ 881 $ 10,155 $ 7,130 $ 5,965",
+      "document": "de-20231029x10k.htm",
+      "reading": "number 6, Financial Services for the fiscal year to 2021-10-31 (Equipment Operations, Financial Services and Consolidated, each for 2023, 2022 and 2021)"
+     },
+     "equityStart": {
+      "value": 5231000000,
+      "label": "Financial Services' equity, 2020-11-01",
+      "tag": "Supplemental consolidating data, condensed balance sheets",
+      "cik": "0000315189",
+      "form": "10-K",
+      "filed": "2021-12-16",
+      "accession": "0001558370-21-016864",
+      "end": "2020-11-01",
+      "quote": "Adjusted total stockholders' equity 12,843 7,713 5,591 5,231 18,434 12,944",
+      "document": "de-20211031x10k.htm",
+      "reading": "number 4, Financial Services at 2020-11-01 (the columns are Equipment Operations, Financial Services and Consolidated, each at 2021-10-31 and 2020-11-01; the row has no eliminations)"
+     },
+     "equityEnd": {
+      "value": 5591000000,
+      "label": "Financial Services' equity, 2021-10-31",
+      "tag": "Supplemental consolidating data, condensed balance sheets",
+      "cik": "0000315189",
+      "form": "10-K",
+      "filed": "2021-12-16",
+      "accession": "0001558370-21-016864",
+      "end": "2021-10-31",
+      "quote": "Adjusted total stockholders' equity 12,843 7,713 5,591 5,231 18,434 12,944",
+      "document": "de-20211031x10k.htm",
+      "reading": "number 3, Financial Services at 2021-10-31 (the columns are Equipment Operations, Financial Services and Consolidated, each at 2021-10-31 and 2020-11-01; the row has no eliminations)"
+     }
+    },
+    {
+     "netIncome": {
+      "value": 880000000,
+      "label": "Financial Services' net income, fiscal year to 2022-10-30",
+      "tag": "Supplemental consolidating data, statements of cash flows",
+      "cik": "0000315189",
+      "form": "10-K",
+      "filed": "2023-12-15",
+      "accession": "0001558370-23-019812",
+      "start": "2021-11-01",
+      "end": "2022-10-30",
+      "quote": "Net income $ 9,536 $ 6,250 $ 5,084 $ 619 $ 880 $ 881 $ 10,155 $ 7,130 $ 5,965",
+      "document": "de-20231029x10k.htm",
+      "reading": "number 5, Financial Services for the fiscal year to 2022-10-30 (Equipment Operations, Financial Services and Consolidated, each for 2023, 2022 and 2021)"
+     },
+     "equityStart": {
+      "value": 5591000000,
+      "label": "Financial Services' equity, 2021-10-31",
+      "tag": "Supplemental consolidating data, condensed balance sheets",
+      "cik": "0000315189",
+      "form": "10-K",
+      "filed": "2021-12-16",
+      "accession": "0001558370-21-016864",
+      "end": "2021-10-31",
+      "quote": "Adjusted total stockholders' equity 12,843 7,713 5,591 5,231 18,434 12,944",
+      "document": "de-20211031x10k.htm",
+      "reading": "number 3, Financial Services at 2021-10-31 (the columns are Equipment Operations, Financial Services and Consolidated, each at 2021-10-31 and 2020-11-01; the row has no eliminations)"
+     },
+     "equityEnd": {
+      "value": 5799000000,
+      "label": "Financial Services' equity, 2022-10-30",
+      "tag": "Supplemental consolidating data, condensed balance sheets",
+      "cik": "0000315189",
+      "form": "10-K",
+      "filed": "2023-12-15",
+      "accession": "0001558370-23-019812",
+      "end": "2022-10-30",
+      "quote": "Adjusted total stockholders' equity 14,707 14,466 7,082 5,799 21,789 20,265",
+      "document": "de-20231029x10k.htm",
+      "reading": "number 4, Financial Services at 2022-10-30 (the columns are Equipment Operations, Financial Services and Consolidated, each at 2023-10-29 and 2022-10-30; the row has no eliminations)"
+     }
+    },
+    {
+     "netIncome": {
+      "value": 619000000,
+      "label": "Financial Services' net income, fiscal year to 2023-10-29",
+      "tag": "Supplemental consolidating data, statements of cash flows",
+      "cik": "0000315189",
+      "form": "10-K",
+      "filed": "2025-12-18",
+      "accession": "0001104659-25-122321",
+      "start": "2022-10-31",
+      "end": "2023-10-29",
+      "quote": "Net income $ 4,108 $ 6,392 $ 9,536 $ 890 $ 696 $ 619 $ 4,998 $ 7,088 $ 10,155",
+      "document": "de-20251102x10k.htm",
+      "reading": "number 6, Financial Services for the fiscal year to 2023-10-29 (Equipment Operations, Financial Services and Consolidated, each for 2025, 2024 and 2023)"
+     },
+     "equityStart": {
+      "value": 5799000000,
+      "label": "Financial Services' equity, 2022-10-30",
+      "tag": "Supplemental consolidating data, condensed balance sheets",
+      "cik": "0000315189",
+      "form": "10-K",
+      "filed": "2023-12-15",
+      "accession": "0001558370-23-019812",
+      "end": "2022-10-30",
+      "quote": "Adjusted total stockholders' equity 14,707 14,466 7,082 5,799 21,789 20,265",
+      "document": "de-20231029x10k.htm",
+      "reading": "number 4, Financial Services at 2022-10-30 (the columns are Equipment Operations, Financial Services and Consolidated, each at 2023-10-29 and 2022-10-30; the row has no eliminations)"
+     },
+     "equityEnd": {
+      "value": 7082000000,
+      "label": "Financial Services' equity, 2023-10-29",
+      "tag": "Supplemental consolidating data, condensed balance sheets",
+      "cik": "0000315189",
+      "form": "10-K",
+      "filed": "2023-12-15",
+      "accession": "0001558370-23-019812",
+      "end": "2023-10-29",
+      "quote": "Adjusted total stockholders' equity 14,707 14,466 7,082 5,799 21,789 20,265",
+      "document": "de-20231029x10k.htm",
+      "reading": "number 3, Financial Services at 2023-10-29 (the columns are Equipment Operations, Financial Services and Consolidated, each at 2023-10-29 and 2022-10-30; the row has no eliminations)"
+     }
+    },
+    {
+     "netIncome": {
+      "value": 696000000,
+      "label": "Financial Services' net income, fiscal year to 2024-10-27",
+      "tag": "Supplemental consolidating data, statements of cash flows",
+      "cik": "0000315189",
+      "form": "10-K",
+      "filed": "2025-12-18",
+      "accession": "0001104659-25-122321",
+      "start": "2023-10-30",
+      "end": "2024-10-27",
+      "quote": "Net income $ 4,108 $ 6,392 $ 9,536 $ 890 $ 696 $ 619 $ 4,998 $ 7,088 $ 10,155",
+      "document": "de-20251102x10k.htm",
+      "reading": "number 5, Financial Services for the fiscal year to 2024-10-27 (Equipment Operations, Financial Services and Consolidated, each for 2025, 2024 and 2023)"
+     },
+     "equityStart": {
+      "value": 7082000000,
+      "label": "Financial Services' equity, 2023-10-29",
+      "tag": "Supplemental consolidating data, condensed balance sheets",
+      "cik": "0000315189",
+      "form": "10-K",
+      "filed": "2023-12-15",
+      "accession": "0001558370-23-019812",
+      "end": "2023-10-29",
+      "quote": "Adjusted total stockholders' equity 14,707 14,466 7,082 5,799 21,789 20,265",
+      "document": "de-20231029x10k.htm",
+      "reading": "number 3, Financial Services at 2023-10-29 (the columns are Equipment Operations, Financial Services and Consolidated, each at 2023-10-29 and 2022-10-30; the row has no eliminations)"
+     },
+     "equityEnd": {
+      "value": 7454000000,
+      "label": "Financial Services' equity, 2024-10-27",
+      "tag": "Supplemental consolidating data, condensed balance sheets",
+      "cik": "0000315189",
+      "form": "10-K",
+      "filed": "2025-12-18",
+      "accession": "0001104659-25-122321",
+      "end": "2024-10-27",
+      "quote": "Adjusted total stockholders' equity 18,887 15,389 7,069 7,454 25,956 22,843",
+      "document": "de-20251102x10k.htm",
+      "reading": "number 4, Financial Services at 2024-10-27 (the columns are Equipment Operations, Financial Services and Consolidated, each at 2025-11-02 and 2024-10-27; the row has no eliminations)"
+     }
+    },
+    {
+     "netIncome": {
+      "value": 890000000,
+      "label": "Financial Services' net income, fiscal year to 2025-11-02",
+      "tag": "Supplemental consolidating data, statements of cash flows",
+      "cik": "0000315189",
+      "form": "10-K",
+      "filed": "2025-12-18",
+      "accession": "0001104659-25-122321",
+      "start": "2024-10-28",
+      "end": "2025-11-02",
+      "quote": "Net income $ 4,108 $ 6,392 $ 9,536 $ 890 $ 696 $ 619 $ 4,998 $ 7,088 $ 10,155",
+      "document": "de-20251102x10k.htm",
+      "reading": "number 4, Financial Services for the fiscal year to 2025-11-02 (Equipment Operations, Financial Services and Consolidated, each for 2025, 2024 and 2023)"
+     },
+     "equityStart": {
+      "value": 7454000000,
+      "label": "Financial Services' equity, 2024-10-27",
+      "tag": "Supplemental consolidating data, condensed balance sheets",
+      "cik": "0000315189",
+      "form": "10-K",
+      "filed": "2025-12-18",
+      "accession": "0001104659-25-122321",
+      "end": "2024-10-27",
+      "quote": "Adjusted total stockholders' equity 18,887 15,389 7,069 7,454 25,956 22,843",
+      "document": "de-20251102x10k.htm",
+      "reading": "number 4, Financial Services at 2024-10-27 (the columns are Equipment Operations, Financial Services and Consolidated, each at 2025-11-02 and 2024-10-27; the row has no eliminations)"
+     },
+     "equityEnd": {
+      "value": 7069000000,
+      "label": "Financial Services' equity, 2025-11-02",
+      "tag": "Supplemental consolidating data, condensed balance sheets",
+      "cik": "0000315189",
+      "form": "10-K",
+      "filed": "2025-12-18",
+      "accession": "0001104659-25-122321",
+      "end": "2025-11-02",
+      "quote": "Adjusted total stockholders' equity 18,887 15,389 7,069 7,454 25,956 22,843",
+      "document": "de-20251102x10k.htm",
+      "reading": "number 3, Financial Services at 2025-11-02 (the columns are Equipment Operations, Financial Services and Consolidated, each at 2025-11-02 and 2024-10-27; the row has no eliminations)"
+     }
+    }
+   ],
    "contribution": [
     {
      "value": 1197000000,
@@ -507,6 +719,173 @@
      }
     ]
    },
+   "years": [
+    {
+     "netIncome": {
+      "value": 3789000000,
+      "label": "GM Financial's net income, fiscal year to 2021-12-31",
+      "tag": "NetIncomeLoss",
+      "cik": "0000804269",
+      "form": "10-K",
+      "filed": "2024-01-30",
+      "accession": "0000804269-24-000004",
+      "start": "2021-01-01",
+      "end": "2021-12-31"
+     },
+     "equityStart": {
+      "value": 13598000000,
+      "label": "GM Financial's equity, start of the fiscal year to 2021-12-31",
+      "tag": "StockholdersEquity",
+      "cik": "0000804269",
+      "form": "10-K",
+      "filed": "2024-01-30",
+      "accession": "0000804269-24-000004",
+      "end": "2020-12-31"
+     },
+     "equityEnd": {
+      "value": 13794000000,
+      "label": "GM Financial's equity, 2021-12-31",
+      "tag": "StockholdersEquity",
+      "cik": "0000804269",
+      "form": "10-K",
+      "filed": "2025-01-28",
+      "accession": "0000804269-25-000007",
+      "end": "2021-12-31"
+     }
+    },
+    {
+     "netIncome": {
+      "value": 3084000000,
+      "label": "GM Financial's net income, fiscal year to 2022-12-31",
+      "tag": "NetIncomeLoss",
+      "cik": "0000804269",
+      "form": "10-K",
+      "filed": "2025-01-28",
+      "accession": "0000804269-25-000007",
+      "start": "2022-01-01",
+      "end": "2022-12-31"
+     },
+     "equityStart": {
+      "value": 13794000000,
+      "label": "GM Financial's equity, start of the fiscal year to 2022-12-31",
+      "tag": "StockholdersEquity",
+      "cik": "0000804269",
+      "form": "10-K",
+      "filed": "2025-01-28",
+      "accession": "0000804269-25-000007",
+      "end": "2021-12-31"
+     },
+     "equityEnd": {
+      "value": 15010000000,
+      "label": "GM Financial's equity, 2022-12-31",
+      "tag": "StockholdersEquity",
+      "cik": "0000804269",
+      "form": "10-K",
+      "filed": "2026-01-27",
+      "accession": "0000804269-26-000008",
+      "end": "2022-12-31"
+     }
+    },
+    {
+     "netIncome": {
+      "value": 2245000000,
+      "label": "GM Financial's net income, fiscal year to 2023-12-31",
+      "tag": "NetIncomeLoss",
+      "cik": "0000804269",
+      "form": "10-K",
+      "filed": "2026-01-27",
+      "accession": "0000804269-26-000008",
+      "start": "2023-01-01",
+      "end": "2023-12-31"
+     },
+     "equityStart": {
+      "value": 15010000000,
+      "label": "GM Financial's equity, start of the fiscal year to 2023-12-31",
+      "tag": "StockholdersEquity",
+      "cik": "0000804269",
+      "form": "10-K",
+      "filed": "2026-01-27",
+      "accession": "0000804269-26-000008",
+      "end": "2022-12-31"
+     },
+     "equityEnd": {
+      "value": 15542000000,
+      "label": "GM Financial's equity, 2023-12-31",
+      "tag": "StockholdersEquity",
+      "cik": "0000804269",
+      "form": "10-K",
+      "filed": "2026-01-27",
+      "accession": "0000804269-26-000008",
+      "end": "2023-12-31"
+     }
+    },
+    {
+     "netIncome": {
+      "value": 1860000000,
+      "label": "GM Financial's net income, fiscal year to 2024-12-31",
+      "tag": "NetIncomeLoss",
+      "cik": "0000804269",
+      "form": "10-K",
+      "filed": "2026-01-27",
+      "accession": "0000804269-26-000008",
+      "start": "2024-01-01",
+      "end": "2024-12-31"
+     },
+     "equityStart": {
+      "value": 15542000000,
+      "label": "GM Financial's equity, start of the fiscal year to 2024-12-31",
+      "tag": "StockholdersEquity",
+      "cik": "0000804269",
+      "form": "10-K",
+      "filed": "2026-01-27",
+      "accession": "0000804269-26-000008",
+      "end": "2023-12-31"
+     },
+     "equityEnd": {
+      "value": 15193000000,
+      "label": "GM Financial's equity, 2024-12-31",
+      "tag": "StockholdersEquity",
+      "cik": "0000804269",
+      "form": "10-Q",
+      "filed": "2026-10-20",
+      "accession": "0000804269-26-000029",
+      "end": "2024-12-31"
+     }
+    },
+    {
+     "netIncome": {
+      "value": 2058000000,
+      "label": "GM Financial's net income, fiscal year to 2025-12-31",
+      "tag": "NetIncomeLoss",
+      "cik": "0000804269",
+      "form": "10-K",
+      "filed": "2026-01-27",
+      "accession": "0000804269-26-000008",
+      "start": "2025-01-01",
+      "end": "2025-12-31"
+     },
+     "equityStart": {
+      "value": 15193000000,
+      "label": "GM Financial's equity, start of the fiscal year to 2025-12-31",
+      "tag": "StockholdersEquity",
+      "cik": "0000804269",
+      "form": "10-Q",
+      "filed": "2026-10-20",
+      "accession": "0000804269-26-000029",
+      "end": "2024-12-31"
+     },
+     "equityEnd": {
+      "value": 15813000000,
+      "label": "GM Financial's equity, 2025-12-31",
+      "tag": "StockholdersEquity",
+      "cik": "0000804269",
+      "form": "10-Q",
+      "filed": "2026-10-20",
+      "accession": "0000804269-26-000029",
+      "end": "2025-12-31"
+     }
+    }
+   ],
    "contribution": [
     {
      "value": 2571000000,
@@ -663,7 +1042,7 @@
       "name": "Ford Motor",
       "period": "LTM Sep 2026",
       "evEbitda": 5.35,
-      "exArm": "without Ford Credit, split the same way: EV 22,957 million = its shares at the saved price (11.79 × 3993.2 million diluted) + net debt and other claims -862 (Ford Motor's own debt and cash, without Ford Credit's, as the comparables take them) − Ford Credit at 1.60x its equity of 14,538 million (StockholdersEquity, 10-Q 0000038009-26-000095; justified (ROE 21.1% − g 2.5%) ÷ (ke 9.29% − g) = 2.73x, held within 0.8–1.6x; ROE its twelve months' net income 3,080 million [2,175 (NetIncomeLoss, 10-K 0000038009-26-000010) + 2,438 (NetIncomeLoss, 10-Q 0000038009-26-000095) − 1,533 (NetIncomeLoss, 10-Q 0000038009-26-000095)] over average equity with 14,717 at 2025-09-30; ke and g F's own DCF's); over EBITDA 4,293 million = F's EBITDA as the models use it 10,148 million less Ford Credit's pre-tax income 3,044 [2,557 (IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest, 10-K 0000038009-26-000010) + 2,343 (IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest, 10-Q 0000038009-26-000095) − 1,856 (IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest, 10-Q 0000038009-26-000095)] and depreciation 2,811 [2,522 (OperatingLeasesIncomeStatementDepreciationExpenseOnPropertySubjectToOrHeldForLease, 10-K 0000038009-26-000010) + 2,123 (OperatingLeasesIncomeStatementDepreciationExpenseOnPropertySubjectToOrHeldForLease, 10-Q 0000038009-26-000095) − 1,834 (OperatingLeasesIncomeStatementDepreciationExpenseOnPropertySubjectToOrHeldForLease, 10-Q 0000038009-26-000095)], the twelve months to 2026-09-30"
+      "exArm": "without Ford Credit, split the same way: EV 22,957 million = its shares at the saved price (11.79 × 3993.2 million diluted) + net debt and other claims -862 (Ford Motor's own debt and cash, without Ford Credit's, as the comparables take them) − Ford Credit at 1.60x its equity of 14,538 million (StockholdersEquity, 10-Q 0000038009-26-000095; justified (ROE 15.2% − g 2.5%) ÷ (ke 9.29% − g) = 1.88x, held within 0.8–1.6x; ROE the median of its last five fiscal years' net income over average equity, 2021 32.4%, 2022 16.4%, 2023 10.5%, 2024 9.3%, 2025 15.2% [2021: 4,521 (NetIncomeLoss, 10-K 0000038009-24-000016) over 15,567 and 12,376 (StockholdersEquity, 10-K 0000038009-23-000013); 2022: 1,989 (NetIncomeLoss, 10-K 0000038009-25-000007) over 12,376 and 11,877 (StockholdersEquity, 10-K 0000038009-26-000010); 2023: 1,324 (NetIncomeLoss, 10-K 0000038009-26-000010) over 11,877 and 13,389 (StockholdersEquity, 10-K 0000038009-26-000010); 2024: 1,256 (NetIncomeLoss, 10-K 0000038009-26-000010) over 13,389 and 13,757 (StockholdersEquity, 10-Q 0000038009-26-000095); 2025: 2,175 (NetIncomeLoss, 10-K 0000038009-26-000010) over 13,757 and 14,804 (StockholdersEquity, 10-Q 0000038009-26-000095)]; ke and g F's own DCF's); over EBITDA 4,293 million = F's EBITDA as the models use it 10,148 million less Ford Credit's pre-tax income 3,044 [2,557 (IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest, 10-K 0000038009-26-000010) + 2,343 (IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest, 10-Q 0000038009-26-000095) − 1,856 (IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest, 10-Q 0000038009-26-000095)] and depreciation 2,811 [2,522 (OperatingLeasesIncomeStatementDepreciationExpenseOnPropertySubjectToOrHeldForLease, 10-K 0000038009-26-000010) + 2,123 (OperatingLeasesIncomeStatementDepreciationExpenseOnPropertySubjectToOrHeldForLease, 10-Q 0000038009-26-000095) − 1,834 (OperatingLeasesIncomeStatementDepreciationExpenseOnPropertySubjectToOrHeldForLease, 10-Q 0000038009-26-000095)], the twelve months to 2026-09-30"
      }
     ],
     "excluded": [
@@ -813,6 +1192,173 @@
      }
     ]
    },
+   "years": [
+    {
+     "netIncome": {
+      "value": 505000000,
+      "label": "Cat Financial's net income, fiscal year to 2021-12-31",
+      "tag": "NetIncomeLoss",
+      "cik": "0000764764",
+      "form": "10-K",
+      "filed": "2024-02-16",
+      "accession": "0000764764-24-000011",
+      "start": "2021-01-01",
+      "end": "2021-12-31"
+     },
+     "equityStart": {
+      "value": 3491000000,
+      "label": "Cat Financial's equity, start of the fiscal year to 2021-12-31",
+      "tag": "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+      "cik": "0000764764",
+      "form": "10-K",
+      "filed": "2024-02-16",
+      "accession": "0000764764-24-000011",
+      "end": "2020-12-31"
+     },
+     "equityEnd": {
+      "value": 2981000000,
+      "label": "Cat Financial's equity, 2021-12-31",
+      "tag": "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+      "cik": "0000764764",
+      "form": "10-K",
+      "filed": "2025-02-14",
+      "accession": "0000764764-25-000006",
+      "end": "2021-12-31"
+     }
+    },
+    {
+     "netIncome": {
+      "value": 535000000,
+      "label": "Cat Financial's net income, fiscal year to 2022-12-31",
+      "tag": "NetIncomeLoss",
+      "cik": "0000764764",
+      "form": "10-K",
+      "filed": "2025-02-14",
+      "accession": "0000764764-25-000006",
+      "start": "2022-01-01",
+      "end": "2022-12-31"
+     },
+     "equityStart": {
+      "value": 2981000000,
+      "label": "Cat Financial's equity, start of the fiscal year to 2022-12-31",
+      "tag": "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+      "cik": "0000764764",
+      "form": "10-K",
+      "filed": "2025-02-14",
+      "accession": "0000764764-25-000006",
+      "end": "2021-12-31"
+     },
+     "equityEnd": {
+      "value": 2963000000,
+      "label": "Cat Financial's equity, 2022-12-31",
+      "tag": "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+      "cik": "0000764764",
+      "form": "10-K",
+      "filed": "2026-02-13",
+      "accession": "0000764764-26-000007",
+      "end": "2022-12-31"
+     }
+    },
+    {
+     "netIncome": {
+      "value": 563000000,
+      "label": "Cat Financial's net income, fiscal year to 2023-12-31",
+      "tag": "NetIncomeLoss",
+      "cik": "0000764764",
+      "form": "10-K",
+      "filed": "2026-02-13",
+      "accession": "0000764764-26-000007",
+      "start": "2023-01-01",
+      "end": "2023-12-31"
+     },
+     "equityStart": {
+      "value": 2963000000,
+      "label": "Cat Financial's equity, start of the fiscal year to 2023-12-31",
+      "tag": "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+      "cik": "0000764764",
+      "form": "10-K",
+      "filed": "2026-02-13",
+      "accession": "0000764764-26-000007",
+      "end": "2022-12-31"
+     },
+     "equityEnd": {
+      "value": 3170000000,
+      "label": "Cat Financial's equity, 2023-12-31",
+      "tag": "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+      "cik": "0000764764",
+      "form": "10-K",
+      "filed": "2026-02-13",
+      "accession": "0000764764-26-000007",
+      "end": "2023-12-31"
+     }
+    },
+    {
+     "netIncome": {
+      "value": 598000000,
+      "label": "Cat Financial's net income, fiscal year to 2024-12-31",
+      "tag": "NetIncomeLoss",
+      "cik": "0000764764",
+      "form": "10-K",
+      "filed": "2026-02-13",
+      "accession": "0000764764-26-000007",
+      "start": "2024-01-01",
+      "end": "2024-12-31"
+     },
+     "equityStart": {
+      "value": 3170000000,
+      "label": "Cat Financial's equity, start of the fiscal year to 2024-12-31",
+      "tag": "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+      "cik": "0000764764",
+      "form": "10-K",
+      "filed": "2026-02-13",
+      "accession": "0000764764-26-000007",
+      "end": "2023-12-31"
+     },
+     "equityEnd": {
+      "value": 2890000000,
+      "label": "Cat Financial's equity, 2024-12-31",
+      "tag": "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+      "cik": "0000764764",
+      "form": "10-Q",
+      "filed": "2026-11-04",
+      "accession": "0000764764-26-000030",
+      "end": "2024-12-31"
+     }
+    },
+    {
+     "netIncome": {
+      "value": 540000000,
+      "label": "Cat Financial's net income, fiscal year to 2025-12-31",
+      "tag": "NetIncomeLoss",
+      "cik": "0000764764",
+      "form": "10-K",
+      "filed": "2026-02-13",
+      "accession": "0000764764-26-000007",
+      "start": "2025-01-01",
+      "end": "2025-12-31"
+     },
+     "equityStart": {
+      "value": 2890000000,
+      "label": "Cat Financial's equity, start of the fiscal year to 2025-12-31",
+      "tag": "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+      "cik": "0000764764",
+      "form": "10-Q",
+      "filed": "2026-11-04",
+      "accession": "0000764764-26-000030",
+      "end": "2024-12-31"
+     },
+     "equityEnd": {
+      "value": 3227000000,
+      "label": "Cat Financial's equity, 2025-12-31",
+      "tag": "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+      "cik": "0000764764",
+      "form": "10-Q",
+      "filed": "2026-11-04",
+      "accession": "0000764764-26-000030",
+      "end": "2025-12-31"
+     }
+    }
+   ],
    "contribution": [
     {
      "value": 788000000,
@@ -1191,7 +1737,21 @@
       }
      ]
     }
-   ]
+   ],
+   "openingEquity": {
+    "equity": {
+     "value": 8938000000,
+     "label": "Shareholders' equity, 2020-12-31",
+     "tag": "StockholdersEquity",
+     "cik": "0001002910",
+     "form": "10-K",
+     "filed": "2022-02-23",
+     "accession": "0001002910-22-000038",
+     "end": "2020-12-31"
+    },
+    "minority": null,
+    "preferred": null
+   }
   },
   "AEP": {
    "ticker": "AEP",
@@ -1401,7 +1961,21 @@
       }
      ]
     }
-   ]
+   ],
+   "openingEquity": {
+    "equity": {
+     "value": 20550900000,
+     "label": "Shareholders' equity, 2020-12-31",
+     "tag": "StockholdersEquity",
+     "cik": "0000004904",
+     "form": "10-K",
+     "filed": "2022-02-24",
+     "accession": "0000004904-22-000024",
+     "end": "2020-12-31"
+    },
+    "minority": null,
+    "preferred": null
+   }
   },
   "ATO": {
    "ticker": "ATO",
@@ -1669,7 +2243,21 @@
       }
      ]
     }
-   ]
+   ],
+   "openingEquity": {
+    "equity": {
+     "value": 7906889000,
+     "label": "Shareholders' equity, 2021-09-30",
+     "tag": "StockholdersEquity",
+     "cik": "0000731802",
+     "form": "10-K",
+     "filed": "2024-11-18",
+     "accession": "0000731802-24-000030",
+     "end": "2021-09-30"
+    },
+    "minority": null,
+    "preferred": null
+   }
   },
   "AWK": {
    "ticker": "AWK",
@@ -2012,7 +2600,21 @@
       }
      ]
     }
-   ]
+   ],
+   "openingEquity": {
+    "equity": {
+     "value": 6454000000,
+     "label": "Shareholders' equity, 2020-12-31",
+     "tag": "StockholdersEquity",
+     "cik": "0001410636",
+     "form": "10-K",
+     "filed": "2024-02-14",
+     "accession": "0001410636-24-000050",
+     "end": "2020-12-31"
+    },
+    "minority": null,
+    "preferred": null
+   }
   },
   "CMS": {
    "ticker": "CMS",
@@ -2242,7 +2844,30 @@
       }
      ]
     }
-   ]
+   ],
+   "openingEquity": {
+    "equity": {
+     "value": 5496000000,
+     "label": "Shareholders' equity, 2020-12-31",
+     "tag": "StockholdersEquity",
+     "cik": "0000811156",
+     "form": "10-K",
+     "filed": "2022-02-10",
+     "accession": "0000811156-22-000048",
+     "end": "2020-12-31"
+    },
+    "minority": null,
+    "preferred": {
+     "value": 0,
+     "label": "Preferred stock, 2020-12-31",
+     "tag": "PreferredStockValue",
+     "cik": "0000811156",
+     "form": "10-K",
+     "filed": "2022-02-10",
+     "accession": "0000811156-22-000048",
+     "end": "2020-12-31"
+    }
+   }
   },
   "CNP": {
    "ticker": "CNP",
@@ -2482,7 +3107,30 @@
       }
      ]
     }
-   ]
+   ],
+   "openingEquity": {
+    "equity": {
+     "value": 8348000000,
+     "label": "Shareholders' equity, 2020-12-31",
+     "tag": "StockholdersEquity",
+     "cik": "0001130310",
+     "form": "10-K",
+     "filed": "2023-02-17",
+     "accession": "0001130310-23-000013",
+     "end": "2020-12-31"
+    },
+    "minority": null,
+    "preferred": {
+     "value": 2363000000,
+     "label": "Preferred stock, 2020-12-31",
+     "tag": "PreferredStockValue",
+     "cik": "0001130310",
+     "form": "10-K",
+     "filed": "2022-02-22",
+     "accession": "0001130310-22-000023",
+     "end": "2020-12-31"
+    }
+   }
   },
   "D": {
    "ticker": "D",
@@ -2682,7 +3330,30 @@
       }
      ]
     }
-   ]
+   ],
+   "openingEquity": {
+    "equity": {
+     "value": 26117000000,
+     "label": "Shareholders' equity, 2020-12-31",
+     "tag": "StockholdersEquity",
+     "cik": "0000715957",
+     "form": "10-K",
+     "filed": "2022-02-24",
+     "accession": "0001564590-22-006589",
+     "end": "2020-12-31"
+    },
+    "minority": null,
+    "preferred": {
+     "value": 2387000000,
+     "label": "Preferred stock, 2020-12-31",
+     "tag": "PreferredStockValue",
+     "cik": "0000715957",
+     "form": "10-K",
+     "filed": "2022-02-24",
+     "accession": "0001564590-22-006589",
+     "end": "2020-12-31"
+    }
+   }
   },
   "DTE": {
    "ticker": "DTE",
@@ -2957,7 +3628,21 @@
       }
      ]
     }
-   ]
+   ],
+   "openingEquity": {
+    "equity": {
+     "value": 12425000000,
+     "label": "Shareholders' equity, 2020-12-31",
+     "tag": "StockholdersEquity",
+     "cik": "0000936340",
+     "form": "10-K",
+     "filed": "2022-02-10",
+     "accession": "0000936340-22-000077",
+     "end": "2020-12-31"
+    },
+    "minority": null,
+    "preferred": null
+   }
   },
   "DUK": {
    "ticker": "DUK",
@@ -3282,7 +3967,21 @@
       }
      ]
     }
-   ]
+   ],
+   "openingEquity": {
+    "equity": {
+     "value": 47964000000,
+     "label": "Shareholders' equity, 2020-12-31",
+     "tag": "StockholdersEquity",
+     "cik": "0001326160",
+     "form": "10-K",
+     "filed": "2022-02-24",
+     "accession": "0001326160-22-000072",
+     "end": "2020-12-31"
+    },
+    "minority": null,
+    "preferred": null
+   }
   },
   "ED": {
    "ticker": "ED",
@@ -3560,7 +4259,21 @@
       }
      ]
     }
-   ]
+   ],
+   "openingEquity": {
+    "equity": {
+     "value": 18847000000,
+     "label": "Shareholders' equity, 2020-12-31",
+     "tag": "StockholdersEquity",
+     "cik": "0001047862",
+     "form": "10-K",
+     "filed": "2022-02-17",
+     "accession": "0001047862-22-000039",
+     "end": "2020-12-31"
+    },
+    "minority": null,
+    "preferred": null
+   }
   },
   "EIX": {
    "ticker": "EIX",
@@ -3845,7 +4558,21 @@
       }
      ]
     }
-   ]
+   ],
+   "openingEquity": {
+    "equity": {
+     "value": 14048000000,
+     "label": "Shareholders' equity, 2020-12-31",
+     "tag": "StockholdersEquity",
+     "cik": "0000827052",
+     "form": "10-K",
+     "filed": "2022-02-24",
+     "accession": "0000827052-22-000006",
+     "end": "2020-12-31"
+    },
+    "minority": null,
+    "preferred": null
+   }
   },
   "ES": {
    "ticker": "ES",
@@ -4048,7 +4775,21 @@
       }
      ]
     }
-   ]
+   ],
+   "openingEquity": {
+    "equity": {
+     "value": 14063566000,
+     "label": "Shareholders' equity, 2020-12-31",
+     "tag": "StockholdersEquity",
+     "cik": "0000072741",
+     "form": "10-K",
+     "filed": "2024-02-14",
+     "accession": "0000072741-24-000005",
+     "end": "2020-12-31"
+    },
+    "minority": null,
+    "preferred": null
+   }
   },
   "ETR": {
    "ticker": "ETR",
@@ -4373,7 +5114,21 @@
       }
      ]
     }
-   ]
+   ],
+   "openingEquity": {
+    "equity": {
+     "value": 10926142000,
+     "label": "Shareholders' equity, 2020-12-31",
+     "tag": "StockholdersEquity",
+     "cik": "0000065984",
+     "form": "10-K",
+     "filed": "2022-02-25",
+     "accession": "0000065984-22-000017",
+     "end": "2020-12-31"
+    },
+    "minority": null,
+    "preferred": null
+   }
   },
   "EVRG": {
    "ticker": "EVRG",
@@ -4623,7 +5378,21 @@
       }
      ]
     }
-   ]
+   ],
+   "openingEquity": {
+    "equity": {
+     "value": 8733400000,
+     "label": "Shareholders' equity, 2020-12-31",
+     "tag": "StockholdersEquity",
+     "cik": "0001711269",
+     "form": "10-K",
+     "filed": "2022-02-25",
+     "accession": "0001711269-22-000008",
+     "end": "2020-12-31"
+    },
+    "minority": null,
+    "preferred": null
+   }
   },
   "EXC": {
    "ticker": "EXC",
@@ -4873,7 +5642,21 @@
       }
      ]
     }
-   ]
+   ],
+   "openingEquity": {
+    "equity": {
+     "value": 32585000000,
+     "label": "Shareholders' equity, 2020-12-31",
+     "tag": "StockholdersEquity",
+     "cik": "0001109357",
+     "form": "10-K",
+     "filed": "2022-02-25",
+     "accession": "0001109357-22-000039",
+     "end": "2020-12-31"
+    },
+    "minority": null,
+    "preferred": null
+   }
   },
   "FE": {
    "ticker": "FE",
@@ -5118,7 +5901,21 @@
       }
      ]
     }
-   ]
+   ],
+   "openingEquity": {
+    "equity": {
+     "value": 7237000000,
+     "label": "Shareholders' equity, 2020-12-31",
+     "tag": "StockholdersEquity",
+     "cik": "0001031296",
+     "form": "10-Q",
+     "filed": "2022-04-21",
+     "accession": "0001031296-22-000020",
+     "end": "2020-12-31"
+    },
+    "minority": null,
+    "preferred": null
+   }
   },
   "LNT": {
    "ticker": "LNT",
@@ -5376,7 +6173,21 @@
       }
      ]
     }
-   ]
+   ],
+   "openingEquity": {
+    "equity": {
+     "value": 5688000000,
+     "label": "Shareholders' equity, 2020-12-31",
+     "tag": "StockholdersEquity",
+     "cik": "0000352541",
+     "form": "10-K",
+     "filed": "2022-02-18",
+     "accession": "0000352541-22-000020",
+     "end": "2020-12-31"
+    },
+    "minority": null,
+    "preferred": null
+   }
   },
   "NEE": {
    "ticker": "NEE",
@@ -5551,7 +6362,21 @@
       }
      ]
     }
-   ]
+   ],
+   "openingEquity": {
+    "equity": {
+     "value": 36513000000,
+     "label": "Shareholders' equity, 2020-12-31",
+     "tag": "StockholdersEquity",
+     "cik": "0000753308",
+     "form": "10-K",
+     "filed": "2022-02-18",
+     "accession": "0000753308-22-000014",
+     "end": "2020-12-31"
+    },
+    "minority": null,
+    "preferred": null
+   }
   },
   "NI": {
    "ticker": "NI",
@@ -5876,7 +6701,21 @@
       }
      ]
     }
-   ]
+   ],
+   "openingEquity": {
+    "equity": {
+     "value": 5752200000,
+     "label": "Shareholders' equity, 2020-12-31",
+     "tag": "StockholdersEquity",
+     "cik": "0001111711",
+     "form": "10-K",
+     "filed": "2022-02-23",
+     "accession": "0001111711-22-000007",
+     "end": "2020-12-31"
+    },
+    "minority": null,
+    "preferred": null
+   }
   },
   "PCG": {
    "ticker": "PCG",
@@ -6165,7 +7004,21 @@
       }
      ]
     }
-   ]
+   ],
+   "openingEquity": {
+    "equity": {
+     "value": 21001000000,
+     "label": "Shareholders' equity, 2020-12-31",
+     "tag": "StockholdersEquity",
+     "cik": "0001004980",
+     "form": "10-K",
+     "filed": "2022-02-10",
+     "accession": "0001004980-22-000009",
+     "end": "2020-12-31"
+    },
+    "minority": null,
+    "preferred": null
+   }
   },
   "PEG": {
    "ticker": "PEG",
@@ -6440,7 +7293,21 @@
       }
      ]
     }
-   ]
+   ],
+   "openingEquity": {
+    "equity": {
+     "value": 15984000000,
+     "label": "Total equity, 2020-12-31",
+     "tag": "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+     "cik": "0000788784",
+     "form": "10-K",
+     "filed": "2024-02-26",
+     "accession": "0001628280-24-006885",
+     "end": "2020-12-31"
+    },
+    "minority": null,
+    "preferred": null
+   }
   },
   "PNW": {
    "ticker": "PNW",
@@ -6690,7 +7557,21 @@
       }
      ]
     }
-   ]
+   ],
+   "openingEquity": {
+    "equity": {
+     "value": 5633503000,
+     "label": "Shareholders' equity, 2020-12-31",
+     "tag": "StockholdersEquity",
+     "cik": "0000764622",
+     "form": "10-K",
+     "filed": "2022-02-25",
+     "accession": "0000764622-22-000014",
+     "end": "2020-12-31"
+    },
+    "minority": null,
+    "preferred": null
+   }
   },
   "PPL": {
    "ticker": "PPL",
@@ -7015,7 +7896,21 @@
       }
      ]
     }
-   ]
+   ],
+   "openingEquity": {
+    "equity": {
+     "value": 13373000000,
+     "label": "Shareholders' equity, 2020-12-31",
+     "tag": "StockholdersEquity",
+     "cik": "0000922224",
+     "form": "10-Q",
+     "filed": "2022-05-05",
+     "accession": "0000922224-22-000024",
+     "end": "2020-12-31"
+    },
+    "minority": null,
+    "preferred": null
+   }
   },
   "SO": {
    "ticker": "SO",
@@ -7300,7 +8195,21 @@
       }
      ]
     }
-   ]
+   ],
+   "openingEquity": {
+    "equity": {
+     "value": 27972000000,
+     "label": "Shareholders' equity, 2020-12-31",
+     "tag": "StockholdersEquity",
+     "cik": "0000092122",
+     "form": "10-K",
+     "filed": "2022-02-17",
+     "accession": "0000092122-22-000003",
+     "end": "2020-12-31"
+    },
+    "minority": null,
+    "preferred": null
+   }
   },
   "SRE": {
    "ticker": "SRE",
@@ -7520,7 +8429,21 @@
       }
      ]
     }
-   ]
+   ],
+   "openingEquity": {
+    "equity": {
+     "value": 23373000000,
+     "label": "Shareholders' equity, 2020-12-31",
+     "tag": "StockholdersEquity",
+     "cik": "0001032208",
+     "form": "10-K",
+     "filed": "2022-02-25",
+     "accession": "0001032208-22-000007",
+     "end": "2020-12-31"
+    },
+    "minority": null,
+    "preferred": null
+   }
   },
   "WEC": {
    "ticker": "WEC",
@@ -7770,7 +8693,39 @@
       }
      ]
     }
-   ]
+   ],
+   "openingEquity": {
+    "equity": {
+     "value": 10662500000,
+     "label": "Total equity, 2020-12-31",
+     "tag": "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+     "cik": "0000783325",
+     "form": "10-K",
+     "filed": "2024-02-22",
+     "accession": "0000107815-24-000095",
+     "end": "2020-12-31"
+    },
+    "minority": {
+     "value": 162400000,
+     "label": "Noncontrolling interests, 2020-12-31",
+     "tag": "OtherMinorityInterests",
+     "cik": "0000783325",
+     "form": "10-K",
+     "filed": "2022-02-24",
+     "accession": "0000107815-22-000116",
+     "end": "2020-12-31"
+    },
+    "preferred": {
+     "value": 30400000,
+     "label": "Preferred stock, 2020-12-31",
+     "tag": "PreferredStockValue",
+     "cik": "0000783325",
+     "form": "10-K",
+     "filed": "2022-02-24",
+     "accession": "0000107815-22-000116",
+     "end": "2020-12-31"
+    }
+   }
   },
   "XEL": {
    "ticker": "XEL",
@@ -7945,7 +8900,21 @@
       }
      ]
     }
-   ]
+   ],
+   "openingEquity": {
+    "equity": {
+     "value": 14575000000,
+     "label": "Shareholders' equity, 2020-12-31",
+     "tag": "StockholdersEquity",
+     "cik": "0000072903",
+     "form": "10-K",
+     "filed": "2022-02-23",
+     "accession": "0000072903-22-000010",
+     "end": "2020-12-31"
+    },
+    "minority": null,
+    "preferred": null
+   }
   }
  }
 }
