@@ -5,7 +5,8 @@ import { incomeStatement, type HistoricalFinancials } from "@/engines/shared/fin
 
 /**
  * The one-off rule for restructuring and acquired in-process R&D: booked at 0.5% of revenue or more in four of the last
- * five years, it recurs, and only the part above the booked years' median is added back. Impairments are never EBITDA.
+ * five years, it recurs, and only the part above the booked years' median is added back. Impairments are never EBITDA,
+ * nor are the asset write-downs a filing splits out of its restructuring charges: only the cash costs are tested.
  */
 
 const M = 1_000_000;
@@ -108,5 +109,51 @@ describe("a charge booked, at half a percent of revenue or more, in at least fou
     expect(notes[0]!.text).toContain("booked (at 0.5% of revenue or more) in 5 of the last 5 fiscal years");
     expect(notes[0]!.text).toContain("the booked years' median of 1,790");
     expect(notes[1]!.text).toMatch(/^Acquired in-process R&D recurs: /);
+  });
+});
+
+describe("the asset write-downs a filing splits out of its restructuring charges are impairments", () => {
+  /** Sets each period's write-downs, in $ millions: apart from the impairment line, or carried by it too. */
+  const writtenDown = (financials: HistoricalFinancials, annual: number[], ltm: number, line: "restructuringWriteDowns" | "restructuringWriteDownsInImpairment" = "restructuringWriteDowns") => {
+    financials.annual.incomeStatements.forEach((income, i) => (income[line] = annual[i]! * M));
+    financials.ltm.incomeStatement![line] = ltm * M;
+    return financials;
+  };
+
+  it("tests only the cash costs for recurrence, at half a percent of revenue measured on them, and adds the write-downs back in full (Air Products)", () => {
+    // Air Products' shape, four times its size: 3,747m in 2025 and 3,152m in 2026 were mostly plant written down.
+    const filed = company([300, 1_000, 230, 15_000, 12_600], 12_600);
+    expect(recurringCharge(filed, "restructuring")).toEqual({ median: 6_800 * M, booked: 4, years: 5 });
+    const split = writtenDown(company([300, 1_000, 230, 15_000, 12_600], 12_600), [0, 870, 0, 13_130, 9_860], 9_860);
+    // Cash costs of 300, 130, 230, 1,870 and 2,740: three years at 250m or more, so a one-off.
+    expect(recurringCharge(split, "restructuring")).toBeNull();
+    const adjustments = defaultEbitdaAdjustments(split);
+    expect(adjustments.restructuring).toBeCloseTo(2_740, 6);
+    expect(adjustments.impairment).toBeCloseTo(9_860, 6);
+    expect(adjustments.restructuringWriteDowns).toBeCloseTo(9_860, 6);
+    expect(adjustments.recurring).toBeUndefined();
+    expect(adjustedFinancials(split, adjustments).annual.incomeStatements[1]!.ebitda).toBeCloseTo((10_000 + 1_000) * M, 0);
+  });
+
+  it("keeps the median of the cash costs where they recur", () => {
+    const split = writtenDown(company([400, 500, 600, 700, 900], 1_000), [100, 0, 50, 0, 300], 200);
+    // Cash costs of 300, 500, 550, 700 and 600: all booked, median 550; the twelve months' 800 adds back 250.
+    expect(recurringCharge(split, "restructuring")).toEqual({ median: 550 * M, booked: 5, years: 5 });
+    const adjustments = defaultEbitdaAdjustments(split);
+    expect(adjustments.restructuring).toBeCloseTo(250, 6);
+    expect(adjustments.impairment).toBeCloseTo(200, 6);
+    expect(adjustments.recurring?.restructuring).toMatchObject({ median: 550, filed: 800 });
+  });
+
+  it("adds back once write-downs the impairment line already carries, and never more than the charge (Becton Dickinson)", () => {
+    const carried = writtenDown(company([300, 300, 300, 300, 300], 642, undefined, 450), [0, 0, 0, 0, 0], 465, "restructuringWriteDownsInImpairment");
+    const adjustments = defaultEbitdaAdjustments(carried);
+    // 642m of restructuring held 465m of write-downs the 450m impairment line carries too: 465m added back, not 915m;
+    // the 177m of cash costs is under the 300m median kept.
+    expect(adjustments.impairment).toBeCloseTo(465, 6);
+    expect(adjustments.restructuring).toBe(0);
+    expect(adjustedFinancials(carried, adjustments).ltm.incomeStatement!.ebitda).toBeCloseTo((10_000 + 465) * M, 0);
+    const capped = writtenDown(company([0, 0, 0, 0, 0], 100), [0, 0, 0, 0, 0], 150);
+    expect(defaultEbitdaAdjustments(capped)).toMatchObject({ restructuring: 0, impairment: 100, restructuringWriteDowns: 100 });
   });
 });

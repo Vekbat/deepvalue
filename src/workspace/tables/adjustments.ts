@@ -34,12 +34,17 @@ interface AdjustmentSpec {
 }
 
 const SPECS: AdjustmentSpec[] = [
-  { field: "restructuring", label: "Plus: restructuring charges", basis: "Starting value: restructuring charges in the last twelve months, from the filings (none when not reported)." },
+  {
+    field: "restructuring",
+    label: "Plus: restructuring charges",
+    basis:
+      "Starting value: restructuring charges in the last twelve months, from the filings (none when not reported), less the asset write-downs the filings split out of them, which are impairments. Only these cash costs are tested for recurrence.",
+  },
   {
     field: "impairment",
     label: "Plus: impairment charges",
     basis:
-      "Starting value: impairments of goodwill, intangibles or other assets in the last twelve months, from the filings (none when not reported). Added back in full, recurring or not: an impairment is a non-cash write-down, outside EBITDA as depreciation and amortization are.",
+      "Starting value: impairments of goodwill, intangibles or other assets in the last twelve months, from the filings (none when not reported). Added back in full, recurring or not: an impairment is a non-cash write-down, outside EBITDA as depreciation and amortization are. It includes the asset write-downs the filings split out of the restructuring charges, counted once where the impairment line as filed already carries them.",
   },
   {
     field: "acquiredResearch",
@@ -105,14 +110,19 @@ function belowTheLine(field: AdjustmentSpec["field"], defaults: EbitdaAdjustment
     return recurring ? ` ${recurring}` : "";
   }
   if (field !== "restructuring" && field !== "impairment") return "";
-  const recurring = field === "restructuring" ? recurringChargeText("restructuring", defaults) : null;
+  const written = defaults.restructuringWriteDowns
+    ? field === "restructuring"
+      ? ` The filings split ${millionsText(defaults.restructuringWriteDowns)} of asset write-downs out of the restructuring charges; they are added back with the impairments, and the charges here are the rest.`
+      : ` It includes the ${millionsText(defaults.restructuringWriteDowns)} of asset write-downs the filings split out of the restructuring charges.`
+    : "";
+  const recurring = `${written}${field === "restructuring" ? ` ${recurringChargeText("restructuring", defaults) ?? ""}`.trimEnd() : ""}`;
   const outside = defaults.outsideOperatingIncome ?? [];
-  if (outside.length === 0) return recurring ? ` ${recurring}` : "";
+  if (outside.length === 0) return recurring;
   const pct = (x: number): string => `${(x * 100).toFixed(0)}%`;
   const quarters = outside
     .map((q) => `${q.amount.toLocaleString("en-US", { maximumFractionDigits: 0 })} million in the quarter to ${q.date} (its operating margin ${pct(q.margin)} as filed, ${pct(q.withCharges)} with the charges added back, against ${pct(q.typical)} in the other quarters)`)
     .join("; ");
-  return ` Left out: ${quarters}. Operating income did not bear these charges (the filing presents them below it), so adding them back would put into EBITDA a cost it never carried.${recurring ? ` ${recurring}` : ""}`;
+  return ` Left out: ${quarters}. Operating income did not bear these charges (the filing presents them below it), so adding them back would put into EBITDA a cost it never carried.${recurring}`;
 }
 
 export function ebitdaAdjustmentRows(

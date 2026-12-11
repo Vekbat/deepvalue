@@ -6,7 +6,8 @@
 // booked (at 0.5% of revenue or more) in four of the last five fiscal years is
 // added back only above its median (RECURRING_CHARGE_RULE). Impairments are
 // non-cash write-downs that EBITDA never includes: added back in full
-// (NOT_EBITDA). Under
+// (NOT_EBITDA), with the asset write-downs a filing splits out of its
+// restructuring charges; only the cash part is tested for recurrence. Under
 // IFRS 16, reported EBITDA also leaves out rent, which US GAAP companies pay
 // inside EBITDA; taking the lease costs off puts both on one basis.
 //
@@ -69,6 +70,11 @@ export interface EbitdaAdjustments {
    * (less any taken below operating income), and the years it was booked in.
    */
   recurring?: Partial<Record<RecurringLine, { median: number; filed: number; booked: number; years: number }>>;
+  /**
+   * The asset write-downs the filings split out of the twelve months' restructuring charges, in $ millions: counted
+   * with the impairments, not the restructuring, and those the impairment line as filed already carries counted once.
+   */
+  restructuringWriteDowns?: number;
 }
 
 export const NO_ADJUSTMENTS: EbitdaAdjustments = {
@@ -302,16 +308,39 @@ interface Charges {
 }
 
 /**
+ * RESTRUCTURING WRITE-DOWNS. A restructuring charge often holds asset write-downs: plant closed, a project abandoned, a
+ * lease exited. Where the filing splits the charge into write-downs or impairments and cash costs (severance, exit
+ * costs), by a tagged type of cost or in its notes' table, the write-downs are an impairment, added back in full
+ * (NOT_EBITDA), and only the cash costs are tested for recurrence, at half a percent of revenue measured on them. Air
+ * Products' 3,747.0m in fiscal 2025 held 3,282.7m of noncash write-downs and its 3,151.9m in 2026 2,465.7m (2,234.5m of
+ * plant and equipment, 231.2m on two plants held for sale): its cash costs were 464.3m and 686.2m. An impairment line
+ * that already carries the write-downs (Becton Dickinson's 450m in fiscal 2026) adds them back once, as the larger.
+ *
+ * The write-downs a period's restructuring charges hold, in dollars, never more than the charges: those the impairment
+ * line as filed does not carry (`apart`) and those it does (`within`).
+ */
+function restructuringWriteDowns(income: IncomeStatement, restructuring: number): { apart: number; within: number } {
+  const within = Math.min(Math.max(value(income.restructuringWriteDownsInImpairment), 0), restructuring);
+  const apart = Math.min(Math.max(value(income.restructuringWriteDowns), 0), restructuring - within);
+  return { apart, within };
+}
+
+/**
  * A period's filed restructuring and impairment, less what its quarters took below operating income, and its acquired
- * in-process R&D (an operating line wherever it is filed).
+ * in-process R&D (an operating line wherever it is filed). The asset write-downs a filing splits out of its restructuring
+ * charges are an impairment (restructuringWriteDowns): they leave the restructuring line, which keeps the cash costs,
+ * for the impairment line; where the impairment line as filed already carries them, it is the larger of the two.
  */
 function chargesBorne(income: IncomeStatement, outside: ChargeOutsideOperatingIncome[]): Charges {
   const below = outsideWithin(outside, income.date);
   // The stability check moves every charge added back by 5% either way (engines/shared/thresholds.ts); 1 otherwise.
   const scale = scaled("addBacks", 1);
+  const restructuring = Math.max(value(income.restructuringCharges) - below.restructuring, 0);
+  const impairment = Math.max(value(income.impairmentCharges) - below.impairment, 0);
+  const written = restructuringWriteDowns(income, restructuring);
   return {
-    restructuring: Math.max(value(income.restructuringCharges) - below.restructuring, 0) * scale,
-    impairment: Math.max(value(income.impairmentCharges) - below.impairment, 0) * scale,
+    restructuring: (restructuring - written.apart - written.within) * scale,
+    impairment: (Math.max(impairment, written.within) + written.apart) * scale,
     acquiredResearch: Math.max(value(income.acquiredResearchAndDevelopment), 0) * scale,
   };
 }
@@ -319,11 +348,12 @@ function chargesBorne(income: IncomeStatement, outside: ChargeOutsideOperatingIn
 /**
  * NOT_EBITDA: charges EBITDA never includes, added back in full whether or not they recur. An impairment (of goodwill,
  * intangibles or long-lived assets) is a non-cash write-down of an asset's carrying value, outside EBITDA as
- * depreciation and amortization are: S&P's and Moody's definitions.
+ * depreciation and amortization are: S&P's and Moody's definitions. It includes the write-downs filed inside the
+ * restructuring charges (restructuringWriteDowns).
  */
 export const NOT_EBITDA = ["impairment"] as const;
 
-/** The charges the recurrence test applies to: cash costs a business may bear year after year. */
+/** The charges the recurrence test applies to: cash costs a business may bear year after year (restructuring less its write-downs). */
 export const RECURRING_LINES = ["restructuring", "acquiredResearch"] as const;
 export type RecurringLine = (typeof RECURRING_LINES)[number];
 
@@ -334,6 +364,8 @@ export type RecurringLine = (typeof RECURRING_LINES)[number];
  * business's model. The charge recurs when booked in at least four of the last five fiscal years: then only the part
  * of a period's charge above the booked years' median is added back, and the median stays in EBITDA as a cost the
  * business bears every year. A charge booked in three years of five or fewer is a one-off and is added back whole.
+ * A restructuring charge is tested on its cash costs: the asset write-downs a filing splits out of it are impairments,
+ * added back in full (restructuringWriteDowns), and half a percent of revenue is measured on what is left.
  *
  * Acquired in-process R&D expensed on an asset acquisition is the price of an asset bought (IFRS capitalises it), and
  * its cash is counted with acquisitions (mapping/build.ts). A company that buys its pipeline every year bears that
@@ -411,6 +443,7 @@ export function defaultEbitdaAdjustments(financials: HistoricalFinancials, rules
   const recurring = recurringCharges(financials, outside, rules);
   const addedBack = chargesAddedBack(borne, recurring);
   const below = outsideWithin(outside, income.date);
+  const written = restructuringWriteDowns(income, Math.max(value(income.restructuringCharges) - below.restructuring, 0));
   // A line is shown as recurring only where the twelve months booked it: with no charge in them, nothing was kept.
   const recurringShown = RECURRING_LINES.filter((line) => recurring[line] !== null && borne[line] > 0);
   const upside = upsideQuarters(financials).filter((q) => q.date <= income.date && Date.parse(income.date) - Date.parse(q.date) < 350 * DAY);
@@ -422,6 +455,7 @@ export function defaultEbitdaAdjustments(financials: HistoricalFinancials, rules
     disposalGains: gainBorne(income, financials.annual.incomeStatements) / MILLION,
     leaseCosts: (lease.depreciation + lease.interest) / MILLION,
     other: -upside.reduce((a, q) => a + q.amount, 0) / MILLION,
+    ...(written.apart + written.within > 0 ? { restructuringWriteDowns: (written.apart + written.within) / MILLION } : {}),
     ...(upside.length ? { upsideQuarters: upside.map((q) => ({ date: q.date, amount: q.amount / MILLION, margin: q.margin, typical: q.typical })) } : {}),
     ...(below.restructuring + below.impairment > 0
       ? {

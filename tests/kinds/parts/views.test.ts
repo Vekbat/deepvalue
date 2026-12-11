@@ -156,10 +156,10 @@ describe("every parts company's tables", () => {
     const brk = byTicker("BRK-B");
     const pm = brk.results.peerMultiples.find((p) => p.reading.group.id === "industrials")!;
     expect(pm.reading.values.map((v) => v.ticker)).toEqual(["MMM", "DOV", "ITW", "IR", "FTV", "DD"]);
-    expect(pm.reading.leftOut).toEqual([{ ticker: "HON", why: expect.stringMatching(/^HON is left out: its saved EV\/EBITDA divides an enterprise value after the Aerospace spin-off \(2026-06-29\) by twelve months' EBITDA that still includes Aerospace.*\(its EV\/EBITDA 7\.12x\)$/) }]);
+    expect(pm.reading.leftOut).toEqual([{ ticker: "HON", why: expect.stringMatching(/^HON is left out: its saved EV\/EBITDA divides an enterprise value after the Aerospace spin-off \(2026-06-29\) by twelve months' EBITDA that still includes Aerospace.*\(its EV\/EBITDA 7\.11x\)$/) }]);
     // With HON back, the median of seven is MMM's 16.82x.
-    // HON's 7.12x: its recurring restructuring's median stays in its EBITDA (the one-off rule's recurrence test).
-    expect(pm.reading.withExcluded).toEqual({ median: 16.82, values: [{ ticker: "HON", value: 7.12 }] });
+    // HON's 7.11x: its recurring restructuring's median (cash costs, the write-downs out) stays in its EBITDA (the one-off rule's recurrence test).
+    expect(pm.reading.withExcluded).toEqual({ median: 16.82, values: [{ ticker: "HON", value: 7.11 }] });
     expect(pm.reading.lowerQuartile).toBeCloseTo(15.305, 9);
     expect(pm.atLowerQuartile!.multiple).toBeCloseTo(15.305, 9);
     expect(pm.atLowerQuartile!.inUse).toBeCloseTo(brk.results.headline.perShare!, 9);

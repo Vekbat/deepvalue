@@ -49,6 +49,13 @@ export interface IncomeStatement extends StatementHeader {
   /** One-off items inside operating income: positive when a charge. */
   restructuringCharges: Amount;
   impairmentCharges: Amount;
+  /**
+   * The asset write-downs inside the restructuring charges, as the filing splits them: an impairment, though filed as
+   * restructuring. Where the filing's impairment line carries them too, they are restructuringWriteDownsInImpairment.
+   */
+  restructuringWriteDowns?: Amount;
+  /** Asset write-downs inside the restructuring charges that the impairment line as filed also carries. */
+  restructuringWriteDownsInImpairment?: Amount;
   /** Gains on selling assets, inside operating income: positive when a gain. */
   gainOnDisposal: Amount;
   /** Acquired in-process research and development expensed on an asset acquisition, inside operating income. */
@@ -219,6 +226,8 @@ export function incomeStatement(lines: Lines<IncomeStatement>): IncomeStatement 
     minorityShareOfProfit: null,
     restructuringCharges: null,
     impairmentCharges: null,
+    restructuringWriteDowns: null,
+    restructuringWriteDownsInImpairment: null,
     gainOnDisposal: null,
     acquiredResearchAndDevelopment: null,
     rightOfUseDepreciation: null,

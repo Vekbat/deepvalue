@@ -19,6 +19,9 @@ export type SupplementLine =
   | "revenue"
   | "operatingIncome"
   | "acquiredResearchAndDevelopment"
+  // The asset write-downs inside the restructuring charges; the second, those the impairment line also carries.
+  | "restructuringWriteDowns"
+  | "restructuringWriteDownsInImpairment"
   | "netIncome"
   | "eps"
   | "epsDiluted"
@@ -97,6 +100,8 @@ const SEGMENT = "us-gaap:StatementBusinessSegmentsAxis";
 const ENTITY = "srt:ConsolidatedEntitiesAxis";
 const LEGAL_ENTITY = "dei:LegalEntityAxis";
 const PRODUCT = "srt:ProductOrServiceAxis";
+/** The type of cost a restructuring charge is split by (severance, asset impairments, exit costs). */
+const COST_TYPE = "us-gaap:RestructuringCostAndReserveAxis";
 /** Segment facts some filings also mark as the operating segments' (rather than eliminations or corporate). */
 const OPERATING_SEGMENTS = { "srt:ConsolidationItemsAxis": "us-gaap:OperatingSegmentsMember" };
 
@@ -459,6 +464,131 @@ export const SUPPLEMENTS: SupplementRule[] = [
     mode: "fill",
     label: "Acquired in-process research and development",
     why: "Regeneron tags its acquired in-process research and development line under its own name (regn:AcquiredInProcessResearchAndDevelopment), so the SEC's data has none: 10-K filed 2026-02-04 (0000872589-26-000008), 124.1m in 2025, 101.0m in 2024, 186.1m in 2023; 10-Q filed 2026-10-30 (0000872589-26-000034), 250.4m in the nine months to 2026-09-30.",
+  },
+
+  // ── Asset write-downs inside the restructuring charges ────────────────────
+  // Where a filing splits its restructuring charges by type of cost, the write-downs are an impairment, added back in
+  // full, and only the cash costs are tested for recurrence (workspace/adjustments.ts). Fiscal years only. Those whose
+  // impairment line as filed already carries the write-downs fill restructuringWriteDownsInImpairment, so they are
+  // added back once. Write-downs read from a 10-K's words, not its XBRL, are in stated-write-downs.json.
+  {
+    ticker: "BAX",
+    line: "restructuringWriteDowns",
+    read: [{ concept: "us-gaap:RestructuringCharges", dimensions: { [COST_TYPE]: "bax:AssetImpairmentMember" } }],
+    combine: "one",
+    mode: "fill",
+    annualOnly: true,
+    label: "Asset impairments within the restructuring charges",
+    why: "Baxter splits its restructuring charges by type of cost (RestructuringCharges by RestructuringCostAndReserveAxis), asset impairments apart from severance and other costs; its goodwill impairments are a line of their own: 10-K filed 2026-02-12 (0001628280-26-007733), 38m of 162m in 2025, 39m of 146m in 2024, 18m of 141m in 2023 (restated for the kidney care sale); 10-K filed 2025-02-21 (0001628280-25-007201), 10m in 2022; 10-K filed 2024-02-08 (0001628280-24-003932), 16m in 2021.",
+  },
+  {
+    ticker: "BKR",
+    line: "restructuringWriteDownsInImpairment",
+    read: [{ concept: "us-gaap:RestructuringCharges", dimensions: { [COST_TYPE]: "bkr:LongLivedAssetImpairmentsMember" } }],
+    combine: "one",
+    mode: "fill",
+    annualOnly: true,
+    label: "Long-lived asset impairments within the restructuring charges",
+    why: "Baker Hughes splits its restructuring charges by type of cost, long-lived asset impairments apart: 10-K filed 2026-02-05 (0001701605-26-000007), 53m of 215m in 2025, 77m of 260m in 2024, (2)m in 2023. Its impairment line (ImpairmentOfLongLivedAssetsHeldForUse, 77m in 2024) carries them too.",
+  },
+  {
+    ticker: "CAT",
+    line: "restructuringWriteDowns",
+    read: [
+      {
+        concept: "us-gaap:RestructuringCharges",
+        dimensions: { [COST_TYPE]: "cat:LonglivedassetimpairmentsMember" },
+        mayAlsoCarry: { "us-gaap:IncomeStatementLocationAxis": "us-gaap:OtherOperatingIncomeExpenseMember" },
+      },
+    ],
+    combine: "one",
+    mode: "fill",
+    annualOnly: true,
+    label: "Long-lived asset impairments within the restructuring costs",
+    why: "Caterpillar splits its restructuring costs by type, long-lived asset impairments apart from employee separations, contract terminations and the loss on divestitures (586m in 2023, a loss on a sale, not a write-down, so left with the restructuring): 10-K filed 2026-02-13 (0000018230-26-000008), 17m in 2025, 6m in 2024, 3m in 2023; 10-K filed 2024-02-16 (0000018230-24-000009), 6m in 2022.",
+  },
+  {
+    ticker: "GEN",
+    line: "restructuringWriteDowns",
+    read: [{ concept: "us-gaap:RestructuringCharges", dimensions: { [COST_TYPE]: "gen:AssetWriteoffsAndImpairmentsMember" } }],
+    combine: "one",
+    mode: "fill",
+    annualOnly: true,
+    label: "Asset write-offs and impairments within the restructuring charges",
+    why: "Gen Digital splits its restructuring, transition and other costs by type, asset write-offs and impairments apart: 10-K filed 2026-05-21 (0000849399-26-000017), none in fiscal 2026 or 2025, 1m in fiscal 2024; 10-K filed 2024-05-16 (0000849399-24-000036), 4m in fiscal 2023, 5m in fiscal 2022.",
+  },
+  {
+    ticker: "HON",
+    line: "restructuringWriteDowns",
+    read: [{ concept: "us-gaap:RestructuringAndRelatedCostIncurredCost", dimensions: { [COST_TYPE]: "hon:TangibleAndIntangibleAssetImpairmentMember" } }],
+    combine: "one",
+    mode: "fill",
+    annualOnly: true,
+    label: "Asset impairments within the restructuring charges",
+    why: "Honeywell splits its restructuring charges by type of cost, asset impairments apart from severance and exit costs; its goodwill impairment (724m in 2025) is a line of its own: 10-K filed 2026-02-17 (0000773840-26-000013), 11m in 2025, 22m in 2024, 41m in 2023; 10-K filed 2024-02-16 (0000773840-24-000014), 176m in 2022, 117m in 2021.",
+  },
+  {
+    ticker: "PFE",
+    line: "restructuringWriteDowns",
+    read: [{ concept: "pfe:RestructuringAssetImpairmentCharges" }],
+    combine: "one",
+    mode: "fill",
+    annualOnly: true,
+    label: "Asset impairments within the restructuring charges",
+    why: "Pfizer tags the asset impairments within its restructuring charges under its own name (pfe:RestructuringAssetImpairmentCharges); its other asset impairments (4,940m in 2025) sit in other deductions apart: 10-K filed 2026-02-26 (0000078003-26-000026), 349m in 2025, 432m in 2024, 227m in 2023; 10-K filed 2024-02-22 (0000078003-24-000039), 52m in 2022, 53m in 2021.",
+  },
+  {
+    ticker: "HSIC",
+    line: "restructuringWriteDowns",
+    read: [{ concept: "hsic:RestructuringReserveSettledWithoutCashAssetImpairrmentsAndAcceleratedDepreciationAndAmortization" }],
+    combine: "one",
+    mode: "fill",
+    annualOnly: true,
+    label: "Asset impairments and accelerated depreciation within the restructuring costs",
+    why: "Henry Schein tags the non-cash part of its restructuring costs, asset impairments and accelerated depreciation and amortization, under its own name: 10-K filed 2026-02-24 (0001000228-26-000013), 2m in 2025, 19m in 2024; 10-K filed 2024-02-28 (0001000228-24-000011), 15m in 2023, 47m in 2022.",
+  },
+  {
+    ticker: "AMCR",
+    line: "restructuringWriteDowns",
+    read: [{ concept: "amcr:FixedAssetRelatedRestructuringCosts" }],
+    combine: "one",
+    mode: "fill",
+    annualOnly: true,
+    label: "Fixed asset related expenses within the restructuring costs",
+    why: "Amcor splits its restructuring expenses by type, fixed asset related expenses (net of gains on disposals) apart from employee and other expenses: 10-K filed 2026-08-14 (0001748790-26-000022), 21m in fiscal 2026 (after a 25m gain), 2m in 2025, 20m in 2024; 10-K filed 2024-08-16 (0001748790-24-000022), 18m in 2023, 4m in 2022.",
+  },
+  {
+    ticker: "JCI",
+    line: "restructuringWriteDownsInImpairment",
+    read: [
+      { concept: "us-gaap:RestructuringCharges", dimensions: { [COST_TYPE]: "jci:FixedAssetImpairmentMember" } },
+      { concept: "us-gaap:RestructuringCostsAndAssetImpairmentCharges" },
+    ],
+    combine: "first",
+    mode: "fill",
+    annualOnly: true,
+    label: "Non-cash charges within the restructuring and impairment costs",
+    why: "Johnson Controls files one line, restructuring and impairment costs, and states its non-cash part in the cash flow statement (RestructuringCostsAndAssetImpairmentCharges); for fiscal 2026 it splits the restructuring by type, fixed asset impairments apart: 10-K filed 2026-11-12 (0000833444-26-000108), 73m of 190m in fiscal 2026, 427m of 546m in 2025, 411m of 510m in 2024; 10-K filed 2024-11-19 (0000833444-24-000064), 827m of 1,049m in 2023, 555m of 701m in 2022. Its impairment line (goodwill, 184m and 230m) is within them.",
+  },
+  {
+    ticker: "BDX",
+    line: "restructuringWriteDownsInImpairment",
+    read: [{ concept: "us-gaap:RestructuringReserveSettledWithoutCash2" }],
+    combine: "one",
+    mode: "fill",
+    annualOnly: true,
+    label: "Non-cash settlements within the restructuring costs",
+    why: "Becton Dickinson tags the non-cash settlements of its restructuring costs, asset impairments, disposals and inventory write-offs, in its reserve table: 10-K filed 2026-11-24 (0000010795-26-000039), 465m of 642m in fiscal 2026, 43m in 2025, 99m in 2024; 10-K filed 2024-11-27 (0000010795-24-000084), 30m in 2023, 25m in 2022. Its impairment line (450m in 2026) carries the 2026 write-downs too.",
+  },
+  {
+    ticker: "NDAQ",
+    line: "restructuringWriteDowns",
+    read: [{ concept: "us-gaap:RestructuringCostsAndAssetImpairmentCharges" }],
+    combine: "one",
+    mode: "fill",
+    annualOnly: true,
+    label: "Non-cash restructuring charges (asset impairments)",
+    why: "Nasdaq states the non-cash part of its restructuring charges in the cash flow statement, its property and equipment asset impairments: 10-K filed 2026-02-12 (0001628280-26-007703), 1m of 42m in 2025, 37m of 116m in 2024, 12m of 80m in 2023; 10-K filed 2024-02-21 (0001120193-24-000006), none in 2022 or 2021. Its lease impairments (23m in 2023) are in occupancy, apart.",
   },
 
   {

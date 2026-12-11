@@ -102,6 +102,13 @@ export const TARGETS: Record<BaseSupplementLine, Target> = {
     tags: ["ResearchAndDevelopmentAssetAcquiredOtherThanThroughBusinessCombinationWrittenOff"],
     pick: "first",
   },
+  restructuringWriteDowns: { tag: "DeepValueRestructuringWriteDowns", unit: "USD", tags: ["DeepValueRestructuringWriteDowns"], pick: "first" },
+  restructuringWriteDownsInImpairment: {
+    tag: "DeepValueRestructuringWriteDownsInImpairment",
+    unit: "USD",
+    tags: ["DeepValueRestructuringWriteDownsInImpairment"],
+    pick: "first",
+  },
   netIncome: { tag: "NetIncomeLoss", unit: "USD", tags: ["NetIncomeLoss"], pick: "first" },
   totalAssets: { tag: "Assets", unit: "USD", tags: ["Assets"], pick: "first" },
   eps: { tag: "EarningsPerShareBasic", unit: "USD/shares", tags: ["EarningsPerShareBasic"], pick: "first" },

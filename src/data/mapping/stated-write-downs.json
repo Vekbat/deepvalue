@@ -1,0 +1,417 @@
+[
+  {
+    "ticker": "APD",
+    "line": "restructuringWriteDowns",
+    "fiscalYear": 2023,
+    "periodStart": "2022-10-01",
+    "periodEnd": "2023-09-30",
+    "form": "10-K",
+    "accession": "0000002969-25-000055",
+    "filed": "2025-11-20",
+    "url": "https://www.sec.gov/Archives/edgar/data/2969/000000296925000055/apd-20250930.htm",
+    "value": 217600000,
+    "label": "Noncash write-downs within the business and asset actions",
+    "quotes": [
+      {
+        "words": "In fiscal year 2023, we recorded a noncash charge of $217.6 to write off assets associated with exited projects",
+        "stated": "217.6",
+        "scale": 1000000
+      }
+    ],
+    "context": [
+      "Project exit costs $3,623.3 $— $217.6 Global cost reduction plan 123.7 57.0 27.0 Business and asset actions recorded through operating results $3,747.0 $57.0 $244.6"
+    ],
+    "note": "The 244.6m of business and asset actions in fiscal 2023 were 217.6m of project exit costs, all a noncash write-off of assets, and 27.0m of severance (global cost reduction plan)."
+  },
+  {
+    "ticker": "APD",
+    "line": "restructuringWriteDowns",
+    "fiscalYear": 2025,
+    "periodStart": "2024-10-01",
+    "periodEnd": "2025-09-30",
+    "form": "10-K",
+    "accession": "0000002969-25-000055",
+    "filed": "2025-11-20",
+    "url": "https://www.sec.gov/Archives/edgar/data/2969/000000296925000055/apd-20250930.htm",
+    "value": 3282700000,
+    "label": "Noncash write-downs within the business and asset actions",
+    "quotes": [
+      {
+        "words": "Noncash expenses(A) (3,282.7)",
+        "stated": "3,282.7",
+        "scale": 1000000
+      }
+    ],
+    "context": [
+      "Project exit costs $3,623.3 $— $217.6 Global cost reduction plan 123.7 57.0 27.0 Business and asset actions recorded through operating results $3,747.0 $57.0 $244.6",
+      "(A)Noncash expenses included approximately $2.5 billion to write down plant and equipment. The remaining amount primarily relates to other assets associated with our exit from the sustainable aviation fuel expansion project with World Energy"
+    ],
+    "note": "Of the 3,747.0m of business and asset actions in fiscal 2025, the 3,623.3m of project exit costs were settled 3,282.7m without cash (plant and equipment written down, and other assets of the World Energy project) and 174.4m in cash; the 123.7m global cost reduction plan is severance."
+  },
+  {
+    "ticker": "APD",
+    "line": "restructuringWriteDowns",
+    "fiscalYear": 2026,
+    "periodStart": "2025-10-01",
+    "periodEnd": "2026-09-30",
+    "form": "10-K",
+    "accession": "0000002969-26-000050",
+    "filed": "2026-11-19",
+    "url": "https://www.sec.gov/Archives/edgar/data/2969/000000296926000050/apd-20260930.htm",
+    "value": 2465700000,
+    "label": "Noncash write-downs within the business and asset actions",
+    "quotes": [
+      {
+        "words": "Asset write-downs (primarily plant and equipment) $2,234.5",
+        "stated": "2,234.5",
+        "scale": 1000000
+      },
+      {
+        "words": "During the fourth quarter of fiscal year 2026, we recorded additional noncash impairment charges of $231.2 million, primarily related to plant and equipment",
+        "stated": "231.2",
+        "scale": 1000000
+      }
+    ],
+    "context": [
+      "The following table summarizes cumulative charges associated with our project exit decisions by major type of cost through 30 September 2026, categorized based on the fiscal year in which the underlying decisions were made.",
+      "(A) Charges related to FY2025 Project Exit Decisions include $3,630.1 million recorded in fiscal year 2025 and $263.3 million recorded in fiscal year 2026."
+    ],
+    "note": "Of the 3,151.9m of project exit charges in fiscal 2026, the decisions made in fiscal 2026 wrote down 2,234.5m of assets (and 662.4m of other exit costs, contract terminations and asset retirement obligations); of the 263.3m on fiscal 2025 decisions, 231.2m was a noncash impairment of the two coal gasification plants held for sale. The rest, 686.2m, is the cash part."
+  },
+  {
+    "ticker": "COHR",
+    "line": "restructuringWriteDowns",
+    "fiscalYear": 2023,
+    "periodStart": "2022-07-01",
+    "periodEnd": "2023-06-30",
+    "form": "10-K",
+    "accession": "0000820318-24-000016",
+    "filed": "2024-08-16",
+    "url": "https://www.sec.gov/Archives/edgar/data/820318/000082031824000016/iivi-20240630.htm",
+    "value": 51404000,
+    "label": "Asset write-offs within the restructuring charges",
+    "quotes": [
+      {
+        "words": "Asset write-offs and other — (51,404) — (51,404)",
+        "stated": "51,404",
+        "scale": 1000
+      }
+    ],
+    "context": [
+      "Severance Asset Write-Offs Other Total Accrual Balance - June 30, 2022 $ — $ — $ — $ — Restructuring charges 76,944 107,157 — 184,101 Reimbursement arrangements (9,247) (55,753) — (65,000)"
+    ],
+    "note": "The restructuring plan's 119.1m of net charges in fiscal 2023 held 107.2m of asset write-offs less 55.8m reimbursed: 51.4m written off ($000 in the filing)."
+  },
+  {
+    "ticker": "COHR",
+    "line": "restructuringWriteDowns",
+    "fiscalYear": 2024,
+    "periodStart": "2023-07-01",
+    "periodEnd": "2024-06-30",
+    "form": "10-K",
+    "accession": "0000820318-24-000016",
+    "filed": "2024-08-16",
+    "url": "https://www.sec.gov/Archives/edgar/data/820318/000082031824000016/iivi-20240630.htm",
+    "value": 11658000,
+    "label": "Asset write-offs within the restructuring charges",
+    "quotes": [
+      {
+        "words": "Restructuring charges (recoveries) (129) 11,658 15,527 27,056",
+        "stated": "11,658",
+        "scale": 1000
+      }
+    ],
+    "context": [
+      "Severance Asset Write-Offs Other Total Accrual Balance - June 30, 2022"
+    ],
+    "note": "Of the 27.1m of restructuring charges in fiscal 2024, 11.7m were asset write-offs ($000 in the filing; columns severance, asset write-offs, other, total)."
+  },
+  {
+    "ticker": "COHR",
+    "line": "restructuringWriteDowns",
+    "fiscalYear": 2025,
+    "periodStart": "2024-07-01",
+    "periodEnd": "2025-06-30",
+    "form": "10-K",
+    "accession": "0000820318-25-000014",
+    "filed": "2025-08-15",
+    "url": "https://www.sec.gov/Archives/edgar/data/820318/000082031825000014/iivi-20250630.htm",
+    "value": 83078000,
+    "label": "Asset write-offs within the restructuring charges",
+    "quotes": [
+      {
+        "words": "Restructuring charges 6,123 24,010 22,864 52,997",
+        "stated": "24,010",
+        "scale": 1000
+      },
+      {
+        "words": "Restructuring charges 23,983 59,068 24,033 107,084",
+        "stated": "59,068",
+        "scale": 1000
+      }
+    ],
+    "context": [
+      "Severance Asset Write-Offs Other Total Accrual Balance - June 30, 2023",
+      "Severance Asset Write-Offs Other Total Accrual Balance - June 30, 2024"
+    ],
+    "note": "Of the 160.1m of restructuring charges in fiscal 2025 (53.0m under the 2023 plan, 107.1m under the 2025 plan), 83.1m were asset write-offs ($000 in the filing; columns severance, asset write-offs, other, total)."
+  },
+  {
+    "ticker": "COHR",
+    "line": "restructuringWriteDowns",
+    "fiscalYear": 2026,
+    "periodStart": "2025-07-01",
+    "periodEnd": "2026-06-30",
+    "form": "10-K",
+    "accession": "0000820318-26-000020",
+    "filed": "2026-08-14",
+    "url": "https://www.sec.gov/Archives/edgar/data/820318/000082031826000020/iivi-20260630.htm",
+    "value": 26318000,
+    "label": "Asset write-offs within the restructuring charges",
+    "quotes": [
+      {
+        "words": "44,230 — — 44,230 (11,349) 250 11,992 893",
+        "stated": "250",
+        "scale": 1000
+      },
+      {
+        "words": "16,722 10,494 19,897 47,113 27,583 26,068 8,846 62,497",
+        "stated": "26,068",
+        "scale": 1000
+      }
+    ],
+    "context": [
+      "2023 Plan were as follows ($000): Asset Write-Offs Other Total Accrual",
+      "2025 Plan were as follows ($000): Asset Write-Offs Other Total Accrual"
+    ],
+    "note": "Of the 63.4m of restructuring charges in fiscal 2026 (0.9m under the 2023 plan, 62.5m under the 2025 plan), 26.3m were asset write-offs ($000 in the filing; columns severance, asset write-offs, other, total)."
+  },
+  {
+    "ticker": "MCO",
+    "line": "restructuringWriteDownsInImpairment",
+    "fiscalYear": 2022,
+    "periodStart": "2022-01-01",
+    "periodEnd": "2022-12-31",
+    "form": "10-K",
+    "accession": "0001059556-25-000025",
+    "filed": "2025-02-14",
+    "url": "https://www.sec.gov/Archives/edgar/data/1059556/000105955625000025/mco-20241231.htm",
+    "value": 23000000,
+    "label": "ROU asset impairments within the restructuring expense",
+    "quotes": [
+      {
+        "words": "During 2023 and 2022, the Company recorded charges of $32 million and $23 million, respectively, related to the exit of certain real estate leases that resulted in ROU Asset impairment",
+        "stated": "23",
+        "scale": 1000000
+      }
+    ],
+    "context": [
+      "The charges were recorded within restructuring expense in the consolidated statements of operations."
+    ],
+    "note": "Of the 114m of restructuring expense in 2022, 23m impaired the right-of-use assets of the leases exited; the impairment line as filed (ImpairmentOfLongLivedAssetsHeldForUse) carries them too."
+  },
+  {
+    "ticker": "MCO",
+    "line": "restructuringWriteDownsInImpairment",
+    "fiscalYear": 2023,
+    "periodStart": "2023-01-01",
+    "periodEnd": "2023-12-31",
+    "form": "10-K",
+    "accession": "0001059556-25-000025",
+    "filed": "2025-02-14",
+    "url": "https://www.sec.gov/Archives/edgar/data/1059556/000105955625000025/mco-20241231.htm",
+    "value": 32000000,
+    "label": "ROU asset impairments within the restructuring expense",
+    "quotes": [
+      {
+        "words": "During 2023 and 2022, the Company recorded charges of $32 million and $23 million, respectively, related to the exit of certain real estate leases that resulted in ROU Asset impairment",
+        "stated": "32",
+        "scale": 1000000
+      }
+    ],
+    "context": [
+      "The charges were recorded within restructuring expense in the consolidated statements of operations."
+    ],
+    "note": "Of the 87m of restructuring expense in 2023, 32m impaired the right-of-use assets of the leases exited; the impairment line as filed (ImpairmentOfLongLivedAssetsHeldForUse) carries them too."
+  },
+  {
+    "ticker": "TEL",
+    "line": "restructuringWriteDowns",
+    "fiscalYear": 2023,
+    "periodStart": "2022-10-01",
+    "periodEnd": "2023-09-29",
+    "form": "10-K",
+    "accession": "0001104659-25-109150",
+    "filed": "2025-11-10",
+    "url": "https://www.sec.gov/Archives/edgar/data/1385157/000110465925109150/tel-20250926x10k.htm",
+    "value": 1000000,
+    "label": "Non-cash items (property, plant and equipment) within the restructuring charges",
+    "quotes": [
+      {
+        "words": "Total fiscal 2023 activity ​ $ 228 ​ $ 270 ​ $ (10) ​ $ (178) ​ $ (1) ​ $ 11 ​ $ 320",
+        "stated": "1",
+        "scale": 1000000
+      }
+    ],
+    "context": [
+      "Changes in ​ Cash ​ Non-Cash"
+    ],
+    "note": "The restructuring reserve table settles the charges for property, plant and equipment as non-cash items: 1m of the 260m of net restructuring charges in fiscal 2023. Property, plant and equipment charged 9m that year, less 8m of estimates reversed."
+  },
+  {
+    "ticker": "TEL",
+    "line": "restructuringWriteDowns",
+    "fiscalYear": 2024,
+    "periodStart": "2023-09-30",
+    "periodEnd": "2024-09-27",
+    "form": "10-K",
+    "accession": "0001104659-26-124497",
+    "filed": "2026-11-09",
+    "url": "https://www.sec.gov/Archives/edgar/data/1385157/000110465926124497/tel-20260925x10k.htm",
+    "value": 16000000,
+    "label": "Non-cash items (property, plant and equipment) within the restructuring charges",
+    "quotes": [
+      {
+        "words": "Total fiscal 2024 activity ​ $ 320 ​ $ 156 ​ $ (12) ​ $ (188) ​ $ (16) ​ $ 13 ​ $ 273",
+        "stated": "16",
+        "scale": 1000000
+      }
+    ],
+    "context": [
+      "Changes in ​ Cash ​ Non-Cash"
+    ],
+    "note": "The restructuring reserve table settles the charges for property, plant and equipment as non-cash items: 16m of the 144m of net restructuring charges in fiscal 2024."
+  },
+  {
+    "ticker": "TEL",
+    "line": "restructuringWriteDowns",
+    "fiscalYear": 2025,
+    "periodStart": "2024-09-28",
+    "periodEnd": "2025-09-26",
+    "form": "10-K",
+    "accession": "0001104659-26-124497",
+    "filed": "2026-11-09",
+    "url": "https://www.sec.gov/Archives/edgar/data/1385157/000110465926124497/tel-20260925x10k.htm",
+    "value": 6000000,
+    "label": "Non-cash items (property, plant and equipment) within the restructuring charges",
+    "quotes": [
+      {
+        "words": "Total fiscal 2025 activity ​ $ 273 ​ $ 118 ​ $ (5) ​ $ (207) ​ $ (6) ​ $ 4 ​ $ 177",
+        "stated": "6",
+        "scale": 1000000
+      }
+    ],
+    "context": [
+      "Changes in ​ Cash ​ Non-Cash"
+    ],
+    "note": "The restructuring reserve table settles the charges for property, plant and equipment as non-cash items: 6m of the 113m of net restructuring charges in fiscal 2025."
+  },
+  {
+    "ticker": "TEL",
+    "line": "restructuringWriteDowns",
+    "fiscalYear": 2026,
+    "periodStart": "2025-09-27",
+    "periodEnd": "2026-09-25",
+    "form": "10-K",
+    "accession": "0001104659-26-124497",
+    "filed": "2026-11-09",
+    "url": "https://www.sec.gov/Archives/edgar/data/1385157/000110465926124497/tel-20260925x10k.htm",
+    "value": 5000000,
+    "label": "Non-cash items (property, plant and equipment) within the restructuring charges",
+    "quotes": [
+      {
+        "words": "Total fiscal 2026 activity ​ $ 177 ​ $ 107 ​ $ 3 ​ $ (96) ​ $ (5) ​ $ (3) ​ $ 183",
+        "stated": "5",
+        "scale": 1000000
+      }
+    ],
+    "context": [
+      "Changes in ​ Cash ​ Non-Cash"
+    ],
+    "note": "The restructuring reserve table settles the charges for property, plant and equipment as non-cash items: 5m of the 110m of net restructuring charges in fiscal 2026."
+  },
+  {
+    "ticker": "SWKS",
+    "line": "restructuringWriteDownsInImpairment",
+    "fiscalYear": 2022,
+    "periodStart": "2021-10-02",
+    "periodEnd": "2022-09-30",
+    "form": "10-K",
+    "accession": "0000004127-24-000131",
+    "filed": "2024-11-15",
+    "url": "https://www.sec.gov/Archives/edgar/data/4127/000000412724000131/swks-20240927.htm",
+    "value": 20700000,
+    "label": "Impairment charges within restructuring, impairment, and other charges",
+    "quotes": [
+      {
+        "words": "During fiscal 2022, the Company recorded impairment charges of $20.7 million primarily related to the abandonment of two previously capitalized IPR&D projects recorded within impairment, restructuring, and other charges",
+        "stated": "20.7",
+        "scale": 1000000
+      }
+    ],
+    "note": "Skyworks files one line, restructuring, impairment, and other charges (31m in fiscal 2022), tagged as its restructuring; 20.7m of it were impairments, which its impairment line (AssetImpairmentCharges) carries too."
+  },
+  {
+    "ticker": "SWKS",
+    "line": "restructuringWriteDownsInImpairment",
+    "fiscalYear": 2024,
+    "periodStart": "2023-09-30",
+    "periodEnd": "2024-09-27",
+    "form": "10-K",
+    "accession": "0000004127-26-000055",
+    "filed": "2026-11-10",
+    "url": "https://www.sec.gov/Archives/edgar/data/4127/000000412726000055/swks-20261002.htm",
+    "value": 147900000,
+    "label": "Impairment charges within restructuring, impairment, and other charges",
+    "quotes": [
+      {
+        "words": "During fiscal 2024, the Company recorded impairment charges of $147.9 million primarily related to the abandonment or delay of previously capitalized IPR&D projects recorded within restructuring, impairment, and other charges",
+        "stated": "147.9",
+        "scale": 1000000
+      }
+    ],
+    "note": "Of the 150.0m of restructuring, impairment, and other charges in fiscal 2024, 147.9m were impairments, which its impairment line (AssetImpairmentCharges) carries too."
+  },
+  {
+    "ticker": "SWKS",
+    "line": "restructuringWriteDownsInImpairment",
+    "fiscalYear": 2026,
+    "periodStart": "2025-10-04",
+    "periodEnd": "2026-10-02",
+    "form": "10-K",
+    "accession": "0000004127-26-000055",
+    "filed": "2026-11-10",
+    "url": "https://www.sec.gov/Archives/edgar/data/4127/000000412726000055/swks-20261002.htm",
+    "value": 66200000,
+    "label": "Impairment charges within restructuring, impairment, and other charges",
+    "quotes": [
+      {
+        "words": "During fiscal 2026, the Company recorded impairment charges of $66.2 million primarily related to excess supplies of $37.7 million in other current assets, certain assets held for sale of $25.7 million, and the abandonment or delay of previously capitalized in-process research and development (“IPR&D”) projects of $2.8 million, recorded within restructuring, impairment, and other charges",
+        "stated": "66.2",
+        "scale": 1000000
+      }
+    ],
+    "note": "Of the 124.2m of restructuring, impairment, and other charges in fiscal 2026, 66.2m were impairments, which its impairment line (AssetImpairmentCharges) carries too."
+  },
+  {
+    "ticker": "CIEN",
+    "line": "restructuringWriteDownsInImpairment",
+    "fiscalYear": 2025,
+    "periodStart": "2024-11-03",
+    "periodEnd": "2025-11-01",
+    "form": "10-K",
+    "accession": "0001628280-25-056698",
+    "filed": "2025-12-12",
+    "url": "https://www.sec.gov/Archives/edgar/data/936395/000162828025056698/cien-20251101.htm",
+    "value": 89100000,
+    "label": "Abandoned in-process R&D within significant asset impairments and restructuring costs",
+    "quotes": [
+      {
+        "words": "During fiscal 2025, approximately $89.1 million was abandoned from in-process research and development with a corresponding expense reported in significant asset impairments and restructuring costs",
+        "stated": "89.1",
+        "scale": 1000000
+      }
+    ],
+    "note": "Of the 112.1m of significant asset impairments and restructuring costs in fiscal 2025, 89.1m wrote off abandoned in-process R&D, which its impairment line (ImpairmentOfIntangibleAssetsFinitelived, 89m) carries too."
+  }
+]

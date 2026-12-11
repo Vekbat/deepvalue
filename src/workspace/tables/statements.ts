@@ -118,6 +118,8 @@ const INCOME_ROWS: RowSpec[] = [
   { ratio: true, key: "ebitdaMargin", label: "EBITDA margin", numerator: "ebitda", denominator: "revenue", formula: "EBITDA ÷ revenue" },
   { key: "restructuringCharges", label: "Restructuring charges, within operating income" },
   { key: "impairmentCharges", label: "Impairment charges, within operating income" },
+  { key: "restructuringWriteDowns", label: "Asset write-downs, within restructuring charges" },
+  { key: "restructuringWriteDownsInImpairment", label: "Asset write-downs, within restructuring and impairment charges" },
   { key: "gainOnDisposal", label: "Gains on disposals, within operating income" },
   { key: "acquiredResearchAndDevelopment", label: "Acquired in-process R&D, within operating income" },
   { key: "rightOfUseDepreciation", label: "Depreciation of leased assets, within D&A" },

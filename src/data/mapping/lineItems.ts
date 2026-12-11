@@ -234,6 +234,11 @@ export const LINE_RULES: LineRule[] = [
     annualOnly: true,
     fromQuarters: true,
   },
+  // The asset write-downs inside the restructuring charges, as a filing splits them: by a tagged type of cost
+  // (supplements.ts) or in its notes' words (stated-write-downs.json). Fiscal years only: the last twelve months carry
+  // them only where they are a fiscal year. The second is the part the impairment line as filed also carries.
+  usd("income", "restructuringWriteDowns", ["DeepValueRestructuringWriteDowns"]),
+  usd("income", "restructuringWriteDownsInImpairment", ["DeepValueRestructuringWriteDownsInImpairment"]),
   {
     ...usd("income", "gainOnDisposal", [
       "GainLossOnDispositionOfAssets",

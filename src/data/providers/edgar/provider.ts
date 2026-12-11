@@ -38,6 +38,7 @@ import { isLadderFact, LADDER_KINDS, readMaturityLadder, type LadderFiling } fro
 import { joinStubs, type StubJoin } from "../../mapping/successions";
 import { CLASS_AXIS, SHARE_CLASS_CONCEPTS } from "../../mapping/shareClasses";
 import { SEGMENT_PREDECESSORS, supplementsFor, type SupplementRule } from "../../mapping/supplements";
+import { applyStatedWriteDowns, statedWriteDownsFor, type StatedWriteDown } from "../../mapping/statedWriteDowns";
 import type { EdgarClient } from "./client";
 import { FilingInstanceReader, type FilingFacts, type FilingToRead } from "./instance";
 import { precisionOf, sameFigure } from "./precision";
@@ -445,6 +446,19 @@ function supplementWarning(applied: AppliedSupplement): { code: string; severity
   };
 }
 
+/** The warning that says a line's restructuring write-downs were read from 10-Ks' words, one year after another. */
+function statedWriteDownWarning(entries: StatedWriteDown[]): { code: string; severity: "info"; message: string; line: string } {
+  const years = entries.map(
+    (entry) => `Fiscal ${entry.fiscalYear}, ${(entry.value / 1e6).toLocaleString("en-US", { maximumFractionDigits: 1 })}m (${entry.form} ${entry.accession}): ${entry.note}`,
+  );
+  return {
+    code: "stated-write-downs",
+    severity: "info",
+    line: entries[0]!.line,
+    message: `${entries[0]!.label}, read from the filings' words, which their XBRL does not split, for ${entries.length} fiscal year${entries.length === 1 ? "" : "s"}. ${years.join(" ")}`,
+  };
+}
+
 /** Annual reports whose cash flow statements are read: three cover the five years shown. */
 const CASH_FLOW_ANNUAL_FILINGS = 3;
 const folderUrl = (cik: string, accession: string): string =>
@@ -569,7 +583,11 @@ export class EdgarProvider implements FinancialsProvider {
     const unlisted =
       !nonOperating ? { facts: recoveredFacts, filled: [], refused: [] } : await this.fillUnlistedFilings(match.cik, submissions, recoveredFacts, reverse);
     const companyFacts = unlisted.facts;
-    const { facts, applied } = await this.supplement(supplementsFor(symbol), match.cik, submissions, companyFacts);
+    const supplemented = await this.supplement(supplementsFor(symbol), match.cik, submissions, companyFacts);
+    const { applied } = supplemented;
+    // Asset write-downs a 10-K splits out of its restructuring charges only in its words (mapping/statedWriteDowns.ts).
+    const stated = applyStatedWriteDowns(supplemented.facts, statedWriteDownsFor(symbol));
+    const facts = stated.facts;
 
     const identity: CompanyIdentity = {
       ticker: symbol,
@@ -627,6 +645,7 @@ export class EdgarProvider implements FinancialsProvider {
       });
     }
     for (const entry of applied) if (entry.periods.length) financials.warnings.push(supplementWarning(entry));
+    for (const line of new Set(stated.applied.map((entry) => entry.line))) financials.warnings.push(statedWriteDownWarning(stated.applied.filter((entry) => entry.line === line)));
     for (const entry of fromStatements.applied) financials.warnings.push(...cashFlowStatementWarnings(entry));
     const segment = SEGMENT_PREDECESSORS[symbol];
     if (segment && applied.some((entry) => entry.rule.from && entry.rule.from.relation !== "subsidiary" && entry.periods.length)) {
@@ -709,9 +728,12 @@ export class EdgarProvider implements FinancialsProvider {
     // The company's own filings, and those of any parent a rule reads (its segment before a spin-off).
     const sources = [...new Map(rules.map((rule) => [rule.from?.cik ?? cik, rule.from?.cik ?? null])).entries()];
     for (const [sourceCik, parent] of sources) {
-      const concepts = new Set(rules.filter((rule) => (rule.from?.cik ?? cik) === sourceCik).flatMap((rule) => rule.read.flatMap(conceptsOf)));
+      const own = rules.filter((rule) => (rule.from?.cik ?? cik) === sourceCik);
+      const concepts = new Set(own.flatMap((rule) => rule.read.flatMap(conceptsOf)));
       const list = parent ? await this.client.getJson<SubmissionsJson>(submissionsUrl(sourceCik), COMPANY_MAX_AGE) : submissions;
-      for (const filing of filingsToRead(sourceCik, list)) {
+      // Rules that read annual reports only need no quarterly report read.
+      const annualOnly = own.every((rule) => rule.annualOnly);
+      for (const filing of filingsToRead(sourceCik, list).filter((row) => !annualOnly || row.form !== "10-Q")) {
         const read = await reader.read(filing, (fact) => concepts.has(fact.concept));
         if (!read) continue;
         // A parent's filings are marked with its CIK, so their figures link to the parent's filing; so are an accounting
