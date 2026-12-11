@@ -86,7 +86,7 @@
    "state": "covered",
    "addedToIndex": "2012-12-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:34.445Z",
+   "capturedAt": "2026-12-11T14:00:54.118Z",
    "flags": [],
    "gates": {
     "history": {
@@ -510,7 +510,7 @@
    "capturedAt": "2026-12-09T11:23:25.392Z",
    "flags": [
     "capex 38.6% of revenue",
-    "terminal value 103.9% of EV"
+    "terminal value 103.5% of EV"
    ],
    "gates": {
     "history": {
@@ -1080,7 +1080,7 @@
    "state": "covered",
    "addedToIndex": "1992-01-02",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:36.752Z",
+   "capturedAt": "2026-12-11T14:00:54.170Z",
    "flags": [],
    "gates": {
     "history": {
@@ -1389,7 +1389,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 3.72x the share price: market value is 3.1x EBITDA against the DCF's 9.4x: the price expects a decline the forecast does not."
+   "review": "The default DCF is 3.78x the share price: market value is 3.1x EBITDA against the DCF's 9.6x: the price expects a decline the forecast does not."
   },
   {
    "ticker": "APD",
@@ -1984,7 +1984,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T11:23:27.748Z",
    "flags": [
-    "DCF value per share -41.32"
+    "DCF value per share -39.85"
    ],
    "gates": {
     "history": {
@@ -2009,7 +2009,7 @@
      "pass": true
     }
    },
-   "review": "Capex is above EBITDA in every projected year (3.0bn against 2.6bn in the first), so unlevered free cash flow is negative throughout. One more check failed too."
+   "review": "Capex is above EBITDA in every projected year (3.0bn against 2.7bn in the first), so unlevered free cash flow is negative throughout. One more check failed too."
   },
   {
    "ticker": "BAC",
@@ -2336,8 +2336,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T11:23:28.471Z",
    "flags": [
-    "operating-income-derived (FY2025)",
-    "terminal value 95.4% of EV"
+    "operating-income-derived (FY2025)"
    ],
    "gates": {
     "history": {
@@ -2373,7 +2372,7 @@
    "state": "covered",
    "addedToIndex": "2003-11-13",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:38.760Z",
+   "capturedAt": "2026-12-11T14:00:54.241Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -2522,7 +2521,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T10:21:35.197Z",
+   "capturedAt": "2026-12-11T14:00:54.637Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -4913,8 +4912,8 @@
    "capturedAt": "2026-12-09T11:23:35.837Z",
    "flags": [
     "capex 76.6% of revenue",
-    "terminal value 14282.1% of EV",
-    "DCF value per share -50.47"
+    "terminal value 312.3% of EV",
+    "DCF value per share -29.85"
    ],
    "gates": {
     "history": {
@@ -5923,7 +5922,7 @@
    "flags": [
     "EBITDA margin -107.5%",
     "EBITDA not positive",
-    "terminal value 202.8% of EV"
+    "terminal value 125.0% of EV"
    ],
    "gates": {
     "history": {
@@ -5948,7 +5947,7 @@
      "pass": true
     }
    },
-   "review": "Capex is above EBITDA in every projected year (1.7bn against 865m in the first), so unlevered free cash flow is negative throughout. 2 more checks failed too."
+   "review": "Unlevered free cash flow is negative in every projected year (−892m in the first): capex, tax and working capital take more than EBITDA of 865m. One more check failed too."
   },
   {
    "ticker": "ECL",
@@ -6124,8 +6123,8 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:48.873Z",
    "flags": [
-    "terminal value 103.6% of EV",
-    "DCF value per share -17.07"
+    "terminal value 103.4% of EV",
+    "DCF value per share -16.06"
    ],
    "gates": {
     "history": {
@@ -6151,7 +6150,7 @@
     }
    },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them.",
-   "review": "The last twelve months' EBITDA margin of 41.9% (7,772m on revenue of 18,559m) is 1.3x the five fiscal years' median of 32.2%, 68% in the quarter to 2025-12-31 alone: a one-off gain the filings did not tag, kept out of the starting margin."
+   "review": "The last twelve months' EBITDA margin of 41.9% (7,780m on revenue of 18,559m) is 1.3x the five fiscal years' median of 32.2%, 68% in the quarter to 2025-12-31 alone: a one-off gain the filings did not tag, kept out of the starting margin."
   },
   {
    "ticker": "EL",
@@ -6165,8 +6164,7 @@
    "fiscalYearEnd": "0630",
    "capturedAt": "2026-12-11T09:17:32.672Z",
    "flags": [
-    "tax rate 64.8%",
-    "DCF 0.19x the share price"
+    "tax rate 64.8%"
    ],
    "gates": {
     "history": {
@@ -6191,7 +6189,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.19x the share price: market value is 25x EBITDA against the DCF's 6.7x: the price holds growth beyond a five-year forecast fading to 2.5%."
+   "review": "The default DCF is 0.23x the share price: market value is 25x EBITDA against the DCF's 7.8x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "ELV",
@@ -6610,7 +6608,7 @@
    "capturedAt": "2026-12-09T11:23:44.906Z",
    "flags": [
     "capex 59.4% of revenue",
-    "terminal value 111.1% of EV"
+    "terminal value 110.7% of EV"
    ],
    "gates": {
     "history": {
@@ -6688,7 +6686,7 @@
    "state": "covered",
    "addedToIndex": "2011-04-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T11:23:45.003Z",
+   "capturedAt": "2026-12-11T14:00:54.684Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7646,7 +7644,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T11:23:47.721Z",
    "flags": [
-    "terminal value 119.1% of EV"
+    "terminal value 118.9% of EV"
    ],
    "gates": {
     "history": {
@@ -7974,10 +7972,10 @@
    "sic": "2836",
    "group": "Biotechnology",
    "gicsSector": "Health Care",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "2004-07-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:25:55.139Z",
+   "capturedAt": "2026-12-11T14:00:54.741Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8001,8 +7999,7 @@
     "price": {
      "pass": true
     }
-   },
-   "review": "Market value is 108x EBITDA over the last twelve months, outside the 2x to 100x a correct EBITDA, debt and share count give."
+   }
   },
   {
    "ticker": "GIS",
@@ -8493,7 +8490,7 @@
    "sic": "3944",
    "group": "Leisure Products",
    "gicsSector": "Consumer Discretionary",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "1984-09-30",
    "fiscalYearEnd": "1227",
    "capturedAt": "2026-12-09T11:23:50.008Z",
@@ -8522,8 +8519,7 @@
     "price": {
      "pass": true
     }
-   },
-   "review": "The default DCF is 0.26x the share price: the forecast's first-year EBITDA of 706m is 48% of the last twelve months' 1.5bn."
+   }
   },
   {
    "ticker": "HBAN",
@@ -9465,8 +9461,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T11:23:50.938Z",
    "flags": [
-    "net debt 9.7x EBITDA",
-    "DCF value per share -9.60"
+    "net debt 9.7x EBITDA"
    ],
    "gates": {
     "history": {
@@ -9491,7 +9486,7 @@
      "pass": true
     }
    },
-   "review": "The last twelve months include Food Ingredients, held for sale from the quarter to 2026-06-30: the 10-Q for the period to 2026-09-30 restates last year without it (revenue for the nine months to 2025-09-30 is 5.8bn there, against 8.3bn as first filed), but FY2025 is not restated until the next annual report, so last-twelve-months revenue of 10.9bn mixes the two bases. One more check failed too."
+   "review": "The last twelve months include Food Ingredients, held for sale from the quarter to 2026-06-30: the 10-Q for the period to 2026-09-30 restates last year without it (revenue for the nine months to 2025-09-30 is 5.8bn there, against 8.3bn as first filed), but FY2025 is not restated until the next annual report, so last-twelve-months revenue of 10.9bn mixes the two bases."
   },
   {
    "ticker": "ILMN",
@@ -9504,9 +9499,7 @@
    "addedToIndex": "2026-09-21",
    "fiscalYearEnd": "0103",
    "capturedAt": "2026-12-09T07:25:57.841Z",
-   "flags": [
-    "DCF 0.09x the share price"
-   ],
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -9530,7 +9523,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.09x the share price: the forecast's EBITDA margin falls from 27.3% over the last twelve months to 8.9% by year 5, the average of earlier years."
+   "review": "The default DCF is 0.29x the share price: market value is 26x EBITDA against the DCF's 7.8x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "INCY",
@@ -9581,7 +9574,7 @@
    "capturedAt": "2026-12-09T11:23:51.062Z",
    "flags": [
     "tax rate 98.3%",
-    "DCF value per share -9.65"
+    "DCF value per share -10.77"
    ],
    "gates": {
     "history": {
@@ -9606,7 +9599,7 @@
      "pass": true
     }
    },
-   "review": "Capex is above EBITDA in every projected year (21.7bn against 16.5bn in the first), so unlevered free cash flow is negative throughout. One more check failed too."
+   "review": "The last twelve months' EBITDA margin of 29.1% (17,422m on revenue of 59,892m) is 1.5x the five fiscal years' median of 18.9%, 31% in the quarter to 2026-06-27 alone: a one-off gain the filings did not tag, kept out of the starting margin. 2 more checks failed too."
   },
   {
    "ticker": "INTU",
@@ -11047,7 +11040,7 @@
    "state": "covered",
    "addedToIndex": "1970-12-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T10:21:52.149Z",
+   "capturedAt": "2026-12-11T14:00:54.787Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -12218,10 +12211,10 @@
    "sic": "2834",
    "group": "Pharmaceuticals",
    "gicsSector": "Health Care",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T11:23:56.866Z",
+   "capturedAt": "2026-12-11T14:00:54.839Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -12247,8 +12240,7 @@
     "price": {
      "pass": true
     }
-   },
-   "review": "The forecast's year-5 EBITDA of 35.3bn is 2.6x the last twelve months' 13.7bn: the EBITDA margin moves from 20.3% to 40.6%, and revenue grows 5.2% a year, from 67.4bn to 86.9bn."
+   }
   },
   {
    "ticker": "MRNA",
@@ -14061,7 +14053,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T11:23:59.235Z",
+   "capturedAt": "2026-12-11T14:00:54.894Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -15173,7 +15165,7 @@
    "state": "covered",
    "addedToIndex": "2013-05-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T09:17:34.894Z",
+   "capturedAt": "2026-12-11T14:00:55.128Z",
    "flags": [],
    "gates": {
     "history": {
@@ -17627,7 +17619,7 @@
    "fiscalYearEnd": "0331",
    "capturedAt": "2026-12-09T07:26:13.184Z",
    "flags": [
-    "DCF 0.02x the share price"
+    "DCF 0.16x the share price"
    ],
    "gates": {
     "history": {
@@ -17652,7 +17644,7 @@
      "pass": true
     }
    },
-   "review": "Unlevered free cash flow (131m) is above EBITDA (16m) in 2027: tax is a credit of 210m and working capital releases 92m. 3 more checks failed too."
+   "review": "Unlevered free cash flow (613m) is above EBITDA (582m) in 2027: tax is a credit of 125m and working capital releases 92m. 2 more checks failed too."
   },
   {
    "ticker": "TWLO",
@@ -18610,7 +18602,7 @@
    "state": "covered",
    "addedToIndex": "2013-09-23",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T07:26:15.187Z",
+   "capturedAt": "2026-12-11T14:00:55.205Z",
    "flags": [],
    "gates": {
     "history": {
@@ -18647,9 +18639,7 @@
    "addedToIndex": "2024-05-08",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:15.229Z",
-   "flags": [
-    "DCF 0.19x the share price"
-   ],
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -18673,7 +18663,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.19x the share price: the forecast's EBITDA margin falls from 33.6% over the last twelve months to 21.9% by year 5, the average of earlier years."
+   "review": "The default DCF is 0.23x the share price: the forecast's EBITDA margin falls from 34.0% over the last twelve months to 22.2% by year 5, the average of earlier years."
   },
   {
    "ticker": "VTR",
@@ -19624,9 +19614,7 @@
    "addedToIndex": "2025-07-23",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T09:17:36.081Z",
-   "flags": [
-    "DCF 0.20x the share price"
-   ],
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -19650,7 +19638,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.20x the share price: market value is 29x EBITDA against the DCF's 4.6x: the price holds growth beyond a five-year forecast fading to 2.5%."
+   "review": "The default DCF is 0.23x the share price: market value is 29x EBITDA against the DCF's 5.4x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "YUM",
