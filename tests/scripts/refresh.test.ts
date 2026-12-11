@@ -5,6 +5,7 @@ import type { CompanySnapshot } from "@/data/providers/demo";
 import { SPLIT_WARNING } from "@/data/mapping/splits";
 import {
   carrySplits,
+  filedPeriodNotInData,
   movesBetween,
   newPeriodicFiling,
   sameButStamps,
@@ -17,6 +18,11 @@ import { parseOptions, STEPS, summaryMarkdown, type RefreshSummary } from "../..
 import { proposeOnly, type Candidate, type PeerSet } from "../../scripts/universe/peers";
 
 const saved = (ticker: string): CompanySnapshot => JSON.parse(readFileSync(`src/data/demo/${ticker}.json`, "utf8")) as CompanySnapshot;
+/**
+ * SanDisk's snapshot as saved on Dec 11, 2026, restated for its 8-for-1 split: a frozen copy, so the test does not
+ * move when a refresh captures SanDisk's next filing (on the new basis, with no split left to apply).
+ */
+const sandisk = (): CompanySnapshot => JSON.parse(readFileSync("tests/scripts/fixtures/SNDK-split.json", "utf8")) as CompanySnapshot;
 
 /**
  * SanDisk's saved snapshot as a fresh capture gives it: the statements on the filings' own basis, before the 8-for-1
@@ -24,7 +30,7 @@ const saved = (ticker: string): CompanySnapshot => JSON.parse(readFileSync(`src/
  * restated is put back, and the split's warning taken off.
  */
 function sandiskAsCaptured(): CompanyFinancials {
-  const company = structuredClone(saved("SNDK").financials);
+  const company = structuredClone(sandisk().financials);
   const note = "restated for the 8-for-1 share split effective 2026-11-20";
   const counts = new Set(["weightedAverageSharesOut", "weightedAverageSharesOutDiluted", "sharesOutstanding", "optionsOutstanding", "unvestedShareAwards"]);
   const statements = [
@@ -55,12 +61,12 @@ function sandiskAsCaptured(): CompanyFinancials {
 
 describe("a share split survives a forced capture (SanDisk's 8-for-1)", () => {
   it("is read back from the warning the price step left on the snapshot", () => {
-    expect(savedSplits(saved("SNDK").financials)).toEqual([{ date: "2026-11-20", numerator: 8, denominator: 1 }]);
+    expect(savedSplits(sandisk().financials)).toEqual([{ date: "2026-11-20", numerator: 8, denominator: 1 }]);
     expect(savedSplits(null)).toEqual([]);
   });
 
   it("restates a fresh capture exactly as the saved snapshot was", () => {
-    const snapshot = saved("SNDK");
+    const snapshot = sandisk();
     const fresh = sandiskAsCaptured();
     // The capture is on the filings' basis: 142.3m shares at the cover date, against a price on the new basis.
     expect(fresh.ltm.balanceSheet!.sharesOutstanding!.value).toBe(142_289_365);
@@ -77,7 +83,7 @@ describe("a share split survives a forced capture (SanDisk's 8-for-1)", () => {
   it("is not applied once the company has filed a balance sheet after the split", () => {
     const fresh = sandiskAsCaptured();
     fresh.ltm.balanceSheet = { ...fresh.ltm.balanceSheet!, date: "2027-01-01" };
-    expect(carrySplits(saved("SNDK").financials, fresh, "2027-02-10")).toEqual([]);
+    expect(carrySplits(sandisk().financials, fresh, "2027-02-10")).toEqual([]);
     expect(fresh.ltm.balanceSheet.sharesOutstanding!.value).toBe(142_289_365);
   });
 
@@ -111,6 +117,19 @@ describe("new filings", () => {
     expect(newPeriodicFiling(submissions([["qa", "10-Q/A", "2026-11-20"], ["q2", "10-Q", "2026-08-01"]]), savedFilings)).toBeNull();
     expect(newPeriodicFiling(submissions([["old", "10-Q", "2026-07-30"]]), savedFilings)).toBeNull();
     expect(newPeriodicFiling({}, savedFilings)).toBeNull();
+  });
+
+  it("captures again a company whose last capture did not reach the period it had filed for", () => {
+    // Veris Residential on Dec 11, 2026: its third-quarter 10-Q filed, the SEC's facts still ending at June 30.
+    const lagging = (filed: string | undefined) =>
+      ({
+        source: { provider: "SEC EDGAR", retrievedAt: "", latestFiledPeriod: filed },
+        annual: { incomeStatements: [{ date: "2025-12-31" }] },
+        quarterly: { incomeStatements: [{ date: "2026-03-31" }, { date: "2026-06-30" }] },
+      }) as unknown as CompanyFinancials;
+    expect(filedPeriodNotInData(lagging("2026-09-30"))).toBe("filed for 2026-09-30, data ends 2026-06-30");
+    expect(filedPeriodNotInData(lagging("2026-07-03"))).toBeNull();
+    expect(filedPeriodNotInData(lagging(undefined))).toBeNull();
   });
 
   it("captures a company whose snapshot cites no report", () => {
@@ -161,12 +180,13 @@ describe("text figures read by hand", () => {
     expect(staleTextFigures(figures, new Map([["X", company("2026-01-03", "2026-01-03")]]))).toEqual([]);
   });
 
-  it("finds none stale in the saved data today", () => {
+  it("reads every saved text file, each figure with its company, period and filing", () => {
+    // Not whether they are stale: that moves with each filing, and the refresh reports it rather than failing on it.
     const files = ["insurer-combined-ratio.json", "parts-text.json", "reit-affo.json", "reit-ffo.json", "reit-lines.json"];
     const figures = files.flatMap((file) => textFiguresIn(file, JSON.parse(readFileSync(`src/data/sector/text/${file}`, "utf8"))));
     expect(figures.length).toBeGreaterThan(100);
-    const companies = new Map([...new Set(figures.map((f) => f.ticker))].map((t) => [t, saved(t).financials]));
-    expect(staleTextFigures(figures, companies)).toEqual([]);
+    for (const figure of figures) expect(figure).toMatchObject({ ticker: expect.stringMatching(/^[A-Z.-]+$/), period: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), accession: expect.stringMatching(/^\d{10}-\d{2}-\d{6}$/) });
+    for (const file of files) expect(figures.some((f) => f.file === file)).toBe(true);
   });
 });
 
@@ -207,6 +227,8 @@ describe("a change that is only a run's stamp", () => {
     const manifest = (asOf: string, capturedAt: string, state = "covered") => JSON.stringify({ description: `Members as listed on ${asOf}`, asOf, entries: [{ ticker: "A", state, capturedAt }] });
     expect(sameButStamps(manifest("2026-12-09", "x"), manifest("2026-12-16", "y"))).toBe(true);
     expect(sameButStamps(manifest("2026-12-09", "x"), manifest("2026-12-16", "y", "pending"))).toBe(false);
+    expect(sameButStamps('{"a":1,"b":[1,2]}', '{"b":[1,2],"a":1}')).toBe(true);
+    expect(sameButStamps('{"b":[1,2]}', '{"b":[2,1]}')).toBe(false);
     expect(sameButStamps("{", "{")).toBe(true);
     expect(sameButStamps("{", "}")).toBe(false);
   });
@@ -233,7 +255,8 @@ describe("peers in the refresh: proposals only", () => {
     expect(result.reproposed).toHaveLength(1);
     expect(result.sets.CYH).toMatchObject({ basis: "rule" });
     expect(result.sets.NEW!.tickers[0]).toBe("THC");
-    expect(Object.keys(result.sets)).toEqual([...Object.keys(result.sets)].sort());
+    // The saved order kept, new companies after it.
+    expect(Object.keys(result.sets)).toEqual(["THC", "UHS", "CYH", "GONE", "DVA", "EHC", "NEW"]);
   });
 
   it("leaves every reviewed set in the saved peers file as it is", () => {

@@ -151,7 +151,9 @@ export function proposeOnly(sets: Record<string, PeerSet>, all: Candidate[], han
     else if (proposal.tickers.join() !== existing.tickers.join()) out.reproposed.push(`${subject.ticker}: ${existing.tickers.join(" ")} → ${proposal.tickers.join(" ")}`);
     out.sets[subject.ticker] = proposal;
   }
-  out.sets = Object.fromEntries(Object.entries(out.sets).sort(([a], [b]) => a.localeCompare(b)));
+  // The saved order kept, new companies after it, so the file's diff shows only what changed.
+  const added = Object.keys(out.sets).filter((t) => !(t in sets)).sort((a, b) => a.localeCompare(b));
+  out.sets = Object.fromEntries([...Object.keys(sets), ...added].map((t) => [t, out.sets[t]!]));
   return out;
 }
 
@@ -173,7 +175,11 @@ async function main(): Promise<void> {
   if (args.includes("--propose")) {
     const recordAt = args.includes("--record") ? args[args.indexOf("--record") + 1] : null;
     const result = proposeOnly(sets, all, new Set(Object.keys(STARTING_PEERS)));
-    await writeFile(PEERS_PATH, `${JSON.stringify(result.sets, null, 1)}\n`);
+    // Written only when a set changed, in the file's own indentation.
+    if (result.proposed.length || result.reproposed.length) {
+      const indent = /^\{\n( +)"/.exec(await readFile(PEERS_PATH, "utf8").catch(() => ""))?.[1]?.length ?? 1;
+      await writeFile(PEERS_PATH, `${JSON.stringify(result.sets, null, indent)}\n`);
+    }
     console.log(`${Object.keys(result.sets).length} peer sets; ${result.proposed.length} proposed where there was none, ${result.reproposed.length} of the rule's own changed, ${result.needsReview.length} reviewed sets to look at again`);
     for (const line of [...result.reproposed, ...result.needsReview]) console.log(`  ${line}`);
     if (recordAt) await writeFile(recordAt, `${JSON.stringify({ proposed: result.proposed, reproposed: result.reproposed, needsReview: result.needsReview }, null, 1)}\n`);

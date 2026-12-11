@@ -69,6 +69,18 @@ export function newPeriodicFiling(submissions: SubmissionsRecent, saved: readonl
   return found.filed > savedLatest ? found : null;
 }
 
+/**
+ * The period a company has filed for that its snapshot's statements do not reach yet (the SEC's company facts lag a
+ * filing by days, sometimes weeks): the snapshot's own record of its latest filed period, against its latest quarter
+ * or year, as the history gate reads them. Such a company is captured again each week until the facts carry it.
+ */
+export function filedPeriodNotInData(company: CompanyFinancials): string | null {
+  const filed = company.source?.latestFiledPeriod;
+  const latest = [company.quarterly.incomeStatements.at(-1)?.date, company.annual.incomeStatements.at(-1)?.date].filter(Boolean).sort().at(-1);
+  if (!filed || !latest) return null;
+  return Date.parse(filed) - Date.parse(latest) > 7 * 86_400_000 ? `filed for ${filed}, data ends ${latest}` : null;
+}
+
 // ── Text figures read by hand ───────────────────────────────────────────────
 
 /** One figure read by hand from a filing's text, as every text file under src/data/sector/text gives it. */
@@ -189,7 +201,8 @@ export function withoutStamps(value: unknown, top = true): unknown {
   if (Array.isArray(value)) return value.map((item) => withoutStamps(item, false));
   if (!value || typeof value !== "object") return value;
   const out: Record<string, unknown> = {};
-  for (const [key, inner] of Object.entries(value as Record<string, unknown>)) {
+  // In key order: a file written with its keys in another order holds the same data.
+  for (const [key, inner] of Object.entries(value as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
     if (VOLATILE_KEYS.has(key)) continue;
     if (top && (key === "asOf" || key === "description") && Array.isArray((value as { entries?: unknown }).entries)) continue;
     out[key] = withoutStamps(inner, false);

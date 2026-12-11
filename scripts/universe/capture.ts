@@ -10,8 +10,9 @@
  *                                            applied to the same filings the saved data was built from
  *   npm run universe:capture -- --new-filings
  *                                            only the companies that have filed a 10-K or 10-Q since their snapshot
- *                                            (the SEC's list of each one's filings, one request a company), and any
- *                                            not yet captured; with names, only those of them
+ *                                            (the SEC's list of each one's filings, one request a company), those
+ *                                            whose last capture did not reach the period they had filed for (the
+ *                                            SEC's facts lagged), and any not yet captured; with names, only those
  *   … --record FILE                          also write what was captured, and why, to FILE (JSON)
  *
  * Resumes where it stopped: a company already captured is skipped unless it is
@@ -29,7 +30,7 @@ import type { CompanyFinancials } from "../../src/data/model";
 import { EdgarClient } from "../../src/data/providers/edgar/client";
 import { EdgarProvider } from "../../src/data/providers/edgar/provider";
 import { DEMO_DIR, readManifest, writeManifest } from "./manifest";
-import { carrySplits, newPeriodicFiling, type SubmissionsRecent } from "./refreshLib";
+import { carrySplits, filedPeriodNotInData, newPeriodicFiling, type SubmissionsRecent } from "./refreshLib";
 
 /** How old a cached list of a company's filings may be for the new-filings check: the age the provider reads it at. */
 const SUBMISSIONS_MAX_AGE = 12 * 3600 * 1000;
@@ -79,8 +80,9 @@ async function main(): Promise<void> {
         const saved = JSON.parse(await readFile(`${DEMO_DIR}${entry.ticker}.json`, "utf8")) as { financials: CompanyFinancials };
         const submissions = await client.getJson<SubmissionsRecent>(`https://data.sec.gov/submissions/CIK${entry.cik.padStart(10, "0")}.json`, SUBMISSIONS_MAX_AGE);
         const filing = newPeriodicFiling(submissions, saved.financials.filings);
-        if (filing) {
-          why.set(entry.ticker, `${filing.form} filed ${filing.filed} (${filing.accession})`);
+        const lag = filedPeriodNotInData(saved.financials);
+        if (filing || lag) {
+          why.set(entry.ticker, filing ? `${filing.form} filed ${filing.filed} (${filing.accession})` : `the SEC's facts lagged its filing last time (${lag})`);
           due.push(entry);
         }
       } catch (error) {
