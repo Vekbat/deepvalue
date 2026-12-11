@@ -66,18 +66,28 @@ describe("the kind registry", () => {
       { code: "balance-sheet-does-not-balance", severity: "warning" as const, message: "The balance sheet does not balance." },
       { code: "line-missing", severity: "info" as const, message: "Net income is not reported.", line: "netIncome" },
     ];
+    // The bank kind sets its own list; the test saves it, checks the default with none, and restores it.
     const spec = KIND_SPECS.bank;
-    expect(spec.hiddenWarningLines).toBeUndefined();
-    expect(kindWarnings("bank", warnings)).toEqual({ shown: warnings, leftOut: [] });
-    spec.hiddenWarningLines = ["totalCurrentAssets", "operatingIncome"];
+    const own = spec.hiddenWarningLines;
+    delete spec.hiddenWarningLines;
     try {
+      expect(kindWarnings("bank", warnings)).toEqual({ shown: warnings, leftOut: [] });
+      spec.hiddenWarningLines = ["totalCurrentAssets", "operatingIncome"];
       const { shown, leftOut } = kindWarnings("bank", warnings);
       // Every code on a hidden line goes; a warning on no line, or on a line the model uses, stays, in order.
       expect(leftOut.map((w) => w.line)).toEqual(["totalCurrentAssets", "operatingIncome"]);
       expect(shown).toEqual([warnings[2], warnings[3]]);
-      expect(kindWarnings("reit", warnings).leftOut).toEqual([]);
+      const reit = KIND_SPECS.reit;
+      const reitOwn = reit.hiddenWarningLines;
+      delete reit.hiddenWarningLines;
+      try {
+        expect(kindWarnings("reit", warnings).leftOut).toEqual([]);
+      } finally {
+        if (reitOwn !== undefined) reit.hiddenWarningLines = reitOwn;
+      }
     } finally {
-      delete spec.hiddenWarningLines;
+      if (own !== undefined) spec.hiddenWarningLines = own;
+      else delete spec.hiddenWarningLines;
     }
   });
 
