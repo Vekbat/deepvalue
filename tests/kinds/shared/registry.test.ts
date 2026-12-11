@@ -56,7 +56,9 @@ describe("the kind registry", () => {
       if (saved) spec.tabsFor = saved;
       else delete spec.tabsFor;
     }
-    expect(kindViewLinks({ kind: "parts", context: context("BRK-B") }).find((l) => l.id === "lbo")?.label).toBe(spec.tabs.fourth);
+    // Restored: the kind's own labels, whether or not it sets per-company ones.
+    const own = (spec.tabsFor?.(context("BRK-B")) ?? spec.tabs).fourth;
+    expect(kindViewLinks({ kind: "parts", context: context("BRK-B") }).find((l) => l.id === "lbo")?.label).toBe(own);
   });
 
   it("leaves out the filing warnings on lines a kind's model does not use, and counts them; none by default", () => {
