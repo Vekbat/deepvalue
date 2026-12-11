@@ -1255,6 +1255,11 @@ export const METHOD_LABEL = {
   dividendDiscount: "FFO dividend discount",
 } as const;
 
+/** The first page's word or two for the method that leads: "NAV", "EV/EBITDA", "P/AFFO", "P/FFO", "Dividend discount". */
+const SHORT_LABEL: Record<keyof typeof METHOD_LABEL, string> = { nav: "NAV", evToEbitda: "EV/EBITDA", priceToAffo: "P/AFFO", priceToFfo: "P/FFO", dividendDiscount: "Dividend discount" };
+export const reitShortMethod = (method: string): string | undefined =>
+  (Object.keys(METHOD_LABEL) as (keyof typeof METHOD_LABEL)[]).map((k) => (method.startsWith(METHOD_LABEL[k]) ? SHORT_LABEL[k] : undefined)).find(Boolean);
+
 /** Why a REIT's debt maturity ladder is empty, read from its 10-K: no schedule of all its debt is tagged or stated. */
 const LADDER_GAP: Record<string, string> = {
   BXP: "BXP's 10-K schedules by year only its mortgage notes' principal (\"Total aggregate principal payments 4,298,063\", in thousands), not its unsecured senior notes, term loan, revolving facility or commercial paper, which it lists one by one with their dates; with no schedule of all its debt tagged or stated, no ladder is shown (10-K, 0001037540-26-000006)",
@@ -1829,7 +1834,7 @@ export const reitSpec: KindSpec<ReitSettings, ReitResults> = {
   built: true,
   defaults: reitDefaults,
   evaluate: evaluateReit,
-  headline: (results): KindHeadline => ({ perShare: results.headline.perShare, method: results.headline.method, low: results.headline.low, high: results.headline.high }),
+  headline: (results): KindHeadline => ({ perShare: results.headline.perShare, method: results.headline.method, short: reitShortMethod(results.headline.method), low: results.headline.low, high: results.headline.high }),
   footballRows: reitFootballRows,
   compsMultiples: REIT_MULTIPLES,
   peerFigures: reitPeerFigures,

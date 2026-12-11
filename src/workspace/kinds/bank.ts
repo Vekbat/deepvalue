@@ -114,6 +114,11 @@ export const METHOD_LABEL: Record<BankHeadlineMethod, string> = {
   priceToTangibleBook: "P/TBV against peers",
 };
 
+/** The first page's word or two for the method that leads: "Excess return", "P/E", "P/TBV". */
+const SHORT_LABEL: Record<BankHeadlineMethod, string> = { excessReturn: "Excess return", priceEarnings: "P/E", priceToTangibleBook: "P/TBV" };
+export const bankShortMethod = (method: string): string | undefined =>
+  (Object.keys(METHOD_LABEL) as BankHeadlineMethod[]).map((k) => (METHOD_LABEL[k] === method ? SHORT_LABEL[k] : undefined)).find(Boolean);
+
 // ── Settings ─────────────────────────────────────────────────────────────────
 
 export interface BankSettings {
@@ -1380,7 +1385,7 @@ export const bankSpec: KindSpec<BankSettings, BankResults> = {
   hiddenWarningLines: NOT_USED_BY_BANKS,
   defaults: bankDefaults,
   evaluate: evaluateBank,
-  headline: (results) => ({ perShare: results.headline.perShare, method: results.headline.method, low: results.headline.low, high: results.headline.high }),
+  headline: (results) => ({ perShare: results.headline.perShare, method: results.headline.method, short: bankShortMethod(results.headline.method), low: results.headline.low, high: results.headline.high }),
   footballRows: bankFootballRows,
   compsMultiples: BANK_MULTIPLES,
   peerFigures: (company, price) => figuresAtPrice(bankFigures(company), price),
