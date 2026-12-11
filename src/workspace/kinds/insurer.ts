@@ -112,8 +112,18 @@ export function insurerFamily(ticker: string, group: string | null): InsurerFami
 export const equityBasisFor = (family: InsurerFamily): InsurerEquityBasis => (family === "life" || family === "amp" ? "bookExAoci" : "book");
 /** Life insurers and Ameriprise hold equity to assets; everyone else premiums to equity. */
 export const capitalBasisFor = (family: InsurerFamily): InsurerCapitalBasis => (family === "life" || family === "amp" ? "equityToAssets" : "premiumsToEquity");
-/** Ameriprise leads with P/E against its peers; every other insurer with the excess return. */
-export const headlineMethodFor = (family: InsurerFamily): InsurerHeadlineMethod => (family === "amp" ? "priceEarnings" : "excessReturn");
+/**
+ * Insurers whose earnings are mostly fees and services rather than a return on book, so they lead with P/E against
+ * their peers and keep the excess return beside it (decision K10 round 1, point 3): Assurant, whose Global Lifestyle
+ * service contracts and fees are much of its earnings, with their costs in the same expense line as its premiums'.
+ * Ameriprise leads on P/E as a family.
+ */
+export const PRICE_EARNINGS_LEADS: Readonly<Record<string, string>> = {
+  AIZ: "a large share of its earnings is Global Lifestyle service contracts and fees, whose costs sit in one expense line with its premiums', so a return on its book does not measure the business",
+};
+/** Ameriprise, and the insurers named above, lead with P/E against their peers; every other insurer with the excess return. */
+export const headlineMethodFor = (family: InsurerFamily, ticker?: string): InsurerHeadlineMethod =>
+  family === "amp" || (ticker !== undefined && PRICE_EARNINGS_LEADS[ticker.toUpperCase()] !== undefined) ? "priceEarnings" : "excessReturn";
 /** The combined ratio measures a property and casualty book; a life insurer's benefits include the build of its policy reserves. */
 export const combinedRatioApplies = (family: InsurerFamily): boolean => family !== "life" && family !== "amp";
 /**
@@ -497,7 +507,7 @@ function insurerDefaults(company: CompanyFinancials, quote: MarketQuote | null, 
   const family = insurerFamily(ticker, context.group);
   const equityBasis = equityBasisFor(family);
   const capitalBasis = capitalBasisFor(family);
-  const headline = headlineMethodFor(family);
+  const headline = headlineMethodFor(family, ticker);
   const figures = insurerFigures(company);
   const { riskFreeRate, equityRiskPremium, peerBeta, peerBetaBasis } = context.reference;
   const returnLabel = RETURN_LABEL[equityBasis];
@@ -624,10 +634,8 @@ function insurerDefaults(company: CompanyFinancials, quote: MarketQuote | null, 
     note("capitalTarget", `No ${CAPITAL_LABEL[capitalBasis].toLowerCase()} can be measured for any fiscal year: there is no capital target, so no excess capital is added and book is valued as it stands.`);
   }
   if (headline === "priceEarnings") {
-    note(
-      "headline",
-      `${ticker} leads with P/E against its peers: most of its earnings come from asset management and advice fees, not from the book; the excess return on ${BASIS_LABEL[equityBasis]} is shown beside it.`,
-    );
+    const why = PRICE_EARNINGS_LEADS[ticker] ?? "most of its earnings come from asset management and advice fees, not from the book";
+    note("headline", `${ticker} leads with P/E against its peers: ${why}; the excess return on ${BASIS_LABEL[equityBasis]} is shown beside it as the cross-check.`);
   }
 
   return {

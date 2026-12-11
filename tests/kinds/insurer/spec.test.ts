@@ -484,3 +484,18 @@ describe("the capital rule: positive-income years, excess added, a shortfall sho
     expect(defaults.fieldNotes!.capitalTarget).toContain("a shortfall against it is shown, not taken off");
   });
 });
+
+describe("Assurant leads with P/E against its peers, the excess return beside it (K10 round 1, decision 3)", () => {
+  it("values AIZ on the peers' P/E quartiles, keeps it a multi-line insurer on book with premiums to equity, and says why", () => {
+    expect(headlineMethodFor("multiLine", "AIZ")).toBe("priceEarnings");
+    expect(headlineMethodFor("multiLine", "AIG")).toBe("excessReturn");
+    const eps = 11_308 / 588.1;
+    const { defaults, results } = run(pgrCompany(), quote, withPeers(bare("AIZ", "Multi-line Insurance")));
+    expect([defaults.settings.family, defaults.settings.equityBasis, defaults.settings.capitalBasis, defaults.settings.headline]).toEqual(["multiLine", "book", "premiumsToEquity", "priceEarnings"]);
+    expect(results.headline).toMatchObject({ method: "P/E against peers", fellBack: null });
+    expect(results.headline.perShare).toBeCloseTo(13 * eps, 9);
+    expect(defaults.fieldNotes!.headline).toContain("AIZ leads with P/E against its peers: a large share of its earnings is Global Lifestyle service contracts and fees");
+    expect(defaults.fieldNotes!.headline).toContain("the excess return on book value is shown beside it as the cross-check");
+    expect(insurerSpec.memoFacts(results, pgrCompany(), quote).some((f) => f.label === "Excess return on book value")).toBe(true);
+  });
+});
