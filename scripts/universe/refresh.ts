@@ -237,7 +237,7 @@ export function summaryMarkdown(summary: RefreshSummary): string {
   }
   const t = summary.textFigures;
   if (t) {
-    lines.push("", `**Text figures read by hand:** ${t.stale.length} of ${t.checked} stale because a newer filing exists (${t.newlyStale.length} made stale by this run). Re-read these from the new filing:`);
+    lines.push("", `**Text figures read by hand:** ${t.stale.length} of ${t.checked} stale because a newer filing exists (${t.newlyStale.length} made stale by this run).${t.stale.length ? " Re-read these from the new filing:" : ""}`);
     for (const x of t.stale) lines.push(`- ${x.ticker} ${x.figure} (${x.file}): read for ${x.period} (${x.accession}); the company has filed for ${x.latest}${t.newlyStale.includes(x) ? " (new this run)" : ""}`);
   }
   if (summary.gatesAfterCapture.length) {

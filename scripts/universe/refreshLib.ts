@@ -195,7 +195,8 @@ const VOLATILE_KEYS = new Set(["retrievedAt", "capturedAt", "written", "retrieve
 
 /**
  * A JSON document with the keys that only stamp a run taken out, for telling a real change from a re-stamp. The
- * manifest's and the index's own date and description, which name the day the list was read, go too.
+ * manifest's and the index's own date and description, which name the day the list was read, go too, and so do keys
+ * whose value is null. Keys are compared in order, arrays as they are.
  */
 export function withoutStamps(value: unknown, top = true): unknown {
   if (Array.isArray(value)) return value.map((item) => withoutStamps(item, false));
@@ -203,7 +204,8 @@ export function withoutStamps(value: unknown, top = true): unknown {
   const out: Record<string, unknown> = {};
   // In key order: a file written with its keys in another order holds the same data.
   for (const [key, inner] of Object.entries(value as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
-    if (VOLATILE_KEYS.has(key)) continue;
+    // A line saved as null and a line not saved at all read the same (a line the mapping added since the last capture).
+    if (VOLATILE_KEYS.has(key) || inner === null) continue;
     if (top && (key === "asOf" || key === "description") && Array.isArray((value as { entries?: unknown }).entries)) continue;
     out[key] = withoutStamps(inner, false);
   }

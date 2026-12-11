@@ -229,6 +229,9 @@ describe("a change that is only a run's stamp", () => {
     expect(sameButStamps(manifest("2026-12-09", "x"), manifest("2026-12-16", "y", "pending"))).toBe(false);
     expect(sameButStamps('{"a":1,"b":[1,2]}', '{"b":[1,2],"a":1}')).toBe(true);
     expect(sameButStamps('{"b":[1,2]}', '{"b":[2,1]}')).toBe(false);
+    // A line the mapping added since, saved as null, is the line not saved.
+    expect(sameButStamps('{"a":1}', '{"a":1,"assetsHeldForSale":null}')).toBe(true);
+    expect(sameButStamps('{"a":1}', '{"a":1,"assetsHeldForSale":0}')).toBe(false);
     expect(sameButStamps("{", "{")).toBe(true);
     expect(sameButStamps("{", "}")).toBe(false);
   });
