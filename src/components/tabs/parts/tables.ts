@@ -536,6 +536,33 @@ export function benchmarkTables(results: PartsResults, benchmarks: Record<string
         null,
       ],
     });
+    // An owned insurer on the life insurers' median: what 0.1x of the multiple moves the value, in dollars a share, and that the
+    // median is theirs, not an estimate of the insurer's own multiple (parts round 4).
+    const insurers = results.valuation.parts.filter((p) => p.method === "insurer" && p.included && readings.some((r) => r.partId === p.id) && p.metric);
+    const shares = results.valuation.bridge.shares;
+    const step = insurers.length && finite(shares) && shares > 0 ? (insurers.reduce((sum, p) => sum + p.metric!.value, 0) * 0.1) / shares : null;
+    if (step !== null) {
+      rows.push({
+        key: "perTenth",
+        label: "Each 0.1x of the multiple, a share",
+        cells: [
+          modelCell(
+            step,
+            "perShare",
+            `0.1 × ${insurers.map((p) => `${p.label}'s ${p.metricLabel.toLowerCase()}`).join(" + ")} ÷ the shares the value is spread over: what each 0.1x of the multiple moves the value.`,
+          ),
+          null,
+        ],
+      });
+    }
+    const byValue = [...reading.values].sort((a, b) => a.value - b.value);
+    const end = (x: { ticker: string; value: number } | undefined): string => (x ? `${rangeEnd(reading, x.value)} (${x.ticker})` : "");
+    const names = insurers.map((p) => /\(([^)]+)\)/.exec(p.label)?.[1] ?? p.label).join(" or ");
+    const stepWords = step !== null ? `, and each 0.1x moves the value ${perShare(step)} a share` : "";
+    const insurerWords =
+      insurers.length && reading.multiple !== null && byValue.length
+        ? ` The life insurers' median, not an estimate of ${names}'s own multiple: they range from ${end(byValue[0])} to ${end(byValue.at(-1))}${stepWords}.`
+        : "";
     const title =
       reading.multiple !== null
         ? `${parts.length === 1 ? parts[0] : `${parts.length} parts`} on ${reading.multiple.toFixed(2)}x: ${g.scale !== 1 ? `${g.scale} times ` : ""}the median ${g.figureLabel} of ${reading.values.length} ${g.label.toLowerCase()}`
@@ -545,7 +572,8 @@ export function benchmarkTables(results: PartsResults, benchmarks: Record<string
       lq && finite(lq.perShare) && finite(lq.inUse)
         ? ` At their lower quartile, ${lq.multiple.toFixed(2)}x, the value would be ${perShare(lq.perShare)} a share, against ${perShare(lq.inUse)} on the multiple in use.`
         : "";
-    return { id: `parts-comps-benchmark-${id}`, title, description: `${g.why} Valued on it: ${parts.join(", ")}.${leftWords}${lqWords}`, rows, columns: BENCHMARK_COLUMNS(g.figureLabel), parts };
+    const description = `${g.why} Valued on it: ${parts.join(", ")}.${insurerWords}${leftWords}${lqWords}`;
+    return { id: `parts-comps-benchmark-${id}`, title, description, rows, columns: BENCHMARK_COLUMNS(g.figureLabel), parts };
   });
 }
 

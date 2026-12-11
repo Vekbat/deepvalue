@@ -171,6 +171,7 @@ export function termWords(results: PartsResults): string {
     );
     if (/exchangeable/i.test(shares)) words.push("Exchangeable units are units of the operating partnership that their holders can swap one for one for shares, so they are counted with the shares.");
     if (parts.some((part) => part.method === "insurer")) words.push("AOCI (accumulated other comprehensive income) is the unrealized gain or loss on the insurer's bonds carried in its equity; the insurer is valued on its book value without it.");
+    if (results.measureWords) words.push(results.measureWords);
   } else if (parts.some((part) => part.claims.some((claim) => /float/i.test(claim.label)))) {
     words.push("The float is the premiums the insurers hold before they pay claims: it funds investments counted in other parts and is owed to policyholders, so it is taken off the insurance investments.");
   }

@@ -230,13 +230,15 @@ describe("every parts company's tables", () => {
     expect(benchmarkTables(kkr.results, kkr.data.context.reference.benchmarks).some((t) => t.id === "parts-comps-benchmark-altManagers")).toBe(true);
     expect(kkr.results.priceImplied!.caveat).toMatch(/^an upper bound/);
     expect(impliedRows(kkr.results, kkr.snapshot.quote).find((row) => row.key === "implied")!.label).toMatch(/\(an upper bound\)$/);
-    expect(byTicker("APO").results.priceImplied!.caveat).toMatch(/^includes Athene's premium over book/);
+    // Apollo's Athene is on the life insurers' median (1.40x), so its own implied multiple carries only a premium over that.
+    expect(byTicker("APO").results.priceImplied!.caveat).toMatch(/^includes any premium for Athene over 1\.40x book/);
     expect(byTicker("BX").results.priceImplied!.caveat).toMatch(/^includes its recurring carry/);
     expect(byTicker("ARES").results.priceImplied!.caveat).toBeNull();
   });
 
   it("name every manager's cross-check P / FRE, with one numbered note, the same words on every page, on whose prices carry insurers (design fix 6)", () => {
-    const note = "APO's price pays for Athene and KKR's for Global Atlantic, as well as their fee businesses: each P / FRE is a whole-company price over fee-related earnings, so the range checks the whole company, not the fee business alone.";
+    const note =
+      "APO's price pays for Athene and KKR's for Global Atlantic, as well as their fee businesses: each P / FRE is a whole-company price over fee-related earnings, so the range checks the whole company, not the fee business alone. KKR's Global Atlantic is valued at nothing in KKR's sum while APO's Athene is valued at the life insurers' median P/B ex-AOCI, 1.40x, so the two are not like for like.";
     for (const ticker of ["BX", "KKR", "APO", "ARES"]) {
       const c = byTicker(ticker).results.crossCheck;
       expect(c.label, ticker).toBe("P / FRE");

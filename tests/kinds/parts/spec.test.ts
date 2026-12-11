@@ -240,14 +240,14 @@ function withOwnedInsurer(): CompanyFinancials {
 }
 
 describe("an owned insurer", () => {
-  it("is held at book until the life insurers' price to book is saved, and says so", () => {
+  it("falls back to book while fewer than three life insurers' price to book is saved, and says it is the fallback", () => {
     const { defaults, results } = run(withOwnedInsurer(), null, bare("KKR", MANAGER));
     const insurer = results.valuation.parts.find((p) => p.id === "insurance")!;
     expect(insurer.method).toBe("insurer");
     expect(insurer.metric!.value).toBe(20_000 * M);
     expect(insurer.multiple!.value).toBe(1);
     expect(insurer.value).toBe(20_000 * M);
-    expect(defaults.fieldNotes!["part:insurance"]).toMatch(/Fewer than 3 life insurers have a saved P\/B ex-AOCI: book, no premium \(1.00x\)/);
+    expect(defaults.fieldNotes!["part:insurance"]).toMatch(/Fewer than 3 life insurers have a saved P\/B ex-AOCI: the fallback is book, no premium \(1.00x\), until three are saved\./);
     expect(results.valuation.parts.find((p) => p.id === "insurance")!.multiple!.basis).toBe("book, no premium");
     // The earnings view is said to be missing, and why.
     expect(defaults.fieldNotes!["part:insurance"]).toMatch(/Earnings view \(beside the book, not added\): the segment's earnings, 1,100m, at the life insurers' P\/E; not shown, as fewer than 3 life insurers have a saved P\/E/);
@@ -449,8 +449,9 @@ describe("the fee multiple: the other alternative managers' price-implied multip
       ({ parts: parts.map((p) => ({ ...p, multiple: p.multiple !== undefined ? { value: p.multiple, basis: "" } : null })) }) as never;
     expect(impliedCaveat("KKR", valuation([{ id: "insurance", method: "insurer", included: false, value: null }]))).toMatch(/^an upper bound: its price includes Global Atlantic/);
     expect(impliedCaveat("KKR", valuation([{ id: "insurance", method: "insurer", included: true, value: 1, multiple: 1.1 }]))).toBeNull();
-    expect(impliedCaveat("APO", valuation([{ id: "athene", method: "insurer", included: true, value: 1, multiple: 1 }]))).toMatch(/^includes Athene's premium over book/);
-    expect(impliedCaveat("APO", valuation([{ id: "athene", method: "insurer", included: true, value: 1, multiple: 1.4 }]))).toBeNull();
+    expect(impliedCaveat("APO", valuation([{ id: "athene", method: "insurer", included: true, value: 1, multiple: 1 }]))).toMatch(/^includes Athene's premium over book: Athene is valued at book, the fallback/);
+    // On the life insurers' median, only a premium over that multiple is in the fee multiple.
+    expect(impliedCaveat("APO", valuation([{ id: "athene", method: "insurer", included: true, value: 1, multiple: 1.4 }]))).toMatch(/^includes any premium for Athene over 1\.40x book: Athene is valued at the life insurers' median/);
     expect(impliedCaveat("BX", valuation([{ id: "realizedCarry", method: "multiple", included: false, value: 1 }]))).toMatch(/^includes its recurring carry/);
     expect(impliedCaveat("BX", valuation([{ id: "realizedCarry", method: "multiple", included: true, value: 1 }]))).toBeNull();
     expect(impliedCaveat("ARES", valuation([]))).toBeNull();

@@ -136,6 +136,29 @@ describe("the parts views render", () => {
     expect(page((await partsCase("BRK-B")).data, "precedents")).toContain("they rest on the sum of the parts alone.");
   });
 
+  it("value Athene on the life insurers' median and say so on every APO view, with no text left from the fallback (parts round 4)", async () => {
+    const { data } = await partsCase("APO");
+    const all = VIEWS.map((view) => page(data, view)).join(" ");
+    for (const stale of [/no premium/i, /fewer than 3 life insurers/i, /premium over book/i, /this branch/i, /fresh review/i, /until they are saved/i]) expect(all).not.toMatch(stale);
+    const value = page(data, "dcf");
+    expect(value).toContain("P/B ex-AOCI 1.40x: the median of 5 life insurers (PRU 1.11x, PFG 1.40x, MET 1.40x, GL 1.45x, AFL 2.30x; see Comps), not an estimate of Athene s own multiple.");
+    expect(value).toContain("Each 0.1x moves the value $3.08 a share (0.1 × the 18,171m book ÷ 590.7m shares).");
+    expect(value).toMatch(/Earnings view \(beside the book, not added\): the segment s earnings, 3,305m, × 11\.89x \(the median P\/E of 5 life insurers, 11\.89x\) = 39,311\.1m\. The spread related earnings are before tax/);
+    expect(value).toContain("includes any premium for Athene over 1.40x book");
+    expect(value).toContain("KKR s Global Atlantic is valued at nothing in KKR s sum while APO s Athene is valued at the life insurers median P/B ex-AOCI, 1.40x, so the two are not like for like.");
+    const comps = page(data, "comps");
+    expect(comps).toContain("The life insurers median, not an estimate of Athene s own multiple: they range from 1.11x (PRU) to 2.30x (AFL), and each 0.1x moves the value $3.08 a share.");
+    expect(comps).toContain("Each 0.1x of the multiple, a share");
+    for (const view of ["overview", "comps"] as const) {
+      expect(page(data, view), view).toMatch(
+        /Spread related earnings \(SRE\), Athene s measure, are in Apollo s 10-K\s+a component of Segment Income that is used to assess the performance of the Retirement Services segment, excluding certain market volatility/,
+      );
+    }
+    expect(page(data, "memo")).toMatch(/Retirement Services \(Athene\): earnings view, beside the book \(not added\) \$39,311 million/);
+    // Only Apollo's page carries Apollo's definition of its measure.
+    expect(page((await partsCase("KKR")).data, "overview")).not.toContain("Spread related earnings");
+  });
+
   it("give Berkshire its holdings and float on the fourth tab, and the managers a fee business LBO", async () => {
     const brk = await partsCase("BRK-B");
     const holdings = page(brk.data, "lbo");

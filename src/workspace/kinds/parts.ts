@@ -174,7 +174,7 @@ export const OWNED_INSURER_AT_NOTHING = "ownedInsurerAtNothing";
  */
 export const IMPLIED_MULTIPLE_CAVEATS: Record<string, string> = {
   BX: "includes its recurring carry: the realized-carry part is off by default, so the price's value for that stream is in the fee multiple",
-  APO: "includes Athene's premium over book: Athene is valued at book, no premium, so whatever the price pays above book is in the fee multiple",
+  APO: "includes Athene's premium over book: the figure was saved with Athene valued at book, before the life insurers' figures were saved, so whatever the price pays for Athene above book is in it",
   KKR: "an upper bound: its price includes Global Atlantic, valued at nothing here, so the fee multiple carries Global Atlantic's value",
 };
 
@@ -847,19 +847,38 @@ function insurerCommonBook(statement: SectorStatement<"parts"> | null): { metric
  * The earnings view of an owned insurer, beside its book: its segment's earnings at the life insurers' median P/E where
  * enough are saved, with the value it gives; else what is missing. Shown, not added to the sum.
  */
-export function earningsView(plan: PartPlan, context: KindContext | null): { value: number | null; note: string } {
+export function earningsView(plan: PartPlan, context: KindContext | null, ticker?: string): { value: number | null; note: string } {
   const reading = readBenchmark("lifeInsurersEarnings", context);
   const m = (x: number) => (x / 1e6).toLocaleString("en-US", { maximumFractionDigits: 1 });
   if (!plan.earnings) return { value: null, note: " Earnings view: the segment's earnings are not filed for the period." };
   if (reading.multiple === null) {
     return {
       value: null,
-      note: ` Earnings view (beside the book, not added): the segment's earnings, ${m(plan.earnings.value)}m, at the life insurers' P/E; not shown, as ${reading.basis.charAt(0).toLowerCase()}${reading.basis.slice(1)} (${reading.group.tickers.join(" ")} have no saved statements and price on this branch).`,
+      note: ` Earnings view (beside the book, not added): the segment's earnings, ${m(plan.earnings.value)}m, at the life insurers' P/E; not shown, as ${shortBasis(reading)}.`,
     };
   }
   const value = plan.earnings.value * reading.multiple;
-  return { value, note: ` Earnings view (beside the book, not added): the segment's earnings, ${m(plan.earnings.value)}m, × ${times(reading.multiple)} (${reading.basis}) = ${m(value)}m.` };
+  const measure = ticker ? OWNED_INSURER_MEASURES[ticker.toUpperCase()] : undefined;
+  const taxWords = measure?.beforeTax ? ` The ${measure.name} are before tax and a P/E is after tax, so this view reads high (the Overview says what they are).` : "";
+  const note = ` Earnings view (beside the book, not added): the segment's earnings, ${m(plan.earnings.value)}m, × ${times(reading.multiple)} (${shortBasis(reading)}) = ${m(value)}m.`;
+  return { value, note: `${note}${taxWords}` };
 }
+
+/**
+ * What an owned insurer's segment measure is, in the filing's own words, by the company that owns it (only what the filing
+ * says). Apollo's 10-K for 2025 (0001858681-26-000013) defines spread related earnings and says Segment Income is before tax
+ * (its Adjusted Net Income is Segment Income less HoldCo financing costs and estimated income taxes) and a supplemental measure.
+ */
+export const OWNED_INSURER_MEASURES: Record<string, { name: string; beforeTax: boolean; words: string }> = {
+  APO: {
+    name: "spread related earnings",
+    beforeTax: true,
+    words:
+      "Spread related earnings (SRE), Athene's measure, are in Apollo's 10-K \"a component of Segment Income that is used to assess the performance of " +
+      "the Retirement Services segment, excluding certain market volatility\"; Segment Income is a supplemental measure, not a GAAP figure, and " +
+      "before tax (the 10-K's Adjusted Net Income is \"Segment Income less HoldCo interest and other financing costs and estimated income taxes\").",
+  },
+};
 
 /** The owned insurer the company's price includes, by name ("Athene", "Global Atlantic"), or null. */
 const ownedInsurerName = (plan: PartsPlan): string | null => {
@@ -895,8 +914,22 @@ export function excludedInsurers(plan: PartsPlan, ticker: string, included: (id:
     });
 }
 
+/**
+ * An owned insurer on the life insurers' median (the live path): the multiple, the pool with each insurer's figure, that the
+ * median is theirs and not an estimate of the insurer's own multiple, and what 0.1x moves the value, in dollars a share.
+ */
+function insurerMedianWords(plan: PartPlan, reading: BenchmarkReading, shares: number | null): string {
+  const each = [...reading.values].sort((a, b) => a.value - b.value).map((x) => `${x.ticker} ${two(x.value)}x`).join(", ");
+  const name = insurerName(plan.label);
+  const step = plan.metric && finite(shares) && shares > 0 ? (plan.metric.value * 0.1) / shares : null;
+  const m = (x: number, digits: number): string => (x / 1e6).toLocaleString("en-US", { maximumFractionDigits: digits });
+  const stepWords = step !== null ? ` Each 0.1x moves the value ${perShare(step)} a share (0.1 × the ${m(plan.metric!.value, 0)}m book ÷ ${m(shares!, 1)}m shares).` : "";
+  const g = reading.group;
+  return ` ${g.figureLabel} ${times(reading.multiple!)}: the median of ${reading.values.length} ${g.label.toLowerCase()} (${each}; see Comps), not an estimate of ${name}'s own multiple.${stepWords}`;
+}
+
 /** A part's starting multiple, haircut and tax rate, and the note that says where each came from. */
-export function partDefault(plan: PartPlan, context: KindContext | null): { settings: PartSettings; note: string } {
+export function partDefault(plan: PartPlan, context: KindContext | null, extra: { shares?: number | null; ticker?: string } = {}): { settings: PartSettings; note: string } {
   const settings: PartSettings = { id: plan.id, label: plan.label, role: plan.role, method: plan.method, included: true, multiple: null, haircut: null, taxRate: null };
   let note = plan.note;
   if (plan.benchmark) {
@@ -906,7 +939,8 @@ export function partDefault(plan: PartPlan, context: KindContext | null): { sett
       // The note gives the median, the count and what is left out; the Comps tab lists every peer and its figure.
       const own = readBenchmark(plan.benchmark, context);
       const fellBack = reading.group.id !== plan.benchmark;
-      note += ` ${plan.role === "feeEarnings" ? "FRE multiple" : reading.group.figureLabel} ${times(reading.multiple)}: ${fellBack ? `${shortBasis(own)}, so ` : ""}${shortBasis(reading)}; see Comps.`;
+      if (plan.role === "ownedInsurer" && plan.metric) note += insurerMedianWords(plan, reading, extra.shares ?? null);
+      else note += ` ${plan.role === "feeEarnings" ? "FRE multiple" : reading.group.figureLabel} ${times(reading.multiple)}: ${fellBack ? `${shortBasis(own)}, so ` : ""}${shortBasis(reading)}; see Comps.`;
       const beside = fellBack ? shortRange(own) : "";
       if (beside) note += ` ${beside}`;
       if (reading.group.lowerQuartileBeside && reading.lowerQuartile !== null) {
@@ -914,12 +948,12 @@ export function partDefault(plan: PartPlan, context: KindContext | null): { sett
       }
     } else if (plan.role === "ownedInsurer") {
       settings.multiple = INSURER_FALLBACK_MULTIPLE;
-      note += ` ${capitalize(shortBasis(reading))}: book, no premium (1.00x), until they are saved (the insurer kind saves them; this default reads them once saved).`;
+      note += ` ${capitalize(shortBasis(reading))}: the fallback is book, no premium (1.00x), until three are saved.`;
     } else {
       note += ` ${capitalize(shortBasis(reading))}: no multiple is set; enter one.`;
     }
-    if (plan.role === "ownedInsurer") note += ` The basis is the insurer kind's for a life insurer (${equityBasisFor("life") === "bookExAoci" ? "book excluding AOCI" : "book"}).`;
-    if (plan.role === "ownedInsurer" && plan.metric) note += earningsView(plan, context).note;
+    if (plan.role === "ownedInsurer" && reading.multiple === null) note += ` The basis is the insurer kind's for a life insurer (${equityBasisFor("life") === "bookExAoci" ? "book excluding AOCI" : "book"}).`;
+    if (plan.role === "ownedInsurer" && plan.metric) note += earningsView(plan, context, extra.ticker).note;
   } else if (plan.method === "bookMultiple") {
     settings.multiple = 1;
   }
@@ -973,8 +1007,9 @@ function partsDefaults(company: CompanyFinancials, quote: MarketQuote | null, co
   const plan = partsPlan(company, family);
   const notes: string[] = [];
   const fieldNotes: Record<string, string> = {};
+  const planShares = plan.bridge.shares.reduce((sum, x) => sum + x.figure.value, 0) || null;
   const parts = plan.parts.map((p) => {
-    const { settings, note } = partDefault(p, context);
+    const { settings, note } = partDefault(p, context, { shares: planShares, ticker });
     fieldNotes[`part:${p.id}`] = note;
     notes.push(`${p.label}: ${note}`);
     return settings;
@@ -1141,7 +1176,14 @@ function crossCheckOf(ticker: string, family: PartsFamily, own: PartsOwnFigures,
     const insurers = carried.length
       ? `${listWords(carried.map(([t, name], i) => (i === 0 ? `${t}'s price pays for ${name}` : `${t}'s for ${name}`)))}, as well as ${carried.length === 1 ? "its" : "their"} fee business${carried.length === 1 ? "" : "es"}: each P / FRE is a whole-company price over fee-related earnings, so the range checks the whole company, not the fee business alone.`
       : null;
-    if (fre) return { method: "priceToFre", label: "P / FRE", own: atPrice, peers, range: fre, note: `The other managers' price to fee-related earnings, lower to upper quartile of ${fre.statistics.count}.`, insurers };
+    const life = readBenchmark("lifeInsurers", context).multiple;
+    const athene = life !== null ? `the life insurers' median P/B ex-AOCI, ${times(life)}` : "book, 1.00x, the fallback";
+    const footing = carried.length === 2 ? ` KKR's Global Atlantic is valued at nothing in KKR's sum while APO's Athene is valued at ${athene}, so the two are not like for like.` : "";
+    const insurersNote = insurers ? `${insurers}${footing}` : null;
+    if (fre) {
+      const note = `The other managers' price to fee-related earnings, lower to upper quartile of ${fre.statistics.count}.`;
+      return { method: "priceToFre", label: "P / FRE", own: atPrice, peers, range: fre, note, insurers: insurersNote };
+    }
     const pe = peerRange(column("priceEarnings"), own.earningsPerShare);
     if (pe) return { method: "priceEarnings", label: "P / E", own: atPrice, peers, range: pe, note: `Too few managers have a P/FRE: their P/E, lower to upper quartile of ${pe.statistics.count}.`, insurers: null };
     return { method: null, label: "P / FRE", own: atPrice, peers, range: null, note: "Fewer than three other managers have a saved P/FRE or P/E: no cross-check yet.", insurers: null };
@@ -1194,14 +1236,21 @@ export interface PartsPriceImplied {
 
 /**
  * The caveat on a manager's own implied fee multiple, where it holds on the settings in use: KKR's while an owned insurer
- * is valued at nothing, Apollo's while Athene is at book or below, Blackstone's while its realized carry is not counted.
+ * is valued at nothing, Apollo's for any premium the price pays for Athene over the multiple it is valued on, Blackstone's while
+ * its realized carry is not counted.
  */
 export function impliedCaveat(ticker: string, valuation: PartsResult<FigureSource>): string | null {
   const caveat = IMPLIED_MULTIPLE_CAVEATS[ticker.toUpperCase()] ?? null;
   if (!caveat) return null;
   const insurer = valuation.parts.find((p) => p.method === "insurer");
   if (ticker.toUpperCase() === "KKR") return insurer && (!insurer.included || insurer.value === null) ? caveat : null;
-  if (ticker.toUpperCase() === "APO") return insurer?.included && insurer.multiple && insurer.multiple.value <= INSURER_FALLBACK_MULTIPLE ? caveat : null;
+  if (ticker.toUpperCase() === "APO") {
+    if (!insurer?.included || !insurer.multiple) return null;
+    return insurer.multiple.value <= INSURER_FALLBACK_MULTIPLE
+      ? "includes Athene's premium over book: Athene is valued at book, the fallback while fewer than three life insurers are saved, so whatever the price pays above book is in the fee multiple"
+      : `includes any premium for Athene over ${times(insurer.multiple.value)} book: Athene is valued at the life insurers' median, ` +
+          "so whatever the price pays for it above that is in the fee multiple";
+  }
   const realized = valuation.parts.find((p) => p.id === "realizedCarry");
   return realized && realized.included ? null : caveat;
 }
@@ -1251,6 +1300,10 @@ export interface PartsResults {
   valuation: PartsResult<FigureSource>;
   /** Every part's note, keyed by part id. */
   partNotes: Record<string, string>;
+  /** What an owned insurer's segment measure is, in its filing's words (Apollo's spread related earnings), where it is valued. */
+  measureWords: string | null;
+  /** An owned insurer's earnings view, beside its book and not added: its segment's earnings at the life insurers' median P/E. */
+  earningsView: { partId: string; value: number | null; note: string } | null;
   /** The peer figures each multiple-based part's default came from. */
   peerMultiples: PartsPeerMultiples[];
   /** Value per share by the lead multiple (rows) and the second assumption (columns). */
@@ -1455,7 +1508,12 @@ function evaluateParts(company: CompanyFinancials, quote: MarketQuote | null, se
     segments: plan.segments,
     reconciliation,
     valuation,
-    partNotes: Object.fromEntries(plan.parts.map((p) => [p.id, partDefault(p, context).note])),
+    partNotes: Object.fromEntries(plan.parts.map((p) => [p.id, partDefault(p, context, { shares: plan.bridge.shares.reduce((sum, x) => sum + x.figure.value, 0) || null, ticker }).note])),
+    measureWords: valuation.parts.some((p) => p.method === "insurer" && p.included) ? (OWNED_INSURER_MEASURES[ticker.toUpperCase()]?.words ?? null) : null,
+    earningsView: (() => {
+      const insurer = plan.parts.find((p) => p.role === "ownedInsurer" && p.metric && p.earnings);
+      return insurer ? { partId: insurer.id, ...earningsView(insurer, context, ticker) } : null;
+    })(),
     peerMultiples,
     grid,
     range,
@@ -1703,6 +1761,12 @@ function partsMemoFacts(results: PartsResults): KindMemoFact[] {
       continue;
     }
     facts.push({ group: "Assumptions", label: `${label}: ${reading.reading.group.figureLabel}`, value: `${times(reading.used)} (${reading.reading.basis})` });
+  }
+  // The owned insurer's earnings view, beside its book: shown with its value, not added to the sum.
+  const view = results.earningsView;
+  if (view && view.value !== null) {
+    const label = valuation.parts.find((p) => p.id === view.partId)?.label ?? view.partId;
+    facts.push({ group: "Assumptions", label: `${label}: earnings view, beside the book (not added)`, value: money(view.value), source: model(view.note.trim()) });
   }
   return facts;
 }
