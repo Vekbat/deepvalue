@@ -395,6 +395,16 @@ export const BANK_SUPPLEMENTS: SupplementRule[] = [
     why: "U.S. Bancorp's balance sheet line of other intangible assets includes its mortgage servicing rights, which tangible common equity does not take out. 10-K filed 2026-02-23 (0000036104-26-000011): 4,904m − mortgage servicing rights 3,159m = 1,745m (core deposit 1,319m and other 426m intangibles).",
   },
 
+  {
+    ticker: "C",
+    line: "sector:intangibleAssets",
+    read: [read("c:IntangibleAssetsExcludingMortgageServicingRights")],
+    combine: "one",
+    mode: "fill",
+    label: "Other intangible assets, excluding mortgage servicing rights",
+    why: "Citigroup's intangible assets other than goodwill (IntangibleAssetsNetExcludingGoodwill) include its mortgage servicing rights, which tangible common equity does not take out; it tags the rest under its own concept. 10-K filed 2026-02-20 (0000831001-26-000011): 3,525m at 31 December 2025 against 4,284m including 759m of MSRs (ServicingAssetAtFairValueAmount); 3,734m at 31 December 2024; 10-Q (0000831001-26-000056): 4,138m at 30 September 2026.",
+  },
+
   // ── Share counts of multi-class filers ─────────────────────────────────────
   // The count that matches the equity and the earnings to common: the classes that share in earnings, not those that
   // carry votes alone. Tagged by class only, so the SEC's company facts have no total.

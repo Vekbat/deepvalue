@@ -193,6 +193,12 @@ describe("bank supplements: cited rules", () => {
     expect(parts!.label).toBe(total!.label);
   });
 
+  // Citigroup's 10-K filed 2026-02-20 (0000831001-26-000011): intangibles 4,284m include 759m of servicing rights.
+  it("reads Citigroup's other intangibles without its mortgage servicing rights", () => {
+    const facts = [fact("us-gaap:IntangibleAssetsNetExcludingGoodwill", 4284 * M), fact("c:IntangibleAssetsExcludingMortgageServicingRights", 3525 * M), fact("us-gaap:ServicingAssetAtFairValueAmount", 759 * M)];
+    expect(only(ruleValues(rule("C", "intangibleAssets"), filing(facts)))).toBe(3525 * M);
+  });
+
   // Rocket's 10-Q filed 2026-10-30 (0001628280-26-068434): Class A and Class L share in earnings; the count needs both.
   it("counts Rocket's shares as Class A plus Class L", () => {
     const cls = (member: string) => ({ "us-gaap:StatementClassOfStockAxis": member });
