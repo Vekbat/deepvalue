@@ -182,10 +182,18 @@ describe("precedents", () => {
 });
 
 describe("a member as it opens before K3: no peers, no beta, no price", () => {
+  it("holds the cost of equity at the banks' 9.5% floor only where CAPM gives less", () => {
+    const high = run(jpmCompany(), null, { ...bare(), reference: { ...bare().reference, peerBeta: 1.2 } });
+    expect(high.defaults.settings.costOfEquity).toBeCloseTo(0.0501 + 1.2 * 0.0423, 12);
+    expect(high.defaults.notes[0]).not.toContain("floor");
+  });
+
   it("defaults on the market's beta of 1.0 and values without a quote", () => {
     const { defaults, results } = run(jpmCompany(), null, bare());
-    expect(defaults.settings.costOfEquity).toBeCloseTo(0.0501 + 0.0423, 12);
+    // CAPM gives 0.0501 + 0.0423 = 9.24%, below the banks' 9.5% floor, which is applied and said.
+    expect(defaults.settings.costOfEquity).toBe(0.095);
     expect(defaults.notes[0]).toContain("the market's 1.0 stands in");
+    expect(defaults.notes[0]).toContain("gives 9.24%; floor 9.5%, applied");
     expect(results.excessReturn.ok).toBe(true);
     expect(results.price).toBeNull();
     expect(results.impliedRotce).toBeNull();

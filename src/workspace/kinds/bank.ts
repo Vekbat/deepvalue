@@ -147,6 +147,11 @@ export const STRESS_MULTIPLES = [1, 2, 3];
 export const GRID_COST_STEP = 0.01;
 export const GRID_RETURN_STEP = 0.02;
 export const GRID_STEPS = 2;
+/**
+ * A bank's cost of equity is at least this (K10 fix 11): the app's premium on a regional bank's beta of about 1.0 gives
+ * 9.3%, below the 10 to 11% bank desks use, and a bank's leverage and size argue for a floor above the app's 8%.
+ */
+export const BANK_COST_OF_EQUITY_FLOOR = 0.095;
 /** Statutory federal rate, where the filings give no effective rate. */
 const DEFAULT_TAX_RATE = 0.21;
 
@@ -397,11 +402,17 @@ function bankDefaults(company: CompanyFinancials, quote: MarketQuote | null, con
   const { riskFreeRate, equityRiskPremium, peerBeta, peerBetaBasis } = context.reference;
 
   const beta = peerBeta ?? 1;
-  const coe = capm(riskFreeRate, beta, equityRiskPremium);
+  const capmCoe = capm(riskFreeRate, beta, equityRiskPremium);
+  const bankFloor = capmCoe.value < BANK_COST_OF_EQUITY_FLOOR;
+  const coe = bankFloor ? { value: BANK_COST_OF_EQUITY_FLOOR, bound: "floor" as const } : capmCoe;
   note(
     "costOfEquity",
     `Cost of equity ${pct(coe.value, 2)}: CAPM, ${pct(riskFreeRate, 2)} risk-free + ${beta.toFixed(2)} × ${pct(equityRiskPremium, 2)} premium, on the peers' levered beta (${peerBetaBasis})` +
-      (coe.bound === "floor" ? "; held at the 8% floor." : coe.bound === "cap" ? "; held at the 14% cap." : "."),
+      (bankFloor
+        ? `, gives ${pct(riskFreeRate + beta * equityRiskPremium, 2)}; floor ${pct(BANK_COST_OF_EQUITY_FLOOR)}, applied: a bank's leverage and size put its cost of equity above what the app's premium gives on a beta near 1.`
+        : capmCoe.bound === "cap"
+          ? "; held at the 14% cap."
+          : "."),
   );
 
   const starting = figures?.starting.value ?? null;
