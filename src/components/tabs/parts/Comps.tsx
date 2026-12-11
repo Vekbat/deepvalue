@@ -9,7 +9,7 @@ import { partsFamily } from "@/workspace/kinds/parts";
 import type { KindPeerFigures } from "@/workspace/kinds/types";
 import { multiple, perShare } from "@/workspace/format";
 import { lower, possessive } from "./cells";
-import { benchmarkTables, crossCheckRows, IMPLIED_COLUMNS, PEER_COLUMNS, peerTableRows } from "./tables";
+import { benchmarkTables, crossCheckNotes, crossCheckRows, IMPLIED_COLUMNS, PEER_COLUMNS, peerTableRows } from "./tables";
 import { priceLine, useParts, usePeerEdit } from "./useParts";
 
 const PEERS_TABLE = "parts-comps-peers";
@@ -78,7 +78,7 @@ export function PartsComps() {
   const filings = `each company's filings on SEC EDGAR${sources.demoFinancials ? ", saved" : ""}, at its saved share price`;
   const lead = benchmarks[0];
   const crossTitle = c.range
-    ? `The other managers trade at ${multiple(c.range.statistics.lowerQuartile, 1)} to ${multiple(c.range.statistics.upperQuartile, 1)} ${c.label.replace(/ \/ /g, "/")}, which puts ${name} at ${perShare(c.range.low)} to ${perShare(c.range.high)} a share, against ${perShare(results.headline.perShare)} for its parts`
+    ? `The other managers' ${c.label.replace(/ \/ /g, "/")} of ${multiple(c.range.statistics.lowerQuartile, 1)} to ${multiple(c.range.statistics.upperQuartile, 1)} puts ${name} at ${perShare(c.range.low)} to ${perShare(c.range.high)} a share, against ${perShare(results.headline.perShare)} for its parts`
     : results.family === "conglomerate"
       ? `No company is like ${name}: its own multiples are shown, with no peer range`
       : `${c.peers.length} of the 3 managers a cross-check needs have a ${c.label.replace(/ \/ /g, "/")}`;
@@ -116,6 +116,7 @@ export function PartsComps() {
         id="parts-comps-cross"
         title={crossTitle}
         description={`The cross-check: ${lower(c.note)} It is shown beside the sum of the parts and does not move it.`}
+        notes={crossCheckNotes(results)}
         source={`Source: the peer table below, applied to ${possessive(name)} own figures.${priceLine(quote)}`}
       >
         {changed && (

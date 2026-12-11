@@ -1064,6 +1064,11 @@ export interface PartsCrossCheck {
   range: PeerRange | null;
   /** Why the cross-check reads what it does, or why there is none. */
   note: string;
+  /**
+   * Whose prices in the cross-check pay for an owned insurer as well as a fee business, as one numbered note in the same
+   * words on every manager's page (APO's first, then KKR's), or null where none does.
+   */
+  insurers: string | null;
 }
 
 /** The insurer each alternative manager owns, whose value its price carries beside its fee business. */
@@ -1079,24 +1084,19 @@ function crossCheckOf(ticker: string, family: PartsFamily, own: PartsOwnFigures,
   if (family === "altManager") {
     const fre = peerRange(column("priceToFre"), own.feeEarningsPerShare);
     // Every manager's P/FRE is a whole-company price over fee earnings: where a price pays for an owned insurer too (its own,
-    // or a peer's in the range), the label says so.
-    const peerInsurers = peers.filter((peer) => MANAGER_INSURERS[peer.ticker.toUpperCase()] && peer.figures.priceToFre != null).map((peer) => [peer.ticker.toUpperCase(), MANAGER_INSURERS[peer.ticker.toUpperCase()]!]);
-    const peerWords = peerInsurers.map(([t, name], i) => (i === 0 && !insurer ? `${t}'s price includes ${name}` : `${t}'s ${name}`)).join(", ");
-    const words = [insurer ? `price includes ${insurer}` : "", peerWords].filter(Boolean).join(", ");
-    const includes =
-      (insurer ? ` ${ticker}'s price pays for ${insurer} as well as its fee business, so its own price ÷ fee-related earnings is not a fee multiple.` : "") +
-      (peerInsurers.length
-        ? ` ${listWords(peerInsurers.map(([t]) => `${t}'s`))} ${peerInsurers.length === 1 ? "price pays" : "prices pay"} for ${listWords(peerInsurers.map(([, name]) => name))} as well as ${peerInsurers.length === 1 ? "its" : "their"} fee business${peerInsurers.length === 1 ? "" : "es"}: each P/FRE is a whole-company price over fee earnings, and the range is a check on the whole, not the fee business.`
-        : insurer
-          ? " The range is a check on the whole, not the fee business."
-          : "");
-    const label = words ? `P / FRE (${words})` : "P / FRE";
-    if (fre) return { method: "priceToFre", label, own: atPrice, peers, range: fre, note: `The other managers' price to fee-related earnings, lower to upper quartile of ${fre.statistics.count}.${includes}` };
+    // or a peer's in the range), one note says so, in the same words and order on every manager's page; the label stays short.
+    const carried = Object.entries(MANAGER_INSURERS)
+      .filter(([t]) => (insurer && t === ticker.toUpperCase()) || peers.some((peer) => peer.ticker.toUpperCase() === t && peer.figures.priceToFre != null))
+      .sort(([a], [b]) => a.localeCompare(b));
+    const insurers = carried.length
+      ? `${listWords(carried.map(([t, name], i) => (i === 0 ? `${t}'s price pays for ${name}` : `${t}'s for ${name}`)))}, as well as ${carried.length === 1 ? "its" : "their"} fee business${carried.length === 1 ? "" : "es"}: each P / FRE is a whole-company price over fee-related earnings, so the range checks the whole company, not the fee business alone.`
+      : null;
+    if (fre) return { method: "priceToFre", label: "P / FRE", own: atPrice, peers, range: fre, note: `The other managers' price to fee-related earnings, lower to upper quartile of ${fre.statistics.count}.`, insurers };
     const pe = peerRange(column("priceEarnings"), own.earningsPerShare);
-    if (pe) return { method: "priceEarnings", label: "P / E", own: atPrice, peers, range: pe, note: `Too few managers have a P/FRE: their P/E, lower to upper quartile of ${pe.statistics.count}.` };
-    return { method: null, label: "P / FRE", own: atPrice, peers, range: null, note: "Fewer than three other managers have a saved P/FRE or P/E: no cross-check yet." };
+    if (pe) return { method: "priceEarnings", label: "P / E", own: atPrice, peers, range: pe, note: `Too few managers have a P/FRE: their P/E, lower to upper quartile of ${pe.statistics.count}.`, insurers: null };
+    return { method: null, label: "P / FRE", own: atPrice, peers, range: null, note: "Fewer than three other managers have a saved P/FRE or P/E: no cross-check yet.", insurers: null };
   }
-  return { method: "priceToBook", label: "P / B", own: atPrice, peers, range: null, note: "No company is like Berkshire to compare with: its price to book is shown beside the parts, with no peer range." };
+  return { method: "priceToBook", label: "P / B", own: atPrice, peers, range: null, note: "No company is like Berkshire to compare with: its price to book is shown beside the parts, with no peer range.", insurers: null };
 }
 
 // ── Results ──────────────────────────────────────────────────────────────────
@@ -1627,7 +1627,7 @@ function partsMemoFacts(results: PartsResults): KindMemoFact[] {
     group: "Cross-check",
     label: crossCheck.label,
     value: `${times(own)} at the share price${crossCheck.range ? `; peers ${times(crossCheck.range.statistics.lowerQuartile)} to ${times(crossCheck.range.statistics.upperQuartile)}, ${perShare(crossCheck.range.low)} to ${perShare(crossCheck.range.high)} a share` : ""}`,
-    source: model(crossCheck.note),
+    source: model(`${crossCheck.note}${crossCheck.insurers ? ` ${crossCheck.insurers}` : ""}`),
   });
   if (feeLbo?.result?.ok) {
     const r = feeLbo.result;

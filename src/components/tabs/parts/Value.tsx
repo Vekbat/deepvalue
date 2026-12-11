@@ -11,7 +11,7 @@ import { useKindState } from "@/components/workspace/KindProvider";
 import type { PartsSettings } from "@/workspace/kinds/parts";
 import { moneyUnit, multiple, percent, perShare } from "@/workspace/format";
 import { billions, capitalize, excludedParts, excludingWords, listed, nothingParts, possessive, unvaluedParts } from "./cells";
-import { crossCheckRows, IMPLIED_COLUMNS } from "./tables";
+import { crossCheckNotes, crossCheckRows, IMPLIED_COLUMNS } from "./tables";
 import {
   axisText,
   bridgeRows,
@@ -234,7 +234,12 @@ export function PartsValue() {
         )}
       </Exhibit>
 
-      <Exhibit id="parts-cross" title={crossTitle} description="The company's own multiple against its peers', applied to its own figure: a check on the sum, not a part of it." source={`Source: the peers' saved figures on the Comps tab.${priceLine(quote)}`}>
+      <Exhibit
+        id="parts-cross"
+        title={crossTitle}
+        description="The company's own multiple against its peers', applied to its own figure: a check on the sum, not a part of it."
+        notes={crossCheckNotes(results)}
+        source={`Source: the peers' saved figures on the Comps tab.${priceLine(quote)}`}>
         <div className="max-w-[48rem]">
           <Sheet id="parts-cross" caption="The cross-check" columns={IMPLIED_COLUMNS} rows={now.cross} previousRows={before?.cross} />
         </div>

@@ -13,7 +13,7 @@ import type { KindSpec } from "@/workspace/kinds/types";
 import { perShare, percent } from "@/workspace/format";
 import type { ViewId } from "../kinds";
 import { billions, capitalize, listed, modelCell, nothingParts, possessive, unvaluedParts, valueTitle } from "./cells";
-import { GLANCE_COLUMNS, glanceRows, marketRows } from "./tables";
+import { crossCheckNotes, GLANCE_COLUMNS, glanceRows, marketRows } from "./tables";
 import { filingsLine, priceLine, useParts } from "./useParts";
 
 const COLUMNS: SheetColumn[] = [
@@ -51,7 +51,9 @@ function methodRows(results: PartsResults, ranges: ValuationRange[], quote: Mark
           ? null
           : { value, kind: "perShare" as const, source: { kind: "market" as const, source: quote.source, asOf: quote.asOf } }
         : modelCell(value, "perShare", `${range.label}: ${range.basis}.`);
-    rows.push({ key: range.id, label: range.label, cells: [cell(range.low), cell(range.mid), cell(range.high)] });
+    // The cross-check's row carries its one note, on whose prices pay for an insurer too.
+    const marks = range.method === "comps" && results.crossCheck.insurers ? { marks: ["1"] } : {};
+    rows.push({ key: range.id, label: range.label, ...marks, cells: [cell(range.low), cell(range.mid), cell(range.high)] });
   }
   return rows;
 }
@@ -115,6 +117,7 @@ export function PartsOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
             <TextButton onClick={() => onOpen("lbo")}>{tools}</TextButton>
           </>
         }
+        notes={ranges.some((range) => range.method === "comps") ? crossCheckNotes(results) : undefined}
         source={`Source: model output on the settings in each tab; the peers' multiples from their filings at their saved prices.${priceLine(quote)}`}
       >
         {unvalued.length > 0 && (

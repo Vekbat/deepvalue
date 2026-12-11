@@ -582,6 +582,9 @@ export const IMPLIED_COLUMNS: SheetColumn[] = [
 
 const BASE_WORDS: Record<string, string> = { priceToFre: "fee-related earnings per share", priceEarnings: "earnings per share", priceToBook: "book value per share" };
 
+/** The cross-check's one numbered note: whose prices pay for an owned insurer too (crossCheck.insurers), or none. */
+export const crossCheckNotes = (results: PartsResults): { mark: string; text: string }[] => (results.crossCheck.insurers ? [{ mark: "1", text: results.crossCheck.insurers }] : []);
+
 /** The cross-check: the peers' quartiles of the multiple applied to the company's own figure, beside the sum of the parts. */
 export function crossCheckRows(results: PartsResults): SheetRow[] {
   const c = results.crossCheck;
@@ -591,7 +594,7 @@ export function crossCheckRows(results: PartsResults): SheetRow[] {
     const what = `the ${r.statistics.count} peers' ${c.label}`;
     const base = BASE_WORDS[c.method] ?? "the company's figure";
     rows.push(
-      { key: "section-cross", label: /\(/.test(c.label) ? c.label.replace(/^(.*?) \((.*)\)$/, "$1 of the other managers ($2)") : `${c.label} of the other managers` },
+      { key: "section-cross", label: `${c.label} of the other managers`, ...(c.insurers ? { marks: ["1"] } : {}) },
       {
         key: "multiple",
         label: `${c.label}: quartiles`,

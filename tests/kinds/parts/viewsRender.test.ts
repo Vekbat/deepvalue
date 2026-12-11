@@ -64,13 +64,15 @@ describe("the parts views render", () => {
     for (const ticker of ["BX", "APO", "ARES", "BRK-B"]) expect(page((await partsCase(ticker)).data, "dcf"), ticker).not.toContain("Investments - Asset Management Segment");
   });
 
-  it("keep the words of each manager's cross-check label in its titles (APO: P/FRE (price includes Athene, KKR's Global Atlantic); BX: whose peers' prices include insurers)", async () => {
+  it("keep each manager's cross-check titles to one claim, the insurers in one note (design fix 6)", async () => {
     const { data } = await partsCase("APO");
     // The page's text drops apostrophes.
-    expect(page(data, "dcf")).toContain("P/FRE (price includes Athene, KKR s Global Atlantic) puts Apollo");
-    expect(page(data, "comps")).toContain("P/FRE (price includes Athene, KKR s Global Atlantic), which puts");
+    expect(page(data, "dcf")).toMatch(/Cross-check: the other managers P\/FRE puts Apollo[^.]* at \$[\d.]+ to \$[\d.]+ a share, against \$[\d.]+ for its parts/);
+    expect(page(data, "comps")).toMatch(/The other managers P\/FRE of [\d.]+x to [\d.]+x puts Apollo/);
+    expect(page(data, "dcf")).toContain("APO s price pays for Athene and KKR s for Global Atlantic, as well as their fee businesses");
     const bx = await partsCase("BX");
-    expect(page(bx.data, "dcf")).toContain("P/FRE (KKR s price includes Global Atlantic, APO s Athene) puts Blackstone");
+    expect(page(bx.data, "overview")).toContain("APO s price pays for Athene and KKR s for Global Atlantic, as well as their fee businesses");
+    for (const view of ["overview", "dcf", "comps"] as const) expect(page(bx.data, view), view).not.toMatch(/P\/FRE \(|P \/ FRE \(/);
   });
 
   it("give Berkshire its holdings and float on the fourth tab, and the managers a fee business LBO", async () => {

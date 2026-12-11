@@ -482,8 +482,9 @@ describe("the cross-check against the other managers", () => {
     expect(check.range!.statistics.median).toBe(24);
     expect(check.range!.mid).toBeCloseTo(24 * results.own.feeEarningsPerShare!, 9);
     const rows = partsSpec.footballRows(results, context, quoteAt("BX", 150));
-    // KKR's and APO's prices carry their insurers, so BX's range says so though BX owns none.
-    expect(rows.find((r) => r.id === "priceToFre")).toMatchObject({ method: "comps", label: "P / FRE (KKR's price includes Global Atlantic, APO's Athene)" });
+    // KKR's and APO's prices carry their insurers, so BX's cross-check says so in its note though BX owns none.
+    expect(rows.find((r) => r.id === "priceToFre")).toMatchObject({ method: "comps", label: "P / FRE" });
+    expect(results.crossCheck.insurers).toMatch(/^APO's price pays for Athene and KKR's for Global Atlantic, as well as their fee businesses/);
   });
 
   it("falls back to P/E where too few have a P/FRE", () => {
