@@ -37,7 +37,7 @@ import type { PeerFigures } from "@/workspace/peers";
 import type { CompsView } from "@/workspace/relative";
 import { dealRows, lboProjectionRows, lboSummaryRows, sourcesAndUsesRows, trancheRows } from "@/workspace/tables/lbo";
 import { compsImpliedTable, dealTable, peerFiguresTable, peerTable, precedentsImpliedTable } from "@/workspace/tables/relative";
-import { statementTables } from "@/workspace/tables/statements";
+import { statementTables, type StatementLines } from "@/workspace/tables/statements";
 import { evaluateWorkbook } from "./formulas";
 import {
   address,
@@ -802,14 +802,15 @@ function buildFinancials(input: WorkbookInput): SheetModel {
 
 /**
  * The three statements on one sheet, without the operating EBITDA bridge: for a bank's, insurer's, REIT's or
- * sum-of-the-parts company's workbook (export/kinds/<kind>.ts), which adds its own sheets beside it.
+ * sum-of-the-parts company's workbook (export/kinds/<kind>.ts), which adds its own sheets beside it. A kind passes the
+ * lines its statements show, as its Financials tab does (statementTables), and says in words what it leaves out.
  */
-export function buildStatementsSheet(company: WorkbookInput["company"], name: string = SHEET.financials): SheetModel {
+export function buildStatementsSheet(company: WorkbookInput["company"], name: string = SHEET.financials, lines?: StatementLines, leftOut?: string): SheetModel {
   const caveats = caveatsFor(company, []);
-  const tables = statementTables(company, "annual", caveats);
+  const tables = statementTables(company, "annual", caveats, lines);
   const sheet = createSheet(name, [46, ...new Array<number>(tables.columns.length).fill(13)]);
   sheet.frozen = { rows: 0, columns: 1 };
-  title(sheet, `Financial statements: ${company.identity.name}`, `${moneyUnit()}. Green is read from an SEC filing, italic is derived from the filings.`);
+  title(sheet, `Financial statements: ${company.identity.name}`, `${moneyUnit()}. Green is read from an SEC filing, italic is derived from the filings.${leftOut ? ` Left out: ${leftOut}.` : ""}`);
   let row = 4;
   for (const [heading, rows] of [
     ["Income statement", tables.income],

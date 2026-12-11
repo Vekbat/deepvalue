@@ -10,6 +10,7 @@ import {
   type ShareClassFiling,
 } from "../../mapping/build";
 import { displayName } from "../../companyName";
+import type { MaturityLadder } from "../../sector";
 import { kindOf } from "../../universe";
 import type { CompanyFinancials, CompanyIdentity, SourcedCashFlowStatement } from "../../model";
 import { derived } from "../../mapping/build";
@@ -32,6 +33,7 @@ import {
   type CashFlowNeeds,
   type MetaLinks,
 } from "../../mapping/cashFlowStatement";
+import { isLadderFact, LADDER_KINDS, readMaturityLadder, type LadderFiling } from "../../mapping/ladder";
 import { joinStubs, type StubJoin } from "../../mapping/successions";
 import { CLASS_AXIS, SHARE_CLASS_CONCEPTS } from "../../mapping/shareClasses";
 import { SEGMENT_PREDECESSORS, supplementsFor, type SupplementRule } from "../../mapping/supplements";
@@ -478,7 +480,38 @@ export class EdgarProvider implements FinancialsProvider {
     if (acquisition) financials.warnings.push(acquisition);
     const latestFiled = latestFiledPeriod(submissions);
     if (latestFiled) financials.source.latestFiledPeriod = latestFiled;
+    if (financials.sector && LADDER_KINDS.includes(financials.sector.kind)) {
+      financials.sector.maturityLadder = await this.readMaturityLadder(match.cik, submissions, financials);
+    }
     return financials;
+  }
+
+  /**
+   * The debt maturity ladder from the filings' own XBRL (mapping/ladder.ts): the latest annual report and the 10-Qs
+   * since, read for their maturity and debt facts only. The company facts leave out a company's own tags, which many
+   * 10-Qs use for the years after the last one they list.
+   */
+  private async readMaturityLadder(cik: string, submissions: SubmissionsJson, financials: CompanyFinancials): Promise<MaturityLadder | null> {
+    const all = filingsToRead(cik, submissions).sort((a, b) => b.filed.localeCompare(a.filed));
+    const annual = all.find((filing) => filing.form !== "10-Q");
+    const toRead = all.filter((filing) => filing === annual || (filing.form === "10-Q" && (!annual || filing.filed > annual.filed)));
+    const reader = new FilingInstanceReader(this.client);
+    const filings: LadderFiling[] = [];
+    for (const filing of toRead) {
+      const read = await reader.read(filing, isLadderFact);
+      if (read) filings.push({ accession: read.accession, form: read.form, filed: read.filed, facts: read.facts });
+    }
+    const balances = [...financials.annual.balanceSheets, ...financials.quarterly.balanceSheets, ...(financials.ltm.balanceSheet ? [financials.ltm.balanceSheet] : [])];
+    return readMaturityLadder(filings, {
+      fiscalYearEnd: financials.identity.fiscalYearEnd,
+      totalDebtAt: (date) => balances.find((sheet) => sheet.date === date && sheet.totalDebt)?.totalDebt ?? null,
+      filingNumber: (filing) => {
+        const known = financials.filings.findIndex((ref) => ref.accession === filing.accession);
+        if (known >= 0) return known;
+        financials.filings.push({ accession: filing.accession, form: filing.form, filed: filing.filed });
+        return financials.filings.length - 1;
+      },
+    });
   }
 
   /** Appends older submission pages to "recent" until it lists SUPPLEMENT_ANNUAL_FILINGS annual reports. */

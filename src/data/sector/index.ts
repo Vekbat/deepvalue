@@ -15,11 +15,13 @@ import type { CompanyKind } from "@/data/kinds";
 import type { StatementPeriod } from "@/engines/shared/financials";
 import type { BankLines } from "./bank";
 import type { InsurerLines } from "./insurer";
+import type { MaturityLadder } from "./ladder";
 import type { PartsLines, SegmentLine } from "./parts";
 import type { ReitLines } from "./reit";
 
 export type { BankLines } from "./bank";
 export type { InsurerLines } from "./insurer";
+export type { LadderRung, MaturityLadder } from "./ladder";
 export type { PartsLines, SegmentLine } from "./parts";
 export type { ReitLines } from "./reit";
 
@@ -56,6 +58,11 @@ export interface SectorBlockOf<K extends SectorKind> {
   quarterly: SectorStatement<K>[];
   /** Flows over the last twelve months; balances at the latest quarter end. Null when the filings give no quarter after the last year. */
   ltm: SectorStatement<K> | null;
+  /**
+   * The debt maturity ladder, whole from the latest filing that states one (mapping/ladder.ts), for the kinds in
+   * LADDER_KINDS. Absent for other kinds; null when no filing since the last annual report states one.
+   */
+  maturityLadder?: MaturityLadder | null;
 }
 
 export type SectorBlock = { [K in SectorKind]: SectorBlockOf<K> }[SectorKind];

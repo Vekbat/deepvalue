@@ -11,6 +11,7 @@
 // is owned by that kind's engine builder.
 // =============================================================================
 
+import type { CompanyKind } from "@/data/kinds";
 import type { CompanyFinancials, SourcedValue } from "@/data/model";
 import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
@@ -30,11 +31,16 @@ export interface KindMultiple {
   lowerIsCheaper: boolean;
 }
 
-/** A peer's figures for the comparables at its saved price: each multiple by id, and the drivers a regression reads (ROTCE, ROE). */
+/**
+ * A peer's figures for the comparables at its saved price: each multiple by id, and the drivers a regression reads (ROTCE,
+ * ROE). A peer of the subject's own kind or another non-operating kind comes from kind-peer-figures.json; an operating
+ * company among the peers (an asset manager among an insurer's) has kind "operating" and only the figures saved for it
+ * in peer-multiples.json: P/E, and P/B and dividend yield where that file has them.
+ */
 export interface KindPeerFigures {
   ticker: string;
   name: string;
-  kind: SectorKind;
+  kind: CompanyKind;
   price: number | null;
   priceAsOf: string | null;
   /** Keyed by KindMultiple id, plus any driver the kind names (e.g. "rotce"); null where the filings cannot give it. */
@@ -142,8 +148,19 @@ export interface KindSpec<Settings = unknown, Results = unknown> {
   kind: SectorKind;
   /** Labels of the two tabs whose address ids stay "dcf" and "lbo": the value tab and the kind's own tool. */
   tabs: { value: string; fourth: string };
+  /**
+   * The same two labels for one company, where they depend on it (Berkshire's fourth tab holds its holdings and float,
+   * not a fee business LBO). Omitted: every company of the kind reads `tabs`. Read through kindTabs, never directly.
+   */
+  tabsFor?(context: KindContext): { value: string; fourth: string };
   /** False until the kind is built: a company of this kind does not open. */
   built: boolean;
+  /**
+   * Base statement lines (row keys, e.g. "totalCurrentAssets", "costOfRevenue") the kind's model does not use: the
+   * mapping's warnings about them describe an operating company's statements, so the kind's overview, workbook and memo
+   * leave them out and say how many (read through kindWarnings). Omitted: every warning is shown.
+   */
+  hiddenWarningLines?: readonly string[];
   /** Companies whose saved figures the defaults are benchmarked on (the parts kind's peer groups); the loader hands them over as reference.benchmarks. */
   benchmarkTickers?: readonly string[];
   defaults(company: CompanyFinancials, quote: MarketQuote | null, context: KindContext): KindDefaults<Settings>;

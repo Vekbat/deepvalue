@@ -8,6 +8,7 @@
 // =============================================================================
 
 import "server-only";
+import type { SectorKind } from "@/data/sector";
 import type { KindPeerFigures } from "@/workspace/kinds/types";
 import file from "./kind-peer-figures.json";
 
@@ -31,6 +32,6 @@ export function kindPeerFigures(tickers: readonly string[]): Record<string, Kind
 }
 
 /** Every saved company of a kind, for a regression across the kind. */
-export function kindCompanies(kind: KindPeerFigures["kind"]): KindPeerFigures[] {
+export function kindCompanies(kind: SectorKind): KindPeerFigures[] {
   return Object.values(FILE.companies).filter((entry) => entry.kind === kind);
 }
