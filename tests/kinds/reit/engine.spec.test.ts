@@ -269,6 +269,17 @@ describe("checks and the pages' figures", () => {
     expect(wy.sources.ebitda?.source.kind === "derived" && wy.sources.ebitda.source.formula).toContain("gains on selling real estate $266m");
   });
 
+  it("says whether the derived FFO adds back the real estate's depreciation or the whole total", () => {
+    const notes = (ticker: string) => {
+      const company = spgCompany();
+      company.identity = { ...company.identity, ticker };
+      return reitSpec.defaults(company, null, bare(ticker)).notes.join(" ");
+    };
+    expect(notes("UDR")).toContain("adds back the real estate's depreciation as the filing separates it: real estate depreciation and amortization (UDR tags");
+    expect(notes("SPG")).toContain("the filing does not separate the real estate's, so the total");
+    expect(notes("SPG")).toContain("overstates FFO");
+  });
+
   it("gives memo facts in groups, and the first page P/FFO in the P/E column", () => {
     const company = spgCompany();
     const { results } = run(company, quote(180), bare("SPG", "Retail REITs"));
