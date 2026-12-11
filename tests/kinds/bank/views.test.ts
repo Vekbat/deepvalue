@@ -7,7 +7,6 @@ import type { SheetCell, SheetRow } from "@/components/ui/Sheet";
 import {
   assumptionRows,
   bankCompsView,
-  bankWarning,
   bankLinesTable,
   buildUpTable,
   capitalRows,
@@ -38,6 +37,7 @@ import { findSheet, shown, setValue } from "@/export/model";
 import { evaluateWorkbook } from "@/export/formulas";
 import { formatFigure } from "@/workspace/format";
 import { bankSpec, type BankSettings } from "@/workspace/kinds/bank";
+import { kindWarnings } from "@/workspace/kinds";
 import { BANKS, bankCase, savedPeer } from "./viewsFixture";
 
 const cases = BANKS.map(bankCase);
@@ -99,7 +99,7 @@ describe("every bank's tables", () => {
 describe("the overview's notes on the filings", () => {
   it("leave out the checks on lines a bank's value does not use, and keep the rest", () => {
     const all = cases.flatMap((c) => c.snapshot.financials.warnings);
-    const shown = all.filter(bankWarning);
+    const shown = cases.flatMap((c) => kindWarnings("bank", c.snapshot.financials.warnings).shown);
     expect(shown.some((w) => w.line === "totalCurrentAssets" || w.line === "costOfRevenue" || w.code === "operating-income-derived")).toBe(false);
     expect(shown.some((w) => w.code === "acquisition-since-year-end")).toBe(true);
     expect(shown.some((w) => w.code === "filing-supplement" && w.line === "sector:cet1Ratio")).toBe(true);

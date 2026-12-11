@@ -558,26 +558,6 @@ export function bankCompsView(results: BankResults, starting: Record<string, Kin
   };
 }
 
-/**
- * Statement lines the bank model does not use: the generic checks on them (current assets and liabilities, cost of
- * revenue, revenue's quarters, operating income, debt, capital expenditure) describe a non-financial company's
- * statements, so the bank overview leaves them out and says how many it left out.
- */
-const NOT_USED_BY_BANKS = new Set([
-  "totalCurrentAssets",
-  "totalCurrentLiabilities",
-  "costOfRevenue",
-  "revenue",
-  "operatingIncome",
-  "totalDebt",
-  "stockBasedCompensation",
-  "depreciationAndAmortization",
-  "capitalExpenditure",
-]);
-
-/** Whether a filing warning is about a line the bank model uses (shown) or one it does not (left out). */
-export const bankWarning = (warning: { line?: string | null }): boolean => !warning.line || !NOT_USED_BY_BANKS.has(warning.line);
-
 export const PEER_COLUMNS: SheetColumn[] = [
   { key: "price", label: "Price" },
   { key: "priceToTangibleBook", label: "P / TBV" },

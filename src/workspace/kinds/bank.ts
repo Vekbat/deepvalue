@@ -1356,10 +1356,28 @@ export function bankPrecedents(deals: KindDeal[], figures: BankFigures | null): 
 
 // ── The spec ─────────────────────────────────────────────────────────────────
 
+/**
+ * Statement lines the bank model does not use: the generic checks on them (current assets and liabilities, cost of
+ * revenue, revenue's quarters, operating income, debt, capital expenditure) describe a non-financial company's
+ * statements, so the bank overview leaves them out and says how many it left out (kindWarnings).
+ */
+export const NOT_USED_BY_BANKS = [
+  "totalCurrentAssets",
+  "totalCurrentLiabilities",
+  "costOfRevenue",
+  "revenue",
+  "operatingIncome",
+  "totalDebt",
+  "stockBasedCompensation",
+  "depreciationAndAmortization",
+  "capitalExpenditure",
+] as const;
+
 export const bankSpec: KindSpec<BankSettings, BankResults> = {
   kind: "bank",
   tabs: { value: "Excess return", fourth: "Capital" },
   built: true,
+  hiddenWarningLines: NOT_USED_BY_BANKS,
   defaults: bankDefaults,
   evaluate: evaluateBank,
   headline: (results) => ({ perShare: results.headline.perShare, method: results.headline.method, low: results.headline.low, high: results.headline.high }),

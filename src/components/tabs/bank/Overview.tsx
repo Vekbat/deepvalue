@@ -11,7 +11,7 @@ import { moneyUnit } from "@/workspace/format";
 import type { BankResults } from "@/workspace/kinds/bank";
 import type { KindSpec } from "@/workspace/kinds/types";
 import type { ViewId } from "../kinds";
-import { BANK_TERMS, bankWarning, keyFigureRows, modelCell, overviewNotices, plainMethod, plainRangeLabel, possessive, valueTitle, withArticle } from "./tables";
+import { BANK_TERMS, keyFigureRows, modelCell, overviewNotices, plainMethod, plainRangeLabel, possessive, valueTitle, withArticle } from "./tables";
 import { filingsLine, priceLine, useBank } from "./useBank";
 
 const COLUMNS: SheetColumn[] = [
@@ -57,7 +57,7 @@ const select = (id: string) => (): void => {
 };
 
 export function BankOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
-  const { company, quote, results, spec, context, notes, coverage, sources } = useBank();
+  const { company, quote, results, spec, context, notes, coverage, sources, warnings: filed } = useBank();
   const name = company.identity.name;
   const ranges = useMemo(() => (spec as KindSpec<unknown, BankResults>).footballRows(results, context, quote), [spec, results, context, quote]);
   const [hidden, setHidden] = useState<ValuationMethod[]>([]);
@@ -80,8 +80,8 @@ export function BankOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
   const review = coverage?.review ?? null;
   const { banner, failed } = overviewNotices(results, checks, review);
   const passed = checks.filter((check) => check.ok);
-  const used = company.warnings.filter(bankWarning);
-  const leftOut = company.warnings.length - used.length;
+  const used = filed.shown;
+  const leftOut = filed.leftOut.length;
   const warnings = used.filter((warning) => warning.severity === "warning");
   const info = used.filter((warning) => warning.severity === "info" && !warning.code.endsWith("-not-possible"));
   const count = failed.length + warnings.length + info.length + notes.length + results.notes.length + (review ? 1 : 0) + (results.headline.fellBack ? 1 : 0) + (banner ? 1 : 0);
