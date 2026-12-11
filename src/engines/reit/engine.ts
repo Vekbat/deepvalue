@@ -1,0 +1,233 @@
+// =============================================================================
+// REIT VALUATION
+// Everything the REIT pages show, from one period's figures and the settings:
+// FFO and AFFO with their bridges, net asset value and the cap rate the price
+// implies, the FFO dividend discount, P/FFO, P/AFFO, EV/EBITDA, P/NAV and the
+// dividend yield against peers and deals, and the Cap rate tab's grids,
+// leverage and debt ladder. Pure: no clock, no network, no I/O.
+// =============================================================================
+
+import { leverage, maturityLadder, type Leverage, type MaturityLadder } from "./balance";
+import { dividendDiscount, type DividendDiscountResult } from "./dividendDiscount";
+import { adjustedFundsFromOperations, fundsFromOperations, perShareAndUnit, type AffoResult, type FfoResult } from "./ffo";
+import { impliedCapRate, navClaims, navGrid, netAssetValue, stepsAround, type NavClaims, type NavGrid, type NavResult } from "./nav";
+import { capRateRange, enterpriseRange, peerRange, yieldRange, type PeerRange } from "./relative";
+import { finite, type DebtMaturities, type ReitFigures } from "./types";
+
+/** The Cap rate tab's grid: cap rates 25 basis points apart, two steps either side (±50bp); NOI growth a point either side. */
+export const CAP_RATE_STEP = 0.0025;
+export const CAP_RATE_STEPS = 2;
+export const GROWTH_STEP = 0.01;
+export const GROWTH_STEPS = 1;
+/** The NAV's range on the football field: the cap rate 50 basis points either side. */
+export const NAV_RANGE_STEP = 0.005;
+
+export interface ReitAssumptions {
+  /** Applied to next year's NOI. */
+  capRate: number;
+  /** NOI growth into next year (the NAV) and FFO growth in the dividend discount's forecast years. */
+  noiGrowth: number;
+  /** Recurring capital expenditure as a share of NOI, where a filing does not tag it. */
+  recurringCapexShare: number;
+  costOfEquity: number;
+  /** FFO growth in each of the dividend discount's forecast years. */
+  dividendGrowth: number;
+  forecastYears: number;
+  terminalGrowth: number;
+  /** Dividends ÷ FFO held through the dividend discount; null to use today's. */
+  payoutRatio: number | null;
+}
+
+/** A peer's saved figures by multiple id (and the drivers), as the comparables read them. */
+export interface PeerFigures {
+  ticker: string;
+  figures: Record<string, number | null>;
+}
+
+export interface ReitValuationInputs {
+  figures: ReitFigures;
+  /** NOI and FFO growth over the last fiscal year, for the comparables' regressions; null where not filed. */
+  trailing: TrailingGrowth;
+  maturities: DebtMaturities;
+  price: number | null;
+  assumptions: ReitAssumptions;
+  peers: PeerFigures[];
+  /** REIT deals' multiples by id (capRate, priceToFfo). */
+  deals: Record<string, number>[];
+}
+
+/** The multiples and drivers a REIT carries at a price: the ids of the comparables tab and the peer file. */
+export interface ReitMultiples {
+  priceToFfo: number | null;
+  priceToAffo: number | null;
+  impliedCapRate: number | null;
+  dividendYield: number | null;
+  priceToNav: number | null;
+  evToEbitda: number | null;
+  // Drivers a regression reads.
+  noiGrowth: number | null;
+  ffoGrowth: number | null;
+  debtToGrossAssets: number | null;
+  netDebtToEbitda: number | null;
+  /** Dividends ÷ FFO per share. */
+  payoutRatio: number | null;
+  /** Dividends ÷ AFFO per share. */
+  affoPayoutRatio: number | null;
+}
+
+export interface ReitComps {
+  peers: PeerFigures[];
+  priceToFfo: PeerRange | null;
+  priceToAffo: PeerRange | null;
+  evToEbitda: PeerRange | null;
+  priceToNav: PeerRange | null;
+  dividendYield: PeerRange | null;
+  /** NAV per share at the peers' implied cap rates. */
+  impliedCapRate: PeerRange | null;
+}
+
+export interface ReitPrecedents {
+  deals: number;
+  /** NAV per share at the deals' cap rates. */
+  capRate: PeerRange | null;
+  priceToFfo: PeerRange | null;
+}
+
+export interface ReitValuation {
+  ffo: FfoResult;
+  affo: AffoResult;
+  perShare: { ffo: number | null; affo: number | null; dividends: number | null; nav: number | null; sharesAndUnits: number | null };
+  claims: NavClaims | null;
+  claimsReason: string | null;
+  nav: NavResult;
+  /** NAV at the cap rate 50bp above and below. */
+  navRange: { low: number | null; high: number | null };
+  impliedCapRate: number | null;
+  /** Debt + preferred + other noncontrolling interests − cash: what ranks ahead of the common in enterprise value. */
+  claimsAhead: number | null;
+  multiples: ReitMultiples;
+  dividendDiscount: DividendDiscountResult;
+  /** Payout used by the dividend discount, and today's. */
+  payout: { used: number | null; today: number | null };
+  capRate: {
+    /** NAV per share at the cap rate ±50bp in 25bp steps, at the NOI growth assumed. */
+    byCapRate: { capRate: number; perShare: number | null }[];
+    /** NAV per share by NOI growth (rows) and cap rate (columns). */
+    grid: NavGrid;
+    leverage: Leverage;
+    maturities: MaturityLadder;
+  };
+  comps: ReitComps;
+  precedents: ReitPrecedents;
+}
+
+/** Growth over the last fiscal year against the one before. */
+export interface TrailingGrowth {
+  noiGrowth: number | null;
+  ffoGrowth: number | null;
+}
+
+/** Growth from one figure to the next; null unless both are known and the first is positive. */
+export const growthOf = (now: number | null | undefined, before: number | null | undefined): number | null => (finite(now) && finite(before) && before > 0 ? now / before - 1 : null);
+
+const ratio = (a: number | null | undefined, b: number | null | undefined): number | null => (finite(a) && finite(b) && b > 0 ? a / b : null);
+
+/** The multiples and drivers at a price; NAV at the cap rate and growth given. Also what a REIT contributes as a peer. */
+export function reitMultiples(
+  figures: ReitFigures,
+  trailing: TrailingGrowth,
+  price: number | null,
+  assumptions: Pick<ReitAssumptions, "capRate" | "noiGrowth" | "recurringCapexShare">,
+): ReitMultiples {
+  const ffo = fundsFromOperations(figures);
+  const affo = adjustedFundsFromOperations(ffo.ffo, figures, assumptions.recurringCapexShare);
+  const { claims } = navClaims(figures);
+  const nav = netAssetValue(figures.noi, claims, assumptions.capRate, assumptions.noiGrowth);
+  const ffoPs = perShareAndUnit(ffo.ffo, figures.shares, figures.partnershipUnits);
+  const affoPs = perShareAndUnit(affo.affo, figures.shares, figures.partnershipUnits);
+  const dps = figures.dividendsPerShare;
+  const claimsAhead = claims ? claims.debt + claims.preferred + claims.otherNoncontrolling - claims.cash : null;
+  const ev = finite(price) && price > 0 && claims && claimsAhead !== null ? price * claims.sharesAndUnits + claimsAhead : null;
+  const lev = leverage(figures);
+  return {
+    priceToFfo: ratio(price, ffoPs),
+    priceToAffo: ratio(price, affoPs),
+    impliedCapRate: impliedCapRate(figures.noi, claims, price),
+    dividendYield: finite(dps) && dps > 0 ? ratio(dps, price) : null,
+    priceToNav: ratio(price, nav.perShare),
+    evToEbitda: ratio(ev, figures.ebitda),
+    noiGrowth: trailing.noiGrowth,
+    ffoGrowth: trailing.ffoGrowth,
+    debtToGrossAssets: lev.debtToGrossAssets,
+    netDebtToEbitda: lev.netDebtToEbitda,
+    payoutRatio: finite(dps) && dps > 0 ? ratio(dps, ffoPs) : null,
+    affoPayoutRatio: finite(dps) && dps > 0 ? ratio(dps, affoPs) : null,
+  };
+}
+
+export function valueReit(inputs: ReitValuationInputs): ReitValuation {
+  const { figures, assumptions: a, price } = inputs;
+  const ffo = fundsFromOperations(figures);
+  const affo = adjustedFundsFromOperations(ffo.ffo, figures, a.recurringCapexShare);
+  const { claims, reason: claimsReason } = navClaims(figures);
+  const nav = netAssetValue(figures.noi, claims, a.capRate, a.noiGrowth);
+  const navAt = (capRate: number): number | null => (capRate > 0 ? netAssetValue(figures.noi, claims, capRate, a.noiGrowth).perShare : null);
+  const ffoPs = perShareAndUnit(ffo.ffo, figures.shares, figures.partnershipUnits);
+  const affoPs = perShareAndUnit(affo.affo, figures.shares, figures.partnershipUnits);
+  const dps = finite(figures.dividendsPerShare) && figures.dividendsPerShare > 0 ? figures.dividendsPerShare : null;
+  const payoutToday = dps !== null ? ratio(dps, ffoPs) : null;
+  const payoutUsed = a.payoutRatio ?? payoutToday;
+  const claimsAhead = claims ? claims.debt + claims.preferred + claims.otherNoncontrolling - claims.cash : null;
+
+  const ddm = dividendDiscount({
+    ffoPerShare: ffoPs,
+    payoutRatio: payoutUsed,
+    growth: a.dividendGrowth,
+    years: a.forecastYears,
+    terminalGrowth: a.terminalGrowth,
+    costOfEquity: a.costOfEquity,
+  });
+
+  const capRates = stepsAround(a.capRate, CAP_RATE_STEP, CAP_RATE_STEPS);
+  const growths = stepsAround(a.noiGrowth, GROWTH_STEP, GROWTH_STEPS);
+
+  const column = (id: string) => inputs.peers.map((peer) => peer.figures[id] ?? null);
+  const comps: ReitComps = {
+    peers: inputs.peers,
+    priceToFfo: peerRange(column("priceToFfo"), ffoPs),
+    priceToAffo: peerRange(column("priceToAffo"), affoPs),
+    evToEbitda: enterpriseRange(column("evToEbitda"), figures.ebitda, claimsAhead, claims?.sharesAndUnits ?? null),
+    priceToNav: peerRange(column("priceToNav"), nav.perShare),
+    dividendYield: yieldRange(column("dividendYield"), dps),
+    impliedCapRate: capRateRange(column("impliedCapRate"), navAt),
+  };
+  const deal = (id: string) => inputs.deals.map((multiples) => multiples[id] ?? null);
+  const precedents: ReitPrecedents = {
+    deals: inputs.deals.length,
+    capRate: capRateRange(deal("capRate"), navAt),
+    priceToFfo: peerRange(deal("priceToFfo"), ffoPs),
+  };
+
+  return {
+    ffo,
+    affo,
+    perShare: { ffo: ffoPs, affo: affoPs, dividends: dps, nav: nav.perShare, sharesAndUnits: claims?.sharesAndUnits ?? null },
+    claims,
+    claimsReason,
+    nav,
+    navRange: { low: navAt(a.capRate + NAV_RANGE_STEP), high: navAt(a.capRate - NAV_RANGE_STEP) },
+    impliedCapRate: impliedCapRate(figures.noi, claims, price),
+    claimsAhead,
+    multiples: reitMultiples(figures, inputs.trailing, price, a),
+    dividendDiscount: ddm,
+    payout: { used: payoutUsed, today: payoutToday },
+    capRate: {
+      byCapRate: capRates.map((capRate) => ({ capRate, perShare: navAt(capRate) })),
+      grid: navGrid(figures.noi, claims, capRates, growths),
+      leverage: leverage(figures),
+      maturities: maturityLadder(inputs.maturities, figures.totalDebt),
+    },
+    comps,
+    precedents,
+  };
+}

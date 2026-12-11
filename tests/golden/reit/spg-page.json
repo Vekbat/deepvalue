@@ -1,0 +1,374 @@
+{
+  "headline": {
+    "perShare": 142.03591384653797,
+    "method": "Net asset value",
+    "low": 127.50294471739588,
+    "high": 158.99104449720366
+  },
+  "football": [
+    {
+      "id": "market",
+      "method": "market",
+      "label": "52-week trading range",
+      "basis": "Low to high",
+      "low": 150,
+      "mid": null,
+      "high": 195
+    },
+    {
+      "id": "nav",
+      "method": "dcf",
+      "label": "Net asset value",
+      "basis": "Cap rate 7.00% to 6.00% on next year's NOI",
+      "low": 127.50294471739588,
+      "mid": 142.03591384653797,
+      "high": 158.99104449720366
+    },
+    {
+      "id": "dividendDiscount",
+      "method": "dcf",
+      "label": "FFO dividend discount",
+      "basis": "Cost of equity 9.8% to 7.8%",
+      "low": 119.77244772447716,
+      "mid": 138.73278454962787,
+      "high": 164.82508933609165
+    }
+  ],
+  "memo": [
+    {
+      "group": "Valuation",
+      "label": "Method",
+      "value": "Net asset value"
+    },
+    {
+      "group": "Valuation",
+      "label": "Value per share",
+      "value": "$142.04 ($127.50 to $158.99)",
+      "source": {
+        "kind": "model",
+        "formula": "Net asset value, at the settings shown"
+      }
+    },
+    {
+      "group": "Valuation",
+      "label": "Property type",
+      "value": "Retail"
+    },
+    {
+      "group": "Valuation",
+      "label": "Cap rate the price implies",
+      "value": "5.34%",
+      "source": {
+        "kind": "model",
+        "formula": "In-place NOI ÷ (market value of shares and units − everything but the operating properties, net)"
+      }
+    },
+    {
+      "group": "Valuation",
+      "label": "Price to FFO",
+      "value": "17.6x",
+      "source": {
+        "kind": "derived",
+        "formula": "Share price ÷ FFO per share and unit"
+      }
+    },
+    {
+      "group": "Valuation",
+      "label": "Price to AFFO (approximate)",
+      "value": "20.9x",
+      "source": {
+        "kind": "derived",
+        "formula": "Share price ÷ AFFO per share and unit"
+      }
+    },
+    {
+      "group": "Valuation",
+      "label": "FFO dividend discount",
+      "value": "$138.73",
+      "source": {
+        "kind": "model",
+        "formula": "Dividends at 83.6% of FFO, FFO growing 2.5% for 5 years then 2.5%, at a 8.82% cost of equity"
+      }
+    },
+    {
+      "group": "Earnings",
+      "label": "Net operating income (FY2025)",
+      "value": "$4.9bn",
+      "source": {
+        "kind": "reported",
+        "tag": "spg:NetOperatingIncome",
+        "form": "10-K",
+        "filed": "2026-02-25",
+        "accession": "0001104659-26-019419",
+        "url": "https://www.sec.gov/Archives/edgar/data/1063761/000110465926019419/",
+        "start": "2025-01-01",
+        "end": "2025-12-31"
+      }
+    },
+    {
+      "group": "Earnings",
+      "label": "FFO (FY2025)",
+      "value": "$3.9bn, $10.22 a share and unit",
+      "source": {
+        "kind": "derived",
+        "formula": "Net income to common + real estate depreciation − gains on sale + impairments + the units' share (Nareit)"
+      }
+    },
+    {
+      "group": "Earnings",
+      "label": "FFO per share as reported",
+      "value": "$12.34 (ours $10.22)"
+    },
+    {
+      "group": "Earnings",
+      "label": "AFFO, approximate (FY2025)",
+      "value": "$3.3bn, $8.60 a share and unit",
+      "source": {
+        "kind": "derived",
+        "formula": "FFO − straight-line rent − recurring capital expenditure at 12% of NOI"
+      }
+    },
+    {
+      "group": "Earnings",
+      "label": "Dividend payout",
+      "value": "83.6% of FFO, 99.4% of AFFO",
+      "source": {
+        "kind": "derived",
+        "formula": "Dividends per share ÷ FFO (AFFO) per share and unit"
+      }
+    },
+    {
+      "group": "Balance sheet",
+      "label": "Net debt to EBITDA",
+      "value": "6.0x",
+      "source": {
+        "kind": "derived",
+        "formula": "(Debt − cash) ÷ EBITDA for real estate"
+      }
+    },
+    {
+      "group": "Balance sheet",
+      "label": "Debt to gross assets",
+      "value": "46.4%",
+      "source": {
+        "kind": "derived",
+        "formula": "Debt ÷ (total assets + accumulated depreciation)"
+      }
+    },
+    {
+      "group": "Balance sheet",
+      "label": "Debt due within two years",
+      "value": "34.4% of $28.6bn principal",
+      "source": {
+        "kind": "derived",
+        "formula": "Principal maturing in years 1 and 2 ÷ all principal in the debt note's table"
+      }
+    },
+    {
+      "group": "Assumptions",
+      "label": "Cap rate",
+      "value": "6.50%"
+    },
+    {
+      "group": "Assumptions",
+      "label": "NOI growth into next year",
+      "value": "2.5%"
+    },
+    {
+      "group": "Assumptions",
+      "label": "Cost of equity",
+      "value": "8.82%"
+    }
+  ],
+  "share": {
+    "priceEarnings": 17.60877842396755,
+    "priceToBook": 11.327857894348814,
+    "dividendYield": 0.0475,
+    "returnOnEquity": 1.1461880360353571
+  },
+  "peer": {
+    "priceToFfo": 17.60877842396755,
+    "priceToAffo": 20.927981375548303,
+    "impliedCapRate": 0.053442708650360854,
+    "dividendYield": 0.0475,
+    "priceToNav": 1.2672851191317722,
+    "evToEbitda": 21.040273883001483,
+    "noiGrowth": 0.06218772787571325,
+    "ffoGrowth": -0.04257715230900605,
+    "debtToGrossAssets": 0.46372718290357523,
+    "netDebtToEbitda": 5.9991555513156865,
+    "payoutRatio": 0.8364169751384586,
+    "affoPayoutRatio": 0.9940791153385444
+  },
+  "filing": [
+    {
+      "id": "rentalRevenue",
+      "read": {
+        "value": 5839160000,
+        "source": {
+          "kind": "reported",
+          "taxonomy": "us-gaap",
+          "tag": "OperatingLeaseLeaseIncome",
+          "filing": 16,
+          "start": "2025-01-01",
+          "end": "2025-12-31"
+        }
+      }
+    },
+    {
+      "id": "netOperatingIncome",
+      "read": {
+        "value": 4914715000,
+        "source": {
+          "kind": "reported",
+          "taxonomy": "spg",
+          "tag": "NetOperatingIncome",
+          "filing": 16,
+          "start": "2025-01-01",
+          "end": "2025-12-31"
+        }
+      }
+    },
+    {
+      "id": "realEstateDepreciation",
+      "read": {
+        "value": 1426423000,
+        "source": {
+          "kind": "reported",
+          "taxonomy": "us-gaap",
+          "tag": "DepreciationAndAmortization",
+          "filing": 16,
+          "start": "2025-01-01",
+          "end": "2025-12-31",
+          "note": "All depreciation and amortization: no real-estate-only tag"
+        }
+      }
+    },
+    {
+      "id": "gainsOnSale",
+      "read": {
+        "value": 2887460000,
+        "source": {
+          "kind": "reported",
+          "taxonomy": "spg",
+          "tag": "AcquisitionOfControllingInterestSaleOrDisposalOfOrRecoveryOnAssetsAndInterestsInUnconsolidatedEntitiesGainOrLossAndImpairmentNet",
+          "filing": 16,
+          "start": "2025-01-01",
+          "end": "2025-12-31",
+          "note": "Gains net of impairments"
+        }
+      }
+    },
+    {
+      "id": "netIncomeToCommon",
+      "read": {
+        "value": 4624275000,
+        "source": {
+          "kind": "reported",
+          "taxonomy": "us-gaap",
+          "tag": "NetIncomeLossAvailableToCommonStockholdersBasic",
+          "filing": 16,
+          "start": "2025-01-01",
+          "end": "2025-12-31"
+        }
+      }
+    },
+    {
+      "id": "ffoPerShare",
+      "read": {
+        "value": 10.22217417166199,
+        "source": {
+          "kind": "derived",
+          "formula": "Nareit FFO $3.9bn ÷ 380.9m shares and units at the year end; the filing reports $12.34"
+        }
+      }
+    },
+    {
+      "id": "sharesAndUnits",
+      "read": {
+        "value": 380913584,
+        "source": {
+          "kind": "derived",
+          "formula": "Shares outstanding 325.22m + operating partnership units held by others 55.69m"
+        }
+      }
+    },
+    {
+      "id": "totalDebt",
+      "read": {
+        "value": 28430175000,
+        "source": {
+          "kind": "derived",
+          "formula": "Short-term debt + long-term debt"
+        }
+      }
+    },
+    {
+      "id": "realEstateAtCost",
+      "read": {
+        "value": 50946067000,
+        "source": {
+          "kind": "reported",
+          "taxonomy": "us-gaap",
+          "tag": "RealEstateInvestmentPropertyAtCost",
+          "filing": 16,
+          "end": "2025-12-31"
+        }
+      }
+    },
+    {
+      "id": "cash",
+      "read": {
+        "value": 823147000,
+        "source": {
+          "kind": "reported",
+          "taxonomy": "us-gaap",
+          "tag": "CashAndCashEquivalentsAtCarryingValue",
+          "filing": 17,
+          "end": "2025-12-31"
+        }
+      }
+    },
+    {
+      "id": "preferredStock",
+      "read": {
+        "value": 39847000,
+        "source": {
+          "kind": "reported",
+          "taxonomy": "us-gaap",
+          "tag": "PreferredStockLiquidationPreferenceValue",
+          "filing": 16,
+          "end": "2025-12-31",
+          "note": "Series J"
+        }
+      }
+    },
+    {
+      "id": "dividendsDeclaredPerShare",
+      "read": {
+        "value": 8.55,
+        "source": {
+          "kind": "reported",
+          "taxonomy": "us-gaap",
+          "tag": "CommonStockDividendsPerShareCashPaid",
+          "filing": 16,
+          "start": "2025-01-01",
+          "end": "2025-12-31"
+        }
+      }
+    },
+    {
+      "id": "totalAssets",
+      "read": {
+        "value": 40606466000,
+        "source": {
+          "kind": "reported",
+          "taxonomy": "us-gaap",
+          "tag": "Assets",
+          "filing": 17,
+          "end": "2025-12-31"
+        }
+      }
+    }
+  ]
+}

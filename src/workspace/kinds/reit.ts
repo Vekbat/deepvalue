@@ -1,24 +1,852 @@
-// The reit spec: starting assumptions, valuation, headline and checks (owned by the reit engine builder).
+// =============================================================================
+// THE REIT SPEC
+// A real estate investment trust is valued on its net asset value (runbook
+// section 9, "REITs"): next year's NOI at a cap rate, plus development, cash
+// and other assets at book, less debt, other liabilities, preferred and other
+// noncontrolling interests, per share and operating partnership unit. Beside
+// it: P/FFO, P/AFFO, EV/EBITDA, P/NAV and the implied cap rate against peers,
+// an FFO dividend discount, and the Cap rate tab (NAV by cap rate and NOI
+// growth, leverage, the debt ladder). Towers, data centres, IRM and WY lead
+// with EV/EBITDA against peers (P/AFFO where too few peers have one), NAV
+// beside. The figures are read from the REIT lines (data/sector/reit.ts) and
+// the base statements; the arithmetic is the REIT engine's (engines/reit).
+// Pure.
+// =============================================================================
 
-import type { KindSpec } from "./types";
+import type { CompanyFinancials, SourcedBalanceSheet, SourcedIncomeStatement, SourcedValue } from "@/data/model";
+import type { MarketQuote } from "@/data/providers/types";
+import { sectorOf, type SectorStatement } from "@/data/sector";
+import { universeEntry } from "@/data/universe";
+import type { ValuationRange } from "@/engines/football/engine";
+import {
+  dividendDiscount,
+  finite,
+  fundsFromOperations,
+  growthOf,
+  median,
+  NAV_RANGE_STEP,
+  reitMultiples,
+  valueReit,
+  type DebtMaturities,
+  type PeerRange,
+  type ReitFigures,
+  type ReitValuation,
+  type TrailingGrowth,
+} from "@/engines/reit";
+import { figureSource, periodLabel } from "@/workspace/tables/statements";
+import { costOfEquity as capm } from "./shared";
+import type { KindCheck, KindContext, KindDefaults, KindFilingFigure, KindHeadline, KindMemoFact, KindMultiple, KindShareFigures, KindSpec } from "./types";
 
-const notBuilt = (): never => {
-  throw new Error("The reit kind is not built yet.");
+// ── Property types: by GICS sub-industry, each with its starting points ─────
+
+export type ReitSubtype =
+  | "industrial"
+  | "multifamily"
+  | "singleFamily"
+  | "selfStorage"
+  | "retail"
+  | "netLease"
+  | "healthCare"
+  | "office"
+  | "hotel"
+  | "dataCentre"
+  | "tower"
+  | "specialized"
+  | "timber"
+  | "diversified";
+
+/** NAV leads for property REITs; EV/EBITDA against peers for towers, data centres, IRM and WY (runbook section 9). */
+export type ReitLead = "nav" | "evToEbitda";
+
+export interface SubtypeDefaults {
+  label: string;
+  /** Where peers give no implied cap rate: a conventional private-market cap rate for the property type. */
+  capRate: number;
+  /** A year's NOI growth: the property type's long-run same-store growth, not the last year's. */
+  noiGrowth: number;
+  /** Recurring capital expenditure as a share of NOI where no filing tags it (runbook section 9). */
+  recurringCapexShare: number;
+  lead: ReitLead;
+  /** Shown with the defaults: what the cap rate and the method mean for this property type. */
+  note: string;
+}
+
+/**
+ * Starting points, used only where the peers give no implied cap rate. Cap rates are the conventional private-market
+ * range for each property type; growth is the long-run same-store NOI growth the type has delivered; recurring capital
+ * expenditure is the runbook's share of NOI (storage 5%, net lease 2%, industrial 8%, residential 10%, health care
+ * 10%, retail 12%, office 20%, other 12%).
+ */
+export const SUBTYPES: Record<ReitSubtype, SubtypeDefaults> = {
+  industrial: { label: "Industrial", capRate: 0.0525, noiGrowth: 0.04, recurringCapexShare: 0.08, lead: "nav", note: "Warehouses on leases of five to seven years, re-let at market: NAV at a cap rate is how the market prices them." },
+  multifamily: { label: "Multi-family residential", capRate: 0.05, noiGrowth: 0.03, recurringCapexShare: 0.1, lead: "nav", note: "Apartments re-let every year or so: NOI follows market rents quickly, so a cap rate on next year's NOI carries most of the value." },
+  singleFamily: { label: "Single-family residential", capRate: 0.0525, noiGrowth: 0.035, recurringCapexShare: 0.1, lead: "nav", note: "Rented houses: valued as apartments are, at a cap rate on next year's NOI." },
+  selfStorage: { label: "Self-storage", capRate: 0.055, noiGrowth: 0.03, recurringCapexShare: 0.05, lead: "nav", note: "Monthly leases and little upkeep: recurring capital expenditure is the lowest of the property types." },
+  retail: { label: "Retail", capRate: 0.065, noiGrowth: 0.025, recurringCapexShare: 0.12, lead: "nav", note: "Malls and shopping centres: tenant improvements and leasing costs take a larger share of NOI than most types." },
+  netLease: { label: "Net lease", capRate: 0.0675, noiGrowth: 0.015, recurringCapexShare: 0.02, lead: "nav", note: "Single tenants on long leases who pay the property's costs: growth is the leases' escalators, capital expenditure the tenant's." },
+  healthCare: { label: "Health care", capRate: 0.0625, noiGrowth: 0.035, recurringCapexShare: 0.1, lead: "nav", note: "Senior housing, medical offices and leased hospitals: a mix of operating and triple-net income." },
+  office: { label: "Office", capRate: 0.075, noiGrowth: 0.01, recurringCapexShare: 0.2, lead: "nav", note: "Office leases cost most to renew (tenant improvements, commissions), so a fifth of NOI goes back into the buildings." },
+  hotel: { label: "Hotel and resort", capRate: 0.08, noiGrowth: 0.025, recurringCapexShare: 0.12, lead: "nav", note: "Hotels earn nightly rates, not rent: NOI moves with travel demand, so the cap rate is the highest of the property types." },
+  dataCentre: { label: "Data centre", capRate: 0.0575, noiGrowth: 0.04, recurringCapexShare: 0.12, lead: "evToEbitda", note: "Data centres sell power and connections as much as space: they trade on EV/EBITDA, with NAV shown beside." },
+  tower: { label: "Telecom tower", capRate: 0.05, noiGrowth: 0.04, recurringCapexShare: 0.12, lead: "evToEbitda", note: "Towers add tenants at little cost, so value lies in growth a cap rate on next year's NOI does not see: they trade on EV/EBITDA, with NAV shown beside." },
+  specialized: { label: "Other specialized", capRate: 0.065, noiGrowth: 0.03, recurringCapexShare: 0.12, lead: "evToEbitda", note: "A storage and services business as much as a landlord: it trades on EV/EBITDA, with NAV shown beside." },
+  timber: { label: "Timber", capRate: 0.045, noiGrowth: 0.02, recurringCapexShare: 0.12, lead: "evToEbitda", note: "Timberland earns from harvests and wood products, not rent: it trades on EV/EBITDA, and NAV on NOI is shown only beside." },
+  diversified: { label: "Diversified", capRate: 0.065, noiGrowth: 0.025, recurringCapexShare: 0.12, lead: "nav", note: "Several property types: the starting cap rate is the middle of the range." },
 };
 
-/** Replace the settings and results types with the engine's own as the kind is built. */
-export const reitSpec: KindSpec<Record<string, never>, Record<string, never>> = {
+const SUBTYPE_BY_GROUP: Record<string, ReitSubtype> = {
+  "industrial reits": "industrial",
+  "multi-family residential reits": "multifamily",
+  "single-family residential reits": "singleFamily",
+  "self-storage reits": "selfStorage",
+  "retail reits": "retail",
+  "health care reits": "healthCare",
+  "office reits": "office",
+  "hotel & resort reits": "hotel",
+  "data center reits": "dataCentre",
+  "telecom tower reits": "tower",
+  "other specialized reits": "specialized",
+  "timber reits": "timber",
+  "diversified reits": "diversified",
+};
+
+/**
+ * Where the GICS sub-industry does not name the business: Realty Income (filed under retail) and VICI (under hotels and
+ * resorts) lease whole properties to single tenants on long net leases, the tenant paying the property's costs, so
+ * their cap rates, growth and recurring capital expenditure are a net lessor's.
+ */
+const SUBTYPE_BY_TICKER: Record<string, ReitSubtype> = { O: "netLease", VICI: "netLease" };
+
+export function reitSubtype(ticker: string, group: string | null): ReitSubtype {
+  return SUBTYPE_BY_TICKER[ticker.toUpperCase()] ?? (group ? SUBTYPE_BY_GROUP[group.trim().toLowerCase()] : undefined) ?? "diversified";
+}
+
+// ── Settings ─────────────────────────────────────────────────────────────────
+
+export interface ReitSettings {
+  subtype: ReitSubtype;
+  lead: ReitLead;
+  /** Applied to next year's NOI. */
+  capRate: number;
+  /** NOI growth into next year. */
+  noiGrowth: number;
+  /** Recurring capital expenditure as a share of NOI, where a filing does not tag it. */
+  recurringCapexShare: number;
+  costOfEquity: number;
+  /** FFO growth in the dividend discount's forecast years. */
+  dividendGrowth: number;
+  forecastYears: number;
+  terminalGrowth: number;
+  /** Dividends ÷ FFO held through the dividend discount; null where no dividend is declared. */
+  payoutRatio: number | null;
+}
+
+/** The family median implied cap rate is held between these (runbook section 9). */
+export const CAP_RATE_FLOOR = 0.04;
+export const CAP_RATE_CAP = 0.1;
+/** Peers of the same property type with an implied cap rate needed before their median replaces the starting point. */
+export const MIN_CAP_RATE_PEERS = 2;
+/** The app's terminal growth (the DCF's default). */
+export const TERMINAL_GROWTH = 0.025;
+export const FORECAST_YEARS = 5;
+/** The dividend discount's range on the football field: the cost of equity a point either side. */
+export const DDM_RANGE_STEP = 0.01;
+/** The market's beta, where fewer than three peers have a measured one. */
+const MARKET_BETA = 1;
+
+// ── Reading the figures ──────────────────────────────────────────────────────
+
+type ReitStatement = SectorStatement<"reit">;
+
+/**
+ * A REIT line by name, null where absent. By name so the lines the data builder adds beside the contract's
+ * (operatingPartnershipInterest, reportedFfo, reportedFfoPerShare) are read where present and tolerated where not.
+ */
+export const reitLine = (statement: ReitStatement | null | undefined, name: string): SourcedValue | null =>
+  (statement as unknown as Record<string, SourcedValue | null | undefined> | null | undefined)?.[name] ?? null;
+
+const value = (line: SourcedValue | null | undefined): number | null => (line && finite(line.value) ? line.value : null);
+const derived = (amount: number, formula: string): SourcedValue => ({ value: amount, source: { kind: "derived", formula } });
+
+export type ReitSources = Record<keyof ReitFigures, SourcedValue | null>;
+
+export interface ReitPeriod {
+  date: string;
+  label: string;
+  isLtm: boolean;
+}
+
+export interface ReitRead {
+  period: ReitPeriod | null;
+  figures: ReitFigures;
+  /** Each figure's source (a filing's tag, or the formula that derived it), for the sources panel. */
+  sources: ReitSources;
+  /** The fiscal year before the last one's NOI and FFO, for trailing growth (the last two fiscal years compared). */
+  prior: { noi: number | null; ffo: number | null };
+  /** The last fiscal year's NOI and FFO, the other end of the trailing growth. */
+  lastYear: { noi: number | null; ffo: number | null };
+  maturities: DebtMaturities;
+  maturitySources: Record<keyof DebtMaturities, SourcedValue | null>;
+  /** FFO as the company reports it, where a filing tags it. */
+  reported: { ffo: SourcedValue | null; ffoPerShare: SourcedValue | null };
+  /** True when the company carries no REIT lines (only the base statements were read). */
+  baseOnly: boolean;
+}
+
+/** One period's figures: the REIT lines first, the base statements where a line is absent. */
+function readPeriod(sector: ReitStatement | null, income: SourcedIncomeStatement | null, balance: SourcedBalanceSheet | null): { figures: ReitFigures; sources: ReitSources } {
+  const line = (name: string) => reitLine(sector, name);
+  const rent = line("rentalRevenue");
+  const costs = line("propertyOperatingCosts");
+  const noi = line("netOperatingIncome") ?? (rent && costs ? derived(rent.value - costs.value, "Rental revenue − property operating costs") : null);
+
+  // EBITDA for real estate: the base EBITDA less gains on sale inside operating income, plus impairments inside it.
+  const baseEbitda = income?.ebitda ?? null;
+  const gainInside = value(income?.gainOnDisposal);
+  const impairmentInside = value(income?.impairmentCharges);
+  const ebitda =
+    baseEbitda && (gainInside !== null || impairmentInside !== null)
+      ? derived(baseEbitda.value - (gainInside ?? 0) + (impairmentInside ?? 0), "EBITDA − gains on disposal inside operating income + impairments inside it")
+      : baseEbitda;
+
+  const debt =
+    balance?.totalDebt ??
+    (balance?.longTermDebt || balance?.shortTermDebt ? derived((value(balance?.longTermDebt) ?? 0) + (value(balance?.shortTermDebt) ?? 0), "Long-term debt + short-term debt") : null);
+  const equity = value(balance?.totalStockholdersEquity);
+  const commonEquity = equity !== null ? derived(equity - (value(balance?.preferredStock) ?? 0), "Total stockholders' equity − preferred stock") : null;
+
+  const recurring = line("recurringCapex");
+  const sources: ReitSources = {
+    rentalRevenue: rent,
+    propertyOperatingCosts: costs,
+    noi,
+    netIncomeToCommon: line("netIncomeToCommon") ?? income?.netIncome ?? null,
+    realEstateDepreciation: line("realEstateDepreciation") ?? income?.depreciationAndAmortization ?? null,
+    gainsOnSale: line("gainsOnSale"),
+    impairments: line("impairments"),
+    netIncomeToUnits: line("netIncomeToUnits"),
+    straightLineRent: line("straightLineRent"),
+    recurringCapex: recurring ? { ...recurring, value: Math.abs(recurring.value) } : null,
+    ebitda,
+    interestExpense: income?.interestExpense ?? null,
+    dividendsPerShare: line("dividendsDeclaredPerShare"),
+    cash: balance?.cashAndCashEquivalents ?? null,
+    totalAssets: balance?.totalAssets ?? null,
+    totalLiabilities: balance?.totalLiabilities ?? null,
+    totalDebt: debt,
+    goodwill: balance?.goodwill ?? null,
+    intangibleAssets: balance?.intangibleAssets ?? null,
+    realEstateAtCost: line("realEstateAtCost"),
+    accumulatedDepreciation: line("accumulatedDepreciation"),
+    developmentAtCost: line("developmentAtCost"),
+    preferred: line("preferredStock") ?? balance?.preferredStock ?? null,
+    noncontrollingInterests: balance?.minorityInterest ?? null,
+    temporaryEquity: balance?.temporaryEquity ?? null,
+    partnershipInterest: line("operatingPartnershipInterest"),
+    commonEquity,
+    shares: line("sharesOutstanding") ?? balance?.sharesOutstanding ?? null,
+    partnershipUnits: line("operatingPartnershipUnits"),
+  };
+  const figures = Object.fromEntries(Object.entries(sources).map(([key, source]) => [key, value(source)])) as unknown as ReitFigures;
+  return { figures, sources };
+}
+
+const sameDate = <T extends { date: string }>(list: T[], date: string): T | null => list.find((item) => item.date === date) ?? null;
+
+/** A fiscal year's figures: its REIT lines with the base statements of the same date. */
+function readYear(company: CompanyFinancials, statement: ReitStatement): ReitFigures {
+  return readPeriod(statement, sameDate(company.annual.incomeStatements, statement.date), sameDate(company.annual.balanceSheets, statement.date)).figures;
+}
+
+/** The latest period's figures: the last twelve months where the REIT lines have them, else the last fiscal year. */
+export function readReit(company: CompanyFinancials): ReitRead {
+  const block = sectorOf(company.sector, "reit");
+  const annualIncome = company.annual.incomeStatements;
+  const annualBalance = company.annual.balanceSheets;
+  let sector: ReitStatement | null = null;
+  let income: SourcedIncomeStatement | null = null;
+  let balance: SourcedBalanceSheet | null = null;
+  let period: ReitPeriod | null = null;
+  if (block?.ltm) {
+    sector = block.ltm;
+    income = company.ltm.incomeStatement;
+    balance = company.ltm.balanceSheet ?? annualBalance.at(-1) ?? null;
+    period = { date: block.ltm.date, label: periodLabel(block.ltm), isLtm: true };
+  } else if (block?.annual.length) {
+    sector = block.annual.at(-1)!;
+    income = sameDate(annualIncome, sector.date) ?? annualIncome.at(-1) ?? null;
+    balance = sameDate(annualBalance, sector.date) ?? annualBalance.at(-1) ?? null;
+    period = { date: sector.date, label: periodLabel(sector), isLtm: false };
+  } else {
+    // No REIT lines: the base statements alone, so FFO can still be approximated and the page still opens.
+    income = company.ltm.incomeStatement ?? annualIncome.at(-1) ?? null;
+    balance = company.ltm.balanceSheet ?? annualBalance.at(-1) ?? null;
+    if (income) period = { date: income.date, label: periodLabel(income), isLtm: income.period === "LTM" };
+  }
+  const { figures, sources } = readPeriod(sector, income, balance);
+
+  // Dividends per share where no REIT line gives them: dividends paid over the shares (preferred dividends included).
+  if (figures.dividendsPerShare === null && finite(figures.shares) && figures.shares > 0) {
+    const flows = (period?.isLtm ? company.ltm.cashFlowStatement : null) ?? company.annual.cashFlowStatements.at(-1) ?? null;
+    const paid = value(flows?.dividendsPaid);
+    if (paid !== null && paid !== 0) {
+      sources.dividendsPerShare = derived(Math.abs(paid) / figures.shares, "Dividends paid ÷ shares outstanding (no dividend per share is filed; preferred dividends included)");
+      figures.dividendsPerShare = sources.dividendsPerShare.value;
+    }
+  }
+
+  // Trailing growth compares the last two fiscal years, whatever the latest period.
+  const growthEnds = (statement: ReitStatement | undefined) => {
+    if (!statement) return { noi: null, ffo: null };
+    const year = readYear(company, statement);
+    return { noi: year.noi, ffo: fundsFromOperations(year).ffo };
+  };
+  const prior = growthEnds(block?.annual.at(-2));
+  const lastYear = growthEnds(block?.annual.at(-1));
+
+  const maturitySources = {
+    year1: reitLine(sector, "debtMaturingYear1"),
+    year2: reitLine(sector, "debtMaturingYear2"),
+    year3: reitLine(sector, "debtMaturingYear3"),
+    year4: reitLine(sector, "debtMaturingYear4"),
+    year5: reitLine(sector, "debtMaturingYear5"),
+    after: reitLine(sector, "debtMaturingAfter"),
+  };
+  const maturities = Object.fromEntries(Object.entries(maturitySources).map(([key, source]) => [key, value(source)])) as unknown as DebtMaturities;
+  return {
+    period,
+    figures,
+    sources,
+    prior,
+    lastYear,
+    maturities,
+    maturitySources,
+    reported: { ffo: reitLine(sector, "reportedFfo"), ffoPerShare: reitLine(sector, "reportedFfoPerShare") },
+    baseOnly: !block,
+  };
+}
+
+/** NOI and FFO growth over the last fiscal year against the one before (the latest period may be the LTM). */
+const trailingOf = (read: ReitRead): TrailingGrowth => ({ noiGrowth: growthOf(read.lastYear.noi, read.prior.noi), ffoGrowth: growthOf(read.lastYear.ffo, read.prior.ffo) });
+
+// ── Defaults ─────────────────────────────────────────────────────────────────
+
+const pct = (rate: number | null | undefined, digits = 1): string => (finite(rate) ? `${(rate * 100).toFixed(digits)}%` : "n/a");
+const times = (multiple: number | null | undefined): string => (finite(multiple) ? `${multiple.toFixed(1)}x` : "n/a");
+
+/** The peers of the same property type with an implied cap rate, from the saved peer figures. */
+function familyCapRates(ticker: string, subtype: ReitSubtype, context: KindContext): { ticker: string; capRate: number }[] {
+  return Object.values(context.reference.peerFigures)
+    .filter((peer) => peer.ticker.toUpperCase() !== ticker.toUpperCase())
+    .filter((peer) => reitSubtype(peer.ticker, universeEntry(peer.ticker)?.group ?? null) === subtype)
+    .map((peer) => ({ ticker: peer.ticker, capRate: peer.figures.impliedCapRate ?? Number.NaN }))
+    .filter((peer) => finite(peer.capRate) && peer.capRate > 0);
+}
+
+export function reitDefaults(company: CompanyFinancials, quote: MarketQuote | null, context: KindContext): KindDefaults<ReitSettings> {
+  void quote;
+  const ticker = company.identity.ticker;
+  const subtype = reitSubtype(ticker, context.group);
+  const type = SUBTYPES[subtype];
+  const read = readReit(company);
+  const notes: string[] = [];
+  const fieldNotes: Record<string, string> = {};
+
+  // Cap rate: the family's median implied cap rate from peers' prices, held between 4% and 10%; else the starting point.
+  const family = familyCapRates(ticker, subtype, context);
+  let capRate = type.capRate;
+  if (family.length >= MIN_CAP_RATE_PEERS) {
+    const mid = median(family.map((peer) => peer.capRate))!;
+    capRate = Math.min(CAP_RATE_CAP, Math.max(CAP_RATE_FLOOR, mid));
+    const held = capRate !== mid ? `, held at ${pct(capRate, 2)} (the default stays between ${pct(CAP_RATE_FLOOR, 0)} and ${pct(CAP_RATE_CAP, 0)})` : "";
+    fieldNotes.capRate = `The median cap rate ${family.length} ${type.label.toLowerCase()} peers' prices imply on their in-place NOI (${family.map((peer) => `${peer.ticker} ${pct(peer.capRate, 2)}`).join(", ")}): ${pct(mid, 2)}${held}.`;
+  } else {
+    fieldNotes.capRate = `Fewer than ${MIN_CAP_RATE_PEERS} ${type.label.toLowerCase()} peers have saved figures, so the cap rate starts from the property type's conventional ${pct(type.capRate, 2)}; it moves to the peers' median implied cap rate once their figures are saved.`;
+  }
+
+  const trailingNoi = trailingOf(read).noiGrowth;
+  fieldNotes.noiGrowth = `The ${type.label.toLowerCase()} type's long-run same-store NOI growth, ${pct(type.noiGrowth)}, not the last year's${
+    trailingNoi !== null ? ` (${pct(trailingNoi)}, acquisitions and sales included)` : ""
+  }: next year's NOI is the latest twelve months' grown at it.`;
+  fieldNotes.recurringCapexShare = finite(read.figures.recurringCapex)
+    ? "Recurring capital expenditure is filed, so the filed figure is used and this share is not."
+    : `No filing tags recurring capital expenditure: ${pct(type.recurringCapexShare, 0)} of NOI, the ${type.label.toLowerCase()} default (runbook section 9). AFFO is approximate.`;
+
+  const beta = context.reference.peerBeta ?? MARKET_BETA;
+  const coe = capm(context.reference.riskFreeRate, beta, context.reference.equityRiskPremium);
+  fieldNotes.costOfEquity = `CAPM: risk-free ${pct(context.reference.riskFreeRate, 2)} + beta ${beta.toFixed(2)} × equity risk premium ${pct(context.reference.equityRiskPremium, 2)}${
+    coe.bound ? `, held at the ${coe.bound === "floor" ? "8% floor" : "14% cap"}` : ""
+  }. ${context.reference.peerBeta === null ? "Fewer than three peers have a measured beta: the market's 1.0 stands in." : `${context.reference.peerBetaBasis}.`}`;
+  fieldNotes.dividendGrowth = `FFO grows with NOI (${pct(type.noiGrowth)}) through the ${FORECAST_YEARS} forecast years at today's payout and leverage, then at ${pct(TERMINAL_GROWTH)}.`;
+
+  // Payout: today's dividends over FFO per share and unit, held.
+  const probe = valueReit({
+    figures: read.figures,
+    trailing: trailingOf(read),
+    maturities: read.maturities,
+    price: null,
+    assumptions: { capRate, noiGrowth: type.noiGrowth, recurringCapexShare: type.recurringCapexShare, costOfEquity: coe.value, dividendGrowth: type.noiGrowth, forecastYears: FORECAST_YEARS, terminalGrowth: TERMINAL_GROWTH, payoutRatio: null },
+    peers: [],
+    deals: [],
+  });
+  const payoutRatio = probe.payout.today;
+  fieldNotes.payoutRatio = payoutRatio !== null ? `Today's dividends per share over FFO per share and unit: ${pct(payoutRatio)}, held.` : "No dividend per share is filed, so the dividend discount has nothing to discount.";
+
+  notes.push(
+    type.lead === "nav"
+      ? `Valued on net asset value: next year's NOI at a cap rate, plus development, cash and other assets at book, less debt, other liabilities, preferred and other noncontrolling interests, per share and operating partnership unit. ${type.note}`
+      : `Led by EV/EBITDA against peers (P/AFFO where too few peers have an EV/EBITDA), with net asset value beside. ${type.note}`,
+  );
+  if (read.period) notes.push(`Figures are the ${read.period.isLtm ? "last twelve months'" : "last fiscal year's"} (${read.period.label}); balances are at ${read.period.date}.`);
+  if (read.baseOnly) notes.push("No REIT lines are saved for this company yet: FFO is approximated from net income and all depreciation, and NAV needs NOI, which only the REIT lines give.");
+  notes.push(
+    "FFO is derived from the consolidated lines on the Nareit definition (net income to common + real estate depreciation − gains on sale + impairments + the units' share). It leaves out the REIT's share of its joint ventures' depreciation, which no line tags, so a REIT with large joint ventures reports more FFO than this.",
+  );
+  if (!finite(read.figures.recurringCapex)) notes.push(`AFFO is approximate: recurring capital expenditure is ${pct(type.recurringCapexShare, 0)} of NOI, not a filed figure.`);
+  if (Object.keys(context.reference.peerFigures).length === 0) notes.push("No peer figures are saved yet: the comparables bars are not drawn and the cap rate starts from the property type's starting point.");
+
+  return {
+    settings: {
+      subtype,
+      lead: type.lead,
+      capRate,
+      noiGrowth: type.noiGrowth,
+      recurringCapexShare: type.recurringCapexShare,
+      costOfEquity: coe.value,
+      dividendGrowth: type.noiGrowth,
+      forecastYears: FORECAST_YEARS,
+      terminalGrowth: TERMINAL_GROWTH,
+      payoutRatio,
+    },
+    notes,
+    fieldNotes,
+  };
+}
+
+// ── Valuation ────────────────────────────────────────────────────────────────
+
+export interface ReitHeadline {
+  perShare: number | null;
+  method: string;
+  low: number | null;
+  high: number | null;
+  /** Why the method the settings name could not lead, where it could not. */
+  fellBack: string | null;
+}
+
+export interface ReitResults {
+  ticker: string;
+  subtype: ReitSubtype;
+  subtypeLabel: string;
+  settings: ReitSettings;
+  price: number | null;
+  period: ReitPeriod | null;
+  figures: ReitFigures;
+  sources: ReitSources;
+  maturitySources: ReitRead["maturitySources"];
+  valuation: ReitValuation;
+  /** The dividend discount at the cost of equity a point higher (low) and lower (high). */
+  dividendDiscountRange: { low: number | null; high: number | null };
+  /** FFO as the company reports it, where tagged, and ours per share against it. */
+  reportedFfo: { ffo: number | null; perShare: number | null; oursPerShare: number | null; gapPerShare: number | null };
+  baseOnly: boolean;
+  headline: ReitHeadline;
+}
+
+export const METHOD_LABEL = {
+  nav: "Net asset value",
+  evToEbitda: "EV/EBITDA against peers",
+  priceToAffo: "P/AFFO against peers",
+  priceToFfo: "P/FFO against peers",
+  dividendDiscount: "FFO dividend discount",
+} as const;
+
+export function evaluateReit(company: CompanyFinancials, quote: MarketQuote | null, settings: ReitSettings, context: KindContext): ReitResults {
+  const ticker = company.identity.ticker;
+  const read = readReit(company);
+  const price = quote && finite(quote.price) && quote.price > 0 ? quote.price : null;
+  const peers = Object.values(context.reference.peerFigures)
+    .filter((peer) => peer.ticker.toUpperCase() !== ticker.toUpperCase())
+    .map((peer) => ({ ticker: peer.ticker, figures: peer.figures }));
+  const deals = (context.deals ?? []).filter((deal) => deal.kind === "reit").map((deal) => deal.multiples);
+  const { subtype, lead, ...assumptions } = settings;
+  void subtype;
+  void lead;
+  const valuation = valueReit({ figures: read.figures, trailing: trailingOf(read), maturities: read.maturities, price, assumptions, peers, deals });
+  const ddmAt = (costOfEquity: number) =>
+    dividendDiscount({
+      ffoPerShare: valuation.perShare.ffo,
+      payoutRatio: valuation.payout.used,
+      growth: settings.dividendGrowth,
+      years: settings.forecastYears,
+      terminalGrowth: settings.terminalGrowth,
+      costOfEquity,
+    }).perShare;
+  const reportedPerShare = value(read.reported.ffoPerShare);
+  return {
+    ticker,
+    subtype: settings.subtype,
+    subtypeLabel: SUBTYPES[settings.subtype].label,
+    settings,
+    price,
+    period: read.period,
+    figures: read.figures,
+    sources: read.sources,
+    maturitySources: read.maturitySources,
+    valuation,
+    dividendDiscountRange: { low: ddmAt(settings.costOfEquity + DDM_RANGE_STEP), high: ddmAt(settings.costOfEquity - DDM_RANGE_STEP) },
+    reportedFfo: {
+      ffo: value(read.reported.ffo),
+      perShare: reportedPerShare,
+      oursPerShare: valuation.perShare.ffo,
+      gapPerShare: reportedPerShare !== null && valuation.perShare.ffo !== null ? valuation.perShare.ffo - reportedPerShare : null,
+    },
+    baseOnly: read.baseOnly,
+    headline: headlineOf(settings, valuation),
+  };
+}
+
+function headlineOf(settings: ReitSettings, valuation: ReitValuation): ReitHeadline {
+  const nav = valuation.nav.perShare;
+  const fromRange = (range: PeerRange, method: string, fellBack: string | null): ReitHeadline => ({ perShare: range.mid, method, low: range.low, high: range.high, fellBack });
+  const fromNav = (fellBack: string | null): ReitHeadline => ({ perShare: nav, method: METHOD_LABEL.nav, low: valuation.navRange.low, high: valuation.navRange.high, fellBack });
+  if (settings.lead === "evToEbitda") {
+    if (valuation.comps.evToEbitda) return fromRange(valuation.comps.evToEbitda, METHOD_LABEL.evToEbitda, null);
+    if (valuation.comps.priceToAffo) return fromRange(valuation.comps.priceToAffo, METHOD_LABEL.priceToAffo, "Too few peers have an EV/EBITDA: P/AFFO against peers leads.");
+    if (finite(nav)) return fromNav("Too few peers have an EV/EBITDA or a P/AFFO: net asset value leads.");
+  } else if (finite(nav)) {
+    return fromNav(null);
+  }
+  // NAV cannot be had: the peers' P/FFO, else the dividend discount.
+  const why = valuation.nav.reason ?? "Net asset value cannot be found.";
+  if (valuation.comps.priceToFfo) return fromRange(valuation.comps.priceToFfo, METHOD_LABEL.priceToFfo, `${why} P/FFO against peers leads.`);
+  const ddm = valuation.dividendDiscount.perShare;
+  if (finite(ddm)) return { perShare: ddm, method: METHOD_LABEL.dividendDiscount, low: null, high: null, fellBack: `${why} The FFO dividend discount leads.` };
+  return { perShare: null, method: METHOD_LABEL.nav, low: null, high: null, fellBack: why };
+}
+
+// ── The football field ───────────────────────────────────────────────────────
+
+const COMPS_BARS: { id: "evToEbitda" | "priceToFfo" | "priceToAffo" | "impliedCapRate" | "priceToNav"; label: string; of: string }[] = [
+  { id: "evToEbitda", label: "EV / EBITDA", of: "peers" },
+  { id: "priceToFfo", label: "P / FFO", of: "peers" },
+  { id: "priceToAffo", label: "P / AFFO", of: "peers" },
+  { id: "impliedCapRate", label: "Peers' implied cap rates", of: "peers' cap rates, NAV at each" },
+  { id: "priceToNav", label: "P / NAV", of: "peers" },
+];
+
+function reitFootballRows(results: ReitResults, context: KindContext, quote: MarketQuote | null): ValuationRange[] {
+  void context;
+  const rows: ValuationRange[] = [];
+  const ok = (low: number | null | undefined, high: number | null | undefined): boolean => finite(low) && finite(high) && high > 0;
+  const { valuation, settings } = results;
+  if (quote && ok(quote.yearLow, quote.yearHigh)) {
+    rows.push({ id: "market", method: "market", label: "52-week trading range", basis: "Low to high", low: quote.yearLow!, mid: null, high: quote.yearHigh! });
+  }
+  if (finite(valuation.nav.perShare) && ok(valuation.navRange.low, valuation.navRange.high)) {
+    rows.push({
+      id: "nav",
+      method: "dcf",
+      label: "Net asset value",
+      basis: `Cap rate ${pct(settings.capRate + NAV_RANGE_STEP, 2)} to ${pct(settings.capRate - NAV_RANGE_STEP, 2)} on next year's NOI`,
+      low: valuation.navRange.low!,
+      mid: valuation.nav.perShare,
+      high: valuation.navRange.high!,
+    });
+  }
+  const ddm = valuation.dividendDiscount.perShare;
+  if (finite(ddm) && ok(results.dividendDiscountRange.low, results.dividendDiscountRange.high)) {
+    rows.push({
+      id: "dividendDiscount",
+      method: "dcf",
+      label: "FFO dividend discount",
+      basis: `Cost of equity ${pct(settings.costOfEquity + DDM_RANGE_STEP)} to ${pct(settings.costOfEquity - DDM_RANGE_STEP)}`,
+      low: results.dividendDiscountRange.low!,
+      mid: ddm,
+      high: results.dividendDiscountRange.high!,
+    });
+  }
+  for (const bar of COMPS_BARS) {
+    const range = valuation.comps[bar.id];
+    if (range && ok(range.low, range.high)) rows.push({ id: bar.id, method: "comps", label: bar.label, basis: `Lower to upper quartile of ${range.statistics.count} ${bar.of}`, low: range.low, mid: range.mid, high: range.high });
+  }
+  if (valuation.precedents.capRate) {
+    const r = valuation.precedents.capRate;
+    rows.push({ id: "dealCapRate", method: "precedents", label: "Deal cap rates", basis: `Lower to upper quartile of ${r.statistics.count} REIT deals, NAV at each`, low: r.low, mid: r.mid, high: r.high });
+  }
+  if (valuation.precedents.priceToFfo) {
+    const r = valuation.precedents.priceToFfo;
+    rows.push({ id: "dealPriceToFfo", method: "precedents", label: "Deal P / FFO", basis: `Lower to upper quartile of ${r.statistics.count} REIT deals`, low: r.low, mid: r.mid, high: r.high });
+  }
+  return rows;
+}
+
+// ── Output checks ────────────────────────────────────────────────────────────
+
+/** NAV (and the headline) outside this band of the price is reviewed: a cap rate, NOI or a claim is likely off. */
+export const VALUE_TO_PRICE_RANGE = { low: 0.5, high: 2 } as const;
+/** An implied cap rate outside this band says NOI, the debt or the share count is wrong. */
+export const IMPLIED_CAP_RATE_RANGE = { low: 0.02, high: 0.12 } as const;
+
+function reitOutputChecks(results: ReitResults, quote: MarketQuote | null): KindCheck[] {
+  const checks: KindCheck[] = [];
+  const { valuation, settings, figures } = results;
+  const price = quote && finite(quote.price) && quote.price > 0 ? quote.price : null;
+  const nav = valuation.nav.perShare;
+  const implied = valuation.impliedCapRate;
+  const inBand = (ratio: number) => ratio >= VALUE_TO_PRICE_RANGE.low && ratio <= VALUE_TO_PRICE_RANGE.high;
+  const capDriver = implied !== null ? `: the ${pct(settings.capRate, 2)} cap rate against the ${pct(implied, 2)} the price implies on in-place NOI` : "";
+
+  if (price !== null && finite(nav)) {
+    const ratio = nav / price;
+    checks.push({
+      id: "navToPrice",
+      ok: inBand(ratio),
+      message: inBand(ratio)
+        ? `Net asset value is ${ratio.toFixed(2)}x the share price.`
+        : `Net asset value is ${ratio.toFixed(2)}x the share price, outside ${VALUE_TO_PRICE_RANGE.low}x to ${VALUE_TO_PRICE_RANGE.high}x${capDriver}.`,
+    });
+  }
+  const head = results.headline;
+  if (price !== null && finite(head.perShare) && head.method !== METHOD_LABEL.nav) {
+    const ratio = head.perShare / price;
+    const own = valuation.multiples;
+    const driver =
+      head.method === METHOD_LABEL.evToEbitda ? `: the shares trade at ${times(own.evToEbitda)} EBITDA` : head.method === METHOD_LABEL.priceToAffo ? `: the shares trade at ${times(own.priceToAffo)} AFFO` : "";
+    checks.push({
+      id: "valueToPrice",
+      ok: inBand(ratio),
+      message: inBand(ratio) ? `The headline value is ${ratio.toFixed(2)}x the share price.` : `The headline value (${head.method}) is ${ratio.toFixed(2)}x the share price, outside ${VALUE_TO_PRICE_RANGE.low}x to ${VALUE_TO_PRICE_RANGE.high}x${driver}.`,
+    });
+  }
+  if (!valuation.nav.ok) checks.push({ id: "nav", ok: false, message: `Net asset value cannot be found: ${valuation.nav.reason}` });
+  if (price !== null && finite(figures.noi) && figures.noi > 0) {
+    const sane = implied !== null && implied >= IMPLIED_CAP_RATE_RANGE.low && implied <= IMPLIED_CAP_RATE_RANGE.high;
+    checks.push({
+      id: "impliedCapRate",
+      ok: sane,
+      message: sane
+        ? `The price implies a ${pct(implied, 2)} cap rate on in-place NOI.`
+        : implied === null
+          ? "The price leaves nothing for the operating properties once the debt and other claims are paid: check the debt, NOI and the share count."
+          : `The price implies a ${pct(implied, 2)} cap rate on in-place NOI, outside ${pct(IMPLIED_CAP_RATE_RANGE.low, 0)} to ${pct(IMPLIED_CAP_RATE_RANGE.high, 0)}: check NOI, the debt and the share count.`,
+    });
+  }
+  const { ffo } = valuation.ffo;
+  const { affo } = valuation.affo;
+  if (finite(ffo) && finite(affo)) {
+    checks.push({
+      id: "affoBelowFfo",
+      ok: affo <= ffo,
+      message: affo <= ffo ? "AFFO is at or below FFO." : "AFFO is above FFO: straight-line rent is negative (cash rent above rent recognised); check its sign.",
+    });
+  }
+  if (!valuation.ffo.ok) checks.push({ id: "ffo", ok: false, message: `FFO cannot be derived: ${valuation.ffo.reason}` });
+  else if (finite(ffo) && ffo <= 0) checks.push({ id: "ffo", ok: false, message: "FFO is not positive: check depreciation and gains on sale." });
+  return checks;
+}
+
+// ── Memo facts ───────────────────────────────────────────────────────────────
+
+const money = (amount: number | null | undefined): string => {
+  if (!finite(amount)) return "n/a";
+  const abs = Math.abs(amount);
+  const sign = amount < 0 ? "−" : "";
+  return abs >= 1e9 ? `${sign}$${(abs / 1e9).toFixed(1)}bn` : abs >= 1e6 ? `${sign}$${(abs / 1e6).toFixed(0)}m` : `${sign}$${abs.toFixed(2)}`;
+};
+const perShare = (amount: number | null | undefined): string => (finite(amount) ? `$${amount.toFixed(2)}` : "n/a");
+
+function reitMemoFacts(results: ReitResults, company: CompanyFinancials): KindMemoFact[] {
+  const { valuation, settings, figures, sources, period } = results;
+  const model = (formula: string) => ({ kind: "model" as const, formula });
+  const der = (formula: string) => ({ kind: "derived" as const, formula });
+  const head = results.headline;
+  const facts: KindMemoFact[] = [
+    { group: "Valuation", label: "Method", value: `${head.method}${head.fellBack ? ` (${head.fellBack})` : ""}` },
+    { group: "Valuation", label: "Value per share", value: `${perShare(head.perShare)} (${perShare(head.low)} to ${perShare(head.high)})`, source: model(`${head.method}, at the settings shown`) },
+    { group: "Valuation", label: "Property type", value: results.subtypeLabel },
+  ];
+  if (head.method !== METHOD_LABEL.nav && finite(valuation.nav.perShare)) {
+    facts.push({
+      group: "Valuation",
+      label: "Net asset value per share",
+      value: perShare(valuation.nav.perShare),
+      source: model("Next year's NOI ÷ cap rate + development, cash and other assets − debt, other liabilities, preferred and other noncontrolling interests, ÷ shares and units"),
+    });
+  }
+  if (finite(valuation.impliedCapRate)) {
+    facts.push({ group: "Valuation", label: "Cap rate the price implies", value: pct(valuation.impliedCapRate, 2), source: model("In-place NOI ÷ (market value of shares and units − everything but the operating properties, net)") });
+  }
+  const own = valuation.multiples;
+  if (finite(own.priceToFfo)) facts.push({ group: "Valuation", label: "Price to FFO", value: times(own.priceToFfo), source: der("Share price ÷ FFO per share and unit") });
+  if (finite(own.priceToAffo)) facts.push({ group: "Valuation", label: "Price to AFFO (approximate)", value: times(own.priceToAffo), source: der("Share price ÷ AFFO per share and unit") });
+  if (finite(valuation.dividendDiscount.perShare)) {
+    facts.push({
+      group: "Valuation",
+      label: "FFO dividend discount",
+      value: perShare(valuation.dividendDiscount.perShare),
+      source: model(`Dividends at ${pct(valuation.payout.used)} of FFO, FFO growing ${pct(settings.dividendGrowth)} for ${settings.forecastYears} years then ${pct(settings.terminalGrowth)}, at a ${pct(settings.costOfEquity, 2)} cost of equity`),
+    });
+  }
+
+  const when = period ? ` (${period.label})` : "";
+  facts.push({ group: "Earnings", label: `Net operating income${when}`, value: money(figures.noi), source: figureSource(company, sources.noi, "Net operating income is not filed and cannot be derived.") });
+  if (valuation.ffo.ok) {
+    facts.push({
+      group: "Earnings",
+      label: `FFO${when}`,
+      value: `${money(valuation.ffo.ffo)}, ${perShare(valuation.perShare.ffo)} a share and unit`,
+      source: der("Net income to common + real estate depreciation − gains on sale + impairments + the units' share (Nareit)"),
+    });
+  }
+  if (finite(results.reportedFfo.perShare)) {
+    facts.push({ group: "Earnings", label: "FFO per share as reported", value: `${perShare(results.reportedFfo.perShare)} (ours ${perShare(results.reportedFfo.oursPerShare)})` });
+  }
+  if (valuation.affo.ok) {
+    facts.push({
+      group: "Earnings",
+      label: `AFFO, approximate${when}`,
+      value: `${money(valuation.affo.affo)}, ${perShare(valuation.perShare.affo)} a share and unit`,
+      source: der(
+        valuation.affo.recurringCapexBasis === "tagged"
+          ? "FFO − straight-line rent − recurring capital expenditure (filed)"
+          : `FFO − straight-line rent − recurring capital expenditure at ${pct(settings.recurringCapexShare, 0)} of NOI`,
+      ),
+    });
+  }
+  if (finite(valuation.payout.today)) {
+    facts.push({ group: "Earnings", label: "Dividend payout", value: `${pct(valuation.payout.today)} of FFO${finite(own.affoPayoutRatio) ? `, ${pct(own.affoPayoutRatio)} of AFFO` : ""}`, source: der("Dividends per share ÷ FFO (AFFO) per share and unit") });
+  }
+
+  const lev = valuation.capRate.leverage;
+  if (finite(lev.netDebtToEbitda)) facts.push({ group: "Balance sheet", label: "Net debt to EBITDA", value: times(lev.netDebtToEbitda), source: der("(Debt − cash) ÷ EBITDA for real estate") });
+  if (finite(lev.debtToGrossAssets)) facts.push({ group: "Balance sheet", label: "Debt to gross assets", value: pct(lev.debtToGrossAssets), source: der("Debt ÷ (total assets + accumulated depreciation)") });
+  const ladder = valuation.capRate.maturities;
+  if (ladder.ok && finite(ladder.dueWithinTwoYears)) {
+    facts.push({ group: "Balance sheet", label: "Debt due within two years", value: `${pct(ladder.dueWithinTwoYears)} of ${money(ladder.total)} principal`, source: der("Principal maturing in years 1 and 2 ÷ all principal in the debt note's table") });
+  }
+
+  facts.push(
+    { group: "Assumptions", label: "Cap rate", value: pct(settings.capRate, 2) },
+    { group: "Assumptions", label: "NOI growth into next year", value: pct(settings.noiGrowth) },
+    { group: "Assumptions", label: "Cost of equity", value: pct(settings.costOfEquity, 2) },
+  );
+  return facts;
+}
+
+// ── Comparables and the first page ───────────────────────────────────────────
+
+export const REIT_MULTIPLES: KindMultiple[] = [
+  { id: "priceToFfo", label: "P / FFO", unit: "x", lowerIsCheaper: true },
+  { id: "priceToAffo", label: "P / AFFO", unit: "x", lowerIsCheaper: true },
+  { id: "impliedCapRate", label: "Implied cap rate", unit: "%", lowerIsCheaper: false },
+  { id: "dividendYield", label: "Dividend yield", unit: "%", lowerIsCheaper: false },
+  { id: "priceToNav", label: "P / NAV", unit: "x", lowerIsCheaper: true },
+  // Towers, data centres, IRM and WY lead with it (runbook section 9).
+  { id: "evToEbitda", label: "EV / EBITDA", unit: "x", lowerIsCheaper: true },
+];
+
+/**
+ * A REIT's own figures at a price: the six multiples and the drivers a regression reads (trailing NOI and FFO growth,
+ * debt to gross assets, net debt to EBITDA, payout to FFO and to AFFO). P/NAV is at the property type's starting cap
+ * rate and growth, so every peer's is measured on the same footing and none on its own price.
+ */
+export function reitPeerFigures(company: CompanyFinancials, price: number | null): Record<string, number | null> {
+  const ticker = company.identity.ticker;
+  const type = SUBTYPES[reitSubtype(ticker, universeEntry(ticker)?.group ?? null)];
+  const read = readReit(company);
+  const at = finite(price) && price > 0 ? price : null;
+  return { ...reitMultiples(read.figures, trailingOf(read), at, type) };
+}
+
+function returnOnEquity(company: CompanyFinancials, results: ReitResults): number | null {
+  const income = results.figures.netIncomeToCommon;
+  const closing = results.figures.commonEquity;
+  if (!finite(income) || !finite(closing)) return null;
+  // Opening equity: the balance a year before the period's end, where there is one.
+  const end = results.period?.date ?? null;
+  const yearBefore = end ? `${Number(end.slice(0, 4)) - 1}${end.slice(4)}` : null;
+  const opening = [...company.annual.balanceSheets, ...company.quarterly.balanceSheets].find((sheet) => sheet.date === yearBefore) ?? null;
+  const openingTotal = value(opening?.totalStockholdersEquity);
+  const openingEquity = openingTotal !== null ? openingTotal - (value(opening?.preferredStock) ?? 0) : null;
+  const average = openingEquity !== null ? (openingEquity + closing) / 2 : closing;
+  return average > 0 ? income / average : null;
+}
+
+// ── The filing check's 13 figures (runbook section 5, "S3 REITs"), from the last fiscal year ──
+
+const lastYearOf = (company: CompanyFinancials): ReitStatement | null => sectorOf(company.sector, "reit")?.annual.at(-1) ?? null;
+const lineOfLastYear = (id: string, label: string): KindFilingFigure => ({ id, label, read: (company) => reitLine(lastYearOf(company), id) });
+const lastBalance = (company: CompanyFinancials) => company.annual.balanceSheets.at(-1) ?? null;
+
+/** Ours, for the year: FFO per share and unit, derived; the checker compares it with the 10-K's reported FFO per share. */
+function ffoPerShareOfLastYear(company: CompanyFinancials): SourcedValue | null {
+  const statement = lastYearOf(company);
+  if (!statement) return null;
+  const figures = readYear(company, statement);
+  const ffo = fundsFromOperations(figures);
+  const count = finite(figures.shares) && figures.shares > 0 ? figures.shares + (figures.partnershipUnits ?? 0) : null;
+  if (!finite(ffo.ffo) || count === null) return null;
+  const reportedPerShare = value(reitLine(statement, "reportedFfoPerShare"));
+  const reportedTotal = value(reitLine(statement, "reportedFfo"));
+  const against =
+    reportedPerShare !== null ? `; the filing reports ${perShare(reportedPerShare)}` : reportedTotal !== null ? `; the filing reports FFO of ${money(reportedTotal)} and no figure a share` : "";
+  return derived(ffo.ffo / count, `Nareit FFO ${money(ffo.ffo)} ÷ ${(count / 1e6).toFixed(1)}m shares and units at the year end${against}`);
+}
+
+export const REIT_FILING_FIGURES: KindFilingFigure[] = [
+  lineOfLastYear("rentalRevenue", "Rental revenue"),
+  lineOfLastYear("netOperatingIncome", "Net operating income"),
+  lineOfLastYear("realEstateDepreciation", "Real estate depreciation and amortization"),
+  lineOfLastYear("gainsOnSale", "Gains on sale of real estate"),
+  lineOfLastYear("netIncomeToCommon", "Net income to common"),
+  { id: "ffoPerShare", label: "FFO per share and unit (ours, against the reported)", read: ffoPerShareOfLastYear },
+  {
+    id: "sharesAndUnits",
+    label: "Shares plus partnership units at the year end",
+    read: (company) => {
+      const statement = lastYearOf(company);
+      const shares = reitLine(statement, "sharesOutstanding") ?? lastBalance(company)?.sharesOutstanding ?? null;
+      if (!shares) return null;
+      const units = value(reitLine(statement, "operatingPartnershipUnits"));
+      return units ? derived(shares.value + units, `Shares outstanding ${(shares.value / 1e6).toFixed(2)}m + operating partnership units held by others ${(units / 1e6).toFixed(2)}m`) : shares;
+    },
+  },
+  { id: "totalDebt", label: "Total debt", read: (company) => lastBalance(company)?.totalDebt ?? null },
+  lineOfLastYear("realEstateAtCost", "Real estate at cost"),
+  { id: "cash", label: "Cash and cash equivalents", read: (company) => lastBalance(company)?.cashAndCashEquivalents ?? null },
+  lineOfLastYear("preferredStock", "Preferred stock"),
+  lineOfLastYear("dividendsDeclaredPerShare", "Dividends declared per share"),
+  { id: "totalAssets", label: "Total assets", read: (company) => lastBalance(company)?.totalAssets ?? null },
+];
+
+// ── The spec ─────────────────────────────────────────────────────────────────
+
+export const reitSpec: KindSpec<ReitSettings, ReitResults> = {
   kind: "reit",
   tabs: { value: "Net asset value", fourth: "Cap rate" },
-  built: false,
-  defaults: notBuilt,
-  evaluate: notBuilt,
-  headline: notBuilt,
-  footballRows: notBuilt,
-  compsMultiples: [],
-  peerFigures: notBuilt,
-  outputChecks: notBuilt,
-  filingCheckFigures: [],
-  memoFacts: notBuilt,
-  shareFigures: notBuilt,
+  built: true,
+  defaults: reitDefaults,
+  evaluate: evaluateReit,
+  headline: (results): KindHeadline => ({ perShare: results.headline.perShare, method: results.headline.method, low: results.headline.low, high: results.headline.high }),
+  footballRows: reitFootballRows,
+  compsMultiples: REIT_MULTIPLES,
+  peerFigures: reitPeerFigures,
+  outputChecks: reitOutputChecks,
+  filingCheckFigures: REIT_FILING_FIGURES,
+  memoFacts: (results, company) => reitMemoFacts(results, company),
+  shareFigures: (company, results, quote): KindShareFigures => {
+    void quote;
+    const own = results.valuation.multiples;
+    const { price } = results;
+    const book = results.figures.commonEquity;
+    const shares = results.figures.shares;
+    return {
+      // The first page's P/E column carries P/FFO for a REIT: FFO, not net income, is the earnings figure REITs are priced on.
+      priceEarnings: own.priceToFfo,
+      priceToBook: finite(price) && finite(book) && finite(shares) && book > 0 && shares > 0 ? price / (book / shares) : null,
+      dividendYield: own.dividendYield,
+      returnOnEquity: returnOnEquity(company, results),
+    };
+  },
 };

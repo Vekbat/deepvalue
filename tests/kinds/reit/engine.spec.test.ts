@@ -1,0 +1,174 @@
+// The REIT spec's behaviour around the arithmetic: defaults with no quote, no peers, no beta and no deals; the
+// family cap rate held between 4% and 10%; the lead for towers, data centres, IRM and WY and its fallbacks; the
+// comparables and deal bars once there are three; a REIT with no REIT lines saved; the checks, filing figures,
+// memo facts and first-page figures. Market inputs are illustrative.
+
+import { describe, expect, it } from "vitest";
+import type { MarketQuote } from "@/data/providers/types";
+import { KindDeal } from "@/data/precedents/kinds/types";
+import { reitPeerFigures, reitSpec, reitSubtype, CAP_RATE_CAP, CAP_RATE_FLOOR, SUBTYPES } from "@/workspace/kinds/reit";
+import type { KindContext, KindPeerFigures } from "@/workspace/kinds/types";
+import { baseOnlyCompany, pldCompany, spgCompany } from "./engineFixture";
+
+const bare = (ticker = "PLD", group: string | null = "Industrial REITs"): KindContext => ({
+  ticker,
+  group,
+  deals: [],
+  reference: { riskFreeRate: 0.0501, riskFreeAsOf: "2026-12-07", equityRiskPremium: 0.0423, peerBeta: null, peerBetaBasis: "", peers: [], peerFigures: {} },
+});
+const quote = (price: number): MarketQuote => ({ ticker: "PLD", price, marketCap: null, yearLow: price * 0.8, yearHigh: price * 1.1, asOf: "2026-12-10", source: "Illustrative" });
+const peer = (ticker: string, figures: Record<string, number | null>): KindPeerFigures => ({ ticker, name: ticker, kind: "reit", price: 100, priceAsOf: "2026-12-10", figures });
+const withPeers = (context: KindContext, peers: KindPeerFigures[]): KindContext => ({ ...context, reference: { ...context.reference, peerFigures: Object.fromEntries(peers.map((p) => [p.ticker, p])) } });
+const run = (company = pldCompany(), q: MarketQuote | null = quote(125), context = bare()) => {
+  const defaults = reitSpec.defaults(company, q, context);
+  return { defaults, results: reitSpec.evaluate(company, q, defaults.settings, context) };
+};
+const deal = (id: string, capRate: number, priceToFfo: number): KindDeal => ({
+  id,
+  kind: "reit",
+  target: id,
+  acquirer: "Buyer",
+  announced: "2025-01-01",
+  filing: { cik: "0", accession: "0", form: "DEFM14A", filed: "2025-02-01", url: "" },
+  equityValue: null,
+  multiples: { capRate, priceToFfo },
+  quotes: [],
+});
+
+describe("the property types", () => {
+  it("sorts every REIT in the index by GICS sub-industry, with Realty Income and VICI as net lessors", () => {
+    expect(reitSubtype("PLD", "Industrial REITs")).toBe("industrial");
+    expect(reitSubtype("AMT", "Telecom Tower REITs")).toBe("tower");
+    expect(reitSubtype("O", "Retail REITs")).toBe("netLease");
+    expect(reitSubtype("VICI", "Hotel & Resort REITs")).toBe("netLease");
+    expect(reitSubtype("ZZZ", null)).toBe("diversified");
+    for (const type of ["tower", "dataCentre", "specialized", "timber"] as const) expect(SUBTYPES[type].lead).toBe("evToEbitda");
+    expect(SUBTYPES.office.recurringCapexShare).toBe(0.2);
+    expect(SUBTYPES.selfStorage.recurringCapexShare).toBe(0.05);
+    expect(SUBTYPES.netLease.recurringCapexShare).toBe(0.02);
+  });
+});
+
+describe("defaults", () => {
+  it("open with no quote, no peers, no beta and no deals", () => {
+    const { defaults, results } = run(pldCompany(), null);
+    expect(defaults.settings.capRate).toBe(SUBTYPES.industrial.capRate);
+    expect(defaults.settings.costOfEquity).toBeCloseTo(0.0501 + 0.0423, 12); // the market's beta of 1
+    expect(defaults.fieldNotes?.costOfEquity).toContain("the market's 1.0 stands in");
+    expect(defaults.notes.join(" ")).toContain("No peer figures are saved yet");
+    expect(results.price).toBeNull();
+    expect(results.valuation.nav.ok).toBe(true);
+    expect(results.headline.method).toBe("Net asset value");
+    expect(reitSpec.outputChecks(results, null).map((check) => check.id)).toEqual(["affoBelowFfo"]);
+    expect(reitSpec.footballRows(results, bare(), null).map((row) => row.id)).toEqual(["nav", "dividendDiscount"]);
+    expect(reitSpec.shareFigures(pldCompany(), results, null)).toMatchObject({ priceEarnings: null, priceToBook: null, dividendYield: null });
+  });
+
+  it("take the family's median implied cap rate, held between 4% and 10%, and never the company's own", () => {
+    const context = (rates: number[]) =>
+      withPeers(bare("SPG", "Retail REITs"), [
+        ...["FRT", "KIM", "REG"].slice(0, rates.length).map((t, i) => peer(t, { impliedCapRate: rates[i]! })),
+        peer("SPG", { impliedCapRate: 0.2 }),
+        peer("PLD", { impliedCapRate: 0.03 }), // industrial: not in the family
+        peer("O", { impliedCapRate: 0.09 }), // a net lessor, though filed under retail
+      ]);
+    expect(reitSpec.defaults(spgCompany(), null, context([0.06, 0.065, 0.07])).settings.capRate).toBeCloseTo(0.065, 12);
+    expect(reitSpec.defaults(spgCompany(), null, context([0.11, 0.12, 0.13])).settings.capRate).toBe(CAP_RATE_CAP);
+    expect(reitSpec.defaults(spgCompany(), null, context([0.03, 0.035])).settings.capRate).toBe(CAP_RATE_FLOOR);
+    const one = reitSpec.defaults(spgCompany(), null, context([0.06]));
+    expect(one.settings.capRate).toBe(SUBTYPES.retail.capRate);
+    expect(reitSpec.defaults(spgCompany(), null, context([0.11, 0.12, 0.13])).fieldNotes?.capRate).toContain("held at 10.00%");
+  });
+});
+
+describe("the lead", () => {
+  const tower = bare("PLD", "Telecom Tower REITs");
+
+  it("is EV/EBITDA for towers, falling to P/AFFO and then NAV, and says why", () => {
+    const none = run(pldCompany(), quote(125), tower).results;
+    expect(none.settings.lead).toBe("evToEbitda");
+    expect(none.headline).toMatchObject({ method: "Net asset value" });
+    expect(none.headline.fellBack).toContain("Too few peers");
+
+    const affoOnly = withPeers(tower, ["AMT", "CCI", "SBAC"].map((t, i) => peer(t, { priceToAffo: 20 + i, evToEbitda: null })));
+    expect(run(pldCompany(), quote(125), affoOnly).results.headline.method).toBe("P/AFFO against peers");
+
+    const full = withPeers(tower, ["AMT", "CCI", "SBAC"].map((t, i) => peer(t, { priceToAffo: 20 + i, evToEbitda: 18 + i })));
+    const { results } = run(pldCompany(), quote(125), full);
+    expect(results.headline).toMatchObject({ method: "EV/EBITDA against peers", fellBack: null });
+    expect(results.headline.perShare).toBe(results.valuation.comps.evToEbitda!.mid);
+    expect(reitSpec.outputChecks(results, quote(125)).map((check) => check.id)).toContain("valueToPrice");
+  });
+
+  it("falls from NAV to the peers' P/FFO, then the dividend discount, when there are no REIT lines", () => {
+    const company = baseOnlyCompany();
+    const alone = run(company, quote(125)).results;
+    expect(alone.baseOnly).toBe(true);
+    expect(alone.valuation.nav.ok).toBe(false);
+    expect(alone.headline.method).toBe("FFO dividend discount");
+    expect(alone.headline.fellBack).toContain("Net operating income");
+    expect(reitSpec.outputChecks(alone, quote(125)).find((check) => check.id === "nav")?.ok).toBe(false);
+
+    const peers = withPeers(bare(), ["EXR", "PSA", "CPT"].map((t, i) => peer(t, { priceToFfo: 18 + i })));
+    expect(run(company, quote(125), peers).results.headline.method).toBe("P/FFO against peers");
+  });
+});
+
+describe("comparables and deals", () => {
+  it("draw the peers' bars from three peers, not counting the company itself", () => {
+    const peers = ["FRT", "KIM", "REG"].map((t, i) => peer(t, { priceToFfo: 14 + i, priceToAffo: 17 + i, evToEbitda: 15 + i, impliedCapRate: 0.06 + 0.005 * i, priceToNav: 0.9 + 0.1 * i, dividendYield: 0.05 }));
+    const context = withPeers(bare("SPG", "Retail REITs"), [...peers, peer("SPG", { priceToFfo: 99 })]);
+    const { results } = run(spgCompany(), quote(180), context);
+    expect(results.valuation.comps.peers.map((p) => p.ticker)).toEqual(["FRT", "KIM", "REG"]);
+    const ids = reitSpec.footballRows(results, context, quote(180)).map((row) => row.id);
+    expect(ids).toEqual(["market", "nav", "dividendDiscount", "evToEbitda", "priceToFfo", "priceToAffo", "impliedCapRate", "priceToNav"]);
+  });
+
+  it("draw deal bars from three REIT deals and none from two", () => {
+    const two = { ...bare(), deals: [deal("a", 0.05, 18), deal("b", 0.055, 20)] };
+    expect(reitSpec.footballRows(run(pldCompany(), quote(125), two).results, two, quote(125)).some((row) => row.method === "precedents")).toBe(false);
+    const three = { ...bare(), deals: [deal("a", 0.05, 18), deal("b", 0.055, 20), deal("c", 0.06, 22)] };
+    const rows = reitSpec.footballRows(run(pldCompany(), quote(125), three).results, three, quote(125));
+    expect(rows.filter((row) => row.method === "precedents").map((row) => row.id)).toEqual(["dealCapRate", "dealPriceToFfo"]);
+  });
+
+  it("give every multiple and the regression's drivers as a peer, and price-free drivers without a price", () => {
+    const figures = reitPeerFigures(pldCompany(), 125);
+    for (const multiple of reitSpec.compsMultiples) expect(figures[multiple.id], multiple.id).toEqual(expect.any(Number));
+    for (const driver of ["noiGrowth", "ffoGrowth", "debtToGrossAssets", "netDebtToEbitda", "payoutRatio", "affoPayoutRatio"]) expect(figures[driver], driver).toEqual(expect.any(Number));
+    const unpriced = reitPeerFigures(pldCompany(), null);
+    expect(unpriced.priceToFfo).toBeNull();
+    expect(unpriced.debtToGrossAssets).toBe(figures.debtToGrossAssets);
+    expect(reitSpec.compsMultiples.map((m) => m.id)).toEqual(["priceToFfo", "priceToAffo", "impliedCapRate", "dividendYield", "priceToNav", "evToEbitda"]);
+  });
+});
+
+describe("checks and the pages' figures", () => {
+  it("flags NAV far from the price, and an implied cap rate outside 2% to 12%, with the driver", () => {
+    const { results } = run(pldCompany(), quote(400));
+    const checks = Object.fromEntries(reitSpec.outputChecks(results, quote(400)).map((check) => [check.id, check]));
+    expect(checks.navToPrice!.ok).toBe(false);
+    expect(checks.navToPrice!.message).toContain("the price implies on in-place NOI");
+    expect(checks.impliedCapRate!.ok).toBe(false);
+  });
+
+  it("gives the filing check its thirteen figures, each read or null", () => {
+    const company = pldCompany();
+    expect(reitSpec.filingCheckFigures).toHaveLength(13);
+    expect(new Set(reitSpec.filingCheckFigures.map((figure) => figure.id)).size).toBe(13);
+    for (const figure of reitSpec.filingCheckFigures) expect(figure.read(company), figure.id).not.toBeNull();
+    const base = baseOnlyCompany();
+    expect(reitSpec.filingCheckFigures.find((figure) => figure.id === "rentalRevenue")!.read(base)).toBeNull();
+  });
+
+  it("gives memo facts in groups, and the first page P/FFO in the P/E column", () => {
+    const company = spgCompany();
+    const { results } = run(company, quote(180), bare("SPG", "Retail REITs"));
+    const facts = reitSpec.memoFacts(results, company, quote(180));
+    expect(new Set(facts.map((fact) => fact.group))).toEqual(new Set(["Valuation", "Earnings", "Balance sheet", "Assumptions"]));
+    expect(facts.find((fact) => fact.label === "FFO per share as reported")?.value).toContain("$12.34");
+    const share = reitSpec.shareFigures(company, results, quote(180));
+    expect(share.priceEarnings).toBe(results.valuation.multiples.priceToFfo);
+    expect(share.returnOnEquity).toEqual(expect.any(Number));
+  });
+});

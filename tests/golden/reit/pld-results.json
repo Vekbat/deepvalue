@@ -1,0 +1,710 @@
+{
+  "ticker": "PLD",
+  "subtype": "industrial",
+  "subtypeLabel": "Industrial",
+  "settings": {
+    "subtype": "industrial",
+    "lead": "nav",
+    "capRate": 0.0525,
+    "noiGrowth": 0.04,
+    "recurringCapexShare": 0.08,
+    "costOfEquity": 0.08817,
+    "dividendGrowth": 0.04,
+    "forecastYears": 5,
+    "terminalGrowth": 0.025,
+    "payoutRatio": 0.7553710503657327
+  },
+  "price": 125,
+  "period": {
+    "date": "2025-12-31",
+    "label": "FY2025",
+    "isLtm": false
+  },
+  "figures": {
+    "rentalRevenue": 8158904000,
+    "propertyOperatingCosts": 1964137000,
+    "noi": 6194767000,
+    "netIncomeToCommon": 3322349000,
+    "realEstateDepreciation": 2626028000,
+    "gainsOnSale": 943562000,
+    "impairments": null,
+    "netIncomeToUnits": 81004000,
+    "straightLineRent": 691090000,
+    "recurringCapex": null,
+    "ebitda": 6983892000,
+    "interestExpense": 1002344000,
+    "dividendsPerShare": 4.04,
+    "cash": 1145647000,
+    "totalAssets": 98724256000,
+    "totalLiabilities": 40970248000,
+    "totalDebt": 35037073000,
+    "goodwill": null,
+    "intangibleAssets": 1495510000,
+    "realEstateAtCost": 95129356000,
+    "accumulatedDepreciation": 14729149000,
+    "developmentAtCost": 7907162000,
+    "preferred": 63948000,
+    "noncontrollingInterests": 4560830000,
+    "temporaryEquity": null,
+    "partnershipInterest": 1244117000,
+    "commonEquity": 53129230000,
+    "shares": 929153000,
+    "partnershipUnits": 21758000
+  },
+  "sources": {
+    "rentalRevenue": {
+      "value": 8158904000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "pld",
+        "tag": "RentalRevenue",
+        "filing": 6,
+        "start": "2025-01-01",
+        "end": "2025-12-31"
+      }
+    },
+    "propertyOperatingCosts": {
+      "value": 1964137000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "DirectCostsOfLeasedAndRentedPropertyOrEquipment",
+        "filing": 6,
+        "start": "2025-01-01",
+        "end": "2025-12-31"
+      }
+    },
+    "noi": {
+      "value": 6194767000,
+      "source": {
+        "kind": "derived",
+        "formula": "Rental revenue − rental expenses"
+      }
+    },
+    "netIncomeToCommon": {
+      "value": 3322349000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "NetIncomeLossAvailableToCommonStockholdersBasic",
+        "filing": 6,
+        "start": "2025-01-01",
+        "end": "2025-12-31"
+      }
+    },
+    "realEstateDepreciation": {
+      "value": 2626028000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "DepreciationAndAmortization",
+        "filing": 6,
+        "start": "2025-01-01",
+        "end": "2025-12-31",
+        "note": "All depreciation and amortization: no real-estate-only tag"
+      }
+    },
+    "gainsOnSale": {
+      "value": 943562000,
+      "source": {
+        "kind": "derived",
+        "formula": "pld:GainsOnDispositionsOfDevelopmentPropertiesAndLandNet + pld:GainsOnOtherDispositionsOfInvestmentsInRealEstateNet"
+      }
+    },
+    "impairments": null,
+    "netIncomeToUnits": {
+      "value": 81004000,
+      "source": {
+        "kind": "derived",
+        "formula": "NetIncomeLossAvailableToCommonStockholdersBasic at srt:ConsolidatedEntitiesAxis=srt:PartnershipInterestMember − the same for Prologis, Inc."
+      }
+    },
+    "straightLineRent": {
+      "value": 691090000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "pld",
+        "tag": "StraightLineRentsAndAmortizationOfAboveAndBelowMarketLeases",
+        "filing": 6,
+        "start": "2025-01-01",
+        "end": "2025-12-31"
+      }
+    },
+    "recurringCapex": null,
+    "ebitda": {
+      "value": 6983892000,
+      "source": {
+        "kind": "derived",
+        "formula": "Operating income + depreciation and amortization"
+      }
+    },
+    "interestExpense": {
+      "value": 1002344000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "InterestExpense",
+        "filing": 6,
+        "start": "2025-01-01",
+        "end": "2025-12-31"
+      }
+    },
+    "dividendsPerShare": {
+      "value": 4.04,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "CommonStockDividendsPerShareCashPaid",
+        "filing": 6,
+        "start": "2025-01-01",
+        "end": "2025-12-31"
+      }
+    },
+    "cash": {
+      "value": 1145647000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "CashAndCashEquivalentsAtCarryingValue",
+        "filing": 7,
+        "end": "2025-12-31"
+      }
+    },
+    "totalAssets": {
+      "value": 98724256000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "Assets",
+        "filing": 7,
+        "end": "2025-12-31"
+      }
+    },
+    "totalLiabilities": {
+      "value": 40970248000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "Liabilities",
+        "filing": 7,
+        "end": "2025-12-31"
+      }
+    },
+    "totalDebt": {
+      "value": 35037073000,
+      "source": {
+        "kind": "derived",
+        "formula": "Short-term debt + long-term debt"
+      }
+    },
+    "goodwill": null,
+    "intangibleAssets": {
+      "value": 1495510000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "FiniteLivedIntangibleAssetsNet",
+        "filing": 6,
+        "end": "2025-12-31"
+      }
+    },
+    "realEstateAtCost": {
+      "value": 95129356000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "RealEstateInvestmentPropertyAtCost",
+        "filing": 6,
+        "end": "2025-12-31"
+      }
+    },
+    "accumulatedDepreciation": {
+      "value": 14729149000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "RealEstateInvestmentPropertyAccumulatedDepreciation",
+        "filing": 6,
+        "end": "2025-12-31"
+      }
+    },
+    "developmentAtCost": {
+      "value": 7907162000,
+      "source": {
+        "kind": "derived",
+        "formula": "RealEstateInvestmentPropertyAtCost for the development portfolio including land: prestabilized + properties under development + land"
+      }
+    },
+    "preferred": {
+      "value": 63948000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "PreferredStockValue",
+        "filing": 6,
+        "end": "2025-12-31"
+      }
+    },
+    "noncontrollingInterests": {
+      "value": 4560830000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "MinorityInterest",
+        "filing": 7,
+        "end": "2025-12-31"
+      }
+    },
+    "temporaryEquity": null,
+    "partnershipInterest": {
+      "value": 1244117000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "LimitedPartnersCapitalAccount",
+        "filing": 6,
+        "end": "2025-12-31",
+        "note": "srt:ConsolidatedEntitiesAxis=srt:PartnershipInterestMember; common"
+      }
+    },
+    "commonEquity": {
+      "value": 53129230000,
+      "source": {
+        "kind": "derived",
+        "formula": "Total stockholders' equity − preferred stock"
+      }
+    },
+    "shares": {
+      "value": 929153000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "CommonStockSharesOutstanding",
+        "filing": 6,
+        "end": "2025-12-31"
+      }
+    },
+    "partnershipUnits": {
+      "value": 21758000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "PartnersCapitalAccountUnits",
+        "filing": 6,
+        "end": "2025-12-31",
+        "note": "srt:ConsolidatedEntitiesAxis=srt:PartnershipInterestMember; limited partners' common units"
+      }
+    }
+  },
+  "maturitySources": {
+    "year1": {
+      "value": 1914530000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths",
+        "filing": 6,
+        "end": "2025-12-31"
+      }
+    },
+    "year2": {
+      "value": 2087227000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearTwo",
+        "filing": 6,
+        "end": "2025-12-31"
+      }
+    },
+    "year3": {
+      "value": 2708088000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearThree",
+        "filing": 6,
+        "end": "2025-12-31"
+      }
+    },
+    "year4": {
+      "value": 3430192000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFour",
+        "filing": 6,
+        "end": "2025-12-31"
+      }
+    },
+    "year5": {
+      "value": 2883220000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFive",
+        "filing": 6,
+        "end": "2025-12-31"
+      }
+    },
+    "after": {
+      "value": 22554789000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "LongTermDebtMaturitiesRepaymentsOfPrincipalAfterYearFive",
+        "filing": 6,
+        "end": "2025-12-31"
+      }
+    }
+  },
+  "valuation": {
+    "ffo": {
+      "ok": true,
+      "reason": null,
+      "ffo": 5085819000,
+      "bridge": [
+        {
+          "id": "netIncomeToCommon",
+          "label": "Net income to common",
+          "amount": 3322349000
+        },
+        {
+          "id": "realEstateDepreciation",
+          "label": "Real estate depreciation and amortization",
+          "amount": 2626028000
+        },
+        {
+          "id": "gainsOnSale",
+          "label": "Gains on sale of real estate",
+          "amount": -943562000
+        },
+        {
+          "id": "impairments",
+          "label": "Impairments of real estate",
+          "amount": 0,
+          "note": "None filed"
+        },
+        {
+          "id": "netIncomeToUnits",
+          "label": "Operating partnership units' share",
+          "amount": 81004000
+        }
+      ]
+    },
+    "affo": {
+      "ok": true,
+      "reason": null,
+      "affo": 3899147640,
+      "recurringCapex": 495581360,
+      "recurringCapexBasis": "shareOfNoi",
+      "bridge": [
+        {
+          "id": "ffo",
+          "label": "FFO",
+          "amount": 5085819000
+        },
+        {
+          "id": "straightLineRent",
+          "label": "Straight-line rent",
+          "amount": -691090000
+        },
+        {
+          "id": "recurringCapex",
+          "label": "Recurring capital expenditure",
+          "amount": -495581360,
+          "note": "Not filed: 8% of NOI"
+        }
+      ]
+    },
+    "perShare": {
+      "ffo": 5.34836488377987,
+      "affo": 4.1004338366051085,
+      "dividends": 4.04,
+      "nav": 108.42252995385729,
+      "sharesAndUnits": 950911000
+    },
+    "claims": {
+      "developmentAtCost": 7907162000,
+      "cash": 1145647000,
+      "otherAssets": 15682892000,
+      "debt": 35037073000,
+      "otherLiabilities": 5933175000,
+      "preferred": 63948000,
+      "otherNoncontrolling": 3316713000,
+      "sharesAndUnits": 950911000,
+      "notes": {
+        "otherAssets": "Total assets − cash − real estate at cost net of depreciation − goodwill − intangibles, at book",
+        "otherLiabilities": "Total liabilities − debt, at book",
+        "otherNoncontrolling": "Noncontrolling interests and temporary equity, less the operating partnership's units held by others, at book"
+      }
+    },
+    "claimsReason": null,
+    "nav": {
+      "ok": true,
+      "reason": null,
+      "forwardNoi": 6442557680,
+      "propertyValue": 122715384380.9524,
+      "grossAssetValue": 147451085380.9524,
+      "netAssetValue": 103100176380.9524,
+      "perShare": 108.42252995385729,
+      "bridge": [
+        {
+          "id": "propertyValue",
+          "label": "Operating properties: next year's NOI ÷ cap rate",
+          "amount": 122715384380.9524
+        },
+        {
+          "id": "developmentAtCost",
+          "label": "Development at cost",
+          "amount": 7907162000
+        },
+        {
+          "id": "cash",
+          "label": "Cash",
+          "amount": 1145647000
+        },
+        {
+          "id": "otherAssets",
+          "label": "Other assets at book",
+          "amount": 15682892000
+        },
+        {
+          "id": "debt",
+          "label": "Debt at book",
+          "amount": -35037073000
+        },
+        {
+          "id": "otherLiabilities",
+          "label": "Other liabilities",
+          "amount": -5933175000
+        },
+        {
+          "id": "preferred",
+          "label": "Preferred at liquidation value",
+          "amount": -63948000
+        },
+        {
+          "id": "otherNoncontrolling",
+          "label": "Other noncontrolling interests",
+          "amount": -3316713000
+        }
+      ]
+    },
+    "navRange": {
+      "low": 97.20076157632455,
+      "high": 122.00677588455481
+    },
+    "impliedCapRate": 0.044734315578909487,
+    "claimsAhead": 37272087000,
+    "multiples": {
+      "priceToFfo": 23.371629033593212,
+      "priceToAffo": 30.484579188696735,
+      "impliedCapRate": 0.044734315578909487,
+      "dividendYield": 0.03232,
+      "priceToNav": 1.1528969122303065,
+      "evToEbitda": 22.356583120128434,
+      "noiGrowth": 0.07747820611828882,
+      "ffoGrowth": 0.0008495519631794846,
+      "debtToGrossAssets": 0.30882345928709676,
+      "netDebtToEbitda": 4.852799270091806,
+      "payoutRatio": 0.7553710503657327,
+      "affoPayoutRatio": 0.9852615993786785
+    },
+    "dividendDiscount": {
+      "ok": true,
+      "reason": null,
+      "years": [
+        {
+          "year": 1,
+          "ffoPerShare": 5.562299479131065,
+          "dividend": 4.201600000000001,
+          "discountFactor": 0.9189740573623606,
+          "presentValue": 3.861161399413695
+        },
+        {
+          "year": 2,
+          "ffoPerShare": 5.784791458296308,
+          "dividend": 4.369664000000001,
+          "discountFactor": 0.8445133181050393,
+          "presentValue": 3.6902394436441393
+        },
+        {
+          "year": 3,
+          "ffoPerShare": 6.01618311662816,
+          "dividend": 4.5444505600000005,
+          "discountFactor": 0.7760858304355377,
+          "presentValue": 3.526883686730845
+        },
+        {
+          "year": 4,
+          "ffoPerShare": 6.256830441293287,
+          "dividend": 4.726228582400001,
+          "discountFactor": 0.7132027444567831,
+          "presentValue": 3.3707591958977723
+        },
+        {
+          "year": 5,
+          "ffoPerShare": 6.507103658945018,
+          "dividend": 4.915277725696001,
+          "discountFactor": 0.6554148197954208,
+          "presentValue": 3.2215458648314903
+        }
+      ],
+      "terminalDividend": 5.038159668838401,
+      "terminalValue": 79.75557493807821,
+      "presentValueOfTerminal": 52.27298577572071,
+      "perShare": 69.94357536623866
+    },
+    "payout": {
+      "used": 0.7553710503657327,
+      "today": 0.7553710503657327
+    },
+    "capRate": {
+      "byCapRate": [
+        {
+          "capRate": 0.0475,
+          "perShare": 122.00677588455481
+        },
+        {
+          "capRate": 0.049999999999999996,
+          "perShare": 114.87504677093862
+        },
+        {
+          "capRate": 0.0525,
+          "perShare": 108.42252995385729
+        },
+        {
+          "capRate": 0.055,
+          "perShare": 102.55660557469244
+        },
+        {
+          "capRate": 0.057499999999999996,
+          "perShare": 97.20076157632455
+        }
+      ],
+      "grid": {
+        "capRates": [
+          0.0475,
+          0.049999999999999996,
+          0.0525,
+          0.055,
+          0.057499999999999996
+        ],
+        "growths": [
+          0.03,
+          0.04,
+          0.05
+        ],
+        "perShare": [
+          [
+            120.63528951655168,
+            113.57213472133566,
+            107.1816613351878,
+            101.37214007505338,
+            96.06779457666981
+          ],
+          [
+            122.00677588455481,
+            114.87504677093862,
+            108.42252995385729,
+            102.55660557469244,
+            97.20076157632455
+          ],
+          [
+            123.37826225255792,
+            116.17795882054158,
+            109.66339857252677,
+            103.74107107433149,
+            98.33372857597931
+          ]
+        ]
+      },
+      "leverage": {
+        "debt": 35037073000,
+        "netDebt": 33891426000,
+        "ebitda": 6983892000,
+        "netDebtToEbitda": 4.852799270091806,
+        "grossAssets": 113453405000,
+        "debtToGrossAssets": 0.30882345928709676,
+        "interestCover": 6.967560039267956
+      },
+      "maturities": {
+        "ok": true,
+        "rungs": [
+          {
+            "id": "year1",
+            "label": "Year 1",
+            "amount": 1914530000,
+            "share": 0.05381211773125483
+          },
+          {
+            "id": "year2",
+            "label": "Year 2",
+            "amount": 2087227000,
+            "share": 0.05866615046818479
+          },
+          {
+            "id": "year3",
+            "label": "Year 3",
+            "amount": 2708088000,
+            "share": 0.07611682777632026
+          },
+          {
+            "id": "year4",
+            "label": "Year 4",
+            "amount": 3430192000,
+            "share": 0.09641316445540601
+          },
+          {
+            "id": "year5",
+            "label": "Year 5",
+            "amount": 2883220000,
+            "share": 0.08103930159627092
+          },
+          {
+            "id": "after",
+            "label": "After year 5",
+            "amount": 22554789000,
+            "share": 0.6339524379725632
+          }
+        ],
+        "total": 35578046000,
+        "debtAtBook": 35037073000,
+        "dueWithinTwoYears": 0.11247826819943962
+      }
+    },
+    "comps": {
+      "peers": [],
+      "priceToFfo": null,
+      "priceToAffo": null,
+      "evToEbitda": null,
+      "priceToNav": null,
+      "dividendYield": null,
+      "impliedCapRate": null
+    },
+    "precedents": {
+      "deals": 0,
+      "capRate": null,
+      "priceToFfo": null
+    }
+  },
+  "dividendDiscountRange": {
+    "low": 60.319201633757075,
+    "high": 83.19150296447008
+  },
+  "reportedFfo": {
+    "ffo": 5680000000,
+    "perShare": null,
+    "oursPerShare": 5.34836488377987,
+    "gapPerShare": null
+  },
+  "baseOnly": false,
+  "headline": {
+    "perShare": 108.42252995385729,
+    "method": "Net asset value",
+    "low": 97.20076157632455,
+    "high": 122.00677588455481,
+    "fellBack": null
+  }
+}
