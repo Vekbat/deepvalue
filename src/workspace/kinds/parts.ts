@@ -40,7 +40,7 @@ import type { FigureSource } from "@/workspace/store";
 import { figureSource } from "@/workspace/tables/statements";
 import { VALUE_TO_PRICE_RANGE } from "./bank";
 import { equityBasisFor } from "./insurer";
-import type { KindCheck, KindContext, KindDefaults, KindFilingFigure, KindHeadline, KindMemoFact, KindMultiple, KindReference, KindShareFigures, KindSpec } from "./types";
+import type { KindCheck, KindContext, KindDefaults, KindFilingFigure, KindHeadline, KindMemoFact, KindMultiple, KindShareFigures, KindSpec } from "./types";
 
 // ── Families ─────────────────────────────────────────────────────────────────
 
@@ -214,42 +214,19 @@ const BENCHMARK_OF: Partial<Record<PartRole, BenchmarkId>> = {
 };
 
 /**
- * Each peer's saved EV/EBITDA at its saved price of 2026-12-08 (data/reference/peer-multiples.json, written
- * 2026-12-11). The defaults read the peers' figures from the context first; these stand in until the loader hands
- * them over, and say so. No life insurer had a saved figure on that date.
+ * The context a parts company is handed. The benchmark peers' saved figures arrive in reference.benchmarks, which the
+ * loader fills for the tickers the spec names (benchmarkTickers): EV/EBITDA from peer-multiples.json and the life
+ * insurers' P/B ex-AOCI from kind-peer-figures.json, each with its price date.
  */
-export const BENCHMARK_SNAPSHOT = {
-  asOf: "2026-12-08",
-  source: "data/reference/peer-multiples.json",
-  evEbitda: {
-    BLK: 16.81, TROW: 5.82, BEN: 13.3, IVZ: 9.61,
-    UNP: 15.49, CSX: 15.55,
-    AEP: 13.21, DUK: 11.4, EIX: 8.06, ES: 10.83, ETR: 12.1, EVRG: 12.33, EXC: 10.78, FE: 13.44, LNT: 15.86, PEG: 15.7, PPL: 12.12, SO: 12.79, WEC: 14.52,
-    AEE: 13.34, CMS: 13.62, CNP: 12.26, D: 14.5, DTE: 13.08, ED: 12.33, NEE: 19.26, NI: 12.61, PCG: 9.77, PNW: 10.93, SRE: 13.04, XEL: 14.27,
-    DD: 14.67, HON: 6.97, MMM: 16.82, DOV: 14.8, FTV: 17.55, GWW: 19.9, HUBB: 17.06, IEX: 18.33, IR: 18.24, ITW: 18.87, NDSN: 21.25, OTIS: 14.42, PH: 20.73,
-    PNR: 12.9, SNA: 12.77, SWK: 11.13, XYL: 12.63,
-    SYY: 12.72, FAST: 29.64, FERG: 17.53, URI: 10.8, HD: 16.05, LOW: 12.56, TSCO: 11.29, ULTA: 14.3, COST: 32.65, DG: 9.01, DLTR: 11.47, TGT: 8.99, WMT: 21.69,
-  } as Record<string, number>,
-  priceToBookExAoci: {} as Record<string, number>,
-} as const;
+export type PartsContext = KindContext;
 
-/** A benchmark peer's saved figures, as the loader may hand them over (operating peers as well as kind peers). */
-export interface PartsBenchmarkFigures {
-  ticker: string;
-  figures: Record<string, number | null>;
-  priceAsOf: string | null;
-}
-
-/** The context a parts company may be handed: the kind context, with the benchmark peers' saved figures where the loader supplies them. */
-export type PartsContext = KindContext & { reference: KindReference & { benchmarks?: Record<string, PartsBenchmarkFigures> } };
-
-/** Every ticker the defaults read a figure from, for the loader to hand over (see the findings: a hook in kinds/load.ts). */
+/** Every ticker the defaults read a figure from; the spec names them so the loader hands their saved figures over. */
 export const PARTS_BENCHMARK_TICKERS: string[] = [...new Set(Object.values(BENCHMARK_GROUPS).flatMap((group) => group.tickers))];
 
 export interface BenchmarkReading {
   group: BenchmarkGroup;
-  /** Each peer's figure, and whether it came from the context (saved) or the dated snapshot here. */
-  values: { ticker: string; value: number; from: "saved" | "snapshot" }[];
+  /** Each peer's saved figure and its price date: from the benchmarks the loader hands over, else the kind peers' figures. */
+  values: { ticker: string; value: number; from: "saved"; priceAsOf: string | null }[];
   median: number | null;
   /** The default multiple: median × scale; null with fewer peers than the group's minimum. */
   multiple: number | null;
@@ -261,21 +238,22 @@ const two = (value: number): string => value.toFixed(2);
 
 export function readBenchmark(id: BenchmarkId, context: KindContext | null): BenchmarkReading {
   const group = BENCHMARK_GROUPS[id];
-  const reference = (context as PartsContext | null)?.reference;
+  const reference = context?.reference;
   const values: BenchmarkReading["values"] = [];
   for (const ticker of group.tickers) {
-    const saved = reference?.benchmarks?.[ticker]?.figures[group.figure] ?? reference?.peerFigures?.[ticker]?.figures[group.figure] ?? null;
-    if (typeof saved === "number" && Number.isFinite(saved) && saved > 0) {
-      values.push({ ticker, value: saved, from: "saved" });
-      continue;
-    }
-    const snapshot = (BENCHMARK_SNAPSHOT[group.figure] as Record<string, number>)[ticker];
-    if (typeof snapshot === "number" && snapshot > 0) values.push({ ticker, value: snapshot, from: "snapshot" });
+    const benchmark = reference?.benchmarks?.[ticker];
+    const peer = reference?.peerFigures?.[ticker];
+    const fromBenchmark = benchmark?.figures[group.figure];
+    const saved = fromBenchmark ?? peer?.figures[group.figure] ?? null;
+    if (typeof saved !== "number" || !Number.isFinite(saved) || saved <= 0) continue;
+    const priceAsOf = fromBenchmark != null ? (benchmark?.from?.[group.figure]?.priceAsOf ?? benchmark?.priceAsOf ?? null) : (peer?.priceAsOf ?? null);
+    values.push({ ticker, value: saved, from: "saved", priceAsOf });
   }
   const mid = values.length >= group.minimum ? median(values.map((x) => x.value)) : null;
   const multiple = mid !== null ? mid * group.scale : null;
   const listed = values.map((x) => `${x.ticker} ${two(x.value)}x`).join(", ");
-  const dated = values.some((x) => x.from === "snapshot") ? `; saved figures at prices of ${BENCHMARK_SNAPSHOT.asOf}` : "";
+  const dates = [...new Set(values.map((x) => x.priceAsOf).filter((d): d is string => !!d))].sort();
+  const dated = dates.length ? `; saved figures at prices of ${dates.join(", ")}` : "";
   const basis =
     mid === null
       ? `Fewer than ${group.minimum} ${group.label.toLowerCase()} have a saved ${group.figureLabel}${values.length ? ` (${listed})` : ""}`
@@ -626,7 +604,7 @@ export function partDefault(plan: PartPlan, context: KindContext | null): { sett
       note += ` ${plan.multipleLabel} ${times(reading.multiple)}: ${reading.basis}.`;
     } else if (plan.role === "ownedInsurer") {
       settings.multiple = INSURER_FALLBACK_MULTIPLE;
-      note += ` ${reading.basis}: held at book (1.00x) until they do.`;
+      note += ` ${reading.basis}: held at book (1.00x) until they do (the insurer kind saves them; this default reads them once saved).`;
     } else {
       note += ` ${reading.basis}: no multiple is set; enter one.`;
     }
@@ -1167,6 +1145,7 @@ export const partsSpec: KindSpec<PartsSettings, PartsResults> = {
   kind: "parts",
   tabs: { value: "Sum of the parts", fourth: "Fee business LBO" },
   built: true,
+  benchmarkTickers: PARTS_BENCHMARK_TICKERS,
   defaults: partsDefaults,
   evaluate: evaluateParts,
   headline: (results) => results.headline,

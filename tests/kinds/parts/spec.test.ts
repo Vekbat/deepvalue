@@ -1,7 +1,7 @@
 // The parts spec's behaviour beyond the BX golden: families and part roles, a Berkshire-like conglomerate (segment
 // EBITDA, debt each part carries, the listed equities less tax on the gain, insurance on book net of the float), an
-// owned insurer at the life insurers' price to book or at book until they are saved, saved peer figures over the dated
-// snapshot, an edited multiple, the cross-check against other managers, the value-to-price check's driver, the
+// owned insurer at the life insurers' price to book or at book until they are saved, the saved figures the loader hands
+// over (a dated fixture, benchmarkSnapshot.ts), an edited multiple, the cross-check against other managers, the value-to-price check's driver, the
 // fallbacks when the corporate lines are not filed, and a company with no parts lines. The conglomerate's lines, the
 // owned insurer's book, the peers' figures and the quotes are made up for the test and say so; the base statements are
 // Blackstone's saved fixture.
@@ -23,6 +23,7 @@ import {
   type PartsSettings,
 } from "@/workspace/kinds/parts";
 import type { KindContext, KindPeerFigures } from "@/workspace/kinds/types";
+import { SNAPSHOT_BENCHMARKS, benchmark } from "./benchmarkSnapshot";
 import { bxCompany } from "./engineFixture";
 
 const M = 1e6;
@@ -32,7 +33,7 @@ const bare = (ticker: string, group: string | null): KindContext => ({
   ticker,
   group,
   deals: [],
-  reference: { riskFreeRate: 0.0501, riskFreeAsOf: "2026-12-07", equityRiskPremium: 0.0423, peerBeta: null, peerBetaBasis: "None", peers: [], peerFigures: {} },
+  reference: { riskFreeRate: 0.0501, riskFreeAsOf: "2026-12-07", equityRiskPremium: 0.0423, peerBeta: null, peerBetaBasis: "None", peers: [], peerFigures: {}, benchmarks: SNAPSHOT_BENCHMARKS },
 });
 const MANAGER = "Asset Management & Custody Banks";
 
@@ -213,9 +214,10 @@ describe("an owned insurer", () => {
       ...bare("KKR", MANAGER),
       reference: {
         ...bare("KKR", MANAGER).reference,
-        benchmarks: Object.fromEntries(
-          [["MET", 1.1], ["PRU", 0.9], ["AFL", 1.8], ["PFG", 1.3]].map(([t, pb]) => [t, { ticker: t as string, figures: { priceToBookExAoci: pb as number }, priceAsOf: "2026-12-10" }]),
-        ),
+        benchmarks: {
+          ...SNAPSHOT_BENCHMARKS,
+          ...Object.fromEntries([["MET", 1.1], ["PRU", 0.9], ["AFL", 1.8], ["PFG", 1.3]].map(([t, pb]) => [t, benchmark(t as string, { priceToBookExAoci: pb as number }, "2026-12-10")])),
+        },
       },
     };
     const { results } = run(withOwnedInsurer(), null, context);
@@ -227,19 +229,35 @@ describe("an owned insurer", () => {
 });
 
 describe("saved peer figures and edits", () => {
-  it("reads the context's saved figures before the dated snapshot, then the kind peers'", () => {
+  it("reads the saved figures the loader hands over, then the kind peers', and sets no multiple without them", () => {
     const saved: PartsContext = {
       ...bare("BX", MANAGER),
-      reference: { ...bare("BX", MANAGER).reference, benchmarks: { BLK: { ticker: "BLK", figures: { evEbitda: 20 }, priceAsOf: "2026-12-10" } } },
+      reference: { ...bare("BX", MANAGER).reference, benchmarks: { ...SNAPSHOT_BENCHMARKS, BLK: benchmark("BLK", { evEbitda: 20 }, "2026-12-10") } },
     };
     const reading = readBenchmark("traditionalManagers", saved);
-    expect(reading.values.find((v) => v.ticker === "BLK")).toEqual({ ticker: "BLK", value: 20, from: "saved" });
+    expect(reading.values.find((v) => v.ticker === "BLK")).toEqual({ ticker: "BLK", value: 20, from: "saved", priceAsOf: "2026-12-10" });
     expect(reading.median).toBeCloseTo((9.61 + 13.3) / 2, 12);
+    expect(reading.basis).toMatch(/saved figures at prices of 2026-12-08, 2026-12-10/);
+    const withoutTrow = Object.fromEntries(Object.entries(SNAPSHOT_BENCHMARKS).filter(([t]) => t !== "TROW"));
     const viaPeers: KindContext = {
       ...bare("BX", MANAGER),
-      reference: { ...bare("BX", MANAGER).reference, peerFigures: { TROW: { ticker: "TROW", name: "T. Rowe", kind: "operating" as never, price: 100, priceAsOf: "2026-12-10", figures: { evEbitda: 14 } } } },
+      reference: {
+        ...bare("BX", MANAGER).reference,
+        benchmarks: withoutTrow,
+        peerFigures: { TROW: { ticker: "TROW", name: "T. Rowe", kind: "operating" as never, price: 100, priceAsOf: "2026-12-10", figures: { evEbitda: 14 } } },
+      },
     };
     expect(readBenchmark("traditionalManagers", viaPeers).median).toBeCloseTo((13.3 + 14) / 2, 12);
+    const none: KindContext = { ...bare("BX", MANAGER), reference: { ...bare("BX", MANAGER).reference, benchmarks: undefined } };
+    const empty = readBenchmark("traditionalManagers", none);
+    expect(empty.multiple).toBeNull();
+    expect(empty.basis).toMatch(/^Fewer than 3 traditional asset managers have a saved EV\/EBITDA$/);
+    expect(partsSpec.defaults(bxCompany(), null, none).fieldNotes!["part:realEstate"]).toMatch(/no multiple is set; enter one/);
+  });
+
+  it("names every benchmark peer for the loader", () => {
+    expect(partsSpec.benchmarkTickers).toBe(PARTS_BENCHMARK_TICKERS);
+    expect(PARTS_BENCHMARK_TICKERS).toEqual(expect.arrayContaining(["BLK", "TROW", "BEN", "IVZ", "AFL", "GL", "MET", "PFG", "PRU", "UNP", "CSX"]));
   });
 
   it("values an edited multiple as set, and leaves out a part taken out", () => {

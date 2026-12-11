@@ -1,20 +1,21 @@
 // Blackstone's sum of the parts at the spec's defaults, every intermediate figure asserted: fee-related earnings by
 // segment from the fiscal 2025 10-K on 1.5 times the traditional managers' median EV/EBITDA, net accrued performance
 // revenues at 70%, Blackstone's own investments at book, the bridge (senior notes, cash, the shares and Holdings units),
-// the sensitivity grid and the headline range, and the fee business LBO. The context has no saved peer figures, so the
-// multiple comes from the dated snapshot in the spec and the note says so. The quote is made up for the test.
+// the sensitivity grid and the headline range, and the fee business LBO. The context's benchmarks are the saved figures
+// at prices of 2026-12-08 (a fixture: benchmarkSnapshot.ts), and the note gives their date. The quote is made up for the test.
 
 import { describe, expect, it } from "vitest";
 import type { MarketQuote } from "@/data/providers/types";
 import { partsSpec, readBenchmark } from "@/workspace/kinds/parts";
 import type { KindContext } from "@/workspace/kinds/types";
+import { SNAPSHOT_BENCHMARKS } from "./benchmarkSnapshot";
 import { BX_BRIDGE, BX_FRE_TOTAL, BX_SEGMENTS, balanceSheetInvestments, bxCompany, netAccruedPerformanceRevenues } from "./engineFixture";
 
 const context: KindContext = {
   ticker: "BX",
   group: "Asset Management & Custody Banks",
   deals: [],
-  reference: { riskFreeRate: 0.0501, riskFreeAsOf: "2026-12-07", equityRiskPremium: 0.0423, peerBeta: null, peerBetaBasis: "None", peers: [], peerFigures: {} },
+  reference: { riskFreeRate: 0.0501, riskFreeAsOf: "2026-12-07", equityRiskPremium: 0.0423, peerBeta: null, peerBetaBasis: "None", peers: [], peerFigures: {}, benchmarks: SNAPSHOT_BENCHMARKS },
 };
 const quote: MarketQuote = { ticker: "BX", price: 150, marketCap: null, yearLow: 120, yearHigh: 190, asOf: "2026-12-10", source: "Illustrative" };
 
@@ -31,10 +32,10 @@ describe("the parts", () => {
   it("reads the fee multiple from the traditional managers, with its source", () => {
     const reading = readBenchmark("traditionalManagers", context);
     expect(reading.values.map((x) => [x.ticker, x.value, x.from])).toEqual([
-      ["BLK", 16.81, "snapshot"],
-      ["TROW", 5.82, "snapshot"],
-      ["BEN", 13.3, "snapshot"],
-      ["IVZ", 9.61, "snapshot"],
+      ["BLK", 16.81, "saved"],
+      ["TROW", 5.82, "saved"],
+      ["BEN", 13.3, "saved"],
+      ["IVZ", 9.61, "saved"],
     ]);
     expect(reading.median).toBeCloseTo(MEDIAN, 12);
     expect(reading.multiple).toBeCloseTo(FRE_MULTIPLE, 12);
