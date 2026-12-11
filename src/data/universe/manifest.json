@@ -192,7 +192,7 @@
    "sic": "6331",
    "group": "Property & Casualty Insurance",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2022-11-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T07:41:09.597Z",
@@ -229,12 +229,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The insurer kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -581,12 +579,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The insurer kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -597,7 +593,7 @@
    "sic": "6331",
    "group": "Multi-line Insurance",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1980-03-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T07:41:11.995Z",
@@ -634,12 +630,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The insurer kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -650,7 +644,7 @@
    "sic": "6399",
    "group": "Multi-line Insurance",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2007-04-10",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T07:41:12.493Z",
@@ -684,12 +678,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The insurer kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -851,7 +843,7 @@
    "sic": "6331",
    "group": "Property & Casualty Insurance",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered-with-review",
    "addedToIndex": "1995-07-13",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T07:41:13.281Z",
@@ -888,14 +880,13 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The insurer kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
-   }
+   },
+   "review": "The default value is 0.40x the share price, outside 0.5x to 2x: the default ROE of 6.5% fading to 7.3% against the 17.3% the price implies at a 8.0% cost of equity."
   },
   {
    "ticker": "ALLE",
@@ -1123,7 +1114,7 @@
    "sic": "6282",
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2005-10-03",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T07:41:14.430Z",
@@ -1157,12 +1148,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The insurer kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -2700,12 +2689,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The insurer kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -3215,12 +3202,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The insurer kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -5415,7 +5400,7 @@
    "sic": "6331",
    "group": "Reinsurance",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2017-06-19",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T07:41:16.198Z",
@@ -5452,12 +5437,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The insurer kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -7222,12 +7205,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The insurer kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -7717,7 +7698,7 @@
    "sic": "6331",
    "group": "Property & Casualty Insurance",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T07:41:17.221Z",
@@ -7754,12 +7735,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The insurer kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -9430,7 +9409,7 @@
    "sic": "6331",
    "group": "Multi-line Insurance",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1995-05-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T07:41:17.660Z",
@@ -9464,12 +9443,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The insurer kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -10453,7 +10430,7 @@
    "sic": "6311",
    "group": "Life & Health Insurance",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2000-12-11",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T07:41:18.569Z",
@@ -10487,12 +10464,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The insurer kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -12582,7 +12557,7 @@
    "sic": "6321",
    "group": "Life & Health Insurance",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2002-07-22",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T07:41:19.791Z",
@@ -12616,12 +12591,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The insurer kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -12669,7 +12642,7 @@
    "sic": "6331",
    "group": "Property & Casualty Insurance",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1997-08-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T07:41:20.308Z",
@@ -12706,12 +12679,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The insurer kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13123,7 +13094,7 @@
    "sic": "6311",
    "group": "Life & Health Insurance",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2002-07-22",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T07:41:21.371Z",
@@ -13157,12 +13128,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The insurer kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -15370,7 +15339,7 @@
    "sic": "6331",
    "group": "Property & Casualty Insurance",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2002-08-21",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T07:41:22.350Z",
@@ -15407,12 +15376,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The insurer kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -16909,7 +16876,7 @@
    "sic": "6331",
    "group": "Property & Casualty Insurance",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2019-12-05",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T07:41:23.117Z",
@@ -16946,12 +16913,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The insurer kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
