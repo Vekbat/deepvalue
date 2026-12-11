@@ -22,6 +22,11 @@ export interface UnderwritingPeriodInput {
   claimsIncurred: number | null;
   acquisitionCosts: number | null;
   otherUnderwritingExpense: number | null;
+  /**
+   * The total underwriting expense where the data states it (a filer's one line for both, or the parts with the
+   * charges and fees the filer itself counts): used for the expense ratio in place of the two parts' sum.
+   */
+  underwritingExpenses?: number | null;
   /** Positive is adverse (a charge), negative favourable. */
   priorYearDevelopment: number | null;
   netInvestmentIncome: number | null;
@@ -91,7 +96,11 @@ export function underwritingYear(input: UnderwritingPeriodInput): UnderwritingYe
   const other = finite(input.otherUnderwritingExpense) ? input.otherUnderwritingExpense : null;
   const development = finite(input.priorYearDevelopment) ? input.priorYearDevelopment : null;
   const lossRatio = over(claims, premiums);
-  const expenses = acquisition === null && other === null ? null : (acquisition ?? 0) + (other ?? 0);
+  const expenses = finite(input.underwritingExpenses)
+    ? input.underwritingExpenses
+    : acquisition === null && other === null
+      ? null
+      : (acquisition ?? 0) + (other ?? 0);
   const expenseRatio = over(expenses, premiums);
   const combinedRatio = lossRatio !== null && expenseRatio !== null ? lossRatio + expenseRatio : null;
   const reported = finite(input.reportedCombinedRatio) ? input.reportedCombinedRatio : null;

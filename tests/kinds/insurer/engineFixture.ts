@@ -107,6 +107,8 @@ function statement(y: PgrYear): SectorStatement<"insurer"> {
     period: "FY",
     fiscalYear: f,
     premiumsEarned: flow(f, y.premiumsTag, y.premiums),
+    underwritingExpenses: null,
+    realizedGains: null,
     claimsIncurred: flow(f, y.claimsTag, y.claims),
     acquisitionCosts: flow(f, "DeferredPolicyAcquisitionCostAmortizationExpense", y.acquisition),
     otherUnderwritingExpense: flow(f, "OtherUnderwritingExpense", y.otherUnderwriting),

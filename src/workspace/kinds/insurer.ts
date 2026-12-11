@@ -585,6 +585,7 @@ function underwritingOf(company: CompanyFinancials, figures: InsurerFigures | nu
     claimsIncurred: v(statement.claimsIncurred),
     acquisitionCosts: v(statement.acquisitionCosts),
     otherUnderwritingExpense: v(statement.otherUnderwritingExpense),
+    underwritingExpenses: v(statement.underwritingExpenses),
     priorYearDevelopment: v(statement.priorYearDevelopment),
     netInvestmentIncome: v(statement.netInvestmentIncome),
     investments: v(statement.investments),
