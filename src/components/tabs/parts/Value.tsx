@@ -1,0 +1,180 @@
+"use client";
+
+import { useMemo } from "react";
+import { Checkbox } from "@/components/ui/Checkbox";
+import { Exhibit } from "@/components/ui/Exhibit";
+import { Notice } from "@/components/ui/Notice";
+import { PageIndex } from "@/components/ui/PageIndex";
+import { Sheet } from "@/components/ui/Sheet";
+import { useKindState } from "@/components/workspace/KindProvider";
+import type { PartsSettings } from "@/workspace/kinds/parts";
+import { moneyUnit, multiple, percent, perShare } from "@/workspace/format";
+import { billions, capitalize, excludedParts, listed, possessive, unvaluedParts } from "./cells";
+import { crossCheckRows, IMPLIED_COLUMNS } from "./tables";
+import { axisText, bridgeRows, gridTable, IMPLIED_PRICE_COLUMNS, impliedRows, PARTS_COLUMNS, partsTableRows, priceImplied, SUMMARY_COLUMN, withPart } from "./valueTables";
+import { priceLine, useParts, usePartsEdit } from "./useParts";
+
+/** The value tab: the parts table, the bridge to equity per share, what the price implies, the grid and the cross-check. */
+export function PartsValue() {
+  const { company, quote, results, previousResults, defaults, sources } = useParts();
+  const edit = usePartsEdit();
+  const settings = useKindState<PartsSettings, PartsSettings>((state) => state.settings);
+  const previous = useKindState<PartsSettings, PartsSettings | null>((state) => state.previous);
+  const name = company.identity.name;
+  const fieldNotes = useMemo(() => defaults.fieldNotes ?? {}, [defaults]);
+  const starting = defaults.settings as PartsSettings;
+
+  const { now, before } = useMemo(() => {
+    const now = {
+      parts: partsTableRows(results, starting, fieldNotes, edit),
+      bridge: bridgeRows(results, quote),
+      grid: gridTable(results),
+      implied: impliedRows(results, quote),
+      cross: crossCheckRows(results),
+    };
+    const before =
+      previousResults && previous
+        ? {
+            parts: partsTableRows(previousResults, starting, fieldNotes, undefined),
+            bridge: bridgeRows(previousResults, quote),
+            grid: gridTable(previousResults),
+            implied: impliedRows(previousResults, quote),
+            cross: crossCheckRows(previousResults),
+          }
+        : null;
+    return { now, before };
+  }, [results, previousResults, previous, quote, starting, fieldNotes, edit]);
+
+  const b = results.valuation.bridge;
+  const value = b.perShare;
+  const price = results.price;
+  const unvalued = unvaluedParts(results);
+  const excluded = excludedParts(results);
+  const leadTitle =
+    value === null
+      ? results.valuation.parts.length === 0
+        ? `${possessive(name)} filings give no parts to value`
+        : `The parts add to ${billions(b.equityValue)} of equity, but no share count is filed to put it per share`
+      : price !== null
+        ? `The parts add to ${perShare(value)} a share, ${percent(Math.abs(value / price - 1), 0)} ${value >= price ? "above" : "below"} the ${perShare(price)} ${quote?.manual ? "share price entered" : "market price"}`
+        : `The parts add to ${perShare(value)} a share`;
+  const modelSource = `Source: model output on the settings shown; each metric opens the filing it is read from. Amounts in ${moneyUnit().replace(" in ", " ")}.`;
+  const assumptionsSource = `Source: the company's filings for each part's metric and the bridge; the peers' saved figures for each multiple (see the Comps tab); the settings shown. ${sources.demoFinancials ? "Saved data." : ""}`.trim();
+
+  const grid = results.grid;
+  const midRow = grid ? Math.floor(grid.rows.values.length / 2) : 0;
+  const midColumn = grid ? Math.floor(grid.columns.values.length / 2) : 0;
+  const centre = grid?.perShare[midRow]?.[midColumn] ?? null;
+  const rowStep = grid?.perShare[midRow + 1]?.[midColumn] ?? null;
+  const columnStep = grid && grid.columns.values.length > 1 ? (grid.perShare[midRow]?.[midColumn + 1] ?? null) : null;
+  const gridTitle =
+    grid && centre !== null && rowStep !== null
+      ? `Each step in the ${grid.rows.label.toLowerCase()} moves the value ${perShare(Math.abs(rowStep - centre))} a share${columnStep !== null ? `; each step in the ${grid.columns.label.toLowerCase()}, ${perShare(Math.abs(columnStep - centre))}` : ""}`
+      : "Value per share across the two settings it rests on most";
+  const implied = priceImplied(results);
+  const impliedTitle = implied
+    ? implied.what === "feeMultiple"
+      ? implied.inUse !== null
+        ? `The ${perShare(price)} price implies ${multiple(implied.implied, 2)} fee-related earnings, against the ${multiple(implied.inUse, 2)} in use, the other parts as valued`
+        : `The ${perShare(price)} price implies ${Math.abs(implied.implied).toFixed(2)} turns ${implied.implied >= 0 ? "more" : "less"} on every fee multiple, the other parts as valued`
+      : `The ${perShare(price)} price implies the operating businesses at ${implied.implied.toFixed(2)} times their peers' multiples, the other parts as valued`
+    : quote
+      ? "The multiple the price implies cannot be solved on these settings"
+      : "Enter a share price in the bar above to see the multiple it implies";
+  const c = results.crossCheck;
+  const crossTitle = c.range
+    ? `Cross-check: the other managers' ${c.label.replace(/ /g, "")} puts ${name} at ${perShare(c.range.low)} to ${perShare(c.range.high)} a share, against ${perShare(value)} for its parts`
+    : `Cross-check: ${c.note.replace(/\.$/, "")}`;
+  const bridgeTitle =
+    value !== null && b.shares
+      ? `From ${billions(b.sumOfParts)} of parts to ${billions(b.equityValue)} of equity, over ${(b.shares / 1e6).toLocaleString("en-US", { maximumFractionDigits: 1 })} million shares`
+      : "From the sum of the parts to equity value";
+
+  return (
+    <>
+      <Exhibit
+        lead
+        id="parts-sotp"
+        title={leadTitle}
+        description="Each part on its own method: its metric (select it to see its filing), the multiple or rate it is valued on (blue figures are yours to change: press Enter on one, or type over it), the claims it carries, and its value. The numbered notes say where each starting value comes from."
+        notes={now.parts.notes}
+        source={`${assumptionsSource}${priceLine(quote)}`}
+      >
+        {unvalued.length > 0 && (
+          <div className="mb-3 max-w-[78ch]">
+            <Notice tone="warning">
+              {capitalize(listed(unvalued.map((part) => part.label)))} {unvalued.length === 1 ? "is" : "are"} shown as not valued: {unvalued.length === 1 ? "its metric is" : "their metrics are"} not filed, and the notes say what the 10-K does state. The sum leaves {unvalued.length === 1 ? "it" : "them"} out; {unvalued.length === 1 ? "it is" : "they are"} never counted as zero.
+            </Notice>
+          </div>
+        )}
+        {excluded.length > 0 && (
+          <div className="mb-3 max-w-[78ch]">
+            <Notice>You have taken {listed(excluded.map((part) => part.label))} out of the sum. Tick {excluded.length === 1 ? "it" : "them"} below to count {excluded.length === 1 ? "it" : "them"} again.</Notice>
+          </div>
+        )}
+        <Sheet id="parts-sotp" caption="The parts" unit={moneyUnit()} columns={PARTS_COLUMNS} rows={now.parts.rows} previousRows={before?.parts.rows} />
+        {settings.parts.length > 0 && (
+          <fieldset className="mt-3 max-w-[78ch]">
+            <legend className="mb-1 font-semibold">Parts counted in the sum</legend>
+            <div className="flex flex-wrap gap-x-5 gap-y-1">
+              {settings.parts.map((part) => (
+                <Checkbox key={part.id} checked={part.included} onChange={(checked) => edit((current) => withPart(current, part.id, (p) => ({ ...p, included: checked })))}>
+                  {part.label}
+                </Checkbox>
+              ))}
+            </div>
+          </fieldset>
+        )}
+      </Exhibit>
+
+      <Exhibit id="parts-bridge" title={bridgeTitle} description="Corporate debt, preferred stock and minority interests are claims ahead of the common shares; corporate cash is added. Each line opens the figure it is read from." source={`${modelSource}${priceLine(quote)}`}>
+        <div className="max-w-[44rem]">
+          <Sheet id="parts-bridge" caption="Bridge to equity value per share" unit={moneyUnit()} columns={SUMMARY_COLUMN} rows={now.bridge} previousRows={before?.bridge} />
+        </div>
+      </Exhibit>
+
+      <Exhibit
+        id="parts-implied"
+        title={impliedTitle}
+        description={implied?.what === "operatingScale" ? "The market-implied view: one scale on every operating business's multiple at which the sum of the parts equals the market value, the holdings and the bridge as they are." : "The market-implied view: the multiple on the fee business at which the sum of the parts equals the market value, the other parts and the bridge as they are."}
+        source={`${modelSource}${priceLine(quote)}`}
+      >
+        {now.implied.length > 0 ? (
+          <div className="max-w-[44rem]">
+            <Sheet id="parts-implied" caption="The multiple the price implies" columns={IMPLIED_PRICE_COLUMNS} rows={now.implied} previousRows={before?.implied} />
+          </div>
+        ) : (
+          <p className="max-w-[60ch] text-ink-2">No share price is available for {name}, or no part is valued on a multiple.</p>
+        )}
+      </Exhibit>
+
+      <PageIndex
+        items={[
+          { id: "parts-sotp", label: "Parts" },
+          { id: "parts-bridge", label: "Bridge" },
+          { id: "parts-grid", label: "Sensitivity" },
+          { id: "parts-cross", label: "Cross-check" },
+        ]}
+      />
+
+      <Exhibit
+        id="parts-grid"
+        title={gridTitle}
+        description={grid ? `Value per share. Rows are the ${grid.rows.label.toLowerCase()}${grid.columns.values.length > 1 ? `, columns the ${grid.columns.label.toLowerCase()}` : ""}; the heavier row and column are the settings in use, and the reversed cell is the value they give. The headline range is the inner square, ${axisText(grid.rows, grid.rows.values[midRow - 1] ?? grid.rows.values[midRow]!)} to ${axisText(grid.rows, grid.rows.values[midRow + 1] ?? grid.rows.values[midRow]!)}.` : undefined}
+        source={modelSource}
+      >
+        {now.grid.rows.length > 0 ? (
+          <Sheet id="parts-grid" caption="Value per share by the two settings" columns={now.grid.columns} rows={now.grid.rows} previousRows={before?.grid.rows} />
+        ) : (
+          <p className="max-w-[60ch] text-ink-2">No part is valued on a multiple, so there is no grid.</p>
+        )}
+      </Exhibit>
+
+      <Exhibit id="parts-cross" title={crossTitle} description="The company's own multiple against its peers', applied to its own figure: a check on the sum, not a part of it." source={`Source: the peers' saved figures on the Comps tab.${priceLine(quote)}`}>
+        <div className="max-w-[48rem]">
+          <Sheet id="parts-cross" caption="The cross-check" columns={IMPLIED_COLUMNS} rows={now.cross} previousRows={before?.cross} />
+        </div>
+      </Exhibit>
+    </>
+  );
+}
