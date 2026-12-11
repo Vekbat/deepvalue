@@ -18,7 +18,7 @@
 // fees and other revenues against its expenses and adds the policyholder credit expense, which ours does not; see the
 // golden test. Fiscal 2021 and 2022 carry no tagged ratio here and are derived.
 //
-// Preferred stock: $493.9m of Serial Preferred Shares, Series B, until their redemption in 2024; common equity is total
+// Preferred stock: $493.9m of Serial Preferred Shares, Series B, outstanding to 2023 and tagged 0 at the 2024 year end; common equity is total
 // stockholders' equity less them. Shares outstanding: issued less treasury, as the balance sheet states them.
 
 import type { CompanyFinancials, SourcedValue } from "@/data/model";
@@ -56,7 +56,7 @@ export interface PgrYear {
   reserves: number;
   aoci: number;
   equity: number;
-  /** Null where no preferred is tagged (after the 2024 redemption). */
+  /** Null where no preferred is tagged (none outstanding from 2024). */
   preferred: number | null;
   /** Shares, in millions. */
   issued: number;
