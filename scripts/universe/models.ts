@@ -10,7 +10,7 @@ import { adjustedFinancials } from "../../src/workspace/adjustments";
 import { assembleWorkspace } from "../../src/workspace/load";
 import { headlineLens } from "../../src/workspace/lens";
 import { evaluate } from "../../src/workspace/model";
-import { captiveFiguresFor, captiveParts, utilityDividendDiscount, utilityFiguresFor } from "../../src/workspace/kinds/operating";
+import { captiveContextFrom, captiveFiguresFor, captiveParts, utilityContextFrom, utilityDividendDiscount, utilityFiguresFor, type LensWacc } from "../../src/workspace/kinds/operating";
 import { DEMO_DIR } from "./manifest";
 import { kindModel, sectorKindOf } from "./kindModel";
 
@@ -79,7 +79,7 @@ async function main(): Promise<void> {
       headline: data.lens ? headlineLens(data.lens, { ltmEbitda: h.ltmEbitda ?? h.ebitda.at(-1) ?? null, terminalShare: dcf.terminalValue.tvAsPctOfEV }).lead : "dcf",
       warnings: [...dcf.warnings, ...results.dataWarnings].slice(0, 6),
       notes: data.notes.slice(0, 4),
-      ...lensCrossCheck(ticker, snapshot, data, adjustedFinancials(toHistoricalFinancials(snapshot.financials), data.defaults.ebitdaAdjustments), dcf.wacc.costOfEquity),
+      ...lensCrossCheck(ticker, snapshot, data, adjustedFinancials(toHistoricalFinancials(snapshot.financials), data.defaults.ebitdaAdjustments), dcf.wacc),
     });
   }
   await writeFile(out, JSON.stringify(rows, null, 1));
@@ -92,34 +92,48 @@ function lensCrossCheck(
   snapshot: CompanySnapshot,
   data: Awaited<ReturnType<typeof assembleWorkspace>>,
   financials: ReturnType<typeof adjustedFinancials>,
-  costOfEquity: number,
+  wacc: LensWacc,
 ): { lens?: unknown } {
   const price = snapshot.quote?.price ?? null;
   const captive = captiveFiguresFor(ticker);
   if (captive) {
-    const view = captiveParts({ company: snapshot.financials, financials, price, dcf: data.defaults.dcf }, captive);
+    const view = captiveParts(captiveContextFrom(snapshot.financials, financials, price, data.defaults.dcf, wacc, data.defaults.ebitdaAdjustments), captive);
     if (!view) return {};
     return {
       lens: {
         view: "captiveParts",
         industrialMultiple: view.settings.industrialMultiple,
+        multipleKind: view.multiple.kind,
         armBookMultiple: view.settings.armBookMultiple,
+        armRoe: r(view.armBook.roe * 100, 2),
+        armJustified: r(view.armBook.justified ?? Number.NaN, 2),
         industrialEbitda_millions: r(view.ebitda.industrial.value / 1e6, 0),
         parts_millions: Object.fromEntries(view.result.parts.map((p) => [p.id, r((p.value ?? Number.NaN) / 1e6, 0)])),
         valuePerShare: r(view.result.bridge.perShare, 2),
+        onFiledEbitda: view.onFiledEbitda ? r(view.onFiledEbitda.perShare, 2) : null,
       },
     };
   }
   const utility = utilityFiguresFor(ticker);
   if (utility) {
-    const view = utilityDividendDiscount({ company: snapshot.financials, price, costOfEquity, terminalGrowth: data.defaults.dcf.terminalGrowthRate }, utility);
+    const view = utilityDividendDiscount(utilityContextFrom(snapshot.financials, price, data.defaults.dcf, wacc), utility);
     if (!view) return {};
     return {
       lens: {
         view: "dividendDiscount",
         dividend: r(view.settings.dividend, 4),
         growth: r(view.settings.growth * 100, 2),
+        growthTag: view.defaults.plant?.tag ?? null,
+        growthWarning: view.defaults.growthWarning !== null,
+        terminalGrowth: r(view.settings.terminalGrowth * 100, 2),
+        roe: r((view.earnings?.roe ?? Number.NaN) * 100, 2),
+        payout: r((view.payout ?? Number.NaN) * 100, 1),
+        terminalPayout: r((view.terminalPayout ?? Number.NaN) * 100, 1),
+        costOfEquity: r(view.settings.costOfEquity * 100, 2),
+        costOfEquityFloored: utilityContextFrom(snapshot.financials, price, data.defaults.dcf, wacc).costOfEquityFloored,
+        notMeaningful: view.notMeaningful,
         valuePerShare: r(view.result.perShare, 2),
+        capmValuePerShare: view.atCapm ? r(view.atCapm.perShare, 2) : null,
         impliedReturn: r((view.impliedReturn ?? Number.NaN) * 100, 2),
       },
     };
