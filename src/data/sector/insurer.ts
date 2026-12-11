@@ -26,10 +26,18 @@ export interface InsurerLines {
   combinedRatio: unknown;
   separateAccountAssets: unknown;
   sharesOutstanding: unknown;
+  /**
+   * Total underwriting expense: acquisition costs + other underwriting expense, or the filer's one line for both
+   * (Cincinnati Financial's "underwriting, acquisition and insurance expenses"). The combined ratio's expense part.
+   */
+  underwritingExpenses: unknown;
+  /** Net realized and unrealized investment gains (losses) through net income, as the income statement shows them. */
+  realizedGains: unknown;
 }
 
 export const INSURER_LINES: readonly (keyof InsurerLines)[] = [
   "premiumsEarned", "claimsIncurred", "acquisitionCosts", "otherUnderwritingExpense", "priorYearDevelopment", "netInvestmentIncome",
   "netIncomeToCommon", "dividendsDeclaredPerShare", "investments", "reserves", "aoci", "commonEquity", "preferredStock",
   "bookValueExcludingAoci", "combinedRatio", "separateAccountAssets", "sharesOutstanding",
+  "underwritingExpenses", "realizedGains",
 ];
