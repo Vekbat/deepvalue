@@ -396,6 +396,18 @@
   "basis": "reviewed",
   "note": "Axon is valued more like a high-growth technology company than a defense prime."
  },
+ "AXP": {
+  "group": "Card lenders",
+  "tickers": [
+   "COF",
+   "SYF",
+   "JPM",
+   "C",
+   "BAC"
+  ],
+  "basis": "reviewed",
+  "note": "Premium network-and-issuer model with no true peer here (V, MA not in the list); COF and SYF are the card lenders, JPM, C and BAC the largest card issuers. P/TBV and ROTCE will sit well above the median."
+ },
  "AZO": {
   "group": "Auto parts retail",
   "tickers": [
@@ -419,6 +431,18 @@
   ],
   "basis": "reviewed",
   "note": "Boeing EBITDA is depressed, so P/E and EV/Sales cross-checks matter more."
+ },
+ "BAC": {
+  "group": "Money-centre",
+  "tickers": [
+   "JPM",
+   "WFC",
+   "C",
+   "USB",
+   "PNC",
+   "MS"
+  ],
+  "basis": "reviewed"
  },
  "BALL": {
   "group": "Packaging",
@@ -564,6 +588,19 @@
   ],
   "basis": "reviewed"
  },
+ "BNY": {
+  "group": "Custody",
+  "tickers": [
+   "STT",
+   "NTRS",
+   "JPM",
+   "C",
+   "MS",
+   "SCHW"
+  ],
+  "basis": "reviewed",
+  "note": "Only three custody banks in the list; JPM and C (securities services, treasury services) fill the set, and MS and SCHW stand in for the wealth and platform business."
+ },
  "BR": {
   "group": "Fintech and data processing services",
   "tickers": [
@@ -596,6 +633,19 @@
    "ISRG"
   ],
   "basis": "reviewed"
+ },
+ "C": {
+  "group": "Money-centre",
+  "tickers": [
+   "JPM",
+   "BAC",
+   "WFC",
+   "GS",
+   "MS",
+   "USB"
+  ],
+  "basis": "reviewed",
+  "note": "Citi has a large markets and services franchise, so GS and MS are included; they lift the P/TBV median above Citi own 1.1x."
  },
  "CAH": {
   "group": "Healthcare and wholesale distributors",
@@ -712,6 +762,17 @@
   ],
   "basis": "reviewed",
   "note": "Mosaic is the only other fertilizer company; the rest are commodity chemical and ammonia-linked producers."
+ },
+ "CFG": {
+  "group": "Regional",
+  "tickers": [
+   "MTB",
+   "KEY",
+   "HBAN",
+   "FITB",
+   "RF"
+  ],
+  "basis": "reviewed"
  },
  "CHD": {
   "group": "Household and personal care",
@@ -867,6 +928,19 @@
    "ETR"
   ],
   "basis": "reviewed"
+ },
+ "COF": {
+  "group": "Card lenders",
+  "tickers": [
+   "AXP",
+   "SYF",
+   "C",
+   "JPM",
+   "BAC",
+   "USB"
+  ],
+  "basis": "reviewed",
+  "note": "Deposit-funded card lender; AXP and SYF are direct, C, JPM, BAC and USB the large banks with card books."
  },
  "COHR": {
   "group": "Photonics and optical components",
@@ -1720,6 +1794,19 @@
   ],
   "basis": "reviewed"
  },
+ "FITB": {
+  "group": "Regional",
+  "tickers": [
+   "HBAN",
+   "CFG",
+   "MTB",
+   "KEY",
+   "RF",
+   "TFC"
+  ],
+  "basis": "reviewed",
+  "note": "TFC added as the nearest larger regional; FITB P/E is lifted by acquisition effects, so the median matters more than any one name."
+ },
  "FIX": {
   "group": "Specialty construction and engineering",
   "tickers": [
@@ -1947,6 +2034,18 @@
   "basis": "reviewed",
   "note": "Compared with consumer device and sensing-technology makers, as Garmin has no listed pure peer."
  },
+ "GS": {
+  "group": "Investment banks",
+  "tickers": [
+   "MS",
+   "JPM",
+   "C",
+   "BAC",
+   "RJF"
+  ],
+  "basis": "reviewed",
+  "note": "Few true peers in the list; MS is the only pure counterpart, the universal banks carry the investment banking and markets mix, RJF the mid-market advisory. HOOD and IBKR removed (electronic brokers at 30x earnings)."
+ },
  "GWW": {
   "group": "Industrial distributors",
   "tickers": [
@@ -1981,6 +2080,18 @@
   ],
   "basis": "reviewed",
   "note": "Compared with toy, games and entertainment-linked consumer brands."
+ },
+ "HBAN": {
+  "group": "Regional",
+  "tickers": [
+   "FITB",
+   "CFG",
+   "MTB",
+   "KEY",
+   "RF",
+   "TFC"
+  ],
+  "basis": "reviewed"
  },
  "HII": {
   "group": "Defense primes and shipbuilders",
@@ -2025,6 +2136,18 @@
    "GD"
   ],
   "basis": "reviewed"
+ },
+ "HOOD": {
+  "group": "Brokers",
+  "tickers": [
+   "SCHW",
+   "IBKR",
+   "RJF",
+   "MS",
+   "AXP"
+  ],
+  "basis": "reviewed",
+  "note": "Retail broker, crypto and card fintech with no true peer; SCHW and IBKR are closest, RJF and MS broaden the set, AXP stands in for a premium-valued consumer fintech. GS dropped."
  },
  "HPE": {
   "group": "Enterprise IT infrastructure",
@@ -2116,6 +2239,18 @@
    "TDY"
   ],
   "basis": "reviewed"
+ },
+ "IBKR": {
+  "group": "Brokers",
+  "tickers": [
+   "SCHW",
+   "HOOD",
+   "RJF",
+   "MS",
+   "GS"
+  ],
+  "basis": "reviewed",
+  "note": "Electronic broker and market maker with no true peer in the list; SCHW, HOOD and RJF are closest, MS and GS only reach five (prime brokerage and market making). Treat the median with care."
  },
  "IBM": {
   "group": "Enterprise IT, software and services",
@@ -2344,6 +2479,18 @@
   "basis": "reviewed",
   "note": "Core banking software peers plus Broadridge and Tyler as similar recurring-revenue software and services."
  },
+ "JPM": {
+  "group": "Money-centre",
+  "tickers": [
+   "BAC",
+   "WFC",
+   "C",
+   "GS",
+   "MS",
+   "USB"
+  ],
+  "basis": "reviewed"
+ },
  "KDP": {
   "group": "Non-alcoholic beverages",
   "tickers": [
@@ -2352,6 +2499,17 @@
    "MNST",
    "BF-B",
    "KHC"
+  ],
+  "basis": "reviewed"
+ },
+ "KEY": {
+  "group": "Regional",
+  "tickers": [
+   "MTB",
+   "RF",
+   "CFG",
+   "HBAN",
+   "FITB"
   ],
   "basis": "reviewed"
  },
@@ -2842,6 +3000,19 @@
   ],
   "basis": "reviewed"
  },
+ "MS": {
+  "group": "Investment banks",
+  "tickers": [
+   "GS",
+   "JPM",
+   "C",
+   "BAC",
+   "SCHW",
+   "RJF"
+  ],
+  "basis": "reviewed",
+  "note": "Wealth-heavy, so SCHW and RJF are in; HOOD and IBKR removed (electronic brokers at 30x earnings)."
+ },
  "MSCI": {
   "group": "Financial data and analytics",
   "tickers": [
@@ -2861,6 +3032,17 @@
    "TDY",
    "HON",
    "CSCO"
+  ],
+  "basis": "reviewed"
+ },
+ "MTB": {
+  "group": "Regional",
+  "tickers": [
+   "CFG",
+   "KEY",
+   "HBAN",
+   "RF",
+   "FITB"
   ],
   "basis": "reviewed"
  },
@@ -3013,6 +3195,19 @@
    "WDC"
   ],
   "basis": "reviewed"
+ },
+ "NTRS": {
+  "group": "Custody",
+  "tickers": [
+   "STT",
+   "BNY",
+   "JPM",
+   "C",
+   "MS",
+   "SCHW"
+  ],
+  "basis": "reviewed",
+  "note": "Only three custody banks in the list; JPM and C fill the set, and MS and SCHW stand in for the large wealth business."
  },
  "NUE": {
   "group": "Steel and heavy materials",
@@ -3296,6 +3491,19 @@
   "basis": "reviewed",
   "note": "Only one listed tobacco peer, so global consumer brands fill the set."
  },
+ "PNC": {
+  "group": "Regional",
+  "tickers": [
+   "USB",
+   "TFC",
+   "WFC",
+   "FITB",
+   "MTB",
+   "CFG"
+  ],
+  "basis": "reviewed",
+  "note": "Largest regional; the global money-centre banks are dropped as too large and capital-markets heavy, WFC kept as the closest domestic retail and commercial bank."
+ },
  "PNR": {
   "group": "Water and flow equipment",
   "tickers": [
@@ -3452,6 +3660,42 @@
   ],
   "basis": "reviewed"
  },
+ "RF": {
+  "group": "Regional",
+  "tickers": [
+   "KEY",
+   "MTB",
+   "CFG",
+   "HBAN",
+   "FITB"
+  ],
+  "basis": "reviewed"
+ },
+ "RJF": {
+  "group": "Brokers",
+  "tickers": [
+   "SCHW",
+   "MS",
+   "GS",
+   "IBKR",
+   "NTRS"
+  ],
+  "basis": "reviewed",
+  "note": "Wealth and advisory broker with a small bank; SCHW and MS closest, GS for investment banking, NTRS for the wealth and bank mix. HOOD dropped as a different business."
+ },
+ "RKT": {
+  "group": "Mortgage",
+  "tickers": [
+   "WFC",
+   "USB",
+   "TFC",
+   "FITB",
+   "COF",
+   "SYF"
+  ],
+  "basis": "reviewed",
+  "note": "Non-bank mortgage originator and servicer: no true peer in the list. Closest are the banks with large mortgage franchises (WFC, USB, TFC, FITB) and consumer lenders (COF, SYF). P/E of 33x is far above all of them."
+ },
  "RL": {
   "group": "Apparel and luxury brands",
   "tickers": [
@@ -3551,6 +3795,19 @@
    "DHR"
   ],
   "basis": "reviewed"
+ },
+ "SCHW": {
+  "group": "Brokers",
+  "tickers": [
+   "RJF",
+   "MS",
+   "IBKR",
+   "HOOD",
+   "BNY",
+   "NTRS"
+  ],
+  "basis": "reviewed",
+  "note": "Bank-funded retail brokerage; RJF and MS are the wealth platforms, IBKR and HOOD the retail competitors, BNY and NTRS the fee-based banks with sweep-style funding."
  },
  "SHW": {
   "group": "Coatings and specialty chemicals",
@@ -3720,6 +3977,19 @@
   "basis": "reviewed",
   "note": "Nucor is the only other steel maker."
  },
+ "STT": {
+  "group": "Custody",
+  "tickers": [
+   "BNY",
+   "NTRS",
+   "JPM",
+   "C",
+   "MS",
+   "SCHW"
+  ],
+  "basis": "reviewed",
+  "note": "Only three custody banks in the list; JPM and C (securities services, treasury services) fill the set, and MS and SCHW stand in for the wealth and platform business."
+ },
  "STX": {
   "group": "Data storage devices",
   "tickers": [
@@ -3775,6 +4045,19 @@
    "TXN"
   ],
   "basis": "reviewed"
+ },
+ "SYF": {
+  "group": "Card lenders",
+  "tickers": [
+   "COF",
+   "AXP",
+   "C",
+   "JPM",
+   "BAC",
+   "USB"
+  ],
+  "basis": "reviewed",
+  "note": "Private-label card lender; COF and AXP are direct, the large card-issuing banks fill the set. SYF P/E (6.5x) is far below most of them."
  },
  "SYK": {
   "group": "Orthopedics and medical devices",
@@ -3851,6 +4134,19 @@
    "KEYS"
   ],
   "basis": "reviewed"
+ },
+ "TFC": {
+  "group": "Regional",
+  "tickers": [
+   "PNC",
+   "USB",
+   "WFC",
+   "FITB",
+   "MTB",
+   "CFG"
+  ],
+  "basis": "reviewed",
+  "note": "Largest regional; the global money-centre banks are dropped as too large and capital-markets heavy, WFC kept as the closest domestic retail and commercial bank."
  },
  "TGT": {
   "group": "Mass and discount retail",
@@ -4131,6 +4427,19 @@
   "basis": "reviewed",
   "note": "No listed equipment-rental peer is available; compared with distributors and equipment makers."
  },
+ "USB": {
+  "group": "Regional",
+  "tickers": [
+   "PNC",
+   "TFC",
+   "WFC",
+   "FITB",
+   "MTB",
+   "CFG"
+  ],
+  "basis": "reviewed",
+  "note": "Largest regional; the global money-centre banks are dropped as too large and capital-markets heavy, WFC kept as the closest domestic retail and commercial bank."
+ },
  "V": {
   "group": "Payment networks and processors",
   "tickers": [
@@ -4331,6 +4640,18 @@
    "LNT",
    "EVRG",
    "PPL"
+  ],
+  "basis": "reviewed"
+ },
+ "WFC": {
+  "group": "Money-centre",
+  "tickers": [
+   "JPM",
+   "BAC",
+   "C",
+   "USB",
+   "PNC",
+   "TFC"
   ],
   "basis": "reviewed"
  },
