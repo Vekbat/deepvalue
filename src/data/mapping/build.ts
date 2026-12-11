@@ -33,6 +33,8 @@ import type {
 import { CALENDAR_ANCHOR_TAGS, rulesFor, type LineRule, type TagCandidate } from "./lineItems";
 import { NET_INTEREST_FORMULA } from "./formulas";
 import { separationFor } from "./separations";
+import { sharesByClass } from "./shareClasses";
+import type { InstanceFact } from "../providers/edgar/instance";
 import { buildSector, type SectorRead } from "./sector";
 import type { CompanyKind } from "../kinds";
 import type { SectorHeader } from "../sector";
@@ -88,6 +90,19 @@ export interface BuildOptions {
    * interest and fee income instead); its own lines are read by mapping/sector. Absent means operating.
    */
   kind?: CompanyKind;
+  /**
+   * The latest filing's share facts by class (mapping/shareClasses.ts), read from its own XBRL by the provider when
+   * the company facts give no share count for the latest balance sheet.
+   */
+  shareClasses?: ShareClassFiling;
+}
+
+/** A filing's facts for the share count by class, and the filing they came from. */
+export interface ShareClassFiling {
+  accession: string;
+  form: string;
+  filed: string;
+  facts: InstanceFact[];
 }
 
 // ── Dates ───────────────────────────────────────────────────────────────────
@@ -732,7 +747,60 @@ class Resolver {
       return fact ? this.reported(candidate, fact) : null;
     });
   }
+
+  /**
+   * Lines read together as one schedule (the debt maturity ladder), whole from one filing: among the filings that state
+   * any of them at a date from `from` to `to`, the one stating the most of the lines, the latest of those (by date, then
+   * by filing). Each line is that filing's figure at its own date, or null where that filing does not state it; never a
+   * line from one filing beside a line from another. Null when no filing in the window states any of them. A filing that
+   * also states a part of the schedule none of the lines reads (`unread`: a 10-Q's remainder-of-year maturities, not zero) comes
+   * after every filing that does not, since its lines would leave that part out.
+   */
+  wholeSchedule(rules: LineRule[], from: string, to: string, unread: string[] = []): Map<string, SourcedValue | null> | null {
+    const read = new Set(rules.flatMap((rule) => rule.candidates.map((candidate) => candidate.tag)));
+    const loses = new Set(
+      unread
+        .filter((tag) => !read.has(tag))
+        .flatMap((tag) => this.index.all(tag, "USD"))
+        .filter((fact) => !fact.start && fact.val !== 0 && fact.end >= from && fact.end <= to)
+        .map((fact) => `${fact.end}|${fact.accn}`),
+    );
+    const stated = new Map<string, { end: string; accn: string; filed: string; lines: Set<string> }>();
+    for (const rule of rules) {
+      for (const candidate of rule.candidates) {
+        for (const fact of this.index.all(candidate.tag, rule.unit)) {
+          if (fact.start || fact.end < from || fact.end > to) continue;
+          const key = `${fact.end}|${fact.accn}`;
+          const entry = stated.get(key) ?? { end: fact.end, accn: fact.accn, filed: fact.filed, lines: new Set<string>() };
+          if (fact.filed > entry.filed) entry.filed = fact.filed;
+          entry.lines.add(rule.line);
+          stated.set(key, entry);
+        }
+      }
+    }
+    const chosen = [...stated.values()].reduce<{ end: string; accn: string; filed: string; lines: Set<string> } | null>((best, entry) => {
+      if (!best) return entry;
+      const [entryLoses, bestLoses] = [loses.has(`${entry.end}|${entry.accn}`), loses.has(`${best.end}|${best.accn}`)];
+      if (entryLoses !== bestLoses) return entryLoses ? best : entry;
+      if (entry.lines.size !== best.lines.size) return entry.lines.size > best.lines.size ? entry : best;
+      if (entry.end !== best.end) return entry.end > best.end ? entry : best;
+      return entry.filed > best.filed ? entry : best;
+    }, null);
+    if (!chosen) return null;
+    return new Map(rules.map((rule) => [rule.line, this.instantFrom(rule, chosen.end, (fact) => fact.accn === chosen.accn)]));
+  }
 }
+
+/**
+ * The debt maturity ladder (us-gaap LongTermDebtMaturitiesRepaymentsOfPrincipal…): a kind's lines on it are read whole
+ * from one filing for the last twelve months. A 10-Q often states only the first years, and on calendar years after a
+ * remainder-of-year line (Prologis's 10-Q to 2026-09-30: years one to four, from 2027), so its years beside the 10-K's
+ * later ones count a year twice or leave one out.
+ */
+const MATURITY_LADDER = /^LongTermDebtMaturitiesRepaymentsOfPrincipal/;
+/** The ladder's first rung in a filing laid out by calendar year: what is left of the current year. */
+const LADDER_REMAINDER = ["LongTermDebtMaturitiesRepaymentsOfPrincipalRemainderOfFiscalYear"];
+export const isMaturityLadderRule = (rule: LineRule): boolean => rule.statement === "balance" && rule.candidates.some((candidate) => MATURITY_LADDER.test(candidate.tag));
 
 /** How close a tag must come to a sum of the filing's other figures to be taken as the total they add up to. */
 const TOTAL_TIE = 0.01;
@@ -1335,13 +1403,41 @@ export interface NoDebtEvidence {
 }
 
 /**
+ * What the face balance sheet leaves between total liabilities and total equity (noncontrolling interests included),
+ * where it reports all three: its temporary equity.
+ */
+function faceRemainder(lines: Lines): number | null {
+  const andEquity = lines._liabilitiesAndEquity;
+  const liabilities = lines.totalLiabilities;
+  const equity = lines._equityIncludingNci;
+  if (andEquity?.source.kind !== "reported" || liabilities?.source.kind !== "reported" || equity?.source.kind !== "reported") return null;
+  return andEquity.value - liabilities.value - equity.value;
+}
+
+/**
+ * Redeemable noncontrolling interests tagged a second time as the parent's temporary equity, the same figure (KKR's
+ * 10-Ks tag its one line "Redeemable noncontrolling interests", 2,710m at 2025-12-31, with both): one line, not two,
+ * unless the face balance sheet leaves room for both.
+ */
+function redeemableTaggedTwice(lines: Lines): boolean {
+  const redeemable = num(lines, "_redeemableNoncontrollingInterest");
+  if (!redeemable || num(lines, "_temporaryEquity") !== redeemable) return false;
+  const remainder = faceRemainder(lines);
+  const tolerance = Math.abs(num(lines, "_liabilitiesAndEquity") ?? 0) * CHECK_TOLERANCE;
+  return remainder === null || Math.abs(remainder - 2 * redeemable) > tolerance || Math.abs(remainder - redeemable) <= tolerance;
+}
+
+
+/**
  * All temporary (mezzanine) equity: the reported total, or redeemable noncontrolling interests plus
  * the parent's temporary equity when only the parts are tagged. The larger, so nothing is counted twice.
  */
 const temporaryEquityTotal = (lines: Lines): number =>
   Math.max(
     num(lines, "_temporaryEquityTotal") ?? 0,
-    (num(lines, "_redeemableNoncontrollingInterest") ?? 0) + (num(lines, "_temporaryEquity") ?? 0),
+    redeemableTaggedTwice(lines)
+      ? num(lines, "_redeemableNoncontrollingInterest")!
+      : (num(lines, "_redeemableNoncontrollingInterest") ?? 0) + (num(lines, "_temporaryEquity") ?? 0),
   );
 
 export function deriveBalance(lines: Lines, noDebt?: (lines: Lines) => NoDebtEvidence | null): void {
@@ -1359,7 +1455,6 @@ export function deriveBalance(lines: Lines, noDebt?: (lines: Lines) => NoDebtEvi
       lines._equityIncludingNci = null;
     }
   }
-
   fill(lines, "totalStockholdersEquity", "Total equity − noncontrolling interests", () =>
     less(lines, "_equityIncludingNci", "minorityInterest"),
   );
@@ -1511,7 +1606,9 @@ export function deriveBalance(lines: Lines, noDebt?: (lines: Lines) => NoDebtEvi
   if (redeemable) {
     lines.minorityInterest = derived(
       (num(lines, "minorityInterest") ?? 0) + redeemable,
-      "Noncontrolling interests + redeemable noncontrolling interests",
+      lines._redeemableNoncontrollingInterest?.source.kind === "derived"
+        ? `Noncontrolling interests + ${lines._redeemableNoncontrollingInterest.source.formula}`
+        : "Noncontrolling interests + redeemable noncontrolling interests",
     );
   }
 }
@@ -2278,6 +2375,32 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
         }
       }
     }
+    // Temporary equity tagged only with a dimension, which the company facts leave out (Ares tags its redeemable
+    // interests in consolidated funds and in the Ares Operating Group by srt:ConsolidatedEntitiesAxis: 1,096m at
+    // 2021-12-31): what the face balance sheet leaves between its total liabilities and its total equity, all from
+    // the one filing, when no temporary equity is tagged and the sheet does not balance without it. A gap within the
+    // balance check's tolerance is left alone (rounding, or a line the tags do not show); so is one that equity
+    // attributable to shareholders and noncontrolling interests fill (a total-equity tag on another column, Agilent).
+    // It is shown with the noncontrolling interests, as tagged redeemable noncontrolling interests are: where it
+    // arises (Ares, BlackRock) it is outside holders' redeemable interests in consolidated funds and operating
+    // entities, not preferred stock ranking ahead of the shares.
+    if (!lines._temporaryEquityTotal && !lines._temporaryEquity && !lines._redeemableNoncontrollingInterest && andEquity?.source.kind === "reported") {
+      const face = index.filings[andEquity.source.filing]!.accession;
+      const onFace = (line: string): number | null =>
+        resolver.instantFrom(balanceRules.find((rule) => rule.line === line)!, date, (fact) => fact.accn === face)?.value ?? null;
+      const [liabilitiesOnFace, equityOnFace, parentOnFace] = [onFace("totalLiabilities"), onFace("_equityIncludingNci"), onFace("totalStockholdersEquity")];
+      const tolerance = Math.abs(andEquity.value) * CHECK_TOLERANCE;
+      if (liabilitiesOnFace !== null && equityOnFace !== null) {
+        const remainder = andEquity.value - liabilitiesOnFace - equityOnFace;
+        const filledByParts = parentOnFace !== null && Math.abs(andEquity.value - liabilitiesOnFace - parentOnFace - (onFace("minorityInterest") ?? 0)) <= tolerance;
+        if (remainder > tolerance && !filledByParts) {
+          lines._redeemableNoncontrollingInterest = derived(
+            remainder,
+            "temporary equity tagged only by dimension (total liabilities and equity − total liabilities − total equity, as the face balance sheet states them)",
+          );
+        }
+      }
+    }
     deriveBalance(lines, (current) => noDebtAt(date, current));
     return lines;
   };
@@ -2667,6 +2790,25 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
       };
     }
   }
+  // A company that states its shares only by class, with no total: the classes summed, from the latest filing's own XBRL.
+  if (ltmBalance && !ltmBalance.sharesOutstanding && options.shareClasses) {
+    const filing = options.shareClasses;
+    const result = sharesByClass(filing.facts, {
+      ticker: identity.ticker,
+      balanceDate: ltmBalance.date,
+      anchors: [ltmIncome?.weightedAverageSharesOutDiluted?.value, ltmIncome?.weightedAverageSharesOut?.value],
+    });
+    if (result?.count) {
+      const { value, end, tag, note } = result.count;
+      ltmBalance = {
+        ...ltmBalance,
+        sharesOutstanding: {
+          value,
+          source: { kind: "reported", taxonomy: "filing", tag, filing: index.filingNumber({ accn: filing.accession, form: filing.form, filed: filing.filed, end, val: value }), end, note },
+        },
+      };
+    }
+  }
 
   const lastFourQuarters = quarterlyIncome.slice(-4);
   const ltmRevenue = ltmIncome?.revenue?.value ?? null;
@@ -2729,10 +2871,15 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
             let ltm: SectorRead["ltm"] = null;
             if (currentYear && latestQuarter) {
               const end = quarterEnd(currentYear, latestQuarter)!;
+              // The maturity ladder whole from one filing since the annual report (all its years, at its date), never two spliced.
+              const ladderRules = rules.filter(isMaturityLadderRule);
+              const ladder = ladderRules.length && latestYear.end ? resolver.wholeSchedule(ladderRules, latestYear.end, end, LADDER_REMAINDER) : null;
               ltm = {
                 header: sectorHeader(end, "LTM", currentYear.label),
                 lines: read(rules, (rule) =>
-                  rule.statement === "balance"
+                  isMaturityLadderRule(rule)
+                    ? (ladder?.get(rule.line) ?? null)
+                    : rule.statement === "balance"
                     ? atEnd(rule, end)
                     : rule.additive
                       ? resolver.lastTwelveMonths(rule, latestYear, currentYear, latestQuarter)

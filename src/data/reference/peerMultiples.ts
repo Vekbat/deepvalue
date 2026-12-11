@@ -12,7 +12,11 @@ import file from "./peer-multiples.json";
 
 /** A peer as the comparables read it, with the multiples it gives at its saved price. */
 export interface SeededPeer extends PeerData {
-  multiples: { evEbitda: number | null; evRevenue: number | null; priceEarnings: number | null };
+  /**
+   * P/B and dividend yield are written for a saved company (not a saved outside peer, whose book and dividends are not
+   * saved) from the run of scripts/universe/peer-multiples.ts that added them on; absent in a file written before.
+   */
+  multiples: { evEbitda: number | null; evRevenue: number | null; priceEarnings: number | null; priceToBook?: number | null; dividendYield?: number | null };
 }
 
 interface PeerMultiplesFile {

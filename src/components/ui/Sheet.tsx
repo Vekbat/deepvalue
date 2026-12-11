@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { useSelection, useShell } from "@/components/shell/ShellContext";
 import { editableText, formatFigure, parseFigure, type FigureKind } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
+import { PHONE } from "@/components/hooks/usePhone";
 import { CompanyLogo } from "./CompanyLogo";
 
 export interface SheetColumn {
@@ -101,7 +102,6 @@ const SPOKEN_FORM: Record<FigureSource["kind"], string> = {
  * gutter is too narrow for that, so there any overflow scrolls rather than widening the page.
  */
 const SCROLL_THRESHOLD = 24;
-const PHONE = "(max-width: 47.5rem)";
 
 export function Sheet({ id, caption, unit, columns, rows, previousRows, compact, startAtEnd }: SheetProps) {
   const selectedId = useSelection((state) => state.selected?.id ?? null);
@@ -121,9 +121,15 @@ export function Sheet({ id, caption, unit, columns, rows, previousRows, compact,
 
   // A table that fits does not scroll, so its header sticks to the page under the company bar as the rows go by.
   // A table much wider than the page scrolls sideways: its edges fade while columns lie beyond them, and the
-  // fade on the left starts after the row labels, which stay pinned.
+  // fade on the left starts after the row labels, which stay pinned. Until the table is measured (as the server
+  // renders it, and before hydration) it is taken to scroll, so a wide table never widens the page on a phone.
   const scroller = useRef<HTMLDivElement>(null);
-  const [scroll, setScroll] = useState({ scrolls: false, before: false, after: false, labelWidth: 0 });
+  const [scroll, setScroll] = useState<{ scrolls: boolean | null; before: boolean; after: boolean; labelWidth: number }>({
+    scrolls: null,
+    before: false,
+    after: false,
+    labelWidth: 0,
+  });
   useEffect(() => {
     const box = scroller.current;
     if (!box) return;
@@ -177,8 +183,8 @@ export function Sheet({ id, caption, unit, columns, rows, previousRows, compact,
   return (
     <div
       ref={scroller}
-      className={`sheet-scroll ${scroll.scrolls ? "overflow-x-auto" : "overflow-x-visible"}`}
-      data-scrolls={scroll.scrolls || undefined}
+      className={`sheet-scroll ${scroll.scrolls === false ? "overflow-x-visible" : "overflow-x-auto"}`}
+      data-scrolls={scroll.scrolls !== false || undefined}
       data-more-before={scroll.before || undefined}
       data-more-after={scroll.after || undefined}
       style={{ "--label-w": `${scroll.labelWidth}px` } as React.CSSProperties}
@@ -212,8 +218,9 @@ export function Sheet({ id, caption, unit, columns, rows, previousRows, compact,
             return (
               <tr key={row.key} className={row.style}>
                 <th scope="row">
-                  {/* A row with a control beside its label keeps the control on the label's first line when the label wraps. */}
-                  <span className={row.labelExtra ? "flex items-start justify-between gap-1" : undefined}>
+                  {/* A row with a control beside its label sets the control just after the label (not at the column's far
+                      edge), kept on the label's first line when the label wraps. */}
+                  <span className={row.labelExtra ? "flex items-start gap-1" : undefined}>
                     <span className={row.logo ? "flex items-center gap-2" : undefined}>
                       {row.logo && <CompanyLogo ticker={row.logo.ticker} name={row.logo.name} className="size-4" />}
                       <span className="text">{row.label}</span>
@@ -443,6 +450,7 @@ function FigureCell({ id, rowLabel, columnLabel, cell, row, column, selected, ta
       data-base={cell.base ? "true" : undefined}
       data-empty={editable && cell.value === null ? "true" : undefined}
       data-text={cell.text !== undefined ? "true" : undefined}
+      title={cell.text !== undefined && cell.text.length > 0 ? cell.text : undefined}
       aria-pressed={selected}
       aria-label={`${rowLabel}, ${columnLabel}: ${display}${SPOKEN_FORM[cell.source.kind]}${cell.source.kind === "input" && cell.source.overrides ? ", changed for one model only" : ""}${hasMoved ? ", moved by your last edit" : ""}${cell.base ? ", the assumptions in use" : ""}${editable ? ", editable" : ""}`}
       onClick={select}

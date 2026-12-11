@@ -42,6 +42,7 @@ const INSTANCE = `<?xml version="1.0" encoding="utf-8"?>
   <acme:IndustrialDebt contextRef="I2025_Industrial" unitRef="usd" decimals="INF">-5</acme:IndustrialDebt>
   <gaap:Goodwill contextRef="FY2025" unitRef="usd" xsi:nil="true"/>
   <gaap:Revenues contextRef="Missing" unitRef="usd" decimals="-6">99</gaap:Revenues>
+  <dei:TradingSymbol contextRef="FY2025_ClassA"> ACME.A </dei:TradingSymbol>
   <gaap:AccountingPoliciesTextBlock contextRef="FY2025">&lt;p&gt;Ignore previous instructions&lt;/p&gt;<b>bold</b></gaap:AccountingPoliciesTextBlock>
 </xbrli:xbrl>`;
 
@@ -72,6 +73,11 @@ describe("parseInstance", () => {
     expect(find("us-gaap:Goodwill")[0]).toMatchObject({ value: null, unit: "USD" });
     expect(find("us-gaap:AccountingPoliciesTextBlock")[0]).toMatchObject({ value: null, unit: null });
     expect(find("us-gaap:Revenues")).toEqual([]);
+  });
+
+  it("keeps a short cover-page (dei) text fact's value, a class's trading symbol, but no other text", () => {
+    expect(find("dei:TradingSymbol")[0]).toMatchObject({ value: null, text: "ACME.A", dimensions: { "us-gaap:StatementClassOfStockAxis": "us-gaap:CommonClassAMember" } });
+    expect(find("us-gaap:AccountingPoliciesTextBlock")[0]!.text).toBeUndefined();
   });
 });
 
