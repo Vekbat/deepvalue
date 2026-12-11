@@ -405,6 +405,16 @@ export const BANK_SUPPLEMENTS: SupplementRule[] = [
     why: "Citigroup's intangible assets other than goodwill (IntangibleAssetsNetExcludingGoodwill) include its mortgage servicing rights, which tangible common equity does not take out; it tags the rest under its own concept. 10-K filed 2026-02-20 (0000831001-26-000011): 3,525m at 31 December 2025 against 4,284m including 759m of MSRs (ServicingAssetAtFairValueAmount); 3,734m at 31 December 2024; 10-Q (0000831001-26-000056): 4,138m at 30 September 2026.",
   },
 
+  {
+    ticker: "NTRS",
+    line: "sector:intangibleAssets",
+    read: [read("us-gaap:FiniteLivedIntangibleAssetsNet", { "us-gaap:FiniteLivedIntangibleAssetsByMajorClassAxis": "us-gaap:OtherIntangibleAssetsMember" })],
+    combine: "one",
+    mode: "fill",
+    label: "Other intangible assets (excluding capitalised software)",
+    why: "Northern Trust tags its other intangible assets by class only. 10-K filed 2026 (0000073124-26-000016): 59.6m at 31 December 2025; 10-Q filed 2026-10-29 (0000073124-26-000066): 57.3m at 30 September 2026. Capitalised software (2,352m and 2,201m, ComputerSoftwareIntangibleAssetMember or SoftwareAndSoftwareDevelopmentCostsMember) is not deducted.",
+  },
+
   // ── Share counts of multi-class filers ─────────────────────────────────────
   // The count that matches the equity and the earnings to common: the classes that share in earnings, not those that
   // carry votes alone. Tagged by class only, so the SEC's company facts have no total.

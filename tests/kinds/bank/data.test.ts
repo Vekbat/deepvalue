@@ -199,6 +199,16 @@ describe("bank supplements: cited rules", () => {
     expect(only(ruleValues(rule("C", "intangibleAssets"), filing(facts)))).toBe(3525 * M);
   });
 
+  // Northern Trust's 10-Q filed 2026-10-29 (0000073124-26-000066): intangibles by class; software is not deducted.
+  it("reads Northern Trust's other intangibles by class, leaving out capitalised software", () => {
+    const cls = (member: string) => ({ "us-gaap:FiniteLivedIntangibleAssetsByMajorClassAxis": member });
+    const facts = [
+      fact("us-gaap:FiniteLivedIntangibleAssetsNet", 57.3 * M, cls("us-gaap:OtherIntangibleAssetsMember"), "USD", "2026-09-30"),
+      fact("us-gaap:FiniteLivedIntangibleAssetsNet", 2201 * M, cls("us-gaap:ComputerSoftwareIntangibleAssetMember"), "USD", "2026-09-30"),
+    ];
+    expect(only(ruleValues(rule("NTRS", "intangibleAssets"), filing(facts)))).toBe(57.3 * M);
+  });
+
   // Rocket's 10-Q filed 2026-10-30 (0001628280-26-068434): Class A and Class L share in earnings; the count needs both.
   it("counts Rocket's shares as Class A plus Class L", () => {
     const cls = (member: string) => ({ "us-gaap:StatementClassOfStockAxis": member });
