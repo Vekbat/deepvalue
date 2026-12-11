@@ -2054,7 +2054,7 @@
      "pass": true
     }
    },
-   "note": "BlackRock's year-end 2025 balance sheet shows 5.4bn short of balancing. That is its redeemable noncontrolling interests, which sit between liabilities and equity and are tagged only by entity: 2.6bn held by outside investors in funds it consolidates, and 2.8bn of units issued for GIP and HPS. By September 2026 the units count as equity (5.4bn), and the DCF subtracts them with the rest of the 5.8bn minority claim. The fund investors' 3.9bn is left out, as are the fund assets that match it."
+   "note": "BlackRock's redeemable noncontrolling interests sit between liabilities and equity and are tagged only by entity, so the balance sheet reads the gap the face statement leaves (5.4bn at year-end 2025) as minority interest: 2.6bn held by outside investors in funds it consolidates, and 2.8bn of units issued for GIP and HPS. By September 2026 the units count as equity, and the DCF subtracts them with the rest of the 5.9bn minority claim. The fund investors' 3.9bn is left out of the claims, as are the fund assets that match it."
   },
   {
    "ticker": "BMY",
