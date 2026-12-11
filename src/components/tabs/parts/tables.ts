@@ -403,7 +403,7 @@ export const PEER_COLUMNS: SheetColumn[] = [
 const PEER_FORMULA: Record<string, string> = {
   priceToFre: "Share price ÷ fee-related earnings per share (over shares and exchangeable units)",
   priceEarnings: "Share price ÷ diluted earnings per share",
-  priceToBook: "Share price ÷ book value per share",
+  priceToBook: "Share price ÷ book value per share (stockholders' equity ÷ the company's own common shares, without units exchangeable for them)",
   dividendYield: "Dividends declared per share ÷ share price",
   roe: "Net income to common ÷ stockholders' equity, latest twelve months",
 };
@@ -495,7 +495,7 @@ export function crossCheckRows(results: PartsResults): SheetRow[] {
   rows.push({
     key: "own",
     label: `${c.label} at the share price`,
-    cells: [null, modelCell(own, "multiple", `${PEER_FORMULA[c.method ?? "priceToFre"]}, at the share price.`, c.method === "priceToBook" ? 2 : 1, undefined, c.method === "priceToBook" ? "Book value per share cannot be found: the base statements carry no share count for this company." : "The company's figure or its share price is not available."), null],
+    cells: [null, modelCell(own, "multiple", `${PEER_FORMULA[c.method ?? "priceToFre"]}, at the share price.`, c.method === "priceToBook" ? 2 : 1, undefined, c.method === "priceToBook" ? "Book value per share cannot be found: no share count is filed for this company." : "The company's figure or its share price is not available."), null],
   });
   return rows;
 }
@@ -627,6 +627,6 @@ export function marketRows(results: PartsResults, quote: MarketQuote | null): Sh
       ? [{ key: "priceToFre", label: "Price to fee-related earnings", cells: [modelCell(own.priceToFre, "multiple", `${PEER_FORMULA.priceToFre}.`, 1), null, null] } satisfies SheetRow]
       : []),
     { key: "priceEarnings", label: "Price to earnings", cells: [modelCell(own.priceEarnings, "multiple", `${PEER_FORMULA.priceEarnings}.`, 1, undefined, "Earnings per share are not positive or not filed for the latest twelve months."), null, null] },
-    { key: "priceToBook", label: "Price to book", cells: [modelCell(own.priceToBook, "multiple", `${PEER_FORMULA.priceToBook}.`, 2, undefined, "Book value per share cannot be found: the base statements carry no share count for this company."), null, null] },
+    { key: "priceToBook", label: "Price to book", cells: [modelCell(own.priceToBook, "multiple", `${PEER_FORMULA.priceToBook}.`, 2, undefined, "Book value per share cannot be found: no share count is filed for this company."), null, null] },
   ];
 }

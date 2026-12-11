@@ -701,6 +701,21 @@ export interface PartsOwnFigures {
   shares: number | null;
 }
 
+/**
+ * The company's own common shares, which its stockholders' equity belongs to: the base balance sheet's count, else the
+ * parts' common line. A cover-page count summed over every class can take in the class the exchangeable units are held
+ * as (Ares's Class C, one per Ares Operating Group unit), whose owners sit in noncontrolling interests; where the base
+ * count is nearer the parts' common shares plus those units than the common shares alone, the parts' common line is read.
+ */
+export function ownCommonShares(plan: PartsPlan, sheet: SourcedBalanceSheet | null): number | null {
+  const base = sheet ? positive(v(sheet.sharesOutstanding)) : null;
+  const partsCommon = positive(v(lineOf(plan.statement, "sharesOutstanding")));
+  const units = positive(v(lineOf(plan.statement, "exchangeableUnits")));
+  if (base === null) return partsCommon;
+  const holdsUnits = partsCommon !== null && units !== null && Math.abs(base - partsCommon - units) < Math.abs(base - partsCommon);
+  return holdsUnits ? partsCommon : base;
+}
+
 export function ownFigures(company: CompanyFinancials, family: PartsFamily, plan: PartsPlan = partsPlan(company, family)): PartsOwnFigures {
   const shares = positive(plan.bridge.shares.reduce((sum, s) => sum + s.figure.value, 0) || null);
   const fee = plan.parts.filter((p) => p.role === "feeEarnings" && p.metric);
@@ -712,7 +727,7 @@ export function ownFigures(company: CompanyFinancials, family: PartsFamily, plan
   const diluted = income ? v(income.weightedAverageSharesOutDiluted) : null;
   const eps = (income ? v(income.epsDiluted) : null) ?? (netIncome !== null && diluted ? netIncome / diluted : null);
   const equity = sheet ? v(sheet.totalStockholdersEquity) : null;
-  const common = sheet ? positive(v(sheet.sharesOutstanding)) : null;
+  const common = ownCommonShares(plan, sheet);
   return {
     feeEarnings,
     feeEarningsPerShare: feeEarnings !== null && shares ? feeEarnings / shares : null,

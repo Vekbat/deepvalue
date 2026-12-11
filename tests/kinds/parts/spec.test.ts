@@ -477,3 +477,25 @@ describe("memo facts", () => {
     for (const f of [...brkFacts, ...bxFacts]) expect(f.value).not.toMatch(/\$0(\.00)?(m|bn)?\b/);
   });
 });
+
+describe("the company's own shares for book per share", () => {
+  it("reads the parts' common line where the base count takes in the exchangeable units' class (Ares's cover page)", () => {
+    const company = bxCompany();
+    const statement = latestOf(company);
+    const common = (statement.sharesOutstanding as SourcedValue).value;
+    const units = (statement.exchangeableUnits as SourcedValue).value;
+    const sheet = company.annual.balanceSheets.at(-1)!;
+    const equity = sheet.totalStockholdersEquity!.value;
+    const before = run(company, quoteAt("BX", 150), bare("BX", MANAGER)).results;
+    expect(before.own.bookPerShare!).toBeCloseTo(equity / sheet.sharesOutstanding!.value, 9);
+    sheet.sharesOutstanding = madeUp((common + units + 30_000) / M);
+    const after = run(company, quoteAt("BX", 150), bare("BX", MANAGER)).results;
+    expect(after.own.bookPerShare!).toBeCloseTo(equity / common, 9);
+    expect(after.crossCheck.own.priceToBook!).toBeCloseTo(150 / (equity / common), 9);
+    // The value per share is the parts' own count either way: common shares plus units, never the units twice.
+    expect(after.valuation.bridge.shares).toBe(common + units);
+    expect(after.headline.perShare).toBe(before.headline.perShare);
+    (sheet as unknown as Record<string, unknown>).sharesOutstanding = null;
+    expect(run(company, null, bare("BX", MANAGER)).results.own.bookPerShare!).toBeCloseTo(equity / common, 9);
+  });
+});
