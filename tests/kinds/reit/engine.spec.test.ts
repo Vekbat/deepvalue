@@ -280,6 +280,14 @@ describe("checks and the pages' figures", () => {
     expect(notes("SPG")).toContain("overstates FFO");
   });
 
+  it("leads IRM on EV/EBITDA, as WY, with NAV beside and a note on why a property NAV misprices it", () => {
+    const irm = SUBTYPES[reitSubtype("IRM", "Other Specialized REITs")];
+    expect(irm).toMatchObject({ lead: "evToEbitda", navApplies: true });
+    expect(irm.note).toContain("records storage, data centres and a services business");
+    expect(irm.note).toContain("misprices it");
+    expect(SUBTYPES[reitSubtype("WY", "Timber REITs")].lead).toBe("evToEbitda");
+  });
+
   it("gives memo facts in groups, and the first page P/FFO in the P/E column", () => {
     const company = spgCompany();
     const { results } = run(company, quote(180), bare("SPG", "Retail REITs"));
