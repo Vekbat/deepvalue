@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { CompanyFinancials } from "@/data/model";
 import { filingWords } from "@/data/sector/text/filingWords";
-import { PARTS_TEXT, partsTextFor } from "@/data/sector/text/partsText";
+import { PARTS_TEXT, partsTextFor, partsTextForm, partsTextLatest } from "@/data/sector/text/partsText";
 import { partsSpec } from "@/workspace/kinds/parts";
 import type { KindContext } from "@/workspace/kinds/types";
 
@@ -47,6 +47,12 @@ describe("parts text figures", () => {
   it("says KKR states neither Global Atlantic's book nor its net accrued carried interest (worked from the gross and the carry pool)", () => {
     expect(partsTextFor("KKR", "ownedInsurerBook")).toMatchObject({ value: null, accession: "0001404912-26-000007", period: "2025-12-31" });
     expect(partsTextFor("kkr", "accruedPerformanceFees")).toMatchObject({ value: null });
+    // The latest stated of a figure, and the form it is read from.
+    const book = partsTextLatest("KKR", "bookValue")!;
+    expect(book).toMatchObject({ period: "2026-09-30", value: 35_512_081_000, accession: "0001404912-26-000034" });
+    expect(partsTextForm(book)).toBe("10-Q");
+    expect(partsTextForm(PARTS_TEXT.find((e) => e.ticker === "KKR" && e.figure === "bookValue" && e.period === "2025-12-31")!)).toBe("10-K");
+    expect(partsTextLatest("BX", "bookValue")).toBeNull();
     expect(partsTextFor("KKR", "accruedPerformanceFees")!.note).toMatch(/the net is worked from those two/);
     expect(partsTextFor("BX", "ownedInsurerBook")).toBeNull();
   });

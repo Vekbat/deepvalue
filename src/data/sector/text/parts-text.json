@@ -200,6 +200,17 @@
       "note": "Context: Strategic Holdings' segment assets at September 30, 2026 (Note 21, in thousands), total assets and not its investments, which the filing does not state apart."
     },
     {
+      "ticker": "KKR",
+      "accession": "0001404912-26-000034",
+      "document": "https://www.sec.gov/Archives/edgar/data/1404912/000140491226000034/kkr-20260930.htm",
+      "period": "2026-09-30",
+      "figure": "bookValue",
+      "value": 35512081000,
+      "unit": "USD",
+      "quote": "KKR Book Value(1) $35,512,081",
+      "note": "Context: KKR's non-GAAP book value at September 30, 2026 (in thousands), from its 10-Q's MD&A, which includes its net investment in Global Atlantic. Quoted in the note on Global Atlantic, the latest stated."
+    },
+    {
       "ticker": "APO",
       "accession": "0001527469-26-000013",
       "document": "https://www.sec.gov/Archives/edgar/data/1527469/000152746926000013/ahl-20251231.htm",

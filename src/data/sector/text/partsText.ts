@@ -33,6 +33,15 @@ export function partsTextFor(ticker: string, figure: string): PartsTextFigure | 
   return PARTS_TEXT.find((entry) => entry.ticker === ticker.toUpperCase() && entry.figure === figure) ?? null;
 }
 
+/** The latest a company's filings state of a figure (by balance date), if any is stated. */
+export function partsTextLatest(ticker: string, figure: string): PartsTextFigure | null {
+  const stated = PARTS_TEXT.filter((entry) => entry.ticker === ticker.toUpperCase() && entry.figure === figure && entry.value !== null);
+  return stated.reduce<PartsTextFigure | null>((latest, entry) => (!latest || entry.period > latest.period ? entry : latest), null);
+}
+
+/** The form a stated figure is read from: a 10-Q where its note says so, else the 10-K. */
+export const partsTextForm = (entry: PartsTextFigure): "10-K" | "10-Q" => (/\b10-Q\b/.test(entry.note) ? "10-Q" : "10-K");
+
 /** The figures a company's filing states at a balance date, named `figure` or stated in pieces under it (`figure.<piece>`, e.g. by business line). */
 export function partsTextAt(ticker: string, figure: string, period: string): PartsTextFigure[] {
   return PARTS_TEXT.filter(

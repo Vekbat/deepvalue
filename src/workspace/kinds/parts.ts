@@ -42,7 +42,7 @@ import type { FigureSource } from "@/workspace/store";
 import { figureSource } from "@/workspace/tables/statements";
 import { VALUE_TO_PRICE_RANGE } from "./bank";
 import { equityBasisFor } from "./insurer";
-import { partsTextFor } from "@/data/sector/text/partsText";
+import { partsTextFor, partsTextForm, partsTextLatest } from "@/data/sector/text/partsText";
 import { investmentsBridge, type InvestmentsBridge } from "./partsBridge";
 import type { KindCheck, KindContext, KindDefaults, KindFilingFigure, KindHeadline, KindMemoFact, KindMultiple, KindShareFigures, KindSpec } from "./types";
 
@@ -800,11 +800,13 @@ export function excludedInsurers(plan: PartsPlan, ticker: string, included: (id:
   return plan.parts
     .filter((p) => p.role === "ownedInsurer" && !p.metric && !included(p.id))
     .map((p) => {
-      const book = partsTextFor(ticker, "bookValue");
+      const book = partsTextLatest(ticker, "bookValue");
       const earnings = plan.segments.find((s) => s.valuedIn === p.id)?.earnings ?? null;
       const name = insurerName(p.label);
       const sizes = [
-        book?.value ? `${ticker}'s book value, which includes its net investment in ${name}, is ${millionsWords(book.value)} at ${book.period} (10-K ${book.accession}, MD&A, non-GAAP)` : null,
+        book?.value
+          ? `${ticker}'s book value, which includes its net investment in ${name}, is ${millionsWords(book.value)} at ${book.period} (its ${partsTextForm(book)}, ${book.accession}, MD&A, non-GAAP: "${book.quote}", in thousands)`
+          : null,
         earnings ? `${name}'s operating earnings (its segment's measure) are ${millionsWords(earnings.value)} over ${plan.latest?.label ?? "the latest period"}` : null,
       ].filter(Boolean);
       return {

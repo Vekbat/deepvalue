@@ -129,8 +129,9 @@ describe("every parts company's tables", () => {
     expect(kkr.results.headline.method).not.toMatch(/floor/i);
     expect(valueTitle(kkr.results, "KKR", kkr.snapshot.quote)).toContain("excluding Global Atlantic (valued at nothing)");
     const note = kkr.results.notes.find((n) => n.startsWith("The value excludes Global Atlantic"))!;
-    expect(note).toContain("33,050.5");
-    expect(note).toContain("0001404912-26-000007");
+    // The latest book value stated: the 10-Q's at 2026-09-30, quoted, not the 10-K's 33,050.5m.
+    expect(note).toContain(`KKR's book value, which includes its net investment in Global Atlantic, is 35,512.1m at 2026-09-30 (its 10-Q, 0001404912-26-000034, MD&A, non-GAAP: "KKR Book Value(1) $35,512,081", in thousands)`);
+    expect(note).not.toContain("33,050.5");
     expect(note).toMatch(/operating earnings \(its segment.s measure\) are [\d,.]+m/);
     expect(note).toContain("not a floor");
     for (const rows of [partsTableRows(kkr.results, kkr.defaults.settings, {}, undefined).rows, glanceRows(kkr.results)]) {
