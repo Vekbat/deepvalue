@@ -1688,6 +1688,8 @@ const CARRIED_FORWARD_KEYS = [
 
 /** A difference smaller than this share of the total is treated as rounding. */
 const CHECK_TOLERANCE = 0.005;
+/** The base lines of a balance sheet's equity section, read together from one filing when a later one restated equity alone. */
+const EQUITY_SECTION: ReadonlySet<string> = new Set(["totalStockholdersEquity", "_equityIncludingNci", "minorityInterest", "preferredStock", "retainedEarnings"]);
 /** Year-to-date revenue and the quarters within it should agree to within this share. */
 const MIXED_BASIS_TOLERANCE = 0.02;
 /**
@@ -2230,6 +2232,8 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
   };
 
   const totalAssetsRule = balanceRules.find((rule) => rule.line === "totalAssets")!;
+  /** Dates whose equity lines were taken from the face balance sheet's filing (a later filing restated equity alone). */
+  const equityFromFace = new Map<string, string>();
   const balanceAt = (date: string | null): Lines | null => {
     if (!date) return null;
     const lines = read(balanceRules, (rule) => resolver.instant(rule, date));
@@ -2248,6 +2252,31 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
       const face = resolver.instantFrom(totalAssetsRule, date, (fact) => fact.accn === accession) ??
         resolver.instantFrom(totalAssetsRule, date, (fact) => fact.val === andEquity.value);
       if (face) lines.totalAssets = face;
+    }
+    // Equity restated alone: a later filing's statement of equity may restate equity at an old date (an accounting
+    // change applied from an earlier transition date, the insurers' LDTI) while only the original filing gives that
+    // date's assets and liabilities (Aflac 2021-12-31: 17,031m restated, 33,253m on the face of the 2021 10-K). When
+    // the date then does not balance, its equity lines come from the filing whose face balance sheet gives total
+    // liabilities and equity, kept only if they balance there.
+    const liabilities = lines.totalLiabilities;
+    const parent = lines.totalStockholdersEquity;
+    if (andEquity && andEquity.source.kind === "reported" && liabilities?.source.kind === "reported" && parent?.source.kind === "reported") {
+      const face = index.filings[andEquity.source.filing]!.accession;
+      const tolerance = Math.abs(andEquity.value) * CHECK_TOLERANCE;
+      const gap = (sheet: Lines): number =>
+        andEquity.value - liabilities.value - temporaryEquityTotal(sheet) - (num(sheet, "totalStockholdersEquity") ?? 0) - (num(sheet, "minorityInterest") ?? 0);
+      if (Math.abs(gap(lines)) > tolerance && index.filings[parent.source.filing]!.accession !== face) {
+        const fromFace: Lines = { ...lines };
+        for (const rule of balanceRules) {
+          if (!EQUITY_SECTION.has(rule.line)) continue;
+          const value = resolver.instantFrom(rule, date, (fact) => fact.accn === face);
+          if (value) fromFace[rule.line] = value;
+        }
+        if (fromFace.totalStockholdersEquity !== parent && Math.abs(gap(fromFace)) <= tolerance) {
+          Object.assign(lines, fromFace);
+          equityFromFace.set(date, face);
+        }
+      }
     }
     deriveBalance(lines, (current) => noDebtAt(date, current));
     return lines;
@@ -2681,7 +2710,11 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
       : buildSector(kind, {
           ticker: identity.ticker,
           read: (rules: LineRule[]): SectorRead => {
-            const atEnd = (rule: LineRule, date: string): SourcedValue | null => resolver.instant(rule, date);
+            // A date whose equity came from the face balance sheet's filing reads the kind's balance lines there first.
+            const atEnd = (rule: LineRule, date: string): SourcedValue | null => {
+              const face = equityFromFace.get(date);
+              return (face ? resolver.instantFrom(rule, date, (fact) => fact.accn === face) : null) ?? resolver.instant(rule, date);
+            };
             const annual = shownYears.map((year) => ({
               header: sectorHeader(year.end!, "FY", year.label),
               lines: read(rules, (rule) => (rule.statement === "balance" ? atEnd(rule, year.end!) : resolver.fullYear(rule, year))),
