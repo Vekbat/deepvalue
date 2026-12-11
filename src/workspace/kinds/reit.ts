@@ -232,6 +232,16 @@ export interface ReitRead {
   baseOnly: boolean;
   /** The NOI the NAV capitalises and the implied cap rate is taken on: the twelve months', or the latest quarter's run rate. */
   navNoi: NavNoi;
+  /** Special dividends a filing declares that the twelve months' dividends leave out, and the figure before (set only where there are some). */
+  specialDividends?: SpecialDividendsTaken;
+}
+
+/** The special dividends taken out of a period's dividends a share: each as its filing states it, and the figure with them in. */
+export interface SpecialDividendsTaken {
+  entries: ReitTextLine[];
+  /** Declared dividends drop a special declared for a quarter inside the twelve months; dividends paid one paid inside them. */
+  basis: "declared" | "paid";
+  withSpecials: number;
 }
 
 /**
@@ -578,6 +588,34 @@ function readPeriod(
   return { figures, sources };
 }
 
+/**
+ * A special (supplemental, one-time) dividend a filing declares comes out of the twelve months' dividends a share, so
+ * the yield, the payouts and the dividend discount are on the regular dividend: declared figures (a twelve-month tag,
+ * the four quarters, a 10-K's year) drop one declared for a quarter inside the twelve months; dividends paid over the
+ * shares drop one paid inside them. Only where the filing states it, with its words (reit-lines.json); never inferred
+ * from a quarter that looks large. Null where none falls in the twelve months to the figure's end.
+ */
+export function specialDividendsOut(ticker: string, dividends: SourcedValue | null, end: string | null): { value: SourcedValue; taken: SpecialDividendsTaken } | null {
+  if (!dividends || !finite(dividends.value) || !end) return null;
+  const basis = dividends.source.kind === "derived" && dividends.source.formula.startsWith("Dividends paid ÷ shares") ? "paid" : "declared";
+  const from = monthsBefore(end, 12);
+  const entries = textLinesOf(ticker, "specialDividend")
+    .filter((entry) => {
+      const day = basis === "paid" ? entry.paid : entry.periodEnd;
+      return day !== undefined && day > from && day <= end;
+    })
+    .reverse();
+  if (entries.length === 0) return null;
+  const special = entries.reduce((sum, entry) => sum + entry.value, 0);
+  const base =
+    dividends.source.kind === "derived" ? dividends.source.formula : dividends.source.kind === "document" ? citeOf(dividends) : `Dividends declared a share as tagged, ${perShare(dividends.value)}`;
+  const each = entries.map((entry) => `${perShare(entry.value)} ${basis === "paid" ? `paid ${entry.paid}` : `declared for the quarter to ${entry.periodEnd}`} ("${entry.quotes[0]!.words}", ${entry.form} ${entry.accession})`);
+  return {
+    value: derived(dividends.value - special, `${base}; less the special dividends the filings declare, ${each.join(" and ")}: the regular dividend`),
+    taken: { entries, basis, withSpecials: dividends.value },
+  };
+}
+
 /** A sourced figure in words for a formula: a filing passage with where it is, or a derived figure's own formula. */
 function citeOf(figure: SourcedValue, name = ""): string {
   if (figure.source.kind === "document") return `"${figure.source.quote ?? figure.source.label}", ${figure.source.location}`;
@@ -688,12 +726,19 @@ export function readReit(company: CompanyFinancials): ReitRead {
   // Neither a line nor dividends paid give the twelve months' (AMT): the last fiscal year's declared figure, read from
   // the 10-K's words, stands for them.
   const lastYearEnd = block?.annual.at(-1)?.date ?? null;
+  let dividendsEnd = period?.date ?? null;
   if (figures.dividendsPerShare === null && period?.isLtm && lastYearEnd) {
     const year = textLinesOf(ticker, "dividendsDeclaredPerShare").find((entry) => entry.periodEnd === lastYearEnd);
     if (year) {
       sources.dividendsPerShare = textLineValue(year, `fiscal ${year.fiscalYear}'s figure: no twelve-month figure is filed or worked out, so the year's stands for them`);
       figures.dividendsPerShare = year.value;
+      dividendsEnd = year.periodEnd;
     }
+  }
+  const specialDividends = specialDividendsOut(ticker, sources.dividendsPerShare, dividendsEnd);
+  if (specialDividends) {
+    sources.dividendsPerShare = specialDividends.value;
+    figures.dividendsPerShare = specialDividends.value.value;
   }
 
   // Trailing growth compares the last two fiscal years, whatever the latest period.
@@ -757,6 +802,7 @@ export function readReit(company: CompanyFinancials): ReitRead {
       sources.generalAndAdministrative,
       quarterRead?.sources.generalAndAdministrative ?? null,
     ),
+    ...(specialDividends ? { specialDividends: specialDividends.taken } : {}),
   };
 }
 
@@ -1167,8 +1213,22 @@ export function reitDefaults(company: CompanyFinancials, quote: MarketQuote | nu
   if (outsideNoi) notes.push(outsideNoi);
   if (!finite(read.figures.recurringCapex)) notes.push(`AFFO is approximate: recurring capital expenditure is ${pct(type.recurringCapexShare, 0)} of NOI, not a filed figure.`);
   const dividends = read.sources.dividendsPerShare?.source;
+  const specials = read.specialDividends;
   if (dividends?.kind === "derived" && dividends.formula.startsWith("Dividends declared a share, the four quarters")) {
-    notes.push(`The twelve months' dividends a share, ${perShare(read.figures.dividendsPerShare)}, are the four quarters' declared figures as tagged, added up: ${/\((Q.+?)\):/.exec(dividends.formula)?.[1] ?? "four quarters"}. No figure for the twelve months is tagged; the yield and payouts are on this one.`);
+    const quarters = /\((Q.+?)\):/.exec(dividends.formula)?.[1] ?? "four quarters";
+    notes.push(
+      specials
+        ? `The twelve months' dividends a share are the four quarters' declared figures as tagged, added up: ${quarters}, ${perShare(specials.withSpecials)}. No figure for the twelve months is tagged.`
+        : `The twelve months' dividends a share, ${perShare(read.figures.dividendsPerShare)}, are the four quarters' declared figures as tagged, added up: ${quarters}. No figure for the twelve months is tagged; the yield and payouts are on this one.`,
+    );
+  }
+  if (specials) {
+    const each = specials.entries.map(
+      (entry) => `${perShare(entry.value)} ${specials.basis === "paid" ? `paid ${entry.paid}` : `declared for the quarter to ${entry.periodEnd}`} ("${entry.quotes[0]!.words}", ${entry.form} ${entry.accession})`,
+    );
+    notes.push(
+      `The filings declare ${specials.entries.length === 1 ? "a special dividend" : "special dividends"} in the twelve months: ${each.join("; ")}. ${specials.entries.length === 1 ? "It is" : "They are"} taken out, as any special, supplemental or one-time dividend a filing states is: the dividends a share are ${perShare(read.figures.dividendsPerShare)}, the regular dividend, not ${perShare(specials.withSpecials)}, and the yield, the payouts and the dividend discount are on that.`,
+    );
   }
   const leftOut = mergerPeersNote(ticker, context);
   if (leftOut) notes.push(leftOut);
