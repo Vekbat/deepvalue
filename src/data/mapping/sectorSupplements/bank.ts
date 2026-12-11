@@ -63,7 +63,11 @@ function preferred(ticker: string, reads: ConceptRead[], why: string): Supplemen
 const EQUITY_COMPONENT = "us-gaap:StatementEquityComponentsAxis";
 const PREFERRED_IN_EQUITY = read("us-gaap:StockholdersEquity", { [EQUITY_COMPONENT]: "us-gaap:PreferredStockMember" });
 
-const ENTITY_AXIS_NOTE = "The SEC's company facts leave out every figure with a dimension, and the holding company's capital carries one";
+const LOAN_CLASS = "us-gaap:FinancingReceivableRecordedInvestmentByClassOfFinancingReceivableAxis";
+/** The label of American Express's loans; the bank spec shows its note where the loans carry it. */
+export const CARD_BALANCES = "Loans: card balances (card member loans and card member receivables) and other loans, before reserves";
+
+const ENTITY_AXIS_NOTE ="The SEC's company facts leave out every figure with a dimension, and the holding company's capital carries one";
 
 export const BANK_SUPPLEMENTS: SupplementRule[] = [
   // ── Money-centre banks ─────────────────────────────────────────────────────
@@ -338,17 +342,31 @@ export const BANK_SUPPLEMENTS: SupplementRule[] = [
     label: "Loans, before the allowance for credit losses",
     why: "Wells Fargo tags total loans (with leases) under its own concept, which the SEC's company facts leave out; the standard concept appears only by portfolio segment. 10-K filed 2026-02-24 (0000072971-26-000133): 986,167m; 10-Q filed 2026 (0000072971-26-000327): 1,048,113m at 30 September 2026.",
   },
+  // American Express's loans are its card balances (card member loans and charge-card receivables) and other loans, in
+  // every period: from 2026 its 10-Qs tag only the combined card balances, so the receivables are counted throughout to
+  // keep one series. Its 10-Ks and 2025 10-Qs tag the two parts; the 2026 10-Qs the total. Both rules need the card
+  // figures, so a filing with other loans alone gives nothing; where both read a period they agree (224,791m at 2025-12-31).
   {
     ticker: "AXP",
     line: "sector:loans",
     read: [
-      read("us-gaap:NotesReceivableGross", { "us-gaap:FinancingReceivableRecordedInvestmentByClassOfFinancingReceivableAxis": "axp:CardmemberLoansMember" }),
-      { ...read("us-gaap:NotesReceivableGross", { "us-gaap:FinancingReceivableRecordedInvestmentByClassOfFinancingReceivableAxis": "axp:OtherLoansMember" }), optional: true },
+      read("us-gaap:NotesReceivableGross", { [LOAN_CLASS]: "axp:CardmemberLoansMember" }),
+      read("us-gaap:NotesReceivableGross", { [LOAN_CLASS]: "axp:CardMemberReceivablesMember" }),
+      { ...read("us-gaap:NotesReceivableGross", { [LOAN_CLASS]: "axp:OtherLoansMember" }), optional: true },
     ],
     combine: "sum",
     mode: "fill",
-    label: "Loans: card member loans and other loans, before reserves",
-    why: "American Express tags its loans by class only. 10-K filed 2026-02-06 (0000004962-26-000080): card member loans 151,832m + other loans 10,928m = 162,760m; card member receivables (62,031m, charge-card balances paid in full each month) are not loans and are left out. From 2026 its 10-Qs combine loans and receivables as card balances, so the line is read from the 10-Ks only.",
+    label: CARD_BALANCES,
+    why: "American Express tags its loans and receivables by class only. 10-K filed 2026-02-06 (0000004962-26-000080): card member loans 151,832m + card member receivables 62,031m (charge-card balances due in full each month) + other loans 10,928m = 224,791m at 31 December 2025, against 162,760m for loans alone; 2024: 139,674m + 59,411m + 9,232m. Its 10-Qs to 2025 tag the same parts (0000004962-25-000222: 216,355m at 30 September 2025). Other loans before reserves are not tagged before 2024, so 2021 to 2023 are card balances alone.",
+  },
+  {
+    ticker: "AXP",
+    line: "sector:loans",
+    read: [read("us-gaap:NotesReceivableGross", { [LOAN_CLASS]: "axp:CardBalancesMember" }), { ...read("us-gaap:NotesReceivableGross", { [LOAN_CLASS]: "axp:OtherLoansMember" }), optional: true }],
+    combine: "sum",
+    mode: "fill",
+    label: CARD_BALANCES,
+    why: "From 2026 American Express's 10-Qs tag card member loans and receivables only as one total, card balances. 10-Q filed 2026 (0000004962-26-000409): card balances 221,074m + other loans 12,079m = 233,153m at 30 September 2026; the first 2026 10-Q (0000004962-26-000192) gives 213,863m at 31 December 2025, the 10-K's 151,832m + 62,031m.",
   },
   {
     ticker: "RJF",

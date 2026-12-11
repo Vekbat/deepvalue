@@ -44,6 +44,7 @@ import {
   type ValueGrid,
 } from "@/engines/equity";
 import type { ValuationRange } from "@/engines/football/engine";
+import { CARD_BALANCES } from "@/data/mapping/sectorSupplements/bank";
 import { figureSource } from "@/workspace/tables/statements";
 import { costOfEquity as capm } from "./shared";
 import type { KindCheck, KindContext, KindDefaults, KindFilingFigure, KindHeadline, KindMemoFact, KindMultiple, KindShareFigures, KindSpec } from "./types";
@@ -136,6 +137,23 @@ export const GRID_RETURN_STEP = 0.02;
 export const GRID_STEPS = 2;
 /** Statutory federal rate, where the filings give no effective rate. */
 const DEFAULT_TAX_RATE = 0.21;
+
+/**
+ * Notes on what a company's loans are, keyed by the label of the cited rule that reads them (sectorSupplements/bank.ts):
+ * shown with the defaults wherever the latest loans carry that label.
+ */
+const LOANS_BASIS_NOTES: Record<string, string> = {
+  [CARD_BALANCES]:
+    "American Express's loans here are its card balances: card member loans, card member receivables (charge-card balances due in full each month) and other loans, before reserves. From 2026 its 10-Qs tag only the combined card balances, so the receivables are counted in every period to keep one series: 224,791m at 31 December 2025 (151,832m card member loans + 62,031m receivables + 10,928m other loans), against 162,760m for loans alone. Credit cost and charge-off rates on this base are lower than on loans alone.",
+};
+
+/** The note on the latest loans' basis, where a cited rule reads them on a basis of its own. */
+function loansBasisNote(company: CompanyFinancials): string | null {
+  const block = sectorOf(company.sector, "bank");
+  const source = (block?.ltm ?? block?.annual.at(-1))?.loans?.source;
+  if (source?.kind !== "reported" || !source.note) return null;
+  return Object.entries(LOANS_BASIS_NOTES).find(([label]) => source.note!.endsWith(label))?.[1] ?? null;
+}
 
 // ── Figures read from the bank lines ─────────────────────────────────────────
 
@@ -405,6 +423,8 @@ function bankDefaults(company: CompanyFinancials, quote: MarketQuote | null, con
   } else {
     note("capitalTarget", "No CET1 ratio is filed: there is no capital target, so no excess capital is added and tangible book is valued as it stands.");
   }
+  const loansNote = loansBasisNote(company);
+  if (loansNote) note(null, loansNote);
   if (headline !== "excessReturn") {
     note(
       "headline",

@@ -159,6 +159,28 @@ describe("bank supplements: cited rules", () => {
     expect(out.riskWeightedAssets!.value / M).toBeCloseTo(444694, 0);
   });
 
+  // American Express: its 10-K filed 2026-02-06 (0000004962-26-000080) tags card member loans, receivables and other
+  // loans; its 10-Q for 30 September 2026 (0000004962-26-000409) tags the card balances as one total.
+  it("reads American Express's loans as card balances plus other loans, from the parts or from the 2026 total", () => {
+    const cls = (member: string) => ({ "us-gaap:FinancingReceivableRecordedInvestmentByClassOfFinancingReceivableAxis": member });
+    const [parts, total] = BANK_SUPPLEMENTS.filter((r) => r.ticker === "AXP" && r.line === "sector:loans");
+    const tenK = [
+      fact("us-gaap:NotesReceivableGross", 151832 * M, cls("axp:CardmemberLoansMember")),
+      fact("us-gaap:NotesReceivableGross", 62031 * M, cls("axp:CardMemberReceivablesMember")),
+      fact("us-gaap:NotesReceivableGross", 10928 * M, cls("axp:OtherLoansMember")),
+    ];
+    expect(only(ruleValues(parts!, filing(tenK)))).toBe(224791 * M);
+    const tenQ = [
+      fact("us-gaap:NotesReceivableGross", 221074 * M, cls("axp:CardBalancesMember"), "USD", "2026-09-30"),
+      fact("us-gaap:NotesReceivableGross", 12079 * M, cls("axp:OtherLoansMember"), "USD", "2026-09-30"),
+    ];
+    expect(only(ruleValues(total!, filing(tenQ)))).toBe(233153 * M);
+    // Neither rule reads other loans alone.
+    expect(ruleValues(parts!, filing(tenQ)).size).toBe(0);
+    expect(ruleValues(total!, filing(tenK.slice(2))).size).toBe(0);
+    expect(parts!.label).toBe(total!.label);
+  });
+
   // JPMorgan's 10-K filed 2026-02-13 (0001628280-26-008131): goodwill, servicing rights and other intangibles on one line.
   it("splits JPMorgan's combined line into the other intangibles, leaving out goodwill and mortgage servicing rights", () => {
     const facts = [

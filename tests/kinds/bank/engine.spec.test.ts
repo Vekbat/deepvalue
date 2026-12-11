@@ -7,6 +7,7 @@ import type { CompanyFinancials, SourcedValue } from "@/data/model";
 import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
 import type { SectorStatement } from "@/data/sector";
+import { CARD_BALANCES } from "@/data/mapping/sectorSupplements/bank";
 import { bankFamily, bankSpec, headlineMethodFor } from "@/workspace/kinds/bank";
 import type { KindContext, KindPeerFigures } from "@/workspace/kinds/types";
 import { jpmCompany } from "./engineFixture";
@@ -208,5 +209,21 @@ describe("the last twelve months", () => {
     // The dividend falls back to the last fiscal year's where the twelve months' is not filed.
     expect(f.dividendsPerShare).toBe(5.8);
     expect(defaults.fieldNotes!.startingReturn).toContain("the last twelve months'");
+  });
+});
+
+describe("notes on the loans' basis", () => {
+  it("shows American Express's card-balances note where the latest loans carry that rule's label, and no note otherwise", () => {
+    expect(run(jpmCompany(), quote, bare()).defaults.notes.some((n) => n.includes("card balances"))).toBe(false);
+    const company = jpmCompany();
+    const block = company.sector!;
+    if (block.kind !== "bank") throw new Error("bank");
+    const fy = block.annual.at(-1)!;
+    fy.loans = {
+      value: 224_791e6,
+      source: { kind: "reported", taxonomy: "filing", tag: "us-gaap:NotesReceivableGross [...]", filing: 0, end: "2025-12-31", note: `is read from the filing's own XBRL instance, which the SEC's company facts leave out: ${CARD_BALANCES}` },
+    };
+    const notes = run(company, quote, bare("AXP", "Consumer Finance")).defaults.notes;
+    expect(notes.find((n) => n.startsWith("American Express's loans here are its card balances"))).toContain("224,791m at 31 December 2025");
   });
 });
