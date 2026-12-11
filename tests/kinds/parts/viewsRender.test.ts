@@ -50,6 +50,12 @@ describe("the parts views render", () => {
     expect(page(data, "dcf")).toContain("The sum is not a floor");
   });
 
+  it("keep the words of APO's cross-check label in its titles (P/FRE (price includes Athene))", async () => {
+    const { data } = await partsCase("APO");
+    expect(page(data, "dcf")).toContain("P/FRE (price includes Athene) puts Apollo");
+    expect(page(data, "comps")).toContain("P/FRE (price includes Athene), which puts");
+  });
+
   it("give Berkshire its holdings and float on the fourth tab, and the managers a fee business LBO", async () => {
     const brk = await partsCase("BRK-B");
     const holdings = page(brk.data, "lbo");

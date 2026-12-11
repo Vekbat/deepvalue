@@ -85,7 +85,7 @@ export function PartsValue() {
       : "Enter a share price in the bar above to see the multiple it implies";
   const c = results.crossCheck;
   const crossTitle = c.range
-    ? `Cross-check: the other managers' ${c.label.replace(/ /g, "")} puts ${name} at ${perShare(c.range.low)} to ${perShare(c.range.high)} a share, against ${perShare(value)} for its parts`
+    ? `Cross-check: the other managers' ${c.label.replace(/ \/ /g, "/")} puts ${name} at ${perShare(c.range.low)} to ${perShare(c.range.high)} a share, against ${perShare(value)} for its parts`
     : `Cross-check: ${c.note.replace(/\.$/, "")}`;
   const bridgeTitle =
     value !== null && b.shares

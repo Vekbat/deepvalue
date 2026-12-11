@@ -78,10 +78,10 @@ export function PartsComps() {
   const filings = `each company's filings on SEC EDGAR${sources.demoFinancials ? ", saved" : ""}, at its saved share price`;
   const lead = benchmarks[0];
   const crossTitle = c.range
-    ? `The other managers trade at ${multiple(c.range.statistics.lowerQuartile, 1)} to ${multiple(c.range.statistics.upperQuartile, 1)} ${c.label.replace(/ /g, "")}, which puts ${name} at ${perShare(c.range.low)} to ${perShare(c.range.high)} a share, against ${perShare(results.headline.perShare)} for its parts`
+    ? `The other managers trade at ${multiple(c.range.statistics.lowerQuartile, 1)} to ${multiple(c.range.statistics.upperQuartile, 1)} ${c.label.replace(/ \/ /g, "/")}, which puts ${name} at ${perShare(c.range.low)} to ${perShare(c.range.high)} a share, against ${perShare(results.headline.perShare)} for its parts`
     : results.family === "conglomerate"
       ? `No company is like ${name}: its own multiples are shown, with no peer range`
-      : `${c.peers.length} of the 3 managers a cross-check needs have a ${c.label.replace(/ /g, "")}`;
+      : `${c.peers.length} of the 3 managers a cross-check needs have a ${c.label.replace(/ \/ /g, "/")}`;
 
   return (
     <>
