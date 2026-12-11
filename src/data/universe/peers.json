@@ -46,14 +46,14 @@
  "ACGL": {
   "group": "Property & Casualty Insurance",
   "tickers": [
-   "HIG",
-   "PGR",
-   "ALL",
-   "TRV",
    "WRB",
+   "CB",
+   "EG",
+   "TRV",
+   "HIG",
    "CINF"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "ACN": {
   "group": "IT consulting and services",
@@ -149,38 +149,40 @@
  "AFL": {
   "group": "Life & Health Insurance",
   "tickers": [
-   "PFG",
    "GL",
    "MET",
    "PRU",
-   "PGR"
+   "PFG",
+   "AIZ"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Life & Health Insurance; filled from the Financials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Supplemental health, US and Japan; life peers plus fee-based AIZ; PGR removed (personal auto)."
  },
  "AIG": {
   "group": "Multi-line Insurance",
   "tickers": [
-   "L",
-   "AIZ",
+   "CB",
    "TRV",
-   "ALL",
-   "PGR"
+   "HIG",
+   "ACGL",
+   "WRB",
+   "EG"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Multi-line Insurance; filled from the Financials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Commercial P&C after Corebridge; L, AIZ, ALL, PGR removed."
  },
  "AIZ": {
   "group": "Multi-line Insurance",
   "tickers": [
-   "L",
-   "AIG",
+   "HIG",
+   "ALL",
    "CINF",
+   "TRV",
    "GL",
-   "WRB"
+   "AFL"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Multi-line Insurance; filled from the Financials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Specialty housing and lifestyle protection, fee-based; no close listed peer, so P&C and supplemental-benefits mix."
  },
  "AJG": {
   "group": "Insurance brokers",
@@ -233,12 +235,12 @@
   "tickers": [
    "PGR",
    "TRV",
-   "HIG",
-   "ACGL",
    "CB",
-   "WRB"
+   "HIG",
+   "CINF"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Personal auto and home; specialty/reinsurance names ACGL and WRB removed."
  },
  "ALLE": {
   "group": "Building products",
@@ -310,14 +312,14 @@
  "AMP": {
   "group": "Asset Management & Custody Banks",
   "tickers": [
-   "AIG",
-   "TRV",
-   "CB",
-   "ALL",
-   "PGR"
+   "PFG",
+   "PRU",
+   "MET",
+   "AFL",
+   "GL"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Asset Management & Custody Banks; filled from the Financials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Wealth and asset management with an annuity and protection book has no true insurer peer; these life and retirement names are the least wrong, so comps are indicative only."
  },
  "ANET": {
   "group": "Networking equipment",
@@ -707,13 +709,14 @@
   "group": "Property & Casualty Insurance",
   "tickers": [
    "TRV",
-   "ALL",
-   "PGR",
+   "AIG",
    "HIG",
    "ACGL",
-   "WRB"
+   "WRB",
+   "ALL"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Global large commercial plus high-net-worth personal; PGR removed."
  },
  "CBOE": {
   "group": "Exchanges and market infrastructure",
@@ -855,14 +858,15 @@
  "CINF": {
   "group": "Property & Casualty Insurance",
   "tickers": [
-   "WRB",
-   "ACGL",
+   "TRV",
    "HIG",
-   "PGR",
-   "ALL",
-   "TRV"
+   "WRB",
+   "CB",
+   "ACGL",
+   "ALL"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Agent-distributed regional commercial and personal; PGR (direct writer) removed."
  },
  "CL": {
   "group": "Household and personal care",
@@ -1481,12 +1485,13 @@
   "tickers": [
    "ACGL",
    "WRB",
-   "L",
-   "HIG",
-   "CINF"
+   "CB",
+   "AIG",
+   "TRV",
+   "HIG"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Reinsurance; filled from the Financials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Reinsurer; no other listed pure reinsurer, so specialty and large commercial P&C; L and CINF removed."
  },
  "EIX": {
   "group": "Regulated electric utilities",
@@ -1990,13 +1995,12 @@
   "group": "Life & Health Insurance",
   "tickers": [
    "AFL",
-   "PFG",
    "MET",
    "PRU",
+   "PFG",
    "AIZ"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Life & Health Insurance; filled from the Financials sector by nearest industry code and size."
+  "basis": "reviewed"
  },
  "GLW": {
   "group": "Optical and specialty materials",
@@ -2105,14 +2109,15 @@
  "HIG": {
   "group": "Property & Casualty Insurance",
   "tickers": [
-   "ACGL",
-   "PGR",
-   "ALL",
    "TRV",
+   "CB",
+   "CINF",
    "WRB",
-   "CINF"
+   "AIG",
+   "ALL"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Commercial lines, group benefits and personal; PGR and ACGL removed."
  },
  "HII": {
   "group": "Defense primes and shipbuilders",
@@ -2558,14 +2563,15 @@
  "L": {
   "group": "Multi-line Insurance",
   "tickers": [
-   "AIG",
-   "AIZ",
-   "ACGL",
+   "TRV",
+   "CB",
    "HIG",
-   "EG"
+   "CINF",
+   "WRB",
+   "AIG"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Multi-line Insurance; filled from the Financials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Holding company whose value is mostly CNA, commercial P&C; P&C peers, and a conglomerate discount applies."
  },
  "LDOS": {
   "group": "Government and IT services",
@@ -2846,10 +2852,10 @@
    "PFG",
    "AFL",
    "GL",
-   "CB"
+   "AMP"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Life & Health Insurance; filled from the Financials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Large life and retirement; CB removed."
  },
  "MGM": {
   "group": "Casinos and resorts",
@@ -3400,12 +3406,12 @@
   "tickers": [
    "MET",
    "PRU",
+   "AMP",
    "AFL",
-   "GL",
-   "CB"
+   "GL"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Life & Health Insurance; filled from the Financials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Retirement and asset management tilt, hence AMP; CB removed."
  },
  "PGR": {
   "group": "Property & Casualty Insurance",
@@ -3413,11 +3419,11 @@
    "ALL",
    "TRV",
    "HIG",
-   "ACGL",
    "CB",
-   "WRB"
+   "CINF"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Personal auto; only ALL is a close peer, others are broader P&C."
  },
  "PH": {
   "group": "Motion and industrial technologies",
@@ -3539,10 +3545,10 @@
    "PFG",
    "AFL",
    "GL",
-   "CB"
+   "AMP"
   ],
-  "basis": "rule",
-  "note": "Fewer than five in Life & Health Insurance; filled from the Financials sector by nearest industry code and size."
+  "basis": "reviewed",
+  "note": "Large life, retirement and asset management; CB removed."
  },
  "PSX": {
   "group": "Refining and marketing",
@@ -4156,14 +4162,14 @@
  "TRV": {
   "group": "Property & Casualty Insurance",
   "tickers": [
-   "ALL",
-   "PGR",
-   "HIG",
-   "ACGL",
    "CB",
-   "WRB"
+   "HIG",
+   "CINF",
+   "AIG",
+   "WRB",
+   "ALL"
   ],
-  "basis": "rule"
+  "basis": "reviewed"
  },
  "TSCO": {
   "group": "Rural and home improvement retail",
@@ -4563,14 +4569,15 @@
  "WRB": {
   "group": "Property & Casualty Insurance",
   "tickers": [
-   "CINF",
    "ACGL",
+   "CINF",
+   "CB",
+   "TRV",
    "HIG",
-   "PGR",
-   "ALL",
-   "TRV"
+   "AIG"
   ],
-  "basis": "rule"
+  "basis": "reviewed",
+  "note": "Specialty and commercial; PGR and ALL (personal) removed."
  },
  "WSM": {
   "group": "Home furnishings retail",
