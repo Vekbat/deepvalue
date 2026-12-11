@@ -89,6 +89,9 @@ const APO_10K = "10-K filed 2026-02-25 (0001858681-26-000013)";
 const APO_AM = "apo:AssetManagementSegmentMember";
 /** Apollo's own entities, not the funds and vehicles it consolidates. */
 const APO_OWN = { [ENTITIES]: "srt:ConsolidatedEntityExcludingVariableInterestEntitiesVIEMember", [SEGMENT]: APO_AM };
+/** Athene Holding, Apollo's retirement services subsidiary, files its own 10-K and 10-Qs. */
+const ATHENE = { cik: "0001527469", name: "Athene Holding", relation: "subsidiary" } as const;
+const ATHENE_10K = "Athene Holding's 10-K filed 2026-02-25 (0001527469-26-000013)";
 const APO_OWN_INVESTMENTS = { [ENTITIES]: "us-gaap:ConsolidatedEntityExcludingVieMember", [SEGMENT]: APO_AM };
 const apoSegment = (id: string, name: string, member: string, measure: string, role: SegmentRole): PartsSegment => ({
   id,
@@ -261,7 +264,7 @@ function segmentRules(layout: Layout): SupplementRule[] {
 }
 
 /** A parts line read for one company: a sector line, filled where no other tag gives it. */
-type LineOptions = { combine?: SupplementRule["combine"]; unit?: SupplementRule["unit"] };
+type LineOptions = { combine?: SupplementRule["combine"]; unit?: SupplementRule["unit"]; from?: SupplementRule["from"] };
 const line = (ticker: string, name: string, reads: ConceptRead[], label: string, why: string, options: LineOptions = {}): SupplementRule => ({
   ticker,
   line: `sector:${name}`,
@@ -271,6 +274,7 @@ const line = (ticker: string, name: string, reads: ConceptRead[], label: string,
   label,
   why,
   ...(options.unit ? { unit: options.unit } : {}),
+  ...(options.from ? { from: options.from } : {}),
 });
 
 export const PARTS_SUPPLEMENTS: SupplementRule[] = [
@@ -370,6 +374,17 @@ export const PARTS_SUPPLEMENTS: SupplementRule[] = [
     [read("apo:PerformanceAllocations"), read("apo:ProfitSharingPayable", undefined, -1)],
     "Performance allocations less profit sharing payable",
     `The balance sheet's performance allocations (3,554m) and the profit sharing owed on them: ${APO_10K}.`,
+  ),
+  line(
+    "APO",
+    "ownedInsurerBook",
+    [read("us-gaap:StockholdersEquity"), read("us-gaap:AccumulatedOtherComprehensiveIncomeLossNetOfTax", undefined, -1)],
+    "Athene's shareholders' equity less its accumulated other comprehensive income",
+    `Apollo's filings give Retirement Services only as segment assets and liabilities, so Athene's book is read from ${ATHENE_10K}: ` +
+      "total Athene Holding Ltd. shareholders' equity 20,492m less AOCI of −2,641m = 23,133m at 2025-12-31, the noncontrolling interests (ACRA's " +
+      "other investors) left out. Athene's preferred stock (liquidation preference 2,283m at 2025-12-31, its parent-only schedule; the 10-Qs do " +
+      "not tag it) is within that equity and is not taken off.",
+    { from: ATHENE },
   ),
   line(
     "APO",

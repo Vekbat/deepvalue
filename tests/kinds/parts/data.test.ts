@@ -202,16 +202,39 @@ describe("parts: saved members", () => {
     expect(accessionOf(company, bnsf.earnings)).toBe("0001193125-26-083899");
   });
 
-  it("every saved member passes the parts gates, but for the owned insurers' book and KKR's accrued carry, which no filing tags", () => {
+  it("Apollo's owned insurer: Athene's book excluding AOCI from Athene Holding's own filings (FY2025 23,133m; 2026-09-30 20,454m)", () => {
+    const r = rule("APO", "ownedInsurerBook");
+    expect(r.from).toEqual({ cik: "0001527469", name: "Athene Holding", relation: "subsidiary" });
+    expect(r.why).toMatch(/0001527469-26-000013/);
+    const values = ruleValues(
+      r,
+      filing([
+        fact("us-gaap:StockholdersEquity", 20_492 * M),
+        fact("us-gaap:AccumulatedOtherComprehensiveIncomeLossNetOfTax", -2_641 * M),
+        fact("us-gaap:AccumulatedOtherComprehensiveIncomeLossNetOfTax", -112 * M, { "srt:ConsolidatedEntitiesAxis": "srt:AffiliatedEntityMember" }),
+        fact("us-gaap:MinorityInterest", 15_146 * M),
+      ]),
+    );
+    expect(only(values)).toBe(23_133 * M);
+    const company = snapshot("APO");
+    const block = sectorOf(company.sector, "parts")!;
+    expect(block.annual.at(-1)!.ownedInsurerBook?.value).toBe(23_133 * M);
+    expect(block.ltm?.ownedInsurerBook?.value).toBe(20_454 * M);
+    const source = block.ltm?.ownedInsurerBook?.source;
+    expect(source?.kind === "reported" && company.filings[source.filing]).toMatchObject({ accession: "0001527469-26-000085", cik: "0001527469" });
+    expect(source?.kind === "reported" && source.note).toMatch(/Athene Holding, a subsidiary that files its own reports/);
+  });
+
+  it("every saved member passes the parts gates, but for KKR's Global Atlantic book and accrued carry, which no filing tags", () => {
     expect(PARTS_BASE_GATES).toContain("traceable");
-    const expected: Record<string, string[]> = { KKR: ["partsMetrics"], APO: ["partsMetrics"] };
+    const expected: Record<string, string[]> = { KKR: ["partsMetrics"] };
     for (const ticker of MEMBERS) {
       const gates = partsGates(snapshot(ticker));
       expect(Object.keys(gates).sort(), ticker).toEqual(["partsMetrics", "partsReconcile", "partsShares", "partsTraceable"]);
       const failed = Object.entries(gates).filter(([, g]) => !g.pass).map(([name]) => name);
       expect(failed, ticker).toEqual(expected[ticker] ?? []);
     }
-    expect(JSON.stringify(partsGates(snapshot("APO")).partsMetrics)).toMatch(/ownedInsurerBook/);
+    expect(JSON.stringify(partsGates(snapshot("KKR")).partsMetrics)).toMatch(/ownedInsurerBook/);
   });
 
   it("fails the reconciliation where a segment's earnings stray from the note's total by more than 0.5%", () => {
