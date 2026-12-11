@@ -35,7 +35,7 @@ describe("a text cell in a Sheet", () => {
         label: "Target",
         cells: [
           { value: null, kind: "number", text: LONG, source: { kind: "entry", note: "As entered." } },
-          { value: 1_000, kind: "millions", source: { kind: "model" } },
+          { value: 1_000, kind: "millions", source: { kind: "model", formula: "As modelled." } },
         ],
       },
     ],
@@ -50,5 +50,17 @@ describe("a text cell in a Sheet", () => {
   it("keeps the whole text as the cell's title; a figure has none", () => {
     expect(html).toContain(`title="${LONG}"`);
     expect(html.match(/title="/g)).toHaveLength(1);
+  });
+});
+
+describe("a Sheet's scroller as the server renders it", () => {
+  it("holds its own horizontal overflow before it is measured, so a wide table never widens the page before hydration", () => {
+    const columns: SheetColumn[] = Array.from({ length: 12 }, (_, i) => ({ key: `y${i}`, label: `FY${2015 + i}` }));
+    const html = render(columns, [{ key: "revenue", label: "Revenue", cells: columns.map(() => ({ value: 1_000, kind: "millions", source: { kind: "model", formula: "As modelled." } })) }]);
+    const scroller = /<div[^>]*class="sheet-scroll [^"]*"[^>]*>/.exec(html)![0];
+    expect(scroller).toContain("overflow-x-auto");
+    expect(scroller).not.toContain("overflow-x-visible");
+    // Taken to scroll until measured: its header sticks to the scroller's top, not under the company bar.
+    expect(scroller).toContain('data-scrolls="true"');
   });
 });

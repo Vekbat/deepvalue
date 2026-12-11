@@ -121,9 +121,15 @@ export function Sheet({ id, caption, unit, columns, rows, previousRows, compact,
 
   // A table that fits does not scroll, so its header sticks to the page under the company bar as the rows go by.
   // A table much wider than the page scrolls sideways: its edges fade while columns lie beyond them, and the
-  // fade on the left starts after the row labels, which stay pinned.
+  // fade on the left starts after the row labels, which stay pinned. Until the table is measured (as the server
+  // renders it, and before hydration) it is taken to scroll, so a wide table never widens the page on a phone.
   const scroller = useRef<HTMLDivElement>(null);
-  const [scroll, setScroll] = useState({ scrolls: false, before: false, after: false, labelWidth: 0 });
+  const [scroll, setScroll] = useState<{ scrolls: boolean | null; before: boolean; after: boolean; labelWidth: number }>({
+    scrolls: null,
+    before: false,
+    after: false,
+    labelWidth: 0,
+  });
   useEffect(() => {
     const box = scroller.current;
     if (!box) return;
@@ -177,8 +183,8 @@ export function Sheet({ id, caption, unit, columns, rows, previousRows, compact,
   return (
     <div
       ref={scroller}
-      className={`sheet-scroll ${scroll.scrolls ? "overflow-x-auto" : "overflow-x-visible"}`}
-      data-scrolls={scroll.scrolls || undefined}
+      className={`sheet-scroll ${scroll.scrolls === false ? "overflow-x-visible" : "overflow-x-auto"}`}
+      data-scrolls={scroll.scrolls !== false || undefined}
       data-more-before={scroll.before || undefined}
       data-more-after={scroll.after || undefined}
       style={{ "--label-w": `${scroll.labelWidth}px` } as React.CSSProperties}
