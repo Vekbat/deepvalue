@@ -8,7 +8,7 @@ import peerFile from "@/data/reference/kind-peer-figures.json";
 import { universeEntry } from "@/data/universe";
 import { reitSpec } from "@/workspace/kinds/reit";
 import type { KindContext, KindPeerFigures } from "@/workspace/kinds/types";
-import { isMemoFigure, memoRows, memoWords } from "@/components/tabs/reit/overviewTables";
+import { isMemoFigure, memoRows, memoWords, mergeRepeatedNotes } from "@/components/tabs/reit/overviewTables";
 import { isOmittedLineWarning, NOT_A_REIT_STATEMENT_LINE, reitStatementRows } from "@/components/tabs/reit/lines";
 import { buildReitWorkbook, REIT_SHEET } from "@/export/kinds/reit";
 import { findSheet, shown } from "@/export/model";
@@ -95,5 +95,26 @@ describe("the REIT base statements", () => {
     for (const omitted of ["Cost of revenue", "EBITDA margin", "Total current assets", "Total current liabilities", "Free cash flow"]) expect(labels.some((label) => label === omitted || label.startsWith(`${omitted} `))).toBe(false);
     const notes = [...findSheet(workbook, REIT_SHEET.notes).cells.values()].map((cell) => String(shown(cell)));
     for (const warning of company.warnings.filter(isOmittedLineWarning)) expect(notes).not.toContain(warning.message);
+  });
+});
+
+describe("the overview's notes", () => {
+  it("say once what several lines' notes say alike, naming the lines", async () => {
+    const { company } = await openReit("AMT");
+    const infos = company.warnings.filter((warning) => warning.severity === "info");
+    const merged = mergeRepeatedNotes(infos);
+    const debt = merged.filter((note) => note.message.startsWith("Long-term debt and finance leases falling due"));
+    expect(debt).toHaveLength(1);
+    expect(debt[0]!.message).toMatch(/^Long-term debt and finance leases falling due \(year 1, year 2, year 3, year 4, year 5, after five years\), read from /);
+    expect(merged.length).toBe(infos.length - 5);
+    const single = [{ code: "a", message: "One line, read from somewhere." }, { code: "b", message: "Another, read from somewhere." }];
+    expect(mergeRepeatedNotes(single)).toEqual(single);
+  });
+
+  it("quote no internal document", async () => {
+    for (const ticker of TICKERS) {
+      const { defaults } = await openReit(ticker);
+      for (const note of [...Object.values(defaults.fieldNotes ?? {}), ...defaults.notes]) expect(String(note)).not.toMatch(/runbook/i);
+    }
   });
 });

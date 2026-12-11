@@ -185,3 +185,44 @@ export type MemoWording = { key: string; group: string; label: string; value: st
 export function memoWords(facts: KindMemoFact[]): MemoWording[] {
   return facts.filter((fact) => !isMemoFigure(fact)).map((fact) => ({ key: `${fact.group}-${fact.label}`, group: fact.group, label: fact.label, value: fact.value, source: memoSource(fact) }));
 }
+
+/**
+ * Filing notes that say the same thing of several lines (a debt ladder's year 1 to after five years, each "read from the
+ * filings' own XBRL" in one sentence) said once, naming the lines: "Long-term debt falling due (year 1, …, after five
+ * years), read from …". Notes are grouped by code and by everything from ", read from" on; the rest keep their place.
+ */
+export function mergeRepeatedNotes<Note extends { code: string; message: string }>(notes: Note[]): Note[] {
+  const marker = ", read from ";
+  const keyOf = (note: Note): string | null => {
+    const at = note.message.indexOf(marker);
+    return at > 0 ? `${note.code}|${note.message.slice(at)}` : null;
+  };
+  const groups = new Map<string, Note[]>();
+  for (const note of notes) {
+    const key = keyOf(note);
+    if (key) groups.set(key, [...(groups.get(key) ?? []), note]);
+  }
+  const out: Note[] = [];
+  const done = new Set<string>();
+  for (const note of notes) {
+    const key = keyOf(note);
+    const group = key ? groups.get(key)! : [note];
+    if (group.length < 2) {
+      out.push(note);
+      continue;
+    }
+    if (done.has(key!)) continue;
+    done.add(key!);
+    const heads = group.map((entry) => entry.message.slice(0, entry.message.indexOf(marker)));
+    let common = heads[0]!;
+    for (const head of heads) while (!head.startsWith(common)) common = common.slice(0, -1);
+    const cut = common.lastIndexOf(", ");
+    if (cut <= 0) {
+      out.push(...group);
+      continue;
+    }
+    const stem = common.slice(0, cut);
+    out.push({ ...note, message: `${stem} (${heads.map((head) => head.slice(cut + 2)).join(", ")})${note.message.slice(note.message.indexOf(marker))}` });
+  }
+  return out;
+}

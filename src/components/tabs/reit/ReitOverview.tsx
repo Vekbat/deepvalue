@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice, TextButton } from "@/components/ui/Notice";
@@ -9,7 +10,7 @@ import { buildFootballField, METHOD_ORDER, type ValuationMethod } from "@/engine
 import { percent, perShare, priceAttribution, priceName } from "@/workspace/format";
 import type { ViewId } from "../kinds";
 import { isOmittedLineWarning } from "./lines";
-import { keyFigureRows, METHOD_COLUMNS, methodRows } from "./overviewTables";
+import { keyFigureRows, mergeRepeatedNotes, METHOD_COLUMNS, methodRows } from "./overviewTables";
 import { useReit } from "./useReit";
 
 /** The REIT's methods by the football field's groups, named for a REIT. */
@@ -64,7 +65,8 @@ export function ReitOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
   const review = coverage?.state === "covered-with-review" ? coverage.review : null;
   // A warning about a line the REIT statements leave out (cost of revenue, current totals) is not shown, as the line is not.
   const warnings = company.warnings.filter((warning) => warning.severity === "warning" && !isOmittedLineWarning(warning));
-  const infos = company.warnings.filter((warning) => warning.severity === "info" && !warning.code.endsWith("-not-possible"));
+  // How the filings were read, one note per line read from a company's own tags: said once where they repeat, and folded.
+  const infos = mergeRepeatedNotes(company.warnings.filter((warning) => warning.severity === "info" && !warning.code.endsWith("-not-possible")));
   const caveatCount = (review ? 1 : 0) + (head.fellBack ? 1 : 0) + failed.length + warnings.length + notes.length + infos.length;
 
   const period = results.period;
@@ -159,11 +161,6 @@ export function ReitOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
                 <Notice>{note}</Notice>
               </li>
             ))}
-            {infos.map((warning, i) => (
-              <li key={`${warning.code}-${warning.line ?? ""}-${warning.period ?? ""}-${i}`} className="[overflow-wrap:anywhere]">
-                <Notice>{warning.message}</Notice>
-              </li>
-            ))}
             {checks
               .filter((check) => check.ok)
               .map((check) => (
@@ -172,6 +169,21 @@ export function ReitOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
                 </li>
               ))}
           </ul>
+          {infos.length > 0 && (
+            <details className="group mt-3 max-w-[78ch]">
+              <summary className="cursor-pointer list-none font-semibold text-ink-2">
+                How the filings were read: {infos.length} {infos.length === 1 ? "note" : "notes"}
+                <ChevronRight aria-hidden size={13} strokeWidth={1.75} className="ml-0.5 inline-block align-[-2px] transition-transform group-open:rotate-90" />
+              </summary>
+              <ul className="mt-2 space-y-2">
+                {infos.map((warning, i) => (
+                  <li key={`${warning.code}-${warning.line ?? ""}-${warning.period ?? ""}-${i}`} className="[overflow-wrap:anywhere]">
+                    <Notice>{warning.message}</Notice>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
         </Exhibit>
       </div>
     </>

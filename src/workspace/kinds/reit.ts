@@ -809,7 +809,7 @@ export function reitDefaults(company: CompanyFinancials, quote: MarketQuote | nu
   }. The NAV capitalises in-place NOI, the basis the peers' implied cap rates are on; this growth sets the Cap rate tab's rows (NAV with in-place NOI a year's growth higher and lower) and the dividend discount's FFO growth.`;
   fieldNotes.recurringCapexShare = finite(read.figures.recurringCapex)
     ? "Recurring capital expenditure is filed, so the filed figure is used and this share is not."
-    : `No filing tags recurring capital expenditure: ${pct(type.recurringCapexShare, 0)} of NOI, the ${type.label.toLowerCase()} default (runbook section 9). AFFO is approximate.`;
+    : `No filing tags recurring capital expenditure: ${pct(type.recurringCapexShare, 0)} of NOI, the default for its property type (${type.label.toLowerCase()}). AFFO is approximate.`;
 
   const beta = context.reference.peerBeta ?? MARKET_BETA;
   const coe = capm(context.reference.riskFreeRate, beta, context.reference.equityRiskPremium);

@@ -26,7 +26,7 @@
   "fieldNotes": {
     "capRate": "Fewer than 3 industrial peers have saved figures, and no other type is near enough to pool, so the cap rate starts from the property type's conventional 5.25%.",
     "noiGrowth": "The industrial type's long-run same-store NOI growth, 4.0%, not the last year's (7.7%, acquisitions and sales included). The NAV capitalises in-place NOI, the basis the peers' implied cap rates are on; this growth sets the Cap rate tab's rows (NAV with in-place NOI a year's growth higher and lower) and the dividend discount's FFO growth.",
-    "recurringCapexShare": "No filing tags recurring capital expenditure: 8% of NOI, the industrial default (runbook section 9). AFFO is approximate.",
+    "recurringCapexShare": "No filing tags recurring capital expenditure: 8% of NOI, the default for its property type (industrial). AFFO is approximate.",
     "costOfEquity": "CAPM: risk-free 5.01% + beta 0.90 × equity risk premium 4.23% = 8.82%, above the 8% floor, which does not bind. Illustrative beta for the test.",
     "dividendGrowth": "FFO grows with NOI (4.0%) through the 5 forecast years at today's payout and leverage, then at 2.5%.",
     "payoutRatio": "Today's dividends per share over FFO per share and unit as reported: 68.1%, held."
