@@ -46,6 +46,7 @@ import {
   type IndustryMultiple,
   type LensFiledFigure,
   type LensWorkedFigure,
+  type OneOffItem,
   type Pick,
   type PlantSeries,
   type UtilityFigures,
@@ -406,6 +407,625 @@ function readRow(row: ReadRow, words: string): LensFiledFigure {
     document: row.document.document,
     reading: row.reading,
   };
+}
+
+/**
+ * The one-off gains and charges the utilities' filings state for the fiscal years and year-to-dates the dividend
+ * discount's earnings span (the five years of returns on equity and the last twelve months), each read from the
+ * filing's words: an impairment or write-off, a gain or loss on selling a business or an investment, a restructuring,
+ * or a legal or wildfire claim and its recovery, where the item is at least a tenth of the period's net income after
+ * tax (ONE_OFF_THRESHOLD; smaller ones are left in). "after tax" where the filing states the after-tax amount,
+ * "pre-tax" where it states only the pre-tax one (the view takes it after tax at the federal statutory rate). Each
+ * quote fragment must be in the document word for word, and each term in a fragment; the amount is the terms' sum.
+ */
+interface OneOffRow {
+  ticker: string;
+  document: DocumentRef;
+  window: OneOffItem["window"];
+  end: string;
+  label: string;
+  basis: OneOffItem["basis"];
+  quote: string[];
+  /** Each amount as the quote prints it, with the sign it takes in net income: "+" a gain, "−" a charge. */
+  terms: [string, "+" | "−"][];
+}
+
+const ONE_OFF_ROWS: OneOffRow[] = [
+  {
+    ticker: "AEP",
+    document: { cik: "0000004904", accession: "0000004904-23-000011", form: "10-K", filed: "2023-02-23", document: "aep-20221231.htm" },
+    window: "year",
+    end: "2022-12-31",
+    label: "Loss on selling the Kentucky operations",
+    basis: "after tax",
+    quote: [
+      "In total, AEP recorded a $363 million pretax loss of ($297 million net of tax) on the expected sale of the Kentucky Operations for the twelve months ended December 31, 2022.",
+    ],
+    terms: [["$297 million", "−"]],
+  },
+  {
+    ticker: "AWK",
+    document: { cik: "0001410636", accession: "0001410636-22-000048", form: "10-K", filed: "2022-02-16", document: "awk-20211231.htm" },
+    window: "year",
+    end: "2021-12-31",
+    label: "Gain on selling Homeowner Services",
+    basis: "after tax",
+    quote: ["The consolidated net income impact of the gain on sale of HOS and the AWCF contribution is $491 million, or $2.70 per share"],
+    terms: [["$491 million", "+"]],
+  },
+  {
+    ticker: "CMS",
+    document: { cik: "0000811156", accession: "0000811156-22-000048", form: "10-K", filed: "2022-02-10", document: "cms-20211231.htm" },
+    window: "year",
+    end: "2021-12-31",
+    label: "Gain on selling EnerBank",
+    basis: "pre-tax",
+    quote: ["CMS Energy received proceeds of over $1 billion from the transaction and recognized a pre-tax gain of $657 million."],
+    terms: [["$657 million", "+"]],
+  },
+  {
+    ticker: "CMS",
+    document: { cik: "0000811156", accession: "0000811156-26-000032", form: "10-Q", filed: "2026-10-27", document: "cms-20260930.htm" },
+    window: "year to date",
+    end: "2026-09-30",
+    label: "NorthStar impairment, disposal and exit costs",
+    basis: "pre-tax",
+    quote: [
+      "Impairment, disposal, and exit costs1 $ (456) $ (456)",
+      "1Net of impairment attributable to noncontrolling interests of $102 million.",
+      "Lower tax expense reflecting lower pre-tax earnings 124 105",
+    ],
+    terms: [["(456)", "−"]],
+  },
+  {
+    ticker: "CNP",
+    document: { cik: "0001130310", accession: "0001130310-22-000023", form: "10-K", filed: "2022-02-22", document: "cnp-20211231.htm" },
+    window: "year",
+    end: "2021-12-31",
+    label: "Gain on the Enable merger",
+    basis: "pre-tax",
+    quote: [
+      "Accordingly, CenterPoint Energy realized gains of $680 million and $1 million related to the transfer of its Enable Common Units and Enable Series A Preferred Units, respectively, from the Enable Merger Agreement.",
+    ],
+    terms: [["$680 million", "+"]],
+  },
+  {
+    ticker: "CNP",
+    document: { cik: "0001130310", accession: "0001130310-25-000040", form: "10-K", filed: "2025-02-20", document: "cnp-20241231.htm" },
+    window: "year",
+    end: "2022-12-31",
+    label: "Gain on selling Arkansas and Oklahoma gas",
+    basis: "pre-tax",
+    quote: [
+      "CenterPoint Energy and CERC recognized gains of $303 million and $557 million, respectively, net of transaction costs of $59 million, in connection with the closing of the disposition of the Arkansas and Oklahoma Natural Gas businesses during the year ended December 31, 2022.",
+    ],
+    terms: [["$303 million", "+"]],
+  },
+  {
+    ticker: "D",
+    document: { cik: "0000715957", accession: "0001564590-22-006589", form: "10-K", filed: "2022-02-24", document: "d-10k_20211231.htm" },
+    window: "year",
+    end: "2021-12-31",
+    label: "Gain on selling Q-Pipe",
+    basis: "after tax",
+    quote: [
+      "Net income from discontinued operations including noncontrolling interests increased $2.5 billion, primarily due to a decrease in charges associated with the Atlantic Coast Pipeline Project and related portions of the Supply Header Project ($2.1 billion) and a gain on the sale of Q-Pipe ($493 million)",
+    ],
+    terms: [["($493 million)", "+"]],
+  },
+  {
+    ticker: "D",
+    document: { cik: "0000715957", accession: "0000950170-25-028387", form: "10-K", filed: "2025-02-27", document: "d-20241231.htm" },
+    window: "year",
+    end: "2022-12-31",
+    label: "Impairment of nonregulated solar",
+    basis: "after tax",
+    quote: [
+      "Dominion Energy determined Contracted Energy’s nonregulated solar generation assets were impaired and recorded a charge of $908 million ($685 million after-tax)",
+    ],
+    terms: [["$685 million", "−"]],
+  },
+  {
+    ticker: "D",
+    document: { cik: "0000715957", accession: "0000950170-25-028387", form: "10-K", filed: "2025-02-27", document: "d-20241231.htm" },
+    window: "year",
+    end: "2022-12-31",
+    label: "Loss on sale: decommissioning trust over AROs",
+    basis: "after tax",
+    quote: [
+      "In the second quarter of 2022, Dominion Energy recorded a loss of $649 million ($513 million after-tax), recorded in losses (gains) on sales of assets in its Consolidated Statements of Income, primarily related to the difference between the nuclear decommissioning trust and AROs.",
+    ],
+    terms: [["$513 million", "−"]],
+  },
+  {
+    ticker: "D",
+    document: { cik: "0000715957", accession: "0000950170-25-028387", form: "10-K", filed: "2025-02-27", document: "d-20241231.htm" },
+    window: "year",
+    end: "2022-12-31",
+    label: "Virginia Power fuel-cost settlement charge",
+    basis: "after tax",
+    quote: ["Virginia Power recorded a $191 million ($142 million after-tax) charge in the second quarter of 2022 within impairment of assets and other charges"],
+    terms: [["$142 million", "−"]],
+  },
+  {
+    ticker: "D",
+    document: { cik: "0000715957", accession: "0000950170-25-028387", form: "10-K", filed: "2025-02-27", document: "d-20241231.htm" },
+    window: "year",
+    end: "2022-12-31",
+    label: "Virginia Power Rider RGGI charge",
+    basis: "after tax",
+    quote: ["In the second quarter of 2022, Virginia Power recorded a charge of $180 million ($134 million after-tax) in impairment of assets and other charges"],
+    terms: [["$134 million", "−"]],
+  },
+  {
+    ticker: "D",
+    document: { cik: "0000715957", accession: "0001193125-26-063120", form: "10-K", filed: "2026-02-23", document: "d-20251231.htm" },
+    window: "year",
+    end: "2023-12-31",
+    label: "Questar Gas sale charge, with goodwill",
+    basis: "after tax",
+    quote: ["In 2023, Dominion Energy recorded a charge of $236 million ($231 million after-tax), including amounts associated with an impairment of goodwill."],
+    terms: [["$231 million", "−"]],
+  },
+  {
+    ticker: "D",
+    document: { cik: "0000715957", accession: "0001193125-26-063120", form: "10-K", filed: "2026-02-23", document: "d-20251231.htm" },
+    window: "year",
+    end: "2023-12-31",
+    label: "Gain on selling the Cove Point interest",
+    basis: "after tax",
+    quote: [
+      "Dominion Energy recorded a gain on the sale of its noncontrolling interest in Cove Point of $626 million ($348 million after-tax) within discontinued operations",
+    ],
+    terms: [["$348 million", "+"]],
+  },
+  {
+    ticker: "D",
+    document: { cik: "0000715957", accession: "0001193125-26-440697", form: "10-Q", filed: "2026-10-30", document: "d-20260930.htm" },
+    window: "year to date",
+    end: "2026-09-30",
+    label: "Impairment of renewable natural gas",
+    basis: "after tax",
+    quote: [
+      "Dominion Energy determined Contracted Energy’s nonregulated renewable natural gas facilities were impaired and recorded a charge of $820 million ($640 million after-tax)",
+    ],
+    terms: [["$640 million", "−"]],
+  },
+  {
+    ticker: "DUK",
+    document: { cik: "0001326160", accession: "0001326160-23-000073", form: "10-K", filed: "2023-02-27", document: "duk-20221231.htm" },
+    window: "year",
+    end: "2022-12-31",
+    label: "Regulatory matters and litigation (coal ash)",
+    basis: "after tax",
+    quote: [
+      "Regulatory matters and litigation represents the net impact of charges related to the Indiana court rulings on coal ash and other unrelated ongoing litigation.",
+      "$ 2,444 $ 3.17 $ 3,802 $ 4.94 (a) 295 0.39",
+      "(a) Net of tax benefit of $128 million. $386 million recorded within Impairment of assets and other charges",
+    ],
+    terms: [["(a) 295", "−"]],
+  },
+  {
+    ticker: "DUK",
+    document: { cik: "0001326160", accession: "0001326160-24-000037", form: "10-K", filed: "2024-02-23", document: "duk-20231231.htm" },
+    window: "year",
+    end: "2022-12-31",
+    label: "Discontinued operations (Commercial Renewables)",
+    basis: "after tax",
+    quote: [
+      "Discontinued operations primarily includes impairments on the sale of the Commercial Renewables business and results from Duke Energy's Commercial Renewables Disposal Groups.",
+      "(e) 1,391 1.81 1,216 1.57",
+    ],
+    terms: [["1,216", "−"]],
+  },
+  {
+    ticker: "DUK",
+    document: { cik: "0001326160", accession: "0001326160-24-000037", form: "10-K", filed: "2024-02-23", document: "duk-20231231.htm" },
+    window: "year",
+    end: "2023-12-31",
+    label: "Discontinued operations (Commercial Renewables)",
+    basis: "after tax",
+    quote: [
+      "Discontinued operations primarily includes impairments on the sale of the Commercial Renewables business and results from Duke Energy's Commercial Renewables Disposal Groups.",
+      "(e) 1,391 1.81 1,216 1.57",
+    ],
+    terms: [["1,391", "−"]],
+  },
+  {
+    ticker: "ED",
+    document: { cik: "0001047862", accession: "0001047862-22-000039", form: "10-K", filed: "2022-02-17", document: "ed-20211231.htm" },
+    window: "year",
+    end: "2021-12-31",
+    label: "Impairment of Mountain Valley Pipeline",
+    basis: "after tax",
+    quote: ["CET Gas recorded a pre-tax impairment loss of $231 million ($162 million after-tax) for the year ended December 31, 2021"],
+    terms: [["$162 million", "−"]],
+  },
+  {
+    ticker: "ED",
+    document: { cik: "0001047862", accession: "0001047862-22-000039", form: "10-K", filed: "2022-02-17", document: "ed-20211231.htm" },
+    window: "year",
+    end: "2021-12-31",
+    label: "Impairment on selling Stagecoach",
+    basis: "after tax",
+    quote: [
+      "completed the sale of its 50 percent interest in Stagecoach Gas Services LLC for $629 million and recorded a pre-tax impairment loss on its 50 percent interest of $212 million ($147 million after-tax)",
+    ],
+    terms: [["$147 million", "−"]],
+  },
+  {
+    ticker: "ED",
+    document: { cik: "0001047862", accession: "0001047862-24-000012", form: "10-K", filed: "2024-02-15", document: "ed-20231231.htm" },
+    window: "year",
+    end: "2023-12-31",
+    label: "Gain on selling Clean Energy Businesses",
+    basis: "after tax",
+    quote: ["pre-tax gain on the sale of the Clean Energy Businesses was $865 million ($767 million, net of tax) for the year ended December 31, 2023."],
+    terms: [["$767 million", "+"]],
+  },
+  {
+    ticker: "EIX",
+    document: { cik: "0000827052", accession: "0000827052-23-000010", form: "10-K", filed: "2023-02-23", document: "eix-20221231x10k.htm" },
+    window: "year",
+    end: "2021-12-31",
+    label: "2017/2018 wildfire claims, net of recoveries",
+    basis: "after tax",
+    quote: [
+      "Charges of $1.2 billion ($899 million after-tax) recorded in 2022 and $1.2 billion ($919 million after-tax) recorded in 2021 for 2017/2018 Wildfire/Mudslide Events claims and expenses, net of expected recoveries from FERC customers.",
+    ],
+    terms: [["$919 million", "−"]],
+  },
+  {
+    ticker: "EIX",
+    document: { cik: "0000827052", accession: "0000827052-23-000010", form: "10-K", filed: "2023-02-23", document: "eix-20221231x10k.htm" },
+    window: "year",
+    end: "2022-12-31",
+    label: "2017/2018 wildfire claims, net of recoveries",
+    basis: "after tax",
+    quote: [
+      "Charges of $1.2 billion ($899 million after-tax) recorded in 2022 and $1.2 billion ($919 million after-tax) recorded in 2021 for 2017/2018 Wildfire/Mudslide Events claims and expenses, net of expected recoveries from FERC customers.",
+    ],
+    terms: [["$899 million", "−"]],
+  },
+  {
+    ticker: "EIX",
+    document: { cik: "0000827052", accession: "0000827052-25-000022", form: "10-K", filed: "2025-02-27", document: "eix-20241231.htm" },
+    window: "year",
+    end: "2023-12-31",
+    label: "2017/2018 wildfire claims, net of recoveries",
+    basis: "after tax",
+    quote: [
+      "Charges of $493 million ($355 million after-tax) recorded in 2024 and $634 million ($457 million after-tax) recorded in 2023 for 2017/2018 Wildfire/Mudslide Events claims and related legal expenses, net of expected FERC recoveries.",
+    ],
+    terms: [["$457 million", "−"]],
+  },
+  {
+    ticker: "EIX",
+    document: { cik: "0000827052", accession: "0000827052-25-000022", form: "10-K", filed: "2025-02-27", document: "eix-20241231.htm" },
+    window: "year",
+    end: "2024-12-31",
+    label: "2017/2018 wildfire claims, net of recoveries",
+    basis: "after tax",
+    quote: [
+      "Charges of $493 million ($355 million after-tax) recorded in 2024 and $634 million ($457 million after-tax) recorded in 2023 for 2017/2018 Wildfire/Mudslide Events claims and related legal expenses, net of expected FERC recoveries.",
+    ],
+    terms: [["$355 million", "−"]],
+  },
+  {
+    ticker: "EIX",
+    document: { cik: "0000827052", accession: "0000827052-26-000012", form: "10-K", filed: "2026-02-18", document: "eix-20251231.htm" },
+    window: "year",
+    end: "2025-12-31",
+    label: "TKM settlement recovery, net",
+    basis: "after tax",
+    quote: [
+      "Net earnings recorded in 2025 related to the TKM Settlement Agreement, including ongoing legal expenses: $1,341 million ($966 million after-tax) of claim costs and $55 million ($40 million after-tax) of legal expenses authorized for recovery, partially offset by shareholder-funded wildfire mitigation expenses of $50 million ($36 million after-tax) and impairment of incremental restoration-related assets of $8 million ($6 million after-tax).",
+    ],
+    terms: [["$966 million", "+"], ["$40 million", "+"], ["$36 million", "−"], ["$6 million", "−"]],
+  },
+  {
+    ticker: "EIX",
+    document: { cik: "0000827052", accession: "0000827052-26-000012", form: "10-K", filed: "2026-02-18", document: "eix-20251231.htm" },
+    window: "year",
+    end: "2025-12-31",
+    label: "Woolsey settlement recovery, net",
+    basis: "after tax",
+    quote: [
+      "Net earnings recorded in 2025 related to the Woolsey Settlement Agreement, including ongoing legal expenses: $1,603 million ($1,154 million after-tax) of claim costs and $35 million ($25 million after-tax) of legal expenses authorized for recovery, partially offset by impairment of incremental restoration-related assets of $10 million ($7 million after-tax).",
+    ],
+    terms: [["$1,154 million", "+"], ["$25 million", "+"], ["$7 million", "−"]],
+  },
+  {
+    ticker: "EIX",
+    document: { cik: "0000827052", accession: "0000827052-26-000073", form: "10-Q", filed: "2026-10-29", document: "eix-20260930.htm" },
+    window: "year to date",
+    end: "2025-09-30",
+    label: "Wildfire recoveries, chiefly TKM",
+    basis: "after tax",
+    quote: [
+      "Net earnings of $1,338 million ($964 million after-tax) in 2025 primarily related to the TKM Settlement Agreement and insurance reimbursements related to Other Wildfire Events.",
+    ],
+    terms: [["$964 million", "+"]],
+  },
+  {
+    ticker: "ES",
+    document: { cik: "0000072741", accession: "0001628280-26-008461", form: "10-K", filed: "2026-02-17", document: "es-20251231.htm" },
+    window: "year",
+    end: "2023-12-31",
+    label: "Impairment of offshore wind",
+    basis: "after tax",
+    quote: [
+      "In 2023, Eversource recorded pre-tax other-than-temporary impairment charges totaling $2.17 billion ($1.95 billion after-tax) in connection with the process to divest these offshore wind investments.",
+    ],
+    terms: [["$1.95 billion", "−"]],
+  },
+  {
+    ticker: "ES",
+    document: { cik: "0000072741", accession: "0001628280-26-008461", form: "10-K", filed: "2026-02-17", document: "es-20251231.htm" },
+    window: "year",
+    end: "2024-12-31",
+    label: "Loss on selling offshore wind",
+    basis: "after tax",
+    quote: ["Our 2024 results include an aggregate, net after-tax loss on the sale of our offshore wind investments of $524.0 million, or $1.47 per share."],
+    terms: [["$524.0 million", "−"]],
+  },
+  {
+    ticker: "ES",
+    document: { cik: "0000072741", accession: "0001628280-26-008461", form: "10-K", filed: "2026-02-17", document: "es-20251231.htm" },
+    window: "year",
+    end: "2024-12-31",
+    label: "Loss on the expected sale of Aquarion",
+    basis: "after tax",
+    quote: ["Our 2024 results also include an after-tax loss resulting from the expected sale of Aquarion of $298.3 million, or $0.83 per share."],
+    terms: [["$298.3 million", "−"]],
+  },
+  {
+    ticker: "ES",
+    document: { cik: "0000072741", accession: "0001628280-26-071541", form: "10-Q", filed: "2026-11-06", document: "es-20260930.htm" },
+    window: "year to date",
+    end: "2026-09-30",
+    label: "Offshore wind sale: larger liability",
+    basis: "after tax",
+    quote: [
+      "In the second quarter of 2026, we recorded a pre-tax charge of $194 million ($164.0 million after-tax) associated with increasing our offshore wind contingent liability for expected future payments under the terms of the 2024 sale agreement",
+    ],
+    terms: [["$164.0 million", "−"]],
+  },
+  {
+    ticker: "ETR",
+    document: { cik: "0000065984", accession: "0000065984-23-000014", form: "10-K", filed: "2023-02-24", document: "etr-20221231.htm" },
+    window: "year",
+    end: "2021-12-31",
+    label: "Charge on selling Indian Point",
+    basis: "after tax",
+    quote: [
+      "Asset write-offs, impairments, and related charges (credits) for 2021 include a charge of $340 million ($268 million net-of-tax) as a result of the sale of the Indian Point Energy Center in May 2021",
+    ],
+    terms: [["$268 million", "−"]],
+  },
+  {
+    ticker: "ETR",
+    document: { cik: "0000065984", accession: "0000065984-23-000014", form: "10-K", filed: "2023-02-24", document: "etr-20221231.htm" },
+    window: "year",
+    end: "2022-12-31",
+    label: "Gain on selling Palisades",
+    basis: "after tax",
+    quote: [
+      "Asset write-offs, impairments, and related charges (credits) for 2022 include a gain of $166 million ($130 million net-of-tax) as a result of the sale of the Palisades plant in June 2022.",
+    ],
+    terms: [["$130 million", "+"]],
+  },
+  {
+    ticker: "EXC",
+    document: { cik: "0001109357", accession: "0001109357-22-000039", form: "10-K", filed: "2022-02-25", document: "exc-20211231.htm" },
+    window: "year",
+    end: "2021-12-31",
+    label: "Impairment of New England generation",
+    basis: "pre-tax",
+    quote: ["As a result, a pre-tax impairment charge of $350 million was recorded in the second quarter of 2021 in Operating and maintenance expense"],
+    terms: [["$350 million", "−"]],
+  },
+  {
+    ticker: "FE",
+    document: { cik: "0001031296", accession: "0001031296-22-000013", form: "10-K", filed: "2022-02-16", document: "fe-20211231.htm" },
+    window: "year",
+    end: "2021-12-31",
+    label: "Deferred prosecution agreement penalty",
+    basis: "after tax",
+    quote: ["increase in net loss for 2021 compared to 2020, primarily due to the $230 million DPA monetary penalty"],
+    terms: [["$230 million", "−"]],
+  },
+  {
+    ticker: "FE",
+    document: { cik: "0001031296", accession: "0001031296-24-000008", form: "10-K", filed: "2024-02-13", document: "fe-20231231.htm" },
+    window: "year",
+    end: "2022-12-31",
+    label: "Tax on the FirstEnergy Transmission stake sale",
+    basis: "after tax",
+    quote: ["FirstEnergy recognized a charge to income tax expense in the fourth quarter of 2022 of approximately $752 million"],
+    terms: [["$752 million", "−"]],
+  },
+  {
+    ticker: "FE",
+    document: { cik: "0001031296", accession: "0001031296-25-000006", form: "10-K", filed: "2025-02-27", document: "fe-20241231.htm" },
+    window: "year",
+    end: "2024-12-31",
+    label: "SEC penalty and Ohio AG settlement",
+    basis: "after tax",
+    quote: [
+      "increase in losses attributable to FE from continuing operations for 2024 compared to 2023, primarily due to: •$120 million related to a civil penalty with the SEC and a settlement with the OAG",
+    ],
+    terms: [["$120 million", "−"]],
+  },
+  {
+    ticker: "FE",
+    document: { cik: "0001031296", accession: "0001031296-26-000046", form: "10-K", filed: "2026-02-18", document: "fe-20251231.htm" },
+    window: "year",
+    end: "2025-12-31",
+    label: "Impairment on Ohio rate case disallowances",
+    basis: "pre-tax",
+    quote: ["In the fourth quarter of 2025, FirstEnergy recognized a $352 million pre-tax charge, included within"],
+    terms: [["$352 million", "−"]],
+  },
+  {
+    ticker: "NEE",
+    document: { cik: "0000753308", accession: "0000753308-25-000011", form: "10-K", filed: "2025-02-14", document: "nee-20241231.htm" },
+    window: "year",
+    end: "2022-12-31",
+    label: "Impairment of Mountain Valley Pipeline",
+    basis: "after tax",
+    quote: [
+      "During the first quarter of 2022, NextEra Energy Resources recorded an impairment charge of approximately $0.8 billion ($0.6 billion after tax) related to an investment in Mountain Valley Pipeline, LLC",
+    ],
+    terms: [["$0.6 billion", "−"]],
+  },
+  {
+    ticker: "NEE",
+    document: { cik: "0000753308", accession: "0000753308-24-000008", form: "10-K", filed: "2024-02-16", document: "nee-20231231.htm" },
+    window: "year",
+    end: "2023-12-31",
+    label: "Impairment of the investment in NEP",
+    basis: "after tax",
+    quote: ["The decrease in 2023 primarily reflects an impairment charge of approximately $1.2 billion ($0.9 billion after tax) related to the investment in NEP"],
+    terms: [["$0.9 billion", "−"]],
+  },
+  {
+    ticker: "PCG",
+    document: { cik: "0001004980", accession: "0001004980-23-000029", form: "10-K", filed: "2023-02-23", document: "pcg-20221231.htm" },
+    window: "year",
+    end: "2021-12-31",
+    label: "Dixie, Kincade and Zogg fires, net of recoveries",
+    basis: "pre-tax",
+    quote: [
+      "The Utility recognized pre-tax charges of $1.15 billion related to the 2021 Dixie fire, $175 million related to the 2019 Kincade fire, and $100 million related to the 2020 Zogg fire in the year ended December 31, 2021, partially offset by $1.06 billion of probable recoveries through insurance, the WEMA, and the Wildfire Fund related to the 2021 Dixie fire and $100 million of probable insurance recoveries related to the 2020 Zogg fire in the year ended December 31, 2021.",
+    ],
+    terms: [["$1.15 billion", "−"], ["$175 million", "−"], ["$100 million related to the 2020 Zogg fire", "−"], ["$1.06 billion", "+"], ["$100 million of probable insurance recoveries", "+"]],
+  },
+  {
+    ticker: "PEG",
+    document: { cik: "0000788784", accession: "0001628280-24-006885", form: "10-K", filed: "2024-02-26", document: "pseg-20231231.htm" },
+    window: "year",
+    end: "2021-12-31",
+    label: "Impairment on selling fossil generation",
+    basis: "after tax",
+    quote: [
+      "PSEG Power & Other results in 2021 include an after-tax impairment loss and other associated charges, including debt extinguishment costs of $2,158 million related to the sale of PSEG Power’s fossil generation assets.",
+    ],
+    terms: [["$2,158 million", "−"]],
+  },
+  {
+    ticker: "PPL",
+    document: { cik: "0000922224", accession: "0000922224-22-000005", form: "10-K", filed: "2022-02-18", document: "ppl-20211231.htm" },
+    window: "year",
+    end: "2021-12-31",
+    label: "Loss on selling the U.K. utility business",
+    basis: "pre-tax",
+    quote: [
+      "The decrease was attributable primarily to the 2021 loss on sale of the U.K. utility business of $1,609 million and an increase in income tax expense of $571 million.",
+    ],
+    terms: [["$1,609 million", "−"]],
+  },
+  {
+    ticker: "SO",
+    document: { cik: "0000092122", accession: "0000092122-23-000012", form: "10-K", filed: "2023-02-16", document: "so-20221231.htm" },
+    window: "year",
+    end: "2021-12-31",
+    label: "Estimated loss on Plant Vogtle 3 and 4",
+    basis: "after tax",
+    quote: ["Plant Vogtle Units 3 and 4 of $183 million ($137 million after tax) in 2022, $1.7 billion ($1.3 billion after tax) in 2021"],
+    terms: [["$1.3 billion", "−"]],
+  },
+  {
+    ticker: "SRE",
+    document: { cik: "0001032208", accession: "0001032208-22-000007", form: "10-K", filed: "2022-02-25", document: "sre-20211231.htm" },
+    window: "year",
+    end: "2021-12-31",
+    label: "Aliso Canyon litigation and regulatory",
+    basis: "after tax",
+    quote: ["SoCalGas recorded total charges of $1.59 billion ($1.15 billion after tax) in 2021 in Aliso Canyon Litigation and Regulatory Matters"],
+    terms: [["$1.15 billion", "−"]],
+  },
+  {
+    ticker: "SRE",
+    document: { cik: "0001032208", accession: "0001032208-26-000010", form: "10-K", filed: "2026-02-26", document: "sre-20251231.htm" },
+    window: "year",
+    end: "2025-12-31",
+    label: "SDG&E Track 2 regulatory disallowance",
+    basis: "after tax",
+    quote: ["In connection with the Track 2 FD, in the fourth quarter of 2025, SDG&E recorded a charge of $651 million ($464 million after tax)"],
+    terms: [["$464 million", "−"]],
+  },
+  {
+    ticker: "WEC",
+    document: { cik: "0000783325", accession: "0000107815-24-000095", form: "10-K", filed: "2024-02-22", document: "wec-20231231.htm" },
+    window: "year",
+    end: "2023-12-31",
+    label: "Impairment on Illinois gas disallowances",
+    basis: "pre-tax",
+    quote: [
+      "In the fourth quarter of 2023, we recorded a non-cash impairment loss of $178.9 million related to the disallowance of certain previously incurred capital costs",
+    ],
+    terms: [["$178.9 million", "−"]],
+  },
+  {
+    ticker: "XEL",
+    document: { cik: "0000072903", accession: "0000072903-26-000009", form: "10-K", filed: "2026-02-25", document: "xel-20251231.htm" },
+    window: "year",
+    end: "2025-12-31",
+    label: "Marshall wildfire settlement",
+    basis: "pre-tax",
+    quote: [
+      "In the third quarter of 2025, PSCo recognized a non-recurring $287 million charge as a result of a settlement reached with the plaintiffs in the Marshall Wildfire litigation.",
+    ],
+    terms: [["$287 million", "−"]],
+  },
+  {
+    ticker: "XEL",
+    document: { cik: "0000072903", accession: "0000072903-26-000009", form: "10-K", filed: "2026-02-25", document: "xel-20251231.htm" },
+    window: "year to date",
+    end: "2025-09-30",
+    label: "Marshall wildfire settlement",
+    basis: "pre-tax",
+    quote: [
+      "In the third quarter of 2025, PSCo recognized a non-recurring $287 million charge as a result of a settlement reached with the plaintiffs in the Marshall Wildfire litigation.",
+    ],
+    terms: [["$287 million", "−"]],
+  },
+];
+
+/** An amount as a quote prints it ("$1.3 billion", "($493 million)", "1,216", "(a) 295"), in dollars; bare numbers are in millions. */
+function statedAmount(text: string): number {
+  const match = text.replace(/^\([a-z]\) /, "").match(/(\d[\d,]*(?:\.\d+)?)( billion)?/);
+  if (!match) throw new Error(`"${text}" holds no amount.`);
+  return Number(match[1]!.replace(/,/g, "")) * (match[2] ? 1e9 : 1e6);
+}
+
+/** The ticker's one-offs, each quote checked in its document word for word and its amount worked from the terms. */
+async function oneOffItems(client: CachedClient, ticker: string, words: Map<string, string>): Promise<OneOffItem[]> {
+  const items: OneOffItem[] = [];
+  for (const row of ONE_OFF_ROWS.filter((r) => r.ticker === ticker)) {
+    const { document } = row;
+    if (!words.has(document.accession)) words.set(document.accession, await documentWords(client, document));
+    const text = words.get(document.accession)!;
+    for (const fragment of row.quote) if (!text.includes(fragment)) throw new Error(`${ticker} ${document.accession}: "${fragment}" is not in ${document.document}.`);
+    for (const [term] of row.terms) if (!row.quote.some((fragment) => fragment.includes(term))) throw new Error(`${ticker}: the term "${term}" is not in the quote for ${row.label}.`);
+    const stated = Math.round(row.terms.reduce((total, [term, sign]) => total + (sign === "+" ? 1 : -1) * statedAmount(term), 0));
+    items.push({
+      window: row.window,
+      end: row.end,
+      label: row.label,
+      basis: row.basis,
+      stated,
+      terms: row.terms.map(([term, sign]) => `${sign} ${term}`),
+      quote: row.quote,
+      cik: document.cik,
+      form: document.form,
+      filed: document.filed,
+      accession: document.accession,
+      document: document.document,
+    });
+  }
+  return items;
 }
 
 const sum = (label: string, formula: string, figures: LensFiledFigure[]): LensWorkedFigure => ({
@@ -790,11 +1410,13 @@ async function main(): Promise<void> {
   // The regulated utilities the universe report puts on a different lens: the utilities' state says so for good.
   const manifest = await readManifest();
   const utilities: Record<string, UtilityFigures> = {};
+  const oneOffWords = new Map<string, string>();
   for (const entry of manifest.entries) {
     if (entry.state !== "covered-different-lens" || entry.gicsSector?.trim().toLowerCase() !== "utilities") continue;
     const snapshot = JSON.parse(await readFile(`${DEMO_DIR}${entry.ticker}.json`, "utf8")) as CompanySnapshot;
     const fiscalYearEnd = snapshot.financials.annual.balanceSheets.at(-1)!.date;
     const u = await utility(client, entry.ticker, entry.cik, fiscalYearEnd, snapshot);
+    u.oneOffs = await oneOffItems(client, entry.ticker, oneOffWords);
     utilities[entry.ticker] = u;
     console.log(
       `${entry.ticker.padEnd(5)} ${u.years.map((y) => `${y.end.slice(0, 7)} ${y.value}`).join(", ")}${u.ltm ? `; twelve months to ${u.ltm.terms[1]!.figure.end} ${u.ltm.value}` : ""}${
@@ -808,7 +1430,7 @@ async function main(): Promise<void> {
     `${JSON.stringify(
       {
         description:
-          "Filed figures for the cross-check views on operating companies (src/workspace/kinds/operating.ts): captive finance arms from their own filings or the parent's segment and supplemental data, the industrial multiples' inputs, and utilities' dividends per share and plant. Written by scripts/universe/lens-figures.ts; no snapshot depends on it.",
+          "Filed figures for the cross-check views on operating companies (src/workspace/kinds/operating.ts): captive finance arms from their own filings or the parent's segment and supplemental data, the industrial multiples' inputs, and utilities' dividends per share, plant, opening equity and the one-off gains and charges their filings state, each with its quote. Written by scripts/universe/lens-figures.ts; no snapshot depends on it.",
         source: "SEC EDGAR: company facts, each filing's own XBRL instance, and Deere's supplemental consolidating data (read from the filing's text, each row quoted)",
         written: new Date().toISOString().slice(0, 10),
         captives,
