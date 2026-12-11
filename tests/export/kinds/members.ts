@@ -113,6 +113,7 @@ export function partsInput(m: Member, results = m.results as PartsResults): Part
     savedData: true,
     tabs: kindTabs("parts", m.data.context),
     generatedOn: GENERATED_ON,
+    deals: m.data.context.deals,
   };
 }
 
