@@ -53,7 +53,7 @@ describe("the parts views render", () => {
   it("show KKR's investments bridge on the sum of the parts, with what the filing leaves unsplit, how to take it out and that KKR is under review, and no bridge for the others", async () => {
     const { data } = await partsCase("KKR");
     const text = page(data, "dcf");
-    expect(text).toContain("The $14.3 billion of investments do not bridge to the filing s $8.9 billion: $5.1 billion is not split by the filing");
+    expect(text).toContain("The $14,311 million of investments do not bridge to the filing s $8,902 million: $5,067 million is not split by the filing");
     expect(text).toMatch(/Less the rest of Impact of Consolidation and Other, not split by the filing \(5,067\) Not known: the filing does not split it Investments - Asset Management Segment \(MD A\) 8,902/);
     expect(text).toMatch(/do not bridge to the filing s 8,902\.3m Investments - Asset Management Segment at 2026-09-30: 5,066\.7m/);
     expect(text).toContain(
@@ -93,6 +93,16 @@ describe("the parts views render", () => {
           expect(text.includes("AOCI (accumulated other comprehensive income) is"), `${ticker} ${view}`).toBe(ticker === "KKR" || ticker === "APO");
         }
       }
+    }
+  });
+
+  it("write title amounts in the tables' unit, as KO's titles do (design fix 10)", async () => {
+    for (const ticker of ["BX", "BRK-B"]) {
+      const { data } = await partsCase(ticker);
+      expect(page(data, "overview"), ticker).toMatch(/parts add to \$\d{1,3}(,\d{3})+ million;/);
+      expect(page(data, "dcf"), ticker).toMatch(/From \$\d{1,3}(,\d{3})+ million of parts to \$\d{1,3}(,\d{3})+ million of equity/);
+      expect(page(data, "financials"), ticker).toMatch(/Total assets of \$\d{1,3}(,\d{3})+ million, consolidated/);
+      for (const view of ["overview", "dcf", "financials", "lbo", "memo"] as const) expect(page(data, view), `${ticker} ${view}`).not.toMatch(/\$[\d.,]+ ?(billion|bn)\b(?! at)/);
     }
   });
 

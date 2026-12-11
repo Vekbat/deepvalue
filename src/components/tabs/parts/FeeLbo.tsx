@@ -8,7 +8,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { kindTabs } from "@/workspace/kinds";
 import type { PartsSettings } from "@/workspace/kinds/parts";
 import { moneyUnit, multiple, percent, perShare } from "@/workspace/format";
-import { billions, possessive } from "./cells";
+import { amount, possessive } from "./cells";
 import { HOLDINGS_COLUMNS, holdingsSummaryRows, holdingsTable, LBO_ASSUMPTION_COLUMNS, LBO_SUMMARY_COLUMN, lboAssumptionRows, lboSummaryRows, lboYearTable } from "./lboTables";
 import { filingsLine, priceLine, useParts, usePartsEdit } from "./useParts";
 
@@ -106,7 +106,7 @@ function FeeBusinessLbo() {
 
       <Exhibit
         id="parts-lbo-years"
-        title={`${last.debtEnd <= 0.5e6 ? `The ${billions(r.entry.debt)} of debt is repaid within` : `Debt falls from ${billions(r.entry.debt)} to ${billions(last.debtEnd)} over`} ${r.years.length} years${last.cashEnd > 0 ? `, with ${billions(last.cashEnd)} of cash built` : ""}`}
+        title={`${last.debtEnd <= 0.5e6 ? `The ${amount(r.entry.debt)} of debt is repaid within` : `Debt falls from ${amount(r.entry.debt)} to ${amount(last.debtEnd)} over`} ${r.years.length} years${last.cashEnd > 0 ? `, with ${amount(last.cashEnd)} of cash built` : ""}`}
         description="Year by year: fee-related earnings grown, interest on the opening debt, tax, and every dollar left repaying debt."
         source={modelSource}
       >
@@ -129,7 +129,7 @@ function Holdings() {
   const float = insurance?.claims.find((claim) => /float/i.test(claim.label)) ?? null;
   const title =
     listed?.metric && cash?.metric
-      ? `${name} holds ${billions(listed.metric.value)} of listed equities and ${billions(cash.metric.value)} of cash and Treasuries${float ? `, funded in part by ${billions(float.value)} of float` : ""}`
+      ? `${name} holds ${amount(listed.metric.value)} of listed equities and ${amount(cash.metric.value)} of cash and Treasuries${float ? `, funded in part by ${amount(float.value)} of float` : ""}`
       : `The holdings ${possessive(name)} value rests on`;
   const held = [listed?.value, cash?.value, insurance?.value].filter((v): v is number => typeof v === "number").reduce((s, v) => s + v, 0);
 
@@ -140,7 +140,7 @@ function Holdings() {
         id="parts-holdings"
         title={title}
         descriptionSummary="What the holdings and float are"
-        description={`${name} has no fee business to buy, so this tab shows what its value rests on beside its businesses: the listed equities at market less tax on the gain, the cash and Treasuries at face, and the insurers' other investments at book less the float, which is a claim on all of them. Together they are ${billions(held)} of the sum of the parts.`}
+        description={`${name} has no fee business to buy, so this tab shows what its value rests on beside its businesses: the listed equities at market less tax on the gain, the cash and Treasuries at face, and the insurers' other investments at book less the float, which is a claim on all of them. Together they are ${amount(held)} of the sum of the parts.`}
         source={`${filings}${priceLine(quote)}`}
       >
         {summary.length > 0 ? (

@@ -1499,11 +1499,10 @@ function partsFootballRows(results: PartsResults, context: KindContext, quote: M
 /** A segment total within this share of the segments added up agrees. */
 export const RECONCILIATION_TOLERANCE = 0.005;
 
-/** An amount in billions or millions with thousands separators, a negative in parentheses as every table writes it: "$1,183.1bn", "($598m)". */
+/** An amount in the tables' unit with thousands separators, as the titles give it, a negative in parentheses: "$1,183,104 million", "($598 million)". */
 const money = (value: number | null | undefined): string => {
   if (!finite(value)) return "n/a";
-  const abs = Math.abs(value);
-  const figure = abs >= 1e9 ? `${withSign(plain(abs / 1e9, 1))}bn` : `${withSign(plain(abs / 1e6, 0))}m`;
+  const figure = `${withSign(plain(Math.abs(value) / 1e6, 0))} million`;
   return value < 0 ? `(${figure})` : figure;
 };
 

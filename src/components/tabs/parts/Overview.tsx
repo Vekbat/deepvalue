@@ -12,7 +12,7 @@ import { kindTabs } from "@/workspace/kinds";
 import type { KindSpec } from "@/workspace/kinds/types";
 import { perShare, percent } from "@/workspace/format";
 import type { ViewId } from "../kinds";
-import { billions, capitalize, listed, modelCell, negativePartWords, nothingParts, possessive, termWords, unvaluedParts, valueTitle } from "./cells";
+import { amount, capitalize, listed, modelCell, negativePartWords, nothingParts, possessive, termWords, unvaluedParts, valueTitle } from "./cells";
 import { crossCheckNotes, GLANCE_COLUMNS, glanceRows, marketRows } from "./tables";
 import { filingsLine, priceLine, useParts } from "./useParts";
 
@@ -98,7 +98,7 @@ export function PartsOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
   const largest = valued[0];
   const period = results.latest ? (results.latest.isLtm ? "the last twelve months" : results.latest.label) : "the latest period";
   const glanceTitle = largest
-    ? `${valued.length} ${valued.length === 1 ? "part adds" : "parts add"} to ${billions(results.valuation.bridge.sumOfParts)}; ${largest.label} is the largest, at ${percent(largest.shareOfTotal, 0)}`
+    ? `${valued.length} ${valued.length === 1 ? "part adds" : "parts add"} to ${amount(results.valuation.bridge.sumOfParts)}; ${largest.label} is the largest, at ${percent(largest.shareOfTotal, 0)}`
     : `${possessive(name)} filings give no part a value`;
   const tabs = kindTabs(kind, context);
   const names = chartNames(tabs);

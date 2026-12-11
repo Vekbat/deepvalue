@@ -7,7 +7,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { annotate, caveatsFor } from "@/workspace/caveats";
 import { moneyUnit, percent } from "@/workspace/format";
 import { statementTables } from "@/workspace/tables/statements";
-import { billions, possessive } from "./cells";
+import { amount, possessive } from "./cells";
 import { commonMeasure, notAPartsStatementWords, partsPeriods, partsStatementLines, reconciliationTable, segmentTable, type PeriodView } from "./tables";
 import { filingsLine, useParts } from "./useParts";
 
@@ -30,14 +30,14 @@ export function PartsFinancials() {
   const total = earning.reduce((sum, s) => sum + s.earnings!.value, 0);
   const top = [...earning].sort((a, b) => b.earnings!.value - a.earnings!.value)[0];
   const segmentsTitle = earning.length
-    ? `${earning.length} segments earned ${billions(total)}${measure ? ` of ${measure.toLowerCase()}` : ""} over ${period}${top && total > 0 ? `; ${top.name} ${percent(top.earnings!.value / total, 0)} of it` : ""}`
+    ? `${earning.length} segments earned ${amount(total)}${measure ? ` of ${measure.toLowerCase()}` : ""} over ${period}${top && total > 0 ? `; ${top.name} ${percent(top.earnings!.value / total, 0)} of it` : ""}`
     : `${possessive(name)} filings give no segment figures`;
   const { sumOfSegments, segmentTotal, reconciledTo, gap } = results.reconciliation;
   const reconTitle =
     sumOfSegments !== null && segmentTotal
       ? Math.abs(gap ?? 0) <= 0.005 * Math.max(Math.abs(segmentTotal.value), 1)
-        ? `The segments add to the ${billions(segmentTotal.value)} the segment note totals${reconciledTo ? `, which the note reconciles to ${billions(reconciledTo.value)} on the consolidated statements` : ""}`
-        : `The segments add to ${billions(sumOfSegments)}, against the ${billions(segmentTotal.value)} the segment note totals: a segment is missing or read twice`
+        ? `The segments add to the ${amount(segmentTotal.value)} the segment note totals${reconciledTo ? `, which the note reconciles to ${amount(reconciledTo.value)} on the consolidated statements` : ""}`
+        : `The segments add to ${amount(sumOfSegments)}, against the ${amount(segmentTotal.value)} the segment note totals: a segment is missing or read twice`
       : "The segments' earnings, against the total the segment note gives";
   const toggle = (
     <Segmented
@@ -86,18 +86,18 @@ export function PartsFinancials() {
         )}
       </Exhibit>
       <Exhibit
-        title={netIncome !== null ? `Net income of ${billions(netIncome)} over ${incomePeriod}, as the base income statement reads it` : "The base income statement, as filed"}
+        title={netIncome !== null ? `Net income of ${amount(netIncome)} over ${incomePeriod}, as the base income statement reads it` : "The base income statement, as filed"}
         description={`The base statements are read on the same rules as every other company's, as consolidated, so total revenues here are not the segments' revenue above${results.family === "altManager" ? ": they carry the funds a manager controls, with their investments and income" : ""}; the parts above are the company's own. Left out, as ${possessive(name)} statements do not carry them or no part of the value reads them: ${notAPartsStatementWords(results.family)}.`}
         notes={statements.income.notes}
         source={source}
       >
         <Sheet startAtEnd id={`parts-income-${view}`} caption="Income statement" unit={moneyUnit()} columns={statements.columns} rows={statements.income.tables[0]!} />
       </Exhibit>
-      <Exhibit title={assets !== null ? `Total assets of ${billions(assets)}, consolidated` : "The base balance sheet, as filed"} notes={statements.balance.notes} source={source}>
+      <Exhibit title={assets !== null ? `Total assets of ${amount(assets)}, consolidated` : "The base balance sheet, as filed"} notes={statements.balance.notes} source={source}>
         <Sheet startAtEnd id={`parts-balance-${view}`} caption="Balance sheet" unit={moneyUnit()} columns={statements.columns} rows={statements.balance.tables[0]!} />
       </Exhibit>
       <Exhibit
-        title={returned !== null ? `${billions(returned)} returned to shareholders in dividends and buybacks over ${incomePeriod}` : "The base cash flow statement, as filed"}
+        title={returned !== null ? `${amount(returned)} returned to shareholders in dividends and buybacks over ${incomePeriod}` : "The base cash flow statement, as filed"}
         notes={statements.cashFlow.notes}
         source={source}
       >

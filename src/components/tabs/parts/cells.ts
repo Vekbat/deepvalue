@@ -14,7 +14,7 @@ import { sectorOf, type SectorBlockOf, type SectorStatement } from "@/data/secto
 import type { PartMethod, PartResult } from "@/engines/parts";
 import type { PartsResults, PartsSettings } from "@/workspace/kinds/parts";
 import type { FigureKind } from "@/workspace/format";
-import { percent, perShare } from "@/workspace/format";
+import { millions, money, percent, perShare } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
 import { figureSource } from "@/workspace/tables/statements";
 import type { Term } from "@/workspace/terms";
@@ -114,8 +114,9 @@ export const withArticle = (figure: string): string => `${/^(8|1[18](?!\d))/.tes
 /** A name's possessive: "Ares'", "Blackstone's". */
 export const possessive = (name: string): string => (/s$/i.test(name) ? `${name}'` : `${name}'s`);
 
-/** A sum in dollars, in billions with one decimal: "$130.7 billion", or "−$126.7 billion". */
-export const billions = (value: number | null | undefined): string => (finite(value) ? `${value < 0 ? "−" : ""}$${(Math.abs(value) / 1e9).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} billion` : "an unknown sum");
+/** An amount in a title, in the tables' unit, as KO's titles give it: "$130,741 million"; a negative in parentheses, as the tables write it. */
+export const amount = (value: number | null | undefined): string =>
+  finite(value) ? `${value < 0 ? "(" : ""}${money()}${millions(Math.abs(value) / MILLION)} million${value < 0 ? ")" : ""}` : "an unknown sum";
 
 /** Words joined as a list is read: "a", "a and b", "a, b and c". */
 export const listed = (items: string[]): string => (items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);

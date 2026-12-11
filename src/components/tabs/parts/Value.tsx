@@ -10,7 +10,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { useKindState } from "@/components/workspace/KindProvider";
 import type { PartsSettings } from "@/workspace/kinds/parts";
 import { moneyUnit, multiple, percent, perShare } from "@/workspace/format";
-import { billions, capitalize, excludedParts, excludingWords, listed, negativePartWords, nothingParts, possessive, unvaluedParts } from "./cells";
+import { amount, capitalize, excludedParts, excludingWords, listed, negativePartWords, nothingParts, possessive, unvaluedParts } from "./cells";
 import { crossCheckNotes, crossCheckRows, IMPLIED_COLUMNS } from "./tables";
 import {
   axisText,
@@ -78,7 +78,7 @@ export function PartsValue() {
     value === null
       ? results.valuation.parts.length === 0
         ? `${possessive(name)} filings give no parts to value`
-        : `The parts add to ${billions(b.equityValue)} of equity, but no share count is filed to put it per share`
+        : `The parts add to ${amount(b.equityValue)} of equity, but no share count is filed to put it per share`
       : price !== null
         ? `The parts add to ${perShare(value)} a share${excluding}, ${percent(Math.abs(value / price - 1), 0)} ${value >= price ? "above" : "below"} the ${perShare(price)} ${quote?.manual ? "share price entered" : "market price"}`
         : `The parts add to ${perShare(value)} a share${excluding}`;
@@ -111,7 +111,7 @@ export function PartsValue() {
     : `Cross-check: ${c.note.replace(/\.$/, "")}`;
   const bridgeTitle =
     value !== null && b.shares
-      ? `From ${billions(b.sumOfParts)} of parts to ${billions(b.equityValue)} of equity, over ${(b.shares / 1e6).toLocaleString("en-US", { maximumFractionDigits: 1 })} million shares`
+      ? `From ${amount(b.sumOfParts)} of parts to ${amount(b.equityValue)} of equity, over ${(b.shares / 1e6).toLocaleString("en-US", { maximumFractionDigits: 1 })} million shares`
       : "From the sum of the parts to equity value";
 
   return (
@@ -171,8 +171,8 @@ export function PartsValue() {
           id="parts-investments-bridge"
           title={
             results.investmentsBridge.ties
-              ? `The ${billions(results.investmentsBridge.valued)} of investments bridge to the filing's ${billions(results.investmentsBridge.segment)}, every line named`
-              : `The ${billions(results.investmentsBridge.valued)} of investments do not bridge to the filing's ${billions(results.investmentsBridge.segment)}: ${billions(results.investmentsBridge.unsplit)} is not split by the filing`
+              ? `The ${amount(results.investmentsBridge.valued)} of investments bridge to the filing's ${amount(results.investmentsBridge.segment)}, every line named`
+              : `The ${amount(results.investmentsBridge.valued)} of investments do not bridge to the filing's ${amount(results.investmentsBridge.segment)}: ${amount(results.investmentsBridge.unsplit)} is not split by the filing`
           }
           descriptionSummary="Why this bridge"
           description={`${results.investmentsBridge.summary}${results.investmentsBridge.cashNote ? ` ${results.investmentsBridge.cashNote}` : ""}`}
