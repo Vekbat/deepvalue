@@ -1,0 +1,310 @@
+{
+  "headline": {
+    "perShare": 213.19710890678462,
+    "method": "excess return on tangible book",
+    "low": 174.561505386925,
+    "high": 266.79262508956543
+  },
+  "football": [
+    {
+      "id": "market",
+      "method": "market",
+      "label": "52-week trading range",
+      "basis": "Low to high",
+      "low": 240,
+      "mid": null,
+      "high": 330
+    },
+    {
+      "id": "excessReturn",
+      "method": "dcf",
+      "label": "Excess return on tangible book",
+      "basis": "Cost of equity 10.7% and terminal ROTCE 12.7%, to 8.7% and 16.7%",
+      "low": 174.561505386925,
+      "mid": 213.19710890678462,
+      "high": 266.79262508956543
+    }
+  ],
+  "checks": [
+    {
+      "id": "valueToPrice",
+      "ok": true,
+      "message": "The default value is 0.71x the share price."
+    },
+    {
+      "id": "tangibleBook",
+      "ok": true,
+      "message": "Tangible common equity is positive."
+    },
+    {
+      "id": "rotce",
+      "ok": true,
+      "message": "ROTCE of 20.0% is in the range a bank earns."
+    },
+    {
+      "id": "cet1",
+      "ok": true,
+      "message": "CET1 ratio 14.6% against a target of 14.6%."
+    },
+    {
+      "id": "dividendDiscount",
+      "ok": true,
+      "message": "The dividend discount on the same forecast agrees with the excess return."
+    }
+  ],
+  "memo": [
+    {
+      "group": "Valuation",
+      "label": "Method",
+      "value": "Excess return on tangible book"
+    },
+    {
+      "group": "Valuation",
+      "label": "Value per share",
+      "value": "$213.20 ($174.56 to $266.79)",
+      "source": {
+        "kind": "model",
+        "formula": "Excess return on tangible book, at the settings shown"
+      }
+    },
+    {
+      "group": "Returns",
+      "label": "Tangible book per share",
+      "value": "$106.48 (FY 2025)",
+      "source": {
+        "kind": "derived",
+        "formula": "Tangible common equity (Common equity − goodwill − other intangible assets) ÷ shares outstanding"
+      }
+    },
+    {
+      "group": "Returns",
+      "label": "ROTCE",
+      "value": "20.0% FY 2025; fiscal years 2021 22.3%, 2022 17.1%, 2023 20.9%, 2024 22.1%, 2025 20.0%",
+      "source": {
+        "kind": "derived",
+        "formula": "Net income to common ÷ average tangible common equity (opening and closing)"
+      }
+    },
+    {
+      "group": "Returns",
+      "label": "Efficiency ratio",
+      "value": "52.4%",
+      "source": {
+        "kind": "derived",
+        "formula": "Non-interest expense ÷ (net interest income + non-interest income)"
+      }
+    },
+    {
+      "group": "Capital",
+      "label": "CET1 ratio",
+      "value": "14.6% against a 14.6% target and a 11.5% requirement",
+      "source": {
+        "kind": "derived",
+        "formula": "CET1 capital ÷ risk-weighted assets, standardised approach"
+      }
+    },
+    {
+      "group": "Assumptions",
+      "label": "Cost of equity",
+      "value": "9.66%"
+    },
+    {
+      "group": "Assumptions",
+      "label": "Starting and terminal ROTCE",
+      "value": "20.5% to 14.7% by year 10"
+    },
+    {
+      "group": "Valuation",
+      "label": "ROTCE the price implies",
+      "value": "22.7%",
+      "source": {
+        "kind": "model",
+        "formula": "The flat ROTCE at which the excess-return value equals the market value"
+      }
+    },
+    {
+      "group": "Valuation",
+      "label": "Price to tangible book",
+      "value": "2.82x",
+      "source": {
+        "kind": "derived",
+        "formula": "Share price ÷ tangible book per share"
+      }
+    },
+    {
+      "group": "Capital",
+      "label": "Excess CET1 over target",
+      "value": "−$334m ($-0.12 a share in the value)",
+      "source": {
+        "kind": "derived",
+        "formula": "CET1 capital − target ratio × risk-weighted assets"
+      }
+    },
+    {
+      "group": "Capital",
+      "label": "Buyback capacity, next year",
+      "value": "$36.0bn, 4.5% of the market value",
+      "source": {
+        "kind": "model",
+        "formula": "Excess CET1 today + next year's earnings above what growth at the target needs − dividends at today's rate"
+      }
+    },
+    {
+      "group": "Capital",
+      "label": "Credit stress at twice the peak charge-off rate",
+      "value": "1.45% of loans (peak 0.73% in 2025): earnings -8.9%, CET1 -0.25 points; the value is unchanged",
+      "source": {
+        "kind": "model",
+        "formula": "2 × peak net charge-off rate × loans, above the latest provision, after tax; taken from earnings and from CET1 capital"
+      }
+    }
+  ],
+  "share": {
+    "priceEarnings": 14.986261022610945,
+    "priceToBook": 2.3623730625334045,
+    "dividendYield": 0.019333333333333334,
+    "returnOnEquity": 0.16693424234111476
+  },
+  "peer": {
+    "priceToTangibleBook": 2.817326246421133,
+    "priceEarnings": 14.986261022610945,
+    "priceToBook": 2.3623730625334045,
+    "dividendYield": 0.019333333333333334,
+    "rotce": 0.20015780836887617,
+    "roe": 0.16693424234111476
+  },
+  "filing": {
+    "netInterestIncome": {
+      "value": 95443000000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "InterestIncomeExpenseNet",
+        "filing": 6,
+        "start": "2025-01-01",
+        "end": "2025-12-31"
+      }
+    },
+    "nonInterestIncome": {
+      "value": 87004000000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "NoninterestIncome",
+        "filing": 6,
+        "start": "2025-01-01",
+        "end": "2025-12-31"
+      }
+    },
+    "nonInterestExpense": {
+      "value": 95640000000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "NoninterestExpense",
+        "filing": 6,
+        "start": "2025-01-01",
+        "end": "2025-12-31"
+      }
+    },
+    "provisionForCreditLosses": {
+      "value": 14212000000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "ProvisionForLoanLeaseAndOtherLosses",
+        "filing": 6,
+        "start": "2025-01-01",
+        "end": "2025-12-31"
+      }
+    },
+    "netIncomeToCommon": {
+      "value": 55681000000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "NetIncomeLossAvailableToCommonStockholdersBasic",
+        "filing": 6,
+        "start": "2025-01-01",
+        "end": "2025-12-31"
+      }
+    },
+    "dilutedShares": {
+      "value": 2781500000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+        "filing": 6,
+        "start": "2025-01-01",
+        "end": "2025-12-31"
+      }
+    },
+    "dilutedEps": {
+      "value": 20.02,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "EarningsPerShareDiluted",
+        "filing": 6,
+        "start": "2025-01-01",
+        "end": "2025-12-31"
+      }
+    },
+    "totalAssets": {
+      "value": 4424900000000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "Assets",
+        "filing": 8,
+        "end": "2025-12-31"
+      }
+    },
+    "loans": {
+      "value": 1408905000000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "FinancingReceivableExcludingAccruedInterestBeforeAllowanceForCreditLoss",
+        "filing": 6,
+        "end": "2025-12-31"
+      }
+    },
+    "deposits": {
+      "value": 2559320000000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "Deposits",
+        "filing": 6,
+        "end": "2025-12-31"
+      }
+    },
+    "commonEquity": {
+      "value": 342393000000,
+      "source": {
+        "kind": "derived",
+        "formula": "StockholdersEquity − PreferredStockIncludingAdditionalPaidInCapitalNetOfDiscount"
+      }
+    },
+    "tangibleCommonEquity": {
+      "value": 287102000000,
+      "source": {
+        "kind": "derived",
+        "formula": "Common equity − goodwill − other intangible assets"
+      }
+    },
+    "cet1Ratio": {
+      "value": 0.146,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "filing",
+        "tag": "jpm:CommonEquityTier1CapitaltoRiskWeightedAssets",
+        "filing": 6,
+        "end": "2025-12-31",
+        "note": "srt:ConsolidatedEntitiesAxis=srt:ParentCompanyMember; us-gaap:RiskWeightedAssetsCalculationMethodologyAxis=jpm:BaselIIIStandardizedMember"
+      }
+    }
+  }
+}

@@ -763,6 +763,7 @@ const money = (value: number | null | undefined): string => {
   const sign = value < 0 ? "−" : "";
   return abs >= 1e9 ? `${sign}$${(abs / 1e9).toFixed(1)}bn` : abs >= 1e6 ? `${sign}$${(abs / 1e6).toFixed(0)}m` : `${sign}$${abs.toFixed(2)}`;
 };
+const capitalise = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 const perShare = (value: number | null | undefined): string => (finite(value) ? `$${value.toFixed(2)}` : "n/a");
 
 function bankMemoFacts(results: BankResults, company: CompanyFinancials): KindMemoFact[] {
@@ -773,8 +774,8 @@ function bankMemoFacts(results: BankResults, company: CompanyFinancials): KindMe
   const model = (formula: string) => ({ kind: "model" as const, formula });
   const derived = (formula: string) => ({ kind: "derived" as const, formula });
   const facts: KindMemoFact[] = [
-    { group: "Valuation", label: "Method", value: `${results.headline.method}${results.headline.fellBack ? ` (${results.headline.fellBack})` : ""}` },
-    { group: "Valuation", label: "Value per share", value: `${perShare(results.headline.perShare)} (${perShare(results.headline.low)} to ${perShare(results.headline.high)})`, source: model(`${results.headline.method}, at the settings shown`) },
+    { group: "Valuation", label: "Method", value: `${capitalise(results.headline.method)}${results.headline.fellBack ? ` (${results.headline.fellBack})` : ""}` },
+    { group: "Valuation", label: "Value per share", value: `${perShare(results.headline.perShare)} (${perShare(results.headline.low)} to ${perShare(results.headline.high)})`, source: model(`${capitalise(results.headline.method)}, at the settings shown`) },
   ];
   if (results.excessReturn.ok && results.headline.method !== METHOD_LABEL.excessReturn) {
     facts.push({ group: "Valuation", label: "Excess return on tangible book", value: perShare(results.excessReturn.perShare), source: model("Tangible book + present value of (ROTCE − cost of equity) × tangible book, with the justified multiple at year 10") });
