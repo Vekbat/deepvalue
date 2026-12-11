@@ -15,7 +15,7 @@ import type { MarketQuote } from "@/data/providers/types";
 import { sectorOf, type SectorBlockOf, type SectorStatement } from "@/data/sector";
 import { median, multipleOnLine, peerRange, type ExcessReturnYear, type MultipleOnLine, type PeerPoint, type PeerRange } from "@/engines/equity";
 import { CLASS_A_ONLY, figuresAtPrice, SMALL_PEER_SET, tangibleBookComparable, tangibleBookPoints, type BankResults, type BankSettings } from "@/workspace/kinds/bank";
-import type { KindMemoFact, KindPeerFigures } from "@/workspace/kinds/types";
+import type { KindCheck, KindMemoFact, KindPeerFigures } from "@/workspace/kinds/types";
 import { longDate, multiple, percent, perShare, projectionYearLabel, type FigureKind } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
 import { figureSource, periodLabel } from "@/workspace/tables/statements";
@@ -221,6 +221,17 @@ function withDeferredTaxRows(f: NonNullable<BankResults["figures"]>, ticker: str
       ],
     },
   ];
+}
+
+/**
+ * The overview's warnings, each said once: a failed check whose words the review already carries is not listed again, and
+ * the headline's caveat (AXP's no like-for-like peer) is shown above the chart only where neither carries it.
+ */
+export function overviewNotices(results: BankResults, checks: KindCheck[], review: string | null): { banner: string | null; failed: KindCheck[] } {
+  const failed = checks.filter((check) => !check.ok && !(review && review.includes(check.message)));
+  const caveat = results.headline.caveat ?? null;
+  const listed = [review, ...failed.map((check) => check.message)].some((text) => caveat !== null && text !== null && text.includes(caveat));
+  return { banner: listed ? null : caveat, failed };
 }
 
 /** The company's own ROTCE (or, where it states none, the ROTCE with the deferred tax added back), to print beside the model's start. */

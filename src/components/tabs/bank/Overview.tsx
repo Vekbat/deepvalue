@@ -10,7 +10,7 @@ import type { MarketQuote } from "@/data/providers/types";
 import type { BankResults } from "@/workspace/kinds/bank";
 import type { KindSpec } from "@/workspace/kinds/types";
 import type { ViewId } from "../kinds";
-import { bankWarning, keyFigureRows, modelCell, possessive, valueTitle, withArticle } from "./tables";
+import { bankWarning, keyFigureRows, modelCell, overviewNotices, possessive, valueTitle, withArticle } from "./tables";
 import { filingsLine, priceLine, useBank } from "./useBank";
 
 const COLUMNS: SheetColumn[] = [
@@ -75,14 +75,14 @@ export function BankOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
   const methods = useMemo(() => methodRows(results, ranges, quote), [results, ranges, quote]);
   const figures = useMemo(() => keyFigureRows(results, company, quote), [results, company, quote]);
   const checks = useMemo(() => spec.outputChecks(results, quote), [spec, results, quote]);
-  const failed = checks.filter((check) => !check.ok);
+  const review = coverage?.review ?? null;
+  const { banner, failed } = overviewNotices(results, checks, review);
   const passed = checks.filter((check) => check.ok);
   const used = company.warnings.filter(bankWarning);
   const leftOut = company.warnings.length - used.length;
   const warnings = used.filter((warning) => warning.severity === "warning");
   const info = used.filter((warning) => warning.severity === "info" && !warning.code.endsWith("-not-possible"));
-  const review = coverage?.review ?? null;
-  const count = failed.length + warnings.length + info.length + notes.length + results.notes.length + (review ? 1 : 0) + (results.headline.fellBack ? 1 : 0) + (results.headline.caveat ? 1 : 0);
+  const count = failed.length + warnings.length + info.length + notes.length + results.notes.length + (review ? 1 : 0) + (results.headline.fellBack ? 1 : 0) + (banner ? 1 : 0);
   const f = results.figures;
   const period = f ? (f.latest.isLtm ? "the last twelve months" : f.latest.label) : "the latest period";
   const figuresTitle = f
@@ -110,9 +110,9 @@ export function BankOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
             <Notice tone="warning">{results.headline.fellBack}</Notice>
           </div>
         )}
-        {results.headline.caveat && (
+        {banner && (
           <div className="mb-3 max-w-[78ch]">
-            <Notice tone="warning">{results.headline.caveat}</Notice>
+            <Notice tone="warning">{banner}</Notice>
           </div>
         )}
         {onChart.length > 1 && (

@@ -21,6 +21,7 @@ import {
   impliedRows,
   keyFigureRows,
   memoRows,
+  overviewNotices,
   ownRotce,
   payoutRows,
   peerTableRows,
@@ -103,6 +104,24 @@ describe("the overview's notes on the filings", () => {
     expect(shown.some((w) => w.code === "acquisition-since-year-end")).toBe(true);
     expect(shown.some((w) => w.code === "filing-supplement" && w.line === "sector:cet1Ratio")).toBe(true);
     expect(all.length - shown.length).toBeGreaterThan(100);
+  });
+});
+
+describe("the overview says each warning once", () => {
+  it("AXP: the no-like-for-like-peer warning appears once, with or without the saved review", () => {
+    const axp = cases.find((c) => c.ticker === "AXP")!;
+    const caveat = axp.results.headline.caveat!;
+    expect(caveat).toContain("No like-for-like peer");
+    const checks = bankSpec.outputChecks(axp.results, axp.snapshot.quote);
+    const times = (review: string | null) => {
+      const { banner, failed } = overviewNotices(axp.results, checks, review);
+      return [banner, review, ...failed.map((check) => check.message)].filter((text) => text !== null && text.includes(caveat)).length;
+    };
+    const review = checks.find((check) => check.id === "likeForLikePeer")!.message;
+    expect(times(review)).toBe(1);
+    expect(times(null)).toBe(1);
+    // With the review saved, it is that entry that stays.
+    expect(overviewNotices(axp.results, checks, review)).toMatchObject({ banner: null, failed: [] });
   });
 });
 
