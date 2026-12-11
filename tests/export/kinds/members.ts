@@ -81,6 +81,7 @@ export function insurerInput(m: Member, results = m.results as InsurerResults): 
     referenceNotes: m.data.referenceNotes,
     savedData: true,
     generatedOn: GENERATED_ON,
+    deals: m.data.context.deals,
   };
 }
 
