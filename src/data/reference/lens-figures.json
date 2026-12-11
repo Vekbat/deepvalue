@@ -602,7 +602,7 @@
     "excluded": [
      {
       "ticker": "CAT",
-      "evEbitda": 15.14,
+      "evEbitda": 15.66,
       "reason": "consolidates its own finance arm, so its EV / EBITDA mixes the two businesses this view separates"
      },
      {
@@ -1536,7 +1536,7 @@
      },
      {
       "ticker": "HON",
-      "evEbitda": 6.97,
+      "evEbitda": 7.11,
       "reason": "spun off its aerospace business in June 2026, so its saved EV / EBITDA puts the smaller company's value over EBITDA that still holds aerospace"
      }
     ],
