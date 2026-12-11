@@ -162,3 +162,24 @@ describe("CCI: financing payments as payments, whichever sign the 10-K gave them
     for (const line of ["debtRepayment", "commonStockRepurchased"]) expect(REIT_SUPPLEMENTS.filter((rule) => rule.ticker === "CCI" && rule.line === line)).toHaveLength(2);
   });
 });
+
+describe("Real estate depreciation where the filing separates it: UDR, INVH, EQIX, IRM", () => {
+  const line = (ticker: string, facts: InstanceFact[]) => byEnd(ruleValues(ruleFor(ticker, "sector:realEstateDepreciation"), tenK(facts)))["2025-12-31"];
+  it("reads each REIT's real estate depreciation, or its total less a tagged part that is not real estate's", () => {
+    expect(line("UDR", [fact("us-gaap:DepreciationNonproduction", 654.1 * M, ...YEAR), fact("us-gaap:DepreciationDepletionAndAmortization", 680.0 * M, ...YEAR)])).toBeCloseTo(654.1 * M, -4);
+    const homes = { "us-gaap:PropertyPlantAndEquipmentByTypeAxis": "invh:ComponentsOfPropertiesMember" };
+    expect(line("INVH", [fact("us-gaap:Depreciation", 728.7 * M, ...YEAR, { dimensions: homes }), fact("us-gaap:Depreciation", 746.9 * M, ...YEAR)])).toBeCloseTo(728.7 * M, -4);
+    expect(line("EQIX", [fact("us-gaap:DepreciationDepletionAndAmortization", 2_050 * M, ...YEAR), fact("us-gaap:AmortizationOfIntangibleAssets", 200 * M, ...YEAR)])).toBeCloseTo(1_850 * M, -4);
+    const leases = { "us-gaap:FiniteLivedIntangibleAssetsByMajorClassAxis": "irm:LeasesAcquiredInPlaceandTenantRelationshipsMember" };
+    const customers = { "us-gaap:FiniteLivedIntangibleAssetsByMajorClassAxis": "irm:CustomerAndSupplierRelationshipsMember" };
+    expect(
+      line("IRM", [
+        fact("us-gaap:Depreciation", 730.9 * M, ...YEAR),
+        fact("us-gaap:AmortizationOfIntangibleAssets", 7.4 * M, ...YEAR, { dimensions: leases }),
+        fact("us-gaap:AmortizationOfIntangibleAssets", 163.6 * M, ...YEAR, { dimensions: customers }),
+      ]),
+    ).toBeCloseTo(738.3 * M, -4);
+    // Only these four REITs separate it.
+    expect(new Set(REIT_SUPPLEMENTS.filter((rule) => rule.line === "sector:realEstateDepreciation").map((rule) => rule.ticker))).toEqual(new Set(["UDR", "INVH", "EQIX", "IRM"]));
+  });
+});

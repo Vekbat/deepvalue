@@ -25,6 +25,7 @@ const TEN_K: Record<string, string> = {
   FRT: "10-K filed 2026-02-12 (0000034903-26-000017)",
   HST: "10-K filed 2026-02-25 (0001070750-26-000054)",
   INVH: "10-K filed 2026-02-19 (0001687229-26-000016)",
+  IRM: "10-K filed 2026-02-12 (0001020569-26-000013)",
   KIM: "10-K filed 2026-02-20 (0001193125-26-060760)",
   MAA: "10-K filed 2026-02-06 (0001193125-26-041208)",
   O: "10-K filed 2026-02-25 (0000726728-26-000011)",
@@ -187,6 +188,21 @@ export const REIT_SUPPLEMENTS: SupplementRule[] = [
     "Healthpeak's property costs are one line, operating costs (1,129.1m), tagged as operating costs and expenses"),
   rule("EQIX", "propertyOperatingCosts", [read("eqix:SegmentCostOfRevenue")], "one", "Cost of revenues before depreciation",
     "Equinix's cost of revenues (4,508m) includes depreciation; it tags the cost before depreciation and stock compensation (2,959m) with its own extension"),
+
+  // ── Real estate depreciation, where the filing separates it from the rest of depreciation and amortization ─────
+  rule("UDR", "realEstateDepreciation", [read("us-gaap:DepreciationNonproduction")], "one", "Real estate depreciation and amortization",
+    "UDR tags the depreciation and amortization of its real estate (654.1m in 2025, 676.1m in 2024, 676.4m in 2023) apart from its other depreciation and amortization (25.9m in 2025), which its total (680.0m) also holds; for 2023 and 2024 the company facts' DepreciationAndAmortization is a small part (15.4m, 19.4m)"),
+  rule("INVH", "realEstateDepreciation", [read("us-gaap:Depreciation", { "us-gaap:PropertyPlantAndEquipmentByTypeAxis": "invh:ComponentsOfPropertiesMember" })], "one",
+    "Depreciation of its homes and their components",
+    "Invitation Homes tags its depreciation by type: its homes and their components (728.7m in 2025) and its fixed assets (corporate, 18.3m), which its total (746.9m) adds up"),
+  rule("EQIX", "realEstateDepreciation", [read("us-gaap:DepreciationDepletionAndAmortization"), read("us-gaap:AmortizationOfIntangibleAssets", undefined, { sign: -1 })], "sum",
+    "Depreciation and amortization less the amortization of intangible assets",
+    "Equinix's depreciation and amortization (2,050m in 2025) holds the amortization of its acquired intangibles, mostly customer relationships (200m), which is not real estate's; the rest (1,850m) still holds the depreciation of equipment its own FFO reconciliation treats as non-real estate (568m, untagged): its real estate depreciation is 1,282m"),
+  rule("IRM", "realEstateDepreciation", [
+    read("us-gaap:Depreciation"),
+    read("us-gaap:AmortizationOfIntangibleAssets", { "us-gaap:FiniteLivedIntangibleAssetsByMajorClassAxis": "irm:LeasesAcquiredInPlaceandTenantRelationshipsMember" }, { optional: true }),
+  ], "sum", "Depreciation plus the amortization of acquired leases",
+    "Iron Mountain's depreciation and amortization (1,024.4m in 2025) holds the amortization of its customer relationships, commissions and withdrawal fees, which is not real estate's; its depreciation (730.9m) and the amortization of its acquired data centre leases (7.4m) remain. Its own FFO (Nareit) adds back less, its real estate depreciation alone (421.6m, untagged), as the depreciation of its racking and IT equipment stays in"),
 
   // ── Gains on sale, where the filing tags them with its own extension ──────────────────────────────────────────
   rule("PLD", "gainsOnSale", [read("pld:GainsOnOtherDispositionsOfInvestmentsInRealEstateNet")], "one", "Gains on other dispositions of investments in real estate",
