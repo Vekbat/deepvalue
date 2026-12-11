@@ -604,11 +604,7 @@ class Resolver {
     if (single) return single;
     if (rule.line !== "netIncome") {
       const across = this.lastTwelveMonthsAcrossTags(rule, lastYear, currentYear, quarter);
-      if (across) return across;
-      // Depreciation and amortization that only the annual report states (Erie Indemnity's and Airbnb's 10-Qs carry
-      // none): the year's figure stands for the twelve months, rather than none at all, which would count it as zero.
-      const annualDepreciation = rule.line === "depreciationAndAmortization";
-      if (!annualDepreciation && (!rule.annualOnly || rule.fromQuarters || rule.pick === "largest")) return null;
+      if (across || !rule.annualOnly || rule.fromQuarters || rule.pick === "largest") return across;
       // A line read from the annual report whose quarters cannot be rolled forward on one basis (interest paid, its
       // 10-Qs under another tag with no matching comparative): the year's figure stands for the twelve months, as it
       // does where the 10-Qs give none.
@@ -616,9 +612,7 @@ class Resolver {
       return full?.source.kind === "reported"
         ? derived(
             full.value,
-            annualDepreciation
-              ? `Fiscal year to ${full.source.end}; the quarterly filings since do not state it, so the year's figure stands for the twelve months (${full.source.tag})`
-              : `Fiscal year to ${full.source.end}; the quarterly filings since cannot be rolled forward on the same basis, so nothing is added for them (${full.source.tag})`,
+            `Fiscal year to ${full.source.end}; the quarterly filings since cannot be rolled forward on the same basis, so nothing is added for them (${full.source.tag})`,
           )
         : null;
     }
@@ -1084,6 +1078,10 @@ export function tieMinorityShare(lines: Lines, warn: Warn): boolean {
     const left = profit - netIncome;
     if (Math.abs(left - share.value) <= tolerance || (preferred !== 0 && Math.abs(left - preferred - share.value) <= tolerance)) return false;
     const tag = lines.netIncome?.source.kind === "reported" ? lines.netIncome.source.tag : "";
+    // Net income to common shareholders sits below the minorities' share by more than preferred dividends where
+    // other charges go to the common holders too: Invesco's 2025 premium of 240m on the preferred shares it bought
+    // back (minorities 107m, preferred dividends 205m, 551m in all). A tagged share inside that gap stands.
+    if (tag !== "NetIncomeLoss" && share.value > 0 && share.value < left - preferred - tolerance) return false;
     const leftOver = tag === "NetIncomeLoss" ? left : left - preferred;
     corrected = derived(
       Math.abs(leftOver) <= tolerance ? 0 : leftOver,
@@ -1114,7 +1112,14 @@ export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale, s
   const profit = num(lines, "_profitLoss");
   const nci = num(lines, "minorityShareOfProfit");
   const preferred = num(lines, "_preferredDividends");
-  if (netIncome && netIncome.source.kind === "reported" && netIncome.source.tag !== "NetIncomeLoss" && profit !== null && (nci || preferred)) {
+  // Not where the common shareholders' figure is far below that: other charges go to them too, which the printed
+  // figure includes (Invesco's 240m premium on the preferred shares it bought back in 2025: −726m, not −486m).
+  const otherCommonCharges =
+    netIncome?.source.kind === "reported" &&
+    netIncome.source.tag === "NetIncomeLossAvailableToCommonStockholdersBasic" &&
+    profit !== null &&
+    profit - (nci ?? 0) - (preferred ?? 0) - netIncome.value > Math.max(0.1 * Math.abs(profit), 1e6);
+  if (netIncome && netIncome.source.kind === "reported" && netIncome.source.tag !== "NetIncomeLoss" && profit !== null && (nci || preferred) && !otherCommonCharges) {
     lines.netIncome = derived(
       profit - (nci ?? 0) - (preferred ?? 0),
       preferred ? "Net income − noncontrolling interests − preferred dividends (net income to common shareholders)" : "Net income − noncontrolling interests",
@@ -1205,7 +1210,11 @@ export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale, s
     const profit = num(lines, "_profitLoss");
     const parent = num(lines, "netIncome");
     if (profit === null || parent === null) return null;
-    const share = profit - parent - (num(lines, "_preferredDividends") ?? 0);
+    // Preferred dividends sit between the two only when net income is the common shareholders'. Profit attributable
+    // to the parent (NetIncomeLoss) is before them: CME's 22.9m of earnings allocated to participating securities
+    // made a minority share of −22.9m where it has none.
+    const toCommon = lines.netIncome?.source.kind !== "reported" || lines.netIncome.source.tag !== "NetIncomeLoss";
+    const share = profit - parent - (toCommon ? (num(lines, "_preferredDividends") ?? 0) : 0);
     return share === 0 ? null : share;
   });
 
@@ -1952,6 +1961,9 @@ for (const required of REQUIRED_LINES) {
 export const LTM_RESTATED_BASIS = "ltm-restated-basis";
 /** The warning code for fiscal years before the first one the latest 10-K restated for a business sold, spun off or combined. */
 export const HISTORY_RESTATED = "history-restated";
+/** How a twelve-month figure that only the annual report states is described. */
+const YEAR_STANDS_FOR_LTM = "the quarterly filings since do not state it, so the year's figure stands for the twelve months";
+
 /** The latest 10-K's figure for an earlier year more than this far from the year's first-filed figure is a restatement. */
 const HISTORY_RESTATED_SHARE = 0.1;
 
@@ -2478,6 +2490,20 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     // Per-share figures cannot be added across quarters; restate them on LTM net income.
     income.eps = null;
     income.epsDiluted = null;
+    // Depreciation and amortization that neither the quarterly filings nor its parts give for the twelve months
+    // (Erie Indemnity's 10-Qs carry none): the last year's figure stands for them, rather than none, which would
+    // leave EBITDA out. Decided on a trial run of the derivations, which may build it from its parts.
+    const lastYearDepreciation = annualIncome.at(-1)?.depreciationAndAmortization ?? null;
+    if (!income.depreciationAndAmortization && lastYearDepreciation) {
+      const trial = structuredClone(income);
+      deriveIncome(trial, quiet, shareScale);
+      if (!trial.depreciationAndAmortization) {
+        income.depreciationAndAmortization = derived(
+          lastYearDepreciation.value,
+          `Fiscal year to ${annualIncome.at(-1)!.date}; ${YEAR_STANDS_FOR_LTM}`,
+        );
+      }
+    }
     deriveIncome(income, quiet, shareScale);
     // Share counts are not added up: they are the latest quarter's, as that quarter's statement shows them.
     const latestQuarterIncome = quarterlyIncome.at(-1);

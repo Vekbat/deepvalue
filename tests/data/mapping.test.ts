@@ -1450,6 +1450,30 @@ describe("last twelve months after a change of quarter ends", () => {
   });
 });
 
+describe("the minorities' share of profit and preferred dividends", () => {
+  it("finds no minority share where profit equals net income to the parent, preferred dividends or not (CME)", () => {
+    const facts = baseFacts();
+    facts.ProfitLoss = yearOf(2025, [27, 30, 33, 36]);
+    facts.PreferredStockDividendsIncomeStatementImpact = yearOf(2025, [1, 1, 1, 1]);
+    const year = build(facts).annual.incomeStatements.at(-1)!;
+    expect(value(year.netIncome)).toBe(126);
+    expect(year.minorityShareOfProfit).toBeNull();
+  });
+
+  it("keeps the tagged share and the printed common figure where other charges go to common holders (Invesco)", () => {
+    const facts = baseFacts();
+    delete facts.NetIncomeLoss;
+    // Profit 200m; minorities 10m, preferred dividends 20m and a 70m premium on preferred shares bought back: 100m to common.
+    facts.ProfitLoss = yearOf(2025, [50e6, 50e6, 50e6, 50e6]);
+    facts.NetIncomeLossAttributableToNoncontrollingInterest = yearOf(2025, [2.5e6, 2.5e6, 2.5e6, 2.5e6]);
+    facts.PreferredStockDividendsAndOtherAdjustments = yearOf(2025, [5e6, 5e6, 5e6, 5e6]);
+    facts.NetIncomeLossAvailableToCommonStockholdersBasic = yearOf(2025, [25e6, 25e6, 25e6, 25e6]);
+    const year = build(facts).annual.incomeStatements.at(-1)!;
+    expect(value(year.minorityShareOfProfit)).toBe(10e6);
+    expect(value(year.netIncome)).toBe(100e6);
+  });
+});
+
 describe("depreciation and amortization only the annual report states", () => {
   it("lets the year's figure stand for the twelve months, as Erie Indemnity's 10-Qs carry none", () => {
     const facts = baseFacts();

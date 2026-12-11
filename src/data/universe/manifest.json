@@ -147,7 +147,7 @@
      "pass": true
     }
    },
-   "review": "The filings as read give no D&A for the last twelve months, so the models take it as zero. One more check failed too."
+   "review": "Unlevered free cash flow (3.9bn) is above EBITDA (3.8bn) in 2026: working capital releases 902m."
   },
   {
    "ticker": "ABT",
@@ -5111,7 +5111,7 @@
    "capturedAt": "2026-12-09T07:25:48.873Z",
    "flags": [
     "terminal value 103.4% of EV",
-    "DCF value per share -15.04"
+    "DCF value per share -16.06"
    ],
    "gates": {
     "history": {
@@ -13790,7 +13790,7 @@
     "capex 77.4% of revenue",
     "operating-income-derived (FY2025)",
     "terminal value 156.6% of EV",
-    "DCF value per share -6.79"
+    "DCF value per share -7.04"
    ],
    "gates": {
     "history": {
