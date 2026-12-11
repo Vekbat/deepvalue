@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { REIT_REPORTED_FFO } from "@/data/sector/text/reitFfo";
 import { capRateDefault, evToEbitdaPeersOf, HEALTH_CARE_SEGMENTS, MIN_CAP_RATE_PEERS, readReit, reitSpec, RUN_RATE_THRESHOLD, SHRINKING_NOI, SUBTYPES } from "@/workspace/kinds/reit";
 import { reitFilingText } from "../../../scripts/precedents/reit";
+import { meaningful, MEANINGFUL_MULTIPLE } from "@/components/tabs/reit/cells";
 
 const cachedFiling = (url: string): string | null => {
   const path = join(process.env.EDGAR_CACHE_DIR ?? join(homedir(), "deepvalue-work", "edgar-cache"), `${createHash("sha256").update(url).digest("hex").slice(0, 32)}.json`);
@@ -222,5 +223,17 @@ describe("the headline's words", () => {
     expect(reitSpec.evaluate(financials, quote, defaults, context as never).headline.method).toBe("Net asset value at peers' implied cap rates (relative value, not a private-market appraisal)");
     // A cap rate the user sets is named as such.
     expect(reitSpec.evaluate(financials, quote, { ...defaults, capRate: 0.08 }, context as never).headline.method).toBe("Net asset value at the cap rate set (not a private-market appraisal)");
+  });
+});
+
+describe("P/FFO and P/AFFO above 40x", () => {
+  it("show not meaningful, with the figure in the note; other multiples and lower figures are untouched", () => {
+    const cell = (value: number) => ({ value, kind: "multiple" as const, decimals: 1, source: { kind: "model" as const, formula: "Share price ÷ FFO per share and unit" } });
+    const high = meaningful(cell(53.2), "priceToFfo");
+    expect(high).toMatchObject({ value: null, display: "not meaningful" });
+    expect(high.source.kind === "model" && high.source.formula).toBe("Share price ÷ FFO per share and unit. P/FFO of 53.2x is above 40x, so it is shown as not meaningful");
+    expect(meaningful(cell(40), "priceToAffo").value).toBe(40);
+    expect(meaningful(cell(95), "evToEbitda").value).toBe(95);
+    expect(MEANINGFUL_MULTIPLE).toBe(40);
   });
 });

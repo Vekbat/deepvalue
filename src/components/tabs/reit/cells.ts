@@ -72,6 +72,21 @@ export function derivedCell(value: number | null | undefined, kind: FigureKind, 
   return { value: scaled(value, kind), kind, decimals, source: { kind: "derived", formula, ...(terms ? { terms } : {}) } };
 }
 
+/** P/FFO or P/AFFO above this is shown as not meaningful: the figure stays in the cell's note. */
+export const MEANINGFUL_MULTIPLE = 40;
+
+/**
+ * A P/FFO or P/AFFO cell above 40x: the words "not meaningful" in place of the figure, which its note keeps. FFO that
+ * small against the price (a one-off charge, a REIT selling down) makes the multiple say nothing about value.
+ */
+export function meaningful(cell: SheetCell, id: string): SheetCell {
+  if ((id !== "priceToFfo" && id !== "priceToAffo") || cell.value === null || cell.value <= MEANINGFUL_MULTIPLE) return cell;
+  const label = id === "priceToFfo" ? "P/FFO" : "P/AFFO";
+  const why = `${label} of ${cell.value.toFixed(1)}x is above ${MEANINGFUL_MULTIPLE}x, so it is shown as not meaningful`;
+  const source = cell.source.kind === "model" || cell.source.kind === "derived" ? { ...cell.source, formula: `${cell.source.formula}. ${why}` } : cell.source;
+  return { ...cell, value: null, display: "not meaningful", source };
+}
+
 /** An empty cell that says why: a line the period does not file. */
 export const missingCell = (kind: FigureKind, reason: string): SheetCell => ({ value: null, kind, source: { kind: "missing", reason } });
 

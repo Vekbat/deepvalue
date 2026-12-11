@@ -13,7 +13,7 @@ import type { ReitResults } from "@/workspace/kinds/reit";
 import type { KindMemoFact } from "@/workspace/kinds/types";
 import { percent } from "@/workspace/format";
 import { tape, term } from "@/workspace/terms";
-import { derivedCell, filedCell, filingTextCell, finite, MILLION, missingCell, modelCell } from "./cells";
+import { derivedCell, filedCell, filingTextCell, finite, meaningful, MILLION, missingCell, modelCell } from "./cells";
 
 const m = (value: number | null | undefined): number | null => (finite(value) ? value / MILLION : null);
 
@@ -121,8 +121,8 @@ export function keyFigureRows(results: ReitResults, company: CompanyFinancials, 
     { key: "priceToNav", label: "Price ÷ NAV", style: "ratio", cells: [modelCell(own.priceToNav, "multiple", "Share price ÷ NAV per share and unit", undefined, 2, noPrice)] },
 
     { key: "section-multiples", label: "Price multiples" },
-    { key: "priceToFfo", label: "P / FFO", cells: [modelCell(own.priceToFfo, "multiple", `Share price ÷ ${ffoUsed}`, tape(term("Share price", price, "perShare", "market"), term(ffoTerm, ps.ffo, "perShare", ffoForm, "÷")), 1, noPrice)] },
-    { key: "priceToAffo", label: "P / AFFO", cells: [modelCell(own.priceToAffo, "multiple", "Share price ÷ AFFO per share and unit", tape(term("Share price", price, "perShare", "market"), term(ps.affoBasis === "reported" ? "AFFO per share, as reported" : "AFFO per share and unit, ours", ps.affo, "perShare", ps.affoBasis === "reported" ? "reported" : "derived", "÷")), 1, noPrice)] },
+    { key: "priceToFfo", label: "P / FFO", cells: [meaningful(modelCell(own.priceToFfo, "multiple", `Share price ÷ ${ffoUsed}`, tape(term("Share price", price, "perShare", "market"), term(ffoTerm, ps.ffo, "perShare", ffoForm, "÷")), 1, noPrice), "priceToFfo")] },
+    { key: "priceToAffo", label: "P / AFFO", cells: [meaningful(modelCell(own.priceToAffo, "multiple", "Share price ÷ AFFO per share and unit", tape(term("Share price", price, "perShare", "market"), term(ps.affoBasis === "reported" ? "AFFO per share, as reported" : "AFFO per share and unit, ours", ps.affo, "perShare", ps.affoBasis === "reported" ? "reported" : "derived", "÷")), 1, noPrice), "priceToAffo")] },
     { key: "evToEbitda", label: "EV / EBITDA", cells: [modelCell(own.evToEbitda, "multiple", "(Market value of shares and units + debt, preferred and other claims − cash) ÷ EBITDA for real estate", undefined, 1, noPrice)] },
 
     { key: "section-dividend", label: "Dividend" },

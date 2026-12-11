@@ -12,7 +12,7 @@ import { REIT_MULTIPLES, type ReitResults } from "@/workspace/kinds/reit";
 import type { KindMultiple, KindPeerFigures } from "@/workspace/kinds/types";
 import { longDate, percent, perShare } from "@/workspace/format";
 import { tape, term } from "@/workspace/terms";
-import { derivedCell, finite, missingCell, modelCell } from "./cells";
+import { derivedCell, finite, meaningful, missingCell, modelCell } from "./cells";
 
 /** The ids of the ranges the engine gives, in the order the comparables show them. */
 export type CompsRangeId = "priceToFfo" | "priceToAffo" | "evToEbitda" | "priceToNav" | "dividendYield" | "impliedCapRate";
@@ -110,7 +110,7 @@ export function peerRows(results: ReitResults, peers: KindPeerFigures[], subject
       quote && price !== null ? { value: price, kind: "usdPerShare", source: { kind: "market", source: quote.source, asOf: quote.asOf } } : missingCell("usdPerShare", "No share price is available."),
       ...order.map((multiple) => {
         const formula = ownFormula[multiple.id]!;
-        return modelCell(ownFigure(own, multiple.id), figureKind(multiple), formula.formula, formula.terms, decimalsOf(multiple), `${subject.name} has no ${multiple.label}: a figure it rests on is not filed or not positive.`);
+        return meaningful(modelCell(ownFigure(own, multiple.id), figureKind(multiple), formula.formula, formula.terms, decimalsOf(multiple), `${subject.name} has no ${multiple.label}: a figure it rests on is not filed or not positive.`), multiple.id);
       }),
     ],
   };
@@ -123,7 +123,10 @@ export function peerRows(results: ReitResults, peers: KindPeerFigures[], subject
       cells: [
         peer.price !== null ? { value: peer.price, kind: "usdPerShare", source: { kind: "market", source: "Saved share price", asOf: peer.priceAsOf ?? "" } } : missingCell("usdPerShare", `No saved price for ${peer.ticker}.`),
         ...order.map((multiple) =>
-          derivedCell(peer.figures[multiple.id] ?? null, figureKind(multiple), `${peer.name}'s ${multiple.label} ${at}, from its own filings on the same definitions as this REIT's`, undefined, decimalsOf(multiple), `${peer.name} has no ${multiple.label}: a figure it rests on is not filed or not positive.`),
+          meaningful(
+            derivedCell(peer.figures[multiple.id] ?? null, figureKind(multiple), `${peer.name}'s ${multiple.label} ${at}, from its own filings on the same definitions as this REIT's`, undefined, decimalsOf(multiple), `${peer.name} has no ${multiple.label}: a figure it rests on is not filed or not positive.`),
+            multiple.id,
+          ),
         ),
       ],
     };
