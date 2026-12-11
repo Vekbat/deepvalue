@@ -67,6 +67,11 @@ export interface SubtypeDefaults {
   /** Recurring capital expenditure as a share of NOI where no filing tags it (runbook section 9). */
   recurringCapexShare: number;
   lead: ReitLead;
+  /**
+   * Whether net asset value on NOI means anything for the type. Not for timber: its "NOI" is a manufacturer's gross
+   * profit after depletion, so the NAV checks, the NAV rows of the football field and a NAV fallback do not run.
+   */
+  navApplies: boolean;
   /** Shown with the defaults: what the cap rate and the method mean for this property type. */
   note: string;
 }
@@ -78,20 +83,20 @@ export interface SubtypeDefaults {
  * 10%, retail 12%, office 20%, other 12%).
  */
 export const SUBTYPES: Record<ReitSubtype, SubtypeDefaults> = {
-  industrial: { label: "Industrial", capRate: 0.0525, noiGrowth: 0.04, recurringCapexShare: 0.08, lead: "nav", note: "Warehouses on leases of five to seven years, re-let at market: NAV at a cap rate is how the market prices them." },
-  multifamily: { label: "Multi-family residential", capRate: 0.05, noiGrowth: 0.03, recurringCapexShare: 0.1, lead: "nav", note: "Apartments re-let every year or so: NOI follows market rents quickly, so a cap rate on next year's NOI carries most of the value." },
-  singleFamily: { label: "Single-family residential", capRate: 0.0525, noiGrowth: 0.035, recurringCapexShare: 0.1, lead: "nav", note: "Rented houses: valued as apartments are, at a cap rate on next year's NOI." },
-  selfStorage: { label: "Self-storage", capRate: 0.055, noiGrowth: 0.03, recurringCapexShare: 0.05, lead: "nav", note: "Monthly leases and little upkeep: recurring capital expenditure is the lowest of the property types." },
-  retail: { label: "Retail", capRate: 0.065, noiGrowth: 0.025, recurringCapexShare: 0.12, lead: "nav", note: "Malls and shopping centres: tenant improvements and leasing costs take a larger share of NOI than most types." },
-  netLease: { label: "Net lease", capRate: 0.0675, noiGrowth: 0.015, recurringCapexShare: 0.02, lead: "nav", note: "Single tenants on long leases who pay the property's costs: growth is the leases' escalators, capital expenditure the tenant's." },
-  healthCare: { label: "Health care", capRate: 0.0625, noiGrowth: 0.035, recurringCapexShare: 0.1, lead: "nav", note: "Senior housing, medical offices and leased hospitals: a mix of operating and triple-net income." },
-  office: { label: "Office", capRate: 0.075, noiGrowth: 0.01, recurringCapexShare: 0.2, lead: "nav", note: "Office leases cost most to renew (tenant improvements, commissions), so a fifth of NOI goes back into the buildings." },
-  hotel: { label: "Hotel and resort", capRate: 0.08, noiGrowth: 0.025, recurringCapexShare: 0.12, lead: "nav", note: "Hotels earn nightly rates, not rent: NOI moves with travel demand, so the cap rate is the highest of the property types." },
-  dataCentre: { label: "Data centre", capRate: 0.0575, noiGrowth: 0.04, recurringCapexShare: 0.12, lead: "evToEbitda", note: "Data centres sell power and connections as much as space: they trade on EV/EBITDA, with NAV shown beside." },
-  tower: { label: "Telecom tower", capRate: 0.05, noiGrowth: 0.04, recurringCapexShare: 0.12, lead: "evToEbitda", note: "Towers add tenants at little cost, so value lies in growth a cap rate on next year's NOI does not see: they trade on EV/EBITDA, with NAV shown beside." },
-  specialized: { label: "Other specialized", capRate: 0.065, noiGrowth: 0.03, recurringCapexShare: 0.12, lead: "evToEbitda", note: "A storage and services business as much as a landlord: it trades on EV/EBITDA, with NAV shown beside." },
-  timber: { label: "Timber", capRate: 0.045, noiGrowth: 0.02, recurringCapexShare: 0.12, lead: "evToEbitda", note: "Timberland earns from harvests and wood products, not rent: it trades on EV/EBITDA, and NAV on NOI is shown only beside." },
-  diversified: { label: "Diversified", capRate: 0.065, noiGrowth: 0.025, recurringCapexShare: 0.12, lead: "nav", note: "Several property types: the starting cap rate is the middle of the range." },
+  industrial: { label: "Industrial", capRate: 0.0525, noiGrowth: 0.04, recurringCapexShare: 0.08, lead: "nav", navApplies: true, note: "Warehouses on leases of five to seven years, re-let at market: NAV at a cap rate is how the market prices them." },
+  multifamily: { label: "Multi-family residential", capRate: 0.05, noiGrowth: 0.03, recurringCapexShare: 0.1, lead: "nav", navApplies: true, note: "Apartments re-let every year or so: NOI follows market rents quickly, so a cap rate on next year's NOI carries most of the value." },
+  singleFamily: { label: "Single-family residential", capRate: 0.0525, noiGrowth: 0.035, recurringCapexShare: 0.1, lead: "nav", navApplies: true, note: "Rented houses: valued as apartments are, at a cap rate on next year's NOI." },
+  selfStorage: { label: "Self-storage", capRate: 0.055, noiGrowth: 0.03, recurringCapexShare: 0.05, lead: "nav", navApplies: true, note: "Monthly leases and little upkeep: recurring capital expenditure is the lowest of the property types." },
+  retail: { label: "Retail", capRate: 0.065, noiGrowth: 0.025, recurringCapexShare: 0.12, lead: "nav", navApplies: true, note: "Malls and shopping centres: tenant improvements and leasing costs take a larger share of NOI than most types." },
+  netLease: { label: "Net lease", capRate: 0.0675, noiGrowth: 0.015, recurringCapexShare: 0.02, lead: "nav", navApplies: true, note: "Single tenants on long leases who pay the property's costs: growth is the leases' escalators, capital expenditure the tenant's." },
+  healthCare: { label: "Health care", capRate: 0.0625, noiGrowth: 0.035, recurringCapexShare: 0.1, lead: "nav", navApplies: true, note: "Senior housing, medical offices and leased hospitals: a mix of operating and triple-net income." },
+  office: { label: "Office", capRate: 0.075, noiGrowth: 0.01, recurringCapexShare: 0.2, lead: "nav", navApplies: true, note: "Office leases cost most to renew (tenant improvements, commissions), so a fifth of NOI goes back into the buildings." },
+  hotel: { label: "Hotel and resort", capRate: 0.08, noiGrowth: 0.025, recurringCapexShare: 0.12, lead: "nav", navApplies: true, note: "Hotels earn nightly rates, not rent: NOI moves with travel demand, so the cap rate is the highest of the property types." },
+  dataCentre: { label: "Data centre", capRate: 0.0575, noiGrowth: 0.04, recurringCapexShare: 0.12, lead: "evToEbitda", navApplies: true, note: "Data centres sell power and connections as much as space: they trade on EV/EBITDA, with NAV shown beside." },
+  tower: { label: "Telecom tower", capRate: 0.05, noiGrowth: 0.04, recurringCapexShare: 0.12, lead: "evToEbitda", navApplies: true, note: "Towers add tenants at little cost, so value lies in growth a cap rate on next year's NOI does not see: they trade on EV/EBITDA, with NAV shown beside." },
+  specialized: { label: "Other specialized", capRate: 0.065, noiGrowth: 0.03, recurringCapexShare: 0.12, lead: "evToEbitda", navApplies: true, note: "A storage and services business as much as a landlord: it trades on EV/EBITDA, with NAV shown beside." },
+  timber: { label: "Timber", capRate: 0.045, noiGrowth: 0.02, recurringCapexShare: 0.12, lead: "evToEbitda", navApplies: false, note: "Timberland earns from harvests and wood products, not rent: it trades on EV/EBITDA. Its NOI is gross profit after depletion, so NAV on it is not meaningful and is not checked against the price." },
+  diversified: { label: "Diversified", capRate: 0.065, noiGrowth: 0.025, recurringCapexShare: 0.12, lead: "nav", navApplies: true, note: "Several property types: the starting cap rate is the middle of the range." },
 };
 
 const SUBTYPE_BY_GROUP: Record<string, ReitSubtype> = {
@@ -530,7 +535,8 @@ export function evaluateReit(company: CompanyFinancials, quote: MarketQuote | nu
 }
 
 function headlineOf(settings: ReitSettings, valuation: ReitValuation): ReitHeadline {
-  const nav = valuation.nav.perShare;
+  const navApplies = SUBTYPES[settings.subtype].navApplies;
+  const nav = navApplies ? valuation.nav.perShare : null;
   const fromRange = (range: PeerRange, method: string, fellBack: string | null): ReitHeadline => ({ perShare: range.mid, method, low: range.low, high: range.high, fellBack });
   const fromNav = (fellBack: string | null): ReitHeadline => ({ perShare: nav, method: METHOD_LABEL.nav, low: valuation.navRange.low, high: valuation.navRange.high, fellBack });
   if (settings.lead === "evToEbitda") {
@@ -540,8 +546,10 @@ function headlineOf(settings: ReitSettings, valuation: ReitValuation): ReitHeadl
   } else if (finite(nav)) {
     return fromNav(null);
   }
-  // NAV cannot be had: the peers' P/FFO, else the dividend discount.
-  const why = valuation.nav.reason ?? "Net asset value cannot be found.";
+  // NAV cannot be had (or does not apply): the peers' P/FFO, else the dividend discount.
+  const why = !navApplies
+    ? `Too few peers have an EV/EBITDA or a P/AFFO, and net asset value on NOI is not meaningful for ${SUBTYPES[settings.subtype].label.toLowerCase()}.`
+    : (valuation.nav.reason ?? "Net asset value cannot be found.");
   if (valuation.comps.priceToFfo) return fromRange(valuation.comps.priceToFfo, METHOD_LABEL.priceToFfo, `${why} P/FFO against peers leads.`);
   const ddm = valuation.dividendDiscount.perShare;
   if (finite(ddm)) return { perShare: ddm, method: METHOD_LABEL.dividendDiscount, low: null, high: null, fellBack: `${why} The FFO dividend discount leads.` };
@@ -563,10 +571,12 @@ function reitFootballRows(results: ReitResults, context: KindContext, quote: Mar
   const rows: ValuationRange[] = [];
   const ok = (low: number | null | undefined, high: number | null | undefined): boolean => finite(low) && finite(high) && high > 0;
   const { valuation, settings } = results;
+  // Rows that value the properties at a cap rate on NOI: not drawn where NAV on NOI is not meaningful (timber).
+  const navApplies = SUBTYPES[results.subtype].navApplies;
   if (quote && ok(quote.yearLow, quote.yearHigh)) {
     rows.push({ id: "market", method: "market", label: "52-week trading range", basis: "Low to high", low: quote.yearLow!, mid: null, high: quote.yearHigh! });
   }
-  if (finite(valuation.nav.perShare) && ok(valuation.navRange.low, valuation.navRange.high)) {
+  if (navApplies && finite(valuation.nav.perShare) && ok(valuation.navRange.low, valuation.navRange.high)) {
     rows.push({
       id: "nav",
       method: "dcf",
@@ -590,10 +600,11 @@ function reitFootballRows(results: ReitResults, context: KindContext, quote: Mar
     });
   }
   for (const bar of COMPS_BARS) {
+    if (!navApplies && (bar.id === "impliedCapRate" || bar.id === "priceToNav")) continue;
     const range = valuation.comps[bar.id];
     if (range && ok(range.low, range.high)) rows.push({ id: bar.id, method: "comps", label: bar.label, basis: `Lower to upper quartile of ${range.statistics.count} ${bar.of}`, low: range.low, mid: range.mid, high: range.high });
   }
-  if (valuation.precedents.capRate) {
+  if (navApplies && valuation.precedents.capRate) {
     const r = valuation.precedents.capRate;
     rows.push({ id: "dealCapRate", method: "precedents", label: "Deal cap rates", basis: `Lower to upper quartile of ${r.statistics.count} REIT deals, NAV at each`, low: r.low, mid: r.mid, high: r.high });
   }
@@ -619,8 +630,10 @@ function reitOutputChecks(results: ReitResults, quote: MarketQuote | null): Kind
   const implied = valuation.impliedCapRate;
   const inBand = (ratio: number) => ratio >= VALUE_TO_PRICE_RANGE.low && ratio <= VALUE_TO_PRICE_RANGE.high;
   const capDriver = implied !== null ? `: the ${pct(settings.capRate, 2)} cap rate against the ${pct(implied, 2)} the price implies on in-place NOI` : "";
+  // Timber: NAV on NOI is not meaningful, so neither it nor the cap rate the price implies is checked.
+  const navApplies = SUBTYPES[results.subtype].navApplies;
 
-  if (price !== null && finite(nav)) {
+  if (navApplies && price !== null && finite(nav)) {
     const ratio = nav / price;
     checks.push({
       id: "navToPrice",
@@ -642,8 +655,8 @@ function reitOutputChecks(results: ReitResults, quote: MarketQuote | null): Kind
       message: inBand(ratio) ? `The headline value is ${ratio.toFixed(2)}x the share price.` : `The headline value (${head.method}) is ${ratio.toFixed(2)}x the share price, outside ${VALUE_TO_PRICE_RANGE.low}x to ${VALUE_TO_PRICE_RANGE.high}x${driver}.`,
     });
   }
-  if (!valuation.nav.ok) checks.push({ id: "nav", ok: false, message: `Net asset value cannot be found: ${valuation.nav.reason}` });
-  if (price !== null && finite(figures.noi) && figures.noi > 0) {
+  if (navApplies && !valuation.nav.ok) checks.push({ id: "nav", ok: false, message: `Net asset value cannot be found: ${valuation.nav.reason}` });
+  if (navApplies && price !== null && finite(figures.noi) && figures.noi > 0) {
     const sane = implied !== null && implied >= IMPLIED_CAP_RATE_RANGE.low && implied <= IMPLIED_CAP_RATE_RANGE.high;
     checks.push({
       id: "impliedCapRate",
@@ -689,7 +702,10 @@ function reitMemoFacts(results: ReitResults, company: CompanyFinancials): KindMe
     { group: "Valuation", label: "Value per share", value: `${perShare(head.perShare)} (${perShare(head.low)} to ${perShare(head.high)})`, source: model(`${head.method}, at the settings shown`) },
     { group: "Valuation", label: "Property type", value: results.subtypeLabel },
   ];
-  if (head.method !== METHOD_LABEL.nav && finite(valuation.nav.perShare)) {
+  const navApplies = SUBTYPES[results.subtype].navApplies;
+  if (!navApplies) {
+    facts.push({ group: "Valuation", label: "Net asset value per share", value: `Not meaningful for ${results.subtypeLabel.toLowerCase()}: its NOI is gross profit after depletion, not rent` });
+  } else if (head.method !== METHOD_LABEL.nav && finite(valuation.nav.perShare)) {
     facts.push({
       group: "Valuation",
       label: "Net asset value per share",
@@ -697,7 +713,7 @@ function reitMemoFacts(results: ReitResults, company: CompanyFinancials): KindMe
       source: model("Next year's NOI ÷ cap rate + development, cash and other assets − debt, other liabilities, preferred and other noncontrolling interests, ÷ shares and units"),
     });
   }
-  if (finite(valuation.impliedCapRate)) {
+  if (navApplies && finite(valuation.impliedCapRate)) {
     facts.push({ group: "Valuation", label: "Cap rate the price implies", value: pct(valuation.impliedCapRate, 2), source: model("In-place NOI ÷ (market value of shares and units − everything but the operating properties, net)") });
   }
   const own = valuation.multiples;

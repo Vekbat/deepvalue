@@ -123,6 +123,35 @@ describe("the lead", () => {
   });
 });
 
+describe("timber (R4)", () => {
+  const timber = bare("PLD", "Timber REITs");
+  const full = withPeers(timber, ["AMT", "CCI", "SBAC"].map((t, i) => peer(t, { priceToAffo: 20 + i, evToEbitda: 18 + i, impliedCapRate: 0.05 + 0.005 * i, priceToNav: 1 + 0.1 * i })));
+
+  it("runs no NAV check and draws no NAV row, as NAV on NOI is not meaningful; leads on EV/EBITDA as before", () => {
+    expect(Object.entries(SUBTYPES).filter(([, type]) => !type.navApplies).map(([name]) => name)).toEqual(["timber"]);
+    // A price far from NAV and an implied cap rate far outside the band: no check fails on them.
+    const { results } = run(pldCompany(), quote(20), full);
+    expect(results.subtype).toBe("timber");
+    expect(results.headline.method).toBe("EV/EBITDA against peers");
+    const ids = reitSpec.outputChecks(results, quote(20)).map((check) => check.id);
+    expect(ids).toContain("valueToPrice");
+    for (const id of ["navToPrice", "impliedCapRate", "nav"]) expect(ids).not.toContain(id);
+    const rows = reitSpec.footballRows(results, full, quote(20)).map((row) => row.id);
+    expect(rows).toContain("evToEbitda");
+    for (const id of ["nav", "impliedCapRate", "priceToNav", "dealCapRate"]) expect(rows).not.toContain(id);
+    expect(reitSpec.memoFacts(results, pldCompany(), quote(20)).find((fact) => fact.label === "Net asset value per share")?.value).toMatch(/^Not meaningful for timber/);
+  });
+
+  it("falls past NAV to P/FFO where too few peers have EV/EBITDA or P/AFFO, and says why", () => {
+    const thin = withPeers(timber, ["EXR", "PSA", "CPT"].map((t, i) => peer(t, { priceToFfo: 18 + i })));
+    const { results } = run(pldCompany(), quote(125), thin);
+    expect(results.headline.method).toBe("P/FFO against peers");
+    expect(results.headline.fellBack).toContain("not meaningful for timber");
+    // Every other property type keeps its NAV checks.
+    expect(reitSpec.outputChecks(run(pldCompany(), quote(125)).results, quote(125)).map((check) => check.id)).toContain("navToPrice");
+  });
+});
+
 describe("comparables and deals", () => {
   it("draw the peers' bars from three peers, not counting the company itself", () => {
     const peers = ["FRT", "KIM", "REG"].map((t, i) => peer(t, { priceToFfo: 14 + i, priceToAffo: 17 + i, evToEbitda: 15 + i, impliedCapRate: 0.06 + 0.005 * i, priceToNav: 0.9 + 0.1 * i, dividendYield: 0.05 }));
