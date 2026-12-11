@@ -7,12 +7,14 @@
 //   consolidate the finance arm (Deere, GM, Caterpillar): the industrial
 //   business on EV / EBITDA (its EBITDA is the consolidated figure less the
 //   arm's own), the finance arm at its justified price to book,
-//   (ROE − g) ÷ (ke − g), and a bridge over the industrial business's own debt
-//   and cash. The arithmetic is the parts engine's.
+//   (ROE − g) ÷ (ke − g) with ROE the median of its last five fiscal years',
+//   and a bridge over the industrial business's own debt and cash. The
+//   arithmetic is the parts engine's.
 // - A three-stage dividend discount for the regulated utilities: the dividend
 //   grown with the rate base (net utility plant) for five years, faded to the
 //   long-run rate over the next five, then the long-run rate for ever on the
-//   payout that rate supports, 1 − g ÷ ROE; at the DCF's cost of equity, with
+//   payout that rate supports, 1 − g ÷ ROE (ROE the median of the last five
+//   fiscal years', held within 6–15%); at the DCF's cost of equity, with
 //   CAPM's alone beside it where the floor set the DCF's.
 //
 // The filed figures are saved in src/data/reference/lens-figures.json by
@@ -81,6 +83,13 @@ export interface CaptivePeer {
   exArm?: string;
 }
 
+/** One fiscal year of a finance arm: its net income for the year and its equity at the year's start and end, each as filed. */
+export interface ArmYear {
+  netIncome: LensFiledFigure;
+  equityStart: LensFiledFigure;
+  equityEnd: LensFiledFigure;
+}
+
 export interface CaptiveFigures {
   ticker: string;
   /** The parent's latest balance sheet date, which the arm's figures are taken at. */
@@ -92,6 +101,8 @@ export interface CaptiveFigures {
   equityYearEarlier: LensFiledFigure;
   /** The arm's net income over the last twelve months. */
   netIncome: LensWorkedFigure;
+  /** The arm's last five fiscal years, oldest first: each year's net income and its opening and closing equity, for the return its price to book rests on. */
+  years: ArmYear[];
   /** What the arm puts into the consolidated EBITDA, line by line, over the last twelve months. */
   contribution: LensWorkedFigure[];
   /** True where the parent's saved operating income adds interest expense back (the arm's with it), so the arm's comes off. */
@@ -135,6 +146,12 @@ export interface UtilityFigures {
   commonDividends: LensFiledFigure | null;
   /** Utility plant at each fiscal year end, by candidate tag in order of preference: the rate base's proxy. */
   plant: PlantSeries[];
+  /**
+   * Equity at the fiscal year end before the earliest saved balance sheet, on the saved sheet's basis (its tag; or total
+   * equity less noncontrolling interests where the saved figure is worked so), with preferred stock where the saved
+   * sheets take it off: the opening of the first of the five years' returns on equity. Null where not filed.
+   */
+  openingEquity: { equity: LensFiledFigure; minority?: LensFiledFigure | null; preferred: LensFiledFigure | null } | null;
 }
 
 export interface LensFiguresFile {
@@ -401,6 +418,57 @@ export function captiveMultiple(figures: CaptiveFigures): CaptiveMultiple {
   };
 }
 
+// ── Five years' return on equity ─────────────────────────────────────────────
+
+/** How many fiscal years the return on equity behind a long-run figure is the median of: no single year sets it. */
+export const ROE_YEARS = 5;
+
+/** One fiscal year's return on equity: net income over the average of the year's opening and closing equity. */
+export interface RoeYear {
+  /** The fiscal year's end. */
+  end: string;
+  netIncome: number;
+  averageEquity: number;
+  roe: number;
+  /** The working, each figure with its filing. */
+  source: FigureSource;
+}
+
+/** The median of the years' returns, and the years it was taken over. */
+export interface FiveYearRoe {
+  years: RoeYear[];
+  median: number;
+}
+
+const fiscal = (end: string): string => `fiscal ${end.slice(0, 4)}`;
+const yearList = (years: RoeYear[]): string => years.map((y) => `${fiscal(y.end)} ${pct(y.roe, 1)}`).join(", ");
+
+/** One year's return: net income ÷ ((opening + closing equity) ÷ 2), each term in words with where it is from. */
+function roeYear(end: string, netIncome: { value: number; words: string }, opening: { value: number; words: string }, closing: { value: number; words: string }, equityWords: string): RoeYear {
+  const averageEquity = (opening.value + closing.value) / 2;
+  const roe = netIncome.value / averageEquity;
+  return {
+    end,
+    netIncome: netIncome.value,
+    averageEquity,
+    roe,
+    source: {
+      kind: "derived",
+      formula: `Net income for the fiscal year to ${end}, ${m(netIncome.value)} million (${netIncome.words}), ÷ average ${equityWords}, (${m(opening.value)} at the year's start (${opening.words}) + ${m(closing.value)} at its end (${closing.words})) ÷ 2 = ${m(averageEquity)} million: ${pct(roe, 2)}.`,
+      terms: [
+        { label: "Net income", display: `${m(netIncome.value)} million`, form: "reported" },
+        { op: "÷", label: `Average ${equityWords}`, display: `${m(averageEquity)} million`, form: "derived" },
+      ],
+    },
+  };
+}
+
+function fiveYear(years: RoeYear[]): FiveYearRoe | null {
+  const used = years.slice(-ROE_YEARS);
+  const mid = median(used.map((y) => y.roe));
+  return used.length && mid !== null ? { years: used, median: mid } : null;
+}
+
 // ── The captives' finance arm at its justified price to book ────────────────
 
 export const ARM_BOOK_MIN = 0.8;
@@ -411,8 +479,9 @@ export interface ArmBook {
   value: number;
   /** (ROE − g) ÷ (ke − g) before the bounds; null where ke is not above g. */
   justified: number | null;
+  /** The median of the arm's last five fiscal years' returns on equity. */
   roe: number;
-  averageEquity: number;
+  years: RoeYear[];
   /** The parent's cost of equity and the growth the justified multiple uses. */
   costOfEquity: number;
   growth: number;
@@ -425,10 +494,22 @@ export function justifiedBook(roe: number, costOfEquity: number, growth: number)
   return { value: two(Math.min(Math.max(justified ?? 1, ARM_BOOK_MIN), ARM_BOOK_MAX)), justified };
 }
 
-/** The arm's justified price to book: ROE its own (twelve months' net income over average equity), ke the parent's, g the DCF's terminal growth. */
+/** Each of the arm's fiscal years' return on equity, from its filed net income and opening and closing equity. */
+export function armYears(figures: { years: ArmYear[] }): RoeYear[] {
+  const words = (figure: LensFiledFigure): { value: number; words: string } => ({ value: figure.value, words: whereFrom(figure) });
+  return figures.years.map((y) => roeYear(y.netIncome.end, words(y.netIncome), words(y.equityStart), words(y.equityEnd), "equity"));
+}
+
+/** The median of the arm's last five fiscal years' returns on equity, with the years. */
+export function armRoe(figures: { years: ArmYear[] }): FiveYearRoe {
+  const roe = fiveYear(armYears(figures));
+  if (!roe) throw new Error("The finance arm has no fiscal year's return on equity saved.");
+  return roe;
+}
+
+/** The arm's justified price to book: ROE the median of its last five fiscal years', ke the parent's, g the DCF's terminal growth. */
 export function armBook(figures: CaptiveFigures, costOfEquity: number, terminalGrowth: number): ArmBook {
-  const averageEquity = (figures.equity.value + figures.equityYearEarlier.value) / 2;
-  const roe = figures.netIncome.value / averageEquity;
+  const { years, median: roe } = armRoe(figures);
   const { value, justified } = justifiedBook(roe, costOfEquity, terminalGrowth);
   const held =
     justified === null
@@ -443,12 +524,12 @@ export function armBook(figures: CaptiveFigures, costOfEquity: number, terminalG
     value,
     justified,
     roe,
-    averageEquity,
+    years,
     costOfEquity,
     growth: terminalGrowth,
     basis: `${value.toFixed(2)}x book: ${possessive(arm)} justified price to book, (ROE − g) ÷ (ke − g) = (${pct(roe)} − ${pct(terminalGrowth)}) ÷ (${pct(costOfEquity, 2)} − ${pct(terminalGrowth)})${
       justified !== null ? ` = ${justified.toFixed(2)}x` : ""
-    }${held}. ROE is its net income over the last twelve months, ${m(figures.netIncome.value)} million, over its average equity, ${m(averageEquity)} million (${m(figures.equityYearEarlier.value)} at ${figures.equityYearEarlier.end} and ${m(figures.equity.value)} at ${figures.equity.end}); ke is the parent's cost of equity in the DCF and g the DCF's terminal growth. A lender that earns more than its cost of equity is worth more than its book, and the ${ARM_BOOK_MIN.toFixed(1)}–${ARM_BOOK_MAX.toFixed(1)}x bounds keep one year's return from setting the value alone.`,
+    }${held}. ROE is the median of its last ${years.length} fiscal years' returns, each its net income over its average equity (${yearList(years)}), so no single year sets it; ke is the parent's cost of equity in the DCF and g the DCF's terminal growth. A lender that earns more than its cost of equity is worth more than its book, and the ${ARM_BOOK_MIN.toFixed(1)}–${ARM_BOOK_MAX.toFixed(1)}x bounds keep the value from resting on the return alone.`,
   };
 }
 
@@ -680,6 +761,7 @@ export const MIN_PAYOUT = 0.2;
 export const STALE_YEAR_DAYS = 450;
 /** A return on equity outside this band is far from what regulators allow a utility (near 10%), so a one-off in the year may set it. */
 export const ROE_BAND = { low: 0.06, high: 0.15 } as const;
+export const ROE_BAND_WORDS = `${ROE_BAND.low * 100}–${ROE_BAND.high * 100}%`;
 
 /** What each candidate plant tag measures, in words. */
 export const PLANT_TAG_WORDS: Record<string, string> = {
@@ -772,34 +854,95 @@ export interface UtilityContext {
   riskFreeRate: number;
 }
 
-/** Earnings per share and the return on equity the payouts are read from, each with its source. */
+/** Earnings per share and the return on equity the long-run payout is read from, each with its source. */
 export interface UtilityEarnings {
   eps: number;
   epsSource: FigureSource;
+  /** The return on equity in use: the median of the last five fiscal years', held within the band. */
   roe: number;
   roeSource: FigureSource;
+  /** The median before the band, and each year's return it is the median of. */
+  roeMedian: number;
+  roeYears: RoeYear[];
+  /** Where the band held the median: "floor", "ceiling" or null. */
+  roeHeld: "floor" | "ceiling" | null;
 }
 
-/** The last twelve months' diluted EPS, and the latest fiscal year's net income over its average common equity. */
-export function utilityEarnings(company: CompanyFinancials): UtilityEarnings | null {
+/** A saved line in words: its tag and filing, or its formula. */
+function lineWords(company: CompanyFinancials, line: SourcedValue): string {
+  const source = line.source;
+  if (source.kind === "reported") {
+    const filing = company.filings[source.filing];
+    return filing ? `${source.tag}, ${filing.form} ${filing.accession}` : source.tag;
+  }
+  return source.kind === "derived" ? `derived: ${source.formula}` : "as saved";
+}
+
+/** Each saved fiscal year's net income over its average common equity (shareholders' equity less any preferred stock), oldest first. */
+export function utilityRoeYears(company: CompanyFinancials, opening: UtilityFigures["openingEquity"]): RoeYear[] {
+  const sheets = company.annual.balanceSheets;
+  const statements = company.annual.incomeStatements;
+  const preferredAnywhere = sheets.some((sheet) => sheet.preferredStock?.value);
+  const equityWords = preferredAnywhere ? "common equity (shareholders' equity less preferred stock)" : "common equity";
+  const closing = (index: number): { value: number; words: string } | null => {
+    const sheet = sheets[index];
+    const equity = sheet?.totalStockholdersEquity;
+    if (!sheet || !equity) return null;
+    const preferred = sheet.preferredStock;
+    return {
+      value: equity.value - (preferred?.value ?? 0),
+      words: preferred?.value ? `${lineWords(company, equity)}, less preferred ${m(preferred.value)} (${lineWords(company, preferred)})` : lineWords(company, equity),
+    };
+  };
+  const openingFigure = (): { value: number; words: string } | null => {
+    if (!opening) return null;
+    const { equity, minority, preferred } = opening;
+    const less = [minority?.value ? `less noncontrolling interests ${m(minority.value)} (${whereFrom(minority)})` : "", preferred?.value ? `less preferred ${m(preferred.value)} (${whereFrom(preferred)})` : ""].filter(Boolean);
+    return {
+      value: equity.value - (minority?.value ?? 0) - (preferred?.value ?? 0),
+      words: [whereFrom(equity), ...less].join(", "),
+    };
+  };
+  const years: RoeYear[] = [];
+  statements.forEach((statement) => {
+    const index = sheets.findIndex((sheet) => sheet.date === statement.date);
+    const netIncome = statement.netIncome;
+    const end = closing(index);
+    const start = index > 0 ? closing(index - 1) : index === 0 ? openingFigure() : null;
+    if (index < 0 || !netIncome || !end || !start) return;
+    years.push(roeYear(statement.date, { value: netIncome.value, words: lineWords(company, netIncome) }, start, end, equityWords));
+  });
+  return years;
+}
+
+/**
+ * The last twelve months' diluted EPS, and the return on equity the long-run payout rests on: the median of the last
+ * five fiscal years' (net income over average common equity), held within the band regulators' allowed returns sit
+ * in, so that no single year (a gain, a charge, a settlement) sets the payout for ever.
+ */
+export function utilityEarnings(company: CompanyFinancials, opening: UtilityFigures["openingEquity"] = null): UtilityEarnings | null {
   const ltm = company.ltm.incomeStatement;
   const fy = company.annual.incomeStatements.at(-1) ?? null;
   const epsLine = ltm?.epsDiluted ?? fy?.epsDiluted ?? null;
-  const sheets = company.annual.balanceSheets;
-  const end = sheets.at(-1);
-  const start = sheets.at(-2);
-  const netIncome = fy?.netIncome;
-  if (!epsLine || !end?.totalStockholdersEquity || !start?.totalStockholdersEquity || !netIncome || !fy) return null;
-  const common = (sheet: typeof end): number => sheet.totalStockholdersEquity!.value - (sheet.preferredStock?.value ?? 0);
-  const preferred = Boolean(end.preferredStock?.value || start.preferredStock?.value);
-  const average = (common(end) + common(start)) / 2;
-  const roe = netIncome.value / average;
+  const five = fiveYear(utilityRoeYears(company, opening));
+  if (!epsLine || !five) return null;
+  const roe = Math.min(Math.max(five.median, ROE_BAND.low), ROE_BAND.high);
+  const roeHeld = five.median > ROE_BAND.high ? "ceiling" : five.median < ROE_BAND.low ? "floor" : null;
+  const n = five.years.length;
+  const few = n < ROE_YEARS ? ` (${n} years: the saved statements and filings give no more)` : "";
+  const band = `the ${ROE_BAND_WORDS} band regulators' allowed returns sit in`;
+  const held = roeHeld
+    ? `, ${roeHeld === "ceiling" ? "above" : "below"} ${band}, so held at its ${roeHeld}, ${pct(roeHeld === "ceiling" ? ROE_BAND.high : ROE_BAND.low, 0)}`
+    : `, inside ${band}`;
   return {
     eps: epsLine.value,
     epsSource: figureSource(company, epsLine, "Diluted EPS is not filed."),
     roe,
+    roeMedian: five.median,
+    roeYears: five.years,
+    roeHeld,
     roeSource: derived(
-      `Net income for the fiscal year to ${fy.date}, ${m(netIncome.value)} million, ÷ average common equity${preferred ? " (shareholders' equity less preferred stock)" : ""}, (${m(common(start))} at ${start.date} + ${m(common(end))} at ${end.date}) ÷ 2 = ${m(average)} million: ${pct(roe, 2)}.`,
+      `The median of the last ${n} fiscal years' returns on equity${few}, each net income over average common equity: ${yearList(five.years)}; median ${pct(five.median, 2)}${held}. Each year's working opens from its own row.`,
     ),
   };
 }
@@ -979,7 +1122,7 @@ export function utilityDividendDiscount(context: UtilityContext, figures: Utilit
   const defaults = dividendDefaults(context, figures);
   if (!defaults) return null;
   const chosen: DividendSettings = settings ?? { dividend: defaults.dividend, growth: defaults.growth, terminalGrowth: defaults.terminalGrowth, costOfEquity: defaults.costOfEquity };
-  const earnings = utilityEarnings(context.company);
+  const earnings = utilityEarnings(context.company, figures.openingEquity ?? null);
   const payout = earnings && earnings.eps > 0 ? chosen.dividend / earnings.eps : null;
   const terminalPayout = earnings ? 1 - chosen.terminalGrowth / earnings.roe : null;
   const price = context.price;
@@ -994,10 +1137,12 @@ export function utilityDividendDiscount(context: UtilityContext, figures: Utilit
   const reason = notMeaningful
     ? `Not meaningful: the dividend, ${chosen.dividend.toFixed(2)} a share, is ${pct(payout!, 0)} of the last twelve months' diluted earnings per share (${earnings!.eps.toFixed(2)}), under the ${pct(MIN_PAYOUT, 0)} a steady-state payout needs, so discounting it says little about what the shares are worth. The lead and the comparables carry the value.`
     : result.reason;
-  const roe = earnings?.roe ?? null;
+  const outside = earnings ? earnings.roeYears.filter((y) => y.roe > ROE_BAND.high || y.roe < ROE_BAND.low) : [];
   const roeWarning =
-    roe !== null && !notMeaningful && (roe > ROE_BAND.high || roe < ROE_BAND.low)
-      ? `The return on equity the long-run payout rests on, ${pct(roe, 1)}, is far from the returns regulators allow a utility (near 10%), so something in the year's net income may set it; the long-run payout, 1 − ${pct(chosen.terminalGrowth, 1)} ÷ ${pct(roe, 1)} = ${pct(terminalPayout!, 0)}, and the value move with it.`
+    earnings && !notMeaningful && outside.length
+      ? `${outside.length === 1 ? "One year's" : `${outside.length} years'`} return on equity ${outside.length === 1 ? "is" : "are"} far from the returns regulators allow a utility (near 10%): ${yearList(outside)}, outside the ${ROE_BAND_WORDS} band, so something in ${outside.length === 1 ? "that year's" : "those years'"} net income may set ${outside.length === 1 ? "it" : "them"}. The long-run payout rests on the median of the ${earnings.roeYears.length} years, ${pct(earnings.roeMedian, 1)}${
+          earnings.roeHeld ? `, held at the band's ${earnings.roeHeld}, ${pct(earnings.roe, 0)}` : ""
+        }: 1 − ${pct(chosen.terminalGrowth, 1)} ÷ ${pct(earnings.roe, 1)} = ${pct(terminalPayout!, 0)}.`
       : null;
   const rows = { label: "Cost of equity", values: gridSteps(chosen.costOfEquity, 0.005, 2, 0) };
   const columns = { label: `Growth, years 1 to ${STAGE_ONE_YEARS}`, values: gridSteps(chosen.growth, 0.01, 2, -0.05) };

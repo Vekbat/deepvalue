@@ -37,6 +37,8 @@ import {
   justifiedBook,
   PEER_ARMS,
   PLANT_TAGS,
+  armRoe,
+  type ArmYear,
   type CaptiveFigures,
   type CaptivePeer,
   type CaptiveRule,
@@ -208,6 +210,8 @@ interface DocumentRef extends FilingRef {
 
 const DE_10Q: DocumentRef = { cik: "0000315189", accession: "0001104659-26-102213", form: "10-Q", filed: "2026-08-27", document: "de-20260802x10q.htm" };
 const DE_10K: DocumentRef = { cik: "0000315189", accession: "0001104659-25-122321", form: "10-K", filed: "2025-12-18", document: "de-20251102x10k.htm" };
+const DE_10K_2023: DocumentRef = { cik: "0000315189", accession: "0001558370-23-019812", form: "10-K", filed: "2023-12-15", document: "de-20231029x10k.htm" };
+const DE_10K_2021: DocumentRef = { cik: "0000315189", accession: "0001558370-21-016864", form: "10-K", filed: "2021-12-16", document: "de-20211031x10k.htm" };
 const DE_BALANCE = "Supplemental consolidating data, condensed balance sheets";
 const DE_CASH_FLOWS = "Supplemental consolidating data, statements of cash flows";
 /** The balance sheet's columns: equipment operations, Financial Services, eliminations (where any), consolidated; each at three dates. */
@@ -321,6 +325,61 @@ const DE_ROWS = {
   },
 } satisfies Record<string, ReadRow>;
 
+/** The 10-K balance sheet's columns: Equipment Operations, Financial Services, Consolidated, each at two year ends (eliminations, where any, print in brackets). */
+const tenKBalance = (latest: string, prior: string): string => `the columns are Equipment Operations, Financial Services and Consolidated, each at ${latest} and ${prior}; the row has no eliminations`;
+const NI_2025 = "Net income $ 4,108 $ 6,392 $ 9,536 $ 890 $ 696 $ 619 $ 4,998 $ 7,088 $ 10,155";
+const NI_2023 = "Net income $ 9,536 $ 6,250 $ 5,084 $ 619 $ 880 $ 881 $ 10,155 $ 7,130 $ 5,965";
+const EQ_2025 = "Adjusted total stockholders' equity 18,887 15,389 7,069 7,454 25,956 22,843";
+const EQ_2023 = "Adjusted total stockholders' equity 14,707 14,466 7,082 5,799 21,789 20,265";
+const EQ_2021 = "Adjusted total stockholders' equity 12,843 7,713 5,591 5,231 18,434 12,944";
+const niRow = (document: DocumentRef, quote: string, nth: number, years: string, start: string, end: string): ReadRow => ({
+  document,
+  table: DE_CASH_FLOWS,
+  quote,
+  nth,
+  reading: `number ${nth}, Financial Services for the fiscal year to ${end} (Equipment Operations, Financial Services and Consolidated, each for ${years})`,
+  label: `Financial Services' net income, fiscal year to ${end}`,
+  start,
+  end,
+});
+const equityRow = (document: DocumentRef, quote: string, nth: number, latest: string, prior: string, end: string): ReadRow => ({
+  document,
+  table: DE_BALANCE,
+  quote,
+  nth,
+  reading: `number ${nth}, Financial Services at ${end} (${tenKBalance(latest, prior)})`,
+  label: `Financial Services' equity, ${end}`,
+  end,
+});
+/** Financial Services' last five fiscal years from the latest 10-K stating each figure: net income and equity at each year's start and end. */
+const DE_YEARS: { netIncome: ReadRow; equityStart: ReadRow; equityEnd: ReadRow }[] = [
+  {
+    netIncome: niRow(DE_10K_2023, NI_2023, 6, "2023, 2022 and 2021", "2020-11-02", "2021-10-31"),
+    equityStart: equityRow(DE_10K_2021, EQ_2021, 4, "2021-10-31", "2020-11-01", "2020-11-01"),
+    equityEnd: equityRow(DE_10K_2021, EQ_2021, 3, "2021-10-31", "2020-11-01", "2021-10-31"),
+  },
+  {
+    netIncome: niRow(DE_10K_2023, NI_2023, 5, "2023, 2022 and 2021", "2021-11-01", "2022-10-30"),
+    equityStart: equityRow(DE_10K_2021, EQ_2021, 3, "2021-10-31", "2020-11-01", "2021-10-31"),
+    equityEnd: equityRow(DE_10K_2023, EQ_2023, 4, "2023-10-29", "2022-10-30", "2022-10-30"),
+  },
+  {
+    netIncome: niRow(DE_10K, NI_2025, 6, "2025, 2024 and 2023", "2022-10-31", "2023-10-29"),
+    equityStart: equityRow(DE_10K_2023, EQ_2023, 4, "2023-10-29", "2022-10-30", "2022-10-30"),
+    equityEnd: equityRow(DE_10K_2023, EQ_2023, 3, "2023-10-29", "2022-10-30", "2023-10-29"),
+  },
+  {
+    netIncome: niRow(DE_10K, NI_2025, 5, "2025, 2024 and 2023", "2023-10-30", "2024-10-27"),
+    equityStart: equityRow(DE_10K_2023, EQ_2023, 3, "2023-10-29", "2022-10-30", "2023-10-29"),
+    equityEnd: equityRow(DE_10K, EQ_2025, 4, "2025-11-02", "2024-10-27", "2024-10-27"),
+  },
+  {
+    netIncome: niRow(DE_10K, NI_2025, 4, "2025, 2024 and 2023", "2024-10-28", "2025-11-02"),
+    equityStart: equityRow(DE_10K, EQ_2025, 4, "2025-11-02", "2024-10-27", "2024-10-27"),
+    equityEnd: equityRow(DE_10K, EQ_2025, 3, "2025-11-02", "2024-10-27", "2025-11-02"),
+  },
+];
+
 /** A filing's document as filingWords renders it, zero-width spaces taken out and spaces collapsed: the form the quotes are in. */
 async function documentWords(client: CachedClient, doc: DocumentRef): Promise<string> {
   const html = await client.getText(`https://www.sec.gov/Archives/edgar/data/${Number(doc.cik)}/${doc.accession.replace(/-/g, "")}/${doc.document}`);
@@ -359,7 +418,8 @@ const sum = (label: string, formula: string, figures: LensFiledFigure[]): LensWo
 async function deere(client: CachedClient, reader: FilingInstanceReader, date: string): Promise<Omit<CaptiveFigures, "ticker" | "date" | "multiple">> {
   const rule = CAPTIVE_RULES.DE;
   if (date !== "2026-08-02") throw new Error(`DE: the saved balance sheet is at ${date}; the supplemental rows read here are at 2026-08-02. Read the new filing's rows first.`);
-  const words = { [DE_10Q.accession]: await documentWords(client, DE_10Q), [DE_10K.accession]: await documentWords(client, DE_10K) };
+  const words: Record<string, string> = {};
+  for (const doc of [DE_10Q, DE_10K, DE_10K_2023, DE_10K_2021]) words[doc.accession] = await documentWords(client, doc);
   const read = (row: ReadRow): LensFiledFigure => readRow(row, words[row.document.accession]!);
   const r = DE_ROWS;
   // What Financial Services puts into EBITDA, tagged by segment: the fiscal year plus nine months less the same nine months a year earlier.
@@ -386,6 +446,7 @@ async function deere(client: CachedClient, reader: FilingInstanceReader, date: s
     equity: read(r.equity),
     equityYearEarlier: read(r.equityYearEarlier),
     netIncome,
+    years: DE_YEARS.map((y) => ({ netIncome: read(y.netIncome), equityStart: read(y.equityStart), equityEnd: read(y.equityEnd) })),
     contribution: [
       await contribution("us-gaap:OperatingIncomeLoss", "Operating profit"),
       await contribution("us-gaap:InterestExpenseOperating", "Interest expense"),
@@ -405,6 +466,29 @@ const DEPRECIATION_TAGS = ["DepreciationDepletionAndAmortization", "Depreciation
 const EQUITY_TAGS = ["StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest", "MembersEquity"];
 const NET_INCOME_TAGS = ["NetIncomeLoss", "ProfitLoss"];
 
+/**
+ * An arm's last five fiscal years from its own 10-Ks: each year's net income (the latest 10-K stating it) and its equity
+ * at the year's start and end.
+ */
+function armFiscalYears(facts: CompanyFacts, cik: string, short: string): ArmYear[] {
+  for (const tag of NET_INCOME_TAGS) {
+    const byEnd = new Map<string, FactRow>();
+    for (const row of rowsOf(facts, tag, "USD")) {
+      if (!row.start || !isForm(row, "10-K") || days(row) < 350 || days(row) > 380) continue;
+      const seen = byEnd.get(row.end);
+      if (!seen || row.filed > seen.filed) byEnd.set(row.end, row);
+    }
+    const rows = [...byEnd.values()].sort((a, b) => a.end.localeCompare(b.end)).slice(-5);
+    if (rows.length < 5) continue;
+    return rows.map((row) => ({
+      netIncome: filed(cik, tag, `${short}'s net income, fiscal year to ${row.end}`, row),
+      equityStart: atDate(facts, cik, EQUITY_TAGS, row.start!, `${short}'s equity, start of the fiscal year to ${row.end}`, 10),
+      equityEnd: atDate(facts, cik, EQUITY_TAGS, row.end, `${short}'s equity, ${row.end}`, 3),
+    }));
+  }
+  throw new Error(`${facts.entityName}: fewer than five fiscal years of net income in its 10-Ks.`);
+}
+
 /** An arm's own figures from its own filings at the parent's balance sheet date. */
 function filingArmFigures(facts: CompanyFacts, cik: string, short: string, date: string) {
   return {
@@ -414,6 +498,7 @@ function filingArmFigures(facts: CompanyFacts, cik: string, short: string, date:
     pretax: twelveMonths(facts, cik, PRETAX_TAGS, date, "Pre-tax income"),
     depreciation: twelveMonths(facts, cik, DEPRECIATION_TAGS, date, "Depreciation and amortization"),
     cash: atDate(facts, cik, ["CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsAndShortTermInvestments"], date, `${short}'s cash`),
+    years: armFiscalYears(facts, cik, short),
   };
 }
 
@@ -440,6 +525,7 @@ async function captive(client: CachedClient, reader: FilingInstanceReader, ticke
     equity: own.equity,
     equityYearEarlier: own.equityYearEarlier,
     netIncome: own.netIncome,
+    years: own.years,
     contribution: [own.pretax, own.depreciation],
     interestAddedBack: rule.interestAddedBack,
     industrialDebt: await instanceSum(reader, { cik: parent.identity.cik, accession: parentFiling.accession, form: parentFiling.form, filed: parentFiling.filed }, date, arm.debt.picks, arm.debt.label),
@@ -499,7 +585,7 @@ async function exArmPeer(client: CachedClient, ticker: keyof typeof PEER_ARMS, e
   const own = filingArmFigures(facts, arm.cik, arm.short, date);
   const { ebitda, price, dilutedShares, netDebtAndOtherClaims, longTermInvestments } = entry;
   if (ebitda === null || price === null || dilutedShares === null || netDebtAndOtherClaims === null) return null;
-  const roe = own.netIncome.value / ((own.equity.value + own.equityYearEarlier.value) / 2);
+  const { median: roe, years } = armRoe(own);
   const book = justifiedBook(roe, ke, g);
   const armValue = book.value * own.equity.value;
   const equityValue = price * dilutedShares;
@@ -512,7 +598,8 @@ async function exArmPeer(client: CachedClient, ticker: keyof typeof PEER_ARMS, e
     `without ${arm.short}, split the same way: EV ${M(ev)} million = its shares at the saved price (${price} × ${(dilutedShares / 1e6).toFixed(1)} million diluted) + net debt and other claims ${M(netDebtAndOtherClaims)} ` +
     `(${snapshot.financials.identity.name}'s own debt and cash, without ${arm.short}'s, as the comparables take them) − ${arm.short} at ${book.value.toFixed(2)}x its equity of ${M(own.equity.value)} million ` +
     `(${own.equity.tag}, ${own.equity.form} ${own.equity.accession}; justified (ROE ${(roe * 100).toFixed(1)}% − g ${(g * 100).toFixed(1)}%) ÷ (ke ${(ke * 100).toFixed(2)}% − g)${book.justified !== null ? ` = ${book.justified.toFixed(2)}x` : ""}, held within 0.8–1.6x; ` +
-    `ROE its twelve months' net income ${M(own.netIncome.value)} million [${source(own.netIncome)}] over average equity with ${M(own.equityYearEarlier.value)} at ${own.equityYearEarlier.end}; ke and g ${ticker}'s own DCF's); ` +
+    `ROE the median of its last five fiscal years' net income over average equity, ${years.map((y) => `${y.end.slice(0, 4)} ${(y.roe * 100).toFixed(1)}%`).join(", ")} ` +
+    `[${own.years.map((y) => `${y.netIncome.end.slice(0, 4)}: ${M(y.netIncome.value)} (${y.netIncome.tag}, ${y.netIncome.form} ${y.netIncome.accession}) over ${M(y.equityStart.value)} and ${M(y.equityEnd.value)} (${y.equityEnd.tag}, ${y.equityEnd.form} ${y.equityEnd.accession})`).join("; ")}]; ke and g ${ticker}'s own DCF's); ` +
     `over EBITDA ${M(industrialEbitda)} million = ${ticker}'s EBITDA as the models use it ${M(ebitda)} million less ${arm.short}'s pre-tax income ${M(own.pretax.value)} [${source(own.pretax)}] ` +
     `and depreciation ${M(own.depreciation.value)} [${source(own.depreciation)}], the twelve months to ${date}`;
   return { ticker, name: entry.name, period: entry.period, evEbitda, exArm };
@@ -588,9 +675,42 @@ function plantSeries(facts: CompanyFacts, cik: string, fiscalYearEnd: string): P
   return out;
 }
 
-async function utility(client: CachedClient, ticker: string, cik: string, fiscalYearEnd: string): Promise<UtilityFigures> {
+/**
+ * Equity at the fiscal year end before the earliest saved balance sheet, on the saved sheet's own tag, with preferred
+ * stock where the saved sheets take it off: the opening of the first of the five years' returns on equity.
+ */
+function openingEquity(facts: CompanyFacts, cik: string, snapshot: CompanySnapshot): UtilityFigures["openingEquity"] {
+  const sheets = snapshot.financials.annual.balanceSheets;
+  const first = sheets[0];
+  if (!first?.totalStockholdersEquity) return null;
+  const source = first.totalStockholdersEquity.source;
+  const date = yearBefore(first.date);
+  const optional = (tags: string[], at: string, label: string): LensFiledFigure | null => {
+    try {
+      return atDate(facts, cik, tags, at, label, 0);
+    } catch {
+      return null;
+    }
+  };
+  try {
+    // The saved sheet's own basis: its tag, or (where it is total equity less noncontrolling interests) the same two tags.
+    const derivedFromTotal = source.kind === "derived";
+    const equity = derivedFromTotal
+      ? atDate(facts, cik, ["StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"], date, `Total equity, ${date}`, 7)
+      : atDate(facts, cik, [source.kind === "reported" ? source.tag : "StockholdersEquity"], date, `Shareholders' equity, ${date}`, 7);
+    const minority = derivedFromTotal ? optional(["MinorityInterest", "OtherMinorityInterests"], equity.end, `Noncontrolling interests, ${equity.end}`) : null;
+    // Preferred stock where the saved sheets take it off; none filed at the date is none.
+    const preferred = sheets.some((sheet) => sheet.preferredStock?.value) ? optional(["PreferredStockValue"], equity.end, `Preferred stock, ${equity.end}`) : null;
+    return { equity, minority, preferred };
+  } catch {
+    return null;
+  }
+}
+
+async function utility(client: CachedClient, ticker: string, cik: string, fiscalYearEnd: string, snapshot: CompanySnapshot): Promise<UtilityFigures> {
   const facts = await client.getJson<CompanyFacts>(factsUrl(cik));
   const plant = plantSeries(facts, cik, fiscalYearEnd);
+  const opening = openingEquity(facts, cik, snapshot);
   // Of the two per-share tags, the one whose latest 10-K reaches the latest fiscal year (declared on a tie); every year
   // that 10-K states (one basis: a split since is restated in it).
   const candidates = ["CommonStockDividendsPerShareDeclared", "CommonStockDividendsPerShareCashPaid"]
@@ -635,7 +755,7 @@ async function utility(client: CachedClient, ticker: string, cik: string, fiscal
     // The latest quarter's own figure, from any 10-Q: where the 10-K's year is stale, the dividend in force is it × 4.
     const q = rows.filter((r) => isForm(r, "10-Q") && days(r) > 80 && days(r) < 100).sort((a, b) => a.end.localeCompare(b.end) || a.filed.localeCompare(b.filed)).at(-1);
     const quarter = q ? filed(cik, tag, `${label}, the quarter to ${q.end}`, q) : null;
-    return { ticker, years, ltm, quarter, commonDividends: null, plant };
+    return { ticker, years, ltm, quarter, commonDividends: null, plant, openingEquity: opening };
   }
   // No per-share figure tagged for a recent fiscal year: the latest quarter's dividends declared to common, to be put
   // over the shares outstanding on the page (a derived figure, said as such).
@@ -643,7 +763,7 @@ async function utility(client: CachedClient, ticker: string, cik: string, fiscal
     .filter((r) => r.start && isForm(r, "10-Q") && days(r) > 80 && days(r) < 100)
     .sort((a, b) => a.end.localeCompare(b.end) || a.filed.localeCompare(b.filed))
     .at(-1);
-  return { ticker, years: [], ltm: null, quarter: null, commonDividends: common ? filed(cik, "DividendsCommonStock", `Dividends declared to common, the quarter to ${common.end}`, common) : null, plant };
+  return { ticker, years: [], ltm: null, quarter: null, commonDividends: common ? filed(cik, "DividendsCommonStock", `Dividends declared to common, the quarter to ${common.end}`, common) : null, plant, openingEquity: opening };
 }
 
 async function main(): Promise<void> {
@@ -660,6 +780,7 @@ async function main(): Promise<void> {
     captives[ticker] = c;
     console.log(
       `${ticker} ${c.date}: equity ${M(c.equity.value)} (a year earlier ${M(c.equityYearEarlier.value)}), net income ${M(c.netIncome.value)}, ` +
+        `ROE by year ${armRoe(c).years.map((y) => `${y.end.slice(0, 4)} ${(y.roe * 100).toFixed(1)}%`).join(" ")} median ${(armRoe(c).median * 100).toFixed(1)}%, ` +
         `contribution ${c.contribution.map((x) => M(x.value)).join(" + ")}, industrial debt ${M(c.industrialDebt.value)}, ` +
         `cash ${c.industrialCash ? `industrial ${M(c.industrialCash.value)}` : `arm ${M(c.armCash!.value)}`}; ${c.multiple.industry.name} ${c.multiple.industry.evEbitda}; ` +
         `eligible ${c.multiple.eligible.map((p) => `${p.ticker} ${p.evEbitda}`).join(", ")}; ex-captive ${c.multiple.exCaptive.map((p) => `${p.ticker} ${p.evEbitda}`).join(", ")}`,
@@ -673,12 +794,12 @@ async function main(): Promise<void> {
     if (entry.state !== "covered-different-lens" || entry.gicsSector?.trim().toLowerCase() !== "utilities") continue;
     const snapshot = JSON.parse(await readFile(`${DEMO_DIR}${entry.ticker}.json`, "utf8")) as CompanySnapshot;
     const fiscalYearEnd = snapshot.financials.annual.balanceSheets.at(-1)!.date;
-    const u = await utility(client, entry.ticker, entry.cik, fiscalYearEnd);
+    const u = await utility(client, entry.ticker, entry.cik, fiscalYearEnd, snapshot);
     utilities[entry.ticker] = u;
     console.log(
       `${entry.ticker.padEnd(5)} ${u.years.map((y) => `${y.end.slice(0, 7)} ${y.value}`).join(", ")}${u.ltm ? `; twelve months to ${u.ltm.terms[1]!.figure.end} ${u.ltm.value}` : ""}${
         u.commonDividends ? `; common dividends ${u.commonDividends.value / 1e6}m to ${u.commonDividends.end}` : ""
-      }; plant ${u.plant.map((p) => `${p.tag.replace("PropertyPlantAndEquipment", "PPE")} ${p.values.map((v) => `${v.end.slice(0, 4)}:${(v.value / 1e9).toFixed(1)}`).join(" ")}`).join(" | ")}`,
+      }; opening equity ${u.openingEquity ? `${M(u.openingEquity.equity.value)} at ${u.openingEquity.equity.end}${u.openingEquity.minority ? ` less NCI ${M(u.openingEquity.minority.value)}` : ""}${u.openingEquity.preferred ? ` less preferred ${M(u.openingEquity.preferred.value)}` : ""}` : "none"}; plant ${u.plant.map((p) => `${p.tag.replace("PropertyPlantAndEquipment", "PPE")} ${p.values.map((v) => `${v.end.slice(0, 4)}:${(v.value / 1e9).toFixed(1)}`).join(" ")}`).join(" | ")}`,
     );
   }
 
