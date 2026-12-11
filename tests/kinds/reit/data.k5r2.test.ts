@@ -1,0 +1,37 @@
+// The REITs' cited rules of K5 round 2: each reads the filing's own lines, checked against its fiscal 2025 10-K.
+import { describe, expect, it } from "vitest";
+import { ruleValues, type SupplementFiling } from "@/data/mapping/applySupplements";
+import { REIT_SUPPLEMENTS } from "@/data/mapping/sectorSupplements/reit";
+import type { InstanceFact } from "@/data/providers/edgar/instance";
+
+const M = 1e6;
+const fact = (concept: string, value: number, end: string, start?: string, extra: Partial<InstanceFact> = {}): InstanceFact =>
+  ({ concept, value, unit: "USD", end, ...(start ? { start } : {}), decimals: "-5", dimensions: {}, ...extra }) as InstanceFact;
+const tenK = (facts: InstanceFact[]): SupplementFiling => ({ accession: "0000000000-26-000001", form: "10-K", filed: "2026-02-20", facts });
+const ruleFor = (ticker: string, line: string) => {
+  const found = REIT_SUPPLEMENTS.filter((rule) => rule.ticker === ticker && rule.line === line);
+  expect(found, `${ticker} ${line}`).toHaveLength(1);
+  return found[0]!;
+};
+const byEnd = (values: Map<string, { end: string; value: number }>): Record<string, number> => Object.fromEntries([...values.values()].map((v) => [v.end, v.value]));
+const YEAR = ["2025-12-31", "2025-01-01"] as const;
+
+describe("WY: its real estate is its timberlands", () => {
+  it("reads the gain on sale of timberlands, not the lumber mill's, and the timberlands as its real estate", () => {
+    const gains = ruleValues(
+      ruleFor("WY", "sector:gainsOnSale"),
+      tenK([
+        fact("us-gaap:GainLossOnSaleOfProperty", 266 * M, ...YEAR),
+        fact("us-gaap:GainLossOnDispositionOfAssets", 29 * M, ...YEAR),
+        fact("us-gaap:GainLossOnSaleOfProperty", 84 * M, "2023-12-31", "2023-01-01"),
+      ]),
+    );
+    expect(byEnd(gains)).toEqual({ "2025-12-31": 266 * M, "2023-12-31": 84 * M });
+    const cost = ruleValues(
+      ruleFor("WY", "sector:realEstateAtCost"),
+      tenK([fact("wy:TimberAndTimberLandsAtCostLessDepletion", 11_533 * M, "2025-12-31"), fact("us-gaap:PropertyPlantAndEquipmentGross", 6_578 * M, "2025-12-31")]),
+    );
+    expect(byEnd(cost)).toEqual({ "2025-12-31": 11_533 * M });
+    expect(ruleFor("WY", "sector:gainsOnSale").mode).toBe("fill");
+  });
+});

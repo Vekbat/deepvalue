@@ -50,6 +50,9 @@ type Line =
   | "recurringCapex"
   | "operatingPartnershipUnits"
   | "realEstateAtCost"
+  | "realEstateDepreciation"
+  | "dividendsDeclaredPerShare"
+  | "preferredStock"
   | "incomeInvestments"
   | "sharesOutstanding"
   | "_unitsOwnership";
@@ -75,7 +78,13 @@ function rule(ticker: string, line: Line, reads: ConceptRead[], combine: Supplem
     mode: "fill",
     label,
     why: `${why}: ${TEN_K[ticker]}.`,
-    ...(line === "operatingPartnershipUnits" || line === "sharesOutstanding" ? { unit: "shares" as const } : line === "_unitsOwnership" ? { unit: "pure" as const } : {}),
+    ...(line === "operatingPartnershipUnits" || line === "sharesOutstanding"
+      ? { unit: "shares" as const }
+      : line === "_unitsOwnership"
+        ? { unit: "pure" as const }
+        : line === "dividendsDeclaredPerShare"
+          ? { unit: "USD/shares" as const }
+          : {}),
   };
 }
 
@@ -191,6 +200,8 @@ export const REIT_SUPPLEMENTS: SupplementRule[] = [
   rule("VTR", "gainsOnSale", [read("vtr:GainLossOnDispositionOfRealEstate")], "one", "Gain on real estate dispositions", "Ventas tags its gain on real estate dispositions (38.6m) with its own extension"),
   rule("WELL", "gainsOnSale", [read("well:GainLossOnDispositionOfRealEstateAndAssetAcquisitionsNet")], "one", "Gain on real estate dispositions and acquisitions of controlling interests",
     "Welltower tags its gain on real estate dispositions and acquisitions of controlling interests (1,449.0m) with its own extension; Nareit FFO leaves out both"),
+  rule("WY", "gainsOnSale", [read("us-gaap:GainLossOnSaleOfProperty")], "one", "Gain on sale of timberlands",
+    "Weyerhaeuser's real estate is its timberlands: its income statement's \"Gain on sale of timberlands\" (266m in 2025, none in 2024, 84m in 2023) is tagged GainLossOnSaleOfProperty. The company facts' gain (GainLossOnDispositionOfAssets, 29m in 2025) is on a lumber mill it sold, which Nareit FFO would keep"),
   rule("EXR", "gainsOnSale", [read("exr:GainsLossesOnRealEstateTransactionsNetOfImpairmentOfRealEstate")], "one", "Gain (loss) on real estate transactions, net of impairment",
     "Extra Space tags its loss on real estate transactions net of impairment (−76.3m) with its own extension; Nareit FFO adds back both, so the impairment is in this figure, not the impairments line"),
 
@@ -389,6 +400,8 @@ export const REIT_SUPPLEMENTS: SupplementRule[] = [
   rule("DOC", "realEstateAtCost", [read("us-gaap:RealEstateInvestmentPropertyNet"), read("us-gaap:RealEstateInvestmentPropertyAccumulatedDepreciation")], "sum",
     "Real estate at cost: net real estate plus accumulated depreciation",
     "Healthpeak tags its real estate lines (buildings, development, land) only as a net total (16,099.1m) and its accumulated depreciation (4,512.4m); the cost is their sum, 20,611.5m, as the balance sheet's three lines add up to. Its PropertyPlantAndEquipmentGross (45.0m) is corporate equipment"),
+  rule("WY", "realEstateAtCost", [read("wy:TimberAndTimberLandsAtCostLessDepletion")], "one", "Timber and timberlands at cost, less depletion",
+    "Weyerhaeuser's real estate is its timberlands, which it carries at cost less depletion (11,533m at 2025-12-31; the balance sheet states no gross figure), apart from its property and equipment (mills and equipment, 6,578m at cost), which the generic tags read"),
   // ── Income-earning investments whose income is in NOI, so the NAV does not also carry them at book ─────────────
   rule("VICI", "incomeInvestments", [
     read("us-gaap:NetInvestmentInLeaseExcludingAccruedInterestAfterAllowanceForCreditLoss"),
