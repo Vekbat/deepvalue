@@ -11,7 +11,7 @@
 // =============================================================================
 
 import { BASIS_WORDS, CAPITAL_WORDS, capitalize } from "@/components/tabs/insurer/cells";
-import { compsImpliedRows, IMPLIED_COLUMNS, insurerLinesTable, memoRows, PEER_COLUMNS, peerTableRows } from "@/components/tabs/insurer/tables";
+import { compsImpliedRows, IMPLIED_COLUMNS, insurerLinesTable, insurerWarning, memoRows, PEER_COLUMNS, peerTableRows } from "@/components/tabs/insurer/tables";
 import { capitalPositionRows, capitalRuleTable, investmentTable, payoutRows, POSITION_COLUMN, STATED_COLUMNS, statedRatioRows, underwritingTable } from "@/components/tabs/insurer/underwritingTables";
 import { buildUpTable, SUMMARY_COLUMN } from "@/components/tabs/insurer/valueTables";
 import type { CompanyFinancials } from "@/data/model";
@@ -340,7 +340,7 @@ function buildNotes(input: InsurerWorkbookInput): SheetModel {
   row += 1;
   section(sheet, row, "What to know about this company's figures", 2);
   row += 1;
-  for (const note of [...company.warnings.filter((warning) => !warning.code.endsWith("-not-possible")).map((warning) => warning.message), ...results.notes, ...input.notes]) {
+  for (const note of [...company.warnings.filter((warning) => insurerWarning(warning) && !warning.code.endsWith("-not-possible")).map((warning) => warning.message), ...results.notes, ...input.notes]) {
     setValue(sheet, `A${row}`, note, { role: "note", wrap: true });
     row += 1;
   }

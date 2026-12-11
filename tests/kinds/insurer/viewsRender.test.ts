@@ -5,6 +5,7 @@ import { createElement, type ComponentType, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { insurerViews } from "@/components/tabs/insurer";
+import { insurerWarning } from "@/components/tabs/insurer/tables";
 import { KindProvider } from "@/components/workspace/KindProvider";
 import { assembleKindWorkspace } from "@/workspace/kinds/load";
 import type { KindWorkspaceData } from "@/workspace/kinds/data";
@@ -47,5 +48,22 @@ describe("the insurer views render", () => {
     expect(page("overview")).toContain("The 10-K states a combined ratio of 88.3% for Business Insurance (ours 8.8 points higher) and 91.9% for Personal Insurance (ours 5.2 points higher) for 2025");
     expect(page("overview")).toContain("at a 95.9% whole-company combined ratio (derived)");
     expect(page("memo")).toContain("Combined ratio the 10-K states, Personal Insurance");
+  });
+});
+
+describe("the overview leaves out an operating company's checks (K10 round 1, decision 9)", () => {
+  it("shows none of AMP's checks on current assets and liabilities, cost of revenue or operating income, and says how many it left out", async () => {
+    const { snapshot } = insurerCase("AMP");
+    const data = await assembleKindWorkspace("insurer", snapshot.financials, snapshot.quote, SOURCES);
+    const overview = textOf(renderToStaticMarkup(createElement(Provider, { data }, createElement(insurerViews.overview as ComponentType<{ onOpen?: (view: string) => void }>, { onOpen: () => undefined })))).replace(
+      /\s+/g,
+      " ",
+    );
+    for (const words of ["Cost of revenue is not available", "Current assets is not available", "Current liabilities is not available", "Operating income is not reported"]) expect(overview).not.toContain(words);
+    // The four amber warnings and the note that no debt is reported.
+    expect(overview).toContain("5 checks on statement lines an insurer’s value does not use");
+    expect(insurerWarning({ line: "totalCurrentAssets" })).toBe(false);
+    expect(insurerWarning({ line: "revenue" })).toBe(true);
+    expect(insurerWarning({ line: null })).toBe(true);
   });
 });

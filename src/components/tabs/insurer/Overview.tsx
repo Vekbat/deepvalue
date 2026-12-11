@@ -11,7 +11,7 @@ import type { InsurerResults } from "@/workspace/kinds/insurer";
 import type { KindSpec } from "@/workspace/kinds/types";
 import type { ViewId } from "../kinds";
 import { BASIS_WORDS, capitalize, latestReturn, modelCell, possessive, valueTitle, withArticle } from "./cells";
-import { keyFigureRows } from "./tables";
+import { insurerWarning, keyFigureRows } from "./tables";
 import { filingsLine, priceLine, useInsurer } from "./useInsurer";
 
 const COLUMNS: SheetColumn[] = [
@@ -79,8 +79,10 @@ export function InsurerOverview({ onOpen }: { onOpen: (view: ViewId) => void }) 
   const checks = useMemo(() => spec.outputChecks(results, quote), [spec, results, quote]);
   const failed = checks.filter((check) => !check.ok);
   const passed = checks.filter((check) => check.ok);
-  const warnings = company.warnings.filter((warning) => warning.severity === "warning");
-  const info = company.warnings.filter((warning) => warning.severity === "info" && !warning.code.endsWith("-not-possible"));
+  const used = company.warnings.filter(insurerWarning);
+  const leftOut = company.warnings.length - used.length;
+  const warnings = used.filter((warning) => warning.severity === "warning");
+  const info = used.filter((warning) => warning.severity === "info" && !warning.code.endsWith("-not-possible"));
   const review = coverage?.review ?? null;
   const count = failed.length + warnings.length + info.length + notes.length + results.notes.length + (review ? 1 : 0) + (results.headline.fellBack ? 1 : 0);
   const f = results.figures;
@@ -181,6 +183,12 @@ export function InsurerOverview({ onOpen }: { onOpen: (view: ViewId) => void }) 
               </li>
             ))}
           </ul>
+          {leftOut > 0 && (
+            <p className="mt-3 max-w-[78ch] text-ink-2">
+              {leftOut} {leftOut === 1 ? "check" : "checks"} on statement lines an insurer&rsquo;s value does not use (current assets and liabilities, cost of revenue, operating income, debt and the like) {leftOut === 1 ? "is" : "are"} not
+              shown.
+            </p>
+          )}
           {info.length > 0 && (
             <details className="mt-3 max-w-[78ch]">
               <summary className="cursor-pointer font-semibold">
