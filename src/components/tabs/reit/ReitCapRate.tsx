@@ -5,7 +5,7 @@ import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice } from "@/components/ui/Notice";
 import { PageIndex } from "@/components/ui/PageIndex";
 import { Sheet } from "@/components/ui/Sheet";
-import { moneyUnit, percent, perShare, priceAttribution } from "@/workspace/format";
+import { money, moneyUnit, percent, perShare, priceAttribution } from "@/workspace/format";
 import { evGrid } from "@/engines/reit";
 import { capRateColumns, evGridColumns, evGridRows, gridRows, impliedCapRateRows, LADDER_COLUMNS, ladderRows, leverageRows } from "./navTables";
 import { useReit } from "./useReit";
@@ -77,7 +77,7 @@ export function ReitCapRate() {
       <Exhibit
         lead
         title={title}
-        description="What the share price pays for the operating properties once everything else on the balance sheet is counted, and the yield that is on in-place NOI."
+        description="A cap rate is net operating income (NOI, rent less property costs) ÷ what is paid for the properties: the yield a buyer accepts. This is what the share price pays for the operating properties once everything else on the balance sheet is counted, and the yield that is on in-place NOI."
         source={source}
       >
         <div className="max-w-[44rem]">
@@ -92,7 +92,7 @@ export function ReitCapRate() {
           description={`EV/EBITDA leads this REIT's value. Value per share and unit at a turn or two either side of the peers' median multiple, ${now.ev.median.toFixed(1)}x, and with EBITDA for real estate 5% lower or higher. ${results.evToEbitdaPeers.note}`}
           source={source}
         >
-          <Sheet id="caprate-ev" caption="Value per share by EV/EBITDA multiple and EBITDA" columns={evGridColumns(now.ev)} rows={now.evRows} previousRows={before?.evRows ?? undefined} />
+          <Sheet id="caprate-ev" caption="Value per share by EV/EBITDA multiple and EBITDA" unit={`${money()} per share`} columns={evGridColumns(now.ev)} rows={now.evRows} previousRows={before?.evRows ?? undefined} />
         </Exhibit>
       )}
 
@@ -116,7 +116,7 @@ export function ReitCapRate() {
             <Notice tone="warning">{valuation.nav.reason}</Notice>
           </div>
         )}
-        <Sheet id="caprate-grid" caption="Net asset value per share by cap rate and NOI growth" columns={capRateColumns(grid.capRates, settings.capRate)} rows={now.grid} previousRows={before?.grid} />
+        <Sheet id="caprate-grid" caption="Net asset value per share by cap rate and NOI growth" unit={`${money()} per share`} columns={capRateColumns(grid.capRates, settings.capRate)} rows={now.grid} previousRows={before?.grid} />
       </Exhibit>
 
       <div className="grid grid-cols-2 gap-x-8 max-[82.5rem]:grid-cols-1">

@@ -6,7 +6,7 @@ import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice, TextButton } from "@/components/ui/Notice";
 import { PageIndex } from "@/components/ui/PageIndex";
 import { Sheet } from "@/components/ui/Sheet";
-import { longDate, moneyUnit, percent, perShare, priceAttribution, priceName } from "@/workspace/format";
+import { longDate, money, moneyUnit, percent, perShare, priceAttribution, priceName } from "@/workspace/format";
 import {
   ASSUMPTION_COLUMNS,
   assumptionRows,
@@ -19,8 +19,14 @@ import {
   NAV_FIELDS,
   navBuildRows,
   navResultRows,
+  phoneDdmKeys,
+  withColumns,
 } from "./navTables";
-import { useReit } from "./useReit";
+import { usePhone, useReit } from "./useReit";
+
+/** What net asset value and a cap rate are, said once at the head of the tab. */
+const NAV_TERMS =
+  "Net asset value (NAV) is what the properties are worth at a cap rate (the yield on net operating income, NOI, rent less property costs, that a buyer accepts), plus other assets, less debt and everything that ranks ahead of the common shares.";
 
 /** The value tab: net asset value, built from NOI to a value per share, with the FFO dividend discount beside it. */
 export function ReitNav() {
@@ -40,6 +46,11 @@ export function ReitNav() {
     return { now: tables(results), before: previousResults ? tables(previousResults) : null };
   }, [results, previousResults, quote, company, fieldNotes, set]);
   const { now, before } = build;
+  // On a phone the dividend discount's years are cut to the first, the last and the terminal value.
+  const phone = usePhone();
+  const ddmKeys = phone ? phoneDdmKeys(results) : ddmColumns(results).map((column) => column.key);
+  const ddmTable = withColumns(ddmColumns(results), now.ddm, ddmKeys);
+  const ddmBefore = before ? withColumns(ddmColumns(results), before.ddm, ddmKeys).rows : undefined;
   const navAssumptions = useMemo(() => assumptionRows(NAV_FIELDS, settings, defaultSettings, fieldNotes, set), [settings, defaultSettings, fieldNotes, set]);
   const ddmAssumptions = useMemo(() => assumptionRows(DDM_FIELDS, settings, defaultSettings, fieldNotes, set), [settings, defaultSettings, fieldNotes, set]);
 
@@ -72,7 +83,7 @@ export function ReitNav() {
       <Exhibit
         lead
         title={title}
-        description={leads ? `The headline uses ${results.headline.method.charAt(0).toLowerCase()}${results.headline.method.slice(1)}.` : `The headline uses ${results.headline.method.toLowerCase()}; net asset value is shown beside it.`}
+        description={`${leads ? `The headline uses ${results.headline.method.charAt(0).toLowerCase()}${results.headline.method.slice(1)}.` : `The headline uses ${results.headline.method.toLowerCase()}; net asset value is shown beside it.`} ${NAV_TERMS}`}
         source={`Source: model output on the settings below.${quote ? ` ${priceAttribution(quote)}` : ""}`}
       >
         {!nav.ok && (
@@ -132,13 +143,14 @@ export function ReitNav() {
         </div>
         {ddm.ok && (
           <div className="mt-4">
-            <Sheet startAtEnd compact id="nav-ddm-years" caption="Dividend discount by year" columns={ddmColumns(results)} rows={now.ddm} previousRows={before?.ddm} />
+            {phone && results.valuation.dividendDiscount.years.length > 2 && <p className="mb-2 text-note text-ink-3">On a phone the table shows the first and last forecast years and the terminal value.</p>}
+            <Sheet startAtEnd compact id="nav-ddm-years" caption="Dividend discount by year" unit={`${money()} per share`} columns={ddmTable.columns} rows={ddmTable.rows} previousRows={ddmBefore} />
           </div>
         )}
       </Exhibit>
 
       <Exhibit id="nav-cap-rate" title={stripTitle} description="Net asset value per share at the cap rate in use and a quarter and half point either side, with the price against each. The heavier column is the cap rate in use." source={modelSource}>
-        <Sheet id="nav-cap-rate" caption="Net asset value by cap rate" columns={capRateColumns(strip.map((point) => point.capRate), settings.capRate)} rows={now.strip} previousRows={before?.strip} />
+        <Sheet id="nav-cap-rate" caption="Net asset value by cap rate" unit={`${money()} per share`} columns={capRateColumns(strip.map((point) => point.capRate), settings.capRate)} rows={now.strip} previousRows={before?.strip} />
       </Exhibit>
     </>
   );

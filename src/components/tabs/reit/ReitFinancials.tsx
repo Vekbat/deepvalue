@@ -10,7 +10,11 @@ import { longDate, moneyUnit, percent, perShare } from "@/workspace/format";
 import { statementTables } from "@/workspace/tables/statements";
 import { NOT_A_REIT_STATEMENT_WORDS, reitLineColumns, reitLineRows, reitStatementRows } from "./lines";
 import { reitPeriods, type ReitPeriodView } from "./periods";
-import { useReit } from "./useReit";
+import { withColumns } from "./navTables";
+import { usePhone, useReit } from "./useReit";
+
+/** The periods the REIT lines show on a phone. */
+const PHONE_PERIODS = 3;
 
 /** Notes that may quote an XBRL tag name, one long word: let it break rather than push the page wider on a phone. */
 const breakable = (notes: ExhibitNote[] | undefined): ExhibitNote[] | undefined =>
@@ -20,7 +24,13 @@ export function ReitFinancials() {
   const { company, settings, sources, results } = useReit();
   const [view, setView] = useState<ReitPeriodView>("annual");
   const periods = useMemo(() => reitPeriods(company, view), [company, view]);
-  const lines = useMemo(() => ({ columns: reitLineColumns(periods), rows: reitLineRows(company, periods, settings.recurringCapexShare) }), [company, periods, settings.recurringCapexShare]);
+  // On a phone the REIT lines (the FFO and AFFO build-ups) show the latest three periods, no wider than KO's DCF table.
+  const phone = usePhone();
+  const lines = useMemo(() => {
+    const columns = reitLineColumns(periods);
+    const rows = reitLineRows(company, periods, settings.recurringCapexShare);
+    return phone ? withColumns(columns, rows, columns.slice(-PHONE_PERIODS).map((column) => column.key)) : { columns, rows };
+  }, [company, periods, settings.recurringCapexShare, phone]);
   const statements = useMemo(() => {
     const caveats = caveatsFor(company, []);
     const built = statementTables(company, view, caveats);
@@ -87,7 +97,7 @@ export function ReitFinancials() {
       <Exhibit
         lead
         title={linesTitle}
-        description={`The lines a REIT is valued on: NOI from rental revenue, FFO from net income on the Nareit definition, and an approximate AFFO from FFO.${noiMargin !== null ? ` NOI is ${percent(noiMargin)} of rental revenue in the latest period.` : ""}`}
+        description={`The lines a REIT is valued on: net operating income (NOI, rent less property costs) from rental revenue, funds from operations (FFO, net income with real estate depreciation and gains on sale taken out) on the Nareit definition, and an approximate adjusted FFO (AFFO, FFO less straight-line rent and recurring capital expenditure).${noiMargin !== null ? ` NOI is ${percent(noiMargin)} of rental revenue in the latest period.` : ""}`}
         actions={toggle}
         source={sourceLine}
       >
@@ -100,6 +110,7 @@ export function ReitFinancials() {
                 <Notice tone="warning">FFO cannot be derived for the latest period: {ffo.reason}</Notice>
               </div>
             )}
+            {phone && periods.length > PHONE_PERIODS && <p className="mb-2 text-note text-ink-3">On a phone the table shows the latest {PHONE_PERIODS} periods; a wider screen shows all {periods.length}.</p>}
             <Sheet startAtEnd id={`reit-lines-${view}`} caption="REIT lines: NOI, FFO and AFFO" unit={moneyUnit()} columns={lines.columns} rows={lines.rows} />
           </>
         )}

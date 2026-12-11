@@ -305,6 +305,19 @@ export function ddmColumns(results: ReitResults): SheetColumn[] {
   return [...results.valuation.dividendDiscount.years.map((year) => ({ key: `y${year.year}`, label: `Year ${year.year}`, projected: true })), { key: "terminal", label: "Terminal", projected: true }];
 }
 
+/** The dividend discount's columns on a phone: the first and last forecast years and the terminal value. */
+export function phoneDdmKeys(results: ReitResults): string[] {
+  const years = results.valuation.dividendDiscount.years;
+  if (years.length === 0) return ["terminal"];
+  return [...new Set([`y${years[0]!.year}`, `y${years.at(-1)!.year}`]), "terminal"];
+}
+
+/** A table cut to some of its columns, in their order, the rows' cells with them. */
+export function withColumns(columns: SheetColumn[], rows: SheetRow[], keys: string[]): { columns: SheetColumn[]; rows: SheetRow[] } {
+  const keep = columns.map((column, i) => (keys.includes(column.key) ? i : -1)).filter((i) => i >= 0);
+  return { columns: keep.map((i) => columns[i]!), rows: rows.map((row) => (row.cells ? { ...row, cells: keep.map((i) => row.cells![i] ?? null) } : row)) };
+}
+
 export function ddmRows(results: ReitResults): SheetRow[] {
   const ddm = results.valuation.dividendDiscount;
   const { settings, valuation } = results;

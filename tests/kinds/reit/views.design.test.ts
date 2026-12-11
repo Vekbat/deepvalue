@@ -157,3 +157,17 @@ describe("the deal and peer tables' words", () => {
     expect(labels).toContain("Dividend yield, on dividends declared");
   });
 });
+
+describe("the dividend discount on a phone", () => {
+  it("keeps the first and last forecast years and the terminal value, every row's cells with them", async () => {
+    const { ddmColumns, ddmRows, phoneDdmKeys, withColumns } = await import("@/components/tabs/reit/navTables");
+    const { results } = await openReit("SPG");
+    const years = results.valuation.dividendDiscount.years;
+    expect(years.length).toBeGreaterThan(2);
+    const table = withColumns(ddmColumns(results), ddmRows(results), phoneDdmKeys(results));
+    expect(table.columns.map((column) => column.label)).toEqual([`Year ${years[0]!.year}`, `Year ${years.at(-1)!.year}`, "Terminal"]);
+    for (const row of table.rows) if (row.cells) expect(row.cells).toHaveLength(3);
+    const full = ddmRows(results).find((row) => row.key === "dividend")!.cells!;
+    expect(table.rows.find((row) => row.key === "dividend")!.cells!.at(-1)).toEqual(full.at(-1));
+  });
+});

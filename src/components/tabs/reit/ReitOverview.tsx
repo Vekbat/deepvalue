@@ -98,6 +98,16 @@ export function ReitOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
         }
         source={`Source: model output on the settings in each tab.${quote ? ` ${priceAttribution(quote)}` : ""}`}
       >
+        {/* The lead description, which says what the short forms mean, is not shown on a phone: the words fold here instead. */}
+        <details className="group mb-3 min-[40rem]:hidden">
+          <summary className="cursor-pointer list-none font-semibold text-ink-2">
+            What NOI, FFO, AFFO, NAV and a cap rate are
+            <ChevronRight aria-hidden size={13} strokeWidth={1.75} className="ml-0.5 inline-block align-[-2px] transition-transform group-open:rotate-90" />
+          </summary>
+          <p className="mt-1 max-w-[62ch] text-ink-2">
+            {REIT_TERMS}
+          </p>
+        </details>
         {head.fellBack && (
           <div className="mb-3">
             <Notice tone="warning">{head.fellBack}</Notice>
