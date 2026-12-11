@@ -11,7 +11,7 @@
 // =============================================================================
 
 import { BASIS_WORDS, CAPITAL_WORDS, capitalize } from "@/components/tabs/insurer/cells";
-import { compsImpliedRows, IMPLIED_COLUMNS, insurerLinesTable, insurerWarning, memoRows, PEER_COLUMNS, peerTableRows } from "@/components/tabs/insurer/tables";
+import { compsImpliedRows, IMPLIED_COLUMNS, insurerLinesTable, insurerWarning, PEER_COLUMNS, peerTableRows } from "@/components/tabs/insurer/tables";
 import { capitalPositionRows, capitalRuleTable, investmentTable, payoutRows, POSITION_COLUMN, STATED_COLUMNS, statedRatioRows, underwritingTable } from "@/components/tabs/insurer/underwritingTables";
 import { buildUpTable, SUMMARY_COLUMN } from "@/components/tabs/insurer/valueTables";
 import type { CompanyFinancials } from "@/data/model";
@@ -320,14 +320,16 @@ function buildNotes(input: InsurerWorkbookInput): SheetModel {
   row += 2;
   section(sheet, row, "The facts a memo is written from", 2);
   row += 1;
-  for (const fact of memoRows(insurerSpec.memoFacts(results, company, quote))) {
-    if (!fact.cells) {
-      setValue(sheet, `A${row}`, fact.label, { role: "subtitle", bold: true });
-    } else {
-      label(sheet, row, fact.label);
-      setValue(sheet, `B${row}`, fact.cells[0]?.display ?? "—", { role: "label", wrap: true });
-    }
+  // Every fact, figures and sentences alike, by group: the page sets the sentences apart, the workbook has the room.
+  const facts = insurerSpec.memoFacts(results, company, quote);
+  for (const group of [...new Set(facts.map((fact) => fact.group))]) {
+    setValue(sheet, `A${row}`, group, { role: "subtitle", bold: true });
     row += 1;
+    for (const fact of facts.filter((f) => f.group === group)) {
+      label(sheet, row, fact.label);
+      setValue(sheet, `B${row}`, fact.value, { role: "label", wrap: true });
+      row += 1;
+    }
   }
   row += 1;
   section(sheet, row, "Checks on the value", 2);
