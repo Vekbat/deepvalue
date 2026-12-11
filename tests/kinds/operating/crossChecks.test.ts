@@ -149,12 +149,15 @@ describe("the captives' sum of the parts", () => {
     const mult = view.multiple;
     expect(mult.kind).toBe("indicative");
     expect(mult.dominated).toBe(true);
-    expect(mult.exCaptiveMedian).toBe(5.69);
+    // BorgWarner's claims at the Dec 8 close, its minority interest valued as an in-index peer's is (1,839m, not the 195m of book
+    // the unpriced capture kept), put its EV / EBITDA at 5.89x, not 5.69x.
+    expect(mult.exCaptiveMedian).toBe(5.89);
     expect(mult.value).toBe(captiveFiguresFor("GM")!.multiple.eligible[0]!.evEbitda);
     expect(mult.basis).toMatch(/one peer, indicative/);
     expect(mult.basis).toMatch(/Auto & Truck figure, 47\.76x .* is not used: it is more than 2 times the median/);
     expect(mult.basis).toMatch(/TSLA \(147\.62x\), which is priced on growth beyond making cars/);
-    expect(mult.basis).toMatch(/APTV \(3\.59x\), which is not an automaker/);
+    // Aptiv's claims no longer capitalise the earlier minority profit of an interest its latest balance sheet no longer carries (3.59x to 3.51x).
+    expect(mult.basis).toMatch(/APTV \(3\.51x\), which is not an automaker/);
     expect(mult.range.map((r) => r.label)).toEqual(expect.arrayContaining(["F without its finance arm", "Damodaran Auto Parts", "Starting peers less finance arms, median"]));
     expect(mult.range.map((r) => r.label)).not.toContain("Damodaran Auto & Truck");
     // The 8.1bn of restructuring and impairment the models add back, named, and the view on filed EBITDA as a sensitivity.

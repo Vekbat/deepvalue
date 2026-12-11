@@ -21,7 +21,9 @@ const open = async (ticker: string) => {
 describe("the rating floor (item 1)", () => {
   it("rates DuPont Baa2/BBB on its last twelve months' EBITDA cover, after the Qnity spin-off cut its debt", async () => {
     const { data } = await open("DD");
-    expect(data.defaults.dcf.creditRating).toMatchObject({ rating: "Baa2/BBB", cappedFrom: "B2/B", ebitdaCoverPeriod: "the last twelve months" });
+    // The year's cover before the floor rose a notch (B2/B to B1/B+) when DuPont's first quarter of 2025 restructuring of 39m was
+    // placed inside operating income by the statements' cost lines, and so added back to that year's EBITDA (adjustments.ts).
+    expect(data.defaults.dcf.creditRating).toMatchObject({ rating: "Baa2/BBB", cappedFrom: "B1/B+", ebitdaCoverPeriod: "the last twelve months" });
     expect(data.defaults.dcf.creditRating?.ebitdaCover).toBeGreaterThan(8);
   });
 

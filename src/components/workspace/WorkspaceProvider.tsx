@@ -22,6 +22,7 @@ import { setDisplayCurrency } from "@/workspace/format";
 import { peerSources } from "@/workspace/peerSources";
 import { compsFor, precedentsFor, type CompsView, type PeerData } from "@/workspace/relative";
 import type { CompanyLens } from "@/workspace/lens";
+import { headlineOn } from "@/workspace/headlineBand";
 import { liveReview } from "@/workspace/review";
 import { createWorkspaceStore, type WorkspaceState, type WorkspaceStore } from "@/workspace/store";
 import { clearSession, KEPT_KEYS, readSession, writeSession } from "@/workspace/session";
@@ -284,8 +285,13 @@ export function WorkspaceProvider({
     [inputs, data.defaults],
   );
   const lens = useMemo(
-    () => (data.lens ? liveReview(data.lens, edited, financials, results, quote, data.fieldNotes, data.company.warnings) : undefined),
-    [data.lens, data.fieldNotes, data.company.warnings, edited, financials, results, quote],
+    () =>
+      data.lens
+        ? liveReview(data.lens, edited, financials, results, quote, data.fieldNotes, data.company.warnings, (lensNow) =>
+            headlineOn(lensNow, { financials, results, comps, subject, price: quote?.price ?? null, investmentsAsCash: inputs.investmentsAsCash }),
+          )
+        : undefined,
+    [data.lens, data.fieldNotes, data.company.warnings, edited, financials, results, quote, comps, subject, inputs.investmentsAsCash],
   );
 
   const value = useMemo(

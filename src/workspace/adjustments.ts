@@ -56,7 +56,7 @@ export interface EbitdaAdjustments {
    * and so are not added back: each quarter, the amount in $ millions, and its operating margin as filed, with the
    * charges added back, and the other quarters' median.
    */
-  outsideOperatingIncome?: { date: string; amount: number; margin: number; withCharges: number; typical: number }[];
+  outsideOperatingIncome?: { date: string; amount: number; margin: number; withCharges: number; typical: number; basis?: ChargePlacementBasis }[];
   /**
    * Quarters in the last twelve months whose operating margin, one-off items out, jumped to more than one and a half
    * times the other quarters' median with no gain the filings tag: the part above the median, in $ millions, is taken
@@ -162,6 +162,9 @@ export const OUTSIDE_MARGIN_GAP = 0.25;
 /** ...while its margin as filed is no more than this above that median: the charges, not a gain, make the gap. */
 const FILED_MARGIN_SLACK = 0.1;
 
+/** How a charge's place relative to operating income was settled: by the statements' own lines, or estimated from the margins. */
+export type ChargePlacementBasis = "filed" | "estimated";
+
 /** A quarter whose restructuring or impairment charges its operating income did not bear, in dollars. */
 export interface ChargeOutsideOperatingIncome {
   date: string;
@@ -172,50 +175,186 @@ export interface ChargeOutsideOperatingIncome {
   withCharges: number;
   /** The median of the other quarters' operating margins, one-off items out. */
   typical: number;
+  /** "filed": the statements' lines place the charge below operating income. "estimated": the margins do, for want of those lines. */
+  basis: ChargePlacementBasis;
 }
 
+const DAY = 86_400_000;
+
 /**
- * The quarters whose charges were taken below operating income: added back, they would lift the quarter's operating
- * margin more than 25 points above the other quarters' median, from a margin as filed no more than 10 points above it.
- * A charge inside operating income leaves it depressed, and adding it back returns the margin to the usual; one
- * presented below it (Trimble's 562m goodwill impairment in the second quarter of 2026, a non-operating line in its
- * 10-Q filed 2026-08-12, beside operating income of 132m on revenue of 972m) would add back to EBITDA a cost EBITDA
- * never carried. What is left out is the part of the charges above what returns the quarter to the median margin
- * (impairments first), so a charge the quarter did bear is still added back. Needs four other quarters to compare with.
+ * ONE CHARGE TAGGED TWICE. A filing may tag one charge under both a restructuring and an impairment name: Intel's first
+ * quarter of 2026 gives RestructuringCharges and AssetImpairmentCharges the same 3,965m (the charge held 3.9bn of goodwill
+ * impairment). Two separate charges are not equal to the dollar, so figures equal within half a percent are one charge,
+ * and it is counted once, as the impairment: it leaves the restructuring line, as the write-downs filed inside a
+ * restructuring charge do (restructuringWriteDowns). The fiscal years and the last twelve months settle the quarters'
+ * ties too, since their lines are sums of quarters (Intel's twelve months: 4,073m and 4,051m, two quarters tied).
  */
-export function chargesOutsideOperatingIncome(financials: HistoricalFinancials): ChargeOutsideOperatingIncome[] {
+const SAME_CHARGE = 0.005;
+/** ...or within this many dollars, for a charge filed in thousands. */
+const SAME_CHARGE_FLOOR = 50_000;
+const sameCharge = (a: number, b: number): boolean => a > 0 && b > 0 && Math.abs(a - b) <= Math.max(SAME_CHARGE * Math.max(a, b), SAME_CHARGE_FLOOR);
+/** The charge a period tags under both names, in dollars. */
+const taggedTwice = (income: IncomeStatement): number => {
+  const restructuring = value(income.restructuringCharges);
+  const impairment = value(income.impairmentCharges);
+  return sameCharge(restructuring, impairment) ? Math.min(restructuring, impairment) : 0;
+};
+
+const settledCache = new WeakMap<HistoricalFinancials, HistoricalFinancials>();
+
+/**
+ * The statements with every charge tagged under both names counted once (see above). The same object when none is.
+ * Exported for its tests.
+ */
+export function settleOverlappingCharges(financials: HistoricalFinancials): HistoricalFinancials {
+  const cached = settledCache.get(financials);
+  if (cached) return cached;
+  const quarters = financials.quarterly.incomeStatements;
+  const tied = new Map(quarters.map((q) => [q, taggedTwice(q)]));
+  let changed = false;
+  const settle = (income: IncomeStatement, within: boolean): IncomeStatement => {
+    const sums = within
+      ? quarters.filter((q) => q.date <= income.date && Date.parse(income.date) - Date.parse(q.date) < 350 * DAY).reduce((a, q) => a + tied.get(q)!, 0)
+      : 0;
+    const overlap = Math.min(Math.max(taggedTwice(income), sums), Math.max(value(income.restructuringCharges), 0));
+    if (!(overlap > 0)) return income;
+    changed = true;
+    return { ...income, restructuringCharges: value(income.restructuringCharges) - overlap };
+  };
+  const settled: HistoricalFinancials = {
+    ...financials,
+    annual: { ...financials.annual, incomeStatements: financials.annual.incomeStatements.map((i) => settle(i, true)) },
+    quarterly: { ...financials.quarterly, incomeStatements: quarters.map((q) => settle(q, false)) },
+    ltm: { ...financials.ltm, incomeStatement: financials.ltm.incomeStatement ? settle(financials.ltm.incomeStatement, true) : financials.ltm.incomeStatement },
+  };
+  const result = changed ? settled : financials;
+  settledCache.set(financials, result);
+  settledCache.set(result, result);
+  return result;
+}
+
+/** A charge fits a line's room when the room holds at least this share of it (the rest being rounding and offsetting items). */
+const PLACEMENT_FIT = 0.9;
+
+/** The operating costs a quarter's operating income bore beyond its cost of revenue, R&D and SG&A, in dollars; null where those lines are not filed. */
+function unnamedOperatingCosts(q: IncomeStatement): number | null {
+  const cost = finiteOrNull(q.costOfRevenue);
+  const selling = finiteOrNull(q.sellingGeneralAndAdministrativeExpenses);
+  if (cost === null || selling === null) return null;
+  return q.revenue! - q.operatingIncome! - cost - selling - value(q.researchAndDevelopmentExpenses);
+}
+
+/** What the quarter's pre-tax income bore below operating income, interest aside, in dollars (a cost positive); null without pre-tax income. */
+function costsBelowOperatingIncome(q: IncomeStatement): number | null {
+  const pretax = finiteOrNull(q.incomeBeforeTax);
+  if (pretax === null) return null;
+  // Interest expense filled from the net figure has interest income in it already.
+  return q.operatingIncome! - pretax - value(q.interestExpense) + (q.interestExpenseNet ? 0 : value(q.interestIncome));
+}
+
+type Placement = "inside" | "below" | "unresolved";
+
+/**
+ * Where one charge of a quarter sits, from the statements' own lines. Inside operating income, it is one of the operating
+ * costs: the costs left once cost of revenue, R&D and SG&A are named (`room`) hold it. Below, it is in the pre-tax
+ * income's costs beyond operating income and interest (`outside`), and the operating costs cannot hold it. Both lines
+ * must agree: where they do not (an impairment filed inside cost of revenue, an offsetting gain below) the placement is
+ * unresolved, and the margin test below takes it.
+ */
+function placement(amount: number, room: number | null, outside: number | null): Placement {
+  const fits = (x: number | null): boolean | null => (x === null ? null : x >= PLACEMENT_FIT * amount);
+  const inside = fits(room);
+  const below = fits(outside);
+  if (inside === false && below === true) return "below";
+  if (inside === true && below === false) return "inside";
+  return "unresolved";
+}
+
+/** Where a quarter's impairment and restructuring sit (the impairment first, then the restructuring in what is left). */
+function chargePlacements(q: IncomeStatement): { impairment: Placement; restructuring: Placement } {
+  const impairment = Math.max(value(q.impairmentCharges), 0);
+  const restructuring = Math.max(value(q.restructuringCharges), 0);
+  const room = unnamedOperatingCosts(q);
+  const outside = costsBelowOperatingIncome(q);
+  const forImpairment = impairment > 0 ? placement(impairment, room, outside) : "unresolved";
+  const left = (amount: number | null, taken: boolean): number | null => (amount === null ? null : taken ? amount - impairment : amount);
+  const forRestructuring =
+    restructuring > 0
+      ? placement(restructuring, left(room, forImpairment === "inside"), left(outside, forImpairment === "below"))
+      : "unresolved";
+  return { impairment: forImpairment, restructuring: forRestructuring };
+}
+
+/** A quarter's operating margin and the median of the other quarters'. */
+const medianMargin = (margins: number[]): number => {
+  const sorted = [...margins].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+};
+
+/**
+ * The quarters whose charges were taken below operating income, and so are not added back. A margin screen finds the
+ * candidates: added back, the charges would lift the quarter's operating margin more than 25 points above the other
+ * quarters' median, from a margin as filed no more than 10 points above it. A charge inside operating income leaves it
+ * depressed, and adding it back returns the margin to the usual; one presented below it would add back to EBITDA a cost
+ * EBITDA never carried. The statements then settle where each charge sits (chargePlacements: the filed cost lines and
+ * pre-tax income tie to the charge inside or below operating income). Trimble's 562m goodwill impairment in the second
+ * quarter of 2026, a non-operating line in its 10-Q filed 2026-08-12 beside operating income of 132m on revenue of 972m,
+ * is the whole of the cost left between operating and pre-tax income, and its operating costs hold only 40m beyond cost of
+ * revenue, R&D and SG&A: below, and all of it left out. What the lines leave unresolved (a filing without them) is
+ * estimated from the margin: the part of the charges above what returns the quarter to the median margin is left out
+ * (impairments first), so a charge the quarter did bear is still added back, and the estimate says so (`basis`).
+ * The screen needs four other quarters to compare with.
+ */
+export function chargesOutsideOperatingIncome(input: HistoricalFinancials): ChargeOutsideOperatingIncome[] {
+  const financials = settleOverlappingCharges(input);
   const quarters = financials.quarterly.incomeStatements.filter(
     (q) => typeof q.revenue === "number" && q.revenue > 0 && typeof q.operatingIncome === "number" && Number.isFinite(q.operatingIncome),
   );
-  const charges = (q: IncomeStatement): number => Math.max(value(q.restructuringCharges), 0) + Math.max(value(q.impairmentCharges), 0);
   const adjustedMargin = (q: IncomeStatement): number => (q.operatingIncome! + oneOffs(q, quarters)) / q.revenue!;
   const found: ChargeOutsideOperatingIncome[] = [];
   for (const quarter of quarters) {
-    const charge = charges(quarter);
+    const impairment = Math.max(value(quarter.impairmentCharges), 0);
+    const restructuring = Math.max(value(quarter.restructuringCharges), 0);
+    const charge = impairment + restructuring;
     if (!(charge > 0)) continue;
-    const others = quarters.filter((q) => q !== quarter).map(adjustedMargin).sort((a, b) => a - b);
+    const others = quarters.filter((q) => q !== quarter).map(adjustedMargin);
     if (others.length < 4) continue;
-    const mid = Math.floor(others.length / 2);
-    const typical = others.length % 2 ? others[mid]! : (others[mid - 1]! + others[mid]!) / 2;
+    const typical = medianMargin(others);
     const margin = quarter.operatingIncome! / quarter.revenue!;
     const withCharges = (quarter.operatingIncome! + charge) / quarter.revenue!;
+    // The margins only screen for a charge large enough to matter; the statements' lines then say where it sits.
     if (withCharges <= typical + OUTSIDE_MARGIN_GAP || margin > typical + FILED_MARGIN_SLACK) continue;
-    // The quarter bore what brings it back to the median margin; the rest was taken below operating income.
-    const outside = Math.min(charge, quarter.operatingIncome! + charge - typical * quarter.revenue!);
-    const impairment = Math.min(Math.max(value(quarter.impairmentCharges), 0), outside);
+    const where = chargePlacements(quarter);
+    const below = { impairment: where.impairment === "below" ? impairment : 0, restructuring: where.restructuring === "below" ? restructuring : 0 };
+    const unresolvedImpairment = where.impairment === "unresolved" ? impairment : 0;
+    const unresolvedRestructuring = where.restructuring === "unresolved" ? restructuring : 0;
+    const unresolved = unresolvedImpairment + unresolvedRestructuring;
+    // What is not below operating income, or not known to be, is in the filed margin or estimated from it: the quarter bore
+    // what brings it back to the median margin, and the rest was taken below it (impairments first).
+    let estimated = { impairment: 0, restructuring: 0 };
+    if (unresolved > 0) {
+      const base = quarter.operatingIncome! + charge - below.impairment - below.restructuring - unresolved;
+      if ((base + unresolved) / quarter.revenue! > typical + OUTSIDE_MARGIN_GAP) {
+        const outside = Math.min(unresolved, base + unresolved - typical * quarter.revenue!);
+        const part = Math.min(unresolvedImpairment, outside);
+        estimated = { impairment: part, restructuring: outside - part };
+      }
+    }
+    const total = below.impairment + below.restructuring + estimated.impairment + estimated.restructuring;
+    if (!(total > 0)) continue;
     found.push({
       date: quarter.date,
-      restructuring: outside - impairment,
-      impairment,
+      restructuring: below.restructuring + estimated.restructuring,
+      impairment: below.impairment + estimated.impairment,
       margin,
       withCharges,
       typical,
+      basis: estimated.impairment + estimated.restructuring > 0 ? "estimated" : "filed",
     });
   }
   return found;
 }
-
-const DAY = 86_400_000;
 
 /** A quarter's operating margin, one-off items out, above this multiple of the other quarters' median... */
 export const SPIKE_MARGIN_MULTIPLE = 1.5;
@@ -242,7 +381,8 @@ export interface UpsideQuarter {
  * from a run of about 380m; Medtronic's 2.0bn gain on separating MiniMed in its second quarter of fiscal 2027). The part
  * of operating income above the median margin is the one-off. Needs four other quarters to compare with.
  */
-export function upsideQuarters(financials: HistoricalFinancials): UpsideQuarter[] {
+export function upsideQuarters(input: HistoricalFinancials): UpsideQuarter[] {
+  const financials = settleOverlappingCharges(input);
   const quarters = financials.quarterly.incomeStatements.filter(
     (q) => typeof q.revenue === "number" && q.revenue > 0 && typeof q.operatingIncome === "number" && Number.isFinite(q.operatingIncome),
   );
@@ -400,10 +540,12 @@ const medianOf = (values: number[]): number => {
  * does not recur, or with fewer than four fiscal years to judge it by.
  */
 export function recurringCharge(
-  financials: HistoricalFinancials,
+  input: HistoricalFinancials,
   line: RecurringLine,
-  outside: ChargeOutsideOperatingIncome[] = chargesOutsideOperatingIncome(financials),
+  outsideCharges?: ChargeOutsideOperatingIncome[],
 ): RecurringCharge | null {
+  const financials = settleOverlappingCharges(input);
+  const outside = outsideCharges ?? chargesOutsideOperatingIncome(financials);
   const years = financials.annual.incomeStatements.slice(-RECURRING_CHARGE_RULE.years);
   const floor = scaled("recurrenceMateriality", RECURRING_CHARGE_RULE.materiality);
   const booked = years
@@ -434,7 +576,8 @@ function chargesAddedBack(borne: Charges, recurring: Recurring): Charges {
 }
 
 /** The starting adjustments: the company's own filed figures for the last twelve months. */
-export function defaultEbitdaAdjustments(financials: HistoricalFinancials, rules: AdjustmentRules = {}): EbitdaAdjustments {
+export function defaultEbitdaAdjustments(input: HistoricalFinancials, rules: AdjustmentRules = {}): EbitdaAdjustments {
+  const financials = settleOverlappingCharges(input);
   const income = financials.ltm.incomeStatement ?? latest(financials.annual.incomeStatements);
   if (!income) return NO_ADJUSTMENTS;
   const lease = leaseCosts(income);
@@ -461,7 +604,7 @@ export function defaultEbitdaAdjustments(financials: HistoricalFinancials, rules
       ? {
           outsideOperatingIncome: outside
             .filter((q) => q.date <= income.date && Date.parse(income.date) - Date.parse(q.date) < 350 * DAY)
-            .map((q) => ({ date: q.date, amount: (q.restructuring + q.impairment) / MILLION, margin: q.margin, withCharges: q.withCharges, typical: q.typical })),
+            .map((q) => ({ date: q.date, amount: (q.restructuring + q.impairment) / MILLION, margin: q.margin, withCharges: q.withCharges, typical: q.typical, basis: q.basis })),
         }
       : {}),
     ...(recurringShown.length
@@ -552,9 +695,10 @@ function filedChange(
  * The statements every model reads, with EBITDA and operating income adjusted.
  * Returns the same object when nothing changes, so results computed on it are reused.
  */
-export function adjustedFinancials(financials: HistoricalFinancials, adjustments: EbitdaAdjustments, rules: AdjustmentRules = {}): HistoricalFinancials {
+export function adjustedFinancials(input: HistoricalFinancials, adjustments: EbitdaAdjustments, rules: AdjustmentRules = {}): HistoricalFinancials {
+  const financials = settleOverlappingCharges(input);
   const acquired = acquiredEbitda(adjustments) * MILLION;
-  if (!adjustments.apply && acquired === 0) return financials;
+  if (!adjustments.apply && acquired === 0) return input;
   const withLeases = adjustments.apply && adjustments.leaseCosts > 0;
   const none: PeriodChange = { ebitda: 0, operatingIncome: 0, depreciation: 0, interest: 0 };
 
@@ -569,7 +713,7 @@ export function adjustedFinancials(financials: HistoricalFinancials, adjustments
   const ltmIncome = financials.ltm.incomeStatement;
   const changesNothing = (change: PeriodChange): boolean =>
     change.ebitda === 0 && change.operatingIncome === 0 && change.depreciation === 0 && change.interest === 0;
-  if (isUnadjusted(adjustments) && annualChanges.every(changesNothing)) return financials;
+  if (isUnadjusted(adjustments) && annualChanges.every(changesNothing)) return input;
   let ltmChange: PeriodChange | null = null;
   if (ltmIncome) {
     const filedLease = leaseCosts(ltmIncome);

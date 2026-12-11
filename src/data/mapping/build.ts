@@ -1132,11 +1132,17 @@ export function settleRestructuring(lines: Lines): void {
   const impairment = num(lines, "impairmentCharges");
   if (!restructuring || impairment === null || !(impairment > 0)) return;
   const tag = tagOf(restructuring);
-  if (!RESTRUCTURING_WITH_IMPAIRMENT.test(tag)) return;
   const filed = restructuring.value;
+  // One charge tagged under both names (Intel's first quarter of 2026: RestructuringCharges and AssetImpairmentCharges
+  // both 3,965m): two separate charges are not equal to the dollar, so the figures are one charge, counted once. The
+  // workspace settles the same ties on the statements as saved (src/workspace/adjustments.ts, settleOverlappingCharges).
+  const sameCharge = filed > 0 && Math.abs(filed - impairment) <= Math.max(0.005 * Math.max(filed, impairment), 50_000);
+  if (!RESTRUCTURING_WITH_IMPAIRMENT.test(tag) && !sameCharge) return;
   lines.restructuringCharges = derived(
     Math.max(filed - impairment, 0),
-    `${tag} (${millions(filed)}) already includes impairments; less the impairment line (${millions(impairment)}), so the two together add back the larger, ${millions(Math.max(filed, impairment))}, not their sum`,
+    sameCharge && !RESTRUCTURING_WITH_IMPAIRMENT.test(tag)
+      ? `${tag} (${millions(filed)}) is the same charge as the impairment line (${millions(impairment)}), tagged under both names: counted once, as the impairment`
+      : `${tag} (${millions(filed)}) already includes impairments; less the impairment line (${millions(impairment)}), so the two together add back the larger, ${millions(Math.max(filed, impairment))}, not their sum`,
   );
 }
 

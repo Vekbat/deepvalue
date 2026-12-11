@@ -122,7 +122,11 @@ function belowTheLine(field: AdjustmentSpec["field"], defaults: EbitdaAdjustment
   const quarters = outside
     .map((q) => `${q.amount.toLocaleString("en-US", { maximumFractionDigits: 0 })} million in the quarter to ${q.date} (its operating margin ${pct(q.margin)} as filed, ${pct(q.withCharges)} with the charges added back, against ${pct(q.typical)} in the other quarters)`)
     .join("; ");
-  return ` Left out: ${quarters}. Operating income did not bear these charges (the filing presents them below it), so adding them back would put into EBITDA a cost it never carried.${recurring}`;
+  const estimated = outside.some((q) => q.basis === "estimated");
+  const reason = estimated
+    ? "The filing's cost lines do not settle where these charges sit, so it is estimated from the quarter's margin that operating income did not bear them (check it against the 10-Q)"
+    : "The filing's statements put these charges below operating income";
+  return ` Left out: ${quarters}. ${reason}, so adding them back would put into EBITDA a cost it never carried.${recurring}`;
 }
 
 export function ebitdaAdjustmentRows(

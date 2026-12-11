@@ -156,6 +156,12 @@ export function minorityClaim(financials: HistoricalFinancials, marketCap: numbe
     };
   }
   if (!(book > 0) && !(share !== null && share > 0)) return bookOnly("");
+  // No noncontrolling interest on the latest balance sheet (nor redeemable one beside the equity): the profit their
+  // holders earned in earlier years belongs to an interest no longer held (bought out, or sold with a subsidiary), and
+  // capitalising it would take a claim off that is not there (Nextracker's FY2024 and FY2025 minority profit).
+  if (!(book > 0) && !(finite(sheet?.temporaryEquity) !== null && finite(sheet?.temporaryEquity)! > 0)) {
+    return bookOnly(", which carries no noncontrolling interest (the profit earlier years' minority holders earned is not a claim now)");
+  }
   if (marketCap === null || !(marketCap > 0)) return bookOnly(", as there is no share price to capitalise their profit at");
   if (share === null || !(share > 0)) return bookOnly(", as the filings give no positive share of profit for them");
   if (netIncome === null || !(netIncome > 0)) return bookOnly(", as the company has no profit to read a P/E from");

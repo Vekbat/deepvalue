@@ -23,13 +23,19 @@
  *      multiple, EBITDA is the filed figure plus stock-based compensation, the
  *      adjusted basis proxies use.
  *
+ *   6. leaves the deal out when the target bought a business inside those last twelve months for more than
+ *      ACQUISITION_SHARE_LIMIT of the deal's enterprise value, unless the proxy states the deal's own multiple
+ *      (acquisitionScreen): its enterprise value then holds the acquired business whole, its EBITDA only the months
+ *      it was owned.
+ *
  *   npm run precedents:capture
+ *   npm run precedents:capture -- --screen    run the acquisition screen over the saved library (nothing is written)
  *
  * Needs SEC_CONTACT_EMAIL in .env.local.
  */
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { buildCompanyFinancials, type CompanyFactsJson } from "../src/data/mapping/build";
+import { buildCompanyFinancials, type CompanyFactsJson, type RawFact } from "../src/data/mapping/build";
 import { toHistoricalFinancials } from "../src/data/model";
 import { EdgarClient } from "../src/data/providers/edgar/client";
 import { industryGroupForSic, sectorForSic } from "../src/data/precedents/sectors";
@@ -64,7 +70,8 @@ const CANDIDATES: Candidate[] = [
   { target: "Activision Blizzard", acquirer: "Microsoft", announced: "2022-01-18", price: 95 },
   { target: "Splunk", acquirer: "Cisco", announced: "2023-09-21", price: 157 },
   { target: "Juniper Networks", acquirer: "Hewlett Packard Enterprise", announced: "2024-01-09", price: 40 },
-  { target: "Citrix", acquirer: "Vista Equity Partners and Evergreen Coast Capital", announced: "2022-01-31", price: 104 },
+  // Not used: Citrix / Vista Equity Partners and Evergreen Coast Capital (2022-01-31, $104). The target paid 2,022.3m for businesses in its last twelve months (LTM Sep 2021), 12.8% of the 15,832.3m enterprise value: the enterprise value holds the acquired
+  // business whole, its EBITDA only the months it was owned, and the proxy states no multiple of the deal's own.
   { target: "Nuance", acquirer: "Microsoft", announced: "2021-04-12", price: 56 },
   { target: "Zendesk", acquirer: "Hellman & Friedman and Permira", announced: "2022-06-24", price: 77.5 },
   { target: "Anaplan", acquirer: "Thoma Bravo", announced: "2022-03-21", price: 66 },
@@ -72,7 +79,8 @@ const CANDIDATES: Candidate[] = [
   { target: "SailPoint", acquirer: "Thoma Bravo", announced: "2022-04-11", price: 65.25 },
   { target: "Qualtrics", acquirer: "Silver Lake and CPP Investments", announced: "2023-03-13", price: 18.15 },
   { target: "New Relic", acquirer: "Francisco Partners and TPG", announced: "2023-07-31", price: 87 },
-  { target: "Instructure", acquirer: "KKR", announced: "2024-07-25", price: 23.6 },
+  // Not used: Instructure / KKR (2024-07-25, $23.6). The target paid 821.7m for businesses in its last twelve months (LTM Mar 2024), 18.2% of the 4,517.1m enterprise value: the enterprise value holds the acquired
+  // business whole, its EBITDA only the months it was owned, and the proxy states no multiple of the deal's own.
   { target: "Smartsheet", acquirer: "Blackstone and Vista Equity Partners", announced: "2024-09-24", price: 56.5 },
   { target: "HashiCorp", acquirer: "IBM", announced: "2024-04-24", price: 35 },
   { target: "Squarespace", acquirer: "Permira", announced: "2024-05-13", price: 44 },
@@ -136,7 +144,8 @@ const CANDIDATES: Candidate[] = [
   { target: "Air Transport Services", acquirer: "Stonepeak", announced: "2024-11-04", price: 22.5 },
   { target: "Aerojet Rocketdyne", acquirer: "L3Harris", announced: "2022-12-18", price: 58 },
   { target: "Maxar", acquirer: "Advent International", announced: "2022-12-16", price: 53 },
-  { target: "Heritage-Crystal Clean", acquirer: "J.F. Lehman", announced: "2023-07-19", price: 45.5 },
+  // Not used: Heritage-Crystal Clean / J.F. Lehman (2023-07-19, $45.5). The target paid 156.9m for businesses in its last twelve months (LTM Mar 2023), 13.1% of the 1,193.2m enterprise value: the enterprise value holds the acquired
+  // business whole, its EBITDA only the months it was owned, and the proxy states no multiple of the deal's own.
   { target: "Kaman", acquirer: "Arcline", announced: "2024-01-19", price: 46 },
   { target: "Triumph Group", acquirer: "Warburg Pincus and Berkshire Partners", announced: "2025-02-03", price: 26 },  // Software and technology, 2015 to 2025
   { target: "Red Hat", acquirer: "IBM", announced: "2018-10-28", price: 190 },
@@ -148,7 +157,8 @@ const CANDIDATES: Candidate[] = [
   { target: "Fitbit", acquirer: "Google", announced: "2019-11-01", price: 7.35 },
   { target: "LogMeIn", acquirer: "Francisco Partners and Evergreen Coast Capital", announced: "2019-12-17", price: 86.05 },
   { target: "Instructure", acquirer: "Thoma Bravo", announced: "2019-12-04", price: 47.6 },
-  { target: "Carbonite", acquirer: "OpenText", announced: "2019-11-11", price: 23 },
+  // Not used: Carbonite / OpenText (2019-11-11, $23). The target paid 622.0m for businesses in its last twelve months (LTM Dec 2018), 47.1% of the 1,321.1m enterprise value: the enterprise value holds the acquired
+  // business whole, its EBITDA only the months it was owned, and the proxy states no multiple of the deal's own.
   { target: "Forescout", acquirer: "Advent International", announced: "2019-10-21", price: 33 },
   { target: "Tech Data", acquirer: "Apollo", announced: "2019-11-13", price: 130 },
   { target: "Presidio", acquirer: "BC Partners", announced: "2019-08-15", price: 16.6 },
@@ -178,7 +188,8 @@ const CANDIDATES: Candidate[] = [
   { target: "Neustar", acquirer: "Golden Gate Capital", announced: "2016-12-14", price: 33.5 },
   { target: "Riverbed", acquirer: "Thoma Bravo", announced: "2016-12-15", price: 47.5 },
   { target: "Polycom", acquirer: "Siris Capital", announced: "2016-07-08", price: 12.5 },
-  { target: "Brocade", acquirer: "Broadcom", announced: "2016-11-02", price: 12.75 },
+  // Not used: Brocade / Broadcom (2016-11-02, $12.75). The target paid 564.9m for businesses in its last twelve months (LTM Jul 2016), 10.2% of the 5,554.0m enterprise value: the enterprise value holds the acquired
+  // business whole, its EBITDA only the months it was owned, and the proxy states no multiple of the deal's own.
   { target: "Intersil", acquirer: "Renesas", announced: "2016-02-24", price: 22.5 },
   { target: "Fairchild", acquirer: "ON Semiconductor", announced: "2015-11-18", price: 20 },
   { target: "Newport", acquirer: "MKS Instruments", announced: "2016-02-23", price: 23 },
@@ -195,7 +206,8 @@ const CANDIDATES: Candidate[] = [
   { target: "Cloudera", acquirer: "KKR and Clayton, Dubilier & Rice", announced: "2021-06-01", price: 16 },
   { target: "QAD", acquirer: "Thoma Bravo", announced: "2021-06-28", price: 87.5 },
   { target: "Medallia", acquirer: "Thoma Bravo", announced: "2021-07-26", price: 34 },
-  { target: "Cornerstone OnDemand", acquirer: "Clearlake Capital", announced: "2021-08-05", price: 57.5 },
+  // Not used: Cornerstone OnDemand / Clearlake Capital (2021-08-05, $57.5). The target paid 1,276.9m for businesses in its last twelve months (LTM Mar 2021), 26.6% of the 4,794.2m enterprise value: the enterprise value holds the acquired
+  // business whole, its EBITDA only the months it was owned, and the proxy states no multiple of the deal's own.
   { target: "Inovalon", acquirer: "Nordic Capital", announced: "2021-08-19", price: 41 },
   // The filed diluted count is Class A only; the release values the equity at about $12 billion, so 12,000 / 26.
   { target: "McAfee", acquirer: "Advent International", announced: "2021-11-08", price: 26, dilutedShares: 461.54 },
@@ -238,7 +250,8 @@ const CANDIDATES: Candidate[] = [
   { target: "Akorn", acquirer: "Fresenius Kabi", announced: "2017-04-24", price: 34 },
   { target: "Parexel", acquirer: "Pamplona Capital", announced: "2017-06-20", price: 88.1 },
   { target: "PPD", acquirer: "Thermo Fisher", announced: "2021-04-15", price: 47.5 },
-  { target: "Cambrex", acquirer: "Permira", announced: "2019-08-07", price: 60 },
+  // Not used: Cambrex / Permira (2019-08-07, $60). The target paid 672.7m for businesses in its last twelve months (LTM Mar 2019), 27.1% of the 2,486.4m enterprise value: the enterprise value holds the acquired
+  // business whole, its EBITDA only the months it was owned, and the proxy states no multiple of the deal's own.
   { target: "Albany Molecular", acquirer: "Carlyle and GTCR", announced: "2017-06-06", price: 21.75 },
   { target: "Patheon", acquirer: "Thermo Fisher", announced: "2017-05-15", price: 35 },
   { target: "1Life Healthcare", acquirer: "Amazon", announced: "2022-07-21", price: 18 },
@@ -264,7 +277,8 @@ const CANDIDATES: Candidate[] = [
   { target: "SpringWorks", acquirer: "Merck KGaA", announced: "2025-04-28", price: 47 },
   { target: "Deciphera", acquirer: "Ono Pharmaceutical", announced: "2024-04-29", price: 25.6 },
   { target: "Allergan", acquirer: "AbbVie", announced: "2019-06-25", price: 188.24, consideration: "mixed" },
-  { target: "WellCare", acquirer: "Centene", announced: "2019-03-27", price: 305.39, consideration: "mixed" },
+  // Not used: WellCare / Centene (2019-03-27, $305.39). The target paid 2,142.9m for businesses in its last twelve months (LTM Dec 2018), 17.7% of the 12,097.1m enterprise value: the enterprise value holds the acquired
+  // business whole, its EBITDA only the months it was owned, and the proxy states no multiple of the deal's own.
   { target: "Aetna", acquirer: "CVS Health", announced: "2017-12-03", price: 207, consideration: "mixed" },
   { target: "Express Scripts", acquirer: "Cigna", announced: "2018-03-08", price: 96.03, consideration: "mixed" },
   // Consumer, 2015 to 2025
@@ -273,7 +287,8 @@ const CANDIDATES: Candidate[] = [
   { target: "Buffalo Wild Wings", acquirer: "Arby's", announced: "2017-11-28", price: 157 },
   { target: "Sonic Corp", acquirer: "Inspire Brands", announced: "2018-09-25", price: 43.5 },
   { target: "Bojangles", acquirer: "Durational Capital and TriArtisan", announced: "2019-07-24", price: 16.1 },
-  { target: "Del Frisco", acquirer: "L Catterton", announced: "2019-06-24", price: 8 },
+  // Not used: Del Frisco / L Catterton (2019-06-24, $8). The target paid 325.2m for businesses in its last twelve months (LTM Mar 2019), 54.0% of the 602.2m enterprise value: the enterprise value holds the acquired
+  // business whole, its EBITDA only the months it was owned, and the proxy states no multiple of the deal's own.
   { target: "Papa Murphy", acquirer: "MTY Food Group", announced: "2019-04-11", price: 6.45 },
   { target: "Zoe's Kitchen", acquirer: "Cava", announced: "2018-08-17", price: 12.75 },
   { target: "Del Taco", acquirer: "Jack in the Box", announced: "2021-12-06", price: 12.51 },
@@ -288,7 +303,8 @@ const CANDIDATES: Candidate[] = [
   { target: "At Home", acquirer: "Hellman & Friedman", announced: "2021-05-06", price: 36 },
   { target: "Vitamin Shoppe", acquirer: "Franchise Group", announced: "2019-08-08", price: 6.5 },
   { target: "Smart & Final", acquirer: "Apollo", announced: "2019-04-16", price: 6.5 },
-  { target: "SpartanNash", acquirer: "C&S Wholesale Grocers", announced: "2025-06-23", price: 26.9 },
+  // Not used: SpartanNash / C&S Wholesale Grocers (2025-06-23, $26.9). The target paid 235.9m for businesses in its last twelve months (LTM Dec 2024), 26.2% of the 899.5m enterprise value: the enterprise value holds the acquired
+  // business whole, its EBITDA only the months it was owned, and the proxy states no multiple of the deal's own.
   { target: "Diplomat Pharmacy", acquirer: "UnitedHealth Group", announced: "2019-12-09", price: 4 },
   { target: "Sotheby", acquirer: "BidFair USA", announced: "2019-06-17", price: 57 },
   { target: "Elizabeth Arden", acquirer: "Revlon", announced: "2016-06-16", price: 14 },
@@ -323,9 +339,11 @@ const CANDIDATES: Candidate[] = [
   { target: "Innophos", acquirer: "One Rock Capital", announced: "2019-10-21", price: 32 },
   // Not used: W. R. Grace / Standard Industries (2021-04-26, $70). Its 2020 EBITDA as filed is 12% of sales, with
   // one-off charges the XBRL facts do not tag, so the multiple (31x) is not on the adjusted basis; the proxy states none.
-  { target: "Chase Corp", acquirer: "KKR", announced: "2023-07-21", price: 127.5 },
+  // Not used: Chase Corp / KKR (2023-07-21, $127.5). The target paid 249.6m for businesses in its last twelve months (LTM May 2023), 19.1% of the 1,308.0m enterprise value: the enterprise value holds the acquired
+  // business whole, its EBITDA only the months it was owned, and the proxy states no multiple of the deal's own.
   { target: "Lydall", acquirer: "Unifrax", announced: "2021-06-21", price: 62.1 },
-  { target: "Calgon Carbon", acquirer: "Kuraray", announced: "2017-09-21", price: 21.5 },
+  // Not used: Calgon Carbon / Kuraray (2017-09-21, $21.5). The target paid 153.6m for businesses in its last twelve months (LTM Jun 2017), 11.7% of the 1,314.4m enterprise value: the enterprise value holds the acquired
+  // business whole, its EBITDA only the months it was owned, and the proxy states no multiple of the deal's own.
   { target: "OMNOVA", acquirer: "Synthomer", announced: "2019-07-03", price: 10.15 },
   { target: "Verso", acquirer: "Billerud", announced: "2021-12-20", price: 27 },
   { target: "Domtar", acquirer: "Paper Excellence", announced: "2021-05-11", price: 55.5 },
@@ -372,8 +390,10 @@ const CANDIDATES: Candidate[] = [
   { target: "Pioneer Natural", acquirer: "ExxonMobil", announced: "2023-10-11", price: 253, consideration: "stock" },
   { target: "Hess Corp", acquirer: "Chevron", announced: "2023-10-23", price: 171, consideration: "stock" },
   { target: "Denbury", acquirer: "ExxonMobil", announced: "2023-07-13", price: 89.45, consideration: "stock" },
-  { target: "PDC Energy", acquirer: "Chevron", announced: "2023-05-22", price: 72, consideration: "stock" },
-  { target: "Rockwell Collins", acquirer: "United Technologies", announced: "2017-09-04", price: 140, consideration: "mixed" },
+  // Not used: PDC Energy / Chevron (2023-05-22, $72). The target paid 1,068.2m for businesses in its last twelve months (LTM Mar 2023), 14.1% of the 7,575.9m enterprise value: the enterprise value holds the acquired
+  // business whole, its EBITDA only the months it was owned, and the proxy states no multiple of the deal's own.
+  // Not used: Rockwell Collins / United Technologies (2017-09-04, $140). The target paid 3,429.0m for businesses in its last twelve months (LTM Jun 2017), 14.9% of the 22,997.2m enterprise value: the enterprise value holds the acquired
+  // business whole, its EBITDA only the months it was owned, and the proxy states no multiple of the deal's own.
   { target: "Andeavor", acquirer: "Marathon Petroleum", announced: "2018-04-30", price: 152.27, consideration: "mixed" },
   // Media and telecom, 2015 to 2025
   { target: "Tribune Media", acquirer: "Nexstar", announced: "2018-12-03", price: 46.5 },
@@ -384,7 +404,8 @@ const CANDIDATES: Candidate[] = [
   { target: "Houghton Mifflin", acquirer: "Veritas Capital", announced: "2022-02-22", price: 21 },
   { target: "DreamWorks Animation", acquirer: "Comcast", announced: "2016-04-28", price: 41 },
   { target: "Regal Entertainment", acquirer: "Cineworld", announced: "2017-12-05", price: 23 },
-  { target: "Shutterfly", acquirer: "Apollo", announced: "2019-06-10", price: 51 },
+  // Not used: Shutterfly / Apollo (2019-06-10, $51). The target paid 890.2m for businesses in its last twelve months (LTM Mar 2019), 36.1% of the 2,462.8m enterprise value: the enterprise value holds the acquired
+  // business whole, its EBITDA only the months it was owned, and the proxy states no multiple of the deal's own.
   { target: "Rosetta Stone", acquirer: "Cambium Learning", announced: "2020-08-30", price: 30 },
   { target: "WebMD", acquirer: "KKR", announced: "2017-07-24", price: 66.5 },
   { target: "Bankrate", acquirer: "Red Ventures", announced: "2017-07-03", price: 14 },
@@ -454,7 +475,8 @@ const CANDIDATES: Candidate[] = [
   { target: "Resolute Forest", acquirer: "Paper Excellence", announced: "2022-12-28", price: 20.5 },
   { target: "Diamond Resorts", acquirer: "Apollo Global Management", announced: "2016-06-29", price: 30.25 },
   { target: "Caesars Entertainment Corp", acquirer: "Eldorado Resorts", announced: "2019-06-24", price: 12.75, consideration: "mixed" },
-  { target: "Headwaters", acquirer: "Boral", announced: "2016-11-21", price: 24.25 },
+  // Not used: Headwaters / Boral (2016-11-21, $24.25). The target paid 342.4m for businesses in its last twelve months (LTM Sep 2016), 13.6% of the 2,515.0m enterprise value: the enterprise value holds the acquired
+  // business whole, its EBITDA only the months it was owned, and the proxy states no multiple of the deal's own.
   { target: "EnergySolutions", acquirer: "Energy Capital Partners", announced: "2013-01-08", price: 3.75 },
   { target: "True Religion", acquirer: "TowerBrook Capital Partners", announced: "2013-05-10", price: 32 },
   { target: "USG Corp", acquirer: "Knauf", announced: "2018-06-11", price: 44 },
@@ -602,6 +624,84 @@ function asFiledBy(facts: CompanyFactsJson, day: string): CompanyFactsJson {
 }
 
 /**
+ * THE ACQUISITION SCREEN. A deal's enterprise value is the target's capital structure at its latest balance sheet, which
+ * holds every business it bought before then; its last twelve months of EBITDA hold the acquired earnings only from the
+ * day each closed. A target that bought a business inside the window gives a multiple whose numerator is whole and
+ * whose denominator is partial (Calgon Carbon's purchase of Arkema's activated carbon business, Headwaters' of Tapco;
+ * Arcadium, left out for its merger, is the limiting case). The cash the target paid for businesses inside the window,
+ * as its cash flow statements tag it (PaymentsToAcquireBusinesses...), over the deal's enterprise value, sizes the
+ * exposure. A business bought for a share s of enterprise value (at about the deal's own multiple, it carries about s of the
+ * EBITDA too) and owned for a fraction f of the window leaves the EBITDA short of the full-year figure by about
+ * s x (1 - f) of it, and so the multiple too high by as much. The closing date is not in the filings' tags, and f runs from
+ * nil to one, a half on average: the multiple is out by about s / 2. A deal is screened out above 10% of enterprise value,
+ * where that is 5%, the step the stability check moves every charge added back by (ADD_BACK_STEPS). Below it the
+ * distortion is smaller than the figures' own rounding in a range of a dozen deals (Caesars: 9.8%, bought in the third
+ * quarter of 2018 and owned for about three quarters of the window, about 3%). A deal whose proxy states its own
+ * last-twelve-months multiple is kept: the adviser's EBITDA is on the deal's own perimeter. The purchase's EBITDA is not
+ * derived from its price (a multiple of it would be a guess): such a deal stays out until the adviser's multiple or a pro
+ * forma EBITDA on the acquired perimeter is available.
+ */
+export const ACQUISITION_SHARE_LIMIT = 0.1;
+const ACQUISITION_TAGS = ["PaymentsToAcquireBusinessesNetOfCashAcquired", "PaymentsToAcquireBusinessesGross", "PaymentsToAcquireBusinessesAndInterestInAffiliates"] as const;
+
+export interface AcquisitionCash {
+  /** Cash paid for businesses in the twelve months to `end`, in dollars (the largest of the tags), and the tag it is. */
+  cash: number;
+  tag: string;
+  end: string;
+}
+
+/** Cash paid for businesses in the twelve months to a date, from the cash flow statements as filed: year + year to date − the same year to date a year earlier. Null where no tag gives it. */
+export function ltmAcquisitionCash(facts: CompanyFactsJson, end: string): AcquisitionCash | null {
+  const day = 86_400_000;
+  const days = (a: string, b: string): number => Math.round((Date.parse(b) - Date.parse(a)) / day);
+  let best: AcquisitionCash | null = null;
+  for (const tag of ACQUISITION_TAGS) {
+    const raw = (facts.facts["us-gaap"]?.[tag]?.units?.USD ?? []).filter((f) => f.start && f.end && typeof f.val === "number");
+    // The latest filing's value for each period.
+    const byPeriod = new Map<string, RawFact>();
+    for (const fact of raw) {
+      const key = `${fact.start}|${fact.end}`;
+      const kept = byPeriod.get(key);
+      if (!kept || fact.filed > kept.filed) byPeriod.set(key, fact);
+    }
+    const periods = [...byPeriod.values()].map((f) => ({ start: f.start!, end: f.end, val: f.val, length: days(f.start!, f.end) }));
+    const isYear = (p: { length: number }): boolean => p.length >= 350 && p.length <= 380;
+    let cash: number | null = null;
+    // A fiscal year ending on the date is the twelve months.
+    const whole = periods.find((p) => p.end === end && isYear(p));
+    if (whole) cash = whole.val;
+    else {
+      // Else the last fiscal year before it, plus the year to date, less the same span a year earlier. A span the filer
+      // did not tag is the latest cumulative figure it did tag in that fiscal year (cash paid only grows through it), else
+      // nil: a statement omits a line with nothing on it (Caesars' first quarter of 2019, Calgon Carbon's two quarters of
+      // 2017 beside the 153.6m of its fiscal 2016), while Alteryx's nine months of 2022 are missing though its 389.8m of
+      // Trifacta in the first quarter is there, so they are no less than that.
+      const year = periods.filter((p) => isYear(p) && days(p.end, end) > 0 && days(p.end, end) <= 330).sort((a, b) => b.end.localeCompare(a.end))[0];
+      const partial = periods.filter((p) => !isYear(p) && p.length > 0 && p.end <= end && days(p.end, end) <= 300);
+      const startOfYear = year ? Date.parse(year.end) + day : partial.length ? Date.parse([...partial].sort((a, b) => b.end.localeCompare(a.end))[0]!.start) : null;
+      if (startOfYear !== null) {
+        const cumulative = (start: number, until: number): number => {
+          const within = periods.filter((p) => !isYear(p) && Math.abs((Date.parse(p.start) - start) / day) <= 7 && Date.parse(p.end) <= until + 7 * day).sort((a, b) => b.end.localeCompare(a.end))[0];
+          return within?.val ?? 0;
+        };
+        cash = (year?.val ?? 0) + cumulative(startOfYear, Date.parse(end)) - cumulative(startOfYear - 365 * day, Date.parse(end) - 365 * day);
+      }
+    }
+    if (cash !== null && (best === null || cash > best.cash)) best = { cash, tag, end };
+  }
+  return best;
+}
+
+/** The screen's verdict on a deal: the cash a target paid for businesses in its last twelve months, as a share of the deal's enterprise value. */
+export function acquisitionScreen(facts: CompanyFactsJson, end: string, enterpriseValueMillions: number): (AcquisitionCash & { share: number; over: boolean }) | null {
+  const found = ltmAcquisitionCash(facts, end);
+  if (!found || !(enterpriseValueMillions > 0)) return null;
+  const share = found.cash / 1e6 / enterpriseValueMillions;
+  return { ...found, share, over: share > ACQUISITION_SHARE_LIMIT };
+}
+
+/**
  * Diluted shares in millions, brought back to scale where a filer's tags reach the mapping a thousand (or a million)
  * times too large: Ping Identity's, TEGNA's, Boingo's, Cambrex's, Exar's and McAfee's did. No target in the list has
  * more than 20 billion shares.
@@ -619,6 +719,33 @@ async function main(): Promise<void> {
   if (!contactEmail) throw new Error("Set SEC_CONTACT_EMAIL in .env.local first.");
   const userAgent = `deepvalue ${contactEmail}`;
   const client = new EdgarClient({ contactEmail });
+
+  // --screen OUT.json: the acquisition screen over every deal in the saved library, from the cached filings; nothing is written to it.
+  if (process.argv.includes("--screen")) {
+    const out = process.argv[process.argv.indexOf("--screen") + 1];
+    const library = JSON.parse(await readFile(PATH, "utf8")) as PrecedentLibrary;
+    const rows: Record<string, unknown>[] = [];
+    for (const deal of library.deals) {
+      const row: Record<string, unknown> = { id: deal.id, target: deal.target, announced: deal.announced, period: deal.period, enterpriseValue: deal.enterpriseValue, ebitdaBasis: deal.ebitdaBasis, ebitda: deal.ebitda, revenue: deal.revenue };
+      try {
+        const facts = asFiledBy(await client.getJson<CompanyFactsJson>(`https://data.sec.gov/api/xbrl/companyfacts/CIK${deal.cik}.json`, 30 * 86_400_000), deal.announced);
+        const company = buildCompanyFinancials({
+          identity: { ticker: deal.ticker ?? deal.target.toUpperCase().slice(0, 6), cik: deal.cik, name: deal.targetName, sic: deal.sic ?? null, sicDescription: null, exchange: null, fiscalYearEnd: null },
+          facts,
+          retrievedAt: new Date().toISOString(),
+        });
+        const income = company.ltm.incomeStatement ?? company.annual.incomeStatements.at(-1);
+        const screen = acquisitionScreen(facts, income?.date ?? "", deal.enterpriseValue);
+        Object.assign(row, { windowEnd: income?.date ?? null, mappedAcquisitionsNet: company.ltm.cashFlowStatement?.acquisitionsNet?.value ?? null, ...(screen ? { cash: screen.cash / 1e6, tag: screen.tag, share: screen.share, over: screen.over } : { cash: null }) });
+      } catch (error) {
+        row.error = error instanceof Error ? error.message : String(error);
+      }
+      rows.push(row);
+    }
+    if (out) await writeFile(out, JSON.stringify(rows, null, 1));
+    console.log(`${rows.length} deals screened`);
+    return;
+  }
 
   const deals: LibraryDeal[] = [];
   const dropped: string[] = [];
@@ -731,6 +858,13 @@ async function main(): Promise<void> {
       // The banker's basis: the proxy's own multiple where it states one, else filed EBITDA before stock-based compensation.
       const ebitda = stated ? enterpriseValue / stated.multiple : ebitdaAsFiled === null ? null : ebitdaAsFiled + (stockCompensation ?? 0);
       const round1 = (value: number | null): number | null => (value === null ? null : Math.round(value * 10) / 10);
+      // A business bought inside the last twelve months is in the enterprise value whole and in EBITDA in part.
+      const bought = acquisitionScreen(asFiledBy(facts, candidate.announced), income?.date ?? "", enterpriseValue);
+      if (bought?.over && !stated) {
+        throw new Error(
+          `${(bought.cash / 1e6).toFixed(1)}m paid for businesses in the twelve months to ${bought.end} (${bought.tag}) is ${(bought.share * 100).toFixed(1)}% of the ${enterpriseValue.toFixed(0)}m enterprise value, above ${Math.round(ACQUISITION_SHARE_LIMIT * 100)}%: its last twelve months hold the acquired earnings only from the closing, and the proxy states no multiple of the deal's own`,
+        );
+      }
 
       deals.push({
         id: `lib-${cik}-${candidate.announced}`,

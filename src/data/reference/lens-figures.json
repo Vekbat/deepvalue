@@ -1058,12 +1058,12 @@
      },
      {
       "ticker": "APTV",
-      "evEbitda": 3.59,
+      "evEbitda": 3.51,
       "reason": "is not an automaker, so its multiple prices a different business"
      },
      {
       "ticker": "BWA",
-      "evEbitda": 5.69,
+      "evEbitda": 5.89,
       "reason": "is not an automaker, so its multiple prices a different business"
      }
     ],
@@ -1074,11 +1074,11 @@
      },
      {
       "ticker": "APTV",
-      "evEbitda": 3.59
+      "evEbitda": 3.51
      },
      {
       "ticker": "BWA",
-      "evEbitda": 5.69
+      "evEbitda": 5.89
      }
     ],
     "industry": {

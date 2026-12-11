@@ -123,6 +123,11 @@ function quoteFrom(ticker: string, bars: Daily[], date: string): MarketQuote | n
   };
 }
 
+/** One ticker's close on a day, as the daily snapshot saves it (Yahoo Finance); null when the source has no bar for it. */
+export async function closeOn(ticker: string, date: string): Promise<MarketQuote | null> {
+  return quoteFrom(ticker, (await yahooYear(ticker)).bars, date);
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const only = args.includes("--only") ? new Set(args.slice(args.indexOf("--only") + 1).map((a) => a.toUpperCase())) : null;
@@ -148,6 +153,8 @@ async function main(): Promise<void> {
   const fmp = args.includes("--fmp") && process.env.FMP_API_KEY ? new FmpMarketDataProvider(process.env.FMP_API_KEY) : null;
   const missing: string[] = [];
   const changed: string[] = [];
+  /** Outside peers whose close changed: their option dilution and minority claims were valued at the old one. */
+  const repriced: string[] = [];
   const split: string[] = [];
   let fromFmp = 0;
   let fromYahoo = 0;
@@ -176,7 +183,10 @@ async function main(): Promise<void> {
       if (!quote) missing.push(ticker);
       else if (!keepPrices) {
         const saved = peers.peers[ticker]!.quote;
-        if (saved && saved.price !== quote.price) changed.push(`${ticker} ${saved.price} → ${quote.price}`);
+        if (saved && saved.price !== quote.price) {
+          changed.push(`${ticker} ${saved.price} → ${quote.price}`);
+          repriced.push(ticker);
+        }
         peers.peers[ticker]!.quote = quote;
       }
       if (splits.some((s) => s.date <= date)) split.push(`${ticker} (outside peer, not restated): ${splits.map((s) => `${s.numerator}:${s.denominator} ${s.date}`).join(", ")}`);
@@ -198,6 +208,7 @@ async function main(): Promise<void> {
   if (!dryRun && !keepPrices) await writeFile(PEERS_PATH, `${JSON.stringify(peers)}\n`);
   console.log(`${fromFmp} from Financial Modeling Prep, ${fromYahoo} from Yahoo Finance; no price for ${missing.length}: ${missing.join(" ")}`);
   console.log(`${changed.length} saved prices differ from the source's${changed.length ? `:\n  ${changed.join("\n  ")}` : ""}`);
+  if (repriced.length && !dryRun) console.log(`Outside peers whose close changed (re-derive their options and minority claims at it: npm run demo:peers -- ${repriced.join(" ")}): ${repriced.join(" ")}`);
   console.log(`${split.length} splits${split.length ? `:\n  ${split.join("\n  ")}` : ""}`);
 }
 

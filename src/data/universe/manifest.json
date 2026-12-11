@@ -1040,7 +1040,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.15x the share price: market value is 67x EBITDA against the DCF's 9.6x: the price holds growth beyond a five-year forecast fading to 2.5%. The headline ($119.23 a share) is 0.28x the share price on the comparables: the peers' median EV / EBITDA of 18.5x against the 67.1x the market pays for the company's own EBITDA over the last twelve months."
+   "review": "The default DCF is 0.15x the share price: market value is 67x EBITDA against the DCF's 9.6x: the price holds growth beyond a five-year forecast fading to 2.5%. The headline ($110.07 a share) is 0.26x the share price on the comparables: the peers' median EV / EBITDA of 17.0x against the 67.1x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
    "ticker": "AME",
@@ -2411,7 +2411,7 @@
      "pass": true
     }
    },
-   "review": "Knife-edge: a one-off year's margin gap (ONE_OFF_MARGIN_GAP, engines/shared/defaults.ts) at 0.9 times moves the headline from $197.69 to $273.71 a share (+38%), so the classification it rests on is a close call.",
+   "review": "Knife-edge: a one-off year's margin gap (ONE_OFF_MARGIN_GAP, engines/shared/defaults.ts) at 0.9 times moves the headline from $197.71 to $273.73 a share (+38%), so the classification it rests on is a close call.",
    "reviewKeepsLead": true
   },
   {
@@ -2562,7 +2562,7 @@
      "pass": true
     }
    },
-   "review": "The headline ($169.17 a share) is 2.73x the share price, outside 0.5x to 2x: the discount rate is 7.2%, 4.7 points above terminal growth.",
+   "review": "The headline ($169.24 a share) is 2.73x the share price, outside 0.5x to 2x: the discount rate is 7.2%, 4.7 points above terminal growth.",
    "reviewKeepsLead": true
   },
   {
@@ -4199,7 +4199,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.21x the share price: market value is 54x EBITDA against the DCF's 7.7x: the price holds growth beyond a five-year forecast fading to 2.5%. The headline ($40.83 a share) is 0.41x the share price on the comparables: the peers' median EV / EBITDA of 19.8x against the 54.4x the market pays for the company's own EBITDA over the last twelve months."
+   "review": "The default DCF is 0.21x the share price: market value is 54x EBITDA against the DCF's 7.7x: the price holds growth beyond a five-year forecast fading to 2.5%. The headline ($40.82 a share) is 0.41x the share price on the comparables: the peers' median EV / EBITDA of 19.8x against the 54.4x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
    "ticker": "COO",
@@ -4347,7 +4347,7 @@
      "pass": true
     }
    },
-   "review": "The headline ($449.75 a share) is 0.41x the share price, outside 0.5x to 2x: market value is 33x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "review": "The headline ($451.07 a share) is 0.42x the share price, outside 0.5x to 2x: market value is 33x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -6769,7 +6769,7 @@
    "flags": [
     "capex 35.2% of revenue",
     "terminal value 103.4% of EV",
-    "DCF value per share -2.61"
+    "DCF value per share -2.60"
    ],
    "gates": {
     "history": {
@@ -7557,13 +7557,11 @@
    "sic": "3672",
    "group": "Electronic Manufacturing Services",
    "gicsSector": "Information Technology",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "2026-06-22",
    "fiscalYearEnd": "0331",
    "capturedAt": "2026-12-09T11:23:47.587Z",
-   "flags": [
-    "equity bridge deducts 4,116m against 2,844m of net debt, minority book, preferred, pension and leases"
-   ],
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -7586,9 +7584,7 @@
     "price": {
      "pass": true
     }
-   },
-   "review": "The headline ($33.48 a share) is 0.48x the share price, outside 0.5x to 2x: the discount rate is 9.9%.",
-   "reviewKeepsLead": true
+   }
   },
   {
    "ticker": "FOXA",
@@ -10478,7 +10474,7 @@
      "pass": true
     }
    },
-   "review": "The headline ($114.44 a share) is 0.39x the share price, outside 0.5x to 2x: market value is 29x EBITDA against the DCF's 11x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "review": "The headline ($115.02 a share) is 0.39x the share price, outside 0.5x to 2x: market value is 29x EBITDA against the DCF's 11x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -16576,7 +16572,7 @@
      "pass": true
     }
    },
-   "review": "Knife-edge: a one-off year's margin gap (ONE_OFF_MARGIN_GAP, engines/shared/defaults.ts) at 0.9 times moves the headline from $145.04 to $226.48 a share (+56%), so the classification it rests on is a close call.",
+   "review": "Knife-edge: a one-off year's margin gap (ONE_OFF_MARGIN_GAP, engines/shared/defaults.ts) at 0.9 times moves the headline from $146.21 to $227.66 a share (+56%), so the classification it rests on is a close call.",
    "reviewKeepsLead": true
   },
   {
@@ -17676,7 +17672,7 @@
      "pass": true
     }
    },
-   "review": "The terminal value is 105% of enterprise value: the projected years' cash flow is −3.4bn in present value, so the whole value is the terminal year's. 2 more checks failed too. The headline ($17.59 a share) is 0.05x the share price on the comparables: the peers' median EV / EBITDA of 3.6x against the 147.6x the market pays for the company's own EBITDA over the last twelve months."
+   "review": "The terminal value is 105% of enterprise value: the projected years' cash flow is −3.4bn in present value, so the whole value is the terminal year's. 2 more checks failed too. The headline ($17.41 a share) is 0.05x the share price on the comparables: the peers' median EV / EBITDA of 3.5x against the 147.6x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
    "ticker": "TSN",
@@ -19098,7 +19094,7 @@
      "pass": true
     }
    },
-   "review": "The headline ($81.69 a share) is 0.46x the share price, outside 0.5x to 2x: market value is 23x EBITDA against the DCF's 11x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "review": "The headline ($81.56 a share) is 0.46x the share price, outside 0.5x to 2x: market value is 23x EBITDA against the DCF's 11x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
