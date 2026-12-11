@@ -1488,7 +1488,8 @@ export const MATURITY_TAGS = [
  *    within a year as long-term because they will refinance it).
  *    Caterpillar's 10-K for 2025 tags short-term borrowings of 5,514m and non-current long-term debt of 30,696m, and
  *    its current portion only by segment (35m for Machinery, Power & Energy and 7,085m for Financial Products); the
- *    maturity table's next twelve months, 7,120m, is the two together.
+ *    maturity table's next twelve months, 7,120m, is the two together. (Its segments' debt is now read whole under a
+ *    cited rule, which also covers its 10-Qs; this is the net for a company whose filings have no such rule yet.)
  *
  * Either way the current liabilities must have room for the part added. Only a short-term debt figure derived here
  * is extended; one read under a cited rule (supplements.ts) stands.

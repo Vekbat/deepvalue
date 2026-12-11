@@ -270,7 +270,9 @@ describe("the registry", () => {
     const featured = (manifest.entries as { ticker: string; featured?: boolean }[]).filter((entry) => entry.featured).map((entry) => entry.ticker);
     expect(featured).toHaveLength(25);
     // Disney's company facts carry total segment operating income as OperatingIncomeLoss (the fifth review, item 2).
-    const allowed: Record<string, string[]> = { DIS: ["operatingIncome"] };
+    // Caterpillar tags its current portion of long-term debt, and all its debt in its 10-Qs, only by segment (the S6
+    // banker review): 43,330m at 2025-12-31 against its 10-K, 45,201m at 2026-09-30 against its 10-Q.
+    const allowed: Record<string, string[]> = { DIS: ["operatingIncome"], CAT: ["shortTermDebt", "longTermDebt"] };
     for (const ticker of featured) {
       const rules = supplementsFor(ticker);
       expect(rules.map((rule) => rule.line), ticker).toEqual(allowed[ticker] ?? []);

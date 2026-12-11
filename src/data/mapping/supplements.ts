@@ -245,6 +245,23 @@ export const SUPPLEMENTS: SupplementRule[] = [
     "Deere's balance sheet and its XBRL do not separate equipment operations' borrowings from John Deere Financial's, so the consolidated figure is taken, with the finance arm's debt in it. Its long-term borrowings carry Deere's own tag, which the SEC's data leaves out: 10-K filed 2025-12-18 (0001104659-25-122321), short-term borrowings 13,796m + short-term securitization borrowings 6,596m + long-term borrowings 43,544m = 63,936m.",
     "sum",
   ),
+  ...debt(
+    "CAT",
+    // Machinery, Energy & Transportation was renamed Machinery, Power & Energy in 2025; each segment's lines are read.
+    [
+      ...["cat:MachineryEnergyTransportationMember", "cat:MachineryPowerEnergyMember"].map((member): ConceptRead => ({ concept: "us-gaap:ShortTermBorrowings", dimensions: { [PRODUCT]: member }, optional: true })),
+      { concept: "us-gaap:ShortTermBorrowings", dimensions: { [PRODUCT]: "cat:FinancialProductsMember" }, optional: true },
+      ...["cat:MachineryEnergyTransportationMember", "cat:MachineryPowerEnergyMember"].map((member): ConceptRead => ({ concept: "us-gaap:LongTermDebtAndCapitalLeaseObligationsCurrent", dimensions: { [PRODUCT]: member }, optional: true })),
+      { concept: "us-gaap:LongTermDebtAndCapitalLeaseObligationsCurrent", dimensions: { [PRODUCT]: "cat:FinancialProductsMember" } },
+    ],
+    [
+      ...["cat:MachineryEnergyTransportationMember", "cat:MachineryPowerEnergyMember"].map((member): ConceptRead => ({ concept: "us-gaap:LongTermDebtAndCapitalLeaseObligations", dimensions: { [PRODUCT]: member }, optional: true })),
+      { concept: "us-gaap:LongTermDebtAndCapitalLeaseObligations", dimensions: { [PRODUCT]: "cat:FinancialProductsMember" } },
+    ],
+    "Consolidated borrowings (Machinery, Power & Energy and Financial Products together)",
+    "Caterpillar tags its current portion of long-term debt only by segment (srt:ProductOrServiceAxis), and in its 10-Qs all its debt, so the SEC's data has short-term borrowings and non-current debt at year ends and nothing at quarter ends. The consolidated figure is taken, with Financial Products' debt in it, as for Deere: 10-K filed 2026-02-13 (0000018230-26-000008), short-term borrowings 5,514m + long-term debt due within one year 35m + 7,085m + long-term debt due after one year 10,678m + 20,018m = 43,330m; 10-Q filed 2026-11-04 (0000018230-26-000057), 4,855m + 36m + 8,144m + 10,614m + 21,552m = 45,201m.",
+    "sum",
+  ),
   // ── Cash on the same basis as the debt: the industrial business's, without the finance arm's ──
   ...cash(
     "F",

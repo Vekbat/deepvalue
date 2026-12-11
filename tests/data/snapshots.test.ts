@@ -287,15 +287,14 @@ describe("figures checked against the filings by hand", () => {
     }
   });
 
-  it("Caterpillar's latest debt is carried forward from its annual report, and says so", () => {
-    // Its quarterly filings do not state debt under a standard tag. Left alone, net debt read as minus its cash.
+  it("Caterpillar's debt is read by segment from its own filings, its current portion included, at every date", () => {
+    // Its 10-K tags the current portion of long-term debt, and its 10-Qs all its debt, only by segment. Carried forward
+    // from the FY2025 company facts, the latest debt was 36,210m: short of the 10-Q's 45,201m by the current portion.
     const { financials } = snapshots.get("CAT")!;
-    const latest = financials.ltm.balanceSheet!;
-    const yearEnd = financials.annual.balanceSheets.at(-1)!;
-    expect(latest.totalDebt!.value).toBe(yearEnd.totalDebt!.value);
-    expect(latest.totalDebt!.source.kind === "derived" && latest.totalDebt!.source.formula).toContain("Carried forward");
-    expect(latest.netDebt!.value).toBe(yearEnd.totalDebt!.value - latest.cashAndCashEquivalents!.value);
-    expect(financials.warnings.map((w) => w.code)).toContain("debt-carried-forward");
+    expect(financials.annual.balanceSheets.at(-1)!.totalDebt!.value).toBe(43_330_000_000);
+    expect(financials.ltm.balanceSheet!.totalDebt!.value).toBe(45_201_000_000);
+    expect(financials.ltm.balanceSheet!.shortTermDebt!.value).toBe(13_035_000_000);
+    expect(financials.warnings.map((w) => w.code)).not.toContain("debt-carried-forward");
   });
 
   it("Disney's interest expense is positive although it is tagged negative", () => {
