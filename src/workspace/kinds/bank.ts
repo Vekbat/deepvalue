@@ -714,10 +714,13 @@ function bankDefaults(company: CompanyFinancials, quote: MarketQuote | null, con
   void quote; // Never tuned toward the price.
   const notes: string[] = [];
   const fieldNotes: Record<string, string> = {};
-  /** A note shown above the assumptions and beside the setting it explains. */
-  const note = (key: keyof BankSettings | null, text: string): void => {
+  /**
+   * A note shown above the assumptions and beside the setting it explains. Where it has arithmetic behind it, the list
+   * gives its point and the setting's own note (opened from the sources panel) the arithmetic as well.
+   */
+  const note = (key: keyof BankSettings | null, text: string, detail = ""): void => {
     notes.push(text);
-    if (key) fieldNotes[key] = fieldNotes[key] ? `${fieldNotes[key]} ${text}` : text;
+    if (key) fieldNotes[key] = `${fieldNotes[key] ? `${fieldNotes[key]} ` : ""}${text}${detail}`;
   };
   const ticker = context.ticker || company.identity.ticker;
   const family = bankFamily(ticker, context.group);
@@ -778,24 +781,30 @@ function bankDefaults(company: CompanyFinancials, quote: MarketQuote | null, con
         : latest !== null
           ? `${latestText} alone (${noYears})`
           : `${yearsText} alone (no return for the latest period)`;
+    // The list says what the start is and on which equity; the setting's note adds why that equity and the arithmetic.
     const base = onTarget
-      ? `, on average tangible common equity held at the ${pct(target, 2)} CET1 target: the capital above it (or the shortfall to it) is added at face, so the return is read on the equity that earns it. On all tangible common equity it would be ${pct(figures.starting.value)} (the last twelve months' ${pct(figures.rotce.returnOnBook)})${held.closingOnly.length ? `; for ${held.closingOnly.join(", ")} no CET1 capital is filed at the opening date, so the closing date's capital added at face is taken off the opening TCE too` : ""}.${excessYieldText(held.excessYield, riskFreeRate, figures.latest.isLtm ? "the last twelve months" : figures.latest.label)}`
+      ? `, on average tangible common equity held at the ${pct(target, 2)} CET1 target. On all tangible common equity it would be ${pct(figures.starting.value)} (the last twelve months' ${pct(figures.rotce.returnOnBook)}).`
       : held && held.allTce.length
         ? `, on average tangible common equity: the return for ${held.allTce.join(", ")} cannot be read on equity held at the ${pct(target, 2)} target (CET1 capital or risk-weighted assets are not filed, or the equity held at it is not positive), so every return and the book are on all of it and no excess is added at face.`
         : ", on average tangible common equity.";
-    note("startingReturn", `Starting ROTCE ${pct(startingReturn)}: ${basis}${base}`);
+    const detail = onTarget
+      ? ` The capital above the target (or the shortfall to it) is added at face, so the return is read on the equity that earns it.${held.closingOnly.length ? ` For ${held.closingOnly.join(", ")} no CET1 capital is filed at the opening date, so the closing date's capital added at face is taken off the opening TCE too.` : ""}${excessYieldText(held.excessYield, riskFreeRate, figures.latest.isLtm ? "the last twelve months" : figures.latest.label)}`
+      : "";
+    note("startingReturn", `Starting ROTCE ${pct(startingReturn)}: ${basis}${base}${onTarget ? " Select the setting on the Excess return tab for the arithmetic." : ""}`, detail);
   } else {
     note("startingReturn", "No ROTCE can be measured from the filings: the starting return is set at the cost of equity, so the value is tangible book.");
   }
   const terminal = terminalReturnFor(startingReturn, coe.value, (onTarget ? held.rotceYears : figures?.rotceYears) ?? []);
   const capYears = terminal.years.length ? terminal.years.map((y) => `${y.fiscalYear} ${pct(y.returnOnBook)}`).join(", ") : "none measured";
+  // Each year's ROTCE is named with its basis, as the memo and the overview read ROTCE on all tangible common equity.
+  const yearsBasis = onTarget ? "on tangible equity held at the CET1 target" : "on all tangible common equity";
   const capRule =
     terminal.spreadCap === TERMINAL_SPREAD_CAP_HELD
-      ? `the cost of equity plus ${Math.round(TERMINAL_SPREAD_CAP_HELD * 100)} points, as the lowest of the last ${TERMINAL_CAP_YEARS} fiscal years' ROTCE (${capYears}) is above ${pct(coe.value + TERMINAL_SPREAD_CAP_HELD)}`
-      : `the cost of equity plus ${Math.round(TERMINAL_SPREAD_CAP * 100)} points (plus ${Math.round(TERMINAL_SPREAD_CAP_HELD * 100)} only where the lowest of the last ${TERMINAL_CAP_YEARS} fiscal years' ROTCE is above ${pct(coe.value + TERMINAL_SPREAD_CAP_HELD)}; ${capYears})`;
+      ? `the cost of equity plus ${Math.round(TERMINAL_SPREAD_CAP_HELD * 100)} points, as the lowest of the last ${TERMINAL_CAP_YEARS} fiscal years' ROTCE ${yearsBasis} (${capYears}) is above ${pct(coe.value + TERMINAL_SPREAD_CAP_HELD)}`
+      : `the cost of equity plus ${Math.round(TERMINAL_SPREAD_CAP * 100)} points (plus ${Math.round(TERMINAL_SPREAD_CAP_HELD * 100)} only where the lowest of the last ${TERMINAL_CAP_YEARS} fiscal years' ROTCE is above ${pct(coe.value + TERMINAL_SPREAD_CAP_HELD)}; ${yearsBasis}, ${capYears})`;
   note(
     "terminalReturn",
-    `Terminal ROTCE ${pct(terminal.value)}: the cost of equity plus half the gap to the starting return, ${terminal.capped ? "capped at" : "within the cap of"} ${capRule}${onTarget ? ", each year's ROTCE on tangible equity held at the target" : ""}.` +
+    `Terminal ROTCE ${pct(terminal.value)}: the cost of equity plus half the gap to the starting return, ${terminal.capped ? "capped at" : "within the cap of"} ${capRule}.` +
       (terminal.spreadCap === TERMINAL_SPREAD_CAP_HELD ? " The wider cap is set by the record of the last three fiscal years alone, not by a view of the years ahead." : ""),
   );
   note("fadeEndYear", `ROTCE holds for years 1 to ${HOLD_YEARS} and fades in a straight line to the terminal return by year ${FADE_END_YEAR}; growth ${pct(TERMINAL_GROWTH)} throughout, the app's terminal growth.`);
@@ -1242,6 +1251,9 @@ function bankMemoFacts(results: BankResults, company: CompanyFinancials): KindMe
   const filed = (line: SourcedValue | null | undefined, what: string) => figureSource(company, line ?? null, `${what} is not filed for the latest period.`);
   const model = (formula: string) => ({ kind: "model" as const, formula });
   const derived = (formula: string) => ({ kind: "derived" as const, formula });
+  // The model's returns are read on the tangible equity held at the CET1 target where the excess is added at face; the
+  // ROTCE as filed is on all of it. Each fact names its basis, so the two do not seem to disagree.
+  const heldAtTarget = capital.excessAdded !== 0;
   const facts: KindMemoFact[] = [
     { group: "Valuation", label: "Method", value: `${capitalise(results.headline.method)}${results.headline.fellBack ? ` (${results.headline.fellBack})` : ""}${results.headline.caveat ? `. ${results.headline.caveat}` : ""}` },
     { group: "Valuation", label: "Value per share", value: `${perShare(results.headline.perShare)} (${perShare(results.headline.low)} to ${perShare(results.headline.high)})`, source: model(`${capitalise(results.headline.method)}, at the settings shown`) },
@@ -1253,16 +1265,16 @@ function bankMemoFacts(results: BankResults, company: CompanyFinancials): KindMe
     const years = figures.rotceYears.filter((y) => y.returnOnBook !== null).map((y) => `${y.fiscalYear} ${pct(y.returnOnBook)}`);
     facts.push(
       { group: "Returns", label: "Tangible book per share", value: `${perShare(figures.tangibleBookPerShare)} (${figures.latest.label})`, source: derived(`Tangible common equity (${figures.tangibleCommonEquityBasis ?? "n/a"}) ÷ shares outstanding`) },
-      { group: "Returns", label: "ROTCE", value: `${pct(figures.rotce.returnOnBook)} ${figures.latest.label}${years.length ? `; fiscal years ${years.join(", ")}` : ""}`, source: derived("Net income to common ÷ average tangible common equity (opening and closing)") },
+      { group: "Returns", label: "ROTCE on all tangible common equity", value: `${pct(figures.rotce.returnOnBook)} ${figures.latest.label}${years.length ? `; fiscal years ${years.join(", ")}` : ""}`, source: derived("Net income to common ÷ average tangible common equity (opening and closing)") },
       { group: "Returns", label: "Efficiency ratio", value: pct(figures.efficiency), source: derived("Non-interest expense ÷ (net interest income + non-interest income)") },
       { group: "Capital", label: "CET1 ratio", value: `${pct(figures.cet1Ratio)} against a ${pct(settings.capitalTarget)} target${figures.requiredCet1Ratio !== null ? ` and a ${pct(figures.requiredCet1Ratio)} requirement` : ""}`, source: latest?.cet1Capital && latest.riskWeightedAssets ? derived("CET1 capital ÷ risk-weighted assets, standardised approach") : filed(latest?.cet1Ratio, "The CET1 ratio") },
     );
   }
   facts.push(
     { group: "Assumptions", label: "Cost of equity", value: pct(settings.costOfEquity, 2) },
-    { group: "Assumptions", label: "Starting and terminal ROTCE", value: `${pct(settings.startingReturn)} to ${pct(settings.terminalReturn)} by year ${settings.fadeEndYear}` },
+    { group: "Assumptions", label: `Starting and terminal ROTCE, ${heldAtTarget ? "on tangible equity held at the CET1 target" : "on all tangible common equity"}`, value: `${pct(settings.startingReturn)} to ${pct(settings.terminalReturn)} by year ${settings.fadeEndYear}` },
   );
-  if (results.impliedRotce !== null) facts.push({ group: "Valuation", label: "ROTCE the price implies", value: pct(results.impliedRotce), source: model("The flat ROTCE at which the excess-return value equals the market value") });
+  if (results.impliedRotce !== null) facts.push({ group: "Valuation", label: `ROTCE the price implies, ${heldAtTarget ? "on equity held at the target" : "on all tangible equity"}`, value: pct(results.impliedRotce), source: model("The flat ROTCE at which the excess-return value equals the market value") });
   const ptbv = comps.own.priceToTangibleBook;
   if (ptbv !== null && ptbv !== undefined) facts.push({ group: "Valuation", label: "Price to tangible book", value: `${ptbv.toFixed(2)}x`, source: derived("Share price ÷ tangible book per share") });
   if (capital.position) facts.push({ group: "Capital", label: "Excess CET1 over target", value: `${money(capital.position.excess)} (${perShare(capital.excessPerShare)} a share in the value)`, source: derived("CET1 capital − target ratio × risk-weighted assets") });

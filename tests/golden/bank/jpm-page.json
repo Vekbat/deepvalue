@@ -78,7 +78,7 @@
     },
     {
       "group": "Returns",
-      "label": "ROTCE",
+      "label": "ROTCE on all tangible common equity",
       "value": "20.0% FY 2025; fiscal years 2021 22.3%, 2022 17.1%, 2023 20.9%, 2024 22.1%, 2025 20.0%",
       "source": {
         "kind": "derived",
@@ -110,12 +110,12 @@
     },
     {
       "group": "Assumptions",
-      "label": "Starting and terminal ROTCE",
+      "label": "Starting and terminal ROTCE, on tangible equity held at the CET1 target",
       "value": "23.4% to 16.5% by year 10"
     },
     {
       "group": "Valuation",
-      "label": "ROTCE the price implies",
+      "label": "ROTCE the price implies, on equity held at the target",
       "value": "24.8%",
       "source": {
         "kind": "model",

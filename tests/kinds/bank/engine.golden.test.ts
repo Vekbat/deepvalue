@@ -137,7 +137,12 @@ describe("JPM default settings, each from runbook section 9", () => {
     expect(defaults.notes.length).toBe(6);
     expect(Object.keys(defaults.fieldNotes!).sort()).toEqual(["capitalTarget", "costOfEquity", "fadeEndYear", "growth", "startingReturn", "terminalReturn"]);
     expect(defaults.fieldNotes!.startingReturn).toContain("no quarter is filed after it");
-    expect(defaults.fieldNotes!.terminalReturn).toContain("within the cap of the cost of equity plus 7 points, as the lowest of the last 3 fiscal years' ROTCE (2023 23.2%, 2024 26.4%, 2025 23.4%) is above 16.7%");
+    expect(defaults.fieldNotes!.terminalReturn).toContain("within the cap of the cost of equity plus 7 points, as the lowest of the last 3 fiscal years' ROTCE on tangible equity held at the CET1 target (2023 23.2%, 2024 26.4%, 2025 23.4%) is above 16.7%");
+    // The list gives the start and its basis; the setting's own note adds the arithmetic (the excess's own yield).
+    const start = defaults.notes.find((n) => n.startsWith("Starting ROTCE"))!;
+    expect(defaults.fieldNotes!.startingReturn.startsWith(start)).toBe(true);
+    expect(defaults.fieldNotes!.startingReturn).toContain("is added at face, so the return is read on the equity that earns it");
+    expect(start).not.toContain("is added at face");
     expect(defaults.fieldNotes!.terminalReturn).toContain("set by the record of the last three fiscal years alone");
   });
 });
