@@ -134,12 +134,15 @@ export function reitGates(company: CompanyFinancials): Record<string, GateResult
   gates.debt = debtProblems.length === 0 ? pass : fail(debtProblems.join("; "));
 
   // Units: counted where the REIT has an operating partnership, and fewer than the shares (a count of the REIT's own
-  // holding would be about as many).
-  const units = value(year.operatingPartnershipUnits);
+  // holding would be about as many). The year's count, or, where the year has none, the latest balance sheet's: a REIT
+  // whose history is a merger partner's that had no partnership (Vivmark: AvalonBay's) has units only since the merger.
+  const unitsAt = !year.operatingPartnershipUnits && block.ltm?.operatingPartnershipUnits ? block.ltm : year;
+  const units = value(unitsAt.operatingPartnershipUnits);
   const shares = value(year.sharesOutstanding);
+  const sharesBesideUnits = value(unitsAt.sharesOutstanding);
   if (OPERATING_PARTNERSHIP_REITS.has(company.identity.ticker)) {
     if (units === null) gates.units = fail(`FY${year.fiscalYear} operating partnership units not counted`);
-    else if (shares !== null && units >= shares * 0.5) gates.units = fail(`${m(units)} units against ${m(shares)} shares: the REIT's own holding?`);
+    else if (sharesBesideUnits !== null && units >= sharesBesideUnits * 0.5) gates.units = fail(`${m(units)} units against ${m(sharesBesideUnits)} shares: the REIT's own holding?`);
     else gates.units = pass;
   } else {
     gates.units = units === null ? pass : fail(`units counted (${m(units)}) for a REIT listed without an operating partnership`);
