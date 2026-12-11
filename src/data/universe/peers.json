@@ -320,7 +320,7 @@
    "MET"
   ],
   "basis": "reviewed",
-  "note": "Wealth and asset managers and brokers (K10 round 1): TROW, BEN and IVZ with PFG, for P/E and beta; RJF and SCHW when the banks are in. The managers are operating companies whose P/E does not reach an insurer's comparables yet, so PRU and MET stay for P/E, which is indicative."
+  "note": "Wealth and asset managers and brokers (K10 round 1): TROW, BEN and IVZ with PFG, for P/E and beta; RJF and SCHW when the banks are in. The managers' P/E comes from the saved operating multiples (IVZ has none); PRU and MET stay beside PFG, and the managers' book and yield are not read against insurers'."
  },
  "ANET": {
   "group": "Networking equipment",
