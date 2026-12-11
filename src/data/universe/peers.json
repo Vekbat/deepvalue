@@ -315,12 +315,14 @@
       "TROW",
       "BEN",
       "IVZ",
+      "RJF",
+      "SCHW",
       "PFG",
       "PRU",
       "MET"
     ],
     "basis": "reviewed",
-    "note": "Wealth and asset managers and brokers (K10 round 1): TROW, BEN and IVZ with PFG, for P/E and beta; RJF and SCHW when the banks are in. The managers' P/E comes from the saved operating multiples (IVZ has none); PRU and MET stay beside PFG, and the managers' book and yield are not read against insurers'."
+    "note": "Wealth and asset managers and brokers (K10 round 1; RJF and SCHW added in round 3b, once the banks were in): TROW, BEN and IVZ, RJF and SCHW with PFG, for P/E and beta. The managers' P/E comes from the saved operating multiples (IVZ has none), the brokers' from the banks' saved figures; PRU and MET stay beside PFG, and the managers' and brokers' book and yield are not read against insurers'."
   },
   "ANET": {
     "group": "Networking equipment",
