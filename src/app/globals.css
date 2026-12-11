@@ -899,6 +899,19 @@ input[list]::-webkit-calendar-picker-indicator {
   border-bottom-color: var(--ink);
   font-weight: 600;
 }
+/* Words in the strip (an industry, a method, why a company does not open) wrap, so the figures stay in reach. */
+.screen-side td.text {
+  min-width: 7rem;
+  max-width: 14rem;
+  white-space: normal;
+  text-align: right;
+}
+@media (max-width: 40rem) {
+  .screen-side tbody th {
+    min-width: 8.5rem;
+    white-space: normal;
+  }
+}
 
 .screen {
   width: 100%;
@@ -988,9 +1001,17 @@ input[list]::-webkit-calendar-picker-indicator {
 .screen-sort-select {
   display: none;
 }
-/* The columns give way as the page narrows, the company and its price last; the column sorted on always stays. */
+/* The columns give way as the page narrows, the company and its price last; the column sorted on always stays. Book,
+   yield and return on equity, the measures a bank or an insurer is read on, go first, then the sector. */
+@media (max-width: 90rem) {
+  .screen [data-col="dividendYield"],
+  .screen [data-col="returnOnEquity"] {
+    display: none;
+  }
+}
 @media (max-width: 82.5rem) {
-  .screen [data-col="sector"] {
+  .screen [data-col="sector"],
+  .screen [data-col="priceToBook"] {
     display: none;
   }
 }
@@ -1017,7 +1038,7 @@ input[list]::-webkit-calendar-picker-indicator {
   }
 }
 @media (max-width: 40rem) {
-  .screen [data-col="dcf"],
+  .screen [data-col="value"],
   .screen .screen-pick {
     display: none;
   }
@@ -1038,11 +1059,14 @@ input[list]::-webkit-calendar-picker-indicator {
 .screen[data-sort="sector"] [data-col="sector"],
 .screen[data-sort="price"] [data-col="price"],
 .screen[data-sort="marketCap"] [data-col="marketCap"],
-.screen[data-sort="dcf"] [data-col="dcf"],
+.screen[data-sort="value"] [data-col="value"],
 .screen[data-sort="evEbitda"] [data-col="evEbitda"],
 .screen[data-sort="priceEarnings"] [data-col="priceEarnings"],
 .screen[data-sort="growth"] [data-col="growth"],
-.screen[data-sort="margin"] [data-col="margin"] {
+.screen[data-sort="margin"] [data-col="margin"],
+.screen[data-sort="priceToBook"] [data-col="priceToBook"],
+.screen[data-sort="dividendYield"] [data-col="dividendYield"],
+.screen[data-sort="returnOnEquity"] [data-col="returnOnEquity"] {
   display: table-cell;
 }
 

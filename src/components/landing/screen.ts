@@ -5,6 +5,7 @@
 // Pure functions, so the page and its tests share them.
 // =============================================================================
 
+import { KIND_LABEL, type CompanyKind } from "@/data/kinds";
 import { multiple, percent, perShare, signedPercent } from "@/workspace/format";
 
 /** The anchor of the table on the first page, which other pages link to. */
@@ -17,15 +18,22 @@ export interface ScreenRow {
   sector: string;
   /** The GICS sub-industry. */
   group: string | null;
+  /** The family of methods it is valued with: operating (DCF), bank, insurer, REIT or sum of the parts. */
+  kind: CompanyKind;
   /** open: valued by every method. lens: open, valued on another lens than the DCF. review: open, figures under review. closed: listed, does not open. */
   state: "open" | "lens" | "review" | "closed";
   /** In words, what the state means for this company; null for one that simply opens. */
   note: string | null;
   price: number | null;
   marketCap: number | null;
-  /** The DCF's base case per share on its starting assumptions. */
-  dcf: number | null;
-  /** The DCF against the price: 0.1 is a DCF 10% above the price. */
+  /**
+   * The headline value per share on the starting assumptions, the figure its own page opens on: the DCF's base case for
+   * an operating company, the kind's headline (excess return, net asset value, sum of the parts) for any other.
+   */
+  value: number | null;
+  /** The method that gives the value, in a word or two ("DCF", "Excess return"); null for a company that does not open. */
+  method: string | null;
+  /** The value against the price: 0.1 is a value 10% above the price. */
   gap: number | null;
   evEbitda: number | null;
   priceEarnings: number | null;
@@ -33,10 +41,16 @@ export interface ScreenRow {
   growth: number | null;
   /** EBITDA over revenue, last twelve months. */
   margin: number | null;
+  /** The price over common book value per share. */
+  priceToBook: number | null;
+  /** Dividends paid over the last twelve months over the market value of the shares outstanding. */
+  dividendYield: number | null;
+  /** Net income over the last twelve months over common equity. */
+  returnOnEquity: number | null;
 }
 
 /** The figures a row can be sorted, charted and filtered on. */
-export const METRICS = ["marketCap", "price", "dcf", "gap", "evEbitda", "priceEarnings", "growth", "margin"] as const;
+export const METRICS = ["marketCap", "price", "value", "gap", "evEbitda", "priceEarnings", "growth", "margin", "priceToBook", "dividendYield", "returnOnEquity"] as const;
 export type Metric = (typeof METRICS)[number];
 export type SortKey = "name" | "sector" | Metric;
 const SORT_KEYS: readonly SortKey[] = ["name", "sector", ...METRICS];
@@ -60,8 +74,10 @@ export interface ScreenQuery {
   /** A GICS sub-industry, by slug. */
   industry: string | null;
   cap: CapBand | null;
-  /** Only companies whose DCF is above, or below, the share price. */
-  dcf: "above" | "below" | null;
+  /** Only companies whose value is above, or below, the share price. */
+  value: "above" | "below" | null;
+  /** Only companies priced below their book value per share. */
+  book: "below" | null;
   evEbitda: Range;
   priceEarnings: Range;
   /** Least revenue growth, as a fraction. */
@@ -89,14 +105,15 @@ export const VIEWS = ["map", "spread", "chart", "table"] as const;
 export type View = (typeof VIEWS)[number];
 
 /** The figures a map can be coloured by: each is spread around its median. */
-export const COLOUR_METRICS = ["gap", "growth", "margin", "evEbitda", "priceEarnings"] as const;
+export const COLOUR_METRICS = ["gap", "growth", "margin", "evEbitda", "priceEarnings", "priceToBook", "dividendYield", "returnOnEquity"] as const;
 export type ColourMetric = (typeof COLOUR_METRICS)[number];
 
 export const DEFAULT_QUERY: ScreenQuery = {
   sectors: [],
   industry: null,
   cap: null,
-  dcf: null,
+  value: null,
+  book: null,
   evEbitda: OPEN,
   priceEarnings: OPEN,
   growthMin: null,
@@ -137,15 +154,18 @@ function parseRange(text: string | null): Range {
 }
 const writeRange = (range: Range): string | null => (range.min === null && range.max === null ? null : `${range.min ?? ""}-${range.max ?? ""}`);
 
+/** An address written before the value replaced the DCF ("dcf") still reads as the value. */
+const renamed = (key: string | null): string | null => (key === "dcf" ? "value" : key);
+
 /** Reads a view from the address's query string. Anything it does not understand is left at its default. */
 export function parseQuery(search: string): ScreenQuery {
   const params = new URLSearchParams(search);
   const list = (key: string): string[] => (params.get(key) ?? "").split(",").map((item) => item.trim()).filter(Boolean);
-  const sort = params.get("sort") as SortKey | null;
+  const sort = renamed(params.get("sort")) as SortKey | null;
   const cap = params.get("cap") as CapBand | null;
-  const dcf = params.get("dcf");
+  const against = params.get("value") ?? params.get("dcf");
   const metric = (key: string, fallback: Metric): Metric => {
-    const value = params.get(key) as Metric | null;
+    const value = renamed(params.get(key)) as Metric | null;
     return value && METRICS.includes(value) ? value : fallback;
   };
   const sorted = sort && SORT_KEYS.includes(sort) ? sort : DEFAULT_QUERY.sort;
@@ -155,7 +175,8 @@ export function parseQuery(search: string): ScreenQuery {
     sectors: list("sector").map(slug),
     industry: params.get("industry") ? slug(params.get("industry")!) : null,
     cap: cap && CAP_BANDS.some((band) => band.id === cap) ? cap : null,
-    dcf: dcf === "above" || dcf === "below" ? dcf : null,
+    value: against === "above" || against === "below" ? against : null,
+    book: params.get("book") === "below" ? "below" : null,
     evEbitda: parseRange(params.get("ev")),
     priceEarnings: parseRange(params.get("pe")),
     growthMin: growth === null ? null : growth / 100,
@@ -182,7 +203,8 @@ export function writeQuery(query: ScreenQuery): string {
   set("sector", query.sectors.join(","));
   set("industry", query.industry);
   set("cap", query.cap);
-  set("dcf", query.dcf);
+  set("value", query.value);
+  set("book", query.book);
   set("ev", writeRange(query.evEbitda));
   set("pe", writeRange(query.priceEarnings));
   set("growth", query.growthMin === null ? null : `${Math.round(query.growthMin * 1000) / 10}`);
@@ -206,7 +228,8 @@ export function isFiltered(query: ScreenQuery): boolean {
     query.sectors.length > 0 ||
     query.industry !== null ||
     query.cap !== null ||
-    query.dcf !== null ||
+    query.value !== null ||
+    query.book !== null ||
     writeRange(query.evEbitda) !== null ||
     writeRange(query.priceEarnings) !== null ||
     query.growthMin !== null ||
@@ -220,7 +243,8 @@ export const clearFilters = (query: ScreenQuery): ScreenQuery => ({
   sectors: [],
   industry: null,
   cap: null,
-  dcf: null,
+  value: null,
+  book: null,
   evEbitda: OPEN,
   priceEarnings: OPEN,
   growthMin: null,
@@ -232,10 +256,11 @@ export const clearFilters = (query: ScreenQuery): ScreenQuery => ({
  * filters are exactly its own.
  */
 export const SCREENS: { id: string; label: string; filters: Partial<ScreenQuery> }[] = [
-  { id: "dcf-above", label: "DCF above the price", filters: { dcf: "above" } },
+  { id: "value-above", label: "Value above the price", filters: { value: "above" } },
   { id: "growth-at-a-price", label: "Growing 20%+ under 20x EBITDA", filters: { growthMin: 0.2, evEbitda: { min: null, max: 20 } } },
   { id: "low-pe", label: "Under 15x earnings", filters: { priceEarnings: { min: null, max: 15 } } },
   { id: "mega", label: "Over $200bn", filters: { cap: "mega" } },
+  { id: "below-book", label: "Below book value", filters: { book: "below" } },
 ];
 
 export const applyScreen = (query: ScreenQuery, id: string): ScreenQuery => ({ ...clearFilters(query), ...(SCREENS.find((screen) => screen.id === id)?.filters ?? {}) });
@@ -259,7 +284,8 @@ export function filterRows(rows: readonly ScreenRow[], query: ScreenQuery): Scre
     if (query.sectors.length > 0 && !query.sectors.includes(slug(row.sector))) return false;
     if (query.industry && slug(row.group ?? "") !== query.industry) return false;
     if (band && !(row.marketCap !== null && row.marketCap >= band.min && row.marketCap < band.max)) return false;
-    if (query.dcf && !(row.gap !== null && (query.dcf === "above" ? row.gap > 0 : row.gap < 0))) return false;
+    if (query.value && !(row.gap !== null && (query.value === "above" ? row.gap > 0 : row.gap < 0))) return false;
+    if (query.book && !(row.priceToBook !== null && row.priceToBook > 0 && row.priceToBook < 1)) return false;
     if (!within(row.evEbitda, query.evEbitda)) return false;
     if (!within(row.priceEarnings, query.priceEarnings)) return false;
     if (query.growthMin !== null && !(row.growth !== null && row.growth >= query.growthMin)) return false;
@@ -289,19 +315,37 @@ export function median(values: readonly (number | null)[]): number | null {
   return sorted.length % 2 === 1 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
 }
 
-/** What a set of rows says in one line: how many, their medians, and how many DCFs are above the price. */
+/** What a set of rows says in one line: how many, their medians, and how many values are above the price. */
 export interface ScreenSummary {
   count: number;
   medians: Record<Metric, number | null>;
-  /** Companies with a DCF to set against a price. */
-  withDcf: number;
-  dcfAbove: number;
+  /** Companies with a value to set against a price. */
+  withValue: number;
+  valueAbove: number;
 }
 
 export function summarise(rows: readonly ScreenRow[]): ScreenSummary {
   const medians = Object.fromEntries(METRICS.map((metric) => [metric, median(rows.map((row) => row[metric]))])) as Record<Metric, number | null>;
   const gaps = rows.map((row) => row.gap).filter((gap): gap is number => gap !== null);
-  return { count: rows.length, medians, withDcf: gaps.length, dcfAbove: gaps.filter((gap) => gap > 0).length };
+  return { count: rows.length, medians, withValue: gaps.length, valueAbove: gaps.filter((gap) => gap > 0).length };
+}
+
+/** Why a figure is a dash, in words, for its title and for a screen reader. Never a zero: a missing figure is a dash. */
+export function missingReason(row: ScreenRow, metric: Metric): string {
+  if (row.state === "closed") return row.note ?? "Does not open";
+  const operating = row.kind === "operating";
+  if ((metric === "value" || metric === "gap") && row.state === "lens") return "Valued on a different lens: its page leads with the comparables";
+  if (metric === "value" || metric === "gap")
+    return operating ? "The DCF gives no positive value on its starting assumptions" : `${row.method ?? "Its method"} gives no positive value on its starting assumptions`;
+  // A bank, insurer, REIT or holding company is not valued on EBITDA or revenue: these are an operating company's measures.
+  if (!operating && metric === "evEbitda") return `No EV / EBITDA: ${KIND_LABEL[row.kind]} is not valued on its EBITDA`;
+  if (!operating && (metric === "growth" || metric === "margin")) return `Not measured for ${KIND_LABEL[row.kind]}: its revenue and EBITDA are not how it is valued`;
+  if (metric === "evEbitda") return "No EV / EBITDA: EBITDA is not positive";
+  if (metric === "priceEarnings") return "No P / E: earnings are not positive";
+  if (metric === "priceToBook") return "No P / B: common book value is not positive, or not in the filings";
+  if (metric === "dividendYield") return "No dividend yield: the filings state no dividends paid";
+  if (metric === "returnOnEquity") return "No return on equity: common equity is not positive, or not in the filings";
+  return "Not available from the filings";
 }
 
 /** Each figure's name as a column heads it and a chart's axis names it, and how it is written. */
@@ -313,11 +357,14 @@ export const METRIC_INFO: Record<Metric, { label: string; short: string; format:
     log: true,
   },
   price: { label: "Share price", short: "Price", format: perShare, log: true },
-  dcf: { label: "DCF value per share, base case", short: "DCF, base", format: perShare, log: true },
-  gap: { label: "DCF against the price", short: "DCF vs price", format: (value) => signedPercent(value) },
+  value: { label: "Value per share, base case", short: "Value", format: perShare, log: true },
+  gap: { label: "Value against the price", short: "Value vs price", format: (value) => signedPercent(value) },
   // Multiples run from a few times to over a thousand: on a log axis the middle has room.
   evEbitda: { label: "EV / EBITDA, last twelve months", short: "EV / EBITDA", format: (value) => multiple(value), log: true },
   priceEarnings: { label: "Price / earnings, last twelve months", short: "P / E", format: (value) => multiple(value), log: true },
   growth: { label: "Revenue growth, latest fiscal year", short: "Revenue growth", format: (value) => percent(value) },
   margin: { label: "EBITDA margin, last twelve months", short: "EBITDA margin", format: (value) => percent(value) },
+  priceToBook: { label: "Price / book value", short: "P / B", format: (value) => multiple(value), log: true },
+  dividendYield: { label: "Dividend yield, last twelve months", short: "Yield", format: (value) => percent(value) },
+  returnOnEquity: { label: "Return on equity, last twelve months", short: "ROE", format: (value) => percent(value) },
 };

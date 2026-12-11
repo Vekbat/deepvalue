@@ -19,6 +19,7 @@ import {
   isFiltered,
   METRIC_INFO,
   METRICS,
+  missingReason,
   parseQuery,
   SCREENS,
   slug,
@@ -32,7 +33,7 @@ import {
   type ScreenRow,
   type SortKey,
 } from "./screen";
-import { COLOUR_INFO, ScreenField } from "./ScreenField";
+import { inSentence, ScreenField } from "./ScreenField";
 
 const FIELD = "h-7 rounded-control border border-field-border bg-paper px-2 text-ink";
 const TEXT_BUTTON = "inline-flex h-7 items-center gap-1.5 rounded-control border border-field-border bg-paper px-2.5 font-semibold text-ink hover:bg-panel-strong active:bg-rule";
@@ -155,25 +156,18 @@ function RangeFields({ label, unit, range, onChange }: { label: string; unit: st
 const NUMERIC: { key: Metric; form: "market" | "derived" | "model" }[] = [
   { key: "marketCap", form: "derived" },
   { key: "price", form: "market" },
-  { key: "dcf", form: "model" },
+  { key: "value", form: "model" },
   { key: "gap", form: "model" },
   { key: "evEbitda", form: "derived" },
   { key: "priceEarnings", form: "derived" },
+  { key: "priceToBook", form: "derived" },
+  { key: "dividendYield", form: "derived" },
+  { key: "returnOnEquity", form: "derived" },
   { key: "growth", form: "derived" },
   { key: "margin", form: "derived" },
 ];
 
 const FORM_CLASS = { market: "text-sourced", derived: "italic", model: "" } as const;
-
-/** Why a figure is a dash, in words, for its title and for a screen reader. */
-function missingReason(row: ScreenRow, metric: Metric): string {
-  if (row.state === "closed") return row.note ?? "Does not open";
-  if ((metric === "dcf" || metric === "gap") && row.state === "lens") return "Valued on a different lens: its page leads with the comparables";
-  if (metric === "dcf" || metric === "gap") return "The DCF gives no positive value on its starting assumptions";
-  if (metric === "evEbitda") return "No EV / EBITDA: EBITDA is not positive";
-  if (metric === "priceEarnings") return "No P / E: earnings are not positive";
-  return "Not available from the filings";
-}
 
 function Figure({ row, metric, form }: { row: ScreenRow; metric: Metric; form: keyof typeof FORM_CLASS }) {
   const value = row[metric];
@@ -185,9 +179,12 @@ function Figure({ row, metric, form }: { row: ScreenRow; metric: Metric; form: k
       </td>
     );
   }
+  // The value is named by its method, as each company's own page names it.
+  const method = metric === "value" && row.method ? `${row.method}, base case` : undefined;
   return (
-    <td data-col={metric} className={FORM_CLASS[form]}>
+    <td data-col={metric} title={method} className={FORM_CLASS[form]}>
       {METRIC_INFO[metric].format(value)}
+      {method && <span className="sr-only"> ({method})</span>}
     </td>
   );
 }
@@ -279,7 +276,8 @@ function Compare({ rows, onRemove, onClear }: { rows: ScreenRow[]; onRemove: (ti
           Clear the comparison
         </button>
       </div>
-      <div className="mt-2 overflow-x-auto">
+      {/* Positioned, so a figure's words for a screen reader stay inside the strip as it scrolls sideways. */}
+      <div className="relative mt-2 overflow-x-auto">
         <table className="screen-side figures">
           <thead>
             <tr>
@@ -308,6 +306,15 @@ function Compare({ rows, onRemove, onClear }: { rows: ScreenRow[]; onRemove: (ti
                 </td>
               ))}
             </tr>
+            {/* Each company's value is by its own method: a bank's excess return beside an operating company's DCF. */}
+            <tr>
+              <th scope="row">Valued by</th>
+              {rows.map((row) => (
+                <td key={row.ticker} className="text">
+                  {row.method ?? <span className="text-ink-3">{row.state === "closed" ? (row.note ?? "Does not open") : "—"}</span>}
+                </td>
+              ))}
+            </tr>
             {NUMERIC.map(({ key, form }) => (
               <tr key={key}>
                 <th scope="row">{METRIC_INFO[key].label}</th>
@@ -325,20 +332,34 @@ function Compare({ rows, onRemove, onClear }: { rows: ScreenRow[]; onRemove: (ti
 
 // ── What a view shows, in words ──────────────────────────────────────────────
 
-function title(rows: ScreenRow[], what: string | null): string {
+function title(rows: ScreenRow[], what: string | null, belowBook: boolean): string {
   const summary = summarise(rows);
-  if (summary.count === 0) return "No company matches these filters";
-  const companies = `${summary.count.toLocaleString("en-US")} ${what ? `${what} ` : ""}${summary.count === 1 ? "company" : "companies"}`;
-  if (summary.withDcf === 0) return `${companies}, none led by a DCF`;
-  if (summary.dcfAbove === summary.withDcf) return `${companies}; ${summary.withDcf === 1 ? "its DCF is" : "every DCF among them is"} above the share price`;
-  if (summary.dcfAbove === 0) return `${companies}; ${summary.withDcf === 1 ? "its DCF is" : "every DCF among them is"} below the share price`;
-  return `${companies}; the DCF is above the share price for ${summary.dcfAbove} of the ${summary.withDcf}${summary.withDcf < summary.count ? " with one" : ""}`;
+  if (summary.count === 0) return belowBook ? "No company in view is priced below its book value" : "No company matches these filters";
+  const companies = `${summary.count.toLocaleString("en-US")} ${what ? `${what} ` : ""}${summary.count === 1 ? "company" : "companies"}${belowBook ? " priced below book value" : ""}`;
+  if (summary.withValue === 0) return `${companies}, none with a value to set against the price`;
+  if (summary.valueAbove === summary.withValue) return `${companies}; ${summary.withValue === 1 ? "its value is" : "every value among them is"} above the share price`;
+  if (summary.valueAbove === 0) return `${companies}; ${summary.withValue === 1 ? "its value is" : "every value among them is"} below the share price`;
+  return `${companies}; the value is above the share price for ${summary.valueAbove} of the ${summary.withValue}${summary.withValue < summary.count ? " with one" : ""}`;
+}
+
+/**
+ * Why a view of companies below book value is empty, in words: banks and insurers, which are valued against their book,
+ * are named with how many do not open yet.
+ */
+function belowBookEmpty(rows: readonly ScreenRow[], query: ScreenQuery): string {
+  // Those the other filters would show, were the companies that do not open listed too.
+  const listed = filterRows(rows, { ...query, book: null, closed: true });
+  const waiting = (kind: ScreenRow["kind"]): number => listed.filter((row) => row.kind === kind && row.state === "closed").length;
+  const [banks, insurers] = [waiting("bank"), waiting("insurer")];
+  const named = [banks > 0 ? `${banks} ${banks === 1 ? "bank" : "banks"}` : null, insurers > 0 ? `${insurers} ${insurers === 1 ? "insurer" : "insurers"}` : null].filter(Boolean);
+  const notYet = named.length === 0 ? "" : ` The ${named.join(" and ")} here, most often valued against their book, do not open yet.`;
+  return `No company in view is priced below its book value per share.${notYet}`;
 }
 
 function Medians({ rows }: { rows: ScreenRow[] }) {
   const { medians, count } = summarise(rows);
   if (count < 2) return null;
-  const shown: Metric[] = ["marketCap", "gap", "evEbitda", "priceEarnings", "growth", "margin"];
+  const shown: Metric[] = ["marketCap", "gap", "evEbitda", "priceEarnings", "priceToBook", "growth", "margin"];
   return (
     <dl className="screen-medians" aria-label={`Medians of the ${count}`}>
       <span className="text-ink-2">Medians of the {count.toLocaleString("en-US")}</span>
@@ -377,8 +398,8 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
   const reviewCount = rows.filter((row) => row.state === "review").length;
   const closedCount = rows.filter((row) => row.state === "closed").length;
   const ranges = [query.evEbitda.min, query.evEbitda.max, query.priceEarnings.min, query.priceEarnings.max, query.growthMin].filter((value) => value !== null).length;
-  const more = ranges + (query.review ? 0 : 1) + (query.closed ? 1 : 0);
-  const applied = query.sectors.length + (query.industry ? 1 : 0) + (query.cap ? 1 : 0) + (query.dcf ? 1 : 0) + more;
+  const more = ranges + (query.book ? 1 : 0) + (query.review ? 0 : 1) + (query.closed ? 1 : 0);
+  const applied = query.sectors.length + (query.industry ? 1 : 0) + (query.cap ? 1 : 0) + (query.value ? 1 : 0) + more;
   // On a phone the filters fold behind one button, so the map leads the first screen.
   const [filtersOpen, setFiltersOpen] = useState(false);
   // A ready-made screen under the pointer lights up the companies it would keep.
@@ -403,7 +424,7 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
   const what = industryName ?? (sectorNames.length === 1 ? sectorNames[0]! : null);
   const dated = priceDate ? ` of ${longDate(priceDate)}` : "";
   const onScreen = activeScreen(query);
-  const colouring = COLOUR_INFO[query.colour].label;
+  const colouring = inSentence(query.colour);
   const zoomedIn = query.view === "map" && sectorNames.length === 1;
   const description =
     query.view === "map"
@@ -411,16 +432,17 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
         ? `${sectorNames[0]} by sub-industry, ${query.size === "equal" ? "each company at one size" : "each company sized by its market value"} and coloured by ${colouring} against the sector's median. Select a sub-industry to narrow to it, or Every sector to go back.`
         : `${query.size === "equal" ? "All one size" : "Sized by market value"}, grouped by sector, coloured by ${colouring} against the median. Select a sector to zoom in, or a company to open it.`
       : query.view === "spread"
-        ? `Each company placed along ${colouring}${query.size === "equal" ? "" : " and sized by its market value"}; each DCF is its base case. Select one to open it.`
+        ? `Each company placed along ${colouring}${query.size === "equal" ? "" : " and sized by its market value"}; each value is its base case by its own method. Select one to open it.`
         : query.view === "chart"
           ? `Two figures against each other; with 60 companies or fewer in view, each point is its logo. Select one to open it.`
-          : `Each DCF in its base case on its starting assumptions, the figure its own page opens on. Select a name to open its valuation, or tick up to ${COMPARE_LIMIT} to set side by side.`;
+          : `Each value is the company's headline in its base case on its starting assumptions, by its own method (the DCF for an operating company), the figure its own page opens on. Select a name to open its valuation, or tick up to ${COMPARE_LIMIT} to set side by side.`;
+  const empty = query.book ? belowBookEmpty(rows, query) : "No company matches these filters.";
 
   return (
     <Exhibit
       id={COMPANIES_ID}
       lead
-      title={title(filtered, what)}
+      title={title(filtered, what, query.book !== null)}
       description={description}
       actions={
         <Segmented
@@ -438,9 +460,12 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
       source={
         <>
           Source: each company&apos;s filings on SEC EDGAR, and saved share prices{dated}. In green, a market price; in italic, a figure derived
-          from the filings and the price; upright, the app&apos;s DCF. Market value is the price times the diluted shares; EV / EBITDA, P / E
-          and the margin are on the last twelve months, and revenue growth is the latest fiscal year on the one before. An educational tool,
-          not investment advice.
+          from the filings and the price; upright, the app&apos;s value, by each company&apos;s own method (the DCF for an operating company).
+          Market value is the price times the diluted shares; EV / EBITDA, P / E and the margin are on the last twelve months, and revenue
+          growth is the latest fiscal year on the one before. P / B is the price over common book value per share (shareholders&apos; equity
+          less preferred stock), the yield is the last twelve months&apos; dividends paid over the market value of the shares outstanding, and
+          return on equity is the last twelve months&apos; net income over common equity. A bank or an insurer has no EV / EBITDA. An
+          educational tool, not investment advice.
         </>
       }
     >
@@ -501,12 +526,12 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
         </select>
 
         <Segmented
-          label="DCF against the share price"
-          value={query.dcf ?? "any"}
-          onChange={(value) => set({ dcf: value === "any" ? null : value })}
+          label="Value against the share price"
+          value={query.value ?? "any"}
+          onChange={(value) => set({ value: value === "any" ? null : value })}
           options={[
-            { value: "any", label: "Any DCF" },
-            { value: "above", label: "DCF above price" },
+            { value: "any", label: "Any value" },
+            { value: "above", label: "Value above price" },
             { value: "below", label: "Below" },
           ]}
         />
@@ -521,6 +546,9 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
             </fieldset>
             <fieldset className="grid gap-1.5 border-t border-rule pt-3">
               <legend className="sr-only">Which companies</legend>
+              <Checkbox checked={query.book !== null} onChange={(below) => set({ book: below ? "below" : null })}>
+                Only those priced below book value
+              </Checkbox>
               <Checkbox checked={query.review} onChange={(review) => set({ review })}>
                 With the {reviewCount} whose figures are under review
               </Checkbox>
@@ -584,7 +612,7 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
 
       {query.view !== "table" ? (
         <div className="mt-4">
-          <ScreenField universe={rows} rows={sorted} mode={query.view} query={query} onQuery={set} spotlight={spotlight} />
+          <ScreenField universe={rows} rows={sorted} mode={query.view} query={query} onQuery={set} spotlight={spotlight} empty={empty} />
           <Medians rows={filtered} />
         </div>
       ) : filtered.length > 0 ? (
@@ -594,7 +622,7 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
         </>
       ) : (
         <p className="border-t border-rule py-6 text-ink-2">
-          No company matches these filters.{" "}
+          {empty}{" "}
           <button type="button" onClick={() => setQuery(clearFilters(query))} className="font-semibold text-claret underline underline-offset-2 hover:no-underline">
             Clear the filters
           </button>

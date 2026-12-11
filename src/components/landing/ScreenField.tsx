@@ -7,7 +7,7 @@ import { CompanyLogo } from "@/components/ui/CompanyLogo";
 import { Segmented } from "@/components/ui/Segmented";
 import { arrange, clamp, type Layout, type Mode, type Placed } from "./arrange";
 import { colourScale, nearestTowards, quantile, type Box, type ColourScale, type Direction, type Step } from "./field";
-import { COLOUR_METRICS, COMPARE_LIMIT, METRIC_INFO, METRICS, slug, type ColourMetric, type Metric, type ScreenQuery, type ScreenRow } from "./screen";
+import { COLOUR_METRICS, COMPARE_LIMIT, METRIC_INFO, METRICS, missingReason, slug, type ColourMetric, type Metric, type ScreenQuery, type ScreenRow } from "./screen";
 
 const FIELD = "h-7 rounded-control border border-field-border bg-paper px-2 text-ink";
 const TEXT_BUTTON = "inline-flex h-7 items-center gap-1.5 rounded-control border border-field-border bg-paper px-2.5 font-semibold text-ink hover:bg-panel-strong";
@@ -26,10 +26,10 @@ const LINGER_MS = 120;
 
 export const COLOUR_INFO: Record<ColourMetric, { label: string; low: string; high: string; top: string; bottom: string }> = {
   gap: {
-    label: "DCF against the price",
-    low: "DCF further below the price",
+    label: "Value against the price",
+    low: "Value further below the price",
     high: "further above",
-    top: "DCF furthest above the price",
+    top: "Value furthest above the price",
     bottom: "Furthest below",
   },
   growth: {
@@ -60,6 +60,33 @@ export const COLOUR_INFO: Record<ColourMetric, { label: string; low: string; hig
     top: "Highest multiple",
     bottom: "Lowest",
   },
+  priceToBook: {
+    label: "Price / book value",
+    low: "Lower to book",
+    high: "higher",
+    top: "Highest to book",
+    bottom: "Lowest",
+  },
+  dividendYield: {
+    label: "Dividend yield",
+    low: "Lower yield",
+    high: "higher",
+    top: "Highest yield",
+    bottom: "Lowest",
+  },
+  returnOnEquity: {
+    label: "Return on equity",
+    low: "Lower return",
+    high: "higher",
+    top: "Highest return on equity",
+    bottom: "Lowest",
+  },
+};
+
+/** A colour figure's name inside a sentence: "value against the price", "revenue growth"; an abbreviation keeps its capitals. */
+export const inSentence = (metric: ColourMetric): string => {
+  const label = COLOUR_INFO[metric].label;
+  return /^[A-Z][a-z]/.test(label) ? `${label.charAt(0).toLowerCase()}${label.slice(1)}` : label;
 };
 
 const STEPS: Step[] = [-4, -3, -2, -1, 0, 1, 2, 3, 4];
@@ -125,7 +152,7 @@ const Tile = memo(function Tile({
       <>
         <CompanyLogo key="logo" ticker={row.ticker} name={row.name} className="" style={{ width: logo, height: logo }} />
         <b style={{ fontSize: least > 160 ? 15 : 12 }}>{row.name}</b>
-        <small>{value === null ? `No ${METRIC_INFO[metric].short}` : METRIC_INFO[metric].format(value)}</small>
+        <small>{value === null ? `No ${inSentence(metric)}` : METRIC_INFO[metric].format(value)}</small>
       </>
     );
   } else if (w >= 44 && h >= 44) {
@@ -195,11 +222,14 @@ function Card({
   picked,
   full,
   pinned,
+  colour,
   onCompare,
   onPin,
   onKeep,
 }: {
   row: ScreenRow;
+  /** The figure the field is coloured by: the card always shows it. */
+  colour: ColourMetric;
   box: Box;
   width: number;
   height: number;
@@ -226,15 +256,28 @@ function Card({
     left = clamp(box.x, 0, Math.max(0, width - cardWidth));
     top = box.y + box.h + 8 + cardHeight <= height || box.y - cardHeight - 8 < 0 ? box.y + box.h + 8 : box.y - cardHeight - 8;
   }
+  // An operating company's card leads with its trading figures; a bank's, insurer's, REIT's or holding company's with
+  // book and yield, the measures its kind is read on, and it has no EBITDA lines.
+  const operating = row.kind === "operating";
   const lines: { label: string; metric: Metric; form: string }[] = [
     { label: "Share price", metric: "price", form: "text-sourced" },
-    { label: "DCF, base case", metric: "dcf", form: "" },
-    { label: "DCF against the price", metric: "gap", form: "" },
-    { label: "EV / EBITDA", metric: "evEbitda", form: "italic" },
-    { label: "P / E", metric: "priceEarnings", form: "italic" },
-    { label: "Revenue growth", metric: "growth", form: "italic" },
-    { label: "EBITDA margin", metric: "margin", form: "italic" },
+    { label: "Value, base case", metric: "value", form: "" },
+    { label: "Value against the price", metric: "gap", form: "" },
+    ...(operating
+      ? [
+          { label: "EV / EBITDA", metric: "evEbitda" as const, form: "italic" },
+          { label: "P / E", metric: "priceEarnings" as const, form: "italic" },
+          { label: "Revenue growth", metric: "growth" as const, form: "italic" },
+          { label: "EBITDA margin", metric: "margin" as const, form: "italic" },
+        ]
+      : [
+          { label: "P / E", metric: "priceEarnings" as const, form: "italic" },
+          { label: "Price / book", metric: "priceToBook" as const, form: "italic" },
+          { label: "Dividend yield", metric: "dividendYield" as const, form: "italic" },
+          { label: "Return on equity", metric: "returnOnEquity" as const, form: "italic" },
+        ]),
   ];
+  if (!lines.some((line) => line.metric === colour)) lines.push({ label: COLOUR_INFO[colour].label, metric: colour, form: "italic" });
   return (
     <div
       ref={ref}
@@ -254,12 +297,24 @@ function Card({
       </Link>
       {row.note && <p className="mt-2 text-note text-ink-2">{row.note}</p>}
       <dl className="figures mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5">
-        {lines.map(({ label, metric, form }) => (
-          <div key={metric} className="contents">
-            <dt className="text-ink-2">{label}</dt>
-            <dd className={`text-right font-semibold ${row[metric] === null ? "text-ink-3" : form}`}>{METRIC_INFO[metric].format(row[metric])}</dd>
+        {row.method && (
+          <div className="contents">
+            <dt className="text-ink-2">Valued by</dt>
+            <dd className="text-right font-semibold [font-stretch:100%]">{row.method}</dd>
           </div>
-        ))}
+        )}
+        {lines.map(({ label, metric, form }) => {
+          const missing = row[metric] === null ? missingReason(row, metric) : null;
+          return (
+            <div key={metric} className="contents">
+              <dt className="text-ink-2">{label}</dt>
+              <dd className={`text-right font-semibold ${missing ? "text-ink-3" : form}`} title={missing ?? undefined}>
+                {METRIC_INFO[metric].format(row[metric])}
+                {missing && <span className="sr-only">: {missing}</span>}
+              </dd>
+            </div>
+          );
+        })}
       </dl>
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-rule pt-2.5 text-note">
         <Link href={`/company/${row.ticker}`} className="mr-auto font-semibold text-claret underline underline-offset-2 hover:no-underline">
@@ -329,11 +384,11 @@ function SpreadAxis({ spread, metric, centre }: { spread: NonNullable<Layout["sp
           {line(zero, "stroke-ink-2")}
           {vertical ? (
             <text x={plot.x + 4} y={along(zero) - 5} className="field-halo text-note fill-ink-2">
-              DCF = price
+              Value = price
             </text>
           ) : (
             <text x={along(zero) + 5} y={plot.y + 4} className="field-halo text-note fill-ink-2">
-              DCF equals the price
+              Value equals the price
             </text>
           )}
         </g>
@@ -603,8 +658,8 @@ function Breadth({ name, rows, metric, scale }: { name: string; rows: readonly S
   // The bar runs over the scale's own reach either side of the median, so a sector's bar reads against the colours.
   const [from, to] = [scale.centre - scale.below * 1.25, scale.centre + scale.above * 1.25];
   const at = (value: number): number => clamp((value - from) / (to - from), 0, 1) * 160;
-  const withDcf = rows.filter((row) => row.gap !== null);
-  const aboveCount = withDcf.filter((row) => row.gap! > 0).length;
+  const withValue = rows.filter((row) => row.gap !== null);
+  const aboveCount = withValue.filter((row) => row.gap! > 0).length;
   return (
     <p className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-note text-ink-2">
       <span className="font-semibold text-ink">{name}</span>
@@ -617,10 +672,10 @@ function Breadth({ name, rows, metric, scale }: { name: string; rows: readonly S
       <span className="figures">
         median {format(mid)}; the middle half {format(q1)} to {format(q3)}
       </span>
-      {withDcf.length > 0 && (
+      {withValue.length > 0 && (
         <span className="figures">
-          · DCF above the price for {aboveCount} of {withDcf.length}
-          {withDcf.length < rows.length ? ` (${rows.length - withDcf.length} without one)` : ""}
+          · Value above the price for {aboveCount} of {withValue.length}
+          {withValue.length < rows.length ? ` (${rows.length - withValue.length} without one)` : ""}
         </span>
       )}
     </p>
@@ -696,6 +751,7 @@ export function ScreenField({
   query,
   onQuery,
   spotlight = null,
+  empty = "No company matches these filters.",
 }: {
   /** Every company that could be shown, so a tile filtered out can leave, and come back, in place. */
   universe: readonly ScreenRow[];
@@ -706,6 +762,8 @@ export function ScreenField({
   onQuery: (change: Partial<ScreenQuery>) => void;
   /** Companies to light up while the rest stand back, such as those a ready-made screen would keep. */
   spotlight?: ReadonlySet<string> | null;
+  /** What the field says when no company is left, in words. */
+  empty?: string;
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const hintId = useId();
@@ -879,7 +937,7 @@ export function ScreenField({
         `${layout.raised.length > 1 ? `${layout.raised.slice(0, -1).join(", ")} and ${layout.raised.at(-1)}` : layout.raised[0]} ${layout.raised.length === 1 ? "is" : "are"} drawn larger than ${layout.raised.length === 1 ? "its" : "their"} market value, to be seen at all`,
       );
     if (layout.spread) {
-      if (layout.spread.missing > 0) notes.push(`${layout.spread.missing} with no figure for ${COLOUR_INFO[query.colour].label}`);
+      if (layout.spread.missing > 0) notes.push(`${layout.spread.missing} with no figure for ${inSentence(query.colour)}`);
       if (layout.spread.crowded > 0) notes.push(`${layout.spread.crowded} with no room in the crowd`);
     }
     if (layout.chart) {
@@ -896,9 +954,9 @@ export function ScreenField({
 
   const description =
     mode === "map"
-      ? `A map of ${rows.length} companies by ${zoomed ? "sub-industry" : "sector"}, each sized by ${query.size === "equal" ? "nothing: all one size" : "market value"} and coloured by ${COLOUR_INFO[query.colour].label}.`
+      ? `A map of ${rows.length} companies by ${zoomed ? "sub-industry" : "sector"}, each sized by ${query.size === "equal" ? "nothing: all one size" : "market value"} and coloured by ${inSentence(query.colour)}.`
       : mode === "spread"
-        ? `${rows.length} companies placed along ${COLOUR_INFO[query.colour].label}.`
+        ? `${rows.length} companies placed along ${inSentence(query.colour)}.`
         : `${METRIC_INFO[query.y].label} against ${METRIC_INFO[query.x].label}.`;
 
   // What a followed company shows beside its name: its figure in this view, or why it is not in it.
@@ -1041,11 +1099,11 @@ export function ScreenField({
               {pinnedRow.ticker}
             </span>
           )}
-          {rows.length === 0 && <p className="absolute inset-0 grid place-items-center text-ink-2">No company matches these filters.</p>}
+          {rows.length === 0 && <p className="absolute inset-0 grid place-items-center px-6 text-center text-ink-2 [text-wrap:pretty]">{empty}</p>}
           {layout && mode !== "map" && rows.length > 0 && layout.tiles.size === 0 && (
             <p className="absolute inset-0 grid place-items-center px-6 text-center text-ink-2">
               <span>
-                None of these {rows.length === 1 ? "is" : rows.length} {mode === "chart" ? "has both figures" : `has a figure for ${COLOUR_INFO[query.colour].label}`}.{" "}
+                None of these {rows.length === 1 ? "is" : rows.length} {mode === "chart" ? "has both figures" : `has a figure for ${inSentence(query.colour)}`}.{" "}
                 <button type="button" onClick={() => onQuery({ view: "table" })} className="font-semibold text-claret underline underline-offset-2 hover:no-underline">
                   Show {rows.length === 1 ? "it" : "them"} in the table
                 </button>
@@ -1063,6 +1121,7 @@ export function ScreenField({
             picked={query.compare.includes(activeRow.ticker)}
             full={full}
             pinned={pinned === activeRow.ticker}
+            colour={query.colour}
             onCompare={() => toggleCompare(activeRow.ticker)}
             onPin={() => setPinned(pinned === activeRow.ticker ? null : activeRow.ticker)}
             onKeep={onKeep}
