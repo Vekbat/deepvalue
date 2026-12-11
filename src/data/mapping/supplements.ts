@@ -33,6 +33,11 @@ export type SupplementLine =
   | "longTermDebt"
   | "fxEffectOnCash"
   | "netChangeInCash"
+  // Financing lines, filed as the filing states them (payments positive; the mapping turns outflows negative).
+  | "debtIssued"
+  | "debtRepayment"
+  | "commonStockRepurchased"
+  | "dividendsPaid"
   | "sharesOutstanding"
   // A sector line (data/sector): filed under its own tag, `DeepValueSector_<name>`, which the kind's mapping reads first.
   | `sector:${string}`;
