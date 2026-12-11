@@ -250,7 +250,7 @@ describe("an owned insurer", () => {
     expect(defaults.fieldNotes!["part:insurance"]).toMatch(/Fewer than 3 life insurers have a saved P\/B ex-AOCI: the fallback is book, no premium \(1.00x\), until three are saved\./);
     expect(results.valuation.parts.find((p) => p.id === "insurance")!.multiple!.basis).toBe("book, no premium");
     // The earnings view is said to be missing, and why.
-    expect(defaults.fieldNotes!["part:insurance"]).toMatch(/Earnings view \(beside the book, not added\): the segment's earnings, 1,100m, at the life insurers' P\/E; not shown, as fewer than 3 life insurers have a saved P\/E/);
+    expect(defaults.fieldNotes!["part:insurance"]).toMatch(/Earnings view \(a cross-check, not added\): the segment's earnings, 1,100m, at the life insurers' P\/E; not shown, as fewer than 3 life insurers have a saved P\/E/);
     expect(defaults.fieldNotes!["part:insurance"]).toMatch(/book excluding AOCI/);
     expect(results.segments.find((s) => s.id === "insurance")).toMatchObject({ role: "ownedInsurer", valuedIn: "insurance" });
   });

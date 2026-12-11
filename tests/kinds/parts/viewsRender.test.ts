@@ -143,7 +143,10 @@ describe("the parts views render", () => {
     const value = page(data, "dcf");
     expect(value).toContain("P/B ex-AOCI 1.40x: the median of 5 life insurers (PRU 1.11x, PFG 1.40x, MET 1.40x, GL 1.45x, AFL 2.30x; see Comps), not an estimate of Athene s own multiple.");
     expect(value).toContain("Each 0.1x moves the value $3.08 a share (0.1 × the 18,171m book ÷ 590.7m shares).");
-    expect(value).toMatch(/Earnings view \(beside the book, not added\): the segment s earnings, 3,305m, × 11\.89x \(the median P\/E of 5 life insurers, 11\.89x\) = 39,311\.1m\. The spread related earnings are before tax/);
+    // Spread related earnings are before tax: after tax at Apollo's own effective rate for fiscal 2025 (1,276m ÷ 6,677m, both tagged), then at the P/E.
+    expect(value).toContain(
+      "Earnings view (a cross-check, not added): the segment s earnings, 3,305m, are before tax; at 19.1%, its own effective rate for fiscal 2025 (income tax 1,276m ÷ pre-tax income 6,677m, both tagged in its 10-K), 2,673.4m after tax, × 11.89x (the median P/E of 5 life insurers, 11.89x) = 31,798.6m.",
+    );
     expect(value).toContain("Fee-related earnings multiple the price implies (includes Athene s premium over 1.40x)");
     expect(value).toContain("KKR s Global Atlantic is valued at nothing in KKR s sum while APO s Athene is valued at the life insurers median P/B ex-AOCI, 1.40x, so the two are not like for like.");
     const comps = page(data, "comps");
@@ -154,9 +157,13 @@ describe("the parts views render", () => {
         /Spread related earnings \(SRE\), Athene s measure, are in Apollo s 10-K\s+a component of Segment Income that is used to assess the performance of the Retirement Services segment, excluding certain market volatility/,
       );
     }
-    expect(page(data, "memo")).toMatch(/Retirement Services \(Athene\): earnings view, beside the book \(not added\) \$39,311 million/);
+    expect(page(data, "memo")).toMatch(/Retirement Services \(Athene\): earnings view after tax, a cross-check \(not added\) \$31,799 million/);
     // Only Apollo's page carries Apollo's definition of its measure.
-    expect(page((await partsCase("KKR")).data, "overview")).not.toContain("Spread related earnings");
+    const kkr = (await partsCase("KKR")).data;
+    expect(page(kkr, "overview")).not.toContain("Spread related earnings");
+    // KKR reads APO's implied multiple as re-saved with Athene at 1.40x (round 4b), and says so; nothing says book.
+    expect(VIEWS.map((view) => page(kkr, view)).join(" ")).not.toMatch(/premium over book/i);
+    expect(page(kkr, "comps")).toContain("APO: includes Athene s premium or discount over 1.40x");
   });
 
   it("give Berkshire its holdings and float on the fourth tab, and the managers a fee business LBO", async () => {

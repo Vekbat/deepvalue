@@ -45,7 +45,7 @@ import { VALUE_TO_PRICE_RANGE } from "./bank";
 import { equityBasisFor } from "./insurer";
 import { partsTextAt, partsTextFor, partsTextForm, partsTextLatest } from "@/data/sector/text/partsText";
 import { investmentsBridge, type InvestmentsBridge } from "./partsBridge";
-import type { KindCheck, KindContext, KindDefaults, KindFilingFigure, KindHeadline, KindMemoFact, KindMultiple, KindShareFigures, KindSpec } from "./types";
+import type { KindBenchmarkFigures, KindCheck, KindContext, KindDefaults, KindFilingFigure, KindHeadline, KindMemoFact, KindMultiple, KindShareFigures, KindSpec } from "./types";
 
 // ── Families ─────────────────────────────────────────────────────────────────
 
@@ -154,6 +154,8 @@ export interface BenchmarkGroup {
   leaveOutWhere?: { figure: string; why: (ticker: string) => string };
   /** What a peer's figure carries that the parts do not count, by ticker: shown beside its figure wherever it is read. */
   caveats?: Record<string, string>;
+  /** Where a caveat depends on the peer's saved figures (the multiple its owned insurer was saved at): read in place of caveats. */
+  caveatOf?: (ticker: string, figures: Record<string, number | null>) => string | undefined;
   /** Peers named and left out of the median, each with why: their saved figure is read and shown, with the median they would give. */
   excluded?: Record<string, string>;
   /** Show the lower quartile beside the median, and the value per share at it. */
@@ -174,9 +176,27 @@ export const OWNED_INSURER_AT_NOTHING = "ownedInsurerAtNothing";
  */
 export const IMPLIED_MULTIPLE_CAVEATS: Record<string, string> = {
   BX: "includes its recurring carry: the realized-carry part is off by default, so the price's value for that stream is in the fee multiple",
-  APO: "includes Athene's premium over book: the figure was saved with Athene valued at book, before the life insurers' figures were saved, so whatever the price pays for Athene above book is in it",
+  APO:
+    "includes Athene's premium over book: the figure was saved with Athene valued at book, the fallback while fewer than three life insurers were saved, " +
+    "so whatever the price pays for Athene above book is in it",
   KKR: "an upper bound: its price includes Global Atlantic, valued at nothing here, so the fee multiple carries Global Atlantic's value",
 };
+
+/** The saved figure that records the multiple an owned insurer was valued at when a manager's implied FRE multiple was saved. */
+export const OWNED_INSURER_MULTIPLE = "ownedInsurerMultiple";
+
+/**
+ * What a manager's saved implied FRE multiple carries, read from its saved figures where that depends on them: Apollo's was
+ * saved with Athene at the life insurers' median (its premium or discount to that is in it), or at book under the fallback.
+ */
+function savedCaveat(ticker: string, figures: Record<string, number | null>): string | undefined {
+  if (ticker !== "APO") return IMPLIED_MULTIPLE_CAVEATS[ticker];
+  const m = figures[OWNED_INSURER_MULTIPLE];
+  return typeof m === "number" && Number.isFinite(m) && m > INSURER_FALLBACK_MULTIPLE
+    ? `includes Athene's premium or discount over ${m.toFixed(2)}x: the figure was saved with Athene valued at the life insurers' median P/B ex-AOCI, ${m.toFixed(2)}x, ` +
+        "so what the price pays for Athene above or below that is in it"
+    : IMPLIED_MULTIPLE_CAVEATS.APO;
+}
 
 export const BENCHMARK_GROUPS: Record<BenchmarkId, BenchmarkGroup> = {
   altManagers: {
@@ -200,6 +220,7 @@ export const BENCHMARK_GROUPS: Record<BenchmarkId, BenchmarkGroup> = {
         `${ticker} is left out until its owned insurer is valued: its price includes the insurer, which its parts value at nothing, so its implied FRE multiple carries the insurer's value and is an upper bound on its own`,
     },
     caveats: IMPLIED_MULTIPLE_CAVEATS,
+    caveatOf: savedCaveat,
   },
   traditionalManagers: {
     id: "traditionalManagers",
@@ -302,7 +323,7 @@ export const PARTS_BENCHMARK_TICKERS: string[] = [...new Set(Object.values(BENCH
 export interface BenchmarkReading {
   group: BenchmarkGroup;
   /** Each peer's saved figure and its price date: from the benchmarks the loader hands over, else the kind peers' figures. */
-  values: { ticker: string; value: number; from: "saved"; priceAsOf: string | null }[];
+  values: { ticker: string; value: number; from: "saved"; priceAsOf: string | null; caveat?: string }[];
   median: number | null;
   /** The default multiple: median × scale; null with fewer peers than the group's minimum. */
   multiple: number | null;
@@ -351,7 +372,8 @@ export function readBenchmark(id: BenchmarkId, context: KindContext | null): Ben
     const saved = fromBenchmark ?? peer?.figures[group.figure] ?? null;
     if (typeof saved !== "number" || !Number.isFinite(saved) || saved <= 0) continue;
     const priceAsOf = fromBenchmark != null ? (benchmark?.from?.[group.figure]?.priceAsOf ?? benchmark?.priceAsOf ?? null) : (peer?.priceAsOf ?? null);
-    values.push({ ticker, value: saved, from: "saved", priceAsOf });
+    const caveat = group.caveatOf ? group.caveatOf(ticker, { ...peer?.figures, ...benchmark?.figures }) : group.caveats?.[ticker];
+    values.push({ ticker, value: saved, from: "saved", priceAsOf, ...(caveat ? { caveat } : {}) });
   }
   const mid = values.length >= group.minimum ? median(values.map((x) => x.value)) : null;
   const sorted = values.map((x) => x.value).sort((a, b) => a - b);
@@ -360,7 +382,7 @@ export function readBenchmark(id: BenchmarkId, context: KindContext | null): Ben
   const withExcluded = midWith !== null ? { median: midWith, values: excludedValues } : null;
   const multiple = mid !== null ? mid * group.scale : null;
   // Each figure with what it carries beyond the fee business, wherever it is read (BX's includes its recurring carry).
-  const listed = values.map((x) => `${x.ticker} ${two(x.value)}x${group.caveats?.[x.ticker] ? ` (${group.caveats[x.ticker]!.split(":")[0]})` : ""}`).join(", ");
+  const listed = values.map((x) => `${x.ticker} ${two(x.value)}x${x.caveat ? ` (${x.caveat.split(":")[0]})` : ""}`).join(", ");
   const dates = [...new Set(values.map((x) => x.priceAsOf).filter((d): d is string => !!d))].sort();
   const dated = dates.length ? `; saved figures at prices of ${dates.join(", ")}` : "";
   const basis =
@@ -378,7 +400,7 @@ export function readBenchmark(id: BenchmarkId, context: KindContext | null): Ben
 export function rangeWords(reading: BenchmarkReading): string {
   const g = reading.group;
   if (!reading.range) return "";
-  const each = reading.values.map((x) => `${x.ticker} ${two(x.value)}x${g.caveats?.[x.ticker] ? ` (${g.caveats[x.ticker]!.split(":")[0]})` : ""}`).join(", ");
+  const each = reading.values.map((x) => `${x.ticker} ${two(x.value)}x${x.caveat ? ` (${x.caveat.split(":")[0]})` : ""}`).join(", ");
   const span = reading.values.length > 1 ? `${two(reading.range.low)}x to ${two(reading.range.high)}x, a spread of ${(reading.range.spread * 100).toFixed(0)}%` : `${two(reading.range.low)}x`;
   return `The ${g.label.toLowerCase()}' ${g.figureLabel}s, shown beside as a range and not used (fewer than ${g.minimum}): ${span} (${each}).`;
 }
@@ -550,6 +572,8 @@ export interface PartPlan {
   filedTaxRate?: SourcedValue | null;
   /** An owned insurer's segment earnings, for the earnings view shown beside its book. */
   earnings?: SourcedValue | null;
+  /** The owner's effective tax rate, where its filings tag both lines, for a segment measure filed before tax (ownerTaxRate). */
+  earningsTax?: { rate: SourcedValue; words: string } | null;
   /** Why it is valued this way, in a sentence the page shows beside the part's label (so it does not start with the label). */
   note: string;
 }
@@ -656,7 +680,8 @@ export function partsPlan(company: CompanyFinancials, family: PartsFamily): Part
           metricLabel: `${label}, ${period}`,
           metric,
           earnings: segment.earnings,
-          note: `An annuity and life insurer: valued on its book excluding AOCI at the life insurers' price to that book, as the insurer kind values a life insurer; its ${segment.measure.toLowerCase()} are shown, not multiplied.${note}${unstated(ticker, "ownedInsurerBook", lineOf(statement, "ownedInsurerBook"))}`,
+          earningsTax: ownerTaxRate(company),
+          note: `An annuity and life insurer: valued on its book excluding AOCI at the life insurers' price to that book, as the insurer kind values a life insurer; its ${segment.measure.toLowerCase()} give a cross-check, not added.${note}${unstated(ticker, "ownedInsurerBook", lineOf(statement, "ownedInsurerBook"))}`,
         }));
       } else {
         row(segment, role, "investments");
@@ -843,6 +868,35 @@ function insurerCommonBook(statement: SectorStatement<"parts"> | null): { metric
   };
 }
 
+/** The US federal statutory rate on a corporation's income: the earnings view's rate where the owner's own is not tagged. */
+export const STATUTORY_TAX_RATE = 0.21;
+
+/**
+ * The owner's effective tax rate, for an owned insurer's segment measure filed before tax: its latest fiscal year's income
+ * tax expense ÷ income before tax, both as tagged (the same period, the same filing); null where either is not tagged, the
+ * pre-tax income is not positive or the rate is outside 0 to 100%, and the statutory rate applies, labelled.
+ */
+export function ownerTaxRate(company: CompanyFinancials): { rate: SourcedValue; words: string } | null {
+  const year = company.annual.incomeStatements.at(-1);
+  const tax = year?.incomeTaxExpense ?? null;
+  const pre = year?.incomeBeforeTax ?? null;
+  if (!year || !tax || !pre || tax.source.kind !== "reported" || pre.source.kind !== "reported") return null;
+  if (!(pre.value > 0) || tax.value < 0 || tax.value >= pre.value) return null;
+  const filing = company.filings[tax.source.filing];
+  const m = (x: number) => (x / 1e6).toLocaleString("en-US", { maximumFractionDigits: 0 });
+  const where = filing ? `${filing.form} ${filing.accession}` : "filings";
+  const rate = tax.value / pre.value;
+  return {
+    rate: derivedValue(
+      rate,
+      `Fiscal ${year.fiscalYear}'s income tax expense ${m(tax.value)}m (${tax.source.tag}) ÷ income before tax ${m(pre.value)}m (${pre.source.tag}), both tagged in the ${where}`,
+    ),
+    words:
+      `${(rate * 100).toFixed(1)}%, its own effective rate for fiscal ${year.fiscalYear} ` +
+      `(income tax ${m(tax.value)}m ÷ pre-tax income ${m(pre.value)}m, both tagged in its ${filing?.form ?? "filings"})`,
+  };
+}
+
 /**
  * The earnings view of an owned insurer, beside its book: its segment's earnings at the life insurers' median P/E where
  * enough are saved, with the value it gives; else what is missing. Shown, not added to the sum.
@@ -854,14 +908,22 @@ export function earningsView(plan: PartPlan, context: KindContext | null, ticker
   if (reading.multiple === null) {
     return {
       value: null,
-      note: ` Earnings view (beside the book, not added): the segment's earnings, ${m(plan.earnings.value)}m, at the life insurers' P/E; not shown, as ${shortBasis(reading)}.`,
+      note: ` Earnings view (a cross-check, not added): the segment's earnings, ${m(plan.earnings.value)}m, at the life insurers' P/E; not shown, as ${shortBasis(reading)}.`,
     };
   }
-  const value = plan.earnings.value * reading.multiple;
   const measure = ticker ? OWNED_INSURER_MEASURES[ticker.toUpperCase()] : undefined;
-  const taxWords = measure?.beforeTax ? ` The ${measure.name} are before tax and a P/E is after tax, so this view reads high (the Overview says what they are).` : "";
-  const note = ` Earnings view (beside the book, not added): the segment's earnings, ${m(plan.earnings.value)}m, × ${times(reading.multiple)} (${shortBasis(reading)}) = ${m(value)}m.`;
-  return { value, note: `${note}${taxWords}` };
+  const head = ` Earnings view (a cross-check, not added): the segment's earnings, ${m(plan.earnings.value)}m`;
+  const at = `× ${times(reading.multiple)} (${shortBasis(reading)})`;
+  if (!measure?.beforeTax) {
+    const value = plan.earnings.value * reading.multiple;
+    return { value, note: `${head}, ${at} = ${m(value)}m.` };
+  }
+  // A measure filed before tax goes after tax first, as a P/E is a price over earnings after tax.
+  const rate = plan.earningsTax?.rate.value ?? STATUTORY_TAX_RATE;
+  const rateWords = plan.earningsTax ? plan.earningsTax.words : `${(STATUTORY_TAX_RATE * 100).toFixed(0)}%, the US federal statutory rate (its effective rate is not tagged)`;
+  const after = plan.earnings.value * (1 - rate);
+  const value = after * reading.multiple;
+  return { value, note: `${head}, are before tax; at ${rateWords}, ${m(after)}m after tax, ${at} = ${m(value)}m.` };
 }
 
 /**
@@ -1126,18 +1188,31 @@ export function figuresAtPrice(own: PartsOwnFigures, price: number | null): Reco
  * figure, never the manager itself. Linear in the fee multiple, so the multiple the parts are valued at to find it does
  * not matter. Null for a company with no fee-related earnings, or without a price or a share count.
  */
-export function impliedFeeMultiple(company: CompanyFinancials, price: number | null): number | null {
+export function impliedFeeMultiple(company: CompanyFinancials, price: number | null, benchmarks: Record<string, KindBenchmarkFigures> | null = null): number | null {
   const family = partsFamily(company.identity.ticker, null);
   if (family !== "altManager" || !finite(price) || price <= 0) return null;
   const plan = partsPlan(company, family);
   if (!plan.parts.some((p) => p.role === "feeEarnings" && p.metric)) return null;
+  const insurer = ownedInsurerMultiple(company, plan, benchmarks);
   const parts = plan.parts.map((p) => {
     const start = partDefault(p, null).settings;
+    if (p.role === "ownedInsurer" && insurer !== null) return { ...start, multiple: insurer };
     return p.role === "feeEarnings" ? { ...start, multiple: start.multiple ?? 1 } : start;
   });
   const valuation = valueParts(engineInput(company, plan, { family, parts, feeLbo: null }, null));
   const implied = priceImpliedOf(plan, valuation, price);
   return implied && implied.what === "feeMultiple" && implied.inUse !== null && finite(implied.implied) ? implied.implied : null;
+}
+
+/**
+ * The multiple an owned insurer with a book starts at, as the page values it: the life insurers' median from their saved
+ * figures (benchmarks, as the loader hands them over), else the fallback, book; null where there is no valued insurer.
+ */
+export function ownedInsurerMultiple(company: CompanyFinancials, plan: PartsPlan, benchmarks: Record<string, KindBenchmarkFigures> | null): number | null {
+  const part = plan.parts.find((p) => p.role === "ownedInsurer" && p.metric && p.benchmark);
+  if (!part) return null;
+  const reading = startingReading(part.benchmark!, benchmarks ? ({ ticker: company.identity.ticker, reference: { benchmarks, peerFigures: {} } } as unknown as KindContext) : null);
+  return reading.multiple ?? INSURER_FALLBACK_MULTIPLE;
 }
 
 export interface PartsCrossCheck {
@@ -1766,7 +1841,7 @@ function partsMemoFacts(results: PartsResults): KindMemoFact[] {
   const view = results.earningsView;
   if (view && view.value !== null) {
     const label = valuation.parts.find((p) => p.id === view.partId)?.label ?? view.partId;
-    facts.push({ group: "Assumptions", label: `${label}: earnings view, beside the book (not added)`, value: money(view.value), source: model(view.note.trim()) });
+    facts.push({ group: "Assumptions", label: `${label}: earnings view after tax, a cross-check (not added)`, value: money(view.value), source: model(view.note.trim()) });
   }
   return facts;
 }
@@ -1840,11 +1915,18 @@ export const partsSpec: KindSpec<PartsSettings, PartsResults> = {
   headline: (results) => results.headline,
   footballRows: partsFootballRows,
   compsMultiples: PARTS_MULTIPLES,
-  peerFigures: (company, price) => {
+  // With the life insurers' saved figures (benchmarks), the implied FRE multiple values an owned insurer as the page does.
+  peerFigures: (company, price, benchmarks) => {
     const family = partsFamily(company.identity.ticker, null);
     const plan = partsPlan(company, family);
     const atNothing = plan.parts.some((p) => p.role === "ownedInsurer" && !p.metric);
-    return { ...figuresAtPrice(ownFigures(company, family, plan), price), impliedFeeMultiple: impliedFeeMultiple(company, price), [OWNED_INSURER_AT_NOTHING]: atNothing ? 1 : null };
+    const insurer = family === "altManager" ? ownedInsurerMultiple(company, plan, benchmarks ?? null) : null;
+    return {
+      ...figuresAtPrice(ownFigures(company, family, plan), price),
+      impliedFeeMultiple: impliedFeeMultiple(company, price, benchmarks ?? null),
+      [OWNED_INSURER_AT_NOTHING]: atNothing ? 1 : null,
+      [OWNED_INSURER_MULTIPLE]: insurer,
+    };
   },
   outputChecks: partsOutputChecks,
   filingCheckFigures: PARTS_FILING_FIGURES,

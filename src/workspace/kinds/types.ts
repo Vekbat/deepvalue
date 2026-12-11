@@ -176,8 +176,11 @@ export interface KindSpec<Settings = unknown, Results = unknown> {
   footballRows(results: Results, context: KindContext, quote: MarketQuote | null): ValuationRange[];
   /** The multiples the comparables tab and the peer file carry, in display order. */
   compsMultiples: KindMultiple[];
-  /** A company's own comparables figures at a price (also what it contributes as a peer). */
-  peerFigures(company: CompanyFinancials, price: number | null): Record<string, number | null>;
+  /**
+   * A company's own comparables figures at a price (also what it contributes as a peer). benchmarks: the saved figures of the
+   * companies its defaults are benchmarked on (benchmarkTickers), for a figure that reads them as the page does.
+   */
+  peerFigures(company: CompanyFinancials, price: number | null, benchmarks?: Record<string, KindBenchmarkFigures>): Record<string, number | null>;
   outputChecks(results: Results, quote: MarketQuote | null): KindCheck[];
   /** The figures the filing check compares (13 per kind, runbook section 5). */
   filingCheckFigures: KindFilingFigure[];

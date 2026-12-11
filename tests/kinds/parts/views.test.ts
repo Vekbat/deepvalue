@@ -33,7 +33,7 @@ import { formatFigure } from "@/workspace/format";
 import { caveatsFor } from "@/workspace/caveats";
 import { statementTables } from "@/workspace/tables/statements";
 import { kindTabs, kindWarnings } from "@/workspace/kinds";
-import { partsSpec } from "@/workspace/kinds/parts";
+import { earningsView, ownerTaxRate, partsPlan, partsSpec } from "@/workspace/kinds/parts";
 import { PARTS_TICKERS, partsCase, revalue, type PartsCase } from "./viewsFixture";
 
 vi.mock("server-only", () => ({}));
@@ -221,7 +221,7 @@ describe("every parts company's tables", () => {
       expect(range.rows.find((row) => row.key === "KKR")!.cells![0]!.display).toBe("Left out");
     }
     const bx = benchmarkTables(byTicker("BX").results, byTicker("BX").data.context.reference.benchmarks).find((t) => t.id === "parts-comps-benchmark-altManagers-reference")!;
-    expect(bx.rows.find((row) => row.key === "APO")!.label).toBe("APO: includes Athene's premium over book");
+    expect(bx.rows.find((row) => row.key === "APO")!.label).toBe("APO: includes Athene's premium or discount over 1.40x");
     expect(bx.rows.find((row) => row.key === "ARES")!.label).toBe("ARES");
     const ares = benchmarkTables(byTicker("ARES").results, byTicker("ARES").data.context.reference.benchmarks).find((t) => t.id === "parts-comps-benchmark-altManagers-reference")!;
     expect(ares.rows.find((row) => row.key === "BX")!.label).toBe("BX: includes its recurring carry");
@@ -522,6 +522,74 @@ describe("Berkshire's stated float (banker item b)", () => {
   });
 });
 
+describe("the saved implied fee multiples and the earnings view (parts round 4b)", () => {
+  it("save each manager's implied FRE multiple as its page computes it, Apollo's with Athene at the life insurers' median", () => {
+    for (const ticker of ["BX", "KKR", "APO", "ARES"]) {
+      const c = byTicker(ticker);
+      const saved = c.data.context.reference.peerFigures[ticker] ?? null;
+      const live = c.results.priceImplied!.implied;
+      // The file the other managers read, and the figure the spec saves from the same benchmarks, both match the page.
+      const figures = partsSpec.peerFigures(c.snapshot.financials, c.snapshot.quote!.price, c.data.context.reference.benchmarks);
+      expect(figures.impliedFeeMultiple, ticker).toBeCloseTo(live!, 9);
+      if (saved) expect(saved.figures.impliedFeeMultiple, ticker).toBeCloseTo(live!, 9);
+    }
+    const apo = byTicker("APO");
+    expect(apo.results.priceImplied!.implied).toBeCloseTo(14.11, 2);
+    const withBenchmarks = partsSpec.peerFigures(apo.snapshot.financials, apo.snapshot.quote!.price, apo.data.context.reference.benchmarks);
+    expect(withBenchmarks.ownedInsurerMultiple).toBeCloseTo(1.4, 2);
+    // Without the life insurers' figures, the fallback: Athene at book, and the higher implied multiple it gave (16.55x).
+    const without = partsSpec.peerFigures(apo.snapshot.financials, apo.snapshot.quote!.price);
+    expect(without.ownedInsurerMultiple).toBe(1);
+    expect(without.impliedFeeMultiple).toBeCloseTo(16.55, 2);
+    // A manager without a valued insurer saves none.
+    expect(partsSpec.peerFigures(byTicker("BX").snapshot.financials, 100).ownedInsurerMultiple).toBeNull();
+  });
+
+  it("set KKR's FRE multiple at the median of BX, APO and ARES, each labelled with what it carries", () => {
+    const kkr = byTicker("KKR");
+    const fee = kkr.results.valuation.parts.find((p) => p.id === "assetManagementFre")!;
+    expect(fee.multiple!.value).toBeCloseTo(16.18, 2);
+    expect(kkr.defaults.fieldNotes!["part:assetManagementFre"]).toContain("FRE multiple 16.18x: the median price-implied FRE multiple of 3 other alternative managers, 16.18x");
+    const facts = JSON.stringify(kkr.results);
+    expect(facts).toContain("APO 14.11x (includes Athene's premium or discount over 1.40x)");
+    expect(facts).toMatch(/BX 21\.96x \(includes its recurring carry\)/);
+    const table = benchmarkTables(kkr.results, kkr.data.context.reference.benchmarks).find((t) => t.id === "parts-comps-benchmark-altManagers")!;
+    const row = table.rows.find((r) => r.key === "APO")!;
+    expect(row.label).toBe("APO: includes Athene's premium or discount over 1.40x");
+    expect(JSON.stringify(row.cells)).toContain(
+      "It includes Athene's premium or discount over 1.40x: the figure was saved with Athene valued at the life insurers' median P/B ex-AOCI, 1.40x, so what the price pays for Athene above or below that is in it.",
+    );
+  });
+
+  it("put Apollo's spread related earnings after tax at its own tagged effective rate, else the 21% statutory rate, labelled", () => {
+    const apo = byTicker("APO");
+    const plan = partsPlan(apo.snapshot.financials, "altManager");
+    const athene = plan.parts.find((p) => p.role === "ownedInsurer")!;
+    const tax = ownerTaxRate(apo.snapshot.financials)!;
+    // Fiscal 2025, both lines tagged in the 10-K (0001858681-26-000013): 1,276m ÷ 6,677m.
+    expect(tax.rate.value).toBeCloseTo(1276 / 6677, 9);
+    expect(tax.rate.source).toMatchObject({ kind: "derived" });
+    expect((tax.rate.source as { formula: string }).formula).toBe(
+      "Fiscal 2025's income tax expense 1,276m (IncomeTaxExpenseBenefit) ÷ income before tax 6,677m (IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest), both tagged in the 10-K 0001858681-26-000013",
+    );
+    const view = apo.results.earningsView!;
+    expect(view.value!).toBeCloseTo(athene.earnings!.value * (1 - 1276 / 6677) * 11.89, -8);
+    expect(view.value! / 1e6).toBeCloseTo(31_798.6, 0);
+    // It stays a cross-check: the part is valued on its book, and the sum does not move with the view.
+    expect(apo.results.valuation.parts.find((p) => p.id === athene.id)!.value).toBeCloseTo(athene.metric!.value * 1.4020773, -6);
+    // Where the effective rate is not tagged, the 21% US federal statutory rate, labelled as such.
+    const fallback = earningsView({ ...athene, earningsTax: null }, apo.data.context, "APO");
+    expect(fallback.note).toContain("are before tax; at 21%, the US federal statutory rate (its effective rate is not tagged), 2,611m after tax");
+    expect(fallback.value!).toBeCloseTo(athene.earnings!.value * 0.79 * (view.value! / (athene.earnings!.value * (1 - 1276 / 6677))), -3);
+    // A rate the filings do not give as tagged lines (a derived figure) is not used.
+    const company = structuredClone(apo.snapshot.financials);
+    company.annual.incomeStatements.at(-1)!.incomeTaxExpense = { value: 1, source: { kind: "derived", formula: "made up" } } as never;
+    expect(ownerTaxRate(company)).toBeNull();
+    // KKR's Global Atlantic has no book, so no earnings view and no rate is read for it.
+    expect(byTicker("KKR").results.earningsView?.value ?? null).toBeNull();
+  });
+});
+
 describe("the parts workbook", () => {
   it.each(PARTS_TICKERS)("%s: the live formulas give the engine's value, and each part's", (ticker) => {
     const c = byTicker(ticker);
@@ -554,7 +622,8 @@ describe("the parts workbook", () => {
         "is not split by the filing (Strategic Holdings' investments against KKR's interests in its consolidated funds and CLOs); corporate cash 5,735.9m is 692.1m above the MD&A's 5,043.7m, " +
         "not split either. The 5,066.7m is inside the investments valued, at book ($5.52 a share).",
     );
-    expect(kkr.results.headline.perShare).toBeCloseTo(95.14, 2);
+    // 93.32 since parts round 4b: KKR's FRE multiple is the median of BX 21.96x, APO 14.11x (re-saved with Athene at 1.40x) and ARES 16.18x.
+    expect(kkr.results.headline.perShare).toBeCloseTo(93.32, 2);
     expect(kkr.results.headline.method).toContain("excludes Global Atlantic (valued at nothing)");
     for (const ticker of ["BX", "APO", "ARES", "BRK-B"]) {
       const c = byTicker(ticker);

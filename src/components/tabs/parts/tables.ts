@@ -425,7 +425,7 @@ export function benchmarkTables(results: PartsResults, benchmarks: Record<string
       const x = saved.get(ticker);
       const from = benchmarks?.[ticker]?.from?.[g.figure];
       const fileWords = from ? FILE_WORDS[from.file] ?? from.file : "the app's saved figures";
-      const caveat = x ? g.caveats?.[ticker] : undefined;
+      const caveat = x?.caveat;
       rows.push({
         key: ticker,
         label: caveat ? `${ticker}: ${caveat.split(":")[0]}` : ticker,
@@ -453,7 +453,7 @@ export function benchmarkTables(results: PartsResults, benchmarks: Record<string
       // An end that carries more than the fee business says so beside it, as the peer's own row does.
       const endNote = (value: number): string => {
         const at = reading.values.find((x) => x.value === value);
-        return at && g.caveats?.[at.ticker] ? ` (${at.ticker}: ${g.caveats[at.ticker]!.split(":")[0]})` : "";
+        return at?.caveat ? ` (${at.ticker}: ${at.caveat.split(":")[0]})` : "";
       };
       rows.push(
         { key: "low", label: `Lowest${endNote(r.low)}`, style: "total", cells: [modelCell(r.low, "multiple", `The lowest ${g.figureLabel} of ${listed}.`, 2), null] },

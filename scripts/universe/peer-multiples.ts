@@ -20,7 +20,7 @@ import { claimsAhead, filedPeerFigures, marketValue } from "../../src/workspace/
 import { periodLabel } from "../../src/workspace/tables/statements";
 import { DEMO_DIR } from "./manifest";
 import { specFor } from "../../src/workspace/kinds";
-import type { KindPeerFigures } from "../../src/workspace/kinds/types";
+import type { KindBenchmarkFigures, KindPeerFigures } from "../../src/workspace/kinds/types";
 
 const KIND_OUT = fileURLToPath(new URL("../../src/data/reference/kind-peer-figures.json", import.meta.url));
 
@@ -56,9 +56,23 @@ export function bookAndYield(company: CompanyFinancials, price: number | null): 
   };
 }
 
+/** The benchmark companies' kind figures from this run, in the shape the loader hands a spec (kinds/load.ts benchmarkFigures). */
+function benchmarkFiguresOf(tickers: readonly string[], kindFigures: Record<string, KindPeerFigures>): Record<string, KindBenchmarkFigures> {
+  const out: Record<string, KindBenchmarkFigures> = {};
+  for (const ticker of tickers.map((t) => t.toUpperCase())) {
+    const kind = kindFigures[ticker];
+    if (!kind) continue;
+    const from = Object.fromEntries(Object.keys(kind.figures).map((id) => [id, { file: "kind-peer-figures.json" as const, priceAsOf: kind.priceAsOf }]));
+    out[ticker] = { ticker, figures: { ...kind.figures }, priceAsOf: kind.priceAsOf, from };
+  }
+  return out;
+}
+
 async function main(): Promise<void> {
   const companies: Record<string, SeededPeer> = {};
   const kindFigures: Record<string, KindPeerFigures> = {};
+  // A spec benchmarked on other saved companies (the parts kind on the life insurers) runs after them, on their figures from this run.
+  const benchmarked: { snapshot: CompanySnapshot; spec: ReturnType<typeof specFor> }[] = [];
   const files = (await readdir(DEMO_DIR)).filter((file) => /^[A-Z][A-Z0-9.-]*\.json$/.test(file));
   for (const file of files) {
     const snapshot = JSON.parse(await readFile(`${DEMO_DIR}${file}`, "utf8")) as CompanySnapshot;
@@ -66,7 +80,8 @@ async function main(): Promise<void> {
     // A bank, insurer, REIT or sum-of-the-parts company has its own figures, by its kind's spec, in their own file.
     if (company.kind && company.kind !== "operating") {
       const spec = specFor(company.kind);
-      if (spec.built) {
+      if (spec.built && spec.benchmarkTickers?.length) benchmarked.push({ snapshot, spec });
+      else if (spec.built) {
         const price = snapshot.quote?.price ?? null;
         kindFigures[company.identity.ticker] = {
           ticker: company.identity.ticker,
@@ -84,6 +99,19 @@ async function main(): Promise<void> {
     const figures = filedPeerFigures(toHistoricalFinancials(company), company.identity.name, income ? periodLabel(income) : "Latest", price);
     const peer = { ...figures, ticker: company.identity.ticker, price, priceSource: snapshot.quote?.source ?? null, priceAsOf: snapshot.quote?.asOf ?? null };
     companies[peer.ticker] = { ...peer, multiples: { ...multiples(peer), ...bookAndYield(company, price) } };
+  }
+  for (const { snapshot, spec } of benchmarked) {
+    const company = snapshot.financials;
+    const price = snapshot.quote?.price ?? null;
+    const benchmarks = benchmarkFiguresOf(spec.benchmarkTickers ?? [], kindFigures);
+    kindFigures[company.identity.ticker] = {
+      ticker: company.identity.ticker,
+      name: company.identity.name,
+      kind: company.kind!,
+      price,
+      priceAsOf: snapshot.quote?.asOf ?? null,
+      figures: spec.peerFigures(company, price, benchmarks),
+    };
   }
   const saved = JSON.parse(await readFile(`${DEMO_DIR}peers.json`, "utf8")) as SavedPeers;
   for (const [ticker, entry] of Object.entries(saved.peers)) {
