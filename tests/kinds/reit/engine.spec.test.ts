@@ -256,7 +256,7 @@ describe("checks and the pages' figures", () => {
     expect(readReit(withIntangibles("SPG")).figures.intangibleAssets).toBe(908.7e6);
   });
 
-  it("leaves WY's gain on selling timberlands out of EBITDA, as its operating income carries it", () => {
+  it("takes gains on selling real estate out of EBITDA, for WY's timberlands as for any other", () => {
     const as = (ticker: string) => {
       const company = spgCompany();
       const lines = sectorOf(company.sector, "reit")!;
@@ -267,8 +267,10 @@ describe("checks and the pages' figures", () => {
     };
     const wy = readReit(as("WY"));
     const spg = readReit(as("SPG"));
-    expect(spg.figures.ebitda! - wy.figures.ebitda!).toBeCloseTo(266e6, 0);
+    // EBITDAre is built from pre-tax income, which carries every gain: the REIT line comes off for every REIT alike.
+    expect(spg.figures.ebitda).toBeCloseTo(wy.figures.ebitda!, 0);
     expect(wy.sources.ebitda?.source.kind === "derived" && wy.sources.ebitda.source.formula).toContain("gains on selling real estate $266m");
+    expect(spg.sources.ebitda?.source.kind === "derived" && spg.sources.ebitda.source.formula).toContain("EBITDAre (Nareit), built");
   });
 
   it("says whether the derived FFO adds back the real estate's depreciation or the whole total", () => {

@@ -108,5 +108,62 @@
       }
     ],
     "note": "The fiscal 2025 10-K's cost of sales table gives fiscal 2024's facilities costs beside 2025's, so the year before has its storage NOI too (for trailing NOI growth)."
+  },
+  {
+    "ticker": "HST",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001070750-26-000054",
+    "url": "https://www.sec.gov/Archives/edgar/data/1070750/000107075026000054/hst-20251231.htm",
+    "line": "ebitdare",
+    "value": 1731000000.0,
+    "label": "EBITDAre (Nareit)",
+    "quotes": [
+      {
+        "words": "EBITDAre $ 1,731 $ 1,726 0.3 %",
+        "stated": "1,731",
+        "scale": 1000000
+      }
+    ],
+    "note": "Host's summary of 2025 results states EBITDAre, in millions: $1,731 for 2025 against $1,726 for 2024."
+  },
+  {
+    "ticker": "INVH",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001687229-26-000016",
+    "url": "https://www.sec.gov/Archives/edgar/data/1687229/000168722926000016/invh-20251231.htm",
+    "line": "ebitdare",
+    "value": 1505803000.0,
+    "label": "EBITDAre (Nareit)",
+    "quotes": [
+      {
+        "words": "EBITDA re 1,505,803 1,332,642 1,372,715",
+        "stated": "1,505,803",
+        "scale": 1000
+      }
+    ],
+    "note": "Invitation Homes' reconciliation of net income to EBITDA, EBITDAre and Adjusted EBITDAre, in thousands, 2025 first: EBITDAre $1,505,803."
+  },
+  {
+    "ticker": "MAA",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001193125-26-041208",
+    "url": "https://www.sec.gov/Archives/edgar/data/912595/000119312526041208/maa-20251231.htm",
+    "line": "ebitdare",
+    "value": 1198071000.0,
+    "label": "EBITDAre (Nareit)",
+    "quotes": [
+      {
+        "words": "EBITDA re 1,198,071 1,236,097",
+        "stated": "1,198,071",
+        "scale": 1000
+      }
+    ],
+    "note": "MAA's reconciliation of net income to EBITDA, EBITDAre and Adjusted EBITDAre, in thousands, 2025 first: EBITDAre $1,198,071, its share of an unconsolidated affiliate's EBITDAre included."
   }
 ]

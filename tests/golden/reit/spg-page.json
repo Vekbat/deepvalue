@@ -147,7 +147,7 @@
     {
       "group": "Balance sheet",
       "label": "Net debt to EBITDA",
-      "value": "6.0x",
+      "value": "6.3x",
       "source": {
         "kind": "derived",
         "formula": "(Debt − cash) ÷ EBITDA for real estate"
@@ -199,11 +199,11 @@
     "impliedCapRate": 0.05278061132746356,
     "dividendYield": 0.0475,
     "priceToNav": 1.337154150559803,
-    "evToEbitda": 21.040273883001483,
+    "evToEbitda": 22.034849868312325,
     "noiGrowth": 0.06218772787571325,
     "ffoGrowth": -0.04257715230900605,
     "debtToGrossAssets": 0.46372718290357523,
-    "netDebtToEbitda": 5.9991555513156865,
+    "netDebtToEbitda": 6.282736272586774,
     "payoutRatio": 0.6928687196110211,
     "affoPayoutRatio": 0.9940791153385444
   },

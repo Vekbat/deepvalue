@@ -279,6 +279,8 @@ interface TextFigures {
   dividendsDeclaredPerShare?: SourcedValue;
   /** The property costs that go with the rental revenue, where the tagged costs cover more (IRM's services). */
   propertyOperatingCosts?: SourcedValue | null;
+  /** EBITDAre as the 10-K states it: the fiscal year's own, or for the last twelve months the last fiscal year's. */
+  ebitdare?: SourcedValue;
 }
 
 /**
@@ -291,6 +293,13 @@ function textFiguresFor(ticker: string, statement: ReitStatement | null, lastYea
   const out: TextFigures = {};
   const dividends = textLinesOf(ticker, "dividendsDeclaredPerShare").find((entry) => statement.period === "FY" && entry.periodEnd === statement.date);
   if (dividends) out.dividendsDeclaredPerShare = textLineValue(dividends);
+  const ebitdare = textLinesOf(ticker, "ebitdare");
+  const ownEbitdare = ebitdare.find((entry) => statement.period === "FY" && entry.periodEnd === statement.date);
+  const carriedEbitdare = statement.period === "LTM" ? ebitdare.find((entry) => entry.periodEnd === lastYearEnd) : undefined;
+  if (ownEbitdare) out.ebitdare = textLineValue(ownEbitdare);
+  else if (carriedEbitdare) {
+    out.ebitdare = textLineValue(carriedEbitdare, `fiscal ${carriedEbitdare.fiscalYear}'s figure: the 10-Qs since state none, so the year's stands for the twelve months, as the reported FFO does`);
+  }
   const costs = textLinesOf(ticker, "propertyOperatingCosts");
   if (costs.length > 0) {
     const own = costs.find((entry) => statement.period === "FY" && entry.periodEnd === statement.date);
@@ -356,21 +365,26 @@ function readPeriod(
     (textCosts ? null : line("netOperatingIncome")) ??
     (rent && costs ? derived(rent.value - costs.value, `Rental revenue − property operating costs${textCosts ? " (from the 10-K's words)" : ""}`) : null);
 
-  // EBITDA for real estate: the base EBITDA less gains on sale inside operating income, plus impairments inside it.
+  // EBITDA for real estate (Nareit EBITDAre): the 10-K's own where it states it; else built from pre-tax income on the
+  // Nareit definition, less the joint ventures' income (their debt is not in EV); else, where pre-tax income, interest
+  // or D&A is missing, the base EBITDA less gains on sale inside operating income, plus impairments inside it.
   const baseEbitda = income?.ebitda ?? null;
   const realEstateGain = REAL_ESTATE_GAINS_IN_OPERATING_INCOME[ticker] ? value(line("gainsOnSale")) : null;
   const disposalGain = value(income?.gainOnDisposal);
   const gainInside = disposalGain === null && realEstateGain === null ? null : (disposalGain ?? 0) + (realEstateGain ?? 0);
   const impairmentInside = value(income?.impairmentCharges);
+  const nareit = nareitEbitda(income, line("gainsOnSale"), line("impairments"), line("equityMethodIncome"));
   const ebitda =
-    baseEbitda && (gainInside !== null || impairmentInside !== null)
+    text.ebitdare ??
+    nareit ??
+    (baseEbitda && (gainInside !== null || impairmentInside !== null)
       ? derived(
           baseEbitda.value - (gainInside ?? 0) + (impairmentInside ?? 0),
           realEstateGain === null
             ? "EBITDA − gains on disposal inside operating income + impairments inside it"
             : `EBITDA − gains on disposal inside operating income − gains on selling real estate ${money(realEstateGain)} (${REAL_ESTATE_GAINS_IN_OPERATING_INCOME[ticker]}) + impairments inside it`,
         )
-      : baseEbitda;
+      : baseEbitda);
 
   const debt =
     balance?.totalDebt ??
@@ -418,6 +432,34 @@ function readPeriod(
   };
   const figures = Object.fromEntries(Object.entries(sources).map(([key, source]) => [key, value(source)])) as unknown as ReitFigures;
   return { figures, sources };
+}
+
+/**
+ * EBITDAre on the Nareit definition from the period's statements: pre-tax income (the noncontrolling interests' share
+ * in it) + interest expense + depreciation and amortization − gains on selling real estate + impairments of it −
+ * income from equity-method investments (the joint ventures' debt is not in EV, so neither is their income). Null where
+ * pre-tax income, interest or D&A is not filed.
+ */
+function nareitEbitda(income: SourcedIncomeStatement | null, gains: SourcedValue | null, impairments: SourcedValue | null, equityIncome: SourcedValue | null): SourcedValue | null {
+  // Pre-tax income as tagged; else net income + the noncontrolling interests' share + income tax (a REIT that pays
+  // little tax often tags no pre-tax line).
+  const taggedPreTax = value(income?.incomeBeforeTax);
+  const netIncome = value(income?.netIncome);
+  const preTax = taggedPreTax ?? (netIncome !== null ? netIncome + (value(income?.minorityShareOfProfit) ?? 0) + (value(income?.incomeTaxExpense) ?? 0) : null);
+  const interest = value(income?.interestExpense);
+  const da = value(income?.depreciationAndAmortization);
+  if (preTax === null || interest === null || da === null) return null;
+  const impairment = value(impairments) ?? value(income?.impairmentCharges);
+  const gain = value(gains);
+  const joint = value(equityIncome);
+  const amount = preTax + Math.abs(interest) + da - (gain ?? 0) + (impairment ?? 0) - (joint ?? 0);
+  const parts = [
+    `${taggedPreTax !== null ? "pre-tax income" : "net income + noncontrolling interests' share + income tax"} ${money(preTax)} + interest expense ${money(Math.abs(interest))} + D&A ${money(da)}`,
+    gain === null ? "− gains on sale (none tagged)" : `− gains on selling real estate ${money(gain)}`,
+    impairment === null ? "+ impairments (none tagged)" : `+ impairments ${money(impairment)}`,
+    joint === null ? "− equity-method income (none tagged)" : `− income from equity-method investments ${money(joint)}`,
+  ];
+  return derived(amount, `EBITDAre (Nareit), built: ${parts.join(" ")}. The joint ventures' share of EBITDAre, which Nareit adds, is left out with their debt`);
 }
 
 /**

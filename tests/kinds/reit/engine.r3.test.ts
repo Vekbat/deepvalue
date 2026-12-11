@@ -69,3 +69,27 @@ describe("AFFO as reported", () => {
     expect(cciResults.reportedAffo.basis).toBe("none");
   });
 });
+
+describe("EBITDA for EV/EBITDA", () => {
+  it("is the 10-K's EBITDAre where it states it (HST, INVH, MAA), the year's standing for the twelve months", async () => {
+    for (const [ticker, amount, quote] of [
+      ["HST", 1_731e6, "EBITDAre $ 1,731 $ 1,726 0.3 %"],
+      ["INVH", 1_505_803e3, "EBITDA re 1,505,803 1,332,642 1,372,715"],
+      ["MAA", 1_198_071e3, "EBITDA re 1,198,071 1,236,097"],
+    ] as const) {
+      const read = readReit((await snapshotOf(ticker)).financials);
+      expect(read.figures.ebitda, ticker).toBe(amount);
+      const source = read.sources.ebitda?.source;
+      expect(source?.kind === "derived" && source.formula, ticker).toContain(quote);
+    }
+  });
+
+  it("is otherwise built on the Nareit definition, gains on sale and the joint ventures' income taken out, for the named REITs and every EV/EBITDA lead", async () => {
+    for (const ticker of ["BXP", "REG", "UDR", "PLD", "FRT", "DOC", "EXR", "AMT", "CCI", "SBAC", "DLR", "EQIX", "IRM", "WY"]) {
+      const read = readReit((await snapshotOf(ticker)).financials);
+      const source = read.sources.ebitda?.source;
+      expect(source?.kind === "derived" && source.formula, ticker).toContain("EBITDAre (Nareit), built");
+      expect(source?.kind === "derived" && source.formula, ticker).toMatch(/equity-method/);
+    }
+  });
+});

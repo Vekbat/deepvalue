@@ -124,7 +124,7 @@ describe("net asset value", () => {
     const notes = defaults.fieldNotes ?? {};
     const build = navBuildRows(results, company, notes);
     expect(cellOf(build, "navPerShare")!.value).toBeCloseTo(results.valuation.nav.perShare!, 9);
-    const sum = ["propertyValue", "developmentAtCost", "cash", "otherAssets", "debt", "otherLiabilities", "preferred", "otherNoncontrolling"].reduce((total, key) => total + (cellOf(build, key)?.value ?? 0), 0);
+    const sum = ["propertyValue", "capitalisedGa", "developmentAtCost", "cash", "otherAssets", "debt", "otherLiabilities", "preferred", "otherNoncontrolling"].reduce((total, key) => total + (cellOf(build, key)?.value ?? 0), 0);
     expect(sum).toBeCloseTo(cellOf(build, "netAssetValue")!.value!, 6);
     expect(cellOf(build, "capRate")!.source).toMatchObject({ kind: "input" });
     expect(cellOf(build, "noi")!.source.kind).toMatch(/reported|derived/);
@@ -177,7 +177,8 @@ describe("the cap rate tab", () => {
     const rows = impliedCapRateRows(results, quote, company);
     const implied = cellOf(rows, "implied")!.value!;
     expect(implied).toBeCloseTo(results.valuation.impliedCapRate!, 12);
-    expect(cellOf(rows, "noi")!.value! / cellOf(rows, "propertyValue")!.value!).toBeCloseTo(implied, 9);
+    // (In-place NOI − G&A) ÷ what the price pays for the properties.
+    expect((cellOf(rows, "noi")!.value! - cellOf(rows, "ga")!.value!) / cellOf(rows, "propertyValue")!.value!).toBeCloseTo(implied, 9);
     expect(cellOf(rows, "marketValue")!.value! + cellOf(rows, "netClaims")!.value!).toBeCloseTo(cellOf(rows, "propertyValue")!.value!, 6);
     const leverage = leverageRows(results, company);
     expect(cellOf(leverage, "netDebtToEbitda")!.value).toBeCloseTo(results.valuation.capRate.leverage.netDebtToEbitda!, 9);

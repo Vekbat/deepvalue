@@ -31,7 +31,7 @@
     "netIncomeToUnits": 81004000,
     "straightLineRent": 691090000,
     "recurringCapex": null,
-    "ebitda": 6983892000,
+    "ebitda": 6051595000,
     "generalAndAdministrative": 469114000,
     "interestExpense": 1002344000,
     "dividendsPerShare": 4.04,
@@ -135,10 +135,10 @@
     },
     "recurringCapex": null,
     "ebitda": {
-      "value": 6983892000,
+      "value": 6051595000,
       "source": {
         "kind": "derived",
-        "formula": "Operating income + depreciation and amortization"
+        "formula": "EBITDAre (Nareit), built: pre-tax income $3.8bn + interest expense $1.0bn + D&A $2.6bn − gains on selling real estate $944m + impairments (none tagged) − income from equity-method investments $403m. The joint ventures' share of EBITDAre, which Nareit adds, is left out with their debt"
       }
     },
     "generalAndAdministrative": {
@@ -535,11 +535,11 @@
       "impliedCapRate": 0.04134669927009843,
       "dividendYield": 0.03232,
       "priceToNav": 1.3289068754552444,
-      "evToEbitda": 22.356583120128434,
+      "evToEbitda": 25.800794997021445,
       "noiGrowth": 0.07747820611828882,
       "ffoGrowth": 0.0008495519631794846,
       "debtToGrossAssets": 0.30882345928709676,
-      "netDebtToEbitda": 4.852799270091806,
+      "netDebtToEbitda": 5.600412122754414,
       "payoutRatio": 0.6805585971059414,
       "affoPayoutRatio": 0.9852615993786785
     },
@@ -655,11 +655,11 @@
       "leverage": {
         "debt": 35037073000,
         "netDebt": 33891426000,
-        "ebitda": 6983892000,
-        "netDebtToEbitda": 4.852799270091806,
+        "ebitda": 6051595000,
+        "netDebtToEbitda": 5.600412122754414,
         "grossAssets": 113453405000,
         "debtToGrossAssets": 0.30882345928709676,
-        "interestCover": 6.967560039267956
+        "interestCover": 6.037443233061703
       },
       "maturities": {
         "ok": true,

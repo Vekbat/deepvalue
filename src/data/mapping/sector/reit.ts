@@ -94,6 +94,8 @@ export const REIT_RULES: LineRule[] = [
     "GeneralAndAdministrativeExpense",
     { tag: "SellingGeneralAndAdministrativeExpense", note: "selling, general and administrative: the filing tags no general and administrative line apart" },
   ]),
+  // The share of joint ventures' income: EBITDA leaves it out, as EV leaves out their debt.
+  rule("income", "equityMethodIncome", ["IncomeLossFromEquityMethodInvestments"]),
   rule("income", "netIncomeToCommon", ["NetIncomeLossAvailableToCommonStockholdersBasic"]),
   rule("income", "_netIncomeToParent", ["NetIncomeLoss"]),
   rule("income", "_preferredDividends", ["PreferredStockDividendsIncomeStatementImpact", "DividendsPreferredStock", "PreferredStockDividendsAndOtherAdjustments"]),

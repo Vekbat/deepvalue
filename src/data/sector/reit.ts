@@ -12,6 +12,8 @@ export interface ReitLines {
   impairments: unknown;
   /** Corporate general and administrative expense: GeneralAndAdministrativeExpense, else selling, general and administrative where only that is tagged. */
   generalAndAdministrative: unknown;
+  /** Income (loss) from equity-method investments (joint ventures): taken out of EBITDA, as their debt is not in EV. */
+  equityMethodIncome: unknown;
   netIncomeToCommon: unknown;
   /** Net income attributable to the operating partnership's other unitholders. */
   netIncomeToUnits: unknown;
@@ -62,7 +64,7 @@ export interface ReitLines {
 }
 
 export const REIT_LINES: readonly (keyof ReitLines)[] = [
-  "rentalRevenue", "propertyOperatingCosts", "netOperatingIncome", "realEstateDepreciation", "gainsOnSale", "impairments", "generalAndAdministrative",
+  "rentalRevenue", "propertyOperatingCosts", "netOperatingIncome", "realEstateDepreciation", "gainsOnSale", "impairments", "generalAndAdministrative", "equityMethodIncome",
   "netIncomeToCommon", "netIncomeToUnits", "ffo", "reportedFfo", "reportedFfoPerShare", "straightLineRent", "recurringCapex", "affo", "dividendsDeclaredPerShare",
   "realEstateAtCost", "accumulatedDepreciation", "realEstateNet", "developmentAtCost", "incomeInvestments", "operatingPartnershipUnits", "operatingPartnershipInterest", "preferredStock", "sharesOutstanding",
   "debtMaturingYear1", "debtMaturingYear2", "debtMaturingYear3", "debtMaturingYear4", "debtMaturingYear5", "debtMaturingAfter",

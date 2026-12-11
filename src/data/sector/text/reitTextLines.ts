@@ -8,6 +8,8 @@
 //   AMT        dividends declared per share, standing for the twelve months (its
 //              quarters are tagged under two tags, so none are worked out)
 //   IRM        the property costs of storage rental: its facilities costs
+//   HST, INVH, MAA   EBITDAre (Nareit) as the 10-K states it, which EV/EBITDA
+//              uses before our own build
 // Pure: a static import, no I/O.
 // =============================================================================
 
@@ -15,7 +17,7 @@ import type { SourcedValue } from "@/data/model";
 import entries from "./reit-lines.json";
 import type { FilingQuote } from "./reitFfo";
 
-export type TextLine = "dividendsDeclaredPerShare" | "propertyOperatingCosts";
+export type TextLine = "dividendsDeclaredPerShare" | "propertyOperatingCosts" | "ebitdare";
 
 export interface ReitTextLine {
   ticker: string;
@@ -45,7 +47,7 @@ export function textLineValue(entry: ReitTextLine, carried?: string): SourcedVal
     const [quote] = entry.quotes;
     return {
       value: entry.value,
-      source: { kind: "document", location: where, label: entry.label, quote: quote!.words, ...(quote!.scale !== 1 ? { note: `stated in thousands; shown in dollars` } : {}) },
+      source: { kind: "document", location: where, label: entry.label, quote: quote!.words, ...(quote!.scale !== 1 ? { note: `stated in ${quote!.scale === 1_000_000 ? "millions" : "thousands"}; shown in dollars` } : {}) },
     };
   }
   const parts = entry.quotes.map((quote) => `"${quote.words}"`).join(" + ");

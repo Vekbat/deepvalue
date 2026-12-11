@@ -67,6 +67,9 @@ describe("PLD: FFO, NAV and the Cap rate tab by hand from the 10-K", () => {
   const ga = 469_114;
   // NAV on in-place NOI (growth 0): the basis the peers' implied cap rates are on. A growth moves the grid's rows.
   const navAt = (cap: number, growth = 0) => ((noi * (1 + growth) - ga) / cap + netOther) / (count / K);
+  // EBITDAre (Nareit), built: pre-tax income 3,769,316 + interest 1,002,344 + D&A 2,626,028 − gains on selling real
+  // estate 943,562 − earnings from unconsolidated entities 402,531 = 6,051,595 (the base EBITDA, 6,983,892, kept both).
+  const ebitda = 3_769_316 + 1_002_344 + 2_626_028 - gains - 402_531;
   // PLD's 10-K prints FFO in dollars and no figure a share: its NAREIT FFO $5,680m over its 956,832 thousand diluted
   // weighted shares (units included), $5.9363 (src/data/sector/text/reit-ffo.json). P/FFO, the payout and the dividend
   // discount use it; our derived figure stands beside it.
@@ -151,10 +154,10 @@ describe("PLD: FFO, NAV and the Cap rate tab by hand from the 10-K", () => {
     expect(m.priceToAffo).toBeCloseTo(125 / ((affo * K) / count), 10); // 30.5x
     expect(m.dividendYield).toBeCloseTo(4.04 / 125, 12);
     expect(m.priceToNav).toBeCloseTo(125 / navAt(0.0525), 10);
-    // EV = market value of shares and units + debt + preferred + other noncontrolling − cash, over EBITDA as filed
-    // (6,983,892: the base EBITDA includes PLD's gains on sale, which the base lines do not tag apart).
+    // EV = market value of shares and units + debt + preferred + other noncontrolling − cash, over EBITDAre.
     const ev = 125 * count + (debt + h.preferred + otherNci - cash) * K;
-    expect(m.evToEbitda).toBeCloseTo(ev / (6_983_892 * K), 10); // 22.4x
+    expect(ebitda).toBe(6_051_595);
+    expect(m.evToEbitda).toBeCloseTo(ev / (ebitda * K), 10); // 25.8x (22.4x on the base EBITDA)
     expect(m.noiGrowth).toBeCloseTo(noi / (7_514_705 - 1_765_385) - 1, 12); // 7.7%
     expect(m.ffoGrowth).toBeCloseTo(ffo / (3_725_754 + 2_580_519 - (413_743 + 904_136) + (3_818_862 - 3_725_754)) - 1, 12); // 0.1%
     expect(m.payoutRatio).toBeCloseTo(4.04 / ffoPs, 12);
@@ -175,9 +178,9 @@ describe("PLD: FFO, NAV and the Cap rate tab by hand from the 10-K", () => {
     // Rows: in-place NOI, and in-place moved by the type's year of growth (4%) either way.
     expect(c.grid.growths).toEqual([-0.04, 0, 0.04].map((g) => expect.closeTo(g, 12)));
     c.grid.growths.forEach((g, i) => c.grid.capRates.forEach((cap, j) => expect(c.grid.perShare[i]![j]).toBeCloseTo(navAt(cap, g), 8)));
-    expect(c.leverage.netDebtToEbitda).toBeCloseTo((debt - cash) / 6_983_892, 12); // 4.9x
+    expect(c.leverage.netDebtToEbitda).toBeCloseTo((debt - cash) / ebitda, 12); // 5.6x
     expect(c.leverage.debtToGrossAssets).toBeCloseTo(debt / (totalAssets + h.accumulatedDepreciation), 12); // 30.9%
-    expect(c.leverage.interestCover).toBeCloseTo(6_983_892 / 1_002_344, 12);
+    expect(c.leverage.interestCover).toBeCloseTo(ebitda / 1_002_344, 12);
     const total = h.maturities.reduce((sum, amount) => sum + amount, 0);
     expect(total).toBe(35_578_046);
     expect(c.maturities.total).toBe(total * K);
@@ -266,7 +269,10 @@ describe("SPG: FFO, NAV and the Cap rate tab by hand from the 10-K", () => {
     expect(v.multiples.dividendYield).toBeCloseTo(8.55 / 180, 12);
     expect(v.multiples.noiGrowth).toBeCloseTo(noi / 4_626_974 - 1, 12); // 6.2%
     expect(v.multiples.ffoGrowth).toBeCloseTo(ffo / (2_367_559 + 1_265_340 + 75_818 + (2_725_765 - 2_367_559)) - 1, 12); // −4.3%
-    expect(v.capRate.leverage.netDebtToEbitda).toBeCloseTo((debt - cash) / 4_601_819, 12);
+    // EBITDAre, built: pre-tax income 5,384,399 + interest 974,835 + D&A 1,426,423 − gains on sale 2,887,460 − income
+    // from unconsolidated entities 504,088 = 4,394,109 (the base EBITDA, operating income + D&A, was 4,601,819).
+    expect(results.figures.ebitda).toBe((5_384_399 + 974_835 + 1_426_423 - h.gains - 504_088) * K);
+    expect(v.capRate.leverage.netDebtToEbitda).toBeCloseTo(((debt - cash) * K) / results.figures.ebitda!, 12);
     expect(v.capRate.leverage.debtToGrossAssets).toBeCloseTo(debt / (40_606_466 + h.accumulatedDepreciation), 12); // 46.4%
     const total = h.maturities.reduce((sum, amount) => sum + amount, 0);
     expect(v.capRate.maturities.total).toBe(total * K);
