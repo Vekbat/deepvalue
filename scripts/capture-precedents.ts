@@ -27,7 +27,7 @@
  *
  * Needs SEC_CONTACT_EMAIL in .env.local.
  */
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { buildCompanyFinancials, type CompanyFactsJson } from "../src/data/mapping/build";
 import { toHistoricalFinancials } from "../src/data/model";
@@ -45,6 +45,8 @@ interface Candidate {
   acquirer: string;
   announced: string;
   price: number;
+  /** What the filer's name is matched against, where the target's usual name is not how the SEC spells it ("W R GRACE"). */
+  match?: string;
   /** Cash unless set. */
   consideration?: "stock" | "mixed";
   /**
@@ -314,27 +316,27 @@ const CANDIDATES: Candidate[] = [
   { target: "PAE", acquirer: "Amentum", announced: "2021-10-25", price: 10.05 },
   { target: "Wesco Aircraft", acquirer: "Platinum Equity", announced: "2019-08-09", price: 11.05 },
   { target: "Spirit AeroSystems", acquirer: "Boeing", announced: "2024-07-01", price: 37.25, consideration: "stock" },
-  { target: "Forterra", acquirer: "Quikrete", announced: "2022-02-22", price: 24 },
+  { target: "Forterra", acquirer: "Quikrete", announced: "2021-02-22", price: 24 },
   { target: "GCP Applied", acquirer: "Saint-Gobain", announced: "2021-12-06", price: 32 },
   { target: "Ferro", acquirer: "Prince International", announced: "2021-05-11", price: 22 },
   { target: "Kraton", acquirer: "DL Chemical", announced: "2021-09-27", price: 46.5 },
   { target: "Innophos", acquirer: "One Rock Capital", announced: "2019-10-21", price: 32 },
-  { target: "W. R. Grace", acquirer: "Standard Industries", announced: "2021-04-26", price: 70 },
+  { target: "W. R. Grace", match: "Grace", acquirer: "Standard Industries", announced: "2021-04-26", price: 70 },
   { target: "Chase Corp", acquirer: "KKR", announced: "2023-07-21", price: 127.5 },
   { target: "Lydall", acquirer: "Unifrax", announced: "2021-06-21", price: 62.1 },
-  { target: "Calgon Carbon", acquirer: "Kuraray", announced: "2018-09-21", price: 21.5 },
+  { target: "Calgon Carbon", acquirer: "Kuraray", announced: "2017-09-21", price: 21.5 },
   { target: "OMNOVA", acquirer: "Synthomer", announced: "2019-07-03", price: 10.15 },
   { target: "Verso", acquirer: "Billerud", announced: "2021-12-20", price: 27 },
   { target: "Domtar", acquirer: "Paper Excellence", announced: "2021-05-11", price: 55.5 },
   { target: "Multi-Color", acquirer: "Platinum Equity", announced: "2019-02-25", price: 50 },
   { target: "Pactiv Evergreen", acquirer: "Novolex", announced: "2024-12-09", price: 18 },
-  { target: "Summit Materials", acquirer: "Quikrete", announced: "2024-11-25", price: 52.5 },
+  { target: "Summit Materials", acquirer: "Quikrete", announced: "2025-02-10", price: 52.5 },
   { target: "U.S. Concrete", acquirer: "Vulcan Materials", announced: "2021-06-07", price: 74 },
   { target: "Continental Building Products", acquirer: "Saint-Gobain", announced: "2019-11-12", price: 37 },
   { target: "PGT Innovations", acquirer: "MITER Brands", announced: "2024-01-17", price: 42 },
   { target: "Masonite", acquirer: "Owens Corning", announced: "2024-02-09", price: 133 },
   { target: "Haynes", acquirer: "Acerinox", announced: "2024-02-05", price: 61 },
-  { target: "Global Brass", acquirer: "Wieland", announced: "2019-04-15", price: 44 },
+  { target: "Global Brass", acquirer: "Wieland", announced: "2019-04-10", price: 44 },
   { target: "Navistar", acquirer: "Traton", announced: "2020-11-07", price: 44.5 },
   { target: "Meritor", acquirer: "Cummins", announced: "2022-02-22", price: 36.5 },
   { target: "Tenneco", acquirer: "Apollo", announced: "2022-02-23", price: 20 },
@@ -393,6 +395,70 @@ const CANDIDATES: Candidate[] = [
   { target: "Frontier Communications", acquirer: "Verizon", announced: "2024-09-05", price: 38.5 },
   { target: "Boingo", acquirer: "DigitalBridge", announced: "2021-03-01", price: 14 },
   { target: "Telenav", acquirer: "V99", announced: "2020-11-02", price: 4.8 },
+  // Gap fill: targets whose industries had too few deals (capital markets and asset managers, insurance and real estate
+  // services, household and personal care, tobacco, toys, apparel, packaging, chemicals, steel and mining, hotels and
+  // leisure, clinical research). Stock and mixed deals carry the value per share the release states.
+  { target: "NYSE Euronext", acquirer: "IntercontinentalExchange", announced: "2012-12-20", price: 33.12, consideration: "mixed" },
+  { target: "Bats Global", acquirer: "CBOE Holdings", announced: "2016-09-26", price: 32.5, consideration: "mixed" },
+  { target: "KCG Holdings", acquirer: "Virtu Financial", announced: "2017-04-20", price: 20 },
+  { target: "Investment Technology", acquirer: "Virtu Financial", announced: "2018-11-07", price: 30.3 },
+  { target: "TD Ameritrade", acquirer: "Charles Schwab", announced: "2019-11-25", price: 26, consideration: "stock" },
+  { target: "GFI Group", acquirer: "BGC Partners", announced: "2015-02-25", price: 6.1 },
+  { target: "Knight Capital", acquirer: "GETCO", announced: "2012-12-19", price: 3.75, consideration: "mixed" },
+  { target: "Gain Capital", acquirer: "StoneX", announced: "2020-02-26", price: 6 },
+  { target: "Legg Mason", acquirer: "Franklin Resources", announced: "2020-02-18", price: 50 },
+  { target: "Eaton Vance", acquirer: "Morgan Stanley", announced: "2020-10-08", price: 56.5, consideration: "mixed" },
+  { target: "Waddell & Reed", acquirer: "Macquarie", announced: "2020-12-02", price: 25 },
+  { target: "Fortress Investment", acquirer: "SoftBank", announced: "2017-02-14", price: 8.08 },
+  { target: "Pzena", acquirer: "Pzena's management and investment teams", announced: "2022-07-26", price: 9.6 },
+  { target: "Manning & Napier", acquirer: "Callodine Capital", announced: "2022-04-01", price: 12.85 },
+  { target: "Sculptor", acquirer: "Rithm Capital", announced: "2023-10-30", price: 12.7 },
+  { target: "Epoch Holding", acquirer: "TD Bank Group", announced: "2012-12-06", price: 28 },
+  { target: "Financial Engines", acquirer: "Hellman & Friedman", announced: "2018-02-21", price: 45 },
+  { target: "Focus Financial", acquirer: "Clayton, Dubilier & Rice", announced: "2023-02-27", price: 53 },
+  { target: "Calamos", acquirer: "Calamos Family Partners", announced: "2016-10-27", price: 8.25 },
+  { target: "Benefytt", acquirer: "Madison Dearborn Partners", announced: "2020-07-13", price: 31 },
+  { target: "HFF", acquirer: "Jones Lang LaSalle", announced: "2019-03-19", price: 49.16, consideration: "mixed" },
+  { target: "Redfin", acquirer: "Rocket Companies", announced: "2025-03-10", price: 12.5, consideration: "stock" },
+  { target: "Move", acquirer: "News Corp", announced: "2014-09-29", price: 21 },
+  { target: "Sitio Royalties", acquirer: "Viper Energy", announced: "2025-06-03", price: 19.41, consideration: "mixed" },
+  { target: "PPD", match: "Pharmaceutical Product", acquirer: "Carlyle and Hellman & Friedman", announced: "2011-10-03", price: 33.25 },
+  { target: "Reynolds American", acquirer: "British American Tobacco", announced: "2017-01-16", price: 59.64, consideration: "mixed" },
+  { target: "Lorillard", acquirer: "Reynolds American", announced: "2014-07-15", price: 68.88, consideration: "mixed" },
+  { target: "LeapFrog", acquirer: "VTech", announced: "2016-04-05", price: 1 },
+  { target: "Zep Inc", acquirer: "New Mountain Capital", announced: "2015-04-08", price: 20.05 },
+  { target: "Diversey", acquirer: "Solenis", announced: "2023-07-05", price: 8.4 },
+  { target: "Jones Group", acquirer: "Sycamore Partners", announced: "2013-12-19", price: 15 },
+  { target: "Perry Ellis", acquirer: "George Feldenkreis and Oaktree", announced: "2018-06-18", price: 27.5 },
+  { target: "Timberland", acquirer: "VF Corporation", announced: "2011-06-13", price: 43 },
+  { target: "Boise Inc", acquirer: "Packaging Corporation of America", announced: "2013-02-25", price: 12.55 },
+  { target: "KapStone", acquirer: "WestRock", announced: "2018-01-29", price: 35 },
+  { target: "Bemis", acquirer: "Amcor", announced: "2018-08-06", price: 57.75, consideration: "stock" },
+  { target: "Temple Inland", acquirer: "International Paper", announced: "2011-09-06", price: 32 },
+  { target: "Berry Global", acquirer: "Amcor", announced: "2024-11-19", price: 73.59, consideration: "stock" },
+  { target: "Cytec", acquirer: "Solvay", announced: "2015-07-28", price: 75.25 },
+  { target: "Valspar", acquirer: "Sherwin-Williams", announced: "2016-03-20", price: 113 },
+  { target: "Schulman", acquirer: "LyondellBasell", announced: "2018-02-15", price: 42 },
+  { target: "Rockwood", acquirer: "Albemarle", announced: "2014-07-15", price: 85.53, consideration: "mixed" },
+  { target: "Arcadium", acquirer: "Rio Tinto", announced: "2024-10-09", price: 5.85 },
+  { target: "Monsanto", acquirer: "Bayer", announced: "2016-09-14", price: 128 },
+  { target: "AK Steel", acquirer: "Cleveland-Cliffs", announced: "2019-12-03", price: 3.36, consideration: "mixed" },
+  { target: "Stillwater Mining", acquirer: "Sibanye Gold", announced: "2016-12-09", price: 18 },
+  { target: "Playa Hotels", acquirer: "Hyatt Hotels", announced: "2025-02-10", price: 13.5 },
+  { target: "Intrawest", acquirer: "Aspen Skiing and KSL Capital Partners", announced: "2017-01-23", price: 23.75 },
+  { target: "Peak Resorts", acquirer: "Vail Resorts", announced: "2016-07-14", price: 11.1 },
+  { target: "Volcom", acquirer: "PPR", announced: "2011-05-02", price: 24.5 },
+  { target: "WCA Waste", acquirer: "Macquarie Infrastructure Partners", announced: "2012-03-08", price: 6.5 },
+  { target: "Resolute Forest", acquirer: "Paper Excellence", announced: "2022-12-28", price: 20.5 },
+  { target: "Diamond Resorts", acquirer: "Apollo Global Management", announced: "2016-06-29", price: 30.25 },
+  { target: "Caesars Entertainment Corp", acquirer: "Eldorado Resorts", announced: "2019-06-24", price: 12.75, consideration: "mixed" },
+  { target: "Headwaters", acquirer: "Boral", announced: "2016-11-21", price: 24.25 },
+  { target: "EnergySolutions", acquirer: "Energy Capital Partners", announced: "2013-01-08", price: 3.75 },
+  { target: "True Religion", acquirer: "TowerBrook Capital Partners", announced: "2013-05-10", price: 32 },
+  { target: "USG Corp", acquirer: "Knauf", announced: "2018-06-11", price: 44 },
+  { target: "ZipRealty", acquirer: "Realogy", announced: "2014-07-15", price: 6.75 },
+  { target: "Sharps Compliance", acquirer: "Aurora Capital Partners", announced: "2022-07-12", price: 8.75 },
+  { target: "Charah Solutions", acquirer: "SER Capital Partners", announced: "2023-04-17", price: 6 },
 ];
 
 const FORMS = "8-K,425,DEFA14A,SC14D9C,SC TO-C";
@@ -555,7 +621,9 @@ async function main(): Promise<void> {
   const deals: LibraryDeal[] = [];
   const dropped: string[] = [];
 
-  const only = process.argv.slice(2).map((arg) => arg.toLowerCase());
+  // --add keeps every deal already in the library untouched and appends the newly verified ones (for words that name candidates).
+  const adding = process.argv.includes("--add");
+  const only = process.argv.slice(2).filter((arg) => arg !== "--add").map((arg) => arg.toLowerCase());
   const chosen = only.length > 0 ? CANDIDATES.filter((entry) => only.some((word) => entry.target.toLowerCase().includes(word))) : CANDIDATES;
   for (const candidate of chosen) {
     const label = `${candidate.target} / ${candidate.acquirer}`;
@@ -573,7 +641,7 @@ async function main(): Promise<void> {
         const response = await secFetch(`https://efts.sec.gov/LATEST/search-index?${query}`, userAgent);
         if (!response.ok) continue;
         const hits = ((await response.json()) as { hits: { hits: Hit[] } }).hits.hits;
-        const needle = candidate.target.toLowerCase();
+        const needle = (candidate.match ?? candidate.target).toLowerCase();
         const byTarget = hits.filter((entry) => (entry._source.display_names ?? []).some((name) => name.toLowerCase().includes(needle)));
         const release = byTarget.find((entry) => /ex-?99|ex99|dex99/i.test(entry._id)) ?? byTarget[0];
         if (release) {
@@ -584,7 +652,7 @@ async function main(): Promise<void> {
       if (!hit) throw new Error("no filing by the target carries the offer price");
 
       const [adsh, file] = hit._id.split(":") as [string, string];
-      const name = (hit._source.display_names ?? []).find((entry) => entry.toLowerCase().includes(candidate.target.toLowerCase())) ?? "";
+      const name = (hit._source.display_names ?? []).find((entry) => entry.toLowerCase().includes((candidate.match ?? candidate.target).toLowerCase())) ?? "";
       const cik = pad(/CIK (\d+)/.exec(name)?.[1] ?? hit._source.ciks?.[0] ?? "");
       const ticker = /\(([A-Z.]{1,6})\)/.exec(name)?.[1] ?? null;
       const releaseUrl = `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${adsh.replace(/-/g, "")}/${file}`;
@@ -703,13 +771,29 @@ async function main(): Promise<void> {
     }
   }
 
+  const existing = adding ? (JSON.parse(await readFile(PATH, "utf8")) as PrecedentLibrary) : null;
   const library: PrecedentLibrary = {
     builtOn: iso(new Date()),
     method:
       "Offer price verified against the announcement press release filed with the SEC (for stock and mixed deals, the value per share the release states). Revenue and net debt are the target's last twelve months as filed before the announcement, read from its XBRL facts. EBITDA is on the adjusted basis bankers use: where the merger proxy states the deal's multiple of last-twelve-months EBITDA, that multiple, quoted; otherwise the filed EBITDA before one-off items and stock-based compensation. Premiums are over the one-day unaffected share price, as the release or proxy states them. Equity value is the offer price times diluted shares (treasury method at the offer price); enterprise value adds net debt, minority interest, preferred stock and pension deficit, less long-term and equity-method investments.",
     deals: deals.sort((a, b) => b.announced.localeCompare(a.announced)),
   };
-  if (only.length === 0) await writeFile(PATH, JSON.stringify(library, null, 1) + "\n");
+  if (existing) {
+    // Existing entries stay exactly as they were written (their text is spliced in, not re-serialised); only new ones are added.
+    const known = new Set(existing.deals.map((deal) => deal.id));
+    const added = library.deals.filter((deal) => !known.has(deal.id));
+    const text = await readFile(PATH, "utf8");
+    const open = text.indexOf('\n "deals": [\n');
+    const close = text.lastIndexOf("\n ]\n}");
+    const blocks = text.slice(open + '\n "deals": [\n'.length, close).split(/\n  \},\n/).map((block, index, all) => (index < all.length - 1 ? `${block}\n  }` : block));
+    const entries = [
+      ...blocks.map((block) => ({ announced: (JSON.parse(block) as LibraryDeal).announced, block })),
+      ...added.map((deal) => ({ announced: deal.announced, block: JSON.stringify(deal, null, 1).split("\n").map((line) => `  ${line}`).join("\n") })),
+    ].sort((a, b) => b.announced.localeCompare(a.announced));
+    const head = text.slice(0, open).replace(/"builtOn": "[^"]*"/, `"builtOn": "${library.builtOn}"`);
+    await writeFile(PATH, `${head}\n "deals": [\n${entries.map((entry) => entry.block).join(",\n")}${text.slice(close)}`);
+    console.log(`Added ${added.length} deals to the library (${existing.deals.length} kept as they were).`);
+  } else if (only.length === 0) await writeFile(PATH, JSON.stringify(library, null, 1) + "\n");
   else console.log("A trial run on some deals: the library was not written.");
   console.log(`\n${deals.length} deals kept, ${dropped.length} dropped.`);
   for (const line of dropped) console.log(`  ${line}`);
