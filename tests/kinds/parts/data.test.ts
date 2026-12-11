@@ -125,6 +125,13 @@ describe("parts supplements: cited rules", () => {
     expect(lines.convertiblePreferredShares!.value).toBeCloseTo(9_780_000, 0);
   });
 
+  it("adds up Athene's preferred stock by series as its 10-K states it (2,283m at 2025-12-31), and carries it to the latest quarter", () => {
+    const fy = withStatedLines("APO", "2025-12-31", {}, context).lines.ownedInsurerPreferred!;
+    expect(fy.value).toBe(2_283 * M);
+    expect((fy.source as { formula: string }).formula).toMatch(/^Series A 863m \+ Series B 345m \+ Series D 575m \+ Series E 500m, as stated at 2025-12-31 \(0001527469-26-000013\)$/);
+    expect(withStatedLines("APO", "2026-09-30", {}, context).lines.ownedInsurerPreferred).toBeUndefined();
+  });
+
   it("takes KKR's mandatory convertible as the shares its filings state it converts into (20.8m at 2025-12-31, 21.4m at 2026-09-30)", () => {
     expect(withStatedLines("KKR", "2025-12-31", {}, context).lines.convertiblePreferredShares!.value).toBe(20_800_000);
     const q3 = withStatedLines("KKR", "2026-09-30", {}, context).lines.convertiblePreferredShares!;

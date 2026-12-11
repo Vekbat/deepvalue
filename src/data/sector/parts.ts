@@ -71,6 +71,8 @@ export interface PartsLines {
   cashAndTreasuries?: unknown;
   /** The insurers' investments other than listed equities and cash (fixed maturities, equity-method stakes), at book. */
   insuranceOtherInvestments?: unknown;
+  /** An owned insurer's own preferred stock, held outside the company, at its liquidation preference (Athene's). */
+  ownedInsurerPreferred?: unknown;
   /** The common shares a mandatory convertible preferred converts into, as the filing states them (the preferred is then not deducted). */
   convertiblePreferredShares?: unknown;
 }
@@ -79,5 +81,5 @@ export const PARTS_LINES: readonly (keyof PartsLines)[] = [
   "netIncomeToCommon", "dividendsDeclaredPerShare", "accruedPerformanceFees", "balanceSheetInvestments", "listedHoldings",
   "insuranceFloat", "sharesOutstanding", "segmentEarningsTotal", "reconciledTo", "corporateDebt", "corporateCash", "preferredStock",
   "noncontrollingInterests", "exchangeableUnits", "ownedInsurerBook", "listedHoldingsCost", "cashAndTreasuries", "insuranceOtherInvestments",
-  "convertiblePreferredShares",
+  "convertiblePreferredShares", "ownedInsurerPreferred",
 ];

@@ -60,6 +60,7 @@ export const PARTS_RULES: LineRule[] = [
   rule("balance", "cashAndTreasuries", []),
   rule("balance", "insuranceOtherInvestments", []),
   rule("balance", "convertiblePreferredShares", [], { unit: "shares" }),
+  rule("balance", "ownedInsurerPreferred", []),
   // A mandatory convertible's shares outstanding and its maximum conversion rate, where the filer tags those and not the shares it converts into (Ares).
   rule("balance", "_convertiblePreferredOutstanding", [], { unit: "shares" }),
   rule("balance", "_convertiblePreferredRate", [], { unit: "pure" }),
@@ -130,6 +131,12 @@ const filingsOf = (entries: PartsTextFigure[]): string => [...new Set(entries.ma
 /** Lines a filing may state in words only, taken as stated at the date stated (data/sector/text/parts-text.json). */
 const STATED_LINES = ["convertiblePreferredShares"];
 
+/** Lines a filing states only in pieces (by series, by business line), added up at the date stated. */
+const SUMMED_STATED_LINES = ["ownedInsurerPreferred"];
+
+/** A piece's id in words: "creditAndLiquidStrategies" → "Credit and Liquid Strategies", "seriesA" → "Series A". */
+const pieceWords = (id: string): string => id.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase()).replace(/ And /g, " and ");
+
 /** Companies whose own investments hold their accrued carried interest, which the filings state apart only in text. */
 const PARTS_CARRY_IN_INVESTMENTS = new Set(["KKR"]);
 
@@ -149,11 +156,18 @@ export function withStatedLines(ticker: string, date: string, lines: SectorLines
   for (const entry of STATED_LINES.flatMap((line) => partsTextAt(ticker, line, date).filter((e) => e.figure === line))) {
     out[entry.figure] = context.derived(entry.value!, `As the filing states it at ${date}: "${entry.quote}" (${entry.accession})`);
   }
+  for (const line of SUMMED_STATED_LINES) {
+    const pieces = partsTextAt(ticker, line, date).filter((e) => e.figure.startsWith(`${line}.`));
+    if (!pieces.length) continue;
+    out[line] = context.derived(
+      sumOf(pieces),
+      `${pieces.map((e) => `${pieceWords(e.figure.split(".")[1]!)} ${statedWords(e)}`).join(" + ")}, as stated at ${date} (${filingsOf(pieces)})`,
+    );
+  }
   if (!PARTS_CARRY_IN_INVESTMENTS.has(ticker.toUpperCase())) return { lines: out, unsplit };
   if (gross.length && pool.length) {
     const g = sumOf(gross);
-    const words = (id: string): string => id.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase()).replace(/ And /g, " and ");
-    const pieces = gross.map((entry) => `${words(entry.figure.split(".")[1] ?? entry.figure)} ${statedWords(entry)}`).join(" + ");
+    const pieces = gross.map((entry) => `${pieceWords(entry.figure.split(".")[1] ?? entry.figure)} ${statedWords(entry)}`).join(" + ");
     out.accruedPerformanceFees = context.derived(
       g - sumOf(pool),
       `Gross accrued carried interest ${(g / 1e6).toLocaleString("en-US")}m (${pieces}, the MD&A fund tables) − amounts payable to the carry pool ${pool.map(statedWords).join(" + ")} (accrued expenses and other liabilities), as stated at ${date} (${filingsOf([...gross, ...pool])})`,
@@ -187,6 +201,7 @@ const CARRIED = [
   "cashAndTreasuries",
   "insuranceOtherInvestments",
   "convertiblePreferredShares",
+  "ownedInsurerPreferred",
 ] as const;
 
 export function partsSector(context: SectorContext): SectorBlockOf<"parts"> | undefined {

@@ -204,9 +204,39 @@ describe("an owned insurer", () => {
     expect(insurer.metric!.value).toBe(20_000 * M);
     expect(insurer.multiple!.value).toBe(1);
     expect(insurer.value).toBe(20_000 * M);
-    expect(defaults.fieldNotes!["part:insurance"]).toMatch(/Fewer than 3 life insurers have a saved P\/B ex-AOCI: held at book/);
+    expect(defaults.fieldNotes!["part:insurance"]).toMatch(/Fewer than 3 life insurers have a saved P\/B ex-AOCI: book, no premium \(1.00x\)/);
+    expect(results.valuation.parts.find((p) => p.id === "insurance")!.multiple!.basis).toBe("book, no premium");
+    // The earnings view is said to be missing, and why.
+    expect(defaults.fieldNotes!["part:insurance"]).toMatch(/Earnings view \(beside the book, not added\): the segment's earnings, 1,100m, at the life insurers' P\/E; not shown, as fewer than 3 life insurers have a saved P\/E/);
     expect(defaults.fieldNotes!["part:insurance"]).toMatch(/book excluding AOCI/);
     expect(results.segments.find((s) => s.id === "insurance")).toMatchObject({ role: "ownedInsurer", valuedIn: "insurance" });
+  });
+
+  it("takes the insurer's own preferred off its book first, at its liquidation preference (Athene's 2,283m)", () => {
+    const company = withOwnedInsurer();
+    (latestOf(company) as Record<string, unknown>).ownedInsurerPreferred = madeUp(2_283);
+    const { defaults, results } = run(company, null, bare("KKR", MANAGER));
+    const insurer = results.valuation.parts.find((p) => p.id === "insurance")!;
+    expect(insurer.metric!.value).toBe((20_000 - 2_283) * M);
+    expect(insurer.metricLabel).toMatch(/^Common book value excluding AOCI/);
+    expect(insurer.value).toBe((20_000 - 2_283) * M);
+    expect(defaults.fieldNotes!["part:insurance"]).toMatch(/Its own preferred stock \(2,283m at liquidation preference, held outside the company\) is taken off the book first/);
+  });
+
+  it("shows the earnings view at the life insurers' median P/E once three are saved, beside the book and not added", () => {
+    const context: PartsContext = {
+      ...bare("KKR", MANAGER),
+      reference: {
+        ...bare("KKR", MANAGER).reference,
+        benchmarks: {
+          ...SNAPSHOT_BENCHMARKS,
+          ...Object.fromEntries([["MET", 9], ["PRU", 8], ["AFL", 12]].map(([t, pe]) => [t, benchmark(t as string, { priceEarnings: pe as number }, "2026-12-10")])),
+        },
+      },
+    };
+    const { defaults, results } = run(withOwnedInsurer(), null, context);
+    expect(defaults.fieldNotes!["part:insurance"]).toMatch(/1,100m, × 9.00x \(the median P\/E of 3 life insurers, 9.00x.*\) = 9,900m/);
+    expect(results.valuation.parts.find((p) => p.id === "insurance")!.value).toBe(20_000 * M);
   });
 
   it("takes the life insurers' median price to book ex-AOCI once they are saved", () => {

@@ -388,8 +388,8 @@ export const PARTS_SUPPLEMENTS: SupplementRule[] = [
     "Athene's shareholders' equity less its accumulated other comprehensive income",
     `Apollo's filings give Retirement Services only as segment assets and liabilities, so Athene's book is read from ${ATHENE_10K}: ` +
       "total Athene Holding Ltd. shareholders' equity 20,492m less AOCI of −2,641m = 23,133m at 2025-12-31, the noncontrolling interests (ACRA's " +
-      "other investors) left out. Athene's preferred stock (liquidation preference 2,283m at 2025-12-31, its parent-only schedule; the 10-Qs do " +
-      "not tag it) is within that equity and is not taken off.",
+      "other investors) left out. Athene's preferred stock is within that equity; the spec takes it off at its liquidation " +
+      "preference (2,283m at 2025-12-31, stated by series on the face of the balance sheet, not tagged; parts-text.json).",
     { from: ATHENE },
   ),
   line(

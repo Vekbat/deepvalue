@@ -143,6 +143,61 @@
       "unit": "shares",
       "quote": "converted into KKR & Co. Inc. common stock as of September 30, 2026, our Book Value would have increased by $2.5 billion and our common stock outstanding would have increased by 21.4 million shares.",
       "note": "The common shares KKR's Series D mandatory convertible preferred stock would convert into at the date (MD&A, book value), stated to a tenth of a million. Used: counted with the shares, and the preferred is then not deducted."
+    },
+    {
+      "ticker": "APO",
+      "accession": "0001527469-26-000013",
+      "document": "https://www.sec.gov/Archives/edgar/data/1527469/000152746926000013/ahl-20251231.htm",
+      "period": "2025-12-31",
+      "figure": "ownedInsurerPreferred.seriesA",
+      "value": 863000000,
+      "unit": "USD",
+      "quote": "Series A – par value $1 per share; $863 aggregate liquidation preference; issued and outstanding shares: 2025 and 2024 – 34,500",
+      "note": "Athene Holding's Series A preferred stock, outstanding at December 31, 2025, at its aggregate liquidation preference ($ in millions) from the face of its balance sheet; held outside Apollo. Used: Athene's preferred (2,283m with the other series; Series C, $600m, was redeemed in 2025 and none is outstanding) is taken off Athene's book before it is valued, as common equity is what Apollo owns."
+    },
+    {
+      "ticker": "APO",
+      "accession": "0001527469-26-000013",
+      "document": "https://www.sec.gov/Archives/edgar/data/1527469/000152746926000013/ahl-20251231.htm",
+      "period": "2025-12-31",
+      "figure": "ownedInsurerPreferred.seriesB",
+      "value": 345000000,
+      "unit": "USD",
+      "quote": "Series B – par value $1 per share; $345 aggregate liquidation preference; issued and outstanding shares: 2025 and 2024 – 13,800",
+      "note": "Athene Holding's Series B preferred stock, outstanding at December 31, 2025, at its aggregate liquidation preference ($ in millions) from the face of its balance sheet; held outside Apollo. Used: Athene's preferred (2,283m with the other series; Series C, $600m, was redeemed in 2025 and none is outstanding) is taken off Athene's book before it is valued, as common equity is what Apollo owns."
+    },
+    {
+      "ticker": "APO",
+      "accession": "0001527469-26-000013",
+      "document": "https://www.sec.gov/Archives/edgar/data/1527469/000152746926000013/ahl-20251231.htm",
+      "period": "2025-12-31",
+      "figure": "ownedInsurerPreferred.seriesD",
+      "value": 575000000,
+      "unit": "USD",
+      "quote": "Series D – par value $1 per share; $575 aggregate liquidation preference; issued and outstanding shares: 2025 and 2024 – 23,000",
+      "note": "Athene Holding's Series D preferred stock, outstanding at December 31, 2025, at its aggregate liquidation preference ($ in millions) from the face of its balance sheet; held outside Apollo. Used: Athene's preferred (2,283m with the other series; Series C, $600m, was redeemed in 2025 and none is outstanding) is taken off Athene's book before it is valued, as common equity is what Apollo owns."
+    },
+    {
+      "ticker": "APO",
+      "accession": "0001527469-26-000013",
+      "document": "https://www.sec.gov/Archives/edgar/data/1527469/000152746926000013/ahl-20251231.htm",
+      "period": "2025-12-31",
+      "figure": "ownedInsurerPreferred.seriesE",
+      "value": 500000000,
+      "unit": "USD",
+      "quote": "Series E – par value $1 per share; $500 aggregate liquidation preference; issued and outstanding shares: 2025 and 2024 – 20,000",
+      "note": "Athene Holding's Series E preferred stock, outstanding at December 31, 2025, at its aggregate liquidation preference ($ in millions) from the face of its balance sheet; held outside Apollo. Used: Athene's preferred (2,283m with the other series; Series C, $600m, was redeemed in 2025 and none is outstanding) is taken off Athene's book before it is valued, as common equity is what Apollo owns."
+    },
+    {
+      "ticker": "APO",
+      "accession": "0001527469-26-000085",
+      "document": "https://www.sec.gov/Archives/edgar/data/1527469/000152746926000085/ahl-20260930.htm",
+      "period": "2026-09-30",
+      "figure": "ownedInsurerPreferredRedeemed",
+      "value": 0,
+      "unit": "USD",
+      "quote": "Preferred stock redemption decreased $84 million to $0 million in 2026 from $84 million in 2025",
+      "note": "Context: Athene's 10-Q for September 30, 2026 gives no preferred amounts but states no preferred was redeemed in 2026, so the series outstanding at December 31, 2025 are carried to that date."
     }
   ]
 }

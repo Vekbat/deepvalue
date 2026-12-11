@@ -123,14 +123,14 @@ export function segmentRole(segment: SegmentLine, family: PartsFamily): SegmentR
 
 // ── Peer multiples the defaults start from ───────────────────────────────────
 
-export type BenchmarkId = "traditionalManagers" | "lifeInsurers" | "rail" | "utilities" | "industrials" | "retailDistribution";
+export type BenchmarkId = "traditionalManagers" | "lifeInsurers" | "lifeInsurersEarnings" | "rail" | "utilities" | "industrials" | "retailDistribution";
 
 export interface BenchmarkGroup {
   id: BenchmarkId;
   label: string;
   tickers: string[];
   /** The figure read from each peer, keyed as the saved peer files key it. */
-  figure: "evEbitda" | "priceToBookExAoci";
+  figure: "evEbitda" | "priceToBookExAoci" | "priceEarnings";
   figureLabel: string;
   /** The default is this times the peers' median (1.5 for fee-related earnings against the traditional managers). */
   scale: number;
@@ -194,6 +194,16 @@ export const BENCHMARK_GROUPS: Record<BenchmarkId, BenchmarkGroup> = {
     scale: 1,
     minimum: 3,
     why: "Berkshire's manufacturing businesses (industrial products, building products, consumer products) against the covered industrial conglomerates and machinery makers.",
+  },
+  lifeInsurersEarnings: {
+    id: "lifeInsurersEarnings",
+    label: "Life insurers",
+    tickers: ["AFL", "GL", "MET", "PFG", "PRU"],
+    figure: "priceEarnings",
+    figureLabel: "P/E",
+    scale: 1,
+    minimum: 3,
+    why: "The earnings view of an owned annuity and life insurer, beside its book: its segment's earnings at the life insurers' price to earnings.",
   },
   retailDistribution: {
     id: "retailDistribution",
@@ -333,7 +343,8 @@ export type ExtraPartsLine =
   | "listedHoldingsCost"
   | "cashAndTreasuries"
   | "insuranceOtherInvestments"
-  | "convertiblePreferredShares";
+  | "convertiblePreferredShares"
+  | "ownedInsurerPreferred";
 
 const asSourced = (value: unknown): SourcedValue | null =>
   value && typeof value === "object" && typeof (value as SourcedValue).value === "number" ? (value as SourcedValue) : null;
@@ -380,6 +391,8 @@ export interface PartPlan {
   /** marketValue: the holdings' cost, for the tax on the gain. */
   cost: SourcedValue | null;
   benchmark: BenchmarkId | null;
+  /** An owned insurer's segment earnings, for the earnings view shown beside its book. */
+  earnings?: SourcedValue | null;
   /** Why it is valued this way, in a sentence the page shows beside the part's label (so it does not start with the label). */
   note: string;
 }
@@ -465,13 +478,15 @@ export function partsPlan(company: CompanyFinancials, family: PartsFamily): Part
           note: "Fee-related earnings, from the segment note, on 1.5 times the traditional managers' EV/EBITDA: both are profit before interest and tax.",
         }));
       } else if (role === "ownedInsurer") {
+        const { metric, label, note } = insurerCommonBook(statement);
         row(segment, role, add({
           id: segment.id,
           label: segment.name,
           role,
-          metricLabel: `Book value excluding AOCI, ${period}`,
-          metric: lineOf(statement, "ownedInsurerBook"),
-          note: `An annuity and life insurer: valued on its book excluding AOCI at the life insurers' price to that book, as the insurer kind values a life insurer; its ${segment.measure.toLowerCase()} are shown, not multiplied.${unstated(ticker, "ownedInsurerBook", lineOf(statement, "ownedInsurerBook"))}`,
+          metricLabel: `${label}, ${period}`,
+          metric,
+          earnings: segment.earnings,
+          note: `An annuity and life insurer: valued on its book excluding AOCI at the life insurers' price to that book, as the insurer kind values a life insurer; its ${segment.measure.toLowerCase()} are shown, not multiplied.${note}${unstated(ticker, "ownedInsurerBook", lineOf(statement, "ownedInsurerBook"))}`,
         }));
       } else {
         row(segment, role, "investments");
@@ -617,6 +632,40 @@ const times = (value: number | null | undefined, digits = 2): string => (finite(
 
 const millionsWords = (value: number): string => `${(value / 1e6).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}m`;
 
+/**
+ * An owned insurer's common book excluding AOCI: its book less its own preferred stock held outside the company, at
+ * the liquidation preference (Athene's), which ranks ahead of the common equity the company owns.
+ */
+function insurerCommonBook(statement: SectorStatement<"parts"> | null): { metric: SourcedValue | null; label: string; note: string } {
+  const book = lineOf(statement, "ownedInsurerBook");
+  const preferred = lineOf(statement, "ownedInsurerPreferred");
+  if (!book || !preferred) return { metric: book, label: "Book value excluding AOCI", note: "" };
+  const m = (x: number) => (x / 1e6).toLocaleString("en-US", { maximumFractionDigits: 1 });
+  return {
+    metric: derivedValue(book.value - preferred.value, `Book value excluding AOCI ${m(book.value)}m − the insurer's preferred stock at its liquidation preference ${m(preferred.value)}m`),
+    label: "Common book value excluding AOCI",
+    note: ` Its own preferred stock (${m(preferred.value)}m at liquidation preference, held outside the company) is taken off the book first: the company owns the common equity.`,
+  };
+}
+
+/**
+ * The earnings view of an owned insurer, beside its book: its segment's earnings at the life insurers' median P/E where
+ * enough are saved, with the value it gives; else what is missing. Shown, not added to the sum.
+ */
+export function earningsView(plan: PartPlan, context: KindContext | null): { value: number | null; note: string } {
+  const reading = readBenchmark("lifeInsurersEarnings", context);
+  const m = (x: number) => (x / 1e6).toLocaleString("en-US", { maximumFractionDigits: 1 });
+  if (!plan.earnings) return { value: null, note: " Earnings view: the segment's earnings are not filed for the period." };
+  if (reading.multiple === null) {
+    return {
+      value: null,
+      note: ` Earnings view (beside the book, not added): the segment's earnings, ${m(plan.earnings.value)}m, at the life insurers' P/E; not shown, as ${reading.basis.charAt(0).toLowerCase()}${reading.basis.slice(1)} (${reading.group.tickers.join(" ")} have no saved statements and price on this branch).`,
+    };
+  }
+  const value = plan.earnings.value * reading.multiple;
+  return { value, note: ` Earnings view (beside the book, not added): the segment's earnings, ${m(plan.earnings.value)}m, × ${times(reading.multiple)} (${reading.basis}) = ${m(value)}m.` };
+}
+
 /** An owned insurer's own name, from a segment named for it: "Insurance (Global Atlantic)" → "Global Atlantic". */
 export const insurerName = (label: string): string => /\(([^)]+)\)/.exec(label)?.[1] ?? label;
 
@@ -654,11 +703,12 @@ export function partDefault(plan: PartPlan, context: KindContext | null): { sett
       note += ` ${plan.multipleLabel} ${times(reading.multiple)}: ${reading.basis}.`;
     } else if (plan.role === "ownedInsurer") {
       settings.multiple = INSURER_FALLBACK_MULTIPLE;
-      note += ` ${reading.basis}: held at book (1.00x) until they do (the insurer kind saves them; this default reads them once saved).`;
+      note += ` ${reading.basis}: book, no premium (1.00x), until they are saved (the insurer kind saves them; this default reads them once saved).`;
     } else {
       note += ` ${reading.basis}: no multiple is set; enter one.`;
     }
     if (plan.role === "ownedInsurer") note += ` The basis is the insurer kind's for a life insurer (${equityBasisFor("life") === "bookExAoci" ? "book excluding AOCI" : "book"}).`;
+    if (plan.role === "ownedInsurer" && plan.metric) note += earningsView(plan, context).note;
   } else if (plan.method === "bookMultiple") {
     settings.multiple = 1;
   }
@@ -938,7 +988,7 @@ export function engineInput(company: CompanyFinancials, plan: PartsPlan, setting
     const s = settingsFor(p, settings, context);
     const reading = p.benchmark ? readBenchmark(p.benchmark, context) : null;
     const asDefault = reading && s.multiple !== null && reading.multiple !== null && Math.abs(s.multiple - reading.multiple) < 1e-9;
-    const basis = asDefault ? reading.basis : p.method === "bookMultiple" && s.multiple === 1 ? "book" : p.role === "ownedInsurer" && s.multiple === INSURER_FALLBACK_MULTIPLE ? "book, until the life insurers' figures are saved" : "as set";
+    const basis = asDefault ? reading.basis : p.method === "bookMultiple" && s.multiple === 1 ? "book" : p.role === "ownedInsurer" && s.multiple === INSURER_FALLBACK_MULTIPLE ? "book, no premium" : "as set";
     return {
       id: p.id,
       label: p.label,
