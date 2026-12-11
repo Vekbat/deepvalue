@@ -14,6 +14,7 @@ import type { SectorBlockOf, SectorHeader, SectorLines, SectorStatement, Segment
 import { PARTS_LINES, type PartsLines } from "@/data/sector/parts";
 import { sectorTag } from "../applySupplements";
 import type { LineRule, StatementKind } from "../lineItems";
+import { partsTextAt, statedWords, type PartsTextFigure } from "@/data/sector/text/partsText";
 import { PARTS_SEGMENTS, SEGMENT_FIGURES, segmentLine, type PartsSegment } from "../sectorSupplements/parts";
 import type { SectorContext, SectorLinesRead } from "./context";
 
@@ -109,6 +110,48 @@ export function partsLines(lines: SectorLinesRead, context: Pick<SectorContext, 
   return out;
 }
 
+const sumOf = (entries: PartsTextFigure[]): number => entries.reduce((sum, entry) => sum + entry.value!, 0);
+const filingsOf = (entries: PartsTextFigure[]): string => [...new Set(entries.map((entry) => entry.accession))].join(", ");
+
+/** Companies whose own investments hold their accrued carried interest, which the filings state apart only in text. */
+const PARTS_CARRY_IN_INVESTMENTS = new Set(["KKR"]);
+
+/**
+ * Lines a filing states only in its text (data/sector/text/parts-text.json), worked into a period's lines at the
+ * date the text states them. KKR's carried interest: its 10-K and 10-Qs state the gross accrued carried interest by
+ * business line (the MD&A fund tables) and the amounts payable to the carry pool (a liability), not the net, and the
+ * carry sits in its own investments as an equity-method investment. So the net accrued carried interest is the gross
+ * less the carry pool, and the investments are the tagged figure less the gross; at a date the text does not state the
+ * gross, the investments still hold the carry and cannot be split, so they are left empty (with a warning). Pure.
+ */
+export function withStatedLines(ticker: string, date: string, lines: SectorLinesRead, context: Pick<SectorContext, "derived">): { lines: SectorLinesRead; unsplit: string[] } {
+  const out: SectorLinesRead = { ...lines };
+  const unsplit: string[] = [];
+  const gross = partsTextAt(ticker, "grossAccruedCarriedInterest", date);
+  const pool = partsTextAt(ticker, "carryPoolPayable", date);
+  if (!PARTS_CARRY_IN_INVESTMENTS.has(ticker.toUpperCase())) return { lines: out, unsplit };
+  if (gross.length && pool.length) {
+    const g = sumOf(gross);
+    const words = (id: string): string => id.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase()).replace(/ And /g, " and ");
+    const pieces = gross.map((entry) => `${words(entry.figure.split(".")[1] ?? entry.figure)} ${statedWords(entry)}`).join(" + ");
+    out.accruedPerformanceFees = context.derived(
+      g - sumOf(pool),
+      `Gross accrued carried interest ${(g / 1e6).toLocaleString("en-US")}m (${pieces}, the MD&A fund tables) − amounts payable to the carry pool ${pool.map(statedWords).join(" + ")} (accrued expenses and other liabilities), as stated at ${date} (${filingsOf([...gross, ...pool])})`,
+    );
+    const investments = lines.balanceSheetInvestments;
+    if (investments) {
+      out.balanceSheetInvestments = context.derived(
+        investments.value - g,
+        `Own investments ${(investments.value / 1e6).toLocaleString("en-US", { maximumFractionDigits: 1 })}m (asset management and strategic holdings less the consolidated VIEs') − gross accrued carried interest ${(g / 1e6).toLocaleString("en-US")}m, a part of its own, as stated at ${date} (${filingsOf(gross)})`,
+      );
+    }
+  } else if (lines.balanceSheetInvestments) {
+    out.balanceSheetInvestments = null;
+    unsplit.push(date);
+  }
+  return { lines: out, unsplit };
+}
+
 /** Balance lines a quarterly filing may leave out: the twelve months take the latest annual figure, marked so. */
 const CARRIED = [
   "accruedPerformanceFees",
@@ -134,14 +177,20 @@ export function partsSector(context: SectorContext): SectorBlockOf<"parts"> | un
     segments: segmentsOf(segments, lines),
   });
 
-  const annual = read.annual.map(({ header, lines }) => statement(header, lines));
-  const quarterly = read.quarterly.map(({ header, lines }) => statement(header, lines));
+  const unsplit: string[] = [];
+  const stated = (header: SectorHeader, lines: SectorLinesRead): SectorLinesRead => {
+    const out = withStatedLines(context.ticker, header.date, lines, context);
+    unsplit.push(...out.unsplit);
+    return out.lines;
+  };
+  const annual = read.annual.map(({ header, lines }) => statement(header, stated(header, lines)));
+  const quarterly = read.quarterly.map(({ header, lines }) => statement(header, stated(header, lines)));
 
   let ltm: SectorStatement<"parts"> | null = null;
   if (read.ltm) {
     const { header } = read.ltm;
     const lastYear = annual.filter((year) => year.date <= header.date).at(-1) ?? null;
-    const lines: SectorLinesRead = { ...read.ltm.lines };
+    const lines: SectorLinesRead = stated(header, read.ltm.lines);
     const carried: string[] = [];
     const carry = (line: string, value: SourcedValue | null | undefined): void => {
       if (lines[line] || !value || !lastYear || lastYear.date === header.date) return;
@@ -159,6 +208,15 @@ export function partsSector(context: SectorContext): SectorBlockOf<"parts"> | un
         message: `The latest quarterly filing does not state ${carried.join(", ")}: the last twelve months carry the figures of the annual report to ${lastYear!.date}.`,
       });
     }
+  }
+
+  if (unsplit.length) {
+    context.warn({
+      code: "parts-carry-in-investments",
+      severity: "info",
+      line: "balanceSheetInvestments",
+      message: `The company's own investments hold its accrued carried interest, which its filings state apart only in text; at ${[...new Set(unsplit)].sort().join(", ")} no stated figure was read, so the investments are left empty there.`,
+    });
   }
 
   const latest = ltm ?? annual.at(-1);

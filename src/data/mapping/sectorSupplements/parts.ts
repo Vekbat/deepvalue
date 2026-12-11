@@ -342,7 +342,8 @@ export const PARTS_SUPPLEMENTS: SupplementRule[] = [
     "balanceSheetInvestments",
     [read("us-gaap:Investments", KKR_AM_SH), read("us-gaap:Investments", { [ENTITIES]: VIE, ...KKR_AM_SH }, -1)],
     "Investments of asset management and strategic holdings less those of the consolidated VIEs",
-    `KKR's own investments (19,946.8m), including the carried interest it holds as equity-method investments, which it does not tag apart: ${KKR_10K}.`,
+    `KKR's own investments (19,946.8m), including the carried interest it holds as equity-method investments, which it does not tag apart: ${KKR_10K}. ` +
+      "The mapping takes out the gross accrued carried interest its MD&A fund tables state (10,065m at 2025-12-31), a part of its own (parts-text.json).",
   ),
   line(
     "KKR",

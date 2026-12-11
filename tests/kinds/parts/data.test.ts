@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { CompanyFinancials, SourcedValue } from "@/data/model";
 import { sectorOf, type SectorStatement } from "@/data/sector";
 import { PARTS_LINES } from "@/data/sector/parts";
-import { partsLines, PARTS_RULES, segmentRules, segmentsOf } from "@/data/mapping/sector/parts";
+import { partsLines, PARTS_RULES, segmentRules, segmentsOf, withStatedLines } from "@/data/mapping/sector/parts";
 import { ruleValues, sectorTag, type SupplementFiling } from "@/data/mapping/applySupplements";
 import { PARTS_SEGMENTS, PARTS_SUPPLEMENTS, segmentLine } from "@/data/mapping/sectorSupplements/parts";
 import type { InstanceFact } from "@/data/providers/edgar/instance";
@@ -137,6 +137,26 @@ describe("parts supplements: cited rules", () => {
 });
 
 describe("parts lines: the mapping", () => {
+  it("nets KKR's stated gross accrued carry of the carry pool, and takes the gross out of its own investments (FY2025 4,189.5m and 9,881.8m)", () => {
+    const fy = withStatedLines("KKR", "2025-12-31", { balanceSheetInvestments: reported(19_946_807_000, "Investments"), accruedPerformanceFees: null }, context);
+    // 7,948 + 1,817 + 300 = 10,065m gross (10-K MD&A fund tables) − 5,875.527m payable to the carry pool.
+    expect(fy.lines.accruedPerformanceFees!.value).toBeCloseTo(10_065 * M - 5_875_527_000, 0);
+    expect(fy.lines.balanceSheetInvestments!.value).toBeCloseTo(19_946_807_000 - 10_065 * M, 0);
+    expect(fy.lines.accruedPerformanceFees!.source).toMatchObject({ kind: "derived" });
+    expect((fy.lines.accruedPerformanceFees!.source as { formula: string }).formula).toMatch(/Private Equity 7,948m \+ Real Assets 1,817m \+ Credit and Liquid Strategies 300m.*carry pool 5,875.5m.*0001404912-26-000007/);
+    const q3 = withStatedLines("KKR", "2026-09-30", { balanceSheetInvestments: reported(23_915_700_000, "Investments") }, context);
+    expect(q3.lines.accruedPerformanceFees!.value).toBeCloseTo(9_605 * M - 6_977_207_000, 0);
+    expect(q3.lines.balanceSheetInvestments!.value).toBeCloseTo(23_915_700_000 - 9_605 * M, 0);
+    // A date with no stated gross: the investments still hold the carry, so they are left empty and the date is named.
+    const q1 = withStatedLines("KKR", "2026-03-31", { balanceSheetInvestments: reported(22_000 * M, "Investments") }, context);
+    expect(q1.lines.balanceSheetInvestments).toBeNull();
+    expect(q1.unsplit).toEqual(["2026-03-31"]);
+    // Another manager's lines are left as read.
+    const bx = withStatedLines("BX", "2025-12-31", { balanceSheetInvestments: reported(14_050 * M, "Investments") }, context);
+    expect(bx.lines.balanceSheetInvestments!.value).toBe(14_050 * M);
+    expect(bx.unsplit).toEqual([]);
+  });
+
   it("gives every parts line a rule under its own sector tag first, and each segment figure its own", () => {
     for (const line of PARTS_LINES) {
       const found = PARTS_RULES.find((r) => r.line === line);

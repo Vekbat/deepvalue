@@ -21,7 +21,7 @@
       "value": null,
       "unit": "USD",
       "quote": "Unrealized Carried Interest (2,140,747) (1,943,200) Unrealized Carried Interest Compensation 1,566,828 1,505,558",
-      "note": "KKR's 10-K states no net accrued carried interest: it gives the year's unrealized carried interest and its compensation (flows, in thousands) and gross accrued carried interest fund by fund, before the carry pool. The carried interest KKR holds sits within its own investments (equity-method), valued there at book. Left empty, not estimated."
+      "note": "KKR's 10-K states no net accrued carried interest: it gives the year's unrealized carried interest and its compensation (flows, in thousands), gross accrued carried interest by business line (the MD&A fund tables) and the amounts payable to the carry pool (a liability), and the net is worked from those two, each quoted here. Left empty, not estimated."
     },
     {
       "ticker": "KKR",
@@ -43,7 +43,7 @@
       "value": 7948000000,
       "unit": "USD",
       "quote": "Total Private Equity $235,468 $52,277 $192,246 $176,725 $110,086 $168,152 $7,948",
-      "note": "Context, not used: the Private Equity business line's gross accrued carried interest, the last column ($ in millions), before the carry pool."
+      "note": "The Private Equity business line's gross accrued carried interest, the last column of the MD&A fund table ($ in millions), before the carry pool. Used: KKR's accrued carried interest is the three business lines' gross less the amounts payable to the carry pool, and it is taken out of KKR's own investments, where it sits as an equity-method investment."
     },
     {
       "ticker": "KKR",
@@ -54,7 +54,7 @@
       "value": 1817000000,
       "unit": "USD",
       "quote": "Total Real Assets $116,816 $34,138 $85,691 $34,462 $66,196 $78,125 $1,817",
-      "note": "Context, not used: the Real Assets business line's gross accrued carried interest ($ in millions), before the carry pool."
+      "note": "The Real Assets business line's gross accrued carried interest, the last column of the MD&A fund table ($ in millions), before the carry pool. Used: KKR's accrued carried interest is the three business lines' gross less the amounts payable to the carry pool, and it is taken out of KKR's own investments, where it sits as an equity-method investment."
     },
     {
       "ticker": "KKR",
@@ -65,7 +65,62 @@
       "value": 300000000,
       "unit": "USD",
       "quote": "Total Credit and Liquid Strategies $49,455 $17,620 $31,873 $21,202 $15,748 $17,757 $300",
-      "note": "Context, not used: the Credit and Liquid Strategies business line's gross accrued carried interest ($ in millions), before the carry pool."
+      "note": "The Credit and Liquid Strategies business line's gross accrued carried interest, the last column of the MD&A fund table ($ in millions), before the carry pool. Used: KKR's accrued carried interest is the three business lines' gross less the amounts payable to the carry pool, and it is taken out of KKR's own investments, where it sits as an equity-method investment."
+    },
+    {
+      "ticker": "KKR",
+      "accession": "0001404912-26-000034",
+      "document": "https://www.sec.gov/Archives/edgar/data/1404912/000140491226000034/kkr-20260930.htm",
+      "period": "2026-09-30",
+      "figure": "grossAccruedCarriedInterest.privateEquity",
+      "value": 7116000000,
+      "unit": "USD",
+      "quote": "Total Private Equity $266,819 $64,683 $212,623 $197,593 $124,920 $183,328 $7,116",
+      "note": "The Private Equity business line's gross accrued carried interest at September 30, 2026, the last column of the 10-Q's MD&A fund table ($ in millions), before the carry pool. Used, as the 10-K's figures are at December 31, 2025."
+    },
+    {
+      "ticker": "KKR",
+      "accession": "0001404912-26-000034",
+      "document": "https://www.sec.gov/Archives/edgar/data/1404912/000140491226000034/kkr-20260930.htm",
+      "period": "2026-09-30",
+      "figure": "grossAccruedCarriedInterest.realAssets",
+      "value": 2166000000,
+      "unit": "USD",
+      "quote": "Total Real Assets $140,763 $47,071 $96,990 $44,056 $71,660 $84,350 $2,166",
+      "note": "The Real Assets business line's gross accrued carried interest at September 30, 2026, the last column of the 10-Q's MD&A fund table ($ in millions), before the carry pool. Used, as the 10-K's figures are at December 31, 2025."
+    },
+    {
+      "ticker": "KKR",
+      "accession": "0001404912-26-000034",
+      "document": "https://www.sec.gov/Archives/edgar/data/1404912/000140491226000034/kkr-20260930.htm",
+      "period": "2026-09-30",
+      "figure": "grossAccruedCarriedInterest.creditAndLiquidStrategies",
+      "value": 323000000,
+      "unit": "USD",
+      "quote": "Total Credit and Liquid Strategies $51,210 $17,388 $33,712 $23,309 $15,932 $17,969 $323",
+      "note": "The Credit and Liquid Strategies business line's gross accrued carried interest at September 30, 2026, the last column of the 10-Q's MD&A fund table ($ in millions), before the carry pool. Used, as the 10-K's figures are at December 31, 2025."
+    },
+    {
+      "ticker": "KKR",
+      "accession": "0001404912-26-000007",
+      "document": "https://www.sec.gov/Archives/edgar/data/1404912/000140491226000007/kkr-20251231.htm",
+      "period": "2025-12-31",
+      "figure": "carryPoolPayable",
+      "value": 5875527000,
+      "unit": "USD",
+      "quote": "Amounts Payable to Carry Pool (1) $5,875,527 $4,170,773",
+      "note": "The carried interest payable to current and former KKR employees (the carry pool) on the balance sheet's Accrued Expenses and Other Liabilities, Asset Management and Strategic Holdings ($ in thousands). Used: taken off the gross accrued carried interest of the same date."
+    },
+    {
+      "ticker": "KKR",
+      "accession": "0001404912-26-000034",
+      "document": "https://www.sec.gov/Archives/edgar/data/1404912/000140491226000034/kkr-20260930.htm",
+      "period": "2026-09-30",
+      "figure": "carryPoolPayable",
+      "value": 6977207000,
+      "unit": "USD",
+      "quote": "Amounts Payable to Carry Pool (1) $6,977,207 $5,875,527",
+      "note": "The carried interest payable to current and former KKR employees (the carry pool) on the balance sheet's Accrued Expenses and Other Liabilities, Asset Management and Strategic Holdings ($ in thousands). Used: taken off the gross accrued carried interest of the same date."
     }
   ]
 }

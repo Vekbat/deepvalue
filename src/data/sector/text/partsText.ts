@@ -31,3 +31,13 @@ export const PARTS_TEXT: readonly PartsTextFigure[] = data.figures as PartsTextF
 export function partsTextFor(ticker: string, figure: string): PartsTextFigure | null {
   return PARTS_TEXT.find((entry) => entry.ticker === ticker.toUpperCase() && entry.figure === figure) ?? null;
 }
+
+/** The figures a company's filing states at a balance date, named `figure` or stated in pieces under it (`figure.<piece>`, e.g. by business line). */
+export function partsTextAt(ticker: string, figure: string, period: string): PartsTextFigure[] {
+  return PARTS_TEXT.filter(
+    (entry) => entry.ticker === ticker.toUpperCase() && entry.period === period && entry.value !== null && (entry.figure === figure || entry.figure.startsWith(`${figure}.`)),
+  );
+}
+
+/** A stated figure in millions, for a formula: "7,948m". */
+export const statedWords = (entry: PartsTextFigure): string => `${(entry.value! / 1e6).toLocaleString("en-US", { maximumFractionDigits: 1 })}m`;
