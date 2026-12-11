@@ -350,6 +350,11 @@ export function benchmarkTables(results: PartsResults, benchmarks: Record<string
         rows.push({ key: ticker, label: ticker, logo: { ticker, name: ticker }, cells: [wordsCell("Left out", `${ticker}'s own price does not set its own value: it is left out of the median.`), null] });
         continue;
       }
+      const left = reading.leftOut.find((l) => l.ticker === ticker);
+      if (left) {
+        rows.push({ key: ticker, label: ticker, logo: { ticker, name: ticker }, cells: [wordsCell("Left out", `${left.why}.`), null] });
+        continue;
+      }
       const x = saved.get(ticker);
       const from = benchmarks?.[ticker]?.from?.[g.figure];
       const fileWords = from ? FILE_WORDS[from.file] ?? from.file : "the app's saved figures";

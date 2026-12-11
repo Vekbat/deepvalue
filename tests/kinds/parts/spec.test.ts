@@ -380,6 +380,29 @@ describe("the fee multiple: the other alternative managers' price-implied multip
     expect(readBenchmark("altManagers", moved).multiple).toBeCloseTo(15.79, 9);
   });
 
+  it("leaves out a manager whose owned insurer is valued at nothing (KKR while Global Atlantic is), and says why; KKR's own reads the other three", () => {
+    const flagged = (ticker: string): PartsContext => {
+      const context = withImplied(ticker);
+      context.reference.benchmarks!.KKR = benchmark("KKR", { impliedFeeMultiple: implied.KKR, ownedInsurerAtNothing: 1 }, "2026-12-08");
+      return context;
+    };
+    const bx = readBenchmark("altManagers", flagged("BX"));
+    expect(bx.values.map((v) => v.ticker)).toEqual(["APO", "ARES"]);
+    expect(bx.multiple).toBeCloseTo((15.79 + 16.23) / 2, 9);
+    expect(bx.leftOut).toEqual([{ ticker: "KKR", why: expect.stringMatching(/^KKR is left out until its owned insurer is valued: its price includes the insurer/) }]);
+    expect(bx.basis).toMatch(/KKR is left out until its owned insurer is valued/);
+    expect(readBenchmark("altManagers", flagged("APO")).multiple).toBeCloseTo((21.64 + 16.23) / 2, 9);
+    expect(readBenchmark("altManagers", flagged("KKR")).multiple).toBeCloseTo(16.23, 9);
+  });
+
+  it("saves the flag with a manager's figures while its owned insurer has no book, and not otherwise", () => {
+    const kkr = { ...withOwnedInsurer() };
+    delete (latestOf(kkr) as Record<string, unknown>).ownedInsurerBook;
+    expect(partsSpec.peerFigures(kkr, 100).ownedInsurerAtNothing).toBe(1);
+    expect(partsSpec.peerFigures(withOwnedInsurer(), 100).ownedInsurerAtNothing).toBeNull();
+    expect(partsSpec.peerFigures(bxCompany(), 100).ownedInsurerAtNothing).toBeNull();
+  });
+
   it("falls back to the traditional managers' 1.5 × EV/EBITDA, and says so, where fewer than two others are saved", () => {
     const { defaults, results } = run(bxCompany(), null, bare("BX", MANAGER));
     expect(results.valuation.parts.find((p) => p.id === "realEstate")!.multiple!.value).toBeCloseTo(17.18, 2);

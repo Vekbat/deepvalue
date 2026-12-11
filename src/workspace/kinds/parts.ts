@@ -148,12 +148,17 @@ export interface BenchmarkGroup {
   fallback?: BenchmarkId;
   /** A group shown beside the one in use, for reference. */
   reference?: BenchmarkId;
+  /** A peer whose saved figure of this name is set is left out of the median, for the reason given (its figure carries value the parts leave out). */
+  leaveOutWhere?: { figure: string; why: (ticker: string) => string };
 }
 
 /**
  * The peer groups (runbook section 9). Utilities are the covered electric and multi-utilities less the two
  * independent power producers (CEG, VST), whose earnings follow power prices, not a regulated return as BHE's do.
  */
+/** The peer figure a manager saves (1) while an insurer it owns is valued at nothing (KKR's Global Atlantic); absent otherwise. */
+export const OWNED_INSURER_AT_NOTHING = "ownedInsurerAtNothing";
+
 export const BENCHMARK_GROUPS: Record<BenchmarkId, BenchmarkGroup> = {
   altManagers: {
     id: "altManagers",
@@ -169,6 +174,11 @@ export const BENCHMARK_GROUPS: Record<BenchmarkId, BenchmarkGroup> = {
     leaveOut: true,
     fallback: "traditionalManagers",
     reference: "traditionalManagers",
+    leaveOutWhere: {
+      figure: OWNED_INSURER_AT_NOTHING,
+      why: (ticker) =>
+        `${ticker} is left out until its owned insurer is valued: its price includes the insurer, which its parts value at nothing, so its implied FRE multiple carries the insurer's value`,
+    },
   },
   traditionalManagers: {
     id: "traditionalManagers",
@@ -271,6 +281,8 @@ export interface BenchmarkReading {
   multiple: number | null;
   /** In words, with the peers and their figures. */
   basis: string;
+  /** Peers with a figure left out of the median, and why (other than the company itself). */
+  leftOut: { ticker: string; why: string }[];
 }
 
 const two = (value: number): string => value.toFixed(2);
@@ -279,11 +291,16 @@ export function readBenchmark(id: BenchmarkId, context: KindContext | null): Ben
   const group = BENCHMARK_GROUPS[id];
   const reference = context?.reference;
   const values: BenchmarkReading["values"] = [];
+  const leftOut: BenchmarkReading["leftOut"] = [];
   const self = (context?.ticker ?? "").toUpperCase().replace(".", "-");
   for (const ticker of group.tickers) {
     if (group.leaveOut && ticker === self) continue;
     const benchmark = reference?.benchmarks?.[ticker];
     const peer = reference?.peerFigures?.[ticker];
+    if (group.leaveOutWhere && (benchmark?.figures[group.leaveOutWhere.figure] ?? peer?.figures[group.leaveOutWhere.figure])) {
+      leftOut.push({ ticker, why: group.leaveOutWhere.why(ticker) });
+      continue;
+    }
     const fromBenchmark = benchmark?.figures[group.figure];
     const saved = fromBenchmark ?? peer?.figures[group.figure] ?? null;
     if (typeof saved !== "number" || !Number.isFinite(saved) || saved <= 0) continue;
@@ -299,7 +316,8 @@ export function readBenchmark(id: BenchmarkId, context: KindContext | null): Ben
     mid === null
       ? `Fewer than ${group.minimum} ${group.label.toLowerCase()} have a saved ${group.figureLabel}${values.length ? ` (${listed})` : ""}`
       : `${group.scale !== 1 ? `${group.scale} × ` : ""}the median ${group.figureLabel} of ${values.length} ${group.label.toLowerCase()}, ${two(mid)}x (${listed}${dated})`;
-  return { group, values, median: mid, multiple, basis };
+  const leftWords = leftOut.length ? `; ${leftOut.map((x) => x.why).join("; ")}` : "";
+  return { group, values, median: mid, multiple, basis: `${basis}${leftWords}`, leftOut };
 }
 
 /** The reading a part's starting multiple comes from: its group's, else the group it falls back to where too few figures are saved. */
@@ -759,7 +777,7 @@ export function excludedInsurers(plan: PartsPlan, ticker: string, included: (id:
       ].filter(Boolean);
       return {
         name,
-        note: `The value excludes ${name}, valued at nothing: ${ticker}'s filings state no book value for it, so it is left out of the sum rather than estimated. The sum is not a floor (${name} is worth more than nothing; other parts may be worth less than shown).${sizes.length ? ` For its size: ${sizes.join("; ")}.` : ""}`,
+        note: `The value excludes ${name}, valued at nothing: ${ticker}'s filings state no book value for it, so it is left out of the sum rather than estimated. The sum is not a floor (${name} is worth more than nothing; other parts may be worth less than shown). Until it is valued, ${ticker}'s own price-implied FRE multiple, which carries ${name}'s value, is left out of the other managers' medians.${sizes.length ? ` For its size: ${sizes.join("; ")}.` : ""}`,
       };
     });
 }
@@ -1485,7 +1503,12 @@ export const partsSpec: KindSpec<PartsSettings, PartsResults> = {
   headline: (results) => results.headline,
   footballRows: partsFootballRows,
   compsMultiples: PARTS_MULTIPLES,
-  peerFigures: (company, price) => ({ ...figuresAtPrice(ownFigures(company, partsFamily(company.identity.ticker, null)), price), impliedFeeMultiple: impliedFeeMultiple(company, price) }),
+  peerFigures: (company, price) => {
+    const family = partsFamily(company.identity.ticker, null);
+    const plan = partsPlan(company, family);
+    const atNothing = plan.parts.some((p) => p.role === "ownedInsurer" && !p.metric);
+    return { ...figuresAtPrice(ownFigures(company, family, plan), price), impliedFeeMultiple: impliedFeeMultiple(company, price), [OWNED_INSURER_AT_NOTHING]: atNothing ? 1 : null };
+  },
   outputChecks: partsOutputChecks,
   filingCheckFigures: PARTS_FILING_FIGURES,
   memoFacts: (results) => partsMemoFacts(results),
