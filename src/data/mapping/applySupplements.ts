@@ -11,6 +11,7 @@
 // =============================================================================
 
 import type { InstanceFact } from "../providers/edgar/instance";
+import { precisionOf, sameFigure, type StatedFigure } from "../providers/edgar/precision";
 import type { CompanyFactsJson, RawFact } from "./build";
 import type { ConceptRead, SupplementLine, SupplementRule } from "./supplements";
 
@@ -223,13 +224,21 @@ export function ruleValues(rule: SupplementRule, filing: SupplementFiling): Map<
     const out = new Map<string, InstanceFact>();
     // Alternative names (a renamed tag, a company prefix that changed) in order: the first a period has wins.
     for (const concept of conceptsOf(read)) {
-      const found = new Map<string, InstanceFact>();
+      // A period the filing states twice keeps the precise statement where the other is it rounded; two that
+      // conflict give the period nothing (null) from this concept.
+      const found = new Map<string, { fact: InstanceFact; figure: StatedFigure } | null>();
       for (const fact of filing.facts) {
         if (fact.concept !== concept || fact.value === null || !sameUnit(fact.unit, unit) || !sameDimensions(fact, read)) continue;
         const key = `${fact.start ?? ""}|${fact.end}`;
-        if (!found.has(key)) found.set(key, fact);
+        const figure = { value: fact.value, decimals: precisionOf(fact.decimals) };
+        const earlier = found.get(key);
+        if (earlier === undefined) found.set(key, { fact, figure });
+        else if (earlier !== null) {
+          const kept = sameFigure(earlier.figure, figure);
+          found.set(key, kept === null ? null : kept === earlier.figure ? earlier : { fact, figure });
+        }
       }
-      for (const [key, fact] of found) if (!out.has(key)) out.set(key, fact);
+      for (const [key, entry] of found) if (entry && !out.has(key)) out.set(key, entry.fact);
     }
     return out;
   });
@@ -264,6 +273,15 @@ export function ruleValues(rule: SupplementRule, filing: SupplementFiling): Map<
     if (value !== null) result.set(key, { ...(start ? { start } : {}), end, value });
   }
   return result;
+}
+
+/** What a rule's figure is, shown with its source: the company's own filing's, a subsidiary's, or a spun-off business's before the spin. */
+function sourceNote(rule: SupplementRule): string {
+  if (!rule.from) return `is read from the filing's own XBRL instance, which the SEC's company facts leave out: ${rule.label}`;
+  const { name, relation } = rule.from;
+  return relation === "subsidiary"
+    ? `is the figure of ${name}, a subsidiary that files its own reports, from ${name}'s own XBRL: ${rule.label}`
+    : `is ${name}'s figure for the business before it was spun off, from ${name}'s own XBRL: ${rule.label}`;
 }
 
 export interface AppliedSupplement {
@@ -318,9 +336,7 @@ export function applySupplements(
           fp: null,
           form: filing.form,
           filed: filing.filed,
-          note: rule.from
-            ? `is ${rule.from.name}'s figure for the business before it was spun off, from ${rule.from.name}'s own XBRL: ${rule.label}`
-            : `is read from the filing's own XBRL instance, which the SEC's company facts leave out: ${rule.label}`,
+          note: sourceNote(rule),
           concept: { taxonomy: "filing", tag: rule.read.map(describeRead).join(" + ").replace("+ −", "−") },
         });
         periods.set(key, period);

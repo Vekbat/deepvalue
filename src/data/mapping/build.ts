@@ -1335,13 +1335,41 @@ export interface NoDebtEvidence {
 }
 
 /**
+ * What the face balance sheet leaves between total liabilities and total equity (noncontrolling interests included),
+ * where it reports all three: its temporary equity.
+ */
+function faceRemainder(lines: Lines): number | null {
+  const andEquity = lines._liabilitiesAndEquity;
+  const liabilities = lines.totalLiabilities;
+  const equity = lines._equityIncludingNci;
+  if (andEquity?.source.kind !== "reported" || liabilities?.source.kind !== "reported" || equity?.source.kind !== "reported") return null;
+  return andEquity.value - liabilities.value - equity.value;
+}
+
+/**
+ * Redeemable noncontrolling interests tagged a second time as the parent's temporary equity, the same figure (KKR's
+ * 10-Ks tag its one line "Redeemable noncontrolling interests", 2,710m at 2025-12-31, with both): one line, not two,
+ * unless the face balance sheet leaves room for both.
+ */
+function redeemableTaggedTwice(lines: Lines): boolean {
+  const redeemable = num(lines, "_redeemableNoncontrollingInterest");
+  if (!redeemable || num(lines, "_temporaryEquity") !== redeemable) return false;
+  const remainder = faceRemainder(lines);
+  const tolerance = Math.abs(num(lines, "_liabilitiesAndEquity") ?? 0) * CHECK_TOLERANCE;
+  return remainder === null || Math.abs(remainder - 2 * redeemable) > tolerance || Math.abs(remainder - redeemable) <= tolerance;
+}
+
+
+/**
  * All temporary (mezzanine) equity: the reported total, or redeemable noncontrolling interests plus
  * the parent's temporary equity when only the parts are tagged. The larger, so nothing is counted twice.
  */
 const temporaryEquityTotal = (lines: Lines): number =>
   Math.max(
     num(lines, "_temporaryEquityTotal") ?? 0,
-    (num(lines, "_redeemableNoncontrollingInterest") ?? 0) + (num(lines, "_temporaryEquity") ?? 0),
+    redeemableTaggedTwice(lines)
+      ? num(lines, "_redeemableNoncontrollingInterest")!
+      : (num(lines, "_redeemableNoncontrollingInterest") ?? 0) + (num(lines, "_temporaryEquity") ?? 0),
   );
 
 export function deriveBalance(lines: Lines, noDebt?: (lines: Lines) => NoDebtEvidence | null): void {
@@ -1359,7 +1387,6 @@ export function deriveBalance(lines: Lines, noDebt?: (lines: Lines) => NoDebtEvi
       lines._equityIncludingNci = null;
     }
   }
-
   fill(lines, "totalStockholdersEquity", "Total equity − noncontrolling interests", () =>
     less(lines, "_equityIncludingNci", "minorityInterest"),
   );
@@ -1511,7 +1538,9 @@ export function deriveBalance(lines: Lines, noDebt?: (lines: Lines) => NoDebtEvi
   if (redeemable) {
     lines.minorityInterest = derived(
       (num(lines, "minorityInterest") ?? 0) + redeemable,
-      "Noncontrolling interests + redeemable noncontrolling interests",
+      lines._redeemableNoncontrollingInterest?.source.kind === "derived"
+        ? `Noncontrolling interests + ${lines._redeemableNoncontrollingInterest.source.formula}`
+        : "Noncontrolling interests + redeemable noncontrolling interests",
     );
   }
 }
@@ -1688,6 +1717,8 @@ const CARRIED_FORWARD_KEYS = [
 
 /** A difference smaller than this share of the total is treated as rounding. */
 const CHECK_TOLERANCE = 0.005;
+/** The base lines of a balance sheet's equity section, read together from one filing when a later one restated equity alone. */
+const EQUITY_SECTION: ReadonlySet<string> = new Set(["totalStockholdersEquity", "_equityIncludingNci", "minorityInterest", "preferredStock", "retainedEarnings"]);
 /** Year-to-date revenue and the quarters within it should agree to within this share. */
 const MIXED_BASIS_TOLERANCE = 0.02;
 /**
@@ -2230,6 +2261,8 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
   };
 
   const totalAssetsRule = balanceRules.find((rule) => rule.line === "totalAssets")!;
+  /** Dates whose equity lines were taken from the face balance sheet's filing (a later filing restated equity alone). */
+  const equityFromFace = new Map<string, string>();
   const balanceAt = (date: string | null): Lines | null => {
     if (!date) return null;
     const lines = read(balanceRules, (rule) => resolver.instant(rule, date));
@@ -2248,6 +2281,57 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
       const face = resolver.instantFrom(totalAssetsRule, date, (fact) => fact.accn === accession) ??
         resolver.instantFrom(totalAssetsRule, date, (fact) => fact.val === andEquity.value);
       if (face) lines.totalAssets = face;
+    }
+    // Equity restated alone: a later filing's statement of equity may restate equity at an old date (an accounting
+    // change applied from an earlier transition date, the insurers' LDTI) while only the original filing gives that
+    // date's assets and liabilities (Aflac 2021-12-31: 17,031m restated, 33,253m on the face of the 2021 10-K). When
+    // the date then does not balance, its equity lines come from the filing whose face balance sheet gives total
+    // liabilities and equity, kept only if they balance there.
+    const liabilities = lines.totalLiabilities;
+    const parent = lines.totalStockholdersEquity;
+    if (andEquity && andEquity.source.kind === "reported" && liabilities?.source.kind === "reported" && parent?.source.kind === "reported") {
+      const face = index.filings[andEquity.source.filing]!.accession;
+      const tolerance = Math.abs(andEquity.value) * CHECK_TOLERANCE;
+      const gap = (sheet: Lines): number =>
+        andEquity.value - liabilities.value - temporaryEquityTotal(sheet) - (num(sheet, "totalStockholdersEquity") ?? 0) - (num(sheet, "minorityInterest") ?? 0);
+      if (Math.abs(gap(lines)) > tolerance && index.filings[parent.source.filing]!.accession !== face) {
+        const fromFace: Lines = { ...lines };
+        for (const rule of balanceRules) {
+          if (!EQUITY_SECTION.has(rule.line)) continue;
+          const value = resolver.instantFrom(rule, date, (fact) => fact.accn === face);
+          if (value) fromFace[rule.line] = value;
+        }
+        if (fromFace.totalStockholdersEquity !== parent && Math.abs(gap(fromFace)) <= tolerance) {
+          Object.assign(lines, fromFace);
+          equityFromFace.set(date, face);
+        }
+      }
+    }
+    // Temporary equity tagged only with a dimension, which the company facts leave out (Ares tags its redeemable
+    // interests in consolidated funds and in the Ares Operating Group by srt:ConsolidatedEntitiesAxis: 1,096m at
+    // 2021-12-31): what the face balance sheet leaves between its total liabilities and its total equity, all from
+    // the one filing, when no temporary equity is tagged and the sheet does not balance without it. A gap within the
+    // balance check's tolerance is left alone (rounding, or a line the tags do not show); so is one that equity
+    // attributable to shareholders and noncontrolling interests fill (a total-equity tag on another column, Agilent).
+    // It is shown with the noncontrolling interests, as tagged redeemable noncontrolling interests are: where it
+    // arises (Ares, BlackRock) it is outside holders' redeemable interests in consolidated funds and operating
+    // entities, not preferred stock ranking ahead of the shares.
+    if (!lines._temporaryEquityTotal && !lines._temporaryEquity && !lines._redeemableNoncontrollingInterest && andEquity?.source.kind === "reported") {
+      const face = index.filings[andEquity.source.filing]!.accession;
+      const onFace = (line: string): number | null =>
+        resolver.instantFrom(balanceRules.find((rule) => rule.line === line)!, date, (fact) => fact.accn === face)?.value ?? null;
+      const [liabilitiesOnFace, equityOnFace, parentOnFace] = [onFace("totalLiabilities"), onFace("_equityIncludingNci"), onFace("totalStockholdersEquity")];
+      const tolerance = Math.abs(andEquity.value) * CHECK_TOLERANCE;
+      if (liabilitiesOnFace !== null && equityOnFace !== null) {
+        const remainder = andEquity.value - liabilitiesOnFace - equityOnFace;
+        const filledByParts = parentOnFace !== null && Math.abs(andEquity.value - liabilitiesOnFace - parentOnFace - (onFace("minorityInterest") ?? 0)) <= tolerance;
+        if (remainder > tolerance && !filledByParts) {
+          lines._redeemableNoncontrollingInterest = derived(
+            remainder,
+            "temporary equity tagged only by dimension (total liabilities and equity − total liabilities − total equity, as the face balance sheet states them)",
+          );
+        }
+      }
     }
     deriveBalance(lines, (current) => noDebtAt(date, current));
     return lines;
@@ -2681,7 +2765,11 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
       : buildSector(kind, {
           ticker: identity.ticker,
           read: (rules: LineRule[]): SectorRead => {
-            const atEnd = (rule: LineRule, date: string): SourcedValue | null => resolver.instant(rule, date);
+            // A date whose equity came from the face balance sheet's filing reads the kind's balance lines there first.
+            const atEnd = (rule: LineRule, date: string): SourcedValue | null => {
+              const face = equityFromFace.get(date);
+              return (face ? resolver.instantFrom(rule, date, (fact) => fact.accn === face) : null) ?? resolver.instant(rule, date);
+            };
             const annual = shownYears.map((year) => ({
               header: sectorHeader(year.end!, "FY", year.label),
               lines: read(rules, (rule) => (rule.statement === "balance" ? atEnd(rule, year.end!) : resolver.fullYear(rule, year))),

@@ -35,6 +35,7 @@ import { joinStubs, type StubJoin } from "../../mapping/successions";
 import { SEGMENT_PREDECESSORS, supplementsFor, type SupplementRule } from "../../mapping/supplements";
 import type { EdgarClient } from "./client";
 import { FilingInstanceReader, type FilingFacts, type FilingToRead } from "./instance";
+import { precisionOf, sameFigure } from "./precision";
 
 const HOUR = 3_600_000;
 /** The ticker list changes rarely; filings arrive through the day. */
@@ -203,23 +204,6 @@ export function instanceAsCompanyFacts(read: FilingFacts, entityName?: string): 
     });
   }
   return out;
-}
-
-const precisionOf = (decimals: string | number | null | undefined): number => {
-  if (decimals === undefined || decimals === null || decimals === "INF") return Infinity;
-  const parsed = Number(decimals);
-  return Number.isFinite(parsed) ? parsed : Infinity;
-};
-
-/**
- * Two statements of one figure: the same, or the less precise one is the other rounded (a summary table in billions
- * beside the statement in millions), which keeps the precise one; otherwise they conflict and neither is used.
- */
-function sameFigure(a: { value: number; decimals: number }, b: { value: number; decimals: number }): { value: number; decimals: number } | null {
-  if (a.value === b.value) return a.decimals >= b.decimals ? a : b;
-  const [fine, coarse] = a.decimals >= b.decimals ? [a, b] : [b, a];
-  if (!Number.isFinite(coarse.decimals) || fine.decimals === coarse.decimals) return null;
-  return Math.abs(fine.value - coarse.value) <= 0.5 * 10 ** -coarse.decimals ? fine : null;
 }
 
 /** How many of a filing's figures the company's own filings also state, and how many agree (for a refusal's note). */
@@ -479,7 +463,7 @@ export class EdgarProvider implements FinancialsProvider {
     for (const entry of applied) if (entry.periods.length) financials.warnings.push(supplementWarning(entry));
     for (const entry of fromStatements.applied) financials.warnings.push(...cashFlowStatementWarnings(entry));
     const segment = SEGMENT_PREDECESSORS[symbol];
-    if (segment && applied.some((entry) => entry.rule.from && entry.periods.length)) {
+    if (segment && applied.some((entry) => entry.rule.from && entry.rule.from.relation !== "subsidiary" && entry.periods.length)) {
       // The gates read this code: the years before the spin are a segment, not full statements.
       financials.warnings.push({ code: "segment-predecessor", severity: "info", message: segment.note });
     }
