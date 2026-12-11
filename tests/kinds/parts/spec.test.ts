@@ -447,3 +447,33 @@ describe("part notes", () => {
     expect(cases[2]!.results.partNotes.bnsf).toMatch(/^On EV\/EBITDA against railroads, less its own debt/);
   });
 });
+
+describe("memo facts", () => {
+  const fact = (facts: { label: string; value: string }[], label: string) => facts.find((f) => f.label === label)!.value;
+
+  it("write amounts with thousands separators, as the app's formatters do", () => {
+    const company = conglomerate();
+    (latestOf(company) as Record<string, unknown>).listedHoldings = madeUp(1_000_000);
+    const { results } = run(company, quoteAt("BRK-B", 500), bare("BRK-B", "Multi-Sector Holdings"));
+    const facts = partsSpec.memoFacts(results, company, quoteAt("BRK-B", 500));
+    expect(results.valuation.bridge.sumOfParts).toBeGreaterThan(1e12);
+    expect(fact(facts, "Sum of the parts")).toMatch(/^\$1,\d{3}\.\dbn$/);
+    expect(fact(facts, "Listed equities")).toMatch(/^\$\d{3}\.\dbn \(\d+%\): Listed equity holdings at market, FY 2025 \$1,000\.0bn, less \$189\.0bn tax on the gain$/);
+    expect(fact(facts, "Shares")).toBe("2,150.0m");
+    expect(partsSpec.outputChecks(results, null).find((c) => c.id === "shares")!.message).toBe("The value is spread over 2,150.0m shares.");
+  });
+
+  it("say a bridge line of zero is none, and why, instead of printing a zero", () => {
+    const brk = conglomerate();
+    const congl = run(brk, quoteAt("BRK-B", 500), bare("BRK-B", "Multi-Sector Holdings")).results;
+    const brkFacts = partsSpec.memoFacts(congl, brk, null);
+    expect(fact(brkFacts, "Corporate cash")).toBe("None: the cash and Treasuries are a part of their own, so no cash is added twice");
+    expect(fact(brkFacts, "Preferred")).toBe("None: no preferred stock is filed");
+    expect(fact(brkFacts, "Noncontrolling interests")).toBe("$5.0bn");
+    const bx = run(bxCompany(), quoteAt("BX", 150), bare("BX", MANAGER)).results;
+    const bxFacts = partsSpec.memoFacts(bx, bxCompany(), null);
+    expect(fact(bxFacts, "Preferred")).toBe("None: no preferred stock is filed");
+    expect(fact(bxFacts, "Noncontrolling interests")).toMatch(/^None: the segment measures exclude the consolidated funds' outside investors/);
+    for (const f of [...brkFacts, ...bxFacts]) expect(f.value).not.toMatch(/\$0(\.00)?(m|bn)?\b/);
+  });
+});

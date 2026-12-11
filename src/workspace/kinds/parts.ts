@@ -37,6 +37,7 @@ import {
   type PartsInput,
   type PartsResult,
 } from "@/engines/parts";
+import { perShare, plain, shares as shareCount, withSign } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
 import { figureSource } from "@/workspace/tables/statements";
 import { VALUE_TO_PRICE_RANGE } from "./bank";
@@ -1046,13 +1047,13 @@ function partsFootballRows(results: PartsResults, context: KindContext, quote: M
 /** A segment total within this share of the segments added up agrees. */
 export const RECONCILIATION_TOLERANCE = 0.005;
 
+/** An amount in billions or millions, with the app's sign and thousands separators: "$1,183.1bn", "−$598m". */
 const money = (value: number | null | undefined): string => {
   if (!finite(value)) return "n/a";
   const abs = Math.abs(value);
   const sign = value < 0 ? "−" : "";
-  return abs >= 1e9 ? `${sign}$${(abs / 1e9).toFixed(1)}bn` : abs >= 1e6 ? `${sign}$${(abs / 1e6).toFixed(0)}m` : `${sign}$${abs.toFixed(2)}`;
+  return abs >= 1e9 ? `${sign}${withSign(plain(abs / 1e9, 1))}bn` : `${sign}${withSign(plain(abs / 1e6, 0))}m`;
 };
-const perShare = (value: number | null | undefined): string => (finite(value) ? `$${value.toFixed(2)}` : "n/a");
 
 /** What the price implies, as the value-to-price check names it (the figure the value tab and the workbook show). */
 function impliedWords(implied: PartsPriceImplied | null): string {
@@ -1099,7 +1100,7 @@ function partsOutputChecks(results: PartsResults, quote: MarketQuote | null): Ki
     });
   }
   const shares = valuation.bridge.shares;
-  checks.push({ id: "shares", ok: shares !== null, message: shares !== null ? `The value is spread over ${(shares / 1e6).toFixed(1)}m shares.` : "No share count is filed: there is no value per share." });
+  checks.push({ id: "shares", ok: shares !== null, message: shares !== null ? `The value is spread over ${shareCount(shares / 1e6)}m shares.` : "No share count is filed: there is no value per share." });
   const counted = valuation.parts.filter((p) => p.included && p.value !== null).reduce((sum, p) => sum + p.value!, 0);
   const adds = Math.abs(counted - valuation.bridge.sumOfParts) <= 1e-6 * Math.max(Math.abs(counted), 1);
   checks.push({ id: "partsSumToBridge", ok: adds, message: adds ? "The parts add to the bridge's first line." : "The parts do not add to the bridge's first line." });
@@ -1131,13 +1132,25 @@ function partsMemoFacts(results: PartsResults): KindMemoFact[] {
           }${part.tax ? `, less ${money(part.tax)} tax on the gain` : ""}${part.claimsTotal ? `, less ${money(part.claimsTotal)} ${part.claims.map((c) => c.label.toLowerCase()).join(" and ")}` : ""}`;
     facts.push({ group: "Parts", label: part.label, value: how, source: part.metric ? part.metric.source : { kind: "missing", reason: part.missing ?? "Not filed." } });
   }
-  const stepSource = (label: string): FigureSource => b.steps.find((s) => s.label === label)?.inputs[0]?.source ?? model("None");
+  // A bridge line of zero means there is none: it says so, and why, rather than "$0m".
+  const bridgeFact = (label: string, step: string, value: number, none: string): KindMemoFact => {
+    const input = b.steps.find((s) => s.label === step)?.inputs[0];
+    if (value !== 0) return { group: "Bridge", label, value: money(value), source: input?.source ?? model(step) };
+    const reason = input ? `the filing states ${label.toLowerCase()} of zero` : none;
+    return { group: "Bridge", label, value: `None: ${reason}`, source: input?.source ?? model(`None: ${reason}`) };
+  };
+  const manager = results.family === "altManager";
   facts.push(
-    { group: "Bridge", label: "Corporate debt", value: money(b.corporateDebt), source: stepSource("Less corporate debt") },
-    { group: "Bridge", label: "Preferred", value: money(b.preferred), source: stepSource("Less preferred") },
-    { group: "Bridge", label: "Noncontrolling interests", value: money(b.noncontrollingInterests), source: stepSource("Less noncontrolling interests") },
-    { group: "Bridge", label: "Corporate cash", value: money(b.corporateCash), source: stepSource("Plus corporate cash") },
-    { group: "Bridge", label: "Shares", value: b.shares !== null ? `${(b.shares / 1e6).toFixed(1)}m` : "n/a", source: model(b.steps.find((s) => s.label === "Shares")?.formula ?? "Not filed") },
+    bridgeFact("Corporate debt", "Less corporate debt", b.corporateDebt, "no corporate debt is filed"),
+    bridgeFact("Preferred", "Less preferred", b.preferred, "no preferred stock is filed"),
+    bridgeFact(
+      "Noncontrolling interests",
+      "Less noncontrolling interests",
+      b.noncontrollingInterests,
+      manager ? "the segment measures exclude the consolidated funds' outside investors, and units exchangeable for shares are counted with the shares" : "none are filed",
+    ),
+    bridgeFact("Corporate cash", "Plus corporate cash", b.corporateCash, manager ? "no corporate cash is filed" : "the cash and Treasuries are a part of their own, so no cash is added twice"),
+    { group: "Bridge", label: "Shares", value: b.shares !== null ? `${shareCount(b.shares / 1e6)}m` : "n/a", source: model(b.steps.find((s) => s.label === "Shares")?.formula ?? "Not filed") },
   );
   const own = crossCheck.own[crossCheck.method ?? "priceToFre"];
   facts.push({
