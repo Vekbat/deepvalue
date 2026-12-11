@@ -197,6 +197,9 @@ export function describeRead(read: ConceptRead): string {
   return `${read.sign === -1 ? "− " : ""}${conceptsOf(read).join(" or ")}${dims.length ? ` [${dims.join(", ")}]` : ""}`;
 }
 
+/** A ratio filed in a custom "Rate" or "Percent" unit (Truist) is read as a pure ratio; every other unit must match. */
+const sameUnit = (filed: string | null, wanted: string): boolean => filed === wanted || (wanted === "pure" && filed !== null && /^(rate|percent)$/i.test(filed));
+
 /** One rule's figure for each period one filing reports, keyed "start|end". */
 export function ruleValues(rule: SupplementRule, filing: SupplementFiling): Map<string, { start?: string; end: string; value: number }> {
   const unit = targetFor(rule).unit;
@@ -206,7 +209,7 @@ export function ruleValues(rule: SupplementRule, filing: SupplementFiling): Map<
     for (const concept of conceptsOf(read)) {
       const found = new Map<string, InstanceFact>();
       for (const fact of filing.facts) {
-        if (fact.concept !== concept || fact.value === null || fact.unit !== unit || !sameDimensions(fact, read)) continue;
+        if (fact.concept !== concept || fact.value === null || !sameUnit(fact.unit, unit) || !sameDimensions(fact, read)) continue;
         const key = `${fact.start ?? ""}|${fact.end}`;
         if (!found.has(key)) found.set(key, fact);
       }

@@ -124,6 +124,8 @@ interface SubmissionsJson {
       items?: string[];
       primaryDocDescription?: string[];
     };
+    /** Older filings, a page each (data.sec.gov/submissions/<name>), when "recent" holds only the last thousand. */
+    files?: { name: string; filingFrom?: string; filingTo?: string }[];
   };
 }
 
@@ -324,6 +326,12 @@ export class EdgarProvider implements FinancialsProvider {
       this.client.getJson<SubmissionsJson>(submissionsUrl(match.cik), COMPANY_MAX_AGE),
       this.client.getJson<CompanyFactsJson>(companyFactsUrl(match.cik), COMPANY_MAX_AGE),
     ]);
+    // A large bank or broker files so much that "recent" can hold a single 10-K; a company of another kind than
+    // operating reads the older pages until it has the five annual reports its sector lines need. Operating
+    // companies read "recent" only, as they always have.
+    if (kindOf({ ticker: symbol, cik: match.cik, sic: submissions.sic ?? null }) !== "operating") {
+      await this.addOlderFilings(submissions);
+    }
     const predecessor = PREDECESSOR_CIK[match.cik];
     const withPredecessor = predecessor
       ? mergeFacts(await this.client.getJson<CompanyFactsJson>(companyFactsUrl(predecessor.cik), COMPANY_MAX_AGE), ownFacts)
@@ -382,6 +390,27 @@ export class EdgarProvider implements FinancialsProvider {
     const latestFiled = latestFiledPeriod(submissions);
     if (latestFiled) financials.source.latestFiledPeriod = latestFiled;
     return financials;
+  }
+
+  /** Appends older submission pages to "recent" until it lists SUPPLEMENT_ANNUAL_FILINGS annual reports. */
+  private async addOlderFilings(submissions: SubmissionsJson): Promise<void> {
+    const recent = submissions.filings?.recent;
+    if (!recent?.accessionNumber || !recent.form || !recent.filingDate) return;
+    const annuals = (): number => recent.form!.filter((form) => form === "10-K" || form === "10-KT").length;
+    for (const page of submissions.filings?.files ?? []) {
+      if (annuals() >= SUPPLEMENT_ANNUAL_FILINGS) break;
+      const older = await this.client.getJson<NonNullable<NonNullable<SubmissionsJson["filings"]>["recent"]>>(
+        `https://data.sec.gov/submissions/${page.name}`,
+        COMPANY_MAX_AGE,
+      );
+      const count = older.accessionNumber?.length ?? 0;
+      for (let i = 0; i < count; i++) {
+        recent.accessionNumber.push(older.accessionNumber![i]!);
+        recent.form.push(older.form?.[i] ?? "");
+        recent.filingDate.push(older.filingDate?.[i] ?? "");
+        recent.reportDate?.push(older.reportDate?.[i] ?? "");
+      }
+    }
   }
 
   /**
