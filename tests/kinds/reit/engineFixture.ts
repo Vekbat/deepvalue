@@ -48,6 +48,7 @@ const header = (year: number) => ({ date: `${year}-12-31`, period: "FY" as const
 const noBalances = {
   realEstateAtCost: null,
   accumulatedDepreciation: null,
+  realEstateNet: null,
   developmentAtCost: null,
   incomeInvestments: null,
   operatingPartnershipUnits: null,
@@ -136,6 +137,7 @@ function pldYear(year: 2024 | 2025): ReitStatement & ExtraLines {
     ...flows,
     realEstateAtCost: pPoint(year, "us-gaap", "RealEstateInvestmentPropertyAtCost", b.realEstateAtCost * K),
     accumulatedDepreciation: pPoint(year, "us-gaap", "RealEstateInvestmentPropertyAccumulatedDepreciation", b.accumulatedDepreciation * K),
+    realEstateNet: null,
     developmentAtCost: derived(
       (b.prestabilized + b.underDevelopment + b.land) * K,
       "RealEstateInvestmentPropertyAtCost for the development portfolio including land: prestabilized + properties under development + land",
@@ -235,6 +237,7 @@ function spgYear(year: 2024 | 2025): ReitStatement & ExtraLines {
     ...flows,
     realEstateAtCost: sPoint(year, "us-gaap", "RealEstateInvestmentPropertyAtCost", b.realEstateAtCost * K),
     accumulatedDepreciation: sPoint(year, "us-gaap", "RealEstateInvestmentPropertyAccumulatedDepreciation", b.accumulatedDepreciation * K),
+    realEstateNet: null,
     developmentAtCost: sPoint(year, "us-gaap", "DevelopmentInProcess", b.development * K),
     incomeInvestments: null,
     operatingPartnershipUnits: sPoint(year, "us-gaap", "LimitedPartnersCapitalAccountUnitsOutstanding", b.units, SPG_OP),

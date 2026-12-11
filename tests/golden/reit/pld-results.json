@@ -42,6 +42,7 @@
     "intangibleAssets": 1495510000,
     "realEstateAtCost": 95129356000,
     "accumulatedDepreciation": 14729149000,
+    "realEstateNet": 80400207000,
     "developmentAtCost": 7907162000,
     "incomeInvestments": null,
     "preferred": 63948000,
@@ -227,6 +228,13 @@
         "tag": "RealEstateInvestmentPropertyAccumulatedDepreciation",
         "filing": 6,
         "end": "2025-12-31"
+      }
+    },
+    "realEstateNet": {
+      "value": 80400207000,
+      "source": {
+        "kind": "derived",
+        "formula": "Real estate at cost − accumulated depreciation, both at 2025-12-31"
       }
     },
     "developmentAtCost": {
@@ -436,7 +444,7 @@
       "otherNoncontrolling": 3316713000,
       "sharesAndUnits": 950911000,
       "notes": {
-        "otherAssets": "Total assets − cash − real estate at cost net of depreciation − goodwill − intangibles, at book",
+        "otherAssets": "Total assets − cash − real estate net of depreciation − goodwill − intangibles, at book",
         "otherLiabilities": "Total liabilities − debt, at book",
         "otherNoncontrolling": "Noncontrolling interests and temporary equity, less the operating partnership's units held by others, at book"
       }

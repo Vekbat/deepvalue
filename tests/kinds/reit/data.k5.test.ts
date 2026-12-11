@@ -4,7 +4,9 @@ import { ruleValues, type SupplementFiling } from "@/data/mapping/applySupplemen
 import { REIT_SUPPLEMENTS } from "@/data/mapping/sectorSupplements/reit";
 import type { InstanceFact } from "@/data/providers/edgar/instance";
 import { impliedCapRate, navClaims, type ReitFigures } from "@/engines/reit";
-import { REIT_RULES } from "@/data/mapping/sector/reit";
+import { REIT_RULES, reitLines, reitSector } from "@/data/mapping/sector/reit";
+import type { SectorContext, SectorLinesRead } from "@/data/mapping/sector/context";
+import type { SourcedValue } from "@/data/model";
 
 const M = 1e6;
 const fact = (concept: string, value: number, end: string, start?: string, extra: Partial<InstanceFact> = {}): InstanceFact =>
@@ -111,7 +113,7 @@ describe("R7: SPG and PSA base share counts", () => {
 const reitFigures = (over: Partial<ReitFigures> = {}): ReitFigures => ({
   rentalRevenue: 700, propertyOperatingCosts: 200, noi: 500, netIncomeToCommon: 250, realEstateDepreciation: 200, gainsOnSale: 0, impairments: 0, netIncomeToUnits: 0,
   straightLineRent: 0, recurringCapex: null, ebitda: 480, interestExpense: 120, dividendsPerShare: 3, cash: 100, totalAssets: 10_000, totalLiabilities: 3_400,
-  totalDebt: 3_000, goodwill: 0, intangibleAssets: 200, realEstateAtCost: 8_000, accumulatedDepreciation: 2_000, developmentAtCost: null, incomeInvestments: null,
+  totalDebt: 3_000, goodwill: 0, intangibleAssets: 200, realEstateAtCost: 8_000, accumulatedDepreciation: 2_000, realEstateNet: 6_000, developmentAtCost: null, incomeInvestments: null,
   preferred: 0, noncontrollingInterests: 0, temporaryEquity: 0, partnershipInterest: 0, commonEquity: 6_000, shares: 100, partnershipUnits: 0,
   ...over,
 });
@@ -150,5 +152,60 @@ describe("R1: income-earning investments are not also other assets", () => {
       ]),
     );
     expect(byEnd(values)["2026-09-30"]).toBeCloseTo(46_590.4 * M, -3);
+  });
+});
+
+describe("R2: net real estate at the balance date", () => {
+  const at = (value: number, tag: string, end: string, taxonomy = "us-gaap"): SourcedValue => ({ value: value * M, source: { kind: "reported", taxonomy, tag, filing: 0, end } });
+  const derived = (value: number, formula: string): SourcedValue => ({ value, source: { kind: "derived", formula } });
+  const noBase = { income: null, balance: null };
+  const COST = "RealEstateInvestmentPropertyAtCost";
+  const DEPRECIATION = "RealEstateInvestmentPropertyAccumulatedDepreciation";
+
+  it("takes the tagged net, else cost less depreciation filed at one date in one statement, else nothing", () => {
+    const lines = (read: SectorLinesRead) => reitLines({ lines: read, base: noBase, derived, group: null }).realEstateNet;
+    expect(lines({ realEstateNet: at(61_245.3, "RealEstateInvestmentPropertyNet", "2026-09-30"), realEstateAtCost: at(63_773.9, COST, "2025-12-31") })!.value).toBe(61_245.3 * M);
+    expect(lines({ realEstateAtCost: at(29_844.9, "RealEstateGrossAtCarryingValue", "2025-12-31"), accumulatedDepreciation: at(10_666.6, "RealEstateAccumulatedDepreciation", "2025-12-31") })!.value).toBeCloseTo(19_178.3 * M, -3);
+    // A cost of one date against the depreciation of another, or Schedule III's cost against the balance sheet's depreciation: no net.
+    expect(lines({ realEstateAtCost: at(63_773.9, "RealEstateGrossAtCarryingValue", "2025-12-31"), accumulatedDepreciation: at(12_125.2, DEPRECIATION, "2026-09-30") })).toBeNull();
+    expect(lines({ realEstateAtCost: at(36_170.6, COST, "2025-12-31"), accumulatedDepreciation: at(10_700.1, "RealEstateAccumulatedDepreciation", "2025-12-31") })).toBeNull();
+  });
+
+  it("carries cost and depreciation as a pair and the annual net where the quarter gives neither; takes PP&E net only from a REIT that does not tag real estate", () => {
+    const header = (date: string, period: "FY" | "LTM", fiscalYear = 2025) => ({ date, period, fiscalYear });
+    const contextOf = (year: SectorLinesRead, ltm: SectorLinesRead): SectorContext =>
+      ({
+        ticker: "TEST",
+        read: () => ({ annual: [{ header: header("2025-12-31", "FY"), lines: year }], quarterly: [], ltm: { header: header("2026-09-30", "LTM", 2026), lines: ltm } }),
+        base: { annual: { incomeStatements: [], balanceSheets: [], cashFlowStatements: [] }, quarterly: { incomeStatements: [], balanceSheets: [], cashFlowStatements: [] }, ltm: {}, filings: [] },
+        derived,
+        warn: () => undefined,
+      }) as unknown as SectorContext;
+    // Welltower: Schedule III cost at the year end only, depreciation and the tagged net at the quarter.
+    const well = reitSector(
+      contextOf(
+        { realEstateAtCost: at(63_773.9, "RealEstateGrossAtCarryingValue", "2025-12-31"), accumulatedDepreciation: at(10_350.6, DEPRECIATION, "2025-12-31"), realEstateNet: at(53_423.3, "RealEstateInvestmentPropertyNet", "2025-12-31") },
+        { accumulatedDepreciation: at(12_125.2, DEPRECIATION, "2026-09-30"), realEstateNet: at(61_245.3, "RealEstateInvestmentPropertyNet", "2026-09-30") },
+      ),
+    )!.ltm!;
+    expect(well.realEstateNet!.value).toBe(61_245.3 * M);
+    expect([well.realEstateAtCost!.value, well.accumulatedDepreciation!.value]).toEqual([63_773.9 * M, 10_350.6 * M]);
+    // A REIT with nothing at the quarter: the annual report's net, named as such.
+    const carried = reitSector(contextOf({ realEstateAtCost: at(29_844.9, "RealEstateGrossAtCarryingValue", "2025-12-31"), accumulatedDepreciation: at(10_666.6, "RealEstateAccumulatedDepreciation", "2025-12-31") }, {}))!.ltm!;
+    expect(carried.realEstateNet!.value).toBeCloseTo(19_178.3 * M, -3);
+    expect(carried.realEstateNet!.source.kind === "derived" && carried.realEstateNet!.source.formula).toMatch(/^As at 2025-12-31, from the annual report/);
+    // Corporate equipment is not a property REIT's net real estate; a hotel REIT's property and equipment is.
+    const property = reitSector(contextOf({ realEstateAtCost: at(28_241.9, COST, "2025-12-31") }, { realEstateNet: at(70.3, "PropertyPlantAndEquipmentNet", "2026-09-30") }))!.ltm!;
+    expect(property.realEstateNet).toBeNull();
+    const hotel = reitSector(contextOf({ realEstateAtCost: at(21_164, "PropertyPlantAndEquipmentGross", "2025-12-31") }, { realEstateNet: at(9_625, "PropertyPlantAndEquipmentNet", "2026-09-30") }))!.ltm!;
+    expect(hotel.realEstateNet!.value).toBe(9_625 * M);
+  });
+
+  it("values the NAV on the net at the balance date, and counts no other assets without one", () => {
+    const claims = navClaims(reitFigures({ realEstateNet: 7_000 })).claims!;
+    expect(claims.otherAssets).toBe(10_000 - 100 - 7_000 - 200);
+    const none = navClaims(reitFigures({ realEstateNet: null })).claims!;
+    expect(none.otherAssets).toBe(0);
+    expect(none.notes.otherAssets).toMatch(/not filed .*cannot be told apart/);
   });
 });

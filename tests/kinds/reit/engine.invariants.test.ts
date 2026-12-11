@@ -45,6 +45,7 @@ const figures = (over: Partial<ReitFigures> = {}): ReitFigures => ({
   intangibleAssets: 50,
   realEstateAtCost: 10_000,
   accumulatedDepreciation: 2_000,
+  realEstateNet: 8_000,
   developmentAtCost: 400,
   incomeInvestments: null,
   preferred: 100,

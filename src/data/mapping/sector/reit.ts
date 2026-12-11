@@ -117,6 +117,13 @@ export const REIT_RULES: LineRule[] = [
     "RealEstateAccumulatedDepreciation",
     "AccumulatedDepreciationDepletionAndAmortizationPropertyPlantAndEquipment",
   ]),
+  // Net real estate as the balance sheet states it, at the period's date. Property and equipment net is the net line of
+  // a REIT whose real estate is property and equipment (hotels, towers, data centres, timber); a REIT that tags its
+  // real estate as such also carries a little corporate equipment under it, which is not taken (reitSector).
+  rule("balance", "realEstateNet", [
+    "RealEstateInvestmentPropertyNet",
+    { tag: "PropertyPlantAndEquipmentNet", note: "property and equipment net of depreciation: the REIT carries its real estate as property and equipment" },
+  ]),
   rule("balance", "developmentAtCost", ["DevelopmentInProcess", "RealEstateUnderDevelopmentNoncurrent", "ConstructionInProgressGross"]),
   // Lease investments whose income is in revenue: sales-type and direct-financing leases, net of the allowance. A REIT
   // whose loans or timberland also earn its NOI has a cited rule that adds them (VICI, WELL, WY).
@@ -143,10 +150,12 @@ export const REIT_RULES: LineRule[] = [
   rule("balance", "debtMaturingAfter", ["LongTermDebtMaturitiesRepaymentsOfPrincipalAfterYearFive", "LongTermDebtMaturitiesRepaymentsOfPrincipalInRollingAfterYearFive"]),
 ];
 
-/** Balance lines a 10-Q often leaves out (the debt maturity table, Schedule III's cost): carried from the annual report. */
+/**
+ * Balance lines a 10-Q often leaves out (the debt maturity table): carried from the annual report. Real estate at cost
+ * and its accumulated depreciation are carried as a pair (PAIRED), and net real estate only where the quarter gives
+ * neither it nor a same-date pair, so a cost of one date never meets the depreciation of another.
+ */
 const CARRIED_FORWARD: (keyof ReitLines)[] = [
-  "realEstateAtCost",
-  "accumulatedDepreciation",
   "developmentAtCost",
   "incomeInvestments",
   "operatingPartnershipUnits",
@@ -185,6 +194,36 @@ const count = (value: number): string => `${(value / 1e6).toLocaleString("en-US"
 const pct = (share: number): string => `${Math.round(share * 100)}%`;
 const val = (value: SourcedValue | null | undefined): number | null => value?.value ?? null;
 
+const CARRIED = "from the annual report; the latest quarterly filing does not state it";
+/** The date a balance figure is at: a reported figure's end, or the annual report's date a carried figure names. */
+export function dateOf(value: SourcedValue | null | undefined): string | null {
+  if (!value) return null;
+  if (value.source.kind === "reported") return value.source.end;
+  if (value.source.kind === "derived") return /^As at (\d{4}-\d{2}-\d{2}),/.exec(value.source.formula)?.[1] ?? null;
+  return null;
+}
+
+/**
+ * The accumulated depreciation filed beside each cost: the balance sheet's real estate, Schedule III's, or property and
+ * equipment's. A cited cost (a REIT's own lines added up) is the balance sheet's.
+ */
+const DEPRECIATION_OF: Record<string, string> = {
+  RealEstateInvestmentPropertyAtCost: "RealEstateInvestmentPropertyAccumulatedDepreciation",
+  RealEstateGrossAtCarryingValue: "RealEstateAccumulatedDepreciation",
+  PropertyPlantAndEquipmentGross: "AccumulatedDepreciationDepletionAndAmortizationPropertyPlantAndEquipment",
+};
+function sameStatement(cost: SourcedValue, depreciation: SourcedValue): boolean {
+  if (cost.source.kind !== "reported" || depreciation.source.kind !== "reported") return false;
+  const costTag = cost.source.taxonomy === "filing" ? "RealEstateInvestmentPropertyAtCost" : cost.source.tag;
+  return DEPRECIATION_OF[costTag] === depreciation.source.tag;
+}
+
+/** A REIT that tags its real estate as real estate: its PropertyPlantAndEquipmentNet is corporate equipment, not its properties. */
+const REAL_ESTATE_TAGS = new Set(["RealEstateInvestmentPropertyAtCost", "RealEstateInvestmentPropertyNet"]);
+const realEstateTagged = (lines: SectorLinesRead): boolean =>
+  [lines.realEstateAtCost, lines.realEstateNet].some((line) => line?.source.kind === "reported" && line.source.taxonomy === "us-gaap" && REAL_ESTATE_TAGS.has(line.source.tag));
+const isPpeNet = (line: SourcedValue | null | undefined): boolean => line?.source.kind === "reported" && line.source.tag === "PropertyPlantAndEquipmentNet";
+
 type Lines = Record<string, SourcedValue | null>;
 /** The base statements of one period: its income statement and balance sheet. */
 export interface BasePeriod {
@@ -214,6 +253,16 @@ export function reitLines({ lines, base, derived, group }: ReitPeriodInput): Rec
 
   // Rental revenue: where no rental line is tagged apart, the total (a hotel's or a data centre's one revenue figure).
   if (!out.rentalRevenue && revenue) out.rentalRevenue = derived(revenue.value, `Total revenue ${money(revenue.value)}; the filing tags no rental revenue apart`);
+
+  // Net real estate: tagged at the period's date, else cost less accumulated depreciation filed at one date in one statement.
+  if (!out.realEstateNet && out.realEstateAtCost && out.accumulatedDepreciation) {
+    const costDate = dateOf(out.realEstateAtCost);
+    if (costDate !== null && costDate === dateOf(out.accumulatedDepreciation) && sameStatement(out.realEstateAtCost, out.accumulatedDepreciation)) {
+      const cost = out.realEstateAtCost.value;
+      const depreciation = out.accumulatedDepreciation.value;
+      out.realEstateNet = derived(cost - depreciation, `Real estate at cost ${money(cost)} − accumulated depreciation ${money(depreciation)}, both at ${costDate}`);
+    }
+  }
 
   // Net operating income: the filing's own figure where a cited rule reads it, else rental revenue less property costs.
   if (!out.netOperatingIncome && out.rentalRevenue && out.propertyOperatingCosts) {
@@ -297,6 +346,11 @@ export function reitLines({ lines, base, derived, group }: ReitPeriodInput): Rec
 export function reitSector(context: SectorContext): SectorBlockOf<"reit"> | undefined {
   const read = context.read(REIT_RULES);
   if (read.annual.length === 0) return undefined;
+  // A REIT that tags its real estate as real estate in any period: property and equipment net is not its properties.
+  const periods = [...read.annual, ...read.quarterly, ...(read.ltm ? [read.ltm] : [])];
+  if (periods.some(({ lines }) => realEstateTagged(lines))) {
+    for (const { lines } of periods) if (isPpeNet(lines.realEstateNet)) lines.realEstateNet = null;
+  }
   const group = universeEntry(context.ticker)?.group ?? null;
   const build = ({ header, lines }: { header: SectorHeader; lines: SectorLinesRead }): SectorStatement<"reit"> => ({
     ...header,
@@ -310,11 +364,21 @@ export function reitSector(context: SectorContext): SectorBlockOf<"reit"> | unde
   if (read.ltm) {
     const lastYear = annual.at(-1)!;
     const lines: SectorLinesRead = { ...read.ltm.lines };
-    for (const key of CARRIED_FORWARD) {
+    const carry = (key: keyof ReitLines): void => {
       const yearValue = lastYear[key];
-      if (lines[key] || !yearValue) continue;
-      lines[key] = context.derived(yearValue.value, `As at ${lastYear.date}, from the annual report; the latest quarterly filing does not state it`);
+      if (yearValue) lines[key] = context.derived(yearValue.value, `As at ${lastYear.date}, ${CARRIED}`);
+    };
+    for (const key of CARRIED_FORWARD) if (!lines[key]) carry(key);
+    // Cost and accumulated depreciation as a pair: where the quarter lacks either, both are the annual report's.
+    const pairAtQuarter = lines.realEstateAtCost && lines.accumulatedDepreciation && dateOf(lines.realEstateAtCost) === dateOf(lines.accumulatedDepreciation);
+    if (!pairAtQuarter) {
+      lines.realEstateAtCost = null;
+      lines.accumulatedDepreciation = null;
+      carry("realEstateAtCost");
+      carry("accumulatedDepreciation");
     }
+    // Net real estate: the quarter's, else (no tag and no same-date pair at the quarter) the annual report's.
+    if (!lines.realEstateNet && !pairAtQuarter) carry("realEstateNet");
     ltm = build({ header: read.ltm.header, lines });
   }
   return { kind: "reit", annual, quarterly, ltm };

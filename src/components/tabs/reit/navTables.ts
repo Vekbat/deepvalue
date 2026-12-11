@@ -149,8 +149,7 @@ export function navBuildRows(results: ReitResults, company: CompanyFinancials, f
               tape(
                 term("Total assets", m(figures.totalAssets), "millions", "reported"),
                 term("Cash", m(figures.cash ?? 0), "millions", "reported", "−"),
-                term("Real estate at cost", m(figures.realEstateAtCost), "millions", "reported", "−"),
-                term("Accumulated depreciation", m(figures.accumulatedDepreciation), "millions", "reported", "+"),
+                term("Real estate net of depreciation", m(figures.realEstateNet), "millions", "reported", "−"),
                 term("Goodwill", m(figures.goodwill ?? 0), "millions", "reported", "−"),
                 term("Intangible assets", m(figures.intangibleAssets ?? 0), "millions", "reported", "−"),
                 ...(figures.incomeInvestments ? [term("Lease, loan and timber investments", m(figures.incomeInvestments), "millions", "reported", "−")] : []),

@@ -40,6 +40,8 @@ export interface ReitFigures {
   intangibleAssets: number | null;
   realEstateAtCost: number | null;
   accumulatedDepreciation: number | null;
+  /** Real estate net of depreciation at the balance date (tagged, or a same-date cost less depreciation); null where neither is filed. */
+  realEstateNet: number | null;
   /** Development at cost; taken to sit inside real estate at cost, as Schedule III and the balance sheets carry it. */
   developmentAtCost: number | null;
   /**

@@ -238,6 +238,7 @@ function readPeriod(sector: ReitStatement | null, income: SourcedIncomeStatement
     intangibleAssets: balance?.intangibleAssets ?? null,
     realEstateAtCost: line("realEstateAtCost"),
     accumulatedDepreciation: line("accumulatedDepreciation"),
+    realEstateNet: line("realEstateNet") ?? sameDateNet(line("realEstateAtCost"), line("accumulatedDepreciation")),
     developmentAtCost: line("developmentAtCost"),
     incomeInvestments: line("incomeInvestments"),
     preferred: line("preferredStock") ?? balance?.preferredStock ?? null,
@@ -250,6 +251,15 @@ function readPeriod(sector: ReitStatement | null, income: SourcedIncomeStatement
   };
   const figures = Object.fromEntries(Object.entries(sources).map(([key, source]) => [key, value(source)])) as unknown as ReitFigures;
   return { figures, sources };
+}
+
+/**
+ * Net real estate where the REIT lines carry none (saved before the line existed): cost less accumulated depreciation,
+ * only where both are reported at one date.
+ */
+function sameDateNet(cost: SourcedValue | null, depreciation: SourcedValue | null): SourcedValue | null {
+  if (cost?.source.kind !== "reported" || depreciation?.source.kind !== "reported" || cost.source.end !== depreciation.source.end) return null;
+  return derived(cost.value - depreciation.value, `Real estate at cost − accumulated depreciation, both at ${cost.source.end}`);
 }
 
 const sameDate = <T extends { date: string }>(list: T[], date: string): T | null => list.find((item) => item.date === date) ?? null;

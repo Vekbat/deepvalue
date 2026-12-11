@@ -244,6 +244,11 @@ export function reitLineRows(company: CompanyFinancials, periods: ReitPeriodRead
       style: "indent",
       cells: each(({ read }) => filedCell(company, read.sources.accumulatedDepreciation, "millions", "Accumulated depreciation is not filed for this period.", { negate: true })),
     },
+    {
+      key: "realEstateNet",
+      label: "Real estate net of depreciation",
+      cells: each(({ read }) => filedCell(company, read.sources.realEstateNet, "millions", "Net real estate is not filed for this period, nor a cost and depreciation of one date.")),
+    },
     { key: "developmentAtCost", label: "Development at cost", style: "indent", cells: each(({ read }) => filedCell(company, read.sources.developmentAtCost, "millions", "Development is not filed apart for this period.")) },
     {
       key: "incomeInvestments",

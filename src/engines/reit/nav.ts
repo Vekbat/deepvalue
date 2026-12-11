@@ -10,8 +10,8 @@
 //       − noncontrolling interests other than the operating partnership's units
 //   per share = NAV ÷ (shares + units)
 //
-// Other assets are total assets less cash, the real estate at cost net of
-// depreciation, goodwill, intangibles and the lease, loan and timber
+// Other assets are total assets less cash, the real estate net of
+// depreciation at the balance date, goodwill, intangibles and the lease, loan and timber
 // investments whose income is in NOI: what NOI does not already earn
 // (joint-venture stakes, receivables, other notes). Development is taken to sit inside
 // real estate at cost and is added back at cost. The units are counted in the
@@ -48,16 +48,17 @@ export function navClaims(figures: ReitFigures): { claims: NavClaims | null; rea
   if (!finite(figures.developmentAtCost)) notes.developmentAtCost = "Development at cost is not filed apart: what there is stays in other assets or in NOI.";
 
   let otherAssets = 0;
-  const netRealEstate = finite(figures.realEstateAtCost) && finite(figures.accumulatedDepreciation) ? figures.realEstateAtCost - figures.accumulatedDepreciation : null;
+  // Net real estate at the balance date only: a cost of one date less the depreciation of another is not net real estate.
+  const netRealEstate = finite(figures.realEstateNet) ? figures.realEstateNet : null;
   if (finite(figures.totalAssets) && netRealEstate !== null) {
     const investments = finite(figures.incomeInvestments) ? figures.incomeInvestments : 0;
     otherAssets = Math.max(0, figures.totalAssets - cash - netRealEstate - (figures.goodwill ?? 0) - (figures.intangibleAssets ?? 0) - investments);
     notes.otherAssets =
       investments !== 0
-        ? "Total assets − cash − real estate at cost net of depreciation − goodwill − intangibles − the lease, loan and timber investments whose income is in NOI, at book"
-        : "Total assets − cash − real estate at cost net of depreciation − goodwill − intangibles, at book";
+        ? "Total assets − cash − real estate net of depreciation − goodwill − intangibles − the lease, loan and timber investments whose income is in NOI, at book"
+        : "Total assets − cash − real estate net of depreciation − goodwill − intangibles, at book";
   } else {
-    notes.otherAssets = "Real estate at cost or accumulated depreciation is not filed, so the assets besides the properties cannot be told apart: none counted.";
+    notes.otherAssets = "Real estate net of depreciation at the balance date is not filed (nor a cost and depreciation of one date), so the assets besides the properties cannot be told apart: none counted.";
   }
 
   let otherLiabilities = 0;

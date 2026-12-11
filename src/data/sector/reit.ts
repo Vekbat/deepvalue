@@ -29,6 +29,12 @@ export interface ReitLines {
   /** Real estate at cost, before accumulated depreciation. */
   realEstateAtCost: unknown;
   accumulatedDepreciation: unknown;
+  /**
+   * Real estate net of accumulated depreciation at the balance date: tagged (it includes development where the balance
+   * sheet's net line does), else cost less accumulated depreciation of the same date. Never a cost of one date against
+   * the depreciation of another.
+   */
+  realEstateNet: unknown;
   /** Construction in progress and development at cost. */
   developmentAtCost: unknown;
   /**
@@ -56,6 +62,6 @@ export interface ReitLines {
 export const REIT_LINES: readonly (keyof ReitLines)[] = [
   "rentalRevenue", "propertyOperatingCosts", "netOperatingIncome", "realEstateDepreciation", "gainsOnSale", "impairments",
   "netIncomeToCommon", "netIncomeToUnits", "ffo", "reportedFfo", "reportedFfoPerShare", "straightLineRent", "recurringCapex", "affo", "dividendsDeclaredPerShare",
-  "realEstateAtCost", "accumulatedDepreciation", "developmentAtCost", "incomeInvestments", "operatingPartnershipUnits", "operatingPartnershipInterest", "preferredStock", "sharesOutstanding",
+  "realEstateAtCost", "accumulatedDepreciation", "realEstateNet", "developmentAtCost", "incomeInvestments", "operatingPartnershipUnits", "operatingPartnershipInterest", "preferredStock", "sharesOutstanding",
   "debtMaturingYear1", "debtMaturingYear2", "debtMaturingYear3", "debtMaturingYear4", "debtMaturingYear5", "debtMaturingAfter",
 ];
