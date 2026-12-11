@@ -48,16 +48,31 @@ jobs:
       - name: Summary
         if: always()
         run: if [ -f "$RUNNER_TEMP/refresh-summary.md" ]; then cat "$RUNNER_TEMP/refresh-summary.md" >> "$GITHUB_STEP_SUMMARY"; fi
-      # The same checks as every push: a refresh that breaks the types, the lint, the tests or the build opens no pull request.
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
+      # The same checks as every push. Many tests pin figures read from the saved data, so new prices or filings can fail
+      # them; the pull request is still opened, as a draft whose description lists what failed, for review. Nothing
+      # reaches main until that pull request is reviewed and merged.
+      - id: lint
+        continue-on-error: true
+        run: npm run lint 2>&1 | tee "$RUNNER_TEMP/lint.txt"; exit "${PIPESTATUS[0]}"
+      - id: typecheck
+        continue-on-error: true
+        run: npm run typecheck 2>&1 | tee "$RUNNER_TEMP/typecheck.txt"; exit "${PIPESTATUS[0]}"
+      - id: test
+        continue-on-error: true
+        run: npm test 2>&1 | tee "$RUNNER_TEMP/test.txt"; exit "${PIPESTATUS[0]}"
+      - id: build
+        continue-on-error: true
+        run: npm run build 2>&1 | tee "$RUNNER_TEMP/build.txt"; exit "${PIPESTATUS[0]}"
         env:
           DATA_MODE: demo
       - name: Open a pull request if the data changed
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LINT: ${{ steps.lint.outcome }}
+          TYPECHECK: ${{ steps.typecheck.outcome }}
+          TEST: ${{ steps.test.outcome }}
+          BUILD: ${{ steps.build.outcome }}
+        shell: bash
         run: |
           rm -f .env.local
           # New files count too: a company captured for the first time is a new snapshot.
@@ -73,7 +88,29 @@ jobs:
           git add src/data src/components/landing/shareFigures.ts
           git commit -m "Data refresh $(date -u +%Y-%m-%d)"
           git push origin "$branch"
-          body="$RUNNER_TEMP/refresh-summary.md"
-          if [ ! -f "$body" ]; then echo "Weekly refresh. Review the workflow log before merging." > "$body"; fi
-          gh pr create --base main --head "$branch" --title "Data refresh $(date -u +%Y-%m-%d)" --body-file "$body" \
+          body="$RUNNER_TEMP/pr-body.md"
+          draft=""
+          : > "$body"
+          failed=""
+          for check in LINT TYPECHECK TEST BUILD; do
+            if [ "${!check}" != "success" ]; then failed="$failed ${check,,}"; fi
+          done
+          if [ -n "$failed" ]; then
+            draft="--draft"
+            {
+              echo "**Checks that failed on the refreshed data:**$failed. This pull request is a draft until they are reviewed."
+              echo
+              if [ -f "$RUNNER_TEMP/test.txt" ]; then
+                echo '<details><summary>Failing tests</summary>'
+                echo
+                echo '```'
+                grep -E "FAIL |AssertionError" "$RUNNER_TEMP/test.txt" | head -80
+                echo '```'
+                echo '</details>'
+                echo
+              fi
+            } >> "$body"
+          fi
+          if [ -f "$RUNNER_TEMP/refresh-summary.md" ]; then cat "$RUNNER_TEMP/refresh-summary.md" >> "$body"; else echo "Weekly refresh. Review the workflow log before merging." >> "$body"; fi
+          gh pr create --base main --head "$branch" $draft --title "Data refresh $(date -u +%Y-%m-%d)" --body-file "$body" \
             || echo "Branch $branch pushed. Open a pull request from it: this repository's settings may not allow Actions to create pull requests."

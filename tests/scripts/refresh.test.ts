@@ -330,6 +330,13 @@ describe("the refresh workflow", () => {
     expect(workflow).not.toMatch(/git push[^\n]*(--force|-f\b)/);
   });
 
+  it("opens a draft pull request listing the failed checks when the refreshed data fails them", () => {
+    for (const id of ["lint", "typecheck", "test", "build"]) expect(workflow).toContain(`- id: ${id}\n        continue-on-error: true`);
+    expect(workflow).toContain('draft="--draft"');
+    expect(workflow).toContain("Checks that failed on the refreshed data");
+    expect(workflow).toContain('gh pr create --base main --head "$branch" $draft');
+  });
+
   it("leaves the SEC client's pacing and User-Agent as the app sets them", () => {
     expect(capture).toContain("new Client({ contactEmail, cacheDir: process.env.EDGAR_CACHE_DIR })");
     expect(capture).not.toMatch(/minIntervalMs|userAgent|User-Agent/);
