@@ -32,6 +32,7 @@
     "straightLineRent": 27790000,
     "recurringCapex": null,
     "ebitda": 4601819000,
+    "generalAndAdministrative": 60888000,
     "interestExpense": 974835000,
     "dividendsPerShare": 8.55,
     "cash": 823147000,
@@ -143,6 +144,17 @@
       "source": {
         "kind": "derived",
         "formula": "Operating income + depreciation and amortization"
+      }
+    },
+    "generalAndAdministrative": {
+      "value": 60888000,
+      "source": {
+        "kind": "reported",
+        "taxonomy": "us-gaap",
+        "tag": "GeneralAndAdministrativeExpense",
+        "filing": 16,
+        "start": "2025-01-01",
+        "end": "2025-12-31"
       }
     },
     "interestExpense": {
@@ -448,7 +460,7 @@
       "ffoBasis": "reported",
       "affo": 8.600925085412548,
       "dividends": 8.55,
-      "nav": 137.07343658292848,
+      "nav": 134.614247672673,
       "sharesAndUnits": 380913584
     },
     "claims": {
@@ -472,14 +484,20 @@
       "reason": null,
       "capitalisedNoi": 4914715000,
       "propertyValue": 75611000000,
+      "capitalisedGa": 936738461.5384616,
       "grossAssetValue": 86766266000,
-      "netAssetValue": 52213134000,
-      "perShare": 137.07343658292848,
+      "netAssetValue": 51276395538.46153,
+      "perShare": 134.614247672673,
       "bridge": [
         {
           "id": "propertyValue",
           "label": "Operating properties: in-place NOI ÷ cap rate",
           "amount": 75611000000
+        },
+        {
+          "id": "capitalisedGa",
+          "label": "General and administrative ÷ cap rate",
+          "amount": -936738461.5384616
         },
         {
           "id": "developmentAtCost",
@@ -519,17 +537,17 @@
       ]
     },
     "navRange": {
-      "low": 122.8949301154728,
-      "high": 153.6150274616267
+      "low": 120.61139755594986,
+      "high": 150.9509061421833
     },
-    "impliedCapRate": 0.053442708650360854,
+    "impliedCapRate": 0.05278061132746356,
     "claimsAhead": 28259087000,
     "multiples": {
       "priceToFfo": 14.586709886547812,
       "priceToAffo": 20.927981375548303,
-      "impliedCapRate": 0.053442708650360854,
+      "impliedCapRate": 0.05278061132746356,
       "dividendYield": 0.0475,
-      "priceToNav": 1.3131647129245296,
+      "priceToNav": 1.337154150559803,
       "evToEbitda": 21.040273883001483,
       "noiGrowth": 0.06218772787571325,
       "ffoGrowth": -0.04257715230900605,
@@ -591,23 +609,23 @@
       "byCapRate": [
         {
           "capRate": 0.060000000000000005,
-          "perShare": 153.6150274616267
+          "perShare": 150.9509061421833
         },
         {
           "capRate": 0.0625,
-          "perShare": 145.01340020470366
+          "perShare": 142.45584373803797
         },
         {
           "capRate": 0.065,
-          "perShare": 137.07343658292848
+          "perShare": 134.614247672673
         },
         {
           "capRate": 0.0675,
-          "perShare": 129.72161841461812
+          "perShare": 127.35351057511288
         },
         {
           "capRate": 0.07,
-          "perShare": 122.8949301154728
+          "perShare": 120.61139755594986
         }
       ],
       "grid": {
@@ -625,25 +643,25 @@
         ],
         "perShare": [
           [
-            148.23901042604982,
-            139.8524238505498,
-            132.110959319319,
-            124.9429366052164,
-            118.2869155135497
+            145.5748891066064,
+            137.2948673838841,
+            129.65177040906352,
+            122.57482876571115,
+            116.00338295402678
           ],
           [
-            153.6150274616267,
-            145.01340020470366,
-            137.07343658292848,
-            129.72161841461812,
-            122.8949301154728
+            150.9509061421833,
+            142.45584373803797,
+            134.614247672673,
+            127.35351057511288,
+            120.61139755594986
           ],
           [
-            158.99104449720366,
-            150.17437655885752,
-            142.03591384653797,
-            134.50030022401987,
-            127.50294471739588
+            156.32692317776025,
+            147.61682009219183,
+            139.5767249362825,
+            132.1321923845146,
+            125.21941215787295
           ]
         ]
       },
@@ -749,13 +767,28 @@
     "twelveMonths": 4914715000,
     "quarter": null,
     "source": null,
-    "note": "The NAV capitalises the FY2025 NOI."
+    "note": "The NAV capitalises the FY2025 NOI.",
+    "ga": {
+      "value": 60888000,
+      "source": {
+        "value": 60888000,
+        "source": {
+          "kind": "reported",
+          "taxonomy": "us-gaap",
+          "tag": "GeneralAndAdministrativeExpense",
+          "filing": 16,
+          "start": "2025-01-01",
+          "end": "2025-12-31"
+        }
+      },
+      "note": "The NAV takes off the FY2025's general and administrative $61m ÷ the cap rate: the overhead NOI is struck before, capitalised as NOI is."
+    }
   },
   "headline": {
-    "perShare": 137.07343658292848,
+    "perShare": 134.614247672673,
     "method": "Net asset value",
-    "low": 122.8949301154728,
-    "high": 153.6150274616267,
+    "low": 120.61139755594986,
+    "high": 150.9509061421833,
     "fellBack": null
   }
 }

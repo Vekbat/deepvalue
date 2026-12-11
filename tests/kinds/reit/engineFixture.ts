@@ -120,6 +120,8 @@ function pldYear(year: 2024 | 2025): ReitStatement & ExtraLines {
     realEstateDepreciation: pFlow(year, "us-gaap", "DepreciationAndAmortization", h.depreciation * K, "All depreciation and amortization: no real-estate-only tag"),
     gainsOnSale: derived(gains * K, "pld:GainsOnDispositionsOfDevelopmentPropertiesAndLandNet + pld:GainsOnOtherDispositionsOfInvestmentsInRealEstateNet"),
     impairments: null,
+    // The segment note's non-segment items: "General and administrative expenses ( 469,114 ) ( 418,765 )".
+    generalAndAdministrative: pFlow(year, "us-gaap", "GeneralAndAdministrativeExpense", (year === 2025 ? 469_114 : 418_765) * K),
     netIncomeToCommon: pFlow(year, "us-gaap", "NetIncomeLossAvailableToCommonStockholdersBasic", h.netIncomeToCommon * K),
     netIncomeToUnits: derived(unitsShare * K, `NetIncomeLossAvailableToCommonStockholdersBasic at ${PLD_OP} − the same for Prologis, Inc.`),
     ffo: null,
@@ -220,6 +222,8 @@ function spgYear(year: 2024 | 2025): ReitStatement & ExtraLines {
       "Gains net of impairments",
     ),
     impairments: null,
+    // The NOI reconciliation: "Home and regional office costs 251,748 223,277 General and administrative 60,888 44,743".
+    generalAndAdministrative: sFlow(year, "us-gaap", "GeneralAndAdministrativeExpense", (year === 2025 ? 60_888 : 44_743) * K),
     netIncomeToCommon: sFlow(year, "us-gaap", "NetIncomeLossAvailableToCommonStockholdersBasic", h.netIncomeToCommon * K),
     netIncomeToUnits: derived(unitsShare * K, `NetIncomeLossAvailableToCommonStockholdersBasic at ${SPG_OP} − the same for Simon Property Group, Inc.`),
     ffo: null,

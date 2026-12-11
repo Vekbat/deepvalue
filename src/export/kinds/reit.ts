@@ -50,30 +50,32 @@ export const NAV_ROW = {
   noi: 10,
   capitalisedNoi: 11,
   propertyValue: 12,
-  otherAssetsSection: 14,
-  development: 15,
-  cash: 16,
-  otherAssets: 17,
-  grossAssetValue: 18,
-  claimsSection: 20,
-  debt: 21,
-  otherLiabilities: 22,
-  preferred: 23,
-  otherNoncontrolling: 24,
-  netAssetValue: 25,
-  perShareSection: 27,
-  shares: 28,
-  units: 29,
-  sharesAndUnits: 30,
-  navPerShare: 31,
-  priceToNav: 32,
-  impliedCapRate: 33,
-  checkSection: 35,
-  appNavPerShare: 36,
-  difference: 37,
-  gridSection: 39,
-  gridHeader: 40,
-  gridFirst: 41,
+  generalAndAdministrative: 13,
+  capitalisedGa: 14,
+  otherAssetsSection: 16,
+  development: 17,
+  cash: 18,
+  otherAssets: 19,
+  grossAssetValue: 20,
+  claimsSection: 22,
+  debt: 23,
+  otherLiabilities: 24,
+  preferred: 25,
+  otherNoncontrolling: 26,
+  netAssetValue: 27,
+  perShareSection: 29,
+  shares: 30,
+  units: 31,
+  sharesAndUnits: 32,
+  navPerShare: 33,
+  priceToNav: 34,
+  impliedCapRate: 35,
+  checkSection: 37,
+  appNavPerShare: 38,
+  difference: 39,
+  gridSection: 41,
+  gridHeader: 42,
+  gridFirst: 43,
 } as const;
 
 const B = (row: number): string => `B${row}`;
@@ -113,6 +115,8 @@ export function buildNavSheet(input: ReitWorkbookInput): SheetModel {
     formula(R.capitalisedNoi, "In-place NOI, capitalised", `${B(R.noi)}`, FORMAT.millions, { note: "The basis the peers' implied cap rates are on" });
   }
   formula(R.propertyValue, "Operating properties at the cap rate", `${B(R.capitalisedNoi)}/${B(R.capRate)}`, FORMAT.millions, { bold: true });
+  value(R.generalAndAdministrative, "General and administrative, a year", m(results.navNoi.ga.value ?? 0), results.navNoi.ga.source?.source.kind === "reported" ? "reported" : "derived", FORMAT.millions, results.navNoi.ga.note);
+  formula(R.capitalisedGa, "Less general and administrative at the cap rate", `-${B(R.generalAndAdministrative)}/${B(R.capRate)}`, FORMAT.millions, { note: "The overhead NOI is struck before, capitalised as NOI is" });
 
   section(sheet, R.otherAssetsSection, "Plus what NOI does not earn, at book", 8);
   value(R.development, "Development at cost", m(claims?.developmentAtCost ?? null), "reported", FORMAT.millions, claims?.notes.developmentAtCost);
@@ -125,7 +129,7 @@ export function buildNavSheet(input: ReitWorkbookInput): SheetModel {
   value(R.otherLiabilities, "Other liabilities", m(claims?.otherLiabilities ?? null), "derived", FORMAT.millions, claims?.notes.otherLiabilities);
   value(R.preferred, "Preferred at liquidation value", m(claims?.preferred ?? null), "reported", FORMAT.millions);
   value(R.otherNoncontrolling, "Other noncontrolling interests", m(claims?.otherNoncontrolling ?? null), "derived", FORMAT.millions, claims?.notes.otherNoncontrolling);
-  formula(R.netAssetValue, "Net asset value", `${B(R.grossAssetValue)}-SUM(${B(R.debt)}:${B(R.otherNoncontrolling)})`, FORMAT.millions, { bold: true });
+  formula(R.netAssetValue, "Net asset value", `${B(R.grossAssetValue)}+${B(R.capitalisedGa)}-SUM(${B(R.debt)}:${B(R.otherNoncontrolling)})`, FORMAT.millions, { bold: true });
 
   section(sheet, R.perShareSection, "Per share and unit", 8);
   value(R.shares, "Shares outstanding, millions", m(figures.shares), "reported", FORMAT.shares);
@@ -136,8 +140,8 @@ export function buildNavSheet(input: ReitWorkbookInput): SheetModel {
   // What the price pays for the operating properties: market value of shares and units less everything else, net.
   const others = `(${B(R.development)}+${B(R.cash)}+${B(R.otherAssets)}-SUM(${B(R.debt)}:${B(R.otherNoncontrolling)}))`;
   const paid = `(${B(R.sharePrice)}*${B(R.sharesAndUnits)}-${others})`;
-  formula(R.impliedCapRate, "Cap rate the price implies on in-place NOI", `IF(AND(${B(R.sharePrice)}>0,${paid}>0),${B(R.capitalisedNoi)}/${paid},"—")`, FORMAT.percent(2), {
-    note: "In-place NOI ÷ (market value of shares and units − everything but the operating properties, net)",
+  formula(R.impliedCapRate, "Cap rate the price implies on in-place NOI", `IF(AND(${B(R.sharePrice)}>0,${paid}>0,${B(R.capitalisedNoi)}>${B(R.generalAndAdministrative)}),(${B(R.capitalisedNoi)}-${B(R.generalAndAdministrative)})/${paid},"—")`, FORMAT.percent(2), {
+    note: "(In-place NOI − G&A) ÷ (market value of shares and units − everything but the operating properties, net): the cap rate at which the NAV is the price",
   });
 
   section(sheet, R.checkSection, "Check", 8);
@@ -161,7 +165,7 @@ export function buildNavSheet(input: ReitWorkbookInput): SheetModel {
       setFormula(
         sheet,
         address(j + 3, row),
-        `IF(AND(${capCell}>0,${abs(R.sharesAndUnits)}>0),(${abs(R.capitalisedNoi)}*(1+$B${row})/${capCell}+${abs(R.development)}+${abs(R.cash)}+${abs(R.otherAssets)}-SUM(${abs(R.debt)}:${abs(R.otherNoncontrolling)}))/${abs(R.sharesAndUnits)},"—")`,
+        `IF(AND(${capCell}>0,${abs(R.sharesAndUnits)}>0),((${abs(R.capitalisedNoi)}*(1+$B${row})-${abs(R.generalAndAdministrative)})/${capCell}+${abs(R.development)}+${abs(R.cash)}+${abs(R.otherAssets)}-SUM(${abs(R.debt)}:${abs(R.otherNoncontrolling)}))/${abs(R.sharesAndUnits)},"—")`,
         { role: "model", numFmt: FORMAT.perShare },
       );
     });

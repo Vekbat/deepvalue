@@ -131,6 +131,26 @@ export function navBuildRows(results: ReitResults, company: CompanyFinancials, f
       style: "total",
       cells: [modelCell(nav.propertyValue, "millions", "In-place NOI ÷ cap rate", tape(term("In-place NOI", m(nav.capitalisedNoi), "millions", "model"), term("Cap rate", settings.capRate, "percent", "input", "÷", 2)), undefined, nav.reason ?? undefined)],
     },
+    {
+      key: "generalAndAdministrative",
+      label: "General and administrative, a year",
+      style: "indent",
+      cells: [results.navNoi.ga.source ? filedCell(company, results.navNoi.ga.source, "millions", results.navNoi.ga.note) : missingCell("millions", results.navNoi.ga.note)],
+    },
+    {
+      key: "capitalisedGa",
+      label: "Less general and administrative at the cap rate",
+      cells: [
+        modelCell(
+          nav.capitalisedGa !== null ? -nav.capitalisedGa : null,
+          "millions",
+          "− General and administrative ÷ cap rate: the overhead NOI is struck before, capitalised as NOI is",
+          tape(term("General and administrative", m(results.navNoi.ga.value ?? 0), "millions", results.navNoi.ga.source?.source.kind === "reported" ? "reported" : "derived"), term("Cap rate", settings.capRate, "percent", "input", "÷", 2)),
+          undefined,
+          nav.reason ?? undefined,
+        ),
+      ],
+    },
 
     { key: "section-other-assets", label: "Plus what NOI does not earn, at book" },
     {
@@ -449,6 +469,12 @@ export function impliedCapRateRows(results: ReitResults, quote: { price: number;
     },
     { key: "noi", label: results.navNoi.basis === "runRate" ? "In-place NOI, the latest quarter's run rate" : "In-place NOI", cells: [navNoiCell(results, company)] },
     {
+      key: "ga",
+      label: "Less general and administrative, a year",
+      style: "indent",
+      cells: [results.navNoi.ga.source ? filedCell(company, results.navNoi.ga.source, "millions", results.navNoi.ga.note) : missingCell("millions", results.navNoi.ga.note)],
+    },
+    {
       key: "implied",
       label: "Cap rate the price implies",
       style: "total",
@@ -456,8 +482,12 @@ export function impliedCapRateRows(results: ReitResults, quote: { price: number;
         modelCell(
           implied,
           "percent",
-          "In-place NOI ÷ what the price pays for the operating properties",
-          tape(term("In-place NOI", m(results.navNoi.value), "millions", results.navNoi.basis === "runRate" ? "derived" : "reported"), term("Operating properties at the price", m(propertyValue), "millions", "model", "÷")),
+          "(In-place NOI − general and administrative) ÷ what the price pays for the operating properties: the cap rate at which the NAV, G&A capitalised and taken off, is the price",
+          tape(
+            term("In-place NOI", m(results.navNoi.value), "millions", results.navNoi.basis === "runRate" ? "derived" : "reported"),
+            term("General and administrative", m(results.navNoi.ga.value ?? 0), "millions", results.navNoi.ga.source?.source.kind === "reported" ? "reported" : "derived", "−"),
+            term("Operating properties at the price", m(propertyValue), "millions", "model", "÷"),
+          ),
           2,
           "The price leaves nothing for the operating properties once the debt and other claims are paid, or there is no price or NOI.",
         ),

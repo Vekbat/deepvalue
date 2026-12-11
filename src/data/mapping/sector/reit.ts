@@ -89,6 +89,11 @@ export const REIT_RULES: LineRule[] = [
   rule("income", "realEstateDepreciation", DEPRECIATION),
   rule("income", "gainsOnSale", GAINS_ON_SALE),
   rule("income", "impairments", IMPAIRMENTS),
+  // The corporate overhead NOI is struck before: the NAV capitalises it as a claim on the properties.
+  rule("income", "generalAndAdministrative", [
+    "GeneralAndAdministrativeExpense",
+    { tag: "SellingGeneralAndAdministrativeExpense", note: "selling, general and administrative: the filing tags no general and administrative line apart" },
+  ]),
   rule("income", "netIncomeToCommon", ["NetIncomeLossAvailableToCommonStockholdersBasic"]),
   rule("income", "_netIncomeToParent", ["NetIncomeLoss"]),
   rule("income", "_preferredDividends", ["PreferredStockDividendsIncomeStatementImpact", "DividendsPreferredStock", "PreferredStockDividendsAndOtherAdjustments"]),

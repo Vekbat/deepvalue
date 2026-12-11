@@ -112,7 +112,7 @@ describe("R7: SPG and PSA base share counts", () => {
 /** A REIT in round numbers, in millions: total assets 10,000, net real estate 6,000, cash 100, intangibles 200. */
 const reitFigures = (over: Partial<ReitFigures> = {}): ReitFigures => ({
   rentalRevenue: 700, propertyOperatingCosts: 200, noi: 500, netIncomeToCommon: 250, realEstateDepreciation: 200, gainsOnSale: 0, impairments: 0, netIncomeToUnits: 0,
-  straightLineRent: 0, recurringCapex: null, ebitda: 480, interestExpense: 120, dividendsPerShare: 3, cash: 100, totalAssets: 10_000, totalLiabilities: 3_400,
+  straightLineRent: 0, recurringCapex: null, ebitda: 480, generalAndAdministrative: null, interestExpense: 120, dividendsPerShare: 3, cash: 100, totalAssets: 10_000, totalLiabilities: 3_400,
   totalDebt: 3_000, goodwill: 0, intangibleAssets: 200, realEstateAtCost: 8_000, accumulatedDepreciation: 2_000, realEstateNet: 6_000, developmentAtCost: null, incomeInvestments: null,
   preferred: 0, noncontrollingInterests: 0, temporaryEquity: 0, partnershipInterest: 0, commonEquity: 6_000, shares: 100, partnershipUnits: 0,
   ...over,

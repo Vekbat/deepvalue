@@ -27,6 +27,7 @@ const figures = (over: Partial<ReitFigures> = {}): ReitFigures => ({
   rentalRevenue: 700,
   propertyOperatingCosts: 200,
   noi: 500,
+  generalAndAdministrative: null,
   netIncomeToCommon: 250,
   realEstateDepreciation: 200,
   gainsOnSale: 30,
@@ -262,6 +263,22 @@ describe("valueReit", () => {
     const runRate = valueReit(inputs({ navNoi: 600 }));
     expect(runRate.nav.capitalisedNoi).toBe(600);
     expect(runRate.impliedCapRate).toBeCloseTo((600 / 500) * valueReit(inputs()).impliedCapRate!, 12);
+  });
+
+  it("capitalises general and administrative at the cap rate and takes it off, and the implied cap rate is struck after it", () => {
+    const withGa = inputs({ figures: figures({ generalAndAdministrative: 40 }) });
+    const v = valueReit(withGa);
+    const without = valueReit(inputs());
+    expect(v.nav.capitalisedGa).toBeCloseTo(40 / 0.06, 9);
+    expect(v.nav.netAssetValue! - without.nav.netAssetValue!).toBeCloseTo(-40 / 0.06, 9);
+    expect(v.nav.bridge.reduce((sum, line) => sum + line.amount, 0)).toBeCloseTo(v.nav.netAssetValue!, 9);
+    expect(v.impliedCapRate).toBeCloseTo((460 / 500) * without.impliedCapRate!, 12);
+    // At its own implied cap rate the NAV is still the price; the run rate's G&A replaces the figures' where given.
+    const atImplied = valueReit({ ...withGa, assumptions: { ...withGa.assumptions, capRate: v.impliedCapRate! } });
+    expect(atImplied.nav.perShare).toBeCloseTo(60, 9);
+    expect(valueReit({ ...withGa, navGa: 80 }).nav.capitalisedGa).toBeCloseTo(80 / 0.06, 9);
+    // The grid's rows move NOI, not G&A.
+    expect(v.capRate.grid.perShare[1]![2]).toBeCloseTo(v.nav.perShare!, 12);
   });
 
   it("works without a price: no multiples, the NAV still found", () => {

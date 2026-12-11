@@ -10,6 +10,8 @@ export interface ReitLines {
   gainsOnSale: unknown;
   /** Impairments of depreciable real estate. */
   impairments: unknown;
+  /** Corporate general and administrative expense: GeneralAndAdministrativeExpense, else selling, general and administrative where only that is tagged. */
+  generalAndAdministrative: unknown;
   netIncomeToCommon: unknown;
   /** Net income attributable to the operating partnership's other unitholders. */
   netIncomeToUnits: unknown;
@@ -60,7 +62,7 @@ export interface ReitLines {
 }
 
 export const REIT_LINES: readonly (keyof ReitLines)[] = [
-  "rentalRevenue", "propertyOperatingCosts", "netOperatingIncome", "realEstateDepreciation", "gainsOnSale", "impairments",
+  "rentalRevenue", "propertyOperatingCosts", "netOperatingIncome", "realEstateDepreciation", "gainsOnSale", "impairments", "generalAndAdministrative",
   "netIncomeToCommon", "netIncomeToUnits", "ffo", "reportedFfo", "reportedFfoPerShare", "straightLineRent", "recurringCapex", "affo", "dividendsDeclaredPerShare",
   "realEstateAtCost", "accumulatedDepreciation", "realEstateNet", "developmentAtCost", "incomeInvestments", "operatingPartnershipUnits", "operatingPartnershipInterest", "preferredStock", "sharesOutstanding",
   "debtMaturingYear1", "debtMaturingYear2", "debtMaturingYear3", "debtMaturingYear4", "debtMaturingYear5", "debtMaturingAfter",

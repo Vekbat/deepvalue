@@ -1,9 +1,9 @@
 {
   "headline": {
-    "perShare": 103.45905547917934,
+    "perShare": 94.06227201373962,
     "method": "Net asset value",
-    "low": 92.66889357770556,
-    "high": 116.52083041254234
+    "low": 84.08922171795624,
+    "high": 106.13491184547736
   },
   "football": [
     {
@@ -20,9 +20,9 @@
       "method": "dcf",
       "label": "Net asset value",
       "basis": "Cap rate 5.75% to 4.75% on in-place NOI",
-      "low": 92.66889357770556,
-      "mid": 103.45905547917934,
-      "high": 116.52083041254234
+      "low": 84.08922171795624,
+      "mid": 94.06227201373962,
+      "high": 106.13491184547736
     },
     {
       "id": "dividendDiscount",
@@ -38,12 +38,12 @@
     {
       "id": "navToPrice",
       "ok": true,
-      "message": "Net asset value is 0.83x the share price."
+      "message": "Net asset value is 0.75x the share price."
     },
     {
       "id": "impliedCapRate",
       "ok": true,
-      "message": "The price implies a 4.47% cap rate on in-place NOI."
+      "message": "The price implies a 4.13% cap rate on in-place NOI."
     },
     {
       "id": "affoBelowFfo",
@@ -60,7 +60,7 @@
     {
       "group": "Valuation",
       "label": "Value per share",
-      "value": "$103.46 ($92.67 to $116.52)",
+      "value": "$94.06 ($84.09 to $106.13)",
       "source": {
         "kind": "model",
         "formula": "Net asset value, at the settings shown"
@@ -74,7 +74,7 @@
     {
       "group": "Valuation",
       "label": "Cap rate the price implies",
-      "value": "4.47%",
+      "value": "4.13%",
       "source": {
         "kind": "model",
         "formula": "In-place NOI ÷ (market value of shares and units − everything but the operating properties, net)"
@@ -204,9 +204,9 @@
   "peer": {
     "priceToFfo": 21.05688728669373,
     "priceToAffo": 30.484579188696735,
-    "impliedCapRate": 0.044734315578909487,
+    "impliedCapRate": 0.04134669927009843,
     "dividendYield": 0.03232,
-    "priceToNav": 1.208207434535836,
+    "priceToNav": 1.3289068754552444,
     "evToEbitda": 22.356583120128434,
     "noiGrowth": 0.07747820611828882,
     "ffoGrowth": 0.0008495519631794846,

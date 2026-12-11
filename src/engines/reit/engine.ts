@@ -74,6 +74,8 @@ export interface ReitValuationInputs {
    * spec gives the latest quarter's run rate. Null or absent: the figures' NOI.
    */
   navNoi?: number | null;
+  /** The G&A the NAV capitalises, on the NOI's basis (the run rate's quarter × 4 where NOI is on it). Absent: the figures'. */
+  navGa?: number | null;
 }
 
 /** What the spec reads beside the figures for one REIT's multiples (the company's own, or a peer's). */
@@ -82,6 +84,8 @@ export interface ReitMultipleOptions {
   ffoPerShare?: number | null;
   /** The NOI the NAV capitalises and the implied cap rate is on; the figures' NOI where absent. */
   navNoi?: number | null;
+  /** The G&A capitalised beside it; the figures' where absent. */
+  navGa?: number | null;
 }
 
 /** The multiples and drivers a REIT carries at a price: the ids of the comparables tab and the peer file. */
@@ -182,7 +186,8 @@ export function reitMultiples(
   const affo = adjustedFundsFromOperations(ffo.ffo, figures, assumptions.recurringCapexShare);
   const { claims } = navClaims(figures);
   const noi = navNoiOf(figures, options.navNoi);
-  const nav = netAssetValue(noi, claims, assumptions.capRate);
+  const ga = navGaOf(figures, options.navGa);
+  const nav = netAssetValue(noi, claims, assumptions.capRate, 0, ga);
   const ffoPs = usedFfoPerShare(options.ffoPerShare, perShareAndUnit(ffo.ffo, figures.shares, figures.partnershipUnits));
   const affoPs = perShareAndUnit(affo.affo, figures.shares, figures.partnershipUnits);
   const dps = figures.dividendsPerShare;
@@ -192,7 +197,7 @@ export function reitMultiples(
   return {
     priceToFfo: ratio(price, ffoPs),
     priceToAffo: ratio(price, affoPs),
-    impliedCapRate: impliedCapRate(noi, claims, price),
+    impliedCapRate: impliedCapRate(noi, claims, price, ga),
     dividendYield: finite(dps) && dps > 0 ? ratio(dps, price) : null,
     priceToNav: ratio(price, nav.perShare),
     evToEbitda: ratio(ev, figures.ebitda),
@@ -208,6 +213,9 @@ export function reitMultiples(
 /** The NOI the NAV capitalises: the one given, else the figures' (the last twelve months'). */
 const navNoiOf = (figures: ReitFigures, navNoi: number | null | undefined): number | null => (finite(navNoi) ? navNoi : figures.noi);
 
+/** The G&A the NAV capitalises: the one given, else the figures'; none where neither is filed. */
+const navGaOf = (figures: ReitFigures, navGa: number | null | undefined): number => (finite(navGa) ? navGa : finite(figures.generalAndAdministrative) ? figures.generalAndAdministrative : 0);
+
 /** The reported FFO per share where it is a positive figure, else the derived one. */
 const usedFfoPerShare = (reported: number | null | undefined, derived: number | null): number | null => (finite(reported) && reported > 0 ? reported : derived);
 
@@ -217,8 +225,9 @@ export function valueReit(inputs: ReitValuationInputs): ReitValuation {
   const affo = adjustedFundsFromOperations(ffo.ffo, figures, a.recurringCapexShare);
   const { claims, reason: claimsReason } = navClaims(figures);
   const noi = navNoiOf(figures, inputs.navNoi);
-  const nav = netAssetValue(noi, claims, a.capRate);
-  const navAt = (capRate: number): number | null => (capRate > 0 ? netAssetValue(noi, claims, capRate).perShare : null);
+  const ga = navGaOf(figures, inputs.navGa);
+  const nav = netAssetValue(noi, claims, a.capRate, 0, ga);
+  const navAt = (capRate: number): number | null => (capRate > 0 ? netAssetValue(noi, claims, capRate, 0, ga).perShare : null);
   const ffoDerived = perShareAndUnit(ffo.ffo, figures.shares, figures.partnershipUnits);
   const ffoPs = usedFfoPerShare(inputs.ffoPerShare, ffoDerived);
   const ffoBasis = ffoPs !== null && ffoPs !== ffoDerived ? "reported" : "derived";
@@ -265,14 +274,14 @@ export function valueReit(inputs: ReitValuationInputs): ReitValuation {
     claimsReason,
     nav,
     navRange: { low: navAt(a.capRate + NAV_RANGE_STEP), high: navAt(a.capRate - NAV_RANGE_STEP) },
-    impliedCapRate: impliedCapRate(noi, claims, price),
+    impliedCapRate: impliedCapRate(noi, claims, price, ga),
     claimsAhead,
-    multiples: reitMultiples(figures, inputs.trailing, price, a, { ffoPerShare: inputs.ffoPerShare ?? null, navNoi: noi }),
+    multiples: reitMultiples(figures, inputs.trailing, price, a, { ffoPerShare: inputs.ffoPerShare ?? null, navNoi: noi, navGa: ga }),
     dividendDiscount: ddm,
     payout: { used: payoutUsed, today: payoutToday },
     capRate: {
       byCapRate: capRates.map((capRate) => ({ capRate, perShare: navAt(capRate) })),
-      grid: navGrid(noi, claims, capRates, growths),
+      grid: navGrid(noi, claims, capRates, growths, ga),
       leverage: leverage(figures),
       maturities: maturityLadder(inputs.maturities, figures.totalDebt),
     },

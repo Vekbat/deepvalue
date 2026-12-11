@@ -230,6 +230,12 @@ export interface NavNoi {
   /** The run rate as a sourced value, where it is used. */
   source: SourcedValue | null;
   note: string;
+  /**
+   * General and administrative expense on the same basis, which the NAV capitalises at the cap rate and takes off (the
+   * overhead NOI is struck before): the twelve months', or the latest quarter's × 4 beside a run-rate NOI. Null where
+   * none is filed (none is then taken off).
+   */
+  ga: { value: number | null; source: SourcedValue | null; note: string };
 }
 
 /** The latest quarter's NOI × 4 must exceed the twelve months' by more than this before the NAV uses it. */
@@ -382,6 +388,7 @@ function readPeriod(
     straightLineRent: line("straightLineRent"),
     recurringCapex: recurring ? { ...recurring, value: Math.abs(recurring.value) } : null,
     ebitda,
+    generalAndAdministrative: line("generalAndAdministrative"),
     interestExpense: income?.interestExpense ?? null,
     dividendsPerShare: line("dividendsDeclaredPerShare") ?? text.dividendsDeclaredPerShare ?? null,
     cash: balance?.cashAndCashEquivalents ?? null,
@@ -502,15 +509,16 @@ export function readReit(company: CompanyFinancials): ReitRead {
 
   // The latest quarter's NOI, read on the same lines as the twelve months' (none where those come from a 10-K's words).
   const lastQuarter = period?.isLtm ? (block?.quarterly.find((statement) => statement.date === period.date) ?? null) : null;
-  const quarterNoi = lastQuarter
+  const quarterRead = lastQuarter
     ? readPeriod(
         lastQuarter,
         company.quarterly.incomeStatements.find((statement) => statement.date === lastQuarter.date) ?? null,
         company.quarterly.balanceSheets.find((statement) => statement.date === lastQuarter.date) ?? null,
         textFiguresFor(ticker, lastQuarter, lastYearEnd),
         ticker,
-      ).figures.noi
+      )
     : null;
+  const quarterNoi = quarterRead?.figures.noi ?? null;
   return {
     period,
     figures,
@@ -521,13 +529,31 @@ export function readReit(company: CompanyFinancials): ReitRead {
     maturitySources,
     reported: reportedFfoFor(company, block?.annual.at(-1)),
     baseOnly: !block,
-    navNoi: navNoiOf(period, figures.noi, lastQuarter && finite(quarterNoi) ? { date: lastQuarter.date, noi: quarterNoi } : null),
+    navNoi: navNoiOf(
+      period,
+      figures.noi,
+      lastQuarter && finite(quarterNoi) ? { date: lastQuarter.date, noi: quarterNoi } : null,
+      sources.generalAndAdministrative,
+      quarterRead?.sources.generalAndAdministrative ?? null,
+    ),
   };
 }
 
 /** The NOI the NAV and the implied cap rate take (RUN_RATE_THRESHOLD), with the note naming both figures. */
-export function navNoiOf(period: ReitPeriod | null, twelveMonths: number | null, quarter: { date: string; noi: number } | null): NavNoi {
-  if (!period?.isLtm) return { value: twelveMonths, basis: "period", twelveMonths, quarter: null, source: null, note: `The NAV capitalises the ${period ? `${period.label} ` : ""}NOI.` };
+export function navNoiOf(
+  period: ReitPeriod | null,
+  twelveMonths: number | null,
+  quarter: { date: string; noi: number } | null,
+  ga: SourcedValue | null = null,
+  quarterGa: SourcedValue | null = null,
+): NavNoi {
+  const gaLabel = (source: SourcedValue | null) =>
+    source?.source.kind === "reported" && source.source.tag === "SellingGeneralAndAdministrativeExpense" ? "selling, general and administrative (no general and administrative line is tagged apart)" : "general and administrative";
+  const gaOf = (source: SourcedValue | null, what: string) =>
+    source
+      ? { value: source.value, source, note: `The NAV takes off ${what} ${gaLabel(source)} ${money(source.value)} ÷ the cap rate: the overhead NOI is struck before, capitalised as NOI is.` }
+      : { value: null, source: null, note: "No general and administrative expense is filed apart: none is capitalised and taken off, so the NAV is that much higher than with it." };
+  if (!period?.isLtm) return { value: twelveMonths, basis: "period", twelveMonths, quarter: null, source: null, note: `The NAV capitalises the ${period ? `${period.label} ` : ""}NOI.`, ga: gaOf(ga, `the ${period ? `${period.label}'s` : "period's"}`) };
   const runRate = quarter ? quarter.noi * 4 : null;
   const base = { twelveMonths, quarter };
   if (runRate !== null && finite(twelveMonths) && twelveMonths > 0 && runRate > twelveMonths * (1 + RUN_RATE_THRESHOLD)) {
@@ -538,13 +564,16 @@ export function navNoiOf(period: ReitPeriod | null, twelveMonths: number | null,
       basis: "runRate",
       source: derived(runRate, formula),
       note: `The NAV and the cap rate the price implies are on the run rate, the latest quarter's NOI × 4 (${money(runRate)}), not the twelve months' (${money(twelveMonths)}): it is ${pct(runRate / twelveMonths - 1)} above them, more than ${pct(RUN_RATE_THRESHOLD, 0)}, so the twelve months hold part of a year of the income on properties the balance sheet already carries. Peers' implied cap rates follow the same rule.`,
+      ga: quarterGa
+        ? gaOf(derived(quarterGa.value * 4, `Run rate: the quarter to ${quarter!.date}'s ${gaLabel(quarterGa)} ${money(quarterGa.value)} × 4, on the NOI's basis`), "the run rate's")
+        : gaOf(ga, "the twelve months'"),
     };
   }
   const why =
     runRate === null
       ? "no quarter's NOI is read on the same lines"
       : `the latest quarter's × 4 (${money(runRate)}) is not more than ${pct(RUN_RATE_THRESHOLD, 0)} above them`;
-  return { ...base, value: twelveMonths, basis: "twelveMonths", source: null, note: `The NAV and the cap rate the price implies are on the twelve months' NOI (${money(twelveMonths)}): ${why}.` };
+  return { ...base, value: twelveMonths, basis: "twelveMonths", source: null, note: `The NAV and the cap rate the price implies are on the twelve months' NOI (${money(twelveMonths)}): ${why}.`, ga: gaOf(ga, "the twelve months'") };
 }
 
 /** NOI and FFO growth over the last fiscal year against the one before (the latest period may be the LTM). */
@@ -631,7 +660,7 @@ export function reitDefaults(company: CompanyFinancials, quote: MarketQuote | nu
       : `Led by EV/EBITDA against peers (P/AFFO where too few peers have an EV/EBITDA), with net asset value beside. ${type.note}`,
   );
   if (read.period) notes.push(`Figures are the ${read.period.isLtm ? "last twelve months'" : "last fiscal year's"} (${read.period.label}); balances are at ${read.period.date}.`);
-  if (navApplies(subtype)) notes.push(read.navNoi.note);
+  if (navApplies(subtype)) notes.push(read.navNoi.note, read.navNoi.ga.note);
   if (read.baseOnly) notes.push("No REIT lines are saved for this company yet: FFO is approximated from net income and all depreciation, and NAV needs NOI, which only the REIT lines give.");
   notes.push(reportedFfoNote(read));
   notes.push(
@@ -765,6 +794,7 @@ export function evaluateReit(company: CompanyFinancials, quote: MarketQuote | nu
     deals,
     ffoPerShare: value(read.reported.ffoPerShare),
     navNoi: read.navNoi.value,
+    navGa: read.navNoi.ga.value,
   });
   const ddmAt = (costOfEquity: number) =>
     dividendDiscount({
@@ -1076,7 +1106,7 @@ export function reitPeerFigures(company: CompanyFinancials, price: number | null
   const read = readReit(company);
   const at = finite(price) && price > 0 ? price : null;
   // P/FFO and the payout on the peer's reported FFO a share where its 10-K gives one, as the company's own are.
-  return { ...reitMultiples(read.figures, trailingOf(read), at, type, { ffoPerShare: value(read.reported.ffoPerShare), navNoi: read.navNoi.value }) };
+  return { ...reitMultiples(read.figures, trailingOf(read), at, type, { ffoPerShare: value(read.reported.ffoPerShare), navNoi: read.navNoi.value, navGa: read.navNoi.ga.value }) };
 }
 
 function returnOnEquity(company: CompanyFinancials, results: ReitResults): number | null {

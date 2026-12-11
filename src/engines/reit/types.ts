@@ -27,6 +27,8 @@ export interface ReitFigures {
   recurringCapex: number | null;
   /** EBITDA for real estate: EBITDA less gains on sale inside operating income, plus impairments inside it. */
   ebitda: number | null;
+  /** Corporate general and administrative expense (positive), the overhead NOI is struck before: the NAV capitalises it as a claim. */
+  generalAndAdministrative: number | null;
   interestExpense: number | null;
   /** Common dividends declared per share over the period. */
   dividendsPerShare: number | null;
