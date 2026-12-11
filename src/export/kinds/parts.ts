@@ -555,12 +555,12 @@ function buildPrecedents(input: PartsWorkbookInput): SheetModel {
   const sheet = createSheet(PARTS_SHEET.precedents, [40, 14, 28, 12, 14, 10, 10, 10]);
   const kindWords = input.results.family === "altManager" ? "asset manager" : "conglomerate";
   title(sheet, `${capitalize(kindWords)} deals`, "Each multiple is the financial adviser's, quoted in the target's merger filing.");
-  const deals = input.deals ? partsDeals(input.deals) : [];
+  const deals = input.deals ? partsDeals(input.deals, input.results.family) : [];
   if (!deals.length) {
     setValue(sheet, "A4", `No verified ${kindWords} deal is saved yet, so no deal multiple values this company.`, { role: "note" });
     return sheet;
   }
-  let row = writeTable(sheet, 4, "Deals", "", { columns: DEAL_COLUMNS, rows: dealRows(deals) }) + 1;
+  let row = writeTable(sheet, 4, "Deals", "", { columns: DEAL_COLUMNS, rows: dealRows(deals, input.results.family) }) + 1;
   setValue(sheet, `A${row}`, "Filings", { role: "subtitle", bold: true });
   for (const deal of deals) {
     row += 1;

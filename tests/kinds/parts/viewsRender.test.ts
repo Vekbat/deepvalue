@@ -128,12 +128,18 @@ describe("the parts views render", () => {
   });
 
   it("link the Precedents notice's sum of the parts to its tab, and say what each family's headline rests on (design fix 18)", async () => {
-    for (const ticker of ["BX", "KKR", "APO", "ARES", "BRK-B"]) {
-      const html = renderToStaticMarkup(createElement(Provider, { data: (await partsCase(ticker)).data }, createElement(partsViews.precedents)));
-      expect(html, ticker).toMatch(/<a href="\?view=dcf"[^>]*>sum of the parts<\/a>/);
-    }
-    expect(page((await partsCase("APO")).data, "precedents")).toContain("the other managers\u2019 trading multiples and the fee business LBO.");
+    // A conglomerate has no deal and keeps the notice; an alternative manager lists the saved manager deal.
+    const brk = renderToStaticMarkup(createElement(Provider, { data: (await partsCase("BRK-B")).data }, createElement(partsViews.precedents)));
+    expect(brk).toMatch(/<a href="\?view=dcf"[^>]*>sum of the parts<\/a>/);
     expect(page((await partsCase("BRK-B")).data, "precedents")).toContain("they rest on the sum of the parts alone.");
+    expect(page((await partsCase("BRK-B")).data, "precedents")).toContain("No deal fits a conglomerate of this kind");
+    for (const ticker of ["BX", "KKR", "APO", "ARES"]) {
+      const text = page((await partsCase(ticker)).data, "precedents");
+      expect(text, ticker).toContain("1 asset manager deal, read from its target s merger filing");
+      expect(text, ticker).toContain("Financial Engines");
+      expect(text, ticker).toContain("the sum of the parts does not use them");
+      expect(text, ticker).not.toContain("No verified");
+    }
   });
 
   it("value Athene on the life insurers' median and say so on every APO view, with no text left from the fallback (parts round 4)", async () => {

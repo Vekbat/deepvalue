@@ -43,6 +43,9 @@ describe("every saved sum-of-the-parts company's workbook", () => {
     const notes = [...findSheet(workbook, PARTS_SHEET.notes).cells.values()].map((cell) => String(cell.value ?? "")).join("\n");
     expect(notes).toContain(`CIK ${m.snapshot.financials.identity.cik}`);
     expect(notes).toContain("Risk-free rate");
-    expect(String(findSheet(workbook, PARTS_SHEET.precedents).cells.get("A4")?.value)).toMatch(/^No verified (asset manager|conglomerate) deal is saved yet/);
+    const precedents = findSheet(workbook, PARTS_SHEET.precedents);
+    // An alternative manager lists the saved manager deals; a conglomerate has none and keeps the honest empty sheet.
+    if (ticker === "BRK-B") expect(String(precedents.cells.get("A4")?.value)).toMatch(/^No verified conglomerate deal is saved yet/);
+    else expect([...precedents.cells.values()].map((cell) => String(cell.value ?? "")).join("\n")).toContain("Financial Engines");
   });
 });

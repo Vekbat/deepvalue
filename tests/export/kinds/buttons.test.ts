@@ -13,6 +13,7 @@ import { buildReitWorkbook } from "@/export/kinds/reit";
 import { findSheet, shown, type WorkbookModel } from "@/export/model";
 import { insurerDeals } from "@/components/tabs/insurer/tables";
 import { partsDeals } from "@/components/tabs/parts/tables";
+import { partsFamily } from "@/workspace/kinds/parts";
 import type { SectorKind } from "@/data/sector";
 import type { KindDeal } from "@/data/precedents/kinds";
 
@@ -43,8 +44,8 @@ function buttonWorkbook(m: Member): WorkbookModel {
 }
 
 /** The deals the kind's Precedents tab lists, as the page filters them. */
-const pageDeals = (kind: SectorKind, deals: KindDeal[]): KindDeal[] =>
-  kind === "bank" ? deals.filter((deal) => deal.kind === "bank") : kind === "insurer" ? insurerDeals(deals) : kind === "reit" ? deals.filter((deal) => deal.kind === "reit") : partsDeals(deals);
+const pageDeals = (kind: SectorKind, deals: KindDeal[], ticker: string): KindDeal[] =>
+  kind === "bank" ? deals.filter((deal) => deal.kind === "bank") : kind === "insurer" ? insurerDeals(deals) : kind === "reit" ? deals.filter((deal) => deal.kind === "reit") : partsDeals(deals, partsFamily(ticker, null));
 
 const text = (workbook: WorkbookModel, sheet?: string): string[] =>
   (sheet ? [findSheet(workbook, sheet)] : workbook.sheets).flatMap((s) => [...s.cells.values()].map((cell) => String(shown(cell) ?? "")));
@@ -67,7 +68,7 @@ describe("each kind's export button", () => {
     expect(fieldNotes.length).toBeGreaterThan(0);
     expect(fieldNotes.some((note) => everywhere.has(note))).toBe(true);
     // The deals the page's Precedents tab lists, each by its target, or the page's empty state.
-    const deals = pageDeals(kind, m.data.context.deals);
+    const deals = pageDeals(kind, m.data.context.deals, ticker);
     const precedents = text(workbook, "Precedents");
     for (const deal of deals) expect(precedents, deal.target).toContain(deal.target);
     if (!deals.length) expect(precedents.join("\n")).toMatch(/No verified .* deal is saved yet|No deal/);

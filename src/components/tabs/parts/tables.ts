@@ -774,15 +774,21 @@ export const DEAL_COLUMNS: SheetColumn[] = [
   { key: "announced", label: "Announced", text: true },
   { key: "acquirer", label: "Acquirer", text: true },
   { key: "equityValue", label: "Deal value" },
-  { key: "percentOfAum", label: "% of AUM" },
+  { key: "percentOfAum", label: "EV / AUM" },
+  { key: "evEbitda", label: "EV / EBITDA" },
   { key: "priceEarnings", label: "P / E" },
 ];
 
-/** The parts kind's deals, newest first. */
-export const partsDeals = (deals: KindDeal[]): KindDeal[] => [...deals].filter((deal) => deal.kind === "parts").sort((a, b) => b.announced.localeCompare(a.announced));
+/**
+ * The parts kind's deals for one family of company, newest first. A deal names the family it is a reference for; with no
+ * family given, every parts deal is returned. A conglomerate has no deals, so its tab keeps the honest empty state.
+ */
+export const partsDeals = (deals: KindDeal[], family?: "altManager" | "conglomerate"): KindDeal[] =>
+  [...deals].filter((deal) => deal.kind === "parts" && (family === undefined || deal.partsFamily === family)).sort((a, b) => b.announced.localeCompare(a.announced));
 
 const DEAL_METRIC: Record<string, { kind: FigureKind; decimals: number; label: string }> = {
-  percentOfAum: { kind: "percent", decimals: 1, label: "Percent of assets under management" },
+  percentOfAum: { kind: "percent", decimals: 1, label: "Enterprise value as a percent of assets under management" },
+  evEbitda: { kind: "multiple", decimals: 1, label: "Enterprise value to EBITDA" },
   priceEarnings: { kind: "multiple", decimals: 1, label: "Price to earnings" },
 };
 
@@ -802,8 +808,8 @@ export function dealSource(deal: KindDeal, metric: string): FigureSource {
 }
 
 /** One row per manager deal, newest first, each figure opening the merger filing it is read from. */
-export function dealRows(deals: KindDeal[]): SheetRow[] {
-  return partsDeals(deals).map((deal) => {
+export function dealRows(deals: KindDeal[], family?: "altManager" | "conglomerate"): SheetRow[] {
+  return partsDeals(deals, family).map((deal) => {
     const metric = (id: string): SheetCell => {
       const value = deal.multiples[id];
       const spec = DEAL_METRIC[id]!;
@@ -822,6 +828,7 @@ export function dealRows(deals: KindDeal[]): SheetRow[] {
           ? { value: deal.equityValue / MILLION, kind: "millions", source: deal.equityValueDerived ? { kind: "derived", formula: `The per-share price in the ${deal.filing.form} × the target's shares.` } : dealSource(deal, "equityValue") }
           : { value: null, kind: "millions", source: { kind: "missing", reason: "The filing states no aggregate value." } },
         metric("percentOfAum"),
+        metric("evEbitda"),
         metric("priceEarnings"),
       ],
     };
