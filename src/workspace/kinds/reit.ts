@@ -141,10 +141,14 @@ export interface ReitSettings {
   payoutRatio: number | null;
 }
 
-/** The family median implied cap rate is held between these (runbook section 9). */
+/**
+ * The family's implied cap rates are taken between these (runbook section 9): a peer's outside them is left out before
+ * the median, not the median held at the bound, since one peer the market prices for growth its in-place NOI does not
+ * show (or whose NOI is misread) would otherwise pull its family's default to the floor.
+ */
 export const CAP_RATE_FLOOR = 0.04;
 export const CAP_RATE_CAP = 0.1;
-/** Peers of the same property type with an implied cap rate needed before their median replaces the starting point. */
+/** Peers of the same property type with an implied cap rate inside the band needed before their median replaces the starting point. */
 export const MIN_CAP_RATE_PEERS = 2;
 /** The app's terminal growth (the DCF's default). */
 export const TERMINAL_GROWTH = 0.025;
@@ -363,14 +367,22 @@ export function reitDefaults(company: CompanyFinancials, quote: MarketQuote | nu
   const notes: string[] = [];
   const fieldNotes: Record<string, string> = {};
 
-  // Cap rate: the family's median implied cap rate from peers' prices, held between 4% and 10%; else the starting point.
-  const family = familyCapRates(ticker, subtype, context);
+  // Cap rate: the median of the family's implied cap rates from peers' prices, those outside 4% to 10% left out; else
+  // the starting point.
+  const all = familyCapRates(ticker, subtype, context);
+  const family = all.filter((peer) => peer.capRate >= CAP_RATE_FLOOR && peer.capRate <= CAP_RATE_CAP);
+  const outside = all.filter((peer) => !family.includes(peer));
+  const leftOut = outside.length
+    ? ` ${outside.map((peer) => `${peer.ticker} ${pct(peer.capRate, 2)}`).join(", ")} left out: outside ${pct(CAP_RATE_FLOOR, 0)} to ${pct(CAP_RATE_CAP, 0)}.`
+    : "";
   let capRate = type.capRate;
   if (family.length >= MIN_CAP_RATE_PEERS) {
-    const mid = median(family.map((peer) => peer.capRate))!;
-    capRate = Math.min(CAP_RATE_CAP, Math.max(CAP_RATE_FLOOR, mid));
-    const held = capRate !== mid ? `, held at ${pct(capRate, 2)} (the default stays between ${pct(CAP_RATE_FLOOR, 0)} and ${pct(CAP_RATE_CAP, 0)})` : "";
-    fieldNotes.capRate = `The median cap rate ${family.length} ${type.label.toLowerCase()} peers' prices imply on their in-place NOI (${family.map((peer) => `${peer.ticker} ${pct(peer.capRate, 2)}`).join(", ")}): ${pct(mid, 2)}${held}.`;
+    capRate = median(family.map((peer) => peer.capRate))!;
+    fieldNotes.capRate = `The median cap rate ${family.length} ${type.label.toLowerCase()} peers' prices imply on their in-place NOI (${family.map((peer) => `${peer.ticker} ${pct(peer.capRate, 2)}`).join(", ")}): ${pct(capRate, 2)}.${leftOut}`;
+  } else if (all.length > 0) {
+    fieldNotes.capRate = `Fewer than ${MIN_CAP_RATE_PEERS} ${type.label.toLowerCase()} peers have an implied cap rate between ${pct(CAP_RATE_FLOOR, 0)} and ${pct(CAP_RATE_CAP, 0)}${
+      family.length ? ` (${family.map((peer) => `${peer.ticker} ${pct(peer.capRate, 2)}`).join(", ")})` : ""
+    }, so the cap rate starts from the property type's conventional ${pct(type.capRate, 2)}.${leftOut}`;
   } else {
     fieldNotes.capRate = `Fewer than ${MIN_CAP_RATE_PEERS} ${type.label.toLowerCase()} peers have saved figures, so the cap rate starts from the property type's conventional ${pct(type.capRate, 2)}; it moves to the peers' median implied cap rate once their figures are saved.`;
   }

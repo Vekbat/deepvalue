@@ -64,7 +64,7 @@ describe("defaults", () => {
     expect(reitSpec.shareFigures(pldCompany(), results, null)).toMatchObject({ priceEarnings: null, priceToBook: null, dividendYield: null });
   });
 
-  it("take the family's median implied cap rate, held between 4% and 10%, and never the company's own", () => {
+  it("take the median of the family's implied cap rates between 4% and 10%, leaving the others out, and never the company's own", () => {
     const context = (rates: number[]) =>
       withPeers(bare("SPG", "Retail REITs"), [
         ...["FRT", "KIM", "REG"].slice(0, rates.length).map((t, i) => peer(t, { impliedCapRate: rates[i]! })),
@@ -73,11 +73,20 @@ describe("defaults", () => {
         peer("O", { impliedCapRate: 0.09 }), // a net lessor, though filed under retail
       ]);
     expect(reitSpec.defaults(spgCompany(), null, context([0.06, 0.065, 0.07])).settings.capRate).toBeCloseTo(0.065, 12);
-    expect(reitSpec.defaults(spgCompany(), null, context([0.11, 0.12, 0.13])).settings.capRate).toBe(CAP_RATE_CAP);
-    expect(reitSpec.defaults(spgCompany(), null, context([0.03, 0.035])).settings.capRate).toBe(CAP_RATE_FLOOR);
+    // Every peer outside the band: the property type's starting point, never a bound.
+    expect(reitSpec.defaults(spgCompany(), null, context([0.11, 0.12, 0.13])).settings.capRate).toBe(SUBTYPES.retail.capRate);
+    expect(reitSpec.defaults(spgCompany(), null, context([0.03, 0.035])).settings.capRate).toBe(SUBTYPES.retail.capRate);
     const one = reitSpec.defaults(spgCompany(), null, context([0.06]));
     expect(one.settings.capRate).toBe(SUBTYPES.retail.capRate);
-    expect(reitSpec.defaults(spgCompany(), null, context([0.11, 0.12, 0.13])).fieldNotes?.capRate).toContain("held at 10.00%");
+    // One peer below the band (a 2.82% the market pays for growth) is left out of the median, and named.
+    const left = reitSpec.defaults(spgCompany(), null, context([0.0282, 0.0449, 0.0719]));
+    expect(left.settings.capRate).toBeCloseTo((0.0449 + 0.0719) / 2, 12);
+    expect(left.fieldNotes?.capRate).toContain("FRT 2.82% left out: outside 4% to 10%");
+    // Two peers, one left out: fewer than two remain, so the starting point, with both named.
+    const two = reitSpec.defaults(spgCompany(), null, context([0.0282, 0.0449]));
+    expect(two.settings.capRate).toBe(SUBTYPES.retail.capRate);
+    expect(two.fieldNotes?.capRate).toMatch(/KIM 4\.49%.*FRT 2\.82% left out/);
+    expect([CAP_RATE_FLOOR, CAP_RATE_CAP]).toEqual([0.04, 0.1]);
   });
 });
 
