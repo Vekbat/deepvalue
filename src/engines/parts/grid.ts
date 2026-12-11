@@ -57,4 +57,4 @@ export function partsGrid<S>(input: PartsInput<S>, rows: PartsAxis, columns: Par
 
 /** Values a step apart either side of a centre, e.g. gridSteps(17, 1, 2) → [15, 16, 17, 18, 19]. */
 export const gridSteps = (centre: number, step: number, n: number, floor = -Infinity): number[] =>
-  Array.from({ length: 2 * n + 1 }, (_, i) => Math.max(centre + (i - n) * step, floor));
+  Array.from({ length: 2 * n + 1 }, (_, i) => Math.max(Math.round((centre + (i - n) * step) * 1e9) / 1e9, floor));
