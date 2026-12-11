@@ -459,8 +459,16 @@ export function checkCandidate(candidate: BankCandidate, text: string): KindDeal
     filing: candidate.filing,
     equityValue: candidate.equity?.value ?? null,
     multiples,
+    ...(peBasis(candidate) ? { basis: { priceEarnings: peBasis(candidate)! } } : {}),
     quotes,
   };
+}
+
+/** The P/E's earnings basis, from the adviser's words: "ltm" or "forward". */
+function peBasis(candidate: BankCandidate): "ltm" | "forward" | null {
+  const words = candidate.multiples.find((multiple) => multiple.metric === "priceEarnings")?.words;
+  const basis = words ? earningsBasis(words) : null;
+  return basis === "LTM" ? "ltm" : basis;
 }
 
 async function main(): Promise<void> {
