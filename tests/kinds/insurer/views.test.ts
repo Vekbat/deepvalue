@@ -274,6 +274,19 @@ describe("the underwriting tables", () => {
     expect(table.rows.some((row) => row.key === "accidentYear")).toBe(pgr.results.underwriting.years.some((y) => y.accidentYearCombinedRatio !== null));
   });
 
+  it("show the combined ratio the company tags as a percentage beside ours", () => {
+    const table = underwritingTable(pgr.results, pgr.snapshot.financials);
+    const tagged = table.rows.find((row) => row.key === "reportedCombinedRatio")!;
+    const ours = table.rows.find((row) => row.key === "combinedRatio")!;
+    tagged.cells!.forEach((cell, i) => {
+      expect(cell?.kind).toBe("percent");
+      if (cell && cell.value !== null) {
+        expect(cell.value).toBeGreaterThan(0.5);
+        expect(Math.abs(cell.value - ours.cells![i]!.value!)).toBeLessThan(0.02);
+      }
+    });
+  });
+
   it("show a life insurer's ratios for reference, with no combined ratio", () => {
     const table = underwritingTable(met.results, met.snapshot.financials);
     expect(table.rows.some((row) => row.key === "combinedRatio" || row.key === "accidentYear" || row.key === "reportedCombinedRatio")).toBe(false);

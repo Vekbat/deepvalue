@@ -43,9 +43,9 @@ export function underwritingTable(results: InsurerResults, company: CompanyFinan
   const columns = underwritingColumns(results, company);
   if (!columns.length) return { columns: [], rows: [] };
   const applies = results.underwriting.combinedRatioApplies;
-  const line = (key: string, label: string, pick: (s: InsurerStatement) => SourcedValue | null, style?: SheetRow["style"]): SheetRow | null => {
+  const line = (key: string, label: string, pick: (s: InsurerStatement) => SourcedValue | null, style?: SheetRow["style"], scale: "millions" | "percent" = "millions"): SheetRow | null => {
     const values = columns.map((c) => pick(c.statement));
-    return values.some((v) => v !== null) ? { key, label, style, cells: values.map((v) => lineCell(company, v, "millions", notFiled(label))) } : null;
+    return values.some((v) => v !== null) ? { key, label, style, cells: values.map((v) => lineCell(company, v, scale, notFiled(label))) } : null;
   };
   const ratio = (key: string, label: string, pick: (y: UnderwritingYear) => number | null, formula: string, style?: SheetRow["style"], missing?: (y: UnderwritingYear) => string, decimals = 1): SheetRow | null => {
     const cells = columns.map((c) => derivedCell(pick(c.year), "percent", formula, decimals, undefined, missing?.(c.year) ?? `${formula} cannot be computed: a line it needs is not filed for this period.`));
@@ -73,7 +73,7 @@ export function underwritingTable(results: InsurerResults, company: CompanyFinan
   if (applies) {
     rows.push(
       ratio("combinedRatio", "Combined ratio", (y) => y.combinedRatio, "Loss ratio + expense ratio", "total"),
-      line("reportedCombinedRatio", "Combined ratio, as the company tags it", (s) => (s.combinedRatio && s.combinedRatio.source.kind !== "derived" ? s.combinedRatio : null)),
+      line("reportedCombinedRatio", "Combined ratio, as the company tags it", (s) => (s.combinedRatio && s.combinedRatio.source.kind !== "derived" ? s.combinedRatio : null), "ratio", "percent"),
       (() => {
         const cells = columns.map((c) =>
           modelCell(
