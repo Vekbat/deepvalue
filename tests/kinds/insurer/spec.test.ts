@@ -499,3 +499,17 @@ describe("Assurant leads with P/E against its peers, the excess return beside it
     expect(insurerSpec.memoFacts(results, pgrCompany(), quote).some((f) => f.label === "Excess return on book value")).toBe(true);
   });
 });
+
+describe("Ameriprise's notes: the terminal cap and peers of another kind (K10 round 1, decision 6)", () => {
+  it("says the excess return understates a fee business, and that peers without insurer figures count in the beta only", () => {
+    const context = withPeers(bare("AMP", "Asset Management & Custody Banks"));
+    const mixed: KindContext = { ...context, reference: { ...context.reference, peers: ["TROW", "BEN", ...context.reference.peers] } };
+    const { defaults, results } = run(pgrCompany(), quote, mixed);
+    expect(defaults.settings.terminalReturn).toBeCloseTo(defaults.settings.costOfEquity + 0.05, 12);
+    expect(defaults.fieldNotes!.headline).toContain("The excess return understates a fee business by design: its terminal ROE excluding AOCI is capped at 14.0%");
+    expect(defaults.fieldNotes!.headline).toContain("P/E comes from the 5 peers whose figures an insurer's comparables read (AAA, BBB, CCC, DDD, EEE); TROW and BEN are companies of another kind, counted in the beta only");
+    expect(results.headline.method).toBe("P/E against peers");
+    // With every peer's figures saved, no such note.
+    expect(run(pgrCompany(), quote, context).defaults.fieldNotes!.headline).not.toContain("another kind");
+  });
+});

@@ -485,6 +485,8 @@ const times = (value: number | null | undefined, digits = 2): string => (finite(
 const stated = (basis: InsurerCapitalBasis, value: number | null | undefined): string => (basis === "premiumsToEquity" ? times(value) : pct(value, 2));
 const CAPITAL_LABEL: Record<InsurerCapitalBasis, string> = { premiumsToEquity: "Premiums to equity", equityToAssets: "Equity to assets" };
 const capitalise = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+/** "A", "A and B", "A, B and C". */
+const andList = (items: string[]): string => (items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : (items[0] ?? ""));
 const millions = (value: number): string => `${value < 0 ? "−" : ""}${Math.round(Math.abs(value) / 1e6).toLocaleString("en-US")}m`;
 
 /** The years the capital rule leaves out, in a sentence: "2022 (3.08x; net income to common −1,467m) and 2023 (…) are left out: a loss depletes equity…". */
@@ -636,6 +638,22 @@ function insurerDefaults(company: CompanyFinancials, quote: MarketQuote | null, 
   if (headline === "priceEarnings") {
     const why = PRICE_EARNINGS_LEADS[ticker] ?? "most of its earnings come from asset management and advice fees, not from the book";
     note("headline", `${ticker} leads with P/E against its peers: ${why}; the excess return on ${BASIS_LABEL[equityBasis]} is shown beside it as the cross-check.`);
+    if (family === "amp" && terminal.capped) {
+      note(
+        "headline",
+        `The excess return understates a fee business by design: its terminal ${returnLabel} is capped at ${pct(terminal.value)} (the cost of equity plus ${TERMINAL_SPREAD_CAP * 100} points) against a starting ${pct(startingReturn)}, a return earned on fees rather than on the book.`,
+      );
+    }
+    // A peer of another kind (an asset manager among an insurer's peers) counts in the beta, which is measured for
+    // every company, but its P/E is not among the saved insurer figures the comparables read.
+    const withoutFigures = context.reference.peers.filter((peer) => !context.reference.peerFigures[peer.toUpperCase()]);
+    if (withoutFigures.length) {
+      const withFigures = context.reference.peers.filter((peer) => context.reference.peerFigures[peer.toUpperCase()]);
+      note(
+        "headline",
+        `P/E comes from the ${withFigures.length} peers whose figures an insurer's comparables read (${withFigures.join(", ") || "none"}); ${andList(withoutFigures)} ${withoutFigures.length === 1 ? "is a company" : "are companies"} of another kind, counted in the beta only until ${withoutFigures.length === 1 ? "its" : "their"} P/E reaches the comparables, so the P/E range is indicative.`,
+      );
+    }
   }
 
   return {
