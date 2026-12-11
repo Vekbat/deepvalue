@@ -8,7 +8,7 @@ import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
 import type { SectorStatement } from "@/data/sector";
 import { CARD_BALANCES } from "@/data/mapping/sectorSupplements/bank";
-import { bankFamily, bankSpec, headlineMethodFor, terminalReturnFor } from "@/workspace/kinds/bank";
+import { bankFamily, bankSpec, headlineMethodFor, peerQuartileBasis, terminalReturnFor } from "@/workspace/kinds/bank";
 import type { KindContext, KindPeerFigures } from "@/workspace/kinds/types";
 import { jpmCompany } from "./engineFixture";
 
@@ -444,5 +444,17 @@ describe("tangible common equity with the deferred tax added back, beside the mo
 
   it("shows nothing where the filings neither tag nor state it", () => {
     expect(run(jpmCompany(), quote, bare()).results.figures!.withDeferredTax).toBeNull();
+  });
+});
+
+describe("a peer range on fewer than seven peers", () => {
+  it("states how many peers, and the highest and lowest multiple", () => {
+    const { results } = run(jpmCompany(), quote, withPeers(bare()));
+    const rows = bankSpec.footballRows(results, withPeers(bare()), quote);
+    expect(rows.find((r) => r.id === "priceEarnings")!.basis).toBe("Lower to upper quartile of 5 peers; only 5 peers, high 15.0x and low 11.0x");
+  });
+
+  it("says nothing more with seven or more", () => {
+    expect(peerQuartileBasis({ count: 7, mean: 12, median: 12, lowerQuartile: 11, upperQuartile: 13, min: 9, max: 15 }, 1)).toBe("Lower to upper quartile of 7 peers");
   });
 });

@@ -45,6 +45,7 @@ import {
   type ValueGrid,
 } from "@/engines/equity";
 import type { ValuationRange } from "@/engines/football/engine";
+import type { Statistics } from "@/engines/shared/statistics";
 import { CARD_BALANCES, STATED_CET1_REQUIREMENTS, STATED_DEFERRED_TAX, type StatedDeferredTax } from "@/data/mapping/sectorSupplements/bank";
 import { figureSource } from "@/workspace/tables/statements";
 import { costOfEquity as capm } from "./shared";
@@ -206,6 +207,15 @@ export function tangibleBookPoints(peers: { ticker: string; figures: Record<stri
     .filter((peer) => tangibleBookComparable(peer.ticker))
     .map((peer) => ({ ticker: peer.ticker, x: peer.figures.rotce ?? Number.NaN, y: peer.figures.priceToTangibleBook ?? Number.NaN }))
     .filter((point) => Number.isFinite(point.x) && Number.isFinite(point.y) && point.y > 0);
+}
+
+/** Fewer peers than this, and a quartile range says how many there are and the highest and lowest multiple. */
+export const SMALL_PEER_SET = 7;
+
+/** "Lower to upper quartile of N peers"; with fewer than SMALL_PEER_SET, the count, the highest and the lowest as well. */
+export function peerQuartileBasis(stats: Statistics, decimals: number): string {
+  const base = `Lower to upper quartile of ${stats.count} peers`;
+  return stats.count < SMALL_PEER_SET ? `${base}; only ${stats.count} peers, high ${stats.max.toFixed(decimals)}x and low ${stats.min.toFixed(decimals)}x` : base;
 }
 
 /** Statutory federal rate, where the filings give no effective rate. */
@@ -970,11 +980,11 @@ function bankFootballRows(results: BankResults, context: KindContext, quote: Mar
     });
   } else if (results.comps.priceToTangibleBook) {
     const r = results.comps.priceToTangibleBook;
-    rows.push({ id: "priceToTangibleBook", method: "comps", label: "P / TBV", basis: `Lower to upper quartile of ${r.statistics.count} peers`, low: r.low, mid: r.mid, high: r.high });
+    rows.push({ id: "priceToTangibleBook", method: "comps", label: "P / TBV", basis: peerQuartileBasis(r.statistics, 2), low: r.low, mid: r.mid, high: r.high });
   }
   if (results.comps.priceEarnings) {
     const r = results.comps.priceEarnings;
-    rows.push({ id: "priceEarnings", method: "comps", label: "P / E", basis: `Lower to upper quartile of ${r.statistics.count} peers`, low: r.low, mid: r.mid, high: r.high });
+    rows.push({ id: "priceEarnings", method: "comps", label: "P / E", basis: peerQuartileBasis(r.statistics, 1), low: r.low, mid: r.mid, high: r.high });
   }
   // Bank deals, where the library has at least three with the multiple; no bar otherwise.
   const deals = results.precedents;

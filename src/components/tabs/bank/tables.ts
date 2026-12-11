@@ -14,7 +14,7 @@ import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
 import { sectorOf, type SectorBlockOf, type SectorStatement } from "@/data/sector";
 import { median, multipleOnLine, peerRange, type ExcessReturnYear, type MultipleOnLine, type PeerPoint, type PeerRange } from "@/engines/equity";
-import { CLASS_A_ONLY, figuresAtPrice, tangibleBookComparable, tangibleBookPoints, type BankResults, type BankSettings } from "@/workspace/kinds/bank";
+import { CLASS_A_ONLY, figuresAtPrice, SMALL_PEER_SET, tangibleBookComparable, tangibleBookPoints, type BankResults, type BankSettings } from "@/workspace/kinds/bank";
 import type { KindMemoFact, KindPeerFigures } from "@/workspace/kinds/types";
 import { longDate, multiple, percent, perShare, projectionYearLabel, type FigureKind } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
@@ -568,7 +568,8 @@ export function compsImpliedRows(view: BankCompsView, results: BankResults): She
   const quartileRows = (id: keyof BankCompsView["ranges"], label: string, base: string): SheetRow[] => {
     const r = view.ranges[id];
     if (!r) return [];
-    const what = `the ${r.statistics.count} peers' ${label}`;
+    const small = r.statistics.count < SMALL_PEER_SET ? ` (only ${r.statistics.count} peers: high ${r.statistics.max.toFixed(2)}x, low ${r.statistics.min.toFixed(2)}x)` : "";
+    const what = `the ${r.statistics.count} peers' ${label}${small}`;
     return [
       { key: `section-${id}`, label },
       {
