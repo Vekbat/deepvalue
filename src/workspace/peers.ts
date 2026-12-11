@@ -198,10 +198,14 @@ export const STARTING_PEERS: Record<string, { group: string; tickers: readonly s
   UNP: { group: "Railroads and freight", tickers: ["CSX", "NSC", "ODFL", "JBHT", "CHRW"] },
 };
 
-/** The companies a starting set reaches outside the 25 saved ones: their figures are saved on their own. */
+/**
+ * The companies a starting set reaches outside the saved ones, in the featured companies' hand-picked sets and in the
+ * generated (reviewed) sets: their figures are saved on their own.
+ */
 export function outsidePeers(saved: readonly string[]): string[] {
   const inside = new Set(saved);
-  return [...new Set(Object.values(STARTING_PEERS).flatMap((entry) => entry.tickers))].filter((ticker) => !inside.has(ticker)).sort();
+  const named = [...Object.values(STARTING_PEERS), ...Object.values(GENERATED_PEERS)].flatMap((entry) => entry.tickers);
+  return [...new Set(named)].filter((ticker) => !inside.has(ticker)).sort();
 }
 
 /** The industry (US SIC code) of each company with a starting set, from its SEC filings. */

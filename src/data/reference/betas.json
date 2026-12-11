@@ -2,7 +2,7 @@
   "source": "Yahoo Finance weekly and monthly closes, adjusted for dividends and splits; regressed on the S&P 500 index (^GSPC)",
   "url": "https://finance.yahoo.com/quote/%5EGSPC/history/",
   "method": "Two years of weekly returns, and five years of monthly returns where a company has at least three years of them; raw beta = covariance with the index ÷ the index's variance; each unlevered at the company's own debt ÷ market value of equity and average effective tax rate (Hamada). The app blends the two unlevered betas half and half.",
-  "windowEnd": "2026-12-10",
+  "windowEnd": "2026-12-11",
   "retrieved": "2026-12-11",
   "betas": {
     "A": {
@@ -18,6 +18,21 @@
         "observations": 59,
         "end": "2026-12"
       }
+    },
+    "AAL": {
+      "raw": 1.416,
+      "unlevered": 0.43,
+      "observations": 105,
+      "end": "2026-12-11",
+      "monthly": {
+        "raw": 1.409,
+        "unlevered": 0.428,
+        "observations": 59,
+        "end": "2026-12"
+      },
+      "debtToEquity": 2.9,
+      "taxRate": 0.21,
+      "debtBasis": "net"
     },
     "AAPL": {
       "raw": 0.959,
@@ -314,6 +329,21 @@
         "end": "2026-12"
       }
     },
+    "ALK": {
+      "raw": 1.295,
+      "unlevered": 0.725,
+      "observations": 105,
+      "end": "2026-12-11",
+      "monthly": {
+        "raw": 1.409,
+        "unlevered": 0.788,
+        "observations": 59,
+        "end": "2026-12"
+      },
+      "debtToEquity": 0.996,
+      "taxRate": 0.21,
+      "debtBasis": "net"
+    },
     "ALL": {
       "raw": 0.287,
       "unlevered": 0.264,
@@ -341,6 +371,21 @@
         "observations": 59,
         "end": "2026-12"
       }
+    },
+    "ALV": {
+      "raw": 0.732,
+      "unlevered": 0.622,
+      "observations": 105,
+      "end": "2026-12-11",
+      "monthly": {
+        "raw": 1.332,
+        "unlevered": 1.132,
+        "observations": 59,
+        "end": "2026-12"
+      },
+      "debtToEquity": 0.223,
+      "taxRate": 0.21,
+      "debtBasis": "net"
     },
     "AMAT": {
       "raw": 1.751,
@@ -551,6 +596,21 @@
         "observations": 59,
         "end": "2026-12"
       }
+    },
+    "ARRY": {
+      "raw": 1.223,
+      "unlevered": 0.552,
+      "observations": 105,
+      "end": "2026-12-11",
+      "monthly": {
+        "raw": 1.597,
+        "unlevered": 0.722,
+        "observations": 59,
+        "end": "2026-12"
+      },
+      "debtToEquity": 1.536,
+      "taxRate": 0.21,
+      "debtBasis": "net"
     },
     "ATO": {
       "raw": 0.126,
@@ -889,6 +949,21 @@
         "end": "2026-12"
       }
     },
+    "BWA": {
+      "raw": 0.849,
+      "unlevered": 0.761,
+      "observations": 105,
+      "end": "2026-12-11",
+      "monthly": {
+        "raw": 1.207,
+        "unlevered": 1.082,
+        "observations": 59,
+        "end": "2026-12"
+      },
+      "debtToEquity": 0.146,
+      "taxRate": 0.21,
+      "debtBasis": "net"
+    },
     "CAH": {
       "raw": 0.278,
       "unlevered": 0.251,
@@ -1029,6 +1104,21 @@
         "end": "2026-12"
       }
     },
+    "CE": {
+      "raw": 1.053,
+      "unlevered": 0.417,
+      "observations": 105,
+      "end": "2026-12-11",
+      "monthly": {
+        "raw": 0.691,
+        "unlevered": 0.274,
+        "observations": 59,
+        "end": "2026-12"
+      },
+      "debtToEquity": 1.93,
+      "taxRate": 0.21,
+      "debtBasis": "net"
+    },
     "CEG": {
       "raw": 1.453,
       "unlevered": 1.214,
@@ -1070,6 +1160,21 @@
         "observations": 59,
         "end": "2026-12"
       }
+    },
+    "CHEF": {
+      "raw": 0.689,
+      "unlevered": 0.63,
+      "observations": 105,
+      "end": "2026-12-11",
+      "monthly": {
+        "raw": 1.396,
+        "unlevered": 1.275,
+        "observations": 59,
+        "end": "2026-12"
+      },
+      "debtToEquity": 0.12,
+      "taxRate": 0.21,
+      "debtBasis": "net"
     },
     "CHRW": {
       "raw": 0.858,
@@ -1562,6 +1667,21 @@
         "end": "2026-12"
       }
     },
+    "CWK": {
+      "raw": 1.239,
+      "unlevered": 0.864,
+      "observations": 105,
+      "end": "2026-12-11",
+      "monthly": {
+        "raw": 1.435,
+        "unlevered": 1,
+        "observations": 59,
+        "end": "2026-12"
+      },
+      "debtToEquity": 0.551,
+      "taxRate": 0.21,
+      "debtBasis": "net"
+    },
     "CYH": {
       "raw": 2.015,
       "unlevered": 0.038,
@@ -2039,6 +2159,21 @@
         "end": "2026-12"
       }
     },
+    "EMN": {
+      "raw": 1.059,
+      "unlevered": 0.695,
+      "observations": 105,
+      "end": "2026-12-11",
+      "monthly": {
+        "raw": 1.08,
+        "unlevered": 0.709,
+        "observations": 59,
+        "end": "2026-12"
+      },
+      "debtToEquity": 0.662,
+      "taxRate": 0.21,
+      "debtBasis": "net"
+    },
     "EMR": {
       "raw": 1.306,
       "unlevered": 1.18,
@@ -2052,6 +2187,21 @@
         "observations": 59,
         "end": "2026-12"
       }
+    },
+    "ENPH": {
+      "raw": 1.095,
+      "unlevered": 1.095,
+      "observations": 105,
+      "end": "2026-12-11",
+      "monthly": {
+        "raw": 1.492,
+        "unlevered": 1.492,
+        "observations": 59,
+        "end": "2026-12"
+      },
+      "debtToEquity": 0,
+      "taxRate": 0.21,
+      "debtBasis": "net"
     },
     "ENSG": {
       "raw": 0.29,
@@ -2474,6 +2624,21 @@
         "observations": 59,
         "end": "2026-12"
       }
+    },
+    "FTI": {
+      "raw": 0.859,
+      "unlevered": 0.859,
+      "observations": 105,
+      "end": "2026-12-11",
+      "monthly": {
+        "raw": 0.978,
+        "unlevered": 0.978,
+        "observations": 59,
+        "end": "2026-12"
+      },
+      "debtToEquity": 0,
+      "taxRate": 0.21,
+      "debtBasis": "net"
     },
     "FTNT": {
       "raw": 1.223,
@@ -3225,6 +3390,21 @@
         "end": "2026-12"
       }
     },
+    "JBLU": {
+      "raw": 1.867,
+      "unlevered": 0.358,
+      "observations": 105,
+      "end": "2026-12-11",
+      "monthly": {
+        "raw": 1.813,
+        "unlevered": 0.348,
+        "observations": 59,
+        "end": "2026-12"
+      },
+      "debtToEquity": 5.335,
+      "taxRate": 0.21,
+      "debtBasis": "net"
+    },
     "JCI": {
       "raw": 0.974,
       "unlevered": 0.889,
@@ -3252,6 +3432,21 @@
         "observations": 59,
         "end": "2026-12"
       }
+    },
+    "JLL": {
+      "raw": 0.999,
+      "unlevered": 0.957,
+      "observations": 105,
+      "end": "2026-12-11",
+      "monthly": {
+        "raw": 1.214,
+        "unlevered": 1.163,
+        "observations": 59,
+        "end": "2026-12"
+      },
+      "debtToEquity": 0.056,
+      "taxRate": 0.21,
+      "debtBasis": "net"
     },
     "JNJ": {
       "raw": 0.133,
@@ -3406,6 +3601,21 @@
         "observations": 59,
         "end": "2026-12"
       }
+    },
+    "LEA": {
+      "raw": 0.616,
+      "unlevered": 0.478,
+      "observations": 105,
+      "end": "2026-12-11",
+      "monthly": {
+        "raw": 1.266,
+        "unlevered": 0.982,
+        "observations": 59,
+        "end": "2026-12"
+      },
+      "debtToEquity": 0.366,
+      "taxRate": 0.21,
+      "debtBasis": "net"
     },
     "LEN": {
       "raw": 0.596,
@@ -4149,6 +4359,21 @@
         "end": "2026-12"
       }
     },
+    "NMRK": {
+      "raw": 1.097,
+      "unlevered": 0.79,
+      "observations": 105,
+      "end": "2026-12-11",
+      "monthly": {
+        "raw": 1.724,
+        "unlevered": 1.241,
+        "observations": 59,
+        "end": "2026-12"
+      },
+      "debtToEquity": 0.492,
+      "taxRate": 0.21,
+      "debtBasis": "net"
+    },
     "NOC": {
       "raw": 0.29,
       "unlevered": 0.251,
@@ -4162,6 +4387,21 @@
         "observations": 59,
         "end": "2026-12"
       }
+    },
+    "NOV": {
+      "raw": 0.835,
+      "unlevered": 0.782,
+      "observations": 105,
+      "end": "2026-12-11",
+      "monthly": {
+        "raw": 1.08,
+        "unlevered": 1.011,
+        "observations": 59,
+        "end": "2026-12"
+      },
+      "debtToEquity": 0.087,
+      "taxRate": 0.21,
+      "debtBasis": "net"
     },
     "NOW": {
       "raw": 1.458,
@@ -4288,6 +4528,21 @@
         "observations": 59,
         "end": "2026-12"
       }
+    },
+    "NXT": {
+      "raw": 1.433,
+      "unlevered": 1.433,
+      "observations": 105,
+      "end": "2026-12-11",
+      "monthly": {
+        "raw": 1.89,
+        "unlevered": 1.89,
+        "observations": 45,
+        "end": "2026-12"
+      },
+      "debtToEquity": 0,
+      "taxRate": 0.21,
+      "debtBasis": "net"
     },
     "ODFL": {
       "raw": 0.854,
@@ -4540,6 +4795,21 @@
       },
       "debtToEquity": 0.196,
       "taxRate": 0.15
+    },
+    "PFGC": {
+      "raw": 0.572,
+      "unlevered": 0.464,
+      "observations": 105,
+      "end": "2026-12-11",
+      "monthly": {
+        "raw": 0.774,
+        "unlevered": 0.628,
+        "observations": 59,
+        "end": "2026-12"
+      },
+      "debtToEquity": 0.295,
+      "taxRate": 0.21,
+      "debtBasis": "net"
     },
     "PG": {
       "raw": 0.177,
@@ -4867,6 +5137,21 @@
         "end": "2026-12"
       }
     },
+    "RIVN": {
+      "raw": 1.193,
+      "unlevered": 1.193,
+      "observations": 105,
+      "end": "2026-12-11",
+      "monthly": {
+        "raw": 1.518,
+        "unlevered": 1.518,
+        "observations": 59,
+        "end": "2026-12"
+      },
+      "debtToEquity": 0,
+      "taxRate": 0.21,
+      "debtBasis": "net"
+    },
     "RL": {
       "raw": 0.995,
       "unlevered": 0.955,
@@ -5006,6 +5291,21 @@
         "observations": 59,
         "end": "2026-12"
       }
+    },
+    "SEDG": {
+      "raw": 0.838,
+      "unlevered": 0.838,
+      "observations": 105,
+      "end": "2026-12-11",
+      "monthly": {
+        "raw": 1.405,
+        "unlevered": 1.405,
+        "observations": 59,
+        "end": "2026-12"
+      },
+      "debtToEquity": 0,
+      "taxRate": 0.21,
+      "debtBasis": "net"
     },
     "SHW": {
       "raw": 0.59,
@@ -5739,6 +6039,21 @@
         "end": "2026-12"
       }
     },
+    "UNFI": {
+      "raw": 0.491,
+      "unlevered": 0.362,
+      "observations": 105,
+      "end": "2026-12-11",
+      "monthly": {
+        "raw": 0.921,
+        "unlevered": 0.678,
+        "observations": 59,
+        "end": "2026-12"
+      },
+      "debtToEquity": 0.452,
+      "taxRate": 0.21,
+      "debtBasis": "net"
+    },
     "UNH": {
       "raw": 0.586,
       "unlevered": 0.494,
@@ -5794,6 +6109,21 @@
         "observations": 59,
         "end": "2026-12"
       }
+    },
+    "USFD": {
+      "raw": 0.415,
+      "unlevered": 0.357,
+      "observations": 105,
+      "end": "2026-12-11",
+      "monthly": {
+        "raw": 0.82,
+        "unlevered": 0.705,
+        "observations": 59,
+        "end": "2026-12"
+      },
+      "debtToEquity": 0.208,
+      "taxRate": 0.21,
+      "debtBasis": "net"
     },
     "V": {
       "raw": 0.734,
@@ -6047,6 +6377,21 @@
         "observations": 59,
         "end": "2026-12"
       }
+    },
+    "WFRD": {
+      "raw": 1.291,
+      "unlevered": 1.233,
+      "observations": 105,
+      "end": "2026-12-11",
+      "monthly": {
+        "raw": 0.972,
+        "unlevered": 0.928,
+        "observations": 59,
+        "end": "2026-12"
+      },
+      "debtToEquity": 0.06,
+      "taxRate": 0.21,
+      "debtBasis": "net"
     },
     "WM": {
       "raw": -0.055,

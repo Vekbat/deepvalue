@@ -406,14 +406,14 @@
   "APTV": {
     "group": "Auto parts and equipment",
     "tickers": [
+      "BWA",
+      "LEA",
+      "ALV",
       "GM",
-      "TSLA",
-      "CMI",
-      "ETN",
-      "WAB"
+      "F"
     ],
     "basis": "reviewed",
-    "note": "Compared with automakers it supplies and other vehicle component makers."
+    "note": "BorgWarner, Lear and Autoliv are the listed vehicle component suppliers, set beside the two automakers Aptiv supplies."
   },
   "ATO": {
     "group": "Gas distribution utilities",
@@ -733,16 +733,15 @@
     "basis": "reviewed"
   },
   "CBRE": {
-    "group": "Business and facilities services",
+    "group": "Commercial real estate services",
     "tickers": [
-      "CSGP",
-      "J",
-      "ACN",
-      "CTAS",
-      "EME"
+      "JLL",
+      "CWK",
+      "NMRK",
+      "CSGP"
     ],
     "basis": "reviewed",
-    "note": "No commercial real estate services peers beyond CoStar are in the data; used outsourced services and project management companies since CBRE is mostly leasing, facilities and project management."
+    "note": "JLL, Cushman & Wakefield and Newmark are the listed commercial property services firms, with CoStar for commercial property data."
   },
   "CCL": {
     "group": "Cruise lines",
@@ -1194,16 +1193,16 @@
     "note": "Southeast and mid-Atlantic regulated utilities with large capital programs."
   },
   "DAL": {
-    "group": "Passenger airlines and travel",
+    "group": "Passenger airlines",
     "tickers": [
       "UAL",
       "LUV",
-      "CCL",
-      "RCL",
-      "NCLH"
+      "AAL",
+      "ALK",
+      "JBLU"
     ],
     "basis": "reviewed",
-    "note": "Only three US airlines are available, so the set is filled with cruise lines as capital-intensive travel-demand names."
+    "note": "The other US passenger airlines, large and mid-sized, so the set is airlines only."
   },
   "DASH": {
     "group": "Online marketplaces and platforms",
@@ -1222,10 +1221,11 @@
       "ECL",
       "PPG",
       "IFF",
-      "AVY",
-      "MMM"
+      "EMN",
+      "CE"
     ],
-    "basis": "reviewed"
+    "basis": "reviewed",
+    "note": "Ecolab, PPG and IFF are the specialty chemical makers closest to DuPont's mix, with Eastman and Celanese as materials makers."
   },
   "DDOG": {
     "group": "Cloud infrastructure software",
@@ -1381,7 +1381,8 @@
       "PCG",
       "CNP"
     ],
-    "basis": "rule"
+    "basis": "reviewed",
+    "note": "Reviewed and kept: other large regulated multi-utilities of a similar kind."
   },
   "DUK": {
     "group": "Regulated electric utilities",
@@ -1871,16 +1872,16 @@
     "basis": "reviewed"
   },
   "FSLR": {
-    "group": "Solar and power equipment",
+    "group": "Solar equipment",
     "tickers": [
-      "ETN",
-      "GNRC",
-      "HUBB",
-      "ON",
-      "EMR"
+      "ENPH",
+      "NXT",
+      "SEDG",
+      "ARRY",
+      "GEV"
     ],
     "basis": "reviewed",
-    "note": "No solar-module makers are in the data set, so it is compared with power and electrification equipment makers."
+    "note": "Enphase, Nextpower, SolarEdge and Array are the listed solar equipment makers, with GE Vernova for power-generation equipment."
   },
   "FTNT": {
     "group": "Network security",
@@ -2019,14 +2020,14 @@
   "GM": {
     "group": "Automobile manufacturers",
     "tickers": [
+      "F",
       "TSLA",
+      "PCAR",
       "APTV",
-      "CMI",
-      "ETN",
-      "WAB"
+      "BWA"
     ],
     "basis": "reviewed",
-    "note": "Few listed automakers; truck and engine makers fill the set."
+    "note": "Ford and Tesla are the other large listed automakers, PACCAR the nearest large vehicle maker, and Aptiv and BorgWarner the suppliers whose earnings follow the same vehicle build."
   },
   "GNRC": {
     "group": "Backup power and electrical equipment",
@@ -2089,13 +2090,13 @@
     "group": "Oilfield services",
     "tickers": [
       "SLB",
-      "EMR",
-      "CMI",
-      "PH",
-      "ETN"
+      "BKR",
+      "FTI",
+      "NOV",
+      "WFRD"
     ],
     "basis": "reviewed",
-    "note": "Only two other oilfield service firms are in the data, so industrial equipment makers with energy exposure fill the set."
+    "note": "The other large oilfield service and equipment companies: Schlumberger and Baker Hughes with TechnipFMC, NOV and Weatherford."
   },
   "HAS": {
     "group": "Toys, games and consumer brands",
@@ -2612,16 +2613,16 @@
     "note": "Quest is the only pure lab peer, so other healthcare services providers fill the set."
   },
   "LHX": {
-    "group": "Aerospace & Defense",
+    "group": "Aerospace and defence",
     "tickers": [
-      "HONA",
-      "TXT",
-      "HII",
+      "GD",
       "NOC",
-      "TDG",
-      "GE"
+      "LMT",
+      "HII",
+      "TXT"
     ],
-    "basis": "rule"
+    "basis": "reviewed",
+    "note": "The large US defence contractors: General Dynamics, Northrop Grumman, Lockheed Martin and Huntington Ingalls, with Textron."
   },
   "LII": {
     "group": "Building products",
@@ -2714,16 +2715,16 @@
     "basis": "reviewed"
   },
   "LUV": {
-    "group": "Passenger airlines and travel",
+    "group": "Passenger airlines",
     "tickers": [
       "DAL",
       "UAL",
-      "CCL",
-      "RCL",
-      "NCLH"
+      "AAL",
+      "ALK",
+      "JBLU"
     ],
     "basis": "reviewed",
-    "note": "Only three US airlines are available, so the set is filled with cruise lines as capital-intensive travel-demand names."
+    "note": "The other US passenger airlines, large and mid-sized, so the set is airlines only."
   },
   "LVS": {
     "group": "Casinos and resorts",
@@ -3790,13 +3791,13 @@
     "group": "Oilfield services",
     "tickers": [
       "HAL",
-      "EMR",
-      "GEV",
-      "ETN",
-      "PH"
+      "BKR",
+      "FTI",
+      "NOV",
+      "WFRD"
     ],
     "basis": "reviewed",
-    "note": "Only two other oilfield service firms are in the data, so industrial energy-equipment makers fill the set."
+    "note": "The other large oilfield service and equipment companies: Halliburton and Baker Hughes with TechnipFMC, NOV and Weatherford."
   },
   "SMCI": {
     "group": "Server and AI infrastructure hardware",
@@ -3989,16 +3990,15 @@
     "basis": "reviewed"
   },
   "SYY": {
-    "group": "Broadline distribution",
+    "group": "Foodservice distribution",
     "tickers": [
-      "ADM",
-      "KR",
-      "GPC",
-      "COR",
-      "CAH"
+      "USFD",
+      "PFGC",
+      "CHEF",
+      "UNFI"
     ],
     "basis": "reviewed",
-    "note": "No listed foodservice distributor peers, so low-margin distributors and grocers are used."
+    "note": "US Foods, Performance Food Group and Chefs' Warehouse are the listed foodservice distributors, with United Natural Foods as a wholesale food distributor."
   },
   "T": {
     "group": "Telecom and cable",
@@ -4188,14 +4188,13 @@
   "TSLA": {
     "group": "Automobile manufacturers",
     "tickers": [
+      "F",
       "GM",
-      "APTV",
-      "CMI",
-      "ETN",
-      "WAB"
+      "RIVN",
+      "APTV"
     ],
     "basis": "reviewed",
-    "note": "Tesla has no close listed EV peer; set uses vehicle and powertrain makers."
+    "note": "Ford and GM are the large listed automakers, Rivian the other US electric-vehicle maker (loss-making, so it adds no EBITDA or earnings multiple) and Aptiv a supplier."
   },
   "TSN": {
     "group": "Meat and protein processing",
@@ -4278,16 +4277,16 @@
     "basis": "reviewed"
   },
   "UAL": {
-    "group": "Passenger airlines and travel",
+    "group": "Passenger airlines",
     "tickers": [
       "DAL",
       "LUV",
-      "CCL",
-      "RCL",
-      "NCLH"
+      "AAL",
+      "ALK",
+      "JBLU"
     ],
     "basis": "reviewed",
-    "note": "Only three US airlines are available, so the set is filled with cruise lines as capital-intensive travel-demand names."
+    "note": "The other US passenger airlines, large and mid-sized, so the set is airlines only."
   },
   "UBER": {
     "group": "Online marketplaces and mobility platforms",
@@ -4637,7 +4636,8 @@
       "CNP",
       "CMS"
     ],
-    "basis": "rule"
+    "basis": "reviewed",
+    "note": "Reviewed and kept: other large regulated multi-utilities of a similar kind."
   },
   "XOM": {
     "group": "Integrated oil and gas",
