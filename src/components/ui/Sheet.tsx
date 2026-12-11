@@ -443,6 +443,7 @@ function FigureCell({ id, rowLabel, columnLabel, cell, row, column, selected, ta
       data-base={cell.base ? "true" : undefined}
       data-empty={editable && cell.value === null ? "true" : undefined}
       data-text={cell.text !== undefined ? "true" : undefined}
+      title={cell.text !== undefined && cell.text.length > 0 ? cell.text : undefined}
       aria-pressed={selected}
       aria-label={`${rowLabel}, ${columnLabel}: ${display}${SPOKEN_FORM[cell.source.kind]}${cell.source.kind === "input" && cell.source.overrides ? ", changed for one model only" : ""}${hasMoved ? ", moved by your last edit" : ""}${cell.base ? ", the assumptions in use" : ""}${editable ? ", editable" : ""}`}
       onClick={select}
