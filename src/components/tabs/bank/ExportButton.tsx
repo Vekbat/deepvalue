@@ -2,6 +2,7 @@
 
 import { Download } from "lucide-react";
 import { useState } from "react";
+import { bankExportInput } from "@/export/kinds/buttonInputs";
 import { useBank } from "./useBank";
 
 type Status = "idle" | "working" | "failed";
@@ -17,7 +18,7 @@ const LABEL: Record<Status, string> = {
  * stress, the peers, the deals, the bank lines and the statements. The spreadsheet code loads only when pressed.
  */
 export function BankExportButton() {
-  const { company, quote, results, context } = useBank();
+  const page = useBank();
   const [status, setStatus] = useState<Status>("idle");
 
   const run = async (): Promise<void> => {
@@ -25,14 +26,7 @@ export function BankExportButton() {
     setStatus("working");
     try {
       const [{ buildBankWorkbook, bankWorkbookFileName }, { writeWorkbook }] = await Promise.all([import("@/export/kinds/bank"), import("@/export/excel")]);
-      const input = {
-        company,
-        quote,
-        results,
-        peers: { starting: context.reference.peerFigures, added: [], removed: [] },
-        deals: context.deals,
-        generatedOn: new Date().toISOString().slice(0, 10),
-      };
+      const input = bankExportInput(page, new Date().toISOString().slice(0, 10));
       const bytes = await writeWorkbook(buildBankWorkbook(input));
       const url = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
       const link = document.createElement("a");

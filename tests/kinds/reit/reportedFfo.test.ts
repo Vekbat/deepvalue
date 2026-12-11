@@ -111,13 +111,17 @@ describe("REIT lines read from a 10-K's words", () => {
       "ARE oneOffGain 2026",
       "VMRK oneOffCharge 2026",
       "VMRK oneOffCharge 2026",
+      "HST specialDividend 2025",
+      "HST specialDividend 2026",
     ]);
     for (const entry of REIT_TEXT_LINES) {
       expect(entry.url.includes(`/${entry.accession.replace(/-/g, "")}/`), entry.ticker).toBe(true);
-      // Every line is the 10-K's, except a one-off item a later 10-Q states (ARE's gain, VMRK's merger costs), which names its own quarter end.
+      // Every line is the 10-K's, except a one-off item a later 10-Q states (ARE's gain, VMRK's merger costs), which names
+      // its own quarter end, and a special dividend a 10-Q declares (HST's), which names the quarter it is declared for.
       if (entry.form === "10-Q") {
-        expect(["oneOffGain", "oneOffCharge"], entry.ticker).toContain(entry.line);
-        expect(entry.periodEnd).toBe(entry.charged!.to);
+        expect(["oneOffGain", "oneOffCharge", "specialDividend"], entry.ticker).toContain(entry.line);
+        if (entry.line === "specialDividend") expect(entry.periodEnd).toMatch(new RegExp(`^${entry.fiscalYear}-(03-31|06-30|09-30)$`));
+        else expect(entry.periodEnd).toBe(entry.charged!.to);
       } else {
         expect(entry.periodEnd).toBe(`${entry.fiscalYear}-12-31`);
         expect(REIT_REPORTED_FFO.find((ffo) => ffo.ticker === entry.ticker)?.accession).toBe(entry.accession);
@@ -139,6 +143,17 @@ describe("REIT lines read from a 10-K's words", () => {
     ]);
     const are = REIT_TEXT_LINES.find((entry) => entry.line === "oneOffGain")!;
     expect([are.ticker, are.value, are.charged, are.accession]).toEqual(["ARE", 363_100_000, { from: "2026-01-01", to: "2026-09-30", inLine: "belowOperatingIncome" }, "0001035443-26-000076"]);
+    // A special dividend a share: the quarter it is declared for, paid after it, and the words that call it special.
+    const specials = REIT_TEXT_LINES.filter((entry) => entry.line === "specialDividend");
+    expect(specials.map((entry) => [entry.ticker, entry.value, entry.periodEnd, entry.paid, entry.accession])).toEqual([
+      ["HST", 0.15, "2025-12-31", "2026-01-15", "0001070750-26-000054"],
+      ["HST", 0.72, "2026-06-30", "2026-07-15", "0001070750-26-000126"],
+    ]);
+    for (const entry of REIT_TEXT_LINES) expect(entry.paid !== undefined, entry.ticker).toBe(entry.line === "specialDividend");
+    for (const entry of specials) {
+      expect(entry.paid! > entry.periodEnd).toBe(true);
+      expect(entry.quotes[0]!.words).toContain(`special dividend of $${entry.quotes[0]!.words.includes("$ ") ? " " : ""}${entry.quotes[0]!.stated} per share`);
+    }
     const well = REIT_TEXT_LINES.find((entry) => entry.ticker === "WELL" && entry.line === "oneOffCharge")!;
     expect([well.ticker, well.value, well.charged, statedValue(well.ffoShares!)]).toEqual(["WELL", 1_408_672_000, { from: "2025-10-01", to: "2025-12-31", inLine: "generalAndAdministrative" }, 679_521_000]);
   });

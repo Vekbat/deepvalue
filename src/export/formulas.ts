@@ -2,7 +2,9 @@
 // FORMULA EVALUATION
 // Works out the value of every formula in a workbook model, for the subset of
 // Excel the exporter writes: arithmetic, comparisons, cell and range
-// references across sheets, and IF, AND, OR, MAX, MIN, ABS, SUM and IRR.
+// references across sheets, and IF, AND, OR, MAX, MIN, ABS, SUM, IRR, and,
+// for a peer multiple's spread, COUNT, MEDIAN and QUARTILE (inclusive, as
+// QUARTILE.INC is: the method engines/shared/statistics.ts uses).
 //
 // Two uses. The exporter stores each result beside its formula, so the file
 // shows the right numbers before Excel has recalculated it. And the tests
@@ -11,6 +13,7 @@
 // =============================================================================
 
 import { solveIrr } from "@/engines/shared/financialMath";
+import { percentile } from "@/engines/shared/statistics";
 import type { CellValue, SheetModel, WorkbookModel } from "./model";
 
 type Token =
@@ -348,6 +351,19 @@ class Parser {
         return Math.abs(toNumber(scalar(0)));
       case "SUM":
         return numbersIn(args).reduce((acc, value) => acc + value, 0);
+      // As Excel: the numbers among the arguments; text and empty cells in a range are left out.
+      case "COUNT":
+        return args.flatMap((arg) => (Array.isArray(arg) ? arg : [arg])).filter((value) => typeof value === "number").length;
+      case "MEDIAN":
+      // QUARTILE, not QUARTILE.INC: the same figure, and every Excel reads it without a prefix in the file.
+      case "QUARTILE": {
+        const values = numbersIn(name === "MEDIAN" ? args : args.slice(0, 1)).sort((a, b) => a - b);
+        if (values.length === 0) throw new Error(`${name} has no numbers to work on.`);
+        if (name === "MEDIAN") return percentile(values, 0.5);
+        const quart = toNumber(scalar(1));
+        if (![0, 1, 2, 3, 4].includes(quart)) throw new Error(`${name} needs a quartile from 0 to 4.`);
+        return percentile(values, quart / 4);
+      }
       case "IRR": {
         const flows = numbersIn(args.slice(0, 1));
         const rate = solveIrr(flows);

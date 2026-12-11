@@ -10,6 +10,7 @@ import { adjustedFinancials } from "../../src/workspace/adjustments";
 import { assembleWorkspace } from "../../src/workspace/load";
 import { headlineLens } from "../../src/workspace/lens";
 import { evaluate } from "../../src/workspace/model";
+import { captiveContextFrom, captiveFiguresFor, captiveParts, utilityContextFrom, utilityDividendDiscount, utilityFiguresFor, type LensWacc } from "../../src/workspace/kinds/operating";
 import { DEMO_DIR } from "./manifest";
 import { kindModel, sectorKindOf } from "./kindModel";
 
@@ -78,10 +79,74 @@ async function main(): Promise<void> {
       headline: data.lens ? headlineLens(data.lens, { ltmEbitda: h.ltmEbitda ?? h.ebitda.at(-1) ?? null, terminalShare: dcf.terminalValue.tvAsPctOfEV }).lead : "dcf",
       warnings: [...dcf.warnings, ...results.dataWarnings].slice(0, 6),
       notes: data.notes.slice(0, 4),
+      ...lensCrossCheck(ticker, snapshot, data, adjustedFinancials(toHistoricalFinancials(snapshot.financials), data.defaults.ebitdaAdjustments), dcf.wacc),
     });
   }
   await writeFile(out, JSON.stringify(rows, null, 1));
   console.log(`${rows.length} companies`);
+}
+
+/** The cross-check a company on a different lens is offered (src/workspace/kinds/operating.ts), beside its headline; nothing for the rest. */
+function lensCrossCheck(
+  ticker: string,
+  snapshot: CompanySnapshot,
+  data: Awaited<ReturnType<typeof assembleWorkspace>>,
+  financials: ReturnType<typeof adjustedFinancials>,
+  wacc: LensWacc,
+): { lens?: unknown } {
+  const price = snapshot.quote?.price ?? null;
+  const captive = captiveFiguresFor(ticker);
+  if (captive) {
+    const view = captiveParts(captiveContextFrom(snapshot.financials, financials, price, data.defaults.dcf, wacc, data.defaults.ebitdaAdjustments), captive);
+    if (!view) return {};
+    return {
+      lens: {
+        view: "captiveParts",
+        industrialMultiple: view.settings.industrialMultiple,
+        multipleKind: view.multiple.kind,
+        armBookMultiple: view.settings.armBookMultiple,
+        armRoe: r(view.armBook.roe * 100, 2),
+        armRoeYears: view.armBook.years.map((y) => r(y.roe * 100, 1)),
+        armJustified: r(view.armBook.justified ?? Number.NaN, 2),
+        industrialEbitda_millions: r(view.ebitda.industrial.value / 1e6, 0),
+        parts_millions: Object.fromEntries(view.result.parts.map((p) => [p.id, r((p.value ?? Number.NaN) / 1e6, 0)])),
+        valuePerShare: r(view.result.bridge.perShare, 2),
+        onFiledEbitda: view.onFiledEbitda ? r(view.onFiledEbitda.perShare, 2) : null,
+      },
+    };
+  }
+  const utility = utilityFiguresFor(ticker);
+  if (utility) {
+    const view = utilityDividendDiscount(utilityContextFrom(snapshot.financials, price, data.defaults.dcf, wacc), utility);
+    if (!view) return {};
+    return {
+      lens: {
+        view: "dividendDiscount",
+        dividend: r(view.settings.dividend, 4),
+        growth: r(view.settings.growth * 100, 2),
+        growthTag: view.defaults.plant?.tag ?? null,
+        growthWarning: view.defaults.growthWarning !== null,
+        terminalGrowth: r(view.settings.terminalGrowth * 100, 2),
+        eps: r(view.earnings?.eps, 2),
+        epsFiled: r(view.earnings?.epsFiled, 2),
+        oneOffs: view.earnings ? r(view.earnings.oneOffNet / 1e6, 0) : null,
+        roeOneOffs: view.earnings?.roeYears.map((y) => r(y.oneOff / 1e6, 0)) ?? null,
+        roe: r((view.earnings?.roe ?? Number.NaN) * 100, 2),
+        roeMedian: r((view.earnings?.roeMedian ?? Number.NaN) * 100, 2),
+        roeHeld: view.earnings?.roeHeld ?? null,
+        roeYears: view.earnings?.roeYears.map((y) => r(y.roe * 100, 1)) ?? null,
+        payout: r((view.payout ?? Number.NaN) * 100, 1),
+        terminalPayout: r((view.terminalPayout ?? Number.NaN) * 100, 1),
+        costOfEquity: r(view.settings.costOfEquity * 100, 2),
+        costOfEquityFloored: utilityContextFrom(snapshot.financials, price, data.defaults.dcf, wacc).costOfEquityFloored,
+        notMeaningful: view.notMeaningful,
+        valuePerShare: r(view.result.perShare, 2),
+        capmValuePerShare: view.atCapm ? r(view.atCapm.perShare, 2) : null,
+        impliedReturn: r((view.impliedReturn ?? Number.NaN) * 100, 2),
+      },
+    };
+  }
+  return {};
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

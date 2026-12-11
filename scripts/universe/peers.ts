@@ -5,6 +5,9 @@
  *   npm run universe:peers -- --review DIR also write one file per GICS sector into DIR, for review
  *   npm run universe:peers -- --apply FILE merge reviewed sets (JSON list of {ticker, peers, group, note}) and write;
  *                                          a reviewed set is kept as reviewed, up to eight peers (a proposal has six)
+ *   npm run universe:peers -- --propose    the weekly refresh: propose sets only where there is none or the set is the
+ *                                          rule's own; a reviewed set is never changed, and one naming a company with no
+ *                                          saved figures is listed for review instead. --record FILE writes the lists.
  *
  * The rule: companies in the same GICS sub-industry, closest in revenue first;
  * where those are fewer than five, the nearest SIC codes within the same GICS
@@ -61,7 +64,7 @@ export function applyReviewed(sets: Record<string, PeerSet>, reviewed: ReviewedS
   return leftOut;
 }
 
-interface Candidate {
+export interface Candidate {
   ticker: string;
   name: string;
   sector: string;
@@ -116,6 +119,44 @@ export function proposeSet(subject: Candidate, all: Candidate[]): PeerSet {
   return { group: subject.subIndustry || subject.sector, tickers, basis: "rule", ...(note ? { note } : {}) };
 }
 
+export interface Proposals {
+  sets: Record<string, PeerSet>;
+  /** Companies with no set before, now given the rule's. */
+  proposed: string[];
+  /** Companies whose set was the rule's and is proposed afresh with other peers. */
+  reproposed: string[];
+  /** Reviewed sets left as they are that a person should look at again, and why. */
+  needsReview: string[];
+}
+
+/**
+ * The refresh's peer step: proposals only. A company with no set, or with the rule's own set, gets the rule's
+ * proposal; a reviewed set and a featured company's hand-picked one are never changed, and a reviewed set naming a
+ * company with no saved figures (one that left the index, or is not captured) is listed for review. Sets of
+ * companies no longer listed are kept as they are.
+ */
+export function proposeOnly(sets: Record<string, PeerSet>, all: Candidate[], handPicked: ReadonlySet<string>): Proposals {
+  const out: Proposals = { sets: { ...sets }, proposed: [], reproposed: [], needsReview: [] };
+  const saved = new Set(all.map((c) => c.ticker));
+  for (const subject of all) {
+    if (handPicked.has(subject.ticker)) continue;
+    const existing = sets[subject.ticker];
+    if (existing?.basis === "reviewed") {
+      const missing = existing.tickers.filter((t) => !saved.has(t));
+      if (missing.length) out.needsReview.push(`${subject.ticker}: ${missing.join(", ")} ${missing.length === 1 ? "has" : "have"} no saved figures`);
+      continue;
+    }
+    const proposal = proposeSet(subject, all);
+    if (!existing) out.proposed.push(subject.ticker);
+    else if (proposal.tickers.join() !== existing.tickers.join()) out.reproposed.push(`${subject.ticker}: ${existing.tickers.join(" ")} → ${proposal.tickers.join(" ")}`);
+    out.sets[subject.ticker] = proposal;
+  }
+  // The saved order kept, new companies after it, so the file's diff shows only what changed.
+  const added = Object.keys(out.sets).filter((t) => !(t in sets)).sort((a, b) => a.localeCompare(b));
+  out.sets = Object.fromEntries([...Object.keys(sets), ...added].map((t) => [t, out.sets[t]!]));
+  return out;
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const reviewDir = args.includes("--review") ? args[args.indexOf("--review") + 1] : null;
@@ -129,6 +170,20 @@ async function main(): Promise<void> {
     sets = JSON.parse(await readFile(PEERS_PATH, "utf8")) as Record<string, PeerSet>;
   } catch {
     sets = {};
+  }
+
+  if (args.includes("--propose")) {
+    const recordAt = args.includes("--record") ? args[args.indexOf("--record") + 1] : null;
+    const result = proposeOnly(sets, all, new Set(Object.keys(STARTING_PEERS)));
+    // Written only when a set changed, in the file's own indentation.
+    if (result.proposed.length || result.reproposed.length) {
+      const indent = /^\{\n( +)"/.exec(await readFile(PEERS_PATH, "utf8").catch(() => ""))?.[1]?.length ?? 1;
+      await writeFile(PEERS_PATH, `${JSON.stringify(result.sets, null, indent)}\n`);
+    }
+    console.log(`${Object.keys(result.sets).length} peer sets; ${result.proposed.length} proposed where there was none, ${result.reproposed.length} of the rule's own changed, ${result.needsReview.length} reviewed sets to look at again`);
+    for (const line of [...result.reproposed, ...result.needsReview]) console.log(`  ${line}`);
+    if (recordAt) await writeFile(recordAt, `${JSON.stringify({ proposed: result.proposed, reproposed: result.reproposed, needsReview: result.needsReview }, null, 1)}\n`);
+    return;
   }
 
   if (applyFile) {

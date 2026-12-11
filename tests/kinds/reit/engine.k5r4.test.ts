@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
 import { fundsFromOperations, ladderOfYears, maturityLadder, median, nareitFfoOf } from "@/engines/reit";
-import { acquisitionClosedIn, capRateDefault, mergerInPeerPeriod, reitPeerFigures, COMMODITY_NOI, INCOME_OUTSIDE_NOI, SAME_TYPE_CAP_RATES_DIFFER, incomeOutsideNoi, readReit, REIT_FILING_FIGURES, reitSpec, SHRINKING_NOI, SUBTYPES } from "@/workspace/kinds/reit";
+import { acquisitionClosedIn, capRateDefault, mergerInPeerPeriod, reitPeerFigures, COMMODITY_NOI, INCOME_OUTSIDE_NOI, SAME_TYPE_CAP_RATES_DIFFER, incomeOutsideNoi, readReit, REIT_FILING_FIGURES, reitSpec, SHRINKING_NOI, specialDividendsOut, SUBTYPES } from "@/workspace/kinds/reit";
 import { impliedCapRateRows, ladderRows } from "@/components/tabs/reit/navTables";
 
 const snapshotOf = async (ticker: string) => (await import(`@/data/demo/${ticker}.json`)).default as unknown as { financials: CompanyFinancials; quote: MarketQuote | null };
@@ -189,17 +189,23 @@ describe("VMRK's merger quarter: two one-off charges the 10-Q states, 79.7m of c
     expect(read.navNoi.ga.value).toBeCloseTo((118_308_000 - 79_700_000) * 4, -3);
   });
 
-  it("puts the twelve months' dividends on the four declared quarters as tagged, naming them, not dividends paid over today's shares", async () => {
+  it("puts the twelve months' dividends on the four declared quarters as tagged, naming them, as for every REIT without a twelve-month figure", async () => {
     const read = readReit((await snapshotOf("VMRK")).financials);
     const source = read.sources.dividendsPerShare!;
     expect(source.value).toBeCloseTo(0.616_265_664 + 0.64 + 0.64 + 0.7025, 6);
     expect(source.source.kind === "derived" && source.source.formula).toContain("Q4 2025 0.6163 (the year less its first three quarters) + Q1 2026 0.6400 + Q2 2026 0.6400 + Q3 2026 0.7025");
-    // A REIT without an acquisition in its twelve months keeps dividends paid over shares where no figure is tagged.
     const { financials, quote } = await snapshotOf("VMRK");
     const notes = reitSpec.defaults(financials, quote, contextOf("VMRK", "Multi-Family Residential REITs") as never).notes.join(" ");
     expect(notes).toContain("The twelve months' dividends a share, $2.60, are the four quarters' declared figures as tagged, added up: Q4 2025 0.6163");
+    // Every REIT alike: EQIX tags four declared quarters and no twelve-month figure.
+    const eqix = readReit((await snapshotOf("EQIX")).financials).sources.dividendsPerShare!;
+    expect(eqix.value).toBeCloseTo(4.69 + 5.16 * 3, 6);
+    // MAA tags no declared quarters: dividends paid over shares.
     const maa = readReit((await snapshotOf("MAA")).financials).sources.dividendsPerShare!;
     expect(maa.source.kind === "derived" && maa.source.formula).toContain("Dividends paid ÷ shares outstanding");
+    // A twelve-month figure tagged is used as it is (ESS).
+    const ess = readReit((await snapshotOf("ESS")).financials).sources.dividendsPerShare!;
+    expect(ess.source.kind === "derived" && ess.source.formula).not.toContain("four quarters");
   });
 
   it("is under review, the driver named: 45 days of the combined company, with the 10-Q's pro forma rental income as a reference", async () => {
@@ -226,6 +232,18 @@ describe("a REIT whose twelve months hold an acquisition closed inside them is l
     expect(reitPeerFigures(vmrk.financials, vmrk.quote!.price)).toMatchObject({ periodEnd: 20260930, acquisitionClosed: 20260817 });
     const maa = await snapshotOf("MAA");
     expect("acquisitionClosed" in reitPeerFigures(maa.financials, maa.quote!.price)).toBe(false);
+  });
+
+  it("takes the closing day from the Item 2.01 8-K's filing date, whether or not the 8-K carries a description", async () => {
+    const { financials } = await snapshotOf("MAA");
+    const warned = (message: string) => ({ ...financials, warnings: [...financials.warnings, { code: "acquisition-since-year-end", severity: "warning" as const, message, period: "LTM" }] });
+    const described = warned(
+      "Between the 2025-12-31 and 2026-09-30 balance sheets debt rose from 4,900m to 7,100m, after Completion of the merger with Example Apartments (8-K filed 2026-05-04, 0000000000-26-000001, Item 2.01 completion of acquisition). The last twelve months' earnings include the acquired business only from the closing date.",
+    );
+    expect(acquisitionClosedIn(described, "2026-09-30")).toBe("2026-05-04");
+    const plain = warned("Between the 2025-12-31 and 2026-09-30 balance sheets debt rose, after an acquisition completed on 2026-05-01 (8-K filed 2026-05-04, 0000000000-26-000001, Item 2.01 completion of acquisition).");
+    expect(acquisitionClosedIn(plain, "2026-09-30")).toBe("2026-05-04");
+    expect(acquisitionClosedIn(described, "2027-06-30")).toBeNull();
   });
 
   it("holds the peer out until four full quarters after the closing are reported", () => {
@@ -391,5 +409,72 @@ describe("ARE's 363.1m gain on the early extinguishment of debt: a stated one-of
     expect(check.value).toBeGreaterThan(0);
     // The filing check is on fiscal 2025's lines: no one-off line there.
     expect(check.source.kind === "derived" && check.source.formula).not.toContain("one-off");
+  });
+});
+
+describe("a special dividend the filing declares is taken out of the twelve months' dividends, yield and payout", () => {
+  const Q4_2025 = "For the fourth quarter of 2025, Host Inc. paid a regular quarterly cash dividend of $0.20 per share and a special dividend of $0.15 per share";
+  const Q2_2026 = "consisting of a regular quarterly cash dividend of $ 0.20 per share and a special dividend of $ 0.72 per share";
+
+  it("takes HST's $0.15 (fourth quarter of 2025, 10-K) and $0.72 (second quarter of 2026, 10-Q) out of the four declared quarters' $1.67", async () => {
+    const read = readReit((await snapshotOf("HST")).financials);
+    const source = read.sources.dividendsPerShare!;
+    expect(source.value).toBeCloseTo(0.2 * 4, 9);
+    const formula = source.source.kind === "derived" ? source.source.formula : "";
+    expect(formula).toContain("Q4 2025 0.3500 (the year less its first three quarters) + Q1 2026 0.2000 + Q2 2026 0.9200 + Q3 2026 0.2000");
+    expect(formula).toContain(`$0.15 declared for the quarter to 2025-12-31 ("${Q4_2025}`);
+    expect(formula).toContain("10-K 0001070750-26-000054");
+    expect(formula).toContain(`$0.72 declared for the quarter to 2026-06-30 ("authorized a second quarter cash dividend of $ 0.92 per share on its common stock, ${Q2_2026}`);
+    expect(formula).toContain("10-Q 0001070750-26-000126");
+    expect(read.specialDividends!.basis).toBe("declared");
+    expect(read.specialDividends!.withSpecials).toBeCloseTo(1.67, 9);
+    expect(read.specialDividends!.entries.map((entry) => entry.value)).toEqual([0.15, 0.72]);
+  });
+
+  it("puts the yield, both payouts and the dividend discount on the regular dividend, and names the specials with their words on the page", async () => {
+    const { financials, quote, results } = await resultsOf("HST", "Hotel & Resort REITs");
+    const valuation = results.valuation;
+    expect(valuation.perShare.dividends).toBeCloseTo(0.8, 9);
+    expect(valuation.multiples.dividendYield).toBeCloseTo(0.8 / quote!.price, 9);
+    expect(valuation.payout.today).toBeCloseTo(0.8 / 2.03, 9);
+    expect(valuation.dividendDiscount.years[0]!.dividend).toBeCloseTo(0.8 * 1.025, 9);
+    const notes = reitSpec.defaults(financials, quote, contextOf("HST", "Hotel & Resort REITs") as never).notes.join(" ");
+    expect(notes).toContain("The twelve months' dividends a share are the four quarters' declared figures as tagged, added up: Q4 2025 0.3500 (the year less its first three quarters) + Q1 2026 0.2000 + Q2 2026 0.9200 + Q3 2026 0.2000, $1.67.");
+    expect(notes).toContain(`The filings declare special dividends in the twelve months: $0.15 declared for the quarter to 2025-12-31 ("${Q4_2025}`);
+    expect(notes).toContain(Q2_2026);
+    expect(notes).toContain("the dividends a share are $0.80, the regular dividend, not $1.67");
+    expect(notes).not.toContain("The twelve months' dividends a share, $");
+  });
+
+  it("drops a special by the quarter it is declared for on declared figures, and by the day it is paid on dividends paid", () => {
+    const declared = { value: 1.47, source: { kind: "derived" as const, formula: "Dividends declared a share, the four quarters to 2026-06-30 as tagged, added up (test): no twelve-month figure is tagged" } };
+    const paid = { value: 1.47, source: { kind: "derived" as const, formula: "Dividends paid ÷ shares outstanding (no dividend per share is filed; preferred dividends included)" } };
+    // Twelve months to 2026-06-30: both quarters declared inside them; of the payments, January 15's only (July 15's falls after).
+    expect(specialDividendsOut("HST", declared, "2026-06-30")!.taken.entries.map((entry) => entry.value)).toEqual([0.15, 0.72]);
+    expect(specialDividendsOut("HST", declared, "2026-06-30")!.value.value).toBeCloseTo(0.6, 9);
+    const onPaid = specialDividendsOut("HST", paid, "2026-06-30")!;
+    expect(onPaid.taken).toMatchObject({ basis: "paid", withSpecials: 1.47 });
+    expect(onPaid.taken.entries.map((entry) => entry.value)).toEqual([0.15]);
+    expect(onPaid.value.source.kind === "derived" && onPaid.value.source.formula).toContain('$0.15 paid 2026-01-15 ("For the fourth quarter of 2025');
+    // Twelve months to 2025-09-30 hold neither; a REIT whose filings state none is untouched.
+    expect(specialDividendsOut("HST", declared, "2025-09-30")).toBeNull();
+    expect(specialDividendsOut("PLD", declared, "2026-06-30")).toBeNull();
+  });
+
+  it("applies on dividends paid over the shares too, where the quarters give no figure", async () => {
+    const { financials } = await snapshotOf("HST");
+    const copy = structuredClone(financials);
+    for (const statement of copy.sector!.quarterly) delete (statement as { dividendsDeclaredPerShare?: unknown }).dividendsDeclaredPerShare;
+    const read = readReit(copy);
+    const shares = read.figures.shares!;
+    expect(read.specialDividends).toMatchObject({ basis: "paid" });
+    expect(read.specialDividends!.entries.map((entry) => entry.paid)).toEqual(["2026-01-15", "2026-07-15"]);
+    expect(read.figures.dividendsPerShare).toBeCloseTo(1_144_000_000 / shares - 0.87, 9);
+  });
+
+  it("changes no other REIT: only HST's filings state a special dividend in its twelve months", async () => {
+    for (const ticker of ["AMT", "ARE", "BXP", "DLR", "EQIX", "IRM", "KIM", "MAA", "SBAC", "UDR", "VICI", "VMRK", "WELL", "WY"]) {
+      expect(readReit((await snapshotOf(ticker)).financials).specialDividends, ticker).toBeUndefined();
+    }
   });
 });

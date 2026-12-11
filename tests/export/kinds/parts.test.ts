@@ -1,0 +1,48 @@
+// The parts workbook on every saved sum-of-the-parts company as its page opens: the headline recalculated to the
+// app's, the sheets named and ordered as the operating workbook's (the fourth named as the app's fourth tab), and the
+// sources.
+
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { COVER_ROW } from "@/export/kinds/common";
+import { buildPartsWorkbook, PART_COLUMN, partsLayout, PARTS_SHEET } from "@/export/kinds/parts";
+import { address, findSheet, shown } from "@/export/model";
+import { kindTabs } from "@/workspace/kinds";
+import type { PartsResults } from "@/workspace/kinds/parts";
+
+vi.mock("server-only", () => ({}));
+const { loadMember, membersOf, partsInput } = await import("./members");
+type Member = Awaited<ReturnType<typeof loadMember>>;
+
+const PARTS = membersOf("parts");
+const members = new Map<string, Member>();
+beforeAll(async () => {
+  for (const ticker of PARTS) members.set(ticker, await loadMember("parts", ticker));
+}, 60_000);
+
+const same = (actual: number, expected: number): void => expect(Math.abs(actual - expected)).toBeLessThanOrEqual(Math.max(Math.abs(expected), 1) * 1e-9);
+
+describe("every saved sum-of-the-parts company's workbook", () => {
+  it("covers the five", () => expect(PARTS).toEqual(["APO", "ARES", "BRK-B", "BX", "KKR"]));
+
+  it.each(PARTS)("%s: recalculates the app's headline on the value sheet and the cover, to zero difference", (ticker) => {
+    const m = members.get(ticker)!;
+    const workbook = buildPartsWorkbook(partsInput(m));
+    const layout = partsLayout(m.results as PartsResults);
+    const sheet = findSheet(workbook, PARTS_SHEET.value);
+    expect(m.headline.perShare).not.toBeNull();
+    same(shown(sheet.cells.get(address(PART_COLUMN.inSum, layout.perShareRow))) as number, m.headline.perShare!);
+    same(shown(sheet.cells.get(address(PART_COLUMN.inSum, layout.differenceRow))) as number, 0);
+    same(shown(findSheet(workbook, PARTS_SHEET.cover).cells.get(`B${COVER_ROW.live}`)) as number, m.headline.perShare!);
+  });
+
+  it.each(PARTS)("%s: names and orders its sheets as the operating workbook does, and names its sources", (ticker) => {
+    const m = members.get(ticker)!;
+    const workbook = buildPartsWorkbook(partsInput(m));
+    const fourth = kindTabs("parts", m.data.context).fourth;
+    expect(workbook.sheets.map((sheet) => sheet.name)).toEqual(["Cover", "Sum of the parts", fourth, "Comps", "Precedents", "Segments", "Financials", "Notes"]);
+    const notes = [...findSheet(workbook, PARTS_SHEET.notes).cells.values()].map((cell) => String(cell.value ?? "")).join("\n");
+    expect(notes).toContain(`CIK ${m.snapshot.financials.identity.cik}`);
+    expect(notes).toContain("Risk-free rate");
+    expect(String(findSheet(workbook, PARTS_SHEET.precedents).cells.get("A4")?.value)).toMatch(/^No verified (asset manager|conglomerate) deal is saved yet/);
+  });
+});

@@ -557,5 +557,45 @@
       "to": "2026-09-30",
       "inLine": "operatingExpenses"
     }
+  },
+  {
+    "ticker": "HST",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001070750-26-000054",
+    "url": "https://www.sec.gov/Archives/edgar/data/1070750/000107075026000054/hst-20251231.htm",
+    "line": "specialDividend",
+    "value": 0.15,
+    "label": "Special dividend a share declared for the fourth quarter of 2025, beside the regular $0.20",
+    "quotes": [
+      {
+        "words": "For the fourth quarter of 2025, Host Inc. paid a regular quarterly cash dividend of $0.20 per share and a special dividend of $0.15 per share on its common stock on January 15, 2026",
+        "stated": "0.15",
+        "scale": 1
+      }
+    ],
+    "note": "The 10-K also states the year's total with it: \"declared dividends totaling $0.95 per share on its common stock, including a fourth quarter special dividend of $0.15 per share\". The fourth quarter's tagged $0.35 is the regular $0.20 and this special.",
+    "paid": "2026-01-15"
+  },
+  {
+    "ticker": "HST",
+    "fiscalYear": 2026,
+    "periodEnd": "2026-06-30",
+    "form": "10-Q",
+    "accession": "0001070750-26-000126",
+    "url": "https://www.sec.gov/Archives/edgar/data/1070750/000107075026000126/hst-20260630.htm",
+    "line": "specialDividend",
+    "value": 0.72,
+    "label": "Special dividend a share declared for the second quarter of 2026, beside the regular $0.20",
+    "quotes": [
+      {
+        "words": "authorized a second quarter cash dividend of $ 0.92 per share on its common stock, consisting of a regular quarterly cash dividend of $ 0.20 per share and a special dividend of $ 0.72 per share. The dividend was paid on July 15, 2026",
+        "stated": "0.72",
+        "scale": 1
+      }
+    ],
+    "note": "The MD&A gives the reason: the board \"approved a $0.72 special dividend in the second quarter\", distributing the taxable gain on the February 2026 sale of two Four Seasons resorts. The second quarter's tagged $0.92 is the regular $0.20 and this special.",
+    "paid": "2026-07-15"
   }
 ]
