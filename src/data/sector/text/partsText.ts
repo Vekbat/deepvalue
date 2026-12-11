@@ -14,7 +14,8 @@ export interface PartsTextFigure {
   figure: string;
   /** Null where the filing does not state the figure. */
   value: number | null;
-  unit: "USD";
+  /** Dollars, or a count of shares. */
+  unit: "USD" | "shares";
   /** The balance date the figure is at. */
   period: string;
   /** The filing's own words, as filingWords (./filingWords.ts) renders its document. */

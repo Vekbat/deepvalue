@@ -459,6 +459,23 @@ export const PARTS_SUPPLEMENTS: SupplementRule[] = [
   ),
   line(
     "ARES",
+    "_convertiblePreferredOutstanding",
+    [read("us-gaap:PreferredStockSharesOutstanding", { [CLASS]: "ares:SeriesBMandatoryConvertiblePreferredStockMember" })],
+    "Series B mandatory convertible preferred shares outstanding",
+    `30,000,000 at 2025-12-31 and 2026-09-30: ${ARES_10K} and the 10-Q for 2026-09-30 (0001628280-26-071628).`,
+    { unit: "shares" },
+  ),
+  line(
+    "ARES",
+    "_convertiblePreferredRate",
+    [read("us-gaap:PreferredStockConvertibleConversionRatio", { [CLASS]: "ares:SeriesBMandatoryConvertiblePreferredStockMember", "srt:RangeAxis": "srt:MaximumMember" })],
+    "Series B maximum conversion rate (Class A shares per preferred share)",
+    `Each converts into between 0.2717 and 0.3260 Class A shares on October 1, 2027, as the price then sets; the filing states no single count, so the ` +
+      `maximum is read, the most it can add: the 10-Q for 2026-09-30 (0001628280-26-071628).`,
+    { unit: "pure" },
+  ),
+  line(
+    "ARES",
     "sharesOutstanding",
     [
       read("us-gaap:CommonStockSharesOutstanding", { [CLASS]: "us-gaap:CommonClassAMember" }),

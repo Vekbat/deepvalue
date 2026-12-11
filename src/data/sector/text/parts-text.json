@@ -121,6 +121,28 @@
       "unit": "USD",
       "quote": "Amounts Payable to Carry Pool (1) $6,977,207 $5,875,527",
       "note": "The carried interest payable to current and former KKR employees (the carry pool) on the balance sheet's Accrued Expenses and Other Liabilities, Asset Management and Strategic Holdings ($ in thousands). Used: taken off the gross accrued carried interest of the same date."
+    },
+    {
+      "ticker": "KKR",
+      "accession": "0001404912-26-000007",
+      "document": "https://www.sec.gov/Archives/edgar/data/1404912/000140491226000007/kkr-20251231.htm",
+      "period": "2025-12-31",
+      "figure": "convertiblePreferredShares",
+      "value": 20800000,
+      "unit": "shares",
+      "quote": "converted into KKR & Co. Inc. common stock as of December 31, 2025, our Book Value would have increased by $2.5 billion and our common stock outstanding would have increased by 20.8 million shares.",
+      "note": "The common shares KKR's Series D mandatory convertible preferred stock would convert into at the date (MD&A, book value), stated to a tenth of a million. Used: counted with the shares, and the preferred is then not deducted."
+    },
+    {
+      "ticker": "KKR",
+      "accession": "0001404912-26-000034",
+      "document": "https://www.sec.gov/Archives/edgar/data/1404912/000140491226000034/kkr-20260930.htm",
+      "period": "2026-09-30",
+      "figure": "convertiblePreferredShares",
+      "value": 21400000,
+      "unit": "shares",
+      "quote": "converted into KKR & Co. Inc. common stock as of September 30, 2026, our Book Value would have increased by $2.5 billion and our common stock outstanding would have increased by 21.4 million shares.",
+      "note": "The common shares KKR's Series D mandatory convertible preferred stock would convert into at the date (MD&A, book value), stated to a tenth of a million. Used: counted with the shares, and the preferred is then not deducted."
     }
   ]
 }

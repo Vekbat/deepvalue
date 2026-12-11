@@ -108,6 +108,31 @@ describe("parts supplements: cited rules", () => {
     expect(rule("BX", "corporateDebt").why).toMatch(/tax receivable agreements \(2,076.2m/);
   });
 
+  it("reads Ares's mandatory convertible as its shares outstanding and its maximum conversion rate (30m x 0.3260 = 9.78m)", () => {
+    const series = { [CLASS]: "ares:SeriesBMandatoryConvertiblePreferredStockMember" };
+    const facts = [
+      fact("us-gaap:PreferredStockSharesOutstanding", 30_000_000, series, "shares"),
+      fact("us-gaap:PreferredStockConvertibleConversionRatio", 0.2717, { ...series, "srt:RangeAxis": "srt:MinimumMember" }, "pure"),
+      fact("us-gaap:PreferredStockConvertibleConversionRatio", 0.326, { ...series, "srt:RangeAxis": "srt:MaximumMember" }, "pure"),
+    ];
+    const outstanding = only(ruleValues(rule("ARES", "_convertiblePreferredOutstanding"), filing(facts)));
+    const rate = only(ruleValues(rule("ARES", "_convertiblePreferredRate"), filing(facts)));
+    expect([outstanding, rate]).toEqual([30_000_000, 0.326]);
+    const lines = partsLines(
+      { _convertiblePreferredOutstanding: reported(outstanding, "PreferredStockSharesOutstanding"), _convertiblePreferredRate: reported(rate, "PreferredStockConvertibleConversionRatio") },
+      context,
+    );
+    expect(lines.convertiblePreferredShares!.value).toBeCloseTo(9_780_000, 0);
+  });
+
+  it("takes KKR's mandatory convertible as the shares its filings state it converts into (20.8m at 2025-12-31, 21.4m at 2026-09-30)", () => {
+    expect(withStatedLines("KKR", "2025-12-31", {}, context).lines.convertiblePreferredShares!.value).toBe(20_800_000);
+    const q3 = withStatedLines("KKR", "2026-09-30", {}, context).lines.convertiblePreferredShares!;
+    expect(q3.value).toBe(21_400_000);
+    expect((q3.source as { formula: string }).formula).toMatch(/21.4 million shares.*0001404912-26-000034/);
+    expect(withStatedLines("APO", "2026-09-30", {}, context).lines.convertiblePreferredShares).toBeUndefined();
+  });
+
   it("splits KKR's Asset Management into fee-related earnings and the rest of its operating earnings (834.7m)", () => {
     const am = { ...OPERATING, [SEGMENT]: "kkr:AssetManagementSegmentMember" };
     const facts = [year("kkr:OperatingIncomeLossNetOfTaxAndNoncontrollingInterest", 4_548_984_000, am), year("kkr:FeeRelatedIncomeLoss", 3_714_313_000, am)];

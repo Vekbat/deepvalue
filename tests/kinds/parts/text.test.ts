@@ -34,7 +34,10 @@ describe("parts text figures", () => {
         expect(entry.note, entry.figure).toMatch(/states no .*Left empty, not estimated\.$/);
         continue;
       }
-      const stated = [grouped(entry.value / 1e3), grouped(entry.value / 1e6)].some((figure) => entry.quote.includes(`$${figure}`));
+      const stated =
+        entry.unit === "shares"
+          ? entry.quote.includes(`${(entry.value / 1e6).toFixed(1)} million shares`)
+          : [grouped(entry.value / 1e3), grouped(entry.value / 1e6)].some((figure) => entry.quote.includes(`$${figure}`));
       expect(stated, `${entry.ticker} ${entry.figure}`).toBe(true);
     }
   });

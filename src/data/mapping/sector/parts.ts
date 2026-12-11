@@ -59,6 +59,10 @@ export const PARTS_RULES: LineRule[] = [
   rule("balance", "ownedInsurerBook", []),
   rule("balance", "cashAndTreasuries", []),
   rule("balance", "insuranceOtherInvestments", []),
+  rule("balance", "convertiblePreferredShares", [], { unit: "shares" }),
+  // A mandatory convertible's shares outstanding and its maximum conversion rate, where the filer tags those and not the shares it converts into (Ares).
+  rule("balance", "_convertiblePreferredOutstanding", [], { unit: "shares" }),
+  rule("balance", "_convertiblePreferredRate", [], { unit: "pure" }),
   // Berkshire's two share classes, for its count in Class B equivalents.
   rule("balance", "_classAShares", [], { unit: "shares" }),
   rule("balance", "_classBShares", [], { unit: "shares" }),
@@ -107,11 +111,24 @@ export function partsLines(lines: SectorLinesRead, context: Pick<SectorContext, 
       `Class A shares × ${CLASS_B_PER_A} + Class B shares (CommonStockSharesOutstanding by class): the count in Class B equivalents`,
     );
   }
+  // A mandatory convertible's common shares, where the filer tags its shares and its conversion rates (Ares): at the
+  // maximum rate, the most it can convert into (the rate falls as the share price rises; the filing states no single count).
+  const convertible = get("_convertiblePreferredOutstanding");
+  const rate = get("_convertiblePreferredRate");
+  if (!out.convertiblePreferredShares && convertible && rate) {
+    out.convertiblePreferredShares = context.derived(
+      convertible.value * rate.value,
+      `Mandatory convertible preferred shares outstanding ${convertible.value.toLocaleString("en-US")} × the maximum conversion rate ${rate.value} (PreferredStockConvertibleConversionRatio, srt:MaximumMember): the most common shares they convert into`,
+    );
+  }
   return out;
 }
 
 const sumOf = (entries: PartsTextFigure[]): number => entries.reduce((sum, entry) => sum + entry.value!, 0);
 const filingsOf = (entries: PartsTextFigure[]): string => [...new Set(entries.map((entry) => entry.accession))].join(", ");
+
+/** Lines a filing may state in words only, taken as stated at the date stated (data/sector/text/parts-text.json). */
+const STATED_LINES = ["convertiblePreferredShares"];
 
 /** Companies whose own investments hold their accrued carried interest, which the filings state apart only in text. */
 const PARTS_CARRY_IN_INVESTMENTS = new Set(["KKR"]);
@@ -129,6 +146,9 @@ export function withStatedLines(ticker: string, date: string, lines: SectorLines
   const unsplit: string[] = [];
   const gross = partsTextAt(ticker, "grossAccruedCarriedInterest", date);
   const pool = partsTextAt(ticker, "carryPoolPayable", date);
+  for (const entry of STATED_LINES.flatMap((line) => partsTextAt(ticker, line, date).filter((e) => e.figure === line))) {
+    out[entry.figure] = context.derived(entry.value!, `As the filing states it at ${date}: "${entry.quote}" (${entry.accession})`);
+  }
   if (!PARTS_CARRY_IN_INVESTMENTS.has(ticker.toUpperCase())) return { lines: out, unsplit };
   if (gross.length && pool.length) {
     const g = sumOf(gross);
@@ -166,6 +186,7 @@ const CARRIED = [
   "ownedInsurerBook",
   "cashAndTreasuries",
   "insuranceOtherInvestments",
+  "convertiblePreferredShares",
 ] as const;
 
 export function partsSector(context: SectorContext): SectorBlockOf<"parts"> | undefined {

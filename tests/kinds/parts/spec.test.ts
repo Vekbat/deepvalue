@@ -352,6 +352,21 @@ describe("the checks", () => {
   });
 });
 
+describe("a mandatory convertible preferred", () => {
+  it("is counted as the shares it converts into and not deducted, with a note", () => {
+    const company = bxCompany();
+    const statement = latestOf(company);
+    const before = run(bxCompany(), null, bare("BX", MANAGER)).results.valuation.bridge;
+    statement.preferredStock = madeUp(2_500);
+    statement.convertiblePreferredShares = { value: 21_400_000, source: { kind: "derived", formula: "Made up for the test" } };
+    const { defaults, results } = run(company, null, bare("BX", MANAGER));
+    const b = results.valuation.bridge;
+    expect(b.preferred).toBe(0);
+    expect(b.shares).toBeCloseTo(before.shares! + 21_400_000, 0);
+    expect(defaults.notes.join(" ")).toMatch(/The preferred \(2,500m\) is a mandatory convertible: it is counted as the 21.4m common shares it converts into, not deducted/);
+  });
+});
+
 describe("fallbacks and gaps", () => {
   it("falls back to the base balance sheet's debt and cash, and to the common shares, with notes", () => {
     const company = bxCompany();

@@ -332,7 +332,8 @@ export type ExtraPartsLine =
   | "ownedInsurerBook"
   | "listedHoldingsCost"
   | "cashAndTreasuries"
-  | "insuranceOtherInvestments";
+  | "insuranceOtherInvestments"
+  | "convertiblePreferredShares";
 
 const asSourced = (value: unknown): SourcedValue | null =>
   value && typeof value === "object" && typeof (value as SourcedValue).value === "number" ? (value as SourcedValue) : null;
@@ -569,7 +570,16 @@ export function partsPlan(company: CompanyFinancials, family: PartsFamily): Part
       );
     }
   }
-  const preferred = lineOf(statement, "preferredStock") ?? base("preferredStock");
+  let preferred = lineOf(statement, "preferredStock") ?? base("preferredStock");
+  // A mandatory convertible is counted as the common shares it converts into, as the filing states them, not deducted.
+  const converted = lineOf(statement, "convertiblePreferredShares");
+  if (converted && preferred) {
+    bridgeNotes.push(
+      `The preferred (${(preferred.value / 1e6).toLocaleString("en-US", { maximumFractionDigits: 1 })}m) is a mandatory convertible: it is counted as the ` +
+        `${(converted.value / 1e6).toLocaleString("en-US", { maximumFractionDigits: 2 })}m common shares it converts into, not deducted.`,
+    );
+    preferred = derivedValue(0, "The mandatory convertible preferred is counted as the shares it converts into, not deducted");
+  }
   let noncontrollingInterests = lineOf(statement, "noncontrollingInterests");
   if (!noncontrollingInterests && family === "conglomerate") {
     noncontrollingInterests = base("minorityInterest");
@@ -587,6 +597,7 @@ export function partsPlan(company: CompanyFinancials, family: PartsFamily): Part
   const shares = [
     ...(common ? [{ label: family === "conglomerate" ? "Class B equivalent shares" : "Common shares", figure: common }] : []),
     ...(units ? [{ label: "Units exchangeable one for one", figure: units }] : []),
+    ...(converted ? [{ label: "Mandatory convertible preferred, as converted", figure: converted }] : []),
   ];
 
   const feeEarningsYears = (block?.annual ?? [])
