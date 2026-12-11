@@ -2187,7 +2187,7 @@
    "sic": "6022",
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1995-03-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:34:27.482Z",
@@ -2232,7 +2232,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "The default value is 0.50x the share price, outside 0.5x to 2x: the default ROTCE of 33.1% fading to 16.8% against the 45.1% the price implies at a 9.8% cost of equity."
   },
   {
    "ticker": "BR",
