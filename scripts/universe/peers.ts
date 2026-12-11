@@ -3,7 +3,8 @@
  *
  *   npm run universe:peers                 propose and write src/data/universe/peers.json
  *   npm run universe:peers -- --review DIR also write one file per GICS sector into DIR, for review
- *   npm run universe:peers -- --apply FILE merge reviewed sets (JSON list of {ticker, peers, group, note}) and write
+ *   npm run universe:peers -- --apply FILE merge reviewed sets (JSON list of {ticker, peers, group, note}) and write;
+ *                                          a reviewed set is kept as reviewed, up to eight peers (a proposal has six)
  *
  * The rule: companies in the same GICS sub-industry, closest in revenue first;
  * where those are fewer than five, the nearest SIC codes within the same GICS
@@ -29,8 +30,36 @@ export interface PeerSet {
   note?: string;
 }
 
+/** A proposed set's size. */
 const TARGET = 6;
 const MINIMUM = 4;
+/** A reviewed set is kept as the reviewer gave it, up to the 5 to 8 peers the review brief allows. */
+export const REVIEWED_MAX = 8;
+
+/** A reviewer's set, as `--apply` reads it. */
+export interface ReviewedSet {
+  ticker: string;
+  peers: string[];
+  group?: string;
+  note?: string;
+}
+
+/**
+ * Merges reviewed sets into the peer sets, each as reviewed (in its order, up to REVIEWED_MAX), keeping only peers
+ * with saved figures. A set left with fewer than MINIMUM usable peers is not applied. Returns the tickers left out.
+ */
+export function applyReviewed(sets: Record<string, PeerSet>, reviewed: ReviewedSet[], subIndustryOf: Map<string, string>): string[] {
+  const leftOut: string[] = [];
+  for (const r of reviewed) {
+    const valid = r.peers.map((t) => t.toUpperCase()).filter((t) => subIndustryOf.has(t) && t !== r.ticker);
+    if (valid.length < MINIMUM || !subIndustryOf.has(r.ticker)) {
+      leftOut.push(`${r.ticker} (${valid.length} usable peers)`);
+      continue;
+    }
+    sets[r.ticker] = { group: r.group ?? sets[r.ticker]?.group ?? subIndustryOf.get(r.ticker)!, tickers: valid.slice(0, REVIEWED_MAX), basis: "reviewed", ...(r.note ? { note: r.note } : {}) };
+  }
+  return leftOut;
+}
 
 interface Candidate {
   ticker: string;
@@ -103,18 +132,10 @@ async function main(): Promise<void> {
   }
 
   if (applyFile) {
-    const reviewed = JSON.parse(await readFile(applyFile, "utf8")) as { ticker: string; peers: string[]; group?: string; note?: string }[];
-    let applied = 0;
-    for (const r of reviewed) {
-      const valid = r.peers.map((t) => t.toUpperCase()).filter((t) => byTicker.has(t) && t !== r.ticker);
-      if (valid.length < MINIMUM || !byTicker.has(r.ticker)) {
-        console.log(`  ${r.ticker}: reviewed set left out (${valid.length} usable peers)`);
-        continue;
-      }
-      sets[r.ticker] = { group: r.group ?? sets[r.ticker]?.group ?? byTicker.get(r.ticker)!.subIndustry, tickers: valid.slice(0, TARGET), basis: "reviewed", ...(r.note ? { note: r.note } : {}) };
-      applied += 1;
-    }
-    console.log(`${applied} reviewed sets applied`);
+    const reviewed = JSON.parse(await readFile(applyFile, "utf8")) as ReviewedSet[];
+    const leftOut = applyReviewed(sets, reviewed, new Map(all.map((c) => [c.ticker, c.subIndustry])));
+    for (const entry of leftOut) console.log(`  reviewed set left out: ${entry}`);
+    console.log(`${reviewed.length - leftOut.length} reviewed sets applied`);
   } else {
     for (const subject of all) {
       if (STARTING_PEERS[subject.ticker]) continue;
