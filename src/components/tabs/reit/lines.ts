@@ -266,3 +266,39 @@ export function reitLineRows(company: CompanyFinancials, periods: ReitPeriodRead
   const kept = rows.filter((row) => !(OPTIONAL.has(row.key) && row.cells?.every((cell) => cell?.value === null)));
   return kept.filter((row, i) => row.cells || kept[i + 1]?.cells);
 }
+
+// ── The base statements as a REIT carries them ──────────────────────────────
+
+/**
+ * Lines of the shared statements a REIT's own statements do not carry, or that would read against the REIT lines: a
+ * REIT files no cost of revenue, gross profit or inventory and no classified (current) balance sheet; the shared EBITDA
+ * (operating income + all D&A) is not the EBITDA for real estate the Cap rate tab uses; free cash flow is replaced by
+ * FFO and AFFO.
+ */
+export const NOT_A_REIT_STATEMENT_LINE = {
+  income: new Set(["costOfRevenue", "grossProfit", "grossMargin", "researchAndDevelopmentExpenses", "ebitda", "ebitdaMargin"]),
+  balance: new Set(["inventory", "otherCurrentAssets", "totalCurrentAssets", "otherCurrentLiabilities", "totalCurrentLiabilities"]),
+  cashFlow: new Set(["freeCashFlow"]),
+};
+
+/** In plain words, the lines left out of a REIT's base statements, for the page and the workbook to say so. */
+export const NOT_A_REIT_STATEMENT_WORDS =
+  "cost of revenue and gross profit, EBITDA and its margin (the Cap rate tab uses EBITDA for real estate), current assets and liabilities, inventory, and free cash flow (FFO and AFFO stand in its place)";
+
+/** Shared lines renamed so they do not read against the REIT lines above them. */
+const REIT_STATEMENT_LABEL: Record<string, string> = {
+  revenue: "Total revenue (rental revenue and all other)",
+  capitalExpenditure: "Capital expenditure, all (AFFO takes off only the recurring part)",
+};
+
+/** A base statement's rows as a REIT carries them: the operating-company lines taken out, any band left empty after them, two lines renamed. */
+export function reitStatementRows<Row extends { key: string; label: string; cells?: unknown }>(rows: Row[], statement: keyof typeof NOT_A_REIT_STATEMENT_LINE): Row[] {
+  const kept = rows.filter((row) => !row.cells || !NOT_A_REIT_STATEMENT_LINE[statement].has(row.key));
+  return kept
+    .filter((row, i) => row.cells !== undefined || kept[i + 1]?.cells !== undefined)
+    .map((row) => (row.cells && REIT_STATEMENT_LABEL[row.key] ? { ...row, label: REIT_STATEMENT_LABEL[row.key]! } : row));
+}
+
+/** A filing warning about a line the REIT statements leave out: not shown, since the line is not. */
+export const isOmittedLineWarning = (warning: { code: string; line?: string | null }): boolean =>
+  warning.code === "line-missing" && !!warning.line && Object.values(NOT_A_REIT_STATEMENT_LINE).some((lines) => lines.has(warning.line!));

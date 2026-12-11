@@ -8,6 +8,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { buildFootballField, METHOD_ORDER, type ValuationMethod } from "@/engines/football/engine";
 import { percent, perShare, priceAttribution, priceName } from "@/workspace/format";
 import type { ViewId } from "../kinds";
+import { isOmittedLineWarning } from "./lines";
 import { keyFigureRows, METHOD_COLUMNS, methodRows } from "./overviewTables";
 import { useReit } from "./useReit";
 
@@ -61,7 +62,8 @@ export function ReitOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
   const checks = spec.outputChecks(results, quote);
   const failed = checks.filter((check) => !check.ok);
   const review = coverage?.state === "covered-with-review" ? coverage.review : null;
-  const warnings = company.warnings.filter((warning) => warning.severity === "warning");
+  // A warning about a line the REIT statements leave out (cost of revenue, current totals) is not shown, as the line is not.
+  const warnings = company.warnings.filter((warning) => warning.severity === "warning" && !isOmittedLineWarning(warning));
   const infos = company.warnings.filter((warning) => warning.severity === "info" && !warning.code.endsWith("-not-possible"));
   const caveatCount = (review ? 1 : 0) + (head.fellBack ? 1 : 0) + failed.length + warnings.length + notes.length + infos.length;
 

@@ -8,7 +8,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { annotate, caveatsFor, type ExhibitNote } from "@/workspace/caveats";
 import { longDate, moneyUnit, percent, perShare } from "@/workspace/format";
 import { statementTables } from "@/workspace/tables/statements";
-import { reitLineColumns, reitLineRows } from "./lines";
+import { NOT_A_REIT_STATEMENT_WORDS, reitLineColumns, reitLineRows, reitStatementRows } from "./lines";
 import { reitPeriods, type ReitPeriodView } from "./periods";
 import { useReit } from "./useReit";
 
@@ -24,7 +24,14 @@ export function ReitFinancials() {
   const statements = useMemo(() => {
     const caveats = caveatsFor(company, []);
     const built = statementTables(company, view, caveats);
-    return { columns: built.columns, income: annotate([built.income], caveats), balance: annotate([built.balance], caveats), cashFlow: annotate([built.cashFlow], caveats) };
+    // A REIT's statements carry no cost of revenue, current totals or free cash flow, and the shared EBITDA is not the
+    // REIT's: those lines are left out before the notes are drawn, so no note is kept for a line that is not shown.
+    return {
+      columns: built.columns,
+      income: annotate([reitStatementRows(built.income, "income")], caveats),
+      balance: annotate([reitStatementRows(built.balance, "balance")], caveats),
+      cashFlow: annotate([reitStatementRows(built.cashFlow, "cashFlow")], caveats),
+    };
   }, [company, view]);
 
   const retrieved = longDate(company.source.retrievedAt.slice(0, 10));
@@ -50,7 +57,7 @@ export function ReitFinancials() {
   const first = annual[0]?.revenue?.value ?? null;
   const last = annual.at(-1)?.revenue?.value ?? null;
   const growth = first !== null && last !== null && first > 0 && last > 0 && annual.length > 1 ? (last / first) ** (1 / (annual.length - 1)) - 1 : null;
-  const incomeTitle = growth !== null ? `Revenue ${growth >= 0 ? "grew" : "fell"} ${percent(Math.abs(growth))} a year from FY${annual[0]!.fiscalYear} to FY${annual.at(-1)!.fiscalYear}` : "Income statement";
+  const incomeTitle = growth !== null ? `Total revenue ${growth >= 0 ? "grew" : "fell"} ${percent(Math.abs(growth))} a year from FY${annual[0]!.fiscalYear} to FY${annual.at(-1)!.fiscalYear}` : "Income statement";
   const leverage = results.valuation.capRate.leverage.debtToGrossAssets;
   const balanceTitle = leverage !== null ? `Debt is ${percent(leverage, 0)} of gross assets (before depreciation) at the latest balance sheet` : "Balance sheet";
   const flows = company.ltm.cashFlowStatement ?? company.annual.cashFlowStatements.at(-1) ?? null;
@@ -97,7 +104,12 @@ export function ReitFinancials() {
           </>
         )}
       </Exhibit>
-      <Exhibit title={incomeTitle} notes={breakable(statements.income.notes)} source={sourceLine}>
+      <Exhibit
+        title={incomeTitle}
+        description={`The three statements as filed, with the lines a REIT does not carry left out: ${NOT_A_REIT_STATEMENT_WORDS}.`}
+        notes={breakable(statements.income.notes)}
+        source={sourceLine}
+      >
         <Sheet startAtEnd id={`income-${view}`} caption="Income statement" unit={moneyUnit()} columns={statements.columns} rows={statements.income.tables[0]!} />
       </Exhibit>
       <Exhibit title={balanceTitle} notes={breakable(statements.balance.notes)} source={sourceLine}>

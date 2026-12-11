@@ -9,6 +9,11 @@ import { universeEntry } from "@/data/universe";
 import { reitSpec } from "@/workspace/kinds/reit";
 import type { KindContext, KindPeerFigures } from "@/workspace/kinds/types";
 import { isMemoFigure, memoRows, memoWords } from "@/components/tabs/reit/overviewTables";
+import { isOmittedLineWarning, NOT_A_REIT_STATEMENT_LINE, reitStatementRows } from "@/components/tabs/reit/lines";
+import { buildReitWorkbook, REIT_SHEET } from "@/export/kinds/reit";
+import { findSheet, shown } from "@/export/model";
+import { caveatsFor } from "@/workspace/caveats";
+import { statementTables } from "@/workspace/tables/statements";
 
 const SAVED = (peerFile as unknown as { companies: Record<string, KindPeerFigures> }).companies;
 const TICKERS = Object.keys(SAVED).sort();
@@ -69,5 +74,26 @@ describe("the REIT memo", () => {
     const spg = await openReit("SPG");
     const spgRows = memoRows(reitSpec.memoFacts(spg.results, spg.company, spg.quote), spg.results.valuation.multiples).flatMap((group) => group.rows);
     expect(spgRows.find((row) => row.label === "Price to FFO")!.cells![0]!.display).toMatch(/x$/);
+  });
+});
+
+describe("the REIT base statements", () => {
+  it.each(TICKERS)("%s: carry only a REIT's lines, on the page and in the workbook, with no band left empty", async (ticker) => {
+    const { company, quote, defaults, results } = await openReit(ticker);
+    const built = statementTables(company, "annual", caveatsFor(company, []));
+    for (const statement of ["income", "balance", "cashFlow"] as const) {
+      const rows = reitStatementRows(built[statement], statement);
+      for (const row of rows) if (row.cells) expect(NOT_A_REIT_STATEMENT_LINE[statement].has(row.key)).toBe(false);
+      rows.forEach((row, i) => {
+        if (!row.cells) expect(rows[i + 1]?.cells).toBeDefined();
+      });
+    }
+    expect(reitStatementRows(built.income, "income").find((row) => row.key === "revenue")?.label).toMatch(/^Total revenue/);
+    const workbook = buildReitWorkbook({ company, quote, results, notes: defaults.notes, generatedOn: "2026-12-11", savedData: true });
+    const labels = [...findSheet(workbook, REIT_SHEET.financials).cells.entries()].filter(([at]) => /^A\d+$/.test(at)).map(([, cell]) => String(shown(cell)));
+    expect(labels.some((label) => label.startsWith("Total revenue (rental revenue and all other)"))).toBe(true);
+    for (const omitted of ["Cost of revenue", "EBITDA margin", "Total current assets", "Total current liabilities", "Free cash flow"]) expect(labels.some((label) => label === omitted || label.startsWith(`${omitted} `))).toBe(false);
+    const notes = [...findSheet(workbook, REIT_SHEET.notes).cells.values()].map((cell) => String(shown(cell)));
+    for (const warning of company.warnings.filter(isOmittedLineWarning)) expect(notes).not.toContain(warning.message);
   });
 });

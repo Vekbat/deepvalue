@@ -10,14 +10,16 @@
 
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
-import { buildStatementsSheet, label, section, title, writeTable } from "@/export/build";
+import { label, section, title, writeTable } from "@/export/build";
 import { evaluateWorkbook } from "@/export/formulas";
 import { address, columnLetter, createSheet, setFormula, setValue, type CellRole, type SheetModel, type WorkbookModel } from "@/export/model";
 import { CAP_RATE_STEP, CAP_RATE_STEPS, GROWTH_STEP } from "@/engines/reit";
-import { reitLineColumns, reitLineRows } from "@/components/tabs/reit/lines";
+import { isOmittedLineWarning, NOT_A_REIT_STATEMENT_WORDS, reitLineColumns, reitLineRows, reitStatementRows } from "@/components/tabs/reit/lines";
 import { reitPeriods } from "@/components/tabs/reit/periods";
 import type { ReitResults } from "@/workspace/kinds/reit";
+import { annotate, caveatsFor } from "@/workspace/caveats";
 import { moneyUnit, setDisplayCurrency } from "@/workspace/format";
+import { statementTables } from "@/workspace/tables/statements";
 
 export interface ReitWorkbookInput {
   company: CompanyFinancials;
@@ -263,7 +265,7 @@ function buildCover(input: ReitWorkbookInput): SheetModel {
   for (const line of [
     `${REIT_SHEET.nav}: the net asset value from NOI to per share, the implied cap rate, NAV by cap rate and NOI growth, and the FFO dividend discount. Formulas.`,
     `${REIT_SHEET.lines}: NOI, the FFO and AFFO bridges, dividends and shares, by period. Values.`,
-    `${REIT_SHEET.financials}: the three statements from SEC filings. Values.`,
+    `${REIT_SHEET.financials}: the three statements from SEC filings, without the lines a REIT does not carry. Values.`,
     `${REIT_SHEET.notes}: what to know about this company's figures.`,
   ]) {
     setValue(sheet, `A${row}`, line, { role: "label" });
@@ -300,7 +302,7 @@ function buildNotesSheet(input: ReitWorkbookInput): SheetModel {
   row += 2;
   section(sheet, row, "What to know about this company's figures", 1);
   row += 1;
-  for (const note of [...input.company.warnings.filter((warning) => !warning.code.endsWith("-not-possible")).map((warning) => warning.message), ...input.notes]) {
+  for (const note of [...input.company.warnings.filter((warning) => !warning.code.endsWith("-not-possible") && !isOmittedLineWarning(warning)).map((warning) => warning.message), ...input.notes]) {
     setValue(sheet, `A${row}`, note, { role: "note", wrap: true });
     row += 1;
   }
@@ -309,12 +311,31 @@ function buildNotesSheet(input: ReitWorkbookInput): SheetModel {
   return sheet;
 }
 
+/** The three statements as the page shows them: the lines a REIT does not carry are left out, as on the Financials tab. */
+function buildStatements(company: CompanyFinancials): SheetModel {
+  const caveats = caveatsFor(company, []);
+  const tables = statementTables(company, "annual", caveats);
+  const sheet = createSheet(REIT_SHEET.financials, [46, ...new Array<number>(tables.columns.length).fill(13)]);
+  sheet.frozen = { rows: 0, columns: 1 };
+  title(sheet, `Financial statements: ${company.identity.name}`, `${moneyUnit()}. Green is read from an SEC filing, italic is derived from the filings. Left out, as a REIT does not carry them: ${NOT_A_REIT_STATEMENT_WORDS}.`);
+  let row = 4;
+  for (const [heading, rows, statement] of [
+    ["Income statement", tables.income, "income"],
+    ["Balance sheet", tables.balance, "balance"],
+    ["Cash flow statement", tables.cashFlow, "cashFlow"],
+  ] as const) {
+    const marked = annotate([reitStatementRows(rows, statement)], caveats);
+    row = writeTable(sheet, row, heading, moneyUnit(), { columns: tables.columns, rows: marked.tables[0]! }, marked.notes);
+  }
+  return sheet;
+}
+
 /** The REIT's workbook, every formula evaluated. */
 export function buildReitWorkbook(input: ReitWorkbookInput): WorkbookModel {
   setDisplayCurrency(input.company.currency);
   return evaluateWorkbook({
     title: `${input.company.identity.name} valuation`,
-    sheets: [buildCover(input), buildNavSheet(input), buildLinesSheet(input), buildStatementsSheet(input.company, REIT_SHEET.financials), buildNotesSheet(input)],
+    sheets: [buildCover(input), buildNavSheet(input), buildLinesSheet(input), buildStatements(input.company), buildNotesSheet(input)],
   });
 }
 
