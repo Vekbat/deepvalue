@@ -89,6 +89,18 @@ describe("bank lines: derivations", () => {
     expect(out.netChargeOffs?.value).toBe(7 * M);
   });
 
+  it("deducts goodwill and intangibles filed only as one total, and only where neither part is tagged", () => {
+    // Rocket's 10-Q for 30 September 2025 (0001805284-25-000136): IntangibleAssetsNetIncludingGoodwill 3,282.9m only.
+    const total = bankLines(period({ _goodwillAndIntangibles: 3282.9 * M, preferredStock: 0 }, { equity: 8852 * M }), context);
+    expect(total.goodwill?.value).toBe(3282.9 * M);
+    expect(total.tangibleCommonEquity!.value / M).toBeCloseTo(8852 - 3282.9, 6);
+    expect(formula(total.tangibleCommonEquity)).toContain("filed as one total");
+    expect(formula(total.tangibleCommonEquity)).not.toContain("taken as none");
+    const parts = bankLines(period({ _goodwillAndIntangibles: 3282.9 * M, goodwill: 3000 * M, preferredStock: 0 }, { equity: 8852 * M }), context);
+    expect(parts.goodwill?.value).toBe(3000 * M);
+    expect(parts.tangibleCommonEquity?.value).toBe(5852 * M);
+  });
+
   it("works out the third of CET1, risk-weighted assets and the ratio from the other two", () => {
     const out = bankLines(period({ cet1Capital: 36081 * M, cet1Ratio: 0.304 }), context);
     expect(out.riskWeightedAssets!.value / M).toBeCloseTo(36081 / 0.304, 0);

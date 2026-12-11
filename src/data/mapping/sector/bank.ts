@@ -111,6 +111,8 @@ export const BANK_RULES: LineRule[] = [
   rule("balance", "intangibleAssets", ["IntangibleAssetsNetExcludingGoodwill", "OtherIntangibleAssetsNet"]),
   helper("balance", "_finiteIntangibles", ["FiniteLivedIntangibleAssetsNet"]),
   helper("balance", "_indefiniteIntangibles", ["IndefiniteLivedIntangibleAssetsExcludingGoodwill"]),
+  // Goodwill and other intangibles as one total, where a filing gives neither apart (Rocket's 2025 10-Qs).
+  helper("balance", "_goodwillAndIntangibles", ["IntangibleAssetsNetIncludingGoodwill"]),
   // Regulatory capital, the parent on the standardised approach. The parent's figures carry a legal-entity or
   // approach dimension in most filings, so cited rules (sectorSupplements/bank.ts) read them; the plain tags are the
   // filer's own undimensioned figure (Citizens, Huntington, Morgan Stanley, Capital One, BNY).
@@ -247,6 +249,10 @@ export function bankLines(period: BankPeriod, context: Pick<SectorContext, "deri
     else out.intangibleAssets = finite ?? indefinite;
   }
 
+  // Goodwill and other intangibles filed only as one total: the total stands as goodwill, the intangibles in it.
+  const combined = !out.goodwill && !out.intangibleAssets ? get("_goodwillAndIntangibles") : null;
+  if (combined) out.goodwill = d(combined.value, "Goodwill and other intangible assets, filed only as one total (IntangibleAssetsNetIncludingGoodwill)");
+
   // Common equity and tangible common equity.
   const equity = balance?.totalStockholdersEquity ?? null;
   if (equity && out.preferredStock) {
@@ -257,7 +263,9 @@ export function bankLines(period: BankPeriod, context: Pick<SectorContext, "deri
     const missing = [!out.goodwill && "goodwill", !out.intangibleAssets && "other intangible assets"].filter(Boolean);
     out.tangibleCommonEquity = d(
       out.commonEquity.value - (out.goodwill?.value ?? 0) - (out.intangibleAssets?.value ?? 0),
-      `Common equity − goodwill − other intangible assets (mortgage servicing rights not deducted)${missing.length ? `; no ${missing.join(" or ")} tagged, taken as none` : ""}`,
+      combined
+        ? "Common equity − goodwill and other intangible assets (filed as one total, IntangibleAssetsNetIncludingGoodwill; mortgage servicing rights not deducted)"
+        : `Common equity − goodwill − other intangible assets (mortgage servicing rights not deducted)${missing.length ? `; no ${missing.join(" or ")} tagged, taken as none` : ""}`,
     );
   }
 
