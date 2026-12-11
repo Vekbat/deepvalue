@@ -140,8 +140,17 @@ export function methodWords(part: Part): string {
 /** The parts the sum leaves out because a figure is not filed (never counted as zero). */
 export const unvaluedParts = (results: PartsResults): Part[] => results.valuation.parts.filter((part) => part.included && part.value === null);
 
+/** Parts out of the sum with nothing filed to value them on (KKR's Global Atlantic): valued at nothing, and the value excludes them. */
+export const nothingParts = (results: PartsResults): Part[] => results.valuation.parts.filter((part) => !part.included && part.metric === null);
+
 /** The parts the reader has taken out of the sum. */
-export const excludedParts = (results: PartsResults): Part[] => results.valuation.parts.filter((part) => !part.included);
+export const excludedParts = (results: PartsResults): Part[] => results.valuation.parts.filter((part) => !part.included && part.metric !== null);
+
+/** ", excluding Global Atlantic (valued at nothing)" where a part is out of the sum for want of any figure; else "". */
+export const excludingWords = (results: PartsResults): string => {
+  const nothing = nothingParts(results);
+  return nothing.length ? `, excluding ${listed(results.excluded.length ? results.excluded.map((x) => x.name) : nothing.map((part) => part.label))} (valued at nothing)` : "";
+};
 
 /** The headline sentence of the overview, from the results. */
 export function valueTitle(results: PartsResults, name: string, quote: MarketQuote | null): string {
@@ -149,7 +158,7 @@ export function valueTitle(results: PartsResults, name: string, quote: MarketQuo
   if (!finite(value)) return `${name} cannot be valued as the sum of its parts from its filings`;
   const price = quote && finite(quote.price) && quote.price > 0 ? quote.price : null;
   const unvalued = unvaluedParts(results);
-  const lead = `${name}'s parts add to ${perShare(value)} a share${unvalued.length ? `, before ${listed(unvalued.map((part) => part.label))}` : ""}`;
+  const lead = `${name}'s parts add to ${perShare(value)} a share${excludingWords(results)}${unvalued.length ? `, before ${listed(unvalued.map((part) => part.label))}` : ""}`;
   if (price === null) return `${lead}, in a range of ${perShare(results.headline.low)} to ${perShare(results.headline.high)}`;
   const gap = value / price - 1;
   const priceWords = quote!.manual ? "share price entered" : "market price";

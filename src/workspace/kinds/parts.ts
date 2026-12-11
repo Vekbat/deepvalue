@@ -604,6 +604,34 @@ export function partsPlan(company: CompanyFinancials, family: PartsFamily): Part
 const pct = (value: number | null | undefined, digits = 1): string => (finite(value) ? `${(value * 100).toFixed(digits)}%` : "n/a");
 const times = (value: number | null | undefined, digits = 2): string => (finite(value) ? `${value.toFixed(digits)}x` : "n/a");
 
+const millionsWords = (value: number): string => `${(value / 1e6).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}m`;
+
+/** An owned insurer's own name, from a segment named for it: "Insurance (Global Atlantic)" → "Global Atlantic". */
+export const insurerName = (label: string): string => /\(([^)]+)\)/.exec(label)?.[1] ?? label;
+
+/**
+ * The owned insurers left out of the sum because nothing states their book (KKR's Global Atlantic), with what the
+ * filings say about their size: the company's own book value, which includes its net investment in them (a text
+ * figure), and their segment's earnings. Never a floor: the rest of the sum is not a lower bound.
+ */
+export function excludedInsurers(plan: PartsPlan, ticker: string, included: (id: string) => boolean): { name: string; note: string }[] {
+  return plan.parts
+    .filter((p) => p.role === "ownedInsurer" && !p.metric && !included(p.id))
+    .map((p) => {
+      const book = partsTextFor(ticker, "bookValue");
+      const earnings = plan.segments.find((s) => s.valuedIn === p.id)?.earnings ?? null;
+      const name = insurerName(p.label);
+      const sizes = [
+        book?.value ? `${ticker}'s book value, which includes its net investment in ${name}, is ${millionsWords(book.value)} at ${book.period} (10-K ${book.accession}, MD&A, non-GAAP)` : null,
+        earnings ? `${name}'s operating earnings (its segment's measure) are ${millionsWords(earnings.value)} over ${plan.latest?.label ?? "the latest period"}` : null,
+      ].filter(Boolean);
+      return {
+        name,
+        note: `The value excludes ${name}, valued at nothing: ${ticker}'s filings state no book value for it, so it is left out of the sum rather than estimated. The sum is not a floor (${name} is worth more than nothing; other parts may be worth less than shown).${sizes.length ? ` For its size: ${sizes.join("; ")}.` : ""}`,
+      };
+    });
+}
+
 /** A part's starting multiple, haircut and tax rate, and the note that says where each came from. */
 export function partDefault(plan: PartPlan, context: KindContext | null): { settings: PartSettings; note: string } {
   const settings: PartSettings = { id: plan.id, label: plan.label, role: plan.role, method: plan.method, included: true, multiple: null, haircut: null, taxRate: null };
@@ -622,6 +650,11 @@ export function partDefault(plan: PartPlan, context: KindContext | null): { sett
     if (plan.role === "ownedInsurer") note += ` The basis is the insurer kind's for a life insurer (${equityBasisFor("life") === "bookExAoci" ? "book excluding AOCI" : "book"}).`;
   } else if (plan.method === "bookMultiple") {
     settings.multiple = 1;
+  }
+  if (plan.role === "ownedInsurer" && !plan.metric) {
+    // Nothing to value it on (KKR's Global Atlantic): shown, left out of the sum, valued at nothing, and the headline says so.
+    settings.included = false;
+    note += ` Left out of the sum, valued at nothing: the value excludes ${insurerName(plan.label)}.`;
   }
   if (plan.role === "performanceFees") settings.haircut = PERFORMANCE_FEE_HAIRCUT;
   if (plan.role === "listedEquities") {
@@ -663,6 +696,7 @@ function partsDefaults(company: CompanyFinancials, quote: MarketQuote | null, co
   });
   if (!plan.statement) notes.push("The filings give no segment lines yet: there are no parts to value.");
   notes.push(...plan.bridgeNotes);
+  notes.push(...excludedInsurers(plan, ticker, (id) => parts.find((p) => p.id === id)?.included !== false).map((x) => x.note));
 
   let feeLbo: FeeLboSettings | null = null;
   if (family === "altManager") {
@@ -875,6 +909,8 @@ export interface PartsResults {
   feeLbo: PartsFeeLbo | null;
   /** What the share price implies for the lead setting; null without a price, a share count or a part it moves. */
   priceImplied: PartsPriceImplied | null;
+  /** Owned insurers left out of the sum, valued at nothing, because no filing states their book; with what states their size. */
+  excluded: { name: string; note: string }[];
   headline: KindHeadline;
   notes: string[];
 }
@@ -972,7 +1008,10 @@ function evaluateParts(company: CompanyFinancials, quote: MarketQuote | null, se
   const reconciledTo = lineOf(plan.statement, "reconciledTo");
   const reconciliation = { sumOfSegments, segmentTotal, reconciledTo, gap: sumOfSegments !== null && segmentTotal ? sumOfSegments - segmentTotal.value : null };
 
-  const unvaluedText = valuation.complete ? "" : ` (leaves out ${valuation.unvalued.join(", ")})`;
+  const excluded = excludedInsurers(plan, ticker, (id) => valuation.parts.find((p) => p.id === id)?.included !== false);
+  notes.push(...excluded.map((x) => x.note));
+  const excludedText = excluded.length ? `, excludes ${excluded.map((x) => x.name).join(" and ")} (valued at nothing)` : "";
+  const unvaluedText = `${excludedText}${valuation.complete ? "" : ` (leaves out ${valuation.unvalued.join(", ")})`}`;
   return {
     ticker,
     family: settings.family,
@@ -991,6 +1030,7 @@ function evaluateParts(company: CompanyFinancials, quote: MarketQuote | null, se
     own,
     feeLbo: settings.feeLbo ? feeLboOf(plan, settings.feeLbo, valuation) : null,
     priceImplied: priceImpliedOf(plan, valuation, price),
+    excluded,
     headline: { perShare: valuation.bridge.perShare, method: `Sum of the parts${unvaluedText}`, low: range.low, high: range.high },
     notes,
   };
@@ -1149,6 +1189,7 @@ function partsMemoFacts(results: PartsResults): KindMemoFact[] {
     },
     { group: "Valuation", label: "Sum of the parts", value: money(b.sumOfParts), source: model(b.steps[0]!.formula) },
     { group: "Valuation", label: "Equity value", value: money(b.equityValue), source: model("Sum of the parts − corporate debt − preferred − noncontrolling interests + corporate cash") },
+    ...results.excluded.map((x): KindMemoFact => ({ group: "Valuation", label: `Excludes ${x.name}`, value: "Valued at nothing", source: model(x.note) })),
   ];
   for (const part of valuation.parts) {
     if (!part.included) continue;

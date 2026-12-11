@@ -9,7 +9,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { useKindState } from "@/components/workspace/KindProvider";
 import type { PartsSettings } from "@/workspace/kinds/parts";
 import { moneyUnit, multiple, percent, perShare } from "@/workspace/format";
-import { billions, capitalize, excludedParts, listed, possessive, unvaluedParts } from "./cells";
+import { billions, capitalize, excludedParts, excludingWords, listed, nothingParts, possessive, unvaluedParts } from "./cells";
 import { crossCheckRows, IMPLIED_COLUMNS } from "./tables";
 import { axisText, bridgeRows, gridTable, IMPLIED_PRICE_COLUMNS, impliedRows, lowerLabel, PARTS_COLUMNS, partsTableRows, SUMMARY_COLUMN, withPart } from "./valueTables";
 import { priceLine, useParts, usePartsEdit } from "./useParts";
@@ -50,14 +50,16 @@ export function PartsValue() {
   const price = results.price;
   const unvalued = unvaluedParts(results);
   const excluded = excludedParts(results);
+  const nothing = nothingParts(results);
+  const excluding = excludingWords(results);
   const leadTitle =
     value === null
       ? results.valuation.parts.length === 0
         ? `${possessive(name)} filings give no parts to value`
         : `The parts add to ${billions(b.equityValue)} of equity, but no share count is filed to put it per share`
       : price !== null
-        ? `The parts add to ${perShare(value)} a share, ${percent(Math.abs(value / price - 1), 0)} ${value >= price ? "above" : "below"} the ${perShare(price)} ${quote?.manual ? "share price entered" : "market price"}`
-        : `The parts add to ${perShare(value)} a share`;
+        ? `The parts add to ${perShare(value)} a share${excluding}, ${percent(Math.abs(value / price - 1), 0)} ${value >= price ? "above" : "below"} the ${perShare(price)} ${quote?.manual ? "share price entered" : "market price"}`
+        : `The parts add to ${perShare(value)} a share${excluding}`;
   const modelSource = `Source: model output on the settings shown; each metric opens the filing it is read from. Amounts in ${moneyUnit().replace(" in ", " ")}.`;
   const assumptionsSource = `Source: the company's filings for each part's metric and the bridge; the peers' saved figures for each multiple (see the Comps tab); the settings shown. ${sources.demoFinancials ? "Saved data." : ""}`.trim();
 
@@ -104,6 +106,13 @@ export function PartsValue() {
           <div className="mb-3 max-w-[78ch]">
             <Notice tone="warning">
               {capitalize(listed(unvalued.map((part) => part.label)))} {unvalued.length === 1 ? "is" : "are"} shown as not valued: {unvalued.length === 1 ? "its metric is" : "their metrics are"} not filed, and the notes say what the 10-K does state. The sum leaves {unvalued.length === 1 ? "it" : "them"} out; {unvalued.length === 1 ? "it is" : "they are"} never counted as zero.
+            </Notice>
+          </div>
+        )}
+        {nothing.length > 0 && (
+          <div className="mb-3 max-w-[78ch]">
+            <Notice tone="warning">
+              {capitalize(listed(nothing.map((part) => part.label)))} {nothing.length === 1 ? "is" : "are"} valued at nothing: no filing states a figure to value {nothing.length === 1 ? "it" : "them"} on, so the value excludes {nothing.length === 1 ? "it" : "them"} rather than estimate. The sum is not a floor; the notes give what the filings say of {nothing.length === 1 ? "its" : "their"} size.
             </Notice>
           </div>
         )}

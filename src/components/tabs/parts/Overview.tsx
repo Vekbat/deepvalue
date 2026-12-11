@@ -11,7 +11,7 @@ import type { PartsResults } from "@/workspace/kinds/parts";
 import type { KindSpec } from "@/workspace/kinds/types";
 import { perShare, percent } from "@/workspace/format";
 import type { ViewId } from "../kinds";
-import { billions, capitalize, listed, modelCell, possessive, unvaluedParts, valueTitle } from "./cells";
+import { billions, capitalize, listed, modelCell, nothingParts, possessive, unvaluedParts, valueTitle } from "./cells";
 import { GLANCE_COLUMNS, glanceRows, marketRows } from "./tables";
 import { filingsLine, priceLine, useParts } from "./useParts";
 
@@ -114,7 +114,14 @@ export function PartsOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
         {unvalued.length > 0 && (
           <div className="mb-3 max-w-[78ch]">
             <Notice tone="warning">
-              {capitalize(listed(unvalued.map((part) => part.label)))} {unvalued.length === 1 ? "is" : "are"} not valued: {unvalued.length === 1 ? "its figure is" : "their figures are"} not filed. The sum leaves {unvalued.length === 1 ? "it" : "them"} out rather than count {unvalued.length === 1 ? "it" : "them"} as zero, so {perShare(results.headline.perShare)} a share is a floor, not the whole company.
+              {capitalize(listed(unvalued.map((part) => part.label)))} {unvalued.length === 1 ? "is" : "are"} not valued: {unvalued.length === 1 ? "its figure is" : "their figures are"} not filed. The sum leaves {unvalued.length === 1 ? "it" : "them"} out rather than count {unvalued.length === 1 ? "it" : "them"} as zero, so {perShare(results.headline.perShare)} a share is not the whole company.
+            </Notice>
+          </div>
+        )}
+        {nothingParts(results).length > 0 && (
+          <div className="mb-3 max-w-[78ch]">
+            <Notice tone="warning">
+              The value excludes {listed(results.excluded.map((x) => x.name))}, valued at nothing: no filing states a figure to value it on, so it is left out rather than estimated. The sum is not a floor; the notes give what the filings say of its size.
             </Notice>
           </div>
         )}

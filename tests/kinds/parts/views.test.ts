@@ -98,12 +98,15 @@ describe("every parts company's tables", () => {
     expect(valueTitle(results, company.identity.name, quote)).toMatch(/a share/);
   });
 
-  it("show a part with no filed figure as not valued, never as zero", () => {
+  it("show a part with no filed figure as not valued, never as zero (KKR's Global Atlantic, ticked back into the sum)", () => {
     const kkr = byTicker("KKR");
-    const unvalued = kkr.results.valuation.parts.filter((part) => part.included && part.value === null);
-    expect(unvalued.length).toBe(2);
-    const table = partsTableRows(kkr.results, kkr.defaults.settings, {}, undefined).rows;
-    const glance = glanceRows(kkr.results);
+    const settings = structuredClone(kkr.defaults.settings);
+    settings.parts = settings.parts.map((part) => (part.id === "insurance" ? { ...part, included: true } : part));
+    const results = revalue(kkr, settings);
+    const unvalued = results.valuation.parts.filter((part) => part.included && part.value === null);
+    expect(unvalued.map((part) => part.id)).toContain("insurance");
+    const table = partsTableRows(results, settings, {}, undefined).rows;
+    const glance = glanceRows(results);
     for (const part of unvalued) {
       for (const rows of [table, glance]) {
         const row = rows.find((r) => r.key === part.id)!;
@@ -114,6 +117,25 @@ describe("every parts company's tables", () => {
         expect(row.cells!.filter((cell) => cell && cell.value === 0)).toEqual([]);
       }
     }
+  });
+
+  it("value KKR's Global Atlantic at nothing, out of the sum, and say the value excludes it (never a floor)", () => {
+    const kkr = byTicker("KKR");
+    const insurer = kkr.results.valuation.parts.find((part) => part.id === "insurance")!;
+    expect(insurer.included).toBe(false);
+    expect(kkr.results.headline.method).toContain("excludes Global Atlantic (valued at nothing)");
+    expect(kkr.results.headline.method).not.toMatch(/floor/i);
+    expect(valueTitle(kkr.results, "KKR", kkr.snapshot.quote)).toContain("excluding Global Atlantic (valued at nothing)");
+    const note = kkr.results.notes.find((n) => n.startsWith("The value excludes Global Atlantic"))!;
+    expect(note).toContain("33,050.5");
+    expect(note).toContain("0001404912-26-000007");
+    expect(note).toMatch(/operating earnings \(its segment.s measure\) are [\d,.]+m/);
+    expect(note).toContain("not a floor");
+    for (const rows of [partsTableRows(kkr.results, kkr.defaults.settings, {}, undefined).rows, glanceRows(kkr.results)]) {
+      const cell = rows.find((r) => r.key === "insurance")!.cells!.find((c) => c?.text === "Valued at nothing" || c?.display === "Valued at nothing");
+      expect(cell).toBeDefined();
+    }
+    expect(kkr.data.context.ticker).toBe("KKR");
   });
 
   it("name each part's method", () => {

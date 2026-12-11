@@ -249,6 +249,7 @@ export function partMissing(part: Part, note?: string): string {
 
 /** A part's value in millions: the figure, "Not valued" with the reason, or "Left out" where the reader took it out. */
 export function partValueCell(part: Part, note?: string): SheetCell {
+  if (!part.included && part.metric === null) return wordsCell("Valued at nothing", `${part.label} is out of the sum: no filing states a figure to value it on, so the value excludes it rather than estimate it. It is worth more than nothing, so the sum is not a floor.${note ? ` ${note}` : ""}`);
   if (!part.included) return wordsCell("Left out", `${part.label} is taken out of the sum on the Sum of the parts tab.${part.value !== null ? ` On its settings it would add ${Math.round(part.value / MILLION).toLocaleString("en-US")} million.` : ""}`);
   if (part.value === null) return { value: null, kind: "millions", display: "Not valued", source: { kind: "missing", reason: partMissing(part, note) } };
   return { value: part.value / MILLION, kind: "millions", decimals: 0, source: partValueSource(part) };

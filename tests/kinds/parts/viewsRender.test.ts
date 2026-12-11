@@ -39,15 +39,15 @@ describe("the parts views render", () => {
     errors.mockRestore();
   });
 
-  it("show KKR's Global Atlantic and carry as not valued, with the reason, on the overview and the sum of the parts", async () => {
-    const { data, results } = await partsCase("KKR");
-    const unvalued = results.valuation.parts.filter((part) => part.included && part.value === null);
-    expect(unvalued.map((part) => part.id).sort()).toEqual(["insurance", "performanceFees"]);
+  it("show KKR's Global Atlantic valued at nothing, with the reason, on the overview and the sum of the parts", async () => {
+    const { data } = await partsCase("KKR");
     for (const view of ["overview", "dcf"] as const) {
       const text = page(data, view);
-      for (const part of unvalued) expect(text, `${view}: ${part.label}`).toMatch(new RegExp(`${part.label.replace(/[()]/g, ".")}[^$]{0,80}Not valued`));
-      expect(text).toContain("never counted as zero");
+      expect(text, view).toContain("excluding Global Atlantic (valued at nothing)");
+      expect(text, view).toMatch(/Insurance .Global Atlantic.[^$]{0,80}Valued at nothing/);
+      expect(text, view).not.toMatch(/\bfloor of\b|is a floor/i);
     }
+    expect(page(data, "dcf")).toContain("The sum is not a floor");
   });
 
   it("give Berkshire its holdings and float on the fourth tab, and the managers a fee business LBO", async () => {
