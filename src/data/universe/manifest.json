@@ -2026,10 +2026,10 @@
    "sic": "6211",
    "group": "Asset Management & Custody Banks",
    "gicsSector": "Financials",
-   "state": "covered-with-notes",
+   "state": "covered",
    "addedToIndex": "2011-04-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T04:38:17.288Z",
+   "capturedAt": "2026-12-11T08:46:37.787Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2039,8 +2039,7 @@
      "pass": true
     },
     "balance": {
-     "pass": false,
-     "detail": "FY2025 does not balance"
+     "pass": true
     },
     "keyLines": {
      "pass": true
@@ -9113,7 +9112,7 @@
    "state": "covered",
    "addedToIndex": "2008-09-22",
    "fiscalYearEnd": "0102",
-   "capturedAt": "2026-12-09T11:23:53.644Z",
+   "capturedAt": "2026-12-11T08:46:37.843Z",
    "flags": [],
    "gates": {
     "history": {
