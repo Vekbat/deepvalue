@@ -23,6 +23,7 @@ import { writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import type { KindDeal, KindDealQuote } from "../../src/data/precedents/kinds/types";
 import { EdgarClient } from "../../src/data/providers/edgar/client";
+import { isTransportError, mayWrite, savedDeals, type BuildDeps } from "./guard";
 import { plain } from "../capture-precedents";
 
 const PATH = fileURLToPath(new URL("../../src/data/precedents/kinds/reit.json", import.meta.url));
@@ -445,7 +446,7 @@ interface Hit {
 }
 
 /** Confirms with EDGAR full-text search that the filing is the target's own proxy, as recorded. */
-async function confirmFiling(client: EdgarClient, candidate: ReitCandidate): Promise<void> {
+async function confirmFiling(client: Pick<EdgarClient, "getJson">, candidate: ReitCandidate): Promise<void> {
   const { cik, accession, form, filed } = candidate.filing;
   const query = new URLSearchParams({ q: '"merger agreement"', ciks: cik, forms: form, dateRange: "custom", startdt: filed, enddt: filed });
   const body = await client.getJson<{ hits: { hits: Hit[] } }>(`https://efts.sec.gov/LATEST/search-index?${query}`, FOREVER);
@@ -513,12 +514,17 @@ export function checkCandidate(candidate: ReitCandidate, text: string): KindDeal
   };
 }
 
-async function main(): Promise<void> {
-  const contactEmail = process.env.SEC_CONTACT_EMAIL;
-  if (!contactEmail) throw new Error("Set SEC_CONTACT_EMAIL in .env.local first.");
-  const client = new EdgarClient({ contactEmail, cacheDir: process.env.EDGAR_CACHE_DIR });
+export async function main(deps: BuildDeps = {}): Promise<void> {
+  let client = deps.client;
+  if (!client) {
+    const contactEmail = process.env.SEC_CONTACT_EMAIL;
+    if (!contactEmail) throw new Error("Set SEC_CONTACT_EMAIL in .env.local first.");
+    client = new EdgarClient({ contactEmail, cacheDir: process.env.EDGAR_CACHE_DIR });
+  }
+  const path = deps.path ?? PATH;
   const findingsAt = process.argv.indexOf("--findings");
-  const findingsPath = findingsAt > 0 ? process.argv[findingsAt + 1] : undefined;
+  const findingsPath = deps.findingsPath ?? (findingsAt > 0 ? process.argv[findingsAt + 1] : undefined);
+  const transport: string[] = [];
 
   const deals: KindDeal[] = [];
   const dropped = DROPPED.map((entry) => ({ ...entry }));
@@ -533,13 +539,20 @@ async function main(): Promise<void> {
       console.log(`kept  ${label.padEnd(58)} cap ${figure("capRate", 100, "%").padStart(6)}  P/FFO ${figure("priceToFfo").padStart(6)}  P/NAV ${figure("priceToNav").padStart(6)}`);
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
+      // The SEC not answering says nothing about the deal: stop, and write nothing (see guard.ts).
+      if (isTransportError(error)) {
+        transport.push(`${label}: ${reason}`);
+        console.log(`fail  ${label}: ${reason}`);
+        break;
+      }
       dropped.push({ target: candidate.target, acquirer: candidate.acquirer, announced: candidate.announced, filing: candidate.filing.url, reason });
       console.log(`drop  ${label}: ${reason}`);
     }
   }
 
   deals.sort((a, b) => b.announced.localeCompare(a.announced));
-  await writeFile(PATH, JSON.stringify(deals, null, 1) + "\n");
+  if (!mayWrite({ saved: await savedDeals(path), deals, dropped, transport })) return;
+  await writeFile(path, JSON.stringify(deals, null, 1) + "\n");
   console.log(`\n${deals.length} deals kept, ${dropped.length} dropped.`);
   if (findingsPath) {
     const byTarget = new Map(CANDIDATES.map((entry) => [entry.target, entry]));

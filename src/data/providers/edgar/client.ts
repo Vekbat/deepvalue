@@ -35,6 +35,14 @@ const defaultSleep = (ms: number): Promise<void> => new Promise((resolve) => set
 
 const FETCH_TIMEOUT_MS = 20_000;
 
+/** The SEC answered 404: the address has nothing, which is not the service failing. Still an unavailable-data error to callers that do not tell the two apart. */
+export class EdgarNotFoundError extends ProviderUnavailableError {
+  constructor(url: string) {
+    super(`The SEC has no data at ${url}.`);
+    this.name = "EdgarNotFoundError";
+  }
+}
+
 export class EdgarClient {
   private readonly userAgent: string;
   private readonly cacheDir: string;
@@ -127,7 +135,7 @@ export class EdgarClient {
       lastStatus = response.status;
 
       if (response.status === 404) {
-        throw new ProviderUnavailableError(`The SEC has no data at ${url}.`);
+        throw new EdgarNotFoundError(url);
       }
 
       const retryable = response.status === 403 || response.status === 429 || response.status >= 500;

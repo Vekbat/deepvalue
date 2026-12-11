@@ -50,7 +50,7 @@ export interface ReviewedSet {
 /**
  * Merges reviewed sets into the peer sets, each as reviewed (in its order, up to REVIEWED_MAX), keeping only peers
  * with saved figures: a saved company (`subIndustryOf`) or a saved outside peer (`outsidePeers`, the tickers in
- * src/data/demo/peers.json). A set left with fewer than MINIMUM usable peers is not applied. Returns the tickers left out.
+ * src/data/demo/peers.json). Tickers are upper-cased and each peer counts once. A set left with fewer than MINIMUM usable peers is not applied. Returns the tickers left out.
  */
 export function applyReviewed(
   sets: Record<string, PeerSet>,
@@ -60,12 +60,14 @@ export function applyReviewed(
 ): string[] {
   const leftOut: string[] = [];
   for (const r of reviewed) {
-    const valid = r.peers.map((t) => t.toUpperCase()).filter((t) => (subIndustryOf.has(t) || outsidePeers.has(t)) && t !== r.ticker);
-    if (valid.length < MINIMUM || !subIndustryOf.has(r.ticker)) {
-      leftOut.push(`${r.ticker} (${valid.length} usable peers)`);
+    const subject = r.ticker.toUpperCase();
+    // Each peer once, in the reviewer's order: a repeated ticker is one peer, not several.
+    const valid = [...new Set(r.peers.map((t) => t.toUpperCase()))].filter((t) => (subIndustryOf.has(t) || outsidePeers.has(t)) && t !== subject);
+    if (valid.length < MINIMUM || !subIndustryOf.has(subject)) {
+      leftOut.push(`${subject} (${valid.length} usable peers)`);
       continue;
     }
-    sets[r.ticker] = { group: r.group ?? sets[r.ticker]?.group ?? subIndustryOf.get(r.ticker)!, tickers: valid.slice(0, REVIEWED_MAX), basis: "reviewed", ...(r.note ? { note: r.note } : {}) };
+    sets[subject] = { group: r.group ?? sets[subject]?.group ?? subIndustryOf.get(subject)!, tickers: valid.slice(0, REVIEWED_MAX), basis: "reviewed", ...(r.note ? { note: r.note } : {}) };
   }
   return leftOut;
 }

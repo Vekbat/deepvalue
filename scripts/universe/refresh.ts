@@ -129,8 +129,12 @@ export interface RefreshSummary {
   ok: boolean;
 }
 
-/** Steps that leave the data unusable when they fail: the refresh stops there and opens no pull request. */
-const CRITICAL = new Set<StepName>(["capture", "gates", "multiples", "report", "share"]);
+/**
+ * Steps that leave the data unusable when they fail: the refresh stops there and opens no pull request. The prices
+ * are one: every price is at one day's close, so a run that could not price every company (it writes nothing) must
+ * not go on to build the betas' peers, multiples and report as if it had a new day.
+ */
+export const CRITICAL = new Set<StepName>(["capture", "gates", "prices", "multiples", "report", "share"]);
 /** Newly failing data gates after the capture, beyond which the capture is taken to have broken the mapping. */
 const MAX_NEWLY_FAILING = (companies: number): number => Math.max(5, Math.ceil(companies * 0.05));
 
@@ -219,54 +223,68 @@ async function restoreStampOnly(): Promise<string[]> {
 const pct = (x: number | null): string => (x === null ? "n/a" : `${x > 0 ? "+" : ""}${(x * 100).toFixed(1)}%`);
 const money = (x: number | null): string => (x === null ? "none" : x.toFixed(2));
 
+/**
+ * Text from outside the summary's own wording (a step's error message, a failed company's reason, a figure's label)
+ * made safe to put in a Markdown table cell or list item: whitespace and line breaks become single spaces, so it
+ * stays on its line; "|" cannot end a cell; and "<" cannot open a tag (a stray "</details>" would close the pull
+ * request's own details block). The summary is a pull request's body, which a person reads and trusts.
+ */
+export const md = (text: unknown): string =>
+  String(text)
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\\/g, "\\\\")
+    .replace(/\|/g, "\\|")
+    .replace(/</g, "&lt;");
+
 /** The summary in words, for the log and a pull request's body. */
 export function summaryMarkdown(summary: RefreshSummary): string {
   const lines: string[] = [];
   const o = summary.options;
-  lines.push(`## Data refresh ${summary.started.slice(0, 10)}`, "");
-  lines.push(`${summary.ok ? "Finished" : "Stopped"}${o.only ? ` on ${o.only.join(" ")}` : " on every company"}${o.fromCache ? ", SEC responses from the cache" : ""}${o.skip.length ? `, without ${o.skip.join(", ")}` : ""}.`, "");
+  lines.push(`## Data refresh ${md(summary.started.slice(0, 10))}`, "");
+  lines.push(`${summary.ok ? "Finished" : "Stopped"}${o.only ? ` on ${md(o.only.join(" "))}` : " on every company"}${o.fromCache ? ", SEC responses from the cache" : ""}${o.skip.length ? `, without ${md(o.skip.join(", "))}` : ""}.`, "");
   lines.push("| Step | Status | Seconds | Reached |", "|---|---|---|---|");
   for (const s of summary.steps) {
     const reached = s.network === "none" ? "saved files only" : s.secResponsesFetched !== undefined ? `${s.network} (${s.secResponsesFetched} responses fetched)` : s.network;
-    lines.push(`| ${s.step} | ${s.status}${s.detail ? `: ${s.detail}` : ""} | ${s.seconds} | ${s.status === "skipped" ? "" : reached} |`);
+    lines.push(`| ${md(s.step)} | ${s.status}${s.detail ? `: ${md(s.detail)}` : ""} | ${s.seconds} | ${s.status === "skipped" ? "" : md(reached)} |`);
   }
   const c = summary.capture;
   if (c) {
     lines.push("", `**Captured ${c.captured.length}**${c.failed.length ? `, ${c.failed.length} failed` : ""}${c.checkFailed.length ? `, ${c.checkFailed.length} could not be checked` : ""}.`);
-    for (const x of c.captured) lines.push(`- ${x.ticker}: ${x.why}`);
-    for (const x of c.failed) lines.push(`- failed: ${x}`);
-    for (const x of c.splits) lines.push(`- split kept: ${x}`);
+    for (const x of c.captured) lines.push(`- ${md(x.ticker)}: ${md(x.why)}`);
+    for (const x of c.failed) lines.push(`- failed: ${md(x)}`);
+    for (const x of c.splits) lines.push(`- split kept: ${md(x)}`);
   }
   const t = summary.textFigures;
   if (t) {
     lines.push("", `**Text figures read by hand:** ${t.stale.length} of ${t.checked} stale because a newer filing exists (${t.newlyStale.length} made stale by this run).${t.stale.length ? " Re-read these from the new filing:" : ""}`);
-    for (const x of t.stale) lines.push(`- ${x.ticker} ${x.figure} (${x.file}): read for ${x.period} (${x.accession}); the company has filed for ${x.latest}${t.newlyStale.includes(x) ? " (new this run)" : ""}`);
+    for (const x of t.stale) lines.push(`- ${md(x.ticker)} ${md(x.figure)} (${md(x.file)}): read for ${md(x.period)} (${md(x.accession)}); the company has filed for ${md(x.latest)}${t.newlyStale.includes(x) ? " (new this run)" : ""}`);
   }
   if (summary.gatesAfterCapture.length) {
     lines.push("", "**Data gates after the capture:**");
-    for (const g of summary.gatesAfterCapture) lines.push(`- ${g.ticker}: ${g.newlyFailing.length ? `now fails ${g.newlyFailing.join(", ")}` : ""}${g.newlyFailing.length && g.nowPassing.length ? "; " : ""}${g.nowPassing.length ? `now passes ${g.nowPassing.join(", ")}` : ""}`);
+    for (const g of summary.gatesAfterCapture) lines.push(`- ${md(g.ticker)}: ${g.newlyFailing.length ? `now fails ${md(g.newlyFailing.join(", "))}` : ""}${g.newlyFailing.length && g.nowPassing.length ? "; " : ""}${g.nowPassing.length ? `now passes ${md(g.nowPassing.join(", "))}` : ""}`);
   }
   const p = summary.peers;
   if (p) {
-    lines.push("", `**Peers:** ${p.proposed.length} proposed where there was none${p.proposed.length ? ` (${p.proposed.join(" ")})` : ""}; ${p.reproposed.length} of the rule's own changed; ${p.needsReview.length} reviewed sets to look at again (left as they are).`);
-    for (const x of [...p.reproposed, ...p.needsReview]) lines.push(`- ${x}`);
+    lines.push("", `**Peers:** ${p.proposed.length} proposed where there was none${p.proposed.length ? ` (${md(p.proposed.join(" "))})` : ""}; ${p.reproposed.length} of the rule's own changed; ${p.needsReview.length} reviewed sets to look at again (left as they are).`);
+    for (const x of [...p.reproposed, ...p.needsReview]) lines.push(`- ${md(x)}`);
   }
   const pr = summary.prices;
-  if (pr) lines.push("", `**Prices:** ${pr.atDate} of ${pr.total} at the close of ${pr.date ?? "no date"}${pr.otherDates.length ? `; on another date (no price that day): ${pr.otherDates.join(", ")}` : ""}.`);
+  if (pr) lines.push("", `**Prices:** ${pr.atDate} of ${pr.total} at the close of ${md(pr.date ?? "no date")}${pr.otherDates.length ? `; on another date (no price that day): ${md(pr.otherDates.join(", "))}` : ""}.`);
   const b = summary.betas;
-  if (b) lines.push("", `**Betas:** ${b.changed} changed${b.largest.length ? `; largest moves ${b.largest.join(", ")}` : ""}.`);
+  if (b) lines.push("", `**Betas:** ${b.changed} changed${b.largest.length ? `; largest moves ${md(b.largest.join(", "))}` : ""}.`);
   const m = summary.moves;
   if (m) {
     lines.push("", `**States:** ${m.states.length} changed.`);
-    for (const x of m.states) lines.push(`- ${x.ticker}: ${x.from} → ${x.to}`);
+    for (const x of m.states) lines.push(`- ${md(x.ticker)}: ${md(x.from)} → ${md(x.to)}`);
     lines.push("", `**Values that moved more than ${(o.threshold * 100).toFixed(0)}%:** ${m.values.length}.`);
-    for (const x of m.values) lines.push(`- ${x.ticker} (${x.method}): ${money(x.from)} → ${money(x.to)} (${pct(x.change)})`);
-    if (m.added.length) lines.push("", `**Added:** ${m.added.join(" ")}`);
-    if (m.removed.length) lines.push("", `**No longer checked:** ${m.removed.join(" ")}`);
+    for (const x of m.values) lines.push(`- ${md(x.ticker)} (${md(x.method)}): ${money(x.from)} → ${money(x.to)} (${pct(x.change)})`);
+    if (m.added.length) lines.push("", `**Added:** ${md(m.added.join(" "))}`);
+    if (m.removed.length) lines.push("", `**No longer checked:** ${md(m.removed.join(" "))}`);
   }
   if (summary.restoredStampOnly.length) lines.push("", `Put back (only a run's stamp changed): ${summary.restoredStampOnly.length} files.`);
   lines.push("", summary.filesChanged.length ? `**Files changed: ${summary.filesChanged.length}.**` : "**No change to the saved data.**");
-  for (const f of summary.filesChanged.slice(0, 60)) lines.push(`- ${f}`);
+  for (const f of summary.filesChanged.slice(0, 60)) lines.push(`- ${md(f)}`);
   if (summary.filesChanged.length > 60) lines.push(`- … and ${summary.filesChanged.length - 60} more`);
   return `${lines.join("\n")}\n`;
 }
@@ -357,7 +375,7 @@ async function main(): Promise<void> {
     () =>
       step("prices", "Yahoo Finance", async () => {
         const code = runScript("prices.ts", [...(options.date ? ["--date", options.date] : []), ...(only.length ? ["--only", ...only] : [])]);
-        return { code, ...(code ? { detail: "saved prices kept" } : {}) };
+        return { code, ...(code ? { detail: "no price was written (the saved prices are on one date); the refresh stops here" } : {}) };
       }),
     () =>
       step("betas", "Yahoo Finance", async () => {
