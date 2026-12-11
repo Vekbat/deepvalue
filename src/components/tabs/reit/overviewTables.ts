@@ -6,14 +6,15 @@
 // by group. Pure.
 // =============================================================================
 
-import type { SheetColumn, SheetRow } from "@/components/ui/Sheet";
+import type { SheetCell, SheetColumn, SheetRow } from "@/components/ui/Sheet";
 import type { CompanyFinancials } from "@/data/model";
 import type { ValuationRange } from "@/engines/football/engine";
 import type { ReitResults } from "@/workspace/kinds/reit";
 import type { KindMemoFact } from "@/workspace/kinds/types";
 import { percent } from "@/workspace/format";
+import type { FigureSource } from "@/workspace/store";
 import { tape, term } from "@/workspace/terms";
-import { derivedCell, filedCell, filingTextCell, finite, meaningful, MILLION, missingCell, modelCell } from "./cells";
+import { derivedCell, filedCell, filingTextCell, finite, meaningful, MEANINGFUL_MULTIPLE, MILLION, missingCell, modelCell } from "./cells";
 
 const m = (value: number | null | undefined): number | null => (finite(value) ? value / MILLION : null);
 
@@ -140,22 +141,47 @@ export function keyFigureRows(results: ReitResults, company: CompanyFinancials, 
 
 export const MEMO_COLUMNS: SheetColumn[] = [{ key: "value", label: "Figure" }];
 
-/** Memo facts in their groups, as the spec gives them, each opening its source; a setting opens as an assumption. */
-export function memoRows(facts: KindMemoFact[]): { group: string; rows: SheetRow[] }[] {
+/** A memo fact longer than this, or holding a sentence, is given in words beneath the table, not set in a figure column. */
+const MEMO_FIGURE_LENGTH = 34;
+
+/** A fact that is a figure: short, opening on a number or a sign, with no sentence in it. */
+export const isMemoFigure = (fact: KindMemoFact): boolean => fact.value.length <= MEMO_FIGURE_LENGTH && /^[-−+($\d]/.test(fact.value) && !/[;.]\s/.test(fact.value);
+
+/** P/FFO or P/AFFO in the memo: above 40x it reads "not meaningful", as on the other tabs, the figure kept in its source. */
+function memoMultiple(fact: KindMemoFact, multiples: { priceToFfo: number | null; priceToAffo: number | null } | undefined): Pick<SheetCell, "value" | "display" | "source"> | null {
+  const id = fact.label.startsWith("Price to FFO") ? "priceToFfo" : fact.label.startsWith("Price to AFFO") ? "priceToAffo" : null;
+  const value = id && multiples ? multiples[id] : null;
+  if (!id || !finite(value) || value <= MEANINGFUL_MULTIPLE) return null;
+  const formula = fact.source && (fact.source.kind === "derived" || fact.source.kind === "model") ? fact.source.formula : `${fact.label}: share price ÷ the per-share figure`;
+  return { value: null, display: "not meaningful", source: { kind: "derived", formula: `${formula}. ${fact.value} is above ${MEANINGFUL_MULTIPLE}x, so it is shown as not meaningful` } };
+}
+
+/** Where a memo fact opens: its own source, else a setting's tab, else the model's words. */
+function memoSource(fact: KindMemoFact): FigureSource {
+  if (fact.source) return fact.source;
+  if (fact.group === "Assumptions") return { kind: "input", basis: `${fact.label}: a setting on the Net asset value tab.` };
+  return { kind: "entry", note: `${fact.label}, as the model states it on the settings in use.` };
+}
+
+/** The memo facts that are figures, in their groups as the spec gives them, each opening its source. */
+export function memoRows(facts: KindMemoFact[], multiples?: { priceToFfo: number | null; priceToAffo: number | null }): { group: string; rows: SheetRow[] }[] {
   const groups: { group: string; rows: SheetRow[] }[] = [];
-  for (const fact of facts) {
+  for (const fact of facts.filter(isMemoFigure)) {
     let entry = groups.find((group) => group.group === fact.group);
     if (!entry) {
       entry = { group: fact.group, rows: [] };
       groups.push(entry);
     }
-    const words = !/\d/.test(fact.value);
-    const source = fact.source ?? (words ? { kind: "model" as const, formula: `${fact.label}, from the settings and results in use` } : { kind: "input" as const, basis: `${fact.label}: a setting on the Net asset value tab.` });
-    entry.rows.push({
-      key: `${fact.group}-${fact.label}`,
-      label: fact.label,
-      cells: [words ? { value: null, kind: "number", text: fact.value, source } : { value: null, kind: "number", display: fact.value, source }],
-    });
+    const cell: SheetCell = { value: null, kind: "number", display: fact.value, source: memoSource(fact), ...memoMultiple(fact, multiples) };
+    entry.rows.push({ key: `${fact.group}-${fact.label}`, label: fact.label, cells: [cell] });
   }
   return groups;
+}
+
+/** A memo fact given in words: its key, group, label, wording and source. */
+export type MemoWording = { key: string; group: string; label: string; value: string; source: FigureSource };
+
+/** The memo facts that are sentences or words, in the order given: set left beneath the table, each opening its source. */
+export function memoWords(facts: KindMemoFact[]): MemoWording[] {
+  return facts.filter((fact) => !isMemoFigure(fact)).map((fact) => ({ key: `${fact.group}-${fact.label}`, group: fact.group, label: fact.label, value: fact.value, source: memoSource(fact) }));
 }
