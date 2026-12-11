@@ -364,6 +364,14 @@ describe("bank supplements: cited rules", () => {
     expect(ruleValues(rule("C", "provisionForCreditLosses"), filing(citi.filter((f) => !f.concept.startsWith("c:")))).size).toBe(0);
   });
 
+  // Raymond James's 10-K filed 2026-11-24 (0000720005-26-000086): the income statement's bank loan benefit of 32m; the
+  // standard total it also tags is the cash flow line with legal and regulatory matters (a 15m benefit).
+  it("reads Raymond James's bank loan provision from its income statement, not the cash flow line with legal matters", () => {
+    const year = (concept: string, millions: number) => fact(concept, millions * M, {}, "USD", "2026-09-30", "2025-10-01");
+    const facts = [year("us-gaap:ProvisionForLoanLossesExpensed", -32), year("us-gaap:ProvisionForLoanLeaseAndOtherLosses", -15)];
+    expect(only(ruleValues(rule("RJF", "provisionForCreditLosses"), filing(facts)))).toBe(-32 * M);
+  });
+
   // Northern Trust's 10-Q filed 2026-10-29 (0000073124-26-000066): intangibles by class; software is not deducted.
   it("reads Northern Trust's other intangibles by class, leaving out capitalised software", () => {
     const cls = (member: string) => ({ "us-gaap:FiniteLivedIntangibleAssetsByMajorClassAxis": member });

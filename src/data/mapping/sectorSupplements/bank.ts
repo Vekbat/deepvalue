@@ -385,6 +385,18 @@ export const BANK_SUPPLEMENTS: SupplementRule[] = [
     why: "PNC tags its income statement's provision for credit losses under its own concept; the credit-loss notes' standard concepts give only the loans' 660m and unfunded commitments' 97m, not the investment securities' 1m and other financial assets' 21m. 10-K filed 2026-02-20 (0000713676-26-000020): 779m for 2025 (789m 2024, 742m 2023); 10-Q filed 2026-11-03 (0001628280-26-069377): 590m for the nine months to 30 September 2026.",
   },
 
+  {
+    // Raymond James's ProvisionForLoanLeaseAndOtherLosses is its cash flow statement's line, which adds legal and
+    // regulatory matters to the bank loans' provision; its income statement shows the bank loans' provision alone.
+    ticker: "RJF",
+    line: "sector:provisionForCreditLosses",
+    read: [read("us-gaap:ProvisionForLoanLossesExpensed")],
+    combine: "one",
+    mode: "fill",
+    label: "Bank loan provision (benefit) for credit losses, as the income statement shows it",
+    why: "Raymond James's income statement shows 'Bank loan provision/(benefit) for credit losses' (ProvisionForLoanLossesExpensed); the standard total it also tags (ProvisionForLoanLeaseAndOtherLosses) is the cash flow statement's 'Provisions/(benefits) for credit losses and legal and regulatory matters'. 10-K filed 2026-11-24 (0000720005-26-000086): a benefit of 32m for the year to 30 September 2026 against the cash flow line's 15m benefit; 37m and 45m in fiscal 2025 and 2024.",
+  },
+
   // ── Loans ──────────────────────────────────────────────────────────────────
   {
     ticker: "WFC",
