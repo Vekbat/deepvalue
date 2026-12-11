@@ -29,7 +29,10 @@ export interface ReturnOnBook {
 
 const finite = (value: number | null | undefined): value is number => typeof value === "number" && Number.isFinite(value);
 
-/** The return on one period's average book; the opening book may be null (the closing alone is used). */
+/**
+ * The return on one period's average book; the opening book may be null (the closing alone is used). Null where the
+ * closing book, or the opening book where there is one, is not positive.
+ */
 export function returnOnAverageBook(period: BookPeriod, openingBook: number | null): ReturnOnBook {
   const closing = finite(period.book) ? period.book : null;
   const opening = finite(openingBook) ? openingBook : null;
@@ -42,7 +45,8 @@ export function returnOnAverageBook(period: BookPeriod, openingBook: number | nu
     openingBook: opening,
     closingBook: closing,
     averageBook: average,
-    returnOnBook: average !== null && average > 0 && finite(period.earnings) ? period.earnings / average : null,
+    // An average across a sign change (a book that was negative at one end) is not a base a return can be read on.
+    returnOnBook: closing !== null && closing > 0 && (opening === null || opening > 0) && finite(period.earnings) ? period.earnings / average! : null,
     basis,
   };
 }

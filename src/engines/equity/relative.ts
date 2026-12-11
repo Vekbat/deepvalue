@@ -73,6 +73,9 @@ export function multipleOnLine(points: PeerPoint[], x: number | null, actual: nu
   const fit = fitLine(points, minimum);
   if (!fit) return null;
   const fitted = fit.intercept + fit.slope * x;
+  // A line that falls as the driver rises (a higher return earning a lower multiple), or that gives no positive
+  // multiple at the company's driver, says nothing about its value: no figure, as with too few peers.
+  if (!(fit.slope > 0) || !(fitted > 0)) return null;
   return {
     fit,
     x,
