@@ -935,7 +935,7 @@
    "sic": "6798",
    "group": "Telecom Tower REITs",
    "gicsSector": "Real Estate",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2007-11-19",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:36:30.068Z",
@@ -975,12 +975,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -1342,7 +1340,7 @@
    "sic": "6798",
    "group": "Office REITs",
    "gicsSector": "Real Estate",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2017-03-20",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:36:30.893Z",
@@ -1382,12 +1380,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -2336,7 +2332,7 @@
    "sic": "6798",
    "group": "Office REITs",
    "gicsSector": "Real Estate",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2006-04-03",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:36:31.388Z",
@@ -2376,12 +2372,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -2681,12 +2675,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -3735,7 +3727,7 @@
    "sic": "6798",
    "group": "Multi-Family Residential REITs",
    "gicsSector": "Real Estate",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2022-04-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:36:31.855Z",
@@ -3775,12 +3767,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -4727,7 +4717,7 @@
    "sic": "6798",
    "group": "Data Center REITs",
    "gicsSector": "Real Estate",
-   "state": "pending",
+   "state": "covered-with-review",
    "addedToIndex": "2016-05-18",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:36:32.628Z",
@@ -4767,14 +4757,13 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
-   }
+   },
+   "review": "The headline value (EV/EBITDA against peers) is 0.31x the share price, outside 0.5x to 2x: the shares trade at 37.5x EBITDA."
   },
   {
    "ticker": "DLTR",
@@ -4819,7 +4808,7 @@
    "sic": "6798",
    "group": "Health Care REITs",
    "gicsSector": "Real Estate",
-   "state": "pending",
+   "state": "covered-with-review",
    "addedToIndex": "2008-03-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:36:33.573Z",
@@ -4859,14 +4848,13 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
-   }
+   },
+   "review": "Net asset value is 2.43x the share price, outside 0.5x to 2x: the 4.00% cap rate against the 7.19% the price implies on in-place NOI."
   },
   {
    "ticker": "DOV",
@@ -5641,7 +5629,7 @@
    "sic": "6798",
    "group": "Data Center REITs",
    "gicsSector": "Real Estate",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2015-03-20",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:36:34.024Z",
@@ -5681,12 +5669,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -5808,7 +5794,7 @@
    "sic": "6798",
    "group": "Multi-Family Residential REITs",
    "gicsSector": "Real Estate",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2014-04-02",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:36:34.589Z",
@@ -5848,12 +5834,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -6170,7 +6154,7 @@
    "sic": "6798",
    "group": "Self-Storage REITs",
    "gicsSector": "Real Estate",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2016-01-19",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:36:34.975Z",
@@ -6210,12 +6194,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -6845,7 +6827,7 @@
    "sic": "6798",
    "group": "Retail REITs",
    "gicsSector": "Real Estate",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2016-02-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:36:35.346Z",
@@ -6885,12 +6867,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -8122,7 +8102,7 @@
    "sic": "6798",
    "group": "Hotel & Resort REITs",
    "gicsSector": "Real Estate",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2007-03-20",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:36:35.642Z",
@@ -8162,12 +8142,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -8670,7 +8648,7 @@
    "sic": "6510",
    "group": "Single-Family Residential REITs",
    "gicsSector": "Real Estate",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2022-09-19",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:36:35.914Z",
@@ -8710,12 +8688,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -8839,7 +8815,7 @@
    "sic": "6798",
    "group": "Other Specialized REITs",
    "gicsSector": "Real Estate",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2009-01-06",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:36:35.968Z",
@@ -8879,12 +8855,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -9438,12 +9412,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -10331,7 +10303,7 @@
    "sic": "6798",
    "group": "Multi-Family Residential REITs",
    "gicsSector": "Real Estate",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2016-12-02",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:36:38.543Z",
@@ -10371,12 +10343,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -12114,7 +12084,7 @@
    "sic": "6798",
    "group": "Retail REITs",
    "gicsSector": "Real Estate",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2015-04-07",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:36:39.163Z",
@@ -12154,12 +12124,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -12984,7 +12952,7 @@
    "sic": "6798",
    "group": "Industrial REITs",
    "gicsSector": "Real Estate",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2003-07-17",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:36:40.272Z",
@@ -13024,12 +12992,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13331,7 +13297,7 @@
    "sic": "6798",
    "group": "Self-Storage REITs",
    "gicsSector": "Real Estate",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2005-08-19",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:36:40.661Z",
@@ -13371,12 +13337,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -13724,12 +13688,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14140,7 +14102,7 @@
    "sic": "6798",
    "group": "Telecom Tower REITs",
    "gicsSector": "Real Estate",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2017-09-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:36:42.346Z",
@@ -14180,12 +14142,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -14657,7 +14617,7 @@
    "sic": "6798",
    "group": "Retail REITs",
    "gicsSector": "Real Estate",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2002-06-26",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:36:42.879Z",
@@ -14697,12 +14657,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -16129,7 +16087,7 @@
    "sic": "6798",
    "group": "Multi-Family Residential REITs",
    "gicsSector": "Real Estate",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2016-03-07",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:36:43.550Z",
@@ -16169,12 +16127,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -16488,7 +16444,7 @@
    "sic": "6798",
    "group": "Hotel & Resort REITs",
    "gicsSector": "Real Estate",
-   "state": "pending",
+   "state": "covered-with-review",
    "addedToIndex": "2022-06-08",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:36:43.845Z",
@@ -16528,14 +16484,13 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
-   }
+   },
+   "review": "Net asset value is 3.34x the share price, outside 0.5x to 2x. One more check failed too."
   },
   {
    "ticker": "VLO",
@@ -16693,12 +16648,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -16890,7 +16843,7 @@
    "sic": "6798",
    "group": "Health Care REITs",
    "gicsSector": "Real Estate",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2009-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:36:45.672Z",
@@ -16930,12 +16883,10 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
    }
   },
@@ -17244,7 +17195,7 @@
    "sic": "6798",
    "group": "Health Care REITs",
    "gicsSector": "Real Estate",
-   "state": "pending",
+   "state": "covered-with-review",
    "addedToIndex": "2009-01-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:36:46.558Z",
@@ -17284,14 +17235,13 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
-   }
+   },
+   "review": "Net asset value is 0.49x the share price, outside 0.5x to 2x: the 5.84% cap rate against the 2.82% the price implies on in-place NOI."
   },
   {
    "ticker": "WFC",
@@ -17544,7 +17494,7 @@
    "sic": "6798",
    "group": "Timber REITs",
    "gicsSector": "Real Estate",
-   "state": "pending",
+   "state": "covered-with-review",
    "addedToIndex": "1979-10-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T06:36:46.610Z",
@@ -17584,14 +17534,13 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "model error: The reit kind is not built yet."
+     "pass": true
     },
     "price": {
-     "pass": false,
-     "detail": "no saved price"
+     "pass": true
     }
-   }
+   },
+   "review": "Net asset value is 2.13x the share price, outside 0.5x to 2x: the 4.50% cap rate against the 14.18% the price implies on in-place NOI. One more check failed too."
   },
   {
    "ticker": "WYNN",

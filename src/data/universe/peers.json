@@ -247,6 +247,18 @@
   ],
   "basis": "reviewed"
  },
+ "AMT": {
+  "group": "Telecom Tower REITs",
+  "tickers": [
+   "CCI",
+   "SBAC",
+   "DLR",
+   "WELL",
+   "O"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Telecom Tower REITs; filled from the Real Estate sector by nearest industry code and size."
+ },
  "ANET": {
   "group": "Networking equipment",
   "tickers": [
@@ -337,6 +349,18 @@
   ],
   "basis": "reviewed",
   "note": "Compared with automakers it supplies and other vehicle component makers."
+ },
+ "ARE": {
+  "group": "Office REITs",
+  "tickers": [
+   "BXP",
+   "VTR",
+   "SPG",
+   "PSA",
+   "EXR"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Office REITs; filled from the Real Estate sector by nearest industry code and size."
  },
  "ATO": {
   "group": "Gas distribution utilities",
@@ -597,6 +621,18 @@
   ],
   "basis": "reviewed"
  },
+ "BXP": {
+  "group": "Office REITs",
+  "tickers": [
+   "ARE",
+   "EXR",
+   "PSA",
+   "VTR",
+   "DOC"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Office REITs; filled from the Real Estate sector by nearest industry code and size."
+ },
  "CAH": {
   "group": "Healthcare and wholesale distributors",
   "tickers": [
@@ -653,6 +689,18 @@
   ],
   "basis": "reviewed",
   "note": "No commercial real estate services peers beyond CoStar are in the data; used outsourced services and project management companies since CBRE is mostly leasing, facilities and project management."
+ },
+ "CCI": {
+  "group": "Telecom Tower REITs",
+  "tickers": [
+   "SBAC",
+   "AMT",
+   "VMRK",
+   "KIM",
+   "IRM"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Telecom Tower REITs; filled from the Real Estate sector by nearest industry code and size."
  },
  "CCL": {
   "group": "Cruise lines",
@@ -950,6 +998,18 @@
   "basis": "reviewed",
   "note": "No listed salvage-auction peer is available; compared with online marketplaces and asset-heavy recurring-service compounders."
  },
+ "CPT": {
+  "group": "Multi-Family Residential REITs",
+  "tickers": [
+   "UDR",
+   "MAA",
+   "ESS",
+   "VMRK",
+   "FRT"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Multi-Family Residential REITs; filled from the Real Estate sector by nearest industry code and size."
+ },
  "CRH": {
   "group": "Construction materials and building products",
   "tickers": [
@@ -1213,6 +1273,18 @@
   ],
   "basis": "reviewed"
  },
+ "DLR": {
+  "group": "Data Center REITs",
+  "tickers": [
+   "EQIX",
+   "AMT",
+   "VICI",
+   "WELL",
+   "O"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Data Center REITs; filled from the Real Estate sector by nearest industry code and size."
+ },
  "DLTR": {
   "group": "Discount and mass retail",
   "tickers": [
@@ -1223,6 +1295,18 @@
    "KR"
   ],
   "basis": "reviewed"
+ },
+ "DOC": {
+  "group": "Health Care REITs",
+  "tickers": [
+   "VTR",
+   "WELL",
+   "IRM",
+   "CCI",
+   "VMRK"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Health Care REITs; filled from the Real Estate sector by nearest industry code and size."
  },
  "DOV": {
   "group": "Diversified industrial machinery",
@@ -1448,6 +1532,18 @@
   ],
   "basis": "reviewed"
  },
+ "EQIX": {
+  "group": "Data Center REITs",
+  "tickers": [
+   "DLR",
+   "VICI",
+   "SPG",
+   "ARE",
+   "AMT"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Data Center REITs; filled from the Real Estate sector by nearest industry code and size."
+ },
  "EQT": {
   "group": "Natural gas producers",
   "tickers": [
@@ -1483,6 +1579,18 @@
   ],
   "basis": "reviewed",
   "note": "Northeast, delivery-focused utilities."
+ },
+ "ESS": {
+  "group": "Multi-Family Residential REITs",
+  "tickers": [
+   "MAA",
+   "UDR",
+   "CPT",
+   "VMRK",
+   "HST"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Multi-Family Residential REITs; filled from the Real Estate sector by nearest industry code and size."
  },
  "ETN": {
   "group": "Electrical and power management equipment",
@@ -1574,6 +1682,18 @@
    "DASH"
   ],
   "basis": "reviewed"
+ },
+ "EXR": {
+  "group": "Self-Storage REITs",
+  "tickers": [
+   "PSA",
+   "VTR",
+   "BXP",
+   "ARE",
+   "DOC"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Self-Storage REITs; filled from the Real Estate sector by nearest industry code and size."
  },
  "F": {
   "group": "Automobile manufacturers",
@@ -1753,6 +1873,18 @@
    "OMC"
   ],
   "basis": "reviewed"
+ },
+ "FRT": {
+  "group": "Retail REITs",
+  "tickers": [
+   "REG",
+   "KIM",
+   "SPG",
+   "O",
+   "CPT"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Retail REITs; filled from the Real Estate sector by nearest industry code and size."
  },
  "FSLR": {
   "group": "Solar and power equipment",
@@ -2072,6 +2204,18 @@
   "basis": "reviewed",
   "note": "Dental and medical distribution has few listed peers, so large specialty distributors are included."
  },
+ "HST": {
+  "group": "Hotel & Resort REITs",
+  "tickers": [
+   "VICI",
+   "ESS",
+   "REG",
+   "MAA",
+   "SBAC"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Hotel & Resort REITs; filled from the Real Estate sector by nearest industry code and size."
+ },
  "HSY": {
   "group": "Confectionery, snacks and packaged food",
   "tickers": [
@@ -2219,6 +2363,18 @@
   ],
   "basis": "reviewed"
  },
+ "INVH": {
+  "group": "Single-Family Residential REITs",
+  "tickers": [
+   "KIM",
+   "VMRK",
+   "CCI",
+   "WY",
+   "IRM"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Single-Family Residential REITs; filled from the Real Estate sector by nearest industry code and size."
+ },
  "IP": {
   "group": "Packaging",
   "tickers": [
@@ -2251,6 +2407,18 @@
    "IEX"
   ],
   "basis": "reviewed"
+ },
+ "IRM": {
+  "group": "Other Specialized REITs",
+  "tickers": [
+   "DOC",
+   "CCI",
+   "VMRK",
+   "KIM",
+   "BXP"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Other Specialized REITs; filled from the Real Estate sector by nearest industry code and size."
  },
  "ISRG": {
   "group": "Medical devices and surgical technology",
@@ -2377,6 +2545,18 @@
   ],
   "basis": "reviewed",
   "note": "Tyson dropped as it is mainly a meat processor."
+ },
+ "KIM": {
+  "group": "Retail REITs",
+  "tickers": [
+   "REG",
+   "SPG",
+   "FRT",
+   "O",
+   "VMRK"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Retail REITs; filled from the Real Estate sector by nearest industry code and size."
  },
  "KLAC": {
   "group": "Semiconductor equipment",
@@ -2617,6 +2797,18 @@
   ],
   "basis": "reviewed",
   "note": "Visa is the only other card network; other payments companies fill the set."
+ },
+ "MAA": {
+  "group": "Multi-Family Residential REITs",
+  "tickers": [
+   "ESS",
+   "UDR",
+   "CPT",
+   "VMRK",
+   "SBAC"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Multi-Family Residential REITs; filled from the Real Estate sector by nearest industry code and size."
  },
  "MAR": {
   "group": "Hotels and lodging",
@@ -3060,6 +3252,18 @@
   ],
   "basis": "reviewed"
  },
+ "O": {
+  "group": "Retail REITs",
+  "tickers": [
+   "SPG",
+   "KIM",
+   "REG",
+   "FRT",
+   "WELL"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Retail REITs; filled from the Real Estate sector by nearest industry code and size."
+ },
  "ODFL": {
   "group": "Trucking and freight",
   "tickers": [
@@ -3273,6 +3477,18 @@
   ],
   "basis": "reviewed"
  },
+ "PLD": {
+  "group": "Industrial REITs",
+  "tickers": [
+   "O",
+   "WELL",
+   "AMT",
+   "DLR",
+   "VICI"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Industrial REITs; filled from the Real Estate sector by nearest industry code and size."
+ },
  "PLTR": {
   "group": "Enterprise data and AI software",
   "tickers": [
@@ -3351,6 +3567,18 @@
    "AEE"
   ],
   "basis": "reviewed"
+ },
+ "PSA": {
+  "group": "Self-Storage REITs",
+  "tickers": [
+   "EXR",
+   "VTR",
+   "BXP",
+   "ARE",
+   "DOC"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Self-Storage REITs; filled from the Real Estate sector by nearest industry code and size."
  },
  "PSX": {
   "group": "Refining and marketing",
@@ -3440,6 +3668,18 @@
    "TTWO"
   ],
   "basis": "reviewed"
+ },
+ "REG": {
+  "group": "Retail REITs",
+  "tickers": [
+   "FRT",
+   "KIM",
+   "SPG",
+   "O",
+   "ESS"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Retail REITs; filled from the Real Estate sector by nearest industry code and size."
  },
  "REGN": {
   "group": "Large-cap biotechnology",
@@ -3551,6 +3791,18 @@
    "DHR"
   ],
   "basis": "reviewed"
+ },
+ "SBAC": {
+  "group": "Telecom Tower REITs",
+  "tickers": [
+   "CCI",
+   "AMT",
+   "MAA",
+   "HST",
+   "ESS"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Telecom Tower REITs; filled from the Real Estate sector by nearest industry code and size."
  },
  "SHW": {
   "group": "Coatings and specialty chemicals",
@@ -3673,6 +3925,18 @@
   ],
   "basis": "reviewed",
   "note": "Compared with medical technology makers, since most of its revenue is med-surg and dental products."
+ },
+ "SPG": {
+  "group": "Retail REITs",
+  "tickers": [
+   "KIM",
+   "O",
+   "REG",
+   "FRT",
+   "EQIX"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Retail REITs; filled from the Real Estate sector by nearest industry code and size."
  },
  "SPGI": {
   "group": "Ratings and financial data",
@@ -4087,6 +4351,18 @@
   ],
   "basis": "reviewed"
  },
+ "UDR": {
+  "group": "Multi-Family Residential REITs",
+  "tickers": [
+   "CPT",
+   "MAA",
+   "ESS",
+   "VMRK",
+   "SBAC"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Multi-Family Residential REITs; filled from the Real Estate sector by nearest industry code and size."
+ },
  "UHS": {
   "group": "Hospitals and healthcare services",
   "tickers": [
@@ -4155,6 +4431,18 @@
   "basis": "reviewed",
   "note": "Veeva is cloud software for life sciences, so software companies are better peers than healthcare names."
  },
+ "VICI": {
+  "group": "Hotel & Resort REITs",
+  "tickers": [
+   "HST",
+   "EQIX",
+   "DLR",
+   "SPG",
+   "AMT"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Hotel & Resort REITs; filled from the Real Estate sector by nearest industry code and size."
+ },
  "VLO": {
   "group": "Refining and marketing",
   "tickers": [
@@ -4188,6 +4476,18 @@
   ],
   "basis": "reviewed",
   "note": "Martin Marietta and CRH are the direct peers; others are building products names."
+ },
+ "VMRK": {
+  "group": "Multi-Family Residential REITs",
+  "tickers": [
+   "ESS",
+   "MAA",
+   "UDR",
+   "CPT",
+   "KIM"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Multi-Family Residential REITs; filled from the Real Estate sector by nearest industry code and size."
  },
  "VRSK": {
   "group": "Data and risk analytics",
@@ -4245,6 +4545,18 @@
   ],
   "basis": "reviewed",
   "note": "Compared with independent power producers and utilities with nuclear fleets."
+ },
+ "VTR": {
+  "group": "Health Care REITs",
+  "tickers": [
+   "DOC",
+   "WELL",
+   "PSA",
+   "EXR",
+   "ARE"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Health Care REITs; filled from the Real Estate sector by nearest industry code and size."
  },
  "VTRS": {
   "group": "Large-cap pharmaceuticals",
@@ -4334,6 +4646,18 @@
   ],
   "basis": "reviewed"
  },
+ "WELL": {
+  "group": "Health Care REITs",
+  "tickers": [
+   "VTR",
+   "DOC",
+   "O",
+   "AMT",
+   "DLR"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Health Care REITs; filled from the Real Estate sector by nearest industry code and size."
+ },
  "WM": {
   "group": "Waste and environmental services",
   "tickers": [
@@ -4389,6 +4713,18 @@
    "ERIE"
   ],
   "basis": "reviewed"
+ },
+ "WY": {
+  "group": "Timber REITs",
+  "tickers": [
+   "KIM",
+   "VMRK",
+   "REG",
+   "CCI",
+   "ESS"
+  ],
+  "basis": "rule",
+  "note": "Fewer than five in Timber REITs; filled from the Real Estate sector by nearest industry code and size."
  },
  "WYNN": {
   "group": "Casinos and resorts",
