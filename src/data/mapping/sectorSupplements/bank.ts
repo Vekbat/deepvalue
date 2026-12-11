@@ -151,10 +151,29 @@ export const BANK_SUPPLEMENTS: SupplementRule[] = [
       riskWeightedAssets: [read(RWA, PARENT_STANDARDISED)],
       cet1Ratio: [read(RATIO, PARENT_STANDARDISED)],
     },
-    `${ENTITY_AXIS_NOTE}: Wells Fargo tags it by entity (ParentCompanyMember, SubsidiariesMember) and approach. 10-K filed 2026-02-24 (0000072971-26-000133): the company's standardised CET1 137,346m on 1,294,609m of risk-weighted assets, 10.61% (advanced 12.35% and the bank's 12.81% not used). Its requirement is not tagged as a ratio.`,
+    `${ENTITY_AXIS_NOTE}: Wells Fargo tags it by entity (ParentCompanyMember, SubsidiariesMember) and approach. 10-K filed 2026-02-24 (0000072971-26-000133): the company's standardised CET1 137,346m on 1,294,609m of risk-weighted assets, 10.61% (advanced 12.35% and the bank's 12.81% not used).`,
+  ),
+  ...capital(
+    "WFC",
+    { requiredCet1Ratio: [read("us-gaap:BankingRegulationCommonEquityTierOneRiskBasedCapitalRatioWellCapitalizedMinimum", PARENT_STANDARDISED)] },
+    `${ENTITY_AXIS_NOTE}: Wells Fargo tags its required CET1 ratio for the company on the standardised approach, the binding one, under the well-capitalised concept. 10-K filed 2026-02-24 (0000072971-26-000133), its table of regulatory capital: "Required minimum capital ratios: Common Equity Tier 1 capital 8.50 9.80", the 8.5% at 31 December 2025 being the 4.5% minimum + its 2.5% stress capital buffer (wfc:BankingRegulationStressCapitalBufferSCB) + its 1.5% G-SIB surcharge (BankingRegulationGlobalSystemicallyImportantBankGsibSurcharge), and 9.8% a year before (a 3.8% buffer).`,
   ),
 
   // ── Regional banks ─────────────────────────────────────────────────────────
+  {
+    // Fifth Third tags the two parts of its requirement for the holding company, not their sum.
+    ticker: "FITB",
+    line: "sector:requiredCet1Ratio",
+    unit: "pure",
+    read: [
+      read(RATIO, { [ENTITY]: PARENT, "srt:RangeAxis": "srt:MinimumMember" }),
+      read("us-gaap:BankingRegulationCapitalConservationBufferCapitalConservedMinimum", { [ENTITY]: PARENT }),
+    ],
+    combine: "sum",
+    mode: "fill",
+    label: LABELS.requiredCet1Ratio,
+    why: `${ENTITY_AXIS_NOTE}: Fifth Third tags the holding company's CET1 minimum (4.5%, under RangeAxis = MinimumMember) and its stress capital buffer (BankingRegulationCapitalConservationBufferCapitalConservedMinimum, 3.2%) apart, so the requirement is their sum. 10-K filed 2026-02-24 (0000035527-26-000124): "At both December 31, 2025 and 2024, the Bancorp's stress capital buffer requirement was 3.2 %", so 7.7%.`,
+  },
   ...capital(
     "USB",
     {
@@ -567,5 +586,111 @@ export const BANK_SUPPLEMENTS: SupplementRule[] = [
     mode: "fill",
     label: "Other income less retailer share arrangements",
     why: "Synchrony pays its retail partners a share of the program's economics, a reduction of revenue it shows on its own line under its own concept between net interest income and the provision; left out, pre-tax income would not add up. 10-K filed 2026-02-06 (0001601712-26-000006): other income 520m − retailer share arrangements 4,005m = −3,485m, so that 18,466m − 3,485m − 5,225m − 5,135m = 4,621m, the pre-tax income it reports (its 9,236m after retailer share arrangements and the provision checks the parts).",
+  },
+];
+
+// ── Requirements stated in the 10-K's text, not tagged ───────────────────────
+
+/** A bank's required CET1 ratio as its 10-K states it in text or a table its XBRL does not tag, with the words quoted. */
+export interface StatedRequirement {
+  ticker: string;
+  /** The date the requirement applies at (the 10-K's balance sheet date). */
+  asOf: string;
+  /** The required CET1 ratio: the 4.5% minimum + the stress capital buffer (or the 2.5% conservation buffer) + any G-SIB surcharge. */
+  ratio: number;
+  parts: { minimum: number; buffer: number; surcharge: number };
+  form: "10-K";
+  filed: string;
+  accession: string;
+  /** The filing's own words, as they appear in its text (whitespace collapsed). */
+  quote: string;
+}
+
+/**
+ * Required CET1 ratios the filings state but do not tag for the holding company (each tags at most the 4.5% minimum, or
+ * the bank's ratio, or nothing): read from the 10-K's text, the quote checked against the filing. The bank spec uses
+ * one where no requirement line is filed for the latest period at or after its date.
+ */
+export const STATED_CET1_REQUIREMENTS: StatedRequirement[] = [
+  {
+    ticker: "BNY",
+    asOf: "2025-12-31",
+    ratio: 0.085,
+    parts: { minimum: 0.045, buffer: 0.025, surcharge: 0.015 },
+    form: "10-K",
+    filed: "2026-02-25",
+    accession: "0001390777-26-000033",
+    quote: 'Standardized Approach: CET1 ratio N/A (c) 8.5 % 11.9 % [...] The stress capital buffer ("SCB") requirement is 2.5% [...] The G-SIB surcharge applicable to BNY for 2025 was 1.5%.',
+  },
+  {
+    ticker: "C",
+    asOf: "2025-12-31",
+    ratio: 0.116,
+    parts: { minimum: 0.045, buffer: 0.036, surcharge: 0.035 },
+    form: "10-K",
+    filed: "2026-02-20",
+    accession: "0000831001-26-000011",
+    quote: "GSIB surcharge 3.5 % 3.5 % 3.5 % SCB 3.6 4.1 N/A [...] CET1 Capital ratio requirement 11.6 %",
+  },
+  {
+    ticker: "COF",
+    asOf: "2025-12-31",
+    ratio: 0.09,
+    parts: { minimum: 0.045, buffer: 0.045, surcharge: 0 },
+    form: "10-K",
+    filed: "2026-02-19",
+    accession: "0000927628-26-000024",
+    quote:
+      "for CET1 capital, Tier 1 capital and total capital ratios under the stress capital buffer framework are 9.0%, 10.5% and 12.5%, respectively, for the period from October 1, 2025 through September 30, 2027",
+  },
+  {
+    ticker: "KEY",
+    asOf: "2025-12-31",
+    ratio: 0.077,
+    parts: { minimum: 0.045, buffer: 0.032, surcharge: 0 },
+    form: "10-K",
+    filed: "2026-02-23",
+    accession: "0001628280-26-010546",
+    quote: "Common Equity Tier 1 4.50 % 3.20 % 7.70 %",
+  },
+  {
+    ticker: "NTRS",
+    asOf: "2025-12-31",
+    ratio: 0.07,
+    parts: { minimum: 0.045, buffer: 0.025, surcharge: 0 },
+    form: "10-K",
+    filed: "2026-02-24",
+    accession: "0000073124-26-000016",
+    quote: "resulted in Northern Trust's stress capital buffer and effective Common Equity Tier 1 capital ratio minimum requirement remaining constant at 2.5% and 7.0%, respectively",
+  },
+  {
+    ticker: "PNC",
+    asOf: "2025-12-31",
+    ratio: 0.07,
+    parts: { minimum: 0.045, buffer: 0.025, surcharge: 0 },
+    form: "10-K",
+    filed: "2026-02-20",
+    accession: "0000713676-26-000020",
+    quote: "PNC's SCB for the four-quarter period beginning October 1, 2025 is 2.5%. [...] PNC and PNC Bank must maintain a CET1 capital ratio of at least 7.0%",
+  },
+  {
+    ticker: "SYF",
+    asOf: "2025-12-31",
+    ratio: 0.07,
+    parts: { minimum: 0.045, buffer: 0.025, surcharge: 0 },
+    form: "10-K",
+    filed: "2026-02-06",
+    accession: "0001601712-26-000006",
+    quote: "a common equity Tier 1 capital to risk-weighted assets ratio of at least 7% (the minimum of 4.5% plus a stress capital buffer of 2.5%)",
+  },
+  {
+    ticker: "TFC",
+    asOf: "2025-12-31",
+    ratio: 0.07,
+    parts: { minimum: 0.045, buffer: 0.025, surcharge: 0 },
+    form: "10-K",
+    filed: "2026-02-24",
+    accession: "0000092230-26-000030",
+    quote: "CET1 4.5 % NA 6.5 % 7.0 % [...] Reflects an SCB requirement of 2.5%",
   },
 ];

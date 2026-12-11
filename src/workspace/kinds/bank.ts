@@ -13,6 +13,7 @@ import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
 import { amount, sectorOf, type SectorBlockOf, type SectorStatement } from "@/data/sector";
 import {
+  capitalAdded,
   capitalAgainstTarget,
   capitalTarget,
   chargeOffHistory,
@@ -44,7 +45,7 @@ import {
   type ValueGrid,
 } from "@/engines/equity";
 import type { ValuationRange } from "@/engines/football/engine";
-import { CARD_BALANCES } from "@/data/mapping/sectorSupplements/bank";
+import { CARD_BALANCES, STATED_CET1_REQUIREMENTS } from "@/data/mapping/sectorSupplements/bank";
 import { figureSource } from "@/workspace/tables/statements";
 import { costOfEquity as capm } from "./shared";
 import type { KindCheck, KindContext, KindDefaults, KindFilingFigure, KindHeadline, KindMemoFact, KindMultiple, KindShareFigures, KindSpec } from "./types";
@@ -168,6 +169,12 @@ export const GRID_STEPS = 2;
  * 9.3%, below the 10 to 11% bank desks use, and a bank's leverage and size argue for a floor above the app's 8%.
  */
 export const BANK_COST_OF_EQUITY_FLOOR = 0.095;
+/**
+ * Brokers whose binding capital limit is leverage, not CET1 (K10 fix 3): Schwab and Raymond James are bank holding
+ * companies held well above their CET1 requirement by the Tier 1 leverage ratio; Interactive Brokers and Robinhood are
+ * broker-dealers under net capital rules. Their CET1 target is the 10% floor.
+ */
+const LEVERAGE_BINDS = new Set(["SCHW", "RJF", "IBKR", "HOOD"]);
 /** Statutory federal rate, where the filings give no effective rate. */
 const DEFAULT_TAX_RATE = 0.21;
 
@@ -253,6 +260,8 @@ export interface BankFigures {
   riskWeightedAssets: number | null;
   cet1Ratio: number | null;
   requiredCet1Ratio: number | null;
+  /** Where the requirement comes from: the filings' XBRL (the rule's tag), or the 10-K's words where only stated. */
+  requiredCet1Source: string | null;
   /** Each fiscal year's CET1 ratio, oldest first. */
   cet1Years: { fiscalYear: number; ratio: number | null }[];
   chargeOffs: ChargeOffHistory;
@@ -319,6 +328,33 @@ function yearEarlier(block: SectorBlockOf<"bank">, date: string): BankStatement 
   target.setUTCFullYear(target.getUTCFullYear() - 1);
   const iso = target.toISOString().slice(0, 10);
   return [...block.annual, ...block.quarterly].find((s) => daysBetween(s.date, iso) <= 10) ?? null;
+}
+
+/**
+ * The latest period's required CET1 ratio: the line where the filings tag it (a rule in sectorSupplements/bank.ts reads
+ * it), else the requirement the 10-K states in words, quoted, where it applies at or before the period.
+ */
+function requirementOf(company: CompanyFinancials, latest: BankStatement): { requiredCet1Ratio: number | null; requiredCet1Source: string | null } {
+  const line = latest.requiredCet1Ratio;
+  if (line) {
+    const source = line.source;
+    const how =
+      source.kind === "reported"
+        ? `tagged in its filings (${source.tag}${source.note ? `; ${source.note}` : ""})`
+        : source.kind === "derived"
+          ? `from its filings (${source.formula})`
+          : "from its filings";
+    return { requiredCet1Ratio: line.value, requiredCet1Source: how };
+  }
+  const ticker = company.identity.ticker.toUpperCase();
+  const stated = STATED_CET1_REQUIREMENTS.filter((r) => r.ticker === ticker && r.asOf <= latest.date).sort((a, b) => a.asOf.localeCompare(b.asOf)).at(-1);
+  if (!stated) return { requiredCet1Ratio: null, requiredCet1Source: null };
+  const { minimum, buffer, surcharge } = stated.parts;
+  const parts = `${pct(minimum)} minimum + ${pct(buffer)} stress capital buffer${surcharge > 0 ? ` + ${pct(surcharge)} G-SIB surcharge` : ""}`;
+  return {
+    requiredCet1Ratio: stated.ratio,
+    requiredCet1Source: `stated in its ${stated.form} filed ${stated.filed} (${stated.accession}), not tagged: ${parts}, at ${stated.asOf}; "${stated.quote}"`,
+  };
 }
 
 export function bankFigures(company: CompanyFinancials): BankFigures | null {
@@ -409,7 +445,7 @@ export function bankFigures(company: CompanyFinancials): BankFigures | null {
     cet1Capital: v(latestStatement.cet1Capital),
     riskWeightedAssets: v(latestStatement.riskWeightedAssets),
     cet1Ratio: latest.cet1Ratio,
-    requiredCet1Ratio: v(latestStatement.requiredCet1Ratio),
+    ...requirementOf(company, latestStatement),
     cet1Years: annual.map((p) => ({ fiscalYear: p.fiscalYear, ratio: p.cet1Ratio })),
     chargeOffs: chargeOffHistory(annual.map((p) => ({ fiscalYear: p.fiscalYear, netChargeOffs: p.netChargeOffs, loans: p.loans }))),
     taxRate: taxUsable ? effective! : DEFAULT_TAX_RATE,
@@ -516,14 +552,19 @@ function bankDefaults(company: CompanyFinancials, quote: MarketQuote | null, con
 
   let target: number | null = null;
   if (figures && (figures.cet1Ratio !== null || figures.cet1Years.some((y) => y.ratio !== null))) {
-    const rule: CapitalTarget = capitalTarget(figures.cet1Years.map((y) => y.ratio), figures.requiredCet1Ratio);
+    const rule: CapitalTarget = capitalTarget(figures.cet1Years.map((y) => y.ratio), figures.requiredCet1Ratio, { leverageBinds: LEVERAGE_BINDS.has(ticker.toUpperCase()) });
     target = rule.target;
-    const own = rule.ownAverage !== null ? `own ${rule.ratios.length}-year average CET1 ratio ${pct(rule.ownAverage, 2)} less half a point` : "own average (not filed)";
-    note(
-      "capitalTarget",
-      `CET1 target ${pct(target, 2)}: the larger of the ${own} and ${pct(rule.floor, 0)}` +
-        (rule.setBy === "required" ? `; raised to the ${pct(rule.required, 2)} the regulator requires, since a target below it could not be held.` : "."),
-    );
+    const own = rule.ownAverage !== null ? ` Its own ${rule.ratios.length}-year average CET1 ratio, ${pct(rule.ownAverage, 2)}, is shown beside it, not used.` : "";
+    const requirement = figures.requiredCet1Ratio !== null ? `the ${pct(figures.requiredCet1Ratio, 1)} the regulator requires, ${figures.requiredCet1Source}` : null;
+    const text =
+      rule.setBy === "leverage"
+        ? `CET1 target ${pct(target, 2)}, the floor: ${ticker} is a broker whose binding capital limit is its leverage ratio, not CET1${requirement ? ` (${requirement})` : ""}, so the target is not set from a CET1 requirement.`
+        : rule.setBy === "required"
+          ? `CET1 target ${pct(target, 2)}: ${requirement} plus a ${pct(rule.buffer, 1)} management buffer, never below ${pct(rule.floor, 0)}. A shortfall is taken off the value only as far as CET1 is below the requirement itself.`
+          : requirement
+            ? `CET1 target ${pct(target, 2)}, the floor: ${requirement}, plus a ${pct(rule.buffer, 1)} buffer, is below it. A shortfall is taken off the value only as far as CET1 is below the requirement itself.`
+            : `CET1 target ${pct(target, 2)}, the floor: no required CET1 ratio is tagged or stated in the filings, so the requirement is not known and no shortfall is taken off the value.`;
+    note("capitalTarget", `${text}${own}`);
   } else {
     note("capitalTarget", "No CET1 ratio is filed: there is no capital target, so no excess capital is added and tangible book is valued as it stands.");
   }
@@ -655,9 +696,11 @@ function evaluateBank(company: CompanyFinancials, quote: MarketQuote | null, set
 
   // Capital: CET1 against the target, and what is above it.
   const position = figures ? capitalAgainstTarget(figures.cet1Capital, figures.riskWeightedAssets, settings.capitalTarget) : null;
-  const rule = figures && figures.cet1Years.some((y) => y.ratio !== null) ? capitalTarget(figures.cet1Years.map((y) => y.ratio), figures.requiredCet1Ratio) : null;
+  const leverageBinds = LEVERAGE_BINDS.has(ticker.toUpperCase());
+  const rule = figures && figures.cet1Years.some((y) => y.ratio !== null) ? capitalTarget(figures.cet1Years.map((y) => y.ratio), figures.requiredCet1Ratio, { leverageBinds }) : null;
   if (figures && settings.capitalTarget !== null && !position) notes.push("CET1 capital or risk-weighted assets are not filed: no excess capital is measured.");
-  const excessAdded = settings.addExcessCapital && position ? position.excess : 0;
+  // Capital above the target is added in full; a shortfall is taken off only as far as CET1 is below the requirement.
+  const excessAdded = settings.addExcessCapital && position ? capitalAdded(position.excess, position.held, position.base, leverageBinds ? null : (figures?.requiredCet1Ratio ?? null)) : 0;
 
   // The excess return on tangible equity held at the target.
   const tce = figures?.tangibleCommonEquity ?? null;

@@ -47,7 +47,7 @@ export function BankCapital() {
       : "The credit stress cannot be run from this bank's filings";
   const historyTitle =
     results.capital.rule && f
-      ? `CET1 has averaged ${percent(results.capital.rule.ownAverage, 2)} over the last ${results.capital.rule.ratios.length} fiscal years; the rule sets the target at ${percent(results.capital.rule.target, 2)}${target !== null && Math.abs(target - results.capital.rule.target) > 1e-9 ? `, and you have set ${percent(target, 2)}` : ""}`
+      ? `The rule sets the CET1 target at ${percent(results.capital.rule.target, 2)}${results.capital.rule.setBy === "required" ? `, the ${percent(results.capital.rule.required, 1)} requirement plus a point` : results.capital.rule.setBy === "leverage" ? ", the floor, as leverage binds" : ", the floor"}; CET1 has averaged ${percent(results.capital.rule.ownAverage, 2)} over the last ${results.capital.rule.ratios.length} fiscal years${target !== null && Math.abs(target - results.capital.rule.target) > 1e-9 ? `, and you have set ${percent(target, 2)}` : ""}`
       : "No fiscal year's CET1 ratio is filed";
 
   return (

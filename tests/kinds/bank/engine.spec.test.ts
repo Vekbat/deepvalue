@@ -285,6 +285,52 @@ describe("the last twelve months", () => {
   });
 });
 
+describe("the CET1 requirement and the target", () => {
+  // JPM's lines under another name, with no requirement line: the 10-K's stated requirement stands in, quoted.
+  const as = (ticker: string): CompanyFinancials => {
+    const company = jpmCompany();
+    const block = company.sector!;
+    if (block.kind !== "bank") throw new Error("bank");
+    for (const year of block.annual) year.requiredCet1Ratio = null;
+    return { ...company, identity: { ...company.identity, ticker } };
+  };
+
+  it("uses the requirement a 10-K states in words where none is tagged, with the quote, and targets a point above it", () => {
+    const { defaults, results } = run(as("C"), quote, bare("C"));
+    expect(results.figures!.requiredCet1Ratio).toBe(0.116);
+    expect(results.figures!.requiredCet1Source).toContain('stated in its 10-K filed 2026-02-20 (0000831001-26-000011), not tagged: 4.5% minimum + 3.6% stress capital buffer + 3.5% G-SIB surcharge');
+    expect(results.figures!.requiredCet1Source).toContain("CET1 Capital ratio requirement 11.6 %");
+    expect(defaults.settings.capitalTarget).toBeCloseTo(0.126, 12);
+  });
+
+  it("holds a broker whose leverage binds at the 10% floor, and says so", () => {
+    const { defaults, results } = run(as("SCHW"), quote, bare("SCHW", "Investment Banking & Brokerage"));
+    expect(defaults.settings.capitalTarget).toBe(0.1);
+    expect(results.capital.rule!.setBy).toBe("leverage");
+    expect(defaults.fieldNotes!.capitalTarget).toContain("binding capital limit is its leverage ratio");
+  });
+
+  it("targets the floor and takes no shortfall off where no requirement is tagged or stated", () => {
+    const { defaults, results } = run(as("NEWB"), quote, bare("NEWB", "Regional Banks"));
+    expect(results.figures!.requiredCet1Ratio).toBeNull();
+    expect(defaults.settings.capitalTarget).toBe(0.1);
+    expect(defaults.fieldNotes!.capitalTarget).toContain("no required CET1 ratio is tagged or stated");
+    // A target above CET1 held shows a shortfall, but with no known requirement none is taken off the value.
+    const tight = bankSpec.evaluate(as("NEWB"), quote, { ...defaults.settings, capitalTarget: 0.2 }, bare("NEWB", "Regional Banks"));
+    expect(tight.capital.position!.excess).toBeLessThan(0);
+    expect(tight.capital.excessAdded).toBe(0);
+  });
+
+  it("takes a shortfall off only as far as CET1 is below the requirement", () => {
+    const company = jpmCompany();
+    const { defaults } = run(company, quote, bare());
+    // CET1 14.56% held: a 15% target is short by 0.44 points, but the 11.5% requirement is met, so nothing is taken off.
+    const results = bankSpec.evaluate(company, quote, { ...defaults.settings, capitalTarget: 0.15 }, bare());
+    expect(results.capital.position!.excess).toBeLessThan(0);
+    expect(results.capital.excessAdded).toBe(0);
+  });
+});
+
 describe("a fiscal year with an acquisition's equity", () => {
   // JPM's fiscal years with tangible equity scaled from a year on: a rise above 30% in a year marks an acquisition.
   const grown = (years: number[], withGoodwill = true): CompanyFinancials => {

@@ -9,7 +9,7 @@
     "fadeEndYear": 10,
     "growth": 0.025,
     "terminalGrowth": 0.025,
-    "capitalTarget": 0.14573553392285898,
+    "capitalTarget": 0.125,
     "addExcessCapital": true,
     "stressMultiples": [
       1,
@@ -23,7 +23,7 @@
     "Terminal ROTCE 15.1%: the cost of equity plus half the gap to the starting return, within the cap of the cost of equity plus 7 points, as the lowest of the last 3 fiscal years' ROTCE (2023 20.9%, 2024 22.1%, 2025 20.0%) is above 16.7%.",
     "ROTCE holds for years 1 to 5 and fades in a straight line to the terminal return by year 10; growth 2.5% throughout, the app's terminal growth.",
     "Tangible book grows with risk-weighted assets at a constant CET1 ratio; earnings above what that growth needs are paid out as dividends and buybacks. The return is earned on tangible equity held at the target; capital above it is valued once, at face.",
-    "CET1 target 14.57%: the larger of the own 3-year average CET1 ratio 15.07% less half a point and 10%."
+    "CET1 target 12.50%: the 11.5% the regulator requires, tagged in its filings (BankingRegulationCommonEquityTierOneRiskBasedCapitalRatioCapitalAdequacyMinimum; dei:LegalEntityAxis=jpm:BankHoldingCompaniesMember; us-gaap:RiskWeightedAssetsCalculationMethodologyAxis=jpm:BaselIIIStandardizedMember) plus a 1.0% management buffer, never below 10%. A shortfall is taken off the value only as far as CET1 is below the requirement itself. Its own 3-year average CET1 ratio, 15.07%, is shown beside it, not used."
   ],
   "fieldNotes": {
     "costOfEquity": "Cost of equity 9.66%: CAPM, 5.01% risk-free + 1.10 × 4.23% premium, on the peers' levered beta (Illustrative beta for the test).",
@@ -31,6 +31,6 @@
     "terminalReturn": "Terminal ROTCE 15.1%: the cost of equity plus half the gap to the starting return, within the cap of the cost of equity plus 7 points, as the lowest of the last 3 fiscal years' ROTCE (2023 20.9%, 2024 22.1%, 2025 20.0%) is above 16.7%.",
     "fadeEndYear": "ROTCE holds for years 1 to 5 and fades in a straight line to the terminal return by year 10; growth 2.5% throughout, the app's terminal growth.",
     "growth": "Tangible book grows with risk-weighted assets at a constant CET1 ratio; earnings above what that growth needs are paid out as dividends and buybacks. The return is earned on tangible equity held at the target; capital above it is valued once, at face.",
-    "capitalTarget": "CET1 target 14.57%: the larger of the own 3-year average CET1 ratio 15.07% less half a point and 10%."
+    "capitalTarget": "CET1 target 12.50%: the 11.5% the regulator requires, tagged in its filings (BankingRegulationCommonEquityTierOneRiskBasedCapitalRatioCapitalAdequacyMinimum; dei:LegalEntityAxis=jpm:BankHoldingCompaniesMember; us-gaap:RiskWeightedAssetsCalculationMethodologyAxis=jpm:BaselIIIStandardizedMember) plus a 1.0% management buffer, never below 10%. A shortfall is taken off the value only as far as CET1 is below the requirement itself. Its own 3-year average CET1 ratio, 15.07%, is shown beside it, not used."
   }
 }

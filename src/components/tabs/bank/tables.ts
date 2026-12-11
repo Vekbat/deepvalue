@@ -868,15 +868,36 @@ export function cet1HistoryTable(results: BankResults): { columns: SheetColumn[]
               key: "ownAverage",
               label: `Own ${rule.ratios.length}-year average`,
               style: "ratio" as const,
-              cells: years.map((_, i) => (i === years.length - 1 ? modelCell(rule.ownAverage, "percent", `The average of the last ${rule.ratios.length} fiscal years' CET1 ratios.`, 2) : null)),
+              cells: years.map((_, i) => (i === years.length - 1 ? modelCell(rule.ownAverage, "percent", `The average of the last ${rule.ratios.length} fiscal years' CET1 ratios: shown beside the target, not used to set it.`, 2) : null)),
             },
+            ...(rule.required !== null
+              ? [
+                  {
+                    key: "required",
+                    label: "Required by the regulator",
+                    style: "ratio" as const,
+                    cells: years.map((_, i) =>
+                      i === years.length - 1 ? modelCell(rule.required, "percent", `The minimum plus the stress capital buffer and any G-SIB surcharge, ${f.requiredCet1Source ?? "from the filings"}.`, 2) : null,
+                    ),
+                  },
+                ]
+              : []),
             {
               key: "ruleTarget",
               label: "Target by the rule",
               style: "total" as const,
               cells: years.map((_, i) =>
                 i === years.length - 1
-                  ? modelCell(rule.target, "percent", `The larger of the own average less half a point (${percent(rule.fromOwn, 2)}), the ${percent(rule.floor, 0)} floor and the requirement (${percent(rule.required, 2)}): set by ${rule.setBy === "own" ? "the bank's own average" : rule.setBy === "floor" ? "the floor" : "the requirement"}.`, 2)
+                  ? modelCell(
+                      rule.target,
+                      "percent",
+                      rule.setBy === "leverage"
+                        ? `The ${percent(rule.floor, 0)} floor: leverage, not CET1, is this broker's binding capital limit.`
+                        : rule.setBy === "required"
+                          ? `The requirement (${percent(rule.required, 2)}: minimum + stress capital buffer + any G-SIB surcharge) + a ${percent(rule.buffer, 1)} buffer, never below ${percent(rule.floor, 0)}. The own average is shown, not used.`
+                          : `The ${percent(rule.floor, 0)} floor${rule.required !== null ? `: the requirement (${percent(rule.required, 2)}) + a ${percent(rule.buffer, 1)} buffer is below it` : ": no requirement is tagged or stated in the filings"}. The own average is shown, not used.`,
+                      2,
+                    )
                   : null,
               ),
             },
