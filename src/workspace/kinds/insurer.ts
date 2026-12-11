@@ -569,7 +569,7 @@ function insurerDefaults(company: CompanyFinancials, quote: MarketQuote | null, 
     "costOfEquity",
     `Cost of equity ${pct(coe.value, 2)}: CAPM, ${pct(riskFreeRate, 2)} risk-free + ${beta.toFixed(2)} × ${pct(equityRiskPremium, 2)} premium, on the peers' levered beta (${peerBetaBasis})` +
       (coe.bound === "floor"
-        ? `, gives ${pct(coe.capm, 2)}; held at the ${pct(INSURER_COST_OF_EQUITY_FLOOR)} floor for insurers: the peers' betas measure how their shares move with the market, not catastrophe and reserve risk, and the floor is about the rate at a market beta of one (${pct(riskFreeRate + equityRiskPremium, 2)}).`
+        ? `, gives ${pct(coe.capm, 2)}; held at the ${pct(INSURER_COST_OF_EQUITY_FLOOR)} floor for insurers: the peers' betas measure how their shares move with the market, not catastrophe and reserve risk, and the floor is about the rate at a market beta of one (${pct(riskFreeRate + equityRiskPremium, 2)}). The floor binds for nearly every insurer, so the rate is a stated assumption; the CAPM figure is shown beside it.`
         : coe.bound === "cap"
           ? `; held at the ${pct(COST_OF_EQUITY_CAP, 0)} cap.`
           : "."),
@@ -675,6 +675,12 @@ function insurerDefaults(company: CompanyFinancials, quote: MarketQuote | null, 
   if (headline === "priceEarnings") {
     const why = PRICE_EARNINGS_LEADS[ticker] ?? "most of its earnings come from asset management and advice fees, not from the book";
     note("headline", `${ticker} leads with P/E against its peers: ${why}; the excess return on ${BASIS_LABEL[equityBasis]} is shown beside it as the cross-check.`);
+    if (family !== "amp") {
+      note(
+        "headline",
+        `Its P/E peers are insurers only: the service-contract, fee and broker companies it also competes with are another kind, not yet read by the comparables. The property and casualty peers' multiples are on last-twelve-month earnings, a peak in this cycle, which pulls the range down.`,
+      );
+    }
     if (family === "amp" && terminal.capped) {
       note(
         "headline",
@@ -1063,12 +1069,14 @@ function insurerFootballRows(results: InsurerResults, context: KindContext, quot
   }
   const line = results.comps.pbOnRoe;
   const quartiles = equityBasis === "book" ? results.comps.priceToBook : results.comps.priceToBookExAoci;
+  // Property and casualty peers' earnings and returns are at a peak in this cycle: their bars say so (banker fix 1).
+  const peak = combinedRatioApplies(results.family) ? "; peers on last-twelve-month earnings, a peak for P&C" : "";
   if (line?.perShare && ok(line.perShare.low, line.perShare.high)) {
     rows.push({
       id: "pbOnRoe",
       method: "comps",
       label: line.label,
-      basis: `The line through ${line.fit.points.length} peers at ${equityBasis === "book" ? "an ROE" : "an ROE ex-AOCI"} of ${pct(line.x)}, one standard error either side`,
+      basis: `The line through ${line.fit.points.length} peers at ${equityBasis === "book" ? "an ROE" : "an ROE ex-AOCI"} of ${pct(line.x)} (last twelve months), one standard error either side${peak}`,
       low: line.perShare.low,
       mid: line.perShare.mid,
       high: line.perShare.high,
@@ -1086,7 +1094,7 @@ function insurerFootballRows(results: InsurerResults, context: KindContext, quot
   }
   if (results.comps.priceEarnings) {
     const r = results.comps.priceEarnings;
-    rows.push({ id: "priceEarnings", method: "comps", label: "P / E", basis: `Lower to upper quartile of ${r.statistics.count} peers`, low: r.low, mid: r.mid, high: r.high });
+    rows.push({ id: "priceEarnings", method: "comps", label: "P / E", basis: `Lower to upper quartile of ${r.statistics.count} peers${peak}`, low: r.low, mid: r.mid, high: r.high });
   }
   // Insurer deals, where the library has at least three with the multiple; no bar otherwise.
   const deals = results.precedents;
@@ -1142,12 +1150,16 @@ export function returnRangeCheck(results: Pick<InsurerResults, "figures" | "fami
     // The check is on the return the value is built from (decision after K10 round 1): a peak year above the range is
     // real in a hard market and the starting return already takes it out, so only a starting return above it fails.
     const startInRange = Number.isFinite(startValue) && startValue <= high;
+    const over = Number.isFinite(startValue) ? (startValue - high) * 100 : null;
+    const taken = results.starting?.method && results.starting.method !== "latest";
+    // Within a point of the line the start is at the top of the range; further out, above it.
+    const edge = over !== null && over <= 1;
     return {
       id: "returnOnEquity",
       ok: startInRange,
       message: startInRange
         ? `ROE excluding AOCI of ${pct(latest)} over ${label} is above the ${pct(high, 0)} ${family} earns through the cycle: a peak year's return. The value does not start from it: the starting return uses ${start}, within the range.`
-        : `ROE excluding AOCI of ${pct(latest)} over ${label} is above the ${pct(high, 0)} ${family} earns through the cycle, and the starting return (${start}) is above it too: the value starts from a peak year's return.`,
+        : `The starting return the value is built from (${start}) is ${edge ? "at the top of" : "above"} the ${pct(high, 0)} ${family} earns through the cycle, ${over !== null ? `${over.toFixed(1)} ${Math.abs(over - 1) < 0.05 ? "point" : "points"} above it` : "above it"}. ${taken ? `It already takes the peak out of ROE excluding AOCI of ${pct(latest)} over ${label}; what is left is still ${edge ? "at the range's edge" : "above the range"}.` : `It is the latest return, ROE excluding AOCI of ${pct(latest)} over ${label}, a peak year's.`}`,
     };
   }
   return { id: "returnOnEquity", ok: true, message: `ROE excluding AOCI of ${pct(latest)} over ${label} is within the ${pct(RETURN_RANGE_LOW, 0)} to ${pct(high, 0)} ${family} earns.` };
@@ -1169,6 +1181,12 @@ function insurerOutputChecks(results: InsurerResults, quote: MarketQuote | null)
     const multiple = settings.equityBasis === "book" ? results.comps.own.priceToBook : results.comps.own.priceToBookExAoci;
     if (far && results.headline.method !== METHOD_LABEL.priceEarnings && results.impliedReturn !== null) {
       driver = `: the default ${returnLabel} of ${pct(settings.startingReturn)} fading to ${pct(settings.terminalReturn)} against the ${pct(results.impliedReturn)} the price implies at a ${pct(settings.costOfEquity)} cost of equity`;
+      // The drivers a banker names first: the starting return's restated underwriting, and a cost of equity at the floor.
+      const n = results.starting?.method === "normalised" ? results.starting.normalised : null;
+      if (n) {
+        driver += `. The starting ${returnLabel} puts underwriting at the ${n.medianYears}-year median combined ratio of ${pct(n.medianCombinedRatio)} against ${pct(n.combinedRatio)} now, which ${n.adjustment <= 0 ? "takes" : "adds"} ${money(Math.abs(n.adjustment))} after tax ${n.adjustment <= 0 ? "off" : "to"} ${money(n.earnings)} of earnings`;
+      }
+      if (Math.abs(settings.costOfEquity - INSURER_COST_OF_EQUITY_FLOOR) < 1e-9) driver += `${n ? ", and the" : ". The"} cost of equity is held at the ${pct(INSURER_COST_OF_EQUITY_FLOOR)} floor for insurers`;
     } else if (far && finite(multiple)) {
       driver = `: the shares trade at ${multiple.toFixed(2)}x ${BASIS_LABEL[settings.equityBasis]}`;
     }

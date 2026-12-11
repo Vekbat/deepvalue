@@ -29,7 +29,7 @@
     {
       "id": "valueToPrice",
       "ok": false,
-      "message": "The default value is 0.44x the share price, outside 0.5x to 2x: the default ROE of 19.7% fading to 14.0% against the 33.3% the price implies at a 9.0% cost of equity."
+      "message": "The default value is 0.44x the share price, outside 0.5x to 2x: the default ROE of 19.7% fading to 14.0% against the 33.3% the price implies at a 9.0% cost of equity. The starting ROE puts underwriting at the 5-year median combined ratio of 96.4% against 87.4% now, which takes $5.8bn after tax off $11.3bn of earnings, and the cost of equity is held at the 9.0% floor for insurers."
     },
     {
       "id": "book",

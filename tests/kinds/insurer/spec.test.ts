@@ -529,7 +529,7 @@ describe("the ROE check can fail: above 20% excluding AOCI for P&C, 15% for life
     const high = returnRangeCheck(stub("pc", 0.413))!;
     expect(high.ok).toBe(false);
     expect(high.message).toBe(
-      "ROE excluding AOCI of 41.3% over the last twelve months is above the 20% a property and casualty insurer earns through the cycle, and the starting return (the latest earnings with underwriting at its median combined ratio, 25.0%) is above it too: the value starts from a peak year's return.",
+      "The starting return the value is built from (the latest earnings with underwriting at its median combined ratio, 25.0%) is above the 20% a property and casualty insurer earns through the cycle, 5.0 points above it. It already takes the peak out of ROE excluding AOCI of 41.3% over the last twelve months; what is left is still above the range.",
     );
     const normalised = returnRangeCheck(stub("pc", 0.413, 0.12))!;
     expect(normalised.ok).toBe(true);
