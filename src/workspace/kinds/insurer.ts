@@ -19,6 +19,8 @@ import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
 import { amount, sectorOf, type SectorBlockOf, type SectorStatement } from "@/data/sector";
 import { NO_COMBINED_RATIO_WARNING } from "@/data/sector/insurer";
+import { statedCombinedRatios, type StatedCombinedRatio } from "@/data/sector/text/insurerCombinedRatio";
+import type { FigureSource } from "@/workspace/store";
 import {
   costOfEquityByTerminalReturn,
   impliedFlatReturn,
@@ -487,7 +489,7 @@ function insurerDefaults(company: CompanyFinancials, quote: MarketQuote | null, 
       (coe.bound === "floor" ? "; held at the 8% floor." : coe.bound === "cap" ? "; held at the 14% cap." : "."),
   );
 
-  const underwriting = figures ? underwritingOf(company, figures, { family, equityBasis }) : null;
+  const underwriting = figures ? underwritingOf(company, figures, { family, equityBasis }, ticker) : null;
   const starting = figures ? insurerStartingReturn(figures, equityBasis, family, underwriting) : null;
   const startingReturn = starting?.value ?? coe.value;
   const normalised = starting?.normalised ?? null;
@@ -642,11 +644,55 @@ export interface InsurerCapital {
   payout: PayoutCapacity | null;
 }
 
+/**
+ * A combined ratio the company states in its 10-K (src/data/sector/text), beside ours for the same fiscal year. Ours is
+ * worked on the whole company's statements and stays the model's: it is the same formula every year and for every
+ * peer, and drives the normalised starting return. The stated one may cover property and casualty only, or one
+ * segment, and may net fees or leave out costs ours keeps; it is shown, never used.
+ */
+export interface InsurerStatedRatio extends StatedCombinedRatio {
+  /** Our combined ratio for the same fiscal year; null where we work none out (Loews) or the year is not filed. */
+  ours: number | null;
+  /** Ours less stated, in ratio points (0.01 is one point); null without both. */
+  gap: number | null;
+}
+
 /** What the Underwriting tab shows: the years' underwriting and investment figures, and whether the combined ratio is the measure. */
 export interface InsurerUnderwriting extends UnderwritingSummary {
   combinedRatioApplies: boolean;
   /** Why the combined ratio is not the measure, where it is not. */
   note: string | null;
+  /** The combined ratios the company's latest 10-K states (one, or one per segment), with ours beside each. */
+  stated: InsurerStatedRatio[];
+}
+
+/** Where a stated ratio comes from: the 10-K's own words (it is not tagged), with the document to open. */
+export const statedRatioSource = (entry: StatedCombinedRatio): FigureSource => ({
+  kind: "reported",
+  tag: `text: "${entry.quote}" (under "${entry.basisQuote}")`,
+  form: entry.form,
+  filed: entry.filed,
+  accession: entry.accession,
+  url: entry.document,
+  start: `${entry.fiscalYear}-01-01`,
+  end: entry.periodEnd,
+});
+
+/** One stated ratio in words: "89.9% for 2025 (whole company); ours 92.5% on the whole company, 2.6 points higher". */
+export function statedRatioWords(entry: InsurerStatedRatio): string {
+  const what = `${pct(entry.value)} for ${entry.fiscalYear} (${entry.scope})`;
+  if (entry.ours === null || entry.gap === null) return `${what}; none is worked out from the consolidated statements`;
+  const points = Math.abs(entry.gap * 100);
+  return `${what}; ours ${pct(entry.ours)} on the whole company, ${points < 0.05 ? "the same" : `${points.toFixed(1)} points ${entry.gap > 0 ? "higher" : "lower"}`}`;
+}
+
+/** The stated ratios against ours for the same fiscal year (ours only where the combined ratio is the measure). */
+export function statedAgainstOurs(stated: StatedCombinedRatio[], summary: Pick<UnderwritingSummary, "years">, applies: boolean): InsurerStatedRatio[] {
+  return stated.map((entry) => {
+    const year = summary.years.find((y) => y.fiscalYear === entry.fiscalYear && y.label !== "LTM" && y.date === entry.periodEnd) ?? null;
+    const ours = applies && year && finite(year.combinedRatio) ? year.combinedRatio : null;
+    return { ...entry, ours, gap: ours !== null ? ours - entry.value : null };
+  });
 }
 
 export interface InsurerResults {
@@ -677,14 +723,17 @@ export interface InsurerResults {
   notes: string[];
 }
 
-function underwritingOf(company: CompanyFinancials, figures: InsurerFigures | null, settings: Pick<InsurerSettings, "family" | "equityBasis">): InsurerUnderwriting {
+function underwritingOf(company: CompanyFinancials, figures: InsurerFigures | null, settings: Pick<InsurerSettings, "family" | "equityBasis">, ticker: string): InsurerUnderwriting {
   const flagged = combinedRatioApplies(settings.family) ? noCombinedRatioNote(company) : null;
   const applies = combinedRatioApplies(settings.family) && flagged === null;
   const note = applies
     ? null
     : (flagged ?? "A life insurer's benefits include the build of its policy reserves, so the combined ratio is not the measure of its underwriting: the ratios are shown for reference.");
   const block = sectorOf(company.sector, "insurer");
-  if (!block || !figures) return { years: [], latest: null, medianCombinedRatio: null, medianYears: 0, cumulativeDevelopmentRatio: null, combinedRatioApplies: applies, note };
+  const stated = statedCombinedRatios(ticker);
+  if (!block || !figures) {
+    return { years: [], latest: null, medianCombinedRatio: null, medianYears: 0, cumulativeDevelopmentRatio: null, combinedRatioApplies: applies, note, stated: statedAgainstOurs(stated, { years: [] }, applies) };
+  }
   // Only a ratio the company tags counts as reported; one the mapping derives is the same formula as ours.
   const reported = (line: SourcedValue | null): number | null => (line && line.source.kind !== "derived" ? line.value : null);
   const input = (statement: InsurerStatement, prior: InsurerStatement | null, priorPremiums: number | null): UnderwritingPeriodInput => ({
@@ -710,7 +759,8 @@ function underwritingOf(company: CompanyFinancials, figures: InsurerFigures | nu
     return input(statement, prior, prior ? v(prior.premiumsEarned) : null);
   });
   const ltm = block.ltm ? input(block.ltm, yearEarlier(block, block.ltm.date), premiumsYearEarlier(block, block.ltm.date)) : null;
-  return { ...underwritingSummary(annual, ltm), combinedRatioApplies: applies, note };
+  const summary = underwritingSummary(annual, ltm);
+  return { ...summary, combinedRatioApplies: applies, note, stated: statedAgainstOurs(stated, summary, applies) };
 }
 
 function evaluateInsurer(company: CompanyFinancials, quote: MarketQuote | null, settings: InsurerSettings, context: KindContext): InsurerResults {
@@ -761,7 +811,7 @@ function evaluateInsurer(company: CompanyFinancials, quote: MarketQuote | null, 
 
   const comps = insurerComps(ticker, figures, price, settings.equityBasis, context);
   const headline = headlineOf(settings, excessReturn, grid, comps, figures);
-  const underwriting = underwritingOf(company, figures, settings);
+  const underwriting = underwritingOf(company, figures, settings, ticker);
   return {
     ticker,
     family: settings.family,
@@ -1026,6 +1076,9 @@ function insurerMemoFacts(results: InsurerResults, company: CompanyFinancials): 
           source: derived("Prior-year claims and claim adjustment expense ÷ premiums earned"),
         });
       }
+    }
+    for (const entry of underwriting.stated) {
+      facts.push({ group: "Underwriting", label: `Combined ratio the 10-K states${entry.segment ? `, ${entry.segment}` : ""}`, value: statedRatioWords(entry), source: statedRatioSource(entry) });
     }
     if (year.premiumsGrowth !== null) facts.push({ group: "Underwriting", label: "Premiums earned growth", value: `${pct(year.premiumsGrowth)} ${year.label}`, source: derived("Premiums earned ÷ the same twelve months a year earlier − 1") });
     if (year.netInvestmentYield !== null) facts.push({ group: "Underwriting", label: "Net investment yield", value: pct(year.netInvestmentYield, 2), source: derived("Net investment income ÷ average investments") });

@@ -6,8 +6,19 @@ import { Notice } from "@/components/ui/Notice";
 import { PageIndex } from "@/components/ui/PageIndex";
 import { Sheet } from "@/components/ui/Sheet";
 import { millions, money, moneyUnit, multiple, percent } from "@/workspace/format";
-import { BASIS_WORDS, CAPITAL_WORDS, statedText } from "./cells";
-import { capitalPositionRows, capitalRuleTable, investmentTable, payoutRows, POSITION_COLUMN, underwritingTable, underwritingTitle } from "./underwritingTables";
+import { BASIS_WORDS, CAPITAL_WORDS, capitalize, statedText } from "./cells";
+import {
+  capitalPositionRows,
+  capitalRuleTable,
+  investmentTable,
+  payoutRows,
+  POSITION_COLUMN,
+  STATED_COLUMNS,
+  statedRatioRows,
+  statedRatioTitle,
+  underwritingTable,
+  underwritingTitle,
+} from "./underwritingTables";
 import { filingsLine, priceLine, useInsurer } from "./useInsurer";
 
 const bn = (value: number): string => `${value < 0 ? "−" : ""}${money()}${millions(Math.abs(value) / 1e9, 1)} billion`;
@@ -20,6 +31,7 @@ export function InsurerUnderwriting() {
   const tables = useMemo(
     () => ({
       underwriting: underwritingTable(results, company),
+      stated: statedRatioRows(results),
       investments: investmentTable(results, company),
       rule: capitalRuleTable(results),
       position: capitalPositionRows(results),
@@ -80,8 +92,34 @@ export function InsurerUnderwriting() {
         )}
       </Exhibit>
 
+      {tables.stated.length > 0 && (
+        <Exhibit
+          id="insurer-stated-ratio"
+          title={statedRatioTitle(results, name)}
+          description={`The combined ratio as the company's own 10-K states it, on the basis it states it on, beside ours for the same year. Ours stays the model's: it is worked the same way every year and for every peer, on the whole company's statements, and it sets the normalised starting return. A ratio stated for property and casualty only, or for one segment, leaves out business ours keeps, and companies net fees or leave out costs differently.`}
+          source={`Source: ${u.stated[0]!.form} filed ${u.stated[0]!.filed} (${u.stated[0]!.accession}), the passage quoted in each figure's source.`}
+        >
+          {u.stated.some((e) => e.note) && (
+            <div className="mb-3 max-w-[78ch]">
+              <Notice>{[...new Set(u.stated.map((e) => e.note).filter(Boolean))].join(" ")}</Notice>
+            </div>
+          )}
+          <div className="max-w-[44rem]">
+            <Sheet id="insurer-stated-ratio" caption="The combined ratio the 10-K states, against ours" unit="Basis" columns={STATED_COLUMNS} rows={tables.stated} />
+          </div>
+          <ul className="mt-3 max-w-[78ch] space-y-1 text-ink-2">
+            {u.stated.map((e) => (
+              <li key={`${e.segment ?? e.basis}`}>
+                {capitalize(e.scope)}: {e.basisLabel}. &ldquo;{e.quote}&rdquo;
+              </li>
+            ))}
+          </ul>
+        </Exhibit>
+      )}
+
       <PageIndex
         items={[
+          ...(tables.stated.length > 0 ? [{ id: "insurer-stated-ratio", label: "Stated ratio" }] : []),
           { id: "insurer-investments", label: "Investments" },
           { id: "insurer-capital", label: "Capital" },
           { id: "insurer-payout", label: "Buybacks" },

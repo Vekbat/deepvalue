@@ -21,7 +21,9 @@ export interface StatedCombinedRatio {
   /** As a fraction: 0.899 is 89.9%. */
   value: number;
   basis: StatedRatioBasis;
-  /** What the ratio covers, in words. */
+  /** What the ratio covers, in two or three words to sit in a sentence ("whole company", "Business Insurance"). */
+  scope: string;
+  /** What the ratio covers, in full. */
   basisLabel: string;
   /** The segment, where the ratio is one segment's (Hartford's two, AIG's General Insurance, CNA's for Loews). */
   segment?: string;
@@ -31,6 +33,7 @@ export interface StatedCombinedRatio {
   basisQuote: string;
   accession: string;
   form: string;
+  filed: string;
   /** The filing document the quote is in. */
   document: string;
   note?: string;

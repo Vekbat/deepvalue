@@ -12,7 +12,7 @@
 
 import { BASIS_WORDS, CAPITAL_WORDS, capitalize } from "@/components/tabs/insurer/cells";
 import { compsImpliedRows, IMPLIED_COLUMNS, insurerLinesTable, memoRows, PEER_COLUMNS, peerTableRows } from "@/components/tabs/insurer/tables";
-import { capitalPositionRows, capitalRuleTable, investmentTable, payoutRows, POSITION_COLUMN, underwritingTable } from "@/components/tabs/insurer/underwritingTables";
+import { capitalPositionRows, capitalRuleTable, investmentTable, payoutRows, POSITION_COLUMN, STATED_COLUMNS, statedRatioRows, underwritingTable } from "@/components/tabs/insurer/underwritingTables";
 import { buildUpTable, SUMMARY_COLUMN } from "@/components/tabs/insurer/valueTables";
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
@@ -259,6 +259,15 @@ function buildUnderwriting(input: InsurerWorkbookInput): SheetModel {
     row += 2;
   }
   if (underwriting.rows.length) row = writeTable(sheet, row, results.underwriting.combinedRatioApplies ? "Combined ratio by year" : "Underwriting ratios by year, for reference", moneyUnit(), underwriting) + 1;
+  const stated = statedRatioRows(results);
+  if (stated.length) {
+    row = writeTable(sheet, row, "The combined ratio the 10-K states, against ours (shown, never used)", "", { columns: STATED_COLUMNS, rows: stated });
+    for (const entry of results.underwriting.stated) {
+      setValue(sheet, `A${row}`, `${entry.scope}: ${entry.basisLabel}. "${entry.quote}" (${entry.form} filed ${entry.filed}, ${entry.accession})`, { role: "note", wrap: true });
+      row += 1;
+    }
+    row += 1;
+  }
   if (investments.rows.length) row = writeTable(sheet, row, "Investments and leverage by year", moneyUnit(), investments) + 1;
   const position = capitalPositionRows(results);
   if (position.length) row = writeTable(sheet, row, `${CAPITAL_WORDS[results.capital.basis].label} against the target`, moneyUnit(), { columns: POSITION_COLUMN, rows: position }) + 1;

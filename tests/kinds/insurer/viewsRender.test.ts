@@ -35,4 +35,16 @@ describe("the insurer views render", () => {
     expect(errors.mock.calls.map((call) => String(call[0]).slice(0, 200))).toEqual([]);
     errors.mockRestore();
   });
+
+  it("show the combined ratio Hartford's 10-K states for each segment on the underwriting, the overview and the memo", async () => {
+    const { snapshot } = insurerCase("HIG");
+    const data = await assembleKindWorkspace("insurer", snapshot.financials, snapshot.quote, SOURCES);
+    const page = (view: (typeof VIEWS)[number]): string =>
+      textOf(renderToStaticMarkup(createElement(Provider, { data }, createElement(insurerViews[view] as ComponentType<{ onOpen?: (view: string) => void }>, { onOpen: () => undefined })))).replace(/\s+/g, " ");
+    const underwriting = page("lbo");
+    expect(underwriting).toContain("10-K states 88.3% for Business Insurance and 91.9% for Personal Insurance for 2025");
+    expect(underwriting).toContain("Combined ratio 88.3 89.9 89.6");
+    expect(page("overview")).toContain("The 10-K states a combined ratio of 88.3% for Business Insurance and 91.9% for Personal Insurance for 2025");
+    expect(page("memo")).toContain("Combined ratio the 10-K states, Personal Insurance");
+  });
 });

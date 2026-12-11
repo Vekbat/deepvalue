@@ -12,7 +12,7 @@ import type { CompanyFinancials, SourcedValue } from "@/data/model";
 import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
 import { median, type PeerPoint } from "@/engines/equity";
-import { combinedRatioApplies, combinedRatioAppliesTo, type InsurerFamily, type InsurerResults } from "@/workspace/kinds/insurer";
+import { combinedRatioApplies, combinedRatioAppliesTo, statedRatioSource, type InsurerFamily, type InsurerResults } from "@/workspace/kinds/insurer";
 import type { KindCheck, KindMemoFact, KindPeerFigures } from "@/workspace/kinds/types";
 import { longDate, percent, perShare, type FigureKind } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
@@ -274,6 +274,19 @@ export function keyFigureRows(results: InsurerResults, company: CompanyFinancial
         cells: [derivedCell(results.underwriting.medianCombinedRatio, "percent", "The median of the fiscal years' derived combined ratios.", 1, undefined, "No fiscal year's combined ratio can be derived.")],
       },
     );
+  }
+  // The ratio the 10-K states, on its own basis, beside ours: shown, never used.
+  for (const entry of results.underwriting.stated) {
+    const key = entry.segment ?? entry.basis;
+    rows.push({ key: `stated-${key}`, label: `Combined ratio the 10-K states, ${entry.scope}, ${entry.fiscalYear}`, style: "indent", cells: [{ value: entry.value, kind: "percent", decimals: 1, source: statedRatioSource(entry) }] });
+    if (entry.gap !== null) {
+      rows.push({
+        key: `stated-gap-${key}`,
+        label: `Ours for ${entry.fiscalYear} less the stated, points`,
+        style: "indent",
+        cells: [modelCell(entry.gap * 100, "number", `Our whole-company combined ratio for ${entry.fiscalYear} (${percent(entry.ours)}) − the stated one, in percentage points. The stated ratio covers ${entry.basisLabel}.`, 1)],
+      });
+    }
   }
   rows.push(
     { key: "premiumsGrowth", label: "Premiums earned growth", cells: [derivedCell(year?.premiumsGrowth, "percent", "Premiums earned ÷ the same twelve months a year earlier − 1.", 1, undefined, "Premiums earned a year earlier are not filed.")] },

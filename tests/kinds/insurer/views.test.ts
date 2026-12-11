@@ -16,7 +16,17 @@ import {
   precedentImpliedRows,
   regressionGeometry,
 } from "@/components/tabs/insurer/tables";
-import { capitalPositionRows, capitalRuleTable, investmentTable, payoutRows, underwritingColumns, underwritingTable, underwritingTitle } from "@/components/tabs/insurer/underwritingTables";
+import {
+  capitalPositionRows,
+  capitalRuleTable,
+  investmentTable,
+  payoutRows,
+  statedRatioRows,
+  statedRatioTitle,
+  underwritingColumns,
+  underwritingTable,
+  underwritingTitle,
+} from "@/components/tabs/insurer/underwritingTables";
 import { assumptionRows, buildUpTable, excessSummaryRows, gridTable, impliedRows } from "@/components/tabs/insurer/valueTables";
 import type { KindDeal } from "@/data/precedents/kinds";
 import { buildInsurerWorkbook, erCell, ER_ROW, INSURER_SHEET, type InsurerWorkbookInput } from "@/export/kinds/insurer";
@@ -310,6 +320,62 @@ describe("the underwriting tables", () => {
         expect(Math.abs(cell.value - ours.cells![i]!.value!)).toBeLessThan(0.02);
       }
     });
+  });
+
+  it("set the combined ratio each 10-K states beside ours for the same year, with its basis and the gap, and leave the value alone", () => {
+    const stating = ["ACGL", "ALL", "CB", "CINF", "EG", "HIG", "PGR", "TRV", "WRB", "AIG", "L"];
+    for (const c of cases) {
+      const stated = c.results.underwriting.stated;
+      expect(stated.length > 0, c.ticker).toBe(stating.includes(c.ticker));
+      const rows = statedRatioRows(c.results);
+      expect(rows.length).toBe(stated.length);
+      checkSources(rows);
+      stated.forEach((entry, i) => {
+        const [given, ours, gap] = rows[i]!.cells!;
+        expect(given!.value).toBe(entry.value);
+        expect(given!.source.kind === "reported" && given!.source.accession).toBe(entry.accession);
+        expect(given!.source.kind === "reported" && given!.source.tag).toContain(entry.quote);
+        if (!c.results.underwriting.combinedRatioApplies) {
+          expect(ours!.value, c.ticker).toBeNull();
+          return;
+        }
+        const year = c.results.underwriting.years.find((y) => y.label !== "LTM" && y.date === entry.periodEnd)!;
+        expect(ours!.value, c.ticker).toBeCloseTo(year.combinedRatio!, 12);
+        expect(gap!.value, c.ticker).toBeCloseTo((year.combinedRatio! - entry.value) * 100, 9);
+      });
+    }
+    // Progressive tags its ratio, and states the same: ours agrees with both.
+    expect(pgr.results.underwriting.stated[0]!.gap).toBeCloseTo(0, 3);
+    expect(statedRatioTitle(pgr.results, "Progressive")).toBe("Progressive's 10-K states 87.4% for underwriting operations for 2025; ours, on the whole company, is 87.4%, the same");
+    // Hartford states two segments and no whole-company ratio.
+    const hig = byTicker("HIG");
+    expect(statedRatioRows(hig.results).map((r) => r.label)).toEqual(["Business Insurance, 2025", "Personal Insurance, 2025"]);
+    expect(statedRatioTitle(hig.results, "Hartford")).toMatch(/^Hartford's 10-K states 88\.3% for Business Insurance and 91\.9% for Personal Insurance for 2025; ours/);
+    // Loews states CNA's; it has no ratio of its own to set beside it.
+    expect(statedRatioTitle(byTicker("L").results, "Loews")).toBe("Loews's 10-K states 94.7% for CNA Property & Casualty for 2025; no whole-company ratio is worked out to set beside it");
+    expect(statedRatioRows(met.results)).toEqual([]);
+  });
+
+  it("carry the stated ratio into the key figures, the memo and the workbook", () => {
+    const cb = byTicker("CB");
+    const figures = keyFigureRows(cb.results, cb.snapshot.financials, cb.snapshot.quote);
+    const row = figures.find((r) => r.key === "stated-propertyCasualty")!;
+    expect(row.cells![0]!.value).toBe(0.857);
+    expect(figures.some((r) => r.key === "stated-gap-propertyCasualty")).toBe(true);
+    const facts = insurerSpec.memoFacts(cb.results, cb.snapshot.financials, cb.snapshot.quote);
+    const fact = facts.find((f) => f.label === "Combined ratio the 10-K states")!;
+    expect(fact.value).toMatch(/^85\.7% for 2025 \(property and casualty\); ours \d+\.\d% on the whole company, \d+\.\d points (higher|lower)$/);
+    expect(fact.source?.kind === "reported" && fact.source.accession).toBe("0000896159-26-000005");
+    const higFacts = insurerSpec.memoFacts(byTicker("HIG").results, byTicker("HIG").snapshot.financials, byTicker("HIG").snapshot.quote);
+    expect(higFacts.filter((f) => f.label.startsWith("Combined ratio the 10-K states")).map((f) => f.label)).toEqual([
+      "Combined ratio the 10-K states, Business Insurance",
+      "Combined ratio the 10-K states, Personal Insurance",
+    ]);
+    const sheet = findSheet(buildInsurerWorkbook(workbookInput(cb)), INSURER_SHEET.underwriting);
+    const values = [...sheet.cells.values()].map((cell) => shown(cell));
+    expect(values).toContain("The combined ratio the 10-K states, against ours (shown, never used)");
+    expect(values).toContain(0.857);
+    expect(values.some((v) => typeof v === "string" && v.includes("P&C Combined ratio 85.7 %"))).toBe(true);
   });
 
   it("show a life insurer's ratios for reference, with no combined ratio", () => {

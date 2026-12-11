@@ -89,6 +89,10 @@ export function InsurerOverview({ onOpen }: { onOpen: (view: ViewId) => void }) 
   const ret = latestReturn(results);
   const year = results.underwriting.latest;
   const combined = results.underwriting.combinedRatioApplies && year?.combinedRatio != null ? `, at ${withArticle(`${(year.combinedRatio * 100).toFixed(1)}%`)} combined ratio` : "";
+  const stated = results.underwriting.stated;
+  const statedLine = stated.length
+    ? `The 10-K states a combined ratio of ${stated.map((e) => `${(e.value * 100).toFixed(1)}% for ${e.scope}`).join(" and ")} for ${stated[0]!.fiscalYear}; ours, worked the same way for every insurer on the whole company's statements, stays the model's.`
+    : undefined;
   const figuresTitle = f
     ? `${name} earned ${ret !== null ? `${withArticle(`${(ret * 100).toFixed(1)}%`)} return` : "an unmeasured return"} on ${words.book} over ${period}${combined}`
     : `${possessive(name)} filings give no insurer lines`;
@@ -145,7 +149,7 @@ export function InsurerOverview({ onOpen }: { onOpen: (view: ViewId) => void }) 
       </Exhibit>
 
       <div className="grid grid-cols-2 gap-x-8 max-[82.5rem]:grid-cols-1">
-        <Exhibit title={figuresTitle} source={`${filingsLine(sources.demoFinancials, company.source.retrievedAt)}${priceLine(quote)}`}>
+        <Exhibit title={figuresTitle} description={statedLine} source={`${filingsLine(sources.demoFinancials, company.source.retrievedAt)}${priceLine(quote)}`}>
           <Sheet compact id="insurer-overview-figures" caption="The key insurer figures" columns={[{ key: "period", label: f?.latest.isLtm ? "Last twelve months" : (f?.latest.label ?? "Latest") }]} rows={figures} />
         </Exhibit>
 

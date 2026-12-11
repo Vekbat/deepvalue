@@ -133,6 +133,21 @@
     },
     {
       "group": "Underwriting",
+      "label": "Combined ratio the 10-K states",
+      "value": "87.4% for 2025 (underwriting operations); ours 87.4% on the whole company, the same",
+      "source": {
+        "kind": "reported",
+        "tag": "text: \"Total Underwriting Operations Loss & loss adjustment expense ratio 65.9 69.1 77.6 Underwriting expense ratio 21.5 19.7 17.3 Combined ratio 87.4 88.8 94.9\" (under \"underwriting results for our Personal Lines business, Commercial Lines business, and our underwriting operations in total, were as follows: Underwriting Performance\")",
+        "form": "10-K",
+        "filed": "2026-03-02",
+        "accession": "0000080661-26-000086",
+        "url": "https://www.sec.gov/Archives/edgar/data/80661/000008066126000086/pgr-20251231_d2.htm",
+        "start": "2025-01-01",
+        "end": "2025-12-31"
+      }
+    },
+    {
+      "group": "Underwriting",
       "label": "Premiums earned growth",
       "value": "15.3% FY 2025",
       "source": {

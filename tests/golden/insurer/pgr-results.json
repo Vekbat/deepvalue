@@ -751,7 +751,26 @@
     "medianYears": 5,
     "cumulativeDevelopmentRatio": -0.002648208619771388,
     "combinedRatioApplies": true,
-    "note": null
+    "note": null,
+    "stated": [
+      {
+        "ticker": "PGR",
+        "fiscalYear": 2025,
+        "periodEnd": "2025-12-31",
+        "value": 0.874,
+        "basis": "consolidated",
+        "scope": "underwriting operations",
+        "basisLabel": "Total underwriting operations (Personal and Commercial Lines; the service businesses left out), also tagged in the filing",
+        "quote": "Total Underwriting Operations Loss & loss adjustment expense ratio 65.9 69.1 77.6 Underwriting expense ratio 21.5 19.7 17.3 Combined ratio 87.4 88.8 94.9",
+        "basisQuote": "underwriting results for our Personal Lines business, Commercial Lines business, and our underwriting operations in total, were as follows: Underwriting Performance",
+        "accession": "0000080661-26-000086",
+        "form": "10-K",
+        "filed": "2026-03-02",
+        "document": "https://www.sec.gov/Archives/edgar/data/80661/000008066126000086/pgr-20251231_d2.htm",
+        "ours": 0.8741504512558014,
+        "gap": 0.00015045125580137597
+      }
+    ]
   },
   "comps": {
     "own": {

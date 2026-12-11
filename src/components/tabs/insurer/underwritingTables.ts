@@ -12,7 +12,7 @@
 import type { SheetCell, SheetColumn, SheetRow } from "@/components/ui/Sheet";
 import type { CompanyFinancials, SourcedValue } from "@/data/model";
 import type { UnderwritingYear } from "@/engines/equity/insurer";
-import { combinedRatioApplies, type InsurerResults } from "@/workspace/kinds/insurer";
+import { combinedRatioApplies, statedRatioSource, type InsurerResults } from "@/workspace/kinds/insurer";
 import { percent, type FigureKind } from "@/workspace/format";
 import { periodLabel } from "@/workspace/tables/statements";
 import { tape, term } from "@/workspace/terms";
@@ -258,6 +258,59 @@ export function payoutRows(results: InsurerResults): SheetRow[] {
     { key: "share", label: "As a share of market value", style: "ratio", cells: [modelCell(p.shareOfMarketValue, "percent", "Buyback capacity ÷ equity market value.", 1, undefined, "No share price is available.")] },
     { key: "retired", label: "Shares it would retire (millions)", cells: [modelCell(m(p.sharesRetired), "shares", "Buyback capacity ÷ share price.", undefined, undefined, "No share price is available.")] },
   ];
+}
+
+export const STATED_COLUMNS: SheetColumn[] = [
+  { key: "stated", label: "Stated" },
+  { key: "ours", label: "Ours, whole company" },
+  { key: "gap", label: "Ours less stated, points" },
+];
+
+/**
+ * The combined ratio the company's 10-K states (one row each: Hartford states two segments), against ours for the same
+ * fiscal year. Ours is the model's; the stated one is shown with its basis and its words.
+ */
+export function statedRatioRows(results: InsurerResults): SheetRow[] {
+  return results.underwriting.stated.map((entry) => ({
+    key: `stated-${entry.segment ?? entry.basis}`,
+    label: `${capitalize(entry.scope)}, ${entry.fiscalYear}`,
+    cells: [
+      { value: entry.value, kind: "percent", decimals: 1, source: statedRatioSource(entry) },
+      derivedCell(
+        entry.ours,
+        "percent",
+        "Our combined ratio for the year: (claims + acquisition costs + other underwriting expense) ÷ premiums earned, on the whole company's statements",
+        1,
+        undefined,
+        results.underwriting.combinedRatioApplies
+          ? "The year's claims, expenses or premiums are not filed, so no combined ratio is worked out."
+          : "No combined ratio is worked out from the consolidated statements (the note above says why).",
+      ),
+      modelCell(
+        entry.gap !== null ? entry.gap * 100 : null,
+        "number",
+        `Ours − stated, in percentage points. The stated ratio covers ${entry.basisLabel}${entry.note ? `. ${entry.note}` : ""}`,
+        1,
+        undefined,
+        "Without our ratio there is no gap to show.",
+      ),
+    ],
+  }));
+}
+
+/** The stated ratios' headline: what the company states, on what basis, against ours. */
+export function statedRatioTitle(results: InsurerResults, name: string): string {
+  const stated = results.underwriting.stated;
+  if (!stated.length) return `${name}'s 10-K states no combined ratio`;
+  const parts = stated.map((e) => `${percent(e.value)} for ${e.scope}`);
+  const states = `${name}'s 10-K states ${parts.join(" and ")} for ${stated[0]!.fiscalYear}`;
+  const gaps = stated.filter((e) => e.gap !== null);
+  if (!gaps.length) return `${states}; no whole-company ratio is worked out to set beside it`;
+  if (gaps.length === 1) {
+    const g = gaps[0]!.gap!;
+    return `${states}; ours, on the whole company, is ${percent(gaps[0]!.ours)}${Math.abs(g) < 0.0005 ? ", the same" : `, ${Math.abs(g * 100).toFixed(1)} points ${g > 0 ? "higher" : "lower"}`}`;
+  }
+  return `${states}; ours, on the whole company, is ${percent(gaps[0]!.ours)}`;
 }
 
 /** The underwriting's headline in a sentence: the latest combined ratio and its median, or, for a life insurer, why there is none. */

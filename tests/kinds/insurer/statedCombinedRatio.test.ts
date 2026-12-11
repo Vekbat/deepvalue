@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { STATED_COMBINED_RATIOS, statedCombinedRatios } from "@/data/sector/text/insurerCombinedRatio";
 import { plain } from "../../../scripts/capture-precedents";
@@ -34,6 +35,12 @@ describe("the combined ratios insurers state", () => {
       expect(e.quote, label).toContain((e.value * 100).toFixed(1));
       expect(e.quote, label).toMatch(/combined ratio/i);
       if (e.basis === "segment") expect(e.segment, label).toBeTruthy();
+      // The 10-K is the one the saved financials were read from, filed on the date they give.
+      const saved = JSON.parse(readFileSync(fileURLToPath(new URL(`../../../src/data/demo/${e.ticker}.json`, import.meta.url)), "utf8")) as {
+        financials: { filings: Record<string, { accession: string; form: string; filed: string }> };
+      };
+      const filing = Object.values(saved.financials.filings).find((f) => f.accession === e.accession);
+      expect(filing, label).toMatchObject({ form: "10-K", filed: e.filed });
     }
   });
 });
