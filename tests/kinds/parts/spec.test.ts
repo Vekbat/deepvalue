@@ -402,3 +402,26 @@ describe("the filing check, comparables and memo", () => {
     expect(partsSpec.shareFigures(company, results, quoteAt("BX", 150)).priceEarnings!).toBeCloseTo(150 / 3.87, 9);
   });
 });
+
+describe("part notes", () => {
+  it("never repeat the part's label, which the page shows beside them (KKR's segment is named for its measure)", () => {
+    const kkrLike = withOwnedInsurer();
+    latestOf(kkrLike).segments[0]!.name = "Asset Management: fee-related earnings";
+    const cases = [
+      run(bxCompany(), null, bare("BX", MANAGER)),
+      run(kkrLike, null, bare("KKR", MANAGER)),
+      run(conglomerate(), null, bare("BRK-B", "Multi-Sector Holdings")),
+    ];
+    for (const { defaults, results } of cases) {
+      for (const part of results.valuation.parts) {
+        const note = results.partNotes[part.id]!;
+        expect(note.startsWith(part.label)).toBe(false);
+        expect(note).not.toMatch(/earnings's|fee-related earnings\W+fee-related earnings/i);
+      }
+      for (const note of defaults.notes) expect(note).not.toMatch(/^(.+?): \1/);
+    }
+    expect(cases[1]!.results.partNotes.realEstate).toMatch(/^Fee-related earnings, from the segment note, on 1\.5 times/);
+    expect(cases[1]!.results.partNotes.insurance).toMatch(/^An annuity and life insurer: valued on its book excluding AOCI/);
+    expect(cases[2]!.results.partNotes.bnsf).toMatch(/^On EV\/EBITDA against railroads, less its own debt/);
+  });
+});

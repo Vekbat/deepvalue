@@ -377,7 +377,7 @@ export interface PartPlan {
   /** marketValue: the holdings' cost, for the tax on the gain. */
   cost: SourcedValue | null;
   benchmark: BenchmarkId | null;
-  /** Why it is valued this way, in a sentence the page shows. */
+  /** Why it is valued this way, in a sentence the page shows beside the part's label (so it does not start with the label). */
   note: string;
 }
 
@@ -459,7 +459,7 @@ export function partsPlan(company: CompanyFinancials, family: PartsFamily): Part
           role,
           metricLabel: `Fee-related earnings, ${period}`,
           metric: segment.earnings,
-          note: `${segment.name}'s fee-related earnings, from the segment note, on 1.5 times the traditional managers' EV/EBITDA: both are profit before interest and tax.`,
+          note: "Fee-related earnings, from the segment note, on 1.5 times the traditional managers' EV/EBITDA: both are profit before interest and tax.",
         }));
       } else if (role === "ownedInsurer") {
         row(segment, role, add({
@@ -468,7 +468,7 @@ export function partsPlan(company: CompanyFinancials, family: PartsFamily): Part
           role,
           metricLabel: `Book value excluding AOCI, ${period}`,
           metric: lineOf(statement, "ownedInsurerBook"),
-          note: `${segment.name} is an annuity and life insurer: valued on its book excluding AOCI at the life insurers' price to that book, as the insurer kind values a life insurer; its ${segment.measure.toLowerCase()} are shown, not multiplied.${unstated(ticker, "ownedInsurerBook", lineOf(statement, "ownedInsurerBook"))}`,
+          note: `An annuity and life insurer: valued on its book excluding AOCI at the life insurers' price to that book, as the insurer kind values a life insurer; its ${segment.measure.toLowerCase()} are shown, not multiplied.${unstated(ticker, "ownedInsurerBook", lineOf(statement, "ownedInsurerBook"))}`,
         }));
       } else {
         row(segment, role, "investments");
@@ -523,8 +523,8 @@ export function partsPlan(company: CompanyFinancials, family: PartsFamily): Part
           metric: ebitda.figure,
           claims: carriesDebt && debt ? [{ label: `${segment.name} debt`, figure: debt }] : [],
           note: carriesDebt
-            ? `${segment.name} on EV/EBITDA against ${group.label.toLowerCase()}, less its own debt, which it borrows without recourse to the parent.`
-            : `${segment.name} on EV/EBITDA against ${group.label.toLowerCase()}; its borrowings are in the corporate debt.`,
+            ? `On EV/EBITDA against ${group.label.toLowerCase()}, less its own debt, which it borrows without recourse to the parent.`
+            : `On EV/EBITDA against ${group.label.toLowerCase()}; its borrowings are in the corporate debt.`,
         }));
       } else {
         row(segment, role, null);

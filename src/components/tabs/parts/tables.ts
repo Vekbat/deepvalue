@@ -29,6 +29,7 @@ import {
   MILLION,
   modelCell,
   partsBlock,
+  possessive,
   priceSource,
   textCell,
   wordsCell,
@@ -270,8 +271,8 @@ export function glanceRows(results: PartsResults): SheetRow[] {
       label: part.label,
       cells: [
         partValueCell(part, note),
-        part.included && part.value !== null ? modelCell(part.shareOfTotal, "percent", `${part.label}'s value ÷ the sum of the parts.`, 0, undefined, "The sum of the parts is not positive.") : null,
-        part.included && part.value !== null ? modelCell(part.perShare, "perShare", `${part.label}'s value ÷ the shares the value is spread over.`, undefined, undefined, "No share count is filed.") : null,
+        part.included && part.value !== null ? modelCell(part.shareOfTotal, "percent", `${possessive(part.label)} value ÷ the sum of the parts.`, 0, undefined, "The sum of the parts is not positive.") : null,
+        part.included && part.value !== null ? modelCell(part.perShare, "perShare", `${possessive(part.label)} value ÷ the shares the value is spread over.`, undefined, undefined, "No share count is filed.") : null,
       ],
     });
   }

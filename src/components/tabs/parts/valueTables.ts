@@ -16,7 +16,7 @@ import type { PartSettings, PartsResults, PartsSettings } from "@/workspace/kind
 import { multiple, percent } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
 import { tape, term } from "@/workspace/terms";
-import { finite, inputCell, m, marketCell, methodWords, MILLION, modelCell, textCell, wordsCell, type Part, type PartsEdit } from "./cells";
+import { finite, inputCell, m, marketCell, methodWords, MILLION, modelCell, possessive, textCell, wordsCell, type Part, type PartsEdit } from "./cells";
 import { partMissing, partValueCell } from "./tables";
 
 export const PARTS_COLUMNS: SheetColumn[] = [
@@ -112,8 +112,8 @@ export function partsTableRows(results: PartsResults, defaults: PartsSettings, f
         part.gross !== null ? modelCell(m(part.gross), "millions", part.steps.filter((s) => / gross value$| tax on /.test(s.label)).map((s) => s.formula).join("; then ") || "Gross value.", 0) : null,
         claimsCell(part),
         partValueCell(part, note),
-        valued ? modelCell(part.shareOfTotal, "percent", `${part.label}'s value ÷ the sum of the parts.`, 0, undefined, "The sum of the parts is not positive.") : null,
-        valued ? modelCell(part.perShare, "perShare", `${part.label}'s value ÷ shares.`, undefined, undefined, "No share count is filed.") : null,
+        valued ? modelCell(part.shareOfTotal, "percent", `${possessive(part.label)} value ÷ the sum of the parts.`, 0, undefined, "The sum of the parts is not positive.") : null,
+        valued ? modelCell(part.perShare, "perShare", `${possessive(part.label)} value ÷ shares.`, undefined, undefined, "No share count is filed.") : null,
       ],
     });
   }
@@ -321,7 +321,7 @@ export function impliedRows(results: PartsResults, quote: MarketQuote | null): S
         key: `implied-${part.id}`,
         label: `${part.label}: ${part.multipleLabel ?? "multiple"} the price implies`,
         style: "indent",
-        cells: [modelCell(part.multiple!.value * implied.implied, "multiple", `${part.label}'s multiple in use, ${multiple(part.multiple!.value, 2)}, × the implied scale.`, 2), null],
+        cells: [modelCell(part.multiple!.value * implied.implied, "multiple", `${possessive(part.label)} multiple in use, ${multiple(part.multiple!.value, 2)}, × the implied scale.`, 2), null],
       });
     }
   }
