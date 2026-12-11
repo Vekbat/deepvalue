@@ -144,6 +144,22 @@ describe("every parts company's tables", () => {
     expect(words).toContain("Market less tax on the gain");
   });
 
+  it("show the fee multiple's peers with the company left out, and the traditional managers' figure beside it, not used", () => {
+    const bx = byTicker("BX");
+    // The other managers' implied multiples as the loader hands them over once saved (made up here; the saved ones are checked below).
+    const figures = { BX: 21.6, KKR: 14.5, APO: 15.8, ARES: 16.2 };
+    const benchmarks = { ...bx.data.context.reference.benchmarks };
+    for (const [t, x] of Object.entries(figures)) benchmarks[t] = { ticker: t, figures: { impliedFeeMultiple: x }, priceAsOf: "2026-12-08", from: { impliedFeeMultiple: { file: "kind-peer-figures.json", priceAsOf: "2026-12-08" } } };
+    const context = { ...bx.data.context, reference: { ...bx.data.context.reference, benchmarks } };
+    const results = partsSpec.evaluate(bx.snapshot.financials, bx.snapshot.quote, partsSpec.defaults(bx.snapshot.financials, bx.snapshot.quote, context).settings, context);
+    const tables = benchmarkTables(results, benchmarks);
+    const alt = tables.find((t) => t.id === "parts-comps-benchmark-altManagers")!;
+    expect(alt.rows.find((row) => row.key === "BX")!.cells![0]!.display).toBe("Left out");
+    const reference = tables.find((t) => t.id === "parts-comps-benchmark-traditionalManagers-reference")!;
+    expect(reference.title).toMatch(/^For reference, 17\.18x: 1\.5 times the median EV\/EBITDA of 4 traditional asset managers \(the runbook's figure\), not used$/);
+    expect(reference.rows.find((row) => row.key === "used")).toBeUndefined();
+  });
+
   it("put each benchmark peer's figure beside its price date", () => {
     const bx = byTicker("BX");
     const [table] = benchmarkTables(bx.results, bx.data.context.reference.benchmarks);

@@ -125,14 +125,14 @@ export function segmentRole(segment: SegmentLine, family: PartsFamily): SegmentR
 
 // ── Peer multiples the defaults start from ───────────────────────────────────
 
-export type BenchmarkId = "traditionalManagers" | "lifeInsurers" | "lifeInsurersEarnings" | "rail" | "utilities" | "industrials" | "retailDistribution";
+export type BenchmarkId = "altManagers" | "traditionalManagers" | "lifeInsurers" | "lifeInsurersEarnings" | "rail" | "utilities" | "industrials" | "retailDistribution";
 
 export interface BenchmarkGroup {
   id: BenchmarkId;
   label: string;
   tickers: string[];
   /** The figure read from each peer, keyed as the saved peer files key it. */
-  figure: "evEbitda" | "priceToBookExAoci" | "priceEarnings";
+  figure: "evEbitda" | "priceToBookExAoci" | "priceEarnings" | "impliedFeeMultiple";
   figureLabel: string;
   /** The default is this times the peers' median (1.5 for fee-related earnings against the traditional managers). */
   scale: number;
@@ -140,6 +140,12 @@ export interface BenchmarkGroup {
   minimum: number;
   /** One sentence: why these peers. */
   why: string;
+  /** Leave the company itself out: its own price must not set its own value (a peer group of the company's own kind). */
+  leaveOut?: boolean;
+  /** The group read where this one has too few figures. */
+  fallback?: BenchmarkId;
+  /** A group shown beside the one in use, for reference. */
+  reference?: BenchmarkId;
 }
 
 /**
@@ -147,6 +153,21 @@ export interface BenchmarkGroup {
  * independent power producers (CEG, VST), whose earnings follow power prices, not a regulated return as BHE's do.
  */
 export const BENCHMARK_GROUPS: Record<BenchmarkId, BenchmarkGroup> = {
+  altManagers: {
+    id: "altManagers",
+    label: "Other alternative managers",
+    tickers: ["BX", "KKR", "APO", "ARES"],
+    figure: "impliedFeeMultiple",
+    figureLabel: "price-implied FRE multiple",
+    scale: 1,
+    minimum: 2,
+    why:
+      "The multiple of fee-related earnings each other alternative manager's saved share price implies, given its other parts as this model values them; the company's own is " +
+      "left out, so its price does not set its own value. The traditional managers' figure (the runbook's) is shown beside.",
+    leaveOut: true,
+    fallback: "traditionalManagers",
+    reference: "traditionalManagers",
+  },
   traditionalManagers: {
     id: "traditionalManagers",
     label: "Traditional asset managers",
@@ -221,7 +242,7 @@ export const BENCHMARK_GROUPS: Record<BenchmarkId, BenchmarkGroup> = {
 };
 
 const BENCHMARK_OF: Partial<Record<PartRole, BenchmarkId>> = {
-  feeEarnings: "traditionalManagers",
+  feeEarnings: "altManagers",
   ownedInsurer: "lifeInsurers",
   rail: "rail",
   utility: "utilities",
@@ -256,7 +277,9 @@ export function readBenchmark(id: BenchmarkId, context: KindContext | null): Ben
   const group = BENCHMARK_GROUPS[id];
   const reference = context?.reference;
   const values: BenchmarkReading["values"] = [];
+  const self = (context?.ticker ?? "").toUpperCase().replace(".", "-");
   for (const ticker of group.tickers) {
+    if (group.leaveOut && ticker === self) continue;
     const benchmark = reference?.benchmarks?.[ticker];
     const peer = reference?.peerFigures?.[ticker];
     const fromBenchmark = benchmark?.figures[group.figure];
@@ -275,6 +298,15 @@ export function readBenchmark(id: BenchmarkId, context: KindContext | null): Ben
       ? `Fewer than ${group.minimum} ${group.label.toLowerCase()} have a saved ${group.figureLabel}${values.length ? ` (${listed})` : ""}`
       : `${group.scale !== 1 ? `${group.scale} × ` : ""}the median ${group.figureLabel} of ${values.length} ${group.label.toLowerCase()}, ${two(mid)}x (${listed}${dated})`;
   return { group, values, median: mid, multiple, basis };
+}
+
+/** The reading a part's starting multiple comes from: its group's, else the group it falls back to where too few figures are saved. */
+export function startingReading(id: BenchmarkId, context: KindContext | null): BenchmarkReading {
+  const reading = readBenchmark(id, context);
+  const fallback = reading.group.fallback;
+  if (reading.multiple !== null || !fallback) return reading;
+  const second = readBenchmark(fallback, context);
+  return second.multiple !== null ? { ...second, basis: `${reading.basis}, so ${second.basis.charAt(0).toLowerCase()}${second.basis.slice(1)}` } : reading;
 }
 
 // ── Settings ─────────────────────────────────────────────────────────────────
@@ -466,7 +498,7 @@ export function partsPlan(company: CompanyFinancials, family: PartsFamily): Part
       ...plan,
       method,
       benchmark,
-      multipleLabel: benchmark ? BENCHMARK_GROUPS[benchmark].figureLabel : method === "bookMultiple" ? "× book" : null,
+      multipleLabel: plan.role === "feeEarnings" ? "FRE multiple" : benchmark ? BENCHMARK_GROUPS[benchmark].figureLabel : method === "bookMultiple" ? "× book" : null,
     });
     return plan.id;
   };
@@ -483,7 +515,7 @@ export function partsPlan(company: CompanyFinancials, family: PartsFamily): Part
           role,
           metricLabel: `Fee-related earnings, ${period}`,
           metric: segment.earnings,
-          note: "Fee-related earnings, from the segment note, on 1.5 times the traditional managers' EV/EBITDA: both are profit before interest and tax.",
+          note: "Fee-related earnings, from the segment note, on the median multiple of them the other alternative managers' saved prices imply (its own left out), the traditional managers' 1.5 × EV/EBITDA beside it.",
         }));
       } else if (role === "ownedInsurer") {
         const { metric, label, note } = insurerCommonBook(statement);
@@ -717,10 +749,10 @@ export function partDefault(plan: PartPlan, context: KindContext | null): { sett
   const settings: PartSettings = { id: plan.id, label: plan.label, role: plan.role, method: plan.method, included: true, multiple: null, haircut: null, taxRate: null };
   let note = plan.note;
   if (plan.benchmark) {
-    const reading = readBenchmark(plan.benchmark, context);
+    const reading = startingReading(plan.benchmark, context);
     if (reading.multiple !== null) {
       settings.multiple = reading.multiple;
-      note += ` ${plan.multipleLabel} ${times(reading.multiple)}: ${reading.basis}.`;
+      note += ` ${plan.role === "feeEarnings" ? "FRE multiple" : reading.group.figureLabel} ${times(reading.multiple)}: ${reading.basis}.`;
     } else if (plan.role === "ownedInsurer") {
       settings.multiple = INSURER_FALLBACK_MULTIPLE;
       note += ` ${reading.basis}: book, no premium (1.00x), until they are saved (the insurer kind saves them; this default reads them once saved).`;
@@ -894,6 +926,26 @@ export function figuresAtPrice(own: PartsOwnFigures, price: number | null): Reco
   };
 }
 
+/**
+ * The multiple of fee-related earnings a manager's own share price implies, given its other parts on their starting
+ * settings (no peers' figures: an owned insurer at book, the carry at 70%): what the other managers read as a peer
+ * figure, never the manager itself. Linear in the fee multiple, so the multiple the parts are valued at to find it does
+ * not matter. Null for a company with no fee-related earnings, or without a price or a share count.
+ */
+export function impliedFeeMultiple(company: CompanyFinancials, price: number | null): number | null {
+  const family = partsFamily(company.identity.ticker, null);
+  if (family !== "altManager" || !finite(price) || price <= 0) return null;
+  const plan = partsPlan(company, family);
+  if (!plan.parts.some((p) => p.role === "feeEarnings" && p.metric)) return null;
+  const parts = plan.parts.map((p) => {
+    const start = partDefault(p, null).settings;
+    return p.role === "feeEarnings" ? { ...start, multiple: start.multiple ?? 1 } : start;
+  });
+  const valuation = valueParts(engineInput(company, plan, { family, parts, feeLbo: null }, null));
+  const implied = priceImpliedOf(plan, valuation, price);
+  return implied && implied.what === "feeMultiple" && implied.inUse !== null && finite(implied.implied) ? implied.implied : null;
+}
+
 export interface PartsCrossCheck {
   /** The multiple the cross-check reads: P/FRE against the other managers, else P/E; P/B alone for a conglomerate. */
   method: "priceToFre" | "priceEarnings" | "priceToBook" | null;
@@ -928,6 +980,8 @@ export interface PartsPeerMultiples {
   reading: BenchmarkReading;
   /** The multiple in use (the settings may have been edited away from the peers'). */
   used: number | null;
+  /** Shown beside the reading in use, for reference; not used. */
+  reference?: boolean;
 }
 
 export interface PartsFeeLbo {
@@ -1010,7 +1064,7 @@ export interface PartsResults {
 }
 
 /** A part's settings for an id: as edited, else the default from the context. */
-function settingsFor(plan: PartPlan, settings: PartsSettings, context: KindContext): PartSettings {
+function settingsFor(plan: PartPlan, settings: PartsSettings, context: KindContext | null): PartSettings {
   return settings.parts.find((p) => p.id === plan.id) ?? partDefault(plan, context).settings;
 }
 
@@ -1021,11 +1075,11 @@ function taxBasis(p: PartPlan, rate: number): string {
 }
 
 /** The engine's input: each part on its settings, with its figures' sources as the page shows them. */
-export function engineInput(company: CompanyFinancials, plan: PartsPlan, settings: PartsSettings, context: KindContext): PartsInput<FigureSource> {
+export function engineInput(company: CompanyFinancials, plan: PartsPlan, settings: PartsSettings, context: KindContext | null): PartsInput<FigureSource> {
   const fig = (value: SourcedValue | null, what: string) => (value ? { value: value.value, source: figureSource(company, value, `${what} is not filed for the latest period.`) } : null);
   const parts: PartInput<FigureSource>[] = plan.parts.map((p) => {
     const s = settingsFor(p, settings, context);
-    const reading = p.benchmark ? readBenchmark(p.benchmark, context) : null;
+    const reading = p.benchmark ? startingReading(p.benchmark, context) : null;
     const asDefault = reading && s.multiple !== null && reading.multiple !== null && Math.abs(s.multiple - reading.multiple) < 1e-9;
     const basis = asDefault
       ? reading.basis
@@ -1131,7 +1185,15 @@ function evaluateParts(company: CompanyFinancials, quote: MarketQuote | null, se
     reconciliation,
     valuation,
     partNotes: Object.fromEntries(plan.parts.map((p) => [p.id, partDefault(p, context).note])),
-    peerMultiples: plan.parts.filter((p) => p.benchmark).map((p) => ({ partId: p.id, reading: readBenchmark(p.benchmark!, context), used: settingsFor(p, settings, context).multiple })),
+    peerMultiples: plan.parts
+      .filter((p) => p.benchmark)
+      .flatMap((p) => {
+        const used = settingsFor(p, settings, context).multiple;
+        const reading = startingReading(p.benchmark!, context);
+        const shownBeside = BENCHMARK_GROUPS[p.benchmark!].reference;
+        const beside = shownBeside && reading.group.id !== shownBeside ? [{ partId: p.id, reading: readBenchmark(shownBeside, context), used: null, reference: true }] : [];
+        return [{ partId: p.id, reading, used }, ...beside];
+      }),
     grid,
     range,
     crossCheck: crossCheckOf(ticker, settings.family, own, price, context),
@@ -1345,6 +1407,10 @@ function partsMemoFacts(results: PartsResults): KindMemoFact[] {
   }
   for (const reading of results.peerMultiples) {
     const label = valuation.parts.find((p) => p.id === reading.partId)?.label ?? reading.partId;
+    if (reading.reference) {
+      facts.push({ group: "Assumptions", label: `${label}: ${reading.reading.group.figureLabel}, for reference`, value: `${times(reading.reading.multiple)} (${reading.reading.basis}; shown beside, not used)` });
+      continue;
+    }
     facts.push({ group: "Assumptions", label: `${label}: ${reading.reading.group.figureLabel}`, value: `${times(reading.used)} (${reading.reading.basis})` });
   }
   return facts;
@@ -1395,7 +1461,7 @@ export const partsSpec: KindSpec<PartsSettings, PartsResults> = {
   headline: (results) => results.headline,
   footballRows: partsFootballRows,
   compsMultiples: PARTS_MULTIPLES,
-  peerFigures: (company, price) => figuresAtPrice(ownFigures(company, partsFamily(company.identity.ticker, null)), price),
+  peerFigures: (company, price) => ({ ...figuresAtPrice(ownFigures(company, partsFamily(company.identity.ticker, null)), price), impliedFeeMultiple: impliedFeeMultiple(company, price) }),
   outputChecks: partsOutputChecks,
   filingCheckFigures: PARTS_FILING_FIGURES,
   memoFacts: (results) => partsMemoFacts(results),

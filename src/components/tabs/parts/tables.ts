@@ -324,19 +324,32 @@ export interface BenchmarkTable {
 }
 
 const FILE_WORDS: Record<string, string> = { "peer-multiples.json": "the app's saved peer multiples", "kind-peer-figures.json": "the app's saved figures of its own kind" };
-const FIGURE_FORMULA: Record<string, string> = { evEbitda: "enterprise value ÷ EBITDA, last twelve months", priceToBookExAoci: "share price ÷ book value per share excluding AOCI" };
+const FIGURE_FORMULA: Record<string, string> = {
+  evEbitda: "enterprise value ÷ EBITDA, last twelve months",
+  priceToBookExAoci: "share price ÷ book value per share excluding AOCI",
+  impliedFeeMultiple: "the multiple of fee-related earnings at which its parts add to its share price, its other parts on their starting settings",
+};
 
 /** One table per peer group a part's default multiple comes from: each peer's saved figure and its date, the median, and the multiple in use. */
 export function benchmarkTables(results: PartsResults, benchmarks: Record<string, KindBenchmarkFigures> | undefined): BenchmarkTable[] {
   const byGroup = new Map<string, PartsPeerMultiples[]>();
-  for (const pm of results.peerMultiples) byGroup.set(pm.reading.group.id, [...(byGroup.get(pm.reading.group.id) ?? []), pm]);
+  for (const pm of results.peerMultiples) {
+    const key = `${pm.reading.group.id}${pm.reference ? "-reference" : ""}`;
+    byGroup.set(key, [...(byGroup.get(key) ?? []), pm]);
+  }
   const label = (id: string): string => results.valuation.parts.find((p) => p.id === id)?.label ?? id;
+  const self = results.ticker.toUpperCase().replace(".", "-");
   return [...byGroup.entries()].map(([id, readings]) => {
     const { reading } = readings[0]!;
     const g = reading.group;
+    const reference = readings.every((r) => r.reference);
     const saved = new Map(reading.values.map((x) => [x.ticker, x]));
     const rows: SheetRow[] = [{ key: "section-peers", label: g.label }];
     for (const ticker of g.tickers) {
+      if (g.leaveOut && ticker === self) {
+        rows.push({ key: ticker, label: ticker, logo: { ticker, name: ticker }, cells: [wordsCell("Left out", `${ticker}'s own price does not set its own value: it is left out of the median.`), null] });
+        continue;
+      }
       const x = saved.get(ticker);
       const from = benchmarks?.[ticker]?.from?.[g.figure];
       const fileWords = from ? FILE_WORDS[from.file] ?? from.file : "the app's saved figures";
@@ -365,9 +378,23 @@ export function benchmarkTables(results: PartsResults, benchmarks: Record<string
     }
     rows.push({
       key: "default",
-      label: "Starting multiple",
-      cells: [modelCell(reading.multiple, "multiple", `${reading.basis}.`, 2, undefined, `${reading.basis}: no multiple can be set from them.`), null],
+      label: reference ? "For reference, not used" : "Starting multiple",
+      cells: [modelCell(reading.multiple, "multiple", `${reading.basis}.${reference ? " Shown beside the multiple in use; not used." : ""}`, 2, undefined, `${reading.basis}: no multiple can be set from them.`), null],
     });
+    const parts = readings.map((r) => label(r.partId));
+    if (reference) {
+      return {
+        id: `parts-comps-benchmark-${id}`,
+        title:
+          reading.multiple !== null
+            ? `For reference, ${reading.multiple.toFixed(2)}x: ${g.scale !== 1 ? `${g.scale} times ` : ""}the median ${g.figureLabel} of ${reading.values.length} ${g.label.toLowerCase()} (the runbook's figure), not used`
+            : `For reference: fewer than ${g.minimum} ${g.label.toLowerCase()} have a saved ${g.figureLabel}`,
+        description: `${g.why} Shown beside the multiple ${parts.join(", ")} ${parts.length === 1 ? "is" : "are"} valued on.`,
+        rows,
+        columns: BENCHMARK_COLUMNS(g.figureLabel),
+        parts,
+      };
+    }
     rows.push({
       key: "used",
       label: usedSame || used.length <= 1 ? "Multiple in use" : "Multiples in use (they differ by part)",
@@ -381,7 +408,6 @@ export function benchmarkTables(results: PartsResults, benchmarks: Record<string
         null,
       ],
     });
-    const parts = readings.map((r) => label(r.partId));
     const title =
       reading.multiple !== null
         ? `${parts.length === 1 ? parts[0] : `${parts.length} parts`} on ${reading.multiple.toFixed(2)}x: ${g.scale !== 1 ? `${g.scale} times ` : ""}the median ${g.figureLabel} of ${reading.values.length} ${g.label.toLowerCase()}`

@@ -335,6 +335,49 @@ describe("saved peer figures and edits", () => {
   });
 });
 
+describe("the fee multiple: the other alternative managers' price-implied multiples, leaving the company out", () => {
+  const implied = { BX: 21.64, KKR: 14.54, APO: 15.79, ARES: 16.23 };
+  const withImplied = (ticker: string): PartsContext => ({
+    ...bare(ticker, MANAGER),
+    reference: {
+      ...bare(ticker, MANAGER).reference,
+      benchmarks: { ...SNAPSHOT_BENCHMARKS, ...Object.fromEntries(Object.entries(implied).map(([t, x]) => [t, benchmark(t, { impliedFeeMultiple: x }, "2026-12-08")])) },
+    },
+  });
+
+  it("takes the median of the other three, never the company's own, with the traditional managers' 17.18x beside it", () => {
+    const bx = run(bxCompany(), null, withImplied("BX")).results;
+    const fee = bx.valuation.parts.find((p) => p.id === "realEstate")!;
+    expect(fee.multiple!.value).toBeCloseTo(15.79, 9);
+    const readings = bx.peerMultiples.filter((p) => p.partId === "realEstate");
+    expect(readings[0]!.reading.values.map((v) => v.ticker)).toEqual(["KKR", "APO", "ARES"]);
+    expect(readings[0]!.reading.values.every((v) => v.priceAsOf === "2026-12-08")).toBe(true);
+    expect(readings[1]).toMatchObject({ reference: true, used: null });
+    expect(readings[1]!.reading.multiple).toBeCloseTo(17.18, 2);
+    // KKR's own 14.54x is left out of KKR's: the median of BX, APO and ARES.
+    expect(readBenchmark("altManagers", withImplied("KKR")).multiple).toBeCloseTo(16.23, 9);
+    // Changing BX's own figure does not move BX's multiple.
+    const moved = withImplied("BX");
+    moved.reference.benchmarks!.BX = benchmark("BX", { impliedFeeMultiple: 40 }, "2026-12-08");
+    expect(readBenchmark("altManagers", moved).multiple).toBeCloseTo(15.79, 9);
+  });
+
+  it("falls back to the traditional managers' 1.5 × EV/EBITDA, and says so, where fewer than two others are saved", () => {
+    const { defaults, results } = run(bxCompany(), null, bare("BX", MANAGER));
+    expect(results.valuation.parts.find((p) => p.id === "realEstate")!.multiple!.value).toBeCloseTo(17.18, 2);
+    expect(defaults.fieldNotes!["part:realEstate"]).toMatch(/Fewer than 2 other alternative managers have a saved price-implied FRE multiple, so 1.5 × the median EV\/EBITDA of 4 traditional asset managers/);
+  });
+
+  it("gives each manager's own implied multiple as a peer figure, at which its parts add to the price", () => {
+    const company = bxCompany();
+    const x = partsSpec.peerFigures(company, 150).impliedFeeMultiple!;
+    expect(x).toBeGreaterThan(0);
+    const { results } = run(company, quoteAt("BX", 150), bare("BX", MANAGER), (s) => ({ ...s, parts: s.parts.map((p) => (p.role === "feeEarnings" ? { ...p, multiple: x } : p)) }));
+    expect(results.headline.perShare!).toBeCloseTo(150, 6);
+    expect(partsSpec.peerFigures(company, null).impliedFeeMultiple).toBeNull();
+  });
+});
+
 describe("the cross-check against the other managers", () => {
   const peers: KindPeerFigures[] = [
     ["KKR", 24, 30],
@@ -374,7 +417,7 @@ describe("the checks", () => {
     const check = partsSpec.outputChecks(results, quote).find((c) => c.id === "valueToPrice")!;
     expect(check.ok).toBe(false);
     const implied = Number(/the price implies ([\d.]+)x on the fee-related earnings/.exec(check.message)![1]);
-    expect(check.message).toMatch(/Real Estate is 32% of the parts at 17\.18x EV\/EBITDA/);
+    expect(check.message).toMatch(/Real Estate is 32% of the parts at 17\.18x FRE multiple/);
     // The check names the spec's own figure, the one the value tab and the workbook show.
     expect(implied).toBeCloseTo(results.priceImplied!.implied, 2);
     // At the implied multiple on every fee part, the value is the price.
@@ -517,7 +560,7 @@ describe("part notes", () => {
       }
       for (const note of defaults.notes) expect(note).not.toMatch(/^(.+?): \1/);
     }
-    expect(cases[1]!.results.partNotes.realEstate).toMatch(/^Fee-related earnings, from the segment note, on 1\.5 times/);
+    expect(cases[1]!.results.partNotes.realEstate).toMatch(/^Fee-related earnings, from the segment note, on the median multiple of them the other alternative managers' saved prices imply/);
     expect(cases[1]!.results.partNotes.insurance).toMatch(/^An annuity and life insurer: valued on its book excluding AOCI/);
     expect(cases[2]!.results.partNotes.bnsf).toMatch(/^On EV\/EBITDA against railroads, less its own debt/);
   });
