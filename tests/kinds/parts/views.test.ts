@@ -171,9 +171,12 @@ describe("every parts company's tables", () => {
 
   it("put each benchmark peer's figure beside its price date", () => {
     const bx = byTicker("BX");
-    const [table] = benchmarkTables(bx.results, bx.data.context.reference.benchmarks);
-    expect(table!.rows.find((row) => row.key === "BLK")?.cells?.[1]?.text).toMatch(/\d{4}/);
-    expect(table!.rows.find((row) => row.key === "used")?.cells?.[0]?.value).toBeCloseTo(bx.results.valuation.parts[0]!.multiple!.value, 6);
+    const tables = benchmarkTables(bx.results, bx.data.context.reference.benchmarks);
+    const alt = tables.find((t) => t.id === "parts-comps-benchmark-altManagers")!;
+    for (const ticker of ["KKR", "APO", "ARES"]) expect(alt.rows.find((row) => row.key === ticker)?.cells?.[1]?.text, ticker).toMatch(/\d{4}/);
+    expect(alt.rows.find((row) => row.key === "used")?.cells?.[0]?.value).toBeCloseTo(bx.results.valuation.parts[0]!.multiple!.value, 6);
+    const reference = tables.find((t) => t.id === "parts-comps-benchmark-traditionalManagers-reference")!;
+    expect(reference.rows.find((row) => row.key === "BLK")?.cells?.[1]?.text).toMatch(/\d{4}/);
   });
 });
 
@@ -216,7 +219,7 @@ describe("the parts workbook", () => {
   it("move with a blue cell as the engine moves with the setting", () => {
     for (const ticker of ["BX", "BRK-B"]) {
       const c = byTicker(ticker);
-      const part = c.results.valuation.parts.find((p) => p.method === "multiple" && p.value !== null)!;
+      const part = c.results.valuation.parts.find((p) => p.method === "multiple" && p.included && p.value !== null)!;
       const changed = revalue(c, withPart(c.results.settings, part.id, (p) => ({ ...p, multiple: part.multiple!.value + 1 })));
       const workbook = buildPartsWorkbook(workbookInput(c));
       const sheet = findSheet(workbook, PARTS_SHEET.value);

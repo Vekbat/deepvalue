@@ -43,9 +43,10 @@ describe("parts text figures", () => {
     }
   });
 
-  it("says KKR states neither Global Atlantic's book nor its net accrued carried interest", () => {
+  it("says KKR states neither Global Atlantic's book nor its net accrued carried interest (worked from the gross and the carry pool)", () => {
     expect(partsTextFor("KKR", "ownedInsurerBook")).toMatchObject({ value: null, accession: "0001404912-26-000007", period: "2025-12-31" });
     expect(partsTextFor("kkr", "accruedPerformanceFees")).toMatchObject({ value: null });
+    expect(partsTextFor("KKR", "accruedPerformanceFees")!.note).toMatch(/the net is worked from those two/);
     expect(partsTextFor("BX", "ownedInsurerBook")).toBeNull();
   });
 });
@@ -61,13 +62,15 @@ describe("the spec's part notes", () => {
   const defaults = partsSpec.defaults(company, null, context);
   const results = partsSpec.evaluate(company, null, defaults.settings, context);
 
-  it("say why KKR's insurer and performance fee parts have no figure, citing the 10-K", () => {
+  it("say why KKR's insurer has no figure, citing the 10-K, and value its carry from the stated gross less the carry pool", () => {
     const insurer = results.valuation.parts.find((p) => p.id === "insurance")!;
     expect(insurer.method).toBe("insurer");
     expect(insurer.metric).toBeNull();
+    expect(insurer.included).toBe(false);
     expect(defaults.fieldNotes!["part:insurance"]).toMatch(/states no book value or equity for Global Atlantic.*0001404912-26-000007/);
-    expect(results.valuation.parts.find((p) => p.id === "performanceFees")!.metric).toBeNull();
-    expect(defaults.fieldNotes!["part:performanceFees"]).toMatch(/states no net accrued carried interest/);
+    const carry = results.valuation.parts.find((p) => p.id === "performanceFees")!;
+    expect(carry.metric!.value).toBe(9_605_000_000 - 6_977_207_000);
+    expect(carry.value).toBeCloseTo((9_605_000_000 - 6_977_207_000) * 0.7, 0);
   });
 });
 

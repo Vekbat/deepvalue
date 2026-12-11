@@ -1210,7 +1210,7 @@
    "state": "covered",
    "addedToIndex": "2024-12-23",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:54:45.680Z",
+   "capturedAt": "2026-12-11T10:17:36.612Z",
    "flags": [],
    "gates": {
     "history": {
@@ -1343,7 +1343,7 @@
    "state": "covered",
    "addedToIndex": "2025-12-11",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T09:25:00.217Z",
+   "capturedAt": "2026-12-11T10:17:37.552Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2212,7 +2212,7 @@
    "state": "covered",
    "addedToIndex": "2010-02-16",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T09:25:01.311Z",
+   "capturedAt": "2026-12-11T10:17:38.498Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2328,7 +2328,7 @@
    "state": "covered",
    "addedToIndex": "2023-09-18",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:52:49.258Z",
+   "capturedAt": "2026-12-11T10:17:39.597Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8916,7 +8916,7 @@
    "state": "pending",
    "addedToIndex": "2024-06-24",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T08:52:52.159Z",
+   "capturedAt": "2026-12-11T10:17:41.905Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8936,7 +8936,7 @@
     },
     "partsMetrics": {
      "pass": false,
-     "detail": "missing: FY2025 insurance insurer book (ownedInsurerBook), FY2025 accruedPerformanceFees, LTM insurance insurer book (ownedInsurerBook), LTM accruedPerformanceFees"
+     "detail": "missing: FY2025 insurance insurer book (ownedInsurerBook), LTM insurance insurer book (ownedInsurerBook)"
     },
     "partsShares": {
      "pass": true
