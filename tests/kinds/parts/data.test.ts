@@ -132,6 +132,26 @@ describe("parts supplements: cited rules", () => {
     expect(withStatedLines("APO", "2026-09-30", {}, context).lines.ownedInsurerPreferred).toBeUndefined();
   });
 
+  it("turns Berkshire's filed deferred tax on unrealized appreciation into a rate on the listed gain at the same date (48,411m ÷ 212,389m)", () => {
+    const lines = partsLines(
+      {
+        listedGainDeferredTax: reported(48_411 * M, "DeferredTaxLiabilitiesUnrealizedGainsLossesOnAvailableForSaleSecuritiesAndOtherComprehensiveIncome"),
+        listedHoldings: reported(297_778 * M, "EquitySecuritiesFvNi"),
+        listedHoldingsCost: reported(85_389 * M, "EquitySecuritiesFvNiCost"),
+      },
+      context,
+    );
+    expect(lines.listedGainTaxRate!.value).toBeCloseTo(48_411 / (297_778 - 85_389), 12);
+    // A rate already carried from the annual report is kept, not worked again against a later date's holdings.
+    const carried = partsLines(
+      { listedGainTaxRate: context.derived(0.2279, "As at 2025-12-31"), listedGainDeferredTax: reported(48_411 * M, "x"), listedHoldings: reported(335_515 * M, "x"), listedHoldingsCost: reported(108_462 * M, "x") },
+      context,
+    );
+    expect(carried.listedGainTaxRate!.value).toBe(0.2279);
+    const tagged = fact("brka:DeferredTaxLiabilitiesUnrealizedGainsLossesOnAvailableForSaleSecuritiesAndOtherComprehensiveIncome", 48_411 * M);
+    expect(only(ruleValues(rule("BRK-B", "listedGainDeferredTax"), filing([tagged])))).toBe(48_411 * M);
+  });
+
   it("takes KKR's mandatory convertible as the shares its filings state it converts into (20.8m at 2025-12-31, 21.4m at 2026-09-30)", () => {
     expect(withStatedLines("KKR", "2025-12-31", {}, context).lines.convertiblePreferredShares!.value).toBe(20_800_000);
     const q3 = withStatedLines("KKR", "2026-09-30", {}, context).lines.convertiblePreferredShares!;

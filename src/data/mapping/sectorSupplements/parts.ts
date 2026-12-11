@@ -541,6 +541,14 @@ export const PARTS_SUPPLEMENTS: SupplementRule[] = [
     "Notes payable and other borrowings, insurance and other",
     `The parent's, Berkshire Hathaway Finance's and the other businesses' debt (45,763m); BNSF's and BHE's are their segments' own: ${BRK_10K}.`,
   ),
+  line(
+    "BRK-B",
+    "listedGainDeferredTax",
+    [read("brka:DeferredTaxLiabilitiesUnrealizedGainsLossesOnAvailableForSaleSecuritiesAndOtherComprehensiveIncome")],
+    "Deferred tax liability: investments, including unrealized appreciation",
+    `The income tax note's deferred tax liability on investments, including unrealized appreciation (48,411m at 2025-12-31, 47,158m a year before): ` +
+      `${BRK_10K}. It covers all investments, of which the listed equities' gain is nearly all; the 10-Qs do not tag it.`,
+  ),
   line("BRK-B", "noncontrollingInterests", [read("us-gaap:MinorityInterest")], "Noncontrolling interests", `The balance sheet's noncontrolling interests: ${BRK_10K}, 2,284m.`),
   line(
     "BRK-B",

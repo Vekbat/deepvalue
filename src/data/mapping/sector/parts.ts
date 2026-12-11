@@ -61,6 +61,9 @@ export const PARTS_RULES: LineRule[] = [
   rule("balance", "insuranceOtherInvestments", []),
   rule("balance", "convertiblePreferredShares", [], { unit: "shares" }),
   rule("balance", "ownedInsurerPreferred", []),
+  rule("balance", "listedGainDeferredTax", []),
+  // Never read: derived from the deferred tax and the listed holdings' gain at the same date.
+  rule("balance", "listedGainTaxRate", [], { unit: "pure" }),
   // A mandatory convertible's shares outstanding and its maximum conversion rate, where the filer tags those and not the shares it converts into (Ares).
   rule("balance", "_convertiblePreferredOutstanding", [], { unit: "shares" }),
   rule("balance", "_convertiblePreferredRate", [], { unit: "pure" }),
@@ -110,6 +113,18 @@ export function partsLines(lines: SectorLinesRead, context: Pick<SectorContext, 
     out.sharesOutstanding = context.derived(
       classA.value * CLASS_B_PER_A + classB.value,
       `Class A shares × ${CLASS_B_PER_A} + Class B shares (CommonStockSharesOutstanding by class): the count in Class B equivalents`,
+    );
+  }
+  // The deferred tax filed on the investments' unrealized appreciation, as a rate on the listed equities' gain at the same
+  // date (Berkshire): the tax a sale would bring due as the balance sheet already provides for it.
+  const deferredTax = get("listedGainDeferredTax");
+  const market = get("listedHoldings");
+  const cost = get("listedHoldingsCost");
+  if (!out.listedGainTaxRate && deferredTax && market && cost && market.value > cost.value) {
+    const m = (x: number) => `${Math.round(x / 1e6).toLocaleString("en-US")}m`;
+    out.listedGainTaxRate = context.derived(
+      deferredTax.value / (market.value - cost.value),
+      `Deferred tax liability on investments, including unrealized appreciation ${m(deferredTax.value)} ÷ the listed equities' gain over cost (${m(market.value)} − ${m(cost.value)})`,
     );
   }
   // A mandatory convertible's common shares, where the filer tags its shares and its conversion rates (Ares): at the
@@ -202,6 +217,8 @@ const CARRIED = [
   "insuranceOtherInvestments",
   "convertiblePreferredShares",
   "ownedInsurerPreferred",
+  "listedGainDeferredTax",
+  "listedGainTaxRate",
 ] as const;
 
 export function partsSector(context: SectorContext): SectorBlockOf<"parts"> | undefined {

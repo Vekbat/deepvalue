@@ -344,7 +344,9 @@ export type ExtraPartsLine =
   | "cashAndTreasuries"
   | "insuranceOtherInvestments"
   | "convertiblePreferredShares"
-  | "ownedInsurerPreferred";
+  | "ownedInsurerPreferred"
+  | "listedGainDeferredTax"
+  | "listedGainTaxRate";
 
 const asSourced = (value: unknown): SourcedValue | null =>
   value && typeof value === "object" && typeof (value as SourcedValue).value === "number" ? (value as SourcedValue) : null;
@@ -391,6 +393,8 @@ export interface PartPlan {
   /** marketValue: the holdings' cost, for the tax on the gain. */
   cost: SourcedValue | null;
   benchmark: BenchmarkId | null;
+  /** marketValue: the tax rate on the gain the filings give (the deferred tax filed on it), else the default applies. */
+  filedTaxRate?: SourcedValue | null;
   /** An owned insurer's segment earnings, for the earnings view shown beside its book. */
   earnings?: SourcedValue | null;
   /** Why it is valued this way, in a sentence the page shows beside the part's label (so it does not start with the label). */
@@ -555,7 +559,8 @@ export function partsPlan(company: CompanyFinancials, family: PartsFamily): Part
       metricLabel: `Listed equity holdings at market, ${period}`,
       metric: lineOf(statement, "listedHoldings"),
       cost: lineOf(statement, "listedHoldingsCost"),
-      note: "The listed equity portfolio at market, less tax at 21% on the gain over cost, which would be paid on a sale (a default: the gain may never be realized).",
+      filedTaxRate: lineOf(statement, "listedGainTaxRate"),
+      note: "The listed equity portfolio at market, less the tax on the gain over cost, which would be paid on a sale (the gain may never be realized).",
     });
     add({
       id: "cashAndTreasuries",
@@ -719,8 +724,11 @@ export function partDefault(plan: PartPlan, context: KindContext | null): { sett
   }
   if (plan.role === "performanceFees") settings.haircut = PERFORMANCE_FEE_HAIRCUT;
   if (plan.role === "listedEquities") {
-    settings.taxRate = plan.cost ? LISTED_GAIN_TAX_RATE : null;
+    const filed = plan.filedTaxRate && plan.filedTaxRate.value > 0 && plan.filedTaxRate.value < 1 ? plan.filedTaxRate.value : null;
+    settings.taxRate = plan.cost ? (filed ?? LISTED_GAIN_TAX_RATE) : null;
     if (!plan.cost) note += " No cost is filed, so no tax on the gain is taken.";
+    else if (filed !== null) note += ` The tax is the deferred tax liability the 10-K files on the investments' unrealized appreciation, ${(filed * 100).toFixed(1)}% of the listed equities' gain at the annual report's date (it covers all investments; 21% federal is the fallback where none is filed).`;
+    else note += " The tax is at 21%, the federal rate: a labelled fallback, as no deferred tax on the unrealized appreciation is filed.";
   }
   return { settings, note };
 }
@@ -981,6 +989,12 @@ function settingsFor(plan: PartPlan, settings: PartsSettings, context: KindConte
   return settings.parts.find((p) => p.id === plan.id) ?? partDefault(plan, context).settings;
 }
 
+/** Where a listed gain's tax rate comes from: the deferred tax filed on it, the 21% fallback, or the reader. */
+function taxBasis(p: PartPlan, rate: number): string {
+  if (p.filedTaxRate && Math.abs(rate - p.filedTaxRate.value) < 1e-9) return "the deferred tax filed on the unrealized appreciation, as a share of the gain";
+  return rate === LISTED_GAIN_TAX_RATE ? "the 21% federal rate (fallback)" : "as set";
+}
+
 /** The engine's input: each part on its settings, with its figures' sources as the page shows them. */
 export function engineInput(company: CompanyFinancials, plan: PartsPlan, settings: PartsSettings, context: KindContext): PartsInput<FigureSource> {
   const fig = (value: SourcedValue | null, what: string) => (value ? { value: value.value, source: figureSource(company, value, `${what} is not filed for the latest period.`) } : null);
@@ -998,7 +1012,7 @@ export function engineInput(company: CompanyFinancials, plan: PartsPlan, setting
       multiple: s.multiple !== null ? { value: s.multiple, basis } : null,
       multipleLabel: p.multipleLabel ?? undefined,
       haircut: s.haircut !== null ? { value: s.haircut, basis: s.haircut === PERFORMANCE_FEE_HAIRCUT ? "counted at 70% (runbook default)" : "as set" } : null,
-      tax: p.method === "marketValue" && s.taxRate !== null ? { rate: { value: s.taxRate, basis: s.taxRate === LISTED_GAIN_TAX_RATE ? "the 21% federal rate (default)" : "as set" }, cost: fig(p.cost, "Cost") } : null,
+      tax: p.method === "marketValue" && s.taxRate !== null ? { rate: { value: s.taxRate, basis: taxBasis(p, s.taxRate) }, cost: fig(p.cost, "Cost") } : null,
       claims: p.claims.map((c) => ({ label: c.label, figure: fig(c.figure, c.label)! })),
     };
   });

@@ -152,6 +152,19 @@ describe("a conglomerate", () => {
     expect(part("service").metricLabel).toMatch(/no interest or depreciation filed/);
   });
 
+  it("takes the tax on the listed gain at the deferred tax filed on it where filed, with 21% the labelled fallback", () => {
+    const company = conglomerate();
+    (latestOf(company) as Record<string, unknown>).listedGainTaxRate = { value: 0.2279, source: { kind: "derived", formula: "Made up for the test" } };
+    const { defaults, results } = run(company, null, bare("BRK-B", "Multi-Sector Holdings"));
+    const listed = results.valuation.parts.find((p) => p.id === "listedEquities")!;
+    expect(listed.taxRate!.value).toBe(0.2279);
+    expect(listed.taxRate!.basis).toBe("the deferred tax filed on the unrealized appreciation, as a share of the gain");
+    expect(defaults.fieldNotes!["part:listedEquities"]).toMatch(/deferred tax liability the 10-K files on the investments' unrealized appreciation, 22.8%/);
+    const fallback = run(conglomerate(), null, bare("BRK-B", "Multi-Sector Holdings"));
+    expect(fallback.results.valuation.parts.find((p) => p.id === "listedEquities")!.taxRate!.basis).toBe("the 21% federal rate (fallback)");
+    expect(fallback.defaults.fieldNotes!["part:listedEquities"]).toMatch(/21%, the federal rate: a labelled fallback/);
+  });
+
   it("takes the listed equities at market less 21% on the gain, and the cash at face", () => {
     expect(part("listedEquities").tax!).toBeCloseTo(200_000 * M * 0.21, 0);
     expect(part("listedEquities").value!).toBeCloseTo(258_000 * M, 0);
