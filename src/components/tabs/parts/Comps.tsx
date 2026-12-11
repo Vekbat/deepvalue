@@ -8,7 +8,7 @@ import { Sheet, type SheetRow } from "@/components/ui/Sheet";
 import { partsFamily } from "@/workspace/kinds/parts";
 import type { KindPeerFigures } from "@/workspace/kinds/types";
 import { multiple, perShare } from "@/workspace/format";
-import { lower, possessive } from "./cells";
+import { lower, possessive, termWords } from "./cells";
 import { benchmarkTables, crossCheckNotes, crossCheckRows, IMPLIED_COLUMNS, PEER_COLUMNS, peerTableRows } from "./tables";
 import { priceLine, useParts, usePeerEdit } from "./useParts";
 
@@ -91,7 +91,7 @@ export function PartsComps() {
           id={lead.id}
           title={lead.title}
           descriptionSummary="Where the multiples come from"
-          description={`Each part valued on a multiple takes it from the peers below: their figures are their own, from their filings, at the saved share price on the date shown. ${lead.description}`}
+          description={`Each part valued on a multiple takes it from the peers below: their figures are their own, from their filings, at the saved share price on the date shown. ${lead.description} ${termWords(results)}`}
           source={`Source: ${filings}. The settings in use are on the Sum of the parts tab.`}
         >
           <div className="max-w-[36rem]">

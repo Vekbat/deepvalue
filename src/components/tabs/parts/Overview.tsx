@@ -12,7 +12,7 @@ import { kindTabs } from "@/workspace/kinds";
 import type { KindSpec } from "@/workspace/kinds/types";
 import { perShare, percent } from "@/workspace/format";
 import type { ViewId } from "../kinds";
-import { billions, capitalize, listed, modelCell, nothingParts, possessive, unvaluedParts, valueTitle } from "./cells";
+import { billions, capitalize, listed, modelCell, nothingParts, possessive, termWords, unvaluedParts, valueTitle } from "./cells";
 import { crossCheckNotes, GLANCE_COLUMNS, glanceRows, marketRows } from "./tables";
 import { filingsLine, priceLine, useParts } from "./useParts";
 
@@ -109,7 +109,7 @@ export function PartsOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
       <Exhibit
         lead
         title={valueTitle(results, name, quote)}
-        description={chartRows.length ? "Value per share by method. The tick marks the value on the settings in use, or the median of the peers. Select a bar to see how its figure is reached." : undefined}
+        description={`${chartRows.length ? "Value per share by method. The tick marks the value on the settings in use, or the median of the peers. Select a bar to see how its figure is reached. " : ""}${termWords(results)}`}
         actions={
           <>
             <TextButton onClick={() => onOpen("dcf")}>Open the sum of the parts</TextButton>

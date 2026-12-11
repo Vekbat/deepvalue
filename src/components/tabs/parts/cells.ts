@@ -154,6 +154,29 @@ export function methodShort(part: Part): string {
   }
 }
 
+/**
+ * The terms the parts pages use, one plain sentence each, for the Overview's and the Comps tab's leads: fee-related
+ * earnings and P / FRE, carried interest and the performance-fee haircut, exchangeable units and AOCI where the company
+ * has them, and Berkshire's float; EV/EBITDA for every company.
+ */
+export function termWords(results: PartsResults): string {
+  const parts = results.valuation.parts;
+  const shares = results.valuation.bridge.steps.find((step) => step.label === "Shares")?.formula ?? "";
+  const words: string[] = [];
+  if (results.family === "altManager") {
+    words.push(
+      "Fee-related earnings (FRE) are the profit a manager makes on the fees its funds pay it year after year; price to fee-related earnings (P / FRE) is the share price over that profit per share.",
+      "Carried interest is the manager's share of its funds' gains, paid when the investments are sold; the performance-fee haircut is the part of the carried interest earned but not yet paid that the value takes off, for the tax due and the wait until it is paid.",
+    );
+    if (/exchangeable/i.test(shares)) words.push("Exchangeable units are units of the operating partnership that their holders can swap one for one for shares, so they are counted with the shares.");
+    if (parts.some((part) => part.method === "insurer")) words.push("AOCI (accumulated other comprehensive income) is the unrealized gain or loss on the insurer's bonds carried in its equity; the insurer is valued on its book value without it.");
+  } else if (parts.some((part) => part.claims.some((claim) => /float/i.test(claim.label)))) {
+    words.push("The float is the premiums the insurers hold before they pay claims: it funds investments counted in other parts and is owed to policyholders, so it is taken off the insurance investments.");
+  }
+  words.push("EV/EBITDA is a business's value, debt included, over its earnings before interest, tax, depreciation and amortization.");
+  return words.join(" ");
+}
+
 /** The parts the sum leaves out because a figure is not filed (never counted as zero). */
 export const unvaluedParts = (results: PartsResults): Part[] => results.valuation.parts.filter((part) => part.included && part.value === null);
 

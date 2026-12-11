@@ -75,6 +75,27 @@ describe("the parts views render", () => {
     for (const view of ["overview", "dcf", "comps"] as const) expect(page(bx.data, view), view).not.toMatch(/P\/FRE \(|P \/ FRE \(/);
   });
 
+  it("define each term once in plain words in the Overview and Comps leads (design fix 7)", async () => {
+    for (const ticker of ["BX", "KKR", "APO", "ARES", "BRK-B"]) {
+      const { data } = await partsCase(ticker);
+      for (const view of ["overview", "comps"] as const) {
+        const text = page(data, view);
+        expect(text, `${ticker} ${view}`).toContain("EV/EBITDA is a business s value, debt included");
+        if (ticker === "BRK-B") {
+          expect(text, view).toContain("The float is the premiums the insurers hold before they pay claims");
+          expect(text, view).not.toContain("Fee-related earnings (FRE) are");
+        } else {
+          expect(text, `${ticker} ${view}`).toContain("Fee-related earnings (FRE) are the profit a manager makes");
+          expect(text, `${ticker} ${view}`).toContain("price to fee-related earnings (P / FRE) is");
+          expect(text, `${ticker} ${view}`).toContain("Carried interest is the manager s share of its funds gains");
+          expect(text, `${ticker} ${view}`).toContain("the performance-fee haircut is");
+          expect(text.includes("Exchangeable units are units of the operating partnership"), `${ticker} ${view}`).toBe(ticker === "BX" || ticker === "ARES");
+          expect(text.includes("AOCI (accumulated other comprehensive income) is"), `${ticker} ${view}`).toBe(ticker === "KKR" || ticker === "APO");
+        }
+      }
+    }
+  });
+
   it("give Berkshire its holdings and float on the fourth tab, and the managers a fee business LBO", async () => {
     const brk = await partsCase("BRK-B");
     const holdings = page(brk.data, "lbo");
