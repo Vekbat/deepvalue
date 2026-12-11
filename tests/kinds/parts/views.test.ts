@@ -231,7 +231,7 @@ describe("every parts company's tables", () => {
     expect(kkr.results.priceImplied!.caveat).toMatch(/^an upper bound/);
     expect(impliedRows(kkr.results, kkr.snapshot.quote).find((row) => row.key === "implied")!.label).toMatch(/\(an upper bound\)$/);
     // Apollo's Athene is on the life insurers' median (1.40x), so its own implied multiple carries only a premium over that.
-    expect(byTicker("APO").results.priceImplied!.caveat).toMatch(/^includes any premium for Athene over 1\.40x book/);
+    expect(byTicker("APO").results.priceImplied!.caveat).toMatch(/^includes Athene's premium over 1\.40x:/);
     expect(byTicker("BX").results.priceImplied!.caveat).toMatch(/^includes its recurring carry/);
     expect(byTicker("ARES").results.priceImplied!.caveat).toBeNull();
   });

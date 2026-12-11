@@ -1248,8 +1248,8 @@ export function impliedCaveat(ticker: string, valuation: PartsResult<FigureSourc
     if (!insurer?.included || !insurer.multiple) return null;
     return insurer.multiple.value <= INSURER_FALLBACK_MULTIPLE
       ? "includes Athene's premium over book: Athene is valued at book, the fallback while fewer than three life insurers are saved, so whatever the price pays above book is in the fee multiple"
-      : `includes any premium for Athene over ${times(insurer.multiple.value)} book: Athene is valued at the life insurers' median, ` +
-          "so whatever the price pays for it above that is in the fee multiple";
+      : `includes Athene's premium over ${times(insurer.multiple.value)}: Athene is valued at the life insurers' median, ` +
+          "so whatever the price pays for it above that (or below, as a discount) is in the fee multiple";
   }
   const realized = valuation.parts.find((p) => p.id === "realizedCarry");
   return realized && realized.included ? null : caveat;

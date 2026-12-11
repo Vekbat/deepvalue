@@ -451,7 +451,7 @@ describe("the fee multiple: the other alternative managers' price-implied multip
     expect(impliedCaveat("KKR", valuation([{ id: "insurance", method: "insurer", included: true, value: 1, multiple: 1.1 }]))).toBeNull();
     expect(impliedCaveat("APO", valuation([{ id: "athene", method: "insurer", included: true, value: 1, multiple: 1 }]))).toMatch(/^includes Athene's premium over book: Athene is valued at book, the fallback/);
     // On the life insurers' median, only a premium over that multiple is in the fee multiple.
-    expect(impliedCaveat("APO", valuation([{ id: "athene", method: "insurer", included: true, value: 1, multiple: 1.4 }]))).toMatch(/^includes any premium for Athene over 1\.40x book: Athene is valued at the life insurers' median/);
+    expect(impliedCaveat("APO", valuation([{ id: "athene", method: "insurer", included: true, value: 1, multiple: 1.4 }]))).toMatch(/^includes Athene's premium over 1\.40x: Athene is valued at the life insurers' median/);
     expect(impliedCaveat("BX", valuation([{ id: "realizedCarry", method: "multiple", included: false, value: 1 }]))).toMatch(/^includes its recurring carry/);
     expect(impliedCaveat("BX", valuation([{ id: "realizedCarry", method: "multiple", included: true, value: 1 }]))).toBeNull();
     expect(impliedCaveat("ARES", valuation([]))).toBeNull();
