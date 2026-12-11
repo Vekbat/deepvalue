@@ -12,7 +12,7 @@
 // =============================================================================
 
 import type { SourcedValue } from "@/data/model";
-import { INSURER_LINES, type InsurerLines } from "@/data/sector/insurer";
+import { INSURER_LINES, NO_COMBINED_RATIO_WARNING, type InsurerLines } from "@/data/sector/insurer";
 import type { SectorBlockOf, SectorHeader, SectorLines, SectorStatement } from "@/data/sector";
 import { universeEntry } from "@/data/universe";
 import { sectorTag } from "../applySupplements";
@@ -112,6 +112,11 @@ export const INSURER_RULES: LineRule[] = [
   // Realized and unrealized investment gains through net income.
   rule("income", "realizedGains", ["RealizedInvestmentGainsLosses", "GainLossOnInvestments", "DebtAndEquitySecuritiesGainLoss", "GainLossOnSaleOfInvestments"]),
   rule("income", "netIncomeToCommon", ["NetIncomeLossAvailableToCommonStockholdersBasic"]),
+  // Discontinued operations, net of tax, the parent's share first: inside net income to common. Read so the return on
+  // book can leave out the result of the year a business is sold (Allstate 2021: a 3,612m loss on selling Allstate Life
+  // and Allstate Life of New York, IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity, 10-K
+  // 0000899051-24-000013; Assurant 2021: 758.9m, mostly the gain on Global Preneed, 10-K 0001267238-22-000006).
+  rule("income", "discontinuedOperations", ["IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity", "IncomeLossFromDiscontinuedOperationsNetOfTax"]),
   helper("income", "_preferredDividends", ["PreferredStockDividendsIncomeStatementImpact", "DividendsPreferredStock", "PreferredStockDividendsAndOtherAdjustments"]),
   // Per share, added up over a period like an amount (the year is the sum of its quarters' dividends).
   rule("income", "dividendsDeclaredPerShare", ["CommonStockDividendsPerShareDeclared", "CommonStockDividendsPerShareCashPaid"], { unit: "USD/shares", additive: true }),
@@ -299,6 +304,13 @@ export function insurerLines(period: InsurerPeriod, context: Pick<SectorContext,
     out.bookValueExcludingAoci = d(out.commonEquity.value - out.aoci.value, `Common equity − accumulated other comprehensive income (${tagOf(out.aoci)})`);
   }
 
+  // Discontinued operations: kept only for a fiscal year or the last twelve months (the periods a return on book is
+  // measured over) with a result, so a filer that tags a nil figure, or none, carries no such line. A quarter is left
+  // out: later 10-Qs restate earlier quarters for a business classified as held for sale after the year's 10-K, which
+  // then shows none for the year (Hartford's 2025 quarters, restated in its 2026 10-Qs).
+  const periodic = period.header.period === "FY" || period.header.period === "LTM";
+  if (!periodic || !out.discontinuedOperations || out.discontinuedOperations.value === 0) delete out.discontinuedOperations;
+
   // Shares outstanding: the base statements' count (the cover page's for the last twelve months).
   const baseShares = balance?.sharesOutstanding ?? null;
   if (baseShares && (period.header.period === "LTM" || !out.sharesOutstanding)) out.sharesOutstanding = baseShares;
@@ -393,7 +405,7 @@ export function insurerSector(context: SectorContext): SectorBlockOf<"insurer"> 
     }
   }
   if (noCombinedRatio) {
-    context.warn({ code: "insurer-no-combined-ratio", severity: "info", line: "combinedRatio", message: NO_COMBINED_RATIO[context.ticker]! });
+    context.warn({ code: NO_COMBINED_RATIO_WARNING, severity: "info", line: "combinedRatio", message: NO_COMBINED_RATIO[context.ticker]! });
   }
   return { kind: "insurer", annual, quarterly, ltm };
 }

@@ -333,3 +333,35 @@ describe("the last twelve months", () => {
     expect(results.equity).toBeCloseTo(30_323 * 1.1 * M, 0);
   });
 });
+
+describe("a business sold: discontinued operations (Allstate 2021, AIG 2024)", () => {
+  /** PGR's lines with a made-up discontinued result in 2023 (the business still in the book) and in 2025 (the year it is sold). */
+  const sold = (): CompanyFinancials => {
+    const company = pgrCompany();
+    const block = company.sector!;
+    if (block.kind !== "insurer") throw new Error("insurer");
+    const made = (value: number): SourcedValue => ({ value: value * M, source: { kind: "derived", formula: "Made up for the test" } });
+    block.annual.find((s) => s.fiscalYear === 2023)!.discontinuedOperations = made(-500);
+    block.annual.find((s) => s.fiscalYear === 2025)!.discontinuedOperations = made(2_000);
+    return company;
+  };
+
+  it("leaves the result out of the return only in the year the business is sold, and says so", () => {
+    const plain = run(pgrCompany(), quote, bare());
+    const { defaults, results } = run(sold(), quote, bare());
+    const years = results.figures!.roeYears;
+    const before = plain.results.figures!.roeYears;
+    expect(years.find((y) => y.fiscalYear === 2025)!.earnings).toBeCloseTo(before.find((y) => y.fiscalYear === 2025)!.earnings! - 2_000 * M, 0);
+    // 2023 keeps its result: the business's equity was still in the book.
+    expect(years.find((y) => y.fiscalYear === 2023)!.earnings).toBe(before.find((y) => y.fiscalYear === 2023)!.earnings);
+    expect(results.figures!.discontinuedLeftOut).toEqual({ date: "2025-12-31", label: "2025", amount: 2_000 * M });
+    // Net income to common is shown as filed.
+    expect(results.figures!.netIncomeToCommon).toBe(plain.results.figures!.netIncomeToCommon);
+    expect(defaults.fieldNotes!.startingReturn).toContain("2025: 2,000m gain on discontinued operations (a business sold) left out");
+  });
+
+  it("strips nothing where no period has a discontinued result", () => {
+    const { results } = run(pgrCompany(), quote, bare());
+    expect(results.figures!.discontinuedLeftOut).toBeNull();
+  });
+});

@@ -165,6 +165,19 @@ describe("insurer lines: derivations", () => {
     expect(issuedLessTreasury(100, 20, 79)).toBe(80);
   });
 
+  it("keeps discontinued operations only for a fiscal year or the twelve months with a result", () => {
+    const tag = "IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity";
+    expect(INSURER_RULES.find((r) => r.line === "discontinuedOperations")!.candidates.map((c) => c.tag).slice(1)).toEqual([tag, "IncomeLossFromDiscontinuedOperationsNetOfTax"]);
+    // Allstate 2021: a 3,612m loss on selling its life business.
+    expect(insurerLines(period({ discontinuedOperations: -3612 * M }), context).discontinuedOperations?.value).toBe(-3612 * M);
+    expect(insurerLines(period({ discontinuedOperations: 61 * M }, {}, "pc", LTM), context).discontinuedOperations?.value).toBe(61 * M);
+    // A nil figure, none, or a quarter's (restated into earlier quarters by later 10-Qs): no line at all.
+    expect("discontinuedOperations" in insurerLines(period({ discontinuedOperations: 0 }), context)).toBe(false);
+    expect("discontinuedOperations" in insurerLines(period({}), context)).toBe(false);
+    const quarter = { date: "2025-06-30", period: "Q2" as const, fiscalYear: 2025 };
+    expect("discontinuedOperations" in insurerLines(period({ discontinuedOperations: 57 * M }, {}, "pc", quarter), context)).toBe(false);
+  });
+
   it("gives every insurer line a rule or a derivation, each under its own sector tag first", () => {
     const ruled = new Set(INSURER_RULES.map((r) => r.line));
     for (const line of INSURER_LINES) if (!DERIVED_ONLY.has(line)) expect(ruled.has(line), line).toBe(true);

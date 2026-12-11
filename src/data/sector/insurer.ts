@@ -33,11 +33,19 @@ export interface InsurerLines {
   underwritingExpenses: unknown;
   /** Net realized and unrealized investment gains (losses) through net income, as the income statement shows them. */
   realizedGains: unknown;
+  /**
+   * Income (loss) from discontinued operations, net of tax, the parent's share: inside net income to common. Present
+   * only in a period with a non-zero result (a business held for sale or sold); absent otherwise.
+   */
+  discontinuedOperations?: unknown;
 }
+
+/** The warning code the mapping adds for a company whose combined ratio it leaves empty (Loews, Assurant): the views and checks follow it. */
+export const NO_COMBINED_RATIO_WARNING = "insurer-no-combined-ratio";
 
 export const INSURER_LINES: readonly (keyof InsurerLines)[] = [
   "premiumsEarned", "claimsIncurred", "acquisitionCosts", "otherUnderwritingExpense", "priorYearDevelopment", "netInvestmentIncome",
   "netIncomeToCommon", "dividendsDeclaredPerShare", "investments", "reserves", "aoci", "commonEquity", "preferredStock",
   "bookValueExcludingAoci", "combinedRatio", "separateAccountAssets", "sharesOutstanding",
-  "underwritingExpenses", "realizedGains",
+  "underwritingExpenses", "realizedGains", "discontinuedOperations",
 ];

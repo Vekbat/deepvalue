@@ -74,6 +74,7 @@ export const INSURER_LINE_SECTIONS: { section: string; lines: LineSpec[] }[] = [
       { key: "netInvestmentIncome", label: "Net investment income" },
       { key: "realizedGains", label: "Net investment gains (losses) in net income" },
       { key: "netIncomeToCommon", label: "Net income to common", style: "total" },
+      { key: "discontinuedOperations", label: "Of which discontinued operations", style: "indent" },
       { key: "dividendsDeclaredPerShare", label: "Dividends declared per share ($)", scale: "perShare" },
     ],
   },
@@ -157,6 +158,11 @@ export function insurerLinesTable(company: CompanyFinancials, view: PeriodView, 
 // ── Overview: the key insurer figures ────────────────────────────────────────
 
 /** The figures an insurer is read on, for the latest period: book, returns, underwriting, capital and the market. */
+/** The latest return's earnings: net income to common, less discontinued operations where the business left in the period. */
+const leftOutNow = (f: NonNullable<InsurerResults["figures"]>): boolean => f.discontinuedLeftOut !== null && f.discontinuedLeftOut.date === f.current.date;
+const earningsWords = (f: NonNullable<InsurerResults["figures"]>): string => (leftOutNow(f) ? "Net income to common less discontinued operations" : "Net income to common");
+const earningsKind = (f: NonNullable<InsurerResults["figures"]>): "reported" | "derived" => (leftOutNow(f) ? "derived" : "reported");
+
 export function keyFigureRows(results: InsurerResults, company: CompanyFinancials, quote: MarketQuote | null): SheetRow[] {
   const f = results.figures;
   const s = latestStatement(company);
@@ -203,9 +209,9 @@ export function keyFigureRows(results: InsurerResults, company: CompanyFinancial
         derivedCell(
           f.roe.returnOnBook,
           "percent",
-          `Net income to common ÷ ${f.roe.basis === "closing" ? "closing" : "average of opening and closing"} common equity.`,
+          `${earningsWords(f)} ÷ ${f.roe.basis === "closing" ? "closing" : "average of opening and closing"} common equity.`,
           1,
-          tape(term("Net income to common, millions", m(f.netIncomeToCommon), "millions", "reported"), term("Average common equity, millions", m(f.roe.averageBook), "millions", "derived", "÷")),
+          tape(term(`${earningsWords(f)}, millions`, m(f.roe.earnings), "millions", earningsKind(f)), term("Average common equity, millions", m(f.roe.averageBook), "millions", "derived", "÷")),
         ),
       ],
     },
@@ -217,9 +223,9 @@ export function keyFigureRows(results: InsurerResults, company: CompanyFinancial
         derivedCell(
           f.roeExAoci.returnOnBook,
           "percent",
-          `Net income to common ÷ ${f.roeExAoci.basis === "closing" ? "closing" : "average of opening and closing"} book excluding AOCI.`,
+          `${earningsWords(f)} ÷ ${f.roeExAoci.basis === "closing" ? "closing" : "average of opening and closing"} book excluding AOCI.`,
           1,
-          tape(term("Net income to common, millions", m(f.netIncomeToCommon), "millions", "reported"), term("Average book excluding AOCI, millions", m(f.roeExAoci.averageBook), "millions", "derived", "÷")),
+          tape(term(`${earningsWords(f)}, millions`, m(f.roeExAoci.earnings), "millions", earningsKind(f)), term("Average book excluding AOCI, millions", m(f.roeExAoci.averageBook), "millions", "derived", "÷")),
         ),
       ],
     },

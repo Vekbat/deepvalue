@@ -153,6 +153,8 @@ export interface InsurerPeriodFigures {
   fiscalYear: number;
   label: string;
   netIncomeToCommon: number | null;
+  /** Discontinued operations' result inside net income to common, where the period has one. */
+  discontinuedOperations: number | null;
   premiumsEarned: number | null;
   commonEquity: number | null;
   aoci: number | null;
@@ -179,6 +181,11 @@ export interface InsurerFigures {
   bookPerShare: number | null;
   bookExAociPerShare: number | null;
   netIncomeToCommon: number | null;
+  /**
+   * The period whose discontinued result the returns leave out: the last fiscal year or twelve months with one (the year
+   * the business was sold), and the amount. Null where no period has one.
+   */
+  discontinuedLeftOut: { date: string; label: string; amount: number } | null;
   earningsPerShare: number | null;
   dividendsPerShare: number | null;
   /** Dividends at today's rate on today's shares. */
@@ -252,6 +259,7 @@ function periodFigures(statement: InsurerStatement, company: CompanyFinancials):
     fiscalYear: statement.fiscalYear,
     label: labelOf(statement),
     netIncomeToCommon: v(statement.netIncomeToCommon),
+    discontinuedOperations: v(statement.discontinuedOperations),
     premiumsEarned: v(statement.premiumsEarned),
     commonEquity: commonEquityOf(statement, company),
     aoci: v(statement.aoci),
@@ -280,6 +288,24 @@ function premiumsYearEarlier(block: SectorBlockOf<"insurer">, date: string): num
   return quarters.length === 4 && values.every(finite) ? values.reduce((sum, x) => sum + x, 0) : null;
 }
 
+/**
+ * The period whose discontinued result a return on book leaves out: the last fiscal year or twelve months with a
+ * result, when no later one has any (periods oldest first; the twelve months last). Earlier periods keep theirs: the
+ * business's equity was still in the book. In the period it leaves, the result is mostly the gain or loss on selling
+ * it, and the book that remains will not earn it again (Allstate 2021, its life business; AIG 2024, Corebridge).
+ * A fiscal year and twelve months ending on the same date are the same period.
+ */
+export function discontinuedLeftOut(periods: InsurerPeriodFigures[]): InsurerFigures["discontinuedLeftOut"] {
+  const last = periods.filter((p) => finite(p.discontinuedOperations) && p.discontinuedOperations !== 0).at(-1);
+  return last ? { date: last.date, label: last.label === "LTM" ? "the last twelve months" : String(last.fiscalYear), amount: last.discontinuedOperations! } : null;
+}
+
+/** Earnings a return on book is measured on: net income to common, less the discontinued result in the period a business is sold. */
+export function earningsForReturn(period: InsurerPeriodFigures, leftOut: InsurerFigures["discontinuedLeftOut"]): number | null {
+  if (period.netIncomeToCommon === null) return null;
+  return leftOut && period.date === leftOut.date ? period.netIncomeToCommon - leftOut.amount : period.netIncomeToCommon;
+}
+
 export function insurerFigures(company: CompanyFinancials): InsurerFigures | null {
   const block = sectorOf(company.sector, "insurer");
   if (!block) return null;
@@ -292,10 +318,11 @@ export function insurerFigures(company: CompanyFinancials): InsurerFigures | nul
 
   const opening = isLtm ? yearEarlier(block, latestStatement.date) : (block.annual.at(-2) ?? null);
   const openingFigures = opening ? periodFigures(opening, company) : null;
+  const leftOut = discontinuedLeftOut([...annual, ...(isLtm ? [current] : [])]);
   const latestReturn = (book: (p: InsurerPeriodFigures) => number | null): ReturnOnBook =>
-    returnOnAverageBook({ date: current.date, fiscalYear: current.fiscalYear, earnings: current.netIncomeToCommon, book: book(current) }, openingFigures ? book(openingFigures) : null);
+    returnOnAverageBook({ date: current.date, fiscalYear: current.fiscalYear, earnings: earningsForReturn(current, leftOut), book: book(current) }, openingFigures ? book(openingFigures) : null);
   const yearly = (book: (p: InsurerPeriodFigures) => number | null): ReturnOnBook[] =>
-    returnsOnAverageBook(annual.map((p) => ({ date: p.date, fiscalYear: p.fiscalYear, earnings: p.netIncomeToCommon, book: book(p) })));
+    returnsOnAverageBook(annual.map((p) => ({ date: p.date, fiscalYear: p.fiscalYear, earnings: earningsForReturn(p, leftOut), book: book(p) })));
 
   const base = baseIncomeAt(company, latestStatement.date, isLtm);
   const sheet = sheetAt(company, latestStatement.date);
@@ -317,6 +344,7 @@ export function insurerFigures(company: CompanyFinancials): InsurerFigures | nul
     bookPerShare: current.commonEquity !== null && shares ? current.commonEquity / shares : null,
     bookExAociPerShare: exAoci.value !== null && shares ? exAoci.value / shares : null,
     netIncomeToCommon: current.netIncomeToCommon,
+    discontinuedLeftOut: leftOut,
     earningsPerShare: current.netIncomeToCommon !== null && dilutedShares ? current.netIncomeToCommon / dilutedShares : null,
     dividendsPerShare: dps,
     dividends: dps !== null && shares ? dps * shares : null,
@@ -428,6 +456,14 @@ function insurerDefaults(company: CompanyFinancials, quote: MarketQuote | null, 
     note("startingReturn", `Starting ${returnLabel} ${pct(startingReturn)}: no fiscal year's return can be measured, so the latest stands in.`);
   } else {
     note("startingReturn", `No ${returnLabel} can be measured from the filings: the starting return is set at the cost of equity, so the value is ${BASIS_LABEL[equityBasis]}.`);
+  }
+  const leftOut = figures?.discontinuedLeftOut ?? null;
+  if (leftOut) {
+    const size = `${Math.round(Math.abs(leftOut.amount) / 1e6).toLocaleString("en-US")}m`;
+    note(
+      "startingReturn",
+      `${capitalise(leftOut.label)}: ${size} ${leftOut.amount < 0 ? "loss" : "gain"} on discontinued operations (a business sold) left out of the return, as the book that remains will not earn it again; earlier years keep theirs, as the business was still in the book. Net income to common is shown as filed.`,
+    );
   }
   const terminal = terminalReturnFor(startingReturn, coe.value);
   note("terminalReturn", `Terminal ${returnLabel} ${pct(terminal.value)}: the cost of equity plus half the gap to the starting return${terminal.capped ? `, capped at the cost of equity plus ${TERMINAL_SPREAD_CAP * 100} points` : ""}, as for banks.`);
