@@ -182,9 +182,19 @@ export function capitalRuleTable(results: InsurerResults): { columns: SheetColum
   if (rule && rule.target !== null) {
     rows.push({
       key: "median",
-      label: `Median of the last ${rule.years} fiscal years: the target by the rule`,
+      label: rule.leftOut.length ? `Median of the ${rule.years} years with positive net income: the target by the rule` : `Median of the last ${rule.years} fiscal years: the target by the rule`,
       style: "ratio",
-      cells: periods.map((_, i) => (i === periods.length - 1 ? modelCell(rule.target, ck.kind, `The median of FY${rule.ratios[0]!.fiscalYear} to FY${rule.ratios.at(-1)!.fiscalYear}'s ${capital.label.toLowerCase()} (the heavier columns).`, ck.decimals) : null)),
+      cells: periods.map((_, i) =>
+        i === periods.length - 1
+          ? modelCell(
+              rule.target,
+              ck.kind,
+              `The median of ${rule.ratios.map((r) => `FY${r.fiscalYear}`).join(", ")}'s ${capital.label.toLowerCase()} (the heavier columns)` +
+                (rule.leftOut.length ? `; ${rule.leftOut.map((r) => `FY${r.fiscalYear}`).join(" and ")} left out, as net income to common was not positive: a loss depletes equity.` : "."),
+              ck.decimals,
+            )
+          : null,
+      ),
     });
   }
   return { columns, rows };
@@ -233,7 +243,9 @@ export function capitalPositionRows(results: InsurerResults): SheetRow[] {
         modelCell(
           results.capital.excessPerShare,
           "perShare",
-          results.settings.addExcessCapital ? "Equity above the target ÷ shares: added to the excess return at face (a shortfall comes off)." : "Zero: excess capital is not added to the value (a setting on the Excess return tab).",
+          results.settings.addExcessCapital
+            ? "Equity above the target ÷ shares: added to the excess return at face. A shortfall is shown, not taken off: the target is the company's own history, not a regulatory requirement."
+            : "Zero: excess capital is not added to the value (a setting on the Excess return tab).",
           undefined,
           undefined,
           "No share count is filed.",

@@ -11,7 +11,7 @@ import type { MarketQuote } from "@/data/providers/types";
 import type { SectorStatement } from "@/data/sector";
 import { capitalBasisFor, equityBasisFor, headlineMethodFor, insurerFamily, insurerSpec } from "@/workspace/kinds/insurer";
 import type { KindContext, KindPeerFigures } from "@/workspace/kinds/types";
-import { pgrCompany } from "./engineFixture";
+import { PGR_YEARS, commonEquity, pgrCompany } from "./engineFixture";
 
 const M = 1e6;
 const quote: MarketQuote = { ticker: "PGR", price: 240, marketCap: null, yearLow: 200, yearHigh: 290, asOf: "2026-12-10", source: "Illustrative" };
@@ -437,5 +437,37 @@ describe("the cost of equity: CAPM held at the insurer floor of 9% for every fam
     expect(at("PGR", "Property & Casualty Insurance", 1.2).settings.costOfEquity).toBeCloseTo(0.0501 + 1.2 * 0.0423, 12);
     expect(at("PGR", "Property & Casualty Insurance", 1.2).fieldNotes!.costOfEquity).not.toContain("floor");
     expect(at("PGR", "Property & Casualty Insurance", 3).settings.costOfEquity).toBe(0.14);
+  });
+});
+
+describe("the capital rule: positive-income years, excess added, a shortfall shown and not deducted (K10 round 1, decision 1)", () => {
+  it("values on the whole book where equity is short of the target, and says why in the notes and the memo", () => {
+    const company = pgrCompany();
+    const context = bare();
+    const defaults = insurerSpec.defaults(company, quote, context);
+    // Premiums to equity of 2.0x on 81,661 of premiums needs 40,831 of equity; 30,323 is held: a 10,508 shortfall.
+    const results = insurerSpec.evaluate(company, quote, { ...defaults.settings, capitalTarget: 2.0 }, context);
+    expect(results.capital.position!.excess).toBeCloseTo((30_323 - 81_661 / 2) * 1e6, 0);
+    expect(results.capital.excessAdded).toBe(0);
+    expect(results.capital.excessPerShare).toBe(0);
+    expect(results.inputs!.book).toBeCloseTo(30_323 * 1e6, 0);
+    expect(results.notes.join(" ")).toContain("10,508m below what the 2.00x target needs on today's premiums: shown, not taken off the value");
+    const memo = insurerSpec.memoFacts(results, company, quote).find((f) => f.label === "Premiums to equity against target")!;
+    expect(memo.value).toContain("$10.5bn shortfall, shown, not taken off the value");
+  });
+
+  it("says in the target's note that a shortfall is not deducted, and which loss years the median leaves out", () => {
+    const company = pgrCompany();
+    const block = company.sector!;
+    if (block.kind !== "insurer") throw new Error("insurer");
+    // Made up for the test: 2022 a loss year.
+    block.annual.find((s) => s.fiscalYear === 2022)!.netIncomeToCommon = { value: -500 * 1e6, source: { kind: "derived", formula: "Made up for the test" } };
+    const defaults = insurerSpec.defaults(company, quote, bare());
+    // 2.50x, 2.97x, 2.77x, 2.69x without 2022's 3.20x: the median is (2.69 + 2.77) ÷ 2.
+    const ratios = PGR_YEARS.filter((y) => y.fy !== 2022).map((y) => y.premiums / commonEquity(y)).sort((a, b) => a - b);
+    expect(defaults.settings.capitalTarget).toBeCloseTo((ratios[1]! + ratios[2]!) / 2, 12);
+    expect(defaults.fieldNotes!.capitalTarget).toContain("the median of the 4 of the last 5 fiscal years with positive net income to common");
+    expect(defaults.fieldNotes!.capitalTarget).toContain("2022 (3.20x; net income to common −500m) is left out");
+    expect(defaults.fieldNotes!.capitalTarget).toContain("a shortfall against it is shown, not taken off");
   });
 });

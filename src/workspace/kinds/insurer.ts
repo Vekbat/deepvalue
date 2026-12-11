@@ -7,9 +7,10 @@
 // beside it. The starting return is the five-year median, the last twelve
 // months shown beside it; the fade and the terminal return are the bank's
 // (workspace/kinds/bank.ts), so the two kinds cannot drift apart; the cost of
-// equity is CAPM held at the insurer floor of 9%. Capital is premiums to equity (P&C) or equity to assets (life)
-// held at the five-year median, and what sits above or below it adds to or
-// comes off the value, as the bank's CET1 rule does. The Underwriting tab's
+// equity is CAPM held at the insurer floor of 9%. Capital is premiums to
+// equity (P&C) or equity to assets (life) held at the median of the five
+// years with positive net income to common; equity above it adds to the
+// value at face, and a shortfall is shown, not deducted. The Underwriting tab's
 // figures are all worked here. The arithmetic is the equity engine's
 // (engines/equity and engines/equity/insurer). Pure.
 // =============================================================================
@@ -154,7 +155,7 @@ export interface InsurerSettings {
   capitalBasis: InsurerCapitalBasis;
   /** The ratio the payout holds, as stated for the basis: premiums ÷ equity (2.8 for 2.8x), or equity ÷ assets (0.08); null with no history to set it. */
   capitalTarget: number | null;
-  /** Add equity above the target to the value (and take a shortfall off it). */
+  /** Add equity above the target to the value at face. A shortfall against the target is shown, never taken off: the target is the company's own history, not a regulatory requirement. */
   addExcessCapital: boolean;
 }
 
@@ -431,13 +432,16 @@ export function insurerStartingReturn(figures: InsurerFigures, basis: InsurerEqu
   return { latest: now, median: mid, years: recent.length, value, normalised, method };
 }
 
-/** The capital rule on the fiscal years: the five-year median of the stated ratio. */
+/** The capital rule on the fiscal years: the median of the stated ratio over the five years, those with positive net income to common. */
 export function capitalRuleFor(figures: InsurerFigures, equityBasis: InsurerEquityBasis, capitalBasis: InsurerCapitalBasis): InsurerCapitalRule {
   return insurerCapitalRule(
     capitalBasis,
-    figures.periods.map((p) => ({ fiscalYear: p.fiscalYear, equity: equityOf(p, equityBasis), base: capitalBaseOf(p, capitalBasis) })),
+    figures.periods.map((p) => ({ fiscalYear: p.fiscalYear, equity: equityOf(p, equityBasis), base: capitalBaseOf(p, capitalBasis), netIncomeToCommon: p.netIncomeToCommon })),
   );
 }
+
+/** Equity above the target is added at face; a shortfall is not taken off (decision K10 round 1, point 1). */
+export const excessToAdd = (position: InsurerCapitalPosition | null, add: boolean): number => (add && position ? Math.max(position.excess, 0) : 0);
 
 // ── Defaults ─────────────────────────────────────────────────────────────────
 
@@ -465,6 +469,13 @@ const stated = (basis: InsurerCapitalBasis, value: number | null | undefined): s
 const CAPITAL_LABEL: Record<InsurerCapitalBasis, string> = { premiumsToEquity: "Premiums to equity", equityToAssets: "Equity to assets" };
 const capitalise = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 const millions = (value: number): string => `${value < 0 ? "−" : ""}${Math.round(Math.abs(value) / 1e6).toLocaleString("en-US")}m`;
+
+/** The years the capital rule leaves out, in a sentence: "2022 (3.08x; net income to common −1,467m) and 2023 (…) are left out: a loss depletes equity…". */
+function leftOutWords(rule: InsurerCapitalRule, basis: InsurerCapitalBasis): string {
+  const each = rule.leftOut.map((y) => `${y.fiscalYear} (${stated(basis, y.ratio)}; net income to common ${y.netIncomeToCommon === null ? "not filed" : millions(y.netIncomeToCommon)})`);
+  const list = each.length > 1 ? `${each.slice(0, -1).join(", ")} and ${each.at(-1)}` : each[0]!;
+  return `${list} ${each.length > 1 ? "are" : "is"} left out: a loss depletes equity, so a loss year's ratio is not the capital the business runs on.`;
+}
 
 function insurerDefaults(company: CompanyFinancials, quote: MarketQuote | null, context: KindContext): KindDefaults<InsurerSettings> {
   void quote; // Never tuned toward the price.
@@ -565,7 +576,7 @@ function insurerDefaults(company: CompanyFinancials, quote: MarketQuote | null, 
     "terminalReturn",
     `Terminal ${returnLabel} ${pct(terminal.value)}: the cost of equity plus half the gap to the starting return${terminal.capped ? `, capped at the cost of equity plus ${TERMINAL_SPREAD_CAP * 100} points` : ""}, as for banks.` +
       (terminal.capped
-        ? ` At the cap the cap, not the franchise, sets the terminal value: every insurer whose starting return reaches it shares one terminal multiple, (${pct(terminal.value)} − ${pct(TERMINAL_GROWTH)}) ÷ (${pct(coe.value)} − ${pct(TERMINAL_GROWTH)}) = ${times(terminalMultiple)} ${BASIS_LABEL[equityBasis]}.`
+        ? ` Here the cap, not the franchise, sets the terminal value: every insurer whose starting return reaches it shares one terminal multiple, (${pct(terminal.value)} − ${pct(TERMINAL_GROWTH)}) ÷ (${pct(coe.value)} − ${pct(TERMINAL_GROWTH)}) = ${times(terminalMultiple)} ${BASIS_LABEL[equityBasis]}.`
         : ""),
   );
   note("fadeEndYear", `${returnLabel} holds for years 1 to ${HOLD_YEARS} and fades in a straight line to the terminal return by year ${FADE_END_YEAR}; growth ${pct(TERMINAL_GROWTH)} throughout, the app's terminal growth.`);
@@ -580,12 +591,17 @@ function insurerDefaults(company: CompanyFinancials, quote: MarketQuote | null, 
   const target = rule?.target ?? null;
   if (rule && target !== null) {
     const history = rule.ratios.map((r) => `${r.fiscalYear} ${stated(capitalBasis, r.ratio)}`).join(", ");
+    const span = rule.leftOut.length ? `the ${rule.years} of the last ${rule.years + rule.leftOut.length} fiscal years with positive net income to common` : `the last ${rule.years} fiscal years`;
     note(
       "capitalTarget",
-      capitalBasis === "premiumsToEquity"
-        ? `Premiums to equity held at ${times(target)}, the median of the last ${rule.years} fiscal years (${history}): premiums earned over ${BASIS_LABEL[equityBasis]} at each year end.`
-        : `Equity to assets held at ${pct(target, 2)}, the median of the last ${rule.years} fiscal years (${history}): ${BASIS_LABEL[equityBasis]} over total assets less separate account assets, which are the policyholders' money and carry no capital of the insurer's.`,
+      (capitalBasis === "premiumsToEquity"
+        ? `Premiums to equity held at ${times(target)}, the median of ${span} (${history}): premiums earned over ${BASIS_LABEL[equityBasis]} at each year end.`
+        : `Equity to assets held at ${pct(target, 2)}, the median of ${span} (${history}): ${BASIS_LABEL[equityBasis]} over total assets less separate account assets, which are the policyholders' money and carry no capital of the insurer's.`) +
+        (rule.leftOut.length ? ` ${leftOutWords(rule, capitalBasis)}` : "") +
+        " Equity above the target is added to the value at face; a shortfall against it is shown, not taken off: the target is the company's own history, not a regulatory requirement (risk-based capital is not read).",
     );
+  } else if (rule && rule.leftOut.length) {
+    note("capitalTarget", `No capital target: ${leftOutWords(rule, capitalBasis)} No year of the last ${rule.leftOut.length} is left to take a median of, so no excess capital is added and book is valued as it stands.`);
   } else {
     note("capitalTarget", `No ${CAPITAL_LABEL[capitalBasis].toLowerCase()} can be measured for any fiscal year: there is no capital target, so no excess capital is added and book is valued as it stands.`);
   }
@@ -809,7 +825,12 @@ function evaluateInsurer(company: CompanyFinancials, quote: MarketQuote | null, 
   if (figures && settings.capitalTarget !== null && !position) {
     notes.push(`${settings.capitalBasis === "premiumsToEquity" ? "Premiums earned" : "Total assets"} or ${BASIS_LABEL[settings.equityBasis]} are not filed for the latest period: no excess capital is measured.`);
   }
-  const excessAdded = settings.addExcessCapital && position ? position.excess : 0;
+  const excessAdded = excessToAdd(position, settings.addExcessCapital);
+  if (position && position.excess < 0) {
+    notes.push(
+      `${capitalise(BASIS_LABEL[settings.equityBasis])} is ${millions(-position.excess)} below what the ${stated(settings.capitalBasis, position.statedTarget)} target needs on today's ${settings.capitalBasis === "premiumsToEquity" ? "premiums" : "assets"}: shown, not taken off the value. The target is the company's own history, not a regulatory requirement (risk-based capital is not read), and a ratio below it is a choice management made, such as buybacks.`,
+    );
+  }
 
   // The excess return on the equity the target needs.
   const inputs: ExcessReturnInputs | null =
@@ -1123,7 +1144,11 @@ function insurerMemoFacts(results: InsurerResults, company: CompanyFinancials): 
     facts.push({
       group: "Capital",
       label: `${CAPITAL_LABEL[capital.basis]} against target`,
-      value: `${stated(capital.basis, capital.position.stated)} against ${stated(capital.basis, capital.position.statedTarget)}: ${money(capital.position.excess)} ${capital.position.excess >= 0 ? "excess" : "shortfall"} (${perShare(capital.excessPerShare)} a share in the value)`,
+      value:
+        `${stated(capital.basis, capital.position.stated)} against ${stated(capital.basis, capital.position.statedTarget)}: ` +
+        (capital.position.excess >= 0
+          ? `${money(capital.position.excess)} excess (${perShare(capital.excessPerShare)} a share in the value)`
+          : `${money(-capital.position.excess)} shortfall, shown, not taken off the value (the target is the company's own history, not a regulatory requirement)`),
       source: derived(capital.basis === "premiumsToEquity" ? "Equity − premiums earned ÷ target premiums to equity" : "Equity − target equity to assets × (total assets − separate account assets)"),
     });
   }

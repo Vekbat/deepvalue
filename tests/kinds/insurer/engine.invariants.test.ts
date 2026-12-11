@@ -147,17 +147,34 @@ describe("the capital rule", () => {
   });
 
   it("takes the median of the last five fiscal years, skipping years it cannot measure", () => {
-    const years = [2019, 2020, 2021, 2022, 2023, 2024, 2025].map((fiscalYear, i) => ({ fiscalYear, equity: 10, base: [40, 20, 22, 30, 26, 24, 28][i]! }));
+    const years = [2019, 2020, 2021, 2022, 2023, 2024, 2025].map((fiscalYear, i) => ({ fiscalYear, equity: 10, base: [40, 20, 22, 30, 26, 24, 28][i]!, netIncomeToCommon: 1 }));
     const rule = insurerCapitalRule("premiumsToEquity", years);
     // 2021 to 2025: 2.2, 3.0, 2.6, 2.4, 2.8; median 2.6.
     expect(rule.ratios.map((r) => r.fiscalYear)).toEqual([2021, 2022, 2023, 2024, 2025]);
     expect(rule.target).toBeCloseTo(2.6, 12);
     const gaps = insurerCapitalRule("equityToAssets", [
-      { fiscalYear: 2024, equity: 8, base: 100 },
-      { fiscalYear: 2025, equity: null, base: 100 },
+      { fiscalYear: 2024, equity: 8, base: 100, netIncomeToCommon: 1 },
+      { fiscalYear: 2025, equity: null, base: 100, netIncomeToCommon: 1 },
     ]);
     expect(gaps).toMatchObject({ years: 1, target: 0.08 });
     expect(insurerCapitalRule("equityToAssets", []).target).toBeNull();
+  });
+
+  it("takes the median over the years of the five with positive net income to common, and lists the years it leaves out (K10 round 1, decision 1)", () => {
+    // Allstate's series as the review reads it: 1.92x, 3.08x, 3.33x, 3.00x, 2.15x; 2022 and 2023 were loss years.
+    const ratios = [1.92, 3.08, 3.33, 3.0, 2.15];
+    const income = [1_485, -1_467, -316, 4_601, 10_000];
+    const years = ratios.map((ratio, i) => ({ fiscalYear: 2021 + i, equity: 100, base: ratio * 100, netIncomeToCommon: income[i]! }));
+    const rule = insurerCapitalRule("premiumsToEquity", years);
+    expect(rule.ratios.map((r) => r.fiscalYear)).toEqual([2021, 2024, 2025]);
+    expect(rule.leftOut.map((r) => [r.fiscalYear, r.netIncomeToCommon])).toEqual([[2022, -1_467], [2023, -316]]);
+    expect(rule.years).toBe(3);
+    // 1.92, 3.00, 2.15: the median is 2.15x, not the 3.00x all five give.
+    expect(rule.target).toBeCloseTo(2.15, 12);
+    // A year whose net income is not filed is left out with the losses; with none left there is no target.
+    const unknown = insurerCapitalRule("premiumsToEquity", years.map((y) => ({ ...y, netIncomeToCommon: y.fiscalYear === 2025 ? null : y.netIncomeToCommon })));
+    expect(unknown.leftOut.map((r) => r.fiscalYear)).toEqual([2022, 2023, 2025]);
+    expect(insurerCapitalRule("premiumsToEquity", years.map((y) => ({ ...y, netIncomeToCommon: -1 })))).toMatchObject({ years: 0, target: null });
   });
 
   it("measures the excess against the target on today's base", () => {

@@ -152,8 +152,8 @@ function buildExcessReturn(input: InsurerWorkbookInput): SheetModel {
     premiums ? `IF(${B(ER_ROW.target)}>0,${B(ER_ROW.capitalBase)}/${B(ER_ROW.target)},0)` : `${B(ER_ROW.target)}*${B(ER_ROW.capitalBase)}`,
     money0,
   );
-  label(sheet, ER_ROW.excessCapital, "Equity above the target, at face (zero when not added; negative for a shortfall)");
-  setFormula(sheet, `B${ER_ROW.excessCapital}`, `IF(${B(ER_ROW.addExcess)}=1,${B(ER_ROW.equity)}-${B(ER_ROW.equityNeeded)},0)`, money0);
+  label(sheet, ER_ROW.excessCapital, "Equity above the target, at face (zero when not added, and zero for a shortfall: shown, not taken off)");
+  setFormula(sheet, `B${ER_ROW.excessCapital}`, `IF(${B(ER_ROW.addExcess)}=1,MAX(0,${B(ER_ROW.equity)}-${B(ER_ROW.equityNeeded)}),0)`, money0);
   label(sheet, ER_ROW.bookHeld, `${capitalize(words.book)} held at the target`);
   setFormula(sheet, `B${ER_ROW.bookHeld}`, `${B(ER_ROW.equity)}-${B(ER_ROW.excessCapital)}`, money0);
 
