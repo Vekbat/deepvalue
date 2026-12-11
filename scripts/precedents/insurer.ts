@@ -22,6 +22,7 @@
 import { writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import type { KindDeal, KindDealQuote } from "../../src/data/precedents/kinds/types";
+import type { InsurerDeal, InsurerDealFamily } from "../../src/workspace/kinds/insurer";
 import { EdgarClient } from "../../src/data/providers/edgar/client";
 import { plain } from "../capture-precedents";
 
@@ -43,6 +44,12 @@ export interface InsurerCandidate {
   filing: KindDeal["filing"];
   /** Whose financial adviser the multiples are, as the proxy names it. */
   adviser: string;
+  /** The target's line: life, or property and casualty (specialty and reinsurance with it). */
+  family: InsurerDealFamily;
+  /** What the P/E's earnings are (whose estimate, which period, operating or adjusted), with the filing's words. */
+  earningsOn?: { label: string; words: string };
+  /** A note a multiple needs on its face, with the filing's words. */
+  flag?: { metric: InsurerMetric; label: string; words: string };
   /** The value per share of the deal as the adviser used it, and its words. */
   price: { perShare: number; words: string };
   /** The aggregate value the adviser used, in dollars, and its words; null where the filing states only a per-share value. */
@@ -70,6 +77,8 @@ export const CANDIDATES: InsurerCandidate[] = [
     announced: "2026-08-03",
     filing: proxy("2002473", "0001140361-26-039513", "2026-10-14", "ny20080231x9_defm14a.htm"),
     adviser: "Keefe, Bruyette & Woods (KBW), the acquirer's financial adviser",
+    family: "pc",
+    earningsOn: { label: "LTM adjusted", words: "Calculated using diluted adjusted earnings per common share" },
     price: { perShare: 34, words: "as compared to the merger consideration of $34.00 in cash per common share" },
     equity: null,
     multiples: [
@@ -89,6 +98,8 @@ export const CANDIDATES: InsurerCandidate[] = [
     announced: "2021-02-16",
     filing: proxy("9346", "0001140361-21-010311", "2021-03-26", "nt10021478x2_defm14a.htm"),
     adviser: "Piper Sandler, Protective's financial adviser",
+    family: "pc",
+    earningsOn: { label: "Mgmt 2021E operating", words: "publicly available market trading information and internal EPS estimates for the Company provided by the Company's management" },
     price: {
       perShare: 23.3,
       words:
@@ -112,6 +123,8 @@ export const CANDIDATES: InsurerCandidate[] = [
     announced: "2018-08-28",
     filing: proxy("1267395", "0001193125-18-319595", "2018-11-06", "d636466ddefm14a.htm"),
     adviser: "Goldman Sachs and J.P. Morgan, Aspen's financial advisers",
+    family: "pc",
+    earningsOn: { label: "Mgmt NTM", words: "next twelve months ( NTM ) EPS for the period July 1, 2018 to June 30, 2019, each as provided by Aspen's management in the Forecasts" },
     price: { perShare: 42.75, words: "8/24/2018 Closing Price of $38.40 Merger Consideration of $42.75" },
     equity: null,
     multiples: [
@@ -127,6 +140,8 @@ export const CANDIDATES: InsurerCandidate[] = [
     announced: "2018-08-22",
     filing: proxy("793547", "0001193125-18-298223", "2018-10-12", "d608948ddefm14a.htm"),
     adviser: "Goldman Sachs, Navigators' financial adviser",
+    family: "pc",
+    earningsOn: { label: "IBES NTM operating", words: "as a multiple of the estimated net operating earnings per share ( EPS ) for the Company for the four-quarter period" },
     price: {
       perShare: 70,
       words:
@@ -149,6 +164,8 @@ export const CANDIDATES: InsurerCandidate[] = [
     announced: "2018-02-13",
     filing: proxy("1195933", "0001193125-18-139272", "2018-04-27", "d575320ddefm14a.htm"),
     adviser: "Goldman Sachs, Kemper's financial adviser",
+    family: "pc",
+    earningsOn: { label: "IBES 2018E", words: "2018E EPS (IBES Median) 20.7 x" },
     price: { perShare: 121.01, words: "Goldman Sachs calculated the implied value of the aggregate Merger Consideration as equal to $1.329 billion by multiplying $121.01" },
     equity: { value: 1.329e9, words: "Goldman Sachs calculated the implied value of the aggregate Merger Consideration as equal to $1.329 billion by multiplying $121.01" },
     multiples: [
@@ -165,6 +182,12 @@ export const CANDIDATES: InsurerCandidate[] = [
     announced: "2015-09-29",
     filing: proxy("1129633", "0001174947-15-001684", "2015-11-18", "t1502501_defm14a.htm"),
     adviser: "Sandler O'Neill, Phoenix's financial adviser",
+    family: "life",
+    flag: {
+      metric: "priceToBookExAoci",
+      label: "A distressed sale",
+      words: "a net loss for the year ended December 31, 2014 and a decline in holding company liquidity, primarily related to elevated expenses as a result of the restatement and remediation efforts",
+    },
     price: { perShare: 37.5, words: "will be converted into the right to receive $37.50 in cash. Using the outstanding shares of Phoenix common stock and Stock Units outstanding" },
     equity: { value: 217.2e6, words: "Sandler O'Neill calculated an aggregate equity value of $217.2 million" },
     multiples: [
@@ -180,6 +203,8 @@ export const CANDIDATES: InsurerCandidate[] = [
     announced: "2015-08-11",
     filing: proxy("1403385", "0001047469-15-007608", "2015-09-30", "a2225990zdefm14a.htm"),
     adviser: "Morgan Stanley, Symetra's financial adviser",
+    family: "life",
+    earningsOn: { label: "Consensus 2016E adj.", words: "based on Symetra's estimated Adjusted Operating EPS for calendar year 2016, based on consensus equity research estimates" },
     price: { perShare: 32, words: "the merger consideration of $32.00 per share in cash, without interest, to be received by the holders of shares of Common Stock" },
     equity: null,
     multiples: [
@@ -205,6 +230,8 @@ export const CANDIDATES: InsurerCandidate[] = [
     announced: "2015-07-23",
     filing: proxy("1079577", "0001193125-15-323801", "2015-09-21", "d91438ddefm14a.htm"),
     adviser: "Goldman Sachs, StanCorp's financial adviser",
+    family: "life",
+    earningsOn: { label: "IBES 2016E operating", words: "Price to Operating Earnings Per Diluted Share (based on the median estimates from IBES) 2015E 20.7x 2016E 19.8x" },
     price: {
       perShare: 115,
       words: "Goldman Sachs also calculated the $115.00 in cash per share of Common Stock to be paid to the holders of shares of Common Stock pursuant to the Merger Agreement as a multiple of",
@@ -223,6 +250,8 @@ export const CANDIDATES: InsurerCandidate[] = [
     announced: "2015-07-01",
     filing: proxy("20171", "0001193125-15-318547", "2015-09-11", "d36120ddefm14a.htm"),
     adviser: "Guggenheim Securities, Chubb's financial adviser",
+    family: "pc",
+    earningsOn: { label: "2016E operating", words: "EPS: means the relevant company's net operating income on a per share basis" },
     price: {
       perShare: 124.09,
       words:
@@ -247,6 +276,8 @@ export const CANDIDATES: InsurerCandidate[] = [
     announced: "2015-06-10",
     filing: proxy("888919", "0001047469-15-006922", "2015-08-20", "a2225755zdefm14a.htm"),
     adviser: "Goldman Sachs, HCC's financial adviser",
+    family: "pc",
+    earningsOn: { label: "IBES 2016E operating", words: "Price to Diluted Operating Earnings Per Share (based on the median estimates from IBES) 2015E 19.3x 2016E 18.8x" },
     price: {
       perShare: 78,
       words:
@@ -469,7 +500,7 @@ async function confirmFiling(client: EdgarClient, candidate: InsurerCandidate): 
 }
 
 /** The deal as the library keeps it, or the reason it fails, from the filing's text. */
-export function checkCandidate(candidate: InsurerCandidate, text: string): KindDeal {
+export function checkCandidate(candidate: InsurerCandidate, text: string): InsurerDeal {
   const quotes: KindDealQuote[] = [];
   const multiples: Record<string, number> = {};
   const check = (metric: string, value: number, words: string): void => {
@@ -487,6 +518,10 @@ export function checkCandidate(candidate: InsurerCandidate, text: string): KindD
     multiples[multiple.metric] = multiple.value;
   }
   if (multiples.priceToBook === undefined && multiples.priceToBookExAoci === undefined) throw new Error("no price-to-book multiple");
+  if (multiples.priceEarnings !== undefined && !candidate.earningsOn) throw new Error("a P/E without what its earnings are");
+  if (candidate.earningsOn && !text.includes(candidate.earningsOn.words)) throw new Error(`the filing does not carry the earnings words "${candidate.earningsOn.words.slice(0, 80)}"`);
+  if (candidate.flag && !text.includes(candidate.flag.words)) throw new Error(`the filing does not carry the flag words "${candidate.flag.words.slice(0, 80)}"`);
+  if (candidate.flag && multiples[candidate.flag.metric] === undefined) throw new Error(`the flag is on ${candidate.flag.metric}, which the deal does not state`);
   if (candidate.announced < "2015-01-01") throw new Error("announced before 2015");
   if (candidate.equity && candidate.equity.value < SMALLEST_DEAL) throw new Error("equity value under $100 million");
   const basis = peBasis(candidate);
@@ -502,6 +537,9 @@ export function checkCandidate(candidate: InsurerCandidate, text: string): KindD
     multiples,
     ...(basis ? { basis: { priceEarnings: basis } } : {}),
     quotes,
+    family: candidate.family,
+    ...(candidate.earningsOn ? { earningsOn: candidate.earningsOn } : {}),
+    ...(candidate.flag ? { flag: candidate.flag } : {}),
   };
 }
 
@@ -519,7 +557,7 @@ async function main(): Promise<void> {
   const findingsAt = process.argv.indexOf("--findings");
   const findingsPath = findingsAt > 0 ? process.argv[findingsAt + 1] : undefined;
 
-  const deals: KindDeal[] = [];
+  const deals: InsurerDeal[] = [];
   const dropped = DROPPED.map((entry) => ({ ...entry }));
   for (const candidate of CANDIDATES) {
     const label = `${candidate.target} / ${candidate.acquirer}`;

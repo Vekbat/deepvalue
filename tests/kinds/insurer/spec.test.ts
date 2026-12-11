@@ -9,7 +9,18 @@ import type { CompanyFinancials, SourcedValue } from "@/data/model";
 import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
 import type { SectorStatement } from "@/data/sector";
-import { capitalBasisFor, equityBasisFor, headlineMethodFor, insurerFamily, insurerSpec, returnRangeCheck } from "@/workspace/kinds/insurer";
+import {
+  capitalBasisFor,
+  dealFamilyFor,
+  dealsCounted,
+  equityBasisFor,
+  headlineMethodFor,
+  insurerFamily,
+  insurerSpec,
+  returnRangeCheck,
+  type InsurerDeal,
+  type InsurerDealFamily,
+} from "@/workspace/kinds/insurer";
 import type { KindContext, KindPeerFigures } from "@/workspace/kinds/types";
 import { PGR_YEARS, commonEquity, pgrCompany } from "./engineFixture";
 
@@ -225,46 +236,69 @@ describe("comparables", () => {
 });
 
 describe("precedents", () => {
-  const deal = (id: string, pb: number, pe: number, kind: KindDeal["kind"] = "insurer"): KindDeal => ({
+  const deal = (id: string, pb: number, pe: number, kind: KindDeal["kind"] = "insurer", family: InsurerDealFamily = "pc", year = 2025): InsurerDeal => ({
     id,
     kind,
     target: `Target ${id}`,
     acquirer: "Acquirer",
-    announced: "2025-01-01",
-    filing: { cik: "0", accession: "0", form: "DEFM14A", filed: "2025-02-01", url: "https://www.sec.gov/" },
+    announced: `${year}-01-01`,
+    filing: { cik: "0", accession: "0", form: "DEFM14A", filed: `${year}-02-01`, url: "https://www.sec.gov/" },
     equityValue: 1e9,
     multiples: { priceToBook: pb, priceEarnings: pe },
     quotes: [],
+    family,
+  });
+  const exAoci = (id: string, pb: number, ex: number, pe: number, family: InsurerDealFamily = "pc", year = 2025): InsurerDeal => ({
+    ...deal(id, pb, pe, "insurer", family, year),
+    multiples: { priceToBook: pb, priceToBookExAoci: ex, priceEarnings: pe },
   });
 
-  it("applies insurer deals' P/B and P/E quartiles, with three deals or more", () => {
-    const context = { ...bare(), deals: [deal("a", 1.4, 12), deal("b", 1.6, 14), deal("c", 1.8, 16), deal("d", 9, 99, "bank")] };
+  it("applies the quartiles of the insurer's own line's deals to its book and earnings, the P/E always as indicative", () => {
+    const context = { ...bare(), deals: [deal("a", 1.4, 12), deal("b", 1.6, 14), deal("c", 1.8, 16), deal("d", 9, 99, "bank"), deal("e", 0.5, 30, "insurer", "life")] };
     const { results } = run(pgrCompany(), quote, context);
+    expect(results.precedents.family).toBe("pc");
     expect(results.precedents.deals).toBe(3);
     expect(results.precedents.priceToBook!.mid).toBeCloseTo(1.6 * (30_323 / 586), 9);
-    const rows = insurerSpec.footballRows(results, context, quote);
-    expect(rows.filter((r) => r.method === "precedents").map((r) => r.id)).toEqual(["dealPriceToBook", "dealPriceEarnings"]);
-    const two = run(pgrCompany(), quote, { ...bare(), deals: [deal("a", 1.4, 12), deal("b", 1.6, 14)] });
-    expect(insurerSpec.footballRows(two.results, bare(), quote).some((r) => r.method === "precedents")).toBe(false);
+    expect(results.precedents.priceToBook!.few).toBe(false);
+    const rows = insurerSpec.footballRows(results, context, quote).filter((r) => r.method === "precedents");
+    expect(rows.map((r) => [r.id, r.basis, r.illustrative ?? false])).toEqual([
+      ["dealPriceToBook", "Lower to upper quartile of 3 property and casualty deals, 2025", false],
+      ["dealPriceEarnings", "Indicative: lower to upper quartile of 3 property and casualty deals, 2025, mostly on forward operating or adjusted earnings, applied to trailing GAAP earnings", true],
+    ]);
   });
 
-  it("reads the deals' P/B on the book the insurer is valued on: excluding AOCI where it is, as the peers' is", () => {
-    const exAoci = (id: string, pb: number, ex: number, pe: number): KindDeal => ({ ...deal(id, pb, pe), multiples: { priceToBook: pb, priceToBookExAoci: ex, priceEarnings: pe } });
-    const context = { ...bare(), deals: [exAoci("a", 1.4, 1.5, 12), exAoci("b", 1.6, 1.7, 14), exAoci("c", 1.8, 1.9, 16), deal("d", 1.2, 10)] };
+  it("draws a range of fewer than three deals of the line as indicative, and says why", () => {
+    const two = run(pgrCompany(), quote, { ...bare(), deals: [deal("a", 1.4, 12, "insurer", "pc", 2018), deal("b", 1.6, 14), exAoci("c", 2, 2, 20, "life")] });
+    expect(two.results.precedents.priceToBook).toMatchObject({ few: true, from: 2018, to: 2025 });
+    const rows = insurerSpec.footballRows(two.results, bare(), quote).filter((r) => r.method === "precedents");
+    expect(rows.map((r) => [r.id, r.basis, r.illustrative])).toEqual([
+      ["dealPriceToBook", "Indicative: only 2 property and casualty deals, 2018 to 2025; fewer than 3 deals of the line state it", true],
+      ["dealPriceEarnings", "Indicative: 2 property and casualty deals, 2018 to 2025, mostly on forward operating or adjusted earnings, applied to trailing GAAP earnings", true],
+    ]);
+    expect(dealsCounted({ statistics: { count: 1 } as never, from: 2015, to: 2015 }, "life")).toBe("1 life insurer deal, 2015");
+  });
+
+  it("reads a life insurer's deals from life deals alone, on book excluding AOCI, with the span of the deals that state it", () => {
+    const context = {
+      ...bare(),
+      deals: [exAoci("a", 1.4, 1.5, 12, "life", 2015), exAoci("b", 1.6, 1.7, 14, "life", 2015), exAoci("c", 1.8, 1.9, 16, "life", 2018), deal("d", 1.2, 10, "insurer", "life", 2026), exAoci("e", 2, 2, 20, "pc")],
+    };
     const company = pgrCompany();
     const defaults = insurerSpec.defaults(company, quote, context);
-    const onBook = insurerSpec.evaluate(company, quote, defaults.settings, context);
-    expect(onBook.precedents.priceToBook!.statistics.count).toBe(4);
-    expect(onBook.precedents.priceToBookExAoci!.statistics.count).toBe(3);
-    expect(insurerSpec.footballRows(onBook, context, quote).filter((r) => r.method === "precedents").map((r) => r.id)).toEqual(["dealPriceToBook", "dealPriceEarnings"]);
-    const exBook = insurerSpec.evaluate(company, quote, { ...defaults.settings, equityBasis: "bookExAoci" }, context);
-    expect(exBook.precedents.priceToBookExAoci!.mid).toBeCloseTo(1.7 * exBook.figures!.bookExAociPerShare!, 9);
-    const rows = insurerSpec.footballRows(exBook, context, quote).filter((r) => r.method === "precedents");
+    const life = insurerSpec.evaluate(company, quote, { ...defaults.settings, family: "life", equityBasis: "bookExAoci" }, context);
+    expect(life.precedents.family).toBe("life");
+    expect(life.precedents.deals).toBe(4);
+    expect(life.precedents.priceToBook!.statistics.count).toBe(4);
+    expect(life.precedents.priceToBookExAoci).toMatchObject({ from: 2015, to: 2018, few: false });
+    expect(life.precedents.priceToBookExAoci!.mid).toBeCloseTo(1.7 * life.figures!.bookExAociPerShare!, 9);
+    const rows = insurerSpec.footballRows(life, context, quote).filter((r) => r.method === "precedents");
     expect(rows.map((r) => [r.id, r.label])).toEqual([
       ["dealPriceToBookExAoci", "Deal P / B ex-AOCI"],
       ["dealPriceEarnings", "Deal P / E"],
     ]);
-    expect(rows[0]!.basis).toBe("Lower to upper quartile of 3 insurer deals");
+    expect(rows[0]!.basis).toBe("Lower to upper quartile of 3 life insurer deals, 2015 to 2018");
+    expect(dealFamilyFor("amp")).toBe("life");
+    expect(["pc", "reinsurer", "multiLine"].map((f) => dealFamilyFor(f as never))).toEqual(["pc", "pc", "pc"]);
   });
 });
 

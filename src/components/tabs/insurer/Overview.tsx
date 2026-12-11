@@ -21,6 +21,9 @@ const COLUMNS: SheetColumn[] = [
   { key: "high", label: "High" },
 ];
 
+/** A bar's plain label, marked where the bar is indicative (drawn hatched: too few deals of the line, or the deals' P/E). */
+const rangeLabel = (range: ValuationRange): string => `${plainRangeLabel(range)}${range.illustrative ? " (indicative)" : ""}`;
+
 /** The headline first, then a row for each bar of the chart, so every bar has its figures in a table. */
 function methodRows(results: InsurerResults, ranges: ValuationRange[], quote: MarketQuote | null): SheetRow[] {
   const h = results.headline;
@@ -42,7 +45,7 @@ function methodRows(results: InsurerResults, ranges: ValuationRange[], quote: Ma
   }
   for (const range of ranges) {
     const market = range.method === "market";
-    const label = plainRangeLabel(range);
+    const label = rangeLabel(range);
     const cell = (value: number | null) =>
       market && quote
         ? value === null
@@ -79,12 +82,13 @@ export function InsurerOverview({ onOpen }: { onOpen: (view: ViewId) => void }) 
     .filter((range) => !hidden.includes(range.method))
     .map((range) => ({
       key: range.id,
-      label: plainRangeLabel(range),
+      label: rangeLabel(range),
       basis: range.basis,
       low: range.low,
       high: range.high,
       ...(range.mid !== null ? { mid: range.mid, midLabel: range.method === "dcf" ? "Value on the settings in use" : "Median" } : {}),
       context: range.method === "market",
+      sample: range.illustrative,
       onSelect: select(`insurer-overview-methods/${range.id}/${range.mid !== null ? "mid" : "low"}`),
     }));
   const methods = useMemo(() => methodRows(results, ranges, quote), [results, ranges, quote]);
@@ -123,7 +127,7 @@ export function InsurerOverview({ onOpen }: { onOpen: (view: ViewId) => void }) 
         lead
         title={valueTitle(results, name, quote)}
         descriptionSummary="What this shows, and what ROE, P/B, AOCI and the combined ratio are"
-        description={`${chartRows.length ? "Value per share by method. The tick marks the value on the settings in use, or the median of the peers or deals. Select a bar to see how its figure is reached. " : ""}${INSURER_TERMS}`}
+        description={`${chartRows.length ? "Value per share by method. The tick marks the value on the settings in use, or the median of the peers or deals. Select a bar to see how its figure is reached. " : ""}${chartRows.some((row) => row.sample) ? "A hatched bar is indicative, and its basis says why. " : ""}${INSURER_TERMS}`}
         actions={
           <>
             <TextButton onClick={() => onOpen("dcf")}>Open the excess return valuation</TextButton>

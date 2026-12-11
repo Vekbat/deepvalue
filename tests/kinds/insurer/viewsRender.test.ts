@@ -81,17 +81,41 @@ describe("the insurer deals on the page", () => {
     return textOf(html).replace(/\s+/g, " ");
   };
 
-  it("lead with the P/B on the book each insurer is valued on, and with P/E for Ameriprise", async () => {
-    expect(await render("PGR", "precedents")).toMatch(/insurer deals from 2015 to 2026 paid a median [0-9.]+x book, which puts/);
-    expect(await render("MET", "precedents")).toMatch(/insurer deals from 2015 to 2026 paid a median [0-9.]+x book excluding AOCI, which puts/);
+  it("lead with the P/B of the insurer's own line's deals, their count, line and span from the deals used; never with P/E", async () => {
+    const pgr = await render("PGR", "precedents");
+    expect(pgr).toMatch(/7 property and casualty deals, 2015 to 2026, paid a median 1\.79x book, which puts/);
+    expect(pgr).toContain("7 property and casualty deals, each read from its target s merger filing");
+    expect(pgr).toContain("Eight such property and casualty deals sit lower than the kept ones median: XL 1.51x");
+    expect(pgr).not.toContain("Phoenix");
+    const met = await render("MET", "precedents");
+    expect(met).toMatch(/3 life insurer deals, 2015, paid a median 1\.56x book excluding AOCI, which puts/);
+    expect(met).not.toMatch(/2015 to 2026|Bowhead|Navigators/);
+    expect(met).toContain("A distressed sale: the filing reports");
+    expect(met).toContain("Newer life deals are left out");
+    for (const page of [pgr, met]) {
+      expect(page).toContain("Earnings on");
+      expect(page).toContain("so the P/E range is indicative, drawn hatched, and never leads");
+    }
     const amp = await render("AMP", "precedents");
-    expect(amp).toMatch(/insurer deals from 2015 to 2026 paid a median [0-9.]+x earnings, which puts/);
-    expect(amp).toContain("are insurers deals, shown here for reference but not drawn on its chart");
+    expect(amp).toContain("3 life insurer deals are shown for reference only: Ameriprise Financial earns on fees, and no deal range is drawn on its chart");
+    expect(amp).not.toMatch(/paid a median [0-9.]+x earnings/);
   });
 
-  it("draw the deals' P/B ex-AOCI on a life insurer's chart, and leave the deals off Ameriprise's", async () => {
-    expect(await render("MET", "overview")).toMatch(/Deals price to book excluding AOCI Lower to upper quartile of \d+ insurer deals/);
+  it("draw the line's deal P/B as a bar with its count and span, the deal P/E hatched as indicative, and no deals on Ameriprise's chart", async () => {
+    const met = await render("MET", "overview");
+    expect(met).toMatch(/Deals price to book excluding AOCI Lower to upper quartile of 3 life insurer deals, 2015 \$/);
+    expect(met).toMatch(/Deals price to earnings \(indicative\) Indicative: 2 life insurer deals, 2015, mostly on forward operating or adjusted earnings/);
+    expect(met).toContain("A hatched bar is indicative, and its basis says why.");
+    const pgr = await render("PGR", "overview");
+    expect(pgr).toMatch(/Deals price to book Lower to upper quartile of 7 property and casualty deals, 2015 to 2026 \$/);
     const amp = await render("AMP", "overview");
-    expect(amp).not.toMatch(/Deals price to|insurer deals \$/);
+    expect(amp).not.toMatch(/Deals price to|insurer deals|property and casualty deals \$/);
+  });
+
+  it("draws indicative bars hatched", async () => {
+    const { snapshot } = insurerCase("MET");
+    const data = await assembleKindWorkspace("insurer", snapshot.financials, snapshot.quote, SOURCES);
+    const html = renderToStaticMarkup(createElement(Provider, { data }, createElement(insurerViews.overview as ComponentType<{ onOpen?: (view: string) => void }>, { onOpen: () => undefined })));
+    expect((html.match(/bar-sample/g) ?? []).length).toBe(1);
   });
 });

@@ -5,11 +5,16 @@ import { describe, expect, it } from "vitest";
 import type { SheetCell, SheetRow } from "@/components/ui/Sheet";
 import { possessive, valueTitle, withArticle } from "@/components/tabs/insurer/cells";
 import {
+  BOARD_ONLY_PC_DEALS,
+  BOARD_ONLY_PC_HIGHER,
   checkRows,
   compsImpliedRows,
   DEAL_COLUMNS,
   dealRows,
   dealSource,
+  insurerDeals,
+  leftOutLine,
+  LIFE_LEFT_OUT,
   insurerLinesTable,
   keyFigureRows,
   isMemoFigure,
@@ -36,7 +41,8 @@ import { buildInsurerWorkbook, erCell, ER_ROW, INSURER_SHEET, type InsurerWorkbo
 import { evaluateWorkbook } from "@/export/formulas";
 import { findSheet, setValue, shown } from "@/export/model";
 import { formatFigure } from "@/workspace/format";
-import { insurerSpec, type InsurerSettings } from "@/workspace/kinds/insurer";
+import { insurerDeal, insurerSpec, type InsurerSettings } from "@/workspace/kinds/insurer";
+import { DROPPED } from "../../../scripts/precedents/insurer";
 import { addPeer, contextWithPeers, removePeer } from "@/workspace/kinds/peers";
 import { INSURERS, insurerCase, savedPeer, type InsurerCase } from "./viewsFixture";
 
@@ -262,11 +268,58 @@ describe("the insurer deals", () => {
     expect(cell.source.kind === "missing" && cell.source.reason).toBe("The adviser's analysis in the DEFM14A does not state a price to book excluding AOCI for this deal.");
   });
 
-  it("apply the deals' P/B ex-AOCI to a life insurer's book excluding AOCI, and not to a property and casualty insurer's", () => {
-    const keys = (rows: ReturnType<typeof precedentImpliedRows>) => rows.filter((row) => row.key.startsWith("section-")).map((row) => row.key);
-    expect(keys(precedentImpliedRows(met.results))).toEqual(["section-priceToBook", "section-priceToBookExAoci", "section-priceEarnings"]);
-    expect(keys(precedentImpliedRows(pgr.results))).toEqual(["section-priceToBook", "section-priceEarnings"]);
+  it("apply a life insurer's life deals' P/B ex-AOCI to its book excluding AOCI, and a property and casualty insurer's deals' P/B to its book", () => {
+    const sections = (rows: ReturnType<typeof precedentImpliedRows>) => rows.filter((row) => row.key.startsWith("section-")).map((row) => [row.key, row.label]);
+    expect(sections(precedentImpliedRows(met.results))).toEqual([
+      ["section-priceToBookExAoci", "Deal P / B ex-AOCI: 3 life insurer deals, 2015"],
+      ["section-priceEarnings", "Deal P / E (indicative): 2 life insurer deals, 2015"],
+    ]);
+    expect(sections(precedentImpliedRows(pgr.results))).toEqual([
+      ["section-priceToBook", "Deal P / B: 7 property and casualty deals, 2015 to 2026"],
+      ["section-priceEarnings", "Deal P / E (indicative): 7 property and casualty deals, 2015 to 2026"],
+    ]);
     expect(met.results.precedents.priceToBookExAoci!.base).toBe(met.results.figures!.bookExAociPerShare);
+  });
+
+  it("are each of one line, and every member reads only its own line's", () => {
+    expect(KIND_DEALS.insurer.every((d) => insurerDeal(d).family === "life" || insurerDeal(d).family === "pc")).toBe(true);
+    expect(insurerDeals(KIND_DEALS.insurer, "life").map((d) => d.target).sort()).toEqual(["Phoenix Companies", "StanCorp Financial Group", "Symetra Financial"]);
+    for (const ticker of ["AFL", "GL", "MET", "PFG", "PRU", "AMP"]) expect(byTicker(ticker).results.precedents.family).toBe("life");
+    for (const ticker of ["ACGL", "AIG", "AIZ", "ALL", "CB", "CINF", "EG", "HIG", "L", "PGR", "TRV", "WRB"]) expect(byTicker(ticker).results.precedents.family).toBe("pc");
+  });
+
+  it("say what each P/E's earnings are, from the filing, and flag Phoenix's distressed sale on its ex-AOCI multiple", () => {
+    const rows = dealRows(KIND_DEALS.insurer);
+    const on = DEAL_COLUMNS.findIndex((c) => c.key === "earningsOn");
+    const pe = DEAL_COLUMNS.findIndex((c) => c.key === "priceEarnings");
+    const ex = DEAL_COLUMNS.findIndex((c) => c.key === "priceToBookExAoci");
+    expect(DEAL_COLUMNS[on]!.label).toBe("Earnings on");
+    const row = (target: string) => rows.find((r) => r.label === target)!;
+    expect(row("Bowhead Specialty Holdings").cells![on]!.text).toBe("LTM adjusted");
+    for (const r of rows) {
+      if (r.cells![pe]!.value === null) expect(r.cells![on]!.source.kind).toBe("missing");
+      else expect(r.cells![on]!.source).toMatchObject({ kind: "reported", note: expect.stringContaining("as the filing states it: “") });
+    }
+    expect(row("Phoenix Companies").cells![on]!.source.kind).toBe("missing");
+    const phoenix = row("Phoenix Companies").cells![ex]!.source;
+    expect(phoenix.kind === "reported" && phoenix.note).toContain("A distressed sale: the filing reports “a net loss for the year ended December 31, 2014");
+  });
+
+  it("say under the table which deals are left out, each as the drop list records it", () => {
+    const reason = (target: string) => DROPPED.find((d) => d.target === target)?.reason ?? "";
+    const keptPc = insurerDeals(KIND_DEALS.insurer, "pc").map((d) => d.multiples.priceToBook!).sort((a, b) => a - b);
+    const keptMedian = keptPc[Math.floor(keptPc.length / 2)]!;
+    expect(BOARD_ONLY_PC_DEALS.length).toBe(8);
+    for (const d of BOARD_ONLY_PC_DEALS) {
+      expect(reason(d.target)).toMatch(d.about ? /about 1\.0x\)/ : new RegExp(`${d.priceToBook.toFixed(2).replace(".", "\\.")}x book is stated in the`));
+      expect(d.priceToBook).toBeLessThan(keptMedian);
+    }
+    expect(reason(BOARD_ONLY_PC_HIGHER.target)).toContain(`${BOARD_ONLY_PC_HIGHER.priceToBookExAoci.toFixed(2)}x book excluding AOCI is stated in the board's reasons`);
+    for (const d of LIFE_LEFT_OUT) expect(reason(d.target)).toMatch(/reference ranges only|no multiple of the deal itself/);
+    expect(leftOutLine("pc")).toBe(
+      "Deals whose proxies state a book multiple only in the board's reasons or the background, not in an adviser's analysis, are left out. Eight such property and casualty deals sit lower than the kept ones' median: XL 1.51x, Validus 1.57x, Endurance 1.36x, Allied World 1.35x, Alleghany 1.26x, Montpelier 1.21x, Argo 0.90x and Enstar about 1.0x book. So the kept deals may lean high. One, State Auto, states 2.35x book excluding AOCI.",
+    );
+    expect(leftOutLine("life")).toContain("American Equity, Brighthouse, National Western, FGL, Midwest, Athene and Corebridge");
   });
 
   it("open a deal's merger filing with the adviser's words", () => {

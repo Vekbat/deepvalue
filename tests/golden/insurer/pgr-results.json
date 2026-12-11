@@ -795,6 +795,7 @@
   },
   "precedents": {
     "deals": 0,
+    "family": "pc",
     "priceToBook": null,
     "priceToBookExAoci": null,
     "priceEarnings": null

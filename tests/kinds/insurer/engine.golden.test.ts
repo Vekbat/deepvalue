@@ -300,7 +300,7 @@ describe("PGR valuation, every intermediate figure", () => {
     const rows = insurerSpec.footballRows(results, context, quote);
     expect(rows.map((row) => row.id)).toEqual(["market", "excessReturn"]);
     expect(rows[1]).toMatchObject({ method: "dcf", label: "Excess return on book", low: results.headline.low, mid: results.headline.perShare, high: results.headline.high });
-    expect(results.precedents).toEqual({ deals: 0, priceToBook: null, priceToBookExAoci: null, priceEarnings: null });
+    expect(results.precedents).toEqual({ deals: 0, family: "pc", priceToBook: null, priceToBookExAoci: null, priceEarnings: null });
   });
 
   it("puts the value under review at the illustrative price and names the driver", () => {

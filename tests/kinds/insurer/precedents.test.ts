@@ -4,6 +4,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { kindDeals } from "@/data/precedents/kinds";
+import { insurerDeal } from "@/workspace/kinds/insurer";
 import { CANDIDATES, DROPPED, INSURER_METRICS, SMALLEST_DEAL, checkCandidate, earningsBasis, insurerFilingText, quoteStates, statedFigures } from "../../../scripts/precedents/insurer";
 
 const deals = kindDeals("insurer");
@@ -46,6 +47,19 @@ describe("insurer precedents library", () => {
       const equity = deal.quotes.find((quote) => quote.metric === "equityValue");
       if (deal.equityValue !== null) expect(equity && quoteStates("equityValue", deal.equityValue, equity.words), deal.target).toBe(true);
     }
+  });
+
+  it("names each deal's line, what its P/E's earnings are and any flag, in the filing's words (K10 round 3)", () => {
+    for (const deal of deals.map(insurerDeal)) {
+      expect(["life", "pc"], deal.target).toContain(deal.family);
+      if (deal.multiples.priceEarnings !== undefined) expect(deal.earningsOn?.words.length, deal.target).toBeGreaterThan(20);
+      else expect(deal.earningsOn, deal.target).toBeUndefined();
+      if (deal.flag) expect(deal.multiples[deal.flag.metric], deal.target).toBeDefined();
+    }
+    const byTarget = (target: string) => insurerDeal(deals.find((deal) => deal.target === target)!);
+    expect(byTarget("Bowhead Specialty Holdings").earningsOn!.label).toBe("LTM adjusted");
+    expect(byTarget("Phoenix Companies").flag).toMatchObject({ metric: "priceToBookExAoci", label: "A distressed sale" });
+    expect(deals.filter((deal) => insurerDeal(deal).flag).map((deal) => deal.target)).toEqual(["Phoenix Companies"]);
   });
 
   it("keeps multiples in the ranges insurer deals trade at", () => {

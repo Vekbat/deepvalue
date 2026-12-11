@@ -12,9 +12,19 @@ import type { CompanyFinancials, SourcedValue } from "@/data/model";
 import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
 import { median, type PeerPoint } from "@/engines/equity";
-import { combinedRatioApplies, combinedRatioAppliesTo, statedRatioSource, type InsurerFamily, type InsurerResults } from "@/workspace/kinds/insurer";
+import {
+  andList,
+  combinedRatioApplies,
+  combinedRatioAppliesTo,
+  dealsCounted,
+  insurerDeal,
+  statedRatioSource,
+  type InsurerDealFamily,
+  type InsurerFamily,
+  type InsurerResults,
+} from "@/workspace/kinds/insurer";
 import type { KindCheck, KindMemoFact, KindPeerFigures } from "@/workspace/kinds/types";
-import { longDate, percent, perShare, type FigureKind } from "@/workspace/format";
+import { longDate, multiple, percent, perShare, type FigureKind } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
 import { periodLabel, type StatementLines, type StatementName } from "@/workspace/tables/statements";
 import { tape, term } from "@/workspace/terms";
@@ -673,7 +683,7 @@ export const DEAL_COLUMNS: SheetColumn[] = [
   { key: "announced", label: "Announced", text: true },
   { key: "acquirer", label: "Acquirer", text: true },
   { key: "equityValue", label: "Deal value" },
-  { key: "basis", label: "P / E on", text: true },
+  { key: "earningsOn", label: "Earnings on", text: true },
   { key: "priceEarnings", label: "P / E" },
   { key: "priceToBookExAoci", label: "P / B ex-AOCI" },
   { key: "priceToBook", label: "P / B" },
@@ -699,8 +709,61 @@ const DEAL_METRIC: Record<string, { kind: FigureKind; decimals: number; label: s
 /** "Price to book excluding AOCI" as it reads mid-sentence: the first letter lower, the abbreviation kept. */
 const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
 
-/** The insurer deals, newest first. */
-export const insurerDeals = (deals: KindDeal[]): KindDeal[] => [...deals].filter((deal) => deal.kind === "insurer").sort((a, b) => b.announced.localeCompare(a.announced));
+/** The insurer deals, newest first; given a line, only that line's (life, or property and casualty). */
+export const insurerDeals = (deals: KindDeal[], line?: InsurerDealFamily): KindDeal[] =>
+  [...deals]
+    .filter((deal) => deal.kind === "insurer" && (line === undefined || insurerDeal(deal).family === line))
+    .sort((a, b) => b.announced.localeCompare(a.announced));
+
+/** What a deal's P/E is on, as the builder read it from the filing: "IBES 2016E operating", "LTM adjusted". */
+export function earningsOnText(deal: KindDeal): string | null {
+  const on = insurerDeal(deal).earningsOn;
+  if (on) return on.label;
+  const basis = deal.basis?.priceEarnings;
+  return basis ? (basis === "ltm" ? "LTM" : "Forward") : null;
+}
+
+/** A flag a deal's multiple needs on its face (Phoenix's distressed sale), with the filing's words. */
+export function dealFlagText(deal: KindDeal): string | null {
+  const flag = insurerDeal(deal).flag;
+  return flag ? `${flag.label}: the filing reports “${flag.words}”.` : null;
+}
+
+/**
+ * Property and casualty deals left out because their book multiple is stated only in the board's reasons or the
+ * background, not in an adviser's analysis: each as the builder's drop list records it (decision K10 round 3, point 3).
+ */
+export const BOARD_ONLY_PC_DEALS: readonly { target: string; name: string; priceToBook: number; about?: boolean }[] = [
+  { target: "XL Group", name: "XL", priceToBook: 1.51 },
+  { target: "Validus Holdings", name: "Validus", priceToBook: 1.57 },
+  { target: "Endurance Specialty Holdings", name: "Endurance", priceToBook: 1.36 },
+  { target: "Allied World Assurance Company Holdings", name: "Allied World", priceToBook: 1.35 },
+  { target: "Alleghany", name: "Alleghany", priceToBook: 1.26 },
+  { target: "Montpelier Re Holdings", name: "Montpelier", priceToBook: 1.21 },
+  { target: "Argo Group International Holdings", name: "Argo", priceToBook: 0.9 },
+  { target: "Enstar Group", name: "Enstar", priceToBook: 1.0, about: true },
+];
+/** The one board's-reasons-only property and casualty deal that sits higher, on book excluding AOCI. */
+export const BOARD_ONLY_PC_HIGHER = { target: "State Auto Financial", name: "State Auto", priceToBookExAoci: 2.35 };
+/** Life deals left out because their advisers state only reference ranges, or (mergers in stock) no multiple of the deal. */
+export const LIFE_LEFT_OUT: readonly { target: string; name: string }[] = [
+  { target: "American Equity Investment Life Holding", name: "American Equity" },
+  { target: "Brighthouse Financial", name: "Brighthouse" },
+  { target: "National Western Life Group", name: "National Western" },
+  { target: "FGL Holdings", name: "FGL" },
+  { target: "Midwest Holding", name: "Midwest" },
+  { target: "Athene Holding", name: "Athene" },
+  { target: "Corebridge Financial", name: "Corebridge" },
+];
+
+/** The line under the deal table: which deals of the line are left out, and which way that may lean the kept ones. */
+export function leftOutLine(line: InsurerDealFamily): string {
+  if (line === "pc") {
+    const listed = BOARD_ONLY_PC_DEALS.map((d) => `${d.name} ${d.about ? "about " : ""}${multiple(d.priceToBook, d.about ? 1 : 2)}`);
+    return `Deals whose proxies state a book multiple only in the board's reasons or the background, not in an adviser's analysis, are left out. Eight such property and casualty deals sit lower than the kept ones' median: ${andList(listed)} book. So the kept deals may lean high. One, ${BOARD_ONLY_PC_HIGHER.name}, states ${multiple(BOARD_ONLY_PC_HIGHER.priceToBookExAoci, 2)} book excluding AOCI.`;
+  }
+  return `Newer life deals are left out because their advisers state only reference ranges or, for mergers in stock, no multiple of the deal itself: ${andList(LIFE_LEFT_OUT.map((d) => d.name))}. Deals quoted only in another company's proxy are not admitted.`;
+}
 
 /** The filing a deal's figures are read from, as the sources panel shows a filed figure, with the adviser's words. */
 export function dealSource(deal: KindDeal, metric: string, override?: { tag: string; note: string }): FigureSource {
@@ -729,11 +792,14 @@ export function dealRows(deals: KindDeal[], acquirerLength?: number): SheetRow[]
     const metric = (id: string): SheetCell => {
       const value = deal.multiples[id];
       const spec = DEAL_METRIC[id]!;
+      const flag = insurerDeal(deal).flag?.metric === id ? dealFlagText(deal) : null;
+      const source = dealSource(deal, id);
       return finite(value)
-        ? { value, kind: spec.kind, decimals: spec.decimals, source: dealSource(deal, id) }
+        ? { value, kind: spec.kind, decimals: spec.decimals, source: flag && source.kind === "reported" ? { ...source, note: `${source.note}. ${flag}` } : source }
         : { value: null, kind: spec.kind, source: { kind: "missing", reason: `The adviser's analysis in the ${deal.filing.form} does not state a ${lowerFirst(spec.label)} for this deal.` } };
     };
-    const basis = deal.basis?.priceEarnings;
+    const on = insurerDeal(deal).earningsOn;
+    const onText = earningsOnText(deal);
     const equity: SheetCell = finite(deal.equityValue)
       ? deal.equityValueDerived
         ? { value: deal.equityValue / MILLION, kind: "millions", source: { kind: "derived", formula: `The per-share price in the ${deal.filing.form} × the target's shares, filed ${longDate(deal.filing.filed)}.` } }
@@ -752,9 +818,11 @@ export function dealRows(deals: KindDeal[], acquirerLength?: number): SheetRow[]
           source: { kind: "entry", note: `Acquired by ${deal.acquirer}, as the ${deal.filing.form} states.` },
         },
         equity,
-        basis
-          ? { value: null, kind: "number", text: basis === "ltm" ? "LTM" : "Forward", source: { kind: "entry", note: `The adviser's P/E is on ${basis === "ltm" ? "the last twelve months'" : "forward (estimated)"} earnings.` } }
-          : { value: null, kind: "number", source: { kind: "missing", reason: "The adviser's analysis states no P/E, so it has no basis." } },
+        onText
+          ? on
+            ? { value: null, kind: "number", text: onText, source: dealSource(deal, "priceEarnings", { tag: "proxy:Earnings on", note: `is what the adviser's P/E is on (${onText}), as the filing states it: “${on.words}”` }) }
+            : { value: null, kind: "number", text: onText, source: { kind: "entry", note: `The adviser's P/E is on ${onText === "LTM" ? "the last twelve months'" : "forward (estimated)"} earnings.` } }
+          : { value: null, kind: "number", source: { kind: "missing", reason: "The adviser's analysis states no P/E, so it has no earnings basis." } },
         metric("priceEarnings"),
         metric("priceToBookExAoci"),
         metric("priceToBook"),
@@ -764,8 +832,9 @@ export function dealRows(deals: KindDeal[], acquirerLength?: number): SheetRow[]
 }
 
 /**
- * The deals' P/B and P/E quartiles applied to the company's own book and earnings per share; for an insurer valued on
- * book excluding AOCI, the deals' P/B ex-AOCI on that book too, as the peers' are.
+ * The deals of the insurer's own line, their quartiles applied to its own book (the book it is valued on, as its peers'
+ * are: excluding AOCI for life insurers) and earnings per share. The P/E is always indicative; the P/B is with fewer
+ * than three deals of the line.
  */
 export function precedentImpliedRows(results: InsurerResults): SheetRow[] {
   const p = results.precedents;
@@ -773,15 +842,18 @@ export function precedentImpliedRows(results: InsurerResults): SheetRow[] {
   const add = (id: "priceToBook" | "priceToBookExAoci" | "priceEarnings", label: string, base: string): void => {
     const r = p[id];
     if (!r) return;
+    const counted = dealsCounted(r, p.family);
+    const indicative = id === "priceEarnings" || r.few;
+    const whose = `${counted.replace(/, .*$/, "")}' ${label}`;
     rows.push(
-      { key: `section-${id}`, label: `Deal ${label}` },
+      { key: `section-${id}`, label: `Deal ${label}${indicative ? " (indicative)" : ""}: ${counted}` },
       {
         key: `${id}-multiple`,
         label: "Quartiles",
         cells: [
-          modelCell(r.statistics.lowerQuartile, "multiple", `Lower quartile of ${r.statistics.count} insurer deals' ${label}.`, 2),
-          modelCell(r.statistics.median, "multiple", `Median of ${r.statistics.count} insurer deals' ${label}.`, 2),
-          modelCell(r.statistics.upperQuartile, "multiple", `Upper quartile of ${r.statistics.count} insurer deals' ${label}.`, 2),
+          modelCell(r.statistics.lowerQuartile, "multiple", `Lower quartile of ${whose}.`, 2),
+          modelCell(r.statistics.median, "multiple", `Median of ${whose}.`, 2),
+          modelCell(r.statistics.upperQuartile, "multiple", `Upper quartile of ${whose}.`, 2),
         ],
       },
       {
@@ -792,9 +864,9 @@ export function precedentImpliedRows(results: InsurerResults): SheetRow[] {
       },
     );
   };
-  add("priceToBook", "P / B", "book value per share");
   if (results.settings.equityBasis === "bookExAoci") add("priceToBookExAoci", "P / B ex-AOCI", "book value per share excluding AOCI");
-  add("priceEarnings", "P / E", "earnings per share");
+  else add("priceToBook", "P / B", "book value per share");
+  add("priceEarnings", "P / E", "trailing GAAP earnings per share");
   return rows;
 }
 

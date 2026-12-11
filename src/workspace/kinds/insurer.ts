@@ -516,7 +516,7 @@ const stated = (basis: InsurerCapitalBasis, value: number | null | undefined): s
 const CAPITAL_LABEL: Record<InsurerCapitalBasis, string> = { premiumsToEquity: "Premiums to equity", equityToAssets: "Equity to assets" };
 const capitalise = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 /** "A", "A and B", "A, B and C". */
-const andList = (items: string[]): string => (items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : (items[0] ?? ""));
+export const andList = (items: string[]): string => (items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : (items[0] ?? ""));
 const millions = (value: number): string => `${value < 0 ? "−" : ""}${Math.round(Math.abs(value) / 1e6).toLocaleString("en-US")}m`;
 
 /** The years the capital rule leaves out, in a sentence: "2022 (3.08x; net income to common −1,467m) and 2023 (…) are left out: a loss depletes equity…". */
@@ -895,7 +895,7 @@ export interface InsurerResults {
   capital: InsurerCapital;
   underwriting: InsurerUnderwriting;
   comps: InsurerComps;
-  /** Insurer deals' P/B and P/E applied to the company; empty until the insurer deal library is built. */
+  /** The deals of the insurer's own line (life, or property and casualty) and their P/B and P/E applied to the company. */
   precedents: ReturnType<typeof insurerPrecedents>;
   headline: KindHeadline & { fellBack: string | null };
   notes: string[];
@@ -1014,7 +1014,7 @@ function evaluateInsurer(company: CompanyFinancials, quote: MarketQuote | null, 
     capital,
     underwriting,
     comps,
-    precedents: insurerPrecedents(context.deals ?? [], figures),
+    precedents: insurerPrecedents(context.deals ?? [], figures, settings.family),
     headline,
     notes,
   };
@@ -1115,25 +1115,37 @@ function insurerFootballRows(results: InsurerResults, context: KindContext, quot
     const r = results.comps.priceEarnings;
     rows.push({ id: "priceEarnings", method: "comps", label: "P / E", basis: `Lower to upper quartile of ${r.statistics.count} peers${peak}`, low: r.low, mid: r.mid, high: r.high });
   }
-  // Insurer deals, where the library has at least three with the multiple; no bar otherwise. The deals' P/B is on the
-  // same book as the peers' (excluding AOCI for life insurers and Ameriprise), as the advisers state it.
+  // The deals of the insurer's own line (K10 round 3, point 2). The deals' P/B is on the same book as the peers'
+  // (excluding AOCI for life insurers and Ameriprise), as the advisers state it; with fewer than three deals of the
+  // line it is drawn as indicative. The deals' P/E is always indicative (point 4): most are on forward operating or
+  // adjusted earnings, applied here to trailing GAAP earnings; it never leads.
   const deals = results.precedents;
   const dealBook = equityBasis === "book" ? deals.priceToBook : deals.priceToBookExAoci;
   if (dealBook) {
-    const r = dealBook;
+    const counted = dealsCounted(dealBook, deals.family);
     rows.push({
       id: equityBasis === "book" ? "dealPriceToBook" : "dealPriceToBookExAoci",
       method: "precedents",
       label: equityBasis === "book" ? "Deal P / B" : "Deal P / B ex-AOCI",
-      basis: `Lower to upper quartile of ${r.statistics.count} insurer deals`,
-      low: r.low,
-      mid: r.mid,
-      high: r.high,
+      basis: dealBook.few ? `Indicative: only ${counted}; fewer than ${DEAL_MINIMUM} deals of the line state it` : `Lower to upper quartile of ${counted}`,
+      low: dealBook.low,
+      mid: dealBook.mid,
+      high: dealBook.high,
+      ...(dealBook.few ? { illustrative: true } : {}),
     });
   }
   if (deals.priceEarnings) {
     const r = deals.priceEarnings;
-    rows.push({ id: "dealPriceEarnings", method: "precedents", label: "Deal P / E", basis: `Lower to upper quartile of ${r.statistics.count} insurer deals`, low: r.low, mid: r.mid, high: r.high });
+    rows.push({
+      id: "dealPriceEarnings",
+      method: "precedents",
+      label: "Deal P / E",
+      basis: `Indicative: ${r.few ? "" : "lower to upper quartile of "}${dealsCounted(r, deals.family)}, mostly on forward operating or adjusted earnings, applied to trailing GAAP earnings`,
+      low: r.low,
+      mid: r.mid,
+      high: r.high,
+      illustrative: true,
+    });
   }
   return rows;
 }
@@ -1437,20 +1449,69 @@ export const INSURER_FILING_FIGURES: KindFilingFigure[] = [
 
 // ── Precedents ───────────────────────────────────────────────────────────────
 
+/** The line of business a deal's target wrote, as the builder records it from the proxy: life, or property and casualty (specialty and reinsurance with it). */
+export type InsurerDealFamily = "life" | "pc";
+
+/** An insurer deal as its builder saves it: the shared deal, with the target's line, what its P/E's earnings are, and a flag where a figure needs one. */
+export interface InsurerDeal extends KindDeal {
+  family?: InsurerDealFamily;
+  /** What the adviser's P/E is on (whose estimate, which year, operating or adjusted), with the filing's words. */
+  earningsOn?: { label: string; words: string };
+  /** A note a multiple needs on its face (a distressed sale), with the filing's words. */
+  flag?: { metric: string; label: string; words: string };
+}
+export const insurerDeal = (deal: KindDeal): InsurerDeal => deal as InsurerDeal;
+
+/** Life insurers (and Ameriprise, for reference) read life deals; property and casualty, specialty, reinsurers and multi-line insurers read property and casualty deals. */
+export const dealFamilyFor = (family: InsurerFamily): InsurerDealFamily => (family === "life" || family === "amp" ? "life" : "pc");
+export const DEAL_FAMILY_WORDS: Record<InsurerDealFamily, { one: string; many: string }> = {
+  life: { one: "life insurer deal", many: "life insurer deals" },
+  pc: { one: "property and casualty deal", many: "property and casualty deals" },
+};
+/** Below this many deals of the line, a deal range is drawn as indicative. */
+export const DEAL_MINIMUM = 3;
+
+/** A deal multiple's quartiles applied to the company, with the deals it counts and the years they span. */
+export interface InsurerDealRange extends PeerRange {
+  /** The year of the earliest and latest deal counted. */
+  from: number;
+  to: number;
+  /** Fewer than DEAL_MINIMUM deals of the line state the multiple: drawn, but as indicative. */
+  few: boolean;
+}
+
+/** "7 property and casualty deals, 2015 to 2026", "1 life insurer deal, 2015": the deals a range counts, named by line and span. */
+export function dealsCounted(range: Pick<InsurerDealRange, "statistics" | "from" | "to">, family: InsurerDealFamily): string {
+  const n = range.statistics.count;
+  const span = range.from === range.to ? `${range.from}` : `${range.from} to ${range.to}`;
+  return `${n} ${n === 1 ? DEAL_FAMILY_WORDS[family].one : DEAL_FAMILY_WORDS[family].many}, ${span}`;
+}
+
 /**
- * Insurer deals' P/B (including and excluding AOCI, each as the advisers state it) and P/E quartiles applied to the
- * company's own book, book excluding AOCI and earnings per share.
+ * The deals of the insurer's own line, and their P/B (including and excluding AOCI, each as the advisers state it) and
+ * P/E quartiles applied to its book, book excluding AOCI and earnings per share (decision K10 round 3, point 2). A range
+ * is kept with a single deal, marked few below three, so the bar can be drawn as indicative and say why.
  */
 export function insurerPrecedents(
   deals: KindDeal[],
   figures: InsurerFigures | null,
-): { deals: number; priceToBook: PeerRange | null; priceToBookExAoci: PeerRange | null; priceEarnings: PeerRange | null } {
-  const insurer = deals.filter((deal) => deal.kind === "insurer");
+  family: InsurerFamily,
+): { deals: number; family: InsurerDealFamily; priceToBook: InsurerDealRange | null; priceToBookExAoci: InsurerDealRange | null; priceEarnings: InsurerDealRange | null } {
+  const line = dealFamilyFor(family);
+  const used = deals.map(insurerDeal).filter((deal) => deal.kind === "insurer" && deal.family === line);
+  const range = (metric: "priceToBook" | "priceToBookExAoci" | "priceEarnings", base: number | null): InsurerDealRange | null => {
+    const stating = used.filter((deal) => typeof deal.multiples[metric] === "number" && Number.isFinite(deal.multiples[metric]) && deal.multiples[metric]! > 0);
+    const r = peerRange(stating.map((deal) => deal.multiples[metric]!), base, 1);
+    if (!r) return null;
+    const years = stating.map((deal) => Number(deal.announced.slice(0, 4)));
+    return { ...r, from: Math.min(...years), to: Math.max(...years), few: r.statistics.count < DEAL_MINIMUM };
+  };
   return {
-    deals: insurer.length,
-    priceToBook: peerRange(insurer.map((deal) => deal.multiples.priceToBook ?? null), figures?.bookPerShare ?? null),
-    priceToBookExAoci: peerRange(insurer.map((deal) => deal.multiples.priceToBookExAoci ?? null), figures?.bookExAociPerShare ?? null),
-    priceEarnings: peerRange(insurer.map((deal) => deal.multiples.priceEarnings ?? null), figures?.earningsPerShare ?? null),
+    deals: used.length,
+    family: line,
+    priceToBook: range("priceToBook", figures?.bookPerShare ?? null),
+    priceToBookExAoci: range("priceToBookExAoci", figures?.bookExAociPerShare ?? null),
+    priceEarnings: range("priceEarnings", figures?.earningsPerShare ?? null),
   };
 }
 
