@@ -307,17 +307,39 @@ describe("the cross-check against the other managers", () => {
 });
 
 describe("the checks", () => {
-  it("names the largest part, its multiple and the multiple the price implies when the value is far from the price", () => {
+  it("names the largest part, its multiple and the fee multiple the price implies when the value is far from the price", () => {
     const context = bare("BX", MANAGER);
     const quote = quoteAt("BX", 400);
     const { results } = run(bxCompany(), quote, context);
     const check = partsSpec.outputChecks(results, quote).find((c) => c.id === "valueToPrice")!;
     expect(check.ok).toBe(false);
-    const implied = Number(/the price implies ([\d.]+)x/.exec(check.message)![1]);
+    const implied = Number(/the price implies ([\d.]+)x on the fee-related earnings/.exec(check.message)![1]);
     expect(check.message).toMatch(/Real Estate is 32% of the parts at 17\.18x EV\/EBITDA/);
-    // At the implied multiple, the value is the price.
-    const at = run(bxCompany(), quote, context, (s) => ({ ...s, parts: s.parts.map((p) => (p.id === "realEstate" ? { ...p, multiple: implied } : p)) })).results;
-    expect(at.headline.perShare!).toBeCloseTo(400, 0);
+    // The check names the spec's own figure, the one the value tab and the workbook show.
+    expect(implied).toBeCloseTo(results.priceImplied!.implied, 2);
+    // At the implied multiple on every fee part, the value is the price.
+    const fee = new Set(results.priceImplied!.parts.map((p) => p.id));
+    const at = run(bxCompany(), quote, context, (s) => ({ ...s, parts: s.parts.map((p) => (fee.has(p.id) ? { ...p, multiple: results.priceImplied!.implied } : p)) })).results;
+    expect(at.headline.perShare!).toBeCloseTo(400, 6);
+  });
+
+  it("returns what the price implies as an output: the fee multiple for a manager, a scale on the operating multiples for a conglomerate", () => {
+    const bx = run(bxCompany(), quoteAt("BX", 150), bare("BX", MANAGER)).results;
+    expect(bx.priceImplied!.what).toBe("feeMultiple");
+    expect(bx.priceImplied!.inUse!).toBeCloseTo(17.18, 2);
+    expect(bx.priceImplied!.parts.map((p) => p.id)).toEqual(["realEstate", "privateEquity", "creditAndInsurance", "multiAssetInvesting"]);
+    expect(bx.priceImplied!.base).toBe(5_737_537_000);
+    const brk = run(conglomerate(), quoteAt("BRK-B", 500), bare("BRK-B", "Multi-Sector Holdings"));
+    const implied = brk.results.priceImplied!;
+    expect(implied.what).toBe("operatingScale");
+    expect(implied.parts.map((p) => p.id)).toEqual(["bnsf", "bhe", "manufacturing", "service"]);
+    const ids = new Set(implied.parts.map((p) => p.id));
+    const scaled = run(conglomerate(), quoteAt("BRK-B", 500), bare("BRK-B", "Multi-Sector Holdings"), (s) => ({
+      ...s,
+      parts: s.parts.map((p) => (ids.has(p.id) ? { ...p, multiple: p.multiple! * implied.implied } : p)),
+    })).results;
+    expect(scaled.headline.perShare!).toBeCloseTo(500, 6);
+    expect(run(bxCompany(), null, bare("BX", MANAGER)).results.priceImplied).toBeNull();
   });
 
   it("flags segments that do not add to the filed total", () => {

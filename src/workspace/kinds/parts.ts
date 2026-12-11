@@ -33,6 +33,7 @@ import {
   type PartMethod,
   type PartsAxis,
   type PartsGrid,
+  type PartResult,
   type PartsInput,
   type PartsResult,
 } from "@/engines/parts";
@@ -780,6 +781,46 @@ export interface PartsFeeLbo {
   perShareAtTarget: number | null;
 }
 
+/**
+ * The lead setting at which the sum of the parts equals the share price, the other parts and the bridge as valued. The
+ * value is linear in it, so it is exact: for a manager, every fee part's multiple moves by (price − value) × shares ÷
+ * the fee-related earnings; for a conglomerate, every operating multiple is scaled by 1 + (price − value) × shares ÷
+ * the operating parts' gross value.
+ */
+export interface PartsPriceImplied {
+  /** What moves: the fee-related earnings multiple, or a scale on every operating multiple. */
+  what: "feeMultiple" | "operatingScale";
+  label: string;
+  /** The parts it applies to, as valued. */
+  parts: PartResult<FigureSource>[];
+  /** Σ metric (fee-related earnings) or Σ gross value (operating parts) of those parts. */
+  base: number;
+  /** The setting in use: the fee parts' multiple (where they share one; null where they differ), or 1 for the scale. */
+  inUse: number | null;
+  /** The setting at which the value per share equals the price: the multiple, the turns added to every fee multiple where they differ, or the scale. */
+  implied: number;
+}
+
+export function priceImpliedOf(plan: PartsPlan, valuation: PartsResult<FigureSource>, price: number | null): PartsPriceImplied | null {
+  const b = valuation.bridge;
+  if (!finite(price) || !finite(b.perShare) || !b.shares) return null;
+  const gap = (price - b.perShare) * b.shares;
+  if (plan.family === "altManager") {
+    const ids = new Set(plan.parts.filter((p) => p.role === "feeEarnings").map((p) => p.id));
+    const parts = valuation.parts.filter((p) => ids.has(p.id) && p.included && p.value !== null && p.metric && p.multiple);
+    const base = parts.reduce((sum, p) => sum + p.metric!.value, 0);
+    if (!parts.length || base <= 0) return null;
+    const multiples = parts.map((p) => p.multiple!.value);
+    const same = multiples.every((x) => Math.abs(x - multiples[0]!) < 1e-9);
+    const shift = gap / base;
+    return { what: "feeMultiple", label: "Fee-related earnings multiple", parts, base, inUse: same ? multiples[0]! : null, implied: same ? multiples[0]! + shift : shift };
+  }
+  const parts = valuation.parts.filter((p) => p.method === "multiple" && p.included && p.gross !== null && p.multiple);
+  const base = parts.reduce((sum, p) => sum + p.gross!, 0);
+  if (!parts.length || base <= 0) return null;
+  return { what: "operatingScale", label: "Operating multiples, scaled", parts, base, inUse: 1, implied: 1 + gap / base };
+}
+
 export interface PartsResults {
   ticker: string;
   family: PartsFamily;
@@ -803,6 +844,8 @@ export interface PartsResults {
   crossCheck: PartsCrossCheck;
   own: PartsOwnFigures;
   feeLbo: PartsFeeLbo | null;
+  /** What the share price implies for the lead setting; null without a price, a share count or a part it moves. */
+  priceImplied: PartsPriceImplied | null;
   headline: KindHeadline;
   notes: string[];
 }
@@ -918,6 +961,7 @@ function evaluateParts(company: CompanyFinancials, quote: MarketQuote | null, se
     crossCheck: crossCheckOf(ticker, settings.family, own, price, context),
     own,
     feeLbo: settings.feeLbo ? feeLboOf(plan, settings.feeLbo, valuation) : null,
+    priceImplied: priceImpliedOf(plan, valuation, price),
     headline: { perShare: valuation.bridge.perShare, method: `Sum of the parts${unvaluedText}`, low: range.low, high: range.high },
     notes,
   };
@@ -1010,6 +1054,15 @@ const money = (value: number | null | undefined): string => {
 };
 const perShare = (value: number | null | undefined): string => (finite(value) ? `$${value.toFixed(2)}` : "n/a");
 
+/** What the price implies, as the value-to-price check names it (the figure the value tab and the workbook show). */
+function impliedWords(implied: PartsPriceImplied | null): string {
+  if (!implied) return "";
+  if (implied.what === "operatingScale") return `; the price implies the operating businesses at ${implied.implied.toFixed(2)} times their peers' multiples, the other parts as valued`;
+  return implied.inUse !== null
+    ? `; the price implies ${times(implied.implied)} on the fee-related earnings, the other parts as valued`
+    : `; the price implies ${Math.abs(implied.implied).toFixed(2)} turns ${implied.implied >= 0 ? "more" : "less"} on every fee multiple, the other parts as valued`;
+}
+
 function partsOutputChecks(results: PartsResults, quote: MarketQuote | null): KindCheck[] {
   const checks: KindCheck[] = [];
   const value = results.headline.perShare;
@@ -1019,15 +1072,7 @@ function partsOutputChecks(results: PartsResults, quote: MarketQuote | null): Ki
     const ratio = value / price;
     const far = ratio < VALUE_TO_PRICE_RANGE.low || ratio > VALUE_TO_PRICE_RANGE.high;
     const largest = [...valuation.parts].filter((p) => p.included && p.value !== null).sort((a, b) => b.value! - a.value!)[0];
-    // The multiple on the largest part at which the value equals the price, the other parts as valued.
-    const implied =
-      largest?.multiple && largest.metric && largest.metric.value > 0 && valuation.bridge.shares
-        ? (largest.gross! + (price - value) * valuation.bridge.shares) / largest.metric.value
-        : null;
-    const driver =
-      far && largest
-        ? `: ${largest.label} is ${pct(largest.shareOfTotal, 0)} of the parts${largest.multiple ? ` at ${times(largest.multiple.value)} ${largest.multipleLabel ?? ""}`.trimEnd() : ""}${implied !== null ? `; the price implies ${times(implied)} with the other parts as valued` : ""}`
-        : "";
+    const driver = far && largest ? `: ${largest.label} is ${pct(largest.shareOfTotal, 0)} of the parts${largest.multiple ? ` at ${times(largest.multiple.value)} ${largest.multipleLabel ?? ""}`.trimEnd() : ""}${impliedWords(results.priceImplied)}` : "";
     checks.push({
       id: "valueToPrice",
       ok: !far,

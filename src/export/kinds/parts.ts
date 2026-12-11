@@ -15,7 +15,7 @@
 import { methodWords } from "@/components/tabs/parts/cells";
 import { holdingsSummaryRows, holdingsTable, HOLDINGS_COLUMNS, LBO_ASSUMPTION_COLUMNS, LBO_SUMMARY_COLUMN, lboAssumptionRows, lboSummaryRows, lboYearTable } from "@/components/tabs/parts/lboTables";
 import { benchmarkTables, crossCheckRows, IMPLIED_COLUMNS, PEER_COLUMNS, peerTableRows, reconciliationTable, segmentTable } from "@/components/tabs/parts/tables";
-import { gridTable, priceImplied } from "@/components/tabs/parts/valueTables";
+import { gridTable } from "@/components/tabs/parts/valueTables";
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
 import { partsSpec, type PartsResults } from "@/workspace/kinds/parts";
@@ -131,7 +131,7 @@ export function partsLayout(results: PartsResults): PartsLayout {
   const perShareRow = sharesRow + 1;
   const priceRow = perShareRow + 1;
   const againstRow = priceRow + 1;
-  const implied = priceImplied(results);
+  const implied = results.priceImplied;
   const impliedRow = implied ? againstRow + 2 : null;
   const checkTop = (impliedRow ?? againstRow) + 2;
   return {
@@ -273,7 +273,7 @@ function buildSumOfParts(input: PartsWorkbookInput): SheetModel {
   else setValue(sheet, at(V, layout.againstRow), null, { role: "missing" });
 
   // What the price implies: the value is linear in the lead setting, so it is solved exactly.
-  const implied = priceImplied(results);
+  const implied = results.priceImplied;
   if (implied && layout.impliedRow) {
     section(sheet, layout.impliedRow - 1, "What the price implies, the other parts as valued", last);
     const gap = `(${at(V, layout.priceRow)}-${at(V, layout.perShareRow)})*${at(V, layout.sharesRow)}`;

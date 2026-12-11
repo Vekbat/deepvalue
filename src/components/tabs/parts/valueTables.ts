@@ -241,47 +241,6 @@ export function gridTable(results: PartsResults): { columns: SheetColumn[]; rows
 
 // ── What the price implies ───────────────────────────────────────────────────
 
-export interface PriceImplied {
-  /** What moves: the fee-related earnings multiple, or a scale on every operating multiple. */
-  what: "feeMultiple" | "operatingScale";
-  label: string;
-  /** The parts it applies to. */
-  parts: Part[];
-  /** Σ metric (fee-related earnings) or Σ gross value (operating parts) of those parts. */
-  base: number;
-  /** The setting in use: the fee parts' multiple (where they share one), or 1 for the scale. */
-  inUse: number | null;
-  /** The setting at which the value per share equals the price. */
-  implied: number;
-}
-
-/**
- * The lead setting at which the sum of the parts equals the share price, the other parts as valued. The value is
- * linear in it, so this is exact: for the managers, every fee part's multiple moves by (price − value) × shares ÷
- * the fee-related earnings; for a conglomerate, every operating multiple is scaled by 1 + (price − value) × shares ÷
- * the operating parts' gross value.
- */
-export function priceImplied(results: PartsResults): PriceImplied | null {
-  const b = results.valuation.bridge;
-  const price = results.price;
-  if (!finite(price) || !finite(b.perShare) || !b.shares) return null;
-  const gap = (price - b.perShare) * b.shares;
-  if (results.family === "altManager") {
-    const ids = new Set(results.peerMultiples.filter((pm) => pm.reading.group.id === "traditionalManagers").map((pm) => pm.partId));
-    const parts = results.valuation.parts.filter((p) => ids.has(p.id) && p.included && p.value !== null && p.metric && p.multiple);
-    const base = parts.reduce((sum, p) => sum + p.metric!.value, 0);
-    if (!parts.length || base <= 0) return null;
-    const multiples = parts.map((p) => p.multiple!.value);
-    const same = multiples.every((x) => Math.abs(x - multiples[0]!) < 1e-9);
-    const shift = gap / base;
-    return { what: "feeMultiple", label: "Fee-related earnings multiple", parts, base, inUse: same ? multiples[0]! : null, implied: same ? multiples[0]! + shift : shift };
-  }
-  const parts = results.valuation.parts.filter((p) => p.method === "multiple" && p.included && p.gross !== null && p.multiple);
-  const base = parts.reduce((sum, p) => sum + p.gross!, 0);
-  if (!parts.length || base <= 0) return null;
-  return { what: "operatingScale", label: "Operating multiples, scaled", parts, base, inUse: 1, implied: 1 + gap / base };
-}
-
 export const IMPLIED_PRICE_COLUMNS: SheetColumn[] = [
   { key: "value", label: "Figure" },
   { key: "gap", label: "Against implied" },
@@ -289,7 +248,7 @@ export const IMPLIED_PRICE_COLUMNS: SheetColumn[] = [
 
 /** What the price implies: the lead setting at which the parts add to the market value, against the setting in use. */
 export function impliedRows(results: PartsResults, quote: MarketQuote | null): SheetRow[] {
-  const implied = priceImplied(results);
+  const implied = results.priceImplied;
   if (!quote || !implied) return [];
   const b = results.valuation.bridge;
   const names = implied.parts.map((p) => p.label).join(", ");

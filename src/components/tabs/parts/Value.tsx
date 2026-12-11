@@ -11,7 +11,7 @@ import type { PartsSettings } from "@/workspace/kinds/parts";
 import { moneyUnit, multiple, percent, perShare } from "@/workspace/format";
 import { billions, capitalize, excludedParts, listed, possessive, unvaluedParts } from "./cells";
 import { crossCheckRows, IMPLIED_COLUMNS } from "./tables";
-import { axisText, bridgeRows, gridTable, IMPLIED_PRICE_COLUMNS, impliedRows, lowerLabel, PARTS_COLUMNS, partsTableRows, priceImplied, SUMMARY_COLUMN, withPart } from "./valueTables";
+import { axisText, bridgeRows, gridTable, IMPLIED_PRICE_COLUMNS, impliedRows, lowerLabel, PARTS_COLUMNS, partsTableRows, SUMMARY_COLUMN, withPart } from "./valueTables";
 import { priceLine, useParts, usePartsEdit } from "./useParts";
 
 /** The value tab: the parts table, the bridge to equity per share, what the price implies, the grid and the cross-check. */
@@ -71,7 +71,7 @@ export function PartsValue() {
     grid && centre !== null && rowStep !== null
       ? `Each step in the ${lowerLabel(grid.rows.label)} moves the value ${perShare(Math.abs(rowStep - centre))} a share${columnStep !== null ? `; each step in the ${lowerLabel(grid.columns.label)}, ${perShare(Math.abs(columnStep - centre))}` : ""}`
       : "Value per share across the two settings it rests on most";
-  const implied = priceImplied(results);
+  const implied = results.priceImplied;
   const impliedTitle = implied
     ? implied.what === "feeMultiple"
       ? implied.inUse !== null

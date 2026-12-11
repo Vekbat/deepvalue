@@ -16,7 +16,7 @@ import {
   reconciliationTable,
   segmentTable,
 } from "@/components/tabs/parts/tables";
-import { bridgeRows, gridTable, impliedRows, partsTableRows, priceImplied, withPart } from "@/components/tabs/parts/valueTables";
+import { bridgeRows, gridTable, impliedRows, partsTableRows, withPart } from "@/components/tabs/parts/valueTables";
 import { buildPartsWorkbook, PART_COLUMN, partsLayout, PARTS_SHEET, type PartsWorkbookInput } from "@/export/kinds/parts";
 import { evaluateWorkbook } from "@/export/formulas";
 import { address, findSheet, setValue, shown } from "@/export/model";
@@ -133,7 +133,7 @@ describe("every parts company's tables", () => {
 describe("what the price implies", () => {
   it.each(PARTS_TICKERS)("%s: re-valued on the implied setting, the parts add to the share price", (ticker) => {
     const c = byTicker(ticker);
-    const implied = priceImplied(c.results);
+    const implied = c.results.priceImplied;
     if (!implied) return;
     const ids = new Set(implied.parts.map((part) => part.id));
     let settings = c.results.settings;
@@ -162,7 +162,7 @@ describe("the parts workbook", () => {
       if (part.value === null) expect(value).toBe("Not valued");
       else expect(value as number, part.label).toBeCloseTo(part.value / 1e6, 6);
     }
-    if (layout.impliedRow) expect(cell(PART_COLUMN.inSum, layout.impliedRow) as number).toBeCloseTo(priceImplied(c.results)!.implied, 9);
+    if (layout.impliedRow) expect(cell(PART_COLUMN.inSum, layout.impliedRow) as number).toBeCloseTo(c.results.priceImplied!.implied, 9);
     expect(workbook.sheets.map((s) => s.name)).toContain(c.results.feeLbo ? PARTS_SHEET.fourth : PARTS_SHEET.holdings);
   });
 
