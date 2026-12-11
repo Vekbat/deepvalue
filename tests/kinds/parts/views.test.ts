@@ -17,7 +17,7 @@ import {
   segmentTable,
 } from "@/components/tabs/parts/tables";
 import { bridgeRows, gridTable, impliedRows, partsTableRows, withPart } from "@/components/tabs/parts/valueTables";
-import { buildPartsWorkbook, PART_COLUMN, partsLayout, PARTS_SHEET, type PartsWorkbookInput } from "@/export/kinds/parts";
+import { buildPartsWorkbook, INVESTMENTS_BRIDGE_OFFSET, PART_COLUMN, partsLayout, PARTS_SHEET, type PartsWorkbookInput } from "@/export/kinds/parts";
 import { evaluateWorkbook } from "@/export/formulas";
 import { address, findSheet, setValue, shown } from "@/export/model";
 import { formatFigure } from "@/workspace/format";
@@ -284,6 +284,29 @@ describe("the parts workbook", () => {
     }
     if (layout.impliedRow) expect(cell(PART_COLUMN.inSum, layout.impliedRow) as number).toBeCloseTo(c.results.priceImplied!.implied, 9);
     expect(workbook.sheets.map((s) => s.name)).toContain(c.results.feeLbo ? "Fee business LBO" : "Holdings and float");
+  });
+
+  it("bridge KKR's investments to the 10-Q's segment figure in live formulas that give the app's lines, and only KKR's", () => {
+    for (const c of cases) {
+      const sheet = findSheet(buildPartsWorkbook(workbookInput(c)), PARTS_SHEET.value);
+      const titles = [...sheet.cells.entries()].filter(([, cell]) => String(shown(cell)).startsWith("Investments, bridged to the filing's segment figure"));
+      expect(titles.length, c.ticker).toBe(c.ticker === "KKR" ? 1 : 0);
+    }
+    const kkr = byTicker("KKR");
+    const bridge = kkr.results.investmentsBridge!;
+    const sheet = findSheet(buildPartsWorkbook(workbookInput(kkr)), PARTS_SHEET.value);
+    const [titleAddress] = [...sheet.cells.entries()].find(([, cell]) => String(shown(cell)).startsWith("Investments, bridged to the filing's segment figure"))!;
+    const top = Number(/\d+$/.exec(titleAddress)![0]);
+    const value = (offset: number) => shown(sheet.cells.get(address(PART_COLUMN.inSum, top + offset)));
+    const line = (id: string) => bridge.lines.find((l) => l.id === id)!.value / 1e6;
+    const o = INVESTMENTS_BRIDGE_OFFSET;
+    for (const [offset, id] of [[o.own, "own"], [o.valued, "valued"], [o.unsplit, "unsplit"], [o.segment, "segment"]] as const) expect(value(offset) as number, id).toBeCloseTo(line(id), 6);
+    expect(value(o.segment) as number).toBeCloseTo(value(o.stated) as number, 6);
+    expect(value(o.stated) as number).toBeCloseTo(8_902.312, 6);
+    expect(value(o.unsplit) as number).toBeCloseTo(-5_066.747, 6);
+    // The investments part's metric is the bridge's valued line: nothing counted twice or left out between them.
+    expect(value(o.partMetric) as number).toBeCloseTo(0, 6);
+    expect(value(o.ties)).toBe("No");
   });
 
   it("move with a blue cell as the engine moves with the setting", () => {
