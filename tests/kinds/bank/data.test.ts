@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { CompanyFinancials, SourcedValue } from "@/data/model";
 import { BANK_LINES } from "@/data/sector/bank";
 import { sectorOf } from "@/data/sector";
-import { bankLines, BANK_RULES, carryIntoQuarter, yearDividendsFromQuarters, type BankPeriod } from "@/data/mapping/sector/bank";
+import { bankLines, BANK_RULES, carryIntoLtm, carryIntoQuarter, yearDividendsFromQuarters, type BankPeriod } from "@/data/mapping/sector/bank";
 import { applySupplements, ruleValues, sectorTag, type SupplementFiling } from "@/data/mapping/applySupplements";
 import { BANK_SUPPLEMENTS } from "@/data/mapping/sectorSupplements/bank";
 import type { InstanceFact } from "@/data/providers/edgar/instance";
@@ -149,6 +149,28 @@ describe("bank lines: a quarter carries what its filing omits", () => {
     const total = carryIntoQuarter(lines({ _goodwillAndIntangibles: 3283 * M }), year(cited(0)), quarter, context);
     expect(total.goodwill).toBeUndefined();
     expect(total.intangibleAssets).toBeUndefined();
+  });
+});
+
+describe("bank lines: the last twelve months carry what the latest quarter omits", () => {
+  const year = { date: "2025-12-31", period: "FY", fiscalYear: 2025, goodwill: reported(8_465 * M, "Goodwill"), intangibleAssets: reported(64 * M, "IntangibleAssetsNetExcludingGoodwill"), cet1Ratio: reported(0.108, "Ratio") } as never;
+  const ltm = { date: "2026-09-30", period: "LTM" as const, fiscalYear: 2026 };
+  const lines = (values: Record<string, number>) => Object.fromEntries(Object.entries(values).map(([line, value]) => [line, reported(value, line)]));
+
+  it("keeps the intangibles the quarter files by life: M&T's 41m at 30 September 2026, not the year-end's 64m", () => {
+    // M&T's 10-Q tags only FiniteLivedIntangibleAssetsNet (41m); its 10-K the total (64m). The quarter's own figure stands.
+    const { lines: out, carried } = carryIntoLtm(lines({ _finiteIntangibles: 41 * M }), year, ltm, context);
+    expect(out.intangibleAssets).toBeUndefined();
+    expect(carried).toEqual(["cet1Ratio", "goodwill"]);
+    const read = bankLines({ ...period({}, { equity: 29_000 * M }), header: ltm, lines: out }, context);
+    expect(read.intangibleAssets?.value).toBe(41 * M);
+    expect(read.tangibleCommonEquity?.value).toBe((29_000 - 8_465 - 41) * M);
+  });
+
+  it("carries the year-end's intangibles where the quarter files none, and nothing over a combined total", () => {
+    expect(carryIntoLtm(lines({}), year, ltm, context).lines.intangibleAssets?.value).toBe(64 * M);
+    const total = carryIntoLtm(lines({ _goodwillAndIntangibles: 3_283 * M }), year, ltm, context);
+    expect([total.lines.goodwill, total.lines.intangibleAssets]).toEqual([undefined, undefined]);
   });
 });
 

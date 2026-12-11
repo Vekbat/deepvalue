@@ -343,6 +343,31 @@ export function carryIntoQuarter(lines: SectorLinesRead, lastYear: SectorStateme
   return out;
 }
 
+/**
+ * The last twelve months' lines with the balance lines the latest quarterly filing omits carried from the latest annual
+ * report, marked so; and which were carried. CET1, risk-weighted assets and the ratio go together: where the quarter
+ * states any of them, none is carried. Goodwill and intangibles follow the quarter's own filing as carryIntoQuarter does:
+ * intangibles the quarter files by life (finite, indefinite) are its own and bankLines adds them up, and a quarter that
+ * files goodwill and intangibles only as one total has that total read, so neither is carried over it. Pure.
+ */
+export function carryIntoLtm(filed: SectorLinesRead, lastYear: SectorStatement<"bank"> | null, header: SectorHeader, context: Pick<SectorContext, "derived">): { lines: SectorLinesRead; carried: string[] } {
+  const lines: SectorLinesRead = { ...filed };
+  const carried: string[] = [];
+  if (!lastYear || lastYear.date === header.date) return { lines, carried };
+  const quarterCapital = (["cet1Capital", "riskWeightedAssets", "cet1Ratio"] as const).some((line) => lines[line]);
+  for (const line of CARRIED) {
+    if (lines[line] || !lastYear[line]) continue;
+    if (quarterCapital && (line === "cet1Capital" || line === "riskWeightedAssets" || line === "cet1Ratio")) continue;
+    if ((line === "goodwill" || line === "intangibleAssets") && lines._goodwillAndIntangibles) continue;
+    if (line === "intangibleAssets" && (lines._finiteIntangibles || lines._indefiniteIntangibles)) continue;
+    // Preferred stock taken as none is not carried: it is worked out again for the period.
+    if (line === "preferredStock" && lastYear.preferredStock!.source.kind === "derived") continue;
+    lines[line] = context.derived(lastYear[line]!.value, `As at ${lastYear.date}, from the annual report; the latest quarterly filing does not state it`);
+    carried.push(line);
+  }
+  return { lines, carried };
+}
+
 export function bankSector(context: SectorContext): SectorBlockOf<"bank"> {
   const read = context.read(BANK_RULES);
   const { base } = context;
@@ -367,19 +392,7 @@ export function bankSector(context: SectorContext): SectorBlockOf<"bank"> {
     // Most regional banks state their capital only in the 10-K, and some their intangibles: where the latest quarterly
     // filing does not state a balance line, the twelve months carry the latest annual figure, marked so.
     const lastYear = annual.filter((year) => year.date <= header.date).at(-1) ?? null;
-    const lines: SectorLinesRead = { ...read.ltm.lines };
-    const carried: string[] = [];
-    // CET1, risk-weighted assets and the ratio go together: where the quarter states any of them, none is carried (the
-    // rest are worked out from what it states, not mixed with the year-end's).
-    const quarterCapital = (["cet1Capital", "riskWeightedAssets", "cet1Ratio"] as const).some((line) => lines[line]);
-    for (const line of CARRIED) {
-      if (lines[line] || !lastYear?.[line] || lastYear.date === header.date) continue;
-      if (quarterCapital && (line === "cet1Capital" || line === "riskWeightedAssets" || line === "cet1Ratio")) continue;
-      // Preferred stock taken as none is not carried: it is worked out again for the period.
-      if (line === "preferredStock" && lastYear.preferredStock!.source.kind === "derived") continue;
-      lines[line] = context.derived(lastYear[line]!.value, `As at ${lastYear.date}, from the annual report; the latest quarterly filing does not state it`);
-      carried.push(line);
-    }
+    const { lines, carried } = carryIntoLtm(read.ltm.lines, lastYear, header, context);
     ltm = statement(header, bankLines({ header, lines, income: base.ltm.incomeStatement, balance: base.ltm.balanceSheet }, context));
     if (carried.length) {
       context.warn({
