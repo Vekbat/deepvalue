@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { LensCrossCheck } from "./lens/LensCrossCheck";
 import { ProFormaNotice } from "./ProFormaNotice";
 import { useFootballField } from "./useFootballField";
 import { Exhibit } from "@/components/ui/Exhibit";
@@ -336,6 +337,8 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
         <Sheet id="overview-methods" caption="Valuation by method and case" columns={caseColumns} rows={methods} previousRows={previousMethods} />
       </Exhibit>
 
+      <LensCrossCheck />
+
       {impliedHeading && results.dcf.base.projectedFinancials.length > 0 && (
         <Exhibit
           title={impliedHeading}
@@ -381,8 +384,8 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
                   </Notice>
                 </li>
               )}
-              {dataWarnings.map((warning) => (
-                <li key={`${warning.code}-${warning.line ?? ""}-${warning.period ?? ""}`}>
+              {dataWarnings.map((warning, i) => (
+                <li key={`${warning.code}-${warning.line ?? ""}-${warning.period ?? ""}-${i}`}>
                   <Notice tone="warning">{warning.message}</Notice>
                 </li>
               ))}
@@ -391,8 +394,8 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
                   <Notice>{note === NO_PRICE_NOTE && quote?.manual ? ENTERED_PRICE_NOTE : note}</Notice>
                 </li>
               ))}
-              {dataNotes.map((warning) => (
-                <li key={`${warning.code}-${warning.line ?? ""}-${warning.period ?? ""}`}>
+              {dataNotes.map((warning, i) => (
+                <li key={`${warning.code}-${warning.line ?? ""}-${warning.period ?? ""}-${i}`}>
                   <Notice>{warning.message}</Notice>
                 </li>
               ))}
