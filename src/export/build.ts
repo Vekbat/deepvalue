@@ -99,7 +99,7 @@ export const METHOD_NAME = { perpetuity: "Perpetuity", exitMultiple: "Exit multi
 // ── Number formats ──────────────────────────────────────────────────────────
 
 const decimals = (count: number): string => (count > 0 ? `.${"0".repeat(count)}` : "");
-const FORMAT = {
+export const FORMAT = {
   millions: "#,##0;(#,##0);0",
   /** In the company's currency: "£"#,##0.00, or "CHF "#,##0.00 where the sign is a code. */
   perShare: (): string => {
