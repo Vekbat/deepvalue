@@ -969,7 +969,7 @@
    "state": "covered",
    "addedToIndex": "2019-06-07",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T11:23:25.911Z",
+   "capturedAt": "2026-12-11T14:53:42.749Z",
    "flags": [],
    "gates": {
     "history": {
@@ -1401,11 +1401,11 @@
    "state": "covered-with-review",
    "addedToIndex": "1985-04-30",
    "fiscalYearEnd": "0930",
-   "capturedAt": "2026-12-09T11:23:26.574Z",
+   "capturedAt": "2026-12-11T15:00:12.337Z",
    "flags": [
     "net debt 10.6x EBITDA",
-    "terminal value 665.7% of EV",
-    "DCF value per share -68.08"
+    "terminal value 141.4% of EV",
+    "DCF 0.05x the share price"
    ],
    "gates": {
     "history": {
@@ -1430,7 +1430,7 @@
      "pass": true
     }
    },
-   "review": "Capex is above EBITDA in every projected year (6.4bn against 3.6bn in the first), so unlevered free cash flow is negative throughout. 2 more checks failed too. Knife-edge: a recurring charge's materiality floor (RECURRING_CHARGE_RULE, workspace/adjustments.ts) at 0.9 times moves the headline from $180.41 to $305.86 a share (+70%), so the classification it rests on is a close call."
+   "review": "Capex is above EBITDA in every projected year (6.4bn against 4.8bn in the first), so unlevered free cash flow is negative throughout. 2 more checks failed too."
   },
   {
    "ticker": "APH",
@@ -2113,7 +2113,7 @@
    "state": "covered",
    "addedToIndex": "1972-09-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T11:23:28.234Z",
+   "capturedAt": "2026-12-11T14:53:43.683Z",
    "flags": [
     "net debt 11.2x EBITDA"
    ],
@@ -2187,7 +2187,7 @@
    "state": "covered",
    "addedToIndex": "1972-09-30",
    "fiscalYearEnd": "0930",
-   "capturedAt": "2026-12-09T11:23:28.304Z",
+   "capturedAt": "2026-12-11T14:53:44.400Z",
    "flags": [],
    "gates": {
     "history": {
@@ -2448,7 +2448,7 @@
    "state": "covered",
    "addedToIndex": "2017-07-07",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T10:21:35.079Z",
+   "capturedAt": "2026-12-11T14:53:44.625Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -3031,7 +3031,7 @@
    "fiscalYearEnd": "1231",
    "gicsSector": "Industrials",
    "addedToIndex": "1957-03-04",
-   "capturedAt": "2026-12-11T13:40:03.905Z",
+   "capturedAt": "2026-12-11T14:53:45.251Z",
    "flags": [
     "LBO: A buyout does not fit a captive finance company. Its finance arm borrows to lend"
    ],
@@ -3629,7 +3629,7 @@
    "state": "covered-with-review",
    "addedToIndex": "2026-02-09",
    "fiscalYearEnd": "1031",
-   "capturedAt": "2026-12-09T07:25:40.248Z",
+   "capturedAt": "2026-12-11T15:00:12.390Z",
    "flags": [
     "DCF 0.11x the share price"
    ],
@@ -3656,7 +3656,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.11x the share price: market value is 36x EBITDA against the DCF's 4.4x: the price holds growth beyond a five-year forecast fading to 2.5%."
+   "review": "The default DCF is 0.11x the share price: market value is 36x EBITDA against the DCF's 4.2x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "CINF",
@@ -4115,10 +4115,9 @@
    "state": "covered-with-review",
    "addedToIndex": "2026-03-23",
    "fiscalYearEnd": "0630",
-   "capturedAt": "2026-12-09T11:23:30.775Z",
+   "capturedAt": "2026-12-11T15:00:12.448Z",
    "flags": [
-    "operating-income-derived (FY2026)",
-    "DCF 0.18x the share price"
+    "operating-income-derived (FY2026)"
    ],
    "gates": {
     "history": {
@@ -4143,7 +4142,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.18x the share price: market value is 35x EBITDA against the DCF's 7.9x: the price holds growth beyond a five-year forecast fading to 2.5%."
+   "review": "The default DCF is 0.21x the share price: market value is 33x EBITDA against the DCF's 8.4x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "COIN",
@@ -7903,7 +7902,7 @@
    "state": "covered",
    "addedToIndex": "2003-03-25",
    "fiscalYearEnd": "0328",
-   "capturedAt": "2026-12-09T11:23:49.543Z",
+   "capturedAt": "2026-12-11T14:53:45.948Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8790,7 +8789,7 @@
    "state": "covered-with-review",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T11:23:50.275Z",
+   "capturedAt": "2026-12-11T14:53:46.227Z",
    "flags": [
     "quarters-do-not-sum (FY2025)",
     "ltm-mixes-bases (LTM)"
@@ -9032,7 +9031,7 @@
    "state": "covered",
    "addedToIndex": "2015-03-17",
    "fiscalYearEnd": "1226",
-   "capturedAt": "2026-12-09T07:25:56.888Z",
+   "capturedAt": "2026-12-11T14:53:46.881Z",
    "flags": [],
    "gates": {
     "history": {
@@ -10129,7 +10128,7 @@
    "state": "covered",
    "addedToIndex": "2010-08-27",
    "fiscalYearEnd": "0930",
-   "capturedAt": "2026-12-09T11:23:51.965Z",
+   "capturedAt": "2026-12-11T14:53:47.525Z",
    "flags": [
     "operating-income-derived (FY2026)"
    ],
@@ -11697,7 +11696,7 @@
    "state": "covered",
    "addedToIndex": "1998-07-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-09T11:23:56.021Z",
+   "capturedAt": "2026-12-11T15:00:12.511Z",
    "flags": [],
    "gates": {
     "history": {
@@ -12709,7 +12708,7 @@
    "state": "covered",
    "addedToIndex": "2008-10-22",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T04:38:29.167Z",
+   "capturedAt": "2026-12-11T14:53:48.250Z",
    "flags": [],
    "gates": {
     "history": {
@@ -14067,7 +14066,7 @@
    "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T14:00:54.894Z",
+   "capturedAt": "2026-12-11T14:53:49.092Z",
    "flags": [
     "operating-income-derived (FY2025)"
    ],
@@ -16679,7 +16678,7 @@
    "state": "covered",
    "addedToIndex": "2015-03-12",
    "fiscalYearEnd": "1002",
-   "capturedAt": "2026-12-09T07:26:10.551Z",
+   "capturedAt": "2026-12-11T15:00:12.557Z",
    "flags": [],
    "gates": {
     "history": {
@@ -16949,7 +16948,7 @@
    "state": "covered",
    "addedToIndex": "2011-10-17",
    "fiscalYearEnd": "0925",
-   "capturedAt": "2026-12-09T10:22:02.569Z",
+   "capturedAt": "2026-12-11T15:00:12.615Z",
    "flags": [],
    "gates": {
     "history": {
