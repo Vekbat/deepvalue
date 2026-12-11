@@ -109,6 +109,7 @@ describe("REIT lines read from a 10-K's words", () => {
       "WELL oneOffCharge 2025",
       "ARE oneOffGain 2026",
       "VMRK oneOffCharge 2026",
+      "VMRK oneOffCharge 2026",
     ]);
     for (const entry of REIT_TEXT_LINES) {
       expect(entry.url.includes(`/${entry.accession.replace(/-/g, "")}/`), entry.ticker).toBe(true);
@@ -129,8 +130,12 @@ describe("REIT lines read from a 10-K's words", () => {
         if (entry.ffoShares) expect(entry.ffoShares.words.includes(entry.ffoShares.stated)).toBe(true);
       }
     }
-    const vmrk = REIT_TEXT_LINES.find((entry) => entry.ticker === "VMRK")!;
-    expect([vmrk.line, vmrk.value, vmrk.charged, vmrk.accession]).toEqual(["oneOffCharge", 79_700_000, { from: "2026-07-01", to: "2026-09-30", inLine: "generalAndAdministrative" }, "0001193125-26-453735"]);
+    // VMRK's merger quarter states two: the compensation inside general and administrative expense, the transaction costs on a line of their own.
+    const vmrk = REIT_TEXT_LINES.filter((entry) => entry.ticker === "VMRK");
+    expect(vmrk.map((entry) => [entry.line, entry.value, entry.charged, entry.accession])).toEqual([
+      ["oneOffCharge", 79_700_000, { from: "2026-07-01", to: "2026-09-30", inLine: "generalAndAdministrative" }, "0001193125-26-453735"],
+      ["oneOffCharge", 464_300_000, { from: "2026-07-01", to: "2026-09-30", inLine: "operatingExpenses" }, "0001193125-26-453735"],
+    ]);
     const are = REIT_TEXT_LINES.find((entry) => entry.line === "oneOffGain")!;
     expect([are.ticker, are.value, are.charged, are.accession]).toEqual(["ARE", 363_100_000, { from: "2026-01-01", to: "2026-09-30", inLine: "belowOperatingIncome" }, "0001035443-26-000076"]);
     const well = REIT_TEXT_LINES.find((entry) => entry.ticker === "WELL" && entry.line === "oneOffCharge")!;

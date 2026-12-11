@@ -171,6 +171,25 @@ describe("WELL's one-off stock compensation, 1,408.7m in the fourth quarter of 2
   });
 });
 
+describe("VMRK's merger quarter: two one-off charges the 10-Q states, 79.7m of compensation and 464.3m of transaction costs", () => {
+  it("takes out both, and only the compensation from general and administrative, for the twelve months and the quarter", async () => {
+    const { financials } = await snapshotOf("VMRK");
+    const read = readReit(financials);
+    expect(read.figures.oneOffCharges).toBe(544_000_000);
+    const item = read.sources.oneOffCharges!.source;
+    expect(item.kind === "derived" && item.formula).toContain("One-off items the filings state");
+    const ebitda = read.sources.ebitda!.source;
+    expect(ebitda.kind === "derived" && ebitda.formula).toContain("+ one-off charge added back $80m");
+    expect(ebitda.kind === "derived" && ebitda.formula).toContain("+ one-off charge added back $464m");
+    const ga = read.sources.generalAndAdministrative!;
+    expect(ga.source.kind === "derived" && ga.source.formula.match(/one-off charge inside it/g)).toHaveLength(1);
+    expect(fundsFromOperations(read.figures).bridge.at(-1)).toMatchObject({ id: "oneOffCharges", amount: 544_000_000 });
+    // The quarter's overhead, which the run-rate NAV capitalises: 118.3m less the 79.7m only.
+    expect(read.navNoi.basis).toBe("runRate");
+    expect(read.navNoi.ga.value).toBeCloseTo((118_308_000 - 79_700_000) * 4, -3);
+  });
+});
+
 /** Peers of several property types, none of them timber; PLD's own type has three. */
 const PEERS: Record<string, PeerFigures> = Object.fromEntries(
   ["PLD", "EGP", "STAG", "REXR", "O", "PSA", "AMT", "INVH"].map((t, i) => [t, { evToEbitda: 16 + i, priceToFfo: 14 + i, priceToAffo: 16 + i, impliedCapRate: 0.05 + i * 0.002 }]),

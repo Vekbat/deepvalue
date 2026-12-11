@@ -19,7 +19,7 @@ import { sectorOf, type MaturityLadder as FiledLadder, type SectorStatement } fr
 import { reportedFfoAmount, reportedFfoOf, reportedFfoPerShare, type ReportedFfo } from "@/data/sector/text/reitFfo";
 import { reportedAffoOf, reportedAffoPerShare, type ReportedAffo } from "@/data/sector/text/reitAffo";
 import { REIT_SUPPLEMENTS } from "@/data/mapping/sectorSupplements/reit";
-import { textLinesOf, textLineValue, type ReitTextLine } from "@/data/sector/text/reitTextLines";
+import { textLinesOf, textLineValue, type OneOffLine, type ReitTextLine } from "@/data/sector/text/reitTextLines";
 import { universeEntry } from "@/data/universe";
 import type { ValuationRange } from "@/engines/football/engine";
 import {
@@ -313,7 +313,8 @@ function reportedFfoFor(company: CompanyFinancials, lastYear: ReitStatement | un
   const printed = reportedFfoPerShare(entry) ?? tagged.ffoPerShare;
   // A one-off item the 10-K states inside the year: its FFO a share with the item taken out (a charge added back, a gain
   // taken off), over the diluted count the 10-K divides its FFO by (the printed figure stays beside it).
-  const item = oneOffItemIn(company.identity.ticker, lastYear);
+  const items = oneOffItemsIn(company.identity.ticker, lastYear);
+  const item = items.length === 1 ? items[0] : undefined;
   const charge = item?.entry;
   if (item && charge?.ffoShares && ffo && printed && entry.ffo !== null) {
     const count = statedOf(charge.ffoShares);
@@ -340,17 +341,17 @@ function monthsBefore(date: string, months: number): string {
 const monthsOf = (statement: ReitStatement): number => (statement.period === "FY" || statement.period === "LTM" ? 12 : 3);
 
 /**
- * A one-off item the filing states that falls wholly inside the statement's period, if any, signed as it is taken out of
- * earnings: a charge +1 (added back), a gain −1 (taken out).
+ * Every one-off item the filing states that falls wholly inside the statement's period, signed as it is taken out of
+ * earnings: a charge +1 (added back), a gain −1 (taken out). Charges first, then gains, each in the order read.
  */
-function oneOffItemIn(ticker: string, statement: ReitStatement | null | undefined): { entry: ReitTextLine; sign: 1 | -1 } | null {
-  if (!statement) return null;
+function oneOffItemsIn(ticker: string, statement: ReitStatement | null | undefined): { entry: ReitTextLine; sign: 1 | -1 }[] {
+  if (!statement) return [];
   const start = monthsBefore(statement.date, monthsOf(statement));
   const inside = (entry: ReitTextLine) => entry.charged !== undefined && entry.charged.from > start && entry.charged.to <= statement.date;
-  const charge = textLinesOf(ticker, "oneOffCharge").find(inside);
-  if (charge) return { entry: charge, sign: 1 };
-  const gain = textLinesOf(ticker, "oneOffGain").find(inside);
-  return gain ? { entry: gain, sign: -1 } : null;
+  return [
+    ...textLinesOf(ticker, "oneOffCharge").filter(inside).map((entry) => ({ entry, sign: 1 as const })),
+    ...textLinesOf(ticker, "oneOffGain").filter(inside).map((entry) => ({ entry, sign: -1 as const })),
+  ];
 }
 
 /** Figures read from a 10-K's words (src/data/sector/text) for one period, where no XBRL fact gives them. */
@@ -362,8 +363,8 @@ interface TextFigures {
   generalAndAdministrative?: SourcedValue | null;
   /** EBITDAre as the 10-K states it: the fiscal year's own, or for the last twelve months the last fiscal year's. */
   ebitdare?: SourcedValue;
-  /** A one-off item the filing states inside this period: as stated (positive), its sign (a charge +1, a gain −1), its line. */
-  oneOffItem?: { value: SourcedValue; sign: 1 | -1; inLine: "generalAndAdministrative" | "belowOperatingIncome" };
+  /** The one-off items the filing states inside this period: each as stated (positive), its sign (a charge +1, a gain −1), its line. */
+  oneOffItems?: { value: SourcedValue; sign: 1 | -1; inLine: OneOffLine }[];
 }
 
 /**
@@ -404,13 +405,15 @@ function textFiguresFor(ticker: string, statement: ReitStatement | null, lastYea
         ? textLineValue(carried, `fiscal ${carried.fiscalYear}'s figure, standing for the twelve months as the facilities costs NOI is struck on do, so overhead and NOI are on one year's costs`)
         : null;
   }
-  // A one-off item the filing states, where the period holds the months it fell in.
-  const item = oneOffItemIn(ticker, statement);
-  if (item?.entry.charged) {
-    const { charged } = item.entry;
-    const covers = statement.period === "FY" && item.entry.form === "10-K" && item.entry.periodEnd === statement.date;
-    const inside = covers ? undefined : `recognised ${charged.from} to ${charged.to}, inside the ${statement.period === "FY" ? "year" : statement.period === "LTM" ? "twelve months" : "quarter"} to ${statement.date}`;
-    out.oneOffItem = { value: textLineValue(item.entry, inside), sign: item.sign, inLine: charged.inLine };
+  // Every one-off item the filing states, where the period holds the months it fell in.
+  const items = oneOffItemsIn(ticker, statement).filter((item) => item.entry.charged);
+  if (items.length > 0) {
+    out.oneOffItems = items.map((item) => {
+      const charged = item.entry.charged!;
+      const covers = statement.period === "FY" && item.entry.form === "10-K" && item.entry.periodEnd === statement.date;
+      const inside = covers ? undefined : `recognised ${charged.from} to ${charged.to}, inside the ${statement.period === "FY" ? "year" : statement.period === "LTM" ? "twelve months" : "quarter"} to ${statement.date}`;
+      return { value: textLineValue(item.entry, inside), sign: item.sign, inLine: charged.inLine };
+    });
   }
   return out;
 }
@@ -501,23 +504,22 @@ function readPeriod(
             : `EBITDA − gains on disposal inside operating income − gains on selling real estate ${money(realEstateGain)} (${REAL_ESTATE_GAINS_IN_OPERATING_INCOME[ticker]}) + impairments inside it`,
         )
       : baseEbitda);
-  // A one-off item the filing states inside the period, taken out of EBITDA built from the statements whichever way it goes
-  // (a stated EBITDAre is the company's own): a charge added back and taken out of the overhead it sits in, a gain taken off.
-  const charge = text.oneOffItem ?? null;
-  const signed = charge ? charge.sign * charge.value.value : 0;
+  // Every one-off item the filing states inside the period, taken out of EBITDA built from the statements whichever way
+  // it goes (a stated EBITDAre is the company's own): a charge added back, and taken out of the overhead where it sits in
+  // general and administrative expense; a gain taken off.
+  const items = text.oneOffItems ?? [];
+  const signed = items.reduce((sum, item) => sum + item.sign * item.value.value, 0);
+  const itemWords = (item: (typeof items)[number]) => `${item.sign > 0 ? "+ one-off charge added back" : "− one-off gain taken out"} ${money(item.value.value)} (${citeOf(item.value)})`;
   const ebitda =
-    charge && builtEbitda && !text.ebitdare
-      ? derived(
-          builtEbitda.value + signed,
-          `${citeOf(builtEbitda, "EBITDA")} ${charge.sign > 0 ? "+ one-off charge added back" : "− one-off gain taken out"} ${money(charge.value.value)} (${citeOf(charge.value)})`,
-        )
-      : builtEbitda;
+    items.length > 0 && builtEbitda && !text.ebitdare ? derived(builtEbitda.value + signed, `${citeOf(builtEbitda, "EBITDA")} ${items.map(itemWords).join(" ")}`) : builtEbitda;
   const taggedOverhead = "generalAndAdministrative" in text ? (text.generalAndAdministrative ?? null) : line("generalAndAdministrative");
+  const inOverhead = items.filter((item) => item.sign > 0 && item.inLine === "generalAndAdministrative");
+  const overheadCharge = inOverhead.reduce((sum, item) => sum + item.value.value, 0);
   const overhead =
-    charge && charge.sign > 0 && charge.inLine === "generalAndAdministrative" && taggedOverhead && taggedOverhead.value >= charge.value.value
+    inOverhead.length > 0 && taggedOverhead && taggedOverhead.value >= overheadCharge
       ? derived(
-          taggedOverhead.value - charge.value.value,
-          `General and administrative ${money(taggedOverhead.value)} − the one-off charge inside it ${money(charge.value.value)} (${citeOf(charge.value)})`,
+          taggedOverhead.value - overheadCharge,
+          `General and administrative ${money(taggedOverhead.value)} ${inOverhead.map((item) => `− the one-off charge inside it ${money(item.value.value)} (${citeOf(item.value)})`).join(" ")}`,
         )
       : taggedOverhead;
 
@@ -541,7 +543,12 @@ function readPeriod(
     recurringCapex: recurring ? { ...recurring, value: Math.abs(recurring.value) } : null,
     ebitda,
     generalAndAdministrative: overhead,
-    oneOffCharges: charge ? { ...charge.value, value: signed } : null,
+    oneOffCharges:
+      items.length === 1
+        ? { ...items[0]!.value, value: signed }
+        : items.length > 1
+          ? derived(signed, `One-off items the filings state: ${items.map((item) => `${item.sign > 0 ? "+" : "−"} ${money(item.value.value)} (${citeOf(item.value)})`).join(" ")}`)
+          : null,
     interestExpense: income?.interestExpense ?? null,
     dividendsPerShare: line("dividendsDeclaredPerShare") ?? text.dividendsDeclaredPerShare ?? null,
     cash: balance?.cashAndCashEquivalents ?? null,
@@ -1077,7 +1084,12 @@ export function reitDefaults(company: CompanyFinancials, quote: MarketQuote | nu
   );
   notes.push(depreciationNote(company, read));
   const item = read.sources.oneOffCharges;
-  if (item && item.value !== 0) {
+  const several = item?.source.kind === "derived" && item.source.formula.startsWith("One-off items the filings state:");
+  if (item && several && item.source.kind === "derived") {
+    notes.push(
+      `The ${read.period?.label ?? "period"} figures hold one-off items the filing states, each taken out of EBITDA and our FFO and AFFO whichever way it goes (a charge added back, a gain taken off): ${item.source.formula.slice(item.source.formula.indexOf(":") + 2)}; ${money(Math.abs(item.value))} ${item.value < 0 ? "taken off" : "added back"} in all.${read.reported.oneOff ? "" : ` The reported FFO a share P/FFO uses is fiscal ${read.reported.entry?.fiscalYear ?? "last year"}'s, which does not hold them.`}`,
+    );
+  } else if (item && item.value !== 0) {
     const gain = item.value < 0;
     const label = item.source.kind === "derived" ? item.source.formula.split(":")[0] : item.source.kind === "document" ? item.source.label : "a one-off item";
     notes.push(
