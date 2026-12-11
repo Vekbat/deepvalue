@@ -39,13 +39,11 @@ describe("company kinds", () => {
   });
 
   it("warns about a company of an unbuilt kind, and about no other", () => {
-    // Banks, REITs and insurers are built; the sum-of-the-parts companies are not yet.
-    for (const ticker of ["JPM", "PLD", "PGR"]) {
+    // Every kind is built: no index member warns.
+    for (const ticker of ["JPM", "PLD", "PGR", "BX", "BRK-B"]) {
       const entry = UNIVERSE.entries.find((e) => e.ticker === ticker)!;
       expect(unbuiltKind({ ticker, cik: entry.cik, sic: entry.sic }), ticker).toBeNull();
     }
-    const bx = UNIVERSE.entries.find((e) => e.ticker === "BX")!;
-    expect(unbuiltKind({ ticker: "BX", cik: bx.cik, sic: bx.sic })).toBeTruthy();
     const aon = UNIVERSE.entries.find((e) => e.ticker === "AON")!;
     expect(unbuiltKind({ ticker: "AON", cik: aon.cik, sic: aon.sic })).toBeNull();
     // An uploaded report has no CIK: its SEC code decides, whatever ticker it was given.

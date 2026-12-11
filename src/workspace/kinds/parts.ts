@@ -1465,7 +1465,7 @@ function evaluateParts(company: CompanyFinancials, quote: MarketQuote | null, se
     priceImplied: withCaveat(priceImpliedOf(plan, valuation, price), ticker, valuation),
     excluded,
     investmentsBridge: bridge ? { ...bridge, takeOut } : null,
-    headline: { perShare: valuation.bridge.perShare, method: `Sum of the parts${unvaluedText}`, low: range.low, high: range.high },
+    headline: { perShare: valuation.bridge.perShare, method: `Sum of the parts${unvaluedText}`, short: "Sum of the parts", low: range.low, high: range.high },
     notes,
   };
 }
