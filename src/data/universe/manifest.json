@@ -1518,10 +1518,10 @@
    "sic": "6199",
    "group": "Consumer Finance",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1976-06-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:34:18.489Z",
+   "capturedAt": "2026-12-11T07:07:36.604Z",
    "flags": [],
    "gates": {
     "history": {
@@ -1540,8 +1540,7 @@
      "pass": true
     },
     "bankLines": {
-     "pass": false,
-     "detail": "missing: LTM loans"
+     "pass": true
     },
     "nii": {
      "pass": true
@@ -2388,15 +2387,14 @@
    "sic": "6021",
    "group": "Diversified Banks",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1988-05-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:50:22.835Z",
+   "capturedAt": "2026-12-11T07:07:39.113Z",
    "flags": [],
    "gates": {
     "history": {
-     "pass": false,
-     "detail": "5 fiscal years, 8 quarters; latest filed period 2026-09-30 not in data (data ends 2025-12-31)"
+     "pass": true
     },
     "traceable": {
      "pass": true
@@ -3467,7 +3465,7 @@
    "state": "covered",
    "addedToIndex": "1998-07-01",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:34:36.901Z",
+   "capturedAt": "2026-12-11T07:07:40.073Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7863,7 +7861,7 @@
    "state": "covered-with-review",
    "addedToIndex": "2025-09-22",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:34:45.506Z",
+   "capturedAt": "2026-12-11T07:07:40.497Z",
    "flags": [],
    "gates": {
     "history": {
@@ -7903,7 +7901,7 @@
      "pass": true
     }
    },
-   "review": "The default value is 0.42x the share price, outside 0.5x to 2x."
+   "review": "The default value is 0.42x the share price, outside 0.5x to 2x: the shares trade at 31.9x earnings against the peers' median of 13.4x."
   },
   {
    "ticker": "HPE",
@@ -8218,7 +8216,7 @@
    "state": "covered-with-review",
    "addedToIndex": "2025-08-28",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:34:45.553Z",
+   "capturedAt": "2026-12-11T07:07:41.084Z",
    "flags": [],
    "gates": {
     "history": {
@@ -8258,7 +8256,7 @@
      "pass": true
     }
    },
-   "review": "The default value is 0.45x the share price, outside 0.5x to 2x."
+   "review": "The default value is 0.45x the share price, outside 0.5x to 2x: the shares trade at 30.1x earnings against the peers' median of 13.4x."
   },
   {
    "ticker": "IBM",
@@ -11835,7 +11833,7 @@
    "state": "covered",
    "addedToIndex": "1998-01-30",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:35:07.237Z",
+   "capturedAt": "2026-12-11T07:07:41.921Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13714,10 +13712,10 @@
    "sic": "6162",
    "group": "Commercial & Residential Mortgage Finance",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "2026-12-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:35:10.625Z",
+   "capturedAt": "2026-12-11T07:07:42.293Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13751,8 +13749,7 @@
      "pass": true
     },
     "models": {
-     "pass": false,
-     "detail": "excess return on tangible book gives no value per share"
+     "pass": true
     },
     "price": {
      "pass": true
@@ -15321,10 +15318,10 @@
    "sic": "6021",
    "group": "Diversified Banks",
    "gicsSector": "Financials",
-   "state": "pending",
+   "state": "covered",
    "addedToIndex": "1997-12-04",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T06:35:17.334Z",
+   "capturedAt": "2026-12-11T07:07:43.710Z",
    "flags": [],
    "gates": {
     "history": {
@@ -15352,8 +15349,7 @@
      "pass": true
     },
     "cet1": {
-     "pass": false,
-     "detail": "no CET1 ratio at LTM (CET1 48,027m found; no ratio or risk-weighted assets)"
+     "pass": true
     },
     "tce": {
      "pass": true

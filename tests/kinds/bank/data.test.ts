@@ -353,9 +353,9 @@ describe("bank data: goldens from the saved snapshots", () => {
     expect(source.kind === "reported" && schw.filings[source.filing]).toBeTruthy();
   });
 
-  it("every saved member passes the bank gates but the three whose failures are diagnosed", () => {
+  it("every saved member passes the bank gates", () => {
     expect(BANK_BASE_GATES).not.toContain("keyLines");
-    const expected: Record<string, string[]> = { AXP: ["bankLines"], TFC: ["cet1"], IBKR: ["bankLines"], HOOD: ["bankLines"], RKT: ["bankLines"] };
+    const expected: Record<string, string[]> = {};
     for (const ticker of MEMBERS) {
       const gates = bankGates(snapshot(ticker));
       const failed = Object.entries(gates).filter(([, g]) => !g.pass).map(([name]) => name);
