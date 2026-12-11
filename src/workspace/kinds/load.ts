@@ -11,9 +11,10 @@ import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
 import { EQUITY_RISK_PREMIUM, RISK_FREE_RATE_SNAPSHOT, riskFreeRate } from "@/data/reference";
 import { regressionBeta } from "@/data/reference/betas";
-import { kindPeerFigures } from "@/data/reference/kindPeerFigures";
+import { kindCompanies, kindPeerFigures } from "@/data/reference/kindPeerFigures";
+import { kindDeals } from "@/data/precedents/kinds";
 import type { SectorKind } from "@/data/sector";
-import { universeEntry } from "@/data/universe";
+import { UNIVERSE, universeEntry } from "@/data/universe";
 import { startingPeers } from "../peers";
 import type { KindWorkspaceData } from "./data";
 import { specFor } from "./index";
@@ -38,6 +39,8 @@ export async function assembleKindWorkspace(kind: SectorKind, company: CompanyFi
       peers,
       peerFigures: kindPeerFigures(peers),
     },
+    // The company's own deal (as a target) is left out, as the operating precedents leave it out.
+    deals: kindDeals(kind).filter((deal) => deal.targetTicker !== ticker && deal.filing.cik !== (company.identity.cik ?? "")),
   };
   const defaults = specFor(kind).defaults(company, quote, context);
   return {
@@ -52,5 +55,6 @@ export async function assembleKindWorkspace(kind: SectorKind, company: CompanyFi
     ],
     sources,
     coverage: entry ? { state: entry.state, note: entry.note ?? null, review: entry.review ?? null } : null,
+    peerCandidates: kindCompanies(kind).filter((peer) => peer.ticker !== ticker).map((peer) => ({ ticker: peer.ticker, name: peer.name, group: UNIVERSE.entries.find((e) => e.ticker === peer.ticker)?.group ?? null })),
   };
 }

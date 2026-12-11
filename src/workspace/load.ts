@@ -83,7 +83,10 @@ export type CompanyLoadResult =
 /** The kind a company opens as: its own when that kind is built, else operating (which reports a kind not built as such). */
 function openingKind(company: CompanyFinancials): SectorKind | null {
   const kind = company.kind;
-  return kind && kind !== "operating" && isBuiltKind(kind) && specFor(kind).built ? kind : null;
+  if (!kind || kind === "operating") return null;
+  // A builder previews a kind on its own server before it ships: DEEPVALUE_PREVIEW_KINDS=bank,reit (server-side only).
+  const preview = (process.env.DEEPVALUE_PREVIEW_KINDS ?? "").split(",").map((k) => k.trim()).includes(kind);
+  return (isBuiltKind(kind) || preview) && specFor(kind).built ? kind : null;
 }
 
 /**

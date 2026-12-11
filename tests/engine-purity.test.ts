@@ -45,6 +45,8 @@ function findViolations(source: string, filePath: string): string[] {
 
     if (FORBIDDEN_PACKAGES.some((name) => matchesPackage(specifier, name))) {
       violations.push(`imports "${specifier}"`);
+    } else if (matchesPackage(specifier, "@/data/sector") && /^import\s+type\s/.test(match[0])) {
+      // An engine may read a kind's line types (types only, erased at build): src/data/sector is pure declarations.
     } else if (FORBIDDEN_ALIASES.some((alias) => matchesPackage(specifier, alias))) {
       violations.push(`imports "${specifier}"`);
     } else if (specifier.startsWith(".")) {
@@ -79,6 +81,8 @@ describe("engine purity check", () => {
     expect(findViolations(`import type { Metadata } from "next/types";`, file)).toHaveLength(1);
     expect(findViolations(`import { useStore } from "@/store/dcf";`, file)).toHaveLength(1);
     expect(findViolations(`import { edgar } from "@/data/providers/edgar";`, file)).toHaveLength(1);
+    expect(findViolations(`import { sectorOf } from "@/data/sector";`, file)).toHaveLength(1);
+    expect(findViolations(`import type { BankLines } from "@/data/sector/bank";`, file)).toEqual([]);
     expect(findViolations(`const res = await fetch(url);`, file)).toHaveLength(1);
     expect(findViolations(`const mod = await import("zustand");`, file)).toHaveLength(1);
   });

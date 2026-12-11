@@ -267,14 +267,14 @@ export const DCF_ROW = {
 } as const;
 
 const C = columnLetter(VALUE_COLUMN);
-const label = (sheet: SheetModel, row: number, text: string, style: CellStyle = {}): void =>
+export const label = (sheet: SheetModel, row: number, text: string, style: CellStyle = {}): void =>
   setValue(sheet, `A${row}`, text, { role: "label", ...style });
-const section = (sheet: SheetModel, row: number, text: string, columns: number): void => {
+export const section = (sheet: SheetModel, row: number, text: string, columns: number): void => {
   for (let column = 1; column <= columns; column += 1) {
     setValue(sheet, address(column, row), column === 1 ? text : null, { role: "section" });
   }
 };
-const title = (sheet: SheetModel, heading: string, subtitle: string): void => {
+export const title = (sheet: SheetModel, heading: string, subtitle: string): void => {
   setValue(sheet, "A1", heading, { role: "title" });
   setValue(sheet, "A2", subtitle, { role: "subtitle" });
 };
@@ -598,7 +598,7 @@ interface Table {
  * Writes one of the app's tables as values, from `top` down, and returns the
  * next free row. Labels go in column A and figures from column B.
  */
-function writeTable(sheet: SheetModel, top: number, heading: string, unit: string, table: Table, notes: ExhibitNote[] = []): number {
+export function writeTable(sheet: SheetModel, top: number, heading: string, unit: string, table: Table, notes: ExhibitNote[] = []): number {
   let row = top;
   const width = table.columns.length + 1;
   setValue(sheet, `A${row}`, heading, { role: "subtitle", bold: true });
@@ -796,6 +796,28 @@ function buildFinancials(input: WorkbookInput): SheetModel {
       const bridge = ebitdaAdjustmentRows(toHistoricalFinancials(company), input.inputs, input.defaults, noEdit);
       row = writeTable(sheet, row, "Reported to adjusted EBITDA, last twelve months", `${moneyUnit()}`, { columns: bridge.columns, rows: bridge.rows });
     }
+  }
+  return sheet;
+}
+
+/**
+ * The three statements on one sheet, without the operating EBITDA bridge: for a bank's, insurer's, REIT's or
+ * sum-of-the-parts company's workbook (export/kinds/<kind>.ts), which adds its own sheets beside it.
+ */
+export function buildStatementsSheet(company: WorkbookInput["company"], name: string = SHEET.financials): SheetModel {
+  const caveats = caveatsFor(company, []);
+  const tables = statementTables(company, "annual", caveats);
+  const sheet = createSheet(name, [46, ...new Array<number>(tables.columns.length).fill(13)]);
+  sheet.frozen = { rows: 0, columns: 1 };
+  title(sheet, `Financial statements: ${company.identity.name}`, `${moneyUnit()}. Green is read from an SEC filing, italic is derived from the filings.`);
+  let row = 4;
+  for (const [heading, rows] of [
+    ["Income statement", tables.income],
+    ["Balance sheet", tables.balance],
+    ["Cash flow statement", tables.cashFlow],
+  ] as const) {
+    const marked = annotate([rows], caveats);
+    row = writeTable(sheet, row, heading, `${moneyUnit()}`, { columns: tables.columns, rows: marked.tables[0]! }, marked.notes);
   }
   return sheet;
 }

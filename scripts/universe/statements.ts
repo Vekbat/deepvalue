@@ -12,6 +12,7 @@
  * run, and nothing in them is followed. Needs SEC_CONTACT_EMAIL in .env.local.
  */
 
+import { specFor } from "../../src/workspace/kinds";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -100,6 +101,10 @@ async function main(): Promise<void> {
         totalEquity: cite(balance.totalStockholdersEquity),
         operatingCashFlow: cite(cash.operatingCashFlow),
         capitalExpenditure: cite(cash.capitalExpenditure),
+        // A built kind's own figures for the filing check (CET1 ratio, NOI, FFO), as its spec reads them.
+        ...(financials.kind && financials.kind !== "operating" && specFor(financials.kind).built
+          ? { filingCheck: specFor(financials.kind).filingCheckFigures.map((f) => ({ id: f.id, label: f.label, ...(cite(f.read(financials)) ?? { value: null }) })) }
+          : {}),
       };
       // The 10-K that the latest revenue cites; else the newest 10-K in the snapshot.
       const revenueSource = income.revenue?.source;

@@ -10,7 +10,7 @@ import { dateFormat, IconButton, RangeBar } from "./CompanyBar";
 
 /** The company in view, its price, the method it is valued on, and undo: the operating bar without the cases. */
 export function KindCompanyBar() {
-  const { company, quote, store, spec, coverage } = useKindWorkspace();
+  const { company, quote, store, spec, coverage, results } = useKindWorkspace();
   const canUndo = useKindState((state) => state.past.length > 0);
   const canRedo = useKindState((state) => state.future.length > 0);
   const isDefault = useKindState((state) => state.past.length === 0 || atKindDefaults(state));
@@ -42,7 +42,7 @@ export function KindCompanyBar() {
           {identity.sicDescription ? ` · ${industryName(identity.sicDescription)}` : ""}
         </p>
         <p className="text-note leading-snug text-shell-ink-2 max-[47.5rem]:hidden">
-          <span className="font-semibold text-shell-ink">Valued on:</span> {spec.tabs.value.toLowerCase()}
+          <span className="font-semibold text-shell-ink">Valued on:</span> {spec.headline(results).method.toLowerCase()}
           {coverage?.state === "covered-with-review" && coverage.review ? <span className="sr-only">. Under review: {coverage.review}</span> : null}
         </p>
       </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
+import { useSelection, useShell } from "@/components/shell/ShellContext";
 import { editableText, formatFigure, parseFigure, type FigureKind } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
 import { CompanyLogo } from "./CompanyLogo";
@@ -104,7 +104,7 @@ const SCROLL_THRESHOLD = 24;
 const PHONE = "(max-width: 47.5rem)";
 
 export function Sheet({ id, caption, unit, columns, rows, previousRows, compact, startAtEnd }: SheetProps) {
-  const selectedId = useWorkspaceState((state) => state.selected?.id ?? null);
+  const selectedId = useSelection((state) => state.selected?.id ?? null);
   const selectionIsHere = selectedId?.startsWith(`${id}/`) ?? false;
 
   const previousValues = useMemo(() => {
@@ -277,7 +277,7 @@ const ARROWS: Record<string, [number, number]> = {
 };
 
 function FigureCell({ id, rowLabel, columnLabel, cell, row, column, selected, tabbable, moved: hasMoved }: FigureCellProps) {
-  const { store } = useWorkspace();
+  const { store } = useShell();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [draft, setDraft] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);

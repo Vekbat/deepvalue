@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { loadSavedPeers } from "@/data/providers/demo";
+import { companyKind } from "@/data/kinds";
 import { hasSnapshot, UNIVERSE } from "@/data/universe";
 import { displayName, type PeerSuggestion } from "@/data/universe/directory";
 
@@ -12,7 +13,7 @@ export const dynamic = "force-static";
  */
 export async function GET() {
   const saved: PeerSuggestion[] = UNIVERSE.entries
-    .filter(hasSnapshot)
+    .filter((entry) => hasSnapshot(entry) && companyKind(entry) === "operating")
     .map((entry) => ({ ticker: entry.ticker, name: displayName(entry.name), group: entry.group, sector: entry.gicsSector ?? null }));
   const known = new Set(saved.map((entry) => entry.ticker));
   const byTicker = new Map(UNIVERSE.entries.map((entry) => [entry.ticker, entry]));

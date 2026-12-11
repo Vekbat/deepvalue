@@ -11,10 +11,12 @@
 // is owned by that kind's engine builder.
 // =============================================================================
 
-import type { CompanyFinancials } from "@/data/model";
+import type { CompanyFinancials, SourcedValue } from "@/data/model";
+import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
 import type { SectorKind } from "@/data/sector";
 import type { ValuationRange } from "@/engines/football/engine";
+import type { FigureSource } from "@/workspace/store";
 
 /** One comparables multiple a kind shows: price to tangible book, P/FFO, implied cap rate. */
 export interface KindMultiple {
@@ -60,6 +62,8 @@ export interface KindContext {
   /** The GICS sub-industry, e.g. "Regional Banks"; null for a company outside the index. */
   group: string | null;
   reference: KindReference;
+  /** The kind's precedent deals (data/precedents/kinds/<kind>.json), the company's own excluded. */
+  deals: KindDeal[];
 }
 
 /** Starting assumptions, with a note for each that departs from a plain reading of the filings. */
@@ -67,6 +71,8 @@ export interface KindDefaults<Settings> {
   settings: Settings;
   /** Notes shown above the assumptions, as the operating workspace's are. */
   notes: string[];
+  /** A note beside one setting, keyed by the setting's name, where its default departs from a plain reading. */
+  fieldNotes?: Record<string, string>;
 }
 
 /** The figure the company is valued at, the method that gives it, and its range. */
@@ -91,18 +97,23 @@ export interface KindCheck {
 export interface KindFilingFigure {
   id: string;
   label: string;
-  /** The value from the saved statements, or null. */
-  read: (company: CompanyFinancials) => number | null;
+  /** The value from the saved statements, with its source (the tag and accession the checker cites), or null. */
+  read: (company: CompanyFinancials) => SourcedValue | null;
 }
 
 /** A fact for the memo, with where it came from. */
 export interface KindMemoFact {
+  /** The memo section it belongs in, e.g. "Capital", "Portfolio". */
+  group: string;
   label: string;
   value: string;
+  /** Where the figure came from; opens in the sources panel as an operating memo fact's does. Omitted for a setting. */
+  source?: FigureSource;
 }
 
 /** The first page's figures for a company of this kind (any may be null). */
 export interface KindShareFigures {
+  priceEarnings: number | null;
   priceToBook: number | null;
   dividendYield: number | null;
   returnOnEquity: number | null;

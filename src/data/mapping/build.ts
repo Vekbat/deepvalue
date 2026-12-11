@@ -2590,7 +2590,9 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     deriveCashFlow(cashFlow, balance, balanceAt(quarterEnd(latestYear, latestQuarter)));
     ltmCashFlow = finish(header, cashFlow, CASH_FLOW_KEYS);
 
-    if (!income.revenue) {
+    // An operating company's quarters are anchored on revenue; a bank, insurer, REIT or sum-of-the-parts company's on
+    // net income, since some (a bank) tag no revenue line the quarters can be summed from.
+    if (kind === "operating" ? !income.revenue : !income.netIncome) {
       // Usually the company moved revenue to another tag part-way through the year. Every LTM line is then
       // replaced by the latest fiscal year, so revenue and earnings are never read from different periods.
       warnings.push({

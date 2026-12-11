@@ -17,4 +17,6 @@ export interface KindWorkspaceData {
   sources: DataSourceInfo;
   /** The index's verdict on the company: covered, with notes, or under review, and why. Null outside the index. */
   coverage: { state: string; note: string | null; review: string | null } | null;
+  /** Companies of the same kind with saved figures, to offer as peers in the comparables tab (fetch /api/kind-peer/T?kind=K). */
+  peerCandidates: { ticker: string; name: string; group: string | null }[];
 }

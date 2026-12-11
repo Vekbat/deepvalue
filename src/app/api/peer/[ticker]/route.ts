@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { UnsupportedCompanyError } from "@/data/mapping/build";
 import { toHistoricalFinancials } from "@/data/model";
-import { unbuiltKind } from "@/data/universe";
+import { KIND_LABEL } from "@/data/kinds";
+import { kindOf } from "@/data/universe";
 import { isDemoTicker, savedPeer } from "@/data/providers/demo";
 import { CompanyNotFoundError, ProviderUnavailableError } from "@/data/providers/types";
 import { resolveDataSources } from "@/data/sources";
@@ -43,7 +44,9 @@ export async function GET(_request: Request, context: { params: Promise<{ ticker
     }
 
     const company = await sources.financials.getFinancials(ticker);
-    const industry = unbuiltKind(company.identity);
+    // A bank, insurer, REIT or sum-of-the-parts company is never an operating company's peer, built or not.
+    const companyKindOf = kindOf(company.identity);
+    const industry = companyKindOf === "operating" ? null : KIND_LABEL[companyKindOf];
     if (industry) {
       return NextResponse.json(
         { error: `${company.identity.name} is ${industry}. Its multiples are not comparable with an operating company's.` },
