@@ -38,11 +38,16 @@ export interface BankLines {
   requiredCet1Ratio: unknown;
   /** Common shares outstanding at the period end (cover page or balance sheet). */
   sharesOutstanding: unknown;
+  /**
+   * Deferred tax liabilities on goodwill and intangible assets, from the income tax note, where tagged (10-Ks only).
+   * Some banks add them back to tangible common equity in the figure they report; tangibleCommonEquity does not.
+   */
+  deferredTaxOnIntangibles: unknown;
 }
 
 export const BANK_LINES: readonly (keyof BankLines)[] = [
   "interestIncome", "interestExpense", "netInterestIncome", "nonInterestIncome", "nonInterestExpense", "provisionForCreditLosses",
   "netChargeOffs", "netIncomeToCommon", "dividendsDeclaredPerShare", "loans", "allowanceForCreditLosses", "deposits", "interestOnDeposits",
   "averageEarningAssets", "commonEquity", "preferredStock", "goodwill", "intangibleAssets", "tangibleCommonEquity", "cet1Capital",
-  "riskWeightedAssets", "cet1Ratio", "requiredCet1Ratio", "sharesOutstanding",
+  "riskWeightedAssets", "cet1Ratio", "requiredCet1Ratio", "sharesOutstanding", "deferredTaxOnIntangibles",
 ];
