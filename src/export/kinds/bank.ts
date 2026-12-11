@@ -10,7 +10,7 @@
 
 import {
   bankLinesTable,
-  bankStatementRows,
+  BANK_STATEMENT_LINES,
   bankCompsView,
   buildUpTable,
   capitalRows,
@@ -30,10 +30,8 @@ import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
 import type { BankResults } from "@/workspace/kinds/bank";
 import type { KindPeerFigures } from "@/workspace/kinds/types";
-import { annotate, caveatsFor } from "@/workspace/caveats";
 import { money, moneyUnit, setDisplayCurrency } from "@/workspace/format";
-import { statementTables } from "@/workspace/tables/statements";
-import { label, section, title, writeTable } from "../build";
+import { buildStatementsSheet, label, section, title, writeTable } from "../build";
 import { evaluateWorkbook } from "../formulas";
 import { address, columnLetter, createSheet, setFormula, setValue, type CellStyle, type SheetModel, type WorkbookModel } from "../model";
 
@@ -316,30 +314,15 @@ function buildLines(input: BankWorkbookInput): SheetModel {
 }
 
 /** The three statements as the page shows them: the lines a bank does not carry are left out, as on the Financials tab. */
-function buildStatements(company: CompanyFinancials): SheetModel {
-  const caveats = caveatsFor(company, []);
-  const tables = statementTables(company, "annual", caveats);
-  const sheet = createSheet(BANK_SHEET.financials, [46, ...new Array<number>(tables.columns.length).fill(13)]);
-  sheet.frozen = { rows: 0, columns: 1 };
-  title(sheet, `Financial statements: ${company.identity.name}`, `${moneyUnit()}. Green is read from an SEC filing, italic is derived from the filings. Left out, as a bank does not carry them: ${NOT_A_BANK_STATEMENT_WORDS}.`);
-  let row = 4;
-  for (const [heading, rows, statement] of [
-    ["Income statement", tables.income, "income"],
-    ["Balance sheet", tables.balance, "balance"],
-    ["Cash flow statement", tables.cashFlow, "cashFlow"],
-  ] as const) {
-    const marked = annotate([bankStatementRows(rows, statement)], caveats);
-    row = writeTable(sheet, row, heading, moneyUnit(), { columns: tables.columns, rows: marked.tables[0]! }, marked.notes);
-  }
-  return sheet;
-}
+const buildBankStatements = (company: CompanyFinancials): SheetModel =>
+  buildStatementsSheet(company, BANK_SHEET.financials, BANK_STATEMENT_LINES, `${NOT_A_BANK_STATEMENT_WORDS}, as a bank does not carry them`);
 
 /** The bank's workbook, with every formula evaluated. */
 export function buildBankWorkbook(input: BankWorkbookInput): WorkbookModel {
   setDisplayCurrency(input.company.currency);
   return evaluateWorkbook({
     title: `${input.company.identity.name} valuation`,
-    sheets: [buildExcessReturn(input), buildCapital(input), buildComps(input), buildPrecedents(input), buildLines(input), buildStatements(input.company)],
+    sheets: [buildExcessReturn(input), buildCapital(input), buildComps(input), buildPrecedents(input), buildLines(input), buildBankStatements(input.company)],
   });
 }
 

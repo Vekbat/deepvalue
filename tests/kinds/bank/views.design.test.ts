@@ -1,7 +1,7 @@
 // The bank views' design fixes (K11): what a phone and a non-specialist reader see, on all 26 saved banks.
 
 import { describe, expect, it } from "vitest";
-import { ACQUIRER_LENGTH, BANK_TERMS, plainMethod, plainRangeLabel, bankStatementRows, buildUpTable, phoneBuildUpKeys, withColumns, DEAL_COLUMNS, dealRows, isMemoFigure, shortName, MEMO_FIGURE_LENGTH, memoRows, memoWords, NOT_A_BANK_STATEMENT_LINE } from "@/components/tabs/bank/tables";
+import { ACQUIRER_LENGTH, BANK_TERMS, plainMethod, plainRangeLabel, BANK_STATEMENT_LINES, buildUpTable, phoneBuildUpKeys, withColumns, DEAL_COLUMNS, dealRows, isMemoFigure, shortName, MEMO_FIGURE_LENGTH, memoRows, memoWords, NOT_A_BANK_STATEMENT_WORDS } from "@/components/tabs/bank/tables";
 import { BANK_SHEET, buildBankWorkbook } from "@/export/kinds/bank";
 import { findSheet } from "@/export/model";
 import { statementTables } from "@/workspace/tables/statements";
@@ -34,15 +34,16 @@ describe("the memo's facts", () => {
 
 describe("a bank's base statements", () => {
   it.each(cases.map((c) => [c.ticker, c] as const))("%s: no operating-company line, no empty band, and net income kept", (_, c) => {
-    const built = statementTables(c.snapshot.financials, "annual");
+    const built = statementTables(c.snapshot.financials, "annual", [], BANK_STATEMENT_LINES);
     for (const statement of ["income", "balance", "cashFlow"] as const) {
-      const rows = bankStatementRows(built[statement], statement);
-      for (const row of rows) if (row.cells) expect(NOT_A_BANK_STATEMENT_LINE[statement].has(row.key), `${statement}: ${row.key}`).toBe(false);
+      const rows = built[statement];
+      const omitted: readonly string[] = BANK_STATEMENT_LINES.omit[statement];
+      for (const row of rows) if (row.cells) expect(omitted.includes(row.key), `${statement}: ${row.key}`).toBe(false);
       rows.forEach((row, i) => {
         if (!row.cells) expect(rows[i + 1]?.cells, `${statement}: the band ${row.label} is empty`).toBeDefined();
       });
     }
-    const income = bankStatementRows(built.income, "income").map((row) => row.key);
+    const income = built.income.map((row) => row.key);
     expect(income).toContain("netIncome");
     expect(income).not.toContain("revenue");
     expect(income).not.toContain("interestExpense");
@@ -63,6 +64,7 @@ describe("a bank's base statements", () => {
     expect(labels).not.toContain("EBITDA");
     expect(labels).not.toContain("Free cash flow");
     expect(labels).not.toContain("Total current assets");
+    expect(labels.some((label) => label.includes(`Left out: ${NOT_A_BANK_STATEMENT_WORDS}, as a bank does not carry them.`))).toBe(true);
   });
 });
 

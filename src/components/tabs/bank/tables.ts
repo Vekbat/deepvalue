@@ -18,7 +18,7 @@ import { CLASS_A_ONLY, figuresAtPrice, SMALL_PEER_SET, tangibleBookComparable, t
 import type { KindCheck, KindMemoFact, KindPeerFigures } from "@/workspace/kinds/types";
 import { longDate, multiple, percent, perShare, projectionYearLabel, type FigureKind } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
-import { figureSource, periodLabel } from "@/workspace/tables/statements";
+import { figureSource, periodLabel, type StatementLines } from "@/workspace/tables/statements";
 import { tape, term, type Term } from "@/workspace/terms";
 
 const MILLION = 1_000_000;
@@ -145,57 +145,54 @@ export type PeriodView = "annual" | "quarterly";
  * EBITDA and current totals, the enterprise-value bridge, capital expenditure and free cash flow. Interest income and
  * expense are left out too, as the base statement reads them on an operating company's rules (interest on its cash and
  * its debt), which would contradict the bank lines; intangible assets likewise, where the bank lines read the other
- * intangibles tangible equity deducts.
+ * intangibles tangible equity deducts. Passed to statementTables (the Financials tab) and buildStatementsSheet (the
+ * workbook), which leave them out, a ratio on them with them, and any band left empty after them.
  */
-export const NOT_A_BANK_STATEMENT_LINE: Record<"income" | "balance" | "cashFlow", ReadonlySet<string>> = {
-  income: new Set([
-    "revenue",
-    "costOfRevenue",
-    "grossProfit",
-    "grossMargin",
-    "researchAndDevelopmentExpenses",
-    "sellingGeneralAndAdministrativeExpenses",
-    "operatingIncome",
-    "operatingMargin",
-    "depreciationAndAmortization",
-    "ebitda",
-    "ebitdaMargin",
-    "restructuringCharges",
-    "impairmentCharges",
-    "gainOnDisposal",
-    "rightOfUseDepreciation",
-    "amortizationOfIntangibles",
-    "interestExpense",
-    "leaseInterest",
-    "interestIncome",
-    "netMargin",
-  ]),
-  balance: new Set([
-    "accountsReceivable",
-    "inventory",
-    "otherCurrentAssets",
-    "totalCurrentAssets",
-    "intangibleAssets",
-    "accountsPayable",
-    "deferredRevenue",
-    "otherCurrentLiabilities",
-    "totalCurrentLiabilities",
-    "totalDebt",
-    "netDebt",
-    "pensionDeficit",
-    "leaseLiabilities",
-  ]),
-  cashFlow: new Set(["changeInWorkingCapital", "capitalExpenditure", "freeCashFlow"]),
-};
+export const BANK_STATEMENT_LINES = {
+  omit: {
+    income: [
+      "revenue",
+      "costOfRevenue",
+      "grossProfit",
+      "grossMargin",
+      "researchAndDevelopmentExpenses",
+      "sellingGeneralAndAdministrativeExpenses",
+      "operatingIncome",
+      "operatingMargin",
+      "depreciationAndAmortization",
+      "ebitda",
+      "ebitdaMargin",
+      "restructuringCharges",
+      "impairmentCharges",
+      "gainOnDisposal",
+      "rightOfUseDepreciation",
+      "amortizationOfIntangibles",
+      "interestExpense",
+      "leaseInterest",
+      "interestIncome",
+      "netMargin",
+    ],
+    balance: [
+      "accountsReceivable",
+      "inventory",
+      "otherCurrentAssets",
+      "totalCurrentAssets",
+      "intangibleAssets",
+      "accountsPayable",
+      "deferredRevenue",
+      "otherCurrentLiabilities",
+      "totalCurrentLiabilities",
+      "totalDebt",
+      "netDebt",
+      "pensionDeficit",
+      "leaseLiabilities",
+    ],
+    cashFlow: ["changeInWorkingCapital", "capitalExpenditure", "freeCashFlow"],
+  },
+} as const satisfies StatementLines;
 
 /** In plain words, the lines left out of a bank's base statements, for the page to say so. */
 export const NOT_A_BANK_STATEMENT_WORDS = "revenue, cost of revenue, operating income, EBITDA and their margins, current assets and liabilities, accounts payable, net debt, capital expenditure and free cash flow";
-
-/** A base statement's rows as a bank carries them: the operating lines taken out, and any band left empty after them. */
-export function bankStatementRows<Row extends { key: string; cells?: unknown }>(rows: Row[], statement: keyof typeof NOT_A_BANK_STATEMENT_LINE): Row[] {
-  const kept = rows.filter((row) => !row.cells || !NOT_A_BANK_STATEMENT_LINE[statement].has(row.key));
-  return kept.filter((row, i) => row.cells !== undefined || kept[i + 1]?.cells !== undefined);
-}
 
 /** The periods a bank lines table shows: fiscal years and the last twelve months where they differ, or the quarters. */
 export function bankPeriods(company: CompanyFinancials, view: PeriodView): BankStatement[] {

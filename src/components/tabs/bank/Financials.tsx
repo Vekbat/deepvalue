@@ -7,7 +7,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { annotate, caveatsFor } from "@/workspace/caveats";
 import { millions, money, moneyUnit, percent } from "@/workspace/format";
 import { statementTables } from "@/workspace/tables/statements";
-import { bankLinesTable, bankStatementRows, NOT_A_BANK_STATEMENT_WORDS, type PeriodView, possessive, withArticle } from "./tables";
+import { BANK_STATEMENT_LINES, bankLinesTable, NOT_A_BANK_STATEMENT_WORDS, type PeriodView, possessive, withArticle } from "./tables";
 import { filingsLine, useBank } from "./useBank";
 
 /** An amount in a title, in the tables' unit: "$1,584,641 million". */
@@ -21,14 +21,14 @@ export function BankFinancials() {
   const lines = useMemo(() => bankLinesTable(company, view), [company, view]);
   const statements = useMemo(() => {
     const caveats = caveatsFor(company, []);
-    const built = statementTables(company, view, caveats);
-    // A bank's statements carry no revenue, EBITDA, current totals or free cash flow: those lines are left out before the
-    // notes are drawn, so no note is kept for a line that is not shown.
+    // A bank's statements carry no revenue, EBITDA, current totals or free cash flow: those lines are left out as the
+    // tables are built, so no note is drawn for a line that is not shown.
+    const built = statementTables(company, view, caveats, BANK_STATEMENT_LINES);
     return {
       columns: built.columns,
-      income: annotate([bankStatementRows(built.income, "income")], caveats),
-      balance: annotate([bankStatementRows(built.balance, "balance")], caveats),
-      cashFlow: annotate([bankStatementRows(built.cashFlow, "cashFlow")], caveats),
+      income: annotate([built.income], caveats),
+      balance: annotate([built.balance], caveats),
+      cashFlow: annotate([built.cashFlow], caveats),
     };
   }, [company, view]);
   const source = filingsLine(sources.demoFinancials, company.source.retrievedAt);
