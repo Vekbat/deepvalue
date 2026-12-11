@@ -4,6 +4,8 @@
 //
 //   FFO  = net income to common + real estate depreciation − gains on sale
 //          + impairments + the operating partnership units' share of net income
+//          (+ a one-off charge the 10-K states, where the period holds one: the
+//          bridge shows it as its own line, so Nareit FFO is the sum before it)
 //   AFFO = FFO − straight-line rent − recurring capital expenditure
 //
 // FFO here is the consolidated figure: a REIT's own reconciliation also adds
@@ -25,8 +27,10 @@ export interface FfoResult {
   bridge: BridgeLine[];
 }
 
-/** Nareit FFO from the period's lines; needs net income to common and real estate depreciation. */
-export function fundsFromOperations(figures: Pick<ReitFigures, "netIncomeToCommon" | "realEstateDepreciation" | "gainsOnSale" | "impairments" | "netIncomeToUnits">): FfoResult {
+/** Nareit FFO from the period's lines (plus a stated one-off charge); needs net income to common and real estate depreciation. */
+export function fundsFromOperations(
+  figures: Pick<ReitFigures, "netIncomeToCommon" | "realEstateDepreciation" | "gainsOnSale" | "impairments" | "netIncomeToUnits" | "oneOffCharges">,
+): FfoResult {
   const { netIncomeToCommon, realEstateDepreciation } = figures;
   if (!finite(netIncomeToCommon)) return { ok: false, reason: "Net income to common is not filed.", ffo: null, bridge: [] };
   if (!finite(realEstateDepreciation)) return { ok: false, reason: "Real estate depreciation is not filed.", ffo: null, bridge: [] };
@@ -37,6 +41,9 @@ export function fundsFromOperations(figures: Pick<ReitFigures, "netIncomeToCommo
     { id: "impairments", label: "Impairments of real estate", amount: figures.impairments ?? 0, ...(finite(figures.impairments) ? {} : { note: "None filed" }) },
     { id: "netIncomeToUnits", label: "Operating partnership units' share", amount: figures.netIncomeToUnits ?? 0, ...(finite(figures.netIncomeToUnits) ? {} : { note: "None filed" }) },
   ];
+  if (finite(figures.oneOffCharges) && figures.oneOffCharges !== 0) {
+    bridge.push({ id: "oneOffCharges", label: "One-off charge the 10-K states, added back", amount: figures.oneOffCharges, note: "Not in Nareit FFO: a stated one-off, added back" });
+  }
   return { ok: true, reason: null, ffo: bridge.reduce((sum, line) => sum + line.amount, 0), bridge };
 }
 
@@ -87,3 +94,7 @@ export function sharesAndUnits(shares: number | null, units: number | null): num
   if (!finite(shares) || shares <= 0) return null;
   return shares + (finite(units) && units > 0 ? units : 0);
 }
+
+/** Nareit FFO before a one-off charge is added back: the figure a REIT's own reconciliation prints. */
+export const nareitFfoOf = (result: FfoResult): number | null =>
+  result.ffo === null ? null : result.ffo - (result.bridge.find((line) => line.id === "oneOffCharges")?.amount ?? 0);

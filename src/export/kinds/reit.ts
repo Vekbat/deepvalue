@@ -195,9 +195,11 @@ function buildDividendDiscount(sheet: SheetModel, input: ReitWorkbookInput, top:
   const reported = valuation.perShare.ffoBasis === "reported";
   input1(
     O.ffoPerShare,
-    reported ? `FFO per share as the 10-K reports it, fiscal ${results.reportedFfo.fiscalYear ?? "last year"}` : "FFO per share and unit, latest twelve months",
+    reported
+      ? `FFO per share as the 10-K reports it, fiscal ${results.reportedFfo.fiscalYear ?? "last year"}${results.reportedFfo.oneOff ? ", one-off charge added back" : ""}`
+      : "FFO per share and unit, latest twelve months",
     valuation.perShare.ffo,
-    reported && results.reportedFfo.basis === "reported" ? "reported" : "derived",
+    reported && results.reportedFfo.basis === "reported" && !results.reportedFfo.oneOff ? "reported" : "derived",
     FORMAT.perShare,
   );
   input1(O.payout, "Dividend payout of FFO", valuation.payout.used, "input", FORMAT.percent(1));

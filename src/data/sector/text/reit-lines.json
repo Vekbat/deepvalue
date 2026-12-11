@@ -456,5 +456,34 @@
       }
     ],
     "note": "Extra Space's table of the scheduled maturities of its term debt at 2025-12-31, excluding extensions (in thousands), 12,257,899 in all; after year five is the sum of 2031 to 2035 and thereafter. The credit lines and commercial paper drawn are not in the table, and none of it is tagged."
+  },
+  {
+    "ticker": "WELL",
+    "fiscalYear": 2025,
+    "periodEnd": "2025-12-31",
+    "form": "10-K",
+    "accession": "0000766704-26-000010",
+    "url": "https://www.sec.gov/Archives/edgar/data/766704/000076670426000010/well-20251231.htm",
+    "line": "oneOffCharge",
+    "value": 1408672000,
+    "label": "Stock compensation under the Ten Year Executive Continuity and Alignment Program, recognised in the three months to 31 December 2025",
+    "quotes": [
+      {
+        "words": "During the three months ended December 31, 2025, we recognized $1,408,672,000 of stock compensation expense due to the new \"Ten Year Executive Continuity and Alignment Program\"",
+        "stated": "1,408,672,000",
+        "scale": 1
+      }
+    ],
+    "note": "Welltower's MD&A states the charge and the quarter it fell in; it sits in general and administrative expenses (16.13% of revenues in 2025, 2.95% in 2024). It is non-cash and does not recur at this size: $269.5m more is to be recognised over the program's ten years. Nareit FFO and EBITDA do not take it out, so the model adds it back for a period that holds the quarter.",
+    "charged": {
+      "from": "2025-10-01",
+      "to": "2025-12-31",
+      "inLine": "generalAndAdministrative"
+    },
+    "ffoShares": {
+      "words": "Average diluted shares outstanding: 679,521",
+      "stated": "679,521",
+      "scale": 1000
+    }
   }
 ]

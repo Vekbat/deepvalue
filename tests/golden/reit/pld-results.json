@@ -33,6 +33,7 @@
     "recurringCapex": null,
     "ebitda": 6051595000,
     "generalAndAdministrative": 469114000,
+    "oneOffCharges": null,
     "interestExpense": 1002344000,
     "dividendsPerShare": 4.04,
     "cash": 1145647000,
@@ -152,6 +153,7 @@
         "end": "2025-12-31"
       }
     },
+    "oneOffCharges": null,
     "interestExpense": {
       "value": 1002344000,
       "source": {
@@ -805,7 +807,8 @@
     "oursPerShare": 5.34836488377987,
     "oursPeriodPerShare": 5.34836488377987,
     "gapPerShare": -0.5879351162201303,
-    "gapShare": -0.0990406677930917
+    "gapShare": -0.0990406677930917,
+    "oneOff": null
   },
   "baseOnly": false,
   "navNoi": {

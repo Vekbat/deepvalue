@@ -97,9 +97,18 @@ export function keyFigureRows(results: ReitResults, company: CompanyFinancials, 
       ? [
           {
             key: "reportedFfoPerShare",
-            label: `FFO per share as reported${results.reportedFfo.fiscalYear ? `, fiscal ${results.reportedFfo.fiscalYear}` : ""} (P/FFO uses it)`,
+            label: `FFO per share as reported${results.reportedFfo.fiscalYear ? `, fiscal ${results.reportedFfo.fiscalYear}` : ""}${results.reportedFfo.oneOff ? ", one-off charge added back" : ""} (P/FFO uses it)`,
             cells: [filingTextCell(company, results.reportedFfo.source, results.reportedFfo, "perShare", "The filing gives no FFO per share.")],
           },
+          ...(results.reportedFfo.oneOff
+            ? [
+                {
+                  key: "printedFfoPerShare",
+                  label: "FFO per share as printed, the one-off charge in it",
+                  cells: [filingTextCell(company, results.reportedFfo.oneOff.printed, results.reportedFfo, "perShare", "The filing gives no FFO per share.")],
+                },
+              ]
+            : []),
           {
             key: "reportedFfoGap",
             label: "Ours for the same year against the reported",

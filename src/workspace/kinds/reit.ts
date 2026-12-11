@@ -19,7 +19,7 @@ import { sectorOf, type MaturityLadder as FiledLadder, type SectorStatement } fr
 import { reportedFfoAmount, reportedFfoOf, reportedFfoPerShare, type ReportedFfo } from "@/data/sector/text/reitFfo";
 import { reportedAffoOf, reportedAffoPerShare, type ReportedAffo } from "@/data/sector/text/reitAffo";
 import { REIT_SUPPLEMENTS } from "@/data/mapping/sectorSupplements/reit";
-import { textLinesOf, textLineValue } from "@/data/sector/text/reitTextLines";
+import { textLinesOf, textLineValue, type ReitTextLine } from "@/data/sector/text/reitTextLines";
 import { universeEntry } from "@/data/universe";
 import type { ValuationRange } from "@/engines/football/engine";
 import {
@@ -27,6 +27,7 @@ import {
   finite,
   fundsFromOperations,
   growthOf,
+  nareitFfoOf,
   ladderOfYears,
   median,
   MIN_PEERS,
@@ -282,6 +283,8 @@ export interface ReitReportedFfo {
   reason: string | null;
   /** Ours, derived for the same fiscal year: Nareit FFO from that year's lines ÷ shares and units at its end. */
   derivedPerShare: number | null;
+  /** Where the year holds a one-off charge the 10-K states: the figure as printed (with the charge in it) and the charge. */
+  oneOff: { printed: SourcedValue; charge: SourcedValue } | null;
 }
 
 /**
@@ -294,13 +297,46 @@ function reportedFfoFor(company: CompanyFinancials, lastYear: ReitStatement | un
   const derivedPerShare = year ? perShareAndUnit(fundsFromOperations(year).ffo, year.shares, year.partnershipUnits) : null;
   const tagged = { ffo: reitLine(lastYear, "reportedFfo"), ffoPerShare: reitLine(lastYear, "reportedFfoPerShare") };
   const entry = reportedFfoOf(company.identity.ticker) ?? null;
-  if (!entry) return { ...tagged, entry: null, reason: tagged.ffoPerShare ? null : "No 10-K FFO is read for this company.", derivedPerShare };
+  if (!entry) return { ...tagged, entry: null, reason: tagged.ffoPerShare ? null : "No 10-K FFO is read for this company.", derivedPerShare, oneOff: null };
   if (!lastYear || entry.periodEnd !== lastYear.date) {
     const reason = `The 10-K FFO read is for fiscal ${entry.fiscalYear}, not the last fiscal year${lastYear ? ` (to ${lastYear.date})` : ""}, so it is not used.`;
-    return { ...tagged, entry: null, reason, derivedPerShare };
+    return { ...tagged, entry: null, reason, derivedPerShare, oneOff: null };
   }
-  if (entry.basis === "none") return { ...tagged, entry, reason: entry.note, derivedPerShare };
-  return { ffo: reportedFfoAmount(entry) ?? tagged.ffo, ffoPerShare: reportedFfoPerShare(entry) ?? tagged.ffoPerShare, entry, reason: null, derivedPerShare };
+  if (entry.basis === "none") return { ...tagged, entry, reason: entry.note, derivedPerShare, oneOff: null };
+  const ffo = reportedFfoAmount(entry) ?? tagged.ffo;
+  const printed = reportedFfoPerShare(entry) ?? tagged.ffoPerShare;
+  // A one-off charge the 10-K states inside the year: its FFO a share with the charge added back, over the diluted count
+  // the 10-K divides its FFO by (the printed figure stays beside it).
+  const charge = oneOffChargeIn(company.identity.ticker, lastYear);
+  if (charge?.ffoShares && ffo && printed && entry.ffo !== null) {
+    const count = statedOf(charge.ffoShares);
+    const value = (entry.ffo + charge.value) / count;
+    const ffoPerShare = derived(
+      value,
+      `${entry.label ?? "FFO"} ${millionsOf(entry.ffo)} as printed + ${charge.label.charAt(0).toLowerCase()}${charge.label.slice(1)} ${millionsOf(charge.value)} ("${charge.quotes[0]!.words}") ÷ ${(count / 1e6).toFixed(1)}m average diluted shares ("${charge.ffoShares.words}"), ${charge.form} for fiscal ${charge.fiscalYear} (${charge.accession}): the printed ${perShare(printed.value)} is Nareit FFO with the one-off in it`,
+    );
+    return { ffo, ffoPerShare, entry, reason: null, derivedPerShare, oneOff: { printed, charge: textLineValue(charge) } };
+  }
+  return { ffo, ffoPerShare: printed, entry, reason: null, derivedPerShare, oneOff: null };
+}
+
+const millionsOf = (amount: number): string => `$${(amount / 1e6).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}m`;
+const statedOf = (quote: { stated: string; scale: number }): number => Number(quote.stated.replace(/,/g, "")) * quote.scale;
+
+/** The last day of the month n months before a month-end date. */
+function monthsBefore(date: string, months: number): string {
+  const [year, month] = date.split("-").map(Number) as [number, number];
+  return new Date(Date.UTC(year, month - months, 0)).toISOString().slice(0, 10);
+}
+
+/** The months a statement covers: twelve for a fiscal year or the last twelve months, three for a quarter. */
+const monthsOf = (statement: ReitStatement): number => (statement.period === "FY" || statement.period === "LTM" ? 12 : 3);
+
+/** A one-off charge the 10-K states that falls wholly inside the statement's period, if any. */
+function oneOffChargeIn(ticker: string, statement: ReitStatement | null | undefined): ReitTextLine | null {
+  if (!statement) return null;
+  const start = monthsBefore(statement.date, monthsOf(statement));
+  return textLinesOf(ticker, "oneOffCharge").find((entry) => entry.charged && entry.charged.from > start && entry.charged.to <= statement.date) ?? null;
 }
 
 /** Figures read from a 10-K's words (src/data/sector/text) for one period, where no XBRL fact gives them. */
@@ -312,6 +348,8 @@ interface TextFigures {
   generalAndAdministrative?: SourcedValue | null;
   /** EBITDAre as the 10-K states it: the fiscal year's own, or for the last twelve months the last fiscal year's. */
   ebitdare?: SourcedValue;
+  /** A one-off charge the 10-K states inside this period, and the expense line it sits in. */
+  oneOffCharge?: { value: SourcedValue; inLine: "generalAndAdministrative" };
 }
 
 /**
@@ -351,6 +389,12 @@ function textFiguresFor(ticker: string, statement: ReitStatement | null, lastYea
       : carried
         ? textLineValue(carried, `fiscal ${carried.fiscalYear}'s figure, standing for the twelve months as the facilities costs NOI is struck on do, so overhead and NOI are on one year's costs`)
         : null;
+  }
+  // A one-off charge the 10-K states, where the period holds the quarter it fell in.
+  const charge = oneOffChargeIn(ticker, statement);
+  if (charge?.charged) {
+    const inside = statement.period === "FY" ? undefined : `charged ${charge.charged.from} to ${charge.charged.to}, inside the ${statement.period === "LTM" ? "twelve months" : "quarter"} to ${statement.date}`;
+    out.oneOffCharge = { value: textLineValue(charge, inside), inLine: charge.charged.inLine };
   }
   return out;
 }
@@ -430,7 +474,7 @@ function readPeriod(
   const gainInside = disposalGain === null && realEstateGain === null ? null : (disposalGain ?? 0) + (realEstateGain ?? 0);
   const impairmentInside = value(income?.impairmentCharges);
   const nareit = nareitEbitda(income, line("gainsOnSale"), line("impairments"), line("equityMethodIncome"));
-  const ebitda =
+  const builtEbitda =
     text.ebitdare ??
     nareit ??
     (baseEbitda && (gainInside !== null || impairmentInside !== null)
@@ -441,6 +485,21 @@ function readPeriod(
             : `EBITDA − gains on disposal inside operating income − gains on selling real estate ${money(realEstateGain)} (${REAL_ESTATE_GAINS_IN_OPERATING_INCOME[ticker]}) + impairments inside it`,
         )
       : baseEbitda);
+  // A one-off charge the 10-K states inside the period: added back to EBITDA built from the statements (a stated EBITDAre
+  // is the company's own) and taken out of the overhead it sits in.
+  const charge = text.oneOffCharge ?? null;
+  const ebitda =
+    charge && builtEbitda && !text.ebitdare
+      ? derived(builtEbitda.value + charge.value.value, `${citeOf(builtEbitda, "EBITDA")} + one-off charge added back ${money(charge.value.value)} (${citeOf(charge.value)})`)
+      : builtEbitda;
+  const taggedOverhead = "generalAndAdministrative" in text ? (text.generalAndAdministrative ?? null) : line("generalAndAdministrative");
+  const overhead =
+    charge && charge.inLine === "generalAndAdministrative" && taggedOverhead && taggedOverhead.value >= charge.value.value
+      ? derived(
+          taggedOverhead.value - charge.value.value,
+          `General and administrative ${money(taggedOverhead.value)} − the one-off charge inside it ${money(charge.value.value)} (${citeOf(charge.value)})`,
+        )
+      : taggedOverhead;
 
   const debt =
     balance?.totalDebt ??
@@ -461,7 +520,8 @@ function readPeriod(
     straightLineRent: line("straightLineRent"),
     recurringCapex: recurring ? { ...recurring, value: Math.abs(recurring.value) } : null,
     ebitda,
-    generalAndAdministrative: "generalAndAdministrative" in text ? (text.generalAndAdministrative ?? null) : line("generalAndAdministrative"),
+    generalAndAdministrative: overhead,
+    oneOffCharges: charge?.value ?? null,
     interestExpense: income?.interestExpense ?? null,
     dividendsPerShare: line("dividendsDeclaredPerShare") ?? text.dividendsDeclaredPerShare ?? null,
     cash: balance?.cashAndCashEquivalents ?? null,
@@ -488,6 +548,13 @@ function readPeriod(
   };
   const figures = Object.fromEntries(Object.entries(sources).map(([key, source]) => [key, value(source)])) as unknown as ReitFigures;
   return { figures, sources };
+}
+
+/** A sourced figure in words for a formula: a filing passage with where it is, or a derived figure's own formula. */
+function citeOf(figure: SourcedValue, name = ""): string {
+  if (figure.source.kind === "document") return `"${figure.source.quote ?? figure.source.label}", ${figure.source.location}`;
+  if (figure.source.kind === "derived") return figure.source.formula;
+  return `${name} ${money(figure.value)}`.trim();
 }
 
 /**
@@ -977,6 +1044,11 @@ function reportedFfoNote(read: ReitRead): string {
   const how = entry?.basis === "computed" ? `its FFO over the diluted share-and-unit count it prints, as it prints no figure a share; ${entry.accession}` : entry ? `as printed; ${entry.accession}` : "as tagged";
   const gap = derivedPerShare !== null ? ` Ours for the same year is ${perShare(derivedPerShare)} (${derivedPerShare >= reported ? "+" : ""}${pct((derivedPerShare - reported) / reported)}).` : "";
   const year = entry ? `fiscal ${entry.fiscalYear}` : "the last fiscal year";
+  const oneOff = read.reported.oneOff;
+  if (oneOff) {
+    const charge = oneOff.charge.source.kind === "document" ? oneOff.charge.source.label : "a one-off charge";
+    return `P/FFO, the payout and the FFO dividend discount use FFO per share as the 10-K reports it for ${year}, with a one-off charge it states added back: ${perShare(reported)}. The 10-K prints ${perShare(oneOff.printed.value)} (${entry?.accession ?? "as tagged"}), Nareit FFO with ${money(oneOff.charge.value)} of ${charge.charAt(0).toLowerCase()}${charge.slice(1)} in it; the charge is non-cash and does not recur at that size, so our FFO, EBITDA and general and administrative add it back too, for any period that holds it.${gap} It is the year's figure, not rolled to the last twelve months.`;
+  }
   return `P/FFO, the payout and the FFO dividend discount use FFO per share as the 10-K reports it for ${year}: ${perShare(reported)} (${how}).${gap} It is the year's figure, not rolled to the last twelve months: every REIT here has a December year end, so peers are on the same twelve months, the figure stays the filing's own, and scaling it by our derived figure would carry that figure's gaps (joint ventures, impairments) into it.`;
 }
 
@@ -1055,6 +1127,8 @@ export interface ReitResults {
     gapPerShare: number | null;
     /** The gap as a share of the reported figure. */
     gapShare: number | null;
+    /** Where the year holds a one-off charge the 10-K states: the figure as printed, with the charge in it, and the charge. */
+    oneOff: { printedPerShare: number; printed: SourcedValue; charge: SourcedValue } | null;
   };
   baseOnly: boolean;
   /** The NOI the NAV capitalises and the implied cap rate is on: the twelve months', or the latest quarter's run rate. */
@@ -1184,6 +1258,7 @@ export function evaluateReit(company: CompanyFinancials, quote: MarketQuote | nu
       oursPeriodPerShare: valuation.perShare.ffoDerived,
       gapPerShare: reportedPerShare !== null && read.reported.derivedPerShare !== null ? read.reported.derivedPerShare - reportedPerShare : null,
       gapShare: reportedPerShare !== null && read.reported.derivedPerShare !== null ? (read.reported.derivedPerShare - reportedPerShare) / reportedPerShare : null,
+      oneOff: read.reported.oneOff ? { printedPerShare: read.reported.oneOff.printed.value, printed: read.reported.oneOff.printed, charge: read.reported.oneOff.charge } : null,
     },
     baseOnly: read.baseOnly,
     navNoi: read.navNoi,
@@ -1427,11 +1502,11 @@ function reitMemoFacts(results: ReitResults, company: CompanyFinancials): KindMe
     });
   }
   if (finite(results.reportedFfo.perShare)) {
-    const { perShare: reported, oursPerShare, gapShare, fiscalYear, basis, source } = results.reportedFfo;
+    const { perShare: reported, oursPerShare, gapShare, fiscalYear, basis, source, oneOff } = results.reportedFfo;
     facts.push({
       group: "Earnings",
-      label: `FFO per share as reported${fiscalYear ? ` (fiscal ${fiscalYear})` : ""}${basis === "computed" ? ", computed from the 10-K's FFO and share count" : ""}`,
-      value: `${perShare(reported)}; ours for the year ${perShare(oursPerShare)}${finite(gapShare) ? ` (${gapShare >= 0 ? "+" : ""}${pct(gapShare)})` : ""}. P/FFO, the payout and the dividend discount use it.`,
+      label: `FFO per share as reported${fiscalYear ? ` (fiscal ${fiscalYear})` : ""}${oneOff ? ", one-off charge added back" : basis === "computed" ? ", computed from the 10-K's FFO and share count" : ""}`,
+      value: `${perShare(reported)}${oneOff ? ` (printed ${perShare(oneOff.printedPerShare)}, with a stated one-off charge of ${money(oneOff.charge.value)} in it)` : ""}; ours for the year ${perShare(oursPerShare)}${finite(gapShare) ? ` (${gapShare >= 0 ? "+" : ""}${pct(gapShare)})` : ""}. P/FFO, the payout and the dividend discount use it.`,
       ...(source ? { source: reportedFfoSource(company, results.reportedFfo) } : {}),
     });
   }
@@ -1548,15 +1623,17 @@ function ffoPerShareOfLastYear(company: CompanyFinancials): SourcedValue | null 
   const statement = lastYearOf(company);
   if (!statement) return null;
   const figures = readYear(company, statement);
-  const ffo = fundsFromOperations(figures);
+  // Nareit FFO as the 10-K prints it: before a one-off charge the model adds back, against the printed figure.
+  const result = fundsFromOperations(figures);
+  const ffo = { ...result, ffo: nareitFfoOf(result) };
   const count = finite(figures.shares) && figures.shares > 0 ? figures.shares + (figures.partnershipUnits ?? 0) : null;
   if (!finite(ffo.ffo) || count === null) return null;
-  const { ffoPerShare, ffo: reportedFfo, entry } = reportedFfoFor(company, statement);
-  const reportedPerShare = value(ffoPerShare);
+  const { ffoPerShare, ffo: reportedFfo, entry, oneOff } = reportedFfoFor(company, statement);
+  const reportedPerShare = value(oneOff?.printed ?? ffoPerShare);
   const reportedTotal = value(reportedFfo);
   const against =
     reportedPerShare !== null
-      ? `; the filing reports ${perShare(reportedPerShare)}${entry?.basis === "computed" ? " (its FFO over its diluted share-and-unit count)" : ""}, which P/FFO uses`
+      ? `; the filing reports ${perShare(reportedPerShare)}${entry?.basis === "computed" ? " (its FFO over its diluted share-and-unit count)" : ""}, which P/FFO uses${oneOff ? ` with the one-off charge of ${money(oneOff.charge.value)} added back (${perShare(value(ffoPerShare))})` : ""}`
       : reportedTotal !== null
         ? `; the filing reports FFO of ${money(reportedTotal)} and no figure a share`
         : "";

@@ -32,6 +32,11 @@ export interface ReitFigures {
   interestExpense: number | null;
   /** Common dividends declared per share over the period. */
   dividendsPerShare: number | null;
+  /**
+   * A one-off charge the 10-K states, inside the period's expenses (positive): added back to FFO, and by the spec to
+   * EBITDA and general and administrative. Never inferred; absent or null where none is stated.
+   */
+  oneOffCharges?: number | null;
 
   // ── Balances ──
   cash: number | null;

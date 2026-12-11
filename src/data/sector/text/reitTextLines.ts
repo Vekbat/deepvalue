@@ -14,6 +14,9 @@
 //              uses before our own build
 //   O, EXR     the debt maturity ladder: O's consolidated table (its tags cover
 //              only mortgages and notes), EXR's term debt (none of it tagged)
+//   WELL       a one-off charge the 10-K states, with the quarter it fell in and
+//              the line it sits in: added back to FFO and EBITDA for a period
+//              that holds it, never inferred (a stated charge with its quote)
 // Pure: a static import, no I/O.
 // =============================================================================
 
@@ -31,7 +34,8 @@ export type TextLine =
   | "debtMaturingYear3"
   | "debtMaturingYear4"
   | "debtMaturingYear5"
-  | "debtMaturingAfter";
+  | "debtMaturingAfter"
+  | "oneOffCharge";
 
 export interface ReitTextLine {
   ticker: string;
@@ -46,6 +50,10 @@ export interface ReitTextLine {
   label: string;
   quotes: FilingQuote[];
   note: string;
+  /** A one-off charge: the days it was recognised over and the expense line it sits in. */
+  charged?: { from: string; to: string; inLine: "generalAndAdministrative" };
+  /** A one-off charge: the diluted count the 10-K divides its FFO by, to put the charge a share. */
+  ffoShares?: FilingQuote;
 }
 
 export const REIT_TEXT_LINES: readonly ReitTextLine[] = entries as ReitTextLine[];

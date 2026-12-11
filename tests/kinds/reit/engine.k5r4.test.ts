@@ -3,8 +3,8 @@
 import { describe, expect, it } from "vitest";
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
-import { ladderOfYears, maturityLadder } from "@/engines/reit";
-import { readReit, reitSpec } from "@/workspace/kinds/reit";
+import { fundsFromOperations, ladderOfYears, maturityLadder, nareitFfoOf } from "@/engines/reit";
+import { readReit, REIT_FILING_FIGURES, reitSpec } from "@/workspace/kinds/reit";
 import { ladderRows } from "@/components/tabs/reit/navTables";
 
 const snapshotOf = async (ticker: string) => (await import(`@/data/demo/${ticker}.json`)).default as unknown as { financials: CompanyFinancials; quote: MarketQuote | null };
@@ -112,5 +112,48 @@ describe("IRM's general and administrative expense", () => {
     // Fiscal 2024 has its own, for the year's columns.
     const fy2024 = financials.sector!.kind === "reit" ? financials.sector!.annual.find((year) => year.date === "2024-12-31") : undefined;
     expect(fy2024).toBeDefined();
+  });
+});
+
+describe("WELL's one-off stock compensation, 1,408.7m in the fourth quarter of 2025", () => {
+  const CHARGE = 1_408_672_000;
+  it("is added back to EBITDA, FFO and so AFFO, and taken out of general and administrative, for periods that hold the quarter", async () => {
+    const { financials } = await snapshotOf("WELL");
+    const read = readReit(financials);
+    expect(read.figures.oneOffCharges).toBe(CHARGE);
+    const ebitda = read.sources.ebitda!.source;
+    expect(ebitda.kind === "derived" && ebitda.formula).toContain("+ one-off charge added back $1.4bn");
+    expect(ebitda.kind === "derived" && ebitda.formula).toContain("inside the twelve months to 2026-09-30");
+    const ga = read.sources.generalAndAdministrative!;
+    expect(ga.source.kind === "derived" && ga.source.formula).toContain("− the one-off charge inside it");
+    const bridge = fundsFromOperations(read.figures).bridge;
+    expect(bridge.at(-1)).toMatchObject({ id: "oneOffCharges", amount: CHARGE });
+    expect(nareitFfoOf(fundsFromOperations(read.figures))).toBeCloseTo(fundsFromOperations(read.figures).ffo! - CHARGE, 0);
+    // The latest quarter (to 2026-09-30) does not hold it, so the run-rate overhead is untouched.
+    expect(read.navNoi.basis).toBe("runRate");
+  });
+
+  it("puts the printed FFO a share ex-charge for P/FFO, the payout and the dividend discount; the filing check stays on Nareit", async () => {
+    const { financials, quote, results } = await resultsOf("WELL", "Health Care REITs");
+    const exCharge = (1_817_952_000 + CHARGE) / 679_521_000;
+    expect(results.reportedFfo.perShare).toBeCloseTo(exCharge, 6);
+    expect(results.reportedFfo.oneOff?.printedPerShare).toBe(2.68);
+    expect(results.valuation.perShare.ffo).toBeCloseTo(exCharge, 6);
+    expect(results.valuation.multiples.priceToFfo).toBeCloseTo(quote!.price / exCharge, 6);
+    const source = results.reportedFfo.source!.source;
+    expect(source.kind === "derived" && source.formula).toContain('"Average diluted shares outstanding: 679,521"');
+    const check = REIT_FILING_FIGURES.find((figure) => figure.id === "ffoPerShare")!.read(financials)!;
+    expect(check.source.kind === "derived" && check.source.formula).toContain("the filing reports $2.68");
+    // Ours on Nareit (no add-back) against the printed 2.68.
+    const year = fundsFromOperations(readReit(financials).figures);
+    expect(check.value).toBeLessThan(exCharge - 1);
+    expect(year.ok).toBe(true);
+    expect(reitSpec.defaults(financials, quote, contextOf("WELL", "Health Care REITs") as never).notes.join(" ")).toContain("with a one-off charge it states added back: $4.75. The 10-K prints $2.68");
+  });
+
+  it("is not applied to a company or period without a stated charge", async () => {
+    const { financials } = await snapshotOf("VTR");
+    expect(readReit(financials).figures.oneOffCharges ?? null).toBeNull();
+    expect(fundsFromOperations(readReit(financials).figures).bridge.some((line) => line.id === "oneOffCharges")).toBe(false);
   });
 });

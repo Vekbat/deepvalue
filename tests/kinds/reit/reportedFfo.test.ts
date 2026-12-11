@@ -97,6 +97,7 @@ describe("REIT lines read from a 10-K's words", () => {
       "INVH ebitdare 2025",
       "MAA ebitdare 2025",
       ...["O", "EXR"].flatMap((ticker) => ["Year1", "Year2", "Year3", "Year4", "Year5", "After"].map((year) => `${ticker} debtMaturing${year} 2025`)),
+      "WELL oneOffCharge 2025",
     ]);
     for (const entry of REIT_TEXT_LINES) {
       expect(entry.periodEnd).toBe(`${entry.fiscalYear}-12-31`);
@@ -104,14 +105,22 @@ describe("REIT lines read from a 10-K's words", () => {
       expect(REIT_REPORTED_FFO.find((ffo) => ffo.ticker === entry.ticker)?.accession).toBe(entry.accession);
       for (const quote of entry.quotes) expect(quote.words.includes(quote.stated), `${entry.ticker}: ${quote.words}`).toBe(true);
       expect(entry.value).toBeCloseTo(entry.quotes.reduce((sum, quote) => sum + statedValue(quote), 0), 6);
+      // A one-off charge names the quarter it fell in, inside the fiscal year, and the line it sits in.
+      expect(entry.line === "oneOffCharge", entry.ticker).toBe(entry.charged !== undefined);
+      if (entry.charged) {
+        expect(entry.charged.from >= `${entry.fiscalYear}-01-01` && entry.charged.to <= entry.periodEnd).toBe(true);
+        expect(entry.ffoShares!.words.includes(entry.ffoShares!.stated)).toBe(true);
+      }
     }
+    const well = REIT_TEXT_LINES.find((entry) => entry.line === "oneOffCharge")!;
+    expect([well.ticker, well.value, well.charged, statedValue(well.ffoShares!)]).toEqual(["WELL", 1_408_672_000, { from: "2025-10-01", to: "2025-12-31", inLine: "generalAndAdministrative" }, 679_521_000]);
   });
 
   for (const entry of REIT_TEXT_LINES) {
     const html = cachedFiling(entry.url);
     it.skipIf(html === null)(`finds every quote for ${entry.ticker}'s ${entry.line} in its 10-K`, () => {
       const text = reitFilingText(html!);
-      for (const quote of entry.quotes) expect(text.includes(quote.words), `${entry.ticker}: ${quote.words}`).toBe(true);
+      for (const quote of [...entry.quotes, ...(entry.ffoShares ? [entry.ffoShares] : [])]) expect(text.includes(quote.words), `${entry.ticker}: ${quote.words}`).toBe(true);
     });
   }
 });
