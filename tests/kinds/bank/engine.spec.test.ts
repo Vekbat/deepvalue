@@ -1,0 +1,212 @@
+// The bank spec's behaviour beyond the JPM golden: families and the method each leads with, the comparables and the
+// P/TBV-on-ROTCE line, precedents, the last-twelve-months path, and a member with no peers, beta or price yet.
+// Peer figures and deals here are made up for the test and say so.
+
+import { describe, expect, it } from "vitest";
+import type { CompanyFinancials, SourcedValue } from "@/data/model";
+import type { KindDeal } from "@/data/precedents/kinds";
+import type { MarketQuote } from "@/data/providers/types";
+import type { SectorStatement } from "@/data/sector";
+import { bankFamily, bankSpec, headlineMethodFor } from "@/workspace/kinds/bank";
+import type { KindContext, KindPeerFigures } from "@/workspace/kinds/types";
+import { jpmCompany } from "./engineFixture";
+
+const quote: MarketQuote = { ticker: "JPM", price: 300, marketCap: null, yearLow: 240, yearHigh: 330, asOf: "2026-12-10", source: "Illustrative" };
+const bare = (ticker = "JPM", group: string | null = "Diversified Banks"): KindContext => ({
+  ticker,
+  group,
+  deals: [],
+  reference: { riskFreeRate: 0.0501, riskFreeAsOf: "2026-12-07", equityRiskPremium: 0.0423, peerBeta: null, peerBetaBasis: "Fewer than three peers have a measured beta: the market's 1.0 stands in", peers: [], peerFigures: {} },
+});
+
+/** Made-up peers on the line P/TBV = 0.5 + 10 × ROTCE, give or take, with P/E and yields. */
+const PEERS: KindPeerFigures[] = [
+  ["AAA", 0.08, 1.25, 11],
+  ["BBB", 0.12, 1.75, 12],
+  ["CCC", 0.15, 1.95, 13],
+  ["DDD", 0.18, 2.35, 14],
+  ["EEE", 0.22, 2.7, 15],
+].map(([ticker, rotce, ptbv, pe]) => ({
+  ticker: ticker as string,
+  name: `Peer ${ticker}`,
+  kind: "bank",
+  price: 50,
+  priceAsOf: "2026-12-10",
+  figures: { rotce: rotce as number, priceToTangibleBook: ptbv as number, priceEarnings: pe as number, priceToBook: (ptbv as number) * 0.8, dividendYield: 0.03 },
+}));
+const withPeers = (context: KindContext): KindContext => ({ ...context, reference: { ...context.reference, peerBeta: 1.1, peers: PEERS.map((p) => p.ticker), peerFigures: Object.fromEntries(PEERS.map((p) => [p.ticker, p])) } });
+
+const run = (company: CompanyFinancials, q: MarketQuote | null, context: KindContext) => {
+  const defaults = bankSpec.defaults(company, q, context);
+  return { defaults, results: bankSpec.evaluate(company, q, defaults.settings, context) };
+};
+
+describe("families and the method each leads with", () => {
+  it("follows the runbook's families, then the GICS sub-industry", () => {
+    expect(["JPM", "USB", "BNY", "COF", "GS", "RKT"].map((t) => bankFamily(t, null))).toEqual(["moneyCentre", "regional", "custody", "card", "broker", "mortgage"]);
+    expect(bankFamily("NEWB", "Regional Banks")).toBe("regional");
+    expect(bankFamily("NEWC", "Consumer Finance")).toBe("card");
+    expect(bankFamily("NEWX", null)).toBe("regional");
+  });
+
+  it("leads brokers and AXP with P/E, RKT with P/TBV, the rest with the excess return", () => {
+    expect(headlineMethodFor("GS", "broker")).toBe("priceEarnings");
+    expect(headlineMethodFor("AXP", "card")).toBe("priceEarnings");
+    expect(headlineMethodFor("COF", "card")).toBe("excessReturn");
+    expect(headlineMethodFor("RKT", "mortgage")).toBe("priceToTangibleBook");
+  });
+
+  it("values a broker on its peers' P/E quartiles, and falls back to the excess return without peers", () => {
+    const company = jpmCompany();
+    const asBroker = run(company, quote, withPeers(bare("GS", "Investment Banking & Brokerage")));
+    expect(asBroker.defaults.settings.headline).toBe("priceEarnings");
+    const eps = 55_681 / 2_781.5;
+    // P/E of 11, 12, 13, 14, 15: quartiles 12, 13, 14.
+    expect(asBroker.results.headline).toMatchObject({ method: "P/E against peers", fellBack: null });
+    expect(asBroker.results.headline.perShare).toBeCloseTo(13 * eps, 9);
+    expect([asBroker.results.headline.low, asBroker.results.headline.high].map((x) => x! / eps)).toEqual([12, 14].map((x) => expect.closeTo(x, 9)));
+    expect(asBroker.defaults.notes.some((n) => n.includes("leads with P/E"))).toBe(true);
+    const alone = run(company, quote, bare("GS", "Investment Banking & Brokerage"));
+    expect(alone.results.headline.method).toBe("excess return on tangible book");
+    expect(alone.results.headline.fellBack).toContain("Too few peers");
+  });
+
+  it("values RKT on its peers' P/TBV quartiles", () => {
+    const { results } = run(jpmCompany(), quote, withPeers(bare("RKT", "Commercial & Residential Mortgage Finance")));
+    expect(results.headline.method).toBe("P/TBV against peers");
+    expect(results.headline.perShare).toBeCloseTo(1.95 * (287_102 / 2_696.2), 9);
+  });
+});
+
+describe("comparables", () => {
+  const context = withPeers(bare());
+  const { results } = run(jpmCompany(), quote, context);
+
+  it("fits P/TBV on ROTCE through the peers and reads JPM's ROTCE on it", () => {
+    const line = results.comps.ptbvOnRotce!;
+    expect(line.fit.points).toHaveLength(5);
+    expect(line.x).toBeCloseTo(results.figures!.rotce.returnOnBook!, 12);
+    expect(line.fitted).toBeCloseTo(line.fit.intercept + line.fit.slope * line.x, 12);
+    expect(line.perShare!.mid).toBeCloseTo(line.fitted * (287_102 / 2_696.2), 9);
+    expect(line.actual).toBeCloseTo(300 / (287_102 / 2_696.2), 10);
+    expect(results.comps.dividendYield).toEqual({ median: 0.03, count: 5 });
+    expect(results.comps.priceToBook!.mid).toBeCloseTo(1.95 * 0.8 * (342_393 / 2_696.2), 9);
+  });
+
+  it("draws the line and P/E as comparables bars beside the excess return", () => {
+    const rows = bankSpec.footballRows(results, context, quote);
+    expect(rows.map((r) => [r.id, r.method])).toEqual([
+      ["market", "market"],
+      ["excessReturn", "dcf"],
+      ["ptbvOnRotce", "comps"],
+      ["priceEarnings", "comps"],
+    ]);
+    for (const row of rows) expect(row.low).toBeLessThanOrEqual(row.high);
+  });
+
+  it("leaves the company itself out of its own peers", () => {
+    const self: KindPeerFigures = { ...PEERS[0]!, ticker: "JPM", figures: { rotce: 0.5, priceToTangibleBook: 9 } };
+    const ctx = { ...context, reference: { ...context.reference, peerFigures: { ...context.reference.peerFigures, JPM: self } } };
+    expect(bankSpec.evaluate(jpmCompany(), quote, run(jpmCompany(), quote, ctx).defaults.settings, ctx).comps.peers.map((p) => p.ticker)).not.toContain("JPM");
+  });
+
+  it("gives a company's own figures as a peer, and the first page's", () => {
+    const own = bankSpec.peerFigures(jpmCompany(), 300);
+    expect(Object.keys(own).sort()).toEqual(["dividendYield", "priceEarnings", "priceToBook", "priceToTangibleBook", "roe", "rotce"]);
+    expect(bankSpec.compsMultiples.map((m) => m.id)).toEqual(["priceToTangibleBook", "priceEarnings", "priceToBook", "dividendYield"]);
+    expect(bankSpec.peerFigures(jpmCompany(), null).priceToTangibleBook).toBeNull();
+    const share = bankSpec.shareFigures(jpmCompany(), results, quote);
+    expect(share.priceEarnings).toBeCloseTo(300 / (55_681 / 2_781.5), 10);
+    expect(share.returnOnEquity).toBeCloseTo(results.figures!.roe.returnOnBook!, 12);
+  });
+});
+
+describe("precedents", () => {
+  const deal = (id: string, ptbv: number, pe: number): KindDeal => ({
+    id,
+    kind: "bank",
+    target: `Target ${id}`,
+    acquirer: "Acquirer",
+    announced: "2025-01-01",
+    filing: { cik: "0", accession: "0", form: "S-4", filed: "2025-02-01", url: "https://www.sec.gov/" },
+    equityValue: 1e9,
+    multiples: { priceToTangibleBook: ptbv, priceEarnings: pe },
+    quotes: [],
+  });
+
+  it("applies bank deals' P/TBV and P/E quartiles, with three deals or more", () => {
+    const context = { ...bare(), deals: [deal("a", 1.4, 12), deal("b", 1.6, 14), deal("c", 1.8, 16)] };
+    const { results } = run(jpmCompany(), quote, context);
+    expect(results.precedents.deals).toBe(3);
+    expect(results.precedents.priceToTangibleBook!.mid).toBeCloseTo(1.6 * (287_102 / 2_696.2), 9);
+    const rows = bankSpec.footballRows(results, context, quote);
+    expect(rows.filter((r) => r.method === "precedents").map((r) => r.id)).toEqual(["dealPriceToTangibleBook", "dealPriceEarnings"]);
+    const two = run(jpmCompany(), quote, { ...bare(), deals: [deal("a", 1.4, 12), deal("b", 1.6, 14)] });
+    expect(bankSpec.footballRows(two.results, bare(), quote).some((r) => r.method === "precedents")).toBe(false);
+  });
+});
+
+describe("a member as it opens before K3: no peers, no beta, no price", () => {
+  it("defaults on the market's beta of 1.0 and values without a quote", () => {
+    const { defaults, results } = run(jpmCompany(), null, bare());
+    expect(defaults.settings.costOfEquity).toBeCloseTo(0.0501 + 0.0423, 12);
+    expect(defaults.notes[0]).toContain("the market's 1.0 stands in");
+    expect(results.excessReturn.ok).toBe(true);
+    expect(results.price).toBeNull();
+    expect(results.impliedRotce).toBeNull();
+    expect(results.capital.payout!.shareOfMarketValue).toBeNull();
+    expect(bankSpec.footballRows(results, bare(), null).map((r) => r.id)).toEqual(["excessReturn"]);
+    expect(bankSpec.outputChecks(results, null).some((c) => c.id === "valueToPrice")).toBe(false);
+    expect(bankSpec.memoFacts(results, jpmCompany(), null).every((f) => f.group.length > 0)).toBe(true);
+  });
+
+  it("values a bank with no CET1 on its tangible book as it stands, and says so", () => {
+    const company = jpmCompany();
+    const block = company.sector!;
+    if (block.kind !== "bank") throw new Error("bank");
+    for (const s of block.annual) Object.assign(s, { cet1Capital: null, riskWeightedAssets: null, cet1Ratio: null, requiredCet1Ratio: null });
+    const { defaults, results } = run(company, quote, bare("GS", "Investment Banking & Brokerage"));
+    expect(defaults.settings.capitalTarget).toBeNull();
+    expect(defaults.settings.addExcessCapital).toBe(false);
+    expect(defaults.fieldNotes!.capitalTarget).toContain("No CET1 ratio is filed");
+    expect(results.capital.position).toBeNull();
+    expect(results.inputs!.book).toBe(287_102e6);
+    expect(results.stress.cases[0]!.cet1RatioAfter).toBeNull();
+    // A broker is not expected to file CET1, so no check fails for it.
+    expect(bankSpec.outputChecks(results, quote).find((c) => c.id === "cet1")).toBeUndefined();
+  });
+
+  it("says why when there are no bank lines", () => {
+    const company = { ...jpmCompany(), sector: undefined };
+    const { results } = run(company, quote, bare());
+    expect(results.excessReturn).toEqual({ ok: false, reason: "No tangible common equity is filed to value on." });
+    expect(results.headline.perShare).toBeNull();
+    expect(results.stress.missing).toBe("No bank lines are filed.");
+  });
+});
+
+describe("the last twelve months", () => {
+  // A made-up LTM to September 2026 on JPM's 2025 lines, with a September 2025 quarter a year earlier.
+  const ltmCompany = (): CompanyFinancials => {
+    const company = jpmCompany();
+    const block = company.sector!;
+    if (block.kind !== "bank") throw new Error("bank");
+    const fy = block.annual.at(-1)!;
+    const scaled = (value: SourcedValue | null, factor: number): SourcedValue | null => (value ? { ...value, value: value.value * factor } : null);
+    const quarter: SectorStatement<"bank"> = { ...fy, date: "2025-09-30", period: "Q3", fiscalYear: 2025, tangibleCommonEquity: scaled(fy.tangibleCommonEquity, 0.98), commonEquity: scaled(fy.commonEquity, 0.98), loans: scaled(fy.loans, 0.97) };
+    const ltm: SectorStatement<"bank"> = { ...fy, date: "2026-09-30", period: "LTM", fiscalYear: 2026, netIncomeToCommon: scaled(fy.netIncomeToCommon, 1.1), tangibleCommonEquity: scaled(fy.tangibleCommonEquity, 1.04), dividendsDeclaredPerShare: null };
+    return { ...company, sector: { ...block, quarterly: [quarter], ltm } };
+  };
+
+  it("measures ROTCE over the last twelve months on the average of the latest balance and the one a year before", () => {
+    const { defaults, results } = run(ltmCompany(), quote, bare());
+    const f = results.figures!;
+    expect(f.latest).toEqual({ date: "2026-09-30", label: "LTM", isLtm: true });
+    expect(f.rotce.openingBook).toBeCloseTo(287_102e6 * 0.98, 0);
+    expect(f.rotce.returnOnBook).toBeCloseTo((55_681e6 * 1.1) / ((287_102e6 * 0.98 + 287_102e6 * 1.04) / 2), 12);
+    expect(f.starting.value).toBeCloseTo((f.rotce.returnOnBook! + 47_760 / ((212_042 + 244_615) / 2)) / 2, 12);
+    // The dividend falls back to the last fiscal year's where the twelve months' is not filed.
+    expect(f.dividendsPerShare).toBe(5.8);
+    expect(defaults.fieldNotes!.startingReturn).toContain("the last twelve months'");
+  });
+});
