@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { usePhone } from "@/components/hooks/usePhone";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice, TextButton } from "@/components/ui/Notice";
@@ -11,7 +12,7 @@ import { useKindState } from "@/components/workspace/KindProvider";
 import { METHOD_LABEL, type BankHeadlineMethod, type BankSettings } from "@/workspace/kinds/bank";
 import { longDate, millions, money, moneyUnit, percent, perShare } from "@/workspace/format";
 import { assumptionRows, buildUpTable, excessSummaryRows, gridTable, IMPLIED_PRICE_COLUMNS, impliedRows, ownRotce, phoneBuildUpKeys, possessive, SUMMARY_COLUMN, withArticle, withColumns } from "./tables";
-import { priceLine, useBank, useBankEdit, usePhone } from "./useBank";
+import { priceLine, useBank, useBankEdit } from "./useBank";
 
 const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 

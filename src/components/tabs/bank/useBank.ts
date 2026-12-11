@@ -4,7 +4,6 @@
 // the peers added or taken out on the Comps tab (kept in the settings, so undo and reset cover them), and the lines
 // every exhibit's foot repeats.
 
-import { useSyncExternalStore } from "react";
 import { useKindWorkspace } from "@/components/workspace/KindProvider";
 import type { BankResults, BankSettings } from "@/workspace/kinds/bank";
 import { addPeer, removePeer, type PeerEdits, type WithPeerEdits } from "@/workspace/kinds/peers";
@@ -43,13 +42,3 @@ export function filingsLine(saved: boolean, retrievedAt: string): string {
 }
 
 export const priceLine = (quote: Parameters<typeof priceAttribution>[0] | null): string => (quote ? ` ${priceAttribution(quote)}` : "");
-
-const PHONE = "(max-width: 47.5rem)";
-const onPhoneChange = (change: () => void): (() => void) => {
-  const query = window.matchMedia(PHONE);
-  query.addEventListener("change", change);
-  return () => query.removeEventListener("change", change);
-};
-
-/** Whether the page is at the phone layout (below 47.5rem), for a table that shows fewer columns there. False on the server. */
-export const usePhone = (): boolean => useSyncExternalStore(onPhoneChange, () => window.matchMedia(PHONE).matches, () => false);
