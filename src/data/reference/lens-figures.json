@@ -1,0 +1,7 @@
+{
+ "description": "Filed figures for the cross-check views on operating companies (src/workspace/kinds/operating.ts): captive finance arms from their own filings, and utilities' dividends per share. Written by scripts/universe/lens-figures.ts; no snapshot depends on it.",
+ "source": "SEC EDGAR: company facts and each filing's own XBRL instance",
+ "written": "",
+ "captives": {},
+ "utilities": {}
+}
