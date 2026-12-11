@@ -1,9 +1,9 @@
 {
   "headline": {
-    "perShare": 108.42252995385729,
+    "perShare": 103.45905547917934,
     "method": "Net asset value",
-    "low": 97.20076157632455,
-    "high": 122.00677588455481
+    "low": 92.66889357770556,
+    "high": 116.52083041254234
   },
   "football": [
     {
@@ -19,10 +19,10 @@
       "id": "nav",
       "method": "dcf",
       "label": "Net asset value",
-      "basis": "Cap rate 5.75% to 4.75% on next year's NOI",
-      "low": 97.20076157632455,
-      "mid": 108.42252995385729,
-      "high": 122.00677588455481
+      "basis": "Cap rate 5.75% to 4.75% on in-place NOI",
+      "low": 92.66889357770556,
+      "mid": 103.45905547917934,
+      "high": 116.52083041254234
     },
     {
       "id": "dividendDiscount",
@@ -38,7 +38,7 @@
     {
       "id": "navToPrice",
       "ok": true,
-      "message": "Net asset value is 0.87x the share price."
+      "message": "Net asset value is 0.83x the share price."
     },
     {
       "id": "impliedCapRate",
@@ -60,7 +60,7 @@
     {
       "group": "Valuation",
       "label": "Value per share",
-      "value": "$108.42 ($97.20 to $122.01)",
+      "value": "$103.46 ($92.67 to $116.52)",
       "source": {
         "kind": "model",
         "formula": "Net asset value, at the settings shown"
@@ -186,7 +186,7 @@
     },
     {
       "group": "Assumptions",
-      "label": "NOI growth into next year",
+      "label": "A year's NOI growth",
       "value": "4.0%"
     },
     {
@@ -206,7 +206,7 @@
     "priceToAffo": 30.484579188696735,
     "impliedCapRate": 0.044734315578909487,
     "dividendYield": 0.03232,
-    "priceToNav": 1.1528969122303065,
+    "priceToNav": 1.208207434535836,
     "evToEbitda": 22.356583120128434,
     "noiGrowth": 0.07747820611828882,
     "ffoGrowth": 0.0008495519631794846,

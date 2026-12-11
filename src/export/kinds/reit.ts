@@ -2,7 +2,7 @@
 // A REIT'S WORKBOOK
 // The REIT's export: a cover with the headline, a net asset value sheet in
 // live formulas (the NAV build from NOI to per share, the implied cap rate,
-// NAV by cap rate and NOI growth, and the FFO dividend discount), the REIT
+// NAV by cap rate and the NOI capitalised, and the FFO dividend discount), the REIT
 // lines as values, and the base statements. The NAV sheet's check block
 // compares its formulas with the app's own result at export. Pure; the browser
 // writes the file (export/excel.ts).
@@ -13,7 +13,7 @@ import type { MarketQuote } from "@/data/providers/types";
 import { buildStatementsSheet, label, section, title, writeTable } from "@/export/build";
 import { evaluateWorkbook } from "@/export/formulas";
 import { address, columnLetter, createSheet, setFormula, setValue, type CellRole, type SheetModel, type WorkbookModel } from "@/export/model";
-import { CAP_RATE_STEP, CAP_RATE_STEPS, GROWTH_STEP, GROWTH_STEPS } from "@/engines/reit";
+import { CAP_RATE_STEP, CAP_RATE_STEPS, GROWTH_STEP } from "@/engines/reit";
 import { reitLineColumns, reitLineRows } from "@/components/tabs/reit/lines";
 import { reitPeriods } from "@/components/tabs/reit/periods";
 import type { ReitResults } from "@/workspace/kinds/reit";
@@ -48,7 +48,7 @@ export const NAV_ROW = {
   sharePrice: 7,
   properties: 9,
   noi: 10,
-  forwardNoi: 11,
+  capitalisedNoi: 11,
   propertyValue: 12,
   otherAssetsSection: 14,
   development: 15,
@@ -101,14 +101,14 @@ export function buildNavSheet(input: ReitWorkbookInput): SheetModel {
   const m = (amount: number | null | undefined): number | null => (typeof amount === "number" && Number.isFinite(amount) ? amount / M : null);
 
   section(sheet, R.assumptions, "Assumptions", 8);
-  value(R.capRate, "Cap rate on next year's NOI", settings.capRate, "input", FORMAT.percent(2));
-  value(R.noiGrowth, "NOI growth into next year", settings.noiGrowth, "input", FORMAT.percent(1));
+  value(R.capRate, "Cap rate on in-place NOI", settings.capRate, "input", FORMAT.percent(2));
+  value(R.noiGrowth, "A year's NOI growth (the grid's rows)", settings.noiGrowth, "input", FORMAT.percent(1));
   value(R.sharePrice, quote?.manual ? "Share price (entered by hand)" : "Share price", results.price, "input", FORMAT.perShare, quote ? `${quote.source}, ${quote.asOf}` : "No price available");
 
   section(sheet, R.properties, "The operating properties", 8);
   value(R.noi, `Net operating income, ${period?.isLtm ? "last twelve months" : (period?.label ?? "latest period")}`, m(figures.noi), results.sources.noi?.source.kind === "derived" ? "derived" : "reported", FORMAT.millions);
-  formula(R.forwardNoi, "Next year's NOI", `${B(R.noi)}*(1+${B(R.noiGrowth)})`, FORMAT.millions);
-  formula(R.propertyValue, "Operating properties at the cap rate", `${B(R.forwardNoi)}/${B(R.capRate)}`, FORMAT.millions, { bold: true });
+  formula(R.capitalisedNoi, "In-place NOI, capitalised", `${B(R.noi)}`, FORMAT.millions, { note: "The basis the peers' implied cap rates are on" });
+  formula(R.propertyValue, "Operating properties at the cap rate", `${B(R.capitalisedNoi)}/${B(R.capRate)}`, FORMAT.millions, { bold: true });
 
   section(sheet, R.otherAssetsSection, "Plus what NOI does not earn, at book", 8);
   value(R.development, "Development at cost", m(claims?.developmentAtCost ?? null), "reported", FORMAT.millions, claims?.notes.developmentAtCost);
@@ -132,7 +132,7 @@ export function buildNavSheet(input: ReitWorkbookInput): SheetModel {
   // What the price pays for the operating properties: market value of shares and units less everything else, net.
   const others = `(${B(R.development)}+${B(R.cash)}+${B(R.otherAssets)}-SUM(${B(R.debt)}:${B(R.otherNoncontrolling)}))`;
   const paid = `(${B(R.sharePrice)}*${B(R.sharesAndUnits)}-${others})`;
-  formula(R.impliedCapRate, "Cap rate the price implies on in-place NOI", `IF(AND(${B(R.sharePrice)}>0,${paid}>0),${B(R.noi)}/${paid},"—")`, FORMAT.percent(2), {
+  formula(R.impliedCapRate, "Cap rate the price implies on in-place NOI", `IF(AND(${B(R.sharePrice)}>0,${paid}>0),${B(R.capitalisedNoi)}/${paid},"—")`, FORMAT.percent(2), {
     note: "In-place NOI ÷ (market value of shares and units − everything but the operating properties, net)",
   });
 
@@ -141,22 +141,23 @@ export function buildNavSheet(input: ReitWorkbookInput): SheetModel {
   label(sheet, R.difference, "Difference (zero until an input is changed)");
   setFormula(sheet, B(R.difference), `IF(${B(R.appNavPerShare)}="","—",${B(R.navPerShare)}-${B(R.appNavPerShare)})`, { role: "model", numFmt: FORMAT.perShare });
 
-  // NAV per share by cap rate (columns) and NOI growth (rows), live off the assumptions above.
-  section(sheet, R.gridSection, "Net asset value per share by cap rate (columns) and NOI growth (rows)", 8);
-  label(sheet, R.gridHeader, "NOI growth  \\  cap rate", { bold: true });
+  // NAV per share by cap rate (columns) and the NOI capitalised (rows: in-place, and a year's growth either side), live
+  // off the assumptions above.
+  section(sheet, R.gridSection, "Net asset value per share by cap rate (columns) and the NOI capitalised against in-place (rows)", 8);
+  label(sheet, R.gridHeader, "NOI against in-place  \\  cap rate", { bold: true });
   const capSteps = Array.from({ length: 2 * CAP_RATE_STEPS + 1 }, (_, i) => i - CAP_RATE_STEPS);
-  const growthSteps = Array.from({ length: 2 * GROWTH_STEPS + 1 }, (_, i) => i - GROWTH_STEPS);
+  const growthSteps = [-1, 0, 1];
   capSteps.forEach((step, j) => setFormula(sheet, address(j + 3, R.gridHeader), `${abs(R.capRate)}+${step * CAP_RATE_STEP}`, { role: "model", numFmt: FORMAT.percent(2), bold: true }));
   growthSteps.forEach((step, i) => {
     const row = R.gridFirst + i;
-    setFormula(sheet, B(row), `${abs(R.noiGrowth)}+${step * GROWTH_STEP}`, { role: "model", numFmt: FORMAT.percent(1), bold: true });
-    label(sheet, row, step === 0 ? "NOI growth in use" : `NOI growth ${step > 0 ? "+" : "−"}${Math.abs(step * GROWTH_STEP * 100)} point${Math.abs(step) === 1 ? "" : "s"}`);
+    setFormula(sheet, B(row), `${step}*MAX(ABS(${abs(R.noiGrowth)}),${GROWTH_STEP})`, { role: "model", numFmt: FORMAT.percent(1), bold: true });
+    label(sheet, row, step === 0 ? "In-place NOI" : step > 0 ? "In-place NOI, a year's growth higher" : "In-place NOI, a year's growth lower");
     capSteps.forEach((_, j) => {
       const capCell = `${columnLetter(j + 3)}$${R.gridHeader}`;
       setFormula(
         sheet,
         address(j + 3, row),
-        `IF(AND(${capCell}>0,${abs(R.sharesAndUnits)}>0),(${abs(R.noi)}*(1+$B${row})/${capCell}+${abs(R.development)}+${abs(R.cash)}+${abs(R.otherAssets)}-SUM(${abs(R.debt)}:${abs(R.otherNoncontrolling)}))/${abs(R.sharesAndUnits)},"—")`,
+        `IF(AND(${capCell}>0,${abs(R.sharesAndUnits)}>0),(${abs(R.capitalisedNoi)}*(1+$B${row})/${capCell}+${abs(R.development)}+${abs(R.cash)}+${abs(R.otherAssets)}-SUM(${abs(R.debt)}:${abs(R.otherNoncontrolling)}))/${abs(R.sharesAndUnits)},"—")`,
         { role: "model", numFmt: FORMAT.perShare },
       );
     });

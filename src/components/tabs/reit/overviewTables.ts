@@ -106,7 +106,7 @@ export function keyFigureRows(results: ReitResults, company: CompanyFinancials, 
     },
 
     { key: "section-nav", label: "Net asset value" },
-    { key: "navPerShare", label: "NAV per share and unit", cells: [modelCell(ps.nav, "perShare", `Next year's NOI at a ${percent(settings.capRate, 2)} cap rate, plus other assets, less what ranks ahead of the common. See the Net asset value tab.`, undefined, undefined, valuation.nav.reason ?? undefined)] },
+    { key: "navPerShare", label: "NAV per share and unit", cells: [modelCell(ps.nav, "perShare", `In-place NOI at a ${percent(settings.capRate, 2)} cap rate, plus other assets, less what ranks ahead of the common. See the Net asset value tab.`, undefined, undefined, valuation.nav.reason ?? undefined)] },
     { key: "capRate", label: "Cap rate assumed", style: "ratio", cells: [{ value: settings.capRate, kind: "percent", decimals: 2, source: { kind: "input", basis: "Set on the Net asset value tab." } }] },
     { key: "impliedCapRate", label: "Cap rate the price implies", style: "ratio", cells: [modelCell(valuation.impliedCapRate, "percent", "In-place NOI ÷ what the price pays for the operating properties. See the Cap rate tab.", undefined, 2, "The price leaves nothing for the operating properties, or there is no price.")] },
     { key: "priceToNav", label: "Price ÷ NAV", style: "ratio", cells: [modelCell(own.priceToNav, "multiple", "Share price ÷ NAV per share and unit", undefined, 2, noPrice)] },

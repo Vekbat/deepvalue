@@ -33,8 +33,8 @@ interface FieldSpec {
 }
 
 export const ASSUMPTION_FIELDS: FieldSpec[] = [
-  { field: "capRate", label: "Cap rate on next year's NOI", kind: "percent", decimals: 2, min: 0.02, max: 0.15, what: "The yield a buyer of the properties would accept on next year's NOI." },
-  { field: "noiGrowth", label: "NOI growth into next year", kind: "percent", decimals: 1, min: -0.1, max: 0.15, what: "Next year's NOI is the latest twelve months' grown at this rate." },
+  { field: "capRate", label: "Cap rate on in-place NOI", kind: "percent", decimals: 2, min: 0.02, max: 0.15, what: "The yield a buyer of the properties would accept on in-place NOI, the basis the peers' implied cap rates are on." },
+  { field: "noiGrowth", label: "A year's NOI growth", kind: "percent", decimals: 1, min: -0.1, max: 0.15, what: "The Cap rate tab's rows: NAV on in-place NOI moved by a year's growth either way. The NAV itself capitalises in-place NOI." },
   { field: "recurringCapexShare", label: "Recurring capital expenditure, % of NOI", kind: "percent", decimals: 1, min: 0, max: 0.5, what: "Taken off FFO for AFFO where no filing tags recurring capital expenditure." },
   { field: "costOfEquity", label: "Cost of equity", kind: "percent", decimals: 2, min: 0.03, max: 0.2, what: "The rate the dividend discount discounts at." },
   { field: "dividendGrowth", label: "FFO growth, forecast years", kind: "percent", decimals: 1, min: -0.1, max: 0.15, what: "FFO per share grows at this rate in each forecast year of the dividend discount." },
@@ -112,20 +112,17 @@ export function navBuildRows(results: ReitResults, company: CompanyFinancials, f
   const rows: SheetRow[] = [
     { key: "section-properties", label: "The operating properties" },
     { key: "noi", label: noiLabel, cells: [filedCell(company, sources.noi, "millions", "Net operating income is not filed and cannot be derived.")] },
-    { key: "noiGrowth", label: "NOI growth into next year", style: "ratio", cells: [inputCell("noiGrowth", settings, fieldNotes, set)] },
     {
-      key: "forwardNoi",
-      label: "Next year's NOI",
-      cells: [
-        modelCell(nav.forwardNoi, "millions", "NOI × (1 + NOI growth)", tape(term("NOI", m(figures.noi), "millions", "reported"), term("1 + NOI growth", 1 + settings.noiGrowth, "number", "input", "×", 3)), undefined, nav.reason ?? undefined),
-      ],
+      key: "capitalisedNoi",
+      label: "In-place NOI, capitalised",
+      cells: [modelCell(nav.capitalisedNoi, "millions", "In-place NOI: the basis the peers' implied cap rates are on", tape(term("NOI", m(figures.noi), "millions", "reported")), undefined, nav.reason ?? undefined)],
     },
     { key: "capRate", label: "Cap rate", style: "ratio", cells: [inputCell("capRate", settings, fieldNotes, set)] },
     {
       key: "propertyValue",
       label: "Operating properties at the cap rate",
       style: "total",
-      cells: [modelCell(nav.propertyValue, "millions", "Next year's NOI ÷ cap rate", tape(term("Next year's NOI", m(nav.forwardNoi), "millions", "model"), term("Cap rate", settings.capRate, "percent", "input", "÷", 2)), undefined, nav.reason ?? undefined)],
+      cells: [modelCell(nav.propertyValue, "millions", "In-place NOI ÷ cap rate", tape(term("In-place NOI", m(nav.capitalisedNoi), "millions", "model"), term("Cap rate", settings.capRate, "percent", "input", "÷", 2)), undefined, nav.reason ?? undefined)],
     },
 
     { key: "section-other-assets", label: "Plus what NOI does not earn, at book" },
@@ -245,7 +242,7 @@ export function navResultRows(results: ReitResults, quote: { price: number; sour
       key: "navPerShare",
       label: "Net asset value per share and unit",
       style: "total",
-      cells: [modelCell(nav, "perShare", `Next year's NOI at a ${percent(settings.capRate, 2)} cap rate, plus other assets, less what ranks ahead of the common, ÷ shares and units`, undefined, undefined, reason)],
+      cells: [modelCell(nav, "perShare", `In-place NOI at a ${percent(settings.capRate, 2)} cap rate, plus other assets, less what ranks ahead of the common, ÷ shares and units`, undefined, undefined, reason)],
     },
     {
       key: "navLow",
@@ -370,7 +367,7 @@ export function capRateStripRows(results: ReitResults): SheetRow[] {
       label: "NAV per share and unit",
       style: "total",
       cells: byCapRate.map((point) => ({
-        ...modelCell(point.perShare, "perShare", `NAV per share at a ${percent(point.capRate, 2)} cap rate on next year's NOI, the rest unchanged`, undefined, undefined, results.valuation.nav.reason ?? undefined),
+        ...modelCell(point.perShare, "perShare", `NAV per share at a ${percent(point.capRate, 2)} cap rate on in-place NOI, the rest unchanged`, undefined, undefined, results.valuation.nav.reason ?? undefined),
         base: Math.abs(point.capRate - assumed) < 1e-9,
       })),
     },
@@ -383,15 +380,22 @@ export function capRateStripRows(results: ReitResults): SheetRow[] {
   ];
 }
 
-/** NAV per share by NOI growth (rows) and cap rate (columns), the assumptions in use at the centre. */
+/** NAV per share by the NOI capitalised (rows: in-place, and a year's growth either side) and cap rate (columns), the assumptions in use at the centre. */
 export function gridRows(grid: NavGrid, settings: Pick<ReitSettings, "capRate" | "noiGrowth">, reason: string | null): SheetRow[] {
   return grid.growths.map((growth, i) => ({
     key: `g${Math.round(growth * 10000)}`,
-    label: `NOI growth ${percent(growth)}`,
-    style: Math.abs(growth - settings.noiGrowth) < 1e-9 ? "total" : undefined,
+    label: Math.abs(growth) < 1e-9 ? "In-place NOI" : `In-place NOI ${growth > 0 ? "+" : "−"}${percent(Math.abs(growth))}`,
+    style: Math.abs(growth) < 1e-9 ? "total" : undefined,
     cells: grid.capRates.map((capRate, j) => ({
-      ...modelCell(grid.perShare[i]?.[j] ?? null, "perShare", `NAV per share at a ${percent(capRate, 2)} cap rate and ${percent(growth)} NOI growth into next year, the rest unchanged`, undefined, undefined, reason ?? undefined),
-      base: Math.abs(capRate - settings.capRate) < 1e-9 && Math.abs(growth - settings.noiGrowth) < 1e-9,
+      ...modelCell(
+        grid.perShare[i]?.[j] ?? null,
+        "perShare",
+        `NAV per share at a ${percent(capRate, 2)} cap rate on in-place NOI${Math.abs(growth) < 1e-9 ? "" : ` ${growth > 0 ? "raised" : "lowered"} by ${percent(Math.abs(growth))}`}, the rest unchanged`,
+        undefined,
+        undefined,
+        reason ?? undefined,
+      ),
+      base: Math.abs(capRate - settings.capRate) < 1e-9 && Math.abs(growth) < 1e-9,
     })),
   }));
 }

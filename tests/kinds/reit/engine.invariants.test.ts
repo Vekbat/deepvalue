@@ -248,6 +248,22 @@ describe("valueReit", () => {
     expect(v.capRate.byCapRate[2]!.perShare).toBeCloseTo(v.nav.perShare!, 12);
   });
 
+  it("puts the NAV and the implied cap rate on one NOI: at its own implied cap rate the NAV is the price, whatever the growth", () => {
+    for (const noiGrowth of [-0.05, 0, 0.03, 0.08]) {
+      const assumptions = { ...inputs().assumptions, noiGrowth };
+      const implied = valueReit(inputs({ assumptions })).impliedCapRate!;
+      const atImplied = valueReit(inputs({ assumptions: { ...assumptions, capRate: implied } }));
+      expect(atImplied.nav.perShare).toBeCloseTo(60, 9);
+      expect(atImplied.multiples.priceToNav).toBeCloseTo(1, 9);
+      // The growth moves only the grid's rows, a year's growth (at least a point) either side of in-place NOI.
+      expect(atImplied.capRate.grid.growths).toEqual([-Math.max(Math.abs(noiGrowth), 0.01), 0, Math.max(Math.abs(noiGrowth), 0.01)]);
+    }
+    // The NOI given for the NAV is the one the implied cap rate is taken on too.
+    const runRate = valueReit(inputs({ navNoi: 600 }));
+    expect(runRate.nav.capitalisedNoi).toBe(600);
+    expect(runRate.impliedCapRate).toBeCloseTo((600 / 500) * valueReit(inputs()).impliedCapRate!, 12);
+  });
+
   it("works without a price: no multiples, the NAV still found", () => {
     const v = valueReit(inputs({ price: null }));
     expect(v.nav.ok).toBe(true);
@@ -261,8 +277,9 @@ describe("valueReit", () => {
     const deals = [0.05, 0.055, 0.06].map((capRate) => ({ capRate, priceToFfo: 15 }));
     const v = valueReit(inputs({ peers, deals }));
     expect(v.comps.priceToFfo!.mid).toBeCloseTo(14 * v.perShare.ffo!, 12);
-    expect(v.comps.impliedCapRate!.mid).toBeCloseTo(netAssetValue(500, v.claims, 0.055, 0.03).perShare!, 12);
-    expect(v.precedents.capRate!.mid).toBeCloseTo(netAssetValue(500, v.claims, 0.055, 0.03).perShare!, 12);
+    // On in-place NOI, the basis the peers' and deals' cap rates are on: no growth.
+    expect(v.comps.impliedCapRate!.mid).toBeCloseTo(netAssetValue(500, v.claims, 0.055).perShare!, 12);
+    expect(v.precedents.capRate!.mid).toBeCloseTo(netAssetValue(500, v.claims, 0.055).perShare!, 12);
     expect(v.precedents.priceToFfo!.mid).toBeCloseTo(15 * v.perShare.ffo!, 12);
   });
   it("puts P/FFO, the payout, the FFO dividend discount and the peers' and deals' P/FFO on reported FFO a share where given", () => {

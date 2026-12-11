@@ -63,7 +63,8 @@ describe("PLD: FFO, NAV and the Cap rate tab by hand from the 10-K", () => {
   const otherLiabilities = 40_970_248 - debt; // 5,933,175
   const otherNci = 4_560_830 - h.unitsAtBook; // 3,316,713
   const netOther = development + cash + otherAssets - debt - otherLiabilities - h.preferred - otherNci; // −19,615,208
-  const navAt = (cap: number, growth = 0.04) => ((noi * (1 + growth)) / cap + netOther) / (count / K);
+  // NAV on in-place NOI (growth 0): the basis the peers' implied cap rates are on. A growth moves the grid's rows.
+  const navAt = (cap: number, growth = 0) => ((noi * (1 + growth)) / cap + netOther) / (count / K);
   // PLD's 10-K prints FFO in dollars and no figure a share: its NAREIT FFO $5,680m over its 956,832 thousand diluted
   // weighted shares (units included), $5.9363 (src/data/sector/text/reit-ffo.json). P/FFO, the payout and the dividend
   // discount use it; our derived figure stands beside it.
@@ -119,12 +120,12 @@ describe("PLD: FFO, NAV and the Cap rate tab by hand from the 10-K", () => {
     expect(netOther).toBe(-19_615_208);
   });
 
-  it("values the properties at 5.25% on next year's NOI", () => {
-    expect(v.nav.forwardNoi).toBeCloseTo(noi * K * 1.04, 2); // 6,442,557.68
-    expect(v.nav.propertyValue).toBeCloseTo((noi * K * 1.04) / 0.0525, 0); // 122,715,384
-    expect(v.nav.netAssetValue).toBeCloseTo(((noi * 1.04) / 0.0525 + netOther) * K, 0); // 103,100,176
-    expect(v.nav.perShare).toBeCloseTo(navAt(0.0525), 8); // $108.42
-    expect(v.nav.perShare).toBeCloseTo(108.4225, 3);
+  it("values the properties at 5.25% on in-place NOI", () => {
+    expect(v.nav.capitalisedNoi).toBeCloseTo(noi * K, 2); // 6,194,767
+    expect(v.nav.propertyValue).toBeCloseTo((noi * K) / 0.0525, 0); // 117,995,562
+    expect(v.nav.netAssetValue).toBeCloseTo((noi / 0.0525 + netOther) * K, 0); // 98,380,354
+    expect(v.nav.perShare).toBeCloseTo(navAt(0.0525), 8); // $103.46
+    expect(v.nav.perShare).toBeCloseTo(103.4589, 3); // 108.42 on next year's NOI, grown 4%
     expect(v.nav.bridge.reduce((sum, line) => sum + line.amount, 0)).toBeCloseTo(v.nav.netAssetValue!, 0);
     expect(v.navRange.low).toBeCloseTo(navAt(0.0575), 8); // $97.20
     expect(v.navRange.high).toBeCloseTo(navAt(0.0475), 8); // $122.01
@@ -136,8 +137,8 @@ describe("PLD: FFO, NAV and the Cap rate tab by hand from the 10-K", () => {
     const implied = noi / (125 * (count / K) - netOther);
     expect(v.impliedCapRate).toBeCloseTo(implied, 12);
     expect(v.impliedCapRate).toBeCloseTo(0.04473, 5);
-    // NAV at the implied cap rate with no growth is the price.
-    expect(navAt(implied, 0)).toBeCloseTo(125, 8);
+    // NAV at the implied cap rate is the price: one basis.
+    expect(navAt(implied)).toBeCloseTo(125, 8);
   });
 
   it("computes the multiples and the drivers a regression reads", () => {
@@ -168,7 +169,8 @@ describe("PLD: FFO, NAV and the Cap rate tab by hand from the 10-K", () => {
     const c = v.capRate;
     expect(c.byCapRate.map((cell) => cell.capRate)).toEqual([0.0475, 0.05, 0.0525, 0.055, 0.0575].map((rate) => expect.closeTo(rate, 12)));
     c.byCapRate.forEach((cell) => expect(cell.perShare).toBeCloseTo(navAt(cell.capRate), 8));
-    expect(c.grid.growths).toEqual([0.03, 0.04, 0.05].map((g) => expect.closeTo(g, 12)));
+    // Rows: in-place NOI, and in-place moved by the type's year of growth (4%) either way.
+    expect(c.grid.growths).toEqual([-0.04, 0, 0.04].map((g) => expect.closeTo(g, 12)));
     c.grid.growths.forEach((g, i) => c.grid.capRates.forEach((cap, j) => expect(c.grid.perShare[i]![j]).toBeCloseTo(navAt(cap, g), 8)));
     expect(c.leverage.netDebtToEbitda).toBeCloseTo((debt - cash) / 6_983_892, 12); // 4.9x
     expect(c.leverage.debtToGrossAssets).toBeCloseTo(debt / (totalAssets + h.accumulatedDepreciation), 12); // 30.9%
@@ -222,7 +224,7 @@ describe("SPG: FFO, NAV and the Cap rate tab by hand from the 10-K", () => {
   const otherLiabilities = 33_901_073 - debt; // 5,470,898
   const otherNci = 1_263_819 + 233_306 - h.unitsAtBook; // noncontrolling + temporary equity − OP units → 612,212
   const netOther = h.development + cash + otherAssets - debt - otherLiabilities - h.preferred - otherNci;
-  const navAt = (cap: number, growth = 0.025) => ((noi * (1 + growth)) / cap + netOther) / (count / K);
+  const navAt = (cap: number, growth = 0) => ((noi * (1 + growth)) / cap + netOther) / (count / K);
 
   it("starts from the retail type", () => {
     expect(defaults.settings).toMatchObject({ subtype: "retail", lead: "nav", capRate: 0.065, noiGrowth: 0.025, recurringCapexShare: 0.12 });
@@ -254,7 +256,7 @@ describe("SPG: FFO, NAV and the Cap rate tab by hand from the 10-K", () => {
     expect(otherNci).toBe(612_212);
     expect(v.claims).toMatchObject({ developmentAtCost: h.development * K, cash: cash * K, otherAssets: otherAssets * K, otherLiabilities: otherLiabilities * K, preferred: h.preferred * K, otherNoncontrolling: otherNci * K });
     expect(v.nav.perShare).toBeCloseTo(navAt(0.065), 8);
-    expect(v.nav.perShare).toBeCloseTo(142.0359, 3);
+    expect(v.nav.perShare).toBeCloseTo(137.0734, 3); // on in-place NOI (142.04 on next year's, grown 2.5%)
     expect(v.impliedCapRate).toBeCloseTo(noi / (180 * (count / K) - netOther), 12); // 5.34%
     expect(v.multiples.priceToFfo).toBeCloseTo(180 / 12.34, 10); // 14.6x on the reported $12.34 (17.6x on ours)
     expect(v.multiples.dividendYield).toBeCloseTo(8.55 / 180, 12);

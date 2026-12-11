@@ -1,7 +1,7 @@
 // =============================================================================
 // THE REIT SPEC
 // A real estate investment trust is valued on its net asset value (runbook
-// section 9, "REITs"): next year's NOI at a cap rate, plus development, cash
+// section 9, "REITs"): in-place NOI at a cap rate, plus development, cash
 // and other assets at book, less debt, other liabilities, preferred and other
 // noncontrolling interests, per share and operating partnership unit. Beside
 // it: P/FFO, P/AFFO, EV/EBITDA, P/NAV and the implied cap rate against peers,
@@ -89,8 +89,8 @@ export interface SubtypeDefaults {
  */
 export const SUBTYPES: Record<ReitSubtype, SubtypeDefaults> = {
   industrial: { label: "Industrial", capRate: 0.0525, noiGrowth: 0.04, recurringCapexShare: 0.08, lead: "nav", navApplies: true, note: "Warehouses on leases of five to seven years, re-let at market: NAV at a cap rate is how the market prices them." },
-  multifamily: { label: "Multi-family residential", capRate: 0.05, noiGrowth: 0.03, recurringCapexShare: 0.1, lead: "nav", navApplies: true, note: "Apartments re-let every year or so: NOI follows market rents quickly, so a cap rate on next year's NOI carries most of the value." },
-  singleFamily: { label: "Single-family residential", capRate: 0.0525, noiGrowth: 0.035, recurringCapexShare: 0.1, lead: "nav", navApplies: true, note: "Rented houses: valued as apartments are, at a cap rate on next year's NOI." },
+  multifamily: { label: "Multi-family residential", capRate: 0.05, noiGrowth: 0.03, recurringCapexShare: 0.1, lead: "nav", navApplies: true, note: "Apartments re-let every year or so: NOI follows market rents quickly, so a cap rate on in-place NOI carries most of the value." },
+  singleFamily: { label: "Single-family residential", capRate: 0.0525, noiGrowth: 0.035, recurringCapexShare: 0.1, lead: "nav", navApplies: true, note: "Rented houses: valued as apartments are, at a cap rate on in-place NOI." },
   selfStorage: { label: "Self-storage", capRate: 0.055, noiGrowth: 0.03, recurringCapexShare: 0.05, lead: "nav", navApplies: true, note: "Monthly leases and little upkeep: recurring capital expenditure is the lowest of the property types." },
   retail: { label: "Retail", capRate: 0.065, noiGrowth: 0.025, recurringCapexShare: 0.12, lead: "nav", navApplies: true, note: "Malls and shopping centres: tenant improvements and leasing costs take a larger share of NOI than most types." },
   netLease: { label: "Net lease", capRate: 0.0675, noiGrowth: 0.015, recurringCapexShare: 0.02, lead: "nav", navApplies: true, note: "Single tenants on long leases who pay the property's costs: growth is the leases' escalators, capital expenditure the tenant's." },
@@ -98,7 +98,7 @@ export const SUBTYPES: Record<ReitSubtype, SubtypeDefaults> = {
   office: { label: "Office", capRate: 0.075, noiGrowth: 0.01, recurringCapexShare: 0.2, lead: "nav", navApplies: true, note: "Office leases cost most to renew (tenant improvements, commissions), so a fifth of NOI goes back into the buildings." },
   hotel: { label: "Hotel and resort", capRate: 0.08, noiGrowth: 0.025, recurringCapexShare: 0.12, lead: "nav", navApplies: true, note: "Hotels earn nightly rates, not rent: NOI moves with travel demand, so the cap rate is the highest of the property types." },
   dataCentre: { label: "Data centre", capRate: 0.0575, noiGrowth: 0.04, recurringCapexShare: 0.12, lead: "evToEbitda", navApplies: true, note: "Data centres sell power and connections as much as space: they trade on EV/EBITDA, with NAV shown beside." },
-  tower: { label: "Telecom tower", capRate: 0.05, noiGrowth: 0.04, recurringCapexShare: 0.12, lead: "evToEbitda", navApplies: true, note: "Towers add tenants at little cost, so value lies in growth a cap rate on next year's NOI does not see: they trade on EV/EBITDA, with NAV shown beside." },
+  tower: { label: "Telecom tower", capRate: 0.05, noiGrowth: 0.04, recurringCapexShare: 0.12, lead: "evToEbitda", navApplies: true, note: "Towers add tenants at little cost, so value lies in growth a cap rate on in-place NOI does not see: they trade on EV/EBITDA, with NAV shown beside." },
   specialized: { label: "Other specialized", capRate: 0.065, noiGrowth: 0.03, recurringCapexShare: 0.12, lead: "evToEbitda", navApplies: true, note: "Iron Mountain is records storage, data centres and a services business (shredding, digital, asset lifecycle), so a NAV on its property NOI misprices it: it trades on EV/EBITDA, as Weyerhaeuser does, with NAV shown beside on its storage NOI (storage rental less facilities costs)." },
   timber: { label: "Timber", capRate: 0.045, noiGrowth: 0.02, recurringCapexShare: 0.12, lead: "evToEbitda", navApplies: false, note: "Timberland earns from harvests and wood products, not rent: it trades on EV/EBITDA. Its NOI is gross profit after depletion, so NAV on it is not meaningful and is not checked against the price." },
   diversified: { label: "Diversified", capRate: 0.065, noiGrowth: 0.025, recurringCapexShare: 0.12, lead: "nav", navApplies: true, note: "Several property types: the starting cap rate is the middle of the range." },
@@ -136,9 +136,9 @@ export function reitSubtype(ticker: string, group: string | null): ReitSubtype {
 export interface ReitSettings {
   subtype: ReitSubtype;
   lead: ReitLead;
-  /** Applied to next year's NOI. */
+  /** Applied to in-place NOI, the basis the peers' implied cap rates are on. */
   capRate: number;
-  /** NOI growth into next year. */
+  /** A year's NOI growth: the Cap rate grid's rows either side of in-place NOI, and the dividend discount's starting growth. */
   noiGrowth: number;
   /** Recurring capital expenditure as a share of NOI, where a filing does not tag it. */
   recurringCapexShare: number;
@@ -537,7 +537,7 @@ export function reitDefaults(company: CompanyFinancials, quote: MarketQuote | nu
   const trailingNoi = trailingOf(read).noiGrowth;
   fieldNotes.noiGrowth = `The ${type.label.toLowerCase()} type's long-run same-store NOI growth, ${pct(type.noiGrowth)}, not the last year's${
     trailingNoi !== null ? ` (${pct(trailingNoi)}, acquisitions and sales included)` : ""
-  }: next year's NOI is the latest twelve months' grown at it.`;
+  }. The NAV capitalises in-place NOI, the basis the peers' implied cap rates are on; this growth sets the Cap rate tab's rows (NAV with in-place NOI a year's growth higher and lower) and the dividend discount's FFO growth.`;
   fieldNotes.recurringCapexShare = finite(read.figures.recurringCapex)
     ? "Recurring capital expenditure is filed, so the filed figure is used and this share is not."
     : `No filing tags recurring capital expenditure: ${pct(type.recurringCapexShare, 0)} of NOI, the ${type.label.toLowerCase()} default (runbook section 9). AFFO is approximate.`;
@@ -568,7 +568,7 @@ export function reitDefaults(company: CompanyFinancials, quote: MarketQuote | nu
 
   notes.push(
     type.lead === "nav"
-      ? `Valued on net asset value: next year's NOI at a cap rate, plus development, cash and other assets at book, less debt, other liabilities, preferred and other noncontrolling interests, per share and operating partnership unit. ${type.note}`
+      ? `Valued on net asset value: in-place NOI at a cap rate (the basis the peers' implied cap rates are on), plus development, cash and other assets at book, less debt, other liabilities, preferred and other noncontrolling interests, per share and operating partnership unit. ${type.note}`
       : `Led by EV/EBITDA against peers (P/AFFO where too few peers have an EV/EBITDA), with net asset value beside. ${type.note}`,
   );
   if (read.period) notes.push(`Figures are the ${read.period.isLtm ? "last twelve months'" : "last fiscal year's"} (${read.period.label}); balances are at ${read.period.date}.`);
@@ -782,7 +782,7 @@ function reitFootballRows(results: ReitResults, context: KindContext, quote: Mar
       id: "nav",
       method: "dcf",
       label: "Net asset value",
-      basis: `Cap rate ${pct(settings.capRate + NAV_RANGE_STEP, 2)} to ${pct(settings.capRate - NAV_RANGE_STEP, 2)} on next year's NOI`,
+      basis: `Cap rate ${pct(settings.capRate + NAV_RANGE_STEP, 2)} to ${pct(settings.capRate - NAV_RANGE_STEP, 2)} on in-place NOI`,
       low: valuation.navRange.low!,
       mid: valuation.nav.perShare,
       high: valuation.navRange.high!,
@@ -911,7 +911,7 @@ function reitMemoFacts(results: ReitResults, company: CompanyFinancials): KindMe
       group: "Valuation",
       label: "Net asset value per share",
       value: perShare(valuation.nav.perShare),
-      source: model("Next year's NOI ÷ cap rate + development, cash and other assets − debt, other liabilities, preferred and other noncontrolling interests, ÷ shares and units"),
+      source: model("In-place NOI ÷ cap rate + development, cash and other assets − debt, other liabilities, preferred and other noncontrolling interests, ÷ shares and units"),
     });
   }
   if (navApplies && finite(valuation.impliedCapRate)) {
@@ -974,7 +974,7 @@ function reitMemoFacts(results: ReitResults, company: CompanyFinancials): KindMe
 
   facts.push(
     { group: "Assumptions", label: "Cap rate", value: pct(settings.capRate, 2) },
-    { group: "Assumptions", label: "NOI growth into next year", value: pct(settings.noiGrowth) },
+    { group: "Assumptions", label: "A year's NOI growth", value: pct(settings.noiGrowth) },
     { group: "Assumptions", label: "Cost of equity", value: pct(settings.costOfEquity, 2) },
   );
   return facts;
@@ -1003,7 +1003,7 @@ export function reitPeerFigures(company: CompanyFinancials, price: number | null
   const read = readReit(company);
   const at = finite(price) && price > 0 ? price : null;
   // P/FFO and the payout on the peer's reported FFO a share where its 10-K gives one, as the company's own are.
-  return { ...reitMultiples(read.figures, trailingOf(read), at, type, value(read.reported.ffoPerShare)) };
+  return { ...reitMultiples(read.figures, trailingOf(read), at, type, { ffoPerShare: value(read.reported.ffoPerShare) }) };
 }
 
 function returnOnEquity(company: CompanyFinancials, results: ReitResults): number | null {

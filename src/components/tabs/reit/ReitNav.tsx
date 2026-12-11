@@ -97,7 +97,7 @@ export function ReitNav() {
 
       <Exhibit
         id="nav-assumptions"
-        title={`A ${percent(settings.capRate, 2)} cap rate on next year's NOI, grown ${percent(settings.noiGrowth)}`}
+        title={`A ${percent(settings.capRate, 2)} cap rate on in-place NOI`}
         description="Figures in blue can be edited; press Enter on one, or type over it. The numbered notes say where each starting value comes from."
         notes={navAssumptions.notes}
         source={`Source: starting values from the property type and the peers' saved figures.${notes.length > 0 ? ` ${notes[0]}` : ""}`}
@@ -107,7 +107,7 @@ export function ReitNav() {
         </div>
       </Exhibit>
 
-      <Exhibit id="nav-build" title={buildTitle} description="Next year's NOI at the cap rate, plus what NOI does not earn at book, less everything that ranks ahead of the common, per share and operating partnership unit." source={modelSource}>
+      <Exhibit id="nav-build" title={buildTitle} description="In-place NOI at the cap rate (the basis the peers' implied cap rates are on), plus what NOI does not earn at book, less everything that ranks ahead of the common, per share and operating partnership unit." source={modelSource}>
         <div className="max-w-[44rem]">
           <Sheet id="nav-build" caption="Net asset value build" unit={moneyUnit()} columns={[{ key: "value", label: results.period?.label ?? "Latest" }]} rows={now.build} previousRows={before?.build} />
         </div>

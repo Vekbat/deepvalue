@@ -69,7 +69,7 @@ export function ReitCapRate() {
       <Exhibit
         id="caprate-grid"
         title={gridTitle}
-        description="Net asset value per share and unit. Rows are NOI growth into next year; columns are the cap rate. The heavier row and column are the assumptions in use, and the reversed cell is the value they give."
+        description="Net asset value per share and unit. Rows are the NOI capitalised: in-place, and in-place moved by a year's growth either way; columns are the cap rate. The heavier row and column are the assumptions in use, and the reversed cell is the value they give."
         source={source}
       >
         {!valuation.nav.ok && (

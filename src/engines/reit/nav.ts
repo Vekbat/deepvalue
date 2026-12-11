@@ -1,10 +1,13 @@
 // =============================================================================
 // NET ASSET VALUE
-// The properties at a capitalisation rate on next year's NOI, plus what the
+// The properties at a capitalisation rate on in-place NOI, plus what the
 // REIT owns besides them at book, less what ranks ahead of the common, per
-// share and operating partnership unit (runbook section 9, "REITs"). Pure.
+// share and operating partnership unit (runbook section 9, "REITs"). The cap
+// rate and the NOI it is applied to are on one basis: peers' implied cap rates
+// are taken on their in-place NOI, so the NAV capitalises in-place NOI too
+// (the last twelve months', or a run rate where the REIT spec says so). Pure.
 //
-//   NAV = NOI × (1 + growth) ÷ cap rate
+//   NAV = in-place NOI ÷ cap rate
 //       + development at cost + cash + other assets at book
 //       − debt at book − other liabilities − preferred at liquidation value
 //       − noncontrolling interests other than the operating partnership's units
@@ -104,8 +107,9 @@ export const netOtherClaims = (claims: NavClaims): number =>
 export interface NavResult {
   ok: boolean;
   reason: string | null;
-  forwardNoi: number | null;
-  /** The operating properties: forward NOI ÷ cap rate. */
+  /** The NOI capitalised: in-place NOI, or it changed by the grid's row. */
+  capitalisedNoi: number | null;
+  /** The operating properties: the NOI capitalised ÷ cap rate. */
   propertyValue: number | null;
   /** Property value plus development, cash and other assets. */
   grossAssetValue: number | null;
@@ -115,18 +119,18 @@ export interface NavResult {
   bridge: BridgeLine[];
 }
 
-const failed = (reason: string): NavResult => ({ ok: false, reason, forwardNoi: null, propertyValue: null, grossAssetValue: null, netAssetValue: null, perShare: null, bridge: [] });
+const failed = (reason: string): NavResult => ({ ok: false, reason, capitalisedNoi: null, propertyValue: null, grossAssetValue: null, netAssetValue: null, perShare: null, bridge: [] });
 
-/** NAV at a cap rate and a year's NOI growth. */
-export function netAssetValue(noi: number | null, claims: NavClaims | null, capRate: number, noiGrowth: number): NavResult {
+/** NAV at a cap rate on in-place NOI; `noiChange` moves the NOI capitalised (the grid's rows), 0 for the NAV itself. */
+export function netAssetValue(noi: number | null, claims: NavClaims | null, capRate: number, noiChange = 0): NavResult {
   if (!claims) return failed("The balance sheet does not give the claims on the properties.");
   if (!finite(noi)) return failed("Net operating income is not filed and cannot be derived.");
   if (noi <= 0) return failed("Net operating income is not positive.");
   if (!(capRate > 0)) return failed("The cap rate must be above zero.");
-  const forwardNoi = noi * (1 + noiGrowth);
-  const propertyValue = forwardNoi / capRate;
+  const capitalisedNoi = noi * (1 + noiChange);
+  const propertyValue = capitalisedNoi / capRate;
   const bridge: BridgeLine[] = [
-    { id: "propertyValue", label: "Operating properties: next year's NOI ÷ cap rate", amount: propertyValue },
+    { id: "propertyValue", label: "Operating properties: in-place NOI ÷ cap rate", amount: propertyValue },
     { id: "developmentAtCost", label: "Development at cost", amount: claims.developmentAtCost },
     { id: "cash", label: "Cash", amount: claims.cash },
     { id: "otherAssets", label: "Other assets at book", amount: claims.otherAssets },
@@ -137,11 +141,11 @@ export function netAssetValue(noi: number | null, claims: NavClaims | null, capR
   ];
   const grossAssetValue = propertyValue + claims.developmentAtCost + claims.cash + claims.otherAssets;
   const nav = propertyValue + netOtherClaims(claims);
-  return { ok: true, reason: null, forwardNoi, propertyValue, grossAssetValue, netAssetValue: nav, perShare: nav / claims.sharesAndUnits, bridge };
+  return { ok: true, reason: null, capitalisedNoi, propertyValue, grossAssetValue, netAssetValue: nav, perShare: nav / claims.sharesAndUnits, bridge };
 }
 
 /**
- * The cap rate the price implies on in-place NOI (the last twelve months'): NOI ÷ (market value of the shares and
+ * The cap rate the price implies on in-place NOI (the NOI the NAV capitalises): NOI ÷ (market value of the shares and
  * units − everything but the operating properties, net). Null when the price leaves nothing for the properties.
  */
 export function impliedCapRate(noi: number | null, claims: NavClaims | null, price: number | null): number | null {
@@ -152,15 +156,16 @@ export function impliedCapRate(noi: number | null, claims: NavClaims | null, pri
 
 export interface NavGrid {
   capRates: number[];
+  /** The NOI capitalised against in-place: a year's NOI growth either side of it, and in-place (0) between. */
   growths: number[];
-  /** perShare[i][j]: NAV per share at growths[i] and capRates[j]. */
+  /** perShare[i][j]: NAV per share at in-place NOI changed by growths[i], and capRates[j]. */
   perShare: (number | null)[][];
 }
 
 /** Steps either side of a centre: centre − n·step … centre + n·step. */
 export const stepsAround = (centre: number, step: number, n: number): number[] => Array.from({ length: 2 * n + 1 }, (_, i) => centre + (i - n) * step);
 
-/** NAV per share across cap rates (columns) and NOI growth (rows). */
+/** NAV per share across cap rates (columns) and the NOI capitalised against in-place (rows). */
 export function navGrid(noi: number | null, claims: NavClaims | null, capRates: number[], growths: number[]): NavGrid {
   return {
     capRates,
