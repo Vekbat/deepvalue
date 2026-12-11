@@ -73,6 +73,9 @@ describe("Debt as the balance sheet states it: O, KIM, EQIX, VMRK", () => {
     expect(values["2025-12-31"]! + 516.8 * M).toBeCloseTo(28_794.7 * M, -4);
   });
 
+  it("adds KIM's mortgages payable to its notes", () => {
+    expect(debt("KIM", [at("us-gaap:NotesPayable", 7_718.7), at("us-gaap:SecuredDebt", 467.2), at("us-gaap:LongTermDebt", 7_718.7)])["2025-12-31"]).toBeCloseTo(8_185.9 * M, -4);
+  });
 
 
 

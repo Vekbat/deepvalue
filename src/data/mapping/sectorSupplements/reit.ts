@@ -334,6 +334,8 @@ export const REIT_SUPPLEMENTS: SupplementRule[] = [
     read("us-gaap:CommercialPaper", undefined, { sign: -1 }),
   ], "replace", "Notes payable, term loans, mortgages payable, revolving credit facility and commercial paper (commercial paper apart)",
     "Realty Income's balance sheet states its debt in four lines and no total: notes payable 25,031.9m, term loans 1,701.6m, mortgages payable 37.8m, revolving credit facility and commercial paper 2,023.4m (28,794.7m). The company facts' long-term debt is the notes alone; their short-term debt is the commercial paper (516.8m), which is inside the revolving line"),
+  debtRule("KIM", [read("us-gaap:NotesPayable"), read("us-gaap:SecuredDebt")], "replace", "Notes payable and mortgages payable",
+    "Kimco's balance sheet states its debt in two lines: notes payable 7,718.7m and mortgages payable 467.2m (8,185.9m). The company facts' long-term debt is the notes alone"),
 
   // ── Base lines the company facts leave out or misstate ─────────────────────────────────────────────────────────
   {
