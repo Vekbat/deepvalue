@@ -1042,7 +1042,7 @@
       "name": "Ford Motor",
       "period": "LTM Sep 2026",
       "evEbitda": 5.35,
-      "exArm": "without Ford Credit, split the same way: EV 22,957 million = its shares at the saved price (11.79 × 3993.2 million diluted) + net debt and other claims -862 (Ford Motor's own debt and cash, without Ford Credit's, as the comparables take them) − Ford Credit at 1.60x its equity of 14,538 million (StockholdersEquity, 10-Q 0000038009-26-000095; justified (ROE 15.2% − g 2.5%) ÷ (ke 9.29% − g) = 1.88x, held within 0.8–1.6x; ROE the median of its last five fiscal years' net income over average equity, 2021 32.4%, 2022 16.4%, 2023 10.5%, 2024 9.3%, 2025 15.2% [2021: 4,521 (NetIncomeLoss, 10-K 0000038009-24-000016) over 15,567 and 12,376 (StockholdersEquity, 10-K 0000038009-23-000013); 2022: 1,989 (NetIncomeLoss, 10-K 0000038009-25-000007) over 12,376 and 11,877 (StockholdersEquity, 10-K 0000038009-26-000010); 2023: 1,324 (NetIncomeLoss, 10-K 0000038009-26-000010) over 11,877 and 13,389 (StockholdersEquity, 10-K 0000038009-26-000010); 2024: 1,256 (NetIncomeLoss, 10-K 0000038009-26-000010) over 13,389 and 13,757 (StockholdersEquity, 10-Q 0000038009-26-000095); 2025: 2,175 (NetIncomeLoss, 10-K 0000038009-26-000010) over 13,757 and 14,804 (StockholdersEquity, 10-Q 0000038009-26-000095)]; ke and g F's own DCF's); over EBITDA 4,293 million = F's EBITDA as the models use it 10,148 million less Ford Credit's pre-tax income 3,044 [2,557 (IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest, 10-K 0000038009-26-000010) + 2,343 (IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest, 10-Q 0000038009-26-000095) − 1,856 (IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest, 10-Q 0000038009-26-000095)] and depreciation 2,811 [2,522 (OperatingLeasesIncomeStatementDepreciationExpenseOnPropertySubjectToOrHeldForLease, 10-K 0000038009-26-000010) + 2,123 (OperatingLeasesIncomeStatementDepreciationExpenseOnPropertySubjectToOrHeldForLease, 10-Q 0000038009-26-000095) − 1,834 (OperatingLeasesIncomeStatementDepreciationExpenseOnPropertySubjectToOrHeldForLease, 10-Q 0000038009-26-000095)], the twelve months to 2026-09-30"
+      "exArm": "without Ford Credit, split the same way: EV 22,957 million = its shares at the saved price (11.79 × 3993.2 million diluted) + net debt and other claims -862 (Ford Motor's own debt and cash, without Ford Credit's, as the comparables take them) − Ford Credit at 1.60x its equity of 14,538 million (StockholdersEquity, 10-Q 0000038009-26-000095; justified (ROE 15.2% − g 2.5%) ÷ (ke 9.29% − g) = 1.88x, held at the 1.6x ceiling; ROE the median of its last five fiscal years' net income over average equity, 2021 32.4%, 2022 16.4%, 2023 10.5%, 2024 9.3%, 2025 15.2% [2021: 4,521 (NetIncomeLoss, 10-K 0000038009-24-000016) over 15,567 and 12,376 (StockholdersEquity, 10-K 0000038009-23-000013); 2022: 1,989 (NetIncomeLoss, 10-K 0000038009-25-000007) over 12,376 and 11,877 (StockholdersEquity, 10-K 0000038009-26-000010); 2023: 1,324 (NetIncomeLoss, 10-K 0000038009-26-000010) over 11,877 and 13,389 (StockholdersEquity, 10-K 0000038009-26-000010); 2024: 1,256 (NetIncomeLoss, 10-K 0000038009-26-000010) over 13,389 and 13,757 (StockholdersEquity, 10-Q 0000038009-26-000095); 2025: 2,175 (NetIncomeLoss, 10-K 0000038009-26-000010) over 13,757 and 14,804 (StockholdersEquity, 10-Q 0000038009-26-000095)]; ke and g F's own DCF's); over EBITDA 4,293 million = F's EBITDA as the models use it 10,148 million less Ford Credit's pre-tax income 3,044 [2,557 (IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest, 10-K 0000038009-26-000010) + 2,343 (IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest, 10-Q 0000038009-26-000095) − 1,856 (IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest, 10-Q 0000038009-26-000095)] and depreciation 2,811 [2,522 (OperatingLeasesIncomeStatementDepreciationExpenseOnPropertySubjectToOrHeldForLease, 10-K 0000038009-26-000010) + 2,123 (OperatingLeasesIncomeStatementDepreciationExpenseOnPropertySubjectToOrHeldForLease, 10-Q 0000038009-26-000095) − 1,834 (OperatingLeasesIncomeStatementDepreciationExpenseOnPropertySubjectToOrHeldForLease, 10-Q 0000038009-26-000095)], the twelve months to 2026-09-30"
      }
     ],
     "excluded": [
@@ -1752,7 +1752,31 @@
     "minority": null,
     "preferred": null
    },
-   "oneOffs": []
+   "oneOffs": [],
+   "plantNotes": [
+    {
+     "kind": "acquisition",
+     "words": "wind and solar projects Ameren Missouri bought rather than built, about $500 million for Atchison in 2021 and $1 billion for three solar projects in 2024, regulated plant all the same",
+     "sources": [
+      {
+       "quote": "In January 2021, Ameren Missouri acquired a 300-MW wind generation project located in northwestern Missouri. As of June 30, 2021, Ameren Missouri had placed the project in service as the Atchison Renewable Energy Center. The purchase price of the energy center was approximately $500 million",
+       "cik": "0001002910",
+       "form": "10-K",
+       "filed": "2022-02-23",
+       "accession": "0001002910-22-000038",
+       "document": "aee-20211231.htm"
+      },
+      {
+       "quote": "Ameren Missouri acquired the Cass County, Boomtown, and Huck Finn solar projects in June 2024, September 2024, and October 2024, respectively, and placed the assets of the projects, totaling $1 billion, in service in December 2024.",
+       "cik": "0001002910",
+       "form": "10-K",
+       "filed": "2025-02-18",
+       "accession": "0001002910-25-000055",
+       "document": "aee-20241231.htm"
+      }
+     ]
+    }
+   ]
   },
   "AEP": {
    "ticker": "AEP",
@@ -1995,8 +2019,63 @@
      "filed": "2023-02-23",
      "accession": "0000004904-23-000011",
      "document": "aep-20221231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2022-12-31",
+     "label": "Impairment of the Flat Ridge 2 investment",
+     "basis": "pre-tax",
+     "stated": -186000000,
+     "terms": [
+      "− $186 million"
+     ],
+     "quote": [
+      "recorded a pretax other than temporary impairment charge of $186 million in Equity Earnings (Losses) of Unconsolidated Subsidiaries"
+     ],
+     "cik": "0000004904",
+     "form": "10-K",
+     "filed": "2023-02-23",
+     "accession": "0000004904-23-000011",
+     "document": "aep-20221231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2023-12-31",
+     "label": "ENEC regulatory asset write-off",
+     "basis": "pre-tax",
+     "stated": -222000000,
+     "terms": [
+      "− $222 million"
+     ],
+     "quote": [
+      "resulted in a December 2023 write-off of $222 million ($127 million attributable to APCo and $95 million attributable to WPCo) of under-recovered ENEC regulatory assets"
+     ],
+     "cik": "0000004904",
+     "form": "10-K",
+     "filed": "2024-02-26",
+     "accession": "0000004904-24-000020",
+     "document": "aep-20231231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2023-12-31",
+     "label": "Impairment of the NMRD investment",
+     "basis": "pre-tax",
+     "stated": -19000000,
+     "terms": [
+      "− $19 million"
+     ],
+     "quote": [
+      "a $19 million impairment of AEP’s investment in NMRD in 2023"
+     ],
+     "cik": "0000004904",
+     "form": "10-K",
+     "filed": "2025-02-13",
+     "accession": "0000004904-25-000027",
+     "document": "aep-20241231.htm"
     }
-   ]
+   ],
+   "plantNotes": []
   },
   "ATO": {
    "ticker": "ATO",
@@ -2279,7 +2358,8 @@
     "minority": null,
     "preferred": null
    },
-   "oneOffs": []
+   "oneOffs": [],
+   "plantNotes": []
   },
   "AWK": {
    "ticker": "AWK",
@@ -2656,6 +2736,54 @@
      "accession": "0001410636-22-000048",
      "document": "awk-20211231.htm"
     }
+   ],
+   "plantNotes": [
+    {
+     "kind": "acquisition",
+     "words": "water and wastewater systems bought each year, $1,024 million of purchase price over 2021 to 2025 ($112, $335, $77, $417 and $83 million), regulated plant all the same",
+     "sources": [
+      {
+       "quote": "During 2021, the Company closed on 23 acquisitions of various regulated water and wastewater systems for a total aggregate purchase price of $112 million.",
+       "cik": "0001410636",
+       "form": "10-K",
+       "filed": "2023-02-15",
+       "accession": "0001410636-23-000020",
+       "document": "awk-20221231.htm"
+      },
+      {
+       "quote": "During 2022, the Company closed on 26 acquisitions of various regulated water and wastewater systems for a total aggregate purchase price of $335 million",
+       "cik": "0001410636",
+       "form": "10-K",
+       "filed": "2023-02-15",
+       "accession": "0001410636-23-000020",
+       "document": "awk-20221231.htm"
+      },
+      {
+       "quote": "During 2023, the Company closed on 23 acquisitions of various regulated water and wastewater systems for a total aggregate purchase price of $77 million",
+       "cik": "0001410636",
+       "form": "10-K",
+       "filed": "2025-02-19",
+       "accession": "0001410636-25-000022",
+       "document": "awk-20241231.htm"
+      },
+      {
+       "quote": "During 2024, the Company closed on 13 acquisitions of various regulated water and wastewater systems for a total aggregate purchase price of $417 million",
+       "cik": "0001410636",
+       "form": "10-K",
+       "filed": "2026-02-18",
+       "accession": "0001410636-26-000034",
+       "document": "awk-20251231.htm"
+      },
+      {
+       "quote": "During 2025, the Company closed on 18 acquisitions of various regulated water and wastewater systems for a total aggregate purchase price of $83 million",
+       "cik": "0001410636",
+       "form": "10-K",
+       "filed": "2026-02-18",
+       "accession": "0001410636-26-000034",
+       "document": "awk-20251231.htm"
+      }
+     ]
+    }
    ]
   },
   "CMS": {
@@ -2930,6 +3058,24 @@
      "document": "cms-20211231.htm"
     },
     {
+     "window": "year",
+     "end": "2022-12-31",
+     "label": "Early separation program",
+     "basis": "after tax",
+     "stated": -8000000,
+     "terms": [
+      "− $8 million"
+     ],
+     "quote": [
+      "CMS Energy and Consumers recorded an after-tax charge of $8 million related to the program, under which more than 170 employees accepted and were approved for early separation."
+     ],
+     "cik": "0000811156",
+     "form": "10-K",
+     "filed": "2023-02-09",
+     "accession": "0000811156-23-000014",
+     "document": "cms-20221231.htm"
+    },
+    {
      "window": "year to date",
      "end": "2026-09-30",
      "label": "NorthStar impairment, disposal and exit costs",
@@ -2948,6 +3094,36 @@
      "filed": "2026-10-27",
      "accession": "0000811156-26-000032",
      "document": "cms-20260930.htm"
+    }
+   ],
+   "plantNotes": [
+    {
+     "kind": "acquisition",
+     "words": "the Covert Generating Station, which Consumers bought in 2023 for $810 million, regulated plant all the same",
+     "sources": [
+      {
+       "quote": "In May 2023, Consumers purchased the Covert Generating Station, a natural gas-fueled generating facility with 1,200 MW of nameplate capacity in Van Buren County, Michigan for $810 million.",
+       "cik": "0000811156",
+       "form": "10-K",
+       "filed": "2024-02-08",
+       "accession": "0000811156-24-000044",
+       "document": "cms-20231231.htm"
+      }
+     ]
+    },
+    {
+     "kind": "non-regulated",
+     "words": "NorthStar Clean Energy, an independent power producer outside rate regulation",
+     "sources": [
+      {
+       "quote": "NorthStar Clean Energy, primarily a domestic independent power producer and marketer",
+       "cik": "0000811156",
+       "form": "10-K",
+       "filed": "2026-02-10",
+       "accession": "0000811156-26-000004",
+       "document": "cms-20251231.htm"
+      }
+     ]
     }
    ]
   },
@@ -3234,6 +3410,24 @@
     },
     {
      "window": "year",
+     "end": "2021-12-31",
+     "label": "Loss on selling Energy Transfer securities",
+     "basis": "pre-tax",
+     "stated": -122000000,
+     "terms": [
+      "− $122 million"
+     ],
+     "quote": [
+      "a net loss of $122 million in December 2021 on the sale of Energy Transfer equity securities"
+     ],
+     "cik": "0001130310",
+     "form": "10-K",
+     "filed": "2024-02-20",
+     "accession": "0001130310-24-000010",
+     "document": "cnp-20231231.htm"
+    },
+    {
+     "window": "year",
      "end": "2022-12-31",
      "label": "Gain on selling Arkansas and Oklahoma gas",
      "basis": "pre-tax",
@@ -3249,6 +3443,58 @@
      "filed": "2025-02-20",
      "accession": "0001130310-25-000040",
      "document": "cnp-20241231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2022-12-31",
+     "label": "Gain on selling Energy Transfer securities",
+     "basis": "pre-tax",
+     "stated": 86000000,
+     "terms": [
+      "+ $86 million"
+     ],
+     "quote": [
+      "a pre-tax net gain of $86 million on the sale of Energy Transfer equity securities in 2022"
+     ],
+     "cik": "0001130310",
+     "form": "10-K",
+     "filed": "2025-02-20",
+     "accession": "0001130310-25-000040",
+     "document": "cnp-20241231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2023-12-31",
+     "label": "Loss on selling Energy Systems Group",
+     "basis": "pre-tax",
+     "stated": -13000000,
+     "terms": [
+      "− $13 million"
+     ],
+     "quote": [
+      "reflected in the pre-tax loss on sale of $13 million based on the actual sale proceeds received at closing on June 30, 2023."
+     ],
+     "cik": "0001130310",
+     "form": "10-K",
+     "filed": "2024-02-20",
+     "accession": "0001130310-24-000010",
+     "document": "cnp-20231231.htm"
+    }
+   ],
+   "plantNotes": [
+    {
+     "kind": "acquisition",
+     "words": "Posey Solar, which SIGECO bought in 2025 for about $357 million, regulated plant all the same",
+     "sources": [
+      {
+       "quote": "On March 7, 2025, SIGECO completed the acquisition of Posey Solar from Arevon for a purchase price of approximately $357 million.",
+       "cik": "0001130310",
+       "form": "10-K",
+       "filed": "2026-02-19",
+       "accession": "0001130310-26-000008",
+       "document": "cnp-20251231.htm"
+      }
+     ]
     }
    ]
   },
@@ -3495,6 +3741,24 @@
     },
     {
      "window": "year",
+     "end": "2021-12-31",
+     "label": "Loss on selling non-wholly-owned solar",
+     "basis": "after tax",
+     "stated": -176000000,
+     "terms": [
+      "− $176 million"
+     ],
+     "quote": [
+      "In December 2021, the transaction closed and Dominion Energy recorded a loss of $229 million ($176 million after-tax) in losses (gains) on sales of assets"
+     ],
+     "cik": "0000715957",
+     "form": "10-K",
+     "filed": "2023-02-21",
+     "accession": "0000950170-23-003287",
+     "document": "d-20221231.htm"
+    },
+    {
+     "window": "year",
      "end": "2022-12-31",
      "label": "Impairment of nonregulated solar",
      "basis": "after tax",
@@ -3567,6 +3831,24 @@
     },
     {
      "window": "year",
+     "end": "2022-12-31",
+     "label": "Gain on a sale of assets",
+     "basis": "after tax",
+     "stated": 99000000,
+     "terms": [
+      "+ $99 million"
+     ],
+     "quote": [
+      "In the fourth quarter of 2022, Dominion Energy recorded a gain of $133 million ($99 million after-tax), presented in losses (gains) on sales of assets"
+     ],
+     "cik": "0000715957",
+     "form": "10-K",
+     "filed": "2025-02-27",
+     "accession": "0000950170-25-028387",
+     "document": "d-20241231.htm"
+    },
+    {
+     "window": "year",
      "end": "2023-12-31",
      "label": "Questar Gas sale charge, with goodwill",
      "basis": "after tax",
@@ -3602,6 +3884,222 @@
      "document": "d-20251231.htm"
     },
     {
+     "window": "year",
+     "end": "2023-12-31",
+     "label": "Impairment of a corporate office building",
+     "basis": "after tax",
+     "stated": -69000000,
+     "terms": [
+      "− $69 million"
+     ],
+     "quote": [
+      "In 2023, Dominion Energy recorded a charge of $93 million ($69 million after-tax) in impairment of assets and other charges"
+     ],
+     "cik": "0000715957",
+     "form": "10-K",
+     "filed": "2026-02-23",
+     "accession": "0001193125-26-063120",
+     "document": "d-20251231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2023-12-31",
+     "label": "CVOW easement not recovered",
+     "basis": "after tax",
+     "stated": -49000000,
+     "terms": [
+      "− $49 million"
+     ],
+     "quote": [
+      "recorded a charge of $65 million ($49 million after-tax) within impairment of assets and other charges"
+     ],
+     "cik": "0000715957",
+     "form": "10-K",
+     "filed": "2026-02-23",
+     "accession": "0001193125-26-063120",
+     "document": "d-20251231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2023-12-31",
+     "label": "Write-off of deferred rider amounts",
+     "basis": "after tax",
+     "stated": -27000000,
+     "terms": [
+      "− $27 million"
+     ],
+     "quote": [
+      "A $36 million ($27 million after-tax) charge for the write-off of certain previously deferred amounts related to the cessation of certain riders"
+     ],
+     "cik": "0000715957",
+     "form": "10-K",
+     "filed": "2026-02-23",
+     "accession": "0001193125-26-063120",
+     "document": "d-20251231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2023-12-31",
+     "label": "Impairment at Align RNG",
+     "basis": "after tax",
+     "stated": -26000000,
+     "terms": [
+      "− $26 million"
+     ],
+     "quote": [
+      "A $35 million ($26 million after-tax) decrease from Dominion Energy’s share of an impairment of certain property, plant and equipment at Align RNG"
+     ],
+     "cik": "0000715957",
+     "form": "10-K",
+     "filed": "2026-02-23",
+     "accession": "0001193125-26-063120",
+     "document": "d-20251231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2023-12-31",
+     "label": "Abandoned regulated solar and other",
+     "basis": "after tax",
+     "stated": -19000000,
+     "terms": [
+      "− $19 million"
+     ],
+     "quote": [
+      "A $25 million ($19 million after-tax) charge associated with the abandonment of certain regulated solar generation and other facilities"
+     ],
+     "cik": "0000715957",
+     "form": "10-K",
+     "filed": "2026-02-23",
+     "accession": "0001193125-26-063120",
+     "document": "d-20251231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2024-12-31",
+     "label": "Loss on selling East Ohio",
+     "basis": "after tax",
+     "stated": -108000000,
+     "terms": [
+      "− $108 million"
+     ],
+     "quote": [
+      "a $108 million after-tax loss on the closing of the East Ohi"
+     ],
+     "cik": "0000715957",
+     "form": "10-K",
+     "filed": "2026-02-23",
+     "accession": "0001193125-26-063120",
+     "document": "d-20251231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2024-12-31",
+     "label": "Questar Gas sale charge, with goodwill",
+     "basis": "after tax",
+     "stated": -78000000,
+     "terms": [
+      "− $78 million after-tax"
+     ],
+     "quote": [
+      "Dominion Energy recorded an additional charge of $78 million ($78 million after-tax), including amounts associated with an impairment of goodwill, in the first quarter of 2024."
+     ],
+     "cik": "0000715957",
+     "form": "10-K",
+     "filed": "2026-02-23",
+     "accession": "0001193125-26-063120",
+     "document": "d-20251231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2024-12-31",
+     "label": "CVOW costs not recoverable from customers",
+     "basis": "after tax",
+     "stated": -77000000,
+     "terms": [
+      "− $77 million"
+     ],
+     "quote": [
+      "In the fourth quarter of 2024, Dominion Energy recorded a net $103 million ($77 million after-tax) charge"
+     ],
+     "cik": "0000715957",
+     "form": "10-K",
+     "filed": "2026-02-23",
+     "accession": "0001193125-26-063120",
+     "document": "d-20251231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2024-12-31",
+     "label": "Impairment of renewable natural gas",
+     "basis": "after tax",
+     "stated": -46000000,
+     "terms": [
+      "− $46 million"
+     ],
+     "quote": [
+      "$60 million ($46 million after-tax) of charges for the impairment of certain nonregulated renewable natural gas facilities"
+     ],
+     "cik": "0000715957",
+     "form": "10-K",
+     "filed": "2026-02-23",
+     "accession": "0001193125-26-063120",
+     "document": "d-20251231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2024-12-31",
+     "label": "Write-off of early-stage development costs",
+     "basis": "after tax",
+     "stated": -22000000,
+     "terms": [
+      "− $22 million"
+     ],
+     "quote": [
+      "A $30 million ($22 million after-tax) charge related to the write-off of certain early-stage development costs"
+     ],
+     "cik": "0000715957",
+     "form": "10-K",
+     "filed": "2026-02-23",
+     "accession": "0001193125-26-063120",
+     "document": "d-20251231.htm"
+    },
+    {
+     "window": "year to date",
+     "end": "2025-09-30",
+     "label": "CVOW costs not recoverable from customers",
+     "basis": "after tax",
+     "stated": -84000000,
+     "terms": [
+      "− $84 million"
+     ],
+     "quote": [
+      "A $112 million ($84 million after-tax) charge for Virginia Power’s share of costs not expected to be recovered from customers on the CVOW Commercial Project"
+     ],
+     "cik": "0000715957",
+     "form": "10-Q",
+     "filed": "2026-10-30",
+     "accession": "0001193125-26-440697",
+     "document": "d-20260930.htm"
+    },
+    {
+     "window": "year",
+     "end": "2025-12-31",
+     "label": "CVOW costs not recoverable from customers",
+     "basis": "after tax",
+     "stated": -192000000,
+     "terms": [
+      "− $192 million"
+     ],
+     "quote": [
+      "$258 million ($192 million after-tax) of charges for Virginia Power’s share of costs not expected to be recovered from customers on the CVOW Commercial Project"
+     ],
+     "cik": "0000715957",
+     "form": "10-K",
+     "filed": "2026-02-23",
+     "accession": "0001193125-26-063120",
+     "document": "d-20251231.htm"
+    },
+    {
      "window": "year to date",
      "end": "2026-09-30",
      "label": "Impairment of renewable natural gas",
@@ -3618,6 +4116,94 @@
      "filed": "2026-10-30",
      "accession": "0001193125-26-440697",
      "document": "d-20260930.htm"
+    },
+    {
+     "window": "year to date",
+     "end": "2026-09-30",
+     "label": "Impairment on facilities held for sale",
+     "basis": "after tax",
+     "stated": -60000000,
+     "terms": [
+      "− $60 million"
+     ],
+     "quote": [
+      "Dominion Energy recorded an impairment charge of $78 million ($60 million after-tax) in impairment of assets and other charges (benefits) in its Consolidated Statement of Income (reflected in the Corporate and Other segment) in the first quarter of 2026"
+     ],
+     "cik": "0000715957",
+     "form": "10-Q",
+     "filed": "2026-10-30",
+     "accession": "0001193125-26-440697",
+     "document": "d-20260930.htm"
+    },
+    {
+     "window": "year to date",
+     "end": "2026-09-30",
+     "label": "CVOW costs not recoverable from customers",
+     "basis": "after tax",
+     "stated": -48000000,
+     "terms": [
+      "− $48 million"
+     ],
+     "quote": [
+      "$65 million ($48 million after-tax) net charges for Virginia Power’s share of costs not expected to be recovered from customers on the CVOW Commercial Project"
+     ],
+     "cik": "0000715957",
+     "form": "10-Q",
+     "filed": "2026-10-30",
+     "accession": "0001193125-26-440697",
+     "document": "d-20260930.htm"
+    },
+    {
+     "window": "year to date",
+     "end": "2026-09-30",
+     "label": "Undergrounding costs disallowed",
+     "basis": "after tax",
+     "stated": -18000000,
+     "terms": [
+      "− $18 million"
+     ],
+     "quote": [
+      "A $24 million ($18 million after-tax) charge for the disallowance of certain strategic undergrounding costs"
+     ],
+     "cik": "0000715957",
+     "form": "10-Q",
+     "filed": "2026-10-30",
+     "accession": "0001193125-26-440697",
+     "document": "d-20260930.htm"
+    },
+    {
+     "window": "year to date",
+     "end": "2026-09-30",
+     "label": "Renewable gas supply contracts ended",
+     "basis": "after tax",
+     "stated": -11000000,
+     "terms": [
+      "− $11 million"
+     ],
+     "quote": [
+      "A $14 million ($11 million after-tax) charge for the termination of certain supply contracts associated with renewable natural gas operations"
+     ],
+     "cik": "0000715957",
+     "form": "10-Q",
+     "filed": "2026-10-30",
+     "accession": "0001193125-26-440697",
+     "document": "d-20260930.htm"
+    }
+   ],
+   "plantNotes": [
+    {
+     "kind": "non-regulated",
+     "words": "Contracted Energy, Millstone and the nonregulated renewable fleet, outside rate regulation",
+     "sources": [
+      {
+       "quote": "Contracted Energy derives its earnings primarily from Dominion Energy’s nonregulated generation assets",
+       "cik": "0000715957",
+       "form": "10-K",
+       "filed": "2026-02-23",
+       "accession": "0001193125-26-063120",
+       "document": "d-20251231.htm"
+      }
+     ]
     }
    ]
   },
@@ -3909,7 +4495,8 @@
     "minority": null,
     "preferred": null
    },
-   "oneOffs": []
+   "oneOffs": [],
+   "plantNotes": []
   },
   "DUK": {
    "ticker": "DUK",
@@ -4307,8 +4894,45 @@
      "filed": "2024-02-23",
      "accession": "0001326160-24-000037",
      "document": "duk-20231231.htm"
+    },
+    {
+     "window": "year to date",
+     "end": "2026-09-30",
+     "label": "Legal settlements and regulatory matters",
+     "basis": "after tax",
+     "stated": -189000000,
+     "terms": [
+      "− $189 million"
+     ],
+     "quote": [
+      "EU&I segment income includes an after-tax total amount of $189 million, net of $59 million tax benefit"
+     ],
+     "cik": "0001326160",
+     "form": "10-Q",
+     "filed": "2026-11-05",
+     "accession": "0001326160-26-000051",
+     "document": "duk-20260930.htm"
+    },
+    {
+     "window": "year to date",
+     "end": "2026-09-30",
+     "label": "Gain on selling the Tennessee gas business",
+     "basis": "pre-tax",
+     "stated": 368000000,
+     "terms": [
+      "+ $368 million"
+     ],
+     "quote": [
+      "For the nine months ended September 30, 2026, Duke Energy and Piedmont recorded pretax gains on the sale of $368 million and $652 million, respectively"
+     ],
+     "cik": "0001326160",
+     "form": "10-Q",
+     "filed": "2026-11-05",
+     "accession": "0001326160-26-000051",
+     "document": "duk-20260930.htm"
     }
-   ]
+   ],
+   "plantNotes": []
   },
   "ED": {
    "ticker": "ED",
@@ -4655,8 +5279,27 @@
      "filed": "2024-02-15",
      "accession": "0001047862-24-000012",
      "document": "ed-20231231.htm"
+    },
+    {
+     "window": "year to date",
+     "end": "2026-09-30",
+     "label": "Gain on selling the MVP interest",
+     "basis": "after tax",
+     "stated": 134000000,
+     "terms": [
+      "+ $134 million"
+     ],
+     "quote": [
+      "Con Edison's gain on the sale of the MVP interest was $189 million ($134 million, after tax) for the nine months ended September 30, 2026."
+     ],
+     "cik": "0001047862",
+     "form": "10-Q",
+     "filed": "2026-11-05",
+     "accession": "0001047862-26-000155",
+     "document": "ed-20260930.htm"
     }
-   ]
+   ],
+   "plantNotes": []
   },
   "EIX": {
    "ticker": "EIX",
@@ -5013,6 +5656,24 @@
     },
     {
      "window": "year",
+     "end": "2023-12-31",
+     "label": "Other wildfire claims, net of recoveries",
+     "basis": "after tax",
+     "stated": -25000000,
+     "terms": [
+      "− $25 million"
+     ],
+     "quote": [
+      "Charges of $162 million ($117 million after-tax) recorded in 2024 and $34 million ($25 million after-tax) recorded in 2023 for wildfire claims and related legal expenses, net of expected insurance and regulatory recoveries, related to the Other Wildfire Events."
+     ],
+     "cik": "0000827052",
+     "form": "10-K",
+     "filed": "2025-02-27",
+     "accession": "0000827052-25-000022",
+     "document": "eix-20241231.htm"
+    },
+    {
+     "window": "year",
      "end": "2024-12-31",
      "label": "2017/2018 wildfire claims, net of recoveries",
      "basis": "after tax",
@@ -5028,6 +5689,42 @@
      "filed": "2025-02-27",
      "accession": "0000827052-25-000022",
      "document": "eix-20241231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2024-12-31",
+     "label": "Other wildfire claims, net of recoveries",
+     "basis": "after tax",
+     "stated": -117000000,
+     "terms": [
+      "− $117 million"
+     ],
+     "quote": [
+      "Charges of $162 million ($117 million after-tax) recorded in 2024 and $34 million ($25 million after-tax) recorded in 2023 for wildfire claims and related legal expenses, net of expected insurance and regulatory recoveries, related to the Other Wildfire Events."
+     ],
+     "cik": "0000827052",
+     "form": "10-K",
+     "filed": "2025-02-27",
+     "accession": "0000827052-25-000022",
+     "document": "eix-20241231.htm"
+    },
+    {
+     "window": "year to date",
+     "end": "2025-09-30",
+     "label": "Wildfire recoveries, chiefly TKM",
+     "basis": "after tax",
+     "stated": 964000000,
+     "terms": [
+      "+ $964 million"
+     ],
+     "quote": [
+      "Net earnings of $1,338 million ($964 million after-tax) in 2025 primarily related to the TKM Settlement Agreement and insurance reimbursements related to Other Wildfire Events."
+     ],
+     "cik": "0000827052",
+     "form": "10-Q",
+     "filed": "2026-10-29",
+     "accession": "0000827052-26-000073",
+     "document": "eix-20260930.htm"
     },
     {
      "window": "year",
@@ -5069,26 +5766,9 @@
      "filed": "2026-02-18",
      "accession": "0000827052-26-000012",
      "document": "eix-20251231.htm"
-    },
-    {
-     "window": "year to date",
-     "end": "2025-09-30",
-     "label": "Wildfire recoveries, chiefly TKM",
-     "basis": "after tax",
-     "stated": 964000000,
-     "terms": [
-      "+ $964 million"
-     ],
-     "quote": [
-      "Net earnings of $1,338 million ($964 million after-tax) in 2025 primarily related to the TKM Settlement Agreement and insurance reimbursements related to Other Wildfire Events."
-     ],
-     "cik": "0000827052",
-     "form": "10-Q",
-     "filed": "2026-10-29",
-     "accession": "0000827052-26-000073",
-     "document": "eix-20260930.htm"
     }
-   ]
+   ],
+   "plantNotes": []
   },
   "ES": {
    "ticker": "ES",
@@ -5363,6 +6043,42 @@
     },
     {
      "window": "year to date",
+     "end": "2025-09-30",
+     "label": "Offshore wind charge",
+     "basis": "after tax",
+     "stated": -75000000,
+     "terms": [
+      "− $75.0 million"
+     ],
+     "quote": [
+      "Eversource recognized an aggregate, net after-tax charge of $75.0 million, or $0.20 per share, in the third quarter of 2025"
+     ],
+     "cik": "0000072741",
+     "form": "10-Q",
+     "filed": "2026-11-06",
+     "accession": "0001628280-26-071541",
+     "document": "es-20260930.htm"
+    },
+    {
+     "window": "year",
+     "end": "2025-12-31",
+     "label": "Offshore wind charge",
+     "basis": "after tax",
+     "stated": -75000000,
+     "terms": [
+      "− $75.0 million"
+     ],
+     "quote": [
+      "Eversource recognized an aggregate, net after-tax charge of $75.0 million, or $0.20 per share, in 2025 resulting from our previous offshore wind investments."
+     ],
+     "cik": "0000072741",
+     "form": "10-K",
+     "filed": "2026-02-17",
+     "accession": "0001628280-26-008461",
+     "document": "es-20251231.htm"
+    },
+    {
+     "window": "year to date",
      "end": "2026-09-30",
      "label": "Offshore wind sale: larger liability",
      "basis": "after tax",
@@ -5378,6 +6094,48 @@
      "filed": "2026-11-06",
      "accession": "0001628280-26-071541",
      "document": "es-20260930.htm"
+    },
+    {
+     "window": "year to date",
+     "end": "2026-09-30",
+     "label": "Charge on selling Aquarion",
+     "basis": "after tax",
+     "stated": -111400000,
+     "terms": [
+      "− $111.4 million"
+     ],
+     "quote": [
+      "As a result of the sale, Eversource recognized a non-cash, after-tax charge of $111.4 million in the second quarter of 2026"
+     ],
+     "cik": "0000072741",
+     "form": "10-Q",
+     "filed": "2026-11-06",
+     "accession": "0001628280-26-071541",
+     "document": "es-20260930.htm"
+    }
+   ],
+   "plantNotes": [
+    {
+     "kind": "acquisition",
+     "words": "two water companies Aquarion bought, NESC in 2021 and The Torrington Water Company in 2022",
+     "sources": [
+      {
+       "quote": "Eversource completed the acquisition of NESC on December 1, 2021",
+       "cik": "0000072741",
+       "form": "10-K",
+       "filed": "2022-02-17",
+       "accession": "0000072741-22-000015",
+       "document": "es-20211231.htm"
+      },
+      {
+       "quote": "On October 3, 2022, Aquarion acquired The Torrington Water Company (TWC) following the receipt of all required approvals.",
+       "cik": "0000072741",
+       "form": "10-K",
+       "filed": "2023-02-15",
+       "accession": "0000072741-23-000004",
+       "document": "es-20221231.htm"
+      }
+     ]
     }
    ]
   },
@@ -5740,6 +6498,24 @@
     },
     {
      "window": "year",
+     "end": "2021-12-31",
+     "label": "Indian Point judgment against the DOE",
+     "basis": "after tax",
+     "stated": 66000000,
+     "terms": [
+      "+ $66 million"
+     ],
+     "quote": [
+      "a final judgment in the amount of $83 million ($66 million net-of-tax) to resolve the Indian Point 2 third round and Indian Point 3 second round"
+     ],
+     "cik": "0000065984",
+     "form": "10-K",
+     "filed": "2023-02-24",
+     "accession": "0000065984-23-000014",
+     "document": "etr-20221231.htm"
+    },
+    {
+     "window": "year",
      "end": "2022-12-31",
      "label": "Gain on selling Palisades",
      "basis": "after tax",
@@ -5756,7 +6532,8 @@
      "accession": "0000065984-23-000014",
      "document": "etr-20221231.htm"
     }
-   ]
+   ],
+   "plantNotes": []
   },
   "EVRG": {
    "ticker": "EVRG",
@@ -6021,7 +6798,8 @@
     "minority": null,
     "preferred": null
    },
-   "oneOffs": []
+   "oneOffs": [],
+   "plantNotes": []
   },
   "EXC": {
    "ticker": "EXC",
@@ -6304,8 +7082,27 @@
      "filed": "2022-02-25",
      "accession": "0001109357-22-000039",
      "document": "exc-20211231.htm"
+    },
+    {
+     "window": "year to date",
+     "end": "2026-09-30",
+     "label": "BGE capital projects written off",
+     "basis": "pre-tax",
+     "stated": -37000000,
+     "terms": [
+      "− $37 million"
+     ],
+     "quote": [
+      "In the third quarter of 2026, BGE canceled two capital projects and wrote off $37 million of related costs"
+     ],
+     "cik": "0001109357",
+     "form": "10-Q",
+     "filed": "2026-10-30",
+     "accession": "0001109357-26-000095",
+     "document": "exc-20260930.htm"
     }
-   ]
+   ],
+   "plantNotes": []
   },
   "FE": {
    "ticker": "FE",
@@ -6622,6 +7419,24 @@
     },
     {
      "window": "year",
+     "end": "2024-12-31",
+     "label": "JCP&L charge on the FERC audit",
+     "basis": "pre-tax",
+     "stated": -53000000,
+     "terms": [
+      "− $53 million"
+     ],
+     "quote": [
+      "JCP&L recognized a $53 million pre-tax charge in the first quarter 2024"
+     ],
+     "cik": "0001031296",
+     "form": "10-K",
+     "filed": "2025-02-27",
+     "accession": "0001031296-25-000006",
+     "document": "fe-20241231.htm"
+    },
+    {
+     "window": "year",
      "end": "2025-12-31",
      "label": "Impairment on Ohio rate case disallowances",
      "basis": "pre-tax",
@@ -6638,7 +7453,8 @@
      "accession": "0001031296-26-000046",
      "document": "fe-20251231.htm"
     }
-   ]
+   ],
+   "plantNotes": []
   },
   "LNT": {
    "ticker": "LNT",
@@ -6911,7 +7727,27 @@
     "minority": null,
     "preferred": null
    },
-   "oneOffs": []
+   "oneOffs": [
+    {
+     "window": "year",
+     "end": "2024-12-31",
+     "label": "Lansing station asset valuation charge",
+     "basis": "pre-tax",
+     "stated": -60000000,
+     "terms": [
+      "− $60 million"
+     ],
+     "quote": [
+      "a pre-tax non-cash charge of $60 million was recorded to “Asset valuation charge for IPL’s Lansing Generating Station” in Alliant Energy’s and IPL’s income statements in 2024"
+     ],
+     "cik": "0000352541",
+     "form": "10-K",
+     "filed": "2026-02-20",
+     "accession": "0000352541-26-000007",
+     "document": "lnt-20251231.htm"
+    }
+   ],
+   "plantNotes": []
   },
   "NEE": {
    "ticker": "NEE",
@@ -7122,6 +7958,24 @@
     },
     {
      "window": "year",
+     "end": "2022-12-31",
+     "label": "Gain on a sale of assets",
+     "basis": "after tax",
+     "stated": 230000000,
+     "terms": [
+      "+ $230 million"
+     ],
+     "quote": [
+      "a gain of approximately $301 million ($230 million after tax) was recorded in NEE's consolidated statements of income for the year ended December 31, 2022"
+     ],
+     "cik": "0000753308",
+     "form": "10-K",
+     "filed": "2025-02-14",
+     "accession": "0000753308-25-000011",
+     "document": "nee-20241231.htm"
+    },
+    {
+     "window": "year",
      "end": "2023-12-31",
      "label": "Impairment of the investment in NEP",
      "basis": "after tax",
@@ -7137,6 +7991,110 @@
      "filed": "2024-02-16",
      "accession": "0000753308-24-000008",
      "document": "nee-20231231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2023-12-31",
+     "label": "Gain on selling Florida City Gas",
+     "basis": "after tax",
+     "stated": 306000000,
+     "terms": [
+      "+ $306 million"
+     ],
+     "quote": [
+      "a gain of approximately $406 million ($306 million after tax at NEE and $300 million after tax at FPL) was recorded in NEE's and FPL's consolidated statements of income for the year ended December 31, 2023"
+     ],
+     "cik": "0000753308",
+     "form": "10-K",
+     "filed": "2026-02-13",
+     "accession": "0000753308-26-000015",
+     "document": "nee-20251231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2024-12-31",
+     "label": "Impairment of the investment in XPLR",
+     "basis": "after tax",
+     "stated": -600000000,
+     "terms": [
+      "− $0.6 billion"
+     ],
+     "quote": [
+      "The change in 2024 primarily reflects a 2024 impairment charge of approximately $0.8 billion ($0.6 billion after tax)"
+     ],
+     "cik": "0000753308",
+     "form": "10-K",
+     "filed": "2025-02-14",
+     "accession": "0000753308-25-000011",
+     "document": "nee-20241231.htm"
+    },
+    {
+     "window": "year to date",
+     "end": "2025-09-30",
+     "label": "Impairment of the investment in XPLR",
+     "basis": "after tax",
+     "stated": -500000000,
+     "terms": [
+      "− $0.5 billion"
+     ],
+     "quote": [
+      "The change for the nine months ended September 30, 2026 primarily reflects the absence of an impairment charge related to the investment in XPLR recorded in 2025 of approximately $0.7 billion ($0.5 billion after tax)"
+     ],
+     "cik": "0000753308",
+     "form": "10-Q",
+     "filed": "2026-10-21",
+     "accession": "0000753308-26-000081",
+     "document": "nee-20260930.htm"
+    },
+    {
+     "window": "year",
+     "end": "2025-12-31",
+     "label": "Impairment of the investment in XPLR",
+     "basis": "after tax",
+     "stated": -500000000,
+     "terms": [
+      "− $0.5 billion"
+     ],
+     "quote": [
+      "The change in 2025 primarily reflects the impact of an impairment charge of approximately $0.7 billion ($0.5 billion after tax)"
+     ],
+     "cik": "0000753308",
+     "form": "10-K",
+     "filed": "2026-02-13",
+     "accession": "0000753308-26-000015",
+     "document": "nee-20251231.htm"
+    }
+   ],
+   "plantNotes": [
+    {
+     "kind": "non-regulated",
+     "words": "NEER, the competitive energy arm, which held $74,287 million of the $156,197 million of plant at 2025-12-31",
+     "sources": [
+      {
+       "quote": "NEER, which is comprised of competitive energy and regulated transmission businesses",
+       "cik": "0000753308",
+       "form": "10-K",
+       "filed": "2026-02-13",
+       "accession": "0000753308-26-000015",
+       "document": "nee-20251231.htm"
+      },
+      {
+       "quote": "2025 FPL NEER Total Reportable Segments Corp. and Other",
+       "cik": "0000753308",
+       "form": "10-K",
+       "filed": "2026-02-13",
+       "accession": "0000753308-26-000015",
+       "document": "nee-20251231.htm"
+      },
+      {
+       "quote": "Property, plant and equipment – net $ 81,755 $ 74,287 $ 156,042 $ 155 $ 156,197",
+       "cik": "0000753308",
+       "form": "10-K",
+       "filed": "2026-02-13",
+       "accession": "0000753308-26-000015",
+       "document": "nee-20251231.htm"
+      }
+     ]
     }
    ]
   },
@@ -7478,7 +8436,8 @@
     "minority": null,
     "preferred": null
    },
-   "oneOffs": []
+   "oneOffs": [],
+   "plantNotes": []
   },
   "PCG": {
    "ticker": "PCG",
@@ -7804,8 +8763,45 @@
      "filed": "2023-02-23",
      "accession": "0001004980-23-000029",
      "document": "pcg-20221231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2023-12-31",
+     "label": "Kincade fire charge",
+     "basis": "pre-tax",
+     "stated": -100000000,
+     "terms": [
+      "− $100 million"
+     ],
+     "quote": [
+      "The Utility recognized pre-tax charges of $425 million related to the 2021 Dixie fire offset by probable recoveries through the Wildfire Fund and WEMA and $100 million related to the 2019 Kincade fire in 2023."
+     ],
+     "cik": "0001004980",
+     "form": "10-K",
+     "filed": "2025-02-13",
+     "accession": "0001004980-25-000010",
+     "document": "pcg-20241231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2024-12-31",
+     "label": "Kincade fire charge",
+     "basis": "pre-tax",
+     "stated": -100000000,
+     "terms": [
+      "− $100 million"
+     ],
+     "quote": [
+      "The Utility recognized pre-tax charges of $325 million related to the 2021 Dixie fire offset by probable recoveries through the Wildfire Fund and $100 million related to the 2019 Kincade fire in 2024."
+     ],
+     "cik": "0001004980",
+     "form": "10-K",
+     "filed": "2025-02-13",
+     "accession": "0001004980-25-000010",
+     "document": "pcg-20241231.htm"
     }
-   ]
+   ],
+   "plantNotes": []
   },
   "PEG": {
    "ticker": "PEG",
@@ -8113,8 +9109,27 @@
      "filed": "2024-02-26",
      "accession": "0001628280-24-006885",
      "document": "pseg-20231231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2022-12-31",
+     "label": "Impairments, with fossil sale adjustments",
+     "basis": "after tax",
+     "stated": -92000000,
+     "terms": [
+      "− $92 million"
+     ],
+     "quote": [
+      "after-tax impairments of $92 million related to certain Energy Holdings investments and additional adjustments related to the sale of PSEG Power’s fossil generation assets in the year ended December 31, 2022"
+     ],
+     "cik": "0000788784",
+     "form": "10-K",
+     "filed": "2024-02-26",
+     "accession": "0001628280-24-006885",
+     "document": "pseg-20231231.htm"
     }
-   ]
+   ],
+   "plantNotes": []
   },
   "PNW": {
    "ticker": "PNW",
@@ -8379,7 +9394,8 @@
     "minority": null,
     "preferred": null
    },
-   "oneOffs": []
+   "oneOffs": [],
+   "plantNotes": []
   },
   "PPL": {
    "ticker": "PPL",
@@ -8737,6 +9753,40 @@
      "filed": "2022-02-18",
      "accession": "0000922224-22-000005",
      "document": "ppl-20211231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2022-12-31",
+     "label": "Loss on a sale",
+     "basis": "after tax",
+     "stated": -46000000,
+     "terms": [
+      "− $46 million"
+     ],
+     "quote": [
+      "A loss on sale of $60 million ($46 million net of tax benefit) was recorded"
+     ],
+     "cik": "0000922224",
+     "form": "10-K",
+     "filed": "2025-02-13",
+     "accession": "0000922224-25-000009",
+     "document": "ppl-20241231.htm"
+    }
+   ],
+   "plantNotes": [
+    {
+     "kind": "acquisition",
+     "words": "Rhode Island Energy (Narragansett Electric), which PPL bought on 2022-05-25",
+     "sources": [
+      {
+       "quote": "On May 25, 2022, PPL and its subsidiary, PPL Rhode Island Holdings announced the completion of the acquisition of Narragansett Electric",
+       "cik": "0000922224",
+       "form": "10-K",
+       "filed": "2023-02-17",
+       "accession": "0000922224-23-000010",
+       "document": "ppl-20221231.htm"
+      }
+     ]
     }
    ]
   },
@@ -9056,8 +10106,81 @@
      "filed": "2023-02-16",
      "accession": "0000092122-23-000012",
      "document": "so-20221231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2022-12-31",
+     "label": "Estimated loss on Plant Vogtle 3 and 4",
+     "basis": "after tax",
+     "stated": -137000000,
+     "terms": [
+      "− $137 million"
+     ],
+     "quote": [
+      "Plant Vogtle Units 3 and 4 of $(21) million ($(16) million after tax) in 2024, $(68) million ($(50) million after tax) in 2023, and $183 million ($137 million after tax) in 2022."
+     ],
+     "cik": "0000092122",
+     "form": "10-K",
+     "filed": "2025-02-20",
+     "accession": "0000092122-25-000018",
+     "document": "so-20241231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2023-12-31",
+     "label": "Plant Vogtle 3 and 4 estimated loss reversed",
+     "basis": "after tax",
+     "stated": 50000000,
+     "terms": [
+      "+ $(50) million"
+     ],
+     "quote": [
+      "Plant Vogtle Units 3 and 4 of $(21) million ($(16) million after tax) in 2024, $(68) million ($(50) million after tax) in 2023, and $183 million ($137 million after tax) in 2022."
+     ],
+     "cik": "0000092122",
+     "form": "10-K",
+     "filed": "2025-02-20",
+     "accession": "0000092122-25-000018",
+     "document": "so-20241231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2023-12-31",
+     "label": "Vogtle costs charged before, now recoverable",
+     "basis": "after tax",
+     "stated": 170000000,
+     "terms": [
+      "+ $170 million"
+     ],
+     "quote": [
+      "Georgia Power recorded a pre-tax credit to income of approximately $228 million ($170 million after tax) in the fourth quarter 2023"
+     ],
+     "cik": "0000092122",
+     "form": "10-K",
+     "filed": "2026-02-19",
+     "accession": "0000092122-26-000006",
+     "document": "so-20251231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2024-12-31",
+     "label": "Plant Vogtle 3 and 4 estimated loss reversed",
+     "basis": "after tax",
+     "stated": 16000000,
+     "terms": [
+      "+ $(16) million"
+     ],
+     "quote": [
+      "Plant Vogtle Units 3 and 4 of $(21) million ($(16) million after tax) in 2024, $(68) million ($(50) million after tax) in 2023, and $183 million ($137 million after tax) in 2022."
+     ],
+     "cik": "0000092122",
+     "form": "10-K",
+     "filed": "2025-02-20",
+     "accession": "0000092122-25-000018",
+     "document": "so-20241231.htm"
     }
-   ]
+   ],
+   "plantNotes": []
   },
   "SRE": {
    "ticker": "SRE",
@@ -9313,6 +10436,42 @@
     },
     {
      "window": "year",
+     "end": "2022-12-31",
+     "label": "Aliso Canyon litigation and regulatory",
+     "basis": "after tax",
+     "stated": -199000000,
+     "terms": [
+      "− $199 million"
+     ],
+     "quote": [
+      "SoCalGas recorded total charges of $259 million ($199 million after tax) in the year ended December 31, 2022 in Aliso Canyon Litigation and Regulatory Matters"
+     ],
+     "cik": "0001032208",
+     "form": "10-K",
+     "filed": "2025-02-25",
+     "accession": "0001032208-25-000012",
+     "document": "sre-20241231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2024-12-31",
+     "label": "SDG&E charge on the FERC order",
+     "basis": "after tax",
+     "stated": -89000000,
+     "terms": [
+      "− $89 million"
+     ],
+     "quote": [
+      "As a result of the FERC order, SDG&E recorded a charge of $120 million ($89 million after tax)"
+     ],
+     "cik": "0001032208",
+     "form": "10-K",
+     "filed": "2026-02-26",
+     "accession": "0001032208-26-000010",
+     "document": "sre-20251231.htm"
+    },
+    {
+     "window": "year",
      "end": "2025-12-31",
      "label": "SDG&E Track 2 regulatory disallowance",
      "basis": "after tax",
@@ -9328,8 +10487,63 @@
      "filed": "2026-02-26",
      "accession": "0001032208-26-000010",
      "document": "sre-20251231.htm"
+    },
+    {
+     "window": "year to date",
+     "end": "2026-09-30",
+     "label": "SoCalGas regulatory disallowance",
+     "basis": "after tax",
+     "stated": -157000000,
+     "terms": [
+      "− $157 million"
+     ],
+     "quote": [
+      "SoCalGas recorded a charge in the third quarter of 2026 to Regulatory Disallowances of $217 million ($157 million after tax)"
+     ],
+     "cik": "0001032208",
+     "form": "10-Q",
+     "filed": "2026-11-05",
+     "accession": "0001032208-26-000054",
+     "document": "sre-20260930.htm"
+    },
+    {
+     "window": "year to date",
+     "end": "2026-09-30",
+     "label": "SDG&E disallowance credit, Track 3",
+     "basis": "after tax",
+     "stated": 72000000,
+     "terms": [
+      "+ $72 million"
+     ],
+     "quote": [
+      "SDG&E recorded a credit in the third quarter of 2026 to Regulatory Disallowances, Net, of $104 million ($72 million after tax)"
+     ],
+     "cik": "0001032208",
+     "form": "10-Q",
+     "filed": "2026-11-05",
+     "accession": "0001032208-26-000054",
+     "document": "sre-20260930.htm"
+    },
+    {
+     "window": "year to date",
+     "end": "2026-09-30",
+     "label": "Gain on sale at SI Partners",
+     "basis": "after tax",
+     "stated": 97000000,
+     "terms": [
+      "+ $97 million"
+     ],
+     "quote": [
+      "SI Partners recognized a gain on sale, excluding the effects of the foreign currency hedges, of $198 million ($97 million after tax and NCI)"
+     ],
+     "cik": "0001032208",
+     "form": "10-Q",
+     "filed": "2026-11-05",
+     "accession": "0001032208-26-000054",
+     "document": "sre-20260930.htm"
     }
-   ]
+   ],
+   "plantNotes": []
   },
   "WEC": {
    "ticker": "WEC",
@@ -9630,6 +10844,58 @@
      "filed": "2024-02-22",
      "accession": "0000107815-24-000095",
      "document": "wec-20231231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2024-12-31",
+     "label": "Impairment losses, Illinois",
+     "basis": "pre-tax",
+     "stated": -12100000,
+     "terms": [
+      "− 12.1"
+     ],
+     "quote": [
+      "Total impairment losses $ 145.9 $ 12.1 $ 178.9"
+     ],
+     "cik": "0000783325",
+     "form": "10-K",
+     "filed": "2026-02-20",
+     "accession": "0000783325-26-000018",
+     "document": "wec-20251231.htm"
+    },
+    {
+     "window": "year",
+     "end": "2025-12-31",
+     "label": "Illinois Attorney General settlement charge",
+     "basis": "pre-tax",
+     "stated": -205000000,
+     "terms": [
+      "− $205.0 million"
+     ],
+     "quote": [
+      "As a result of this agreement, we recorded a $205.0 million charge to income during the fourth quarter of 2025. The charge was recorded as a $130.0 million impairment to PGL's net property, plant, and equipment and a $75.0 million reduction to revenues."
+     ],
+     "cik": "0000783325",
+     "form": "10-K",
+     "filed": "2026-02-20",
+     "accession": "0000783325-26-000018",
+     "document": "wec-20251231.htm"
+    }
+   ],
+   "plantNotes": [
+    {
+     "kind": "non-regulated",
+     "words": "the non-utility energy infrastructure segment, including WECI's interests in renewable generating facilities",
+     "sources": [
+      {
+       "quote": "The non-utility energy infrastructure segment includes We Power, which owns and leases generating facilities to WE; Bluewater, which owns underground natural gas storage facilities in Michigan; and WECI, which holds ownership interests in several renewable generating facilities.",
+       "cik": "0000783325",
+       "form": "10-K",
+       "filed": "2026-02-20",
+       "accession": "0000783325-26-000018",
+       "document": "wec-20251231.htm"
+      }
+     ]
     }
    ]
   },
@@ -9823,6 +11089,24 @@
    },
    "oneOffs": [
     {
+     "window": "year to date",
+     "end": "2025-09-30",
+     "label": "Marshall wildfire settlement",
+     "basis": "pre-tax",
+     "stated": -287000000,
+     "terms": [
+      "− $287 million"
+     ],
+     "quote": [
+      "In the third quarter of 2025, PSCo recognized a non-recurring $287 million charge as a result of a settlement reached with the plaintiffs in the Marshall Wildfire litigation."
+     ],
+     "cik": "0000072903",
+     "form": "10-K",
+     "filed": "2026-02-25",
+     "accession": "0000072903-26-000009",
+     "document": "xel-20251231.htm"
+    },
+    {
      "window": "year",
      "end": "2025-12-31",
      "label": "Marshall wildfire settlement",
@@ -9841,16 +11125,16 @@
      "document": "xel-20251231.htm"
     },
     {
-     "window": "year to date",
-     "end": "2025-09-30",
-     "label": "Marshall wildfire settlement",
+     "window": "year",
+     "end": "2025-12-31",
+     "label": "Marshall wildfire, further costs",
      "basis": "pre-tax",
-     "stated": -287000000,
+     "stated": -12000000,
      "terms": [
-      "− $287 million"
+      "− $12 million"
      ],
      "quote": [
-      "In the third quarter of 2025, PSCo recognized a non-recurring $287 million charge as a result of a settlement reached with the plaintiffs in the Marshall Wildfire litigation."
+      "In the fourth quarter of 2025, an additional $12 million was recognized for estimated remaining settlement costs as well as legal and other costs."
      ],
      "cik": "0000072903",
      "form": "10-K",
@@ -9858,7 +11142,8 @@
      "accession": "0000072903-26-000009",
      "document": "xel-20251231.htm"
     }
-   ]
+   ],
+   "plantNotes": []
   }
  }
 }

@@ -156,12 +156,22 @@ export interface UtilityFigures {
   openingEquity: { equity: LensFiledFigure; minority?: LensFiledFigure | null; preferred: LensFiledFigure | null } | null;
   /** The one-off gains and charges the filings state for the fiscal years and year-to-dates the view's earnings span. */
   oneOffs?: OneOffItem[];
+  /** What the plant measure includes beyond the regulated business the company builds, with the filing's words. */
+  plantNotes?: PlantNote[];
+}
+
+/** A business or plant bought in the years measured, or an arm outside rate regulation, that the plant measure includes. */
+export interface PlantNote {
+  kind: "acquisition" | "non-regulated";
+  /** The view's words for what it includes. */
+  words: string;
+  sources: { quote: string; cik: string; form: string; filed: string; accession: string; document: string }[];
 }
 
 /**
  * A one-off gain or charge a filing states in words, for one period: an impairment or write-off, a gain or loss on
- * selling a business or an investment, a restructuring, or a legal or wildfire claim and its recovery, at least a
- * tenth of the period's net income after tax. Saved as the filing states it; the after-tax figure is worked here.
+ * selling a business or an investment, a restructuring, or a legal or wildfire claim and its recovery, at any size.
+ * Saved as the filing states it; the after-tax figure is worked here.
  */
 export interface OneOffItem {
   /** "year": the fiscal year to `end`; "year to date": a 10-Q's year to date to `end`. */
@@ -398,6 +408,8 @@ export interface CaptiveMultiple {
   dominated: boolean;
   /** The median of the starting peers less finance arms, the dominance test's yardstick. */
   exCaptiveMedian: number | null;
+  /** The starting peers above DOMINANCE_RATIO times that median: the companies that drive the test. */
+  dominant: { ticker: string; evEbitda: number }[];
 }
 
 const two = (value: number): number => Math.round(value * 100) / 100;
@@ -424,7 +436,8 @@ export function captiveMultiple(figures: CaptiveFigures): CaptiveMultiple {
     ...alsoShown.map((i) => ({ label: `Damodaran ${i.name}`, value: i.evEbitda })),
     ...(!peersLead && finite(exCaptiveMedian) ? [{ label: "Starting peers less finance arms, median", value: exCaptiveMedian }] : []),
   ].sort((a, b) => a.value - b.value);
-  const base = { range, dominated, exCaptiveMedian };
+  const dominant = dominated ? exCaptive.filter((p) => p.evEbitda > DOMINANCE_RATIO * exCaptiveMedian!).map((p) => ({ ticker: p.ticker, evEbitda: p.evEbitda })) : [];
+  const base = { range, dominated, exCaptiveMedian, dominant };
   if (peersLead) {
     const value = two(median(eligible.map((p) => p.evEbitda))!);
     return { ...base, value, kind: "peers", basis: `${value.toFixed(2)}x, the median EV / EBITDA of ${eligible.length} peers${prices} (${peerList(eligible)}), at least the ${MIN_PEERS} a median needs.${out}` };
@@ -435,7 +448,9 @@ export function captiveMultiple(figures: CaptiveFigures): CaptiveMultiple {
   if (!dominated) {
     return { ...base, value: industry.evEbitda, kind: "industry", basis: `${industry.evEbitda.toFixed(2)}x, ${industryWords(industry)}, the industry the company's SIC code (${sic}) maps to. ${few}, so the industry figure leads.${out}` };
   }
-  const test = `${industryWords(industry)}, the industry its SIC code (${sic}) maps to, is not used: it is more than ${DOMINANCE_RATIO} times the median of the starting peers less finance arms (${exCaptiveMedian!.toFixed(2)}x: ${peerList(exCaptive)}), so one company dominates it`;
+  const test = `${industryWords(industry)}, the industry its SIC code (${sic}) maps to, is not used: it is more than ${DOMINANCE_RATIO} times the median of the starting peers less finance arms (${exCaptiveMedian!.toFixed(2)}x: ${peerList(exCaptive)}), so one company dominates it${
+    dominant.length === 1 ? `: ${dominant[0]!.ticker}, at ${dominant[0]!.evEbitda.toFixed(2)}x the only starting peer above ${DOMINANCE_RATIO} times their median, drives the test alone` : dominant.length ? `: ${peerList(dominant)} are the starting peers above ${DOMINANCE_RATIO} times their median` : ""
+  }`;
   if (!eligible.length) return { ...base, value: null, kind: "indicative", basis: `No multiple: ${test}, and ${lowerFirst(few)}.${out}` };
   const value = two(median(eligible.map((p) => p.evEbitda))!);
   const which = eligible.length === 1 ? "one peer" : `${eligible.length} peers`;
@@ -455,8 +470,6 @@ export function captiveMultiple(figures: CaptiveFigures): CaptiveMultiple {
  */
 export const STATUTORY_TAX_RATE = 0.21;
 
-/** The share of a period's net income, after tax, a stated one-off must reach to be taken out: smaller ones are left in. */
-export const ONE_OFF_THRESHOLD = 0.1;
 const TAX_WORDS = `${(STATUTORY_TAX_RATE * 100).toFixed(0)}%, the US federal statutory rate`;
 
 /** A one-off's effect on net income after tax, in dollars: as stated, or the pre-tax amount × (1 − the statutory rate). */
@@ -598,6 +611,8 @@ export interface ArmBook {
   value: number;
   /** (ROE − g) ÷ (ke − g) before the bounds; null where ke is not above g. */
   justified: number | null;
+  /** Which bound sets the multiple in use, where one does. */
+  held: "ceiling" | "floor" | null;
   /** The median of the arm's last five fiscal years' returns on equity. */
   roe: number;
   years: RoeYear[];
@@ -630,6 +645,7 @@ export function armRoe(figures: { years: ArmYear[] }): FiveYearRoe {
 export function armBook(figures: CaptiveFigures, costOfEquity: number, terminalGrowth: number): ArmBook {
   const { years, median: roe } = armRoe(figures);
   const { value, justified } = justifiedBook(roe, costOfEquity, terminalGrowth);
+  const bound = justified === null ? null : justified > ARM_BOOK_MAX ? "ceiling" : justified < ARM_BOOK_MIN ? "floor" : null;
   const held =
     justified === null
       ? " (no justified figure: the cost of equity is not above the growth, so book)"
@@ -642,6 +658,7 @@ export function armBook(figures: CaptiveFigures, costOfEquity: number, terminalG
   return {
     value,
     justified,
+    held: bound,
     roe,
     years,
     costOfEquity,
@@ -907,6 +924,20 @@ export interface PlantGrowth {
 }
 
 /** Plant's compound growth over the last five fiscal years, from the first candidate tag that measures it over three or more. */
+/** The sentence naming what the plant measure includes beyond the regulated business built, each with its quote. */
+export function plantNoteWords(notes: PlantNote[]): string {
+  if (!notes.length) return "";
+  const quoted = (n: PlantNote): string => n.sources.map((q) => `“${q.quote}”, ${q.form} ${q.accession}`).join("; ");
+  const bought = notes.filter((n) => n.kind === "acquisition");
+  const arms = notes.filter((n) => n.kind === "non-regulated");
+  const parts = [
+    ...bought.map((n) => `bought, not built: ${n.words} (${quoted(n)})`),
+    ...arms.map((n) => `outside rate regulation: ${n.words} (${quoted(n)})`),
+  ];
+  const caveat = [bought.length ? "was bought rather than built" : "", arms.length ? "is not rate base" : ""].filter(Boolean).join(" or ");
+  return ` The measure includes plant ${parts.join("; and plant ")}; so part of the growth measured ${caveat}.`;
+}
+
 export function plantGrowth(figures: UtilityFigures): PlantGrowth | null {
   const passedOver: string[] = [];
   // A tag the company stopped filing measures a past rate base: each series must reach the latest fiscal year end any does.
@@ -1148,7 +1179,7 @@ export function dividendDefaults(context: UtilityContext, figures: UtilityFigure
     const words = PLANT_TAG_WORDS[plant.tag] ?? plant.tag;
     growthBasis = `The rate base's growth, measured by ${words} (${plant.tag}) over ${plant.years} fiscal years${plant.breakNote ? `: ${plant.breakNote}` : ""}${capped}${
       plant.passedOver.length ? `; passed over: ${plant.passedOver.join(", ")}` : ""
-    }. A regulated utility earns its allowed return on its rate base, so its earnings and dividend grow with it.`;
+    }. A regulated utility earns its allowed return on its rate base, so its earnings and dividend grow with it.${plantNoteWords(figures.plantNotes ?? [])}`;
   } else {
     const first = figures.years[0];
     const span = first && year ? (Date.parse(year.end) - Date.parse(first.end)) / (365.25 * DAY) : 0;
@@ -1263,9 +1294,56 @@ export interface UtilityDividendDiscount {
   notMeaningful: boolean;
   /** The cost of equity at which the three stages give the price. */
   impliedReturn: number | null;
+  /** Where the value is far from the price (outside DRIVER_BAND of it): what sets it, shown beside the value. */
+  driver: string | null;
   grid: DividendGrid;
   toPrice: number | null;
   capmToPrice: number | null;
+}
+
+/** Value over price outside this band: the view names what sets the value beside it. A reporting line, not a target. */
+export const DRIVER_BAND = { low: 0.65, high: 1.25 } as const;
+
+/** Why the value is far from the price: the return the price implies against the cost of equity, and each default held at a bound. */
+function valueDriver(args: {
+  toPrice: number | null;
+  impliedReturn: number | null;
+  costOfEquity: number;
+  defaults: DividendDefaults;
+  settings: DividendSettings;
+  earnings: UtilityEarnings | null;
+  plantNotes: PlantNote[];
+}): string | null {
+  const { toPrice, impliedReturn, costOfEquity, defaults, settings, earnings, plantNotes } = args;
+  if (!finite(toPrice)) return null;
+  const ratio = 1 + toPrice;
+  if (ratio >= DRIVER_BAND.low && ratio <= DRIVER_BAND.high) return null;
+  // Each default held at a bound, and the one-offs, named only where they push the value the way it is off the price.
+  const below = ratio < 1;
+  const binds: string[] = [];
+  const plant = defaults.plant;
+  if (below && settings.growth === defaults.growth && plant && plant.measured > STAGE_ONE_CAP) {
+    const kinds = [plantNotes.some((n) => n.kind === "acquisition") ? "plant bought" : "", plantNotes.some((n) => n.kind === "non-regulated") ? "plant outside rate regulation" : ""];
+    const counted = kinds.filter(Boolean).join(" and ");
+    const counts = counted ? `, a measure that counts ${counted} (note 2)` : "";
+    binds.push(`stage one is held at the ${pct(STAGE_ONE_CAP, 0)} cap on the rate base's measured ${pct(plant.measured, 1)} a year${counts}`);
+  } else if (!below && settings.growth === defaults.growth && plant && plant.measured < 0) {
+    binds.push(`stage one is floored at nil on the rate base's measured ${pct(plant.measured, 1)} a year`);
+  }
+  if (earnings?.roeHeld && (earnings.roeHeld === "ceiling") === below) {
+    const payout = pct(1 - settings.terminalGrowth / earnings.roe, 0);
+    binds.push(`the long-run ROE is held at the band's ${earnings.roeHeld}, ${pct(earnings.roe, 0)}, against a ${pct(earnings.roeMedian, 1)} median, so the long-run payout is ${payout}`);
+  }
+  if (earnings && earnings.oneOffNet !== 0 && (earnings.eps < earnings.epsFiled) === below) {
+    binds.push(`earnings are read without the one-offs the filings state, ${earnings.eps.toFixed(2)} a share against ${earnings.epsFiled.toFixed(2)} as filed (note 7)`);
+  }
+  const implied = finite(impliedReturn)
+    ? `the price gives the same three stages a ${pct(impliedReturn, 2)} return, against the ${pct(costOfEquity, 2)} cost of equity in use`
+    : `no cost of equity between long-run growth and 40% gives the price`;
+  const held = binds.length
+    ? `; ${binds.join("; ")}`
+    : `; no default held at a bound, and not the one-offs, pushes the value ${below ? "down" : "up"}: the gap is the return the price asks against the cost of equity in use`;
+  return `Why the value is ${pct(Math.abs(toPrice), 0)} ${toPrice < 0 ? "below" : "above"} the price: ${implied}${held}.`;
 }
 
 export function utilityDividendDiscount(context: UtilityContext, figures: UtilityFigures, settings?: DividendSettings): UtilityDividendDiscount | null {
@@ -1294,6 +1372,7 @@ export function utilityDividendDiscount(context: UtilityContext, figures: Utilit
           earnings.roeHeld ? `, held at the band's ${earnings.roeHeld}, ${pct(earnings.roe, 0)}` : ""
         }: 1 − ${pct(chosen.terminalGrowth, 1)} ÷ ${pct(earnings.roe, 1)} = ${pct(terminalPayout!, 0)}.`
       : null;
+  const impliedReturn = !notMeaningful && finite(price) && price > 0 && result.ok ? impliedCostOfEquity(price, (ke) => run(ke).perShare, chosen.terminalGrowth) : null;
   const rows = { label: "Cost of equity", values: gridSteps(chosen.costOfEquity, 0.005, 2, 0) };
   const columns = { label: `Growth, years 1 to ${STAGE_ONE_YEARS}`, values: gridSteps(chosen.growth, 0.01, 2, -0.05) };
   const perShare = rows.values.map((ke) => columns.values.map((g) => (notMeaningful ? null : run(ke, g).perShare)));
@@ -1309,7 +1388,10 @@ export function utilityDividendDiscount(context: UtilityContext, figures: Utilit
     roeWarning,
     reason,
     notMeaningful,
-    impliedReturn: !notMeaningful && finite(price) && price > 0 && result.ok ? impliedCostOfEquity(price, (ke) => run(ke).perShare, chosen.terminalGrowth) : null,
+    impliedReturn,
+    driver: notMeaningful
+      ? null
+      : valueDriver({ toPrice: toPrice(result.perShare), impliedReturn, costOfEquity: chosen.costOfEquity, defaults, settings: chosen, earnings, plantNotes: figures.plantNotes ?? [] }),
     grid: { rows, columns, perShare },
     toPrice: toPrice(result.perShare),
     capmToPrice: toPrice(atCapm?.perShare ?? null),

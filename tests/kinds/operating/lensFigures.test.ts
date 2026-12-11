@@ -13,8 +13,6 @@ import {
   captiveFiguresFor,
   FINANCE_ARM_PEER_REASON,
   lensViewFor,
-  ONE_OFF_THRESHOLD,
-  oneOffAfterTax,
   PLANT_TAGS,
   utilityFiguresFor,
   type LensFiledFigure,
@@ -260,17 +258,15 @@ describe("the saved lens figures", () => {
         expect(item.document).toMatch(/\.htm$/);
         for (const term of item.terms) expect(item.quote.some((q) => q.includes(term.slice(2)))).toBe(true);
         expect(item.stated).toBe(Math.round(item.terms.reduce((total, t) => total + (t.startsWith("+") ? 1 : -1) * amount(t), 0)));
-        if (item.window === "year") {
-          const netIncome = statements.find((st) => st.date === item.end)!.netIncome!.value;
-          expect(Math.abs(oneOffAfterTax(item))).toBeGreaterThanOrEqual(ONE_OFF_THRESHOLD * Math.abs(netIncome));
-        }
+        // A year's item falls in a fiscal year the snapshot files.
+        if (item.window === "year") expect(statements.some((st) => st.date === item.end)).toBe(true);
       }
     }
-    expect(count).toBe(49);
+    expect(count).toBe(107);
     // EIX's TKM recovery: four amounts, stated after tax, in the 2025 10-K.
     const tkm = utilityFiguresFor("EIX")!.oneOffs!.find((i) => i.window === "year" && i.label.includes("TKM"))!;
     expect(tkm).toMatchObject({ basis: "after tax", stated: 964e6, accession: "0000827052-26-000012", terms: ["+ $966 million", "+ $40 million", "− $36 million", "− $6 million"] });
-    // Utilities whose filings state none at the threshold.
-    for (const ticker of ["AEE", "ATO", "DTE", "EVRG", "LNT", "NI", "PNW"]) expect(utilityFiguresFor(ticker)!.oneOffs).toEqual([]);
+    // Utilities whose filings state none.
+    for (const ticker of ["AEE", "ATO", "DTE", "EVRG", "NI", "PNW"]) expect(utilityFiguresFor(ticker)!.oneOffs).toEqual([]);
   });
 });

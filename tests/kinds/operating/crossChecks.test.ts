@@ -19,6 +19,7 @@ import {
   captiveMultiple,
   captiveParts,
   dividendDefaults,
+  DRIVER_BAND,
   FADE_YEARS,
   justifiedBook,
   LONG_RUN_GROWTH,
@@ -26,6 +27,7 @@ import {
   oneOffAfterTax,
   oneOffSource,
   plantGrowth,
+  plantNoteWords,
   STAGE_ONE_CAP,
   STAGE_ONE_YEARS,
   STALE_YEAR_DAYS,
@@ -127,6 +129,18 @@ describe("the captives' sum of the parts", () => {
     expect(view.armBook.justified!).toBeGreaterThan(ARM_BOOK_MAX);
     expect(view.armBook.value).toBe(ARM_BOOK_MAX);
     expect(view.armBook.basis).toMatch(/held at the 1\.6x ceiling/);
+    expect(view.armBook.held).toBe("ceiling");
+  });
+
+  it("GM: says GM Financial is held at the ceiling, and names Tesla as the one company that drives the dominance test", async () => {
+    const { captive } = await workspace("GM");
+    const view = captiveParts(captive(), captiveFiguresFor("GM")!)!;
+    expect(view.armBook.justified!).toBeGreaterThan(ARM_BOOK_MAX);
+    expect(view.armBook.held).toBe("ceiling");
+    expect(view.multiple.dominant).toEqual([{ ticker: "TSLA", evEbitda: 147.62 }]);
+    expect(view.multiple.basis).toMatch(/so one company dominates it: TSLA, at 147\.62x the only starting peer above 2 times their median, drives the test alone/);
+    // Ford Credit inside the peer's multiple, held at the same ceiling and said so.
+    expect(captiveFiguresFor("GM")!.multiple.eligible[0]!.exArm).toMatch(/= 1\.88x, held at the 1\.6x ceiling;/);
   });
 
   it("GM: the industry figure fails the dominance test, so Ford without Ford Credit leads, indicative, with the range beside it", async () => {
@@ -295,6 +309,39 @@ describe("the utilities' three-stage dividend discount", () => {
     expect(next.growth).toBe(STAGE_ONE_CAP);
   });
 
+  it("names what the capped plant measure includes: PPL's Rhode Island Energy, bought; NEE's NEER, outside rate regulation", async () => {
+    const ppl = await workspace("PPL");
+    const pplBasis = dividendDefaults(ppl.utility(), utilityFiguresFor("PPL")!)!.growthBasis;
+    expect(pplBasis).toMatch(/held at the 7% cap/);
+    expect(pplBasis).toMatch(/includes plant bought, not built: Rhode Island Energy \(Narragansett Electric\), which PPL bought on 2022-05-25 \(“On May 25, 2022, .*”, 10-K 0000922224-23-000010\); so part of the growth measured was bought rather than built\./);
+    const nee = await workspace("NEE");
+    const neeBasis = dividendDefaults(nee.utility(), utilityFiguresFor("NEE")!)!.growthBasis;
+    expect(neeBasis).toMatch(/plant outside rate regulation: NEER, the competitive energy arm, which held \$74,287 million of the \$156,197 million of plant/);
+    expect(neeBasis).toMatch(/so part of the growth measured is not rate base\./);
+    expect(plantNoteWords([])).toBe("");
+    for (const ticker of ["ATO", "LNT", "NI", "XEL"]) expect(utilityFiguresFor(ticker)!.plantNotes).toEqual([]);
+  });
+
+  it("names the driver beside a value far from the price: AWK's implied return against its cost of equity, with the cap binding", async () => {
+    const { utility } = await workspace("AWK");
+    const view = utilityDividendDiscount(utility(), utilityFiguresFor("AWK")!)!;
+    const ratio = 1 + view.toPrice!;
+    expect(ratio).toBeLessThan(DRIVER_BAND.low);
+    expect(view.impliedReturn!).toBeLessThan(view.settings.costOfEquity);
+    expect(view.driver).toMatch(/^Why the value is 35% below the price: the price gives the same three stages a 6\.5\d% return, against the 8\.14% cost of equity in use; /);
+    expect(view.driver).toMatch(/stage one is held at the 7% cap on the rate base's measured 8\.2% a year, a measure that counts plant bought \(note 2\)\.$/);
+    // Above the price, the one-offs EIX's EPS is read without lower the value, so they are not named as its driver.
+    const eix = await workspace("EIX");
+    const high = utilityDividendDiscount(eix.utility(), utilityFiguresFor("EIX")!)!;
+    expect(1 + high.toPrice!).toBeGreaterThan(DRIVER_BAND.high);
+    expect(high.driver).toMatch(/above the price: .*; no default held at a bound, and not the one-offs, pushes the value up: the gap is the return the price asks/);
+    // Inside the band, nothing is said.
+    const aee = await workspace("AEE");
+    const near = utilityDividendDiscount(aee.utility(), utilityFiguresFor("AEE")!)!;
+    expect(1 + near.toPrice!).toBeGreaterThan(DRIVER_BAND.low);
+    expect(near.driver).toBeNull();
+  });
+
   it("PCG: a dividend under a fifth of earnings is not meaningful, with the reason and no value", async () => {
     const { utility } = await workspace("PCG");
     const view = utilityDividendDiscount(utility(), utilityFiguresFor("PCG")!)!;
@@ -364,12 +411,13 @@ describe("the utilities' three-stage dividend discount", () => {
     expect(e.eps).toBeCloseTo(6.37, 2);
     expect(view.payout!).toBeCloseTo(view.settings.dividend / e.eps, 12);
     expect(formulaText(e.epsSource)).toMatch(/less the one-offs in it after tax, 1,172 million net/);
-    // Each year's ROE is on net income without the year's one-offs: 2021–2024's charges back on, 2025's recoveries off.
-    expect(e.roeYears.map((y) => y.oneOff / 1e6)).toEqual([-919, -899, -457, -355, 2136]);
+    // Each year's ROE is on net income without the year's one-offs: 2021–2024's charges back on (2023 and 2024 with the
+    // Other Wildfire Events' 25 and 117 million), 2025's recoveries off.
+    expect(e.roeYears.map((y) => y.oneOff / 1e6)).toEqual([-919, -899, -482, -472, 2136]);
     const last = e.roeYears.at(-1)!;
     expect(last.netIncome).toBe(company.annual.incomeStatements.at(-1)!.netIncome!.value - 2136e6);
     expect(e.roeYears.every((y) => y.roe >= ROE_BAND.low && y.roe <= ROE_BAND.high)).toBe(true);
-    expect(e.roeMedian).toBeCloseTo(0.1063, 3);
+    expect(e.roeMedian).toBeCloseTo(0.1121, 3);
     expect(view.roeWarning).toBeNull();
     expect(formulaText(last.source)).toMatch(/less the year's one-offs after tax, 2,136 million net \(TKM settlement recovery, net \(fiscal year to 2025-12-31\), 964 million \+ Woolsey settlement recovery, net \(fiscal year to 2025-12-31\), 1,172 million\), = 2,323 million/);
     // The Woolsey item: the filing's words, its accession, after tax as stated.
@@ -384,17 +432,18 @@ describe("the utilities' three-stage dividend discount", () => {
   it("takes a one-off stated only pre-tax at the federal statutory rate, and nets a year's one-off against the year to date that already held it", async () => {
     expect(STATUTORY_TAX_RATE).toBe(0.21);
     const xel = utilityFiguresFor("XEL")!;
-    const marshall = xel.oneOffs!.find((i) => i.window === "year")!;
+    const marshall = xel.oneOffs!.find((i) => i.window === "year" && i.label === "Marshall wildfire settlement")!;
     expect(marshall.basis).toBe("pre-tax");
     expect(oneOffAfterTax(marshall)).toBeCloseTo(-287e6 * 0.79, 0);
     expect(formulaText(oneOffSource(marshall))).toMatch(/× \(1 − 21%, the US federal statutory rate, the filing stating no after-tax figure\) = -227 million after tax/);
     // The Marshall charge fell in the third quarter of 2025: in fiscal 2025 and in the year to date a year before the
-    // twelve months' end, so the twelve months carry none of it and the EPS is as filed; fiscal 2025's ROE does.
+    // twelve months' end, so the twelve months carry none of it; the 12 million more in the fourth quarter stay in.
+    // Fiscal 2025's ROE carries both.
     const { utility } = await workspace("XEL");
     const e = utilityDividendDiscount(utility(), xel)!.earnings!;
-    expect(e.oneOffNet).toBe(0);
-    expect(e.eps).toBe(e.epsFiled);
-    expect(e.roeYears.at(-1)!.oneOff).toBeCloseTo(-287e6 * 0.79, 0);
+    expect(e.oneOffNet).toBeCloseTo(-12e6 * 0.79, 0);
+    expect(e.oneOffTerms.map((t) => `${t.op} ${t.item.window} ${t.item.stated / 1e6}`)).toEqual(["+ year -287", "+ year -12", "− year to date -287"]);
+    expect(e.roeYears.at(-1)!.oneOff).toBeCloseTo(-299e6 * 0.79, 0);
     // Where the twelve months are the fiscal year, its own one-offs only.
     const item = { ...marshall, window: "year" as const, end: "2026-09-30" };
     expect(ltmOneOffTerms([item, { ...marshall, window: "year to date", end: "2025-09-30" }], "2026-09-30", "2026-09-30")).toEqual([{ op: "+", item }]);

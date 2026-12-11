@@ -24,7 +24,6 @@ import {
   captiveParts,
   FADE_YEARS,
   filedSource,
-  ONE_OFF_THRESHOLD,
   oneOffAfterTax,
   oneOffSource,
   PLANT_TAG_WORDS,
@@ -121,6 +120,8 @@ function CaptiveCrossCheck() {
     });
   }
   const indicative = view.multiple.kind === "indicative";
+  const [dominant] = view.multiple.dominant;
+  const dominantWords = view.multiple.dominant.length === 1 && dominant ? `: ${dominant.ticker}, at ${dominant.evEbitda.toFixed(2)}x, drives the test alone` : "";
   const exArmPeers = figures.multiple.eligible.filter((p) => p.exArm).length;
   return (
     <Exhibit
@@ -135,7 +136,7 @@ function CaptiveCrossCheck() {
         <div className="mb-4 max-w-[78ch]">
           <Notice tone="warning">
             The industrial multiple is indicative: it rests on {figures.multiple.eligible.length === 1 ? "one peer" : `${figures.multiple.eligible.length} peers`}
-            {exArmPeers ? ", valued without its finance arm the way this view values the company," : ""} because the industry figure is dominated by one company. The range beside it is in the table of multiples.
+            {exArmPeers ? ", valued without its finance arm the way this view values the company," : ""} because the industry figure is dominated by one company{dominantWords}. The range beside it is in the table of multiples.
           </Notice>
         </div>
       )}
@@ -350,7 +351,9 @@ function armRows(view: CaptiveParts): SheetRow[] {
     { key: "justified", label: "Justified, (ROE − g) ÷ (ke − g)", style: "ratio", cells: [modelCell(a.justified, "multiple", a.basis, 2)] },
     {
       key: "inUse",
-      label: `In use, held within ${ARM_BOOK_MIN.toFixed(1)}–${ARM_BOOK_MAX.toFixed(1)}x`,
+      label: a.held
+        ? `In use, held at the ${(a.held === "ceiling" ? ARM_BOOK_MAX : ARM_BOOK_MIN).toFixed(1)}x ${a.held}`
+        : `In use, within ${ARM_BOOK_MIN.toFixed(1)}–${ARM_BOOK_MAX.toFixed(1)}x`,
       style: "total",
       marks: ["2"],
       cells: [modelCell(view.defaults.armBookMultiple, "multiple", a.basis, 2)],
@@ -415,8 +418,9 @@ function DividendCrossCheck() {
       notes={notes}
       source={`Source: ${company.identity.name}'s 10-K and 10-Q filings on SEC EDGAR, saved; the DCF's cost of equity and risk-free rate; model output.${quote ? ` ${priceAttribution(quote)}` : ""} Select a figure to see its filing or formula.`}
     >
-      {(d.growthWarning || view.roeWarning) && (
+      {(view.driver || d.growthWarning || view.roeWarning) && (
         <div className="mb-4 max-w-[78ch] space-y-2">
+          {view.driver && <Notice>{view.driver}</Notice>}
           {d.growthWarning && <Notice tone="warning">{d.growthWarning}</Notice>}
           {view.roeWarning && <Notice tone="warning">{view.roeWarning}</Notice>}
         </div>
@@ -630,7 +634,7 @@ function roeRows(view: UtilityDividendDiscount): SheetRow[] {
   return rows;
 }
 
-const ONE_OFF_BASIS = `Earnings are read without the one-off gains and charges the filings state, the project's rule for EBITDA carried to earnings: impairments and write-offs, gains and losses on selling a business or an investment, restructuring, and legal or wildfire claims and their recoveries, each at least ${percent(ONE_OFF_THRESHOLD, 0)} of the period's net income after tax (smaller ones are left in). Each is after tax as the filing states it; where the filing states only the pre-tax amount it is taken at ${percent(STATUTORY_TAX_RATE, 0)}, the US federal statutory rate. A gain comes off the EPS and the year's net income, a charge goes back on.`;
+const ONE_OFF_BASIS = `Earnings are read without the one-off gains and charges the filings state, the project's rule for EBITDA carried to earnings: impairments and write-offs, gains and losses on selling a business or an investment, restructuring, and legal or wildfire claims and their recoveries, every one the filings state, at any size. Each is after tax as the filing states it; where the filing states only the pre-tax amount it is taken at ${percent(STATUTORY_TAX_RATE, 0)}, the US federal statutory rate. A gain comes off the EPS and the year's net income, a charge goes back on.`;
 
 /** Each saved one-off, by period, after tax (a gain positive), then the net the last twelve months' EPS takes out. */
 function oneOffRows(view: UtilityDividendDiscount, figures: UtilityFigures): SheetRow[] {
