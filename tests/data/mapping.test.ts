@@ -1731,3 +1731,41 @@ describe("interest paid, its 10-Qs under another tag (round twelve)", () => {
     expect(value(interest)).toBe(100);
   });
 });
+
+describe("equity a later filing restated alone (Aflac's LDTI restatement of 2021)", () => {
+  // The 2024 balance sheet as first filed: assets 1,000 = liabilities 600 + equity 400. A 2026 10-K's statement of
+  // equity restates equity at 2024-12-31 for an accounting change (300, retained earnings 150) but no later filing
+  // restates that date's assets or liabilities, so the restated equity leaves the sheet 100 short.
+  const original = { accn: "0000000001-25-000001", form: "10-K", filed: "2025-02-15", fy: 2024, fp: "FY" };
+  const restating = { accn: "0000000001-26-000001", form: "10-K", filed: "2026-02-15", fy: 2025, fp: "FY" };
+  const restated = (equity: number, retained: number): Facts => {
+    const facts = baseFacts();
+    facts.Liabilities = [{ end: "2024-12-31", val: 600, ...original }, ...facts.Liabilities!];
+    facts.StockholdersEquity = [{ end: "2024-12-31", val: equity, ...original }, { end: "2024-12-31", val: 300, ...restating }, ...facts.StockholdersEquity!];
+    facts.RetainedEarningsAccumulatedDeficit = [{ end: "2024-12-31", val: retained, ...original }, { end: "2024-12-31", val: 150, ...restating }];
+    return facts;
+  };
+  const accession = (company: ReturnType<typeof build>, sourced: SourcedValue | null): string | null =>
+    sourced?.source.kind === "reported" ? company.filings[sourced.source.filing]!.accession : null;
+
+  it("takes the date's equity section from the filing whose face balance sheet gives total liabilities and equity", () => {
+    const company = build(restated(400, 250));
+    const sheet = company.annual.balanceSheets[0]!;
+    expect(value(sheet.totalStockholdersEquity)).toBe(400);
+    expect(value(sheet.retainedEarnings)).toBe(250);
+    expect(accession(company, sheet.totalStockholdersEquity)).toBe(original.accn);
+    expect(company.warnings).not.toContainEqual(expect.objectContaining({ code: "balance-sheet-does-not-balance", period: "FY2024" }));
+  });
+
+  it("keeps the restated equity when the original filing's does not balance either", () => {
+    const company = build(restated(450, 250));
+    const sheet = company.annual.balanceSheets[0]!;
+    expect(value(sheet.totalStockholdersEquity)).toBe(300);
+    expect(accession(company, sheet.totalStockholdersEquity)).toBe(restating.accn);
+  });
+
+  it("leaves a date that balances on the latest figures as it is", () => {
+    const company = build(baseFacts());
+    expect(value(company.annual.balanceSheets[1]!.totalStockholdersEquity)).toBe(500);
+  });
+});
