@@ -1,7 +1,3039 @@
 {
  "description": "Filed figures for the cross-check views on operating companies (src/workspace/kinds/operating.ts): captive finance arms from their own filings, and utilities' dividends per share. Written by scripts/universe/lens-figures.ts; no snapshot depends on it.",
  "source": "SEC EDGAR: company facts and each filing's own XBRL instance",
- "written": "",
- "captives": {},
- "utilities": {}
+ "written": "2026-12-11",
+ "captives": {
+  "DE": {
+   "ticker": "DE",
+   "date": "2026-08-02",
+   "arm": {
+    "name": "John Deere Capital Corporation",
+    "short": "John Deere Capital",
+    "cik": "0000027673"
+   },
+   "equity": {
+    "value": 5815700000,
+    "label": "John Deere Capital's equity",
+    "tag": "StockholdersEquity",
+    "cik": "0000027673",
+    "form": "10-Q",
+    "filed": "2026-08-27",
+    "accession": "0001104659-26-102214",
+    "end": "2026-08-02"
+   },
+   "cash": {
+    "value": 1983700000,
+    "label": "John Deere Capital's cash",
+    "tag": "CashAndCashEquivalentsAtCarryingValue",
+    "cik": "0000027673",
+    "form": "10-Q",
+    "filed": "2026-08-27",
+    "accession": "0001104659-26-102214",
+    "end": "2026-08-02"
+   },
+   "pretax": {
+    "value": 992000000,
+    "label": "John Deere Capital's pre-tax income",
+    "formula": "John Deere Capital's pre-tax income: the fiscal year to 2025-11-02, plus the year to date to 2026-08-02, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 900500000,
+       "label": "John Deere Capital's pre-tax income, fiscal year to 2025-11-02",
+       "tag": "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+       "cik": "0000027673",
+       "form": "10-K",
+       "filed": "2025-12-18",
+       "accession": "0001104659-25-122363",
+       "start": "2024-10-28",
+       "end": "2025-11-02"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 657900000,
+       "label": "John Deere Capital's pre-tax income, year to date to 2026-08-02",
+       "tag": "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+       "cik": "0000027673",
+       "form": "10-Q",
+       "filed": "2026-08-27",
+       "accession": "0001104659-26-102214",
+       "start": "2025-11-03",
+       "end": "2026-08-02"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 566400000,
+       "label": "John Deere Capital's pre-tax income, year to date to 2025-07-27",
+       "tag": "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+       "cik": "0000027673",
+       "form": "10-Q",
+       "filed": "2026-08-27",
+       "accession": "0001104659-26-102214",
+       "start": "2024-10-28",
+       "end": "2025-07-27"
+      }
+     }
+    ]
+   },
+   "interest": {
+    "value": 2206500000,
+    "label": "John Deere Capital's interest expense",
+    "formula": "John Deere Capital's interest expense: the fiscal year to 2025-11-02, plus the year to date to 2026-08-02, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 2450900000,
+       "label": "John Deere Capital's interest expense, fiscal year to 2025-11-02",
+       "tag": "InterestExpense",
+       "cik": "0000027673",
+       "form": "10-K",
+       "filed": "2025-12-18",
+       "accession": "0001104659-25-122363",
+       "start": "2024-10-28",
+       "end": "2025-11-02"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 1620400000,
+       "label": "John Deere Capital's interest expense, year to date to 2026-08-02",
+       "tag": "InterestExpense",
+       "cik": "0000027673",
+       "form": "10-Q",
+       "filed": "2026-08-27",
+       "accession": "0001104659-26-102214",
+       "start": "2025-11-03",
+       "end": "2026-08-02"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 1864800000,
+       "label": "John Deere Capital's interest expense, year to date to 2025-07-27",
+       "tag": "InterestExpense",
+       "cik": "0000027673",
+       "form": "10-Q",
+       "filed": "2026-08-27",
+       "accession": "0001104659-26-102214",
+       "start": "2024-10-28",
+       "end": "2025-07-27"
+      }
+     }
+    ]
+   },
+   "depreciation": {
+    "value": 768600000,
+    "label": "John Deere Capital's depreciation and amortization",
+    "formula": "John Deere Capital's depreciation and amortization: the fiscal year to 2025-11-02, plus the year to date to 2026-08-02, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 753200000,
+       "label": "John Deere Capital's depreciation and amortization, fiscal year to 2025-11-02",
+       "tag": "DepreciationDepletionAndAmortization",
+       "cik": "0000027673",
+       "form": "10-K",
+       "filed": "2025-12-18",
+       "accession": "0001104659-25-122363",
+       "start": "2024-10-28",
+       "end": "2025-11-02"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 574200000,
+       "label": "John Deere Capital's depreciation and amortization, year to date to 2026-08-02",
+       "tag": "DepreciationDepletionAndAmortization",
+       "cik": "0000027673",
+       "form": "10-Q",
+       "filed": "2026-08-27",
+       "accession": "0001104659-26-102214",
+       "start": "2025-11-03",
+       "end": "2026-08-02"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 558800000,
+       "label": "John Deere Capital's depreciation and amortization, year to date to 2025-07-27",
+       "tag": "DepreciationDepletionAndAmortization",
+       "cik": "0000027673",
+       "form": "10-Q",
+       "filed": "2026-08-27",
+       "accession": "0001104659-26-102214",
+       "start": "2024-10-28",
+       "end": "2025-07-27"
+      }
+     }
+    ]
+   },
+   "industrialDebt": null,
+   "armDebt": {
+    "value": 46983100000,
+    "label": "John Deere Capital's borrowings",
+    "formula": "John Deere Capital's borrowings: jdcc:ShortTermBorrowingsIncludingLongTermDebtCurrentAndShortTermSecuritizationBorrowings + jdcc:LongTermDebtAndFinanceLeasesNoncurrent",
+    "terms": [
+     {
+      "figure": {
+       "value": 18344700000,
+       "label": "jdcc:ShortTermBorrowingsIncludingLongTermDebtCurrentAndShortTermSecuritizationBorrowings",
+       "tag": "jdcc:ShortTermBorrowingsIncludingLongTermDebtCurrentAndShortTermSecuritizationBorrowings",
+       "cik": "0000027673",
+       "form": "10-Q",
+       "filed": "2026-08-27",
+       "accession": "0001104659-26-102214",
+       "end": "2026-08-02",
+       "dimensions": {}
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 28638400000,
+       "label": "jdcc:LongTermDebtAndFinanceLeasesNoncurrent",
+       "tag": "jdcc:LongTermDebtAndFinanceLeasesNoncurrent",
+       "cik": "0000027673",
+       "form": "10-Q",
+       "filed": "2026-08-27",
+       "accession": "0001104659-26-102214",
+       "end": "2026-08-02",
+       "dimensions": {}
+      }
+     }
+    ]
+   },
+   "multiple": {
+    "peers": [
+     {
+      "ticker": "CMI",
+      "name": "Cummins",
+      "period": "LTM Sep 2026",
+      "evEbitda": 10.84
+     },
+     {
+      "ticker": "WAB",
+      "name": "Wabtec",
+      "period": "LTM Sep 2026",
+      "evEbitda": 20.51
+     }
+    ],
+    "excluded": [
+     {
+      "ticker": "CAT",
+      "evEbitda": 15.14,
+      "reason": "consolidates its own finance arm, so its EV / EBITDA mixes the two businesses this view separates"
+     },
+     {
+      "ticker": "PCAR",
+      "evEbitda": 11.12,
+      "reason": "consolidates its own finance arm, so its EV / EBITDA mixes the two businesses this view separates"
+     }
+    ],
+    "industry": null,
+    "priceDate": "2026-12-08"
+   }
+  },
+  "GM": {
+   "ticker": "GM",
+   "date": "2026-09-30",
+   "arm": {
+    "name": "General Motors Financial Company, Inc.",
+    "short": "GM Financial",
+    "cik": "0000804269"
+   },
+   "equity": {
+    "value": 16163000000,
+    "label": "GM Financial's equity",
+    "tag": "StockholdersEquity",
+    "cik": "0000804269",
+    "form": "10-Q",
+    "filed": "2026-10-20",
+    "accession": "0000804269-26-000029",
+    "end": "2026-09-30"
+   },
+   "cash": {
+    "value": 4431000000,
+    "label": "GM Financial's cash",
+    "tag": "CashAndCashEquivalentsAtCarryingValue",
+    "cik": "0000804269",
+    "form": "10-Q",
+    "filed": "2026-10-20",
+    "accession": "0000804269-26-000029",
+    "end": "2026-09-30"
+   },
+   "pretax": {
+    "value": 2571000000,
+    "label": "GM Financial's pre-tax income",
+    "formula": "GM Financial's pre-tax income: the fiscal year to 2025-12-31, plus the year to date to 2026-09-30, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 2802000000,
+       "label": "GM Financial's pre-tax income, fiscal year to 2025-12-31",
+       "tag": "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+       "cik": "0000804269",
+       "form": "10-K",
+       "filed": "2026-01-27",
+       "accession": "0000804269-26-000008",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 1962000000,
+       "label": "GM Financial's pre-tax income, year to date to 2026-09-30",
+       "tag": "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+       "cik": "0000804269",
+       "form": "10-Q",
+       "filed": "2026-10-20",
+       "accession": "0000804269-26-000029",
+       "start": "2026-01-01",
+       "end": "2026-09-30"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 2193000000,
+       "label": "GM Financial's pre-tax income, year to date to 2025-09-30",
+       "tag": "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+       "cik": "0000804269",
+       "form": "10-Q",
+       "filed": "2026-10-20",
+       "accession": "0000804269-26-000029",
+       "start": "2025-01-01",
+       "end": "2025-09-30"
+      }
+     }
+    ]
+   },
+   "interest": {
+    "value": 6244000000,
+    "label": "GM Financial's interest expense",
+    "formula": "GM Financial's interest expense: the fiscal year to 2025-12-31, plus the year to date to 2026-09-30, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 6492000000,
+       "label": "GM Financial's interest expense, fiscal year to 2025-12-31",
+       "tag": "InterestExpenseNonoperating",
+       "cik": "0000804269",
+       "form": "10-K",
+       "filed": "2026-01-27",
+       "accession": "0000804269-26-000008",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 4638000000,
+       "label": "GM Financial's interest expense, year to date to 2026-09-30",
+       "tag": "InterestExpenseNonoperating",
+       "cik": "0000804269",
+       "form": "10-Q",
+       "filed": "2026-10-20",
+       "accession": "0000804269-26-000029",
+       "start": "2026-01-01",
+       "end": "2026-09-30"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 4886000000,
+       "label": "GM Financial's interest expense, year to date to 2025-09-30",
+       "tag": "InterestExpenseNonoperating",
+       "cik": "0000804269",
+       "form": "10-Q",
+       "filed": "2026-10-20",
+       "accession": "0000804269-26-000029",
+       "start": "2025-01-01",
+       "end": "2025-09-30"
+      }
+     }
+    ]
+   },
+   "depreciation": {
+    "value": 5482000000,
+    "label": "GM Financial's depreciation and amortization",
+    "formula": "GM Financial's depreciation and amortization: the fiscal year to 2025-12-31, plus the year to date to 2026-09-30, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 5314000000,
+       "label": "GM Financial's depreciation and amortization, fiscal year to 2025-12-31",
+       "tag": "DepreciationDepletionAndAmortization",
+       "cik": "0000804269",
+       "form": "10-K",
+       "filed": "2026-01-27",
+       "accession": "0000804269-26-000008",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 4129000000,
+       "label": "GM Financial's depreciation and amortization, year to date to 2026-09-30",
+       "tag": "DepreciationDepletionAndAmortization",
+       "cik": "0000804269",
+       "form": "10-Q",
+       "filed": "2026-10-20",
+       "accession": "0000804269-26-000029",
+       "start": "2026-01-01",
+       "end": "2026-09-30"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 3961000000,
+       "label": "GM Financial's depreciation and amortization, year to date to 2025-09-30",
+       "tag": "DepreciationDepletionAndAmortization",
+       "cik": "0000804269",
+       "form": "10-Q",
+       "filed": "2026-10-20",
+       "accession": "0000804269-26-000029",
+       "start": "2025-01-01",
+       "end": "2025-09-30"
+      }
+     }
+    ]
+   },
+   "industrialDebt": {
+    "value": 15799000000,
+    "label": "Automotive debt",
+    "formula": "Automotive debt: DebtCurrent [AutomotiveMember] + LongTermDebtAndCapitalLeaseObligations [AutomotiveMember]",
+    "terms": [
+     {
+      "figure": {
+       "value": 529000000,
+       "label": "DebtCurrent [AutomotiveMember]",
+       "tag": "DebtCurrent",
+       "cik": "0001467858",
+       "form": "10-Q",
+       "filed": "2026-10-20",
+       "accession": "0001467858-26-000059",
+       "end": "2026-09-30",
+       "dimensions": {
+        "gm:BusinessGroupAxis": "gm:AutomotiveMember"
+       }
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 15270000000,
+       "label": "LongTermDebtAndCapitalLeaseObligations [AutomotiveMember]",
+       "tag": "LongTermDebtAndCapitalLeaseObligations",
+       "cik": "0001467858",
+       "form": "10-Q",
+       "filed": "2026-10-20",
+       "accession": "0001467858-26-000059",
+       "end": "2026-09-30",
+       "dimensions": {
+        "gm:BusinessGroupAxis": "gm:AutomotiveMember"
+       }
+      }
+     }
+    ]
+   },
+   "armDebt": null,
+   "multiple": {
+    "peers": [],
+    "excluded": [],
+    "industry": {
+     "name": "Auto Parts",
+     "firms": 35,
+     "evEbitda": 6.43,
+     "source": "Damodaran",
+     "url": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/vebitda.html",
+     "asOf": "January 2026"
+    },
+    "priceDate": null
+   }
+  },
+  "CAT": {
+   "ticker": "CAT",
+   "date": "2026-09-30",
+   "arm": {
+    "name": "Caterpillar Financial Services Corporation",
+    "short": "Cat Financial",
+    "cik": "0000764764"
+   },
+   "equity": {
+    "value": 3694000000,
+    "label": "Cat Financial's equity",
+    "tag": "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+    "cik": "0000764764",
+    "form": "10-Q",
+    "filed": "2026-11-04",
+    "accession": "0000764764-26-000030",
+    "end": "2026-09-30"
+   },
+   "cash": {
+    "value": 662000000,
+    "label": "Cat Financial's cash",
+    "tag": "CashCashEquivalentsAndShortTermInvestments",
+    "cik": "0000764764",
+    "form": "10-Q",
+    "filed": "2026-11-04",
+    "accession": "0000764764-26-000030",
+    "end": "2026-09-30"
+   },
+   "pretax": {
+    "value": 788000000,
+    "label": "Cat Financial's pre-tax income",
+    "formula": "Cat Financial's pre-tax income: the fiscal year to 2025-12-31, plus the year to date to 2026-09-30, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 734000000,
+       "label": "Cat Financial's pre-tax income, fiscal year to 2025-12-31",
+       "tag": "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+       "cik": "0000764764",
+       "form": "10-K",
+       "filed": "2026-02-13",
+       "accession": "0000764764-26-000007",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 595000000,
+       "label": "Cat Financial's pre-tax income, year to date to 2026-09-30",
+       "tag": "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+       "cik": "0000764764",
+       "form": "10-Q",
+       "filed": "2026-11-04",
+       "accession": "0000764764-26-000030",
+       "start": "2026-01-01",
+       "end": "2026-09-30"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 541000000,
+       "label": "Cat Financial's pre-tax income, year to date to 2025-09-30",
+       "tag": "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+       "cik": "0000764764",
+       "form": "10-Q",
+       "filed": "2026-11-04",
+       "accession": "0000764764-26-000030",
+       "start": "2025-01-01",
+       "end": "2025-09-30"
+      }
+     }
+    ]
+   },
+   "interest": {
+    "value": 1490000000,
+    "label": "Cat Financial's interest expense",
+    "formula": "Cat Financial's interest expense: the fiscal year to 2025-12-31, plus the year to date to 2026-09-30, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 1388000000,
+       "label": "Cat Financial's interest expense, fiscal year to 2025-12-31",
+       "tag": "InterestExpenseOperating",
+       "cik": "0000764764",
+       "form": "10-K",
+       "filed": "2026-02-13",
+       "accession": "0000764764-26-000007",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 1127000000,
+       "label": "Cat Financial's interest expense, year to date to 2026-09-30",
+       "tag": "InterestExpenseOperating",
+       "cik": "0000764764",
+       "form": "10-Q",
+       "filed": "2026-11-04",
+       "accession": "0000764764-26-000030",
+       "start": "2026-01-01",
+       "end": "2026-09-30"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 1025000000,
+       "label": "Cat Financial's interest expense, year to date to 2025-09-30",
+       "tag": "InterestExpenseOperating",
+       "cik": "0000764764",
+       "form": "10-Q",
+       "filed": "2026-11-04",
+       "accession": "0000764764-26-000030",
+       "start": "2025-01-01",
+       "end": "2025-09-30"
+      }
+     }
+    ]
+   },
+   "depreciation": {
+    "value": 746000000,
+    "label": "Cat Financial's depreciation and amortization",
+    "formula": "Cat Financial's depreciation and amortization: the fiscal year to 2025-12-31, plus the year to date to 2026-09-30, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 717000000,
+       "label": "Cat Financial's depreciation and amortization, fiscal year to 2025-12-31",
+       "tag": "DepreciationDepletionAndAmortization",
+       "cik": "0000764764",
+       "form": "10-K",
+       "filed": "2026-02-13",
+       "accession": "0000764764-26-000007",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 562000000,
+       "label": "Cat Financial's depreciation and amortization, year to date to 2026-09-30",
+       "tag": "DepreciationDepletionAndAmortization",
+       "cik": "0000764764",
+       "form": "10-Q",
+       "filed": "2026-11-04",
+       "accession": "0000764764-26-000030",
+       "start": "2026-01-01",
+       "end": "2026-09-30"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 533000000,
+       "label": "Cat Financial's depreciation and amortization, year to date to 2025-09-30",
+       "tag": "DepreciationDepletionAndAmortization",
+       "cik": "0000764764",
+       "form": "10-Q",
+       "filed": "2026-11-04",
+       "accession": "0000764764-26-000030",
+       "start": "2025-01-01",
+       "end": "2025-09-30"
+      }
+     }
+    ]
+   },
+   "industrialDebt": {
+    "value": 10650000000,
+    "label": "Machinery, Power & Energy debt",
+    "formula": "Machinery, Power & Energy debt: LongTermDebtAndCapitalLeaseObligationsCurrent [MachineryPowerEnergyMember] + LongTermDebtAndCapitalLeaseObligations [MachineryPowerEnergyMember]",
+    "terms": [
+     {
+      "figure": {
+       "value": 36000000,
+       "label": "LongTermDebtAndCapitalLeaseObligationsCurrent [MachineryPowerEnergyMember]",
+       "tag": "LongTermDebtAndCapitalLeaseObligationsCurrent",
+       "cik": "0000018230",
+       "form": "10-Q",
+       "filed": "2026-11-04",
+       "accession": "0000018230-26-000057",
+       "end": "2026-09-30",
+       "dimensions": {
+        "srt:ProductOrServiceAxis": "cat:MachineryPowerEnergyMember"
+       }
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 10614000000,
+       "label": "LongTermDebtAndCapitalLeaseObligations [MachineryPowerEnergyMember]",
+       "tag": "LongTermDebtAndCapitalLeaseObligations",
+       "cik": "0000018230",
+       "form": "10-Q",
+       "filed": "2026-11-04",
+       "accession": "0000018230-26-000057",
+       "end": "2026-09-30",
+       "dimensions": {
+        "srt:ProductOrServiceAxis": "cat:MachineryPowerEnergyMember"
+       }
+      }
+     }
+    ]
+   },
+   "armDebt": null,
+   "multiple": {
+    "peers": [
+     {
+      "ticker": "CMI",
+      "name": "Cummins",
+      "period": "LTM Sep 2026",
+      "evEbitda": 10.84
+     },
+     {
+      "ticker": "ITW",
+      "name": "Illinois Tool Works",
+      "period": "LTM Sep 2026",
+      "evEbitda": 18.87
+     }
+    ],
+    "excluded": [
+     {
+      "ticker": "DE",
+      "evEbitda": 15.51,
+      "reason": "consolidates its own finance arm, so its EV / EBITDA mixes the two businesses this view separates"
+     },
+     {
+      "ticker": "PCAR",
+      "evEbitda": 11.12,
+      "reason": "consolidates its own finance arm, so its EV / EBITDA mixes the two businesses this view separates"
+     },
+     {
+      "ticker": "HON",
+      "evEbitda": 6.97,
+      "reason": "spun off its aerospace business in June 2026, so its saved EV / EBITDA puts the smaller company's value over EBITDA that still holds aerospace"
+     }
+    ],
+    "industry": null,
+    "priceDate": "2026-12-08"
+   }
+  }
+ },
+ "utilities": {
+  "AEE": {
+   "ticker": "AEE",
+   "years": [
+    {
+     "value": 2.52,
+     "label": "Dividends paid per share, fiscal year to 2023-12-31",
+     "tag": "CommonStockDividendsPerShareCashPaid",
+     "cik": "0001002910",
+     "form": "10-K",
+     "filed": "2026-02-18",
+     "accession": "0001002910-26-000009",
+     "start": "2023-01-01",
+     "end": "2023-12-31"
+    },
+    {
+     "value": 2.68,
+     "label": "Dividends paid per share, fiscal year to 2024-12-31",
+     "tag": "CommonStockDividendsPerShareCashPaid",
+     "cik": "0001002910",
+     "form": "10-K",
+     "filed": "2026-02-18",
+     "accession": "0001002910-26-000009",
+     "start": "2024-01-01",
+     "end": "2024-12-31"
+    },
+    {
+     "value": 2.84,
+     "label": "Dividends paid per share, fiscal year to 2025-12-31",
+     "tag": "CommonStockDividendsPerShareCashPaid",
+     "cik": "0001002910",
+     "form": "10-K",
+     "filed": "2026-02-18",
+     "accession": "0001002910-26-000009",
+     "start": "2025-01-01",
+     "end": "2025-12-31"
+    }
+   ],
+   "ltm": {
+    "value": 2.92,
+    "label": "Dividends paid per share, the twelve months to 2026-06-30",
+    "formula": "Dividends paid per share: the fiscal year to 2025-12-31, plus the year to date to 2026-06-30, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 2.84,
+       "label": "Dividends paid per share, fiscal year to 2025-12-31",
+       "tag": "CommonStockDividendsPerShareCashPaid",
+       "cik": "0001002910",
+       "form": "10-K",
+       "filed": "2026-02-18",
+       "accession": "0001002910-26-000009",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 1.5,
+       "label": "Dividends paid per share, year to date to 2026-06-30",
+       "tag": "CommonStockDividendsPerShareCashPaid",
+       "cik": "0001002910",
+       "form": "10-Q",
+       "filed": "2026-08-03",
+       "accession": "0001002910-26-000023",
+       "start": "2026-01-01",
+       "end": "2026-06-30"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 1.42,
+       "label": "Dividends paid per share, year to date to 2025-06-30",
+       "tag": "CommonStockDividendsPerShareCashPaid",
+       "cik": "0001002910",
+       "form": "10-Q",
+       "filed": "2026-08-03",
+       "accession": "0001002910-26-000023",
+       "start": "2025-01-01",
+       "end": "2025-06-30"
+      }
+     }
+    ]
+   },
+   "quarter": {
+    "value": 0.75,
+    "label": "Dividends paid per share, the quarter to 2026-06-30",
+    "tag": "CommonStockDividendsPerShareCashPaid",
+    "cik": "0001002910",
+    "form": "10-Q",
+    "filed": "2026-08-03",
+    "accession": "0001002910-26-000023",
+    "start": "2026-04-01",
+    "end": "2026-06-30"
+   },
+   "commonDividends": null
+  },
+  "AEP": {
+   "ticker": "AEP",
+   "years": [
+    {
+     "value": 3.37,
+     "label": "Dividends declared per share, fiscal year to 2023-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000004904",
+     "form": "10-K",
+     "filed": "2026-02-12",
+     "accession": "0000004904-26-000013",
+     "start": "2023-01-01",
+     "end": "2023-12-31"
+    },
+    {
+     "value": 3.57,
+     "label": "Dividends declared per share, fiscal year to 2024-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000004904",
+     "form": "10-K",
+     "filed": "2026-02-12",
+     "accession": "0000004904-26-000013",
+     "start": "2024-01-01",
+     "end": "2024-12-31"
+    },
+    {
+     "value": 3.74,
+     "label": "Dividends declared per share, fiscal year to 2025-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000004904",
+     "form": "10-K",
+     "filed": "2026-02-12",
+     "accession": "0000004904-26-000013",
+     "start": "2025-01-01",
+     "end": "2025-12-31"
+    }
+   ],
+   "ltm": {
+    "value": 3.76,
+    "label": "Dividends declared per share, the twelve months to 2026-03-31",
+    "formula": "Dividends declared per share: the fiscal year to 2025-12-31, plus the year to date to 2026-03-31, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 3.74,
+       "label": "Dividends declared per share, fiscal year to 2025-12-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000004904",
+       "form": "10-K",
+       "filed": "2026-02-12",
+       "accession": "0000004904-26-000013",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 0.95,
+       "label": "Dividends declared per share, year to date to 2026-03-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000004904",
+       "form": "10-Q",
+       "filed": "2026-05-05",
+       "accession": "0000004904-26-000034",
+       "start": "2026-01-01",
+       "end": "2026-03-31"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 0.93,
+       "label": "Dividends declared per share, year to date to 2025-03-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000004904",
+       "form": "10-Q",
+       "filed": "2026-05-05",
+       "accession": "0000004904-26-000034",
+       "start": "2025-01-01",
+       "end": "2025-03-31"
+      }
+     }
+    ]
+   },
+   "quarter": {
+    "value": 0.95,
+    "label": "Dividends declared per share, the quarter to 2026-03-31",
+    "tag": "CommonStockDividendsPerShareDeclared",
+    "cik": "0000004904",
+    "form": "10-Q",
+    "filed": "2026-05-05",
+    "accession": "0000004904-26-000034",
+    "start": "2026-01-01",
+    "end": "2026-03-31"
+   },
+   "commonDividends": null
+  },
+  "ATO": {
+   "ticker": "ATO",
+   "years": [
+    {
+     "value": 3.22,
+     "label": "Dividends paid per share, fiscal year to 2024-09-30",
+     "tag": "CommonStockDividendsPerShareCashPaid",
+     "cik": "0000731802",
+     "form": "10-K",
+     "filed": "2026-11-16",
+     "accession": "0000731802-26-000150",
+     "start": "2023-10-01",
+     "end": "2024-09-30"
+    },
+    {
+     "value": 3.48,
+     "label": "Dividends paid per share, fiscal year to 2025-09-30",
+     "tag": "CommonStockDividendsPerShareCashPaid",
+     "cik": "0000731802",
+     "form": "10-K",
+     "filed": "2026-11-16",
+     "accession": "0000731802-26-000150",
+     "start": "2024-10-01",
+     "end": "2025-09-30"
+    },
+    {
+     "value": 4,
+     "label": "Dividends paid per share, fiscal year to 2026-09-30",
+     "tag": "CommonStockDividendsPerShareCashPaid",
+     "cik": "0000731802",
+     "form": "10-K",
+     "filed": "2026-11-16",
+     "accession": "0000731802-26-000150",
+     "start": "2025-10-01",
+     "end": "2026-09-30"
+    }
+   ],
+   "ltm": null,
+   "quarter": {
+    "value": 0.87,
+    "label": "Dividends paid per share, the quarter to 2024-12-31",
+    "tag": "CommonStockDividendsPerShareCashPaid",
+    "cik": "0000731802",
+    "form": "10-Q",
+    "filed": "2025-02-04",
+    "accession": "0000731802-25-000006",
+    "start": "2024-10-01",
+    "end": "2024-12-31"
+   },
+   "commonDividends": null
+  },
+  "AWK": {
+   "ticker": "AWK",
+   "years": [
+    {
+     "value": 2.83,
+     "label": "Dividends declared per share, fiscal year to 2023-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0001410636",
+     "form": "10-K",
+     "filed": "2026-02-18",
+     "accession": "0001410636-26-000034",
+     "start": "2023-01-01",
+     "end": "2023-12-31"
+    },
+    {
+     "value": 3.06,
+     "label": "Dividends declared per share, fiscal year to 2024-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0001410636",
+     "form": "10-K",
+     "filed": "2026-02-18",
+     "accession": "0001410636-26-000034",
+     "start": "2024-01-01",
+     "end": "2024-12-31"
+    },
+    {
+     "value": 3.31,
+     "label": "Dividends declared per share, fiscal year to 2025-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0001410636",
+     "form": "10-K",
+     "filed": "2026-02-18",
+     "accession": "0001410636-26-000034",
+     "start": "2025-01-01",
+     "end": "2025-12-31"
+    }
+   ],
+   "ltm": null,
+   "quarter": {
+    "value": 0.895,
+    "label": "Dividends declared per share, the quarter to 2026-09-30",
+    "tag": "CommonStockDividendsPerShareDeclared",
+    "cik": "0001410636",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "accession": "0001410636-26-000149",
+    "start": "2026-07-01",
+    "end": "2026-09-30"
+   },
+   "commonDividends": null
+  },
+  "CMS": {
+   "ticker": "CMS",
+   "years": [
+    {
+     "value": 1.95,
+     "label": "Dividends declared per share, fiscal year to 2023-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000811156",
+     "form": "10-K",
+     "filed": "2026-02-10",
+     "accession": "0000811156-26-000004",
+     "start": "2023-01-01",
+     "end": "2023-12-31"
+    },
+    {
+     "value": 2.06,
+     "label": "Dividends declared per share, fiscal year to 2024-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000811156",
+     "form": "10-K",
+     "filed": "2026-02-10",
+     "accession": "0000811156-26-000004",
+     "start": "2024-01-01",
+     "end": "2024-12-31"
+    },
+    {
+     "value": 2.17,
+     "label": "Dividends declared per share, fiscal year to 2025-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000811156",
+     "form": "10-K",
+     "filed": "2026-02-10",
+     "accession": "0000811156-26-000004",
+     "start": "2025-01-01",
+     "end": "2025-12-31"
+    }
+   ],
+   "ltm": {
+    "value": 2.225,
+    "label": "Dividends declared per share, the twelve months to 2026-06-30",
+    "formula": "Dividends declared per share: the fiscal year to 2025-12-31, plus the year to date to 2026-06-30, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 2.17,
+       "label": "Dividends declared per share, fiscal year to 2025-12-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000811156",
+       "form": "10-K",
+       "filed": "2026-02-10",
+       "accession": "0000811156-26-000004",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 1.14,
+       "label": "Dividends declared per share, year to date to 2026-06-30",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000811156",
+       "form": "10-Q",
+       "filed": "2026-07-28",
+       "accession": "0000811156-26-000028",
+       "start": "2026-01-01",
+       "end": "2026-06-30"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 1.085,
+       "label": "Dividends declared per share, year to date to 2025-06-30",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000811156",
+       "form": "10-Q",
+       "filed": "2026-07-28",
+       "accession": "0000811156-26-000028",
+       "start": "2025-01-01",
+       "end": "2025-06-30"
+      }
+     }
+    ]
+   },
+   "quarter": {
+    "value": 0.57,
+    "label": "Dividends declared per share, the quarter to 2026-06-30",
+    "tag": "CommonStockDividendsPerShareDeclared",
+    "cik": "0000811156",
+    "form": "10-Q",
+    "filed": "2026-07-28",
+    "accession": "0000811156-26-000028",
+    "start": "2026-04-01",
+    "end": "2026-06-30"
+   },
+   "commonDividends": null
+  },
+  "CNP": {
+   "ticker": "CNP",
+   "years": [
+    {
+     "value": 0.78,
+     "label": "Dividends declared per share, fiscal year to 2023-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0001130310",
+     "form": "10-K",
+     "filed": "2026-02-19",
+     "accession": "0001130310-26-000008",
+     "start": "2023-01-01",
+     "end": "2023-12-31"
+    },
+    {
+     "value": 0.83,
+     "label": "Dividends declared per share, fiscal year to 2024-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0001130310",
+     "form": "10-K",
+     "filed": "2026-02-19",
+     "accession": "0001130310-26-000008",
+     "start": "2024-01-01",
+     "end": "2024-12-31"
+    },
+    {
+     "value": 0.89,
+     "label": "Dividends declared per share, fiscal year to 2025-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0001130310",
+     "form": "10-K",
+     "filed": "2026-02-19",
+     "accession": "0001130310-26-000008",
+     "start": "2025-01-01",
+     "end": "2025-12-31"
+    }
+   ],
+   "ltm": {
+    "value": 0.89,
+    "label": "Dividends declared per share, the twelve months to 2026-03-31",
+    "formula": "Dividends declared per share: the fiscal year to 2025-12-31, plus the year to date to 2026-03-31, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 0.89,
+       "label": "Dividends declared per share, fiscal year to 2025-12-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0001130310",
+       "form": "10-K",
+       "filed": "2026-02-19",
+       "accession": "0001130310-26-000008",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 0,
+       "label": "Dividends declared per share, year to date to 2026-03-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0001130310",
+       "form": "10-Q",
+       "filed": "2026-04-23",
+       "accession": "0001130310-26-000028",
+       "start": "2026-01-01",
+       "end": "2026-03-31"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 0,
+       "label": "Dividends declared per share, year to date to 2025-03-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0001130310",
+       "form": "10-Q",
+       "filed": "2026-04-23",
+       "accession": "0001130310-26-000028",
+       "start": "2025-01-01",
+       "end": "2025-03-31"
+      }
+     }
+    ]
+   },
+   "quarter": {
+    "value": 0,
+    "label": "Dividends declared per share, the quarter to 2026-03-31",
+    "tag": "CommonStockDividendsPerShareDeclared",
+    "cik": "0001130310",
+    "form": "10-Q",
+    "filed": "2026-04-23",
+    "accession": "0001130310-26-000028",
+    "start": "2026-01-01",
+    "end": "2026-03-31"
+   },
+   "commonDividends": null
+  },
+  "D": {
+   "ticker": "D",
+   "years": [
+    {
+     "value": 2.67,
+     "label": "Dividends declared per share, fiscal year to 2023-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000715957",
+     "form": "10-K",
+     "filed": "2026-02-23",
+     "accession": "0001193125-26-063120",
+     "start": "2023-01-01",
+     "end": "2023-12-31"
+    },
+    {
+     "value": 2.67,
+     "label": "Dividends declared per share, fiscal year to 2024-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000715957",
+     "form": "10-K",
+     "filed": "2026-02-23",
+     "accession": "0001193125-26-063120",
+     "start": "2024-01-01",
+     "end": "2024-12-31"
+    },
+    {
+     "value": 2.67,
+     "label": "Dividends declared per share, fiscal year to 2025-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000715957",
+     "form": "10-K",
+     "filed": "2026-02-23",
+     "accession": "0001193125-26-063120",
+     "start": "2025-01-01",
+     "end": "2025-12-31"
+    }
+   ],
+   "ltm": {
+    "value": 2.67,
+    "label": "Dividends declared per share, the twelve months to 2026-03-31",
+    "formula": "Dividends declared per share: the fiscal year to 2025-12-31, plus the year to date to 2026-03-31, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 2.67,
+       "label": "Dividends declared per share, fiscal year to 2025-12-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000715957",
+       "form": "10-K",
+       "filed": "2026-02-23",
+       "accession": "0001193125-26-063120",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 0.6675,
+       "label": "Dividends declared per share, year to date to 2026-03-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000715957",
+       "form": "10-Q",
+       "filed": "2026-05-01",
+       "accession": "0001193125-26-200275",
+       "start": "2026-01-01",
+       "end": "2026-03-31"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 0.6675,
+       "label": "Dividends declared per share, year to date to 2025-03-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000715957",
+       "form": "10-Q",
+       "filed": "2026-05-01",
+       "accession": "0001193125-26-200275",
+       "start": "2025-01-01",
+       "end": "2025-03-31"
+      }
+     }
+    ]
+   },
+   "quarter": {
+    "value": 0.6675,
+    "label": "Dividends declared per share, the quarter to 2026-03-31",
+    "tag": "CommonStockDividendsPerShareDeclared",
+    "cik": "0000715957",
+    "form": "10-Q",
+    "filed": "2026-05-01",
+    "accession": "0001193125-26-200275",
+    "start": "2026-01-01",
+    "end": "2026-03-31"
+   },
+   "commonDividends": null
+  },
+  "DTE": {
+   "ticker": "DTE",
+   "years": [
+    {
+     "value": 3.88,
+     "label": "Dividends declared per share, fiscal year to 2023-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000936340",
+     "form": "10-K",
+     "filed": "2026-02-17",
+     "accession": "0000936340-26-000054",
+     "start": "2023-01-01",
+     "end": "2023-12-31"
+    },
+    {
+     "value": 4.15,
+     "label": "Dividends declared per share, fiscal year to 2024-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000936340",
+     "form": "10-K",
+     "filed": "2026-02-17",
+     "accession": "0000936340-26-000054",
+     "start": "2024-01-01",
+     "end": "2024-12-31"
+    },
+    {
+     "value": 4.44,
+     "label": "Dividends declared per share, fiscal year to 2025-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000936340",
+     "form": "10-K",
+     "filed": "2026-02-17",
+     "accession": "0000936340-26-000054",
+     "start": "2025-01-01",
+     "end": "2025-12-31"
+    }
+   ],
+   "ltm": {
+    "value": 4.52,
+    "label": "Dividends declared per share, the twelve months to 2026-03-31",
+    "formula": "Dividends declared per share: the fiscal year to 2025-12-31, plus the year to date to 2026-03-31, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 4.44,
+       "label": "Dividends declared per share, fiscal year to 2025-12-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000936340",
+       "form": "10-K",
+       "filed": "2026-02-17",
+       "accession": "0000936340-26-000054",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 1.17,
+       "label": "Dividends declared per share, year to date to 2026-03-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000936340",
+       "form": "10-Q",
+       "filed": "2026-04-30",
+       "accession": "0000936340-26-000081",
+       "start": "2026-01-01",
+       "end": "2026-03-31"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 1.09,
+       "label": "Dividends declared per share, year to date to 2025-03-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000936340",
+       "form": "10-Q",
+       "filed": "2026-04-30",
+       "accession": "0000936340-26-000081",
+       "start": "2025-01-01",
+       "end": "2025-03-31"
+      }
+     }
+    ]
+   },
+   "quarter": {
+    "value": 1.17,
+    "label": "Dividends declared per share, the quarter to 2026-03-31",
+    "tag": "CommonStockDividendsPerShareDeclared",
+    "cik": "0000936340",
+    "form": "10-Q",
+    "filed": "2026-04-30",
+    "accession": "0000936340-26-000081",
+    "start": "2026-01-01",
+    "end": "2026-03-31"
+   },
+   "commonDividends": null
+  },
+  "DUK": {
+   "ticker": "DUK",
+   "years": [
+    {
+     "value": 4.06,
+     "label": "Dividends declared per share, fiscal year to 2023-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0001326160",
+     "form": "10-K",
+     "filed": "2026-02-26",
+     "accession": "0001326160-26-000014",
+     "start": "2023-01-01",
+     "end": "2023-12-31"
+    },
+    {
+     "value": 4.14,
+     "label": "Dividends declared per share, fiscal year to 2024-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0001326160",
+     "form": "10-K",
+     "filed": "2026-02-26",
+     "accession": "0001326160-26-000014",
+     "start": "2024-01-01",
+     "end": "2024-12-31"
+    },
+    {
+     "value": 4.22,
+     "label": "Dividends declared per share, fiscal year to 2025-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0001326160",
+     "form": "10-K",
+     "filed": "2026-02-26",
+     "accession": "0001326160-26-000014",
+     "start": "2025-01-01",
+     "end": "2025-12-31"
+    }
+   ],
+   "ltm": {
+    "value": 4.24,
+    "label": "Dividends declared per share, the twelve months to 2026-03-31",
+    "formula": "Dividends declared per share: the fiscal year to 2025-12-31, plus the year to date to 2026-03-31, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 4.22,
+       "label": "Dividends declared per share, fiscal year to 2025-12-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0001326160",
+       "form": "10-K",
+       "filed": "2026-02-26",
+       "accession": "0001326160-26-000014",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 1.065,
+       "label": "Dividends declared per share, year to date to 2026-03-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0001326160",
+       "form": "10-Q",
+       "filed": "2026-05-05",
+       "accession": "0001326160-26-000026",
+       "start": "2026-01-01",
+       "end": "2026-03-31"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 1.045,
+       "label": "Dividends declared per share, year to date to 2025-03-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0001326160",
+       "form": "10-Q",
+       "filed": "2026-05-05",
+       "accession": "0001326160-26-000026",
+       "start": "2025-01-01",
+       "end": "2025-03-31"
+      }
+     }
+    ]
+   },
+   "quarter": {
+    "value": 1.065,
+    "label": "Dividends declared per share, the quarter to 2026-03-31",
+    "tag": "CommonStockDividendsPerShareDeclared",
+    "cik": "0001326160",
+    "form": "10-Q",
+    "filed": "2026-05-05",
+    "accession": "0001326160-26-000026",
+    "start": "2026-01-01",
+    "end": "2026-03-31"
+   },
+   "commonDividends": null
+  },
+  "ED": {
+   "ticker": "ED",
+   "years": [
+    {
+     "value": 3.16,
+     "label": "Dividends declared per share, fiscal year to 2022-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0001047862",
+     "form": "10-K",
+     "filed": "2025-02-20",
+     "accession": "0001047862-25-000011",
+     "start": "2022-01-01",
+     "end": "2022-12-31"
+    },
+    {
+     "value": 3.24,
+     "label": "Dividends declared per share, fiscal year to 2023-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0001047862",
+     "form": "10-K",
+     "filed": "2025-02-20",
+     "accession": "0001047862-25-000011",
+     "start": "2023-01-01",
+     "end": "2023-12-31"
+    },
+    {
+     "value": 3.32,
+     "label": "Dividends declared per share, fiscal year to 2024-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0001047862",
+     "form": "10-K",
+     "filed": "2025-02-20",
+     "accession": "0001047862-25-000011",
+     "start": "2024-01-01",
+     "end": "2024-12-31"
+    }
+   ],
+   "ltm": null,
+   "quarter": {
+    "value": 0.89,
+    "label": "Dividends declared per share, the quarter to 2026-09-30",
+    "tag": "CommonStockDividendsPerShareDeclared",
+    "cik": "0001047862",
+    "form": "10-Q",
+    "filed": "2026-11-05",
+    "accession": "0001047862-26-000155",
+    "start": "2026-07-01",
+    "end": "2026-09-30"
+   },
+   "commonDividends": null
+  },
+  "EIX": {
+   "ticker": "EIX",
+   "years": [
+    {
+     "value": 2.9925,
+     "label": "Dividends declared per share, fiscal year to 2023-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000827052",
+     "form": "10-K",
+     "filed": "2026-02-18",
+     "accession": "0000827052-26-000012",
+     "start": "2023-01-01",
+     "end": "2023-12-31"
+    },
+    {
+     "value": 3.1675,
+     "label": "Dividends declared per share, fiscal year to 2024-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000827052",
+     "form": "10-K",
+     "filed": "2026-02-18",
+     "accession": "0000827052-26-000012",
+     "start": "2024-01-01",
+     "end": "2024-12-31"
+    },
+    {
+     "value": 3.36,
+     "label": "Dividends declared per share, fiscal year to 2025-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000827052",
+     "form": "10-K",
+     "filed": "2026-02-18",
+     "accession": "0000827052-26-000012",
+     "start": "2025-01-01",
+     "end": "2025-12-31"
+    }
+   ],
+   "ltm": {
+    "value": 3.41,
+    "label": "Dividends declared per share, the twelve months to 2026-03-31",
+    "formula": "Dividends declared per share: the fiscal year to 2025-12-31, plus the year to date to 2026-03-31, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 3.36,
+       "label": "Dividends declared per share, fiscal year to 2025-12-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000827052",
+       "form": "10-K",
+       "filed": "2026-02-18",
+       "accession": "0000827052-26-000012",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 0.8775,
+       "label": "Dividends declared per share, year to date to 2026-03-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000827052",
+       "form": "10-Q",
+       "filed": "2026-04-28",
+       "accession": "0000827052-26-000042",
+       "start": "2026-01-01",
+       "end": "2026-03-31"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 0.8275,
+       "label": "Dividends declared per share, year to date to 2025-03-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000827052",
+       "form": "10-Q",
+       "filed": "2026-04-28",
+       "accession": "0000827052-26-000042",
+       "start": "2025-01-01",
+       "end": "2025-03-31"
+      }
+     }
+    ]
+   },
+   "quarter": {
+    "value": 0.8775,
+    "label": "Dividends declared per share, the quarter to 2026-09-30",
+    "tag": "CommonStockDividendsPerShareDeclared",
+    "cik": "0000827052",
+    "form": "10-Q",
+    "filed": "2026-10-29",
+    "accession": "0000827052-26-000073",
+    "start": "2026-07-01",
+    "end": "2026-09-30"
+   },
+   "commonDividends": null
+  },
+  "ES": {
+   "ticker": "ES",
+   "years": [
+    {
+     "value": 2.7,
+     "label": "Dividends declared per share, fiscal year to 2023-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000072741",
+     "form": "10-K",
+     "filed": "2026-02-17",
+     "accession": "0001628280-26-008461",
+     "start": "2023-01-01",
+     "end": "2023-12-31"
+    },
+    {
+     "value": 2.86,
+     "label": "Dividends declared per share, fiscal year to 2024-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000072741",
+     "form": "10-K",
+     "filed": "2026-02-17",
+     "accession": "0001628280-26-008461",
+     "start": "2024-01-01",
+     "end": "2024-12-31"
+    },
+    {
+     "value": 3.01,
+     "label": "Dividends declared per share, fiscal year to 2025-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000072741",
+     "form": "10-K",
+     "filed": "2026-02-17",
+     "accession": "0001628280-26-008461",
+     "start": "2025-01-01",
+     "end": "2025-12-31"
+    }
+   ],
+   "ltm": null,
+   "quarter": {
+    "value": 0.51,
+    "label": "Dividends declared per share, the quarter to 2018-09-30",
+    "tag": "CommonStockDividendsPerShareDeclared",
+    "cik": "0000072741",
+    "form": "10-Q",
+    "filed": "2018-11-06",
+    "accession": "0000072741-18-000060",
+    "start": "2018-07-01",
+    "end": "2018-09-30"
+   },
+   "commonDividends": null
+  },
+  "ETR": {
+   "ticker": "ETR",
+   "years": [
+    {
+     "value": 2.17,
+     "label": "Dividends declared per share, fiscal year to 2023-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000065984",
+     "form": "10-K",
+     "filed": "2026-02-19",
+     "accession": "0000065984-26-000174",
+     "start": "2023-01-01",
+     "end": "2023-12-31"
+    },
+    {
+     "value": 2.3,
+     "label": "Dividends declared per share, fiscal year to 2024-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000065984",
+     "form": "10-K",
+     "filed": "2026-02-19",
+     "accession": "0000065984-26-000174",
+     "start": "2024-01-01",
+     "end": "2024-12-31"
+    },
+    {
+     "value": 2.44,
+     "label": "Dividends declared per share, fiscal year to 2025-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000065984",
+     "form": "10-K",
+     "filed": "2026-02-19",
+     "accession": "0000065984-26-000174",
+     "start": "2025-01-01",
+     "end": "2025-12-31"
+    }
+   ],
+   "ltm": {
+    "value": 2.48,
+    "label": "Dividends declared per share, the twelve months to 2026-03-31",
+    "formula": "Dividends declared per share: the fiscal year to 2025-12-31, plus the year to date to 2026-03-31, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 2.44,
+       "label": "Dividends declared per share, fiscal year to 2025-12-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000065984",
+       "form": "10-K",
+       "filed": "2026-02-19",
+       "accession": "0000065984-26-000174",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 0.64,
+       "label": "Dividends declared per share, year to date to 2026-03-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000065984",
+       "form": "10-Q",
+       "filed": "2026-05-01",
+       "accession": "0000065984-26-000222",
+       "start": "2026-01-01",
+       "end": "2026-03-31"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 0.6,
+       "label": "Dividends declared per share, year to date to 2025-03-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000065984",
+       "form": "10-Q",
+       "filed": "2026-05-01",
+       "accession": "0000065984-26-000222",
+       "start": "2025-01-01",
+       "end": "2025-03-31"
+      }
+     }
+    ]
+   },
+   "quarter": {
+    "value": 0.64,
+    "label": "Dividends declared per share, the quarter to 2026-03-31",
+    "tag": "CommonStockDividendsPerShareDeclared",
+    "cik": "0000065984",
+    "form": "10-Q",
+    "filed": "2026-05-01",
+    "accession": "0000065984-26-000222",
+    "start": "2026-01-01",
+    "end": "2026-03-31"
+   },
+   "commonDividends": null
+  },
+  "EVRG": {
+   "ticker": "EVRG",
+   "years": [
+    {
+     "value": 2.48,
+     "label": "Dividends declared per share, fiscal year to 2023-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0001711269",
+     "form": "10-K",
+     "filed": "2026-02-19",
+     "accession": "0001711269-26-000017",
+     "start": "2023-01-01",
+     "end": "2023-12-31"
+    },
+    {
+     "value": 2.595,
+     "label": "Dividends declared per share, fiscal year to 2024-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0001711269",
+     "form": "10-K",
+     "filed": "2026-02-19",
+     "accession": "0001711269-26-000017",
+     "start": "2024-01-01",
+     "end": "2024-12-31"
+    },
+    {
+     "value": 2.6975,
+     "label": "Dividends declared per share, fiscal year to 2025-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0001711269",
+     "form": "10-K",
+     "filed": "2026-02-19",
+     "accession": "0001711269-26-000017",
+     "start": "2025-01-01",
+     "end": "2025-12-31"
+    }
+   ],
+   "ltm": {
+    "value": 2.725,
+    "label": "Dividends declared per share, the twelve months to 2026-03-31",
+    "formula": "Dividends declared per share: the fiscal year to 2025-12-31, plus the year to date to 2026-03-31, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 2.6975,
+       "label": "Dividends declared per share, fiscal year to 2025-12-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0001711269",
+       "form": "10-K",
+       "filed": "2026-02-19",
+       "accession": "0001711269-26-000017",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 0.695,
+       "label": "Dividends declared per share, year to date to 2026-03-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0001711269",
+       "form": "10-Q",
+       "filed": "2026-05-07",
+       "accession": "0001711269-26-000057",
+       "start": "2026-01-01",
+       "end": "2026-03-31"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 0.6675,
+       "label": "Dividends declared per share, year to date to 2025-03-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0001711269",
+       "form": "10-Q",
+       "filed": "2026-05-07",
+       "accession": "0001711269-26-000057",
+       "start": "2025-01-01",
+       "end": "2025-03-31"
+      }
+     }
+    ]
+   },
+   "quarter": {
+    "value": 0.695,
+    "label": "Dividends declared per share, the quarter to 2026-03-31",
+    "tag": "CommonStockDividendsPerShareDeclared",
+    "cik": "0001711269",
+    "form": "10-Q",
+    "filed": "2026-05-07",
+    "accession": "0001711269-26-000057",
+    "start": "2026-01-01",
+    "end": "2026-03-31"
+   },
+   "commonDividends": null
+  },
+  "EXC": {
+   "ticker": "EXC",
+   "years": [
+    {
+     "value": 1.44,
+     "label": "Dividends declared per share, fiscal year to 2023-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0001109357",
+     "form": "10-K",
+     "filed": "2026-02-12",
+     "accession": "0001109357-26-000018",
+     "start": "2023-01-01",
+     "end": "2023-12-31"
+    },
+    {
+     "value": 1.52,
+     "label": "Dividends declared per share, fiscal year to 2024-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0001109357",
+     "form": "10-K",
+     "filed": "2026-02-12",
+     "accession": "0001109357-26-000018",
+     "start": "2024-01-01",
+     "end": "2024-12-31"
+    },
+    {
+     "value": 1.6,
+     "label": "Dividends declared per share, fiscal year to 2025-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0001109357",
+     "form": "10-K",
+     "filed": "2026-02-12",
+     "accession": "0001109357-26-000018",
+     "start": "2025-01-01",
+     "end": "2025-12-31"
+    }
+   ],
+   "ltm": {
+    "value": 1.62,
+    "label": "Dividends declared per share, the twelve months to 2026-03-31",
+    "formula": "Dividends declared per share: the fiscal year to 2025-12-31, plus the year to date to 2026-03-31, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 1.6,
+       "label": "Dividends declared per share, fiscal year to 2025-12-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0001109357",
+       "form": "10-K",
+       "filed": "2026-02-12",
+       "accession": "0001109357-26-000018",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 0.42,
+       "label": "Dividends declared per share, year to date to 2026-03-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0001109357",
+       "form": "10-Q",
+       "filed": "2026-05-06",
+       "accession": "0001109357-26-000063",
+       "start": "2026-01-01",
+       "end": "2026-03-31"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 0.4,
+       "label": "Dividends declared per share, year to date to 2025-03-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0001109357",
+       "form": "10-Q",
+       "filed": "2026-05-06",
+       "accession": "0001109357-26-000063",
+       "start": "2025-01-01",
+       "end": "2025-03-31"
+      }
+     }
+    ]
+   },
+   "quarter": {
+    "value": 0.42,
+    "label": "Dividends declared per share, the quarter to 2026-03-31",
+    "tag": "CommonStockDividendsPerShareDeclared",
+    "cik": "0001109357",
+    "form": "10-Q",
+    "filed": "2026-05-06",
+    "accession": "0001109357-26-000063",
+    "start": "2026-01-01",
+    "end": "2026-03-31"
+   },
+   "commonDividends": null
+  },
+  "FE": {
+   "ticker": "FE",
+   "years": [
+    {
+     "value": 1.6,
+     "label": "Dividends declared per share, fiscal year to 2023-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0001031296",
+     "form": "10-K",
+     "filed": "2026-02-18",
+     "accession": "0001031296-26-000046",
+     "start": "2023-01-01",
+     "end": "2023-12-31"
+    },
+    {
+     "value": 1.7,
+     "label": "Dividends declared per share, fiscal year to 2024-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0001031296",
+     "form": "10-K",
+     "filed": "2026-02-18",
+     "accession": "0001031296-26-000046",
+     "start": "2024-01-01",
+     "end": "2024-12-31"
+    },
+    {
+     "value": 1.78,
+     "label": "Dividends declared per share, fiscal year to 2025-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0001031296",
+     "form": "10-K",
+     "filed": "2026-02-18",
+     "accession": "0001031296-26-000046",
+     "start": "2025-01-01",
+     "end": "2025-12-31"
+    }
+   ],
+   "ltm": {
+    "value": 1.8,
+    "label": "Dividends declared per share, the twelve months to 2026-03-31",
+    "formula": "Dividends declared per share: the fiscal year to 2025-12-31, plus the year to date to 2026-03-31, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 1.78,
+       "label": "Dividends declared per share, fiscal year to 2025-12-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0001031296",
+       "form": "10-K",
+       "filed": "2026-02-18",
+       "accession": "0001031296-26-000046",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 0.465,
+       "label": "Dividends declared per share, year to date to 2026-03-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0001031296",
+       "form": "10-Q",
+       "filed": "2026-04-28",
+       "accession": "0001031296-26-000085",
+       "start": "2026-01-01",
+       "end": "2026-03-31"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 0.445,
+       "label": "Dividends declared per share, year to date to 2025-03-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0001031296",
+       "form": "10-Q",
+       "filed": "2026-04-28",
+       "accession": "0001031296-26-000085",
+       "start": "2025-01-01",
+       "end": "2025-03-31"
+      }
+     }
+    ]
+   },
+   "quarter": {
+    "value": 0.465,
+    "label": "Dividends declared per share, the quarter to 2026-03-31",
+    "tag": "CommonStockDividendsPerShareDeclared",
+    "cik": "0001031296",
+    "form": "10-Q",
+    "filed": "2026-04-28",
+    "accession": "0001031296-26-000085",
+    "start": "2026-01-01",
+    "end": "2026-03-31"
+   },
+   "commonDividends": null
+  },
+  "LNT": {
+   "ticker": "LNT",
+   "years": [
+    {
+     "value": 1.81,
+     "label": "Dividends paid per share, fiscal year to 2023-12-31",
+     "tag": "CommonStockDividendsPerShareCashPaid",
+     "cik": "0000352541",
+     "form": "10-K",
+     "filed": "2026-02-20",
+     "accession": "0000352541-26-000007",
+     "start": "2023-01-01",
+     "end": "2023-12-31"
+    },
+    {
+     "value": 1.92,
+     "label": "Dividends paid per share, fiscal year to 2024-12-31",
+     "tag": "CommonStockDividendsPerShareCashPaid",
+     "cik": "0000352541",
+     "form": "10-K",
+     "filed": "2026-02-20",
+     "accession": "0000352541-26-000007",
+     "start": "2024-01-01",
+     "end": "2024-12-31"
+    },
+    {
+     "value": 2.03,
+     "label": "Dividends paid per share, fiscal year to 2025-12-31",
+     "tag": "CommonStockDividendsPerShareCashPaid",
+     "cik": "0000352541",
+     "form": "10-K",
+     "filed": "2026-02-20",
+     "accession": "0000352541-26-000007",
+     "start": "2025-01-01",
+     "end": "2025-12-31"
+    }
+   ],
+   "ltm": null,
+   "quarter": null,
+   "commonDividends": null
+  },
+  "NEE": {
+   "ticker": "NEE",
+   "years": [
+    {
+     "value": 1.87,
+     "label": "Dividends paid per share, fiscal year to 2023-12-31",
+     "tag": "CommonStockDividendsPerShareCashPaid",
+     "cik": "0000753308",
+     "form": "10-K",
+     "filed": "2026-02-13",
+     "accession": "0000753308-26-000015",
+     "start": "2023-01-01",
+     "end": "2023-12-31"
+    },
+    {
+     "value": 2.06,
+     "label": "Dividends paid per share, fiscal year to 2024-12-31",
+     "tag": "CommonStockDividendsPerShareCashPaid",
+     "cik": "0000753308",
+     "form": "10-K",
+     "filed": "2026-02-13",
+     "accession": "0000753308-26-000015",
+     "start": "2024-01-01",
+     "end": "2024-12-31"
+    },
+    {
+     "value": 2.27,
+     "label": "Dividends paid per share, fiscal year to 2025-12-31",
+     "tag": "CommonStockDividendsPerShareCashPaid",
+     "cik": "0000753308",
+     "form": "10-K",
+     "filed": "2026-02-13",
+     "accession": "0000753308-26-000015",
+     "start": "2025-01-01",
+     "end": "2025-12-31"
+    }
+   ],
+   "ltm": {
+    "value": 2.3267,
+    "label": "Dividends paid per share, the twelve months to 2026-03-31",
+    "formula": "Dividends paid per share: the fiscal year to 2025-12-31, plus the year to date to 2026-03-31, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 2.27,
+       "label": "Dividends paid per share, fiscal year to 2025-12-31",
+       "tag": "CommonStockDividendsPerShareCashPaid",
+       "cik": "0000753308",
+       "form": "10-K",
+       "filed": "2026-02-13",
+       "accession": "0000753308-26-000015",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 0.6232,
+       "label": "Dividends paid per share, year to date to 2026-03-31",
+       "tag": "CommonStockDividendsPerShareCashPaid",
+       "cik": "0000753308",
+       "form": "10-Q",
+       "filed": "2026-04-23",
+       "accession": "0000753308-26-000031",
+       "start": "2026-01-01",
+       "end": "2026-03-31"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 0.5665,
+       "label": "Dividends paid per share, year to date to 2025-03-31",
+       "tag": "CommonStockDividendsPerShareCashPaid",
+       "cik": "0000753308",
+       "form": "10-Q",
+       "filed": "2026-04-23",
+       "accession": "0000753308-26-000031",
+       "start": "2025-01-01",
+       "end": "2025-03-31"
+      }
+     }
+    ]
+   },
+   "quarter": {
+    "value": 0.6232,
+    "label": "Dividends paid per share, the quarter to 2026-03-31",
+    "tag": "CommonStockDividendsPerShareCashPaid",
+    "cik": "0000753308",
+    "form": "10-Q",
+    "filed": "2026-04-23",
+    "accession": "0000753308-26-000031",
+    "start": "2026-01-01",
+    "end": "2026-03-31"
+   },
+   "commonDividends": null
+  },
+  "NI": {
+   "ticker": "NI",
+   "years": [
+    {
+     "value": 1,
+     "label": "Dividends declared per share, fiscal year to 2023-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0001111711",
+     "form": "10-K",
+     "filed": "2026-02-11",
+     "accession": "0001111711-26-000027",
+     "start": "2023-01-01",
+     "end": "2023-12-31"
+    },
+    {
+     "value": 1.06,
+     "label": "Dividends declared per share, fiscal year to 2024-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0001111711",
+     "form": "10-K",
+     "filed": "2026-02-11",
+     "accession": "0001111711-26-000027",
+     "start": "2024-01-01",
+     "end": "2024-12-31"
+    },
+    {
+     "value": 1.12,
+     "label": "Dividends declared per share, fiscal year to 2025-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0001111711",
+     "form": "10-K",
+     "filed": "2026-02-11",
+     "accession": "0001111711-26-000027",
+     "start": "2025-01-01",
+     "end": "2025-12-31"
+    }
+   ],
+   "ltm": {
+    "value": 1.2,
+    "label": "Dividends declared per share, the twelve months to 2026-09-30",
+    "formula": "Dividends declared per share: the fiscal year to 2025-12-31, plus the year to date to 2026-09-30, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 1.12,
+       "label": "Dividends declared per share, fiscal year to 2025-12-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0001111711",
+       "form": "10-K",
+       "filed": "2026-02-11",
+       "accession": "0001111711-26-000027",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 1.2,
+       "label": "Dividends declared per share, year to date to 2026-09-30",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0001111711",
+       "form": "10-Q",
+       "filed": "2026-10-28",
+       "accession": "0001111711-26-000100",
+       "start": "2026-01-01",
+       "end": "2026-09-30"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 1.12,
+       "label": "Dividends declared per share, year to date to 2025-09-30",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0001111711",
+       "form": "10-Q",
+       "filed": "2026-10-28",
+       "accession": "0001111711-26-000100",
+       "start": "2025-01-01",
+       "end": "2025-09-30"
+      }
+     }
+    ]
+   },
+   "quarter": {
+    "value": 0.3,
+    "label": "Dividends declared per share, the quarter to 2026-09-30",
+    "tag": "CommonStockDividendsPerShareDeclared",
+    "cik": "0001111711",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "accession": "0001111711-26-000100",
+    "start": "2026-07-01",
+    "end": "2026-09-30"
+   },
+   "commonDividends": null
+  },
+  "PCG": {
+   "ticker": "PCG",
+   "years": [],
+   "ltm": null,
+   "quarter": null,
+   "commonDividends": {
+    "value": 111000000,
+    "label": "Dividends declared to common, the quarter to 2026-06-30",
+    "tag": "DividendsCommonStock",
+    "cik": "0001004980",
+    "form": "10-Q",
+    "filed": "2026-07-23",
+    "accession": "0001004980-26-000048",
+    "start": "2026-04-01",
+    "end": "2026-06-30"
+   }
+  },
+  "PEG": {
+   "ticker": "PEG",
+   "years": [
+    {
+     "value": 2.28,
+     "label": "Dividends paid per share, fiscal year to 2023-12-31",
+     "tag": "CommonStockDividendsPerShareCashPaid",
+     "cik": "0000788784",
+     "form": "10-K",
+     "filed": "2026-02-26",
+     "accession": "0001193125-26-077446",
+     "start": "2023-01-01",
+     "end": "2023-12-31"
+    },
+    {
+     "value": 2.4,
+     "label": "Dividends paid per share, fiscal year to 2024-12-31",
+     "tag": "CommonStockDividendsPerShareCashPaid",
+     "cik": "0000788784",
+     "form": "10-K",
+     "filed": "2026-02-26",
+     "accession": "0001193125-26-077446",
+     "start": "2024-01-01",
+     "end": "2024-12-31"
+    },
+    {
+     "value": 2.52,
+     "label": "Dividends paid per share, fiscal year to 2025-12-31",
+     "tag": "CommonStockDividendsPerShareCashPaid",
+     "cik": "0000788784",
+     "form": "10-K",
+     "filed": "2026-02-26",
+     "accession": "0001193125-26-077446",
+     "start": "2025-01-01",
+     "end": "2025-12-31"
+    }
+   ],
+   "ltm": {
+    "value": 2.6,
+    "label": "Dividends paid per share, the twelve months to 2026-06-30",
+    "formula": "Dividends paid per share: the fiscal year to 2025-12-31, plus the year to date to 2026-06-30, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 2.52,
+       "label": "Dividends paid per share, fiscal year to 2025-12-31",
+       "tag": "CommonStockDividendsPerShareCashPaid",
+       "cik": "0000788784",
+       "form": "10-K",
+       "filed": "2026-02-26",
+       "accession": "0001193125-26-077446",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 1.34,
+       "label": "Dividends paid per share, year to date to 2026-06-30",
+       "tag": "CommonStockDividendsPerShareCashPaid",
+       "cik": "0000788784",
+       "form": "10-Q",
+       "filed": "2026-08-04",
+       "accession": "0001193125-26-332943",
+       "start": "2026-01-01",
+       "end": "2026-06-30"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 1.26,
+       "label": "Dividends paid per share, year to date to 2025-06-30",
+       "tag": "CommonStockDividendsPerShareCashPaid",
+       "cik": "0000788784",
+       "form": "10-Q",
+       "filed": "2026-08-04",
+       "accession": "0001193125-26-332943",
+       "start": "2025-01-01",
+       "end": "2025-06-30"
+      }
+     }
+    ]
+   },
+   "quarter": {
+    "value": 0.67,
+    "label": "Dividends paid per share, the quarter to 2026-06-30",
+    "tag": "CommonStockDividendsPerShareCashPaid",
+    "cik": "0000788784",
+    "form": "10-Q",
+    "filed": "2026-08-04",
+    "accession": "0001193125-26-332943",
+    "start": "2026-04-01",
+    "end": "2026-06-30"
+   },
+   "commonDividends": null
+  },
+  "PNW": {
+   "ticker": "PNW",
+   "years": [
+    {
+     "value": 3.49,
+     "label": "Dividends declared per share, fiscal year to 2023-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000764622",
+     "form": "10-K",
+     "filed": "2026-02-25",
+     "accession": "0000764622-26-000011",
+     "start": "2023-01-01",
+     "end": "2023-12-31"
+    },
+    {
+     "value": 3.55,
+     "label": "Dividends declared per share, fiscal year to 2024-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000764622",
+     "form": "10-K",
+     "filed": "2026-02-25",
+     "accession": "0000764622-26-000011",
+     "start": "2024-01-01",
+     "end": "2024-12-31"
+    },
+    {
+     "value": 3.61,
+     "label": "Dividends declared per share, fiscal year to 2025-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000764622",
+     "form": "10-K",
+     "filed": "2026-02-25",
+     "accession": "0000764622-26-000011",
+     "start": "2025-01-01",
+     "end": "2025-12-31"
+    }
+   ],
+   "ltm": {
+    "value": 3.64,
+    "label": "Dividends declared per share, the twelve months to 2026-09-30",
+    "formula": "Dividends declared per share: the fiscal year to 2025-12-31, plus the year to date to 2026-09-30, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 3.61,
+       "label": "Dividends declared per share, fiscal year to 2025-12-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000764622",
+       "form": "10-K",
+       "filed": "2026-02-25",
+       "accession": "0000764622-26-000011",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 1.82,
+       "label": "Dividends declared per share, year to date to 2026-09-30",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000764622",
+       "form": "10-Q",
+       "filed": "2026-11-03",
+       "accession": "0000764622-26-000050",
+       "start": "2026-01-01",
+       "end": "2026-09-30"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 1.79,
+       "label": "Dividends declared per share, year to date to 2025-09-30",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000764622",
+       "form": "10-Q",
+       "filed": "2026-11-03",
+       "accession": "0000764622-26-000050",
+       "start": "2025-01-01",
+       "end": "2025-09-30"
+      }
+     }
+    ]
+   },
+   "quarter": {
+    "value": 1.82,
+    "label": "Dividends declared per share, the quarter to 2026-06-30",
+    "tag": "CommonStockDividendsPerShareDeclared",
+    "cik": "0000764622",
+    "form": "10-Q",
+    "filed": "2026-08-04",
+    "accession": "0000764622-26-000041",
+    "start": "2026-04-01",
+    "end": "2026-06-30"
+   },
+   "commonDividends": null
+  },
+  "PPL": {
+   "ticker": "PPL",
+   "years": [
+    {
+     "value": 0.96,
+     "label": "Dividends declared per share, fiscal year to 2023-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000922224",
+     "form": "10-K",
+     "filed": "2026-02-20",
+     "accession": "0000922224-26-000008",
+     "start": "2023-01-01",
+     "end": "2023-12-31"
+    },
+    {
+     "value": 1.03,
+     "label": "Dividends declared per share, fiscal year to 2024-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000922224",
+     "form": "10-K",
+     "filed": "2026-02-20",
+     "accession": "0000922224-26-000008",
+     "start": "2024-01-01",
+     "end": "2024-12-31"
+    },
+    {
+     "value": 1.09,
+     "label": "Dividends declared per share, fiscal year to 2025-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000922224",
+     "form": "10-K",
+     "filed": "2026-02-20",
+     "accession": "0000922224-26-000008",
+     "start": "2025-01-01",
+     "end": "2025-12-31"
+    }
+   ],
+   "ltm": {
+    "value": 1.1025,
+    "label": "Dividends declared per share, the twelve months to 2026-03-31",
+    "formula": "Dividends declared per share: the fiscal year to 2025-12-31, plus the year to date to 2026-03-31, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 1.09,
+       "label": "Dividends declared per share, fiscal year to 2025-12-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000922224",
+       "form": "10-K",
+       "filed": "2026-02-20",
+       "accession": "0000922224-26-000008",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 0.285,
+       "label": "Dividends declared per share, year to date to 2026-03-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000922224",
+       "form": "10-Q",
+       "filed": "2026-05-08",
+       "accession": "0000922224-26-000026",
+       "start": "2026-01-01",
+       "end": "2026-03-31"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 0.2725,
+       "label": "Dividends declared per share, year to date to 2025-03-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000922224",
+       "form": "10-Q",
+       "filed": "2026-05-08",
+       "accession": "0000922224-26-000026",
+       "start": "2025-01-01",
+       "end": "2025-03-31"
+      }
+     }
+    ]
+   },
+   "quarter": {
+    "value": 0.285,
+    "label": "Dividends declared per share, the quarter to 2026-03-31",
+    "tag": "CommonStockDividendsPerShareDeclared",
+    "cik": "0000922224",
+    "form": "10-Q",
+    "filed": "2026-05-08",
+    "accession": "0000922224-26-000026",
+    "start": "2026-01-01",
+    "end": "2026-03-31"
+   },
+   "commonDividends": null
+  },
+  "SO": {
+   "ticker": "SO",
+   "years": [
+    {
+     "value": 2.78,
+     "label": "Dividends paid per share, fiscal year to 2023-12-31",
+     "tag": "CommonStockDividendsPerShareCashPaid",
+     "cik": "0000092122",
+     "form": "10-K",
+     "filed": "2026-02-19",
+     "accession": "0000092122-26-000006",
+     "start": "2023-01-01",
+     "end": "2023-12-31"
+    },
+    {
+     "value": 2.86,
+     "label": "Dividends paid per share, fiscal year to 2024-12-31",
+     "tag": "CommonStockDividendsPerShareCashPaid",
+     "cik": "0000092122",
+     "form": "10-K",
+     "filed": "2026-02-19",
+     "accession": "0000092122-26-000006",
+     "start": "2024-01-01",
+     "end": "2024-12-31"
+    },
+    {
+     "value": 2.94,
+     "label": "Dividends paid per share, fiscal year to 2025-12-31",
+     "tag": "CommonStockDividendsPerShareCashPaid",
+     "cik": "0000092122",
+     "form": "10-K",
+     "filed": "2026-02-19",
+     "accession": "0000092122-26-000006",
+     "start": "2025-01-01",
+     "end": "2025-12-31"
+    }
+   ],
+   "ltm": {
+    "value": 2.96,
+    "label": "Dividends paid per share, the twelve months to 2026-03-31",
+    "formula": "Dividends paid per share: the fiscal year to 2025-12-31, plus the year to date to 2026-03-31, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 2.94,
+       "label": "Dividends paid per share, fiscal year to 2025-12-31",
+       "tag": "CommonStockDividendsPerShareCashPaid",
+       "cik": "0000092122",
+       "form": "10-K",
+       "filed": "2026-02-19",
+       "accession": "0000092122-26-000006",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 0.74,
+       "label": "Dividends paid per share, year to date to 2026-03-31",
+       "tag": "CommonStockDividendsPerShareCashPaid",
+       "cik": "0000092122",
+       "form": "10-Q",
+       "filed": "2026-04-30",
+       "accession": "0000092122-26-000034",
+       "start": "2026-01-01",
+       "end": "2026-03-31"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 0.72,
+       "label": "Dividends paid per share, year to date to 2025-03-31",
+       "tag": "CommonStockDividendsPerShareCashPaid",
+       "cik": "0000092122",
+       "form": "10-Q",
+       "filed": "2026-04-30",
+       "accession": "0000092122-26-000034",
+       "start": "2025-01-01",
+       "end": "2025-03-31"
+      }
+     }
+    ]
+   },
+   "quarter": {
+    "value": 0.74,
+    "label": "Dividends paid per share, the quarter to 2026-03-31",
+    "tag": "CommonStockDividendsPerShareCashPaid",
+    "cik": "0000092122",
+    "form": "10-Q",
+    "filed": "2026-04-30",
+    "accession": "0000092122-26-000034",
+    "start": "2026-01-01",
+    "end": "2026-03-31"
+   },
+   "commonDividends": null
+  },
+  "SRE": {
+   "ticker": "SRE",
+   "years": [
+    {
+     "value": 2.38,
+     "label": "Dividends declared per share, fiscal year to 2023-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0001032208",
+     "form": "10-K",
+     "filed": "2026-02-26",
+     "accession": "0001032208-26-000010",
+     "start": "2023-01-01",
+     "end": "2023-12-31"
+    },
+    {
+     "value": 2.48,
+     "label": "Dividends declared per share, fiscal year to 2024-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0001032208",
+     "form": "10-K",
+     "filed": "2026-02-26",
+     "accession": "0001032208-26-000010",
+     "start": "2024-01-01",
+     "end": "2024-12-31"
+    },
+    {
+     "value": 2.58,
+     "label": "Dividends declared per share, fiscal year to 2025-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0001032208",
+     "form": "10-K",
+     "filed": "2026-02-26",
+     "accession": "0001032208-26-000010",
+     "start": "2025-01-01",
+     "end": "2025-12-31"
+    }
+   ],
+   "ltm": {
+    "value": 2.59,
+    "label": "Dividends declared per share, the twelve months to 2026-03-31",
+    "formula": "Dividends declared per share: the fiscal year to 2025-12-31, plus the year to date to 2026-03-31, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 2.58,
+       "label": "Dividends declared per share, fiscal year to 2025-12-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0001032208",
+       "form": "10-K",
+       "filed": "2026-02-26",
+       "accession": "0001032208-26-000010",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 0.66,
+       "label": "Dividends declared per share, year to date to 2026-03-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0001032208",
+       "form": "10-Q",
+       "filed": "2026-05-07",
+       "accession": "0001032208-26-000030",
+       "start": "2026-01-01",
+       "end": "2026-03-31"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 0.65,
+       "label": "Dividends declared per share, year to date to 2025-03-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0001032208",
+       "form": "10-Q",
+       "filed": "2026-05-07",
+       "accession": "0001032208-26-000030",
+       "start": "2025-01-01",
+       "end": "2025-03-31"
+      }
+     }
+    ]
+   },
+   "quarter": {
+    "value": 0.66,
+    "label": "Dividends declared per share, the quarter to 2026-03-31",
+    "tag": "CommonStockDividendsPerShareDeclared",
+    "cik": "0001032208",
+    "form": "10-Q",
+    "filed": "2026-05-07",
+    "accession": "0001032208-26-000030",
+    "start": "2026-01-01",
+    "end": "2026-03-31"
+   },
+   "commonDividends": null
+  },
+  "WEC": {
+   "ticker": "WEC",
+   "years": [
+    {
+     "value": 3.12,
+     "label": "Dividends declared per share, fiscal year to 2023-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000783325",
+     "form": "10-K",
+     "filed": "2026-02-20",
+     "accession": "0000783325-26-000018",
+     "start": "2023-01-01",
+     "end": "2023-12-31"
+    },
+    {
+     "value": 3.34,
+     "label": "Dividends declared per share, fiscal year to 2024-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000783325",
+     "form": "10-K",
+     "filed": "2026-02-20",
+     "accession": "0000783325-26-000018",
+     "start": "2024-01-01",
+     "end": "2024-12-31"
+    },
+    {
+     "value": 3.57,
+     "label": "Dividends declared per share, fiscal year to 2025-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000783325",
+     "form": "10-K",
+     "filed": "2026-02-20",
+     "accession": "0000783325-26-000018",
+     "start": "2025-01-01",
+     "end": "2025-12-31"
+    }
+   ],
+   "ltm": {
+    "value": 3.63,
+    "label": "Dividends declared per share, the twelve months to 2026-03-31",
+    "formula": "Dividends declared per share: the fiscal year to 2025-12-31, plus the year to date to 2026-03-31, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 3.57,
+       "label": "Dividends declared per share, fiscal year to 2025-12-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000783325",
+       "form": "10-K",
+       "filed": "2026-02-20",
+       "accession": "0000783325-26-000018",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 0.9525,
+       "label": "Dividends declared per share, year to date to 2026-03-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000783325",
+       "form": "10-Q",
+       "filed": "2026-05-07",
+       "accession": "0000783325-26-000052",
+       "start": "2026-01-01",
+       "end": "2026-03-31"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 0.8925,
+       "label": "Dividends declared per share, year to date to 2025-03-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000783325",
+       "form": "10-Q",
+       "filed": "2026-05-07",
+       "accession": "0000783325-26-000052",
+       "start": "2025-01-01",
+       "end": "2025-03-31"
+      }
+     }
+    ]
+   },
+   "quarter": {
+    "value": 0.9525,
+    "label": "Dividends declared per share, the quarter to 2026-09-30",
+    "tag": "CommonStockDividendsPerShareDeclared",
+    "cik": "0000783325",
+    "form": "10-Q",
+    "filed": "2026-10-30",
+    "accession": "0000783325-26-000107",
+    "start": "2026-07-01",
+    "end": "2026-09-30"
+   },
+   "commonDividends": null
+  },
+  "XEL": {
+   "ticker": "XEL",
+   "years": [
+    {
+     "value": 2.08,
+     "label": "Dividends declared per share, fiscal year to 2023-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000072903",
+     "form": "10-K",
+     "filed": "2026-02-25",
+     "accession": "0000072903-26-000009",
+     "start": "2023-01-01",
+     "end": "2023-12-31"
+    },
+    {
+     "value": 2.19,
+     "label": "Dividends declared per share, fiscal year to 2024-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000072903",
+     "form": "10-K",
+     "filed": "2026-02-25",
+     "accession": "0000072903-26-000009",
+     "start": "2024-01-01",
+     "end": "2024-12-31"
+    },
+    {
+     "value": 2.28,
+     "label": "Dividends declared per share, fiscal year to 2025-12-31",
+     "tag": "CommonStockDividendsPerShareDeclared",
+     "cik": "0000072903",
+     "form": "10-K",
+     "filed": "2026-02-25",
+     "accession": "0000072903-26-000009",
+     "start": "2025-01-01",
+     "end": "2025-12-31"
+    }
+   ],
+   "ltm": {
+    "value": 2.35,
+    "label": "Dividends declared per share, the twelve months to 2026-09-30",
+    "formula": "Dividends declared per share: the fiscal year to 2025-12-31, plus the year to date to 2026-09-30, less the same period a year earlier",
+    "terms": [
+     {
+      "figure": {
+       "value": 2.28,
+       "label": "Dividends declared per share, fiscal year to 2025-12-31",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000072903",
+       "form": "10-K",
+       "filed": "2026-02-25",
+       "accession": "0000072903-26-000009",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      }
+     },
+     {
+      "op": "+",
+      "figure": {
+       "value": 1.78,
+       "label": "Dividends declared per share, year to date to 2026-09-30",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000072903",
+       "form": "10-Q",
+       "filed": "2026-10-29",
+       "accession": "0000072903-26-000181",
+       "start": "2026-01-01",
+       "end": "2026-09-30"
+      }
+     },
+     {
+      "op": "−",
+      "figure": {
+       "value": 1.71,
+       "label": "Dividends declared per share, year to date to 2025-09-30",
+       "tag": "CommonStockDividendsPerShareDeclared",
+       "cik": "0000072903",
+       "form": "10-Q",
+       "filed": "2026-10-29",
+       "accession": "0000072903-26-000181",
+       "start": "2025-01-01",
+       "end": "2025-09-30"
+      }
+     }
+    ]
+   },
+   "quarter": {
+    "value": 0.59,
+    "label": "Dividends declared per share, the quarter to 2026-09-30",
+    "tag": "CommonStockDividendsPerShareDeclared",
+    "cik": "0000072903",
+    "form": "10-Q",
+    "filed": "2026-10-29",
+    "accession": "0000072903-26-000181",
+    "start": "2026-07-01",
+    "end": "2026-09-30"
+   },
+   "commonDividends": null
+  }
+ }
 }
