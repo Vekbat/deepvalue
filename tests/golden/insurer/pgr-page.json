@@ -44,7 +44,7 @@
     {
       "id": "combinedRatio",
       "ok": true,
-      "message": "Combined ratio 87.4% (FY 2025) agrees with the 87.4% the company tags."
+      "message": "Whole-company combined ratio 87.4% (FY 2025), derived, agrees with the 87.4% the company tags. The 10-K states its own for FY2025: underwriting operations 87.4% (ours the same)."
     },
     {
       "id": "capital",
@@ -115,7 +115,7 @@
     },
     {
       "group": "Underwriting",
-      "label": "Combined ratio",
+      "label": "Combined ratio, whole company (derived)",
       "value": "87.4% FY 2025: losses 66.1%, expenses 21.3%; 5-year median 96.4%",
       "source": {
         "kind": "derived",

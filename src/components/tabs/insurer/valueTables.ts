@@ -408,12 +408,13 @@ export function impliedRows(results: InsurerResults, quote: MarketQuote | null):
       ? [
           {
             key: "normalised",
-            label: `${roe} with underwriting at the ${results.starting.normalised.medianYears}-year median combined ratio`,
+            label: `${roe} with underwriting at the ${results.starting.normalised.medianYears}-year median whole-company combined ratio${results.underwriting.approximate ? ", approximate" : ""}`,
             cells: [
               derivedCell(
                 results.starting.normalised.value,
                 "percent",
-                `(Net income to common + (latest − median combined ratio) × premiums earned × (1 − ${percent(results.starting.normalised.taxRate, 0)} tax)) ÷ average ${BASIS_WORDS[s.equityBasis].book}: the starting ${roe} the defaults use.`,
+                `(Net income to common + (latest − median combined ratio) × premiums earned × (1 − ${percent(results.starting.normalised.taxRate, 0)} tax)) ÷ average ${BASIS_WORDS[s.equityBasis].book}: the starting ${roe} the defaults use.` +
+                  (results.underwriting.approximate ? ` ${results.underwriting.approximate}` : ""),
                 1,
               ),
               null,

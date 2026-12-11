@@ -44,7 +44,8 @@ describe("the insurer views render", () => {
     const underwriting = page("lbo");
     expect(underwriting).toContain("10-K states 88.3% for Business Insurance and 91.9% for Personal Insurance for 2025");
     expect(underwriting).toContain("Combined ratio 88.3 89.9 89.6");
-    expect(page("overview")).toContain("The 10-K states a combined ratio of 88.3% for Business Insurance and 91.9% for Personal Insurance for 2025");
+    expect(page("overview")).toContain("The 10-K states a combined ratio of 88.3% for Business Insurance (ours 8.8 points higher) and 91.9% for Personal Insurance (ours 5.2 points higher) for 2025");
+    expect(page("overview")).toContain("at a 95.9% whole-company combined ratio (derived)");
     expect(page("memo")).toContain("Combined ratio the 10-K states, Personal Insurance");
   });
 });

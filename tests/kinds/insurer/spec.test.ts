@@ -125,7 +125,7 @@ describe("a life insurer: book excluding AOCI, equity to assets net of separate 
     expect(results.underwriting.note).toContain("not the measure");
     expect(results.underwriting.years).toHaveLength(5);
     expect(insurerSpec.outputChecks(results, quote).map((c) => c.id)).not.toContain("combinedRatio");
-    expect(insurerSpec.memoFacts(results, company, quote).some((f) => f.label === "Combined ratio")).toBe(false);
+    expect(insurerSpec.memoFacts(results, company, quote).some((f) => f.label.startsWith("Combined ratio"))).toBe(false);
     expect(results.headline.method).toBe("excess return on book value excluding AOCI");
   });
 
@@ -296,7 +296,7 @@ describe("a member as it opens before K3: no peers, no beta, no price", () => {
     const { results } = run(company, quote, bare());
     const check = insurerSpec.outputChecks(results, quote).find((c) => c.id === "combinedRatio")!;
     expect(check.ok).toBe(false);
-    expect(check.message).toBe("Combined ratio 90.3% (FY 2024) differs from the 88.8% the company tags by 1.5 points: check the expense lines.");
+    expect(check.message).toBe("Whole-company combined ratio 90.3% (FY 2024), derived, differs from the 88.8% the company tags by 1.5 points: check the expense lines. The 10-K states its own for FY2025: underwriting operations 87.4%.");
   });
 });
 
@@ -352,7 +352,7 @@ describe("the last twelve months", () => {
     expect(defaults.settings.startingReturn).toBeCloseTo(normalised, 12);
     expect(results.starting!.median).toBeCloseTo(3_864.8 / ((15_397.1 + 19_783.2) / 2), 12);
     expect(results.starting!.latest).toBe(f.roe.returnOnBook);
-    expect(defaults.fieldNotes!.startingReturn).toContain("the last twelve months' earnings with underwriting at the 5-year median combined ratio");
+    expect(defaults.fieldNotes!.startingReturn).toContain("the last twelve months' earnings with underwriting at the 5-year median whole-company combined ratio (derived)");
     expect(defaults.fieldNotes!.startingReturn).toContain("and the last twelve months' 37.1% as filed");
     // The dividend falls back to the last fiscal year's where the twelve months' is not filed.
     expect(f.dividendsPerShare).toBe(13.9);

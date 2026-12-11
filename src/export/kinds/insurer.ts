@@ -258,7 +258,7 @@ function buildUnderwriting(input: InsurerWorkbookInput): SheetModel {
     setValue(sheet, `A${row}`, `A combined ratio does not apply. ${results.underwriting.note ?? ""}`.trim(), { role: "note", wrap: true });
     row += 2;
   }
-  if (underwriting.rows.length) row = writeTable(sheet, row, results.underwriting.combinedRatioApplies ? "Combined ratio by year" : "Underwriting ratios by year, for reference", moneyUnit(), underwriting) + 1;
+  if (underwriting.rows.length) row = writeTable(sheet, row, results.underwriting.combinedRatioApplies ? "Whole-company combined ratio by year (derived)" : "Underwriting ratios by year, for reference", moneyUnit(), underwriting) + 1;
   const stated = statedRatioRows(results);
   if (stated.length) {
     row = writeTable(sheet, row, "The combined ratio the 10-K states, against ours (shown, never used)", "", { columns: STATED_COLUMNS, rows: stated });

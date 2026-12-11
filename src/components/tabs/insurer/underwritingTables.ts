@@ -73,7 +73,7 @@ export function underwritingTable(results: InsurerResults, company: CompanyFinan
   ];
   if (applies) {
     rows.push(
-      ratio("combinedRatio", "Combined ratio", (y) => y.combinedRatio, "Loss ratio + expense ratio", "total"),
+      ratio("combinedRatio", "Combined ratio, whole company (derived)", (y) => y.combinedRatio, "Loss ratio + expense ratio, on the whole company's statements", "total"),
       line("reportedCombinedRatio", "Combined ratio, as the company tags it", (s) => (s.combinedRatio && s.combinedRatio.source.kind !== "derived" ? s.combinedRatio : null), "ratio", "percent"),
       (() => {
         const cells = columns.map((c) =>
@@ -342,5 +342,5 @@ export function underwritingTitle(results: InsurerResults, name: string): string
   const when = year.label === "LTM" ? "over the last twelve months" : `in ${year.label}`;
   const median = u.medianCombinedRatio !== null ? `, against a ${u.medianYears}-year median of ${percent(u.medianCombinedRatio)}` : "";
   const margin = year.combinedRatio < 1 ? `an underwriting profit of ${percent(1 - year.combinedRatio)} of premiums` : `an underwriting loss of ${percent(year.combinedRatio - 1)} of premiums`;
-  return `A combined ratio of ${percent(year.combinedRatio)} ${when}${median}: ${margin}`;
+  return `A whole-company combined ratio (derived) of ${percent(year.combinedRatio)} ${when}${median}: ${margin}`;
 }

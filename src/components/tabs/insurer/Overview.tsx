@@ -88,10 +88,10 @@ export function InsurerOverview({ onOpen }: { onOpen: (view: ViewId) => void }) 
   const period = f ? (f.latest.isLtm ? "the last twelve months" : f.latest.label) : "the latest period";
   const ret = latestReturn(results);
   const year = results.underwriting.latest;
-  const combined = results.underwriting.combinedRatioApplies && year?.combinedRatio != null ? `, at ${withArticle(`${(year.combinedRatio * 100).toFixed(1)}%`)} combined ratio` : "";
+  const combined = results.underwriting.combinedRatioApplies && year?.combinedRatio != null ? `, at ${withArticle(`${(year.combinedRatio * 100).toFixed(1)}%`)} whole-company combined ratio (derived)` : "";
   const stated = results.underwriting.stated;
   const statedLine = stated.length
-    ? `The 10-K states a combined ratio of ${stated.map((e) => `${(e.value * 100).toFixed(1)}% for ${e.scope}`).join(" and ")} for ${stated[0]!.fiscalYear}; ours, worked the same way for every insurer on the whole company's statements, stays the model's.`
+    ? `The 10-K states a combined ratio of ${stated.map((e) => `${(e.value * 100).toFixed(1)}% for ${e.scope}${e.gap !== null && Math.abs(e.gap) >= 0.0005 ? ` (ours ${(Math.abs(e.gap) * 100).toFixed(1)} points ${e.gap > 0 ? "higher" : "lower"})` : ""}`).join(" and ")} for ${stated[0]!.fiscalYear}; ours, worked the same way for every insurer on the whole company's statements, stays the model's.${results.underwriting.approximate ? ` ${results.underwriting.approximate}` : ""}`
     : undefined;
   const figuresTitle = f
     ? `${name} earned ${ret !== null ? `${withArticle(`${(ret * 100).toFixed(1)}%`)} return` : "an unmeasured return"} on ${words.book} over ${period}${combined}`

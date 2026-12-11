@@ -459,3 +459,37 @@ describe("the insurer workbook", () => {
     expect(values.some((v) => v === "Passes" || v === "For review")).toBe(true);
   });
 });
+
+describe("the combined ratio is printed as the whole company's, derived, with the stated one and the gap beside it (K10 round 1, decision 5)", () => {
+  const byTicker = (ticker: string) => cases.find((c) => c.ticker === ticker)!;
+
+  it("marks ours approximate where a ratio stated for part of the company sits more than three points under it: HIG, AIG and ALL only", () => {
+    const flagged = cases.filter((c) => c.results.underwriting.approximate !== null).map((c) => c.ticker);
+    expect(flagged.sort()).toEqual(["AIG", "ALL", "HIG"]);
+    expect(byTicker("HIG").results.underwriting.approximate).toContain("points above Business Insurance's 88.3% and");
+    expect(byTicker("HIG").results.underwriting.approximate).toContain("so ours, and the normalisation of underwriting it drives, are approximate");
+  });
+
+  it("names ours as the whole company's in the check, with the stated ratio and the gap", () => {
+    const hig = insurerSpec.outputChecks(byTicker("HIG").results, byTicker("HIG").snapshot.quote).find((c) => c.id === "combinedRatio")!;
+    expect(hig.message).toMatch(/^Whole-company combined ratio \d+\.\d% \(LTM\), derived/);
+    expect(hig.message).toContain("The 10-K states its own for FY2025: Business Insurance 88.3% (ours ");
+    expect(hig.message).toContain("Personal Insurance 91.9% (ours ");
+    expect(hig.message).toContain("approximate");
+    const trv = insurerSpec.outputChecks(byTicker("TRV").results, byTicker("TRV").snapshot.quote).find((c) => c.id === "combinedRatio")!;
+    expect(trv.message).toContain("whole company 89.9% (ours 2.6 points higher)");
+    expect(trv.message).not.toContain("approximate");
+  });
+
+  it("labels it so on the overview's key figures, the Underwriting tab, the memo and the starting return's note", () => {
+    const hig = byTicker("HIG");
+    const key = keyFigureRows(hig.results, hig.snapshot.financials, hig.snapshot.quote).find((r) => r.key === "combined")!;
+    expect(key.label).toBe("Combined ratio, whole company (derived)");
+    expect(underwritingTable(hig.results, hig.snapshot.financials).rows.find((r) => r.key === "combinedRatio")!.label).toBe("Combined ratio, whole company (derived)");
+    expect(underwritingTitle(hig.results, "Hartford")).toMatch(/^A whole-company combined ratio \(derived\) of/);
+    expect(insurerSpec.memoFacts(hig.results, hig.snapshot.financials, hig.snapshot.quote).find((f) => f.label === "Combined ratio, whole company (derived)")!.value).toContain("approximate");
+    expect(hig.defaults.fieldNotes!.startingReturn).toContain("median whole-company combined ratio (derived)");
+    expect(hig.defaults.fieldNotes!.startingReturn).toContain("The 10-K states its own for FY2025: Business Insurance 88.3%");
+    expect(hig.defaults.fieldNotes!.startingReturn).toContain("are approximate");
+  });
+});

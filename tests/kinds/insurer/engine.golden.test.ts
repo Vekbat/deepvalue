@@ -199,7 +199,7 @@ describe("PGR default settings, each from runbook section 9", () => {
     expect(Object.keys(defaults.fieldNotes!).sort()).toEqual(["capitalTarget", "costOfEquity", "fadeEndYear", "growth", "startingReturn", "terminalReturn"]);
     expect(defaults.fieldNotes!.startingReturn).toContain("no quarter is filed after it");
     expect(defaults.fieldNotes!.startingReturn).toContain(
-      "Net income to common 11,308m − 5,806m (premiums earned 81,661m × the 9.0-point gap between the 96.4% median combined ratio and FY 2025's 87.4%, after 21% tax) = 5,502m",
+      "Net income to common 11,308m − 5,806m (premiums earned 81,661m × the 9.0-point gap between the 96.4% median and FY 2025's 87.4%, after 21% tax) = 5,502m",
     );
     expect(defaults.fieldNotes!.startingReturn).toContain("the 5-year median ROE 22.0%");
     expect(defaults.fieldNotes!.terminalReturn).toContain("capped");

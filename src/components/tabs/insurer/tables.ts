@@ -65,7 +65,7 @@ export const INSURER_LINE_SECTIONS: { section: string; lines: LineSpec[] }[] = [
       { key: "otherUnderwritingExpense", label: "Other underwriting expense" },
       { key: "underwritingExpenses", label: "Total underwriting expense", style: "indent" },
       { key: "priorYearDevelopment", label: "Prior-year reserve development (adverse +)" },
-      { key: "combinedRatio", label: "Combined ratio, as tagged or derived", scale: "percent", pcOnly: true },
+      { key: "combinedRatio", label: "Combined ratio, whole company, as tagged or derived", scale: "percent", pcOnly: true },
     ],
   },
   {
@@ -145,7 +145,7 @@ export function insurerLinesTable(company: CompanyFinancials, view: PeriodView, 
     ...(noCombined
       ? []
       : [
-          ratio("combinedDerived", "Combined ratio, derived", "(Losses + acquisition costs + other underwriting expense) ÷ premiums earned", (p) => {
+          ratio("combinedDerived", "Combined ratio, whole company, derived", "(Losses + acquisition costs + other underwriting expense) ÷ premiums earned", (p) => {
             const loss = ratioOf(amountOf(p.claimsIncurred), amountOf(p.premiumsEarned));
             const exp = ratioOf(expenses(p), amountOf(p.premiumsEarned));
             return loss !== null && exp !== null ? loss + exp : null;
@@ -263,15 +263,24 @@ export function keyFigureRows(results: InsurerResults, company: CompanyFinancial
     rows.push(
       {
         key: "combined",
-        label: "Combined ratio",
+        label: "Combined ratio, whole company (derived)",
         style: "total",
-        cells: [derivedCell(year?.combinedRatio, "percent", "(Losses + acquisition costs + other underwriting expense) ÷ premiums earned.", 1, undefined, "Premiums, losses or underwriting expenses are not filed: no combined ratio can be derived.")],
+        cells: [
+          derivedCell(
+            year?.combinedRatio,
+            "percent",
+            `(Losses + acquisition costs + other underwriting expense) ÷ premiums earned, on the whole company's statements.${results.underwriting.approximate ? ` ${results.underwriting.approximate}` : ""}`,
+            1,
+            undefined,
+            "Premiums, losses or underwriting expenses are not filed: no combined ratio can be derived.",
+          ),
+        ],
       },
       { key: "lossRatio", label: "Loss ratio", style: "indent", cells: [derivedCell(year?.lossRatio, "percent", "Losses and loss adjustment expenses ÷ premiums earned.", 1)] },
       { key: "expenseRatio", label: "Expense ratio", style: "indent", cells: [derivedCell(year?.expenseRatio, "percent", "Underwriting expense ÷ premiums earned.", 1)] },
       {
         key: "medianCombined",
-        label: `Median combined ratio, last ${results.underwriting.medianYears} fiscal years`,
+        label: `Median whole-company combined ratio, last ${results.underwriting.medianYears} fiscal years`,
         style: "ratio",
         cells: [derivedCell(results.underwriting.medianCombinedRatio, "percent", "The median of the fiscal years' derived combined ratios.", 1, undefined, "No fiscal year's combined ratio can be derived.")],
       },

@@ -25,7 +25,7 @@ export function InsurerMemo() {
   const roe = BASIS_WORDS[results.settings.equityBasis].roe;
   const title =
     h.perShare !== null
-      ? `${name}: ${perShare(h.perShare)} a share on ${h.method}${ret !== null ? `, on ${withArticle(percent(ret))} ${roe}` : ""}${results.underwriting.combinedRatioApplies && year?.combinedRatio != null ? ` and ${withArticle(percent(year.combinedRatio))} combined ratio` : ""}`
+      ? `${name}: ${perShare(h.perShare)} a share on ${h.method}${ret !== null ? `, on ${withArticle(percent(ret))} ${roe}` : ""}${results.underwriting.combinedRatioApplies && year?.combinedRatio != null ? ` and ${withArticle(percent(year.combinedRatio))} whole-company combined ratio (derived)` : ""}`
       : `${name} cannot be valued on ${h.method}: the facts a memo would rest on are below`;
   const groups = [...new Set(facts.map((fact) => fact.group))];
   const failed = checks.filter((check) => !check.ok).length;

@@ -99,6 +99,11 @@ export function InsurerUnderwriting() {
           description={`The combined ratio as the company's own 10-K states it, on the basis it states it on, beside ours for the same year. Ours stays the model's: it is worked the same way every year and for every peer, on the whole company's statements, and it sets the normalised starting return. A ratio stated for property and casualty only, or for one segment, leaves out business ours keeps, and companies net fees or leave out costs differently.`}
           source={`Source: ${u.stated[0]!.form} filed ${u.stated[0]!.filed} (${u.stated[0]!.accession}), the passage quoted in each figure's source.`}
         >
+          {u.approximate && (
+            <div className="mb-3 max-w-[78ch]">
+              <Notice tone="warning">{u.approximate}</Notice>
+            </div>
+          )}
           {u.stated.some((e) => e.note) && (
             <div className="mb-3 max-w-[78ch]">
               <Notice>{[...new Set(u.stated.map((e) => e.note).filter(Boolean))].join(" ")}</Notice>

@@ -553,13 +553,15 @@ function insurerDefaults(company: CompanyFinancials, quote: MarketQuote | null, 
     const sign = normalised.adjustment < 0 ? "−" : "+";
     note(
       "startingReturn",
-      `Starting ${returnLabel} ${pct(startingReturn)}: ${period} earnings${figures.latest.isLtm ? "" : " (they stand for the last twelve months: no quarter is filed after it)"} with underwriting at the ${normalised.medianYears}-year median combined ratio. ` +
+      `Starting ${returnLabel} ${pct(startingReturn)}: ${period} earnings${figures.latest.isLtm ? "" : " (they stand for the last twelve months: no quarter is filed after it)"} with underwriting at the ${normalised.medianYears}-year median ${COMBINED_RATIO_LABEL}. ` +
         `Net income to common ${millions(normalised.earnings)} ${sign} ${millions(Math.abs(normalised.adjustment))} (premiums earned ${millions(normalised.premiumsEarned)} × the ` +
-        `${(Math.abs(normalised.medianCombinedRatio - normalised.combinedRatio) * 100).toFixed(1)}-point gap between the ${pct(normalised.medianCombinedRatio)} median combined ratio and ${period} ${pct(normalised.combinedRatio)}, ` +
+        `${(Math.abs(normalised.medianCombinedRatio - normalised.combinedRatio) * 100).toFixed(1)}-point gap between the ${pct(normalised.medianCombinedRatio)} median and ${period} ${pct(normalised.combinedRatio)}, ` +
         `after ${pct(normalised.taxRate, 0)} tax) = ${millions(normalised.normalisedEarnings)}, ` +
         `on average ${BASIS_LABEL[equityBasis]} of ${millions(normalised.averageBook)}. Underwriting is cyclical (catastrophe years, reserve releases, pricing), so it is taken through the cycle; ` +
         `investment income stays at ${period}, the yield the bond book earns today, which a median of past returns does not see. ` +
-        `Beside it: the ${starting.years}-year median ${returnLabel} ${pct(starting.median)} (${years.join(", ")}) and ${period} ${pct(starting.latest)} as filed.`,
+        `Beside it: the ${starting.years}-year median ${returnLabel} ${pct(starting.median)} (${years.join(", ")}) and ${period} ${pct(starting.latest)} as filed.` +
+        (underwriting?.stated.length ? ` The 10-K states its own ${statedClause(underwriting.stated)}; it is shown beside ours, never used.` : "") +
+        (underwriting?.approximate ? ` ${underwriting.approximate}` : ""),
     );
   } else if (figures && starting && starting.method === "average") {
     const years = returnsFor(figures, equityBasis)
@@ -752,6 +754,38 @@ export interface InsurerUnderwriting extends UnderwritingSummary {
   note: string | null;
   /** The combined ratios the company's latest 10-K states (one, or one per segment), with ours beside each. */
   stated: InsurerStatedRatio[];
+  /**
+   * Why ours, and the normalisation it drives, are approximate, where they are: the stated ratio covers part of the
+   * company and ours is more than APPROXIMATE_GAP above it, so ours carries other business whose mix moves the gap from
+   * year to year (Hartford's group benefits, AIG's and Allstate's other segments). Null where ours tracks the stated one.
+   */
+  approximate: string | null;
+}
+
+/** Ours more than this above a ratio stated for part of the company is approximate (three points). */
+export const APPROXIMATE_GAP = 0.03;
+
+/** The label ours carries wherever it is printed: it is worked on the whole company's statements. */
+export const COMBINED_RATIO_LABEL = "whole-company combined ratio (derived)";
+
+/** The stated ratios in a clause, with the gap to ours: "for FY2025: Business Insurance 88.3% (ours 8.8 points higher), Personal Insurance 91.9% (ours 5.2 points higher)". */
+export function statedClause(stated: readonly InsurerStatedRatio[]): string {
+  if (!stated.length) return "";
+  const years = [...new Set(stated.map((e) => e.fiscalYear))];
+  const gap = (e: InsurerStatedRatio): string =>
+    e.gap === null ? "" : Math.abs(e.gap) < 0.0005 ? " (ours the same)" : ` (ours ${(Math.abs(e.gap) * 100).toFixed(1)} points ${e.gap > 0 ? "higher" : "lower"})`;
+  return `for FY${years.join(", FY")}: ${stated.map((e) => `${e.scope} ${pct(e.value)}${gap(e)}`).join(", ")}`;
+}
+
+/** Why ours is approximate, or null: a ratio stated for part of the company more than three points under ours. */
+export function approximateNote(stated: readonly InsurerStatedRatio[]): string | null {
+  const wide = stated.filter((e) => e.basis !== "consolidated" && e.gap !== null && e.gap > APPROXIMATE_GAP);
+  if (!wide.length) return null;
+  const gaps = wide.map((e) => `${(e.gap! * 100).toFixed(1)} points above ${e.scope}'s ${pct(e.value)}`).join(" and ");
+  return (
+    `Our ${COMBINED_RATIO_LABEL} for ${wide[0]!.fiscalYear} is ${gaps}: ours includes business the stated ratio leaves out, whose mix moves the gap from year to year, ` +
+    "so ours, and the normalisation of underwriting it drives, are approximate."
+  );
 }
 
 /** Where a stated ratio comes from: the 10-K's own words (it is not tagged), with the document to open. */
@@ -820,7 +854,8 @@ function underwritingOf(company: CompanyFinancials, figures: InsurerFigures | nu
   const block = sectorOf(company.sector, "insurer");
   const stated = statedCombinedRatios(ticker);
   if (!block || !figures) {
-    return { years: [], latest: null, medianCombinedRatio: null, medianYears: 0, cumulativeDevelopmentRatio: null, combinedRatioApplies: applies, note, stated: statedAgainstOurs(stated, { years: [] }, applies) };
+    const none = statedAgainstOurs(stated, { years: [] }, applies);
+    return { years: [], latest: null, medianCombinedRatio: null, medianYears: 0, cumulativeDevelopmentRatio: null, combinedRatioApplies: applies, note, stated: none, approximate: approximateNote(none) };
   }
   // Only a ratio the company tags counts as reported; one the mapping derives is the same formula as ours.
   const reported = (line: SourcedValue | null): number | null => (line && line.source.kind !== "derived" ? line.value : null);
@@ -848,7 +883,8 @@ function underwritingOf(company: CompanyFinancials, figures: InsurerFigures | nu
   });
   const ltm = block.ltm ? input(block.ltm, yearEarlier(block, block.ltm.date), premiumsYearEarlier(block, block.ltm.date)) : null;
   const summary = underwritingSummary(annual, ltm);
-  return { ...summary, combinedRatioApplies: applies, note, stated: statedAgainstOurs(stated, summary, applies) };
+  const against = statedAgainstOurs(stated, summary, applies);
+  return { ...summary, combinedRatioApplies: applies, note, stated: against, approximate: approximateNote(against) };
 }
 
 function evaluateInsurer(company: CompanyFinancials, quote: MarketQuote | null, settings: InsurerSettings, context: KindContext): InsurerResults {
@@ -1079,11 +1115,13 @@ function insurerOutputChecks(results: InsurerResults, quote: MarketQuote | null)
         message:
           derived === null
             ? "No combined ratio can be derived: premiums, claims or underwriting expenses are not filed."
-            : gap === null
-              ? `Combined ratio ${pct(derived)} (${year!.label}), derived from claims and underwriting expenses over premiums earned.`
-              : agrees
-                ? `Combined ratio ${pct(derived)} (${year!.label}) agrees with the ${pct(year!.reportedCombinedRatio)} the company tags.`
-                : `Combined ratio ${pct(derived)} (${year!.label}) differs from the ${pct(year!.reportedCombinedRatio)} the company tags by ${signed(gap * 100, 1)} points: check the expense lines.`,
+            : (gap === null
+                ? `Whole-company combined ratio ${pct(derived)} (${year!.label}), derived from claims and underwriting expenses over premiums earned.`
+                : agrees
+                  ? `Whole-company combined ratio ${pct(derived)} (${year!.label}), derived, agrees with the ${pct(year!.reportedCombinedRatio)} the company tags.`
+                  : `Whole-company combined ratio ${pct(derived)} (${year!.label}), derived, differs from the ${pct(year!.reportedCombinedRatio)} the company tags by ${signed(gap * 100, 1)} points: check the expense lines.`) +
+              (results.underwriting.stated.length ? ` The 10-K states its own ${statedClause(results.underwriting.stated)}.` : "") +
+              (results.underwriting.approximate ? ` ${results.underwriting.approximate}` : ""),
       });
     }
     checks.push({
@@ -1157,8 +1195,10 @@ function insurerMemoFacts(results: InsurerResults, company: CompanyFinancials): 
     if (underwriting.combinedRatioApplies && year.combinedRatio !== null) {
       facts.push({
         group: "Underwriting",
-        label: "Combined ratio",
-        value: `${pct(year.combinedRatio)} ${year.label}: losses ${pct(year.lossRatio)}, expenses ${pct(year.expenseRatio)}${underwriting.medianCombinedRatio !== null ? `; ${underwriting.medianYears}-year median ${pct(underwriting.medianCombinedRatio)}` : ""}`,
+        label: "Combined ratio, whole company (derived)",
+        value:
+          `${pct(year.combinedRatio)} ${year.label}: losses ${pct(year.lossRatio)}, expenses ${pct(year.expenseRatio)}${underwriting.medianCombinedRatio !== null ? `; ${underwriting.medianYears}-year median ${pct(underwriting.medianCombinedRatio)}` : ""}` +
+          (underwriting.approximate ? `. ${underwriting.approximate}` : ""),
         source: derived("(Claims + acquisition costs + other underwriting expense) ÷ premiums earned"),
       });
       if (year.priorYearDevelopmentRatio !== null) {
