@@ -170,6 +170,15 @@ describe("parts supplements: cited rules", () => {
     expect(withStatedLines("BRK-B", "2025-06-30", { insuranceFloat: reported(160_000 * M, "x") }, context).lines.insuranceFloat!.value).toBe(160_000 * M);
   });
 
+  it("takes Berkshire's stated float for every year an annual report states it (2021 147bn, 2022 164bn from the FY2023 10-K; 2023 169bn, 2024 171bn from the FY2025 10-K)", () => {
+    const stated = { "2021-12-31": [147, "0000950170-24-019719"], "2022-12-31": [164, "0000950170-24-019719"], "2023-12-31": [169, "0001193125-26-083899"], "2024-12-31": [171, "0001193125-26-083899"] } as const;
+    for (const [date, [billions, accession]] of Object.entries(stated)) {
+      const float = withStatedLines("BRK-B", date, { insuranceFloat: reported(158_900 * M, "x") }, context).lines.insuranceFloat!;
+      expect(float.value, date).toBe(billions * 1e9);
+      expect((float.source as { formula: string }).formula, date).toMatch(new RegExp(`\\$${billions} billion at December 31, ${date.slice(0, 4)}.*${accession}.*the lines tagged give 158,900m$`));
+    }
+  });
+
   it("averages Berkshire's net underwriting earnings over the three years to a year-end the MD&A states (2023-2025: 7,235.3m)", () => {
     const fy = withStatedLines("BRK-B", "2025-12-31", {}, context).lines.underwritingEarnings!;
     expect(fy.value).toBeCloseTo(((7_258 + 9_020 + 5_428) / 3) * M, 0);
