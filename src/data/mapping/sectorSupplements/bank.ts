@@ -63,7 +63,9 @@ function preferred(ticker: string, reads: ConceptRead[], why: string): Supplemen
 const EQUITY_COMPONENT = "us-gaap:StatementEquityComponentsAxis";
 const PREFERRED_IN_EQUITY = read("us-gaap:StockholdersEquity", { [EQUITY_COMPONENT]: "us-gaap:PreferredStockMember" });
 
-const LOAN_CLASS = "us-gaap:FinancingReceivableRecordedInvestmentByClassOfFinancingReceivableAxis";
+const SHARES = "us-gaap:CommonStockSharesOutstanding";
+const SHARE_CLASS = "us-gaap:StatementClassOfStockAxis";
+const LOAN_CLASS ="us-gaap:FinancingReceivableRecordedInvestmentByClassOfFinancingReceivableAxis";
 /** The label of American Express's loans; the bank spec shows its note where the loans carry it. */
 export const CARD_BALANCES = "Loans: card balances (card member loans and card member receivables) and other loans, before reserves";
 
@@ -391,6 +393,20 @@ export const BANK_SUPPLEMENTS: SupplementRule[] = [
     mode: "fill",
     label: "Other intangible assets: intangibles other than goodwill − mortgage servicing rights",
     why: "U.S. Bancorp's balance sheet line of other intangible assets includes its mortgage servicing rights, which tangible common equity does not take out. 10-K filed 2026-02-23 (0000036104-26-000011): 4,904m − mortgage servicing rights 3,159m = 1,745m (core deposit 1,319m and other 426m intangibles).",
+  },
+
+  // ── Share counts of multi-class filers ─────────────────────────────────────
+  // The count that matches the equity and the earnings to common: the classes that share in earnings, not those that
+  // carry votes alone. Tagged by class only, so the SEC's company facts have no total.
+  {
+    ticker: "RKT",
+    line: "sector:sharesOutstanding",
+    unit: "shares",
+    read: [read(SHARES, { [SHARE_CLASS]: "us-gaap:CommonClassAMember" }), read(SHARES, { [SHARE_CLASS]: "rkt:CommonClassLMember" })],
+    combine: "sum",
+    mode: "fill",
+    label: "Common shares outstanding: Class A and Class L",
+    why: "Rocket tags its share count by class only, so the company facts have none. 10-Q filed 2026-10-30 (0001628280-26-068434): Class A 1,912,084,674 + Class L 924,439,745 = 2,836,524,419 at 30 September 2026; 10-K filed 2026-03-02 (0001628280-26-013283): 969,277,991 + 1,848,879,455 at 31 December 2025. Class L (Dan Gilbert's former Class D, exchanged when the Up-C was collapsed in 2025) shares in earnings like Class A; at 31 December 2024 Class L is 0 and Class D (1,848,879,483, votes only) is left out.",
   },
 
   // ── Retailer share arrangements ────────────────────────────────────────────

@@ -181,6 +181,17 @@ describe("bank supplements: cited rules", () => {
     expect(parts!.label).toBe(total!.label);
   });
 
+  // Rocket's 10-Q filed 2026-10-30 (0001628280-26-068434): Class A and Class L share in earnings; the count needs both.
+  it("counts Rocket's shares as Class A plus Class L", () => {
+    const cls = (member: string) => ({ "us-gaap:StatementClassOfStockAxis": member });
+    const facts = [
+      fact("us-gaap:CommonStockSharesOutstanding", 1_912_084_674, cls("us-gaap:CommonClassAMember"), "shares", "2026-09-30"),
+      fact("us-gaap:CommonStockSharesOutstanding", 924_439_745, cls("rkt:CommonClassLMember"), "shares", "2026-09-30"),
+    ];
+    expect(only(ruleValues(rule("RKT", "sharesOutstanding"), filing(facts)))).toBe(2_836_524_419);
+    expect(ruleValues(rule("RKT", "sharesOutstanding"), filing(facts.slice(0, 1))).size).toBe(0);
+  });
+
   // JPMorgan's 10-K filed 2026-02-13 (0001628280-26-008131): goodwill, servicing rights and other intangibles on one line.
   it("splits JPMorgan's combined line into the other intangibles, leaving out goodwill and mortgage servicing rights", () => {
     const facts = [
