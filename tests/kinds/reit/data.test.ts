@@ -176,6 +176,24 @@ describe("the reit gates", () => {
     expect(gates.debt!.pass).toBe(false);
   });
 
+  it("count units at the latest balance sheet where the year has none (a merger partner's history), against its shares", () => {
+    const spg = fixture("SPG");
+    const block = sectorOf(spg.sector, "reit")!;
+    const year = block.annual.at(-1)!;
+    const withLtm = (ltmUnits: number | null) =>
+      reitGates({
+        ...spg,
+        sector: {
+          ...block,
+          annual: [...block.annual.slice(0, -1), { ...year, operatingPartnershipUnits: null }],
+          ltm: { ...(block.ltm ?? year), sharesOutstanding: reported(700 * M), operatingPartnershipUnits: ltmUnits === null ? null : reported(ltmUnits) },
+        },
+      } as CompanyFinancials).units!;
+    expect(withLtm(10 * M).pass).toBe(true);
+    expect(withLtm(400 * M).pass).toBe(false);
+    expect(withLtm(null).pass).toBe(false);
+  });
+
   it("fail net operating income that agrees with neither basis", () => {
     const year = { netOperatingIncome: reported(500 * M), rentalRevenue: reported(900 * M), propertyOperatingCosts: reported(100 * M) } as never;
     expect(noiCheck(year, 1000 * M)!.agrees).toBe(false);

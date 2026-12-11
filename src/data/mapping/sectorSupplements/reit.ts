@@ -36,7 +36,8 @@ const TEN_K: Record<string, string> = {
   SPG: "10-K filed 2026-02-25 (0001104659-26-019419)",
   UDR: "10-K filed 2026-02-17 (0000074208-26-000013)",
   VICI: "10-K filed 2026-02-25 (0001705696-26-000034)",
-  VMRK: "10-K filed 2026-02-13 (0001193125-26-051433)",
+  // A reverse acquisition (providers/edgar/provider.ts, REVERSE_ACQUISITIONS): the history is AvalonBay's.
+  VMRK: "AvalonBay's 10-K filed 2026-02-27 (0000915912-26-000004) and the company's 10-Q filed 2026-11-09 (0001193125-26-453735)",
   VTR: "10-K filed 2026-02-06 (0000740260-26-000006)",
   WELL: "10-K filed 2026-02-12 (0000766704-26-000010)",
   WY: "10-K filed 2026-02-13 (0001193125-26-051422)",
@@ -134,8 +135,6 @@ export const REIT_SUPPLEMENTS: SupplementRule[] = [
     "Ventas tags its consolidated net operating income with its own extension, 2,393.1m"),
   rule("WELL", "netOperatingIncome", [read("well:NetOperatingIncome")], "one", "Net operating income (the company's own figure)",
     "Welltower tags its consolidated net operating income with its own extension, 4,350.0m: total revenues 10,838.0m less property operating expenses 6,488.1m"),
-  rule("VMRK", "netOperatingIncome", [read("eqr:NetOperatingIncomeLossFromRentalRealEstate")], "one", "Net operating income (the company's own figure)",
-    "The company (formerly Equity Residential, eqr: prefix) tags its consolidated net operating income with its own extension, 2,078.8m"),
 
   // ── Rental revenue, where the rent is an extension tag or the costs cover more than the rent ──────────────────
   rule("PLD", "rentalRevenue", [read("pld:RentalRevenue")], "one", "Rental revenues",
@@ -205,8 +204,14 @@ export const REIT_SUPPLEMENTS: SupplementRule[] = [
     "SBA tags its cost of site leasing (492.0m, before depreciation) with its own extension"),
   rule("UDR", "propertyOperatingCosts", [read("us-gaap:DirectCostsOfLeasedAndRentedPropertyOrEquipment"), read("us-gaap:RealEstateTaxesAndInsurance")], "sum",
     "Property operating and maintenance plus real estate taxes and insurance", "UDR's property costs are operating and maintenance (305.0m) and real estate taxes and insurance (233.8m)"),
-  rule("VMRK", "propertyOperatingCosts", [read("us-gaap:CostOfPropertyRepairsAndMaintenance"), read("us-gaap:RealEstateTaxesAndInsurance")], "sum",
-    "Property and maintenance plus real estate taxes and insurance", "The company's property costs are property and maintenance (564.7m) and real estate taxes and insurance (450.5m)"),
+  // Vivmark's history is AvalonBay's (a reverse acquisition). AvalonBay's operating expenses carry its indirect property
+  // management costs, which the company's own statements since the merger show on a line apart, below NOI.
+  rule("VMRK", "propertyOperatingCosts", [
+    read("us-gaap:CostOfOtherPropertyOperatingExpense"),
+    read("us-gaap:RealEstateTaxExpense"),
+    read("avb:IndirectOperatingExpensesNetOfCorporateIncome", undefined, { sign: -1, optional: true }),
+  ], "sum", "Operating expenses excluding property taxes, plus property taxes, less indirect (property management) costs",
+    "The company's property costs are its operating expenses excluding property taxes and its property taxes; property management is a line of its own (third quarter of 2026: 245.3m + 147.5m, management 56.3m apart; NOI 800.8m as the 10-Q tags it). AvalonBay, whose history the company's is, put its indirect operating expenses net of corporate income inside operating expenses (fiscal 2025: 778.2m, of which 147.5m indirect, + 342.7m property taxes), so they are taken off: 973.4m"),
   rule("VICI", "propertyOperatingCosts", [read("us-gaap:OtherExpenses"), read("us-gaap:CostOfGoodsAndServicesSold", undefined, { optional: true })], "sum",
     "Other expenses (property taxes and ground rent paid for tenants) plus golf operations",
     "VICI's property-level costs are other expenses (77.5m) and its golf courses' costs (26.7m)"),
@@ -333,8 +338,10 @@ export const REIT_SUPPLEMENTS: SupplementRule[] = [
     "Healthpeak tags the DownREIT units held by others (11.0m) with its own extension"),
   rule("PSA", "operatingPartnershipUnits", [read("psa:ConvertiblePartnershipUnits")], "one", "Convertible partnership units held by others",
     "Public Storage tags the convertible units of its partnerships held by others (470,398) with its own extension"),
-  rule("VMRK", "operatingPartnershipUnits", [read("eqr:UnitsOutstanding")], "one", "Operating partnership units held by limited partners",
-    "The company tags the units of its operating partnership held by limited partners (9,325,363) with its own extension (eqr: prefix)"),
+  rule("VMRK", "_unitsOwnership", [
+    read("us-gaap:MinorityInterestOwnershipPercentageByNoncontrollingOwners", { "srt:OwnershipAxis": "vmrk:LimitedPartnersMember" }),
+  ], "one", "Share of ERP Operating Limited Partnership held by limited partners",
+    "The company tags no count of the ERP OP units limited partners hold, only their share of the partnership (1.3% at 2026-09-30; its own, 98.7%), from which the count is worked out. AvalonBay, whose history the company's is, had no operating partnership"),
 
   // ── Dividends per share, where the filing tags them only by dividend ─────────────────────────────────────────
   {
@@ -393,12 +400,10 @@ export const REIT_SUPPLEMENTS: SupplementRule[] = [
   debtRule("EQIX", [read("us-gaap:SeniorLongTermNotes"), read("us-gaap:LongTermLoansPayable")], "replace", "Senior notes and mortgage and loans payable, less their current portions",
     "Equinix's balance sheet states its long-term debt in two lines, senior notes 16,910m and mortgage and loans payable 686m, besides their current portions (1,316m), which the company facts carry as short-term debt: 18,912m in all. Its finance lease liabilities (2,355m) are left out, as for every REIT: they are lease obligations, not borrowings"),
   debtRule("VMRK", [
-    read("us-gaap:SecuredDebt"),
-    read("us-gaap:NotesPayable"),
-    read("eqr:LineOfCreditAndCommercialPaper"),
-    read("us-gaap:CommercialPaper", undefined, { sign: -1 }),
-  ], "replace", "Mortgage notes, unsecured notes, line of credit and commercial paper (commercial paper apart)",
-    "The company's balance sheet states its debt in three lines: mortgage notes payable 1,589.9m, notes 5,998.5m, line of credit and commercial paper 586.6m (8,175.0m). The company facts' long-term debt (8,241.2m) is the debt note's total, which holds the commercial paper (587.4m) the company facts also carry as short-term debt, and the notes at principal rather than carrying value: 654m too much"),
+    read("us-gaap:LongTermDebt"),
+    read("us-gaap:CommercialPaper", undefined, { sign: -1, optional: true }),
+  ], "replace", "Total debt (mortgage notes, unsecured notes, credit facility and commercial paper), commercial paper apart",
+    "The company's debt is mortgage notes, unsecured notes and its credit facility and commercial paper, tagged as one total (17,002.0m at 2026-09-30: 2,039.4m secured, 13,941.3m unsecured, 1,021.3m credit facility and commercial paper; AvalonBay's 9,328.6m at 2025-12-31). The company facts also carry the commercial paper as short-term debt, so it is taken off here and the total counted once"),
 
   // ── Base lines the company facts leave out or misstate ─────────────────────────────────────────────────────────
   {
@@ -465,18 +470,6 @@ export const REIT_SUPPLEMENTS: SupplementRule[] = [
     mode: "replace",
     label: "Total revenues: property revenues plus fee and asset management",
     why: `Camden tags its property revenues (1,573.5m) as lease income and only its fee and asset management income (13.0m) as revenue from contracts, so the company facts' revenue is the fees alone; total revenues are 1,586.5m: ${TEN_K.CPT}.`,
-  },
-  {
-    ticker: "VMRK",
-    line: "revenue",
-    read: [read("us-gaap:OperatingLeaseLeaseIncome")],
-    combine: "one",
-    mode: "fill",
-    label: "Total revenues: rental income",
-    // Only the periods the company facts cover (they end at 2026-06-30 for this company), so a later quarter does not
-    // appear with its revenue alone.
-    through: "2026-06-30",
-    why: `The company's one revenue line is rental income (3,094.0m), tagged as lease income, which the company facts' revenue tags leave out: ${TEN_K.VMRK}.`,
   },
   ...(
     [

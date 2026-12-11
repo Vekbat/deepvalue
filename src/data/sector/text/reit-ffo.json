@@ -631,28 +631,35 @@
     "fiscalYear": 2025,
     "periodEnd": "2025-12-31",
     "form": "10-K",
-    "accession": "0001193125-26-051433",
-    "url": "https://www.sec.gov/Archives/edgar/data/906107/000119312526051433/eqr-20251231.htm",
+    "accession": "0000915912-26-000004",
+    "url": "https://www.sec.gov/Archives/edgar/data/915912/000091591226000004/avb-20251231.htm",
     "basis": "computed",
-    "perShare": 3.9409,
-    "ffo": 1538580000.0,
-    "sharesAndUnits": 390411000.0,
-    "label": "FFO available to Common Shares and Units",
+    "perShare": 4.0807,
+    "ffo": 1627863000.0,
+    "sharesAndUnits": 398914084.926,
+    "label": "FFO",
     "quotes": {
       "ffo": {
-        "words": "FFO available to Common Shares and Units / Units (1) (3) (4) 1,538,580",
-        "stated": "1,538,580",
+        "words": "Casualty loss and impairment on real estate 1,276 2,935 FFO 1,627,863",
+        "stated": "1,627,863",
         "scale": 1000.0
       },
       "shares": [
         {
-          "words": "Denominator for net income per share diluted 390,411",
-          "stated": "390,411",
-          "scale": 1000.0
+          "words": "Weighted average common shares outstanding - diluted 142,826,382",
+          "stated": "142,826,382",
+          "scale": 1,
+          "exchangeRatio": {
+            "ratio": 2.793,
+            "words": "automatically cancelled and converted into the right to receive 2.793 common shares",
+            "stated": "2.793",
+            "url": "https://www.sec.gov/Archives/edgar/data/906107/000119312526453735/vmrk-20260930.htm",
+            "accession": "0001193125-26-453735"
+          }
         }
       ]
     },
-    "note": "The 10-K prints FFO in dollars and no figure a share: FFO ÷ diluted weighted average shares, the operating partnership's units included."
+    "note": "Vivmark (Equity Residential before the merger of 17 August 2026) was the legal acquirer of AvalonBay in a reverse acquisition: AvalonBay is the accounting acquirer, so the company's fiscal 2025 is AvalonBay's (10-Q for September 2026, 0001193125-26-453735). AvalonBay's 10-K prints FFO $11.40 per diluted share; in Vivmark's shares that is FFO ÷ (AvalonBay's diluted count × the 2.793 exchange ratio), as the 10-Q restates every earlier share count. The 10-K divides FFO by its diluted weighted average common shares, as here."
   },
   {
     "ticker": "VTR",

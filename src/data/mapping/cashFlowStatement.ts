@@ -299,6 +299,8 @@ export interface CashFlowFiling {
   form: string;
   filed: string;
   figures: CashFlowFigures;
+  /** The registrant, where it is not the company (an accounting acquirer's filing before a reverse acquisition). */
+  cik?: string;
 }
 
 /** Filed under this name, a capital expenditure of 0 says the statement has no purchase line at all. */
@@ -365,7 +367,7 @@ export function applyCashFlowStatement(
     const add = (filing: CashFlowFiling, start: string, end: string, value: number, describe: string, note: string, zero: boolean): void => {
       const key = `${start}|${end}`;
       const period = periods.get(key) ?? { start, end, rows: [], zero: false };
-      period.rows.push({ start, end, val: value, accn: filing.accession, fy: null, fp: null, form: filing.form, filed: filing.filed, note, concept: { taxonomy: "filing", tag: describe } });
+      period.rows.push({ start, end, val: value, accn: filing.accession, ...(filing.cik ? { cik: filing.cik } : {}), fy: null, fp: null, form: filing.form, filed: filing.filed, note, concept: { taxonomy: "filing", tag: describe } });
       // The latest filing decides whether the period has a purchase line.
       period.zero = zero;
       periods.set(key, period);

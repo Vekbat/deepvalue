@@ -509,5 +509,53 @@
       "to": "2026-09-30",
       "inLine": "belowOperatingIncome"
     }
+  },
+  {
+    "ticker": "VMRK",
+    "fiscalYear": 2026,
+    "periodEnd": "2026-09-30",
+    "form": "10-Q",
+    "accession": "0001193125-26-453735",
+    "url": "https://www.sec.gov/Archives/edgar/data/906107/000119312526453735/vmrk-20260930.htm",
+    "line": "oneOffCharge",
+    "value": 79700000,
+    "label": "Merger-related compensation costs, recognised in the three months to 30 September 2026",
+    "quotes": [
+      {
+        "words": "Merger-related compensation costs were $79.7 million for the three and nine months ended September 30, 2026 and are recognized in general and administrative expenses",
+        "stated": "79.7",
+        "scale": 1000000
+      }
+    ],
+    "note": "The merger with AvalonBay closed on 17 August 2026. The 10-Q puts $79.7m of merger-related compensation inside general and administrative expenses (118,308 thousand for the quarter); it does not recur, so the model adds it back for a period that holds the quarter and takes it out of the overhead the NAV capitalises. The $464.3m of transaction costs the same passage states are an item of their own.",
+    "charged": {
+      "from": "2026-07-01",
+      "to": "2026-09-30",
+      "inLine": "generalAndAdministrative"
+    }
+  },
+  {
+    "ticker": "VMRK",
+    "fiscalYear": 2026,
+    "periodEnd": "2026-09-30",
+    "form": "10-Q",
+    "accession": "0001193125-26-453735",
+    "url": "https://www.sec.gov/Archives/edgar/data/906107/000119312526453735/vmrk-20260930.htm",
+    "line": "oneOffCharge",
+    "value": 464300000,
+    "label": "Merger transaction costs, mostly real estate transfer taxes, recognised in the three months to 30 September 2026",
+    "quotes": [
+      {
+        "words": "During the three and nine months ended September 30, 2026, the Company incurred transaction and other Merger-related costs of $ 544.0 million and $ 556.4 million, respectively, consisting primarily of $ 464.3 million and $ 476.7 million, respectively, of transaction costs",
+        "stated": "464.3",
+        "scale": 1000000
+      }
+    ],
+    "note": "The 10-Q states the merger's transaction costs (real estate transfer taxes, advisory, legal, accounting and other professional fees) apart from the $79.7m of merger-related compensation; the statements of operations carry them on their own line among the expenses (\"Transaction costs 464,321\" thousand for the quarter, 476,688 for the nine months). They do not recur, so the model adds them back to EBITDA and our FFO for a period that holds the quarter; they are not in general and administrative expense, so the overhead the NAV capitalises is not changed. The $12.4m recognised in the first half (476.7m less 464.3m) is not stated as a figure of its own and stays in.",
+    "charged": {
+      "from": "2026-07-01",
+      "to": "2026-09-30",
+      "inLine": "operatingExpenses"
+    }
   }
 ]

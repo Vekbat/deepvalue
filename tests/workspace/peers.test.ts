@@ -15,9 +15,6 @@ beforeAll(async () => {
   for (const ticker of DEMO_TICKERS) loaded.set(ticker, toHistoricalFinancials((await loadSnapshot(ticker)).financials));
 });
 
-// Index members waiting for their first capture (VMRK: its latest 10-Q is not yet in SEC company facts).
-const PENDING = new Set(UNIVERSE.entries.filter((e) => e.state === "pending").map((e) => e.ticker));
-
 describe("peer figures", () => {
   it("read the last twelve months and the latest balance sheet", () => {
     const hca = loaded.get("HCA")!;
@@ -98,12 +95,12 @@ describe("starting peer sets", () => {
 
   it("gives every peer in every company's set figures to read", () => {
     for (const [ticker, set] of Object.entries(UNIVERSE_PEERS)) {
-      for (const peer of set.tickers) expect(isSavedTicker(peer) || peer in saved.peers || PENDING.has(peer), `${ticker} → ${peer}`).toBe(true);
+      for (const peer of set.tickers) expect(isSavedTicker(peer) || peer in saved.peers, `${ticker} → ${peer}`).toBe(true);
     }
   });
 
-  it("leaves only VMRK waiting for figures: a member pending its first capture, which its peers' pages leave out until then", () => {
-    expect([...PENDING]).toEqual(["VMRK"]);
+  it("leaves no member waiting for figures: every index member is captured", () => {
+    expect(UNIVERSE.entries.filter((e) => e.state === "pending").map((e) => e.ticker)).toEqual([]);
   });
 
   it("is read case-blind, and offers nothing for a company with no saved set", () => {

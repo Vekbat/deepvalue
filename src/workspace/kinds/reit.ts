@@ -19,7 +19,7 @@ import { sectorOf, type MaturityLadder as FiledLadder, type SectorStatement } fr
 import { reportedFfoAmount, reportedFfoOf, reportedFfoPerShare, type ReportedFfo } from "@/data/sector/text/reitFfo";
 import { reportedAffoOf, reportedAffoPerShare, type ReportedAffo } from "@/data/sector/text/reitAffo";
 import { REIT_SUPPLEMENTS } from "@/data/mapping/sectorSupplements/reit";
-import { textLinesOf, textLineValue, type ReitTextLine } from "@/data/sector/text/reitTextLines";
+import { textLinesOf, textLineValue, type OneOffLine, type ReitTextLine } from "@/data/sector/text/reitTextLines";
 import { universeEntry } from "@/data/universe";
 import type { ValuationRange } from "@/engines/football/engine";
 import {
@@ -45,7 +45,8 @@ import {
 import { figureSource, periodLabel } from "@/workspace/tables/statements";
 import { COST_OF_EQUITY_CAP, COST_OF_EQUITY_FLOOR, costOfEquity as capm } from "./shared";
 import type { FigureSource } from "@/workspace/store";
-import type { KindCheck, KindContext, KindDefaults, KindFilingFigure, KindHeadline, KindMemoFact, KindMultiple, KindShareFigures, KindSpec } from "./types";
+import type { KindCheck, KindContext, KindDefaults, KindFilingFigure, KindHeadline, KindMemoFact, KindMultiple, KindPeerFigures, KindShareFigures, KindSpec } from "./types";
+import { ACQUISITION_WARNING } from "@/data/mapping/acquisitions";
 
 // ── Property types: by GICS sub-industry, each with its starting points ─────
 
@@ -313,7 +314,8 @@ function reportedFfoFor(company: CompanyFinancials, lastYear: ReitStatement | un
   const printed = reportedFfoPerShare(entry) ?? tagged.ffoPerShare;
   // A one-off item the 10-K states inside the year: its FFO a share with the item taken out (a charge added back, a gain
   // taken off), over the diluted count the 10-K divides its FFO by (the printed figure stays beside it).
-  const item = oneOffItemIn(company.identity.ticker, lastYear);
+  const items = oneOffItemsIn(company.identity.ticker, lastYear);
+  const item = items.length === 1 ? items[0] : undefined;
   const charge = item?.entry;
   if (item && charge?.ffoShares && ffo && printed && entry.ffo !== null) {
     const count = statedOf(charge.ffoShares);
@@ -340,17 +342,17 @@ function monthsBefore(date: string, months: number): string {
 const monthsOf = (statement: ReitStatement): number => (statement.period === "FY" || statement.period === "LTM" ? 12 : 3);
 
 /**
- * A one-off item the filing states that falls wholly inside the statement's period, if any, signed as it is taken out of
- * earnings: a charge +1 (added back), a gain −1 (taken out).
+ * Every one-off item the filing states that falls wholly inside the statement's period, signed as it is taken out of
+ * earnings: a charge +1 (added back), a gain −1 (taken out). Charges first, then gains, each in the order read.
  */
-function oneOffItemIn(ticker: string, statement: ReitStatement | null | undefined): { entry: ReitTextLine; sign: 1 | -1 } | null {
-  if (!statement) return null;
+function oneOffItemsIn(ticker: string, statement: ReitStatement | null | undefined): { entry: ReitTextLine; sign: 1 | -1 }[] {
+  if (!statement) return [];
   const start = monthsBefore(statement.date, monthsOf(statement));
   const inside = (entry: ReitTextLine) => entry.charged !== undefined && entry.charged.from > start && entry.charged.to <= statement.date;
-  const charge = textLinesOf(ticker, "oneOffCharge").find(inside);
-  if (charge) return { entry: charge, sign: 1 };
-  const gain = textLinesOf(ticker, "oneOffGain").find(inside);
-  return gain ? { entry: gain, sign: -1 } : null;
+  return [
+    ...textLinesOf(ticker, "oneOffCharge").filter(inside).map((entry) => ({ entry, sign: 1 as const })),
+    ...textLinesOf(ticker, "oneOffGain").filter(inside).map((entry) => ({ entry, sign: -1 as const })),
+  ];
 }
 
 /** Figures read from a 10-K's words (src/data/sector/text) for one period, where no XBRL fact gives them. */
@@ -362,8 +364,8 @@ interface TextFigures {
   generalAndAdministrative?: SourcedValue | null;
   /** EBITDAre as the 10-K states it: the fiscal year's own, or for the last twelve months the last fiscal year's. */
   ebitdare?: SourcedValue;
-  /** A one-off item the filing states inside this period: as stated (positive), its sign (a charge +1, a gain −1), its line. */
-  oneOffItem?: { value: SourcedValue; sign: 1 | -1; inLine: "generalAndAdministrative" | "belowOperatingIncome" };
+  /** The one-off items the filing states inside this period: each as stated (positive), its sign (a charge +1, a gain −1), its line. */
+  oneOffItems?: { value: SourcedValue; sign: 1 | -1; inLine: OneOffLine }[];
 }
 
 /**
@@ -404,13 +406,15 @@ function textFiguresFor(ticker: string, statement: ReitStatement | null, lastYea
         ? textLineValue(carried, `fiscal ${carried.fiscalYear}'s figure, standing for the twelve months as the facilities costs NOI is struck on do, so overhead and NOI are on one year's costs`)
         : null;
   }
-  // A one-off item the filing states, where the period holds the months it fell in.
-  const item = oneOffItemIn(ticker, statement);
-  if (item?.entry.charged) {
-    const { charged } = item.entry;
-    const covers = statement.period === "FY" && item.entry.form === "10-K" && item.entry.periodEnd === statement.date;
-    const inside = covers ? undefined : `recognised ${charged.from} to ${charged.to}, inside the ${statement.period === "FY" ? "year" : statement.period === "LTM" ? "twelve months" : "quarter"} to ${statement.date}`;
-    out.oneOffItem = { value: textLineValue(item.entry, inside), sign: item.sign, inLine: charged.inLine };
+  // Every one-off item the filing states, where the period holds the months it fell in.
+  const items = oneOffItemsIn(ticker, statement).filter((item) => item.entry.charged);
+  if (items.length > 0) {
+    out.oneOffItems = items.map((item) => {
+      const charged = item.entry.charged!;
+      const covers = statement.period === "FY" && item.entry.form === "10-K" && item.entry.periodEnd === statement.date;
+      const inside = covers ? undefined : `recognised ${charged.from} to ${charged.to}, inside the ${statement.period === "FY" ? "year" : statement.period === "LTM" ? "twelve months" : "quarter"} to ${statement.date}`;
+      return { value: textLineValue(item.entry, inside), sign: item.sign, inLine: charged.inLine };
+    });
   }
   return out;
 }
@@ -501,23 +505,22 @@ function readPeriod(
             : `EBITDA − gains on disposal inside operating income − gains on selling real estate ${money(realEstateGain)} (${REAL_ESTATE_GAINS_IN_OPERATING_INCOME[ticker]}) + impairments inside it`,
         )
       : baseEbitda);
-  // A one-off item the filing states inside the period, taken out of EBITDA built from the statements whichever way it goes
-  // (a stated EBITDAre is the company's own): a charge added back and taken out of the overhead it sits in, a gain taken off.
-  const charge = text.oneOffItem ?? null;
-  const signed = charge ? charge.sign * charge.value.value : 0;
+  // Every one-off item the filing states inside the period, taken out of EBITDA built from the statements whichever way
+  // it goes (a stated EBITDAre is the company's own): a charge added back, and taken out of the overhead where it sits in
+  // general and administrative expense; a gain taken off.
+  const items = text.oneOffItems ?? [];
+  const signed = items.reduce((sum, item) => sum + item.sign * item.value.value, 0);
+  const itemWords = (item: (typeof items)[number]) => `${item.sign > 0 ? "+ one-off charge added back" : "− one-off gain taken out"} ${money(item.value.value)} (${citeOf(item.value)})`;
   const ebitda =
-    charge && builtEbitda && !text.ebitdare
-      ? derived(
-          builtEbitda.value + signed,
-          `${citeOf(builtEbitda, "EBITDA")} ${charge.sign > 0 ? "+ one-off charge added back" : "− one-off gain taken out"} ${money(charge.value.value)} (${citeOf(charge.value)})`,
-        )
-      : builtEbitda;
+    items.length > 0 && builtEbitda && !text.ebitdare ? derived(builtEbitda.value + signed, `${citeOf(builtEbitda, "EBITDA")} ${items.map(itemWords).join(" ")}`) : builtEbitda;
   const taggedOverhead = "generalAndAdministrative" in text ? (text.generalAndAdministrative ?? null) : line("generalAndAdministrative");
+  const inOverhead = items.filter((item) => item.sign > 0 && item.inLine === "generalAndAdministrative");
+  const overheadCharge = inOverhead.reduce((sum, item) => sum + item.value.value, 0);
   const overhead =
-    charge && charge.sign > 0 && charge.inLine === "generalAndAdministrative" && taggedOverhead && taggedOverhead.value >= charge.value.value
+    inOverhead.length > 0 && taggedOverhead && taggedOverhead.value >= overheadCharge
       ? derived(
-          taggedOverhead.value - charge.value.value,
-          `General and administrative ${money(taggedOverhead.value)} − the one-off charge inside it ${money(charge.value.value)} (${citeOf(charge.value)})`,
+          taggedOverhead.value - overheadCharge,
+          `General and administrative ${money(taggedOverhead.value)} ${inOverhead.map((item) => `− the one-off charge inside it ${money(item.value.value)} (${citeOf(item.value)})`).join(" ")}`,
         )
       : taggedOverhead;
 
@@ -541,7 +544,12 @@ function readPeriod(
     recurringCapex: recurring ? { ...recurring, value: Math.abs(recurring.value) } : null,
     ebitda,
     generalAndAdministrative: overhead,
-    oneOffCharges: charge ? { ...charge.value, value: signed } : null,
+    oneOffCharges:
+      items.length === 1
+        ? { ...items[0]!.value, value: signed }
+        : items.length > 1
+          ? derived(signed, `One-off items the filings state: ${items.map((item) => `${item.sign > 0 ? "+" : "−"} ${money(item.value.value)} (${citeOf(item.value)})`).join(" ")}`)
+          : null,
     interestExpense: income?.interestExpense ?? null,
     dividendsPerShare: line("dividendsDeclaredPerShare") ?? text.dividendsDeclaredPerShare ?? null,
     cash: balance?.cashAndCashEquivalents ?? null,
@@ -656,6 +664,19 @@ export function readReit(company: CompanyFinancials): ReitRead {
   const ticker = company.identity.ticker.toUpperCase();
   const { figures, sources } = readPeriod(sector, income, balance, textFiguresFor(ticker, sector, block?.annual.at(-1)?.date ?? null), ticker);
 
+  // Twelve months that hold an acquisition closed inside them, with no twelve-month figure: the four quarters' declared
+  // dividends a share as tagged, added up. Dividends paid over the shares would put a part-year of the smaller company's
+  // payments over the combined company's shares.
+  if (figures.dividendsPerShare === null && period?.isLtm && sector && acquisitionClosedIn(company, period.date)) {
+    const quarters = (block?.quarterly ?? []).filter((statement) => statement.date <= period!.date).slice(-4);
+    const declared = quarters.map((statement) => statement.dividendsDeclaredPerShare ?? null);
+    if (quarters.length === 4 && quarters[0]!.date > monthsBefore(period.date, 12) && declared.every((entry) => entry !== null)) {
+      const total = declared.reduce((sum, entry) => sum + entry!.value, 0);
+      const each = quarters.map((statement, i) => `${statement.period} ${statement.fiscalYear} ${declared[i]!.value.toFixed(4)}${declared[i]!.source.kind === "derived" ? " (the year less its first three quarters)" : ""}`);
+      sources.dividendsPerShare = derived(total, `Dividends declared a share, the four quarters to ${period.date} as tagged, added up (${each.join(" + ")}): no twelve-month figure is filed, and an acquisition closed inside the twelve months, so dividends paid over today's shares would not be a share's`);
+      figures.dividendsPerShare = total;
+    }
+  }
   // Dividends per share where no REIT line gives them: dividends paid over the shares (preferred dividends included).
   if (figures.dividendsPerShare === null && finite(figures.shares) && figures.shares > 0) {
     const flows = (period?.isLtm ? company.ltm.cashFlowStatement : null) ?? company.annual.cashFlowStatements.at(-1) ?? null;
@@ -923,10 +944,63 @@ interface CapRatePeer {
   capRate: number;
 }
 
+// ── Peers in the middle of a merger ──────────────────────────────────────────
+
+/**
+ * The day an acquisition closed, where the filings state it inside the company's last twelve months: the 8-K's Item
+ * 2.01 (completion of an acquisition) date the acquisition warning names (data/mapping/acquisitions.ts). Null without one.
+ */
+export function acquisitionClosedIn(company: CompanyFinancials, periodEnd: string | null): string | null {
+  if (!periodEnd) return null;
+  for (const warning of company.warnings ?? []) {
+    if (warning.code !== ACQUISITION_WARNING) continue;
+    const closed = /completed on (\d{4}-\d{2}-\d{2})/.exec(warning.message)?.[1];
+    if (closed && closed > monthsBefore(periodEnd, 12) && closed <= periodEnd) return closed;
+  }
+  return null;
+}
+
+/**
+ * A peer whose saved figures are on twelve months that hold an acquisition closed inside them: they hold the combined
+ * business for part of the period against a price, debt and shares for all of it. Left out of every other REIT's cap
+ * rate and multiple pools until four full quarters after the closing are reported. Null for a peer that is pooled.
+ */
+export function mergerInPeerPeriod(figures: Record<string, number | null>): { closed: string; periodEnd: string; back: string } | null {
+  const end = peerPeriodEnd(figures);
+  const saved = figures.acquisitionClosed;
+  if (!end || !finite(saved)) return null;
+  const text = String(saved);
+  const closed = `${text.slice(0, 4)}-${text.slice(4, 6)}-${text.slice(6, 8)}`;
+  if (!(closed > monthsBefore(end, 12) && closed <= end)) return null;
+  // The quarter the closing falls in ends on its last month's last day; four full quarters on is a year after that.
+  const [year, month] = closed.split("-").map(Number) as [number, number];
+  const quarterEnd = new Date(Date.UTC(year, Math.ceil(month / 3) * 3, 0)).toISOString().slice(0, 10);
+  return { closed, periodEnd: end, back: `${Number(quarterEnd.slice(0, 4)) + 1}${quarterEnd.slice(4)}` };
+}
+
+/** The saved peers a REIT's pools take: every peer but the company itself and those in the middle of a merger. */
+function pooledPeers(ticker: string, context: KindContext): KindPeerFigures[] {
+  return Object.values(context.reference.peerFigures).filter((peer) => peer.ticker.toUpperCase() !== ticker.toUpperCase() && !mergerInPeerPeriod(peer.figures));
+}
+
+/** The note naming each peer left out of the pools for a merger inside its twelve months, and when it comes back. */
+function mergerPeersNote(ticker: string, context: KindContext): string | null {
+  const out = Object.values(context.reference.peerFigures)
+    .filter((peer) => peer.ticker.toUpperCase() !== ticker.toUpperCase())
+    .map((peer) => ({ ticker: peer.ticker, merger: mergerInPeerPeriod(peer.figures) }))
+    .filter((peer): peer is { ticker: string; merger: NonNullable<ReturnType<typeof mergerInPeerPeriod>> } => peer.merger !== null);
+  if (out.length === 0) return null;
+  return out
+    .map(
+      ({ ticker: peer, merger }) =>
+        `${peer} is left out of the peers' cap rates and multiples: it completed an acquisition on ${merger.closed}, inside the twelve months to ${merger.periodEnd} its figures are on, so they hold the combined business for part of the period against its price, debt and shares for all of it. It is pooled again once four full quarters after the closing are reported (the twelve months to ${merger.back}).`,
+    )
+    .join(" ");
+}
+
 /** The peers with an implied cap rate, each with its property type, from the saved peer figures. */
 function peerCapRates(ticker: string, context: KindContext): CapRatePeer[] {
-  return Object.values(context.reference.peerFigures)
-    .filter((peer) => peer.ticker.toUpperCase() !== ticker.toUpperCase())
+  return pooledPeers(ticker, context)
     .map((peer) => ({ ticker: peer.ticker, subtype: reitSubtype(peer.ticker, universeEntry(peer.ticker)?.group ?? null), capRate: peer.figures.impliedCapRate ?? Number.NaN }))
     .filter((peer) => finite(peer.capRate) && peer.capRate > 0);
 }
@@ -1077,7 +1151,12 @@ export function reitDefaults(company: CompanyFinancials, quote: MarketQuote | nu
   );
   notes.push(depreciationNote(company, read));
   const item = read.sources.oneOffCharges;
-  if (item && item.value !== 0) {
+  const several = item?.source.kind === "derived" && item.source.formula.startsWith("One-off items the filings state:");
+  if (item && several && item.source.kind === "derived") {
+    notes.push(
+      `The ${read.period?.label ?? "period"} figures hold one-off items the filing states, each taken out of EBITDA and our FFO and AFFO whichever way it goes (a charge added back, a gain taken off): ${item.source.formula.slice(item.source.formula.indexOf(":") + 2)}; ${money(Math.abs(item.value))} ${item.value < 0 ? "taken off" : "added back"} in all.${read.reported.oneOff ? "" : ` The reported FFO a share P/FFO uses is fiscal ${read.reported.entry?.fiscalYear ?? "last year"}'s, which does not hold them.`}`,
+    );
+  } else if (item && item.value !== 0) {
     const gain = item.value < 0;
     const label = item.source.kind === "derived" ? item.source.formula.split(":")[0] : item.source.kind === "document" ? item.source.label : "a one-off item";
     notes.push(
@@ -1087,6 +1166,12 @@ export function reitDefaults(company: CompanyFinancials, quote: MarketQuote | nu
   const outsideNoi = incomeOutsideNoiNote(company, read);
   if (outsideNoi) notes.push(outsideNoi);
   if (!finite(read.figures.recurringCapex)) notes.push(`AFFO is approximate: recurring capital expenditure is ${pct(type.recurringCapexShare, 0)} of NOI, not a filed figure.`);
+  const dividends = read.sources.dividendsPerShare?.source;
+  if (dividends?.kind === "derived" && dividends.formula.startsWith("Dividends declared a share, the four quarters")) {
+    notes.push(`The twelve months' dividends a share, ${perShare(read.figures.dividendsPerShare)}, are the four quarters' declared figures as tagged, added up: ${/\((Q.+?)\):/.exec(dividends.formula)?.[1] ?? "four quarters"}. No figure for the twelve months is filed, and an acquisition closed inside them, so dividends paid over today's shares would not be a share's; the yield and payouts are on this figure.`);
+  }
+  const leftOut = mergerPeersNote(ticker, context);
+  if (leftOut) notes.push(leftOut);
   if (Object.keys(context.reference.peerFigures).length === 0) notes.push("No peer figures are saved yet: the comparables bars are not drawn and the cap rate starts from the property type's starting point.");
 
   return {
@@ -1182,6 +1267,30 @@ export interface ReitHeadline {
   fellBack: string | null;
 }
 
+/**
+ * Pro forma rental revenue a filing states for the quarter an acquisition closed in (ASC 805: as if the companies had
+ * been one from the start of the comparative year). Shown beside the reported quarter as a reference; never applied.
+ */
+export const PRO_FORMA_QUARTER: Record<string, { quarterEnd: string; value: number; words: string; accession: string; url: string }> = {
+  VMRK: {
+    quarterEnd: "2026-09-30",
+    value: 1_588_012_000,
+    words: "Rental income $ 1,588,012 $ 1,547,200 $ 4,697,221 $ 4,579,395",
+    accession: "0001193125-26-453735",
+    url: "https://www.sec.gov/Archives/edgar/data/906107/000119312526453735/vmrk-20260930.htm",
+  },
+};
+
+/** An acquisition closed inside the twelve months the figures are on: the combined company is in them only from that day. */
+export interface MergerInPeriod {
+  closed: string;
+  periodEnd: string;
+  /** Days of the combined company in the period, the closing day included. */
+  days: number;
+  /** The quarter's reported rental revenue against the filing's pro forma, where it states one (a reference). */
+  proForma: { quarterEnd: string; reported: number | null; stated: SourcedValue } | null;
+}
+
 export interface ReitResults {
   ticker: string;
   subtype: ReitSubtype;
@@ -1195,6 +1304,8 @@ export interface ReitResults {
   ladder: ReitLadder;
   /** Why a REIT's debt ladder is left empty, where its filing gives a reason. */
   ladderGap: string | null;
+  /** An acquisition closed inside the period, where there is one: the figures hold the combined company only from it. */
+  merger?: MergerInPeriod;
   valuation: ReitValuation;
   /** The dividend discount at the cost of equity a point higher (low) and lower (high). */
   dividendDiscountRange: { low: number | null; high: number | null };
@@ -1263,6 +1374,7 @@ export const reitShortMethod = (method: string): string | undefined =>
 /** Why a REIT's debt maturity ladder is empty, read from its 10-K: no schedule of all its debt is tagged or stated. */
 const LADDER_GAP: Record<string, string> = {
   BXP: "BXP's 10-K schedules by year only its mortgage notes' principal (\"Total aggregate principal payments 4,298,063\", in thousands), not its unsecured senior notes, term loan, revolving facility or commercial paper, which it lists one by one with their dates; with no schedule of all its debt tagged or stated, no ladder is shown (10-K, 0001037540-26-000006)",
+  VMRK: "Vivmark's 10-Q for September 2026 schedules its debt by year only in an untagged table in its MD&A (\"Total indebtedness - excluding Credit Facility and Commercial Paper $ 16,535,912\", in thousands, its 2026 rung the three months left in the year), and neither it nor AvalonBay's 10-K for 2025, the history before the merger, tags a ladder; no ladder is shown until a filing tags one (10-Q, 0001193125-26-453735)",
 };
 
 /** The peers EV/EBITDA is taken against: the same property type's where at least MIN_PEERS have one, else all. */
@@ -1297,13 +1409,34 @@ export function evToEbitdaPeersOf(ticker: string, subtype: ReitSubtype, peers: {
   };
 }
 
+/** The acquisition closed inside the period's twelve months, with the filing's pro forma quarter where it states one. */
+function mergerInPeriodOf(company: CompanyFinancials, read: ReitRead): MergerInPeriod | null {
+  const end = read.period?.isLtm ? read.period.date : null;
+  const closed = acquisitionClosedIn(company, end);
+  if (!closed || !end) return null;
+  const days = Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${closed}T00:00:00Z`)) / 86_400_000) + 1;
+  const stated = PRO_FORMA_QUARTER[company.identity.ticker.toUpperCase()];
+  const quarter = stated ? (sectorOf(company.sector, "reit")?.quarterly.find((statement) => statement.date === stated.quarterEnd) ?? null) : null;
+  return {
+    closed,
+    periodEnd: end,
+    days,
+    proForma: stated
+      ? {
+          quarterEnd: stated.quarterEnd,
+          reported: value(quarter?.rentalRevenue ?? null),
+          stated: { value: stated.value, source: { kind: "document", location: `10-Q for the quarter to ${stated.quarterEnd} (${stated.accession})`, label: "Pro forma rental income, the merger as of the start of the comparative year", quote: stated.words } },
+        }
+      : null,
+  };
+}
+
 export function evaluateReit(company: CompanyFinancials, quote: MarketQuote | null, settings: ReitSettings, context: KindContext): ReitResults {
   const ticker = company.identity.ticker;
   const read = readReit(company);
+  const merger = mergerInPeriodOf(company, read);
   const price = quote && finite(quote.price) && quote.price > 0 ? quote.price : null;
-  const peers = Object.values(context.reference.peerFigures)
-    .filter((peer) => peer.ticker.toUpperCase() !== ticker.toUpperCase())
-    .map((peer) => ({ ticker: peer.ticker, figures: peer.figures }));
+  const peers = pooledPeers(ticker, context).map((peer) => ({ ticker: peer.ticker, figures: peer.figures }));
   const deals = (context.deals ?? []).filter((deal) => deal.kind === "reit").map((deal) => deal.multiples);
   const evPeers = evToEbitdaPeersOf(ticker, settings.subtype, peers);
   // Where the cap rate in use came from, for the headline's words.
@@ -1346,6 +1479,7 @@ export function evaluateReit(company: CompanyFinancials, quote: MarketQuote | nu
     sources: read.sources,
     ladder: read.ladder,
     ladderGap: LADDER_GAP[ticker.toUpperCase()] ?? null,
+    ...(merger ? { merger } : {}),
     valuation,
     dividendDiscountRange: { low: ddmAt(settings.costOfEquity + DDM_RANGE_STEP), high: ddmAt(settings.costOfEquity - DDM_RANGE_STEP) },
     reportedAffo: {
@@ -1561,6 +1695,17 @@ function reitOutputChecks(results: ReitResults, quote: MarketQuote | null): Kind
           : `The price implies a ${pct(implied, 2)} cap rate on in-place NOI, outside ${pct(IMPLIED_CAP_RATE_RANGE.low, 0)} to ${pct(IMPLIED_CAP_RATE_RANGE.high, 0)}: check NOI, the debt and the share count.`,
     });
   }
+  if (results.merger) {
+    const { closed, periodEnd, days, proForma } = results.merger;
+    const reference = proForma
+      ? ` The quarter to ${proForma.quarterEnd} reported ${proForma.reported !== null ? millionsOf(proForma.reported) : "no figure"} of rental revenue against the ${millionsOf(proForma.stated.value)} the filing states pro forma, as if merged from the start of the comparative year: a reference, not applied.`
+      : "";
+    checks.push({
+      id: "mergerInPeriod",
+      ok: false,
+      message: `The last twelve months hold the combined company for ${days} days only: an acquisition closed on ${closed}, inside the twelve months to ${periodEnd}, so NOI, EBITDA, the dividend yield and EV/EBITDA understate a full year of the merged company.${reference}`,
+    });
+  }
   const { ffo } = valuation.ffo;
   const { affo } = valuation.affo;
   if (finite(ffo) && finite(affo)) {
@@ -1721,11 +1866,14 @@ export function reitPeerFigures(company: CompanyFinancials, price: number | null
   const type = SUBTYPES[reitSubtype(ticker, universeEntry(ticker)?.group ?? null)];
   const read = readReit(company);
   const at = finite(price) && price > 0 ? price : null;
+  const closed = read.period?.isLtm ? acquisitionClosedIn(company, read.period.date) : null;
   // P/FFO and the payout on the peer's reported FFO a share where its 10-K gives one, as the company's own are.
   return {
     ...reitMultiples(read.figures, trailingOf(read), at, type, { ffoPerShare: value(read.reported.ffoPerShare), navNoi: read.navNoi.value, navGa: read.navNoi.ga.value, affoPerShare: value(read.reportedAffo.perShare) }),
     // The end of the period the figures are on, as yyyymmdd, so a peer table can say which peer's are a quarter behind.
     periodEnd: read.period ? Number(read.period.date.replace(/-/g, "")) : null,
+    // An acquisition closed inside those twelve months, as yyyymmdd: other REITs' pools leave the company out (mergerInPeerPeriod).
+    ...(closed ? { acquisitionClosed: Number(closed.replace(/-/g, "")) } : {}),
   };
 }
 

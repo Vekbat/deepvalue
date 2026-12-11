@@ -532,15 +532,15 @@
     "fiscalYear": 2025,
     "periodEnd": "2025-12-31",
     "form": "10-K",
-    "accession": "0001193125-26-051433",
-    "url": "https://www.sec.gov/Archives/edgar/data/906107/000119312526051433/eqr-20251231.htm",
+    "accession": "0000915912-26-000004",
+    "url": "https://www.sec.gov/Archives/edgar/data/915912/000091591226000004/avb-20251231.htm",
     "basis": "none",
     "perShare": null,
     "affo": null,
     "sharesAndUnits": null,
     "label": null,
     "quotes": {},
-    "note": "The 10-K prints no AFFO (searched for AFFO and adjusted funds from operations): P/AFFO is on our derived AFFO alone."
+    "note": "The company's fiscal 2025 is AvalonBay's (the accounting acquirer in the 2026 reverse acquisition), and AvalonBay's 10-K prints no AFFO (searched for AFFO and adjusted funds from operations): P/AFFO is on our derived AFFO alone."
   },
   {
     "ticker": "VTR",
