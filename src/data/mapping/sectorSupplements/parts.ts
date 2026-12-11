@@ -143,6 +143,11 @@ const brkSegment = (id: string, name: string, member: string, role: SegmentRole,
   ...(figures.depreciation ? { depreciation: { read: [inSegment(BRK_DA, member)], combine: "first" as const, label: `${name}: depreciation and amortization` } } : {}),
 });
 
+const BHE_DEBT_LABEL = "Berkshire Hathaway Energy: debt (the railroad, utilities and energy group's less BNSF's)";
+const BHE_DEBT_WHY =
+  `BHE's debt is the railroad, utilities and energy group's (83,318m) less BNSF's (24,062m): its parent's senior notes (11,461m), its subsidiaries' debt (45,798m) ` +
+  `and short-term borrowings (1,997m), which the notes tag under different concepts: ${BRK_10K}.`;
+
 const LAYOUTS: Layout[] = [
   {
     ticker: "BX",
@@ -225,7 +230,11 @@ const LAYOUTS: Layout[] = [
         ...brkSegment("bnsf", "BNSF", "brka:BurlingtonNorthernSantaFeCorporationMember", "rail", { interest: true, depreciation: true }),
         debt: { read: BNSF_DEBT, combine: "first", label: "BNSF and subsidiaries: notes payable and other borrowings" },
       },
-      brkSegment("bhe", "Berkshire Hathaway Energy", "brka:BerkshireHathawayEnergyCompanyMember", "utility", { interest: true, depreciation: true }),
+      {
+        ...brkSegment("bhe", "Berkshire Hathaway Energy", "brka:BerkshireHathawayEnergyCompanyMember", "utility", { interest: true, depreciation: true }),
+        // The second spelling of BNSF's member is read by a rule of its own below (a sum takes one spelling per part).
+        debt: { read: [read("us-gaap:DebtAndCapitalLeaseObligations", RAIL_UTILITIES), { ...BNSF_DEBT[0]!, sign: -1 }], combine: "sum", label: BHE_DEBT_LABEL },
+      },
       brkSegment("manufacturing", "Manufacturing", "brka:ManufacturingBusinessesMember", "manufacturing", { interest: true, depreciation: true }),
       brkSegment("mclane", "McLane", "brka:McLaneCompanyMember", "serviceRetail", { interest: true, depreciation: true }),
       brkSegment("pilot", "Pilot Travel Centers", "brka:PilotTravelCentersLLCMember", "serviceRetail", { interest: true, depreciation: true }),
@@ -259,10 +268,6 @@ const line = (ticker: string, name: string, reads: ConceptRead[], label: string,
   why,
   ...(options.unit ? { unit: options.unit } : {}),
 });
-
-const BHE_DEBT_WHY =
-  `BHE's debt is the railroad, utilities and energy group's (83,318m) less BNSF's (24,062m): its parent's senior notes (11,461m), its subsidiaries' debt (45,798m) ` +
-  `and short-term borrowings (1,997m), which the notes tag under different concepts: ${BRK_10K}.`;
 
 export const PARTS_SUPPLEMENTS: SupplementRule[] = [
   ...LAYOUTS.flatMap(segmentRules),
@@ -409,15 +414,8 @@ export const PARTS_SUPPLEMENTS: SupplementRule[] = [
   line(
     "BRK-B",
     "segment_bhe_debt",
-    [read("us-gaap:DebtAndCapitalLeaseObligations", RAIL_UTILITIES), { ...BNSF_DEBT[0]!, sign: -1 }],
-    "Berkshire Hathaway Energy: debt (the group's less BNSF's)",
-    BHE_DEBT_WHY,
-  ),
-  line(
-    "BRK-B",
-    "segment_bhe_debt",
     [read("us-gaap:DebtAndCapitalLeaseObligations", RAIL_UTILITIES), { ...BNSF_DEBT[1]!, sign: -1 }],
-    "Berkshire Hathaway Energy: debt (the group's less BNSF's)",
+    BHE_DEBT_LABEL,
     BHE_DEBT_WHY,
   ),
   line(

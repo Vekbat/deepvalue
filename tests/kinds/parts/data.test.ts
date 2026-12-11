@@ -1,0 +1,227 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import type { CompanyFinancials, SourcedValue } from "@/data/model";
+import { sectorOf, type SectorStatement } from "@/data/sector";
+import { PARTS_LINES } from "@/data/sector/parts";
+import { partsLines, PARTS_RULES, segmentRules, segmentsOf } from "@/data/mapping/sector/parts";
+import { ruleValues, sectorTag, type SupplementFiling } from "@/data/mapping/applySupplements";
+import { PARTS_SEGMENTS, PARTS_SUPPLEMENTS, segmentLine } from "@/data/mapping/sectorSupplements/parts";
+import type { InstanceFact } from "@/data/providers/edgar/instance";
+import { partsGates, PARTS_BASE_GATES } from "../../../scripts/universe/kindGates/parts";
+
+const MEMBERS = ["BX", "KKR", "APO", "ARES", "BRK-B"];
+const M = 1e6;
+
+const SEGMENT = "us-gaap:StatementBusinessSegmentsAxis";
+const OPERATING = { "srt:ConsolidationItemsAxis": "us-gaap:OperatingSegmentsMember" };
+const PRODUCT = "srt:ProductOrServiceAxis";
+const CLASS = "us-gaap:StatementClassOfStockAxis";
+
+const reported = (value: number, tag: string): SourcedValue => ({ value, source: { kind: "reported", taxonomy: "us-gaap", tag, filing: 0, end: "2025-12-31" } });
+const context = { derived: (value: number, formula: string): SourcedValue => ({ value, source: { kind: "derived", formula } }) };
+
+const fact = (concept: string, value: number, dimensions: Record<string, string> = {}, unit = "USD", end = "2025-12-31", start?: string): InstanceFact => ({
+  concept,
+  value,
+  unit,
+  end,
+  ...(start ? { start } : {}),
+  decimals: "-3",
+  dimensions,
+});
+const year = (concept: string, value: number, dimensions: Record<string, string> = {}): InstanceFact => fact(concept, value, dimensions, "USD", "2025-12-31", "2025-01-01");
+const filing = (facts: InstanceFact[]): SupplementFiling => ({ accession: "0000000000-26-000001", form: "10-K", filed: "2026-02-27", facts });
+const rule = (ticker: string, line: string, index = 0) => {
+  const found = PARTS_SUPPLEMENTS.filter((r) => r.ticker === ticker && r.line === `sector:${line}`)[index];
+  if (!found) throw new Error(`no ${ticker} ${line} rule`);
+  return found;
+};
+const only = (values: Map<string, { value: number }>): number => {
+  expect(values.size).toBe(1);
+  return [...values.values()][0]!.value;
+};
+
+const snapshot = (ticker: string): CompanyFinancials =>
+  (JSON.parse(readFileSync(new URL(`../../../src/data/demo/${ticker}.json`, import.meta.url), "utf8")) as { financials: CompanyFinancials }).financials;
+const lastYear = (company: CompanyFinancials): SectorStatement<"parts"> => sectorOf(company.sector, "parts")!.annual.at(-1)!;
+const accessionOf = (company: CompanyFinancials, value: SourcedValue | null | undefined): string | null =>
+  value?.source.kind === "reported" ? (company.filings[value.source.filing]?.accession ?? null) : null;
+const segment = (statement: SectorStatement<"parts">, id: string) => statement.segments.find((s) => s.id === id)!;
+
+describe("parts supplements: cited rules", () => {
+  it("cite a filing (an accession) and read a parts line, a segment figure or a helper of a member", () => {
+    const lines = new Set<string>(PARTS_LINES);
+    for (const r of PARTS_SUPPLEMENTS) {
+      expect(MEMBERS, r.ticker).toContain(r.ticker);
+      expect(r.why, `${r.ticker} ${r.line}`).toMatch(/\d{10}-\d{2}-\d{6}/);
+      const name = r.line.replace(/^sector:/, "");
+      const ok = lines.has(name) || name.startsWith("_") || PARTS_SEGMENTS[r.ticker]!.some((s) => name.startsWith(`segment_${s.id}_`));
+      expect(ok, `${r.ticker} ${name}`).toBe(true);
+    }
+    // Every member's segments, its segment total and its shares are read by a rule or a standard tag.
+    for (const ticker of MEMBERS) {
+      expect(PARTS_SEGMENTS[ticker]!.length, ticker).toBeGreaterThan(1);
+      expect(PARTS_SUPPLEMENTS.some((r) => r.ticker === ticker && r.line === "sector:segmentEarningsTotal"), ticker).toBe(true);
+    }
+  });
+
+  it("reads Blackstone's fee-related earnings by segment, in the operating segments' column (FY2025: 5,737.5m)", () => {
+    const facts = [
+      year("bx:FeeRelatedEarnings", 2_211_279_000, { ...OPERATING, [SEGMENT]: "bx:RealEstateSegmentMember" }),
+      year("bx:FeeRelatedEarnings", 1_875_834_000, { ...OPERATING, [SEGMENT]: "bx:PrivateEquitySegmentMember" }),
+      year("bx:FeeRelatedEarnings", 1_397_350_000, { ...OPERATING, [SEGMENT]: "bx:CreditAndInsuranceMember" }),
+      year("bx:FeeRelatedEarnings", 253_074_000, { ...OPERATING, [SEGMENT]: "bx:MultiAssetsInvestingMember" }),
+      year("bx:FeeRelatedEarnings", 5_737_537_000, OPERATING),
+      // The same segment without the operating segments' column is another table's: not read.
+      year("bx:FeeRelatedEarnings", 1, { [SEGMENT]: "bx:RealEstateSegmentMember" }),
+    ];
+    const ids = ["realEstate", "privateEquity", "creditInsurance", "multiAsset"];
+    const values = ids.map((id) => only(ruleValues(rule("BX", segmentLine(id, "earnings")), filing(facts))));
+    expect(values).toEqual([2_211_279_000, 1_875_834_000, 1_397_350_000, 253_074_000]);
+    expect(only(ruleValues(rule("BX", "segmentEarningsTotal"), filing(facts)))).toBe(5_737_537_000);
+    expect(values.reduce((a, b) => a + b, 0)).toBe(5_737_537_000);
+  });
+
+  it("reads Blackstone's net accrued performance allocations, own investments and shares and units", () => {
+    const facts = [
+      fact("us-gaap:Investments", 12_980_356_000, { "us-gaap:InvestmentTypeAxis": "bx:AccruedPerformanceAllocationsMember" }),
+      fact("us-gaap:EmployeeRelatedLiabilitiesCurrentAndNoncurrent", 6_411_389_000),
+      fact("us-gaap:Investments", 6_546_190_000, { "us-gaap:InvestmentTypeAxis": "bx:PartnershipInvestmentsMember" }),
+      fact("us-gaap:Investments", 7_145_029_000, { "us-gaap:InvestmentTypeAxis": "bx:InvestmentAssetOtherMember" }),
+      fact("us-gaap:Investments", 359_657_000, { "bx:InvestmentsIssuerAxis": "bx:CorporateTreasuryInvestmentsMember" }),
+      fact("us-gaap:Investments", 5_180_879_000, { "bx:InvestmentsIssuerAxis": "bx:ConsolidatedBlackstoneFundsMember" }),
+      fact("bx:CommonStockEligibleForDividendsAndDistributions", 783_183_010, {}, "shares"),
+      fact("bx:PartnershipUnitsEligibleForDividendsAndDistributions", 445_586_312, { [CLASS]: "bx:ParticipatingPartnershipUnitsMember" }, "shares"),
+    ];
+    expect(only(ruleValues(rule("BX", "accruedPerformanceFees"), filing(facts)))).toBe(12_980_356_000 - 6_411_389_000);
+    expect(only(ruleValues(rule("BX", "balanceSheetInvestments"), filing(facts)))).toBe(14_050_876_000);
+    expect(only(ruleValues(rule("BX", "sharesOutstanding"), filing(facts)))).toBe(783_183_010);
+    expect(only(ruleValues(rule("BX", "exchangeableUnits"), filing(facts)))).toBe(445_586_312);
+  });
+
+  it("splits KKR's Asset Management into fee-related earnings and the rest of its operating earnings (834.7m)", () => {
+    const am = { ...OPERATING, [SEGMENT]: "kkr:AssetManagementSegmentMember" };
+    const facts = [year("kkr:OperatingIncomeLossNetOfTaxAndNoncontrollingInterest", 4_548_984_000, am), year("kkr:FeeRelatedIncomeLoss", 3_714_313_000, am)];
+    expect(only(ruleValues(rule("KKR", segmentLine("assetManagementFre", "earnings")), filing(facts)))).toBe(3_714_313_000);
+    expect(only(ruleValues(rule("KKR", segmentLine("assetManagementRealized", "earnings")), filing(facts)))).toBe(834_671_000);
+  });
+
+  it("reads Ares's economic shares (Class A + non-voting) and its AOG units (one Class C share each)", () => {
+    const facts = [
+      fact("us-gaap:CommonStockSharesOutstanding", 218_465_429, { [CLASS]: "us-gaap:CommonClassAMember" }, "shares"),
+      fact("us-gaap:CommonStockSharesOutstanding", 3_489_911, { [CLASS]: "us-gaap:NonvotingCommonStockMember" }, "shares"),
+      fact("us-gaap:CommonStockSharesOutstanding", 105_079_121, { [CLASS]: "us-gaap:CommonClassCMember" }, "shares"),
+      fact("us-gaap:CommonStockSharesOutstanding", 1000, { [CLASS]: "us-gaap:CommonClassBMember" }, "shares"),
+    ];
+    expect(only(ruleValues(rule("ARES", "sharesOutstanding"), filing(facts)))).toBe(221_955_340);
+    expect(only(ruleValues(rule("ARES", "exchangeableUnits"), filing(facts)))).toBe(105_079_121);
+  });
+
+  it("reads BHE's debt as the railroad, utilities and energy group's less BNSF's, under either spelling of BNSF's member", () => {
+    const rue = { [PRODUCT]: "brka:RailroadUtilitiesAndEnergyMember" };
+    const bnsf = (member: string) => ({ "srt:ConsolidatedEntitiesAxis": "srt:SubsidiariesMember", ...rue, "dei:LegalEntityAxis": member });
+    const tenK = [
+      fact("us-gaap:DebtAndCapitalLeaseObligations", 83_318 * M, rue),
+      fact("us-gaap:DebtAndCapitalLeaseObligations", 24_062 * M, bnsf("brka:BurlingtonNorthernSantaFeAndSubsidiariesMember")),
+    ];
+    const tenQ = [
+      fact("us-gaap:DebtAndCapitalLeaseObligations", 85_016 * M, rue, "USD", "2026-09-30"),
+      fact("us-gaap:DebtAndCapitalLeaseObligations", 23_527 * M, bnsf("brka:BurlingtonNorthernSantaFeLLCAndSubsidiariesMember"), "USD", "2026-09-30"),
+    ];
+    const bhe = PARTS_SUPPLEMENTS.filter((r) => r.ticker === "BRK-B" && r.line === "sector:segment_bhe_debt");
+    expect(bhe).toHaveLength(2);
+    expect(bhe.map((r) => ruleValues(r, filing(tenK)).get("|2025-12-31")?.value ?? null)).toEqual([59_256 * M, null]);
+    expect(bhe.map((r) => ruleValues(r, filing(tenQ)).get("|2026-09-30")?.value ?? null)).toEqual([null, 61_489 * M]);
+    expect(only(ruleValues(rule("BRK-B", segmentLine("bnsf", "debt")), filing(tenQ)))).toBe(23_527 * M);
+  });
+});
+
+describe("parts lines: the mapping", () => {
+  it("gives every parts line a rule under its own sector tag first, and each segment figure its own", () => {
+    for (const line of PARTS_LINES) {
+      const found = PARTS_RULES.find((r) => r.line === line);
+      expect(found, line).toBeDefined();
+      expect(found!.candidates[0]!.tag).toBe(sectorTag(line));
+    }
+    const rules = segmentRules(PARTS_SEGMENTS["BRK-B"]!);
+    expect(rules.find((r) => r.line === "segment_bnsf_debt")?.statement).toBe("balance");
+    expect(rules.find((r) => r.line === "segment_bnsf_interestExpense")?.additive).toBe(true);
+    expect(rules.some((r) => r.line === "segment_insurance_debt")).toBe(false);
+  });
+
+  it("counts Berkshire's shares in Class B equivalents (Class A × 1,500 + Class B)", () => {
+    const out = partsLines({ _classAShares: reported(515_835, "a"), _classBShares: reported(1_383_582_639, "b"), sharesOutstanding: reported(1, "x") }, context);
+    expect(out.sharesOutstanding?.value).toBe(2_157_335_139);
+    expect(out.sharesOutstanding?.source.kind).toBe("derived");
+  });
+
+  it("lists the layout's segments with their role, and only the figures the layout reads", () => {
+    const lines = { [segmentLine("bnsf", "earnings")]: reported(7_175 * M, "e"), [segmentLine("bnsf", "debt")]: reported(24_062 * M, "d") };
+    const out = segmentsOf(PARTS_SEGMENTS["BRK-B"]!, lines);
+    const bnsf = out.find((s) => s.id === "bnsf")!;
+    expect(bnsf.role).toBe("rail");
+    expect(bnsf.debt?.value).toBe(24_062 * M);
+    expect(bnsf.interestExpense).toBeNull();
+    expect("debt" in out.find((s) => s.id === "mclane")!).toBe(false);
+  });
+});
+
+describe("parts: saved members", () => {
+  it("Blackstone FY2025: fee-related earnings by segment, read from its 10-K, add up to the note's 5,737.5m", () => {
+    const company = snapshot("BX");
+    const fy = lastYear(company);
+    expect(fy.date).toBe("2025-12-31");
+    const expected: Record<string, number> = { privateEquity: 1_875_834_000, realEstate: 2_211_279_000, creditInsurance: 1_397_350_000, multiAsset: 253_074_000 };
+    for (const [id, value] of Object.entries(expected)) {
+      const earnings = segment(fy, id).earnings;
+      expect(earnings?.value, id).toBe(value);
+      expect(earnings?.source.kind === "reported" && earnings.source.tag, id).toMatch(/^bx:FeeRelatedEarnings \[ConsolidationItemsAxis = OperatingSegmentsMember/);
+      expect(accessionOf(company, earnings), id).toBe("0001193125-26-082531");
+    }
+    expect(fy.segmentEarningsTotal?.value).toBe(5_737_537_000);
+    expect(fy.segments.reduce((sum, s) => sum + s.earnings!.value, 0)).toBe(5_737_537_000);
+    expect(fy.exchangeableUnits?.value).toBe(445_586_312);
+  });
+
+  it("Berkshire FY2025: segments with interest, depreciation and debt, listed holdings at market and cost, cash and Treasuries, float", () => {
+    const company = snapshot("BRK-B");
+    const fy = lastYear(company);
+    const bnsf = segment(fy, "bnsf");
+    expect([bnsf.earnings?.value, bnsf.interestExpense?.value, bnsf.depreciation?.value, bnsf.debt?.value]).toEqual([7_175 * M, 1_098 * M, 2_722 * M, 24_062 * M]);
+    expect(segment(fy, "bhe").debt?.value).toBe(59_256 * M);
+    expect(segment(fy, "insurance").role).toBe("insurance");
+    expect(fy.segments.reduce((sum, s) => sum + s.earnings!.value, 0)).toBe(51_714 * M);
+    expect(fy.listedHoldings?.value).toBe(297_778 * M);
+    expect(fy.listedHoldingsCost?.value).toBe(85_389 * M);
+    expect(fy.cashAndTreasuries?.value).toBe(369_153 * M);
+    expect(fy.insuranceFloat?.value).toBe(164_455 * M);
+    expect(fy.insuranceOtherInvestments?.value).toBe(37_794 * M);
+    expect(fy.sharesOutstanding?.value).toBe(2_157_335_139);
+    // The year-end balance as the latest filing states it: the 10-K's, or the 10-Q's comparative column.
+    expect(accessionOf(company, fy.listedHoldings)).toMatch(/^0001193125-26-(083899|452412)$/);
+    expect(accessionOf(company, bnsf.earnings)).toBe("0001193125-26-083899");
+  });
+
+  it("every saved member passes the parts gates, but for the owned insurers' book and KKR's accrued carry, which no filing tags", () => {
+    expect(PARTS_BASE_GATES).toContain("traceable");
+    const expected: Record<string, string[]> = { KKR: ["partsMetrics"], APO: ["partsMetrics"] };
+    for (const ticker of MEMBERS) {
+      const gates = partsGates(snapshot(ticker));
+      expect(Object.keys(gates).sort(), ticker).toEqual(["partsMetrics", "partsReconcile", "partsShares", "partsTraceable"]);
+      const failed = Object.entries(gates).filter(([, g]) => !g.pass).map(([name]) => name);
+      expect(failed, ticker).toEqual(expected[ticker] ?? []);
+    }
+    expect(JSON.stringify(partsGates(snapshot("APO")).partsMetrics)).toMatch(/ownedInsurerBook/);
+  });
+
+  it("fails the reconciliation where a segment's earnings stray from the note's total by more than 0.5%", () => {
+    const company = snapshot("BX");
+    const block = sectorOf(company.sector, "parts")!;
+    const fy = block.annual.at(-1)!;
+    const changed = { ...fy, segments: fy.segments.map((s, i) => (i === 0 ? { ...s, earnings: reported(s.earnings!.value + 100 * M, "x") } : s)) };
+    const broken: CompanyFinancials = { ...company, sector: { ...block, annual: [...block.annual.slice(0, -1), changed] } };
+    const gate = partsGates(broken).partsReconcile!;
+    expect(gate.pass).toBe(false);
+    expect(JSON.stringify(gate)).toMatch(/FY2025: segments 5,838m against the total 5,738m/);
+  });
+});
