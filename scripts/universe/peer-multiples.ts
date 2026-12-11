@@ -7,12 +7,13 @@
  *
  * Reads only the saved snapshots (src/data/demo) and saved peers (src/data/demo/peers.json); no network. Built with
  * the same function the peer route serves (filedPeerFigures), so the figures in the first paint are the ones the
- * route returns. A nightly job that refreshes prices reruns it after scripts/universe/prices.ts.
+ * route returns. A nightly job that refreshes prices reruns it after scripts/universe/prices.ts. A saved company also
+ * carries its P/B and dividend yield, which a kind's comparables read when it is among their peers (kinds/load.ts).
  */
 
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { toHistoricalFinancials } from "../../src/data/model";
+import { toHistoricalFinancials, type CompanyFinancials } from "../../src/data/model";
 import type { CompanySnapshot, SavedPeers } from "../../src/data/providers/demo";
 import type { SeededPeer } from "../../src/data/reference/peerMultiples";
 import { claimsAhead, filedPeerFigures, marketValue } from "../../src/workspace/peers";
@@ -33,6 +34,26 @@ function multiples(peer: Omit<SeededPeer, "multiples">): SeededPeer["multiples"]
   const ev = equity !== null && claims !== null ? equity + claims : null;
   const ratio = (top: number | null, bottom: number | null): number | null => (top !== null && bottom !== null && bottom > 0 ? round(top / bottom, 2) : null);
   return { evEbitda: ratio(ev, peer.ebitda), evRevenue: ratio(ev, peer.revenue), priceEarnings: ratio(equity, peer.netIncome) };
+}
+
+/**
+ * A saved operating company's price to book and dividend yield at a price, for a bank's, insurer's or other kind's
+ * comparables that list it as a peer (an asset manager among an insurer's peers): book is the latest balance sheet's
+ * shareholders' equity less preferred stock, per share outstanding; the yield is the last twelve months' dividends paid
+ * over the market value of the shares outstanding. Null where a figure is missing or book is not positive.
+ */
+export function bookAndYield(company: CompanyFinancials, price: number | null): { priceToBook: number | null; dividendYield: number | null } {
+  const sheet = company.ltm.balanceSheet ?? company.annual.balanceSheets.at(-1) ?? null;
+  const cash = company.ltm.cashFlowStatement ?? company.annual.cashFlowStatements.at(-1) ?? null;
+  const shares = sheet?.sharesOutstanding?.value ?? null;
+  const equity = sheet?.totalStockholdersEquity?.value ?? null;
+  const common = equity !== null ? equity - (sheet?.preferredStock?.value ?? 0) : null;
+  const value = price !== null && price > 0 && shares !== null && shares > 0 ? price * shares : null;
+  const dividends = cash?.dividendsPaid?.value ?? null;
+  return {
+    priceToBook: value !== null && common !== null && common > 0 ? round(value / common, 2) : null,
+    dividendYield: value !== null && dividends !== null ? round(Math.abs(dividends) / value, 4) : null,
+  };
 }
 
 async function main(): Promise<void> {
@@ -62,7 +83,7 @@ async function main(): Promise<void> {
     const price = snapshot.quote?.price ?? null;
     const figures = filedPeerFigures(toHistoricalFinancials(company), company.identity.name, income ? periodLabel(income) : "Latest", price);
     const peer = { ...figures, ticker: company.identity.ticker, price, priceSource: snapshot.quote?.source ?? null, priceAsOf: snapshot.quote?.asOf ?? null };
-    companies[peer.ticker] = { ...peer, multiples: multiples(peer) };
+    companies[peer.ticker] = { ...peer, multiples: { ...multiples(peer), ...bookAndYield(company, price) } };
   }
   const saved = JSON.parse(await readFile(`${DEMO_DIR}peers.json`, "utf8")) as SavedPeers;
   for (const [ticker, entry] of Object.entries(saved.peers)) {

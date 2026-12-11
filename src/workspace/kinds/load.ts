@@ -21,7 +21,7 @@ import { startingPeers } from "../peers";
 import type { KindWorkspaceData } from "./data";
 import { specFor } from "./index";
 import { leveredPeerBeta } from "./shared";
-import type { KindBenchmarkFigures, KindContext } from "./types";
+import type { KindBenchmarkFigures, KindContext, KindPeerFigures } from "./types";
 
 /**
  * The saved figures of the companies a kind's defaults are benchmarked on: each one's EV/EBITDA at its saved price
@@ -56,6 +56,32 @@ export function benchmarkFigures(tickers: readonly string[]): Record<string, Kin
   return out;
 }
 
+/**
+ * The operating companies among a kind company's peers (TROW, BEN and IVZ among Ameriprise's), as comparables figures
+ * at their saved prices, from peer-multiples.json, the one file that saves an operating company's multiples: P/E, and
+ * P/B and dividend yield where the file has them. A peer with saved kind figures is not one of these. Kind "operating",
+ * so a kind's comparables can tell them from its own.
+ */
+export function operatingPeerFigures(tickers: readonly string[]): Record<string, KindPeerFigures> {
+  const out: Record<string, KindPeerFigures> = {};
+  const kindFigures = kindPeerFigures(tickers);
+  for (const raw of tickers) {
+    const ticker = raw.toUpperCase();
+    const saved = kindFigures[ticker] ? null : savedMultiples(ticker);
+    if (!saved) continue;
+    const { priceEarnings, priceToBook, dividendYield } = saved.multiples;
+    out[ticker] = {
+      ticker,
+      name: saved.name,
+      kind: "operating",
+      price: saved.price,
+      priceAsOf: saved.priceAsOf ?? SAVED_MULTIPLES_PRICE_DATE,
+      figures: { priceEarnings, ...(priceToBook !== undefined ? { priceToBook } : {}), ...(dividendYield !== undefined ? { dividendYield } : {}) },
+    };
+  }
+  return out;
+}
+
 export async function assembleKindWorkspace(kind: SectorKind, company: CompanyFinancials, quote: MarketQuote | null, sources: DataSourceInfo): Promise<KindWorkspaceData> {
   const ticker = company.identity.ticker;
   const entry = universeEntry(ticker);
@@ -73,7 +99,8 @@ export async function assembleKindWorkspace(kind: SectorKind, company: CompanyFi
       peerBeta: beta?.value ?? null,
       peerBetaBasis: beta?.basis ?? "Fewer than three peers have a measured beta: the market's 1.0 stands in",
       peers,
-      peerFigures: kindPeerFigures(peers),
+      // The peers' own kind figures, and an operating peer's P/E (and P/B, yield) from the saved operating multiples.
+      peerFigures: { ...operatingPeerFigures(peers), ...kindPeerFigures(peers) },
       ...(spec.benchmarkTickers?.length ? { benchmarks: benchmarkFigures(spec.benchmarkTickers) } : {}),
     },
     // The company's own deal (as a target) is left out, as the operating precedents leave it out.

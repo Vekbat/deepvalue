@@ -11,6 +11,7 @@
 // is owned by that kind's engine builder.
 // =============================================================================
 
+import type { CompanyKind } from "@/data/kinds";
 import type { CompanyFinancials, SourcedValue } from "@/data/model";
 import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
@@ -30,11 +31,16 @@ export interface KindMultiple {
   lowerIsCheaper: boolean;
 }
 
-/** A peer's figures for the comparables at its saved price: each multiple by id, and the drivers a regression reads (ROTCE, ROE). */
+/**
+ * A peer's figures for the comparables at its saved price: each multiple by id, and the drivers a regression reads (ROTCE,
+ * ROE). A peer of the subject's own kind or another non-operating kind comes from kind-peer-figures.json; an operating
+ * company among the peers (an asset manager among an insurer's) has kind "operating" and only the figures saved for it
+ * in peer-multiples.json: P/E, and P/B and dividend yield where that file has them.
+ */
 export interface KindPeerFigures {
   ticker: string;
   name: string;
-  kind: SectorKind;
+  kind: CompanyKind;
   price: number | null;
   priceAsOf: string | null;
   /** Keyed by KindMultiple id, plus any driver the kind names (e.g. "rotce"); null where the filings cannot give it. */
