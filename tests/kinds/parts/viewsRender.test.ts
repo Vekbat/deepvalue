@@ -50,6 +50,17 @@ describe("the parts views render", () => {
     expect(page(data, "dcf")).toContain("The sum is not a floor");
   });
 
+  it("show KKR's investments bridge on the sum of the parts, with what the filing leaves unsplit and that KKR is not shipped, and no bridge for the others", async () => {
+    const { data } = await partsCase("KKR");
+    const text = page(data, "dcf");
+    expect(text).toContain("The $14.3 billion of investments do not bridge to the filing s $8.9 billion: $5.1 billion is not split by the filing");
+    expect(text).toMatch(/Less the rest of Impact of Consolidation and Other, not split by the filing \(5,067\) Not known: the filing does not split it Investments - Asset Management Segment \(MD A\) 8,902/);
+    expect(text).toMatch(/do not bridge to the filing s 8,902\.3m Investments - Asset Management Segment at 2026-09-30: 5,066\.7m/);
+    expect(text).toContain("Until every line is named from the filing, this value is not shipped: the company stays pending.");
+    expect(text).toMatch(/Fee-related earnings multiple the price implies \(an upper bound\)/);
+    for (const ticker of ["BX", "APO", "ARES", "BRK-B"]) expect(page((await partsCase(ticker)).data, "dcf"), ticker).not.toContain("Investments - Asset Management Segment");
+  });
+
   it("keep the words of each manager's cross-check label in its titles (APO: P/FRE (price includes Athene, KKR's Global Atlantic); BX: whose peers' prices include insurers)", async () => {
     const { data } = await partsCase("APO");
     // The page's text drops apostrophes.
