@@ -494,7 +494,7 @@ export const BANK_SUPPLEMENTS: SupplementRule[] = [
     mode: "fill",
     annualOnly: true,
     label: "Net loan charge-offs (loans and leases written off, less recoveries)",
-    why: "Wells Fargo tags its net loan charge-offs under its own concept, the total of its allowance roll-forward, which the SEC's company facts leave out. 10-K filed 2026-02-24 (0000072971-26-000133): charge-offs 5,195m less recoveries 1,201m = 3,994m for 2025 (0.43% of average loans), 4,772m for 2024 (5,844m less 1,072m). Its company facts reach only the 10-K for 2025, so two years are read.",
+    why: "Wells Fargo tags its net loan charge-offs under its own concept, the total of its allowance roll-forward, which the SEC's company facts leave out. 10-K filed 2026-02-24 (0000072971-26-000133): charge-offs 5,195m less recoveries 1,201m = 3,994m for 2025 (0.43% of average loans), 4,772m for 2024 (5,844m less 1,072m). Its earlier 10-Ks tag the same concept: 3,470m for 2023, 1,608m for 2022 and 1,574m for 2021.",
   },
   {
     ticker: "TFC",
