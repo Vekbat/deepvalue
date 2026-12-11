@@ -6,7 +6,7 @@
 
 import type { SheetCell, SheetColumn, SheetRow } from "@/components/ui/Sheet";
 import { latest, type HistoricalFinancials } from "@/engines/shared/financials";
-import { adjustmentTotal, type EbitdaAdjustments } from "@/workspace/adjustments";
+import { adjustmentTotal, RECURRING_CHARGE_RULE, type EbitdaAdjustments } from "@/workspace/adjustments";
 import { percent, type FigureKind } from "@/workspace/format";
 import type { WorkspaceInputs } from "@/workspace/model";
 import { setEbitdaAdjustment } from "@/workspace/store";
@@ -25,7 +25,7 @@ const model = (value: number | null, kind: FigureKind, formula: string): SheetCe
 });
 
 interface AdjustmentSpec {
-  field: Exclude<keyof EbitdaAdjustments, "apply" | "outsideOperatingIncome" | "upsideQuarters">;
+  field: Exclude<keyof EbitdaAdjustments, "apply" | "outsideOperatingIncome" | "upsideQuarters" | "recurring">;
   label: string;
   /** Where the starting value came from. */
   basis: string;
@@ -52,6 +52,30 @@ export const ACQUIRED_SPEC: AdjustmentSpec = {
 /** The code the data step writes when a company has made an acquisition since its last fiscal year end. */
 export const ACQUISITION_WARNING = "acquisition-since-year-end";
 
+const millionsText = (x: number): string => `${x.toLocaleString("en-US", { maximumFractionDigits: 0 })} million`;
+
+/**
+ * The one-off rule as the page states it, for a restructuring or impairment charge that recurs (RECURRING_CHARGE_RULE
+ * in workspace/adjustments.ts): how many years booked it, the median kept in EBITDA, and the part added back.
+ */
+export function recurringChargeText(field: "restructuring" | "impairment", defaults: EbitdaAdjustments): string | null {
+  const recurring = defaults.recurring?.[field];
+  if (!recurring) return null;
+  const name = field === "restructuring" ? "Restructuring charges" : "Impairment charges";
+  const kept = Math.min(recurring.filed, recurring.median);
+  return `${name} recur: booked in ${recurring.booked} of the last ${recurring.years} fiscal years. The one-off rule adds back a charge only where it does not recur (one booked in at least ${RECURRING_CHARGE_RULE.booked} of the last ${RECURRING_CHARGE_RULE.years} fiscal years recurs), so of the last twelve months' ${millionsText(recurring.filed)}, the five years' median of ${millionsText(kept)} stays in EBITDA as a cost the business bears every year and ${millionsText(Math.max(recurring.filed - recurring.median, 0))} above it is added back. Each fiscal year is adjusted the same way.`;
+}
+
+/** The notes the adjustments exhibit prints at its foot, marked on their rows: each recurring charge, as the rule treats it. */
+export function recurringChargeNotes(defaults: EbitdaAdjustments): { field: "restructuring" | "impairment"; mark: string; text: string }[] {
+  if (!defaults.apply) return [];
+  const notes = (["restructuring", "impairment"] as const).flatMap((field) => {
+    const text = recurringChargeText(field, defaults);
+    return text ? [{ field, text }] : [];
+  });
+  return notes.map((note, i) => ({ ...note, mark: "abcdefghijklmnopqrstuvwxyz"[i]! }));
+}
+
 /** For the restructuring and impairment lines: the charges left out because a quarter's operating income did not bear them. */
 function belowTheLine(field: AdjustmentSpec["field"], defaults: EbitdaAdjustments): string {
   const upside = defaults.upsideQuarters ?? [];
@@ -62,13 +86,15 @@ function belowTheLine(field: AdjustmentSpec["field"], defaults: EbitdaAdjustment
       .join("; ");
     return ` Taken off: ${quarters}. A jump that size in one quarter, not shared by the same quarter a year earlier, is a gain the filings do not tag as one, not the business's run rate; set this to zero to keep it.`;
   }
+  if (field !== "restructuring" && field !== "impairment") return "";
+  const recurring = recurringChargeText(field, defaults);
   const outside = defaults.outsideOperatingIncome ?? [];
-  if (outside.length === 0 || (field !== "restructuring" && field !== "impairment")) return "";
+  if (outside.length === 0) return recurring ? ` ${recurring}` : "";
   const pct = (x: number): string => `${(x * 100).toFixed(0)}%`;
   const quarters = outside
     .map((q) => `${q.amount.toLocaleString("en-US", { maximumFractionDigits: 0 })} million in the quarter to ${q.date} (its operating margin ${pct(q.margin)} as filed, ${pct(q.withCharges)} with the charges added back, against ${pct(q.typical)} in the other quarters)`)
     .join("; ");
-  return ` Left out: ${quarters}. Operating income did not bear these charges (the filing presents them below it), so adding them back would put into EBITDA a cost it never carried.`;
+  return ` Left out: ${quarters}. Operating income did not bear these charges (the filing presents them below it), so adding them back would put into EBITDA a cost it never carried.${recurring ? ` ${recurring}` : ""}`;
 }
 
 export function ebitdaAdjustmentRows(
@@ -78,7 +104,7 @@ export function ebitdaAdjustmentRows(
   edit: Edit,
   /** The company has made an acquisition since its last fiscal year end: the acquired EBITDA can be entered. */
   proForma = false,
-): { columns: SheetColumn[]; rows: SheetRow[]; reported: number | null; adjusted: number | null } {
+): { columns: SheetColumn[]; rows: SheetRow[]; reported: number | null; adjusted: number | null; notes: { mark: string; text: string }[] } {
   const income = filed.ltm.incomeStatement ?? latest(filed.annual.incomeStatements);
   const reported = typeof income?.ebitda === "number" ? income.ebitda / MILLION : null;
   const revenue = typeof income?.revenue === "number" && income.revenue > 0 ? income.revenue / MILLION : null;
@@ -86,13 +112,17 @@ export function ebitdaAdjustmentRows(
   const total = adjustmentTotal(adjustments);
   const adjusted = reported !== null ? reported + total : null;
 
+  // A recurring charge is added back only above its five-year median: its row says so and is marked to the note.
+  const notes = adjustments.apply ? recurringChargeNotes(defaults.ebitdaAdjustments) : [];
   const editable = (spec: AdjustmentSpec): SheetRow => {
     const value = adjustments[spec.field] ?? 0;
     const start = defaults.ebitdaAdjustments[spec.field] ?? 0;
     const changed = Math.abs(value - start) > 1e-9;
+    const note = notes.find((n) => n.field === spec.field);
     return {
       key: spec.field,
-      label: spec.label,
+      label: note ? `${spec.label}, above the recurring median` : spec.label,
+      ...(note ? { marks: [note.mark] } : {}),
       cells: [
         {
           value,
@@ -126,5 +156,5 @@ export function ebitdaAdjustmentRows(
   if (reported !== null && adjusted !== null && Math.abs(reported) > 0 && adjustments.apply) {
     rows.push({ key: "change", label: "Change from reported", style: "ratio", cells: [model(adjusted / reported - 1, "percent", `Adjusted ÷ reported − 1 (${percent(adjusted / reported - 1)}).`)] });
   }
-  return { columns: [{ key: "value", label: "Last twelve months" }], rows, reported, adjusted };
+  return { columns: [{ key: "value", label: "Last twelve months" }], rows, reported, adjusted, notes: notes.map(({ mark, text }) => ({ mark, text })) };
 }

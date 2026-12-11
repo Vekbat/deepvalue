@@ -1,7 +1,9 @@
 // =============================================================================
 // ADJUSTED EBITDA
 // EBITDA as reported carries one-off items: restructuring, impairments, gains
-// on selling assets. Bankers value companies on EBITDA without them. Under
+// on selling assets. Bankers value companies on EBITDA without them, but keep a
+// charge the company books year after year: one booked in four of the last five
+// fiscal years is added back only above its five-year median (RECURRING_CHARGE_RULE). Under
 // IFRS 16, reported EBITDA also leaves out rent, which US GAAP companies pay
 // inside EBITDA; taking the lease costs off puts both on one basis.
 //
@@ -51,6 +53,13 @@ export interface EbitdaAdjustments {
    * off as a one-off gain (inside "other"), each quarter with its margin and the median.
    */
   upsideQuarters?: { date: string; amount: number; margin: number; typical: number }[];
+  /**
+   * Restructuring or impairment charges that recur (RECURRING_CHARGE_RULE): booked in at least four of the last five
+   * fiscal years, so only the part of the twelve months' charge above the five years' median is added back above.
+   * In $ millions: the median kept in EBITDA, the twelve months' charge as filed (less any taken below operating
+   * income), and the years it was booked in.
+   */
+  recurring?: Partial<Record<"restructuring" | "impairment", { median: number; filed: number; booked: number; years: number }>>;
 }
 
 export const NO_ADJUSTMENTS: EbitdaAdjustments = {
@@ -282,6 +291,63 @@ function chargesBorne(income: IncomeStatement, outside: ChargeOutsideOperatingIn
   };
 }
 
+/**
+ * THE ONE-OFF RULE FOR CHARGES. A stated one-off charge is added back to EBITDA and a stated one-off gain taken out;
+ * a recurring item stays. A restructuring or impairment charge is recurring when the company booked it (a charge
+ * above zero, borne by operating income) in at least four of its last five fiscal years: then only the part of a
+ * period's charge above the five years' median is added back, and the median stays in EBITDA as a cost the business
+ * bears every year. General Motors booked restructuring in each of 2021 to 2025 (216m, 522m, 1,831m, 1,790m,
+ * 4,939m), so of its twelve months' 6,564m only the part above the 1,790m median comes out. A charge booked in three
+ * years of five or fewer is a one-off and is added back whole, as before.
+ */
+export const RECURRING_CHARGE_RULE = { years: 5, booked: 4 } as const;
+
+/** The charge lines the rule tests, by their adjustment field. */
+const CHARGE_LINES = ["restructuring", "impairment"] as const;
+type ChargeLine = (typeof CHARGE_LINES)[number];
+
+/** A recurring charge's five-year record, in dollars: the median kept in EBITDA and the years it was booked. */
+export interface RecurringCharge {
+  median: number;
+  booked: number;
+  years: number;
+}
+
+const medianOf = (values: number[]): number => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+};
+
+/**
+ * The restructuring and impairment charges that recur, under RECURRING_CHARGE_RULE: each line's charge as each of
+ * the last five fiscal years bore it (what that year adds back), booked when above zero; recurring when booked in
+ * four of them or more, with the median of the five (a year without the charge counts as nothing). Null for a line
+ * that does not recur, or with fewer than four fiscal years to judge it by.
+ */
+export function recurringCharges(
+  financials: HistoricalFinancials,
+  outside: ChargeOutsideOperatingIncome[] = chargesOutsideOperatingIncome(financials),
+): Record<ChargeLine, RecurringCharge | null> {
+  const years = financials.annual.incomeStatements.slice(-RECURRING_CHARGE_RULE.years).map((income) => chargesBorne(income, outside));
+  const test = (line: ChargeLine): RecurringCharge | null => {
+    const amounts = years.map((year) => year[line]);
+    const booked = amounts.filter((amount) => amount > 0).length;
+    if (booked < RECURRING_CHARGE_RULE.booked) return null;
+    return { median: Math.max(medianOf(amounts), 0), booked, years: amounts.length };
+  };
+  return { restructuring: test("restructuring"), impairment: test("impairment") };
+}
+
+/** A period's charges as added back: a recurring line's part above its five-year median, a one-off line's whole. */
+function chargesAddedBack(borne: { restructuring: number; impairment: number }, recurring: Record<ChargeLine, RecurringCharge | null>): { restructuring: number; impairment: number } {
+  const above = (line: ChargeLine): number => {
+    const rule = recurring[line];
+    return rule ? Math.max(borne[line] - rule.median, 0) : borne[line];
+  };
+  return { restructuring: above("restructuring"), impairment: above("impairment") };
+}
+
 /** The starting adjustments: the company's own filed figures for the last twelve months. */
 export function defaultEbitdaAdjustments(financials: HistoricalFinancials): EbitdaAdjustments {
   const income = financials.ltm.incomeStatement ?? latest(financials.annual.incomeStatements);
@@ -289,12 +355,16 @@ export function defaultEbitdaAdjustments(financials: HistoricalFinancials): Ebit
   const lease = leaseCosts(income);
   const outside = chargesOutsideOperatingIncome(financials);
   const borne = chargesBorne(income, outside);
+  const recurring = recurringCharges(financials, outside);
+  const addedBack = chargesAddedBack(borne, recurring);
   const below = outsideWithin(outside, income.date);
   const upside = upsideQuarters(financials).filter((q) => q.date <= income.date && Date.parse(income.date) - Date.parse(q.date) < 350 * DAY);
+  // A recurring line is shown as one only where the twelve months booked it: with no charge in them, nothing was kept.
+  const recurringShown = CHARGE_LINES.filter((line) => recurring[line] !== null && borne[line] > 0);
   const adjustments: EbitdaAdjustments = {
     apply: true,
-    restructuring: borne.restructuring / MILLION,
-    impairment: borne.impairment / MILLION,
+    restructuring: addedBack.restructuring / MILLION,
+    impairment: addedBack.impairment / MILLION,
     disposalGains: gainBorne(income, financials.annual.incomeStatements) / MILLION,
     leaseCosts: (lease.depreciation + lease.interest) / MILLION,
     other: -upside.reduce((a, q) => a + q.amount, 0) / MILLION,
@@ -304,6 +374,16 @@ export function defaultEbitdaAdjustments(financials: HistoricalFinancials): Ebit
           outsideOperatingIncome: outside
             .filter((q) => q.date <= income.date && Date.parse(income.date) - Date.parse(q.date) < 350 * DAY)
             .map((q) => ({ date: q.date, amount: (q.restructuring + q.impairment) / MILLION, margin: q.margin, withCharges: q.withCharges, typical: q.typical })),
+        }
+      : {}),
+    ...(recurringShown.length
+      ? {
+          recurring: Object.fromEntries(
+            recurringShown.map((line) => [
+              line,
+              { median: recurring[line]!.median / MILLION, filed: borne[line] / MILLION, booked: recurring[line]!.booked, years: recurring[line]!.years },
+            ]),
+          ),
         }
       : {}),
   };
@@ -356,8 +436,16 @@ function adjustCashFlow(cashFlow: CashFlowStatement, change: PeriodChange): Cash
 }
 
 /** One fiscal year's change, from its own filed figures. Lease costs follow the analyst's choice for the latest period. */
-function filedChange(income: IncomeStatement, years: readonly IncomeStatement[], withLeases: boolean, outside: ChargeOutsideOperatingIncome[], upside: UpsideQuarter[]): PeriodChange {
-  const borne = chargesBorne(income, outside);
+function filedChange(
+  income: IncomeStatement,
+  years: readonly IncomeStatement[],
+  withLeases: boolean,
+  outside: ChargeOutsideOperatingIncome[],
+  upside: UpsideQuarter[],
+  recurring: Record<ChargeLine, RecurringCharge | null>,
+): PeriodChange {
+  // A recurring charge (RECURRING_CHARGE_RULE) is added back only above its five-year median, in every year alike.
+  const borne = chargesAddedBack(chargesBorne(income, outside), recurring);
   const items = borne.restructuring + borne.impairment - gainBorne(income, years) - upsideWithin(upside, income.date);
   const lease = withLeases ? leaseCosts(income) : { depreciation: 0, interest: 0 };
   return {
@@ -382,7 +470,10 @@ export function adjustedFinancials(financials: HistoricalFinancials, adjustments
   // impairment two years ago (Take-Two's, Viatris') would otherwise stay in the margins the models start from.
   const outside = chargesOutsideOperatingIncome(financials);
   const upside = upsideQuarters(financials);
-  const annualChanges = financials.annual.incomeStatements.map((income) => (adjustments.apply ? filedChange(income, financials.annual.incomeStatements, withLeases, outside, upside) : none));
+  const recurring = recurringCharges(financials, outside);
+  const annualChanges = financials.annual.incomeStatements.map((income) =>
+    adjustments.apply ? filedChange(income, financials.annual.incomeStatements, withLeases, outside, upside, recurring) : none,
+  );
   const ltmIncome = financials.ltm.incomeStatement;
   const changesNothing = (change: PeriodChange): boolean =>
     change.ebitda === 0 && change.operatingIncome === 0 && change.depreciation === 0 && change.interest === 0;
