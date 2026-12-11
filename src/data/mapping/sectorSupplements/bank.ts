@@ -76,6 +76,11 @@ const PREFERRED_IN_EQUITY = read("us-gaap:StockholdersEquity", { [EQUITY_COMPONE
 const SHARES = "us-gaap:CommonStockSharesOutstanding";
 const SHARE_CLASS = "us-gaap:StatementClassOfStockAxis";
 const LOAN_CLASS ="us-gaap:FinancingReceivableRecordedInvestmentByClassOfFinancingReceivableAxis";
+const SEGMENT = "us-gaap:FinancingReceivablePortfolioSegmentAxis";
+const WRITE_OFFS = "us-gaap:FinancingReceivableAllowanceForCreditLossesWriteOffs";
+const RECOVERIES = ["us-gaap:FinancingReceivableExcludingAccruedInterestAllowanceForCreditLossRecovery", "us-gaap:FinancingReceivableAllowanceForCreditLossesRecovery"];
+/** American Express's axis splitting its net write-offs into principal and interest and fees. */
+const NET_WRITE_OFFS = "axp:NetWriteOffsAxis";
 /** The label of American Express's loans; the bank spec shows its note where the loans carry it. */
 export const CARD_BALANCES = "Loans: card balances (card member loans and card member receivables) and other loans, before reserves";
 
@@ -460,6 +465,57 @@ export const BANK_SUPPLEMENTS: SupplementRule[] = [
     mode: "fill",
     label: "Bank loans before the allowance (held for investment and held for sale), without the loans to financial advisors",
     why: "Raymond James tags its bank loans by related and unrelated party only; the related-party loans (rjf:FinancingReceivableCurrentlyAffiliatedBeforeAllowanceForCreditLoss, and no longer affiliated) are its recruiting and retention loans to financial advisors, which are not bank lending. 10-K filed 2026-11-24 (0000720005-26-000086): bank loans 57,845m before the allowance at 30 September 2026 (held for investment 57,749m and held for sale 96m), without 2,243m of loans to advisors (2,234m + 9m); the balance sheet's 59,654m net adds both.",
+  },
+
+  // ── Net charge-offs ────────────────────────────────────────────────────────
+  // The credit stress takes the worst year's net charge-offs to loans; these three file the year's figure only under
+  // their own concept or by class, so the SEC's company facts have none.
+  {
+    ticker: "AXP",
+    line: "sector:netChargeOffs",
+    read: [
+      read(WRITE_OFFS, { [NET_WRITE_OFFS]: "axp:ProvisionsForFinancingReceivableDeductionsNetWriteOffsPrincipalMember", [LOAN_CLASS]: "axp:CardmemberLoansMember" }),
+      read(WRITE_OFFS, { [NET_WRITE_OFFS]: "axp:ProvisionsForFinancingReceivableDeductionsNetWriteOffsInterestAndFeesMember", [LOAN_CLASS]: "axp:CardmemberLoansMember" }),
+      read(WRITE_OFFS, { [LOAN_CLASS]: "axp:CardMemberReceivablesMember" }),
+      { ...read(WRITE_OFFS, { [NET_WRITE_OFFS]: "axp:ProvisionsForFinancingReceivableDeductionsNetWriteOffsPrincipalMember", [LOAN_CLASS]: "axp:OtherLoansMember" }), optional: true },
+      { ...read(WRITE_OFFS, { [NET_WRITE_OFFS]: "axp:ProvisionsForFinancingReceivableDeductionsNetWriteOffsInterestAndFeesMember", [LOAN_CLASS]: "axp:OtherLoansMember" }), optional: true },
+    ],
+    combine: "sum",
+    mode: "fill",
+    annualOnly: true,
+    label: "Net write-offs on card balances and other loans (principal, interest and fees, less recoveries)",
+    why: "American Express tags its net write-offs by class only, in its reserve roll-forwards ('Net write-offs — principal less recoveries', 'interest and fees', and for receivables 'principal and fees less recoveries'), the same balances its loans line counts. 10-K filed 2026-02-06 (0000004962-26-000080): card member loans 3,176m + 692m, card member receivables 745m, other loans 198m + 9m = 4,820m for 2025 (Table 3: 3,868m + 745m + 207m); 2024: 2,894m + 621m + 773m + 180m + 7m. Other loans' net write-offs are tagged from 2023, so 2021 and 2022 are card balances alone, as the loans are.",
+  },
+  {
+    ticker: "WFC",
+    line: "sector:netChargeOffs",
+    read: [read("wfc:FinancingReceivableAndNetInvestmentInLeaseExcludingAccruedInterestAllowanceForCreditLossWriteoffRecoveryTotal")],
+    combine: "one",
+    mode: "fill",
+    annualOnly: true,
+    label: "Net loan charge-offs (loans and leases written off, less recoveries)",
+    why: "Wells Fargo tags its net loan charge-offs under its own concept, the total of its allowance roll-forward, which the SEC's company facts leave out. 10-K filed 2026-02-24 (0000072971-26-000133): charge-offs 5,195m less recoveries 1,201m = 3,994m for 2025 (0.43% of average loans), 4,772m for 2024 (5,844m less 1,072m). Its company facts reach only the 10-K for 2025, so two years are read.",
+  },
+  {
+    ticker: "TFC",
+    line: "sector:netChargeOffs",
+    read: [
+      read(WRITE_OFFS),
+      { ...read(RECOVERIES, { [SEGMENT]: "us-gaap:CommercialPortfolioSegmentMember", [LOAN_CLASS]: "tfc:CommercialAndIndustrialMember" }), sign: -1 },
+      { ...read(RECOVERIES, { [SEGMENT]: "us-gaap:CommercialPortfolioSegmentMember", [LOAN_CLASS]: "us-gaap:CommercialRealEstateMember" }), sign: -1 },
+      { ...read(RECOVERIES, { [SEGMENT]: "us-gaap:CommercialPortfolioSegmentMember", [LOAN_CLASS]: "us-gaap:ConstructionLoansMember" }), sign: -1 },
+      { ...read(RECOVERIES, { [SEGMENT]: "us-gaap:ConsumerPortfolioSegmentMember", [LOAN_CLASS]: "us-gaap:ResidentialMortgageMember" }), sign: -1 },
+      { ...read(RECOVERIES, { [SEGMENT]: "us-gaap:ConsumerPortfolioSegmentMember", [LOAN_CLASS]: "tfc:HomeEquityLendingMember" }), sign: -1 },
+      { ...read(RECOVERIES, { [SEGMENT]: "us-gaap:ConsumerPortfolioSegmentMember", [LOAN_CLASS]: "us-gaap:AutomobileLoanMember" }), sign: -1 },
+      { ...read(RECOVERIES, { [SEGMENT]: "us-gaap:ConsumerPortfolioSegmentMember", [LOAN_CLASS]: "tfc:OtherConsumerLendingMember" }), sign: -1 },
+      { ...read(RECOVERIES, { [SEGMENT]: "us-gaap:ConsumerPortfolioSegmentMember", [LOAN_CLASS]: "us-gaap:StudentLoanMember" }), sign: -1, optional: true },
+      { ...read(RECOVERIES, { [SEGMENT]: "us-gaap:CreditCardReceivablesMember" }), sign: -1 },
+    ],
+    combine: "sum",
+    mode: "fill",
+    annualOnly: true,
+    label: "Net charge-offs (total charge-offs less recoveries)",
+    why: "Truist tags its total charge-offs but its recoveries only by class, so the net figure is the total less each class's recoveries. 10-K filed 2026-02-24 (0000092230-26-000030), the ACL roll-forward: total charge-offs 2,108m less recoveries 403m (commercial and industrial 98m, CRE 18m, construction 2m, residential mortgage 5m, home equity 16m, indirect auto 102m, other consumer 120m, credit card 42m) = net charge-offs 1,705m for 2025; 1,803m for 2024 and 1,595m for 2023, as the table states.",
   },
 
   // ── Intangibles without mortgage servicing rights ──────────────────────────

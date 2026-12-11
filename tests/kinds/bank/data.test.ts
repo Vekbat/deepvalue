@@ -473,6 +473,58 @@ describe("bank supplements: cited rules", () => {
   });
 });
 
+describe("bank supplements: net charge-offs for the credit stress", () => {
+  const year = (concept: string, value: number, dimensions: Record<string, string> = {}) => fact(concept, value * M, dimensions, "USD", "2025-12-31", "2025-01-01");
+  const CLASS = "us-gaap:FinancingReceivableRecordedInvestmentByClassOfFinancingReceivableAxis";
+  const SEGMENT = "us-gaap:FinancingReceivablePortfolioSegmentAxis";
+  const WRITE_OFFS = "us-gaap:FinancingReceivableAllowanceForCreditLossesWriteOffs";
+  const RECOVERY = "us-gaap:FinancingReceivableExcludingAccruedInterestAllowanceForCreditLossRecovery";
+
+  // American Express's 10-K filed 2026-02-06 (0000004962-26-000080): net write-offs by class, already less recoveries.
+  it("adds American Express's net write-offs on card loans, receivables and other loans (4,820m), not the gross or the recoveries", () => {
+    const principal = { "axp:NetWriteOffsAxis": "axp:ProvisionsForFinancingReceivableDeductionsNetWriteOffsPrincipalMember" };
+    const interest = { "axp:NetWriteOffsAxis": "axp:ProvisionsForFinancingReceivableDeductionsNetWriteOffsInterestAndFeesMember" };
+    const facts = [
+      year(WRITE_OFFS, 3176, { ...principal, [CLASS]: "axp:CardmemberLoansMember" }),
+      year(WRITE_OFFS, 692, { ...interest, [CLASS]: "axp:CardmemberLoansMember" }),
+      year(WRITE_OFFS, 745, { [CLASS]: "axp:CardMemberReceivablesMember" }),
+      year(WRITE_OFFS, 198, { ...principal, [CLASS]: "axp:OtherLoansMember" }),
+      year(WRITE_OFFS, 9, { ...interest, [CLASS]: "axp:OtherLoansMember" }),
+      year(WRITE_OFFS, 242, { [CLASS]: "axp:OtherLoansMember" }),
+      year("us-gaap:FinancingReceivableAllowanceForCreditLossesRecovery", 988, { [CLASS]: "axp:CardmemberLoansMember" }),
+    ];
+    expect(only(ruleValues(rule("AXP", "netChargeOffs"), filing(facts)))).toBe(4820 * M);
+  });
+
+  // Wells Fargo's 10-K filed 2026-02-24 (0000072971-26-000133): charge-offs 5,195m less recoveries 1,201m.
+  it("reads Wells Fargo's net loan charge-offs from its own concept (3,994m)", () => {
+    const facts = [
+      year("wfc:FinancingReceivableAndNetInvestmentInLeaseExcludingAccruedInterestAllowanceForCreditLossWriteoff", 5195),
+      year("wfc:FinancingReceivableAndNetInvestmentInLeaseExcludingAccruedInterestAllowanceForCreditLossWriteoffRecoveryTotal", 3994),
+    ];
+    expect(only(ruleValues(rule("WFC", "netChargeOffs"), filing(facts)))).toBe(3994 * M);
+  });
+
+  // Truist's 10-K filed 2026-02-24 (0000092230-26-000030): total charge-offs 2,108m, recoveries 403m by class, net 1,705m.
+  it("takes Truist's recoveries by class off its total charge-offs (1,705m), with no student loans that year", () => {
+    const commercial = (member: string) => ({ [SEGMENT]: "us-gaap:CommercialPortfolioSegmentMember", [CLASS]: member });
+    const consumer = (member: string) => ({ [SEGMENT]: "us-gaap:ConsumerPortfolioSegmentMember", [CLASS]: member });
+    const facts = [
+      year(WRITE_OFFS, 2108),
+      year(WRITE_OFFS, 461, commercial("tfc:CommercialAndIndustrialMember")),
+      year(RECOVERY, 98, commercial("tfc:CommercialAndIndustrialMember")),
+      year(RECOVERY, 18, commercial("us-gaap:CommercialRealEstateMember")),
+      year(RECOVERY, 2, commercial("us-gaap:ConstructionLoansMember")),
+      year(RECOVERY, 5, consumer("us-gaap:ResidentialMortgageMember")),
+      year(RECOVERY, 16, consumer("tfc:HomeEquityLendingMember")),
+      year(RECOVERY, 102, consumer("us-gaap:AutomobileLoanMember")),
+      year(RECOVERY, 120, consumer("tfc:OtherConsumerLendingMember")),
+      year(RECOVERY, 42, { [SEGMENT]: "us-gaap:CreditCardReceivablesMember" }),
+    ];
+    expect(only(ruleValues(rule("TFC", "netChargeOffs"), filing(facts)))).toBe(1705 * M);
+  });
+});
+
 describe("bank data: goldens from the saved snapshots", () => {
   it("JPMorgan: tangible book value per share and ROTCE, worked by hand from its 10-K", () => {
     // 10-K filed 2026-02-13 (0001628280-26-008131), at 31 December 2025: stockholders' equity 362,438m, preferred
