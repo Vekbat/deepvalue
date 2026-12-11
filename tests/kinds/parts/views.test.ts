@@ -183,7 +183,11 @@ describe("every parts company's tables", () => {
     const bx = byTicker("BX");
     const tables = benchmarkTables(bx.results, bx.data.context.reference.benchmarks);
     const alt = tables.find((t) => t.id === "parts-comps-benchmark-altManagers")!;
-    for (const ticker of ["KKR", "APO", "ARES"]) expect(alt.rows.find((row) => row.key === ticker)?.cells?.[1]?.text, ticker).toMatch(/\d{4}/);
+    for (const ticker of ["APO", "ARES"]) expect(alt.rows.find((row) => row.key === ticker)?.cells?.[1]?.text, ticker).toMatch(/\d{4}/);
+    // KKR is left out of the others' medians while Global Atlantic is valued at nothing, and its row says why.
+    const kkr = alt.rows.find((row) => row.key === "KKR")?.cells?.[0];
+    expect(kkr?.display).toBe("Left out");
+    expect(JSON.stringify(kkr?.source)).toMatch(/KKR is left out until its owned insurer is valued/);
     expect(alt.rows.find((row) => row.key === "used")?.cells?.[0]?.value).toBeCloseTo(bx.results.valuation.parts[0]!.multiple!.value, 6);
     const reference = tables.find((t) => t.id === "parts-comps-benchmark-traditionalManagers-reference")!;
     expect(reference.rows.find((row) => row.key === "BLK")?.cells?.[1]?.text).toMatch(/\d{4}/);
