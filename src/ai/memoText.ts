@@ -16,7 +16,23 @@ const NUMBER = /\d[\d,]*(?:\.\d+)?/g;
  * it, a % or x after it, when it has them. Dates are matched first so that
  * their parts are never read as figures.
  */
-const FIGURE = /(\d{4}-\d{2}-\d{2}|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.? \d{1,2}, \d{4})|([$£€¥₹₩])?(\d+(?:,\d{3})*(?:\.\d+)?)(%|x(?![a-z]))?/gi;
+const FIGURE = /(\d{4}-\d{2}-\d{2}|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.? \d{1,2}, \d{4})|([-−+]?)([$£€¥₹₩]?)([-−]?)(\d+(?:,\d{3})*(?:\.\d+)?)(%|[x×](?![a-z]))?/gi;
+
+const scales: Record<string, string> = {
+  k: "thousand", thousand: "thousand", m: "million", mm: "million", mn: "million", million: "million",
+  b: "billion", bn: "billion", billion: "billion", tn: "trillion", trillion: "trillion",
+};
+
+/** The same signed amount, currency, scale and suffix must occur together in one fact. */
+function figureKey(match: RegExpMatchArray, text: string): string {
+  const [written, , before, currency, after, digits, suffix] = match;
+  const rest = text.slice(match.index! + written!.length);
+  const scale = /^\s*(thousand|million|billion|trillion|k|mm|mn|m|bn|b|tn)\b/i.exec(rest)?.[1]?.toLowerCase();
+  const sign = /[-−]/.test(before! + after!) ? "-" : "";
+  return sign + currency + canonical(digits!) + (suffix ?? "").toLowerCase().replace("×", "x") + (scale ? scales[scale] : "");
+}
+
+const keysOf = (text: string) => new Set([...text.matchAll(FIGURE)].filter((match) => !match[1]).map((match) => figureKey(match, text)));
 
 /** A year standing alone in a sentence ("in 2026", "FY2025"): words, not a figure. */
 const isYear = (digits: string, unit: boolean): boolean => !unit && /^(19|20)\d\d$/.test(digits);
@@ -49,8 +65,8 @@ export function memoText(memo: Memo): string {
  * which the model is given outside the facts.
  */
 export function memoSegments(text: string, request: Pick<MemoRequest, "company" | "asOf" | "facts">): MemoSegment[] {
-  const inValue = request.facts.map((fact) => new Set(numbersOf(fact.value).map(canonical)));
-  const inLabel = request.facts.map((fact) => new Set(numbersOf(fact.label).map(canonical)));
+  const inValue = request.facts.map((fact) => keysOf(fact.value));
+  const inLabel = request.facts.map((fact) => keysOf(fact.label));
   const outside = new Set([...numbersOf(request.asOf.replace(/-/g, " ")), ...numbersOf(request.company)].map(canonical));
 
   const segments: MemoSegment[] = [];
@@ -62,22 +78,22 @@ export function memoSegments(text: string, request: Pick<MemoRequest, "company" 
   };
   let at = 0;
   for (const match of text.matchAll(FIGURE)) {
-    const [written, date, dollar, digits, suffix] = match;
+    const [written, date, , , , digits] = match;
     const start = match.index;
     words(text.slice(at, start));
     at = start + written.length;
-    const unit = Boolean(dollar || suffix);
+    const value = date ? "" : figureKey(match, text);
+    const unit = !date && value !== canonical(digits!);
     if (date || isYear(digits!, unit)) {
       words(written);
       continue;
     }
-    const value = canonical(digits!);
     let fact = inValue.findIndex((numbers) => numbers.has(value));
     // A label holds a figure only as part of what it names ("a 20% yearly return"), so only a figure with its unit is looked for there.
     if (fact < 0 && unit) fact = inLabel.findIndex((numbers) => numbers.has(value));
     const isCount = /^\d+$/.test(digits!) && Number(digits) <= 12 && !unit;
     if (fact >= 0) segments.push({ kind: "figure", text: written, fact });
-    else if (outside.has(value) || isCount) words(written);
+    else if ((!unit && outside.has(value)) || isCount) words(written);
     else segments.push({ kind: "figure", text: written, fact: null });
   }
   words(text.slice(at));

@@ -902,13 +902,14 @@ export function defaultDeal(
   quote: MarketQuote | null,
   reference: CostOfCapitalReference,
   projectionYears: number,
+  options: EntryOptions = {},
 ): LboDeal {
   const premiumPct = 0.3;
-  const entry = entryFigures(financials, { price: quote ? quote.price * (1 + premiumPct) : null });
+  const entry = entryFigures(financials, { ...options, price: quote ? quote.price * (1 + premiumPct) : null });
   const hasPrice = quote !== null && entry.dilutedShares > 0;
   const impliedMultiple =
     hasPrice && entry.ltmEbitda > 0
-      ? (quote.price * (1 + premiumPct) * entry.dilutedShares + entry.netDebt) / entry.ltmEbitda
+      ? (quote.price * (1 + premiumPct) * entry.dilutedShares + entry.netDebt + entry.otherClaims) / entry.ltmEbitda
       : null;
   const entryMultiple = impliedMultiple ?? 10;
   // Short rates sit a little under the ten-year yield.
@@ -1012,34 +1013,26 @@ export function debtCapacity(entry: Pick<EntryFigures, "ltmEbitda" | "ltmCapex">
     return { termLoan: 0, notes: 0, note: "No debt: EBITDA is not positive, so no lender would lend against it." };
   }
   const capexShare = Math.min(Math.max(entry.ltmCapex / entry.ltmEbitda, 0), 1);
-  // The rate depends on how much is borrowed, and how much can be borrowed on the rate: settle the two together.
-  const blended = (turns: number): number => {
-    const pricing = debtPricing(turns);
-    return (2 / 3) * (baseRate + pricing.termLoanSpread) + (1 / 3) * (baseRate + pricing.notesSpread);
-  };
-  const limitsAt = (rate: number) => [
-    { turns: LEVERAGE_CAP, why: `the ${LEVERAGE_CAP}x lenders rarely go beyond` },
-    { turns: 1 / (MIN_INTEREST_COVER * rate), why: `EBITDA covering interest ${MIN_INTEREST_COVER} times` },
-    { turns: (1 - capexShare) / (MIN_CASH_COVER * rate), why: `EBITDA less capital spending (${Math.round(capexShare * 100)}% of EBITDA) covering interest ${MIN_CASH_COVER} times` },
-  ];
-  let total = LEVERAGE_CAP;
-  let rate = blended(total);
-  let binding = limitsAt(rate)[0]!;
-  for (let i = 0; i < 6; i += 1) {
-    binding = limitsAt(rate).reduce((a, b) => (b.turns < a.turns ? b : a));
-    const next = Math.max(Math.floor(binding.turns * 4) / 4, 0);
-    const nextRate = blended(next);
-    if (next === total && nextRate === rate) break;
-    total = next;
-    rate = nextRate;
+  // Pricing jumps at rating boundaries. Test the actual rounded tranches at their own coupons.
+  const cashLimit = (1 - capexShare) / MIN_CASH_COVER;
+  const interestLimit = 1 / MIN_INTEREST_COVER;
+  const why = cashLimit < interestLimit
+    ? `EBITDA less capital spending (${Math.round(capexShare * 100)}% of EBITDA) covering interest ${MIN_CASH_COVER} times`
+    : `EBITDA covering interest ${MIN_INTEREST_COVER} times`;
+  for (let total = LEVERAGE_CAP; total > 0; total -= 0.25) {
+    const termLoan = Math.round(total * 8 / 3) / 4;
+    const notes = total - termLoan;
+    const pricing = debtPricing(total);
+    const coupon = Math.round((baseRate + pricing.notesSpread) * 10000) / 10000;
+    const interest = termLoan * (baseRate + pricing.termLoanSpread) + notes * coupon;
+    if (interest > Math.min(interestLimit, cashLimit)) continue;
+    const limit = total === LEVERAGE_CAP ? `the ${LEVERAGE_CAP}x leverage cap` : why;
+    return {
+      termLoan, notes,
+      note: `Starting value: ${total.toFixed(2)}x EBITDA in all, limited by ${limit}, at about ${(interest / total * 100).toFixed(1)}% interest, the cost of ${pricing.grade}-type debt at that leverage.`,
+    };
   }
-  const termLoan = Math.round(((total * 2) / 3) * 4) / 4;
-  const notes = Math.max(total - termLoan, 0);
-  return {
-    termLoan,
-    notes,
-    note: `Starting value: ${total.toFixed(2)}x EBITDA in all, two thirds term loan and one third notes. That is the most the company can carry, set by ${binding.why}, at about ${(rate * 100).toFixed(1)}% interest, the cost of ${debtPricing(total).grade}-type debt at that leverage.`,
-  };
+  return { termLoan: 0, notes: 0, note: `No debt available after testing ${why}.` };
 }
 
 export interface DefaultInputs {
@@ -1081,18 +1074,20 @@ export function defaultInputs(
   if (!quote) {
     notes.push(NO_PRICE_NOTE);
   }
+  const dcf = defaultDcfSettings(adjusted, quote, reference, shared);
+  const investmentsAsCash = options.investmentsAsCash ?? true;
   return {
     inputs: {
       shared,
       overrides: { dcf: {}, lbo: {} },
-      dcf: defaultDcfSettings(adjusted, quote, reference, shared),
-      deal: defaultDeal(adjusted, quote, reference, shared.projectionYears),
+      dcf,
+      deal: defaultDeal(adjusted, quote, reference, shared.projectionYears, { investmentsAsCash, otherClaims: otherClaimsOf({ dcf }) }),
       activeCase: "base",
       sharePrice: null,
       peers: startingPeers(financials.symbol).tickers,
       peerPrices: {},
       deals: [],
-      investmentsAsCash: options.investmentsAsCash ?? true,
+      investmentsAsCash,
       ebitdaAdjustments,
       ebitdaBeforeStockComp: false,
     },
@@ -1293,6 +1288,7 @@ export function transactionFor(
       entryMethod: deal.entryMode === "premium" ? "publicPremium" : "direct",
       dilutedShares: deal.entryMode === "premium" ? entry.dilutedShares : null,
       existingNetDebt: entry.netDebt,
+      otherClaims: entry.otherClaims,
       transactionFees: fees,
       targetCashBalance: entry.cash,
       cashUsedAtClose: 0,

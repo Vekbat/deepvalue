@@ -31,9 +31,12 @@ import { annotate, caveatsFor, type ExhibitNote } from "@/workspace/caveats";
 import { dollarsBeside, money, moneyMillions, moneyUnit, projectionStart, projectionYearLabel, setDisplayCurrency, type FigureKind } from "@/workspace/format";
 import { adjustedFinancials } from "@/workspace/adjustments";
 import { ebitdaAdjustmentRows } from "@/workspace/tables/adjustments";
-import { entryFigures, entryOptions, offerPrice, SPONSOR_RETURN_BAND, type WorkspaceInputs, type WorkspaceResults } from "@/workspace/model";
+import { COST_OF_EQUITY_FLOOR_SPREAD, entryFigures, entryOptions, offerPrice, SPONSOR_RETURN_BAND, type WorkspaceInputs, type WorkspaceResults } from "@/workspace/model";
 import type { PrecedentsResult } from "@/engines/precedents/engine";
-import type { PeerFigures } from "@/workspace/peers";
+import { asSubject, subjectFigures, type PeerFigures } from "@/workspace/peers";
+import { beforeStockComp } from "@/workspace/relative";
+import { headlineOn, type Headline } from "@/workspace/headlineBand";
+import type { CompanyLens } from "@/workspace/lens";
 import type { CompsView } from "@/workspace/relative";
 import { dealRows, lboProjectionRows, lboSummaryRows, sourcesAndUsesRows, trancheRows } from "@/workspace/tables/lbo";
 import { compsImpliedTable, dealTable, peerFiguresTable, peerTable, precedentsImpliedTable } from "@/workspace/tables/relative";
@@ -61,6 +64,7 @@ export interface ReferenceLine {
 }
 
 export interface WorkbookInput {
+  lens?: CompanyLens;
   appName: string;
   company: CompanyFinancials;
   /** The share price in use, if any. */
@@ -228,6 +232,7 @@ export const DCF_ROW = {
   equityWeight: 55,
   waccOverride: 56,
   wacc: 57,
+  floorSpread: 58,
   terminalSection: 59,
   midYear: 60,
   stub: 61,
@@ -402,7 +407,7 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[]): Sh
     [R.other, R.otherBase, "Other operating costs, % of revenue"],
   ];
   for (const [row, baseRow, text] of inUse) {
-    perYear(row, text, (column) => `IF(${position}=0,${column}${baseRow},MAX(${column}${baseRow}-${position}*$${C}$${R.marginStep}*$${C}${baseRow},0))`, { numFmt: percent });
+    perYear(row, text, (column) => `IF(OR(${position}=0,$${C}${baseRow}=0),${column}${baseRow},MAX(${column}${baseRow}-${position}*$${C}$${R.marginStep},0))`, { numFmt: percent });
   }
 
   // ── Projection ────────────────────────────────────────────────────────────
@@ -482,7 +487,10 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[]): Sh
   single(R.equityRiskPremium, "Equity risk premium", settings.equityRiskPremium, rate);
   single(R.sizePremium, "Size premium", settings.sizePremium, rate);
   single(R.specificPremium, "Company-specific premium", settings.companySpecificPremium, rate);
-  computed(R.costOfEquity, "Cost of equity", `${C}${R.riskFree}+${C}${R.beta}*${C}${R.equityRiskPremium}+${C}${R.sizePremium}+${C}${R.specificPremium}`, rate, true);
+  single(R.floorSpread, "Minimum equity spread over pre-tax debt cost", settings.costOfEquityFloorSpread ?? COST_OF_EQUITY_FLOOR_SPREAD, rate);
+  const buildUp = `${C}${R.riskFree}+${C}${R.beta}*${C}${R.equityRiskPremium}+${C}${R.sizePremium}+${C}${R.specificPremium}`;
+  const debtCost = `${C}${R.preTaxCostOfDebt}`;
+  computed(R.costOfEquity, "Cost of equity", `IF(${debtCost}>0,MAX(${buildUp},${debtCost}+${C}${R.floorSpread}),${buildUp})`, rate, true);
   single(R.preTaxCostOfDebt, "Pre-tax cost of debt", settings.preTaxCostOfDebt, rate);
   computed(R.afterTaxCostOfDebt, "After-tax cost of debt", `${C}${R.preTaxCostOfDebt}*(1-${C}${R.tax})`, rate);
   single(R.debtWeight, "Debt, % of capital", settings.debtWeight, percent);
@@ -705,10 +713,17 @@ function buildLbo(input: WorkbookInput): SheetModel {
     const last = columnLetter(flows.length + 1);
     row += 1;
     label(sheet, row, "Internal rate of return, from the cash flows", { bold: true });
-    setFormula(sheet, `B${row}`, `IRR(B${flowsRow}:${last}${flowsRow})`, { role: "model", numFmt: FORMAT.percent(1), bold: true });
+    if (active.output.returns.grossIrr === null) setValue(sheet, `B${row}`, "N/M", { role: "missing" });
+    else setFormula(sheet, `B${row}`, `IRR(B${flowsRow}:${last}${flowsRow})`, { role: "model", numFmt: FORMAT.percent(1), bold: true });
     row += 1;
     label(sheet, row, "Multiple of money, from the cash flows", { bold: true });
-    setFormula(sheet, `B${row}`, `IF(B${flowsRow}<0,SUM(C${flowsRow}:${last}${flowsRow})/(0-B${flowsRow}),0)`, { role: "model", numFmt: FORMAT.multiple(2), bold: true });
+    // Later equity cures increase invested capital, even if a dividend offsets one in the same year.
+    const cells = flows.map((_, index) => address(index + 2, flowsRow));
+    const offset = active.output.returns.sponsorEquityInvested - flows.reduce((sum, flow) => sum + Math.max(-flow, 0), 0);
+    const sameYear = offset > 0.01 ? `,${offset / 1e6}` : "";
+    const paid = `SUM(${cells.map((cell) => `MAX(0,-${cell})`).join(",")}${sameYear})`;
+    const received = `SUM(${cells.map((cell) => `MAX(0,${cell})`).join(",")}${sameYear})`;
+    setFormula(sheet, `B${row}`, `IF(${paid}>0,${received}/${paid},"N/M")`, { role: "model", numFmt: FORMAT.multiple(2), bold: true });
     row += 2;
   } else {
     setValue(sheet, `A${row}`, `The buyout could not be computed: ${active.error}`, { role: "note", wrap: true });
@@ -726,7 +741,7 @@ function buildLbo(input: WorkbookInput): SheetModel {
   return sheet;
 }
 
-function buildComps(input: WorkbookInput): SheetModel {
+function buildComps(input: WorkbookInput, headline: Headline): SheetModel {
   const { comps, subject, inputs, quote } = input;
   const sheet = createSheet(SHEET.comps, [46, 13, 13, 15, 13, 13, 13, 13]);
   sheet.frozen = { rows: 0, columns: 1 };
@@ -745,7 +760,25 @@ function buildComps(input: WorkbookInput): SheetModel {
     row += 1;
   }
   row += 1;
-  row = writeTable(sheet, row, "Peers, their value and their multiples", dollarsBeside(subject.name), peerTable(comps, inputs, subject, quote?.price ?? null, noEdit));
+  const peers = peerTable(comps, inputs, subject, quote?.price ?? null, noEdit);
+  const firstPeer = row + 2;
+  row = writeTable(sheet, row, "Peers, their value and their multiples", dollarsBeside(subject.name), peers);
+  if (headline.lead === "comps" && headline.value !== null) {
+    const earnings = headline.multiple === "priceEarnings";
+    const metrics = asSubject(subjectFigures(beforeStockComp(subject, inputs.ebitdaBeforeStockComp ?? false), inputs.investmentsAsCash), inputs.investmentsAsCash);
+    const col = columnLetter(2 + peers.columns.findIndex((c) => c.key === headline.multiple));
+    const range = `${col}${firstPeer}:${col}${firstPeer + comps.peers.length - 1}`;
+    const start = row;
+    label(sheet, row, earnings ? "Earnings, millions" : "Adjusted EBITDA, millions");
+    setValue(sheet, `B${row++}`, (earnings ? metrics.netIncome! : metrics.ebitda!) / 1e6, { role: "model", numFmt: FORMAT.millions });
+    label(sheet, row, earnings ? "Claims deducted for P/E" : "Net debt and other claims, millions");
+    setValue(sheet, `B${row++}`, earnings ? 0 : metrics.netDebtAndOtherClaims! / 1e6, { role: "model", numFmt: FORMAT.millions });
+    label(sheet, row, "Diluted shares and units, millions");
+    setValue(sheet, `B${row++}`, metrics.dilutedShares! / 1e6, { role: "model", numFmt: FORMAT.shares });
+    label(sheet, 3, "Headline per share at the peer median", { bold: true });
+    setFormula(sheet, "B3", `(MEDIAN(${range})*B${start}-B${start + 1})/B${start + 2}`, { role: "model", numFmt: FORMAT.perShare() });
+    row += 1;
+  }
   if (comps.peers.length > 0) writeTable(sheet, row, "What the multiples are built from: last twelve months", dollarsBeside(subject.name), peerFiguresTable(comps, subject));
   return sheet;
 }
@@ -843,7 +876,7 @@ export function buildStatementsSheet(company: WorkbookInput["company"], name: st
 
 // ── Cover and notes ─────────────────────────────────────────────────────────
 
-function buildCover(input: WorkbookInput): SheetModel {
+function buildCover(input: WorkbookInput, headline: Headline): SheetModel {
   const { company, inputs, results, quote } = input;
   const sheet = createSheet(SHEET.cover, [52, 16, 16, 16]);
   const { identity } = company;
@@ -882,6 +915,13 @@ function buildCover(input: WorkbookInput): SheetModel {
   label(sheet, row, "Case selected on the Assumptions sheet");
   setFormula(sheet, `B${row}`, onSheet(SHEET.assumptions, `${C}${ASSUMPTION_ROW.case}`), { role: "model", align: "right" });
   row += 1;
+  if (headline.lead !== "dcf") {
+    const method = headline.multiple === "priceEarnings" ? "peer P/E" : "peer EV / EBITDA";
+    label(sheet, row, headline.lead === "none" ? "Headline unavailable" : `Headline per share from ${method}`, { bold: true });
+    if (headline.value === null) setValue(sheet, `B${row}`, "N/M", { role: "missing" });
+    else setFormula(sheet, `B${row}`, onSheet(SHEET.comps, "B3"), { role: "model", numFmt: FORMAT.perShare(), bold: true });
+    row += 1;
+  }
   label(sheet, row, "DCF value per share, recalculated", { bold: true });
   setFormula(sheet, `B${row}`, onSheet(SHEET.dcf, `${C}${DCF_ROW.perShare}`), { role: "model", numFmt: FORMAT.perShare(), bold: true });
   row += 1;
@@ -1001,14 +1041,19 @@ export function buildWorkbook(input: WorkbookInput): WorkbookModel {
   const yearLabels = Array.from({ length: years }, (_, i) => projectionYearLabel(i, lastFiscalYear, startsAt));
   const baseRevenue = projectionBaseRevenue(input.results.dcfHistoricals);
 
+  const { headline } = headlineOn(input.lens, {
+    financials: adjustedFinancials(toHistoricalFinancials(input.company), input.inputs.ebitdaAdjustments),
+    results: input.results, comps: input.comps, subject: input.subject,
+    price: input.quote?.price ?? null, investmentsAsCash: input.inputs.investmentsAsCash,
+  });
   return evaluateWorkbook({
     title: `${input.company.identity.name} valuation`,
     sheets: [
-      buildCover(input),
+      buildCover(input, headline),
       buildAssumptions(input, years, yearLabels, baseRevenue),
       buildDcf(input, years, yearLabels),
       buildLbo(input),
-      buildComps(input),
+      buildComps(input, headline),
       buildPrecedents(input),
       buildFinancials(input),
       buildNotes(input),

@@ -71,6 +71,8 @@ describe("reading numbers out of a passage", () => {
   });
 
   it("accepts an amount stated with a scale word, in full dollars, or already in millions", () => {
+    expect(quoteStates("enterpriseValueMillions", 2.5, "Enterprise value is $2.5 billion.")).toBe(false);
+    expect(quoteStates("enterpriseValueMillions", 2500, "Enterprise value is $2.5 billion.")).toBe(true);
     expect(quoteStates("enterpriseValueMillions", 3200, "$3.2 billion")).toBe(true);
     expect(quoteStates("enterpriseValueMillions", 3200, "$3,200,000,000")).toBe(true);
     expect(quoteStates("revenueMillions", 1180, "Revenue 1,180 (in millions)")).toBe(true);

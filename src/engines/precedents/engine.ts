@@ -110,7 +110,7 @@ export function calculatePrecedents(subject: PrecedentSubject, deals: Deal[]): P
     notes.push(`EV / EBITDA: ${notMeaningful} of ${deals.length} deals are above ${NM_EBITDA_MULTIPLE}x and are left out as not meaningful.`);
   }
   const shares = finite(subject.dilutedShares) && subject.dilutedShares > 0 ? subject.dilutedShares : null;
-  const otherClaims = finite(subject.netDebtAndOtherClaims) ? subject.netDebtAndOtherClaims : 0;
+  const otherClaims = subject.netDebtAndOtherClaims;
 
   for (const kind of DEAL_MULTIPLE_KINDS) {
     const summary = stats[kind];
@@ -126,6 +126,10 @@ export function calculatePrecedents(subject: PrecedentSubject, deals: Deal[]): P
     }
     if (!shares) {
       notes.push(`${label}: the diluted share count is unknown, so no value per share can be stated.`);
+      continue;
+    }
+    if (!finite(otherClaims)) {
+      notes.push(`${label}: net debt and other claims are unknown, so enterprise value cannot be converted to equity.`);
       continue;
     }
     const perShare = (multiple: number): number => (base * multiple - otherClaims) / shares;

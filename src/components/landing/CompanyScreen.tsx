@@ -435,7 +435,7 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
         ? `Each company placed along ${colouring}${query.size === "equal" ? "" : " and sized by its market value"}; each value is its base case by its own method. Select one to open it.`
         : query.view === "chart"
           ? `Two figures against each other; with 60 companies or fewer in view, each point is its logo. Select one to open it.`
-          : `Each value is the company's headline in its base case on its starting assumptions, by its own method (the DCF for an operating company), the figure its own page opens on. Select a name to open its valuation, or tick up to ${COMPARE_LIMIT} to set side by side.`;
+          : `Each value is the company's headline in its base case on its starting assumptions, by its own method, the figure its own page opens on. Select a name to open its valuation, or tick up to ${COMPARE_LIMIT} to set side by side.`;
   const empty = query.book ? belowBookEmpty(rows, query) : "No company matches these filters.";
 
   return (
@@ -460,7 +460,7 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
       source={
         <>
           Source: each company&apos;s filings on SEC EDGAR, and saved share prices{dated}. In green, a market price; in italic, a figure derived
-          from the filings and the price; upright, the app&apos;s value, by each company&apos;s own method (the DCF for an operating company).
+          from the filings and the price; upright, the app&apos;s value, by each company&apos;s own method.
           Market value is the price times the diluted shares; EV / EBITDA, P / E and the margin are on the last twelve months, and revenue
           growth is the latest fiscal year on the one before. P / B is the price over common book value per share (shareholders&apos; equity
           less preferred stock), the yield is the last twelve months&apos; dividends paid over the market value of the shares outstanding, and

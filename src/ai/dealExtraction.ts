@@ -113,9 +113,11 @@ const close = (a: number, b: number): boolean => Math.abs(a - b) <= Math.max(Mat
 /** True when the passage states the figure, in the unit the field is held in. */
 export function quoteStates(field: FigureField, value: number, quote: string): boolean {
   const numbers = numbersIn(quote);
-  if (field === "offerPricePerShare" || field === "premiumPercent") return numbers.some((n) => close(n.bare, value));
+  if (field === "offerPricePerShare" || field === "premiumPercent") return numbers.some((n) => n.inMillions === null && close(n.bare, value));
   // An amount in millions: stated with a scale word, or written out in full dollars, or already in millions in a table.
-  return numbers.some((n) => (n.inMillions !== null && close(n.inMillions, value)) || close(n.bare / 1_000_000, value) || close(n.bare, value));
+  return numbers.some((n) => n.inMillions !== null
+    ? close(n.inMillions, value)
+    : close(n.bare / 1_000_000, value) || close(n.bare, value));
 }
 
 export function checkExtraction(extraction: DealExtraction, sourceText: string): CheckedExtraction {

@@ -280,7 +280,7 @@ export function MemoTab() {
           {figures.length === 0
             ? "This memo states no figures."
             : `All ${figures.length} figures in this memo were found in the model's results. Select one to see where it comes from.`}{" "}
-          The check is made by the app, not by Claude.
+          The app checks signed amounts and units. Confirm the metric and period against the linked fact.
         </p>
       );
     }

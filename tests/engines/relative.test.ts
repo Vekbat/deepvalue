@@ -200,6 +200,19 @@ const target: PrecedentSubject = {
   sharePrice: 60,
 };
 
+describe("an incomplete equity bridge", () => {
+  it("preserves price-based methods and withholds EV methods until claims are known", () => {
+    const unknown = { netDebtAndOtherClaims: null };
+    expect(enterpriseValue(peer("missing", unknown))).toBeNull();
+    expect(enterpriseValue(peer("no debt", { netDebtAndOtherClaims: 0 }))).toBe(1000);
+    const ids = ["a", "b", "c"];
+    const comps = calculateComps({ ...subject, ...unknown }, ids.map((id) => peer(id, {})));
+    expect(comps.implied.map((row) => row.kind)).toEqual(["priceEarnings"]);
+    const deals = calculatePrecedents({ ...target, ...unknown }, ids.map((id) => deal(id, {})));
+    expect(deals.implied.map((row) => row.method)).toEqual(["premium"]);
+  });
+});
+
 describe("precedent transactions", () => {
   it("computes each deal's multiples", () => {
     expect(dealMultiples(deal("1", {}))).toEqual({ evRevenue: 2, evEbitda: 12 });

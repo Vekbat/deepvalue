@@ -169,6 +169,7 @@ const computeEntryValuation = (
   const dilutedShares = safe(transaction.entry.dilutedShares, reference.dilutedShares);
   const netDebtAtEntry = safe(transaction.entry.existingNetDebt, reference.netDebtAtEntry);
   const totalDebtAtEntry = Math.max(reference.totalDebtAtEntry, 0);
+  const otherClaims = transaction.entry.otherClaims ?? 0;
   const hasPublicInputs = premiumPct !== null && sharePrice !== null && dilutedShares > 0;
   const entryMethod = transaction.entry.entryMethod;
   const usePublicPremium = entryMethod === "publicPremium";
@@ -188,12 +189,12 @@ const computeEntryValuation = (
       }
     } else {
       entryEnterpriseValue =
-        safe(sharePrice, 0) * (1 + safe(premiumPct, 0)) * dilutedShares + netDebtAtEntry;
+        safe(sharePrice, 0) * (1 + safe(premiumPct, 0)) * dilutedShares + netDebtAtEntry + otherClaims;
     }
   } else if (hasPublicInputs) {
     mode = "public";
     entryEnterpriseValue =
-      safe(sharePrice, 0) * (1 + safe(premiumPct, 0)) * dilutedShares + netDebtAtEntry;
+      safe(sharePrice, 0) * (1 + safe(premiumPct, 0)) * dilutedShares + netDebtAtEntry + otherClaims;
   } else {
     const useDirect = transaction.entry.entryMethod === "direct";
     const directEv = transaction.entry.entryEnterpriseValue;
@@ -205,7 +206,7 @@ const computeEntryValuation = (
   }
 
   const entryMultiple = ratio(entryEnterpriseValue, reference.entryEbitda) ?? 0;
-  const entryEquityValue = entryEnterpriseValue - netDebtAtEntry;
+  const entryEquityValue = entryEnterpriseValue - netDebtAtEntry - otherClaims;
 
   return {
     mode,

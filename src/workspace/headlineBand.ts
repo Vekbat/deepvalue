@@ -99,7 +99,7 @@ export const defaultKnifeEdgeNote = (sentence: string): string => `At the defaul
  * base DCF otherwise), with the market's EV ÷ EBITDA as the Overview states it.
  */
 export function headlineOn(
-  lens: CompanyLens,
+  lens: CompanyLens | undefined,
   figures: { financials: HistoricalFinancials; results: Pick<WorkspaceResults, "dcf">; comps: CompsView; subject: PeerFigures; price: number | null; investmentsAsCash: boolean },
 ): { headline: Headline; evToEbitda: number | null } {
   const { financials, results, comps, subject, price, investmentsAsCash } = figures;
