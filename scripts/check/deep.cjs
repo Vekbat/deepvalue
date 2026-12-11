@@ -4,7 +4,7 @@ const path = require("path");
 const BASE = process.argv[2] || "http://127.0.0.1:3102";
 const TICKERS = (process.argv[3] || "").split(",").filter(Boolean);
 const VIEWS = ["overview", "financials", "comps", "precedents", "dcf", "lbo", "memo"];
-const BAD_TEXT = /\bNaN\b|\bInfinity\b|\bundefined\b|\[object Object\]/;
+const BAD_TEXT = /\bNaN\b|\bInfinity\b(?! Property and Casualty)|\bundefined\b|\[object Object\]/;
 
 function findChrome() {
   if (process.env.CHROME_PATH) return process.env.CHROME_PATH;

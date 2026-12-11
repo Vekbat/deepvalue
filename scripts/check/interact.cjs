@@ -36,7 +36,7 @@ function log(name, ok, detail = "") { results.push({ name, ok, detail }); }
       await page.waitForTimeout(800);
       const rows = await page.locator("table tbody tr").count();
       const text = await page.evaluate(() => document.body.innerText);
-      const bad = /NaN|Infinity|undefined|\[object Object\]/.test(text);
+      const bad = /NaN|Infinity(?! Property and Casualty)|undefined|\[object Object\]/.test(text);
       const gone = (await page.getByRole("button", { name: /^Load \d+ real/ }).count()) === 0;
       log(`${t} library load`, rows > 0 && !bad && gone, `${label}; rows ${rows}; button hidden ${gone}; bad text ${bad}`);
       // CSV download
@@ -82,7 +82,7 @@ function log(name, ok, detail = "") { results.push({ name, ok, detail }); }
       await page.waitForTimeout(200);
     }
     const text = await page.evaluate(() => document.body.innerText);
-    log("HCA overview checkboxes", toggled > 0 && !/NaN|Infinity|undefined/.test(text), `${toggled} of ${n} toggled`);
+    log("HCA overview checkboxes", toggled > 0 && !/NaN|Infinity(?! Property and Casualty)|undefined/.test(text), `${toggled} of ${n} toggled`);
     await page.close();
   }
 
@@ -102,7 +102,7 @@ function log(name, ok, detail = "") { results.push({ name, ok, detail }); }
       if ((await b.isChecked()) !== before) toggled++;
     }
     const text = await page.evaluate(() => document.body.innerText);
-    log("AAPL comps checkboxes", n === 0 || (toggled > 0 && !/NaN|Infinity|undefined/.test(text)), `${toggled} of ${n} toggled`);
+    log("AAPL comps checkboxes", n === 0 || (toggled > 0 && !/NaN|Infinity(?! Property and Casualty)|undefined/.test(text)), `${toggled} of ${n} toggled`);
     await page.close();
   }
 
