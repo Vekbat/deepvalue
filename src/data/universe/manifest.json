@@ -1032,7 +1032,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.15x the share price: market value is 67x EBITDA against the DCF's 9.6x: the price holds growth beyond a five-year forecast fading to 2.5%."
+   "review": "The default DCF is 0.15x the share price: market value is 67x EBITDA against the DCF's 9.6x: the price holds growth beyond a five-year forecast fading to 2.5%. The headline ($119.23 a share) is 0.28x the share price on the comparables: the peers' median EV / EBITDA of 18.5x against the 67.1x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
    "ticker": "AME",
@@ -1389,7 +1389,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 3.78x the share price: market value is 3.1x EBITDA against the DCF's 9.6x: the price expects a decline the forecast does not."
+   "review": "The default DCF is 3.81x the share price: market value is 3.1x EBITDA against the DCF's 9.6x: the price expects a decline the forecast does not."
   },
   {
    "ticker": "APD",
@@ -1404,8 +1404,8 @@
    "capturedAt": "2026-12-09T11:23:26.574Z",
    "flags": [
     "net debt 10.6x EBITDA",
-    "terminal value 151.9% of EV",
-    "DCF 0.01x the share price"
+    "terminal value 665.7% of EV",
+    "DCF value per share -68.08"
    ],
    "gates": {
     "history": {
@@ -1430,7 +1430,7 @@
      "pass": true
     }
    },
-   "review": "Capex is above EBITDA in every projected year (6.4bn against 4.6bn in the first), so unlevered free cash flow is negative throughout. 2 more checks failed too."
+   "review": "Capex is above EBITDA in every projected year (6.4bn against 3.6bn in the first), so unlevered free cash flow is negative throughout. 2 more checks failed too. Knife-edge: a recurring charge's materiality floor (RECURRING_CHARGE_RULE, workspace/adjustments.ts) at 0.9 times moves the headline from $180.41 to $305.86 a share (+70%), so the classification it rests on is a close call."
   },
   {
    "ticker": "APH",
@@ -1587,7 +1587,7 @@
      "pass": true
     }
    },
-   "review": "The last twelve months include Electrical Distribution Systems, spun off on April 1, 2026 (Versigent): the 10-Q for the period to 2026-09-30 restates last year without it (revenue for the nine months to 2025-09-30 is 9.3bn there, against 15.2bn as first filed), but FY2025 is not restated until the next annual report, so last-twelve-months revenue of 20.6bn mixes the two bases. One more check failed too."
+   "review": "The last twelve months include Electrical Distribution Systems, spun off on April 1, 2026 (Versigent): the 10-Q for the period to 2026-09-30 restates last year without it (revenue for the nine months to 2025-09-30 is 9.3bn there, against 15.2bn as first filed), but FY2025 is not restated until the next annual report, so last-twelve-months revenue of 20.6bn mixes the two bases. One more check failed too. The headline ($292.70 a share) is 8.05x the share price on the comparables: the peers' median EV / EBITDA of 20.5x against the 3.6x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
    "ticker": "ARE",
@@ -1879,7 +1879,7 @@
      "pass": true
     }
    },
-   "review": "The terminal value is 140% of enterprise value: the projected years' cash flow is −431m in present value, so the whole value is the terminal year's. 2 more checks failed too."
+   "review": "The terminal value is 140% of enterprise value: the projected years' cash flow is −431m in present value, so the whole value is the terminal year's. 2 more checks failed too. The headline ($50.48 a share) is 0.13x the share price on the comparables: the peers' median EV / EBITDA of 27.8x against the 175.7x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
    "ticker": "AXP",
@@ -2009,7 +2009,7 @@
      "pass": true
     }
    },
-   "review": "Capex is above EBITDA in every projected year (3.0bn against 2.7bn in the first), so unlevered free cash flow is negative throughout. One more check failed too."
+   "review": "Capex is above EBITDA in every projected year (3.0bn against 2.7bn in the first), so unlevered free cash flow is negative throughout. One more check failed too. The headline ($19.34 a share) is 0.12x the share price on the comparables: the peers' median EV / EBITDA of 17.6x against the 64.0x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
    "ticker": "BAC",
@@ -2250,7 +2250,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.13x the share price: market value is 89x EBITDA against the DCF's 11x: the price holds growth beyond a five-year forecast fading to 2.5%."
+   "review": "The default DCF is 0.13x the share price: market value is 89x EBITDA against the DCF's 11x: the price holds growth beyond a five-year forecast fading to 2.5%. The headline ($44.28 a share) is 0.23x the share price on the comparables: the peers' median EV / EBITDA of 21.0x against the 89.4x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
    "ticker": "BEN",
@@ -2369,7 +2369,7 @@
    "sic": "2836",
    "group": "Biotechnology",
    "gicsSector": "Health Care",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2003-11-13",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T14:00:54.241Z",
@@ -2398,7 +2398,9 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "Knife-edge: a one-off year's margin gap (ONE_OFF_MARGIN_GAP, engines/shared/defaults.ts) at 0.9 times moves the headline from $197.69 to $273.71 a share (+38%), so the classification it rests on is a close call.",
+   "reviewKeepsLead": true
   },
   {
    "ticker": "BKNG",
@@ -4116,7 +4118,7 @@
    "capturedAt": "2026-12-09T11:23:30.775Z",
    "flags": [
     "operating-income-derived (FY2026)",
-    "DCF 0.19x the share price"
+    "DCF 0.18x the share price"
    ],
    "gates": {
     "history": {
@@ -4141,7 +4143,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.19x the share price: market value is 35x EBITDA against the DCF's 8.1x: the price holds growth beyond a five-year forecast fading to 2.5%."
+   "review": "The default DCF is 0.18x the share price: market value is 35x EBITDA against the DCF's 7.9x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "COIN",
@@ -4601,7 +4603,7 @@
      "pass": true
     }
    },
-   "review": "Unlevered free cash flow (670m) is above EBITDA (379m) in 2027: working capital releases 747m. 3 more checks failed too."
+   "review": "Unlevered free cash flow (670m) is above EBITDA (379m) in 2027: working capital releases 747m. 3 more checks failed too. The headline ($31.10 a share) is 0.12x the share price on the comparables: the peers' median EV / EBITDA of 94.3x against the 895.8x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
    "ticker": "CSCO",
@@ -5091,7 +5093,7 @@
      "pass": true
     }
    },
-   "review": "Unlevered free cash flow (305m) is above EBITDA (136m) in 2026: working capital releases 248m. 2 more checks failed too."
+   "review": "Unlevered free cash flow (305m) is above EBITDA (136m) in 2026: working capital releases 248m. 2 more checks failed too. The headline ($38.92 a share) is 0.21x the share price on the comparables: the peers' median EV / EBITDA of 94.3x against the 614.4x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
    "ticker": "DE",
@@ -5583,7 +5585,7 @@
    "flags": [
     "net debt 12.1x EBITDA",
     "operating-income-derived (FY2025)",
-    "DCF 0.11x the share price"
+    "DCF 0.18x the share price"
    ],
    "gates": {
     "history": {
@@ -5608,7 +5610,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.11x the share price: unlevered free cash flow is 33% of EBITDA over the forecast, capex taking 60%."
+   "review": "The default DCF is 0.18x the share price: unlevered free cash flow is 34% of EBITDA over the forecast, capex taking 58%."
   },
   {
    "ticker": "DPZ",
@@ -6189,7 +6191,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.23x the share price: market value is 25x EBITDA against the DCF's 7.8x: the price holds growth beyond a five-year forecast fading to 2.5%."
+   "review": "The default DCF is 0.25x the share price: market value is 25x EBITDA against the DCF's 7.9x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "ELV",
@@ -6760,7 +6762,7 @@
    "sic": "1311",
    "group": "Oil & Gas Exploration & Production",
    "gicsSector": "Energy",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2025-03-24",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T11:23:45.353Z",
@@ -6789,7 +6791,9 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "Knife-edge: the charges added back to EBITDA at 95% moves the headline from $34.44 to $19.96 a share (-42%), so the classification it rests on is a close call.",
+   "reviewKeepsLead": true
   },
   {
    "ticker": "EXPD",
@@ -7938,7 +7942,7 @@
    "capturedAt": "2026-12-09T11:23:49.579Z",
    "flags": [
     "tax rate -72.5%",
-    "DCF 0.16x the share price"
+    "DCF 0.17x the share price"
    ],
    "gates": {
     "history": {
@@ -7963,7 +7967,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.16x the share price: market value is 53x EBITDA against the DCF's 5.0x: the price holds growth beyond a five-year forecast fading to 2.5%."
+   "review": "The default DCF is 0.17x the share price: market value is 53x EBITDA against the DCF's 5.8x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "GILD",
@@ -8490,7 +8494,7 @@
    "sic": "3944",
    "group": "Leisure Products",
    "gicsSector": "Consumer Discretionary",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1984-09-30",
    "fiscalYearEnd": "1227",
    "capturedAt": "2026-12-09T11:23:50.008Z",
@@ -8519,7 +8523,9 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "Knife-edge: the charges added back to EBITDA at 95% moves the headline from $52.18 to $42.45 a share (-19%), so the classification it rests on is a close call.",
+   "reviewKeepsLead": true
   },
   {
    "ticker": "HBAN",
@@ -9574,7 +9580,7 @@
    "capturedAt": "2026-12-09T11:23:51.062Z",
    "flags": [
     "tax rate 98.3%",
-    "DCF value per share -10.77"
+    "DCF value per share -8.47"
    ],
    "gates": {
     "history": {
@@ -9599,7 +9605,7 @@
      "pass": true
     }
    },
-   "review": "The last twelve months' EBITDA margin of 29.1% (17,422m on revenue of 59,892m) is 1.5x the five fiscal years' median of 18.9%, 31% in the quarter to 2026-06-27 alone: a one-off gain the filings did not tag, kept out of the starting margin. 2 more checks failed too."
+   "review": "Capex is above EBITDA in every projected year (20.9bn against 12.7bn in the first), so unlevered free cash flow is negative throughout. One more check failed too."
   },
   {
    "ticker": "INTU",
@@ -9705,7 +9711,7 @@
    "flags": [
     "EBITDA not positive",
     "operating-income-derived (FY2025)",
-    "DCF value per share -0.30"
+    "DCF 0.12x the share price"
    ],
    "gates": {
     "history": {
@@ -9730,7 +9736,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF gives no positive value for the shares: net debt and other claims of 9.2bn exceed the DCF's enterprise value of 9.0bn."
+   "review": "The default DCF is 0.12x the share price: unlevered free cash flow is 33% of EBITDA over the forecast, capex taking 61%."
   },
   {
    "ticker": "IQV",
@@ -11004,7 +11010,9 @@
    "addedToIndex": "2026-03-23",
    "fiscalYearEnd": "0627",
    "capturedAt": "2026-12-09T10:21:52.061Z",
-   "flags": [],
+   "flags": [
+    "DCF 0.03x the share price"
+   ],
    "gates": {
     "history": {
      "pass": true
@@ -11028,7 +11036,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.24x the share price: market value is 44x EBITDA against the DCF's 10x: the price holds growth beyond a five-year forecast fading to 2.5%."
+   "review": "The default DCF is 0.03x the share price: the forecast's EBITDA margin falls from 30.8% over the last twelve months to 7.9% by year 5, the average of earlier years."
   },
   {
    "ticker": "LLY",
@@ -11879,7 +11887,7 @@
    "sic": "7011",
    "group": "Casinos & Gaming",
    "gicsSector": "Consumer Discretionary",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2017-07-26",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T11:23:56.161Z",
@@ -11908,7 +11916,9 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "Knife-edge: the charges added back to EBITDA at 95% moves the headline from $96.20 to $135.46 a share (+41%), so the classification it rests on is a close call.",
+   "reviewKeepsLead": true
   },
   {
    "ticker": "MKC",
@@ -12354,7 +12364,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.21x the share price: market value is 42x EBITDA against the DCF's 9.0x: the price holds growth beyond a five-year forecast fading to 2.5%."
+   "review": "The default DCF is 0.22x the share price: market value is 42x EBITDA against the DCF's 9.2x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "MS",
@@ -12687,7 +12697,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.28x the share price: unlevered free cash flow is 5% of EBITDA over the forecast, capex taking 92%."
+   "review": "The default DCF is 0.28x the share price: unlevered free cash flow is 5% of EBITDA over the forecast, capex taking 92%. The headline ($57.21 a share) is 3.15x the share price on the comparables: the peers' median EV / EBITDA of 15.4x against the 8.7x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
    "ticker": "NDAQ",
@@ -12810,7 +12820,7 @@
    "sic": "1040",
    "group": "Gold",
    "gicsSector": "Materials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1969-06-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T11:23:57.867Z",
@@ -12839,7 +12849,9 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "Knife-edge: a one-off year's margin gap (ONE_OFF_MARGIN_GAP, engines/shared/defaults.ts) at 0.9 times moves the headline from $56.82 to $106.35 a share (+87%), so the classification it rests on is a close call.",
+   "reviewKeepsLead": true
   },
   {
    "ticker": "NFLX",
@@ -13198,7 +13210,7 @@
    "sic": "3312",
    "group": "Steel",
    "gicsSector": "Materials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1985-04-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:04.587Z",
@@ -13228,7 +13240,9 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "Knife-edge: a one-off year's margin gap (ONE_OFF_MARGIN_GAP, engines/shared/defaults.ts) at 0.9 times moves the headline from $165.92 to $272.23 a share (+64%), so the classification it rests on is a close call.",
+   "reviewKeepsLead": true
   },
   {
    "ticker": "NVDA",
@@ -13545,7 +13559,7 @@
      "pass": true
     }
    },
-   "review": "Unlevered free cash flow (664m) is above EBITDA (475m) in 2027: working capital releases 297m. One more check failed too."
+   "review": "Unlevered free cash flow (667m) is above EBITDA (480m) in 2027: working capital releases 297m. One more check failed too."
   },
   {
    "ticker": "OMC",
@@ -13634,7 +13648,7 @@
    "capturedAt": "2026-12-09T07:26:05.155Z",
    "flags": [
     "capex 82.6% of revenue",
-    "terminal value 103.0% of EV"
+    "terminal value 103.1% of EV"
    ],
    "gates": {
     "history": {
@@ -13659,7 +13673,7 @@
      "pass": true
     }
    },
-   "review": "The terminal value is 103% of enterprise value: the projected years' cash flow is −7.3bn in present value, so the whole value is the terminal year's."
+   "review": "The terminal value is 103% of enterprise value: the projected years' cash flow is −7.5bn in present value, so the whole value is the terminal year's."
   },
   {
    "ticker": "ORLY",
@@ -13809,7 +13823,7 @@
      "pass": true
     }
    },
-   "review": "Unlevered free cash flow is negative in every projected year (−34m in the first): capex, tax and working capital take more than EBITDA of 437m. 2 more checks failed too."
+   "review": "Unlevered free cash flow is negative in every projected year (−34m in the first): capex, tax and working capital take more than EBITDA of 437m. 2 more checks failed too. The headline ($13.18 a share) is 0.12x the share price on the comparables: the peers' median EV / EBITDA of 10.4x against the 96.6x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
    "ticker": "PANW",
@@ -13848,7 +13862,7 @@
      "pass": true
     }
    },
-   "review": "Unlevered free cash flow (2.0bn) is above EBITDA (1.9bn) in 2027: working capital releases 818m. 2 more checks failed too."
+   "review": "Unlevered free cash flow (2.0bn) is above EBITDA (1.9bn) in 2027: working capital releases 818m. 2 more checks failed too. The headline ($100.85 a share) is 0.21x the share price on the comparables: the peers' median EV / EBITDA of 47.4x against the 238.0x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
    "ticker": "PAYX",
@@ -14419,7 +14433,7 @@
      "pass": true
     }
    },
-   "review": "Market value is 137x EBITDA over the last twelve months, outside the 2x to 100x a correct EBITDA, debt and share count give. One more check failed too."
+   "review": "Market value is 137x EBITDA over the last twelve months, outside the 2x to 100x a correct EBITDA, debt and share count give. One more check failed too. The headline ($47.03 a share) is 0.26x the share price on the comparables: the peers' median EV / EBITDA of 32.6x against the 137.0x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
    "ticker": "PM",
@@ -14595,7 +14609,7 @@
    "sic": "3841",
    "group": "Health Care Equipment",
    "gicsSector": "Health Care",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2023-03-15",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:07.787Z",
@@ -14622,7 +14636,9 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "Knife-edge: a cyclical peak's fall within the cycle (CYCLE_FALL_SHARE) at 0.9 times moves the headline from $118.59 to $82.84 a share (-30%), so the classification it rests on is a close call.",
+   "reviewKeepsLead": true
   },
   {
    "ticker": "PPG",
@@ -15907,7 +15923,7 @@
    "sic": "4833",
    "group": "Movies & Entertainment",
    "gicsSector": "Communication Services",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "1994-09-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:09.209Z",
@@ -15937,7 +15953,9 @@
      "pass": true
     }
    },
-   "note": "Skydance acquired Paramount Global on August 7, 2025. Its 2025 is Paramount Global's figures to August 6 plus Paramount Skydance's from August 7, both as its 10-K prints them; its years before are Paramount Global's."
+   "note": "Skydance acquired Paramount Global on August 7, 2025. Its 2025 is Paramount Global's figures to August 6 plus Paramount Skydance's from August 7, both as its 10-K prints them; its years before are Paramount Global's.",
+   "review": "Knife-edge: the charges added back to EBITDA at 105% moves the headline from $3.17 to $6.91 a share (+118%), so the classification it rests on is a close call.",
+   "reviewKeepsLead": true
   },
   {
    "ticker": "SLB",
@@ -16012,7 +16030,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 3.09x the share price: market value is 2.6x EBITDA against the DCF's 9.2x: the price expects a decline the forecast does not."
+   "review": "The default DCF is 3.09x the share price: market value is 2.6x EBITDA against the DCF's 9.2x: the price expects a decline the forecast does not. The headline ($112.89 a share) is 5.05x the share price on the comparables: the peers' median EV / EBITDA of 15.3x against the 2.6x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
    "ticker": "SN",
@@ -16207,7 +16225,7 @@
    "sic": "3841",
    "group": "Health Care Technology",
    "gicsSector": "Health Care",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2024-04-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T11:24:02.137Z",
@@ -16234,7 +16252,9 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "Knife-edge: a one-off year's margin gap (ONE_OFF_MARGIN_GAP, engines/shared/defaults.ts) at 1.1 times moves the headline from $111.87 to $77.88 a share (-30%), so the classification it rests on is a close call.",
+   "reviewKeepsLead": true
   },
   {
    "ticker": "SPG",
@@ -16415,7 +16435,7 @@
    "sic": "3312",
    "group": "Steel",
    "gicsSector": "Materials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2022-12-22",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:10.062Z",
@@ -16442,7 +16462,9 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "Knife-edge: a one-off year's margin gap (ONE_OFF_MARGIN_GAP, engines/shared/defaults.ts) at 0.9 times moves the headline from $145.04 to $226.48 a share (+56%), so the classification it rests on is a close call.",
+   "reviewKeepsLead": true
   },
   {
    "ticker": "STT",
@@ -17533,7 +17555,7 @@
      "pass": true
     }
    },
-   "review": "The terminal value is 105% of enterprise value: the projected years' cash flow is −3.4bn in present value, so the whole value is the terminal year's. 2 more checks failed too."
+   "review": "The terminal value is 105% of enterprise value: the projected years' cash flow is −3.4bn in present value, so the whole value is the terminal year's. 2 more checks failed too. The headline ($35.07 a share) is 0.10x the share price on the comparables: the peers' median EV / EBITDA of 10.8x against the 147.6x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
    "ticker": "TSN",
@@ -17644,7 +17666,7 @@
      "pass": true
     }
    },
-   "review": "Unlevered free cash flow (613m) is above EBITDA (582m) in 2027: tax is a credit of 125m and working capital releases 92m. 2 more checks failed too."
+   "review": "Unlevered free cash flow (623m) is above EBITDA (594m) in 2027: tax is a credit of 123m and working capital releases 92m. 2 more checks failed too. The headline ($-1.18 a share) gives no positive value for the shares on the comparables: the peers' median EV / EBITDA of 16.1x against the 1163.5x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
    "ticker": "TWLO",
@@ -17653,11 +17675,13 @@
    "sic": "7372",
    "group": "Systems Software",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2026-10-06",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T11:24:05.415Z",
-   "flags": [],
+   "flags": [
+    "DCF 0.16x the share price"
+   ],
    "gates": {
     "history": {
      "pass": true
@@ -17680,7 +17704,8 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "Unlevered free cash flow (259m) is above EBITDA (229m) in 2030: tax is a credit of 58m. One more check failed too."
   },
   {
    "ticker": "TXN",
@@ -18328,7 +18353,7 @@
    "sic": "2911",
    "group": "Oil & Gas Refining & Marketing",
    "gicsSector": "Energy",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2002-12-20",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:14.926Z",
@@ -18355,7 +18380,9 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "review": "Knife-edge: a commodity spike's EBITDA multiple (COMMODITY_SPIKE_MULTIPLE) at 1.1 times moves the headline from $333.89 to $420.66 a share (+26%), so the classification it rests on is a close call.",
+   "reviewKeepsLead": true
   },
   {
    "ticker": "VLTO",
@@ -19638,7 +19665,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.23x the share price: market value is 29x EBITDA against the DCF's 5.4x: the price holds growth beyond a five-year forecast fading to 2.5%."
+   "review": "The default DCF is 0.23x the share price: market value is 29x EBITDA against the DCF's 5.4x: the price holds growth beyond a five-year forecast fading to 2.5%. The headline ($21.92 a share) is 0.28x the share price on the comparables: the peers' median EV / EBITDA of 7.1x against the 28.7x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
    "ticker": "YUM",
