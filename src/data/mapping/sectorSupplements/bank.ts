@@ -750,3 +750,42 @@ export const STATED_CET1_REQUIREMENTS: StatedRequirement[] = [
     quote: "CET1 4.5 % NA 6.5 % 7.0 % [...] Reflects an SCB requirement of 2.5%",
   },
 ];
+
+/** A deferred tax liability on goodwill and intangibles a filing states in its text but does not tag. */
+export interface StatedDeferredTax {
+  ticker: string;
+  /** The balance sheet date it is at. */
+  asOf: string;
+  /** Deferred tax liability on tax-deductible goodwill and on intangible assets, dollars. */
+  value: number;
+  /** The company's own tangible common equity and ROTCE for the year ending then, as it states them, where it does. */
+  ownTangibleCommonEquity: number | null;
+  ownRotce: number | null;
+  form: "10-K";
+  filed: string;
+  accession: string;
+  /** The filing's own words on its definition, as they appear in its text (whitespace collapsed). */
+  quote: string;
+}
+
+const BNY_DEFERRED_TAX = {
+  ticker: "BNY",
+  form: "10-K" as const,
+  filed: "2026-02-25",
+  accession: "0001390777-26-000033",
+  quote: "Return on tangible common shareholders' equity and tangible book value per common share, both Non-GAAP measures, exclude goodwill and intangible assets, net of deferred tax liabilities.",
+};
+
+/**
+ * Deferred tax on goodwill and intangibles that a bank's own tangible common equity adds back, stated in its 10-K's
+ * reconciliation and not tagged: the bank spec shows the company's definition of TCE and ROTCE beside its own (which stays
+ * the model's basis). BNY's annual report (exhibit 13 of the 10-K, "Book value and tangible book value per common share
+ * reconciliation"): "Add: Deferred tax liability – tax deductible goodwill 1,227 1,221 1,205; Deferred tax liability –
+ * intangible assets 662 665 657" at the 2025, 2024 and 2023 year ends, giving tangible common shareholders' equity of
+ * 21,777m, 19,412m and 19,174m; ROTCE (on earnings before the amortisation of intangibles) 26.1%, 22.8% and 16.8%.
+ */
+export const STATED_DEFERRED_TAX: StatedDeferredTax[] = [
+  { ...BNY_DEFERRED_TAX, asOf: "2023-12-31", value: 1_862e6, ownTangibleCommonEquity: 19_174e6, ownRotce: 0.168 },
+  { ...BNY_DEFERRED_TAX, asOf: "2024-12-31", value: 1_886e6, ownTangibleCommonEquity: 19_412e6, ownRotce: 0.228 },
+  { ...BNY_DEFERRED_TAX, asOf: "2025-12-31", value: 1_889e6, ownTangibleCommonEquity: 21_777e6, ownRotce: 0.261 },
+];

@@ -45,7 +45,7 @@ import {
   type ValueGrid,
 } from "@/engines/equity";
 import type { ValuationRange } from "@/engines/football/engine";
-import { CARD_BALANCES, STATED_CET1_REQUIREMENTS } from "@/data/mapping/sectorSupplements/bank";
+import { CARD_BALANCES, STATED_CET1_REQUIREMENTS, STATED_DEFERRED_TAX, type StatedDeferredTax } from "@/data/mapping/sectorSupplements/bank";
 import { figureSource } from "@/workspace/tables/statements";
 import { costOfEquity as capm } from "./shared";
 import type { KindCheck, KindContext, KindDefaults, KindFilingFigure, KindHeadline, KindMemoFact, KindMultiple, KindShareFigures, KindSpec } from "./types";
@@ -246,6 +246,18 @@ export interface BankPeriodFigures {
   goodwillAndIntangibles: number | null;
 }
 
+export interface WithDeferredTax {
+  /** The deferred tax liability on goodwill and intangibles at the latest date, and at the opening one where known. */
+  deferredTax: number;
+  openingDeferredTax: number | null;
+  tangibleCommonEquity: number;
+  rotce: number | null;
+  /** Where the deferred tax comes from: its tag, or the 10-K's reconciliation with the company's words. */
+  source: string;
+  /** The company's own figures for the last year it states them, where it does (BNY). */
+  stated: { asOf: string; tangibleCommonEquity: number | null; rotce: number | null } | null;
+}
+
 export interface BankFigures {
   /** The period the value starts from: the last twelve months where filed, else the last fiscal year. */
   latest: { date: string; label: string; isLtm: boolean };
@@ -271,6 +283,11 @@ export interface BankFigures {
   /** ROE on average common equity, latest twelve months. */
   roe: ReturnOnBook;
   starting: StartingReturn;
+  /**
+   * Tangible common equity and ROTCE with the deferred tax liability on goodwill and intangibles added back, as many banks'
+   * own definitions do; shown beside the model's, which stays its basis. Null where the filings neither tag nor state it.
+   */
+  withDeferredTax: WithDeferredTax | null;
   /**
    * Fiscal years among the last three left out of the starting return's median because tangible common equity rose by
    * more than a third in them (an acquisition), with the rise; and whether that left too few years, so the latest stands alone.
@@ -390,6 +407,29 @@ function requirementOf(company: CompanyFinancials, latest: BankStatement): { req
   };
 }
 
+/**
+ * The deferred tax on goodwill and intangibles at a date: the period's own line (tagged, or carried from the annual
+ * report), else the latest a 10-K states at or before the date (STATED_DEFERRED_TAX).
+ */
+function deferredTaxAt(ticker: string, statement: SectorStatement<"bank"> | null, annual: SectorStatement<"bank">[]): { value: number; source: string; stated: StatedDeferredTax | null } | null {
+  if (!statement) return null;
+  const line = v(statement.deferredTaxOnIntangibles);
+  if (line !== null) {
+    const how = statement.deferredTaxOnIntangibles!.source;
+    return { value: line, source: how.kind === "reported" ? `tagged in its filings (${how.tag})` : how.kind === "derived" ? how.formula : "from its filings", stated: null };
+  }
+  // A quarter that does not tag it: the latest annual report's at or before the date.
+  const year = annual.filter((y) => y.date <= statement.date && v(y.deferredTaxOnIntangibles) !== null).at(-1);
+  if (year) return { value: v(year.deferredTaxOnIntangibles)!, source: `as at ${year.date}, from the annual report; the quarterly filing does not state it`, stated: null };
+  const stated = STATED_DEFERRED_TAX.filter((r) => r.ticker === ticker && r.asOf <= statement.date).sort((a, b) => a.asOf.localeCompare(b.asOf)).at(-1);
+  if (!stated) return null;
+  return {
+    value: stated.value,
+    source: `stated in its ${stated.form} filed ${stated.filed} (${stated.accession}), not tagged, at ${stated.asOf}${stated.asOf === statement.date ? "" : ", the latest it states"}; "${stated.quote}"`,
+    stated,
+  };
+}
+
 export function bankFigures(company: CompanyFinancials): BankFigures | null {
   const block = sectorOf(company.sector, "bank");
   if (!block) return null;
@@ -423,6 +463,24 @@ export function bankFigures(company: CompanyFinancials): BankFigures | null {
   const kept = measured.filter((y) => !startingExcluded.some((x) => x.fiscalYear === y.fiscalYear));
   const startingLatestAlone = startingExcluded.length > 0 && kept.length < 2 && rotce.returnOnBook !== null;
   const starting = startingReturnOf(rotce.returnOnBook, startingLatestAlone ? [] : kept.map((y) => y.returnOnBook), STARTING_YEARS);
+
+  // The company's definition beside the model's: the deferred tax on goodwill and intangibles added back.
+  const deferred = deferredTaxAt(company.identity.ticker.toUpperCase(), latestStatement, block.annual);
+  const openingDeferred = deferredTaxAt(company.identity.ticker.toUpperCase(), opening, block.annual);
+  let withDeferredTax: WithDeferredTax | null = null;
+  if (deferred && rotce.closingBook !== null) {
+    const closing = rotce.closingBook + deferred.value;
+    const openingBook = rotce.basis === "average" && rotce.openingBook !== null && openingDeferred ? rotce.openingBook + openingDeferred.value : null;
+    const average = openingBook !== null ? (openingBook + closing) / 2 : rotce.basis === "closing" ? closing : null;
+    withDeferredTax = {
+      deferredTax: deferred.value,
+      openingDeferredTax: openingDeferred?.value ?? null,
+      tangibleCommonEquity: closing,
+      rotce: rotce.earnings !== null && average !== null && average > 0 ? rotce.earnings / average : null,
+      source: deferred.source,
+      stated: deferred.stated ? { asOf: deferred.stated.asOf, tangibleCommonEquity: deferred.stated.ownTangibleCommonEquity, rotce: deferred.stated.ownRotce } : null,
+    };
+  }
 
   const base = baseIncomeAt(company, latestStatement.date, isLtm);
   const sheet = company.ltm.balanceSheet?.date === latestStatement.date ? company.ltm.balanceSheet : (company.annual.balanceSheets.find((s) => s.date === latestStatement.date) ?? null);
@@ -463,6 +521,7 @@ export function bankFigures(company: CompanyFinancials): BankFigures | null {
     rotceYears,
     roe,
     starting,
+    withDeferredTax,
     startingExcluded,
     startingLatestAlone,
     netInterestIncome: nii,

@@ -117,6 +117,7 @@
       "years": 3,
       "value": 0.20466505965780213
     },
+    "withDeferredTax": null,
     "startingExcluded": [],
     "startingLatestAlone": false,
     "netInterestIncome": 95443000000,

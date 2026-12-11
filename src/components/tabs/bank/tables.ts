@@ -188,6 +188,41 @@ export function bankLinesTable(company: CompanyFinancials, view: PeriodView): { 
 // ── Overview: the key bank figures ───────────────────────────────────────────
 
 /** The figures a bank is read on, for the latest period: book, returns, capital, efficiency and credit, and the market. */
+/**
+ * Tangible common equity and ROTCE with the deferred tax on goodwill and intangibles added back, beside the model's own,
+ * where the filings tag or state that deferred tax; with the company's own stated figures where it gives them.
+ */
+function withDeferredTaxRows(f: NonNullable<BankResults["figures"]>, ticker: string): SheetRow[] {
+  const d = f.withDeferredTax;
+  if (!d) return [];
+  const own = d.stated;
+  const whose = own ? `${ticker}'s own definition` : "the add-back many banks' own definitions make";
+  const added = `Deferred tax liability on goodwill and intangibles of ${(d.deferredTax / MILLION).toLocaleString("en-US", { maximumFractionDigits: 0 })}m, ${d.source}`;
+  const statedTce = own?.tangibleCommonEquity != null ? ` ${ticker} states ${(own.tangibleCommonEquity / MILLION).toLocaleString("en-US", { maximumFractionDigits: 0 })}m at ${own.asOf}.` : "";
+  const statedRotce = own?.rotce != null ? ` ${ticker} states ${percent(own.rotce)} for the year to ${own.asOf}, on earnings before the amortisation of intangibles.` : "";
+  return [
+    {
+      key: "tceWithDeferredTax",
+      label: "Tangible common equity, deferred tax added back",
+      cells: [derivedCell(d.tangibleCommonEquity / MILLION, "millions", `Tangible common equity + the deferred tax on goodwill and intangibles, ${whose}; shown beside the model's, which stays its basis. ${added}.${statedTce}`, 0)],
+    },
+    {
+      key: "rotceWithDeferredTax",
+      label: "ROTCE, deferred tax added back",
+      cells: [
+        derivedCell(
+          d.rotce,
+          "percent",
+          `Net income to common ÷ average tangible common equity with the deferred tax on goodwill and intangibles added back, ${whose}; the model uses the ROTCE above.${statedRotce}`,
+          1,
+          undefined,
+          "The deferred tax at the opening date is not filed, so the return on the average cannot be measured.",
+        ),
+      ],
+    },
+  ];
+}
+
 export function keyFigureRows(results: BankResults, company: CompanyFinancials, quote: MarketQuote | null): SheetRow[] {
   const f = results.figures;
   const s = latestStatement(company);
@@ -224,6 +259,7 @@ export function keyFigureRows(results: BankResults, company: CompanyFinancials, 
         ),
       ],
     },
+    ...withDeferredTaxRows(f, results.ticker),
     { key: "roe", label: "Return on common equity", cells: [derivedCell(f.roe.returnOnBook, "percent", "Net income to common ÷ average common equity.", 1)] },
     {
       key: "nim",

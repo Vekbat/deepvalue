@@ -425,3 +425,24 @@ describe("Interactive Brokers' tangible book: Class A only", () => {
     expect(run(jpmCompany(), quote, bare()).defaults.notes.some((n) => n.startsWith("Class A only"))).toBe(false);
   });
 });
+
+describe("tangible common equity with the deferred tax added back, beside the model's", () => {
+  it("adds BNY's stated deferred tax on goodwill and intangibles to its TCE and ROTCE, and keeps the model on its own", () => {
+    // JPM's filings under BNY's name: the stated 1,889m (2025-12-31) and 1,886m (2024-12-31) apply by date.
+    const company = jpmCompany();
+    company.identity = { ...company.identity, ticker: "BNY" };
+    const { results } = run(company, quote, bare("BNY", "Asset Management & Custody Banks"));
+    const f = results.figures!;
+    const d = f.withDeferredTax!;
+    expect(d.deferredTax).toBe(1_889e6);
+    expect(d.tangibleCommonEquity).toBe(f.tangibleCommonEquity! + 1_889e6);
+    expect(d.rotce!).toBeLessThan(f.rotce.returnOnBook!);
+    expect(d.source).toContain('"Return on tangible common shareholders\' equity and tangible book value per common share, both Non-GAAP measures, exclude goodwill');
+    expect(d.stated).toEqual({ asOf: "2025-12-31", tangibleCommonEquity: 21_777e6, rotce: 0.261 });
+    expect(results.inputs!.book + results.inputs!.excessCapital).toBe(f.tangibleCommonEquity);
+  });
+
+  it("shows nothing where the filings neither tag nor state it", () => {
+    expect(run(jpmCompany(), quote, bare()).results.figures!.withDeferredTax).toBeNull();
+  });
+});

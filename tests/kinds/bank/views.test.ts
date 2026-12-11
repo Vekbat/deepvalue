@@ -93,6 +93,18 @@ describe("every bank's tables", () => {
 });
 
 describe("the key figures", () => {
+  it("show BNY's TCE and ROTCE with the deferred tax added back beside the model's, with its own stated figures", () => {
+    const bny = cases.find((c) => c.ticker === "BNY")!;
+    const rows = keyFigureRows(bny.results, bny.snapshot.financials, bny.snapshot.quote);
+    const rotce = rows.find((row) => row.key === "rotceWithDeferredTax")!.cells![0]!;
+    expect(rotce.value).toBeCloseTo(bny.results.figures!.withDeferredTax!.rotce!, 12);
+    expect(rotce.value!).toBeLessThan(bny.results.figures!.rotce.returnOnBook!);
+    expect(rotce.source.kind === "derived" && rotce.source.formula).toContain("BNY's own definition; the model uses the ROTCE above. BNY states 26.1% for the year to 2025-12-31");
+    expect(rows.find((row) => row.key === "tceWithDeferredTax")!.cells![0]!.value).toBeCloseTo((bny.results.figures!.tangibleCommonEquity! + 1_889e6) / 1e6, 6);
+    // A bank whose filings neither tag nor state the deferred tax shows neither row.
+    expect(keyFigureRows(jpm.results, jpm.snapshot.financials, jpm.snapshot.quote).some((row) => row.key === "rotceWithDeferredTax")).toBe(false);
+  });
+
   it("open JPM's tangible book per share on its formula and terms, and its CET1 against the requirement", () => {
     const rows = keyFigureRows(jpm.results, jpm.snapshot.financials, jpm.snapshot.quote);
     const tbv = rows.find((row) => row.key === "tbvps")!.cells![0]!;
