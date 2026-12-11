@@ -233,7 +233,18 @@ export function keyFigureRows(results: InsurerResults, company: CompanyFinancial
       key: "medianReturn",
       label: `${BASIS_WORDS[basis].roe}, median of the last ${results.starting?.years ?? 0} fiscal years`,
       style: "ratio",
-      cells: [derivedCell(results.starting?.median, "percent", `The median of the last fiscal years' ${BASIS_WORDS[basis].roe}: the starting return the excess return uses.`, 1, undefined, "No fiscal year's return can be measured.")],
+      cells: [
+        derivedCell(
+          results.starting?.median,
+          "percent",
+          results.starting?.method === "normalised"
+            ? `The median of the last fiscal years' ${BASIS_WORDS[basis].roe}, shown beside the starting return: the latest earnings with underwriting at the median combined ratio.`
+            : `The median of the last fiscal years' ${BASIS_WORDS[basis].roe}: the starting return the excess return uses.`,
+          1,
+          undefined,
+          "No fiscal year's return can be measured.",
+        ),
+      ],
     },
   ];
   const year = results.underwriting.latest;

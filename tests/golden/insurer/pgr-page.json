@@ -1,9 +1,9 @@
 {
   "headline": {
-    "perShare": 118.06172563322647,
+    "perShare": 111.76183153333596,
     "method": "excess return on book value",
-    "low": 94.43372373672423,
-    "high": 152.83477622210006
+    "low": 88.35258766400034,
+    "high": 146.303457179418
   },
   "football": [
     {
@@ -20,16 +20,16 @@
       "method": "dcf",
       "label": "Excess return on book",
       "basis": "Cost of equity 9.4% and terminal ROE 11.4%, to 7.4% and 15.4%",
-      "low": 94.43372373672423,
-      "mid": 118.06172563322647,
-      "high": 152.83477622210006
+      "low": 88.35258766400034,
+      "mid": 111.76183153333596,
+      "high": 146.303457179418
     }
   ],
   "checks": [
     {
       "id": "valueToPrice",
       "ok": false,
-      "message": "The default value is 0.49x the share price, outside 0.5x to 2x: the default ROE of 22.0% fading to 13.4% against the 30.4% the price implies at a 8.4% cost of equity."
+      "message": "The default value is 0.47x the share price, outside 0.5x to 2x: the default ROE of 19.7% fading to 13.4% against the 30.4% the price implies at a 8.4% cost of equity."
     },
     {
       "id": "book",
@@ -66,7 +66,7 @@
     {
       "group": "Valuation",
       "label": "Value per share",
-      "value": "$118.06 ($94.43 to $152.83)",
+      "value": "$111.76 ($88.35 to $146.30)",
       "source": {
         "kind": "model",
         "formula": "Excess return on book value, at the settings shown"
@@ -166,7 +166,7 @@
     {
       "group": "Assumptions",
       "label": "Starting and terminal ROE",
-      "value": "22.0% to 13.4% by year 10"
+      "value": "19.7% to 13.4% by year 10"
     },
     {
       "group": "Valuation",

@@ -156,17 +156,28 @@ describe("PGR default settings, each from runbook section 9", () => {
     expect(s.costOfEquity).toBeCloseTo(0.0501 + 0.8 * 0.0423, 12);
   });
 
-  it("starts at the five-year median ROE, 2023's 22.0%, with 2025's 40.4% shown beside it, not averaged in", () => {
-    // Sorted: 4.2%, 18.7%, 22.0%, 37.3%, 40.4%.
+  it("starts at 2025's earnings with underwriting at the five-year median combined ratio: 19.7%, the median 22.0% and 2025's 40.4% beside it", () => {
+    // Sorted: 4.2%, 18.7%, 22.0%, 37.3%, 40.4%: the plain median is 2023's 22.0%, shown beside the starting return.
     expect(results.starting!.median).toBeCloseTo(r2023, 12);
     expect(results.starting!.years).toBe(5);
     expect(results.starting!.latest).toBeCloseTo(figures.roe.returnOnBook!, 12);
-    expect(s.startingReturn).toBeCloseTo(r2023, 12);
+    // A P&C insurer: 11,308 + (87.4% − 96.4%) × 81,661 × (1 − 21%) = 11,308 − 5,806 = 5,502, on the average of 2024's
+    // 25,591 and 2025's 30,323 of common equity (27,957): 19.7%. Investment income stays at 2025's.
+    const cr2025 = derivedCombinedRatio(year(2025));
+    const median = derivedCombinedRatio(year(2023));
+    const earnings = 11_308 + (cr2025 - median) * 81_661 * (1 - 0.21);
+    expect(earnings.toFixed(0)).toBe("5502");
+    expect(results.starting!.normalised).toMatchObject({ earnings: 11_308 * M, premiumsEarned: 81_661 * M, averageBook: 27_957 * M, taxRate: 0.21, medianYears: 5 });
+    expect(results.starting!.normalised!.combinedRatio).toBeCloseTo(cr2025, 12);
+    expect(results.starting!.normalised!.medianCombinedRatio).toBeCloseTo(median, 12);
+    expect(results.starting!.method).toBe("normalised");
+    expect(s.startingReturn).toBeCloseTo(earnings / 27_957, 12);
+    expect(s.startingReturn.toFixed(4)).toBe("0.1968");
   });
 
-  it("caps the terminal ROE at the cost of equity plus five points (half the gap would be 15.2%)", () => {
+  it("caps the terminal ROE at the cost of equity plus five points (half the gap would be 14.0%)", () => {
     const half = s.costOfEquity + 0.5 * (s.startingReturn - s.costOfEquity);
-    expect(half.toFixed(4)).toBe("0.1518");
+    expect(half.toFixed(4)).toBe("0.1404");
     expect(s.terminalReturn).toBeCloseTo(s.costOfEquity + 0.05, 12);
     expect([s.holdYears, s.fadeEndYear, s.growth, s.terminalGrowth]).toEqual([5, 10, 0.025, 0.025]);
   });
@@ -183,7 +194,10 @@ describe("PGR default settings, each from runbook section 9", () => {
     expect(defaults.notes.length).toBe(6);
     expect(Object.keys(defaults.fieldNotes!).sort()).toEqual(["capitalTarget", "costOfEquity", "fadeEndYear", "growth", "startingReturn", "terminalReturn"]);
     expect(defaults.fieldNotes!.startingReturn).toContain("no quarter is filed after it");
-    expect(defaults.fieldNotes!.startingReturn).toContain("not averaged in");
+    expect(defaults.fieldNotes!.startingReturn).toContain(
+      "Net income to common 11,308m − 5,806m (premiums earned 81,661m × the 9.0-point gap between the 96.4% median combined ratio and FY 2025's 87.4%, after 21% tax) = 5,502m",
+    );
+    expect(defaults.fieldNotes!.startingReturn).toContain("the 5-year median ROE 22.0%");
     expect(defaults.fieldNotes!.terminalReturn).toContain("capped");
     expect(defaults.fieldNotes!.capitalTarget).toContain("2.77x");
   });
@@ -238,10 +252,10 @@ describe("PGR valuation, every intermediate figure", () => {
     expect(er.dividendDiscount.equityValue / er.equityValue).toBeCloseTo(1, 12);
     expect(results.headline.perShare).toBe(er.perShare);
     expect(results.headline.method).toBe("excess return on book value");
-    expect(results.headline.perShare!.toFixed(2)).toBe("118.06");
+    expect(results.headline.perShare!.toFixed(2)).toBe("111.76");
     expect(results.equityPerShare!.toFixed(2)).toBe("51.75");
-    // 2.28x book: a 22% return for five years on a cost of equity of 8.4% is worth more than twice the book.
-    expect(er.multipleOfBook!.toFixed(2)).toBe("2.28");
+    // 2.16x book: a 19.7% return for five years on a cost of equity of 8.4% is worth more than twice the book.
+    expect(er.multipleOfBook!.toFixed(2)).toBe("2.16");
   });
 
   it("gives the grid and the headline range from it", () => {
@@ -271,9 +285,9 @@ describe("PGR valuation, every intermediate figure", () => {
     expect(payout.excessToday).toBeCloseTo(results.capital.excessAdded, 0);
     expect(payout.distributableNextYear).toBeCloseTo((s.startingReturn - g) * book0, 0);
     expect(payout.dividends).toBeCloseTo(13.9 * 586 * M, 0);
-    // 806 + (22.0% − 2.5%) × 29,517 = 6,553 against 8,145 of dividends at 2025's rate: nothing left for buybacks.
+    // 806 + (19.7% − 2.5%) × 29,517 = 5,877 against 8,145 of dividends at 2025's rate: nothing left for buybacks.
     const before = results.capital.excessAdded + (s.startingReturn - g) * book0 - 13.9 * 586 * M;
-    expect((before / 1e9).toFixed(2)).toBe("-1.59");
+    expect((before / 1e9).toFixed(2)).toBe("-2.27");
     expect(payout.buybacks).toBe(0);
   });
 
@@ -294,9 +308,9 @@ describe("PGR valuation, every intermediate figure", () => {
       ["capital", true],
       ["dividendDiscount", true],
     ]);
-    // $118.06 ÷ $240 = 0.49x: the five-year median ROE fading to 13.4% against the 30.4% the price implies.
-    expect(checks[0]!.message).toContain("0.49x the share price");
-    expect(checks[0]!.message).toContain("the default ROE of 22.0% fading to 13.4% against the 30.4% the price implies");
+    // $111.76 ÷ $240 = 0.47x: the normalised ROE fading to 13.4% against the 30.4% the price implies.
+    expect(checks[0]!.message).toContain("0.47x the share price");
+    expect(checks[0]!.message).toContain("the default ROE of 19.7% fading to 13.4% against the 30.4% the price implies");
     expect(checks[3]!.message).toContain("agrees with the 87.4% the company tags");
   });
 

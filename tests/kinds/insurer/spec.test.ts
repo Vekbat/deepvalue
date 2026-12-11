@@ -313,10 +313,23 @@ describe("the last twelve months", () => {
     expect(f.latest).toEqual({ date: "2026-09-30", label: "LTM", isLtm: true });
     expect(f.roe.openingBook).toBeCloseTo(30_323 * M * 0.95, 0);
     expect(f.roe.returnOnBook).toBeCloseTo((11_308 * 1.02) / ((30_323 * 0.95 + 30_323 * 1.1) / 2), 12);
-    // The starting return is still the median of the fiscal years: the LTM is beside it.
-    expect(results.starting!.value).toBeCloseTo(3_864.8 / ((15_397.1 + 19_783.2) / 2), 12);
+    // A P&C insurer starts from the twelve months' earnings with underwriting at the five-year median combined ratio, on
+    // the twelve months' average book; the median of the fiscal years and the LTM as filed are beside it.
+    const year = results.underwriting.latest!;
+    const n = results.starting!.normalised!;
+    expect(year.label).toBe("LTM");
+    expect(n.earnings).toBeCloseTo(11_308 * 1.02 * M, 0);
+    expect(n.averageBook).toBe(f.roe.averageBook);
+    expect(n.premiumsEarned).toBe(year.premiumsEarned);
+    expect(n.combinedRatio).toBe(year.combinedRatio);
+    expect(n.medianCombinedRatio).toBe(results.underwriting.medianCombinedRatio);
+    const normalised = (n.earnings + (year.combinedRatio! - results.underwriting.medianCombinedRatio!) * year.premiumsEarned! * 0.79) / f.roe.averageBook!;
+    expect(results.starting!.value).toBeCloseTo(normalised, 12);
+    expect(defaults.settings.startingReturn).toBeCloseTo(normalised, 12);
+    expect(results.starting!.median).toBeCloseTo(3_864.8 / ((15_397.1 + 19_783.2) / 2), 12);
     expect(results.starting!.latest).toBe(f.roe.returnOnBook);
-    expect(defaults.fieldNotes!.startingReturn).toContain("the last twelve months'");
+    expect(defaults.fieldNotes!.startingReturn).toContain("the last twelve months' earnings with underwriting at the 5-year median combined ratio");
+    expect(defaults.fieldNotes!.startingReturn).toContain("and the last twelve months' 37.1% as filed");
     // The dividend falls back to the last fiscal year's where the twelve months' is not filed.
     expect(f.dividendsPerShare).toBe(13.9);
   });
@@ -363,5 +376,33 @@ describe("a business sold: discontinued operations (Allstate 2021, AIG 2024)", (
   it("strips nothing where no period has a discontinued result", () => {
     const { results } = run(pgrCompany(), quote, bare());
     expect(results.figures!.discontinuedLeftOut).toBeNull();
+  });
+});
+
+describe("the starting return by family (P&C and reinsurers normalised; life, multi-line and Ameriprise on the median)", () => {
+  it("normalises a reinsurer as a P&C insurer, and keeps the five-year median for multi-line, life and Ameriprise", () => {
+    const pc = run(pgrCompany(), quote, bare()).results.starting!;
+    expect(pc.method).toBe("normalised");
+    const reinsurer = run(pgrCompany(), quote, bare("EG", "Reinsurance")).results.starting!;
+    expect(reinsurer.method).toBe("normalised");
+    expect(reinsurer.value).toBeCloseTo(pc.value!, 12);
+    for (const [ticker, group] of [["AIG", "Multi-line Insurance"], ["MET", "Life & Health Insurance"], ["AMP", null]] as const) {
+      const { defaults, results } = run(pgrCompany(), quote, bare(ticker, group));
+      expect(results.starting!.normalised, ticker).toBeNull();
+      expect(results.starting!.method, ticker).toBe("median");
+      expect(defaults.settings.startingReturn, ticker).toBe(results.starting!.median);
+    }
+  });
+
+  it("keeps the median for a P&C insurer with fewer than three fiscal years' combined ratios, and says why", () => {
+    const company = pgrCompany();
+    const block = company.sector!;
+    if (block.kind !== "insurer") throw new Error("insurer");
+    for (const s of block.annual.slice(0, 3)) s.claimsIncurred = null;
+    const { defaults, results } = run(company, quote, bare());
+    expect(results.underwriting.medianYears).toBe(2);
+    expect(results.starting!.method).toBe("median");
+    expect(defaults.settings.startingReturn).toBe(results.starting!.median);
+    expect(defaults.fieldNotes!.startingReturn).toContain("the median stands");
   });
 });

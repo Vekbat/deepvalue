@@ -42,10 +42,12 @@ import {
 import {
   insurerCapitalPosition,
   insurerCapitalRule,
+  normalisedReturn,
   underwritingSummary,
   type InsurerCapitalBasis,
   type InsurerCapitalPosition,
   type InsurerCapitalRule,
+  type NormalisedReturn,
   type UnderwritingPeriodInput,
   type UnderwritingSummary,
 } from "@/engines/equity/insurer";
@@ -373,12 +375,48 @@ const returnsFor = (figures: InsurerFigures, basis: InsurerEquityBasis): { lates
 /** Runbook section 9: the starting return is the median of the last five fiscal years'; the latest is shown beside it, not averaged in. */
 export const STARTING_RETURN_YEARS = 5;
 
-export function insurerStartingReturn(figures: InsurerFigures, basis: InsurerEquityBasis): StartingReturn {
+/** The families whose starting return is the latest with underwriting at its five-year median combined ratio. */
+export const NORMALISED_FAMILIES: readonly InsurerFamily[] = ["pc", "reinsurer"];
+/** The tax on the change in underwriting result: the US federal rate (the cause investigation's figures use it). */
+export const NORMALISED_TAX_RATE = 0.21;
+
+export interface InsurerStartingReturn extends StartingReturn {
+  /** The latest earnings with underwriting at the five-year median combined ratio, where it can be measured (P&C and reinsurers). */
+  normalised: NormalisedReturn | null;
+  /** What `value` is: the normalised return, the five-year median, or the latest where no year can be measured. */
+  method: "normalised" | "median" | "latest" | null;
+}
+
+/**
+ * The starting return. P&C insurers and reinsurers: the latest earnings with the underwriting margin restated to the
+ * five-year median combined ratio, after tax, on the latest average book; investment income stays at the latest twelve
+ * months', today's yield. Underwriting is cyclical (catastrophe years, reserve releases, pricing) and is taken through
+ * the cycle as the runbook intends; the bond books have re-priced since 2021-22, which a median of past returns would
+ * not see. Life, multi-line (whose combined ratios carry fee and non-insurance costs) and Ameriprise: the five-year
+ * median. Either way the plain median and the latest are kept beside it; the median stands where the underwriting
+ * cannot be restated (no latest combined ratio, or fewer than three fiscal years').
+ */
+export function insurerStartingReturn(figures: InsurerFigures, basis: InsurerEquityBasis, family?: InsurerFamily, underwriting?: UnderwritingSummary | null): InsurerStartingReturn {
   const { latest, years } = returnsFor(figures, basis);
   const recent = years.map((y) => y.returnOnBook).filter(finite).slice(-STARTING_RETURN_YEARS);
   const mid = median(recent);
   const now = latest.returnOnBook;
-  return { latest: now, median: mid, years: recent.length, value: mid ?? now };
+  const year = underwriting?.latest ?? null;
+  const normalised =
+    family && NORMALISED_FAMILIES.includes(family) && underwriting && year && year.date === latest.date && latest.returnOnBook !== null
+      ? normalisedReturn({
+          earnings: latest.earnings,
+          averageBook: latest.averageBook,
+          premiumsEarned: year.premiumsEarned,
+          combinedRatio: year.combinedRatio,
+          medianCombinedRatio: underwriting.medianCombinedRatio,
+          medianYears: underwriting.medianYears,
+          taxRate: NORMALISED_TAX_RATE,
+        })
+      : null;
+  const value = normalised?.value ?? mid ?? now;
+  const method = normalised ? "normalised" : mid !== null ? "median" : now !== null ? "latest" : null;
+  return { latest: now, median: mid, years: recent.length, value, normalised, method };
 }
 
 /** The capital rule on the fiscal years: the five-year median of the stated ratio. */
@@ -397,6 +435,7 @@ const times = (value: number | null | undefined, digits = 2): string => (finite(
 const stated = (basis: InsurerCapitalBasis, value: number | null | undefined): string => (basis === "premiumsToEquity" ? times(value) : pct(value, 2));
 const CAPITAL_LABEL: Record<InsurerCapitalBasis, string> = { premiumsToEquity: "Premiums to equity", equityToAssets: "Equity to assets" };
 const capitalise = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+const millions = (value: number): string => `${value < 0 ? "−" : ""}${Math.round(Math.abs(value) / 1e6).toLocaleString("en-US")}m`;
 
 function insurerDefaults(company: CompanyFinancials, quote: MarketQuote | null, context: KindContext): KindDefaults<InsurerSettings> {
   void quote; // Never tuned toward the price.
@@ -438,9 +477,28 @@ function insurerDefaults(company: CompanyFinancials, quote: MarketQuote | null, 
       (coe.bound === "floor" ? "; held at the 8% floor." : coe.bound === "cap" ? "; held at the 14% cap." : "."),
   );
 
-  const starting = figures ? insurerStartingReturn(figures, equityBasis) : null;
+  const underwriting = figures ? underwritingOf(company, figures, { family, equityBasis }) : null;
+  const starting = figures ? insurerStartingReturn(figures, equityBasis, family, underwriting) : null;
   const startingReturn = starting?.value ?? coe.value;
-  if (figures && starting && starting.median !== null) {
+  const normalised = starting?.normalised ?? null;
+  if (figures && starting && normalised) {
+    const years = returnsFor(figures, equityBasis)
+      .years.filter((y) => y.returnOnBook !== null)
+      .slice(-STARTING_RETURN_YEARS)
+      .map((y) => `${y.fiscalYear} ${pct(y.returnOnBook)}`);
+    const period = figures.latest.isLtm ? "the last twelve months'" : `${figures.latest.label}'s`;
+    const sign = normalised.adjustment < 0 ? "−" : "+";
+    note(
+      "startingReturn",
+      `Starting ${returnLabel} ${pct(startingReturn)}: ${period} earnings${figures.latest.isLtm ? "" : " (they stand for the last twelve months: no quarter is filed after it)"} with underwriting at the ${normalised.medianYears}-year median combined ratio. ` +
+        `Net income to common ${millions(normalised.earnings)} ${sign} ${millions(Math.abs(normalised.adjustment))} (premiums earned ${millions(normalised.premiumsEarned)} × the ` +
+        `${(Math.abs(normalised.medianCombinedRatio - normalised.combinedRatio) * 100).toFixed(1)}-point gap between the ${pct(normalised.medianCombinedRatio)} median combined ratio and ${period} ${pct(normalised.combinedRatio)}, ` +
+        `after ${pct(normalised.taxRate, 0)} tax) = ${millions(normalised.normalisedEarnings)}, ` +
+        `on average ${BASIS_LABEL[equityBasis]} of ${millions(normalised.averageBook)}. Underwriting is cyclical (catastrophe years, reserve releases, pricing), so it is taken through the cycle; ` +
+        `investment income stays at ${period}, the yield the bond book earns today, which a median of past returns does not see. ` +
+        `Beside it: the ${starting.years}-year median ${returnLabel} ${pct(starting.median)} (${years.join(", ")}) and ${period} ${pct(starting.latest)} as filed.`,
+    );
+  } else if (figures && starting && starting.median !== null) {
     const years = returnsFor(figures, equityBasis)
       .years.filter((y) => y.returnOnBook !== null)
       .slice(-STARTING_RETURN_YEARS)
@@ -448,9 +506,12 @@ function insurerDefaults(company: CompanyFinancials, quote: MarketQuote | null, 
     const latestText = figures.latest.isLtm
       ? `the last twelve months' ${pct(starting.latest)} is shown beside it`
       : `${figures.latest.label}'s ${pct(starting.latest)} stands for the last twelve months (no quarter is filed after it) and is shown beside it`;
+    const noRestate = NORMALISED_FAMILIES.includes(family)
+      ? " The underwriting cannot be restated to a median combined ratio (the latest ratio, or three fiscal years', cannot be derived), so the median stands."
+      : "";
     note(
       "startingReturn",
-      `Starting ${returnLabel} ${pct(startingReturn)}: the median of the last ${starting.years} fiscal years' (${years.join(", ")}) on average ${BASIS_LABEL[equityBasis]}; ${latestText}, not averaged in.`,
+      `Starting ${returnLabel} ${pct(startingReturn)}: the median of the last ${starting.years} fiscal years' (${years.join(", ")}) on average ${BASIS_LABEL[equityBasis]}; ${latestText}, not averaged in.${noRestate}`,
     );
   } else if (starting && starting.latest !== null) {
     note("startingReturn", `Starting ${returnLabel} ${pct(startingReturn)}: no fiscal year's return can be measured, so the latest stands in.`);
@@ -588,8 +649,8 @@ export interface InsurerResults {
   /** The equity the value is built from (common equity, or book excluding AOCI), today. */
   equity: number | null;
   equityPerShare: number | null;
-  /** The five-year median return on the equity basis, with the latest beside it. */
-  starting: StartingReturn | null;
+  /** The starting return as the defaults measure it (normalised for P&C and reinsurers), with the five-year median and the latest beside it. */
+  starting: InsurerStartingReturn | null;
   inputs: ExcessReturnInputs | null;
   /** The excess return, with the dividend discount on the same forecast inside it. */
   excessReturn: ExcessReturnResult;
@@ -606,7 +667,7 @@ export interface InsurerResults {
   notes: string[];
 }
 
-function underwritingOf(company: CompanyFinancials, figures: InsurerFigures | null, settings: InsurerSettings): InsurerUnderwriting {
+function underwritingOf(company: CompanyFinancials, figures: InsurerFigures | null, settings: Pick<InsurerSettings, "family" | "equityBasis">): InsurerUnderwriting {
   const applies = combinedRatioApplies(settings.family);
   const note = applies ? null : "A life insurer's benefits include the build of its policy reserves, so the combined ratio is not the measure of its underwriting: the ratios are shown for reference.";
   const block = sectorOf(company.sector, "insurer");
@@ -687,6 +748,7 @@ function evaluateInsurer(company: CompanyFinancials, quote: MarketQuote | null, 
 
   const comps = insurerComps(ticker, figures, price, settings.equityBasis, context);
   const headline = headlineOf(settings, excessReturn, grid, comps, figures);
+  const underwriting = underwritingOf(company, figures, settings);
   return {
     ticker,
     family: settings.family,
@@ -696,13 +758,13 @@ function evaluateInsurer(company: CompanyFinancials, quote: MarketQuote | null, 
     marketValue,
     equity,
     equityPerShare: equity !== null && shares ? equity / shares : null,
-    starting: figures ? insurerStartingReturn(figures, settings.equityBasis) : null,
+    starting: figures ? insurerStartingReturn(figures, settings.equityBasis, settings.family, underwriting) : null,
     inputs,
     excessReturn,
     grid,
     impliedReturn,
     capital,
-    underwriting: underwritingOf(company, figures, settings),
+    underwriting,
     comps,
     precedents: insurerPrecedents(context.deals ?? [], figures),
     headline,

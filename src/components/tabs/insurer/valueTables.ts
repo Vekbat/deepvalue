@@ -404,5 +404,22 @@ export function impliedRows(results: InsurerResults, quote: MarketQuote | null):
       label: `${roe}, ${results.starting?.years ?? 0}-year median`,
       cells: [derivedCell(results.starting?.median, "percent", `The median of the last fiscal years' ${roe}.`, 1, undefined, "No fiscal year's return can be measured."), null],
     },
+    ...(results.starting?.normalised
+      ? [
+          {
+            key: "normalised",
+            label: `${roe} with underwriting at the ${results.starting.normalised.medianYears}-year median combined ratio`,
+            cells: [
+              derivedCell(
+                results.starting.normalised.value,
+                "percent",
+                `(Net income to common + (latest − median combined ratio) × premiums earned × (1 − ${percent(results.starting.normalised.taxRate, 0)} tax)) ÷ average ${BASIS_WORDS[s.equityBasis].book}: the starting ${roe} the defaults use.`,
+                1,
+              ),
+              null,
+            ],
+          } satisfies SheetRow,
+        ]
+      : []),
   ];
 }
