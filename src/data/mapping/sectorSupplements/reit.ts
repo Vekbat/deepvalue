@@ -428,7 +428,7 @@ export const REIT_SUPPLEMENTS: SupplementRule[] = [
         ],
         combine: "sum",
         mode: "replace",
-        label: "Net change in cash: the change before currency effects (continuing and discontinued operations) plus the currency effect",
+        label: "Net change in cash, all operations and currency",
         why,
       },
       { ticker: "CCI", line: "fxEffectOnCash", read: [{ concept: INCLUDING }], combine: "one", mode: "fill", label: "Effect of exchange rate changes on cash", why },

@@ -147,8 +147,8 @@ export function ReitOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
                 <Notice tone="warning">{check.message}</Notice>
               </li>
             ))}
-            {warnings.map((warning) => (
-              <li key={`${warning.code}-${warning.line ?? ""}-${warning.period ?? ""}`}>
+            {warnings.map((warning, i) => (
+              <li key={`${warning.code}-${warning.line ?? ""}-${warning.period ?? ""}-${i}`} className="[overflow-wrap:anywhere]">
                 <Notice tone="warning">{warning.message}</Notice>
               </li>
             ))}
@@ -157,8 +157,8 @@ export function ReitOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
                 <Notice>{note}</Notice>
               </li>
             ))}
-            {infos.map((warning) => (
-              <li key={`${warning.code}-${warning.line ?? ""}-${warning.period ?? ""}`}>
+            {infos.map((warning, i) => (
+              <li key={`${warning.code}-${warning.line ?? ""}-${warning.period ?? ""}-${i}`} className="[overflow-wrap:anywhere]">
                 <Notice>{warning.message}</Notice>
               </li>
             ))}
