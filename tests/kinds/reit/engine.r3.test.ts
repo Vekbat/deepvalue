@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
-import { readReit } from "@/workspace/kinds/reit";
+import { readReit, reitSpec, RUN_RATE_THRESHOLD } from "@/workspace/kinds/reit";
 
 const snapshotOf = async (ticker: string) => (await import(`@/data/demo/${ticker}.json`)).default as unknown as { financials: CompanyFinancials; quote: MarketQuote | null };
 
@@ -17,5 +17,36 @@ describe("AMT's dividends per share", () => {
     expect(source?.kind).toBe("derived");
     expect(source?.kind === "derived" && source.formula).toContain("Common Stock $ 6.80 $ 3,180.8");
     expect(source?.kind === "derived" && source.formula).toContain("0001053507-26-000035");
+  });
+});
+
+describe("the run rate", () => {
+  it("is the NAV's NOI where the latest quarter's × 4 is more than 5% above the twelve months', and not otherwise", async () => {
+    for (const ticker of ["WELL", "VTR", "PSA"]) {
+      const read = readReit((await snapshotOf(ticker)).financials);
+      expect(read.navNoi.basis, ticker).toBe("runRate");
+      expect(read.navNoi.value).toBeCloseTo(read.navNoi.quarter!.noi * 4, 6);
+      expect(read.navNoi.value! / read.navNoi.twelveMonths!).toBeGreaterThan(1 + RUN_RATE_THRESHOLD);
+      expect(read.navNoi.twelveMonths).toBe(read.figures.noi);
+      expect(read.navNoi.note).toContain("not the twelve months'");
+    }
+    // BXP's is 4.8% above: the twelve months stand. IRM's NOI rests on its 10-K's words, with no quarter on the same lines.
+    for (const ticker of ["BXP", "IRM", "SPG"]) {
+      const read = readReit((await snapshotOf(ticker)).financials);
+      expect(read.navNoi.basis, ticker).toBe("twelveMonths");
+      expect(read.navNoi.value).toBe(read.figures.noi);
+    }
+    expect(readReit((await snapshotOf("IRM")).financials).navNoi.note).toContain("no quarter's NOI is read on the same lines");
+  });
+
+  it("takes the NAV and the implied cap rate on the same NOI, so the NAV at the implied cap rate is the price", async () => {
+    const { financials, quote } = await snapshotOf("WELL");
+    const context = { ticker: "WELL", group: "Health Care REITs", deals: [], reference: { riskFreeRate: 0.045, riskFreeAsOf: "2026-12-07", equityRiskPremium: 0.045, peerBeta: 1, peerBetaBasis: "test", peers: [], peerFigures: {} } };
+    const defaults = reitSpec.defaults(financials, quote, context as never);
+    const results = reitSpec.evaluate(financials, quote, defaults.settings, context as never);
+    expect(results.valuation.nav.capitalisedNoi).toBe(results.navNoi.value);
+    const implied = results.valuation.impliedCapRate!;
+    const atImplied = reitSpec.evaluate(financials, quote, { ...defaults.settings, capRate: implied }, context as never);
+    expect(atImplied.valuation.nav.perShare).toBeCloseTo(quote!.price, 6);
   });
 });

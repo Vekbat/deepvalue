@@ -726,6 +726,14 @@
     "gapShare": -0.0990406677930917
   },
   "baseOnly": false,
+  "navNoi": {
+    "value": 6194767000,
+    "basis": "period",
+    "twelveMonths": 6194767000,
+    "quarter": null,
+    "source": null,
+    "note": "The NAV capitalises the FY2025 NOI."
+  },
   "headline": {
     "perShare": 103.45905547917934,
     "method": "Net asset value",

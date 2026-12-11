@@ -104,6 +104,8 @@ export const SUBTYPES: Record<ReitSubtype, SubtypeDefaults> = {
   diversified: { label: "Diversified", capRate: 0.065, noiGrowth: 0.025, recurringCapexShare: 0.12, lead: "nav", navApplies: true, note: "Several property types: the starting cap rate is the middle of the range." },
 };
 
+const navApplies = (subtype: ReitSubtype): boolean => SUBTYPES[subtype].navApplies;
+
 const SUBTYPE_BY_GROUP: Record<string, ReitSubtype> = {
   "industrial reits": "industrial",
   "multi-family residential reits": "multifamily",
@@ -209,7 +211,29 @@ export interface ReitRead {
   reported: ReitReportedFfo;
   /** True when the company carries no REIT lines (only the base statements were read). */
   baseOnly: boolean;
+  /** The NOI the NAV capitalises and the implied cap rate is taken on: the twelve months', or the latest quarter's run rate. */
+  navNoi: NavNoi;
 }
+
+/**
+ * In-place NOI for the NAV and the implied cap rate (one basis for both, the company's and every peer's): the last
+ * twelve months', unless the latest quarter's NOI × 4 is more than RUN_RATE_THRESHOLD above it, when the run rate is
+ * (an acquirer's debt, shares and properties are at the new size while the twelve months hold part of a year of their
+ * income). History only, never the price.
+ */
+export interface NavNoi {
+  value: number | null;
+  basis: "twelveMonths" | "runRate" | "period";
+  twelveMonths: number | null;
+  /** The latest quarter's NOI and its date, where it is read on the same lines as the twelve months'. */
+  quarter: { date: string; noi: number } | null;
+  /** The run rate as a sourced value, where it is used. */
+  source: SourcedValue | null;
+  note: string;
+}
+
+/** The latest quarter's NOI × 4 must exceed the twelve months' by more than this before the NAV uses it. */
+export const RUN_RATE_THRESHOLD = 0.05;
 
 export interface ReitReportedFfo {
   ffo: SourcedValue | null;
@@ -475,6 +499,18 @@ export function readReit(company: CompanyFinancials): ReitRead {
     after: reitLine(sector, "debtMaturingAfter"),
   };
   const maturities = Object.fromEntries(Object.entries(maturitySources).map(([key, source]) => [key, value(source)])) as unknown as DebtMaturities;
+
+  // The latest quarter's NOI, read on the same lines as the twelve months' (none where those come from a 10-K's words).
+  const lastQuarter = period?.isLtm ? (block?.quarterly.find((statement) => statement.date === period.date) ?? null) : null;
+  const quarterNoi = lastQuarter
+    ? readPeriod(
+        lastQuarter,
+        company.quarterly.incomeStatements.find((statement) => statement.date === lastQuarter.date) ?? null,
+        company.quarterly.balanceSheets.find((statement) => statement.date === lastQuarter.date) ?? null,
+        textFiguresFor(ticker, lastQuarter, lastYearEnd),
+        ticker,
+      ).figures.noi
+    : null;
   return {
     period,
     figures,
@@ -485,7 +521,30 @@ export function readReit(company: CompanyFinancials): ReitRead {
     maturitySources,
     reported: reportedFfoFor(company, block?.annual.at(-1)),
     baseOnly: !block,
+    navNoi: navNoiOf(period, figures.noi, lastQuarter && finite(quarterNoi) ? { date: lastQuarter.date, noi: quarterNoi } : null),
   };
+}
+
+/** The NOI the NAV and the implied cap rate take (RUN_RATE_THRESHOLD), with the note naming both figures. */
+export function navNoiOf(period: ReitPeriod | null, twelveMonths: number | null, quarter: { date: string; noi: number } | null): NavNoi {
+  if (!period?.isLtm) return { value: twelveMonths, basis: "period", twelveMonths, quarter: null, source: null, note: `The NAV capitalises the ${period ? `${period.label} ` : ""}NOI.` };
+  const runRate = quarter ? quarter.noi * 4 : null;
+  const base = { twelveMonths, quarter };
+  if (runRate !== null && finite(twelveMonths) && twelveMonths > 0 && runRate > twelveMonths * (1 + RUN_RATE_THRESHOLD)) {
+    const formula = `Run rate: the quarter to ${quarter!.date}'s NOI ${money(quarter!.noi)} × 4 = ${money(runRate)}, ${pct(runRate / twelveMonths - 1)} above the twelve months' ${money(twelveMonths)} (more than ${pct(RUN_RATE_THRESHOLD, 0)})`;
+    return {
+      ...base,
+      value: runRate,
+      basis: "runRate",
+      source: derived(runRate, formula),
+      note: `The NAV and the cap rate the price implies are on the run rate, the latest quarter's NOI × 4 (${money(runRate)}), not the twelve months' (${money(twelveMonths)}): it is ${pct(runRate / twelveMonths - 1)} above them, more than ${pct(RUN_RATE_THRESHOLD, 0)}, so the twelve months hold part of a year of the income on properties the balance sheet already carries. Peers' implied cap rates follow the same rule.`,
+    };
+  }
+  const why =
+    runRate === null
+      ? "no quarter's NOI is read on the same lines"
+      : `the latest quarter's × 4 (${money(runRate)}) is not more than ${pct(RUN_RATE_THRESHOLD, 0)} above them`;
+  return { ...base, value: twelveMonths, basis: "twelveMonths", source: null, note: `The NAV and the cap rate the price implies are on the twelve months' NOI (${money(twelveMonths)}): ${why}.` };
 }
 
 /** NOI and FFO growth over the last fiscal year against the one before (the latest period may be the LTM). */
@@ -572,6 +631,7 @@ export function reitDefaults(company: CompanyFinancials, quote: MarketQuote | nu
       : `Led by EV/EBITDA against peers (P/AFFO where too few peers have an EV/EBITDA), with net asset value beside. ${type.note}`,
   );
   if (read.period) notes.push(`Figures are the ${read.period.isLtm ? "last twelve months'" : "last fiscal year's"} (${read.period.label}); balances are at ${read.period.date}.`);
+  if (navApplies(subtype)) notes.push(read.navNoi.note);
   if (read.baseOnly) notes.push("No REIT lines are saved for this company yet: FFO is approximated from net income and all depreciation, and NAV needs NOI, which only the REIT lines give.");
   notes.push(reportedFfoNote(read));
   notes.push(
@@ -671,6 +731,8 @@ export interface ReitResults {
     gapShare: number | null;
   };
   baseOnly: boolean;
+  /** The NOI the NAV capitalises and the implied cap rate is on: the twelve months', or the latest quarter's run rate. */
+  navNoi: NavNoi;
   headline: ReitHeadline;
 }
 
@@ -693,7 +755,17 @@ export function evaluateReit(company: CompanyFinancials, quote: MarketQuote | nu
   const { subtype, lead, ...assumptions } = settings;
   void subtype;
   void lead;
-  const valuation = valueReit({ figures: read.figures, trailing: trailingOf(read), maturities: read.maturities, price, assumptions, peers, deals, ffoPerShare: value(read.reported.ffoPerShare) });
+  const valuation = valueReit({
+    figures: read.figures,
+    trailing: trailingOf(read),
+    maturities: read.maturities,
+    price,
+    assumptions,
+    peers,
+    deals,
+    ffoPerShare: value(read.reported.ffoPerShare),
+    navNoi: read.navNoi.value,
+  });
   const ddmAt = (costOfEquity: number) =>
     dividendDiscount({
       ffoPerShare: valuation.perShare.ffo,
@@ -731,6 +803,7 @@ export function evaluateReit(company: CompanyFinancials, quote: MarketQuote | nu
       gapShare: reportedPerShare !== null && read.reported.derivedPerShare !== null ? (read.reported.derivedPerShare - reportedPerShare) / reportedPerShare : null,
     },
     baseOnly: read.baseOnly,
+    navNoi: read.navNoi,
     headline: headlineOf(settings, valuation),
   };
 }
@@ -1003,7 +1076,7 @@ export function reitPeerFigures(company: CompanyFinancials, price: number | null
   const read = readReit(company);
   const at = finite(price) && price > 0 ? price : null;
   // P/FFO and the payout on the peer's reported FFO a share where its 10-K gives one, as the company's own are.
-  return { ...reitMultiples(read.figures, trailingOf(read), at, type, { ffoPerShare: value(read.reported.ffoPerShare) }) };
+  return { ...reitMultiples(read.figures, trailingOf(read), at, type, { ffoPerShare: value(read.reported.ffoPerShare), navNoi: read.navNoi.value }) };
 }
 
 function returnOnEquity(company: CompanyFinancials, results: ReitResults): number | null {

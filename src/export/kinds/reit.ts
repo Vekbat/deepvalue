@@ -107,7 +107,11 @@ export function buildNavSheet(input: ReitWorkbookInput): SheetModel {
 
   section(sheet, R.properties, "The operating properties", 8);
   value(R.noi, `Net operating income, ${period?.isLtm ? "last twelve months" : (period?.label ?? "latest period")}`, m(figures.noi), results.sources.noi?.source.kind === "derived" ? "derived" : "reported", FORMAT.millions);
-  formula(R.capitalisedNoi, "In-place NOI, capitalised", `${B(R.noi)}`, FORMAT.millions, { note: "The basis the peers' implied cap rates are on" });
+  if (results.navNoi.basis === "runRate") {
+    value(R.capitalisedNoi, "In-place NOI, capitalised: the latest quarter's run rate", m(results.navNoi.value), "derived", FORMAT.millions, results.navNoi.note);
+  } else {
+    formula(R.capitalisedNoi, "In-place NOI, capitalised", `${B(R.noi)}`, FORMAT.millions, { note: "The basis the peers' implied cap rates are on" });
+  }
   formula(R.propertyValue, "Operating properties at the cap rate", `${B(R.capitalisedNoi)}/${B(R.capRate)}`, FORMAT.millions, { bold: true });
 
   section(sheet, R.otherAssetsSection, "Plus what NOI does not earn, at book", 8);

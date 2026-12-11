@@ -99,6 +99,13 @@ export function assumptionRows(fields: EditableField[], settings: ReitSettings, 
 
 // ── The NAV build ───────────────────────────────────────────────────────────
 
+/** The NOI the NAV capitalises and the implied cap rate is on: the filed twelve months', or the latest quarter's run rate with its formula. */
+export function navNoiCell(results: ReitResults, company: CompanyFinancials): SheetCell {
+  const { navNoi, sources } = results;
+  if (navNoi.basis === "runRate" && navNoi.source) return filedCell(company, navNoi.source, "millions", navNoi.note);
+  return filedCell(company, sources.noi, "millions", "Net operating income is not filed and cannot be derived.");
+}
+
 /** From the latest NOI to NAV per share, one column. */
 export function navBuildRows(results: ReitResults, company: CompanyFinancials, fieldNotes: Record<string, string>, set?: SetField): SheetRow[] {
   const { valuation, settings, sources, figures, period } = results;
@@ -114,8 +121,8 @@ export function navBuildRows(results: ReitResults, company: CompanyFinancials, f
     { key: "noi", label: noiLabel, cells: [filedCell(company, sources.noi, "millions", "Net operating income is not filed and cannot be derived.")] },
     {
       key: "capitalisedNoi",
-      label: "In-place NOI, capitalised",
-      cells: [modelCell(nav.capitalisedNoi, "millions", "In-place NOI: the basis the peers' implied cap rates are on", tape(term("NOI", m(figures.noi), "millions", "reported")), undefined, nav.reason ?? undefined)],
+      label: results.navNoi.basis === "runRate" ? "In-place NOI, capitalised: the latest quarter's run rate" : "In-place NOI, capitalised",
+      cells: [navNoiCell(results, company)],
     },
     { key: "capRate", label: "Cap rate", style: "ratio", cells: [inputCell("capRate", settings, fieldNotes, set)] },
     {
@@ -403,7 +410,7 @@ export function gridRows(grid: NavGrid, settings: Pick<ReitSettings, "capRate" |
 // ── The cap rate the price implies ──────────────────────────────────────────
 
 export function impliedCapRateRows(results: ReitResults, quote: { price: number; source: string; asOf: string } | null, company: CompanyFinancials): SheetRow[] {
-  const { valuation, settings, sources, figures } = results;
+  const { valuation, settings } = results;
   const claims = valuation.claims;
   const count = claims?.sharesAndUnits ?? null;
   const price = results.price;
@@ -440,7 +447,7 @@ export function impliedCapRateRows(results: ReitResults, quote: { price: number;
       style: "total",
       cells: [modelCell(propertyValue, "millions", "Market value of the shares and units + debt and other claims, less other assets", tape(term("Market value", m(marketValue), "millions", "model"), term("Debt and other claims, net", m(other !== null ? -other : null), "millions", "derived", "+")), undefined, valuation.claimsReason ?? noPrice)],
     },
-    { key: "noi", label: "In-place NOI", cells: [filedCell(company, sources.noi, "millions", "Net operating income is not filed and cannot be derived.")] },
+    { key: "noi", label: results.navNoi.basis === "runRate" ? "In-place NOI, the latest quarter's run rate" : "In-place NOI", cells: [navNoiCell(results, company)] },
     {
       key: "implied",
       label: "Cap rate the price implies",
@@ -450,7 +457,7 @@ export function impliedCapRateRows(results: ReitResults, quote: { price: number;
           implied,
           "percent",
           "In-place NOI ÷ what the price pays for the operating properties",
-          tape(term("In-place NOI", m(figures.noi), "millions", "reported"), term("Operating properties at the price", m(propertyValue), "millions", "model", "÷")),
+          tape(term("In-place NOI", m(results.navNoi.value), "millions", results.navNoi.basis === "runRate" ? "derived" : "reported"), term("Operating properties at the price", m(propertyValue), "millions", "model", "÷")),
           2,
           "The price leaves nothing for the operating properties once the debt and other claims are paid, or there is no price or NOI.",
         ),
@@ -459,7 +466,7 @@ export function impliedCapRateRows(results: ReitResults, quote: { price: number;
     { key: "assumed", label: "Cap rate assumed for the NAV", style: "ratio", cells: [{ value: settings.capRate, kind: "percent", decimals: 2, source: { kind: "input", basis: "Set on the Net asset value tab." } }] },
     {
       key: "spread",
-      label: "Assumed less implied, basis points",
+      label: "Assumed less implied, basis points, both on in-place NOI",
       style: "ratio",
       cells: [modelCell(finite(implied) ? (settings.capRate - implied) * 10000 : null, "number", "(Cap rate assumed − cap rate implied) × 10,000. Above zero, the NAV values the properties below what the price pays.", undefined, 0, "There is no implied cap rate.")],
     },
