@@ -314,6 +314,17 @@ describe("insurer supplements: cited rules", () => {
     ];
     expect(only(ruleValues(rule("AMP", "investments"), filing(facts)))).toBe(58406 * M);
   });
+
+  it("reads Ameriprise's amortization of deferred acquisition costs from its face line, not its product-line breakdown", () => {
+    // 10-K filed 2026-02-19 (0000820027-26-000011): the income statement's 242m for 2025, tagged AmortizationOfDeferredCharges;
+    // the policy acquisition costs tag appears only by product (variable annuities 112m, ...).
+    const facts = [
+      year("us-gaap:AmortizationOfDeferredCharges", 242 * M),
+      year("us-gaap:DeferredPolicyAcquisitionCostAmortizationExpense", 112 * M, { "srt:ProductOrServiceAxis": "us-gaap:VariableAnnuityMember" }),
+    ];
+    expect(only(ruleValues(rule("AMP", "acquisitionCosts"), filing(facts)))).toBe(242 * M);
+    expect(rule("AMP", "acquisitionCosts").why).toContain("0000820027-26-000011");
+  });
 });
 
 describe("insurer data: goldens from the saved snapshots", () => {

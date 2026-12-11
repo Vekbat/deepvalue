@@ -153,6 +153,16 @@ export const INSURER_SUPPLEMENTS: SupplementRule[] = [
   ),
   line(
     "AMP",
+    "acquisitionCosts",
+    [read("us-gaap:AmortizationOfDeferredCharges")],
+    "Amortization of deferred acquisition costs, as Ameriprise's income statement shows it",
+    `Ameriprise tags its income statement's "Amortization of deferred acquisition costs" as the general amortisation of deferred charges, not the policy acquisition ` +
+      `costs tag (which it uses only for the 2024 column of its 10-K filed 2025-02-20, and by product line); the amortisation tag also appears elsewhere for ` +
+      `other filers, so it is read for Ameriprise alone. 10-K filed 2026-02-19 (0000820027-26-000011): 242m in 2025, 242m in 2024, 246m in 2023; 10-Q filed ` +
+      `2026-10-30 (0000820027-26-000054): 62m for the third quarter of 2026, 184m for the nine months.`,
+  ),
+  line(
+    "AMP",
     "netInvestmentIncome",
     [read("amp:NetInvestmentIncomeAndGainLossOnInvestments")],
     "Net investment income, as Ameriprise's income statement shows it (its small realized gains included)",
