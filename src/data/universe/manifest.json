@@ -596,7 +596,7 @@
    "state": "covered",
    "addedToIndex": "1980-03-31",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T07:41:11.995Z",
+   "capturedAt": "2026-12-11T08:15:53.976Z",
    "flags": [],
    "gates": {
     "history": {
@@ -647,7 +647,7 @@
    "state": "covered",
    "addedToIndex": "2007-04-10",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T07:41:12.493Z",
+   "capturedAt": "2026-12-11T08:15:56.211Z",
    "flags": [],
    "gates": {
     "history": {
@@ -846,7 +846,7 @@
    "state": "covered-with-review",
    "addedToIndex": "1995-07-13",
    "fiscalYearEnd": "1231",
-   "capturedAt": "2026-12-11T07:41:13.281Z",
+   "capturedAt": "2026-12-11T08:15:59.820Z",
    "flags": [],
    "gates": {
     "history": {
