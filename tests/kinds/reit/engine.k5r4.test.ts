@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
 import { fundsFromOperations, ladderOfYears, maturityLadder, nareitFfoOf } from "@/engines/reit";
-import { COMMODITY_NOI, INCOME_OUTSIDE_NOI, incomeOutsideNoi, readReit, REIT_FILING_FIGURES, reitSpec, SHRINKING_NOI, SUBTYPES } from "@/workspace/kinds/reit";
-import { ladderRows } from "@/components/tabs/reit/navTables";
+import { capRateDefault, COMMODITY_NOI, INCOME_OUTSIDE_NOI, SAME_TYPE_CAP_RATES_DIFFER, incomeOutsideNoi, readReit, REIT_FILING_FIGURES, reitSpec, SHRINKING_NOI, SUBTYPES } from "@/workspace/kinds/reit";
+import { impliedCapRateRows, ladderRows } from "@/components/tabs/reit/navTables";
 
 const snapshotOf = async (ticker: string) => (await import(`@/data/demo/${ticker}.json`)).default as unknown as { financials: CompanyFinancials; quote: MarketQuote | null };
 type PeerFigures = Record<string, number | null>;
@@ -224,5 +224,35 @@ describe("EXR and PLD: income outside NOI is not in the NAV", () => {
     expect(Object.keys(INCOME_OUTSIDE_NOI)).toEqual(["EXR", "PLD"]);
     const spg = await resultsOf("SPG", "Retail REITs");
     expect(incomeOutsideNoi(spg.financials, spg.results.figures, spg.results.period)).toBeNull();
+  });
+});
+
+describe("cap rates: leave-one-out stays, with the family median including the company and its own implied cap beside it", () => {
+  const FAMILY = { CPT: { impliedCapRate: 0.055 }, MAA: { impliedCapRate: 0.06 }, UDR: { impliedCapRate: 0.058 }, ESS: { impliedCapRate: 0.05 } };
+  it("starts from the peers' median with the company left out, and shows the median with it in and its own, not used", async () => {
+    const { financials, quote, results } = await resultsOf("ESS", "Multi-Family Residential REITs", FAMILY);
+    const start = capRateDefault("ESS", "multifamily", contextOf("ESS", "Multi-Family Residential REITs", FAMILY) as never);
+    expect(start.capRate).toBeCloseTo(0.058, 12);
+    expect(start.family).toMatchObject({ peers: 3, own: 0.05 });
+    expect(start.family.withCompany).toBeCloseTo((0.055 + 0.058) / 2, 12);
+    const defaults = reitSpec.defaults(financials, quote, contextOf("ESS", "Multi-Family Residential REITs", FAMILY) as never);
+    expect(defaults.settings.capRate).toBeCloseTo(0.058, 12);
+    expect(defaults.fieldNotes?.capRate).toContain("ESS's own implied cap rate is 5.00%, and the median with ESS in (4) is 5.65%");
+    expect(defaults.fieldNotes?.capRate).toContain("its own price does not set its value");
+    expect(defaults.fieldNotes?.capRate).toContain(SAME_TYPE_CAP_RATES_DIFFER);
+    // The Cap rate tab shows all three beside the assumed cap rate.
+    const rows = impliedCapRateRows(results, quote ? { price: quote.price, source: "test", asOf: "2026-12-10" } : null, financials);
+    const cell = (key: string) => rows.find((row) => row.key === key)!.cells![0]!;
+    expect(cell("familyLeftOut").value).toBeCloseTo(0.058, 12);
+    expect(cell("familyWithCompany").value).toBeCloseTo(0.0565, 12);
+    expect(cell("familyOwn").value).toBeCloseTo(0.05, 12);
+  });
+
+  it("says why when the company has no saved implied cap rate", () => {
+    const { ESS: _own, ...peers } = FAMILY;
+    void _own;
+    const start = capRateDefault("ESS", "multifamily", contextOf("ESS", "Multi-Family Residential REITs", peers) as never);
+    expect(start.family).toMatchObject({ own: null, withCompany: null });
+    expect(start.note).toContain("No implied cap rate of ESS's own is saved");
   });
 });

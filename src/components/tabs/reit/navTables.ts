@@ -9,7 +9,7 @@
 import type { SheetCell, SheetColumn, SheetRow } from "@/components/ui/Sheet";
 import type { CompanyFinancials } from "@/data/model";
 import { netOtherClaims, type EvGrid, type NavGrid } from "@/engines/reit";
-import type { ReitResults, ReitSettings } from "@/workspace/kinds/reit";
+import { SAME_TYPE_CAP_RATES_DIFFER, type ReitResults, type ReitSettings } from "@/workspace/kinds/reit";
 import { millions, percent } from "@/workspace/format";
 import { tape, term } from "@/workspace/terms";
 import { derivedCell, filedCell, finite, MILLION, missingCell, modelCell } from "./cells";
@@ -507,11 +507,47 @@ export function impliedCapRateRows(results: ReitResults, quote: { price: number;
       ],
     },
     { key: "assumed", label: "Cap rate assumed for the NAV", style: "ratio", cells: [{ value: settings.capRate, kind: "percent", decimals: 2, source: { kind: "input", basis: "Set on the Net asset value tab." } }] },
+    ...familyRows(results),
     {
       key: "spread",
       label: "Assumed less implied, basis points, both on in-place NOI",
       style: "ratio",
       cells: [modelCell(finite(implied) ? (settings.capRate - implied) * 10000 : null, "number", "(Cap rate assumed − cap rate implied) × 10,000. Above zero, the NAV values the properties below what the price pays.", undefined, 0, "There is no implied cap rate.")],
+    },
+  ];
+}
+
+/**
+ * Beside the starting cap rate, not used: the peers' median (the company left out, the default), the median with the
+ * company in, and the company's own implied cap rate, all on the saved peer figures.
+ */
+function familyRows(results: ReitResults): SheetRow[] {
+  const { capRateStart: start } = results;
+  const family = start.family;
+  const ticker = results.ticker.toUpperCase();
+  const fromPeers = start.basis !== "convention";
+  return [
+    {
+      key: "familyLeftOut",
+      label: `Peers' median, ${ticker} left out (the default's start)`,
+      style: "indent",
+      cells: [
+        fromPeers
+          ? { value: start.capRate, kind: "percent", decimals: 2, source: { kind: "model", formula: `Median implied cap rate of the ${family.peers} peers the default is taken from, ${ticker} left out so its own price does not set its value` } }
+          : missingCell("percent", "Too few peers of the type have an implied cap rate: the default is the type's convention."),
+      ],
+    },
+    {
+      key: "familyWithCompany",
+      label: `Median with ${ticker} in, not used`,
+      style: "indent",
+      cells: [modelCell(family.withCompany, "percent", `Median implied cap rate of the same ${family.peers} peers and ${ticker}, on the saved peer figures. ${SAME_TYPE_CAP_RATES_DIFFER}`, undefined, 2, family.note)],
+    },
+    {
+      key: "familyOwn",
+      label: `${ticker}'s own implied cap rate, saved with the peers'`,
+      style: "indent",
+      cells: [modelCell(family.own, "percent", `${ticker}'s implied cap rate in the saved peer figures, at the price they were saved on: the basis the peers' are on`, undefined, 2, family.note)],
     },
   ];
 }

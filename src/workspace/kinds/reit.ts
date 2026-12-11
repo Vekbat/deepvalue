@@ -867,6 +867,37 @@ export const HEALTH_CARE_SEGMENTS: Record<string, { lead: "seniorHousingOperatin
   },
 };
 
+/**
+ * Why cap rates of one property type differ, beside the family median: said wherever the median with the company in and
+ * the company's own implied cap rate are shown.
+ */
+export const SAME_TYPE_CAP_RATES_DIFFER =
+  "Cap rates within a type differ because the market prices each portfolio's markets, quality, lease length, growth and balance sheet differently, so a peer median is a starting point, not an appraisal of these properties.";
+
+/** Beside the cap rate the defaults start from (peers only), not used: the family's median with the company in, and its own implied cap rate. */
+export interface CapRateFamily {
+  /** The family the starting cap rate is the median of (or the in-band same-type peers, where it is the convention). */
+  peers: number;
+  /** The company's own implied cap rate on the saved peer figures, the basis the peers' are on; null where none is saved. */
+  own: number | null;
+  /** The median of the family with the company in; null without its own figure or a family. */
+  withCompany: number | null;
+  note: string;
+}
+
+/** The family median with the company in, and its own implied cap rate, from the saved peer figures. */
+function capRateFamilyOf(ticker: string, family: CapRatePeer[], context: KindContext): CapRateFamily {
+  const saved = Object.values(context.reference.peerFigures).find((peer) => peer.ticker.toUpperCase() === ticker.toUpperCase())?.figures.impliedCapRate ?? null;
+  const own = finite(saved) && saved > 0 ? saved : null;
+  const withCompany = own !== null && family.length > 0 ? median([...family.map((peer) => peer.capRate), own]) : null;
+  const t = ticker.toUpperCase();
+  const note =
+    own === null
+      ? `No implied cap rate of ${t}'s own is saved with the peer figures, so none is shown beside the peers'.`
+      : `Beside it, not used: ${t}'s own implied cap rate is ${pct(own, 2)}${withCompany !== null ? `, and the median with ${t} in (${family.length + 1}) is ${pct(withCompany, 2)}` : ""}. The default leaves ${t} out so that its own price does not set its value: with two or three of a type, taking it in pulls the value halfway to the price. ${SAME_TYPE_CAP_RATES_DIFFER}`;
+  return { peers: family.length, own, withCompany, note };
+}
+
 /** A peer's implied cap rate, with its property type. */
 interface CapRatePeer {
   ticker: string;
@@ -888,7 +919,17 @@ function peerCapRates(ticker: string, context: KindContext): CapRatePeer[] {
  * nearest type's peers pooled in; where still fewer, the type's conventional cap rate. Peers outside CAP_RATE_FLOOR to
  * CAP_RATE_CAP are left out first.
  */
-export function capRateDefault(ticker: string, subtype: ReitSubtype, context: KindContext): { capRate: number; note: string; basis: "sameType" | "segment" | "pooled" | "convention"; peers: CapRatePeer[] } {
+export function capRateDefault(
+  ticker: string,
+  subtype: ReitSubtype,
+  context: KindContext,
+): { capRate: number; note: string; basis: "sameType" | "segment" | "pooled" | "convention"; peers: CapRatePeer[]; family: CapRateFamily } {
+  const start = capRateStart(ticker, subtype, context);
+  const family = capRateFamilyOf(ticker, start.peers, context);
+  return { ...start, note: `${start.note} ${family.note}`, family };
+}
+
+function capRateStart(ticker: string, subtype: ReitSubtype, context: KindContext): { capRate: number; note: string; basis: "sameType" | "segment" | "pooled" | "convention"; peers: CapRatePeer[] } {
   const type = SUBTYPES[subtype];
   const all = peerCapRates(ticker, context);
   const inBand = (peer: CapRatePeer) => peer.capRate >= CAP_RATE_FLOOR && peer.capRate <= CAP_RATE_CAP;
@@ -1170,6 +1211,8 @@ export interface ReitResults {
     oneOff: { printedPerShare: number; printed: SourcedValue; charge: SourcedValue } | null;
   };
   baseOnly: boolean;
+  /** Where the starting cap rate came from, and beside it the family's median with the company in and its own (not used). */
+  capRateStart: { capRate: number; basis: "sameType" | "segment" | "pooled" | "convention"; family: CapRateFamily };
   /** The NOI the NAV capitalises and the implied cap rate is on: the twelve months', or the latest quarter's run rate. */
   navNoi: NavNoi;
   /** Which peers EV/EBITDA is taken against, and why. */
@@ -1300,6 +1343,7 @@ export function evaluateReit(company: CompanyFinancials, quote: MarketQuote | nu
       oneOff: read.reported.oneOff ? { printedPerShare: read.reported.oneOff.printed.value, printed: read.reported.oneOff.printed, charge: read.reported.oneOff.charge } : null,
     },
     baseOnly: read.baseOnly,
+    capRateStart: { capRate: start.capRate, basis: start.basis, family: start.family },
     navNoi: read.navNoi,
     evToEbitdaPeers: evPeers,
     headline: headlineOf(settings, valuation, {

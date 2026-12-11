@@ -828,6 +828,16 @@
     "oneOff": null
   },
   "baseOnly": false,
+  "capRateStart": {
+    "capRate": 0.065,
+    "basis": "convention",
+    "family": {
+      "peers": 0,
+      "own": null,
+      "withCompany": null,
+      "note": "No implied cap rate of SPG's own is saved with the peer figures, so none is shown beside the peers'."
+    }
+  },
   "navNoi": {
     "value": 4914715000,
     "basis": "period",

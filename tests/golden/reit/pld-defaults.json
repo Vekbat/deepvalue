@@ -25,7 +25,7 @@
     "No peer figures are saved yet: the comparables bars are not drawn and the cap rate starts from the property type's starting point."
   ],
   "fieldNotes": {
-    "capRate": "Fewer than 3 industrial peers have saved figures, and no other type is near enough to pool, so the cap rate starts from the property type's conventional 5.25%.",
+    "capRate": "Fewer than 3 industrial peers have saved figures, and no other type is near enough to pool, so the cap rate starts from the property type's conventional 5.25%. No implied cap rate of PLD's own is saved with the peer figures, so none is shown beside the peers'.",
     "noiGrowth": "The industrial type's long-run same-store NOI growth, 4.0%, not the last year's (7.7%, acquisitions and sales included). The NAV capitalises in-place NOI, the basis the peers' implied cap rates are on; this growth sets the Cap rate tab's rows (NAV with in-place NOI a year's growth higher and lower) and the dividend discount's FFO growth.",
     "recurringCapexShare": "No filing tags recurring capital expenditure: 8% of NOI, the default for its property type (industrial). AFFO is approximate.",
     "costOfEquity": "CAPM: risk-free 5.01% + beta 0.90 × equity risk premium 4.23% = 8.82%, above the 8% floor, which does not bind. Illustrative beta for the test.",

@@ -811,6 +811,16 @@
     "oneOff": null
   },
   "baseOnly": false,
+  "capRateStart": {
+    "capRate": 0.0525,
+    "basis": "convention",
+    "family": {
+      "peers": 0,
+      "own": null,
+      "withCompany": null,
+      "note": "No implied cap rate of PLD's own is saved with the peer figures, so none is shown beside the peers'."
+    }
+  },
   "navNoi": {
     "value": 6194767000,
     "basis": "period",
