@@ -385,8 +385,14 @@ export const capitalBaseOf = (period: InsurerPeriodFigures, basis: InsurerCapita
 const returnsFor = (figures: InsurerFigures, basis: InsurerEquityBasis): { latest: ReturnOnBook; years: ReturnOnBook[] } =>
   basis === "book" ? { latest: figures.roe, years: figures.roeYears } : { latest: figures.roeExAoci, years: figures.roeExAociYears };
 
-/** Runbook section 9: the starting return is the median of the last five fiscal years'; the latest is shown beside it, not averaged in. */
+/** Runbook section 9: the starting return is the median of the last five fiscal years'; the latest is shown beside it, not averaged in (life insurers average the two). */
 export const STARTING_RETURN_YEARS = 5;
+/**
+ * The families whose starting return is the average of the latest and the five-year median, as the bank's
+ * (decision K10 round 1, point 2): a life insurer's GAAP earnings carry reinsurance, derivative and reserve marks, so
+ * a five-year median alone holds the transaction and post-pandemic years and sits under today's return.
+ */
+export const AVERAGED_FAMILIES: readonly InsurerFamily[] = ["life"];
 
 /** The families whose starting return is the latest with underwriting at its five-year median combined ratio. */
 export const NORMALISED_FAMILIES: readonly InsurerFamily[] = ["pc", "reinsurer"];
@@ -396,8 +402,8 @@ export const NORMALISED_TAX_RATE = 0.21;
 export interface InsurerStartingReturn extends StartingReturn {
   /** The latest earnings with underwriting at the five-year median combined ratio, where it can be measured (P&C and reinsurers). */
   normalised: NormalisedReturn | null;
-  /** What `value` is: the normalised return, the five-year median, or the latest where no year can be measured. */
-  method: "normalised" | "median" | "latest" | null;
+  /** What `value` is: the normalised return, the average of the latest and the median (life), the five-year median, or the latest where no year can be measured. */
+  method: "normalised" | "average" | "median" | "latest" | null;
 }
 
 /**
@@ -427,8 +433,9 @@ export function insurerStartingReturn(figures: InsurerFigures, basis: InsurerEqu
           taxRate: NORMALISED_TAX_RATE,
         })
       : null;
-  const value = normalised?.value ?? mid ?? now;
-  const method = normalised ? "normalised" : mid !== null ? "median" : now !== null ? "latest" : null;
+  const averaged = !normalised && family !== undefined && AVERAGED_FAMILIES.includes(family) && mid !== null && now !== null ? (now + mid) / 2 : null;
+  const value = normalised?.value ?? averaged ?? mid ?? now;
+  const method = normalised ? "normalised" : averaged !== null ? "average" : mid !== null ? "median" : now !== null ? "latest" : null;
   return { latest: now, median: mid, years: recent.length, value, normalised, method };
 }
 
@@ -541,6 +548,17 @@ function insurerDefaults(company: CompanyFinancials, quote: MarketQuote | null, 
         `on average ${BASIS_LABEL[equityBasis]} of ${millions(normalised.averageBook)}. Underwriting is cyclical (catastrophe years, reserve releases, pricing), so it is taken through the cycle; ` +
         `investment income stays at ${period}, the yield the bond book earns today, which a median of past returns does not see. ` +
         `Beside it: the ${starting.years}-year median ${returnLabel} ${pct(starting.median)} (${years.join(", ")}) and ${period} ${pct(starting.latest)} as filed.`,
+    );
+  } else if (figures && starting && starting.method === "average") {
+    const years = returnsFor(figures, equityBasis)
+      .years.filter((y) => y.returnOnBook !== null)
+      .slice(-STARTING_RETURN_YEARS)
+      .map((y) => `${y.fiscalYear} ${pct(y.returnOnBook)}`);
+    const period = figures.latest.isLtm ? "the last twelve months'" : `${figures.latest.label}'s (no quarter is filed after it)`;
+    note(
+      "startingReturn",
+      `Starting ${returnLabel} ${pct(startingReturn)}: the average of ${period} ${pct(starting.latest)} and the median of the last ${starting.years} fiscal years' ${pct(starting.median)} (${years.join(", ")}) on average ${BASIS_LABEL[equityBasis]}, as for banks. ` +
+        "A life insurer's GAAP earnings carry reinsurance, derivative and reserve marks, so the median alone holds the transaction and post-pandemic years and sits under today's return; the average weighs the two equally.",
     );
   } else if (figures && starting && starting.median !== null) {
     const years = returnsFor(figures, equityBasis)

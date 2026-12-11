@@ -85,13 +85,22 @@ describe("a life insurer: book excluding AOCI, equity to assets net of separate 
   const { defaults, results } = run(company, quote, bare("MET", "Life & Health Insurance"));
   const s = defaults.settings;
 
-  it("starts from the five-year median return on average book excluding AOCI", () => {
+  it("starts from the average of the latest return and the five-year median on average book excluding AOCI, as banks do (K10 round 1, decision 2)", () => {
     const ex = [17_697, 18_199.1, 21_398.9, 27_014, 30_220];
     const ni = [3_324, 694.6, 3_864.8, 8_463, 11_308];
     const returns = ni.map((n, i) => (i === 0 ? n / ex[0]! : n / ((ex[i - 1]! + ex[i]!) / 2)));
     const sorted = [...returns].sort((a, b) => a - b);
     expect(s.equityBasis).toBe("bookExAoci");
-    expect(s.startingReturn).toBeCloseTo(sorted[2]!, 9);
+    // No quarter after FY2025 in the fixture: the latest is FY2025's 41.3%, the median 2023's 19.8%.
+    expect(results.starting!.method).toBe("average");
+    expect(results.starting!.median).toBeCloseTo(sorted[2]!, 9);
+    expect(results.starting!.latest).toBeCloseTo(returns[4]!, 9);
+    expect(s.startingReturn).toBeCloseTo((sorted[2]! + returns[4]!) / 2, 9);
+    expect(defaults.fieldNotes!.startingReturn).toContain("the average of FY 2025's (no quarter is filed after it)");
+    expect(defaults.fieldNotes!.startingReturn).toContain("as for banks");
+    // Multi-line and Ameriprise keep the median alone.
+    expect(run(company, quote, bare("AIG", "Multi-line Insurance")).results.starting!.method).toBe("median");
+    expect(run(company, quote, bare("AMP", "Asset Management & Custody Banks")).results.starting!.method).toBe("median");
     expect(results.equity).toBeCloseTo(30_220 * M, 0);
     expect(defaults.fieldNotes!.equityBasis).toContain("book excluding AOCI");
     expect(defaults.fieldNotes!.startingReturn).toContain("ROE excluding AOCI");
@@ -395,18 +404,22 @@ describe("a business sold: discontinued operations (Allstate 2021, AIG 2024)", (
 });
 
 describe("the starting return by family (P&C and reinsurers normalised; life, multi-line and Ameriprise on the median)", () => {
-  it("normalises a reinsurer as a P&C insurer, and keeps the five-year median for multi-line, life and Ameriprise", () => {
+  it("normalises a reinsurer as a P&C insurer, keeps the five-year median for multi-line and Ameriprise, and averages it with the latest for life", () => {
     const pc = run(pgrCompany(), quote, bare()).results.starting!;
     expect(pc.method).toBe("normalised");
     const reinsurer = run(pgrCompany(), quote, bare("EG", "Reinsurance")).results.starting!;
     expect(reinsurer.method).toBe("normalised");
     expect(reinsurer.value).toBeCloseTo(pc.value!, 12);
-    for (const [ticker, group] of [["AIG", "Multi-line Insurance"], ["MET", "Life & Health Insurance"], ["AMP", null]] as const) {
+    for (const [ticker, group] of [["AIG", "Multi-line Insurance"], ["AMP", null]] as const) {
       const { defaults, results } = run(pgrCompany(), quote, bare(ticker, group));
       expect(results.starting!.normalised, ticker).toBeNull();
       expect(results.starting!.method, ticker).toBe("median");
       expect(defaults.settings.startingReturn, ticker).toBe(results.starting!.median);
     }
+    const life = run(pgrCompany(), quote, bare("MET", "Life & Health Insurance"));
+    expect(life.results.starting!.normalised).toBeNull();
+    expect(life.results.starting!.method).toBe("average");
+    expect(life.defaults.settings.startingReturn).toBeCloseTo((life.results.starting!.median! + life.results.starting!.latest!) / 2, 15);
   });
 
   it("keeps the median for a P&C insurer with fewer than three fiscal years' combined ratios, and says why", () => {

@@ -241,7 +241,9 @@ export function keyFigureRows(results: InsurerResults, company: CompanyFinancial
           "percent",
           results.starting?.method === "normalised"
             ? `The median of the last fiscal years' ${BASIS_WORDS[basis].roe}, shown beside the starting return: the latest earnings with underwriting at the median combined ratio.`
-            : `The median of the last fiscal years' ${BASIS_WORDS[basis].roe}: the starting return the excess return uses.`,
+            : results.starting?.method === "average"
+              ? `The median of the last fiscal years' ${BASIS_WORDS[basis].roe}: the starting return the excess return uses is its average with the latest.`
+              : `The median of the last fiscal years' ${BASIS_WORDS[basis].roe}: the starting return the excess return uses.`,
           1,
           undefined,
           "No fiscal year's return can be measured.",
