@@ -503,6 +503,16 @@ describe("BX's implied fee multiple wherever it shows (banker item a)", () => {
   });
 });
 
+describe("KKR's carry pool (banker item c)", () => {
+  it("says the pool taken off is the 10-Q's stated figure and may include compensation on realized carry, unsized", () => {
+    const kkr = byTicker("KKR");
+    expect(kkr.results.partNotes.performanceFees).toContain(
+      "The carry pool taken off is the $6,977.2 million payable the 10-Q states at Sep 30, 2026; it may include compensation on carry already realized but not yet paid, which the filing does not size, so the net here may be understated by that amount.",
+    );
+    for (const ticker of ["BX", "APO", "ARES"]) expect(byTicker(ticker).results.partNotes.performanceFees ?? "", ticker).not.toContain("carry pool taken off");
+  });
+});
+
 describe("the parts workbook", () => {
   it.each(PARTS_TICKERS)("%s: the live formulas give the engine's value, and each part's", (ticker) => {
     const c = byTicker(ticker);

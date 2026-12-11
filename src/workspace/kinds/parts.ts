@@ -38,12 +38,12 @@ import {
   type PartsInput,
   type PartsResult,
 } from "@/engines/parts";
-import { perShare, plain, shares as shareCount, withSign } from "@/workspace/format";
+import { longDate, perShare, plain, shares as shareCount, withSign } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
 import { figureSource } from "@/workspace/tables/statements";
 import { VALUE_TO_PRICE_RANGE } from "./bank";
 import { equityBasisFor } from "./insurer";
-import { partsTextFor, partsTextForm, partsTextLatest } from "@/data/sector/text/partsText";
+import { partsTextAt, partsTextFor, partsTextForm, partsTextLatest } from "@/data/sector/text/partsText";
 import { investmentsBridge, type InvestmentsBridge } from "./partsBridge";
 import type { KindCheck, KindContext, KindDefaults, KindFilingFigure, KindHeadline, KindMemoFact, KindMultiple, KindShareFigures, KindSpec } from "./types";
 
@@ -587,6 +587,19 @@ export interface PartsPlan {
 type NewPart = Omit<PartPlan, "method" | "benchmark" | "cost" | "claims" | "multipleLabel"> & Partial<Pick<PartPlan, "claims" | "cost">>;
 
 /** Where a line is not tagged: what the 10-K text was read to say about it (never an estimate), with the filing. */
+/**
+ * Where the net accrued carry is the gross less the carry pool the filing states (KKR), what the pool may hold besides:
+ * the filing states the pool payable as one figure, so compensation owed on carry already realized but not yet paid may
+ * be in it, and the net may be understated by that amount, which the filing does not size.
+ */
+function carryPoolWords(ticker: string, date: string): string {
+  const pool = partsTextAt(ticker, "carryPoolPayable", date)[0];
+  if (!pool || pool.value === null) return "";
+  const millions = (pool.value / 1e6).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const form = date.endsWith("-12-31") ? "10-K" : "10-Q";
+  return ` The carry pool taken off is the $${millions} million payable the ${form} states at ${longDate(date)}; it may include compensation on carry already realized but not yet paid, which the filing does not size, so the net here may be understated by that amount.`;
+}
+
 function unstated(ticker: string, figure: string, metric: SourcedValue | null): string {
   if (metric) return "";
   const text = partsTextFor(ticker, figure);
@@ -659,7 +672,7 @@ export function partsPlan(company: CompanyFinancials, family: PartsFamily): Part
       role: "performanceFees",
       metricLabel: `Net accrued performance revenues, ${period}`,
       metric: lineOf(statement, "accruedPerformanceFees"),
-      note: `Carried interest earned but not yet realized, net of the compensation owed on it: counted at 70% of face, about 21 points for the tax due when it is realized and 9 for the time and market risk until then (this version's default).${unstated(ticker, "accruedPerformanceFees", lineOf(statement, "accruedPerformanceFees"))}${lineOf(statement, "realizedPerformanceFees") ? "" : " No net realized performance revenues are tagged, so no realized-carry part is offered."}`,
+      note: `Carried interest earned but not yet realized, net of the compensation owed on it: counted at 70% of face, about 21 points for the tax due when it is realized and 9 for the time and market risk until then (this version's default).${unstated(ticker, "accruedPerformanceFees", lineOf(statement, "accruedPerformanceFees"))}${statement ? carryPoolWords(ticker, statement.date) : ""}${lineOf(statement, "realizedPerformanceFees") ? "" : " No net realized performance revenues are tagged, so no realized-carry part is offered."}`,
     });
     const realized = lineOf(statement, "realizedPerformanceFees");
     if (realized) {
