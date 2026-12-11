@@ -8,6 +8,7 @@ import { Sheet, type SheetRow } from "@/components/ui/Sheet";
 import { median } from "@/engines/equity";
 import type { KindPeerFigures } from "@/workspace/kinds/types";
 import { multiple, perShare, percent } from "@/workspace/format";
+import { combinedRatioApplies } from "@/workspace/kinds/insurer";
 import { BASIS_WORDS, possessive } from "./cells";
 import { RegressionChart } from "./RegressionChart";
 import { compsImpliedRows, IMPLIED_COLUMNS, PEER_COLUMNS, peerTableRows, regressionGeometry } from "./tables";
@@ -92,6 +93,10 @@ export function InsurerComps() {
   const medianMultiple = median(peers.map((peer) => peer.figures[multipleKey]).filter((v): v is number => typeof v === "number" && Number.isFinite(v)));
   const changed = changes.added.length > 0 || changes.removed.length > 0;
   const filings = `each insurer's filings on SEC EDGAR${sources.demoFinancials ? ", saved" : ""}, at its saved share price`;
+  // A property and casualty set is read on last-twelve-month earnings and returns, a peak in this cycle (banker fix 1).
+  const peakNote = combinedRatioApplies(results.family)
+    ? " The peers' multiples and returns are on their last twelve months' earnings, a peak for property and casualty insurers in this cycle, so a range built on them reads high."
+    : "";
   const lifeNote = basis === "bookExAoci" ? " A life insurer is read on book excluding AOCI on both axes: its AOCI moves with interest rates, not with what the business earns." : "";
 
   return (
@@ -99,7 +104,7 @@ export function InsurerComps() {
       <Exhibit
         lead
         title={title}
-        description={`The ${multipleName} the peers' line against ${words.roe} gives at this insurer's ${words.roe}, and each multiple's quartiles across the peers, applied to this insurer's own book and earnings per share.${lifeNote}`}
+        description={`The ${multipleName} the peers' line against ${words.roe} gives at this insurer's ${words.roe}, and each multiple's quartiles across the peers, applied to this insurer's own book and earnings per share.${lifeNote}${peakNote}`}
         source={`Source: the peer table below, applied to ${possessive(name)} latest twelve months.${priceLine(quote)}`}
       >
         {changed && (
@@ -123,11 +128,11 @@ export function InsurerComps() {
         id="insurer-comps-line"
         title={
           line
-            ? `Across ${line.fit.points.length} peers, each point of ${words.roe} is worth ${multiple(Math.abs(line.fit.slope) / 100, 2)} ${line.fit.slope >= 0 ? "more" : "less"} ${words.short} (R² ${line.fit.rSquared.toFixed(2)})${line.residual !== null ? `; ${ticker} trades ${multiple(Math.abs(line.residual), 2)} ${line.residual >= 0 ? "above" : "below"} the line` : ""}`
+            ? `Across ${line.fit.points.length} peers, each point of ${words.roe} is worth ${multiple(Math.abs(line.fit.slope) / 100, 2)} ${line.fit.slope >= 0 ? "more" : "less"} ${words.short}, and the line explains ${percent(line.fit.rSquared, 0)} of the spread in ${multipleName}${line.residual !== null ? `; ${ticker} trades ${multiple(Math.abs(line.residual), 2)} ${line.residual >= 0 ? "above" : "below"} the line` : ""}`
             : `Too few peers have both a ${multipleName} and ${withRoe(words.roe)} for a line: four are needed`
         }
         description={`An insurer's multiple of book is earned by the return it makes on it. Select a point to see its figures in the peer table.`}
-        source={`Source: ${filings}. The line is the least-squares fit of ${multipleName} on ${words.roe} through the peers; ${ticker} is not in the fit.`}
+        source={`Source: ${filings}. The line is the line of best fit of ${multipleName} on ${words.roe} through the peers; ${ticker} is not in the fit.`}
       >
         <div className="max-w-[52rem]">
           <RegressionChart
@@ -183,7 +188,7 @@ export function InsurerComps() {
             <Notice tone="error">{problem}</Notice>
           </div>
         )}
-        <Sheet startAtEnd id={PEERS_TABLE} caption="Peers and their multiples" unit="$; multiples" columns={PEER_COLUMNS} rows={rows} />
+        <Sheet startAtEnd id={PEERS_TABLE} caption="Peers and their multiples" unit="$ per share; multiples" columns={PEER_COLUMNS} rows={rows} />
       </Exhibit>
     </>
   );

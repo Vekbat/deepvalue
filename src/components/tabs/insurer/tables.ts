@@ -532,7 +532,7 @@ export function compsImpliedRows(results: InsurerResults): SheetRow[] {
   const line = c.pbOnRoe;
   if (line) {
     const what = basis === "book" ? "P/B on ROE" : "P/B ex-AOCI on ROE ex-AOCI";
-    const why = `The least-squares line of ${what} through ${line.fit.points.length} peers (R² ${line.fit.rSquared.toFixed(2)}), at ${results.ticker}'s ${words.roe} of ${percent(line.x)}; low and high one standard error (${line.fit.residualStandardError.toFixed(2)}x) either side.`;
+    const why = `The line of best fit of ${what} through ${line.fit.points.length} peers (it explains ${percent(line.fit.rSquared, 0)} of the spread in their multiples), at ${results.ticker}'s ${words.roe} of ${percent(line.x)}; low and high one standard error (${line.fit.residualStandardError.toFixed(2)}x) either side.`;
     const base = basis === "book" ? f?.bookPerShare : f?.bookExAociPerShare;
     rows.push(
       { key: "section-line", label: `${basis === "book" ? "P / B" : "P / B ex-AOCI"} on the peers' ${words.roe} line` },
@@ -555,7 +555,7 @@ export function compsImpliedRows(results: InsurerResults): SheetRow[] {
       { key: `section-${id}`, label },
       {
         key: `${id}-multiple`,
-        label: `${label}: quartiles`,
+        label: "Quartiles",
         cells: [modelCell(r.statistics.lowerQuartile, "multiple", `Lower quartile of ${what}.`, 2), modelCell(r.statistics.median, "multiple", `Median of ${what}.`, 2), modelCell(r.statistics.upperQuartile, "multiple", `Upper quartile of ${what}.`, 2)],
       },
       {
@@ -574,14 +574,12 @@ export function compsImpliedRows(results: InsurerResults): SheetRow[] {
   if (c.dividendYield.median !== null) {
     rows.push(
       { key: "section-yield", label: "Dividend yield" },
+      // Each yield in the middle column, as no yield is a low or a high: the peers' median, then the company's own.
+      { key: "yield", label: "Peers' median, for reference", cells: [null, modelCell(c.dividendYield.median, "percent", `Median of ${c.dividendYield.count} peers' dividend yield. Shown for reference; it is not applied.`, 2), null] },
       {
-        key: "yield",
-        label: "Peers' median, against the company's own",
-        cells: [
-          null,
-          modelCell(c.dividendYield.median, "percent", `Median of ${c.dividendYield.count} peers' dividend yield. Shown for reference; it is not applied.`, 2),
-          modelCell(c.own.dividendYield, "percent", "The company's own dividends declared per share ÷ share price.", 2, undefined, "The company declares no dividend per share in its filings."),
-        ],
+        key: "ownYield",
+        label: `${results.ticker}'s own`,
+        cells: [null, modelCell(c.own.dividendYield, "percent", "The company's own dividends declared per share ÷ share price.", 2, undefined, "The company declares no dividend per share in its filings."), null],
       },
     );
   }
@@ -708,7 +706,7 @@ export function precedentImpliedRows(results: InsurerResults): SheetRow[] {
       { key: `section-${id}`, label: `Deal ${label}` },
       {
         key: `${id}-multiple`,
-        label: `${label}: quartiles`,
+        label: "Quartiles",
         cells: [
           modelCell(r.statistics.lowerQuartile, "multiple", `Lower quartile of ${r.statistics.count} insurer deals' ${label}.`, 2),
           modelCell(r.statistics.median, "multiple", `Median of ${r.statistics.count} insurer deals' ${label}.`, 2),
