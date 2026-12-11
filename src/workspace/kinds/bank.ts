@@ -87,9 +87,14 @@ export function bankFamily(ticker: string, group: string | null): BankFamily {
   return FAMILY_BY_TICKER[ticker.toUpperCase()] ?? (group ? FAMILY_BY_GROUP[group.trim().toLowerCase()] : undefined) ?? "regional";
 }
 
-/** Brokers and investment banks, and AXP, lead with P/E against peers; RKT with P/TBV; every other bank with the excess return. */
+/**
+ * Brokers and investment banks, and the card lenders (AXP, COF, SYF), lead with P/E against peers; RKT with P/TBV; every
+ * other bank with the excess return. A card lender's credit cost is cyclical, so a ten-year fade from today's return
+ * leans on the current charge-off rate: it is valued on earnings, with P/TBV on the peers' ROTCE line beside it.
+ */
 export function headlineMethodFor(ticker: string, family: BankFamily): BankHeadlineMethod {
-  if (family === "broker" || ticker.toUpperCase() === "AXP") return "priceEarnings";
+  void ticker;
+  if (family === "broker" || family === "card") return "priceEarnings";
   if (family === "mortgage") return "priceToTangibleBook";
   return "excessReturn";
 }
@@ -435,7 +440,7 @@ function bankDefaults(company: CompanyFinancials, quote: MarketQuote | null, con
     note(
       "headline",
       headline === "priceEarnings"
-        ? `${ticker} leads with P/E against its peers: ${family === "broker" ? "a broker's or investment bank's value rests on fee earnings more than on its book" : "a card network's value rests on its earnings more than on its book"}; the excess return is shown beside it.`
+        ? `${ticker} leads with P/E against its peers: ${family === "broker" ? "a broker's or investment bank's value rests on fee earnings more than on its book; the excess return is shown beside it" : "a card lender's credit cost is cyclical, so a ten-year fade from today's return would lean on the current charge-off rate; P/TBV on the peers' ROTCE line and the excess return are shown beside it"}.`
         : `${ticker} leads with P/TBV against its peers: a mortgage lender's earnings swing with origination volumes; the excess return is shown beside it.`,
     );
   }

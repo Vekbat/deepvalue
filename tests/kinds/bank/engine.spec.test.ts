@@ -50,10 +50,12 @@ describe("families and the method each leads with", () => {
     expect(bankFamily("NEWX", null)).toBe("regional");
   });
 
-  it("leads brokers and AXP with P/E, RKT with P/TBV, the rest with the excess return", () => {
+  it("leads brokers and the card lenders (AXP, COF, SYF) with P/E, RKT with P/TBV, the rest with the excess return", () => {
     expect(headlineMethodFor("GS", "broker")).toBe("priceEarnings");
-    expect(headlineMethodFor("AXP", "card")).toBe("priceEarnings");
-    expect(headlineMethodFor("COF", "card")).toBe("excessReturn");
+    expect(["AXP", "COF", "SYF"].map((t) => headlineMethodFor(t, bankFamily(t, null)))).toEqual(["priceEarnings", "priceEarnings", "priceEarnings"]);
+    expect(headlineMethodFor("NEWC", bankFamily("NEWC", "Consumer Finance"))).toBe("priceEarnings");
+    expect(headlineMethodFor("JPM", "moneyCentre")).toBe("excessReturn");
+    expect(headlineMethodFor("BNY", "custody")).toBe("excessReturn");
     expect(headlineMethodFor("RKT", "mortgage")).toBe("priceToTangibleBook");
   });
 
