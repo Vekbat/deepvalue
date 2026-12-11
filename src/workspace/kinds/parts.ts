@@ -1686,8 +1686,27 @@ export function partsSegmentFigures(company: CompanyFinancials): { id: string; l
 export const PARTS_TABS = { value: "Sum of the parts", fourth: "Fee business LBO" } as const;
 export const HOLDINGS_TABS = { value: "Sum of the parts", fourth: "Holdings and float" } as const;
 
+/**
+ * Statement lines no part of the value reads (design fix 4): the generic checks on them (current assets and
+ * liabilities, cost of revenue, operating income, debt, the diluted share count, share-based pay, depreciation, capital
+ * expenditure) describe an operating company's statements, so the parts overview and workbook leave them out and say
+ * how many. Revenue's stay: a fourth quarter out of line with the year (a restatement) is worth knowing.
+ */
+export const NOT_USED_BY_PARTS: readonly string[] = [
+  "totalCurrentAssets",
+  "totalCurrentLiabilities",
+  "costOfRevenue",
+  "operatingIncome",
+  "totalDebt",
+  "weightedAverageSharesOutDiluted",
+  "stockBasedCompensation",
+  "depreciationAndAmortization",
+  "capitalExpenditure",
+];
+
 export const partsSpec: KindSpec<PartsSettings, PartsResults> = {
   kind: "parts",
+  hiddenWarningLines: NOT_USED_BY_PARTS,
   tabs: PARTS_TABS,
   tabsFor: (context) => (partsFamily(context.ticker, context.group) === "altManager" ? PARTS_TABS : HOLDINGS_TABS),
   built: true,

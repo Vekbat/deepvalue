@@ -25,7 +25,7 @@ import { address, findSheet, setValue, shown } from "@/export/model";
 import { formatFigure } from "@/workspace/format";
 import { caveatsFor } from "@/workspace/caveats";
 import { statementTables } from "@/workspace/tables/statements";
-import { kindTabs } from "@/workspace/kinds";
+import { kindTabs, kindWarnings } from "@/workspace/kinds";
 import { partsSpec } from "@/workspace/kinds/parts";
 import { PARTS_TICKERS, partsCase, revalue, type PartsCase } from "./viewsFixture";
 
@@ -313,6 +313,23 @@ describe("the base statements (design fix 3)", () => {
       expect(words.some((w) => /^(Operating income|EBITDA|Total current assets|Net debt|Free cash flow)\b/.test(w)), c.ticker).toBe(false);
       expect(words.some((w) => w.includes(`Left out: ${notAPartsStatementWords(c.results.family)}.`)), c.ticker).toBe(true);
     }
+  });
+});
+
+describe("the checks on lines no part reads (design fix 4)", () => {
+  it("are left out of the overview and the workbook's notes, and the restatement warning stays", () => {
+    for (const c of cases) {
+      const company = c.snapshot.financials;
+      const split = kindWarnings("parts", company.warnings);
+      expect(split.shown.some((w) => /^(Cost of revenue|Current assets|Current liabilities|Total debt|Diluted share count|Stock-based compensation) is not available/.test(w.message)), c.ticker).toBe(false);
+      expect(split.shown.some((w) => w.line === "operatingIncome"), c.ticker).toBe(false);
+      expect(split.leftOut.length, c.ticker).toBeGreaterThan(0);
+      const sheet = findSheet(buildPartsWorkbook(workbookInput(c)), PARTS_SHEET.notes);
+      const words = [...sheet.cells.values()].map((cell) => String(cell.value ?? ""));
+      expect(words.some((w) => w.startsWith("Cost of revenue is not available")), c.ticker).toBe(false);
+    }
+    const bx = kindWarnings("parts", byTicker("BX").snapshot.financials.warnings);
+    expect(bx.shown.some((w) => w.line === "revenue" && /fourth quarter/.test(w.message))).toBe(true);
   });
 });
 

@@ -18,6 +18,7 @@ import { benchmarkTables, crossCheckRows, IMPLIED_COLUMNS, notAPartsStatementWor
 import { gridTable } from "@/components/tabs/parts/valueTables";
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
+import { kindWarnings } from "@/workspace/kinds";
 import { partsSpec, type PartsResults } from "@/workspace/kinds/parts";
 import type { KindBenchmarkFigures, KindPeerFigures } from "@/workspace/kinds/types";
 import { moneyUnit, setDisplayCurrency } from "@/workspace/format";
@@ -488,7 +489,7 @@ function buildNotes(input: PartsWorkbookInput): SheetModel {
   row += 1;
   section(sheet, row, "What to know about this company's figures", 2);
   row += 1;
-  for (const note of [...new Set([...company.warnings.filter((warning) => !warning.code.endsWith("-not-possible")).map((warning) => warning.message), ...results.notes, ...input.notes])]) {
+  for (const note of [...new Set([...kindWarnings("parts", company.warnings).shown.filter((warning) => !warning.code.endsWith("-not-possible")).map((warning) => warning.message), ...results.notes, ...input.notes])]) {
     setValue(sheet, `A${row}`, note, { role: "note" });
     row += 1;
   }

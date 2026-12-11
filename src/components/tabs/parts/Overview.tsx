@@ -61,7 +61,7 @@ const select = (id: string) => (): void => {
 };
 
 export function PartsOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
-  const { kind, company, quote, results, spec, context, notes, coverage, sources } = useParts();
+  const { kind, company, quote, results, spec, context, notes, coverage, sources, warnings: split } = useParts();
   const name = company.identity.name;
   const ranges = useMemo(() => (spec as KindSpec<unknown, PartsResults>).footballRows(results, context, quote), [spec, results, context, quote]);
   const [hidden, setHidden] = useState<ValuationMethod[]>([]);
@@ -83,8 +83,10 @@ export function PartsOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
   const checks = useMemo(() => spec.outputChecks(results, quote), [spec, results, quote]);
   const failed = checks.filter((check) => !check.ok);
   const passed = checks.filter((check) => check.ok);
-  const warnings = company.warnings.filter((warning) => warning.severity === "warning");
-  const info = company.warnings.filter((warning) => warning.severity === "info" && !warning.code.endsWith("-not-possible"));
+  // Checks on statement lines no part reads (current assets, cost of revenue and the like) are left out, and counted.
+  const warnings = split.shown.filter((warning) => warning.severity === "warning");
+  const info = split.shown.filter((warning) => warning.severity === "info" && !warning.code.endsWith("-not-possible"));
+  const leftOut = split.leftOut.length;
   const review = coverage?.review ?? null;
   // Each part's own note is numbered beside it on the Sum of the parts tab; the rest are listed here.
   const allNotes = [...new Set([...results.notes, ...notes.filter((note) => !results.valuation.parts.some((part) => note.startsWith(`${part.label}: `)))])];
@@ -197,6 +199,12 @@ export function PartsOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
               </li>
             ))}
           </ul>
+          {leftOut > 0 && (
+            <p className="mt-3 max-w-[78ch] text-ink-2">
+              {leftOut} {leftOut === 1 ? "check" : "checks"} on statement lines no part of the value reads (current assets and liabilities, cost of revenue, operating income, debt and the like){" "}
+              {leftOut === 1 ? "is" : "are"} not shown.
+            </p>
+          )}
           {info.length > 0 && (
             <details className="mt-3 max-w-[78ch]">
               <summary className="cursor-pointer font-semibold">
