@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { CompanyFinancials, SourcedValue } from "@/data/model";
 import { BANK_LINES } from "@/data/sector/bank";
 import { sectorOf } from "@/data/sector";
-import { bankLines, BANK_RULES, carryIntoQuarter, type BankPeriod } from "@/data/mapping/sector/bank";
+import { bankLines, BANK_RULES, carryIntoQuarter, yearDividendsFromQuarters, type BankPeriod } from "@/data/mapping/sector/bank";
 import { ruleValues, type SupplementFiling } from "@/data/mapping/applySupplements";
 import { BANK_SUPPLEMENTS } from "@/data/mapping/sectorSupplements/bank";
 import type { InstanceFact } from "@/data/providers/edgar/instance";
@@ -149,6 +149,32 @@ describe("bank lines: a quarter carries what its filing omits", () => {
     const total = carryIntoQuarter(lines({ _goodwillAndIntangibles: 3283 * M }), year(cited(0)), quarter, context);
     expect(total.goodwill).toBeUndefined();
     expect(total.intangibleAssets).toBeUndefined();
+  });
+});
+
+describe("bank lines: a year's dividends per share from its quarters", () => {
+  // Citigroup's 10-K filed 2026-02-20 (0000831001-26-000011): CommonStockDividendsPerShareDeclared for each quarter only.
+  const dps = (value: number) => reported(value, "CommonStockDividendsPerShareDeclared");
+  const q = (period: "Q1" | "Q2" | "Q3" | "Q4", date: string, value: number | null, fiscalYear = 2025) => ({ date, period, fiscalYear, dividendsDeclaredPerShare: value === null ? null : dps(value) }) as never;
+  const quarters = [q("Q4", "2024-12-31", 0.56, 2024), q("Q1", "2025-03-31", 0.56), q("Q2", "2025-06-30", 0.56), q("Q3", "2025-09-30", 0.6), q("Q4", "2025-12-31", 0.6), q("Q1", "2026-03-31", 0.6, 2026)];
+
+  it("sums the four quarters of the fiscal year where the year has no figure (Citigroup 2025: 2.32)", () => {
+    const year = { date: "2025-12-31", period: "FY", fiscalYear: 2025, dividendsDeclaredPerShare: null } as { dividendsDeclaredPerShare: SourcedValue | null };
+    yearDividendsFromQuarters(year as never, quarters, context);
+    expect(year.dividendsDeclaredPerShare!.value).toBeCloseTo(2.32, 12);
+    expect(formula(year.dividendsDeclaredPerShare)).toContain("Q1 0.56 + Q2 0.56 + Q3 0.60 + Q4 0.60");
+  });
+
+  it("leaves a year with its own figure, or without all four quarters, as it is", () => {
+    const own = { date: "2025-12-31", period: "FY", fiscalYear: 2025, dividendsDeclaredPerShare: dps(2.4) } as { dividendsDeclaredPerShare: SourcedValue | null };
+    yearDividendsFromQuarters(own as never, quarters, context);
+    expect(own.dividendsDeclaredPerShare!.value).toBe(2.4);
+    const short = { date: "2024-12-31", period: "FY", fiscalYear: 2024, dividendsDeclaredPerShare: null } as { dividendsDeclaredPerShare: SourcedValue | null };
+    yearDividendsFromQuarters(short as never, quarters, context);
+    expect(short.dividendsDeclaredPerShare).toBeNull();
+    const gap = { date: "2025-12-31", period: "FY", fiscalYear: 2025, dividendsDeclaredPerShare: null } as { dividendsDeclaredPerShare: SourcedValue | null };
+    yearDividendsFromQuarters(gap as never, [...quarters.slice(0, 4), q("Q4", "2025-12-31", null)], context);
+    expect(gap.dividendsDeclaredPerShare).toBeNull();
   });
 });
 

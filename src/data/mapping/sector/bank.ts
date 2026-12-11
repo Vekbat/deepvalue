@@ -294,6 +294,22 @@ export function bankLines(period: BankPeriod, context: Pick<SectorContext, "deri
 /** Balance lines a quarterly filing often leaves out: the last twelve months take the latest annual figure, marked so. */
 const CARRIED = ["cet1Capital", "riskWeightedAssets", "cet1Ratio", "requiredCet1Ratio", "goodwill", "intangibleAssets", "preferredStock", "deferredTaxOnIntangibles"] as const;
 
+/**
+ * A year's dividends declared per share as the sum of its four quarters', where the filer tags only quarterly figures
+ * (Citigroup: four 3-month facts in the 10-K, none for the year). Only where all four quarters of the fiscal year are
+ * shown with a figure. Fills the year's statement in place.
+ */
+export function yearDividendsFromQuarters(year: SectorStatement<"bank">, quarters: SectorStatement<"bank">[], context: Pick<SectorContext, "derived">): void {
+  if (year.dividendsDeclaredPerShare || year.period !== "FY") return;
+  const parts = (["Q1", "Q2", "Q3", "Q4"] as const).map((q) => quarters.find((s) => s.fiscalYear === year.fiscalYear && s.period === q && s.date <= year.date)?.dividendsDeclaredPerShare ?? null);
+  if (parts.some((part) => part === null)) return;
+  const values = parts.map((part) => part!.value);
+  year.dividendsDeclaredPerShare = context.derived(
+    values.reduce((a, b) => a + b, 0),
+    `Dividends declared per share, the sum of the four quarters' (${values.map((v, i) => `Q${i + 1} ${v.toFixed(2)}`).join(" + ")}): the filer tags no figure for the year`,
+  );
+}
+
 /** The balance lines a quarter takes from the latest annual report where its own filing does not state them. */
 const QUARTER_CARRIED = ["goodwill", "intangibleAssets", "preferredStock"] as const;
 
@@ -342,6 +358,8 @@ export function bankSector(context: SectorContext): SectorBlockOf<"bank"> {
     const lines = carryIntoQuarter(filed, annual.filter((year) => year.date <= header.date).at(-1) ?? null, header, context);
     return statement(header, bankLines({ header, lines, income: at(base.quarterly.incomeStatements, header.date), balance: at(base.quarterly.balanceSheets, header.date) }, context));
   });
+
+  for (const year of annual) yearDividendsFromQuarters(year, quarterly, context);
 
   let ltm: SectorStatement<"bank"> | null = null;
   if (read.ltm) {
