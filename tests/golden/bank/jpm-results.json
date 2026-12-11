@@ -236,7 +236,7 @@
     "riskWeightedAssets": 1981692000000,
     "cet1Ratio": 0.14556702050570927,
     "requiredCet1Ratio": 0.115,
-    "requiredCet1Source": "tagged in its filings (BankingRegulationCommonEquityTierOneRiskBasedCapitalRatioCapitalAdequacyMinimum; dei:LegalEntityAxis=jpm:BankHoldingCompaniesMember; us-gaap:RiskWeightedAssetsCalculationMethodologyAxis=jpm:BaselIIIStandardizedMember)",
+    "requiredCet1Source": "tagged in its filings (select the CET1 requirement for its tags)",
     "cet1Years": [
       {
         "fiscalYear": 2021,

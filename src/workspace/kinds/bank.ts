@@ -406,7 +406,8 @@ function requirementOf(company: CompanyFinancials, latest: BankStatement): { req
     const source = line.source;
     const how =
       source.kind === "reported"
-        ? `tagged in its filings (${source.tag}${source.note ? `; ${source.note}` : ""})`
+        ? // The tag names are long and unbroken: they sit in the figure's own source, not in the sentence.
+          "tagged in its filings (select the CET1 requirement for its tags)"
         : source.kind === "derived"
           ? `from its filings (${source.formula})`
           : "from its filings";
