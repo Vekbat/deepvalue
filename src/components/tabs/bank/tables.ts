@@ -1184,22 +1184,52 @@ export function stressTable(results: BankResults): { columns: SheetColumn[]; row
 
 export const MEMO_COLUMN: SheetColumn[] = [{ key: "value", label: "Figure" }];
 
-/** The spec's memo facts, a band for each group in the order they first appear; a fact with no source is a setting. */
+/**
+ * The longest fact the figure column holds: "$241.57 ($203.96 to $292.88)" fits beside its label on a 390px phone.
+ * A longer fact is a sentence (ROTCE by year, a CET1 ratio against its target), and a sentence is not set in a table.
+ */
+export const MEMO_FIGURE_LENGTH = 30;
+
+/** A memo fact with its place: keyed by its group and its index in that group, as the table's rows are. */
+export interface MemoFactAt {
+  key: string;
+  group: string;
+  label: string;
+  value: string;
+  source: FigureSource;
+}
+
+/** A fact that is a figure (it starts with one and is short), as against a sentence given in words. */
+export const isMemoFigure = (fact: KindMemoFact): boolean => fact.value.length <= MEMO_FIGURE_LENGTH && /^[-−($\d]/.test(fact.value);
+
+/** Each fact keyed by its group and its index in the group, with its source; a fact with no source is a setting or an entry. */
+function memoFactsAt(facts: KindMemoFact[]): MemoFactAt[] {
+  const seen = new Map<string, number>();
+  return facts.map((fact) => {
+    const i = seen.get(fact.group) ?? 0;
+    seen.set(fact.group, i + 1);
+    const source: FigureSource =
+      fact.source ?? (fact.group === "Assumptions" ? { kind: "input", basis: `${fact.label}: a setting on the Excess return tab.` } : { kind: "entry", note: `${fact.label}, as the model states it.` });
+    return { key: `${fact.group}-${i}`, group: fact.group, label: fact.label, value: fact.value, source };
+  });
+}
+
+/** The spec's memo facts that are figures, a band for each group in the order they first appear. */
 export function memoRows(facts: KindMemoFact[]): SheetRow[] {
+  const placed = memoFactsAt(facts).filter((_, i) => isMemoFigure(facts[i]!));
   const groups: string[] = [];
-  for (const fact of facts) if (!groups.includes(fact.group)) groups.push(fact.group);
+  for (const fact of placed) if (!groups.includes(fact.group)) groups.push(fact.group);
   const rows: SheetRow[] = [];
   for (const group of groups) {
     rows.push({ key: `band-${group}`, label: group });
-    facts
-      .filter((fact) => fact.group === group)
-      .forEach((fact, i) => {
-        const source: FigureSource =
-          fact.source ?? (group === "Assumptions" ? { kind: "input", basis: `${fact.label}: a setting on the Excess return tab.` } : { kind: "entry", note: `${fact.label}, as the model states it.` });
-        rows.push({ key: `${group}-${i}`, label: fact.label, cells: [{ value: null, kind: "number", display: fact.value, source }] });
-      });
+    for (const fact of placed.filter((f) => f.group === group)) rows.push({ key: fact.key, label: fact.label, cells: [{ value: null, kind: "number", display: fact.value, source: fact.source }] });
   }
   return rows;
+}
+
+/** The facts that are sentences, in the order given: set left as words beneath the table, each opening its source. */
+export function memoWords(facts: KindMemoFact[]): MemoFactAt[] {
+  return memoFactsAt(facts).filter((_, i) => !isMemoFigure(facts[i]!));
 }
 
 /** For the regression chart: the line across the points' span, and the company's own point. */
