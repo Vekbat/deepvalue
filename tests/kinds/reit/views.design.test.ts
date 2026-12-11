@@ -8,7 +8,7 @@ import peerFile from "@/data/reference/kind-peer-figures.json";
 import { universeEntry } from "@/data/universe";
 import { reitSpec } from "@/workspace/kinds/reit";
 import type { KindContext, KindPeerFigures } from "@/workspace/kinds/types";
-import { isMemoFigure, memoRows, memoWords, mergeRepeatedNotes } from "@/components/tabs/reit/overviewTables";
+import { isMemoFigure, keyFigureRows, memoRows, memoWords, mergeRepeatedNotes, methodRows, plainLabel, REIT_TERMS } from "@/components/tabs/reit/overviewTables";
 import { isOmittedLineWarning, NOT_A_REIT_STATEMENT_LINE, reitStatementRows } from "@/components/tabs/reit/lines";
 import { buildReitWorkbook, REIT_SHEET } from "@/export/kinds/reit";
 import { findSheet, shown } from "@/export/model";
@@ -116,5 +116,20 @@ describe("the overview's notes", () => {
       const { defaults } = await openReit(ticker);
       for (const note of [...Object.values(defaults.fieldNotes ?? {}), ...defaults.notes]) expect(String(note)).not.toMatch(/runbook/i);
     }
+  });
+});
+
+describe("the overview's words", () => {
+  it("names the bars in words, says what the short forms mean, and names each yield's basis", async () => {
+    const { company, quote, context, results } = await openReit("SPG");
+    const labels = methodRows(reitSpec.footballRows(results, context, quote), quote).map((row) => row.label);
+    expect(labels).toContain("Peers' price to FFO");
+    expect(plainLabel({ id: "dealPriceToFfo", label: "Deal P / FFO" })).toBe("Deals' price to FFO");
+    expect(labels.some((label) => /^(P|Deal P) \/ /.test(label))).toBe(false);
+    for (const term of ["NOI", "FFO (funds from operations)", "AFFO (adjusted FFO)", "NAV (net asset value)", "cap rate", "EBITDAre"]) expect(REIT_TERMS).toContain(term);
+    const figures = keyFigureRows(results, company, quote).map((row) => row.label);
+    expect(figures).toContain("Cap rate assumed, on in-place NOI");
+    expect(figures).toContain("Cap rate the price implies, on in-place NOI");
+    expect(figures).toContain("Dividend yield, on dividends declared");
   });
 });

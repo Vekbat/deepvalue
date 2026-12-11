@@ -24,14 +24,30 @@ export const METHOD_COLUMNS: SheetColumn[] = [
   { key: "high", label: "High" },
 ];
 
-/** One row per football bar, so every bar's figures can be selected. The market row reads its quote. */
+/** The football field's bars named in words on the page: the multiple spelled out, its short form after it. */
+const PLAIN_LABEL: Record<string, string> = {
+  evToEbitda: "Peers' EV to EBITDA",
+  priceToFfo: "Peers' price to FFO",
+  priceToAffo: "Peers' price to AFFO",
+  priceToNav: "Peers' price to NAV",
+  dealPriceToFfo: "Deals' price to FFO",
+};
+
+/** A bar's name on the page: in words where the spec gives a short form. */
+export const plainLabel = (range: Pick<ValuationRange, "id" | "label">): string => PLAIN_LABEL[range.id] ?? range.label;
+
+/** What the short forms mean, said once at the head of the overview. */
+export const REIT_TERMS =
+  "NOI is net operating income, rent less the costs of running the properties; FFO (funds from operations) is net income with real estate depreciation and gains on sale taken out; AFFO (adjusted FFO) also takes off straight-line rent and the capital spent to keep the properties let; NAV (net asset value) is the properties at a cap rate (NOI ÷ value, the yield a buyer accepts) less debt and other claims; EBITDA here is EBITDA for real estate (EBITDAre).";
+
+/** One row per football bar, in the chart's order, so every bar's figures can be selected. The market row reads its quote. */
 export function methodRows(rows: ValuationRange[], quote: { source: string; asOf: string } | null): SheetRow[] {
   return rows.map((range) => {
     const market = range.method === "market";
     const source = market && quote ? { kind: "market" as const, source: quote.source, asOf: quote.asOf } : { kind: "model" as const, formula: `${range.label}: ${range.basis.charAt(0).toLowerCase()}${range.basis.slice(1)}` };
     return {
       key: range.id,
-      label: range.label,
+      label: plainLabel(range),
       cells: [
         { value: range.low, kind: "perShare", source },
         range.mid !== null ? { value: range.mid, kind: "perShare", source } : missingCell("perShare", market ? "A trading range has no central value." : "This method gives a range only."),
@@ -117,8 +133,8 @@ export function keyFigureRows(results: ReitResults, company: CompanyFinancials, 
 
     { key: "section-nav", label: "Net asset value" },
     { key: "navPerShare", label: "NAV per share and unit", cells: [modelCell(ps.nav, "perShare", `In-place NOI at a ${percent(settings.capRate, 2)} cap rate, plus other assets, less what ranks ahead of the common. See the Net asset value tab.`, undefined, undefined, valuation.nav.reason ?? undefined)] },
-    { key: "capRate", label: "Cap rate assumed", style: "ratio", cells: [{ value: settings.capRate, kind: "percent", decimals: 2, source: { kind: "input", basis: "Set on the Net asset value tab." } }] },
-    { key: "impliedCapRate", label: "Cap rate the price implies", style: "ratio", cells: [modelCell(valuation.impliedCapRate, "percent", "In-place NOI ÷ what the price pays for the operating properties. See the Cap rate tab.", undefined, 2, "The price leaves nothing for the operating properties, or there is no price.")] },
+    { key: "capRate", label: "Cap rate assumed, on in-place NOI", style: "ratio", cells: [{ value: settings.capRate, kind: "percent", decimals: 2, source: { kind: "input", basis: "Set on the Net asset value tab." } }] },
+    { key: "impliedCapRate", label: "Cap rate the price implies, on in-place NOI", style: "ratio", cells: [modelCell(valuation.impliedCapRate, "percent", "In-place NOI ÷ what the price pays for the operating properties. See the Cap rate tab.", undefined, 2, "The price leaves nothing for the operating properties, or there is no price.")] },
     { key: "priceToNav", label: "Price ÷ NAV", style: "ratio", cells: [modelCell(own.priceToNav, "multiple", "Share price ÷ NAV per share and unit", undefined, 2, noPrice)] },
 
     { key: "section-multiples", label: "Price multiples" },
@@ -128,7 +144,7 @@ export function keyFigureRows(results: ReitResults, company: CompanyFinancials, 
 
     { key: "section-dividend", label: "Dividend" },
     { key: "dividendsPerShare", label: "Dividends per share", cells: [filedCell(company, sources.dividendsPerShare, "perShare", "No dividend per share is filed, and no dividends paid to derive one.")] },
-    { key: "dividendYield", label: "Dividend yield", style: "ratio", cells: [modelCell(own.dividendYield, "percent", "Dividends per share ÷ share price", tape(term("Dividends per share", ps.dividends, "perShare", "reported"), term("Share price", price, "perShare", "market", "÷")), 1, noPrice)] },
+    { key: "dividendYield", label: "Dividend yield, on dividends declared", style: "ratio", cells: [modelCell(own.dividendYield, "percent", "Dividends per share ÷ share price", tape(term("Dividends per share", ps.dividends, "perShare", "reported"), term("Share price", price, "perShare", "market", "÷")), 1, noPrice)] },
     { key: "payoutOfFfo", label: "Payout of FFO", style: "ratio", cells: [derivedCell(own.payoutRatio, "percent", `Dividends per share ÷ ${ffoUsed}`, tape(term("Dividends per share", ps.dividends, "perShare", "reported"), term(ffoTerm, ps.ffo, "perShare", ffoForm, "÷")))] },
     { key: "payoutOfAffo", label: "Payout of AFFO", style: "ratio", cells: [derivedCell(own.affoPayoutRatio, "percent", "Dividends per share ÷ AFFO per share and unit", tape(term("Dividends per share", ps.dividends, "perShare", "reported"), term(ps.affoBasis === "reported" ? "AFFO per share, as reported" : "AFFO per share and unit, ours", ps.affo, "perShare", ps.affoBasis === "reported" ? "reported" : "derived", "÷")))] },
 

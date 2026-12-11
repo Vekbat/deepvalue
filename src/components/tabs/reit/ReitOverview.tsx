@@ -6,11 +6,11 @@ import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice, TextButton } from "@/components/ui/Notice";
 import { RangeChart, type RangeRow } from "@/components/ui/RangeChart";
 import { Sheet } from "@/components/ui/Sheet";
-import { buildFootballField, METHOD_ORDER, type ValuationMethod } from "@/engines/football/engine";
-import { percent, perShare, priceAttribution, priceName } from "@/workspace/format";
+import { buildFootballField, METHOD_ORDER, type ValuationMethod, type ValuationRange } from "@/engines/football/engine";
+import { moneyUnit, percent, perShare, priceAttribution, priceName } from "@/workspace/format";
 import type { ViewId } from "../kinds";
 import { isOmittedLineWarning } from "./lines";
-import { keyFigureRows, mergeRepeatedNotes, METHOD_COLUMNS, methodRows } from "./overviewTables";
+import { keyFigureRows, mergeRepeatedNotes, METHOD_COLUMNS, methodRows, plainLabel, REIT_TERMS } from "./overviewTables";
 import { useReit } from "./useReit";
 
 /** The REIT's methods by the football field's groups, named for a REIT. */
@@ -21,6 +21,9 @@ const METHOD_NAME: Record<ValuationMethod, string> = {
   dcf: "Net asset value and dividend discount",
   lbo: "Buyout",
 };
+
+/** The bars in the chart's order (by method, as the football field sorts them), for the table beneath it. */
+const inChartOrder = (ranges: ValuationRange[]): ValuationRange[] => [...ranges].sort((a, b) => METHOD_ORDER.indexOf(a.method) - METHOD_ORDER.indexOf(b.method));
 
 const selectCell = (id: string) => (): void => {
   document.querySelector<HTMLButtonElement>(`[data-cell-id="${CSS.escape(id)}"]`)?.click();
@@ -37,7 +40,7 @@ export function ReitOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
   const shown = useMemo(() => buildFootballField({ ranges: football.filter((range) => !hidden.includes(range.method)), sharePrice: quote?.price ?? null }), [football, hidden, quote]);
   const chartRows: RangeRow[] = shown.ranges.map((range) => ({
     key: range.id,
-    label: range.label,
+    label: plainLabel(range),
     basis: range.basis,
     low: range.low,
     high: range.high,
@@ -46,19 +49,23 @@ export function ReitOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
     onSelect: selectCell(`overview-methods/${range.id}/${range.mid !== null ? "mid" : "low"}`),
   }));
 
-  const methods = useMemo(() => methodRows(football, quote), [football, quote]);
-  const previousMethods = useMemo(() => (previousFootball ? methodRows(previousFootball, quote) : null), [previousFootball, quote]);
+  // The table lists the methods in the chart's order.
+  const methods = useMemo(() => methodRows(inChartOrder(football), quote), [football, quote]);
+  const previousMethods = useMemo(() => (previousFootball ? methodRows(inChartOrder(previousFootball), quote) : null), [previousFootball, quote]);
   const figures = useMemo(() => keyFigureRows(results, company, quote), [results, company, quote]);
   const previousFigures = useMemo(() => (previousResults ? keyFigureRows(previousResults, company, quote) : null), [previousResults, company, quote]);
 
   const head = results.headline;
   const price = quote?.price ?? null;
+  // The method's own aside ("relative value, not a private-market appraisal") goes to the description, not the title.
+  const aside = /^(.*?) \((.+)\)$/.exec(head.method);
+  const method = aside ? aside[1]! : head.method;
   const title =
     head.perShare === null
       ? `No method gives ${name} a value per share on the figures filed`
       : price !== null && price > 0
-        ? `${head.method} puts ${name} at ${perShare(head.perShare)} a share, ${percent(Math.abs(head.perShare / price - 1), 0)} ${head.perShare >= price ? "above" : "below"} the ${perShare(price)} ${priceName(quote!)}`
-        : `${head.method} puts ${name} at ${perShare(head.perShare)} a share`;
+        ? `${method} puts ${name} at ${perShare(head.perShare)} a share, ${percent(Math.abs(head.perShare / price - 1), 0)} ${head.perShare >= price ? "above" : "below"} the ${perShare(price)} ${priceName(quote!)}`
+        : `${method} puts ${name} at ${perShare(head.perShare)} a share`;
 
   const checks = spec.outputChecks(results, quote);
   const failed = checks.filter((check) => !check.ok);
@@ -81,12 +88,12 @@ export function ReitOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
       <Exhibit
         lead
         title={title}
-        description={chartRows.length > 0 ? "Value per share by method. The tick marks the central value, or the peers' median. Select a bar to see how its figure is reached." : undefined}
+        description={`${aside ? `The headline is ${method.charAt(0).toLowerCase()}${method.slice(1)}: ${aside[2]}. ` : ""}${chartRows.length > 0 ? "Value per share by method. The tick marks the central value, or the peers' median. Select a bar to see how its figure is reached. " : ""}${REIT_TERMS}`}
         actions={
           <>
-            <TextButton onClick={() => onOpen("comps")}>Open the comps</TextButton>
-            <TextButton onClick={() => onOpen("dcf")}>Open the net asset value</TextButton>
-            <TextButton onClick={() => onOpen("lbo")}>Open the cap rate</TextButton>
+            <TextButton onClick={() => onOpen("comps")}>Open the comparables</TextButton>
+            <TextButton onClick={() => onOpen("dcf")}>Open the net asset value tab</TextButton>
+            <TextButton onClick={() => onOpen("lbo")}>Open the cap rate tab</TextButton>
           </>
         }
         source={`Source: model output on the settings in each tab.${quote ? ` ${priceAttribution(quote)}` : ""}`}
@@ -131,7 +138,7 @@ export function ReitOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
 
       <div className="grid grid-cols-2 gap-x-8 max-[82.5rem]:grid-cols-1">
         <Exhibit title={figuresTitle} source="Source: company filings on SEC EDGAR, saved; derived and model figures name their formula. Select a figure to see its source.">
-          <Sheet compact id="overview-figures" caption="Headline figures" columns={[{ key: "latest", label: period?.label ?? "Latest" }]} rows={figures} previousRows={previousFigures} />
+          <Sheet compact id="overview-figures" caption="Headline figures" unit={moneyUnit()} columns={[{ key: "latest", label: period?.label ?? "Latest" }]} rows={figures} previousRows={previousFigures} />
         </Exhibit>
 
         <Exhibit
