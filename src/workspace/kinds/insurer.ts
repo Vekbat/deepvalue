@@ -517,6 +517,15 @@ const CAPITAL_LABEL: Record<InsurerCapitalBasis, string> = { premiumsToEquity: "
 const capitalise = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 /** "A", "A and B", "A, B and C". */
 export const andList = (items: string[]): string => (items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : (items[0] ?? ""));
+/** Where a peer of another kind has its P/E saved: an operating company's in the operating multiples, a bank's in the banks' figures. */
+export const savedFrom = (kind: string): string =>
+  kind === "operating" ? "the operating companies' saved multiples" : kind === "bank" ? "the banks' saved figures" : `the saved ${kind} figures`;
+/** Where peers of other kinds have their P/E saved, by kind when they differ. */
+function savedFromWords(peers: { ticker: string; kind: string }[]): string {
+  const kinds = [...new Set(peers.map((peer) => peer.kind))];
+  if (kinds.length === 1) return savedFrom(kinds[0]!);
+  return andList(kinds.map((kind) => `${savedFrom(kind)} (${andList(peers.filter((peer) => peer.kind === kind).map((peer) => peer.ticker))})`));
+}
 const millions = (value: number): string => `${value < 0 ? "−" : ""}${Math.round(Math.abs(value) / 1e6).toLocaleString("en-US")}m`;
 
 /** The years the capital rule leaves out, in a sentence: "2022 (3.08x; net income to common −1,467m) and 2023 (…) are left out: a loss depletes equity…". */
@@ -708,7 +717,7 @@ function insurerDefaults(company: CompanyFinancials, quote: MarketQuote | null, 
       const noPe = others.filter((peer) => !finite(context.reference.peerFigures[peer.toUpperCase()]!.figures.priceEarnings));
       note(
         "headline",
-        `${andList(others)} ${one ? "is a company" : "are companies"} of another kind: ${one ? "its" : "their"} P/E is read from the operating companies' saved multiples and counts in the P/E range${noPe.length ? ` (${andList(noPe)} ${noPe.length === 1 ? "has" : "have"} none in them)` : ""}. ${one ? "Its" : "Their"} book and dividend yield are not set beside insurers': the P/B and yield figures are the insurer peers' alone.`,
+        `${andList(others)} ${one ? "is a company" : "are companies"} of another kind: ${one ? "its" : "their"} P/E is read from ${savedFromWords(others.map((peer) => ({ ticker: peer, kind: context.reference.peerFigures[peer.toUpperCase()]!.kind })))} and counts in the P/E range${noPe.length ? ` (${andList(noPe)} ${noPe.length === 1 ? "has" : "have"} none in them)` : ""}. ${one ? "Its" : "Their"} book and dividend yield are not set beside insurers': the P/B and yield figures are the insurer peers' alone.`,
       );
     }
   }

@@ -65,7 +65,7 @@ describe("the overview leaves out an operating company's checks (K10 round 1, de
     expect(overview).toContain("5 checks on statement lines an insurer’s value does not use");
     // The lead's terms fold behind a line that names them on a phone; the line under the figures says what P/E rests on.
     expect(overview).toContain("What this shows, and what ROE, P/B, AOCI and the combined ratio are");
-    expect(overview).toContain("The P/E range rests on 5 peers: 3 insurers (PFG, PRU, MET) and 2 companies of another kind (TROW, BEN)");
+    expect(overview).toContain("The P/E range rests on 7 peers: 3 insurers (PFG, PRU, MET) and 4 companies of another kind (TROW and BEN from the operating companies saved multiples, RJF and SCHW from the banks saved figures)");
     const warning = (line?: string): DataWarning => ({ code: "line-missing", severity: "warning", message: "", ...(line ? { line } : {}) });
     const split = kindWarnings("insurer", [warning("totalCurrentAssets"), warning("revenue"), warning()]);
     expect(split.leftOut.map((w) => w.line)).toEqual(["totalCurrentAssets"]);
