@@ -158,23 +158,13 @@ export const REIT_RULES: LineRule[] = [
 ];
 
 /**
- * Balance lines a 10-Q often leaves out (the debt maturity table): carried from the annual report. Real estate at cost
- * and its accumulated depreciation are carried as a pair (PAIRED), and net real estate only where the quarter gives
- * neither it nor a same-date pair, so a cost of one date never meets the depreciation of another.
+ * Balance lines a 10-Q often leaves out: carried from the annual report. Real estate at cost and its accumulated
+ * depreciation are carried as a pair (PAIRED), and net real estate only where the quarter gives neither it nor a
+ * same-date pair, so a cost of one date never meets the depreciation of another. The debt maturity lines are not
+ * carried: the mapping reads them whole from one filing (the 10-K's where no 10-Q since states them), so a carry could
+ * only put one filing's years beside another's.
  */
-const CARRIED_FORWARD: (keyof ReitLines)[] = [
-  "developmentAtCost",
-  "incomeInvestments",
-  "operatingPartnershipUnits",
-  "operatingPartnershipInterest",
-  "preferredStock",
-  "debtMaturingYear1",
-  "debtMaturingYear2",
-  "debtMaturingYear3",
-  "debtMaturingYear4",
-  "debtMaturingYear5",
-  "debtMaturingAfter",
-];
+export const CARRIED_FORWARD: (keyof ReitLines)[] = ["developmentAtCost", "incomeInvestments", "operatingPartnershipUnits", "operatingPartnershipInterest", "preferredStock"];
 
 /**
  * Recurring capital expenditure as a share of net operating income where no filing tags it, by GICS sub-industry: the
