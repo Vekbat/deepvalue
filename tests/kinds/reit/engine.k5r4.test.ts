@@ -195,6 +195,9 @@ describe("VMRK's merger quarter: two one-off charges the 10-Q states, 79.7m of c
     expect(source.value).toBeCloseTo(0.616_265_664 + 0.64 + 0.64 + 0.7025, 6);
     expect(source.source.kind === "derived" && source.source.formula).toContain("Q4 2025 0.6163 (the year less its first three quarters) + Q1 2026 0.6400 + Q2 2026 0.6400 + Q3 2026 0.7025");
     // A REIT without an acquisition in its twelve months keeps dividends paid over shares where no figure is tagged.
+    const { financials, quote } = await snapshotOf("VMRK");
+    const notes = reitSpec.defaults(financials, quote, contextOf("VMRK", "Multi-Family Residential REITs") as never).notes.join(" ");
+    expect(notes).toContain("The twelve months' dividends a share, $2.60, are the four quarters' declared figures as tagged, added up: Q4 2025 0.6163");
     const maa = readReit((await snapshotOf("MAA")).financials).sources.dividendsPerShare!;
     expect(maa.source.kind === "derived" && maa.source.formula).toContain("Dividends paid ÷ shares outstanding");
   });

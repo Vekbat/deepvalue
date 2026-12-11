@@ -1166,6 +1166,10 @@ export function reitDefaults(company: CompanyFinancials, quote: MarketQuote | nu
   const outsideNoi = incomeOutsideNoiNote(company, read);
   if (outsideNoi) notes.push(outsideNoi);
   if (!finite(read.figures.recurringCapex)) notes.push(`AFFO is approximate: recurring capital expenditure is ${pct(type.recurringCapexShare, 0)} of NOI, not a filed figure.`);
+  const dividends = read.sources.dividendsPerShare?.source;
+  if (dividends?.kind === "derived" && dividends.formula.startsWith("Dividends declared a share, the four quarters")) {
+    notes.push(`The twelve months' dividends a share, ${perShare(read.figures.dividendsPerShare)}, are the four quarters' declared figures as tagged, added up: ${/\((Q.+?)\):/.exec(dividends.formula)?.[1] ?? "four quarters"}. No figure for the twelve months is filed, and an acquisition closed inside them, so dividends paid over today's shares would not be a share's; the yield and payouts are on this figure.`);
+  }
   const leftOut = mergerPeersNote(ticker, context);
   if (leftOut) notes.push(leftOut);
   if (Object.keys(context.reference.peerFigures).length === 0) notes.push("No peer figures are saved yet: the comparables bars are not drawn and the cap rate starts from the property type's starting point.");
