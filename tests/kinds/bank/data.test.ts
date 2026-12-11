@@ -1,0 +1,238 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import type { CompanyFinancials, SourcedValue } from "@/data/model";
+import { BANK_LINES } from "@/data/sector/bank";
+import { sectorOf } from "@/data/sector";
+import { bankLines, BANK_RULES, type BankPeriod } from "@/data/mapping/sector/bank";
+import { ruleValues, type SupplementFiling } from "@/data/mapping/applySupplements";
+import { BANK_SUPPLEMENTS } from "@/data/mapping/sectorSupplements/bank";
+import type { InstanceFact } from "@/data/providers/edgar/instance";
+import { bankGates, BANK_BASE_GATES } from "../../../scripts/universe/kindGates/bank";
+
+const MEMBERS = "JPM BAC C WFC USB PNC TFC CFG FITB HBAN KEY MTB RF BNY NTRS STT AXP COF SYF GS MS SCHW RJF IBKR HOOD RKT".split(" ");
+const M = 1e6;
+
+const reported = (value: number, tag: string): SourcedValue => ({ value, source: { kind: "reported", taxonomy: "us-gaap", tag, filing: 0, end: "2025-12-31" } });
+const context = { derived: (value: number, formula: string): SourcedValue => ({ value, source: { kind: "derived", formula } }) };
+const header = { date: "2025-12-31", period: "FY" as const, fiscalYear: 2025 };
+const period = (lines: Record<string, number>, base: { netIncome?: number; equity?: number; shares?: number } = {}): BankPeriod => ({
+  header,
+  lines: Object.fromEntries(Object.entries(lines).map(([line, value]) => [line, reported(value, line)])),
+  income: base.netIncome === undefined ? null : { netIncome: reported(base.netIncome, "NetIncomeLoss") },
+  balance: { totalStockholdersEquity: base.equity === undefined ? null : reported(base.equity, "StockholdersEquity"), sharesOutstanding: base.shares === undefined ? null : reported(base.shares, "dei") },
+});
+const formula = (value: SourcedValue | null): string => (value?.source.kind === "derived" ? value.source.formula : "");
+
+const fact = (concept: string, value: number, dimensions: Record<string, string> = {}, unit = "USD", end = "2025-12-31", start?: string): InstanceFact => ({
+  concept,
+  value,
+  unit,
+  end,
+  ...(start ? { start } : {}),
+  decimals: "-6",
+  dimensions,
+});
+const filing = (facts: InstanceFact[]): SupplementFiling => ({ accession: "0000000000-26-000001", form: "10-K", filed: "2026-02-20", facts });
+const rule = (ticker: string, line: string) => {
+  const found = BANK_SUPPLEMENTS.find((r) => r.ticker === ticker && r.line === `sector:${line}`);
+  if (!found) throw new Error(`no ${ticker} ${line} rule`);
+  return found;
+};
+const only = (values: Map<string, { value: number }>): number => {
+  expect(values.size).toBe(1);
+  return [...values.values()][0]!.value;
+};
+
+const snapshot = (ticker: string): CompanyFinancials =>
+  (JSON.parse(readFileSync(new URL(`../../../src/data/demo/${ticker}.json`, import.meta.url), "utf8")) as { financials: CompanyFinancials }).financials;
+
+describe("bank lines: derivations", () => {
+  it("works out net interest income or its missing part, and tangible common equity from equity less preferred, goodwill and intangibles", () => {
+    const out = bankLines(period({ interestIncome: 100 * M, interestExpense: 40 * M, preferredStock: 5 * M, goodwill: 10 * M, intangibleAssets: 2 * M }, { equity: 80 * M }), context);
+    expect(out.netInterestIncome?.value).toBe(60 * M);
+    expect(formula(out.netInterestIncome)).toMatch(/^Interest income .* − interest expense/);
+    expect(out.commonEquity?.value).toBe(75 * M);
+    expect(out.tangibleCommonEquity?.value).toBe(63 * M);
+    const back = bankLines(period({ netInterestIncome: 60 * M, interestExpense: 40 * M }), context);
+    expect(back.interestIncome?.value).toBe(100 * M);
+  });
+
+  it("takes the provision from net interest income less the figure after it, else from the credit-loss notes", () => {
+    const after = bankLines(period({ netInterestIncome: 50 * M, _niiAfterProvision: 45 * M }), context);
+    expect(after.provisionForCreditLosses?.value).toBe(5 * M);
+    // Bank of America FY2025: loans 5,595m + unfunded commitments 80m.
+    const notes = bankLines(period({ _loanCreditLossExpense: 5595 * M, _offBalanceCreditLossExpense: 80 * M }), context);
+    expect(notes.provisionForCreditLosses?.value).toBe(5675 * M);
+    expect(formula(notes.provisionForCreditLosses)).toContain("unfunded commitments");
+  });
+
+  it("leaves a broker's provision out of its operating expenses and adds its other income below the operating line", () => {
+    // Robinhood FY2025 (10-K filed 2026): its operating expense total includes the provision.
+    const tags: Record<string, [number, string]> = {
+      netInterestIncome: [1514, "InterestIncomeExpenseNet"],
+      _netRevenue: [4473, "Revenues"],
+      _otherNonoperating: [14, "OtherNonoperatingIncomeExpense"],
+      _doubtfulAccounts: [114, "ProvisionForDoubtfulAccounts"],
+      nonInterestExpense: [2379, "OperatingExpenses"],
+    };
+    const total = bankLines({ ...period({}), lines: Object.fromEntries(Object.entries(tags).map(([line, [v, tag]]) => [line, reported(v * M, tag)])) }, context);
+    expect(total.nonInterestIncome?.value).toBe(2973 * M);
+    expect(total.nonInterestExpense?.value).toBe(2265 * M);
+    // Robinhood FY2025: 1,514 + 2,973 − 2,265 − 114 = 2,108, its pre-tax income.
+    expect(total.netInterestIncome!.value + total.nonInterestIncome!.value - total.nonInterestExpense!.value - total.provisionForCreditLosses!.value).toBe(2108 * M);
+  });
+
+  it("derives loans from net loans plus the allowance, deposits from their parts, and net charge-offs from the roll-forward", () => {
+    const out = bankLines(period({ _loansNet: 95 * M, allowanceForCreditLosses: 5 * M, _interestBearingDeposits: 300 * M, _noninterestBearingDeposits: 100 * M, _writeOffs: 9 * M, _recoveries: 2 * M }), context);
+    expect(out.loans?.value).toBe(100 * M);
+    expect(out.deposits?.value).toBe(400 * M);
+    expect(out.netChargeOffs?.value).toBe(7 * M);
+  });
+
+  it("works out the third of CET1, risk-weighted assets and the ratio from the other two", () => {
+    const out = bankLines(period({ cet1Capital: 36081 * M, cet1Ratio: 0.304 }), context);
+    expect(out.riskWeightedAssets!.value / M).toBeCloseTo(36081 / 0.304, 0);
+    expect(formula(out.riskWeightedAssets)).toMatch(/CET1/);
+  });
+
+  it("takes preferred stock as none only when no preferred dividend was paid, and nets preferred dividends from net income", () => {
+    const none = bankLines(period({}, { netIncome: 10 * M, equity: 50 * M }), context);
+    expect(none.preferredStock?.value).toBe(0);
+    expect(none.netIncomeToCommon?.value).toBe(10 * M);
+    const some = bankLines(period({ _preferredDividends: 1 * M }, { netIncome: 10 * M, equity: 50 * M }), context);
+    expect(some.preferredStock).toBeNull();
+    expect(some.netIncomeToCommon?.value).toBe(9 * M);
+  });
+
+  it("gives every bank line a rule or a derivation, each under its own sector tag first", () => {
+    const ruled = new Set(BANK_RULES.map((r) => r.line));
+    for (const line of BANK_LINES) if (line !== "commonEquity" && line !== "tangibleCommonEquity") expect(ruled.has(line), line).toBe(true);
+    for (const r of BANK_RULES) if (!r.line.startsWith("_")) expect(r.candidates[0]!.tag).toBe(`DeepValueSector_${r.line}`);
+  });
+});
+
+describe("bank supplements: cited rules", () => {
+  it("cite a filing (an accession and a figure) and read a bank line of a member", () => {
+    expect(BANK_SUPPLEMENTS.length).toBeGreaterThan(40);
+    for (const r of BANK_SUPPLEMENTS) {
+      expect(MEMBERS, r.ticker).toContain(r.ticker);
+      expect(BANK_LINES as readonly string[], `${r.ticker} ${r.line}`).toContain(r.line.replace(/^sector:/, ""));
+      expect(r.why, `${r.ticker} ${r.line}`).toMatch(/\d{10}-\d{2}-\d{6}/);
+      if (r.line === "sector:cet1Ratio" || r.line === "sector:requiredCet1Ratio") expect(r.unit).toBe("pure");
+    }
+  });
+
+  // Trimmed facts of Bank of America's 10-K filed 2026-02-25 (0000070858-26-000157): the corporation's and the bank's
+  // ratios on both approaches; only the corporation's standardised 11.4% is the line.
+  it("reads Bank of America's CET1 ratio for the corporation on the standardised approach (11.4%)", () => {
+    const facts = [
+      fact("us-gaap:CommonEquityTierOneCapitalRatio", 0.114, { "srt:ConsolidatedEntitiesAxis": "srt:ParentCompanyMember", "us-gaap:RiskWeightedAssetsCalculationMethodologyAxis": "us-gaap:StandardizedApproachMember" }, "pure"),
+      fact("us-gaap:CommonEquityTierOneCapitalRatio", 0.128, { "srt:ConsolidatedEntitiesAxis": "srt:ParentCompanyMember", "us-gaap:RiskWeightedAssetsCalculationMethodologyAxis": "us-gaap:AdvancedApproachMember" }, "pure"),
+      fact("us-gaap:CommonEquityTierOneCapitalRatio", 0.125, { "dei:LegalEntityAxis": "bac:BankOfAmericaNaMember", "us-gaap:RiskWeightedAssetsCalculationMethodologyAxis": "us-gaap:StandardizedApproachMember" }, "pure"),
+      fact("us-gaap:CommonEquityTierOneCapital", 201410 * M, { "srt:ConsolidatedEntitiesAxis": "srt:ParentCompanyMember", "us-gaap:RiskWeightedAssetsCalculationMethodologyAxis": "us-gaap:StandardizedApproachMember" }),
+    ];
+    expect(only(ruleValues(rule("BAC", "cet1Ratio"), filing(facts)))).toBe(0.114);
+    expect(only(ruleValues(rule("BAC", "cet1Capital"), filing(facts)))).toBe(201410 * M);
+  });
+
+  // Schwab's 10-K filed 2026-02-25 (0000316709-26-000009): the corporation's 30.4%, the bank's 35.9%.
+  it("reads Schwab's CET1 ratio for the corporation, not its bank (30.4%)", () => {
+    const facts = [
+      fact("us-gaap:CommonEquityTierOneCapitalRatio", 0.304, { "dei:LegalEntityAxis": "schw:CharlesSchwabCorporationMember" }, "pure"),
+      fact("us-gaap:CommonEquityTierOneCapitalRatio", 0.359, { "dei:LegalEntityAxis": "schw:CharlesSchwabBankMember" }, "pure"),
+    ];
+    expect(only(ruleValues(rule("SCHW", "cet1Ratio"), filing(facts)))).toBe(0.304);
+  });
+
+  // JPMorgan's 10-K filed 2026-02-13 (0001628280-26-008131): goodwill, servicing rights and other intangibles on one line.
+  it("splits JPMorgan's combined line into the other intangibles, leaving out goodwill and mortgage servicing rights", () => {
+    const facts = [
+      fact("jpm:GoodwillServicingAssetsAtFairValueAndOtherIntangibleAssets", 64458 * M),
+      fact("us-gaap:Goodwill", 52731 * M),
+      fact("us-gaap:ServicingAssetAtFairValueAmount", 9167 * M),
+    ];
+    expect(only(ruleValues(rule("JPM", "intangibleAssets"), filing(facts)))).toBe(2560 * M);
+  });
+
+  it("reads preferred stock at the amount paid in where the balance sheet tags par (PNC)", () => {
+    const facts = [
+      fact("us-gaap:PreferredStockValue", 0),
+      fact("us-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest", 5758 * M, { "us-gaap:StatementEquityComponentsAxis": "us-gaap:PreferredStockIncludingAdditionalPaidInCapitalMember" }),
+      fact("us-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest", 13164 * M, { "us-gaap:StatementEquityComponentsAxis": "us-gaap:CommonStockIncludingAdditionalPaidInCapitalMember" }),
+    ];
+    expect(only(ruleValues(rule("PNC", "preferredStock"), filing(facts)))).toBe(5758 * M);
+  });
+
+  it("nets Synchrony's retailer share arrangements from its other income", () => {
+    const facts = [fact("us-gaap:NoninterestIncome", 520 * M, {}, "USD", "2025-12-31", "2025-01-01"), fact("syf:RetailerShareArrangements", 4005 * M, {}, "USD", "2025-12-31", "2025-01-01")];
+    expect(only(ruleValues(rule("SYF", "nonInterestIncome"), filing(facts)))).toBe(-3485 * M);
+  });
+});
+
+describe("bank data: goldens from the saved snapshots", () => {
+  it("JPMorgan: tangible book value per share and ROTCE, worked by hand from its 10-K", () => {
+    // 10-K filed 2026-02-13 (0001628280-26-008131), at 31 December 2025: stockholders' equity 362,438m, preferred
+    // 20,045m, goodwill 52,731m, other intangibles 64,458m − 52,731m − 9,167m (servicing rights) = 2,560m;
+    // so TCE = 362,438 − 20,045 − 52,731 − 2,560 = 287,102m. At 31 December 2024 (the same 10-K's comparatives,
+    // from the 2024 10-K's own lines): 269,269m. Net income to common 2025: 55,681m.
+    // JPMorgan's own TCE adds back about 2.9bn of deferred tax on intangibles it does not tag (TBVPS 107.56 reported).
+    const bank = sectorOf(snapshot("JPM").sector, "bank")!;
+    const fy25 = bank.annual.find((s) => s.fiscalYear === 2025)!;
+    const fy24 = bank.annual.find((s) => s.fiscalYear === 2024)!;
+    expect(fy25.tangibleCommonEquity!.value).toBe((362438 - 20045 - 52731 - 2560) * M);
+    expect(fy24.tangibleCommonEquity!.value).toBe(269269 * M);
+    const tbvps = fy25.tangibleCommonEquity!.value / fy25.sharesOutstanding!.value;
+    expect(tbvps).toBeCloseTo(287102 / 2696.2, 1);
+    expect(tbvps).toBeCloseTo(106.48, 1);
+    const rotce = fy25.netIncomeToCommon!.value / ((fy24.tangibleCommonEquity!.value + fy25.tangibleCommonEquity!.value) / 2);
+    expect(rotce).toBeCloseTo(55681 / ((269269 + 287102) / 2), 6);
+    expect(rotce).toBeCloseTo(0.2002, 3);
+  });
+
+  it("Bank of America's CET1 ratio is 11.4% and Schwab's 30.4% at 31 December 2025, read by the cited rules", () => {
+    const bac = sectorOf(snapshot("BAC").sector, "bank")!.annual.find((s) => s.fiscalYear === 2025)!;
+    expect(bac.cet1Ratio!.value).toBe(0.114);
+    expect(bac.cet1Ratio!.source.kind).toBe("reported");
+    expect(bac.riskWeightedAssets!.value).toBe(1773000 * M);
+    const schw = snapshot("SCHW");
+    const schwYear = sectorOf(schw.sector, "bank")!.annual.find((s) => s.fiscalYear === 2025)!;
+    expect(schwYear.cet1Ratio!.value).toBe(0.304);
+    const source = schwYear.cet1Ratio!.source;
+    expect(source.kind === "reported" && schw.filings[source.filing]).toBeTruthy();
+  });
+
+  it("every saved member passes the bank gates but the three whose failures are diagnosed", () => {
+    expect(BANK_BASE_GATES).not.toContain("keyLines");
+    const expected: Record<string, string[]> = { AXP: ["bankLines"], TFC: ["cet1"] };
+    for (const ticker of MEMBERS) {
+      const gates = bankGates(snapshot(ticker));
+      const failed = Object.entries(gates).filter(([, g]) => !g.pass).map(([name]) => name);
+      expect(failed, ticker).toEqual(expected[ticker] ?? []);
+    }
+  });
+});
+
+describe("bank gates", () => {
+  const jpm = snapshot("JPM");
+  it("fail a negative tangible common equity and a net interest income that does not add up", () => {
+    const broken = structuredClone(jpm);
+    const block = sectorOf(broken.sector, "bank")!;
+    const year = block.annual.at(-1)!;
+    year.tangibleCommonEquity = { value: -1 * M, source: { kind: "derived", formula: "test: a negative figure" } };
+    year.netInterestIncome = { value: year.netInterestIncome!.value * 1.1, source: year.netInterestIncome!.source };
+    const gates = bankGates(broken);
+    expect(gates.tce?.pass).toBe(false);
+    expect(gates.nii?.pass).toBe(false);
+  });
+
+  it("fail a CET1 ratio that does not match CET1 over risk-weighted assets", () => {
+    const broken = structuredClone(jpm);
+    const ltm = sectorOf(broken.sector, "bank")!.ltm!;
+    ltm.cet1Ratio = { value: ltm.cet1Ratio!.value + 0.01, source: ltm.cet1Ratio!.source };
+    expect(bankGates(broken).cet1?.pass).toBe(false);
+  });
+
+  it("set no CET1 gate for a broker that takes no deposits and reports no CET1 (Robinhood)", () => {
+    expect(bankGates(snapshot("HOOD")).cet1).toBeUndefined();
+  });
+});

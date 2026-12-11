@@ -1,5 +1,385 @@
-// The banks' cited rules: each names the filing, the concept, the dimension and why (owned by the bank data builder).
+// =============================================================================
+// THE BANKS' CITED RULES
+// Regulatory capital is reported for several entities (the holding company and
+// its banks) and approaches (standardised, advanced), so the figure the valuation
+// needs, the holding company's on the standardised approach, carries dimensions
+// the SEC's company facts leave out. Each rule below reads it from the filings'
+// own XBRL, naming the concept, the dimensions and the filing that shows it.
+// Owned by the bank data builder.
+// =============================================================================
 
-import type { SupplementRule } from "../supplements";
+import type { ConceptRead, SupplementRule } from "../supplements";
+import { CONSOLIDATED_ENTITIES_AXIS as ENTITY, CONSOLIDATED_ENTITY_AXIS as LEGAL, PARENT_MEMBER as PARENT, RWA_METHOD_AXIS as METHOD } from "./entity";
 
-export const BANK_SUPPLEMENTS: SupplementRule[] = [];
+const STANDARDISED = "us-gaap:StandardizedApproachMember";
+
+/** The holding company on the standardised approach, as most large filers mark it. */
+const PARENT_STANDARDISED = { [ENTITY]: PARENT, [METHOD]: STANDARDISED };
+
+/** The required CET1 ratio's standard concept, before and after the 2025 taxonomy renamed it. */
+const MINIMUM = ["us-gaap:BankingRegulationCommonEquityTierOneRiskBasedCapitalRatioCapitalAdequacyMinimum", "us-gaap:CommonEquityTierOneRiskBasedCapitalRatioCapitalAdequacyMinimum"];
+const CET1 = ["us-gaap:CommonEquityTierOneCapital", "us-gaap:BankingRegulationCommonEquityTierOneCapital"];
+const RATIO = ["us-gaap:CommonEquityTierOneCapitalRatio", "us-gaap:BankingRegulationCommonEquityTierOneCapitalRatio"];
+const RWA = "us-gaap:RiskWeightedAssets";
+
+type CapitalLine = "cet1Capital" | "riskWeightedAssets" | "cet1Ratio" | "requiredCet1Ratio";
+
+const LABELS: Record<CapitalLine, string> = {
+  cet1Capital: "Common equity tier 1 capital, the holding company on the standardised approach",
+  riskWeightedAssets: "Risk-weighted assets, the holding company on the standardised approach",
+  cet1Ratio: "Common equity tier 1 ratio, the holding company on the standardised approach",
+  requiredCet1Ratio: "Required common equity tier 1 ratio: the minimum plus the buffers the regulator sets",
+};
+
+const read = (concept: string | string[], dimensions?: Record<string, string>): ConceptRead => ({ concept, ...(dimensions ? { dimensions } : {}) });
+
+/** The capital lines one company's filings give, each read for the holding company. */
+function capital(ticker: string, reads: Partial<Record<CapitalLine, ConceptRead[]>>, why: string): SupplementRule[] {
+  return (Object.entries(reads) as [CapitalLine, ConceptRead[]][]).map(([line, concepts]) => ({
+    ticker,
+    line: `sector:${line}` as const,
+    read: concepts,
+    combine: "first" as const,
+    mode: "fill" as const,
+    label: LABELS[line],
+    why,
+    ...(line === "cet1Ratio" || line === "requiredCet1Ratio" ? { unit: "pure" as const } : {}),
+  }));
+}
+
+/** Preferred stock at carrying value (par plus paid-in capital), where the balance sheet's own tag shows par alone or nothing. */
+function preferred(ticker: string, reads: ConceptRead[], why: string): SupplementRule {
+  return {
+    ticker,
+    line: "sector:preferredStock",
+    read: reads,
+    combine: "first",
+    mode: "fill",
+    label: "Preferred stock at carrying value, from the statement of changes in equity",
+    why,
+  };
+}
+
+const EQUITY_COMPONENT = "us-gaap:StatementEquityComponentsAxis";
+const PREFERRED_IN_EQUITY = read("us-gaap:StockholdersEquity", { [EQUITY_COMPONENT]: "us-gaap:PreferredStockMember" });
+
+const ENTITY_AXIS_NOTE = "The SEC's company facts leave out every figure with a dimension, and the holding company's capital carries one";
+
+export const BANK_SUPPLEMENTS: SupplementRule[] = [
+  // ── Money-centre banks ─────────────────────────────────────────────────────
+  ...capital(
+    "JPM",
+    {
+      cet1Capital: [read("jpm:CommonEquityTier1Capital", { [ENTITY]: PARENT, [METHOD]: "jpm:BaselIIIStandardizedMember" })],
+      riskWeightedAssets: [read(RWA, { [ENTITY]: PARENT, [METHOD]: "jpm:BaselIIIStandardizedMember" })],
+      cet1Ratio: [read("jpm:CommonEquityTier1CapitaltoRiskWeightedAssets", { [ENTITY]: PARENT, [METHOD]: "jpm:BaselIIIStandardizedMember" })],
+      requiredCet1Ratio: [read(MINIMUM, { [METHOD]: "jpm:BaselIIIStandardizedMember", [LEGAL]: "jpm:BankHoldingCompaniesMember" })],
+    },
+    `${ENTITY_AXIS_NOTE}: JPMorgan tags CET1 under its own concept, by entity (ParentCompanyMember, JPMorgan Chase Bank) and approach (its BaselIIIStandardizedMember, BaselIIIAdvancedMember). 10-K filed 2026-02-13 (0001628280-26-008131): the firm's standardised CET1 288,469m on 1,981,692m of risk-weighted assets, 14.6%, against a requirement of 11.5% (the bank's 15.3% and the advanced 14.1% are not used).`,
+  ),
+  {
+    // JPMorgan's balance sheet combines goodwill, mortgage servicing rights and other intangibles on one line, under its
+    // own concept; the other intangibles are that line less the other two, both tagged on their own.
+    ticker: "JPM",
+    line: "sector:intangibleAssets",
+    read: [read("jpm:GoodwillServicingAssetsAtFairValueAndOtherIntangibleAssets"), { concept: "us-gaap:Goodwill", sign: -1 }, { concept: "us-gaap:ServicingAssetAtFairValueAmount", sign: -1 }],
+    combine: "sum",
+    mode: "fill",
+    label: "Other intangible assets: goodwill, servicing assets and other intangibles − goodwill − mortgage servicing rights",
+    why: "JPMorgan's balance sheet shows goodwill, mortgage servicing rights and other intangible assets as one line under its own concept, and its notes give the other intangibles only rounded to 100m and only in the 10-K. 10-K filed 2026-02-13 (0001628280-26-008131): 64,458m − goodwill 52,731m − mortgage servicing rights 9,167m = 2,560m.",
+  },
+  ...capital(
+    "BAC",
+    {
+      cet1Capital: [read(CET1, PARENT_STANDARDISED)],
+      riskWeightedAssets: [read(RWA, PARENT_STANDARDISED)],
+      cet1Ratio: [read(RATIO, PARENT_STANDARDISED)],
+      requiredCet1Ratio: [read("bac:CommonEquityTierOneRequiredForCapitalAdequacyToRiskWeightedAssets", { [ENTITY]: PARENT })],
+    },
+    `${ENTITY_AXIS_NOTE}: Bank of America tags it by entity (ParentCompanyMember, Bank of America N.A.) and approach. 10-K filed 2026-02-25 (0000070858-26-000157): the corporation's standardised CET1 201,410m on 1,773,000m of risk-weighted assets, 11.4%, against a requirement of 10.0% (the advanced approach's 12.8% and the bank's 12.5% are not used).`,
+  ),
+  ...capital(
+    "C",
+    {
+      cet1Capital: [read("c:TierOneCommonCapital", { [ENTITY]: PARENT })],
+      riskWeightedAssets: [read(RWA, PARENT_STANDARDISED)],
+      cet1Ratio: [read("c:TierOneCommonCapitalRatio", { [ENTITY]: PARENT })],
+    },
+    `${ENTITY_AXIS_NOTE}: Citigroup tags CET1 under its own concepts by entity, and risk-weighted assets by entity and approach. 10-K filed 2026-02-20 (0000831001-26-000011): Citigroup's CET1 157,099m on standardised risk-weighted assets of 1,192,174m, 13.18%, the ratio it reports (Citibank's 14.33% is not used). Its requirement is tagged only as the 4.5% minimum, so none is read.`,
+  ),
+  ...capital(
+    "WFC",
+    {
+      cet1Capital: [read(CET1, PARENT_STANDARDISED)],
+      riskWeightedAssets: [read(RWA, PARENT_STANDARDISED)],
+      cet1Ratio: [read(RATIO, PARENT_STANDARDISED)],
+    },
+    `${ENTITY_AXIS_NOTE}: Wells Fargo tags it by entity (ParentCompanyMember, SubsidiariesMember) and approach. 10-K filed 2026-02-24 (0000072971-26-000133): the company's standardised CET1 137,346m on 1,294,609m of risk-weighted assets, 10.61% (advanced 12.35% and the bank's 12.81% not used). Its requirement is not tagged as a ratio.`,
+  ),
+
+  // ── Regional banks ─────────────────────────────────────────────────────────
+  ...capital(
+    "USB",
+    {
+      cet1Capital: [read(CET1, { [METHOD]: STANDARDISED, [LEGAL]: "usb:USBancorpMember" })],
+      riskWeightedAssets: [read(RWA, { [METHOD]: STANDARDISED, [LEGAL]: "usb:USBancorpMember" })],
+      cet1Ratio: [read(RATIO, { [METHOD]: STANDARDISED, [LEGAL]: "usb:USBancorpMember" })],
+      requiredCet1Ratio: [read(MINIMUM, { [LEGAL]: "usb:USBancorpMember" })],
+    },
+    `${ENTITY_AXIS_NOTE}: U.S. Bancorp tags it by legal entity (U.S. Bancorp, U.S. Bank N.A.). 10-K filed 2026-02-23 (0000036104-26-000011): U.S. Bancorp's standardised CET1 51,665m on 480,382m of risk-weighted assets, 10.8%, against a requirement of 7.1% (4.5% and its 2.6% stress capital buffer); the bank's 13.0% is not used.`,
+  ),
+  ...capital(
+    "PNC",
+    {
+      cet1Capital: [read([...CET1, "pnc:Tieroneriskbasedcommonequitycapital"], { "pnc:CapitalStandardRequirementsAxis": "pnc:TransitionalBaselIiiMember", [LEGAL]: "pnc:BankHoldingCompanyMember" })],
+      cet1Ratio: [
+        read([...RATIO, "pnc:Tieroneriskbasedcommonequitycapitaltoriskweightedassets"], {
+          "pnc:CapitalStandardRequirementsAxis": "pnc:TransitionalBaselIiiMember",
+          [LEGAL]: "pnc:BankHoldingCompanyMember",
+        }),
+      ],
+    },
+    `${ENTITY_AXIS_NOTE}: PNC tags it by legal entity (the bank holding company, PNC Bank) and basis (its TransitionalBaselIiiMember, the standardised approach as phased in). 10-K filed 2026-02-20 (0000713676-26-000020): the holding company's CET1 47,259m, 10.6% (PNC Bank's 11.9% not used); its 10-Ks to 2023 used its own concepts (2023: 41,974m, 9.9%, 0000713676-24-000028). Risk-weighted assets are not tagged, so they are worked out from the two.`,
+  ),
+  ...capital(
+    "TFC",
+    { cet1Capital: [read(CET1, { [ENTITY]: "tfc:TruistFinancialCorporationMember" })] },
+    `${ENTITY_AXIS_NOTE}: Truist tags it by entity (Truist Financial Corporation, Truist Bank). 10-K filed 2026-02-24 (0000092230-26-000030): the corporation's CET1 48,027m (Truist Bank's 51,235m not used). Its 10.8% ratio is filed in a unit of its own ("Rate", not pure) that the filing reader does not take, and risk-weighted assets are not tagged, so neither is read.`,
+  ),
+  ...capital(
+    "CFG",
+    { requiredCet1Ratio: [read("cfg:CommonEquityTier1RequiredForCapitalAdequacyToRiskWeightedAssets")] },
+    "Citizens tags its own CET1 requirement under its own concept, which the SEC's company facts leave out (its CET1 capital and ratio are tagged without a dimension and read from the company facts). 10-K filed 2026-02-12 (0000759944-26-000028): 9.0% required against its 10.6%; the bank's 7.0% carries a legal-entity member and is not used.",
+  ),
+  ...capital(
+    "FITB",
+    {
+      cet1Capital: [read(CET1, { [ENTITY]: PARENT })],
+      cet1Ratio: [read(RATIO, { [ENTITY]: PARENT })],
+    },
+    `${ENTITY_AXIS_NOTE}: Fifth Third tags it by entity (ParentCompanyMember, SubsidiariesMember). 10-K filed 2026-02-24 (0000035527-26-000124): Fifth Third Bancorp's CET1 18,099m, 10.81% (the bank's 13.09% and the 4.5% minimum, under RangeAxis, not used). Risk-weighted assets are not tagged, so they are worked out from the two.`,
+  ),
+  ...capital(
+    "HBAN",
+    { requiredCet1Ratio: [read("hban:CommonEquityTierOneRiskBasedCapitalConservationBufferPlusCapitalRequiredForCapitalAdequacyToRiskWeightedAssets")] },
+    "Huntington tags its CET1 requirement including its buffer under its own concept, which the SEC's company facts leave out (its CET1 capital and ratio are tagged without a dimension and read from the company facts). 10-K filed 2026-02-13 (0000049196-26-000015): 7.0% required against its 10.4%.",
+  ),
+  ...capital(
+    "KEY",
+    {
+      cet1Capital: [read(CET1, { [ENTITY]: PARENT })],
+      cet1Ratio: [read(RATIO, { [ENTITY]: PARENT })],
+    },
+    `${ENTITY_AXIS_NOTE}: KeyCorp tags it by entity (ParentCompanyMember, its banking subsidiary). 10-K filed 2026-02-23 (0001628280-26-010546): KeyCorp's CET1 17,195m, 11.78% (KeyBank's 12.75% not used). Risk-weighted assets are not tagged, so they are worked out from the two; the requirement is tagged only as the 4.5% minimum.`,
+  ),
+  ...capital(
+    "MTB",
+    {
+      cet1Capital: [read(CET1, { [ENTITY]: "mtb:MAndTMember" })],
+      riskWeightedAssets: [read(RWA, { [ENTITY]: "mtb:MAndTMember" })],
+      cet1Ratio: [read(RATIO, { [ENTITY]: "mtb:MAndTMember" })],
+      requiredCet1Ratio: [read("mtb:CommonEquityTierOneCapitalRequirementRatio")],
+    },
+    `${ENTITY_AXIS_NOTE}: M&T tags it by entity (M&T, M&T Bank, Wilmington Trust N.A.). 10-K filed 2026-02-18 (0000036270-26-000010): M&T Bank Corporation's CET1 17,551m on 161,892m of risk-weighted assets, 10.84%, against a requirement of 7.2% under its own concept (M&T Bank's 12.13% not used).`,
+  ),
+  ...capital(
+    "RF",
+    {
+      cet1Capital: [read(CET1, { [ENTITY]: PARENT })],
+      cet1Ratio: [read(RATIO, { [ENTITY]: PARENT })],
+      requiredCet1Ratio: [
+        read(["rf:BankingRegulationCommonEquityTier1RiskBasedCapitalRatioCapitalAdequacyMinimumPlusSCB", "rf:CommonEquityTier1RiskBasedCapitalRatioCapitalAdequacyMinimumPlusSCB"], {
+          [ENTITY]: PARENT,
+          [METHOD]: STANDARDISED,
+        }),
+      ],
+    },
+    `${ENTITY_AXIS_NOTE}: Regions tags it by entity (ParentCompanyMember, SubsidiariesMember). 10-K filed 2026-02-24 (0001281761-26-000019): Regions Financial's CET1 13,490m, 10.89%, against a requirement of 7.0% (the minimum plus its stress capital buffer, under its own concept); Regions Bank's 11.72% not used. Risk-weighted assets are not tagged, so they are worked out from the two.`,
+  ),
+
+  // ── Custody banks ──────────────────────────────────────────────────────────
+  ...capital(
+    "BNY",
+    { riskWeightedAssets: [read(RWA, { "bk:InvestmentsByTierAxis": STANDARDISED })] },
+    "BNY tags its risk-weighted assets by approach on an axis of its own, which the SEC's company facts leave out (its CET1 capital and ratio are tagged without a dimension and read from the company facts). 10-K filed 2026-02-25 (0001390777-26-000033): standardised risk-weighted assets 177,677m (advanced 162,418m not used), against CET1 of 21,086m, 11.9%.",
+  ),
+  ...capital(
+    "NTRS",
+    {
+      cet1Capital: [read("us-gaap:TierOneRiskBasedCapital", { [ENTITY]: PARENT, "us-gaap:ConcentrationRiskByBenchmarkAxis": STANDARDISED, "us-gaap:StatementEquityComponentsAxis": "us-gaap:CommonStockMember" })],
+      cet1Ratio: [
+        read("us-gaap:TierOneRiskBasedCapitalToRiskWeightedAssets", { [ENTITY]: PARENT, "us-gaap:ConcentrationRiskByBenchmarkAxis": STANDARDISED, "us-gaap:StatementEquityComponentsAxis": "us-gaap:CommonStockMember" }),
+      ],
+    },
+    `${ENTITY_AXIS_NOTE}: Northern Trust tags common equity tier 1 as tier 1 capital of its common stock (StatementEquityComponentsAxis = CommonStockMember), by entity and approach. 10-K filed 2026-02-24 (0000073124-26-000016): the corporation's standardised CET1 11,193m, 12.6% (advanced 15.0% and the bank's 12.1% not used; tier 1 including preferred is 12,009m). Risk-weighted assets are not tagged, so they are worked out from the two.`,
+  ),
+  ...capital(
+    "STT",
+    {
+      cet1Capital: [read("stt:TierOneCommonRiskBasedCapital", { "stt:RegulatoryCapitalrequirementsforBankingOrganizationsbyImplementationApproachesAxis": "stt:BaselIIIstandardizedApproachMember" })],
+      riskWeightedAssets: [read("stt:TotalRiskWeightedAssets", { "stt:RegulatoryCapitalrequirementsforBankingOrganizationsbyImplementationApproachesAxis": "stt:BaselIIIstandardizedApproachMember" })],
+      cet1Ratio: [
+        read("stt:TierOneCommonRiskBasedCapitaltoTotalRiskWeightedAssets", { "stt:RegulatoryCapitalrequirementsforBankingOrganizationsbyImplementationApproachesAxis": "stt:BaselIIIstandardizedApproachMember" }),
+      ],
+      requiredCet1Ratio: [read("stt:TierOneCommonRiskBasedCapitalRequiredforCapitalAdequacytoRiskWeightedAssets")],
+    },
+    "State Street tags its capital under its own concepts, by approach on an axis of its own (the bank's figures add the subsidiaries member). 10-K filed 2026-02-19 (0000093751-26-000124): State Street Corporation's standardised CET1 14,812m on 127,263m of risk-weighted assets, 11.6%, against a requirement of 8.0% (advanced 13.0% not used).",
+  ),
+
+  // ── Card lenders ───────────────────────────────────────────────────────────
+  ...capital(
+    "AXP",
+    {
+      cet1Capital: [read([...CET1, "axp:CommonEquityTier1Capital"], { [ENTITY]: PARENT, [LEGAL]: "axp:AmericanExpressCompanyMember" })],
+      cet1Ratio: [read([...RATIO, "axp:CommonEquityTier1CapitalRatio"], { [ENTITY]: PARENT, [LEGAL]: "axp:AmericanExpressCompanyMember" })],
+      requiredCet1Ratio: [read(MINIMUM, { [ENTITY]: PARENT, [LEGAL]: "axp:AmericanExpressCompanyMember" })],
+    },
+    `${ENTITY_AXIS_NOTE}: American Express tags it by entity (American Express Company, American Express National Bank). 10-K filed 2026-02-06 (0000004962-26-000080): the company's CET1 27,268m, 10.5%, against a requirement of 7.0% (the bank's 10.9% and the bare 4.5% minimum not used); its 10-Ks to 2022 used its own concepts (2022: 20,030m, 10.3%, 0000004962-23-000006). Risk-weighted assets are not tagged, so they are worked out from the two.`,
+  ),
+  ...capital(
+    "COF",
+    { cet1Ratio: [read("cof:CommonEquityTierOneCapitaltoRiskWeightedAssets")] },
+    "Capital One tags its CET1 ratio under its own concept, which the SEC's company facts leave out (its CET1 capital is tagged without a dimension and read from the company facts). 10-K filed 2026-02-19 (0000927628-26-000024): the company's 14.3% on 73,048m of CET1 (Capital One N.A.'s 13.4% carries a legal-entity member and is not used). Risk-weighted assets are worked out from the two.",
+  ),
+  ...capital(
+    "SYF",
+    {
+      cet1Capital: [
+        read(CET1, { "syf:RegulatoryCapitalRequirementsUnderBankingRegulationsByMeasurementAxis": "syf:BaselIIIMember" }),
+        read(CET1, { "syf:RegulatoryCapitalRequirementsUndersByMeasurementAxis": "syf:BaselIIIMember" }),
+      ],
+      cet1Ratio: [
+        read(RATIO, { "syf:RegulatoryCapitalRequirementsUnderBankingRegulationsByMeasurementAxis": "syf:BaselIIIMember" }),
+        read(RATIO, { "syf:RegulatoryCapitalRequirementsUndersByMeasurementAxis": "syf:BaselIIIMember" }),
+      ],
+    },
+    `${ENTITY_AXIS_NOTE}: Synchrony tags it on an axis of its own (Basel III), the bank's figures adding the subsidiaries member. 10-K filed 2026-02-06 (0001601712-26-000006): Synchrony Financial's CET1 13,242m, 12.6% (Synchrony Bank's 13.7% not used). Risk-weighted assets are not tagged, so they are worked out from the two; the requirement is tagged only as the 4.5% minimum.`,
+  ),
+
+  // ── Investment banks and brokers ───────────────────────────────────────────
+  ...capital(
+    "GS",
+    {
+      cet1Capital: [read(CET1, PARENT_STANDARDISED)],
+      riskWeightedAssets: [read(RWA, PARENT_STANDARDISED)],
+      cet1Ratio: [read(RATIO, PARENT_STANDARDISED)],
+      requiredCet1Ratio: [read(["gs:BankingRegulationCommonEquityTier1RiskBasedCapitalRatioTotal", "gs:CommonEquityTier1RiskBasedCapitalRatioTotal"], { [METHOD]: STANDARDISED })],
+    },
+    `${ENTITY_AXIS_NOTE}: Goldman Sachs tags it by entity (ParentCompanyMember, its bank among the reportable legal entities) and approach. 10-K filed 2026-02-25 (0000886982-26-000091): Group Inc.'s standardised CET1 104,297m on 727,338m of risk-weighted assets, 14.3%, against a requirement of 10.9% under its own concept (advanced 15.1% not used).`,
+  ),
+  ...capital(
+    "MS",
+    { requiredCet1Ratio: [read("ms:TierOneRiskBasedCommonCapitalRequiredForCapitalAdequacyToRiskWeightedAssets")] },
+    "Morgan Stanley tags its standardised CET1 requirement under its own concept, which the SEC's company facts leave out (its CET1 capital, risk-weighted assets and ratio are tagged without a dimension and read from the company facts). 10-K filed 2026-02-19 (0000895421-26-000086): 11.8% required against its 15.0% (the advanced approach's 10.0%, and its banks' 7.0% under a legal-entity member, not used).",
+  ),
+  ...capital(
+    "SCHW",
+    {
+      cet1Capital: [read(CET1, { [LEGAL]: "schw:CharlesSchwabCorporationMember" })],
+      cet1Ratio: [read(RATIO, { [LEGAL]: "schw:CharlesSchwabCorporationMember" })],
+    },
+    `${ENTITY_AXIS_NOTE}: Schwab tags it by legal entity (The Charles Schwab Corporation, Charles Schwab Bank). 10-K filed 2026-02-25 (0000316709-26-000009): the corporation's CET1 36,081m, 30.4% (the bank's 35.9% not used). Risk-weighted assets are not tagged, so they are worked out from the two; the requirement is tagged only as the 4.5% minimum.`,
+  ),
+  ...capital(
+    "RJF",
+    {
+      cet1Capital: [read(CET1, { [LEGAL]: "rjf:RaymondJamesFinancialIncMember" })],
+      cet1Ratio: [read(RATIO, { [LEGAL]: "rjf:RaymondJamesFinancialIncMember" })],
+    },
+    `${ENTITY_AXIS_NOTE}: Raymond James tags it by legal entity (Raymond James Financial, Raymond James Bank, TriState Capital Bank). 10-K filed 2026-11-24 (0000720005-26-000086): Raymond James Financial's CET1 11,194m, 23.2%, at 30 September 2026 (its banks' 15.4% and 19.1% not used). Risk-weighted assets are not tagged, so they are worked out from the two.`,
+  ),
+
+  // ── Preferred stock ────────────────────────────────────────────────────────
+  // Tangible common equity takes preferred stock out of equity, so it must be read at the amount paid in, not at par.
+  preferred(
+    "BAC",
+    [PREFERRED_IN_EQUITY],
+    "Bank of America's balance sheet tags its preferred stock in the 10-K but not in its 10-Qs, whose statement of changes in equity carries it as stockholders' equity of the preferred stock component. 10-Q filed 2026-10-30 (0000070858-26-000548): 24,996m at 30 September 2026; the 10-K's 25,992m at 31 December 2025 matches the balance sheet.",
+  ),
+  preferred(
+    "PNC",
+    [read("us-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest", { [EQUITY_COMPONENT]: "us-gaap:PreferredStockIncludingAdditionalPaidInCapitalMember" })],
+    "PNC tags its preferred stock at par (PreferredStockValue 0m, 58,000 shares of 100,000 dollars) and carries the rest in capital surplus; its statement of changes in equity gives the total, as equity of the preferred stock including paid-in capital component. 10-K filed 2026-02-20 (0000713676-26-000020): 5,758m; it pays 308m of preferred dividends a year.",
+  ),
+  preferred(
+    "NTRS",
+    [PREFERRED_IN_EQUITY],
+    "Northern Trust's balance sheet tags its preferred stock by series only; its statement of changes in equity gives the total, as stockholders' equity of the preferred stock component. 10-Q filed 2026 (0000073124-26-000066): 885m (Series D 494m, Series E 391m).",
+  ),
+  preferred(
+    "STT",
+    [PREFERRED_IN_EQUITY],
+    "State Street's balance sheet tags its preferred stock by series only; its statement of changes in equity gives the total, as stockholders' equity of the preferred stock component. 10-Q filed 2026 (0000093751-26-000600): 4,055m across Series G, I, J, K and L.",
+  ),
+  preferred(
+    "MS",
+    [read("ms:PreferredStockCarryingValue")],
+    "Morgan Stanley tags its preferred stock's carrying value under its own concept, which the SEC's company facts leave out. 10-K filed 2026-02-19 (0000895421-26-000086): 9,750m, the balance sheet's preferred stock line.",
+  ),
+  preferred(
+    "AXP",
+    [
+      read("us-gaap:PreferredStockValueOutstanding", { "us-gaap:StatementClassOfStockAxis": "us-gaap:SeriesEPreferredStockMember" }),
+      read("us-gaap:PreferredStockValueOutstanding", { "us-gaap:StatementClassOfStockAxis": "us-gaap:SeriesDPreferredStockMember" }),
+    ],
+    "American Express tags its preferred stock at par (PreferredStockValue 0m) and carries it in additional paid-in capital; its notes tag the amount outstanding of its one series. 10-K filed 2026-02-06 (0000004962-26-000080): Series D 1,584m (1,600 shares); the 10-Q filed in 2026 (0000004962-26-000409) shows Series E at 1,584m. It pays 58m of preferred dividends a year.",
+  ),
+
+  // ── Loans ──────────────────────────────────────────────────────────────────
+  {
+    ticker: "WFC",
+    line: "sector:loans",
+    read: [read("wfc:FinancingReceivableAndNetInvestmentInLeaseExcludingAccruedInterestBeforeAllowanceForCreditLoss")],
+    combine: "first",
+    mode: "fill",
+    label: "Loans, before the allowance for credit losses",
+    why: "Wells Fargo tags total loans (with leases) under its own concept, which the SEC's company facts leave out; the standard concept appears only by portfolio segment. 10-K filed 2026-02-24 (0000072971-26-000133): 986,167m; 10-Q filed 2026 (0000072971-26-000327): 1,048,113m at 30 September 2026.",
+  },
+  {
+    ticker: "AXP",
+    line: "sector:loans",
+    read: [
+      read("us-gaap:NotesReceivableGross", { "us-gaap:FinancingReceivableRecordedInvestmentByClassOfFinancingReceivableAxis": "axp:CardmemberLoansMember" }),
+      { ...read("us-gaap:NotesReceivableGross", { "us-gaap:FinancingReceivableRecordedInvestmentByClassOfFinancingReceivableAxis": "axp:OtherLoansMember" }), optional: true },
+    ],
+    combine: "sum",
+    mode: "fill",
+    label: "Loans: card member loans and other loans, before reserves",
+    why: "American Express tags its loans by class only. 10-K filed 2026-02-06 (0000004962-26-000080): card member loans 151,832m + other loans 10,928m = 162,760m; card member receivables (62,031m, charge-card balances paid in full each month) are not loans and are left out. From 2026 its 10-Qs combine loans and receivables as card balances, so the line is read from the 10-Ks only.",
+  },
+  {
+    ticker: "RJF",
+    line: "sector:loans",
+    read: [
+      read("us-gaap:FinancingReceivableExcludingAccruedInterestBeforeAllowanceForCreditLoss", { "us-gaap:RelatedPartyTransactionsByRelatedPartyAxis": "us-gaap:NonrelatedPartyMember" }),
+      read("rjf:FinancingReceivableCurrentlyAffiliatedBeforeAllowanceForCreditLoss", { "us-gaap:RelatedPartyTransactionsByRelatedPartyAxis": "us-gaap:RelatedPartyMember" }),
+      { ...read("rjf:FinancingReceivableNoLongerAffiliatedBeforeAllowanceForCreditLoss", { "us-gaap:RelatedPartyTransactionsByRelatedPartyAxis": "us-gaap:RelatedPartyMember" }), optional: true },
+    ],
+    combine: "sum",
+    mode: "fill",
+    label: "Bank loans before the allowance: to unrelated parties and to related parties",
+    why: "Raymond James tags its bank loans by related and unrelated party only, the related-party loans under its own concepts. 10-K filed 2026-11-24 (0000720005-26-000086): 57,845m + 2,234m + 9m = 60,088m before the allowance, the balance sheet's 59,654m net (57,461m + 2,193m) plus its 434m allowance (384m + 50m).",
+  },
+
+  // ── Intangibles without mortgage servicing rights ──────────────────────────
+  {
+    ticker: "USB",
+    line: "sector:intangibleAssets",
+    read: [read("us-gaap:IntangibleAssetsNetExcludingGoodwill"), { concept: "us-gaap:ServicingAssetAtFairValueAmount", sign: -1 }],
+    combine: "sum",
+    mode: "fill",
+    label: "Other intangible assets: intangibles other than goodwill − mortgage servicing rights",
+    why: "U.S. Bancorp's balance sheet line of other intangible assets includes its mortgage servicing rights, which tangible common equity does not take out. 10-K filed 2026-02-23 (0000036104-26-000011): 4,904m − mortgage servicing rights 3,159m = 1,745m (core deposit 1,319m and other 426m intangibles).",
+  },
+
+  // ── Retailer share arrangements ────────────────────────────────────────────
+  {
+    ticker: "SYF",
+    line: "sector:nonInterestIncome",
+    read: [read("us-gaap:NoninterestIncome"), { concept: "syf:RetailerShareArrangements", sign: -1 }],
+    combine: "sum",
+    mode: "fill",
+    label: "Other income less retailer share arrangements",
+    why: "Synchrony pays its retail partners a share of the program's economics, a reduction of revenue it shows on its own line under its own concept between net interest income and the provision; left out, pre-tax income would not add up. 10-K filed 2026-02-06 (0001601712-26-000006): other income 520m − retailer share arrangements 4,005m = −3,485m, so that 18,466m − 3,485m − 5,225m − 5,135m = 4,621m, the pre-tax income it reports (its 9,236m after retailer share arrangements and the provision checks the parts).",
+  },
+];
