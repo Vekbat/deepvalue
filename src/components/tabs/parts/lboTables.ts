@@ -134,6 +134,12 @@ export function lboSummaryRows(results: PartsResults, quote: MarketQuote | null)
 }
 
 /** The fee business year by year: earnings, interest, tax, what is left, the debt repaid and what is left of it. */
+/** The years a phone shows of the year-by-year table: the first, the middle and the last of the hold (years 1, 3 and 5). */
+export function phoneYearKeys(results: PartsResults): string[] {
+  const years = results.feeLbo?.result?.ok ? results.feeLbo.result.years.map((y) => `y${y.year}`) : [];
+  return [...new Set([years[0], years[Math.floor((years.length - 1) / 2)], years.at(-1)].filter((key): key is string => !!key))];
+}
+
 export function lboYearTable(results: PartsResults): { columns: SheetColumn[]; rows: SheetRow[] } {
   const result = results.feeLbo?.result;
   if (!result || !result.ok) return { columns: [], rows: [] };
@@ -155,7 +161,7 @@ export function lboYearTable(results: PartsResults): { columns: SheetColumn[]; r
       row("repayment", "Debt repaid", (y) => y.repayment, "Every dollar left repays debt until none is left.", "indent"),
       row("debtEnd", "Debt at the year end", (y) => y.debtEnd, "Debt at the start − repayment."),
       row("cashEnd", "Cash at the year end", (y) => y.cashEnd, "Cash left once the debt is repaid, kept."),
-      row("leverage", "Debt ÷ fee-related earnings", (y) => y.leverage, "Debt at the year end ÷ the year's fee-related earnings.", "ratio", "multiple", 1),
+      row("leverage", "Debt to earnings", (y) => y.leverage, "Debt at the year end ÷ the year's fee-related earnings.", "ratio", "multiple", 1),
     ],
   };
 }

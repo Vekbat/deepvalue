@@ -4,7 +4,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { SheetCell, SheetRow } from "@/components/ui/Sheet";
 import { excludedParts, methodShort, methodWords, negativePartWords, valueTitle } from "@/components/tabs/parts/cells";
-import { holdingsSummaryRows, holdingsTable, lboAssumptionRows, lboSummaryRows, lboYearTable } from "@/components/tabs/parts/lboTables";
+import { holdingsSummaryRows, holdingsTable, lboAssumptionRows, lboSummaryRows, lboYearTable, phoneYearKeys } from "@/components/tabs/parts/lboTables";
 import {
   crossCheckNotes,
   PEER_COLUMNS,
@@ -469,6 +469,19 @@ describe("the managers' peer table (design fix 15)", () => {
       expect(marked.sort(), c.ticker).toEqual(notes.map((n) => n.mark).sort());
     }
     expect(peerOutlierNotes(bx.results).length).toBeGreaterThan(0);
+  });
+});
+
+describe("the fee business LBO's years (design fix 17)", () => {
+  it("show a phone years 1, 3 and 5, and name the ratio 'Debt to earnings'", () => {
+    for (const ticker of ["BX", "KKR", "APO", "ARES"]) {
+      const c = byTicker(ticker);
+      expect(phoneYearKeys(c.results), ticker).toEqual(["y1", "y3", "y5"]);
+      const table = withColumns(lboYearTable(c.results), phoneYearKeys(c.results));
+      expect(table.columns.map((col) => col.label), ticker).toEqual(["Year 1", "Year 3", "Year 5"]);
+      expect(lboYearTable(c.results).rows.find((r) => r.key === "leverage")!.label, ticker).toBe("Debt to earnings");
+    }
+    expect(phoneYearKeys(byTicker("BRK-B").results)).toEqual([]);
   });
 });
 

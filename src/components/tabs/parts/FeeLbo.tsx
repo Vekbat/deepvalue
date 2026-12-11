@@ -9,7 +9,9 @@ import { kindTabs } from "@/workspace/kinds";
 import type { PartsSettings } from "@/workspace/kinds/parts";
 import { moneyUnit, multiple, percent, perShare } from "@/workspace/format";
 import { amount, possessive } from "./cells";
-import { HOLDINGS_COLUMNS, holdingsSummaryRows, holdingsTable, LBO_ASSUMPTION_COLUMNS, LBO_SUMMARY_COLUMN, lboAssumptionRows, lboSummaryRows, lboYearTable } from "./lboTables";
+import { HOLDINGS_COLUMNS, holdingsSummaryRows, holdingsTable, LBO_ASSUMPTION_COLUMNS, LBO_SUMMARY_COLUMN, lboAssumptionRows, lboSummaryRows, lboYearTable, phoneYearKeys } from "./lboTables";
+import { withColumns } from "./valueTables";
+import { usePhone } from "@/components/hooks/usePhone";
 import { filingsLine, priceLine, useParts, usePartsEdit } from "./useParts";
 
 /** The fourth tab: an LBO of a manager's fee business alone; for a conglomerate, the holdings the value rests on. */
@@ -25,17 +27,20 @@ function FeeBusinessLbo() {
   const name = company.identity.name;
   const fieldNotes = useMemo(() => defaults.fieldNotes ?? {}, [defaults]);
   const starting = (defaults.settings as PartsSettings).feeLbo;
+  // A phone shows years 1, 3 and 5 of the hold; a wider screen every year.
+  const phone = usePhone();
+  const years = useMemo(() => (phone ? (table: ReturnType<typeof lboYearTable>) => withColumns(table, phoneYearKeys(results)) : (table: ReturnType<typeof lboYearTable>) => table), [phone, results]);
   const tables = useMemo(
     () => ({
       assumptions: lboAssumptionRows(results, starting, fieldNotes, edit),
       summary: lboSummaryRows(results, quote),
-      years: lboYearTable(results),
+      years: years(lboYearTable(results)),
     }),
-    [results, starting, fieldNotes, edit, quote],
+    [results, starting, fieldNotes, edit, quote, years],
   );
   const before = useMemo(
-    () => (previousResults ? { assumptions: lboAssumptionRows(previousResults, starting, fieldNotes, undefined), summary: lboSummaryRows(previousResults, quote), years: lboYearTable(previousResults) } : null),
-    [previousResults, starting, fieldNotes, quote],
+    () => (previousResults ? { assumptions: lboAssumptionRows(previousResults, starting, fieldNotes, undefined), summary: lboSummaryRows(previousResults, quote), years: years(lboYearTable(previousResults)) } : null),
+    [previousResults, starting, fieldNotes, quote, years],
   );
   const lbo = results.feeLbo!;
   const r = lbo.result;
@@ -107,10 +112,10 @@ function FeeBusinessLbo() {
       <Exhibit
         id="parts-lbo-years"
         title={`${last.debtEnd <= 0.5e6 ? `The ${amount(r.entry.debt)} of debt is repaid within` : `Debt falls from ${amount(r.entry.debt)} to ${amount(last.debtEnd)} over`} ${r.years.length} years${last.cashEnd > 0 ? `, with ${amount(last.cashEnd)} of cash built` : ""}`}
-        description="Year by year: fee-related earnings grown, interest on the opening debt, tax, and every dollar left repaying debt."
+        description={`Year by year: fee-related earnings grown, interest on the opening debt, tax, and every dollar left repaying debt.${phone ? " On a phone: the first, middle and last years; a wider screen shows every year." : ""}`}
         source={modelSource}
       >
-        <Sheet startAtEnd id="parts-lbo-years" caption="Fee business year by year" unit={moneyUnit()} columns={tables.years.columns} rows={tables.years.rows} previousRows={before?.years.rows} />
+        <Sheet id="parts-lbo-years" caption="Fee business year by year" unit={moneyUnit()} columns={tables.years.columns} rows={tables.years.rows} previousRows={before?.years.rows} />
       </Exhibit>
     </>
   );
