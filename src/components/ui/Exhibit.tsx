@@ -21,7 +21,10 @@ interface ExhibitProps {
 
 /**
  * One page of the book: a takeaway for a title, the evidence beneath it, and
- * its sources at the foot.
+ * its sources at the foot. A long word in the title, description, notes or
+ * source (an XBRL tag, an accession number, an address) wraps anywhere rather
+ * than push the page wider on a phone; the evidence (tables of figures that
+ * never break) is left as it is, since the property is inherited.
  */
 export function Exhibit({ title, description, actions, source, notes, lead, id, children }: ExhibitProps) {
   return (
@@ -29,7 +32,7 @@ export function Exhibit({ title, description, actions, source, notes, lead, id, 
       <header className="mb-3 flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         {/* The page's lead runs wide, so its title and line under it each take one line and the figure starts high; on a
             phone the line is left to screen readers, the figure's own legend and labels saying the same. */}
-        <div className={lead ? "max-w-[150ch] min-w-[min(100%,34rem)] flex-1" : "max-w-[78ch]"}>
+        <div className={`[overflow-wrap:anywhere] ${lead ? "max-w-[150ch] min-w-[min(100%,34rem)] flex-1" : "max-w-[78ch]"}`}>
           <h2 className={`${lead ? "text-title leading-tight max-[47.5rem]:text-head max-[47.5rem]:leading-snug" : "text-head leading-snug"} font-semibold text-balance text-ink`}>
             {title}
           </h2>
@@ -39,7 +42,7 @@ export function Exhibit({ title, description, actions, source, notes, lead, id, 
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </header>
       {children}
-      <footer className="mt-2 text-note leading-normal text-ink-3">
+      <footer className="mt-2 text-note leading-normal text-ink-3 [overflow-wrap:anywhere]">
         {notes && notes.length > 0 && (
           <ol className="mb-1.5 max-w-[92ch] space-y-0.5 text-ink-2">
             {notes.map((note) => (
