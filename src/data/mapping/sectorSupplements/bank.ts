@@ -436,6 +436,29 @@ export const BANK_SUPPLEMENTS: SupplementRule[] = [
     why: "Northern Trust tags its other intangible assets by class only. 10-K filed 2026 (0000073124-26-000016): 59.6m at 31 December 2025; 10-Q filed 2026-10-29 (0000073124-26-000066): 57.3m at 30 September 2026. Capitalised software (2,352m and 2,201m, ComputerSoftwareIntangibleAssetMember or SoftwareAndSoftwareDevelopmentCostsMember) is not deducted.",
   },
 
+  // Synchrony's intangible assets, net, include its capitalised software, which its own tangible common equity deducts. From
+  // 30 June 2026 it presents the software in premises and equipment instead, and its 10-Qs recast 31 December 2025 so;
+  // the year-end keeps the line as the 10-K filed it, and every other period the line as its own filing shows it.
+  {
+    ticker: "SYF",
+    line: "sector:intangibleAssets",
+    read: [read("us-gaap:FiniteLivedIntangibleAssetsNet")],
+    combine: "one",
+    mode: "fill",
+    annualOnly: true,
+    label: "Intangible assets, net (capitalised software and other intangibles), as the 10-K presents them",
+    why: "Synchrony's balance sheet line 'Intangible assets, net' is its capitalised software and other intangibles, all of which its own tangible common equity deducts. 10-K filed 2026-02-06 (0001601712-26-000006): 1,255m at 31 December 2025 (software 1,151m, other 104m), so tangible common equity 15,544m − 1,363m − 1,255m = 12,926m. Its 10-Qs from 30 June 2026 (0001601712-26-000033) move the software to premises and equipment and recast 31 December 2025 to 104m; the 10-K's figure is kept for the year-end.",
+  },
+  {
+    ticker: "SYF",
+    line: "sector:intangibleAssets",
+    read: [read("us-gaap:FiniteLivedIntangibleAssetsNet")],
+    combine: "one",
+    mode: "fill",
+    label: "Intangible assets, net, as the period's filing presents them",
+    why: "Synchrony's quarters take the balance sheet's intangible assets, net, as each 10-Q shows them: with the capitalised software to 31 March 2026 (10-Q filed 2025-10-22, 0001601712-25-000259: 909m at 30 September 2025), without it from 30 June 2026, when it moved to premises and equipment (10-Q filed 2026-10-22, 0001601712-26-000043: 147m at 30 September 2026, with about 1.2bn of software, net, in premises).",
+  },
+
   // ── Share counts of multi-class filers ─────────────────────────────────────
   // The count that matches the equity and the earnings to common: the classes that share in earnings, not those that
   // carry votes alone. Tagged by class only, so the SEC's company facts have no total.

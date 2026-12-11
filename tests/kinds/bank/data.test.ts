@@ -4,7 +4,7 @@ import type { CompanyFinancials, SourcedValue } from "@/data/model";
 import { BANK_LINES } from "@/data/sector/bank";
 import { sectorOf } from "@/data/sector";
 import { bankLines, BANK_RULES, carryIntoQuarter, yearDividendsFromQuarters, type BankPeriod } from "@/data/mapping/sector/bank";
-import { ruleValues, type SupplementFiling } from "@/data/mapping/applySupplements";
+import { applySupplements, ruleValues, sectorTag, type SupplementFiling } from "@/data/mapping/applySupplements";
 import { BANK_SUPPLEMENTS } from "@/data/mapping/sectorSupplements/bank";
 import type { InstanceFact } from "@/data/providers/edgar/instance";
 import { bankGates, BANK_BASE_GATES } from "../../../scripts/universe/kindGates/bank";
@@ -271,6 +271,24 @@ describe("bank supplements: cited rules", () => {
     expect(only(ruleValues(line!, filing(tenQ)))).toBe(68 * M);
     // The notes' rule comes first, so it fills a period both give.
     expect(BANK_SUPPLEMENTS.indexOf(notes!)).toBeLessThan(BANK_SUPPLEMENTS.indexOf(line!));
+  });
+
+  // Synchrony's 10-K filed 2026-02-06 (0001601712-26-000006): intangible assets, net, 1,255m (software 1,151m, other 104m).
+  // Its 10-Q filed 2026-10-22 (0001601712-26-000043) moves the software to premises and recasts 31 December 2025 to 104m.
+  it("keeps Synchrony's year-end intangibles as its 10-K filed them, and each quarter's as its own 10-Q shows them", () => {
+    const rules = BANK_SUPPLEMENTS.filter((r) => r.ticker === "SYF" && r.line === "sector:intangibleAssets");
+    expect(rules.map((r) => r.annualOnly ?? false)).toEqual([true, false]);
+    const tenK = filing([fact("us-gaap:FiniteLivedIntangibleAssetsNet", 1255 * M), fact("us-gaap:FiniteLivedIntangibleAssetsNet", 1151 * M, { "us-gaap:FiniteLivedIntangibleAssetsByMajorClassAxis": "us-gaap:ComputerSoftwareIntangibleAssetMember" })]);
+    const tenQ: SupplementFiling = {
+      accession: "0001601712-26-000043",
+      form: "10-Q",
+      filed: "2026-10-22",
+      facts: [fact("us-gaap:FiniteLivedIntangibleAssetsNet", 147 * M, {}, "USD", "2026-09-30"), fact("us-gaap:FiniteLivedIntangibleAssetsNet", 104 * M)],
+    };
+    const { facts } = applySupplements({ facts: {} }, rules, [tenK, tenQ]);
+    const rows = facts.facts["us-gaap"]![sectorTag("intangibleAssets")]!.units!.USD!;
+    expect(rows.filter((r) => r.end === "2025-12-31").map((r) => r.val)).toEqual([1255 * M]);
+    expect(rows.filter((r) => r.end === "2026-09-30").map((r) => r.val)).toEqual([147 * M]);
   });
 
   // Northern Trust's 10-Q filed 2026-10-29 (0000073124-26-000066): intangibles by class; software is not deducted.
