@@ -58,7 +58,7 @@ export interface CheckedExtraction {
 
 export const STATUS_TEXT: Record<FigureStatus, string> = {
   verified: "Found in the text",
-  "number-not-in-quote": "The passage is in the text, but this figure is not in it, so the figure is not added.",
+  "number-not-in-quote": "The passage does not support the amount, unit or meaning of this field. The figure is excluded.",
   "quote-not-found": "The passage given is not in the text, so the figure is not added.",
   "no-quote": "No passage was given for this figure, so it is not added.",
   "not-stated": "Not stated in the text",

@@ -1,3 +1,5 @@
+import ExcelJS from "exceljs";
+import { writeWorkbook } from "@/export/excel";
 import { describe, expect, it, vi } from "vitest";
 import { companyKind } from "@/data/kinds";
 import { toHistoricalFinancials } from "@/data/model";
@@ -15,6 +17,7 @@ import { peerFigures } from "@/workspace/peers";
 import { compsFor, precedentsFor } from "@/workspace/relative";
 
 vi.mock("server-only", () => ({}));
+const roundTrip = new Set(["APD", "AAPL", "MSFT", "AMZN", "NVDA", "GOOGL", "LIN", "PPG", "Q", "DD", "IFF", "MRNA"]);
 const saved = resolveDataSources({ DATA_MODE: "demo" });
 const operating = UNIVERSE.entries.filter((entry) => hasSnapshot(entry) && companyKind(entry) === "operating");
 
@@ -59,15 +62,71 @@ describe("operating exports with the actual saved company, prices, peer set and 
       if (expected === null) expect(value).toBe("N/M");
       else expect(value, activeCase).toBeCloseTo(expected, 5);
 
+      if (activeCase === "base" && roundTrip.has(ticker)) {
+        const file = new ExcelJS.Workbook();
+        await file.xlsx.load(await writeWorkbook(book));
+        for (const name of [SHEET.comps, SHEET.cover, SHEET.dcf]) {
+          const actual = file.getWorksheet(name)!;
+          for (const [ref, cell] of findSheet(book, name).cells) {
+            if (!cell.formula) continue;
+            const read = actual.getCell(ref);
+            expect(read.formula, name + ref).toBe(cell.formula);
+            if (typeof cell.result === "number") expect(read.result, name + ref).toBeCloseTo(cell.result, 7);
+            else if (cell.result) expect(read.result, name + ref).toBe(cell.result);
+          }
+        }
+      }
+      if (activeCase === "base") {
+        // Match each available range to the engine independently of which
+        // valuation the company leads with, including negative equity values.
+        const cells = findSheet(book, SHEET.comps).cells;
+        const rows = [...cells].filter(([, c]) => c.value === "Value per share");
+        expect(rows).toHaveLength(comps.result.implied.length);
+        comps.result.implied.forEach(({ low, mid, high }, i) => {
+          const row = rows[i][0].slice(1);
+          [low, mid, high].forEach(({ perShare }, j) => {
+            const result = shown(cells.get("BCD"[j] + row));
+            if (perShare === null) expect(result).toBe("N/M");
+            else expect(result).toBeCloseTo(perShare, 6);
+          });
+        });
+      }
       if (ticker === "AMZN" && activeCase === "base") {
         const sheet = findSheet(book, SHEET.comps);
         const cell = sheet.cells.get("B30")!;
         expect(cell.value).toBe(284.55);
+        const get = (ref: string) => shown(sheet.cells.get(ref));
+        expect(get("F30")).toBeCloseTo(3304859.9 / 184971, 9);
+        expect(get("B3")).toBeCloseTo(299.64, 2);
+        expect(get("D57")).toBeCloseTo(0, 8);
         cell.value = 284.55 * 1.01;
         evaluateWorkbook(book);
         const median = (3304859.9 + 0.01 * 284.55 * 12578) / 184971;
         expect(shown(sheet.cells.get("F30"))).toBeCloseTo(median, 8);
         expect(shown(cover.cells.get("B12"))).toBeCloseTo((median * 185019 - 65711) / 10813.138306, 5);
+        expect(get("D57")).toBeCloseTo(302.94687865717 - 299.63609267828, 8);
+
+        // Claims are required for EV methods, but never deducted for P/E.
+        sheet.cells.get("F45")!.value = null;
+        evaluateWorkbook(book);
+        expect(get("F30")).toBe("N/M");
+        expect(get("H30")).toBeCloseTo(287.3955 * 12578 / 235694, 9);
+        expect(get("F52")).toBe(4);
+        expect(get("F35")).toBeCloseTo(16.091822594 + 0.75 * (16.922529773 - 16.091822594), 7);
+        sheet.cells.get("F45")!.value = 0;
+        sheet.cells.get("G45")!.value = 12580;
+        evaluateWorkbook(book);
+        expect(get("F30")).toBeCloseTo(287.3955 * 12580 / 184971, 8);
+
+        // Lose three observations through different missing/invalid drivers.
+        cell.value = null;
+        sheet.cells.get("C44")!.value = 0;
+        sheet.cells.get("G46")!.value = -1;
+        evaluateWorkbook(book);
+        expect(get("F52")).toBe(2);
+        expect(get("B3")).toBe("N/M");
+        expect(shown(cover.cells.get("B12"))).toBe("N/M");
+        expect(shown(dcf.cells.get(`C${DCF_ROW.perShare}`))).toBeCloseTo(dcfValue, 5);
       }
       const lbo = results.lbo[activeCase];
       if (!lbo.ok) continue;

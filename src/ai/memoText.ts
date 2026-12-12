@@ -6,6 +6,7 @@
 // zod and no prompt reach the browser. Pure.
 // =============================================================================
 
+import { claimMatches } from "./memoContext";
 import type { Memo, MemoRequest } from "./memo";
 
 /** Numbers as they appear in text: digits with separators and decimals, without their sign or unit. */
@@ -88,9 +89,11 @@ export function memoSegments(text: string, request: Pick<MemoRequest, "company" 
       words(written);
       continue;
     }
-    let fact = inValue.findIndex((numbers) => numbers.has(value));
+    const matches = claimMatches(text, start, at);
+    const supports = (numbers: Set<string>, index: number) => numbers.has(value) && matches(request.facts[index]!.label);
+    let fact = inValue.findIndex(supports);
     // A label holds a figure only as part of what it names ("a 20% yearly return"), so only a figure with its unit is looked for there.
-    if (fact < 0 && unit) fact = inLabel.findIndex((numbers) => numbers.has(value));
+    if (fact < 0 && unit) fact = inLabel.findIndex(supports);
     const isCount = /^\d+$/.test(digits!) && Number(digits) <= 12 && !unit;
     if (fact >= 0) segments.push({ kind: "figure", text: written, fact });
     else if ((!unit && outside.has(value)) || isCount) words(written);

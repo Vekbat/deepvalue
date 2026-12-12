@@ -51,13 +51,13 @@ export const EXTRACTION_SYSTEM = `You read announcements of company acquisitions
 
 The analyst will use your figures to compute valuation multiples, so a wrong figure is worse than a missing one. Record a figure only when the text states it. Do not compute a figure the text does not give: no enterprise value built from a share price and a share count, no premium worked out from two prices, no EBITDA backed out of a multiple. If the text gives a multiple but not the EBITDA, leave EBITDA null and mention the multiple in the notes.
 
-For every figure you record, copy the passage you read it from, character for character, so the analyst can find it in the text. The passage must contain the number itself. Keep it to the sentence or clause that states the figure.
+For every figure you record, copy the passage you read it from, character for character, so the analyst can find it in the text. The passage must contain the number itself with its unit, scale and field name. Keep it to the sentence or clause that states the figure.
 
 Units: amounts in millions of US dollars (so $68.7 billion is 68700), the premium in percent (so 45% is 45), the offer price in dollars a share. If an amount is in another currency, leave it null and say so in the notes.
 
 Revenue and EBITDA are the target's, not the acquirer's and not the combined company's. Say in the basis which period each covers. A projected or "expected" figure is not a reported one: leave the field null and mention it in the notes.
 
-Where the text gives both an equity value and a total value including debt, record both in their own fields. Where it gives one "transaction value" without saying which, put it in the enterprise value only if the text says it includes debt; otherwise put it in the equity value and say in the notes that the text did not specify.
+Where the text gives both an equity value and a total value including debt, record both in their own fields. Where it gives one "transaction value" without saying which, put it in the enterprise value only if the text says it includes debt; otherwise leave both null and explain the ambiguity in the notes.
 
 If the text is not about an acquisition, return nulls and say so in the notes.`;
 
@@ -108,16 +108,104 @@ export function numbersIn(passage: string): { bare: number; inMillions: number |
   return found;
 }
 
-const close = (a: number, b: number): boolean => Math.abs(a - b) <= Math.max(Math.abs(b) * 0.005, 0.005);
+// Classify each token in its own context. One release may put the enterprise
+// and equity amounts, or both target metrics, in the same sentence.
+const LABELS: Record<FigureField, string> = {
+  enterpriseValueMillions: "enterprise value|ev|value of the enterprise",
+  equityValueMillions: "equity value|value of (?:the )?equity",
+  offerPricePerShare: "offer price|price offered|consideration per share|per[- ]share consideration",
+  premiumPercent: "premium",
+  revenueMillions: "(?:net )?(?:sales|revenues?)",
+  ebitdaMillions: "(?:adjusted )?ebitda",
+};
 
-/** True when the passage states the figure, in the unit the field is held in. */
+function labelled(field: FigureField, left: string, right: string) {
+  const label = "(?:" + LABELS[field] + ")";
+  const before = new RegExp("\\b" + label + "\\b(?: (?:of|is|was|at|totaled|totalled|equal to|amounted to|approximately|about|nearly|around|roughly|estimated at|paid|valued at))*[:= ]*$");
+  const after = new RegExp("^\\s*(?:in |of |total |acquisition |purchase |offer |cash )*" + label + "\\b");
+  if (before.test(left) || after.test(right)) return true;
+  if (field === "offerPricePerShare")
+    return /^(?: in cash)? (?:a|per|for each) (?:common |outstanding )?share\b/.test(right)
+      && !/\b(?:closing|unaffected|market|reference|prior|last) (?:stock |share )?price(?: of| was| is)?$/.test(left);
+  // A deal value without an explicit debt bridge is ambiguous. Require the
+  // inclusion to modify this amount, rather than another amount in the quote.
+  return field === "enterpriseValueMillions"
+    && /\b(?:transaction|deal|total) value(?: of| is| was)?(?: approximately)?$/.test(left)
+    && /^,? (?:including|inclusive of) (?:the )?(?:assumption of |assumed )?(?:net )?debt\b/.test(right);
+}
+
+const TOKEN = /(?<![\w.,])([-(]?)(us\s*\$|usd\s*\$?|\$)?\s*(-?)(\d+(?:,\d{3})*(?:\.\d+)?)(?:\s*(%|percent\b|trillion|tn|billion|bn|b|million|mn|mm|m|thousand|k)(?![a-z]))?(?!\w|[.,]\d)/g;
+// Only binary floating-point conversion noise is tolerated. Never round a
+// different number into agreement, even for large transactions.
+const sameAmount = (a: number, b: number) => Number.isFinite(a) && Number.isFinite(b)
+  && Math.abs(a - b) <= 8 * Number.EPSILON * Math.max(1, Math.abs(a), Math.abs(b));
+
+function supports(field: FigureField, value: number, quote: string, requireLabel: boolean) {
+  const text = normalise(quote);
+  if (text.length > 300 || /[£¥€₹]|\b(?:cad|aud|nzd|eur|gbp|hkd|jpy|canadian|australian|singapore|hong kong|euros?|pounds?|yen|yuan|francs?|rupees?|pesos?|sterling)\b|\b(?:hk|a|c|s)\$/.test(text)) return false;
+  if ((field === "revenueMillions" || field === "ebitdaMillions") &&
+    /\b(?:pro forma|expected|expects?|forecast|projected|combined|synergies|outlook|guidance|anticipated|acquirer|buyer)\b/.test(text)) return false;
+
+  for (const token of text.matchAll(TOKEN)) {
+    const [raw, sign, currency, minus, digits, unit] = token;
+    const left = text.slice(0, token.index).trimEnd();
+    const right = text.slice(token.index + raw.length);
+    if (/[-($]$/.test(left) || /^(?:\s*[×x%]|\s*percent\b)/.test(right)) continue;
+    const amount = Number(digits!.replaceAll(",", "")) * (sign === "-" || sign === "(" || minus ? -1 : 1);
+    const percent = unit === "%" || unit === "percent";
+    let scaled: number;
+    if (field === "premiumPercent") {
+      if (!percent || currency) continue;
+      scaled = amount;
+    } else if (field === "offerPricePerShare") {
+      if (!currency || unit) continue;
+      scaled = amount;
+    } else {
+      if (percent || /^(?: per| a) share\b/.test(right)) continue;
+      if (!currency && !/^\s*\(in millions\)/.test(right)) continue;
+      const scale = unit ? SCALE_WORDS.find(([word]) => word.test(unit))?.[1] : undefined;
+      if (scale !== undefined) scaled = amount * scale;
+      else if (/^\s*\(in millions\)/.test(right)) scaled = amount;
+      else if (currency) scaled = amount / 1_000_000;
+      else continue;
+    }
+    if (!sameAmount(scaled, value)) continue;
+    if (labelled(field, left, right)) return true;
+    // The standalone unit parser historically accepts an isolated dollar
+    // amount. The extraction gate below always requires the field name.
+    if (!requireLabel && !left && !right && currency && field.endsWith("Millions")) return true;
+  }
+  return false;
+}
+
+/** Checks the value and unit, rejecting conflicting field labels. */
 export function quoteStates(field: FigureField, value: number, quote: string): boolean {
-  const numbers = numbersIn(quote);
-  if (field === "offerPricePerShare" || field === "premiumPercent") return numbers.some((n) => n.inMillions === null && close(n.bare, value));
-  // An amount in millions: stated with a scale word, or written out in full dollars, or already in millions in a table.
-  return numbers.some((n) => n.inMillions !== null
-    ? close(n.inMillions, value)
-    : close(n.bare / 1_000_000, value) || close(n.bare, value));
+  return supports(field, value, quote, false);
+}
+
+function passageSupports(field: FigureField, extraction: DealExtraction, source: string): boolean {
+  const figure = extraction[field];
+  const passage = normalise(figure.quote!);
+  if (!supports(field, figure.value!, passage, true)) return false;
+  // Reject clipped tokens (e.g. the quote drops CAD, a sign or a scale)
+  // and reported metrics copied from an explicitly projected passage.
+  const start = source.indexOf(passage);
+  const lead = source.slice(Math.max(0, start - 80), start).split(/[.;!?]/).at(-1)!;
+  const tail = source.slice(start + passage.length, start + passage.length + 60).split(/[;!?]|\.(?!\d)/)[0]!;
+  if (/\b(?:cad|eur|gbp|aud|hkd|jpy|canadian|australian)\s*$/i.test(lead)) return false;
+  if (/[-($\w]$/.test(lead) || /^(?:\w|[.,]\d)/.test(tail)) return false;
+  if (/\d$/.test(passage) && /^\s*(?:%|million|billion|thousand|trillion|per share)/.test(tail)) return false;
+  if (field === "offerPricePerShare" && /\b(?:closing|unaffected|market|reference|prior|last) (?:stock |share )?price(?: of| was| is)?\s*$/.test(lead)) return false;
+  if (field === "revenueMillions" || field === "ebitdaMillions") {
+    if (/\b(?:projected|forecast|expects?|expected|guidance|combined|pro forma)\b/.test(lead)) return false;
+    // A $ amount in the buyer’s financials is never verified for the
+    // target. Err on the side of exclusion for mixed-issuer passages.
+    const buyer = normalise(extraction.acquirer ?? "").split(/[ ,.-]/)[0]!;
+    if (buyer.length > 2 && buyer !== "the" && (lead + passage).split(/[^a-z0-9]+/).includes(buyer)) return false;
+    const years = figure.basis?.match(/(?:19|20)\d\d/g) ?? [];
+    if (years.some((year) => !(lead + passage + tail).includes(year))) return false;
+  }
+  return true;
 }
 
 export function checkExtraction(extraction: DealExtraction, sourceText: string): CheckedExtraction {
@@ -128,7 +216,7 @@ export function checkExtraction(extraction: DealExtraction, sourceText: string):
     if (figure.value === null) status = "not-stated";
     else if (!figure.quote || !figure.quote.trim()) status = "no-quote";
     else if (!source.includes(normalise(figure.quote))) status = "quote-not-found";
-    else status = quoteStates(field, figure.value, figure.quote) ? "verified" : "number-not-in-quote";
+    else status = passageSupports(field, extraction, source) ? "verified" : "number-not-in-quote";
     return { ...figure, field, status };
   });
   const stated = figures.filter((figure) => figure.status !== "not-stated");

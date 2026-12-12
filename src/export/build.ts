@@ -16,6 +16,7 @@
 import type { SheetCell, SheetColumn, SheetRow } from "@/components/ui/Sheet";
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
+import { MINIMUM_PEERS, MULTIPLE_KINDS, MULTIPLE_LABEL, type MultipleKind } from "@/engines/comps/engine";
 import { projectionBaseRevenue } from "@/engines/dcf/engine";
 import {
   CASE_GROWTH_STEP,
@@ -743,43 +744,136 @@ function buildLbo(input: WorkbookInput): SheetModel {
 
 function buildComps(input: WorkbookInput, headline: Headline): SheetModel {
   const { comps, subject, inputs, quote } = input;
-  const sheet = createSheet(SHEET.comps, [46, 13, 13, 15, 13, 13, 13, 13]);
+  const linked = comps.peers.length > 0;
+  const sheet = createSheet(SHEET.comps, linked ? [46, 18, 18, 21, 18, 27, 20, 17] : [46, 13, 13, 15, 13, 13, 13, 13]);
   sheet.frozen = { rows: 0, columns: 1 };
-  title(sheet, `Trading comparables: ${subject.name}`, `${dollarsBeside(subject.name)}. Values as the app computed them; blue share prices were entered by hand.`);
+  title(sheet, `Trading comparables: ${subject.name}`, linked
+    ? `${dollarsBeside(subject.name)}. Edit quotes in blue. At least ${MINIMUM_PEERS} eligible peers are required for each valuation.`
+    : `${dollarsBeside(subject.name)}. Values as the app computed them; blue share prices were entered by hand.`);
 
   let row = 4;
   const implied = compsImpliedTable(comps.result);
   if (implied.rows.length > 0) {
-    row = writeTable(sheet, row, "Value implied by the peers' multiples", "", implied);
+    row = writeTable(sheet, row, "Value implied by the peers' multiples", "Valuation bridge", implied);
   } else {
-    setValue(sheet, `A${row}`, comps.peers.length === 0 ? "No peers were chosen when this was exported." : "Too few peers had a share price to value the company on their multiples.", { role: "note" });
+    setValue(sheet, `A${row}`, comps.peers.length === 0 ? "No peers were chosen when this was exported." : "No applicable valuation at export. See the eligibility notes below.", { role: "note" });
     row += 2;
   }
   for (const note of comps.result.notes) {
-    setValue(sheet, `A${row}`, note, { role: "note", wrap: true });
+    setValue(sheet, `A${row}`, linked ? `At export — ${note}` : note, { role: "note", wrap: true });
     row += 1;
   }
   row += 1;
   const peers = peerTable(comps, inputs, subject, quote?.price ?? null, noEdit);
   const firstPeer = row + 2;
   row = writeTable(sheet, row, "Peers, their value and their multiples", dollarsBeside(subject.name), peers);
-  if (headline.lead === "comps" && headline.value !== null) {
-    const earnings = headline.multiple === "priceEarnings";
-    const metrics = asSubject(subjectFigures(beforeStockComp(subject, inputs.ebitdaBeforeStockComp ?? false), inputs.investmentsAsCash), inputs.investmentsAsCash);
-    const col = columnLetter(2 + peers.columns.findIndex((c) => c.key === headline.multiple));
-    const range = `${col}${firstPeer}:${col}${firstPeer + comps.peers.length - 1}`;
-    const start = row;
-    label(sheet, row, earnings ? "Earnings, millions" : "Adjusted EBITDA, millions");
-    setValue(sheet, `B${row++}`, (earnings ? metrics.netIncome! : metrics.ebitda!) / 1e6, { role: "model", numFmt: FORMAT.millions });
-    label(sheet, row, earnings ? "Claims deducted for P/E" : "Net debt and other claims, millions");
-    setValue(sheet, `B${row++}`, earnings ? 0 : metrics.netDebtAndOtherClaims! / 1e6, { role: "model", numFmt: FORMAT.millions });
-    label(sheet, row, "Diluted shares and units, millions");
-    setValue(sheet, `B${row++}`, metrics.dilutedShares! / 1e6, { role: "model", numFmt: FORMAT.shares });
-    label(sheet, 3, "Headline per share at the peer median", { bold: true });
-    setFormula(sheet, "B3", `(MEDIAN(${range})*B${start}-B${start + 1})/B${start + 2}`, { role: "model", numFmt: FORMAT.perShare() });
-    row += 1;
+  if (!linked) return sheet;
+
+  // compsFor already adjusted the peers for stock compensation. Use the identical
+  // scope and investment treatment for the subject, including reserve investments.
+  const adjusted = subjectFigures(beforeStockComp(subject, !!inputs.ebitdaBeforeStockComp), inputs.investmentsAsCash);
+  const figures = peerFiguresTable(comps, { ...adjusted, ...asSubject(adjusted, inputs.investmentsAsCash) });
+  const firstFigure = row + 2;
+  const basis = inputs.ebitdaBeforeStockComp ? "before stock compensation where available" : "after stock compensation";
+  row = writeTable(sheet, row, `Financial inputs by reporting period. Adjusted EBITDA ${basis}.`, dollarsBeside(subject.name), figures);
+
+  // Resolve the table positions by key. Loss-making subjects, for example, have
+  // no P/E block. Omitting that block shifts every subsequent row.
+  function byKey(table: Table, first: number, key: string): number {
+    const index = table.rows.findIndex((r) => r.key === key);
+    if (index < 0) throw new Error(`Missing row in Comps: ${key}`);
+    return first + index;
   }
-  if (comps.peers.length > 0) writeTable(sheet, row, "What the multiples are built from: last twelve months", dollarsBeside(subject.name), peerFiguresTable(comps, subject));
+  const valueRow = (key: string) => byKey(implied, 6, key);
+  const peerRow = (key: string) => byKey(peers, firstPeer, key);
+  const own = byKey(figures, firstFigure, "figures-subject");
+  const denominator: Record<MultipleKind, string> = { evRevenue: "B", evEbitda: "C", evEbit: "D", priceEarnings: "E" };
+  const column = (kind: MultipleKind) => columnLetter(2 + peers.columns.findIndex((c) => c.key === kind));
+  const multiple = FORMAT.multiple(4);
+  const formula = (ref: string, expression: string, numFmt: string) =>
+    setFormula(sheet, ref, expression, { ...sheet.cells.get(ref)?.style, role: "model", numFmt, align: "right" });
+
+  const linkIssuer = (at: number, source: number) => {
+    const shares = `G${source}`, claims = `F${source}`;
+    formula(`C${at}`, `IF(AND(COUNT(B${at},${shares})=2,B${at}>0,${shares}>0),B${at}*${shares},"N/M")`, FORMAT.millions);
+    formula(`D${at}`, `IF(COUNT(C${at},${claims})=2,C${at}+${claims},"N/M")`, FORMAT.millions);
+    for (const kind of MULTIPLE_KINDS) {
+      const top = (kind === "priceEarnings" ? "C" : "D") + at;
+      const base = denominator[kind] + source;
+      formula(column(kind) + at, `IF(AND(COUNT(${top},${base})=2,${top}>0,${base}>0),${top}/${base},"N/M")`, multiple);
+    }
+  };
+  for (const [i] of comps.peers.entries()) {
+    const ref = `B${firstPeer + i}`;
+    setValue(sheet, ref, sheet.cells.get(ref)?.value ?? "—", { role: "input", numFmt: '"$"#,##0.0000', align: "right" });
+    linkIssuer(firstPeer + i, firstFigure + i);
+  }
+  const priceRef = onSheet(SHEET.cover, headline.lead === "dcf" ? "B13" : "B14");
+  formula(`B${peerRow("subject")}`, `IF(COUNT(${priceRef})=1,${priceRef},"N/M")`, FORMAT.perShare());
+  linkIssuer(peerRow("subject"), own);
+
+  const countRow = row++;
+  label(sheet, countRow, "Eligible peers by multiple", { bold: true });
+  const stats = ["lowerQuartile", "median", "upperQuartile", "mean"];
+  for (const kind of MULTIPLE_KINDS) {
+    const col = column(kind);
+    const range = `${col}${firstPeer}:${col}${firstPeer + comps.peers.length - 1}`;
+    const count = col + countRow;
+    formula(count, `COUNT(${range})`, "0");
+    const expressions = [`QUARTILE(${range},1)`, `MEDIAN(${range})`, `QUARTILE(${range},3)`, `SUM(${range})/${count}`];
+    stats.forEach((key, i) => formula(col + peerRow("stat-" + key), `IF(${count}>0,${expressions[i]},"N/M")`, multiple));
+  }
+
+  section(sheet, ++row, "Reconciliation with the app at export", 4);
+  ["Per share at the median", "App at export", "Current", "Difference"].forEach((name, i) =>
+    setValue(sheet, address(i + 1, row + 1), name, { role: "header", align: i ? "right" : "left" }));
+  row += 2;
+  for (const { kind, mid } of comps.result.implied) {
+    const col = column(kind);
+    const base = "$" + denominator[kind] + "$" + own;
+    const claims = "$F$" + own, shares = "$G$" + own;
+    const earnings = kind === "priceEarnings";
+    for (const [i, target] of ["B", "C", "D"].entries()) {
+      const applied = target + valueRow(kind + "-multiple");
+      const equity = target + valueRow(kind + "-equity");
+      const result = target + valueRow(kind + "-perShare");
+      const stat = col + peerRow("stat-" + stats[i]);
+      formula(applied, `IF(${col}${countRow}>=${MINIMUM_PEERS},${stat},"N/M")`, multiple);
+      const product = `IF(AND(COUNT(${applied},${base})=2,${base}>0),${applied}*${base},"N/M")`;
+      if (earnings) formula(equity, product, FORMAT.millions);
+      else {
+        const ev = target + valueRow(kind + "-ev");
+        formula(ev, product, FORMAT.millions);
+        formula(equity, `IF(COUNT(${ev},${claims})=2,${ev}-${claims},"N/M")`, FORMAT.millions);
+      }
+      formula(result, `IF(AND(COUNT(${equity},${shares})=2,${shares}>0),${equity}/${shares},"N/M")`, FORMAT.perShare());
+    }
+    label(sheet, row, MULTIPLE_LABEL[kind]);
+    setValue(sheet, `B${row}`, mid.perShare ?? "N/M", { role: "model", numFmt: FORMAT.perShare(), align: "right" });
+    formula(`C${row}`, "C" + valueRow(kind + "-perShare"), FORMAT.perShare());
+    formula(`D${row}`, `IF(COUNT(B${row}:C${row})=2,IF(ABS(C${row}-B${row})<0.00000001,0,C${row}-B${row}),"N/M")`, FORMAT.perShare());
+    row++;
+  }
+  if (headline.lead === "comps" && headline.value !== null) {
+    label(sheet, 3, "Headline per share at the peer median", { bold: true });
+    formula("B3", "C" + valueRow(headline.multiple + "-perShare"), FORMAT.perShare());
+  }
+  section(sheet, ++row, "Source inputs at export", 5);
+  row++;
+  ["Peer", "Period", "Original price", "Quote date", "Source"].forEach((name, i) =>
+    setValue(sheet, address(i + 1, row), name, { role: "header", align: i === 2 ? "right" : i === 3 ? "center" : "left" }));
+  for (const [i, peer] of comps.peers.entries()) {
+    label(sheet, ++row, peer.ticker);
+    setValue(sheet, `B${row}`, peer.period, { role: "note" });
+    const saved = sheet.cells.get(`B${firstPeer + i}`)?.value;
+    setValue(sheet, `C${row}`, saved ?? "—", { role: "model", numFmt: FORMAT.usdPerShare, align: "right" });
+    const market = peer.price !== null && peer.price > 0;
+    setValue(sheet, `D${row}`, market ? peer.priceAsOf ?? "Unknown" : "—", { role: "note", align: "center" });
+    setValue(sheet, `E${row}`, market ? peer.priceSource ?? "Unknown" : typeof saved === "number" ? "Manual" : "Unavailable", { role: "note" });
+  }
+  setValue(sheet, `A${row + 1}`, "Peer inputs use the saved or loaded comparables for each stated period. Differences below 0.00000001 per share display as zero.", { role: "note" });
+  setValue(sheet, `A${row + 2}`, "Prices drive equity market value. Shares and net claims stay at their exported levels unless edited directly.", { role: "note" });
+  setValue(sheet, `A${row + 3}`, "N/M indicates missing inputs, a nonpositive multiple component or too few observations. Valuation methods are fixed at export.", { role: "note" });
   return sheet;
 }
 
@@ -952,7 +1046,7 @@ function buildCover(input: WorkbookInput, headline: Headline): SheetModel {
     [SHEET.assumptions, "Operating assumptions for every model, and the case. Inputs."],
     [SHEET.dcf, "The discounted cash flow, in formulas. Recalculates."],
     [SHEET.lbo, `The leveraged buyout as the app computed it for the ${CASE_NAME[inputs.activeCase].toLowerCase()} case. Values.`],
-    [SHEET.comps, "Trading comparables: the peers, their multiples and what they imply. Values."],
+    [SHEET.comps, input.comps.peers.length ? "Peer prices, trading multiples and implied values recalculate. See the reconciliation below the inputs." : "Trading comparables: the peers, their multiples and what they imply. Values."],
     [SHEET.precedents, "Precedent transactions: the deals entered and what they imply. Values."],
     [SHEET.financials, company.report ? "The fiscal years in the uploaded report. Values." : "Five fiscal years and the last twelve months, from SEC filings. Values."],
     [SHEET.notes, "Sources, and what to know about this company's data."],
