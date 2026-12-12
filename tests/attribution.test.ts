@@ -1,0 +1,104 @@
+import { describe, expect, it, vi } from "vitest";
+import { attribution, type Stress } from "@/terminal/attributionEngine";
+import { GET, POST } from "@/app/api/terminal/attribution/route";
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/terminal/data", () => ({ snapshot: () => ({ key: "fixture" }) }));
+
+const flat = { capex: 0, workingCapital: 0, wacc: 0, growth: 0, exit: 0, debt: 0, shares: 0 };
+const stress = { ...flat, capex: 10, workingCapital: 20, wacc: 25, growth: -50, debt: 1000, shares: 3 };
+
+// Independent check in USD millions using Q's saved LTM $5,490m sales,
+// starting assumptions and terminal asset ratios. No DCF engine imports.
+// Straight-line schedules interpolate the first and final year inputs.
+function qValue(growthChange: number, marginChange: number, shock: Stress = flat) {
+  const tax = 0.1984325675003403,
+    da = 0.08995183192017608,
+    stub = 0.189;
+  const wacc = 0.97 * (0.0501 + 1.49414490669849 * 0.0423) + 0.03 * 0.0541 * (1 - tax) + shock.wacc / 10000;
+  const terminal = 0.025 + shock.growth / 10000;
+  const capex = 0.0544448961094268 + shock.capex / 10000;
+  const wc = 0.09625590591107883 + shock.workingCapital / 10000;
+  let sales = 5490,
+    ev = 0;
+  for (let year = 0; year < 5; year++) {
+    const weight = year / 4;
+    const growth = (1 - weight) * 0.08544499180540677 + weight * 0.03 + growthChange;
+    const margin = (1 - weight) * 0.26612021857923496 + weight * 0.28752370365540475 + marginChange;
+    const workingInvestment = wc * sales * growth;
+    sales *= 1 + growth;
+    const nopat = sales * (margin - da) * (1 - tax);
+    const fcf = nopat + sales * (da - capex) - workingInvestment;
+    const t = year === 0 ? (1 - stub) / 2 : year + 0.5 - stub;
+    ev += (fcf * (year === 0 ? 1 - stub : 1)) / (1 + wacc) ** t;
+    if (year === 4) {
+      const next = (nopat + sales * da * 0.551) * (1 + terminal) - sales * terminal * (0.336 + wc);
+      ev += next / (wacc - terminal) / (1 + wacc) ** t;
+    }
+  }
+  return (ev - 2895 - shock.debt - 783.3333333333333 - 2 + 372) / (209.043355 * (1 + shock.shares / 100));
+}
+
+describe("saved DCF attribution", () => {
+  it("ties Q upside, downside and isolated paths to an independent perpetuity model", async () => {
+    const result = (await attribution("Q"))!;
+    for (const side of ["upside", "downside"] as const) {
+      const b = result[side]!;
+      const d = side === "upside" ? 0.02 : -0.02;
+      const start = qValue(0, 0);
+      expect(b.start).toBeCloseTo(start, 8);
+      expect(b.end).toBeCloseTo(qValue(d, d), 8);
+      expect(b.effects[0]!.delta).toBeCloseTo(qValue(d, 0) - start, 8);
+      expect(b.effects[1]!.delta).toBeCloseTo(qValue(0, d) - start, 8);
+      expect(b.effects[2]!.delta).toBeCloseTo(qValue(d, d) - qValue(d, 0) - qValue(0, d) + start, 8);
+    }
+  });
+
+  it("ties a joint stress and every isolated Q change to the same independent model", async () => {
+    const b = (await attribution("Q", stress))!.upside!;
+    expect(b.end).toBeCloseTo(qValue(0.02, 0.02, stress), 8);
+    const drivers = {
+      Capex: "capex",
+      "Working capital": "workingCapital",
+      WACC: "wacc",
+      Terminal: "growth",
+      "Net debt": "debt",
+      Shares: "shares",
+    } as const;
+    for (const [key, input] of Object.entries(drivers)) {
+      expect(b.effects.find((e) => e.label === key)!.delta).toBeCloseTo(
+        qValue(0, 0, { ...flat, [input]: stress[input] }) - qValue(0, 0),
+        8,
+      );
+    }
+    expect(b.effects.reduce((s, e) => s + e.delta, b.start)).toBeCloseTo(b.end, 9);
+  });
+
+  it("keeps peer quartiles independent of DCF adjustments", async () => {
+    const result = (await attribution("APD", stress))!;
+    expect(result.peer!.count).toBe(5);
+    expect(result.peer!.mid.perShare).toBeCloseTo((19.21870032648783 * 4697.1 - 17457.5666667) / 222.693409, 7);
+    expect(result.peer!.high.perShare).toBeCloseTo((20.084098916457616 * 4697.1 - 17457.5666667) / 222.693409, 7);
+    expect(result.upside!.effects.find((e) => e.label === "Net debt")!.delta).toBeCloseTo(-1000 / 222.693409, 8);
+  });
+
+  it("retains signed equity shortfalls and abstains on specialists", async () => {
+    const result = (await attribution("MRNA"))!;
+    expect(result.upside!.start).toBeLessThan(0);
+    expect(result.upside!.delta).toBeLessThan(0);
+    expect(result.peer).toBeNull();
+    expect(await attribution("JPM")).toBeNull();
+  });
+
+  it("rejects stale snapshots, invalid shocks, and an impossible perpetuity", async () => {
+    const url = "https://example.test/api/terminal/attribution?ticker=Q&snapshot=";
+    const post = (body: unknown) => POST(new Request(url + "fixture", { method: "POST", body: JSON.stringify(body) }));
+    expect((await GET(new Request(url + "stale"))).status).toBe(409);
+    expect((await post({ ...flat, shares: -100 })).status).toBe(400);
+    expect((await post({ ...flat, growth: 1000 })).status).toBe(422);
+    const saved = await (await GET(new Request(url + "fixture"))).json();
+    expect(saved.upside.end).toBeCloseTo(qValue(0.02, 0.02), 8);
+    const bumped = await (await post(stress)).json();
+    expect(bumped.upside.end).toBeCloseTo(qValue(0.02, 0.02, stress), 8);
+  });
+});

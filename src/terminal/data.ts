@@ -13,12 +13,41 @@ import betas from "@/data/reference/betas.json";
 import { RISK_FREE_RATE_SNAPSHOT } from "@/data/reference";
 import { savedMultiples } from "@/data/reference/peerMultiples";
 
-export async function snapshot() {
-  const rows = await screenRows(),
+import { isSavedTicker, universeEntry } from "@/data/universe";
+import { loadSnapshot } from "@/data/providers/demo";
+import { enrich, series } from "./facts";
+import { reconciliations, cashBridge } from "./cashBridge";
+import { catalog } from "./catalog";
+let cached: ReturnType<typeof build> | undefined;
+export function snapshot() {
+  return (cached ??= build().catch((error) => {
+    cached = undefined;
+    throw error;
+  }));
+}
+async function build() {
+  const core = await screenRows(),
     date = await screenPriceDate();
-  const dates = { date, membership: UNIVERSE.asOf, beta: betas.windowEnd, treasury: RISK_FREE_RATE_SNAPSHOT.asOf };
-  const key = createHash("sha256")
-    .update(JSON.stringify([dates, rows]))
+  const hash = createHash("sha256");
+  const rows = [];
+  for (const row of core) {
+    const data = isSavedTicker(row.ticker) ? await loadSnapshot(row.ticker) : null;
+    hash.update(JSON.stringify(data));
+    rows.push(enrich(row, data?.financials ?? null, universeEntry(row.ticker)?.cik ?? ""));
+  }
+  const ends = Object.values(betas.betas).map((b) => b.end);
+  const dates = {
+    date,
+    betaCount: ends.length,
+    lateBetas: date ? ends.filter((end) => end > date).length : null,
+    betaRetrieved: betas.retrieved,
+    pointInTime: false,
+    membership: UNIVERSE.asOf,
+    beta: betas.windowEnd,
+    treasury: RISK_FREE_RATE_SNAPSHOT.asOf,
+  };
+  const key = hash
+    .update(JSON.stringify([dates, rows, catalog, notes, betas, reconciliations]))
     .digest("hex")
     .slice(0, 16);
   return { rows, ...dates, key };
@@ -32,12 +61,8 @@ export async function research(ticker: string) {
   const docs = filings
     .map((f) => ({ ...f, url: filingUrl(f.cik ?? identity.cik, f.accession) }))
     .sort((a, b) => b.filed.localeCompare(a.filed));
-  const history = annual.cashFlowStatements.map((s) => ({
-    date: s.date,
-    ocf: s.operatingCashFlow,
-    capex: s.capitalExpenditure,
-    revenue: annual.incomeStatements.find((i) => i.date === s.date)?.revenue ?? null,
-  }));
+  const history = series(annual),
+    quarters = series(company.quarterly);
   const { priceSource, period } = savedMultiples(ticker) ?? {};
   const base = {
     ticker,
@@ -46,7 +71,14 @@ export async function research(ticker: string) {
     cik: identity.cik,
     currency,
     docs,
+    cash: cashBridge(company),
     history,
+    quarters,
+    retrievedAt: company.source.retrievedAt,
+    industry: identity.sicDescription,
+    exchange: identity.exchange,
+    priceDate: quote?.asOf ?? null,
+    adjustedEbitda: savedMultiples(ticker)?.ebitda ?? null,
     filings,
   };
   if (loaded.kind !== "operating") return { ...base, peers: null };
@@ -63,13 +95,19 @@ export async function research(ticker: string) {
   );
   const note = (notes as Record<string, { note?: string }>)[ticker]?.note ?? null;
   const sets = [null, ...defaults.peers].map((excluded) => {
-    const view = compsFor(subject, { ...defaults, peers: defaults.peers.filter((t) => t !== excluded) }, peerSeed ?? {});
+    const view = compsFor(
+      subject,
+      { ...defaults, peers: defaults.peers.filter((t) => t !== excluded) },
+      peerSeed ?? {},
+    );
     const { statistics, implied } = view.result;
     const mid = implied.find((y) => y.kind === "evEbitda")?.mid;
     return {
       excluded,
       multiple: mid?.multiple ?? null,
       price: mid?.perShare ?? null,
+      q1: statistics.evEbitda?.lowerQuartile ?? null,
+      q3: statistics.evEbitda?.upperQuartile ?? null,
       n: statistics.evEbitda?.count ?? 0,
     };
   });

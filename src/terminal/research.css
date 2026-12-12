@@ -1,0 +1,136 @@
+.rd-desk {
+  max-width: 76rem;
+  margin: auto;
+  padding: 28px 24px 72px;
+}
+.rd-desk h1 {
+  margin-top: 8px;
+}
+.rd-desk > p {
+  max-width: 78ch;
+}
+.rd-desk fieldset {
+  border: 0;
+  padding: 6px 0;
+}
+.rd-desk form {
+  display: block;
+}
+.rd-desk .dv-row {
+  flex-wrap: wrap;
+}
+.rd-desk .dv-tools label {
+  flex: 1 1 18rem;
+  max-width: 26rem;
+}
+.rd-desk .dv-tools label input {
+  flex: 1;
+}
+.rd-desk .rd-steps {
+  display: flex;
+  gap: 4px 24px;
+  flex-wrap: wrap;
+}
+.rd-steps label {
+  cursor: pointer;
+  min-height: 32px;
+}
+.rd-desk .rd-results {
+  padding-block: 20px;
+  border-top: 1px solid var(--line);
+}
+.rd-desk .dv-scroll td button {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--salmon);
+}
+.rd-desk .rd-source {
+  border-left: 2px solid var(--salmon);
+  background: var(--panel);
+  padding: 14px;
+  margin: 12px 0;
+}
+.rd-source > div:not(.dv-eyebrow),
+.rd-peer {
+  display: grid;
+  grid-template-columns: minmax(13rem, 29%) 1fr;
+  align-items: baseline;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.rd-desk .rd-source a,
+.rd-desk .rd-peer a {
+  display: inline;
+  color: var(--mint);
+}
+.rd-source svg {
+  display: inline;
+}
+.rd-source b,
+.rd-peer b {
+  font-weight: 570;
+}
+.rd-docs {
+  display: grid;
+  gap: 1px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  max-height: 16rem;
+  overflow: auto;
+  margin: 12px 0;
+}
+.rd-docs a {
+  padding: 10px;
+  justify-content: space-between;
+  background: var(--panel);
+  flex-wrap: wrap;
+}
+.rd-docs a:hover,
+.rd-docs a:focus-visible {
+  color: var(--salmon);
+}
+.rd-paste {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.rd-desk .rd-paste label {
+  display: grid;
+}
+.rd-paste textarea {
+  height: 9rem;
+  font: inherit;
+  padding: 9px;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  resize: vertical;
+}
+@media (max-width: 48rem) {
+  .rd-desk {
+    padding: 20px 12px 90px;
+  }
+  .rd-desk .rd-steps label,
+  .rd-desk summary {
+    min-height: 44px;
+  }
+  .rd-desk .rd-steps {
+    gap: 0 12px;
+  }
+  .rd-desk .rd-source > div:not(.dv-eyebrow),
+  .rd-desk .rd-peer,
+  .rd-paste {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  .rd-desk .dv-tools label,
+  .rd-desk .dv-tools select {
+    width: 100%;
+    max-width: none;
+  }
+  .rd-paste textarea {
+    font-size: 16px;
+  }
+}

@@ -3,18 +3,36 @@ import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { Search, Columns3, Link2, Download, ArrowRight, PanelLeft, FileText, Inbox, ArrowUpRight } from "lucide-react";
+import {
+  ChartNoAxesCombined,
+  BriefcaseBusiness,
+  BookOpen,
+  Search,
+  Columns3,
+  Link2,
+  Download,
+  ArrowRight,
+  PanelLeft,
+  FileText,
+  Inbox,
+  ArrowUpRight,
+} from "lucide-react";
 import { Wordmark } from "@/components/shell/Wordmark";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
-import { METRICS, METRIC_INFO, type Metric, type ScreenRow } from "@/components/landing/screen";
+import { METRICS, METRIC_INFO, type Metric, type ScreenRow } from "./catalog";
 import { lists, initial, specialty, findRows, ranked, requestFilter, screenReason, type Filter } from "./filters";
 import type { Snapshot } from "./data";
 import { fresh, changes, restore, type Prefs } from "./preferences";
 import { download } from "./download";
 import { Inspector } from "./Inspector";
 const Deals = dynamic(() => import("./Deals"), { loading: () => <p>Loading announcements…</p> });
+import { Rules, Watchlists, Alerts } from "./Controls";
+import { scale, units } from "./catalog";
+const ResearchDesk = dynamic(() => import("./ResearchDesk").then((x) => x.ResearchDesk));
+const Charts = dynamic(() => import("./Charts"));
+const Portfolio = dynamic(() => import("./Portfolio"));
 const storage = "deepvalue:terminal:v1";
-const desks = ["Monitor", "Deals", "Inbox"] as const;
+const desks = ["Monitor", "Charts", "Deals", "Research", "Portfolio", "Inbox"] as const;
 type Desk = (typeof desks)[number];
 function Range({ r }: { r: ScreenRow }) {
   const a = r.valuation?.dcf,
@@ -42,18 +60,26 @@ export function Terminal({ data }: { data: Snapshot }) {
     [name, naming] = useState(""),
     [drawer, expand] = useState(false),
     [field, show] = useState<Metric>("price"),
-    [note, write] = useState("");
+    [drafts, write] = useState<Record<string, string>>({});
   const [compare, setCompare] = useState<string[]>([]);
+  const [trace, setTrace] = useState(0);
+  const [suggest, setSuggest] = useState(false),
+    [active, setActive] = useState(-1);
   const input = useRef<HTMLInputElement>(null);
   const { filter: f, selected, columns, sort, desc, stars, screens } = p;
   const { rows, key, date } = data;
   const patch = (diff: Partial<Prefs>) => update((s) => ({ ...s, ...diff }));
   const setFilter = (part: Partial<Filter>) => patch({ filter: { ...f, ...part } });
+  const remember = (t: string) => [t, ...p.recent.filter((v) => v !== t)].slice(0, 6);
   const select = (t: string) => {
-    patch({ selected: t });
+    patch({ selected: t, recent: remember(t) });
     expand(true);
   };
-  const groups = { ...lists, Starred: stars };
+  const groups = {
+    ...lists,
+    Starred: stars,
+    ...Object.fromEntries(p.lists.map((l) => ["List · " + l.name, l.tickers])),
+  };
   const scopes = [...Object.keys(groups), "All companies", "Method gaps", "Review queue"];
   const base = findRows(rows, f, groups),
     visible = ranked(
@@ -62,7 +88,9 @@ export function Terminal({ data }: { data: Snapshot }) {
       desc,
     );
   const current = visible.find((r) => r.ticker === selected) ?? visible[0];
-  const checks = changes(rows, p.checkpoint);
+  const note = current ? (drafts[current.ticker] ?? "") : "";
+  const activeRules = !!(f.maxEV || f.minGrowth || f.hideReview || f.rules?.length || f.sector || f.country);
+  const checks = desk === "Inbox" ? changes(rows, p.checkpoint) : [];
   useEffect(() => {
     const query = new URLSearchParams(location.search);
     let raw = null;
@@ -82,9 +110,15 @@ export function Terminal({ data }: { data: Snapshot }) {
         ((e.metaKey || e.ctrlKey) && e.key === "k")
       ) {
         e.preventDefault();
+        expand(false);
         input.current?.focus();
+        input.current?.select();
+        setActive(-1);
+        setSuggest(true);
       }
       if (e.key === "Escape") {
+        setSuggest(false);
+        setActive(-1);
         expand(false);
         editing("");
         say("");
@@ -108,36 +142,107 @@ export function Terminal({ data }: { data: Snapshot }) {
     say("");
     open("Monitor");
   }
-  function run() {
-    const q = command.trim(),
-      parsed = requestFilter(q);
-    const found = rows.find((r) => r.ticker === q.toUpperCase());
-    if (q.toLowerCase() === "deals") {
-      open("Deals");
-    } else if (q.toLowerCase() === "inbox") {
-      open("Inbox");
-    } else if (parsed) {
+  const choices = command.trim()
+    ? rows
+        .filter(
+          (r) =>
+            r.ticker.startsWith(command.trim().toUpperCase()) ||
+            r.name.toLowerCase().includes(command.trim().toLowerCase()),
+        )
+        .slice(0, 6)
+        .map((r) => r.ticker)
+    : [
+        ...p.recent.slice(0, 3),
+        "APD financials",
+        "MSFT comps",
+        "NVDA chart",
+        "Chemicals transactions",
+        "Show valuation disagreements",
+        "Compare AMZN MSFT GOOGL",
+      ];
+  function run(raw = command) {
+    const q = raw.trim(),
+      parsed = requestFilter(q),
+      [symbol, action, ...rest] = q.toUpperCase().split(/\s+/),
+      found = rows.find((r) => r.ticker === symbol);
+    const item = desks.find((x) => x.toLowerCase() === q.toLowerCase());
+    setTrace(0);
+    setSuggest(false);
+    setActive(-1);
+    expand(false);
+    say("");
+    editing("");
+    if (item) open(item);
+    else if (/^(chemicals )?transactions$/i.test(q)) open("Deals");
+    else if (parsed) {
       patch({ filter: parsed });
       open("Monitor");
-      say("Saved-data rules applied. Check the filters below.");
-    } else if (found) {
-      patch({ filter: { ...initial, scope: "All companies" }, selected: found.ticker });
-      expand(true);
+      say("Applied saved-data rules. Review each threshold below.");
+    } else if (
+      symbol === "COMPARE" &&
+      action &&
+      rest.length >= 1 &&
+      rest.length <= 3 &&
+      [action, ...rest].every((t) => rows.some((r) => r.ticker === t))
+    ) {
+      const names = [...new Set([action, ...rest])];
+      if (names.length < 2) {
+        say("Select at least two distinct tickers.");
+        return;
+      }
+      setCompare(names);
       open("Monitor");
+      patch({ filter: { ...initial, scope: "All companies" }, selected: action, recent: remember(action) });
+      router.push("/?compare=" + names.join(",") + "&view=table");
+    } else if (
+      found &&
+      !rest.length &&
+      (!action || ["FINANCIALS", "COMPS", "DCF", "LBO", "VALUATION", "CHART", "MEMO", "FILINGS"].includes(action))
+    ) {
+      patch({
+        selected: symbol,
+        recent: remember(symbol),
+        ...(!visible.includes(found) ? { filter: { ...initial, scope: "All companies", text: symbol } } : {}),
+      });
+      if (action === "CHART") open("Charts");
+      else if (action && action !== "FILINGS")
+        router.push("/company/" + symbol + "?view=" + (action === "VALUATION" ? "overview" : action.toLowerCase()));
+      else {
+        open("Monitor");
+        expand(true);
+        show("price");
+        editing(action === "FILINGS" ? "filings" : "");
+      }
     } else if (
       q &&
-      rows.some((r) => [r.name, r.sector, r.group].some((s) => s?.toLowerCase().includes(q.toLowerCase())))
+      rows.some((r) => [r.name, r.sector, r.group].some((v) => v?.toLowerCase().includes(q.toLowerCase())))
     ) {
       patch({ filter: { ...initial, scope: "All companies", text: q } });
       open("Monitor");
     } else {
-      say("Try APD, Deals, Method gaps, or “Specialty chemicals up to 15x with nonnegative sales growth”.");
+      say(
+        "Unrecognized command. Try APD financials, NVDA chart or Specialty chemicals up to 15x with nonnegative sales growth.",
+      );
       return;
     }
     type("");
+    input.current?.blur();
+  }
+  function restoreScreen(s: Prefs["screens"][number]) {
+    patch({
+      filter: s.filter,
+      columns: s.columns,
+      selected: s.selected ?? selected,
+      sort: s.sort ?? sort,
+      desc: s.desc ?? desc,
+      width: s.width ?? p.width,
+    });
     editing("");
+    open("Monitor");
+    expand(false);
   }
   const hide = () => {
+    setTrace(0);
     editing("");
     say("");
   };
@@ -167,7 +272,7 @@ export function Terminal({ data }: { data: Snapshot }) {
           "Company",
           "Method",
           "Review",
-          ...fields.map((k) => METRIC_INFO[k].label),
+          ...fields.map((k) => METRIC_INFO[k].short + " (" + units(k) + ")"),
           "Base DCF USD",
           "Peer EV / EBITDA USD",
           "Valuation link",
@@ -177,7 +282,7 @@ export function Terminal({ data }: { data: Snapshot }) {
           r.name,
           r.value == null ? null : r.method,
           r.state,
-          ...fields.map((k) => (k === "marketCap" && r[k] != null ? r[k]! / 1e9 : r[k])),
+          ...fields.map((k) => (r[k] == null ? null : r[k]! * scale(k))),
           r.valuation?.dcf ?? null,
           r.valuation?.evEbitda ?? null,
           location.origin + "/company/" + r.ticker,
@@ -186,7 +291,7 @@ export function Terminal({ data }: { data: Snapshot }) {
       [
         "Frozen USD results · " + key,
         "Saved close " + date + " · Treasury " + data.treasury + " · Latest beta end " + data.beta,
-        "Ratios are fractions, multiples in turns. Missing fields are blank.",
+        "Percent columns use percentage points, multiples in turns. Missing fields are blank.",
         "Saved base cases. No personal overrides. SEC EDGAR and saved prices.",
         JSON.stringify(f),
       ],
@@ -194,7 +299,7 @@ export function Terminal({ data }: { data: Snapshot }) {
   }
   const sizes = (s: string) => findRows(rows, { ...initial, scope: s }, groups).length;
   return (
-    <div className="dv-terminal">
+    <div className="dv-terminal" style={{ "--inspector": p.width + "px" } as React.CSSProperties}>
       <header>
         <Link href="/">
           <Wordmark />
@@ -203,10 +308,12 @@ export function Terminal({ data }: { data: Snapshot }) {
           Markets
         </Link>
         <form
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) setSuggest(false);
+          }}
           onSubmit={(e) => {
             e.preventDefault();
-            say("");
-            run();
+            run(active >= 0 ? choices[active] : command);
           }}
         >
           <Search size={16} />
@@ -214,19 +321,42 @@ export function Terminal({ data }: { data: Snapshot }) {
             ref={input}
             aria-label="Command or company"
             value={command}
-            onChange={(e) => type(e.target.value)}
-            placeholder="Ticker, company or screen…"
+            onFocus={() => setSuggest(true)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                setSuggest(true);
+                setActive((i) => Math.max(-1, Math.min(choices.length - 1, i + (e.key === "ArrowDown" ? 1 : -1))));
+              }
+            }}
+            onChange={(e) => {
+              type(e.target.value);
+              setActive(-1);
+              setSuggest(true);
+            }}
+            placeholder="Company or command"
           />
           <kbd>⌘ K</kbd>
           <button aria-label="Run command">
             <ArrowRight size={16} />
           </button>
+          {suggest && choices.length > 0 && (
+            <div className="dv-palette">
+              <span className="dv-eyebrow">{command ? "Companies" : "Recent & commands"}</span>
+              {choices.map((q, i) => (
+                <button type="button" key={q} aria-pressed={active === i} onClick={() => run(q)}>
+                  {q}
+                  <small>{rows.find((r) => r.ticker === q)?.name}</small>
+                </button>
+              ))}
+            </div>
+          )}
         </form>
         <small className="dv-stamp">Saved close · {date ?? "Mixed dates"}</small>
       </header>
       <nav>
         {desks.map((s, i) => {
-          const Icon = [PanelLeft, FileText, Inbox][i];
+          const Icon = [PanelLeft, ChartNoAxesCombined, FileText, BookOpen, BriefcaseBusiness, Inbox][i];
           return (
             <button
               key={s}
@@ -242,7 +372,10 @@ export function Terminal({ data }: { data: Snapshot }) {
             </button>
           );
         })}
-        <button onClick={() => editing(edit === "about" ? "" : "about")}>Sources</button>
+        <button className="dv-sources" onClick={() => editing(edit === "about" ? "" : "about")}>
+          <FileText size={15} />
+          Sources
+        </button>
       </nav>
       {feedback && (
         <div className="dv-message" role="status">
@@ -252,18 +385,31 @@ export function Terminal({ data }: { data: Snapshot }) {
       )}
       {edit === "about" && (
         <div className="dv-message">
-          Saved market rows {key} · SEC EDGAR · Close {date} · Index {data.membership} · Treasury {data.treasury} · Latest
-          beta window {data.beta}. Mixed dates. This view cannot be used as a point-in-time backtest. Commands use local
-          rules. <a href="/api/terminal?symbols=APD,PPG">Data API ↗</a>
+          Saved market rows {key} · SEC EDGAR · Close {date} · Index {data.membership} · Treasury {data.treasury} ·
+          Latest beta window {data.beta}. {data.lateBetas} of {data.betaCount} weekly betas end after the close. Mixed
+          dates. This view cannot be used as a point-in-time backtest. Commands use local rules.{" "}
+          <a href="/api/terminal?symbols=APD,PPG">Data API ↗</a> ·{" "}
+          <a href="/excel/manifest.xml" download>
+            Excel pilot manifest
+          </a>
         </div>
       )}
-      {desk === "Deals" ? (
+      {desk === "Research" ? (
+        <ResearchDesk rows={rows} selected={current?.ticker ?? selected} version={key} />
+      ) : desk === "Charts" ? (
+        <Charts version={key} rows={rows} ticker={current?.ticker ?? selected} compare={compare} />
+      ) : desk === "Portfolio" ? (
+        <Portfolio rows={rows} date={date} />
+      ) : desk === "Deals" ? (
         <Deals />
       ) : desk === "Inbox" ? (
-        <div className="dv-deals">
+        <div className="dv-deals dv-inbox">
           <h1>Research inbox</h1>
+          <Alerts p={p} patch={patch} rows={rows} />
+          <h2>Snapshot changes</h2>
           <p>
-            Stored in this browser. Freeze a copy of all {rows.length} headline results and compare it with a later load.
+            Stored in this browser. Freeze a copy of all {rows.length} headline results and compare it with a later
+            load.
           </p>
           {p.checkpoint && (
             <p>
@@ -277,7 +423,15 @@ export function Terminal({ data }: { data: Snapshot }) {
                 checkpoint: {
                   key,
                   date,
-                  rows: rows.map(({ ticker, price, value, method, state }) => ({ ticker, price, value, method, state })),
+                  rows: rows.map(({ ticker, price, value, method, state, accession, latestFiled }) => ({
+                    ticker,
+                    price,
+                    value,
+                    method,
+                    state,
+                    accession,
+                    latestFiled,
+                  })),
                 },
               })
             }
@@ -287,6 +441,37 @@ export function Terminal({ data }: { data: Snapshot }) {
           {checks.map((t) => (
             <p key={t}>{t}</p>
           ))}
+          {screens.map((s) => {
+            const now = findRows(rows, s.filter, groups)
+              .filter((r) => !screenReason(r, s.filter))
+              .map((r) => r.ticker);
+            return s.members ? (
+              <p key={s.name}>
+                {s.name} · Entered {now.filter((t) => !s.members!.includes(t)).join(", ") || "—"} · Left{" "}
+                {s.members.filter((t) => !now.includes(t)).join(", ") || "—"}
+              </p>
+            ) : null;
+          })}
+          {p.cases.length > 0 && (
+            <>
+              <h2>Valuation versions</h2>
+              {p.cases.map((c, i) => (
+                <div className="dv-tools" key={c.ticker + c.name}>
+                  <button onClick={() => run(c.ticker)}>
+                    {c.ticker} · {c.name}
+                  </button>
+                  <span>
+                    USD/share · Bear {c.bear?.toFixed(2) ?? "—"} · Base {c.base.toFixed(2)} · Bull{" "}
+                    {c.bull?.toFixed(2) ?? "—"}
+                  </span>
+                  <small>
+                    {c.date.slice(0, 10)} · {c.snapshot}
+                  </small>
+                  <button onClick={() => patch({ cases: p.cases.filter((_, j) => i !== j) })}>Remove version</button>
+                </div>
+              ))}
+            </>
+          )}
           <h2>Saved questions</h2>
           {!p.notes.length && <p>Use the company inspector to save a research question.</p>}
           {p.notes.map((n, i) => (
@@ -303,7 +488,7 @@ export function Terminal({ data }: { data: Snapshot }) {
             <span className="dv-eyebrow">Coverage</span>
             {scopes.map((s, i) => (
               <div key={s}>
-                {i === 4 && <span className="dv-eyebrow">Research</span>}
+                {i === Object.keys(groups).length && <span className="dv-eyebrow">Research</span>}
                 <button aria-pressed={s === f.scope} onClick={() => scope(s)}>
                   {s}
                   <small>{sizes(s)}</small>
@@ -312,13 +497,19 @@ export function Terminal({ data }: { data: Snapshot }) {
             ))}
             {screens.length > 0 && <span className="dv-eyebrow">Saved screens</span>}
             {screens.map((s) => (
-              <button key={s.name} onClick={() => patch({ filter: s.filter, columns: s.columns })}>
+              <button key={s.name} onClick={() => restoreScreen(s)}>
                 {s.name}
               </button>
             ))}
             <button className="dv-feature" onClick={() => patch({ filter: specialty })}>
               Specialty chemicals ≤ 15x <ArrowUpRight size={15} />
             </button>
+            <span className="dv-eyebrow">Recent</span>
+            {p.recent.map((t) => (
+              <button key={t} onClick={() => run(t)}>
+                {t}
+              </button>
+            ))}
             <p>Press / to search. Use ↑ ↓ in the grid, Space to compare and Enter to open.</p>
           </aside>
           <main>
@@ -326,14 +517,19 @@ export function Terminal({ data }: { data: Snapshot }) {
               <div>
                 <h1>{f.scope}</h1>
                 <p>
-                  {visible.length} securities · {visible.filter((r) => r.state === "review").length} for review
+                  {visible.length} {visible.length === 1 ? "security" : "securities"} ·{" "}
+                  {visible.filter((r) => r.state === "review").length} for review
                 </p>
               </div>
               <div className="dv-buttons">
                 <button aria-label="Configure columns" onClick={() => editing(edit === "columns" ? "" : "columns")}>
                   <Columns3 size={16} />
                 </button>
-                <button aria-label="Copy screen link" disabled={f.scope === "Starred"} onClick={share}>
+                <button
+                  aria-label="Copy screen link"
+                  disabled={f.scope === "Starred" || f.scope.startsWith("List · ")}
+                  onClick={share}
+                >
                   <Link2 size={16} />
                 </button>
                 <button aria-label="Export Excel" onClick={saveExcel} disabled={!visible.length}>
@@ -341,6 +537,18 @@ export function Terminal({ data }: { data: Snapshot }) {
                 </button>
               </div>
             </div>
+            {f.scope === "Method gaps" && (
+              <p className="dv-note">
+                DCF discounts forecast cash flows. Peers apply a median multiple to adjusted EBITDA. These estimates
+                straddle the saved close for {sizes("Method gaps")} of{" "}
+                {
+                  rows.filter(
+                    (r) => r.price && r.price > 0 && (r.valuation?.dcf ?? 0) > 0 && (r.valuation?.evEbitda ?? 0) > 0,
+                  ).length
+                }{" "}
+                positive pairs. Select a name to inspect the assumptions.
+              </p>
+            )}
             <div className="dv-mobile">
               <select aria-label="Coverage list" value={f.scope} onChange={(e) => scope(e.target.value)}>
                 {scopes.map((s) => (
@@ -357,14 +565,15 @@ export function Terminal({ data }: { data: Snapshot }) {
                 onChange={(e) => setFilter({ text: e.target.value })}
               />
               <button
-                aria-pressed={edit === "filters" || !!(f.maxEV || f.minGrowth || f.hideReview)}
+                aria-pressed={edit === "filters" || activeRules}
                 onClick={() => editing(edit === "filters" ? "" : "filters")}
               >
                 Filters
               </button>
               <button onClick={() => editing(edit === "save" ? "" : "save")}>Save screen</button>
             </div>
-            {(edit === "filters" || !!(f.maxEV || f.minGrowth || f.hideReview)) && (
+            <Watchlists rows={rows} ticker={current?.ticker} p={p} patch={patch} />
+            {(edit === "filters" || activeRules) && (
               <div className="dv-tools">
                 <label>
                   EV / EBITDA ≤{" "}
@@ -372,7 +581,8 @@ export function Terminal({ data }: { data: Snapshot }) {
                 </label>
                 <label>
                   FY growth ≥{" "}
-                  <input type="number" value={f.minGrowth} onChange={(e) => setFilter({ minGrowth: e.target.value })} />%
+                  <input type="number" value={f.minGrowth} onChange={(e) => setFilter({ minGrowth: e.target.value })} />
+                  %
                 </label>
                 <label>
                   <input
@@ -382,11 +592,24 @@ export function Terminal({ data }: { data: Snapshot }) {
                   />{" "}
                   Hide flags
                 </label>
+                <Rules rows={rows} f={f} change={setFilter} />
                 <button onClick={() => scope(f.scope)}>Reset</button>
               </div>
             )}
             {edit === "columns" && (
               <div className="dv-tools">
+                <label className="dv-resize">
+                  Inspector{" "}
+                  <input
+                    type="range"
+                    min="300"
+                    max="540"
+                    step="10"
+                    value={p.width}
+                    onChange={(e) => patch({ width: +e.target.value })}
+                  />
+                  {p.width}px
+                </label>
                 {METRICS.map((k) => (
                   <button
                     key={k}
@@ -416,7 +639,16 @@ export function Terminal({ data }: { data: Snapshot }) {
                     patch({
                       screens: [
                         ...screens.filter((s) => s.name !== name.trim()),
-                        { name: name.trim(), filter: f, columns },
+                        {
+                          name: name.trim(),
+                          filter: f,
+                          columns,
+                          sort,
+                          desc,
+                          width: p.width,
+                          selected: current?.ticker ?? selected,
+                          members: visible.map((r) => r.ticker),
+                        },
                       ],
                     });
                     naming("");
@@ -426,9 +658,15 @@ export function Terminal({ data }: { data: Snapshot }) {
                   Save locally
                 </button>
                 {screens.map((s) => (
-                  <button key={s.name} onClick={() => patch({ filter: s.filter, columns: s.columns })}>
-                    {s.name}
-                  </button>
+                  <div className="dv-buttons" key={s.name}>
+                    <button onClick={() => restoreScreen(s)}>{s.name}</button>
+                    <button
+                      aria-label={"Remove screen " + s.name}
+                      onClick={() => patch({ screens: screens.filter((x) => x !== s) })}
+                    >
+                      ×
+                    </button>
+                  </div>
                 ))}
               </div>
             )}
@@ -474,7 +712,7 @@ export function Terminal({ data }: { data: Snapshot }) {
                                 : ((
                                     {
                                       evEbitda: "EV / EBITDA",
-                                      growth: "FY sales",
+                                      growth: "Sales YoY",
                                       margin: "Margin",
                                       gap: "Value gap",
                                     } as Partial<Record<Metric, string>>
@@ -499,6 +737,7 @@ export function Terminal({ data }: { data: Snapshot }) {
                               const next = i + (e.key === "ArrowDown" ? 1 : -1);
                               if (visible[next]) {
                                 patch({ selected: visible[next].ticker });
+                                setTrace(0);
                                 (e.currentTarget.parentElement?.children[next] as HTMLElement).focus();
                               }
                             }
@@ -521,7 +760,14 @@ export function Terminal({ data }: { data: Snapshot }) {
                                 onChange={() => mark(r.ticker)}
                               />
                               <CompanyLogo ticker={r.ticker} name={r.name} />
-                              <button title={r.name} aria-label={"Inspect " + r.name}>
+                              <button
+                                onClick={() => {
+                                  setTrace(0);
+                                  show("price");
+                                }}
+                                title={r.name}
+                                aria-label={"Inspect " + r.name}
+                              >
                                 {r.ticker}
                               </button>
                               {r.state === "review" && (
@@ -535,10 +781,21 @@ export function Terminal({ data }: { data: Snapshot }) {
                             <td
                               key={k}
                               title={METRIC_INFO[k].label}
-                              onClick={() => show(k)}
-                              className={["gap", "growth"].includes(k) && r[k] != null ? (r[k]! < 0 ? "down" : "up") : ""}
+                              onClick={() => {
+                                show(k);
+                                setTrace((v) => v + 1);
+                              }}
+                              className={
+                                ["gap", "growth"].includes(k) && r[k] != null ? (r[k]! < 0 ? "down" : "up") : ""
+                              }
                             >
-                              {METRIC_INFO[k].format(r[k])}
+                              <button
+                                className="dv-cell"
+                                aria-label={r.ticker + " " + METRIC_INFO[k].label + " " + METRIC_INFO[k].format(r[k])}
+                                tabIndex={current === r ? 0 : -1}
+                              >
+                                {METRIC_INFO[k].format(r[k])}
+                              </button>
                             </td>
                           ))}
                           <td>
@@ -566,7 +823,11 @@ export function Terminal({ data }: { data: Snapshot }) {
                 ← Back to list
               </button>
               <Inspector
-                key={current.ticker}
+                key={current.ticker + String(edit === "filings")}
+                trace={trace}
+                initialPanel={edit === "filings" ? "Filings" : "Overview"}
+                cases={p.cases.filter((c) => c.ticker === current.ticker)}
+                saveCase={(c) => patch({ cases: [c, ...p.cases] })}
                 field={field}
                 row={current}
                 version={key}
@@ -579,7 +840,7 @@ export function Terminal({ data }: { data: Snapshot }) {
                   e.preventDefault();
                   if (note.trim()) {
                     patch({ notes: [{ ticker: current.ticker, body: note.trim(), version: key }, ...p.notes] });
-                    write("");
+                    write({ ...drafts, [current.ticker]: "" });
                     say("Saved to inbox");
                   }
                 }}
@@ -588,7 +849,7 @@ export function Terminal({ data }: { data: Snapshot }) {
                   aria-label="Question"
                   value={note}
                   placeholder="Question for later"
-                  onChange={(e) => write(e.target.value)}
+                  onChange={(e) => write({ ...drafts, [current.ticker]: e.target.value })}
                 />
                 <button disabled={!note.trim()}>Save</button>
               </form>
@@ -596,6 +857,7 @@ export function Terminal({ data }: { data: Snapshot }) {
           )}
         </div>
       )}
+      <footer>DeepValue · Saved research for education only. This is not investment advice. · Logos by Logo.dev</footer>
     </div>
   );
 }

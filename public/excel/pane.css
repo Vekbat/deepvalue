@@ -1,0 +1,20 @@
+@font-face { font-family: Archivo; src: url(/fonts/archivo-wdth-latin.woff2); font-weight: 100 900; font-display: swap }
+* { box-sizing: border-box }
+body { margin: 0; background: #fdf1e8; color: #2c2524; font: 14px/1.4 Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums }
+main { max-width: 34rem; padding: 14px; margin: auto }
+header { display: flex; justify-content: space-between; align-items: baseline; font-size: 19px }
+header span { font-size: 13px; color: #85233a }
+section { border-top: 1px solid #8b776e; padding: 12px 0 }
+h1, h2 { font-size: 16px; margin: 0 0 10px }
+p, footer { color: #5f504c; margin: 8px 0; font-size: 13px; overflow-wrap: anywhere; white-space: pre-line }
+label { display: block; margin: 8px 0; font-size: 13px; font-weight: 570 }
+input, select, button { min-height: 36px; border: 1px solid #987f76; background: #fffbf8; color: inherit; border-radius: 2px; padding: 6px; font: inherit; width: 100%; margin-top: 3px }
+button { cursor: pointer; font-weight: 575; font-size: 13px; background: #f8e4d6 }
+button:disabled { opacity: .64; cursor: default }
+button:hover:enabled, #lookup { color: #fff9f7; background: #762538 }
+:focus-visible { outline: 2px solid #1d5994; outline-offset: 2px }
+code { display: block; padding: 8px; background: #332c2a; color: #ffe6d7; overflow-wrap: anywhere; font-size: 13px; margin: 12px 0 }
+.actions { display: grid; gap: 6px; grid-template-columns: repeat(auto-fit,minmax(min(100%, 115px),1fr)) }
+#changes p { padding: 8px 0; border-top: 1px solid #d9bfae }
+footer { border-top: 1px solid #8b776e; padding-top: 12px }
+@media (pointer: coarse) { input, select, button { min-height: 44px } }

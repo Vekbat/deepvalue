@@ -1,0 +1,244 @@
+(() => {
+  const el = id => document.getElementById(id);
+  const { api, literal, shared, client } = globalThis.DeepValue;
+  let metrics = [];
+  let version;
+  let preview;
+  let excel;
+  let reviewed;
+
+  function controls() {
+    el("insert").disabled = el("freeze").disabled = !(excel && preview);
+    el("inspect").disabled = !excel;
+    el("refresh").disabled = !(excel && reviewed);
+  }
+
+  function fields() {
+    const query = el("search").value.toLowerCase().trim();
+    const previous = el("metric").value || "EV_EBITDA";
+    const filtered = metrics.filter(m => (m.id + " " + m.label).toLowerCase().includes(query));
+    el("metric").replaceChildren(...filtered.map(m => new Option(m.label, m.id, false, m.id === previous)));
+  }
+
+  function build() {
+    preview = null;
+    controls();
+    el("result").textContent = "";
+    const kind = el("kind").value;
+    const local = kind==="HISTORY" && globalThis.DeepValue.historyKey();
+    const pin = local || version;
+    if(pin && el("snapshot").options[1]?.value!==pin){
+      el("snapshot").options[1]=new Option("Pin "+pin,pin);
+      el("snapshot").value="LATEST";
+    }
+    const metric = metrics.find(m => m.id === el("metric").value);
+    el("fields").hidden = kind !== "GET";
+    el("issuer").hidden = kind === "TABLE";
+    el("industry").hidden = kind !== "TABLE";
+    el("dates").hidden = kind !== "HISTORY";
+    el("basis").textContent = metric
+      ? metric.unit + " · " + metric.periods.join(", ") + "\n" + metric.formula
+      : "No matching metric.";
+    el("periods").replaceChildren(...(metric?.periods ?? []).map(p => new Option(p, p)));
+    const ticker = el("ticker").value.trim().toUpperCase();
+    const args = kind === "TABLE" ? [el("group").value.trim(), "Trading_Comps"]
+      : kind === "HISTORY" ? [ticker, el("price-field").value, el("start").value, el("end").value]
+      : [ticker, metric?.id ?? "", el("period").value.trim().toUpperCase()];
+    args.push(el("snapshot").value);
+    const formula = "=DV." + kind + "(" + args.map(arg => JSON.stringify(arg)).join(",") + ")";
+    const request = literal(formula);
+    el("formula").textContent = request ? formula : "Complete all fields using a valid identifier.";
+    el("lookup").disabled = !request || !version;
+    return { formula, request };
+  }
+
+  async function catalog() {
+    try {
+      const response = await fetch(api + "?catalog=1", { cache: "no-store", credentials: "omit" });
+      const data = await response.json();
+      if (!response.ok || !data.key || !data.metrics?.length) throw new Error();
+      version = data.key;
+      metrics = data.metrics;
+      el("version").textContent = "Saved snapshot " + version;
+      el("snapshot").add(new Option("Pin " + version, version));
+      fields();
+      build();
+    } catch {
+      el("version").textContent = "Cannot load the local metric catalog. Check the server and reopen this pane.";
+    }
+  }
+
+  const describe = row => Array.isArray(row.value) ? row.value.length + " × " + row.value[0].length + " cells" : row.value;
+  const source = row => [row.unit, row.period, row.source, row.key].join(" · ");
+  el("prices").onchange = async event => {
+    const file=event.target.files?.[0];if(!file)return;
+    event.target.disabled=true;
+    reviewed=null;
+    try{
+      if(file.size>5000000)throw Error("Choose a CSV under 5 MB.");
+      const key=await globalThis.DeepValue.loadHistory(await file.text());
+      el("tape").textContent="Local CSV · "+key+" · Preview again before refreshing.";
+    }catch(err){el("tape").textContent=err.message+" Previous source unchanged.";}
+    finally{event.target.disabled=false;reviewed=null;build();}
+  };
+  el("build").oninput = event => {
+    if (event.target.id === "search") fields();
+    if (event.target.id === "metric" || event.target.id === "search") {
+      const first = metrics.find(m => m.id === el("metric").value)?.periods[0];
+      if (first) el("period").value = first.replace(/yyyy/i, "2025");
+    }
+    build();
+  };
+  el("build").onsubmit = async event => {
+    event.preventDefault();
+    const { formula, request } = build();
+    if (!request) return;
+    el("result").textContent = "Checking the saved source…";
+    const row = await shared.lookup(request);
+    if (el("formula").textContent !== formula) return;
+    if (!row.error) preview = { row, formula };
+    el("result").textContent = row.error || describe(row) + "\n" + source(row);
+    controls();
+  };
+
+  // Frozen results go to a separate worksheet. Treat all source strings as
+  // literal text, including formula-like strings returned in a spill table.
+  const safe = value => typeof value === "string" && /^[\s]*[+@=-]/.test(value) ? "'" + value : value ?? "N/A";
+  function write(freeze) {
+    const { row, formula } = preview;
+    return excel.run(async ctx => {
+      if (freeze) {
+        const sheet = ctx.workbook.worksheets.add();
+        const rows = Array.isArray(row.value) ? row.value : [[row.value]];
+        sheet.getRange("A1:A3").values = [["DeepValue snapshot " + row.key], ["'" + formula], [safe(source(row))]];
+        sheet.getRangeByIndexes(4, 0, rows.length, rows[0].length).values = rows.map(line => line.map(safe));
+        sheet.getRangeByIndexes(4, 0, rows.length, rows[0].length).format.autofitColumns();
+        sheet.getRange("A1").format.font.bold = true;
+        sheet.activate();
+      } else {
+        const target = ctx.workbook.getSelectedRange();
+        target.load("cellCount");
+        await ctx.sync();
+        if (target.cellCount !== 1) throw new Error("Select one blank cell for insertion.");
+        target.load("formulas,valueTypes");
+        await ctx.sync();
+        if (target.formulas[0][0] !== "" || target.valueTypes[0][0] !== "Empty") throw new Error("Select a blank cell. Existing inputs are preserved.");
+        target.formulas = [[formula]];
+      }
+      await ctx.sync();
+      el("result").textContent = (freeze ? "Frozen copy created. " : "Formula inserted. ") + source(row);
+    });
+  }
+
+  // Restrict inspection to the selected scope. The only server payload is a
+  // parsed DV request. Other formulas and calculated values stay within Excel.
+  async function scan(ctx, scope) {
+    const book = ctx.workbook;
+    let ranges;
+    if (scope === "selected") ranges = [book.getSelectedRange()];
+    else {
+      const sheets = book.worksheets;
+      if (scope === "book") {
+        sheets.load("items");
+        await ctx.sync();
+      }
+      ranges = (scope === "book" ? sheets.items : [sheets.getActiveWorksheet()]).map(s => s.getUsedRangeOrNullObject(true));
+    }
+    ranges.forEach(r => r.load("address,cellCount"));
+    await ctx.sync();
+    ranges = ranges.filter(r => !r.isNullObject);
+    if (ranges.some(r => r.cellCount < 0) || ranges.reduce((sum, r) => sum + r.cellCount, 0) > 100000)
+      throw new Error("Select a smaller range. Preview supports up to 100,000 cells.");
+    ranges.forEach(r => r.load("formulas,values"));
+    await ctx.sync();
+    const found = [];
+    for (const range of ranges) {
+      range.formulas.forEach((line, i) => line.forEach((formula, j) => {
+        if (typeof formula !== "string" || !/^=.*\bDV\.(GET|TABLE|HISTORY)\(/i.test(formula)) return;
+        const cell = range.getCell(i, j);
+        cell.load("address");
+        found.push({ cell, formula, before: range.values[i][j] });
+      }));
+    }
+    if (found.length > 500) throw new Error("Select at most 500 DeepValue formulas for review.");
+    await ctx.sync();
+    return found;
+  }
+
+  const fingerprint = entries => JSON.stringify(entries.map(({ cell, formula, before }) => [cell.address, formula, before]));
+  function inspect() {
+    const scope = el("scope").value;
+    reviewed = null;
+    el("changes").replaceChildren();
+    el("status").textContent = "Inspecting formulas…";
+    return excel.run(async ctx => {
+      const entries = await scan(ctx, scope);
+      const lookup = client();
+      const rows = await Promise.all(entries.map(({ formula }) => {
+        const request = literal(formula);
+        return request ? lookup.lookup(request) : null;
+      }));
+      if (el("scope").value !== scope) return;
+      const versions = new Set(rows.filter(row => row?.key && !row.local).map(row => row.key));
+      if (versions.size > 1) throw new Error("Data changed while previewing. Preview again.");
+      entries.forEach(({ cell, before }, i) => {
+        const line = document.createElement("p");
+        const row = rows[i];
+        line.textContent = cell.address + " · " + before + " → " +
+          (!row ? "Excel resolves this expression." : row.error || describe(row) + "\n" + source(row));
+        el("changes").append(line);
+      });
+      el("status").textContent = entries.length + " DeepValue formulas. Recalculation preserves formulas and inputs.";
+      if (entries.length) reviewed = { scope, tape:globalThis.DeepValue.historyKey(),signature: fingerprint(entries), key: [...versions][0] };
+    });
+  }
+
+  function refresh() {
+    const current = reviewed;
+    reviewed = null;
+    return excel.run(async ctx => {
+      const entries = await scan(ctx, current.scope);
+      if (globalThis.DeepValue.historyKey()!==current.tape || current.scope !== el("scope").value || fingerprint(entries) !== current.signature)
+        throw new Error("Selection or formulas changed. Preview again.");
+      if (current.key) {
+        const response = await fetch(api + "?catalog=1", { cache: "no-store", credentials: "omit" });
+        if (!response.ok || (await response.json()).key !== current.key)
+          throw new Error("Snapshot changed. Preview again.");
+      }
+      shared.clear();
+      entries.forEach(({ cell }) => cell.calculate());
+      await ctx.sync();
+      el("status").textContent = "Recalculation requested for " + entries.length + " formulas. Check the worksheet for results.";
+      el("changes").replaceChildren();
+    });
+  }
+
+  el("scope").onchange = () => {
+    reviewed = null;
+    el("status").textContent = "Preview the new scope before refreshing.";
+    el("changes").replaceChildren();
+    controls();
+  };
+  for (const [name, action] of Object.entries({ insert: () => write(false), freeze: () => write(true), inspect, refresh })) {
+    el(name).onclick = async () => {
+      const field = name === "insert" || name === "freeze" ? "result" : "status";
+      try {
+        el(name).disabled = true;
+        await action();
+      } catch (err) {
+        el(field).textContent = err.message || "Excel could not complete the action.";
+      } finally {
+        controls();
+      }
+    };
+  }
+  build();
+  void catalog();
+  globalThis.Office?.onReady(info => {
+    if (info.host === "Excel") {
+      excel = globalThis.Excel;
+      el("status").textContent = "Review selected sources and changes before recalculating.";
+      controls();
+    }
+  });
+})();

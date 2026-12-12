@@ -1,0 +1,215 @@
+// Local-only checks. This browser profile is temporary and starts without personal data.
+import { chromium } from "playwright-core";
+import { existsSync, readdirSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { strict as assert } from "node:assert";
+const root = join(process.env.HOME, "Library/Caches/ms-playwright");
+const install =
+  existsSync(root) &&
+  readdirSync(root)
+    .filter((d) => d.startsWith("chromium-"))
+    .map((d) =>
+      join(root, d, "chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"),
+    )
+    .find((p) => existsSync(p));
+const out = "docs/terminal/screens";
+mkdirSync(out, { recursive: true });
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || install || undefined });
+const origin = "http://127.0.0.1:" + (process.env.PORT || 3147);
+const page = await browser.newPage({ viewport: { width: 1440, height: 960 }, reducedMotion: "reduce" });
+page.setDefaultTimeout(9000);
+const errors = [],
+  checks = [];
+page.on("pageerror", (e) => errors.push(e.message));
+page.on("console", (m) => {
+  if (m.type() === "error") errors.push(m.text().slice(0, 250));
+});
+page.on("response", (r) => {
+  if (r.status() >= 400) errors.push(r.status() + " " + new URL(r.url()).pathname);
+});
+page.on("requestfailed", (r) => {
+  if (!r.failure()?.errorText?.includes("ABORTED"))
+    errors.push(r.failure()?.errorText + " " + new URL(r.url()).pathname);
+});
+const nav = async (name) => page.locator(".dv-terminal > nav").getByRole("button", { name, exact: true }).click();
+const command = async (q) => {
+  await page.keyboard.press("Control+k");
+  const input = page.getByLabel("Command or company");
+  assert(await input.evaluate((el) => el === document.activeElement));
+  await input.fill(q);
+  await input.press("Enter");
+};
+const shot = (name) => page.screenshot({ path: out + "/" + name + ".png", animations: "disabled" });
+async function check(width, name) {
+  await page.evaluate(() => document.fonts.ready);
+  const values = await page.evaluate(() => ({
+    width: innerWidth,
+    content: document.documentElement.scrollWidth,
+    overflow: [...document.querySelectorAll(".dv-terminal button,.dv-terminal a")]
+      .filter(
+        (el) =>
+          el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 3 && getComputedStyle(el).overflow === "visible",
+      )
+      .slice(0, 6)
+      .map((el) => el.innerText.slice(0, 32)),
+  }));
+  checks.push({ name, ...values });
+  if (values.content > width) errors.push(name + " overflow " + JSON.stringify(values));
+}
+try {
+  await page.goto(origin + "/terminal", { waitUntil: "domcontentloaded", timeout: 100000 });
+  await page.locator(".dv-chart").first().waitFor({ timeout: 90000 });
+  await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+  await page.locator("tr[aria-selected=true]").first().focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Space");
+  assert(await page.getByLabel("Compare CF").isChecked());
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowUp");
+  await command("Show valuation disagreements");
+  await page.getByText(/140 securities/).waitFor();
+  await command(
+    "Find US specialty chemicals companies trading below 15x EV/EBITDA with positive revenue growth, EBITDA margins above 15% and net leverage below 3x.",
+  );
+  assert.equal(await page.getByLabel("Screen field").count(), 4);
+  await page.getByRole("button", { name: "Reset", exact: true }).click();
+  await page.getByLabel("Filter list").fill("zzzzzz");
+  await page.getByText(/No matching companies/).waitFor();
+  await page.getByLabel("Filter list").fill("");
+  await page.locator(".dv-lists button").first().click();
+  await command("APD");
+  await page.locator(".dv-influence").waitFor();
+  for (const width of [1440, 1280, 1920, 768, 430, 390, 360]) {
+    await page.setViewportSize({ width, height: width < 500 ? 844 : 960 });
+    await nav("Monitor");
+    await page.locator(".dv-ticker").first().waitFor();
+    await page.evaluate(() => scrollTo(0, 0));
+    await check(width, "Monitor");
+    if (width === 1440 || width === 390) await shot("monitor-" + width);
+    await page
+      .getByLabel(/Inspect Air Products/)
+      .first()
+      .click();
+    await page.getByRole("button", { name: "Peers", exact: true }).click();
+    await page.getByText("$286.46", { exact: true }).first().waitFor();
+    await check(width, "Peers");
+    if (width === 390 || width === 1440) await shot("peers-" + width);
+    await page.getByRole("button", { name: "Overview", exact: true }).click();
+    if (width === 390 || width === 1440) {
+      await page.getByText("DCF scenario attribution").click();
+      await page.getByRole("button", { name: "Bull", exact: true }).click();
+      await page.getByText("Stress both operating cases").click();
+      await page.locator("input[name=wacc]").fill("25");
+      await page.getByText("Recalculate stress").click();
+      await page.getByText(/Applied changes/).waitFor();
+      if (width === 1440) {
+        await page.getByText(/Valuation versions ·/).click();
+        await page.getByLabel("Version name").fill("Test stress");
+        await page.getByText("Save version", { exact: true }).click();
+        await page.getByText("Reapply to current data").waitFor();
+      }
+      await check(width, "Valuation attribution");
+      await page.getByText("DCF scenario attribution").click();
+    }
+    if (width <= 760) await page.getByText("← Back to list").click();
+    for (const [desk, title] of [
+      ["Charts", "Historical series"],
+      ["Deals", "Deal book"],
+      ["Research", "Compare company disclosures"],
+      ["Portfolio", "Portfolio"],
+      ["Inbox", "Research inbox"],
+    ]) {
+      await nav(desk);
+      await page.getByRole("heading", { name: title, exact: true }).first().waitFor();
+      if (desk === "Deals" && width === 1440) {
+        await page.getByText("Use verified completions").click();
+        await page.getByText("14.99x (5)", { exact: true }).first().waitFor();
+        await page.getByText("Select results").click();
+        await page.getByLabel("New group name").fill("Closed chemicals");
+        await page.getByText("Save group", { exact: true }).click();
+      }
+      if (desk === "Charts") await page.locator(".dv-plot").waitFor();
+      if (desk === "Portfolio" && width === 1440)
+        await page
+          .getByText(/Try one share/)
+          .first()
+          .click();
+      if (desk === "Research" && [1440, 390].includes(width)) {
+        await page.getByText("Run review").click();
+        await page.getByRole("heading", { name: "Operating comparison" }).waitFor();
+      }
+      if (desk === "Portfolio" && [1440, 390].includes(width)) {
+        const fixture = [
+          "date,ticker,close,adjusted,volume",
+          ...["APD", "LIN", "PPG", "IDX"].flatMap((t, i) =>
+            [6, 7, 8].map((day, j) => "2025-01-0" + day + "," + t + ",," + (100 + j * (i + 1)) + ","),
+          ),
+        ].join("\n");
+        await page
+          .getByLabel("Price history")
+          .setInputFiles({ name: "test.csv", mimeType: "text/csv", buffer: Buffer.from(fixture) });
+        await page.getByLabel("Weight date").selectOption("2025-01-06");
+        await page.getByLabel("Benchmark").selectOption("IDX");
+        await page.getByText("Calculate performance").click();
+        await page.getByText("Return correlations").click();
+        await check(width, "Returns");
+        await nav("Inbox");
+        await nav("Portfolio");
+        await page.getByText("Rebalance at saved closes").waitFor();
+      }
+      await page.evaluate(() => scrollTo(0, 0));
+      await check(width, desk);
+      if ([390, 1440].includes(width)) await shot(desk.toLowerCase() + "-" + width);
+      if (desk === "Charts" && [360, 1440].includes(width)) {
+        await page.getByText("Daily", { exact: true }).click();
+        const fixture = [
+          "date,ticker,close,adjusted,volume,ev,ltm_ebitda,published,source,event",
+          ...Array.from(
+            { length: 20 },
+            (_, i) =>
+              "2025-01-" +
+              String(i + 1).padStart(2, "0") +
+              ",TEST,5,5,1," +
+              (i + 1) * 100 +
+              ",100,2024-12-31,fixture," +
+              (i === 19 ? "earnings" : ""),
+          ),
+        ].join("\n");
+        await page
+          .locator(".dv-charts input[type=file]")
+          .setInputFiles({ name: "test.csv", mimeType: "text/csv", buffer: Buffer.from(fixture) });
+        await page.getByLabel("Series", { exact: true }).selectOption("EV / EBITDA bands");
+        await page.getByText("Median · 10.5", { exact: true }).first().waitFor();
+        await page.locator(".dv-charts p").filter({ hasText: "2025-01-20 · earnings" }).first().waitFor();
+        await check(width, "Rolling multiples");
+      }
+    }
+    console.log(width, checks.length, "checks", errors.length, "errors");
+  }
+  await nav("Monitor");
+  await command("APD");
+  await page.locator(".dv-influence").waitFor();
+  await page.getByLabel("Question", { exact: true }).fill("Review close assumptions");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByText("← Back to list").click();
+  await nav("Inbox");
+  await page.getByText("Review close assumptions").waitFor();
+  await page.getByText("Freeze current results").click();
+  await page.getByText(/0 changes/).waitFor();
+  await page.reload();
+  await page.locator(".dv-ticker").first().waitFor();
+  await nav("Inbox");
+  await page.getByText("Review close assumptions").waitFor();
+  await command("APD financials");
+  await page.waitForURL("**/company/APD?view=financials");
+  await page.getByText("Financials", { exact: true }).first().waitFor({ state: "attached" });
+  await check(360, "Financials");
+  assert.deepEqual(errors, []);
+} catch (e) {
+  await page.screenshot({ path: "/tmp/dv-terminal-failure.png" });
+  console.error(errors.slice(0, 6));
+  throw e;
+} finally {
+  writeFileSync(out + "/checks.json", JSON.stringify({ checks, errors }, null, 2));
+  await browser.close();
+}

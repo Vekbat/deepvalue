@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+ xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+ xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0"
+ xsi:type="TaskPaneApp">
+  <Id>609f2ca4-9749-4621-9386-2bd4ba3664b7</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>DeepValue</ProviderName>
+  <DefaultLocale>en-US</DefaultLocale>
+  <DisplayName DefaultValue="DeepValue Local"/>
+  <Description DefaultValue="Look up and audit financial metrics against your local saved snapshot."/>
+  <IconUrl DefaultValue="https://localhost:3000/icon.png"/>
+  <SupportUrl DefaultValue="https://localhost:3000/terminal"/>
+  <Hosts><Host Name="Workbook"/></Hosts>
+  <Requirements>
+    <Sets DefaultMinVersion="1.1">
+      <Set Name="SharedRuntime" MinVersion="1.1"/>
+      <Set Name="CustomFunctionsRuntime" MinVersion="1.2"/>
+      <Set Name="ExcelApi" MinVersion="1.9"/>
+    </Sets>
+  </Requirements>
+  <DefaultSettings><SourceLocation DefaultValue="https://localhost:3000/excel/pane.html"/></DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Hosts>
+      <Host xsi:type="Workbook">
+        <Runtimes><Runtime resid="Pane.Url" lifetime="long"/></Runtimes>
+        <AllFormFactors>
+          <ExtensionPoint xsi:type="CustomFunctions">
+            <Script><SourceLocation resid="Script.Url"/></Script>
+            <Page><SourceLocation resid="Pane.Url"/></Page>
+            <Metadata><SourceLocation resid="Metadata.Url"/></Metadata>
+            <Namespace resid="Namespace"/>
+          </ExtensionPoint>
+        </AllFormFactors>
+        <DesktopFormFactor>
+          <FunctionFile resid="Pane.Url"/>
+          <ExtensionPoint xsi:type="PrimaryCommandSurface">
+            <OfficeTab id="TabHome">
+              <Group id="DeepValueGroup">
+                <Label resid="Product"/>
+                <Control xsi:type="Button" id="DeepValueButton">
+                  <Label resid="Button"/>
+                  <Supertip><Title resid="Product"/><Description resid="Tooltip"/></Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon16"/>
+                    <bt:Image size="32" resid="Icon32"/>
+                    <bt:Image size="80" resid="Icon80"/>
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane"><TaskpaneId>DeepValuePane</TaskpaneId><SourceLocation resid="Pane.Url"/></Action>
+                </Control>
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>
+      </Host>
+    </Hosts>
+    <Resources>
+      <bt:Images>
+        <bt:Image id="Icon16" DefaultValue="https://localhost:3000/icon.png"/>
+        <bt:Image id="Icon32" DefaultValue="https://localhost:3000/icon.png"/>
+        <bt:Image id="Icon80" DefaultValue="https://localhost:3000/icon.png"/>
+      </bt:Images>
+      <bt:Urls>
+        <bt:Url id="Pane.Url" DefaultValue="https://localhost:3000/excel/pane.html"/>
+        <bt:Url id="Script.Url" DefaultValue="https://localhost:3000/excel/functions.js"/>
+        <bt:Url id="Metadata.Url" DefaultValue="https://localhost:3000/excel/functions.json"/>
+      </bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="Namespace" DefaultValue="DV"/>
+        <bt:String id="Product" DefaultValue="DeepValue"/>
+        <bt:String id="Button" DefaultValue="Financial metrics"/>
+      </bt:ShortStrings>
+      <bt:LongStrings><bt:String id="Tooltip" DefaultValue="Build formulas, inspect sources and refresh financial metrics."/></bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
+</OfficeApp>

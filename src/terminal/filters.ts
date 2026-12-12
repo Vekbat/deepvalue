@@ -1,4 +1,5 @@
-import type { ScreenRow, Metric } from "@/components/landing/screen";
+import type { ScreenRow, Metric } from "./catalog";
+import { scale, units, METRIC_INFO } from "./catalog";
 export const lists: Record<string, string[]> = {
   Chemicals: ["APD", "DD", "ECL", "IFF", "LIN", "PPG", "SHW", "ALB", "LYB", "DOW", "CTVA", "CF", "MOS"],
   "Electronic materials": ["Q", "DD", "GLW", "AMAT", "LRCX", "KLAC", "TER", "MPWR", "TXN", "AVGO", "MU", "NVDA"],
@@ -18,6 +19,10 @@ export const lists: Record<string, string[]> = {
     "ANET",
     "ORCL",
   ],
+  "Power & utilities": ["CEG", "NEE", "DUK", "SO", "VST", "AEP", "ETR", "D", "EXC"],
+  "Data centers": ["EQIX", "DLR", "VRT", "ETN", "PWR", "TT", "CARR", "ANET"],
+  "Industrial gases": ["APD", "LIN"],
+  "Energy transition": ["FSLR", "NEE", "ETN", "GEV", "PWR", "CEG", "ALB", "FCX"],
 };
 export function split(row: ScreenRow) {
   const a = row.valuation?.dcf,
@@ -25,7 +30,17 @@ export function split(row: ScreenRow) {
     p = row.price;
   return a != null && b != null && p != null && Math.min(a, b, p) > 0 ? (a - p) * (b - p) < 0 : null;
 }
-export type Filter = { text: string; maxEV: string; minGrowth: string; scope: string; hideReview: boolean };
+export type Rule = { field: Metric; op: "<" | ">" | "<=" | ">="; limit: number | null };
+export type Filter = {
+  rules?: Rule[];
+  country?: string;
+  sector?: string;
+  text: string;
+  maxEV: string;
+  minGrowth: string;
+  scope: string;
+  hideReview: boolean;
+};
 export const initial: Filter = { text: "", maxEV: "", minGrowth: "", scope: "Chemicals", hideReview: false };
 export const specialty: Filter = {
   ...initial,
@@ -35,6 +50,17 @@ export const specialty: Filter = {
   minGrowth: "0",
 };
 export function screenReason(r: ScreenRow, f: Filter) {
+  if (f.country && f.country !== r.country) return "Business address · " + (r.country ?? "unavailable");
+  if (f.sector && f.sector !== r.sector) return "Sector · " + r.sector;
+  for (const { field, op, limit } of f.rules ?? []) {
+    if (limit == null) return "Enter a threshold";
+    const v = r[field],
+      label = METRIC_INFO[field].short;
+    if (v == null) return "Missing " + label;
+    const n = v * scale(field);
+    if (!(op === ">" ? n > limit : op === "<" ? n < limit : op === ">=" ? n >= limit : n <= limit))
+      return label + " " + METRIC_INFO[field].format(v) + " fails " + op + " " + limit + units(field);
+  }
   if (f.hideReview && r.state === "review") return "Under review";
   if (f.maxEV !== "" && (r.evEbitda === null || r.evEbitda > Number(f.maxEV)))
     return r.evEbitda === null ? "Missing EV / EBITDA" : "Above maximum multiple";
@@ -73,8 +99,87 @@ export function ranked(rows: ScreenRow[], field: Sort, desc: boolean) {
 export function requestFilter(s: string): Filter | null {
   const text = s.trim().toLowerCase().replace(/[.?]$/, "");
   if (/^(show |find )?(method gaps|valuation disagreements)$/.test(text)) return { ...initial, scope: "Method gaps" };
+  // Preserve the legacy shorthand and its inclusive bounds.
   const m = text.match(
     /^(?:(?:show|find) )?specialty chemicals(?: companies)?(?: trading)? (?:at or below|up to|<=) (\d+(?:\.\d+)?)x?(?: (?:ev\s*\/\s*)?(?:ltm )?ebitda)?(?: (?:and|with) (?:nonnegative|non-negative|at least (-?\d+(?:\.\d+)?)%) (?:revenue|sales) growth(?: in the latest fiscal year)?)?$/,
   );
-  return m ? { ...specialty, maxEV: m[1], minGrowth: text.includes("growth") ? (m[2] ?? "0") : "" } : null;
+  if (m) return { ...specialty, maxEV: m[1], minGrowth: text.includes("growth") ? (m[2] ?? "0") : "" };
+  return compound(text);
+}
+
+// Parse complete clauses only. Unsupported periods and units invalidate the
+// request instead of broadening the screen by skipping a condition.
+const aliases: Record<string, Metric> = {
+  "ev/ebitda": "evEbitda",
+  "ev/ltm ebitda": "evEbitda",
+  "ev/revenue": "evSales",
+  "ev/sales": "evSales",
+  "net leverage": "leverage",
+  "interest coverage": "coverage",
+  "ebitda margin": "margin",
+  "ebitda margins": "margin",
+  "sales growth": "growth",
+  "revenue growth": "growth",
+  "fy revenue growth": "growth",
+  "ebitda growth": "ebitdaGrowth",
+  "gross margin": "gross",
+  "free cash flow yield": "fcfYield",
+  "fcf yield": "fcfYield",
+  pe: "priceEarnings",
+  "p/e": "priceEarnings",
+  "p/b": "priceToBook",
+  roe: "returnOnEquity",
+  roic: "roic",
+  "dividend yield": "dividendYield",
+  "market cap": "marketCap",
+  "enterprise value": "enterprise",
+  revenue: "revenue",
+  "value gap": "gap",
+  "valuation dispersion": "dispersion",
+};
+const ops: Record<string, Rule["op"]> = {
+  below: "<",
+  under: "<",
+  above: ">",
+  over: ">",
+  "at least": ">=",
+  "at most": "<=",
+  "at or below": "<=",
+  "at or above": ">=",
+  "<": "<",
+  ">": ">",
+  "<=": "<=",
+  ">=": ">=",
+};
+function compound(text: string): Filter | null {
+  const scope =
+    /^(?:find|show|screen) (us )?(?:(specialty chemicals|industrial gases|semiconductors|data center reits|electric utilities) )?companies (?:trading |with |where )?(.+)$/.exec(
+      text.replace(/\s*\/\s*/g, "/"),
+    );
+  if (!scope) return null;
+  const rules: Rule[] = [];
+  for (const clause of scope[3].split(/\s*(?:,\s*(?:and )?|\band\b|\bwith\b)\s*/)) {
+    const sign = /^(positive|negative|nonnegative) (.+)$/.exec(clause);
+    if (sign) {
+      const field = aliases[sign[2]];
+      if (!field || !Object.hasOwn(aliases, sign[2])) return null;
+      rules.push({ field, limit: 0, op: sign[1] === "positive" ? ">" : sign[1] === "negative" ? "<" : ">=" });
+      continue;
+    }
+    const match =
+      /^(?:(.+?) )?(at or below|at or above|below|under|above|over|at least|at most|<=|>=|<|>)\s*(\$?)(-?\d+(?:\.\d+)?)(x|%|bn|m)(?: (.+))?$/.exec(
+        clause,
+      );
+    if (!match || !match[1] === !match[6]) return null;
+    const name = match[1] || match[6];
+    if (!Object.hasOwn(aliases, name)) return null;
+    const field = aliases[name],
+      unit = units(field);
+    if (unit === "$m" ? !["bn", "m"].includes(match[5]) : !!match[3] || match[5] !== unit) return null;
+    const limit = +match[4] * (match[5] === "bn" ? 1000 : 1);
+    if (!Number.isFinite(limit)) return null;
+    rules.push({ field, op: ops[match[2]], limit });
+  }
+  if (!rules.length || rules.length > 24) return null;
+  return { ...initial, scope: "All companies", country: scope[1] ? "US" : "", text: scope[2] ?? "", rules };
 }

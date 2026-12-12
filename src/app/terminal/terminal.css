@@ -1,126 +1,834 @@
-.dv-terminal{--salmon:#ffbe99;--mint:#8ddac1;--line:#303639;--dim:#adb7bc;--surface:#181d20;--panel:#131719;background:#111416;color:#f4f1eb;min-height:100dvh;font:13px/1.45 Archivo,system-ui,sans-serif;font-variant-numeric:tabular-nums;color-scheme:dark;letter-spacing:.005em}
-.dv-terminal *{min-width:0}
-.dv-terminal :focus-visible{outline:2px solid var(--salmon);outline-offset:-2px}
-.dv-terminal button,.dv-terminal input,.dv-terminal select,.dv-primary,.dv-terminal kbd{padding:7px 11px;background:var(--surface);color:inherit;border:1px solid var(--line);border-radius:5px;font:inherit;min-height:34px}
-.dv-terminal button,.dv-terminal select,.dv-primary,.dv-terminal a{cursor:pointer}
-.dv-terminal button,.dv-terminal a,.dv-name,.dv-buttons,.dv-tools,.dv-row,.dv-ticker,.dv-terminal nav,.dv-terminal header,.dv-terminal form,.dv-terminal label,.dv-mobile{display:flex;align-items:center;gap:8px}
-.dv-terminal button:disabled{opacity:.45;cursor:default}
-.dv-terminal button:hover:not(:disabled),.dv-terminal button[aria-pressed=true]{background:#3c302b;color:var(--salmon);border-color:#62483c}
-.dv-terminal header,.dv-terminal nav{background:#101315;padding:0 24px;gap:22px;border-bottom:1px solid var(--line);height:64px}
-.dv-terminal header form{width:min(42vw,520px);margin:auto;background:#1f2427;border:1px solid #373d40;border-radius:6px;padding:0 6px 0 13px;color:var(--dim)}
-.dv-terminal input{caret-color:var(--salmon);max-width:100%}
-.dv-terminal header form input,.dv-terminal header form button,.dv-terminal nav button,.dv-ticker button,.dv-terminal th button{background:none;border:0;color:inherit;padding:0 4px}
-.dv-terminal header form input{flex:1;min-height:39px;font-size:14px;color:white}
-.dv-terminal header form button{justify-content:center;width:32px}
-.dv-terminal kbd{font-size:11px;padding:2px 6px;min-height:0}
-.dv-terminal .dv-markets,.dv-terminal small,.dv-terminal p,.dv-legend,.dv-terminal label{color:var(--dim);font-size:12px}
-.dv-terminal p{margin:8px 0 12px;line-height:1.55;overflow-wrap:anywhere}
-.dv-stamp:before{content:'';display:inline-block;width:7px;height:7px;background:var(--salmon);border-radius:50%;margin-right:8px}
-.dv-terminal nav{height:44px;gap:18px}
-.dv-terminal nav button{height:100%;border-radius:0;color:var(--dim);font-weight:570}
-.dv-terminal nav button[aria-pressed=true]{background:none;box-shadow:inset 0 -2px var(--salmon)}
-.dv-terminal nav button:last-child{margin-left:auto}
-.dv-terminal .dv-primary{background:var(--salmon);color:#221911;justify-content:center;font-weight:640;border:0}
-.dv-terminal .dv-primary:hover{background:#ffd5bd;color:#221911}
-.dv-terminal h1,.dv-terminal h2,.dv-terminal h3{font-weight:630;line-height:1.13;letter-spacing:-.035em}
-.dv-terminal h1{font-size:29px}
-.dv-terminal h2{font-size:21px}
-.dv-terminal h3{font-size:16px;margin:19px 0 10px}
-.dv-grid{display:grid;grid-template-columns:clamp(178px,15vw,240px) minmax(0,1fr) clamp(310px,25vw,415px);min-height:calc(100dvh - 108px)}
-.dv-lists,.dv-inspector{background:var(--panel);padding:16px;border-right:1px solid var(--line)}
-.dv-lists{padding:17px 10px}
-.dv-eyebrow{display:block;letter-spacing:.12em;text-transform:uppercase;font-size:10.5px;font-weight:650;color:var(--salmon)}
-.dv-lists .dv-eyebrow{padding:12px 9px}
-.dv-lists button{background:none;border-color:transparent;justify-content:space-between;min-height:40px;text-align:left;width:100%;padding:6px 8px;overflow-wrap:anywhere}
-.dv-lists .dv-feature{border:1px solid var(--line);margin-top:24px;color:var(--salmon)}
-.dv-lists p{padding:12px 8px}
-.dv-row{justify-content:space-between}
-.dv-grid main{padding:26px 22px 20px}
-.dv-tools{margin:14px 0;flex-wrap:wrap}
-.dv-tools input:not([type]){flex:1;min-width:90px}
-.dv-tools input[type=number]{width:68px}
-.dv-terminal input[type=checkbox]{width:14px;min-height:14px;height:14px;accent-color:var(--salmon);flex:none}
-.dv-terminal table{width:100%;border-spacing:0;border-collapse:separate;white-space:nowrap}
-.dv-scroll{max-height:calc(100dvh - 325px);min-height:85px;overflow:auto;scrollbar-width:thin;isolation:isolate}
-.dv-scroll th,.dv-scroll td{height:43px;padding:0 10px;border-bottom:1px solid var(--line);text-align:right}
-.dv-scroll th{height:36px;font-size:11.5px;color:var(--dim);font-weight:540;position:sticky;top:0;z-index:2;background:#1b2023}
-.dv-scroll :is(th,td):first-child{text-align:left;position:sticky;left:0;z-index:1}
-.dv-scroll th:first-child{z-index:3}
-.dv-scroll th button{padding:0;justify-content:flex-end;width:100%}
-.dv-scroll th:first-child button{justify-content:flex-start}
-.dv-scroll td{background:#111416}
-.dv-grid tr[aria-selected]{cursor:pointer}
-.dv-scroll tbody tr:hover td{background:#20282a}
-.dv-scroll tr[aria-selected=true] td{background:#372b26}
-.dv-scroll tr[aria-selected=true] td:first-child{box-shadow:inset 3px 0 var(--salmon)}
-.dv-ticker button{font-weight:630;padding:0}
-.dv-ticker input{margin-right:4px}
-.dv-flag{font-size:11px;font-weight:700;color:#ffc371}
-.dv-terminal .up{color:var(--mint)}
-.dv-terminal .down{color:var(--salmon)}
-.dv-legend{padding-top:18px}
-.dv-legend span{padding-right:6px}
-.dv-inspector{border-right:none;border-left:1px solid var(--line);padding:17px 20px}
-.dv-name{margin:12px 0;gap:12px}
-.dv-name .logo,.dv-ticker .logo{flex:none}
-.dv-side strong{font-size:27px;font-weight:570;letter-spacing:-.03em}
-.dv-quote{margin-bottom:15px}
-.dv-buttons{gap:5px;flex-wrap:wrap}
-.dv-side .dv-buttons button{flex:1;justify-content:center;padding-inline:6px;white-space:nowrap;font-size:12px}
-.dv-selected{margin:12px 0;padding:8px 0;border-block:1px solid var(--line)}
-.dv-side b,.dv-kpis strong{font-weight:590}
-.dv-line{padding:4px 0}
-.dv-terminal .dv-note,.dv-terminal .dv-warn{border-left:2px solid var(--mint);background:#1c2a28;color:#c2e9da;padding:8px 11px;margin-top:12px}
-.dv-terminal .dv-warn{border-color:var(--salmon);background:#302621;color:#f2ceb2}
-.dv-chart{margin:13px 0}
-.dv-bar{display:grid;grid-template-columns:34px 1fr 75px;gap:9px;align-items:center;height:23px}
-.dv-bar span{background:#293134}
-.dv-bar i{display:block;height:6px}
-.dv-bar b{text-align:right;font-size:12px}
-.dv-terminal details{border-top:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}
-.dv-terminal summary{cursor:pointer;color:var(--dim);font-weight:540}
-.dv-side td,.dv-side th{text-align:right;font-size:12px;padding:6px 2px;border-bottom:1px solid var(--line)}
-.dv-side :is(td,th):first-child{text-align:left}
-.dv-terminal p a,.dv-terminal td a,.dv-review a,.dv-tools a,.dv-message a{display:inline;color:var(--salmon);text-decoration:underline}
-.dv-terminal p svg{display:inline}
-.dv-message,.dv-review{background:#212a2c;padding:12px 22px;overflow-wrap:anywhere}
-.dv-message button{display:inline-flex;margin-left:10px}
-.dv-deals{max-width:1350px;margin:auto;padding:26px}
-.dv-deals .dv-scroll{max-height:55dvh}
-.dv-deals .dv-buttons{margin:18px 0}
-.dv-deals .dv-review{padding:13px 18px;margin:16px 0;border-left:2px solid var(--salmon)}
-.dv-kpis{display:flex;flex-wrap:wrap;gap:20px 64px;margin:22px 0}
-.dv-kpis span{color:var(--dim)}
-.dv-kpis strong{color:#f7f3ea;display:block;font-size:22px}
-.dv-terminal .dv-mobile,.dv-terminal .dv-back{display:none}
-@media(max-width:1100px){
-.dv-grid{grid-template-columns:minmax(0,1fr) 325px}
-.dv-lists{display:none}
-.dv-terminal .dv-mobile{display:flex;flex-wrap:wrap;margin:10px 0}
-.dv-grid main{padding:18px 14px}
+.dv-terminal {
+  --salmon: #ffbe99;
+  --mint: #8ddac1;
+  --line: #303639;
+  --dim: #adb7bc;
+  --surface: #181d20;
+  --panel: #131719;
+  background: #111416;
+  color: #f4f1eb;
+  min-height: 100dvh;
+  font:
+    13px/1.45 Archivo,
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  color-scheme: dark;
+  letter-spacing: 0.005em;
 }
-@media(max-width:760px){
-.dv-terminal .dv-stamp,.dv-terminal .dv-markets,.dv-terminal kbd{display:none}
-.dv-terminal header,.dv-terminal nav{padding:0 12px;gap:8px}
-.dv-terminal header form{flex:1;gap:3px;padding-left:7px}
-.dv-terminal header form input{font-size:16px}
-.dv-terminal nav button{font-size:12px;gap:4px}
-.dv-terminal nav svg{display:none}
-.dv-grid{display:block}
-.dv-terminal h1{font-size:23px}
-.dv-terminal input:not([type=checkbox]),.dv-terminal button,.dv-terminal select,.dv-terminal .dv-primary{min-height:44px}
-.dv-terminal .dv-buttons button{padding:6px 8px;min-width:42px;justify-content:center}
-.dv-tools{gap:6px}
-.dv-scroll{max-height:58dvh}
-.dv-scroll td,.dv-scroll th{padding-inline:7px}
-.dv-inspector{display:none}
-.dv-inspector.expanded{display:block;position:fixed;inset:0;background:#131719;overflow:auto;z-index:20;padding:12px 18px 30px}
-.dv-terminal .dv-back{display:flex;margin-bottom:8px}
-.dv-deals{padding:18px 12px}
-.dv-kpis{gap:12px}
-.dv-kpis strong{font-size:16px}
-.dv-kpis span{font-size:11px}
-.dv-deals .dv-buttons button{font-size:12px;flex:1}
-.dv-terminal nav{justify-content:space-between}
-.dv-terminal nav button:last-child{margin:0}
+.dv-terminal * {
+  min-width: 0;
+}
+.dv-terminal :focus-visible {
+  outline: 2px solid var(--salmon);
+  outline-offset: -2px;
+}
+.dv-terminal button,
+.dv-terminal input,
+.dv-terminal select,
+.dv-primary,
+.dv-terminal kbd {
+  padding: 7px 11px;
+  background: var(--surface);
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font: inherit;
+  min-height: 34px;
+}
+.dv-terminal button,
+.dv-terminal select,
+.dv-primary,
+.dv-terminal a {
+  cursor: pointer;
+}
+.dv-terminal button,
+.dv-terminal a,
+.dv-name,
+.dv-buttons,
+.dv-tools,
+.dv-row,
+.dv-ticker,
+.dv-terminal nav,
+.dv-terminal header,
+.dv-terminal form,
+.dv-terminal label,
+.dv-mobile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dv-terminal button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.dv-terminal button:hover:not(:disabled),
+.dv-terminal button[aria-pressed="true"] {
+  background: #3c302b;
+  color: var(--salmon);
+  border-color: #62483c;
+}
+.dv-terminal header,
+.dv-terminal nav {
+  background: #101315;
+  padding: 0 24px;
+  gap: 22px;
+  border-bottom: 1px solid var(--line);
+  height: 64px;
+}
+.dv-terminal header form {
+  width: min(42vw, 520px);
+  margin: auto;
+  background: #1f2427;
+  border: 1px solid #373d40;
+  border-radius: 6px;
+  padding: 0 6px 0 13px;
+  color: var(--dim);
+}
+.dv-terminal input {
+  caret-color: var(--salmon);
+  max-width: 100%;
+}
+.dv-terminal header form input,
+.dv-terminal header form button,
+.dv-terminal nav button,
+.dv-ticker button,
+.dv-terminal th button {
+  background: none;
+  border: 0;
+  color: inherit;
+  padding: 0 4px;
+}
+.dv-terminal header form input {
+  flex: 1;
+  min-height: 39px;
+  font-size: 14px;
+  color: white;
+}
+.dv-terminal header form button {
+  justify-content: center;
+  width: 32px;
+}
+.dv-terminal kbd {
+  font-size: 11px;
+  padding: 2px 6px;
+  min-height: 0;
+}
+.dv-terminal .dv-markets,
+.dv-terminal small,
+.dv-terminal p,
+.dv-legend,
+.dv-terminal label {
+  color: var(--dim);
+  font-size: 12px;
+}
+.dv-terminal p {
+  margin: 8px 0 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.dv-stamp:before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: var(--salmon);
+  border-radius: 50%;
+  margin-right: 8px;
+}
+.dv-terminal nav {
+  height: 44px;
+  gap: 18px;
+}
+.dv-terminal nav button {
+  height: 100%;
+  border-radius: 0;
+  color: var(--dim);
+  font-weight: 570;
+}
+.dv-terminal nav button[aria-pressed="true"] {
+  background: none;
+  box-shadow: inset 0 -2px var(--salmon);
+}
+.dv-terminal nav button:last-child {
+  margin-left: auto;
+}
+.dv-terminal .dv-primary {
+  background: var(--salmon);
+  color: #221911;
+  justify-content: center;
+  font-weight: 640;
+  border: 0;
+}
+.dv-terminal .dv-primary:hover {
+  background: #ffd5bd;
+  color: #221911;
+}
+.dv-terminal h1,
+.dv-terminal h2,
+.dv-terminal h3 {
+  font-weight: 630;
+  line-height: 1.13;
+  letter-spacing: -0.035em;
+}
+.dv-terminal h1 {
+  font-size: 29px;
+}
+.dv-terminal h2 {
+  font-size: 21px;
+}
+.dv-terminal h3 {
+  font-size: 16px;
+  margin: 19px 0 10px;
+}
+.dv-grid {
+  display: grid;
+  grid-template-columns: clamp(178px, 15vw, 240px) minmax(0, 1fr) clamp(310px, 25vw, 415px);
+  min-height: calc(100dvh - 108px);
+}
+.dv-lists,
+.dv-inspector {
+  background: var(--panel);
+  padding: 16px;
+  border-right: 1px solid var(--line);
+}
+.dv-lists {
+  padding: 17px 10px;
+}
+.dv-eyebrow {
+  display: block;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-size: 10.5px;
+  font-weight: 650;
+  color: var(--salmon);
+}
+.dv-lists .dv-eyebrow {
+  padding: 12px 9px;
+}
+.dv-lists button {
+  background: none;
+  border-color: transparent;
+  justify-content: space-between;
+  min-height: 40px;
+  text-align: left;
+  width: 100%;
+  padding: 6px 8px;
+  overflow-wrap: anywhere;
+}
+.dv-lists .dv-feature {
+  border: 1px solid var(--line);
+  margin-top: 24px;
+  color: var(--salmon);
+}
+.dv-lists p {
+  padding: 12px 8px;
+}
+.dv-row {
+  justify-content: space-between;
+}
+.dv-grid main {
+  padding: 26px 22px 20px;
+}
+.dv-tools {
+  margin: 14px 0;
+  flex-wrap: wrap;
+}
+.dv-tools input:not([type]) {
+  flex: 1;
+  min-width: 90px;
+}
+.dv-tools input[type="number"] {
+  width: 68px;
+}
+.dv-terminal input[type="checkbox"] {
+  width: 14px;
+  min-height: 14px;
+  height: 14px;
+  accent-color: var(--salmon);
+  flex: none;
+}
+.dv-terminal table {
+  width: 100%;
+  border-spacing: 0;
+  border-collapse: separate;
+  white-space: nowrap;
+}
+.dv-scroll {
+  max-height: calc(100dvh - 325px);
+  min-height: 85px;
+  overflow: auto;
+  scrollbar-width: thin;
+  isolation: isolate;
+}
+.dv-scroll th,
+.dv-scroll td {
+  height: 43px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+}
+.dv-scroll th {
+  height: 36px;
+  font-size: 11.5px;
+  color: var(--dim);
+  font-weight: 540;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #1b2023;
+}
+.dv-scroll :is(th, td):first-child {
+  text-align: left;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+.dv-scroll th:first-child {
+  z-index: 3;
+}
+.dv-scroll th button {
+  padding: 0;
+  justify-content: flex-end;
+  width: 100%;
+}
+.dv-scroll th:first-child button {
+  justify-content: flex-start;
+}
+.dv-scroll td {
+  background: #111416;
+}
+.dv-grid tr[aria-selected] {
+  cursor: pointer;
+}
+.dv-scroll tbody tr:hover td {
+  background: #20282a;
+}
+.dv-scroll tr[aria-selected="true"] td {
+  background: #372b26;
+}
+.dv-scroll tr[aria-selected="true"] td:first-child {
+  box-shadow: inset 3px 0 var(--salmon);
+}
+.dv-ticker button {
+  font-weight: 630;
+  padding: 0;
+}
+.dv-ticker input {
+  margin-right: 4px;
+}
+.dv-flag {
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffc371;
+}
+.dv-terminal .up {
+  color: var(--mint);
+}
+.dv-terminal .down {
+  color: var(--salmon);
+}
+.dv-legend {
+  padding-top: 18px;
+}
+.dv-legend span {
+  padding-right: 6px;
+}
+.dv-inspector {
+  border-right: none;
+  border-left: 1px solid var(--line);
+  padding: 17px 20px;
+}
+.dv-name {
+  margin: 12px 0;
+  gap: 12px;
+}
+.dv-name .logo,
+.dv-ticker .logo {
+  flex: none;
+}
+.dv-side strong {
+  font-size: 27px;
+  font-weight: 570;
+  letter-spacing: -0.03em;
+}
+.dv-quote {
+  margin-bottom: 15px;
+}
+.dv-buttons {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.dv-side .dv-buttons button {
+  flex: 1;
+  justify-content: center;
+  padding-inline: 6px;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.dv-selected {
+  margin: 12px 0;
+  padding: 8px 0;
+  border-block: 1px solid var(--line);
+}
+.dv-side b,
+.dv-kpis strong {
+  font-weight: 590;
+}
+.dv-line {
+  padding: 4px 0;
+}
+.dv-terminal .dv-note,
+.dv-terminal .dv-warn {
+  border-left: 2px solid var(--mint);
+  background: #1c2a28;
+  color: #c2e9da;
+  padding: 8px 11px;
+  margin-top: 12px;
+}
+.dv-terminal .dv-warn {
+  border-color: var(--salmon);
+  background: #302621;
+  color: #f2ceb2;
+}
+.dv-chart {
+  margin: 13px 0;
+}
+.dv-bar {
+  display: grid;
+  grid-template-columns: 34px 1fr 75px;
+  gap: 9px;
+  align-items: center;
+  height: 23px;
+}
+.dv-bar span {
+  background: #293134;
+}
+.dv-bar i {
+  display: block;
+  height: 6px;
+}
+.dv-bar b {
+  text-align: right;
+  font-size: 12px;
+}
+.dv-terminal details {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+.dv-terminal summary {
+  cursor: pointer;
+  color: var(--dim);
+  font-weight: 540;
+}
+.dv-side td,
+.dv-side th {
+  text-align: right;
+  font-size: 12px;
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--line);
+}
+.dv-side :is(td, th):first-child {
+  text-align: left;
+}
+.dv-terminal p a,
+.dv-terminal td a,
+.dv-review a,
+.dv-tools a,
+.dv-message a {
+  display: inline;
+  color: var(--salmon);
+  text-decoration: underline;
+}
+.dv-terminal p svg {
+  display: inline;
+}
+.dv-message,
+.dv-review {
+  background: #212a2c;
+  padding: 12px 22px;
+  overflow-wrap: anywhere;
+}
+.dv-message button {
+  display: inline-flex;
+  margin-left: 10px;
+}
+.dv-deals {
+  max-width: 1350px;
+  margin: auto;
+  padding: 26px;
+}
+.dv-deals .dv-scroll {
+  max-height: 55dvh;
+}
+.dv-deals .dv-buttons {
+  margin: 18px 0;
+}
+.dv-deals .dv-review {
+  padding: 13px 18px;
+  margin: 16px 0;
+  border-left: 2px solid var(--salmon);
+}
+.dv-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 64px;
+  margin: 22px 0;
+}
+.dv-kpis span {
+  color: var(--dim);
+}
+.dv-kpis strong {
+  color: #f7f3ea;
+  display: block;
+  font-size: 22px;
+}
+.dv-terminal .dv-mobile,
+.dv-terminal .dv-back {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .dv-grid {
+    grid-template-columns: minmax(0, 1fr) 325px;
+  }
+  .dv-lists {
+    display: none;
+  }
+  .dv-terminal .dv-mobile {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 10px 0;
+  }
+  .dv-grid main {
+    padding: 18px 14px;
+  }
+}
+@media (max-width: 760px) {
+  .dv-terminal .dv-stamp,
+  .dv-terminal .dv-markets,
+  .dv-terminal kbd {
+    display: none;
+  }
+  .dv-terminal header,
+  .dv-terminal nav {
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .dv-terminal header form {
+    flex: 1;
+    gap: 3px;
+    padding-left: 7px;
+  }
+  .dv-terminal header form input {
+    font-size: 16px;
+  }
+  .dv-terminal nav button {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .dv-terminal nav svg {
+    display: none;
+  }
+  .dv-grid {
+    display: block;
+  }
+  .dv-terminal h1 {
+    font-size: 23px;
+  }
+  .dv-terminal input:not([type="checkbox"]),
+  .dv-terminal button,
+  .dv-terminal select,
+  .dv-terminal .dv-primary {
+    min-height: 44px;
+  }
+  .dv-terminal .dv-buttons button {
+    padding: 6px 8px;
+    min-width: 42px;
+    justify-content: center;
+  }
+  .dv-tools {
+    gap: 6px;
+  }
+  .dv-scroll {
+    max-height: 58dvh;
+  }
+  .dv-scroll td,
+  .dv-scroll th {
+    padding-inline: 7px;
+  }
+  .dv-inspector {
+    display: none;
+  }
+  .dv-inspector.expanded {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: #131719;
+    overflow: auto;
+    z-index: 20;
+    padding: 12px 18px 30px;
+  }
+  .dv-terminal .dv-back {
+    display: flex;
+    margin-bottom: 8px;
+  }
+  .dv-deals {
+    padding: 18px 12px;
+  }
+  .dv-kpis {
+    gap: 12px;
+  }
+  .dv-kpis strong {
+    font-size: 16px;
+  }
+  .dv-kpis span {
+    font-size: 11px;
+  }
+  .dv-deals .dv-buttons button {
+    font-size: 12px;
+    flex: 1;
+  }
+  .dv-terminal nav {
+    justify-content: space-between;
+  }
+  .dv-terminal nav button:last-child {
+    margin: 0;
+  }
+}
+
+.dv-terminal header form {
+  position: relative;
+}
+.dv-terminal :is(button, input, select, form, .dv-primary, kbd) {
+  border-radius: 2px;
+}
+.dv-terminal .dv-palette {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 25;
+  background: var(--surface);
+  border: 1px solid #54595c;
+  padding: 10px;
+  box-shadow: 0 8px 34px #0006;
+}
+.dv-terminal .dv-palette button {
+  width: 100%;
+  padding: 8px;
+  justify-content: space-between;
+  text-align: left;
+}
+.dv-terminal .dv-palette small {
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 70%;
+}
+.dv-terminal footer {
+  padding: 12px 22px;
+  color: var(--dim);
+  font-size: 11px;
+  border-top: 1px solid var(--line);
+}
+.dv-terminal h1 {
+  font-size: 24px;
+}
+.dv-terminal .dv-influence {
+  width: 100%;
+  justify-content: space-between;
+  background: #352b27;
+  color: var(--salmon);
+  margin-top: 12px;
+}
+.dv-terminal .dv-rule {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.dv-terminal select {
+  max-width: 100%;
+}
+.dv-terminal .dv-scroll :is(td, th) {
+  font-variation-settings: "wdth" 90;
+}
+.dv-terminal .dv-ticker {
+  font-variation-settings: "wdth" 100;
+}
+.dv-terminal .dv-resize {
+  accent-color: var(--salmon);
+}
+.dv-terminal .dv-scroll td svg[role="img"] {
+  min-width: 90px;
+}
+.dv-terminal .dv-lists {
+  font-size: 12.5px;
+}
+.dv-terminal .dv-lists .dv-feature {
+  margin: 14px 0;
+}
+.dv-terminal .dv-lists button {
+  min-height: 36px;
+}
+.dv-terminal .dv-scroll {
+  max-height: calc(100dvh - 340px);
+}
+@media (min-width: 68.813rem) {
+  .dv-grid {
+    grid-template-columns: clamp(178px, 14vw, 230px) minmax(0, 1fr) var(--inspector);
+  }
+  .dv-inspector,
+  .dv-lists {
+    max-height: calc(100dvh - 108px);
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+}
+@media (max-width: 68.75rem) {
+  .dv-terminal .dv-resize {
+    display: none;
+  }
+}
+@media (max-width: 47.5rem) {
+  .dv-terminal {
+    padding-bottom: 54px;
+  }
+  .dv-terminal nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 15;
+    padding: 0 5px calc(env(safe-area-inset-bottom) + 3px);
+    height: auto;
+    gap: 0;
+    border-top: 1px solid var(--line);
+  }
+  .dv-terminal nav button {
+    flex: 1;
+    padding: 6px 0;
+    flex-direction: column;
+    justify-content: center;
+    font-size: 10.5px;
+  }
+  .dv-terminal nav svg {
+    display: block;
+  }
+  .dv-terminal nav button:last-child {
+    display: none;
+  }
+  .dv-terminal .dv-palette {
+    position: fixed;
+    inset: 58px 8px auto;
+  }
+  .dv-terminal .dv-scroll {
+    max-height: 55dvh;
+  }
+  .dv-terminal .dv-rule select {
+    padding: 7px 4px;
+  }
+  .dv-terminal .dv-rule select:first-child {
+    max-width: 118px;
+  }
+  .dv-terminal .dv-rule input[type="number"] {
+    width: 62px;
+  }
+  .dv-terminal .dv-rule button {
+    min-width: 38px;
+  }
+  .dv-terminal .dv-ticker {
+    gap: 5px;
+  }
+  .dv-terminal .dv-ticker button {
+    min-width: 38px;
+  }
+  .dv-terminal .dv-ticker input {
+    margin-right: 2px;
+  }
+  .dv-terminal summary {
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+  }
+  .dv-terminal summary:before {
+    content: "＋";
+    margin-right: 6px;
+  }
+  .dv-terminal details[open] > summary:before {
+    content: "−";
+  }
+  .dv-terminal .dv-side .dv-buttons button {
+    padding-inline: 4px;
+  }
+  .dv-terminal .dv-mobile select {
+    flex: 1;
+  }
+}
+.dv-terminal button.dv-cell {
+  display: block;
+  text-align: right;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  width: 100%;
+  font: inherit;
+}
+.dv-terminal button.dv-cell:hover:not(:disabled) {
+  background: transparent;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.dv-terminal .dv-side a:not(.dv-primary) {
+  color: var(--salmon);
+}
+.dv-terminal .dv-scroll td:focus-within {
+  background: #372b26;
+}
+@media (max-width: 47.5rem) {
+  .dv-terminal nav button:last-child {
+    display: flex;
+  }
+  .dv-terminal nav button {
+    font-size: 10px;
+  }
+  .dv-terminal .dv-grid main > .dv-scroll {
+    mask-image: linear-gradient(to left, transparent, black 12px);
+  }
+  .dv-terminal .dv-grid main > .dv-scroll:focus-within {
+    mask-image: none;
+  }
+  .dv-terminal .dv-grid main > .dv-scroll td {
+    padding-inline: 9px;
+  }
+  .dv-terminal .dv-grid main > .dv-scroll :is(td, th):first-child {
+    padding-left: 4px;
+  }
+  .dv-terminal .dv-plot {
+    font-size: 20px;
+  }
+}
+.dv-terminal .dv-inbox {
+  max-width: 970px;
+}
+.dv-inbox h2 {
+  margin: 26px 0 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+  font-size: 18px;
+}
+.dv-terminal .dv-inbox p {
+  max-width: 68ch;
+}
+.dv-terminal .dv-inbox select {
+  max-width: 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dv-terminal .dv-scroll tbody td {
+    transition: background-color 160ms ease;
+  }
+  .dv-terminal nav button {
+    transition: color 160ms ease;
+  }
 }

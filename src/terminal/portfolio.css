@@ -1,0 +1,38 @@
+.dv-portfolio { max-width: 88rem; margin: auto; padding: 28px 24px 80px }
+.dv-portfolio h1 { margin-top: 8px }
+.dv-portfolio .pf-entry { flex-wrap: wrap; align-items: end; margin: 18px 0 }
+.dv-portfolio .pf-entry label { display: grid; gap: 4px }
+.dv-portfolio .pf-entry input, .dv-portfolio .pf-sim input { width: 8rem; color: #f4f1eb }
+.dv-portfolio .pf-entry input[hidden] { display: none }
+.pf-preview, .pf-example { border-top: 1px solid var(--line); padding: 20px 0 }
+.pf-example p { max-width: 66ch }
+.dv-portfolio .dv-kpis { border-top: 1px solid var(--line); padding-top: 20px; gap: 18px 34px }
+.pf-sim, .pf-breakdown { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 0 32px; border-block: 1px solid var(--line); padding-bottom: 10px }
+.pf-sim { margin-bottom: 16px }
+.pf-sim b, .pf-bar b { font-weight: 600 }
+.dv-portfolio .dv-scroll td button { background: transparent; border: 0; padding-inline: 2px; color: var(--salmon) }
+.dv-portfolio .dv-scroll td:last-child button { width: 100%; justify-content: center }
+.pf-bar { display: grid; align-items: center; grid-template-columns: minmax(8rem, 1.8fr) 1fr 4rem; gap: 10px; padding: 6px 0 }
+.pf-bar span:nth-child(2) { background: var(--line) }
+.pf-bar i { display: block; background: var(--salmon); height: 5px }
+.pf-bar b { text-align: right }
+.dv-portfolio details { max-width: 82ch }
+@media (max-width: 48rem) {
+  .dv-portfolio { padding: 18px 12px 90px }
+  .dv-portfolio .pf-entry label { width: calc(50% - 4px) }
+  .dv-portfolio .pf-entry input { width: 100% }
+  .dv-portfolio input { font-size: 16px }
+  .dv-portfolio .dv-scroll td button { min-width: 44px }
+  .dv-portfolio .dv-scroll td:first-child button { flex-direction: column; justify-content: center; align-items: start; gap: 0 }
+  .dv-portfolio .dv-kpis { gap: 14px 20px }
+  .dv-portfolio summary { min-height: 44px }
+}
+.pf-performance { border-top: 1px solid var(--line); margin-top: 24px; padding: 22px 0 }
+.pf-performance p { max-width: 88ch }
+.pf-performance form { display: block }
+.pf-performance .dv-tools input[type=number] { width: 6.5rem }
+.pf-performance input[type=file] { flex: 1; max-width: 24rem }
+.pf-performance input::file-selector-button { color: var(--salmon); cursor: pointer; margin-right: 12px }
+.pf-performance figure { max-width: 62rem }
+.pf-series { display: block; width: 100%; height: clamp(8rem, 24vw, 14rem); background: var(--panel); margin-top: 12px }
+.pf-performance input[type=range] { padding: 0; width: 100%; accent-color: var(--salmon) }

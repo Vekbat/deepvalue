@@ -1,0 +1,41 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/office-js/custom-functions.schema.json",
+  "functions": [
+    {
+      "id": "GET",
+      "name": "GET",
+      "description": "A saved financial metric in the catalog's stated units.",
+      "parameters": [
+        { "name": "ticker", "type": "string", "description": "Issuer ticker, e.g. APD." },
+        { "name": "metric", "type": "string", "description": "Field identifier, e.g. EV_EBITDA." },
+        { "name": "period", "type": "string", "description": "Fiscal year, LTM or CLOSE, according to the field." },
+        { "name": "snapshot", "type": "string", "optional": true, "description": "LATEST or an exact version key." }
+      ],
+      "result": { "type": "number", "dimensionality": "scalar" }
+    },
+    {
+      "id": "TABLE",
+      "name": "TABLE",
+      "description": "A comparison grid for a saved industry group. Leave space for the spill.",
+      "parameters": [
+        { "name": "group", "type": "string", "description": "Coverage group, e.g. Chemicals." },
+        { "name": "table", "type": "string", "description": "Trading_Comps." },
+        { "name": "snapshot", "type": "string", "optional": true, "description": "LATEST or an exact version key." }
+      ],
+      "result": { "type": "any", "dimensionality": "matrix" }
+    },
+    {
+      "id": "HISTORY",
+      "name": "HISTORY",
+      "description": "Dated series, when available. Unsupported histories return an error.",
+      "parameters": [
+        { "name": "ticker", "type": "string" },
+        { "name": "metric", "type": "string", "description": "PRICE or ADJUSTED_PRICE with an imported USD history." },
+        { "name": "start", "type": "string", "description": "ISO date YYYY-MM-DD." },
+        { "name": "end", "type": "string", "description": "ISO date YYYY-MM-DD." },
+        { "name": "snapshot", "type": "string", "optional": true, "description": "LATEST or an exact version key." }
+      ],
+      "result": { "type": "any", "dimensionality": "matrix" }
+    }
+  ]
+}

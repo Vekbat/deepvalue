@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>DeepValue for Excel</title>
+  <link rel="stylesheet" href="./pane.css">
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <script src="./functions.js"></script>
+  <script src="./pane.js" defer></script>
+</head>
+<body>
+  <main>
+    <header><strong>DeepValue</strong><span>Excel</span></header>
+    <p id="version">Loading saved metrics…</p>
+    <section aria-labelledby="builder">
+      <h1 id="builder">Formula builder</h1>
+      <form id="build">
+        <label>Function
+          <select id="kind"><option value="GET">DV.GET</option><option value="TABLE">DV.TABLE</option><option value="HISTORY">DV.HISTORY</option></select>
+        </label>
+        <label id="issuer">Ticker<input id="ticker" value="APD" maxlength="12" autocomplete="off"></label>
+        <label id="industry" hidden>Coverage group<input id="group" value="Chemicals" maxlength="80"></label>
+        <div id="fields">
+          <label>Search metrics<input id="search" type="search" placeholder="Revenue, EBITDA…"></label>
+          <label>Metric<select id="metric"></select></label>
+          <label>Period<input id="period" list="periods" value="LTM" maxlength="12"></label>
+          <datalist id="periods"></datalist>
+          <p id="basis"></p>
+        </div>
+        <div id="dates" hidden>
+          <label>Optional daily USD CSV<input id="prices" type="file" accept=".csv,text/csv"></label>
+          <p id="tape">date,ticker,close,adjusted,volume · Private to this workbook session. Supply licensed prices only.</p>
+          <label>Basis<select id="price-field"><option value="PRICE">Unadjusted close</option><option value="ADJUSTED_PRICE">Adjusted close</option></select></label>
+          <label>Price history from<input type="date" id="start" value="2024-01-01"></label>
+          <label>Through<input type="date" id="end" value="2025-12-31"></label>
+        </div>
+        <label>Snapshot<select id="snapshot"><option>LATEST</option></select></label>
+        <code id="formula"></code>
+        <button type="submit" id="lookup">Preview and source</button>
+      </form>
+      <p id="result" role="status"></p>
+      <div class="actions">
+        <button id="insert" disabled>Insert in empty cell</button>
+        <button id="freeze" disabled>Freeze on new sheet</button>
+      </div>
+    </section>
+    <section aria-labelledby="review">
+      <h2 id="review">Refresh formulas</h2>
+      <label>Scope<select id="scope"><option value="selected">Selection</option><option value="sheet">Worksheet</option><option value="book">Workbook</option></select></label>
+      <div class="actions">
+        <button id="inspect" disabled>Preview changes</button>
+        <button id="refresh" disabled>Recalculate</button>
+      </div>
+      <p id="status" role="status">Open in desktop Excel for workbook actions.</p>
+      <div id="changes"></div>
+    </section>
+    <footer>Saved research only. Changes to workbook assumptions stay local. Educational tool. Not investment advice.</footer>
+  </main>
+</body>
+</html>

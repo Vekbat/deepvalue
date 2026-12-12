@@ -1,0 +1,66 @@
+import type { CompanyFinancials, SourcedStatementSet } from "@/data/model";
+import type { ScreenRow as Base } from "@/components/landing/screen";
+import type { ScreenRow } from "./catalog";
+import { savedMultiples } from "@/data/reference/peerMultiples";
+import countries from "@/data/reference/countries.json";
+const ratio = (a?: number | null, b?: number | null) => (a != null && b != null && b > 0 ? a / b : null);
+const sum = (a?: number | null, b?: number | null) => (a != null && b != null ? a + b : null);
+const diff = (a?: number | null, b?: number | null) => (a != null && b != null ? a - b : null);
+export function enrich(row: Base, company: CompanyFinancials | null, cik: string): ScreenRow {
+  const m = row.kind === "operating" ? savedMultiples(row.ticker) : null;
+  const l = m && company?.currency === "USD" ? company.ltm : null;
+  const bs = l?.balanceSheet,
+    cf = l?.cashFlowStatement,
+    inc = l?.incomeStatement;
+  const years = l ? company?.annual.incomeStatements : undefined;
+  const change = ratio(years?.at(-1)?.ebitda?.value, years?.at(-2)?.ebitda?.value);
+  const tax = ratio(inc?.incomeTaxExpense?.value, inc?.incomeBeforeTax?.value);
+  const nopat =
+    tax != null && tax >= 0 && tax <= 1 && inc?.operatingIncome ? inc.operatingIncome.value * (1 - tax) : null;
+  const market =
+    m?.dilutedShares != null && m.dilutedShares > 0 && row.price != null ? m.dilutedShares * row.price : null;
+  const latest = company?.filings.toSorted((a, b) => b.filed.localeCompare(a.filed))[0];
+  const spread = diff(row.valuation?.dcf, row.valuation?.evEbitda);
+  return {
+    ...row,
+    cik,
+    fiscalEnd: company?.annual.incomeStatements.at(-1)?.date ?? null,
+    country: (countries.companies as Record<string, { countryCode: string }>)[row.ticker]?.countryCode ?? null,
+    latestFiled: latest?.filed ?? null,
+    accession: latest?.accession ?? null,
+    retrievedAt: company?.source.retrievedAt ?? null,
+    periodEnd: company?.ltm.incomeStatement?.date ?? null,
+    revenue: m?.revenue ?? null,
+    ebitda: m?.ebitda ?? null,
+    enterprise: sum(market, m?.netDebtAndOtherClaims),
+    evSales: m?.multiples.evRevenue ?? null,
+    leverage: ratio(bs?.netDebt?.value, m?.ebitda),
+    gross: ratio(inc?.grossProfit?.value, inc?.revenue?.value),
+    coverage:
+      inc?.interestExpense?.source.kind === "derived" && /net interest/i.test(inc.interestExpense.source.formula)
+        ? null
+        : ratio(inc?.operatingIncome?.value, inc?.interestExpense?.value),
+    fcfYield: ratio(sum(cf?.operatingCashFlow?.value, cf?.capitalExpenditure?.value), market),
+    ebitdaGrowth: diff(change, 1),
+    workingCapital: diff(bs?.totalCurrentAssets?.value, bs?.totalCurrentLiabilities?.value),
+    roic: ratio(nopat, sum(bs?.totalStockholdersEquity?.value, bs?.netDebt?.value)),
+    dispersion: spread === null ? null : ratio(Math.abs(spread), row.price),
+  };
+}
+export function series(set: SourcedStatementSet) {
+  return set.incomeStatements.map((i) => {
+    const s = set.cashFlowStatements.find((f) => f.date === i.date);
+    return {
+      date: i.date,
+      period: i.period,
+      fiscalYear: i.fiscalYear,
+      revenue: i.revenue,
+      ebitda: i.ebitda,
+      ocf: s?.operatingCashFlow ?? null,
+      capex: s?.capitalExpenditure ?? null,
+      operatingIncome: i.operatingIncome,
+      da: i.depreciationAndAmortization,
+      profit: i.netIncome,
+    };
+  });
+}

@@ -1,7 +1,20 @@
 import { snapshot, research } from "@/terminal/data";
-import { METRICS } from "@/components/landing/screen";
+import { METRICS, catalog } from "@/terminal/catalog";
+import { readJson } from "../bodyLimit";
+import { batch, resolveRequests } from "@/terminal/requests";
+export async function POST(request: Request) {
+  const payload = await readJson(request, 64000);
+  if (payload instanceof Response) return payload;
+  const input = batch.safeParse(payload?.body);
+  if (!input.success) return Response.json({ error: "Expected 1–100 metric requests." }, { status: 400 });
+  const data = await snapshot();
+  return Response.json({ key: data.key, results: await resolveRequests(data, input.data.requests) });
+}
 export async function GET(request: Request) {
   const q = new URL(request.url).searchParams;
+  if ([...q.keys()].some((k) => !["catalog", "symbols", "detail", "snapshot"].includes(k)))
+    return Response.json({ error: "Mixed-date snapshot. Historical cutoffs are unavailable." }, { status: 400 });
+  if (q.get("catalog") === "1") return Response.json({ key: (await snapshot()).key, metrics: catalog });
   const symbols = Array.from(
     new Set(
       (q.get("symbols") || "")

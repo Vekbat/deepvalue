@@ -11,7 +11,7 @@ const SECURITY_HEADERS = [
 ];
 
 /** The pages and routes that read any saved company snapshot: only these carry the folder. */
-const READS_SNAPSHOTS = ["/api/terminal", "/company/[ticker]", "/api/company/[ticker]", "/api/peer/[ticker]", "/api/peers", "/api/search"];
+const READS_SNAPSHOTS = ["/api/terminal", "/api/terminal/attribution", "/company/[ticker]", "/api/company/[ticker]", "/api/peer/[ticker]", "/api/peers", "/api/search"];
 
 /*
  * The first page is drawn once at build time from every saved snapshot, so it needs none of them when it is served
