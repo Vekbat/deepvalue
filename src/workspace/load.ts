@@ -249,10 +249,10 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
   const lens: CompanyLens = {
     utility: isUtility(entry?.gicsSector),
     managedCare,
-    review: state === "covered-with-review" ? (entry?.review ?? null) : null,
-    ...(state === "covered-with-review" && entry?.reviewKeepsLead ? { reviewKeepsLead: true } : {}),
+    review: entry?.review ?? null,
+    ...(entry?.reviewKeepsLead ? { reviewKeepsLead: true } : {}),
     captiveFinance: captive,
-    differentLens: state === "covered-different-lens" && !kindKnown ? (entry?.review ?? entry?.reason ?? entry?.note ?? null) : null,
+    differentLens: state === "covered-different-lens" && !kindKnown ? (entry?.lens ?? entry?.reason ?? entry?.note ?? null) : null,
   };
   const adjusted = adjustedFinancials(financials, inputs.ebitdaAdjustments);
   const ltmEbitda = (adjusted.ltm.incomeStatement ?? latest(adjusted.annual.incomeStatements))?.ebitda ?? null;

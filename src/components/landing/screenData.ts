@@ -8,6 +8,9 @@ import { displayName, lensNote, shortReason } from "@/data/universe/directory";
 import { adjustedFinancials } from "@/workspace/adjustments";
 import { loadCompany } from "@/workspace/load";
 import { kindPeerFigures } from "@/data/reference/kindPeerFigures";
+import { headlineOn } from "@/workspace/headlineBand";
+import { peerFigures } from "@/workspace/peers";
+import { compsFor } from "@/workspace/relative";
 import { evaluate } from "@/workspace/model";
 import type { ScreenRow } from "./screen";
 import { latestSector, type SectorBlock } from "@/data/sector";
@@ -70,8 +73,7 @@ function closed(entry: UniverseEntry): ScreenRow {
 /**
  * Every company in the index as a row of the first page's table, valued on the saved snapshots alone: the table makes
  * no request to the SEC or a price feed. The value is each company's headline on its starting assumptions: for an
- * operating company the DCF's base case, the same figure its own page opens on (a company valued on a different lens
- * shows none here, because its page does not lead with one); for a bank, insurer, REIT or sum-of-the-parts company its
+ * operating company the same DCF or comparable multiple its own page opens on; for a bank, insurer, REIT or sum-of-the-parts company its
  * kind's headline, with the method named. P/B and the dividend yield of an operating company are the saved ones
  * (peer-multiples.json); a kind's come from its spec's share figures.
  */
@@ -128,9 +130,11 @@ async function build(): Promise<ScreenRow[]> {
     const financials = adjustedFinancials(toHistoricalFinancials(company), defaults.ebitdaAdjustments);
     const results = evaluate(financials, quote, defaults);
     const lens = entry.state === "covered-different-lens";
-    const base = results.dcf.base.impliedSharePrice;
-    const dcf = !lens && finite(base) && base > 0 ? base : null;
     const price = quote && finite(quote.price) ? quote.price : null;
+    const subject = peerFigures(financials, entry.name, "LTM", price);
+    const comps = compsFor(subject, defaults, loaded.data.peerSeed ?? {});
+    const { headline } = headlineOn(loaded.data.lens, { financials, results, comps, subject, price, investmentsAsCash: defaults.investmentsAsCash });
+    const value = finite(headline.value) && headline.value > 0 ? headline.value : null;
     const multiples = savedMultiples(entry.ticker);
     const years = company.annual.incomeStatements;
     const latest = years.at(-1)?.revenue?.value;
@@ -141,14 +145,19 @@ async function build(): Promise<ScreenRow[]> {
       sector: entry.gicsSector?.trim() || "Sector not stated",
       group: entry.group,
       kind: "operating",
-      state: lens ? "lens" : entry.state === "covered-with-review" ? "review" : "open",
-      note: lens ? lensNote(entry) : entry.state === "covered-with-review" ? "Default figures under review" : null,
+      state: entry.review || entry.state === "covered-with-review" ? "review" : lens ? "lens" : "open",
+      note: lens ? [lensNote(entry), entry.review].filter(Boolean).join(" ") : entry.state === "covered-with-review" ? "Default figures under review" : null,
       price,
       marketCap: price !== null && multiples && finite(multiples.dilutedShares) ? Math.round((price * multiples.dilutedShares) / 1e6) * 1e6 : null,
-      value: round(dcf, 2),
-      // A company valued on a different lens leads its page with the comparables; its DCF is shown there beside them.
-      method: lens ? "Comparables" : "DCF",
-      gap: round(dcf !== null && price !== null && price > 0 ? dcf / price - 1 : null, 4),
+      value: round(value, 2),
+      valuation: {
+        dcf: results.dcf.base.projectedFinancials.length ? round(headline.dcf, 2) : null,
+        evEbitda: round(comps.result.implied.find((r) => r.kind === "evEbitda")?.mid.perShare ?? null, 2),
+        priceEarnings: round(comps.result.implied.find((r) => r.kind === "priceEarnings")?.mid.perShare ?? null, 2),
+        review: entry.review ?? null,
+      },
+      method: headline.lead === "comps" ? (headline.multiple === "priceEarnings" ? "Peer P/E" : "Peer EV / EBITDA") : headline.lead === "dcf" ? "DCF" : null,
+      gap: round(value !== null && price !== null && price > 0 ? value / price - 1 : null, 4),
       evEbitda: multiples?.multiples.evEbitda ?? null,
       priceEarnings: multiples?.multiples.priceEarnings ?? null,
       growth: round(finite(latest) && finite(prior) && prior > 0 ? latest / prior - 1 : null, 4),

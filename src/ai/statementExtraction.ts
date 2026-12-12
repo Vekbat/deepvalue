@@ -8,7 +8,7 @@
 
 import { z } from "zod";
 import type { ReportPart, ReportText } from "@/data/documents/text";
-import { normalise, numbersIn } from "./dealExtraction";
+import { normalise } from "./dealExtraction";
 
 // ── The lines asked for ─────────────────────────────────────────────────────
 
@@ -353,13 +353,27 @@ const matchable = (text: string): string => normalise(text.normalize("NFKC"));
 /** The same with no spaces and no cell separators, for a passage copied with its spacing changed. */
 const compact = (text: string): string => matchable(text).replace(/[\s|]/g, "");
 
-const ZERO_MARK = /(^|[\s|(])(?:-|–|—|nil)(?=$|[\s|)])/i;
+function statesFigure(printed: number[], value: number): boolean {
+  return printed.some((n) => Math.abs(n - value) <= Math.max(Math.abs(value) * 1e-9, 1e-9));
+}
 
-/** True when the passage states the figure: the number itself, or a dash or "nil" for zero. */
-export function passageStates(quote: string, value: number): boolean {
-  if (value === 0 && ZERO_MARK.test(matchable(quote))) return true;
-  const target = Math.abs(value);
-  return numbersIn(quote).some((n) => Math.abs(n.bare - target) <= Math.max(target * 1e-9, 1e-9));
+/** Keep the printed sign unless this line is stated as a magnitude. */
+export function passageStates(quote: string, value: number, line = ""): boolean {
+  const printed = figuresIn(quote);
+  return magnitudeLine(line) ? statesFigure(printed.map(Math.abs), Math.abs(value)) : statesFigure(printed, value);
+}
+
+// Liability and expense rows are commonly printed as deductions. Earnings, EPS, changes
+// in cash and equity balances must retain their printed sign, including parentheses.
+const EXPENSES = new Set([
+  "costOfRevenue", "researchAndDevelopmentExpenses", "sellingGeneralAndAdministrativeExpenses",
+  "_generalAndAdministrative", "_sellingAndMarketing", "operatingExpenses", "interestExpense",
+  "incomeTaxExpense", "impairmentCharges", "restructuringCharges", "leaseInterest", "depreciationAndAmortization",
+]);
+function magnitudeLine(key: string): boolean {
+  const [statement, line] = key.split(".");
+  return isOutflow(key) || (statement === "income" && EXPENSES.has(line!)) ||
+    (statement === "balance" && /liabilit|payable|debt|borrow|deferredRevenue/i.test(line!));
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -394,7 +408,7 @@ function headerYears(text: string, low: number, high: number): number[] | null {
  * none is found.
  */
 export function columnYears(partText: string, quote: string, years: readonly number[]): number[] | null {
-  if (years.length < 2) return null;
+  if (!years.length) return null;
   const low = Math.min(...years) - 1;
   const high = Math.max(...years) + 1;
   const lines = partText.split(/\r?\n/);
@@ -435,11 +449,11 @@ export function columnDirection(partText: string, quote: string, years: readonly
 }
 
 /** A figure's token in a statement row: 1,234, (1,234), -1,234, or a dash for nil; signed. */
-const FIGURE = /\(\s*\$?\s*\d[\d,]*(?:\.\d+)?\s*\)|-?\$?\d[\d,]*(?:\.\d+)?|(?<=^|[\s|])[-–—](?=$|[\s|])/g;
+const FIGURE = /\(\s*[$£€]?\s*\d[\d,]*(?:\.\d+)?\s*\)|-?[$£€]?\d[\d,]*(?:\.\d+)?|(?<=^|[\s|])[-–—](?=$|[\s|])/g;
 function figuresIn(quote: string): number[] {
-  return [...quote.normalize("NFKC").matchAll(FIGURE)].map(([token]) => {
+  return [...matchable(quote).replace(/([$£€])-(?=\d)/g, "-$1").replace(/\bnil\b/g, "0").matchAll(FIGURE)].map(([token]) => {
     if (/^[-–—]$/.test(token)) return 0;
-    const bare = Number(token.replace(/[(),$\s-]/g, ""));
+    const bare = Number(token.replace(/[(),$£€\s-]/g, ""));
     return token.startsWith("(") || token.startsWith("-") ? -bare : bare;
   });
 }
@@ -447,21 +461,18 @@ function figuresIn(quote: string): number[] {
 /**
  * The years of a row whose figures sit in columns its header gives other years. The row's last figures are its year
  * columns, as many as the header names (a notes column, to their left, is passed over); each value must sit in its own
- * year's column, sign and all. Left to the other checks where the row has too few figures, or a value is in no column.
+ * year's column, including its sign unless the field is conventionally stated as a magnitude.
  */
-function misplacedYears(quote: string, values: readonly { fiscalYear: number; value: number }[], columns: number[] | null): Set<number> {
-  if (columns === null || values.length < 2) return new Set();
+function misplacedYears(quote: string, values: readonly { fiscalYear: number; value: number }[], columns: number[] | null, normalize: (n: number) => number): Set<number> {
+  if (columns === null) return new Set();
   const figures = figuresIn(quote);
-  if (figures.length < columns.length) return new Set();
+  if (figures.length < columns.length) return new Set(values.map((v) => v.fiscalYear));
   const row = figures.slice(-columns.length);
   const same = (a: number, b: number): boolean => Math.abs(a - b) <= Math.max(Math.abs(b) * 1e-9, 1e-9);
   const misplaced = new Set<number>();
   for (const entry of values) {
     const column = columns.indexOf(entry.fiscalYear);
-    if (column < 0) continue;
-    // Only signed matches count: a value found nowhere in the row (a scale, a rounding) is not this check's to judge.
-    if (!row.some((figure) => same(figure, entry.value))) return new Set();
-    if (!same(row[column]!, entry.value)) misplaced.add(entry.fiscalYear);
+    if (column < 0 || !same(normalize(row[column]!), normalize(entry.value))) misplaced.add(entry.fiscalYear);
   }
   return misplaced;
 }
@@ -492,15 +503,15 @@ export function checkStatementExtraction(answer: StatementExtraction, report: Re
     if (!spec) continue;
     const found = findPart(row.quote, row.part);
     // Figures stated in the passage but in each other's columns (FY2025 given the FY2024 figure): left out, not swapped.
-    const stated = found
-      ? row.values.filter((entry) => knownYears.has(entry.fiscalYear) && Number.isFinite(entry.value) && passageStates(row.quote, entry.value))
-      : [];
-    const misplaced = found ? misplacedYears(row.quote, stated, columnYears(found.text, row.quote, [...knownYears])) : new Set<number>();
+    const normalize = magnitudeLine(row.line) ? Math.abs : (n: number) => n;
+    const printed = figuresIn(row.quote).map(normalize);
+    const stated = (value: number) => statesFigure(printed, normalize(value));
+    const misplaced = found ? misplacedYears(row.quote, row.values, columnYears(found.text, row.quote, [...knownYears]), normalize) : new Set<number>();
     const values = row.values.map((entry): CheckedValue => {
       let status: RowValueStatus;
       if (!knownYears.has(entry.fiscalYear)) status = "year-unknown";
       else if (!found) status = "quote-not-found";
-      else if (!Number.isFinite(entry.value) || !passageStates(row.quote, entry.value)) status = "number-not-in-quote";
+      else if (!Number.isFinite(entry.value) || !stated(entry.value)) status = "number-not-in-quote";
       else if (misplaced.has(entry.fiscalYear)) status = "wrong-column";
       else if (taken.has(`${row.line}|${entry.fiscalYear}`)) status = "duplicate";
       else status = "verified";

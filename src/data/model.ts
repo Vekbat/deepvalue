@@ -49,6 +49,8 @@ export interface ReportedSource {
 }
 
 export interface DerivedSource {
+  /** A roll-forward of ProfitLoss still includes earnings attributable to minority holders. */
+  consolidatedProfit?: true;
   kind: "derived";
   /** How the value was computed, in words a reader can check, e.g. "Operating income + D&A". */
   formula: string;

@@ -1,0 +1,79 @@
+import { describe, expect, it, vi } from "vitest";
+import { companyKind } from "@/data/kinds";
+import { toHistoricalFinancials } from "@/data/model";
+import { resolveDataSources } from "@/data/sources";
+import { UNIVERSE, hasSnapshot } from "@/data/universe";
+import { VALUATION_CASES } from "@/engines/shared/defaults";
+import { buildWorkbook, DCF_ROW, SHEET } from "@/export/build";
+import { findSheet, shown } from "@/export/model";
+import { adjustedFinancials } from "@/workspace/adjustments";
+import { headlineOn } from "@/workspace/headlineBand";
+import { loadWorkspace } from "@/workspace/load";
+import { entryFigures, evaluate } from "@/workspace/model";
+import { peerFigures } from "@/workspace/peers";
+import { compsFor, precedentsFor } from "@/workspace/relative";
+
+vi.mock("server-only", () => ({}));
+const saved = resolveDataSources({ DATA_MODE: "demo" });
+const operating = UNIVERSE.entries.filter((entry) => hasSnapshot(entry) && companyKind(entry) === "operating");
+
+describe("operating exports with the actual saved company, prices, peer set and adjustments", () => {
+  it.each(operating)("$ticker reconciles every active case", async ({ ticker }) => {
+    const loaded = await loadWorkspace(ticker, saved);
+    if (!loaded.ok) throw new Error(loaded.failure.message);
+    const { data } = loaded;
+    const { company, quote, defaults, lens } = data;
+    const price = quote?.price ?? null;
+    const financials = adjustedFinancials(toHistoricalFinancials(company), defaults.ebitdaAdjustments);
+    const results = evaluate(financials, quote, defaults);
+    const subject = peerFigures(financials, company.identity.name, "LTM", price);
+    const comps = compsFor(subject, defaults, data.peerSeed ?? {});
+    const precedents = precedentsFor(subject, defaults.deals, price, defaults.investmentsAsCash);
+    const { headline } = headlineOn(lens, { financials, results, comps, subject, price, investmentsAsCash: defaults.investmentsAsCash });
+    const deal = defaults.deal;
+    if (deal.entryMode === "premium" && results.transaction.entry.entryEbitdaMultiple !== null) {
+      expect(deal.entryMultiple).toBeCloseTo(results.transaction.entry.entryEbitdaMultiple, 8);
+      expect(deal.exitMultiple).toBeLessThanOrEqual(deal.entryMultiple);
+    }
+    const { ltmEbitda, ltmCapex } = entryFigures(financials);
+    const interest = deal.tranches.reduce((sum, tranche) =>
+      sum + tranche.multipleOfEbitda * (tranche.fixedRate ?? (deal.baseRateForecast[0]! + (tranche.spread ?? 0))), 0);
+    if (interest > 0) {
+      expect(1 / interest).toBeGreaterThanOrEqual(2 - 1e-10);
+      expect((1 - ltmCapex / ltmEbitda) / interest).toBeGreaterThanOrEqual(1.5 - 1e-10);
+    }
+
+    for (const activeCase of VALUATION_CASES) {
+      const book = buildWorkbook({
+        ...data, inputs: { ...defaults, activeCase }, results, subject, comps, precedents,
+        appName: "DeepValue", generatedOn: "2026-12-11", savedData: true,
+      });
+      const dcf = findSheet(book, SHEET.dcf);
+      const cover = findSheet(book, SHEET.cover);
+      const dcfValue = results.dcf[activeCase].impliedSharePrice;
+      expect(shown(dcf.cells.get(`C${DCF_ROW.wacc}`))).toBeCloseTo(results.dcf[activeCase].wacc.wacc, 10);
+      expect(shown(dcf.cells.get(`C${DCF_ROW.perShare}`)), activeCase).toBeCloseTo(dcfValue, 5);
+      const expected = headline.lead === "dcf" ? dcfValue : headline.value;
+      const value = shown(cover.cells.get("B12"));
+      if (expected === null) expect(value).toBe("N/M");
+      else expect(value, activeCase).toBeCloseTo(expected, 5);
+
+      const lbo = results.lbo[activeCase];
+      if (!lbo.ok) continue;
+      expect(lbo.output.entryValuation.entryEnterpriseValue / 1e6).toBeCloseTo(results.transaction.entry.entryEnterpriseValue! / 1e6, 5);
+      const cells = findSheet(book, SHEET.lbo).cells;
+      const check = (label: string) => {
+        const key = [...cells].find(([, cell]) => cell.value === label)?.[0];
+        if (!key) throw new Error(label);
+        return shown(cells.get("B" + key.slice(1)));
+      };
+      const { grossMoic, grossIrr } = lbo.output.returns;
+      const irr = check("Internal rate of return, from the cash flows");
+      const multiple = check("Multiple of money, from the cash flows");
+      if (grossIrr === null) expect(irr).toBe("N/M");
+      else expect(irr).toBeCloseTo(grossIrr, 5);
+      if (grossMoic === null) expect(multiple).toBe("N/M");
+      else expect(multiple).toBeCloseTo(grossMoic, 7);
+    }
+  });
+});

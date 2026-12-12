@@ -66,6 +66,20 @@ describe("checking the answer against the report", () => {
     expect(checked.fiscalYears.map((year) => year.fiscalYear)).toEqual([2024, 2025]);
   });
 
+  it("preserves the sign of a loss and checks even a single proposed year against the header", () => {
+    const check = (values: number[]) => {
+      const answer = correctAnswer();
+      const quote = "Net income (125) 80";
+      answer.rows = [{ line: "income.netIncome", printedLabel: "Net income", quote, part: 1, scale: "millions",
+        values: values.map((value, i) => ({ fiscalYear: 2025 - i, value })) }];
+      const result = checkStatementExtraction(answer, { format: "PDF", parts: [{ number: 1, location: "Page 1", text: "USD millions\n2025 2024\n" + quote }] });
+      return result.rows[0]!.values.map((v) => v.status);
+    };
+    expect(check([125, 80])).toEqual(["number-not-in-quote", "verified"]);
+    expect(check([80])).toEqual(["wrong-column"]);
+    expect(check([-125, 80])).toEqual(["verified", "verified"]);
+  });
+
   it("leaves out a figure whose passage is not in the report, or does not state it", () => {
     const answer = correctAnswer();
     answer.rows[0]!.quote = "Revenue 1,350.0 1,100.0"; // Not what the report says.
@@ -91,7 +105,9 @@ describe("checking the answer against the report", () => {
   });
 
   it("reads a passage's numbers whole, brackets and all, and a dash as zero", () => {
-    expect(passageStates("Cost of sales (750.0) (660.0)", 750)).toBe(true);
+    expect(passageStates("Cost of sales (750.0) (660.0)", 750, "income.costOfRevenue")).toBe(true);
+    expect(passageStates("Net income (£750.0) €-660.0", 750)).toBe(false);
+    expect(passageStates("Net income (£750.0) €-660.0", -660)).toBe(true);
     expect(passageStates("Cost of sales (750.0) (660.0)", -660)).toBe(true);
     expect(passageStates("Cost of sales (750.0) (660.0)", 75)).toBe(false);
     expect(passageStates("Preference shares — —", 0)).toBe(true);

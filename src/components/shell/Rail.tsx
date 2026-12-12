@@ -7,7 +7,7 @@ import { useShell } from "./ShellContext";
 import { Wordmark } from "@/components/shell/Wordmark";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useLayoutEffect, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 export interface ViewLink {
   id: string;
@@ -249,6 +249,7 @@ export function UploadLink({ current = false }: { current?: boolean }) {
 export function ThemeToggle() {
   const toggle = (): void => {
     const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    delete document.documentElement.dataset.autoTheme;
     document.documentElement.dataset.theme = next;
     try {
       localStorage.setItem("theme", next);
@@ -279,12 +280,38 @@ interface RailProps {
   views: ViewLink[];
   current: string;
   onSelect: (id: string) => void;
-  /** One line on where the statements come from, and one on prices. */
-  dataLines: string[];
 }
 
-/** The left rail: search, the methods for the open company, data source and theme. */
-export function Rail({ views, current, onSelect, dataLines }: RailProps) {
+export function MarketHeader({ valuation = false }: { valuation?: boolean }) {
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (root.dataset.autoTheme !== undefined) root.dataset.theme = valuation ? "light" : "dark";
+  }, [valuation]);
+  return (
+    <header className="market-head on-shell">
+      <Link href="/" aria-label="DeepValue home">
+        <Wordmark />
+      </Link>
+      <nav aria-label="Main">
+        <Link href="/" aria-current={!valuation ? "page" : undefined}>
+          Markets
+        </Link>
+        {valuation && <span aria-current="page">Valuation</span>}
+      </nav>
+      <div className="market-search">
+        <CompanySearch />
+      </div>
+      <Link href="/upload" className="market-upload">
+        Upload report
+      </Link>
+      <div className="market-theme">
+        <ThemeToggle />
+      </div>
+    </header>
+  );
+}
+
+export function Rail({ views, current, onSelect }: RailProps) {
   // On a phone the views are one row that scrolls sideways. The current one is kept in view, and the
   // row fades at an edge where more views lie beyond it, so it reads as a row that scrolls.
   const strip = useRef<HTMLUListElement>(null);
@@ -315,39 +342,13 @@ export function Rail({ views, current, onSelect, dataLines }: RailProps) {
   }, [current]);
 
   return (
-    <nav aria-label="Workspace" className="on-shell flex h-full flex-col bg-shell text-shell-ink max-[47.5rem]:h-auto border-r border-shell-rule max-[47.5rem]:border-r-0 max-[47.5rem]:border-b">
-      {/* On a phone the name gives way to the search field; the start page carries it. */}
-      <div className="flex h-16 shrink-0 items-center px-4 max-[47.5rem]:hidden">
-        <Link href="/" aria-label="DeepValue, the first page">
-          <Wordmark />
-        </Link>
-      </div>
-
-      <div className="px-3 pb-4 max-[47.5rem]:pt-3 max-[47.5rem]:pb-2">
-        <CompanySearch />
-        <div className="max-[47.5rem]:hidden">
-          <UploadLink />
-        </div>
-      </div>
-
-      <ul
-        ref={strip}
-        data-more-before={more.before || undefined}
-        data-more-after={more.after || undefined}
-        className="view-strip flex-1 overflow-y-auto px-3 max-[47.5rem]:flex max-[47.5rem]:gap-1 max-[47.5rem]:overflow-x-auto max-[47.5rem]:pb-2"
-      >
+    <nav aria-label="Workspace" className="market-tabs">
+      <ul ref={strip} className="view-strip" data-more-before={more.before || undefined} data-more-after={more.after || undefined}>
         {views.map((view) => {
           const active = view.id === current;
           return (
             <li key={view.id} className="max-[47.5rem]:shrink-0">
-              <button
-                type="button"
-                aria-current={active ? "page" : undefined}
-                onClick={() => onSelect(view.id)}
-                className={`flex h-8 w-full items-center rounded-control px-2.5 text-left ${
-                  active ? "bg-shell-ink font-semibold text-shell" : "text-shell-ink-2 hover:bg-shell-raised hover:text-shell-ink"
-                }`}
-              >
+              <button type="button" aria-current={active ? "page" : undefined} onClick={() => onSelect(view.id)}>
                 {view.label}
               </button>
             </li>
@@ -355,33 +356,24 @@ export function Rail({ views, current, onSelect, dataLines }: RailProps) {
         })}
       </ul>
 
-      <div className="shrink-0 border-t border-shell-rule px-3 py-3 max-[47.5rem]:hidden">
-        <ShellFoot dataLines={dataLines} />
+      <div className="market-export on-shell">
+        <RailExport />
       </div>
     </nav>
   );
 }
 
-/** Where the data comes from, the theme control and the disclaimer. At the foot of the rail, or of the page on a phone. */
 export function ShellFoot({ dataLines }: { dataLines: string[] }) {
   return (
-    <div className="space-y-3">
-      {/* On a phone the rail's name and upload link are hidden, so the way back to both is here. */}
-      <div className="hidden max-[47.5rem]:block">
-        <Link href="/" className="flex h-8 items-center rounded-control px-2 text-shell-ink-2 hover:bg-shell-raised hover:text-shell-ink">
-          DeepValue home
-        </Link>
-        <UploadLink />
-      </div>
+    <div className="flex flex-wrap items-center gap-3">
+      <Link className="px-2 underline min-[40rem]:hidden" href="/upload">
+        Upload report
+      </Link>
       <ul className="space-y-1 px-2 text-note leading-snug text-shell-ink-2">
         {dataLines.map((line) => (
           <li key={line}>{line}</li>
         ))}
       </ul>
-      <div>
-        <RailExport />
-        <ThemeToggle />
-      </div>
       <p className="px-2 text-note leading-snug text-shell-ink-2">Educational tool. Not investment advice.</p>
       <LegalLinks />
     </div>

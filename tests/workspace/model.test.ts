@@ -235,8 +235,8 @@ describe("workspace defaults", () => {
     const { inputs, notes } = defaultInputs(company(), quote, reference);
     expect(inputs.deal.entryMode).toBe("premium");
     expect(inputs.deal.sharePrice).toBe(40);
-    // 40 × 1.3 × 50m shares + 140m net debt = 2,740m, on 240m of EBITDA.
-    expect(inputs.deal.entryMultiple).toBeCloseTo(2740 / 240, 10);
+    // 40 × 1.3 × 50m shares + 140m net debt + 5m minority claim = 2,745m, on 240m of EBITDA.
+    expect(inputs.deal.entryMultiple).toBeCloseTo(2745 / 240, 10);
     // A target structure: with no peers measured, the industry's debt ÷ equity of 0.25, as a share of capital.
     expect(inputs.dcf.debtWeight).toBeCloseTo(0.25 / 1.25, 12);
     expect(inputs.dcf.capitalBasis).toBe("industry");
@@ -370,11 +370,11 @@ describe("the buyout's sources and uses", () => {
 
   it("fund them with the debt the company can carry and sponsor equity for the rest", () => {
     const sources = Object.fromEntries(transaction.sourcesAndUses.sources.map((s) => [s.name, s.amount / M]));
-    // Single-B priced at this leverage (about 8.3% blended), the cash cover test allows 5.75 turns.
-    expect(sources["Term loan B (debt)"]).toBeCloseTo(900, 6); // 3.75 × 240
+    // 4 × 8% + 2 × 9% = 50% of EBITDA, exactly 2× cover. After capex, 190 / 120 exceeds 1.5×.
+    expect(sources["Term loan B (debt)"]).toBeCloseTo(960, 6); // 4 × 240
     expect(sources["Senior notes (debt)"]).toBeCloseTo(480, 6); // 2 × 240
-    // Uses include financing fees of 2.5% of the 1,380 of debt raised.
-    expect(sources["Sponsor equity"]).toBeCloseTo(2854.8 + 34.5 - 1380, 6);
+    // Uses include financing fees of 2.5% of the 1,440 of debt raised.
+    expect(sources["Sponsor equity"]).toBeCloseTo(2854.8 + 36 - 1440, 6);
     const total = transaction.sourcesAndUses.sources.reduce((acc, s) => acc + s.amount, 0);
     expect(total).toBeCloseTo(transaction.sourcesAndUses.totalUses, 3);
   });
@@ -382,8 +382,8 @@ describe("the buyout's sources and uses", () => {
   it("split the equity with management when there is a rollover", () => {
     const withRollover = transactionFor({ ...inputs.deal, managementRolloverPct: 0.1 }, financials);
     const sources = Object.fromEntries(withRollover.sourcesAndUses.sources.map((s) => [s.name, s.amount / M]));
-    expect(sources["Management rollover"]).toBeCloseTo(150.93, 6); // 10% of 1,509.3 of equity
-    expect(sources["Sponsor equity"]).toBeCloseTo(1358.37, 6);
+    expect(sources["Management rollover"]).toBeCloseTo(145.08, 6); // 10% of 1,450.8 of equity
+    expect(sources["Sponsor equity"]).toBeCloseTo(1305.72, 6);
   });
 
   it("size the entry off a multiple when asked to", () => {

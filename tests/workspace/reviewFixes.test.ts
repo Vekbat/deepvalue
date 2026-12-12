@@ -104,6 +104,13 @@ describe("EBITDA adjustments", () => {
 });
 
 describe("debt sizing", () => {
+  it("chooses the highest feasible rounded package across a spread breakpoint", () => {
+    const sized = debtCapacity({ ltmEbitda: 22102, ltmCapex: 8698 }, 0.0451);
+    expect(sized).toMatchObject({ termLoan: 3.25, notes: 1.75 });
+    expect(13404 / (22102 * (3.25 * 0.0751 + 1.75 * 0.0801))).toBeGreaterThan(1.5);
+    expect(13404 / (22102 * (3.5 * 0.0801 + 1.75 * 0.0901))).toBeLessThan(1.5);
+  });
+
   it("lends nothing against EBITDA that is not positive", () => {
     expect(debtCapacity({ ltmEbitda: 0, ltmCapex: 10 }, 0.04)).toMatchObject({ termLoan: 0, notes: 0 });
   });

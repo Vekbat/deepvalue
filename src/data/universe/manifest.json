@@ -4162,7 +4162,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.21x the share price: market value is 33x EBITDA against the DCF's 8.4x: the price holds growth beyond a five-year forecast fading to 2.5%."
+   "review": "The default DCF is 0.21x the share price: market value is 29x EBITDA against the DCF's 7.3x: the price holds growth beyond a five-year forecast fading to 2.5%."
   },
   {
    "ticker": "COIN",
@@ -4888,7 +4888,9 @@
      "pass": true
     }
    },
-   "lens": "A pharmacy group that owns a managed care insurer: the insurer's investments back its medical reserves rather than serving as cash, and its margin is regulated, so it is valued mainly on P/E; the DCF is shown beside it."
+   "lens": "A pharmacy group that owns a managed care insurer: the insurer's investments back its medical reserves rather than serving as cash, and its margin is regulated, so it is valued mainly on P/E; the DCF is shown beside it.",
+   "review": "The headline ($175.95 a share) is 2.11x the share price on the comparables: the peers' median P/E of 20.4x against the 9.7x the market pays for the company's own earnings over the last twelve months.",
+   "reviewKeepsLead": true
   },
   {
    "ticker": "CVX",
@@ -6187,7 +6189,8 @@
     }
    },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them.",
-   "review": "The last twelve months' EBITDA margin of 41.9% (7,780m on revenue of 18,559m) is 1.3x the five fiscal years' median of 32.2%, 68% in the quarter to 2025-12-31 alone: a one-off gain the filings did not tag, kept out of the starting margin."
+   "review": "The last twelve months' EBITDA margin of 41.9% (7,780m on revenue of 18,559m) is 1.3x the five fiscal years' median of 32.2%, 68% in the quarter to 2025-12-31 alone: a one-off gain the filings did not tag, kept out of the starting margin. The headline ($178.58 a share) is 2.81x the share price on the comparables: the peers' median P/E of 18.9x against the 6.7x the market pays for the company's own earnings over the last twelve months.",
+   "reviewKeepsLead": true
   },
   {
    "ticker": "EL",
@@ -7088,8 +7091,8 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:53.115Z",
    "flags": [
-    "equity bridge deducts 37,077m against 18,808m of net debt, minority book, preferred, pension and leases",
-    "DCF 0.13x the share price"
+    "equity bridge deducts 42,959m against 18,808m of net debt, minority book, preferred, pension and leases",
+    "DCF 0.05x the share price"
    ],
    "gates": {
     "history": {
@@ -7114,7 +7117,7 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.13x the share price: unlevered free cash flow is 18% of EBITDA over the forecast, capex taking 54%."
+   "review": "The default DCF is 0.05x the share price: net debt and other claims of 43.0bn take 92% of the DCF's enterprise value of 46.8bn."
   },
   {
    "ticker": "FDS",
@@ -9274,7 +9277,9 @@
      "pass": true
     }
    },
-   "lens": "A managed care insurer: its investments back medical reserves and its margin is regulated, so it is valued mainly on P/E; the DCF is shown beside it."
+   "lens": "A managed care insurer: its investments back medical reserves and its margin is regulated, so it is valued mainly on P/E; the DCF is shown beside it.",
+   "review": "The headline ($168.43 a share) is 0.40x the share price on the comparables: the peers' median P/E of 16.2x against the 40.6x the market pays for the company's own earnings over the last twelve months.",
+   "reviewKeepsLead": true
   },
   {
    "ticker": "HWM",

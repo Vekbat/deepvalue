@@ -437,9 +437,9 @@ const quarterStart = (year: FiscalYear, quarter: Quarter): string | null => {
 
 export type Lines = Record<string, SourcedValue | null>;
 
-export const derived = (value: number, formula: string): SourcedValue => ({
+export const derived = (value: number, formula: string, tag?: string): SourcedValue => ({
   value,
-  source: { kind: "derived", formula },
+  source: { kind: "derived", formula, ...(tag === "ProfitLoss" ? { consolidatedProfit: true } : {}) },
 });
 
 class Resolver {
@@ -516,6 +516,7 @@ class Resolver {
       return derived(
         (cumulative.val - priorCumulative.val) * sign,
         `${span} to ${cumulative.end} less year-to-date to ${priorCumulative.end} (${candidate.tag})`,
+        candidate.tag,
       );
     }
 
@@ -529,6 +530,7 @@ class Resolver {
     return derived(
       cumulative.val * sign - earlier,
       `${span} to ${cumulative.end} less the earlier quarters (${candidate.tag})`,
+      candidate.tag,
     );
   }
 
@@ -554,6 +556,7 @@ class Resolver {
     return derived(
       value * (candidate.sign ?? 1),
       `Six months to ${half.end} less the second quarter, both as the later filing ${half.accn} restates them; the first quarter's own filing gave ${direct.val} (${candidate.tag})`,
+      candidate.tag,
     );
   }
 
@@ -729,6 +732,7 @@ class Resolver {
       return derived(
         (full.val + current.val - prior.val) * (candidate.sign ?? 1),
         `Fiscal year to ${full.end} plus year-to-date to ${current.end} less year-to-date to ${prior.end} (${candidate.tag})`,
+        candidate.tag,
       );
     });
   }
@@ -948,6 +952,27 @@ function normaliseShareCounts(lines: Lines, scale: ShareScale, context?: ShareCo
       source: line.source.kind !== "derived" ? { ...line.source, note: `stated in ${unit} in the ${line.source.kind === "document" ? "report" : "filing"}; shown in whole shares` } : line.source,
     };
   }
+}
+
+/** Roll complete cash-flow D&A forward only when both periods and the quarterly check line up. */
+export function trailingDepreciation(
+  year: SourcedCashFlowStatement | undefined,
+  quarters: readonly SourcedCashFlowStatement[],
+  quarter: Quarter,
+  end: string,
+): SourcedValue | null {
+  const annual = year?.depreciationAndAmortization?.value;
+  if (!year || !annual || quarters.at(-1)?.date !== end) return null;
+  const spans = quarters.slice(-(4 + quarter));
+  if (spans.length !== 4 + quarter || spans[3]?.date !== year.date) return null;
+  for (const [i, q] of spans.entries()) {
+    if (q.fiscalYear !== year.fiscalYear + Math.floor(i / 4) || q.period !== `Q${1 + i % 4}` || !q.depreciationAndAmortization) return null;
+  }
+  const sum = (rows: SourcedCashFlowStatement[]) => rows.reduce((total, q) => total + q.depreciationAndAmortization!.value, 0);
+  const rolled = annual + sum(spans.slice(4)) - sum(spans.slice(0, quarter));
+  // Allow a 0.1% difference for rounded or restated comparative periods. Prefer the filed annual total.
+  if (rolled <= 0 || Math.abs(sum(spans.slice(-4)) - rolled) > rolled * 0.001) return null;
+  return derived(rolled, `Cash-flow D&A for FY${year.fiscalYear} plus FY${year.fiscalYear + 1} through Q${quarter} less FY${year.fiscalYear} through Q${quarter}`);
 }
 
 /**
@@ -1215,7 +1240,9 @@ export function deriveIncome(lines: Lines, warn: Warn, shareScale: ShareScale, s
     netIncome.source.tag === "NetIncomeLossAvailableToCommonStockholdersBasic" &&
     profit !== null &&
     profit - (nci ?? 0) - (preferred ?? 0) - netIncome.value > Math.max(0.1 * Math.abs(profit), 1e6);
-  if (netIncome && netIncome.source.kind === "reported" && netIncome.source.tag !== "NetIncomeLoss" && profit !== null && (nci || preferred) && !otherCommonCharges) {
+  const consolidated = netIncome?.source.kind === "derived" && netIncome.source.consolidatedProfit;
+  const needsBridge = consolidated || (netIncome?.source.kind === "reported" && netIncome.source.tag !== "NetIncomeLoss");
+  if (needsBridge && profit !== null && (nci || preferred) && !otherCommonCharges) {
     lines.netIncome = derived(
       profit - (nci ?? 0) - (preferred ?? 0),
       preferred ? "Net income − noncontrolling interests − preferred dividends (net income to common shareholders)" : "Net income − noncontrolling interests",
@@ -2792,6 +2819,16 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     // Per-share figures cannot be added across quarters; restate them on LTM net income.
     income.eps = null;
     income.epsDiluted = null;
+    // A missing amortization tag can leave only depreciation in an otherwise valid roll-forward.
+    // Use settled cash-flow totals when the fiscal-year bridge and four contiguous quarters agree.
+    const cashFlow = read(cashFlowRules, ltm);
+    if (!income.depreciationAndAmortization && !income._amortizationOfIntangibles && income._depreciation) {
+      const bridge = trailingDepreciation(annualCashFlow.at(-1), quarterlyCashFlow, latestQuarter, end);
+      if (bridge && bridge.value > income._depreciation.value * 1.05 && quarterlyIncome.slice(-4).some((q) => q.amortizationOfIntangibles?.value)) {
+        income.depreciationAndAmortization = bridge;
+        cashFlow.depreciationAndAmortization ??= bridge;
+      }
+    }
     // Depreciation and amortization that neither the quarterly filings nor its parts give for the twelve months
     // (Erie Indemnity's 10-Qs carry none): the last year's figure stands for them, rather than none, which would
     // leave EBITDA out. Decided on a trial run of the derivations, which may build it from its parts.
@@ -2880,7 +2917,6 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     }
     ltmBalance = finish(header, balance, BALANCE_KEYS);
 
-    const cashFlow = read(cashFlowRules, ltm);
     deriveCashFlow(cashFlow, balance, balanceAt(quarterEnd(latestYear, latestQuarter)), income);
     ltmCashFlow = finish(header, cashFlow, CASH_FLOW_KEYS);
 

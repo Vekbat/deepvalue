@@ -18,7 +18,7 @@ const LABEL: Record<Status, string> = {
  * only when the button is pressed.
  */
 export function ExportButton() {
-  const { company, quote, store, results, notes, fieldNotes, referenceNotes, sources, subject, comps, precedents } = useWorkspace();
+  const { company, quote, store, results, lens, notes, fieldNotes, referenceNotes, sources, subject, comps, precedents } = useWorkspace();
   const [status, setStatus] = useState<Status>("idle");
 
   const run = async (): Promise<void> => {
@@ -34,6 +34,7 @@ export function ExportButton() {
         inputs,
         defaults,
         results,
+        lens,
         subject,
         comps,
         precedents,

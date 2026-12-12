@@ -1,7 +1,5 @@
 import Link from "next/link";
-import { CompanySearch, LegalLinks, ThemeToggle } from "@/components/shell/Rail";
-import { Wordmark } from "@/components/shell/Wordmark";
-import { Flag } from "./Flag";
+import { MarketHeader, LegalLinks } from "@/components/shell/Rail";
 import { Screen } from "./CompanyScreen";
 import type { ScreenRow } from "./screen";
 
@@ -43,11 +41,7 @@ function Colophon() {
             ; they identify the companies whose filings are read and imply no affiliation or endorsement.
           </p>
           <LegalLinks className="mt-2 text-ink-3" />
-          {/* On a phone the bar has no room for these. */}
-          <div className="mt-3 flex items-center gap-4 min-[40rem]:hidden">
-            <div className="on-shell w-fit rounded-control bg-shell">
-              <ThemeToggle />
-            </div>
+          <div className="mt-3 min-[40rem]:hidden">
             <Link href="/upload" className="font-semibold text-ink-2 underline underline-offset-2 hover:text-ink">
               Upload a report
             </Link>
@@ -74,31 +68,11 @@ export function Landing({ rows, priceDate, saved }: LandingProps) {
       <a href="#main" className="sr-only z-50 rounded-control bg-paper px-3 py-2 font-semibold text-ink focus:not-sr-only focus:fixed focus:top-2 focus:left-2">
         Skip to the content
       </a>
-      <header className="on-shell sticky top-0 z-30 border-b border-shell-rule bg-shell text-shell-ink">
-        <div className="landing-inner flex h-14 items-center gap-6 max-[40rem]:gap-3">
-          <Link href="/" aria-label="DeepValue, the first page" className="shrink-0">
-            <Wordmark />
-          </Link>
-          <div className="w-full max-w-[26rem] min-w-0 flex-1">
-            <CompanySearch />
-          </div>
-          <span className="ml-auto flex items-center gap-2 text-shell-ink-2 max-[68.75rem]:hidden">
-            <Flag code="us" />
-            {saved} S&amp;P 500 companies · SEC EDGAR
-          </span>
-          <Link href="/upload" className="text-shell-ink-2 hover:text-shell-ink max-[40rem]:hidden max-[68.75rem]:ml-auto">
-            Upload a report
-          </Link>
-          <div className="shrink-0 [&_button]:w-auto max-[40rem]:hidden">
-            <ThemeToggle />
-          </div>
-        </div>
-      </header>
-
+      <MarketHeader />
       <main id="main" tabIndex={-1} className="outline-none">
-        <h1 className="sr-only">DeepValue: every S&amp;P 500 valuation, traced to its filing</h1>
         <div className="landing-inner pt-6">
           <Screen rows={rows} priceDate={priceDate} />
+          <p className="mb-6 text-note text-ink-2">{saved} S&amp;P 500 companies · SEC EDGAR · Saved base cases</p>
         </div>
       </main>
       <Colophon />

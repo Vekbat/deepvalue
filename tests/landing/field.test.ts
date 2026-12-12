@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { axisFor, beeswarm, colourScale, nearestTowards, nestedTreemap, niceTicks, placeLabels, radii, separate, squarify, stackedTreemap, type Box } from "@/components/landing/field";
+import { axisFor, beeswarm, colourScale, gapScale, nearestTowards, nestedTreemap, niceTicks, placeLabels, radii, separate, squarify, stackedTreemap, type Box } from "@/components/landing/field";
 
 const area = (box: Box): number => box.w * box.h;
 const overlaps = (a: Box, b: Box): boolean => a.x + a.w > b.x + 1e-6 && b.x + b.w > a.x + 1e-6 && a.y + a.h > b.y + 1e-6 && b.y + b.h > a.y + 1e-6;
@@ -260,5 +260,18 @@ describe("naming points on a chart", () => {
         const [a, b] = [boxes[i]!, boxes[j]!];
         expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y).toBe(true);
       }
+  });
+});
+
+describe("value relative to market price", () => {
+  it("keeps zero neutral and preserves missing values", () => {
+    expect([null, NaN, 0, -0.049, 0.049].map(gapScale.step)).toEqual([null, null, 0, 0, 0]);
+  });
+
+  it("uses symmetric bands for the legend and map, including their boundaries", () => {
+    expect([-0.7, -0.5, -0.30, -0.15, -0.05, 0.05, 0.15, 0.30, 0.50, 0.75].map(gapScale.step)).toEqual([-4, -4, -3, -2, -1, 1, 2, 3, 4, 4]);
+    expect(gapScale.range(-4)).toEqual([null, -0.5]);
+    expect(gapScale.range(0)).toEqual([-0.05, 0.05]);
+    expect(gapScale.range(4)).toEqual([0.5, null]);
   });
 });

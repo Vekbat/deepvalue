@@ -45,7 +45,7 @@ const finite = (value: number | null | undefined): value is number =>
 /** Enterprise value: equity market value plus net debt and the other claims that rank ahead of equity. */
 export function enterpriseValue(metrics: TradingMetrics): number | null {
   if (!finite(metrics.marketValue)) return null;
-  return metrics.marketValue + (finite(metrics.netDebtAndOtherClaims) ? metrics.netDebtAndOtherClaims : 0);
+  return finite(metrics.netDebtAndOtherClaims) ? metrics.marketValue + metrics.netDebtAndOtherClaims : null;
 }
 
 /**
@@ -118,7 +118,8 @@ function impliedValue(kind: MultipleKind, multiple: number, subject: Subject): I
     return { multiple, enterpriseValue: null, equityValue, perShare: shares ? equityValue / shares : null };
   }
   const value = base * multiple;
-  const equityValue = value - (finite(subject.netDebtAndOtherClaims) ? subject.netDebtAndOtherClaims : 0);
+  if (!finite(subject.netDebtAndOtherClaims)) return null;
+  const equityValue = value - subject.netDebtAndOtherClaims;
   return { multiple, enterpriseValue: value, equityValue, perShare: shares ? equityValue / shares : null };
 }
 
@@ -146,6 +147,10 @@ export function calculateComps(subject: Subject, peers: Peer[]): CompsResult {
       notes.push(
         `${label}: only ${summary?.count ?? 0} of ${peers.length} peers have a meaningful multiple; at least ${MINIMUM_PEERS} are needed.`,
       );
+      continue;
+    }
+    if (kind !== "priceEarnings" && !finite(subject.netDebtAndOtherClaims)) {
+      notes.push(`${label}: net debt and other claims are unknown, so enterprise value cannot be converted to equity.`);
       continue;
     }
     const low = impliedValue(kind, summary.lowerQuartile, subject);

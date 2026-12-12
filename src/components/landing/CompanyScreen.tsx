@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
-import { Exhibit } from "@/components/ui/Exhibit";
 import { Segmented } from "@/components/ui/Segmented";
 import { longDate } from "@/workspace/format";
 import {
@@ -15,6 +14,8 @@ import {
   clearFilters,
   COMPANIES_ID,
   COMPARE_LIMIT,
+  COLOUR_METRICS,
+  type ColourMetric,
   filterRows,
   isFiltered,
   METRIC_INFO,
@@ -33,7 +34,7 @@ import {
   type ScreenRow,
   type SortKey,
 } from "./screen";
-import { inSentence, ScreenField } from "./ScreenField";
+import { ScreenField } from "./ScreenField";
 
 const FIELD = "h-7 rounded-control border border-field-border bg-paper px-2 text-ink";
 const TEXT_BUTTON = "inline-flex h-7 items-center gap-1.5 rounded-control border border-field-border bg-paper px-2.5 font-semibold text-ink hover:bg-panel-strong active:bg-rule";
@@ -335,11 +336,9 @@ function Compare({ rows, onRemove, onClear }: { rows: ScreenRow[]; onRemove: (ti
 function title(rows: ScreenRow[], what: string | null, belowBook: boolean): string {
   const summary = summarise(rows);
   if (summary.count === 0) return belowBook ? "No company in view is priced below its book value" : "No company matches these filters";
-  const companies = `${summary.count.toLocaleString("en-US")} ${what ? `${what} ` : ""}${summary.count === 1 ? "company" : "companies"}${belowBook ? " priced below book value" : ""}`;
-  if (summary.withValue === 0) return `${companies}, none with a value to set against the price`;
-  if (summary.valueAbove === summary.withValue) return `${companies}; ${summary.withValue === 1 ? "its value is" : "every value among them is"} above the share price`;
-  if (summary.valueAbove === 0) return `${companies}; ${summary.withValue === 1 ? "its value is" : "every value among them is"} below the share price`;
-  return `${companies}; the value is above the share price for ${summary.valueAbove} of the ${summary.withValue}${summary.withValue < summary.count ? " with one" : ""}`;
+  const universe = what ?? "S&P 500";
+  if (summary.withValue === 1) return `${universe} / 1 valued company. Model value ${summary.valueAbove ? "exceeds" : "does not exceed"} price.`;
+  return `${universe}  /  ${summary.withValue ? `${summary.valueAbove} of ${summary.withValue} valued companies trade below model value.` : "No comparable prices available."}`;
 }
 
 /**
@@ -400,7 +399,7 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
   const ranges = [query.evEbitda.min, query.evEbitda.max, query.priceEarnings.min, query.priceEarnings.max, query.growthMin].filter((value) => value !== null).length;
   const more = ranges + (query.book ? 1 : 0) + (query.review ? 0 : 1) + (query.closed ? 1 : 0);
   const applied = query.sectors.length + (query.industry ? 1 : 0) + (query.cap ? 1 : 0) + (query.value ? 1 : 0) + more;
-  // On a phone the filters fold behind one button, so the map leads the first screen.
+  // Keep the most common map settings visible and fold advanced filters into one panel.
   const [filtersOpen, setFiltersOpen] = useState(false);
   // A ready-made screen under the pointer lights up the companies it would keep.
   const [trying, setTrying] = useState<string | null>(null);
@@ -424,62 +423,16 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
   const what = industryName ?? (sectorNames.length === 1 ? sectorNames[0]! : null);
   const dated = priceDate ? ` of ${longDate(priceDate)}` : "";
   const onScreen = activeScreen(query);
-  const colouring = inSentence(query.colour);
-  const zoomedIn = query.view === "map" && sectorNames.length === 1;
-  const description =
-    query.view === "map"
-      ? zoomedIn
-        ? `${sectorNames[0]} by sub-industry, ${query.size === "equal" ? "each company at one size" : "each company sized by its market value"} and coloured by ${colouring} against the sector's median. Select a sub-industry to narrow to it, or Every sector to go back.`
-        : `${query.size === "equal" ? "All one size" : "Sized by market value"}, grouped by sector, coloured by ${colouring} against the median. Select a sector to zoom in, or a company to open it.`
-      : query.view === "spread"
-        ? `Each company placed along ${colouring}${query.size === "equal" ? "" : " and sized by its market value"}; each value is its base case by its own method. Select one to open it.`
-        : query.view === "chart"
-          ? `Two figures against each other; with 60 companies or fewer in view, each point is its logo. Select one to open it.`
-          : `Each value is the company's headline in its base case on its starting assumptions, by its own method (the DCF for an operating company), the figure its own page opens on. Select a name to open its valuation, or tick up to ${COMPARE_LIMIT} to set side by side.`;
   const empty = query.book ? belowBookEmpty(rows, query) : "No company matches these filters.";
 
   return (
-    <Exhibit
-      id={COMPANIES_ID}
-      lead
-      title={title(filtered, what, query.book !== null)}
-      description={description}
-      actions={
-        <Segmented
-          label="Show the companies as"
-          value={query.view}
-          onChange={(view) => set({ view })}
-          options={[
-            { value: "map", label: "Map" },
-            { value: "spread", label: "Spread" },
-            { value: "chart", label: "Chart" },
-            { value: "table", label: "Table" },
-          ]}
-        />
-      }
-      source={
-        <>
-          Source: each company&apos;s filings on SEC EDGAR, and saved share prices{dated}. In green, a market price; in italic, a figure derived
-          from the filings and the price; upright, the app&apos;s value, by each company&apos;s own method (the DCF for an operating company).
-          Market value is the price times the diluted shares; EV / EBITDA, P / E and the margin are on the last twelve months, and revenue
-          growth is the latest fiscal year on the one before. P / B is the price over common book value per share (shareholders&apos; equity
-          less preferred stock), the yield is the last twelve months&apos; dividends paid over the market value of the shares outstanding, and
-          return on equity is the last twelve months&apos; net income over common equity. A bank or an insurer has no EV / EBITDA. An
-          educational tool, not investment advice.
-        </>
-      }
-    >
-      <button
-        type="button"
-        aria-expanded={filtersOpen}
-        aria-controls="screen-filters"
-        onClick={() => setFiltersOpen((open) => !open)}
-        className={`${FIELD} flex items-center gap-1.5 min-[40rem]:hidden ${applied > 0 ? "font-semibold" : "text-ink-2"}`}
-      >
-        {applied > 0 ? `Filters (${applied})` : "Filters"}
-        <ChevronDown aria-hidden size={14} strokeWidth={2} className={`text-ink-2 ${filtersOpen ? "rotate-180" : ""}`} />
-      </button>
-      <div id="screen-filters" role="group" aria-label="Filters" className={`flex flex-wrap items-center gap-2 max-[40rem]:mt-2 ${filtersOpen ? "" : "max-[40rem]:hidden"}`}>
+    <section id={COMPANIES_ID}>
+      <div className="market-title">
+        <h1>{({map: "Market map", spread: "Market spread", chart: "Market chart", table: "Market table"})[query.view]}</h1>
+        <p>{title(filtered, what, query.book !== null)}</p>
+        {priceDate && <p className="market-date">{longDate(priceDate)}<span>Saved prices</span></p>}
+      </div>
+      <div className="market-tools">
         <Popover active={query.sectors.length > 0} label={query.sectors.length === 0 ? "All sectors" : sectorNames.length === 1 ? sectorNames[0] : `${query.sectors.length} sectors`}>
           <fieldset>
             <legend className="sr-only">Sectors</legend>
@@ -501,111 +454,161 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
           )}
         </Popover>
 
-        <label className="sr-only" htmlFor="screen-industry">
-          Industry
-        </label>
-        <select id="screen-industry" value={query.industry ?? ""} onChange={(event) => set({ industry: event.target.value || null })} className={`${FIELD} max-w-[15rem] max-[40rem]:max-w-[11.5rem] ${query.industry ? "font-semibold" : "text-ink-2"}`}>
-          <option value="">All industries</option>
-          {industries.map(([group, count]) => (
-            <option key={group} value={slug(group)}>
-              {group} ({count})
-            </option>
-          ))}
-        </select>
-
-        <label className="sr-only" htmlFor="screen-cap">
-          Market value
-        </label>
-        <select id="screen-cap" value={query.cap ?? ""} onChange={(event) => set({ cap: (event.target.value || null) as CapBand | null })} className={`${FIELD} ${query.cap ? "font-semibold" : "text-ink-2"}`}>
-          <option value="">Any market value</option>
-          {CAP_BANDS.map((band) => (
-            <option key={band.id} value={band.id}>
-              {band.label}
-            </option>
-          ))}
-        </select>
-
-        <Segmented
-          label="Value against the share price"
-          value={query.value ?? "any"}
-          onChange={(value) => set({ value: value === "any" ? null : value })}
-          options={[
-            { value: "any", label: "Any value" },
-            { value: "above", label: "Value above price" },
-            { value: "below", label: "Below" },
-          ]}
-        />
-
-        <Popover active={more > 0} label={more > 0 ? `More filters (${more})` : "More filters"}>
-          <div className="grid gap-4">
-            <RangeFields label="EV / EBITDA" unit="x" range={query.evEbitda} onChange={(evEbitda) => set({ evEbitda }, true)} />
-            <RangeFields label="P / E" unit="x" range={query.priceEarnings} onChange={(priceEarnings) => set({ priceEarnings }, true)} />
-            <fieldset className="grid gap-1">
-              <legend className="mb-1 font-semibold">Revenue growth</legend>
-              <NumberField label="At least" unit="%" value={query.growthMin} scale={100} signed onChange={(growthMin) => set({ growthMin }, true)} />
-            </fieldset>
-            <fieldset className="grid gap-1.5 border-t border-rule pt-3">
-              <legend className="sr-only">Which companies</legend>
-              <Checkbox checked={query.book !== null} onChange={(below) => set({ book: below ? "below" : null })}>
-                Only those priced below book value
-              </Checkbox>
-              <Checkbox checked={query.review} onChange={(review) => set({ review })}>
-                With the {reviewCount} whose figures are under review
-              </Checkbox>
-              <Checkbox checked={query.closed} onChange={(closed) => set({ closed })}>
-                List the {closedCount} that do not open, and why
-              </Checkbox>
-            </fieldset>
-          </div>
-        </Popover>
-
-        {isFiltered(query) && (
-          <button type="button" onClick={() => setQuery(clearFilters(query))} className={TEXT_BUTTON}>
-            <X aria-hidden size={13} strokeWidth={2} />
-            Clear the filters
-          </button>
-        )}
-      </div>
-
-      <div role="group" aria-label="Ready-made screens" className="screen-screens" onPointerLeave={() => setTrying(null)}>
-        <span className="shrink-0 text-ink-2">Screens</span>
-        {SCREENS.map((screen) => {
-          const on = onScreen === screen.id;
-          const count = screenCounts.get(screen.id)?.length ?? 0;
-          return (
-            <button
-              key={screen.id}
-              type="button"
-              aria-pressed={on}
-              aria-label={`${screen.label}: ${count} ${count === 1 ? "company" : "companies"}`}
-              onClick={() => {
-                setTrying(null);
-                setQuery(on ? clearFilters(query) : applyScreen(query, screen.id));
-              }}
-              onPointerEnter={(event) => event.pointerType === "mouse" && !on && setTrying(screen.id)}
-              onFocus={() => !on && setTrying(screen.id)}
-              onBlur={() => setTrying(null)}
-              className={`flex h-7 shrink-0 items-center gap-1.5 rounded-control border px-2.5 ${on ? "border-claret bg-claret-tint font-semibold text-ink" : "border-field-border text-ink-2 hover:text-ink"}`}
-            >
-              {screen.label}
-              <span className="figures text-ink-3">{count}</span>
-            </button>
-          );
-        })}
-        {/* Where most columns have given way, the column to sort by is chosen here; the one chosen is shown. */}
-        {query.view === "table" && (
-          <label className="screen-sort-select ml-auto flex shrink-0 items-center gap-2 text-ink-2">
-            Sort by
-            <select value={query.sort} onChange={(event) => sortBy(event.target.value as SortKey)} className={FIELD}>
-              <option value="name">Name</option>
-              {METRICS.map((metric) => (
+        {query.view === "map" && (
+          <div className="map-settings">
+            <select aria-label="Size each company by" value={query.size} onChange={(event) => set({ size: event.target.value as ScreenQuery["size"] })}>
+              <option value="cap">Market cap</option>
+              <option value="equal">Equal size</option>
+            </select>
+            <select aria-label="Colour companies by" value={query.colour} onChange={(event) => set({ colour: event.target.value as ColourMetric })}>
+              {COLOUR_METRICS.map((metric) => (
                 <option key={metric} value={metric}>
                   {METRIC_INFO[metric].short}
                 </option>
               ))}
             </select>
-          </label>
+          </div>
         )}
+        <button
+          type="button"
+          aria-expanded={filtersOpen}
+          aria-controls="screen-filters"
+          onClick={() => setFiltersOpen((open) => !open)}
+          className={`${FIELD} flex items-center gap-1.5 ${applied > 0 ? "font-semibold" : "text-ink-2"}`}
+        >
+          {applied > 0 ? `Filters (${applied})` : "Filters"}
+          <ChevronDown aria-hidden size={14} strokeWidth={2} className={`text-ink-2 ${filtersOpen ? "rotate-180" : ""}`} />
+        </button>
+        <Segmented
+          label="Show the companies as"
+          value={query.view}
+          onChange={(view) => set({ view })}
+          options={[
+            { value: "map", label: "Map" },
+            { value: "spread", label: "Spread" },
+            { value: "chart", label: "Chart" },
+            { value: "table", label: "Table" },
+          ]}
+        />
+      </div>
+      <div id="screen-filters" hidden={!filtersOpen}>
+        <div role="group" aria-label="Filters" className="my-3 flex flex-wrap items-center gap-2">
+          <label className="sr-only" htmlFor="screen-industry">
+            Industry
+          </label>
+          <select
+            id="screen-industry"
+            value={query.industry ?? ""}
+            onChange={(event) => set({ industry: event.target.value || null })}
+            className={`${FIELD} max-w-[15rem] max-[40rem]:max-w-[11.5rem] ${query.industry ? "font-semibold" : "text-ink-2"}`}
+          >
+            <option value="">All industries</option>
+            {industries.map(([group, count]) => (
+              <option key={group} value={slug(group)}>
+                {group} ({count})
+              </option>
+            ))}
+          </select>
+
+          <label className="sr-only" htmlFor="screen-cap">
+            Market value
+          </label>
+          <select
+            id="screen-cap"
+            value={query.cap ?? ""}
+            onChange={(event) => set({ cap: (event.target.value || null) as CapBand | null })}
+            className={`${FIELD} ${query.cap ? "font-semibold" : "text-ink-2"}`}
+          >
+            <option value="">Any market value</option>
+            {CAP_BANDS.map((band) => (
+              <option key={band.id} value={band.id}>
+                {band.label}
+              </option>
+            ))}
+          </select>
+
+          <Segmented
+            label="Value against the share price"
+            value={query.value ?? "any"}
+            onChange={(value) => set({ value: value === "any" ? null : value })}
+            options={[
+              { value: "any", label: "Any value" },
+              { value: "above", label: "Value above price" },
+              { value: "below", label: "Below" },
+            ]}
+          />
+
+          <Popover active={more > 0} label={more > 0 ? `More filters (${more})` : "More filters"}>
+            <div className="grid gap-4">
+              <RangeFields label="EV / EBITDA" unit="x" range={query.evEbitda} onChange={(evEbitda) => set({ evEbitda }, true)} />
+              <RangeFields label="P / E" unit="x" range={query.priceEarnings} onChange={(priceEarnings) => set({ priceEarnings }, true)} />
+              <fieldset className="grid gap-1">
+                <legend className="mb-1 font-semibold">Revenue growth</legend>
+                <NumberField label="At least" unit="%" value={query.growthMin} scale={100} signed onChange={(growthMin) => set({ growthMin }, true)} />
+              </fieldset>
+              <fieldset className="grid gap-1.5 border-t border-rule pt-3">
+                <legend className="sr-only">Which companies</legend>
+                <Checkbox checked={query.book !== null} onChange={(below) => set({ book: below ? "below" : null })}>
+                  Only those priced below book value
+                </Checkbox>
+                <Checkbox checked={query.review} onChange={(review) => set({ review })}>
+                  With the {reviewCount} whose figures are under review
+                </Checkbox>
+                <Checkbox checked={query.closed} onChange={(closed) => set({ closed })}>
+                  List the {closedCount} that do not open, and why
+                </Checkbox>
+              </fieldset>
+            </div>
+          </Popover>
+
+          {isFiltered(query) && (
+            <button type="button" onClick={() => setQuery(clearFilters(query))} className={TEXT_BUTTON}>
+              <X aria-hidden size={13} strokeWidth={2} />
+              Clear the filters
+            </button>
+          )}
+        </div>
+
+        <div role="group" aria-label="Ready-made screens" className="screen-screens" onPointerLeave={() => setTrying(null)}>
+          <span className="shrink-0 text-ink-2">Screens</span>
+          {SCREENS.map((screen) => {
+            const on = onScreen === screen.id;
+            const count = screenCounts.get(screen.id)?.length ?? 0;
+            return (
+              <button
+                key={screen.id}
+                type="button"
+                aria-pressed={on}
+                aria-label={`${screen.label}: ${count} ${count === 1 ? "company" : "companies"}`}
+                onClick={() => {
+                  setTrying(null);
+                  setQuery(on ? clearFilters(query) : applyScreen(query, screen.id));
+                }}
+                onPointerEnter={(event) => event.pointerType === "mouse" && !on && setTrying(screen.id)}
+                onFocus={() => !on && setTrying(screen.id)}
+                onBlur={() => setTrying(null)}
+                className={`flex h-7 shrink-0 items-center gap-1.5 rounded-control border px-2.5 ${on ? "border-claret bg-claret-tint font-semibold text-ink" : "border-field-border text-ink-2 hover:text-ink"}`}
+              >
+                {screen.label}
+                <span className="figures text-ink-3">{count}</span>
+              </button>
+            );
+          })}
+          {/* Where most columns have given way, the column to sort by is chosen here; the one chosen is shown. */}
+          {query.view === "table" && (
+            <label className="screen-sort-select ml-auto flex shrink-0 items-center gap-2 text-ink-2">
+              Sort by
+              <select value={query.sort} onChange={(event) => sortBy(event.target.value as SortKey)} className={FIELD}>
+                <option value="name">Name</option>
+                {METRICS.map((metric) => (
+                  <option key={metric} value={metric}>
+                    {METRIC_INFO[metric].short}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
       </div>
 
       {compared.length > 0 && <Compare rows={compared} onRemove={pick} onClear={() => set({ compare: [] })} />}
@@ -628,6 +631,19 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
           </button>
         </p>
       )}
-    </Exhibit>
+      <details className="my-6 max-w-[95ch] text-note text-ink-2">
+        <summary className="cursor-pointer font-semibold">Sources and methodology</summary>
+        <p className="mt-2">
+          Tile colours for value vs price are centred on zero. The strongest colours show differences of 50% or more. Other metrics use the median of the companies in view.
+          Source: each company&apos;s filings on SEC EDGAR, and saved share prices{dated}. In green, a market price; in italic, a figure derived
+          from the filings and the price; upright, the app&apos;s value, by each company&apos;s own method.
+          Market value is the price times the diluted shares; EV / EBITDA, P / E and the margin are on the last twelve months, and revenue
+          growth is the latest fiscal year on the one before. P / B is the price over common book value per share (shareholders&apos; equity
+          less preferred stock), the yield is the last twelve months&apos; dividends paid over the market value of the shares outstanding, and
+          return on equity is the last twelve months&apos; net income over common equity. A bank or an insurer has no EV / EBITDA. An
+          educational tool, not investment advice.
+        </p>
+      </details>
+    </section>
   );
 }
