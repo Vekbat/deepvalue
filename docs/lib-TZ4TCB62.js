@@ -1,0 +1,1 @@
+import{a as s}from"./lib-MOBJ7UGH.js";s();var i="dei:LegalEntityAxis",r="srt:ConsolidatedEntitiesAxis",a="srt:ParentCompanyMember";var g="us-gaap:RiskWeightedAssetsCalculationMethodologyAxis",d={[r]:a};var c=(n,e,t={})=>({concept:n,dimensions:{[t.axis??i]:e,...t.extra??{}}});export{i as a,r as b,a as c,g as d,c as e};
