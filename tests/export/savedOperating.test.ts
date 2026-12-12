@@ -6,6 +6,7 @@ import { UNIVERSE, hasSnapshot } from "@/data/universe";
 import { VALUATION_CASES } from "@/engines/shared/defaults";
 import { buildWorkbook, DCF_ROW, SHEET } from "@/export/build";
 import { findSheet, shown } from "@/export/model";
+import { evaluateWorkbook } from "@/export/formulas";
 import { adjustedFinancials } from "@/workspace/adjustments";
 import { headlineOn } from "@/workspace/headlineBand";
 import { loadWorkspace } from "@/workspace/load";
@@ -58,6 +59,16 @@ describe("operating exports with the actual saved company, prices, peer set and 
       if (expected === null) expect(value).toBe("N/M");
       else expect(value, activeCase).toBeCloseTo(expected, 5);
 
+      if (ticker === "AMZN" && activeCase === "base") {
+        const sheet = findSheet(book, SHEET.comps);
+        const cell = sheet.cells.get("B30")!;
+        expect(cell.value).toBe(284.55);
+        cell.value = 284.55 * 1.01;
+        evaluateWorkbook(book);
+        const median = (3304859.9 + 0.01 * 284.55 * 12578) / 184971;
+        expect(shown(sheet.cells.get("F30"))).toBeCloseTo(median, 8);
+        expect(shown(cover.cells.get("B12"))).toBeCloseTo((median * 185019 - 65711) / 10813.138306, 5);
+      }
       const lbo = results.lbo[activeCase];
       if (!lbo.ok) continue;
       expect(lbo.output.entryValuation.entryEnterpriseValue / 1e6).toBeCloseTo(results.transaction.entry.entryEnterpriseValue! / 1e6, 5);

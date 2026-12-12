@@ -303,3 +303,6 @@
   .valuation-head > header > div > div[role="radiogroup"] { grid-row: 3; grid-column: 1/-1; justify-self: start; }
   .valuation-head > header > div > div:first-child { grid-column: 1/-1; }
 }
+
+.market-head .terminal-link { color: var(--claret); font-weight: 650; }
+@media(max-width: 640px){ .market-head .terminal-link{ font-size: .78rem; } }
