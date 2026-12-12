@@ -12,8 +12,8 @@ The statistical population excludes missing and nonpositive multiple components.
 
 1. Export AMZN with the saved peer set. Confirm Alphabet’s original quote in Comps B30 and its 12,578 million shares in G45.
 2. Change B30 from 284.55 to 287.3955. At the saved assumptions, equity value rises by $35,790.699 million. Claims of negative $274,210 million give revised enterprise value of $3,340,650.599 million.
-3. Divide that enterprise value by $184,971 million EBITDA. F30 moves from 17.86690833× to 18.06040190×. Alphabet remains the median. C15, B3 and Cover B12 move together from $299.64 to $302.95.
-4. Check the result independently with `(18.060401895432257 × 185019 − 65711) ÷ 10813.138306`. The $3.31 difference shown in D57 uses unrounded values.
+3. Divide that enterprise value by $184,971 million EBITDA. F30 moves from 17.86690833× to 18.06040190×. Alphabet remains the median. C15, B3 and Cover B12 move together from $318.52 to $321.79.
+4. Check the result independently with `(18.060401895432257 × 185019 − 65711 + 247228) ÷ 10948.342324`. The $247,228m strategic investment estimate uses an illustrative federal tax charge on disclosed gains. Shares include net awards on the September reporting date. The $3.27 difference shown in D57 uses unrounded values.
 5. Clear the Alphabet claims cell F45. EV-based multiples become N/M for Alphabet while P/E remains available. Return the workbook to the original inputs before comparing it to the app.
 
 The test suite evaluates saved exports internally, reopens twelve XLSX files with ExcelJS and checks serialized formula text and cached values against the workbook model. This is distinct from desktop Excel recalculation. Check actual host verification in the delivery log.

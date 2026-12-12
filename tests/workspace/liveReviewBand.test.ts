@@ -60,7 +60,7 @@ describe("an edited model's review (finding 2)", () => {
   it("keeps Newmont's default knife-edge, labelled as the default's, at terminal growth 2.51%", async () => {
     const { data, lens, lead } = await edit("NEM", 0.0251);
     const sentence = knifeEdgeIn(data.lens!.review)!;
-    expect(sentence).toContain("moves the headline from $56.82 to $106.35 a share (+87%)");
+    expect(sentence).toContain("moves the headline from $60.68 to $110.84 a share (+83%)");
     expect(lens.review).toBe(defaultKnifeEdgeNote(sentence));
     expect(lens.review).toMatch(/^At the default assumptions, not rerun on the ones in use: Knife-edge:/);
     expect(lens.reviewEdited).toBe(true);

@@ -228,7 +228,7 @@ describe("figures checked against the filings by hand", () => {
 
   it("NVIDIA's marketable debt securities count as short-term investments, from its July 2026 10-Q", () => {
     // Tagged only as DebtSecuritiesCurrent: before it was mapped, $34bn was left out of the DCF's net debt.
-    const sheet = snapshots.get("NVDA")!.financials.ltm.balanceSheet;
+    const sheet = snapshots.get("NVDA")!.financials.quarterly.balanceSheets.find(s => s.date === "2026-07-26");
     expect(sheet?.shortTermInvestments).toMatchObject({ value: 34_143_000_000, source: { kind: "reported", tag: "DebtSecuritiesCurrent", end: "2026-07-26" } });
   });
 

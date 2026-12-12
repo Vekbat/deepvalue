@@ -67,7 +67,7 @@ try {
   await page.keyboard.press("Space");
   await page.keyboard.press("ArrowUp");
   await command("Show valuation disagreements");
-  await page.getByText(/140 securities/).waitFor();
+  await page.getByText(/131 securities/).waitFor();
   await command(
     "Find US specialty chemicals companies trading below 15x EV/EBITDA with positive revenue growth, EBITDA margins above 15% and net leverage below 3x.",
   );
@@ -91,7 +91,7 @@ try {
       .first()
       .click();
     await page.getByRole("button", { name: "Peers", exact: true }).click();
-    await page.getByText("$286.46", { exact: true }).first().waitFor();
+    await page.getByText("$361.46", { exact: true }).first().waitFor();
     await check(width, "Peers");
     if (width === 390 || width === 1440) await shot("peers-" + width);
     await page.getByRole("button", { name: "Overview", exact: true }).click();

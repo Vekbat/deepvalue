@@ -81,11 +81,11 @@ describe("defaults", () => {
     const one = reitSpec.defaults(spgCompany(), null, context([0.06]));
     expect(one.settings.capRate).toBe(SUBTYPES.retail.capRate);
     // One peer below the band (a 2.82% the market pays for growth) is left out and named; two retail peers remain, fewer
-    // than three, so the nearest type's (net lease: O) are pooled with them.
+    // than three, so a mixed-type pool is only a stress.
     const left = reitSpec.defaults(spgCompany(), null, context([0.0282, 0.0449, 0.0719]));
-    expect(left.settings.capRate).toBeCloseTo(0.0719, 12);
+    expect(left.settings.capRate).toBe(SUBTYPES.retail.capRate);
     expect(left.fieldNotes?.capRate).toContain("FRT 2.82% left out: outside 4% to 10%");
-    expect(left.fieldNotes?.capRate).toContain("net lease (O 9.00%), are pooled with them");
+    expect(left.fieldNotes?.capRate).toContain("net lease group (O 9.00%) is shown only as a mixed-property sensitivity");
     // Two peers, one left out: one retail and one net lease remain, fewer than three, so the starting point, all named.
     const two = reitSpec.defaults(spgCompany(), null, context([0.0282, 0.0449]));
     expect(two.settings.capRate).toBe(SUBTYPES.retail.capRate);

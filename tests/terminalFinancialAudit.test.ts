@@ -13,7 +13,10 @@ vi.mock("server-only", () => ({}));
 describe("December 2026 saved financial audit", () => {
   it("rebuilds the APD peer bridge from unrounded enterprise values and basic arithmetic", async () => {
     const { APD } = prices.companies;
-    const peers = savedPeers.APD.tickers.map((ticker) => {
+    // IFF's annual and interim reporting bases do not match.
+    const eligible = savedPeers.APD.tickers.filter(t => t !== "IFF");
+    expect(prices.companies.IFF.exclusion).toBeTruthy();
+    const peers = eligible.map((ticker) => {
       const p = prices.companies[ticker as keyof typeof prices.companies];
       if (!p.price || !p.dilutedShares || !p.ebitda || p.netDebtAndOtherClaims == null) throw new Error(ticker);
       return {
@@ -23,24 +26,24 @@ describe("December 2026 saved financial audit", () => {
     });
     expect(APD.price).toBe(310.55);
     expect(APD.ebitda / 1e6).toBe(4697.1);
-    expect(APD.netDebtAndOtherClaims / 1e6).toBeCloseTo(17457.57, 2);
+    expect(APD.netDebtAndOtherClaims / 1e6).toBeCloseTo(13841.90, 2);
     expect(APD.dilutedShares / 1e6).toBe(222.693409);
     const result = (await research("APD"))?.peers;
-    expect(peers).toHaveLength(5);
-    expect(result?.sets).toHaveLength(6);
-    for (const omitted of [null, ...savedPeers.APD.tickers]) {
+    expect(peers).toHaveLength(4);
+    expect(result?.sets).toHaveLength(5);
+    for (const omitted of [null, ...eligible]) {
       const ordered = peers
         .filter((p) => p.ticker !== omitted)
         .map((p) => p.multiple)
         .sort((a, b) => a - b);
-      const median = ordered.length === 5 ? ordered[2] : (ordered[1] + ordered[2]) / 2;
+      const median = ordered.length === 3 ? ordered[1] : (ordered[1] + ordered[2]) / 2;
       const price = (median * APD.ebitda - APD.netDebtAndOtherClaims) / APD.dilutedShares;
       const actual = result?.sets.find((s) => s.excluded === omitted);
       expect(actual?.n).toBe(ordered.length);
       expect(actual?.multiple).toBeCloseTo(median, 8);
       expect(actual?.price).toBeCloseTo(price, 6);
-      if (!omitted) expect([median.toFixed(4), price.toFixed(2)]).toEqual(["19.2187", "326.97"]);
-      if (omitted === "LIN") expect([median.toFixed(4), price.toFixed(2)]).toEqual(["17.2980", "286.46"]);
+      if (!omitted) expect([median.toFixed(4), price.toFixed(2)]).toEqual(["19.6514", "352.34"]);
+      if (omitted === "LIN") expect([median.toFixed(4), price.toFixed(2)]).toEqual(["20.0841", "361.46"]);
     }
   });
 
@@ -71,9 +74,9 @@ describe("December 2026 saved financial audit", () => {
       }
     }
     expect({ eligible, opposite, review }).toEqual({
-      eligible: 402,
-      opposite: 140,
-      review: 34,
+      eligible: 386,
+      opposite: 131,
+      review: 31,
     });
   }, 30000);
 
@@ -83,7 +86,7 @@ describe("December 2026 saved financial audit", () => {
       .map((v) => v.end)
       .sort();
     expect(days).toHaveLength(531);
-    expect(days.filter((end) => end > prices.priceDate)).toHaveLength(115);
-    expect(days.at(-1)).toBe("2026-12-11");
+    expect(days.filter(end => Date.parse(end) + 6 * 86400000 > Date.parse(prices.priceDate))).toHaveLength(0);
+    expect(days.at(-1)).toBe("2026-11-30");
   });
 });

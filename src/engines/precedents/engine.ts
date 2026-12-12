@@ -27,6 +27,19 @@ export interface Deal {
   source?: string;
   /** True for illustrative entries that ship with the app. Shown as sample data wherever they appear. */
   sample?: boolean;
+  /** Library outcomes are sourced separately from announcement terms. */
+  outcome?: { status: "Completed" | "Terminated" | "Pending" | "Unverified"; date?: string; reported?: boolean; source?: string };
+}
+
+export function dealStatus(deal: Deal): string {
+  if (deal.sample) return "Sample";
+  return deal.outcome?.status ?? (deal.id.startsWith("lib-") ? "Unverified" : "Analyst entry");
+}
+
+/** Only verified completions qualify from the library. Analyst inputs are a separate, explicitly labeled basis. */
+export function includedInPrecedents(deal: Deal): boolean {
+  const status = dealStatus(deal);
+  return status === "Completed" || status === "Analyst entry" || status === "Sample";
 }
 
 export type DealMultipleKind = "evRevenue" | "evEbitda";
@@ -95,17 +108,37 @@ export interface PrecedentsResult {
 /** The fewest deals a method needs before its quartiles mean anything. */
 export const MINIMUM_DEALS = 3;
 
-export function calculatePrecedents(subject: PrecedentSubject, deals: Deal[]): PrecedentsResult {
-  const withMultiples = deals.map((deal) => ({ ...deal, multiples: dealMultiples(deal), ebitdaNotMeaningful: ebitdaNotMeaningful(deal) }));
+export function calculatePrecedents(subject: PrecedentSubject, entries: Deal[]): PrecedentsResult {
+  const all = entries.map((deal) => ({ ...deal, multiples: dealMultiples(deal), ebitdaNotMeaningful: ebitdaNotMeaningful(deal) }));
+  // Keep excluded announcements inspectable, including their original terms.
+  const deals = all.filter(includedInPrecedents);
   const stats = {
-    evRevenue: statistics(withMultiples.map((deal) => deal.multiples.evRevenue)),
-    evEbitda: statistics(withMultiples.map((deal) => deal.multiples.evEbitda)),
+    evRevenue: statistics(deals.map((deal) => deal.multiples.evRevenue)),
+    evEbitda: statistics(deals.map((deal) => deal.multiples.evEbitda)),
     premium: statistics(deals.map((deal) => deal.premium)),
   };
 
   const implied: PrecedentRange[] = [];
   const notes: string[] = [];
-  const notMeaningful = withMultiples.filter((deal) => deal.ebitdaNotMeaningful).length;
+  const completed = deals.filter((deal) => dealStatus(deal) === "Completed").length;
+  const analyst = deals.filter((deal) => dealStatus(deal) === "Analyst entry").length;
+  const excluded = all.length - deals.length;
+  if (completed || excluded) {
+    notes.push(`Library outcomes · ${completed} completed, ${excluded} excluded. Only completed library acquisitions enter the valuation, using terms at announcement.`);
+  }
+  if (excluded) {
+    const announcements = all.filter((deal) => deal.id.startsWith("lib-"));
+    if (announcements.length >= MINIMUM_DEALS) {
+      const benchmark = (summary: Statistics | null, premium = false) => {
+        const n = summary?.count ?? 0;
+        if (!summary || n < MINIMUM_DEALS) return `insufficient (n=${n})`;
+        return `${premium ? (summary.median * 100).toFixed(2) + "%" : summary.median.toFixed(2) + "×"} (n=${n})`;
+      };
+      notes.push(`For comparison only · All ${announcements.length} library announcements, including excluded offers, have median EV / EBITDA ${benchmark(statistics(announcements.map((deal) => deal.multiples.evEbitda)))} and offer premium ${benchmark(statistics(announcements.map((deal) => deal.premium)), true)}.`);
+    }
+  }
+  if (analyst) notes.push(`Analyst entries included · ${analyst}. Verify their terms and completion separately.`);
+  const notMeaningful = deals.filter((deal) => deal.ebitdaNotMeaningful).length;
   if (notMeaningful > 0) {
     notes.push(`EV / EBITDA: ${notMeaningful} of ${deals.length} deals are above ${NM_EBITDA_MULTIPLE}x and are left out as not meaningful.`);
   }
@@ -149,20 +182,20 @@ export function calculatePrecedents(subject: PrecedentSubject, deals: Deal[]): P
       const price = subject.sharePrice;
       implied.push({
         method: "premium",
-        label: "Premium paid",
+        label: "Offer premium",
         low: price * (1 + premiums.lowerQuartile),
         mid: price * (1 + premiums.median),
         high: price * (1 + premiums.upperQuartile),
         applied: { low: premiums.lowerQuartile, mid: premiums.median, high: premiums.upperQuartile },
       });
     } else {
-      notes.push("Premium paid: no share price is available to apply the premiums to.");
+      notes.push("Offer premium: no share price is available to apply the premiums to.");
     }
   } else {
-    notes.push(`Premium paid: ${premiums?.count ?? 0} of ${deals.length} deals state a premium; at least ${MINIMUM_DEALS} are needed.`);
+    notes.push(`Offer premium: ${premiums?.count ?? 0} of ${deals.length} deals state a premium; at least ${MINIMUM_DEALS} are needed.`);
   }
 
-  return { deals: withMultiples, statistics: stats, implied, notes };
+  return { deals: all, statistics: stats, implied, notes };
 }
 
 /**

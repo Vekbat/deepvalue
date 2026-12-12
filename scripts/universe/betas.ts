@@ -26,6 +26,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { toHistoricalFinancials } from "../../src/data/model";
 import type { CompanySnapshot, SavedPeers } from "../../src/data/providers/demo";
+import { periodClosed } from "../../src/data/reference/closedPeriods";
 import type { RegressionBeta } from "../../src/data/reference/betas";
 import { effectiveTaxRate } from "../../src/engines/shared/defaults";
 import { latest } from "../../src/engines/shared/financials";
@@ -50,9 +51,7 @@ interface Weekly {
  * period end is not a basis for including the rest of that week or month.
  */
 export function closedBars(bars: Weekly[], asOf: string): Weekly[] {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(asOf) || !Number.isFinite(Date.parse(asOf))) return [];
-  const latestWeekStart = new Date(Date.parse(asOf) - 6 * 86400000).toISOString().slice(0, 10);
-  return bars.filter(({ date }) => date.length === 7 ? date < asOf.slice(0, 7) : date <= latestWeekStart);
+  return bars.filter(({ date }) => periodClosed(date, asOf));
 }
 
 /** Fewer monthly returns than this and the five-year slope is not used. */

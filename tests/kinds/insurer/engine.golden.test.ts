@@ -344,7 +344,16 @@ describe("PGR valuation, every intermediate figure", () => {
 
   it("matches the saved golden in full", () => {
     expectMatchesGolden("insurer/pgr-defaults", defaults);
-    expectMatchesGolden("insurer/pgr-results", results);
+    // Preserve every original result. Check the added discount-rate scenarios
+    // independently via dividends ((ROE − 2.5%) × opening book) discounted
+    // over ten years plus the Gordon value of the year eleven distribution.
+    const { rateRisk, ...unchanged } = results;
+    expectMatchesGolden("insurer/pgr-results", unchanged);
+    expect(rateRisk.bound).toBe("floor");
+    expect(rateRisk.raw.rate).toBeCloseTo(0.08394, 12);
+    expect(rateRisk.raw.perShare).toBeCloseTo(115.27441547748563, 9);
+    expect(rateRisk.lower.perShare).toBeCloseTo(122.53702400246266, 9);
+    expect(rateRisk.higher.perShare).toBeCloseTo(93.37271727847835, 9);
     expectMatchesGolden("insurer/pgr-page", {
       headline: insurerSpec.headline(results),
       football: insurerSpec.footballRows(results, context, quote),

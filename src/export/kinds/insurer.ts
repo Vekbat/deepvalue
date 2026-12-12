@@ -42,6 +42,7 @@ import {
   savedPriceWords,
   writeBases,
   writeHeadlineCheck,
+  writeRateRisk,
   writeLiveMultiples,
   writeSources,
   type KindExportSources,
@@ -292,6 +293,7 @@ function buildExcessReturn(input: InsurerWorkbookInput, comps: Record<string, Li
   // with P/E, falling back to the excess return where too few peers have one, as the app does (headlineOf).
   const pe = comps.priceEarnings;
   writeHeadlineCheck(sheet, ER_ROW.headlineCheck, "B", results.headline, s.headline === "priceEarnings" && pe ? `IF(${pe.gives},${pe.perShare.mid},B${ER_ROW.perShare})` : `B${ER_ROW.perShare}`, 2 + years);
+  writeRateRisk(sheet, ER_ROW, FIRST_YEAR_COLUMN, years, results.rateRisk);
   return sheet;
 }
 

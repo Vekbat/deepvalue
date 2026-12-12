@@ -15,7 +15,9 @@ function qValue(growthChange: number, marginChange: number, shock: Stress = flat
   const tax = 0.1984325675003403,
     da = 0.08995183192017608,
     stub = 0.189;
-  const wacc = 0.97 * (0.0501 + 1.49414490669849 * 0.0423) + 0.03 * 0.0541 * (1 - tax) + shock.wacc / 10000;
+  // Median of completed weekly/monthly blends for GLW, KLAC, AMAT, TER, LRCX.
+  const beta = (Math.round((0.67 * 1.679 + 0.33) * 1000) / 1000) * (1 + (1 - tax) * 0.03 / 0.97);
+  const wacc = 0.97 * (0.0501 + beta * 0.0423) + 0.03 * 0.0541 * (1 - tax) + shock.wacc / 10000;
   const terminal = 0.025 + shock.growth / 10000;
   const capex = 0.0544448961094268 + shock.capex / 10000;
   const wc = 0.09625590591107883 + shock.workingCapital / 10000;
@@ -76,9 +78,9 @@ describe("saved DCF attribution", () => {
 
   it("keeps peer quartiles independent of DCF adjustments", async () => {
     const result = (await attribution("APD", stress))!;
-    expect(result.peer!.count).toBe(5);
-    expect(result.peer!.mid.perShare).toBeCloseTo((19.21870032648783 * 4697.1 - 17457.5666667) / 222.693409, 7);
-    expect(result.peer!.high.perShare).toBeCloseTo((20.084098916457616 * 4697.1 - 17457.5666667) / 222.693409, 7);
+    expect(result.peer!.count).toBe(4);
+    expect(result.peer!.mid.perShare).toBeCloseTo(((19.21870032648783 + 20.084098916457616) / 2 * 4697.1 - 13841.9) / 222.693409, 7);
+    expect(result.peer!.high.perShare).toBeCloseTo(((0.75 * 20.084098916457616 + 0.25 * 24.941880744460057) * 4697.1 - 13841.9) / 222.693409, 7);
     expect(result.upside!.effects.find((e) => e.label === "Net debt")!.delta).toBeCloseTo(-1000 / 222.693409, 8);
   });
 

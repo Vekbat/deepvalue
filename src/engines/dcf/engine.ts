@@ -50,7 +50,7 @@ function bisection(
   maxIter = 200
 ): number | null {
   let fLo = f(lo);
-  let fHi = f(hi);
+  const fHi = f(hi);
 
   if (!isFinite(fLo) || !isFinite(fHi)) return null;
   // No sign change → no guarantee of a root in this interval
@@ -58,7 +58,9 @@ function bisection(
 
   for (let i = 0; i < maxIter; i++) {
     const mid = (lo + hi) / 2;
-    if (Math.abs(hi - lo) / 2 < tol) return mid;
+    // A tiny rate change near WACC can still move the share price by dollars.
+    // Only a repriced root passes, even when the bracket reaches machine precision.
+    if (mid === lo || mid === hi) break;
 
     const fMid = f(mid);
     if (!isFinite(fMid)) return null;
@@ -66,14 +68,14 @@ function bisection(
 
     if (fLo * fMid <= 0) {
       hi = mid;
-      fHi = fMid;
     } else {
       lo = mid;
       fLo = fMid;
     }
   }
 
-  return (lo + hi) / 2;
+  const best = Math.abs(fLo) <= Math.abs(f(hi)) ? lo : hi;
+  return Math.abs(f(best)) < 0.005 ? best : null;
 }
 
 // =============================================================================
@@ -277,8 +279,8 @@ function projectFinancials(
     const ebit = grossProfit - sga - rnd - da - sbc - otherExpenses;
     // EBITDA = EBIT + D&A  (D&A already deducted from EBIT, so adding back)
     const ebitda = ebit + da;
-    // NOPAT = EBIT × (1 − t)
-    const nopat = ebit * (1 - getYearVal(assumptions.taxRate, i));
+    // No current refund or future tax asset without evidence of recoverability.
+    const nopat = ebit > 0 ? ebit * (1 - getYearVal(assumptions.taxRate, i)) : ebit;
 
     const capex = line.capex;
     // ΔWC = ΔRevenue × NWC%
@@ -468,6 +470,19 @@ function computeTerminalValue(
 // Used by sensitivity analysis and reverse DCF so we don't repeat
 // the discounting/TV logic inline.
 // =============================================================================
+
+/** Stress discount rates without changing operations, net claims or timing.
+ * A missing perpetuity remains unavailable, including at the reference rate. */
+export function discountStress(dcf: DCFOutput, a: DCFAssumptions, waccShift: number, growthShift = 0): number | null {
+  const method = effectiveTerminalMethod(a);
+  const wacc = dcf.wacc.wacc + waccShift;
+  if (dcf.errors.length || !(a.dilutedShares > 0) || !(wacc > 0) || (method === "exitMultiple" && growthShift !== 0)) return null;
+  const price = valuationFromProjectedCFs(
+    dcf.projectedFinancials, wacc, a.terminalGrowthRate + growthShift, a.exitMultiple, method,
+    a.blendWeight ?? 0.5, a.useMidYearConvention, a.projectionYears, a,
+  )?.sharePrice;
+  return price != null && Number.isFinite(price) ? price : null;
+}
 
 /**
  * Re-values the company using a fixed set of projected cash flows but with
@@ -934,6 +949,14 @@ export function calculateDCF(
   // ── TERMINAL VALUE ────────────────────────────────────────────────────────
   const lastYear = projectedYears[projectedYears.length - 1];
   const { tvOutput, pvTV } = computeTerminalValue(lastYear, wacc, assumptions, errors, warnings);
+  if (projectedYears.some(year => year.ebit < 0)) {
+    warnings.push("Loss years receive no tax refund. No future tax saving from losses is recognized without a supported utilization schedule.");
+  }
+  if (assumptions.terminalValueMethod !== "exitMultiple") {
+    const next = terminalCashFlow(lastYear, assumptions.terminalGrowthRate, assumptions);
+    if (next <= 0) warnings.push("Terminal cash flow is nonpositive. Model a recovery explicitly before relying on a perpetuity.");
+    else if (lastYear.ufcf < 0) warnings.push("Cash flow turns positive only at the terminal transition. Check replacement spending and the return on new investment.");
+  }
 
   // ── ENTERPRISE VALUE ──────────────────────────────────────────────────────
   const enterpriseValue = sumPVUFCFs + pvTV;
@@ -980,6 +1003,9 @@ export function calculateDCF(
       targetPrice
     );
     impliedEbitdaMargin = reverseDCFImpliedMargin(historicals, assumptions, wacc, targetPrice);
+    if (impliedTerminalGrowthRate !== null && wacc - impliedTerminalGrowthRate < 0.005) {
+      warnings.push("The market-implied growth rate is within 50 basis points of WACC. Small rate changes have an outsized effect on this estimate.");
+    }
   } else if (targetPrice <= 0) {
     warnings.push("Current price ≤ 0 — reverse DCF skipped.");
   }

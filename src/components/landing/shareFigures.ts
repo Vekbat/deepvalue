@@ -8,9 +8,9 @@
 export const SHARE_BARS: { label: string; low: number; high: number; context?: boolean }[] = [
   { label: "52-week range", low: 354, high: 557, context: true },
   { label: "Comparables, EV / EBITDA", low: 177, high: 1102 },
-  { label: "Discounted cash flow", low: 576, high: 960 },
-  { label: "Leveraged buyout", low: 290, high: 324 },
+  { label: "Discounted cash flow", low: 574, high: 956 },
+  { label: "Leveraged buyout", low: 281, high: 314 },
 ];
 
 /** The base-case DCF value per share, shown as the sample of a computed figure. */
-export const SHARE_COMPUTED = 727.6;
+export const SHARE_COMPUTED = 725.13;

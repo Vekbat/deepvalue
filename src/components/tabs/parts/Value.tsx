@@ -80,9 +80,11 @@ export function PartsValue() {
       ? results.valuation.parts.length === 0
         ? `${possessive(name)} filings give no parts to value`
         : `The parts add to ${amount(b.equityValue)} of equity, but no share count is filed to put it per share`
-      : price !== null
-        ? `The parts add to ${perShare(value)} a share${excluding}, ${percent(Math.abs(value / price - 1), 0)} ${value >= price ? "above" : "below"} the ${perShare(price)} ${quote?.manual ? "share price entered" : "market price"}`
-        : `The parts add to ${perShare(value)} a share${excluding}`;
+      : results.headline.perShare === null
+        ? `Partial sum of ${perShare(value)} a share${excluding}`
+        : price !== null
+          ? `The parts add to ${perShare(value)} a share${excluding}, ${percent(Math.abs(value / price - 1), 0)} ${value >= price ? "above" : "below"} the ${perShare(price)} ${quote?.manual ? "share price entered" : "market price"}`
+          : `The parts add to ${perShare(value)} a share${excluding}`;
   const modelSource = `Source: model output on the settings shown; each metric opens the filing it is read from. Amounts in ${moneyUnit().replace(" in ", " ")}.`;
   const assumptionsSource = `Source: the company's filings for each part's metric and the bridge; the peers' saved figures for each multiple (see the Comps tab); the settings shown. ${sources.demoFinancials ? "Saved data." : ""}`.trim();
 
@@ -108,7 +110,7 @@ export function PartsValue() {
       : "Enter a share price in the bar above to see the multiple it implies";
   const c = results.crossCheck;
   const crossTitle = c.range
-    ? `Cross-check: the other managers' ${c.label.replace(/ \/ /g, "/")} puts ${name} at ${perShare(c.range.low)} to ${perShare(c.range.high)} a share, against ${perShare(value)} for its parts`
+    ? `Cross-check: the other managers' ${c.label.replace(/ \/ /g, "/")} puts ${name} at ${perShare(c.range.low)} to ${perShare(c.range.high)} a share${results.headline.perShare === null ? "" : `, against ${perShare(value)} for its parts`}`
     : results.family === "conglomerate" && c.method === "priceToBook"
       ? `${possessive(name)} price to book is ${multiple(c.own.priceToBook ?? null, 2)}, against ${perShare(value)} for its parts`
       : `Cross-check: ${c.note.replace(/\.$/, "")}`;
@@ -138,7 +140,14 @@ export function PartsValue() {
         {nothing.length > 0 && (
           <div className="mb-3 max-w-[78ch]">
             <Notice tone="warning">
-              {capitalize(listed(nothing.map((part) => part.label)))} {nothing.length === 1 ? "is" : "are"} valued at nothing: no filing states a figure to value {nothing.length === 1 ? "it" : "them"} on, so the value excludes {nothing.length === 1 ? "it" : "them"} rather than estimate. The sum is not a floor; the notes give what the filings say of {nothing.length === 1 ? "its" : "their"} size.
+              The subtotal excludes {listed(results.excluded.map((x) => x.name))} until its book is reconciled on the peer basis.
+              {results.excluded.map(({ name, supplement }) => supplement && (
+                <details key={name} className="mt-1">
+                  <summary className="cursor-pointer py-2.5">Book reconciliation and source</summary>
+                  {supplement.detail}{" "}
+                  <a className="underline" href={supplement.url} target="_blank" rel="noreferrer">SEC exhibit · 9 Nov 2026</a>
+                </details>
+              ))}
             </Notice>
           </div>
         )}
@@ -211,7 +220,9 @@ export function PartsValue() {
             <Sheet id="parts-implied" caption="The multiple the price implies" columns={IMPLIED_PRICE_COLUMNS} rows={now.implied} previousRows={before?.implied} />
           </div>
         ) : (
-          <p className="max-w-[60ch] text-ink-2">No share price is available for {name}, or no part is valued on a multiple.</p>
+          <p className="max-w-[60ch] text-ink-2">
+            {results.headline.short === "Partial sum" ? "The share price includes the whole company. An incomplete subtotal cannot support an implied multiple." : `No share price is available for ${name}, or no part is valued on a multiple.`}
+          </p>
         )}
       </Exhibit>
 
@@ -228,7 +239,7 @@ export function PartsValue() {
       <Exhibit
         id="parts-grid"
         title={gridTitle}
-        description={grid ? `Value per share. Rows are the ${lowerLabel(grid.rows.label)}${grid.columns.values.length > 1 ? `, columns the ${lowerLabel(grid.columns.label)}` : ""}; the heavier row and column are the settings in use, and the reversed cell is the value they give. The headline range is the inner square, ${axisRange(grid.rows, grid.rows.values[midRow - 1] ?? grid.rows.values[midRow]!, grid.rows.values[midRow + 1] ?? grid.rows.values[midRow]!)}.` : undefined}
+        description={grid ? `${results.headline.perShare === null ? "Subtotal" : "Value"} per share. Rows are the ${lowerLabel(grid.rows.label)}${grid.columns.values.length > 1 ? `, columns the ${lowerLabel(grid.columns.label)}` : ""}; the heavier row and column are the settings in use, and the reversed cell is the value they give. The headline range is the inner square, ${axisRange(grid.rows, grid.rows.values[midRow - 1] ?? grid.rows.values[midRow]!, grid.rows.values[midRow + 1] ?? grid.rows.values[midRow]!)}.` : undefined}
         source={modelSource}
       >
         {now.grid.rows.length > 0 ? (

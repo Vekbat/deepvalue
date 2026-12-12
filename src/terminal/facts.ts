@@ -7,7 +7,9 @@ const ratio = (a?: number | null, b?: number | null) => (a != null && b != null 
 const sum = (a?: number | null, b?: number | null) => (a != null && b != null ? a + b : null);
 const diff = (a?: number | null, b?: number | null) => (a != null && b != null ? a - b : null);
 export function enrich(row: Base, company: CompanyFinancials | null, cik: string): ScreenRow {
-  const m = row.kind === "operating" ? savedMultiples(row.ticker) : null;
+  const saved = row.kind === "operating" ? savedMultiples(row.ticker) : null;
+  // A period mismatch also invalidates ratios that otherwise bypass the screen row.
+  const m = saved?.exclusion ? null : saved;
   const l = m && company?.currency === "USD" ? company.ltm : null;
   const bs = l?.balanceSheet,
     cf = l?.cashFlowStatement,

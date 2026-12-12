@@ -263,7 +263,16 @@ describe("JPM valuation, every intermediate figure", () => {
 
   it("matches the saved golden in full", () => {
     expectMatchesGolden("bank/jpm-defaults", defaults);
-    expectMatchesGolden("bank/jpm-results", results);
+    // Preserve every original result. Check the added discount-rate scenarios
+    // independently via dividends ((ROE − 2.5%) × opening book) discounted
+    // over ten years plus the Gordon value of the year eleven distribution.
+    const { rateRisk, ...unchanged } = results;
+    expectMatchesGolden("bank/jpm-results", unchanged);
+    expect(rateRisk.bound).toBe(null);
+    expect(rateRisk.raw.rate).toBeCloseTo(0.09663, 12);
+    expect(rateRisk.raw.perShare).toBeCloseTo(226.7592494294422, 9);
+    expect(rateRisk.lower.perShare).toBeCloseTo(256.95968544770267, 9);
+    expect(rateRisk.higher.perShare).toBeCloseTo(203.73412019926081, 9);
     expectMatchesGolden("bank/jpm-page", {
       headline: bankSpec.headline(results),
       football: bankSpec.footballRows(results, context, quote),

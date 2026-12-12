@@ -9,7 +9,7 @@ import type { Fact } from "@/ai/memo";
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
 import { MULTIPLE_LABEL } from "@/engines/comps/engine";
-import type { PrecedentsResult } from "@/engines/precedents/engine";
+import { includedInPrecedents, type PrecedentsResult } from "@/engines/precedents/engine";
 import { VALUATION_CASES } from "@/engines/shared/defaults";
 import { industryName, longDate, millions, multiple, percent, perShare, withSign } from "./format";
 import { SPONSOR_RETURN_BAND, type WorkspaceInputs, type WorkspaceResults } from "./model";
@@ -146,7 +146,9 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
     if (price.reason === null) {
       const paying = (rate: number): FigureSource => model(`The entry price at which the buyout returns ${percent(rate, 0)} a year, solved by search. See the LBO tab.`);
       add("Price per share a sponsor could pay for a " + percent(SPONSOR_RETURN_BAND.minimum, 0) + " yearly return, base case", perShare(price.atMinimumReturn), paying(SPONSOR_RETURN_BAND.minimum));
-      add("Price per share a sponsor could pay for a " + percent(SPONSOR_RETURN_BAND.demanding, 0) + " yearly return, base case", perShare(price.atDemandingReturn), paying(SPONSOR_RETURN_BAND.demanding));
+      if (price.atDemandingReturn !== null) {
+        add("Price per share a sponsor could pay for a " + percent(SPONSOR_RETURN_BAND.demanding, 0) + " yearly return, base case", perShare(price.atDemandingReturn), paying(SPONSOR_RETURN_BAND.demanding));
+      } else if (price.demandingReason) say("Buyout return constraint", price.demandingReason);
       if (price.tooLarge) say("Caveat on the buyout", price.tooLarge);
     }
   } else {
@@ -182,10 +184,11 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
   if (sample || inputs.deals.length === 0 || precedents.implied.length === 0) {
     say("Precedent transactions", sample ? "No result: only sample deals are loaded, which are invented and must not be used." : "No result: too few real deals were entered.");
   } else {
-    add("Precedent transactions: number of deals", String(inputs.deals.length), { kind: "entry", note: "Deals entered on the Precedents tab." });
+    add("Precedent transactions: eligible deals", String(precedents.deals.filter(includedInPrecedents).length), { kind: "entry", note: "Completed library acquisitions and separately entered analyst terms on the Precedents tab." });
+    for (const note of precedents.notes) say("Precedent methodology", note);
     for (const range of precedents.implied) {
       const applied = range.method === "premium" ? percent(range.applied.mid, 0) : multiple(range.applied.mid);
-      add("Deals' median " + range.label, applied, model(`The median ${range.label} across the deals entered. See the Precedents tab.`));
+      add("Deals' median " + range.label, applied, model(`The median ${range.label} across ${precedents.statistics[range.method]?.count} eligible observations. See the Precedents tab.`));
       add(
         "Value per share on deals' " + range.label + ", lower to upper quartile",
         perShare(range.low) + " to " + perShare(range.high),

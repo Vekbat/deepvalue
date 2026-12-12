@@ -49,7 +49,7 @@ async function build() {
   };
   await addReferenceInputs(hash);
   const key = hash
-    .update(JSON.stringify(["terminal-v2", dates, catalog, reconciliations]))
+    .update(JSON.stringify(["terminal-v3", dates, catalog, reconciliations]))
     .digest("hex")
     .slice(0, 16);
   return { rows, ...dates, key };
@@ -80,10 +80,10 @@ export async function research(ticker: string) {
     industry: identity.sicDescription,
     exchange: identity.exchange,
     priceDate: quote?.asOf ?? null,
-    adjustedEbitda: savedMultiples(ticker)?.ebitda ?? null,
+    adjustedEbitda: loaded.kind === "operating" && !loaded.data.lens?.withheld ? savedMultiples(ticker)?.ebitda ?? null : null,
     filings,
   };
-  if (loaded.kind !== "operating") return { ...base, peers: null };
+  if (loaded.kind !== "operating" || loaded.data.lens?.withheld) return { ...base, peers: null };
   const { defaults, peerSeed } = loaded.data;
   const subject = peerFigures(
     adjustedFinancials(toHistoricalFinancials(company), defaults.ebitdaAdjustments),
@@ -95,7 +95,9 @@ export async function research(ticker: string) {
     subjectFigures(beforeStockComp(subject, !!defaults.ebitdaBeforeStockComp), defaults.investmentsAsCash),
     defaults.investmentsAsCash,
   );
-  const note = (notes as Record<string, { note?: string }>)[ticker]?.note ?? null;
+  const note = [ (notes as Record<string, { note?: string }>)[ticker]?.note,
+    ...loaded.data.notes.filter(line => line.includes(" excluded from peers. "))
+  ].filter(Boolean).join(" ") || null;
   const sets = [null, ...defaults.peers].map((excluded) => {
     const view = compsFor(
       subject,

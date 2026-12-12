@@ -270,6 +270,7 @@ export const DCF_ROW = {
   checkSection: 94,
   appValue: 95,
   difference: 96,
+  strategicInvestments: 99,
 } as const;
 
 const C = columnLetter(VALUE_COLUMN);
@@ -444,7 +445,7 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[]): Sh
     perYear(R.daAmount, "Less: depreciation and amortization", (column) => `${column}${R.revenue}*${column}${R.da}`, money);
   }
   perYear(R.ebit, "EBIT", (column) => `${column}${R.ebitda}-${column}${R.daAmount}`, { ...money, bold: true, ruleAbove: true });
-  perYear(R.taxes, "Less: taxes on EBIT", (column) => `${column}${R.ebit}*$${C}$${R.tax}`, money);
+  perYear(R.taxes, "Less: taxes on EBIT", (column) => `MAX(0,${column}${R.ebit})*$${C}$${R.tax}`, money);
   perYear(R.nopat, "Net operating profit after tax", (column) => `${column}${R.ebit}-${column}${R.taxes}`, money);
   perYear(R.capexAmount, "Less: capital expenditure", (column) => `${column}${R.revenue}*${column}${R.capex}`, money);
   perYear(R.changeInWorkingCapital, "Less: increase in working capital", (column, i) => `(${column}${R.revenue}-${previous(i, R.revenue)})*${column}${R.nwc}`, money);
@@ -572,6 +573,10 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[]): Sh
     FORMAT.millions,
   );
   single(R.equityInvestments, "Plus: equity-method stakes", settings.equityInvestments, FORMAT.millions);
+  if (settings.strategicInvestments !== undefined) {
+    section(sheet, R.strategicInvestments - 1, "Noncash investments in the equity bridge", VALUE_COLUMN);
+    single(R.strategicInvestments, "Plus: strategic investments (estimate)", settings.strategicInvestments, FORMAT.millions);
+  }
   single(R.pensionDeficit, "Less: pension deficit", settings.pensionDeficit, FORMAT.millions);
   single(
     R.leaseLiabilities,
@@ -582,7 +587,7 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[]): Sh
   computed(
     R.equityValue,
     "Equity value",
-    `${C}${R.enterpriseValue}-${C}${R.netDebt}-${C}${R.minorityInterest}-${C}${R.preferredEquity}+${C}${R.otherAdjustments}+${C}${R.equityInvestments}-${C}${R.pensionDeficit}-${C}${R.leaseLiabilities}`,
+    `${C}${R.enterpriseValue}-${C}${R.netDebt}-${C}${R.minorityInterest}-${C}${R.preferredEquity}+${C}${R.otherAdjustments}+${C}${R.equityInvestments}${settings.strategicInvestments !== undefined ? `+${C}${R.strategicInvestments}` : ""}-${C}${R.pensionDeficit}-${C}${R.leaseLiabilities}`,
     FORMAT.millions,
     true,
   );
@@ -737,7 +742,10 @@ function buildLbo(input: WorkbookInput): SheetModel {
     setValue(sheet, `B${row}`, sponsor.atMinimumReturn, { role: "model", numFmt: FORMAT.perShare() });
     row += 1;
     label(sheet, row, `What a sponsor could pay per share for a ${SPONSOR_RETURN_BAND.demanding * 100}% yearly return`);
-    setValue(sheet, `B${row}`, sponsor.atDemandingReturn, { role: "model", numFmt: FORMAT.perShare() });
+    setValue(sheet, `B${row}`, sponsor.atDemandingReturn ?? "N/M", { role: sponsor.atDemandingReturn === null ? "missing" : "model", numFmt: FORMAT.perShare() });
+  }
+  for (const note of [sponsor.reason, sponsor.demandingReason, sponsor.tooLarge, ...(active.ok ? active.output.diagnostics.warnings : [])]) {
+    if (note) setValue(sheet, `A${++row}`, note, { role: "note", wrap: true });
   }
   return sheet;
 }
@@ -879,7 +887,7 @@ function buildComps(input: WorkbookInput, headline: Headline): SheetModel {
 
 function buildPrecedents(input: WorkbookInput): SheetModel {
   const { precedents, subject, inputs } = input;
-  const sheet = createSheet(SHEET.precedents, [46, 15, 13, 13, 13, 13, 13]);
+  const sheet = createSheet(SHEET.precedents, [48, 16, 28, 16, 16, 14, 16, 16, 14, 18, 20, 48, 48]);
   sheet.frozen = { rows: 0, columns: 1 };
   const sample = inputs.deals.some((deal) => deal.sample);
   title(
@@ -887,7 +895,7 @@ function buildPrecedents(input: WorkbookInput): SheetModel {
     `Precedent transactions: ${subject.name}`,
     sample
       ? "SAMPLE DEALS: invented illustrations, not real transactions. They show how the method works and say nothing about this company."
-      : `${dollarsBeside(subject.name)}. Values as the app computed them from the deals entered.`,
+      : `${dollarsBeside(subject.name)}. Announcement terms for completed library acquisitions and any separate analyst entries.`,
   );
 
   let row = 4;
@@ -905,12 +913,27 @@ function buildPrecedents(input: WorkbookInput): SheetModel {
   row += 1;
   if (inputs.deals.length > 0) {
     const table = dealTable(precedents, noEdit);
-    const byId = new Map(inputs.deals.map((deal) => [deal.id, deal]));
+    const byId = new Map(precedents.deals.map((deal) => [deal.id, deal]));
     writeTable(sheet, row, "Deals", "$ in millions", {
-      columns: table.columns,
+      columns: [
+        ...table.columns,
+        { key: "event", label: "Outcome date" },
+        { key: "evidence", label: "Outcome source" },
+        { key: "terms", label: "Terms and sources" },
+      ],
       rows: table.rows.map((entry) => {
         const deal = byId.get(entry.key);
-        return deal ? { ...entry, label: `${deal.target} / ${deal.acquirer}${deal.announced ? `, ${deal.announced}` : ""}` } : entry;
+        if (!deal || !entry.cells) return entry;
+        const event = deal.outcome;
+        const evidence = (text?: string): SheetCell => ({
+          text: text ?? "—", value: null, kind: "number", source: { kind: "entry", note: text ?? "Unavailable" },
+        });
+        return { ...entry, cells: [
+          ...entry.cells,
+          evidence(event?.date ? `${event.reported ? "By " : ""}${event.date}` : undefined),
+          evidence(event?.source),
+          evidence(deal.source),
+        ] };
       }),
     });
   }
@@ -993,7 +1016,7 @@ function buildCover(input: WorkbookInput, headline: Headline): SheetModel {
   label(sheet, row, `What a sponsor could pay for a ${SPONSOR_RETURN_BAND.demanding * 100}% yearly return`);
   VALUATION_CASES.forEach((c, i) => {
     const price = results.sponsorPrice[c];
-    setValue(sheet, address(i + 2, row), price.reason === null ? price.atDemandingReturn : "—", { role: price.reason === null ? "model" : "missing", numFmt: FORMAT.perShare(), align: "right" });
+    setValue(sheet, address(i + 2, row), price.atDemandingReturn ?? "—", { role: price.atDemandingReturn === null ? "missing" : "model", numFmt: FORMAT.perShare(), align: "right" });
   });
   row += 1;
   label(sheet, row, "Buyout return to the sponsor, on the deal terms in the LBO sheet");
@@ -1094,6 +1117,8 @@ function buildNotes(input: WorkbookInput): SheetModel {
 
   const things = [
     ...company.warnings.filter((warning) => !warning.code.endsWith("-not-possible")).map((warning) => warning.message),
+    ...(input.inputs.dcf.strategicBasis ? [input.inputs.dcf.shareBasis] : []),
+    ...(input.defaults.deal.sizingNote ? [input.defaults.deal.sizingNote] : []),
     ...input.notes,
   ];
   section(sheet, row, "What to know about this company's data", 4);

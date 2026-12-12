@@ -167,20 +167,20 @@ export interface BenchmarkGroup {
  * The peer groups (runbook section 9). Utilities are the covered electric and multi-utilities less the two
  * independent power producers (CEG, VST), whose earnings follow power prices, not a regulated return as BHE's do.
  */
-/** The peer figure a manager saves (1) while an insurer it owns is valued at nothing (KKR's Global Atlantic); absent otherwise. */
+/** The peer figure a manager saves (1) while an insurer it owns is excluded (KKR's Global Atlantic); absent otherwise. */
 export const OWNED_INSURER_AT_NOTHING = "ownedInsurerAtNothing";
 
 /**
  * What a manager's price-implied FRE multiple carries beyond its fee business, because the parts value something at less
  * than the market does: shown beside the figure wherever it is read. KKR's is an upper bound while Global Atlantic is valued
- * at nothing (its own implied multiple is labelled so on its page).
+ * on a partial basis.
  */
 export const IMPLIED_MULTIPLE_CAVEATS: Record<string, string> = {
   BX: "includes its recurring carry: the realized-carry part is off by default, so the price's value for that stream is in the fee multiple",
   APO:
     "includes Athene's premium over book: the figure was saved with Athene valued at book, the fallback while fewer than three life insurers were saved, " +
     "so whatever the price pays for Athene above book is in it",
-  KKR: "an upper bound: its price includes Global Atlantic, valued at nothing here, so the fee multiple carries Global Atlantic's value",
+  KKR: "an upper bound: its price includes Global Atlantic, excluded here, so the fee multiple carries Global Atlantic's value",
 };
 
 /** The saved figure that records the multiple an owned insurer was valued at when a manager's implied FRE multiple was saved. */
@@ -218,7 +218,7 @@ export const BENCHMARK_GROUPS: Record<BenchmarkId, BenchmarkGroup> = {
     leaveOutWhere: {
       figure: OWNED_INSURER_AT_NOTHING,
       why: (ticker) =>
-        `${ticker} is left out until its owned insurer is valued: its price includes the insurer, which its parts value at nothing, so its implied FRE multiple carries the insurer's value and is an upper bound on its own`,
+        `${ticker} is left out until its owned insurer is valued: its price includes the insurer, which its subtotal excludes, so its implied FRE multiple carries the insurer's value and is an upper bound on its own`,
     },
     caveats: IMPLIED_MULTIPLE_CAVEATS,
     caveatOf: savedCaveat,
@@ -352,6 +352,7 @@ export function readBenchmark(id: BenchmarkId, context: KindContext | null): Ben
   const leftOut: BenchmarkReading["leftOut"] = [];
   const self = (context?.ticker ?? "").toUpperCase().replace(".", "-");
   const figureOf = (ticker: string): number | null => {
+    if (group.figure === "evEbitda" && reference?.benchmarks?.[ticker]?.exclusion) return null;
     const saved = reference?.benchmarks?.[ticker]?.figures[group.figure] ?? reference?.peerFigures?.[ticker]?.figures[group.figure] ?? null;
     return typeof saved === "number" && Number.isFinite(saved) && saved > 0 ? saved : null;
   };
@@ -365,6 +366,10 @@ export function readBenchmark(id: BenchmarkId, context: KindContext | null): Ben
     if (group.leaveOut && ticker === self) continue;
     const benchmark = reference?.benchmarks?.[ticker];
     const peer = reference?.peerFigures?.[ticker];
+    if (group.figure === "evEbitda" && benchmark?.exclusion) {
+      leftOut.push({ ticker, why: `${ticker} is left out. ${benchmark.exclusion.replace(/\.$/, "")}` });
+      continue;
+    }
     if (group.leaveOutWhere && (benchmark?.figures[group.leaveOutWhere.figure] ?? peer?.figures[group.leaveOutWhere.figure])) {
       leftOut.push({ ticker, why: group.leaveOutWhere.why(ticker) });
       continue;
@@ -953,11 +958,11 @@ const ownedInsurerName = (plan: PartsPlan): string | null => {
 export const insurerName = (label: string): string => /\(([^)]+)\)/.exec(label)?.[1] ?? label;
 
 /**
- * The owned insurers left out of the sum because nothing states their book (KKR's Global Atlantic), with what the
+ * The owned insurers left out of the sum because their comparable book is unresolved (KKR's Global Atlantic), with what the
  * filings say about their size: the company's own book value, which includes its net investment in them (a text
  * figure), and their segment's earnings. Never a floor: the rest of the sum is not a lower bound.
  */
-export function excludedInsurers(plan: PartsPlan, ticker: string, included: (id: string) => boolean): { name: string; note: string }[] {
+export function excludedInsurers(plan: PartsPlan, ticker: string, included: (id: string) => boolean): PartsResults["excluded"] {
   return plan.parts
     .filter((p) => p.role === "ownedInsurer" && !p.metric && !included(p.id))
     .map((p) => {
@@ -972,7 +977,7 @@ export function excludedInsurers(plan: PartsPlan, ticker: string, included: (id:
       ].filter(Boolean);
       return {
         name,
-        note: `The value excludes ${name}, valued at nothing: ${ticker}'s filings state no book value for it, so it is left out of the sum rather than estimated. The sum is not a floor (${name} is worth more than nothing; other parts may be worth less than shown). Until it is valued, ${ticker}'s own price-implied FRE multiple, which carries ${name}'s value, is left out of the other managers' medians.${sizes.length ? ` For its size: ${sizes.join("; ")}.` : ""}`,
+        note: `The subtotal excludes ${name}. Its book value on the life peers' basis is unresolved, so the full valuation and price comparison are withheld. ${ticker}'s implied FRE multiple carries the insurer's value and is excluded from other managers' medians.${sizes.length ? ` For scale, ${sizes.join("; ")}.` : ""}`,
       };
     });
 }
@@ -1021,9 +1026,9 @@ export function partDefault(plan: PartPlan, context: KindContext | null, extra: 
     settings.multiple = 1;
   }
   if (plan.role === "ownedInsurer" && !plan.metric) {
-    // Nothing to value it on (KKR's Global Atlantic): shown, left out of the sum, valued at nothing, and the headline says so.
+    // No comparable book for the owned insurer. Display its exclusion and withhold the headline.
     settings.included = false;
-    note += ` Left out of the sum, valued at nothing: the value excludes ${insurerName(plan.label)}.`;
+    note += ` The subtotal excludes ${insurerName(plan.label)} until its book is reconciled on the peer basis.`;
   }
   if (plan.role === "underwriting" || plan.role === "realizedCarry") {
     settings.included = false;
@@ -1254,7 +1259,7 @@ function crossCheckOf(ticker: string, family: PartsFamily, own: PartsOwnFigures,
       : null;
     const life = readBenchmark("lifeInsurers", context).multiple;
     const athene = life !== null ? `the life insurers' median P/B ex-AOCI, ${times(life)}` : "book, 1.00x, the fallback";
-    const footing = carried.length === 2 ? ` KKR's Global Atlantic is valued at nothing in KKR's sum while APO's Athene is valued at ${athene}, so the two are not like for like.` : "";
+    const footing = carried.length === 2 ? ` KKR's Global Atlantic is excluded from KKR's subtotal while APO's Athene is valued at ${athene}, so the two are not like for like.` : "";
     const insurersNote = insurers ? `${insurers}${footing}` : null;
     if (fre) {
       const note = `The other managers' price to fee-related earnings, lower to upper quartile of ${fre.statistics.count}.`;
@@ -1312,7 +1317,7 @@ export interface PartsPriceImplied {
 
 /**
  * The caveat on a manager's own implied fee multiple, where it holds on the settings in use: KKR's while an owned insurer
- * is valued at nothing, Apollo's for any premium the price pays for Athene over the multiple it is valued on, Blackstone's while
+ * is excluded, Apollo's for any premium the price pays for Athene over the multiple it is valued on, Blackstone's while
  * its realized carry is not counted.
  */
 export function impliedCaveat(ticker: string, valuation: PartsResult<FigureSource>): string | null {
@@ -1391,8 +1396,8 @@ export interface PartsResults {
   feeLbo: PartsFeeLbo | null;
   /** What the share price implies for the lead setting; null without a price, a share count or a part it moves. */
   priceImplied: PartsPriceImplied | null;
-  /** Owned insurers left out of the sum, valued at nothing, because no filing states their book; with what states their size. */
-  excluded: { name: string; note: string }[];
+  /** Owned insurers left out of the sum, pending reconciliation; with what states their size. */
+  excluded: { name: string; note: string; supplement?: { detail: string; url: string } }[];
   /** The investments valued, bridged to the segment figure the filing states for them (KKR); null where it states none. */
   investmentsBridge: (InvestmentsBridge & { takeOut: InvestmentsTakeOut | null }) | null;
   headline: KindHeadline;
@@ -1526,6 +1531,9 @@ function lowerQuartileValue(
   return { multiple, perShare: at.bridge.perShare, inUse: valuation.bridge.perShare };
 }
 
+/** Underwriting and realized carry are optional cases, excluded even in the complete model. */
+export const requiredPart = (role: PartRole): boolean => role !== "underwriting" && role !== "realizedCarry";
+
 function evaluateParts(company: CompanyFinancials, quote: MarketQuote | null, settings: PartsSettings, context: KindContext): PartsResults {
   const ticker = context.ticker || company.identity.ticker;
   const plan = partsPlan(company, settings.family);
@@ -1549,6 +1557,18 @@ function evaluateParts(company: CompanyFinancials, quote: MarketQuote | null, se
   const reconciliation = { sumOfSegments, segmentTotal, reconciledTo, gap: sumOfSegments !== null && segmentTotal ? sumOfSegments - segmentTotal.value : null };
 
   const excluded = excludedInsurers(plan, ticker, (id) => valuation.parts.find((p) => p.id === id)?.included !== false);
+  // KKR's Q3 earnings supplement reconciles a non-GAAP book. The adjustments
+  // go beyond AOCI. Never feed it to a P/B ex-AOCI pool without a bridge.
+  if (ticker.toUpperCase() === "KKR" && plan.latest?.date === "2026-09-30" && (!quote || quote.asOf >= "2026-11-09")) {
+    const insurance = excluded.find((x) => x.name === "Global Atlantic");
+    if (insurance) {
+      insurance.supplement = {
+        url: "https://www.sec.gov/Archives/edgar/data/1404912/000140491226000030/q326earningsrelease_vf.htm",
+        detail: "KKR reports Global Atlantic book of $11,984.661m at September 30, 2026 (non-GAAP). Common equity less other net assets plus insurance and loan adjustments, in $m, gives 27,715.202 − 22,228.313 + 6,447.470 + 50.302. Reconcile these adjustments and the investment and cash balances before applying a peer multiple.",
+      };
+      insurance.note += ` ${insurance.supplement.detail} KKR Q3 results, November 9, 2026, Exhibit 99.1, Global Atlantic Book Value reconciliation. ${insurance.supplement.url}`;
+    }
+  }
   notes.push(...excluded.map((x) => x.note));
   const bridge = plan.statement ? investmentsBridge(ticker, plan.statement) : null;
   const takeOut = bridge && !bridge.ties ? unsplitTakeOut(bridge, valuation) : null;
@@ -1572,8 +1592,10 @@ function evaluateParts(company: CompanyFinancials, quote: MarketQuote | null, se
       notes.push(`At the ${pm.reading.group.label.toLowerCase()}' lower quartile, ${times(lq.multiple)}, ${part} would give ${perShare(lq.perShare)} a share, against ${perShare(lq.inUse)} on the multiple in use (beside the median, not used).`);
     }
   }
-  const excludedText = excluded.length ? `, excludes ${excluded.map((x) => x.name).join(" and ")} (valued at nothing)` : "";
-  const unvaluedText = `${excludedText}${valuation.complete ? "" : ` (leaves out ${valuation.unvalued.join(", ")})`}`;
+  const omitted = plan.parts.filter((p) => p.metric && requiredPart(p.role) && valuation.parts.some((v) => v.id === p.id && !v.included));
+  const missing = [...excluded.map((x) => x.name), ...valuation.unvalued, ...omitted.map((p) => p.label)];
+  const partial = missing.length > 0 || bridge?.ties === false;
+  const reason = [missing.length ? `excluding ${missing.join(", ")}` : "", bridge?.ties === false ? "unreconciled investments" : ""].filter(Boolean).join(", ");
   return {
     ticker,
     family: settings.family,
@@ -1596,10 +1618,12 @@ function evaluateParts(company: CompanyFinancials, quote: MarketQuote | null, se
     crossCheck: crossCheckOf(ticker, settings.family, own, price, context, ownedInsurerName(plan)),
     own,
     feeLbo: settings.feeLbo ? feeLboOf(plan, settings.feeLbo, valuation) : null,
-    priceImplied: withCaveat(priceImpliedOf(plan, valuation, price), ticker, valuation),
+    priceImplied: partial ? null : withCaveat(priceImpliedOf(plan, valuation, price), ticker, valuation),
     excluded,
     investmentsBridge: bridge ? { ...bridge, takeOut } : null,
-    headline: { perShare: valuation.bridge.perShare, method: `Sum of the parts${unvaluedText}`, short: "Sum of the parts", low: range.low, high: range.high },
+    headline: partial
+      ? { perShare: null, method: `Partial sum (${reason})`, short: "Partial sum", low: null, high: null }
+      : { perShare: valuation.bridge.perShare, method: "Sum of the parts", short: "Sum of the parts", low: range.low, high: range.high },
     notes,
   };
 }
@@ -1656,7 +1680,7 @@ function partsFootballRows(results: PartsResults, context: KindContext, quote: M
   }
   const lbo = results.feeLbo;
   const shares = results.valuation.bridge.shares;
-  if (lbo?.input && lbo.result?.ok && finite(lbo.perShareAtTarget) && shares) {
+  if (finite(mid) && lbo?.input && lbo.result?.ok && finite(lbo.perShareAtTarget) && shares) {
     // The fee business bought at the price a return 5 points either side of the target allows.
     const base = lbo.result.affordableEnterpriseValue;
     const at = (target: number): number | null => {
@@ -1737,8 +1761,8 @@ function partsOutputChecks(results: PartsResults, quote: MarketQuote | null): Ki
   const valuedCount = valuation.parts.filter((p) => p.included && p.value !== null).length;
   checks.push({
     id: "partsValued",
-    ok: valuation.complete && valuedCount > 0,
-    message: !valuation.complete ? `Not valued: ${valuation.unvalued.join(", ")}.` : valuedCount ? `Every part is valued (${valuedCount}).` : "There are no parts: the segment lines are not filed.",
+    ok: valuation.complete && results.headline.short !== "Partial sum" && valuedCount > 0,
+    message: !valuation.complete ? `Not valued: ${valuation.unvalued.join(", ")}.` : results.headline.short === "Partial sum" ? `${results.headline.method}.` : valuedCount ? `Every part is valued (${valuedCount}).` : "There are no parts: the segment lines are not filed.",
   });
   const { sumOfSegments, segmentTotal, gap } = results.reconciliation;
   if (sumOfSegments !== null && segmentTotal) {
@@ -1768,12 +1792,12 @@ function partsMemoFacts(results: PartsResults): KindMemoFact[] {
     {
       group: "Valuation",
       label: "Value per share",
-      value: `${perShare(results.headline.perShare)} (${perShare(results.headline.low)} to ${perShare(results.headline.high)})`,
+      value: results.headline.perShare === null ? "Withheld" : `${perShare(results.headline.perShare)} (${perShare(results.headline.low)} to ${perShare(results.headline.high)})`,
       source: model("(Sum of the parts − corporate debt − preferred − noncontrolling interests + corporate cash) ÷ shares"),
     },
     { group: "Valuation", label: "Sum of the parts", value: money(b.sumOfParts), source: model(b.steps[0]!.formula) },
     { group: "Valuation", label: "Equity value", value: money(b.equityValue), source: model("Sum of the parts − corporate debt − preferred − noncontrolling interests + corporate cash") },
-    ...results.excluded.map((x): KindMemoFact => ({ group: "Valuation", label: `Excludes ${x.name}`, value: "Valued at nothing", source: model(x.note) })),
+    ...results.excluded.map((x): KindMemoFact => ({ group: "Valuation", label: `Excludes ${x.name}`, value: "Basis unresolved", source: model(x.note) })),
   ];
   for (const part of valuation.parts) {
     if (!part.included) continue;

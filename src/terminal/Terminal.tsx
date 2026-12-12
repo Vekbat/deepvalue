@@ -290,7 +290,7 @@ export function Terminal({ data }: { data: Snapshot }) {
       ],
       [
         "Frozen USD results · " + key,
-        "Saved close " + date + " · Treasury " + data.treasury + " · Latest beta end " + data.beta,
+        "Saved close " + date + " · Treasury " + data.treasury + " · Latest beta week starts " + data.beta,
         "Percent columns use percentage points, multiples in turns. Missing fields are blank.",
         "Saved base cases. No personal overrides. SEC EDGAR and saved prices.",
         JSON.stringify(f),
@@ -386,8 +386,9 @@ export function Terminal({ data }: { data: Snapshot }) {
       {edit === "about" && (
         <div className="dv-message">
           Saved market rows {key} · SEC EDGAR · Close {date} · Index {data.membership} · Treasury {data.treasury} ·
-          Latest beta window {data.beta}. {data.lateBetas} of {data.betaCount} weekly betas end after the close. Mixed
+          Latest beta week starts {data.beta}. Only closed weeks and months enter the model. {data.lateBetas} of {data.betaCount} weekly labels fall after the close. Mixed
           dates. This view cannot be used as a point-in-time backtest. Commands use local rules.{" "}
+          <a href="/valuation-changes-2026-12-12.csv" download>Valuation changes · Dec 12 CSV</a> ·{" "}
           <a href="/api/terminal?symbols=APD,PPG">Data API ↗</a> ·{" "}
           <a href="/excel/manifest.xml" download>
             Excel pilot manifest

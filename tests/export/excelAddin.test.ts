@@ -66,7 +66,7 @@ describe("Office.js shared runtime with a fixture host", () => {
     // Saved MSFT cash flow tag msft:DepreciationAmortizationAndOther includes "other".
     expect(margin).toBeCloseTo((128528 + 29433) / 281724, 10);
     // The saved monitor publishes multiples to two decimals, within 0.005 turns.
-    expect(ev).toBeCloseTo((310.55 * 222.693409 + 17457.5666667) / 4697.1, 2);
+    expect(ev).toBeCloseTo((310.55 * 222.693409 + 13841.9) / 4697.1, 2);
     expect((grid as unknown[][]).find(r => r[0] === "APD")?.[1]).toBe(310.55);
     expect(history).toMatchObject({ code: "#N/A" });
     expect(stale).toMatchObject({ code: "#N/A" });

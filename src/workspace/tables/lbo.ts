@@ -62,7 +62,7 @@ export function lboSummaryRows(results: WorkspaceResults): { columns: SheetColum
     rows: [
       row("entryEv", "Enterprise value at entry", (o) => dollars(o.entryValuation.entryEnterpriseValue, "Offer price × diluted shares + net debt and other claims, or the entry multiple × last-twelve-months EBITDA.")),
       row("entryMultiple", "Entry EV / EBITDA", (o) => model(o.entryValuation.entryMultiple, "multiple", "Enterprise value at entry ÷ last-twelve-months EBITDA."), "ratio"),
-      row("equity", "Sponsor equity invested", (o) => dollars(o.returns.sponsorEquityInvested, "Total uses of funds − debt raised − management rollover.")),
+      row("equity", "Sponsor equity invested", (o) => dollars(o.returns.sponsorEquityInvested, "Total uses of funds − debt raised − management rollover + sponsor contributions to cover shortfalls before the exit year.")),
       row("exitEbitda", "EBITDA in the exit year", (o) => dollars(o.exitAnalysis.exitEbitda, "Projected EBITDA in the year of exit.")),
       row("exitMultiple", "Exit EV / EBITDA", (o) => model(o.exitAnalysis.exitMultiple, "multiple", "The exit multiple assumption. The downside case is one turn lower and the upside one turn higher."), "ratio"),
       row("exitEv", "Enterprise value at exit", (o) => dollars(o.exitAnalysis.exitEnterpriseValue, "Exit-year EBITDA × exit multiple.")),
@@ -86,9 +86,10 @@ export function sponsorPriceRows(results: WorkspaceResults): SheetRow[] {
     VALUATION_CASES.map((c): SheetCell => {
       const price = results.sponsorPrice[c];
       const formula = `The price per share at which the buyout returns ${percent(target, 0)} a year to the sponsor, found by repricing the offer with the debt raised and the exit terms unchanged.`;
-      return price.reason === null
+      const reason = price.reason ?? (pick === "atDemandingReturn" ? price.demandingReason : null);
+      return !reason
         ? model(price[pick], "perShare", price.tooLarge ? `${formula} ${price.tooLarge}` : formula)
-        : { value: null, kind: "perShare", source: { kind: "missing", reason: price.reason } };
+        : { value: null, kind: "perShare", source: { kind: "missing", reason } };
     });
   return [
     { key: "section-pay", label: "What a sponsor could pay, per share" },
@@ -161,22 +162,22 @@ export function dealRows(
     rows: [
       { key: "section-entry", label: "Entry" },
       ...pricing,
-      { key: "enterpriseValue", label: "Enterprise value at entry", style: "total", cells: [dollars(enterpriseValue, byPremium ? "Offer price × diluted shares + net debt + noncontrolling interests, preferred stock and pension deficit, less equity-method stakes, as in the DCF's equity bridge." : "Entry multiple × last-twelve-months EBITDA.")] },
+      { key: "enterpriseValue", label: "Enterprise value at entry", style: "total", cells: [dollars(enterpriseValue, byPremium ? "Offer price × diluted shares + net debt and continuing claims, less equity-method stakes and separately valued strategic holdings, as in the DCF equity bridge." : "Entry multiple × last-twelve-months EBITDA.")] },
       ...(Math.abs(entry.otherClaims) > 0.5e6
-        ? [{ key: "otherClaims", label: "Claims that stay in place", cells: [dollars(entry.otherClaims, `Noncontrolling interests, preferred stock and the pension deficit, less equity-method stakes, from the DCF's equity bridge. The buyer does not pay them off: they are taken off the equity price at entry and off the sale proceeds at exit.${(inputs.dcf.minorityProfit ?? 0) > 0 ? ` Each year the noncontrolling interests are paid their share of profit, ${(inputs.dcf.minorityProfit ?? 0).toLocaleString("en-US", { maximumFractionDigits: 0 })} million, out of the buyout's cash flow.` : ""}`)] }]
+        ? [{ key: "otherClaims", label: "Claims that stay in place", cells: [dollars(entry.otherClaims, `The DCF equity bridge includes noncontrolling interests, preferred stock, pension deficits and any selected lease liabilities, less equity-method stakes and separately valued strategic holdings. These net claims reduce the equity price at entry and sale proceeds at exit.${(inputs.dcf.minorityProfit ?? 0) > 0 ? ` The model also assumes annual minority distributions of ${(inputs.dcf.minorityProfit ?? 0).toLocaleString("en-US", { maximumFractionDigits: 1 })} million, based on estimated minority earnings.` : ""}`)] }]
         : []),
       { key: "ltmEbitda", label: "Last-twelve-months EBITDA", cells: [dollars(entry.ltmEbitda, "From the company's filings; see the Financials tab.")] },
       row({ field: "feesPct", label: "Transaction fees, % of enterprise value", kind: "percent", min: 0, max: 0.2, basis: "Starting value: 2%, for advisers, lawyers and accountants." }),
       row({ field: "financingFeesPct", label: "Financing fees, % of debt raised", kind: "percent", decimals: 2, min: 0, max: 0.1, basis: "Starting value: 2.5%, a typical arrangement fee and original issue discount on buyout debt." }),
       row({ field: "managementRolloverPct", label: "Management rollover, % of equity", kind: "percent", min: 0, max: 0.9, basis: "Starting value: none." }),
-      row({ field: "minimumCash", label: "Minimum cash kept", kind: "millions", inDollars: true, min: 0, max: 1e6, basis: "Starting value: 2% of last-twelve-months revenue, about what a business needs to run. Cash below this is not used to repay debt early." }),
+      row({ field: "minimumCash", label: "Cash reserve for early repayments", kind: "millions", inDollars: true, min: 0, max: 1e6, basis: "The reserve starts at 2% of trailing revenue. Cash below this amount is protected from voluntary repayments. Operating deficits and mandatory debt service can still draw it down." }),
       { key: "section-exit", label: "Exit" },
       row({ field: "exitYear", label: "Exit year", kind: "number", min: 1, max: inputs.shared.projectionYears, basis: "Starting value: year 5." }),
       row({ field: "exitMultiple", label: "Exit EV / EBITDA", kind: "multiple", min: 1, max: 60, basis: defaults.deal.exitNote ?? "Starting value: the same multiple as at entry, so returns do not depend on a re-rating." }),
       row({ field: "exitCostsPct", label: "Costs of sale, % of enterprise value", kind: "percent", min: 0, max: 0.2, basis: "Starting value: 2%." }),
       row({ field: "managementDilutionPct", label: "Management incentive pool, % of equity", kind: "percent", min: 0, max: 0.5, basis: "Starting value: none." }),
       { key: "section-tax", label: "Tax" },
-      row({ field: "interestDeductionCap", label: "Interest deductible, most as % of EBITDA", kind: "percent", min: 0, max: 1, basis: "Starting value: 30%, the limit under the US rule (section 163(j)) and the UK and EU interest limits. Interest above it is paid but earns no tax relief, and is not carried forward here." }),
+      row({ field: "interestDeductionCap", label: "Interest deductible, most as % of EBITDA", kind: "percent", min: 0, max: 1, basis: "The model approximates deductible interest at up to 30% of EBITDA. It assumes no tax relief or carryforward for excess interest. Actual treatment depends on the borrower and jurisdiction." }),
     ],
   };
 }
@@ -306,14 +307,17 @@ export function lboProjectionRows(
       { key: "revenue", label: "Revenue", cells: perYear((i) => years[i]!.revenue, "Prior-year revenue × (1 + growth).") },
       { key: "ebitda", label: "EBITDA", style: "total", cells: perYear((i) => years[i]!.ebitda, "Revenue × EBITDA margin.") },
       { key: "interest", label: "Less: cash interest", cells: perYear((i) => waterfall[i]!.lessCashInterest, "Interest on each tranche's average balance, plus fees on the undrawn revolver.") },
-      { key: "taxes", label: "Less: cash taxes", cells: perYear((i) => waterfall[i]!.lessCashTaxes, "(EBITDA − D&A − interest) × tax rate, never below zero.") },
+      { key: "taxes", label: "Less: cash taxes", cells: perYear((i) => waterfall[i]!.lessCashTaxes, "(EBITDA − D&A − deductible interest) × tax rate, floored at zero. The interest deduction is subject to the deal's assumed cap.") },
       { key: "capex", label: "Less: capital expenditure", cells: perYear((i) => waterfall[i]!.lessCapex, "Revenue × capital expenditure as a share of revenue.") },
       { key: "nwc", label: "Less: increase in working capital", cells: perYear((i) => waterfall[i]!.lessChangeInNwc, "Change in revenue × working capital as a share of revenue growth.") },
       { key: "amortization", label: "Less: required debt repayment", cells: perYear((i) => waterfall[i]!.lessMandatoryAmortization, "Each tranche's scheduled repayment.") },
-      { key: "preSweep", label: "Cash flow before early repayment", style: "total", cells: perYear((i) => waterfall[i]!.preSweepCashFlow, "EBITDA less interest, taxes, capital expenditure, working capital and required repayment.") },
-      { key: "sweep", label: "Debt repaid early", cells: perYear((i) => waterfall[i]!.totalCashSweep, "Excess cash applied to debt, in order of each tranche's priority.") },
+      ...(waterfall.some((y) => y.lessClaimsPayout) ? [{ key: "claimsPayout", label: "Less: minority distributions", cells: perYear((i) => waterfall[i]!.lessClaimsPayout, "Assumes annual distributions equal to the noncontrolling interests’ estimated profit, held flat. These payments reduce cash available for debt service.") }] : []),
+      ...(waterfall.some((y) => y.lessManagementFee) ? [{ key: "managementFee", label: "Less: management fee", cells: perYear((i) => waterfall[i]!.lessManagementFee, "Annual management fee assumed in the deal terms.") }] : []),
+      { key: "preSweep", label: "Cash flow before early repayment", style: "total", cells: perYear((i) => waterfall[i]!.preSweepCashFlow, "EBITDA less interest, taxes, capital expenditure, working capital, required repayment, distributions to minority holders and fees.") },
+      { key: "sweep", label: "Other debt repaid early", cells: perYear((i) => waterfall[i]!.totalCashSweep - output.debtSchedule.reduce((sum, t) => sum + (t.trancheType === "revolver" ? t.years[i]!.cashSweepRepayment : 0), 0), "Excess cash applied to debt, excluding revolver repayments shown separately.") },
       { key: "revolver", label: "Revolver drawn / (repaid)", cells: perYear((i) => waterfall[i]!.revolverDrawOrRepayment, "Drawn to cover a cash shortfall; repaid first when cash allows.") },
-      { key: "cash", label: "Cash at year end", style: "total", cells: perYear((i) => waterfall[i]!.endingCashBalance, "Opening cash + cash flow before early repayment + revolver drawn − debt repaid early.") },
+      ...(waterfall.some((y) => y.liquidityShortfall > 1) ? [{ key: "shortfall", label: "Funding shortfall", cells: perYear((i) => waterfall[i]!.liquidityShortfall, "Unfunded cash needs are met by equity before exit and settled out of sale proceeds in the exit year. Later years are outside the holding period.") }] : []),
+      { key: "cash", label: "Cash at year end", style: "total", cells: perYear((i) => waterfall[i]!.endingCashBalance, "Opening cash + cash flow before early repayment + net revolver draw − other early repayments + shortfall funding.") },
       { key: "section-debt", label: "Debt at year end" },
       ...output.debtSchedule
         .filter((tranche) => tranche.years.some((year) => year.endingBalance !== 0 || year.beginningBalance !== 0))

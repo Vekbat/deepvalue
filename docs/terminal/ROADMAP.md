@@ -2,6 +2,8 @@
 
 **December 11 baseline** · Local implementation and release checks on `codex/terminal-astra`. The saved-data workflows are usable. Native add-in validation, live services and full institutional coverage remain open. These local checks preceded the GitHub push and Vercel release. No licensed feed purchase or paid inference.
 
+> The record below is historical. The [December 12 valuation revision](VALUATION-REVISION.md) supersedes its model figures and verification counts.
+
 ## Baseline and provenance
 
 - Original checkout at `061676e2b08ef5ff304ef1ac8dd50db901179001` retained its 43 tracked edits and one untracked export test. All 44 matched the preservation revision `9080c64` before the subsequent visual work. The isolated base was `03e4893a174b4cfd2fd31e346246ae0c499d4121` with tree `08ac7f86ccce93dd15184e64bd317c20541798bb`. The GitHub check found main at PR 10 merge `65ed67066f0dcbc936e53453281a4634424746db`. Compared the same 59 changed paths against that merge using patches and blob identifiers. The histories differ. No rebase or reset.

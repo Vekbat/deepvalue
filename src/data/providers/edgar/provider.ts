@@ -21,6 +21,7 @@ import {
   type CompanySearchResult,
   type FinancialsProvider,
 } from "../types";
+import { reconcileReviewedFilings } from "../../mapping/reviewedFilings";
 import { applySupplements, conceptsOf, TARGETS, type AppliedSupplement, type SupplementFiling } from "../../mapping/applySupplements";
 import {
   applyCashFlowStatement,
@@ -578,10 +579,8 @@ export class EdgarProvider implements FinancialsProvider {
     const stubs = SUCCESSOR_STUBS[match.cik];
     const joined = stubs ? joinStubs(withPredecessor, stubs).facts : withPredecessor;
     const { facts: recoveredFacts, recovered } = await this.recoverMisfiledFilings(match.cik, submissions, joined);
-    // A bank's, insurer's, REIT's or sum-of-the-parts company's latest 10-Qs that the SEC's company facts do not list
-    // at all (Citigroup's 2026 quarters) are read from the filings' own XBRL. Operating companies are not.
-    const unlisted =
-      !nonOperating ? { facts: recoveredFacts, filled: [], refused: [] } : await this.fillUnlistedFilings(match.cik, submissions, recoveredFacts, reverse);
+    // Check the latest annual filing even when company facts already include a subsequent quarter.
+    const unlisted = await this.fillUnlistedFilings(match.cik, submissions, recoveredFacts, reverse);
     const companyFacts = unlisted.facts;
     const supplemented = await this.supplement(supplementsFor(symbol), match.cik, submissions, companyFacts);
     const { applied } = supplemented;
@@ -660,7 +659,7 @@ export class EdgarProvider implements FinancialsProvider {
     if (financials.sector && LADDER_KINDS.includes(financials.sector.kind)) {
       financials.sector.maturityLadder = await this.readMaturityLadder(match.cik, submissions, financials);
     }
-    return financials;
+    return reconcileReviewedFilings(financials);
   }
 
   /**
@@ -797,7 +796,7 @@ export class EdgarProvider implements FinancialsProvider {
 
   /**
    * The company's own 10-Ks and 10-Qs that the SEC's company facts still do not list, for periods later than every
-   * filing they do list, read from each filing's XBRL instance. Kept only on the co-filer test (factsOfFiling):
+   * filing they do list or for a missing latest annual base, read from each filing's XBRL instance. Kept only on the co-filer test (factsOfFiling):
    * earnings per share, and 90% agreement with the company's own figures; or, for the company's filings since a
    * reverse acquisition, on its comparatives being the accounting acquirer's (agreesAsAccountingAcquirer).
    */
@@ -826,8 +825,10 @@ export class EdgarProvider implements FinancialsProvider {
     }));
     const latestIn = rows.filter((row) => PERIODIC_FORM.test(row.form) && have.has(row.accession)).reduce((a, row) => (row.period > a ? row.period : a), "");
     if (!latestIn) return { facts, filled, refused };
+    const latestAnnual = rows.filter(row => row.form === "10-K").reduce((end, row) => row.period > end ? row.period : end, "");
     const candidates = rows
-      .filter((row) => PERIODIC_FORM.test(row.form) && row.xbrl && !have.has(row.accession) && row.period > latestIn)
+      .filter((row) => PERIODIC_FORM.test(row.form) && row.xbrl && !have.has(row.accession) &&
+        (row.period > latestIn || (row.form === "10-K" && row.period === latestAnnual)))
       .sort((a, b) => a.period.localeCompare(b.period));
     const reader = new FilingInstanceReader(this.client);
     let merged = facts;

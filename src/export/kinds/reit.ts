@@ -114,6 +114,11 @@ export const NAV_ROW = {
   gridFirst: 43,
   /** The headline check, below the dividend discount (which starts at gridFirst + 5 and runs to its offset 16). */
   headlineCheck: 66,
+  peerCapRate: 73,
+  peerNav: 74,
+  peerMultiple: 75,
+  peerValue: 76,
+  sensitivityFirst: 79,
 } as const;
 
 const B = (row: number): string => `B${row}`;
@@ -210,6 +215,22 @@ export function buildNavSheet(input: ReitWorkbookInput): SheetModel {
   });
 
   buildDividendDiscount(sheet, input, R.gridFirst + growthSteps.length + 2);
+  const scenarios = results.capRateStart.scenarios;
+  if (scenarios?.length) {
+    section(sheet, R.sensitivityFirst - 1, "Thin peer sets · sensitivity only", 8);
+    setValue(sheet, `B${R.sensitivityFirst - 1}`, "Cap rate", { role: "section" });
+    setValue(sheet, `C${R.sensitivityFirst - 1}`, "NAV / share", { role: "section" });
+    scenarios.forEach((scenario, i) => {
+      const row = R.sensitivityFirst + i;
+      value(row, scenario.label, scenario.capRate, "derived", FORMAT.percent(2), `Median implied cap rate of ${scenario.tickers.join(", ")} at export. Excluded from the headline.`);
+      setFormula(sheet, `C${row}`, `IF(AND(${B(row)}>0,${B(R.sharesAndUnits)}>0,${B(R.capitalisedNoi)}>0),((${B(R.capitalisedNoi)}-${B(R.generalAndAdministrative)})/${B(row)}+${others})/${B(R.sharesAndUnits)},"—")`, { role: "model", numFmt: FORMAT.perShare });
+    });
+  }
+
+  section(sheet, R.peerCapRate - 1, "P/NAV cross-check · each property type at its conventional cap", 8);
+  value(R.peerCapRate, "Property type cap rate (assumption)", SUBTYPES[results.subtype].capRate, "model", FORMAT.percent(2), "Each saved peer uses its own property type’s conventional rate. Kept independent of the NAV assumption above.");
+  formula(R.peerNav, "NAV per share on the peer basis", `IF(AND(${B(R.peerCapRate)}>0,${B(R.sharesAndUnits)}>0,${B(R.capitalisedNoi)}>0),((${B(R.capitalisedNoi)}-${B(R.generalAndAdministrative)})/${B(R.peerCapRate)}+${others})/${B(R.sharesAndUnits)},"—")`, FORMAT.perShare);
+  formula(R.peerMultiple, "Price ÷ peer-basis NAV", `IF(AND(COUNT(${B(R.peerNav)})=1,${B(R.peerNav)}>0,${B(R.sharePrice)}>0),${B(R.sharePrice)}/${B(R.peerNav)},"—")`, FORMAT.multiple);
   return sheet;
 }
 
@@ -229,6 +250,8 @@ const DDM_FFO_ROW = NAV_ROW.gridFirst + 3 + 2 + DDM_OFFSET.ffoPerShare;
 function writeReitHeadlineCheck(sheet: SheetModel, input: ReitWorkbookInput, comps: Record<string, LiveMultipleCells>): void {
   const { settings } = input.results;
   const nav = B(NAV_ROW.navPerShare);
+  label(sheet, NAV_ROW.peerValue, "Value at median peer P/NAV");
+  setFormula(sheet, B(NAV_ROW.peerValue), comps.priceToNav!.perShare.mid, { role: "model", numFmt: FORMAT.perShare });
   const mid = (id: string, otherwise: string): string => (comps[id] ? `IF(${comps[id].gives},${comps[id].perShare.mid},${otherwise})` : otherwise);
   const tail = mid("priceToFfo", B(DDM_PER_SHARE_ROW));
   const navOr = SUBTYPES[settings.subtype].navApplies ? `IF(COUNT(${nav})=1,${nav},${tail})` : tail;
@@ -355,19 +378,21 @@ function buildComps(input: ReitWorkbookInput): { sheet: SheetModel; cells: Recor
   const perShare = writeLiveMultiples(
     sheet,
     ev.next,
-    "The peers' P/FFO and P/AFFO, live",
-    `Quartiles as the app takes them, of the peers with a positive multiple (at least ${MIN_PEERS}), applied to the REIT's own FFO and AFFO per share and unit.`,
+    "The peers' P/FFO, P/AFFO and P/NAV, live",
+    `Quartiles as the app takes them, of the peers with a positive multiple (at least ${MIN_PEERS}), applied to the REIT's FFO, AFFO and conventional NAV per share and unit.`,
     [
+      { key: "peerNav", label: "Conventional NAV per share and unit", formula: nav(NAV_ROW.peerNav), role: "model", numFmt: FORMAT.perShare, note: "Subject property type convention, matching the basis of the saved peer multiples" },
       { key: "ffo", label: "FFO per share and unit", formula: nav(DDM_FFO_ROW), role: "model", numFmt: FORMAT.perShare, note: "As the dividend discount reads it, on the Net asset value sheet" },
       { key: "affo", label: "AFFO per share and unit", value: valuation.perShare.affo, role: valuation.perShare.affoBasis === "reported" ? "reported" : "derived", numFmt: FORMAT.perShare, note: valuation.perShare.affoBasis === "reported" ? "As reported; REIT lines sheet" : "FFO less recurring capital spending, over shares and units; REIT lines sheet" },
     ],
     [
       { id: "priceToFfo", label: "P / FFO", decimals: 1, baseLabel: "FFO per share and unit", baseFormat: FORMAT.perShare, base: (c) => c.ffo, minimum: MIN_PEERS },
+      { id: "priceToNav", label: "P / NAV", decimals: 2, baseLabel: "Conventional NAV per share", baseFormat: FORMAT.perShare, base: (c) => c.peerNav, minimum: MIN_PEERS },
       { id: "priceToAffo", label: "P / AFFO", decimals: 1, baseLabel: "AFFO per share and unit", baseFormat: FORMAT.perShare, base: (c) => c.affo, minimum: MIN_PEERS },
     ],
     valuation.comps.peers.map((peer) => ({
       label: peerName(input, peer.ticker),
-      values: { priceToFfo: counted(peer.figures.priceToFfo), priceToAffo: counted(peer.figures.priceToAffo) },
+      values: { priceToNav: counted(peer.figures.priceToNav), priceToFfo: counted(peer.figures.priceToFfo), priceToAffo: counted(peer.figures.priceToAffo) },
       source: savedPriceWords(input.peerFigures?.[peer.ticker.toUpperCase()]),
     })),
   );

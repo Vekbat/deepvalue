@@ -63,7 +63,7 @@ export function AssumptionsExhibit({ scope }: { scope: AssumptionScope }) {
   const margin = table.rows.find((row) => row.key === "ebitdaMargin")?.cells?.[0]?.value ?? null;
   const title =
     firstGrowth !== null && lastGrowth !== null && margin !== null
-      ? `Revenue is projected to grow ${percent(firstGrowth)} next year, slowing to ${percent(lastGrowth)}, at a ${percent(margin)} EBITDA margin`
+      ? `Revenue growth is ${percent(firstGrowth)} next year and ${percent(lastGrowth)} in the final forecast year. The opening EBITDA margin is ${percent(margin)}.`
       : "Operating assumptions";
 
   const description =

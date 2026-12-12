@@ -206,11 +206,11 @@ export function bridgeRows(results: PartsResults, quote: MarketQuote | null): Sh
   }
   rows.push({
     key: "perShare",
-    label: "Value per share",
+    label: results.headline.perShare === null ? "Subtotal per share" : "Value per share",
     style: "total",
     cells: [modelCell(b.perShare, "perShare", "Equity value ÷ shares.", undefined, tape(term("Equity value, millions", m(b.equityValue), "millions", "model"), term("Shares, millions", m(b.shares), "shares", "derived", "÷")), "No share count is filed: the value cannot be put per share.")],
   });
-  if (quote && finite(results.price) && finite(b.perShare)) {
+  if (quote && finite(results.price) && finite(b.perShare) && finite(results.headline.perShare)) {
     rows.push(
       { key: "price", label: "Share price", cells: [marketCell(results.price, quote)] },
       { key: "againstPrice", label: "Value against the price", style: "ratio", cells: [modelCell(b.perShare / results.price - 1, "percent", "Value per share ÷ share price − 1.", 1)] },

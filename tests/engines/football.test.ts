@@ -40,7 +40,7 @@ describe("football field", () => {
     expect(field.centralValue).toBe(95);
   });
 
-  it("counts a method once however many bars it has", () => {
+  it("rejects apparent agreement inside a gap between multiples", () => {
     const field = buildFootballField({
       ranges: [
         range("comps-a", "comps", 50, 55, 60),
@@ -49,8 +49,24 @@ describe("football field", () => {
       ],
       sharePrice: null,
     });
-    // The two comparables bars do not touch each other, but together they span the DCF.
-    expect(field.overlap).toEqual({ low: 70, high: 90 });
+    expect(field.overlap).toBeNull();
+    expect(field.overlaps).toEqual([]);
+  });
+
+  it("unions overlapping bars within each method and preserves separated intersections", () => {
+    const field = buildFootballField({
+      sharePrice: null,
+      ranges: [
+        range("comps-b", "comps", 100, 105, 110),
+        range("comps-a", "comps", 50, 55, 60),
+        range("comps-c", "comps", 57, 60, 64),
+        range("dcf", "dcf", 55, 80, 105),
+        range("lbo", "lbo", 52, 75, 102),
+        { ...range("illustrative", "comps", 60, 80, 110), illustrative: true },
+      ],
+    });
+    expect(field.overlap).toBeNull();
+    expect(field.overlaps).toEqual([{ low: 55, high: 64 }, { low: 100, high: 102 }]);
   });
 
   it("reports no agreement when the methods do not overlap, or there is only one", () => {

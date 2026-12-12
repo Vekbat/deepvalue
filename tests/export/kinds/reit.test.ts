@@ -8,7 +8,7 @@ import { evaluateWorkbook } from "@/export/formulas";
 import { COVER_ROW, HEADLINE_CHECK_OFFSET } from "@/export/kinds/common";
 import { buildReitWorkbook, NAV_ROW, REIT_SHEET } from "@/export/kinds/reit";
 import { findSheet, setValue, shown, type WorkbookModel } from "@/export/model";
-import type { ReitResults } from "@/workspace/kinds/reit";
+import { reitSpec, peerBasisNav, type ReitResults } from "@/workspace/kinds/reit";
 
 vi.mock("server-only", () => ({}));
 const { loadMember, membersOf, reitInput } = await import("./members");
@@ -33,8 +33,51 @@ describe("every saved REIT's workbook", () => {
     same(navValue(workbook, NAV_ROW.headlineCheck + HEADLINE_CHECK_OFFSET.live) as number, m.headline.perShare!);
     same(navValue(workbook, NAV_ROW.headlineCheck + HEADLINE_CHECK_OFFSET.difference) as number, 0);
     same(shown(findSheet(workbook, REIT_SHEET.cover).cells.get(`B${COVER_ROW.live}`)) as number, m.headline.perShare!);
-    const nav = (m.results as ReitResults).valuation.nav.perShare;
+    const results = m.results as ReitResults;
+    const range = results.valuation.comps.priceToNav;
+    if (range) {
+      same(navValue(workbook, NAV_ROW.peerNav) as number, peerBasisNav(results)!);
+      same(navValue(workbook, NAV_ROW.peerValue) as number, range.mid);
+    } else expect(navValue(workbook, NAV_ROW.peerValue)).toBe("—");
+    const nav = results.valuation.nav.perShare;
     if (nav !== null) same(navValue(workbook, NAV_ROW.navPerShare) as number, nav);
+  });
+
+  it("uses conventional NAV once for ESS even if the selected cap changes", () => {
+    const m = members.get("ESS")!;
+    const results = m.results as ReitResults;
+    // Dollars in millions. In-place NOI minus G&A, net other assets and the
+    // subject's 5% residential convention, before the peers' median P/NAV.
+    const netOther = 210.654 + 72.059 + 1173.554 - 6605.814 - 724.917 - 7.13596572174;
+    const basis = ((1363.569 - 130.165) / 0.05 + netOther) / 66.521457;
+    const expected = 0.6789589076068296 * basis;
+    expect(expected).toBeCloseTo(191.75, 2);
+    const at = reitSpec.evaluate(m.data.company, m.data.quote, { ...results.settings, capRate: 0.075 }, m.data.context);
+    expect(at.valuation.nav.perShare).not.toBeCloseTo(results.valuation.nav.perShare!, 2);
+    for (const r of [results, at]) same(r.valuation.comps.priceToNav!.mid, expected);
+    const workbook = buildReitWorkbook(reitInput(m));
+    const nav = findSheet(workbook, REIT_SHEET.nav);
+    setValue(nav, `B${NAV_ROW.capRate}`, 0.075, { role: "input" });
+    evaluateWorkbook(workbook);
+    same(navValue(workbook, NAV_ROW.navPerShare) as number, at.valuation.nav.perShare!);
+    same(navValue(workbook, NAV_ROW.peerValue) as number, expected);
+  });
+
+  it("keeps WELL’s healthcare and mixed-type cases as sensitivities only", () => {
+    const m = members.get("WELL")!;
+    const r = m.results as ReitResults;
+    expect(r.capRateStart.basis).toBe("convention");
+    expect(r.settings.capRate).toBe(0.0625);
+    const nav = findSheet(buildReitWorkbook(reitInput(m)), REIT_SHEET.nav);
+    const scenarios = r.capRateStart.scenarios!;
+    expect(scenarios).toHaveLength(3);
+    scenarios.forEach((s, i) => {
+      const expected = r.valuation.nav.perShare! + (5879.004 - 268.676) * (1 / s.capRate - 1 / 0.0625) / 745.0935;
+      expect(s.perShare).toBeCloseTo(expected, 4);
+      same(shown(nav.cells.get(`C${NAV_ROW.sensitivityFirst + i}`)) as number, s.perShare!);
+    });
+    expect(scenarios[1]!.perShare).toBeCloseTo(113.03, 2);
+    expect(scenarios[2]!.perShare).toBeCloseTo(98.30, 2);
   });
 
   it.each(REITS)("%s: names and orders its sheets as the operating workbook does, and sources its inputs", (ticker) => {

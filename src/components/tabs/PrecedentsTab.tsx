@@ -10,7 +10,7 @@ import { Notice, TextButton } from "@/components/ui/Notice";
 import { Sheet, type SheetRow } from "@/components/ui/Sheet";
 import type { ExhibitNote } from "@/workspace/caveats";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
-import { MINIMUM_DEALS } from "@/engines/precedents/engine";
+import { dealStatus, includedInPrecedents, MINIMUM_DEALS } from "@/engines/precedents/engine";
 import { libraryDealsFor, libraryDealsIn, libraryTicker, PRECEDENT_LIBRARY } from "@/data/precedents/library";
 import { CONSIDERATION_LABEL, dealFromEntry, dealsFromCsv, dealsToCsv, SAMPLE_DEALS, type DealEntry } from "@/workspace/deals";
 import { dollarsBeside, multiple, percent, perShare } from "@/workspace/format";
@@ -86,7 +86,8 @@ export function PrecedentsTab() {
   );
 
   // A deal that names where its terms come from carries a reference mark, with the source at the foot of the exhibit.
-  const byId = new Map(deals.map((deal) => [deal.id, deal]));
+  const byId = new Map(precedents.deals.map((deal) => [deal.id, deal]));
+  const eligibleCount = precedents.deals.filter(includedInPrecedents).length;
   const sourceNotes: ExhibitNote[] = [];
   const dealRows: SheetRow[] = tables.deals.rows.map((row) => {
     const deal = byId.get(row.key);
@@ -94,7 +95,9 @@ export function PrecedentsTab() {
     let marks: string[] | undefined;
     if (deal.source) {
       const mark = noteMark(sourceNotes.length);
-      sourceNotes.push({ mark, text: `${deal.target}: ${deal.source}` });
+      const outcome = deal.outcome;
+      const evidence = outcome?.date ? ` ${dealStatus(deal)} ${outcome.reported ? "by " : ""}${outcome.date}. ${outcome.source ?? ""}` : "";
+      sourceNotes.push({ mark, text: `${deal.target} · ${deal.source}${evidence}` });
       marks = [mark];
     }
     // A library deal shows its target's logo; any other, its initial, so the names stay in line.
@@ -127,8 +130,8 @@ export function PrecedentsTab() {
       : headline
         ? allSample
           ? `${deals.length} sample deals are loaded to show the method; they are invented and say nothing about ${name}`
-          : `The deals were struck at a median ${headline.method === "premium" ? `${percent(headline.applied.mid, 0)} premium` : `${multiple(headline.applied.mid)} ${headline.method === "evRevenue" ? "revenue" : "EBITDA"}`}, which puts ${name} at ${perShare(headline.low)} to ${perShare(headline.high)} a share`
-        : `${deals.length} ${deals.length === 1 ? "deal is" : "deals are"} entered; a method needs ${MINIMUM_DEALS} that state its figure`;
+          : `The median offer of ${headline.method === "premium" ? `${percent(headline.applied.mid, 2)} premium` : `${multiple(headline.applied.mid, 2)} ${headline.method === "evRevenue" ? "revenue" : "EBITDA"}`} puts ${name} at ${perShare(headline.low)} to ${perShare(headline.high)} a share`
+        : `${eligibleCount} eligible deals. Each method needs ${MINIMUM_DEALS} usable observations`;
 
   const submit = (event: FormEvent): void => {
     event.preventDefault();
@@ -158,7 +161,7 @@ export function PrecedentsTab() {
   };
 
   const download = (): void => {
-    const url = URL.createObjectURL(new Blob([dealsToCsv(deals)], { type: "text/csv" }));
+    const url = URL.createObjectURL(new Blob([dealsToCsv(precedents.deals)], { type: "text/csv" }));
     const link = document.createElement("a");
     link.href = url;
     link.download = `${subject.ticker}-precedent-deals.csv`;
@@ -187,7 +190,7 @@ export function PrecedentsTab() {
         title={title}
         description={
           tables.implied.rows.length > 0
-            ? "What acquirers paid in the deals below, applied to this company's own figures, at the lower quartile, median and upper quartile of the deals."
+            ? "Offer terms applied to this company at the lower quartile, median and upper quartile. Library calculations use completed acquisitions only."
             : undefined
         }
         source={`Source: the deals below, applied to ${name}'s last twelve months${quote ? ` and a share price of ${perShare(quote.price)}` : ""}.`}
@@ -204,12 +207,11 @@ export function PrecedentsTab() {
           <Sheet id="precedents-implied" caption="Value implied by the deals" columns={tables.implied.columns} rows={tables.implied.rows} previousRows={before?.implied.rows} />
         ) : (
           <p className="max-w-[60ch] text-ink-2">
-            Enter at least {MINIMUM_DEALS} comparable acquisitions below: what was paid for the business, and its revenue
-            and EBITDA at the time. The multiples paid, applied to this company&apos;s figures, give a range of value.
+            Enter at least {MINIMUM_DEALS} comparable acquisitions with their offer terms, revenue and EBITDA.
             {deals.length === 0 && " Or load real deals from the library, or the sample deals to see the method work."}
           </p>
         )}
-        {tables.implied.rows.length > 0 && precedents.notes.length > 0 && (
+        {precedents.notes.length > 0 && (
           <ul className="mt-3 max-w-[78ch] space-y-1 text-ink-2">
             {precedents.notes.map((note) => (
               <li key={note}>{note}</li>
@@ -224,11 +226,11 @@ export function PrecedentsTab() {
         title={
           empty
             ? `No deals yet for ${name}: load real ${enoughInSector ? `${libraryScope} ` : ""}deals from the library, enter your own, or import a CSV file`
-            : `${deals.length} ${deals.length === 1 ? "deal" : "deals"}${allSample ? ", all samples" : ""}`
+            : `${deals.length} ${deals.length === 1 ? "deal" : "deals"}${allSample ? ", all samples" : ` · ${eligibleCount} eligible`}`
         }
         description={
           empty
-            ? `What acquirers paid for comparable businesses, as a multiple of their revenue and EBITDA, applied to this company's own figures, gives a range of value. Amounts: ${dollarsBeside(name)}.`
+            ? `Apply comparable offers to this company's revenue and EBITDA. Amounts in ${dollarsBeside(name)}.`
             : `Deals are in US dollars: ${dollarsBeside(name)}. Figures in blue can be edited in place.`
         }
         notes={sourceNotes}
@@ -301,7 +303,7 @@ export function PrecedentsTab() {
             <Field label="Announced">
               <input type="date" value={entry.announced} onChange={set("announced")} className={FIELD} {...wrong("announced")} />
             </Field>
-            <Field label="Paid in">
+            <Field label="Consideration">
               <select value={entry.consideration} onChange={set("consideration")} className={FIELD}>
                 {(Object.keys(CONSIDERATION_LABEL) as (keyof typeof CONSIDERATION_LABEL)[]).map((key) => (
                   <option key={key} value={key}>
@@ -319,7 +321,7 @@ export function PrecedentsTab() {
             <Field label="Target's EBITDA" hint="$ millions">
               <input inputMode="decimal" value={entry.ebitda} onChange={set("ebitda")} className={`${FIELD} figures text-right`} {...wrong("ebitda")} />
             </Field>
-            <Field label="Premium paid" hint="percent">
+            <Field label="Offer premium" hint="percent">
               <input inputMode="decimal" value={entry.premium} onChange={set("premium")} className={`${FIELD} figures text-right`} {...wrong("premium")} />
             </Field>
             <div className="col-span-3 max-[73.75rem]:col-span-2 max-[47.5rem]:col-span-1">

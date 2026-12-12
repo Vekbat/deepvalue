@@ -11,8 +11,8 @@ vi.mock('server-only',()=>({}))
 describe('saved terminal',()=>{
 it('screens with named fields and excludes missing values',async()=>{
 const s=await snapshot()
-expect(s.rows.filter(r=>split(r)!==null)).toHaveLength(402)
-expect(s.rows.filter(split)).toHaveLength(140)
+expect(s.rows.filter(r=>split(r)!==null)).toHaveLength(386)
+expect(s.rows.filter(split)).toHaveLength(131)
 expect(requestFilter('Find specialty chemicals at or below 15x EV / LTM EBITDA with nonnegative sales growth in the latest fiscal year.')).toEqual(specialty)
 expect(requestFilter('sales growth last month')).toBeNull()
 expect(findRows(s.rows,specialty,{}).filter(r=>!screenReason(r,specialty)).map(r=>r.ticker)).toEqual(['PPG'])
@@ -23,8 +23,8 @@ expect(restore('bad',new URLSearchParams())).toEqual(fresh)
 it('reconciles Air Products with the stored business inputs and filing provenance',async()=>{
 const d=await research('APD')
 const set=d?.peers?.sets
-expect(set?.[0].price).toBeCloseTo((19.2187003265*4697.1-17457.5666667)/222.693409,6)
-expect(set?.find(r=>r.excluded==='LIN')?.price).toBeCloseTo(286.46,2)
+expect(set?.[0].price).toBeCloseTo(((19.2187003265+20.0840989165)/2*4697.1-13841.9)/222.693409,6)
+expect(set?.find(r=>r.excluded==='LIN')?.price).toBeCloseTo(361.46,2)
 expect(d?.history.at(-1)?.capex?.value).toBe(-4203900000)
 expect(d?.docs.some(f=>f.url.includes('000000296926000050'))).toBe(true)
 expect((await research('JPM'))?.peers).toBeNull()

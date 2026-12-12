@@ -16,7 +16,7 @@ it("rejects point-in-time claims and drops partially completed weeks and months 
   expect((await GET(new Request(root + "?symbols=APD&asOf=2026-12-08"))).status).toBe(400);
   const d = await snapshot();
   expect(d.pointInTime).toBe(false);
-  expect(d.lateBetas).toBe(115);
+  expect(d.lateBetas).toBe(0);
 }, 30000);
 it("translates strict conditions, checks US address and excludes missing or boundary observations", async () => {
   const f = requestFilter(

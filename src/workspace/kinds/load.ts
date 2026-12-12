@@ -37,7 +37,8 @@ export function benchmarkFigures(tickers: readonly string[]): Record<string, Kin
     const kind = kindFigures[ticker];
     if (!operating && !kind) continue;
     const entry: KindBenchmarkFigures = { ticker, figures: {}, priceAsOf: null, from: {} };
-    if (operating) {
+    if (operating?.exclusion) entry.exclusion = operating.exclusion;
+    if (operating && !operating.exclusion) {
       const priceAsOf = operating.priceAsOf ?? SAVED_MULTIPLES_PRICE_DATE;
       entry.figures.evEbitda = operating.multiples.evEbitda;
       entry.from.evEbitda = { file: "peer-multiples.json", priceAsOf };
@@ -68,7 +69,7 @@ export function operatingPeerFigures(tickers: readonly string[]): Record<string,
   for (const raw of tickers) {
     const ticker = raw.toUpperCase();
     const saved = kindFigures[ticker] ? null : savedMultiples(ticker);
-    if (!saved) continue;
+    if (!saved || saved.exclusion) continue;
     const { priceEarnings, priceToBook, dividendYield } = saved.multiples;
     out[ticker] = {
       ticker,
@@ -86,8 +87,8 @@ export async function assembleKindWorkspace(kind: SectorKind, company: CompanyFi
   const ticker = company.identity.ticker;
   const entry = universeEntry(ticker);
   const riskFree = sources.demoFinancials ? { ...RISK_FREE_RATE_SNAPSHOT, live: false } : await riskFreeRate();
-  const peers = startingPeers(ticker, company.identity.sic).tickers;
-  const beta = leveredPeerBeta(peers, regressionBeta);
+  const peers = startingPeers(ticker, company.identity.sic).tickers.filter((t) => !savedMultiples(t)?.exclusion);
+  const beta = leveredPeerBeta(peers, (t) => regressionBeta(t, quote?.asOf ?? null));
   const spec = specFor(kind);
   const context: KindContext = {
     ticker,

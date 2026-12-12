@@ -5,7 +5,8 @@
 // passed in rather than made here.
 // =============================================================================
 
-import type { ConsiderationType, Deal } from "@/engines/precedents/engine";
+import { dealStatus, includedInPrecedents, type ConsiderationType, type Deal } from "@/engines/precedents/engine";
+import { libraryIdFor, withLibraryOutcome } from "@/data/precedents/library";
 
 /**
  * Illustrations, not transactions: six invented deals that show how the
@@ -109,7 +110,10 @@ export function dealFromEntry(entry: DealEntry, id: string): { deal: Deal } | { 
 
 // ── CSV ─────────────────────────────────────────────────────────────────────
 
-export const CSV_COLUMNS = ["target", "acquirer", "announced", "enterprise_value_musd", "revenue_musd", "ebitda_musd", "premium_pct", "consideration", "source"] as const;
+export const CSV_COLUMNS = [
+  "target", "acquirer", "announced", "enterprise_value_musd", "revenue_musd", "ebitda_musd", "premium_pct", "consideration", "source",
+  "library_id", "status", "event_date", "completed_by", "outcome_source", "eligible",
+] as const;
 
 const quote = (text: string): string => (/[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text);
 const number = (value: number | null, scale = 1): string => (value === null ? "" : String(Number((value * scale).toFixed(6))));
@@ -121,8 +125,14 @@ const FORMULA_START = /^[=+\-@\t\r]/;
 const inert = (text: string): string => (FORMULA_START.test(text) ? `'${text}` : text);
 
 export function dealsToCsv(deals: Deal[]): string {
-  const rows = deals.map((deal) =>
-    [inert(deal.target), inert(deal.acquirer), deal.announced, number(deal.enterpriseValue), number(deal.revenue), number(deal.ebitda), number(deal.premium, 100), inert(deal.consideration), inert(deal.source ?? "")]
+  const rows = deals.map(withLibraryOutcome).map((deal) =>
+    [
+      inert(deal.target), inert(deal.acquirer), deal.announced, number(deal.enterpriseValue), number(deal.revenue), number(deal.ebitda), number(deal.premium, 100), inert(deal.consideration), inert(deal.source ?? ""),
+      deal.id.startsWith("lib-") ? deal.id : "", dealStatus(deal),
+      deal.outcome?.reported ? "" : deal.outcome?.date ?? "",
+      deal.outcome?.reported ? deal.outcome.date ?? "" : "",
+      inert(deal.outcome?.source ?? ""), deal.sample ? "illustration" : includedInPrecedents(deal) ? "yes" : "no",
+    ]
       .map(quote)
       .join(","),
   );
@@ -212,8 +222,30 @@ export function dealsFromCsv(text: string, makeId: (index: number) => string): I
       },
       makeId(i),
     );
-    if ("deal" in result) deals.push(result.deal);
-    else rejected.push({ line: i + 2, problems: result.problems });
+    if ("problems" in result) {
+      rejected.push({ line: i + 2, problems: result.problems });
+      return;
+    }
+    const deal = result.deal;
+    const libraryId = read("library_id").trim();
+    // Also recognize older exports by exact announcement identity. Never
+    // convert a terminated offer to an analyst entry through a CSV round trip.
+    const match = libraryIdFor(deal);
+    if (libraryId && libraryId !== match) {
+      rejected.push({ line: i + 2, problems: ["Library ID does not match the target, buyer and announcement date."] });
+    } else if (match) {
+      if (deals.some((existing) => existing.id === match)) {
+        rejected.push({ line: i + 2, problems: ["Duplicate library announcement."] });
+      } else deals.push(withLibraryOutcome({ ...deal, id: match }));
+    } else {
+      const status = read("status").trim().toLowerCase();
+      if (status === "sample") deal.sample = true;
+      else if (status && status !== "analyst entry") {
+        // A status supplied in an external CSV does not establish completion.
+        deal.outcome = { status: status === "terminated" ? "Terminated" : status === "pending" ? "Pending" : "Unverified" };
+      }
+      deals.push(deal);
+    }
   });
   return { deals, rejected, error: null };
 }

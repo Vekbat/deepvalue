@@ -32,7 +32,7 @@ describe("Newmont: a one-off year on the line", () => {
     expect(recurringCharge(toHistoricalFinancials(snapshot.financials), "restructuring")).toBeNull();
     const base = await headlineOf(snapshot, same);
     expect(base.lead).toBe("dcf");
-    expect(base.value!).toBeCloseTo(56.82, 1);
+    expect(base.value!).toBeCloseTo(60.6837, 3);
   });
 
   it("is a knife-edge: FY2023's margin sits on the one-off line, so a tenth off the gap nearly doubles the value", async () => {
@@ -41,7 +41,7 @@ describe("Newmont: a one-off year on the line", () => {
     const edge = (await knifeEdge(snapshot, base, same))!;
     expect(edge).toMatchObject({ rule: "oneOffMarginGap", scale: 0.9 });
     expect(edge.swing).toBeGreaterThan(STABILITY_SWING);
-    expect(knifeEdgeReason(edge)).toMatch(/^Knife-edge: a one-off year's margin gap .* at 0\.9 times moves the headline from \$56\.82 to \$106\.\d\d a share \(\+87%\)/);
+    expect(knifeEdgeReason(edge)).toMatch(/^Knife-edge: a one-off year's margin gap .* at 0\.9 times moves the headline from \$60\.68 to \$110\.84 a share \(\+83%\)/);
     // The add-backs moved 5% either way cross the same line one way only.
     const lower = await withThresholdScales({ addBacks: 0.95 }, () => headlineOf(snapshot, same, dcfLead));
     const higher = await withThresholdScales({ addBacks: 1.05 }, () => headlineOf(snapshot, same, dcfLead));
@@ -55,19 +55,19 @@ describe("Twilio: the turned-profitable test", () => {
     const snapshot = await loadSnapshot("TWLO");
     expect(recurringCharge(toHistoricalFinancials(snapshot.financials), "restructuring")).toBeNull();
     const dcf = await headlineOf(snapshot, same, dcfLead);
-    expect(dcf.value!).toBeCloseTo(28.95, 1);
+    expect(dcf.value!).toBeCloseTo(24.70654, 1);
   });
 
-  it("holds its comparables headline whatever the thresholds do, though its DCF moves on the turned-profitable share", async () => {
+  it("keeps the DCF lead through a large price gap and reports the margin threshold sensitivity", async () => {
     const snapshot = await loadSnapshot("TWLO");
     const base = await headlineOf(snapshot, same);
-    expect(base.lead).toBe("comps");
-    expect(await knifeEdge(snapshot, base, same)).toBeNull();
+    expect(base.lead).toBe("dcf");
+    expect(await knifeEdge(snapshot, base, same)).toMatchObject({ scale: 1.1 });
     // The DCF alone: a 3-year margin at 0.252 of the latest sits on the 0.25 line.
     const moved = await withThresholdScales({ latestMarginShare: 1.1 }, () => headlineOf(snapshot, same, dcfLead));
-    expect(moved.value! / 28.95 - 1).toBeGreaterThan(1);
+    expect(moved.value! / 24.70654 - 1).toBeGreaterThan(1);
     const scaledDown = await withThresholdScales({ latestMarginShare: 0.9 }, () => headlineOf(snapshot, same, dcfLead));
-    expect(scaledDown.value!).toBeCloseTo(28.95, 1);
+    expect(scaledDown.value!).toBeCloseTo(24.70654, 1);
   });
 });
 
@@ -128,9 +128,12 @@ describe("comparables that give no positive value are not meaningful", () => {
     expect(headlineWithComps(lens, { ...figures, dcfValue: 37.78 }, [{ kind: "evEbitda", mid: { perShare: null } }]).lead).toBe("comps");
   });
 
-  it("Take-Two: 15m of EBITDA gives the comparables -1.18 a share, so its DCF leads and the review says why", async () => {
+  it("Take-Two: a thin EBITDA denominator alone cannot displace the DCF", async () => {
     const snapshot = await loadSnapshot("TTWO");
-    const base = await headlineOf(snapshot, same);
+    const independent = await headlineOf(snapshot, same);
+    expect(independent.lead).toBe("dcf");
+    expect(independent.notMeaningful).toBeUndefined();
+    const base = await headlineOf(snapshot, lens => lens && ({ ...lens, reviewKeepsLead: false }));
     expect(base.lead).toBe("dcf");
     expect(base.value).toBe(base.dcf);
     expect(base.value!).toBeGreaterThan(0);

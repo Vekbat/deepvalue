@@ -96,7 +96,7 @@ export function attributionBridge(results: WorkspaceResults, side: "upside" | "d
 
 export async function attribution(ticker: string, stress?: Stress) {
   const loaded = await loadCompany(ticker, resolveDataSources({ DATA_MODE: "demo" }));
-  if (!loaded.ok || loaded.kind !== "operating" || loaded.data.company.currency !== "USD") return null;
+  if (!loaded.ok || loaded.kind !== "operating" || loaded.data.lens?.withheld || loaded.data.company.currency !== "USD") return null;
   const { company, defaults, quote, peerSeed } = loaded.data;
   const financials = adjustedFinancials(toHistoricalFinancials(company), defaults.ebitdaAdjustments);
   const results = evaluate(financials, quote, defaults);
