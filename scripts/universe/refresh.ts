@@ -277,8 +277,23 @@ export function summaryMarkdown(summary: RefreshSummary): string {
   if (m) {
     lines.push("", `**States:** ${m.states.length} changed.`);
     for (const x of m.states) lines.push(`- ${md(x.ticker)}: ${md(x.from)} → ${md(x.to)}`);
-    lines.push("", `**Values that moved more than ${(o.threshold * 100).toFixed(0)}%:** ${m.values.length}.`);
-    for (const x of m.values) lines.push(`- ${md(x.ticker)} (${md(x.method)}): ${money(x.from)} → ${money(x.to)} (${pct(x.change)})`);
+    lines.push("", `**Valuation review** (moves over ${(o.threshold * 100).toFixed(0)}%, method changes or availability changes) · ${m.values.length}`);
+    for (const x of m.values) {
+      const evidence: string[] = [];
+      if (x.previousMethod !== undefined) evidence.push(`method changed from ${md(x.previousMethod)}`);
+      if (x.from === null) evidence.push("value newly available");
+      if (x.to === null) evidence.push("value no longer available");
+      if (x.from === 0 && x.to !== null && x.to !== 0) evidence.push("zero baseline");
+      if (x.from !== null && x.to !== null && x.from * x.to < 0) evidence.push("sign reversal");
+      const failed = m.gates.find(g => g.ticker === x.ticker)?.newlyFailing;
+      if (failed?.length) evidence.push(`newly failed checks · ${md(failed.join(", "))}`);
+      const stale = t?.newlyStale.filter(f => f.ticker === x.ticker);
+      if (stale?.length) evidence.push("newly stale source figures");
+      const snapshot = c?.captured.find(item => item.ticker === x.ticker);
+      if (snapshot) evidence.push(`snapshot refreshed · ${md(snapshot.why)}`);
+      if (!evidence.length) evidence.push("unexplained move · review inputs and assumptions");
+      lines.push(`- ${md(x.ticker)} (${md(x.method)}): ${money(x.from)} → ${money(x.to)} (${pct(x.change)}) — ${evidence.join(" / ")}`);
+    }
     if (m.added.length) lines.push("", `**Added:** ${md(m.added.join(" "))}`);
     if (m.removed.length) lines.push("", `**No longer checked:** ${md(m.removed.join(" "))}`);
   }

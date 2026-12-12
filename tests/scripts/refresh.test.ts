@@ -323,6 +323,20 @@ describe("the summary as a pull request's body", () => {
     ok: false,
   };
 
+  it("flags method changes, stale values and unexplained moves without claiming causation", () => {
+    const v = (value: number | null, method = "DCF"): CompanyValue => ({ state: "covered", value, method, price: 10, failedGates: [] });
+    const moves = movesBetween(
+      { A: v(10, "Peers"), B: v(10), C: v(10), D: v(10), E: v(10) },
+      { A: v(10), B: v(-4), C: v(null), D: v(15), E: v(10.1) }, 0.1,
+    );
+    const text = summaryMarkdown({ ...base, moves });
+    expect(text).toContain("method changed from Peers");
+    expect(text).toContain("sign reversal");
+    expect(text).toContain("value no longer available");
+    expect(text).toContain("unexplained move");
+    expect(text).not.toContain("- E (DCF)");
+  });
+
   it("keeps a step's error text in its table cell: no break out of the row, no heading of its own", () => {
     const text = summaryMarkdown({
       ...base,
