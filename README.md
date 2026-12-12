@@ -6,7 +6,7 @@ DeepValue is an open-source equity research workstation for investigating the as
 
 ![Chemicals coverage and the Air Products valuation inspector](docs/terminal/screens/monitor-1440.png)
 
-**Try the branch locally** with Node 24. From a fresh checkout run `npm ci`, then `DATA_MODE=demo npm run dev -- --port 3147`. Open [the terminal](http://127.0.0.1:3147/terminal). No account or API key is required. The [public valuation app](https://deepvalue-app.vercel.app) runs a separate revision.
+**Try the branch locally** with Node 24. From a fresh checkout run `npm ci`, then `DATA_MODE=demo npm run dev -- --port 3147`. Open [the terminal](http://127.0.0.1:3147/terminal). No account or API key is required. Open the [public app](https://deepvalue-app.vercel.app) or go directly to [DeepValue Terminal](https://deepvalue-app.vercel.app/terminal).
 
 **Start with a question.** Press ⌘K or Ctrl+K and enter `Show valuation disagreements`. In this saved universe, 140 of 402 eligible operating companies have DCF and peer EV/EBITDA estimates on opposite sides of the close. Enter `APD`, inspect the capital spending warning and open **Peers**. Removing Linde takes the median-implied equity value from $326.97 to $286.46 per share. Linde is the closest industrial gas peer. The change measures how much that one observation matters.
 

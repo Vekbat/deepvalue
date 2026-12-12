@@ -1,6 +1,6 @@
 # Terminal delivery record · December 11, 2026
 
-**Status** · Local implementation and release checks on `codex/terminal-astra`. The saved-data workflows are usable. Native add-in validation, live services and full institutional coverage remain open. No push, merge, deployment, licensed feed purchase or paid inference.
+**December 11 baseline** · Local implementation and release checks on `codex/terminal-astra`. The saved-data workflows are usable. Native add-in validation, live services and full institutional coverage remain open. These local checks preceded the GitHub push and Vercel release. No licensed feed purchase or paid inference.
 
 ## Baseline and provenance
 
