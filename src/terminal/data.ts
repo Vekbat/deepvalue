@@ -18,6 +18,7 @@ import { loadSnapshot } from "@/data/providers/demo";
 import { enrich, series } from "./facts";
 import { reconciliations, cashBridge } from "./cashBridge";
 import { catalog } from "./catalog";
+import { addReferenceInputs } from "./version";
 let cached: ReturnType<typeof build> | undefined;
 export function snapshot() {
   return (cached ??= build().catch((error) => {
@@ -46,8 +47,9 @@ async function build() {
     beta: betas.windowEnd,
     treasury: RISK_FREE_RATE_SNAPSHOT.asOf,
   };
+  await addReferenceInputs(hash);
   const key = hash
-    .update(JSON.stringify([dates, rows, catalog, notes, betas, reconciliations]))
+    .update(JSON.stringify(["terminal-v2", dates, catalog, reconciliations]))
     .digest("hex")
     .slice(0, 16);
   return { rows, ...dates, key };
