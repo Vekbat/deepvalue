@@ -5,6 +5,8 @@
 // tests share them; nothing here knows about the page or the browser.
 // =============================================================================
 
+import { fitTickers } from "./tickerFit";
+
 /** A box, in pixels from the field's top left corner. */
 export interface Box {
   x: number;
@@ -79,12 +81,26 @@ export interface MapLayout<T> {
   raised?: string[];
 }
 
+interface MapOptions {
+  label?: number;
+  gap?: number;
+  least?: number;
+  /** Reserve room for labels only in the fit view. */
+  cell?: Pick<Box, "w" | "h">;
+}
+
+function groupTiles<T>(items: readonly T[], value: (item: T) => number, box: Box, cell: MapOptions["cell"]) {
+  const weighted = items.map((item) => ({ item, value: value(item) }));
+  const tiles = cell ? fitTickers(weighted, box, cell) : squarify(weighted, box);
+  return tiles.map(({ item, box }) => ({ item: item.item, box }));
+}
+
 /**
  * Groups (sectors) laid out by their total, then each group's items inside it, under a strip for the group's name
  * where the group is tall and wide enough to carry one. `gap` is the gutter between groups. A group is given at least
  * `least` of the area, so the smallest can still be seen, named and chosen; its own tiles keep their proportions.
  */
-export function nestedTreemap<T>(groups: readonly MapGroup<T>[], value: (item: T) => number, box: Box, { label = 18, gap = 3, least = 0 }: { label?: number; gap?: number; least?: number } = {}): MapLayout<T> {
+export function nestedTreemap<T>(groups: readonly MapGroup<T>[], value: (item: T) => number, box: Box, { label = 18, gap = 3, least = 0, cell }: MapOptions = {}): MapLayout<T> {
   const totals = groups
     .map((group) => {
       const items = [...group.items].filter((item) => value(item) > 0).sort((a, b) => value(b) - value(a));
@@ -100,11 +116,7 @@ export function nestedTreemap<T>(groups: readonly MapGroup<T>[], value: (item: T
     const labelled = inner.h >= label + 14 && inner.w >= 44;
     const body: Box = labelled ? { x: inner.x, y: inner.y + label, w: inner.w, h: inner.h - label } : inner;
     layout.groups.push({ name: group.name, box: inner, label: labelled ? { x: inner.x, y: inner.y, w: inner.w, h: label } : null, items: group.items });
-    for (const tile of squarify(
-      group.items.map((item) => ({ item, value: value(item) })),
-      body,
-    ))
-      layout.tiles.push({ item: tile.item.item, box: tile.box });
+    layout.tiles.push(...groupTiles(group.items, value, body, cell));
   }
   return layout;
 }
@@ -114,7 +126,7 @@ export function nestedTreemap<T>(groups: readonly MapGroup<T>[], value: (item: T
  * proportion to its total but never under `least`, so every group's name can be read. `body` is the height shared out
  * among the groups, before names and gaps; the layout's height is what they come to.
  */
-export function stackedTreemap<T>(groups: readonly MapGroup<T>[], value: (item: T) => number, width: number, body: number, { label = 20, gap = 6, least = 56 }: { label?: number; gap?: number; least?: number } = {}): MapLayout<T> & { height: number } {
+export function stackedTreemap<T>(groups: readonly MapGroup<T>[], value: (item: T) => number, width: number, body: number, { label = 20, gap = 6, least = 56, cell }: MapOptions = {}): MapLayout<T> & { height: number } {
   const sized = groups
     .map((group) => {
       const items = [...group.items].filter((item) => value(item) > 0).sort((a, b) => value(b) - value(a));
@@ -129,11 +141,7 @@ export function stackedTreemap<T>(groups: readonly MapGroup<T>[], value: (item: 
     const h = Math.max(least, Math.round((body * group.value) / total));
     const box: Box = { x: 0, y, w: width, h: label + h };
     layout.groups.push({ name: group.name, box, label: { x: 0, y, w: width, h: label }, items: group.items });
-    for (const tile of squarify(
-      group.items.map((item) => ({ item, value: value(item) })),
-      { x: 0, y: y + label, w: width, h },
-    ))
-      layout.tiles.push({ item: tile.item.item, box: tile.box });
+    layout.tiles.push(...groupTiles(group.items, value, { x: 0, y: y + label, w: width, h }, cell));
     y += label + h + gap;
   }
   return { ...layout, height: Math.max(0, y - gap) };

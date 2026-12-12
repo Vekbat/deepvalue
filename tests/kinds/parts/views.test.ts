@@ -26,6 +26,7 @@ import {
   segmentTable,
 } from "@/components/tabs/parts/tables";
 import { bridgeRows, gridTable, impliedRows, PARTS_COLUMNS, partsColumnKeys, partsTableRows, phonePartsColumns, withColumns, withPart } from "@/components/tabs/parts/valueTables";
+import { COVER_ROW } from "@/export/kinds/common";
 import { buildPartsWorkbook, INVESTMENTS_BRIDGE_OFFSET, PART_COLUMN, partsLayout, PARTS_SHEET, type PartsWorkbookInput } from "@/export/kinds/parts";
 import { evaluateWorkbook } from "@/export/formulas";
 import { address, findSheet, setValue, shown } from "@/export/model";
@@ -33,7 +34,7 @@ import { formatFigure } from "@/workspace/format";
 import { caveatsFor } from "@/workspace/caveats";
 import { statementTables } from "@/workspace/tables/statements";
 import { kindTabs, kindWarnings } from "@/workspace/kinds";
-import { earningsView, ownerTaxRate, partsPlan, partsSpec } from "@/workspace/kinds/parts";
+import { earningsView, ownerTaxRate, partsPlan, partsSpec, readBenchmark } from "@/workspace/kinds/parts";
 import { PARTS_TICKERS, partsCase, revalue, type PartsCase } from "./viewsFixture";
 
 vi.mock("server-only", () => ({}));
@@ -132,34 +133,37 @@ describe("every parts company's tables", () => {
     }
   });
 
-  it("value KKR's Global Atlantic at nothing, out of the sum, and say the value excludes it (never a floor)", () => {
+  it("withhold KKR’s valuation pending reconciliation of Global Atlantic and its investment bridge", () => {
     const kkr = byTicker("KKR");
     const insurer = kkr.results.valuation.parts.find((part) => part.id === "insurance")!;
     expect(insurer.included).toBe(false);
-    expect(kkr.results.headline.method).toContain("excludes Global Atlantic (valued at nothing)");
+    expect(kkr.results.headline.method).toContain("excluding Global Atlantic");
     expect(kkr.results.headline.method).not.toMatch(/floor/i);
-    expect(valueTitle(kkr.results, "KKR", kkr.snapshot.quote)).toContain("excluding Global Atlantic (valued at nothing)");
-    const note = kkr.results.notes.find((n) => n.startsWith("The value excludes Global Atlantic"))!;
+    expect(valueTitle(kkr.results, "KKR", kkr.snapshot.quote)).toContain("excluding Global Atlantic");
+    const note = kkr.results.notes.find((n) => n.startsWith("The subtotal excludes Global Atlantic"))!;
     // The latest book value stated: the 10-Q's at 2026-09-30, quoted, not the 10-K's 33,050.5m.
     expect(note).toContain(`KKR's book value, which includes its net investment in Global Atlantic, is 35,512.1m at 2026-09-30 (its 10-Q, 0001404912-26-000034, MD&A, non-GAAP: "KKR Book Value(1) $35,512,081", in thousands)`);
     expect(note).not.toContain("33,050.5");
     expect(note).toMatch(/operating earnings \(its segment.s measure\) are [\d,.]+m/);
-    expect(note).toContain("not a floor");
+    expect(note).toContain("Global Atlantic book of $11,984.661m");
+    expect(note).toContain("000140491226000030/q326earningsrelease_vf.htm");
+    expect(kkr.results.headline).toMatchObject({ perShare: null, short: "Partial sum", low: null, high: null });
+    expect(kkr.results.priceImplied).toBeNull();
+    expect(partsSpec.footballRows(kkr.results, kkr.data.context, kkr.snapshot.quote).some((r) => r.id === "sumOfParts" || r.method === "lbo")).toBe(false);
     for (const rows of [partsTableRows(kkr.results, kkr.defaults.settings, {}, undefined).rows, glanceRows(kkr.results)]) {
-      const cell = rows.find((r) => r.key === "insurance")!.cells!.find((c) => c?.text === "Valued at nothing" || c?.display === "Valued at nothing");
+      const cell = rows.find((r) => r.key === "insurance")!.cells!.find((c) => c?.text === "Unresolved" || c?.display === "Unresolved");
       expect(cell).toBeDefined();
     }
     expect(kkr.data.context.ticker).toBe("KKR");
   });
 
-  it("state Berkshire's left-out industrial (HON, and why, with the median it would give) and show the lower quartile's value beside the median", () => {
+  it("state Berkshire's left-out industrial (HON, and why) and show the lower quartile's value beside the median", () => {
     const brk = byTicker("BRK-B");
     const pm = brk.results.peerMultiples.find((p) => p.reading.group.id === "industrials")!;
     expect(pm.reading.values.map((v) => v.ticker)).toEqual(["MMM", "DOV", "ITW", "IR", "FTV", "DD"]);
-    expect(pm.reading.leftOut).toEqual([{ ticker: "HON", why: expect.stringMatching(/^HON is left out: its saved EV\/EBITDA divides an enterprise value after the Aerospace spin-off \(2026-06-29\) by twelve months' EBITDA that still includes Aerospace.*\(its EV\/EBITDA 7\.11x\)$/) }]);
-    // With HON back, the median of seven is MMM's 16.82x.
-    // HON's 7.11x: its recurring restructuring's median (cash costs, the write-downs out) stays in its EBITDA (the one-off rule's recurrence test).
-    expect(pm.reading.withExcluded).toEqual({ median: 16.82, values: [{ ticker: "HON", value: 7.11 }] });
+    expect(pm.reading.leftOut).toEqual([{ ticker: "HON", why: expect.stringMatching(/^HON is left out: .*Aerospace spin-off/) }]);
+    // No pro forma median is supportable while Honeywell mixes periods.
+    expect(pm.reading.withExcluded).toBeNull();
     expect(pm.reading.lowerQuartile).toBeCloseTo(15.305, 9);
     expect(pm.atLowerQuartile!.multiple).toBeCloseTo(15.305, 9);
     expect(pm.atLowerQuartile!.inUse).toBeCloseTo(brk.results.headline.perShare!, 9);
@@ -170,7 +174,7 @@ describe("every parts company's tables", () => {
     expect(brk.results.partNotes[pm.partId]).toMatch(/EV\/EBITDA 17\.19x: the median EV\/EBITDA of 6 diversified industrials, 17\.19x, HON left out; see Comps\. Beside it, not used: their lower quartile, 15\.3\dx/);
     expect(brk.results.notes.some((n) => /^At the diversified industrials' lower quartile, 15\.3\dx, Manufacturing would give \$\d+\.\d\d a share, against \$\d+\.\d\d on the multiple in use/.test(n))).toBe(true);
     const table = benchmarkTables(brk.results, brk.data.context.reference.benchmarks).find((t) => t.id === "parts-comps-benchmark-industrials")!;
-    expect(table.rows.map((r) => r.key)).toEqual(expect.arrayContaining(["HON", "medianWithExcluded", "lowerQuartile", "perShareAtLowerQuartile", "perShareInUse"]));
+    expect(table.rows.map((r) => r.key)).toEqual(expect.arrayContaining(["HON", "lowerQuartile", "perShareAtLowerQuartile", "perShareInUse"]));
     expect(table.rows.find((r) => r.key === "HON")!.cells![0]!.display).toBe("Left out");
     expect(table.description).toMatch(/HON is left out: .*At their lower quartile, 15\.3\dx, the value would be \$\d+\.\d\d a share/);
   });
@@ -181,6 +185,19 @@ describe("every parts company's tables", () => {
     expect(excludedParts(brk.results, brk.defaults.settings)).toEqual([]);
     const settings = withPart(brk.defaults.settings, "bnsf", (p) => ({ ...p, included: false }));
     expect(excludedParts(revalue(brk, settings), brk.defaults.settings).map((p) => p.id)).toEqual(["bnsf"]);
+  });
+
+  it("excludes a stale FERG period even with an otherwise valid multiple", () => {
+    const context = byTicker("BRK-B").data.context;
+    const benchmarks = context.reference.benchmarks!;
+    expect(benchmarks.FERG!.figures.evEbitda).toBeGreaterThan(0);
+    const stale = { ...benchmarks.FERG!, exclusion: "Financials stop at 2025-07-31." };
+    const retail = readBenchmark("retailDistribution", {
+      ...context,
+      reference: { ...context.reference, benchmarks: { ...benchmarks, FERG: stale } },
+    });
+    expect(retail.leftOut).toContainEqual({ ticker: "FERG", why: expect.stringMatching(/2025-07-31/) });
+    expect(retail.median).toBeCloseTo((12.56 + 12.72) / 2, 10);
   });
 
   it("name each part's method", () => {
@@ -226,11 +243,11 @@ describe("every parts company's tables", () => {
     expect(bx.rows.find((row) => row.key === "ARES")!.label).toBe("ARES");
     const ares = benchmarkTables(byTicker("ARES").results, byTicker("ARES").data.context.reference.benchmarks).find((t) => t.id === "parts-comps-benchmark-altManagers-reference")!;
     expect(ares.rows.find((row) => row.key === "BX")!.label).toBe("BX: includes its recurring carry");
-    // KKR still reads the other three, and its own implied multiple is labelled an upper bound.
+    // KKR still reads the other three, and its own implied multiple is withheld.
     const kkr = byTicker("KKR");
     expect(benchmarkTables(kkr.results, kkr.data.context.reference.benchmarks).some((t) => t.id === "parts-comps-benchmark-altManagers")).toBe(true);
-    expect(kkr.results.priceImplied!.caveat).toMatch(/^an upper bound/);
-    expect(impliedRows(kkr.results, kkr.snapshot.quote).find((row) => row.key === "implied")!.label).toMatch(/\(an upper bound\)$/);
+    expect(kkr.results.priceImplied).toBeNull();
+    expect(impliedRows(kkr.results, kkr.snapshot.quote)).toEqual([]);
     // Apollo's Athene is on the life insurers' median (1.40x), so its own implied multiple carries only a premium over that.
     expect(byTicker("APO").results.priceImplied!.caveat).toMatch(/^includes Athene's premium over 1\.40x:/);
     expect(byTicker("BX").results.priceImplied!.caveat).toMatch(/^includes its recurring carry/);
@@ -239,7 +256,7 @@ describe("every parts company's tables", () => {
 
   it("name every manager's cross-check P / FRE, with one numbered note, the same words on every page, on whose prices carry insurers (design fix 6)", () => {
     const note =
-      "APO's price pays for Athene and KKR's for Global Atlantic, as well as their fee businesses: each P / FRE is a whole-company price over fee-related earnings, so the range checks the whole company, not the fee business alone. KKR's Global Atlantic is valued at nothing in KKR's sum while APO's Athene is valued at the life insurers' median P/B ex-AOCI, 1.40x, so the two are not like for like.";
+      "APO's price pays for Athene and KKR's for Global Atlantic, as well as their fee businesses: each P / FRE is a whole-company price over fee-related earnings, so the range checks the whole company, not the fee business alone. KKR's Global Atlantic is excluded from KKR's subtotal while APO's Athene is valued at the life insurers' median P/B ex-AOCI, 1.40x, so the two are not like for like.";
     for (const ticker of ["BX", "KKR", "APO", "ARES"]) {
       const c = byTicker(ticker).results.crossCheck;
       expect(c.label, ticker).toBe("P / FRE");
@@ -258,7 +275,7 @@ describe("every parts company's tables", () => {
     const tables = benchmarkTables(bx.results, bx.data.context.reference.benchmarks);
     const alt = tables.find((t) => t.id === "parts-comps-benchmark-altManagers-reference")!;
     for (const ticker of ["APO", "ARES"]) expect(alt.rows.find((row) => row.key === ticker)?.cells?.[1]?.text, ticker).toMatch(/\d{4}/);
-    // KKR is left out of the others' figures while Global Atlantic is valued at nothing, and its row says why.
+    // KKR is left out of the others' figures while Global Atlantic is excluded, and its row says why.
     const kkr = alt.rows.find((row) => row.key === "KKR")?.cells?.[0];
     expect(kkr?.display).toBe("Left out");
     expect(JSON.stringify(kkr?.source)).toMatch(/KKR is left out until its owned insurer is valued/);
@@ -528,6 +545,11 @@ describe("the saved implied fee multiples and the earnings view (parts round 4b)
     for (const ticker of ["BX", "KKR", "APO", "ARES"]) {
       const c = byTicker(ticker);
       const saved = c.data.context.reference.peerFigures[ticker] ?? null;
+      if (ticker === "KKR") {
+        expect(c.results.priceImplied).toBeNull();
+        expect(c.data.context.reference.benchmarks?.KKR?.figures.ownedInsurerAtNothing).toBe(1);
+        continue;
+      }
       const live = c.results.priceImplied!.implied;
       // The file the other managers read, and the figure the spec saves from the same benchmarks, both match the page.
       const figures = partsSpec.peerFigures(c.snapshot.financials, c.snapshot.quote!.price, c.data.context.reference.benchmarks);
@@ -586,7 +608,7 @@ describe("the saved implied fee multiples and the earnings view (parts round 4b)
     const company = structuredClone(apo.snapshot.financials);
     company.annual.incomeStatements.at(-1)!.incomeTaxExpense = { value: 1, source: { kind: "derived", formula: "made up" } } as never;
     expect(ownerTaxRate(company)).toBeNull();
-    // KKR's Global Atlantic has no book, so no earnings view and no rate is read for it.
+    // KKR's Global Atlantic has no comparable book, so no earnings view and no rate is read for it.
     expect(byTicker("KKR").results.earningsView?.value ?? null).toBeNull();
   });
 });
@@ -624,8 +646,9 @@ describe("the parts workbook", () => {
         "not split either. The 5,066.7m is inside the investments valued, at book ($5.52 a share).",
     );
     // 93.32 since parts round 4b: KKR's FRE multiple is the median of BX 21.96x, APO 14.11x (re-saved with Athene at 1.40x) and ARES 16.18x.
-    expect(kkr.results.headline.perShare).toBeCloseTo(93.32, 2);
-    expect(kkr.results.headline.method).toContain("excludes Global Atlantic (valued at nothing)");
+    expect(kkr.results.valuation.bridge.perShare).toBeCloseTo(93.32, 2);
+    expect(kkr.results.headline.perShare).toBeNull();
+    expect(kkr.results.headline.method).toContain("excluding Global Atlantic");
     for (const ticker of ["BX", "APO", "ARES", "BRK-B"]) {
       const c = byTicker(ticker);
       expect(partsSpec.outputChecks!(c.results, c.snapshot.quote).some((x) => x.id === "investmentsBridge"), ticker).toBe(false);
@@ -638,7 +661,7 @@ describe("the parts workbook", () => {
     expect(take.amount).toBeCloseTo(5_066_747_000, 0);
     expect(take.multiple).toBeCloseTo((14_310_742_000 - 5_066_747_000) / 14_310_742_000, 3);
     const changed = revalue(kkr, withPart(kkr.results.settings, "investments", (p) => ({ ...p, multiple: take.multiple })));
-    expect(changed.valuation.bridge.perShare!).toBeCloseTo(kkr.results.headline.perShare! - take.perShare, 6);
+    expect(changed.valuation.bridge.perShare!).toBeCloseTo(kkr.results.valuation.bridge.perShare! - take.perShare, 6);
     expect(take.perShare).toBeCloseTo(5.52, 2);
   });
 
@@ -691,5 +714,8 @@ describe("the parts workbook", () => {
     setValue(sheet, address(PART_COLUMN.counted, layout.partRows[part.id]!), 0, { role: "input" });
     const again = evaluateWorkbook(workbook);
     expect(shown(findSheet(again, PARTS_SHEET.value).cells.get(address(PART_COLUMN.inSum, layout.perShareRow))) as number).toBeCloseTo(changed.valuation.bridge.perShare!, 6);
+    expect(changed.headline.perShare).toBeNull();
+    expect(shown(findSheet(again, PARTS_SHEET.cover).cells.get(`B${COVER_ROW.live}`))).toBe("—");
+    expect(shown(findSheet(again, PARTS_SHEET.cover).cells.get(`B${COVER_ROW.againstPrice}`))).toBe("—");
   });
 });

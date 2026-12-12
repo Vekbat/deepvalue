@@ -22,12 +22,17 @@ const KINDS = ["bank", "insurer", "reit", "parts"] as const;
 
 describe("every member of a kind other than operating", () => {
   for (const kind of KINDS) {
-    it(`values each ${kind} on its own method, to a finite positive figure`, () => {
+    it(`gives each ${kind} a positive value or explicitly withholds an incomplete sum`, () => {
       const members = walk.filter((member) => member.kind === kind);
       expect(members.length, `${kind} members`).toBe(UNIVERSE.entries.filter((entry) => companyKind(entry) === kind).length);
       expect(KIND_SPECS[kind].kind).toBe(kind);
       const bad = members.flatMap((member) => {
         const perShare = member.headline?.perShare;
+        if (kind === "parts" && member.entry.ticker === "KKR") {
+          expect(perShare).toBeNull();
+          expect(member.headline?.reason).toContain("Global Atlantic");
+          return [];
+        }
         return typeof perShare === "number" && Number.isFinite(perShare) && perShare > 0 ? [] : [`${member.entry.ticker}: headline ${String(perShare)} (${member.error ?? member.headline?.reason ?? "no reason"})`];
       });
       expect(bad).toEqual([]);

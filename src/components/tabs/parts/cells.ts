@@ -200,22 +200,23 @@ export function negativePartWords(results: PartsResults): string | null {
 /** The parts the sum leaves out because a figure is not filed (never counted as zero). */
 export const unvaluedParts = (results: PartsResults): Part[] => results.valuation.parts.filter((part) => part.included && part.value === null);
 
-/** Parts out of the sum with nothing filed to value them on (KKR's Global Atlantic): valued at nothing, and the value excludes them. */
+/** Parts excluded pending reconciliation of a comparable book value. */
 export const nothingParts = (results: PartsResults): Part[] => results.valuation.parts.filter((part) => !part.included && part.metric === null);
 
 /** The parts the reader has taken out of the sum: out now, and in on the starting settings (an optional part, off from the start, is not one). */
 export const excludedParts = (results: PartsResults, starting?: PartsSettings): Part[] =>
   results.valuation.parts.filter((part) => !part.included && part.metric !== null && (starting?.parts.find((p) => p.id === part.id)?.included ?? true));
 
-/** ", excluding Global Atlantic (valued at nothing)" where a part is out of the sum for want of any figure; else "". */
+/** ", excluding Global Atlantic" where a part is out of the sum for want of any figure; else "". */
 export const excludingWords = (results: PartsResults): string => {
   const nothing = nothingParts(results);
-  return nothing.length ? `, excluding ${listed(results.excluded.length ? results.excluded.map((x) => x.name) : nothing.map((part) => part.label))} (valued at nothing)` : "";
+  return nothing.length ? `, excluding ${listed(results.excluded.length ? results.excluded.map((x) => x.name) : nothing.map((part) => part.label))}` : "";
 };
 
 /** The headline sentence of the overview, from the results. */
 export function valueTitle(results: PartsResults, name: string, quote: MarketQuote | null): string {
   const value = results.headline.perShare;
+  if (!finite(value) && finite(results.valuation.bridge.perShare)) return `${name} · Partial sum of ${perShare(results.valuation.bridge.perShare)} a share${excludingWords(results)}`;
   if (!finite(value)) return `${name} cannot be valued as the sum of its parts from its filings`;
   const price = quote && finite(quote.price) && quote.price > 0 ? quote.price : null;
   const unvalued = unvaluedParts(results);

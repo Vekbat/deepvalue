@@ -13,6 +13,7 @@
 //      sums to the change in cash, and lists every line it could not find.
 // =============================================================================
 
+import { calendarTransition, TRANSITION_NOTE } from "./calendarTransition";
 import {
   balanceSheet,
   cashFlowStatement,
@@ -348,6 +349,10 @@ type Quarter = 1 | 2 | 3 | 4;
 
 const isAnnualForm = (form: string | null | undefined): boolean => (form ?? "").startsWith("10-K");
 
+const annualBasis = (full: RawFact) => full.form === "8-K"
+  ? `Unaudited calendar year (8-K ${full.accn}, Exhibit 99.1)`
+  : "Fiscal year";
+
 function mostCommon<T>(values: T[]): T | undefined {
   const counts = new Map<T, number>();
   for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
@@ -509,7 +514,7 @@ class Resolver {
     const sign = candidate.sign ?? 1;
     const cumulative = this.yearToDate(rule, candidate, year, quarter);
     if (!cumulative) return null;
-    const span = quarter === 4 ? "Fiscal year" : "Year-to-date";
+    const span = quarter === 4 ? annualBasis(cumulative) : "Year-to-date";
 
     const priorCumulative = this.yearToDate(rule, candidate, year, (quarter - 1) as Quarter);
     if (priorCumulative) {
@@ -731,7 +736,7 @@ class Resolver {
       if (!full || !current || !prior) return null;
       return derived(
         (full.val + current.val - prior.val) * (candidate.sign ?? 1),
-        `Fiscal year to ${full.end} plus year-to-date to ${current.end} less year-to-date to ${prior.end} (${candidate.tag})`,
+        `${annualBasis(full)} to ${full.end} plus year-to-date to ${current.end} less year-to-date to ${prior.end} (${candidate.tag})`,
         candidate.tag,
       );
     });
@@ -2317,7 +2322,8 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     );
   }
 
-  const index = new FactIndex(facts);
+  const transition = calendarTransition(options);
+  const index = new FactIndex(transition?.facts ?? facts);
   const resolver = new Resolver(index);
   const calendar = buildCalendar(index);
   index.correctFourthQuarters(calendar);
@@ -2333,6 +2339,7 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
   resolver.findRestatedFirstQuarters(revenueRule, calendar);
 
   const warnings: DataWarning[] = [];
+  if (transition) warnings.push({ code: "calendar-transition", severity: "info", message: TRANSITION_NOTE, period: "LTM" });
   const seen = new Set<string>();
   const warnFor = (period: string): Warn => (code, severity, message, line) => {
     const key = `${code}|${line ?? ""}`;
@@ -2701,7 +2708,11 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     }
   }
   slots.sort((a, b) => quarterEnd(a.year, a.quarter)!.localeCompare(quarterEnd(b.year, b.quarter)!));
-  const shownSlots = slots.slice(-quarterCount);
+  // Across a change of fiscal year, show only contiguous quarters on the
+  // new basis. Historical filed annual statements remain unchanged.
+  const shownSlots = transition
+    ? [{ year: transition.base, quarter: 4 as const }, ...([1, 2, 3] as const).map(quarter => ({ year: transition.current, quarter }))].slice(-quarterCount)
+    : slots.slice(-quarterCount);
 
   const quarterlyIncome: SourcedIncomeStatement[] = [];
   const quarterlyBalance: SourcedBalanceSheet[] = [];
@@ -2797,7 +2808,8 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
   }
 
   // ── Last twelve months ────────────────────────────────────────────────────
-  const currentYear = calendar.find((year) => year.end === null) ?? null;
+  const currentYear = transition?.current ?? calendar.find((year) => year.end === null) ?? null;
+  const rollingYear = transition?.base ?? latestYear;
   const latestQuarter = currentYear
     ? ([3, 2, 1] as Quarter[]).find((quarter) => quarterEnd(currentYear, quarter) !== null)
     : undefined;
@@ -2811,7 +2823,7 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     const header: Header = { date: end, period: "LTM", fiscalYear: currentYear.label };
     const ltm = (rule: LineRule): SourcedValue | null =>
       rule.additive
-        ? resolver.lastTwelveMonths(rule, latestYear, currentYear, latestQuarter)
+        ? resolver.lastTwelveMonths(rule, rollingYear, currentYear, latestQuarter)
         : (resolver.quarter(rule, currentYear, latestQuarter) ??
           (rule.unit === "shares" ? resolver.yearToDateValue(rule, currentYear, latestQuarter) : null));
 
@@ -2917,7 +2929,7 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
     }
     ltmBalance = finish(header, balance, BALANCE_KEYS);
 
-    deriveCashFlow(cashFlow, balance, balanceAt(quarterEnd(latestYear, latestQuarter)), income);
+    deriveCashFlow(cashFlow, balance, balanceAt(quarterEnd(rollingYear, latestQuarter)), income);
     ltmCashFlow = finish(header, cashFlow, CASH_FLOW_KEYS);
 
     // An operating company's quarters are anchored on revenue; a bank, insurer, REIT or sum-of-the-parts company's on
@@ -3005,7 +3017,7 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
   // A business sold or spun off since the latest annual report: the latest 10-Q restates last year's year-to-date
   // figures without it, while the fiscal year the last twelve months are built on is not restated until the next 10-K.
   if (currentYear && latestQuarter && ltmRevenue !== null) {
-    const separation = separationSinceYearEnd(index, revenueRule, latestYear, completeYears.at(-2) ?? null, currentYear, quarterEnd(currentYear, latestQuarter)!);
+    const separation = separationSinceYearEnd(index, revenueRule, rollingYear, completeYears.at(-2) ?? null, currentYear, quarterEnd(currentYear, latestQuarter)!);
     if (separation) {
       const named = separationFor(identity.ticker, latestYear.end!, quarterEnd(currentYear, latestQuarter)!);
       const what = named
@@ -3059,7 +3071,7 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
                     : rule.statement === "balance"
                     ? atEnd(rule, end)
                     : rule.additive
-                      ? resolver.lastTwelveMonths(rule, latestYear, currentYear, latestQuarter)
+                      ? resolver.lastTwelveMonths(rule, rollingYear, currentYear, latestQuarter)
                       : resolver.quarter(rule, currentYear, latestQuarter),
                 ),
               };

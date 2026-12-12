@@ -26,7 +26,7 @@ export const bankViews: KindViews = {
     precedents: "bank-precedents-implied/priceToTangibleBook-value/mid",
     dcf: "bank-er-summary/perShare/",
     lbo: "bank-capital/excess/",
-    memo: "bank-memo/Valuation-1/",
+    memo: "memo/summary/",
   },
   exportButton: <BankExportButton />,
 };

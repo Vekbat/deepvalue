@@ -35,6 +35,13 @@ describe("every saved insurer's workbook", () => {
     const workbook = buildInsurerWorkbook(insurerInput(m));
     same(value(workbook, ER_ROW.excessCapital) * 1e6, er.inputs.excessCapital);
     same(value(workbook, ER_ROW.perShare), er.perShare!);
+    const risk = (m.results as InsurerResults).rateRisk;
+    const sheet = findSheet(workbook, INSURER_SHEET.value);
+    const first = ER_ROW.headlineCheck + HEADLINE_CHECK_OFFSET.difference + 8;
+    [risk.raw, risk.lower, risk.higher].forEach((stress, i) => {
+      same(shown(sheet.cells.get(`B${first + i}`)) as number, stress.rate);
+      same(shown(sheet.cells.get(`C${first + i}`)) as number, stress.perShare!);
+    });
     same(value(workbook, ER_ROW.difference), 0);
   });
 

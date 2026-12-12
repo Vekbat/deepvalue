@@ -77,6 +77,8 @@ export const MANAGED_CARE_NOTE =
 
 /** What the workspace knows of a company before any model is run: where its headline should lead. */
 export interface CompanyLens {
+  /** An invalid reporting basis prevents ranking on either method. */
+  withheld?: string;
   utility: boolean;
   managedCare: boolean;
   /** For a company whose default figures failed an output check: the reason, in one plain line. */
@@ -160,6 +162,9 @@ export function headlineLens(
     dcfValue?: number | null;
   },
 ): HeadlineLens {
+  if (lens?.withheld) {
+    return { lead: "none", multiple: "evEbitda", reason: null, notMeaningful: "Valuation withheld. " + lens.withheld };
+  }
   const reasons: string[] = [];
   if (lens?.utility) reasons.push("a regulated utility is valued mainly on earnings multiples, as its rate base grows ahead of its cash flow");
   if (lens?.managedCare) reasons.push("managed care is valued mainly on P/E");

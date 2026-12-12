@@ -22,7 +22,8 @@ import { adjustedFinancials } from "../../src/workspace/adjustments";
 import { assembleWorkspace } from "../../src/workspace/load";
 import { evaluate, type DcfSettings } from "../../src/workspace/model";
 import { claimsAhead, peerFigures } from "../../src/workspace/peers";
-import { dcfGapDriver, differentLens, ltmBasisChecks, startingValueChecks } from "../../src/data/universe/checks";
+import { basisIssue } from "../../src/data/universe/eligibility";
+import { advisoryOnly, dcfGapDriver, differentLens, ltmBasisChecks, startingValueChecks } from "../../src/data/universe/checks";
 import { dataGates, inputChecks, outputChecks, reviewReason, type CheckFailure } from "./gates";
 import { DEMO_DIR, readManifest, writeManifest, type GateResult, type ManifestEntry } from "./manifest";
 import { kindDataGates } from "./kindGates";
@@ -219,8 +220,10 @@ async function main(): Promise<void> {
       try {
         const model = await kindModel(sectorKind, snapshot);
         headline = model.headline;
-        gates.models = model.headline.perShare !== null && Number.isFinite(model.headline.perShare) ? pass : fail(`${model.headline.method} gives no value per share`);
+        const partial = sectorKind === "parts" && model.headline.short === "Partial sum" && model.headline.perShare === null;
+        gates.models = partial || (model.headline.perShare !== null && Number.isFinite(model.headline.perShare)) ? pass : fail(`${model.headline.method} gives no value per share`);
         checks = model.checks.filter((check) => !check.ok).map((check) => ({ code: check.id, reason: check.message }));
+        if (partial) checks.unshift({ code: "partial", reason: "Material segments are excluded. The subtotal cannot be compared with the full share price." });
       } catch (error) {
         gates.models = fail(`model error: ${error instanceof Error ? error.message.slice(0, 120) : String(error)}`);
       }
@@ -262,7 +265,9 @@ async function main(): Promise<void> {
     // review, with the reason in one line naming the driver. A regulated utility, a managed care insurer or a captive
     // finance industrial is on a different lens for good: its state says so whatever its DCF does, and a fault in its
     // statements is still stated.
-    const checks = [...ltmBasisChecks(snapshot.financials), ...inputChecks(snapshot.financials), ...model.statements, ...model.output];
+    const hold = basisIssue(snapshot.financials, snapshot.quote?.asOf);
+    const basis = hold ? [{ code: "ltmBasis" as const, reason: hold }] : ltmBasisChecks(snapshot.financials);
+    const checks = [...basis, ...inputChecks(snapshot.financials), ...model.statements, ...model.output];
     const lens = entry.lensOverride ?? differentLens(entry);
     const open = entry.state === "covered" || entry.state === "covered-with-notes";
     const statementFaults = checks.filter((c) => INPUT_CODES.has(c.code) && c.code !== "capexAndDa");
@@ -277,6 +282,7 @@ async function main(): Promise<void> {
     } else if (open && checks.length > 0) {
       entry.state = "covered-with-review";
       entry.review = reviewReason(checks)!;
+      if (advisoryOnly(checks)) entry.reviewKeepsLead = true;
     }
 
     // The headline the page leads with: how far a classification threshold or the charges added back move it (a

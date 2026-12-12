@@ -1,3 +1,6 @@
+import archive from "@/data/briefs.json";
+import analyst from "@/ai/saved/analyst.json";
+import { resolveBrief, type PublishedBrief, type SavedBrief } from "@/workspace/brief";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CoverageProvider, type CompanyCoverage } from "@/components/shell/Coverage";
@@ -129,6 +132,11 @@ export default async function CompanyPage({ params, searchParams }: PageProps) {
     const entry = result.failure.kind === "not-saved" ? universeEntry(decodeTicker(ticker)) : null;
     if (entry && (entry.state === "not-covered" || entry.state === "pending")) return <CompanyNotOpen entry={entry} />;
     return <CompanyUnavailable failure={result.failure} />;
+  }
+  // Send only this issuer's public snapshot. The memo tab checks its evidence before use.
+  const symbol = result.data.company.identity.ticker;
+  if (Object.hasOwn(archive, symbol)) {
+    result.data.brief = await resolveBrief(symbol, (archive as Record<string, PublishedBrief>)[symbol], (analyst as Record<string, SavedBrief>)[symbol]);
   }
   // A saved company valued on a different lens says so in the company bar, with why.
   const entry = universeEntry(decodeTicker(ticker));

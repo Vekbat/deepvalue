@@ -1,0 +1,55 @@
+.dv-terminal .dv-waterfall {
+  font-size: 12px;
+  display: grid;
+  grid-template-columns: 6rem minmax(1.5rem, 1fr) minmax(4.5rem, max-content);
+  column-gap: 6px;
+}
+.dv-terminal .dv-waterfall > div {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1/-1;
+  align-items: center;
+  gap: 6px;
+  min-height: 25px;
+}
+.dv-terminal .dv-waterfall > div:first-child,
+.dv-terminal .dv-waterfall > div:last-child {
+  font-weight: 620;
+}
+.dv-terminal .dv-waterfall > div:last-child {
+  border-top: 1px solid var(--line);
+}
+.dv-waterfall span:last-child {
+  text-align: right;
+}
+.dv-fall-track {
+  position: relative;
+  height: 100%;
+}
+.dv-fall-track i,
+.dv-fall-track b {
+  position: absolute;
+}
+.dv-fall-track i {
+  height: 100%;
+  background: var(--line);
+  width: 1px;
+}
+.dv-fall-track b {
+  height: 10px;
+  top: calc(50% - 5px);
+}
+.dv-terminal .dv-stress {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+}
+.dv-terminal .dv-stress label,
+.dv-terminal .dv-stress button {
+  justify-content: space-between;
+}
+.dv-terminal .dv-stress input {
+  width: 5rem;
+  text-align: right;
+  padding: 4px;
+}

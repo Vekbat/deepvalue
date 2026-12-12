@@ -93,7 +93,7 @@ describe("the README's counts", () => {
   it("names the companies it says are under review among the banks, insurers and parts, and no others", () => {
     const named = (names: Record<string, string>): string[] => Object.keys(names).filter((ticker) => readme.includes(names[ticker]!));
     const review = (list: readonly UniverseEntry[]) => inState(list, "covered-with-review").map((entry) => entry.ticker).sort();
-    expect(review(banks)).toEqual(["AXP", "BNY", "HOOD", "IBKR", "RKT"]);
+    expect(review(banks)).toEqual(["AXP", "HOOD", "IBKR", "RKT"]);
     expect(named({ AXP: "American Express", BNY: "BNY", HOOD: "Robinhood", IBKR: "Interactive Brokers", RKT: "Rocket" }).sort()).toEqual(review(banks));
     expect(review(reits)).toEqual(["VMRK", "WELL"]);
     expect(review(insurers)).toEqual(["ALL", "PGR"]);

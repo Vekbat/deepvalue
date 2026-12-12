@@ -65,7 +65,7 @@ export function useFootballField(valuationCase: ValuationCase = "base"): { field
         ...(sponsor.tooLarge ? { illustrative: true } : {}),
       });
     } else {
-      missing.push({ id: "lbo", method: "lbo", label: METHOD_LABEL.lbo, reason: sponsor.reason ?? "No price reaches the target return." });
+      missing.push({ id: "lbo", method: "lbo", label: METHOD_LABEL.lbo, reason: sponsor.reason ?? sponsor.demandingReason ?? "No price reaches the target return." });
     }
     const relative = relativeRanges(comps, precedents, deals);
     return buildFootballField({ ranges: [...ranges, ...relative.ranges], missing: [...missing, ...relative.missing], sharePrice: quote?.price ?? null });
@@ -89,6 +89,7 @@ export function useFootballField(valuationCase: ValuationCase = "base"): { field
       }
     }
     // Neither the comparables nor the DCF gives the shares a positive value: the title says so.
+    if (lens.lead === "none" && lens.notMeaningful) return lens.notMeaningful;
     if (lens.lead === "none") return `Neither the comparables nor the DCF gives ${name}'s shares a positive value${against}`;
     const weighed = shown.ranges.filter((range) => range.method !== "market" && !range.illustrative);
     const methodCount = new Set(weighed.map((range) => range.method)).size;
@@ -104,9 +105,10 @@ export function useFootballField(valuationCase: ValuationCase = "base"): { field
       if (quote && weighed.every((range) => range.low > quote.price)) {
         return `Every method values ${name} above its ${perShare(quote.price)} ${quote.manual ? "entered price" : "share price"}, at ${perShare(low)} to ${perShare(high)} a share`;
       }
-      return `${count} methods put ${name} at ${perShare(low)} to ${perShare(high)} a share${
-        shown.overlap ? `, and all of them cover ${perShare(shown.overlap.low)} to ${perShare(shown.overlap.high)}` : ""
-      }${against}`;
+      const shared = shown.overlaps.map((band) => band.low === band.high
+        ? perShare(band.low)
+        : `${perShare(band.low)} to ${perShare(band.high)}`);
+      return `${count} methods put ${name} at ${perShare(low)} to ${perShare(high)} a share${against}. ${shared.length ? `All cover ${shared.join(" and ")}` : "No price is common to every method"}`;
     }
     if (lboRange) {
       return `The DCF puts ${name} at ${perShare(dcfRange.low)} to ${perShare(dcfRange.high)} a share; a buyout supports ${perShare(lboRange.low)} to ${perShare(lboRange.high)}${against}`;

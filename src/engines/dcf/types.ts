@@ -175,7 +175,7 @@ export interface ProjectedYear {
   ebitda: number;
   /** ebitda / revenue */
   ebitdaMargin: number;
-  /** EBIT × (1 − taxRate) */
+  /** EBIT less tax on positive operating income. Losses carry no assumed tax credit. */
   nopat: number;
   capex: number;
   /** ΔRevenue × nwcPercent: working capital held at nwcPercent of revenue. */

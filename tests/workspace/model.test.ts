@@ -75,6 +75,7 @@ function company(): HistoricalFinancials {
         balanceSheet({
           ...fy(year),
           cashAndCashEquivalents: 60 * M,
+          propertyPlantEquipmentNet: 300 * M,
           totalCurrentAssets: (60 + receivables) * M,
           accountsReceivable: receivables * M,
           accountsPayable: payables * M,

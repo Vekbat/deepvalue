@@ -96,7 +96,7 @@ export function PartsComps() {
   const filings = `each company's filings on SEC EDGAR${sources.demoFinancials ? ", saved" : ""}, at its saved share price`;
   const lead = benchmarks[0];
   const crossTitle = c.range
-    ? `The other managers' ${c.label.replace(/ \/ /g, "/")} of ${multiple(c.range.statistics.lowerQuartile, 1)} to ${multiple(c.range.statistics.upperQuartile, 1)} puts ${name} at ${perShare(c.range.low)} to ${perShare(c.range.high)} a share, against ${perShare(results.headline.perShare)} for its parts`
+    ? `The other managers' ${c.label.replace(/ \/ /g, "/")} of ${multiple(c.range.statistics.lowerQuartile, 1)} to ${multiple(c.range.statistics.upperQuartile, 1)} puts ${name} at ${perShare(c.range.low)} to ${perShare(c.range.high)} a share${results.headline.perShare === null ? "" : `, against ${perShare(results.headline.perShare)} for its parts`}`
     : results.family === "conglomerate"
       ? `${possessive(name)} price to book is ${multiple(c.own.priceToBook ?? null, 2)}; there is no peer range to set against it`
       : `${c.peers.length} of the 3 managers a cross-check needs have a ${c.label.replace(/ \/ /g, "/")}`;

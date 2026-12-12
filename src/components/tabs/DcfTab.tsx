@@ -1,5 +1,6 @@
 "use client";
 
+import { discountStress, effectiveTerminalMethod, terminalCashFlow } from "@/engines/dcf/engine";
 import { useMemo } from "react";
 import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice, TextButton } from "@/components/ui/Notice";
@@ -39,7 +40,7 @@ function staleValuation(periodEnd: string, valuationDate: string | null, ratesAs
 }
 
 export function DcfTab() {
-  const { store, results, previousResults, defaults, quote, company, industry, referenceNotes, fieldNotes } = useWorkspace();
+  const { store, lens, notes, results, previousResults, defaults, quote, company, industry, referenceNotes, fieldNotes } = useWorkspace();
   const inputs = useWorkspaceState((state) => state.inputs);
   const previous = useWorkspaceState((state) => state.previous);
   const edit = store.getState().edit;
@@ -111,7 +112,7 @@ export function DcfTab() {
   // The page says so in the title and in plain words, rather than showing a "blend" that is not one.
   const fellBack = output.terminalValue.perpetuityGrowthTV === null && inputs.dcf.terminalValueMethod !== "exitMultiple";
   const opening = fellBack ? `On the exit multiple alone, the discounted cash flow (DCF) values` : `A discounted cash flow (DCF) values`;
-  const summaryTitle =
+  const summaryTitle = lens?.withheld ? "Valuation withheld · diagnostic cash flows only" :
     marketPrice !== null && marketPrice > 0
       ? `${opening} ${name} at ${perShare(base)} a share in the base case, ${signedPercent(base / marketPrice - 1, 0).replace("+", "").replace("−", "")} ${base >= marketPrice ? "above" : "below"} the ${perShare(marketPrice)} ${priceName(quote!)}`
       : `${opening} ${name} at ${perShare(base)} a share in the base case, in a range of ${perShare(low)} to ${perShare(high)}`;
@@ -123,6 +124,14 @@ export function DcfTab() {
       : message;
 
   const years = output.projectedFinancials;
+  const assumptions = results.dcfAssumptions[activeCase];
+  const perpetuity = effectiveTerminalMethod(assumptions) !== "exitMultiple";
+  const riskCases = [
+    ["WACC −100 bp", discountStress(output, assumptions, -0.01)],
+    ["WACC +100 bp", discountStress(output, assumptions, 0.01)],
+    ...(perpetuity ? [["WACC +100 bp, terminal growth −50 bp", discountStress(output, assumptions, 0.01, -0.005)] as const] : []),
+  ] as const;
+  const affiliate = notes.find(note => note.startsWith("Affiliate review."));
   const firstCashFlow = years[0]!.ufcf;
   const lastCashFlow = years.at(-1)!.ufcf;
   const projectionTitle = `Unlevered free cash flow ${lastCashFlow >= firstCashFlow ? "grows" : "falls"} from ${money()}${millions(firstCashFlow)} million to ${money()}${millions(lastCashFlow)} million over ${years.length} years`;
@@ -157,6 +166,8 @@ export function DcfTab() {
   return (
     <>
       <Exhibit lead title={summaryTitle} notes={marked.summary.notes} source={`Source: model output for each case.${quote ? ` ${priceAttribution(quote)}` : ""}`}>
+        {lens?.withheld && <Notice tone="warning">{lens.withheld} These calculations are excluded from valuation rankings.</Notice>}
+        {affiliate && <Notice tone="warning">{affiliate}</Notice>}
         {output.errors.length + modelWarnings.length > 0 && (
           <div className="mb-3 space-y-2">
             {output.errors.map((message) => (
@@ -181,6 +192,32 @@ export function DcfTab() {
         )}
         <Sheet id="dcf-summary" caption="DCF valuation by case" unit={moneyUnit()} columns={now.summary.columns} rows={marked.summary.tables[0]!} previousRows={before?.summary.rows} />
       </Exhibit>
+
+      {!lens?.withheld && !output.errors.length && (
+        <Exhibit
+          title={CASE_LABEL[activeCase] + " case · discount rate stress"}
+          source="Per share, holding the operating forecast and equity bridge fixed. A negative result represents a shortfall after senior claims."
+        >
+          <dl className="grid gap-x-5 gap-y-2 text-sm tabular-nums sm:grid-cols-3">
+            {riskCases.map(([label, price]) => (
+              <div key={label} className="flex items-baseline justify-between gap-2 border-b border-rule pb-2 sm:block">
+                <dt className="text-ink-2">{label}</dt>
+                <dd className="font-semibold">{price === null ? "Unavailable" : perShare(price)}</dd>
+              </div>
+            ))}
+          </dl>
+          {perpetuity && (
+            <p className="mt-3 text-sm text-ink-2">
+              Free cash flow moves from {money()}{millions(lastCashFlow)}m in year {years.length} to{" "}
+              {money()}{millions(terminalCashFlow(years.at(-1)!, assumptions.terminalGrowthRate, assumptions))}m
+              in the first perpetuity year at {percent(assumptions.terminalGrowthRate, 2)} growth.
+              {" "}{assumptions.normaliseTerminalYear
+                ? "Replacement investment and growth in fixed assets and working capital determine the transition."
+                : "The last forecast cash flow grows at the terminal rate without a separate replacement schedule."}
+            </p>
+          )}
+        </Exhibit>
+      )}
 
       <Exhibit
         id="dcf-reverse"

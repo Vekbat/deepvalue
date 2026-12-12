@@ -11,7 +11,7 @@ const SECURITY_HEADERS = [
 ];
 
 /** The pages and routes that read any saved company snapshot: only these carry the folder. */
-const READS_SNAPSHOTS = ["/company/[ticker]", "/api/company/[ticker]", "/api/peer/[ticker]", "/api/peers", "/api/search"];
+const READS_SNAPSHOTS = ["/api/terminal", "/api/terminal/attribution", "/company/[ticker]", "/api/company/[ticker]", "/api/peer/[ticker]", "/api/peers", "/api/search"];
 
 /*
  * The first page is drawn once at build time from every saved snapshot, so it needs none of them when it is served
@@ -24,7 +24,13 @@ const nextConfig: NextConfig = {
   // that read them carry the folder; they are not imported, which would compile them into the bundle as well.
   // The AI, upload and text routes do not read them and do not carry its 60 MB.
   outputFileTracingIncludes: {
-    ...Object.fromEntries(READS_SNAPSHOTS.map((route) => [route, ["src/data/demo/*.json"]])),
+    ...Object.fromEntries(READS_SNAPSHOTS.map((route) => [
+      route,
+      route.startsWith("/api/terminal")
+        ? ["src/data/demo/*.json", "src/data/reference/*.json", "src/data/universe/*.json",
+           "src/data/sector/text/*.json", "src/data/precedents/*.json", "src/data/precedents/kinds/*.json"]
+        : ["src/data/demo/*.json"],
+    ])),
   },
   async headers() {
     return [

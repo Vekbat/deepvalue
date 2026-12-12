@@ -68,7 +68,7 @@
   font-size: 1rem;
   color: var(--ink-2);
 }
-.market-title h1 { font-size: clamp(2rem, 3vw, 3rem); letter-spacing: -.045em; line-height: 1.15; font-weight: 650; color: var(--ink); }
+.market-title h1 { font-size: 2rem; letter-spacing: -.045em; line-height: 1.15; font-weight: 650; color: var(--ink); }
 .market-date { grid-area: 1 / 2 / span 2; text-align: right; color: var(--ink); }
 .market-date span { display: block; color: var(--ink-3); font-size: .82rem; }
 .market-tools { display: flex; gap: .65rem; align-items: center; flex-wrap: wrap; margin-top: .75rem; }
@@ -79,11 +79,14 @@
 .market-release { font-size: .82rem; color: var(--ink-2); }
 @media (hover: none) { .market-release { display: none; } }
 @media (width >= 64rem) {
+  .market-title { grid-template-columns: auto 1fr auto; padding-bottom: .9rem; gap: 1.5rem; }
+  .market-title .market-date { grid-area: auto; font-size: .9rem; }
+  .market-title > p:not(.market-date) { font-size: .93rem; }
   .market-detail { max-height: calc(100dvh - 2rem); overflow-y: auto; padding-right: .4rem; }
 }
 @media (max-width: 47.5rem) {
-  .map-settings { order: 1; width: 100%; }
-  .map-settings select { flex: 1; max-width: none; border: 1px solid var(--rule); border-radius: 3px; min-height: 2.3rem; }
+  .map-settings { display: contents; }
+  .map-settings select { max-width: none; border: 1px solid var(--rule); border-radius: 3px; }
   .market-tools > [role="radiogroup"] { order: 2; }
 }
 .market-tools button, .market-grid select { min-height: 2rem; }
@@ -91,8 +94,8 @@
 
 .market-grid {
   display: grid;
-  grid-template-columns: minmax(0,1fr) clamp(19rem,26vw,26rem);
-  gap: var(--gutter);
+  grid-template-columns: minmax(0,1fr) clamp(19rem,23vw,25rem);
+  gap: calc(.6 * var(--gutter));
   --map-mid: #303235;
   --map-lo-1: #48332f;
   --map-lo-2: #613a34;
@@ -107,8 +110,10 @@
 .market-grid .field-tile:not([data-step="none"]) { color: white; }
 .market-grid .field-tile { border-radius: 1px; gap: .06rem; }
 .market-grid .field-tile b { letter-spacing: -.02em; }
+.market-grid .field-tile small { white-space: nowrap; }
+.market-grid .field-label { align-items: center; font-size: .75rem; }
 .market-grid .field-tile[data-active] { outline: 2px solid white; outline-offset: -2px; box-shadow: 0 0 0 1px #232323; }
-.market-grid .field-tile[data-active]::after {
+.market-grid .field-tile[data-active][data-roomy]::after {
   content: "";
   position: absolute;
   top: 6px;
@@ -123,7 +128,7 @@
   top: 1rem;
   align-self: start;
   border-left: 1px solid var(--rule);
-  padding-left: calc(.75 * var(--gutter));
+  padding-left: calc(.55 * var(--gutter));
   overflow-wrap: anywhere;
 }
 .market-detail > div { padding-block: 1.15rem; border-bottom: 1px solid var(--rule); }
@@ -233,6 +238,10 @@
   .trend-pair { max-width: 30rem; }
 }
 @media (width < 64rem) {
+  .landing main .landing-inner { padding-top: .85rem; }
+  .market-title { padding-bottom: .75rem; }
+  .market-title h1 { font-size: 1.6rem; }
+  .market-tools { gap: .45rem; }
   .market-grid { display: block; }
   .market-grid .field-tile { scroll-margin-bottom: 11rem; }
   .market-detail {
@@ -273,11 +282,19 @@
   .market-search input { padding: .25rem .5rem; font-size: 1rem; }
   .market-search > div > svg { display: none; }
   .market-search [role="listbox"] { left: 1rem; width: calc(100% - 2rem); }
-  .market-title { display: block; }
-  .market-title > p { margin-top: .45rem; font-size: .92rem; }
-  .market-date { text-align: left; }
-  .market-date span { display: inline; margin-left: .6rem; }
+  .market-title { gap: .3rem; }
+  .market-title > p:not(.market-date) { grid-column: 1 / -1; margin: 0; font-size: .82rem; }
+  .market-title .market-date { margin: 0; grid-area: 1 / 2; text-align: right; font-size: .8rem; }
+  .market-title .market-date span { font-size: .72rem; }
   .market-tools { justify-content: space-between; }
+  .market-tools:has(.map-settings) {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1.17fr);
+    gap: .4rem;
+  }
+  .market-tools :is(summary, select, button) { height: 2.5rem; font-size: .8rem; }
+  .market-tools :is(summary, select, button[aria-controls]) { padding-inline: .4rem; justify-content: space-between; }
+  .market-tools:has(.map-settings) > [role="radiogroup"] { grid-column: 2 / -1; margin: 0; }
   .market-tools > [role="radiogroup"] { flex: 1 0 100%; justify-content: space-around; }
   .market-tools button, .market-grid select { min-height: 2.45rem; }
   .market-tools button[role="radio"] { padding-inline: .35rem; }
@@ -302,4 +319,34 @@
   .valuation-head > header > div > div[role="group"],
   .valuation-head > header > div > div[role="radiogroup"] { grid-row: 3; grid-column: 1/-1; justify-self: start; }
   .valuation-head > header > div > div:first-child { grid-column: 1/-1; }
+}
+
+.market-head .terminal-link { color: var(--claret); font-weight: 650; }
+@media(max-width: 640px){ .market-head .terminal-link{ font-size: .78rem; } }
+
+@media (pointer: coarse) {
+  .market-tools :is(select, summary, button) { height: 2.5rem; }
+}
+@media (38rem <= width < 64rem) and (height < 32rem) and (orientation: landscape) {
+  .landing .market-head { min-height: 3rem; }
+  .market-title { grid-template-columns: auto 1fr auto; padding-bottom: .45rem; gap: .85rem; }
+  .market-title h1 { font-size: 1.3rem; }
+  .market-title > p:not(.market-date) { grid-column: 2; font-size: .8rem; }
+  .market-title .market-date { grid-area: 1 / 3; font-size: .8rem; }
+  .market-detail { display: flex; align-items: center; justify-content: space-between; padding-block: .45rem; }
+  .market-detail .market-actions { flex-shrink: 0; }
+  .market-detail .price-pair { flex-wrap: nowrap; }
+  .market-detail .market-mobile-method { display: none; }
+}
+
+/* Keep traced figures clear of the source drawer when a phone turns sideways. */
+@media (width <= 73.75rem) {
+  .valuation-shell .cell-inline { scroll-margin-block: 3rem max(3.5rem, var(--sheet-h, 0px)); }
+}
+@media (width <= 73.75rem) and (height <= 32rem) {
+  .valuation-head { position: static; }
+  .valuation-head > header { padding-block: .55rem .25rem; }
+  .valuation-head h1 { font-size: 1.35rem; }
+  .valuation-head h1 .logo { width: 1.8rem; height: 1.8rem; }
+  .market-tabs li button { height: 2.8rem; }
 }

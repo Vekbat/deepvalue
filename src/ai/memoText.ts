@@ -6,6 +6,7 @@
 // zod and no prompt reach the browser. Pure.
 // =============================================================================
 
+import { claimMatches } from "./memoContext";
 import type { Memo, MemoRequest } from "./memo";
 
 /** Numbers as they appear in text: digits with separators and decimals, without their sign or unit. */
@@ -32,7 +33,13 @@ function figureKey(match: RegExpMatchArray, text: string): string {
   return sign + currency + canonical(digits!) + (suffix ?? "").toLowerCase().replace("×", "x") + (scale ? scales[scale] : "");
 }
 
-const keysOf = (text: string) => new Set([...text.matchAll(FIGURE)].filter((match) => !match[1]).map((match) => figureKey(match, text)));
+// The workspace prints losses as ($12.30), (8.0%) or $(125) million.
+// Normalize standalone accounting amounts, without treating the parenthetical
+// details in a disclosure or the bounds of a valuation range as losses.
+function keysOf(text: string): Set<string> {
+  const signed = text.trim().replace(/^([$£€¥₹₩]?)\(([$£€¥₹₩]?\d[\d,.]*(?:%|x)?)\)( (?:million|billion))?$/i, "-$1$2$3");
+  return new Set([...signed.matchAll(FIGURE)].filter((match) => !match[1]).map((match) => figureKey(match, signed)));
+}
 
 /** A year standing alone in a sentence ("in 2026", "FY2025"): words, not a figure. */
 const isYear = (digits: string, unit: boolean): boolean => !unit && /^(19|20)\d\d$/.test(digits);
@@ -65,6 +72,9 @@ export function memoText(memo: Memo): string {
  * which the model is given outside the facts.
  */
 export function memoSegments(text: string, request: Pick<MemoRequest, "company" | "asOf" | "facts">): MemoSegment[] {
+  // Some insurers publish their per-share interval under a generic label
+  // and identify the actual peer method in a separate field.
+  const peerPE = request.facts.some(f => f.label === "Method" && f.value === "P/E against peers");
   const inValue = request.facts.map((fact) => keysOf(fact.value));
   const inLabel = request.facts.map((fact) => keysOf(fact.label));
   const outside = new Set([...numbersOf(request.asOf.replace(/-/g, " ")), ...numbersOf(request.company)].map(canonical));
@@ -84,13 +94,25 @@ export function memoSegments(text: string, request: Pick<MemoRequest, "company" 
     at = start + written.length;
     const value = date ? "" : figureKey(match, text);
     const unit = !date && value !== canonical(digits!);
-    if (date || isYear(digits!, unit)) {
+    // The digits in names like L3Harris and in CET1 can coincide with a
+    // count in a disclosure. Keep the whole name out of the source links.
+    const inName = !unit && [request.company, "CET1"].some(name => {
+      const offset = name.indexOf(written);
+      return offset >= 0 && start >= offset && text.startsWith(name, start - offset);
+    });
+    if (date || inName || isYear(digits!, unit)) {
       words(written);
       continue;
     }
-    let fact = inValue.findIndex((numbers) => numbers.has(value));
+    const matches = claimMatches(text, start, at);
+    const supports = (numbers: Set<string>, index: number) => {
+      if (!numbers.has(value)) return false;
+      const label = request.facts[index]!.label;
+      return matches(label) || (peerPE && label === "Value per share" && matches("Value per share on peer P/E"));
+    };
+    let fact = inValue.findIndex(supports);
     // A label holds a figure only as part of what it names ("a 20% yearly return"), so only a figure with its unit is looked for there.
-    if (fact < 0 && unit) fact = inLabel.findIndex((numbers) => numbers.has(value));
+    if (fact < 0 && unit) fact = inLabel.findIndex(supports);
     const isCount = /^\d+$/.test(digits!) && Number(digits) <= 12 && !unit;
     if (fact >= 0) segments.push({ kind: "figure", text: written, fact });
     else if ((!unit && outside.has(value)) || isCount) words(written);
@@ -108,4 +130,25 @@ export function checkMemo(memo: Memo, request: MemoRequest): MemoCheck {
     if (figure.fact === null && !unsupported.includes(figure.text)) unsupported.push(figure.text);
   }
   return { figures: figures.length, unsupported };
+}
+
+/** The reader's index includes only amounts actually mentioned, in reading
+ * order. A range can supply two different amounts from the same fact. */
+export function memoCitations(segments: MemoSegment[]) {
+  const seen = new Set<string>();
+  const citations: { fact: number; amount: string }[] = [];
+  segments.forEach((segment, index) => {
+    if (segment.kind !== "figure" || segment.fact === null) return;
+    const next = segments[index + 1];
+    const amount = segment.text + (next?.kind === "text" ? memoScale(next.text) : "");
+    const key = segment.fact + "/" + amount;
+    if (seen.has(key)) return;
+    seen.add(key);
+    citations.push({ fact: segment.fact, amount });
+  });
+  return citations;
+}
+
+export function memoScale(text: string) {
+  return /^ ?(?:thousand|million|billion|trillion|bn|mm|mn|tn|m|b|k)\b/i.exec(text)?.[0] ?? "";
 }

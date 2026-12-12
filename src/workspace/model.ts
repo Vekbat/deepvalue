@@ -15,6 +15,7 @@ import {
   type DCFOutput,
   type DcfHistoricals,
 } from "@/engines/dcf";
+import { creditInterest, investmentDefaults } from "@/engines/shared/investment";
 import { CREDIT_RATINGS, ratingForInterestCover } from "@/data/reference";
 import { TARGET_DEBT_WEIGHT_CAP, type PeerBeta, type PeerDebtWeight } from "@/data/reference/betas";
 import { buildWACC, projectionBaseRevenue } from "@/engines/dcf/engine";
@@ -53,7 +54,7 @@ import {
 } from "@/engines/shared/projections";
 
 import { adjustedFinancials, classificationFinancials, defaultEbitdaAdjustments, type EbitdaAdjustments } from "./adjustments";
-import { industrialDebt, minorityClaim, shareCount, type ShareCount } from "./capital";
+import { industrialDebt, minorityClaim, shareCount, strategicHoldings, type ShareCount } from "./capital";
 import { armContribution, armInBridge, captiveDcf, captiveFiguresFor } from "./kinds/operating";
 import { CAPTIVE_LBO_REASON, isCaptiveFinance, isConsolidatedCaptive } from "./lens";
 import { startingPeers } from "./peers";
@@ -123,6 +124,9 @@ export interface DcfSettings {
   otherAdjustments: number;
   /** Equity-method stakes (associates, joint ventures): their earnings are outside EBITDA, so they add to equity value. */
   equityInvestments: number;
+  /** Separate estimate for illiquid investments outside cash and EBITDA. */
+  strategicInvestments?: number;
+  strategicBasis?: string;
   /** Pension and retiree medical deficit: a debt-like claim, taken off equity value. */
   pensionDeficit: number;
   /** Lease liabilities outside debt. */
@@ -357,7 +361,7 @@ export const otherClaimsOf = (inputs: Partial<Pick<WorkspaceInputs, "dcf">>): nu
   const dcf = inputs.dcf;
   if (!dcf) return 0;
   const claims =
-    finite(dcf.minorityInterest) + finite(dcf.preferredEquity) + finite(dcf.pensionDeficit) - finite(dcf.equityInvestments) + (dcf.includeLeases ? finite(dcf.leaseLiabilities) : 0);
+    finite(dcf.minorityInterest) + finite(dcf.preferredEquity) + finite(dcf.pensionDeficit) - finite(dcf.equityInvestments) - finite(dcf.strategicInvestments) + (dcf.includeLeases ? finite(dcf.leaseLiabilities) : 0);
   return claims * MILLION;
 };
 
@@ -399,7 +403,7 @@ export function fixedAssetPercent(financials: HistoricalFinancials): number {
   const revenue = finite(income?.revenue);
   const assets = finite(sheet?.propertyPlantEquipmentNet);
   if (!(revenue > 0) || !(assets > 0)) return 0;
-  return Math.round(clamp(assets / revenue, 0, 3) * 1000) / 1000;
+  return Math.round(assets / revenue * 1000) / 1000;
 }
 
 export function defaultDcfSettings(
@@ -435,7 +439,7 @@ export function defaultDcfSettings(
   // the twelve months' (creditRatingFor), so the cost of debt matches the cash flows it discounts; where only one of
   // them holds, at Ba1/BB+.
   const investmentGrade = CREDIT_RATINGS.grades.find((g) => g.rating === NET_CASH_RATING)!;
-  const latestInterest = Math.max(finite(income?.interestExpense), 0);
+  const latestInterest = creditInterest(financials, income?.date ?? "", Math.max(finite(income?.interestExpense), 0));
   const yearOneEbitda = shared ? baseRevenue(financials) * (1 + (shared.revenueGrowth[0] ?? 0)) * ebitdaMarginForYear(shared, 0) : 0;
   const yearOne =
     shared && !netCash && entry.netDebt > 0 && entry.ltmEbitda > 0 && grade.spread > investmentGrade.spread && yearOneEbitda >= entry.ltmEbitda * FIRST_YEAR_EBITDA_MULTIPLE
@@ -461,6 +465,7 @@ export function defaultDcfSettings(
   // one, a company holding more cash than debt is financed by its equity, and anything else takes the industry's.
   const marketValue = quote && entry.dilutedShares > 0 ? quote.price * entry.dilutedShares : null;
   const minorities = minorityClaim(financials, marketValue);
+  const strategic = strategicHoldings(financials);
   const holdsNetCash = entry.netDebt + entry.longTermInvestments < 0;
   const peerWeight = reference.peerDebtWeight ?? null;
   const capitalBasis: "peers" | "market" | "netCash" | "industry" =
@@ -527,12 +532,15 @@ export function defaultDcfSettings(
     minorityProfit: minorities.shareOfProfit / MILLION,
     // Redeemable preferred and other temporary equity rank ahead of the common shares, like preferred stock.
     preferredEquity: (finite(sheet?.preferredStock) + finite(sheet?.temporaryEquity)) / MILLION,
-    preferredBasis: finite(sheet?.temporaryEquity)
+    preferredBasis: financials.symbol === "SMCI" && sheet?.date === "2026-09-30" && sheet.preferredStock === 4_226_258_000
+      ? "Estimated at the carrying value of the mandatory convertible preferred including paid-in capital (September 2026 10-Q). Common shares are measured before conversion to avoid a double deduction."
+      : finite(sheet?.temporaryEquity)
       ? "From the latest balance sheet: preferred stock plus redeemable preferred and other temporary equity, which sits between liabilities and equity."
       : "From the latest balance sheet.",
     // Long-term investments earn nothing in the projected cash flows, so they count as cash.
     otherAdjustments: entry.longTermInvestments / MILLION,
     equityInvestments: entry.equityInvestments / MILLION,
+    ...(strategic ? { strategicInvestments: strategic.value / MILLION, strategicBasis: strategic.basis } : {}),
     pensionDeficit: entry.pensionDeficit / MILLION,
     leaseLiabilities: entry.leaseLiabilities / MILLION,
     // US GAAP EBITDA is after operating lease rent, so the liability is not taken off as well.
@@ -540,7 +548,9 @@ export function defaultDcfSettings(
     includeLeases: false,
     dilutedShares: entry.dilutedShares / MILLION,
     shareBasis: entry.shareCount.basis,
-    normaliseTerminalYear: true,
+    // Do not pretend missing fixed assets imply costless growth. Without the
+    // reinvestment basis, continue the final forecast FCFF instead.
+    normaliseTerminalYear: sheet?.propertyPlantEquipmentNet != null && finite(income?.revenue) > 0,
     terminalFixedAssetPercent: fixedAssetPercent(financials),
     terminalAmortizationShare: amortizationShareOfDa(financials),
     stubFraction: Math.round(stubFraction * 1000) / 1000,
@@ -654,8 +664,9 @@ export function creditRatingFor(
     const ebit = income.operatingIncome!;
     const reported = reports(income);
     if (!reported && options.hasDebt && anyInterest) continue;
-    const label = !reported && carried ? `${periodLabel}, ${carriedLabel}` : periodLabel;
-    const gross = Math.max(reported ? finite(income.interestExpense) : finite(carried?.income.interestExpense) * carriedScale, 0);
+    const expense = Math.max(reported ? finite(income.interestExpense) : finite(carried?.income.interestExpense) * carriedScale, 0);
+    const gross = creditInterest(financials, income.date, expense);
+    const label = gross !== expense ? periodLabel + " including capitalized interest" : !reported && carried ? `${periodLabel}, ${carriedLabel}` : periodLabel;
     const earned = Math.max(finite(income.interestIncome), 0);
     let cover: number | null;
     const interest = options.netCash ? gross - earned : gross;
@@ -897,6 +908,10 @@ const tranche = (fields: Partial<DealTranche> & Pick<DealTranche, "name" | "type
   ...fields,
 });
 
+// Same lower bound for initial financing and repricing. A modeling assumption,
+// expressed as a fraction of funded debt rather than a fraction of total uses.
+const MIN_SPONSOR_TO_DEBT = 0.1;
+
 export function defaultDeal(
   financials: HistoricalFinancials,
   quote: MarketQuote | null,
@@ -914,7 +929,15 @@ export function defaultDeal(
   const entryMultiple = impliedMultiple ?? 10;
   // Short rates sit a little under the ten-year yield.
   const baseRate = Math.max(reference.riskFreeRate - 0.005, 0.01);
-  const sizing = debtCapacity(entry, baseRate);
+  const feesPct = 0.02;
+  const financingFeesPct = 0.025;
+  // Uses before financing fees = EV + cash - continuing claims + advisory fees.
+  // Debt plus the sponsor contribution must fit these uses and financing fees.
+  const maxTurns = entry.ltmEbitda > 0
+    ? (entryMultiple * (1 + feesPct) + (entry.cash - entry.otherClaims) / entry.ltmEbitda) /
+      (1 + MIN_SPONSOR_TO_DEBT - financingFeesPct)
+    : 0;
+  const sizing = debtCapacity(entry, baseRate, maxTurns);
   const pricing = debtPricing(sizing.termLoan + sizing.notes);
   // Exit: no higher than the industry trades at (held at the whole market's, as for the DCF's exit), so the return
   // does not rest on selling at a takeover price.
@@ -930,8 +953,8 @@ export function defaultDeal(
     sharePrice: quote?.price ?? null,
     premiumPct,
     entryMultiple,
-    feesPct: 0.02,
-    financingFeesPct: 0.025,
+    feesPct,
+    financingFeesPct,
     sizingNote: sizing.note,
     // Cash a business needs to run: about 2% of revenue, kept back from early repayment.
     minimumCash: Math.round(Math.max(entry.ltmRevenue, 0) * 0.02),
@@ -1004,7 +1027,7 @@ export function debtPricing(totalTurns: number): { termLoanSpread: number; notes
  * the debt EBITDA less capital spending covers one and a half times. Two thirds
  * is term loan and one third notes, rounded to a quarter turn.
  */
-export function debtCapacity(entry: Pick<EntryFigures, "ltmEbitda" | "ltmCapex">, baseRate: number): {
+export function debtCapacity(entry: Pick<EntryFigures, "ltmEbitda" | "ltmCapex">, baseRate: number, maxTurns = LEVERAGE_CAP): {
   termLoan: number;
   notes: number;
   note: string;
@@ -1026,13 +1049,18 @@ export function debtCapacity(entry: Pick<EntryFigures, "ltmEbitda" | "ltmCapex">
     const coupon = Math.round((baseRate + pricing.notesSpread) * 10000) / 10000;
     const interest = termLoan * (baseRate + pricing.termLoanSpread) + notes * coupon;
     if (interest > Math.min(interestLimit, cashLimit)) continue;
-    const limit = total === LEVERAGE_CAP ? `the ${LEVERAGE_CAP}x leverage cap` : why;
+    if (total > maxTurns) continue;
+    const limit = total === LEVERAGE_CAP ? `the ${LEVERAGE_CAP}x leverage cap` : total + 0.25 > maxTurns
+      ? "the assumed minimum sponsor contribution of 10% of funded debt"
+      : why;
     return {
       termLoan, notes,
       note: `Starting value: ${total.toFixed(2)}x EBITDA in all, limited by ${limit}, at about ${(interest / total * 100).toFixed(1)}% interest, the cost of ${pricing.grade}-type debt at that leverage.`,
     };
   }
-  return { termLoan: 0, notes: 0, note: `No debt available after testing ${why}.` };
+  return { termLoan: 0, notes: 0, note: maxTurns < 0.25
+    ? "No funded debt fits the purchase while reserving the assumed minimum sponsor contribution."
+    : `No debt available after testing ${why}.` };
 }
 
 export interface DefaultInputs {
@@ -1074,26 +1102,80 @@ export function defaultInputs(
   if (!quote) {
     notes.push(NO_PRICE_NOTE);
   }
+  investmentDefaults(adjusted, shared, notes, fieldNotes);
   const dcf = defaultDcfSettings(adjusted, quote, reference, shared);
+  if (!dcf.normaliseTerminalYear) {
+    notes.unshift("Net fixed assets or sales are unavailable. Terminal cash flow continues the final forecast year. Enter a supported replacement investment basis before normalizing.");
+  }
   const investmentsAsCash = options.investmentsAsCash ?? true;
-  return {
-    inputs: {
-      shared,
-      overrides: { dcf: {}, lbo: {} },
-      dcf,
-      deal: defaultDeal(adjusted, quote, reference, shared.projectionYears, { investmentsAsCash, otherClaims: otherClaimsOf({ dcf }) }),
-      activeCase: "base",
-      sharePrice: null,
-      peers: startingPeers(financials.symbol).tickers,
-      peerPrices: {},
-      deals: [],
-      investmentsAsCash,
-      ebitdaAdjustments,
-      ebitdaBeforeStockComp: false,
-    },
-    notes,
-    fieldNotes,
+  const inputs: WorkspaceInputs = {
+    shared,
+    overrides: { dcf: {}, lbo: {} },
+    dcf,
+    deal: defaultDeal(adjusted, quote, reference, shared.projectionYears, { investmentsAsCash, otherClaims: otherClaimsOf({ dcf }) }),
+    activeCase: "base",
+    sharePrice: null,
+    peers: startingPeers(financials.symbol).tickers,
+    peerPrices: {},
+    deals: [],
+    investmentsAsCash,
+    ebitdaAdjustments,
+    ebitdaBeforeStockComp: false,
   };
+  inputs.deal = sizeForForecast(adjusted, inputs);
+  return { inputs, notes, fieldNotes };
+}
+
+/** Test only the initial base case. Do not resize on edits or refinance a
+ * downside case into a more flattering capital structure. LTM sizing and
+ * minimum sponsor equity impose the upper bound before this test. */
+function sizeForForecast(f: HistoricalFinancials, inputs: WorkspaceInputs): LboDeal {
+  const initial = inputs.deal;
+  const turns = initial.tranches.reduce((n, t) => n + t.multipleOfEbitda, 0);
+  if (turns <= 0 || isConsolidatedCaptive(f.symbol)) return initial;
+  const { operating, exit } = lboInputsFor(inputs, "base");
+  const other = otherClaimsOf(inputs);
+  const baseRate = initial.baseRateForecast[0]!;
+  let firstFailure = "";
+  for (let total = turns; total >= 0; total -= 0.25) {
+    const termLoan = Math.round(total * 8 / 3) / 4;
+    const pricing = debtPricing(total);
+    const candidate = total === turns ? initial : {
+      ...initial,
+      tranches: initial.tranches.map(t => {
+        if (t.type === "TLB") return { ...t, multipleOfEbitda: termLoan, spread: pricing.termLoanSpread };
+        if (t.type === "seniorUnsecured") return { ...t, multipleOfEbitda: total - termLoan,
+          fixedRate: Math.round((baseRate + pricing.notesSpread) * 10000) / 10000 };
+        return t;
+      }),
+    };
+    let failure = "";
+    try {
+      const transaction = transactionFor(candidate, f, inputs.investmentsAsCash, other);
+      const run = calculateLBOCore(f, transaction, operating, exit);
+      if (!run.diagnostics.circularity.converged) failure = "interest did not converge";
+      for (const year of run.cashFlowWaterfall.years.slice(0, exit.exitYear)) {
+        const interest = year.lessCashInterest;
+        if (failure) break;
+        if (year.liquidityShortfall > 1) failure = "a funding shortfall";
+        else if (year.endingCashBalance + 1 < initial.minimumCash) failure = "cash below the reserve";
+        else if (interest > 1 && year.ebitda < MIN_INTEREST_COVER * interest) failure = "interest cover below 2×";
+        else if (interest > 1 && year.ebitda - year.lessCapex < MIN_CASH_COVER * interest) failure = "interest cover after capex below 1.5×";
+        if (failure) failure += " in year " + year.year;
+      }
+    } catch {
+      failure = "a financing schedule that could not be calculated";
+    }
+    if (!failure && total === turns) return initial;
+    firstFailure ||= failure;
+    if (!failure || total === 0) {
+      const limit = total > 0 ? "The revised structure passes each base year through exit."
+        : "No funded borrowing passes in quarter-turn steps. The revolver remains available. Review funding needs and any equity cures separately.";
+      return { ...candidate, sizingNote: "Starting debt reduced from " + turns.toFixed(2) + "× to " + total.toFixed(2)
+        + "× EBITDA. The original financing produced " + firstFailure + ". " + limit };
+    }
+  }
+  return initial;
 }
 
 // ── From inputs to engine inputs ────────────────────────────────────────────
@@ -1219,7 +1301,7 @@ function withFinanceArm(assumptions: DCFAssumptions, arm: FinanceArmDcf, baseRev
 
 /** Equity-method stakes, less the pension deficit and, when taken, the lease liabilities: in $ millions. */
 export function bridgeAdjustments(settings: DcfSettings): number {
-  return settings.equityInvestments - settings.pensionDeficit - (settings.includeLeases ? settings.leaseLiabilities : 0);
+  return settings.equityInvestments + finite(settings.strategicInvestments) - settings.pensionDeficit - (settings.includeLeases ? settings.leaseLiabilities : 0);
 }
 
 const SENIOR_TYPES: readonly DebtTrancheType[] = ["revolver", "TLA", "TLB", "seniorSecured"];
@@ -1404,6 +1486,8 @@ export interface SponsorPrice {
   atDemandingReturn: number | null;
   /** Value per share at which the buyout earns the minimum return: the most a sponsor could pay. */
   atMinimumReturn: number | null;
+  /** A lower hurdle may be attainable on its own. */
+  demandingReason?: string | null;
   /** Why there is no range, in plain words. */
   reason: string | null;
   /** Set when the company is too large for any sponsor: the range is then for reference only, and says why. */
@@ -1429,7 +1513,7 @@ export function sponsorPrice(
   const debtRaised = deal.tranches.reduce((acc, t) => acc + t.multipleOfEbitda * entry.ltmEbitda, 0);
   // Search from the price at which the sponsor's cheque is a tenth of the debt raised, up to 80x EBITDA.
   const lowest = Math.max(
-    ((debtRaised * (1.1 - (deal.financingFeesPct ?? 0)) - entry.cash + entry.otherClaims) / (1 + deal.feesPct)),
+    ((debtRaised * (1 + MIN_SPONSOR_TO_DEBT / (1 - deal.managementRolloverPct) - (deal.financingFeesPct ?? 0)) - entry.cash + entry.otherClaims) / (1 + deal.feesPct)),
     entry.ltmEbitda,
     entry.netDebt + entry.otherClaims > 0 ? (entry.netDebt + entry.otherClaims) * 1.02 : 0,
   );
@@ -1450,8 +1534,8 @@ export function sponsorPrice(
   const minimum = solveAbilityToPay({ returnAt, targetReturn: SPONSOR_RETURN_BAND.minimum, low: lowest, high: highest });
   if (minimum.value === null) return none(minimum.reason ?? "The buyout does not reach the target return.");
   return {
-    // When even the cheapest deal searched misses the demanding return, the range starts there.
-    atDemandingReturn: perShare(demanding.value ?? lowest),
+    atDemandingReturn: perShare(demanding.value),
+    demandingReason: demanding.reason === null ? null : `No ${SPONSOR_RETURN_BAND.demanding * 100}% price on these financing terms. ${demanding.reason}`,
     atMinimumReturn: perShare(minimum.value),
     reason: null,
     tooLarge: tooLargeForBuyout(financials, inputs.deal, inputs.investmentsAsCash, entry.otherClaims),
@@ -1484,7 +1568,9 @@ export function entryExitGrid(
       const exitMultiple = exit.exitMultiple + exitStep;
       let irr: number | null = null;
       try {
-        irr = calculateLBOCore(financials, transaction, operating, { ...exit, exitMultiple }).returns.grossIrr;
+        if (transaction.equityContribution > 0) {
+          irr = calculateLBOCore(financials, transaction, operating, { ...exit, exitMultiple }).returns.grossIrr;
+        }
       } catch {
         irr = null;
       }
@@ -1591,10 +1677,23 @@ export function evaluate(
     lbo: forEachCase((c): LboResult => {
       // A captive finance company's buyout is not modelled: its finance arm's debt cannot be refinanced on EBITDA.
       if (isConsolidatedCaptive(financials.symbol)) return { ok: false, error: CAPTIVE_LBO_REASON };
+      if (!(transaction.equityContribution > 0)) {
+        return { ok: false, error: "The deal leaves no positive sponsor contribution. Reduce funded debt or review the entry price." };
+      }
       try {
         // The app shows the exit grid from the engine and builds its own entry grid (entryExitGrid), so the engine's
         // entry and growth grids are not built: fifty full runs a case saved on every edit.
-        return { ok: true, output: calculateLBO(financials, transaction, lboInputs[c].operating, lboInputs[c].exit, { entryByExit: false, growthByMargin: false }) };
+        const output = calculateLBO(financials, transaction, lboInputs[c].operating, lboInputs[c].exit, { entryByExit: false, growthByMargin: false });
+        const hold = output.cashFlowWaterfall.years.slice(0, output.exitAnalysis.exitYear);
+        const firstBreach = hold.find((year) => year.endingCashBalance + 1 < inputs.deal.minimumCash);
+        if (firstBreach) {
+          output.diagnostics.warnings.push(`Cash falls below the early repayment reserve in year ${firstBreach.year}. The reserve limits voluntary debt payments. It does not guarantee a minimum cash balance.`);
+        }
+        const cover = output.creditMetrics.years[0]?.ebitdaLessCapexCoverage;
+        if (cover != null && cover < MIN_CASH_COVER && output.sourcesAndUses.totalDebt > 0) {
+          output.diagnostics.warnings.push(`Year 1 EBITDA less capital spending covers cash interest ${cover.toFixed(2)}×, below the ${MIN_CASH_COVER}× entry sizing assumption. Review forecast cash needs and leverage.`);
+        }
+        return { ok: true, output };
       } catch (error) {
         return { ok: false, error: error instanceof Error ? error.message : "The buyout model could not be computed." };
       }

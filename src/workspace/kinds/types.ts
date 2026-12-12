@@ -73,6 +73,8 @@ export interface KindReference {
  */
 export interface KindBenchmarkFigures {
   ticker: string;
+  /** A stale or mixed reporting period cannot supply an operating multiple. */
+  exclusion?: string;
   /** "evEbitda", and each kind figure by its KindMultiple id ("priceToBookExAoci"); null where none is saved. */
   figures: Record<string, number | null>;
   /** The price date of the figures: EV/EBITDA's, else the kind figures'. */

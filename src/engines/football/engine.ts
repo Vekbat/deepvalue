@@ -44,6 +44,8 @@ export interface MissingRange {
   reason: string;
 }
 
+type Band = { low: number; high: number };
+
 export interface FootballField {
   /** Bars in display order: by method, then in the order given. */
   ranges: ValuationRange[];
@@ -53,11 +55,11 @@ export interface FootballField {
   /** The share price, when known. */
   sharePrice: number | null;
   /**
-   * Where the valuation methods agree: the band every one of them covers.
-   * The market's own trading range is left out, since it is what is being judged.
-   * Null when fewer than two methods are present or they share no common band.
+   * The single common band, if there is exactly one. Never bridge gaps.
    */
-  overlap: { low: number; high: number } | null;
+  overlap: Band | null;
+  /** Every disjoint interval supported by at least one bar of each valuation method. */
+  overlaps: Band[];
   /** Median of the methods' central values, market excluded. */
   centralValue: number | null;
 }
@@ -88,6 +90,24 @@ function tidy(value: number, direction: "down" | "up"): number {
   return direction === "down" ? Math.floor(value / step) * step : Math.ceil(value / step) * step;
 }
 
+function commonBands(ranges: ValuationRange[]): Band[] {
+  const byMethod = new Map<ValuationMethod, Band[]>();
+  for (const { method, low, high } of [...ranges].sort((a, b) => a.low - b.low)) {
+    const bands = byMethod.get(method) ?? [];
+    const last = bands.at(-1);
+    if (last && low <= last.high) last.high = Math.max(last.high, high);
+    else bands.push({ low, high });
+    byMethod.set(method, bands);
+  }
+  if (byMethod.size < 2) return [];
+  // Intersect the unions. Disjoint multiples are separate areas of support.
+  return [...byMethod.values()].reduce((common, bands) =>
+    common.flatMap((left) => bands
+      .map((right) => ({ low: Math.max(left.low, right.low), high: Math.min(left.high, right.high) }))
+      .filter(({ low, high }) => low <= high)),
+  );
+}
+
 export function buildFootballField(input: {
   ranges: ValuationRange[];
   missing?: MissingRange[];
@@ -114,28 +134,13 @@ export function buildFootballField(input: {
     domain = { min: tidy(Math.max(lowest - padding, 0), "down"), max: tidy(highest + padding, "up") };
   }
 
-  // Agreement is judged between methods, so each method counts once: its
-  // widest extent across its own bars.
   const valuation = ranges.filter((range) => range.method !== "market" && !range.illustrative);
-  const byMethod = new Map<ValuationMethod, { low: number; high: number }>();
-  for (const range of valuation) {
-    const extent = byMethod.get(range.method);
-    byMethod.set(range.method, {
-      low: extent ? Math.min(extent.low, range.low) : range.low,
-      high: extent ? Math.max(extent.high, range.high) : range.high,
-    });
-  }
-  let overlap: FootballField["overlap"] = null;
-  if (byMethod.size >= 2) {
-    const extents = [...byMethod.values()];
-    const low = Math.max(...extents.map((extent) => extent.low));
-    const high = Math.min(...extents.map((extent) => extent.high));
-    if (low <= high) overlap = { low, high };
-  }
+  const overlaps = commonBands(valuation);
+  const overlap = overlaps.length === 1 ? overlaps[0]! : null;
 
   const centralValue = median(valuation.map((range) => range.mid).filter((mid): mid is number => mid !== null));
 
-  return { ranges, missing, domain, sharePrice, overlap, centralValue };
+  return { ranges, missing, domain, sharePrice, overlap, overlaps, centralValue };
 }
 
 // ── What a financial buyer could pay ────────────────────────────────────────

@@ -1,0 +1,39 @@
+.dv-charts .dv-plot {
+  width: 100%;
+  display: block;
+  cursor: crosshair;
+}
+.dv-charts .dv-cursor {
+  width: 100%;
+  accent-color: var(--salmon);
+  background: transparent;
+  border: 0;
+}
+.dv-charts .dv-row {
+  flex-wrap: wrap;
+}
+.dv-charts .dv-scroll {
+  max-height: 35dvh;
+}
+.dv-charts .dv-scroll td button {
+  border: none;
+  background: none;
+  padding: 0;
+}
+.dv-charts .dv-scroll tr {
+  cursor: pointer;
+}
+.dv-charts label {
+  flex-wrap: wrap;
+}
+.dv-charts h2 {
+  font-size: 17px;
+}
+@media (max-width: 40rem) {
+  .dv-charts .dv-plot {
+    font-size: 22px;
+  }
+  .dv-charts .dv-row {
+    gap: 3px;
+  }
+}

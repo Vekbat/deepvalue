@@ -6,6 +6,7 @@
 // merger proxy uses.
 
 import type { Deal } from "@/engines/precedents/engine";
+import { outcomes } from "@/terminal/outcomes";
 import data from "./library.json";
 import { industryFamilyForSic, industryGroupForSic, sectorForSic, type Sector } from "./sectors";
 import type { LibraryDeal, PrecedentLibrary } from "./types";
@@ -15,6 +16,22 @@ export const PRECEDENT_LIBRARY = data as PrecedentLibrary;
 /** The target's ticker for a deal taken from the library, by the deal's id, for its logo. Hand-entered deals have none. */
 const TARGET_TICKERS = new Map(PRECEDENT_LIBRARY.deals.flatMap((entry) => (entry.ticker ? [[entry.id, entry.ticker] as const] : [])));
 export const libraryTicker = (dealId: string): string | null => TARGET_TICKERS.get(dealId) ?? null;
+
+const identity = (deal: Pick<Deal, "target" | "acquirer" | "announced">) =>
+  JSON.stringify([deal.target.trim().toLowerCase(), deal.acquirer.trim().toLowerCase(), deal.announced]);
+const idsByAnnouncement = new Map(PRECEDENT_LIBRARY.deals.map((entry) => [identity(entry), entry.id]));
+export function libraryIdFor(deal: Deal): string | undefined {
+  return idsByAnnouncement.get(identity(deal));
+}
+
+// Resolve legacy saved rows, pasted offers and CSV imports against the dated
+// event. A different bidder or announcement date can imply a different outcome.
+export function withLibraryOutcome(deal: Deal): Deal {
+  const match = libraryIdFor(deal);
+  if (deal.id.startsWith("lib-") && match !== deal.id) return { ...deal, outcome: { status: "Unverified" } };
+  if (!match || deal.sample) return deal;
+  return { ...deal, outcome: outcomes[match] ?? { status: "Unverified" } };
+}
 
 const money = (value: number): string => `$${value.toFixed(2)}`;
 
@@ -30,7 +47,7 @@ export function libraryDeal(entry: LibraryDeal): Deal {
       ? ` EBITDA: the deal's multiple of last-twelve-months EBITDA as the merger proxy states it ("${entry.ebitdaWords}", ${entry.ebitdaSource}).`
       : ` EBITDA: as filed, before one-off items and stock-based compensation${entry.stockCompensation ? ` (${money(entry.stockCompensation).replace(".00", "")}m added back)` : ""}, the adjusted basis merger proxies use.`;
   const premium = entry.premium !== null && entry.premiumWords ? ` Premium over the one-day unaffected price: "${entry.premiumWords}"${entry.premiumSource && entry.premiumSource !== entry.pressRelease ? ` (${entry.premiumSource})` : ""}.` : "";
-  return {
+  return withLibraryOutcome({
     id: entry.id,
     target: entry.target,
     acquirer: entry.acquirer,
@@ -42,7 +59,7 @@ export function libraryDeal(entry: LibraryDeal): Deal {
     premium: entry.premium,
     consideration: entry.consideration,
     source: `${paid}, per the announcement filed with the SEC at ${entry.pressRelease}. Revenue and net debt: ${entry.targetName}'s ${entry.period} as filed before the announcement.${ebitda}${premium}${debt} Industry: ${entry.industryGroup}.`,
-  };
+  });
 }
 
 /** The library's deals in a sector, newest first, leaving out the company being valued. */

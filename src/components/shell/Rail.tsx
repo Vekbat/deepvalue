@@ -298,6 +298,7 @@ export function MarketHeader({ valuation = false }: { valuation?: boolean }) {
         </Link>
         {valuation && <span aria-current="page">Valuation</span>}
       </nav>
+      <Link href="/terminal" className="terminal-link">Terminal</Link>
       <div className="market-search">
         <CompanySearch />
       </div>

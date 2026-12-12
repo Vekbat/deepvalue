@@ -16,6 +16,7 @@
 // =============================================================================
 
 import type { CompanyKind } from "@/data/kinds";
+import { rateRisk, type RateRisk } from "./rateRisk";
 import type { CompanyFinancials, SourcedBalanceSheet, SourcedIncomeStatement, SourcedValue } from "@/data/model";
 import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
@@ -581,9 +582,9 @@ function insurerDefaults(company: CompanyFinancials, quote: MarketQuote | null, 
   const coe = insurerCostOfEquity(riskFreeRate, beta, equityRiskPremium);
   note(
     "costOfEquity",
-    `Cost of equity ${pct(coe.value, 2)}: CAPM, ${pct(riskFreeRate, 2)} risk-free + ${beta.toFixed(2)} × ${pct(equityRiskPremium, 2)} premium, on the peers' levered beta (${peerBetaBasis})` +
+    `Cost of equity ${pct(coe.value, 2)}: CAPM, ${pct(riskFreeRate, 2)} risk-free + ${beta.toFixed(2)} × ${pct(equityRiskPremium, 2)} premium, on ${peerBeta === null ? "an assumed market beta" : "the peers' levered beta"} (${peerBetaBasis})` +
       (coe.bound === "floor"
-        ? `, gives ${pct(coe.capm, 2)}; held at the ${pct(INSURER_COST_OF_EQUITY_FLOOR)} floor for insurers: the peers' betas measure how their shares move with the market, not catastrophe and reserve risk, and the floor is about the rate at a market beta of one (${pct(riskFreeRate + equityRiskPremium, 2)}). The floor binds for nearly every insurer, so the rate is a stated assumption; the CAPM figure is shown beside it.`
+        ? `, gives ${pct(coe.capm, 2)}; held at the ${pct(INSURER_COST_OF_EQUITY_FLOOR)} floor for insurers: a policy assumption for catastrophe and reserve risk. Compare the unbounded CAPM case in Sensitivity.`
         : coe.bound === "cap"
           ? `; held at the ${pct(COST_OF_EQUITY_CAP, 0)} cap.`
           : "."),
@@ -899,6 +900,7 @@ export interface InsurerResults {
   /** The starting return as the defaults measure it (normalised for P&C and reinsurers), with the five-year median and the latest beside it. */
   starting: InsurerStartingReturn | null;
   inputs: ExcessReturnInputs | null;
+  rateRisk: RateRisk;
   /** The excess return, with the dividend discount on the same forecast inside it. */
   excessReturn: ExcessReturnResult;
   /** Value per share by cost of equity (rows) and terminal return (columns). */
@@ -1021,6 +1023,7 @@ function evaluateInsurer(company: CompanyFinancials, quote: MarketQuote | null, 
     equityPerShare: equity !== null && shares ? equity / shares : null,
     starting: figures ? insurerStartingReturn(figures, settings.equityBasis, settings.family, underwriting) : null,
     inputs,
+    rateRisk: rateRisk(inputs, context.reference, INSURER_COST_OF_EQUITY_FLOOR),
     excessReturn,
     grid,
     impliedReturn,

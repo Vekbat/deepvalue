@@ -284,6 +284,19 @@ const computeSourcesAndUses = (
   };
 };
 
+const claimsPayout = (operating: OperatingAssumptions): number =>
+  Math.max(operating.claimsPayout ?? 0, 0);
+
+// Use one cash identity both for debt sizing during the interest loop and for
+// the final waterfall. Minority distributions are after-tax cash outflows.
+function cashBeforeSweep(
+  p: ProjectedFinancialYear, operating: OperatingAssumptions,
+  yearIndex: number, cashInterest: number, mandatory: number,
+): number {
+  return p.ebitda - cashInterest - p.cashTaxes - p.capex - p.changeInNwc - mandatory -
+    operating.managementFee - claimsPayout(operating) - oneTimeCostForYear(operating.oneTimeCosts, yearIndex);
+}
+
 const projectFinancials = (
   operating: OperatingAssumptions,
   entryRevenue: number,
@@ -343,7 +356,7 @@ const projectFinancials = (
       changeInNwc +
       sbc -
       operating.managementFee -
-      Math.max(operating.claimsPayout ?? 0, 0) -
+      claimsPayout(operating) -
       oneTimeCostForYear(operating.oneTimeCosts, i);
 
     projected.push({
@@ -467,15 +480,7 @@ const runDebtSchedule = (
     }
 
     const p = projected[yearIdx]!;
-    let preSweepCashFlow =
-      p.ebitda -
-      yearlyInterest[yearIdx]! -
-      p.cashTaxes -
-      p.capex -
-      p.changeInNwc -
-      yearlyMandatory[yearIdx]! -
-      operating.managementFee -
-      oneTimeCostForYear(operating.oneTimeCosts, yearIdx);
+    let preSweepCashFlow = cashBeforeSweep(p, operating, yearIdx, yearlyInterest[yearIdx]!, yearlyMandatory[yearIdx]!);
 
     if (revolverIndex >= 0) {
       const revolver = tranches[revolverIndex]!;
@@ -689,16 +694,9 @@ const buildWaterfall = (
       lessChangeInNwc: p.changeInNwc,
       lessMandatoryAmortization: debt.yearlyMandatory[idx]!,
       lessManagementFee: operating.managementFee,
+      ...(claimsPayout(operating) > 0 ? { lessClaimsPayout: claimsPayout(operating) } : {}),
       lessOneTimeCosts: oneTimeCostForYear(operating.oneTimeCosts, idx),
-      preSweepCashFlow:
-        p.ebitda -
-        debt.yearlyInterest[idx]! -
-        p.cashTaxes -
-        p.capex -
-        p.changeInNwc -
-        debt.yearlyMandatory[idx]! -
-        operating.managementFee -
-        oneTimeCostForYear(operating.oneTimeCosts, idx),
+      preSweepCashFlow: cashBeforeSweep(p, operating, idx, debt.yearlyInterest[idx]!, debt.yearlyMandatory[idx]!),
       totalCashSweep: debt.yearlySweep[idx]!,
       dividendRecap: debt.yearlyDividendRecap[idx]!,
       revolverDrawOrRepayment: debt.yearlyDrawOrRepay[idx]!,

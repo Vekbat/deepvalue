@@ -9,6 +9,7 @@
 // =============================================================================
 
 import file from "./betas.json";
+import { periodClosed } from "./closedPeriods";
 
 export interface RegressionBeta {
   /** The slope of the stock's weekly returns on the index's. */
@@ -49,8 +50,17 @@ interface BetaFile {
 
 export const REGRESSION_BETAS = file as BetaFile;
 
-export function regressionBeta(ticker: string): RegressionBeta | null {
-  return REGRESSION_BETAS.betas[ticker.trim().toUpperCase()] ?? null;
+/** Reject unfinished bars on read too, including older saves and partial refreshes. */
+export function betaAtClose(beta: RegressionBeta | undefined, asOf: string | null): RegressionBeta | null {
+  if (!beta || beta.end.length !== 10 || !periodClosed(beta.end, asOf)) return null;
+  if (!beta.monthly || (beta.monthly.end.length === 7 && periodClosed(beta.monthly.end, asOf))) return beta;
+  const weekly = { ...beta };
+  delete weekly.monthly;
+  return weekly;
+}
+
+export function regressionBeta(ticker: string, asOf: string | null = null): RegressionBeta | null {
+  return betaAtClose(REGRESSION_BETAS.betas[ticker.trim().toUpperCase()], asOf);
 }
 
 /** Blume's adjustment: betas drift toward the market's 1 over time, so two thirds of the measured beta plus one third of 1. */

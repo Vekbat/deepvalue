@@ -147,6 +147,14 @@ export interface BalanceSheet extends StatementHeader {
   optionsExercisePrice: Amount;
   /** Restricted stock units and other share awards not yet vested, whole shares. */
   unvestedShareAwards: Amount;
+  /** Optional filing disclosures. Memo amounts are already within the balance totals. */
+  unrecognizedAwardCost?: Amount;
+  developmentMinorityInterest?: Amount;
+  privateCompanyEquity?: Amount;
+  nonMarketableSecurities?: Amount;
+  privateConvertibleNotes?: Amount;
+  privateNoteGain?: Amount;
+  privateEquityGainYtd?: Amount;
 }
 
 export interface CashFlowStatement extends StatementHeader {

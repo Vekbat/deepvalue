@@ -39,15 +39,16 @@ describe("the parts views render", () => {
     errors.mockRestore();
   });
 
-  it("show KKR's Global Atlantic valued at nothing, with the reason, on the overview and the sum of the parts", async () => {
+  it("show KKR's Global Atlantic excluded, with the reason, on the overview and the sum of the parts", async () => {
     const { data } = await partsCase("KKR");
     for (const view of ["overview", "dcf"] as const) {
       const text = page(data, view);
-      expect(text, view).toContain("excluding Global Atlantic (valued at nothing)");
-      expect(text, view).toMatch(/Insurance .Global Atlantic.[^$]{0,80}Valued at nothing/);
+      expect(text, view).toContain("excluding Global Atlantic");
+      expect(text, view).toMatch(/Insurance .Global Atlantic.[^$]{0,80}Unresolved/);
       expect(text, view).not.toMatch(/\bfloor of\b|is a floor/i);
     }
-    expect(page(data, "dcf")).toContain("The sum is not a floor");
+    expect(page(data, "dcf")).toContain("Global Atlantic book of $11,984.661m");
+    expect(page(data, "dcf")).not.toContain("Value against the price");
   });
 
   it("show KKR's investments bridge on the sum of the parts, with what the filing leaves unsplit, how to take it out and that KKR is under review, and no bridge for the others", async () => {
@@ -60,7 +61,7 @@ describe("the parts views render", () => {
       "The 5,066.7m is inside the 14,310.7m of investments valued, at book: to take it out, set the balance-sheet investments multiple to 0.65x (9,244.0m ÷ 14,310.7m), which lowers the value by $5.52 a share. Until the filing names every line, the company is under review.",
     );
     expect(text).not.toMatch(/not shipped|stays pending/);
-    expect(text).toMatch(/Fee-related earnings multiple the price implies \(an upper bound\)/);
+    expect(text).not.toMatch(/Fee-related earnings multiple the price implies \(an upper bound\)/);
     for (const ticker of ["BX", "APO", "ARES", "BRK-B"]) expect(page((await partsCase(ticker)).data, "dcf"), ticker).not.toContain("Investments - Asset Management Segment");
   });
 
@@ -154,7 +155,7 @@ describe("the parts views render", () => {
       "Earnings view (a cross-check, not added): the segment s earnings, 3,305m, are before tax; at 19.1%, its own effective rate for fiscal 2025 (income tax 1,276m ÷ pre-tax income 6,677m, both tagged in its 10-K), 2,673.4m after tax, × 11.89x (the median P/E of 5 life insurers, 11.89x) = 31,798.6m.",
     );
     expect(value).toContain("Fee-related earnings multiple the price implies (includes Athene s premium over 1.40x)");
-    expect(value).toContain("KKR s Global Atlantic is valued at nothing in KKR s sum while APO s Athene is valued at the life insurers median P/B ex-AOCI, 1.40x, so the two are not like for like.");
+    expect(value).toContain("KKR s Global Atlantic is excluded from KKR s subtotal while APO s Athene is valued at the life insurers median P/B ex-AOCI, 1.40x, so the two are not like for like.");
     const comps = page(data, "comps");
     expect(comps).toContain("The life insurers median, not an estimate of Athene s own multiple: they range from 1.11x (PRU) to 2.30x (AFL), and each 0.1x moves the value $3.08 a share.");
     expect(comps).toContain("Each 0.1x of the multiple, a share");

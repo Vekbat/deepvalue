@@ -18,6 +18,7 @@
  *                  the industrial peers' multiples just written (lens-figures.ts)
  *  10. report      the report again, on the new prices, betas and multiples: each company's state (report.ts)
  *  11. share       the share image's figures (share-figures.ts)
+ *  12. memos       check the saved memo evidence and rebuild local briefs without inference
  *
  * Then files whose only change is a run's stamp (retrievedAt, capturedAt, written) are put back, and a summary lists
  * what was captured and why, stale text figures, gates, peers, prices, betas, and every company whose state changed
@@ -56,7 +57,7 @@ const BETAS = join(ROOT, "src", "data", "reference", "betas.json");
 /** What the refresh may change, for the stamp check and the list of files changed. */
 const DATA_PATHS = ["src/data", "src/components/landing/shareFigures.ts"];
 
-export const STEPS = ["members", "capture", "text", "gates", "peers", "prices", "betas", "multiples", "lens", "report", "share"] as const;
+export const STEPS = ["members", "capture", "text", "gates", "peers", "prices", "betas", "multiples", "lens", "report", "share", "memos"] as const;
 export type StepName = (typeof STEPS)[number];
 
 export interface RefreshOptions {
@@ -410,6 +411,7 @@ async function main(): Promise<void> {
         return { code };
       }),
     () => step("share", "none", async () => ({ code: runScript("share-figures.ts", [], { reactServer: true }) })),
+    () => step("memos", "none", async () => ({ code: runScript("../briefs.ts", ["--write"], { reactServer: true }) })),
   ];
   for (const run of steps) if (!(await run())) break;
 

@@ -30,6 +30,7 @@ import {
   nareitFfoOf,
   ladderOfYears,
   median,
+  netAssetValue,
   MIN_PEERS,
   NAV_RANGE_STEP,
   perShareAndUnit,
@@ -904,8 +905,8 @@ const pct = (rate: number | null | undefined, digits = 1): string => (finite(rat
 const times = (multiple: number | null | undefined): string => (finite(multiple) ? `${multiple.toFixed(1)}x` : "n/a");
 
 /**
- * The type nearest each property type, whose peers are pooled with the same type's where fewer than MIN_CAP_RATE_PEERS
- * of the same type have an implied cap rate: leases of like length and cost to run. Types with none stand alone.
+ * An adjacent property type for sensitivity only. A different property mix
+ * must never determine the starting cap rate, even when the peer set is thin.
  */
 export const NEAREST_TYPE: Partial<Record<ReitSubtype, ReitSubtype>> = {
   multifamily: "singleFamily",
@@ -1054,21 +1055,35 @@ function peerCapRates(ticker: string, context: KindContext): CapRatePeer[] {
 /**
  * The cap rate the defaults start from, and its note: the median implied cap rate of at least MIN_CAP_RATE_PEERS peers
  * of the same property type (health care split first by the segment the 10-K's NOI leads with); where fewer, the
- * nearest type's peers pooled in; where still fewer, the type's conventional cap rate. Peers outside CAP_RATE_FLOOR to
+ * the type's conventional cap rate. Nearest-type pools are diagnostics only. Peers outside CAP_RATE_FLOOR to
  * CAP_RATE_CAP are left out first.
  */
+interface CapRateScenario {
+  label: string;
+  tickers: string[];
+  capRate: number;
+}
+
+interface CapRateStart {
+  capRate: number;
+  note: string;
+  basis: "sameType" | "segment" | "convention";
+  peers: CapRatePeer[];
+  scenarios?: CapRateScenario[];
+}
+
 export function capRateDefault(
   ticker: string,
   subtype: ReitSubtype,
   context: KindContext,
   ownImplied?: number | null,
-): { capRate: number; note: string; basis: "sameType" | "segment" | "pooled" | "convention"; peers: CapRatePeer[]; family: CapRateFamily } {
+): CapRateStart & { family: CapRateFamily } {
   const start = capRateStart(ticker, subtype, context);
   const family = capRateFamilyOf(ticker, start.peers, context, ownImplied);
   return { ...start, note: `${start.note} ${family.note}`, family };
 }
 
-function capRateStart(ticker: string, subtype: ReitSubtype, context: KindContext): { capRate: number; note: string; basis: "sameType" | "segment" | "pooled" | "convention"; peers: CapRatePeer[] } {
+function capRateStart(ticker: string, subtype: ReitSubtype, context: KindContext): CapRateStart {
   const type = SUBTYPES[subtype];
   const all = peerCapRates(ticker, context);
   const inBand = (peer: CapRatePeer) => peer.capRate >= CAP_RATE_FLOOR && peer.capRate <= CAP_RATE_CAP;
@@ -1078,9 +1093,13 @@ function capRateStart(ticker: string, subtype: ReitSubtype, context: KindContext
   const leftOut = outside.length ? ` ${list(outside)} left out: outside ${pct(CAP_RATE_FLOOR, 0)} to ${pct(CAP_RATE_CAP, 0)}.` : "";
   const same = sameAll.filter(inBand);
   const label = type.label.toLowerCase();
-  const median3 = (peers: CapRatePeer[]) => median(peers.map((peer) => peer.capRate))!;
+  const peerMedian = (peers: CapRatePeer[]) => median(peers.map((peer) => peer.capRate))!;
 
   // Health care: like segments first, where the 10-Ks state segment NOI.
+  const scenarios: CapRateScenario[] = [];
+  const contrast = (label: string, peers: CapRatePeer[]) => {
+    if (peers.length) scenarios.push({ label, tickers: peers.map((p) => p.ticker), capRate: peerMedian(peers) });
+  };
   let segmentNote = "";
   const own = HEALTH_CARE_SEGMENTS[ticker.toUpperCase()];
   if (subtype === "healthCare") {
@@ -1089,9 +1108,10 @@ function capRateStart(ticker: string, subtype: ReitSubtype, context: KindContext
       const like = stated.filter((peer) => HEALTH_CARE_SEGMENTS[peer.ticker.toUpperCase()]!.lead === own.lead);
       const named = [ticker.toUpperCase(), ...stated.map((peer) => peer.ticker.toUpperCase())].map((t) => `${t} ${HEALTH_CARE_SEGMENTS[t]!.label} (${HEALTH_CARE_SEGMENTS[t]!.accession})`).join("; ");
       if (like.length >= MIN_CAP_RATE_PEERS) {
-        const capRate = median3(like);
+        const capRate = peerMedian(like);
         return { capRate, basis: "segment", peers: like, note: `The median cap rate ${like.length} health care peers led by the same segment imply on their in-place NOI (${list(like)}): ${pct(capRate, 2)}. Segment NOI as the 10-Ks state it: ${named}.${leftOut}` };
       }
+      if (like.length < same.length) contrast("Same lead segment", like);
       segmentNote = ` Health care is split by the segment each 10-K's NOI leads with (${named}), but fewer than ${MIN_CAP_RATE_PEERS} peers share ${ticker.toUpperCase()}'s (${like.length}), so the rest of health care is taken with them.`;
     } else {
       segmentNote = " The 10-K states no NOI by segment, so health care is one group.";
@@ -1099,27 +1119,23 @@ function capRateStart(ticker: string, subtype: ReitSubtype, context: KindContext
   }
 
   if (same.length >= MIN_CAP_RATE_PEERS) {
-    const capRate = median3(same);
+    const capRate = peerMedian(same);
     return { capRate, basis: "sameType", peers: same, note: `The median cap rate ${same.length} ${label} peers' prices imply on their in-place NOI (${list(same)}): ${pct(capRate, 2)}.${segmentNote}${leftOut}` };
   }
   const nearest = NEAREST_TYPE[subtype];
   const near = nearest ? all.filter((peer) => peer.subtype === nearest && inBand(peer)) : [];
-  if (nearest && same.length + near.length >= MIN_CAP_RATE_PEERS) {
-    const pooled = [...same, ...near];
-    const capRate = median3(pooled);
-    return {
-      capRate,
-      basis: "pooled",
-      peers: pooled,
-      note: `Fewer than ${MIN_CAP_RATE_PEERS} ${label} peers have an implied cap rate${same.length ? ` (${list(same)})` : ""}, so the nearest type's, ${SUBTYPES[nearest].label.toLowerCase()} (${list(near)}), are pooled with them: the median on their in-place NOI is ${pct(capRate, 2)}.${segmentNote}${leftOut}`,
-    };
-  }
-  const why = all.length === 0 && sameAll.length === 0 ? "have saved figures" : `have an implied cap rate between ${pct(CAP_RATE_FLOOR, 0)} and ${pct(CAP_RATE_CAP, 0)}${same.length ? ` (${list(same)})` : ""}`;
+  contrast("Same property type", same);
+  const mixed = nearest && near.length > 0 && same.length + near.length >= MIN_CAP_RATE_PEERS;
+  if (mixed) contrast("Mixed property types", [...same, ...near]);
+  const comparison = mixed
+    ? ` The ${SUBTYPES[nearest!].label.toLowerCase()} group (${list(near)}) is shown only as a mixed-property sensitivity.`
+    : "";
   return {
     capRate: type.capRate,
     basis: "convention",
     peers: same,
-    note: `Fewer than ${MIN_CAP_RATE_PEERS} ${label} peers ${why}${nearest ? `, even with the nearest type's (${SUBTYPES[nearest].label.toLowerCase()}${near.length ? `: ${list(near)}` : ": none"})` : ", and no other type is near enough to pool"}, so the cap rate starts from the property type's conventional ${pct(type.capRate, 2)}.${segmentNote}${leftOut}`,
+    ...(scenarios.length ? { scenarios } : {}),
+    note: `Low confidence. Fewer than ${MIN_CAP_RATE_PEERS} ${label} peers have a usable implied cap rate${same.length ? ` (${list(same)})` : ""}. The starting rate uses the property type’s conventional ${pct(type.capRate, 2)} assumption.${comparison}${segmentNote}${leftOut}`,
   };
 }
 
@@ -1410,12 +1426,24 @@ export interface ReitResults {
   };
   baseOnly: boolean;
   /** Where the starting cap rate came from, and beside it the family's median with the company in and its own (not used). */
-  capRateStart: { capRate: number; basis: "sameType" | "segment" | "pooled" | "convention"; family: CapRateFamily };
+  capRateStart: {
+    capRate: number;
+    basis: CapRateStart["basis"];
+    family: CapRateFamily;
+    scenarios?: (CapRateScenario & { perShare: number | null })[];
+  };
   /** The NOI the NAV capitalises and the implied cap rate is on: the twelve months', or the latest quarter's run rate. */
   navNoi: NavNoi;
   /** Which peers EV/EBITDA is taken against, and why. */
   evToEbitdaPeers: EvToEbitdaPeers;
   headline: ReitHeadline;
+}
+
+/** Same basis as each saved peer. Never capitalise NOI at peer rates and
+ * then apply a second peer discount to the result. */
+export function peerBasisNav(results: ReitResults): number | null {
+  const { navNoi, valuation, subtype } = results;
+  return netAssetValue(navNoi.value, valuation.claims, SUBTYPES[subtype].capRate, 0, navNoi.ga.value ?? 0).perShare;
 }
 
 export const METHOD_LABEL = {
@@ -1510,6 +1538,7 @@ export function evaluateReit(company: CompanyFinancials, quote: MarketQuote | nu
     maturities: read.ladder.input,
     price,
     assumptions,
+    peerNavCapRate: SUBTYPES[settings.subtype].capRate,
     peers,
     deals,
     ffoPerShare: value(read.reported.ffoPerShare),
@@ -1569,7 +1598,15 @@ export function evaluateReit(company: CompanyFinancials, quote: MarketQuote | nu
       oneOff: read.reported.oneOff ? { printedPerShare: read.reported.oneOff.printed.value, printed: read.reported.oneOff.printed, charge: read.reported.oneOff.charge } : null,
     },
     baseOnly: read.baseOnly,
-    capRateStart: { capRate: start.capRate, basis: start.basis, family: start.family },
+    capRateStart: {
+      capRate: start.capRate,
+      basis: start.basis,
+      family: start.family,
+      ...(start.scenarios ? { scenarios: start.scenarios.map((scenario) => ({
+        ...scenario,
+        perShare: netAssetValue(read.navNoi.value, valuation.claims, scenario.capRate, 0, read.navNoi.ga.value ?? 0).perShare,
+      })) } : {}),
+    },
     navNoi: read.navNoi,
     evToEbitdaPeers: evPeers,
     headline: headlineOf(settings, valuation, {
@@ -1586,10 +1623,9 @@ export const isNavMethod = (method: string): boolean => method.startsWith(METHOD
  * The words NAV leads with: what the cap rate is, so the headline does not read as an appraisal. The default cap rate
  * is the peers' implied one (relative value), or the property type's convention where too few peers give one.
  */
-const NAV_BASIS: Record<"sameType" | "segment" | "pooled" | "convention" | "set", string> = {
+const NAV_BASIS: Record<CapRateStart["basis"] | "set", string> = {
   sameType: "at peers' implied cap rates (relative value, not a private-market appraisal)",
   segment: "at peers' implied cap rates (relative value, not a private-market appraisal)",
-  pooled: "at peers' implied cap rates (relative value, not a private-market appraisal)",
   convention: "at the property type's conventional cap rate (not a private-market appraisal)",
   set: "at the cap rate set (not a private-market appraisal)",
 };
@@ -1821,7 +1857,7 @@ function reitMemoFacts(results: ReitResults, company: CompanyFinancials): KindMe
     });
   }
   if (navApplies && finite(valuation.impliedCapRate)) {
-    facts.push({ group: "Valuation", label: "Cap rate the price implies", value: pct(valuation.impliedCapRate, 2), source: model("In-place NOI ÷ (market value of shares and units − everything but the operating properties, net)") });
+    facts.push({ group: "Valuation", label: "Cap rate the price implies", value: pct(valuation.impliedCapRate, 2), source: model("(In-place NOI − G&A) ÷ (market value of shares and units − everything but the operating properties, net)") });
   }
   const own = valuation.multiples;
   if (finite(own.priceToFfo)) facts.push({ group: "Valuation", label: "Price to FFO", value: times(own.priceToFfo), source: der("Share price ÷ FFO per share and unit") });

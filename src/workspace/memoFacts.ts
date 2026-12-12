@@ -8,8 +8,9 @@
 import type { Fact } from "@/ai/memo";
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
+import { discountStress } from "@/engines/dcf/engine";
 import { MULTIPLE_LABEL } from "@/engines/comps/engine";
-import type { PrecedentsResult } from "@/engines/precedents/engine";
+import { includedInPrecedents, type PrecedentsResult } from "@/engines/precedents/engine";
 import { VALUATION_CASES } from "@/engines/shared/defaults";
 import { industryName, longDate, millions, multiple, percent, perShare, withSign } from "./format";
 import { SPONSOR_RETURN_BAND, type WorkspaceInputs, type WorkspaceResults } from "./model";
@@ -64,9 +65,10 @@ export interface MemoFactsInput {
   precedents: PrecedentsResult;
   /** Notes on what the starting assumptions had to assume. */
   notes: string[];
+  lens?: import("./lens").CompanyLens;
 }
 
-export function memoFacts({ company, subject, quote, inputs, results, comps, precedents, notes }: MemoFactsInput): ModelFact[] {
+export function memoFacts({ company, subject, quote, inputs, results, comps, precedents, notes, lens }: MemoFactsInput): ModelFact[] {
   const facts: ModelFact[] = [];
   let group: FactGroup = "company";
   /** A figure, with where it comes from. */
@@ -103,8 +105,12 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
   // ── Discounted cash flow ──────────────────────────────────────────────────
   group = "dcf";
   const base = results.dcf.base;
-  if (base.projectedFinancials.length > 0) {
+  if (lens?.withheld) say("Caveat", lens.withheld);
+  if (lens?.review) say("Caveat on valuation reliability", lens.review);
+  if (lens?.differentLens) say("Caveat on valuation method", lens.differentLens);
+  if (base.projectedFinancials.length > 0 && !base.errors.length && !lens?.withheld) {
     for (const c of VALUATION_CASES) {
+      if (results.dcf[c].errors.length) continue;
       add("DCF value per share, " + CASE[c] + " case", perShare(results.dcf[c].impliedSharePrice), model(`Equity value ÷ diluted shares, in the ${CASE[c]} case. See the DCF tab.`));
     }
     add("DCF enterprise value, base case", withSign(millions(base.enterpriseValue)) + " million", model("Present value of the projected free cash flows + present value of the terminal value."));
@@ -117,6 +123,19 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
     add("Projected revenue growth, first year, base case", percent(base.projectedFinancials[0]!.revenueGrowthRate), input("An operating assumption, shared by the DCF and the buyout."));
     add("Projected revenue growth, final year, base case", percent(base.projectedFinancials.at(-1)!.revenueGrowthRate), input("An operating assumption, shared by the DCF and the buyout."));
     add("Projected EBITDA margin, first year, base case", percent(base.projectedFinancials[0]!.ebitdaMargin), model("Projected EBITDA ÷ projected revenue, from the cost assumptions."));
+    const first = base.projectedFinancials[0]!;
+    const last = base.projectedFinancials.at(-1)!;
+    const cumulative = base.projectedFinancials.reduce((product, year) => product * (1 + year.revenueGrowthRate), 1);
+    if (cumulative > 0) add("Compound annual revenue growth over the forecast, base case", percent(cumulative ** (1 / base.projectedFinancials.length) - 1), model("Geometric mean of the projected yearly revenue growth factors, less one."));
+    if (first.revenue > 0) add("Capital spending as a share of revenue, first year, base case", percent(first.capex / first.revenue), model("Projected capital expenditures ÷ projected revenue."));
+    add("Projected EBITDA margin, final year, base case", percent(last.ebitdaMargin), model("Projected EBITDA ÷ projected revenue in the final forecast year."));
+    for (const [year, label] of [[first, "first"], [last, "final"]] as const) {
+      add("Unlevered free cash flow, " + label + " year, base case", withSign(millions(year.ufcf)) + " million", model("After-tax operating profit plus non-cash addbacks less capex and the increase in operating working capital."));
+    }
+    for (const shift of [-0.01, 0.01]) {
+      const price = discountStress(base, results.dcfAssumptions.base, shift);
+      if (price !== null) add("DCF value per share with WACC one percentage point " + (shift > 0 ? "higher" : "lower"), perShare(price), model("Reprice the base cash flows and terminal value at " + percent(base.wacc.wacc + shift, 2) + " WACC. Hold operations, terminal assumptions and net claims fixed."));
+    }
     if (base.reverseDCF.impliedRevenueCAGR !== null && quote) {
       add(
         "Yearly revenue growth the share price implies, on the DCF's other assumptions",
@@ -146,7 +165,9 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
     if (price.reason === null) {
       const paying = (rate: number): FigureSource => model(`The entry price at which the buyout returns ${percent(rate, 0)} a year, solved by search. See the LBO tab.`);
       add("Price per share a sponsor could pay for a " + percent(SPONSOR_RETURN_BAND.minimum, 0) + " yearly return, base case", perShare(price.atMinimumReturn), paying(SPONSOR_RETURN_BAND.minimum));
-      add("Price per share a sponsor could pay for a " + percent(SPONSOR_RETURN_BAND.demanding, 0) + " yearly return, base case", perShare(price.atDemandingReturn), paying(SPONSOR_RETURN_BAND.demanding));
+      if (price.atDemandingReturn !== null) {
+        add("Price per share a sponsor could pay for a " + percent(SPONSOR_RETURN_BAND.demanding, 0) + " yearly return, base case", perShare(price.atDemandingReturn), paying(SPONSOR_RETURN_BAND.demanding));
+      } else if (price.demandingReason) say("Buyout return constraint", price.demandingReason);
       if (price.tooLarge) say("Caveat on the buyout", price.tooLarge);
     }
   } else {
@@ -155,7 +176,8 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
 
   // ── Trading comparables ───────────────────────────────────────────────────
   group = "comps";
-  if (comps.result.implied.length > 0) {
+  if (lens?.withheld) say("Trading comparables", "No result on this reporting basis.");
+  else if (comps.result.implied.length > 0) {
     say("Trading comparables: peers", comps.peers.map((peer) => peer.name).join(", "));
     if (comps.peers.some((peer) => peer.price === null)) {
       say("Caveat on the comparables", "Peer share prices were entered by hand, not read from a market data source.");
@@ -182,10 +204,11 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
   if (sample || inputs.deals.length === 0 || precedents.implied.length === 0) {
     say("Precedent transactions", sample ? "No result: only sample deals are loaded, which are invented and must not be used." : "No result: too few real deals were entered.");
   } else {
-    add("Precedent transactions: number of deals", String(inputs.deals.length), { kind: "entry", note: "Deals entered on the Precedents tab." });
+    add("Precedent transactions: eligible deals", String(precedents.deals.filter(includedInPrecedents).length), { kind: "entry", note: "Completed library acquisitions and separately entered analyst terms on the Precedents tab." });
+    for (const note of precedents.notes) say("Precedent methodology", note);
     for (const range of precedents.implied) {
       const applied = range.method === "premium" ? percent(range.applied.mid, 0) : multiple(range.applied.mid);
-      add("Deals' median " + range.label, applied, model(`The median ${range.label} across the deals entered. See the Precedents tab.`));
+      add("Deals' median " + range.label, applied, model(`The median ${range.label} across ${precedents.statistics[range.method]?.count} eligible observations. See the Precedents tab.`));
       add(
         "Value per share on deals' " + range.label + ", lower to upper quartile",
         perShare(range.low) + " to " + perShare(range.high),
@@ -198,8 +221,8 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
   group = "notes";
   for (const warning of company.warnings.filter((entry) => !entry.code.endsWith("-not-possible"))) say("Data note", warning.message);
   for (const note of notes) say("Note on the starting assumptions", note);
-  if (base.terminalValue.tvAsPctOfEV > 0.75) {
-    say("Caveat", "Most of the DCF value is terminal value, so it depends mostly on the terminal growth rate and the exit multiple.");
+  if (!lens?.withheld && !base.errors.length && base.enterpriseValue > 0 && base.terminalValue.tvAsPctOfEV > 0.75) {
+    say("Caveat", "The present value of cash flows beyond the explicit forecast accounts for most of enterprise value. Test the discount rate and the selected terminal assumptions.");
   }
   return facts;
 }

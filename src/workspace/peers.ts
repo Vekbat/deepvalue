@@ -7,7 +7,7 @@
 import type { Peer, Subject, TradingMetrics } from "@/engines/comps/engine";
 import { latest, type HistoricalFinancials } from "@/engines/shared/financials";
 import { adjustedFinancials, defaultEbitdaAdjustments } from "./adjustments";
-import { industrialDebt, minorityClaim, shareCount } from "./capital";
+import { industrialDebt, minorityClaim, shareCount, strategicHoldings } from "./capital";
 import type { PeerSources } from "./peerSources";
 import generatedPeers from "@/data/universe/peers.json";
 import { insurancePortfolio, isManagedCare } from "./lens";
@@ -91,7 +91,8 @@ export function peerFigures(financials: HistoricalFinancials, name: string, peri
     (finite(sheet?.preferredStock) ?? 0) +
     (finite(sheet?.temporaryEquity) ?? 0) +
     (finite(sheet?.pensionDeficit) ?? 0) -
-    Math.max(finite(sheet?.equityMethodInvestments) ?? 0, 0);
+    Math.max(finite(sheet?.equityMethodInvestments) ?? 0, 0) -
+    (strategicHoldings(financials)?.value ?? 0);
 
   return {
     ticker: financials.symbol,

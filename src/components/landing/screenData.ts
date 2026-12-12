@@ -115,7 +115,7 @@ async function build(): Promise<ScreenRow[]> {
         value: round(finite(value) && value > 0 ? value : null, 2),
         // A spec's method may be written to run on in a sentence ("excess return on tangible book"); here it stands alone.
         method: capitalised(headline.short ?? headline.method),
-        gap: round(finite(value) && value > 0 && price !== null && price > 0 ? value / price - 1 : null, 4),
+        gap: round(finite(value) && value > 0 && price !== null && price > 0 ? value / price - 1 : null, 8),
         evEbitda: null,
         priceEarnings: finite(pe) ? pe : null,
         growth: null,
@@ -129,6 +129,7 @@ async function build(): Promise<ScreenRow[]> {
     const { company, quote, defaults } = loaded.data;
     const financials = adjustedFinancials(toHistoricalFinancials(company), defaults.ebitdaAdjustments);
     const results = evaluate(financials, quote, defaults);
+    const withheld = loaded.data.lens?.withheld;
     const lens = entry.state === "covered-different-lens";
     const price = quote && finite(quote.price) ? quote.price : null;
     const subject = peerFigures(financials, entry.name, "LTM", price);
@@ -145,23 +146,23 @@ async function build(): Promise<ScreenRow[]> {
       sector: entry.gicsSector?.trim() || "Sector not stated",
       group: entry.group,
       kind: "operating",
-      state: entry.review || entry.state === "covered-with-review" ? "review" : lens ? "lens" : "open",
-      note: lens ? [lensNote(entry), entry.review].filter(Boolean).join(" ") : entry.state === "covered-with-review" ? "Default figures under review" : null,
+      state: withheld || entry.review || entry.state === "covered-with-review" ? "review" : lens ? "lens" : "open",
+      note: withheld ? "Valuation withheld. " + withheld : lens ? [lensNote(entry), entry.review].filter(Boolean).join(" ") : entry.state === "covered-with-review" ? "Default figures under review" : null,
       price,
       marketCap: price !== null && multiples && finite(multiples.dilutedShares) ? Math.round((price * multiples.dilutedShares) / 1e6) * 1e6 : null,
       value: round(value, 2),
       valuation: {
-        dcf: results.dcf.base.projectedFinancials.length ? round(headline.dcf, 2) : null,
-        evEbitda: round(comps.result.implied.find((r) => r.kind === "evEbitda")?.mid.perShare ?? null, 2),
-        priceEarnings: round(comps.result.implied.find((r) => r.kind === "priceEarnings")?.mid.perShare ?? null, 2),
-        review: entry.review ?? null,
+        dcf: !withheld && results.dcf.base.projectedFinancials.length ? round(headline.dcf, 2) : null,
+        evEbitda: withheld ? null : round(comps.result.implied.find((r) => r.kind === "evEbitda")?.mid.perShare ?? null, 2),
+        priceEarnings: withheld ? null : round(comps.result.implied.find((r) => r.kind === "priceEarnings")?.mid.perShare ?? null, 2),
+        review: withheld ?? entry.review ?? null,
       },
       method: headline.lead === "comps" ? (headline.multiple === "priceEarnings" ? "Peer P/E" : "Peer EV / EBITDA") : headline.lead === "dcf" ? "DCF" : null,
-      gap: round(value !== null && price !== null && price > 0 ? value / price - 1 : null, 4),
-      evEbitda: multiples?.multiples.evEbitda ?? null,
-      priceEarnings: multiples?.multiples.priceEarnings ?? null,
+      gap: round(value !== null && price !== null && price > 0 ? value / price - 1 : null, 8),
+      evEbitda: withheld ? null : multiples?.multiples.evEbitda ?? null,
+      priceEarnings: withheld ? null : multiples?.multiples.priceEarnings ?? null,
       growth: round(finite(latest) && finite(prior) && prior > 0 ? latest / prior - 1 : null, 4),
-      margin: round(ratio(multiples?.ebitda, multiples?.revenue), 4),
+      margin: withheld ? null : round(ratio(multiples?.ebitda, multiples?.revenue), 4),
       priceToBook: multiples?.multiples.priceToBook ?? null,
       dividendYield: multiples?.multiples.dividendYield ?? null,
       returnOnEquity: round(returnOnEquity(company), 4),

@@ -4,8 +4,8 @@
 // trusted, each failure with a plain sentence that names its driver. Input
 // checks read the statements (the five fiscal years and the last twelve
 // months); output checks read the default models' figures. A company that fails
-// one opens as covered-with-review, its page leading with the comparables and
-// saying why in one line. Pure: no server imports, so the workspace can run the
+// one opens under review. Quote-only warnings preserve the valuation method.
+// A mixed reporting basis withholds the headline. Pure: no server imports, so the workspace can run the
 // output checks again when the analyst edits an assumption.
 // =============================================================================
 
@@ -43,6 +43,10 @@ export type CheckCode =
   | "terminalShare"
   | "evToEbitda"
   | "dcfToPrice";
+
+/** Price differences are useful warnings, not a basis for selecting the method. */
+export const advisoryOnly = (checks: readonly Pick<CheckFailure, "code">[]): boolean =>
+  checks.length > 0 && checks.every(({ code }) => code === "dcfToPrice" || code === "evToEbitda");
 
 export type DcfDriver = "firstYearEbitda" | "marketMultiple" | "claims" | "discountRate" | "debtWeight" | "cashConversion" | "growth" | "margin";
 

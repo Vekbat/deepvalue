@@ -87,7 +87,7 @@
       "value": "4.13%",
       "source": {
         "kind": "model",
-        "formula": "In-place NOI ÷ (market value of shares and units − everything but the operating properties, net)"
+        "formula": "(In-place NOI − G&A) ÷ (market value of shares and units − everything but the operating properties, net)"
       }
     },
     {
