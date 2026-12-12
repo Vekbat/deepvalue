@@ -6,6 +6,7 @@ import { kindOf } from "@/data/universe";
 import { isDemoTicker, savedPeer } from "@/data/providers/demo";
 import { CompanyNotFoundError, ProviderUnavailableError } from "@/data/providers/types";
 import { resolveDataSources } from "@/data/sources";
+import { basisIssue } from "@/data/universe/eligibility";
 import { filedPeerFigures } from "@/workspace/peers";
 import { peerSources } from "@/workspace/peerSources";
 import type { PeerData } from "@/workspace/relative";
@@ -62,6 +63,8 @@ export async function GET(_request: Request, context: { params: Promise<{ ticker
       quote = null;
     }
 
+    const exclusion = basisIssue(company, quote?.asOf);
+    if (exclusion) return NextResponse.json({ error: ticker + " excluded. " + exclusion }, { status: 422 });
     const income = company.ltm.incomeStatement ?? company.annual.incomeStatements.at(-1);
     const peer: PeerData = {
       ...filedPeerFigures(toHistoricalFinancials(company), company.identity.name, income ? periodLabel(income) : "Latest", quote?.price ?? null),

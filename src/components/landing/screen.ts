@@ -99,8 +99,8 @@ export interface ScreenQuery {
   view: View;
   /** The figure the map and spread colour by, and the spread lays out along. */
   colour: ColourMetric;
-  /** Map tiles and spread bubbles in proportion to market value, or all the same size. */
-  size: "cap" | "equal";
+  /** Fit reserves room for tickers on the map. The spread still uses market cap. */
+  size: "fit" | "cap" | "equal";
 }
 
 export const VIEWS = ["map", "spread", "chart", "table"] as const;
@@ -128,7 +128,7 @@ export const DEFAULT_QUERY: ScreenQuery = {
   y: "evEbitda",
   view: "map",
   colour: "gap",
-  size: "cap",
+  size: "fit",
 };
 
 /** The most companies that can be compared side by side. */
@@ -172,6 +172,7 @@ export function parseQuery(search: string): ScreenQuery {
   };
   const sorted = sort && SORT_KEYS.includes(sort) ? sort : DEFAULT_QUERY.sort;
   const direction = params.get("dir");
+  const size = params.get("size");
   const growth = number(params.get("growth") ?? undefined);
   return {
     sectors: list("sector").map(slug),
@@ -192,7 +193,7 @@ export function parseQuery(search: string): ScreenQuery {
     y: metric("y", DEFAULT_QUERY.y),
     view: VIEWS.includes(params.get("view") as View) ? (params.get("view") as View) : DEFAULT_QUERY.view,
     colour: COLOUR_METRICS.includes(params.get("colour") as ColourMetric) ? (params.get("colour") as ColourMetric) : DEFAULT_QUERY.colour,
-    size: params.get("size") === "equal" ? "equal" : "cap",
+    size: size === "equal" || size === "cap" ? size : DEFAULT_QUERY.size,
   };
 }
 

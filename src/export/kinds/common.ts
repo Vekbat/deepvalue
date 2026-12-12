@@ -12,6 +12,7 @@
 
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
+import type { RateRisk } from "@/workspace/kinds/rateRisk";
 import { moneyUnit } from "@/workspace/format";
 import { FORMAT, label, section, title, type ReferenceLine } from "../build";
 import { address, columnLetter, createSheet, onSheet, setFormula, setValue, type CellRole, type SheetModel } from "../model";
@@ -56,7 +57,7 @@ export interface CoverInput {
   price: number | null;
   headline: ExportHeadline;
   /** The formula, on another sheet, of the headline as the workbook recalculates it. */
-  liveHeadline: string;
+  liveHeadline: string | null;
   /** Each sheet after the cover, with what it holds, in order. */
   sheets: [string, string][];
   generatedOn: string;
@@ -78,11 +79,12 @@ export function buildKindCover(input: CoverInput): SheetModel {
 
   section(sheet, R.liveSection, "Live in this workbook", 4);
   label(sheet, R.live, `${capitalise(headline.method)}, recalculated`, { bold: true });
-  setFormula(sheet, `B${R.live}`, input.liveHeadline, { role: "model", numFmt: FORMAT.perShare(), bold: true });
+  if (input.liveHeadline === null) setValue(sheet, `B${R.live}`, "—", { role: "missing", align: "right" });
+  else setFormula(sheet, `B${R.live}`, input.liveHeadline, { role: "model", numFmt: FORMAT.perShare(), bold: true });
   label(sheet, R.price, quote?.manual ? "Share price (entered by hand)" : "Share price");
   setValue(sheet, `B${R.price}`, price ?? "—", { role: price === null ? "missing" : quote?.manual ? "input" : "reported", numFmt: FORMAT.perShare(), align: "right" });
   label(sheet, R.againstPrice, "Value against the price");
-  if (price !== null) setFormula(sheet, `B${R.againstPrice}`, `IF(AND(B${R.price}>0,B${R.live}<>"—"),B${R.live}/B${R.price}-1,"—")`, { role: "model", numFmt: FORMAT.percent(1), align: "right" });
+  if (price !== null && input.liveHeadline !== null) setFormula(sheet, `B${R.againstPrice}`, `IF(AND(B${R.price}>0,B${R.live}<>"—"),B${R.live}/B${R.price}-1,"—")`, { role: "model", numFmt: FORMAT.percent(1), align: "right" });
   else setValue(sheet, `B${R.againstPrice}`, "—", { role: "missing", align: "right" });
 
   let row = R.notes;
@@ -336,4 +338,41 @@ export function savedPriceWords(saved: { price: number | null; priceAsOf: string
  */
 export function writeBases(sheet: SheetModel, column: string, fieldNotes: Record<string, string> | undefined, rows: [row: number, key: string | null, words: string][]): void {
   for (const [row, key, words] of rows) setValue(sheet, `${column}${row}`, (key ? fieldNotes?.[key] : undefined) ?? words, { role: "note" });
+}
+
+/** Independent dividend-discount calculation for a fixed return path. Cells B
+ * and C hold rate and value. All distributions and terminal book stay linked. */
+export function writeRateRisk(sheet: SheetModel, rows: {
+  headlineCheck: number; costOfEquity: number; distributions: number; excessCapital: number;
+  terminalReturn: number; terminalGrowth: number; bookAtEnd: number; shares: number;
+}, firstYear: number, years: number, risk: RateRisk) {
+  const top = rows.headlineCheck + HEADLINE_CHECK_OFFSET.difference + 2;
+  section(sheet, top, "Discount rate sensitivity · fixed return path", 2 + years);
+  const rate = { role: "model" as const, numFmt: FORMAT.percent(2) };
+  label(sheet, top + 1, risk.fallback ? "Assumed market beta" : "Peer beta");
+  setValue(sheet, `B${top + 1}`, risk.beta, { role: "input", numFmt: FORMAT.number(3) });
+  label(sheet, top + 2, "Risk-free rate");
+  setValue(sheet, `B${top + 2}`, risk.riskFreeRate, { ...rate, role: "input" });
+  label(sheet, top + 3, "Equity risk premium");
+  setValue(sheet, `B${top + 3}`, risk.equityRiskPremium, { ...rate, role: "input" });
+  label(sheet, top + 4, "Policy minimum (assumption)");
+  setValue(sheet, `B${top + 4}`, risk.floor, rate);
+  label(sheet, top + 5, "Excess-return scenarios");
+  setValue(sheet, `B${top + 5}`, "Rate", { role: "header" });
+  setValue(sheet, `C${top + 5}`, "$ / share", { role: "header" });
+  const scenarios = [
+    ["Unbounded CAPM", `B${top + 2}+B${top + 1}*B${top + 3}`],
+    ["Selected rate − 100 bp", `B${rows.costOfEquity}-0.01`],
+    ["Selected rate + 100 bp", `B${rows.costOfEquity}+0.01`],
+  ] as const;
+  scenarios.forEach(([name, formula], i) => {
+    const row = top + 6 + i;
+    const k = `B${row}`;
+    const g = `B${rows.terminalGrowth}`;
+    label(sheet, row, name);
+    setFormula(sheet, k, formula, rate);
+    const distributions = Array.from({ length: years }, (_, y) => `${address(firstYear + y, rows.distributions)}/(1+${k})^${y + 1}`).join("+");
+    const terminal = `B${rows.bookAtEnd}*(B${rows.terminalReturn}-${g})/(${k}-${g})/(1+${k})^${years}`;
+    setFormula(sheet, `C${row}`, `IF(AND(${k}>${g},B${rows.shares}>0),(B${rows.excessCapital}+${distributions}+${terminal})/B${rows.shares},"—")`, { role: "model", numFmt: FORMAT.perShare() });
+  });
 }

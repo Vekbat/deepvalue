@@ -7,7 +7,7 @@
 import { toHistoricalFinancials, type CompanyFinancials } from "@/data/model";
 import { latest, type HistoricalFinancials } from "@/engines/shared/financials";
 import { adjustedFinancials, defaultEbitdaAdjustments } from "./adjustments";
-import { shareCount } from "./capital";
+import { shareCount, strategicHoldings } from "./capital";
 import { caveatsFor } from "./caveats";
 import type { FigureSource } from "./store";
 import { estimateNote, figureSource } from "./tables/statements";
@@ -39,12 +39,15 @@ export function peerSources(company: CompanyFinancials, adjusted?: HistoricalFin
 
   const netDebt = sheet?.netDebt ?? null;
   const carried = estimateNote(caveats, "netDebt", netDebt, income);
+  const strategic = strategicHoldings(view);
   const claimsFormula =
-    "Total debt − cash and short- and long-term investments + noncontrolling interests (their share of profit at the company's own P/E, else book value) + preferred stock + pension deficit − equity-method stakes, from the latest balance sheet.";
+    "Total debt − cash and eligible investments + noncontrolling interests + preferred stock and temporary equity + pension deficit − equity-method stakes, from the latest balance sheet." +
+    (sheet?.developmentMinorityInterest ? " Noncontrolling interests are at book because NGHC is still in development." : "") +
+    (strategic ? " Less the private investment estimate. " + strategic.basis : "");
   const claims: FigureSource = !netDebt
     ? { kind: "missing", reason: `Net debt is not available from ${name}'s latest balance sheet.` }
-    : carried
-      ? { kind: "estimated", formula: claimsFormula, caveat: carried }
+    : carried || strategic
+      ? { kind: "estimated", formula: claimsFormula, caveat: carried ?? "Private holdings use a tax estimate." }
       : { kind: "derived", formula: claimsFormula };
 
   // EBITDA and operating income after the one-off items, when they move.

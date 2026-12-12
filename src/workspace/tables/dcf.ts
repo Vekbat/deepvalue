@@ -50,6 +50,7 @@ export function dcfSummaryRows(
     ? [
         ...(arm ? bridgeLine("financeArm", `Plus: ${arm.arm}, at ${arm.multiple.toFixed(2)}x book`, arm.value, `${arm.basis} ${arm.ebitdaBasis}`) : []),
         ...bridgeLine("equityInvestments", "Plus: equity-method stakes", settings.equityInvestments, "Stakes in associates and joint ventures, from the latest balance sheet. Their earnings are not in EBITDA, so they are valued apart."),
+        ...bridgeLine("strategicInvestments", "Plus: strategic investments", settings.strategicInvestments ?? 0, settings.strategicBasis ?? "Estimated proceeds after tax."),
         ...bridgeLine("pensionDeficit", "Less: pension deficit", settings.pensionDeficit, "Pension and retiree medical obligations in excess of plan assets, from the latest balance sheet: a debt-like claim."),
         ...(settings.includeLeases
           ? bridgeLine("leaseLiabilities", "Less: lease liabilities", settings.leaseLiabilities, "Lease liabilities from the latest balance sheet, taken off because EBITDA here is before rent.")
@@ -165,8 +166,8 @@ export function dcfProjectionRows(output: DCFOutput, assumptions: DCFAssumptions
       row("ebitdaMargin", "EBITDA margin", (y) => y.ebitdaMargin, "percent", "EBITDA ÷ revenue.", "ratio"),
       row("da", "Less: depreciation and amortization", (y) => y.da, "millions", "Revenue × D&A as a share of revenue."),
       row("ebit", "EBIT", (y) => y.ebit, "millions", "EBITDA − depreciation and amortization.", "total"),
-      row("taxes", "Less: taxes on EBIT", (y) => y.ebit - y.nopat, "millions", "EBIT × tax rate."),
-      row("nopat", "Net operating profit after tax", (y) => y.nopat, "millions", "EBIT × (1 − tax rate)."),
+      row("taxes", "Less: taxes on EBIT", (y) => y.ebit - y.nopat, "millions", "Tax on positive EBIT only. No refund or deferred tax benefit is assumed for an operating loss."),
+      row("nopat", "Net operating profit after tax", (y) => y.nopat, "millions", "EBIT less modeled operating taxes."),
       row("daBack", "Plus: depreciation and amortization", (y) => y.da, "millions", "A non-cash charge, added back."),
       ...(assumptions.addBackSBC
         ? [row("sbcBack", "Plus: stock-based compensation", (y) => y.sbc, "millions", "Treated as a non-cash charge and added back, by the setting below.")]
@@ -394,7 +395,7 @@ export function terminalRows(inputs: WorkspaceInputs, defaults: WorkspaceInputs,
             label: "Net fixed assets, % of revenue",
             kind: "percent",
             min: 0,
-            max: 3,
+            max: Math.max(3, defaults.dcf.terminalFixedAssetPercent),
             basis: "Starting value: net property, plant and equipment ÷ last-twelve-months revenue, from the latest balance sheet. Growing at the terminal rate takes capital spending of depreciation plus growth × these assets, as it takes working capital. Set it to zero for capital spending equal to depreciation.",
           }),
           setting({
@@ -446,6 +447,7 @@ export function terminalRows(inputs: WorkspaceInputs, defaults: WorkspaceInputs,
       setting({ field: "minorityInterest", label: "Noncontrolling interests", kind: "millions", min: 0, max: 5e6, basis: `Starting value: ${defaults.dcf.minorityBasis ?? "from the latest balance sheet."}` }),
       setting({ field: "preferredEquity", label: "Preferred stock", kind: "millions", min: 0, max: 5e6, basis: `Starting value: ${defaults.dcf.preferredBasis ? defaults.dcf.preferredBasis.charAt(0).toLowerCase() + defaults.dcf.preferredBasis.slice(1) : "from the latest balance sheet."}` }),
       setting({ field: "equityInvestments", label: "Equity-method stakes, added", kind: "millions", min: 0, max: 5e6, basis: "Starting value: investments in associates and joint ventures from the latest balance sheet. Their share of profit is not in EBITDA, so they are added at book value; replace it with a market value where there is one." }),
+      ...(defaults.dcf.strategicBasis ? [setting({ field: "strategicInvestments", label: "Strategic investments, added", kind: "millions", min: 0, max: 5e6, basis: defaults.dcf.strategicBasis })] : []),
       setting({ field: "pensionDeficit", label: "Pension deficit, taken off", kind: "millions", min: -5e6, max: 5e6, basis: "Starting value: pension and retiree medical obligations in excess of plan assets, from the latest balance sheet, before tax. A surplus is negative." }),
       setting({
         field: "leaseLiabilities",
@@ -572,7 +574,7 @@ export function impliedTitle(output: DCFOutput, quote: { price: number; manual?:
   const margin = meanOf(years.map((year) => year.ebitdaMargin));
   const { impliedRevenueCAGR: g, impliedEbitdaMargin: m } = output.reverseDCF;
   const at = `At ${perShare(quote.price)} the ${quote.manual ? "price entered" : "market"}`;
-  const assumed = growth !== null && margin !== null ? `; the DCF assumes ${percent(growth)} and ${percent(margin)}` : "";
+  const assumed = growth !== null && margin !== null ? `. The DCF averages ${percent(growth)} and ${percent(margin)}` : "";
   if (g !== null && m !== null && m !== undefined) return `${at} implies ${percent(g)} revenue growth a year, or ${articleFor(percent(m))} ${percent(m)} EBITDA margin${assumed}`;
   if (g !== null) return `${at} implies ${percent(g)} revenue growth a year at the DCF's margins${growth !== null ? `, against ${percent(growth)} in the DCF` : ""}`;
   if (m !== null && m !== undefined) return `${at} implies ${articleFor(percent(m))} ${percent(m)} EBITDA margin at the DCF's growth${margin !== null ? `, against ${percent(margin)} in the DCF` : ""}`;

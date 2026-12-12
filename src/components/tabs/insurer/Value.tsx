@@ -1,5 +1,6 @@
 "use client";
 
+import { RateRiskNote } from "../RateRiskNote";
 import { useMemo } from "react";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Exhibit } from "@/components/ui/Exhibit";
@@ -191,6 +192,7 @@ export function InsurerValue() {
         description={`Value per share. Rows are the cost of equity, columns the terminal ${words.roe}; the heavier row and column are the settings in use, and the reversed cell is the value they give.`}
         source="Source: model output on the settings shown. Values in $ a share."
       >
+        <RateRiskNote risk={results.rateRisk} />
         <Sheet id="insurer-er-grid" caption={`Value per share by cost of equity and terminal ${words.roe}`} columns={now.grid.columns} rows={now.grid.rows} previousRows={before?.grid.rows} />
       </Exhibit>
     </>

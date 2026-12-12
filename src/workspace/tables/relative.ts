@@ -15,7 +15,7 @@ import {
   type CompsResult,
   type MultipleKind,
 } from "@/engines/comps/engine";
-import { chartedPrecedentRanges, DEAL_MULTIPLE_KINDS, DEAL_MULTIPLE_LABEL, NM_EBITDA_MULTIPLE, type Deal, type PrecedentsResult } from "@/engines/precedents/engine";
+import { chartedPrecedentRanges, DEAL_MULTIPLE_KINDS, DEAL_MULTIPLE_LABEL, dealStatus, includedInPrecedents, NM_EBITDA_MULTIPLE, type Deal, type PrecedentsResult } from "@/engines/precedents/engine";
 import type { Statistics } from "@/engines/shared/statistics";
 import { longDate, type FigureKind, moneyMillions } from "@/workspace/format";
 import type { WorkspaceInputs } from "@/workspace/model";
@@ -277,19 +277,21 @@ const DEAL_FIELDS: DealField[] = [
 
 /** One row per deal: what was paid and for what, the multiples that follow, then the statistics. */
 export function dealTable(result: PrecedentsResult, edit: Edit): Table {
+  const showStatus = result.deals.some((deal) => !deal.sample);
   const columns: SheetColumn[] = [
     { key: "announced", label: "Announced", text: true },
     { key: "acquirer", label: "Acquirer", text: true },
     ...DEAL_FIELDS.slice(0, 3).map((spec) => ({ key: spec.field, label: spec.label })),
     ...DEAL_MULTIPLE_KINDS.map((kind) => ({ key: kind, label: DEAL_MULTIPLE_LABEL[kind] })),
     { key: "premium", label: "Premium" },
+    ...(showStatus ? [{ key: "status", label: "Outcome", text: true }] : []),
   ];
 
   const words = (deal: Deal, text: string, what: string): SheetCell => ({
     value: null,
     kind: "number",
     text: text || "—",
-    source: { kind: "entry", note: `${what}, as entered with the deal. Paid in ${CONSIDERATION_WORDS[deal.consideration]}.${deal.sample ? " This is a sample deal: an illustration, not a real transaction." : deal.source ? ` Source: ${deal.source}.` : " No source was given for this deal."}` },
+    source: { kind: "entry", note: `${what}. Consideration offered in ${CONSIDERATION_WORDS[deal.consideration]}.${deal.sample ? " This is a sample deal: an illustration, not a real transaction." : deal.source ? ` Source: ${deal.source}.` : " No source was given for this deal."}` },
   });
 
   const input = (deal: Deal, spec: DealField): SheetCell => ({
@@ -300,13 +302,13 @@ export function dealTable(result: PrecedentsResult, edit: Edit): Table {
     onEdit: (next) => edit((current) => updateDeal(current, deal.id, spec.field, next)),
     source: {
       kind: "input",
-      basis: `${spec.basis} ${deal.target}, acquired by ${deal.acquirer}${deal.announced ? `, announced ${longDate(deal.announced)}` : ""}; paid in ${CONSIDERATION_WORDS[deal.consideration]}.${deal.sample ? " This is a sample deal: an illustration, not a real transaction." : deal.source ? ` Source: ${deal.source}.` : ""}`,
+      basis: `${spec.basis} ${deal.acquirer} offered ${CONSIDERATION_WORDS[deal.consideration]} for ${deal.target}${deal.announced ? ` on ${longDate(deal.announced)}` : ""}. ${dealStatus(deal)}.${includedInPrecedents(deal) ? "" : " Excluded from valuation."}${deal.sample ? " This is a sample deal: an illustration, not a real transaction." : deal.source ? ` Source: ${deal.source}.` : ""}`,
     },
   });
 
   const dealRows: SheetRow[] = result.deals.map((deal) => ({
     key: deal.id,
-    label: deal.target,
+    label: includedInPrecedents(deal) ? deal.target : `${deal.target} · ${dealStatus(deal)} · excluded`,
     cells: [
       words(deal, deal.announced, "The date the deal was announced"),
       words(deal, deal.acquirer, "The acquirer"),
@@ -316,6 +318,9 @@ export function dealTable(result: PrecedentsResult, edit: Edit): Table {
         ? { value: null, kind: "multiple", display: "NM", source: { kind: "missing", reason: `Not meaningful: above ${NM_EBITDA_MULTIPLE}x, the target's EBITDA was too thin for the multiple to say what was paid for its earnings. Left out of the quartiles.` } }
         : figure(deal.multiples.evEbitda, "multiple", "Enterprise value ÷ the target's EBITDA, before stock-based compensation (the adjusted basis merger proxies use).", "Needs an enterprise value and positive EBITDA."),
       input(deal, DEAL_FIELDS[3]!),
+      ...(showStatus ? [words(deal, dealStatus(deal), deal.outcome?.date
+        ? `${dealStatus(deal)} ${deal.outcome.reported ? "by " : ""}${deal.outcome.date}. ${deal.outcome.source ?? ""}`
+        : dealStatus(deal))] : []),
     ],
   }));
 
@@ -326,7 +331,7 @@ export function dealTable(result: PrecedentsResult, edit: Edit): Table {
       key: `stat-${row.key}`,
       label: row.label,
       style: row.key === "median" ? ("total" as const) : undefined,
-      cells: [null, null, null, null, null, cell(result.statistics.evRevenue, "multiple"), cell(result.statistics.evEbitda, "multiple"), cell(result.statistics.premium, "percent")],
+      cells: [null, null, null, null, null, cell(result.statistics.evRevenue, "multiple"), cell(result.statistics.evEbitda, "multiple"), cell(result.statistics.premium, "percent"), ...(showStatus ? [null] : [])],
     };
   });
 
@@ -342,7 +347,7 @@ export function precedentsImpliedTable(result: PrecedentsResult): Table {
   for (const range of result.implied) {
     const isPremium = range.method === "premium";
     rows.push(
-      { key: `section-${range.method}`, label: range.label },
+      { key: `section-${range.method}`, label: `${range.label} · ${result.statistics[range.method]?.count ?? 0} observations` },
       {
         key: `${range.method}-applied`,
         label: isPremium ? "Premium applied" : "Deal multiple applied",
@@ -405,7 +410,7 @@ export function relativeSummaryTable(comps: CompsResult, precedents: PrecedentsR
       const count = precedents.statistics[range.method]?.count ?? 0;
       rows.push({
         key: `precedents-${range.method}`,
-        label: range.method === "premium" ? "On the premiums paid" : `On the deals' ${range.label}`,
+        label: range.method === "premium" ? "On the offer premiums" : `On the deals' ${range.label}`,
         style: range.method === "evEbitda" ? "total" : undefined,
         cells: [range.low, range.mid, range.high].map((amount) =>
           value(amount, `${sample ? "From sample deals, which are invented: this shows the method and is not a value for the company. " : ""}From ${count} deals. See the Precedents tab.`),

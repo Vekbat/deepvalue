@@ -158,7 +158,7 @@ export interface CompanyValue {
 
 export interface Moves {
   states: { ticker: string; from: string; to: string }[];
-  values: { ticker: string; method: string; from: number | null; to: number | null; change: number | null }[];
+  values: { ticker: string; method: string; previousMethod?: string; from: number | null; to: number | null; change: number | null }[];
   gates: { ticker: string; newlyFailing: string[]; nowPassing: string[] }[];
   added: string[];
   removed: string[];
@@ -180,8 +180,8 @@ export function movesBetween(before: Record<string, CompanyValue>, after: Record
     const finite = (x: number | null): x is number => x !== null && Number.isFinite(x);
     if (finite(from) && finite(to)) {
       const change = from !== 0 ? to / from - 1 : to === 0 ? 0 : Infinity;
-      if (Math.abs(change) > threshold || was.method !== now.method) moves.values.push({ ticker, method: now.method, from, to, change: Number.isFinite(change) ? Math.round(change * 1000) / 1000 : null });
-    } else if (finite(from) !== finite(to)) moves.values.push({ ticker, method: now.method, from, to, change: null });
+      if (Math.abs(change) > threshold || was.method !== now.method) moves.values.push({ ticker, method: now.method, ...(was.method !== now.method ? { previousMethod: was.method } : {}), from, to, change: Number.isFinite(change) ? Math.round(change * 1000) / 1000 : null });
+    } else if (finite(from) !== finite(to)) moves.values.push({ ticker, method: now.method, ...(was.method !== now.method ? { previousMethod: was.method } : {}), from, to, change: null });
     const newlyFailing = now.failedGates.filter((gate) => !was.failedGates.includes(gate));
     const nowPassing = was.failedGates.filter((gate) => !now.failedGates.includes(gate));
     if (newlyFailing.length || nowPassing.length) moves.gates.push({ ticker, newlyFailing, nowPassing });

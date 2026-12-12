@@ -75,7 +75,7 @@ function FeeBusinessLbo() {
   }
 
   const input = lbo.input!;
-  const leadTitle = `A buyer paying the parts' ${multiple(input.entryMultiple, 2)} for the fee business earns ${percent(r.irr)} a year; a ${percent(s.targetIrr, 0)} return allows ${multiple(r.affordableMultiple, 2)}, ${perShare(lbo.perShareAtTarget)} a share`;
+  const leadTitle = `A buyer paying the parts' ${multiple(input.entryMultiple, 2)} for the fee business earns ${percent(r.irr)} a year; a ${percent(s.targetIrr, 0)} return allows ${multiple(r.affordableMultiple, 2)}, ${results.headline.perShare === null ? "a partial sum of " : ""}${perShare(lbo.perShareAtTarget)} a share`;
   const last = r.years.at(-1)!;
 
   return (

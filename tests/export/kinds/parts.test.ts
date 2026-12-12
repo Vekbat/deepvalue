@@ -29,6 +29,16 @@ describe("every saved sum-of-the-parts company's workbook", () => {
     const workbook = buildPartsWorkbook(partsInput(m));
     const layout = partsLayout(m.results as PartsResults);
     const sheet = findSheet(workbook, PARTS_SHEET.value);
+    if (ticker === "KKR") {
+      expect(m.headline.perShare).toBeNull();
+      const cover = findSheet(workbook, PARTS_SHEET.cover);
+      expect(shown(cover.cells.get(`B${COVER_ROW.live}`))).toBe("—");
+      expect(shown(cover.cells.get(`B${COVER_ROW.againstPrice}`))).toBe("—");
+      expect(sheet.cells.get(address(PART_COLUMN.inSum, layout.againstRow))?.formula).toBeUndefined();
+      same(shown(sheet.cells.get(address(PART_COLUMN.inSum, layout.perShareRow))) as number, 85_636.251 / 917.688263);
+      same(shown(sheet.cells.get(address(PART_COLUMN.inSum, layout.differenceRow))) as number, 0);
+      return;
+    }
     expect(m.headline.perShare).not.toBeNull();
     same(shown(sheet.cells.get(address(PART_COLUMN.inSum, layout.perShareRow))) as number, m.headline.perShare!);
     same(shown(sheet.cells.get(address(PART_COLUMN.inSum, layout.differenceRow))) as number, 0);

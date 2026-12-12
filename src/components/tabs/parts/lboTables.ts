@@ -123,13 +123,13 @@ export function lboSummaryRows(results: PartsResults, quote: MarketQuote | null)
     { key: "affordableEv", label: "Price for the fee business at that multiple", cells: [modelCell(m(r.affordableEnterpriseValue), "millions", "Fee-related earnings × the multiple the target allows.", 0)] },
     {
       key: "perShareAtTarget",
-      label: "Value per share with the fee business at that price",
+      label: results.headline.perShare === null ? "Subtotal per share at that price" : "Value per share with the fee business at that price",
       style: "total",
       cells: [modelCell(lbo.perShareAtTarget, "perShare", "(Equity value − the fee parts' value + the price the target return allows) ÷ shares: the other parts and the bridge as valued.", undefined, undefined, "No share count is filed.")],
     },
-    { key: "sotp", label: "Sum of the parts, per share", cells: [modelCell(b.perShare, "perShare", "The value per share on the Sum of the parts tab.")] },
+    { key: "sotp", label: results.headline.perShare === null ? "Partial sum per share" : "Sum of the parts, per share", cells: [modelCell(b.perShare, "perShare", "The value per share on the Sum of the parts tab.")] },
   ];
-  if (quote && finite(results.price)) rows.push({ key: "price", label: "Share price", cells: [marketCell(results.price, quote)] });
+  if (quote && finite(results.price) && results.headline.perShare !== null) rows.push({ key: "price", label: "Share price", cells: [marketCell(results.price, quote)] });
   return rows;
 }
 

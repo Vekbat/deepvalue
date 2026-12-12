@@ -18,7 +18,7 @@ function useAnalysis() {
   const ebitda = years.reduce((sum, y) => sum + y.ebitda, 0);
   const capex = years.reduce((sum, y) => sum + y.capex, 0);
   const reinvestment = ebitda > 0 && Number.isFinite(capex) ? capex / ebitda : null;
-  const method = lead.lead === "comps" ? (lead.multiple === "priceEarnings" ? "Peer P/E" : "Peer EV / EBITDA") : "Discounted cash flow";
+  const method = lead.lead === "none" ? "Valuation unavailable" : lead.lead === "comps" ? (lead.multiple === "priceEarnings" ? "Peer P/E" : "Peer EV / EBITDA") : "Discounted cash flow";
   return {
     active,
     lead,

@@ -1,3 +1,5 @@
+import ExcelJS from "exceljs";
+import { writeWorkbook } from "@/export/excel";
 import { describe, expect, it, vi } from "vitest";
 import { companyKind } from "@/data/kinds";
 import { toHistoricalFinancials } from "@/data/model";
@@ -6,6 +8,7 @@ import { UNIVERSE, hasSnapshot } from "@/data/universe";
 import { VALUATION_CASES } from "@/engines/shared/defaults";
 import { buildWorkbook, DCF_ROW, SHEET } from "@/export/build";
 import { findSheet, shown } from "@/export/model";
+import { evaluateWorkbook } from "@/export/formulas";
 import { adjustedFinancials } from "@/workspace/adjustments";
 import { headlineOn } from "@/workspace/headlineBand";
 import { loadWorkspace } from "@/workspace/load";
@@ -14,6 +17,7 @@ import { peerFigures } from "@/workspace/peers";
 import { compsFor, precedentsFor } from "@/workspace/relative";
 
 vi.mock("server-only", () => ({}));
+const roundTrip = new Set(["APD", "AAPL", "MSFT", "AMZN", "NVDA", "GOOGL", "LIN", "PPG", "Q", "DD", "IFF", "MRNA"]);
 const saved = resolveDataSources({ DATA_MODE: "demo" });
 const operating = UNIVERSE.entries.filter((entry) => hasSnapshot(entry) && companyKind(entry) === "operating");
 
@@ -43,6 +47,20 @@ describe("operating exports with the actual saved company, prices, peer set and 
       expect((1 - ltmCapex / ltmEbitda) / interest).toBeGreaterThanOrEqual(1.5 - 1e-10);
     }
 
+    // The same funded opening tranches must also be supportable in
+    // every base year through exit after interest, investment and payouts.
+    if (results.lbo.base.ok && results.transaction.debtTranches.some(t => t.initialBalance > 0)) {
+      const out = results.lbo.base.output;
+      expect(out.diagnostics.circularity.converged).toBe(true);
+      for (const year of out.cashFlowWaterfall.years.slice(0, deal.exitYear)) {
+        expect(year.liquidityShortfall).toBeLessThanOrEqual(1);
+        expect(year.endingCashBalance + 1).toBeGreaterThanOrEqual(deal.minimumCash);
+        if (year.lessCashInterest > 1) {
+          expect(year.ebitda / year.lessCashInterest).toBeGreaterThanOrEqual(2 - 1e-10);
+          expect((year.ebitda - year.lessCapex) / year.lessCashInterest).toBeGreaterThanOrEqual(1.5 - 1e-10);
+        }
+      }
+    }
     for (const activeCase of VALUATION_CASES) {
       const book = buildWorkbook({
         ...data, inputs: { ...defaults, activeCase }, results, subject, comps, precedents,
@@ -58,6 +76,88 @@ describe("operating exports with the actual saved company, prices, peer set and 
       if (expected === null) expect(value).toBe("N/M");
       else expect(value, activeCase).toBeCloseTo(expected, 5);
 
+      if (activeCase === "base" && roundTrip.has(ticker)) {
+        const file = new ExcelJS.Workbook();
+        await file.xlsx.load(await writeWorkbook(book));
+        for (const name of [SHEET.comps, SHEET.cover, SHEET.dcf]) {
+          const actual = file.getWorksheet(name)!;
+          for (const [ref, cell] of findSheet(book, name).cells) {
+            if (!cell.formula) continue;
+            const read = actual.getCell(ref);
+            expect(read.formula, name + ref).toBe(cell.formula);
+            if (typeof cell.result === "number") expect(read.result, name + ref).toBeCloseTo(cell.result, 7);
+            else if (cell.result) expect(read.result, name + ref).toBe(cell.result);
+          }
+        }
+      }
+      if (activeCase === "base") {
+        // Match each available range to the engine independently of which
+        // valuation the company leads with, including negative equity values.
+        const cells = findSheet(book, SHEET.comps).cells;
+        const rows = [...cells].filter(([, c]) => c.value === "Value per share");
+        expect(rows).toHaveLength(comps.result.implied.length);
+        comps.result.implied.forEach(({ low, mid, high }, i) => {
+          const row = rows[i][0].slice(1);
+          [low, mid, high].forEach(({ perShare }, j) => {
+            const result = shown(cells.get("BCD"[j] + row));
+            if (perShare === null) expect(result).toBe("N/M");
+            else expect(result).toBeCloseTo(perShare, 6);
+          });
+        });
+      }
+      if (ticker === "AMZN" && activeCase === "base") {
+        const sheet = findSheet(book, SHEET.comps);
+        const cell = sheet.cells.get("B30")!;
+        expect(cell.value).toBe(284.55);
+        const get = (ref: string) => shown(sheet.cells.get(ref));
+        expect(get("F30")).toBeCloseTo(3304859.9 / 184971, 9);
+        // September matched share/award counts, plus a noncash private
+        // investment bridge. Keep the peer edit independent of our engine.
+        const shares = 10811 + 223.3 - 22300 / 259.43;
+        const privateMark = 143700 + 146200 - 0.21 * (140300 + 62900);
+        const claims = 65711 - privateMark;
+        const implied = (multiple: number) => (multiple * 185019 - claims) / shares;
+        const original = implied(3304859.9 / 184971);
+        expect(get("B3")).toBeCloseTo(original, 6);
+        const privateCell = dcf.cells.get(`C${DCF_ROW.strategicInvestments}`)!;
+        expect(privateCell.value).toBe(privateMark);
+        privateCell.value = 0;
+        evaluateWorkbook(book);
+        expect(shown(dcf.cells.get(`C${DCF_ROW.perShare}`))).toBeCloseTo(dcfValue - privateMark / shares, 5);
+        privateCell.value = privateMark;
+        evaluateWorkbook(book);
+        expect(get("D57")).toBeCloseTo(0, 8);
+        cell.value = 284.55 * 1.01;
+        evaluateWorkbook(book);
+        const median = (3304859.9 + 0.01 * 284.55 * 12578) / 184971;
+        expect(shown(sheet.cells.get("F30"))).toBeCloseTo(median, 8);
+        expect(get("B3")).toBeCloseTo(implied(median), 5);
+        expect(shown(cover.cells.get("B12"))).toBeCloseTo(headline.lead === "dcf" ? dcfValue : implied(median), 5);
+        expect(get("D57")).toBeCloseTo(implied(median) - original, 8);
+
+        // Claims are required for EV methods, but never deducted for P/E.
+        sheet.cells.get("F45")!.value = null;
+        evaluateWorkbook(book);
+        expect(get("F30")).toBe("N/M");
+        expect(get("H30")).toBeCloseTo(287.3955 * 12578 / 235694, 9);
+        expect(get("F52")).toBe(4);
+        expect(get("F35")).toBeCloseTo(16.091822594 + 0.75 * (16.922529773 - 16.091822594), 7);
+        sheet.cells.get("F45")!.value = 0;
+        sheet.cells.get("G45")!.value = 12580;
+        evaluateWorkbook(book);
+        expect(get("F30")).toBeCloseTo(287.3955 * 12580 / 184971, 8);
+
+        // Lose three observations through different missing/invalid drivers.
+        cell.value = null;
+        sheet.cells.get("C44")!.value = 0;
+        sheet.cells.get("G46")!.value = -1;
+        evaluateWorkbook(book);
+        expect(get("F52")).toBe(2);
+        expect(get("B3")).toBe("N/M");
+        if (headline.lead === "dcf") expect(shown(cover.cells.get("B12"))).toBeCloseTo(dcfValue, 5);
+        else expect(shown(cover.cells.get("B12"))).toBe("N/M");
+        expect(shown(dcf.cells.get(`C${DCF_ROW.perShare}`))).toBeCloseTo(dcfValue, 5);
+      }
       const lbo = results.lbo[activeCase];
       if (!lbo.ok) continue;
       expect(lbo.output.entryValuation.entryEnterpriseValue / 1e6).toBeCloseTo(results.transaction.entry.entryEnterpriseValue! / 1e6, 5);

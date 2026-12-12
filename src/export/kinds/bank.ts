@@ -37,7 +37,7 @@ import { MINIMUM_PEERS } from "@/engines/equity/relative";
 import { money, moneyMillions, moneyUnit, setDisplayCurrency } from "@/workspace/format";
 import { buildStatementsSheet, label, section, title, writeTable } from "../build";
 import { evaluateWorkbook } from "../formulas";
-import { buildKindCover, HEADLINE_CHECK_OFFSET, savedPriceWords, writeBases, writeHeadlineCheck, writeLiveMultiples, writeSources, type KindExportSources, type LiveMultipleCells } from "./common";
+import { buildKindCover, HEADLINE_CHECK_OFFSET, savedPriceWords, writeBases, writeHeadlineCheck, writeRateRisk, writeLiveMultiples, writeSources, type KindExportSources, type LiveMultipleCells } from "./common";
 import { address, columnLetter, createSheet, onSheet, setFormula, setValue, type CellStyle, type SheetModel, type WorkbookModel } from "../model";
 
 export interface BankWorkbookInput extends KindExportSources {
@@ -298,6 +298,7 @@ function buildExcessReturn(input: BankWorkbookInput, comps: Record<string, LiveM
   // it, falling back to the excess return where too few peers have the multiple, as the app does (headlineOf).
   const lead = s.headline === "excessReturn" ? null : comps[s.headline];
   writeHeadlineCheck(sheet, ER_ROW.headlineCheck, "B", results.headline, lead ? `IF(${lead.gives},${lead.perShare.mid},B${ER_ROW.perShare})` : `B${ER_ROW.perShare}`, 2 + years);
+  writeRateRisk(sheet, ER_ROW, FIRST_YEAR_COLUMN, years, results.rateRisk);
   return sheet;
 }
 

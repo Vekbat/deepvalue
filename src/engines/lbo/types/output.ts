@@ -72,6 +72,8 @@ export interface CashFlowWaterfallYear {
   lessChangeInNwc: number;
   lessMandatoryAmortization: number;
   lessManagementFee: number;
+  /** Modeled annual distribution to continuing minority holders, when applicable. */
+  lessClaimsPayout?: number;
   lessOneTimeCosts: number;
   preSweepCashFlow: number;
   totalCashSweep: number;

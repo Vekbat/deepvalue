@@ -192,6 +192,16 @@ export const SUPPLEMENTS: SupplementRule[] = [
     why: "APA tags its revenues only by product (srt:ProductOrServiceAxis), so the SEC's data has no total. The statement's total oil and gas revenues is the parent member, OilAndGasMember: 10-K filed 2026-02-26 (0001841666-26-000015), 7,229m production revenues + 1,691m purchased oil and gas sales = 8,920m. Other revenues (derivative results, divestiture gains) are not revenue from customers and are left out.",
   },
 
+  // Convertible notes and loans are separate liabilities on the same balance sheet.
+  ...debt(
+    "SMCI",
+    [{ concept: ["smci:LineOfCreditAndTermLoansCurrentMaturities", "smci:ShortTermDebtAndLongTermDebtCurrentMaturities"] }],
+    [{ concept: ["smci:LineOfCreditAndTermLoansNoncurrentMaturities", "smci:LongTermDebtExcludingConvertibleNotesAndCurrentMaturities"] }, { concept: "us-gaap:ConvertibleLongTermNotesPayable" }],
+    "Bank loans and convertible notes",
+    "Super Micro's September 2026 10-Q (0001375365-26-000027) reports $1,962.690m of current loans, $2,014.381m of noncurrent loans and $4,668.946m of convertible notes. The loan subtotal excludes the notes.",
+    "sum",
+  ),
+
   // ── Debt of the industrial business, without the finance arm's ─────────────
   ...debt(
     "F",

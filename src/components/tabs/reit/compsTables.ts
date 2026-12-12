@@ -8,7 +8,7 @@
 
 import type { SheetCell, SheetColumn, SheetRow } from "@/components/ui/Sheet";
 import { median, type PeerRange, type ReitMultiples } from "@/engines/reit";
-import { peerPeriodEnd, REIT_MULTIPLES, type ReitResults } from "@/workspace/kinds/reit";
+import { peerBasisNav, peerPeriodEnd, SUBTYPES, REIT_MULTIPLES, type ReitResults } from "@/workspace/kinds/reit";
 import type { KindMultiple, KindPeerFigures } from "@/workspace/kinds/types";
 import { longDate, percent, perShare } from "@/workspace/format";
 import { tape, term } from "@/workspace/terms";
@@ -31,7 +31,7 @@ const HOW: Record<CompsRangeId, string> = {
   priceToFfo: "The peers' P/FFO × this REIT's FFO per share and unit",
   priceToAffo: "The peers' P/AFFO × this REIT's AFFO per share and unit (approximate)",
   evToEbitda: "The peers' EV/EBITDA × this REIT's EBITDA, less debt, preferred and other claims net of cash, ÷ shares and units",
-  priceToNav: "The peers' price ÷ NAV × this REIT's NAV per share and unit",
+  priceToNav: "The peers' price ÷ NAV × this REIT's NAV per share and unit, each at its property type's conventional cap rate",
   dividendYield: "This REIT's dividend per share ÷ the peers' dividend yield (a higher yield is a lower value)",
   impliedCapRate: "This REIT's NAV per share at the peers' implied cap rates (a higher cap rate is a lower value)",
 };
@@ -51,7 +51,7 @@ const IMPLIED_BASIS: Record<string, string> = { impliedCapRate: ", on in-place N
 
 /** What the comparables' short forms mean, said once in the comps' lead description. */
 export const COMPS_TERMS =
-  "P/FFO is the share price ÷ FFO (funds from operations) per share, P/AFFO the same on adjusted FFO, P/NAV the price ÷ net asset value per share, and EV/EBITDA the enterprise value ÷ EBITDA for real estate; a cap rate is the NOI yield the price pays for the properties.";
+  "P/FFO is the share price ÷ FFO (funds from operations) per share, P/AFFO the same on adjusted FFO, P/NAV the price ÷ net asset value per share at each property type's conventional cap rate, and EV/EBITDA the enterprise value ÷ EBITDA for real estate; a cap rate is the NOI yield the price pays for the properties.";
 
 /** Each multiple the peers give a range on: the quartiles, and the value per share at each. */
 export function impliedRows(results: ReitResults): SheetRow[] {
@@ -113,15 +113,16 @@ export function periodLag(results: ReitResults, peers: KindPeerFigures[]): (tick
 /** The company's own multiples first, then each peer at its saved price, then the peers' median. */
 export function peerRows(results: ReitResults, peers: KindPeerFigures[], subject: { ticker: string; name: string }, quote: { source: string; asOf: string } | null): SheetRow[] {
   const order = compsOrder(results.settings.lead);
-  const own = results.valuation.multiples;
+  const basis = peerBasisNav(results);
+  const own = { ...results.valuation.multiples, priceToNav: basis !== null && basis > 0 && results.price !== null ? results.price / basis : null };
   const perShareOf = results.valuation.perShare;
   const price = results.price;
   const ownFormula: Record<string, { formula: string; terms?: ReturnType<typeof tape> }> = {
     priceToFfo: { formula: "Share price ÷ FFO per share and unit", terms: tape(term("Share price", price, "perShare", "market"), term("FFO per share and unit", perShareOf.ffo, "perShare", "derived", "÷")) },
     priceToAffo: { formula: "Share price ÷ AFFO per share and unit (approximate)", terms: tape(term("Share price", price, "perShare", "market"), term("AFFO per share and unit", perShareOf.affo, "perShare", "derived", "÷")) },
-    impliedCapRate: { formula: "In-place NOI ÷ what the price pays for the operating properties. See the Cap rate tab." },
+    impliedCapRate: { formula: "(In-place NOI − G&A) ÷ what the price pays for the operating properties. See the Cap rate tab." },
     dividendYield: { formula: "Dividend per share ÷ share price", terms: tape(term("Dividend per share", perShareOf.dividends, "perShare", "reported"), term("Share price", price, "perShare", "market", "÷")) },
-    priceToNav: { formula: "Share price ÷ NAV per share and unit, at the cap rate in use", terms: tape(term("Share price", price, "perShare", "market"), term("NAV per share", perShareOf.nav, "perShare", "model", "÷")) },
+    priceToNav: { formula: `Share price ÷ NAV per share and unit at the conventional ${percent(SUBTYPES[results.subtype].capRate, 2)} cap rate. The selected cap rate affects the NAV tab only.`, terms: tape(term("Share price", price, "perShare", "market"), term("NAV per share", basis, "perShare", "model", "÷")) },
     evToEbitda: { formula: "(Market value of shares and units + debt, preferred and other claims − cash) ÷ EBITDA for real estate" },
   };
   const lag = periodLag(results, peers);

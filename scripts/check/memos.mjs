@@ -1,0 +1,74 @@
+// Run against the local demo. Block generation even if a provider is configured.
+import assert from "node:assert/strict";
+import { chromium, webkit } from "playwright-core";
+
+const origin = "http://127.0.0.1:" + (process.env.PORT || 3147);
+const errors = [];
+for (const [driver, width, height, ticker] of [
+  [chromium, 1440, 950, "APD"],
+  [chromium, 1440, 950, "HIG"],
+  [chromium, 1440, 950, "APO"],
+  [webkit, 360, 760, "JPM"],
+  [webkit, 390, 844, "APD"],
+  [webkit, 844, 390, "NVDA"],
+  [webkit, 430, 932, "Q"],
+  [webkit, 768, 1024, "PLD"],
+  [chromium, 1280, 820, "AIG"],
+  [chromium, 1920, 1080, "BRK-B"],
+]) {
+  const touch = driver === webkit;
+  const browser = await driver.launch(touch ? {} : { channel: "chrome" });
+  try {
+    const page = await browser.newPage({ viewport: { width, height }, isMobile: touch, hasTouch: touch });
+    page.setDefaultTimeout(9000);
+    page.on("pageerror", e => errors.push(e.message));
+    await page.route("**/api/ai/**", route => {
+      if (route.request().method() !== "POST") return route.continue();
+      errors.push("Unexpected AI request for " + ticker);
+      return route.abort();
+    });
+    const press = async button => {
+      await button.evaluate(el => el.scrollIntoView({ block: "center" }));
+      if (touch) await button.tap();
+      else await button.press("Enter");
+    };
+    const fits = async () => assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    const response = await page.goto(origin + "/company/" + ticker + "?view=memo");
+    assert.equal(response.status(), 200);
+    await page.getByText(/Reviewed by GPT-6.3 Astra High/).first().waitFor();
+    assert.equal(await page.locator("article section").count(), 5);
+    assert.equal(await page.locator(".memo-unsupported").count(), 0);
+    const panel = page.locator("[data-memo-evidence]");
+    const cited = panel.getByRole("button", { name: /Cited figures/ });
+    const all = panel.getByRole("button", { name: /Full model evidence/ });
+    const cells = panel.locator("[data-cell-id]:visible");
+    assert.equal(await cells.count(), 0);
+    await fits();
+    await press(cited);
+    assert.equal(await cited.getAttribute("aria-expanded"), "true");
+    const count = await cells.count();
+    assert(count > 0);
+    assert.equal(await panel.locator("table:visible").count(), 0);
+    const prose = (await page.locator("article").textContent()).replace(/\s+/g, " ");
+    for (const amount of await cells.locator(".figures").allTextContents()) {
+      assert(prose.includes(amount), ticker + " cited an amount outside its prose");
+    }
+    await fits();
+    await press(all);
+    assert.equal(await cited.getAttribute("aria-expanded"), "false");
+    assert(await cells.count() > count);
+    const expanded = (await panel.innerText()).replace(/\s+/g, " ");
+    if (ticker === "HIG") assert(expanded.includes("Combined ratio the 10-K states, Personal Insurance"));
+    if (ticker === "APO") assert(expanded.includes("Retirement Services (Athene): earnings view after tax, a cross-check (not added) $31,799 million"));
+    await fits();
+    await press(all);
+    assert.equal(await cells.count(), 0);
+    const figure = page.locator('article [data-cell-id^="memo/"]').nth(1);
+    await press(figure);
+    assert.equal(await figure.getAttribute("aria-pressed"), "true");
+    console.log(ticker, width, count, "citations verified");
+  } finally {
+    await browser.close();
+  }
+}
+assert.deepEqual(errors, []);

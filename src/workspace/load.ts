@@ -4,6 +4,7 @@
 // are configured, and assembles everything the workspace needs to open.
 // =============================================================================
 
+import { apdSources } from "@/engines/shared/investment";
 import { startingPeers } from "./peers";
 import { universeEntry } from "@/data/universe";
 import "server-only";
@@ -33,9 +34,10 @@ import {
   risklessLocalRate,
 } from "@/data/reference";
 import { resolveDataSources, type DataSources } from "@/data/sources";
-import { peerBeta, peerDebtWeight } from "@/data/reference/betas";
+import { affiliateReview, basisIssue } from "@/data/universe/eligibility";
+import { peerBeta, peerDebtWeight, regressionBeta } from "@/data/reference/betas";
 import { pandemicRevenue } from "@/data/reference/pandemic";
-import { seededPeers } from "@/data/reference/peerMultiples";
+import { savedMultiples, seededPeers } from "@/data/reference/peerMultiples";
 import { libraryDealsFor } from "@/data/precedents/library";
 import { MINIMUM_DEALS } from "@/engines/precedents/engine";
 import { baseCaseDcf, defaultInputs, netDebtBasisFor } from "./model";
@@ -191,6 +193,12 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
   const entry = universeEntry(ticker);
   // The beta starts from the peers' regression betas, on saved data where they were measured (a US company's).
   const peers = startingPeers(ticker, company.identity.sic).tickers;
+  const issues = new Map(peers.flatMap(t => {
+    const reason = savedMultiples(t)?.exclusion;
+    return reason ? [[t, reason] as const] : [];
+  }));
+  const eligiblePeers = peers.filter(t => !issues.has(t));
+  const measured = (t: string) => regressionBeta(t, quote?.asOf ?? null);
   const reference = {
     riskFreeRate: riskFree.value,
     equityRiskPremium: premium.value,
@@ -201,8 +209,8 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
     industryEvToEbitda: multiple.value,
     industryName: industry.beta.industry,
     marketEvToEbitda: market.value,
-    peerBeta: region === "us" ? peerBeta(peers) : null,
-    peerDebtWeight: region === "us" ? peerDebtWeight(peers) : null,
+    peerBeta: region === "us" ? peerBeta(eligiblePeers, measured) : null,
+    peerDebtWeight: region === "us" ? peerDebtWeight(eligiblePeers, measured) : null,
   };
   const financials = toHistoricalFinancials(company);
   const managedCare = isManagedCare(ticker, entry?.group);
@@ -239,14 +247,24 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
   else if (coverageNote) notes.unshift(coverageNote);
   // A company with no saved set of its own (one read from its accounts) starts from the set nearest its industry.
   if (inputs.peers.length === 0) inputs.peers = peers;
+  const withheld = basisIssue(company, quote?.asOf);
+  if (withheld) notes.unshift("Valuation withheld. " + withheld);
+  const affiliate = affiliateReview(company);
+  if (affiliate) notes.push(affiliate);
+  if (inputs.dcf.strategicBasis) notes.push(inputs.dcf.strategicBasis);
+  if (issues.size) {
+    inputs.peers = inputs.peers.filter(t => !issues.has(t));
+    notes.push(...Array.from(issues, ([t, reason]) => t + " excluded from peers. " + reason));
+  }
 
-  // The lens: where the headline leads. A company whose headline leads with the comparables opens with the library's
-  // real deals in its own industry loaded too, when there are enough of them, so the precedents stand beside the comps.
+  // Start with matched industry transactions regardless of the lead valuation method.
+  // Preserve the broader sector comparison for companies led by comparables.
   // The universe report marks a company valued on a different lens (utilities, managed care, captives and any other it
   // names): the headline leads with the comparables. The state is written by the gates (src/data/universe).
   const state: string | undefined = entry?.state;
   const kindKnown = isUtility(entry?.gicsSector) || managedCare || captive;
   const lens: CompanyLens = {
+    ...(withheld ? { withheld } : {}),
     utility: isUtility(entry?.gicsSector),
     managedCare,
     review: entry?.review ?? null,
@@ -258,9 +276,10 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
   const ltmEbitda = (adjusted.ltm.incomeStatement ?? latest(adjusted.annual.incomeStatements))?.ebitda ?? null;
   const dcf = baseCaseDcf(adjusted, quote, inputs);
   const terminalShare = Number.isFinite(dcf.terminalValue.tvAsPctOfEV) ? dcf.terminalValue.tvAsPctOfEV : null;
-  if (headlineLens(lens, { ltmEbitda, terminalShare }).lead === "comps") {
-    const library = libraryDealsFor(company.identity.sic, company.identity.cik || null, MINIMUM_DEALS);
-    if (library.deals.length >= MINIMUM_DEALS) inputs.deals = library.deals;
+  const library = libraryDealsFor(company.identity.sic, company.identity.cik || null, MINIMUM_DEALS);
+  if (!withheld && library.deals.length >= MINIMUM_DEALS &&
+      (library.narrowed || headlineLens(lens, { ltmEbitda, terminalShare }).lead === "comps")) {
+    inputs.deals = library.deals;
   }
 
   return {
@@ -268,6 +287,10 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
     quote,
     reference,
     referenceNotes: [
+      ...(ticker === "APD" && inputs.dcf.periodEnd === "2026-09-30" ? [
+        { label: "FY26 adjusted effective tax rate", value: 0.18, asOf: "2026-09-30", source: "Air Products FY26 results and capital expenditure reconciliation", url: apdSources.reconciliation },
+        { label: "FY26 capitalized share of interest", value: 454.4 / 674.8, asOf: "2026-09-30", source: "Air Products FY26 Form 10-K, interest incurred and FY27 investment outlook", url: apdSources.filing },
+      ] : []),
       { label: "Risk-free rate", value: riskFree.value, asOf: riskFree.asOf, source: riskFree.source, url: riskFree.url },
       {
         label: premium.country ? `Equity risk premium (${premium.country.country})` : "Equity risk premium",

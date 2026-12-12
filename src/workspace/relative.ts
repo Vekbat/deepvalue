@@ -7,7 +7,8 @@
 
 import { calculateComps, MINIMUM_PEERS, MULTIPLE_LABEL, type CompsResult, type MultipleKind } from "@/engines/comps/engine";
 import type { MissingRange, ValuationRange } from "@/engines/football/engine";
-import { calculatePrecedents, chartedPrecedentRanges, MINIMUM_DEALS, type Deal, type PrecedentsResult } from "@/engines/precedents/engine";
+import { calculatePrecedents, chartedPrecedentRanges, includedInPrecedents, MINIMUM_DEALS, type Deal, type PrecedentsResult } from "@/engines/precedents/engine";
+import { withLibraryOutcome } from "@/data/precedents/library";
 import type { WorkspaceInputs } from "./model";
 import { asPeer, asSubject, claimsAhead, subjectFigures, type PeerFigures } from "./peers";
 
@@ -15,6 +16,8 @@ const MILLION = 1_000_000;
 
 /** A peer as it arrives from the server: its figures, and its share price when a market data source has one. */
 export interface PeerData extends PeerFigures {
+  /** A saved diagnostic row can remain available without entering any peer multiple. */
+  exclusion?: string;
   price: number | null;
   /** Where the price came from, for display. Null when there is none. */
   priceSource: string | null;
@@ -54,7 +57,7 @@ export function compsFor(
   const subject = subjectFigures(beforeStockComp(rawSubject, beforeSbc), asCash);
   const peers = inputs.peers
     .map((ticker) => peerData[ticker])
-    .filter((peer): peer is PeerData => peer !== undefined)
+    .filter((peer): peer is PeerData => peer !== undefined && !peer.exclusion)
     .map((peer) => beforeStockComp(peer, beforeSbc));
   const waiting = inputs.peers.filter((ticker) => peerData[ticker] === undefined);
   const priced = peers.filter((peer) => peerPrice(peer, inputs).price !== null).length;
@@ -64,6 +67,10 @@ export function compsFor(
     // they back its insurance reserves, which its figures already leave out.
     peers.map((peer) => asPeer(peer, peerPrice(peer, inputs).price, true)),
   );
+  for (const ticker of inputs.peers) {
+    const reason = peerData[ticker]?.exclusion;
+    if (reason) result.notes.push(ticker + " excluded. " + reason);
+  }
   return { result, peers, waiting, priced };
 }
 
@@ -84,7 +91,7 @@ export function precedentsFor(rawSubject: PeerFigures, deals: Deal[], sharePrice
       dilutedShares: inMillions(subject.dilutedShares),
       sharePrice,
     },
-    deals,
+    deals.map(withLibraryOutcome),
   );
 }
 
@@ -134,7 +141,7 @@ export function relativeRanges(
     ranges.push({
       id: `precedents-${range.method}`,
       method: "precedents",
-      label: `${sample ? "Sample precedents" : "Precedents"}, ${range.method === "premium" ? "premium paid" : range.label}`,
+      label: `${sample ? "Sample precedents" : "Precedents"}, ${range.label}`,
       basis: sample
         ? `${precedents.statistics[range.method]?.count ?? 0} invented deals: shows the method, not a value`
         : `Lower to upper quartile of ${precedents.statistics[range.method]?.count ?? 0} deals${range.method === "evRevenue" ? ", shown because few deals have a meaningful EBITDA multiple" : ""}`,
@@ -152,7 +159,7 @@ export function relativeRanges(
       reason:
         deals.length === 0
           ? "No deals are entered yet. Add them on the Precedents tab."
-          : `${deals.length} ${deals.length === 1 ? "deal is" : "deals are"} entered; a method needs at least ${MINIMUM_DEALS} that state its figure.`,
+          : `${deals.length} ${deals.length === 1 ? "deal is" : "deals are"} entered. ${precedents.deals.filter(includedInPrecedents).length} eligible. A method needs at least ${MINIMUM_DEALS} that state its figure.`,
     });
   }
   return { ranges, missing };

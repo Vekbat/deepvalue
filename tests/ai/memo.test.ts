@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { memoCitations } from "@/ai/memoText";
 import { checkMemo, MEMO_SYSTEM, MemoRequestSchema, memoSegments, MemoSchema, memoText, memoUserMessage, type Memo, type MemoRequest } from "@/ai/memo";
 
 const request: MemoRequest = {
@@ -46,6 +47,14 @@ describe("the memo's instructions", () => {
 });
 
 describe("checking a memo against its facts", () => {
+  it("keeps digits in issuer names and CET1 out of the figure links", () => {
+    const facts = [{ label: "Count", value: "1 3 5 66" }, { label: "Capital", value: "12.0%" }];
+    for (const company of ["L3Harris", "F5", "Phillips 66"]) {
+      const parts = memoSegments(company + " CET1 of 12.0% and $66", { ...request, company, facts });
+      expect(parts.filter(p => p.kind === "figure").map(p => [p.text, p.fact])).toEqual([["12.0%", 1], ["$66", null]]);
+    }
+  });
+
   it("passes a memo whose every figure is in the facts", () => {
     const check = checkMemo(memo(), request);
     expect(check.unsupported).toEqual([]);
@@ -131,5 +140,78 @@ describe("a memo on a company that reports in another currency", () => {
   it("accepts a ticker made from digits and dots, as on exchanges outside the US", () => {
     expect(MemoRequestSchema.safeParse({ ...pounds, ticker: "7203.T" }).success).toBe(true);
     expect(MemoRequestSchema.safeParse({ ...pounds, ticker: "ULVR.L" }).success).toBe(true);
+  });
+});
+
+describe("reviewed memo citations", () => {
+  const references = (text: string, facts: MemoRequest["facts"]) => memoSegments(text, { ...request, facts })
+    .filter(s => s.kind === "figure").map(s => s.fact);
+
+  it("keeps the growth embedded in the price separate from the forecast", () => {
+    const facts = [
+      { label: "Compound annual revenue growth over the forecast, base case", value: "6.8%" },
+      { label: "Yearly revenue growth the share price implies, on the DCF's other assumptions", value: "12.6%" },
+    ];
+    expect(references("Forecast revenue CAGR is 6.8%. Price-implied annual revenue growth is 12.6%.", facts)).toEqual([0, 1]);
+    expect(references("Forecast revenue growth is 12.6%. Implied revenue CAGR is 6.8%.", facts)).toEqual([null, null]);
+    expect(references("Forecast revenue growth of 6.8% contrasts with price-implied annual revenue growth of 12.6%.", facts)).toEqual([0, 1]);
+  });
+
+  it("keeps different peer valuation bases separate even when the amounts coincide", () => {
+    const facts = [
+      { label: "Value per share on peers' median EV / EBITDA", value: "$28.86" },
+      { label: "Value per share on peers' median P / E", value: "$28.86" },
+    ];
+    expect(references("The $28.86 P/E estimate matches the $28.86 EV/EBITDA estimate.", facts)).toEqual([1, 0]);
+    expect(references("The sales-based peer value is $28.86.", facts)).toEqual([null]);
+    expect(references("The EBITDA-based peer value is $28.86.", facts)).toEqual([0]);
+  });
+
+  it("binds adjacent year and price qualifiers to the correct side of a comparison", () => {
+    const facts = [
+      { label: "Projected EBITDA margin, first year", value: "35.0%" },
+      { label: "Projected EBITDA margin, final year", value: "35.0%" },
+      { label: "Compound annual revenue growth over the forecast", value: "4.0%" },
+      { label: "Share price, Dec 8, 2026", value: "$60.50" },
+      { label: "Value per share on peers' median P/E", value: "$65.00" },
+    ];
+    expect(references("The model pairs 4.0% forecast revenue growth with a 35.0% final-year EBITDA margin.",facts)).toEqual([2,1]);
+    expect(references("The $65.00 P/E estimate exceeds the $60.50 quote.",facts)).toEqual([4,3]);
+    expect(references("The $65.00 close.",facts)).toEqual([null]);
+  });
+
+  it("does not turn accounting losses into positive cash flow or valuation", () => {
+    const facts = [
+      { label: "Unlevered free cash flow", value: "$(105) million" },
+      { label: "DCF value per share", value: "($3.20)" },
+      { label: "EBITDA margin", value: "(18.0%)" },
+    ];
+    expect(references("UFCF is $105 million. DCF gives $3.20. EBITDA margin is 18.0%.", facts)).toEqual([null,null,null]);
+    expect(references("UFCF is −$105 million. DCF gives -$3.20. EBITDA margin is -18.0%.", facts)).toEqual([0,1,2]);
+  });
+});
+
+describe("the memo's cited figures", () => {
+  it("keeps reading order, scale and different range endpoints while omitting unused inputs, repeats and unsupported amounts", () => {
+    const prose = "Revenue was $78,701 million. The DCF range runs from $523.15 to $957.09. Revenue was $78,701 million. Also $12.34.";
+    expect(memoCitations(memoSegments(prose, request))).toEqual([
+      { fact: 4, amount: "$78,701 million" },
+      { fact: 1, amount: "$523.15" },
+      { fact: 1, amount: "$957.09" },
+    ]);
+    expect(memoCitations(memoSegments("No range was supplied.", request))).toEqual([]);
+  });
+  it("keeps the same amount twice when the fiscal basis differs", () => {
+    const facts = [{ label: "FY2024 revenue", value: "$50 million" }, { label: "FY2025 revenue", value: "$50 million" }];
+    expect(memoCitations(memoSegments("FY2024 revenue of $50 million. FY2025 revenue of $50 million.", { ...request, facts })))
+      .toEqual([{ fact: 0, amount: "$50 million" }, { fact: 1, amount: "$50 million" }]);
+  });
+  it("only attributes an insurer's valuation range to peer earnings when that method is supplied", () => {
+    const cite = (method: string) => memoCitations(memoSegments("The peer P/E range starts at $183.42.", {
+      ...request, facts: [{ label: "Method", value: method }, { label: "Value per share", value: "$220.70 ($183.42 to $230.73)" }],
+    }));
+    expect(cite("P/E against peers")).toEqual([{ fact: 1, amount: "$183.42" }]);
+    expect(cite("Excess return on book value")).toEqual([]);
+    expect(cite("")).toEqual([]);
   });
 });

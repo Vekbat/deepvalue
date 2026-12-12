@@ -8,6 +8,7 @@
 // bank.ts); the arithmetic is the equity engine's (engines/equity). Pure.
 // =============================================================================
 
+import { rateRisk, type RateRisk } from "./rateRisk";
 import type { CompanyFinancials, SourcedIncomeStatement, SourcedValue } from "@/data/model";
 import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
@@ -739,9 +740,9 @@ function bankDefaults(company: CompanyFinancials, quote: MarketQuote | null, con
   const coe = bankFloor ? { value: BANK_COST_OF_EQUITY_FLOOR, bound: "floor" as const } : capmCoe;
   note(
     "costOfEquity",
-    `Cost of equity ${pct(coe.value, 2)}: CAPM, ${pct(riskFreeRate, 2)} risk-free + ${beta.toFixed(2)} × ${pct(equityRiskPremium, 2)} premium, on the peers' levered beta (${peerBetaBasis})` +
+    `Cost of equity ${pct(coe.value, 2)}: CAPM, ${pct(riskFreeRate, 2)} risk-free + ${beta.toFixed(2)} × ${pct(equityRiskPremium, 2)} premium, on ${peerBeta === null ? "an assumed market beta" : "the peers' levered beta"} (${peerBetaBasis})` +
       (bankFloor
-        ? `, gives ${pct(riskFreeRate + beta * equityRiskPremium, 2)}; floor ${pct(BANK_COST_OF_EQUITY_FLOOR)}, applied: a bank's leverage and size put its cost of equity above what the app's premium gives on a beta near 1.`
+        ? `, gives ${pct(riskFreeRate + beta * equityRiskPremium, 2)}; floor ${pct(BANK_COST_OF_EQUITY_FLOOR)}, applied: a policy assumption for bank leverage. Compare the unbounded CAPM case in Sensitivity.`
         : capmCoe.bound === "cap"
           ? "; held at the 14% cap."
           : "."),
@@ -939,6 +940,7 @@ export interface BankResults {
   price: number | null;
   marketValue: number | null;
   inputs: ExcessReturnInputs | null;
+  rateRisk: RateRisk;
   /** The excess return, with the dividend discount on the same forecast inside it. */
   excessReturn: ExcessReturnResult;
   /** Value per share by cost of equity (rows) and terminal ROTCE (columns). */
@@ -1040,7 +1042,7 @@ function evaluateBank(company: CompanyFinancials, quote: MarketQuote | null, set
   const comps = bankComps(ticker, figures, price, context);
   const headline = headlineOf(ticker, settings, excessReturn, grid, comps, figures);
   const precedents = bankPrecedents(context.deals ?? [], figures);
-  return { ticker, family: settings.family, settings, figures, price, marketValue, inputs, excessReturn, grid, impliedRotce, capital, stress, comps, precedents, headline, notes };
+  return { ticker, family: settings.family, settings, figures, price, marketValue, inputs, rateRisk: rateRisk(inputs, context.reference, BANK_COST_OF_EQUITY_FLOOR), excessReturn, grid, impliedRotce, capital, stress, comps, precedents, headline, notes };
 }
 
 function bankComps(ticker: string, figures: BankFigures | null, price: number | null, context: KindContext): BankComps {

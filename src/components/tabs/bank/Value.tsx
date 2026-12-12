@@ -1,5 +1,6 @@
 "use client";
 
+import { RateRiskNote } from "../RateRiskNote";
 import { useMemo } from "react";
 import { usePhone } from "@/components/hooks/usePhone";
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -188,6 +189,7 @@ export function BankValue() {
         description="Value per share. Rows are the cost of equity, columns the terminal ROTCE; the heavier row and column are the settings in use, and the reversed cell is the value they give."
         source={modelSource}
       >
+        <RateRiskNote risk={results.rateRisk} />
         <Sheet id="bank-er-grid" caption="Value per share by cost of equity and terminal ROTCE" columns={now.grid.columns} rows={now.grid.rows} previousRows={before?.grid.rows} />
       </Exhibit>
     </>

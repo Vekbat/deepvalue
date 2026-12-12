@@ -11,9 +11,12 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
           cache: npm
@@ -22,6 +25,49 @@ jobs:
       - run: npm run typecheck
       # The tests run on saved data only: no key, no network.
       - run: npm test
+        id: tests
       - run: npm run build
+        id: build
         env:
           DATA_MODE: demo
+      - name: Install Chromium and WebKit
+        id: browsers
+        run: ./node_modules/.bin/playwright-core install --with-deps --only-shell chromium webkit
+      - name: Tap through cases and reconcile real Excel downloads
+        id: parity
+        env:
+          DATA_MODE: demo
+          CHECK_OUT: ${{ runner.temp }}/screens
+        shell: bash
+        run: |
+          ./node_modules/.bin/next start -H 127.0.0.1 -p 3917 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 20 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:3917/ -o /dev/null
+          node scripts/check/parity.cjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: valuation-screens
+          path: ${{ runner.temp }}/screens/*.png
+          retention-days: 7
+      - name: Summarize the failing stage
+        if: failure()
+        env:
+          BUILD: ${{ steps.build.outcome }}
+          TESTS: ${{ steps.tests.outcome }}
+          BROWSERS: ${{ steps.browsers.outcome }}
+          PARITY: ${{ steps.parity.outcome }}
+        run: |
+          if [[ "$TESTS" == failure ]]; then
+            note='Reproduce the first failing suite with npm test -- <file>. Compare saved inputs before changing any golden.'
+          elif [[ "$BUILD" == failure ]]; then
+            note='Reproduce with DATA_MODE=demo npm run build under Node 24.'
+          elif [[ "$BROWSERS" == failure ]]; then
+            note='Check browser binaries and Linux dependencies before investigating application code.'
+          elif [[ "$PARITY" == failure ]]; then
+            note='Review valuation-screens and the failing scenario. Check the DCF bridge and cached results against the selected case with node scripts/check/parity.cjs.'
+          else
+            note='Review the first failed setup, static check or artifact step in this run.'
+          fi
+          printf '### CI diagnosis\n\n%s\n' "$note" >> "$GITHUB_STEP_SUMMARY"

@@ -109,6 +109,19 @@ export function ReitOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
             {REIT_TERMS}
           </p>
         </details>
+        {results.capRateStart.basis === "convention" && head.method.startsWith("Net asset value") && (
+          <div className="mb-3">
+            <Notice tone="warning">
+              Low confidence in the starting cap rate. Fewer than three same-type peers qualify, so the model starts at a {percent(results.capRateStart.capRate, 2)} property-type assumption.
+              {results.capRateStart.scenarios?.length ? <strong className="mt-1 block">Sensitivity only</strong> : null}
+              {results.capRateStart.scenarios?.map((s) => (
+                <span key={s.label} className="mt-1 block">
+                  {s.label} ({s.tickers.join(", ")}) · {percent(s.capRate, 2)} implies {perShare(s.perShare)} per share.
+                </span>
+              ))}
+            </Notice>
+          </div>
+        )}
         {head.fellBack && (
           <div className="mb-3">
             <Notice tone="warning">{head.fellBack}</Notice>

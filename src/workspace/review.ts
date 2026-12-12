@@ -10,7 +10,7 @@
 // =============================================================================
 
 import type { MarketQuote } from "@/data/providers/types";
-import { dcfGapDriver, inputChecks, ltmBasisChecks, outputChecks, startingValueChecks } from "@/data/universe/checks";
+import { advisoryOnly, dcfGapDriver, inputChecks, ltmBasisChecks, outputChecks, startingValueChecks } from "@/data/universe/checks";
 import type { HistoricalFinancials } from "@/engines/shared/financials";
 import { defaultKnifeEdgeNote, extremeReason, knifeEdgeIn, type Headline } from "./headlineBand";
 import type { CompanyLens } from "./lens";
@@ -50,7 +50,7 @@ export function liveReview(
   const checked = reasons.length > 0 ? `${reasons.join("; ")}.` : null;
 
   // The headline's band on the figures in use, with the lead those figures give (the checks above may move it).
-  const lead = headlineFor?.({ ...lens, review: checked, reviewEdited: true, reviewKeepsLead: false });
+  const lead = headlineFor?.({ ...lens, review: checked, reviewEdited: true, reviewKeepsLead: advisoryOnly(checks) });
   const dcfLine = checks.find((check) => check.code === "dcfToPrice")?.reason.replace(/\bThe default DCF\b/g, "The DCF on the assumptions in use") ?? null;
   const gap =
     lead && lead.headline.lead === "dcf"
@@ -62,8 +62,7 @@ export function liveReview(
   const knifeEdge = knifeEdgeIn(lens.review);
   const kept = [...(bandReason ? [bandReason] : []), ...(knifeEdge ? [defaultKnifeEdgeNote(knifeEdge)] : [])];
   const review = [...(checked ? [checked] : []), ...kept].join(" ") || null;
-  // Only the checks move the lead, as any check does; the band and the knife-edge leave it where the figures put it.
-  const keepsLead = checked === null && kept.length > 0;
+  const keepsLead = advisoryOnly(checks) || (checked === null && kept.length > 0);
   if (review === lens.review && keepsLead === (lens.reviewKeepsLead === true)) return lens;
   return { ...lens, review, reviewEdited: true, reviewKeepsLead: keepsLead };
 }

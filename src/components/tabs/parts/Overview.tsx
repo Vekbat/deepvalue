@@ -35,7 +35,7 @@ function methodRows(results: PartsResults, ranges: ValuationRange[], quote: Mark
       style: "total",
       cells: [
         modelCell(h.low, "perShare", "The low end of the sum of the parts: the grid on the Sum of the parts tab, one step in from its edges."),
-        modelCell(h.perShare, "perShare", "The sum of the parts on the settings in use: see the Sum of the parts tab.", undefined, undefined, "No share count is filed, or no part can be valued."),
+        modelCell(h.perShare, "perShare", "The sum of the parts on the settings in use: see the Sum of the parts tab.", undefined, undefined, results.headline.short === "Partial sum" ? results.headline.method : "No share count is filed, or no part can be valued."),
         modelCell(h.high, "perShare", "The high end of the sum of the parts."),
       ],
     },
@@ -123,14 +123,14 @@ export function PartsOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
         {unvalued.length > 0 && (
           <div className="mb-3 max-w-[78ch]">
             <Notice tone="warning">
-              {capitalize(listed(unvalued.map((part) => part.label)))} {unvalued.length === 1 ? "is" : "are"} not valued: {unvalued.length === 1 ? "its figure is" : "their figures are"} not filed. The sum leaves {unvalued.length === 1 ? "it" : "them"} out rather than count {unvalued.length === 1 ? "it" : "them"} as zero, so {perShare(results.headline.perShare)} a share is not the whole company.
+              {capitalize(listed(unvalued.map((part) => part.label)))} {unvalued.length === 1 ? "is" : "are"} not valued: {unvalued.length === 1 ? "its figure is" : "their figures are"} not filed. The sum leaves {unvalued.length === 1 ? "it" : "them"} out rather than count {unvalued.length === 1 ? "it" : "them"} as zero, so {perShare(results.valuation.bridge.perShare)} a share is not the whole company.
             </Notice>
           </div>
         )}
         {nothingParts(results).length > 0 && (
           <div className="mb-3 max-w-[78ch]">
             <Notice tone="warning">
-              The value excludes {listed(results.excluded.map((x) => x.name))}, valued at nothing: no filing states a figure to value it on, so it is left out rather than estimated. The sum is not a floor; the notes give what the filings say of its size.
+              The subtotal excludes {listed(results.excluded.map((x) => x.name))}. The insurance book and investment balances need reconciliation before comparison with the share price.
             </Notice>
           </div>
         )}

@@ -129,7 +129,7 @@ export function navBuildRows(results: ReitResults, company: CompanyFinancials, f
       key: "propertyValue",
       label: "Operating properties at the cap rate",
       style: "total",
-      cells: [modelCell(nav.propertyValue, "millions", "In-place NOI ÷ cap rate", tape(term("In-place NOI", m(nav.capitalisedNoi), "millions", "model"), term("Cap rate", settings.capRate, "percent", "input", "÷", 2)), undefined, nav.reason ?? undefined)],
+      cells: [modelCell(nav.propertyValue, "millions", "(In-place NOI − G&A) ÷ cap rate", tape(term("In-place NOI", m(nav.capitalisedNoi), "millions", "model"), term("Cap rate", settings.capRate, "percent", "input", "÷", 2)), undefined, nav.reason ?? undefined)],
     },
     {
       key: "generalAndAdministrative",
@@ -294,7 +294,7 @@ export function navResultRows(results: ReitResults, quote: { price: number; sour
       key: "impliedCapRate",
       label: "Cap rate the price implies",
       style: "ratio",
-      cells: [modelCell(valuation.impliedCapRate, "percent", "In-place NOI ÷ (market value of shares and units − everything but the operating properties, net). See the Cap rate tab.", undefined, 2, "The price leaves nothing for the operating properties, or there is no price or NOI.")],
+      cells: [modelCell(valuation.impliedCapRate, "percent", "(In-place NOI − G&A) ÷ (market value of shares and units − everything but the operating properties, net). See the Cap rate tab.", undefined, 2, "The price leaves nothing for the operating properties, or there is no price or NOI.")],
     },
   ];
 }

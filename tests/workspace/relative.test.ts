@@ -307,8 +307,8 @@ describe("entering and importing deals", () => {
       const original = SAMPLE_DEALS[i]!;
       expect(deal).toMatchObject({ target: original.target, acquirer: original.acquirer, announced: original.announced, enterpriseValue: original.enterpriseValue, revenue: original.revenue, ebitda: original.ebitda, consideration: original.consideration });
       expect(deal.premium!).toBeCloseTo(original.premium!, 9);
-      // What is imported is the analyst's own, not a sample.
-      expect(deal.sample).toBeUndefined();
+      // A CSV round trip cannot turn invented examples into valuation evidence.
+      expect(deal.sample).toBe(true);
     });
   });
 

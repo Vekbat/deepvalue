@@ -117,7 +117,7 @@ describe("the market-implied view (item 5)", () => {
     const assumptions = results.dcfAssumptions.base;
     const shifted = { ...assumptions, cogsPercent: dcf.projectedFinancials.map((year, i) => (assumptions.cogsPercent[i] ?? 0) + year.ebitdaMargin - margin) };
     expect(calculateDCF(results.dcfHistoricals, shifted).impliedSharePrice).toBeCloseTo(data.quote!.price, 1);
-    expect(impliedTitle(dcf, data.quote)).toContain("an 87.9% EBITDA margin");
+    expect(impliedTitle(dcf, data.quote)).toContain((margin * 100).toFixed(1) + "% EBITDA margin");
     expect(reverseRows(dcf, data.defaults.dcf.terminalGrowthRate, data.quote).rows.map((row) => row.key)).toEqual(["impliedGrowth", "impliedMargin", "impliedTerminal", "impliedValue"]);
   });
 

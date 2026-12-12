@@ -26,6 +26,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { toHistoricalFinancials } from "../../src/data/model";
 import type { CompanySnapshot, SavedPeers } from "../../src/data/providers/demo";
+import { periodClosed } from "../../src/data/reference/closedPeriods";
 import type { RegressionBeta } from "../../src/data/reference/betas";
 import { effectiveTaxRate } from "../../src/engines/shared/defaults";
 import { latest } from "../../src/engines/shared/financials";
@@ -45,6 +46,14 @@ interface Weekly {
   close: number;
 }
 
+/** Yahoo labels weekly bars by their start, and may send an unfinished monthly bar.
+ * Use only periods known to have ended at the saved quote. A date without a
+ * period end is not a basis for including the rest of that week or month.
+ */
+export function closedBars(bars: Weekly[], asOf: string): Weekly[] {
+  return bars.filter(({ date }) => periodClosed(date, asOf));
+}
+
 /** Fewer monthly returns than this and the five-year slope is not used. */
 export const MIN_MONTHS = 36;
 
@@ -60,7 +69,7 @@ async function yahooWeekly(ticker: string, range: "2y" | "5y" = "2y", interval: 
         chart?: { result?: { timestamp?: number[]; meta?: { exchangeTimezoneName?: string }; indicators?: { quote?: { close?: (number | null)[] }[]; adjclose?: { adjclose?: (number | null)[] }[] } }[] };
       };
       const result = body.chart?.result?.[0];
-      const closes = result?.indicators?.adjclose?.[0]?.adjclose ?? result?.indicators?.quote?.[0]?.close;
+      const closes = result?.indicators?.adjclose?.[0]?.adjclose;
       if (!result?.timestamp || !closes) return [];
       const out: Weekly[] = [];
       result.timestamp.forEach((ts, i) => {
@@ -185,13 +194,21 @@ async function main(): Promise<void> {
   const partial: string[] = [];
   for (const ticker of all) {
     try {
+      const snapshot = companies.includes(ticker)
+        ? JSON.parse(await readFile(`${DEMO_DIR}${ticker}.json`, "utf8")) as CompanySnapshot
+        : null;
+      const asOf = (snapshot ? snapshot.quote : peers.peers[ticker]?.quote)?.asOf;
+      if (!asOf) {
+        skipped.push(ticker + " (no dated close)");
+        continue;
+      }
       // Monthly only: the saved weekly beta stays, and the monthly one is unlevered at the same debt and tax rate.
       if (monthlyOnly) {
         const saved = betas[ticker];
         if (!saved) continue;
         const months = await yahooWeekly(ticker, "5y", "1mo");
         await sleep(250);
-        const monthly = pairedReturns(months, indexMonthly);
+        const monthly = pairedReturns(closedBars(months, asOf), closedBars(indexMonthly, asOf));
         const rawMonthly = regressionSlope(monthly.stock, monthly.index);
         if (rawMonthly !== null && monthly.stock.length >= MIN_MONTHS && monthly.end) {
           betas[ticker] = { ...saved, monthly: { raw: round(rawMonthly, 3), unlevered: round(unlever(rawMonthly, saved.debtToEquity, saved.taxRate), 3), observations: monthly.stock.length, end: monthly.end } };
@@ -204,17 +221,17 @@ async function main(): Promise<void> {
         continue;
       }
       let leverage: Leverage | null = null;
-      if (companies.includes(ticker)) {
-        leverage = snapshotLeverage(JSON.parse(await readFile(`${DEMO_DIR}${ticker}.json`, "utf8")) as CompanySnapshot);
+      if (snapshot) {
+        leverage = snapshotLeverage(snapshot);
       } else {
         const peer = peers.peers[ticker]!;
         const shares = peer.figures.dilutedShares ?? 0;
         const equity = peer.quote ? peer.quote.price * shares : 0;
-        if (equity > 0) leverage = { debtToEquity: Math.max(peer.figures.netDebtAndOtherClaims ?? 0, 0) / equity, taxRate: 0.21, basis: "net" };
+        if (equity > 0 && peer.figures.netDebtAndOtherClaims != null) leverage = { debtToEquity: Math.max(peer.figures.netDebtAndOtherClaims, 0) / equity, taxRate: 0.21, basis: "net" };
       }
       const bars = await yahooWeekly(ticker);
       await sleep(250);
-      const paired = pairedReturns(bars, index);
+      const paired = pairedReturns(closedBars(bars, asOf), closedBars(index, asOf));
       const raw = regressionSlope(paired.stock, paired.index);
       if (raw === null || paired.stock.length < MIN_OBSERVATIONS || !leverage || !paired.end) {
         skipped.push(`${ticker} (${paired.stock.length} weeks${leverage ? "" : ", no market value"})`);
@@ -223,7 +240,7 @@ async function main(): Promise<void> {
       // Five years of monthly returns beside the two of weekly ones: a company listed for less than three years has none.
       const months = await yahooWeekly(ticker, "5y", "1mo");
       await sleep(250);
-      const monthly = pairedReturns(months, indexMonthly);
+      const monthly = pairedReturns(closedBars(months, asOf), closedBars(indexMonthly, asOf));
       const rawMonthly = regressionSlope(monthly.stock, monthly.index);
       const monthlyMeasured = rawMonthly !== null && monthly.stock.length >= MIN_MONTHS && Boolean(monthly.end);
       if (!monthlyMeasured && betas[ticker]?.monthly) {

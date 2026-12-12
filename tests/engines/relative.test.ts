@@ -244,14 +244,15 @@ describe("precedent transactions", () => {
     const deals = [deal("1", {}), deal("2", {}), deal("3", {})];
     const result = calculatePrecedents({ ...target, sharePrice: null }, deals);
     expect(result.implied.some((r) => r.method === "premium")).toBe(false);
-    expect(result.notes.some((note) => note.startsWith("Premium paid") && note.includes("no share price"))).toBe(true);
+    expect(result.notes.some((note) => note.startsWith("Offer premium") && note.includes("no share price"))).toBe(true);
   });
 
   it("needs three deals for a method, counting only deals that state the figure", () => {
     const deals = [deal("1", {}), deal("2", {}), deal("3", { ebitda: null, premium: null })];
     const result = calculatePrecedents(target, deals);
     expect(result.implied.map((r) => r.method)).toEqual(["evRevenue"]);
-    expect(result.notes).toHaveLength(2);
+    expect(result.notes).toHaveLength(3);
+    expect(result.notes.join(" ")).toContain("Verify their terms and completion separately");
     expect(result.statistics.evEbitda?.count).toBe(2);
   });
 

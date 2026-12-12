@@ -66,6 +66,12 @@ describe("every saved member's workbook", () => {
     const m = members.get(ticker)!;
     const cover = workbooks.get(ticker)!.sheets[0]!;
     expect(cover.name).toBe("Cover");
+    if (ticker === "KKR") {
+      expect(m.headline.perShare).toBeNull();
+      expect(shown(cover.cells.get(`B${COVER_ROW.live}`))).toBe("—");
+      expect(shown(cover.cells.get(`B${COVER_ROW.againstPrice}`))).toBe("—");
+      return;
+    }
     const live = shown(cover.cells.get(`B${COVER_ROW.live}`)) as number;
     expect(Math.abs(live - m.headline.perShare!)).toBeLessThanOrEqual(Math.abs(m.headline.perShare!) * 1e-9);
   });

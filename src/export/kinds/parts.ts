@@ -37,7 +37,7 @@ import type { CompanyFinancials } from "@/data/model";
 import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
 import { kindWarnings } from "@/workspace/kinds";
-import { partsSpec, type PartsResults } from "@/workspace/kinds/parts";
+import { partsSpec, requiredPart, type PartsResults } from "@/workspace/kinds/parts";
 import type { KindBenchmarkFigures, KindPeerFigures } from "@/workspace/kinds/types";
 import { money, moneyUnit, setDisplayCurrency } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
@@ -173,6 +173,15 @@ export function partsLayout(results: PartsResults): PartsLayout {
   };
 }
 
+/** Turning off a required segment must also remove the live cover and price comparison. */
+function allIncluded(results: PartsResults, layout: PartsLayout, qualified = false): string {
+  const terms = results.settings.parts.filter((part) => requiredPart(part.role) && layout.partRows[part.id]).map((part) => {
+    const cell = at(PART_COLUMN.counted, layout.partRows[part.id]!);
+    return `${qualified ? onSheet(PARTS_SHEET.value, cell) : cell}=1`;
+  });
+  return terms.length ? `AND(${terms.join(",")})` : "0";
+}
+
 function buildSumOfParts(input: PartsWorkbookInput): SheetModel {
   const { results, company, quote } = input;
   const parts = results.valuation.parts;
@@ -214,7 +223,7 @@ function buildSumOfParts(input: PartsWorkbookInput): SheetModel {
     setValue(sheet, cell(PART_COLUMN.method), methodWords(part), { role: "label" });
     setValue(sheet, cell(PART_COLUMN.counted), part.included ? 1 : 0, { role: "input", numFmt: "0" });
     if (part.metric) setValue(sheet, cell(PART_COLUMN.metric), part.metric.value / MILLION, { role: ROLE[part.metric.source.kind], numFmt: FORMAT.millions });
-    else setValue(sheet, cell(PART_COLUMN.metric), "Not filed", { role: "missing", align: "right" });
+    else setValue(sheet, cell(PART_COLUMN.metric), "Unavailable", { role: "missing", align: "right" });
     if (part.claims.length) setValue(sheet, cell(PART_COLUMN.claims), part.claimsTotal / MILLION, { role: part.claims.length === 1 ? ROLE[part.claims[0]!.source.kind] : "derived", numFmt: FORMAT.millions });
     else setValue(sheet, cell(PART_COLUMN.claims), 0, { role: "model", numFmt: FORMAT.millions });
 
@@ -288,12 +297,12 @@ function buildSumOfParts(input: PartsWorkbookInput): SheetModel {
   label(sheet, layout.sharesRow, "Shares the value is spread over");
   if (shareTerms.length) setFormula(sheet, at(V, layout.sharesRow), `SUM(${at(V, r(BRIDGE_OFFSET.sharesFirst))}:${at(V, layout.sharesRow - 1)})`, { role: "model", numFmt: FORMAT.shares });
   else setValue(sheet, at(V, layout.sharesRow), 0, { role: "missing", numFmt: FORMAT.shares });
-  label(sheet, layout.perShareRow, "Value per share", { bold: true, ruleAbove: true });
+  label(sheet, layout.perShareRow, results.headline.perShare === null ? "Subtotal per share" : "Value per share", { bold: true, ruleAbove: true });
   setFormula(sheet, at(V, layout.perShareRow), `IF(${at(V, layout.sharesRow)}>0,${at(V, layout.equityRow)}/${at(V, layout.sharesRow)},0)`, { role: "model", numFmt: FORMAT.perShare(), bold: true, ruleAbove: true });
   label(sheet, layout.priceRow, "Share price");
   setValue(sheet, at(V, layout.priceRow), results.price, results.price === null ? { role: "missing" } : { role: quote?.manual ? "input" : "reported", numFmt: FORMAT.perShare() });
   label(sheet, layout.againstRow, "Value against the price");
-  if (results.price !== null) setFormula(sheet, at(V, layout.againstRow), `IF(${at(V, layout.priceRow)}>0,${at(V, layout.perShareRow)}/${at(V, layout.priceRow)}-1,0)`, { role: "model", numFmt: FORMAT.percent(1) });
+  if (results.price !== null && results.headline.perShare !== null) setFormula(sheet, at(V, layout.againstRow), `IF(AND(${allIncluded(results, layout)},${at(V, layout.priceRow)}>0),${at(V, layout.perShareRow)}/${at(V, layout.priceRow)}-1,"—")`, { role: "model", numFmt: FORMAT.percent(1) });
   else setValue(sheet, at(V, layout.againstRow), null, { role: "missing" });
 
   // What the price implies: the value is linear in the lead setting, so it is solved exactly.
@@ -315,7 +324,7 @@ function buildSumOfParts(input: PartsWorkbookInput): SheetModel {
 
   const checkTop = layout.appValueRow - 1;
   section(sheet, checkTop, "Check against the app", last);
-  label(sheet, layout.appValueRow, "Value per share in the app when exported");
+  label(sheet, layout.appValueRow, results.headline.perShare === null ? "Subtotal per share in the app" : "Value per share in the app when exported");
   setValue(sheet, at(V, layout.appValueRow), b.perShare, b.perShare !== null ? { role: "model", numFmt: FORMAT.perShare() } : { role: "missing" });
   label(sheet, layout.differenceRow, "Difference (zero until an input is changed)");
   setFormula(sheet, at(V, layout.differenceRow), `${at(V, layout.perShareRow)}-${at(V, layout.appValueRow)}`, { role: "model", numFmt: FORMAT.perShare() });
@@ -582,7 +591,7 @@ export function buildPartsWorkbook(input: PartsWorkbookInput): WorkbookModel {
     quote: input.quote,
     price: input.results.price,
     headline: input.results.headline,
-    liveHeadline: onSheet(PARTS_SHEET.value, at(V, layout.perShareRow)),
+    liveHeadline: input.results.headline.perShare === null ? null : `IF(${allIncluded(input.results, layout, true)},${onSheet(PARTS_SHEET.value, at(V, layout.perShareRow))},"—")`,
     generatedOn: input.generatedOn,
     sheets: [
       [PARTS_SHEET.value, "Each part at its multiple, the bridge to equity per share, what the price implies, and the check against the app. Recalculates."],

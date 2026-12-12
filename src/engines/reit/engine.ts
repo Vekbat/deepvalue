@@ -61,6 +61,9 @@ export interface ReitValuationInputs {
   maturities: DebtLadder;
   price: number | null;
   assumptions: ReitAssumptions;
+  /** The subject property type's conventional cap, matching the saved peer
+   * P/NAV denominators. The selected NAV stays independent of this check. */
+  peerNavCapRate?: number;
   peers: PeerFigures[];
   /** REIT deals' multiples by id (capRate, priceToFfo). */
   deals: Record<string, number>[];
@@ -268,7 +271,7 @@ export function valueReit(inputs: ReitValuationInputs): ReitValuation {
     priceToFfo: peerRange(column("priceToFfo"), ffoPs),
     priceToAffo: peerRange(column("priceToAffo"), affoPs),
     evToEbitda: enterpriseRange((inputs.evToEbitdaPeers ?? inputs.peers).map((peer) => peer.figures.evToEbitda ?? null), figures.ebitda, claimsAhead, claims?.sharesAndUnits ?? null),
-    priceToNav: peerRange(column("priceToNav"), nav.perShare),
+    priceToNav: peerRange(column("priceToNav"), navAt(inputs.peerNavCapRate ?? a.capRate)),
     dividendYield: yieldRange(column("dividendYield"), dps),
     impliedCapRate: capRateRange(column("impliedCapRate"), navAt),
   };

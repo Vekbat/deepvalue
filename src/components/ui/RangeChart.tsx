@@ -50,6 +50,11 @@ function axisTicks(min: number, max: number, margin = 0): number[] {
   return ticks;
 }
 
+// WebKit canonicalizes inline CSS percentages during parsing. Bound display
+// precision at the CSS boundary so server and hydrated styles round alike.
+// Calculations, tooltips and the reported ranges keep their full precision.
+const pct = (n: number): string => `${Number(n.toFixed(4))}%`;
+
 /**
  * A football field: one floating bar per method on a shared price axis. The
  * rows are labelled on the axis, so identity never depends on colour.
@@ -74,10 +79,10 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
           so the layer names how many it spans: the reference label, each bar, and the axis. */}
       <div className="relative col-start-2" style={{ gridRow: `1 / span ${rows.length + 2}` }} aria-hidden>
         {ticks.map((tick) => (
-          <span key={tick} className="absolute top-0 bottom-6 w-px bg-rule" style={{ left: `${position(tick)}%` }} />
+          <span key={tick} className="absolute top-0 bottom-6 w-px bg-rule" style={{ left: pct(position(tick)) }} />
         ))}
         {reference && (
-          <span className="absolute top-0 bottom-6 w-px bg-ink" style={{ left: `${position(reference.value)}%` }} />
+          <span className="absolute top-0 bottom-6 w-px bg-ink" style={{ left: pct(position(reference.value)) }} />
         )}
       </div>
 
@@ -85,7 +90,7 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
         <div className="relative col-start-2 row-start-1 h-6">
           <span
             className="absolute bottom-1 -translate-x-1/2 bg-paper px-1.5 text-note font-semibold whitespace-nowrap"
-            style={{ left: `clamp(4.5rem, ${position(reference.value)}%, calc(100% - 4.5rem))` }}
+            style={{ left: `clamp(4.5rem, ${pct(position(reference.value))}, 100% - 4.5rem)` }}
           >
             {reference.label} <span className="figures">{perShare(reference.value)}</span>
           </span>
@@ -109,7 +114,7 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
                 type="button"
                 className={`absolute inset-y-0 rounded-control ${row.onSelect ? "cursor-pointer" : "cursor-default"}`}
                 onClick={row.onSelect}
-                style={{ left: `${left}%`, width: `${width}%` }}
+                style={{ left: pct(left), width: pct(width) }}
                 aria-label={`${row.label}: ${perShare(row.low)} to ${perShare(row.high)}${row.mid !== undefined ? `, ${row.midLabel ?? "middle"} ${perShare(row.mid)}` : ""}`}
                 onPointerEnter={() => setActive(row.key)}
                 onPointerLeave={() => setActive((current) => (current === row.key ? null : current))}
@@ -128,7 +133,7 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
                   // The marked point: an ink tick with a surface-coloured ring so it reads on the bar.
                   <span
                     className="absolute top-1/2 h-5 w-0.5 -translate-x-1/2 -translate-y-1/2 bg-ink ring-1 ring-paper"
-                    style={{ left: `${((row.mid - row.low) / (row.high - row.low || 1)) * 100}%` }}
+                    style={{ left: pct(((row.mid - row.low) / (row.high - row.low || 1)) * 100) }}
                   />
                 )}
               </button>
@@ -137,19 +142,19 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
                   one there is no room beside, so one label sits above the bar, centred and held inside the plot. */}
               <span
                 className="figures pointer-events-none absolute top-1/2 hidden -translate-x-full -translate-y-1/2 bg-paper pr-1.5 text-table leading-none @[34rem]:block"
-                style={{ left: `${left}%` }}
+                style={{ left: pct(left) }}
               >
                 {perShare(row.low)}
               </span>
               <span
                 className="figures pointer-events-none absolute top-1/2 hidden -translate-y-1/2 bg-paper pl-1.5 text-table leading-none @[34rem]:block"
-                style={{ left: `${left + width}%` }}
+                style={{ left: pct(left + width) }}
               >
                 {perShare(row.high)}
               </span>
               <span
                 className="figures pointer-events-none absolute top-0 -translate-x-1/2 bg-paper px-0.5 text-table leading-none whitespace-nowrap @[34rem]:hidden"
-                style={{ left: `clamp(3.75rem, ${left + width / 2}%, calc(100% - 3.75rem))` }}
+                style={{ left: `clamp(3.75rem, ${pct(left + width / 2)}, 100% - 3.75rem)` }}
               >
                 {perShare(row.low)} to {perShare(row.high)}
               </span>
@@ -159,7 +164,7 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
                   id={`${tipPrefix}-tip-${row.key}`}
                   role="tooltip"
                   className="pointer-events-none absolute bottom-full z-10 mb-0.5 -translate-x-1/2 rounded-control border border-rule-strong bg-paper px-2.5 py-1.5 whitespace-nowrap shadow-[0_6px_18px_-6px_var(--float-shadow)]"
-                  style={{ left: `clamp(5rem, ${left + width / 2}%, calc(100% - 5rem))` }}
+                  style={{ left: `clamp(5rem, ${pct(left + width / 2)}, 100% - 5rem)` }}
                 >
                   <p className="figures font-semibold">
                     {perShare(row.low)} to {perShare(row.high)}
@@ -183,7 +188,7 @@ export function RangeChart({ label, rows, reference }: RangeChartProps) {
           <span
             key={tick}
             className={`figures absolute top-1.5 text-note text-ink-3 ${i === 0 ? "" : i === ticks.length - 1 ? "-translate-x-full" : "-translate-x-1/2"} ${(ticks.length - 1 - i) % 2 === 0 ? "" : "hidden @[34rem]:inline"}`}
-            style={{ left: `${position(tick)}%` }}
+            style={{ left: pct(position(tick)) }}
           >
             {perShare(tick).replace(/\.00$/, "")}
           </span>

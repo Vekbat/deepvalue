@@ -1,0 +1,121 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { screenRows, screenPriceDate } from "@/components/landing/screenData";
+import { loadCompany } from "@/workspace/load";
+import { resolveDataSources } from "@/data/sources";
+import { filingUrl, toHistoricalFinancials } from "@/data/model";
+import { adjustedFinancials } from "@/workspace/adjustments";
+import { peerFigures, asSubject, subjectFigures } from "@/workspace/peers";
+import { compsFor, beforeStockComp } from "@/workspace/relative";
+import notes from "@/data/universe/peers.json";
+import { UNIVERSE } from "@/data/universe";
+import betas from "@/data/reference/betas.json";
+import { RISK_FREE_RATE_SNAPSHOT } from "@/data/reference";
+import { savedMultiples } from "@/data/reference/peerMultiples";
+
+import { isSavedTicker, universeEntry } from "@/data/universe";
+import { loadSnapshot } from "@/data/providers/demo";
+import { enrich, series } from "./facts";
+import { reconciliations, cashBridge } from "./cashBridge";
+import { catalog } from "./catalog";
+import { addReferenceInputs } from "./version";
+let cached: ReturnType<typeof build> | undefined;
+export function snapshot() {
+  return (cached ??= build().catch((error) => {
+    cached = undefined;
+    throw error;
+  }));
+}
+async function build() {
+  const core = await screenRows(),
+    date = await screenPriceDate();
+  const hash = createHash("sha256");
+  const rows = [];
+  for (const row of core) {
+    const data = isSavedTicker(row.ticker) ? await loadSnapshot(row.ticker) : null;
+    hash.update(JSON.stringify(data));
+    rows.push(enrich(row, data?.financials ?? null, universeEntry(row.ticker)?.cik ?? ""));
+  }
+  const ends = Object.values(betas.betas).map((b) => b.end);
+  const dates = {
+    date,
+    betaCount: ends.length,
+    lateBetas: date ? ends.filter((end) => end > date).length : null,
+    betaRetrieved: betas.retrieved,
+    pointInTime: false,
+    membership: UNIVERSE.asOf,
+    beta: betas.windowEnd,
+    treasury: RISK_FREE_RATE_SNAPSHOT.asOf,
+  };
+  await addReferenceInputs(hash);
+  const key = hash
+    .update(JSON.stringify(["terminal-v3", dates, catalog, reconciliations]))
+    .digest("hex")
+    .slice(0, 16);
+  return { rows, ...dates, key };
+}
+
+export async function research(ticker: string) {
+  const loaded = await loadCompany(ticker, resolveDataSources({ DATA_MODE: "demo" }));
+  if (!loaded.ok) return null;
+  const { company, quote } = loaded.data;
+  const { identity, currency, filings, annual } = company;
+  const docs = filings
+    .map((f) => ({ ...f, url: filingUrl(f.cik ?? identity.cik, f.accession) }))
+    .sort((a, b) => b.filed.localeCompare(a.filed));
+  const history = series(annual),
+    quarters = series(company.quarterly);
+  const { priceSource, period } = savedMultiples(ticker) ?? {};
+  const base = {
+    ticker,
+    priceSource: priceSource ?? quote?.source ?? null,
+    period: period ?? null,
+    cik: identity.cik,
+    currency,
+    docs,
+    cash: cashBridge(company),
+    history,
+    quarters,
+    retrievedAt: company.source.retrievedAt,
+    industry: identity.sicDescription,
+    exchange: identity.exchange,
+    priceDate: quote?.asOf ?? null,
+    adjustedEbitda: loaded.kind === "operating" && !loaded.data.lens?.withheld ? savedMultiples(ticker)?.ebitda ?? null : null,
+    filings,
+  };
+  if (loaded.kind !== "operating" || loaded.data.lens?.withheld) return { ...base, peers: null };
+  const { defaults, peerSeed } = loaded.data;
+  const subject = peerFigures(
+    adjustedFinancials(toHistoricalFinancials(company), defaults.ebitdaAdjustments),
+    identity.name,
+    "LTM",
+    quote?.price ?? null,
+  );
+  const bridge = asSubject(
+    subjectFigures(beforeStockComp(subject, !!defaults.ebitdaBeforeStockComp), defaults.investmentsAsCash),
+    defaults.investmentsAsCash,
+  );
+  const note = [ (notes as Record<string, { note?: string }>)[ticker]?.note,
+    ...loaded.data.notes.filter(line => line.includes(" excluded from peers. "))
+  ].filter(Boolean).join(" ") || null;
+  const sets = [null, ...defaults.peers].map((excluded) => {
+    const view = compsFor(
+      subject,
+      { ...defaults, peers: defaults.peers.filter((t) => t !== excluded) },
+      peerSeed ?? {},
+    );
+    const { statistics, implied } = view.result;
+    const mid = implied.find((y) => y.kind === "evEbitda")?.mid;
+    return {
+      excluded,
+      multiple: mid?.multiple ?? null,
+      price: mid?.perShare ?? null,
+      q1: statistics.evEbitda?.lowerQuartile ?? null,
+      q3: statistics.evEbitda?.upperQuartile ?? null,
+      n: statistics.evEbitda?.count ?? 0,
+    };
+  });
+  return { ...base, peers: { note, sets, bridge } };
+}
+export type Research = NonNullable<Awaited<ReturnType<typeof research>>>;
+export type Snapshot = Awaited<ReturnType<typeof snapshot>>;

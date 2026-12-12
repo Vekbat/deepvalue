@@ -24,13 +24,42 @@ export function industrialDebt(financials: HistoricalFinancials, totalDebt: numb
   return { debt: Math.max(totalDebt - receivables.total, 0), receivables };
 }
 
+/**
+ * A separate, editable bridge for private holdings. The tax proxy applies
+ * only to identified appreciation, never to gross proceeds or cash.
+ * Federal statutory rate under 26 USC §11(b).
+ */
+export function strategicHoldings(financials: HistoricalFinancials): { value: number; basis: string } | null {
+  const b = financials.ltm.balanceSheet ?? latest(financials.annual.balanceSheets);
+  if (financials.symbol === "NVDA" && financials.currency === "USD" && b?.date === "2026-10-25" &&
+      !b.longTermInvestments && b.nonMarketableSecurities === 65528e6) {
+    return {
+      value: b.nonMarketableSecurities,
+      basis: "NVIDIA reported $65,528m of non-marketable securities on October 25 (8-K 0001045810-26-000088, Exhibit 99.1). The bridge uses carrying value, separate from cash. Tax basis and exit proceeds are unavailable. Change the mark to test a sale discount.",
+    };
+  }
+  if (financials.symbol !== "AMZN" || financials.currency !== "USD" || b?.date !== "2026-09-30" || b.longTermInvestments) return null;
+  const equity = finite(b.privateCompanyEquity);
+  const notes = finite(b.privateConvertibleNotes);
+  const noteGain = finite(b.privateNoteGain);
+  const equityGain = finite(b.privateEquityGainYtd);
+  if (equity === null || notes === null || noteGain === null || equityGain === null ||
+      equityGain < 0 || equityGain > equity || noteGain < 0 || noteGain > notes) return null;
+  const federalRate = 0.21;
+  const value = equity + notes - (noteGain + equityGain) * federalRate;
+  return {
+    value,
+    basis: `Starting estimate from Amazon's September 2026 10-Q, Note 2 (0001018724-26-000040). Private equity of $${equity / 1e9}bn plus convertible notes of $${notes / 1e9}bn, less an assumed 21% federal tax on the $${noteGain / 1e9}bn unrealized note gain and $${equityGain / 1e9}bn year-to-date equity remeasurement. These illiquid holdings are outside cash and EBITDA. Actual tax basis, sale timing and further liquidity discounts are uncertain.`,
+  };
+}
+
 export interface ShareCount {
   /** Whole shares. */
   shares: number;
   method: "treasury" | "weighted";
   /** Shares outstanding the count starts from; null on the weighted-average basis. */
   outstanding: number | null;
-  /** Unvested restricted stock units and other share awards, counted in full. */
+  /** Incremental share awards, net of unrecognized compensation where disclosed. */
   awards: number;
   /** Options outstanding and their average exercise price, when stated. */
   options: number | null;
@@ -133,6 +162,12 @@ export function minorityClaim(financials: HistoricalFinancials, marketCap: numbe
     shareOfProfit: share !== null && share > 0 ? share : 0,
     basis: `At book value from the latest balance sheet${why}.`,
   });
+  // Pre-operating assets have invested capital but no representative
+  // earnings. Use consolidated NCI book value once, including the project.
+  const developing = finite(sheet?.developmentMinorityInterest);
+  if (developing !== null && developing > book / 2 && developing <= book) {
+    return bookOnly(`. NGHC represents ${m(developing)} million of the ${m(book)} million claim (Air Products 2026 10-K, p. 82). The project is in development, so trailing earnings cannot price the partners’ capital. Book value is an estimate`);
+  }
   // A stake in a listed subsidiary (Sands China, MPLX, Imperial Oil) is worth what its shares trade at.
   const listed = financials.currency.toUpperCase() === "USD" ? listedMinority(financials.symbol) : null;
   if (listed) {
@@ -244,7 +279,16 @@ export function shareCount(financials: HistoricalFinancials, price: number | nul
   }
 
   const statedAwards = finite(sheet?.unvestedShareAwards) ?? 0;
-  const awards = statedAwards > 0 && statedAwards < outstanding * 0.2 ? statedAwards : 0;
+  const grossAwards = statedAwards > 0 && statedAwards < outstanding * 0.2 ? statedAwards : 0;
+  const awardCost = finite(sheet?.unrecognizedAwardCost);
+  // A point-in-time treasury-stock approximation. Do not also add the EPS
+  // note's weighted average dilution, which includes these same awards.
+  const netAwards = grossAwards > 0 && awardCost !== null && awardCost > 0;
+  if (netAwards && (price === null || !Number.isFinite(price) || price <= 0) && weighted > 0) {
+    return fallback(", as no valid quote is available to value the unvested awards");
+  }
+  const awards = netAwards && price !== null && Number.isFinite(price) && price > 0
+    ? Math.max(grossAwards - awardCost / price, 0) : grossAwards;
   const statedOptions = finite(sheet?.optionsOutstanding);
   const options = statedOptions !== null && statedOptions > 0 && statedOptions < outstanding * 0.3 ? statedOptions : null;
   const exercisePrice = finite(sheet?.optionsExercisePrice);
@@ -254,7 +298,9 @@ export function shareCount(financials: HistoricalFinancials, price: number | nul
       : 0;
 
   const parts = [`${millions(outstanding)} shares outstanding at the latest filing`];
-  if (awards > 0) parts.push(`${millions(awards)} unvested share awards`);
+  if (netAwards && price !== null && Number.isFinite(price) && price > 0) {
+    parts.push(`${millions(awards)} estimated incremental shares from ${millions(grossAwards)} unvested units at ${sheet!.date}, less $${millions(awardCost)} of unrecognized compensation divided by $${price.toFixed(2)}, floored at zero. This assumes all units vest`);
+  } else if (awards > 0) parts.push(`${millions(awards)} unvested share awards`);
   if (optionShares > 0) {
     parts.push(
       `${millions(optionShares)} net new shares from ${millions(options!)} options at an average exercise price of $${exercisePrice!.toFixed(2)}, the proceeds buying shares back at $${price!.toFixed(2)}`,

@@ -95,8 +95,8 @@ function Popover({ label, active, children }: { label: ReactNode; active: boolea
   return (
     <details ref={ref} className="screen-pop">
       <summary className={`${FIELD} flex cursor-pointer items-center gap-1.5 ${active ? "font-semibold" : "text-ink-2"}`}>
-        {label}
-        <ChevronDown aria-hidden size={14} strokeWidth={2} className="screen-pop-chevron text-ink-2" />
+        <span className="truncate">{label}</span>
+        <ChevronDown aria-hidden size={14} strokeWidth={2} className="screen-pop-chevron shrink-0 text-ink-2" />
       </summary>
       <div className="screen-pop-panel">{children}</div>
     </details>
@@ -457,6 +457,7 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
         {query.view === "map" && (
           <div className="map-settings">
             <select aria-label="Size each company by" value={query.size} onChange={(event) => set({ size: event.target.value as ScreenQuery["size"] })}>
+              <option value="fit">Fit tickers</option>
               <option value="cap">Market cap</option>
               <option value="equal">Equal size</option>
             </select>
@@ -634,6 +635,9 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
       <details className="my-6 max-w-[95ch] text-note text-ink-2">
         <summary className="cursor-pointer font-semibold">Sources and methodology</summary>
         <p className="mt-2">
+          Fit tickers allocates 75% of the map by company count and 25% by market cap. Stacked sectors use 90% and 10%.
+          Tiles then adjust to fit their labels.
+          Choose Market cap for proportional sizing within each sector.
           Tile colours for value vs price are centred on zero. The strongest colours show differences of 50% or more. Other metrics use the median of the companies in view.
           Source: each company&apos;s filings on SEC EDGAR, and saved share prices{dated}. In green, a market price; in italic, a figure derived
           from the filings and the price; upright, the app&apos;s value, by each company&apos;s own method.

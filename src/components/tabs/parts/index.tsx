@@ -29,7 +29,7 @@ export const partsViews: KindViews = {
     comps: "parts-comps-cross/",
     dcf: "parts-bridge/perShare/",
     lbo: "parts-lbo/affordableMultiple/",
-    memo: "parts-memo/Valuation-0/",
+    memo: "memo/summary/",
   },
   exportButton: <PartsExportButton />,
 };
